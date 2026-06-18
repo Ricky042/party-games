@@ -26,9 +26,8 @@ export function getStoredPlayerId(): string {
   return id
 }
 
-// ── Room code & name live in localStorage (persist across tab close) ─────────
+// ── Player name lives in localStorage (persists so they don't retype it) ─────
 const STORAGE_KEY_NAME = 'botc_player_name'
-const STORAGE_KEY_ROOM = 'botc_room_code'
 
 export function getStoredName(): string {
   return localStorage.getItem(STORAGE_KEY_NAME) ?? ''
@@ -38,14 +37,17 @@ export function storeName(name: string): void {
   localStorage.setItem(STORAGE_KEY_NAME, name)
 }
 
+// ── Room code lives in sessionStorage (per-tab: new tab → home screen) ───────
+const SESSION_KEY_ROOM = 'botc_room_code'
+
 export function getStoredRoom(): string {
-  return localStorage.getItem(STORAGE_KEY_ROOM) ?? ''
+  return sessionStorage.getItem(SESSION_KEY_ROOM) ?? ''
 }
 
 export function storeRoom(code: string): void {
-  localStorage.setItem(STORAGE_KEY_ROOM, code)
+  sessionStorage.setItem(SESSION_KEY_ROOM, code)
 }
 
 export function clearRoom(): void {
-  localStorage.removeItem(STORAGE_KEY_ROOM)
+  sessionStorage.removeItem(SESSION_KEY_ROOM)
 }
