@@ -1,3 +1,4 @@
+import React from 'react'
 import { useGame } from './hooks/useGame'
 import { HomeScreen }       from './screens/HomeScreen'
 import { LobbyScreen }      from './screens/LobbyScreen'
@@ -5,10 +6,14 @@ import { RoleRevealScreen } from './screens/RoleRevealScreen'
 import { NightScreen }      from './screens/NightScreen'
 import { DayScreen }        from './screens/DayScreen'
 import { WinScreen }        from './screens/WinScreen'
+import { SoloSwitcher }     from './components/SoloSwitcher'
 
 export default function App() {
   const game = useGame()
-  const { gameState, loading, error, roomClosed, setRoomClosed } = game
+  const { gameState, loading, error, roomClosed, setRoomClosed, isSoloMode } = game
+
+  // Solo mode adds a fixed switcher bar at the top; offset all content below it
+  const soloOffset = isSoloMode && gameState ? { paddingTop: '44px' } : {}
 
   if (loading) {
     return (
@@ -41,13 +46,21 @@ export default function App() {
     )
   }
 
+  let screen: React.ReactNode
   switch (gameState.phase) {
-    case 'lobby':      return <LobbyScreen game={game} />
-    case 'roleReveal': return <RoleRevealScreen game={game} />
+    case 'lobby':      screen = <LobbyScreen game={game} />;      break
+    case 'roleReveal': screen = <RoleRevealScreen game={game} />; break
     case 'firstNight':
-    case 'night':      return <NightScreen game={game} />
-    case 'day':        return <DayScreen game={game} />
-    case 'ended':      return <WinScreen game={game} />
-    default:           return <HomeScreen game={game} />
+    case 'night':      screen = <NightScreen game={game} />;      break
+    case 'day':        screen = <DayScreen game={game} />;        break
+    case 'ended':      screen = <WinScreen game={game} />;        break
+    default:           screen = <HomeScreen game={game} />;       break
   }
+
+  return (
+    <>
+      <SoloSwitcher game={game} />
+      <div style={soloOffset}>{screen}</div>
+    </>
+  )
 }

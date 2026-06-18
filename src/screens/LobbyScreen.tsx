@@ -5,7 +5,7 @@ import { initializeGame } from '../utils/gameLogic'
 type GameHook = ReturnType<typeof useGame>
 
 export function LobbyScreen({ game }: { game: GameHook }) {
-  const { gameState, myPlayer, amHost, roomCode, setGame, leaveGame, closeRoom } = game
+  const { gameState, myPlayer, amHost, roomCode, isSoloMode, setGame, leaveGame, closeRoom } = game
   const [starting, setStarting]   = useState(false)
   const [confirming, setConfirming] = useState<'leave' | 'close' | null>(null)
   const [err, setErr] = useState('')
@@ -15,7 +15,7 @@ export function LobbyScreen({ game }: { game: GameHook }) {
   const players    = Object.values(gameState.players)
   const connected  = players.filter(p => p.connected !== false)
   const count      = connected.length
-  const minPlayers = 5
+  const minPlayers = isSoloMode ? 1 : 5
   const maxPlayers = 15
   const canStart   = amHost && count >= minPlayers && count <= maxPlayers
 

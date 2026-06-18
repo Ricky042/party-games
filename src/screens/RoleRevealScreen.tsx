@@ -6,7 +6,7 @@ import { startNight } from '../utils/gameLogic'
 type GameHook = ReturnType<typeof useGame>
 
 export function RoleRevealScreen({ game }: { game: GameHook }) {
-  const { gameState, myPlayer, amHost, updateGame, leaveGame, closeRoom } = game
+  const { gameState, myPlayer, amHost, isSoloMode, updateGame, leaveGame, closeRoom } = game
   const [showMenu, setShowMenu] = useState(false)
   const [revealed, setRevealed] = useState(false)
   const [confirmed, setConfirmed] = useState(false)
@@ -26,6 +26,14 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
         [myPlayer.id]: { ...myPlayer, roleRevealed: true }
       }
     })
+  }
+
+  async function confirmAll() {
+    if (!gameState) return
+    const updatedPlayers = Object.fromEntries(
+      Object.entries(gameState.players).map(([id, p]) => [id, { ...p, roleRevealed: true }])
+    )
+    await updateGame({ players: updatedPlayers } as Parameters<typeof updateGame>[0])
   }
 
   async function startFirstNight() {
@@ -135,6 +143,12 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
             {Object.values(gameState.players).filter(p => p.roleRevealed).length} / {Object.values(gameState.players).length} ready
           </p>
         </div>
+      )}
+
+      {isSoloMode && !allConfirmed && (
+        <button className="btn-secondary z-10 py-3 w-full max-w-sm text-sm" onClick={confirmAll}>
+          ✓ Auto-confirm all roles (solo shortcut)
+        </button>
       )}
 
       {amHost && allConfirmed && (

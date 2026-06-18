@@ -5,7 +5,9 @@ import {
 } from 'firebase/database'
 import { db } from '../firebase'
 import { GameState, Nomination, Player } from '../types/game'
-import { generateRoomCode, getStoredPlayerId, storeRoom, getStoredRoom, clearRoom } from '../utils/roomCode'
+import { generateRoomCode, generatePlayerId, getStoredPlayerId, storeRoom, getStoredRoom, clearRoom } from '../utils/roomCode'
+
+const SOLO_NAMES = ['Alice', 'Bob', 'Charlie', 'Diana', 'Eve', 'Frank', 'Grace', 'Hank', 'Iris', 'Jack', 'Kate', 'Liam', 'Mia', 'Noah', 'Olivia']
 
 // Firebase omits empty objects/arrays; ensure we always have sensible defaults
 function normalize(data: unknown): GameState {
@@ -39,15 +41,34 @@ function gamesRef(roomCode: string) {
   return ref(db, `games/${roomCode}`)
 }
 
+function loadSoloIds(): string[] {
+  try { return JSON.parse(sessionStorage.getItem('botc_solo_players') ?? '[]') } catch { return [] }
+}
+
+function clearSoloStorage() {
+  sessionStorage.removeItem('botc_solo_players')
+  sessionStorage.removeItem('botc_solo_active')
+}
+
 export function useGame() {
   const [gameState, setGameState] = useState<GameState | null>(null)
   const [roomCode, setRoomCode]   = useState<string>(getStoredRoom)
-  const [myPlayerId]              = useState<string>(getStoredPlayerId)
-  const [loading, setLoading]     = useState(false)
-  const [error, setError]         = useState<string | null>(null)
+  // Fixed connection-owner ID (the real Firebase client identity for this tab)
+  const [connectionOwnerId]       = useState<string>(getStoredPlayerId)
+  // Solo mode: list of all fake player IDs and which one is currently "active"
+  const [soloPlayerIds, setSoloPlayerIds]           = useState<string[]>(loadSoloIds)
+  const [activeSoloPlayerId, setActiveSoloPlayerId] = useState<string>(
+    () => sessionStorage.getItem('botc_solo_active') ?? ''
+  )
+  const [loading, setLoading]       = useState(false)
+  const [error, setError]           = useState<string | null>(null)
   const [roomClosed, setRoomClosed] = useState(false)
   const unsubRef     = useRef<(() => void) | null>(null)
   const prevPhaseRef = useRef<string | null>(null)
+
+  const isSoloMode = soloPlayerIds.length > 0
+  // In solo mode myPlayerId tracks the currently-active fake player; otherwise it's the real tab owner
+  const myPlayerId = (isSoloMode && activeSoloPlayerId) ? activeSoloPlayerId : connectionOwnerId
 
   // ── Subscribe to room ────────────────────────────────────────────────────────
   const subscribeToRoom = useCallback((code: string) => {
@@ -60,12 +81,14 @@ export function useGame() {
         setRoomClosed(false)
         setGameState(normalize(snap.val()))
       } else {
-        // Room deleted (host closed it)
         setGameState(prev => {
-          if (prev !== null) setRoomClosed(true)  // only show banner if we were in a game
+          if (prev !== null) setRoomClosed(true)
           return null
         })
         clearRoom()
+        clearSoloStorage()
+        setSoloPlayerIds([])
+        setActiveSoloPlayerId('')
         setRoomCode('')
       }
       setLoading(false)
@@ -85,58 +108,43 @@ export function useGame() {
   }, [roomCode, subscribeToRoom])
 
   // ── Presence / onDisconnect ──────────────────────────────────────────────────
-  // Reconnect: when we load game state and we're in it, mark ourselves online.
-  // Phase-aware: lobby disconnect removes us; in-game disconnect marks us offline.
   useEffect(() => {
+    if (isSoloMode) return  // No disconnect handling needed in solo mode
     if (!roomCode || !gameState?.players?.[myPlayerId]) return
 
     const phase     = gameState.phase
     const playerRef = ref(db, `games/${roomCode}/players/${myPlayerId}`)
     const connRef   = ref(db, `games/${roomCode}/players/${myPlayerId}/connected`)
 
-    // Mark us as connected (handles reconnect after tab-close)
     set(connRef, true).catch(() => {})
-
-    // Cancel previous disconnect handlers before re-registering
     fbOnDisconnect(playerRef).cancel()
     fbOnDisconnect(connRef).cancel()
 
     if (phase === 'lobby') {
-      // In lobby: full removal on disconnect so the host sees accurate headcount
       fbOnDisconnect(playerRef).remove()
     } else {
-      // In game: keep role data, just mark offline so UI can show it
       fbOnDisconnect(connRef).set(false)
     }
 
     prevPhaseRef.current = phase
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roomCode, myPlayerId, gameState?.phase, gameState?.players?.[myPlayerId]?.connected])
+  }, [roomCode, myPlayerId, isSoloMode, gameState?.phase, gameState?.players?.[myPlayerId]?.connected])
 
   // ── Create a new game ────────────────────────────────────────────────────────
   const createGame = useCallback(async (hostName: string): Promise<string> => {
     const code = generateRoomCode()
     const hostPlayer: Player = {
-      id: myPlayerId,
-      name: hostName,
-      role: 'washerwoman',
-      displayRole: 'washerwoman',
-      alive: true,
-      ghostVoteUsed: false,
-      poisoned: false,
-      protected: false,
-      seatIndex: 0,
-      isHost: true,
-      connected: true,
-      roleRevealed: false,
-      hasActedThisNight: false,
-      butlerMasterId: null,
+      id: connectionOwnerId, name: hostName,
+      role: 'washerwoman', displayRole: 'washerwoman',
+      alive: true, ghostVoteUsed: false, poisoned: false, protected: false,
+      seatIndex: 0, isHost: true, connected: true,
+      roleRevealed: false, hasActedThisNight: false, butlerMasterId: null,
     }
 
     await set(gamesRef(code), {
       roomCode: code, phase: 'lobby', dayNumber: 0,
-      players: { [myPlayerId]: hostPlayer },
-      seatOrder: [myPlayerId],
+      players: { [connectionOwnerId]: hostPlayer },
+      seatOrder: [connectionOwnerId],
       nightStep: 0, nightActors: [], nightInfoMap: {}, nominations: {},
       dayTimerEndsAt: null, executedTodayId: null, executedTodayRole: null,
       killedLastNightIds: [], scarletWomanActivatedId: null,
@@ -149,7 +157,51 @@ export function useGame() {
     storeRoom(code)
     setRoomCode(code)
     return code
-  }, [myPlayerId])
+  }, [connectionOwnerId])
+
+  // ── Create solo test game ─────────────────────────────────────────────────────
+  const createSoloGame = useCallback(async (playerCount: number): Promise<string> => {
+    const code = generateRoomCode()
+    const playerIds = Array.from({ length: playerCount }, generatePlayerId)
+    const players: Record<string, Player> = {}
+
+    playerIds.forEach((id, i) => {
+      players[id] = {
+        id,
+        name: SOLO_NAMES[i] ?? `Player ${i + 1}`,
+        role: 'washerwoman', displayRole: 'washerwoman',
+        alive: true, ghostVoteUsed: false, poisoned: false, protected: false,
+        seatIndex: i, isHost: i === 0, connected: true,
+        roleRevealed: false, hasActedThisNight: false, butlerMasterId: null,
+      }
+    })
+
+    await set(gamesRef(code), {
+      roomCode: code, phase: 'lobby', dayNumber: 0,
+      players, seatOrder: playerIds,
+      nightStep: 0, nightActors: [], nightInfoMap: {}, nominations: {},
+      dayTimerEndsAt: null, executedTodayId: null, executedTodayRole: null,
+      killedLastNightIds: [], scarletWomanActivatedId: null,
+      winner: null, winReason: null, demonBluffs: [],
+      fortuneTellerRedHerringId: null, impOwnerId: null,
+      slayerUsed: false, virginNominated: false,
+      ravenKeeperPromptId: null, ravenKeeperChoiceId: null,
+    })
+
+    sessionStorage.setItem('botc_solo_players', JSON.stringify(playerIds))
+    sessionStorage.setItem('botc_solo_active', playerIds[0])
+    setSoloPlayerIds(playerIds)
+    setActiveSoloPlayerId(playerIds[0])
+    storeRoom(code)
+    setRoomCode(code)
+    return code
+  }, [])
+
+  // ── Switch active solo player ─────────────────────────────────────────────────
+  const switchSoloPlayer = useCallback((id: string) => {
+    sessionStorage.setItem('botc_solo_active', id)
+    setActiveSoloPlayerId(id)
+  }, [])
 
   // ── Join an existing game ────────────────────────────────────────────────────
   const joinGame = useCallback(async (code: string, playerName: string): Promise<boolean> => {
@@ -163,8 +215,7 @@ export function useGame() {
       }
       const state = snap.val() as GameState
       if (state.phase !== 'lobby') {
-        // Allow reconnecting to an active game if this playerId is already in it
-        if (state.players?.[myPlayerId]) {
+        if (state.players?.[connectionOwnerId]) {
           storeRoom(code)
           setRoomCode(code)
           setLoading(false)
@@ -175,8 +226,7 @@ export function useGame() {
         return false
       }
 
-      // Don't double-add if already in the lobby
-      if (state.players?.[myPlayerId]) {
+      if (state.players?.[connectionOwnerId]) {
         storeRoom(code)
         setRoomCode(code)
         setLoading(false)
@@ -184,7 +234,7 @@ export function useGame() {
       }
 
       const player: Player = {
-        id: myPlayerId, name: playerName,
+        id: connectionOwnerId, name: playerName,
         role: 'washerwoman', displayRole: 'washerwoman',
         alive: true, ghostVoteUsed: false, poisoned: false, protected: false,
         seatIndex: Object.keys(state.players ?? {}).length,
@@ -193,8 +243,8 @@ export function useGame() {
       }
 
       await update(gamesRef(code), {
-        [`players/${myPlayerId}`]: player,
-        seatOrder: [...(state.seatOrder ?? []), myPlayerId],
+        [`players/${connectionOwnerId}`]: player,
+        seatOrder: [...(state.seatOrder ?? []), connectionOwnerId],
       })
 
       storeRoom(code)
@@ -205,13 +255,23 @@ export function useGame() {
       setLoading(false)
       return false
     }
-  }, [myPlayerId])
+  }, [connectionOwnerId])
 
   // ── Leave game ───────────────────────────────────────────────────────────────
   const leaveGame = useCallback(async () => {
+    if (isSoloMode) {
+      if (roomCode) await remove(gamesRef(roomCode)).catch(() => {})
+      clearRoom()
+      clearSoloStorage()
+      setSoloPlayerIds([])
+      setActiveSoloPlayerId('')
+      setRoomCode('')
+      setGameState(null)
+      return
+    }
+
     if (!roomCode) { clearRoom(); setRoomCode(''); return }
 
-    // Cancel disconnect handlers so our explicit leave doesn't double-fire
     fbOnDisconnect(ref(db, `games/${roomCode}/players/${myPlayerId}`)).cancel()
     fbOnDisconnect(ref(db, `games/${roomCode}/players/${myPlayerId}/connected`)).cancel()
 
@@ -221,7 +281,6 @@ export function useGame() {
         const remaining = currentPlayers.filter(id => id !== myPlayerId)
 
         if (remaining.length === 0) {
-          // Last player out — delete the whole room
           await remove(gamesRef(roomCode))
         } else {
           const newSeatOrder = (gameState.seatOrder ?? []).filter(id => id !== myPlayerId)
@@ -229,36 +288,36 @@ export function useGame() {
             [`players/${myPlayerId}`]: null,
             seatOrder: newSeatOrder,
           }
-          // Transfer host to the next connected player
           if (gameState.players[myPlayerId]?.isHost) {
-            const nextHost = remaining[0]
-            updates[`players/${nextHost}/isHost`] = true
+            updates[`players/${remaining[0]}/isHost`] = true
           }
           await update(gamesRef(roomCode), updates)
         }
       } else {
-        // Mid-game: just mark offline; role data stays so they can rejoin
         await set(ref(db, `games/${roomCode}/players/${myPlayerId}/connected`), false)
       }
-    } catch {
-      // Swallow errors — we're leaving regardless
-    }
+    } catch { }
 
     clearRoom()
     setRoomCode('')
     setGameState(null)
-  }, [roomCode, myPlayerId, gameState])
+  }, [roomCode, myPlayerId, gameState, isSoloMode])
 
   // ── Close room (host only) ────────────────────────────────────────────────────
   const closeRoom = useCallback(async () => {
     if (!roomCode) return
-    fbOnDisconnect(ref(db, `games/${roomCode}/players/${myPlayerId}`)).cancel()
-    fbOnDisconnect(ref(db, `games/${roomCode}/players/${myPlayerId}/connected`)).cancel()
+    if (!isSoloMode) {
+      fbOnDisconnect(ref(db, `games/${roomCode}/players/${myPlayerId}`)).cancel()
+      fbOnDisconnect(ref(db, `games/${roomCode}/players/${myPlayerId}/connected`)).cancel()
+    }
     await remove(gamesRef(roomCode))
     clearRoom()
+    clearSoloStorage()
+    setSoloPlayerIds([])
+    setActiveSoloPlayerId('')
     setRoomCode('')
     setGameState(null)
-  }, [roomCode, myPlayerId])
+  }, [roomCode, myPlayerId, isSoloMode])
 
   // ── Full state write ──────────────────────────────────────────────────────────
   const setGame = useCallback(async (state: GameState) => {
@@ -278,9 +337,10 @@ export function useGame() {
   return {
     gameState, myPlayerId, myPlayer, amHost, roomCode,
     loading, error, roomClosed,
+    isSoloMode, soloPlayerIds, activeSoloPlayerId,
     setError, setRoomClosed,
-    createGame, joinGame, leaveGame, closeRoom,
-    setGame, updateGame,
+    createGame, createSoloGame, joinGame, leaveGame, closeRoom,
+    setGame, updateGame, switchSoloPlayer,
   }
 }
 
