@@ -204,12 +204,25 @@ export function useGame() {
 
     try {
       if (gameState?.phase === 'lobby') {
-        // Remove from players + seatOrder
-        const newSeatOrder = (gameState.seatOrder ?? []).filter(id => id !== myPlayerId)
-        await update(gamesRef(roomCode), {
-          [`players/${myPlayerId}`]: null,
-          seatOrder: newSeatOrder,
-        })
+        const currentPlayers = Object.keys(gameState.players ?? {})
+        const remaining = currentPlayers.filter(id => id !== myPlayerId)
+
+        if (remaining.length === 0) {
+          // Last player out — delete the whole room
+          await remove(gamesRef(roomCode))
+        } else {
+          const newSeatOrder = (gameState.seatOrder ?? []).filter(id => id !== myPlayerId)
+          const updates: Record<string, unknown> = {
+            [`players/${myPlayerId}`]: null,
+            seatOrder: newSeatOrder,
+          }
+          // Transfer host to the next connected player
+          if (gameState.players[myPlayerId]?.isHost) {
+            const nextHost = remaining[0]
+            updates[`players/${nextHost}/isHost`] = true
+          }
+          await update(gamesRef(roomCode), updates)
+        }
       } else {
         // Mid-game: just mark offline; role data stays so they can rejoin
         await set(ref(db, `games/${roomCode}/players/${myPlayerId}/connected`), false)
