@@ -18,11 +18,15 @@ export function generatePlayerId(): string {
 const SESSION_KEY_PLAYER = 'botc_player_id'
 
 export function getStoredPlayerId(): string {
-  let id = sessionStorage.getItem(SESSION_KEY_PLAYER)
-  if (!id) {
-    id = generatePlayerId()
-    sessionStorage.setItem(SESSION_KEY_PLAYER, id)
+  // Only reuse a stored playerId when reconnecting to an active room.
+  // No room = fresh tab or post-game home screen: always generate a new identity.
+  const hasRoom = !!sessionStorage.getItem(SESSION_KEY_ROOM)
+  if (hasRoom) {
+    const existing = sessionStorage.getItem(SESSION_KEY_PLAYER)
+    if (existing) return existing
   }
+  const id = generatePlayerId()
+  sessionStorage.setItem(SESSION_KEY_PLAYER, id)
   return id
 }
 
