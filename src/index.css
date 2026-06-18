@@ -1,0 +1,161 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body, #root {
+    height: 100%;
+    min-height: 100dvh;
+  }
+
+  body {
+    background-color: #0a0614;
+    color: #e8d5b0;
+    font-family: 'Georgia', 'Palatino Linotype', serif;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-gold text-night-bg font-bold py-3 px-6 rounded-lg
+           active:scale-95 transition-all duration-150
+           disabled:opacity-40 disabled:cursor-not-allowed disabled:scale-100
+           touch-manipulation select-none;
+    font-family: Georgia, serif;
+  }
+
+  .btn-secondary {
+    @apply border border-gold text-gold font-bold py-3 px-6 rounded-lg
+           active:scale-95 transition-all duration-150
+           disabled:opacity-40 disabled:cursor-not-allowed disabled:scale-100
+           touch-manipulation select-none;
+    font-family: Georgia, serif;
+  }
+
+  .btn-danger {
+    @apply bg-blood text-parchment font-bold py-3 px-6 rounded-lg
+           active:scale-95 transition-all duration-150
+           disabled:opacity-40 disabled:cursor-not-allowed disabled:scale-100
+           touch-manipulation select-none;
+    font-family: Georgia, serif;
+  }
+
+  .card {
+    @apply bg-night-card border border-night-border rounded-xl p-4;
+  }
+
+  .screen {
+    @apply min-h-dvh flex flex-col items-center;
+    background: radial-gradient(ellipse at top, #130c24 0%, #0a0614 100%);
+  }
+
+  .screen-header {
+    @apply w-full text-center py-6 px-4;
+  }
+
+  .gold-title {
+    @apply text-gold font-gothic text-2xl font-bold tracking-wide;
+    text-shadow: 0 0 20px #c9a84c44;
+  }
+
+  .player-chip {
+    @apply inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium;
+  }
+
+  .player-chip-alive {
+    @apply bg-night-card border border-night-border text-parchment;
+  }
+
+  .player-chip-dead {
+    @apply bg-night-surface border border-night-border text-muted line-through opacity-60;
+  }
+
+  .role-badge-townsfolk {
+    @apply bg-good/20 border border-good/40 text-good-light;
+  }
+
+  .role-badge-outsider {
+    @apply bg-night-card border border-night-border text-parchment/70;
+  }
+
+  .role-badge-minion {
+    @apply bg-evil/20 border border-evil/40 text-blood-light;
+  }
+
+  .role-badge-demon {
+    @apply bg-blood/30 border border-blood text-blood-glow;
+  }
+
+  .night-overlay {
+    @apply fixed inset-0 bg-night-bg flex flex-col items-center justify-center;
+    background: radial-gradient(ellipse at center, #130c24 0%, #050310 100%);
+  }
+
+  .info-panel {
+    @apply bg-night-card border border-gold/30 rounded-xl p-5 text-center;
+    box-shadow: 0 0 30px #c9a84c11;
+  }
+
+  input[type="text"] {
+    @apply bg-night-surface border border-night-border text-parchment rounded-lg px-4 py-3 w-full outline-none
+           focus:border-gold transition-colors;
+    font-family: Georgia, serif;
+  }
+}
+
+/* Star field background for night screens */
+.stars {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.stars::before, .stars::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(1px 1px at 10% 15%, #ffffff44 0%, transparent 100%),
+    radial-gradient(1px 1px at 30% 45%, #ffffff33 0%, transparent 100%),
+    radial-gradient(1px 1px at 50% 10%, #ffffff55 0%, transparent 100%),
+    radial-gradient(1px 1px at 70% 60%, #ffffff44 0%, transparent 100%),
+    radial-gradient(1px 1px at 90% 25%, #ffffff33 0%, transparent 100%),
+    radial-gradient(1px 1px at 20% 75%, #ffffff22 0%, transparent 100%),
+    radial-gradient(1px 1px at 80% 85%, #ffffff44 0%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 45% 30%, #ffffff55 0%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 65% 80%, #ffffff33 0%, transparent 100%),
+    radial-gradient(2px 2px at 15% 55%, #c9a84c22 0%, transparent 100%),
+    radial-gradient(1px 1px at 55% 65%, #ffffff22 0%, transparent 100%),
+    radial-gradient(1px 1px at 35% 90%, #ffffff33 0%, transparent 100%);
+}
+
+.stars::after {
+  background-image:
+    radial-gradient(1px 1px at 25% 20%, #ffffff22 0%, transparent 100%),
+    radial-gradient(1px 1px at 75% 40%, #ffffff44 0%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 40% 70%, #ffffff33 0%, transparent 100%),
+    radial-gradient(1px 1px at 60% 5%, #ffffff55 0%, transparent 100%),
+    radial-gradient(1px 1px at 85% 70%, #ffffff22 0%, transparent 100%),
+    radial-gradient(1px 1px at 5% 40%, #ffffff44 0%, transparent 100%),
+    radial-gradient(2px 2px at 95% 50%, #c9a84c33 0%, transparent 100%);
+  transform: rotate(45deg) scale(1.5);
+  opacity: 0.5;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #0a0614; }
+::-webkit-scrollbar-thumb { background: #2d1f4e; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #c9a84c44; }
+
+/* Safe area insets for iOS */
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+.safe-top { padding-top: env(safe-area-inset-top); }

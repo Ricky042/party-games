@@ -1,0 +1,88 @@
+export type RoleId =
+  | 'washerwoman' | 'librarian' | 'investigator' | 'chef'
+  | 'empath' | 'fortuneTeller' | 'undertaker' | 'monk'
+  | 'ravenkeeper' | 'virgin' | 'slayer' | 'soldier' | 'mayor'
+  | 'butler' | 'drunk' | 'recluse' | 'saint'
+  | 'poisoner' | 'spy' | 'scarletWoman' | 'baron'
+  | 'imp'
+
+export type RoleType = 'townsfolk' | 'outsider' | 'minion' | 'demon'
+export type Alignment = 'good' | 'evil'
+export type GamePhase = 'lobby' | 'roleReveal' | 'firstNight' | 'day' | 'night' | 'ended'
+
+export interface RoleDefinition {
+  id: RoleId
+  name: string
+  type: RoleType
+  alignment: Alignment
+  ability: string
+  firstNight: boolean
+  otherNights: boolean
+  // true = player actively makes a choice; false = passive/info-only
+  hasNightChoice: boolean
+}
+
+export interface Player {
+  id: string
+  name: string
+  role: RoleId
+  displayRole: RoleId   // What the player's phone shows (Drunk sees a fake Townsfolk)
+  alive: boolean
+  ghostVoteUsed: boolean
+  poisoned: boolean
+  protected: boolean    // Monk protection applied this night
+  seatIndex: number
+  isHost: boolean
+  connected: boolean
+  roleRevealed: boolean
+  hasActedThisNight: boolean
+  butlerMasterId: string | null
+}
+
+// Precomputed info to display to a player during their night turn
+export type NightInfoPayload =
+  | { kind: 'evilReveal'; minionEntries: { name: string; role: string }[]; demonName: string; demonRole: string; bluffs: string[]; iAmDemon: boolean }
+  | { kind: 'twoPlayer'; player1Name: string; player2Name: string; roleName: string; note: string }
+  | { kind: 'count'; label: string; count: number }
+  | { kind: 'yesno'; question: string; answer: boolean }
+  | { kind: 'undertaker'; executedName: string; roleName: string }
+  | { kind: 'grimoire'; entries: { name: string; role: string; alive: boolean }[] }
+  | { kind: 'noOutsiders' }
+  | { kind: 'chooseTarget'; prompt: string }
+  | { kind: 'chooseTwoTargets'; prompt: string }
+  | { kind: 'ravenkeeper'; targetName: string; roleName: string }
+  | { kind: 'becameDemon'; note: string }
+
+export interface Nomination {
+  id: string
+  nominatorId: string
+  nominatedId: string
+  votes: string[]
+  complete: boolean
+}
+
+export interface GameState {
+  roomCode: string
+  phase: GamePhase
+  dayNumber: number
+  players: Record<string, Player>
+  seatOrder: string[]
+  nightStep: number
+  nightActors: string[]           // playerIds or 'EVIL_REVEAL'
+  nightInfoMap: Record<string, NightInfoPayload>
+  nominations: Record<string, Nomination>
+  dayTimerEndsAt: number | null
+  executedTodayId: string | null
+  executedTodayRole: RoleId | null
+  killedLastNightIds: string[]
+  scarletWomanActivatedId: string | null // who became the new Imp (if triggered)
+  winner: 'good' | 'evil' | null
+  winReason: string | null
+  demonBluffs: RoleId[]
+  fortuneTellerRedHerringId: string | null
+  impOwnerId: string | null
+  slayerUsed: boolean
+  virginNominated: boolean
+  ravenKeeperPromptId: string | null  // playerId of ravenkeeper waiting to act
+  ravenKeeperChoiceId: string | null  // who they chose
+}

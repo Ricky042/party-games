@@ -1,0 +1,273 @@
+import { useEffect, useRef, useState, useCallback } from 'react'
+import {
+  ref, onValue, set, update, get, remove,
+  onDisconnect as fbOnDisconnect, DataSnapshot
+} from 'firebase/database'
+import { db } from '../firebase'
+import { GameState, Player } from '../types/game'
+import { generateRoomCode, getStoredPlayerId, storeRoom, getStoredRoom, clearRoom } from '../utils/roomCode'
+
+// Firebase omits empty objects/arrays; ensure we always have sensible defaults
+function normalize(data: unknown): GameState {
+  const gs = data as GameState
+  return {
+    ...gs,
+    players:            gs.players           ?? {},
+    seatOrder:          Array.isArray(gs.seatOrder)          ? gs.seatOrder          : Object.values(gs.seatOrder          ?? {}),
+    nightActors:        Array.isArray(gs.nightActors)        ? gs.nightActors        : Object.values(gs.nightActors        ?? {}),
+    nightInfoMap:       gs.nightInfoMap       ?? {},
+    nominations:        gs.nominations        ?? {},
+    killedLastNightIds: Array.isArray(gs.killedLastNightIds) ? gs.killedLastNightIds : Object.values(gs.killedLastNightIds ?? {}),
+    demonBluffs:        Array.isArray(gs.demonBluffs)        ? gs.demonBluffs        : Object.values(gs.demonBluffs        ?? {}),
+  }
+}
+
+function gamesRef(roomCode: string) {
+  return ref(db, `games/${roomCode}`)
+}
+
+export function useGame() {
+  const [gameState, setGameState] = useState<GameState | null>(null)
+  const [roomCode, setRoomCode]   = useState<string>(getStoredRoom)
+  const [myPlayerId]              = useState<string>(getStoredPlayerId)
+  const [loading, setLoading]     = useState(false)
+  const [error, setError]         = useState<string | null>(null)
+  const [roomClosed, setRoomClosed] = useState(false)
+  const unsubRef     = useRef<(() => void) | null>(null)
+  const prevPhaseRef = useRef<string | null>(null)
+
+  // ── Subscribe to room ────────────────────────────────────────────────────────
+  const subscribeToRoom = useCallback((code: string) => {
+    if (unsubRef.current) unsubRef.current()
+    prevPhaseRef.current = null
+
+    const roomRef = gamesRef(code)
+    const unsub = onValue(roomRef, (snap: DataSnapshot) => {
+      if (snap.exists()) {
+        setRoomClosed(false)
+        setGameState(normalize(snap.val()))
+      } else {
+        // Room deleted (host closed it)
+        setGameState(prev => {
+          if (prev !== null) setRoomClosed(true)  // only show banner if we were in a game
+          return null
+        })
+        clearRoom()
+        setRoomCode('')
+      }
+      setLoading(false)
+    }, (err) => {
+      setError(err.message)
+      setLoading(false)
+    })
+    unsubRef.current = unsub
+  }, [])
+
+  useEffect(() => {
+    if (roomCode) {
+      setLoading(true)
+      subscribeToRoom(roomCode)
+    }
+    return () => { if (unsubRef.current) unsubRef.current() }
+  }, [roomCode, subscribeToRoom])
+
+  // ── Presence / onDisconnect ──────────────────────────────────────────────────
+  // Reconnect: when we load game state and we're in it, mark ourselves online.
+  // Phase-aware: lobby disconnect removes us; in-game disconnect marks us offline.
+  useEffect(() => {
+    if (!roomCode || !gameState?.players?.[myPlayerId]) return
+
+    const phase     = gameState.phase
+    const playerRef = ref(db, `games/${roomCode}/players/${myPlayerId}`)
+    const connRef   = ref(db, `games/${roomCode}/players/${myPlayerId}/connected`)
+
+    // Mark us as connected (handles reconnect after tab-close)
+    set(connRef, true).catch(() => {})
+
+    // Cancel previous disconnect handlers before re-registering
+    fbOnDisconnect(playerRef).cancel()
+    fbOnDisconnect(connRef).cancel()
+
+    if (phase === 'lobby') {
+      // In lobby: full removal on disconnect so the host sees accurate headcount
+      fbOnDisconnect(playerRef).remove()
+    } else {
+      // In game: keep role data, just mark offline so UI can show it
+      fbOnDisconnect(connRef).set(false)
+    }
+
+    prevPhaseRef.current = phase
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roomCode, myPlayerId, gameState?.phase, gameState?.players?.[myPlayerId]?.connected])
+
+  // ── Create a new game ────────────────────────────────────────────────────────
+  const createGame = useCallback(async (hostName: string): Promise<string> => {
+    const code = generateRoomCode()
+    const hostPlayer: Player = {
+      id: myPlayerId,
+      name: hostName,
+      role: 'washerwoman',
+      displayRole: 'washerwoman',
+      alive: true,
+      ghostVoteUsed: false,
+      poisoned: false,
+      protected: false,
+      seatIndex: 0,
+      isHost: true,
+      connected: true,
+      roleRevealed: false,
+      hasActedThisNight: false,
+      butlerMasterId: null,
+    }
+
+    await set(gamesRef(code), {
+      roomCode: code, phase: 'lobby', dayNumber: 0,
+      players: { [myPlayerId]: hostPlayer },
+      seatOrder: [myPlayerId],
+      nightStep: 0, nightActors: [], nightInfoMap: {}, nominations: {},
+      dayTimerEndsAt: null, executedTodayId: null, executedTodayRole: null,
+      killedLastNightIds: [], scarletWomanActivatedId: null,
+      winner: null, winReason: null, demonBluffs: [],
+      fortuneTellerRedHerringId: null, impOwnerId: null,
+      slayerUsed: false, virginNominated: false,
+      ravenKeeperPromptId: null, ravenKeeperChoiceId: null,
+    })
+
+    storeRoom(code)
+    setRoomCode(code)
+    return code
+  }, [myPlayerId])
+
+  // ── Join an existing game ────────────────────────────────────────────────────
+  const joinGame = useCallback(async (code: string, playerName: string): Promise<boolean> => {
+    setLoading(true)
+    try {
+      const snap = await get(gamesRef(code))
+      if (!snap.exists()) {
+        setError('Game not found. Check the room code.')
+        setLoading(false)
+        return false
+      }
+      const state = snap.val() as GameState
+      if (state.phase !== 'lobby') {
+        // Allow reconnecting to an active game if this playerId is already in it
+        if (state.players?.[myPlayerId]) {
+          storeRoom(code)
+          setRoomCode(code)
+          setLoading(false)
+          return true
+        }
+        setError('This game has already started.')
+        setLoading(false)
+        return false
+      }
+
+      // Don't double-add if already in the lobby
+      if (state.players?.[myPlayerId]) {
+        storeRoom(code)
+        setRoomCode(code)
+        setLoading(false)
+        return true
+      }
+
+      const player: Player = {
+        id: myPlayerId, name: playerName,
+        role: 'washerwoman', displayRole: 'washerwoman',
+        alive: true, ghostVoteUsed: false, poisoned: false, protected: false,
+        seatIndex: Object.keys(state.players ?? {}).length,
+        isHost: false, connected: true, roleRevealed: false,
+        hasActedThisNight: false, butlerMasterId: null,
+      }
+
+      await update(gamesRef(code), {
+        [`players/${myPlayerId}`]: player,
+        seatOrder: [...(state.seatOrder ?? []), myPlayerId],
+      })
+
+      storeRoom(code)
+      setRoomCode(code)
+      return true
+    } catch (err) {
+      setError((err as Error).message)
+      setLoading(false)
+      return false
+    }
+  }, [myPlayerId])
+
+  // ── Leave game ───────────────────────────────────────────────────────────────
+  const leaveGame = useCallback(async () => {
+    if (!roomCode) { clearRoom(); setRoomCode(''); return }
+
+    // Cancel disconnect handlers so our explicit leave doesn't double-fire
+    fbOnDisconnect(ref(db, `games/${roomCode}/players/${myPlayerId}`)).cancel()
+    fbOnDisconnect(ref(db, `games/${roomCode}/players/${myPlayerId}/connected`)).cancel()
+
+    try {
+      if (gameState?.phase === 'lobby') {
+        // Remove from players + seatOrder
+        const newSeatOrder = (gameState.seatOrder ?? []).filter(id => id !== myPlayerId)
+        await update(gamesRef(roomCode), {
+          [`players/${myPlayerId}`]: null,
+          seatOrder: newSeatOrder,
+        })
+      } else {
+        // Mid-game: just mark offline; role data stays so they can rejoin
+        await set(ref(db, `games/${roomCode}/players/${myPlayerId}/connected`), false)
+      }
+    } catch {
+      // Swallow errors — we're leaving regardless
+    }
+
+    clearRoom()
+    setRoomCode('')
+    setGameState(null)
+  }, [roomCode, myPlayerId, gameState])
+
+  // ── Close room (host only) ────────────────────────────────────────────────────
+  const closeRoom = useCallback(async () => {
+    if (!roomCode) return
+    fbOnDisconnect(ref(db, `games/${roomCode}/players/${myPlayerId}`)).cancel()
+    fbOnDisconnect(ref(db, `games/${roomCode}/players/${myPlayerId}/connected`)).cancel()
+    await remove(gamesRef(roomCode))
+    clearRoom()
+    setRoomCode('')
+    setGameState(null)
+  }, [roomCode, myPlayerId])
+
+  // ── Full state write ──────────────────────────────────────────────────────────
+  const setGame = useCallback(async (state: GameState) => {
+    if (!roomCode) return
+    await set(gamesRef(roomCode), state)
+  }, [roomCode])
+
+  // ── Partial update ────────────────────────────────────────────────────────────
+  const updateGame = useCallback(async (updates: Partial<GameState>) => {
+    if (!roomCode) return
+    await update(gamesRef(roomCode), flattenForFirebase(updates))
+  }, [roomCode])
+
+  const myPlayer = gameState?.players?.[myPlayerId] ?? null
+  const amHost   = myPlayer?.isHost ?? false
+
+  return {
+    gameState, myPlayerId, myPlayer, amHost, roomCode,
+    loading, error, roomClosed,
+    setError, setRoomClosed,
+    createGame, joinGame, leaveGame, closeRoom,
+    setGame, updateGame,
+  }
+}
+
+// Firebase update() requires dot-notation paths for nested objects
+function flattenForFirebase(obj: Record<string, unknown>, prefix = ''): Record<string, unknown> {
+  const result: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(obj)) {
+    const path = prefix ? `${prefix}/${key}` : key
+    if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+      Object.assign(result, flattenForFirebase(value as Record<string, unknown>, path))
+    } else {
+      result[path] = value
+    }
+  }
+  return result
+}

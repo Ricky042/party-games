@@ -1,0 +1,536 @@
+import { GameState, Player, RoleId } from '../types/game'
+import { ROLES, MINIONS } from '../data/roles'
+import { FIRST_NIGHT_ROLES, OTHER_NIGHT_ROLES } from '../data/nightOrder'
+import { assignRoles } from './roleAssignment'
+import { computeAllNightInfo, computeFortuneTellerResult } from './nightInfo'
+import { votesNeeded } from '../data/setup'
+
+function shuffle<T>(arr: T[]): T[] {
+  const a = [...arr]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
+// ── GAME INIT ─────────────────────────────────────────────────────────────────
+
+export function initializeGame(
+  roomCode: string,
+  players: { id: string; name: string; isHost: boolean }[]
+): GameState {
+  const playerIds = players.map(p => p.id)
+  const { roles, displayRoles, demonBluffs, fortuneTellerRedHerringIndex, seatOrder } = assignRoles(playerIds)
+
+  const playerMap: Record<string, Player> = {}
+  seatOrder.forEach((id, seatIndex) => {
+    const roleIdx = playerIds.indexOf(id)
+    playerMap[id] = {
+      id,
+      name: players.find(p => p.id === id)!.name,
+      role: roles[roleIdx],
+      displayRole: displayRoles[roleIdx],
+      alive: true,
+      ghostVoteUsed: false,
+      poisoned: false,
+      protected: false,
+      seatIndex,
+      isHost: players.find(p => p.id === id)!.isHost,
+      connected: true,
+      roleRevealed: false,
+      hasActedThisNight: false,
+      butlerMasterId: null,
+    }
+  })
+
+  const impOwner = seatOrder.find(id => playerMap[id].role === 'imp') ?? null
+
+  return {
+    roomCode,
+    phase: 'roleReveal',
+    dayNumber: 0,
+    players: playerMap,
+    seatOrder,
+    nightStep: 0,
+    nightActors: [],
+    nightInfoMap: {},
+    nominations: {},
+    dayTimerEndsAt: null,
+    executedTodayId: null,
+    executedTodayRole: null,
+    killedLastNightIds: [],
+    scarletWomanActivatedId: null,
+    winner: null,
+    winReason: null,
+    demonBluffs,
+    fortuneTellerRedHerringId: fortuneTellerRedHerringIndex !== null ? seatOrder[fortuneTellerRedHerringIndex] : null,
+    impOwnerId: impOwner,
+    slayerUsed: false,
+    virginNominated: false,
+    ravenKeeperPromptId: null,
+    ravenKeeperChoiceId: null,
+  }
+}
+
+// ── NIGHT ORDER ───────────────────────────────────────────────────────────────
+
+export function buildNightActors(gs: GameState, isFirstNight: boolean): string[] {
+  const actors: string[] = []
+  const order = isFirstNight ? FIRST_NIGHT_ROLES : OTHER_NIGHT_ROLES
+
+  for (const step of order) {
+    if (step === 'EVIL_REVEAL') {
+      // All evil players participate — store as special token
+      actors.push('EVIL_REVEAL')
+      continue
+    }
+    if (step === 'RAVENKEEPER_CONDITIONAL') {
+      // Added dynamically after Imp kill resolution
+      continue
+    }
+
+    // Find the player with this role (or display role for Drunk)
+    const roleId = step as RoleId
+    const player = Object.values(gs.players).find(p => {
+      if (!p.alive) return false
+      // Imp role might have transferred
+      if (roleId === 'imp') return p.id === gs.impOwnerId || p.role === 'imp'
+      return p.role === roleId || p.displayRole === roleId
+    })
+
+    if (player) {
+      // Skip if role has no night action this night type
+      const def = ROLES[roleId]
+      if (isFirstNight && def.firstNight) actors.push(player.id)
+      if (!isFirstNight && def.otherNights) actors.push(player.id)
+
+      // Undertaker: skip if nothing was executed
+      if (roleId === 'undertaker' && !isFirstNight && !gs.executedTodayId) {
+        actors.pop()
+      }
+    }
+  }
+
+  return actors
+}
+
+// ── NIGHT RESOLUTION ──────────────────────────────────────────────────────────
+
+export function startNight(gs: GameState): Partial<GameState> {
+  const isFirst = gs.phase === 'roleReveal' || gs.dayNumber === 0
+  const nightInfoMap = computeAllNightInfo(gs, isFirst)
+  const nightActors = buildNightActors(gs, isFirst)
+
+  const clearedPlayers: Record<string, Player> = {}
+  for (const [id, p] of Object.entries(gs.players)) {
+    clearedPlayers[id] = { ...p, protected: false, hasActedThisNight: false }
+  }
+
+  return {
+    phase: isFirst ? 'firstNight' : 'night',
+    nightStep: 0,
+    nightActors,
+    nightInfoMap,
+    players: clearedPlayers,
+    killedLastNightIds: [],
+    scarletWomanActivatedId: null,
+    ravenKeeperPromptId: null,
+    ravenKeeperChoiceId: null,
+    executedTodayId: null,
+    executedTodayRole: null,
+  }
+}
+
+// Called when a player submits their night action choice
+export function resolveNightAction(
+  gs: GameState,
+  actorId: string,
+  targetId: string | null,
+  target2Id?: string | null
+): Partial<GameState> {
+  const actor = gs.players[actorId]
+  if (!actor) return {}
+
+  const effectiveRole = actor.role === 'imp' || gs.impOwnerId === actorId
+    ? 'imp'
+    : actor.displayRole
+
+  const updates: Partial<GameState> = {}
+  const players = { ...gs.players }
+
+  switch (effectiveRole) {
+    case 'poisoner': {
+      if (targetId) {
+        // Clear previous poison first
+        for (const p of Object.values(players)) p.poisoned = false
+        players[targetId] = { ...players[targetId], poisoned: true }
+        updates.players = players
+      }
+      break
+    }
+
+    case 'monk': {
+      if (targetId && targetId !== actorId) {
+        players[targetId] = { ...players[targetId], protected: true }
+        updates.players = players
+      }
+      break
+    }
+
+    case 'butler': {
+      players[actorId] = { ...players[actorId], butlerMasterId: targetId }
+      updates.players = players
+      break
+    }
+
+    case 'imp': {
+      if (!targetId) break
+      updates.players = players
+      const { newPlayers, killedIds, scarletWomanId, ravenKeeperId } = resolveImpKill(gs, players, actorId, targetId)
+      updates.players = newPlayers
+      updates.killedLastNightIds = killedIds
+      updates.scarletWomanActivatedId = scarletWomanId
+
+      if (scarletWomanId) {
+        // Transfer Imp role to Scarlet Woman
+        updates.impOwnerId = scarletWomanId
+        updates.players[scarletWomanId] = { ...updates.players[scarletWomanId], role: 'imp' as RoleId, displayRole: 'imp' as RoleId }
+      }
+
+      if (ravenKeeperId) {
+        updates.ravenKeeperPromptId = ravenKeeperId
+      }
+      break
+    }
+
+    case 'fortuneTeller': {
+      if (targetId && target2Id) {
+        const result = computeFortuneTellerResult(gs, actor, targetId, target2Id)
+        const currentMap = { ...gs.nightInfoMap }
+        currentMap[actorId] = result
+        updates.nightInfoMap = currentMap
+      }
+      break
+    }
+
+    case 'ravenkeeper': {
+      if (targetId) {
+        const target = gs.players[targetId]
+        const result = { kind: 'ravenkeeper' as const, targetName: target.name, roleName: ROLES[target.role].name }
+        const currentMap = { ...gs.nightInfoMap }
+        currentMap[actorId] = result
+        updates.nightInfoMap = currentMap
+        updates.ravenKeeperChoiceId = targetId
+      }
+      break
+    }
+  }
+
+  // Mark actor as done
+  if (!updates.players) updates.players = { ...gs.players }
+  if (updates.players[actorId]) {
+    updates.players[actorId] = { ...updates.players[actorId], hasActedThisNight: true }
+  }
+
+  return updates
+}
+
+function resolveImpKill(
+  _gs: GameState,
+  players: Record<string, Player>,
+  impId: string,
+  targetId: string
+): { newPlayers: Record<string, Player>; killedIds: string[]; scarletWomanId: string | null; ravenKeeperId: string | null } {
+  const newPlayers = { ...players }
+  const killedIds: string[] = []
+  let scarletWomanId: string | null = null
+  let ravenKeeperId: string | null = null
+
+  // Imp kills themselves — transfer to a Minion
+  if (targetId === impId) {
+    newPlayers[impId] = { ...newPlayers[impId], alive: false }
+    killedIds.push(impId)
+
+    const alivePlayers = Object.values(newPlayers).filter(p => p.alive)
+    const aliveCount = alivePlayers.length
+
+    // Check Scarlet Woman first (5+ alive when Demon dies)
+    const sw = Object.values(newPlayers).find(p => p.role === 'scarletWoman' && p.alive)
+    if (sw && aliveCount + 1 >= 5) {  // +1 because Imp just died
+      scarletWomanId = sw.id
+      newPlayers[sw.id] = { ...newPlayers[sw.id], role: 'imp' as RoleId, displayRole: 'imp' as RoleId }
+    } else {
+      // Transfer to random alive minion
+      const aliveMinions = alivePlayers.filter(p => MINIONS.includes(p.role as RoleId) && p.id !== impId)
+      if (aliveMinions.length > 0) {
+        const newImp = shuffle(aliveMinions)[0]
+        newPlayers[newImp.id] = { ...newPlayers[newImp.id], role: 'imp' as RoleId, displayRole: 'imp' as RoleId }
+        // Note: impOwnerId will be updated via updates object in parent
+      }
+    }
+    return { newPlayers, killedIds, scarletWomanId, ravenKeeperId }
+  }
+
+  const target = newPlayers[targetId]
+  if (!target || !target.alive) return { newPlayers, killedIds: [], scarletWomanId, ravenKeeperId }
+
+  // Soldier is immune to Demon
+  if (target.role === 'soldier') {
+    return { newPlayers, killedIds: [], scarletWomanId, ravenKeeperId }
+  }
+
+  // Monk protection
+  if (target.protected) {
+    return { newPlayers, killedIds: [], scarletWomanId, ravenKeeperId }
+  }
+
+  // Mayor bounce: if Mayor is killed, redirect to a random alive non-Demon player
+  if (target.role === 'mayor') {
+    const aliveNonDemon = Object.values(newPlayers).filter(
+      p => p.alive && p.role !== 'imp' && p.id !== impId && p.id !== targetId
+    )
+    if (aliveNonDemon.length > 0) {
+      const bounceTarget = shuffle(aliveNonDemon)[0]
+      newPlayers[bounceTarget.id] = { ...newPlayers[bounceTarget.id], alive: false }
+      killedIds.push(bounceTarget.id)
+      if (bounceTarget.role === 'ravenkeeper') ravenKeeperId = bounceTarget.id
+      return { newPlayers, killedIds, scarletWomanId, ravenKeeperId }
+    }
+    // If no one to bounce to, Mayor lives
+    return { newPlayers, killedIds: [], scarletWomanId, ravenKeeperId }
+  }
+
+  // Normal kill
+  newPlayers[targetId] = { ...newPlayers[targetId], alive: false }
+  killedIds.push(targetId)
+  if (target.role === 'ravenkeeper') ravenKeeperId = targetId
+
+  return { newPlayers, killedIds, scarletWomanId, ravenKeeperId }
+}
+
+// ── DAWN: transition from night to day ───────────────────────────────────────
+
+export function endNight(gs: GameState): Partial<GameState> {
+  const win = checkWinConditions(gs)
+
+  return {
+    phase: win ? 'ended' : 'day',
+    dayNumber: gs.dayNumber + 1,
+    nominations: {},
+    dayTimerEndsAt: null,
+    winner: win?.winner ?? null,
+    winReason: win?.reason ?? null,
+    // Clear one-night poison (it persists for the "tomorrow day", so we clear it at next night start instead)
+  }
+}
+
+// ── DAY PHASE ────────────────────────────────────────────────────────────────
+
+export function addNomination(gs: GameState, nominatorId: string, nominatedId: string): Partial<GameState> | null {
+  const nominator = gs.players[nominatorId]
+  const nominated = gs.players[nominatedId]
+
+  if (!nominator?.alive && nominator?.ghostVoteUsed) return null
+  if (!nominated?.alive) return null
+
+  // Check existing nominations — can only nominate once per day; each player can only be nominated once
+  const existing = Object.values(gs.nominations)
+  if (existing.some(n => n.nominatorId === nominatorId)) return null
+  if (existing.some(n => n.nominatedId === nominatedId)) return null
+
+  const id = `nom_${Date.now()}_${Math.random().toString(36).slice(2)}`
+  const nomination = { id, nominatorId, nominatedId, votes: [], complete: false }
+
+  const updates: Partial<GameState> = {
+    nominations: { ...gs.nominations, [id]: nomination }
+  }
+
+  // Virgin ability: if Virgin nominated and nominator is Townsfolk, execute nominator
+  if (nominated.role === 'virgin' && !gs.virginNominated) {
+    updates.virginNominated = true
+    if (ROLES[nominator.role].type === 'townsfolk') {
+      // Nominator is immediately executed
+      const players = { ...gs.players }
+      players[nominatorId] = { ...players[nominatorId], alive: false }
+      updates.players = players
+
+      // Check Saint
+      const saintCheck = checkSaintExecution(nominatorId, gs)
+      if (saintCheck) {
+        updates.winner = saintCheck.winner
+        updates.winReason = saintCheck.reason
+        updates.phase = 'ended'
+      }
+    }
+  }
+
+  return updates
+}
+
+export function castVote(gs: GameState, nominationId: string, voterId: string, vote: boolean): Partial<GameState> | null {
+  const nomination = gs.nominations[nominationId]
+  if (!nomination || nomination.complete) return null
+
+  const voter = gs.players[voterId]
+  if (!voter) return null
+
+  // Dead player with ghost vote can vote, but only once
+  if (!voter.alive) {
+    if (voter.ghostVoteUsed) return null
+  }
+
+  // Butler can only vote if their master also voted (or is voting yes right now)
+  if (voter.role === 'butler' && voter.butlerMasterId && vote) {
+    const master = gs.players[voter.butlerMasterId]
+    const masterVoted = master && nomination.votes.includes(voter.butlerMasterId)
+    if (!masterVoted) return null  // Butler blocked
+  }
+
+  const newVotes = vote
+    ? [...nomination.votes, voterId]
+    : nomination.votes.filter(v => v !== voterId)
+
+  const nominations = {
+    ...gs.nominations,
+    [nominationId]: { ...nomination, votes: newVotes }
+  }
+
+  return { nominations }
+}
+
+export function resolveVote(gs: GameState, nominationId: string): Partial<GameState> | null {
+  const nomination = gs.nominations[nominationId]
+  if (!nomination) return null
+
+  const alive = Object.values(gs.players).filter(p => p.alive).length
+  const needed = votesNeeded(alive)
+  const voteCount = nomination.votes.length
+
+  const nominations = {
+    ...gs.nominations,
+    [nominationId]: { ...nomination, complete: true }
+  }
+
+  const updates: Partial<GameState> = { nominations }
+
+  if (voteCount >= needed) {
+    // This nomination reaches the threshold — execute
+    const executed = gs.players[nomination.nominatedId]
+    if (!executed) return null
+
+    const players = { ...gs.players }
+    players[nomination.nominatedId] = { ...players[nomination.nominatedId], alive: false }
+    updates.players = players
+    updates.executedTodayId = nomination.nominatedId
+    updates.executedTodayRole = executed.role
+
+    // Mark dead voter ghost vote used
+    for (const voterId of nomination.votes) {
+      const v = gs.players[voterId]
+      if (v && !v.alive) {
+        if (!updates.players) updates.players = { ...gs.players }
+        updates.players[voterId] = { ...updates.players[voterId], ghostVoteUsed: true }
+      }
+    }
+
+    // Saint check
+    const saintCheck = checkSaintExecution(nomination.nominatedId, gs)
+    if (saintCheck) {
+      updates.winner = saintCheck.winner
+      updates.winReason = saintCheck.reason
+      updates.phase = 'ended'
+    } else {
+      const win = checkWinConditions({ ...gs, ...updates } as GameState)
+      if (win) {
+        updates.winner = win.winner
+        updates.winReason = win.reason
+        updates.phase = 'ended'
+      }
+    }
+  }
+
+  return updates
+}
+
+export function endDay(gs: GameState): Partial<GameState> {
+  // Mayor passive win check: 3 alive, no execution today
+  const alive = Object.values(gs.players).filter(p => p.alive)
+  if (alive.length === 3 && !gs.executedTodayId) {
+    const hasMayor = alive.some(p => p.role === 'mayor')
+    if (hasMayor) {
+      return { winner: 'good', winReason: 'The Mayor guided the village to victory — 3 players remain with no execution.', phase: 'ended' }
+    }
+  }
+
+  const win = checkWinConditions(gs)
+  if (win) return { winner: win.winner, winReason: win.reason, phase: 'ended' }
+
+  return startNight(gs)
+}
+
+// ── SLAYER ────────────────────────────────────────────────────────────────────
+
+export function slayerShoot(gs: GameState, _slayerId: string, targetId: string): Partial<GameState> {
+  if (gs.slayerUsed) return {}
+  const target = gs.players[targetId]
+  if (!target?.alive) return {}
+
+  const updates: Partial<GameState> = { slayerUsed: true }
+
+  const isDemon = target.role === 'imp' || gs.impOwnerId === targetId
+  if (isDemon) {
+    const players = { ...gs.players }
+    players[targetId] = { ...players[targetId], alive: false }
+    updates.players = players
+
+    const win = checkWinConditions({ ...gs, ...updates } as GameState)
+    if (win) {
+      updates.winner = win.winner
+      updates.winReason = win.reason
+      updates.phase = 'ended'
+    }
+  }
+  // If not demon: nothing happens (Slayer wasted their shot)
+
+  return updates
+}
+
+// ── WIN CONDITIONS ────────────────────────────────────────────────────────────
+
+function checkSaintExecution(executedId: string, gs: GameState): { winner: 'good' | 'evil'; reason: string } | null {
+  const executed = gs.players[executedId]
+  if (executed?.role === 'saint') {
+    return { winner: 'evil', reason: 'The Saint was executed — evil wins!' }
+  }
+  return null
+}
+
+export function checkWinConditions(gs: GameState): { winner: 'good' | 'evil'; reason: string } | null {
+  const alivePlayers = Object.values(gs.players).filter(p => p.alive)
+
+  // Is the Demon dead?
+  const demonAlive = alivePlayers.some(p => p.role === 'imp' || p.id === gs.impOwnerId)
+
+  if (!demonAlive) {
+    return { winner: 'good', reason: 'The Demon has been slain — good wins!' }
+  }
+
+  // Evil wins when ≤2 players are alive (Demon + 1 other)
+  if (alivePlayers.length <= 2) {
+    return { winner: 'evil', reason: 'Evil has taken over the village — only 2 remain!' }
+  }
+
+  return null
+}
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+
+export function getImpOwner(gs: GameState): Player | null {
+  if (!gs.impOwnerId) return null
+  return gs.players[gs.impOwnerId] ?? null
+}
+
+export function isEvilTeam(player: Player): boolean {
+  return ROLES[player.role].alignment === 'evil'
+}
