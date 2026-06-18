@@ -86,8 +86,7 @@ export function DayScreen({ game }: { game: GameHook }) {
   const alreadyNominated = Object.values(gameState.nominations).some(n => n.nominatorId === myPlayerId)
   const canNominate = myPlayer.alive && !alreadyNominated && !activeNomination
   const canSlayer   = myPlayer.role === 'slayer' && myPlayer.alive && !gameState.slayerUsed
-  const myVote = activeNomination ? activeNomination.votes.includes(myPlayerId) : null
-  const alreadyVoted = myVote !== null
+  const myVotedYes = activeNomination ? activeNomination.votes.includes(myPlayerId) : false
 
   const formatTime = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
@@ -209,7 +208,7 @@ export function DayScreen({ game }: { game: GameHook }) {
             myPlayerId={myPlayerId}
             amHost={amHost}
             needed={needed}
-            alreadyVoted={alreadyVoted}
+            myVotedYes={myVotedYes}
             onVote={handleVote}
             onResolve={handleResolveVote}
             busy={busy}
@@ -311,23 +310,22 @@ export function DayScreen({ game }: { game: GameHook }) {
 
 function NominationCard({
   nomination, gameState, myPlayerId, amHost, needed,
-  alreadyVoted, onVote, onResolve, busy
+  myVotedYes, onVote, onResolve, busy
 }: {
   nomination: Nomination
   gameState: GameState
   myPlayerId: string
   amHost: boolean
   needed: number
-  alreadyVoted: boolean
+  myVotedYes: boolean
   onVote: (id: string, vote: boolean) => void
   onResolve: (id: string) => void
   busy: boolean
 }) {
   const nominator = gameState.players[nomination.nominatorId]
   const nominated = gameState.players[nomination.nominatedId]
-  const myVote    = nomination.votes.includes(myPlayerId)
   const myPlayer  = gameState.players[myPlayerId]
-  const canVote   = !alreadyVoted && (myPlayer.alive || !myPlayer.ghostVoteUsed)
+  const canVote   = myPlayer.alive || !myPlayer.ghostVoteUsed
 
   return (
     <div className="card border-gold/40 flex flex-col gap-3 animate-slide-up"
@@ -354,7 +352,7 @@ function NominationCard({
 
       {nomination.votes.length > 0 && (
         <p className="text-muted text-xs text-center">
-          Voted: {nomination.votes.map(id => gameState.players[id]?.name).join(', ')}
+          Voting execute: {nomination.votes.map(id => gameState.players[id]?.name).join(', ')}
         </p>
       )}
 
@@ -362,7 +360,7 @@ function NominationCard({
         <div className="flex gap-2">
           <button
             className={`flex-1 py-3 rounded-xl border font-bold touch-manipulation transition-all
-              ${myVote ? 'bg-gold/20 border-gold text-gold' : 'bg-night-surface border-night-border text-parchment'}`}
+              ${myVotedYes ? 'bg-gold/20 border-gold text-gold' : 'bg-night-surface border-night-border text-parchment'}`}
             disabled={busy}
             onClick={() => onVote(nomination.id, true)}
           >
@@ -370,7 +368,7 @@ function NominationCard({
           </button>
           <button
             className={`flex-1 py-3 rounded-xl border font-bold touch-manipulation transition-all
-              ${!myVote && alreadyVoted ? 'opacity-40' : 'bg-night-surface border-night-border text-muted'}`}
+              ${!myVotedYes ? 'bg-blood/20 border-blood-light/40 text-blood-light' : 'bg-night-surface border-night-border text-muted'}`}
             disabled={busy}
             onClick={() => onVote(nomination.id, false)}
           >
@@ -379,10 +377,8 @@ function NominationCard({
         </div>
       )}
 
-      {alreadyVoted && (
-        <p className="text-muted text-xs text-center">
-          You voted: {myVote ? '👍 Execute' : '👎 Pass'}
-        </p>
+      {!canVote && (
+        <p className="text-muted text-xs text-center">You have used your ghost vote.</p>
       )}
 
       {amHost && (
