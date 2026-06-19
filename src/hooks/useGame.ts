@@ -4,7 +4,7 @@ import {
   onDisconnect as fbOnDisconnect, DataSnapshot
 } from 'firebase/database'
 import { db } from '../firebase'
-import { GameState, NightLogEntry, Nomination, Player } from '../types/game'
+import { GameState, NightInfoPayload, NightLogEntry, Nomination, Player } from '../types/game'
 import { generateRoomCode, generatePlayerId, getStoredPlayerId, storeRoom, getStoredRoom, clearRoom } from '../utils/roomCode'
 
 const SOLO_NAMES = ['Alice', 'Bob', 'Charlie', 'Diana', 'Eve', 'Frank', 'Grace', 'Hank', 'Iris', 'Jack', 'Kate', 'Liam', 'Mia', 'Noah', 'Olivia']
@@ -17,12 +17,43 @@ function normalize(data: unknown): GameState {
     players:            gs.players           ?? {},
     seatOrder:          Array.isArray(gs.seatOrder)          ? gs.seatOrder          : Object.values(gs.seatOrder          ?? {}),
     nightActors:        Array.isArray(gs.nightActors)        ? gs.nightActors        : Object.values(gs.nightActors        ?? {}),
-    nightInfoMap:       gs.nightInfoMap       ?? {},
+    nightInfoMap:       normalizeNightInfo(gs.nightInfoMap),
     nominations:        normalizeNominations(gs.nominations),
     nightLog:           normalizeNightLog(gs.nightLog),
     killedLastNightIds: Array.isArray(gs.killedLastNightIds) ? gs.killedLastNightIds : Object.values(gs.killedLastNightIds ?? {}),
     demonBluffs:        Array.isArray(gs.demonBluffs)        ? gs.demonBluffs        : Object.values(gs.demonBluffs        ?? {}),
   }
+}
+
+// Firebase silently drops empty arrays inside objects; this restores them
+function toArray<T>(v: unknown): T[] {
+  if (Array.isArray(v)) return v as T[]
+  if (v && typeof v === 'object') return Object.values(v) as T[]
+  return []
+}
+
+function normalizeNightInfo(raw: unknown): Record<string, NightInfoPayload> {
+  if (!raw || typeof raw !== 'object') return {}
+  const result: Record<string, NightInfoPayload> = {}
+  for (const [id, payload] of Object.entries(raw as Record<string, NightInfoPayload>)) {
+    const p = payload
+    if (!p) continue
+    if (p.kind === 'evilReveal') {
+      result[id] = {
+        ...p,
+        minionEntries: toArray(p.minionEntries),
+        bluffs: toArray(p.bluffs),
+      }
+    } else if (p.kind === 'grimoire') {
+      result[id] = {
+        ...p,
+        entries: toArray(p.entries),
+      }
+    } else {
+      result[id] = p
+    }
+  }
+  return result
 }
 
 function normalizeNightLog(raw: unknown): Record<string, NightLogEntry[]> {
