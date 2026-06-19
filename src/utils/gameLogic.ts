@@ -1,8 +1,8 @@
-import { GameState, Player, RoleId } from '../types/game'
+import { GameState, NightLogEntry, Player, RoleId } from '../types/game'
 import { ROLES, MINIONS } from '../data/roles'
 import { FIRST_NIGHT_ROLES, OTHER_NIGHT_ROLES } from '../data/nightOrder'
 import { assignRoles } from './roleAssignment'
-import { computeAllNightInfo, computeFortuneTellerResult } from './nightInfo'
+import { buildNightLogEntries, computeAllNightInfo, computeFortuneTellerResult } from './nightInfo'
 import { votesNeeded } from '../data/setup'
 
 function shuffle<T>(arr: T[]): T[] {
@@ -70,6 +70,7 @@ export function initializeGame(
     virginNominated: false,
     ravenKeeperPromptId: null,
     ravenKeeperChoiceId: null,
+    nightLog: {},
   }
 }
 
@@ -119,8 +120,21 @@ export function buildNightActors(gs: GameState, isFirstNight: boolean): string[]
 
 export function startNight(gs: GameState): Partial<GameState> {
   const isFirst = gs.phase === 'roleReveal' || gs.dayNumber === 0
+
+  // Save this night's info to the per-player log before overwriting
+  const prevLog: Record<string, NightLogEntry[]> = {}
+  for (const [id, entries] of Object.entries(gs.nightLog ?? {})) {
+    prevLog[id] = Array.isArray(entries) ? [...entries] : Object.values(entries ?? {})
+  }
+  if (gs.dayNumber > 0) {
+    const newEntries = buildNightLogEntries(gs, gs.dayNumber)
+    for (const [playerId, entries] of Object.entries(newEntries)) {
+      prevLog[playerId] = [...(prevLog[playerId] ?? []), ...entries]
+    }
+  }
+
   const nightInfoMap = computeAllNightInfo(gs, isFirst)
-  const nightActors = buildNightActors(gs, isFirst)
+  const nightActors  = buildNightActors(gs, isFirst)
 
   const clearedPlayers: Record<string, Player> = {}
   for (const [id, p] of Object.entries(gs.players)) {
@@ -132,6 +146,7 @@ export function startNight(gs: GameState): Partial<GameState> {
     nightStep: 0,
     nightActors,
     nightInfoMap,
+    nightLog: prevLog,
     players: clearedPlayers,
     killedLastNightIds: [],
     scarletWomanActivatedId: null,
@@ -313,7 +328,6 @@ function resolveImpKill(
 
 export function endNight(gs: GameState): Partial<GameState> {
   const win = checkWinConditions(gs)
-
   return {
     phase: win ? 'ended' : 'day',
     dayNumber: gs.dayNumber + 1,
@@ -321,7 +335,6 @@ export function endNight(gs: GameState): Partial<GameState> {
     dayTimerEndsAt: null,
     winner: win?.winner ?? null,
     winReason: win?.reason ?? null,
-    // Clear one-night poison (it persists for the "tomorrow day", so we clear it at next night start instead)
   }
 }
 
@@ -375,20 +388,21 @@ export function castVote(gs: GameState, nominationId: string, voterId: string, v
   const voter = gs.players[voterId]
   if (!voter) return null
 
-  // Dead player with ghost vote can vote, but only once
+  // Dead players: only one YES vote total (ghost vote). Clicking NO has no effect.
   if (!voter.alive) {
     if (voter.ghostVoteUsed) return null
+    if (!vote) return null  // Dead player clicking NO does nothing (haven't used ghost vote yet)
   }
 
-  // Butler can only vote if their master also voted (or is voting yes right now)
+  // Butler can only vote YES if their master has also voted YES
   if (voter.role === 'butler' && voter.butlerMasterId && vote) {
     const master = gs.players[voter.butlerMasterId]
     const masterVoted = master && nomination.votes.includes(voter.butlerMasterId)
-    if (!masterVoted) return null  // Butler blocked
+    if (!masterVoted) return null
   }
 
   const newVotes = vote
-    ? [...nomination.votes, voterId]
+    ? [...nomination.votes.filter(v => v !== voterId), voterId]  // avoid duplicates
     : nomination.votes.filter(v => v !== voterId)
 
   const nominations = {
@@ -396,77 +410,69 @@ export function castVote(gs: GameState, nominationId: string, voterId: string, v
     [nominationId]: { ...nomination, votes: newVotes }
   }
 
-  return { nominations }
-}
-
-export function resolveVote(gs: GameState, nominationId: string): Partial<GameState> | null {
-  const nomination = gs.nominations[nominationId]
-  if (!nomination) return null
-
-  const alive = Object.values(gs.players).filter(p => p.alive).length
-  const needed = votesNeeded(alive)
-  const voteCount = nomination.votes.length
-
-  const nominations = {
-    ...gs.nominations,
-    [nominationId]: { ...nomination, complete: true }
-  }
-
   const updates: Partial<GameState> = { nominations }
 
-  if (voteCount >= needed) {
-    // This nomination reaches the threshold — execute
-    const executed = gs.players[nomination.nominatedId]
-    if (!executed) return null
-
-    const players = { ...gs.players }
-    players[nomination.nominatedId] = { ...players[nomination.nominatedId], alive: false }
-    updates.players = players
-    updates.executedTodayId = nomination.nominatedId
-    updates.executedTodayRole = executed.role
-
-    // Mark dead voter ghost vote used
-    for (const voterId of nomination.votes) {
-      const v = gs.players[voterId]
-      if (v && !v.alive) {
-        if (!updates.players) updates.players = { ...gs.players }
-        updates.players[voterId] = { ...updates.players[voterId], ghostVoteUsed: true }
-      }
-    }
-
-    // Saint check
-    const saintCheck = checkSaintExecution(nomination.nominatedId, gs)
-    if (saintCheck) {
-      updates.winner = saintCheck.winner
-      updates.winReason = saintCheck.reason
-      updates.phase = 'ended'
-    } else {
-      const win = checkWinConditions({ ...gs, ...updates } as GameState)
-      if (win) {
-        updates.winner = win.winner
-        updates.winReason = win.reason
-        updates.phase = 'ended'
-      }
-    }
+  // Consume ghost vote immediately when dead player votes YES
+  if (!voter.alive && vote) {
+    updates.players = { ...gs.players, [voterId]: { ...gs.players[voterId], ghostVoteUsed: true } }
   }
 
   return updates
 }
 
+// Closes the vote on a nomination. Execution happens in endDay, not here.
+export function resolveVote(gs: GameState, nominationId: string): Partial<GameState> | null {
+  const nomination = gs.nominations[nominationId]
+  if (!nomination) return null
+  return {
+    nominations: {
+      ...gs.nominations,
+      [nominationId]: { ...nomination, complete: true }
+    }
+  }
+}
+
 export function endDay(gs: GameState): Partial<GameState> {
-  // Mayor passive win check: 3 alive, no execution today
-  const alive = Object.values(gs.players).filter(p => p.alive)
-  if (alive.length === 3 && !gs.executedTodayId) {
-    const hasMayor = alive.some(p => p.role === 'mayor')
-    if (hasMayor) {
-      return { winner: 'good', winReason: 'The Mayor guided the village to victory — 3 players remain with no execution.', phase: 'ended' }
+  const alivePlayers = Object.values(gs.players).filter(p => p.alive)
+  const needed = votesNeeded(alivePlayers.length)
+
+  // Find who's on the block: completed nomination with most votes meeting threshold.
+  // Ties go to the later nomination (higher id = later timestamp).
+  const blockNom = Object.values(gs.nominations)
+    .filter(n => n.complete && n.votes.length >= needed)
+    .sort((a, b) => b.votes.length !== a.votes.length
+      ? b.votes.length - a.votes.length
+      : b.id.localeCompare(a.id))[0] ?? null
+
+  let players = { ...gs.players }
+  let executedTodayId: string | null = null
+  let executedTodayRole: RoleId | null = null
+
+  if (blockNom) {
+    const executed = players[blockNom.nominatedId]
+    if (executed?.alive) {
+      players[blockNom.nominatedId] = { ...players[blockNom.nominatedId], alive: false }
+      executedTodayId = blockNom.nominatedId
+      executedTodayRole = executed.role
+
+      const saintCheck = checkSaintExecution(blockNom.nominatedId, gs)
+      if (saintCheck) {
+        return { players, executedTodayId, executedTodayRole, winner: saintCheck.winner, winReason: saintCheck.reason, phase: 'ended' }
+      }
     }
   }
 
-  const win = checkWinConditions(gs)
-  if (win) return { winner: win.winner, winReason: win.reason, phase: 'ended' }
+  // Mayor passive win: 3 alive, no execution
+  const aliveNow = Object.values(players).filter(p => p.alive)
+  if (aliveNow.length === 3 && !executedTodayId && aliveNow.some(p => p.role === 'mayor')) {
+    return { players, winner: 'good', winReason: 'The Mayor guided the village to victory — 3 players remain with no execution.', phase: 'ended' }
+  }
 
-  return startNight(gs)
+  const win = checkWinConditions({ ...gs, players } as GameState)
+  if (win) return { players, executedTodayId, executedTodayRole, winner: win.winner, winReason: win.reason, phase: 'ended' }
+
+  const nightUpdates = startNight({ ...gs, players, executedTodayId, executedTodayRole } as GameState)
+  return { executedTodayId, executedTodayRole, ...nightUpdates }
 }
 
 // ── SLAYER ────────────────────────────────────────────────────────────────────

@@ -3,6 +3,7 @@ import type { useGame } from '../hooks/useGame'
 import { NightAction } from '../components/NightAction'
 import { endNight, resolveNightAction } from '../utils/gameLogic'
 import { ROLES } from '../data/roles'
+import { RolePanelButton } from '../components/RolePanel'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -142,6 +143,10 @@ export function NightScreen({ game }: { game: GameHook }) {
             <h2 className="text-gold font-gothic text-2xl">Night has fallen</h2>
             <p className="text-muted mt-2">Close your eyes and wait quietly…</p>
           </div>
+          <RolePanelButton
+            myPlayer={myPlayer}
+            nightLog={gameState.nightLog?.[myPlayerId] ?? []}
+          />
 
           {/* Host controls */}
           {amHost && (

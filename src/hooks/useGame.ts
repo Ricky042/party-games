@@ -4,7 +4,7 @@ import {
   onDisconnect as fbOnDisconnect, DataSnapshot
 } from 'firebase/database'
 import { db } from '../firebase'
-import { GameState, Nomination, Player } from '../types/game'
+import { GameState, NightLogEntry, Nomination, Player } from '../types/game'
 import { generateRoomCode, generatePlayerId, getStoredPlayerId, storeRoom, getStoredRoom, clearRoom } from '../utils/roomCode'
 
 const SOLO_NAMES = ['Alice', 'Bob', 'Charlie', 'Diana', 'Eve', 'Frank', 'Grace', 'Hank', 'Iris', 'Jack', 'Kate', 'Liam', 'Mia', 'Noah', 'Olivia']
@@ -19,9 +19,19 @@ function normalize(data: unknown): GameState {
     nightActors:        Array.isArray(gs.nightActors)        ? gs.nightActors        : Object.values(gs.nightActors        ?? {}),
     nightInfoMap:       gs.nightInfoMap       ?? {},
     nominations:        normalizeNominations(gs.nominations),
+    nightLog:           normalizeNightLog(gs.nightLog),
     killedLastNightIds: Array.isArray(gs.killedLastNightIds) ? gs.killedLastNightIds : Object.values(gs.killedLastNightIds ?? {}),
     demonBluffs:        Array.isArray(gs.demonBluffs)        ? gs.demonBluffs        : Object.values(gs.demonBluffs        ?? {}),
   }
+}
+
+function normalizeNightLog(raw: unknown): Record<string, NightLogEntry[]> {
+  if (!raw || typeof raw !== 'object') return {}
+  const result: Record<string, NightLogEntry[]> = {}
+  for (const [id, entries] of Object.entries(raw as Record<string, unknown>)) {
+    result[id] = Array.isArray(entries) ? entries as NightLogEntry[] : Object.values(entries ?? {}) as NightLogEntry[]
+  }
+  return result
 }
 
 function normalizeNominations(raw: unknown): Record<string, Nomination> {
@@ -151,7 +161,7 @@ export function useGame() {
       winner: null, winReason: null, demonBluffs: [],
       fortuneTellerRedHerringId: null, impOwnerId: null,
       slayerUsed: false, virginNominated: false,
-      ravenKeeperPromptId: null, ravenKeeperChoiceId: null,
+      ravenKeeperPromptId: null, ravenKeeperChoiceId: null, nightLog: {},
     })
 
     storeRoom(code)
@@ -185,7 +195,7 @@ export function useGame() {
       winner: null, winReason: null, demonBluffs: [],
       fortuneTellerRedHerringId: null, impOwnerId: null,
       slayerUsed: false, virginNominated: false,
-      ravenKeeperPromptId: null, ravenKeeperChoiceId: null,
+      ravenKeeperPromptId: null, ravenKeeperChoiceId: null, nightLog: {},
     })
 
     sessionStorage.setItem('botc_solo_players', JSON.stringify(playerIds))

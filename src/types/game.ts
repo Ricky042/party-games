@@ -57,8 +57,13 @@ export interface Nomination {
   id: string
   nominatorId: string
   nominatedId: string
-  votes: string[]
+  votes: string[]      // IDs of players currently voting YES (execute)
   complete: boolean
+}
+
+export interface NightLogEntry {
+  night: number
+  summary: string
 }
 
 export interface GameState {
@@ -85,4 +90,5 @@ export interface GameState {
   virginNominated: boolean
   ravenKeeperPromptId: string | null  // playerId of ravenkeeper waiting to act
   ravenKeeperChoiceId: string | null  // who they chose
+  nightLog: Record<string, NightLogEntry[]>  // per-player history of what they were told each night
 }

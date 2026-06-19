@@ -4,6 +4,7 @@ import { addNomination, castVote, resolveVote, endDay, slayerShoot } from '../ut
 import { ROLES } from '../data/roles'
 import { votesNeeded } from '../data/setup'
 import { GameState, Nomination } from '../types/game'
+import { RolePanelButton } from '../components/RolePanel'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -84,9 +85,18 @@ export function DayScreen({ game }: { game: GameHook }) {
   }
 
   const alreadyNominated = Object.values(gameState.nominations).some(n => n.nominatorId === myPlayerId)
+  // Living players can nominate once; dead players cannot nominate at all
   const canNominate = myPlayer.alive && !alreadyNominated && !activeNomination
   const canSlayer   = myPlayer.role === 'slayer' && myPlayer.alive && !gameState.slayerUsed
-  const myVotedYes = activeNomination ? activeNomination.votes.includes(myPlayerId) : false
+  const myVotedYes  = activeNomination ? activeNomination.votes.includes(myPlayerId) : false
+
+  // Who is currently "on the block" (completed nom with most votes meeting threshold)
+  const completedNoms = Object.values(gameState.nominations).filter(n => n.complete)
+  const blockNom = completedNoms
+    .filter(n => n.votes.length >= needed)
+    .sort((a, b) => b.votes.length !== a.votes.length ? b.votes.length - a.votes.length : b.id.localeCompare(a.id))[0] ?? null
+
+  const myNightLog = gameState.nightLog?.[myPlayerId] ?? []
 
   const formatTime = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
@@ -119,6 +129,11 @@ export function DayScreen({ game }: { game: GameHook }) {
       )}
 
       <div className="w-full max-w-lg flex flex-col gap-4 px-4 py-6 pb-28">
+
+        {/* Role button */}
+        <div className="flex justify-end">
+          <RolePanelButton myPlayer={myPlayer} nightLog={myNightLog} />
+        </div>
 
         {/* Header */}
         <div className="text-center">
@@ -200,12 +215,23 @@ export function DayScreen({ game }: { game: GameHook }) {
           </div>
         )}
 
+        {/* On the block banner */}
+        {blockNom && !activeNomination && (
+          <div className="card border-blood/40 text-center py-3" style={{ boxShadow: '0 0 16px #8b1a1a33' }}>
+            <p className="text-blood-light/60 text-xs uppercase tracking-widest mb-1">On the Block</p>
+            <p className="text-blood-light font-gothic text-xl font-bold">
+              🔪 {gameState.players[blockNom.nominatedId]?.name}
+            </p>
+            <p className="text-muted text-xs mt-1">{blockNom.votes.length} vote{blockNom.votes.length !== 1 ? 's' : ''} — will be executed at end of day unless someone gets more</p>
+          </div>
+        )}
+
         {/* Active nomination */}
         {activeNomination && (
           <NominationCard
             nomination={activeNomination}
             gameState={gameState}
-            myPlayerId={myPlayerId}
+            myPlayer={myPlayer}
             amHost={amHost}
             needed={needed}
             myVotedYes={myVotedYes}
@@ -292,12 +318,20 @@ export function DayScreen({ game }: { game: GameHook }) {
               ⚖️ Nominate
             </button>
           )}
+          {!myPlayer.alive && !myPlayer.ghostVoteUsed && !activeNomination && (
+            <p className="text-gold/70 text-xs text-center">👻 You are dead — you still have your ghost vote to use in a nomination</p>
+          )}
+          {!myPlayer.alive && myPlayer.ghostVoteUsed && !activeNomination && (
+            <p className="text-muted text-xs text-center">👻 You have used your ghost vote</p>
+          )}
           {amHost && !activeNomination && (
             <button className="btn-primary w-full" onClick={handleEndDay} disabled={busy}>
-              {busy ? 'Processing…' : '🌙 End Day → Night'}
+              {busy ? 'Processing…' : blockNom
+                ? `🔪 Execute ${gameState.players[blockNom.nominatedId]?.name} → Night`
+                : '🌙 End Day (no execution) → Night'}
             </button>
           )}
-          {!canNominate && !amHost && !canSlayer && (
+          {!canNominate && myPlayer.alive && !amHost && !canSlayer && (
             <p className="text-muted text-sm text-center">
               {alreadyNominated ? 'You have already nominated today.' : 'Waiting…'}
             </p>
@@ -309,12 +343,12 @@ export function DayScreen({ game }: { game: GameHook }) {
 }
 
 function NominationCard({
-  nomination, gameState, myPlayerId, amHost, needed,
+  nomination, gameState, myPlayer, amHost, needed,
   myVotedYes, onVote, onResolve, busy
 }: {
   nomination: Nomination
   gameState: GameState
-  myPlayerId: string
+  myPlayer: import('../types/game').Player
   amHost: boolean
   needed: number
   myVotedYes: boolean
@@ -324,8 +358,10 @@ function NominationCard({
 }) {
   const nominator = gameState.players[nomination.nominatorId]
   const nominated = gameState.players[nomination.nominatedId]
-  const myPlayer  = gameState.players[myPlayerId]
-  const canVote   = myPlayer.alive || !myPlayer.ghostVoteUsed
+
+  // Alive: vote yes or no freely. Dead: one ghost vote (YES only, locked in once cast).
+  const canVoteYes = myPlayer.alive || (!myPlayer.ghostVoteUsed && !myVotedYes)
+  const canVoteNo  = myPlayer.alive && !myVotedYes  // dead players can't un-vote or pass
 
   return (
     <div className="card border-gold/40 flex flex-col gap-3 animate-slide-up"
@@ -341,13 +377,16 @@ function NominationCard({
 
       <div className="text-center">
         <p className="text-gold font-gothic text-3xl font-bold">{nomination.votes.length}</p>
-        <p className="text-muted text-sm">of {needed} votes needed</p>
+        <p className="text-muted text-sm">of {needed} needed to go on the block</p>
         <div className="w-full bg-night-surface rounded-full h-2 mt-2">
           <div
             className="bg-gold h-2 rounded-full transition-all"
             style={{ width: `${Math.min(100, (nomination.votes.length / needed) * 100)}%` }}
           />
         </div>
+        {nomination.votes.length >= needed && (
+          <p className="text-gold text-xs mt-1">✓ Threshold met — on the block if no one beats this</p>
+        )}
       </div>
 
       {nomination.votes.length > 0 && (
@@ -356,7 +395,8 @@ function NominationCard({
         </p>
       )}
 
-      {canVote && (
+      {/* Alive player voting */}
+      {myPlayer.alive && (
         <div className="flex gap-2">
           <button
             className={`flex-1 py-3 rounded-xl border font-bold touch-manipulation transition-all
@@ -369,7 +409,7 @@ function NominationCard({
           <button
             className={`flex-1 py-3 rounded-xl border font-bold touch-manipulation transition-all
               ${!myVotedYes ? 'bg-blood/20 border-blood-light/40 text-blood-light' : 'bg-night-surface border-night-border text-muted'}`}
-            disabled={busy}
+            disabled={busy || !canVoteNo}
             onClick={() => onVote(nomination.id, false)}
           >
             👎 Pass
@@ -377,13 +417,30 @@ function NominationCard({
         </div>
       )}
 
-      {!canVote && (
-        <p className="text-muted text-xs text-center">You have used your ghost vote.</p>
+      {/* Dead player ghost vote */}
+      {!myPlayer.alive && !myPlayer.ghostVoteUsed && !myVotedYes && (
+        <div className="flex flex-col gap-1">
+          <p className="text-gold/70 text-xs text-center">👻 You have one ghost vote — use it to execute?</p>
+          <button
+            className="btn-danger w-full py-3"
+            disabled={busy || !canVoteYes}
+            onClick={() => onVote(nomination.id, true)}
+          >
+            👻 Use Ghost Vote — Execute
+          </button>
+        </div>
+      )}
+
+      {!myPlayer.alive && myVotedYes && (
+        <p className="text-gold text-xs text-center">👻 You voted to execute — ghost vote used</p>
+      )}
+      {!myPlayer.alive && myPlayer.ghostVoteUsed && !myVotedYes && (
+        <p className="text-muted text-xs text-center">👻 Your ghost vote has already been used</p>
       )}
 
       {amHost && (
         <button className="btn-primary w-full" disabled={busy} onClick={() => onResolve(nomination.id)}>
-          ⚖️ Close Vote & Resolve
+          ⚖️ Close Vote & Count
         </button>
       )}
     </div>

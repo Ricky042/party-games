@@ -1,4 +1,4 @@
-import { GameState, NightInfoPayload, Player, RoleId } from '../types/game'
+import { GameState, NightInfoPayload, NightLogEntry, Player, RoleId } from '../types/game'
 import { ROLES, TOWNSFOLK, OUTSIDERS, MINIONS } from '../data/roles'
 
 function shuffle<T>(arr: T[]): T[] {
@@ -278,6 +278,60 @@ export function computeSpyInfo(gs: GameState): NightInfoPayload {
     alive: p.alive,
   }))
   return { kind: 'grimoire', entries }
+}
+
+// ── NIGHT LOG SUMMARY ─────────────────────────────────────────────────────────
+
+export function summarizeNightInfo(info: NightInfoPayload): string {
+  switch (info.kind) {
+    case 'evilReveal':
+      if (info.iAmDemon) {
+        const minions = info.minionEntries.map(m => `${m.name} (${m.role})`).join(', ')
+        return `You are the Demon. Minions: ${minions || 'none'}. Bluffs to claim: ${info.bluffs.join(', ')}.`
+      }
+      return `You are a Minion. Demon: ${info.demonName} (${info.demonRole}). Bluffs: ${info.bluffs.join(', ')}.`
+    case 'twoPlayer':
+      return `One of ${info.player1Name} or ${info.player2Name} is the ${info.roleName}.`
+    case 'count':
+      return `${info.count} ${info.label}.`
+    case 'yesno':
+      return `${info.question} → ${info.answer ? 'Yes' : 'No'}.`
+    case 'undertaker':
+      return `${info.executedName} was the ${info.roleName}.`
+    case 'grimoire':
+      return `Grimoire: ${info.entries.map(e => `${e.name} = ${e.role}${e.alive ? '' : ' (dead)'}`).join(', ')}.`
+    case 'noOutsiders':
+      return 'No Outsiders are in play.'
+    case 'ravenkeeper':
+      return `${info.targetName} is the ${info.roleName}.`
+    case 'becameDemon':
+      return info.note
+    case 'chooseTarget':
+    case 'chooseTwoTargets':
+      return ''  // Action prompts aren't informational — skip
+  }
+}
+
+export function buildNightLogEntries(
+  gs: GameState,
+  nightNumber: number
+): Record<string, NightLogEntry[]> {
+  const entries: Record<string, NightLogEntry[]> = {}
+  for (const player of Object.values(gs.players)) {
+    const playerEntries: NightLogEntry[] = []
+    const evilInfo = gs.nightInfoMap[`evil_${player.id}`]
+    if (evilInfo) {
+      const s = summarizeNightInfo(evilInfo)
+      if (s) playerEntries.push({ night: nightNumber, summary: s })
+    }
+    const ownInfo = gs.nightInfoMap[player.id]
+    if (ownInfo) {
+      const s = summarizeNightInfo(ownInfo)
+      if (s) playerEntries.push({ night: nightNumber, summary: s })
+    }
+    if (playerEntries.length > 0) entries[player.id] = playerEntries
+  }
+  return entries
 }
 
 // ── MASTER BUILDER: compute all precomputed info for a night ──────────────────
