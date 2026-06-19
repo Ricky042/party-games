@@ -42,6 +42,7 @@ function normalizeNominations(raw: unknown): Record<string, Nomination> {
     result[id] = {
       ...n,
       votes: Array.isArray(n.votes) ? n.votes : Object.values((n.votes as unknown) ?? {}),
+      voteDeadlineAt: n.voteDeadlineAt ?? null,
     }
   }
   return result

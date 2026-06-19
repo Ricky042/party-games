@@ -59,6 +59,7 @@ export interface Nomination {
   nominatedId: string
   votes: string[]      // IDs of players currently voting YES (execute)
   complete: boolean
+  voteDeadlineAt: number | null  // epoch ms when voting closes automatically
 }
 
 export interface NightLogEntry {

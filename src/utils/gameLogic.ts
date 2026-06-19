@@ -353,7 +353,7 @@ export function addNomination(gs: GameState, nominatorId: string, nominatedId: s
   if (existing.some(n => n.nominatedId === nominatedId)) return null
 
   const id = `nom_${Date.now()}_${Math.random().toString(36).slice(2)}`
-  const nomination = { id, nominatorId, nominatedId, votes: [], complete: false }
+  const nomination = { id, nominatorId, nominatedId, votes: [], complete: false, voteDeadlineAt: Date.now() + 60_000 }
 
   const updates: Partial<GameState> = {
     nominations: { ...gs.nominations, [id]: nomination }
@@ -472,7 +472,7 @@ export function endDay(gs: GameState): Partial<GameState> {
   if (win) return { players, executedTodayId, executedTodayRole, winner: win.winner, winReason: win.reason, phase: 'ended' }
 
   const nightUpdates = startNight({ ...gs, players, executedTodayId, executedTodayRole } as GameState)
-  return { executedTodayId, executedTodayRole, ...nightUpdates }
+  return { executedTodayId, executedTodayRole, ...nightUpdates, nominations: {} }
 }
 
 // ── SLAYER ────────────────────────────────────────────────────────────────────
