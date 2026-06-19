@@ -40,4 +40,5 @@ export interface FAGameState {
   votes: Record<string, string>  // voterId → suspectId
   winner: 'artists' | 'fakeArtist' | null
   winReason: string | null
+  createdAt?: number
 }

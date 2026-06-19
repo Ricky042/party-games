@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import {
-  ref, onValue, set, update, get, remove,
+  ref, onValue, set, update, get, remove, query,
+  orderByChild, endAt,
   onDisconnect as fbOnDisconnect, DataSnapshot
 } from 'firebase/database'
 import { db } from '../firebase'
@@ -100,6 +101,19 @@ function normalizeFAGame(data: unknown): FAGameState {
 
 function gamesRef(roomCode: string) {
   return ref(db, `games/${roomCode}`)
+}
+
+// Delete rooms older than 24 hours — runs fire-and-forget on room creation
+async function cleanupStaleRooms() {
+  const cutoff = Date.now() - 24 * 60 * 60 * 1000
+  try {
+    const staleQ = query(ref(db, 'games'), orderByChild('createdAt'), endAt(cutoff))
+    const snap   = await get(staleQ)
+    if (!snap.exists()) return
+    const deletions: Record<string, null> = {}
+    snap.forEach(child => { deletions[`games/${child.key}`] = null })
+    await update(ref(db), deletions)
+  } catch { /* non-critical */ }
 }
 
 function loadSoloIds(): string[] {
@@ -214,8 +228,9 @@ export function useGame() {
       roleRevealed: false, hasActedThisNight: false, butlerMasterId: null,
     }
 
+    cleanupStaleRooms()
     await set(gamesRef(code), {
-      roomCode: code, phase: 'lobby', dayNumber: 0,
+      roomCode: code, phase: 'lobby', dayNumber: 0, createdAt: Date.now(),
       players: { [connectionOwnerId]: hostPlayer },
       seatOrder: [connectionOwnerId],
       nightStep: 0, nightActors: [], nightInfoMap: {}, nominations: {},
@@ -249,8 +264,9 @@ export function useGame() {
       }
     })
 
+    cleanupStaleRooms()
     await set(gamesRef(code), {
-      roomCode: code, phase: 'lobby', dayNumber: 0,
+      roomCode: code, phase: 'lobby', dayNumber: 0, createdAt: Date.now(),
       players, seatOrder: playerIds,
       nightStep: 0, nightActors: [], nightInfoMap: {}, nominations: {},
       dayTimerEndsAt: null, executedTodayId: null, executedTodayRole: null,
@@ -293,7 +309,9 @@ export function useGame() {
       votes: {},
       winner: null,
       winReason: null,
+      createdAt: Date.now(),
     }
+    cleanupStaleRooms()
     await set(gamesRef(code), initialState)
     storeRoom(code)
     setRoomCode(code)
