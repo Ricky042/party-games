@@ -23,7 +23,7 @@ export function startFAGame(
     category,
     word,
     fakeArtistId,
-    drawOrder: playerIds,
+    drawOrder: [...playerIds, ...playerIds],  // 2 full rounds
     drawStep: 0,
     strokes: {},
     votes: {},

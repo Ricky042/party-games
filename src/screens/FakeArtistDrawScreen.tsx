@@ -199,8 +199,11 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
     pathRef.current = ''
   }
 
-  const currentDrawer = currentDrawerId ? players[currentDrawerId] : null
-  const strokeList    = Object.values(strokes).sort((a, b) => a.stepIndex - b.stepIndex)
+  const currentDrawer  = currentDrawerId ? players[currentDrawerId] : null
+  const strokeList     = Object.values(strokes).sort((a, b) => a.stepIndex - b.stepIndex)
+  const numPlayers     = Object.keys(players).length
+  const currentRound   = numPlayers > 0 ? Math.floor(drawStep / numPlayers) + 1 : 1
+  const totalRounds    = 2
 
   return (
     <div className="screen items-start px-4 py-4 gap-3 animate-fade-in">
@@ -228,19 +231,25 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
         )}
       </div>
 
-      {/* Turn progress bar */}
-      <div className="flex gap-1 w-full max-w-sm z-10 flex-shrink-0">
-        {drawOrder.map((id, i) => {
-          const p = players[id]
-          const done    = i < drawStep
-          const current = i === drawStep
-          return (
-            <div key={id} title={p?.name}
-                 className={`h-1.5 flex-1 rounded-full transition-opacity ${done || current ? 'opacity-100' : 'opacity-20'} ${current ? 'animate-pulse' : ''}`}
-                 style={{ background: p?.color ?? '#888' }}
-            />
-          )
-        })}
+      {/* Round indicator + progress bar */}
+      <div className="w-full max-w-sm z-10 flex-shrink-0">
+        <p className="text-muted text-xs text-center mb-1">Round {currentRound} of {totalRounds}</p>
+        <div className="flex gap-1 items-center">
+          {drawOrder.map((id, i) => {
+            const p = players[id]
+            const done    = i < drawStep
+            const current = i === drawStep
+            return (
+              <>
+                {i === numPlayers && <div key="sep" className="w-px h-3 bg-muted/30 flex-shrink-0 mx-0.5" />}
+                <div key={i} title={p?.name}
+                     className={`h-1.5 flex-1 rounded-full transition-opacity ${done || current ? 'opacity-100' : 'opacity-20'} ${current ? 'animate-pulse' : ''}`}
+                     style={{ background: p?.color ?? '#888' }}
+                />
+              </>
+            )
+          })}
+        </div>
       </div>
 
       {/* SVG canvas */}
@@ -294,15 +303,16 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
         </div>
       )}
 
-      {/* Color legend */}
+      {/* Color legend — unique players only */}
       <div className="flex flex-wrap gap-x-3 gap-y-1 w-full max-w-sm z-10 justify-center">
-        {drawOrder.map((id, i) => {
+        {drawOrder.slice(0, numPlayers).map((id, i) => {
           const p = players[id]
           if (!p) return null
-          const done    = i < drawStep
-          const current = i === drawStep
+          const stepInRound = drawStep % numPlayers
+          const done    = i < stepInRound || currentRound > totalRounds
+          const current = i === stepInRound && currentRound <= totalRounds
           return (
-            <div key={id} className={`flex items-center gap-1 text-xs ${done ? 'opacity-40' : ''}`}>
+            <div key={id} className={`flex items-center gap-1 text-xs ${done && !current ? 'opacity-40' : ''}`}>
               <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ background: p.color }} />
               <span className={current ? 'text-gold' : 'text-parchment'}>{p.name}</span>
               {current && <span className="text-gold">✏</span>}
