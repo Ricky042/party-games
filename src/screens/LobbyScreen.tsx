@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { initializeGame } from '../utils/gameLogic'
 import type { Player } from '../types/game'
+import { RoleListModal } from '../components/RoleListModal'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -47,6 +48,7 @@ export function LobbyScreen({ game }: { game: GameHook }) {
   const [starting, setStarting]     = useState(false)
   const [confirming, setConfirming] = useState<'leave' | 'close' | null>(null)
   const [err, setErr]               = useState('')
+  const [showRoles, setShowRoles]   = useState(false)
   const listRef                     = useRef<HTMLDivElement>(null)
   const [dragging, setDragging]     = useState<number | null>(null)
   const [dropTarget, setDropTarget] = useState<number | null>(null)
@@ -124,6 +126,7 @@ export function LobbyScreen({ game }: { game: GameHook }) {
 
   return (
     <div className="screen items-center px-4 py-8 gap-5 animate-fade-in">
+      {showRoles && <RoleListModal onClose={() => setShowRoles(false)} />}
       <div className="stars" />
 
       {/* Room code */}
@@ -225,6 +228,13 @@ export function LobbyScreen({ game }: { game: GameHook }) {
       <p className="text-muted/40 text-xs z-10 text-center px-4">
         Everyone should join before you start. Roles are assigned automatically.
       </p>
+
+      <button
+        className="text-muted/60 text-sm z-10 flex items-center gap-1.5 hover:text-muted transition-colors"
+        onClick={() => setShowRoles(true)}
+      >
+        <span>📖</span> View all roles
+      </button>
 
       {/* Leave / Close */}
       <div className="w-full max-w-sm z-10 flex flex-col gap-2 mt-2">

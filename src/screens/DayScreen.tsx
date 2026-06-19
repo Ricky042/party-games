@@ -5,6 +5,7 @@ import { ROLES } from '../data/roles'
 import { votesNeeded } from '../data/setup'
 import { GameState, Nomination } from '../types/game'
 import { RolePanelButton } from '../components/RolePanel'
+import { RoleListModal } from '../components/RoleListModal'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -16,6 +17,7 @@ export function DayScreen({ game }: { game: GameHook }) {
   const [timeLeft, setTimeLeft]       = useState<number | null>(null)
   const [nomTimeLeft, setNomTimeLeft] = useState<number | null>(null)
   const [showMenu, setShowMenu]       = useState(false)
+  const [showRoles, setShowRoles]     = useState(false)
 
   // Stable refs so timer callbacks always see current values without stale closures
   const gameStateRef  = useRef(gameState)
@@ -125,6 +127,14 @@ export function DayScreen({ game }: { game: GameHook }) {
 
   return (
     <div className="screen animate-fade-in">
+      {showRoles && <RoleListModal onClose={() => setShowRoles(false)} />}
+
+      {/* 📖 Role list button */}
+      <button
+        className="fixed top-4 left-4 z-40 w-10 h-10 rounded-full bg-night-card border border-night-border flex items-center justify-center text-muted"
+        onClick={() => setShowRoles(true)}
+      >📖</button>
+
       {/* ⚙️ Menu button */}
       <button
         className="fixed top-4 right-4 z-40 w-10 h-10 rounded-full bg-night-card border border-night-border flex items-center justify-center text-muted"
