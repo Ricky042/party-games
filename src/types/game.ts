@@ -74,8 +74,11 @@ export interface GameState {
   players: Record<string, Player>
   seatOrder: string[]
   nightStep: number
-  nightActors: string[]           // playerIds or 'EVIL_REVEAL'
+  nightActors: string[]           // playerIds with active choices this night
   nightInfoMap: Record<string, NightInfoPayload>
+  nightChoices: Record<string, { t1: string | null; t2: string | null }>
+  nightTimerEndsAt: number | null
+  nightResolved: boolean          // true = resolution done, show dawn results
   nominations: Record<string, Nomination>
   dayTimerEndsAt: number | null
   executedTodayId: string | null

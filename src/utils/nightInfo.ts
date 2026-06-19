@@ -361,6 +361,7 @@ export function computeAllNightInfo(
         case 'empath':       map[player.id] = computeEmpathInfo(gs, player);      break
         case 'fortuneTeller': map[player.id] = { kind: 'chooseTwoTargets', prompt: 'Choose 2 players to divine.' }; break
         case 'butler':       map[player.id] = { kind: 'chooseTarget', prompt: 'Choose your Master for tonight.' }; break
+        case 'poisoner':     map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to poison tonight.' }; break
         case 'spy':          map[player.id] = computeSpyInfo(gs); break
       }
     } else {

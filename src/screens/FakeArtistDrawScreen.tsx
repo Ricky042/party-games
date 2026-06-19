@@ -108,6 +108,14 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
   useEffect(() => { faGameRef.current = faGameState })
   useEffect(() => { isMyTurnRef.current = isMyTurn })
 
+  // Prevent the page from panning/scrolling on mobile while drawing
+  useEffect(() => {
+    if (phase !== 'drawing') return
+    const prevent = (e: TouchEvent) => e.preventDefault()
+    document.addEventListener('touchmove', prevent, { passive: false })
+    return () => document.removeEventListener('touchmove', prevent)
+  }, [phase])
+
   // Timer — runs for drawing phase only; no-ops otherwise
   useEffect(() => {
     if (!drawTimerEndsAt || phase !== 'drawing') { setTimeLeft(null); return }

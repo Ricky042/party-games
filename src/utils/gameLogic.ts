@@ -1,8 +1,7 @@
 import { GameState, NightLogEntry, Player, RoleId } from '../types/game'
 import { ROLES, MINIONS } from '../data/roles'
-import { FIRST_NIGHT_ROLES, OTHER_NIGHT_ROLES } from '../data/nightOrder'
 import { assignRoles } from './roleAssignment'
-import { buildNightLogEntries, computeAllNightInfo, computeFortuneTellerResult } from './nightInfo'
+import { buildNightLogEntries, computeAllNightInfo, computeEmpathInfo, computeFortuneTellerResult } from './nightInfo'
 import { votesNeeded } from '../data/setup'
 
 function shuffle<T>(arr: T[]): T[] {
@@ -71,48 +70,28 @@ export function initializeGame(
     ravenKeeperPromptId: null,
     ravenKeeperChoiceId: null,
     nightLog: {},
+    nightChoices: {},
+    nightTimerEndsAt: null,
+    nightResolved: false,
   }
 }
 
 // ── NIGHT ORDER ───────────────────────────────────────────────────────────────
 
+// Returns IDs of players who need to make an active choice this night.
+// Passive info roles (Washerwoman, Empath, etc.) are NOT included — they see
+// their pre-computed info but don't submit a choice.
 export function buildNightActors(gs: GameState, isFirstNight: boolean): string[] {
   const actors: string[] = []
-  const order = isFirstNight ? FIRST_NIGHT_ROLES : OTHER_NIGHT_ROLES
-
-  for (const step of order) {
-    if (step === 'EVIL_REVEAL') {
-      // All evil players participate — store as special token
-      actors.push('EVIL_REVEAL')
-      continue
-    }
-    if (step === 'RAVENKEEPER_CONDITIONAL') {
-      // Added dynamically after Imp kill resolution
-      continue
-    }
-
-    // Find the player with this role (or display role for Drunk)
-    const roleId = step as RoleId
-    const player = Object.values(gs.players).find(p => {
-      if (!p.alive) return false
-      // Imp role might have transferred
-      if (roleId === 'imp') return p.id === gs.impOwnerId || p.role === 'imp'
-      return p.role === roleId || p.displayRole === roleId
-    })
-
-    if (player) {
-      // Skip if role has no night action this night type
-      const def = ROLES[roleId]
-      if (isFirstNight && def.firstNight) actors.push(player.id)
-      if (!isFirstNight && def.otherNights) actors.push(player.id)
-
-      // Undertaker: skip if nothing was executed
-      if (roleId === 'undertaker' && !isFirstNight && !gs.executedTodayId) {
-        actors.pop()
-      }
-    }
+  for (const player of Object.values(gs.players)) {
+    if (!player.alive) continue
+    // The Imp role may have transferred — look up effective role
+    const effectiveRole: RoleId = (player.id === gs.impOwnerId) ? 'imp' : player.displayRole
+    const def = ROLES[effectiveRole]
+    if (!def?.hasNightChoice) continue
+    const active = isFirstNight ? def.firstNight : def.otherNights
+    if (active) actors.push(player.id)
   }
-
   return actors
 }
 
@@ -154,6 +133,9 @@ export function startNight(gs: GameState): Partial<GameState> {
     ravenKeeperChoiceId: null,
     executedTodayId: null,
     executedTodayRole: null,
+    nightChoices: {},
+    nightTimerEndsAt: Date.now() + 25_000,
+    nightResolved: false,
   }
 }
 
@@ -249,6 +231,103 @@ export function resolveNightAction(
   }
 
   return updates
+}
+
+// ── SIMULTANEOUS NIGHT RESOLUTION ─────────────────────────────────────────────
+
+// Resolves all submitted night choices at once (Town of Salem style).
+// Resolution order: Poisoner → Butler → Monk → Imp → Fortune Teller → Empath recompute
+export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
+  const choices = gs.nightChoices ?? {}
+  let players: Record<string, Player> = {}
+  for (const [id, p] of Object.entries(gs.players)) players[id] = { ...p }
+
+  const nightInfoMap = { ...gs.nightInfoMap }
+  let killedLastNightIds: string[] = []
+  let scarletWomanActivatedId: string | null = null
+  let ravenKeeperPromptId: string | null = null
+  let impOwnerId = gs.impOwnerId
+
+  // 1. Clear poison from previous night
+  for (const id of Object.keys(players)) players[id] = { ...players[id], poisoned: false }
+
+  // 2. Apply Poisoner's choice (real role — Drunk cannot display as Poisoner)
+  const poisoner = Object.values(gs.players).find(p => p.alive && p.role === 'poisoner')
+  if (poisoner && choices[poisoner.id]?.t1) {
+    const tid = choices[poisoner.id].t1!
+    if (players[tid]) players[tid] = { ...players[tid], poisoned: true }
+  }
+
+  // 3. Apply Butler's master choice
+  const butler = Object.values(gs.players).find(p => p.alive && (p.role === 'butler' || p.displayRole === 'butler'))
+  if (butler) {
+    players[butler.id] = { ...players[butler.id], butlerMasterId: choices[butler.id]?.t1 ?? null }
+  }
+
+  // 4. Apply Monk's protection (real role only — Drunk-as-Monk grants no actual protection)
+  const monk = Object.values(gs.players).find(p => p.alive && p.role === 'monk')
+  if (monk && choices[monk.id]?.t1) {
+    const tid = choices[monk.id].t1!
+    if (tid !== monk.id && players[tid]) players[tid] = { ...players[tid], protected: true }
+  }
+
+  // 5. Resolve Imp's kill
+  const impPlayer = Object.values(gs.players).find(p => p.alive && (p.role === 'imp' || p.id === gs.impOwnerId))
+  if (impPlayer && choices[impPlayer.id]?.t1) {
+    const { newPlayers, killedIds, scarletWomanId, ravenKeeperId } = resolveImpKill(
+      { ...gs, players } as GameState, players, impPlayer.id, choices[impPlayer.id].t1!
+    )
+    players = newPlayers
+    killedLastNightIds = killedIds
+    if (scarletWomanId) {
+      scarletWomanActivatedId = scarletWomanId
+      impOwnerId = scarletWomanId
+      nightInfoMap[scarletWomanId] = { kind: 'becameDemon', note: 'The Demon died. You are now the Imp.' }
+    }
+    if (ravenKeeperId) ravenKeeperPromptId = ravenKeeperId
+  }
+
+  // 6. Compute Fortune Teller result using post-poison player state
+  const ftPlayer = Object.values(gs.players).find(p => p.alive && (p.role === 'fortuneTeller' || p.displayRole === 'fortuneTeller'))
+  if (ftPlayer && choices[ftPlayer.id]?.t1 && choices[ftPlayer.id]?.t2) {
+    const result = computeFortuneTellerResult(
+      { ...gs, players } as GameState,
+      players[ftPlayer.id],  // use post-poison version
+      choices[ftPlayer.id].t1!,
+      choices[ftPlayer.id].t2!
+    )
+    nightInfoMap[ftPlayer.id] = result
+  }
+
+  // 7. Recompute Empath after kills (Empath wakes after Imp in BotC)
+  const empathPlayer = Object.values(gs.players).find(p => p.alive && p.role === 'empath')
+  if (empathPlayer) {
+    nightInfoMap[empathPlayer.id] = computeEmpathInfo({ ...gs, players } as GameState, players[empathPlayer.id])
+  }
+
+  return {
+    players,
+    killedLastNightIds,
+    scarletWomanActivatedId,
+    impOwnerId,
+    ravenKeeperPromptId,
+    nightInfoMap,
+    nightResolved: !ravenKeeperPromptId,
+    nightChoices: {},
+  }
+}
+
+// Called after Ravenkeeper submits their choice (they act after their own death is resolved)
+export function resolveRavenKeeper(gs: GameState, rkId: string, targetId: string): Partial<GameState> {
+  const target = gs.players[targetId]
+  return {
+    nightInfoMap: {
+      ...gs.nightInfoMap,
+      [rkId]: { kind: 'ravenkeeper', targetName: target.name, roleName: ROLES[target.role].name },
+    },
+    ravenKeeperChoiceId: targetId,
+    nightResolved: true,
+  }
 }
 
 function resolveImpKill(

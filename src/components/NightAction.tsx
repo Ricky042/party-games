@@ -6,23 +6,19 @@ interface Props {
   role: RoleId
   info: NightInfoPayload
   players: Player[]
-  isMyTurn: boolean
-  advancing?: boolean
-  onAcknowledge?: () => void
+  timeLeft?: number | null
+  submitted?: boolean
   onSubmitOne?: (targetId: string) => void
   onSubmitTwo?: (target1Id: string, target2Id: string) => void
 }
 
-export function NightAction({ role, info, players, advancing, onAcknowledge, onSubmitOne, onSubmitTwo }: Props) {
+export function NightAction({ role, info, players, timeLeft, submitted, onSubmitOne, onSubmitTwo }: Props) {
   const [selected1, setSelected1] = useState<string | null>(null)
   const [selected2, setSelected2] = useState<string | null>(null)
-  const [showResult, setShowResult] = useState(false)
 
   const roleDef = ROLES[role]
 
-  function handleSelectOne(id: string) {
-    setSelected1(id)
-  }
+  function handleSelectOne(id: string) { setSelected1(id) }
 
   function handleSelectForTwo(id: string) {
     if (selected1 === id) {
@@ -39,19 +35,8 @@ export function NightAction({ role, info, players, advancing, onAcknowledge, onS
     }
   }
 
-  function handleSubmitTwo() {
-    if (selected1 && selected2) onSubmitTwo?.(selected1, selected2)
-  }
-
-  function handleFortuneTellerSubmit() {
-    if (selected1 && selected2) {
-      // Show result after submission
-      setShowResult(true)
-      onSubmitTwo?.(selected1, selected2)
-    }
-  }
-
   const roleEmoji = roleDef.type === 'demon' ? '👹' : roleDef.type === 'minion' ? '😈' : roleDef.type === 'outsider' ? '🙈' : '✨'
+  const isTimedOut = timeLeft === 0
 
   return (
     <div className="flex flex-col items-center gap-6 px-6 w-full max-w-sm z-10 animate-slide-up">
@@ -61,60 +46,52 @@ export function NightAction({ role, info, players, advancing, onAcknowledge, onS
         <h2 className={`font-gothic text-2xl font-bold mt-1 ${roleDef.alignment === 'evil' ? 'text-blood-light' : 'text-gold'}`}>
           {roleDef.name}
         </h2>
+        {timeLeft !== null && timeLeft !== undefined && !submitted && (
+          <p className={`text-sm font-bold mt-1 ${timeLeft <= 5 ? 'text-red-400' : 'text-muted'}`}>
+            {timeLeft}s remaining
+          </p>
+        )}
       </div>
 
-      <NightInfoDisplay
-        info={info}
-        players={players}
-        selected1={selected1}
-        selected2={selected2}
-        onSelectOne={handleSelectOne}
-        onSelectForTwo={handleSelectForTwo}
-        showResult={showResult}
-      />
+      {submitted ? (
+        <div className="info-panel w-full text-center border-green-500/40">
+          <p className="text-green-400 font-bold text-lg">✓ Choice submitted</p>
+          <p className="text-muted text-sm mt-1">Waiting for night to end…</p>
+        </div>
+      ) : (
+        <NightInfoDisplay
+          info={info}
+          players={players}
+          selected1={selected1}
+          selected2={selected2}
+          onSelectOne={handleSelectOne}
+          onSelectForTwo={handleSelectForTwo}
+        />
+      )}
 
-      {/* Action buttons */}
-      {info.kind === 'chooseTarget' && (
+      {/* Submit buttons — only for active choice roles, hidden after submission */}
+      {!submitted && !isTimedOut && info.kind === 'chooseTarget' && (
         <button
           className="btn-primary w-full"
-          disabled={!selected1 || advancing}
+          disabled={!selected1}
           onClick={() => selected1 && onSubmitOne?.(selected1)}
         >
-          {advancing ? 'Confirming…' : 'Confirm & Sleep'}
+          Submit Choice
         </button>
       )}
 
-      {info.kind === 'chooseTwoTargets' && role !== 'fortuneTeller' && (
+      {!submitted && !isTimedOut && info.kind === 'chooseTwoTargets' && (
         <button
           className="btn-primary w-full"
-          disabled={!selected1 || !selected2 || advancing}
-          onClick={handleSubmitTwo}
+          disabled={!selected1 || !selected2}
+          onClick={() => selected1 && selected2 && onSubmitTwo?.(selected1, selected2)}
         >
-          {advancing ? 'Confirming…' : 'Confirm & Sleep'}
+          {role === 'fortuneTeller' ? '🔮 Divine' : 'Submit Choice'}
         </button>
       )}
 
-      {info.kind === 'chooseTwoTargets' && role === 'fortuneTeller' && !showResult && (
-        <button
-          className="btn-primary w-full"
-          disabled={!selected1 || !selected2 || advancing}
-          onClick={handleFortuneTellerSubmit}
-        >
-          {advancing ? 'Divining…' : '🔮 Divine'}
-        </button>
-      )}
-
-      {(info.kind === 'count' || info.kind === 'twoPlayer' || info.kind === 'noOutsiders' ||
-        info.kind === 'undertaker' || info.kind === 'evilReveal' || info.kind === 'grimoire' ||
-        info.kind === 'ravenkeeper' || info.kind === 'becameDemon' ||
-        (info.kind === 'yesno' && showResult)) && (
-        <button
-          className="btn-primary w-full"
-          disabled={advancing}
-          onClick={onAcknowledge}
-        >
-          {advancing ? 'Processing…' : 'Got it — go to sleep 🌙'}
-        </button>
+      {isTimedOut && !submitted && (info.kind === 'chooseTarget' || info.kind === 'chooseTwoTargets') && (
+        <p className="text-muted text-sm text-center">Time's up — your choice was skipped.</p>
       )}
     </div>
   )
@@ -129,10 +106,9 @@ interface DisplayProps {
   selected2: string | null
   onSelectOne: (id: string) => void
   onSelectForTwo: (id: string) => void
-  showResult: boolean
 }
 
-function NightInfoDisplay({ info, players, selected1, selected2, onSelectOne, onSelectForTwo, showResult }: DisplayProps) {
+function NightInfoDisplay({ info, players, selected1, selected2, onSelectOne, onSelectForTwo }: DisplayProps) {
   switch (info.kind) {
     case 'evilReveal': {
       const minionEntries = info.minionEntries ?? []
@@ -215,13 +191,9 @@ function NightInfoDisplay({ info, players, selected1, selected2, onSelectOne, on
       return (
         <div className="info-panel w-full text-center">
           <p className="text-muted text-sm mb-3">{info.question}</p>
-          {showResult ? (
-            <p className={`font-gothic text-4xl font-bold ${info.answer ? 'text-blood-glow' : 'text-good-light'}`}>
-              {info.answer ? '✓ YES' : '✗ NO'}
-            </p>
-          ) : (
-            <p className="text-muted italic">Choose 2 players first…</p>
-          )}
+          <p className={`font-gothic text-4xl font-bold ${info.answer ? 'text-blood-glow' : 'text-good-light'}`}>
+            {info.answer ? '✓ YES' : '✗ NO'}
+          </p>
         </div>
       )
 
