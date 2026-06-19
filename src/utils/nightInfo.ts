@@ -280,6 +280,23 @@ export function computeSpyInfo(gs: GameState): NightInfoPayload {
   return { kind: 'grimoire', entries }
 }
 
+// ── NIGHT LOG: choice summaries for active roles ──────────────────────────────
+
+export function buildChoiceLogSummary(
+  role: RoleId,
+  choice: { t1: string | null; t2: string | null },
+  players: Record<string, Player>
+): string {
+  const t1 = choice.t1 ? (players[choice.t1]?.name ?? '?') : null
+  switch (role) {
+    case 'poisoner': return t1 ? `You poisoned ${t1}.` : ''
+    case 'monk':     return t1 ? `You protected ${t1} from the Demon.` : ''
+    case 'butler':   return t1 ? `You chose ${t1} as your Master.` : ''
+    case 'imp':      return t1 ? `You chose to kill ${t1}.` : ''
+    default:         return ''
+  }
+}
+
 // ── NIGHT LOG SUMMARY ─────────────────────────────────────────────────────────
 
 export function summarizeNightInfo(info: NightInfoPayload): string {

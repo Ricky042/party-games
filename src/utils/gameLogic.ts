@@ -1,7 +1,7 @@
 import { GameState, NightLogEntry, Player, RoleId } from '../types/game'
 import { ROLES, MINIONS } from '../data/roles'
 import { assignRoles } from './roleAssignment'
-import { buildNightLogEntries, computeAllNightInfo, computeEmpathInfo, computeFortuneTellerResult } from './nightInfo'
+import { buildChoiceLogSummary, computeAllNightInfo, computeEmpathInfo, computeFortuneTellerResult, summarizeNightInfo } from './nightInfo'
 import { votesNeeded } from '../data/setup'
 
 function shuffle<T>(arr: T[]): T[] {
@@ -100,16 +100,10 @@ export function buildNightActors(gs: GameState, isFirstNight: boolean): string[]
 export function startNight(gs: GameState): Partial<GameState> {
   const isFirst = gs.phase === 'roleReveal' || gs.dayNumber === 0
 
-  // Save this night's info to the per-player log before overwriting
-  const prevLog: Record<string, NightLogEntry[]> = {}
+  // Preserve the night log — entries are appended during resolveAllNightChoices
+  const nightLog: Record<string, NightLogEntry[]> = {}
   for (const [id, entries] of Object.entries(gs.nightLog ?? {})) {
-    prevLog[id] = Array.isArray(entries) ? [...entries] : Object.values(entries ?? {})
-  }
-  if (gs.dayNumber > 0) {
-    const newEntries = buildNightLogEntries(gs, gs.dayNumber)
-    for (const [playerId, entries] of Object.entries(newEntries)) {
-      prevLog[playerId] = [...(prevLog[playerId] ?? []), ...entries]
-    }
+    nightLog[id] = Array.isArray(entries) ? [...entries] : Object.values(entries ?? {})
   }
 
   const nightInfoMap = computeAllNightInfo(gs, isFirst)
@@ -125,7 +119,7 @@ export function startNight(gs: GameState): Partial<GameState> {
     nightStep: 0,
     nightActors,
     nightInfoMap,
-    nightLog: prevLog,
+    nightLog,
     players: clearedPlayers,
     killedLastNightIds: [],
     scarletWomanActivatedId: null,
@@ -305,6 +299,38 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
     nightInfoMap[empathPlayer.id] = computeEmpathInfo({ ...gs, players } as GameState, players[empathPlayer.id])
   }
 
+  // Build night log entries now — choices still available, nightInfoMap fully resolved
+  const nightNumber = gs.dayNumber + 1
+  const nightLog: Record<string, NightLogEntry[]> = {}
+  for (const [id, entries] of Object.entries(gs.nightLog ?? {})) {
+    nightLog[id] = Array.isArray(entries) ? [...entries] : Object.values(entries ?? {})
+  }
+
+  // Evil reveals (stored under evil_<playerId> keys)
+  for (const [key, info] of Object.entries(nightInfoMap)) {
+    if (!key.startsWith('evil_')) continue
+    const pid = key.slice(5)
+    const s = summarizeNightInfo(info)
+    if (s) nightLog[pid] = [...(nightLog[pid] ?? []), { night: nightNumber, summary: s }]
+  }
+
+  // Active choices: Poisoner, Monk, Butler, Imp
+  for (const [pid, choice] of Object.entries(choices)) {
+    const p = gs.players[pid]
+    if (!p) continue
+    const effectiveRole: RoleId = (p.id === gs.impOwnerId || p.role === 'imp') ? 'imp' : p.displayRole
+    const s = buildChoiceLogSummary(effectiveRole, choice, players)
+    if (s) nightLog[pid] = [...(nightLog[pid] ?? []), { night: nightNumber, summary: s }]
+  }
+
+  // Resolved passive info: Empath count, FT yesno, Undertaker, Washerwoman, Chef, Spy, etc.
+  for (const [pid, info] of Object.entries(nightInfoMap)) {
+    if (pid.startsWith('evil_')) continue
+    if (info.kind === 'chooseTarget' || info.kind === 'chooseTwoTargets') continue
+    const s = summarizeNightInfo(info)
+    if (s) nightLog[pid] = [...(nightLog[pid] ?? []), { night: nightNumber, summary: s }]
+  }
+
   return {
     players,
     killedLastNightIds,
@@ -314,19 +340,27 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
     nightInfoMap,
     nightResolved: !ravenKeeperPromptId,
     nightChoices: {},
+    nightLog,
   }
 }
 
 // Called after Ravenkeeper submits their choice (they act after their own death is resolved)
 export function resolveRavenKeeper(gs: GameState, rkId: string, targetId: string): Partial<GameState> {
   const target = gs.players[targetId]
+  const rkInfo = { kind: 'ravenkeeper' as const, targetName: target.name, roleName: ROLES[target.role].name }
+
+  const nightLog: Record<string, NightLogEntry[]> = {}
+  for (const [id, entries] of Object.entries(gs.nightLog ?? {})) {
+    nightLog[id] = Array.isArray(entries) ? [...entries] : Object.values(entries ?? {})
+  }
+  const s = summarizeNightInfo(rkInfo)
+  if (s) nightLog[rkId] = [...(nightLog[rkId] ?? []), { night: gs.dayNumber + 1, summary: s }]
+
   return {
-    nightInfoMap: {
-      ...gs.nightInfoMap,
-      [rkId]: { kind: 'ravenkeeper', targetName: target.name, roleName: ROLES[target.role].name },
-    },
+    nightInfoMap: { ...gs.nightInfoMap, [rkId]: rkInfo },
     ravenKeeperChoiceId: targetId,
     nightResolved: true,
+    nightLog,
   }
 }
 

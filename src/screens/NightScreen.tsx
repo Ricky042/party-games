@@ -238,7 +238,10 @@ export function NightScreen({ game }: { game: GameHook }) {
   }
 
   // ── INPUT PHASE ─────────────────────────────────────────────────────────────
-  const showSleepScreen = !myEvilInfo && !myInfo && !hasMyChoice
+  // Empath's count depends on who dies this night — suppress it until results phase
+  const isPostResolutionRole = myPlayer.displayRole === 'empath'
+  const showPassiveInfo = Boolean(myInfo && !hasMyChoice && !isPostResolutionRole)
+  const showSleepScreen = !myEvilInfo && !showPassiveInfo && !isPostResolutionRole && !hasMyChoice
 
   return (
     <div className="night-overlay animate-fade-in">
@@ -298,14 +301,24 @@ export function NightScreen({ game }: { game: GameHook }) {
           />
         )}
 
-        {/* Passive info (no active choice needed) */}
-        {myInfo && !hasMyChoice && (
+        {/* Passive info (no active choice, reveals immediately — e.g. Washerwoman, Chef) */}
+        {showPassiveInfo && (
           <NightAction
             role={myPlayer.displayRole}
-            info={myInfo}
+            info={myInfo!}
             players={[]}
             timeLeft={timeLeft}
           />
+        )}
+
+        {/* Post-resolution roles wait until dawn — their result depends on night actions */}
+        {isPostResolutionRole && (
+          <div className="card w-full text-center border-gold/20">
+            <p className="text-3xl mb-2">🌙</p>
+            <p className="text-gold/80 font-gothic text-lg">Waiting for dawn…</p>
+            <p className="text-muted text-sm mt-1">Night events may change your result.</p>
+            <p className="text-muted/60 text-xs mt-1">Your count will be revealed when the night resolves.</p>
+          </div>
         )}
 
         {/* Sleep screen for players with no info this night */}
