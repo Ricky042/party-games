@@ -114,7 +114,8 @@ export function FakeArtistLobbyScreen({ game }: { game: GameHook }) {
                 value={word}
                 onChange={e => setWord(e.target.value)}
                 disabled={category === 'Random'}
-                className="w-full bg-surface border border-gold/30 rounded-lg px-3 py-2 text-parchment text-sm focus:outline-none focus:border-gold/60 disabled:opacity-40"
+                className="w-full bg-gray-800 border border-gold/30 rounded-lg px-3 py-2 text-parchment text-sm focus:outline-none focus:border-gold/60 disabled:opacity-40"
+                style={{ colorScheme: 'dark' }}
               >
                 {category === 'Random'
                   ? <option value="Random">🎲 Random Word (auto)</option>
