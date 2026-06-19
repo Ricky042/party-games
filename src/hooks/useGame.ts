@@ -24,6 +24,7 @@ function normalize(data: unknown): GameState {
     nightChoices:       gs.nightChoices      ?? {},
     nightTimerEndsAt:   gs.nightTimerEndsAt  ?? null,
     nightResolved:      gs.nightResolved     ?? false,
+    dawnTimerEndsAt:    gs.dawnTimerEndsAt   ?? null,
     nominations:        normalizeNominations(gs.nominations),
     nightLog:           normalizeNightLog(gs.nightLog),
     killedLastNightIds: Array.isArray(gs.killedLastNightIds) ? gs.killedLastNightIds : Object.values(gs.killedLastNightIds ?? {}),

@@ -11,10 +11,12 @@ export function NightScreen({ game }: { game: GameHook }) {
   const { gameState, myPlayer, myPlayerId, amHost, updateGame, leaveGame, closeRoom } = game
 
   // ── ALL HOOKS UNCONDITIONALLY AT TOP ─────────────────────────────────────────
-  const [timeLeft, setTimeLeft] = useState<number | null>(null)
+  const [timeLeft, setTimeLeft]         = useState<number | null>(null)
+  const [dawnTimeLeft, setDawnTimeLeft] = useState<number | null>(null)
   const [showMenu, setShowMenu] = useState(false)
   const [busy, setBusy]         = useState(false)
   const resolvedRef  = useRef(false)
+  const dawnFiredRef = useRef(false)
   const gameStateRef = useRef(gameState)
   const amHostRef    = useRef(amHost)
   useEffect(() => { gameStateRef.current = gameState })
@@ -22,6 +24,7 @@ export function NightScreen({ game }: { game: GameHook }) {
 
   // Safely derive values (optional-chain so hooks work before null check)
   const nightTimerEndsAt = gameState?.nightTimerEndsAt ?? null
+  const dawnTimerEndsAt  = gameState?.dawnTimerEndsAt  ?? null
   const nightResolved    = gameState?.nightResolved    ?? false
   const nightActors      = gameState?.nightActors      ?? []
   const nightChoices     = gameState?.nightChoices     ?? {}
@@ -66,6 +69,26 @@ export function NightScreen({ game }: { game: GameHook }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(nightChoices), nightActors.join(','), amHost, nightResolved])
 
+  // Dawn auto-break — 7-second countdown after night resolves
+  useEffect(() => {
+    if (!dawnTimerEndsAt || !nightResolved) { setDawnTimeLeft(null); dawnFiredRef.current = false; return }
+
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((dawnTimerEndsAt - Date.now()) / 1000))
+      setDawnTimeLeft(left)
+      if (left === 0 && amHostRef.current && !dawnFiredRef.current) {
+        dawnFiredRef.current = true
+        const gs = gameStateRef.current
+        if (!gs) return
+        updateGame(endNight(gs) as Partial<GameState>).catch(() => { dawnFiredRef.current = false })
+      }
+    }
+    tick()
+    const id = setInterval(tick, 500)
+    return () => clearInterval(id)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dawnTimerEndsAt, nightResolved])
+
   // ── CONDITIONAL RETURNS AFTER ALL HOOKS ─────────────────────────────────────
   if (!gameState || !myPlayer) return null
 
@@ -98,13 +121,14 @@ export function NightScreen({ game }: { game: GameHook }) {
     } catch { resolvedRef.current = false } finally { setBusy(false) }
   }
 
-  // Host ends night and transitions to day
+  // Host ends night and transitions to day (also used for manual skip)
   async function handleDawnBreaks() {
-    if (!gameState || busy) return
+    if (!gameState || busy || dawnFiredRef.current) return
+    dawnFiredRef.current = true
     setBusy(true)
     try {
       await updateGame(endNight(gameState) as Partial<GameState>)
-    } finally { setBusy(false) }
+    } catch { dawnFiredRef.current = false } finally { setBusy(false) }
   }
 
   const killedPlayers = (gameState.killedLastNightIds ?? [])
@@ -193,13 +217,21 @@ export function NightScreen({ game }: { game: GameHook }) {
 
           <RolePanelButton myPlayer={myPlayer} nightLog={gameState.nightLog?.[myPlayerId] ?? []} />
 
-          {amHost ? (
-            <button className="btn-primary py-4 px-10 text-lg" onClick={handleDawnBreaks} disabled={busy}>
-              {busy ? 'Transitioning…' : '☀️ Dawn Breaks'}
-            </button>
-          ) : (
-            <p className="text-muted text-sm animate-pulse">Waiting for dawn to break…</p>
-          )}
+          <div className="flex flex-col items-center gap-3 w-full">
+            {dawnTimeLeft !== null && dawnTimeLeft > 0 && (
+              <div className="text-center">
+                <p className="text-muted/60 text-xs uppercase tracking-widest">Day begins in</p>
+                <p className={`font-gothic text-5xl font-bold tabular-nums mt-1 ${dawnTimeLeft <= 3 ? 'text-amber-400 animate-pulse' : 'text-gold'}`}>
+                  {dawnTimeLeft}s
+                </p>
+              </div>
+            )}
+            {amHost && (
+              <button className="btn-secondary py-2 px-8 text-sm" onClick={handleDawnBreaks} disabled={busy}>
+                {busy ? 'Transitioning…' : '☀️ Skip to Day'}
+              </button>
+            )}
+          </div>
         </div>
       </div>
     )

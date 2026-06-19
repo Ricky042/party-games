@@ -73,6 +73,7 @@ export function initializeGame(
     nightChoices: {},
     nightTimerEndsAt: null,
     nightResolved: false,
+    dawnTimerEndsAt: null,
   }
 }
 
@@ -130,6 +131,7 @@ export function startNight(gs: GameState): Partial<GameState> {
     nightChoices: {},
     nightTimerEndsAt: Date.now() + 25_000,
     nightResolved: false,
+    dawnTimerEndsAt: null,
   }
 }
 
@@ -339,6 +341,7 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
     ravenKeeperPromptId,
     nightInfoMap,
     nightResolved: !ravenKeeperPromptId,
+    dawnTimerEndsAt: ravenKeeperPromptId ? null : Date.now() + 7_000,
     nightChoices: {},
     nightLog,
   }
@@ -360,6 +363,7 @@ export function resolveRavenKeeper(gs: GameState, rkId: string, targetId: string
     nightInfoMap: { ...gs.nightInfoMap, [rkId]: rkInfo },
     ravenKeeperChoiceId: targetId,
     nightResolved: true,
+    dawnTimerEndsAt: Date.now() + 7_000,
     nightLog,
   }
 }
@@ -448,6 +452,8 @@ export function endNight(gs: GameState): Partial<GameState> {
     dayTimerEndsAt: null,
     winner: win?.winner ?? null,
     winReason: win?.reason ?? null,
+    nightResolved: false,
+    dawnTimerEndsAt: null,
   }
 }
 
