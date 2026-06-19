@@ -6,13 +6,17 @@ import { execSync } from 'child_process'
 function git(cmd: string, fallback: string) {
   try { return execSync(cmd, { encoding: 'utf8' }).trim() } catch { return fallback }
 }
-const buildNumber = git('git rev-list --count HEAD', '0')
-const buildHash   = git('git rev-parse --short HEAD', '???????')
+
+// VERCEL_GIT_COMMIT_SHA is set by Vercel at build time; fall back to local git
+const rawHash   = process.env.VERCEL_GIT_COMMIT_SHA ?? git('git rev-parse HEAD', '0000000')
+const buildHash = rawHash.slice(0, 7)
+const now       = new Date()
+const buildDate = now.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) // "19 Jun"
 
 export default defineConfig({
   define: {
-    __BUILD_NUMBER__: JSON.stringify(buildNumber),
-    __BUILD_HASH__:   JSON.stringify(buildHash),
+    __BUILD_HASH__: JSON.stringify(buildHash),
+    __BUILD_DATE__: JSON.stringify(buildDate),
   },
   plugins: [
     react(),
