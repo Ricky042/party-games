@@ -48,31 +48,33 @@ function ColorLegend({ faGameState }: { faGameState: FAGameState }) {
 
 export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
   const { faGameState, faMyPlayer, faAmHost, updateRoom, closeRoom } = game
-  const [guess, setGuess]       = useState('')
-  const [timeLeft, setTimeLeft] = useState<number | null>(null)
+
+  // ── ALL HOOKS UNCONDITIONALLY AT THE TOP ─────────────────────────────────────
+  const [guess, setGuess]           = useState('')
+  const [timeLeft, setTimeLeft]     = useState<number | null>(null)
   const [myVoteSent, setMyVoteSent] = useState(false)
   const faGameRef   = useRef(faGameState)
   const faAmHostRef = useRef(faAmHost)
 
+  // Derive values safely — optional-chain so they work even when faGameState is null
+  const phase            = faGameState?.phase ?? 'lobby'
+  const fakeArtistId     = faGameState?.fakeArtistId ?? ''
+  const players          = faGameState?.players ?? {}
+  const guessTimerEndsAt = faGameState?.guessTimerEndsAt ?? null
+  const votes            = faGameState?.votes ?? {}
+  const isFakeArtist     = faMyPlayer?.id === fakeArtistId
+  const myVote           = faMyPlayer ? votes[faMyPlayer.id] : null
+
+  // Keep refs in sync
   useEffect(() => { faGameRef.current = faGameState })
   useEffect(() => { faAmHostRef.current = faAmHost })
 
-  if (!faGameState) return null
-
-  const { phase, fakeArtistId, players, guessTimerEndsAt, votes } = faGameState
-  const isFakeArtist    = faMyPlayer?.id === fakeArtistId
-  const fakeArtistPlayer = players[fakeArtistId]
-  const voteCount        = Object.keys(votes).length
-  const totalPlayers     = Object.keys(players).length
-  const myVote           = faMyPlayer ? votes[faMyPlayer.id] : null
-
-  // Sync local voted state from Firebase
+  // Sync local vote-sent flag from Firebase (e.g. after page refresh)
   useEffect(() => {
     if (myVote) setMyVoteSent(true)
   }, [myVote])
 
-  // Guess-phase countdown — host skips to voting when time runs out
-  // eslint-disable-next-line react-hooks/rules-of-hooks
+  // Guess-phase countdown — host auto-skips to voting on expiry
   useEffect(() => {
     if (phase !== 'reveal' || !guessTimerEndsAt) { setTimeLeft(null); return }
     let skipped = false
@@ -90,6 +92,13 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
     return () => clearInterval(id)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, guessTimerEndsAt])
+
+  // ── CONDITIONAL RETURNS AFTER ALL HOOKS ─────────────────────────────────────
+  if (!faGameState) return null
+
+  const fakeArtistPlayer = players[fakeArtistId]
+  const voteCount        = Object.keys(votes).length
+  const totalPlayers     = Object.keys(players).length
 
   async function handleGuess() {
     if (!guess.trim() || !faGameState) return
@@ -117,7 +126,6 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
           </p>
         </div>
 
-        {/* Fake artist reveal */}
         <div className="card w-full max-w-xs z-10 flex flex-col gap-2">
           <div className="flex items-center gap-3">
             <div
@@ -150,12 +158,11 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
         <DrawingDisplay faGameState={faGameState} />
         <ColorLegend faGameState={faGameState} />
 
-        {faAmHost && (
+        {faAmHost ? (
           <button className="btn-danger py-3 px-8 z-10" onClick={closeRoom}>
             End Game
           </button>
-        )}
-        {!faAmHost && (
+        ) : (
           <p className="text-muted/60 text-xs z-10">Waiting for host to end the game…</p>
         )}
       </div>
@@ -177,9 +184,9 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
 
         <div className="w-full max-w-sm z-10 flex flex-col gap-2">
           {Object.values(players).map(p => {
-            const isMyChoice   = myVote === p.id
-            const hasVoted     = p.id in votes
-            const locked       = myVoteSent
+            const isMyChoice = myVote === p.id
+            const hasVoted   = p.id in votes
+            const locked     = myVoteSent
             return (
               <button
                 key={p.id}

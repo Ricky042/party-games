@@ -82,44 +82,35 @@ function WordRevealScreen({
 export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
   const { faGameState, faMyPlayer, faAmHost, updateRoom } = game
 
-  const [timeLeft, setTimeLeft]     = useState<number | null>(null)
+  // ── ALL HOOKS MUST BE UNCONDITIONAL AND BEFORE ANY EARLY RETURNS ────────────
+  const [timeLeft, setTimeLeft]       = useState<number | null>(null)
   const [currentPath, setCurrentPath] = useState('')
   const [isPointerDown, setIsPointerDown] = useState(false)
-  const svgRef      = useRef<SVGSVGElement>(null)
-  const pathRef     = useRef('')
-  const faGameRef   = useRef(faGameState)
-  const isMyTurnRef = useRef(false)
+  const svgRef       = useRef<SVGSVGElement>(null)
+  const pathRef      = useRef('')
+  const faGameRef    = useRef(faGameState)
+  const isMyTurnRef  = useRef(false)
   const submittedRef = useRef(false)
 
-  // Keep refs in sync
-  useEffect(() => { faGameRef.current = faGameState })
-
-  if (!faGameState) return null
-
-  const { phase, drawOrder, drawStep, drawTimerEndsAt, strokes, players, fakeArtistId } = faGameState
+  // Derive values safely — all optional-chain so they work even when faGameState is null
+  const phase           = faGameState?.phase ?? 'lobby'
+  const drawOrder       = faGameState?.drawOrder ?? []
+  const drawStep        = faGameState?.drawStep ?? 0
+  const drawTimerEndsAt = faGameState?.drawTimerEndsAt ?? null
+  const strokes         = faGameState?.strokes ?? {}
+  const players         = faGameState?.players ?? {}
+  const fakeArtistId    = faGameState?.fakeArtistId ?? ''
   const currentDrawerId = drawOrder[drawStep] ?? null
-  const currentDrawer   = currentDrawerId ? players[currentDrawerId] : null
   const isMyTurn        = faMyPlayer?.id === currentDrawerId
   const isFakeArtist    = faMyPlayer?.id === fakeArtistId
 
+  // Keep refs in sync every render
+  useEffect(() => { faGameRef.current = faGameState })
   useEffect(() => { isMyTurnRef.current = isMyTurn })
 
-  // Word reveal phase
-  if (phase === 'wordReveal') {
-    return (
-      <WordRevealScreen
-        faGameState={faGameState}
-        faMyPlayer={faMyPlayer}
-        faAmHost={faAmHost}
-        updateRoom={updateRoom}
-      />
-    )
-  }
-
-  // Timer countdown + auto-submit when time expires
-  // eslint-disable-next-line react-hooks/rules-of-hooks
+  // Timer — runs for drawing phase only; no-ops otherwise
   useEffect(() => {
-    if (!drawTimerEndsAt) { setTimeLeft(null); return }
+    if (!drawTimerEndsAt || phase !== 'drawing') { setTimeLeft(null); return }
     submittedRef.current = false
 
     const tick = () => {
@@ -139,7 +130,21 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
     const id = setInterval(tick, 500)
     return () => clearInterval(id)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drawTimerEndsAt, faMyPlayer?.id, drawStep])
+  }, [drawTimerEndsAt, faMyPlayer?.id, drawStep, phase])
+
+  // ── CONDITIONAL RETURNS AFTER ALL HOOKS ─────────────────────────────────────
+  if (!faGameState) return null
+
+  if (phase === 'wordReveal') {
+    return (
+      <WordRevealScreen
+        faGameState={faGameState}
+        faMyPlayer={faMyPlayer}
+        faAmHost={faAmHost}
+        updateRoom={updateRoom}
+      />
+    )
+  }
 
   // SVG coordinate helper
   function getCoords(e: React.PointerEvent<SVGSVGElement>) {
@@ -186,7 +191,8 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
     pathRef.current = ''
   }
 
-  const strokeList = Object.values(strokes).sort((a, b) => a.stepIndex - b.stepIndex)
+  const currentDrawer = currentDrawerId ? players[currentDrawerId] : null
+  const strokeList    = Object.values(strokes).sort((a, b) => a.stepIndex - b.stepIndex)
 
   return (
     <div className="screen items-start px-4 py-4 gap-3 animate-fade-in">
@@ -242,11 +248,10 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
         >
-          {/* Completed strokes */}
           {strokeList.map(s => (
             <path
               key={s.stepIndex}
-              d={s.path}
+              d={s.path || 'M 0 0'}
               stroke={s.color}
               strokeWidth={3}
               fill="none"
@@ -254,7 +259,6 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
               strokeLinejoin="round"
             />
           ))}
-          {/* Current stroke (local, not yet submitted) */}
           {currentPath && (
             <path
               d={currentPath}
@@ -274,7 +278,7 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
           <button
             className="btn-primary w-full py-3"
             onClick={handleSubmit}
-            disabled={!currentPath || (timeLeft === 0)}
+            disabled={!currentPath || timeLeft === 0}
           >
             ✓ Done Drawing
           </button>

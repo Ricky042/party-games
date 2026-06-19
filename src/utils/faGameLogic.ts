@@ -1,11 +1,20 @@
 import { FAGameState, FAPlayer, FAStroke, FA_PLAYER_COLORS } from '../types/fakeArtist'
 
+function shuffle<T>(arr: T[]): T[] {
+  const a = [...arr]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
 export function startFAGame(
   gs: FAGameState,
   category: string,
   word: string
 ): Record<string, unknown> {
-  const playerIds = gs.seatOrder.filter(id => gs.players[id])
+  const playerIds = shuffle(gs.seatOrder.filter(id => gs.players[id]))
   const fakeIdx = Math.floor(Math.random() * playerIds.length)
   const fakeArtistId = playerIds[fakeIdx]
 
