@@ -230,7 +230,9 @@ export function HomeScreen({ game }: { game: GameHook }) {
         </div>
       )}
 
-      <p className="text-muted/50 text-xs z-10">Social deduction · Fully automated</p>
+      <p className="text-muted/40 text-xs z-10">
+        Social deduction · Fully automated &nbsp;·&nbsp; v{__BUILD_NUMBER__}
+      </p>
     </div>
   )
 }

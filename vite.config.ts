@@ -1,8 +1,19 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { execSync } from 'child_process'
+
+function git(cmd: string, fallback: string) {
+  try { return execSync(cmd, { encoding: 'utf8' }).trim() } catch { return fallback }
+}
+const buildNumber = git('git rev-list --count HEAD', '0')
+const buildHash   = git('git rev-parse --short HEAD', '???????')
 
 export default defineConfig({
+  define: {
+    __BUILD_NUMBER__: JSON.stringify(buildNumber),
+    __BUILD_HASH__:   JSON.stringify(buildHash),
+  },
   plugins: [
     react(),
     VitePWA({
