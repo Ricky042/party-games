@@ -1,0 +1,124 @@
+import { FAGameState, FAPlayer, FAStroke, FA_PLAYER_COLORS } from '../types/fakeArtist'
+
+export function startFAGame(
+  gs: FAGameState,
+  category: string,
+  word: string
+): Record<string, unknown> {
+  const playerIds = gs.seatOrder.filter(id => gs.players[id])
+  const fakeIdx = Math.floor(Math.random() * playerIds.length)
+  const fakeArtistId = playerIds[fakeIdx]
+
+  return {
+    phase: 'wordReveal',
+    category,
+    word,
+    fakeArtistId,
+    drawOrder: playerIds,
+    drawStep: 0,
+    strokes: {},
+    votes: {},
+    fakeArtistGuess: null,
+    winner: null,
+    winReason: null,
+    drawTimerEndsAt: null,
+    guessTimerEndsAt: null,
+  }
+}
+
+export function startFADrawing(_gs: FAGameState): Record<string, unknown> {
+  return {
+    phase: 'drawing',
+    drawStep: 0,
+    drawTimerEndsAt: Date.now() + 20_000,
+  }
+}
+
+export function submitFAStroke(
+  gs: FAGameState,
+  playerId: string,
+  path: string
+): Record<string, unknown> {
+  const stroke: FAStroke = {
+    playerId,
+    color: gs.players[playerId]?.color ?? '#ffffff',
+    path,
+    stepIndex: gs.drawStep,
+  }
+  const nextStep = gs.drawStep + 1
+  const allDone = nextStep >= gs.drawOrder.length
+
+  const updates: Record<string, unknown> = {
+    [`strokes/${gs.drawStep}`]: stroke,
+    drawStep: nextStep,
+    drawTimerEndsAt: null,
+  }
+
+  if (allDone) {
+    updates['phase'] = 'reveal'
+    updates['guessTimerEndsAt'] = Date.now() + 30_000
+  } else {
+    updates['drawTimerEndsAt'] = Date.now() + 20_000
+  }
+
+  return updates
+}
+
+export function submitFAGuess(gs: FAGameState, guess: string): Record<string, unknown> {
+  const correct = guess.trim().toLowerCase() === gs.word.trim().toLowerCase()
+  return {
+    fakeArtistGuess: guess,
+    guessTimerEndsAt: null,
+    phase: correct ? 'ended' : 'voting',
+    winner: correct ? 'fakeArtist' : null,
+    winReason: correct
+      ? `The Fake Artist guessed the word "${gs.word}" — Fake Artist wins!`
+      : null,
+  }
+}
+
+export function skipToFAVoting(_gs: FAGameState): Record<string, unknown> {
+  return { phase: 'voting', guessTimerEndsAt: null }
+}
+
+export function submitFAVote(
+  gs: FAGameState,
+  voterId: string,
+  suspectId: string
+): Record<string, unknown> {
+  const newVotes: Record<string, string> = { ...(gs.votes ?? {}), [voterId]: suspectId }
+  const voterIds = Object.keys(gs.players)
+  const allVoted = voterIds.every(id => id in newVotes)
+
+  const updates: Record<string, unknown> = { [`votes/${voterId}`]: suspectId }
+
+  if (allVoted) {
+    const counts: Record<string, number> = {}
+    for (const sid of Object.values(newVotes)) counts[sid] = (counts[sid] ?? 0) + 1
+    const maxVotes = Math.max(...Object.values(counts))
+    const topId = Object.entries(counts).find(([, c]) => c === maxVotes)?.[0] ?? ''
+    const correct = topId === gs.fakeArtistId
+
+    const fakeName = gs.players[gs.fakeArtistId]?.name ?? '?'
+    updates['phase'] = 'ended'
+    updates['winner'] = correct ? 'artists' : 'fakeArtist'
+    updates['winReason'] = correct
+      ? `The village identified ${fakeName} as the Fake Artist — artists win!`
+      : `${fakeName} fooled the village — Fake Artist wins!`
+  }
+
+  return updates
+}
+
+export function buildFAPlayer(
+  id: string, name: string, isHost: boolean, existingCount: number
+): FAPlayer {
+  return {
+    id,
+    name,
+    color: FA_PLAYER_COLORS[existingCount % FA_PLAYER_COLORS.length],
+    isHost,
+    connected: true,
+    seatIndex: existingCount,
+  }
+}

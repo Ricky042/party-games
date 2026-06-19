@@ -5,6 +5,8 @@ import {
 } from 'firebase/database'
 import { db } from '../firebase'
 import { GameState, NightInfoPayload, NightLogEntry, Nomination, Player } from '../types/game'
+import { FAGameState } from '../types/fakeArtist'
+import { buildFAPlayer } from '../utils/faGameLogic'
 import { generateRoomCode, generatePlayerId, getStoredPlayerId, storeRoom, getStoredRoom, clearRoom } from '../utils/roomCode'
 
 const SOLO_NAMES = ['Alice', 'Bob', 'Charlie', 'Diana', 'Eve', 'Frank', 'Grace', 'Hank', 'Iris', 'Jack', 'Kate', 'Liam', 'Mia', 'Noah', 'Olivia']
@@ -79,6 +81,23 @@ function normalizeNominations(raw: unknown): Record<string, Nomination> {
   return result
 }
 
+function normalizeFAGame(data: unknown): FAGameState {
+  const gs = data as FAGameState
+  return {
+    ...gs,
+    players:   gs.players   ?? {},
+    strokes:   gs.strokes   ?? {},
+    votes:     gs.votes     ?? {},
+    seatOrder: Array.isArray(gs.seatOrder)  ? gs.seatOrder  : Object.values(gs.seatOrder  ?? {}),
+    drawOrder: Array.isArray(gs.drawOrder)  ? gs.drawOrder  : Object.values(gs.drawOrder  ?? {}),
+    fakeArtistGuess: gs.fakeArtistGuess ?? null,
+    guessTimerEndsAt: gs.guessTimerEndsAt ?? null,
+    drawTimerEndsAt:  gs.drawTimerEndsAt  ?? null,
+    winner:    gs.winner    ?? null,
+    winReason: gs.winReason ?? null,
+  }
+}
+
 function gamesRef(roomCode: string) {
   return ref(db, `games/${roomCode}`)
 }
@@ -93,8 +112,9 @@ function clearSoloStorage() {
 }
 
 export function useGame() {
-  const [gameState, setGameState] = useState<GameState | null>(null)
-  const [roomCode, setRoomCode]   = useState<string>(getStoredRoom)
+  const [gameState, setGameState]     = useState<GameState | null>(null)
+  const [faGameState, setFAGameState] = useState<FAGameState | null>(null)
+  const [roomCode, setRoomCode]       = useState<string>(getStoredRoom)
   // Fixed connection-owner ID (the real Firebase client identity for this tab)
   const [connectionOwnerId]       = useState<string>(getStoredPlayerId)
   // Solo mode: list of all fake player IDs and which one is currently "active"
@@ -121,9 +141,20 @@ export function useGame() {
     const unsub = onValue(roomRef, (snap: DataSnapshot) => {
       if (snap.exists()) {
         setRoomClosed(false)
-        setGameState(normalize(snap.val()))
+        const raw = snap.val()
+        if (raw?.gameType === 'fakeArtist') {
+          setFAGameState(normalizeFAGame(raw))
+          setGameState(null)
+        } else {
+          setGameState(normalize(raw))
+          setFAGameState(null)
+        }
       } else {
         setGameState(prev => {
+          if (prev !== null) setRoomClosed(true)
+          return null
+        })
+        setFAGameState(prev => {
           if (prev !== null) setRoomClosed(true)
           return null
         })
@@ -239,6 +270,36 @@ export function useGame() {
     return code
   }, [])
 
+  // ── Create Fake Artist game ───────────────────────────────────────────────────
+  const createFAGame = useCallback(async (hostName: string): Promise<string> => {
+    const code = generateRoomCode()
+    const hostPlayer = buildFAPlayer(connectionOwnerId, hostName, true, 0)
+    const initialState: FAGameState = {
+      gameType: 'fakeArtist',
+      roomCode: code,
+      phase: 'lobby',
+      players: { [connectionOwnerId]: hostPlayer },
+      seatOrder: [connectionOwnerId],
+      hostId: connectionOwnerId,
+      category: '',
+      word: '',
+      fakeArtistId: '',
+      drawOrder: [],
+      drawStep: 0,
+      drawTimerEndsAt: null,
+      strokes: {},
+      fakeArtistGuess: null,
+      guessTimerEndsAt: null,
+      votes: {},
+      winner: null,
+      winReason: null,
+    }
+    await set(gamesRef(code), initialState)
+    storeRoom(code)
+    setRoomCode(code)
+    return code
+  }, [connectionOwnerId])
+
   // ── Switch active solo player ─────────────────────────────────────────────────
   const switchSoloPlayer = useCallback((id: string) => {
     sessionStorage.setItem('botc_solo_active', id)
@@ -255,7 +316,9 @@ export function useGame() {
         setLoading(false)
         return false
       }
-      const state = snap.val() as GameState
+      const state = snap.val() as (GameState & { gameType?: string }) | FAGameState
+      const isFARoom = state.gameType === 'fakeArtist'
+
       if (state.phase !== 'lobby') {
         if (state.players?.[connectionOwnerId]) {
           storeRoom(code)
@@ -275,19 +338,27 @@ export function useGame() {
         return true
       }
 
-      const player: Player = {
-        id: connectionOwnerId, name: playerName,
-        role: 'washerwoman', displayRole: 'washerwoman',
-        alive: true, ghostVoteUsed: false, poisoned: false, protected: false,
-        seatIndex: Object.keys(state.players ?? {}).length,
-        isHost: false, connected: true, roleRevealed: false,
-        hasActedThisNight: false, butlerMasterId: null,
-      }
+      const existingCount = Object.keys(state.players ?? {}).length
 
-      await update(gamesRef(code), {
-        [`players/${connectionOwnerId}`]: player,
-        seatOrder: [...(state.seatOrder ?? []), connectionOwnerId],
-      })
+      if (isFARoom) {
+        const faPlayer = buildFAPlayer(connectionOwnerId, playerName, false, existingCount)
+        await update(gamesRef(code), {
+          [`players/${connectionOwnerId}`]: faPlayer,
+          seatOrder: [...((state as FAGameState).seatOrder ?? []), connectionOwnerId],
+        })
+      } else {
+        const player: Player = {
+          id: connectionOwnerId, name: playerName,
+          role: 'washerwoman', displayRole: 'washerwoman',
+          alive: true, ghostVoteUsed: false, poisoned: false, protected: false,
+          seatIndex: existingCount, isHost: false, connected: true,
+          roleRevealed: false, hasActedThisNight: false, butlerMasterId: null,
+        }
+        await update(gamesRef(code), {
+          [`players/${connectionOwnerId}`]: player,
+          seatOrder: [...((state as GameState).seatOrder ?? []), connectionOwnerId],
+        })
+      }
 
       storeRoom(code)
       setRoomCode(code)
@@ -314,36 +385,51 @@ export function useGame() {
 
     if (!roomCode) { clearRoom(); setRoomCode(''); return }
 
-    fbOnDisconnect(ref(db, `games/${roomCode}/players/${myPlayerId}`)).cancel()
-    fbOnDisconnect(ref(db, `games/${roomCode}/players/${myPlayerId}/connected`)).cancel()
+    const activeState = gameState ?? faGameState
+    const isLobby = activeState?.phase === 'lobby'
+
+    if (!faGameState) {
+      // BotC disconnect cleanup
+      fbOnDisconnect(ref(db, `games/${roomCode}/players/${myPlayerId}`)).cancel()
+      fbOnDisconnect(ref(db, `games/${roomCode}/players/${myPlayerId}/connected`)).cancel()
+    }
 
     try {
-      if (gameState?.phase === 'lobby') {
-        const currentPlayers = Object.keys(gameState.players ?? {})
+      if (isLobby && activeState) {
+        const currentPlayers = Object.keys(activeState.players ?? {})
         const remaining = currentPlayers.filter(id => id !== myPlayerId)
-
         if (remaining.length === 0) {
           await remove(gamesRef(roomCode))
         } else {
-          const newSeatOrder = (gameState.seatOrder ?? []).filter(id => id !== myPlayerId)
+          const newSeatOrder = (activeState.seatOrder ?? []).filter(id => id !== myPlayerId)
           const updates: Record<string, unknown> = {
             [`players/${myPlayerId}`]: null,
             seatOrder: newSeatOrder,
           }
-          if (gameState.players[myPlayerId]?.isHost) {
+          if (activeState.players[myPlayerId]?.isHost) {
             updates[`players/${remaining[0]}/isHost`] = true
+            if (faGameState) updates['hostId'] = remaining[0]
           }
           await update(gamesRef(roomCode), updates)
         }
-      } else {
+      } else if (!faGameState) {
         await set(ref(db, `games/${roomCode}/players/${myPlayerId}/connected`), false)
+      } else {
+        await remove(gamesRef(roomCode))
       }
     } catch { }
 
     clearRoom()
     setRoomCode('')
     setGameState(null)
-  }, [roomCode, myPlayerId, gameState, isSoloMode])
+    setFAGameState(null)
+  }, [roomCode, myPlayerId, gameState, faGameState, isSoloMode])
+
+  // ── Generic room update (used by FA screens) ──────────────────────────────────
+  const updateRoom = useCallback(async (updates: Record<string, unknown>) => {
+    if (!roomCode) return
+    await update(gamesRef(roomCode), flattenForFirebase(updates))
+  }, [roomCode])
 
   // ── Close room (host only) ────────────────────────────────────────────────────
   const closeRoom = useCallback(async () => {
@@ -373,16 +459,19 @@ export function useGame() {
     await update(gamesRef(roomCode), flattenForFirebase(updates))
   }, [roomCode])
 
-  const myPlayer = gameState?.players?.[myPlayerId] ?? null
-  const amHost   = myPlayer?.isHost ?? false
+  const myPlayer   = gameState?.players?.[myPlayerId] ?? null
+  const amHost     = myPlayer?.isHost ?? false
+  const faMyPlayer = faGameState?.players?.[myPlayerId] ?? null
+  const faAmHost   = faMyPlayer?.isHost ?? false
 
   return {
     gameState, myPlayerId, myPlayer, amHost, roomCode,
     loading, error, roomClosed,
     isSoloMode, soloPlayerIds, activeSoloPlayerId,
     setError, setRoomClosed,
-    createGame, createSoloGame, joinGame, leaveGame, closeRoom,
-    setGame, updateGame, switchSoloPlayer,
+    createGame, createSoloGame, createFAGame, joinGame, leaveGame, closeRoom,
+    setGame, updateGame, updateRoom, switchSoloPlayer,
+    faGameState, faMyPlayer, faAmHost,
   }
 }
 

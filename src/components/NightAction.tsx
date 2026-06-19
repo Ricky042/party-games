@@ -134,23 +134,25 @@ interface DisplayProps {
 
 function NightInfoDisplay({ info, players, selected1, selected2, onSelectOne, onSelectForTwo, showResult }: DisplayProps) {
   switch (info.kind) {
-    case 'evilReveal':
+    case 'evilReveal': {
+      const minionEntries = info.minionEntries ?? []
+      const bluffs = info.bluffs ?? []
       return (
         <div className="info-panel w-full text-left flex flex-col gap-3">
           {info.iAmDemon ? (
             <>
               <p className="text-gold font-bold text-center">You are the Demon</p>
-              {info.minionEntries.length > 0 && (
+              {minionEntries.length > 0 && (
                 <div>
                   <p className="text-muted text-xs mb-1">Your Minions:</p>
-                  {info.minionEntries.map((m, i) => (
+                  {minionEntries.map((m, i) => (
                     <div key={i} className="text-blood-light text-sm">• {m.name} — {m.role}</div>
                   ))}
                 </div>
               )}
               <div>
                 <p className="text-muted text-xs mb-1">Your bluffs (roles you can claim):</p>
-                {info.bluffs.map((b, i) => (
+                {bluffs.map((b, i) => (
                   <div key={i} className="text-parchment text-sm">• {b}</div>
                 ))}
               </div>
@@ -162,10 +164,10 @@ function NightInfoDisplay({ info, players, selected1, selected2, onSelectOne, on
                 <p className="text-muted text-xs mb-1">The Demon:</p>
                 <div className="text-blood-glow text-sm font-bold">👹 {info.demonName} — {info.demonRole}</div>
               </div>
-              {info.minionEntries.length > 0 && (
+              {minionEntries.length > 0 && (
                 <div>
                   <p className="text-muted text-xs mb-1">Fellow Minions:</p>
-                  {info.minionEntries.map((m, i) => (
+                  {minionEntries.map((m, i) => (
                     <div key={i} className="text-blood-light text-sm">😈 {m.name} — {m.role}</div>
                   ))}
                 </div>
@@ -174,6 +176,7 @@ function NightInfoDisplay({ info, players, selected1, selected2, onSelectOne, on
           )}
         </div>
       )
+    }
 
     case 'twoPlayer':
       return (

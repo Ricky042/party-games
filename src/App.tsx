@@ -1,18 +1,20 @@
 import React from 'react'
 import { useGame } from './hooks/useGame'
-import { HomeScreen }       from './screens/HomeScreen'
-import { LobbyScreen }      from './screens/LobbyScreen'
-import { RoleRevealScreen } from './screens/RoleRevealScreen'
-import { NightScreen }      from './screens/NightScreen'
-import { DayScreen }        from './screens/DayScreen'
-import { WinScreen }        from './screens/WinScreen'
-import { SoloSwitcher }     from './components/SoloSwitcher'
+import { HomeScreen }               from './screens/HomeScreen'
+import { LobbyScreen }              from './screens/LobbyScreen'
+import { RoleRevealScreen }         from './screens/RoleRevealScreen'
+import { NightScreen }              from './screens/NightScreen'
+import { DayScreen }                from './screens/DayScreen'
+import { WinScreen }                from './screens/WinScreen'
+import { FakeArtistLobbyScreen }    from './screens/FakeArtistLobbyScreen'
+import { FakeArtistDrawScreen }     from './screens/FakeArtistDrawScreen'
+import { FakeArtistRevealScreen }   from './screens/FakeArtistRevealScreen'
+import { SoloSwitcher }             from './components/SoloSwitcher'
 
 export default function App() {
   const game = useGame()
-  const { gameState, loading, error, roomClosed, setRoomClosed, isSoloMode } = game
+  const { gameState, faGameState, loading, error, roomClosed, setRoomClosed, isSoloMode } = game
 
-  // Solo mode adds a fixed switcher bar at the top; offset all content below it
   const soloOffset = isSoloMode && gameState ? { paddingTop: '44px' } : {}
 
   if (loading) {
@@ -32,6 +34,21 @@ export default function App() {
     )
   }
 
+  // ── Fake Artist game routing ─────────────────────────────────────────────────
+  if (faGameState) {
+    const faPhase = faGameState.phase
+    let faScreen: React.ReactNode
+    if (faPhase === 'lobby') {
+      faScreen = <FakeArtistLobbyScreen game={game} />
+    } else if (faPhase === 'wordReveal' || faPhase === 'drawing') {
+      faScreen = <FakeArtistDrawScreen game={game} />
+    } else {
+      faScreen = <FakeArtistRevealScreen game={game} />
+    }
+    return <>{faScreen}</>
+  }
+
+  // ── No active game → Home ────────────────────────────────────────────────────
   if (!gameState) {
     return (
       <>
@@ -46,6 +63,7 @@ export default function App() {
     )
   }
 
+  // ── Blood on the Clocktower routing ─────────────────────────────────────────
   let screen: React.ReactNode
   switch (gameState.phase) {
     case 'lobby':      screen = <LobbyScreen game={game} />;      break
