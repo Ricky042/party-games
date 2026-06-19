@@ -100,7 +100,8 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
   const strokes         = faGameState?.strokes ?? {}
   const players         = faGameState?.players ?? {}
   const fakeArtistId    = faGameState?.fakeArtistId ?? ''
-  const currentDrawerId = drawOrder[drawStep] ?? null
+  const drawTotalSteps  = faGameState?.drawTotalSteps ?? drawOrder.length
+  const currentDrawerId = drawOrder.length > 0 ? drawOrder[drawStep % drawOrder.length] : null
   const isMyTurn        = faMyPlayer?.id === currentDrawerId
   const isFakeArtist    = faMyPlayer?.id === fakeArtistId
 
@@ -202,11 +203,12 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
   const currentDrawer  = currentDrawerId ? players[currentDrawerId] : null
   const strokeList     = Object.values(strokes).sort((a, b) => a.stepIndex - b.stepIndex)
   const numPlayers     = Object.keys(players).length
+  const totalRounds    = numPlayers > 0 ? Math.ceil(drawTotalSteps / numPlayers) : 2
   const currentRound   = numPlayers > 0 ? Math.floor(drawStep / numPlayers) + 1 : 1
-  const totalRounds    = 2
 
   return (
-    <div className="screen items-start px-4 py-4 gap-3 animate-fade-in">
+    <div className="screen items-start px-4 py-4 gap-3 animate-fade-in overflow-hidden"
+         style={{ touchAction: 'none' }}>
       {/* Header */}
       <div className="flex justify-between items-start w-full max-w-sm z-10 flex-shrink-0">
         <div>
@@ -235,13 +237,15 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
       <div className="w-full max-w-sm z-10 flex-shrink-0">
         <p className="text-muted text-xs text-center mb-1">Round {currentRound} of {totalRounds}</p>
         <div className="flex gap-1 items-center">
-          {drawOrder.map((id, i) => {
-            const p = players[id]
+          {Array.from({ length: drawTotalSteps }, (_, i) => {
+            const p = players[drawOrder[i % drawOrder.length]]
             const done    = i < drawStep
             const current = i === drawStep
             return (
               <>
-                {i === numPlayers && <div key="sep" className="w-px h-3 bg-muted/30 flex-shrink-0 mx-0.5" />}
+                {i > 0 && i % numPlayers === 0 && (
+                  <div key={`sep-${i}`} className="w-px h-3 bg-muted/30 flex-shrink-0 mx-0.5" />
+                )}
                 <div key={i} title={p?.name}
                      className={`h-1.5 flex-1 rounded-full transition-opacity ${done || current ? 'opacity-100' : 'opacity-20'} ${current ? 'animate-pulse' : ''}`}
                      style={{ background: p?.color ?? '#888' }}

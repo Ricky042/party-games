@@ -31,8 +31,9 @@ export interface FAGameState {
   category: string
   word: string           // empty for the fake artist's view
   fakeArtistId: string
-  drawOrder: string[]    // player IDs in drawing sequence
-  drawStep: number       // current step index
+  drawOrder: string[]       // player IDs in drawing sequence (one full round)
+  drawTotalSteps?: number   // total draw steps across all rounds (drawOrder.length × numRounds)
+  drawStep: number         // current step index
   drawTimerEndsAt: number | null
   strokes: Record<string, FAStroke>  // key = stepIndex string
   fakeArtistGuess: string | null

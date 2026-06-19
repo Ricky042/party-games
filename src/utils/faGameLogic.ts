@@ -23,7 +23,8 @@ export function startFAGame(
     category,
     word,
     fakeArtistId,
-    drawOrder: [...playerIds, ...playerIds],  // 2 full rounds
+    drawOrder: playerIds,
+    drawTotalSteps: playerIds.length * 2,  // 2 full rounds
     drawStep: 0,
     strokes: {},
     votes: {},
@@ -55,7 +56,8 @@ export function submitFAStroke(
     stepIndex: gs.drawStep,
   }
   const nextStep = gs.drawStep + 1
-  const allDone = nextStep >= gs.drawOrder.length
+  const totalSteps = gs.drawTotalSteps ?? gs.drawOrder.length
+  const allDone = nextStep >= totalSteps
 
   const updates: Record<string, unknown> = {
     [`strokes/${gs.drawStep}`]: stroke,
