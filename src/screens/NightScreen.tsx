@@ -201,17 +201,16 @@ export function NightScreen({ game }: { game: GameHook }) {
           )}
 
           {myEvilInfo && (
-            <NightAction role={myPlayer.displayRole} info={myEvilInfo} players={[]} submitted />
+            <NightAction role={myPlayer.displayRole} info={myEvilInfo} players={[]} />
           )}
 
           {myFinalInfo && myFinalInfo.kind !== 'chooseTarget' && myFinalInfo.kind !== 'chooseTwoTargets' && (
-            <NightAction role={myPlayer.displayRole} info={myFinalInfo} players={[]} submitted />
+            <NightAction role={myPlayer.displayRole} info={myFinalInfo} players={[]} />
           )}
 
           {(myFinalInfo?.kind === 'chooseTarget' || myFinalInfo?.kind === 'chooseTwoTargets') && (
             <div className="card w-full text-center">
-              <p className="text-green-400 font-bold text-sm">✓ Your action was submitted</p>
-              <p className="text-muted text-xs mt-1">The Storyteller will resolve the outcome.</p>
+              <p className="text-muted text-sm">⏰ You did not submit an action in time.</p>
             </div>
           )}
 

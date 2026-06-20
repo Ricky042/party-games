@@ -52,6 +52,7 @@ export type NightInfoPayload =
   | { kind: 'chooseTwoTargets'; prompt: string }
   | { kind: 'ravenkeeper'; targetName: string; roleName: string }
   | { kind: 'becameDemon'; note: string }
+  | { kind: 'activeResult'; headline: string; detail?: string }
 
 export interface Nomination {
   id: string

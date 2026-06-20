@@ -326,6 +326,8 @@ export function summarizeNightInfo(info: NightInfoPayload): string {
     case 'chooseTarget':
     case 'chooseTwoTargets':
       return ''  // Action prompts aren't informational — skip
+    case 'activeResult':
+      return info.detail ? `${info.headline} — ${info.detail}` : `${info.headline}.`
   }
 }
 

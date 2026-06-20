@@ -1,7 +1,7 @@
 import { GameState, NightLogEntry, Player, RoleId } from '../types/game'
 import { ROLES, MINIONS } from '../data/roles'
 import { assignRoles } from './roleAssignment'
-import { buildChoiceLogSummary, computeAllNightInfo, computeEmpathInfo, computeFortuneTellerResult, summarizeNightInfo } from './nightInfo'
+import { computeAllNightInfo, computeEmpathInfo, computeFortuneTellerResult, summarizeNightInfo } from './nightInfo'
 import { votesNeeded } from '../data/setup'
 
 function shuffle<T>(arr: T[]): T[] {
@@ -301,7 +301,58 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
     nightInfoMap[empathPlayer.id] = computeEmpathInfo({ ...gs, players } as GameState, players[empathPlayer.id])
   }
 
-  // Build night log entries now — choices still available, nightInfoMap fully resolved
+  // 8. Build activeResult payloads for active roles that submitted choices.
+  //    This replaces their chooseTarget/chooseTwoTargets prompt with a rich result
+  //    shown during the 7-second dawn window AND captured in the night log.
+  for (const [pid, choice] of Object.entries(choices)) {
+    const p = gs.players[pid]
+    if (!p || !choice.t1) continue
+    const effectiveRole: RoleId = (p.id === gs.impOwnerId || p.role === 'imp') ? 'imp' : p.displayRole
+    const t1Name = players[choice.t1]?.name ?? '?'
+    const t2Name = choice.t2 ? (players[choice.t2]?.name ?? '?') : null
+
+    switch (effectiveRole) {
+      case 'poisoner':
+        nightInfoMap[pid] = { kind: 'activeResult', headline: `You poisoned ${t1Name}` }
+        break
+      case 'monk':
+        nightInfoMap[pid] = { kind: 'activeResult', headline: `You protected ${t1Name}` }
+        break
+      case 'butler':
+        nightInfoMap[pid] = { kind: 'activeResult', headline: `${t1Name} is your Master for tomorrow` }
+        break
+      case 'imp': {
+        const targetDied = killedLastNightIds.includes(choice.t1)
+        if (choice.t1 === pid) {
+          const newImpName = players[impOwnerId ?? '']?.name
+          nightInfoMap[pid] = {
+            kind: 'activeResult',
+            headline: 'You killed yourself',
+            detail: newImpName ? `${newImpName} is now the Imp.` : undefined,
+          }
+        } else if (targetDied) {
+          nightInfoMap[pid] = { kind: 'activeResult', headline: `You killed ${t1Name}` }
+        } else {
+          nightInfoMap[pid] = { kind: 'activeResult', headline: `Your attack on ${t1Name} had no effect` }
+        }
+        break
+      }
+      case 'fortuneTeller': {
+        if (t2Name) {
+          const yesno = nightInfoMap[pid]
+          const answer = yesno?.kind === 'yesno' ? yesno.answer : false
+          nightInfoMap[pid] = {
+            kind: 'activeResult',
+            headline: `You divined ${t1Name} & ${t2Name}`,
+            detail: answer ? '✓ YES — one of them is the Demon.' : '✗ NO — neither is the Demon.',
+          }
+        }
+        break
+      }
+    }
+  }
+
+  // Build night log entries — nightInfoMap now has activeResult for submitted active roles
   const nightNumber = gs.dayNumber + 1
   const nightLog: Record<string, NightLogEntry[]> = {}
   for (const [id, entries] of Object.entries(gs.nightLog ?? {})) {
@@ -316,16 +367,8 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
     if (s) nightLog[pid] = [...(nightLog[pid] ?? []), { night: nightNumber, summary: s }]
   }
 
-  // Active choices: Poisoner, Monk, Butler, Imp
-  for (const [pid, choice] of Object.entries(choices)) {
-    const p = gs.players[pid]
-    if (!p) continue
-    const effectiveRole: RoleId = (p.id === gs.impOwnerId || p.role === 'imp') ? 'imp' : p.displayRole
-    const s = buildChoiceLogSummary(effectiveRole, choice, players)
-    if (s) nightLog[pid] = [...(nightLog[pid] ?? []), { night: nightNumber, summary: s }]
-  }
-
-  // Resolved passive info: Empath count, FT yesno, Undertaker, Washerwoman, Chef, Spy, etc.
+  // All resolved info: activeResult for active roles, passive info for others.
+  // Skips chooseTarget/chooseTwoTargets (roles that didn't submit in time).
   for (const [pid, info] of Object.entries(nightInfoMap)) {
     if (pid.startsWith('evil_')) continue
     if (info.kind === 'chooseTarget' || info.kind === 'chooseTwoTargets') continue

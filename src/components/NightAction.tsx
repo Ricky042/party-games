@@ -236,6 +236,20 @@ function NightInfoDisplay({ info, players, selected1, selected2, onSelectOne, on
         </div>
       )
 
+    case 'activeResult':
+      return (
+        <div className="info-panel w-full text-center">
+          {info.detail ? (
+            <>
+              <p className="text-muted text-sm mb-3">{info.headline}</p>
+              <p className="text-gold font-gothic text-xl font-bold leading-snug">{info.detail}</p>
+            </>
+          ) : (
+            <p className="text-gold font-bold text-lg">{info.headline}</p>
+          )}
+        </div>
+      )
+
     case 'chooseTarget':
       return (
         <div className="w-full flex flex-col gap-3">
