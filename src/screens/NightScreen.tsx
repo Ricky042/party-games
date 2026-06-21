@@ -129,7 +129,8 @@ export function NightScreen({ game }: { game: GameHook }) {
     .map(id => gameState.players[id])
     .filter(Boolean)
 
-  const allPlayersForChoice = Object.values(gameState.players).filter(p => p.alive && p.id !== myPlayerId)
+  const isImp = myPlayer.role === 'imp' || gameState.impOwnerId === myPlayerId
+  const allPlayersForChoice = Object.values(gameState.players).filter(p => p.alive && (isImp || p.id !== myPlayerId))
 
   // ── Menu overlay ────────────────────────────────────────────────────────────
   const menuOverlay = showMenu && (
