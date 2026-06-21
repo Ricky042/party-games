@@ -69,19 +69,13 @@ export function NightScreen({ game }: { game: GameHook }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(nightChoices), nightActors.join(','), amHost, nightResolved])
 
-  // Dawn auto-break — 7-second countdown after night resolves
+  // Dawn countdown — 10 seconds of results display, then host manually breaks day
   useEffect(() => {
     if (!dawnTimerEndsAt || !nightResolved) { setDawnTimeLeft(null); dawnFiredRef.current = false; return }
 
     const tick = () => {
       const left = Math.max(0, Math.ceil((dawnTimerEndsAt - Date.now()) / 1000))
       setDawnTimeLeft(left)
-      if (left === 0 && amHostRef.current && !dawnFiredRef.current) {
-        dawnFiredRef.current = true
-        const gs = gameStateRef.current
-        if (!gs) return
-        updateGame(endNight(gs) as Partial<GameState>).catch(() => { dawnFiredRef.current = false })
-      }
     }
     tick()
     const id = setInterval(tick, 500)
@@ -217,17 +211,25 @@ export function NightScreen({ game }: { game: GameHook }) {
           <RolePanelButton myPlayer={myPlayer} nightLog={gameState.nightLog?.[myPlayerId] ?? []} />
 
           <div className="flex flex-col items-center gap-3 w-full">
-            {dawnTimeLeft !== null && dawnTimeLeft > 0 && (
+            {dawnTimeLeft !== null && dawnTimeLeft > 0 ? (
               <div className="text-center">
-                <p className="text-muted/60 text-xs uppercase tracking-widest">Day begins in</p>
+                <p className="text-muted/60 text-xs uppercase tracking-widest">Results clear in</p>
                 <p className={`font-gothic text-5xl font-bold tabular-nums mt-1 ${dawnTimeLeft <= 3 ? 'text-amber-400 animate-pulse' : 'text-gold'}`}>
                   {dawnTimeLeft}s
                 </p>
               </div>
+            ) : (
+              <p className="text-parchment/60 text-sm text-center">
+                {amHost ? '— Ready to break day —' : '— Waiting for host to call day —'}
+              </p>
             )}
             {amHost && (
-              <button className="btn-secondary py-2 px-8 text-sm" onClick={handleDawnBreaks} disabled={busy}>
-                {busy ? 'Transitioning…' : '☀️ Skip to Day'}
+              <button
+                className={`py-2 px-8 text-sm rounded-xl border font-bold transition-all ${dawnTimeLeft === 0 ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={handleDawnBreaks}
+                disabled={busy}
+              >
+                {busy ? 'Transitioning…' : '☀️ Break Day'}
               </button>
             )}
           </div>
@@ -269,10 +271,10 @@ export function NightScreen({ game }: { game: GameHook }) {
   }
 
   // ── INPUT PHASE ─────────────────────────────────────────────────────────────
-  // Empath's count depends on who dies this night — suppress it until results phase
-  const isPostResolutionRole = myPlayer.displayRole === 'empath'
-  const showPassiveInfo = Boolean(myInfo && !hasMyChoice && !isPostResolutionRole)
-  const showSleepScreen = !myEvilInfo && !showPassiveInfo && !isPostResolutionRole && !hasMyChoice
+  // Passive roles (Washerwoman, Empath, Chef, Spy, etc.) see nothing during the
+  // 20-second input window — their abilities resolve at dawn in BotC night order.
+  const showPassiveInfo = false
+  const showSleepScreen = !myEvilInfo && !hasMyChoice
 
   return (
     <div className="night-overlay animate-fade-in">
@@ -342,23 +344,14 @@ export function NightScreen({ game }: { game: GameHook }) {
           />
         )}
 
-        {/* Post-resolution roles wait until dawn — their result depends on night actions */}
-        {isPostResolutionRole && (
-          <div className="card w-full text-center border-gold/20">
-            <p className="text-3xl mb-2">🌙</p>
-            <p className="text-gold/80 font-gothic text-lg">Waiting for dawn…</p>
-            <p className="text-muted text-sm mt-1">Night events may change your result.</p>
-            <p className="text-muted/60 text-xs mt-1">Your count will be revealed when the night resolves.</p>
-          </div>
-        )}
-
-        {/* Sleep screen for players with no info this night */}
+        {/* Sleep / waiting screen — passive roles and players with no night action */}
         {showSleepScreen && (
           <div className="flex flex-col items-center gap-4 text-center">
             <div className="text-6xl animate-pulse-slow">💤</div>
             <div>
               <p className="text-gold font-gothic text-xl">Sleep…</p>
               <p className="text-muted text-sm mt-1">Close your eyes and wait quietly.</p>
+              <p className="text-muted/50 text-xs mt-2">Ability results (if any) reveal at dawn.</p>
             </div>
             <RolePanelButton myPlayer={myPlayer} nightLog={gameState.nightLog?.[myPlayerId] ?? []} />
           </div>

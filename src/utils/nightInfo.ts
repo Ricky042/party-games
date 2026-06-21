@@ -353,7 +353,9 @@ export function buildNightLogEntries(
   return entries
 }
 
-// ── MASTER BUILDER: compute all precomputed info for a night ──────────────────
+// ── MASTER BUILDER: compute initial night info (evil reveals + active choice prompts only) ──
+// Passive info (Washerwoman, Empath, Undertaker, etc.) is computed during resolveAllNightChoices
+// in proper BotC order — after Poisoner, Monk, and Imp have acted.
 
 export function computeAllNightInfo(
   gs: GameState,
@@ -364,41 +366,26 @@ export function computeAllNightInfo(
   for (const player of Object.values(gs.players)) {
     if (!player.alive) continue
 
-    const effectiveRole = player.displayRole  // Drunk acts on their fake role
+    // Evil reveal for all evil players (both nights)
+    if (ROLES[player.role].alignment === 'evil') {
+      map[`evil_${player.id}`] = computeEvilReveal(gs, player.id)
+    }
 
+    // Active choice prompts only — passive roles see nothing until dawn
     if (isFirstNight) {
-      // Evil reveal for all evil players (done at EVIL_REVEAL step, stored under their ID)
-      if (ROLES[player.role].alignment === 'evil') {
-        map[`evil_${player.id}`] = computeEvilReveal(gs, player.id)
-      }
-
-      switch (effectiveRole) {
-        case 'washerwoman':  map[player.id] = computeWasherwomanInfo(gs, player); break
-        case 'librarian':    map[player.id] = computeLibrarianInfo(gs, player);   break
-        case 'investigator': map[player.id] = computeInvestigatorInfo(gs, player);break
-        case 'chef':         map[player.id] = computeChefInfo(gs, player);        break
-        case 'empath':       map[player.id] = computeEmpathInfo(gs, player);      break
+      switch (player.displayRole) {
         case 'fortuneTeller': map[player.id] = { kind: 'chooseTwoTargets', prompt: 'Choose 2 players to divine.' }; break
-        case 'butler':       map[player.id] = { kind: 'chooseTarget', prompt: 'Choose your Master for tonight.' }; break
-        case 'poisoner':     map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to poison tonight.' }; break
-        case 'spy':          map[player.id] = computeSpyInfo(gs); break
+        case 'butler':        map[player.id] = { kind: 'chooseTarget', prompt: 'Choose your Master for tonight.' }; break
+      }
+      if (player.role === 'poisoner') {
+        map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to poison tonight.' }
       }
     } else {
-      // Other nights
-      switch (effectiveRole) {
-        case 'monk':         map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to protect from the Demon tonight.' }; break
+      switch (player.displayRole) {
+        case 'monk':          map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to protect from the Demon tonight.' }; break
         case 'fortuneTeller': map[player.id] = { kind: 'chooseTwoTargets', prompt: 'Choose 2 players to divine.' }; break
-        case 'butler':       map[player.id] = { kind: 'chooseTarget', prompt: 'Choose your Master for tonight.' }; break
-        case 'empath':       map[player.id] = computeEmpathInfo(gs, player); break
-        case 'undertaker': {
-          const ut = computeUndertakerInfo(gs, player)
-          if (ut) map[player.id] = ut
-          break
-        }
-        case 'spy': map[player.id] = computeSpyInfo(gs); break
+        case 'butler':        map[player.id] = { kind: 'chooseTarget', prompt: 'Choose your Master for tonight.' }; break
       }
-
-      // Imp and Poisoner — choice prompts; actual resolution happens when they submit
       if (player.role === 'imp' || gs.impOwnerId === player.id) {
         map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to kill tonight. (Choose yourself to pass the Imp to a Minion.)' }
       }
