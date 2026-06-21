@@ -366,8 +366,8 @@ export function computeAllNightInfo(
   for (const player of Object.values(gs.players)) {
     if (!player.alive) continue
 
-    // Evil reveal for all evil players (both nights)
-    if (ROLES[player.role].alignment === 'evil') {
+    // Evil reveal on night 1 only — minions/demon already know each other after that
+    if (isFirstNight && ROLES[player.role].alignment === 'evil') {
       map[`evil_${player.id}`] = computeEvilReveal(gs, player.id)
     }
 
