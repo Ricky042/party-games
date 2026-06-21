@@ -151,6 +151,39 @@ export function NightScreen({ game }: { game: GameHook }) {
     </div>
   )
 
+  // ── RAVENKEEPER PROMPT (between resolution and results) ─────────────────────
+  // Must come before the results phase check — RK wakes after the Demon kills them.
+  if (nightResolved && gameState.ravenKeeperPromptId && !gameState.ravenKeeperChoiceId) {
+    if (isRKPrompt) {
+      return (
+        <div className="night-overlay animate-fade-in">
+          <div className="stars" />
+          <button className="fixed top-4 right-4 z-40 w-10 h-10 rounded-full bg-night-card/80 border border-night-border flex items-center justify-center text-muted/60"
+                  onClick={() => setShowMenu(true)}>⚙️</button>
+          {menuOverlay}
+          <NightAction
+            role="ravenkeeper"
+            info={{ kind: 'chooseTarget', prompt: 'You have died tonight. Choose a player to learn their character.' }}
+            players={Object.values(gameState.players).filter(p => p.id !== myPlayerId)}
+            onSubmitOne={handleRKChoice}
+          />
+        </div>
+      )
+    }
+    return (
+      <div className="night-overlay animate-fade-in">
+        <div className="stars" />
+        <div className="flex flex-col items-center gap-8 px-6 text-center z-10">
+          <div className="text-8xl animate-pulse-slow">🌙</div>
+          <div>
+            <h2 className="text-gold font-gothic text-2xl">Night resolving…</h2>
+            <p className="text-muted mt-2">Please wait quietly.</p>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   // ── RESULTS PHASE ───────────────────────────────────────────────────────────
   if (nightResolved) {
     const myWasDead = (gameState.killedLastNightIds ?? []).includes(myPlayerId)
@@ -232,38 +265,6 @@ export function NightScreen({ game }: { game: GameHook }) {
                 {busy ? 'Transitioning…' : '☀️ Break Day'}
               </button>
             )}
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  // ── RAVENKEEPER PROMPT (between resolution and results) ─────────────────────
-  if (gameState.ravenKeeperPromptId && !gameState.ravenKeeperChoiceId) {
-    if (isRKPrompt) {
-      return (
-        <div className="night-overlay animate-fade-in">
-          <div className="stars" />
-          <button className="fixed top-4 right-4 z-40 w-10 h-10 rounded-full bg-night-card/80 border border-night-border flex items-center justify-center text-muted/60"
-                  onClick={() => setShowMenu(true)}>⚙️</button>
-          {menuOverlay}
-          <NightAction
-            role="ravenkeeper"
-            info={{ kind: 'chooseTarget', prompt: 'You have died tonight. Choose a player to learn their character.' }}
-            players={Object.values(gameState.players).filter(p => p.id !== myPlayerId)}
-            onSubmitOne={handleRKChoice}
-          />
-        </div>
-      )
-    }
-    return (
-      <div className="night-overlay animate-fade-in">
-        <div className="stars" />
-        <div className="flex flex-col items-center gap-8 px-6 text-center z-10">
-          <div className="text-8xl animate-pulse-slow">🌙</div>
-          <div>
-            <h2 className="text-gold font-gothic text-2xl">Night resolving…</h2>
-            <p className="text-muted mt-2">Please wait quietly.</p>
           </div>
         </div>
       </div>

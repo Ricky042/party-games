@@ -239,8 +239,9 @@ export function resolveNightAction(
 // ── SIMULTANEOUS NIGHT RESOLUTION ─────────────────────────────────────────────
 
 // BotC Trouble Brewing night order (simultaneous submission, resolved in order):
-// Night 1:  Poisoner → Washerwoman → Librarian → Investigator → Chef → Empath → FT → Butler → Spy
-// Other:    Poisoner → Monk → Butler → Imp → Undertaker → FT → Empath → Spy
+// Night 1:  Poisoner → WW → Librarian → Investigator → Chef → Empath → FT → Butler → Spy
+// Other:    Poisoner → Monk → Imp (+ Scarlet Woman + Ravenkeeper if killed) → Empath → FT → Undertaker → Butler → Spy
+// Note: Ravenkeeper wakes interactively after Imp kills them, before Empath is shown at dawn.
 export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
   const choices = gs.nightChoices ?? {}
   const isFirstNight = gs.phase === 'firstNight'
@@ -263,14 +264,8 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
     if (players[tid]) players[tid] = { ...players[tid], poisoned: true }
   }
 
-  // 3. Apply Butler's master choice (both nights)
-  const butler = Object.values(gs.players).find(p => p.alive && (p.role === 'butler' || p.displayRole === 'butler'))
-  if (butler) {
-    players[butler.id] = { ...players[butler.id], butlerMasterId: choices[butler.id]?.t1 ?? null }
-  }
-
   if (isFirstNight) {
-    // Night 1 passive roles: computed after Poisoner, in BotC order
+    // Night 1 order (after Poisoner): WW → Librarian → Investigator → Chef → Empath → FT → Butler → Spy
     const gs1 = { ...gs, players } as GameState
     const ww = Object.values(gs.players).find(p => p.alive && p.displayRole === 'washerwoman')
     if (ww) nightInfoMap[ww.id] = computeWasherwomanInfo(gs1, players[ww.id])
@@ -287,18 +282,30 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
     const empath = Object.values(gs.players).find(p => p.alive && p.displayRole === 'empath')
     if (empath) nightInfoMap[empath.id] = computeEmpathInfo(gs1, players[empath.id])
 
+    // FT (night 1)
+    const ftN1 = Object.values(gs.players).find(p => p.alive && (p.role === 'fortuneTeller' || p.displayRole === 'fortuneTeller'))
+    if (ftN1 && choices[ftN1.id]?.t1 && choices[ftN1.id]?.t2) {
+      nightInfoMap[ftN1.id] = computeFortuneTellerResult(gs1, players[ftN1.id], choices[ftN1.id].t1!, choices[ftN1.id].t2!)
+    }
+
+    // Butler master choice (night 1)
+    const butlerN1 = Object.values(gs.players).find(p => p.alive && (p.role === 'butler' || p.displayRole === 'butler'))
+    if (butlerN1) players[butlerN1.id] = { ...players[butlerN1.id], butlerMasterId: choices[butlerN1.id]?.t1 ?? null }
+
     const spy = Object.values(gs.players).find(p => p.alive && p.role === 'spy')
     if (spy) nightInfoMap[spy.id] = computeSpyInfo(gs1)
 
   } else {
-    // 4. Apply Monk's protection (real role only)
+    // Other nights order: Monk → Imp (+ Scarlet Woman) → Empath → FT → Undertaker → Butler → Spy
+
+    // 3. Apply Monk's protection (real role only)
     const monk = Object.values(gs.players).find(p => p.alive && p.role === 'monk')
     if (monk && choices[monk.id]?.t1) {
       const tid = choices[monk.id].t1!
       if (tid !== monk.id && players[tid]) players[tid] = { ...players[tid], protected: true }
     }
 
-    // 5. Resolve Imp's kill
+    // 4. Resolve Imp's kill (Scarlet Woman activates here if Imp self-kills)
     const impPlayer = Object.values(gs.players).find(p => p.alive && (p.role === 'imp' || p.id === gs.impOwnerId))
     if (impPlayer && choices[impPlayer.id]?.t1) {
       const { newPlayers, killedIds, scarletWomanId, ravenKeeperId } = resolveImpKill(
@@ -314,32 +321,32 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
       if (ravenKeeperId) ravenKeeperPromptId = ravenKeeperId
     }
 
-    // Other-night passive roles: computed after Imp kill, in BotC order
     const gs2 = { ...gs, players } as GameState
 
+    // 5. Empath (post-kill)
+    const empath = Object.values(gs.players).find(p => p.alive && p.displayRole === 'empath')
+    if (empath) nightInfoMap[empath.id] = computeEmpathInfo(gs2, players[empath.id])
+
+    // 6. Fortune Teller (post-poison, post-kill)
+    const ftN = Object.values(gs.players).find(p => p.alive && (p.role === 'fortuneTeller' || p.displayRole === 'fortuneTeller'))
+    if (ftN && choices[ftN.id]?.t1 && choices[ftN.id]?.t2) {
+      nightInfoMap[ftN.id] = computeFortuneTellerResult(gs2, players[ftN.id], choices[ftN.id].t1!, choices[ftN.id].t2!)
+    }
+
+    // 7. Undertaker (sees last execution)
     const undertaker = Object.values(gs.players).find(p => p.alive && p.displayRole === 'undertaker')
     if (undertaker) {
       const ut = computeUndertakerInfo(gs2, players[undertaker.id])
       if (ut) nightInfoMap[undertaker.id] = ut
     }
 
-    const empath = Object.values(gs.players).find(p => p.alive && p.displayRole === 'empath')
-    if (empath) nightInfoMap[empath.id] = computeEmpathInfo(gs2, players[empath.id])
+    // 8. Butler master choice
+    const butler = Object.values(gs.players).find(p => p.alive && (p.role === 'butler' || p.displayRole === 'butler'))
+    if (butler) players[butler.id] = { ...players[butler.id], butlerMasterId: choices[butler.id]?.t1 ?? null }
 
+    // 9. Spy (sees post-kill grimoire)
     const spy = Object.values(gs.players).find(p => p.alive && p.role === 'spy')
     if (spy) nightInfoMap[spy.id] = computeSpyInfo(gs2)
-  }
-
-  // 6. Fortune Teller result (both nights — uses post-poison, post-kill state)
-  const ftPlayer = Object.values(gs.players).find(p => p.alive && (p.role === 'fortuneTeller' || p.displayRole === 'fortuneTeller'))
-  if (ftPlayer && choices[ftPlayer.id]?.t1 && choices[ftPlayer.id]?.t2) {
-    const result = computeFortuneTellerResult(
-      { ...gs, players } as GameState,
-      players[ftPlayer.id],
-      choices[ftPlayer.id].t1!,
-      choices[ftPlayer.id].t2!
-    )
-    nightInfoMap[ftPlayer.id] = result
   }
 
   // 7. Build activeResult payloads for active roles that submitted choices.
