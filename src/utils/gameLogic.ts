@@ -136,7 +136,7 @@ export function startNight(gs: GameState): Partial<GameState> {
     executedTodayId: null,
     executedTodayRole: null,
     nightChoices: {},  // flattenForFirebase converts {} → null, deleting old choices in Firebase
-    nightTimerEndsAt: Date.now() + 20_000,
+    nightTimerEndsAt: Date.now() + 30_000,
     nightResolved: false,
     dawnTimerEndsAt: null,
   }
@@ -427,8 +427,8 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
     impOwnerId,
     ravenKeeperPromptId,
     nightInfoMap,
-    nightResolved: !ravenKeeperPromptId,
-    dawnTimerEndsAt: ravenKeeperPromptId ? null : Date.now() + 10_000,
+    nightResolved: true,
+    dawnTimerEndsAt: Date.now() + 20_000,
     nightChoices: {},
     nightLog,
   }
@@ -449,8 +449,6 @@ export function resolveRavenKeeper(gs: GameState, rkId: string, targetId: string
   return {
     nightInfoMap: { ...gs.nightInfoMap, [rkId]: rkInfo },
     ravenKeeperChoiceId: targetId,
-    nightResolved: true,
-    dawnTimerEndsAt: Date.now() + 10_000,
     nightLog,
   }
 }
