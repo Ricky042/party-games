@@ -275,8 +275,6 @@ export function HomeScreen({ game }: { game: GameHook }) {
         background: 'radial-gradient(ellipse 70% 100% at 50% 0%, rgba(201,168,76,.12), transparent 70%)',
       }} />
 
-      <StatusBar />
-
       {/* App header */}
       <div className="flex flex-col items-center pt-3 pb-1 z-10 flex-shrink-0">
         {/* Diamond icon */}
@@ -322,21 +320,18 @@ export function HomeScreen({ game }: { game: GameHook }) {
       </div>
 
       {/* CTA bar */}
-      <div className="flex gap-[10px] px-[18px] pb-[10px] pt-2 z-10 flex-shrink-0">
-        <div className="flex-1">
-          <GoldCTA label="Create Game" onClick={() => { setView('create'); setLocalErr('') }} />
-        </div>
+      <div className="px-[18px] pb-[10px] pt-2 z-10 flex-shrink-0">
         <button
-          className="flex items-center justify-center active:scale-95 transition-transform touch-manipulation"
+          className="w-full flex items-center justify-center active:scale-95 transition-transform touch-manipulation"
           style={{
-            width: 116, height: 52, borderRadius: 14,
+            height: 52, borderRadius: 14,
             border: '1.5px solid rgba(201,168,76,.5)',
             background: 'transparent', color: '#e2c97e',
             fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 14,
           }}
           onClick={() => { setView('join'); setLocalErr('') }}
         >
-          Join
+          Join Game
         </button>
       </div>
 
