@@ -92,6 +92,23 @@ export function skipToFAVoting(_gs: FAGameState): Record<string, unknown> {
   return { phase: 'voting', guessTimerEndsAt: null }
 }
 
+export function endFAVoting(gs: FAGameState): Record<string, unknown> {
+  const votes = gs.votes ?? {}
+  const counts: Record<string, number> = {}
+  for (const sid of Object.values(votes)) counts[sid] = (counts[sid] ?? 0) + 1
+  const maxVotes = Object.values(counts).length > 0 ? Math.max(...Object.values(counts)) : 0
+  const topId = Object.entries(counts).find(([, c]) => c === maxVotes)?.[0] ?? ''
+  const correct = topId === gs.fakeArtistId
+  const fakeName = gs.players[gs.fakeArtistId]?.name ?? '?'
+  return {
+    phase: 'ended',
+    winner: correct ? 'artists' : 'fakeArtist',
+    winReason: correct
+      ? `The village identified ${fakeName} as the Fake Artist — artists win!`
+      : `${fakeName} fooled the village — Fake Artist wins!`,
+  }
+}
+
 export function submitFAVote(
   gs: FAGameState,
   voterId: string,

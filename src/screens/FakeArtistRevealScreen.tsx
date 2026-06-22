@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
-import { submitFAGuess, skipToFAVoting, submitFAVote } from '../utils/faGameLogic'
+import { submitFAGuess, skipToFAVoting, submitFAVote, endFAVoting } from '../utils/faGameLogic'
 import type { FAGameState } from '../types/fakeArtist'
 import { HomeIndicator, BackNav, GoldCTA } from '../components/shared'
 
@@ -254,7 +254,7 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
 
         <div className="px-[18px] pb-[10px] pt-3 z-10 flex-shrink-0">
           {faAmHost && (
-            <GoldCTA label="Reveal Fake Artist" onClick={() => updateRoom(skipToFAVoting(faGameState)).catch(() => {})} />
+            <GoldCTA label="Reveal Fake Artist" onClick={() => updateRoom(endFAVoting(faGameState)).catch(() => {})} />
           )}
         </div>
 
