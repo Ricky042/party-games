@@ -296,6 +296,9 @@ export function HomeScreen({ game }: { game: GameHook }) {
         <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', marginTop: 2 }}>
           GAME NIGHT · FULLY AUTOMATED
         </p>
+        <p style={{ fontFamily: '"Courier New", monospace', fontSize: 10, color: 'rgba(136,120,168,.4)', marginTop: 6, letterSpacing: 1 }}>
+          {__BUILD_HASH__} · {__BUILD_DATE__}
+        </p>
       </div>
 
       {/* Game cards */}
