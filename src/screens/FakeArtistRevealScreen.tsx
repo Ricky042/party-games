@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
-import { submitFAGuess, skipToFAVoting, submitFAVote, endFAVoting } from '../utils/faGameLogic'
+import { submitFAGuess, skipToFAVoting, submitFAVote, endFAVoting, returnToFALobby } from '../utils/faGameLogic'
 import type { FAGameState } from '../types/fakeArtist'
 import { HomeIndicator, BackNav, GoldCTA } from '../components/shared'
 
@@ -149,12 +149,21 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
           </div>
         </div>
 
-        <div className="px-[18px] pb-[10px] pt-3 z-10 flex-shrink-0">
+        <div className="px-[18px] pb-[10px] pt-3 z-10 flex-shrink-0 flex flex-col gap-3">
           {faAmHost ? (
-            <GoldCTA label="End Game" onClick={closeRoom} />
+            <>
+              <GoldCTA label="Play Again" onClick={() => updateRoom(returnToFALobby(faGameState)).catch(() => {})} />
+              <button
+                className="touch-manipulation py-1"
+                style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.5)', textAlign: 'center' }}
+                onClick={closeRoom}
+              >
+                ✕ Close Room
+              </button>
+            </>
           ) : (
             <p className="text-center" style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>
-              Waiting for host to end the game…
+              Waiting for host…
             </p>
           )}
         </div>

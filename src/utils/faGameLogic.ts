@@ -138,6 +138,34 @@ export function submitFAVote(
   return updates
 }
 
+export function returnToFALobby(gs: FAGameState): Record<string, unknown> {
+  const updates: Record<string, unknown> = {
+    phase: 'lobby',
+    category: '',
+    word: '',
+    fakeArtistId: '',
+    drawOrder: [],
+    drawTotalSteps: 0,
+    drawStep: 0,
+    strokes: {},
+    votes: {},
+    fakeArtistGuess: null,
+    winner: null,
+    winReason: null,
+    drawTimerEndsAt: null,
+    guessTimerEndsAt: null,
+  }
+
+  if (gs.winner) {
+    for (const [id, player] of Object.entries(gs.players)) {
+      const isWinner = gs.winner === 'fakeArtist' ? id === gs.fakeArtistId : id !== gs.fakeArtistId
+      if (isWinner) updates[`players/${id}/points`] = (player.points ?? 0) + 1
+    }
+  }
+
+  return updates
+}
+
 export function buildFAPlayer(
   id: string, name: string, isHost: boolean, existingCount: number
 ): FAPlayer {

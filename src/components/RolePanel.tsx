@@ -31,7 +31,7 @@ function RolePanelSheet({ myPlayer, nightLog, onClose }: Props & { onClose: () =
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center px-4" onClick={onClose}>
+    <div className="fixed inset-0 z-[9999] bg-black/70 flex items-center justify-center px-4" onClick={onClose}>
       <div
         className="w-full max-w-sm bg-night-card rounded-2xl p-5 flex flex-col gap-4 max-h-[85vh] overflow-y-auto"
         style={{ border: `2px solid ${isEvil ? '#8b1a1a' : '#c9a84c44'}` }}

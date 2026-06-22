@@ -10,6 +10,7 @@ export interface FAPlayer {
   isHost: boolean
   connected: boolean
   seatIndex: number
+  points?: number
 }
 
 export interface FAStroke {

@@ -82,24 +82,42 @@ export function FakeArtistLobbyScreen({ game }: { game: GameHook }) {
           <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>
             Players ({count} / 10) {count < 4 && <span style={{ color: '#8878a8' }}>— need at least 4</span>}
           </p>
-          <div className="flex flex-wrap gap-2">
-            {faGameState.seatOrder.map(id => {
-              const p = faGameState.players[id]
-              if (!p) return null
-              return (
-                <div key={id} className="flex items-center gap-2 px-3 py-1.5 rounded-[20px]"
-                     style={{ background: 'rgba(14,20,40,.6)', border: '1px solid rgba(46,125,212,.25)' }}>
-                  <div className="flex items-center justify-center flex-shrink-0"
-                       style={{ width: 22, height: 22, borderRadius: '50%', background: p.color, fontFamily: '"Cinzel", Georgia, serif', fontSize: 10, color: 'white', fontWeight: 700 }}>
-                    {p.name[0].toUpperCase()}
-                  </div>
-                  <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 12, color: '#e8d5b0' }}>{p.name}</span>
-                  {p.isHost && <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#9fc3ee' }}>HOST</span>}
-                  {p.id === faMyPlayer?.id && <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8' }}>(you)</span>}
-                </div>
-              )
-            })}
-          </div>
+          {(() => {
+            const hasPoints = Object.values(faGameState.players).some(p => (p.points ?? 0) > 0)
+            const sorted = hasPoints
+              ? [...faGameState.seatOrder].sort((a, b) => ((faGameState.players[b]?.points ?? 0) - (faGameState.players[a]?.points ?? 0)))
+              : faGameState.seatOrder
+            return (
+              <div className="flex flex-col gap-2">
+                {sorted.map((id, rank) => {
+                  const p = faGameState.players[id]
+                  if (!p) return null
+                  return (
+                    <div key={id} className="flex items-center gap-2 px-3 py-2 rounded-[20px]"
+                         style={{ background: 'rgba(14,20,40,.6)', border: '1px solid rgba(46,125,212,.25)' }}>
+                      {hasPoints && (
+                        <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 11, color: rank === 0 ? '#e2c97e' : '#8878a8', minWidth: 18 }}>
+                          {rank === 0 ? '👑' : `#${rank + 1}`}
+                        </span>
+                      )}
+                      <div className="flex items-center justify-center flex-shrink-0"
+                           style={{ width: 22, height: 22, borderRadius: '50%', background: p.color, fontFamily: '"Cinzel", Georgia, serif', fontSize: 10, color: 'white', fontWeight: 700 }}>
+                        {p.name[0].toUpperCase()}
+                      </div>
+                      <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 12, color: '#e8d5b0', flex: 1 }}>{p.name}</span>
+                      {p.isHost && <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#9fc3ee' }}>HOST</span>}
+                      {p.id === faMyPlayer?.id && <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8' }}>(you)</span>}
+                      {hasPoints && (
+                        <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 13, color: (p.points ?? 0) > 0 ? '#9fc3ee' : 'rgba(136,120,168,.4)', minWidth: 28, textAlign: 'right' }}>
+                          {p.points ?? 0}pt
+                        </span>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            )
+          })()}
         </div>
 
         {/* Host word settings */}

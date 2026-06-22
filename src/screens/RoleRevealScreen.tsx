@@ -212,11 +212,6 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
           />
         )}
 
-        {revealed && (
-          <p className="text-center" style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: 'rgba(201,168,76,.6)' }}>
-            Show abilities ›
-          </p>
-        )}
       </div>
 
       <div style={{ height: 30 }} />
