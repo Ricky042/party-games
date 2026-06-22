@@ -3,14 +3,9 @@ import type { useGame } from '../hooks/useGame'
 import { initializeGame } from '../utils/gameLogic'
 import type { Player } from '../types/game'
 import { RoleListModal } from '../components/RoleListModal'
+import { StatusBar, HomeIndicator, BackNav, GoldCTA, PLAYER_COLORS, BG_BOTC } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
-
-const DISK_COLORS = [
-  '#ef4444','#3b82f6','#22c55e','#f59e0b','#a855f7',
-  '#ec4899','#14b8a6','#f97316','#6366f1','#84cc16',
-  '#06b6d4','#f43f5e','#8b5cf6','#10b981','#eab308',
-]
 
 function SeatDiagram({ seatOrder, players }: { seatOrder: string[]; players: Record<string, Player> }) {
   const n = seatOrder.length
@@ -18,23 +13,21 @@ function SeatDiagram({ seatOrder, players }: { seatOrder: string[]; players: Rec
   const cx = 125, cy = 125, r = 88, diskR = 18
   return (
     <svg width={250} height={250} className="mx-auto flex-shrink-0">
-      <circle cx={cx} cy={cy} r={r - diskR - 6} fill="none" stroke="#c9a84c22" strokeWidth={1} strokeDasharray="3 4" />
+      <circle cx={cx} cy={cy} r={r - diskR - 6} fill="none" stroke="rgba(201,168,76,.18)" strokeWidth={1} strokeDasharray="3 4" />
       {seatOrder.map((id, i) => {
         const angle = (2 * Math.PI * i) / n - Math.PI / 2
         const x = cx + r * Math.cos(angle)
         const y = cy + r * Math.sin(angle)
         const player = players[id]
         if (!player) return null
-        const color = DISK_COLORS[i % DISK_COLORS.length]
+        const color = PLAYER_COLORS[i % PLAYER_COLORS.length]
         return (
           <g key={id}>
-            <circle cx={x} cy={y} r={diskR} fill={color} stroke="#1a1a2e" strokeWidth={2} />
+            <circle cx={x} cy={y} r={diskR} fill={color} stroke="rgba(255,255,255,.15)" strokeWidth={1.5} />
             <text x={x} y={y} textAnchor="middle" dominantBaseline="central"
-                  fill="white" fontSize={11} fontWeight="bold" style={{ userSelect: 'none' }}>
+                  fill="white" fontSize={11} fontFamily='"Cinzel", Georgia, serif' fontWeight="700"
+                  style={{ userSelect: 'none' }}>
               {player.name[0].toUpperCase()}
-            </text>
-            <text x={x} y={y + diskR + 9} textAnchor="middle" fill="#a89060" fontSize={8} style={{ userSelect: 'none' }}>
-              {i + 1}
             </text>
           </g>
         )
@@ -65,15 +58,13 @@ export function LobbyScreen({ game }: { game: GameHook }) {
   const maxPlayers = 15
   const canStart   = amHost && count >= minPlayers && count <= maxPlayers
 
-  // ── Drag-to-reorder (host only) ──────────────────────────────────────────────
+  // ── Drag-to-reorder ──────────────────────────────────────────────────────────
   function startDrag(e: React.PointerEvent<HTMLDivElement>, idx: number) {
     if (!amHost) return
     e.preventDefault()
     e.currentTarget.setPointerCapture(e.pointerId)
-    draggingRef.current  = idx
-    dropTargetRef.current = idx
-    setDragging(idx)
-    setDropTarget(idx)
+    draggingRef.current = idx; dropTargetRef.current = idx
+    setDragging(idx); setDropTarget(idx)
   }
 
   function handleContainerMove(e: React.PointerEvent<HTMLDivElement>) {
@@ -84,26 +75,21 @@ export function LobbyScreen({ game }: { game: GameHook }) {
       const rect = children[i].getBoundingClientRect()
       if (e.clientY < rect.top + rect.height / 2) { target = i; break }
     }
-    dropTargetRef.current = target
-    setDropTarget(target)
+    dropTargetRef.current = target; setDropTarget(target)
   }
 
   async function handleContainerUp() {
-    const from = draggingRef.current
-    const to   = dropTargetRef.current
+    const from = draggingRef.current, to = dropTargetRef.current
     if (from !== null && to !== null && from !== to) {
       const newOrder = [...seatOrder]
       const [item] = newOrder.splice(from, 1)
       newOrder.splice(to, 0, item)
       updateGame({ seatOrder: newOrder })
     }
-    draggingRef.current  = null
-    dropTargetRef.current = null
-    setDragging(null)
-    setDropTarget(null)
+    draggingRef.current = null; dropTargetRef.current = null
+    setDragging(null); setDropTarget(null)
   }
 
-  // ── Start game ───────────────────────────────────────────────────────────────
   async function handleStart() {
     if (!gameState || !canStart) return
     setStarting(true)
@@ -116,160 +102,174 @@ export function LobbyScreen({ game }: { game: GameHook }) {
       await setGame(newState)
     } catch (e) {
       setErr((e as Error).message)
-    } finally {
-      setStarting(false)
-    }
+    } finally { setStarting(false) }
   }
 
   async function handleLeave() { setConfirming(null); await leaveGame() }
   async function handleClose() { setConfirming(null); await closeRoom() }
 
   return (
-    <div className="screen items-center px-4 py-8 gap-5 animate-fade-in">
+    <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: BG_BOTC }}>
+      <div className="starfield absolute inset-0 pointer-events-none" />
       {showRoles && <RoleListModal onClose={() => setShowRoles(false)} />}
-      <div className="stars" />
 
-      {/* Room code */}
-      <div className="text-center z-10">
-        <p className="text-muted text-sm mb-1">Room Code</p>
-        <div className="text-gold font-gothic text-5xl font-bold tracking-widest"
-             style={{ textShadow: '0 0 20px #c9a84c55' }}>
-          {roomCode}
-        </div>
-        <p className="text-muted/60 text-xs mt-1">Share this with your friends</p>
-      </div>
+      <StatusBar />
+      <BackNav
+        label="Blood on the Clocktower"
+        right={`${count} player${count !== 1 ? 's' : ''}`}
+        onBack={() => setConfirming('leave')}
+      />
 
-      {/* Circular seating diagram */}
-      {seatOrder.length > 0 && (
-        <div className="z-10 flex flex-col items-center gap-1">
-          <p className="text-muted/60 text-xs">Seating order</p>
-          <SeatDiagram seatOrder={seatOrder} players={players} />
-          {amHost && <p className="text-muted/40 text-xs">Drag players below to reorder</p>}
-        </div>
-      )}
-
-      {/* Player list (drag-to-reorder for host) */}
-      <div className="w-full max-w-sm z-10">
-        <div className="flex justify-between items-center mb-3">
-          <p className="text-parchment/70 text-sm">Players ({count}/{maxPlayers})</p>
-          {count < minPlayers && (
-            <p className="text-muted text-xs">Need at least {minPlayers}</p>
-          )}
-        </div>
-
-        <div
-          ref={listRef}
-          className="flex flex-col gap-2 touch-none"
-          onPointerMove={handleContainerMove}
-          onPointerUp={handleContainerUp}
-          onPointerCancel={handleContainerUp}
-        >
-          {seatOrder.map((id, idx) => {
-            const p = players[id]
-            if (!p) return null
-            const isOffline = p.connected === false
-            const isDraggingThis = dragging === idx
-            const isDropTarget   = dropTarget === idx && dragging !== null && dragging !== idx
-            return (
-              <div
-                key={id}
-                className={`card flex items-center gap-3 select-none transition-all duration-150
-                  ${isOffline      ? 'opacity-40' : ''}
-                  ${isDraggingThis ? 'opacity-30 scale-95' : ''}
-                  ${isDropTarget   ? 'ring-1 ring-gold border-gold/60 scale-[1.02]' : ''}
-                  ${amHost         ? 'cursor-grab active:cursor-grabbing' : ''}
-                `}
-                onPointerDown={e => startDrag(e, idx)}
-              >
-                <div
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-sm flex-shrink-0"
-                  style={{ background: DISK_COLORS[idx % DISK_COLORS.length] }}
-                >
-                  {p.name[0].toUpperCase()}
-                </div>
-                <span className="text-parchment flex-1">{p.name}</span>
-                <span className="text-muted/40 text-xs">#{idx + 1}</span>
-                {p.isHost && <span className="text-gold text-xs">Host</span>}
-                {p.id === myPlayer?.id && <span className="text-muted text-xs">(you)</span>}
-                {isOffline && <span className="text-muted text-xs">offline</span>}
-                {amHost && <span className="text-muted/30 text-xl leading-none pl-1">≡</span>}
-              </div>
-            )
-          })}
-        </div>
-      </div>
-
-      {/* Non-host waiting */}
-      {!amHost && (
-        <p className="text-muted text-sm z-10 text-center">
-          Waiting for the host to start the game…
-        </p>
-      )}
-
-      {/* Host start button */}
-      {amHost && (
-        <div className="w-full max-w-sm z-10 flex flex-col gap-3">
-          {err && <p className="text-blood-light text-sm text-center">{err}</p>}
-          {count < minPlayers && (
-            <p className="text-muted text-sm text-center">
-              Waiting for {minPlayers - count} more player{minPlayers - count > 1 ? 's' : ''}…
-            </p>
-          )}
-          <button
-            className="btn-primary py-4 text-lg"
-            onClick={handleStart}
-            disabled={!canStart || starting}
+      <div className="flex-1 flex flex-col overflow-y-auto z-10">
+        {/* Room code */}
+        <div className="text-center px-[18px] pt-2 pb-1 flex-shrink-0">
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 4, color: '#8878a8', textTransform: 'uppercase' }}>
+            Room Code
+          </p>
+          <div
+            className="text-gold-gradient mt-1"
+            style={{ fontFamily: '"Courier New", Courier, monospace', fontWeight: 700, fontSize: 38, letterSpacing: 10 }}
           >
-            {starting ? 'Assigning roles…' : `⚔️ Start Game (${count} players)`}
-          </button>
+            {roomCode}
+          </div>
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.7)', marginTop: 2 }}>
+            Share to invite players
+          </p>
         </div>
-      )}
 
-      <p className="text-muted/40 text-xs z-10 text-center px-4">
-        Everyone should join before you start. Roles are assigned automatically.
-      </p>
+        {/* Seating diagram */}
+        {seatOrder.length > 0 && (
+          <div className="flex flex-col items-center flex-shrink-0">
+            <SeatDiagram seatOrder={seatOrder} players={players} />
+            {amHost && (
+              <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: 'rgba(136,120,168,.5)', marginTop: -8 }}>
+                Drag players below to reorder seats
+              </p>
+            )}
+          </div>
+        )}
 
-      <button
-        className="text-muted/60 text-sm z-10 flex items-center gap-1.5 hover:text-muted transition-colors"
-        onClick={() => setShowRoles(true)}
-      >
-        <span>📖</span> View all roles
-      </button>
+        {/* Player list */}
+        <div className="px-[18px] flex-shrink-0">
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>
+            Players ({count} / {maxPlayers})
+          </p>
+          <div
+            ref={listRef}
+            className="flex flex-col touch-none"
+            onPointerMove={handleContainerMove}
+            onPointerUp={handleContainerUp}
+            onPointerCancel={handleContainerUp}
+          >
+            {seatOrder.map((id, idx) => {
+              const p = players[id]
+              if (!p) return null
+              const isOffline      = p.connected === false
+              const isDraggingThis = dragging === idx
+              const isDropTarget   = dropTarget === idx && dragging !== null && dragging !== idx
+              const color          = PLAYER_COLORS[idx % PLAYER_COLORS.length]
+              return (
+                <div
+                  key={id}
+                  className={`flex items-center gap-3 select-none transition-all duration-150 ${isDraggingThis ? 'opacity-30 scale-95' : ''} ${isDropTarget ? 'scale-[1.02]' : ''} ${amHost ? 'cursor-grab active:cursor-grabbing' : ''}`}
+                  style={{
+                    height: 31,
+                    borderBottom: '1px solid rgba(136,120,168,.08)',
+                    opacity: isOffline ? 0.4 : undefined,
+                    outline: isDropTarget ? '1px solid rgba(201,168,76,.5)' : undefined,
+                    borderRadius: isDropTarget ? 4 : undefined,
+                  }}
+                  onPointerDown={e => startDrag(e, idx)}
+                >
+                  <div className="w-[13px] h-[13px] rounded-full flex-shrink-0" style={{ background: color }} />
+                  <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#e8d5b0', flex: 1 }}>
+                    {p.name}
+                  </span>
+                  {p.id === myPlayer?.id && (
+                    <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8' }}>(you)</span>
+                  )}
+                  {p.isHost && (
+                    <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 1, color: '#c9a84c' }}>HOST</span>
+                  )}
+                  {isOffline && (
+                    <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8' }}>offline</span>
+                  )}
+                  {amHost && (
+                    <span style={{ color: 'rgba(136,120,168,.3)', fontSize: 18, lineHeight: 1 }}>≡</span>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </div>
 
-      {/* Leave / Close */}
-      <div className="w-full max-w-sm z-10 flex flex-col gap-2 mt-2">
+        {/* View roles link */}
+        <button
+          className="z-10 mt-3 mb-1 mx-auto touch-manipulation"
+          style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(201,168,76,.5)' }}
+          onClick={() => setShowRoles(true)}
+        >
+          📖 View all roles
+        </button>
+
+        {/* Non-host waiting */}
         {!amHost && (
-          <button className="btn-secondary py-2 text-sm" onClick={() => setConfirming('leave')}>
-            ← Leave Room
-          </button>
+          <p className="text-center mt-2 mb-3" style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>
+            Waiting for the host to start the game…
+          </p>
+        )}
+      </div>
+
+      {/* Start button */}
+      <div className="px-[18px] pb-[10px] pt-3 flex flex-col gap-3 z-10 flex-shrink-0">
+        {err && <p style={{ color: '#ef4444', fontFamily: 'Georgia, serif', fontSize: 12, textAlign: 'center' }}>{err}</p>}
+        {amHost && count < minPlayers && (
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8', textAlign: 'center' }}>
+            Need {minPlayers - count} more player{minPlayers - count !== 1 ? 's' : ''}…
+          </p>
         )}
         {amHost && (
-          <button className="btn-danger py-2 text-sm" onClick={() => setConfirming('close')}>
-            ✕ Close Room
-          </button>
+          <GoldCTA
+            label={starting ? 'Assigning roles…' : `Start Game`}
+            onClick={handleStart}
+            disabled={!canStart || starting}
+          />
         )}
+        <button
+          className="touch-manipulation py-1"
+          style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.5)', textAlign: 'center' }}
+          onClick={() => setConfirming(amHost ? 'close' : 'leave')}
+        >
+          {amHost ? '✕ Close Room' : '← Leave Room'}
+        </button>
       </div>
 
-      {/* Confirmation modal */}
+      <HomeIndicator />
+
+      {/* Confirm modal */}
       {confirming && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center px-6"
              onClick={() => setConfirming(null)}>
-          <div className="card w-full max-w-xs text-center flex flex-col gap-4"
+          <div className="w-full max-w-xs rounded-[22px] p-6 flex flex-col gap-4 text-center"
+               style={{ background: '#1c1238', border: '1px solid rgba(201,168,76,.25)' }}
                onClick={e => e.stopPropagation()}>
-            <p className="text-parchment font-bold">
+            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 15, color: '#e8d5b0' }}>
               {confirming === 'leave' ? 'Leave the room?' : 'Close the room for everyone?'}
             </p>
-            <p className="text-muted text-sm">
+            <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>
               {confirming === 'leave'
                 ? 'You can rejoin later with the room code.'
                 : 'All players will be returned to the main menu.'}
             </p>
             <div className="flex gap-2">
-              <button className="btn-secondary flex-1 py-2 text-sm" onClick={() => setConfirming(null)}>
-                Cancel
-              </button>
               <button
-                className={confirming === 'leave' ? 'btn-secondary flex-1 py-2 text-sm' : 'btn-danger flex-1 py-2 text-sm'}
+                className="flex-1 py-3 rounded-[14px] touch-manipulation"
+                style={{ border: '1px solid rgba(201,168,76,.4)', color: '#e2c97e', fontFamily: '"Cinzel", Georgia, serif', fontSize: 13 }}
+                onClick={() => setConfirming(null)}
+              >Cancel</button>
+              <button
+                className="flex-1 py-3 rounded-[14px] touch-manipulation"
+                style={{ background: confirming === 'leave' ? 'rgba(201,168,76,.15)' : 'rgba(139,26,26,.4)', border: confirming === 'leave' ? '1px solid rgba(201,168,76,.4)' : '1px solid rgba(239,68,68,.4)', color: confirming === 'leave' ? '#e2c97e' : '#f87171', fontFamily: '"Cinzel", Georgia, serif', fontSize: 13 }}
                 onClick={confirming === 'leave' ? handleLeave : handleClose}
               >
                 {confirming === 'leave' ? 'Leave' : 'Close Room'}

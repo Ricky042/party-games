@@ -1,17 +1,116 @@
 import { useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { storeName } from '../utils/roomCode'
+import { StatusBar, HomeIndicator, GoldCTA, BG_BOTC } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
 type GameType = 'botc' | 'fakeArtist'
 
+function BOTCCard({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      className="relative w-full overflow-hidden active:scale-[.98] transition-transform touch-manipulation"
+      style={{ height: 212, borderRadius: 22, boxShadow: '0 14px 34px rgba(0,0,0,.5)' }}
+      onClick={onClick}
+    >
+      <div className="absolute inset-0" style={{
+        background: 'repeating-linear-gradient(135deg, #241236 0 14px, #1b0e2c 14px 28px)',
+      }} />
+      <div className="absolute inset-0" style={{
+        background: 'linear-gradient(160deg, rgba(139,26,26,.2) 0%, rgba(10,6,20,0) 42%, rgba(70,8,8,.78) 100%)',
+      }} />
+      <div className="absolute inset-0 flex items-end justify-between p-5">
+        <div className="text-left">
+          <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 21, color: '#f0dca0', letterSpacing: 0.5, lineHeight: 1.3 }}>
+            Blood on the Clocktower
+          </p>
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.8)', marginTop: 4 }}>
+            5–15 players · Trouble Brewing
+          </p>
+        </div>
+        <div
+          className="flex-shrink-0 flex items-center justify-center animate-glow-gold"
+          style={{
+            width: 46, height: 46, borderRadius: '50%',
+            background: 'linear-gradient(145deg, #e2c97e, #c9a84c)',
+          }}
+        >
+          <span style={{ fontSize: 16, color: '#16101f' }}>▶</span>
+        </div>
+      </div>
+    </button>
+  )
+}
+
+function FACard({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      className="relative w-full overflow-hidden active:scale-[.98] transition-transform touch-manipulation"
+      style={{ height: 172, borderRadius: 22, boxShadow: '0 14px 34px rgba(0,0,0,.5)' }}
+      onClick={onClick}
+    >
+      <div className="absolute inset-0" style={{
+        background: 'repeating-linear-gradient(135deg, #16223a 0 14px, #101a2e 14px 28px)',
+      }} />
+      <div className="absolute inset-0" style={{
+        background: 'linear-gradient(160deg, rgba(46,125,212,.2) 0%, rgba(10,6,20,0) 44%, rgba(12,30,70,.8) 100%)',
+      }} />
+      <div className="absolute inset-0 flex items-end justify-between p-5">
+        <div className="text-left">
+          <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 18, color: '#dce9fb', letterSpacing: 0.5, lineHeight: 1.3 }}>
+            A Fake Artist Goes<br />to New York
+          </p>
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.8)', marginTop: 4 }}>
+            4–10 players · Drawing · One imposter
+          </p>
+        </div>
+        <div
+          className="flex-shrink-0 flex items-center justify-center"
+          style={{
+            width: 46, height: 46, borderRadius: '50%',
+            background: 'linear-gradient(145deg, #9fc3ee, #4a90d9)',
+            boxShadow: '0 0 18px rgba(159,195,238,.5)',
+          }}
+        >
+          <span style={{ fontSize: 16, color: '#0d1428' }}>▶</span>
+        </div>
+      </div>
+    </button>
+  )
+}
+
+function DSInput({
+  value, onChange, placeholder, maxLength, autoFocus, onKeyDown, mono,
+}: {
+  value: string
+  onChange: (v: string) => void
+  placeholder?: string
+  maxLength?: number
+  autoFocus?: boolean
+  onKeyDown?: (e: React.KeyboardEvent) => void
+  mono?: boolean
+}) {
+  return (
+    <input
+      className="input-ds"
+      value={value}
+      onChange={e => onChange(e.target.value)}
+      placeholder={placeholder}
+      maxLength={maxLength}
+      autoFocus={autoFocus}
+      onKeyDown={onKeyDown}
+      style={mono ? { fontFamily: '"Courier New", monospace', letterSpacing: 6, fontSize: 22 } : undefined}
+    />
+  )
+}
+
 export function HomeScreen({ game }: { game: GameHook }) {
-  const [view, setView]   = useState<'home' | 'choose' | 'create' | 'join' | 'solo'>('home')
+  const [view, setView]      = useState<'home' | 'create' | 'join' | 'solo'>('home')
   const [gameType, setGameType] = useState<GameType>('botc')
-  const [name, setName]   = useState('')
-  const [code, setCode]   = useState('')
+  const [name, setName]      = useState('')
+  const [code, setCode]      = useState('')
   const [soloCount, setSoloCount] = useState(5)
-  const [busy, setBusy]   = useState(false)
+  const [busy, setBusy]      = useState(false)
   const [localErr, setLocalErr] = useState('')
 
   async function handleCreate() {
@@ -19,27 +118,18 @@ export function HomeScreen({ game }: { game: GameHook }) {
     setBusy(true)
     storeName(name.trim())
     try {
-      if (gameType === 'fakeArtist') {
-        await game.createFAGame(name.trim())
-      } else {
-        await game.createGame(name.trim())
-      }
+      if (gameType === 'fakeArtist') await game.createFAGame(name.trim())
+      else await game.createGame(name.trim())
     } catch (e) {
       setLocalErr((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
+    } finally { setBusy(false) }
   }
 
   async function handleSolo() {
     setBusy(true)
-    try {
-      await game.createSoloGame(soloCount)
-    } catch (e) {
-      setLocalErr((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
+    try { await game.createSoloGame(soloCount) }
+    catch (e) { setLocalErr((e as Error).message) }
+    finally { setBusy(false) }
   }
 
   async function handleJoin() {
@@ -52,187 +142,214 @@ export function HomeScreen({ game }: { game: GameHook }) {
       if (!ok) setLocalErr(game.error ?? 'Failed to join')
     } catch (e) {
       setLocalErr((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
+    } finally { setBusy(false) }
   }
 
-  function pickGame(type: GameType) {
-    setGameType(type)
-    setView('create')
-    setLocalErr('')
+  // ── Sub-views (create / join / solo) ────────────────────────────────────────
+  if (view !== 'home') {
+    return (
+      <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: BG_BOTC }}>
+        <div className="starfield absolute inset-0 pointer-events-none" />
+        <StatusBar />
+
+        <div className="flex-1 flex flex-col z-10 px-[18px] pt-2 pb-6 gap-5 overflow-y-auto">
+          <button
+            className="self-start touch-manipulation"
+            style={{ color: 'rgba(201,168,76,.8)', fontFamily: 'Georgia, serif', fontSize: 18 }}
+            onClick={() => { setView('home'); setLocalErr('') }}
+          >
+            ← Back
+          </button>
+
+          {view === 'create' && (
+            <>
+              <div className="text-center">
+                <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 20, color: '#f0dca0', letterSpacing: 2 }}>
+                  {gameType === 'fakeArtist' ? 'Fake Artist' : 'Blood on the Clocktower'}
+                </p>
+                <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', marginTop: 4, textTransform: 'uppercase' }}>
+                  Create a Room
+                </p>
+                <button
+                  className="mt-3 touch-manipulation"
+                  style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(201,168,76,.55)' }}
+                  onClick={() => { setGameType(gt => gt === 'botc' ? 'fakeArtist' : 'botc'); setLocalErr('') }}
+                >
+                  Switch to {gameType === 'fakeArtist' ? 'Blood on the Clocktower' : 'Fake Artist'}
+                </button>
+              </div>
+              <div>
+                <label style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', letterSpacing: 2, textTransform: 'uppercase' }}>
+                  Your Name
+                </label>
+                <div className="mt-2">
+                  <DSInput
+                    value={name} onChange={setName} placeholder="Enter your name"
+                    maxLength={20} autoFocus onKeyDown={e => e.key === 'Enter' && handleCreate()}
+                  />
+                </div>
+              </div>
+              {localErr && <p style={{ color: '#ef4444', fontFamily: 'Georgia, serif', fontSize: 13 }}>{localErr}</p>}
+              <GoldCTA label={busy ? 'Connecting…' : 'Create Game'} onClick={handleCreate} disabled={busy} />
+            </>
+          )}
+
+          {view === 'join' && (
+            <>
+              <div className="text-center">
+                <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 20, color: '#f0dca0', letterSpacing: 2 }}>
+                  Join a Game
+                </p>
+              </div>
+              <div className="flex flex-col gap-4">
+                <div>
+                  <label style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', letterSpacing: 2, textTransform: 'uppercase' }}>
+                    Your Name
+                  </label>
+                  <div className="mt-2">
+                    <DSInput value={name} onChange={setName} placeholder="Enter your name" maxLength={20} autoFocus />
+                  </div>
+                </div>
+                <div>
+                  <label style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', letterSpacing: 2, textTransform: 'uppercase' }}>
+                    Room Code
+                  </label>
+                  <div className="mt-2">
+                    <DSInput
+                      value={code} onChange={v => setCode(v.toUpperCase())}
+                      placeholder="ABC123" maxLength={6} mono
+                      onKeyDown={e => e.key === 'Enter' && handleJoin()}
+                    />
+                  </div>
+                </div>
+              </div>
+              {localErr && <p style={{ color: '#ef4444', fontFamily: 'Georgia, serif', fontSize: 13 }}>{localErr}</p>}
+              <GoldCTA label={busy ? 'Connecting…' : 'Join Game'} onClick={handleJoin} disabled={busy} />
+            </>
+          )}
+
+          {view === 'solo' && (
+            <>
+              <div className="text-center">
+                <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 20, color: '#f0dca0', letterSpacing: 2 }}>
+                  Solo Test Mode
+                </p>
+                <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', letterSpacing: 2, marginTop: 4, textTransform: 'uppercase' }}>
+                  Blood on the Clocktower
+                </p>
+              </div>
+              <div className="rounded-[16px] p-4" style={{ background: 'rgba(28,18,56,.5)', border: '1px solid rgba(201,168,76,.2)' }}>
+                <label style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: '#8878a8' }}>
+                  Players: <span style={{ color: '#c9a84c', fontWeight: 700 }}>{soloCount}</span>
+                </label>
+                <input
+                  type="range" min={5} max={15} step={1} value={soloCount}
+                  onChange={e => setSoloCount(Number(e.target.value))}
+                  className="w-full mt-3 accent-yellow-500"
+                />
+                <div className="flex justify-between mt-1" style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8' }}>
+                  <span>5</span><span>10</span><span>15</span>
+                </div>
+              </div>
+              <div className="rounded-[16px] p-4" style={{ background: 'rgba(28,18,56,.3)', border: '1px solid rgba(136,120,168,.2)', fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.7)', lineHeight: 1.6 }}>
+                Creates a local game with {soloCount} fake players. Use the switcher bar to act as each player.
+              </div>
+              {localErr && <p style={{ color: '#ef4444', fontFamily: 'Georgia, serif', fontSize: 13 }}>{localErr}</p>}
+              <GoldCTA label={busy ? 'Setting up…' : `Start with ${soloCount} players`} onClick={handleSolo} disabled={busy} />
+            </>
+          )}
+        </div>
+
+        <HomeIndicator />
+      </div>
+    )
   }
 
+  // ── Home view ────────────────────────────────────────────────────────────────
   return (
-    <div className="screen items-center justify-center px-6 gap-8 animate-fade-in">
-      <div className="stars" />
+    <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: BG_BOTC }}>
+      {/* Starfield */}
+      <div className="starfield absolute inset-0 pointer-events-none" />
+      {/* Gold top glow */}
+      <div className="absolute inset-0 pointer-events-none" style={{
+        background: 'radial-gradient(ellipse 70% 100% at 50% 0%, rgba(201,168,76,.12), transparent 70%)',
+      }} />
 
-      <div className="text-center z-10">
-        <div className="text-6xl mb-3">🎮</div>
-        <h1 className="text-gold font-gothic text-3xl font-bold tracking-widest mb-1"
-            style={{ textShadow: '0 0 30px #c9a84c66' }}>
-          Party Games
+      <StatusBar />
+
+      {/* App header */}
+      <div className="flex flex-col items-center pt-3 pb-1 z-10 flex-shrink-0">
+        {/* Diamond icon */}
+        <div className="flex items-center justify-center mb-2" style={{
+          width: 36, height: 36, borderRadius: '50%',
+          border: '1.5px solid rgba(201,168,76,.6)',
+          boxShadow: '0 0 18px rgba(201,168,76,.25)',
+        }}>
+          <div style={{
+            width: 11, height: 11,
+            transform: 'rotate(45deg)',
+            background: 'linear-gradient(145deg, #e2c97e, #c9a84c)',
+          }} />
+        </div>
+        <h1
+          className="text-gold-gradient"
+          style={{ fontFamily: '"Cinzel Decorative", Georgia, serif', fontWeight: 700, fontSize: 24, letterSpacing: 4 }}
+        >
+          PARTY GAMES
         </h1>
-        <p className="text-muted text-sm mt-2">Fully automated social deduction</p>
+        <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', marginTop: 2 }}>
+          GAME NIGHT · FULLY AUTOMATED
+        </p>
       </div>
 
-      {view === 'home' && (
-        <div className="flex flex-col gap-4 w-full max-w-xs z-10">
-          <button className="btn-primary text-lg py-4" onClick={() => setView('choose')}>
-            ⚔️ Create Game
-          </button>
-          <button className="btn-secondary text-lg py-4" onClick={() => { setView('join'); setLocalErr('') }}>
-            🚪 Join Game
-          </button>
-          <button
-            className="py-3 px-4 rounded-xl border border-dashed border-gold/30 text-gold/60 text-sm hover:border-gold/60 hover:text-gold/80 transition-colors"
-            onClick={() => { setView('solo'); setLocalErr('') }}
-          >
-            🧪 Solo Test Mode (BotC)
-          </button>
+      {/* Game cards */}
+      <div className="flex-1 flex flex-col gap-[13px] px-[18px] py-2 overflow-hidden z-10">
+        <BOTCCard onClick={() => { setGameType('botc'); setView('create'); setLocalErr('') }} />
+        <FACard   onClick={() => { setGameType('fakeArtist'); setView('create'); setLocalErr('') }} />
+        {/* Coming soon */}
+        <div className="flex flex-col items-center justify-center" style={{
+          height: 90, borderRadius: 22,
+          border: '1.5px dashed rgba(201,168,76,.3)',
+          background: 'rgba(28,18,56,.3)',
+        }}>
+          <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 14, color: 'rgba(201,168,76,.7)' }}>
+            ✦ More games coming
+          </p>
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', marginTop: 3 }}>
+            Stay tuned
+          </p>
         </div>
-      )}
+      </div>
 
-      {view === 'choose' && (
-        <div className="flex flex-col gap-4 w-full max-w-xs z-10 animate-slide-up">
-          <button className="text-muted text-sm self-start" onClick={() => setView('home')}>← Back</button>
-          <p className="text-parchment/70 text-sm text-center">Choose a game:</p>
-
-          <button
-            className="card border-gold/40 flex flex-col gap-1 text-left hover:border-gold/70 transition-colors active:scale-95"
-            onClick={() => pickGame('botc')}
-          >
-            <div className="flex items-center gap-3">
-              <span className="text-3xl">🩸</span>
-              <div>
-                <p className="text-gold font-gothic text-lg font-bold">Blood on the Clocktower</p>
-                <p className="text-muted text-xs">5–15 players · Social deduction · Trouble Brewing</p>
-              </div>
-            </div>
-          </button>
-
-          <button
-            className="card border-gold/40 flex flex-col gap-1 text-left hover:border-gold/70 transition-colors active:scale-95"
-            onClick={() => pickGame('fakeArtist')}
-          >
-            <div className="flex items-center gap-3">
-              <span className="text-3xl">🎨</span>
-              <div>
-                <p className="text-gold font-gothic text-lg font-bold">A Fake Artist Goes to New York</p>
-                <p className="text-muted text-xs">4–10 players · Drawing · One player is the imposter</p>
-              </div>
-            </div>
-          </button>
+      {/* CTA bar */}
+      <div className="flex gap-[10px] px-[18px] pb-[10px] pt-2 z-10 flex-shrink-0">
+        <div className="flex-1">
+          <GoldCTA label="Create Game" onClick={() => { setView('create'); setLocalErr('') }} />
         </div>
-      )}
+        <button
+          className="flex items-center justify-center active:scale-95 transition-transform touch-manipulation"
+          style={{
+            width: 116, height: 52, borderRadius: 14,
+            border: '1.5px solid rgba(201,168,76,.5)',
+            background: 'transparent', color: '#e2c97e',
+            fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 14,
+          }}
+          onClick={() => { setView('join'); setLocalErr('') }}
+        >
+          Join
+        </button>
+      </div>
 
-      {view === 'create' && (
-        <div className="flex flex-col gap-4 w-full max-w-xs z-10 animate-slide-up">
-          <button className="text-muted text-sm self-start" onClick={() => { setView('choose'); setLocalErr('') }}>
-            ← Back
-          </button>
-          <div className="text-center">
-            <span className="text-3xl">{gameType === 'fakeArtist' ? '🎨' : '🩸'}</span>
-            <p className="text-gold font-gothic text-lg mt-1">
-              {gameType === 'fakeArtist' ? 'Fake Artist Goes to New York' : 'Blood on the Clocktower'}
-            </p>
-          </div>
+      {/* Solo link */}
+      <button
+        className="z-10 pb-1 touch-manipulation"
+        style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.45)', textAlign: 'center' }}
+        onClick={() => { setView('solo'); setLocalErr('') }}
+      >
+        🧪 Solo Test Mode
+      </button>
 
-          <div>
-            <label className="text-parchment/70 text-sm block mb-1">Your Name</label>
-            <input
-              type="text"
-              value={name}
-              onChange={e => setName(e.target.value)}
-              placeholder="Enter your name"
-              maxLength={20}
-              autoFocus
-              onKeyDown={e => e.key === 'Enter' && handleCreate()}
-            />
-          </div>
-
-          {localErr && <p className="text-blood-light text-sm">{localErr}</p>}
-
-          <button className="btn-primary py-4 mt-2" onClick={handleCreate} disabled={busy}>
-            {busy ? 'Connecting…' : 'Create Game'}
-          </button>
-        </div>
-      )}
-
-      {view === 'join' && (
-        <div className="flex flex-col gap-4 w-full max-w-xs z-10 animate-slide-up">
-          <button className="text-muted text-sm self-start" onClick={() => { setView('home'); setLocalErr('') }}>
-            ← Back
-          </button>
-
-          <div>
-            <label className="text-parchment/70 text-sm block mb-1">Your Name</label>
-            <input
-              type="text"
-              value={name}
-              onChange={e => setName(e.target.value)}
-              placeholder="Enter your name"
-              maxLength={20}
-              autoFocus
-            />
-          </div>
-
-          <div>
-            <label className="text-parchment/70 text-sm block mb-1">Room Code</label>
-            <input
-              type="text"
-              value={code}
-              onChange={e => setCode(e.target.value.toUpperCase())}
-              placeholder="e.g. ABC123"
-              maxLength={6}
-              onKeyDown={e => e.key === 'Enter' && handleJoin()}
-            />
-          </div>
-
-          {localErr && <p className="text-blood-light text-sm">{localErr}</p>}
-
-          <button className="btn-primary py-4 mt-2" onClick={handleJoin} disabled={busy}>
-            {busy ? 'Connecting…' : 'Join Game'}
-          </button>
-        </div>
-      )}
-
-      {view === 'solo' && (
-        <div className="flex flex-col gap-4 w-full max-w-xs z-10 animate-slide-up">
-          <button className="text-muted text-sm self-start" onClick={() => { setView('home'); setLocalErr('') }}>
-            ← Back
-          </button>
-          <div className="text-center">
-            <p className="text-gold font-gothic text-lg">Solo Test Mode</p>
-            <p className="text-muted text-xs mt-1">Play as all players from one tab</p>
-          </div>
-          <div>
-            <label className="text-parchment/70 text-sm block mb-2">
-              Number of players: <span className="text-gold font-bold">{soloCount}</span>
-            </label>
-            <input
-              type="range" min={5} max={15} step={1}
-              value={soloCount}
-              onChange={e => setSoloCount(Number(e.target.value))}
-              className="w-full accent-yellow-500"
-            />
-            <div className="flex justify-between text-muted text-xs mt-1">
-              <span>5</span><span>10</span><span>15</span>
-            </div>
-          </div>
-          <div className="card text-xs text-muted/70 leading-relaxed">
-            Creates a local game with {soloCount} fake players. Use the switcher bar at the top to act as each player in turn.
-          </div>
-          {localErr && <p className="text-blood-light text-sm">{localErr}</p>}
-          <button className="btn-primary py-4" onClick={handleSolo} disabled={busy}>
-            {busy ? 'Setting up…' : `🧪 Start with ${soloCount} players`}
-          </button>
-        </div>
-      )}
-
-      <p className="text-muted/40 text-xs z-10">
-        Social deduction · Fully automated &nbsp;·&nbsp; {__BUILD_DATE__} #{__BUILD_HASH__}
-      </p>
+      <HomeIndicator />
     </div>
   )
 }

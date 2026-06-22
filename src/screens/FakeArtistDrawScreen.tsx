@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { startFADrawing, submitFAStroke } from '../utils/faGameLogic'
 import type { FAGameState, FAPlayer } from '../types/fakeArtist'
+import { StatusBar, HomeIndicator, BackNav, GoldCTA } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
+
+const BG_FA = 'radial-gradient(ellipse 120% 60% at 50% -8%, #0d1428 0%, #060810 58%)'
 
 // ── Word reveal sub-screen ────────────────────────────────────────────────────
 function WordRevealScreen({
@@ -21,59 +24,84 @@ function WordRevealScreen({
   }
 
   return (
-    <div className="screen items-center justify-center px-6 gap-8 animate-fade-in">
-      <div className="stars" />
+    <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: BG_FA }}>
+      <div className="absolute inset-0 pointer-events-none" style={{
+        background: 'radial-gradient(ellipse 70% 100% at 50% 0%, rgba(46,125,212,.12), transparent 70%)',
+      }} />
+      <div className="starfield absolute inset-0 pointer-events-none" />
 
-      <p className="text-gold font-gothic text-2xl font-bold text-center z-10">Your Role</p>
+      <StatusBar bg="#060810" />
+      <BackNav label="A Fake Artist Goes to New York" arrowColor="rgba(159,195,238,.8)" labelColor="#9fc3ee" />
 
-      <div className="z-10 w-full max-w-xs">
-        {isFakeArtist ? (
-          <div className="card border-red-500/50 flex flex-col gap-3 text-center">
-            <div className="text-4xl">🎭</div>
-            <p className="text-red-400 font-bold text-xl">You are the FAKE ARTIST</p>
-            <p className="text-muted text-sm">Category: <span className="text-parchment">{faGameState.category}</span></p>
-            <p className="text-muted/70 text-xs mt-1">
-              You don't know the word — watch what others draw and blend in!
-            </p>
+      <div className="flex-1 flex flex-col items-center justify-center gap-4 px-6 z-10">
+        {/* Category block */}
+        <div className="w-full rounded-[20px] py-5 px-5 text-center"
+             style={{ background: 'rgba(46,125,212,.1)', border: '1px solid rgba(46,125,212,.3)' }}>
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 4, color: 'rgba(159,195,238,.6)', textTransform: 'uppercase', marginBottom: 6 }}>
+            Category
+          </p>
+          <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 30, letterSpacing: 3, color: '#9fc3ee' }}>
+            {faGameState.category}
+          </p>
+        </div>
+
+        {/* Word block */}
+        <div className="w-full rounded-[20px] py-5 px-5 text-center"
+             style={{ background: 'rgba(14,20,40,.6)', border: '1.5px solid rgba(201,168,76,.35)', boxShadow: '0 8px 30px rgba(0,0,0,.4)' }}>
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 4, color: '#8878a8', textTransform: 'uppercase', marginBottom: 12 }}>
+            Your Word
+          </p>
+          {isFakeArtist ? (
+            <>
+              <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 40, letterSpacing: 5, color: '#8878a8' }}>???</p>
+              <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 11, color: 'rgba(136,120,168,.7)', marginTop: 8, lineHeight: 1.5 }}>
+                You don't know the word — watch what others draw and blend in!
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-gold-gradient" style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 40, letterSpacing: 5 }}>
+                {faGameState.word}
+              </p>
+              <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 11, color: 'rgba(136,120,168,.7)', marginTop: 8, lineHeight: 1.5 }}>
+                Draw this word — don't say it out loud!
+              </p>
+            </>
+          )}
+        </div>
+
+        {/* Draw order */}
+        <div className="w-full">
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 6 }}>
+            Draw Order
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {faGameState.drawOrder.map((id, i) => {
+              const p = faGameState.players[id]
+              return (
+                <div key={id} className="flex items-center gap-1.5 px-2 py-1 rounded-[20px]"
+                     style={{ background: 'rgba(28,18,56,.5)', border: '1px solid rgba(136,120,168,.2)' }}>
+                  <span style={{ fontFamily: 'Georgia, serif', fontSize: 9, color: '#8878a8' }}>#{i + 1}</span>
+                  <div className="rounded-full" style={{ width: 11, height: 11, background: p?.color ?? '#888' }} />
+                  <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 11, color: '#e8d5b0' }}>{p?.name}</span>
+                </div>
+              )
+            })}
           </div>
-        ) : (
-          <div className="card border-gold/40 flex flex-col gap-3 text-center">
-            <div className="text-4xl">🖊</div>
-            <p className="text-muted text-sm">Category</p>
-            <p className="text-gold font-gothic text-xl">{faGameState.category}</p>
-            <div className="border-t border-gold/20 pt-3 mt-1">
-              <p className="text-muted/60 text-xs mb-1">Draw this word:</p>
-              <p className="text-gold font-gothic text-3xl font-bold">{faGameState.word}</p>
-            </div>
-            <p className="text-muted/50 text-xs mt-1">Don't say the word out loud!</p>
-          </div>
-        )}
-      </div>
-
-      {/* Drawing order */}
-      <div className="z-10 w-full max-w-xs">
-        <p className="text-muted/60 text-xs text-center mb-2">Drawing order</p>
-        <div className="flex flex-wrap gap-1.5 justify-center">
-          {faGameState.drawOrder.map((id, i) => {
-            const p = faGameState.players[id]
-            return (
-              <div key={id} className="flex items-center gap-1 bg-surface/50 rounded-full px-2 py-1">
-                <span className="text-muted/50 text-xs">#{i + 1}</span>
-                <div className="w-4 h-4 rounded-full" style={{ background: p?.color ?? '#888' }} />
-                <span className="text-parchment text-xs">{p?.name}</span>
-              </div>
-            )
-          })}
         </div>
       </div>
 
-      {faAmHost ? (
-        <button className="btn-primary py-4 px-10 z-10" onClick={handleStartDrawing}>
-          🖊 Start Drawing!
-        </button>
-      ) : (
-        <p className="text-muted text-sm z-10">Waiting for host to start drawing…</p>
-      )}
+      <div className="px-[18px] pb-[10px] pt-3 z-10 flex-shrink-0">
+        {faAmHost ? (
+          <GoldCTA label="Start Drawing!" onClick={handleStartDrawing} />
+        ) : (
+          <p className="text-center" style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>
+            Waiting for host to start drawing…
+          </p>
+        )}
+      </div>
+
+      <HomeIndicator />
     </div>
   )
 }
@@ -82,9 +110,9 @@ function WordRevealScreen({
 export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
   const { faGameState, faMyPlayer, faAmHost, updateRoom } = game
 
-  // ── ALL HOOKS MUST BE UNCONDITIONAL AND BEFORE ANY EARLY RETURNS ────────────
-  const [timeLeft, setTimeLeft]       = useState<number | null>(null)
-  const [currentPath, setCurrentPath] = useState('')
+  // ── ALL HOOKS UNCONDITIONAL ─────────────────────────────────────────────────
+  const [timeLeft, setTimeLeft]         = useState<number | null>(null)
+  const [currentPath, setCurrentPath]   = useState('')
   const [isPointerDown, setIsPointerDown] = useState(false)
   const svgRef       = useRef<SVGSVGElement>(null)
   const pathRef      = useRef('')
@@ -92,7 +120,6 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
   const isMyTurnRef  = useRef(false)
   const submittedRef = useRef(false)
 
-  // Derive values safely — all optional-chain so they work even when faGameState is null
   const phase           = faGameState?.phase ?? 'lobby'
   const drawOrder       = faGameState?.drawOrder ?? []
   const drawStep        = faGameState?.drawStep ?? 0
@@ -105,11 +132,9 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
   const isMyTurn        = faMyPlayer?.id === currentDrawerId
   const isFakeArtist    = faMyPlayer?.id === fakeArtistId
 
-  // Keep refs in sync every render
   useEffect(() => { faGameRef.current = faGameState })
   useEffect(() => { isMyTurnRef.current = isMyTurn })
 
-  // Prevent the page from panning/scrolling on mobile while drawing
   useEffect(() => {
     if (phase !== 'drawing') return
     const prevent = (e: TouchEvent) => e.preventDefault()
@@ -117,7 +142,6 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
     return () => document.removeEventListener('touchmove', prevent)
   }, [phase])
 
-  // Timer — runs for drawing phase only; no-ops otherwise
   useEffect(() => {
     if (!drawTimerEndsAt || phase !== 'drawing') { setTimeLeft(null); return }
     submittedRef.current = false
@@ -131,8 +155,7 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
         if (!gs || !faMyPlayer) return
         const updates = submitFAStroke(gs, faMyPlayer.id, pathRef.current)
         updateRoom(updates).catch(() => {})
-        setCurrentPath('')
-        pathRef.current = ''
+        setCurrentPath(''); pathRef.current = ''
       }
     }
     tick()
@@ -141,7 +164,6 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drawTimerEndsAt, faMyPlayer?.id, drawStep, phase])
 
-  // ── CONDITIONAL RETURNS AFTER ALL HOOKS ─────────────────────────────────────
   if (!faGameState) return null
 
   if (phase === 'wordReveal') {
@@ -155,7 +177,6 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
     )
   }
 
-  // SVG coordinate helper
   function getCoords(e: React.PointerEvent<SVGSVGElement>) {
     const svg = svgRef.current
     if (!svg) return null
@@ -173,9 +194,7 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
     const c = getCoords(e)
     if (!c) return
     const p = `M ${c.x} ${c.y}`
-    pathRef.current = p
-    setCurrentPath(p)
-    setIsPointerDown(true)
+    pathRef.current = p; setCurrentPath(p); setIsPointerDown(true)
   }
 
   function onPointerMove(e: React.PointerEvent<SVGSVGElement>) {
@@ -184,8 +203,7 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
     if (!c) return
     setCurrentPath(prev => {
       const next = `${prev} L ${c.x} ${c.y}`
-      pathRef.current = next
-      return next
+      pathRef.current = next; return next
     })
   }
 
@@ -196,8 +214,7 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
     submittedRef.current = true
     const updates = submitFAStroke(faGameState, faMyPlayer.id, pathRef.current)
     await updateRoom(updates)
-    setCurrentPath('')
-    pathRef.current = ''
+    setCurrentPath(''); pathRef.current = ''
   }
 
   const currentDrawer  = currentDrawerId ? players[currentDrawerId] : null
@@ -205,125 +222,136 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
   const numPlayers     = Object.keys(players).length
   const totalRounds    = numPlayers > 0 ? Math.ceil(drawTotalSteps / numPlayers) : 2
   const currentRound   = numPlayers > 0 ? Math.floor(drawStep / numPlayers) + 1 : 1
+  const stepInRound    = numPlayers > 0 ? drawStep % numPlayers : 0
 
   return (
-    <div className="screen items-start px-4 py-4 gap-3 animate-fade-in overflow-hidden"
-         style={{ touchAction: 'none' }}>
-      {/* Header */}
-      <div className="flex justify-between items-start w-full max-w-sm z-10 flex-shrink-0">
-        <div>
-          {isFakeArtist ? (
-            <p className="text-red-400 font-bold text-sm">🎭 You are the <span className="text-red-300">Fake Artist</span></p>
-          ) : (
-            <p className="text-parchment/70 text-sm">
-              Word: <span className="text-gold font-bold">{faGameState.word}</span>
-              <span className="text-muted/60 text-xs ml-2">({faGameState.category})</span>
+    <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: BG_FA, touchAction: 'none' }}>
+      <div className="absolute inset-0 pointer-events-none" style={{
+        background: 'radial-gradient(ellipse 70% 100% at 50% 0%, rgba(46,125,212,.1), transparent 70%)',
+      }} />
+
+      <StatusBar bg="#060810" />
+
+      {/* Turn indicator row */}
+      <div className="flex items-center justify-between px-[18px] py-2 z-10 flex-shrink-0">
+        <div className="flex items-center gap-2">
+          {currentDrawer && (
+            <div className="flex items-center justify-center flex-shrink-0"
+                 style={{ width: 36, height: 36, borderRadius: '50%', background: currentDrawer.color, fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: 'white', fontWeight: 700 }}>
+              {currentDrawer.name[0].toUpperCase()}
+            </div>
+          )}
+          <div>
+            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 16, color: '#f0dca0' }}>
+              {isMyTurn ? 'Your Turn' : `${currentDrawer?.name ?? '?'}'s Turn`}
+            </p>
+            <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(159,195,238,.8)' }}>
+              {isMyTurn ? 'Draw one continuous stroke' : 'Watch and observe…'}
+            </p>
+          </div>
+        </div>
+        <div className="text-right flex-shrink-0">
+          {timeLeft !== null && (
+            <p className="animate-timer-pulse tabular-nums"
+               style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 22, color: timeLeft <= 5 ? '#ef4444' : '#e2c97e' }}>
+              {timeLeft}s
             </p>
           )}
-          <p className="text-muted text-xs mt-0.5">
-            {isMyTurn
-              ? '🖊 Your turn to draw!'
-              : `Watching ${currentDrawer?.name ?? '?'} draw…`}
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8' }}>
+            Round {currentRound} / {totalRounds}
           </p>
         </div>
-        {timeLeft !== null && (
-          <div className={`text-3xl font-bold font-gothic flex-shrink-0 ${timeLeft <= 5 ? 'text-red-400 animate-pulse' : 'text-gold'}`}>
-            {timeLeft}s
-          </div>
-        )}
       </div>
 
-      {/* Round indicator + progress bar */}
-      <div className="w-full max-w-sm z-10 flex-shrink-0">
-        <p className="text-muted text-xs text-center mb-1">Round {currentRound} of {totalRounds}</p>
-        <div className="flex gap-1 items-center">
-          {Array.from({ length: drawTotalSteps }, (_, i) => {
-            const p = players[drawOrder[i % drawOrder.length]]
-            const done    = i < drawStep
-            const current = i === drawStep
-            return (
-              <>
-                {i > 0 && i % numPlayers === 0 && (
-                  <div key={`sep-${i}`} className="w-px h-3 bg-muted/30 flex-shrink-0 mx-0.5" />
-                )}
-                <div key={i} title={p?.name}
-                     className={`h-1.5 flex-1 rounded-full transition-opacity ${done || current ? 'opacity-100' : 'opacity-20'} ${current ? 'animate-pulse' : ''}`}
-                     style={{ background: p?.color ?? '#888' }}
-                />
-              </>
-            )
-          })}
-        </div>
+      {/* Player progress dots */}
+      <div className="flex justify-center items-center gap-1.5 px-[18px] pb-2 z-10 flex-shrink-0">
+        {drawOrder.slice(0, numPlayers).map((id, i) => {
+          const p = players[id]
+          const isCurrent = i === stepInRound && currentRound <= totalRounds
+          const isDone    = i < stepInRound || currentRound > totalRounds
+          return (
+            <div key={id}
+                 className={isCurrent ? 'animate-pulse' : ''}
+                 style={{
+                   width: isCurrent ? 12 : 8, height: isCurrent ? 12 : 8,
+                   borderRadius: '50%',
+                   background: isDone || isCurrent ? (p?.color ?? '#888') : 'rgba(136,120,168,.3)',
+                   boxShadow: isCurrent ? `0 0 8px ${p?.color ?? '#888'}` : isDone ? `0 0 4px ${p?.color ?? '#888'}88` : 'none',
+                   border: isCurrent ? '2px solid white' : 'none',
+                   transition: 'all 0.3s',
+                 }} />
+          )
+        })}
       </div>
 
-      {/* SVG canvas */}
-      <div className="w-full max-w-sm z-10 flex-shrink-0">
+      {/* Canvas */}
+      <div className="flex-1 mx-[18px] mb-0 z-10 min-h-0">
         <svg
           ref={svgRef}
           viewBox="0 0 400 400"
-          className={`w-full aspect-square bg-white rounded-2xl shadow-lg
-            ${isMyTurn && (timeLeft ?? 1) > 0 ? 'cursor-crosshair' : 'cursor-default'}`}
-          style={{ touchAction: 'none' }}
+          className="w-full"
+          style={{
+            aspectRatio: '1',
+            borderRadius: 18,
+            background: '#f8f7f4',
+            boxShadow: 'inset 0 2px 8px rgba(0,0,0,.12), 0 4px 16px rgba(0,0,0,.3)',
+            cursor: isMyTurn && (timeLeft ?? 1) > 0 ? 'crosshair' : 'default',
+            touchAction: 'none',
+            // Subtle grid paper lines
+            backgroundImage: 'linear-gradient(rgba(0,0,0,.04) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,.04) 1px, transparent 1px)',
+            backgroundSize: '40px 40px',
+          }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
         >
           {strokeList.map(s => (
-            <path
-              key={s.stepIndex}
-              d={s.path || 'M 0 0'}
-              stroke={s.color}
-              strokeWidth={3}
-              fill="none"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
+            <path key={s.stepIndex} d={s.path || 'M 0 0'} stroke={s.color} strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" />
           ))}
           {currentPath && (
-            <path
-              d={currentPath}
-              stroke={faMyPlayer?.color ?? '#000'}
-              strokeWidth={3}
-              fill="none"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
+            <path d={currentPath} stroke={faMyPlayer?.color ?? '#000'} strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" />
           )}
         </svg>
       </div>
 
-      {/* Submit button */}
-      {isMyTurn && (
-        <div className="w-full max-w-sm z-10 flex-shrink-0">
-          <button
-            className="btn-primary w-full py-3"
-            onClick={handleSubmit}
-            disabled={!currentPath || timeLeft === 0}
-          >
-            ✓ Done Drawing
-          </button>
-          {!currentPath && <p className="text-muted text-xs text-center mt-1">Draw something on the canvas</p>}
+      {/* Role hint */}
+      {isFakeArtist && (
+        <div className="mx-[18px] mt-2 px-3 py-2 rounded-[14px] z-10 flex-shrink-0"
+             style={{ background: 'rgba(239,68,68,.1)', border: '1px solid rgba(239,68,68,.25)' }}>
+          <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 12, color: '#f87171', textAlign: 'center' }}>
+            🎭 You are the Fake Artist — blend in!
+          </p>
+        </div>
+      )}
+      {!isFakeArtist && (
+        <div className="mx-[18px] mt-2 px-3 py-1 z-10 flex-shrink-0 text-center">
+          <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8' }}>
+            Drawing: <span style={{ color: '#9fc3ee', fontWeight: 700 }}>{faGameState.word}</span>
+            <span style={{ color: 'rgba(136,120,168,.5)' }}> ({faGameState.category})</span>
+          </span>
         </div>
       )}
 
-      {/* Color legend — unique players only */}
-      <div className="flex flex-wrap gap-x-3 gap-y-1 w-full max-w-sm z-10 justify-center">
-        {drawOrder.slice(0, numPlayers).map((id, i) => {
-          const p = players[id]
-          if (!p) return null
-          const stepInRound = drawStep % numPlayers
-          const done    = i < stepInRound || currentRound > totalRounds
-          const current = i === stepInRound && currentRound <= totalRounds
-          return (
-            <div key={id} className={`flex items-center gap-1 text-xs ${done && !current ? 'opacity-40' : ''}`}>
-              <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ background: p.color }} />
-              <span className={current ? 'text-gold' : 'text-parchment'}>{p.name}</span>
-              {current && <span className="text-gold">✏</span>}
-            </div>
-          )
-        })}
+      {/* Submit / Done */}
+      <div className="px-[18px] pb-[10px] pt-3 z-10 flex-shrink-0">
+        {isMyTurn ? (
+          <>
+            <GoldCTA label="Done Drawing" onClick={handleSubmit} disabled={!currentPath || timeLeft === 0} />
+            {!currentPath && (
+              <p className="text-center mt-1" style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8' }}>
+                Draw something on the canvas
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="text-center" style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>
+            Watching {currentDrawer?.name ?? '?'} draw…
+          </p>
+        )}
       </div>
+
+      <HomeIndicator />
     </div>
   )
 }

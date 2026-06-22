@@ -159,3 +159,56 @@
 /* Safe area insets for iOS */
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
 .safe-top { padding-top: env(safe-area-inset-top); }
+
+/* ── Design system: updated screen backgrounds ─────────────────────────────── */
+.screen {
+  background: radial-gradient(ellipse 120% 60% at 50% -8%, #1d1138 0%, #0a0614 58%) !important;
+}
+
+.night-overlay {
+  background: radial-gradient(ellipse 120% 80% at 50% -10%, #0e1028 0%, #060810 55%) !important;
+}
+
+/* ── Starfield pseudo-element (used on new screen roots) ────────────────────── */
+.starfield::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 14%, rgba(255,255,255,.5), transparent),
+    radial-gradient(1px   1px   at 28% 30%, rgba(255,255,255,.35), transparent),
+    radial-gradient(1px   1px   at 52%  8%, rgba(255,255,255,.45), transparent),
+    radial-gradient(1.5px 1.5px at 74% 20%, rgba(201,168,76,.45), transparent),
+    radial-gradient(1px   1px   at 88% 12%, rgba(255,255,255,.3), transparent),
+    radial-gradient(1px   1px   at 18% 62%, rgba(255,255,255,.25), transparent),
+    radial-gradient(1px   1px   at 40% 48%, rgba(255,255,255,.3), transparent),
+    radial-gradient(1.5px 1.5px at 63% 72%, rgba(255,255,255,.35), transparent),
+    radial-gradient(1px   1px   at 92% 55%, rgba(255,255,255,.2), transparent);
+  animation: twinkle 6s ease-in-out infinite;
+}
+
+/* ── Gold gradient text utility ─────────────────────────────────────────────── */
+.text-gold-gradient {
+  background: linear-gradient(180deg, #f0dca0, #c9a84c 55%, #8a6a20);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ── Design input style ─────────────────────────────────────────────────────── */
+.input-ds {
+  background: rgba(28, 18, 56, .6);
+  border: 1px solid rgba(201, 168, 76, .35);
+  color: #e8d5b0;
+  border-radius: 14px;
+  padding: 14px 16px;
+  width: 100%;
+  font-family: Georgia, serif;
+  font-size: 15px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.input-ds:focus { border-color: rgba(201, 168, 76, .7); }
+.input-ds::placeholder { color: rgba(136, 120, 168, .6); }
