@@ -162,17 +162,15 @@ export function DayScreen({ game }: { game: GameHook }) {
             Day Phase
           </span>
         </div>
-        <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 16, letterSpacing: 2, color: '#e2c97e' }}>
-          ☀ DAY {gameState.dayNumber}
-        </span>
+        <div className="flex items-center gap-3">
+          <RolePanelButton myPlayer={myPlayer} nightLog={myNightLog} />
+          <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 16, letterSpacing: 2, color: '#e2c97e' }}>
+            ☀ DAY {gameState.dayNumber}
+          </span>
+        </div>
       </div>
 
       <div className="flex-1 flex flex-col gap-4 px-[18px] pb-32 z-10 overflow-y-auto">
-        {/* Role panel + death banner */}
-        <div className="flex justify-end">
-          <RolePanelButton myPlayer={myPlayer} nightLog={myNightLog} />
-        </div>
-
         {/* Death reveal banner */}
         {gameState.killedLastNightIds.length > 0 ? (
           <div className="flex items-center gap-3 rounded-[14px] p-3"

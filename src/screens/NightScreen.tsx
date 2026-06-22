@@ -58,19 +58,6 @@ export function NightScreen({ game }: { game: GameHook }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nightTimerEndsAt, nightResolved])
 
-  // Host auto-resolves early when all active players have submitted
-  useEffect(() => {
-    if (!amHost || nightResolved || nightActors.length === 0 || resolvedRef.current) return
-    const allIn = nightActors.every(id => id in nightChoices)
-    if (!allIn) return
-    const gs = gameStateRef.current
-    if (!gs || gs.nightResolved) return
-    resolvedRef.current = true
-    const updates = resolveAllNightChoices(gs)
-    updateGame(updates as Partial<GameState>).catch(() => { resolvedRef.current = false })
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(nightChoices), nightActors.join(','), amHost, nightResolved])
-
   // Dawn countdown
   useEffect(() => {
     if (!dawnTimerEndsAt || !nightResolved) { setDawnTimeLeft(null); dawnFiredRef.current = false; return }
