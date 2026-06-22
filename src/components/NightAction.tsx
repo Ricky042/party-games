@@ -208,12 +208,16 @@ function NightInfoDisplay({ info, players, selected1, selected2, onSelectOne, on
 
     case 'grimoire':
       return (
-        <div className="info-panel w-full max-h-64 overflow-y-auto">
-          <p className="text-gold text-xs text-center mb-2">Grimoire — All Roles</p>
+        <div className="info-panel w-full overflow-y-auto" style={{ maxHeight: '60vh' }}>
+          <p className="text-gold text-xs text-center mb-3">📖 Grimoire — All Roles</p>
           {info.entries.map((e, i) => (
-            <div key={i} className={`flex justify-between text-sm py-0.5 ${!e.alive ? 'opacity-40 line-through' : ''}`}>
-              <span className="text-parchment">{e.name}</span>
-              <span className="text-muted">{e.role}</span>
+            <div key={i} className={`flex items-center justify-between text-sm py-1.5 border-b border-white/5 last:border-0 ${!e.alive ? 'opacity-40' : ''}`}>
+              <span className="text-parchment font-medium">{e.name}{!e.alive ? ' ✝' : ''}</span>
+              <div className="flex items-center gap-1.5 flex-shrink-0 ml-2">
+                {e.poisoned  && <span style={{ fontSize: 9, padding: '1px 5px', borderRadius: 8, background: 'rgba(34,197,94,.15)', border: '1px solid rgba(34,197,94,.3)', color: '#4ade80' }}>☠ Poisoned</span>}
+                {e.protected && <span style={{ fontSize: 9, padding: '1px 5px', borderRadius: 8, background: 'rgba(59,130,246,.15)', border: '1px solid rgba(59,130,246,.3)', color: '#93c5fd' }}>🛡 Protected</span>}
+                <span className="text-muted text-xs">{e.role}</span>
+              </div>
             </div>
           ))}
         </div>

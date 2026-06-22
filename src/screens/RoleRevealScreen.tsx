@@ -107,7 +107,6 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
             transformStyle: 'preserve-3d',
             transition: 'transform 0.6s',
             transform: revealed ? 'rotateY(180deg)' : 'rotateY(0)',
-            height: 320,
           }}
           onClick={() => !revealed && setRevealed(true)}
         >
@@ -129,8 +128,9 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
 
           {/* Card front */}
           <div
-            className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-5 text-center"
+            className="relative w-full flex flex-col items-center justify-center gap-3 p-5 text-center"
             style={{
+              minHeight: 320,
               backfaceVisibility: 'hidden',
               transform: 'rotateY(180deg)',
               borderRadius: 18,

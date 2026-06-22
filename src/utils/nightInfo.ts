@@ -38,9 +38,10 @@ function isEvil(player: Player): boolean {
   return ROLES[player.role].alignment === 'evil'
 }
 
-// Recluse randomly registers as evil (50% chance each check)
+// Recluse always registers as evil; Spy always registers as good (opposite alignment)
 function registersAsEvil(player: Player): boolean {
-  if (player.role === 'recluse') return Math.random() < 0.5
+  if (player.role === 'recluse') return true
+  if (player.role === 'spy')     return false
   return isEvil(player)
 }
 
@@ -156,11 +157,11 @@ export function computeInvestigatorInfo(gs: GameState, player: Player): NightInf
   }
 
   let minionPlayers = all.filter(p => MINIONS.includes(p.role as RoleId))
-  // Spy can register as TF/Outsider — 50% chance it hides from investigator
-  minionPlayers = minionPlayers.filter(p => !(p.role === 'spy' && Math.random() < 0.5))
-  // Recluse can register as a Minion — 50% chance
+  // Spy always registers as good — hidden from Investigator
+  minionPlayers = minionPlayers.filter(p => p.role !== 'spy')
+  // Recluse always registers as a Minion to the Investigator
   const recluse = all.find(p => p.role === 'recluse')
-  if (recluse && Math.random() < 0.5) minionPlayers.push(recluse)
+  if (recluse) minionPlayers.push(recluse)
 
   if (minionPlayers.length === 0) {
     // Fallback: give a false positive
@@ -199,7 +200,7 @@ export function computeChefInfo(gs: GameState, player: Player): NightInfoPayload
   for (let i = 0; i < order.length; i++) {
     const a = gs.players[order[i]]
     const b = gs.players[order[(i + 1) % order.length]]
-    if (a && b && isEvil(a) && isEvil(b)) pairs++
+    if (a && b && registersAsEvil(a) && registersAsEvil(b)) pairs++
   }
 
   return { kind: 'count', label: 'pairs of evil neighbours', count: pairs }
@@ -243,9 +244,9 @@ export function computeFortuneTellerResult(
 
   const isDemon = (p: Player) => p.role === 'imp' || p.id === gs.impOwnerId
   const isRedHerring = (p: Player) => p.id === redHerringId
-  // Recluse might register as Demon
+  // Recluse always registers as Demon to the Fortune Teller
   const registersAsDemon = (p: Player) =>
-    isDemon(p) || isRedHerring(p) || (p.role === 'recluse' && Math.random() < 0.5)
+    isDemon(p) || isRedHerring(p) || p.role === 'recluse'
 
   const answer = registersAsDemon(t1) || registersAsDemon(t2)
   return { kind: 'yesno', question: 'Is either player the Demon?', answer }
@@ -272,10 +273,13 @@ export function computeUndertakerInfo(gs: GameState, player: Player): NightInfoP
 // ── SPY ───────────────────────────────────────────────────────────────────────
 
 export function computeSpyInfo(gs: GameState): NightInfoPayload {
-  const entries = Object.values(gs.players).map(p => ({
+  const ordered = (gs.seatOrder ?? Object.keys(gs.players)).map(id => gs.players[id]).filter(Boolean)
+  const entries = ordered.map(p => ({
     name: p.name,
     role: ROLES[p.role].name,
     alive: p.alive,
+    poisoned: p.poisoned,
+    protected: p.protected,
   }))
   return { kind: 'grimoire', entries }
 }
@@ -371,7 +375,10 @@ export function computeAllNightInfo(
       map[`evil_${player.id}`] = computeEvilReveal(gs, player.id)
     }
 
-    // Active choice prompts only — passive roles see nothing until dawn
+    // Spy sees grimoire immediately when night starts (exception to passive-at-dawn rule)
+    if (player.role === 'spy') map[player.id] = computeSpyInfo(gs)
+
+    // Active choice prompts only — other passive roles see nothing until dawn
     if (isFirstNight) {
       switch (player.displayRole) {
         case 'fortuneTeller': map[player.id] = { kind: 'chooseTwoTargets', prompt: 'Choose 2 players to divine.' }; break

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { Player, NightLogEntry } from '../types/game'
 import { ROLES, getRoleColor } from '../data/roles'
 
@@ -30,7 +31,7 @@ function RolePanelSheet({ myPlayer, nightLog, onClose }: Props & { onClose: () =
     townsfolk: 'Townsfolk', outsider: 'Outsider', minion: 'Minion', demon: 'Demon',
   }
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[9999] bg-black/70 flex items-center justify-center px-4" onClick={onClose}>
       <div
         className="w-full max-w-sm bg-night-card rounded-2xl p-5 flex flex-col gap-4 max-h-[85vh] overflow-y-auto"
@@ -78,6 +79,7 @@ function RolePanelSheet({ myPlayer, nightLog, onClose }: Props & { onClose: () =
 
         <button className="btn-secondary py-2 text-sm" onClick={onClose}>Close</button>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

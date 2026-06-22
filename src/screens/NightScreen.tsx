@@ -235,8 +235,9 @@ export function NightScreen({ game }: { game: GameHook }) {
   }
 
   // ── INPUT PHASE ─────────────────────────────────────────────────────────────
-  const showPassiveInfo = false
-  const showSleepScreen = !myEvilInfo && !hasMyChoice
+  const isSpy = myPlayer.role === 'spy'
+  const showPassiveInfo = isSpy && !!myInfo
+  const showSleepScreen = !myEvilInfo && !hasMyChoice && !showPassiveInfo
 
   return (
     <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: BG_NIGHT }}>
