@@ -39,7 +39,7 @@ function BOTCCard({ onClick }: { onClick: () => void }) {
             background: 'linear-gradient(145deg, #e2c97e, #c9a84c)',
           }}
         >
-          <span style={{ fontSize: 16, color: '#16101f' }}>▶</span>
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="#16101f"><polygon points="2,1 13,7 2,13" /></svg>
         </div>
       </div>
     </button>
@@ -78,7 +78,7 @@ function FACard({ onClick }: { onClick: () => void }) {
             boxShadow: '0 0 18px rgba(159,195,238,.5)',
           }}
         >
-          <span style={{ fontSize: 16, color: '#0d1428' }}>▶</span>
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="#0d1428"><polygon points="2,1 13,7 2,13" /></svg>
         </div>
       </div>
     </button>
