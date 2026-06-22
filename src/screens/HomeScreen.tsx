@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { storeName } from '../utils/roomCode'
-import { StatusBar, HomeIndicator, GoldCTA, BG_BOTC } from '../components/shared'
+import { HomeIndicator, GoldCTA, BG_BOTC } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
 type GameType = 'botc' | 'fakeArtist'
@@ -150,8 +150,6 @@ export function HomeScreen({ game }: { game: GameHook }) {
     return (
       <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: BG_BOTC }}>
         <div className="starfield absolute inset-0 pointer-events-none" />
-        <StatusBar />
-
         <div className="flex-1 flex flex-col z-10 px-[18px] pt-2 pb-6 gap-5 overflow-y-auto">
           <button
             className="self-start touch-manipulation"

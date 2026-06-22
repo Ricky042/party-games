@@ -3,7 +3,7 @@ import type { useGame } from '../hooks/useGame'
 import { initializeGame } from '../utils/gameLogic'
 import type { Player } from '../types/game'
 import { RoleListModal } from '../components/RoleListModal'
-import { StatusBar, HomeIndicator, BackNav, GoldCTA, PLAYER_COLORS, BG_BOTC } from '../components/shared'
+import { HomeIndicator, BackNav, GoldCTA, PLAYER_COLORS, BG_BOTC } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -113,7 +113,6 @@ export function LobbyScreen({ game }: { game: GameHook }) {
       <div className="starfield absolute inset-0 pointer-events-none" />
       {showRoles && <RoleListModal onClose={() => setShowRoles(false)} />}
 
-      <StatusBar />
       <BackNav
         label="Blood on the Clocktower"
         right={`${count} player${count !== 1 ? 's' : ''}`}

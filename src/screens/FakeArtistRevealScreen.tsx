@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { submitFAGuess, skipToFAVoting, submitFAVote } from '../utils/faGameLogic'
 import type { FAGameState } from '../types/fakeArtist'
-import { StatusBar, HomeIndicator, BackNav, GoldCTA } from '../components/shared'
+import { HomeIndicator, BackNav, GoldCTA } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -96,8 +96,6 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
             ? 'radial-gradient(ellipse 80% 50% at 50% 42%, rgba(239,68,68,.2), transparent 65%)'
             : 'radial-gradient(ellipse 80% 50% at 50% 42%, rgba(46,125,212,.2), transparent 65%)',
         }} />
-        <StatusBar bg="#060810" />
-
         <div className="flex-1 flex flex-col items-center gap-5 px-[18px] pt-6 z-10 overflow-y-auto pb-6">
           <div className="text-center">
             <div style={{ fontSize: 50 }}>{isFA ? '🎨' : '🎉'}</div>
@@ -175,7 +173,6 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
         <div className="absolute inset-0 pointer-events-none" style={{
           background: 'radial-gradient(ellipse 70% 100% at 50% 0%, rgba(46,125,212,.1), transparent 70%)',
         }} />
-        <StatusBar bg="#060810" />
         <BackNav label="A Fake Artist Goes to New York" arrowColor="rgba(159,195,238,.8)" labelColor="#9fc3ee" />
 
         <div className="flex-1 flex flex-col gap-4 px-[18px] pt-2 pb-4 z-10 overflow-y-auto">
@@ -272,7 +269,6 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
       <div className="absolute inset-0 pointer-events-none" style={{
         background: 'radial-gradient(ellipse 70% 100% at 50% 0%, rgba(46,125,212,.1), transparent 70%)',
       }} />
-      <StatusBar bg="#060810" />
       <BackNav label="A Fake Artist Goes to New York" arrowColor="rgba(159,195,238,.8)" labelColor="#9fc3ee" />
 
       <div className="flex-1 flex flex-col gap-4 px-[18px] pt-2 z-10 overflow-y-auto pb-6">

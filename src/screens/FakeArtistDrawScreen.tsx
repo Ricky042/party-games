@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { startFADrawing, submitFAStroke } from '../utils/faGameLogic'
 import type { FAGameState, FAPlayer } from '../types/fakeArtist'
-import { StatusBar, HomeIndicator, BackNav, GoldCTA } from '../components/shared'
+import { HomeIndicator, BackNav, GoldCTA } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -30,7 +30,6 @@ function WordRevealScreen({
       }} />
       <div className="starfield absolute inset-0 pointer-events-none" />
 
-      <StatusBar bg="#060810" />
       <BackNav label="A Fake Artist Goes to New York" arrowColor="rgba(159,195,238,.8)" labelColor="#9fc3ee" />
 
       <div className="flex-1 flex flex-col items-center justify-center gap-4 px-6 z-10">
@@ -229,8 +228,6 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
       <div className="absolute inset-0 pointer-events-none" style={{
         background: 'radial-gradient(ellipse 70% 100% at 50% 0%, rgba(46,125,212,.1), transparent 70%)',
       }} />
-
-      <StatusBar bg="#060810" />
 
       {/* Turn indicator row */}
       <div className="flex items-center justify-between px-[18px] py-2 z-10 flex-shrink-0">

@@ -4,7 +4,7 @@ import { NightAction } from '../components/NightAction'
 import { endNight, resolveAllNightChoices, resolveRavenKeeper } from '../utils/gameLogic'
 import { RolePanelButton } from '../components/RolePanel'
 import { GameState } from '../types/game'
-import { StatusBar, HomeIndicator } from '../components/shared'
+import { HomeIndicator } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -159,8 +159,6 @@ export function NightScreen({ game }: { game: GameHook }) {
                 onClick={() => setShowMenu(true)}>⚙️</button>
         {menuOverlay}
 
-        <StatusBar bg="#060810" />
-
         <div className="flex-1 flex flex-col items-center gap-5 px-[18px] pt-3 z-10 w-full overflow-y-auto pb-6">
           {/* Dawn header */}
           <div className="text-center">
@@ -264,8 +262,6 @@ export function NightScreen({ game }: { game: GameHook }) {
               style={{ background: 'rgba(14,16,40,.8)', border: '1px solid rgba(100,110,200,.25)' }}
               onClick={() => setShowMenu(true)}>⚙️</button>
       {menuOverlay}
-
-      <StatusBar bg="#060810" />
 
       {/* Timer circle — top center */}
       {timeLeft !== null && (

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { ROLES } from '../data/roles'
 import { startNight } from '../utils/gameLogic'
-import { StatusBar, HomeIndicator, GoldCTA } from '../components/shared'
+import { HomeIndicator, GoldCTA } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -94,8 +94,6 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
           </div>
         </div>
       )}
-
-      <StatusBar bg="#060108" />
 
       <p className="z-10 mt-4 mb-0" style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 4, color: '#8878a8', textTransform: 'uppercase' }}>
         Your Role for Tonight

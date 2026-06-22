@@ -1,7 +1,7 @@
 import type { useGame } from '../hooks/useGame'
 import { ROLES } from '../data/roles'
 import { clearRoom } from '../utils/roomCode'
-import { StatusBar, HomeIndicator, GoldCTA, PLAYER_COLORS } from '../components/shared'
+import { HomeIndicator, GoldCTA, PLAYER_COLORS } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -49,8 +49,6 @@ export function WinScreen({ game }: { game: GameHook }) {
           ? 'radial-gradient(ellipse 80% 40% at 50% 100%, rgba(46,125,212,.18), transparent 70%)'
           : 'radial-gradient(ellipse 80% 40% at 50% 100%, rgba(139,26,26,.25), transparent 70%)',
       }} />
-
-      <StatusBar bg="#060108" />
 
       <div className="flex-1 flex flex-col overflow-y-auto z-10">
         {/* Win declaration */}

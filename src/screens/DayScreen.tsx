@@ -6,7 +6,7 @@ import { votesNeeded } from '../data/setup'
 import { GameState, Nomination } from '../types/game'
 import { RolePanelButton } from '../components/RolePanel'
 import { RoleListModal } from '../components/RoleListModal'
-import { StatusBar, HomeIndicator, PLAYER_COLORS, BG_BOTC } from '../components/shared'
+import { HomeIndicator, PLAYER_COLORS, BG_BOTC } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -153,8 +153,6 @@ export function DayScreen({ game }: { game: GameHook }) {
           </div>
         </div>
       )}
-
-      <StatusBar />
 
       {/* Day header row */}
       <div className="flex items-center justify-between z-10 flex-shrink-0" style={{ padding: '4px 18px' }}>

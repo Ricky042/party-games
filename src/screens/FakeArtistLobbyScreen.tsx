@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { FA_CATEGORIES, randomWord } from '../data/fakeArtistWords'
 import { startFAGame } from '../utils/faGameLogic'
-import { StatusBar, HomeIndicator, BackNav, GoldCTA } from '../components/shared'
+import { HomeIndicator, BackNav, GoldCTA } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -52,7 +52,6 @@ export function FakeArtistLobbyScreen({ game }: { game: GameHook }) {
       }} />
       <div className="starfield absolute inset-0 pointer-events-none" />
 
-      <StatusBar bg="#060810" />
       <BackNav
         label="A Fake Artist Goes to New York"
         right={`${count} player${count !== 1 ? 's' : ''}`}
