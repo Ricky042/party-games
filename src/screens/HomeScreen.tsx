@@ -2,6 +2,8 @@ import { useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { storeName } from '../utils/roomCode'
 import { HomeIndicator, GoldCTA, BG_BOTC } from '../components/shared'
+import bgBotc from '../assets/bg-botc.png'
+import bgFakeArtist from '../assets/bg-fakeartist.jpg'
 
 type GameHook = ReturnType<typeof useGame>
 type GameType = 'botc' | 'fakeArtist'
@@ -14,10 +16,12 @@ function BOTCCard({ onClick }: { onClick: () => void }) {
       onClick={onClick}
     >
       <div className="absolute inset-0" style={{
-        background: 'repeating-linear-gradient(135deg, #241236 0 14px, #1b0e2c 14px 28px)',
+        backgroundImage: `url(${bgBotc})`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
       }} />
       <div className="absolute inset-0" style={{
-        background: 'linear-gradient(160deg, rgba(139,26,26,.2) 0%, rgba(10,6,20,0) 42%, rgba(70,8,8,.78) 100%)',
+        background: 'linear-gradient(160deg, rgba(139,26,26,.15) 0%, rgba(10,6,20,.1) 42%, rgba(10,6,20,.75) 100%)',
       }} />
       <div className="absolute inset-0 flex items-end justify-between p-5">
         <div className="text-left">
@@ -50,10 +54,12 @@ function FACard({ onClick }: { onClick: () => void }) {
       onClick={onClick}
     >
       <div className="absolute inset-0" style={{
-        background: 'repeating-linear-gradient(135deg, #16223a 0 14px, #101a2e 14px 28px)',
+        backgroundImage: `url(${bgFakeArtist})`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
       }} />
       <div className="absolute inset-0" style={{
-        background: 'linear-gradient(160deg, rgba(46,125,212,.2) 0%, rgba(10,6,20,0) 44%, rgba(12,30,70,.8) 100%)',
+        background: 'linear-gradient(160deg, rgba(46,125,212,.15) 0%, rgba(10,6,20,.1) 44%, rgba(10,6,20,.75) 100%)',
       }} />
       <div className="absolute inset-0 flex items-end justify-between p-5">
         <div className="text-left">

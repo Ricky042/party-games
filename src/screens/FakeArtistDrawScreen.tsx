@@ -312,23 +312,31 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
         </svg>
       </div>
 
-      {/* Role hint */}
-      {isFakeArtist && (
-        <div className="mx-[18px] mt-2 px-3 py-2 rounded-[14px] z-10 flex-shrink-0"
-             style={{ background: 'rgba(239,68,68,.1)', border: '1px solid rgba(239,68,68,.25)' }}>
-          <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 12, color: '#f87171', textAlign: 'center' }}>
-            🎭 You are the Fake Artist — blend in!
-          </p>
-        </div>
-      )}
-      {!isFakeArtist && (
-        <div className="mx-[18px] mt-2 px-3 py-1 z-10 flex-shrink-0 text-center">
-          <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8' }}>
-            Drawing: <span style={{ color: '#9fc3ee', fontWeight: 700 }}>{faGameState.word}</span>
-            <span style={{ color: 'rgba(136,120,168,.5)' }}> ({faGameState.category})</span>
+      {/* Category + role hint row */}
+      <div className="mx-[18px] mt-2 z-10 flex-shrink-0 flex items-center gap-2">
+        <div className="flex-1 px-3 py-1.5 rounded-[12px] text-center"
+             style={{ background: 'rgba(46,125,212,.12)', border: '1px solid rgba(46,125,212,.25)' }}>
+          <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: 'rgba(159,195,238,.6)', textTransform: 'uppercase' }}>Category </span>
+          <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 13, color: '#9fc3ee', letterSpacing: 1 }}>
+            {faGameState.category}
           </span>
         </div>
-      )}
+        {isFakeArtist ? (
+          <div className="flex-shrink-0 px-3 py-1.5 rounded-[12px]"
+               style={{ background: 'rgba(239,68,68,.1)', border: '1px solid rgba(239,68,68,.25)' }}>
+            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 12, color: '#f87171', whiteSpace: 'nowrap' }}>
+              🎭 Fake Artist
+            </p>
+          </div>
+        ) : (
+          <div className="flex-shrink-0 px-3 py-1.5 rounded-[12px]"
+               style={{ background: 'rgba(14,20,40,.6)', border: '1px solid rgba(201,168,76,.2)' }}>
+            <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 13, color: '#e2c97e', whiteSpace: 'nowrap' }}>
+              {faGameState.word}
+            </span>
+          </div>
+        )}
+      </div>
 
       {/* Submit / Done */}
       <div className="px-[18px] pb-[10px] pt-3 z-10 flex-shrink-0">
