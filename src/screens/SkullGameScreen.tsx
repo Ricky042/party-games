@@ -536,56 +536,55 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
               })}
             </div>
 
-            {/* Raise stepper — only shown if it's my turn and I haven't passed */}
-            {myBiddingTurn && (
-              <>
-                <div style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', textAlign: 'center', marginBottom: 2 }}>RAISE TO</div>
-                <div className="flex items-center justify-center gap-6">
-                  <button className="touch-manipulation active:scale-90 transition-transform"
-                    style={{ width: 52, height: 52, borderRadius: '50%', background: 'rgba(28,18,56,.7)', border: '1.5px solid rgba(201,168,76,.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, color: '#c9a84c' }}
-                    onClick={() => setBidValue(v => Math.max(currentBid + 1, v - 1))}>
-                    −
-                  </button>
-                  <div className="text-center">
-                    <div style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 68, color: '#f0dca0', lineHeight: 1 }}>{clampedBid}</div>
-                    <div style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 2, color: '#8878a8', marginTop: 1 }}>MAX {maxBid}</div>
-                  </div>
-                  <button className="touch-manipulation active:scale-90 transition-transform"
-                    style={{ width: 52, height: 52, borderRadius: '50%', background: clampedBid < maxBid ? 'rgba(201,168,76,.15)' : 'rgba(28,18,56,.5)', border: `1.5px solid ${clampedBid < maxBid ? 'rgba(201,168,76,.55)' : 'rgba(136,120,168,.2)'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, color: clampedBid < maxBid ? '#c9a84c' : 'rgba(136,120,168,.3)', boxShadow: clampedBid < maxBid ? '0 0 12px rgba(201,168,76,.18)' : 'none' }}
-                    onClick={() => setBidValue(v => Math.min(maxBid, v + 1))}
-                    disabled={clampedBid >= maxBid}>
-                    +
-                  </button>
-                </div>
-
-                <div className="flex gap-[10px]">
-                  <button className="flex-1 touch-manipulation active:scale-[.97] transition-transform"
-                    style={{ height: 52, borderRadius: 14, background: 'linear-gradient(145deg, #e2c97e, #c9a84c)', color: '#16101f', fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 15, letterSpacing: 1, boxShadow: '0 8px 22px rgba(201,168,76,.28)', border: 'none' }}
-                    onClick={() => raiseBid(clampedBid)}
-                    disabled={clampedBid <= currentBid}>
-                    Raise to {clampedBid}
-                  </button>
-                  <button className="touch-manipulation active:scale-[.97] transition-transform"
-                    style={{ width: 100, height: 52, borderRadius: 14, background: 'rgba(239,68,68,.1)', border: '1.5px solid rgba(239,68,68,.38)', fontFamily: '"Cinzel", Georgia, serif', fontWeight: 600, fontSize: 14, color: '#fca5a5' }}
-                    onClick={passBid}>
-                    Pass
-                  </button>
-                </div>
-              </>
-            )}
-
-            {me.passed && (
-              <p style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: 'rgba(136,120,168,.5)', textAlign: 'center' }}>
-                You passed this round.
-              </p>
-            )}
-            {myPlayerId === highBidderId && (
-              <p style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: 'rgba(201,168,76,.6)', textAlign: 'center' }}>
-                You hold the bid at {currentBid}. Waiting for others…
-              </p>
-            )}
-
           </div>
+        </div>
+
+        {/* Bottom action bar */}
+        <div className="flex-shrink-0 z-10 px-[18px] pt-2" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)', background: 'linear-gradient(to top, rgba(12,8,20,.95) 60%, transparent)' }}>
+          {myBiddingTurn ? (
+            <div className="flex flex-col gap-3">
+              <div style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', textAlign: 'center' }}>RAISE TO</div>
+              <div className="flex items-center justify-center gap-6">
+                <button className="touch-manipulation active:scale-90 transition-transform"
+                  style={{ width: 52, height: 52, borderRadius: '50%', background: 'rgba(28,18,56,.8)', border: '1.5px solid rgba(201,168,76,.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, color: '#c9a84c' }}
+                  onClick={() => setBidValue(v => Math.max(currentBid + 1, v - 1))}>
+                  −
+                </button>
+                <div className="text-center">
+                  <div style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 64, color: '#f0dca0', lineHeight: 1 }}>{clampedBid}</div>
+                  <div style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 2, color: clampedBid === maxBid ? '#e2c97e' : '#8878a8', marginTop: 1 }}>
+                    {clampedBid === maxBid ? 'MAX — WIN NOW' : `MAX ${maxBid}`}
+                  </div>
+                </div>
+                <button className="touch-manipulation active:scale-90 transition-transform"
+                  style={{ width: 52, height: 52, borderRadius: '50%', background: clampedBid < maxBid ? 'rgba(201,168,76,.15)' : 'rgba(28,18,56,.5)', border: `1.5px solid ${clampedBid < maxBid ? 'rgba(201,168,76,.55)' : 'rgba(136,120,168,.2)'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, color: clampedBid < maxBid ? '#c9a84c' : 'rgba(136,120,168,.3)', boxShadow: clampedBid < maxBid ? '0 0 12px rgba(201,168,76,.18)' : 'none' }}
+                  onClick={() => setBidValue(v => Math.min(maxBid, v + 1))}
+                  disabled={clampedBid >= maxBid}>
+                  +
+                </button>
+              </div>
+              <div className="flex gap-[10px]">
+                <button className="flex-1 touch-manipulation active:scale-[.97] transition-transform"
+                  style={{ height: 52, borderRadius: 14, background: 'linear-gradient(145deg, #e2c97e, #c9a84c)', color: '#16101f', fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 15, letterSpacing: 1, boxShadow: '0 8px 22px rgba(201,168,76,.28)', border: 'none' }}
+                  onClick={() => raiseBid(clampedBid)}>
+                  {clampedBid === maxBid ? `Raise to ${clampedBid} — Win Now!` : `Raise to ${clampedBid}`}
+                </button>
+                <button className="touch-manipulation active:scale-[.97] transition-transform"
+                  style={{ width: 90, height: 52, borderRadius: 14, background: 'rgba(239,68,68,.1)', border: '1.5px solid rgba(239,68,68,.38)', fontFamily: '"Cinzel", Georgia, serif', fontWeight: 600, fontSize: 14, color: '#fca5a5' }}
+                  onClick={passBid}>
+                  Pass
+                </button>
+              </div>
+            </div>
+          ) : me.passed ? (
+            <p style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: 'rgba(136,120,168,.5)', textAlign: 'center', paddingBottom: 4 }}>
+              You passed this round.
+            </p>
+          ) : myPlayerId === highBidderId ? (
+            <p style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: 'rgba(201,168,76,.6)', textAlign: 'center', paddingBottom: 4 }}>
+              You hold the bid at {currentBid}. Waiting for others…
+            </p>
+          ) : null}
         </div>
       </div>
     )

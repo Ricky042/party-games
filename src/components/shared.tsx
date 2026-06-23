@@ -23,10 +23,8 @@ function BatteryIcon() {
 
 export function StatusBar({ bg = '#0a0614' }: { bg?: string }) {
   return (
-    <div
-      className="flex items-center justify-between px-5 flex-shrink-0 relative z-20"
-      style={{ height: 54, background: bg }}
-    >
+    <div className="flex-shrink-0 relative z-20" style={{ background: bg, paddingTop: 'env(safe-area-inset-top)' }}>
+    <div className="flex items-center justify-between px-5" style={{ height: 44 }}>
       <span style={{ fontFamily: 'Georgia, serif', fontSize: 14, fontWeight: 600, color: '#e8d5b0' }}>
         9:41
       </span>
@@ -37,6 +35,7 @@ export function StatusBar({ bg = '#0a0614' }: { bg?: string }) {
         <span style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#e8d5b0' }}>5G</span>
         <BatteryIcon />
       </div>
+    </div>
     </div>
   )
 }
