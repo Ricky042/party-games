@@ -39,6 +39,8 @@ export default {
         'timer-pulse':   'timerPulse 1s ease-in-out infinite',
         'pulse-opacity': 'pulseOpacity 1.2s ease-in-out infinite',
         'red-radiate':   'redRadiate 3s ease-in-out infinite',
+        'skull-pulse':   'skullPulse 2s ease-in-out infinite',
+        'flower-glow':   'flowerGlow 3.5s ease-in-out infinite',
       },
       keyframes: {
         fadeIn:   { '0%': { opacity: '0' }, '100%': { opacity: '1' } },
@@ -55,6 +57,14 @@ export default {
         },
         pulseOpacity: { '0%, 100%': { opacity: '1' }, '50%': { opacity: '0.45' } },
         redRadiate:   { '0%, 100%': { opacity: '0.65' }, '50%': { opacity: '1' } },
+        skullPulse:   {
+          '0%, 100%': { boxShadow: '0 0 0 1px rgba(239,68,68,.4), 0 0 20px rgba(239,68,68,.25)' },
+          '50%':      { boxShadow: '0 0 0 1px rgba(239,68,68,.9), 0 0 40px rgba(239,68,68,.55)' },
+        },
+        flowerGlow:   {
+          '0%, 100%': { boxShadow: '0 0 8px rgba(34,197,94,.2)' },
+          '50%':      { boxShadow: '0 0 20px rgba(34,197,94,.5)' },
+        },
       },
       backgroundImage: {
         'radial-dark': 'radial-gradient(ellipse at center, #130c24 0%, #0a0614 100%)',

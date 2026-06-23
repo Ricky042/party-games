@@ -155,6 +155,7 @@ export function PlayerDisk({
 
 // Common screen backgrounds
 export const BG_BOTC  = 'radial-gradient(ellipse 120% 60% at 50% -8%, #1d1138 0%, #0a0614 58%)'
+export const BG_SKULL = 'radial-gradient(ellipse 120% 60% at 50% -8%, #1e1a0a 0%, #0c0814 58%)'
 export const BG_FA    = 'radial-gradient(ellipse 120% 60% at 50% -8%, #0a1830 0%, #060810 58%)'
 export const BG_NIGHT = 'radial-gradient(ellipse 120% 80% at 50% -10%, #0e1028 0%, #060810 55%)'
 export const BG_EVIL  = '#060108'
