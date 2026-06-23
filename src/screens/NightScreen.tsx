@@ -146,7 +146,8 @@ export function NightScreen({ game }: { game: GameHook }) {
                 onClick={() => setShowMenu(true)}>⚙️</button>
         {menuOverlay}
 
-        <div className="flex-1 flex flex-col items-center gap-5 px-[18px] pt-3 z-10 w-full overflow-y-auto pb-6">
+        <div className="flex-1 flex flex-col z-10 w-full overflow-y-auto">
+        <div className="my-auto flex flex-col items-center gap-5 px-[18px] py-5 w-full">
           {/* Dawn header */}
           <div className="text-center">
             <div style={{ fontSize: 44 }}>🌅</div>
@@ -227,6 +228,7 @@ export function NightScreen({ game }: { game: GameHook }) {
               </button>
             )}
           </div>
+        </div>
         </div>
 
         <HomeIndicator />
@@ -322,7 +324,7 @@ export function NightScreen({ game }: { game: GameHook }) {
 
         {/* Sleep screen */}
         {showSleepScreen && (
-          <div className="flex flex-col items-center gap-4 text-center mt-8">
+          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center">
             <div className="text-6xl animate-pulse">💤</div>
             <div>
               <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 20, color: '#e2c97e' }}>Sleep…</p>

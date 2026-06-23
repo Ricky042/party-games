@@ -25,7 +25,6 @@ export function assignRoles(playerIds: string[]): Assignment {
 
   const roles = buildRolePool(setup)
   const shuffledRoles = shuffle(roles)
-  const shuffledPlayers = shuffle(playerIds)
 
   // Identify if Baron is in the minion slots
   // Baron already increased outsiders in buildRolePool, so we're good
@@ -73,7 +72,7 @@ export function assignRoles(playerIds: string[]): Assignment {
     displayRoles,
     demonBluffs,
     fortuneTellerRedHerringIndex,
-    seatOrder: shuffledPlayers,
+    seatOrder: playerIds,
   }
 }
 

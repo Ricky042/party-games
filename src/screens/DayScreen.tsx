@@ -170,7 +170,8 @@ export function DayScreen({ game }: { game: GameHook }) {
         </div>
       </div>
 
-      <div className="flex-1 flex flex-col gap-4 px-[18px] pb-32 z-10 overflow-y-auto">
+      <div className="flex-1 flex flex-col z-10 overflow-y-auto">
+      <div className="my-auto flex flex-col gap-4 px-[18px] py-3 pb-32 w-full">
         {/* Death reveal banner */}
         {gameState.killedLastNightIds.length > 0 ? (
           <div className="flex items-center gap-3 rounded-[14px] p-3"
@@ -371,6 +372,7 @@ export function DayScreen({ game }: { game: GameHook }) {
             </div>
           </div>
         )}
+      </div>
       </div>
 
       {/* Bottom action bar */}
