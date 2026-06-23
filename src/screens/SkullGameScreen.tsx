@@ -118,6 +118,8 @@ function NavBar({ round, onLeave }: { round: number; onLeave: () => void }) {
 export function SkullGameScreen({ game }: { game: GameHook }) {
   const { skullGameState, skullMyPlayer, skullAmHost, myPlayerId, updateRoom, leaveGame } = game
   const [bidValue, setBidValue] = useState(1)
+  const [wantsToBid, setWantsToBid] = useState(false)
+  const [challengeBid, setChallengeBid] = useState(1)
 
   const gs = skullGameState!
   const { players, seatOrder, phase, currentTurnId, currentBid, highBidderId, flippedCounts, round } = gs
@@ -151,27 +153,42 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
     })
   }
 
+  function flippingUpdate(bidderId: string, bidAmount: number) {
+    const fc: Record<string, number> = {}
+    active.forEach(id => { fc[id] = 0 })
+    return { phase: 'flipping' as const, currentBid: bidAmount, highBidderId: bidderId, currentTurnId: bidderId, flippedCounts: fc }
+  }
+
   async function startBid(amount: number) {
     if (!isMyTurn || me.stack.length === 0) return
     if (amount < 1 || amount > maxBid) return
-    const nextId = nextActivePlayer(seatOrder, players, myPlayerId)
-    await updateRoom({
-      phase: 'bidding',
-      currentBid: amount,
-      highBidderId: myPlayerId,
-      currentTurnId: nextId,
-      ...Object.fromEntries(active.map(id => [`players/${id}/passed`, false])),
-    })
+    setWantsToBid(false)
+    if (amount === maxBid) {
+      await updateRoom(flippingUpdate(myPlayerId, amount))
+    } else {
+      const nextId = nextActivePlayer(seatOrder, players, myPlayerId)
+      await updateRoom({
+        phase: 'bidding',
+        currentBid: amount,
+        highBidderId: myPlayerId,
+        currentTurnId: nextId,
+        ...Object.fromEntries(active.map(id => [`players/${id}/passed`, false])),
+      })
+    }
   }
 
   async function raiseBid(amount: number) {
     if (!isMyTurn || me.passed) return
     if (amount <= currentBid) return
-    await updateRoom({
-      currentBid: amount,
-      highBidderId: myPlayerId,
-      currentTurnId: nextActivePlayer(seatOrder, players, myPlayerId, true),
-    })
+    if (amount === maxBid) {
+      await updateRoom(flippingUpdate(myPlayerId, amount))
+    } else {
+      await updateRoom({
+        currentBid: amount,
+        highBidderId: myPlayerId,
+        currentTurnId: nextActivePlayer(seatOrder, players, myPlayerId, true),
+      })
+    }
   }
 
   async function passBid() {
@@ -374,7 +391,7 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
             {/* Actions */}
             {isMyTurn && !me.eliminated ? (
               <div className="flex flex-col gap-[9px] mt-1">
-                {me.hand.length > 0 && (
+                {!wantsToBid && me.hand.length > 0 && (
                   <>
                     <div style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8' }}>PLACE A COASTER</div>
                     <div className="flex gap-[10px]">
@@ -397,13 +414,51 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
                     </div>
                   </>
                 )}
-                {canBid && (
+
+                {canBid && !wantsToBid && (
                   <button className="w-full touch-manipulation active:scale-[.97] transition-transform"
                     style={{ height: 46, borderRadius: 13, border: '1.5px solid rgba(201,168,76,.4)', background: 'rgba(201,168,76,.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
-                    onClick={() => startBid(Math.min(maxBid, me.stack.length + 1))}>
+                    onClick={() => { setChallengeBid(1); setWantsToBid(true) }}>
                     <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 14, color: '#c9a84c', fontWeight: 600 }}>Start a Bid</span>
-                    <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(201,168,76,.6)' }}>· {maxBid} coasters placed</span>
+                    <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(201,168,76,.6)' }}>· {maxBid} coasters in play</span>
                   </button>
+                )}
+
+                {/* Inline challenge stepper */}
+                {wantsToBid && (
+                  <div className="rounded-[16px] p-[14px] flex flex-col gap-3" style={{ background: 'rgba(28,18,56,.6)', border: '1.5px solid rgba(201,168,76,.35)' }}>
+                    <div style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', textAlign: 'center' }}>CHALLENGE — I'LL FLIP</div>
+                    <div className="flex items-center justify-center gap-6">
+                      <button className="touch-manipulation active:scale-90 transition-transform"
+                        style={{ width: 48, height: 48, borderRadius: '50%', background: 'rgba(28,18,56,.7)', border: '1.5px solid rgba(201,168,76,.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, color: challengeBid > 1 ? '#c9a84c' : 'rgba(136,120,168,.3)' }}
+                        onClick={() => setChallengeBid(v => Math.max(1, v - 1))}
+                        disabled={challengeBid <= 1}>
+                        −
+                      </button>
+                      <div className="text-center">
+                        <div style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 64, color: '#f0dca0', lineHeight: 1 }}>{challengeBid}</div>
+                        <div style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 2, color: challengeBid === maxBid ? '#e2c97e' : '#8878a8', marginTop: 1 }}>
+                          {challengeBid === maxBid ? 'MAX — INSTANT WIN' : `MAX ${maxBid}`}
+                        </div>
+                      </div>
+                      <button className="touch-manipulation active:scale-90 transition-transform"
+                        style={{ width: 48, height: 48, borderRadius: '50%', background: challengeBid < maxBid ? 'rgba(201,168,76,.15)' : 'rgba(28,18,56,.5)', border: `1.5px solid ${challengeBid < maxBid ? 'rgba(201,168,76,.55)' : 'rgba(136,120,168,.2)'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, color: challengeBid < maxBid ? '#c9a84c' : 'rgba(136,120,168,.3)' }}
+                        onClick={() => setChallengeBid(v => Math.min(maxBid, v + 1))}
+                        disabled={challengeBid >= maxBid}>
+                        +
+                      </button>
+                    </div>
+                    <button className="w-full touch-manipulation active:scale-[.97] transition-transform"
+                      style={{ height: 50, borderRadius: 13, background: 'linear-gradient(145deg, #e2c97e, #c9a84c)', color: '#16101f', fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 15, letterSpacing: 1, boxShadow: '0 8px 22px rgba(201,168,76,.28)', border: 'none' }}
+                      onClick={() => startBid(challengeBid)}>
+                      {challengeBid === maxBid ? `Challenge ${challengeBid} — Win Now!` : `Challenge with ${challengeBid}`}
+                    </button>
+                    <button className="touch-manipulation"
+                      style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.5)', textAlign: 'center' }}
+                      onClick={() => setWantsToBid(false)}>
+                      Cancel
+                    </button>
+                  </div>
                 )}
               </div>
             ) : !me.eliminated && (
