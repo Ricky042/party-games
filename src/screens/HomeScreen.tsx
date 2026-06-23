@@ -5,9 +5,10 @@ import { HomeIndicator, GoldCTA, BG_BOTC } from '../components/shared'
 import { IssuesPanel } from '../components/IssuesPanel'
 import bgBotc from '../assets/bg-botc.png'
 import bgFakeArtist from '../assets/bg-fakeartist.jpg'
+import bgSkull from '../assets/bg-skull.jpg'
 
 type GameHook = ReturnType<typeof useGame>
-type GameType = 'botc' | 'fakeArtist'
+type GameType = 'botc' | 'fakeArtist' | 'skull'
 
 function BOTCCard({ onClick }: { onClick: () => void }) {
   return (
@@ -86,6 +87,46 @@ function FACard({ onClick }: { onClick: () => void }) {
   )
 }
 
+function SkullCard({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      className="relative w-full overflow-hidden active:scale-[.98] transition-transform touch-manipulation"
+      style={{ height: 172, borderRadius: 22, boxShadow: '0 14px 34px rgba(0,0,0,.5)' }}
+      onClick={onClick}
+    >
+      <div className="absolute inset-0" style={{
+        backgroundImage: `url(${bgSkull})`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+      }} />
+      <div className="absolute inset-0" style={{
+        background: 'linear-gradient(160deg, rgba(80,0,0,.2) 0%, rgba(10,6,20,.1) 44%, rgba(10,6,20,.8) 100%)',
+      }} />
+      <div className="absolute inset-0 flex items-end justify-between p-5">
+        <div className="text-left">
+          <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 18, color: '#f5e6c8', letterSpacing: 0.5, lineHeight: 1.3 }}>
+            Skull
+          </p>
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.8)', marginTop: 4 }}>
+            2–6 players · Bluffing · Flowers & Skulls
+          </p>
+        </div>
+        <div
+          className="flex-shrink-0 flex items-center justify-center"
+          style={{
+            width: 46, height: 46, borderRadius: '50%',
+            background: 'linear-gradient(145deg, #6b2121, #3d0d0d)',
+            border: '1px solid rgba(239,68,68,.4)',
+            boxShadow: '0 0 18px rgba(180,30,30,.3)',
+          }}
+        >
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="rgba(239,68,68,.8)"><polygon points="2,1 13,7 2,13" /></svg>
+        </div>
+      </div>
+    </button>
+  )
+}
+
 function DSInput({
   value, onChange, placeholder, maxLength, autoFocus, onKeyDown, mono,
 }: {
@@ -126,6 +167,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
     storeName(name.trim())
     try {
       if (gameType === 'fakeArtist') await game.createFAGame(name.trim())
+      else if (gameType === 'skull') await game.createSkullGame(name.trim())
       else await game.createGame(name.trim())
     } catch (e) {
       setLocalErr((e as Error).message)
@@ -170,18 +212,11 @@ export function HomeScreen({ game }: { game: GameHook }) {
             <>
               <div className="text-center">
                 <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 20, color: '#f0dca0', letterSpacing: 2 }}>
-                  {gameType === 'fakeArtist' ? 'Fake Artist' : 'Blood on the Clocktower'}
+                  {gameType === 'fakeArtist' ? 'Fake Artist' : gameType === 'skull' ? 'Skull' : 'Blood on the Clocktower'}
                 </p>
                 <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', marginTop: 4, textTransform: 'uppercase' }}>
                   Create a Room
                 </p>
-                <button
-                  className="mt-3 touch-manipulation"
-                  style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(201,168,76,.55)' }}
-                  onClick={() => { setGameType(gt => gt === 'botc' ? 'fakeArtist' : 'botc'); setLocalErr('') }}
-                >
-                  Switch to {gameType === 'fakeArtist' ? 'Blood on the Clocktower' : 'Fake Artist'}
-                </button>
               </div>
               <div>
                 <label style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', letterSpacing: 2, textTransform: 'uppercase' }}>
@@ -309,22 +344,10 @@ export function HomeScreen({ game }: { game: GameHook }) {
       </div>
 
       {/* Game cards */}
-      <div className="flex-1 flex flex-col gap-[13px] px-[18px] py-2 overflow-hidden z-10">
-        <BOTCCard onClick={() => { setGameType('botc'); setView('create'); setLocalErr('') }} />
-        <FACard   onClick={() => { setGameType('fakeArtist'); setView('create'); setLocalErr('') }} />
-        {/* Coming soon */}
-        <div className="flex flex-col items-center justify-center" style={{
-          height: 90, borderRadius: 22,
-          border: '1.5px dashed rgba(201,168,76,.3)',
-          background: 'rgba(28,18,56,.3)',
-        }}>
-          <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 14, color: 'rgba(201,168,76,.7)' }}>
-            ✦ More games coming
-          </p>
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', marginTop: 3 }}>
-            Stay tuned
-          </p>
-        </div>
+      <div className="flex-1 flex flex-col gap-[13px] px-[18px] py-2 overflow-y-auto z-10">
+        <BOTCCard  onClick={() => { setGameType('botc'); setView('create'); setLocalErr('') }} />
+        <FACard    onClick={() => { setGameType('fakeArtist'); setView('create'); setLocalErr('') }} />
+        <SkullCard onClick={() => { setGameType('skull'); setView('create'); setLocalErr('') }} />
       </div>
 
       {/* CTA bar */}

@@ -9,11 +9,13 @@ import { WinScreen }                from './screens/WinScreen'
 import { FakeArtistLobbyScreen }    from './screens/FakeArtistLobbyScreen'
 import { FakeArtistDrawScreen }     from './screens/FakeArtistDrawScreen'
 import { FakeArtistRevealScreen }   from './screens/FakeArtistRevealScreen'
+import { SkullLobbyScreen }         from './screens/SkullLobbyScreen'
+import { SkullGameScreen }          from './screens/SkullGameScreen'
 import { SoloSwitcher }             from './components/SoloSwitcher'
 
 export default function App() {
   const game = useGame()
-  const { gameState, faGameState, loading, error, roomClosed, setRoomClosed, isSoloMode } = game
+  const { gameState, faGameState, skullGameState, loading, error, roomClosed, setRoomClosed, isSoloMode } = game
 
   const soloOffset = isSoloMode && gameState ? { paddingTop: '44px' } : {}
 
@@ -32,6 +34,14 @@ export default function App() {
         <button className="btn-secondary" onClick={() => game.setError(null)}>Go Back</button>
       </div>
     )
+  }
+
+  // ── Skull game routing ───────────────────────────────────────────────────────
+  if (skullGameState) {
+    if (skullGameState.phase === 'lobby') {
+      return <SkullLobbyScreen game={game} />
+    }
+    return <SkullGameScreen game={game} />
   }
 
   // ── Fake Artist game routing ─────────────────────────────────────────────────
