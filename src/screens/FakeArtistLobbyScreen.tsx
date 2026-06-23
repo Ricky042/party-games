@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { FA_CATEGORIES, randomWord } from '../data/fakeArtistWords'
 import { startFAGame } from '../utils/faGameLogic'
-import { HomeIndicator, BackNav, GoldCTA } from '../components/shared'
+import { BackNav, GoldCTA } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -197,7 +197,6 @@ export function FakeArtistLobbyScreen({ game }: { game: GameHook }) {
         </button>
       </div>
 
-      <HomeIndicator />
 
       {confirming && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center px-6"

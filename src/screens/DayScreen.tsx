@@ -6,7 +6,7 @@ import { votesNeeded } from '../data/setup'
 import { GameState, Nomination } from '../types/game'
 import { RolePanelButton } from '../components/RolePanel'
 import { RoleListModal } from '../components/RoleListModal'
-import { HomeIndicator, PLAYER_COLORS, BG_BOTC } from '../components/shared'
+import { PLAYER_COLORS, BG_BOTC } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -420,11 +420,9 @@ export function DayScreen({ game }: { game: GameHook }) {
               {alreadyNominated ? 'You have already nominated today.' : 'Waiting…'}
             </p>
           )}
-          <HomeIndicator />
         </div>
       )}
 
-      {view !== 'main' && <HomeIndicator />}
     </div>
   )
 }

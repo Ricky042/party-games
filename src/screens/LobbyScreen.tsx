@@ -3,7 +3,7 @@ import type { useGame } from '../hooks/useGame'
 import { initializeGame } from '../utils/gameLogic'
 import type { Player } from '../types/game'
 import { RoleListModal } from '../components/RoleListModal'
-import { HomeIndicator, BackNav, GoldCTA, PLAYER_COLORS, BG_BOTC } from '../components/shared'
+import { BackNav, GoldCTA, PLAYER_COLORS, BG_BOTC } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -243,7 +243,6 @@ export function LobbyScreen({ game }: { game: GameHook }) {
         </button>
       </div>
 
-      <HomeIndicator />
 
       {/* Confirm modal */}
       {confirming && (

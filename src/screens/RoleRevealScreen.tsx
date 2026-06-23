@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { ROLES } from '../data/roles'
 import { startNight } from '../utils/gameLogic'
-import { HomeIndicator, GoldCTA } from '../components/shared'
+import { GoldCTA } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -215,7 +215,6 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
       </div>
 
       <div style={{ height: 30 }} />
-      <HomeIndicator />
     </div>
   )
 }

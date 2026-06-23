@@ -1,7 +1,7 @@
 import type { useGame } from '../hooks/useGame'
 import { ROLES } from '../data/roles'
 import { clearRoom } from '../utils/roomCode'
-import { HomeIndicator, GoldCTA, PLAYER_COLORS } from '../components/shared'
+import { GoldCTA, PLAYER_COLORS } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -158,7 +158,6 @@ export function WinScreen({ game }: { game: GameHook }) {
         </button>
       </div>
 
-      <HomeIndicator />
     </div>
   )
 }

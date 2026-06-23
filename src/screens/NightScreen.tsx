@@ -4,7 +4,6 @@ import { NightAction } from '../components/NightAction'
 import { endNight, resolveAllNightChoices, resolveRavenKeeper } from '../utils/gameLogic'
 import { RolePanelButton } from '../components/RolePanel'
 import { GameState } from '../types/game'
-import { HomeIndicator } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -231,7 +230,6 @@ export function NightScreen({ game }: { game: GameHook }) {
         </div>
         </div>
 
-        <HomeIndicator />
       </div>
     )
   }
@@ -357,7 +355,6 @@ export function NightScreen({ game }: { game: GameHook }) {
         </div>
       )}
 
-      <HomeIndicator />
     </div>
   )
 }

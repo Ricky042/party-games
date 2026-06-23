@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { storeName } from '../utils/roomCode'
-import { HomeIndicator, GoldCTA, BG_BOTC } from '../components/shared'
+import { GoldCTA, BG_BOTC } from '../components/shared'
 import { IssuesPanel } from '../components/IssuesPanel'
 import bgBotc from '../assets/bg-botc.png'
 import bgFakeArtist from '../assets/bg-fakeartist.jpg'
@@ -300,7 +300,6 @@ export function HomeScreen({ game }: { game: GameHook }) {
           )}
         </div>
 
-        <HomeIndicator />
       </div>
     )
   }
@@ -377,7 +376,6 @@ export function HomeScreen({ game }: { game: GameHook }) {
         🧪 Solo Test Mode
       </button>
 
-      <HomeIndicator />
     </div>
   )
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { startFADrawing, submitFAStroke } from '../utils/faGameLogic'
 import type { FAGameState, FAPlayer } from '../types/fakeArtist'
-import { HomeIndicator, BackNav, GoldCTA } from '../components/shared'
+import { BackNav, GoldCTA } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -100,7 +100,6 @@ function WordRevealScreen({
         )}
       </div>
 
-      <HomeIndicator />
     </div>
   )
 }
@@ -356,7 +355,6 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
         )}
       </div>
 
-      <HomeIndicator />
     </div>
   )
 }

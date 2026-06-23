@@ -41,14 +41,6 @@ export function StatusBar({ bg = '#0a0614' }: { bg?: string }) {
   )
 }
 
-export function HomeIndicator() {
-  return (
-    <div className="flex justify-center flex-shrink-0 relative z-10" style={{ paddingBottom: 8, paddingTop: 6 }}>
-      <div style={{ width: 132, height: 5, borderRadius: 3, background: 'rgba(232,213,176,.5)' }} />
-    </div>
-  )
-}
-
 export function BackNav({
   label,
   right,

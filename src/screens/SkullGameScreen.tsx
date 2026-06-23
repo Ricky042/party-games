@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { useGame } from '../hooks/useGame'
-import { HomeIndicator, BG_BOTC } from '../components/shared'
+import { BG_BOTC } from '../components/shared'
 import { SkullGameState, SkullPlayer, CoasterType } from '../types/skull'
 import {
   nextActivePlayer, activePlayers, totalPlaced, totalFlipped,
@@ -645,7 +645,6 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
         </div>
       </div>
 
-      <HomeIndicator />
     </div>
   )
 }

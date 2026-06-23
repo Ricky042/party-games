@@ -1,5 +1,5 @@
 import type { useGame } from '../hooks/useGame'
-import { HomeIndicator, BG_BOTC } from '../components/shared'
+import { BG_BOTC } from '../components/shared'
 import { startRound } from '../utils/skullLogic'
 
 type GameHook = ReturnType<typeof useGame>
@@ -112,7 +112,6 @@ export function SkullLobbyScreen({ game }: { game: GameHook }) {
         )}
       </div>
 
-      <HomeIndicator />
     </div>
   )
 }

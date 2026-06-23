@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { submitFAGuess, skipToFAVoting, submitFAVote, endFAVoting, returnToFALobby } from '../utils/faGameLogic'
 import type { FAGameState } from '../types/fakeArtist'
-import { HomeIndicator, BackNav, GoldCTA } from '../components/shared'
+import { BackNav, GoldCTA } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -168,7 +168,6 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
           )}
         </div>
 
-        <HomeIndicator />
       </div>
     )
   }
@@ -267,7 +266,6 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
           )}
         </div>
 
-        <HomeIndicator />
       </div>
     )
   }
@@ -361,7 +359,6 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
         )}
       </div>
 
-      <HomeIndicator />
     </div>
   )
 }
