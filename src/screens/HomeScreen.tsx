@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { storeName } from '../utils/roomCode'
 import { HomeIndicator, GoldCTA, BG_BOTC } from '../components/shared'
+import { IssuesPanel } from '../components/IssuesPanel'
 import bgBotc from '../assets/bg-botc.png'
 import bgFakeArtist from '../assets/bg-fakeartist.jpg'
 
@@ -341,6 +342,8 @@ export function HomeScreen({ game }: { game: GameHook }) {
           Join Game
         </button>
       </div>
+
+      <IssuesPanel />
 
       {/* Solo link */}
       <button
