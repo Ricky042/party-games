@@ -96,7 +96,7 @@ function HiddenStack({ count }: { count: number }) {
 // Top nav bar shared across all game phases
 function NavBar({ round, onLeave }: { round: number; onLeave: () => void }) {
   return (
-    <div className="flex items-center gap-2 px-[18px] py-[6px] flex-shrink-0" style={{ position: 'relative', zIndex: 5 }}>
+    <div className="flex items-center gap-2 px-[18px] pb-[6px] flex-shrink-0" style={{ position: 'relative', zIndex: 5, paddingTop: 'max(env(safe-area-inset-top), 6px)' }}>
       <button className="touch-manipulation" style={{ color: 'rgba(201,168,76,.8)', fontFamily: 'Georgia, serif', fontSize: 18, lineHeight: 1, minWidth: 24 }}
         onClick={onLeave}>
         ←
@@ -258,6 +258,8 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
         flippedCounts: {}, roundResult: null, roundWinnerId: null, skullOwnerId: null,
       }
       for (const id of aliveActive) {
+        const p = players[id]
+        updates[`players/${id}/hand`] = [...(p.hand ?? []), ...(p.stack ?? [])]
         updates[`players/${id}/stack`] = []
         updates[`players/${id}/passed`] = false
       }
@@ -388,86 +390,87 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
               </div>
             </div>
 
-            {/* Actions */}
-            {isMyTurn && !me.eliminated ? (
-              <div className="flex flex-col gap-[9px] mt-1">
-                {!wantsToBid && me.hand.length > 0 && (
-                  <>
-                    <div style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8' }}>PLACE A COASTER</div>
-                    <div className="flex gap-[10px]">
-                      {hasFlower && (
-                        <button className="flex-1 touch-manipulation active:scale-95 transition-transform"
-                          style={{ height: 50, borderRadius: 13, background: 'rgba(34,197,94,.1)', border: '1.5px solid rgba(34,197,94,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
-                          onClick={() => placeCoaster('flower')}>
-                          <span style={{ fontSize: 20 }}>🌸</span>
-                          <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 14, color: '#86efac', fontWeight: 600 }}>Flower</span>
-                        </button>
-                      )}
-                      {hasSkull && (
-                        <button className="flex-1 touch-manipulation active:scale-95 transition-transform"
-                          style={{ height: 50, borderRadius: 13, background: 'rgba(239,68,68,.1)', border: '1.5px solid rgba(239,68,68,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
-                          onClick={() => placeCoaster('skull')}>
-                          <span style={{ fontSize: 20 }}>💀</span>
-                          <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 14, color: '#fca5a5', fontWeight: 600 }}>Skull</span>
-                        </button>
-                      )}
-                    </div>
-                  </>
-                )}
+          </div>
+        </div>
 
-                {canBid && !wantsToBid && (
-                  <button className="w-full touch-manipulation active:scale-[.97] transition-transform"
-                    style={{ height: 46, borderRadius: 13, border: '1.5px solid rgba(201,168,76,.4)', background: 'rgba(201,168,76,.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
-                    onClick={() => { setChallengeBid(1); setWantsToBid(true) }}>
-                    <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 14, color: '#c9a84c', fontWeight: 600 }}>Start a Bid</span>
-                    <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(201,168,76,.6)' }}>· {maxBid} coasters in play</span>
-                  </button>
-                )}
+        {/* Bottom action bar */}
+        <div className="flex-shrink-0 z-10 px-[18px] pt-2" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)', background: 'linear-gradient(to top, rgba(12,8,20,.95) 60%, transparent)' }}>
+          {isMyTurn && !me.eliminated ? (
+            <div className="flex flex-col gap-[9px]">
+              {!wantsToBid && me.hand.length > 0 && (
+                <>
+                  <div style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8' }}>PLACE A COASTER</div>
+                  <div className="flex gap-[10px]">
+                    {hasFlower && (
+                      <button className="flex-1 touch-manipulation active:scale-95 transition-transform"
+                        style={{ height: 52, borderRadius: 13, background: 'rgba(34,197,94,.1)', border: '1.5px solid rgba(34,197,94,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                        onClick={() => placeCoaster('flower')}>
+                        <span style={{ fontSize: 20 }}>🌸</span>
+                        <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 14, color: '#86efac', fontWeight: 600 }}>Flower</span>
+                      </button>
+                    )}
+                    {hasSkull && (
+                      <button className="flex-1 touch-manipulation active:scale-95 transition-transform"
+                        style={{ height: 52, borderRadius: 13, background: 'rgba(239,68,68,.1)', border: '1.5px solid rgba(239,68,68,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                        onClick={() => placeCoaster('skull')}>
+                        <span style={{ fontSize: 20 }}>💀</span>
+                        <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 14, color: '#fca5a5', fontWeight: 600 }}>Skull</span>
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
 
-                {/* Inline challenge stepper */}
-                {wantsToBid && (
-                  <div className="rounded-[16px] p-[14px] flex flex-col gap-3" style={{ background: 'rgba(28,18,56,.6)', border: '1.5px solid rgba(201,168,76,.35)' }}>
-                    <div style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', textAlign: 'center' }}>CHALLENGE — I'LL FLIP</div>
-                    <div className="flex items-center justify-center gap-6">
-                      <button className="touch-manipulation active:scale-90 transition-transform"
-                        style={{ width: 48, height: 48, borderRadius: '50%', background: 'rgba(28,18,56,.7)', border: '1.5px solid rgba(201,168,76,.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, color: challengeBid > 1 ? '#c9a84c' : 'rgba(136,120,168,.3)' }}
-                        onClick={() => setChallengeBid(v => Math.max(1, v - 1))}
-                        disabled={challengeBid <= 1}>
-                        −
-                      </button>
-                      <div className="text-center">
-                        <div style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 64, color: '#f0dca0', lineHeight: 1 }}>{challengeBid}</div>
-                        <div style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 2, color: challengeBid === maxBid ? '#e2c97e' : '#8878a8', marginTop: 1 }}>
-                          {challengeBid === maxBid ? 'MAX — INSTANT WIN' : `MAX ${maxBid}`}
-                        </div>
-                      </div>
-                      <button className="touch-manipulation active:scale-90 transition-transform"
-                        style={{ width: 48, height: 48, borderRadius: '50%', background: challengeBid < maxBid ? 'rgba(201,168,76,.15)' : 'rgba(28,18,56,.5)', border: `1.5px solid ${challengeBid < maxBid ? 'rgba(201,168,76,.55)' : 'rgba(136,120,168,.2)'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, color: challengeBid < maxBid ? '#c9a84c' : 'rgba(136,120,168,.3)' }}
-                        onClick={() => setChallengeBid(v => Math.min(maxBid, v + 1))}
-                        disabled={challengeBid >= maxBid}>
-                        +
-                      </button>
-                    </div>
-                    <button className="w-full touch-manipulation active:scale-[.97] transition-transform"
-                      style={{ height: 50, borderRadius: 13, background: 'linear-gradient(145deg, #e2c97e, #c9a84c)', color: '#16101f', fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 15, letterSpacing: 1, boxShadow: '0 8px 22px rgba(201,168,76,.28)', border: 'none' }}
-                      onClick={() => startBid(challengeBid)}>
-                      {challengeBid === maxBid ? `Challenge ${challengeBid} — Win Now!` : `Challenge with ${challengeBid}`}
+              {canBid && !wantsToBid && (
+                <button className="w-full touch-manipulation active:scale-[.97] transition-transform"
+                  style={{ height: 46, borderRadius: 13, border: '1.5px solid rgba(201,168,76,.4)', background: 'rgba(201,168,76,.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                  onClick={() => { setChallengeBid(1); setWantsToBid(true) }}>
+                  <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 14, color: '#c9a84c', fontWeight: 600 }}>Start a Bid</span>
+                  <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(201,168,76,.6)' }}>· {maxBid} coasters in play</span>
+                </button>
+              )}
+
+              {wantsToBid && (
+                <div className="flex flex-col gap-3">
+                  <div style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', textAlign: 'center' }}>CHALLENGE — I'LL FLIP</div>
+                  <div className="flex items-center justify-center gap-6">
+                    <button className="touch-manipulation active:scale-90 transition-transform"
+                      style={{ width: 52, height: 52, borderRadius: '50%', background: 'rgba(28,18,56,.8)', border: '1.5px solid rgba(201,168,76,.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, color: challengeBid > 1 ? '#c9a84c' : 'rgba(136,120,168,.3)' }}
+                      onClick={() => setChallengeBid(v => Math.max(1, v - 1))}
+                      disabled={challengeBid <= 1}>
+                      −
                     </button>
-                    <button className="touch-manipulation"
-                      style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.5)', textAlign: 'center' }}
-                      onClick={() => setWantsToBid(false)}>
-                      Cancel
+                    <div className="text-center">
+                      <div style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 64, color: '#f0dca0', lineHeight: 1 }}>{challengeBid}</div>
+                      <div style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 2, color: challengeBid === maxBid ? '#e2c97e' : '#8878a8', marginTop: 1 }}>
+                        {challengeBid === maxBid ? 'MAX — INSTANT WIN' : `MAX ${maxBid}`}
+                      </div>
+                    </div>
+                    <button className="touch-manipulation active:scale-90 transition-transform"
+                      style={{ width: 52, height: 52, borderRadius: '50%', background: challengeBid < maxBid ? 'rgba(201,168,76,.15)' : 'rgba(28,18,56,.5)', border: `1.5px solid ${challengeBid < maxBid ? 'rgba(201,168,76,.55)' : 'rgba(136,120,168,.2)'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, color: challengeBid < maxBid ? '#c9a84c' : 'rgba(136,120,168,.3)' }}
+                      onClick={() => setChallengeBid(v => Math.min(maxBid, v + 1))}
+                      disabled={challengeBid >= maxBid}>
+                      +
                     </button>
                   </div>
-                )}
-              </div>
-            ) : !me.eliminated && (
-              <p style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: 'rgba(136,120,168,.5)', textAlign: 'center', marginTop: 8 }}>
-                Waiting for {players[currentTurnId]?.name ?? '…'}…
-              </p>
-            )}
-
-          </div>
+                  <button className="w-full touch-manipulation active:scale-[.97] transition-transform"
+                    style={{ height: 52, borderRadius: 13, background: 'linear-gradient(145deg, #e2c97e, #c9a84c)', color: '#16101f', fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 15, letterSpacing: 1, boxShadow: '0 8px 22px rgba(201,168,76,.28)', border: 'none' }}
+                    onClick={() => startBid(challengeBid)}>
+                    {challengeBid === maxBid ? `Challenge ${challengeBid} — Win Now!` : `Challenge with ${challengeBid}`}
+                  </button>
+                  <button className="touch-manipulation"
+                    style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.5)', textAlign: 'center' }}
+                    onClick={() => setWantsToBid(false)}>
+                    Cancel
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : !me.eliminated && (
+            <p style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: 'rgba(136,120,168,.5)', textAlign: 'center', paddingBottom: 4 }}>
+              Waiting for {players[currentTurnId]?.name ?? '…'}…
+            </p>
+          )}
         </div>
       </div>
     )

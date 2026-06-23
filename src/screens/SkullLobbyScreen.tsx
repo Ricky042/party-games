@@ -42,7 +42,7 @@ export function SkullLobbyScreen({ game }: { game: GameHook }) {
         background: 'radial-gradient(ellipse 70% 100% at 50% 0%, rgba(201,130,20,.14), transparent 70%)',
       }} />
 
-      <div className="flex-1 flex flex-col z-10 px-[18px] pt-8 pb-5 gap-5 overflow-y-auto">
+      <div className="flex-1 flex flex-col z-10 px-[18px] pb-5 gap-5 overflow-y-auto" style={{ paddingTop: 'max(env(safe-area-inset-top), 32px)' }}>
 
         {/* Title + room pill */}
         <div className="text-center flex-shrink-0">
