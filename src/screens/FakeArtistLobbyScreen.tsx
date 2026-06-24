@@ -2,11 +2,9 @@ import { useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { FA_CATEGORIES, randomWord } from '../data/fakeArtistWords'
 import { startFAGame } from '../utils/faGameLogic'
-import { BackNav, GoldCTA } from '../components/shared'
+import { GoldCTA } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
-
-const BG_FA = 'radial-gradient(ellipse 120% 60% at 50% -8%, #0d1428 0%, #060810 58%)'
 
 export function FakeArtistLobbyScreen({ game }: { game: GameHook }) {
   const { faGameState, faMyPlayer, faAmHost, updateRoom, leaveGame, closeRoom, roomCode } = game
@@ -45,35 +43,50 @@ export function FakeArtistLobbyScreen({ game }: { game: GameHook }) {
   async function handleClose() { setConfirming(null); await closeRoom() }
 
   return (
-    <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: BG_FA }}>
+    <div
+      className="min-h-dvh flex flex-col relative overflow-hidden"
+      style={{ background: 'radial-gradient(ellipse 120% 70% at 50% -10%, #071428 0%, #0a0614 55%)', paddingTop: 'env(safe-area-inset-top)' }}
+    >
       {/* Blue top glow */}
       <div className="absolute inset-0 pointer-events-none" style={{
-        background: 'radial-gradient(ellipse 70% 100% at 50% 0%, rgba(46,125,212,.12), transparent 70%)',
+        background: 'radial-gradient(ellipse 80% 100% at 50% 0%, rgba(46,125,212,.22), transparent 70%)',
       }} />
-      <div className="starfield absolute inset-0 pointer-events-none" />
-
-      <BackNav
-        label="A Fake Artist Goes to New York"
-        right={`${count} player${count !== 1 ? 's' : ''}`}
-        onBack={() => setConfirming('leave')}
-        arrowColor="rgba(159,195,238,.8)"
-        labelColor="#9fc3ee"
-      />
+      <div className="starfield absolute inset-0 pointer-events-none animate-twinkle" />
 
       <div className="flex-1 flex flex-col overflow-y-auto z-10">
+        {/* Cinematic header */}
+        <div className="text-center px-[18px] pt-5 pb-1 flex-shrink-0">
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 5, color: '#9fc3ee', opacity: 0.5, textTransform: 'uppercase' }}>
+            Welcome To
+          </p>
+          <h1
+            className="mt-1"
+            style={{
+              fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 20, letterSpacing: 2, lineHeight: 1.15,
+              background: 'linear-gradient(180deg, #cfe2fb, #9fc3ee 55%, #4a90d9)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent',
+            }}
+          >
+            A FAKE ARTIST GOES<br />TO NEW YORK
+          </h1>
+          <div className="flex items-center justify-center gap-3 mt-3">
+            <div style={{ height: 1, width: 56, background: 'linear-gradient(90deg, transparent, rgba(159,195,238,.5))' }} />
+            <span style={{ color: '#9fc3ee', fontSize: 13 }}>✦</span>
+            <div style={{ height: 1, width: 56, background: 'linear-gradient(90deg, rgba(159,195,238,.5), transparent)' }} />
+          </div>
+        </div>
+
         {/* Room code */}
-        <div className="text-center px-[18px] pt-2 pb-1 flex-shrink-0">
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 4, color: '#8878a8', textTransform: 'uppercase' }}>
+        <div className="text-center px-[18px] pt-3 pb-1 flex-shrink-0">
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>
             Room Code
           </p>
-          <div className="mt-1" style={{
-            fontFamily: '"Courier New", Courier, monospace', fontWeight: 700, fontSize: 38, letterSpacing: 10,
-            background: 'linear-gradient(180deg, #9fc3ee, #4a90d9 55%, #1a5ca8)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent',
+          <div className="text-gold-gradient mt-1" style={{
+            fontFamily: '"Courier New", Courier, monospace', fontWeight: 700, fontSize: 42, letterSpacing: 10,
           }}>
             {roomCode}
           </div>
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.7)', marginTop: 2 }}>
-            Share to invite players
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', opacity: 0.6, marginTop: 2 }}>
+            Share to invite · {count} / 10 joined
           </p>
         </div>
 
@@ -93,20 +106,20 @@ export function FakeArtistLobbyScreen({ game }: { game: GameHook }) {
                   const p = faGameState.players[id]
                   if (!p) return null
                   return (
-                    <div key={id} className="flex items-center gap-2 px-3 py-2 rounded-[20px]"
-                         style={{ background: 'rgba(14,20,40,.6)', border: '1px solid rgba(46,125,212,.25)' }}>
+                    <div key={id} className="flex items-center gap-2"
+                         style={{ height: 44, padding: '0 12px', borderRadius: 8, borderLeft: `3px solid ${p.color}`, background: 'rgba(255,255,255,.03)' }}>
                       {hasPoints && (
                         <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 11, color: rank === 0 ? '#e2c97e' : '#8878a8', minWidth: 18 }}>
                           {rank === 0 ? '👑' : `#${rank + 1}`}
                         </span>
                       )}
-                      <div className="flex items-center justify-center flex-shrink-0"
-                           style={{ width: 22, height: 22, borderRadius: '50%', background: p.color, fontFamily: '"Cinzel", Georgia, serif', fontSize: 10, color: 'white', fontWeight: 700 }}>
-                        {p.name[0].toUpperCase()}
-                      </div>
-                      <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 12, color: '#e8d5b0', flex: 1 }}>{p.name}</span>
-                      {p.isHost && <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#9fc3ee' }}>HOST</span>}
-                      {p.id === faMyPlayer?.id && <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8' }}>(you)</span>}
+                      <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 14, color: '#e8d5b0', flex: 1 }}>{p.name}</span>
+                      {p.id === faMyPlayer?.id && <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8', marginRight: 6 }}>(you)</span>}
+                      {p.isHost ? (
+                        <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 1, color: '#9fc3ee' }}>HOST</span>
+                      ) : !hasPoints && (
+                        <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 1, color: '#8878a8' }}>joined</span>
+                      )}
                       {hasPoints && (
                         <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 13, color: (p.points ?? 0) > 0 ? '#9fc3ee' : 'rgba(136,120,168,.4)', minWidth: 28, textAlign: 'right' }}>
                           {p.points ?? 0}pt
@@ -193,7 +206,7 @@ export function FakeArtistLobbyScreen({ game }: { game: GameHook }) {
           style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.5)', textAlign: 'center' }}
           onClick={() => setConfirming(faAmHost ? 'close' : 'leave')}
         >
-          {faAmHost ? '✕ Close Room' : '← Leave Room'}
+          {faAmHost ? 'Close Room' : 'Leave Game'}
         </button>
       </div>
 

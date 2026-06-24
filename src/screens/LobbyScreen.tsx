@@ -1,40 +1,10 @@
 import { useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { initializeGame } from '../utils/gameLogic'
-import type { Player } from '../types/game'
 import { RoleListModal } from '../components/RoleListModal'
-import { BackNav, GoldCTA, PLAYER_COLORS, BG_BOTC } from '../components/shared'
+import { GoldCTA, PLAYER_COLORS } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
-
-function SeatDiagram({ seatOrder, players }: { seatOrder: string[]; players: Record<string, Player> }) {
-  const n = seatOrder.length
-  if (n === 0) return null
-  const cx = 125, cy = 125, r = 88, diskR = 18
-  return (
-    <svg width={250} height={250} className="mx-auto flex-shrink-0">
-      <circle cx={cx} cy={cy} r={r - diskR - 6} fill="none" stroke="rgba(201,168,76,.18)" strokeWidth={1} strokeDasharray="3 4" />
-      {seatOrder.map((id, i) => {
-        const angle = (2 * Math.PI * i) / n - Math.PI / 2
-        const x = cx + r * Math.cos(angle)
-        const y = cy + r * Math.sin(angle)
-        const player = players[id]
-        if (!player) return null
-        const color = PLAYER_COLORS[i % PLAYER_COLORS.length]
-        return (
-          <g key={id}>
-            <circle cx={x} cy={y} r={diskR} fill={color} stroke="rgba(255,255,255,.15)" strokeWidth={1.5} />
-            <text x={x} y={y} textAnchor="middle" dominantBaseline="central"
-                  fill="white" fontSize={11} fontFamily='"Cinzel", Georgia, serif' fontWeight="700"
-                  style={{ userSelect: 'none' }}>
-              {player.name[0].toUpperCase()}
-            </text>
-          </g>
-        )
-      })}
-    </svg>
-  )
-}
 
 export function LobbyScreen({ game }: { game: GameHook }) {
   const { gameState, myPlayer, amHost, roomCode, isSoloMode, setGame, updateGame, leaveGame, closeRoom } = game
@@ -109,53 +79,61 @@ export function LobbyScreen({ game }: { game: GameHook }) {
   async function handleClose() { setConfirming(null); await closeRoom() }
 
   return (
-    <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: BG_BOTC }}>
-      <div className="starfield absolute inset-0 pointer-events-none" />
+    <div
+      className="min-h-dvh flex flex-col relative overflow-hidden"
+      style={{ background: 'radial-gradient(ellipse 120% 70% at 50% -10%, #200a0a 0%, #0a0614 55%)', paddingTop: 'env(safe-area-inset-top)' }}
+    >
+      {/* Blood-red top glow */}
+      <div className="absolute inset-0 pointer-events-none" style={{
+        background: 'radial-gradient(ellipse 80% 100% at 50% 0%, rgba(139,26,26,.28), transparent 70%)',
+      }} />
+      <div className="starfield absolute inset-0 pointer-events-none animate-twinkle" />
       {showRoles && <RoleListModal onClose={() => setShowRoles(false)} />}
 
-      <BackNav
-        label="Blood on the Clocktower"
-        right={`${count} player${count !== 1 ? 's' : ''}`}
-        onBack={() => setConfirming('leave')}
-      />
-
       <div className="flex-1 flex flex-col overflow-y-auto z-10">
+        {/* Cinematic header */}
+        <div className="text-center px-[18px] pt-5 pb-1 flex-shrink-0">
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 5, color: '#c9a84c', opacity: 0.5, textTransform: 'uppercase' }}>
+            Welcome To
+          </p>
+          <h1
+            className="text-gold-gradient mt-1"
+            style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 22, letterSpacing: 3, lineHeight: 1.1 }}
+          >
+            BLOOD ON THE CLOCKTOWER
+          </h1>
+          {/* Decorative divider */}
+          <div className="flex items-center justify-center gap-3 mt-3">
+            <div style={{ height: 1, width: 56, background: 'linear-gradient(90deg, transparent, rgba(201,168,76,.5))' }} />
+            <span style={{ color: '#c9a84c', fontSize: 13 }}>☽</span>
+            <div style={{ height: 1, width: 56, background: 'linear-gradient(90deg, rgba(201,168,76,.5), transparent)' }} />
+          </div>
+        </div>
+
         {/* Room code */}
-        <div className="text-center px-[18px] pt-2 pb-1 flex-shrink-0">
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 4, color: '#8878a8', textTransform: 'uppercase' }}>
+        <div className="text-center px-[18px] pt-3 pb-1 flex-shrink-0">
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>
             Room Code
           </p>
           <div
             className="text-gold-gradient mt-1"
-            style={{ fontFamily: '"Courier New", Courier, monospace', fontWeight: 700, fontSize: 38, letterSpacing: 10 }}
+            style={{ fontFamily: '"Courier New", Courier, monospace', fontWeight: 700, fontSize: 42, letterSpacing: 10 }}
           >
             {roomCode}
           </div>
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.7)', marginTop: 2 }}>
-            Share to invite players
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', opacity: 0.6, marginTop: 2 }}>
+            Share to invite · {count} / {maxPlayers} joined
           </p>
         </div>
 
-        {/* Seating diagram */}
-        {seatOrder.length > 0 && (
-          <div className="flex flex-col items-center flex-shrink-0">
-            <SeatDiagram seatOrder={seatOrder} players={players} />
-            {amHost && (
-              <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: 'rgba(136,120,168,.5)', marginTop: -8 }}>
-                Drag players below to reorder seats
-              </p>
-            )}
-          </div>
-        )}
-
         {/* Player list */}
-        <div className="px-[18px] flex-shrink-0">
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>
+        <div className="px-[18px] flex-shrink-0 mt-3">
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>
             Players ({count} / {maxPlayers})
           </p>
           <div
             ref={listRef}
-            className="flex flex-col touch-none"
+            className="flex flex-col gap-2 touch-none"
             onPointerMove={handleContainerMove}
             onPointerUp={handleContainerUp}
             onPointerCancel={handleContainerUp}
@@ -170,31 +148,33 @@ export function LobbyScreen({ game }: { game: GameHook }) {
               return (
                 <div
                   key={id}
-                  className={`flex items-center gap-3 select-none transition-all duration-150 ${isDraggingThis ? 'opacity-30 scale-95' : ''} ${isDropTarget ? 'scale-[1.02]' : ''} ${amHost ? 'cursor-grab active:cursor-grabbing' : ''}`}
+                  className={`flex items-center select-none transition-all duration-150 ${isDraggingThis ? 'opacity-30 scale-95' : ''} ${isDropTarget ? 'scale-[1.02]' : ''} ${amHost ? 'cursor-grab active:cursor-grabbing' : ''}`}
                   style={{
-                    height: 31,
-                    borderBottom: '1px solid rgba(136,120,168,.08)',
+                    height: 44,
+                    padding: '0 12px',
+                    borderRadius: 8,
+                    borderLeft: `3px solid ${color}`,
+                    background: 'rgba(255,255,255,.03)',
                     opacity: isOffline ? 0.4 : undefined,
                     outline: isDropTarget ? '1px solid rgba(201,168,76,.5)' : undefined,
-                    borderRadius: isDropTarget ? 4 : undefined,
                   }}
                   onPointerDown={e => startDrag(e, idx)}
                 >
-                  <div className="w-[13px] h-[13px] rounded-full flex-shrink-0" style={{ background: color }} />
-                  <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#e8d5b0', flex: 1 }}>
+                  <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 14, color: '#e8d5b0', flex: 1 }}>
                     {p.name}
                   </span>
                   {p.id === myPlayer?.id && (
-                    <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8' }}>(you)</span>
+                    <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8', marginRight: 8 }}>(you)</span>
                   )}
-                  {p.isHost && (
+                  {p.isHost ? (
                     <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 1, color: '#c9a84c' }}>HOST</span>
-                  )}
-                  {isOffline && (
-                    <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8' }}>offline</span>
+                  ) : (
+                    <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 1, color: '#8878a8' }}>
+                      {isOffline ? 'offline' : 'joined'}
+                    </span>
                   )}
                   {amHost && (
-                    <span style={{ color: 'rgba(136,120,168,.3)', fontSize: 18, lineHeight: 1 }}>≡</span>
+                    <span style={{ color: 'rgba(136,120,168,.3)', fontSize: 18, lineHeight: 1, marginLeft: 10 }}>≡</span>
                   )}
                 </div>
               )
@@ -239,7 +219,7 @@ export function LobbyScreen({ game }: { game: GameHook }) {
           style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.5)', textAlign: 'center' }}
           onClick={() => setConfirming(amHost ? 'close' : 'leave')}
         >
-          {amHost ? '✕ Close Room' : '← Leave Room'}
+          {amHost ? 'Close Room' : 'Leave Game'}
         </button>
       </div>
 
@@ -249,7 +229,7 @@ export function LobbyScreen({ game }: { game: GameHook }) {
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center px-6"
              onClick={() => setConfirming(null)}>
           <div className="w-full max-w-xs rounded-[22px] p-6 flex flex-col gap-4 text-center"
-               style={{ background: '#1c1238', border: '1px solid rgba(201,168,76,.25)' }}
+               style={{ background: '#16121e', border: '1px solid rgba(255,255,255,.08)' }}
                onClick={e => e.stopPropagation()}>
             <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 15, color: '#e8d5b0' }}>
               {confirming === 'leave' ? 'Leave the room?' : 'Close the room for everyone?'}
