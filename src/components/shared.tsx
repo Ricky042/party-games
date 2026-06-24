@@ -1,5 +1,34 @@
 // Design system shared components
 
+// Signal-tier persistent top bar — game name (gold) · phase (muted) · right label.
+export function SignalTopBar({
+  game,
+  phase,
+  right,
+  rightGold = false,
+}: {
+  game: string
+  phase?: string
+  right?: string
+  rightGold?: boolean
+}) {
+  return (
+    <div className="flex items-center px-5 pb-3 flex-shrink-0" style={{ borderBottom: '1px solid rgba(255,255,255,.06)' }}>
+      <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, fontWeight: 700, letterSpacing: 2, color: '#c9a84c' }}>{game}</span>
+      {phase && (
+        <>
+          <span style={{ fontFamily: 'Georgia,serif', fontSize: 13, color: 'rgba(136,120,168,.5)', margin: '0 8px' }}>·</span>
+          <span style={{ fontFamily: 'Georgia,serif', fontSize: 13, color: '#8878a8', flex: 1 }}>{phase}</span>
+        </>
+      )}
+      {!phase && <span style={{ flex: 1 }} />}
+      {right && (
+        <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, fontWeight: 600, color: rightGold ? '#c9a84c' : '#8878a8' }}>{right}</span>
+      )}
+    </div>
+  )
+}
+
 function SignalIcon() {
   return (
     <svg width="17" height="12" viewBox="0 0 17 12" fill="none">

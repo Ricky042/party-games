@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import type { useGame } from '../hooks/useGame'
-import { BG_SKULL } from '../components/shared'
+import { SignalTopBar } from '../components/shared'
 import { CoasterType } from '../types/skull'
 import { nextActivePlayer, activePlayers, totalFlipped } from '../utils/skullLogic'
 
@@ -88,26 +88,6 @@ function HiddenStack({ count }: { count: number }) {
         <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(201,168,76,.5)', marginLeft: 6, alignSelf: 'center' }}>
           +{count - 4}
         </span>
-      )}
-    </div>
-  )
-}
-
-// Top nav bar shared across all game phases
-function NavBar({ round, onLeave }: { round: number; onLeave: () => void }) {
-  return (
-    <div className="flex items-center gap-2 px-[18px] pb-[6px] flex-shrink-0" style={{ position: 'relative', zIndex: 5, paddingTop: 'max(env(safe-area-inset-top), 6px)' }}>
-      <button className="touch-manipulation" style={{ color: 'rgba(201,168,76,.8)', fontFamily: 'Georgia, serif', fontSize: 18, lineHeight: 1, minWidth: 24 }}
-        onClick={onLeave}>
-        ←
-      </button>
-      <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 12, letterSpacing: 1, color: '#c9a84c', flex: 1 }}>
-        Skull
-      </span>
-      {round > 0 && (
-        <div style={{ padding: '4px 11px', borderRadius: 20, background: 'rgba(201,168,76,.12)', border: '1px solid rgba(201,168,76,.3)', fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 2, color: '#c9a84c' }}>
-          ROUND {round}
-        </div>
       )}
     </div>
   )
@@ -283,14 +263,6 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
     await updateRoom(updates)
   }
 
-  // ── Backgrounds per phase ────────────────────────────────────────────────
-
-  const bg = phase === 'roundEnd' && gs.roundResult === 'skull'
-    ? 'radial-gradient(ellipse 120% 80% at 50% 40%, #180608 0%, #0c0814 60%)'
-    : phase === 'roundEnd' || gs.winner
-      ? 'radial-gradient(ellipse 120% 100% at 50% 60%, #1a1408 0%, #0c0814 60%)'
-      : BG_SKULL
-
   // ── Placing phase ────────────────────────────────────────────────────────
 
   if (phase === 'placing') {
@@ -300,33 +272,32 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
     const hasFlower = me.hand.includes('flower')
     const hasSkull = me.hand.includes('skull')
 
+    const currentPlayer = players[currentTurnId]
     return (
-      <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: bg }}>
-        <div className="starfield absolute inset-0 pointer-events-none" />
-        <div className="absolute top-0 left-0 right-0 h-40 pointer-events-none" style={{
-          background: 'radial-gradient(ellipse 70% 100% at 50% 0%, rgba(201,130,20,.12), transparent 70%)',
-        }} />
-        <NavBar round={round} onLeave={leaveGame} />
+      <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <div className="pt-3">
+          <SignalTopBar game="SKULL" phase={`Placing · Round ${round}`} right={isMyTurn ? 'Your turn' : `${currentPlayer?.name ?? '?'}'s turn`} rightGold={isMyTurn} />
+        </div>
 
-        {/* Phase header */}
-        <div className="flex items-center justify-between px-[18px] pb-3 flex-shrink-0" style={{ position: 'relative', zIndex: 5 }}>
-          <div>
-            <div style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 22, letterSpacing: 1, color: '#f0dca0' }}>Placing Phase</div>
-            <div style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: isMyTurn ? '#c9a84c' : '#8878a8', marginTop: 3 }}>
-              {isMyTurn ? `Your turn — ${me.name}` : `${players[currentTurnId]?.name ?? '…'}'s turn`}
+        {/* Current player banner */}
+        <div className="px-[18px] pt-3 pb-1 flex-shrink-0">
+          {currentPlayer && (
+            <div className="flex items-center gap-[10px] px-3" style={{ height: 48, borderRadius: 8, borderLeft: '4px solid #c9a84c', background: 'rgba(201,168,76,.08)' }}>
+              <div style={{ width: 10, height: 10, borderRadius: '50%', background: currentPlayer.color, flexShrink: 0 }} />
+              <span style={{ fontFamily: '"Cinzel",serif', fontSize: 14, color: '#f0dca0', flex: 1 }}>
+                {currentPlayer.name}{isMyTurn && <span style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#c9a84c' }}> (you)</span>}
+              </span>
+              <span style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#8878a8', marginRight: 8 }}>{totalCoastersPlaced} in play</span>
+              <TokenDots count={currentPlayer.tokens} size={14} />
             </div>
-          </div>
-          <div className="text-right">
-            <div style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 2, color: '#8878a8' }}>COASTERS IN PLAY</div>
-            <div style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 22, fontWeight: 700, color: '#e2c97e', lineHeight: 1.1 }}>{totalCoastersPlaced}</div>
-          </div>
+          )}
         </div>
 
         <div className="flex-1 flex flex-col z-10 overflow-y-auto">
-          <div className="flex flex-col gap-3 px-[18px] pb-5" style={{ minHeight: '100%' }}>
+          <div className="flex flex-col gap-3 px-[18px] pb-5 pt-2" style={{ minHeight: '100%' }}>
 
             {/* My coasters panel */}
-            <div className="rounded-[18px] p-[14px]" style={{ background: 'rgba(28,18,56,.55)', border: '1.5px solid rgba(201,168,76,.3)', boxShadow: '0 8px 24px rgba(0,0,0,.35)' }}>
+            <div className="rounded-[18px] p-[14px]" style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)' }}>
               <div className="flex items-center justify-between mb-3">
                 <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8' }}>YOUR COASTERS</span>
                 <div className="flex items-center gap-[5px]">
@@ -365,24 +336,19 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
 
             {/* Other players */}
             <div>
-              <div style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', marginBottom: 7 }}>OTHER PLAYERS</div>
-              <div className="flex flex-col gap-[7px]">
+              <div style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', marginBottom: 7 }}>OTHER PLAYERS</div>
+              <div className="flex flex-col gap-1.5">
                 {othersOrdered.map(id => {
                   const p = players[id]
                   const isActive = currentTurnId === id
                   return (
-                    <div key={id} className="flex items-center gap-[10px]" style={{
-                      height: 54, borderRadius: 13, padding: '0 13px',
-                      background: isActive ? 'rgba(201,168,76,.08)' : 'rgba(28,18,56,.38)',
-                      border: `1px solid ${isActive ? 'rgba(201,168,76,.3)' : 'rgba(136,120,168,.15)'}`,
+                    <div key={id} className="flex items-center gap-[10px] px-3" style={{
+                      height: 44, borderRadius: 8,
+                      borderLeft: isActive ? '4px solid #c9a84c' : `3px solid ${p.color}`,
+                      background: isActive ? 'rgba(201,168,76,.08)' : 'rgba(255,255,255,.025)',
                     }}>
-                      <div style={{ width: 10, height: 10, borderRadius: '50%', background: p.color, flexShrink: 0 }} />
-                      <div style={{ flex: 1 }}>
-                        <div style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#e8d5b0' }}>{p.name}</div>
-                        <div style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', marginTop: 2 }}>
-                          {p.tokens > 0 ? '★' : '○'}{' '}{p.tokens > 1 ? '★' : '○'} · {p.stack.length} placed
-                        </div>
-                      </div>
+                      <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: isActive ? '#f0dca0' : '#e8d5b0', flex: 1 }}>{p.name}</span>
+                      <span style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#8878a8' }}>{p.stack.length} placed</span>
                       <HiddenStack count={p.stack.length} />
                     </div>
                   )
@@ -394,12 +360,12 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
         </div>
 
         {/* Bottom action bar */}
-        <div className="flex-shrink-0 z-10 px-[18px] pt-2" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)', background: 'linear-gradient(to top, rgba(12,8,20,.95) 60%, transparent)' }}>
+        <div className="flex-shrink-0 z-10 px-[18px] pt-2" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)', background: 'linear-gradient(to top, rgba(12,11,16,.97) 60%, transparent)' }}>
           {isMyTurn && !me.eliminated ? (
             <div className="flex flex-col gap-[9px]">
               {!wantsToBid && me.hand.length > 0 && (
                 <>
-                  <div style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8' }}>PLACE A COASTER</div>
+                  <div style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8' }}>PLACE A COASTER</div>
                   <div className="flex gap-[10px]">
                     {hasFlower && (
                       <button className="flex-1 touch-manipulation active:scale-95 transition-transform"
@@ -432,26 +398,16 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
 
               {wantsToBid && (
                 <div className="flex flex-col gap-3">
-                  <div style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', textAlign: 'center' }}>CHALLENGE — I'LL FLIP</div>
-                  <div className="flex items-center justify-center gap-6">
-                    <button className="touch-manipulation active:scale-90 transition-transform"
-                      style={{ width: 52, height: 52, borderRadius: '50%', background: 'rgba(28,18,56,.8)', border: '1.5px solid rgba(201,168,76,.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, color: challengeBid > 1 ? '#c9a84c' : 'rgba(136,120,168,.3)' }}
-                      onClick={() => setChallengeBid(v => Math.max(1, v - 1))}
-                      disabled={challengeBid <= 1}>
-                      −
-                    </button>
-                    <div className="text-center">
-                      <div style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 64, color: '#f0dca0', lineHeight: 1 }}>{challengeBid}</div>
-                      <div style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 2, color: challengeBid === maxBid ? '#e2c97e' : '#8878a8', marginTop: 1 }}>
-                        {challengeBid === maxBid ? 'MAX — INSTANT WIN' : `MAX ${maxBid}`}
-                      </div>
+                  <div style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textAlign: 'center' }}>CHALLENGE — I'LL FLIP</div>
+                  <div style={{ width: '100%', display: 'flex', overflow: 'hidden', borderRadius: 16, border: '1px solid rgba(201,168,76,.3)', height: 112 }}>
+                    <button style={{ width: 88, background: 'rgba(14,12,22,.9)', borderRight: '1px solid rgba(201,168,76,.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 44, color: '#c9a84c' }}
+                      onClick={() => setChallengeBid(v => Math.max(1, v - 1))}>−</button>
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'rgba(201,168,76,.06)' }}>
+                      <span style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 78, color: '#f0dca0', lineHeight: 1 }}>{challengeBid}</span>
+                      <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: challengeBid === maxBid ? '#e2c97e' : '#8878a8', marginTop: 2 }}>{challengeBid === maxBid ? 'max — instant win' : `of ${maxBid}`}</span>
                     </div>
-                    <button className="touch-manipulation active:scale-90 transition-transform"
-                      style={{ width: 52, height: 52, borderRadius: '50%', background: challengeBid < maxBid ? 'rgba(201,168,76,.15)' : 'rgba(28,18,56,.5)', border: `1.5px solid ${challengeBid < maxBid ? 'rgba(201,168,76,.55)' : 'rgba(136,120,168,.2)'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, color: challengeBid < maxBid ? '#c9a84c' : 'rgba(136,120,168,.3)' }}
-                      onClick={() => setChallengeBid(v => Math.min(maxBid, v + 1))}
-                      disabled={challengeBid >= maxBid}>
-                      +
-                    </button>
+                    <button style={{ width: 88, background: 'rgba(14,12,22,.9)', borderLeft: '1px solid rgba(201,168,76,.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 44, color: '#c9a84c' }}
+                      onClick={() => setChallengeBid(v => Math.min(maxBid, v + 1))}>+</button>
                   </div>
                   <button className="w-full touch-manipulation active:scale-[.97] transition-transform"
                     style={{ height: 52, borderRadius: 13, background: 'linear-gradient(145deg, #e2c97e, #c9a84c)', color: '#16101f', fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 15, letterSpacing: 1, boxShadow: '0 8px 22px rgba(201,168,76,.28)', border: 'none' }}
@@ -485,52 +441,37 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
     const myBiddingTurn = isMyTurn && !me.passed && myPlayerId !== highBidderId
 
     return (
-      <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: bg }}>
-        <div className="starfield absolute inset-0 pointer-events-none" />
-        <div className="absolute top-0 left-0 right-0 h-52 pointer-events-none" style={{
-          background: 'radial-gradient(ellipse 70% 100% at 50% 0%, rgba(201,130,20,.12), transparent 70%)',
-        }} />
-        <NavBar round={round} onLeave={leaveGame} />
+      <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <div className="pt-3">
+          <SignalTopBar game="SKULL" phase={`Bidding · Round ${round}`} right={isMyTurn ? 'Your turn' : `Bid ${currentBid}`} rightGold={isMyTurn} />
+        </div>
 
         <div className="flex-1 flex flex-col z-10 overflow-y-auto">
-          <div className="flex flex-col gap-3 px-[18px] pb-5">
+          <div className="flex flex-col gap-3 px-[18px] pb-5 pt-3">
 
-            {/* Phase header */}
-            <div className="text-center">
-              <div style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 20, letterSpacing: 1, color: '#f0dca0' }}>Bidding Phase</div>
-              <div style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8', marginTop: 2 }}>
-                {myBiddingTurn ? 'Your turn to raise or pass' : me.passed ? 'You passed' : `Waiting for ${players[currentTurnId]?.name ?? '…'}`}
-              </div>
+            {/* Current bid leader banner */}
+            <div className="flex items-center gap-[10px] px-3" style={{ height: 44, borderRadius: 8, borderLeft: '4px solid #c9a84c', background: 'rgba(201,168,76,.08)' }}>
+              <div style={{ width: 9, height: 9, borderRadius: '50%', background: highBidderColor, flexShrink: 0 }} />
+              <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: '#f0dca0', flex: 1 }}>{highBidderName} leads</span>
+              <span style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#c9a84c' }}>bid {currentBid} of {maxBid}</span>
             </div>
 
-            {/* Current bid hero */}
-            <div className="mx-auto text-center rounded-[20px] py-3 px-6" style={{ background: 'rgba(28,18,56,.6)', border: '1px solid rgba(201,168,76,.28)', minWidth: 170 }}>
-              <div style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', marginBottom: 4 }}>CURRENT BID</div>
-              <div style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 56, color: '#f0dca0', lineHeight: 1 }}>{currentBid}</div>
-              <div style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.7)' }}>of {maxBid} coasters</div>
-              <div className="flex items-center justify-center gap-[5px] mt-[6px]">
-                <div style={{ width: 8, height: 8, borderRadius: '50%', background: highBidderColor, boxShadow: `0 0 6px ${highBidderColor}99` }} />
-                <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(232,213,176,.7)' }}>{highBidderName} leads</span>
-              </div>
-            </div>
-
-            {/* Player status grid */}
-            <div className="grid grid-cols-2 gap-[7px]">
+            {/* Player status rows */}
+            <div className="flex flex-col gap-1.5">
               {active.map(id => {
                 const p = players[id]
                 const isHighBidder = id === highBidderId
                 const hasPassed = p.passed
                 const isMe = id === myPlayerId
-                const borderColor = isHighBidder ? `${p.color}55` : hasPassed ? 'rgba(136,120,168,.15)' : `${p.color}33`
-                const bgColor = isHighBidder ? `${p.color}18` : hasPassed ? 'rgba(28,18,56,.3)' : `${p.color}0f`
+                const isTurn = currentTurnId === id && !hasPassed && !isHighBidder
+                const label = isHighBidder ? `bid ${currentBid}` : hasPassed ? 'passed' : isTurn ? 'their turn' : 'in'
                 return (
-                  <div key={id} className="flex items-center justify-center gap-[7px]"
-                    style={{ height: 46, borderRadius: 12, background: bgColor, border: `1px solid ${borderColor}`, opacity: hasPassed ? .55 : 1,
-                      ...(isMe && !hasPassed ? { border: `1.5px solid rgba(201,168,76,.4)` } : {}) }}>
-                    <div style={{ width: 9, height: 9, borderRadius: '50%', background: p.color }} />
-                    <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 12, color: isHighBidder ? '#e2c97e' : hasPassed ? '#8878a8' : 'rgba(232,213,176,.8)' }}>
-                      {p.name}{isMe ? ' (you)' : ''} — {isHighBidder ? `bid ${currentBid}` : hasPassed ? 'passed' : 'in'}
+                  <div key={id} className="flex items-center gap-[10px] px-3"
+                    style={{ height: 44, borderRadius: 8, borderLeft: `3px solid ${p.color}`, background: 'rgba(255,255,255,.025)', opacity: hasPassed ? .5 : 1 }}>
+                    <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: isHighBidder ? '#f0dca0' : '#e8d5b0', flex: 1 }}>
+                      {p.name}{isMe && <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: '#8878a8' }}> (you)</span>}
                     </span>
+                    <span style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: isHighBidder ? '#c9a84c' : '#8878a8' }}>{label}</span>
                   </div>
                 )
               })}
@@ -540,28 +481,20 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
         </div>
 
         {/* Bottom action bar */}
-        <div className="flex-shrink-0 z-10 px-[18px] pt-2" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)', background: 'linear-gradient(to top, rgba(12,8,20,.95) 60%, transparent)' }}>
+        <div className="flex-shrink-0 z-10 px-[18px] pt-2" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)', background: 'linear-gradient(to top, rgba(12,11,16,.97) 60%, transparent)' }}>
           {myBiddingTurn ? (
             <div className="flex flex-col gap-3">
-              <div style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', textAlign: 'center' }}>RAISE TO</div>
-              <div className="flex items-center justify-center gap-6">
-                <button className="touch-manipulation active:scale-90 transition-transform"
-                  style={{ width: 52, height: 52, borderRadius: '50%', background: 'rgba(28,18,56,.8)', border: '1.5px solid rgba(201,168,76,.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, color: '#c9a84c' }}
-                  onClick={() => setBidValue(v => Math.max(currentBid + 1, v - 1))}>
-                  −
-                </button>
-                <div className="text-center">
-                  <div style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 64, color: '#f0dca0', lineHeight: 1 }}>{clampedBid}</div>
-                  <div style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 2, color: clampedBid === maxBid ? '#e2c97e' : '#8878a8', marginTop: 1 }}>
-                    {clampedBid === maxBid ? 'MAX — WIN NOW' : `MAX ${maxBid}`}
-                  </div>
+              <div style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textAlign: 'center' }}>RAISE TO</div>
+              <div style={{ width: '100%', display: 'flex', overflow: 'hidden', borderRadius: 16, border: '1px solid rgba(201,168,76,.3)', height: 112 }}>
+                <button style={{ width: 88, background: 'rgba(14,12,22,.9)', borderRight: '1px solid rgba(201,168,76,.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 44, color: '#c9a84c' }}
+                  onClick={() => setBidValue(v => Math.max(currentBid + 1, v - 1))}>−</button>
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'rgba(201,168,76,.06)' }}>
+                  <span style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 78, color: '#f0dca0', lineHeight: 1 }}>{clampedBid}</span>
+                  <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: clampedBid === maxBid ? '#e2c97e' : '#8878a8', marginTop: 2 }}>{clampedBid === maxBid ? 'max — win now' : `of ${maxBid}`}</span>
                 </div>
-                <button className="touch-manipulation active:scale-90 transition-transform"
-                  style={{ width: 52, height: 52, borderRadius: '50%', background: clampedBid < maxBid ? 'rgba(201,168,76,.15)' : 'rgba(28,18,56,.5)', border: `1.5px solid ${clampedBid < maxBid ? 'rgba(201,168,76,.55)' : 'rgba(136,120,168,.2)'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, color: clampedBid < maxBid ? '#c9a84c' : 'rgba(136,120,168,.3)', boxShadow: clampedBid < maxBid ? '0 0 12px rgba(201,168,76,.18)' : 'none' }}
+                <button style={{ width: 88, background: 'rgba(14,12,22,.9)', borderLeft: '1px solid rgba(201,168,76,.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 44, color: clampedBid < maxBid ? '#c9a84c' : 'rgba(136,120,168,.3)' }}
                   onClick={() => setBidValue(v => Math.min(maxBid, v + 1))}
-                  disabled={clampedBid >= maxBid}>
-                  +
-                </button>
+                  disabled={clampedBid >= maxBid}>+</button>
               </div>
               <div className="flex gap-[10px]">
                 <button className="flex-1 touch-manipulation active:scale-[.97] transition-transform"
@@ -598,41 +531,31 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
     const progressPct = Math.round((flippedSoFar / currentBid) * 100)
 
     return (
-      <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: bg }}>
-        <div className="starfield absolute inset-0 pointer-events-none" />
-        <div className="absolute top-0 left-0 right-0 h-52 pointer-events-none" style={{
-          background: 'radial-gradient(ellipse 70% 100% at 50% 0%, rgba(201,130,20,.1), transparent 70%)',
-        }} />
-        <NavBar round={round} onLeave={leaveGame} />
+      <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <div className="pt-3">
+          <SignalTopBar game="SKULL" phase={`Flipping · Round ${round}`} right={isFlipper ? 'Your bid' : `${flippedSoFar}/${currentBid} flipped`} rightGold={isFlipper} />
+        </div>
 
         <div className="flex-1 flex flex-col z-10 overflow-y-auto">
-          <div className="flex flex-col gap-3 px-[18px] pb-5">
+          <div className="flex flex-col gap-3 px-[18px] pb-5 pt-3">
 
-            {/* Phase header */}
-            <div>
-              <div style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 22, letterSpacing: 1, color: '#f0dca0' }}>Flipping Phase</div>
-              <div style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#c9a84c', marginTop: 2 }}>
-                {isFlipper ? `${me.name} must flip ${currentBid} — that's you!` : `${players[highBidderId]?.name} must flip ${currentBid}`}
+            {/* Progress hero */}
+            <div className="flex flex-col items-center pt-2 pb-1">
+              <div className="flex items-baseline gap-1">
+                <span style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 88, color: '#f0dca0', lineHeight: 1 }}>{flippedSoFar}</span>
+                <span style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 40, color: '#8878a8', lineHeight: 1 }}>/ {currentBid}</span>
               </div>
-            </div>
-
-            {/* Progress bar */}
-            <div className="rounded-[16px] p-[13px]" style={{ background: 'rgba(28,18,56,.5)', border: '1px solid rgba(201,168,76,.22)' }}>
-              <div className="flex items-center justify-between mb-[9px]">
-                <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8' }}>PROGRESS</span>
-                <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 16, fontWeight: 700, color: '#e2c97e' }}>{flippedSoFar} / {currentBid}</span>
-              </div>
-              <div style={{ height: 8, borderRadius: 20, background: 'rgba(28,18,56,.8)', overflow: 'hidden' }}>
+              <div className="w-full mt-3" style={{ height: 4, borderRadius: 20, background: 'rgba(255,255,255,.06)', overflow: 'hidden' }}>
                 <div style={{ width: `${progressPct}%`, height: '100%', background: 'linear-gradient(90deg, #c9a84c, #e2c97e)', borderRadius: 20, transition: 'width .3s ease' }} />
               </div>
-              <div style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.7)', marginTop: 7 }}>
-                {currentBid - flippedSoFar} more needed{ownDone && isFlipper ? ' · flip any player\'s stack' : ''}
+              <div style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', marginTop: 7 }}>
+                {isFlipper ? `${currentBid - flippedSoFar} more needed` : `${players[highBidderId]?.name} must flip ${currentBid}`}{ownDone && isFlipper ? ' · flip any stack' : ''}
               </div>
             </div>
 
             {/* All stacks */}
-            <div style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8' }}>ALL STACKS</div>
-            <div className="flex flex-col gap-2">
+            <div style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8' }}>ALL STACKS</div>
+            <div className="flex flex-col gap-1.5">
               {seatOrder.filter(id => players[id]).map(id => {
                 const p = players[id]
                 const flippedFromP = flippedCounts[id] ?? 0
@@ -641,16 +564,15 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
                 const isFlipperRow = isOwn && isFlipper
                 const allOwnFlipped = isOwn && flippedFromP >= p.stack.length
                 const canFlipThis = isFlipper && isMyTurn && !isOwn && ownDone && remaining > 0
+                const highlight = canFlipThis || (isFlipperRow && !allOwnFlipped && isMyTurn)
 
                 return (
-                  <div key={id} className="flex items-center gap-[11px]"
+                  <div key={id} className="flex items-center gap-[11px] px-3"
                     style={{
-                      height: 60, borderRadius: 13, padding: '0 14px',
-                      background: allOwnFlipped && isOwn ? 'rgba(34,197,94,.08)' : canFlipThis ? 'rgba(201,168,76,.07)' : 'rgba(28,18,56,.35)',
-                      border: `${canFlipThis ? '1.5px' : '1px'} solid ${allOwnFlipped && isOwn ? 'rgba(34,197,94,.28)' : canFlipThis ? 'rgba(201,168,76,.38)' : 'rgba(136,120,168,.15)'}`,
-                      ...(canFlipThis ? { boxShadow: '0 0 12px rgba(201,168,76,.08)' } : {}),
+                      height: 50, borderRadius: 8,
+                      borderLeft: highlight ? '4px solid #c9a84c' : `3px solid ${p.color}`,
+                      background: highlight ? 'rgba(201,168,76,.08)' : 'rgba(255,255,255,.025)',
                     }}>
-                    <div style={{ width: 10, height: 10, borderRadius: '50%', background: p.color, flexShrink: 0 }} />
                     <div style={{ flex: 1 }}>
                       <div style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: canFlipThis ? '#f0dca0' : '#e8d5b0' }}>
                         {p.name}{isOwn ? <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#c9a84c', fontWeight: 400 }}> (you)</span> : ''}
@@ -693,8 +615,8 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
 
             {!isFlipper && (
               <div className="rounded-[14px] flex items-center justify-center"
-                style={{ height: 50, background: 'rgba(28,18,56,.5)', border: '1px solid rgba(136,120,168,.18)' }}>
-                <span style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: 'rgba(136,120,168,.7)' }}>
+                style={{ height: 50, background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)' }}>
+                <span style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: '#8878a8' }}>
                   {players[highBidderId]?.name} is flipping…
                 </span>
               </div>
@@ -725,14 +647,15 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
         .sort((a, b) => b.tokens - a.tokens)
 
       return (
-        <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: bg }}>
-          <div className="starfield absolute inset-0 pointer-events-none" />
+        <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
           <div className="absolute inset-0 pointer-events-none animate-glow-gold"
             style={{ background: 'radial-gradient(ellipse 80% 60% at 50% 42%, rgba(201,130,20,.18), transparent 65%)' }} />
-          <NavBar round={round} onLeave={leaveGame} />
+          <div className="pt-3 relative z-10">
+            <SignalTopBar game="SKULL" phase="Game Over" />
+          </div>
 
           <div className="flex-1 flex flex-col z-10 overflow-y-auto">
-            <div className="flex flex-col gap-4 px-[18px] pb-5">
+            <div className="flex flex-col gap-4 px-[18px] pb-5 pt-3">
 
               {/* Win declaration */}
               <div className="text-center">
@@ -766,31 +689,22 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
 
               {/* Final scores */}
               <div>
-                <div style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', marginBottom: 8 }}>FINAL SCORES</div>
-                <div className="flex flex-col gap-2">
+                <div style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', marginBottom: 8 }}>FINAL SCORES</div>
+                <div className="flex flex-col gap-1.5">
                   {sortedPlayers.map((p, rank) => {
                     const isWinner = p.id === gs.winner
                     return (
-                      <div key={p.id} className="flex items-center gap-[11px]"
+                      <div key={p.id} className="flex items-center gap-[11px] px-3"
                         style={{
-                          height: isWinner ? 62 : 56, borderRadius: 14, padding: '0 14px',
-                          background: isWinner ? 'rgba(201,168,76,.1)' : 'rgba(28,18,56,.4)',
-                          border: `${isWinner ? '1.5px' : '1px'} solid ${isWinner ? 'rgba(201,168,76,.45)' : 'rgba(136,120,168,.15)'}`,
-                          boxShadow: isWinner ? '0 4px 16px rgba(201,168,76,.12)' : 'none',
+                          height: isWinner ? 52 : 44, borderRadius: 8,
+                          borderLeft: isWinner ? '4px solid #c9a84c' : `3px solid ${p.color}`,
+                          background: isWinner ? 'rgba(201,168,76,.08)' : 'rgba(255,255,255,.025)',
                         }}>
-                        <div style={{
-                          width: isWinner ? 38 : 34, height: isWinner ? 38 : 34, borderRadius: '50%',
-                          background: p.color, border: '2px solid rgba(255,255,255,.2)',
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: isWinner ? 16 : 14, color: '#fff', flexShrink: 0,
-                        }}>
-                          {p.name[0].toUpperCase()}
-                        </div>
                         <div style={{ flex: 1 }}>
                           <div style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: isWinner ? 15 : 14, color: isWinner ? '#f0dca0' : '#e8d5b0' }}>
-                            {p.name}{p.id === myPlayerId ? ' (you)' : ''}
+                            {p.name}{p.id === myPlayerId ? <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: '#8878a8' }}> (you)</span> : ''}
                           </div>
-                          <div style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: isWinner ? 'rgba(201,168,76,.7)' : '#8878a8', marginTop: 2 }}>
+                          <div style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: isWinner ? '#c9a84c' : '#8878a8', marginTop: 1 }}>
                             {rank === 0 ? `${p.tokens} tokens · winner` : `${p.tokens} token${p.tokens !== 1 ? 's' : ''}`}
                           </div>
                         </div>
@@ -812,7 +726,7 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
               <button className="touch-manipulation"
                 style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.55)', textAlign: 'center' }}
                 onClick={leaveGame}>
-                Leave Game
+                Return to Hub
               </button>
 
             </div>
@@ -822,16 +736,17 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
     }
 
     return (
-      <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: bg }}>
-        <div className="starfield absolute inset-0 pointer-events-none" />
+      <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
         {isSkull && (
           <div className="absolute pointer-events-none animate-skull-pulse"
             style={{ top: 120, left: '50%', transform: 'translateX(-50%)', width: 280, height: 280, borderRadius: '50%', background: 'radial-gradient(circle, rgba(180,18,18,.22), transparent 65%)' }} />
         )}
-        <NavBar round={round} onLeave={leaveGame} />
+        <div className="pt-3 relative z-10">
+          <SignalTopBar game="SKULL" phase="Round End" />
+        </div>
 
         <div className="flex-1 flex flex-col z-10 overflow-y-auto">
-          <div className="flex flex-col items-center gap-4 px-[18px] pb-5">
+          <div className="flex flex-col items-center gap-4 px-[18px] pb-5 pt-3">
 
             {isSkull ? (
               <>
@@ -866,7 +781,7 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
                 )}
 
                 {/* Penalty */}
-                <div className="w-full rounded-[16px] p-[14px]" style={{ background: 'rgba(28,18,56,.5)', border: '1px solid rgba(201,168,76,.22)' }}>
+                <div className="w-full rounded-[16px] p-[14px]" style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)' }}>
                   <div style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', marginBottom: 9 }}>
                     {flipperIsMe ? 'YOU' : flipperPlayer?.name?.toUpperCase()} — LOSES A COASTER
                   </div>
@@ -900,15 +815,14 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
               </div>
             )}
 
-            {/* Score chips */}
-            <div className="grid grid-cols-2 gap-2 w-full">
+            {/* Scores */}
+            <div className="w-full flex flex-col gap-1.5">
               {seatOrder.filter(id => players[id]).map(id => {
                 const p = players[id]
                 return (
-                  <div key={id} className="flex items-center justify-center gap-[7px]"
-                    style={{ height: 44, borderRadius: 12, background: `${p.color}18`, border: `1px solid ${p.color}33` }}>
-                    <div style={{ width: 8, height: 8, borderRadius: '50%', background: p.color }} />
-                    <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 12, color: 'rgba(232,213,176,.8)' }}>{p.name}</span>
+                  <div key={id} className="flex items-center gap-[10px] px-3"
+                    style={{ height: 44, borderRadius: 8, borderLeft: `3px solid ${p.color}`, background: 'rgba(255,255,255,.025)' }}>
+                    <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#e8d5b0', flex: 1 }}>{p.name}</span>
                     <TokenDots count={p.tokens} size={14} />
                   </div>
                 )

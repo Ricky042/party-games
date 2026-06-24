@@ -4,10 +4,9 @@ import { NightAction } from '../components/NightAction'
 import { endNight, resolveAllNightChoices, resolveRavenKeeper } from '../utils/gameLogic'
 import { RolePanelButton } from '../components/RolePanel'
 import { GameState } from '../types/game'
+import { SignalTopBar } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
-
-const BG_NIGHT = 'radial-gradient(ellipse 120% 80% at 50% -10%, #0e1028 0%, #060810 55%)'
 
 export function NightScreen({ game }: { game: GameHook }) {
   const { gameState, myPlayer, myPlayerId, amHost, updateGame, leaveGame, closeRoom } = game
@@ -118,7 +117,7 @@ export function NightScreen({ game }: { game: GameHook }) {
     <div className="fixed inset-0 z-50 bg-black/70 flex items-end justify-center"
          onClick={() => setShowMenu(false)}>
       <div className="w-full max-w-sm rounded-t-[22px] p-6 flex flex-col gap-3"
-           style={{ background: '#1c1238', border: '1px solid rgba(201,168,76,.2)' }}
+           style={{ background: '#16121e', border: '1px solid rgba(255,255,255,.08)' }}
            onClick={e => e.stopPropagation()}>
         <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8', textAlign: 'center', letterSpacing: 3, textTransform: 'uppercase' }}>Options</p>
         <button className="btn-secondary py-3 text-sm" onClick={() => { setShowMenu(false); leaveGame() }}>← Leave Game</button>
@@ -134,14 +133,13 @@ export function NightScreen({ game }: { game: GameHook }) {
     const myFinalInfo  = nightInfoMap[myPlayerId]
 
     return (
-      <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: BG_NIGHT }}>
-        {/* Blue moonlit glow from top */}
-        <div className="absolute inset-0 pointer-events-none" style={{
-          background: 'radial-gradient(ellipse 80% 50% at 50% 0%, rgba(46,80,180,.18), transparent 65%)',
-        }} />
+      <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <div className="pt-3">
+          <SignalTopBar game="BOTC" phase={`Night ${nightNumber}`} right="Dawn" rightGold={false} />
+        </div>
 
         <button className="fixed top-[60px] right-4 z-40 w-10 h-10 rounded-full flex items-center justify-center"
-                style={{ background: 'rgba(14,16,40,.8)', border: '1px solid rgba(100,110,200,.25)' }}
+                style={{ background: 'rgba(12,11,16,.8)', border: '1px solid rgba(255,255,255,.1)' }}
                 onClick={() => setShowMenu(true)}>⚙️</button>
         {menuOverlay}
 
@@ -150,23 +148,22 @@ export function NightScreen({ game }: { game: GameHook }) {
           {/* Dawn header */}
           <div className="text-center">
             <div style={{ fontSize: 44 }}>🌅</div>
-            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 22, color: '#e8d5b0', letterSpacing: 2, marginTop: 4 }}>
+            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 22, color: '#f0dca0', letterSpacing: 2, marginTop: 4 }}>
               Dawn is Breaking…
             </p>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', marginTop: 2 }}>☽ · · · · ·</p>
           </div>
 
           {/* Deaths */}
           {killedPlayers.length > 0 ? (
-            <div className="w-full rounded-[14px] p-4 text-center" style={{ background: 'rgba(100,14,14,.18)', border: '1px solid rgba(239,68,68,.22)' }}>
+            <div className="w-full rounded-[14px] p-4 text-center" style={{ background: 'rgba(100,14,14,.15)', border: '1px solid rgba(239,68,68,.18)' }}>
               <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 12, color: '#f87171', letterSpacing: 2, marginBottom: 8 }}>FOUND DEAD AT DAWN</p>
               {killedPlayers.map(p => (
                 <div key={p.id} style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 17, color: '#f0dca0' }}>💀 {p.name}</div>
               ))}
             </div>
           ) : (
-            <div className="w-full rounded-[14px] p-4 text-center" style={{ background: 'rgba(14,16,40,.6)', border: '1px solid rgba(46,125,212,.2)' }}>
-              <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#9fc3ee' }}>No one died in the night</p>
+            <div className="w-full rounded-[14px] p-4 text-center" style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)' }}>
+              <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#8878a8' }}>No one died in the night</p>
             </div>
           )}
 
@@ -240,45 +237,31 @@ export function NightScreen({ game }: { game: GameHook }) {
   const showSleepScreen = !myEvilInfo && !hasMyChoice && !showPassiveInfo
 
   return (
-    <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: BG_NIGHT }}>
-      {/* Blue moonlit glow from top */}
-      <div className="absolute inset-0 pointer-events-none" style={{
-        background: 'radial-gradient(ellipse 80% 50% at 50% 0%, rgba(46,80,180,.18), transparent 65%)',
-      }} />
+    <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <div className="pt-3">
+        <SignalTopBar game="BOTC" phase={`Night ${nightNumber}`} right={hasMyChoice && !hasSubmitted ? 'Your action' : 'Waiting'} rightGold={hasMyChoice && !hasSubmitted} />
+      </div>
 
       <button className="fixed top-[60px] right-4 z-40 w-10 h-10 rounded-full flex items-center justify-center"
-              style={{ background: 'rgba(14,16,40,.8)', border: '1px solid rgba(100,110,200,.25)' }}
+              style={{ background: 'rgba(12,11,16,.8)', border: '1px solid rgba(255,255,255,.1)' }}
               onClick={() => setShowMenu(true)}>⚙️</button>
       {menuOverlay}
 
-      {/* Timer circle — top center */}
+      {/* Hero timer */}
       {timeLeft !== null && (
-        <div className="absolute left-1/2 -translate-x-1/2 z-30 flex flex-col items-center"
-             style={{ top: 80 }}>
-          <div className="flex flex-col items-center justify-center"
-               style={{
-                 width: 94, height: 94, borderRadius: '50%',
-                 border: `2px solid ${timeLeft <= 5 ? 'rgba(239,68,68,.7)' : 'rgba(201,168,76,.35)'}`,
-                 background: 'rgba(14,16,40,.6)',
-                 boxShadow: timeLeft <= 5 ? '0 0 24px rgba(239,68,68,.35)' : '0 0 24px rgba(100,110,200,.2)',
-               }}>
-            <span className={`tabular-nums animate-timer-pulse`}
-                  style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 38, color: timeLeft <= 5 ? '#ef4444' : '#e2c97e', lineHeight: 1 }}>
-              {timeLeft}
-            </span>
-            <span style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 1, color: '#8878a8' }}>seconds</span>
+        <div className="flex flex-col items-center pt-8 pb-4 flex-shrink-0">
+          <div style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 96, color: timeLeft <= 5 ? '#ef4444' : '#f0dca0', lineHeight: 1 }} className={timeLeft <= 5 ? 'animate-timer-pulse' : ''}>
+            {timeLeft}
           </div>
+          <div style={{ fontFamily: 'Georgia,serif', fontSize: 10, letterSpacing: 4, color: '#8878a8', marginTop: 6 }}>SECONDS</div>
         </div>
       )}
 
-      <div className={`flex-1 flex flex-col items-center gap-5 px-[18px] w-full z-10 overflow-y-auto ${timeLeft !== null ? 'pt-[196px]' : 'pt-6'} ${amHost ? 'pb-52' : 'pb-28'}`}>
+      <div className={`flex-1 flex flex-col items-center gap-5 px-[18px] w-full z-10 overflow-y-auto pt-4 ${amHost ? 'pb-52' : 'pb-28'}`}>
         {/* Night header */}
         <div className="text-center">
-          <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 28, letterSpacing: 3, color: '#e8d5b0' }}>
+          <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 28, letterSpacing: 3, color: '#f0dca0' }}>
             NIGHT {nightNumber}
-          </p>
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, letterSpacing: 2, color: 'rgba(136,120,168,.7)', marginTop: 4 }}>
-            ☽ · · · · ·
           </p>
           {timeLeft === null && (
             <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.5)', marginTop: 4 }}>
@@ -338,7 +321,7 @@ export function NightScreen({ game }: { game: GameHook }) {
       {amHost && (
         <div className="fixed bottom-6 left-4 right-4 flex flex-col gap-2 z-20 max-w-sm mx-auto">
           <div className="rounded-[14px] p-3 text-center"
-               style={{ background: 'rgba(14,16,40,.85)', border: '1px solid rgba(100,110,200,.2)' }}>
+               style={{ background: 'rgba(12,11,16,.95)', border: '1px solid rgba(255,255,255,.06)' }}>
             <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8' }}>
               {nightActors.length === 0
                 ? 'No active choices this night'
