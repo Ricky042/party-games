@@ -247,75 +247,68 @@ export function NightScreen({ game }: { game: GameHook }) {
               onClick={() => setShowMenu(true)}>⚙️</button>
       {menuOverlay}
 
-      {/* Hero timer */}
-      {timeLeft !== null && (
-        <div className="flex flex-col items-center pt-8 pb-4 flex-shrink-0">
-          <div style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 96, color: timeLeft <= 5 ? '#ef4444' : '#f0dca0', lineHeight: 1 }} className={timeLeft <= 5 ? 'animate-timer-pulse' : ''}>
+      {/* Hero: timer centered OR sleep centered */}
+      {timeLeft !== null ? (
+        <div className="flex-1 flex flex-col items-center justify-center">
+          <div className={timeLeft <= 5 ? 'animate-timer-pulse' : ''} style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 96, color: timeLeft <= 5 ? '#ef4444' : '#f0dca0', lineHeight: 1 }}>
             {timeLeft}
           </div>
           <div style={{ fontFamily: 'Georgia,serif', fontSize: 10, letterSpacing: 4, color: '#8878a8', marginTop: 6 }}>SECONDS</div>
         </div>
-      )}
+      ) : showSleepScreen ? (
+        <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center px-[18px]">
+          <div className="text-6xl animate-pulse">💤</div>
+          <div>
+            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 20, color: '#e2c97e' }}>Sleep…</p>
+            <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8', marginTop: 6 }}>Close your eyes and wait quietly.</p>
+            <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.5)', marginTop: 4 }}>Ability results (if any) reveal at dawn.</p>
+          </div>
+          <RolePanelButton myPlayer={myPlayer} nightLog={gameState.nightLog?.[myPlayerId] ?? []} />
+        </div>
+      ) : null}
 
-      <div className={`flex-1 flex flex-col items-center gap-5 px-[18px] w-full z-10 overflow-y-auto pt-4 ${amHost ? 'pb-52' : 'pb-28'}`}>
-        {/* Night header */}
-        <div className="text-center">
-          <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 28, letterSpacing: 3, color: '#f0dca0' }}>
-            NIGHT {nightNumber}
-          </p>
+      {/* Night actions — flex:1 when no timer, capped scroll when timer shown */}
+      {!showSleepScreen && (
+        <div className={`flex flex-col items-center gap-5 px-[18px] w-full z-10 overflow-y-auto ${timeLeft !== null ? 'flex-shrink-0 max-h-[55vh]' : 'flex-1 pt-4'} ${amHost ? 'pb-52' : 'pb-28'}`}>
           {timeLeft === null && (
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.5)', marginTop: 4 }}>
-              Act simultaneously — the timer decides.
-            </p>
+            <div className="text-center">
+              <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 28, letterSpacing: 3, color: '#f0dca0' }}>
+                NIGHT {nightNumber}
+              </p>
+              <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.5)', marginTop: 4 }}>
+                Act simultaneously — the timer decides.
+              </p>
+            </div>
+          )}
+
+          {myEvilInfo && (
+            <NightAction role={myPlayer.displayRole} info={myEvilInfo} players={[]} timeLeft={timeLeft} />
+          )}
+          {myInfo && hasMyChoice && !hasSubmitted && (
+            <NightAction
+              role={myPlayer.displayRole}
+              info={myInfo}
+              players={allPlayersForChoice}
+              timeLeft={timeLeft}
+              submitted={false}
+              onSubmitOne={(id) => handleSubmitChoice(id)}
+              onSubmitTwo={(id1, id2) => handleSubmitChoice(id1, id2)}
+            />
+          )}
+          {myInfo && hasMyChoice && hasSubmitted && (
+            <NightAction
+              role={myPlayer.displayRole}
+              info={myInfo}
+              players={allPlayersForChoice}
+              timeLeft={timeLeft}
+              submitted={true}
+            />
+          )}
+          {showPassiveInfo && (
+            <NightAction role={myPlayer.displayRole} info={myInfo!} players={[]} timeLeft={timeLeft} />
           )}
         </div>
-
-        {/* Evil reveal */}
-        {myEvilInfo && (
-          <NightAction role={myPlayer.displayRole} info={myEvilInfo} players={[]} timeLeft={timeLeft} />
-        )}
-
-        {/* Night action — not submitted */}
-        {myInfo && hasMyChoice && !hasSubmitted && (
-          <NightAction
-            role={myPlayer.displayRole}
-            info={myInfo}
-            players={allPlayersForChoice}
-            timeLeft={timeLeft}
-            submitted={false}
-            onSubmitOne={(id) => handleSubmitChoice(id)}
-            onSubmitTwo={(id1, id2) => handleSubmitChoice(id1, id2)}
-          />
-        )}
-
-        {/* Night action — submitted */}
-        {myInfo && hasMyChoice && hasSubmitted && (
-          <NightAction
-            role={myPlayer.displayRole}
-            info={myInfo}
-            players={allPlayersForChoice}
-            timeLeft={timeLeft}
-            submitted={true}
-          />
-        )}
-
-        {showPassiveInfo && (
-          <NightAction role={myPlayer.displayRole} info={myInfo!} players={[]} timeLeft={timeLeft} />
-        )}
-
-        {/* Sleep screen */}
-        {showSleepScreen && (
-          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center">
-            <div className="text-6xl animate-pulse">💤</div>
-            <div>
-              <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 20, color: '#e2c97e' }}>Sleep…</p>
-              <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8', marginTop: 6 }}>Close your eyes and wait quietly.</p>
-              <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.5)', marginTop: 4 }}>Ability results (if any) reveal at dawn.</p>
-            </div>
-            <RolePanelButton myPlayer={myPlayer} nightLog={gameState.nightLog?.[myPlayerId] ?? []} />
-          </div>
-        )}
-      </div>
+      )}
 
       {/* Host controls */}
       {amHost && (

@@ -293,71 +293,56 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
           )}
         </div>
 
-        <div className="flex-1 flex flex-col z-10 overflow-y-auto">
-          <div className="flex flex-col gap-3 px-[18px] pb-5 pt-2" style={{ minHeight: '100%' }}>
-
-            {/* My coasters panel */}
-            <div className="rounded-[18px] p-[14px]" style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)' }}>
-              <div className="flex items-center justify-between mb-3">
-                <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8' }}>YOUR COASTERS</span>
-                <div className="flex items-center gap-[5px]">
-                  <TokenDots count={me.tokens} />
-                  <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8', marginLeft: 3 }}>{me.tokens} / 2</span>
-                </div>
-              </div>
-              <div className="flex items-start gap-[14px]">
-                {/* Hand */}
-                <div className="flex-1">
-                  <div style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 1, color: '#8878a8', marginBottom: 7, textTransform: 'uppercase' }}>Hand</div>
-                  <div className="flex gap-2">
-                    {me.hand.length === 0
-                      ? <span style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.4)', padding: '4px 0' }}>empty</span>
-                      : me.hand.map((c, i) => <CoasterVisible key={i} type={c} size={44} />)
-                    }
-                  </div>
-                </div>
-                <div style={{ width: 1, background: 'rgba(136,120,168,.2)', alignSelf: 'stretch', margin: '0 4px' }} />
-                {/* Stack */}
-                <div className="flex-1">
-                  <div style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 1, color: '#8878a8', marginBottom: 7, textTransform: 'uppercase' }}>Stack ({me.stack.length})</div>
-                  <div className="flex">
-                    {me.stack.length === 0
-                      ? <span style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.4)', padding: '4px 0' }}>none placed</span>
-                      : me.stack.map((_, i) => (
-                        <div key={i} style={{ marginLeft: i === 0 ? 0 : -10, zIndex: i, position: 'relative' }}>
-                          <CoasterHidden size={44} />
-                        </div>
-                      ))
-                    }
-                  </div>
-                </div>
-              </div>
+        {/* My HAND/STACK — flex:1 centered hero */}
+        <div className="flex-1 flex items-center justify-center gap-7 px-7">
+          <div className="flex flex-col items-center gap-[10px]">
+            <span style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#8878a8' }}>HAND</span>
+            <div className="flex gap-[10px]">
+              {me.hand.length === 0
+                ? <span style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.4)' }}>empty</span>
+                : me.hand.map((c, i) => <CoasterVisible key={i} type={c} size={52} />)
+              }
             </div>
-
-            {/* Other players */}
-            <div>
-              <div style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', marginBottom: 7 }}>OTHER PLAYERS</div>
-              <div className="flex flex-col gap-1.5">
-                {othersOrdered.map(id => {
-                  const p = players[id]
-                  const isActive = currentTurnId === id
-                  return (
-                    <div key={id} className="flex items-center gap-[10px] px-3" style={{
-                      height: 44, borderRadius: 8,
-                      borderLeft: isActive ? '4px solid #c9a84c' : `3px solid ${p.color}`,
-                      background: isActive ? 'rgba(201,168,76,.08)' : 'rgba(255,255,255,.025)',
-                    }}>
-                      <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: isActive ? '#f0dca0' : '#e8d5b0', flex: 1 }}>{p.name}</span>
-                      <span style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#8878a8' }}>{p.stack.length} placed</span>
-                      <HiddenStack count={p.stack.length} />
-                    </div>
-                  )
-                })}
-              </div>
+          </div>
+          <div style={{ width: 1, height: 60, background: 'rgba(136,120,168,.18)', flexShrink: 0 }} />
+          <div className="flex flex-col items-center gap-[10px]">
+            <span style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#8878a8' }}>STACK ({me.stack.length})</span>
+            <div className="flex">
+              {me.stack.length === 0
+                ? <span style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.4)' }}>none</span>
+                : me.stack.map((_, i) => (
+                  <div key={i} style={{ marginLeft: i === 0 ? 0 : -10, zIndex: i, position: 'relative' }}>
+                    <CoasterHidden size={52} />
+                  </div>
+                ))
+              }
             </div>
-
           </div>
         </div>
+
+        {/* Other players — compact rows */}
+        {othersOrdered.length > 0 && (
+          <div className="flex-shrink-0 px-[18px] pb-2">
+            <div style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', marginBottom: 7 }}>OTHER PLAYERS</div>
+            <div className="flex flex-col gap-1.5">
+              {othersOrdered.map(id => {
+                const p = players[id]
+                const isActive = currentTurnId === id
+                return (
+                  <div key={id} className="flex items-center gap-[10px] px-3" style={{
+                    height: 44, borderRadius: 8,
+                    borderLeft: isActive ? '4px solid #c9a84c' : `3px solid ${p.color}`,
+                    background: isActive ? 'rgba(201,168,76,.08)' : 'rgba(255,255,255,.025)',
+                  }}>
+                    <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: isActive ? '#f0dca0' : '#e8d5b0', flex: 1 }}>{p.name}</span>
+                    <span style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#8878a8' }}>{p.stack.length} placed</span>
+                    <HiddenStack count={p.stack.length} />
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Bottom action bar */}
         <div className="flex-shrink-0 z-10 px-[18px] pt-2" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)', background: 'linear-gradient(to top, rgba(12,11,16,.97) 60%, transparent)' }}>

@@ -154,8 +154,21 @@ export function DayScreen({ game }: { game: GameHook }) {
         <SignalTopBar game="BOTC" phase={`Day ${gameState.dayNumber}`} right={activeNomination ? 'Voting' : 'Discussion'} rightGold={!!activeNomination} />
       </div>
 
-      <div className="flex-1 flex flex-col z-10 overflow-y-auto">
-      <div className="my-auto flex flex-col gap-4 px-[18px] py-3 pb-32 w-full">
+      {/* Hero discussion timer — dominates when active, hidden during voting */}
+      {timeLeft !== null && !activeNomination && (
+        <div className="flex-1 flex flex-col items-center justify-center">
+          <p className="animate-timer-pulse tabular-nums"
+             style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 80, letterSpacing: 2, color: timeLeft <= 60 ? '#ef4444' : '#f0dca0', lineHeight: 1 }}>
+            {formatTime(timeLeft)}
+          </p>
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 4, color: '#8878a8', marginTop: 6, textTransform: 'uppercase' }}>
+            Discussion
+          </p>
+        </div>
+      )}
+
+      <div className={`flex flex-col z-10 overflow-y-auto ${timeLeft !== null && !activeNomination ? 'flex-shrink-0 max-h-[60vh]' : 'flex-1'}`}>
+      <div className="flex flex-col gap-4 px-[18px] py-3 pb-32 w-full">
         {/* Role panel */}
         <div className="flex justify-end">
           <RolePanelButton myPlayer={myPlayer} nightLog={myNightLog} />
@@ -197,19 +210,9 @@ export function DayScreen({ game }: { game: GameHook }) {
           </div>
         )}
 
-        {/* Discussion timer */}
-        <div className="text-center">
-          {timeLeft !== null ? (
-            <>
-              <p className="animate-timer-pulse tabular-nums"
-                 style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 44, letterSpacing: 4, color: timeLeft <= 60 ? '#ef4444' : '#f0dca0' }}>
-                {formatTime(timeLeft)}
-              </p>
-              <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>
-                Discussion Time
-              </p>
-            </>
-          ) : amHost ? (
+        {/* Timer controls — only when no active timer */}
+        {timeLeft === null && (
+          amHost ? (
             <div className="rounded-[14px] p-4" style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)' }}>
               <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8', marginBottom: 8 }}>Start a timer?</p>
               <div className="flex gap-2 justify-center">
@@ -220,8 +223,8 @@ export function DayScreen({ game }: { game: GameHook }) {
             </div>
           ) : (
             <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>⏳ Discussion phase</p>
-          )}
-        </div>
+          )
+        )}
 
         {/* Alive players */}
         <div>
