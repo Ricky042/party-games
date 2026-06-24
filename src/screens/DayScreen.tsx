@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { addNomination, castVote, resolveVote, endDay, slayerShoot } from '../utils/gameLogic'
-import { ROLES } from '../data/roles'
 import { votesNeeded } from '../data/setup'
 import { GameState, Nomination } from '../types/game'
 import { RolePanelButton } from '../components/RolePanel'
@@ -158,16 +157,8 @@ export function DayScreen({ game }: { game: GameHook }) {
             <div>
               <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#f0dca0' }}>
                 {gameState.killedLastNightIds.map(id => gameState.players[id]?.name).join(', ')}
-                {gameState.killedLastNightIds.length === 1 ? ' died last night' : ' died last night'}
+                {' died last night'}
               </p>
-              {gameState.killedLastNightIds.map(id => {
-                const p = gameState.players[id]
-                return p ? (
-                  <p key={id} style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', fontStyle: 'italic' }}>
-                    {p.name} was… <span style={{ color: '#e2c97e', fontStyle: 'normal' }}>The {ROLES[p.role].name}</span>
-                  </p>
-                ) : null
-              })}
             </div>
           </div>
         ) : (
