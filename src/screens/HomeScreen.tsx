@@ -215,9 +215,9 @@ export function HomeScreen({ game }: { game: GameHook }) {
   // ── Sub-views (create / join / solo) ────────────────────────────────────────
   if (view !== 'home') {
     return (
-      <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: BG_BOTC }}>
+      <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: BG_BOTC, paddingTop: 'env(safe-area-inset-top)' }}>
         <div className="starfield absolute inset-0 pointer-events-none" />
-        <div className="flex-1 flex flex-col z-10 px-[18px] pt-2 pb-6 gap-5 overflow-y-auto">
+        <div className="flex-1 flex flex-col z-10 px-[18px] pt-4 pb-6 gap-5 overflow-y-auto">
           <button
             className="self-start touch-manipulation"
             style={{ color: 'rgba(201,168,76,.8)', fontFamily: 'Georgia, serif', fontSize: 18 }}

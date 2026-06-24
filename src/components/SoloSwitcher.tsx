@@ -7,8 +7,8 @@ export function SoloSwitcher({ game }: { game: GameHook }) {
   if (!gameState || soloPlayerIds.length === 0) return null
 
   return (
-    <div className="fixed top-0 left-0 right-0 z-50 bg-night-bg/95 border-b border-gold/30 px-3 py-2 flex items-center gap-2"
-         style={{ backdropFilter: 'blur(8px)' }}>
+    <div className="fixed top-0 left-0 right-0 z-50 bg-night-bg/95 border-b border-gold/30 px-3 flex items-center gap-2"
+         style={{ backdropFilter: 'blur(8px)', paddingTop: 'calc(env(safe-area-inset-top) + 8px)', paddingBottom: 8 }}>
       <span className="text-gold/50 text-xs whitespace-nowrap shrink-0">🧪 Testing:</span>
       <div className="flex gap-1.5 overflow-x-auto flex-1 pb-0.5">
         {soloPlayerIds.map(id => {

@@ -17,7 +17,7 @@ export default function App() {
   const game = useGame()
   const { gameState, faGameState, skullGameState, loading, error, roomClosed, setRoomClosed, isSoloMode } = game
 
-  const soloOffset = isSoloMode && gameState ? { paddingTop: '44px' } : {}
+  const soloOffset = isSoloMode && gameState ? { paddingTop: 'calc(44px + env(safe-area-inset-top))' } : {}
 
   if (loading) {
     return (
