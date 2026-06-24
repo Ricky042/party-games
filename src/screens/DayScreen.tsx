@@ -128,14 +128,6 @@ export function DayScreen({ game }: { game: GameHook }) {
     <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
       {showRoles && <RoleListModal onClose={() => setShowRoles(false)} />}
 
-      {/* Left: roles, Right: menu */}
-      <button className="fixed top-[60px] left-4 z-40 w-10 h-10 rounded-full flex items-center justify-center"
-              style={{ background: 'rgba(12,11,16,.8)', border: '1px solid rgba(255,255,255,.1)' }}
-              onClick={() => setShowRoles(true)}>📖</button>
-      <button className="fixed top-[60px] right-4 z-40 w-10 h-10 rounded-full flex items-center justify-center"
-              style={{ background: 'rgba(12,11,16,.8)', border: '1px solid rgba(255,255,255,.1)' }}
-              onClick={() => setShowMenu(true)}>⚙️</button>
-
       {showMenu && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-end justify-center"
              onClick={() => setShowMenu(false)}>
@@ -150,8 +142,14 @@ export function DayScreen({ game }: { game: GameHook }) {
         </div>
       )}
 
-      <div className="pt-3">
-        <SignalTopBar game="BOTC" phase={`Day ${gameState.dayNumber}`} right={activeNomination ? 'Voting' : 'Discussion'} rightGold={!!activeNomination} />
+      <div className="flex-shrink-0">
+        <div className="pt-3">
+          <SignalTopBar game="BOTC" phase={`Day ${gameState.dayNumber}`} right={activeNomination ? 'Voting' : 'Discussion'} rightGold={!!activeNomination} />
+        </div>
+        <div className="flex justify-between px-5 py-1" style={{ borderBottom: '1px solid rgba(255,255,255,.04)' }}>
+          <button onClick={() => setShowRoles(true)} style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#8878a8', display: 'flex', alignItems: 'center', gap: 4 }}>📖 Roles</button>
+          <button onClick={() => setShowMenu(true)} style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#8878a8', display: 'flex', alignItems: 'center', gap: 4 }}>⚙️ Options</button>
+        </div>
       </div>
 
       {/* Hero discussion timer — dominates when active, hidden during voting */}

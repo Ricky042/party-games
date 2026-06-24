@@ -254,19 +254,21 @@ function NightInfoDisplay({ info, players, selected1, selected2, onSelectOne, on
         </div>
       )
 
-    case 'chooseTarget':
+    case 'chooseTarget': {
+      const useGrid = players.length > 5
       return (
-        <div className="w-full flex flex-col gap-3">
+        <div className="w-full flex flex-col gap-2">
           <p className="text-parchment/80 text-sm text-center">{info.prompt}</p>
-          <div className="flex flex-col gap-2">
+          <div className={useGrid ? 'grid grid-cols-2 gap-1.5' : 'flex flex-col gap-1.5'}>
             {players.map(p => (
               <button
                 key={p.id}
-                className={`w-full py-3 px-4 rounded-xl border text-left transition-all touch-manipulation
+                className={`px-3 rounded-xl border text-left transition-all touch-manipulation
                   ${selected1 === p.id
                     ? 'bg-gold/20 border-gold text-gold'
                     : 'bg-night-card border-night-border text-parchment active:bg-night-surface'
                   }`}
+                style={{ minHeight: 44, fontSize: 14, fontFamily: '"Cinzel",Georgia,serif', display: 'flex', alignItems: 'center' }}
                 onClick={() => onSelectOne(p.id)}
               >
                 {p.name}
@@ -275,39 +277,43 @@ function NightInfoDisplay({ info, players, selected1, selected2, onSelectOne, on
           </div>
         </div>
       )
+    }
 
-    case 'chooseTwoTargets':
+    case 'chooseTwoTargets': {
+      const useGrid = players.length > 5
       return (
-        <div className="w-full flex flex-col gap-3">
+        <div className="w-full flex flex-col gap-2">
           <p className="text-parchment/80 text-sm text-center">{info.prompt}</p>
           <p className="text-muted text-xs text-center">
             {!selected1 && !selected2 ? 'Tap to select first player' :
              selected1 && !selected2 ? 'Now tap to select second player' :
              `${players.find(p => p.id === selected1)?.name} & ${players.find(p => p.id === selected2)?.name}`}
           </p>
-          <div className="flex flex-col gap-2">
+          <div className={useGrid ? 'grid grid-cols-2 gap-1.5' : 'flex flex-col gap-1.5'}>
             {players.map(p => {
               const isS1 = selected1 === p.id
               const isS2 = selected2 === p.id
               return (
                 <button
                   key={p.id}
-                  className={`w-full py-3 px-4 rounded-xl border text-left transition-all touch-manipulation
+                  className={`px-3 rounded-xl border text-left transition-all touch-manipulation
                     ${isS1 || isS2
                       ? 'bg-gold/20 border-gold text-gold'
                       : 'bg-night-card border-night-border text-parchment active:bg-night-surface'
                     }`}
+                  style={{ minHeight: 44, fontSize: 14, fontFamily: '"Cinzel",Georgia,serif', display: 'flex', alignItems: 'center', gap: 6 }}
                   onClick={() => onSelectForTwo(p.id)}
                 >
                   {p.name}
-                  {isS1 && <span className="ml-2 text-xs">(1st)</span>}
-                  {isS2 && <span className="ml-2 text-xs">(2nd)</span>}
+                  {isS1 && <span style={{ fontSize: 10, color: '#c9a84c' }}>1st</span>}
+                  {isS2 && <span style={{ fontSize: 10, color: '#c9a84c' }}>2nd</span>}
                 </button>
               )
             })}
           </div>
         </div>
       )
+    }
 
     default:
       return null

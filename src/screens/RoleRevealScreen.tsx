@@ -74,13 +74,10 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
     >
       <div className="w-full pt-3 z-10">
         <SignalTopBar game="BOTC" phase="Role Reveal" right={confirmed ? 'Ready' : undefined} rightGold={confirmed} />
+        <div className="flex justify-end px-5 py-1">
+          <button onClick={() => setShowMenu(true)} style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#8878a8', display: 'flex', alignItems: 'center', gap: 4 }}>⚙️ Options</button>
+        </div>
       </div>
-
-      <button
-        className="fixed top-[60px] right-4 z-40 w-10 h-10 rounded-full flex items-center justify-center"
-        style={{ background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.08)' }}
-        onClick={() => setShowMenu(true)}
-      >⚙️</button>
 
       {showMenu && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-end justify-center" onClick={() => setShowMenu(false)}>
@@ -100,7 +97,7 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
       </p>
 
       {/* Role card */}
-      <div className="z-10 mt-5 mx-[18px] relative" style={{ width: 238, perspective: '1000px' }}>
+      <div className="z-10 mt-3 px-[18px] w-full relative" style={{ perspective: '1000px' }}>
         <div
           className="relative cursor-pointer select-none"
           style={{
@@ -130,7 +127,7 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
           <div
             className="relative w-full flex flex-col items-center justify-center gap-3 p-5 text-center"
             style={{
-              minHeight: 320,
+              minHeight: 380,
               backfaceVisibility: 'hidden',
               transform: 'rotateY(180deg)',
               borderRadius: 16,
@@ -151,17 +148,17 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
 
             {/* Token circle */}
             <div className="flex items-center justify-center" style={{
-              width: 78, height: 78, borderRadius: '50%',
+              width: 96, height: 96, borderRadius: '50%',
               background: 'radial-gradient(#2a0a0a, #140404)',
               border: `2px solid ${tokenBorderColor}`,
               boxShadow: tokenGlow,
-              fontSize: 38,
+              fontSize: 46,
             }}>
               {roleEmoji}
             </div>
 
             <div>
-              <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 26, letterSpacing: 2, color: '#f0dca0' }}>
+              <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 30, letterSpacing: 2, color: '#f0dca0' }}>
                 {role.name}
               </p>
               <div className="mx-auto mt-2" style={{ width: 60, height: 1, background: 'rgba(201,168,76,.35)' }} />

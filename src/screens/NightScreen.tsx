@@ -138,10 +138,10 @@ export function NightScreen({ game }: { game: GameHook }) {
           <SignalTopBar game="BOTC" phase={`Night ${nightNumber}`} right="Dawn" rightGold={false} />
         </div>
 
-        <button className="fixed top-[60px] right-4 z-40 w-10 h-10 rounded-full flex items-center justify-center"
-                style={{ background: 'rgba(12,11,16,.8)', border: '1px solid rgba(255,255,255,.1)' }}
-                onClick={() => setShowMenu(true)}>⚙️</button>
         {menuOverlay}
+        <div className="flex justify-end px-5 py-1 flex-shrink-0">
+          <button onClick={() => setShowMenu(true)} style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#8878a8', display: 'flex', alignItems: 'center', gap: 4 }}>⚙️ Options</button>
+        </div>
 
         <div className="flex-1 flex flex-col z-10 w-full overflow-y-auto">
         <div className="my-auto flex flex-col items-center gap-5 px-[18px] py-5 w-full">
@@ -242,10 +242,10 @@ export function NightScreen({ game }: { game: GameHook }) {
         <SignalTopBar game="BOTC" phase={`Night ${nightNumber}`} right={hasMyChoice && !hasSubmitted ? 'Your action' : 'Waiting'} rightGold={hasMyChoice && !hasSubmitted} />
       </div>
 
-      <button className="fixed top-[60px] right-4 z-40 w-10 h-10 rounded-full flex items-center justify-center"
-              style={{ background: 'rgba(12,11,16,.8)', border: '1px solid rgba(255,255,255,.1)' }}
-              onClick={() => setShowMenu(true)}>⚙️</button>
       {menuOverlay}
+      <div className="flex justify-end px-5 py-1 flex-shrink-0">
+        <button onClick={() => setShowMenu(true)} style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#8878a8', display: 'flex', alignItems: 'center', gap: 4 }}>⚙️ Options</button>
+      </div>
 
       {/* Hero: timer centered OR sleep centered */}
       {timeLeft !== null ? (
@@ -269,7 +269,7 @@ export function NightScreen({ game }: { game: GameHook }) {
 
       {/* Night actions — flex:1 when no timer, capped scroll when timer shown */}
       {!showSleepScreen && (
-        <div className={`flex flex-col items-center gap-5 px-[18px] w-full z-10 overflow-y-auto ${timeLeft !== null ? 'flex-shrink-0 max-h-[55vh]' : 'flex-1 pt-4'} ${amHost ? 'pb-52' : 'pb-28'}`}>
+        <div className={`flex flex-col items-center gap-5 px-[18px] w-full z-10 overflow-y-auto ${timeLeft !== null ? 'flex-shrink-0 max-h-[55vh]' : 'flex-1 pt-4'} ${amHost && gameState.phase !== 'firstNight' ? 'pb-52' : 'pb-28'}`}>
           {timeLeft === null && (
             <div className="text-center">
               <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 28, letterSpacing: 3, color: '#f0dca0' }}>
@@ -310,8 +310,8 @@ export function NightScreen({ game }: { game: GameHook }) {
         </div>
       )}
 
-      {/* Host controls */}
-      {amHost && (
+      {/* Host controls — hidden on first night so players can't see action counts or skip */}
+      {amHost && gameState.phase !== 'firstNight' && (
         <div className="fixed bottom-6 left-4 right-4 flex flex-col gap-2 z-20 max-w-sm mx-auto">
           <div className="rounded-[14px] p-3 text-center"
                style={{ background: 'rgba(12,11,16,.95)', border: '1px solid rgba(255,255,255,.06)' }}>
