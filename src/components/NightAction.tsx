@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { NightInfoPayload, Player, RoleId } from '../types/game'
 import { ROLES } from '../data/roles'
+import { PLAYER_COLORS } from './shared'
 
 interface Props {
   role: RoleId
@@ -255,58 +256,67 @@ function NightInfoDisplay({ info, players, selected1, selected2, onSelectOne, on
       )
 
     case 'chooseTarget': {
-      const useGrid = players.length > 5
       return (
         <div className="w-full flex flex-col gap-2">
-          <p className="text-parchment/80 text-sm text-center">{info.prompt}</p>
-          <div className={useGrid ? 'grid grid-cols-2 gap-1.5' : 'flex flex-col gap-1.5'}>
-            {players.map(p => (
-              <button
-                key={p.id}
-                className={`px-3 rounded-xl border text-left transition-all touch-manipulation
-                  ${selected1 === p.id
-                    ? 'bg-gold/20 border-gold text-gold'
-                    : 'bg-night-card border-night-border text-parchment active:bg-night-surface'
-                  }`}
-                style={{ minHeight: 44, fontSize: 14, fontFamily: '"Cinzel",Georgia,serif', display: 'flex', alignItems: 'center' }}
-                onClick={() => onSelectOne(p.id)}
-              >
-                {p.name}
-              </button>
-            ))}
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>{info.prompt}</p>
+          <div className="flex flex-wrap gap-[5px]">
+            {players.map(p => {
+              const color = PLAYER_COLORS[p.seatIndex % PLAYER_COLORS.length]
+              const sel = selected1 === p.id
+              return (
+                <button
+                  key={p.id}
+                  className="touch-manipulation"
+                  style={{
+                    height: 34, padding: '0 12px', borderRadius: 8,
+                    borderLeft: `3px solid ${sel ? '#c9a84c' : color}`,
+                    background: sel ? 'rgba(201,168,76,.18)' : 'rgba(255,255,255,.03)',
+                    display: 'flex', alignItems: 'center',
+                    fontFamily: '"Cinzel", Georgia, serif', fontSize: 13,
+                    color: sel ? '#e2c97e' : '#e8d5b0',
+                  }}
+                  onClick={() => onSelectOne(p.id)}
+                >
+                  {p.name}
+                </button>
+              )
+            })}
           </div>
         </div>
       )
     }
 
     case 'chooseTwoTargets': {
-      const useGrid = players.length > 5
+      const hint = !selected1 && !selected2 ? 'Tap two players'
+        : selected1 && !selected2 ? `${players.find(p => p.id === selected1)?.name} — tap second`
+        : `${players.find(p => p.id === selected1)?.name} & ${players.find(p => p.id === selected2)?.name}`
       return (
         <div className="w-full flex flex-col gap-2">
-          <p className="text-parchment/80 text-sm text-center">{info.prompt}</p>
-          <p className="text-muted text-xs text-center">
-            {!selected1 && !selected2 ? 'Tap to select first player' :
-             selected1 && !selected2 ? 'Now tap to select second player' :
-             `${players.find(p => p.id === selected1)?.name} & ${players.find(p => p.id === selected2)?.name}`}
-          </p>
-          <div className={useGrid ? 'grid grid-cols-2 gap-1.5' : 'flex flex-col gap-1.5'}>
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>{info.prompt}</p>
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.7)', marginBottom: 2 }}>{hint}</p>
+          <div className="flex flex-wrap gap-[5px]">
             {players.map(p => {
+              const color = PLAYER_COLORS[p.seatIndex % PLAYER_COLORS.length]
               const isS1 = selected1 === p.id
               const isS2 = selected2 === p.id
+              const sel = isS1 || isS2
               return (
                 <button
                   key={p.id}
-                  className={`px-3 rounded-xl border text-left transition-all touch-manipulation
-                    ${isS1 || isS2
-                      ? 'bg-gold/20 border-gold text-gold'
-                      : 'bg-night-card border-night-border text-parchment active:bg-night-surface'
-                    }`}
-                  style={{ minHeight: 44, fontSize: 14, fontFamily: '"Cinzel",Georgia,serif', display: 'flex', alignItems: 'center', gap: 6 }}
+                  className="touch-manipulation"
+                  style={{
+                    height: 34, padding: '0 12px', borderRadius: 8,
+                    borderLeft: `3px solid ${sel ? '#c9a84c' : color}`,
+                    background: sel ? 'rgba(201,168,76,.18)' : 'rgba(255,255,255,.03)',
+                    display: 'flex', alignItems: 'center', gap: 6,
+                    fontFamily: '"Cinzel", Georgia, serif', fontSize: 13,
+                    color: sel ? '#e2c97e' : '#e8d5b0',
+                  }}
                   onClick={() => onSelectForTwo(p.id)}
                 >
                   {p.name}
-                  {isS1 && <span style={{ fontSize: 10, color: '#c9a84c' }}>1st</span>}
-                  {isS2 && <span style={{ fontSize: 10, color: '#c9a84c' }}>2nd</span>}
+                  {isS1 && <span style={{ fontSize: 9, color: '#c9a84c', letterSpacing: 1 }}>1ST</span>}
+                  {isS2 && <span style={{ fontSize: 9, color: '#c9a84c', letterSpacing: 1 }}>2ND</span>}
                 </button>
               )
             })}

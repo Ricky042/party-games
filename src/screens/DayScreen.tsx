@@ -12,7 +12,7 @@ type GameHook = ReturnType<typeof useGame>
 
 export function DayScreen({ game }: { game: GameHook }) {
   const { gameState, myPlayer, myPlayerId, amHost, updateGame, leaveGame, closeRoom } = game
-  const [view, setView]               = useState<'main' | 'nominate' | 'slayer'>('main')
+  const [view, setView]               = useState<'main' | 'slayer'>('main')
   const [selectedTarget, setSelected] = useState<string | null>(null)
   const [busy, setBusy]               = useState(false)
   const [timeLeft, setTimeLeft]       = useState<number | null>(null)
@@ -75,7 +75,7 @@ export function DayScreen({ game }: { game: GameHook }) {
     setBusy(true)
     const updates = addNomination(gameState, myPlayerId, selectedTarget)
     if (updates) await updateGame(updates as Partial<GameState>)
-    setView('main'); setSelected(null); setBusy(false)
+    setSelected(null); setBusy(false)
   }
 
   async function handleVote(nominationId: string, vote: boolean) {
@@ -210,13 +210,36 @@ export function DayScreen({ game }: { game: GameHook }) {
             Alive ({alivePlayers.length})
           </p>
           <div className="flex flex-col gap-1.5">
-            {alivePlayers.map(p => (
-              <div key={p.id} style={{ display: 'flex', alignItems: 'center', height: 40, padding: '0 12px', borderRadius: 8, borderLeft: `3px solid ${playerColor(p.id)}`, background: 'rgba(255,255,255,.025)' }}>
-                <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: '#e8d5b0', flex: 1 }}>
-                  {p.name}{p.id === myPlayerId && <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: '#8878a8' }}> (you)</span>}
-                </span>
-              </div>
-            ))}
+            {alivePlayers.map(p => {
+              const alreadyNominatedThisPlayer = Object.values(gameState.nominations).some(n => n.nominatedId === p.id)
+              const isMe = p.id === myPlayerId
+              const isSelectable = canNominate && !isMe && !alreadyNominatedThisPlayer && !activeNomination
+              const isSelected = selectedTarget === p.id
+              const rowStyle: React.CSSProperties = {
+                display: 'flex', alignItems: 'center', height: 40, padding: '0 12px',
+                borderRadius: 8, borderLeft: `3px solid ${isSelected ? '#c9a84c' : playerColor(p.id)}`,
+                background: isSelected ? 'rgba(201,168,76,.12)' : 'rgba(255,255,255,.025)',
+                width: '100%', textAlign: 'left',
+              }
+              const inner = (
+                <>
+                  <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: isSelected ? '#e2c97e' : '#e8d5b0', flex: 1 }}>
+                    {p.name}{isMe && <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: '#8878a8' }}> (you)</span>}
+                  </span>
+                  {alreadyNominatedThisPlayer && (
+                    <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: 'rgba(136,120,168,.45)' }}>nominated</span>
+                  )}
+                </>
+              )
+              return isSelectable ? (
+                <button key={p.id} className="touch-manipulation" style={rowStyle}
+                  onClick={() => setSelected(p.id === selectedTarget ? null : p.id)}>
+                  {inner}
+                </button>
+              ) : (
+                <div key={p.id} style={rowStyle}>{inner}</div>
+              )
+            })}
           </div>
         </div>
 
@@ -276,38 +299,6 @@ export function DayScreen({ game }: { game: GameHook }) {
           </div>
         ))}
 
-        {/* Nominate view */}
-        {view === 'nominate' && (
-          <div className="rounded-[16px] p-4 flex flex-col gap-3"
-               style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.07)' }}>
-            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 14, color: '#e8d5b0' }}>Nominate for execution:</p>
-            <div className="flex flex-col gap-2">
-              {alivePlayers.filter(p => {
-                if (p.id === myPlayerId) return false
-                return !Object.values(gameState.nominations).some(n => n.nominatedId === p.id)
-              }).map(p => (
-                <button
-                  key={p.id}
-                  className="py-3 px-4 rounded-[14px] border text-left touch-manipulation transition-all"
-                  style={{
-                    background: selectedTarget === p.id ? 'rgba(201,168,76,.2)' : 'rgba(12,11,16,.9)',
-                    border: `1px solid ${selectedTarget === p.id ? 'rgba(201,168,76,.6)' : 'rgba(136,120,168,.2)'}`,
-                    fontFamily: '"Cinzel", Georgia, serif', fontSize: 14,
-                    color: selectedTarget === p.id ? '#e2c97e' : '#e8d5b0',
-                  }}
-                  onClick={() => setSelected(p.id === selectedTarget ? null : p.id)}
-                >
-                  {p.name}
-                </button>
-              ))}
-            </div>
-            <div className="flex gap-2">
-              <button className="btn-secondary flex-1" onClick={() => { setView('main'); setSelected(null) }}>Cancel</button>
-              <button className="btn-danger flex-1" disabled={!selectedTarget || busy} onClick={handleNominate}>Nominate</button>
-            </div>
-          </div>
-        )}
-
         {/* Slayer view */}
         {view === 'slayer' && (
           <div className="rounded-[16px] p-4 flex flex-col gap-3"
@@ -350,13 +341,23 @@ export function DayScreen({ game }: { game: GameHook }) {
             </button>
           )}
           {canNominate && !activeNomination && (
-            <button
-              className="w-full py-3 rounded-[14px] font-bold touch-manipulation"
-              style={{ border: '1.5px solid rgba(201,168,76,.38)', color: '#e2c97e', fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, background: 'transparent' }}
-              onClick={() => setView('nominate')}
-            >
-              Nominate Player
-            </button>
+            selectedTarget ? (
+              <div className="flex gap-2">
+                <button className="btn-secondary py-3 px-5 flex-shrink-0 touch-manipulation" onClick={() => setSelected(null)}>Cancel</button>
+                <button
+                  className="flex-1 py-3 rounded-[14px] font-bold touch-manipulation"
+                  style={{ border: '1.5px solid rgba(201,168,76,.6)', color: '#e2c97e', fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, background: 'rgba(201,168,76,.1)' }}
+                  disabled={busy}
+                  onClick={handleNominate}
+                >
+                  {busy ? 'Nominating…' : `Nominate ${gameState.players[selectedTarget]?.name}`}
+                </button>
+              </div>
+            ) : (
+              <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 12, color: 'rgba(201,168,76,.45)', textAlign: 'center' }}>
+                Tap a player above to nominate
+              </p>
+            )
           )}
           {!myPlayer.alive && !myPlayer.ghostVoteUsed && !activeNomination && (
             <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(201,168,76,.7)', textAlign: 'center' }}>
