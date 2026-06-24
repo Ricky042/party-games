@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { storeName } from '../utils/roomCode'
-import { GoldCTA, BG_BOTC } from '../components/shared'
+import { GoldCTA, GhostCTA, BG_BOTC } from '../components/shared'
 import { IssuesPanel } from '../components/IssuesPanel'
 import bgBotc from '../assets/bg-botc.png'
 import bgFakeArtist from '../assets/bg-fakeartist.jpg'
@@ -10,11 +10,26 @@ import bgSkull from '../assets/bg-skull.jpg'
 type GameHook = ReturnType<typeof useGame>
 type GameType = 'botc' | 'fakeArtist' | 'skull'
 
+function GenreBadge({ label, color }: { label: string; color: string }) {
+  return (
+    <span
+      className="absolute top-3 right-3"
+      style={{
+        fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 2, textTransform: 'uppercase',
+        color, padding: '3px 8px', borderRadius: 6,
+        background: 'rgba(10,6,20,.55)', border: '1px solid rgba(255,255,255,.1)',
+      }}
+    >
+      {label}
+    </span>
+  )
+}
+
 function BOTCCard({ onClick }: { onClick: () => void }) {
   return (
     <button
       className="relative w-full overflow-hidden active:scale-[.98] transition-transform touch-manipulation"
-      style={{ height: 212, borderRadius: 22, boxShadow: '0 14px 34px rgba(0,0,0,.5)' }}
+      style={{ height: 200, borderRadius: 22, boxShadow: '0 14px 34px rgba(0,0,0,.5)' }}
       onClick={onClick}
     >
       <div className="absolute inset-0" style={{
@@ -25,13 +40,14 @@ function BOTCCard({ onClick }: { onClick: () => void }) {
       <div className="absolute inset-0" style={{
         background: 'linear-gradient(160deg, rgba(139,26,26,.15) 0%, rgba(10,6,20,.1) 42%, rgba(10,6,20,.75) 100%)',
       }} />
+      <GenreBadge label="Tabletop" color="#f0dca0" />
       <div className="absolute inset-0 flex items-end justify-between p-5">
         <div className="text-left">
           <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 21, color: '#f0dca0', letterSpacing: 0.5, lineHeight: 1.3 }}>
             Blood on the Clocktower
           </p>
           <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.8)', marginTop: 4 }}>
-            5–15 players · Trouble Brewing
+            5–15 players · Social deduction
           </p>
         </div>
         <div
@@ -52,7 +68,7 @@ function FACard({ onClick }: { onClick: () => void }) {
   return (
     <button
       className="relative w-full overflow-hidden active:scale-[.98] transition-transform touch-manipulation"
-      style={{ height: 172, borderRadius: 22, boxShadow: '0 14px 34px rgba(0,0,0,.5)' }}
+      style={{ height: 148, borderRadius: 22, boxShadow: '0 14px 34px rgba(0,0,0,.5)' }}
       onClick={onClick}
     >
       <div className="absolute inset-0" style={{
@@ -63,13 +79,14 @@ function FACard({ onClick }: { onClick: () => void }) {
       <div className="absolute inset-0" style={{
         background: 'linear-gradient(160deg, rgba(46,125,212,.15) 0%, rgba(10,6,20,.1) 44%, rgba(10,6,20,.75) 100%)',
       }} />
+      <GenreBadge label="Drawing" color="#9fc3ee" />
       <div className="absolute inset-0 flex items-end justify-between p-5">
         <div className="text-left">
           <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 18, color: '#dce9fb', letterSpacing: 0.5, lineHeight: 1.3 }}>
             A Fake Artist Goes<br />to New York
           </p>
           <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.8)', marginTop: 4 }}>
-            4–10 players · Drawing · One imposter
+            4–10 players · One imposter
           </p>
         </div>
         <div
@@ -91,7 +108,7 @@ function SkullCard({ onClick }: { onClick: () => void }) {
   return (
     <button
       className="relative w-full overflow-hidden active:scale-[.98] transition-transform touch-manipulation"
-      style={{ height: 172, borderRadius: 22, boxShadow: '0 14px 34px rgba(0,0,0,.5)' }}
+      style={{ height: 112, borderRadius: 22, boxShadow: '0 14px 34px rgba(0,0,0,.5)' }}
       onClick={onClick}
     >
       <div className="absolute inset-0" style={{
@@ -102,13 +119,14 @@ function SkullCard({ onClick }: { onClick: () => void }) {
       <div className="absolute inset-0" style={{
         background: 'linear-gradient(160deg, rgba(80,0,0,.2) 0%, rgba(10,6,20,.1) 44%, rgba(10,6,20,.8) 100%)',
       }} />
+      <GenreBadge label="Bluffing" color="#f5e6c8" />
       <div className="absolute inset-0 flex items-end justify-between p-5">
         <div className="text-left">
           <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 18, color: '#f5e6c8', letterSpacing: 0.5, lineHeight: 1.3 }}>
             Skull
           </p>
           <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.8)', marginTop: 4 }}>
-            2–6 players · Bluffing · Flowers & Skulls
+            2–6 players · Roses & Skulls
           </p>
         </div>
         <div
@@ -306,12 +324,15 @@ export function HomeScreen({ game }: { game: GameHook }) {
 
   // ── Home view ────────────────────────────────────────────────────────────────
   return (
-    <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: BG_BOTC }}>
+    <div
+      className="min-h-dvh flex flex-col relative overflow-hidden"
+      style={{ background: 'radial-gradient(ellipse 120% 55% at 50% -5%, #1d1138 0%, #0a0614 55%)', paddingTop: 'env(safe-area-inset-top)' }}
+    >
       {/* Starfield */}
-      <div className="starfield absolute inset-0 pointer-events-none" />
+      <div className="starfield absolute inset-0 pointer-events-none animate-twinkle" />
       {/* Gold top glow */}
       <div className="absolute inset-0 pointer-events-none" style={{
-        background: 'radial-gradient(ellipse 70% 100% at 50% 0%, rgba(201,168,76,.12), transparent 70%)',
+        background: 'radial-gradient(ellipse 80% 100% at 50% 0%, rgba(201,168,76,.13), transparent 70%)',
       }} />
 
       {/* App header */}
@@ -330,7 +351,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
         </div>
         <h1
           className="text-gold-gradient"
-          style={{ fontFamily: '"Cinzel Decorative", Georgia, serif', fontWeight: 700, fontSize: 24, letterSpacing: 4 }}
+          style={{ fontFamily: '"Cinzel Decorative", Georgia, serif', fontWeight: 700, fontSize: 26, letterSpacing: 5 }}
         >
           PARTY GAMES
         </h1>
@@ -350,19 +371,13 @@ export function HomeScreen({ game }: { game: GameHook }) {
       </div>
 
       {/* CTA bar */}
-      <div className="px-[18px] pb-[10px] pt-2 z-10 flex-shrink-0">
-        <button
-          className="w-full flex items-center justify-center active:scale-95 transition-transform touch-manipulation"
-          style={{
-            height: 52, borderRadius: 14,
-            border: '1.5px solid rgba(201,168,76,.5)',
-            background: 'transparent', color: '#e2c97e',
-            fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 14,
-          }}
-          onClick={() => { setView('join'); setLocalErr('') }}
-        >
-          Join Game
-        </button>
+      <div className="px-[18px] pb-[10px] pt-2 z-10 flex-shrink-0 flex gap-3">
+        <div className="flex-1">
+          <GoldCTA label="Create Game" onClick={() => { setGameType('botc'); setView('create'); setLocalErr('') }} />
+        </div>
+        <div style={{ width: 106 }}>
+          <GhostCTA label="Join Code" onClick={() => { setView('join'); setLocalErr('') }} />
+        </div>
       </div>
 
       <IssuesPanel />

@@ -2,11 +2,9 @@ import { useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { ROLES } from '../data/roles'
 import { startNight } from '../utils/gameLogic'
-import { GoldCTA } from '../components/shared'
+import { GoldCTA, SignalTopBar } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
-
-const BG_ROLE = 'radial-gradient(ellipse 120% 100% at 50% 100%, #280810, #060108 60%)'
 
 function CornerOrnament({ position }: { position: 'tl' | 'tr' | 'bl' | 'br' }) {
   const style: React.CSSProperties = {
@@ -70,22 +68,24 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
   }
 
   return (
-    <div className="min-h-dvh flex flex-col items-center relative overflow-hidden" style={{ background: BG_ROLE }}>
-      {/* Red radial glow from bottom */}
-      <div className="absolute inset-0 pointer-events-none animate-red-radiate" style={{
-        background: 'radial-gradient(ellipse 80% 50% at 50% 100%, rgba(139,26,26,.35), transparent 70%)',
-      }} />
+    <div
+      className="min-h-dvh flex flex-col items-center relative overflow-hidden bg-[#0c0b10]"
+      style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}
+    >
+      <div className="w-full pt-3 z-10">
+        <SignalTopBar game="BOTC" phase="Role Reveal" right={confirmed ? 'Ready' : undefined} rightGold={confirmed} />
+      </div>
 
       <button
         className="fixed top-[60px] right-4 z-40 w-10 h-10 rounded-full flex items-center justify-center"
-        style={{ background: 'rgba(28,18,56,.8)', border: '1px solid rgba(201,168,76,.2)' }}
+        style={{ background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.08)' }}
         onClick={() => setShowMenu(true)}
       >⚙️</button>
 
       {showMenu && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-end justify-center" onClick={() => setShowMenu(false)}>
           <div className="w-full max-w-sm rounded-t-[22px] p-6 flex flex-col gap-3"
-               style={{ background: '#1c1238', border: '1px solid rgba(201,168,76,.2)' }}
+               style={{ background: '#16121e', border: '1px solid rgba(255,255,255,.08)' }}
                onClick={e => e.stopPropagation()}>
             <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8', textAlign: 'center', letterSpacing: 3, textTransform: 'uppercase' }}>Options</p>
             <button className="btn-secondary py-3 text-sm" onClick={() => { setShowMenu(false); leaveGame() }}>← Leave Game</button>
@@ -95,8 +95,8 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
         </div>
       )}
 
-      <p className="z-10 mt-4 mb-0" style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 4, color: '#8878a8', textTransform: 'uppercase' }}>
-        Your Role for Tonight
+      <p className="z-10 mt-6 mb-0" style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>
+        Your Role
       </p>
 
       {/* Role card */}
@@ -115,10 +115,10 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
             className="absolute inset-0 flex flex-col items-center justify-center gap-4"
             style={{
               backfaceVisibility: 'hidden',
-              borderRadius: 18,
-              background: 'linear-gradient(175deg, #1e0c14, #10060a)',
-              border: '1px solid rgba(201,168,76,.4)',
-              boxShadow: '0 20px 50px rgba(0,0,0,.7)',
+              borderRadius: 16,
+              background: 'rgba(255,255,255,.025)',
+              border: '1px solid rgba(255,255,255,.06)',
+              boxShadow: '0 20px 50px rgba(0,0,0,.5)',
             }}
           >
             <div className="text-6xl">🕰️</div>
@@ -133,10 +133,11 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
               minHeight: 320,
               backfaceVisibility: 'hidden',
               transform: 'rotateY(180deg)',
-              borderRadius: 18,
-              background: 'linear-gradient(175deg, #1e0c14, #10060a)',
-              border: `1px solid rgba(201,168,76,.55)`,
-              boxShadow: `0 20px 50px rgba(0,0,0,.7), 0 0 40px ${isEvil ? 'rgba(139,26,26,.4)' : 'rgba(201,168,76,.15)'}`,
+              borderRadius: 16,
+              background: 'rgba(255,255,255,.025)',
+              border: '1px solid rgba(255,255,255,.06)',
+              borderLeft: `4px solid ${teamColor}`,
+              boxShadow: '0 20px 50px rgba(0,0,0,.5)',
             }}
           >
             <CornerOrnament position="tl" />

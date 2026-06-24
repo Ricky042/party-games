@@ -4,10 +4,9 @@ import { NightAction } from '../components/NightAction'
 import { endNight, resolveAllNightChoices, resolveRavenKeeper } from '../utils/gameLogic'
 import { RolePanelButton } from '../components/RolePanel'
 import { GameState } from '../types/game'
+import { SignalTopBar } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
-
-const BG_NIGHT = 'radial-gradient(ellipse 120% 80% at 50% -10%, #0e1028 0%, #060810 55%)'
 
 export function NightScreen({ game }: { game: GameHook }) {
   const { gameState, myPlayer, myPlayerId, amHost, updateGame, leaveGame, closeRoom } = game
@@ -118,7 +117,7 @@ export function NightScreen({ game }: { game: GameHook }) {
     <div className="fixed inset-0 z-50 bg-black/70 flex items-end justify-center"
          onClick={() => setShowMenu(false)}>
       <div className="w-full max-w-sm rounded-t-[22px] p-6 flex flex-col gap-3"
-           style={{ background: '#1c1238', border: '1px solid rgba(201,168,76,.2)' }}
+           style={{ background: '#16121e', border: '1px solid rgba(255,255,255,.08)' }}
            onClick={e => e.stopPropagation()}>
         <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8', textAlign: 'center', letterSpacing: 3, textTransform: 'uppercase' }}>Options</p>
         <button className="btn-secondary py-3 text-sm" onClick={() => { setShowMenu(false); leaveGame() }}>← Leave Game</button>

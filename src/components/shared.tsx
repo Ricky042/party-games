@@ -1,41 +1,30 @@
 // Design system shared components
 
-function SignalIcon() {
+// Signal-tier persistent top bar — game name (gold) · phase (muted) · right label.
+export function SignalTopBar({
+  game,
+  phase,
+  right,
+  rightGold = false,
+}: {
+  game: string
+  phase?: string
+  right?: string
+  rightGold?: boolean
+}) {
   return (
-    <svg width="17" height="12" viewBox="0 0 17 12" fill="none">
-      <rect x="0"    y="9" width="3" height="3"  rx="0.5" fill="rgba(232,213,176,1)" />
-      <rect x="4.5"  y="6" width="3" height="6"  rx="0.5" fill="rgba(232,213,176,1)" />
-      <rect x="9"    y="3" width="3" height="9"  rx="0.5" fill="rgba(232,213,176,1)" />
-      <rect x="13.5" y="0" width="3" height="12" rx="0.5" fill="rgba(232,213,176,.4)" />
-    </svg>
-  )
-}
-
-function BatteryIcon() {
-  return (
-    <svg width="25" height="12" viewBox="0 0 25 12" fill="none">
-      <rect x="0.5" y="1.5" width="21" height="9" rx="2" stroke="rgba(232,213,176,.9)" strokeWidth="1" />
-      <rect x="22" y="3.5" width="2.5" height="5" rx="1" fill="rgba(232,213,176,.7)" />
-      <rect x="2"  y="3"   width="14" height="6" rx="1" fill="rgba(232,213,176,.9)" />
-    </svg>
-  )
-}
-
-export function StatusBar({ bg = '#0a0614' }: { bg?: string }) {
-  return (
-    <div className="flex-shrink-0 relative z-20" style={{ background: bg, paddingTop: 'env(safe-area-inset-top)' }}>
-    <div className="flex items-center justify-between px-5" style={{ height: 44 }}>
-      <span style={{ fontFamily: 'Georgia, serif', fontSize: 14, fontWeight: 600, color: '#e8d5b0' }}>
-        9:41
-      </span>
-      {/* Dynamic Island */}
-      <div style={{ width: 120, height: 26, background: bg, borderRadius: '0 0 16px 16px' }} />
-      <div className="flex items-center gap-1.5">
-        <SignalIcon />
-        <span style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#e8d5b0' }}>5G</span>
-        <BatteryIcon />
-      </div>
-    </div>
+    <div className="flex items-center px-5 pb-3 flex-shrink-0" style={{ borderBottom: '1px solid rgba(255,255,255,.06)' }}>
+      <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, fontWeight: 700, letterSpacing: 2, color: '#c9a84c' }}>{game}</span>
+      {phase && (
+        <>
+          <span style={{ fontFamily: 'Georgia,serif', fontSize: 13, color: 'rgba(136,120,168,.5)', margin: '0 8px' }}>·</span>
+          <span style={{ fontFamily: 'Georgia,serif', fontSize: 13, color: '#8878a8', flex: 1 }}>{phase}</span>
+        </>
+      )}
+      {!phase && <span style={{ flex: 1 }} />}
+      {right && (
+        <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, fontWeight: 600, color: rightGold ? '#c9a84c' : '#8878a8' }}>{right}</span>
+      )}
     </div>
   )
 }
@@ -103,6 +92,44 @@ export function GoldCTA({
         boxShadow: disabled ? 'none' : '0 8px 22px rgba(201,168,76,.28)',
         opacity: disabled ? 0.55 : 1,
         border: 'none',
+        cursor: disabled ? 'not-allowed' : 'pointer',
+      }}
+    >
+      {label}
+    </button>
+  )
+}
+
+export function GhostCTA({
+  label,
+  onClick,
+  disabled = false,
+  fullWidth = true,
+  color = '#c9a84c',
+  borderColor = 'rgba(201,168,76,.38)',
+}: {
+  label: string
+  onClick?: () => void
+  disabled?: boolean
+  fullWidth?: boolean
+  color?: string
+  borderColor?: string
+}) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      className={`${fullWidth ? 'w-full' : ''} active:scale-[.97] transition-transform touch-manipulation select-none flex items-center justify-center`}
+      style={{
+        height: 52,
+        borderRadius: 12,
+        border: `1.5px solid ${borderColor}`,
+        background: 'transparent',
+        fontFamily: '"Cinzel", Georgia, serif',
+        fontWeight: 600,
+        fontSize: 14,
+        color,
+        opacity: disabled ? 0.4 : 1,
         cursor: disabled ? 'not-allowed' : 'pointer',
       }}
     >
