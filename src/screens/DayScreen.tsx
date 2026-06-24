@@ -6,7 +6,7 @@ import { votesNeeded } from '../data/setup'
 import { GameState, Nomination } from '../types/game'
 import { RolePanelButton } from '../components/RolePanel'
 import { RoleListModal } from '../components/RoleListModal'
-import { PLAYER_COLORS, BG_BOTC } from '../components/shared'
+import { PLAYER_COLORS, SignalTopBar } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -125,26 +125,22 @@ export function DayScreen({ game }: { game: GameHook }) {
   }
 
   return (
-    <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: BG_BOTC }}>
-      {/* Gold top glow */}
-      <div className="absolute inset-0 pointer-events-none" style={{
-        background: 'radial-gradient(ellipse 70% 100% at 50% 0%, rgba(201,168,76,.12), transparent 70%)',
-      }} />
+    <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
       {showRoles && <RoleListModal onClose={() => setShowRoles(false)} />}
 
       {/* Left: roles, Right: menu */}
       <button className="fixed top-[60px] left-4 z-40 w-10 h-10 rounded-full flex items-center justify-center"
-              style={{ background: 'rgba(28,18,56,.8)', border: '1px solid rgba(201,168,76,.2)' }}
+              style={{ background: 'rgba(12,11,16,.8)', border: '1px solid rgba(255,255,255,.1)' }}
               onClick={() => setShowRoles(true)}>📖</button>
       <button className="fixed top-[60px] right-4 z-40 w-10 h-10 rounded-full flex items-center justify-center"
-              style={{ background: 'rgba(28,18,56,.8)', border: '1px solid rgba(201,168,76,.2)' }}
+              style={{ background: 'rgba(12,11,16,.8)', border: '1px solid rgba(255,255,255,.1)' }}
               onClick={() => setShowMenu(true)}>⚙️</button>
 
       {showMenu && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-end justify-center"
              onClick={() => setShowMenu(false)}>
           <div className="w-full max-w-sm rounded-t-[22px] p-6 flex flex-col gap-3"
-               style={{ background: '#1c1238', border: '1px solid rgba(201,168,76,.2)' }}
+               style={{ background: '#16121e', border: '1px solid rgba(255,255,255,.08)' }}
                onClick={e => e.stopPropagation()}>
             <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8', textAlign: 'center', letterSpacing: 3, textTransform: 'uppercase' }}>Options</p>
             <button className="btn-secondary py-3 text-sm" onClick={() => { setShowMenu(false); leaveGame() }}>← Leave Game</button>
@@ -154,28 +150,20 @@ export function DayScreen({ game }: { game: GameHook }) {
         </div>
       )}
 
-      {/* Day header row */}
-      <div className="flex items-center justify-between z-10 flex-shrink-0" style={{ padding: '4px 18px' }}>
-        <div className="flex items-center gap-2">
-          <span style={{ fontFamily: 'Georgia, serif', fontSize: 20, color: 'rgba(201,168,76,.8)', lineHeight: 1 }}>←</span>
-          <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 12, color: '#c9a84c', letterSpacing: 1 }}>
-            Day Phase
-          </span>
-        </div>
-        <div className="flex items-center gap-3">
-          <RolePanelButton myPlayer={myPlayer} nightLog={myNightLog} />
-          <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 16, letterSpacing: 2, color: '#e2c97e' }}>
-            ☀ DAY {gameState.dayNumber}
-          </span>
-        </div>
+      <div className="pt-3">
+        <SignalTopBar game="BOTC" phase={`Day ${gameState.dayNumber}`} right={activeNomination ? 'Voting' : 'Discussion'} rightGold={!!activeNomination} />
       </div>
 
       <div className="flex-1 flex flex-col z-10 overflow-y-auto">
       <div className="my-auto flex flex-col gap-4 px-[18px] py-3 pb-32 w-full">
+        {/* Role panel */}
+        <div className="flex justify-end">
+          <RolePanelButton myPlayer={myPlayer} nightLog={myNightLog} />
+        </div>
         {/* Death reveal banner */}
         {gameState.killedLastNightIds.length > 0 ? (
           <div className="flex items-center gap-3 rounded-[14px] p-3"
-               style={{ background: 'rgba(100,14,14,.18)', border: '1px solid rgba(239,68,68,.22)' }}>
+               style={{ background: 'rgba(100,14,14,.15)', border: '1px solid rgba(239,68,68,.18)' }}>
             <div className="flex items-center justify-center flex-shrink-0"
                  style={{ width: 34, height: 34, borderRadius: '50%', background: 'rgba(100,14,14,.5)', fontSize: 18 }}>
               💀
@@ -196,8 +184,8 @@ export function DayScreen({ game }: { game: GameHook }) {
             </div>
           </div>
         ) : (
-          <div className="rounded-[14px] p-3 text-center" style={{ background: 'rgba(28,18,56,.4)', border: '1px solid rgba(201,168,76,.15)' }}>
-            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: 'rgba(201,168,76,.7)' }}>No one died last night</p>
+          <div className="rounded-[14px] p-3 text-center" style={{ background: 'rgba(255,255,255,.02)', border: '1px solid rgba(255,255,255,.05)' }}>
+            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#8878a8' }}>No one died last night</p>
           </div>
         )}
 
@@ -214,7 +202,7 @@ export function DayScreen({ game }: { game: GameHook }) {
           {timeLeft !== null ? (
             <>
               <p className="animate-timer-pulse tabular-nums"
-                 style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 44, letterSpacing: 4, color: timeLeft <= 60 ? '#ef4444' : '#e2c97e' }}>
+                 style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 44, letterSpacing: 4, color: timeLeft <= 60 ? '#ef4444' : '#f0dca0' }}>
                 {formatTime(timeLeft)}
               </p>
               <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>
@@ -222,7 +210,7 @@ export function DayScreen({ game }: { game: GameHook }) {
               </p>
             </>
           ) : amHost ? (
-            <div className="rounded-[14px] p-4" style={{ background: 'rgba(28,18,56,.4)', border: '1px solid rgba(201,168,76,.2)' }}>
+            <div className="rounded-[14px] p-4" style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)' }}>
               <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8', marginBottom: 8 }}>Start a timer?</p>
               <div className="flex gap-2 justify-center">
                 {[3, 5, 7, 10].map(m => (
@@ -237,36 +225,32 @@ export function DayScreen({ game }: { game: GameHook }) {
 
         {/* Alive players */}
         <div>
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 2, color: '#8878a8', textTransform: 'uppercase', marginBottom: 7 }}>
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 7 }}>
             Alive ({alivePlayers.length})
           </p>
-          <div className="flex flex-wrap gap-2">
-            {alivePlayers.map(p => {
-              const color = playerColor(p.id)
-              return (
-                <div key={p.id}
-                     className="flex items-center gap-1.5 px-3"
-                     style={{ height: 27, borderRadius: 20, background: color, fontFamily: '"Cinzel", Georgia, serif', fontSize: 12, color: 'white' }}>
-                  {p.name}
-                  {p.id === myPlayerId && <span style={{ fontSize: 9, opacity: 0.7 }}>(you)</span>}
-                </div>
-              )
-            })}
+          <div className="flex flex-col gap-1.5">
+            {alivePlayers.map(p => (
+              <div key={p.id} style={{ display: 'flex', alignItems: 'center', height: 40, padding: '0 12px', borderRadius: 8, borderLeft: `3px solid ${playerColor(p.id)}`, background: 'rgba(255,255,255,.025)' }}>
+                <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: '#e8d5b0', flex: 1 }}>
+                  {p.name}{p.id === myPlayerId && <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: '#8878a8' }}> (you)</span>}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
 
         {deadPlayers.length > 0 && (
           <div>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 2, color: '#8878a8', textTransform: 'uppercase', marginBottom: 6 }}>
+            <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 6 }}>
               Dead ({deadPlayers.length})
             </p>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-col gap-1.5">
               {deadPlayers.map(p => (
-                <div key={p.id}
-                     className="flex items-center gap-1.5 px-3"
-                     style={{ height: 27, borderRadius: 20, background: 'rgba(28,18,56,.5)', border: '1px solid rgba(136,120,168,.25)', fontFamily: '"Cinzel", Georgia, serif', fontSize: 12, color: '#8878a8', textDecoration: 'line-through' }}>
-                  ✝ {p.name}
-                  {!p.ghostVoteUsed && <span style={{ textDecoration: 'none', fontSize: 9, color: 'rgba(201,168,76,.5)' }}>👻</span>}
+                <div key={p.id} style={{ display: 'flex', alignItems: 'center', height: 40, padding: '0 12px', borderRadius: 8, borderLeft: `3px solid ${playerColor(p.id)}`, background: 'rgba(255,255,255,.025)', opacity: 0.5 }}>
+                  <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: '#8878a8', flex: 1, textDecoration: 'line-through' }}>
+                    ✝ {p.name}{p.id === myPlayerId && <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: '#8878a8', textDecoration: 'none' }}> (you)</span>}
+                  </span>
+                  {!p.ghostVoteUsed && <span style={{ fontSize: 11, color: 'rgba(201,168,76,.6)' }}>👻</span>}
                 </div>
               ))}
             </div>
@@ -275,7 +259,7 @@ export function DayScreen({ game }: { game: GameHook }) {
 
         {/* On the block */}
         {blockNom && !activeNomination && (
-          <div className="rounded-[14px] p-4 text-center" style={{ background: 'rgba(100,14,14,.18)', border: '1px solid rgba(239,68,68,.35)', boxShadow: '0 0 16px rgba(139,26,26,.2)' }}>
+          <div className="rounded-[14px] p-4 text-center" style={{ background: 'rgba(100,14,14,.15)', border: '1px solid rgba(239,68,68,.3)', boxShadow: '0 0 16px rgba(139,26,26,.2)' }}>
             <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: 'rgba(239,68,68,.6)', textTransform: 'uppercase', marginBottom: 4 }}>On the Block</p>
             <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 20, color: '#f87171' }}>
               🔪 {gameState.players[blockNom.nominatedId]?.name}
@@ -303,7 +287,7 @@ export function DayScreen({ game }: { game: GameHook }) {
 
         {/* Completed nominations */}
         {completedNoms.map(n => (
-          <div key={n.id} className="rounded-[14px] p-3" style={{ background: 'rgba(28,18,56,.4)', border: '1px solid rgba(136,120,168,.15)', opacity: 0.65 }}>
+          <div key={n.id} className="rounded-[14px] p-3" style={{ background: 'rgba(255,255,255,.02)', border: '1px solid rgba(255,255,255,.05)', opacity: 0.4 }}>
             <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>
               {gameState.players[n.nominatorId]?.name} nominated {gameState.players[n.nominatedId]?.name}
               {' — '}{n.votes.length} vote{n.votes.length !== 1 ? 's' : ''}
@@ -314,7 +298,7 @@ export function DayScreen({ game }: { game: GameHook }) {
         {/* Nominate view */}
         {view === 'nominate' && (
           <div className="rounded-[16px] p-4 flex flex-col gap-3"
-               style={{ background: 'rgba(28,18,56,.5)', border: '1px solid rgba(201,168,76,.25)' }}>
+               style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.07)' }}>
             <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 14, color: '#e8d5b0' }}>Nominate for execution:</p>
             <div className="flex flex-col gap-2">
               {alivePlayers.filter(p => {
@@ -325,7 +309,7 @@ export function DayScreen({ game }: { game: GameHook }) {
                   key={p.id}
                   className="py-3 px-4 rounded-[14px] border text-left touch-manipulation transition-all"
                   style={{
-                    background: selectedTarget === p.id ? 'rgba(201,168,76,.2)' : 'rgba(14,12,28,.7)',
+                    background: selectedTarget === p.id ? 'rgba(201,168,76,.2)' : 'rgba(12,11,16,.9)',
                     border: `1px solid ${selectedTarget === p.id ? 'rgba(201,168,76,.6)' : 'rgba(136,120,168,.2)'}`,
                     fontFamily: '"Cinzel", Georgia, serif', fontSize: 14,
                     color: selectedTarget === p.id ? '#e2c97e' : '#e8d5b0',
@@ -346,7 +330,7 @@ export function DayScreen({ game }: { game: GameHook }) {
         {/* Slayer view */}
         {view === 'slayer' && (
           <div className="rounded-[16px] p-4 flex flex-col gap-3"
-               style={{ background: 'rgba(28,18,56,.5)', border: '1px solid rgba(201,168,76,.25)' }}>
+               style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.07)' }}>
             <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 14, color: '#e8d5b0' }}>🏹 Slayer — Choose your target:</p>
             <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>If they are the Demon, they die. Use wisely — once per game.</p>
             <div className="flex flex-col gap-2">
@@ -355,7 +339,7 @@ export function DayScreen({ game }: { game: GameHook }) {
                   key={p.id}
                   className="py-3 px-4 rounded-[14px] border text-left touch-manipulation transition-all"
                   style={{
-                    background: selectedTarget === p.id ? 'rgba(201,168,76,.2)' : 'rgba(14,12,28,.7)',
+                    background: selectedTarget === p.id ? 'rgba(201,168,76,.2)' : 'rgba(12,11,16,.9)',
                     border: `1px solid ${selectedTarget === p.id ? 'rgba(201,168,76,.6)' : 'rgba(136,120,168,.2)'}`,
                     fontFamily: '"Cinzel", Georgia, serif', fontSize: 14,
                     color: selectedTarget === p.id ? '#e2c97e' : '#e8d5b0',
@@ -378,7 +362,7 @@ export function DayScreen({ game }: { game: GameHook }) {
       {/* Bottom action bar */}
       {view === 'main' && (
         <div className="fixed bottom-0 left-0 right-0 z-20 flex flex-col gap-2 px-[18px] py-[10px]"
-             style={{ background: 'rgba(10,6,20,.95)', borderTop: '1px solid rgba(136,120,168,.12)' }}>
+             style={{ background: 'rgba(12,11,16,.97)', borderTop: '1px solid rgba(255,255,255,.06)', paddingBottom: 'max(env(safe-area-inset-bottom), 10px)' }}>
           {canSlayer && (
             <button className="btn-danger w-full py-3 rounded-[14px]" onClick={() => setView('slayer')}>
               🏹 Slayer Shot
@@ -387,7 +371,7 @@ export function DayScreen({ game }: { game: GameHook }) {
           {canNominate && !activeNomination && (
             <button
               className="w-full py-3 rounded-[14px] font-bold touch-manipulation"
-              style={{ border: '1.5px solid rgba(201,168,76,.45)', color: '#e2c97e', fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, background: 'transparent' }}
+              style={{ border: '1.5px solid rgba(201,168,76,.38)', color: '#e2c97e', fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, background: 'transparent' }}
               onClick={() => setView('nominate')}
             >
               Nominate Player
@@ -406,7 +390,7 @@ export function DayScreen({ game }: { game: GameHook }) {
           {amHost && !activeNomination && (
             <button
               className="w-full py-3 rounded-[14px] font-bold touch-manipulation"
-              style={{ border: '1.5px solid rgba(136,120,168,.25)', color: 'rgba(136,120,168,.6)', fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, background: 'transparent', width: 'auto' }}
+              style={{ border: '1.5px solid rgba(136,120,168,.2)', color: 'rgba(136,120,168,.6)', fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, background: 'transparent', width: 'auto' }}
               onClick={handleEndDay}
               disabled={busy}
             >
@@ -456,7 +440,7 @@ function NominationCard({
 
   return (
     <div className="rounded-[16px] p-4 flex flex-col gap-3"
-         style={{ background: 'rgba(201,168,76,.07)', border: '1px solid rgba(201,168,76,.22)', boxShadow: '0 0 20px rgba(201,168,76,.1)' }}>
+         style={{ background: 'rgba(201,168,76,.06)', border: '1px solid rgba(201,168,76,.22)', boxShadow: '0 0 20px rgba(201,168,76,.1)' }}>
       <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>Nomination</p>
 
       {/* Nominator → Accused */}
@@ -478,7 +462,7 @@ function NominationCard({
       {/* Voting timer */}
       {locked ? (
         <div className="flex items-center justify-center gap-1.5 py-1.5 rounded-[10px]"
-             style={{ background: 'rgba(28,18,56,.5)', border: '1px solid rgba(136,120,168,.2)' }}>
+             style={{ background: 'rgba(12,11,16,.9)', border: '1px solid rgba(136,120,168,.2)' }}>
           <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8' }}>🔒 Voting closed</span>
         </div>
       ) : nomTimeLeft !== null ? (
@@ -501,7 +485,7 @@ function NominationCard({
             {nomination.votes.length} / {needed}
           </span>
         </div>
-        <div className="rounded-[20px]" style={{ height: 7, background: 'rgba(28,18,56,.6)' }}>
+        <div className="rounded-[20px]" style={{ height: 7, background: 'rgba(255,255,255,.06)' }}>
           <div className="rounded-[20px] transition-all" style={{ height: 7, width: `${votePct}%`, background: 'linear-gradient(90deg, #c9a84c, #e2c97e)' }} />
         </div>
         {nomination.votes.length >= needed && (
@@ -523,7 +507,7 @@ function NominationCard({
           <button
             className={`flex-1 py-3 rounded-[14px] border font-bold touch-manipulation transition-all ${locked ? 'opacity-40 cursor-not-allowed' : ''}`}
             style={{
-              background: myVotedYes ? 'rgba(201,168,76,.2)' : 'rgba(14,12,28,.7)',
+              background: myVotedYes ? 'rgba(201,168,76,.2)' : 'rgba(12,11,16,.9)',
               border: `1px solid ${myVotedYes ? 'rgba(201,168,76,.6)' : 'rgba(136,120,168,.2)'}`,
               color: myVotedYes ? '#e2c97e' : '#e8d5b0',
               fontFamily: '"Cinzel", Georgia, serif', fontSize: 13,
@@ -536,7 +520,7 @@ function NominationCard({
           <button
             className={`flex-1 py-3 rounded-[14px] border font-bold touch-manipulation transition-all ${locked || !canVoteNo ? 'opacity-40 cursor-not-allowed' : ''}`}
             style={{
-              background: !myVotedYes ? 'rgba(100,14,14,.2)' : 'rgba(14,12,28,.7)',
+              background: !myVotedYes ? 'rgba(100,14,14,.2)' : 'rgba(12,11,16,.9)',
               border: `1px solid ${!myVotedYes ? 'rgba(239,68,68,.4)' : 'rgba(136,120,168,.2)'}`,
               color: !myVotedYes ? '#f87171' : '#8878a8',
               fontFamily: '"Cinzel", Georgia, serif', fontSize: 13,

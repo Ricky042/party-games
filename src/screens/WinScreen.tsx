@@ -1,7 +1,7 @@
 import type { useGame } from '../hooks/useGame'
 import { ROLES } from '../data/roles'
 import { clearRoom } from '../utils/roomCode'
-import { GoldCTA, PLAYER_COLORS } from '../components/shared'
+import { GoldCTA, PLAYER_COLORS, SignalTopBar } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -38,7 +38,7 @@ export function WinScreen({ game }: { game: GameHook }) {
   }
 
   return (
-    <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: '#060108' }}>
+    <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: '#060108', paddingTop: 'env(safe-area-inset-top)' }}>
       {/* Red/blue radial bloom from center */}
       <div className="absolute inset-0 pointer-events-none animate-red-radiate" style={{
         background: `radial-gradient(ellipse 90% 70% at 50% 42%, ${bloomColor}, transparent 65%)`,
@@ -51,6 +51,9 @@ export function WinScreen({ game }: { game: GameHook }) {
       }} />
 
       <div className="flex-1 flex flex-col overflow-y-auto z-10">
+        <div className="pt-3">
+          <SignalTopBar game="BOTC" phase="Game Over" />
+        </div>
         {/* Win declaration */}
         <div className="text-center px-[18px] pt-[18px] pb-[14px]">
           <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, letterSpacing: 4, color: 'rgba(239,68,68,.6)', textTransform: 'uppercase' }}>
@@ -147,7 +150,7 @@ export function WinScreen({ game }: { game: GameHook }) {
       </div>
 
       {/* Bottom CTAs */}
-      <div className="flex flex-col gap-3 px-[18px] py-[8px] z-10 flex-shrink-0">
+      <div className="flex flex-col gap-3 px-[18px] py-[8px] z-10 flex-shrink-0" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
         <GoldCTA label="Play Again" onClick={handlePlayAgain} />
         <button
           className="text-center py-2 touch-manipulation"

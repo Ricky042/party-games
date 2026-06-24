@@ -2,11 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { startFADrawing, submitFAStroke } from '../utils/faGameLogic'
 import type { FAGameState, FAPlayer } from '../types/fakeArtist'
-import { BackNav, GoldCTA } from '../components/shared'
+import { GoldCTA, SignalTopBar } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
-
-const BG_FA = 'radial-gradient(ellipse 120% 60% at 50% -8%, #0d1428 0%, #060810 58%)'
 
 // ── Word reveal sub-screen ────────────────────────────────────────────────────
 function WordRevealScreen({
@@ -24,45 +22,42 @@ function WordRevealScreen({
   }
 
   return (
-    <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: BG_FA }}>
-      <div className="absolute inset-0 pointer-events-none" style={{
-        background: 'radial-gradient(ellipse 70% 100% at 50% 0%, rgba(46,125,212,.12), transparent 70%)',
-      }} />
-      <div className="starfield absolute inset-0 pointer-events-none" />
-
-      <BackNav label="A Fake Artist Goes to New York" arrowColor="rgba(159,195,238,.8)" labelColor="#9fc3ee" />
+    <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <div className="pt-3">
+        <SignalTopBar game="FAKE ARTIST" phase="Word Reveal" />
+      </div>
 
       <div className="flex-1 flex flex-col items-center justify-center gap-4 px-6 z-10">
         {/* Category block */}
-        <div className="w-full rounded-[20px] py-5 px-5 text-center"
-             style={{ background: 'rgba(46,125,212,.1)', border: '1px solid rgba(46,125,212,.3)' }}>
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 4, color: 'rgba(159,195,238,.6)', textTransform: 'uppercase', marginBottom: 6 }}>
+        <div className="w-full text-center"
+             style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)', borderRadius: 16, padding: 20 }}>
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 4, color: '#8878a8', textTransform: 'uppercase', marginBottom: 6 }}>
             Category
           </p>
-          <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 30, letterSpacing: 3, color: '#9fc3ee' }}>
+          <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 22, letterSpacing: 1, color: '#e8d5b0' }}>
             {faGameState.category}
           </p>
         </div>
 
         {/* Word block */}
-        <div className="w-full rounded-[20px] py-5 px-5 text-center"
-             style={{ background: 'rgba(14,20,40,.6)', border: '1.5px solid rgba(201,168,76,.35)', boxShadow: '0 8px 30px rgba(0,0,0,.4)' }}>
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 4, color: '#8878a8', textTransform: 'uppercase', marginBottom: 12 }}>
+        <div className="w-full text-center"
+             style={{ background: 'rgba(201,168,76,.06)', border: '1px solid rgba(201,168,76,.28)', borderLeft: '4px solid #c9a84c', borderRadius: 16, padding: 20 }}>
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 4, color: '#8878a8', textTransform: 'uppercase', marginBottom: 12 }}>
             Your Word
           </p>
           {isFakeArtist ? (
             <>
-              <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 40, letterSpacing: 5, color: '#8878a8' }}>???</p>
-              <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 11, color: 'rgba(136,120,168,.7)', marginTop: 8, lineHeight: 1.5 }}>
+              <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 48, letterSpacing: 4, color: '#8878a8' }}>???</p>
+              <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 12, color: '#8878a8', marginTop: 8, lineHeight: 1.5 }}>
                 You don't know the word — watch what others draw and blend in!
               </p>
             </>
           ) : (
             <>
-              <p className="text-gold-gradient" style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 40, letterSpacing: 5 }}>
+              <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 48, letterSpacing: 3, color: '#f0dca0' }}>
                 {faGameState.word}
               </p>
-              <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 11, color: 'rgba(136,120,168,.7)', marginTop: 8, lineHeight: 1.5 }}>
+              <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 12, color: '#8878a8', marginTop: 8, lineHeight: 1.5 }}>
                 Draw this word — don't say it out loud!
               </p>
             </>
@@ -71,7 +66,7 @@ function WordRevealScreen({
 
         {/* Draw order */}
         <div className="w-full">
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 6 }}>
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 6 }}>
             Draw Order
           </p>
           <div className="flex flex-wrap gap-2">
@@ -79,9 +74,8 @@ function WordRevealScreen({
               const p = faGameState.players[id]
               return (
                 <div key={id} className="flex items-center gap-1.5 px-2 py-1 rounded-[20px]"
-                     style={{ background: 'rgba(28,18,56,.5)', border: '1px solid rgba(136,120,168,.2)' }}>
+                     style={{ background: 'rgba(255,255,255,.03)', border: '1px solid rgba(255,255,255,.08)', borderLeft: `3px solid ${p?.color ?? '#888'}` }}>
                   <span style={{ fontFamily: 'Georgia, serif', fontSize: 9, color: '#8878a8' }}>#{i + 1}</span>
-                  <div className="rounded-full" style={{ width: 11, height: 11, background: p?.color ?? '#888' }} />
                   <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 11, color: '#e8d5b0' }}>{p?.name}</span>
                 </div>
               )
@@ -223,40 +217,9 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
   const stepInRound    = numPlayers > 0 ? drawStep % numPlayers : 0
 
   return (
-    <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: BG_FA, touchAction: 'none' }}>
-      <div className="absolute inset-0 pointer-events-none" style={{
-        background: 'radial-gradient(ellipse 70% 100% at 50% 0%, rgba(46,125,212,.1), transparent 70%)',
-      }} />
-
-      {/* Turn indicator row */}
-      <div className="flex items-center justify-between px-[18px] py-2 z-10 flex-shrink-0">
-        <div className="flex items-center gap-2">
-          {currentDrawer && (
-            <div className="flex items-center justify-center flex-shrink-0"
-                 style={{ width: 36, height: 36, borderRadius: '50%', background: currentDrawer.color, fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: 'white', fontWeight: 700 }}>
-              {currentDrawer.name[0].toUpperCase()}
-            </div>
-          )}
-          <div>
-            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 16, color: '#f0dca0' }}>
-              {isMyTurn ? 'Your Turn' : `${currentDrawer?.name ?? '?'}'s Turn`}
-            </p>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(159,195,238,.8)' }}>
-              {isMyTurn ? 'Draw one continuous stroke' : 'Watch and observe…'}
-            </p>
-          </div>
-        </div>
-        <div className="text-right flex-shrink-0">
-          {timeLeft !== null && (
-            <p className="animate-timer-pulse tabular-nums"
-               style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 22, color: timeLeft <= 5 ? '#ef4444' : '#e2c97e' }}>
-              {timeLeft}s
-            </p>
-          )}
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8' }}>
-            Round {currentRound} / {totalRounds}
-          </p>
-        </div>
+    <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', touchAction: 'none', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <div className="pt-3">
+        <SignalTopBar game="FAKE ARTIST" phase={`Round ${currentRound} / ${totalRounds}`} right={isMyTurn ? 'Your turn' : `${currentDrawer?.name ?? '?'}'s turn`} rightGold={isMyTurn} />
       </div>
 
       {/* Player progress dots */}
@@ -313,10 +276,18 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
 
       {/* Category + role hint row */}
       <div className="mx-[18px] mt-2 z-10 flex-shrink-0 flex items-center gap-2">
+        {timeLeft !== null && (
+          <div className={`flex-shrink-0 px-3 py-1.5 rounded-[12px] ${timeLeft <= 5 ? 'animate-timer-pulse' : ''}`}
+               style={{ background: 'rgba(255,255,255,.03)', border: '1px solid rgba(255,255,255,.07)' }}>
+            <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 15, color: timeLeft <= 5 ? '#ef4444' : '#f0dca0' }}>
+              {timeLeft}s
+            </span>
+          </div>
+        )}
         <div className="flex-1 px-3 py-1.5 rounded-[12px] text-center"
-             style={{ background: 'rgba(46,125,212,.12)', border: '1px solid rgba(46,125,212,.25)' }}>
-          <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: 'rgba(159,195,238,.6)', textTransform: 'uppercase' }}>Category </span>
-          <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 13, color: '#9fc3ee', letterSpacing: 1 }}>
+             style={{ background: 'rgba(255,255,255,.03)', border: '1px solid rgba(255,255,255,.07)' }}>
+          <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>Category </span>
+          <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 13, color: '#e2c97e', letterSpacing: 1 }}>
             {faGameState.category}
           </span>
         </div>

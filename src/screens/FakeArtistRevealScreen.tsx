@@ -2,11 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { submitFAGuess, skipToFAVoting, submitFAVote, endFAVoting, returnToFALobby } from '../utils/faGameLogic'
 import type { FAGameState } from '../types/fakeArtist'
-import { BackNav, GoldCTA } from '../components/shared'
+import { GoldCTA, SignalTopBar } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
-
-const BG_FA = 'radial-gradient(ellipse 120% 60% at 50% -8%, #0d1428 0%, #060810 58%)'
 
 function DrawingDisplay({ faGameState, height = 154 }: { faGameState: FAGameState; height?: number }) {
   const strokes = Object.values(faGameState.strokes).sort((a, b) => a.stepIndex - b.stepIndex)
@@ -90,12 +88,15 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
   if (phase === 'ended') {
     const isFA = faGameState.winner === 'fakeArtist'
     return (
-      <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: BG_FA }}>
+      <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
         <div className="absolute inset-0 pointer-events-none" style={{
           background: isFA
             ? 'radial-gradient(ellipse 80% 50% at 50% 42%, rgba(239,68,68,.2), transparent 65%)'
             : 'radial-gradient(ellipse 80% 50% at 50% 42%, rgba(46,125,212,.2), transparent 65%)',
         }} />
+        <div className="pt-3 relative z-10">
+          <SignalTopBar game="FAKE ARTIST" phase="Game Over" />
+        </div>
         <div className="flex-1 flex flex-col items-center gap-5 px-[18px] pt-6 z-10 overflow-y-auto pb-6">
           <div className="text-center">
             <div style={{ fontSize: 50 }}>{isFA ? '🎨' : '🎉'}</div>
@@ -106,7 +107,7 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
 
           {/* Fake artist reveal */}
           <div className="w-full rounded-[16px] p-4 flex items-center gap-3"
-               style={{ background: 'rgba(14,20,40,.6)', border: '1px solid rgba(46,125,212,.3)' }}>
+               style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)', borderLeft: `3px solid ${fakeArtistPlayer?.color ?? '#888'}` }}>
             <div className="flex items-center justify-center flex-shrink-0"
                  style={{ width: 44, height: 44, borderRadius: '50%', background: fakeArtistPlayer?.color ?? '#888', fontFamily: '"Cinzel", Georgia, serif', fontSize: 16, color: 'white', fontWeight: 700 }}>
               {fakeArtistPlayer?.name[0]?.toUpperCase()}
@@ -177,15 +178,14 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
     const topVote = voteTally[0]?.voteCount ?? 0
 
     return (
-      <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: BG_FA }}>
-        <div className="absolute inset-0 pointer-events-none" style={{
-          background: 'radial-gradient(ellipse 70% 100% at 50% 0%, rgba(46,125,212,.1), transparent 70%)',
-        }} />
-        <BackNav label="A Fake Artist Goes to New York" arrowColor="rgba(159,195,238,.8)" labelColor="#9fc3ee" />
+      <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <div className="pt-3">
+          <SignalTopBar game="FAKE ARTIST" phase="Vote" right={`${voteCount} / ${totalPlayers} voted`} />
+        </div>
 
         <div className="flex-1 flex flex-col gap-4 px-[18px] pt-2 pb-4 z-10 overflow-y-auto">
           <div>
-            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 20, letterSpacing: 1, color: '#f0dca0' }}>
+            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 22, letterSpacing: 1, color: '#f0dca0' }}>
               Who is the Fake Artist?
             </p>
             <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.8)', marginTop: 2 }}>
@@ -197,12 +197,12 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
           <DrawingDisplay faGameState={faGameState} />
 
           {/* Vote tally */}
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>
-            Vote Tally — {voteCount} / {totalPlayers} voted
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>
+            Vote Tally
           </p>
 
-          <div className="flex flex-col gap-2">
-            {voteTally.map((p, i) => {
+          <div className="flex flex-col gap-1.5">
+            {voteTally.map(p => {
               const isLeader  = p.voteCount === topVote && p.voteCount > 0
               const isMyVote  = myVote === p.id
               const locked    = myVoteSent
@@ -213,48 +213,41 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
                   key={p.id}
                   className="flex items-center gap-3 touch-manipulation transition-all"
                   style={{
-                    height: i === 0 && isLeader ? 44 : 44,
-                    borderRadius: 12,
+                    height: 44,
+                    borderRadius: 8,
                     padding: '0 12px',
-                    background: isLeader ? 'rgba(46,125,212,.15)' : 'rgba(14,20,40,.5)',
-                    border: isLeader
-                      ? `${isMyVote ? '2px' : '1.5px'} solid rgba(46,125,212,.4)`
-                      : `1px solid rgba(136,120,168,.15)`,
-                    boxShadow: isLeader ? '0 2px 10px rgba(46,125,212,.12)' : 'none',
-                    opacity: locked && !isMyVote ? 0.75 : 1,
+                    borderLeft: isLeader ? '4px solid #c9a84c' : `3px solid ${p.color}`,
+                    background: isLeader ? 'rgba(201,168,76,.07)' : 'rgba(255,255,255,.025)',
+                    opacity: locked && !isMyVote ? 0.7 : 1,
                     cursor: locked ? 'default' : 'pointer',
                   }}
                   onClick={() => !locked && handleVote(p.id)}
                   disabled={locked}
                 >
-                  <div className="flex items-center justify-center flex-shrink-0"
-                       style={{ width: 28, height: 28, borderRadius: '50%', background: p.color, fontFamily: '"Cinzel", Georgia, serif', fontSize: 11, color: 'white', fontWeight: 700 }}>
-                    {p.name[0].toUpperCase()}
-                  </div>
-                  <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#f0dca0', flex: 1 }}>
+                  <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: isLeader ? '#f0dca0' : '#e8d5b0', flex: 1, textAlign: 'left' }}>
                     {p.name}
                     {p.id === faMyPlayer?.id && <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8' }}> (you)</span>}
                   </span>
 
                   {/* Mini bar */}
                   {p.voteCount > 0 && (
-                    <div style={{ width: 60, height: 4, borderRadius: 20, background: 'rgba(28,18,56,.6)', flexShrink: 0 }}>
-                      <div style={{ width: `${barWidth}%`, height: 4, borderRadius: 20, background: isLeader ? '#9fc3ee' : 'rgba(136,120,168,.5)' }} />
+                    <div style={{ width: 60, height: 4, borderRadius: 20, background: 'rgba(255,255,255,.06)', flexShrink: 0 }}>
+                      <div style={{ width: `${barWidth}%`, height: 4, borderRadius: 20, background: isLeader ? '#c9a84c' : 'rgba(136,120,168,.5)' }} />
                     </div>
                   )}
 
-                  <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 14, color: isLeader ? '#9fc3ee' : '#8878a8', flexShrink: 0, minWidth: 16, textAlign: 'right' }}>
+                  <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 14, color: isLeader ? '#c9a84c' : '#8878a8', flexShrink: 0, minWidth: 16, textAlign: 'right' }}>
                     {p.voteCount}
                   </span>
 
-                  {isMyVote && <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#9fc3ee' }}>✓</span>}
+                  {locked && isMyVote && <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#c9a84c' }}>✓</span>}
                 </button>
               )
             })}
           </div>
 
           {myVoteSent && (
-            <p className="text-center" style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>
+            <p className="text-center" style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 12, color: '#8878a8' }}>
               Vote cast! Waiting for others…
             </p>
           )}
@@ -272,29 +265,20 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
 
   // ── Reveal (fake artist guesses) ────────────────────────────────────────────
   return (
-    <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: BG_FA }}>
-      <div className="absolute inset-0 pointer-events-none" style={{
-        background: 'radial-gradient(ellipse 70% 100% at 50% 0%, rgba(46,125,212,.1), transparent 70%)',
-      }} />
-      <BackNav label="A Fake Artist Goes to New York" arrowColor="rgba(159,195,238,.8)" labelColor="#9fc3ee" />
+    <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <div className="pt-3">
+        <SignalTopBar game="FAKE ARTIST" phase="Reveal" right={timeLeft !== null ? `${timeLeft}s` : undefined} rightGold={!!timeLeft && timeLeft <= 10} />
+      </div>
 
       <div className="flex-1 flex flex-col gap-4 px-[18px] pt-2 z-10 overflow-y-auto pb-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 20, color: '#f0dca0' }}>
-              The Drawing is Done!
-            </p>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8', marginTop: 2 }}>
-              Category: {faGameState.category}
-            </p>
-          </div>
-          {timeLeft !== null && (
-            <p className={timeLeft <= 10 ? 'animate-timer-pulse' : ''}
-               style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 28, color: timeLeft <= 10 ? '#ef4444' : '#e2c97e', flexShrink: 0 }}>
-              {timeLeft}s
-            </p>
-          )}
+        <div>
+          <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 22, color: '#f0dca0' }}>
+            The Drawing is Done!
+          </p>
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8', marginTop: 2 }}>
+            Category: {faGameState.category}
+          </p>
         </div>
 
         <DrawingDisplay faGameState={faGameState} height={220} />
@@ -317,7 +301,7 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
         {/* Fake artist guess input */}
         {isFakeArtist ? (
           <div className="rounded-[16px] p-4 flex flex-col gap-3"
-               style={{ background: 'rgba(239,68,68,.1)', border: '1px solid rgba(239,68,68,.4)' }}>
+               style={{ background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.3)' }}>
             <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#f87171' }}>
               You are the Fake Artist — guess the word to win!
             </p>
@@ -346,8 +330,8 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
           </div>
         ) : (
           <div className="rounded-[16px] p-4 text-center"
-               style={{ background: 'rgba(14,20,40,.5)', border: '1px solid rgba(46,125,212,.2)' }}>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: '#e8d5b0' }}>
+               style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)' }}>
+            <p style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: '#8878a8' }}>
               {timeLeft !== null && timeLeft > 0
                 ? `The Fake Artist has ${timeLeft}s to guess the word…`
                 : "Time's up — moving to voting!"}
