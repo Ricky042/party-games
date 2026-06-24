@@ -70,10 +70,6 @@ export function DayScreen({ game }: { game: GameHook }) {
   const deadPlayers  = players.filter(p => !p.alive)
   const needed       = votesNeeded(alivePlayers.length)
 
-  async function startTimer(minutes: number) {
-    await updateGame({ dayTimerEndsAt: Date.now() + minutes * 60 * 1000 } as Partial<GameState>)
-  }
-
   async function handleNominate() {
     if (!selectedTarget || !myPlayer || !gameState) return
     setBusy(true)
@@ -206,22 +202,6 @@ export function DayScreen({ game }: { game: GameHook }) {
               ⚠️ The Scarlet Woman has become the Imp!
             </p>
           </div>
-        )}
-
-        {/* Timer controls — only when no active timer */}
-        {timeLeft === null && (
-          amHost ? (
-            <div className="rounded-[14px] p-4" style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)' }}>
-              <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8', marginBottom: 8 }}>Start a timer?</p>
-              <div className="flex gap-2 justify-center">
-                {[3, 5, 7, 10].map(m => (
-                  <button key={m} className="btn-secondary py-1 px-3 text-sm" onClick={() => startTimer(m)}>{m}m</button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>⏳ Discussion phase</p>
-          )
         )}
 
         {/* Alive players */}

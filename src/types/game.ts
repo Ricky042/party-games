@@ -83,6 +83,7 @@ export interface GameState {
   dawnTimerEndsAt: number | null  // set after resolution; auto-breaks dawn when 0
   nominations: Record<string, Nomination>
   dayTimerEndsAt: number | null
+  dayTimerPausedMs: number | null  // ms remaining when paused during a nomination
   executedTodayId: string | null
   executedTodayRole: RoleId | null
   killedLastNightIds: string[]

@@ -183,13 +183,13 @@ export function LobbyScreen({ game }: { game: GameHook }) {
         </div>
 
         {/* View roles link */}
-        <button
+        {/*<button
           className="z-10 mt-3 mb-1 mx-auto touch-manipulation"
           style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(201,168,76,.5)' }}
           onClick={() => setShowRoles(true)}
         >
           📖 View all roles
-        </button>
+        </button>*/}
 
         {/* Non-host waiting */}
         {!amHost && (

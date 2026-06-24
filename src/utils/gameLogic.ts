@@ -60,6 +60,7 @@ export function initializeGame(
     nightInfoMap: {},
     nominations: {},
     dayTimerEndsAt: null,
+    dayTimerPausedMs: null,
     executedTodayId: null,
     executedTodayRole: null,
     killedLastNightIds: [],
@@ -534,7 +535,8 @@ export function endNight(gs: GameState): Partial<GameState> {
     phase: win ? 'ended' : 'day',
     dayNumber: gs.dayNumber + 1,
     nominations: {},
-    dayTimerEndsAt: null,
+    dayTimerEndsAt: Date.now() + 150_000,
+    dayTimerPausedMs: null,
     winner: win?.winner ?? null,
     winReason: win?.reason ?? null,
     nightResolved: false,
@@ -557,10 +559,16 @@ export function addNomination(gs: GameState, nominatorId: string, nominatedId: s
   if (existing.some(n => n.nominatedId === nominatedId)) return null
 
   const id = `nom_${Date.now()}_${Math.random().toString(36).slice(2)}`
-  const nomination = { id, nominatorId, nominatedId, votes: [], complete: false, voteDeadlineAt: Date.now() + 60_000 }
+  const nomination = { id, nominatorId, nominatedId, votes: [], complete: false, voteDeadlineAt: Date.now() + 20_000 }
 
   const updates: Partial<GameState> = {
     nominations: { ...gs.nominations, [id]: nomination }
+  }
+
+  // Pause the main discussion timer while voting happens
+  if (gs.dayTimerEndsAt != null) {
+    updates.dayTimerPausedMs = Math.max(0, gs.dayTimerEndsAt - Date.now())
+    updates.dayTimerEndsAt = null
   }
 
   // Virgin ability: if Virgin nominated and nominator is Townsfolk, execute nominator
@@ -632,7 +640,10 @@ export function resolveVote(gs: GameState, nominationId: string): Partial<GameSt
     nominations: {
       ...gs.nominations,
       [nominationId]: { ...nomination, complete: true }
-    }
+    },
+    ...(gs.dayTimerPausedMs != null
+      ? { dayTimerEndsAt: Date.now() + gs.dayTimerPausedMs, dayTimerPausedMs: null }
+      : {}),
   }
 }
 
