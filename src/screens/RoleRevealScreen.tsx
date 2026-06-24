@@ -92,12 +92,13 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
         </div>
       )}
 
-      <p className="z-10 mt-6 mb-0" style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>
+      <div className="z-10 flex-1 flex flex-col items-center justify-center w-full">
+      <p className="mb-3" style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>
         Your Role
       </p>
 
       {/* Role card */}
-      <div className="z-10 mt-3 px-[18px] w-full relative" style={{ perspective: '1000px' }}>
+      <div className="px-[18px] w-full relative" style={{ perspective: '1000px' }}>
         <div
           className="relative cursor-pointer select-none"
           style={{
@@ -178,9 +179,10 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
           </div>
         </div>
       </div>
+      </div>
 
       {/* Actions */}
-      <div className="z-10 w-full px-[18px] mt-auto pt-5 flex flex-col gap-3">
+      <div className="z-10 w-full px-[18px] pt-3 pb-4 flex flex-col gap-3 flex-shrink-0">
         {revealed && !confirmed && (
           <GoldCTA label="I know my role" onClick={confirmRole} />
         )}
@@ -211,8 +213,6 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
         )}
 
       </div>
-
-      <div style={{ height: 30 }} />
     </div>
   )
 }

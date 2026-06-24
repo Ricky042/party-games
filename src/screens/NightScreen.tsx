@@ -74,8 +74,6 @@ export function NightScreen({ game }: { game: GameHook }) {
 
   const isRKPrompt  = gameState.ravenKeeperPromptId === myPlayerId && !gameState.ravenKeeperChoiceId
   const nightNumber = gameState.dayNumber + 1
-  const submitCount = nightActors.filter(id => id in nightChoices).length
-
   async function handleSubmitChoice(t1: string, t2?: string) {
     await updateGame({
       nightChoices: { [myPlayerId]: { t1, t2: t2 ?? null } }
@@ -86,16 +84,6 @@ export function NightScreen({ game }: { game: GameHook }) {
     if (!gameState) return
     const updates = resolveRavenKeeper(gameState, myPlayerId, targetId)
     await updateGame(updates as Partial<GameState>)
-  }
-
-  async function handleResolveNow() {
-    if (!gameState || resolvedRef.current || busy) return
-    setBusy(true)
-    resolvedRef.current = true
-    try {
-      const updates = resolveAllNightChoices(gameState)
-      await updateGame(updates as Partial<GameState>)
-    } catch { resolvedRef.current = false } finally { setBusy(false) }
   }
 
   async function handleDawnBreaks() {
@@ -269,7 +257,7 @@ export function NightScreen({ game }: { game: GameHook }) {
 
       {/* Night actions — flex:1 when no timer, capped scroll when timer shown */}
       {!showSleepScreen && (
-        <div className={`flex flex-col items-center gap-5 px-[18px] w-full z-10 overflow-y-auto ${timeLeft !== null ? 'flex-shrink-0 max-h-[55vh]' : 'flex-1 pt-4'} ${amHost && gameState.phase !== 'firstNight' ? 'pb-52' : 'pb-28'}`}>
+        <div className={`flex flex-col items-center gap-5 px-[18px] w-full z-10 overflow-y-auto ${timeLeft !== null ? 'flex-shrink-0 max-h-[55vh]' : 'flex-1 pt-4'} pb-28`}>
           {timeLeft === null && (
             <div className="text-center">
               <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 28, letterSpacing: 3, color: '#f0dca0' }}>
@@ -310,26 +298,6 @@ export function NightScreen({ game }: { game: GameHook }) {
         </div>
       )}
 
-      {/* Host controls — hidden on first night so players can't see action counts or skip */}
-      {amHost && gameState.phase !== 'firstNight' && (
-        <div className="fixed bottom-6 left-4 right-4 flex flex-col gap-2 z-20 max-w-sm mx-auto">
-          <div className="rounded-[14px] p-3 text-center"
-               style={{ background: 'rgba(12,11,16,.95)', border: '1px solid rgba(255,255,255,.06)' }}>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8' }}>
-              {nightActors.length === 0
-                ? 'No active choices this night'
-                : `${submitCount} / ${nightActors.length} players submitted`}
-            </p>
-          </div>
-          <button
-            className="btn-secondary py-3 text-sm"
-            onClick={handleResolveNow}
-            disabled={busy || resolvedRef.current}
-          >
-            {busy ? 'Resolving…' : '⚡ Resolve Now'}
-          </button>
-        </div>
-      )}
 
     </div>
   )
