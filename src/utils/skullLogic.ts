@@ -22,13 +22,20 @@ export function nextActivePlayer(
   currentId: string,
   skipPassed = false,
 ): string {
-  const active = seatOrder.filter(id => {
+  const eligible = new Set(seatOrder.filter(id => {
     const p = players[id]
     return p && !p.eliminated && (!skipPassed || !p.passed)
-  })
-  if (active.length === 0) return currentId
-  const idx = active.indexOf(currentId)
-  return active[(idx + 1) % active.length]
+  }))
+  if (eligible.size === 0) return currentId
+  // Walk forward from currentId in the full seatOrder to find the next eligible player.
+  // Using the full seatOrder means currentId is always found even if it was filtered out.
+  const n = seatOrder.length
+  const start = seatOrder.indexOf(currentId)
+  for (let i = 1; i <= n; i++) {
+    const candidate = seatOrder[(start + i) % n]
+    if (eligible.has(candidate)) return candidate
+  }
+  return currentId
 }
 
 // Active (non-eliminated) player IDs in seat order
