@@ -279,6 +279,7 @@ export function NightScreen({ game }: { game: GameHook }) {
               players={allPlayersForChoice}
               timeLeft={timeLeft}
               submitted={false}
+              showHeader={!myEvilInfo}
               onSubmitOne={(id) => handleSubmitChoice(id)}
               onSubmitTwo={(id1, id2) => handleSubmitChoice(id1, id2)}
             />
@@ -290,10 +291,11 @@ export function NightScreen({ game }: { game: GameHook }) {
               players={allPlayersForChoice}
               timeLeft={timeLeft}
               submitted={true}
+              showHeader={!myEvilInfo}
             />
           )}
           {showPassiveInfo && (
-            <NightAction role={myPlayer.displayRole} info={myInfo!} players={[]} timeLeft={timeLeft} />
+            <NightAction role={myPlayer.displayRole} info={myInfo!} players={[]} timeLeft={timeLeft} showHeader={!myEvilInfo} />
           )}
         </div>
       )}

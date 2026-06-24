@@ -662,6 +662,8 @@ export function endDay(gs: GameState): Partial<GameState> {
   let players = { ...gs.players }
   let executedTodayId: string | null = null
   let executedTodayRole: RoleId | null = null
+  let scarletWomanActivatedId: string | null = null
+  let impOwnerId = gs.impOwnerId
 
   if (blockNom) {
     const executed = players[blockNom.nominatedId]
@@ -674,6 +676,17 @@ export function endDay(gs: GameState): Partial<GameState> {
       if (saintCheck) {
         return { players, executedTodayId, executedTodayRole, winner: saintCheck.winner, winReason: saintCheck.reason, phase: 'ended' }
       }
+
+      // Scarlet Woman — promote her if the Imp was executed and 5+ were alive
+      const executedWasImp = executed.role === 'imp' || gs.impOwnerId === blockNom.nominatedId
+      if (executedWasImp) {
+        const sw = tryScarletWoman(players)
+        if (sw.scarletWomanId) {
+          players = sw.players
+          scarletWomanActivatedId = sw.scarletWomanId
+          impOwnerId = sw.scarletWomanId
+        }
+      }
     }
   }
 
@@ -683,11 +696,26 @@ export function endDay(gs: GameState): Partial<GameState> {
     return { players, winner: 'good', winReason: 'The Mayor guided the village to victory — 3 players remain with no execution.', phase: 'ended' }
   }
 
-  const win = checkWinConditions({ ...gs, players } as GameState)
-  if (win) return { players, executedTodayId, executedTodayRole, winner: win.winner, winReason: win.reason, phase: 'ended' }
+  const win = checkWinConditions({ ...gs, players, impOwnerId } as GameState)
+  if (win) return { players, executedTodayId, executedTodayRole, scarletWomanActivatedId, impOwnerId, winner: win.winner, winReason: win.reason, phase: 'ended' }
 
-  const nightUpdates = startNight({ ...gs, players, executedTodayId, executedTodayRole } as GameState)
-  return { executedTodayId, executedTodayRole, ...nightUpdates, nominations: {} }
+  const nightUpdates = startNight({ ...gs, players, executedTodayId, executedTodayRole, impOwnerId } as GameState)
+  return { executedTodayId, executedTodayRole, scarletWomanActivatedId, impOwnerId, ...nightUpdates, nominations: {} }
+}
+
+// Promotes Scarlet Woman to Imp if 5+ players were alive when the Demon died.
+// Call AFTER the dying Imp is already marked dead in `players`.
+function tryScarletWoman(
+  players: Record<string, Player>
+): { players: Record<string, Player>; scarletWomanId: string | null } {
+  const aliveAfterDeath = Object.values(players).filter(p => p.alive).length
+  if (aliveAfterDeath + 1 < 5) return { players, scarletWomanId: null }  // +1 = was alive before
+  const sw = Object.values(players).find(p => p.role === 'scarletWoman' && p.alive)
+  if (!sw) return { players, scarletWomanId: null }
+  return {
+    players: { ...players, [sw.id]: { ...players[sw.id], role: 'imp' as RoleId, displayRole: 'imp' as RoleId } },
+    scarletWomanId: sw.id,
+  }
 }
 
 // ── SLAYER ────────────────────────────────────────────────────────────────────
@@ -701,8 +729,15 @@ export function slayerShoot(gs: GameState, _slayerId: string, targetId: string):
 
   const isDemon = target.role === 'imp' || gs.impOwnerId === targetId
   if (isDemon) {
-    const players = { ...gs.players }
+    let players = { ...gs.players }
     players[targetId] = { ...players[targetId], alive: false }
+
+    const sw = tryScarletWoman(players)
+    if (sw.scarletWomanId) {
+      players = sw.players
+      updates.scarletWomanActivatedId = sw.scarletWomanId
+      updates.impOwnerId = sw.scarletWomanId
+    }
     updates.players = players
 
     const win = checkWinConditions({ ...gs, ...updates } as GameState)

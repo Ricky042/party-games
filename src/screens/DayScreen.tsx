@@ -11,13 +11,12 @@ import { PLAYER_COLORS, SignalTopBar } from '../components/shared'
 type GameHook = ReturnType<typeof useGame>
 
 export function DayScreen({ game }: { game: GameHook }) {
-  const { gameState, myPlayer, myPlayerId, amHost, updateGame, leaveGame, closeRoom } = game
+  const { gameState, myPlayer, myPlayerId, amHost, updateGame } = game
   const [view, setView]               = useState<'main' | 'slayer'>('main')
   const [selectedTarget, setSelected] = useState<string | null>(null)
   const [busy, setBusy]               = useState(false)
   const [timeLeft, setTimeLeft]       = useState<number | null>(null)
   const [nomTimeLeft, setNomTimeLeft] = useState<number | null>(null)
-  const [showMenu, setShowMenu]       = useState(false)
   const [showRoles, setShowRoles]     = useState(false)
 
   const gameStateRef  = useRef(gameState)
@@ -124,28 +123,8 @@ export function DayScreen({ game }: { game: GameHook }) {
     <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
       {showRoles && <RoleListModal onClose={() => setShowRoles(false)} />}
 
-      {showMenu && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-end justify-center"
-             onClick={() => setShowMenu(false)}>
-          <div className="w-full max-w-sm rounded-t-[22px] p-6 flex flex-col gap-3"
-               style={{ background: '#16121e', border: '1px solid rgba(255,255,255,.08)' }}
-               onClick={e => e.stopPropagation()}>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8', textAlign: 'center', letterSpacing: 3, textTransform: 'uppercase' }}>Options</p>
-            <button className="btn-secondary py-3 text-sm" onClick={() => { setShowMenu(false); leaveGame() }}>← Leave Game</button>
-            {amHost && <button className="btn-danger py-3 text-sm" onClick={() => { setShowMenu(false); closeRoom() }}>✕ Close Room for Everyone</button>}
-            <button className="text-muted text-sm py-2" onClick={() => setShowMenu(false)}>Cancel</button>
-          </div>
-        </div>
-      )}
-
-      <div className="flex-shrink-0">
-        <div className="pt-3">
-          <SignalTopBar game="BOTC" phase={`Day ${gameState.dayNumber}`} right={activeNomination ? 'Voting' : 'Discussion'} rightGold={!!activeNomination} />
-        </div>
-        <div className="flex justify-between px-5 py-1" style={{ borderBottom: '1px solid rgba(255,255,255,.04)' }}>
-          <button onClick={() => setShowRoles(true)} style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#8878a8', display: 'flex', alignItems: 'center', gap: 4 }}>📖 Roles</button>
-          <button onClick={() => setShowMenu(true)} style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#8878a8', display: 'flex', alignItems: 'center', gap: 4 }}>⚙️ Options</button>
-        </div>
+      <div className="flex-shrink-0 pt-3">
+        <SignalTopBar game="BOTC" phase={`Day ${gameState.dayNumber}`} right={activeNomination ? 'Voting' : 'Discussion'} rightGold={!!activeNomination} />
       </div>
 
       {/* Hero discussion timer — dominates when active, hidden during voting */}
@@ -163,8 +142,9 @@ export function DayScreen({ game }: { game: GameHook }) {
 
       <div className={`flex flex-col z-10 overflow-y-auto ${timeLeft !== null && !activeNomination ? 'flex-shrink-0 max-h-[60vh]' : 'flex-1'}`}>
       <div className="flex flex-col gap-4 px-[18px] py-3 pb-32 w-full">
-        {/* Role panel */}
-        <div className="flex justify-end">
+        {/* Role buttons row */}
+        <div className="flex justify-between items-center">
+          <button onClick={() => setShowRoles(true)} style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#8878a8', display: 'flex', alignItems: 'center', gap: 4 }}>📖 All Roles</button>
           <RolePanelButton myPlayer={myPlayer} nightLog={myNightLog} />
         </div>
         {/* Death reveal banner */}
@@ -224,7 +204,9 @@ export function DayScreen({ game }: { game: GameHook }) {
               const inner = (
                 <>
                   <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: isSelected ? '#e2c97e' : '#e8d5b0', flex: 1 }}>
-                    {p.name}{isMe && <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: '#8878a8' }}> (you)</span>}
+                    {p.name}
+                    {isMe && <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: '#8878a8' }}> (you)</span>}
+                    {p.role === 'drunk' && <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: '#f59e0b' }}> [Drunk]</span>}
                   </span>
                   {alreadyNominatedThisPlayer && (
                     <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: 'rgba(136,120,168,.45)' }}>nominated</span>

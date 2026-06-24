@@ -310,7 +310,7 @@ export function summarizeNightInfo(info: NightInfoPayload): string {
         const minions = info.minionEntries.map(m => `${m.name} (${m.role})`).join(', ')
         return `You are the Demon. Minions: ${minions || 'none'}. Bluffs to claim: ${info.bluffs.join(', ')}.`
       }
-      return `You are a Minion. Demon: ${info.demonName} (${info.demonRole}). Bluffs: ${info.bluffs.join(', ')}.`
+      return `You are a Minion. Demon: ${info.demonName} (${info.demonRole}).`
     case 'twoPlayer':
       return `One of ${info.player1Name} or ${info.player2Name} is the ${info.roleName}.`
     case 'count':

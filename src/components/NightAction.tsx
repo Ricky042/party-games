@@ -9,11 +9,12 @@ interface Props {
   players: Player[]
   timeLeft?: number | null
   submitted?: boolean
+  showHeader?: boolean
   onSubmitOne?: (targetId: string) => void
   onSubmitTwo?: (target1Id: string, target2Id: string) => void
 }
 
-export function NightAction({ role, info, players, timeLeft, submitted, onSubmitOne, onSubmitTwo }: Props) {
+export function NightAction({ role, info, players, timeLeft, submitted, showHeader = true, onSubmitOne, onSubmitTwo }: Props) {
   const [selected1, setSelected1] = useState<string | null>(null)
   const [selected2, setSelected2] = useState<string | null>(null)
 
@@ -41,18 +42,20 @@ export function NightAction({ role, info, players, timeLeft, submitted, onSubmit
 
   return (
     <div className="flex flex-col items-center gap-6 px-6 w-full max-w-sm z-10 animate-slide-up">
-      <div className="text-center">
-        <span className="text-4xl">{roleEmoji}</span>
-        <p className="text-muted text-xs uppercase tracking-widest mt-1">You wake…</p>
-        <h2 className={`font-gothic text-2xl font-bold mt-1 ${roleDef.alignment === 'evil' ? 'text-blood-light' : 'text-gold'}`}>
-          {roleDef.name}
-        </h2>
-        {timeLeft !== null && timeLeft !== undefined && !submitted && (
-          <p className={`text-sm font-bold mt-1 ${timeLeft <= 5 ? 'text-red-400' : 'text-muted'}`}>
-            {timeLeft}s remaining
-          </p>
-        )}
-      </div>
+      {showHeader && (
+        <div className="text-center">
+          <span className="text-4xl">{roleEmoji}</span>
+          <p className="text-muted text-xs uppercase tracking-widest mt-1">You wake…</p>
+          <h2 className={`font-gothic text-2xl font-bold mt-1 ${roleDef.alignment === 'evil' ? 'text-blood-light' : 'text-gold'}`}>
+            {roleDef.name}
+          </h2>
+          {timeLeft !== null && timeLeft !== undefined && !submitted && (
+            <p className={`text-sm font-bold mt-1 ${timeLeft <= 5 ? 'text-red-400' : 'text-muted'}`}>
+              {timeLeft}s remaining
+            </p>
+          )}
+        </div>
+      )}
 
       {submitted ? (
         <div className="info-panel w-full text-center border-green-500/40">
