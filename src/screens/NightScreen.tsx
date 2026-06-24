@@ -9,13 +9,12 @@ import { SignalTopBar } from '../components/shared'
 type GameHook = ReturnType<typeof useGame>
 
 export function NightScreen({ game }: { game: GameHook }) {
-  const { gameState, myPlayer, myPlayerId, amHost, updateGame, leaveGame, closeRoom } = game
+  const { gameState, myPlayer, myPlayerId, amHost, updateGame } = game
 
   // ── ALL HOOKS UNCONDITIONALLY AT TOP ─────────────────────────────────────────
   const [timeLeft, setTimeLeft]         = useState<number | null>(null)
   const [dawnTimeLeft, setDawnTimeLeft] = useState<number | null>(null)
-  const [showMenu, setShowMenu] = useState(false)
-  const [busy, setBusy]         = useState(false)
+  const [busy, setBusy] = useState(false)
   const resolvedRef  = useRef(false)
   const dawnFiredRef = useRef(false)
   const gameStateRef = useRef(gameState)
@@ -101,20 +100,6 @@ export function NightScreen({ game }: { game: GameHook }) {
   const isImp = myPlayer.role === 'imp' || gameState.impOwnerId === myPlayerId
   const allPlayersForChoice = Object.values(gameState.players).filter(p => p.alive && (isImp || p.id !== myPlayerId))
 
-  const menuOverlay = showMenu && (
-    <div className="fixed inset-0 z-50 bg-black/70 flex items-end justify-center"
-         onClick={() => setShowMenu(false)}>
-      <div className="w-full max-w-sm rounded-t-[22px] p-6 flex flex-col gap-3"
-           style={{ background: '#16121e', border: '1px solid rgba(255,255,255,.08)' }}
-           onClick={e => e.stopPropagation()}>
-        <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8', textAlign: 'center', letterSpacing: 3, textTransform: 'uppercase' }}>Options</p>
-        <button className="btn-secondary py-3 text-sm" onClick={() => { setShowMenu(false); leaveGame() }}>← Leave Game</button>
-        {amHost && <button className="btn-danger py-3 text-sm" onClick={() => { setShowMenu(false); closeRoom() }}>✕ Close Room for Everyone</button>}
-        <button className="text-muted text-sm py-2" onClick={() => setShowMenu(false)}>Cancel</button>
-      </div>
-    </div>
-  )
-
   // ── RESULTS / DAWN PHASE ────────────────────────────────────────────────────
   if (nightResolved) {
     const myWasDead    = (gameState.killedLastNightIds ?? []).includes(myPlayerId)
@@ -124,11 +109,6 @@ export function NightScreen({ game }: { game: GameHook }) {
       <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
         <div className="pt-3">
           <SignalTopBar game="BOTC" phase={`Night ${nightNumber}`} right="Dawn" rightGold={false} />
-        </div>
-
-        {menuOverlay}
-        <div className="flex justify-end px-5 py-1 flex-shrink-0">
-          <button onClick={() => setShowMenu(true)} style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#8878a8', display: 'flex', alignItems: 'center', gap: 4 }}>⚙️ Options</button>
         </div>
 
         <div className="flex-1 flex flex-col z-10 w-full overflow-y-auto">
@@ -228,11 +208,6 @@ export function NightScreen({ game }: { game: GameHook }) {
     <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
       <div className="pt-3">
         <SignalTopBar game="BOTC" phase={`Night ${nightNumber}`} right={hasMyChoice && !hasSubmitted ? 'Your action' : 'Waiting'} rightGold={hasMyChoice && !hasSubmitted} />
-      </div>
-
-      {menuOverlay}
-      <div className="flex justify-end px-5 py-1 flex-shrink-0">
-        <button onClick={() => setShowMenu(true)} style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#8878a8', display: 'flex', alignItems: 'center', gap: 4 }}>⚙️ Options</button>
       </div>
 
       {/* Hero: timer centered OR sleep centered */}

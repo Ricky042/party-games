@@ -20,6 +20,7 @@ export function RoleListModal({ onClose }: Props) {
     >
       <div
         className="w-full max-w-sm h-full flex flex-col bg-night-card/95 backdrop-blur-sm overflow-hidden"
+        style={{ paddingTop: 'env(safe-area-inset-top)' }}
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}

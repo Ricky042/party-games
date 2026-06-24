@@ -144,7 +144,7 @@ export function DayScreen({ game }: { game: GameHook }) {
       <div className="flex flex-col gap-4 px-[18px] py-3 pb-32 w-full">
         {/* Role buttons row */}
         <div className="flex justify-between items-center">
-          <button onClick={() => setShowRoles(true)} style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#8878a8', display: 'flex', alignItems: 'center', gap: 4 }}>📖 All Roles</button>
+          <button onClick={() => setShowRoles(true)} className="px-3 py-1.5 rounded-full border border-night-border bg-night-card text-parchment/70 text-xs font-medium">🎭 All Roles</button>
           <RolePanelButton myPlayer={myPlayer} nightLog={myNightLog} />
         </div>
         {/* Death reveal banner */}
