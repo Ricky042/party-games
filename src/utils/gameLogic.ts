@@ -598,8 +598,8 @@ function resolveImpKill(
   const target = newPlayers[targetId]
   if (!target || !target.alive) return { newPlayers, killedIds: [], scarletWomanId, ravenKeeperId }
 
-  // Soldier is immune to Demon
-  if (target.role === 'soldier') {
+  // Soldier is immune to Demon (not if drunk or poisoned)
+  if (target.role === 'soldier' && !target.poisoned) {
     return { newPlayers, killedIds: [], scarletWomanId, ravenKeeperId }
   }
 
@@ -608,8 +608,8 @@ function resolveImpKill(
     return { newPlayers, killedIds: [], scarletWomanId, ravenKeeperId }
   }
 
-  // Mayor bounce: if Mayor is killed, redirect to a random alive non-Demon player
-  if (target.role === 'mayor') {
+  // Mayor bounce: redirects to a random alive non-Demon player (not if drunk or poisoned)
+  if (target.role === 'mayor' && !target.poisoned) {
     const aliveNonDemon = Object.values(newPlayers).filter(
       p => p.alive && p.role !== 'imp' && p.id !== impId && p.id !== targetId
     )
@@ -677,9 +677,10 @@ export function addNomination(gs: GameState, nominatorId: string, nominatedId: s
   }
 
   // Virgin ability: if Virgin nominated and nominator is Townsfolk, execute nominator
+  // virginNominated is set regardless so the ability can't fire a second time if triggered while poisoned
   if (nominated.role === 'virgin' && !gs.virginNominated) {
     updates.virginNominated = true
-    if (ROLES[nominator.role].type === 'townsfolk') {
+    if (ROLES[nominator.role].type === 'townsfolk' && !nominated.poisoned) {
       // Nominator is immediately executed
       const players = { ...gs.players }
       players[nominatorId] = { ...players[nominatorId], alive: false }
@@ -797,7 +798,7 @@ export function endDay(gs: GameState): Partial<GameState> {
 
   // Mayor passive win: 3 alive, no execution
   const aliveNow = Object.values(players).filter(p => p.alive)
-  if (aliveNow.length === 3 && !executedTodayId && aliveNow.some(p => p.role === 'mayor')) {
+  if (aliveNow.length === 3 && !executedTodayId && aliveNow.some(p => p.role === 'mayor' && !p.poisoned)) {
     return { players, winner: 'good', winReason: 'The Mayor guided the village to victory — 3 players remain with no execution.', phase: 'ended' }
   }
 
@@ -825,14 +826,16 @@ function tryScarletWoman(
 
 // ── SLAYER ────────────────────────────────────────────────────────────────────
 
-export function slayerShoot(gs: GameState, _slayerId: string, targetId: string): Partial<GameState> {
+export function slayerShoot(gs: GameState, slayerId: string, targetId: string): Partial<GameState> {
   if (gs.slayerUsed) return {}
+  const slayer = gs.players[slayerId]
   const target = gs.players[targetId]
   if (!target?.alive) return {}
 
   const updates: Partial<GameState> = { slayerUsed: true }
 
-  const isDemon = target.role === 'imp' || gs.impOwnerId === targetId
+  const slayerMalfunctions = slayer?.poisoned || slayer?.role === 'drunk'
+  const isDemon = !slayerMalfunctions && (target.role === 'imp' || gs.impOwnerId === targetId)
   if (isDemon) {
     let players = { ...gs.players }
     players[targetId] = { ...players[targetId], alive: false }
@@ -861,7 +864,7 @@ export function slayerShoot(gs: GameState, _slayerId: string, targetId: string):
 
 function checkSaintExecution(executedId: string, gs: GameState): { winner: 'good' | 'evil'; reason: string } | null {
   const executed = gs.players[executedId]
-  if (executed?.role === 'saint') {
+  if (executed?.role === 'saint' && !executed.poisoned) {
     return { winner: 'evil', reason: 'The Saint was executed — evil wins!' }
   }
   return null
