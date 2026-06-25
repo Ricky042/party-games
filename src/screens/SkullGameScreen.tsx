@@ -345,7 +345,7 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
         )}
 
         {/* Bottom action bar */}
-        <div className="flex-shrink-0 z-10 px-[18px] pt-2" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)', background: 'linear-gradient(to top, rgba(12,11,16,.97) 60%, transparent)' }}>
+        <div className="flex-shrink-0 z-10 px-[18px] pt-2" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)' }}>
           {isMyTurn && !me.eliminated ? (
             <div className="flex flex-col gap-[9px]">
               {!wantsToBid && me.hand.length > 0 && (
@@ -645,82 +645,56 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
             <SignalTopBar game="SKULL" phase="Game Over" />
           </div>
 
-          <div className="flex-1 flex flex-col z-10 overflow-y-auto">
-            <div className="flex flex-col gap-4 px-[18px] pb-5 pt-3">
-
-              {/* Win declaration */}
-              <div className="text-center">
-                <div style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 4, color: 'rgba(201,168,76,.6)' }}>GAME OVER</div>
-                <div className="flex items-center justify-center mx-auto mt-[14px] mb-0"
-                  style={{ width: 80, height: 80, borderRadius: '50%', background: 'radial-gradient(circle, rgba(201,168,76,.3), rgba(28,18,56,.5))', border: '2px solid rgba(201,168,76,.55)', boxShadow: '0 0 30px rgba(201,168,76,.3)' }}>
-                  <div className="flex gap-[2px]">
-                    {[0, 1].map(i => (
-                      <div key={i} style={{ width: 22, height: 22, borderRadius: '50%', background: 'linear-gradient(145deg, #f0dca0, #c9a84c)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: '#16101f' }}>★</div>
-                    ))}
-                  </div>
-                </div>
-                <div className="text-gold-gradient mt-[14px]"
-                  style={{ fontFamily: '"Cinzel Decorative", Georgia, serif', fontWeight: 700, fontSize: 38, letterSpacing: 2, lineHeight: 1 }}>
-                  {winnerName}
-                </div>
-                <div style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 22, letterSpacing: 4, color: 'rgba(240,220,160,.65)', marginTop: 4 }}>
-                  {isMyWin ? 'YOU WIN!' : 'WINS!'}
-                </div>
-                <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 13, color: 'rgba(232,213,176,.55)', marginTop: 8 }}>
-                  Collected 2 tokens without being caught.
-                </div>
-              </div>
-
-              {/* Divider */}
-              <div className="flex items-center gap-3">
-                <div style={{ flex: 1, height: 1, background: 'rgba(201,168,76,.2)' }} />
-                <span style={{ fontFamily: 'Georgia, serif', fontSize: 14, color: 'rgba(201,168,76,.35)' }}>✦</span>
-                <div style={{ flex: 1, height: 1, background: 'rgba(201,168,76,.2)' }} />
-              </div>
-
-              {/* Final scores */}
-              <div>
-                <div style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', marginBottom: 8 }}>FINAL SCORES</div>
-                <div className="flex flex-col gap-1.5">
-                  {sortedPlayers.map((p, rank) => {
-                    const isWinner = p.id === gs.winner
-                    return (
-                      <div key={p.id} className="flex items-center gap-[11px] px-3"
-                        style={{
-                          height: isWinner ? 52 : 44, borderRadius: 8,
-                          borderLeft: isWinner ? '4px solid #c9a84c' : `3px solid ${p.color}`,
-                          background: isWinner ? 'rgba(201,168,76,.08)' : 'rgba(255,255,255,.025)',
-                        }}>
-                        <div style={{ flex: 1 }}>
-                          <div style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: isWinner ? 15 : 14, color: isWinner ? '#f0dca0' : '#e8d5b0' }}>
-                            {p.name}{p.id === myPlayerId ? <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: '#8878a8' }}> (you)</span> : ''}
-                          </div>
-                          <div style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: isWinner ? '#c9a84c' : '#8878a8', marginTop: 1 }}>
-                            {rank === 0 ? `${p.tokens} tokens · winner` : `${p.tokens} token${p.tokens !== 1 ? 's' : ''}`}
-                          </div>
-                        </div>
-                        <TokenDots count={p.tokens} size={isWinner ? 20 : 17} />
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-
-              {/* Actions */}
-              {skullAmHost && (
-                <button className="w-full touch-manipulation active:scale-[.97] transition-transform"
-                  style={{ height: 52, borderRadius: 14, background: 'linear-gradient(145deg, #e2c97e, #c9a84c)', color: '#16101f', fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 16, letterSpacing: 1, boxShadow: '0 8px 22px rgba(201,168,76,.28)', border: 'none' }}
-                  onClick={handlePlayAgain}>
-                  Play Again
-                </button>
-              )}
-              <button className="touch-manipulation"
-                style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.55)', textAlign: 'center' }}
-                onClick={leaveGame}>
-                Return to Hub
-              </button>
-
+          {/* Hero — flex:1 */}
+          <div className="flex-1 flex flex-col items-center justify-center z-10 gap-[10px]">
+            <div className="flex gap-2">
+              {[0, 1].map(i => (
+                <div key={i} style={{ width: 28, height: 28, borderRadius: '50%', background: 'linear-gradient(145deg, #e2c97e, #c9a84c)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, color: '#16101f' }}>★</div>
+              ))}
             </div>
+            <div style={{ fontFamily: '"Cinzel Decorative", Georgia, serif', fontWeight: 700, fontSize: 46, letterSpacing: 2, lineHeight: 1, background: 'linear-gradient(180deg, #f0dca0, #c9a84c 55%, #8a6a20)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>
+              {winnerName}
+            </div>
+            <div style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 20, letterSpacing: 5, color: 'rgba(240,220,160,.5)' }}>
+              WINS
+            </div>
+            <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 13, color: 'rgba(232,213,176,.45)' }}>
+              {isMyWin ? 'You collected 2 tokens.' : '2 tokens collected.'}
+            </div>
+          </div>
+
+          {/* Bottom — flex-shrink:0 */}
+          <div className="flex-shrink-0 z-10 px-[18px] flex flex-col gap-[4px]" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)' }}>
+            <div style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', marginBottom: 4 }}>FINAL SCORES</div>
+            {sortedPlayers.map(p => {
+              const isWinner = p.id === gs.winner
+              return (
+                <div key={p.id} className="flex items-center gap-[10px] px-[14px]"
+                  style={{
+                    height: isWinner ? 52 : 44, borderRadius: 10,
+                    borderLeft: isWinner ? '4px solid #c9a84c' : `3px solid ${p.color}`,
+                    background: isWinner ? 'rgba(201,168,76,.08)' : 'rgba(255,255,255,.02)',
+                  }}>
+                  <div style={{ width: 8, height: 8, borderRadius: '50%', background: p.color, flexShrink: 0 }} />
+                  <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: isWinner ? 14 : 13, color: isWinner ? '#f0dca0' : '#e8d5b0', flex: 1 }}>
+                    {p.name}{p.id === myPlayerId ? <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: '#8878a8' }}> (you)</span> : ''}
+                  </span>
+                  <TokenDots count={p.tokens} size={isWinner ? 18 : 15} />
+                </div>
+              )
+            })}
+            {skullAmHost && (
+              <button className="w-full touch-manipulation active:scale-[.97] transition-transform mt-2"
+                style={{ height: 52, borderRadius: 14, background: 'linear-gradient(145deg, #e2c97e, #c9a84c)', color: '#16101f', fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 16, letterSpacing: 1, boxShadow: '0 8px 22px rgba(201,168,76,.28)', border: 'none' }}
+                onClick={handlePlayAgain}>
+                Play Again
+              </button>
+            )}
+            <button className="touch-manipulation py-2"
+              style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.55)', textAlign: 'center' }}
+              onClick={leaveGame}>
+              Return to Hub
+            </button>
           </div>
         </div>
       )
@@ -736,104 +710,101 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
           <SignalTopBar game="SKULL" phase="Round End" />
         </div>
 
-        <div className="flex-1 flex flex-col z-10 overflow-y-auto">
-          <div className="flex flex-col items-center gap-4 px-[18px] pb-5 pt-3">
-
-            {isSkull ? (
-              <>
-                <div className="text-center w-full">
-                  <div style={{ fontFamily: 'Georgia, serif', fontSize: 11, letterSpacing: 4, color: 'rgba(239,68,68,.6)' }}>ROUND OVER</div>
-                  <div className="mx-auto mt-[14px] animate-skull-pulse flex items-center justify-center"
-                    style={{ width: 88, height: 88, borderRadius: '50%', background: 'radial-gradient(circle, #2a0808, #140404)', border: '2px solid rgba(239,68,68,.6)', fontSize: 44 }}>
-                    💀
-                  </div>
-                  <div style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 26, letterSpacing: 1, marginTop: 10, background: 'linear-gradient(180deg, #ff8080, #ef4444 55%, #991b1b)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>
-                    Skull Found!
-                  </div>
-                  <div style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: 'rgba(232,213,176,.7)', marginTop: 8, fontStyle: 'italic' }}>
-                    {flipperIsMe ? 'You flipped' : `${flipperPlayer?.name} flipped`} {skullOwnerName === (flipperIsMe ? me.name : flipperPlayer?.name) ? 'their own skull' : `${skullOwnerName}'s skull`}.
-                  </div>
+        {/* Hero — flex:1 */}
+        <div className="flex-1 flex flex-col items-center justify-center z-10 px-7 gap-4">
+          {isSkull ? (
+            <>
+              <div className="flex items-center justify-center animate-skull-pulse"
+                style={{ width: 80, height: 80, borderRadius: '50%', background: 'rgba(180,20,20,.14)', border: '2px solid rgba(239,68,68,.5)', fontSize: 38 }}>
+                💀
+              </div>
+              <div className="text-center">
+                <div style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 26, color: '#f0dca0' }}>
+                  Skull Found!
                 </div>
-
-                {/* Revealed stack */}
-                {skullOwnerPlayer && (
-                  <div className="w-full rounded-[16px] p-[14px]" style={{ background: 'rgba(100,14,14,.2)', border: '1px solid rgba(239,68,68,.3)' }}>
-                    <div className="flex items-center gap-[11px] mb-[10px]">
-                      <div style={{ width: 10, height: 10, borderRadius: '50%', background: skullOwnerPlayer.color }} />
-                      <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#e8d5b0' }}>{skullOwnerPlayer.name}'s stack — revealed</span>
-                    </div>
-                    <div className="flex gap-2">
-                      {skullOwnerPlayer.stack.map((c, i) => {
-                        const flippedN = flippedCounts[gs.skullOwnerId!] ?? 0
-                        return i < flippedN ? <CoasterRevealed key={i} type={c} size={44} /> : <CoasterHidden key={i} size={44} />
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {/* Penalty */}
-                <div className="w-full rounded-[16px] p-[14px]" style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)' }}>
-                  <div style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', marginBottom: 9 }}>
-                    {flipperIsMe ? 'YOU' : flipperPlayer?.name?.toUpperCase()} — LOSES A COASTER
-                  </div>
-                  <div style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: 'rgba(232,213,176,.7)', marginBottom: 10, lineHeight: 1.5 }}>
-                    One coaster is <span style={{ color: '#ef4444' }}>randomly removed</span> from {flipperIsMe ? 'your' : `${flipperPlayer?.name}'s`} hand.
-                  </div>
-                  {flipperIsMe && (
-                    <div className="flex items-center gap-[10px]">
-                      <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8' }}>Remaining hand:</span>
-                      <div className="flex gap-1">
-                        {me.hand.map((c, i) => <CoasterRevealed key={i} type={c} size={36} />)}
-                      </div>
-                      {me.eliminated && <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#ef4444' }}>eliminated!</span>}
-                    </div>
-                  )}
-                </div>
-              </>
-            ) : (
-              <div className="text-center w-full">
-                <div style={{ fontFamily: 'Georgia, serif', fontSize: 11, letterSpacing: 4, color: 'rgba(34,197,94,.6)' }}>ROUND OVER</div>
-                <div className="mx-auto mt-[14px] flex items-center justify-center"
-                  style={{ width: 88, height: 88, borderRadius: '50%', background: 'radial-gradient(circle, #0d2b10, #051208)', border: '2px solid rgba(34,197,94,.55)', fontSize: 44 }}>
-                  ✓
-                </div>
-                <div style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 26, letterSpacing: 1, marginTop: 10, background: 'linear-gradient(180deg, #86efac, #22c55e 55%, #15803d)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>
-                  Success!
-                </div>
-                <div style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: 'rgba(232,213,176,.7)', marginTop: 8, fontStyle: 'italic' }}>
-                  {roundWinnerName ?? 'The bidder'} flipped {currentBid} coasters without a skull!
+                <div style={{ fontFamily: 'Georgia, serif', fontSize: 14, color: 'rgba(232,213,176,.6)', marginTop: 6, fontStyle: 'italic' }}>
+                  {flipperIsMe ? 'You flipped' : `${flipperPlayer?.name} flipped`}{' '}
+                  {skullOwnerName === (flipperIsMe ? me.name : flipperPlayer?.name) ? 'their own skull' : `${skullOwnerName}'s skull`}.
                 </div>
               </div>
-            )}
+            </>
+          ) : (
+            <>
+              <div className="flex items-center justify-center"
+                style={{ width: 80, height: 80, borderRadius: '50%', background: 'rgba(14,43,16,.5)', border: '2px solid rgba(34,197,94,.55)', fontSize: 38 }}>
+                ✓
+              </div>
+              <div className="text-center">
+                <div style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 26, color: '#86efac' }}>
+                  Success!
+                </div>
+                <div style={{ fontFamily: 'Georgia, serif', fontSize: 14, color: 'rgba(232,213,176,.6)', marginTop: 6, fontStyle: 'italic' }}>
+                  {roundWinnerName ?? 'The bidder'} flipped {currentBid} without a skull!
+                </div>
+              </div>
+            </>
+          )}
+        </div>
 
-            {/* Scores */}
-            <div className="w-full flex flex-col gap-1.5">
-              {seatOrder.filter(id => players[id]).map(id => {
-                const p = players[id]
-                return (
-                  <div key={id} className="flex items-center gap-[10px] px-3"
-                    style={{ height: 44, borderRadius: 8, borderLeft: `3px solid ${p.color}`, background: 'rgba(255,255,255,.025)' }}>
-                    <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#e8d5b0', flex: 1 }}>{p.name}</span>
-                    <TokenDots count={p.tokens} size={14} />
-                  </div>
-                )
-              })}
+        {/* Bottom — flex-shrink:0 */}
+        <div className="flex-shrink-0 z-10 px-[18px] flex flex-col gap-[6px]" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)' }}>
+          {/* Skull: revealed stack + penalty */}
+          {isSkull && skullOwnerPlayer && (
+            <div className="flex items-center gap-[11px] px-[14px]"
+              style={{ height: 52, borderRadius: 10, borderLeft: '4px solid rgba(239,68,68,.5)', background: 'rgba(180,20,20,.07)' }}>
+              <div style={{ width: 8, height: 8, borderRadius: '50%', background: skullOwnerPlayer.color, flexShrink: 0 }} />
+              <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 14, color: '#e8d5b0', flex: 1 }}>{skullOwnerPlayer.name}'s stack — revealed</span>
+              <div className="flex gap-1">
+                {skullOwnerPlayer.stack.map((c, i) => {
+                  const flippedN = flippedCounts[gs.skullOwnerId!] ?? 0
+                  return i < flippedN ? <CoasterRevealed key={i} type={c} size={34} /> : <CoasterHidden key={i} size={34} />
+                })}
+              </div>
             </div>
+          )}
+          {isSkull && flipperIsMe && (
+            <div className="px-[14px] py-[10px] rounded-[10px]" style={{ background: 'rgba(255,255,255,.02)', border: '1px solid rgba(255,255,255,.05)' }}>
+              <div style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(232,213,176,.65)', lineHeight: 1.6, marginBottom: me.hand.length > 0 ? 8 : 0 }}>
+                You lose a coaster at random. Remaining hand:
+              </div>
+              {me.hand.length > 0 ? (
+                <div className="flex items-center gap-[10px]">
+                  {me.hand.map((c, i) => <CoasterRevealed key={i} type={c} size={34} />)}
+                  {me.eliminated && <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#ef4444' }}>eliminated!</span>}
+                </div>
+              ) : (
+                <span style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#ef4444' }}>Eliminated — no coasters left.</span>
+              )}
+            </div>
+          )}
 
-            {/* Next round button (host only) */}
-            {skullAmHost ? (
-              <button className="w-full touch-manipulation active:scale-[.97] transition-transform"
-                style={{ height: 52, borderRadius: 14, background: 'linear-gradient(145deg, #e2c97e, #c9a84c)', color: '#16101f', fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 16, letterSpacing: 1, boxShadow: '0 8px 22px rgba(201,168,76,.28)', border: 'none' }}
-                onClick={nextRound}>
-                Next Round
-              </button>
-            ) : (
-              <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.5)', textAlign: 'center' }}>
-                Waiting for host to start next round…
-              </p>
-            )}
+          {/* Score rows */}
+          {seatOrder.filter(id => players[id]).map(id => {
+            const p = players[id]
+            const isMe = id === myPlayerId
+            return (
+              <div key={id} className="flex items-center gap-[10px] px-3"
+                style={{ height: 44, borderRadius: 8, borderLeft: `3px solid ${p.color}`, background: 'rgba(255,255,255,.025)' }}>
+                <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#e8d5b0', flex: 1 }}>
+                  {p.name}{isMe && <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: '#8878a8' }}> (you)</span>}
+                </span>
+                <TokenDots count={p.tokens} size={14} />
+              </div>
+            )
+          })}
 
-          </div>
+          {/* Next round */}
+          {skullAmHost ? (
+            <button className="w-full touch-manipulation active:scale-[.97] transition-transform mt-1"
+              style={{ height: 52, borderRadius: 14, background: 'linear-gradient(145deg, #e2c97e, #c9a84c)', color: '#16101f', fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 16, letterSpacing: 1, boxShadow: '0 8px 22px rgba(201,168,76,.28)', border: 'none' }}
+              onClick={nextRound}>
+              Next Round
+            </button>
+          ) : (
+            <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.5)', textAlign: 'center', paddingTop: 4 }}>
+              Waiting for host to start next round…
+            </p>
+          )}
         </div>
       </div>
     )
