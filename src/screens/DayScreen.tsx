@@ -167,13 +167,6 @@ export function DayScreen({ game }: { game: GameHook }) {
           </div>
         )}
 
-        {gameState.scarletWomanActivatedId && (
-          <div className="rounded-[14px] p-3 text-center" style={{ background: 'rgba(100,14,14,.2)', border: '1px solid rgba(239,68,68,.35)' }}>
-            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#f87171' }} className="animate-pulse">
-              ⚠️ The Scarlet Woman has become the Imp!
-            </p>
-          </div>
-        )}
 
         {/* Alive players */}
         <div>

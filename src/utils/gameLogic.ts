@@ -289,9 +289,16 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
       nightInfoMap[ftN1.id] = computeFortuneTellerResult(gs1, players[ftN1.id], choices[ftN1.id].t1!, choices[ftN1.id].t2!)
     }
 
-    // Butler master choice (night 1)
+    // Butler master choice (night 1) — random if not submitted
     const butlerN1 = Object.values(gs.players).find(p => p.alive && (p.role === 'butler' || p.displayRole === 'butler'))
-    if (butlerN1) players[butlerN1.id] = { ...players[butlerN1.id], butlerMasterId: choices[butlerN1.id]?.t1 ?? null }
+    if (butlerN1) {
+      let masterId = choices[butlerN1.id]?.t1 ?? null
+      if (!masterId) {
+        const others = Object.values(players).filter(p => p.alive && p.id !== butlerN1.id)
+        if (others.length > 0) masterId = others[Math.floor(Math.random() * others.length)].id
+      }
+      players[butlerN1.id] = { ...players[butlerN1.id], butlerMasterId: masterId }
+    }
 
     const spy = Object.values(gs.players).find(p => p.alive && p.role === 'spy')
     if (spy) nightInfoMap[spy.id] = computeSpyInfo(gs1)
@@ -341,9 +348,16 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
       if (ut) nightInfoMap[undertaker.id] = ut
     }
 
-    // 8. Butler master choice
+    // 8. Butler master choice — random if not submitted
     const butler = Object.values(gs.players).find(p => p.alive && (p.role === 'butler' || p.displayRole === 'butler'))
-    if (butler) players[butler.id] = { ...players[butler.id], butlerMasterId: choices[butler.id]?.t1 ?? null }
+    if (butler) {
+      let masterId = choices[butler.id]?.t1 ?? null
+      if (!masterId) {
+        const others = Object.values(players).filter(p => p.alive && p.id !== butler.id)
+        if (others.length > 0) masterId = others[Math.floor(Math.random() * others.length)].id
+      }
+      players[butler.id] = { ...players[butler.id], butlerMasterId: masterId }
+    }
 
     // 9. Spy (sees post-kill grimoire)
     const spy = Object.values(gs.players).find(p => p.alive && p.role === 'spy')
