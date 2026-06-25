@@ -190,7 +190,6 @@ export function DayScreen({ game }: { game: GameHook }) {
                   <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: isSelected ? '#e2c97e' : '#e8d5b0', flex: 1 }}>
                     {p.name}
                     {isMe && <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: '#8878a8' }}> (you)</span>}
-                    {p.role === 'drunk' && <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: '#f59e0b' }}> [Drunk]</span>}
                   </span>
                   {alreadyNominatedThisPlayer && (
                     <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: 'rgba(136,120,168,.45)' }}>nominated</span>
