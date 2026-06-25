@@ -3,9 +3,6 @@ import type { useGame } from '../hooks/useGame'
 import { storeName } from '../utils/roomCode'
 import { GoldCTA, GhostCTA, BG_BOTC } from '../components/shared'
 import { IssuesPanel } from '../components/IssuesPanel'
-import bgBotc from '../assets/bg-botc.png'
-import bgFakeArtist from '../assets/bg-fakeartist.jpg'
-import bgSkull from '../assets/bg-skull.jpg'
 
 type GameHook = ReturnType<typeof useGame>
 type GameType = 'botc' | 'fakeArtist' | 'skull'
@@ -33,12 +30,10 @@ function BOTCCard({ onClick }: { onClick: () => void }) {
       onClick={onClick}
     >
       <div className="absolute inset-0" style={{
-        backgroundImage: `url(${bgBotc})`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
+        background: 'linear-gradient(145deg, #2a0a14 0%, #1c0a2e 55%, #0d0820 100%)',
       }} />
       <div className="absolute inset-0" style={{
-        background: 'linear-gradient(160deg, rgba(139,26,26,.15) 0%, rgba(10,6,20,.1) 42%, rgba(10,6,20,.75) 100%)',
+        background: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(139,26,26,.35), transparent 65%)',
       }} />
       <GenreBadge label="Tabletop" color="#f0dca0" />
       <div className="absolute inset-0 flex items-end justify-between p-5">
@@ -72,12 +67,10 @@ function FACard({ onClick }: { onClick: () => void }) {
       onClick={onClick}
     >
       <div className="absolute inset-0" style={{
-        backgroundImage: `url(${bgFakeArtist})`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
+        background: 'linear-gradient(145deg, #0a1628 0%, #0d1c3a 50%, #080c20 100%)',
       }} />
       <div className="absolute inset-0" style={{
-        background: 'linear-gradient(160deg, rgba(46,125,212,.15) 0%, rgba(10,6,20,.1) 44%, rgba(10,6,20,.75) 100%)',
+        background: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(46,125,212,.3), transparent 65%)',
       }} />
       <GenreBadge label="Drawing" color="#9fc3ee" />
       <div className="absolute inset-0 flex items-end justify-between p-5">
@@ -112,12 +105,10 @@ function SkullCard({ onClick }: { onClick: () => void }) {
       onClick={onClick}
     >
       <div className="absolute inset-0" style={{
-        backgroundImage: `url(${bgSkull})`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
+        background: 'linear-gradient(145deg, #1a0808 0%, #120610 55%, #0c0b10 100%)',
       }} />
       <div className="absolute inset-0" style={{
-        background: 'linear-gradient(160deg, rgba(80,0,0,.2) 0%, rgba(10,6,20,.1) 44%, rgba(10,6,20,.8) 100%)',
+        background: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(180,20,20,.28), transparent 65%)',
       }} />
       <GenreBadge label="Bluffing" color="#f5e6c8" />
       <div className="absolute inset-0 flex items-end justify-between p-5">
@@ -371,13 +362,8 @@ export function HomeScreen({ game }: { game: GameHook }) {
       </div>
 
       {/* CTA bar */}
-      <div className="px-[18px] pb-[10px] pt-2 z-10 flex-shrink-0 flex gap-3">
-        <div className="flex-1">
-          <GoldCTA label="Create Game" onClick={() => { setGameType('botc'); setView('create'); setLocalErr('') }} />
-        </div>
-        <div style={{ width: 106 }}>
-          <GhostCTA label="Join Code" onClick={() => { setView('join'); setLocalErr('') }} />
-        </div>
+      <div className="px-[18px] pb-[10px] pt-2 z-10 flex-shrink-0">
+        <GhostCTA label="Join Room" onClick={() => { setView('join'); setLocalErr('') }} />
       </div>
 
       <IssuesPanel />
