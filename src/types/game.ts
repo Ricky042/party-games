@@ -1,10 +1,20 @@
 export type RoleId =
+  // Trouble Brewing
   | 'washerwoman' | 'librarian' | 'investigator' | 'chef'
   | 'empath' | 'fortuneTeller' | 'undertaker' | 'monk'
   | 'ravenkeeper' | 'virgin' | 'slayer' | 'soldier' | 'mayor'
   | 'butler' | 'drunk' | 'recluse' | 'saint'
   | 'poisoner' | 'spy' | 'scarletWoman' | 'baron'
   | 'imp'
+  // Bad Moon Rising
+  | 'grandmother' | 'sailor' | 'chambermaid' | 'exorcist' | 'innkeeper'
+  | 'gambler' | 'cannibal' | 'courtier' | 'professor' | 'minstrel'
+  | 'teaLady' | 'pacifist' | 'fool'
+  | 'tinker' | 'moonchild' | 'goon' | 'lunatic'
+  | 'godfather' | 'devilsAdvocate' | 'assassin' | 'mastermind'
+  | 'zombuul' | 'pukka' | 'shabaloth' | 'po'
+
+export type BotcScript = 'troubleBrewing' | 'badMoonRising'
 
 export type RoleType = 'townsfolk' | 'outsider' | 'minion' | 'demon'
 export type Alignment = 'good' | 'evil'
@@ -71,6 +81,7 @@ export interface NightLogEntry {
 export interface GameState {
   roomCode: string
   phase: GamePhase
+  script: BotcScript
   dayNumber: number
   players: Record<string, Player>
   seatOrder: string[]

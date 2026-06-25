@@ -1,4 +1,4 @@
-import { RoleDefinition, RoleId } from '../types/game'
+import { BotcScript, RoleDefinition, RoleId } from '../types/game'
 
 export const ROLES: Record<RoleId, RoleDefinition> = {
   // ── TOWNSFOLK ──────────────────────────────────────────────────────────────
@@ -118,17 +118,165 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     ability: 'Each night*, choose a player: they die. If you kill yourself, a living Minion becomes the Imp.',
     firstNight: false, otherNights: true, hasNightChoice: true,
   },
+
+  // ── BAD MOON RISING — TOWNSFOLK ────────────────────────────────────────────
+  grandmother: {
+    id: 'grandmother', name: 'Grandmother', type: 'townsfolk', alignment: 'good',
+    ability: 'You start knowing a good player & their character. If the Demon kills them, you die too.',
+    firstNight: true, otherNights: false, hasNightChoice: false,
+  },
+  sailor: {
+    id: 'sailor', name: 'Sailor', type: 'townsfolk', alignment: 'good',
+    ability: "Each night, choose an alive player: either you or they are drunk until dusk. You can't die.",
+    firstNight: true, otherNights: true, hasNightChoice: true,
+  },
+  chambermaid: {
+    id: 'chambermaid', name: 'Chambermaid', type: 'townsfolk', alignment: 'good',
+    ability: 'Each night, choose 2 alive players (not yourself): you learn how many woke tonight due to their ability.',
+    firstNight: true, otherNights: true, hasNightChoice: true,
+  },
+  exorcist: {
+    id: 'exorcist', name: 'Exorcist', type: 'townsfolk', alignment: 'good',
+    ability: "Each night*, choose a player (different from last night): the Demon, if chosen, does not act and doesn't wake.",
+    firstNight: false, otherNights: true, hasNightChoice: true,
+  },
+  innkeeper: {
+    id: 'innkeeper', name: 'Innkeeper', type: 'townsfolk', alignment: 'good',
+    ability: "Each night*, choose 2 players: they can't die tonight, but 1 is drunk until dusk.",
+    firstNight: false, otherNights: true, hasNightChoice: true,
+  },
+  gambler: {
+    id: 'gambler', name: 'Gambler', type: 'townsfolk', alignment: 'good',
+    ability: 'Each night*, choose a player & guess their character: if wrong, you die.',
+    firstNight: false, otherNights: true, hasNightChoice: true,
+  },
+  cannibal: {
+    id: 'cannibal', name: 'Cannibal', type: 'townsfolk', alignment: 'good',
+    ability: 'You have the ability of the recently executed player. If they were evil, you are poisoned until a good player is executed.',
+    firstNight: false, otherNights: false, hasNightChoice: false,
+  },
+  courtier: {
+    id: 'courtier', name: 'Courtier', type: 'townsfolk', alignment: 'good',
+    ability: 'Once per game, at night, choose a character: they are drunk for 3 nights & days.',
+    firstNight: true, otherNights: true, hasNightChoice: true,
+  },
+  professor: {
+    id: 'professor', name: 'Professor', type: 'townsfolk', alignment: 'good',
+    ability: 'Once per game, at night*, choose a living non-Townsfolk: if they are the target character, they are resurrected.',
+    firstNight: false, otherNights: true, hasNightChoice: true,
+  },
+  minstrel: {
+    id: 'minstrel', name: 'Minstrel', type: 'townsfolk', alignment: 'good',
+    ability: 'When a Minion dies by execution, all other players (except Travellers) are drunk until dusk tomorrow.',
+    firstNight: false, otherNights: false, hasNightChoice: false,
+  },
+  teaLady: {
+    id: 'teaLady', name: 'Tea Lady', type: 'townsfolk', alignment: 'good',
+    ability: "If both your alive neighbours are good, they can't die.",
+    firstNight: false, otherNights: false, hasNightChoice: false,
+  },
+  pacifist: {
+    id: 'pacifist', name: 'Pacifist', type: 'townsfolk', alignment: 'good',
+    ability: 'Occasionally, the Storyteller may decide that an executed good player does not die.',
+    firstNight: false, otherNights: false, hasNightChoice: false,
+  },
+  fool: {
+    id: 'fool', name: 'Fool', type: 'townsfolk', alignment: 'good',
+    ability: "The first time you die, you don't.",
+    firstNight: false, otherNights: false, hasNightChoice: false,
+  },
+
+  // ── BAD MOON RISING — OUTSIDERS ────────────────────────────────────────────
+  tinker: {
+    id: 'tinker', name: 'Tinker', type: 'outsider', alignment: 'good',
+    ability: 'You might die at any time.',
+    firstNight: false, otherNights: false, hasNightChoice: false,
+  },
+  moonchild: {
+    id: 'moonchild', name: 'Moonchild', type: 'outsider', alignment: 'good',
+    ability: 'When you learn that you died, publicly choose an alive player: if good, they die.',
+    firstNight: false, otherNights: false, hasNightChoice: false,
+  },
+  goon: {
+    id: 'goon', name: 'Goon', type: 'outsider', alignment: 'good',
+    ability: 'Each night, the first player to choose you with their ability is drunk until dusk. You become their alignment.',
+    firstNight: false, otherNights: false, hasNightChoice: false,
+  },
+  lunatic: {
+    id: 'lunatic', name: 'Lunatic', type: 'outsider', alignment: 'good',
+    ability: 'You think you are a Demon, but you are not. The Demon knows who you are. You attack a player each night.',
+    firstNight: false, otherNights: false, hasNightChoice: false,
+  },
+
+  // ── BAD MOON RISING — MINIONS ──────────────────────────────────────────────
+  godfather: {
+    id: 'godfather', name: 'Godfather', type: 'minion', alignment: 'evil',
+    ability: 'You start knowing which Outsiders are in play. If 1 died today, choose a player tonight: they die. [-1 or +1 Outsider]',
+    firstNight: true, otherNights: true, hasNightChoice: true,
+  },
+  devilsAdvocate: {
+    id: 'devilsAdvocate', name: "Devil's Advocate", type: 'minion', alignment: 'evil',
+    ability: "Each night, choose a living player (different from last night): if executed tomorrow, they don't die.",
+    firstNight: true, otherNights: true, hasNightChoice: true,
+  },
+  assassin: {
+    id: 'assassin', name: 'Assassin', type: 'minion', alignment: 'evil',
+    ability: 'Once per game, at night*, choose a player: they die, even if for some reason they could not.',
+    firstNight: false, otherNights: true, hasNightChoice: true,
+  },
+  mastermind: {
+    id: 'mastermind', name: 'Mastermind', type: 'minion', alignment: 'evil',
+    ability: 'If the Demon is executed (ending the game), play continues secretly for 1 more day.',
+    firstNight: false, otherNights: false, hasNightChoice: false,
+  },
+
+  // ── BAD MOON RISING — DEMONS ───────────────────────────────────────────────
+  zombuul: {
+    id: 'zombuul', name: 'Zombuul', type: 'demon', alignment: 'evil',
+    ability: "Each night*, if no-one died today, choose a player: they die. You register as dead if you are not the Demon.",
+    firstNight: false, otherNights: true, hasNightChoice: true,
+  },
+  pukka: {
+    id: 'pukka', name: 'Pukka', type: 'demon', alignment: 'evil',
+    ability: 'Each night, choose a player: they are poisoned. The previously poisoned player dies then becomes unpoisoned.',
+    firstNight: true, otherNights: true, hasNightChoice: true,
+  },
+  shabaloth: {
+    id: 'shabaloth', name: 'Shabaloth', type: 'demon', alignment: 'evil',
+    ability: 'Each night*, choose 2 players: they die. You may choose a player that died tonight to not be dead.',
+    firstNight: false, otherNights: true, hasNightChoice: true,
+  },
+  po: {
+    id: 'po', name: 'Po', type: 'demon', alignment: 'evil',
+    ability: "Each night*, choose a player: they die. If you chose no-one last night, choose 3 players tonight.",
+    firstNight: false, otherNights: true, hasNightChoice: true,
+  },
 }
 
+// ── TROUBLE BREWING ────────────────────────────────────────────────────────────
 export const TOWNSFOLK: RoleId[] = [
   'washerwoman','librarian','investigator','chef','empath',
   'fortuneTeller','undertaker','monk','ravenkeeper','virgin',
   'slayer','soldier','mayor',
 ]
-
 export const OUTSIDERS: RoleId[] = ['butler','drunk','recluse','saint']
 export const MINIONS: RoleId[] = ['poisoner','spy','scarletWoman','baron']
 export const DEMONS: RoleId[] = ['imp']
+
+// ── BAD MOON RISING ────────────────────────────────────────────────────────────
+export const BMR_TOWNSFOLK: RoleId[] = [
+  'grandmother','sailor','chambermaid','exorcist','innkeeper',
+  'gambler','cannibal','courtier','professor','minstrel',
+  'teaLady','pacifist','fool',
+]
+export const BMR_OUTSIDERS: RoleId[] = ['tinker','moonchild','goon','lunatic']
+export const BMR_MINIONS: RoleId[] = ['godfather','devilsAdvocate','assassin','mastermind']
+export const BMR_DEMONS: RoleId[] = ['zombuul','pukka','shabaloth','po']
+
+export function getRoleArrays(script: BotcScript) {
+  if (script === 'badMoonRising') return { townsfolk: BMR_TOWNSFOLK, outsiders: BMR_OUTSIDERS, minions: BMR_MINIONS, demons: BMR_DEMONS }
+  return { townsfolk: TOWNSFOLK, outsiders: OUTSIDERS, minions: MINIONS, demons: DEMONS }
+}
 
 export function getRoleColor(type: string): string {
   switch (type) {

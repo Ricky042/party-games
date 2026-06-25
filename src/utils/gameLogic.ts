@@ -1,4 +1,4 @@
-import { GameState, NightInfoPayload, NightLogEntry, Player, RoleId } from '../types/game'
+import { BotcScript, GameState, NightInfoPayload, NightLogEntry, Player, RoleId } from '../types/game'
 import { ROLES, MINIONS } from '../data/roles'
 import { assignRoles } from './roleAssignment'
 import {
@@ -21,10 +21,11 @@ function shuffle<T>(arr: T[]): T[] {
 
 export function initializeGame(
   roomCode: string,
-  players: { id: string; name: string; isHost: boolean }[]
+  players: { id: string; name: string; isHost: boolean }[],
+  script: BotcScript = 'troubleBrewing',
 ): GameState {
   const playerIds = players.map(p => p.id)
-  const { roles, displayRoles, demonBluffs, fortuneTellerRedHerringIndex, seatOrder } = assignRoles(playerIds)
+  const { roles, displayRoles, demonBluffs, fortuneTellerRedHerringIndex, seatOrder } = assignRoles(playerIds, script)
 
   const playerMap: Record<string, Player> = {}
   seatOrder.forEach((id, seatIndex) => {
@@ -47,11 +48,12 @@ export function initializeGame(
     }
   })
 
-  const impOwner = seatOrder.find(id => playerMap[id].role === 'imp') ?? null
+  const impOwner = seatOrder.find(id => ROLES[playerMap[id].role]?.type === 'demon') ?? null
 
   return {
     roomCode,
     phase: 'roleReveal',
+    script,
     dayNumber: 0,
     players: playerMap,
     seatOrder,

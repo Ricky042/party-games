@@ -1,5 +1,5 @@
-import { RoleId } from '../types/game'
-import { TOWNSFOLK, OUTSIDERS, MINIONS, DEMONS } from '../data/roles'
+import { BotcScript, RoleId } from '../types/game'
+import { getRoleArrays, ROLES } from '../data/roles'
 import { getSetup, SetupDistribution } from '../data/setup'
 
 function shuffle<T>(arr: T[]): T[] {
@@ -19,53 +19,50 @@ export interface Assignment {
   seatOrder: string[]       // playerIds in shuffled seat order
 }
 
-export function assignRoles(playerIds: string[]): Assignment {
+export function assignRoles(playerIds: string[], script: BotcScript = 'troubleBrewing'): Assignment {
   const count = playerIds.length
   const setup = getSetup(count)
+  const { townsfolk, outsiders, minions, demons } = getRoleArrays(script)
 
-  const roles = buildRolePool(setup)
+  const roles = buildRolePool(setup, townsfolk, outsiders, minions, demons, script)
   const shuffledRoles = shuffle(roles)
-
-  // Identify if Baron is in the minion slots
-  // Baron already increased outsiders in buildRolePool, so we're good
 
   // Build display roles — Drunk gets a fake Townsfolk role not already in play
   const rolesInPlay = new Set(shuffledRoles)
   const drunkIndex = shuffledRoles.indexOf('drunk')
   let drunkDisplayRole: RoleId | null = null
   if (drunkIndex !== -1) {
-    const unusedTownsfolk = TOWNSFOLK.filter(r => !rolesInPlay.has(r))
+    const unusedTownsfolk = townsfolk.filter(r => !rolesInPlay.has(r))
     drunkDisplayRole = unusedTownsfolk.length > 0
       ? shuffle(unusedTownsfolk)[0]
-      : shuffle(TOWNSFOLK)[0]  // fallback: reuse if all TF in play (edge case with large counts)
+      : shuffle(townsfolk)[0]
   }
 
   const displayRoles: RoleId[] = shuffledRoles.map(r =>
     r === 'drunk' && drunkDisplayRole ? drunkDisplayRole : r
   )
 
-  // Demon bluffs: 3 Townsfolk/Outsider roles NOT in play (excluding Drunk's fake role)
+  // Demon bluffs: 3 Townsfolk/Outsider roles NOT in play
   const displayRolesSet = new Set(displayRoles)
-  const bluffPool = [...TOWNSFOLK, ...OUTSIDERS].filter(r => !displayRolesSet.has(r) && r !== 'drunk')
+  const bluffPool = [...townsfolk, ...outsiders].filter(r => !displayRolesSet.has(r) && r !== 'drunk')
   const demonBluffs = shuffle(bluffPool).slice(0, 3)
 
-  // Fortune Teller red herring: one non-Demon player who always registers as Demon
-  const demonPlayerIndex = shuffledRoles.indexOf('imp')
+  // Fortune Teller red herring: one non-Demon player (TB only; BMR has no Fortune Teller)
+  const isDemon = (r: RoleId) => ROLES[r]?.type === 'demon'
+  const demonIndex = shuffledRoles.findIndex(isDemon)
   let fortuneTellerRedHerringIndex: number | null = null
-  const nonDemonIndices = shuffledRoles
-    .map((_, i) => i)
-    .filter(i => shuffledRoles[i] !== 'imp')
-  if (nonDemonIndices.length > 0) {
-    fortuneTellerRedHerringIndex = shuffle(nonDemonIndices)[0]
-    // Ensure it's not the Drunk (they may already confuse info)
-    const drunkIdx = shuffledRoles.indexOf('drunk')
-    if (fortuneTellerRedHerringIndex === drunkIdx && nonDemonIndices.length > 1) {
-      fortuneTellerRedHerringIndex = nonDemonIndices.filter(i => i !== drunkIdx)[0]
+  if (script === 'troubleBrewing') {
+    const nonDemonIndices = shuffledRoles.map((_, i) => i).filter(i => !isDemon(shuffledRoles[i]))
+    if (nonDemonIndices.length > 0) {
+      fortuneTellerRedHerringIndex = shuffle(nonDemonIndices)[0]
+      const drunkIdx = shuffledRoles.indexOf('drunk')
+      if (fortuneTellerRedHerringIndex === drunkIdx && nonDemonIndices.length > 1) {
+        fortuneTellerRedHerringIndex = nonDemonIndices.filter(i => i !== drunkIdx)[0]
+      }
     }
   }
 
-  // impOwnerId is the player at demonPlayerIndex
-  void demonPlayerIndex
+  void demonIndex
 
   return {
     roles: shuffledRoles,
@@ -76,10 +73,13 @@ export function assignRoles(playerIds: string[]): Assignment {
   }
 }
 
-function buildRolePool(setup: SetupDistribution): RoleId[] {
-  // Randomly pick minions first — if Baron is chosen, adjust TF/outsider counts
-  const selectedMinions = shuffle(MINIONS).slice(0, setup.minions)
-  const hasBaron = selectedMinions.includes('baron')
+function buildRolePool(
+  setup: SetupDistribution,
+  townsfolk: RoleId[], outsiders: RoleId[], minions: RoleId[], demons: RoleId[],
+  script: BotcScript,
+): RoleId[] {
+  const selectedMinions = shuffle(minions).slice(0, setup.minions)
+  const hasBaron = script === 'troubleBrewing' && selectedMinions.includes('baron')
 
   let tfCount = setup.townsfolk
   let outCount = setup.outsiders
@@ -88,9 +88,9 @@ function buildRolePool(setup: SetupDistribution): RoleId[] {
     outCount = outCount + 2
   }
 
-  const selectedTF       = shuffle(TOWNSFOLK).slice(0, tfCount)
-  const selectedOutsiders = shuffle(OUTSIDERS).slice(0, outCount)
-  const selectedDemons   = shuffle(DEMONS).slice(0, setup.demons)
+  const selectedTF        = shuffle(townsfolk).slice(0, tfCount)
+  const selectedOutsiders = shuffle(outsiders).slice(0, outCount)
+  const selectedDemons    = shuffle(demons).slice(0, setup.demons)
 
   return [...selectedTF, ...selectedOutsiders, ...selectedMinions, ...selectedDemons]
 }

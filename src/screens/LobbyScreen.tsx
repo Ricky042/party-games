@@ -3,6 +3,7 @@ import type { useGame } from '../hooks/useGame'
 import { initializeGame } from '../utils/gameLogic'
 import { RoleListModal } from '../components/RoleListModal'
 import { GoldCTA, PLAYER_COLORS } from '../components/shared'
+import { BotcScript } from '../types/game'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -12,6 +13,7 @@ export function LobbyScreen({ game }: { game: GameHook }) {
   const [confirming, setConfirming] = useState<'leave' | 'close' | null>(null)
   const [err, setErr]               = useState('')
   const [showRoles, setShowRoles]   = useState(false)
+  const [selectedScript, setSelectedScript] = useState<BotcScript>('troubleBrewing')
   const listRef                     = useRef<HTMLDivElement>(null)
   const [dragging, setDragging]     = useState<number | null>(null)
   const [dropTarget, setDropTarget] = useState<number | null>(null)
@@ -68,7 +70,7 @@ export function LobbyScreen({ game }: { game: GameHook }) {
         const p = players[id]
         return { id: p.id, name: p.name, isHost: p.isHost }
       })
-      const newState = initializeGame(gameState.roomCode, playerList)
+      const newState = initializeGame(gameState.roomCode, playerList, selectedScript)
       await setGame(newState)
     } catch (e) {
       setErr((e as Error).message)
@@ -124,6 +126,36 @@ export function LobbyScreen({ game }: { game: GameHook }) {
           <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', opacity: 0.6, marginTop: 2 }}>
             Share to invite · {count} / {maxPlayers} joined
           </p>
+        </div>
+
+        {/* Script selector */}
+        <div className="px-[18px] flex-shrink-0 mt-4">
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>
+            Script
+          </p>
+          <div className="flex gap-2">
+            {([
+              { id: 'troubleBrewing' as BotcScript, label: 'Trouble Brewing', emoji: '🩸' },
+              { id: 'badMoonRising'  as BotcScript, label: 'Bad Moon Rising',  emoji: '🌙' },
+            ] as const).map(s => {
+              const active = selectedScript === s.id
+              return (
+                <button
+                  key={s.id}
+                  className="flex-1 py-2 rounded-[10px] touch-manipulation transition-all"
+                  style={{
+                    fontFamily: 'Georgia, serif', fontSize: 12,
+                    color:      active ? '#e2c97e' : '#8878a8',
+                    background: active ? 'rgba(201,168,76,.12)' : 'rgba(255,255,255,.03)',
+                    border:     active ? '1px solid rgba(201,168,76,.5)' : '1px solid rgba(255,255,255,.06)',
+                  }}
+                  onClick={() => amHost && setSelectedScript(s.id)}
+                >
+                  {s.emoji} {s.label}
+                </button>
+              )
+            })}
+          </div>
         </div>
 
         {/* Player list */}
