@@ -53,9 +53,9 @@ function randomInt(max: number): number {
 
 export function computeEvilReveal(gs: GameState, forPlayerId: string): NightInfoPayload {
   const allPlayers = playerList(gs)
-  const demon = allPlayers.find(p => p.role === 'imp' || (gs.impOwnerId && p.id === gs.impOwnerId))
-  const minions = allPlayers.filter(p => MINIONS.includes(p.role as RoleId) && p.id !== forPlayerId)
-  const iAmDemon = gs.players[forPlayerId]?.role === 'imp' || gs.impOwnerId === forPlayerId
+  const demon = allPlayers.find(p => ROLES[p.role]?.type === 'demon' || p.id === gs.impOwnerId)
+  const minions = allPlayers.filter(p => ROLES[p.role]?.type === 'minion' && p.id !== forPlayerId)
+  const iAmDemon = ROLES[gs.players[forPlayerId]?.role]?.type === 'demon' || gs.impOwnerId === forPlayerId
 
   return {
     kind: 'evilReveal',
@@ -329,6 +329,7 @@ export function summarizeNightInfo(info: NightInfoPayload): string {
       return info.note
     case 'chooseTarget':
     case 'chooseTwoTargets':
+    case 'chooseThreeTargets':
       return ''  // Action prompts aren't informational — skip
     case 'activeResult':
       return info.detail ? `${info.headline} — ${info.detail}` : `${info.headline}.`
@@ -387,17 +388,45 @@ export function computeAllNightInfo(
       if (player.role === 'poisoner') {
         map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to poison tonight.' }
       }
+      // Pukka wakes on first night
+      if (player.id === gs.impOwnerId && player.role === 'pukka') {
+        map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to poison tonight.' }
+      }
     } else {
       switch (player.displayRole) {
         case 'monk':          map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to protect from the Demon tonight.' }; break
         case 'fortuneTeller': map[player.id] = { kind: 'chooseTwoTargets', prompt: 'Choose 2 players to divine.' }; break
         case 'butler':        map[player.id] = { kind: 'chooseTarget', prompt: 'Choose your Master for tonight.' }; break
       }
-      if (player.role === 'imp' || gs.impOwnerId === player.id) {
-        map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to kill tonight. (Choose yourself to pass the Imp to a Minion.)' }
-      }
       if (player.role === 'poisoner') {
         map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to poison tonight.' }
+      }
+      // TB Imp
+      if (player.id === gs.impOwnerId && (!gs.script || gs.script === 'troubleBrewing')) {
+        map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to kill tonight. (Choose yourself to pass the Imp to a Minion.)' }
+      }
+      // BMR demons
+      if (player.id === gs.impOwnerId && gs.script === 'badMoonRising') {
+        switch (player.role) {
+          case 'zombuul':
+            map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to kill tonight.' }
+            break
+          case 'pukka': {
+            const prevName = gs.pukkaVictimId ? gs.players[gs.pukkaVictimId]?.name : null
+            map[player.id] = { kind: 'chooseTarget', prompt: prevName
+              ? `Choose a player to poison. ${prevName} will die tonight.`
+              : 'Choose a player to poison tonight.' }
+            break
+          }
+          case 'shabaloth':
+            map[player.id] = { kind: 'chooseTwoTargets', prompt: 'Choose 2 players to kill tonight.' }
+            break
+          case 'po':
+            map[player.id] = gs.poSkippedLastNight
+              ? { kind: 'chooseThreeTargets', prompt: 'You waited last night — choose 3 players to kill.' }
+              : { kind: 'chooseTarget', prompt: 'Choose a player to kill, or pass to charge 3 kills next night.' }
+            break
+        }
       }
     }
   }

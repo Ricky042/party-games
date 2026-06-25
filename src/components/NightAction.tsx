@@ -12,11 +12,13 @@ interface Props {
   showHeader?: boolean
   onSubmitOne?: (targetId: string) => void
   onSubmitTwo?: (target1Id: string, target2Id: string) => void
+  onSubmitThree?: (target1Id: string, target2Id: string, target3Id: string) => void
 }
 
-export function NightAction({ role, info, players, timeLeft, submitted, showHeader = true, onSubmitOne, onSubmitTwo }: Props) {
+export function NightAction({ role, info, players, timeLeft, submitted, showHeader = true, onSubmitOne, onSubmitTwo, onSubmitThree }: Props) {
   const [selected1, setSelected1] = useState<string | null>(null)
   const [selected2, setSelected2] = useState<string | null>(null)
+  const [selected3, setSelected3] = useState<string | null>(null)
 
   const roleDef = ROLES[role]
 
@@ -34,6 +36,26 @@ export function NightAction({ role, info, players, timeLeft, submitted, showHead
     } else {
       setSelected1(selected2)
       setSelected2(id)
+    }
+  }
+
+  function handleSelectForThree(id: string) {
+    if (selected1 === id) {
+      setSelected1(null)
+    } else if (selected2 === id) {
+      setSelected2(null)
+    } else if (selected3 === id) {
+      setSelected3(null)
+    } else if (!selected1) {
+      setSelected1(id)
+    } else if (!selected2) {
+      setSelected2(id)
+    } else if (!selected3) {
+      setSelected3(id)
+    } else {
+      setSelected1(selected2)
+      setSelected2(selected3)
+      setSelected3(id)
     }
   }
 
@@ -68,8 +90,10 @@ export function NightAction({ role, info, players, timeLeft, submitted, showHead
           players={players}
           selected1={selected1}
           selected2={selected2}
+          selected3={selected3}
           onSelectOne={handleSelectOne}
           onSelectForTwo={handleSelectForTwo}
+          onSelectForThree={handleSelectForThree}
         />
       )}
 
@@ -94,7 +118,17 @@ export function NightAction({ role, info, players, timeLeft, submitted, showHead
         </button>
       )}
 
-      {isTimedOut && !submitted && (info.kind === 'chooseTarget' || info.kind === 'chooseTwoTargets') && (
+      {!submitted && !isTimedOut && info.kind === 'chooseThreeTargets' && (
+        <button
+          className="btn-primary w-full"
+          disabled={!selected1 || !selected2 || !selected3}
+          onClick={() => selected1 && selected2 && selected3 && onSubmitThree?.(selected1, selected2, selected3)}
+        >
+          Submit Choice
+        </button>
+      )}
+
+      {isTimedOut && !submitted && (info.kind === 'chooseTarget' || info.kind === 'chooseTwoTargets' || info.kind === 'chooseThreeTargets') && (
         <p className="text-muted text-sm text-center">Time's up — your choice was skipped.</p>
       )}
     </div>
@@ -108,11 +142,13 @@ interface DisplayProps {
   players: Player[]
   selected1: string | null
   selected2: string | null
+  selected3: string | null
   onSelectOne: (id: string) => void
   onSelectForTwo: (id: string) => void
+  onSelectForThree: (id: string) => void
 }
 
-function NightInfoDisplay({ info, players, selected1, selected2, onSelectOne, onSelectForTwo }: DisplayProps) {
+function NightInfoDisplay({ info, players, selected1, selected2, selected3, onSelectOne, onSelectForTwo, onSelectForThree }: DisplayProps) {
   switch (info.kind) {
     case 'evilReveal': {
       const minionEntries = info.minionEntries ?? []
@@ -320,6 +356,49 @@ function NightInfoDisplay({ info, players, selected1, selected2, onSelectOne, on
                   {p.name}
                   {isS1 && <span style={{ fontSize: 9, color: '#c9a84c', letterSpacing: 1 }}>1ST</span>}
                   {isS2 && <span style={{ fontSize: 9, color: '#c9a84c', letterSpacing: 1 }}>2ND</span>}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )
+    }
+
+    case 'chooseThreeTargets': {
+      const sel = [selected1, selected2, selected3].filter(Boolean)
+      const hint = sel.length === 0 ? 'Tap three players'
+        : sel.length === 1 ? `${players.find(p => p.id === sel[0])?.name} — tap second`
+        : sel.length === 2 ? `${players.find(p => p.id === sel[0])?.name} & ${players.find(p => p.id === sel[1])?.name} — tap third`
+        : sel.map(id => players.find(p => p.id === id)?.name).join(', ')
+      return (
+        <div className="w-full flex flex-col gap-2">
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>{info.prompt}</p>
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.7)', marginBottom: 2 }}>{hint}</p>
+          <div className="flex flex-wrap gap-[5px]">
+            {players.map(p => {
+              const color = PLAYER_COLORS[p.seatIndex % PLAYER_COLORS.length]
+              const isS1 = selected1 === p.id
+              const isS2 = selected2 === p.id
+              const isS3 = selected3 === p.id
+              const isSel = isS1 || isS2 || isS3
+              return (
+                <button
+                  key={p.id}
+                  className="touch-manipulation"
+                  style={{
+                    height: 34, padding: '0 12px', borderRadius: 8,
+                    borderLeft: `3px solid ${isSel ? '#c9a84c' : color}`,
+                    background: isSel ? 'rgba(201,168,76,.18)' : 'rgba(255,255,255,.03)',
+                    display: 'flex', alignItems: 'center', gap: 6,
+                    fontFamily: '"Cinzel", Georgia, serif', fontSize: 13,
+                    color: isSel ? '#e2c97e' : '#e8d5b0',
+                  }}
+                  onClick={() => onSelectForThree(p.id)}
+                >
+                  {p.name}
+                  {isS1 && <span style={{ fontSize: 9, color: '#c9a84c', letterSpacing: 1 }}>1ST</span>}
+                  {isS2 && <span style={{ fontSize: 9, color: '#c9a84c', letterSpacing: 1 }}>2ND</span>}
+                  {isS3 && <span style={{ fontSize: 9, color: '#c9a84c', letterSpacing: 1 }}>3RD</span>}
                 </button>
               )
             })}

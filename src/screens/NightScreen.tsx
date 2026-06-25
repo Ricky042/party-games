@@ -73,9 +73,9 @@ export function NightScreen({ game }: { game: GameHook }) {
 
   const isRKPrompt  = gameState.ravenKeeperPromptId === myPlayerId && !gameState.ravenKeeperChoiceId
   const nightNumber = gameState.dayNumber + 1
-  async function handleSubmitChoice(t1: string, t2?: string) {
+  async function handleSubmitChoice(t1: string, t2?: string, t3?: string) {
     await updateGame({
-      nightChoices: { [myPlayerId]: { t1, t2: t2 ?? null } }
+      nightChoices: { [myPlayerId]: { t1, t2: t2 ?? null, t3: t3 ?? null } }
     } as unknown as Partial<GameState>)
   }
 
@@ -257,6 +257,7 @@ export function NightScreen({ game }: { game: GameHook }) {
               showHeader={!myEvilInfo}
               onSubmitOne={(id) => handleSubmitChoice(id)}
               onSubmitTwo={(id1, id2) => handleSubmitChoice(id1, id2)}
+              onSubmitThree={(id1, id2, id3) => handleSubmitChoice(id1, id2, id3)}
             />
           )}
           {myInfo && hasMyChoice && hasSubmitted && (

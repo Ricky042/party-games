@@ -60,6 +60,7 @@ export type NightInfoPayload =
   | { kind: 'noOutsiders' }
   | { kind: 'chooseTarget'; prompt: string }
   | { kind: 'chooseTwoTargets'; prompt: string }
+  | { kind: 'chooseThreeTargets'; prompt: string }
   | { kind: 'ravenkeeper'; targetName: string; roleName: string }
   | { kind: 'becameDemon'; note: string }
   | { kind: 'activeResult'; headline: string; detail?: string }
@@ -88,7 +89,9 @@ export interface GameState {
   nightStep: number
   nightActors: string[]           // playerIds with active choices this night
   nightInfoMap: Record<string, NightInfoPayload>
-  nightChoices: Record<string, { t1: string | null; t2: string | null }>
+  nightChoices: Record<string, { t1: string | null; t2: string | null; t3?: string | null }>
+  pukkaVictimId: string | null
+  poSkippedLastNight: boolean
   nightTimerEndsAt: number | null
   nightResolved: boolean          // true = resolution done, show dawn results
   dawnTimerEndsAt: number | null  // set after resolution; auto-breaks dawn when 0

@@ -81,6 +81,8 @@ export function initializeGame(
     nightTimerEndsAt: null,
     nightResolved: false,
     dawnTimerEndsAt: null,
+    pukkaVictimId: null,
+    poSkippedLastNight: false,
   }
 }
 
@@ -94,7 +96,7 @@ export function buildNightActors(gs: GameState, isFirstNight: boolean): string[]
   for (const player of Object.values(gs.players)) {
     if (!player.alive) continue
     // The Imp role may have transferred — look up effective role
-    const effectiveRole: RoleId = (player.id === gs.impOwnerId) ? 'imp' : player.displayRole
+    const effectiveRole: RoleId = player.id === gs.impOwnerId ? player.role : player.displayRole
     const def = ROLES[effectiveRole]
     if (!def?.hasNightChoice) continue
     const active = isFirstNight ? def.firstNight : def.otherNights
@@ -155,9 +157,7 @@ export function resolveNightAction(
   const actor = gs.players[actorId]
   if (!actor) return {}
 
-  const effectiveRole = actor.role === 'imp' || gs.impOwnerId === actorId
-    ? 'imp'
-    : actor.displayRole
+  const effectiveRole = actor.id === gs.impOwnerId ? actor.role : actor.displayRole
 
   const updates: Partial<GameState> = {}
   const players = { ...gs.players }
@@ -256,6 +256,8 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
   let scarletWomanActivatedId: string | null = null
   let ravenKeeperPromptId: string | null = null
   let impOwnerId = gs.impOwnerId
+  let newPukkaVictimId = gs.pukkaVictimId ?? null
+  let newPoSkippedLastNight = gs.poSkippedLastNight ?? false
 
   // 1. Clear poison from previous night
   for (const id of Object.keys(players)) players[id] = { ...players[id], poisoned: false }
@@ -315,20 +317,76 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
       if (tid !== monk.id && players[tid]) players[tid] = { ...players[tid], protected: true }
     }
 
-    // 4. Resolve Imp's kill (Scarlet Woman activates here if Imp self-kills)
-    const impPlayer = Object.values(gs.players).find(p => p.alive && (p.role === 'imp' || p.id === gs.impOwnerId))
-    if (impPlayer && choices[impPlayer.id]?.t1) {
-      const { newPlayers, killedIds, scarletWomanId, ravenKeeperId } = resolveImpKill(
-        { ...gs, players } as GameState, players, impPlayer.id, choices[impPlayer.id].t1!
-      )
-      players = newPlayers
-      killedLastNightIds = killedIds
-      if (scarletWomanId) {
-        scarletWomanActivatedId = scarletWomanId
-        impOwnerId = scarletWomanId
-        nightInfoMap[scarletWomanId] = { kind: 'becameDemon', note: 'The Demon died. You are now the Imp.' }
+    // 4. Resolve demon kills
+    const demonPlayer = Object.values(gs.players).find(p => p.alive && p.id === gs.impOwnerId)
+    if (demonPlayer && gs.script === 'badMoonRising') {
+      const choice = choices[demonPlayer.id]
+      switch (demonPlayer.role) {
+        case 'zombuul': {
+          // Only kills if no execution happened today
+          if (!gs.executedTodayId && choice?.t1 && players[choice.t1]?.alive) {
+            players[choice.t1] = { ...players[choice.t1], alive: false }
+            killedLastNightIds.push(choice.t1)
+          }
+          break
+        }
+        case 'pukka': {
+          // Kill previous victim, then poison new target
+          if (gs.pukkaVictimId && players[gs.pukkaVictimId]?.alive) {
+            players[gs.pukkaVictimId] = { ...players[gs.pukkaVictimId], alive: false }
+            killedLastNightIds.push(gs.pukkaVictimId)
+          }
+          newPukkaVictimId = choice?.t1 ?? null
+          if (newPukkaVictimId && players[newPukkaVictimId]) {
+            players[newPukkaVictimId] = { ...players[newPukkaVictimId], poisoned: true }
+          }
+          break
+        }
+        case 'shabaloth': {
+          for (const tid of [choice?.t1, choice?.t2].filter(Boolean) as string[]) {
+            if (players[tid]?.alive) {
+              players[tid] = { ...players[tid], alive: false }
+              killedLastNightIds.push(tid)
+            }
+          }
+          break
+        }
+        case 'po': {
+          if (gs.poSkippedLastNight) {
+            for (const tid of [choice?.t1, choice?.t2, choice?.t3].filter(Boolean) as string[]) {
+              if (players[tid]?.alive) {
+                players[tid] = { ...players[tid], alive: false }
+                killedLastNightIds.push(tid)
+              }
+            }
+            newPoSkippedLastNight = false
+          } else if (choice?.t1) {
+            if (players[choice.t1]?.alive) {
+              players[choice.t1] = { ...players[choice.t1], alive: false }
+              killedLastNightIds.push(choice.t1)
+            }
+            newPoSkippedLastNight = false
+          } else {
+            newPoSkippedLastNight = true
+          }
+          break
+        }
       }
-      if (ravenKeeperId) ravenKeeperPromptId = ravenKeeperId
+    } else if (demonPlayer) {
+      // Trouble Brewing: Imp kill (with Scarlet Woman / Ravenkeeper)
+      if (choices[demonPlayer.id]?.t1) {
+        const { newPlayers, killedIds, scarletWomanId, ravenKeeperId } = resolveImpKill(
+          { ...gs, players } as GameState, players, demonPlayer.id, choices[demonPlayer.id].t1!
+        )
+        players = newPlayers
+        killedLastNightIds = killedIds
+        if (scarletWomanId) {
+          scarletWomanActivatedId = scarletWomanId
+          impOwnerId = scarletWomanId
+          nightInfoMap[scarletWomanId] = { kind: 'becameDemon', note: 'The Demon died. You are now the Imp.' }
+        }
+        if (ravenKeeperId) ravenKeeperPromptId = ravenKeeperId
+      }
     }
 
     const gs2 = { ...gs, players } as GameState
@@ -371,7 +429,7 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
   for (const [pid, choice] of Object.entries(choices)) {
     const p = gs.players[pid]
     if (!p || !choice.t1) continue
-    const effectiveRole: RoleId = (p.id === gs.impOwnerId || p.role === 'imp') ? 'imp' : p.displayRole
+    const effectiveRole: RoleId = p.id === gs.impOwnerId ? p.role : p.displayRole
     const t1Name = players[choice.t1]?.name ?? '?'
     const t2Name = choice.t2 ? (players[choice.t2]?.name ?? '?') : null
 
@@ -413,6 +471,35 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
         }
         break
       }
+      case 'zombuul': {
+        if (gs.executedTodayId) {
+          nightInfoMap[pid] = { kind: 'activeResult', headline: 'Someone died today — you could not kill' }
+        } else if (killedLastNightIds.includes(choice.t1!)) {
+          nightInfoMap[pid] = { kind: 'activeResult', headline: `You killed ${t1Name}` }
+        } else {
+          nightInfoMap[pid] = { kind: 'activeResult', headline: `Your attack on ${t1Name} had no effect` }
+        }
+        break
+      }
+      case 'pukka': {
+        nightInfoMap[pid] = { kind: 'activeResult', headline: `${t1Name} is poisoned`, detail: 'They will die next night.' }
+        break
+      }
+      case 'shabaloth': {
+        const t2n = choice.t2 ? (players[choice.t2]?.name ?? '?') : null
+        const headline = t2n ? `You killed ${t1Name} & ${t2n}` : `You killed ${t1Name}`
+        nightInfoMap[pid] = { kind: 'activeResult', headline }
+        break
+      }
+      case 'po': {
+        if (newPoSkippedLastNight) {
+          nightInfoMap[pid] = { kind: 'activeResult', headline: 'You chose to wait', detail: 'You will kill 3 players next night.' }
+        } else {
+          const kills = [choice.t1, choice.t2, choice.t3].filter(Boolean).map(id => players[id as string]?.name ?? '?')
+          nightInfoMap[pid] = { kind: 'activeResult', headline: `You killed ${kills.join(', ')}` }
+        }
+        break
+      }
     }
   }
 
@@ -448,6 +535,8 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
     dawnTimerEndsAt: Date.now() + 20_000,
     nightChoices: {},
     nightLog,
+    pukkaVictimId: newPukkaVictimId,
+    poSkippedLastNight: newPoSkippedLastNight,
   }
 }
 
