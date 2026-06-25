@@ -274,7 +274,7 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
 
     const currentPlayer = players[currentTurnId]
     return (
-      <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <div className="h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
         <div className="pt-3">
           <SignalTopBar game="SKULL" phase={`Placing · Round ${round}`} right={isMyTurn ? 'Your turn' : `${currentPlayer?.name ?? '?'}'s turn`} rightGold={isMyTurn} />
         </div>
@@ -345,7 +345,7 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
         )}
 
         {/* Bottom action bar */}
-        <div className="flex-shrink-0 z-10 px-[18px] pt-2" style={{ paddingBottom: 20 }}>
+        <div className="flex-shrink-0 z-10 px-[18px] pt-2" style={{ paddingBottom: 8 }}>
           {isMyTurn && !me.eliminated ? (
             <div className="flex flex-col gap-[9px]">
               {!wantsToBid && me.hand.length > 0 && (
@@ -426,7 +426,7 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
     const myBiddingTurn = isMyTurn && !me.passed && myPlayerId !== highBidderId
 
     return (
-      <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <div className="h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
         <div className="pt-3">
           <SignalTopBar game="SKULL" phase={`Bidding · Round ${round}`} right={isMyTurn ? 'Your turn' : `Bid ${currentBid}`} rightGold={isMyTurn} />
         </div>
@@ -496,7 +496,7 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
         </div>
 
         {/* Bottom — Raise/Pass only when it's your turn */}
-        <div className="flex-shrink-0 z-10 px-[18px] pt-2" style={{ paddingBottom: 20 }}>
+        <div className="flex-shrink-0 z-10 px-[18px] pt-2" style={{ paddingBottom: 8 }}>
           {myBiddingTurn && (
             <div className="flex gap-[10px]">
               <button className="flex-1 touch-manipulation active:scale-[.97] transition-transform"
@@ -524,7 +524,7 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
     const progressPct = Math.round((flippedSoFar / currentBid) * 100)
 
     return (
-      <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <div className="h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
         <div className="pt-3">
           <SignalTopBar game="SKULL" phase={`Flipping · Round ${round}`} right={isFlipper ? 'Your bid' : `${flippedSoFar}/${currentBid} flipped`} rightGold={isFlipper} />
         </div>
@@ -546,7 +546,7 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
         </div>
 
         {/* Player rows — flex-shrink:0 */}
-        <div className="flex-shrink-0 z-10 px-[18px]" style={{ paddingBottom: 20 }}>
+        <div className="flex-shrink-0 z-10 px-[18px]" style={{ paddingBottom: 8 }}>
           <div style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', marginBottom: 6 }}>ALL STACKS</div>
           <div className="flex flex-col gap-1.5">
             {seatOrder.filter(id => players[id]).map(id => {
@@ -664,7 +664,7 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
           </div>
 
           {/* Bottom — flex-shrink:0 */}
-          <div className="flex-shrink-0 z-10 px-[18px] flex flex-col gap-[4px]" style={{ paddingBottom: 20 }}>
+          <div className="flex-shrink-0 z-10 px-[18px] flex flex-col gap-[4px]" style={{ paddingBottom: 8 }}>
             <div style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', marginBottom: 4 }}>FINAL SCORES</div>
             {sortedPlayers.map(p => {
               const isWinner = p.id === gs.winner
@@ -747,7 +747,7 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
         </div>
 
         {/* Bottom — flex-shrink:0 */}
-        <div className="flex-shrink-0 z-10 px-[18px] flex flex-col gap-[6px]" style={{ paddingBottom: 20 }}>
+        <div className="flex-shrink-0 z-10 px-[18px] flex flex-col gap-[6px]" style={{ paddingBottom: 8 }}>
           {/* Skull: revealed stack + penalty */}
           {isSkull && skullOwnerPlayer && (
             <div className="flex items-center gap-[11px] px-[14px]"

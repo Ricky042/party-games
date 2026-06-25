@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { storeName } from '../utils/roomCode'
-import { GoldCTA, GhostCTA, BG_BOTC } from '../components/shared'
+import { GoldCTA, BG_BOTC } from '../components/shared'
 import { IssuesPanel } from '../components/IssuesPanel'
 
 type GameHook = ReturnType<typeof useGame>
@@ -363,7 +363,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
 
       {/* CTA bar */}
       <div className="px-[18px] pb-[10px] pt-2 z-10 flex-shrink-0">
-        <GhostCTA label="Join Room" onClick={() => { setView('join'); setLocalErr('') }} />
+        <GoldCTA label="Join Room" onClick={() => { setView('join'); setLocalErr('') }} />
       </div>
 
       <IssuesPanel />
