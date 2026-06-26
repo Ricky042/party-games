@@ -77,6 +77,7 @@ export function buildInitialSkullState(
     roundResult: null,
     roundWinnerId: null,
     skullOwnerId: null,
+    ownSkullPenaltyPending: false,
     winner: null,
   }
 }
@@ -98,6 +99,7 @@ export function startRound(state: SkullGameState, starterId: string): Partial<Sk
     roundResult: null,
     roundWinnerId: null,
     skullOwnerId: null,
+    ownSkullPenaltyPending: false,
     players: updatedPlayers,
   }
 }

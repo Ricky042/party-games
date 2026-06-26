@@ -94,6 +94,10 @@ export interface GameState {
   poSkippedLastNight: boolean
   zombuulFakeDead: boolean
   shabalothLastTargetIds: string[]
+  outsiderKilledLastNight: boolean
+  devilsAdvocateProtectedId: string | null
+  assassinUsed: boolean
+  mastermindActive: boolean
   nightTimerEndsAt: number | null
   nightResolved: boolean          // true = resolution done, show dawn results
   dawnTimerEndsAt: number | null  // set after resolution; auto-breaks dawn when 0

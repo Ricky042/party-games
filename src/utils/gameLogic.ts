@@ -85,6 +85,10 @@ export function initializeGame(
     poSkippedLastNight: false,
     zombuulFakeDead: false,
     shabalothLastTargetIds: [],
+    outsiderKilledLastNight: false,
+    devilsAdvocateProtectedId: null,
+    assassinUsed: false,
+    mastermindActive: false,
   }
 }
 
@@ -103,7 +107,17 @@ export function buildNightActors(gs: GameState, isFirstNight: boolean): string[]
     const def = ROLES[effectiveRole]
     if (!def?.hasNightChoice) continue
     const active = isFirstNight ? def.firstNight : def.otherNights
-    if (active) actors.push(player.id)
+    if (!active) continue
+    // Assassin only acts if ability not yet used
+    if (!isFirstNight && effectiveRole === 'assassin' && (gs.assassinUsed ?? false)) continue
+    // Godfather only acts if an outsider died (night kill or day execution)
+    if (!isFirstNight && effectiveRole === 'godfather') {
+      const executedIsOutsider = gs.executedTodayId
+        ? ROLES[gs.players[gs.executedTodayId]?.role]?.type === 'outsider'
+        : false
+      if (!(gs.outsiderKilledLastNight ?? false) && !executedIsOutsider) continue
+    }
+    actors.push(player.id)
   }
   return actors
 }
@@ -263,6 +277,9 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
   let newPoSkippedLastNight = gs.poSkippedLastNight ?? false
   let newShabalothLastTargetIds: string[] = gs.shabalothLastTargetIds ?? []
   let shabalothRevivedId: string | null = null
+  let newAssassinUsed = gs.assassinUsed ?? false
+  let newDevilsAdvocateProtectedId: string | null = null
+  let newOutsiderKilledLastNight = false
 
   // 1. Clear poison from previous night
   for (const id of Object.keys(players)) players[id] = { ...players[id], poisoned: false }
@@ -417,6 +434,51 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
       }
     }
 
+    // 4b. BMR minion kills (Godfather, Assassin) + DA tracking
+    if (gs.script === 'badMoonRising') {
+      // Godfather: kills if outsider died (day execution OR prior night kill)
+      const executedIsOutsider = gs.executedTodayId
+        ? ROLES[gs.players[gs.executedTodayId]?.role]?.type === 'outsider'
+        : false
+      if ((gs.outsiderKilledLastNight ?? false) || executedIsOutsider) {
+        const godfather = Object.values(gs.players).find(p => p.alive && p.role === 'godfather' && !p.poisoned)
+        if (godfather && choices[godfather.id]?.t1) {
+          const tid = choices[godfather.id].t1!
+          if (players[tid]?.alive) {
+            players[tid] = { ...players[tid], alive: false }
+            killedLastNightIds.push(tid)
+          }
+        }
+      }
+      // Assassin: one-shot kill bypassing all protection
+      const assassin = Object.values(gs.players).find(p => p.alive && p.role === 'assassin')
+      if (assassin && !gs.assassinUsed && choices[assassin.id]?.t1) {
+        const tid = choices[assassin.id].t1!
+        if (players[tid]) {
+          players[tid] = { ...players[tid], alive: false }
+          killedLastNightIds.push(tid)
+          if (!assassin.poisoned) newAssassinUsed = true
+        }
+      }
+      // Devil's Advocate: record who is protected for tomorrow's execution
+      const da = Object.values(gs.players).find(p => p.alive && p.role === 'devilsAdvocate' && !p.poisoned)
+      if (da && choices[da.id]?.t1) {
+        const chosen = choices[da.id].t1!
+        // Can't protect same player two nights in a row
+        if (chosen !== gs.devilsAdvocateProtectedId) {
+          newDevilsAdvocateProtectedId = chosen
+        }
+      }
+    }
+
+    // Track outsider night kills so Godfather can act next night
+    for (const killedId of killedLastNightIds) {
+      if (ROLES[gs.players[killedId]?.role]?.type === 'outsider') {
+        newOutsiderKilledLastNight = true
+        break
+      }
+    }
+
     const gs2 = { ...gs, players } as GameState
 
     // 5. Empath (post-kill)
@@ -529,6 +591,24 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
         }
         break
       }
+      case 'godfather': {
+        if (killedLastNightIds.includes(choice.t1!)) {
+          nightInfoMap[pid] = { kind: 'activeResult', headline: `You killed ${t1Name}` }
+        } else {
+          nightInfoMap[pid] = { kind: 'activeResult', headline: `Your attack on ${t1Name} was blocked` }
+        }
+        break
+      }
+      case 'assassin': {
+        nightInfoMap[pid] = { kind: 'activeResult', headline: newAssassinUsed
+          ? `You assassinated ${t1Name}`
+          : `Your attempt on ${t1Name} had no effect (poisoned)` }
+        break
+      }
+      case 'devilsAdvocate': {
+        nightInfoMap[pid] = { kind: 'activeResult', headline: `${t1Name} is protected from execution tomorrow` }
+        break
+      }
     }
   }
 
@@ -567,6 +647,9 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
     pukkaVictimId: newPukkaVictimId,
     poSkippedLastNight: newPoSkippedLastNight,
     shabalothLastTargetIds: newShabalothLastTargetIds,
+    assassinUsed: newAssassinUsed,
+    devilsAdvocateProtectedId: newDevilsAdvocateProtectedId,
+    outsiderKilledLastNight: newOutsiderKilledLastNight,
   }
 }
 
@@ -802,6 +885,28 @@ export function endDay(gs: GameState): Partial<GameState> {
   let scarletWomanActivatedId: string | null = null
   let impOwnerId = gs.impOwnerId
   let newZombuulFakeDead = gs.zombuulFakeDead ?? false
+  let demonWasReallyExecuted = false
+
+  // Grace day: Mastermind already triggered last execution — check if a good player was executed
+  if (gs.mastermindActive) {
+    if (blockNom) {
+      const executed = players[blockNom.nominatedId]
+      if (executed?.alive) {
+        const daProtects = gs.script === 'badMoonRising' &&
+          gs.devilsAdvocateProtectedId === blockNom.nominatedId &&
+          Object.values(gs.players).some(p => p.role === 'devilsAdvocate' && p.alive && !p.poisoned)
+        if (!daProtects) {
+          players[blockNom.nominatedId] = { ...players[blockNom.nominatedId], alive: false }
+          executedTodayId = blockNom.nominatedId
+          executedTodayRole = executed.role
+          if (ROLES[executed.role]?.alignment === 'good') {
+            return { players, executedTodayId, executedTodayRole, mastermindActive: false, winner: 'evil', winReason: "The Mastermind's trap succeeded — a good player was executed!", phase: 'ended' }
+          }
+        }
+      }
+    }
+    return { players, executedTodayId, executedTodayRole, mastermindActive: false, winner: 'good', winReason: 'The Demon has been slain — good wins!', phase: 'ended' }
+  }
 
   if (blockNom) {
     const executed = players[blockNom.nominatedId]
@@ -821,6 +926,16 @@ export function endDay(gs: GameState): Partial<GameState> {
         const nightUpdates = startNight(gsForNight)
         // executedTodayId placed after ...nightUpdates so startNight's null doesn't overwrite it
         return { scarletWomanActivatedId, impOwnerId, zombuulFakeDead: true, ...nightUpdates, executedTodayId, executedTodayRole, nominations: {} }
+      }
+
+      // Devil's Advocate protection (BMR only)
+      const daProtects = gs.script === 'badMoonRising' &&
+        gs.devilsAdvocateProtectedId === blockNom.nominatedId &&
+        Object.values(gs.players).some(p => p.role === 'devilsAdvocate' && p.alive && !p.poisoned)
+      if (daProtects) {
+        const gsForNight = { ...gs, players, impOwnerId, zombuulFakeDead: newZombuulFakeDead } as GameState
+        const nightUpdates = startNight(gsForNight)
+        return { scarletWomanActivatedId, impOwnerId, zombuulFakeDead: newZombuulFakeDead, mastermindActive: false, ...nightUpdates, nominations: {} }
       }
 
       // Normal execution
@@ -844,12 +959,17 @@ export function endDay(gs: GameState): Partial<GameState> {
         }
       }
 
+      if (gs.impOwnerId === blockNom.nominatedId && !scarletWomanActivatedId) {
+        demonWasReallyExecuted = true
+      }
+
     } else if (gs.script === 'badMoonRising') {
       // Dead player executed in BMR
       if (isZombuulExecution && gs.zombuulFakeDead) {
         // Zombuul's real second death — already alive=false, just record it so win check triggers
         executedTodayId = blockNom.nominatedId
         executedTodayRole = 'zombuul'
+        demonWasReallyExecuted = true
       }
       // Dead non-Zombuul: no effect — "If a dead player is executed, the player can't die again"
       // Don't set executedTodayId so the Zombuul still wakes tonight
@@ -862,13 +982,23 @@ export function endDay(gs: GameState): Partial<GameState> {
     return { players, winner: 'good', winReason: 'The Mayor guided the village to victory — 3 players remain with no execution.', phase: 'ended' }
   }
 
+  // Mastermind (BMR): if demon truly died by execution, play continues for one grace day
+  if (gs.script === 'badMoonRising' && demonWasReallyExecuted && !(gs.mastermindActive ?? false)) {
+    const mm = Object.values(players).find(p => p.role === 'mastermind' && p.alive && !p.poisoned)
+    if (mm) {
+      const gsForNight = { ...gs, players, executedTodayId, executedTodayRole, impOwnerId, zombuulFakeDead: newZombuulFakeDead, mastermindActive: true } as GameState
+      const nightUpdates = startNight(gsForNight)
+      return { scarletWomanActivatedId, impOwnerId, mastermindActive: true, zombuulFakeDead: newZombuulFakeDead, ...nightUpdates, executedTodayId, executedTodayRole, nominations: {} }
+    }
+  }
+
   const win = checkWinConditions({ ...gs, players, impOwnerId, zombuulFakeDead: newZombuulFakeDead } as GameState)
-  if (win) return { players, executedTodayId, executedTodayRole, scarletWomanActivatedId, impOwnerId, zombuulFakeDead: newZombuulFakeDead, winner: win.winner, winReason: win.reason, phase: 'ended' }
+  if (win) return { players, executedTodayId, executedTodayRole, scarletWomanActivatedId, impOwnerId, zombuulFakeDead: newZombuulFakeDead, mastermindActive: false, winner: win.winner, winReason: win.reason, phase: 'ended' }
 
   const nightUpdates = startNight({ ...gs, players, executedTodayId, executedTodayRole, impOwnerId, zombuulFakeDead: newZombuulFakeDead } as GameState)
   // executedTodayId placed after ...nightUpdates so startNight's null doesn't overwrite it —
   // resolveAllNightChoices needs it to check whether the Zombuul can kill tonight
-  return { scarletWomanActivatedId, impOwnerId, zombuulFakeDead: newZombuulFakeDead, ...nightUpdates, executedTodayId, executedTodayRole, nominations: {} }
+  return { scarletWomanActivatedId, impOwnerId, zombuulFakeDead: newZombuulFakeDead, mastermindActive: false, ...nightUpdates, executedTodayId, executedTodayRole, nominations: {} }
 }
 
 // Promotes Scarlet Woman to Imp if 5+ players were alive when the Demon died.
@@ -944,6 +1074,7 @@ export function checkWinConditions(gs: GameState): { winner: 'good' | 'evil'; re
   // Is the Demon alive (or fake-dead as Zombuul)?
   const demonAlive = alivePlayers.some(p => p.id === gs.impOwnerId) || zombuulIsActiveDemon
   if (!demonAlive) {
+    if (gs.mastermindActive ?? false) return null  // Grace night in progress — don't end yet
     return { winner: 'good', reason: 'The Demon has been slain — good wins!' }
   }
 

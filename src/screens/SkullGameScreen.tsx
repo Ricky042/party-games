@@ -100,8 +100,6 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
   const [bidValue, setBidValue] = useState(1)
   const [wantsToBid, setWantsToBid] = useState(false)
   const [challengeBid, setChallengeBid] = useState(1)
-  // Stored flip counts while flipper decides which card to lose after hitting own skull
-  const [pendingSkullPenalty, setPendingSkullPenalty] = useState<Record<string, number> | null>(null)
 
   const gs = skullGameState!
   const { players, seatOrder, phase, currentTurnId, currentBid, highBidderId, flippedCounts, round } = gs
@@ -220,8 +218,11 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
 
     if (coaster === 'skull') {
       if (targetPlayerId === myPlayerId) {
-        // Hit own skull — let the player choose which card type to lose
-        setPendingSkullPenalty(newFlippedCounts)
+        await updateRoom({
+          phase: 'roundEnd', flippedCounts: newFlippedCounts,
+          roundResult: 'skull', roundWinnerId: null,
+          skullOwnerId: myPlayerId, ownSkullPenaltyPending: true,
+        })
         return
       }
       // Hit someone else's skull — random card removed from entire pool
@@ -251,24 +252,23 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
   }
 
   async function applyOwnSkullPenalty(type: CoasterType) {
-    if (!pendingSkullPenalty) return
     const { newHand, newStack } = poolRemove(me.hand, me.stack, type)
     const eliminated = newHand.length + newStack.length === 0
     await updateRoom({
-      phase: 'roundEnd', flippedCounts: pendingSkullPenalty,
-      roundResult: 'skull', roundWinnerId: null,
-      skullOwnerId: myPlayerId,
       [`players/${myPlayerId}/hand`]: newHand,
       [`players/${myPlayerId}/stack`]: newStack,
       [`players/${myPlayerId}/eliminated`]: eliminated,
+      ownSkullPenaltyPending: false,
     })
-    setPendingSkullPenalty(null)
   }
 
   async function nextRound() {
     if (!gs.winner) {
-      const nextStarterId = gs.roundWinnerId ?? gs.roundStarterId ?? active[0]
       const aliveActive = active.filter(id => !players[id].eliminated)
+      const challenger = gs.highBidderId
+      const nextStarterId = (challenger && aliveActive.includes(challenger))
+        ? challenger
+        : (aliveActive[0] ?? active[0])
       const updates: Record<string, unknown> = {
         phase: 'placing', round: gs.round + 1,
         roundStarterId: nextStarterId, currentTurnId: nextStarterId,
@@ -289,7 +289,7 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
     const updates: Record<string, unknown> = {
       phase: 'lobby', round: 0, roundStarterId: '', currentTurnId: '',
       currentBid: 0, highBidderId: '', flippedCounts: {},
-      roundResult: null, roundWinnerId: null, skullOwnerId: null, winner: null,
+      roundResult: null, roundWinnerId: null, skullOwnerId: null, ownSkullPenaltyPending: false, winner: null,
     }
     for (const id of Object.keys(players)) {
       updates[`players/${id}/tokens`] = 0
@@ -654,44 +654,6 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
           )}
         </div>
 
-        {/* Own-skull penalty choice overlay */}
-        {pendingSkullPenalty && (
-          <div style={{ position: 'fixed', inset: 0, background: 'rgba(12,11,16,.94)', zIndex: 50, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '0 24px', gap: 22 }}>
-            <div style={{ fontSize: 52, lineHeight: 1 }}>💀</div>
-            <div style={{ textAlign: 'center' }}>
-              <div style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 22, color: '#f0dca0', marginBottom: 8 }}>You hit your own skull!</div>
-              <div style={{ fontFamily: 'Georgia,serif', fontSize: 13, color: 'rgba(232,213,176,.6)', fontStyle: 'italic' }}>Choose a coaster to remove from your collection.</div>
-            </div>
-            {(() => {
-              const pool = [...me.hand, ...me.stack]
-              const hasFlower = pool.includes('flower')
-              const hasSkull = pool.includes('skull')
-              return (
-                <div className="flex gap-3 w-full">
-                  {hasFlower && (
-                    <button className="flex-1 touch-manipulation active:scale-95 transition-transform"
-                      style={{ height: 62, borderRadius: 14, background: 'rgba(34,197,94,.1)', border: '1.5px solid rgba(34,197,94,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
-                      onClick={() => applyOwnSkullPenalty('flower')}>
-                      <span style={{ fontSize: 24 }}>🌸</span>
-                      <span style={{ fontFamily: '"Cinzel",serif', fontSize: 15, color: '#86efac', fontWeight: 600 }}>Lose Flower</span>
-                    </button>
-                  )}
-                  {hasSkull && (
-                    <button className="flex-1 touch-manipulation active:scale-95 transition-transform"
-                      style={{ height: 62, borderRadius: 14, background: 'rgba(239,68,68,.1)', border: '1.5px solid rgba(239,68,68,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
-                      onClick={() => applyOwnSkullPenalty('skull')}>
-                      <span style={{ fontSize: 24 }}>💀</span>
-                      <span style={{ fontFamily: '"Cinzel",serif', fontSize: 15, color: '#fca5a5', fontWeight: 600 }}>Lose Skull</span>
-                    </button>
-                  )}
-                </div>
-              )
-            })()}
-            <div style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#8878a8', letterSpacing: 2 }}>
-              POOL: {[...me.hand, ...me.stack].filter(c => c === 'flower').length} 🌸 · {[...me.hand, ...me.stack].filter(c => c === 'skull').length} 💀
-            </div>
-          </div>
-        )}
       </div>
     )
   }
@@ -843,19 +805,53 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
             </div>
           )}
           {isSkull && flipperIsMe && (
-            <div className="px-[14px] py-[10px] rounded-[10px]" style={{ background: 'rgba(255,255,255,.02)', border: '1px solid rgba(255,255,255,.05)' }}>
-              <div style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(232,213,176,.65)', lineHeight: 1.6, marginBottom: me.hand.length > 0 ? 8 : 0 }}>
-                {gs.skullOwnerId === myPlayerId ? 'You hit your own skull and lost a coaster. Remaining:' : 'You hit a skull and lost a coaster at random. Remaining:'}
-              </div>
-              {me.hand.length > 0 ? (
-                <div className="flex items-center gap-[10px]">
-                  {me.hand.map((c, i) => <CoasterRevealed key={i} type={c} size={34} />)}
-                  {me.eliminated && <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#ef4444' }}>eliminated!</span>}
+            gs.ownSkullPenaltyPending ? (
+              <div className="px-[14px] py-[12px] rounded-[10px] flex flex-col gap-3" style={{ background: 'rgba(180,20,20,.08)', border: '1px solid rgba(239,68,68,.25)' }}>
+                <div style={{ fontFamily: '"Cinzel",serif', fontSize: 14, color: '#fca5a5', textAlign: 'center' }}>You hit your own skull — choose a coaster to lose</div>
+                <div style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#8878a8', textAlign: 'center' }}>
+                  Pool: {[...me.hand, ...me.stack].filter(c => c === 'flower').length} 🌸 · {[...me.hand, ...me.stack].filter(c => c === 'skull').length} 💀
                 </div>
-              ) : (
-                <span style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#ef4444' }}>Eliminated — no coasters left.</span>
-              )}
-            </div>
+                {(() => {
+                  const pool = [...me.hand, ...me.stack]
+                  const hasFlower = pool.includes('flower')
+                  const hasSkull = pool.includes('skull')
+                  return (
+                    <div className="flex gap-3">
+                      {hasFlower && (
+                        <button className="flex-1 touch-manipulation active:scale-95 transition-transform"
+                          style={{ height: 52, borderRadius: 12, background: 'rgba(34,197,94,.1)', border: '1.5px solid rgba(34,197,94,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                          onClick={() => applyOwnSkullPenalty('flower')}>
+                          <span style={{ fontSize: 20 }}>🌸</span>
+                          <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: '#86efac', fontWeight: 600 }}>Lose Flower</span>
+                        </button>
+                      )}
+                      {hasSkull && (
+                        <button className="flex-1 touch-manipulation active:scale-95 transition-transform"
+                          style={{ height: 52, borderRadius: 12, background: 'rgba(239,68,68,.1)', border: '1.5px solid rgba(239,68,68,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                          onClick={() => applyOwnSkullPenalty('skull')}>
+                          <span style={{ fontSize: 20 }}>💀</span>
+                          <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: '#fca5a5', fontWeight: 600 }}>Lose Skull</span>
+                        </button>
+                      )}
+                    </div>
+                  )
+                })()}
+              </div>
+            ) : (
+              <div className="px-[14px] py-[10px] rounded-[10px]" style={{ background: 'rgba(255,255,255,.02)', border: '1px solid rgba(255,255,255,.05)' }}>
+                <div style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(232,213,176,.65)', lineHeight: 1.6, marginBottom: me.hand.length > 0 ? 8 : 0 }}>
+                  {gs.skullOwnerId === myPlayerId ? 'You hit your own skull and lost a coaster. Remaining:' : 'You hit a skull and lost a coaster at random. Remaining:'}
+                </div>
+                {me.hand.length > 0 ? (
+                  <div className="flex items-center gap-[10px]">
+                    {me.hand.map((c, i) => <CoasterRevealed key={i} type={c} size={34} />)}
+                    {me.eliminated && <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#ef4444' }}>eliminated!</span>}
+                  </div>
+                ) : (
+                  <span style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#ef4444' }}>Eliminated — no coasters left.</span>
+                )}
+              </div>
+            )
           )}
 
           {/* Score rows */}
@@ -876,9 +872,9 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
           {/* Next round */}
           {skullAmHost ? (
             <button className="w-full touch-manipulation active:scale-[.97] transition-transform mt-1"
-              style={{ height: 52, borderRadius: 14, background: 'linear-gradient(145deg, #e2c97e, #c9a84c)', color: '#16101f', fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 16, letterSpacing: 1, boxShadow: '0 8px 22px rgba(201,168,76,.28)', border: 'none' }}
-              onClick={nextRound}>
-              Next Round
+              style={{ height: 52, borderRadius: 14, background: gs.ownSkullPenaltyPending ? 'rgba(136,120,168,.2)' : 'linear-gradient(145deg, #e2c97e, #c9a84c)', color: gs.ownSkullPenaltyPending ? 'rgba(136,120,168,.4)' : '#16101f', fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 16, letterSpacing: 1, boxShadow: gs.ownSkullPenaltyPending ? 'none' : '0 8px 22px rgba(201,168,76,.28)', border: 'none' }}
+              onClick={nextRound} disabled={!!gs.ownSkullPenaltyPending}>
+              {gs.ownSkullPenaltyPending ? 'Awaiting Penalty Choice…' : 'Next Round'}
             </button>
           ) : (
             <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.5)', textAlign: 'center', paddingTop: 4 }}>

@@ -392,6 +392,17 @@ export function computeAllNightInfo(
       if (player.id === gs.impOwnerId && player.role === 'pukka') {
         map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to poison tonight.' }
       }
+      // BMR Godfather: learn which outsiders are in play
+      if (gs.script === 'badMoonRising' && player.role === 'godfather') {
+        const outsiders = Object.values(gs.players).filter(p => p.alive && ROLES[p.role]?.type === 'outsider')
+        map[player.id] = outsiders.length > 0
+          ? { kind: 'grimoire', entries: outsiders.map(p => ({ name: p.name, role: ROLES[p.role].name, alive: true })) }
+          : { kind: 'noOutsiders' }
+      }
+      // BMR Devil's Advocate: choose protection target
+      if (gs.script === 'badMoonRising' && player.role === 'devilsAdvocate') {
+        map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to protect from execution tomorrow.' }
+      }
     } else {
       switch (player.displayRole) {
         case 'monk':          map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to protect from the Demon tonight.' }; break
@@ -404,6 +415,27 @@ export function computeAllNightInfo(
       // TB Imp
       if (player.id === gs.impOwnerId && (!gs.script || gs.script === 'troubleBrewing')) {
         map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to kill tonight. (Choose yourself to pass the Imp to a Minion.)' }
+      }
+      // BMR minions
+      if (gs.script === 'badMoonRising') {
+        if (player.role === 'godfather') {
+          const executedIsOutsider = gs.executedTodayId
+            ? ROLES[gs.players[gs.executedTodayId]?.role]?.type === 'outsider'
+            : false
+          if ((gs.outsiderKilledLastNight ?? false) || executedIsOutsider) {
+            map[player.id] = { kind: 'chooseTarget', prompt: 'An Outsider died — choose a player to kill tonight.' }
+          }
+        }
+        if (player.role === 'devilsAdvocate') {
+          const lastId = gs.devilsAdvocateProtectedId
+          const lastName = lastId ? gs.players[lastId]?.name : null
+          map[player.id] = { kind: 'chooseTarget', prompt: lastName
+            ? `Choose a player to protect from execution. (Not ${lastName} again.)`
+            : 'Choose a player to protect from execution tomorrow.' }
+        }
+        if (player.role === 'assassin' && !(gs.assassinUsed ?? false)) {
+          map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to kill (bypasses all protection). Once per game.' }
+        }
       }
       // BMR demons
       if (player.id === gs.impOwnerId && gs.script === 'badMoonRising') {

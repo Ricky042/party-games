@@ -43,6 +43,7 @@ export interface SkullGameState {
   roundResult: 'success' | 'skull' | null
   roundWinnerId: string | null
   skullOwnerId: string | null
+  ownSkullPenaltyPending: boolean   // true while high bidder chooses which card to lose
 
   winner: string | null
 }
