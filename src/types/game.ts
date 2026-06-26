@@ -92,6 +92,8 @@ export interface GameState {
   nightChoices: Record<string, { t1: string | null; t2: string | null; t3?: string | null }>
   pukkaVictimId: string | null
   poSkippedLastNight: boolean
+  zombuulFakeDead: boolean
+  shabalothLastTargetIds: string[]
   nightTimerEndsAt: number | null
   nightResolved: boolean          // true = resolution done, show dawn results
   dawnTimerEndsAt: number | null  // set after resolution; auto-breaks dawn when 0

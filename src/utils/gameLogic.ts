@@ -83,6 +83,8 @@ export function initializeGame(
     dawnTimerEndsAt: null,
     pukkaVictimId: null,
     poSkippedLastNight: false,
+    zombuulFakeDead: false,
+    shabalothLastTargetIds: [],
   }
 }
 
@@ -94,7 +96,8 @@ export function initializeGame(
 export function buildNightActors(gs: GameState, isFirstNight: boolean): string[] {
   const actors: string[] = []
   for (const player of Object.values(gs.players)) {
-    if (!player.alive) continue
+    // Fake-dead Zombuul still acts at night
+    if (!player.alive && !(gs.zombuulFakeDead && player.id === gs.impOwnerId && player.role === 'zombuul')) continue
     // The Imp role may have transferred — look up effective role
     const effectiveRole: RoleId = player.id === gs.impOwnerId ? player.role : player.displayRole
     const def = ROLES[effectiveRole]
@@ -258,6 +261,8 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
   let impOwnerId = gs.impOwnerId
   let newPukkaVictimId = gs.pukkaVictimId ?? null
   let newPoSkippedLastNight = gs.poSkippedLastNight ?? false
+  let newShabalothLastTargetIds: string[] = gs.shabalothLastTargetIds ?? []
+  let shabalothRevivedId: string | null = null
 
   // 1. Clear poison from previous night
   for (const id of Object.keys(players)) players[id] = { ...players[id], poisoned: false }
@@ -307,6 +312,17 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
     const spy = Object.values(gs.players).find(p => p.alive && p.role === 'spy')
     if (spy) nightInfoMap[spy.id] = computeSpyInfo(gs1)
 
+    // Pukka night 1: poison the chosen victim and record them for next-night kill
+    if (gs.script === 'badMoonRising') {
+      const pukkaP = gs.impOwnerId ? gs.players[gs.impOwnerId] : null
+      if (pukkaP?.role === 'pukka' && choices[pukkaP.id]?.t1) {
+        newPukkaVictimId = choices[pukkaP.id].t1!
+        if (players[newPukkaVictimId]) {
+          players[newPukkaVictimId] = { ...players[newPukkaVictimId], poisoned: true }
+        }
+      }
+    }
+
   } else {
     // Other nights order: Monk → Imp (+ Scarlet Woman) → Empath → FT → Undertaker → Butler → Spy
 
@@ -318,8 +334,10 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
     }
 
     // 4. Resolve demon kills
-    const demonPlayer = Object.values(gs.players).find(p => p.alive && p.id === gs.impOwnerId)
-    if (demonPlayer && gs.script === 'badMoonRising') {
+    // Zombuul may still act while publicly fake-dead
+    const demonPlayer = gs.impOwnerId ? gs.players[gs.impOwnerId] ?? null : null
+    const demonIsActive = demonPlayer != null && (demonPlayer.alive || (gs.zombuulFakeDead && demonPlayer.role === 'zombuul'))
+    if (demonIsActive && gs.script === 'badMoonRising') {
       const choice = choices[demonPlayer.id]
       switch (demonPlayer.role) {
         case 'zombuul': {
@@ -343,12 +361,22 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
           break
         }
         case 'shabaloth': {
+          // Regurgitate: randomly revive one of last night's targets (50% chance)
+          const revivePool = newShabalothLastTargetIds.filter(id => players[id] && !players[id].alive)
+          if (revivePool.length > 0 && Math.random() < 0.5) {
+            shabalothRevivedId = revivePool[Math.floor(Math.random() * revivePool.length)]
+            players[shabalothRevivedId] = { ...players[shabalothRevivedId], alive: true, ghostVoteUsed: false }
+          }
+          // Kill 2 new targets; track them for possible next-night regurgitation
+          const nextTargets: string[] = []
           for (const tid of [choice?.t1, choice?.t2].filter(Boolean) as string[]) {
+            nextTargets.push(tid)
             if (players[tid]?.alive) {
               players[tid] = { ...players[tid], alive: false }
               killedLastNightIds.push(tid)
             }
           }
+          newShabalothLastTargetIds = nextTargets
           break
         }
         case 'po': {
@@ -372,7 +400,7 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
           break
         }
       }
-    } else if (demonPlayer) {
+    } else if (demonPlayer?.alive) {
       // Trouble Brewing: Imp kill (with Scarlet Woman / Ravenkeeper)
       if (choices[demonPlayer.id]?.t1) {
         const { newPlayers, killedIds, scarletWomanId, ravenKeeperId } = resolveImpKill(
@@ -488,7 +516,8 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
       case 'shabaloth': {
         const t2n = choice.t2 ? (players[choice.t2]?.name ?? '?') : null
         const headline = t2n ? `You killed ${t1Name} & ${t2n}` : `You killed ${t1Name}`
-        nightInfoMap[pid] = { kind: 'activeResult', headline }
+        const detail = shabalothRevivedId ? `${players[shabalothRevivedId]?.name ?? '?'} was regurgitated — they came back to life!` : undefined
+        nightInfoMap[pid] = { kind: 'activeResult', headline, detail }
         break
       }
       case 'po': {
@@ -537,6 +566,7 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
     nightLog,
     pukkaVictimId: newPukkaVictimId,
     poSkippedLastNight: newPoSkippedLastNight,
+    shabalothLastTargetIds: newShabalothLastTargetIds,
   }
 }
 
@@ -656,7 +686,8 @@ export function addNomination(gs: GameState, nominatorId: string, nominatedId: s
   const nominated = gs.players[nominatedId]
 
   if (!nominator?.alive && nominator?.ghostVoteUsed) return null
-  if (!nominated?.alive) return null
+  // In BMR, dead players can be nominated (Zombuul mechanic — executing the fake-dead Zombuul kills them for real)
+  if (!nominated?.alive && gs.script !== 'badMoonRising') return null
 
   // Check existing nominations — can only nominate once per day; each player can only be nominated once
   const existing = Object.values(gs.nominations)
@@ -770,10 +801,29 @@ export function endDay(gs: GameState): Partial<GameState> {
   let executedTodayRole: RoleId | null = null
   let scarletWomanActivatedId: string | null = null
   let impOwnerId = gs.impOwnerId
+  let newZombuulFakeDead = gs.zombuulFakeDead ?? false
 
   if (blockNom) {
     const executed = players[blockNom.nominatedId]
+    const isZombuulExecution = gs.script === 'badMoonRising' &&
+      blockNom.nominatedId === gs.impOwnerId &&
+      executed?.role === 'zombuul'
+
     if (executed?.alive) {
+      // Zombuul first-death interception: fake death (not if poisoned, which disables the ability)
+      if (isZombuulExecution && !gs.zombuulFakeDead && !executed.poisoned) {
+        players[blockNom.nominatedId] = { ...players[blockNom.nominatedId], alive: false }
+        executedTodayId = blockNom.nominatedId
+        executedTodayRole = 'zombuul'
+        newZombuulFakeDead = true
+        // Skip win check — Zombuul is still the active demon
+        const gsForNight = { ...gs, players, executedTodayId, executedTodayRole, impOwnerId, zombuulFakeDead: true } as GameState
+        const nightUpdates = startNight(gsForNight)
+        // executedTodayId placed after ...nightUpdates so startNight's null doesn't overwrite it
+        return { scarletWomanActivatedId, impOwnerId, zombuulFakeDead: true, ...nightUpdates, executedTodayId, executedTodayRole, nominations: {} }
+      }
+
+      // Normal execution
       players[blockNom.nominatedId] = { ...players[blockNom.nominatedId], alive: false }
       executedTodayId = blockNom.nominatedId
       executedTodayRole = executed.role
@@ -793,6 +843,16 @@ export function endDay(gs: GameState): Partial<GameState> {
           impOwnerId = sw.scarletWomanId
         }
       }
+
+    } else if (gs.script === 'badMoonRising') {
+      // Dead player executed in BMR
+      if (isZombuulExecution && gs.zombuulFakeDead) {
+        // Zombuul's real second death — already alive=false, just record it so win check triggers
+        executedTodayId = blockNom.nominatedId
+        executedTodayRole = 'zombuul'
+      }
+      // Dead non-Zombuul: no effect — "If a dead player is executed, the player can't die again"
+      // Don't set executedTodayId so the Zombuul still wakes tonight
     }
   }
 
@@ -802,11 +862,13 @@ export function endDay(gs: GameState): Partial<GameState> {
     return { players, winner: 'good', winReason: 'The Mayor guided the village to victory — 3 players remain with no execution.', phase: 'ended' }
   }
 
-  const win = checkWinConditions({ ...gs, players, impOwnerId } as GameState)
-  if (win) return { players, executedTodayId, executedTodayRole, scarletWomanActivatedId, impOwnerId, winner: win.winner, winReason: win.reason, phase: 'ended' }
+  const win = checkWinConditions({ ...gs, players, impOwnerId, zombuulFakeDead: newZombuulFakeDead } as GameState)
+  if (win) return { players, executedTodayId, executedTodayRole, scarletWomanActivatedId, impOwnerId, zombuulFakeDead: newZombuulFakeDead, winner: win.winner, winReason: win.reason, phase: 'ended' }
 
-  const nightUpdates = startNight({ ...gs, players, executedTodayId, executedTodayRole, impOwnerId } as GameState)
-  return { executedTodayId, executedTodayRole, scarletWomanActivatedId, impOwnerId, ...nightUpdates, nominations: {} }
+  const nightUpdates = startNight({ ...gs, players, executedTodayId, executedTodayRole, impOwnerId, zombuulFakeDead: newZombuulFakeDead } as GameState)
+  // executedTodayId placed after ...nightUpdates so startNight's null doesn't overwrite it —
+  // resolveAllNightChoices needs it to check whether the Zombuul can kill tonight
+  return { scarletWomanActivatedId, impOwnerId, zombuulFakeDead: newZombuulFakeDead, ...nightUpdates, executedTodayId, executedTodayRole, nominations: {} }
 }
 
 // Promotes Scarlet Woman to Imp if 5+ players were alive when the Demon died.
@@ -873,15 +935,21 @@ function checkSaintExecution(executedId: string, gs: GameState): { winner: 'good
 export function checkWinConditions(gs: GameState): { winner: 'good' | 'evil'; reason: string } | null {
   const alivePlayers = Object.values(gs.players).filter(p => p.alive)
 
-  // Is the Demon dead?
-  const demonAlive = alivePlayers.some(p => p.role === 'imp' || p.id === gs.impOwnerId)
+  // Zombuul fake-death: publicly dead but still the active demon
+  const zombuulIsActiveDemon = (gs.zombuulFakeDead ?? false) &&
+    gs.impOwnerId != null &&
+    gs.players[gs.impOwnerId]?.role === 'zombuul' &&
+    !gs.players[gs.impOwnerId]?.alive
 
+  // Is the Demon alive (or fake-dead as Zombuul)?
+  const demonAlive = alivePlayers.some(p => p.id === gs.impOwnerId) || zombuulIsActiveDemon
   if (!demonAlive) {
     return { winner: 'good', reason: 'The Demon has been slain — good wins!' }
   }
 
-  // Evil wins when ≤2 players are alive (Demon + 1 other)
-  if (alivePlayers.length <= 2) {
+  // Evil wins when ≤2 effective players remain; fake-dead Zombuul counts toward evil's total
+  const effectiveAliveCount = alivePlayers.length + (zombuulIsActiveDemon ? 1 : 0)
+  if (effectiveAliveCount <= 2) {
     return { winner: 'evil', reason: 'Evil has taken over the village — only 2 remain!' }
   }
 
