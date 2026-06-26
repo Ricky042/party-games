@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import {
   RANKS, SUITS, SUIT_COLORS, POSITION_NAMES,
   cardRank, cardSuit, makeCard, cardColor,
@@ -6,33 +6,18 @@ import {
   type Card, type GtoResult,
 } from '../utils/pokerEngine'
 
-// ── Card chip ─────────────────────────────────────────────────────────────────
+// ── Helpers ───────────────────────────────────────────────────────────────────
 
-function CardChip({ card, onClick, size = 'lg' }: { card?: Card; onClick?: () => void; size?: 'sm' | 'lg' }) {
-  const w = size === 'lg' ? 56 : 40
-  const h = size === 'lg' ? 76 : 54
-  const fs = size === 'lg' ? 16 : 12
-  return (
-    <button
-      onClick={onClick}
-      style={{
-        width: w, height: h, borderRadius: 8, flexShrink: 0,
-        background: card !== undefined ? '#f8f8f8' : 'rgba(255,255,255,.06)',
-        border: card !== undefined ? '2px solid rgba(201,168,76,.6)' : '2px dashed rgba(255,255,255,.18)',
-        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-        cursor: onClick ? 'pointer' : 'default', transition: 'all .12s', touchAction: 'manipulation',
-      }}
-    >
-      {card !== undefined ? (
-        <span style={{ fontFamily: 'Georgia, serif', fontWeight: 700, fontSize: fs, color: cardColor(card), lineHeight: 1.15, textAlign: 'center' }}>
-          {RANKS[cardRank(card)]}<br />{SUITS[cardSuit(card)]}
-        </span>
-      ) : (
-        <span style={{ fontSize: size === 'lg' ? 22 : 16, color: 'rgba(255,255,255,.2)' }}>+</span>
-      )}
-    </button>
-  )
+function fmtBet(n: number): string {
+  if (n === 0) return '0'
+  if (n >= 100) return `$${Math.round(n)}`
+  if (n >= 10)  return `$${n.toFixed(1)}`
+  return `$${n.toFixed(2)}`
 }
+
+const ACTION_COLOR = {
+  RAISE: '#c9a84c', CALL: '#60a5fa', CHECK: '#8878a8', FOLD: '#ef4444',
+} as const
 
 // ── Card picker ───────────────────────────────────────────────────────────────
 
@@ -40,62 +25,33 @@ function CardPicker({ selected, blocked, maxCards, title, onToggle, onDone }: {
   selected: Card[]; blocked: Card[]; maxCards: number
   title: string; onToggle: (c: Card) => void; onDone: () => void
 }) {
-  const sel = new Set(selected)
-  const blk = new Set(blocked)
+  const sel = new Set(selected), blk = new Set(blocked)
   return (
-    <div
-      style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,.75)', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}
-      onClick={onDone}
-    >
-      <div
-        style={{ background: '#13101e', borderRadius: '20px 20px 0 0', padding: '18px 14px', paddingBottom: 'max(20px, env(safe-area-inset-bottom))' }}
-        onClick={e => e.stopPropagation()}
-      >
+    <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,.78)', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }} onClick={onDone}>
+      <div style={{ background: '#13101e', borderRadius: '20px 20px 0 0', padding: '18px 14px', paddingBottom: 'max(20px, env(safe-area-inset-bottom))' }} onClick={e => e.stopPropagation()}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-          <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#f0dca0', letterSpacing: 1 }}>
-            {title} ({selected.length}/{maxCards})
-          </p>
-          <button onClick={onDone} style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: '#c9a84c', padding: '5px 14px', borderRadius: 8, border: '1px solid rgba(201,168,76,.4)', background: 'rgba(201,168,76,.08)' }}>
-            Done
-          </button>
+          <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#f0dca0', letterSpacing: 1 }}>{title} ({selected.length}/{maxCards})</p>
+          <button onClick={onDone} style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: '#c9a84c', padding: '5px 14px', borderRadius: 8, border: '1px solid rgba(201,168,76,.4)', background: 'rgba(201,168,76,.08)' }}>Done</button>
         </div>
-        {/* Rank header */}
         <div style={{ display: 'flex', marginBottom: 4 }}>
           <div style={{ width: 22, flexShrink: 0 }} />
           <div style={{ display: 'flex', gap: 3, overflowX: 'auto' }}>
-            {RANKS.map((r, i) => (
-              <div key={i} style={{ width: 30, flexShrink: 0, textAlign: 'center', fontFamily: 'Georgia, serif', fontSize: 10, color: 'rgba(136,120,168,.5)' }}>{r}</div>
-            ))}
+            {RANKS.map((r, i) => <div key={i} style={{ width: 30, flexShrink: 0, textAlign: 'center', fontFamily: 'Georgia, serif', fontSize: 10, color: 'rgba(136,120,168,.5)' }}>{r}</div>)}
           </div>
         </div>
-        {/* Suit rows */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-          {([3, 2, 1, 0] as const).map(suitIdx => (
-            <div key={suitIdx} style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-              <span style={{ width: 22, flexShrink: 0, textAlign: 'center', fontFamily: 'Georgia, serif', fontSize: 16, color: SUIT_COLORS[suitIdx] }}>
-                {SUITS[suitIdx]}
-              </span>
+          {([3, 2, 1, 0] as const).map(si => (
+            <div key={si} style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+              <span style={{ width: 22, flexShrink: 0, textAlign: 'center', fontFamily: 'Georgia, serif', fontSize: 16, color: SUIT_COLORS[si] }}>{SUITS[si]}</span>
               <div style={{ display: 'flex', gap: 3, overflowX: 'auto' }}>
-                {RANKS.map((_, rankIdx) => {
-                  const card = makeCard(rankIdx, suitIdx)
+                {RANKS.map((_, ri) => {
+                  const card = makeCard(ri, si)
                   const isSel = sel.has(card), isBlk = blk.has(card)
                   const canAdd = selected.length < maxCards || isSel
                   const disabled = isBlk || (!isSel && !canAdd)
                   return (
-                    <button
-                      key={rankIdx}
-                      onClick={() => !disabled && onToggle(card)}
-                      style={{
-                        width: 30, height: 38, borderRadius: 6, flexShrink: 0,
-                        background: isSel ? 'rgba(201,168,76,.25)' : isBlk ? 'rgba(239,68,68,.08)' : 'rgba(255,255,255,.07)',
-                        border: isSel ? '1.5px solid #c9a84c' : isBlk ? '1px solid rgba(239,68,68,.25)' : '1px solid rgba(255,255,255,.1)',
-                        color: isBlk ? 'rgba(239,68,68,.35)' : isSel ? '#f0dca0' : SUIT_COLORS[suitIdx],
-                        fontFamily: 'Georgia, serif', fontWeight: isSel ? 700 : 400, fontSize: 13,
-                        opacity: disabled && !isBlk ? 0.3 : 1,
-                        cursor: disabled ? 'default' : 'pointer', transition: 'all .1s', touchAction: 'manipulation',
-                      }}
-                    >
-                      {RANKS[rankIdx]}
+                    <button key={ri} onClick={() => !disabled && onToggle(card)} style={{ width: 30, height: 38, borderRadius: 6, flexShrink: 0, background: isSel ? 'rgba(201,168,76,.25)' : isBlk ? 'rgba(239,68,68,.08)' : 'rgba(255,255,255,.07)', border: isSel ? '1.5px solid #c9a84c' : isBlk ? '1px solid rgba(239,68,68,.25)' : '1px solid rgba(255,255,255,.1)', color: isBlk ? 'rgba(239,68,68,.35)' : isSel ? '#f0dca0' : SUIT_COLORS[si], fontFamily: 'Georgia, serif', fontWeight: isSel ? 700 : 400, fontSize: 13, opacity: disabled && !isBlk ? 0.3 : 1, cursor: disabled ? 'default' : 'pointer', touchAction: 'manipulation' }}>
+                      {RANKS[ri]}
                     </button>
                   )
                 })}
@@ -104,6 +60,77 @@ function CardPicker({ selected, blocked, maxCards, title, onToggle, onDone }: {
           ))}
         </div>
       </div>
+    </div>
+  )
+}
+
+// ── Player node ───────────────────────────────────────────────────────────────
+
+function PlayerNode({ posName, isMe, isDealer, bet, onBetChange, folded, onFoldToggle, action }: {
+  posName: string; isMe: boolean; isDealer: boolean
+  bet: string; onBetChange: (v: string) => void
+  folded: boolean; onFoldToggle: () => void
+  action?: Pick<GtoResult, 'action' | 'betSize'> | null
+}) {
+  const w = isMe ? 86 : 72
+  return (
+    <div style={{
+      width: w, borderRadius: 10, padding: '5px 5px 4px',
+      background: isMe ? 'rgba(201,168,76,.14)' : 'rgba(14,12,24,.88)',
+      border: isMe ? '1.5px solid rgba(201,168,76,.5)' : '1px solid rgba(255,255,255,.13)',
+      opacity: folded ? 0.38 : 1,
+      display: 'flex', flexDirection: 'column', gap: 3,
+      boxShadow: isMe ? '0 0 14px rgba(201,168,76,.18)' : '0 2px 8px rgba(0,0,0,.5)',
+    }}>
+      {/* Label row */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 16 }}>
+        <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 9, color: isMe ? '#c9a84c' : 'rgba(136,120,168,.8)', letterSpacing: 0.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {posName}{isMe ? ' ★' : ''}
+        </span>
+        {isDealer && (
+          <div style={{ width: 15, height: 15, borderRadius: '50%', flexShrink: 0, background: 'linear-gradient(135deg,#e2c97e,#c9a84c)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 7, fontFamily: '"Cinzel",serif', fontWeight: 900, color: '#16101f' }}>D</div>
+        )}
+      </div>
+
+      {/* Bet */}
+      {folded ? (
+        <div style={{ height: 26, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <span style={{ fontFamily: 'Georgia, serif', fontSize: 9, color: '#ef4444', letterSpacing: 1.5 }}>FOLD</span>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: 'rgba(136,120,168,.55)' }}>$</span>
+          <input
+            type="number" inputMode="decimal" step="0.05" min="0"
+            value={bet}
+            onChange={e => onBetChange(e.target.value)}
+            style={{ flex: 1, height: 24, borderRadius: 5, padding: '2px 4px', background: 'rgba(255,255,255,.08)', border: '1px solid rgba(255,255,255,.12)', color: '#f0dca0', fontFamily: '"Courier New", monospace', fontSize: 12, outline: 'none', textAlign: 'right', minWidth: 0, boxSizing: 'border-box' as const }}
+          />
+        </div>
+      )}
+
+      {/* Bottom row */}
+      {isMe && !folded ? (
+        action ? (
+          <div style={{ height: 20, borderRadius: 5, display: 'flex', alignItems: 'center', justifyContent: 'center', background: `${ACTION_COLOR[action.action]}14`, border: `1px solid ${ACTION_COLOR[action.action]}45` }}>
+            <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 8, fontWeight: 700, color: ACTION_COLOR[action.action], letterSpacing: 0.3, whiteSpace: 'nowrap' }}>
+              {action.action}{action.betSize !== undefined ? ` ${fmtBet(action.betSize)}` : ''}
+            </span>
+          </div>
+        ) : (
+          <div style={{ height: 20, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <span style={{ fontFamily: 'Georgia, serif', fontSize: 9, color: 'rgba(136,120,168,.35)' }}>· · ·</span>
+          </div>
+        )
+      ) : !folded ? (
+        <button onClick={e => { e.stopPropagation(); onFoldToggle() }} style={{ height: 20, borderRadius: 5, fontSize: 9, fontFamily: 'Georgia, serif', background: 'rgba(239,68,68,.1)', border: '1px solid rgba(239,68,68,.28)', color: '#ef4444', cursor: 'pointer', touchAction: 'manipulation' }}>
+          fold ✗
+        </button>
+      ) : (
+        <button onClick={e => { e.stopPropagation(); onFoldToggle() }} style={{ height: 20, borderRadius: 5, fontSize: 9, fontFamily: 'Georgia, serif', background: 'rgba(255,255,255,.05)', border: '1px solid rgba(255,255,255,.1)', color: '#8878a8', cursor: 'pointer', touchAction: 'manipulation' }}>
+          undo
+        </button>
+      )}
     </div>
   )
 }
@@ -119,51 +146,30 @@ const ACTION_CFG = {
 
 function ResultPanel({ result }: { result: GtoResult }) {
   const cfg = ACTION_CFG[result.action]
-  const lossRate = Math.max(0, 1 - result.equity - result.tieRate)
+  const loss = Math.max(0, 1 - result.equity - result.tieRate)
   return (
     <div style={{ borderRadius: 16, padding: 16, background: 'rgba(28,18,56,.5)', border: '1px solid rgba(201,168,76,.15)', display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div>
         <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8', letterSpacing: 2, textTransform: 'uppercase', marginBottom: 7 }}>EQUITY</p>
         <div style={{ height: 10, borderRadius: 5, background: 'rgba(255,255,255,.08)', overflow: 'hidden', display: 'flex' }}>
-          <div style={{ width: `${result.equity * 100}%`, background: '#22c55e', transition: 'width .4s' }} />
-          <div style={{ width: `${result.tieRate * 100}%`, background: '#f59e0b', transition: 'width .4s' }} />
-          <div style={{ width: `${lossRate * 100}%`, background: '#ef4444', transition: 'width .4s' }} />
+          <div style={{ width: `${result.equity * 100}%`, background: '#22c55e', transition: 'width .35s' }} />
+          <div style={{ width: `${result.tieRate * 100}%`, background: '#f59e0b', transition: 'width .35s' }} />
+          <div style={{ width: `${loss * 100}%`, background: '#ef4444', transition: 'width .35s' }} />
         </div>
         <div style={{ display: 'flex', gap: 14, marginTop: 6 }}>
           <span style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#22c55e' }}>Win {(result.equity * 100).toFixed(0)}%</span>
           {result.tieRate > 0.005 && <span style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#f59e0b' }}>Tie {(result.tieRate * 100).toFixed(0)}%</span>}
-          <span style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#ef4444' }}>Lose {(lossRate * 100).toFixed(0)}%</span>
+          <span style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#ef4444' }}>Lose {(loss * 100).toFixed(0)}%</span>
         </div>
       </div>
-      {result.handName && (
-        <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>
-          Best hand: <span style={{ color: '#f0dca0' }}>{result.handName}</span>
-        </p>
-      )}
+      {result.handName && <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>Best hand: <span style={{ color: '#f0dca0' }}>{result.handName}</span></p>}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <div style={{ padding: '9px 22px', borderRadius: 10, background: cfg.bg, border: `1.5px solid ${cfg.border}`, fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 18, color: cfg.color, letterSpacing: 2, flexShrink: 0 }}>
           {cfg.label}
         </div>
-        {result.betSize !== undefined && (
-          <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 16, color: '#f0dca0' }}>${result.betSize.toLocaleString()}</p>
-        )}
+        {result.betSize !== undefined && <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 16, color: '#f0dca0' }}>{fmtBet(result.betSize)}</p>}
       </div>
       <p style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: '#8878a8', lineHeight: 1.65 }}>{result.reasoning}</p>
-    </div>
-  )
-}
-
-// ── Numeric input ─────────────────────────────────────────────────────────────
-
-function NumInput({ label, value, onChange, sublabel }: { label: string; value: string; onChange: (v: string) => void; sublabel?: string }) {
-  return (
-    <div>
-      <label style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8', letterSpacing: 2, textTransform: 'uppercase' }}>{label}</label>
-      {sublabel && <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: 'rgba(136,120,168,.45)', marginLeft: 6 }}>{sublabel}</span>}
-      <input
-        type="number" inputMode="numeric" value={value} onChange={e => onChange(e.target.value)}
-        style={{ marginTop: 5, width: '100%', borderRadius: 10, padding: '10px 12px', background: 'rgba(255,255,255,.06)', border: '1px solid rgba(255,255,255,.12)', color: '#f0dca0', fontFamily: 'Georgia, serif', fontSize: 16, outline: 'none', boxSizing: 'border-box' }}
-      />
     </div>
   )
 }
@@ -171,66 +177,69 @@ function NumInput({ label, value, onChange, sublabel }: { label: string; value: 
 // ── Main screen ───────────────────────────────────────────────────────────────
 
 export function PokerScreen({ onBack }: { onBack: () => void }) {
-  const [holeCards, setHoleCards]   = useState<Card[]>([])
-  const [boardCards, setBoardCards] = useState<Card[]>([])
-  const [picking, setPicking]       = useState<'hole' | 'board' | null>(null)
+  const [holeCards, setHoleCards]     = useState<Card[]>([])
+  const [boardCards, setBoardCards]   = useState<Card[]>([])
+  const [picking, setPicking]         = useState<'hole' | 'board' | null>(null)
+  const [numPlayers, setNumPlayers]   = useState(6)
+  const [myPosition, setMyPosition]   = useState(0)
+  const [myStack, setMyStack]         = useState('10')
+  // playerBets[i] = total amount player i has bet this hand (all streets)
+  const [playerBets, setPlayerBets]   = useState<string[]>(Array(9).fill('0'))
+  const [playerFolded, setPlayerFolded] = useState<boolean[]>(Array(9).fill(false))
+  const [result, setResult]           = useState<GtoResult | null>(null)
 
-  const [numPlayers, setNumPlayers] = useState(6)
-  const [myPosition, setMyPosition] = useState(0)      // index into POSITION_NAMES[numPlayers]
-  const [myBet, setMyBet]           = useState('0')    // my chips committed this street
-  const [myStack, setMyStack]       = useState('1000') // remaining chips (not including myBet)
-  const [deadPot, setDeadPot]       = useState('0')    // chips from previous streets
-  const [oppBets, setOppBets]       = useState<string[]>(Array(8).fill('0'))
+  const positions = POSITION_NAMES[numPlayers] ?? []
 
-  const [result, setResult]   = useState<GtoResult | null>(null)
-  const [running, setRunning] = useState(false)
-
-  // Derive pot and call amount from individual bets
-  const positions      = POSITION_NAMES[numPlayers] ?? []
-  const oppPositions   = positions.filter((_, i) => i !== myPosition) // labels for opponent inputs
-  const numOpponents   = numPlayers - 1
-  const oppBetsActive  = oppBets.slice(0, numOpponents).map(v => Number(v) || 0)
-  const maxOppBet      = oppBetsActive.length > 0 ? Math.max(...oppBetsActive) : 0
-  const myBetNum       = Number(myBet) || 0
-  const toCall         = Math.max(0, maxOppBet - myBetNum)
-  const totalPot       = (Number(deadPot) || 0) + myBetNum + oppBetsActive.reduce((s, v) => s + v, 0)
-  const potOdds        = toCall > 0 ? toCall / (totalPot + toCall) : 0
-
-  function toggleHole(card: Card) {
-    setHoleCards(prev => prev.includes(card) ? prev.filter(c => c !== card) : prev.length >= 2 ? prev : [...prev, card])
-    setResult(null)
-  }
-  function toggleBoard(card: Card) {
-    setBoardCards(prev => prev.includes(card) ? prev.filter(c => c !== card) : prev.length >= 5 ? prev : [...prev, card])
-    setResult(null)
-  }
-
-  const handleCalculate = useCallback(() => {
-    if (holeCards.length < 2 || running) return
-    setRunning(true)
-    setTimeout(() => {
-      const { equity, tieRate } = runMonteCarlo(holeCards, boardCards, numPlayers)
-      const rec = getGtoRecommendation({
-        hole: holeCards, board: boardCards, numPlayers,
-        pot: totalPot, callAmount: toCall,
-        myStack: Number(myStack) || 1000,
-        myPosition,
-        equity, tieRate,
-      })
-      setResult(rec)
-      setRunning(false)
-    }, 16)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [holeCards, boardCards, numPlayers, totalPot, toCall, myStack, myPosition, running])
+  // Derived financials
+  const betsNum    = playerBets.slice(0, numPlayers).map(v => parseFloat(v) || 0)
+  const totalPot   = betsNum.reduce((s, v) => s + v, 0)
+  const maxBet     = betsNum.length ? Math.max(...betsNum) : 0
+  const toCall     = Math.max(0, maxBet - (betsNum[myPosition] ?? 0))
+  const activeCount = Math.max(2, playerFolded.slice(0, numPlayers).filter(f => !f).length)
 
   const handDesc   = holeCards.length === 2 ? describeHand(holeCards, boardCards) : ''
   const boardStage = boardCards.length === 3 ? 'Flop' : boardCards.length === 4 ? 'Turn' : boardCards.length === 5 ? 'River' : ''
-  const canCalc    = holeCards.length === 2 && !running
+
+  // Auto-calculate on any relevant change
+  useEffect(() => {
+    if (holeCards.length < 2) { setResult(null); return }
+    const timer = setTimeout(() => {
+      const { equity, tieRate } = runMonteCarlo(holeCards, boardCards, activeCount)
+      const rec = getGtoRecommendation({
+        hole: holeCards, board: boardCards,
+        numPlayers,
+        pot: totalPot, callAmount: toCall,
+        myStack: parseFloat(myStack) || 10,
+        myPosition, equity, tieRate,
+      })
+      setResult(rec)
+    }, 350)
+    return () => clearTimeout(timer)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [holeCards, boardCards, numPlayers, myPosition, myStack, totalPot, toCall, activeCount])
+
+  function updateBet(i: number, v: string) {
+    setPlayerBets(prev => { const n = [...prev]; n[i] = v; return n })
+  }
+  function toggleFold(i: number) {
+    setPlayerFolded(prev => { const n = [...prev]; n[i] = !n[i]; return n })
+  }
+  function toggleHole(card: Card) {
+    setHoleCards(prev => prev.includes(card) ? prev.filter(c => c !== card) : prev.length >= 2 ? prev : [...prev, card])
+  }
+  function toggleBoard(card: Card) {
+    setBoardCards(prev => prev.includes(card) ? prev.filter(c => c !== card) : prev.length >= 5 ? prev : [...prev, card])
+  }
+
+  // Table geometry
+  // Me always at bottom (angle=90°), others clockwise
+  const CY = 135, RY = 96
 
   return (
     <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+
       {/* Header */}
-      <div style={{ padding: '16px 18px 10px', display: 'flex', alignItems: 'center', gap: 14, flexShrink: 0 }}>
+      <div style={{ padding: '14px 18px 8px', display: 'flex', alignItems: 'center', gap: 14, flexShrink: 0 }}>
         <button onClick={onBack} style={{ fontFamily: 'Georgia, serif', fontSize: 20, color: 'rgba(201,168,76,.8)', touchAction: 'manipulation' }}>←</button>
         <div>
           <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 18, color: '#f0dca0', letterSpacing: 2 }}>GTO POKER</p>
@@ -239,30 +248,27 @@ export function PokerScreen({ onBack }: { onBack: () => void }) {
       </div>
 
       {/* Scrollable body */}
-      <div style={{ flex: 1, overflowY: 'auto', padding: '4px 18px 40px', display: 'flex', flexDirection: 'column', gap: 22 }}>
+      <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 18 }}>
 
-        {/* ── Table setup ── */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {/* Player count */}
+        {/* Player count + position selectors */}
+        <div style={{ padding: '0 18px', display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8', letterSpacing: 2, textTransform: 'uppercase', marginBottom: 10 }}>Players at Table</p>
-            <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
+            <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, color: '#8878a8', letterSpacing: 2, textTransform: 'uppercase', marginBottom: 8 }}>Players</p>
+            <div style={{ display: 'flex', gap: 6 }}>
               {[2,3,4,5,6,7,8,9].map(n => (
-                <button key={n} onClick={() => { setNumPlayers(n); setMyPosition(0); setResult(null) }}
-                  style={{ width: 40, height: 40, borderRadius: 10, background: numPlayers===n ? 'rgba(201,168,76,.2)' : 'rgba(255,255,255,.06)', border: numPlayers===n ? '1.5px solid #c9a84c' : '1px solid rgba(255,255,255,.1)', color: numPlayers===n ? '#f0dca0' : '#8878a8', fontFamily: '"Cinzel", Georgia, serif', fontWeight: numPlayers===n ? 700 : 400, fontSize: 15, transition: 'all .12s', touchAction: 'manipulation' }}>
+                <button key={n} onClick={() => { setNumPlayers(n); setMyPosition(0); setPlayerBets(Array(9).fill('0')); setPlayerFolded(Array(9).fill(false)); setResult(null) }}
+                  style={{ width: 36, height: 36, borderRadius: 9, background: numPlayers===n ? 'rgba(201,168,76,.2)' : 'rgba(255,255,255,.06)', border: numPlayers===n ? '1.5px solid #c9a84c' : '1px solid rgba(255,255,255,.1)', color: numPlayers===n ? '#f0dca0' : '#8878a8', fontFamily: '"Cinzel",serif', fontWeight: numPlayers===n ? 700 : 400, fontSize: 14, touchAction: 'manipulation' }}>
                   {n}
                 </button>
               ))}
             </div>
           </div>
-
-          {/* My position */}
           <div>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8', letterSpacing: 2, textTransform: 'uppercase', marginBottom: 10 }}>My Position</p>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, color: '#8878a8', letterSpacing: 2, textTransform: 'uppercase', marginBottom: 8 }}>My Seat</p>
+            <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
               {positions.map((pos, idx) => (
                 <button key={pos} onClick={() => { setMyPosition(idx); setResult(null) }}
-                  style={{ padding: '7px 12px', borderRadius: 10, background: myPosition===idx ? 'rgba(201,168,76,.2)' : 'rgba(255,255,255,.06)', border: myPosition===idx ? '1.5px solid #c9a84c' : '1px solid rgba(255,255,255,.1)', color: myPosition===idx ? '#f0dca0' : '#8878a8', fontFamily: '"Cinzel", Georgia, serif', fontWeight: myPosition===idx ? 700 : 400, fontSize: 12, letterSpacing: 1, transition: 'all .12s', touchAction: 'manipulation' }}>
+                  style={{ padding: '6px 10px', borderRadius: 9, background: myPosition===idx ? 'rgba(201,168,76,.2)' : 'rgba(255,255,255,.06)', border: myPosition===idx ? '1.5px solid #c9a84c' : '1px solid rgba(255,255,255,.1)', color: myPosition===idx ? '#f0dca0' : '#8878a8', fontFamily: '"Cinzel",serif', fontWeight: myPosition===idx ? 700 : 400, fontSize: 11, letterSpacing: 1, touchAction: 'manipulation' }}>
                   {pos}
                 </button>
               ))}
@@ -270,101 +276,138 @@ export function PokerScreen({ onBack }: { onBack: () => void }) {
           </div>
         </div>
 
-        {/* ── My cards ── */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {/* ── Poker table ── */}
+        <div style={{ position: 'relative', width: '100%', height: 280, overflow: 'visible', flexShrink: 0 }}>
+
+          {/* Felt oval */}
+          <div style={{ position: 'absolute', left: '18%', top: 32, width: '64%', height: 152, borderRadius: '50%', background: 'radial-gradient(ellipse at 50% 35%, #0d200d, #060e06)', border: '2px solid rgba(34,197,94,.18)', boxShadow: 'inset 0 0 35px rgba(0,0,0,.6), 0 6px 24px rgba(0,0,0,.5)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 5 }}>
+            {/* Pot */}
+            <div style={{ textAlign: 'center', lineHeight: 1.2 }}>
+              <p style={{ fontFamily: 'Georgia, serif', fontSize: 8, color: 'rgba(34,197,94,.5)', letterSpacing: 2, textTransform: 'uppercase' }}>POT</p>
+              <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 16, color: '#d1fae5', fontWeight: 700, marginTop: 1 }}>
+                {fmtBet(totalPot)}
+              </p>
+              {toCall > 0 && (
+                <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, color: '#60a5fa', marginTop: 1 }}>call {fmtBet(toCall)}</p>
+              )}
+            </div>
+
+            {/* Board cards — tap to pick */}
+            <button
+              onClick={() => setPicking('board')}
+              style={{ display: 'flex', gap: 3, alignItems: 'center', background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.06)', borderRadius: 7, padding: '3px 6px', cursor: 'pointer', touchAction: 'manipulation' }}
+            >
+              {[0,1,2,3,4].map(i => (
+                <div key={i} style={{ width: 20, height: 28, borderRadius: 3, background: boardCards[i] !== undefined ? '#f5f5f5' : 'rgba(255,255,255,.07)', border: boardCards[i] !== undefined ? '1px solid rgba(201,168,76,.4)' : '1px dashed rgba(255,255,255,.1)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+                  {boardCards[i] !== undefined && (
+                    <span style={{ fontFamily: 'Georgia', fontSize: 8, fontWeight: 700, color: cardColor(boardCards[i]!), lineHeight: 1.1, textAlign: 'center' }}>
+                      {RANKS[cardRank(boardCards[i]!)]}<br />{SUITS[cardSuit(boardCards[i]!)]}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </button>
+            {boardStage && (
+              <p style={{ fontFamily: 'Georgia, serif', fontSize: 8, color: 'rgba(34,197,94,.5)', letterSpacing: 2, textTransform: 'uppercase', marginTop: -2 }}>{boardStage}</p>
+            )}
+          </div>
+
+          {/* Player nodes */}
+          {Array.from({ length: numPlayers }, (_, seatIdx) => {
+            const relIdx = (seatIdx - myPosition + numPlayers) % numPlayers
+            const angle  = Math.PI / 2 + relIdx * (2 * Math.PI / numPlayers)
+            const xPct   = 50 + 40 * Math.cos(angle)
+            const y      = CY + RY * Math.sin(angle)
+            const isMe   = seatIdx === myPosition
+            const nodeW  = isMe ? 86 : 72
+            return (
+              <div key={seatIdx} style={{ position: 'absolute', left: `calc(${xPct.toFixed(1)}% - ${nodeW / 2}px)`, top: y - 38, zIndex: isMe ? 2 : 1 }}>
+                <PlayerNode
+                  posName={positions[seatIdx] ?? `P${seatIdx + 1}`}
+                  isMe={isMe}
+                  isDealer={seatIdx === 0}
+                  bet={playerBets[seatIdx]}
+                  onBetChange={v => updateBet(seatIdx, v)}
+                  folded={playerFolded[seatIdx]}
+                  onFoldToggle={() => toggleFold(seatIdx)}
+                  action={isMe ? result : null}
+                />
+              </div>
+            )
+          })}
+        </div>
+
+        {/* ── My hand + stack ── */}
+        <div style={{ padding: '0 18px', display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8', letterSpacing: 2, textTransform: 'uppercase', marginBottom: 10 }}>
-              My Hole Cards{handDesc && <span style={{ color: '#c9a84c', letterSpacing: 1 }}> — {handDesc}</span>}
+            <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, color: '#8878a8', letterSpacing: 2, textTransform: 'uppercase', marginBottom: 10 }}>
+              My Hand{handDesc && <span style={{ color: '#c9a84c' }}> — {handDesc}</span>}
             </p>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-              <CardChip card={holeCards[0]} onClick={() => setPicking('hole')} />
-              <CardChip card={holeCards[1]} onClick={() => setPicking('hole')} />
+              {[0, 1].map(i => (
+                <button key={i} onClick={() => setPicking('hole')}
+                  style={{ width: 52, height: 72, borderRadius: 8, flexShrink: 0, background: holeCards[i] !== undefined ? '#f8f8f8' : 'rgba(255,255,255,.06)', border: holeCards[i] !== undefined ? '2px solid rgba(201,168,76,.6)' : '2px dashed rgba(255,255,255,.18)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', touchAction: 'manipulation' }}>
+                  {holeCards[i] !== undefined ? (
+                    <span style={{ fontFamily: 'Georgia, serif', fontWeight: 700, fontSize: 16, color: cardColor(holeCards[i]!), lineHeight: 1.15, textAlign: 'center' }}>
+                      {RANKS[cardRank(holeCards[i]!)]}<br />{SUITS[cardSuit(holeCards[i]!)]}
+                    </span>
+                  ) : (
+                    <span style={{ fontSize: 22, color: 'rgba(255,255,255,.2)' }}>+</span>
+                  )}
+                </button>
+              ))}
               {holeCards.length > 0 && (
                 <button onClick={() => { setHoleCards([]); setResult(null) }} style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.55)', marginLeft: 4, touchAction: 'manipulation' }}>clear</button>
               )}
             </div>
           </div>
 
-          <div>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8', letterSpacing: 2, textTransform: 'uppercase', marginBottom: 10 }}>
-              Board{boardStage && <span style={{ color: '#c9a84c' }}> — {boardStage}</span>}
-            </p>
-            <div style={{ display: 'flex', gap: 7, alignItems: 'center' }}>
-              {[0,1,2,3,4].map(i => <CardChip key={i} card={boardCards[i]} size="sm" onClick={() => setPicking('board')} />)}
-              {boardCards.length > 0 && (
-                <button onClick={() => { setBoardCards([]); setResult(null) }} style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.55)', marginLeft: 2, touchAction: 'manipulation' }}>clear</button>
-              )}
+          {/* Stack */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div style={{ flex: 1 }}>
+              <label style={{ fontFamily: 'Georgia, serif', fontSize: 9, color: '#8878a8', letterSpacing: 2, textTransform: 'uppercase' }}>My Stack (remaining)</label>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 5 }}>
+                <span style={{ fontFamily: 'Georgia, serif', fontSize: 14, color: 'rgba(136,120,168,.6)' }}>$</span>
+                <input type="number" inputMode="decimal" step="0.05" min="0" value={myStack} onChange={e => setMyStack(e.target.value)}
+                  style={{ flex: 1, height: 40, borderRadius: 10, padding: '8px 10px', background: 'rgba(255,255,255,.06)', border: '1px solid rgba(255,255,255,.12)', color: '#f0dca0', fontFamily: 'Georgia, serif', fontSize: 16, outline: 'none', boxSizing: 'border-box' as const }} />
+              </div>
             </div>
-          </div>
-        </div>
-
-        {/* ── Bets this round ── */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8', letterSpacing: 2, textTransform: 'uppercase' }}>Bets This Round</p>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-            <NumInput label="My Bet" sublabel="(this street)" value={myBet} onChange={v => { setMyBet(v); setResult(null) }} />
-            <NumInput label="My Stack" sublabel="(remaining)" value={myStack} onChange={v => { setMyStack(v); setResult(null) }} />
-          </div>
-
-          <NumInput label="Dead Pot" sublabel="(prev streets, 0 if pre-flop)" value={deadPot} onChange={v => { setDeadPot(v); setResult(null) }} />
-
-          {/* Opponent bets — labeled by position */}
-          <div>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8', letterSpacing: 2, textTransform: 'uppercase', marginBottom: 10 }}>Opponent Bets</p>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              {oppPositions.map((pos, i) => (
-                <NumInput key={pos} label={pos}
-                  value={oppBets[i]}
-                  onChange={v => setOppBets(prev => { const n = [...prev]; n[i] = v; return n })}
-                />
-              ))}
-            </div>
-          </div>
-
-          {/* Derived summary */}
-          <div style={{ borderRadius: 12, padding: '10px 14px', background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.08)', display: 'flex', gap: 20, flexWrap: 'wrap' }}>
-            <div>
-              <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, color: '#8878a8', letterSpacing: 2, textTransform: 'uppercase' }}>TOTAL POT</p>
-              <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 18, color: '#f0dca0', marginTop: 2 }}>${totalPot.toLocaleString()}</p>
-            </div>
-            <div>
-              <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, color: '#8878a8', letterSpacing: 2, textTransform: 'uppercase' }}>TO CALL</p>
-              <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 18, color: toCall > 0 ? '#60a5fa' : 'rgba(136,120,168,.4)', marginTop: 2 }}>${toCall.toLocaleString()}</p>
-            </div>
-            {potOdds > 0 && (
-              <div>
-                <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, color: '#8878a8', letterSpacing: 2, textTransform: 'uppercase' }}>POT ODDS</p>
-                <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 18, color: '#8878a8', marginTop: 2 }}>{(potOdds * 100).toFixed(0)}%</p>
+            {holeCards.length < 2 && (
+              <div style={{ paddingTop: 20, fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.4)', maxWidth: 110, lineHeight: 1.5 }}>
+                Tap the + cards above to pick your hand
               </div>
             )}
           </div>
         </div>
 
-        {/* ── Calculate ── */}
-        <button
-          onClick={handleCalculate} disabled={!canCalc}
-          style={{ padding: '15px 0', borderRadius: 14, background: canCalc ? 'linear-gradient(145deg, #e2c97e, #c9a84c)' : 'rgba(201,168,76,.08)', color: canCalc ? '#16101f' : 'rgba(201,168,76,.3)', fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 15, letterSpacing: 2, border: 'none', cursor: canCalc ? 'pointer' : 'default', transition: 'all .15s', touchAction: 'manipulation' }}
-        >
-          {running ? 'Calculating…' : holeCards.length < 2 ? 'Select Your Hole Cards First' : 'Calculate GTO Action'}
-        </button>
+        {/* ── Result ── */}
+        {result && (
+          <div style={{ padding: '0 18px' }}>
+            <ResultPanel result={result} />
+          </div>
+        )}
 
-        {result && <ResultPanel result={result} />}
+        {!result && holeCards.length === 2 && (
+          <div style={{ padding: '0 18px' }}>
+            <div style={{ borderRadius: 16, padding: 16, background: 'rgba(28,18,56,.3)', border: '1px solid rgba(255,255,255,.06)', textAlign: 'center' }}>
+              <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.5)' }}>Calculating…</p>
+            </div>
+          </div>
+        )}
 
-        <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: 'rgba(136,120,168,.35)', textAlign: 'center', lineHeight: 1.6 }}>
-          Equity via Monte Carlo (2000 iterations). GTO approximation — actual solver outputs vary.
+        <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: 'rgba(136,120,168,.3)', textAlign: 'center', padding: '0 18px 28px', lineHeight: 1.6 }}>
+          Monte Carlo equity (2000 iter). GTO approximation only.
         </p>
       </div>
 
-      {picking && (
-        <CardPicker
-          selected={picking === 'hole' ? holeCards : boardCards}
-          blocked={picking === 'hole' ? boardCards : holeCards}
-          maxCards={picking === 'hole' ? 2 : 5}
-          title={picking === 'hole' ? 'Select Hole Cards' : 'Select Board Cards'}
-          onToggle={picking === 'hole' ? toggleHole : toggleBoard}
-          onDone={() => setPicking(null)}
-        />
+      {/* Card pickers */}
+      {picking === 'hole' && (
+        <CardPicker selected={holeCards} blocked={boardCards} maxCards={2}
+          title="Select Hole Cards" onToggle={toggleHole} onDone={() => setPicking(null)} />
+      )}
+      {picking === 'board' && (
+        <CardPicker selected={boardCards} blocked={holeCards} maxCards={5}
+          title="Select Board Cards" onToggle={toggleBoard} onDone={() => setPicking(null)} />
       )}
     </div>
   )
