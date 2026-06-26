@@ -15,9 +15,10 @@ function fmtBet(n: number): string {
   return `$${n.toFixed(2)}`
 }
 
-const ACTION_COLOR = {
+const ACTION_COLOR: Record<string, string> = {
   RAISE: '#c9a84c', CALL: '#60a5fa', CHECK: '#8878a8', FOLD: '#ef4444',
-} as const
+  BLUFF: '#a855f7', 'CHECK-RAISE': '#f97316',
+}
 
 // ── Card picker ───────────────────────────────────────────────────────────────
 
@@ -137,16 +138,20 @@ function PlayerNode({ posName, isMe, isDealer, bet, onBetChange, folded, onFoldT
 
 // ── Result panel ──────────────────────────────────────────────────────────────
 
-const ACTION_CFG = {
-  FOLD:  { color: '#ef4444', bg: 'rgba(239,68,68,.12)',  border: 'rgba(239,68,68,.4)',  label: 'FOLD' },
-  CHECK: { color: '#8878a8', bg: 'rgba(136,120,168,.1)', border: 'rgba(136,120,168,.35)', label: 'CHECK' },
-  CALL:  { color: '#60a5fa', bg: 'rgba(96,165,250,.12)', border: 'rgba(96,165,250,.4)',  label: 'CALL' },
-  RAISE: { color: '#c9a84c', bg: 'rgba(201,168,76,.12)', border: 'rgba(201,168,76,.4)',  label: 'RAISE / BET' },
-} as const
+const ACTION_CFG: Record<string, { color: string; bg: string; border: string; label: string }> = {
+  FOLD:          { color: '#ef4444', bg: 'rgba(239,68,68,.12)',   border: 'rgba(239,68,68,.4)',   label: 'FOLD' },
+  CHECK:         { color: '#8878a8', bg: 'rgba(136,120,168,.1)',  border: 'rgba(136,120,168,.35)', label: 'CHECK' },
+  CALL:          { color: '#60a5fa', bg: 'rgba(96,165,250,.12)',  border: 'rgba(96,165,250,.4)',   label: 'CALL' },
+  RAISE:         { color: '#c9a84c', bg: 'rgba(201,168,76,.12)',  border: 'rgba(201,168,76,.4)',   label: 'RAISE / BET' },
+  BLUFF:         { color: '#a855f7', bg: 'rgba(168,85,247,.12)',  border: 'rgba(168,85,247,.4)',   label: 'BLUFF' },
+  'CHECK-RAISE': { color: '#f97316', bg: 'rgba(249,115,22,.12)',  border: 'rgba(249,115,22,.4)',   label: 'CHECK-RAISE' },
+}
 
 function ResultPanel({ result }: { result: GtoResult }) {
-  const cfg = ACTION_CFG[result.action]
+  const cfg = ACTION_CFG[result.action] ?? ACTION_CFG['CHECK']
   const loss = Math.max(0, 1 - result.equity - result.tieRate)
+  const drawDesc = result.drawInfo?.desc
+  const spr = result.spr
   return (
     <div style={{ borderRadius: 16, padding: 16, background: 'rgba(28,18,56,.5)', border: '1px solid rgba(201,168,76,.15)', display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div>
@@ -162,7 +167,24 @@ function ResultPanel({ result }: { result: GtoResult }) {
           <span style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#ef4444' }}>Lose {(loss * 100).toFixed(0)}%</span>
         </div>
       </div>
-      {result.handName && <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>Best hand: <span style={{ color: '#f0dca0' }}>{result.handName}</span></p>}
+      {/* Meta row: hand name, draw, SPR */}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        {result.handName && (
+          <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8' }}>
+            Hand: <span style={{ color: '#f0dca0' }}>{result.handName}</span>
+          </span>
+        )}
+        {drawDesc && (
+          <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, padding: '2px 7px', borderRadius: 6, background: 'rgba(168,85,247,.12)', border: '1px solid rgba(168,85,247,.3)', color: '#c084fc' }}>
+            {drawDesc} ({result.drawInfo!.outs} outs)
+          </span>
+        )}
+        {spr !== undefined && spr < 99 && (
+          <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, padding: '2px 7px', borderRadius: 6, background: spr < 4 ? 'rgba(239,68,68,.1)' : 'rgba(255,255,255,.05)', border: spr < 4 ? '1px solid rgba(239,68,68,.3)' : '1px solid rgba(255,255,255,.1)', color: spr < 4 ? '#fca5a5' : '#8878a8' }}>
+            SPR {spr.toFixed(1)}
+          </span>
+        )}
+      </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <div style={{ padding: '9px 22px', borderRadius: 10, background: cfg.bg, border: `1.5px solid ${cfg.border}`, fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 18, color: cfg.color, letterSpacing: 2, flexShrink: 0 }}>
           {cfg.label}
@@ -207,7 +229,7 @@ export function PokerScreen({ onBack }: { onBack: () => void }) {
       const { equity, tieRate } = runMonteCarlo(holeCards, boardCards, activeCount)
       const rec = getGtoRecommendation({
         hole: holeCards, board: boardCards,
-        numPlayers,
+        numPlayers, activePlayers: activeCount,
         pot: totalPot, callAmount: toCall,
         myStack: parseFloat(myStack) || 10,
         myPosition, equity, tieRate,

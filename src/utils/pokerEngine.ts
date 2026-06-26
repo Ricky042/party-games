@@ -169,21 +169,97 @@ function preFlopTier(hole: Card[]): { tier: number; desc: string } {
   return { tier: 1, desc: `${RANKS[r0]}${RANKS[r1]}${suited ? 's' : 'o'}` }
 }
 
+// ── Draw detection ────────────────────────────────────────────────────────────
+
+export interface DrawInfo {
+  flushDraw: boolean
+  nutFlushDraw: boolean
+  oesd: boolean           // open-ended straight draw (~8 outs)
+  gutshot: boolean        // inside straight draw (~4 outs)
+  comboFlushStraight: boolean
+  outs: number
+  desc: string
+}
+
+function detectDraws(hole: Card[], board: Card[]): DrawInfo {
+  const empty: DrawInfo = { flushDraw: false, nutFlushDraw: false, oesd: false, gutshot: false, comboFlushStraight: false, outs: 0, desc: '' }
+  if (board.length === 0 || board.length >= 5) return empty
+
+  const all = [...hole, ...board]
+  const rankSet = new Set(all.map(cardRank))
+
+  // Flush draw: exactly 4 cards of same suit, with at least one hole card
+  let flushDraw = false, nutFlushDraw = false
+  for (let s = 0; s < 4; s++) {
+    if (all.filter(c => cardSuit(c) === s).length === 4 && hole.some(c => cardSuit(c) === s)) {
+      flushDraw = true
+      if (hole.some(c => cardSuit(c) === s && cardRank(c) === 12)) nutFlushDraw = true
+    }
+  }
+
+  // Straight draw: scan 5-rank windows for 4-card draws using hole cards
+  let oesd = false, gutshot = false
+  for (let low = 0; low <= 8; low++) {
+    const w = [low, low+1, low+2, low+3, low+4]
+    const present = w.filter(r => rankSet.has(r))
+    if (present.length === 4 && hole.some(c => w.includes(cardRank(c)))) {
+      const missing = w.find(r => !rankSet.has(r))!
+      if (missing === low || missing === low + 4) oesd = true
+      else gutshot = true
+    }
+  }
+  // Wheel special case: A + three of {2,3,4,5} = gutshot draw to A-2-3-4-5
+  const wheelRanks = [12, 0, 1, 2, 3]
+  if (!oesd && wheelRanks.filter(r => rankSet.has(r)).length === 4 &&
+      hole.some(c => wheelRanks.includes(cardRank(c)))) {
+    gutshot = true
+  }
+
+  const comboFlushStraight = flushDraw && (oesd || gutshot)
+  let outs = 0
+  const descs: string[] = []
+  if (flushDraw) { outs += 9; descs.push(nutFlushDraw ? 'nut flush draw' : 'flush draw') }
+  if (oesd)        { outs += 8; descs.push('OESD') }
+  else if (gutshot){ outs += 4; descs.push('gutshot') }
+  if (comboFlushStraight) outs = Math.min(outs - 2, 15)
+
+  return { flushDraw, nutFlushDraw, oesd, gutshot, comboFlushStraight, outs, desc: descs.join(' + ') }
+}
+
+// ── Post-flop bet sizing ──────────────────────────────────────────────────────
+// Returns a dollar amount based on hand strength, board texture, SPR, and street.
+
+function postFlopBetSize(handName: string, pot: number, boardWet: boolean, isRiver: boolean, spr: number, myStack: number): number {
+  const ht = HAND_NAMES.indexOf(handName) // −1 pre-flop; 0=high card…8=SF
+  let pct: number
+  if      (ht >= 5)  pct = isRiver ? 1.0 : 0.75        // flush+ → big/overbet river
+  else if (ht === 4) pct = 0.67                          // straight → 2/3 pot
+  else if (ht === 3) pct = boardWet ? 0.67 : 0.50       // trips → bigger on wet boards
+  else if (ht === 2) pct = 0.50                          // two pair
+  else if (ht === 1) pct = boardWet ? 0.50 : 0.33       // one pair → thin value
+  else               pct = 0.50                          // high card / bluff
+  if (spr < 4 && spr > 0) pct = Math.min(pct * 1.25, 1.5)
+  return Math.min(Math.max(Math.round(pot * pct * 100) / 100, 0.05), myStack)
+}
+
 // ── GTO recommendation ────────────────────────────────────────────────────────
 
 export interface GtoResult {
   equity: number
   tieRate: number
-  action: 'FOLD' | 'CHECK' | 'CALL' | 'RAISE'
+  action: 'FOLD' | 'CHECK' | 'CALL' | 'RAISE' | 'BLUFF' | 'CHECK-RAISE'
   betSize?: number
   reasoning: string
   handName: string
+  drawInfo?: DrawInfo
+  spr?: number
 }
 
 export function getGtoRecommendation(params: {
   hole: Card[]
   board: Card[]
   numPlayers: number
+  activePlayers?: number  // non-folded players; defaults to numPlayers
   pot: number
   callAmount: number
   myStack: number
@@ -192,6 +268,8 @@ export function getGtoRecommendation(params: {
   tieRate: number
 }): GtoResult {
   const { hole, board, numPlayers, pot, callAmount, myStack, myPosition, equity, tieRate } = params
+  const activePlayers = params.activePlayers ?? numPlayers
+
   const handName = describeHand(hole, board)
   const potOdds  = callAmount > 0 ? callAmount / (pot + callAmount) : 0
 
@@ -203,9 +281,9 @@ export function getGtoRecommendation(params: {
   const isSB    = posName === 'SB'
   const isEarly = ps < 0.40 && !isBB && !isSB  // UTG range
 
-  const eqPct  = `${(equity * 100).toFixed(0)}%`
+  const eqPct   = `${(equity * 100).toFixed(0)}%`
   const oddsPct = `${(potOdds * 100).toFixed(0)}%`
-  const pos    = `[${posName}]`
+  const pos     = `[${posName}]`
 
   // ── Pre-flop ────────────────────────────────────────────────────────────────
   if (board.length === 0) {
@@ -213,12 +291,10 @@ export function getGtoRecommendation(params: {
     const bb = Math.max(pot / 2, 1)
 
     if (callAmount === 0) {
-      // BB gets free look
       if (isBB && tier < 4) {
         return { equity, tieRate, action: 'CHECK', handName,
           reasoning: `${pos} ${desc}. Check — BB closes pre-flop action; see the flop for free.` }
       }
-      // Premiums always raise, sizing tighter from early position
       if (tier >= 5) {
         const sz = Math.round(bb * (isLate ? 2.5 : 3.5))
         return { equity, tieRate, action: 'RAISE', betSize: sz, handName,
@@ -230,9 +306,9 @@ export function getGtoRecommendation(params: {
           reasoning: `${pos} ${desc}. ${eqPct} equity. ${isLate ? '2.5' : '3'}BB open — strong hand.` }
       }
       if (tier === 3) {
-        if (isLate)  return { equity, tieRate, action: 'RAISE', betSize: Math.round(bb * 2.5), handName,
+        if (isLate)   return { equity, tieRate, action: 'RAISE', betSize: Math.round(bb * 2.5), handName,
           reasoning: `${pos} ${desc}. ${eqPct} equity. 2.5BB steal — position gives you leverage.` }
-        if (isSB)    return { equity, tieRate, action: 'CALL', handName,
+        if (isSB)     return { equity, tieRate, action: 'CALL', handName,
           reasoning: `${pos} ${desc}. ${eqPct} equity. Complete — playable hand but OOP post-flop.` }
         if (!isEarly) return { equity, tieRate, action: 'RAISE', betSize: Math.round(bb * 2.5), handName,
           reasoning: `${pos} ${desc}. ${eqPct} equity. 2.5BB open — reasonable from middle position.` }
@@ -245,7 +321,8 @@ export function getGtoRecommendation(params: {
         return { equity, tieRate, action: 'FOLD', handName,
           reasoning: `${pos} ${desc}. ${eqPct} equity. Fold — marginal hand from early/middle position.` }
       }
-      if (isBB) return { equity, tieRate, action: 'CHECK', handName, reasoning: `${pos} ${desc}. Check — take the free play.` }
+      if (isBB) return { equity, tieRate, action: 'CHECK', handName,
+        reasoning: `${pos} ${desc}. Check — take the free play.` }
       return { equity, tieRate, action: 'FOLD', handName,
         reasoning: `${pos} ${desc}. ${eqPct} equity. Fold pre-flop.` }
     }
@@ -256,7 +333,7 @@ export function getGtoRecommendation(params: {
         reasoning: `${pos} ${desc}. ${eqPct} equity. 3-bet to ${(callAmount * 3).toFixed(0)} — extract value.` }
     }
     if (isLate || isBTN) {
-      if (tier >= 4)                       return { equity, tieRate, action: 'RAISE', betSize: Math.round(callAmount * 3), handName,
+      if (tier >= 4)                         return { equity, tieRate, action: 'RAISE', betSize: Math.round(callAmount * 3), handName,
         reasoning: `${pos} ${desc}. ${eqPct} equity. 3-bet in position — strong hand + leverage.` }
       if (tier >= 3 && equity > potOdds*0.8) return { equity, tieRate, action: 'CALL', handName,
         reasoning: `${pos} ${desc}. ${eqPct} vs ${oddsPct} pot odds. Call with positional advantage.` }
@@ -274,31 +351,81 @@ export function getGtoRecommendation(params: {
   }
 
   // ── Post-flop ────────────────────────────────────────────────────────────────
-  // Late position lowers the equity threshold needed to bet/raise;
-  // early position raises it since you need a stronger hand to bet OOP.
-  const posAdj = (ps - 0.5) * 0.10           // –0.035 (SB) … +0.05 (BTN)
-  const adj    = equity - Math.max(0, (numPlayers - 2) * 0.01)
-  const betT   = 0.60 - posAdj               // 0.55 (BTN) … 0.635 (SB)
-  const halfT  = 0.42 - posAdj               // 0.37 (BTN) … 0.455 (SB)
-  const raiseT = 0.65 - posAdj
-  const foldM  = 0.85 + posAdj * 0.5         // loosens fold threshold in position
 
-  const hn = handName ? ` (${handName})` : ''
+  const spr      = pot > 0 ? myStack / pot : 99
+  const drawInfo = detectDraws(hole, board)
 
+  // Multi-player equity penalty (more opponents = equity worth less)
+  const adj = equity - Math.max(0, (activePlayers - 2) * 0.01)
+
+  // Implied odds boost when calling with draws on flop/turn
+  // Draws are worth more than raw pot odds because of future-street winnings
+  const impliedBoost = (callAmount > 0 && drawInfo.outs >= 4 && board.length < 5)
+    ? Math.min(drawInfo.outs * 0.015 * (board.length === 3 ? 1.3 : 1.0) * (spr > 4 ? 1.0 : 0.5), 0.12)
+    : 0
+  const effectiveAdj = adj + impliedBoost
+
+  // Positional threshold adjustment
+  const posAdj = (ps - 0.5) * 0.10
+  // SPR adjustment: low SPR = commit with weaker hands (less fold equity needed)
+  const sprAdj = spr < 4 ? -0.08 : spr < 8 ? -0.03 : 0
+
+  const betT   = 0.60 - posAdj + sprAdj
+  const halfT  = 0.42 - posAdj + sprAdj
+  const raiseT = 0.65 - posAdj + sprAdj
+  const foldM  = 0.85 + posAdj * 0.5
+
+  // Board wetness affects bet sizing: connected/suited boards warrant bigger bets
+  const boardWet = board.length >= 2 && (() => {
+    const bs = board.map(cardSuit)
+    const br = board.map(cardRank).sort((a, b) => a - b)
+    const maxS = Math.max(...([0,1,2,3] as const).map(s => bs.filter(x => x === s).length))
+    return maxS >= 2 || (br[br.length - 1] - br[0] <= 4)
+  })()
+  const isRiver = board.length === 5
+
+  const hn      = handName ? ` (${handName})` : ''
+  const valSz   = postFlopBetSize(handName, pot, boardWet, isRiver, spr, myStack)
+  const bluffSz = Math.max(Math.round(pot * 0.5 * 100) / 100, 0.05)
+  const sprNote = spr < 4 ? ` (SPR ${spr.toFixed(1)} — short stack)` : ''
+
+  // ── No bet to call (check or open bet) ──────────────────────────────────────
   if (callAmount === 0) {
-    if (adj > betT)  return { equity, tieRate, action: 'RAISE', betSize: Math.round(pot * 0.75), handName,
-      reasoning: `${pos} ${eqPct}${hn}. Value bet 75% pot — ${isLate ? 'use position to build the pot' : 'strong equity justifies aggression'}.` }
-    if (adj > halfT) return { equity, tieRate, action: 'RAISE', betSize: Math.round(pot * 0.5), handName,
-      reasoning: `${pos} ${eqPct}${hn}. Bet 50% pot for value and protection.` }
-    return { equity, tieRate, action: 'CHECK', handName,
-      reasoning: `${pos} ${eqPct}${hn}. Check — ${isLate ? 'control pot size, invite bluffs in position' : 'not strong enough to bet OOP'}.` }
+    // OOP strong hand: check to trap, then raise when opponent bets
+    if (adj > raiseT && (isSB || (isEarly && !isBB)) && board.length >= 3) {
+      return { equity, tieRate, action: 'CHECK-RAISE', betSize: Math.max(Math.round(pot * 2.5 * 100) / 100, 0.1), handName, drawInfo, spr,
+        reasoning: `${pos} ${eqPct}${hn}. Strong hand OOP — check to induce a bet, then raise for max value${sprNote}.` }
+    }
+    if (adj > betT) return { equity, tieRate, action: 'RAISE', betSize: valSz, handName, drawInfo, spr,
+      reasoning: `${pos} ${eqPct}${hn}. Value bet ${Math.round(valSz / Math.max(pot, 0.01) * 100)}% pot${boardWet ? ' on wet board' : ''}${sprNote}.` }
+    if (adj > halfT) return { equity, tieRate, action: 'RAISE', betSize: Math.max(Math.round(pot * 0.5 * 100) / 100, 0.05), handName, drawInfo, spr,
+      reasoning: `${pos} ${eqPct}${hn}. Half-pot bet — thin value and protection${sprNote}.` }
+    // Semi-bluff: strong draw with 8+ outs on flop/turn
+    if (drawInfo.outs >= 8) {
+      return { equity, tieRate, action: 'BLUFF', betSize: bluffSz, handName, drawInfo, spr,
+        reasoning: `${pos} ${eqPct}${hn} + ${drawInfo.desc} (${drawInfo.outs} outs). Semi-bluff half pot — ${drawInfo.outs >= 12 ? 'monster combo draw; ~' + Math.round(drawInfo.outs * 2.17) + '% to hit by river' : 'fold equity now, draw equity if called'}.` }
+    }
+    // Position bluff: BTN/CO with weak equity, few opponents left
+    if (isLate && adj < 0.28 && activePlayers <= 3 && board.length >= 3) {
+      return { equity, tieRate, action: 'BLUFF', betSize: bluffSz, handName, drawInfo, spr,
+        reasoning: `${pos} ${eqPct}${hn}. Position bluff half pot — late position + ${activePlayers} opponents gives you fold equity to steal.` }
+    }
+    return { equity, tieRate, action: 'CHECK', handName, drawInfo, spr,
+      reasoning: `${pos} ${eqPct}${hn}. Check${isLate ? ' — pot control, invite bluffs in position' : ' — not strong enough to bet OOP'}${drawInfo.outs >= 4 && drawInfo.outs < 8 ? `; ${drawInfo.desc}, take a free card` : ''}.` }
   }
 
-  if (adj < potOdds * foldM) return { equity, tieRate, action: 'FOLD', handName,
-    reasoning: `${pos} ${eqPct}${hn} vs ${oddsPct} pot odds — fold${!isLate ? '; especially costly OOP' : ''}.` }
+  // ── Facing a bet ─────────────────────────────────────────────────────────────
+  if (effectiveAdj < potOdds * foldM) return { equity, tieRate, action: 'FOLD', handName, drawInfo, spr,
+    reasoning: `${pos} ${eqPct}${hn} vs ${oddsPct} pot odds — fold${drawInfo.outs > 0 ? ` (${drawInfo.desc} not enough to justify the call)` : !isLate ? '; costly OOP' : ''}.` }
+
+  // Combo draw on flop: aggressive semi-bluff raise
+  if (drawInfo.outs >= 12 && board.length === 3) {
+    return { equity, tieRate, action: 'RAISE', betSize: Math.min(Math.round((pot + callAmount) * 2 * 100) / 100, myStack), handName, drawInfo, spr,
+      reasoning: `${pos} ${eqPct}${hn} + ${drawInfo.desc} (${drawInfo.outs} outs). Semi-bluff raise — ~${Math.round(drawInfo.outs * 2.17)}% to hit by river; raise to deny equity and build pot.` }
+  }
   if (adj > raiseT) return { equity, tieRate, action: 'RAISE',
-    betSize: Math.min(Math.round((pot + callAmount) * 2.5), myStack), handName,
-    reasoning: `${pos} ${eqPct}${hn}. Raise 2.5× — ${isLate ? 'strong hand + position = max value' : 'strong equity overcomes positional disadvantage'}.` }
-  return { equity, tieRate, action: 'CALL', handName,
-    reasoning: `${pos} ${eqPct}${hn} vs ${oddsPct} pot odds — call is +EV.` }
+    betSize: Math.min(Math.round((pot + callAmount) * 2.5 * 100) / 100, myStack), handName, drawInfo, spr,
+    reasoning: `${pos} ${eqPct}${hn}. Raise 2.5× — ${isLate ? 'strong hand + position = max value' : 'strong equity overcomes positional disadvantage'}${sprNote}.` }
+  return { equity, tieRate, action: 'CALL', handName, drawInfo, spr,
+    reasoning: `${pos} ${eqPct}${hn} vs ${oddsPct} pot odds — call${drawInfo.outs >= 4 ? ` (${drawInfo.desc} adds ${impliedBoost > 0 ? Math.round(impliedBoost * 100) + '% implied equity' : 'value'})` : ' is +EV'}.` }
 }
