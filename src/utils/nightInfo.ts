@@ -392,11 +392,27 @@ export function computeAllNightInfo(
       if (player.id === gs.impOwnerId && player.role === 'pukka') {
         map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to poison tonight.' }
       }
-      // BMR Godfather: learn which outsiders are in play
+      // BMR Godfather: learn outsiders — shown count is actual ±1 (50/50)
       if (gs.script === 'badMoonRising' && player.role === 'godfather') {
-        const outsiders = Object.values(gs.players).filter(p => p.alive && ROLES[p.role]?.type === 'outsider')
-        map[player.id] = outsiders.length > 0
-          ? { kind: 'grimoire', entries: outsiders.map(p => ({ name: p.name, role: ROLES[p.role].name, alive: true })) }
+        const allAlive = Object.values(gs.players).filter(p => p.alive)
+        const outsiders = allAlive.filter(p => ROLES[p.role]?.type === 'outsider')
+        const bmrOutsiderRoles: RoleId[] = ['tinker', 'moonchild', 'goon', 'lunatic']
+        let shown = [...outsiders]
+        if (Math.random() < 0.5) {
+          // +1: inject a fake outsider — pick a random non-outsider player, show as random outsider role
+          const nonOutsiders = allAlive.filter(p => ROLES[p.role]?.type !== 'outsider')
+          if (nonOutsiders.length > 0) {
+            const fake = nonOutsiders[Math.floor(Math.random() * nonOutsiders.length)]
+            const fakeRole = bmrOutsiderRoles[Math.floor(Math.random() * bmrOutsiderRoles.length)]
+            shown = shuffle([...shown, { ...fake, role: fakeRole as RoleId }])
+          }
+        } else if (shown.length > 0) {
+          // -1: hide one real outsider
+          const removeIdx = Math.floor(Math.random() * shown.length)
+          shown = shown.filter((_, i) => i !== removeIdx)
+        }
+        map[player.id] = shown.length > 0
+          ? { kind: 'grimoire', entries: shown.map(p => ({ name: p.name, role: ROLES[p.role].name, alive: true })) }
           : { kind: 'noOutsiders' }
       }
       // BMR Devil's Advocate: choose protection target
