@@ -30,7 +30,9 @@ export function SkullLobbyScreen({ game }: { game: GameHook }) {
 
   async function handleStart() {
     if (!skullGameState) return
-    const roundState = startRound(skullGameState, skullGameState.seatOrder[0])
+    const order = skullGameState.seatOrder
+    const randomStarter = order[Math.floor(Math.random() * order.length)]
+    const roundState = startRound(skullGameState, randomStarter)
     await updateRoom(roundState as Record<string, unknown>)
   }
 
