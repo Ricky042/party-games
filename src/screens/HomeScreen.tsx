@@ -3,6 +3,7 @@ import type { useGame } from '../hooks/useGame'
 import { storeName } from '../utils/roomCode'
 import { GoldCTA, BG_BOTC } from '../components/shared'
 import { IssuesPanel } from '../components/IssuesPanel'
+import { PokerScreen } from './PokerScreen'
 
 type GameHook = ReturnType<typeof useGame>
 type GameType = 'botc' | 'fakeArtist' | 'skull'
@@ -97,6 +98,44 @@ function FACard({ onClick }: { onClick: () => void }) {
   )
 }
 
+function PokerCard({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      className="relative w-full overflow-hidden active:scale-[.98] transition-transform touch-manipulation"
+      style={{ height: 112, borderRadius: 22, boxShadow: '0 14px 34px rgba(0,0,0,.5)' }}
+      onClick={onClick}
+    >
+      <div className="absolute inset-0" style={{
+        background: 'linear-gradient(145deg, #061a0a 0%, #0a1f0d 55%, #080c10 100%)',
+      }} />
+      <div className="absolute inset-0" style={{
+        background: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(34,197,94,.22), transparent 65%)',
+      }} />
+      <GenreBadge label="Utility" color="#86efac" />
+      <div className="absolute inset-0 flex items-end justify-between p-5">
+        <div className="text-left">
+          <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 18, color: '#d1fae5', letterSpacing: 0.5, lineHeight: 1.3 }}>
+            GTO Poker Helper
+          </p>
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.8)', marginTop: 4 }}>
+            Equity · GTO recommendations
+          </p>
+        </div>
+        <div
+          className="flex-shrink-0 flex items-center justify-center"
+          style={{
+            width: 46, height: 46, borderRadius: '50%',
+            background: 'linear-gradient(145deg, #22c55e, #15803d)',
+            boxShadow: '0 0 18px rgba(34,197,94,.3)',
+          }}
+        >
+          <span style={{ fontSize: 22, color: '#fff' }}>♠</span>
+        </div>
+      </div>
+    </button>
+  )
+}
+
 function SkullCard({ onClick }: { onClick: () => void }) {
   return (
     <button
@@ -162,6 +201,7 @@ function DSInput({
 }
 
 export function HomeScreen({ game }: { game: GameHook }) {
+  const [pokerOpen, setPokerOpen] = useState(false)
   const [view, setView]      = useState<'home' | 'create' | 'join' | 'solo'>('home')
   const [gameType, setGameType] = useState<GameType>('botc')
   const [name, setName]      = useState('')
@@ -202,6 +242,8 @@ export function HomeScreen({ game }: { game: GameHook }) {
       setLocalErr((e as Error).message)
     } finally { setBusy(false) }
   }
+
+  if (pokerOpen) return <PokerScreen onBack={() => setPokerOpen(false)} />
 
   // ── Sub-views (create / join / solo) ────────────────────────────────────────
   if (view !== 'home') {
@@ -356,9 +398,10 @@ export function HomeScreen({ game }: { game: GameHook }) {
 
       {/* Game cards */}
       <div className="flex-1 flex flex-col gap-[13px] px-[18px] py-2 overflow-y-auto z-10">
-        <BOTCCard  onClick={() => { setGameType('botc'); setView('create'); setLocalErr('') }} />
-        <FACard    onClick={() => { setGameType('fakeArtist'); setView('create'); setLocalErr('') }} />
-        <SkullCard onClick={() => { setGameType('skull'); setView('create'); setLocalErr('') }} />
+        <BOTCCard   onClick={() => { setGameType('botc'); setView('create'); setLocalErr('') }} />
+        <FACard     onClick={() => { setGameType('fakeArtist'); setView('create'); setLocalErr('') }} />
+        <SkullCard  onClick={() => { setGameType('skull'); setView('create'); setLocalErr('') }} />
+        <PokerCard  onClick={() => setPokerOpen(true)} />
       </div>
 
       {/* CTA bar */}
