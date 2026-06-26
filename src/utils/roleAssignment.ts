@@ -80,12 +80,22 @@ function buildRolePool(
 ): RoleId[] {
   const selectedMinions = shuffle(minions).slice(0, setup.minions)
   const hasBaron = script === 'troubleBrewing' && selectedMinions.includes('baron')
+  const hasGodfather = script === 'badMoonRising' && selectedMinions.includes('godfather')
 
   let tfCount = setup.townsfolk
   let outCount = setup.outsiders
   if (hasBaron) {
     tfCount = Math.max(0, tfCount - 2)
     outCount = outCount + 2
+  }
+  if (hasGodfather) {
+    if (Math.random() < 0.5 && tfCount >= 1) {
+      tfCount--; outCount++          // +1 outsider
+    } else if (outCount >= 1) {
+      outCount--; tfCount++          // -1 outsider
+    } else if (tfCount >= 1) {
+      tfCount--; outCount++          // fallback to +1 when 0 outsiders
+    }
   }
 
   const selectedTF        = shuffle(townsfolk).slice(0, tfCount)
