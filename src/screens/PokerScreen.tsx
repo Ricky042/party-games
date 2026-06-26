@@ -67,36 +67,66 @@ function CardPicker({ selected, blocked, maxCards, title, onToggle, onDone }: {
 
 // ── Player node ───────────────────────────────────────────────────────────────
 
-function PlayerNode({ posName, isMe, isDealer, bet, onBetChange, folded, onFoldToggle, action }: {
-  posName: string; isMe: boolean; isDealer: boolean
-  bet: string; onBetChange: (v: string) => void
-  folded: boolean; onFoldToggle: () => void
+function PlayerNode({ posName, isMe, isDealer, isActive, stack, bet, onBetChange,
+  folded, onFoldToggle, onSetTurn, callAmount,
+  action, onFold, onCall, onCheck, onRaise }: {
+  posName: string; isMe: boolean; isDealer: boolean; isActive: boolean
+  stack: string; bet: string; onBetChange: (v: string) => void
+  folded: boolean; onFoldToggle: () => void; onSetTurn: () => void
+  callAmount: number
   action?: Pick<GtoResult, 'action' | 'betSize'> | null
+  onFold: () => void; onCall: () => void; onCheck: () => void; onRaise: () => void
 }) {
-  const w = isMe ? 86 : 72
+  const w = isMe ? 88 : 74
+  const stackNum = parseFloat(stack) || 0
+  const isAllIn  = stackNum <= 0 && parseFloat(bet) > 0
+
+  const borderColor = isActive ? 'rgba(249,115,22,.85)'
+    : isMe ? 'rgba(201,168,76,.5)' : 'rgba(255,255,255,.13)'
+  const borderWidth = isActive || isMe ? '1.5px' : '1px'
+  const glow = isActive
+    ? '0 0 16px rgba(249,115,22,.45)'
+    : isMe ? '0 0 14px rgba(201,168,76,.18)' : '0 2px 8px rgba(0,0,0,.5)'
+
   return (
-    <div style={{
-      width: w, borderRadius: 10, padding: '5px 5px 4px',
-      background: isMe ? 'rgba(201,168,76,.14)' : 'rgba(14,12,24,.88)',
-      border: isMe ? '1.5px solid rgba(201,168,76,.5)' : '1px solid rgba(255,255,255,.13)',
-      opacity: folded ? 0.38 : 1,
-      display: 'flex', flexDirection: 'column', gap: 3,
-      boxShadow: isMe ? '0 0 14px rgba(201,168,76,.18)' : '0 2px 8px rgba(0,0,0,.5)',
-    }}>
-      {/* Label row */}
+    <div
+      onClick={!folded && !isActive ? onSetTurn : undefined}
+      style={{
+        width: w, borderRadius: 10, padding: '5px 5px 4px',
+        background: isMe ? 'rgba(201,168,76,.14)' : 'rgba(14,12,24,.88)',
+        border: `${borderWidth} solid ${borderColor}`,
+        opacity: folded ? 0.38 : 1,
+        display: 'flex', flexDirection: 'column', gap: 3,
+        boxShadow: glow,
+        cursor: !folded && !isActive ? 'pointer' : 'default',
+        transition: 'border-color .2s, box-shadow .2s',
+      }}
+    >
+      {/* Label + stack row */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 16 }}>
-        <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 9, color: isMe ? '#c9a84c' : 'rgba(136,120,168,.8)', letterSpacing: 0.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {posName}{isMe ? ' ★' : ''}
-        </span>
+        <div>
+          <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 9, color: isMe ? '#c9a84c' : 'rgba(136,120,168,.8)', letterSpacing: 0.3 }}>
+            {posName}{isMe ? ' ★' : ''}
+          </span>
+          {!folded && (
+            <span style={{ display: 'block', fontFamily: '"Courier New", monospace', fontSize: 8, color: 'rgba(136,120,168,.5)', lineHeight: 1, marginTop: 1 }}>
+              ${stackNum > 0 ? stackNum.toFixed(2) : '0'}
+            </span>
+          )}
+        </div>
         {isDealer && (
-          <div style={{ width: 15, height: 15, borderRadius: '50%', flexShrink: 0, background: 'linear-gradient(135deg,#e2c97e,#c9a84c)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 7, fontFamily: '"Cinzel",serif', fontWeight: 900, color: '#16101f' }}>D</div>
+          <div style={{ width: 14, height: 14, borderRadius: '50%', flexShrink: 0, background: 'linear-gradient(135deg,#e2c97e,#c9a84c)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 6, fontFamily: '"Cinzel",serif', fontWeight: 900, color: '#16101f' }}>D</div>
         )}
       </div>
 
-      {/* Bet */}
+      {/* Bet input / fold status */}
       {folded ? (
-        <div style={{ height: 26, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ height: 24, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <span style={{ fontFamily: 'Georgia, serif', fontSize: 9, color: '#ef4444', letterSpacing: 1.5 }}>FOLD</span>
+        </div>
+      ) : isAllIn ? (
+        <div style={{ height: 24, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <span style={{ fontFamily: 'Georgia, serif', fontSize: 9, color: '#c9a84c', letterSpacing: 1 }}>ALL-IN</span>
         </div>
       ) : (
         <div style={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -105,13 +135,53 @@ function PlayerNode({ posName, isMe, isDealer, bet, onBetChange, folded, onFoldT
             type="number" inputMode="decimal" step="0.05" min="0"
             value={bet}
             onChange={e => onBetChange(e.target.value)}
-            style={{ flex: 1, height: 24, borderRadius: 5, padding: '2px 4px', background: 'rgba(255,255,255,.08)', border: '1px solid rgba(255,255,255,.12)', color: '#f0dca0', fontFamily: '"Courier New", monospace', fontSize: 12, outline: 'none', textAlign: 'right', minWidth: 0, boxSizing: 'border-box' as const }}
+            onClick={e => e.stopPropagation()}
+            style={{ flex: 1, height: 22, borderRadius: 5, padding: '2px 4px', background: 'rgba(255,255,255,.08)', border: '1px solid rgba(255,255,255,.12)', color: '#f0dca0', fontFamily: '"Courier New", monospace', fontSize: 12, outline: 'none', textAlign: 'right', minWidth: 0, boxSizing: 'border-box' as const }}
           />
         </div>
       )}
 
-      {/* Bottom row */}
-      {isMe && !folded ? (
+      {/* Action buttons when it's this player's turn */}
+      {isActive && !folded && !isAllIn && (
+        <div style={{ display: 'flex', gap: 2 }}>
+          <button onClick={e => { e.stopPropagation(); onFold() }}
+            style={{ flex: 1, height: 18, borderRadius: 4, fontSize: 7, fontFamily: 'Georgia, serif', background: 'rgba(239,68,68,.15)', border: '1px solid rgba(239,68,68,.35)', color: '#ef4444', cursor: 'pointer', touchAction: 'manipulation', letterSpacing: 0.3 }}>
+            fold
+          </button>
+          {callAmount > 0 ? (
+            <button onClick={e => { e.stopPropagation(); onCall() }}
+              style={{ flex: 1, height: 18, borderRadius: 4, fontSize: 7, fontFamily: 'Georgia, serif', background: 'rgba(96,165,250,.15)', border: '1px solid rgba(96,165,250,.35)', color: '#60a5fa', cursor: 'pointer', touchAction: 'manipulation', letterSpacing: 0.3 }}>
+              call
+            </button>
+          ) : (
+            <button onClick={e => { e.stopPropagation(); onCheck() }}
+              style={{ flex: 1, height: 18, borderRadius: 4, fontSize: 7, fontFamily: 'Georgia, serif', background: 'rgba(136,120,168,.15)', border: '1px solid rgba(136,120,168,.35)', color: '#8878a8', cursor: 'pointer', touchAction: 'manipulation', letterSpacing: 0.3 }}>
+              chk
+            </button>
+          )}
+          <button onClick={e => { e.stopPropagation(); onRaise() }}
+            style={{ flex: 1, height: 18, borderRadius: 4, fontSize: 7, fontFamily: 'Georgia, serif', background: 'rgba(201,168,76,.15)', border: '1px solid rgba(201,168,76,.35)', color: '#c9a84c', cursor: 'pointer', touchAction: 'manipulation', letterSpacing: 0.3 }}>
+            bet↑
+          </button>
+        </div>
+      )}
+
+      {/* Non-active fold toggle (manual mark only, no turn advance) */}
+      {!isActive && !folded && !isAllIn && !isMe && (
+        <button onClick={e => { e.stopPropagation(); onFoldToggle() }}
+          style={{ height: 18, borderRadius: 4, fontSize: 7, fontFamily: 'Georgia, serif', background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.22)', color: 'rgba(239,68,68,.6)', cursor: 'pointer', touchAction: 'manipulation' }}>
+          fold ✗
+        </button>
+      )}
+      {!isActive && folded && !isMe && (
+        <button onClick={e => { e.stopPropagation(); onFoldToggle() }}
+          style={{ height: 18, borderRadius: 4, fontSize: 7, fontFamily: 'Georgia, serif', background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.1)', color: '#8878a8', cursor: 'pointer', touchAction: 'manipulation' }}>
+          undo
+        </button>
+      )}
+
+      {/* GTO action chip — shown for me always */}
+      {isMe && !folded && (
         action ? (
           <div style={{ height: 20, borderRadius: 5, display: 'flex', alignItems: 'center', justifyContent: 'center', background: `${ACTION_COLOR[action.action]}14`, border: `1px solid ${ACTION_COLOR[action.action]}45` }}>
             <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 8, fontWeight: 700, color: ACTION_COLOR[action.action], letterSpacing: 0.3, whiteSpace: 'nowrap' }}>
@@ -120,17 +190,9 @@ function PlayerNode({ posName, isMe, isDealer, bet, onBetChange, folded, onFoldT
           </div>
         ) : (
           <div style={{ height: 20, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <span style={{ fontFamily: 'Georgia, serif', fontSize: 9, color: 'rgba(136,120,168,.35)' }}>· · ·</span>
+            <span style={{ fontFamily: 'Georgia, serif', fontSize: 9, color: 'rgba(136,120,168,.3)' }}>· · ·</span>
           </div>
         )
-      ) : !folded ? (
-        <button onClick={e => { e.stopPropagation(); onFoldToggle() }} style={{ height: 20, borderRadius: 5, fontSize: 9, fontFamily: 'Georgia, serif', background: 'rgba(239,68,68,.1)', border: '1px solid rgba(239,68,68,.28)', color: '#ef4444', cursor: 'pointer', touchAction: 'manipulation' }}>
-          fold ✗
-        </button>
-      ) : (
-        <button onClick={e => { e.stopPropagation(); onFoldToggle() }} style={{ height: 20, borderRadius: 5, fontSize: 9, fontFamily: 'Georgia, serif', background: 'rgba(255,255,255,.05)', border: '1px solid rgba(255,255,255,.1)', color: '#8878a8', cursor: 'pointer', touchAction: 'manipulation' }}>
-          undo
-        </button>
       )}
     </div>
   )
@@ -167,7 +229,6 @@ function ResultPanel({ result }: { result: GtoResult }) {
           <span style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#ef4444' }}>Lose {(loss * 100).toFixed(0)}%</span>
         </div>
       </div>
-      {/* Meta row: hand name, draw, SPR */}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         {result.handName && (
           <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8' }}>
@@ -198,19 +259,21 @@ function ResultPanel({ result }: { result: GtoResult }) {
 
 // ── Main screen ───────────────────────────────────────────────────────────────
 
-export function PokerScreen({ onBack }: { onBack: () => void }) {
-  const [holeCards, setHoleCards]     = useState<Card[]>([])
-  const [boardCards, setBoardCards]   = useState<Card[]>([])
-  const [picking, setPicking]         = useState<'hole' | 'board' | null>(null)
-  const [numPlayers, setNumPlayers]   = useState(6)
-  const [myPosition, setMyPosition]   = useState(0)
-  const [myStack, setMyStack]         = useState('10')
-  // playerBets[i] = total amount player i has bet this hand (all streets)
-  const [playerBets, setPlayerBets]   = useState<string[]>(Array(9).fill('0'))
-  const [playerFolded, setPlayerFolded] = useState<boolean[]>(Array(9).fill(false))
-  const [result, setResult]           = useState<GtoResult | null>(null)
+const DEFAULT_STACKS = Array(9).fill('10')
 
-  const positions = POSITION_NAMES[numPlayers] ?? []
+export function PokerScreen({ onBack }: { onBack: () => void }) {
+  const [holeCards, setHoleCards]       = useState<Card[]>([])
+  const [boardCards, setBoardCards]     = useState<Card[]>([])
+  const [picking, setPicking]           = useState<'hole' | 'board' | null>(null)
+  const [numPlayers, setNumPlayers]     = useState(6)
+  const [myPosition, setMyPosition]     = useState(0)
+  const [playerBets, setPlayerBets]     = useState<string[]>(Array(9).fill('0'))
+  const [playerFolded, setPlayerFolded] = useState<boolean[]>(Array(9).fill(false))
+  const [playerStacks, setPlayerStacks] = useState<string[]>([...DEFAULT_STACKS])
+  const [currentTurn, setCurrentTurn]   = useState(0)
+  const [result, setResult]             = useState<GtoResult | null>(null)
+
+  const positions  = POSITION_NAMES[numPlayers] ?? []
 
   // Derived financials
   const betsNum    = playerBets.slice(0, numPlayers).map(v => parseFloat(v) || 0)
@@ -222,7 +285,7 @@ export function PokerScreen({ onBack }: { onBack: () => void }) {
   const handDesc   = holeCards.length === 2 ? describeHand(holeCards, boardCards) : ''
   const boardStage = boardCards.length === 3 ? 'Flop' : boardCards.length === 4 ? 'Turn' : boardCards.length === 5 ? 'River' : ''
 
-  // Auto-calculate on any relevant change
+  // Auto-calculate GTO recommendation
   useEffect(() => {
     if (holeCards.length < 2) { setResult(null); return }
     const timer = setTimeout(() => {
@@ -231,20 +294,64 @@ export function PokerScreen({ onBack }: { onBack: () => void }) {
         hole: holeCards, board: boardCards,
         numPlayers, activePlayers: activeCount,
         pot: totalPot, callAmount: toCall,
-        myStack: parseFloat(myStack) || 10,
+        myStack: parseFloat(playerStacks[myPosition]) || 10,
         myPosition, equity, tieRate,
       })
       setResult(rec)
     }, 350)
     return () => clearTimeout(timer)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [holeCards, boardCards, numPlayers, myPosition, myStack, totalPot, toCall, activeCount])
+  }, [holeCards, boardCards, numPlayers, myPosition, playerStacks[myPosition], totalPot, toCall, activeCount])
+
+  // ── Turn helpers ─────────────────────────────────────────────────────────────
+
+  function nextActiveSeat(from: number, folded: boolean[]): number {
+    let next = (from + 1) % numPlayers
+    for (let i = 0; i < numPlayers - 1; i++) {
+      if (!folded[next]) return next
+      next = (next + 1) % numPlayers
+    }
+    return next
+  }
+
+  function doFold(seatIdx: number) {
+    const newFolded = playerFolded.map((f, i) => i === seatIdx || f)
+    setPlayerFolded(newFolded)
+    setCurrentTurn(nextActiveSeat(seatIdx, newFolded))
+  }
+
+  function doCall(seatIdx: number) {
+    const extra = Math.max(0, maxBet - betsNum[seatIdx])
+    if (extra > 0) {
+      setPlayerBets(prev => { const n = [...prev]; n[seatIdx] = (betsNum[seatIdx] + extra).toFixed(2); return n })
+      setPlayerStacks(prev => { const n = [...prev]; n[seatIdx] = Math.max(0, (parseFloat(prev[seatIdx]) || 0) - extra).toFixed(2); return n })
+    }
+    setCurrentTurn(nextActiveSeat(seatIdx, playerFolded))
+  }
+
+  function doCheck(seatIdx: number) {
+    setCurrentTurn(nextActiveSeat(seatIdx, playerFolded))
+  }
+
+  function doRaise(seatIdx: number) {
+    const newBet = parseFloat(playerBets[seatIdx]) || 0
+    const extra  = Math.max(0, newBet - betsNum[seatIdx])
+    if (extra > 0) {
+      setPlayerStacks(prev => { const n = [...prev]; n[seatIdx] = Math.max(0, (parseFloat(prev[seatIdx]) || 0) - extra).toFixed(2); return n })
+    }
+    setCurrentTurn(nextActiveSeat(seatIdx, playerFolded))
+  }
+
+  // ── Misc helpers ─────────────────────────────────────────────────────────────
 
   function updateBet(i: number, v: string) {
     setPlayerBets(prev => { const n = [...prev]; n[i] = v; return n })
   }
   function toggleFold(i: number) {
     setPlayerFolded(prev => { const n = [...prev]; n[i] = !n[i]; return n })
+  }
+  function updateStack(i: number, v: string) {
+    setPlayerStacks(prev => { const n = [...prev]; n[i] = v; return n })
   }
   function toggleHole(card: Card) {
     setHoleCards(prev => prev.includes(card) ? prev.filter(c => c !== card) : prev.length >= 2 ? prev : [...prev, card])
@@ -253,8 +360,23 @@ export function PokerScreen({ onBack }: { onBack: () => void }) {
     setBoardCards(prev => prev.includes(card) ? prev.filter(c => c !== card) : prev.length >= 5 ? prev : [...prev, card])
   }
 
+  function resetBets() {
+    setPlayerBets(Array(9).fill('0'))
+    setPlayerFolded(Array(9).fill(false))
+    setCurrentTurn(0)
+  }
+
+  function newHand() {
+    setPlayerBets(Array(9).fill('0'))
+    setPlayerFolded(Array(9).fill(false))
+    setPlayerStacks([...DEFAULT_STACKS])
+    setCurrentTurn(0)
+    setHoleCards([])
+    setBoardCards([])
+    setResult(null)
+  }
+
   // Table geometry
-  // Me always at bottom (angle=90°), others clockwise
   const CY = 135, RY = 96
 
   return (
@@ -263,9 +385,17 @@ export function PokerScreen({ onBack }: { onBack: () => void }) {
       {/* Header */}
       <div style={{ padding: '14px 18px 8px', display: 'flex', alignItems: 'center', gap: 14, flexShrink: 0 }}>
         <button onClick={onBack} style={{ fontFamily: 'Georgia, serif', fontSize: 20, color: 'rgba(201,168,76,.8)', touchAction: 'manipulation' }}>←</button>
-        <div>
+        <div style={{ flex: 1 }}>
           <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 18, color: '#f0dca0', letterSpacing: 2 }}>GTO POKER</p>
           <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8', letterSpacing: 2 }}>EQUITY CALCULATOR</p>
+        </div>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <button onClick={resetBets} style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', padding: '5px 10px', borderRadius: 8, border: '1px solid rgba(255,255,255,.12)', background: 'rgba(255,255,255,.05)', touchAction: 'manipulation' }}>
+            new street
+          </button>
+          <button onClick={newHand} style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#c9a84c', padding: '5px 10px', borderRadius: 8, border: '1px solid rgba(201,168,76,.3)', background: 'rgba(201,168,76,.08)', touchAction: 'manipulation' }}>
+            new hand
+          </button>
         </div>
       </div>
 
@@ -278,7 +408,7 @@ export function PokerScreen({ onBack }: { onBack: () => void }) {
             <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, color: '#8878a8', letterSpacing: 2, textTransform: 'uppercase', marginBottom: 8 }}>Players</p>
             <div style={{ display: 'flex', gap: 6 }}>
               {[2,3,4,5,6,7,8,9].map(n => (
-                <button key={n} onClick={() => { setNumPlayers(n); setMyPosition(0); setPlayerBets(Array(9).fill('0')); setPlayerFolded(Array(9).fill(false)); setResult(null) }}
+                <button key={n} onClick={() => { setNumPlayers(n); setMyPosition(0); setPlayerBets(Array(9).fill('0')); setPlayerFolded(Array(9).fill(false)); setPlayerStacks([...DEFAULT_STACKS]); setCurrentTurn(0); setResult(null) }}
                   style={{ width: 36, height: 36, borderRadius: 9, background: numPlayers===n ? 'rgba(201,168,76,.2)' : 'rgba(255,255,255,.06)', border: numPlayers===n ? '1.5px solid #c9a84c' : '1px solid rgba(255,255,255,.1)', color: numPlayers===n ? '#f0dca0' : '#8878a8', fontFamily: '"Cinzel",serif', fontWeight: numPlayers===n ? 700 : 400, fontSize: 14, touchAction: 'manipulation' }}>
                   {n}
                 </button>
@@ -299,11 +429,10 @@ export function PokerScreen({ onBack }: { onBack: () => void }) {
         </div>
 
         {/* ── Poker table ── */}
-        <div style={{ position: 'relative', width: '100%', height: 280, overflow: 'visible', flexShrink: 0 }}>
+        <div style={{ position: 'relative', width: '100%', height: 300, overflow: 'visible', flexShrink: 0 }}>
 
           {/* Felt oval */}
           <div style={{ position: 'absolute', left: '18%', top: 32, width: '64%', height: 152, borderRadius: '50%', background: 'radial-gradient(ellipse at 50% 35%, #0d200d, #060e06)', border: '2px solid rgba(34,197,94,.18)', boxShadow: 'inset 0 0 35px rgba(0,0,0,.6), 0 6px 24px rgba(0,0,0,.5)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 5 }}>
-            {/* Pot */}
             <div style={{ textAlign: 'center', lineHeight: 1.2 }}>
               <p style={{ fontFamily: 'Georgia, serif', fontSize: 8, color: 'rgba(34,197,94,.5)', letterSpacing: 2, textTransform: 'uppercase' }}>POT</p>
               <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 16, color: '#d1fae5', fontWeight: 700, marginTop: 1 }}>
@@ -314,11 +443,8 @@ export function PokerScreen({ onBack }: { onBack: () => void }) {
               )}
             </div>
 
-            {/* Board cards — tap to pick */}
-            <button
-              onClick={() => setPicking('board')}
-              style={{ display: 'flex', gap: 3, alignItems: 'center', background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.06)', borderRadius: 7, padding: '3px 6px', cursor: 'pointer', touchAction: 'manipulation' }}
-            >
+            {/* Board cards */}
+            <button onClick={() => setPicking('board')} style={{ display: 'flex', gap: 3, alignItems: 'center', background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.06)', borderRadius: 7, padding: '3px 6px', cursor: 'pointer', touchAction: 'manipulation' }}>
               {[0,1,2,3,4].map(i => (
                 <div key={i} style={{ width: 20, height: 28, borderRadius: 3, background: boardCards[i] !== undefined ? '#f5f5f5' : 'rgba(255,255,255,.07)', border: boardCards[i] !== undefined ? '1px solid rgba(201,168,76,.4)' : '1px dashed rgba(255,255,255,.1)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
                   {boardCards[i] !== undefined && (
@@ -336,23 +462,40 @@ export function PokerScreen({ onBack }: { onBack: () => void }) {
 
           {/* Player nodes */}
           {Array.from({ length: numPlayers }, (_, seatIdx) => {
-            const relIdx = (seatIdx - myPosition + numPlayers) % numPlayers
-            const angle  = Math.PI / 2 + relIdx * (2 * Math.PI / numPlayers)
-            const xPct   = 50 + 40 * Math.cos(angle)
-            const y      = CY + RY * Math.sin(angle)
-            const isMe   = seatIdx === myPosition
-            const nodeW  = isMe ? 86 : 72
+            const relIdx   = (seatIdx - myPosition + numPlayers) % numPlayers
+            const angle    = Math.PI / 2 + relIdx * (2 * Math.PI / numPlayers)
+            const xPct     = 50 + 40 * Math.cos(angle)
+            const y        = CY + RY * Math.sin(angle)
+            const isMe     = seatIdx === myPosition
+            const isActive = seatIdx === currentTurn && !playerFolded[seatIdx]
+            const nodeW    = isMe ? 88 : 74
+            const seatCallAmount = Math.max(0, maxBet - betsNum[seatIdx])
+
             return (
-              <div key={seatIdx} style={{ position: 'absolute', left: `calc(${xPct.toFixed(1)}% - ${nodeW / 2}px)`, top: y - 38, zIndex: isMe ? 2 : 1 }}>
+              <div key={seatIdx} style={{ position: 'absolute', left: `calc(${xPct.toFixed(1)}% - ${nodeW / 2}px)`, top: y - 42, zIndex: isMe || isActive ? 3 : 1 }}>
+                {/* Turn badge */}
+                {isActive && (
+                  <div style={{ textAlign: 'center', marginBottom: 3 }}>
+                    <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 7, color: '#f97316', letterSpacing: 1.5 }}>▶ TURN</span>
+                  </div>
+                )}
                 <PlayerNode
                   posName={positions[seatIdx] ?? `P${seatIdx + 1}`}
                   isMe={isMe}
                   isDealer={seatIdx === 0}
+                  isActive={isActive}
+                  stack={playerStacks[seatIdx]}
                   bet={playerBets[seatIdx]}
                   onBetChange={v => updateBet(seatIdx, v)}
                   folded={playerFolded[seatIdx]}
                   onFoldToggle={() => toggleFold(seatIdx)}
+                  onSetTurn={() => setCurrentTurn(seatIdx)}
+                  callAmount={seatCallAmount}
                   action={isMe ? result : null}
+                  onFold={() => doFold(seatIdx)}
+                  onCall={() => doCall(seatIdx)}
+                  onCheck={() => doCheck(seatIdx)}
+                  onRaise={() => doRaise(seatIdx)}
                 />
               </div>
             )
@@ -384,13 +527,15 @@ export function PokerScreen({ onBack }: { onBack: () => void }) {
             </div>
           </div>
 
-          {/* Stack */}
+          {/* My stack */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div style={{ flex: 1 }}>
               <label style={{ fontFamily: 'Georgia, serif', fontSize: 9, color: '#8878a8', letterSpacing: 2, textTransform: 'uppercase' }}>My Stack (remaining)</label>
               <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 5 }}>
                 <span style={{ fontFamily: 'Georgia, serif', fontSize: 14, color: 'rgba(136,120,168,.6)' }}>$</span>
-                <input type="number" inputMode="decimal" step="0.05" min="0" value={myStack} onChange={e => setMyStack(e.target.value)}
+                <input type="number" inputMode="decimal" step="0.05" min="0"
+                  value={playerStacks[myPosition]}
+                  onChange={e => updateStack(myPosition, e.target.value)}
                   style={{ flex: 1, height: 40, borderRadius: 10, padding: '8px 10px', background: 'rgba(255,255,255,.06)', border: '1px solid rgba(255,255,255,.12)', color: '#f0dca0', fontFamily: 'Georgia, serif', fontSize: 16, outline: 'none', boxSizing: 'border-box' as const }} />
               </div>
             </div>
@@ -418,7 +563,7 @@ export function PokerScreen({ onBack }: { onBack: () => void }) {
         )}
 
         <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: 'rgba(136,120,168,.3)', textAlign: 'center', padding: '0 18px 28px', lineHeight: 1.6 }}>
-          Monte Carlo equity (2000 iter). GTO approximation only.
+          Tap any player to set their turn · Monte Carlo equity (2000 iter)
         </p>
       </div>
 
