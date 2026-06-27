@@ -1,5 +1,5 @@
 import { GameState, NightInfoPayload, NightLogEntry, Player, RoleId } from '../types/game'
-import { ROLES, TOWNSFOLK, OUTSIDERS, MINIONS } from '../data/roles'
+import { ROLES, TOWNSFOLK, OUTSIDERS, MINIONS, BMR_TOWNSFOLK, BMR_OUTSIDERS, BMR_MINIONS, BMR_DEMONS } from '../data/roles'
 
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr]
@@ -49,6 +49,21 @@ function randomInt(max: number): number {
   return Math.floor(Math.random() * (max + 1))
 }
 
+// ── DRUNK CHECK ───────────────────────────────────────────────────────────────
+// Returns true if player's ability is malfunctioning from any source.
+export function isDrunk(player: Player, gs: GameState): boolean {
+  if (player.poisoned) return true
+  if (player.role === 'drunk') return true
+  if (gs.goonDrunkedId === player.id) return true
+  if (gs.sailorDrunkId === player.id) return true
+  if (gs.innkeeperDrunkId === player.id) return true
+  if (gs.minstrelDrunkActive ?? false) return true
+  if (gs.courtierDrunkRole != null) {
+    if (player.role === gs.courtierDrunkRole || player.displayRole === gs.courtierDrunkRole) return true
+  }
+  return false
+}
+
 // ── EVIL REVEAL ──────────────────────────────────────────────────────────────
 
 export function computeEvilReveal(gs: GameState, forPlayerId: string): NightInfoPayload {
@@ -75,7 +90,7 @@ export function computeEvilReveal(gs: GameState, forPlayerId: string): NightInfo
 // ── WASHERWOMAN ───────────────────────────────────────────────────────────────
 
 export function computeWasherwomanInfo(gs: GameState, player: Player): NightInfoPayload {
-  const malfunctions = player.poisoned || player.role === 'drunk'
+  const malfunctions = isDrunk(player, gs)
   const all = alivePlayers(gs).filter(p => p.id !== player.id)
 
   if (malfunctions) {
@@ -108,7 +123,7 @@ export function computeWasherwomanInfo(gs: GameState, player: Player): NightInfo
 // ── LIBRARIAN ────────────────────────────────────────────────────────────────
 
 export function computeLibrarianInfo(gs: GameState, player: Player): NightInfoPayload {
-  const malfunctions = player.poisoned || player.role === 'drunk'
+  const malfunctions = isDrunk(player, gs)
   const all = alivePlayers(gs).filter(p => p.id !== player.id)
 
   if (malfunctions) {
@@ -152,7 +167,7 @@ export function computeLibrarianInfo(gs: GameState, player: Player): NightInfoPa
 // ── INVESTIGATOR ──────────────────────────────────────────────────────────────
 
 export function computeInvestigatorInfo(gs: GameState, player: Player): NightInfoPayload {
-  const malfunctions = player.poisoned || player.role === 'drunk'
+  const malfunctions = isDrunk(player, gs)
   const all = alivePlayers(gs).filter(p => p.id !== player.id)
 
   if (malfunctions) {
@@ -193,7 +208,7 @@ export function computeInvestigatorInfo(gs: GameState, player: Player): NightInf
 // ── CHEF ─────────────────────────────────────────────────────────────────────
 
 export function computeChefInfo(gs: GameState, player: Player): NightInfoPayload {
-  const malfunctions = player.poisoned || player.role === 'drunk'
+  const malfunctions = isDrunk(player, gs)
 
   if (malfunctions) {
     return { kind: 'count', label: 'pairs of evil neighbours', count: randomInt(3) }
@@ -214,7 +229,7 @@ export function computeChefInfo(gs: GameState, player: Player): NightInfoPayload
 // ── EMPATH ────────────────────────────────────────────────────────────────────
 
 export function computeEmpathInfo(gs: GameState, player: Player): NightInfoPayload {
-  const malfunctions = player.poisoned || player.role === 'drunk'
+  const malfunctions = isDrunk(player, gs)
 
   if (malfunctions) {
     return { kind: 'count', label: 'evil alive neighbours', count: randomInt(2) }
@@ -237,7 +252,7 @@ export function computeFortuneTellerResult(
   target1Id: string,
   target2Id: string
 ): NightInfoPayload {
-  const malfunctions = player.poisoned || player.role === 'drunk'
+  const malfunctions = isDrunk(player, gs)
 
   if (malfunctions) {
     return { kind: 'yesno', question: 'Is either player the Demon?', answer: Math.random() < 0.2 }
@@ -261,7 +276,7 @@ export function computeFortuneTellerResult(
 
 export function computeUndertakerInfo(gs: GameState, player: Player): NightInfoPayload | null {
   if (!gs.executedTodayId || !gs.executedTodayRole) return null
-  const malfunctions = player.poisoned || player.role === 'drunk'
+  const malfunctions = isDrunk(player, gs)
 
   const executed = gs.players[gs.executedTodayId]
   if (!executed) return null
@@ -287,6 +302,24 @@ export function computeSpyInfo(gs: GameState): NightInfoPayload {
     protected: p.protected,
   }))
   return { kind: 'grimoire', entries }
+}
+
+// ── CHAMBERMAID ───────────────────────────────────────────────────────────────
+
+export function computeChamberMaidInfo(
+  gs: GameState,
+  player: Player,
+  t1Id: string,
+  t2Id: string
+): NightInfoPayload {
+  if (isDrunk(player, gs)) {
+    return { kind: 'count', label: 'of your chosen players woke tonight', count: randomInt(2) }
+  }
+  const nightActors = gs.nightActors ?? []
+  let count = 0
+  if (nightActors.includes(t1Id)) count++
+  if (nightActors.includes(t2Id)) count++
+  return { kind: 'count', label: 'of your chosen players woke tonight', count }
 }
 
 // ── NIGHT LOG: choice summaries for active roles ──────────────────────────────
@@ -335,6 +368,8 @@ export function summarizeNightInfo(info: NightInfoPayload): string {
     case 'chooseTarget':
     case 'chooseTwoTargets':
     case 'chooseThreeTargets':
+    case 'chooseRole':
+    case 'chooseTargetAndRole':
       return ''  // Action prompts aren't informational — skip
     case 'activeResult':
       return info.detail ? `${info.headline} — ${info.detail}` : `${info.headline}.`
@@ -413,18 +448,41 @@ export function computeAllNightInfo(
       if (player.id === gs.impOwnerId && player.role === 'pukka') {
         map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to poison tonight.' }
       }
-      // BMR Godfather: accurately learn which outsider roles are in play (no player names revealed)
-      if (gs.script === 'badMoonRising' && player.role === 'godfather') {
-        const outsiderRoles = Object.values(gs.players)
-          .filter(p => p.alive && ROLES[p.role]?.type === 'outsider')
-          .map(p => p.role)
-        map[player.id] = outsiderRoles.length > 0
-          ? { kind: 'grimoire', entries: outsiderRoles.map(r => ({ name: '', role: ROLES[r].name, alive: true })) }
-          : { kind: 'noOutsiders' }
-      }
-      // BMR Devil's Advocate: choose protection target
-      if (gs.script === 'badMoonRising' && player.role === 'devilsAdvocate') {
-        map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to protect from execution tomorrow.' }
+      if (gs.script === 'badMoonRising') {
+        // Godfather: learn which outsider roles are in play (info only — no choice needed)
+        if (player.role === 'godfather') {
+          const outsiderRoles = Object.values(gs.players)
+            .filter(p => p.alive && ROLES[p.role]?.type === 'outsider').map(p => p.role)
+          map[player.id] = outsiderRoles.length > 0
+            ? { kind: 'grimoire', entries: outsiderRoles.map(r => ({ name: '', role: ROLES[r].name, alive: true })) }
+            : { kind: 'noOutsiders' }
+        }
+        // Devil's Advocate: choose protection target
+        if (player.role === 'devilsAdvocate') {
+          map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to protect from execution tomorrow.' }
+        }
+        // Grandmother: passively learns grandchild (info only, no choice)
+        if (player.role === 'grandmother' && gs.grandmotherGrandchildId) {
+          const gc = gs.players[gs.grandmotherGrandchildId]
+          if (gc) {
+            map[player.id] = { kind: 'activeResult', headline: `${gc.name} is your Grandchild`, detail: `They are the ${ROLES[gc.role]?.name ?? gc.role}.` }
+          }
+        }
+        // Sailor: choose drunk target
+        if (player.role === 'sailor') {
+          map[player.id] = { kind: 'chooseTarget', prompt: 'Choose an alive player: one of you is drunk tonight, neither can die.' }
+        }
+        // Chambermaid: choose 2 players to count wakers
+        if (player.role === 'chambermaid') {
+          map[player.id] = { kind: 'chooseTwoTargets', prompt: 'Choose 2 players (not yourself): learn how many woke tonight for their ability.' }
+        }
+        // Courtier: once per game, drunk a role for 3 nights
+        if (player.role === 'courtier' && !(gs.courtierUsed ?? false)) {
+          const allRoles: { id: RoleId; name: string }[] = [...BMR_TOWNSFOLK, ...BMR_OUTSIDERS, ...BMR_MINIONS, ...BMR_DEMONS]
+            .filter(r => r !== 'courtier')
+            .map(r => ({ id: r as RoleId, name: ROLES[r as RoleId]?.name ?? r }))
+          map[player.id] = { kind: 'chooseRole', prompt: 'Once per game: choose a character to make drunk for 3 nights.', roles: allRoles }
+        }
       }
     } else {
       switch (player.displayRole) {
@@ -458,6 +516,46 @@ export function computeAllNightInfo(
         }
         if (player.role === 'assassin' && !(gs.assassinUsed ?? false)) {
           map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to kill (bypasses all protection). Once per game.' }
+        }
+      }
+      // BMR Townsfolk active roles
+      if (gs.script === 'badMoonRising') {
+        if (player.role === 'sailor') {
+          map[player.id] = { kind: 'chooseTarget', prompt: 'Choose an alive player: one of you is drunk tonight, neither can die.' }
+        }
+        if (player.role === 'chambermaid') {
+          map[player.id] = { kind: 'chooseTwoTargets', prompt: 'Choose 2 players (not yourself): learn how many woke tonight for their ability.' }
+        }
+        if (player.role === 'exorcist') {
+          const lastName = gs.exorcistLastTargetId ? gs.players[gs.exorcistLastTargetId]?.name : null
+          map[player.id] = { kind: 'chooseTarget', prompt: lastName
+            ? `Choose a player to exorcise (not ${lastName} again).`
+            : 'Choose a player to exorcise: if the Demon, they cannot act tonight.' }
+        }
+        if (player.role === 'innkeeper') {
+          map[player.id] = { kind: 'chooseTwoTargets', prompt: 'Choose 2 players: they cannot die tonight, but one will be drunk.' }
+        }
+        if (player.role === 'gambler') {
+          const allRoles: { id: RoleId; name: string }[] = [...BMR_TOWNSFOLK, ...BMR_OUTSIDERS, ...BMR_MINIONS, ...BMR_DEMONS]
+            .map(r => ({ id: r as RoleId, name: ROLES[r as RoleId]?.name ?? r }))
+          map[player.id] = { kind: 'chooseTargetAndRole', prompt: 'Choose a player and guess their character. Wrong = you die.', roles: allRoles }
+        }
+        if (player.role === 'courtier' && !(gs.courtierUsed ?? false)) {
+          const allRoles: { id: RoleId; name: string }[] = [...BMR_TOWNSFOLK, ...BMR_OUTSIDERS, ...BMR_MINIONS, ...BMR_DEMONS]
+            .filter(r => r !== 'courtier')
+            .map(r => ({ id: r as RoleId, name: ROLES[r as RoleId]?.name ?? r }))
+          map[player.id] = { kind: 'chooseRole', prompt: 'Once per game: choose a character to make drunk for 3 nights.', roles: allRoles }
+        }
+        if (player.role === 'professor' && !(gs.professorUsed ?? false)) {
+          const deadPlayers = Object.values(gs.players).filter(p => !p.alive)
+          if (deadPlayers.length > 0) {
+            map[player.id] = { kind: 'chooseTarget', prompt: 'Once per game: choose a dead player. If they are a Townsfolk, they are resurrected.' }
+          }
+        }
+        // Cannibal: passive info about current ability
+        if (player.role === 'cannibal' && gs.cannibalRoleId) {
+          const roleDef = ROLES[gs.cannibalRoleId]
+          map[player.id] = { kind: 'activeResult', headline: `You have the ${roleDef?.name ?? gs.cannibalRoleId} ability`, detail: roleDef?.ability }
         }
       }
       // Lunatic: mimics the demon they think they are (same prompts, kills are ignored in resolution)

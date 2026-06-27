@@ -106,6 +106,23 @@ export function NightScreen({ game }: { game: GameHook }) {
 
   const isImp = myPlayer.role === 'imp' || gameState.impOwnerId === myPlayerId
   const allPlayersForChoice = Object.values(gameState.players).filter(p => p.alive && (isImp || p.id !== myPlayerId))
+  // Professor picks from dead players; everyone else picks from alive players
+  const isProfessor = myPlayer.role === 'professor' || myPlayer.displayRole === 'professor'
+  const playersForChoice = isProfessor
+    ? Object.values(gameState.players).filter(p => !p.alive)
+    : allPlayersForChoice
+  // Roles list for chooseRole (Courtier) and chooseTargetAndRole (Gambler)
+  const infoRoles = (myInfo?.kind === 'chooseRole' || myInfo?.kind === 'chooseTargetAndRole') ? myInfo.roles : undefined
+
+  // Lunatic live feed — real demon sees Lunatic's current night selection in real time
+  const lunaticPlayer = (gameState.script === 'badMoonRising' && gameState.impOwnerId === myPlayerId)
+    ? Object.values(gameState.players).find(p => p.role === 'lunatic')
+    : undefined
+  const lunaticChoice   = lunaticPlayer ? nightChoices[lunaticPlayer.id] : undefined
+  const lunaticT1Name   = lunaticChoice?.t1 ? gameState.players[lunaticChoice.t1]?.name : null
+  const lunaticT2Name   = lunaticChoice?.t2 ? gameState.players[lunaticChoice.t2]?.name : null
+  const lunaticT3Name   = lunaticChoice?.t3 ? gameState.players[lunaticChoice.t3]?.name : null
+  const lunaticTargets  = [lunaticT1Name, lunaticT2Name, lunaticT3Name].filter(Boolean).join(', ')
 
   // ── RESULTS / DAWN PHASE ────────────────────────────────────────────────────
   if (nightResolved) {
@@ -180,7 +197,7 @@ export function NightScreen({ game }: { game: GameHook }) {
             <NightAction role={myPlayer.displayRole} info={myFinalInfo} players={[]} />
           )}
 
-          {(myFinalInfo?.kind === 'chooseTarget' || myFinalInfo?.kind === 'chooseTwoTargets') && (
+          {(myFinalInfo?.kind === 'chooseTarget' || myFinalInfo?.kind === 'chooseTwoTargets' || myFinalInfo?.kind === 'chooseRole' || myFinalInfo?.kind === 'chooseTargetAndRole') && (
             <div className="w-full rounded-[14px] p-4 text-center" style={{ background: 'rgba(14,16,40,.5)', border: '1px solid rgba(100,110,200,.2)' }}>
               <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>⏰ You did not submit an action in time.</p>
             </div>
@@ -272,7 +289,8 @@ export function NightScreen({ game }: { game: GameHook }) {
             <NightAction
               role={myPlayer.displayRole}
               info={myInfo}
-              players={allPlayersForChoice}
+              players={playersForChoice}
+              roles={infoRoles}
               timeLeft={timeLeft}
               submitted={false}
               showHeader={!myEvilInfo}
@@ -285,7 +303,8 @@ export function NightScreen({ game }: { game: GameHook }) {
             <NightAction
               role={myPlayer.displayRole}
               info={myInfo}
-              players={allPlayersForChoice}
+              players={playersForChoice}
+              roles={infoRoles}
               timeLeft={timeLeft}
               submitted={true}
               showHeader={!myEvilInfo}
@@ -293,6 +312,24 @@ export function NightScreen({ game }: { game: GameHook }) {
           )}
           {showPassiveInfo && (
             <NightAction role={myPlayer.displayRole} info={myInfo!} players={[]} timeLeft={timeLeft} showHeader={!myEvilInfo} />
+          )}
+
+          {lunaticPlayer && (
+            <div className="w-full rounded-[14px] p-3 flex flex-col gap-1.5"
+                 style={{ background: 'rgba(80,40,120,.18)', border: '1px solid rgba(130,80,200,.25)' }}>
+              <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: 'rgba(150,100,220,.65)', textTransform: 'uppercase' }}>
+                Lunatic's Selection
+              </p>
+              {lunaticTargets ? (
+                <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 14, color: '#a78bfa' }}>
+                  {lunaticTargets}
+                </p>
+              ) : (
+                <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(130,80,200,.45)' }}>
+                  Lunatic has not chosen yet…
+                </p>
+              )}
+            </div>
           )}
         </div>
       )}

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import type { useGame } from '../hooks/useGame'
-import { addNomination, castVote, resolveVote, endDay, slayerShoot } from '../utils/gameLogic'
+import { addNomination, castVote, resolveVote, endDay, slayerShoot, resolveMoonchildRevenge } from '../utils/gameLogic'
 import { votesNeeded } from '../data/setup'
 import { GameState, Nomination } from '../types/game'
 import { RolePanelButton } from '../components/RolePanel'
@@ -92,6 +92,14 @@ export function DayScreen({ game }: { game: GameHook }) {
     setBusy(false)
   }
 
+  async function handleMoonchildDayRevenge(targetId: string) {
+    if (!gameState) return
+    setBusy(true)
+    const updates = resolveMoonchildRevenge(gameState, targetId)
+    await updateGame(updates as Partial<GameState>)
+    setSelected(null); setBusy(false)
+  }
+
   async function handleSlayerShoot() {
     if (!selectedTarget || !gameState) return
     setBusy(true)
@@ -100,8 +108,11 @@ export function DayScreen({ game }: { game: GameHook }) {
     setView('main'); setSelected(null); setBusy(false)
   }
 
+  const moonchildPending    = gameState.moonchildRevengePending ?? false
+  const isMoonchildRevenge  = moonchildPending && myPlayer.role === 'moonchild'
+
   const alreadyNominated = Object.values(gameState.nominations).some(n => n.nominatorId === myPlayerId)
-  const canNominate  = myPlayer.alive && !alreadyNominated && !activeNomination
+  const canNominate  = myPlayer.alive && !alreadyNominated && !activeNomination && !moonchildPending
   const canSlayer    = myPlayer.role === 'slayer' && myPlayer.alive && !gameState.slayerUsed
   const myVotedYes   = activeNomination ? activeNomination.votes.includes(myPlayerId) : false
 
@@ -251,6 +262,51 @@ export function DayScreen({ game }: { game: GameHook }) {
           </div>
         )}
 
+        {/* Moonchild day-revenge — executed Moonchild chooses a final target */}
+        {moonchildPending && (
+          <div className="rounded-[16px] p-4 flex flex-col gap-3"
+               style={{ background: 'rgba(100,14,14,.15)', border: '1px solid rgba(239,68,68,.35)', boxShadow: '0 0 16px rgba(139,26,26,.2)' }}>
+            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 14, color: '#f87171' }}>
+              ☠ Moonchild's Last Curse
+            </p>
+            {isMoonchildRevenge ? (
+              <>
+                <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>
+                  You were executed. Choose a player — if they are Good, they die with you.
+                </p>
+                <div className="flex flex-col gap-2">
+                  {alivePlayers.map(p => (
+                    <button
+                      key={p.id}
+                      className="py-3 px-4 rounded-[14px] border text-left touch-manipulation transition-all"
+                      style={{
+                        background: selectedTarget === p.id ? 'rgba(239,68,68,.2)' : 'rgba(12,11,16,.9)',
+                        border: `1px solid ${selectedTarget === p.id ? 'rgba(239,68,68,.6)' : 'rgba(136,120,168,.2)'}`,
+                        fontFamily: '"Cinzel", Georgia, serif', fontSize: 14,
+                        color: selectedTarget === p.id ? '#f87171' : '#e8d5b0',
+                      }}
+                      onClick={() => setSelected(p.id === selectedTarget ? null : p.id)}
+                    >
+                      {p.name}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  className="btn-danger w-full py-3"
+                  disabled={!selectedTarget || busy}
+                  onClick={() => { if (selectedTarget) handleMoonchildDayRevenge(selectedTarget) }}
+                >
+                  {busy ? 'Cursing…' : selectedTarget ? `☠ Curse ${gameState.players[selectedTarget]?.name}` : 'Choose a target first'}
+                </button>
+              </>
+            ) : (
+              <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>
+                ☠ Moonchild is choosing their final target… waiting before night falls.
+              </p>
+            )}
+          </div>
+        )}
+
         {/* On the block */}
         {blockNom && !activeNomination && (
           <div className="rounded-[14px] p-4 text-center" style={{ background: 'rgba(100,14,14,.15)', border: '1px solid rgba(239,68,68,.3)', boxShadow: '0 0 16px rgba(139,26,26,.2)' }}>
@@ -362,11 +418,11 @@ export function DayScreen({ game }: { game: GameHook }) {
           {amHost && !activeNomination && (
             <button
               className="w-full py-3 rounded-[14px] font-bold touch-manipulation"
-              style={{ border: '1.5px solid rgba(136,120,168,.2)', color: 'rgba(136,120,168,.6)', fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, background: 'transparent', width: 'auto' }}
+              style={{ border: '1.5px solid rgba(136,120,168,.2)', color: moonchildPending ? '#f87171' : 'rgba(136,120,168,.6)', fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, background: 'transparent', width: 'auto', opacity: moonchildPending ? 0.5 : 1 }}
               onClick={handleEndDay}
-              disabled={busy}
+              disabled={busy || moonchildPending}
             >
-              {busy ? 'Processing…' : blockNom
+              {busy ? 'Processing…' : moonchildPending ? '☠ Moonchild is choosing…' : blockNom
                 ? `🔪 Execute ${gameState.players[blockNom.nominatedId]?.name} → Night`
                 : '🌙 End Day (no execution) → Night'}
             </button>

@@ -64,6 +64,8 @@ export type NightInfoPayload =
   | { kind: 'ravenkeeper'; targetName: string; roleName: string }
   | { kind: 'becameDemon'; note: string }
   | { kind: 'activeResult'; headline: string; detail?: string }
+  | { kind: 'chooseRole'; prompt: string; roles: { id: RoleId; name: string }[] }
+  | { kind: 'chooseTargetAndRole'; prompt: string; roles: { id: RoleId; name: string }[] }
 
 export interface Nomination {
   id: string
@@ -101,6 +103,19 @@ export interface GameState {
   goonDrunkedId: string | null   // player drunk-until-dusk by Goon's ability
   goonIsEvil: boolean            // Goon's current alignment (flips when targeted)
   moonchildRevengePending: boolean  // Moonchild died last night — awaiting dawn choice
+  // BMR Townsfolk state
+  grandmotherGrandchildId: string | null  // who Grandmother watches over
+  foolUsed: boolean                       // first-death protection already consumed
+  sailorDrunkId: string | null           // Sailor or their target is drunk this cycle
+  exorcistLastTargetId: string | null    // Exorcist can't pick same player twice
+  innkeeperProtectedIds: string[]        // two players Innkeeper is guarding this night
+  innkeeperDrunkId: string | null        // which Innkeeper guest is drunk
+  minstrelDrunkActive: boolean           // all players drunk after a Minion was executed
+  courtierUsed: boolean                  // once-per-game Courtier ability spent
+  courtierDrunkRole: RoleId | null       // which role is drunk'd by Courtier
+  courtierNightsLeft: number             // countdown until Courtier drunk wears off
+  professorUsed: boolean                 // once-per-game Professor ability spent
+  cannibalRoleId: RoleId | null          // which role Cannibal currently has
   nightTimerEndsAt: number | null
   nightResolved: boolean          // true = resolution done, show dawn results
   dawnTimerEndsAt: number | null  // set after resolution; auto-breaks dawn when 0
