@@ -214,14 +214,39 @@ export function DayScreen({ game }: { game: GameHook }) {
               Dead ({deadPlayers.length})
             </p>
             <div className="flex flex-col gap-1.5">
-              {deadPlayers.map(p => (
-                <div key={p.id} style={{ display: 'flex', alignItems: 'center', height: 40, padding: '0 12px', borderRadius: 8, borderLeft: `3px solid ${playerColor(p.id)}`, background: 'rgba(255,255,255,.025)', opacity: 0.5 }}>
-                  <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: '#8878a8', flex: 1, textDecoration: 'line-through' }}>
-                    ✝ {p.name}{p.id === myPlayerId && <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: '#8878a8', textDecoration: 'none' }}> (you)</span>}
-                  </span>
-                  {!p.ghostVoteUsed && <span style={{ fontSize: 11, color: 'rgba(201,168,76,.6)' }}>👻</span>}
-                </div>
-              ))}
+              {deadPlayers.map(p => {
+                const alreadyNominatedThisDead = Object.values(gameState.nominations).some(n => n.nominatedId === p.id)
+                const isMe = p.id === myPlayerId
+                // In BMR dead players can be nominated (Zombuul mechanic)
+                const isSelectableDead = gameState.script === 'badMoonRising' && canNominate && !isMe && !alreadyNominatedThisDead
+                const isSelected = selectedTarget === p.id
+                const rowStyle: React.CSSProperties = {
+                  display: 'flex', alignItems: 'center', height: 40, padding: '0 12px',
+                  borderRadius: 8,
+                  borderLeft: `3px solid ${isSelected ? '#c9a84c' : playerColor(p.id)}`,
+                  background: isSelected ? 'rgba(201,168,76,.12)' : 'rgba(255,255,255,.025)',
+                  opacity: isSelected ? 1 : isSelectableDead ? 0.75 : 0.5,
+                  width: '100%', textAlign: 'left',
+                }
+                const inner = (
+                  <>
+                    <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: isSelected ? '#e2c97e' : '#8878a8', flex: 1, textDecoration: 'line-through' }}>
+                      ✝ {p.name}{isMe && <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: '#8878a8', textDecoration: 'none' }}> (you)</span>}
+                    </span>
+                    {alreadyNominatedThisDead
+                      ? <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: 'rgba(136,120,168,.45)' }}>nominated</span>
+                      : !p.ghostVoteUsed && <span style={{ fontSize: 11, color: 'rgba(201,168,76,.6)' }}>👻</span>}
+                  </>
+                )
+                return isSelectableDead ? (
+                  <button key={p.id} className="touch-manipulation" style={rowStyle}
+                    onClick={() => setSelected(p.id === selectedTarget ? null : p.id)}>
+                    {inner}
+                  </button>
+                ) : (
+                  <div key={p.id} style={rowStyle}>{inner}</div>
+                )
+              })}
             </div>
           </div>
         )}

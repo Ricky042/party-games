@@ -970,6 +970,7 @@ export function endDay(gs: GameState): Partial<GameState> {
         executedTodayId = blockNom.nominatedId
         executedTodayRole = 'zombuul'
         demonWasReallyExecuted = true
+        newZombuulFakeDead = false  // Clear flag so checkWinConditions sees no active demon
       }
       // Dead non-Zombuul: no effect — "If a dead player is executed, the player can't die again"
       // Don't set executedTodayId so the Zombuul still wakes tonight
