@@ -1469,11 +1469,23 @@ export function endDay(gs: GameState): Partial<GameState> {
     } else if (gs.script === 'badMoonRising') {
       // Dead player executed in BMR
       if (isZombuulExecution && gs.zombuulFakeDead) {
-        // Zombuul's real second death — already alive=false, just record it so win check triggers
+        // Zombuul's real second death — resolve immediately with win or Mastermind grace
         executedTodayId = blockNom.nominatedId
         executedTodayRole = 'zombuul'
-        demonWasReallyExecuted = true
-        newZombuulFakeDead = false  // Clear flag so checkWinConditions sees no active demon
+        newZombuulFakeDead = false
+        const sharedFields = { players, executedTodayId, executedTodayRole, scarletWomanActivatedId, impOwnerId,
+                               zombuulFakeDead: false, nominations: {}, foolUsed: newFoolUsed,
+                               cannibalRoleId: newCannibalRoleId, cannibalPoisoned: newCannibalPoisoned, cannibalOnceUsed: newCannibalOnceUsed }
+        const mm2 = !(gs.mastermindActive ?? false) &&
+          Object.values(players).find(p => p.role === 'mastermind' && p.alive && !p.poisoned && p.id !== (gs.goonDrunkedId ?? ''))
+        if (mm2) {
+          const gsForNight = { ...gs, players, executedTodayId, executedTodayRole, impOwnerId, zombuulFakeDead: false, mastermindActive: true } as GameState
+          const nightUpdates = startNight(gsForNight)
+          return { ...sharedFields, mastermindActive: true, minstrelDrunkActive: newMinstrelDrunkActive,
+                   ...nightUpdates, executedTodayId, executedTodayRole }
+        }
+        return { ...sharedFields, mastermindActive: false, minstrelDrunkActive: newMinstrelDrunkActive,
+                 winner: 'good', winReason: 'The Zombuul has truly died — good wins!', phase: 'ended' }
       }
       // Dead non-Zombuul: no effect — "If a dead player is executed, the player can't die again"
       // Don't set executedTodayId so the Zombuul still wakes tonight
