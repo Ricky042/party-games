@@ -1,18 +1,28 @@
-import { ROLES, TOWNSFOLK, OUTSIDERS, MINIONS, DEMONS } from '../data/roles'
-import type { RoleId } from '../types/game'
+import { ROLES, TOWNSFOLK, OUTSIDERS, MINIONS, DEMONS, BMR_TOWNSFOLK, BMR_OUTSIDERS, BMR_MINIONS, BMR_DEMONS } from '../data/roles'
+import type { BotcScript, RoleId } from '../types/game'
 
 interface Props {
   onClose: () => void
+  script?: BotcScript
 }
 
-const SECTIONS: { label: string; ids: RoleId[]; color: string; bg: string }[] = [
-  { label: 'Townsfolk', ids: TOWNSFOLK,  color: 'text-blue-300',   bg: 'bg-blue-900/30 border-blue-500/30' },
-  { label: 'Outsiders', ids: OUTSIDERS,  color: 'text-teal-300',   bg: 'bg-teal-900/30 border-teal-500/30' },
-  { label: 'Minions',   ids: MINIONS,    color: 'text-orange-300', bg: 'bg-orange-900/20 border-orange-500/30' },
-  { label: 'Demon',     ids: DEMONS,     color: 'text-red-400',    bg: 'bg-red-900/30 border-red-500/40' },
+const TB_SECTIONS: { label: string; ids: RoleId[]; color: string; bg: string }[] = [
+  { label: 'Townsfolk', ids: TOWNSFOLK,     color: 'text-blue-300',   bg: 'bg-blue-900/30 border-blue-500/30' },
+  { label: 'Outsiders', ids: OUTSIDERS,     color: 'text-teal-300',   bg: 'bg-teal-900/30 border-teal-500/30' },
+  { label: 'Minions',   ids: MINIONS,       color: 'text-orange-300', bg: 'bg-orange-900/20 border-orange-500/30' },
+  { label: 'Demon',     ids: DEMONS,        color: 'text-red-400',    bg: 'bg-red-900/30 border-red-500/40' },
 ]
 
-export function RoleListModal({ onClose }: Props) {
+const BMR_SECTIONS: { label: string; ids: RoleId[]; color: string; bg: string }[] = [
+  { label: 'Townsfolk', ids: BMR_TOWNSFOLK, color: 'text-blue-300',   bg: 'bg-blue-900/30 border-blue-500/30' },
+  { label: 'Outsiders', ids: BMR_OUTSIDERS, color: 'text-teal-300',   bg: 'bg-teal-900/30 border-teal-500/30' },
+  { label: 'Minions',   ids: BMR_MINIONS,   color: 'text-orange-300', bg: 'bg-orange-900/20 border-orange-500/30' },
+  { label: 'Demons',    ids: BMR_DEMONS,    color: 'text-red-400',    bg: 'bg-red-900/30 border-red-500/40' },
+]
+
+export function RoleListModal({ onClose, script }: Props) {
+  const isBMR = script === 'badMoonRising'
+  const sections = isBMR ? BMR_SECTIONS : TB_SECTIONS
   return (
     <div
       className="fixed inset-0 z-50 bg-black/80 flex flex-col items-center"
@@ -27,7 +37,7 @@ export function RoleListModal({ onClose }: Props) {
         <div className="flex items-center justify-between px-5 py-4 border-b border-night-border flex-shrink-0">
           <div>
             <h2 className="text-gold font-gothic text-xl font-bold">Role Reference</h2>
-            <p className="text-muted text-xs mt-0.5">Trouble Brewing · All 18 roles</p>
+            <p className="text-muted text-xs mt-0.5">{isBMR ? 'Bad Moon Rising' : 'Trouble Brewing'} · All roles</p>
           </div>
           <button
             className="w-9 h-9 rounded-full bg-night-surface border border-night-border flex items-center justify-center text-muted/70 text-lg"
@@ -37,7 +47,7 @@ export function RoleListModal({ onClose }: Props) {
 
         {/* Scrollable list */}
         <div className="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-5">
-          {SECTIONS.map(({ label, ids, color, bg }) => (
+          {sections.map(({ label, ids, color, bg }) => (
             <div key={label}>
               <p className={`text-xs font-bold uppercase tracking-widest mb-2 ${color}`}>{label}</p>
               <div className="flex flex-col gap-2">

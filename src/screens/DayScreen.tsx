@@ -142,7 +142,7 @@ export function DayScreen({ game }: { game: GameHook }) {
 
   return (
     <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-      {showRoles && <RoleListModal onClose={() => setShowRoles(false)} />}
+      {showRoles && <RoleListModal onClose={() => setShowRoles(false)} script={gameState.script} />}
 
       <div className="flex-shrink-0 pt-3">
         <SignalTopBar game="BOTC" phase={`Day ${gameState.dayNumber}`} right={activeNomination ? 'Voting' : 'Discussion'} rightGold={!!activeNomination} />

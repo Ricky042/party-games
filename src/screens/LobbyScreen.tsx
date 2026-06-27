@@ -90,7 +90,7 @@ export function LobbyScreen({ game }: { game: GameHook }) {
         background: 'radial-gradient(ellipse 80% 100% at 50% 0%, rgba(139,26,26,.28), transparent 70%)',
       }} />
       <div className="starfield absolute inset-0 pointer-events-none animate-twinkle" />
-      {showRoles && <RoleListModal onClose={() => setShowRoles(false)} />}
+      {showRoles && <RoleListModal onClose={() => setShowRoles(false)} script={selectedScript} />}
 
       <div className="flex-1 flex flex-col overflow-y-auto z-10">
         {/* Cinematic header */}
