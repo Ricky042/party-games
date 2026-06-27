@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import type { useGame } from '../hooks/useGame'
-import { addNomination, castVote, resolveVote, endDay, slayerShoot, resolveMoonchildRevenge } from '../utils/gameLogic'
+import { addNomination, castVote, resolveVote, endDay, slayerShoot, resolveMoonchildRevenge, proceedToNight } from '../utils/gameLogic'
 import { votesNeeded } from '../data/setup'
 import { GameState, Nomination } from '../types/game'
 import { RolePanelButton } from '../components/RolePanel'
@@ -107,6 +107,17 @@ export function DayScreen({ game }: { game: GameHook }) {
     await updateGame(updates as Partial<GameState>)
     setView('main'); setSelected(null); setBusy(false)
   }
+
+  async function handleProceedToNight() {
+    if (!gameState || busy) return
+    setBusy(true)
+    try {
+      await updateGame(proceedToNight(gameState) as Partial<GameState>)
+    } finally { setBusy(false) }
+  }
+
+  const survivedPending = gameState.survivedExecutionPending ?? false
+  const survivedName = gameState.survivedExecutionId ? gameState.players[gameState.survivedExecutionId]?.name : null
 
   const moonchildPending    = gameState.moonchildRevengePending ?? false
   const isMoonchildRevenge  = moonchildPending && myPlayer.role === 'moonchild'
@@ -415,7 +426,28 @@ export function DayScreen({ game }: { game: GameHook }) {
               👻 Your ghost vote has already been used
             </p>
           )}
-          {amHost && !activeNomination && (
+          {survivedPending && survivedName && (
+            <div className="w-full rounded-[14px] p-4 text-center" style={{ background: 'rgba(255,200,50,.1)', border: '1px solid rgba(255,200,50,.35)' }}>
+              <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 15, color: '#f0dca0', fontWeight: 700 }}>
+                ⚖️ {survivedName} was put to the vote — but did not die.
+              </p>
+              {amHost && (
+                <button
+                  className="btn-primary mt-4 w-full"
+                  onClick={handleProceedToNight}
+                  disabled={busy}
+                >
+                  {busy ? 'Transitioning…' : '🌙 Continue to Night'}
+                </button>
+              )}
+              {!amHost && (
+                <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8', marginTop: 8 }}>
+                  Waiting for host to continue…
+                </p>
+              )}
+            </div>
+          )}
+          {!survivedPending && amHost && !activeNomination && (
             <button
               className="w-full py-3 rounded-[14px] font-bold touch-manipulation"
               style={{ border: '1.5px solid rgba(136,120,168,.2)', color: moonchildPending ? '#f87171' : 'rgba(136,120,168,.6)', fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, background: 'transparent', width: 'auto', opacity: moonchildPending ? 0.5 : 1 }}

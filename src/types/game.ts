@@ -116,6 +116,10 @@ export interface GameState {
   courtierNightsLeft: number             // countdown until Courtier drunk wears off
   professorUsed: boolean                 // once-per-game Professor ability spent
   cannibalRoleId: RoleId | null          // which role Cannibal currently has
+  cannibalPoisoned: boolean              // ate an evil player — gained ability malfunctions
+  cannibalOnceUsed: boolean              // Cannibal's once-per-game ability (Courtier/Professor) spent
+  survivedExecutionId: string | null     // player who survived execution this round
+  survivedExecutionPending: boolean      // day phase paused for host to acknowledge survival
   nightTimerEndsAt: number | null
   nightResolved: boolean          // true = resolution done, show dawn results
   dawnTimerEndsAt: number | null  // set after resolution; auto-breaks dawn when 0

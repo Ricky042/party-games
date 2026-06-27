@@ -61,6 +61,7 @@ export function isDrunk(player: Player, gs: GameState): boolean {
   if (gs.courtierDrunkRole != null) {
     if (player.role === gs.courtierDrunkRole || player.displayRole === gs.courtierDrunkRole) return true
   }
+  if (player.role === 'cannibal' && (gs.cannibalPoisoned ?? false)) return true
   return false
 }
 
@@ -556,6 +557,49 @@ export function computeAllNightInfo(
         if (player.role === 'cannibal' && gs.cannibalRoleId) {
           const roleDef = ROLES[gs.cannibalRoleId]
           map[player.id] = { kind: 'activeResult', headline: `You have the ${roleDef?.name ?? gs.cannibalRoleId} ability`, detail: roleDef?.ability }
+        }
+        // Cannibal: active prompts based on gained role
+        if (player.role === 'cannibal' && gs.cannibalRoleId && !isDrunk(player, gs)) {
+          switch (gs.cannibalRoleId) {
+            case 'sailor':
+              map[player.id] = { kind: 'chooseTarget', prompt: 'Choose an alive player: one of you is drunk tonight, neither can die.' }
+              break
+            case 'chambermaid':
+              map[player.id] = { kind: 'chooseTwoTargets', prompt: 'Choose 2 players (not yourself): learn how many woke tonight for their ability.' }
+              break
+            case 'exorcist': {
+              const lastName = gs.exorcistLastTargetId ? gs.players[gs.exorcistLastTargetId]?.name : null
+              map[player.id] = { kind: 'chooseTarget', prompt: lastName ? `Choose a player to exorcise (not ${lastName} again).` : 'Choose a player to exorcise: if the Demon, they cannot act tonight.' }
+              break
+            }
+            case 'innkeeper':
+              map[player.id] = { kind: 'chooseTwoTargets', prompt: 'Choose 2 players: they cannot die tonight, but one will be drunk.' }
+              break
+            case 'gambler': {
+              const allRoles: { id: RoleId; name: string }[] = [...BMR_TOWNSFOLK, ...BMR_OUTSIDERS, ...BMR_MINIONS, ...BMR_DEMONS]
+                .map(r => ({ id: r as RoleId, name: ROLES[r as RoleId]?.name ?? r }))
+              map[player.id] = { kind: 'chooseTargetAndRole', prompt: 'Choose a player and guess their character. Wrong = you die.', roles: allRoles }
+              break
+            }
+            case 'courtier':
+              if (!(gs.cannibalOnceUsed ?? false)) {
+                const allRoles: { id: RoleId; name: string }[] = [...BMR_TOWNSFOLK, ...BMR_OUTSIDERS, ...BMR_MINIONS, ...BMR_DEMONS]
+                  .filter(r => r !== 'courtier')
+                  .map(r => ({ id: r as RoleId, name: ROLES[r as RoleId]?.name ?? r }))
+                map[player.id] = { kind: 'chooseRole', prompt: 'Once per game: choose a character to make drunk for 3 nights.', roles: allRoles }
+              }
+              break
+            case 'professor':
+              if (!(gs.cannibalOnceUsed ?? false)) {
+                const deadPlayers = Object.values(gs.players).filter(p => !p.alive)
+                if (deadPlayers.length > 0)
+                  map[player.id] = { kind: 'chooseTarget', prompt: 'Once per game: choose a dead player. If they are a Townsfolk, they are resurrected.' }
+              }
+              break
+            case 'monk':
+              map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to protect from the Demon tonight.' }
+              break
+          }
         }
       }
       // Lunatic: mimics the demon they think they are (same prompts, kills are ignored in resolution)
