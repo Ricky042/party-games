@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { useGame } from '../hooks/useGame'
-import { storeName } from '../utils/roomCode'
+import { storeName, sanitizeName } from '../utils/roomCode'
 import { GoldCTA, BG_BOTC } from '../components/shared'
 import { IssuesPanel } from '../components/IssuesPanel'
 import { PokerScreen } from './PokerScreen'
@@ -211,13 +211,14 @@ export function HomeScreen({ game }: { game: GameHook }) {
   const [localErr, setLocalErr] = useState('')
 
   async function handleCreate() {
-    if (!name.trim()) { setLocalErr('Enter your name'); return }
+    const clean = sanitizeName(name)
+    if (!clean) { setLocalErr('Name can only contain letters, numbers, spaces, hyphens, apostrophes, or periods (no emojis or symbols).'); return }
     setBusy(true)
-    storeName(name.trim())
+    storeName(clean)
     try {
-      if (gameType === 'fakeArtist') await game.createFAGame(name.trim())
-      else if (gameType === 'skull') await game.createSkullGame(name.trim())
-      else await game.createGame(name.trim())
+      if (gameType === 'fakeArtist') await game.createFAGame(clean)
+      else if (gameType === 'skull') await game.createSkullGame(clean)
+      else await game.createGame(clean)
     } catch (e) {
       setLocalErr((e as Error).message)
     } finally { setBusy(false) }
@@ -231,12 +232,13 @@ export function HomeScreen({ game }: { game: GameHook }) {
   }
 
   async function handleJoin() {
-    if (!name.trim()) { setLocalErr('Enter your name'); return }
+    const clean = sanitizeName(name)
+    if (!clean) { setLocalErr('Name can only contain letters, numbers, spaces, hyphens, apostrophes, or periods (no emojis or symbols).'); return }
     if (code.trim().length < 4) { setLocalErr('Enter the room code'); return }
     setBusy(true)
-    storeName(name.trim())
+    storeName(clean)
     try {
-      const ok = await game.joinGame(code.trim().toUpperCase(), name.trim())
+      const ok = await game.joinGame(code.trim().toUpperCase(), clean)
       if (!ok) setLocalErr(game.error ?? 'Failed to join')
     } catch (e) {
       setLocalErr((e as Error).message)

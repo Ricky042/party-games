@@ -4,6 +4,7 @@ import { initializeGame } from '../utils/gameLogic'
 import { RoleListModal } from '../components/RoleListModal'
 import { GoldCTA, PLAYER_COLORS } from '../components/shared'
 import { BotcScript } from '../types/game'
+import { storeName, validateName } from '../utils/roomCode'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -19,6 +20,9 @@ export function LobbyScreen({ game }: { game: GameHook }) {
   const [dropTarget, setDropTarget] = useState<number | null>(null)
   const draggingRef                 = useRef<number | null>(null)
   const dropTargetRef               = useRef<number | null>(null)
+  const [editingName, setEditingName] = useState(false)
+  const [nameInput, setNameInput]     = useState('')
+  const [nameErr, setNameErr]         = useState('')
 
   if (!gameState) return null
 
@@ -79,6 +83,24 @@ export function LobbyScreen({ game }: { game: GameHook }) {
 
   async function handleLeave() { setConfirming(null); await leaveGame() }
   async function handleClose() { setConfirming(null); await closeRoom() }
+
+  function startEditName() {
+    setNameInput(myPlayer?.name ?? '')
+    setNameErr('')
+    setEditingName(true)
+  }
+
+  async function handleSaveName() {
+    if (!myPlayer) return
+    const existingNames = Object.values(players).filter(p => p.id !== myPlayer.id).map(p => p.name)
+    const err = validateName(nameInput, existingNames, myPlayer.name)
+    if (err) { setNameErr(err); return }
+    const clean = nameInput.trim().replace(/\s+/g, ' ')
+    storeName(clean)
+    await updateGame({ players: { ...players, [myPlayer.id]: { ...myPlayer, name: clean } } })
+    setEditingName(false)
+    setNameErr('')
+  }
 
   return (
     <div
@@ -180,33 +202,60 @@ export function LobbyScreen({ game }: { game: GameHook }) {
               return (
                 <div
                   key={id}
-                  className={`flex items-center select-none transition-all duration-150 ${isDraggingThis ? 'opacity-30 scale-95' : ''} ${isDropTarget ? 'scale-[1.02]' : ''} ${amHost ? 'cursor-grab active:cursor-grabbing' : ''}`}
+                  className={`flex flex-col select-none transition-all duration-150 ${isDraggingThis ? 'opacity-30 scale-95' : ''} ${isDropTarget ? 'scale-[1.02]' : ''} ${amHost && !editingName ? 'cursor-grab active:cursor-grabbing' : ''}`}
                   style={{
-                    height: 44,
                     padding: '0 12px',
                     borderRadius: 8,
                     borderLeft: `3px solid ${color}`,
                     background: 'rgba(255,255,255,.03)',
                     opacity: isOffline ? 0.4 : undefined,
                     outline: isDropTarget ? '1px solid rgba(201,168,76,.5)' : undefined,
+                    minHeight: 44,
                   }}
-                  onPointerDown={e => startDrag(e, idx)}
+                  onPointerDown={e => (editingName && p.id === myPlayer?.id) ? undefined : startDrag(e, idx)}
                 >
-                  <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 14, color: '#e8d5b0', flex: 1 }}>
-                    {p.name}
-                  </span>
-                  {p.id === myPlayer?.id && (
-                    <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8', marginRight: 8 }}>(you)</span>
-                  )}
-                  {p.isHost ? (
-                    <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 1, color: '#c9a84c' }}>HOST</span>
+                  {editingName && p.id === myPlayer?.id ? (
+                    <div className="flex flex-col gap-1 py-2" onClick={e => e.stopPropagation()}>
+                      <div className="flex items-center gap-2">
+                        <input
+                          autoFocus
+                          value={nameInput}
+                          onChange={e => { setNameInput(e.target.value); setNameErr('') }}
+                          onKeyDown={e => { if (e.key === 'Enter') handleSaveName(); if (e.key === 'Escape') setEditingName(false) }}
+                          maxLength={20}
+                          className="flex-1 rounded-lg px-2 py-1 text-sm"
+                          style={{ background: 'rgba(255,255,255,.07)', border: '1px solid rgba(201,168,76,.4)', color: '#e8d5b0', fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, outline: 'none' }}
+                        />
+                        <button onClick={handleSaveName} style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#c9a84c', padding: '2px 8px', border: '1px solid rgba(201,168,76,.4)', borderRadius: 6 }}>Save</button>
+                        <button onClick={() => { setEditingName(false); setNameErr('') }} style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', padding: '2px 8px', border: '1px solid rgba(255,255,255,.1)', borderRadius: 6 }}>Cancel</button>
+                      </div>
+                      {nameErr && <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#f87171' }}>{nameErr}</p>}
+                    </div>
                   ) : (
-                    <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 1, color: '#8878a8' }}>
-                      {isOffline ? 'offline' : 'joined'}
-                    </span>
-                  )}
-                  {amHost && (
-                    <span style={{ color: 'rgba(136,120,168,.3)', fontSize: 18, lineHeight: 1, marginLeft: 10 }}>≡</span>
+                    <div className="flex items-center" style={{ height: 44 }}>
+                      <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 14, color: '#e8d5b0', flex: 1 }}>
+                        {p.name}
+                      </span>
+                      {p.id === myPlayer?.id && (
+                        <button
+                          onPointerDown={e => e.stopPropagation()}
+                          onClick={e => { e.stopPropagation(); startEditName() }}
+                          style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8', marginRight: 8, textDecoration: 'underline', background: 'none', border: 'none', cursor: 'pointer' }}
+                        >
+                          edit
+                        </button>
+                      )}
+                      {p.isHost ? (
+                        <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 1, color: '#c9a84c' }}>HOST</span>
+                      ) : (
+                        <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 1, color: '#8878a8' }}>
+                          {isOffline ? 'offline' : 'joined'}
+                        </span>
+                      )}
+                      {amHost && (
+                        <span style={{ color: 'rgba(136,120,168,.3)', fontSize: 18, lineHeight: 1, marginLeft: 10 }}>≡</span>
+                      )}
+                    </div>
                   )}
                 </div>
               )

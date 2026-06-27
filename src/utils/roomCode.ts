@@ -41,6 +41,28 @@ export function storeName(name: string): void {
   localStorage.setItem(STORAGE_KEY_NAME, name)
 }
 
+// ── Name validation ───────────────────────────────────────────────────────────
+// Returns a sanitised name (trimmed, collapsed spaces) or null if it contains
+// disallowed characters (emojis, control chars, symbols outside basic punctuation).
+const ALLOWED_NAME = /^[A-Za-zÀ-ÖØ-öø-ÿ0-9 '\-\.]{1,20}$/
+
+export function sanitizeName(raw: string): string | null {
+  const trimmed = raw.trim().replace(/\s+/g, ' ')
+  if (!ALLOWED_NAME.test(trimmed)) return null
+  return trimmed
+}
+
+// Returns an error string, or null if the name is valid and available.
+export function validateName(name: string, existingNames: string[], ownCurrentName?: string): string | null {
+  const clean = sanitizeName(name)
+  if (!clean) return 'Name can only contain letters, numbers, spaces, hyphens, apostrophes, or periods (no emojis or symbols).'
+  if (clean.length < 1) return 'Name cannot be empty.'
+  const lower = clean.toLowerCase()
+  const duplicate = existingNames.some(n => n.toLowerCase() === lower && n !== ownCurrentName)
+  if (duplicate) return 'That name is already taken in this room.'
+  return null
+}
+
 // ── Room code lives in sessionStorage (per-tab: new tab → home screen) ───────
 const SESSION_KEY_ROOM = 'botc_room_code'
 

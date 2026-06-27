@@ -10,7 +10,7 @@ import { FAGameState } from '../types/fakeArtist'
 import { SkullGameState, SkullPlayer } from '../types/skull'
 import { buildFAPlayer } from '../utils/faGameLogic'
 import { buildSkullPlayer, buildInitialSkullState } from '../utils/skullLogic'
-import { generateRoomCode, generatePlayerId, getStoredPlayerId, storeRoom, getStoredRoom, clearRoom } from '../utils/roomCode'
+import { generateRoomCode, generatePlayerId, getStoredPlayerId, storeRoom, getStoredRoom, clearRoom, validateName } from '../utils/roomCode'
 
 const SOLO_NAMES = ['Alice', 'Bob', 'Charlie', 'Diana', 'Eve', 'Frank', 'Grace', 'Hank', 'Iris', 'Jack', 'Kate', 'Liam', 'Mia', 'Noah', 'Olivia']
 
@@ -410,6 +410,9 @@ export function useGame() {
       }
 
       const existingCount = Object.keys(state.players ?? {}).length
+      const existingNames = Object.values(state.players ?? {}).map((p: any) => p.name as string)
+      const nameErr = validateName(playerName, existingNames)
+      if (nameErr) { setError(nameErr); setLoading(false); return false }
 
       if (isFARoom) {
         const faPlayer = buildFAPlayer(connectionOwnerId, playerName, false, existingCount)
