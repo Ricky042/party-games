@@ -98,6 +98,9 @@ export interface GameState {
   devilsAdvocateProtectedId: string | null
   assassinUsed: boolean
   mastermindActive: boolean
+  goonDrunkedId: string | null   // player drunk-until-dusk by Goon's ability
+  goonIsEvil: boolean            // Goon's current alignment (flips when targeted)
+  moonchildRevengePending: boolean  // Moonchild died last night — awaiting dawn choice
   nightTimerEndsAt: number | null
   nightResolved: boolean          // true = resolution done, show dawn results
   dawnTimerEndsAt: number | null  // set after resolution; auto-breaks dawn when 0

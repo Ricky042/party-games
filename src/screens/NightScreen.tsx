@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { NightAction } from '../components/NightAction'
-import { endNight, resolveAllNightChoices, resolveRavenKeeper } from '../utils/gameLogic'
+import { endNight, resolveAllNightChoices, resolveMoonchildRevenge, resolveRavenKeeper } from '../utils/gameLogic'
 import { RolePanelButton } from '../components/RolePanel'
 import { GameState } from '../types/game'
 import { SignalTopBar } from '../components/shared'
@@ -71,7 +71,9 @@ export function NightScreen({ game }: { game: GameHook }) {
   // ── CONDITIONAL RETURNS AFTER ALL HOOKS ─────────────────────────────────────
   if (!gameState || !myPlayer) return null
 
-  const isRKPrompt  = gameState.ravenKeeperPromptId === myPlayerId && !gameState.ravenKeeperChoiceId
+  const isRKPrompt           = gameState.ravenKeeperPromptId === myPlayerId && !gameState.ravenKeeperChoiceId
+  const isMoonchildPrompt    = (gameState.moonchildRevengePending ?? false) && myPlayer.role === 'moonchild'
+  const moonchildWaiting     = (gameState.moonchildRevengePending ?? false) && !isMoonchildPrompt
   const nightNumber = gameState.dayNumber + 1
   async function handleSubmitChoice(t1: string, t2?: string, t3?: string) {
     await updateGame({
@@ -83,6 +85,11 @@ export function NightScreen({ game }: { game: GameHook }) {
     if (!gameState) return
     const updates = resolveRavenKeeper(gameState, myPlayerId, targetId)
     await updateGame(updates as Partial<GameState>)
+  }
+
+  async function handleMoonchildRevenge(targetId: string) {
+    if (!gameState) return
+    await updateGame(resolveMoonchildRevenge(gameState, targetId) as Partial<GameState>)
   }
 
   async function handleDawnBreaks() {
@@ -149,6 +156,20 @@ export function NightScreen({ game }: { game: GameHook }) {
               players={Object.values(gameState.players).filter(p => p.id !== myPlayerId)}
               onSubmitOne={handleRKChoice}
             />
+          )}
+
+          {isMoonchildPrompt && (
+            <NightAction
+              role="moonchild"
+              info={{ kind: 'chooseTarget', prompt: 'You are dying. Choose a player — if they are good, they die with you.' }}
+              players={Object.values(gameState.players).filter(p => p.alive && p.id !== myPlayerId)}
+              onSubmitOne={handleMoonchildRevenge}
+            />
+          )}
+          {moonchildWaiting && (
+            <div className="w-full rounded-[14px] p-3 text-center" style={{ background: 'rgba(100,14,14,.12)', border: '1px solid rgba(239,68,68,.2)' }}>
+              <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#f87171' }}>☠ Moonchild is choosing a final target…</p>
+            </div>
           )}
 
           {myEvilInfo && (

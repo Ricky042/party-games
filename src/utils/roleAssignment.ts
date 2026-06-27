@@ -38,9 +38,14 @@ export function assignRoles(playerIds: string[], script: BotcScript = 'troubleBr
       : shuffle(townsfolk)[0]
   }
 
-  const displayRoles: RoleId[] = shuffledRoles.map(r =>
-    r === 'drunk' && drunkDisplayRole ? drunkDisplayRole : r
-  )
+  // Lunatic thinks they're the Demon — show them the demon role
+  const demonRole = shuffledRoles.find(r => ROLES[r]?.type === 'demon') ?? null
+
+  const displayRoles: RoleId[] = shuffledRoles.map(r => {
+    if (r === 'drunk' && drunkDisplayRole) return drunkDisplayRole
+    if (r === 'lunatic' && demonRole) return demonRole
+    return r
+  })
 
   // Demon bluffs: 3 Townsfolk/Outsider roles NOT in play
   const displayRolesSet = new Set(displayRoles)

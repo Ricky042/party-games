@@ -57,9 +57,14 @@ export function computeEvilReveal(gs: GameState, forPlayerId: string): NightInfo
   const minions = allPlayers.filter(p => ROLES[p.role]?.type === 'minion' && p.id !== forPlayerId)
   const iAmDemon = ROLES[gs.players[forPlayerId]?.role]?.type === 'demon' || gs.impOwnerId === forPlayerId
 
+  // Real demon also sees the Lunatic (so they know who the fake-demon is)
+  const lunaticEntries = iAmDemon
+    ? allPlayers.filter(p => p.role === 'lunatic').map(p => ({ name: p.name, role: 'Lunatic' }))
+    : []
+
   return {
     kind: 'evilReveal',
-    minionEntries: minions.map(p => ({ name: p.name, role: ROLES[p.role].name })),
+    minionEntries: [...minions.map(p => ({ name: p.name, role: ROLES[p.role].name })), ...lunaticEntries],
     demonName: demon?.name ?? '???',
     demonRole: demon ? ROLES[demon.role].name : 'Imp',
     bluffs: gs.demonBluffs.map(r => ROLES[r].name),
@@ -369,11 +374,27 @@ export function computeAllNightInfo(
   const map: Record<string, NightInfoPayload> = {}
 
   for (const player of Object.values(gs.players)) {
-    if (!player.alive) continue
+    const isFakeDeadZombuul = !player.alive &&
+      (gs.zombuulFakeDead ?? false) &&
+      player.id === gs.impOwnerId &&
+      player.role === 'zombuul'
+    if (!player.alive && !isFakeDeadZombuul) continue
 
     // Evil reveal on night 1 only — minions/demon already know each other after that
     if (isFirstNight && ROLES[player.role].alignment === 'evil') {
       map[`evil_${player.id}`] = computeEvilReveal(gs, player.id)
+    }
+
+    // Lunatic: gets a fake evil reveal (thinks they're the demon; sees no real minions)
+    if (isFirstNight && player.role === 'lunatic' && gs.script === 'badMoonRising') {
+      map[`evil_${player.id}`] = {
+        kind: 'evilReveal',
+        minionEntries: [],
+        demonName: player.name,
+        demonRole: ROLES[player.displayRole]?.name ?? 'Demon',
+        bluffs: gs.demonBluffs.map(r => ROLES[r]?.name ?? r),
+        iAmDemon: true,
+      }
     }
 
     // Spy sees grimoire immediately when night starts (exception to passive-at-dawn rule)
@@ -439,11 +460,36 @@ export function computeAllNightInfo(
           map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to kill (bypasses all protection). Once per game.' }
         }
       }
+      // Lunatic: mimics the demon they think they are (same prompts, kills are ignored in resolution)
+      if (player.role === 'lunatic' && gs.script === 'badMoonRising') {
+        switch (player.displayRole) {
+          case 'zombuul':
+            if (!gs.executedTodayId) map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to kill tonight.' }
+            break
+          case 'pukka': {
+            const prevName = gs.pukkaVictimId ? gs.players[gs.pukkaVictimId]?.name : null
+            map[player.id] = { kind: 'chooseTarget', prompt: prevName
+              ? `Choose a player to poison. ${prevName} will die tonight.`
+              : 'Choose a player to poison tonight.' }
+            break
+          }
+          case 'shabaloth':
+            map[player.id] = { kind: 'chooseTwoTargets', prompt: 'Choose 2 players to kill tonight.' }
+            break
+          case 'po':
+            map[player.id] = gs.poSkippedLastNight
+              ? { kind: 'chooseThreeTargets', prompt: 'You waited last night — choose 3 players to kill.' }
+              : { kind: 'chooseTarget', prompt: 'Choose a player to kill, or pass to charge 3 kills next night.' }
+            break
+        }
+      }
       // BMR demons
       if (player.id === gs.impOwnerId && gs.script === 'badMoonRising') {
         switch (player.role) {
           case 'zombuul':
-            map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to kill tonight.' }
+            if (!gs.executedTodayId) {
+              map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to kill tonight.' }
+            }
             break
           case 'pukka': {
             const prevName = gs.pukkaVictimId ? gs.players[gs.pukkaVictimId]?.name : null
