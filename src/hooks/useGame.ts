@@ -235,26 +235,39 @@ export function useGame() {
 
   // ── Presence / onDisconnect ──────────────────────────────────────────────────
   useEffect(() => {
-    if (isSoloMode) return  // No disconnect handling needed in solo mode
+    if (isSoloMode) return
     if (!roomCode || !gameState?.players?.[myPlayerId]) return
 
-    const phase     = gameState.phase
-    const playerRef = ref(db, `games/${roomCode}/players/${myPlayerId}`)
-    const connRef   = ref(db, `games/${roomCode}/players/${myPlayerId}/connected`)
+    const connRef    = ref(db, `games/${roomCode}/players/${myPlayerId}/connected`)
+    const fbConnRef  = ref(db, '.info/connected')
 
-    set(connRef, true).catch(() => {})
-    fbOnDisconnect(playerRef).cancel()
-    fbOnDisconnect(connRef).cancel()
-
-    if (phase === 'lobby') {
-      fbOnDisconnect(playerRef).remove()
-    } else {
+    function reestablishPresence() {
+      set(connRef, true).catch(() => {})
+      fbOnDisconnect(connRef).cancel()
       fbOnDisconnect(connRef).set(false)
     }
 
-    prevPhaseRef.current = phase
+    reestablishPresence()
+
+    // Firebase's own connection state — fires when SDK reconnects after a drop
+    const unsubFbConn = onValue(fbConnRef, snap => {
+      if (snap.val() === true) reestablishPresence()
+    })
+
+    // Belt-and-suspenders: also catch page visibility and network events
+    const onVisible = () => { if (document.visibilityState === 'visible') reestablishPresence() }
+    const onOnline  = () => reestablishPresence()
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', onOnline)
+
+    prevPhaseRef.current = gameState.phase
+    return () => {
+      unsubFbConn()
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', onOnline)
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roomCode, myPlayerId, isSoloMode, gameState?.phase, gameState?.players?.[myPlayerId]?.connected])
+  }, [roomCode, myPlayerId, isSoloMode, gameState?.phase])
 
   // ── Create a new game ────────────────────────────────────────────────────────
   const createGame = useCallback(async (hostName: string): Promise<string> => {
