@@ -45,9 +45,11 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
   async function confirmRole() {
     if (!gameState || !myPlayer) return
     setConfirmed(true)
+    // Only write this player's node — spreading gameState.players would cause last-write-wins
+    // when multiple players confirm simultaneously, overwriting each other's confirmations.
     await updateGame({
-      players: { ...gameState.players, [myPlayer.id]: { ...myPlayer, roleRevealed: true } }
-    })
+      players: { [myPlayer.id]: { ...myPlayer, roleRevealed: true } }
+    } as Parameters<typeof updateGame>[0])
   }
 
   async function confirmAll() {
