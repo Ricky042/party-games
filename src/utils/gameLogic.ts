@@ -1315,12 +1315,12 @@ export function endDay(gs: GameState): Partial<GameState> {
   const needed = votesNeeded(alivePlayers.length)
 
   // Find who's on the block: completed nomination with most votes meeting threshold.
-  // Ties go to the later nomination (higher id = later timestamp).
+  // Ties keep the earlier nomination (strictly more votes required to replace).
   const blockNom = Object.values(gs.nominations)
     .filter(n => n.complete && n.votes.length >= needed)
     .sort((a, b) => b.votes.length !== a.votes.length
       ? b.votes.length - a.votes.length
-      : b.id.localeCompare(a.id))[0] ?? null
+      : a.id.localeCompare(b.id))[0] ?? null
 
   let players = { ...gs.players }
   let executedTodayId: string | null = null

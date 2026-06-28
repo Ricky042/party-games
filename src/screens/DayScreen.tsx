@@ -131,7 +131,7 @@ export function DayScreen({ game }: { game: GameHook }) {
   const completedNoms = Object.values(gameState.nominations).filter(n => n.complete)
   const blockNom = completedNoms
     .filter(n => n.votes.length >= needed)
-    .sort((a, b) => b.votes.length !== a.votes.length ? b.votes.length - a.votes.length : b.id.localeCompare(a.id))[0] ?? null
+    .sort((a, b) => b.votes.length !== a.votes.length ? b.votes.length - a.votes.length : a.id.localeCompare(b.id))[0] ?? null
 
   const myNightLog  = gameState.nightLog?.[myPlayerId] ?? []
   const formatTime  = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
@@ -142,7 +142,7 @@ export function DayScreen({ game }: { game: GameHook }) {
   }
 
   return (
-    <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+    <div className="h-dvh overflow-hidden flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)' }}>
       {showRoles && <RoleListModal onClose={() => setShowRoles(false)} script={gameState.script} />}
 
       <div className="flex-shrink-0 pt-3">
@@ -162,7 +162,7 @@ export function DayScreen({ game }: { game: GameHook }) {
         </div>
       )}
 
-      <div className={`flex flex-col z-10 overflow-y-auto ${timeLeft !== null && !activeNomination ? 'flex-shrink-0 max-h-[60vh]' : 'flex-1'}`}>
+      <div className={`flex flex-col z-10 overflow-y-auto ${timeLeft !== null && !activeNomination ? 'flex-shrink-0 max-h-[60vh]' : 'flex-1 min-h-0'}`}>
       <div className="flex flex-col gap-4 px-[18px] py-3 pb-32 w-full">
         {/* Role buttons row */}
         <div className="flex justify-between items-center">
@@ -386,6 +386,17 @@ export function DayScreen({ game }: { game: GameHook }) {
             </div>
           </div>
         )}
+
+        {/* Leave link — inside scroll so it's always reachable */}
+        <div className="text-center pt-2">
+          <button
+            className="touch-manipulation py-1 px-4"
+            style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.35)' }}
+            onClick={() => setConfirmLeave(true)}
+          >
+            Leave Game
+          </button>
+        </div>
       </div>
       </div>
 
@@ -467,17 +478,6 @@ export function DayScreen({ game }: { game: GameHook }) {
           )}
         </div>
       )}
-
-      {/* Leave button */}
-      <div className="flex-shrink-0 pb-2 text-center">
-        <button
-          className="touch-manipulation py-1 px-4"
-          style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.35)' }}
-          onClick={() => setConfirmLeave(true)}
-        >
-          Leave Game
-        </button>
-      </div>
 
       {/* Leave confirmation modal */}
       {confirmLeave && (
