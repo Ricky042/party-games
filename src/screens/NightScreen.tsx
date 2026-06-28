@@ -2,11 +2,52 @@ import { useEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { NightAction } from '../components/NightAction'
 import { endNight, resolveAllNightChoices, resolveMoonchildRevenge, resolveRavenKeeper } from '../utils/gameLogic'
-import { RolePanelButton } from '../components/RolePanel'
 import { GameState } from '../types/game'
-import { SignalTopBar } from '../components/shared'
+import { SignalTopBar, HudBar } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
+
+// ── SVG Ring Timer ───────────────────────────────────────────────────────────
+function NightRingTimer({ timeLeft, maxTime }: { timeLeft: number; maxTime: number }) {
+  const R = 76, CX = 90, CY = 90
+  const circ = 2 * Math.PI * R
+  const pct = maxTime > 0 ? timeLeft / maxTime : 0
+  const offset = circ * (1 - pct)
+  const urgent = timeLeft <= 10
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+      <svg width={180} height={180} viewBox="0 0 180 180">
+        {/* Track */}
+        <circle cx={CX} cy={CY} r={R} fill="none" stroke="rgba(255,255,255,.07)" strokeWidth={6} />
+        {/* Progress */}
+        <circle
+          cx={CX} cy={CY} r={R}
+          fill="none"
+          stroke={urgent ? '#ef4444' : '#c9a84c'}
+          strokeWidth={6}
+          strokeLinecap="round"
+          strokeDasharray={circ}
+          strokeDashoffset={offset}
+          transform={`rotate(-90 ${CX} ${CY})`}
+          style={{ transition: 'stroke-dashoffset 0.5s linear, stroke 0.3s' }}
+        />
+        {/* Number in center */}
+        <text x={CX} y={CY + 2} textAnchor="middle" dominantBaseline="middle"
+          fontSize={36} fontWeight="bold"
+          fontFamily='"Cinzel",Georgia,serif'
+          fill={urgent ? '#ef4444' : '#f0dca0'}>
+          {timeLeft}
+        </text>
+        <text x={CX} y={CY + 24} textAnchor="middle" dominantBaseline="middle"
+          fontSize={8} letterSpacing={3}
+          fontFamily='Georgia,serif'
+          fill="#8878a8">
+          SECONDS
+        </text>
+      </svg>
+    </div>
+  )
+}
 
 export function NightScreen({ game }: { game: GameHook }) {
   const { gameState, myPlayer, myPlayerId, amHost, updateGame, leaveGame, closeRoom } = game
@@ -15,16 +56,26 @@ export function NightScreen({ game }: { game: GameHook }) {
   const [timeLeft, setTimeLeft]         = useState<number | null>(null)
   const [dawnTimeLeft, setDawnTimeLeft] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
-  const [confirmLeave, setConfirmLeave] = useState(false)
   const [fakeConfirmed, setFakeConfirmed] = useState(false)
   const resolvedRef  = useRef(false)
   const dawnFiredRef = useRef(false)
   const gameStateRef = useRef(gameState)
   const amHostRef    = useRef(amHost)
+  const maxTimeRef   = useRef<number | null>(null)
+
   useEffect(() => { gameStateRef.current = gameState })
   useEffect(() => { amHostRef.current    = amHost })
   // Reset fake confirmation each time a new night begins
   useEffect(() => { setFakeConfirmed(false) }, [gameState?.dayNumber])
+
+  // Track max time for ring timer
+  useEffect(() => {
+    if (timeLeft !== null) {
+      if (maxTimeRef.current === null) maxTimeRef.current = timeLeft
+    } else {
+      maxTimeRef.current = null
+    }
+  }, [timeLeft])
 
   const nightTimerEndsAt = gameState?.nightTimerEndsAt ?? null
   const dawnTimerEndsAt  = gameState?.dawnTimerEndsAt  ?? null
@@ -79,6 +130,7 @@ export function NightScreen({ game }: { game: GameHook }) {
   const isMoonchildPrompt    = (gameState.moonchildRevengePending ?? false) && myPlayer.role === 'moonchild'
   const moonchildWaiting     = (gameState.moonchildRevengePending ?? false) && !isMoonchildPrompt
   const nightNumber = gameState.dayNumber + 1
+
   async function handleSubmitChoice(t1: string, t2?: string, t3?: string) {
     await updateGame({
       nightChoices: { [myPlayerId]: { t1, t2: t2 ?? null, t3: t3 ?? null } }
@@ -209,8 +261,6 @@ export function NightScreen({ game }: { game: GameHook }) {
             </div>
           )}
 
-          <RolePanelButton myPlayer={myPlayer} nightLog={gameState.nightLog?.[myPlayerId] ?? []} />
-
           {/* Dawn timer + break day */}
           <div className="flex flex-col items-center gap-3 w-full mt-2">
             {dawnTimeLeft !== null && dawnTimeLeft > 0 ? (
@@ -239,6 +289,14 @@ export function NightScreen({ game }: { game: GameHook }) {
         </div>
         </div>
 
+        <HudBar
+          myPlayer={myPlayer}
+          nightLog={gameState.nightLog?.[myPlayerId] ?? []}
+          gameState={gameState}
+          amHost={amHost}
+          onLeave={leaveGame}
+          onCloseRoom={closeRoom}
+        />
       </div>
     )
   }
@@ -254,13 +312,10 @@ export function NightScreen({ game }: { game: GameHook }) {
         <SignalTopBar game="BOTC" phase={`Night ${nightNumber}`} right={hasMyChoice && !hasSubmitted ? 'Your action' : 'Waiting'} rightGold={hasMyChoice && !hasSubmitted} />
       </div>
 
-      {/* Hero: timer centered OR sleep centered */}
+      {/* Hero: ring timer centered OR sleep centered */}
       {timeLeft !== null ? (
         <div className="flex-1 flex flex-col items-center justify-center">
-          <div className={timeLeft <= 5 ? 'animate-timer-pulse' : ''} style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 'clamp(76px, 22.3vw, 96px)', color: timeLeft <= 5 ? '#ef4444' : '#f0dca0', lineHeight: 1 }}>
-            {timeLeft}
-          </div>
-          <div style={{ fontFamily: 'Georgia,serif', fontSize: 10, letterSpacing: 4, color: '#8878a8', marginTop: 6 }}>SECONDS</div>
+          <NightRingTimer timeLeft={timeLeft} maxTime={maxTimeRef.current ?? 90} />
         </div>
       ) : showSleepScreen && !fakeConfirmed ? (
         /* Decoy card — looks like an action prompt so others can't tell who has abilities */
@@ -285,14 +340,12 @@ export function NightScreen({ game }: { game: GameHook }) {
               😴 Understood
             </button>
           </div>
-          <RolePanelButton myPlayer={myPlayer} nightLog={gameState.nightLog?.[myPlayerId] ?? []} />
         </div>
       ) : showSleepScreen && fakeConfirmed ? (
         /* Quiet confirmation state */
         <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center px-[18px]">
           <div style={{ fontSize: 36, opacity: 0.5 }}>💤</div>
           <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.5)' }}>Stay still…</p>
-          <RolePanelButton myPlayer={myPlayer} nightLog={gameState.nightLog?.[myPlayerId] ?? []} />
         </div>
       ) : null}
 
@@ -361,42 +414,15 @@ export function NightScreen({ game }: { game: GameHook }) {
           )}
         </div>
       )}
-      {/* Leave button */}
-      <div className="flex-shrink-0 text-center" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 8px)' }}>
-        <button
-          className="touch-manipulation py-1 px-4"
-          style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.35)' }}
-          onClick={() => setConfirmLeave(true)}
-        >
-          Leave Game
-        </button>
-      </div>
 
-      {/* Leave confirmation modal */}
-      {confirmLeave && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center px-6" onClick={() => setConfirmLeave(false)}>
-          <div className="w-full max-w-xs rounded-[22px] p-6 flex flex-col gap-4 text-center"
-               style={{ background: '#16121e', border: '1px solid rgba(255,255,255,.08)' }}
-               onClick={e => e.stopPropagation()}>
-            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 15, color: '#e8d5b0' }}>
-              {amHost ? 'Close the room for everyone?' : 'Leave the game?'}
-            </p>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>
-              {amHost ? 'All players will be returned to the main menu.' : 'You can rejoin with the room code.'}
-            </p>
-            <div className="flex gap-2">
-              <button className="flex-1 py-3 rounded-[14px] touch-manipulation"
-                      style={{ border: '1px solid rgba(201,168,76,.4)', color: '#e2c97e', fontFamily: '"Cinzel", Georgia, serif', fontSize: 13 }}
-                      onClick={() => setConfirmLeave(false)}>Cancel</button>
-              <button className="flex-1 py-3 rounded-[14px] touch-manipulation"
-                      style={{ background: 'rgba(139,26,26,.4)', border: '1px solid rgba(239,68,68,.4)', color: '#f87171', fontFamily: '"Cinzel", Georgia, serif', fontSize: 13 }}
-                      onClick={() => amHost ? closeRoom() : leaveGame()}>
-                {amHost ? 'Close Room' : 'Leave'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <HudBar
+        myPlayer={myPlayer}
+        nightLog={gameState.nightLog?.[myPlayerId] ?? []}
+        gameState={gameState}
+        amHost={amHost}
+        onLeave={leaveGame}
+        onCloseRoom={closeRoom}
+      />
     </div>
   )
 }

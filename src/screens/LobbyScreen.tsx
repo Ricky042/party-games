@@ -186,14 +186,39 @@ export function LobbyScreen({ game }: { game: GameHook }) {
           </div>
         </div>
 
-        {/* Player list */}
-        <div className="px-[18px] flex-shrink-0 mt-3">
+        {/* Mini ring SVG */}
+        {count >= 2 && (
+          <div style={{ margin: '12px 18px 4px', display: 'flex', justifyContent: 'center' }}>
+            <svg viewBox="0 0 220 120" style={{ width: '100%', maxWidth: 220, height: 120 }}>
+              {seatOrder.slice(0, count).map((id, i) => {
+                const total = Math.min(count, seatOrder.length)
+                const angle = (i / total) * 2 * Math.PI - Math.PI / 2
+                const x = 110 + 48 * Math.cos(angle)
+                const y = 60 + 48 * Math.sin(angle)
+                const color = PLAYER_COLORS[i % PLAYER_COLORS.length]
+                return (
+                  <g key={id}>
+                    <circle cx={x} cy={y} r={10} fill={color} />
+                    <text x={x} y={y + 1} textAnchor="middle" dominantBaseline="middle"
+                      fontSize={7} fontWeight="bold" fill="white">
+                      {(i + 1)}
+                    </text>
+                  </g>
+                )
+              })}
+            </svg>
+          </div>
+        )}
+
+        {/* Player list — 2-column grid */}
+        <div className="px-[18px] flex-shrink-0 mt-1">
           <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>
             Players ({count} / {maxPlayers})
           </p>
           <div
             ref={listRef}
-            className="flex flex-col gap-2 touch-none"
+            style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}
+            className="touch-none"
             onPointerMove={handleContainerMove}
             onPointerUp={handleContainerUp}
             onPointerCancel={handleContainerUp}
@@ -205,22 +230,24 @@ export function LobbyScreen({ game }: { game: GameHook }) {
               const isDraggingThis = dragging === idx
               const isDropTarget   = dropTarget === idx && dragging !== null && dragging !== idx
               const color          = PLAYER_COLORS[idx % PLAYER_COLORS.length]
+              const isEditing      = editingName && p.id === myPlayer?.id
               return (
                 <div
                   key={id}
                   className={`flex flex-col select-none transition-all duration-150 ${isDraggingThis ? 'opacity-30 scale-95' : ''} ${isDropTarget ? 'scale-[1.02]' : ''} ${amHost && !editingName ? 'cursor-grab active:cursor-grabbing' : ''}`}
                   style={{
-                    padding: '0 12px',
+                    padding: '0 10px',
                     borderRadius: 8,
                     borderLeft: `3px solid ${color}`,
                     background: 'rgba(255,255,255,.03)',
                     opacity: isOffline ? 0.4 : undefined,
                     outline: isDropTarget ? '1px solid rgba(201,168,76,.5)' : undefined,
-                    minHeight: 44,
+                    minHeight: 40,
+                    gridColumn: isEditing ? '1 / -1' : undefined,
                   }}
                   onPointerDown={e => (editingName && p.id === myPlayer?.id) ? undefined : startDrag(e, idx)}
                 >
-                  {editingName && p.id === myPlayer?.id ? (
+                  {isEditing ? (
                     <div className="flex flex-col gap-1 py-2" onClick={e => e.stopPropagation()}>
                       <div className="flex items-center gap-2">
                         <input
@@ -238,28 +265,28 @@ export function LobbyScreen({ game }: { game: GameHook }) {
                       {nameErr && <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#f87171' }}>{nameErr}</p>}
                     </div>
                   ) : (
-                    <div className="flex items-center" style={{ height: 44 }}>
-                      <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 14, color: '#e8d5b0', flex: 1 }}>
+                    <div className="flex items-center" style={{ height: 40 }}>
+                      <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 12, color: '#e8d5b0', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {p.name}
                       </span>
                       {p.id === myPlayer?.id && (
                         <button
                           onPointerDown={e => e.stopPropagation()}
                           onClick={e => { e.stopPropagation(); startEditName() }}
-                          style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8', marginRight: 8, textDecoration: 'underline', background: 'none', border: 'none', cursor: 'pointer' }}
+                          style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8', marginRight: 4, textDecoration: 'underline', background: 'none', border: 'none', cursor: 'pointer', flexShrink: 0 }}
                         >
                           edit
                         </button>
                       )}
                       {p.isHost ? (
-                        <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 1, color: '#c9a84c' }}>HOST</span>
+                        <span style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 1, color: '#c9a84c', flexShrink: 0 }}>HOST</span>
                       ) : (
-                        <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 1, color: '#8878a8' }}>
-                          {isOffline ? 'offline' : 'joined'}
+                        <span style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 1, color: '#8878a8', flexShrink: 0 }}>
+                          {isOffline ? 'off' : '✓'}
                         </span>
                       )}
                       {amHost && (
-                        <span style={{ color: 'rgba(136,120,168,.3)', fontSize: 18, lineHeight: 1, marginLeft: 10 }}>≡</span>
+                        <span style={{ color: 'rgba(136,120,168,.3)', fontSize: 16, lineHeight: 1, marginLeft: 6, flexShrink: 0 }}>≡</span>
                       )}
                     </div>
                   )}
@@ -269,15 +296,6 @@ export function LobbyScreen({ game }: { game: GameHook }) {
           </div>
         </div>
 
-        {/* View roles link */}
-        {/*<button
-          className="z-10 mt-3 mb-1 mx-auto touch-manipulation"
-          style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(201,168,76,.5)' }}
-          onClick={() => setShowRoles(true)}
-        >
-          📖 View all roles
-        </button>*/}
-
         {/* Non-host waiting */}
         {!amHost && (
           <p className="text-center mt-2 mb-3" style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>
@@ -286,8 +304,8 @@ export function LobbyScreen({ game }: { game: GameHook }) {
         )}
       </div>
 
-      {/* Start button */}
-      <div className="px-[18px] pb-[10px] pt-3 flex flex-col gap-3 z-10 flex-shrink-0">
+      {/* CTA area at bottom */}
+      <div className="px-[18px] pb-[10px] pt-3 flex flex-col gap-3 z-10 flex-shrink-0" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 10px)' }}>
         {err && <p style={{ color: '#ef4444', fontFamily: 'Georgia, serif', fontSize: 12, textAlign: 'center' }}>{err}</p>}
         {amHost && count < minPlayers && (
           <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8', textAlign: 'center' }}>
@@ -295,19 +313,30 @@ export function LobbyScreen({ game }: { game: GameHook }) {
           </p>
         )}
         {amHost && (
-          <GoldCTA
-            label={starting ? 'Assigning roles…' : `Start Game`}
-            onClick={handleStart}
-            disabled={!canStart || starting}
-          />
+          <>
+            <button
+              className="touch-manipulation py-1"
+              style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.5)', textAlign: 'center', background: 'none', border: 'none', cursor: 'pointer' }}
+              onClick={() => setConfirming('close')}
+            >
+              Close Room
+            </button>
+            <GoldCTA
+              label={starting ? 'Assigning roles…' : `Start Game`}
+              onClick={handleStart}
+              disabled={!canStart || starting}
+            />
+          </>
         )}
-        <button
-          className="touch-manipulation py-1"
-          style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.5)', textAlign: 'center' }}
-          onClick={() => setConfirming(amHost ? 'close' : 'leave')}
-        >
-          {amHost ? 'Close Room' : 'Leave Game'}
-        </button>
+        {!amHost && (
+          <button
+            className="touch-manipulation py-1"
+            style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.5)', textAlign: 'center', background: 'none', border: 'none', cursor: 'pointer' }}
+            onClick={() => setConfirming('leave')}
+          >
+            Leave Game
+          </button>
+        )}
       </div>
 
 

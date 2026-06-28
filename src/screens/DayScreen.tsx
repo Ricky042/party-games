@@ -3,12 +3,110 @@ import type { useGame } from '../hooks/useGame'
 import { addNomination, castVote, resolveVote, endDay, slayerShoot, resolveMoonchildRevenge, proceedToNight } from '../utils/gameLogic'
 import { votesNeeded } from '../data/setup'
 import { GameState, Nomination } from '../types/game'
-import { RolePanelButton } from '../components/RolePanel'
-import { RoleListModal } from '../components/RoleListModal'
-import { TownSquare } from '../components/TownSquare'
-import { PLAYER_COLORS, SignalTopBar } from '../components/shared'
+import { PLAYER_COLORS, SignalTopBar, HudBar } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
+
+// ── Interactive Seating Circle ────────────────────────────────────────────────
+
+interface CircleProps {
+  gameState: GameState
+  seatOrder: string[]
+  myPlayerId: string
+  selectedTarget: string | null
+  canNominate: boolean
+  blockNom: Nomination | null
+  activeNomination: Nomination | undefined
+  onSelect: (id: string | null) => void
+}
+
+function InteractiveCircle({ gameState, seatOrder, myPlayerId, selectedTarget, canNominate, blockNom, activeNomination, onSelect }: CircleProps) {
+  const players = gameState.players
+  const count = seatOrder.length
+  const r = count <= 8 ? 100 : count <= 12 ? 110 : 118
+  const DISK = 24
+  const CX = 155, CY = 155
+
+  return (
+    <div style={{ display: 'flex', justifyContent: 'center', margin: '0 0 4px' }}>
+      <svg viewBox="0 0 310 310" style={{ width: '100%', maxWidth: 310 }}>
+        {seatOrder.map((id, i) => {
+          const angle = (i / count) * 2 * Math.PI - Math.PI / 2
+          const x = CX + r * Math.cos(angle)
+          const y = CY + r * Math.sin(angle)
+          const p = players[id]
+          if (!p) return null
+          const color = PLAYER_COLORS[i % PLAYER_COLORS.length]
+          const isDead = !p.alive
+          const isMe = id === myPlayerId
+          const alreadyNominated = Object.values(gameState.nominations).some(n => n.nominatedId === id)
+          // In BMR dead players can be nominated (Zombuul)
+          const isSelectableDead = gameState.script === 'badMoonRising' && canNominate && !isMe && !alreadyNominated && isDead
+          const isSelectable = canNominate && !isMe && !alreadyNominated && !activeNomination && (!isDead || isSelectableDead)
+          const isSelected = selectedTarget === id
+          const isBlock = blockNom?.nominatedId === id
+          const isActiveNominated = activeNomination?.nominatedId === id
+          const isActiveNominator = activeNomination?.nominatorId === id
+
+          const opacity = isDead && !isSelectableDead ? 0.4 : 1
+
+          return (
+            <g
+              key={id}
+              onClick={() => isSelectable ? onSelect(id === selectedTarget ? null : id) : undefined}
+              style={{ cursor: isSelectable ? 'pointer' : 'default', opacity }}
+            >
+              {/* Gold glow ring if selected */}
+              {isSelected && (
+                <circle cx={x} cy={y} r={DISK + 5} fill="none" stroke="#c9a84c" strokeWidth={2.5} opacity={0.85} />
+              )}
+              {/* Block ring */}
+              {isBlock && !isSelected && (
+                <circle cx={x} cy={y} r={DISK + 5} fill="none" stroke="#ef4444" strokeWidth={2} opacity={0.7} />
+              )}
+              {/* Active nom rings */}
+              {isActiveNominated && (
+                <circle cx={x} cy={y} r={DISK + 5} fill="none" stroke="#f59e0b" strokeWidth={2.5} opacity={0.85} />
+              )}
+              {isActiveNominator && (
+                <circle cx={x} cy={y} r={DISK + 5} fill="none" stroke="#3b82f6" strokeWidth={2} opacity={0.7} />
+              )}
+              {/* Player disk */}
+              <circle cx={x} cy={y} r={DISK} fill={color} stroke="rgba(255,255,255,.18)" strokeWidth={1.5} />
+              {/* Initial */}
+              <text x={x} y={y + 1} textAnchor="middle" dominantBaseline="middle"
+                fontSize={13} fontWeight="bold" fontFamily='"Cinzel",Georgia,serif' fill="white">
+                {p.name[0].toUpperCase()}
+              </text>
+              {/* Dead cross */}
+              {isDead && (
+                <text x={x} y={y - DISK - 4} textAnchor="middle" dominantBaseline="middle"
+                  fontSize={10} fill="rgba(136,120,168,.8)">✝</text>
+              )}
+              {/* Nominated label */}
+              {alreadyNominated && !isDead && (
+                <text x={x} y={y + DISK + 10} textAnchor="middle" dominantBaseline="middle"
+                  fontSize={7} fill="rgba(136,120,168,.5)" fontFamily='Georgia,serif'>nom</text>
+              )}
+              {/* Name label */}
+              <text
+                x={x}
+                y={y + DISK + (alreadyNominated && !isDead ? 20 : 12)}
+                textAnchor="middle"
+                dominantBaseline="middle"
+                fontSize={8}
+                fontFamily='"Cinzel",Georgia,serif'
+                fill={isSelected ? '#e2c97e' : 'rgba(232,213,176,.75)'}
+              >
+                {p.name.length > 7 ? p.name.slice(0, 6) + '…' : p.name}
+              </text>
+            </g>
+          )
+        })}
+      </svg>
+    </div>
+  )
+}
 
 export function DayScreen({ game }: { game: GameHook }) {
   const { gameState, myPlayer, myPlayerId, amHost, updateGame, leaveGame, closeRoom } = game
@@ -17,9 +115,6 @@ export function DayScreen({ game }: { game: GameHook }) {
   const [busy, setBusy]               = useState(false)
   const [timeLeft, setTimeLeft]       = useState<number | null>(null)
   const [nomTimeLeft, setNomTimeLeft] = useState<number | null>(null)
-  const [showRoles, setShowRoles]     = useState(false)
-  const [showSquare, setShowSquare]   = useState(false)
-  const [confirmLeave, setConfirmLeave] = useState(false)
 
   const gameStateRef  = useRef(gameState)
   const updateGameRef = useRef(updateGame)
@@ -68,7 +163,6 @@ export function DayScreen({ game }: { game: GameHook }) {
   const players      = Object.values(gameState.players)
   const seatOrder    = gameState.seatOrder ?? players.map(p => p.id)
   const alivePlayers = players.filter(p => p.alive)
-  const deadPlayers  = players.filter(p => !p.alive)
   const needed       = votesNeeded(alivePlayers.length)
 
   async function handleNominate() {
@@ -145,7 +239,6 @@ export function DayScreen({ game }: { game: GameHook }) {
 
   return (
     <div className="h-dvh overflow-hidden flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)' }}>
-      {showRoles && <RoleListModal onClose={() => setShowRoles(false)} script={gameState.script} playerCount={players.length} />}
 
       <div className="flex-shrink-0 pt-3">
         <SignalTopBar game="BOTC" phase={`Day ${gameState.dayNumber}`} right={activeNomination ? 'Voting' : 'Discussion'} rightGold={!!activeNomination} />
@@ -165,25 +258,8 @@ export function DayScreen({ game }: { game: GameHook }) {
       )}
 
       <div className={`flex flex-col z-10 overflow-y-auto ${timeLeft !== null && !activeNomination ? 'flex-shrink-0 max-h-[60vh]' : 'flex-1 min-h-0'}`}>
-      <div className="flex flex-col gap-4 px-[18px] py-3 pb-32 w-full">
-        {/* Role buttons row */}
-        <div className="flex justify-between items-center gap-2">
-          <button onClick={() => setShowRoles(true)} className="px-3 py-1.5 rounded-full border border-night-border bg-night-card text-parchment/70 text-xs font-medium flex-shrink-0">🎭 All Roles</button>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setShowSquare(s => !s)}
-              className="px-3 py-1.5 rounded-full border text-xs font-medium flex-shrink-0 touch-manipulation"
-              style={{
-                borderColor: showSquare ? 'rgba(201,168,76,.5)' : 'rgba(255,255,255,.1)',
-                background:  showSquare ? 'rgba(201,168,76,.1)' : 'rgba(255,255,255,.03)',
-                color:       showSquare ? '#c9a84c' : 'rgba(232,213,176,.5)',
-              }}
-            >
-              {showSquare ? '☰ List' : '⭕ Square'}
-            </button>
-            <RolePanelButton myPlayer={myPlayer} nightLog={myNightLog} />
-          </div>
-        </div>
+      <div className="flex flex-col gap-4 px-[18px] py-3 w-full">
+
         {/* Death reveal banner */}
         {gameState.killedLastNightIds.length > 0 ? (
           <div className="flex items-center gap-3 rounded-[14px] p-3"
@@ -205,99 +281,59 @@ export function DayScreen({ game }: { game: GameHook }) {
           </div>
         )}
 
-
-        {/* Town square OR player lists */}
-        {showSquare ? (
-          <TownSquare
-            players={gameState.players}
+        {/* Interactive seating circle */}
+        {view === 'main' && (
+          <InteractiveCircle
+            gameState={gameState}
             seatOrder={seatOrder}
-            onBlockId={blockNom?.nominatedId ?? null}
-            activeNomId={activeNomination?.nominatedId ?? null}
-            activeNominatorId={activeNomination?.nominatorId ?? null}
+            myPlayerId={myPlayerId}
+            selectedTarget={selectedTarget}
+            canNominate={canNominate}
+            blockNom={blockNom}
+            activeNomination={activeNomination}
+            onSelect={setSelected}
           />
-        ) : null}
+        )}
 
-        {/* Alive players */}
-        <div style={{ display: showSquare ? 'none' : undefined }}>
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 7 }}>
-            Alive ({alivePlayers.length})
+        {/* Nomination info bar */}
+        {selectedTarget && canNominate && view === 'main' && (
+          <div style={{ padding: '10px 16px', borderRadius: 14, background: 'rgba(201,168,76,.1)', border: '1px solid rgba(201,168,76,.3)', display: 'flex', alignItems: 'center', gap: 12 }}>
+            <span style={{ fontFamily: '"Cinzel",Georgia,serif', fontSize: 14, color: '#e2c97e', flex: 1 }}>
+              {gameState.players[selectedTarget]?.name}
+            </span>
+            <button
+              onClick={handleNominate}
+              disabled={busy}
+              style={{ background: 'rgba(201,168,76,.85)', color: '#16101f', fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 13, padding: '8px 18px', borderRadius: 10, border: 'none', cursor: 'pointer' }}
+            >
+              {busy ? 'Nominating…' : 'Nominate →'}
+            </button>
+            <button onClick={() => setSelected(null)} style={{ color: '#8878a8', fontFamily: 'Georgia,serif', fontSize: 12, background: 'none', border: 'none', padding: 4, cursor: 'pointer' }}>✕</button>
+          </div>
+        )}
+
+        {/* Prompt to tap when can nominate but nothing selected */}
+        {canNominate && !selectedTarget && !activeNomination && view === 'main' && (
+          <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 12, color: 'rgba(201,168,76,.45)', textAlign: 'center' }}>
+            Tap a player above to nominate
           </p>
-          <div className="flex flex-col gap-1.5">
-            {alivePlayers.map(p => {
-              const alreadyNominatedThisPlayer = Object.values(gameState.nominations).some(n => n.nominatedId === p.id)
-              const isMe = p.id === myPlayerId
-              const isSelectable = canNominate && !isMe && !alreadyNominatedThisPlayer && !activeNomination
-              const isSelected = selectedTarget === p.id
-              const rowStyle: React.CSSProperties = {
-                display: 'flex', alignItems: 'center', height: 40, padding: '0 12px',
-                borderRadius: 8, borderLeft: `3px solid ${isSelected ? '#c9a84c' : playerColor(p.id)}`,
-                background: isSelected ? 'rgba(201,168,76,.12)' : 'rgba(255,255,255,.025)',
-                width: '100%', textAlign: 'left',
-              }
-              const inner = (
-                <>
-                  <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: isSelected ? '#e2c97e' : '#e8d5b0', flex: 1 }}>
-                    {p.name}
-                    {isMe && <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: '#8878a8' }}> (you)</span>}
-                  </span>
-                  {alreadyNominatedThisPlayer && (
-                    <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: 'rgba(136,120,168,.45)' }}>nominated</span>
-                  )}
-                </>
-              )
-              return isSelectable ? (
-                <button key={p.id} className="touch-manipulation" style={rowStyle}
-                  onClick={() => setSelected(p.id === selectedTarget ? null : p.id)}>
-                  {inner}
-                </button>
-              ) : (
-                <div key={p.id} style={rowStyle}>{inner}</div>
-              )
-            })}
-          </div>
-        </div>
+        )}
 
-        {deadPlayers.length > 0 && !showSquare && (
-          <div>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 6 }}>
-              Dead ({deadPlayers.length})
-            </p>
-            <div className="flex flex-col gap-1.5">
-              {deadPlayers.map(p => {
-                const alreadyNominatedThisDead = Object.values(gameState.nominations).some(n => n.nominatedId === p.id)
-                const isMe = p.id === myPlayerId
-                // In BMR dead players can be nominated (Zombuul mechanic)
-                const isSelectableDead = gameState.script === 'badMoonRising' && canNominate && !isMe && !alreadyNominatedThisDead
-                const isSelected = selectedTarget === p.id
-                const rowStyle: React.CSSProperties = {
-                  display: 'flex', alignItems: 'center', height: 40, padding: '0 12px',
-                  borderRadius: 8,
-                  borderLeft: `3px solid ${isSelected ? '#c9a84c' : playerColor(p.id)}`,
-                  background: isSelected ? 'rgba(201,168,76,.12)' : 'rgba(255,255,255,.025)',
-                  opacity: isSelected ? 1 : isSelectableDead ? 0.75 : 0.5,
-                  width: '100%', textAlign: 'left',
-                }
-                const inner = (
-                  <>
-                    <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: isSelected ? '#e2c97e' : '#8878a8', flex: 1, textDecoration: 'line-through' }}>
-                      ✝ {p.name}{isMe && <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: '#8878a8', textDecoration: 'none' }}> (you)</span>}
-                    </span>
-                    {alreadyNominatedThisDead
-                      ? <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: 'rgba(136,120,168,.45)' }}>nominated</span>
-                      : !p.ghostVoteUsed && <span style={{ fontSize: 11, color: 'rgba(201,168,76,.6)' }}>👻</span>}
-                  </>
-                )
-                return isSelectableDead ? (
-                  <button key={p.id} className="touch-manipulation" style={rowStyle}
-                    onClick={() => setSelected(p.id === selectedTarget ? null : p.id)}>
-                    {inner}
-                  </button>
-                ) : (
-                  <div key={p.id} style={rowStyle}>{inner}</div>
-                )
-              })}
-            </div>
-          </div>
+        {/* Ghost vote reminders */}
+        {!myPlayer.alive && !myPlayer.ghostVoteUsed && !activeNomination && (
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(201,168,76,.7)', textAlign: 'center' }}>
+            👻 You are dead — you still have your ghost vote to use in a nomination
+          </p>
+        )}
+        {!myPlayer.alive && myPlayer.ghostVoteUsed && !activeNomination && (
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', textAlign: 'center' }}>
+            👻 Your ghost vote has already been used
+          </p>
+        )}
+        {!canNominate && myPlayer.alive && !amHost && !canSlayer && (
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8', textAlign: 'center' }}>
+            {alreadyNominated ? 'You have already nominated today.' : 'Waiting…'}
+          </p>
         )}
 
         {/* Moonchild day-revenge — executed Moonchild chooses a final target */}
@@ -413,123 +449,69 @@ export function DayScreen({ game }: { game: GameHook }) {
           </div>
         )}
 
-        {/* Leave link — inside scroll so it's always reachable */}
-        <div className="text-center pt-2">
-          <button
-            className="touch-manipulation py-1 px-4"
-            style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.35)' }}
-            onClick={() => setConfirmLeave(true)}
-          >
-            Leave Game
+        {/* Slayer shot button */}
+        {canSlayer && view === 'main' && (
+          <button className="btn-danger w-full py-3 rounded-[14px]" onClick={() => setView('slayer')}>
+            🏹 Slayer Shot
           </button>
-        </div>
-      </div>
-      </div>
+        )}
 
-      {/* Bottom action bar */}
-      {view === 'main' && (
-        <div className="fixed bottom-0 left-0 right-0 z-20 flex flex-col gap-2 px-[18px] py-[10px]"
-             style={{ background: 'rgba(12,11,16,.97)', borderTop: '1px solid rgba(255,255,255,.06)', paddingBottom: 'max(env(safe-area-inset-bottom), 10px)' }}>
-          {canSlayer && (
-            <button className="btn-danger w-full py-3 rounded-[14px]" onClick={() => setView('slayer')}>
-              🏹 Slayer Shot
-            </button>
-          )}
-          {canNominate && !activeNomination && (
-            selectedTarget ? (
-              <div className="flex gap-2">
-                <button className="btn-secondary py-3 px-5 flex-shrink-0 touch-manipulation" onClick={() => setSelected(null)}>Cancel</button>
-                <button
-                  className="flex-1 py-3 rounded-[14px] font-bold touch-manipulation"
-                  style={{ border: '1.5px solid rgba(201,168,76,.6)', color: '#e2c97e', fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, background: 'rgba(201,168,76,.1)' }}
-                  disabled={busy}
-                  onClick={handleNominate}
-                >
-                  {busy ? 'Nominating…' : `Nominate ${gameState.players[selectedTarget]?.name}`}
-                </button>
-              </div>
-            ) : (
-              <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 12, color: 'rgba(201,168,76,.45)', textAlign: 'center' }}>
-                Tap a player above to nominate
-              </p>
-            )
-          )}
-          {!myPlayer.alive && !myPlayer.ghostVoteUsed && !activeNomination && (
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(201,168,76,.7)', textAlign: 'center' }}>
-              👻 You are dead — you still have your ghost vote to use in a nomination
+        {/* Survived execution pending */}
+        {survivedPending && survivedName && (
+          <div className="w-full rounded-[14px] p-4 text-center" style={{ background: 'rgba(255,200,50,.1)', border: '1px solid rgba(255,200,50,.35)' }}>
+            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 15, color: '#f0dca0', fontWeight: 700 }}>
+              ⚖️ {survivedName} was put to the vote — but did not die.
             </p>
-          )}
-          {!myPlayer.alive && myPlayer.ghostVoteUsed && !activeNomination && (
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', textAlign: 'center' }}>
-              👻 Your ghost vote has already been used
-            </p>
-          )}
-          {survivedPending && survivedName && (
-            <div className="w-full rounded-[14px] p-4 text-center" style={{ background: 'rgba(255,200,50,.1)', border: '1px solid rgba(255,200,50,.35)' }}>
-              <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 15, color: '#f0dca0', fontWeight: 700 }}>
-                ⚖️ {survivedName} was put to the vote — but did not die.
+            {amHost && (
+              <button
+                className="btn-primary mt-4 w-full"
+                onClick={handleProceedToNight}
+                disabled={busy}
+              >
+                {busy ? 'Transitioning…' : '🌙 Continue to Night'}
+              </button>
+            )}
+            {!amHost && (
+              <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8', marginTop: 8 }}>
+                Waiting for host to continue…
               </p>
-              {amHost && (
-                <button
-                  className="btn-primary mt-4 w-full"
-                  onClick={handleProceedToNight}
-                  disabled={busy}
-                >
-                  {busy ? 'Transitioning…' : '🌙 Continue to Night'}
-                </button>
-              )}
-              {!amHost && (
-                <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8', marginTop: 8 }}>
-                  Waiting for host to continue…
-                </p>
-              )}
-            </div>
-          )}
-          {!survivedPending && amHost && !activeNomination && (
+            )}
+          </div>
+        )}
+
+        {/* Host end day button */}
+        {amHost && !activeNomination && !survivedPending && (
+          <div style={{ padding: '0 0 16px' }}>
             <button
-              className="w-full py-3 rounded-[14px] font-bold touch-manipulation"
-              style={{ border: '1.5px solid rgba(136,120,168,.2)', color: moonchildPending ? '#f87171' : 'rgba(136,120,168,.6)', fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, background: 'transparent', width: 'auto', opacity: moonchildPending ? 0.5 : 1 }}
               onClick={handleEndDay}
               disabled={busy || moonchildPending}
+              style={{
+                width: '100%', padding: '14px 0', borderRadius: 14,
+                border: '1.5px solid rgba(136,120,168,.25)',
+                color: moonchildPending ? '#f87171' : 'rgba(136,120,168,.7)',
+                fontFamily: '"Cinzel",Georgia,serif', fontSize: 13,
+                background: 'transparent', cursor: busy || moonchildPending ? 'not-allowed' : 'pointer',
+                opacity: moonchildPending ? 0.5 : 1,
+              }}
             >
-              {busy ? 'Processing…' : moonchildPending ? '☠ Moonchild is choosing…' : blockNom
-                ? `🔪 Execute ${gameState.players[blockNom.nominatedId]?.name} → Night`
+              {busy ? 'Processing…' : moonchildPending ? '☠ Moonchild is choosing…'
+                : blockNom ? `🔪 Execute ${gameState.players[blockNom.nominatedId]?.name} → Night`
                 : '🌙 End Day (no execution) → Night'}
             </button>
-          )}
-          {!canNominate && myPlayer.alive && !amHost && !canSlayer && (
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8', textAlign: 'center' }}>
-              {alreadyNominated ? 'You have already nominated today.' : 'Waiting…'}
-            </p>
-          )}
-        </div>
-      )}
-
-      {/* Leave confirmation modal */}
-      {confirmLeave && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center px-6" onClick={() => setConfirmLeave(false)}>
-          <div className="w-full max-w-xs rounded-[22px] p-6 flex flex-col gap-4 text-center"
-               style={{ background: '#16121e', border: '1px solid rgba(255,255,255,.08)' }}
-               onClick={e => e.stopPropagation()}>
-            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 15, color: '#e8d5b0' }}>
-              {amHost ? 'Close the room for everyone?' : 'Leave the game?'}
-            </p>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>
-              {amHost ? 'All players will be returned to the main menu.' : 'You can rejoin with the room code.'}
-            </p>
-            <div className="flex gap-2">
-              <button className="flex-1 py-3 rounded-[14px] touch-manipulation"
-                      style={{ border: '1px solid rgba(201,168,76,.4)', color: '#e2c97e', fontFamily: '"Cinzel", Georgia, serif', fontSize: 13 }}
-                      onClick={() => setConfirmLeave(false)}>Cancel</button>
-              <button className="flex-1 py-3 rounded-[14px] touch-manipulation"
-                      style={{ background: 'rgba(139,26,26,.4)', border: '1px solid rgba(239,68,68,.4)', color: '#f87171', fontFamily: '"Cinzel", Georgia, serif', fontSize: 13 }}
-                      onClick={() => amHost ? closeRoom() : leaveGame()}>
-                {amHost ? 'Close Room' : 'Leave'}
-              </button>
-            </div>
           </div>
-        </div>
-      )}
+        )}
+
+      </div>
+      </div>
+
+      <HudBar
+        myPlayer={myPlayer}
+        nightLog={myNightLog}
+        gameState={gameState}
+        amHost={amHost}
+        onLeave={leaveGame}
+        onCloseRoom={closeRoom}
+      />
     </div>
   )
 }
