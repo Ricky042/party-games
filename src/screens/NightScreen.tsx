@@ -16,12 +16,15 @@ export function NightScreen({ game }: { game: GameHook }) {
   const [dawnTimeLeft, setDawnTimeLeft] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [confirmLeave, setConfirmLeave] = useState(false)
+  const [fakeConfirmed, setFakeConfirmed] = useState(false)
   const resolvedRef  = useRef(false)
   const dawnFiredRef = useRef(false)
   const gameStateRef = useRef(gameState)
   const amHostRef    = useRef(amHost)
   useEffect(() => { gameStateRef.current = gameState })
   useEffect(() => { amHostRef.current    = amHost })
+  // Reset fake confirmation each time a new night begins
+  useEffect(() => { setFakeConfirmed(false) }, [gameState?.dayNumber])
 
   const nightTimerEndsAt = gameState?.nightTimerEndsAt ?? null
   const dawnTimerEndsAt  = gameState?.dawnTimerEndsAt  ?? null
@@ -259,14 +262,36 @@ export function NightScreen({ game }: { game: GameHook }) {
           </div>
           <div style={{ fontFamily: 'Georgia,serif', fontSize: 10, letterSpacing: 4, color: '#8878a8', marginTop: 6 }}>SECONDS</div>
         </div>
-      ) : showSleepScreen ? (
-        <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center px-[18px]">
-          <div className="text-6xl animate-pulse">💤</div>
-          <div>
-            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 'clamp(17px, 4.7vw, 20px)', color: '#e2c97e' }}>Sleep…</p>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8', marginTop: 6 }}>Close your eyes and wait quietly.</p>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.5)', marginTop: 4 }}>Ability results (if any) reveal at dawn.</p>
+      ) : showSleepScreen && !fakeConfirmed ? (
+        /* Decoy card — looks like an action prompt so others can't tell who has abilities */
+        <div className="flex-1 min-h-0 flex flex-col items-center justify-center px-[18px] gap-4">
+          <div className="w-full rounded-[16px] p-5 flex flex-col items-center gap-4"
+               style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)' }}>
+            <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>Night {nightNumber}</p>
+            <div style={{ fontSize: 'clamp(36px, 10vw, 44px)' }}>💤</div>
+            <div className="text-center">
+              <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 'clamp(17px, 4.7vw, 20px)', color: '#e2c97e' }}>
+                No action tonight
+              </p>
+              <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8', marginTop: 6 }}>
+                Keep your eyes closed and stay still.
+              </p>
+            </div>
+            <button
+              className="w-full py-3 rounded-[14px] touch-manipulation"
+              style={{ border: '1.5px solid rgba(201,168,76,.35)', color: 'rgba(201,168,76,.7)', fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, background: 'rgba(201,168,76,.06)' }}
+              onClick={() => setFakeConfirmed(true)}
+            >
+              😴 Understood
+            </button>
           </div>
+          <RolePanelButton myPlayer={myPlayer} nightLog={gameState.nightLog?.[myPlayerId] ?? []} />
+        </div>
+      ) : showSleepScreen && fakeConfirmed ? (
+        /* Quiet confirmation state */
+        <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center px-[18px]">
+          <div style={{ fontSize: 36, opacity: 0.5 }}>💤</div>
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.5)' }}>Stay still…</p>
           <RolePanelButton myPlayer={myPlayer} nightLog={gameState.nightLog?.[myPlayerId] ?? []} />
         </div>
       ) : null}

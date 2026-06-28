@@ -5,6 +5,7 @@ import { RoleListModal } from '../components/RoleListModal'
 import { GoldCTA, PLAYER_COLORS } from '../components/shared'
 import { BotcScript } from '../types/game'
 import { storeName, validateName } from '../utils/roomCode'
+import { getSetup } from '../data/setup'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -112,7 +113,7 @@ export function LobbyScreen({ game }: { game: GameHook }) {
         background: 'radial-gradient(ellipse 80% 100% at 50% 0%, rgba(139,26,26,.28), transparent 70%)',
       }} />
       <div className="starfield absolute inset-0 pointer-events-none animate-twinkle" />
-      {showRoles && <RoleListModal onClose={() => setShowRoles(false)} script={selectedScript} />}
+      {showRoles && <RoleListModal onClose={() => setShowRoles(false)} script={selectedScript} playerCount={count} />}
 
       <div className="flex-1 flex flex-col overflow-y-auto z-10">
         {/* Cinematic header */}
@@ -148,6 +149,11 @@ export function LobbyScreen({ game }: { game: GameHook }) {
           <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', opacity: 0.6, marginTop: 2 }}>
             Share to invite · {count} / {maxPlayers} joined
           </p>
+          {count >= 5 && count <= 15 && (() => { const s = getSetup(count); return (
+            <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(201,168,76,.55)', marginTop: 4 }}>
+              {s.townsfolk}T · {s.outsiders}O · {s.minions}M · 1D (base)
+            </p>
+          )})()}
         </div>
 
         {/* Script selector */}

@@ -5,6 +5,7 @@ import { votesNeeded } from '../data/setup'
 import { GameState, Nomination } from '../types/game'
 import { RolePanelButton } from '../components/RolePanel'
 import { RoleListModal } from '../components/RoleListModal'
+import { TownSquare } from '../components/TownSquare'
 import { PLAYER_COLORS, SignalTopBar } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
@@ -17,6 +18,7 @@ export function DayScreen({ game }: { game: GameHook }) {
   const [timeLeft, setTimeLeft]       = useState<number | null>(null)
   const [nomTimeLeft, setNomTimeLeft] = useState<number | null>(null)
   const [showRoles, setShowRoles]     = useState(false)
+  const [showSquare, setShowSquare]   = useState(false)
   const [confirmLeave, setConfirmLeave] = useState(false)
 
   const gameStateRef  = useRef(gameState)
@@ -143,7 +145,7 @@ export function DayScreen({ game }: { game: GameHook }) {
 
   return (
     <div className="h-dvh overflow-hidden flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)' }}>
-      {showRoles && <RoleListModal onClose={() => setShowRoles(false)} script={gameState.script} />}
+      {showRoles && <RoleListModal onClose={() => setShowRoles(false)} script={gameState.script} playerCount={players.length} />}
 
       <div className="flex-shrink-0 pt-3">
         <SignalTopBar game="BOTC" phase={`Day ${gameState.dayNumber}`} right={activeNomination ? 'Voting' : 'Discussion'} rightGold={!!activeNomination} />
@@ -165,9 +167,22 @@ export function DayScreen({ game }: { game: GameHook }) {
       <div className={`flex flex-col z-10 overflow-y-auto ${timeLeft !== null && !activeNomination ? 'flex-shrink-0 max-h-[60vh]' : 'flex-1 min-h-0'}`}>
       <div className="flex flex-col gap-4 px-[18px] py-3 pb-32 w-full">
         {/* Role buttons row */}
-        <div className="flex justify-between items-center">
-          <button onClick={() => setShowRoles(true)} className="px-3 py-1.5 rounded-full border border-night-border bg-night-card text-parchment/70 text-xs font-medium">🎭 All Roles</button>
-          <RolePanelButton myPlayer={myPlayer} nightLog={myNightLog} />
+        <div className="flex justify-between items-center gap-2">
+          <button onClick={() => setShowRoles(true)} className="px-3 py-1.5 rounded-full border border-night-border bg-night-card text-parchment/70 text-xs font-medium flex-shrink-0">🎭 All Roles</button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setShowSquare(s => !s)}
+              className="px-3 py-1.5 rounded-full border text-xs font-medium flex-shrink-0 touch-manipulation"
+              style={{
+                borderColor: showSquare ? 'rgba(201,168,76,.5)' : 'rgba(255,255,255,.1)',
+                background:  showSquare ? 'rgba(201,168,76,.1)' : 'rgba(255,255,255,.03)',
+                color:       showSquare ? '#c9a84c' : 'rgba(232,213,176,.5)',
+              }}
+            >
+              {showSquare ? '☰ List' : '⭕ Square'}
+            </button>
+            <RolePanelButton myPlayer={myPlayer} nightLog={myNightLog} />
+          </div>
         </div>
         {/* Death reveal banner */}
         {gameState.killedLastNightIds.length > 0 ? (
@@ -191,8 +206,19 @@ export function DayScreen({ game }: { game: GameHook }) {
         )}
 
 
+        {/* Town square OR player lists */}
+        {showSquare ? (
+          <TownSquare
+            players={gameState.players}
+            seatOrder={seatOrder}
+            onBlockId={blockNom?.nominatedId ?? null}
+            activeNomId={activeNomination?.nominatedId ?? null}
+            activeNominatorId={activeNomination?.nominatorId ?? null}
+          />
+        ) : null}
+
         {/* Alive players */}
-        <div>
+        <div style={{ display: showSquare ? 'none' : undefined }}>
           <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 7 }}>
             Alive ({alivePlayers.length})
           </p>
@@ -231,7 +257,7 @@ export function DayScreen({ game }: { game: GameHook }) {
           </div>
         </div>
 
-        {deadPlayers.length > 0 && (
+        {deadPlayers.length > 0 && !showSquare && (
           <div>
             <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 6 }}>
               Dead ({deadPlayers.length})

@@ -1,9 +1,11 @@
 import { ROLES, TOWNSFOLK, OUTSIDERS, MINIONS, DEMONS, BMR_TOWNSFOLK, BMR_OUTSIDERS, BMR_MINIONS, BMR_DEMONS } from '../data/roles'
+import { getSetup } from '../data/setup'
 import type { BotcScript, RoleId } from '../types/game'
 
 interface Props {
   onClose: () => void
   script?: BotcScript
+  playerCount?: number
 }
 
 const TB_SECTIONS: { label: string; ids: RoleId[]; color: string; bg: string }[] = [
@@ -20,9 +22,11 @@ const BMR_SECTIONS: { label: string; ids: RoleId[]; color: string; bg: string }[
   { label: 'Demons',    ids: BMR_DEMONS,    color: 'text-red-400',    bg: 'bg-red-900/30 border-red-500/40' },
 ]
 
-export function RoleListModal({ onClose, script }: Props) {
+export function RoleListModal({ onClose, script, playerCount }: Props) {
   const isBMR = script === 'badMoonRising'
   const sections = isBMR ? BMR_SECTIONS : TB_SECTIONS
+  const setup = playerCount && playerCount >= 5 && playerCount <= 15 ? getSetup(playerCount) : null
+
   return (
     <div
       className="fixed inset-0 z-50 bg-black/80 flex flex-col items-center"
@@ -38,6 +42,11 @@ export function RoleListModal({ onClose, script }: Props) {
           <div>
             <h2 className="text-gold font-gothic text-xl font-bold">Role Reference</h2>
             <p className="text-muted text-xs mt-0.5">{isBMR ? 'Bad Moon Rising' : 'Trouble Brewing'} · All roles</p>
+            {setup && (
+              <p className="text-xs mt-1.5" style={{ color: 'rgba(201,168,76,.65)', fontFamily: 'Georgia, serif' }}>
+                {playerCount} players · {setup.townsfolk}T · {setup.outsiders}O · {setup.minions}M · 1D (base)
+              </p>
+            )}
           </div>
           <button
             className="w-9 h-9 rounded-full bg-night-surface border border-night-border flex items-center justify-center text-muted/70 text-lg"
