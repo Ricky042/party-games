@@ -1,12 +1,15 @@
+import { useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { ROLES } from '../data/roles'
-import { clearRoom } from '../utils/roomCode'
 import { GoldCTA, PLAYER_COLORS, SignalTopBar } from '../components/shared'
+import { resetToLobby } from '../utils/gameLogic'
+import { GameState } from '../types/game'
 
 type GameHook = ReturnType<typeof useGame>
 
 export function WinScreen({ game }: { game: GameHook }) {
-  const { gameState } = game
+  const { gameState, amHost, updateGame, leaveGame, closeRoom } = game
+  const [busy, setBusy] = useState(false)
 
   if (!gameState) return null
 
@@ -27,9 +30,15 @@ export function WinScreen({ game }: { game: GameHook }) {
     return PLAYER_COLORS[(idx >= 0 ? idx : 0) % PLAYER_COLORS.length]
   }
 
-  function handlePlayAgain() {
-    clearRoom()
-    window.location.reload()
+  async function handlePlayAgain() {
+    if (!gameState || !amHost || busy) return
+    setBusy(true)
+    try { await updateGame(resetToLobby(gameState) as Partial<GameState>) }
+    finally { setBusy(false) }
+  }
+
+  async function handleLeave() {
+    await (amHost ? closeRoom() : leaveGame())
   }
 
   return (
@@ -113,11 +122,11 @@ export function WinScreen({ game }: { game: GameHook }) {
 
       {/* Bottom CTAs */}
       <div className="flex-shrink-0 z-10 px-[18px] pt-3 pb-4 flex flex-col gap-3">
-        <GoldCTA label="Play Again" onClick={handlePlayAgain} />
+        {amHost && <GoldCTA label={busy ? 'Resetting…' : '🔁 Play Again'} onClick={handlePlayAgain} disabled={busy} />}
         <button className="text-center py-2 touch-manipulation"
                 style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.45)' }}
-                onClick={handlePlayAgain}>
-          Return to Hub
+                onClick={handleLeave}>
+          {amHost ? 'Close Room' : 'Leave Game'}
         </button>
       </div>
     </div>

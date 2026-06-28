@@ -10,13 +10,14 @@ import { PLAYER_COLORS, SignalTopBar } from '../components/shared'
 type GameHook = ReturnType<typeof useGame>
 
 export function DayScreen({ game }: { game: GameHook }) {
-  const { gameState, myPlayer, myPlayerId, amHost, updateGame } = game
+  const { gameState, myPlayer, myPlayerId, amHost, updateGame, leaveGame, closeRoom } = game
   const [view, setView]               = useState<'main' | 'slayer'>('main')
   const [selectedTarget, setSelected] = useState<string | null>(null)
   const [busy, setBusy]               = useState(false)
   const [timeLeft, setTimeLeft]       = useState<number | null>(null)
   const [nomTimeLeft, setNomTimeLeft] = useState<number | null>(null)
   const [showRoles, setShowRoles]     = useState(false)
+  const [confirmLeave, setConfirmLeave] = useState(false)
 
   const gameStateRef  = useRef(gameState)
   const updateGameRef = useRef(updateGame)
@@ -467,6 +468,42 @@ export function DayScreen({ game }: { game: GameHook }) {
         </div>
       )}
 
+      {/* Leave button */}
+      <div className="flex-shrink-0 pb-2 text-center">
+        <button
+          className="touch-manipulation py-1 px-4"
+          style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.35)' }}
+          onClick={() => setConfirmLeave(true)}
+        >
+          Leave Game
+        </button>
+      </div>
+
+      {/* Leave confirmation modal */}
+      {confirmLeave && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center px-6" onClick={() => setConfirmLeave(false)}>
+          <div className="w-full max-w-xs rounded-[22px] p-6 flex flex-col gap-4 text-center"
+               style={{ background: '#16121e', border: '1px solid rgba(255,255,255,.08)' }}
+               onClick={e => e.stopPropagation()}>
+            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 15, color: '#e8d5b0' }}>
+              {amHost ? 'Close the room for everyone?' : 'Leave the game?'}
+            </p>
+            <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>
+              {amHost ? 'All players will be returned to the main menu.' : 'You can rejoin with the room code.'}
+            </p>
+            <div className="flex gap-2">
+              <button className="flex-1 py-3 rounded-[14px] touch-manipulation"
+                      style={{ border: '1px solid rgba(201,168,76,.4)', color: '#e2c97e', fontFamily: '"Cinzel", Georgia, serif', fontSize: 13 }}
+                      onClick={() => setConfirmLeave(false)}>Cancel</button>
+              <button className="flex-1 py-3 rounded-[14px] touch-manipulation"
+                      style={{ background: 'rgba(139,26,26,.4)', border: '1px solid rgba(239,68,68,.4)', color: '#f87171', fontFamily: '"Cinzel", Georgia, serif', fontSize: 13 }}
+                      onClick={() => amHost ? closeRoom() : leaveGame()}>
+                {amHost ? 'Close Room' : 'Leave'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

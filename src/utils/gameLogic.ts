@@ -1646,3 +1646,35 @@ export function proceedToNight(gs: GameState): Partial<GameState> {
   const nightUpdates = startNight(gs)
   return { ...nightUpdates, survivedExecutionId: null, survivedExecutionPending: false }
 }
+
+// Resets a finished game back to lobby phase, keeping the same players and seat order.
+// Called by the host on the WinScreen to start a fresh game with the same group.
+export function resetToLobby(gs: GameState): Partial<GameState> {
+  const players: Record<string, Player> = {}
+  for (const [id, p] of Object.entries(gs.players)) {
+    players[id] = {
+      id: p.id, name: p.name, isHost: p.isHost, connected: p.connected ?? true,
+      seatIndex: p.seatIndex,
+      role: 'washerwoman', displayRole: 'washerwoman',
+      alive: true, ghostVoteUsed: false, poisoned: false, protected: false,
+      roleRevealed: false, hasActedThisNight: false, butlerMasterId: null,
+    }
+  }
+  return {
+    phase: 'lobby', players, dayNumber: 0, nightStep: 0,
+    nightActors: [], nightInfoMap: {}, nominations: {}, nightLog: {} as Record<string, NightLogEntry[]>,
+    impOwnerId: null, executedTodayId: null, executedTodayRole: null,
+    winner: null, winReason: null, killedLastNightIds: [],
+    goonDrunkedId: null, sailorDrunkId: null,
+    innkeeperProtectedIds: [], innkeeperDrunkId: null, exorcistLastTargetId: null,
+    minstrelDrunkActive: false, courtierUsed: false, courtierDrunkRole: null, courtierNightsLeft: 0,
+    professorUsed: false, foolUsed: false,
+    cannibalRoleId: null, cannibalPoisoned: false, cannibalOnceUsed: false,
+    grandmotherGrandchildId: null, pukkaVictimId: null, poSkippedLastNight: false,
+    zombuulFakeDead: false, shabalothLastTargetIds: [], outsiderKilledLastNight: false,
+    devilsAdvocateProtectedId: null, assassinUsed: false,
+    mastermindActive: false, scarletWomanActivatedId: null,
+    moonchildRevengePending: false, survivedExecutionId: null, survivedExecutionPending: false,
+    dayTimerEndsAt: null, dayTimerPausedMs: null,
+  }
+}
