@@ -133,17 +133,17 @@ export function NightScreen({ game }: { game: GameHook }) {
     const myFinalInfo  = nightInfoMap[myPlayerId]
 
     return (
-      <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <div className="h-dvh overflow-hidden flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)' }}>
         <div className="pt-3">
           <SignalTopBar game="BOTC" phase={`Night ${nightNumber}`} right="Dawn" rightGold={false} />
         </div>
 
-        <div className="flex-1 flex flex-col z-10 w-full overflow-y-auto">
+        <div className="flex-1 min-h-0 flex flex-col z-10 w-full overflow-y-auto">
         <div className="my-auto flex flex-col items-center gap-5 px-[18px] py-5 w-full">
           {/* Dawn header */}
           <div className="text-center">
-            <div style={{ fontSize: 44 }}>🌅</div>
-            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 22, color: '#f0dca0', letterSpacing: 2, marginTop: 4 }}>
+            <div style={{ fontSize: 'clamp(35px, 10.2vw, 44px)' }}>🌅</div>
+            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 'clamp(18px, 5.1vw, 22px)', color: '#f0dca0', letterSpacing: 2, marginTop: 4 }}>
               Dawn is Breaking…
             </p>
           </div>
@@ -214,7 +214,7 @@ export function NightScreen({ game }: { game: GameHook }) {
               <div className="text-center">
                 <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: 'rgba(136,120,168,.6)', textTransform: 'uppercase' }}>Results clear in</p>
                 <p className={`tabular-nums mt-1 animate-timer-pulse ${dawnTimeLeft <= 3 ? 'text-amber-400' : ''}`}
-                   style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 48, color: dawnTimeLeft <= 3 ? undefined : '#e2c97e' }}>
+                   style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 'clamp(38px, 11.2vw, 48px)', color: dawnTimeLeft <= 3 ? undefined : '#e2c97e' }}>
                   {dawnTimeLeft}s
                 </p>
               </div>
@@ -246,7 +246,7 @@ export function NightScreen({ game }: { game: GameHook }) {
   const showSleepScreen = !myEvilInfo && !hasMyChoice && !showPassiveInfo
 
   return (
-    <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+    <div className="h-dvh overflow-hidden flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)' }}>
       <div className="pt-3">
         <SignalTopBar game="BOTC" phase={`Night ${nightNumber}`} right={hasMyChoice && !hasSubmitted ? 'Your action' : 'Waiting'} rightGold={hasMyChoice && !hasSubmitted} />
       </div>
@@ -254,7 +254,7 @@ export function NightScreen({ game }: { game: GameHook }) {
       {/* Hero: timer centered OR sleep centered */}
       {timeLeft !== null ? (
         <div className="flex-1 flex flex-col items-center justify-center">
-          <div className={timeLeft <= 5 ? 'animate-timer-pulse' : ''} style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 96, color: timeLeft <= 5 ? '#ef4444' : '#f0dca0', lineHeight: 1 }}>
+          <div className={timeLeft <= 5 ? 'animate-timer-pulse' : ''} style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 'clamp(76px, 22.3vw, 96px)', color: timeLeft <= 5 ? '#ef4444' : '#f0dca0', lineHeight: 1 }}>
             {timeLeft}
           </div>
           <div style={{ fontFamily: 'Georgia,serif', fontSize: 10, letterSpacing: 4, color: '#8878a8', marginTop: 6 }}>SECONDS</div>
@@ -263,7 +263,7 @@ export function NightScreen({ game }: { game: GameHook }) {
         <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center px-[18px]">
           <div className="text-6xl animate-pulse">💤</div>
           <div>
-            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 20, color: '#e2c97e' }}>Sleep…</p>
+            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 'clamp(17px, 4.7vw, 20px)', color: '#e2c97e' }}>Sleep…</p>
             <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8', marginTop: 6 }}>Close your eyes and wait quietly.</p>
             <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.5)', marginTop: 4 }}>Ability results (if any) reveal at dawn.</p>
           </div>
@@ -273,10 +273,10 @@ export function NightScreen({ game }: { game: GameHook }) {
 
       {/* Night actions — flex:1 when no timer, capped scroll when timer shown */}
       {!showSleepScreen && (
-        <div className={`flex flex-col items-center gap-5 px-[18px] w-full z-10 overflow-y-auto ${timeLeft !== null ? 'flex-shrink-0 max-h-[55vh]' : 'flex-1 pt-4'} pb-28`}>
+        <div className={`flex flex-col items-center gap-5 px-[18px] w-full z-10 overflow-y-auto ${timeLeft !== null ? 'flex-shrink-0 max-h-[55vh]' : 'flex-1 min-h-0 pt-4'} pb-6`}>
           {timeLeft === null && (
             <div className="text-center">
-              <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 28, letterSpacing: 3, color: '#f0dca0' }}>
+              <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 'clamp(22px, 6.5vw, 28px)', letterSpacing: 3, color: '#f0dca0' }}>
                 NIGHT {nightNumber}
               </p>
               <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.5)', marginTop: 4 }}>
@@ -337,7 +337,7 @@ export function NightScreen({ game }: { game: GameHook }) {
         </div>
       )}
       {/* Leave button */}
-      <div className="flex-shrink-0 pb-2 text-center">
+      <div className="flex-shrink-0 text-center" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 8px)' }}>
         <button
           className="touch-manipulation py-1 px-4"
           style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.35)' }}

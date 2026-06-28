@@ -153,7 +153,7 @@ export function DayScreen({ game }: { game: GameHook }) {
       {timeLeft !== null && !activeNomination && (
         <div className="flex-1 flex flex-col items-center justify-center">
           <p className="animate-timer-pulse tabular-nums"
-             style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 80, letterSpacing: 2, color: timeLeft <= 60 ? '#ef4444' : '#f0dca0', lineHeight: 1 }}>
+             style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 'clamp(56px, 18.6vw, 80px)', letterSpacing: 2, color: timeLeft <= 60 ? '#ef4444' : '#f0dca0', lineHeight: 1 }}>
             {formatTime(timeLeft)}
           </p>
           <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 4, color: '#8878a8', marginTop: 6, textTransform: 'uppercase' }}>

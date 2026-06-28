@@ -60,11 +60,11 @@ export function WinScreen({ game }: { game: GameHook }) {
 
       {/* Hero */}
       <div className="flex-1 flex flex-col items-center justify-center z-10 gap-[4px] min-h-[180px] px-5">
-        <p style={{ fontFamily: '"Cinzel Decorative", Georgia, serif', fontWeight: 700, fontSize: 64,
+        <p style={{ fontFamily: '"Cinzel Decorative", Georgia, serif', fontWeight: 700, fontSize: 'clamp(48px, 14.9vw, 64px)',
                     color: isGoodWin ? '#3b82f6' : '#ef4444', lineHeight: 1, letterSpacing: 2 }}>
           {winTeamLabel}
         </p>
-        <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 28,
+        <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 'clamp(22px, 6.5vw, 28px)',
                     letterSpacing: 6, color: isGoodWin ? 'rgba(59,130,246,.6)' : 'rgba(239,68,68,.6)' }}>
           WINS
         </p>

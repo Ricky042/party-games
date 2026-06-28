@@ -71,7 +71,7 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
 
   return (
     <div
-      className="min-h-dvh flex flex-col items-center relative overflow-hidden bg-[#0c0b10]"
+      className="h-dvh overflow-hidden flex flex-col items-center bg-[#0c0b10]"
       style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
       <div className="w-full pt-3 z-10">
@@ -94,7 +94,7 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
         </div>
       )}
 
-      <div className="z-10 flex-1 flex flex-col items-center justify-center w-full">
+      <div className="z-10 flex-1 min-h-0 flex flex-col items-center justify-center w-full overflow-y-auto">
       <p className="mb-3" style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>
         Your Role
       </p>
@@ -130,7 +130,7 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
           <div
             className="relative w-full flex flex-col items-center justify-center gap-3 p-5 text-center"
             style={{
-              minHeight: 380,
+              minHeight: 'clamp(300px, 52dvh, 380px)',
               backfaceVisibility: 'hidden',
               transform: 'rotateY(180deg)',
               borderRadius: 16,
@@ -151,17 +151,17 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
 
             {/* Token circle */}
             <div className="flex items-center justify-center" style={{
-              width: 96, height: 96, borderRadius: '50%',
+              width: 'clamp(76px, 22vw, 96px)', height: 'clamp(76px, 22vw, 96px)', borderRadius: '50%',
               background: 'radial-gradient(#2a0a0a, #140404)',
               border: `2px solid ${tokenBorderColor}`,
               boxShadow: tokenGlow,
-              fontSize: 46,
+              fontSize: 'clamp(36px, 10.7vw, 46px)',
             }}>
               {roleEmoji}
             </div>
 
             <div>
-              <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 30, letterSpacing: 2, color: '#f0dca0' }}>
+              <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 'clamp(22px, 7vw, 30px)', letterSpacing: 2, color: '#f0dca0' }}>
                 {role.name}
               </p>
               <div className="mx-auto mt-2" style={{ width: 60, height: 1, background: 'rgba(201,168,76,.35)' }} />
@@ -184,7 +184,7 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
       </div>
 
       {/* Actions */}
-      <div className="z-10 w-full px-[18px] pt-3 pb-4 flex flex-col gap-3 flex-shrink-0">
+      <div className="z-10 w-full px-[18px] pt-3 flex-shrink-0 flex flex-col gap-3" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 16px)' }}>
         {revealed && !confirmed && (
           <GoldCTA label="I know my role" onClick={confirmRole} />
         )}

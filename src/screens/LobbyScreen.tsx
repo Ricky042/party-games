@@ -122,7 +122,7 @@ export function LobbyScreen({ game }: { game: GameHook }) {
           </p>
           <h1
             className="text-gold-gradient mt-1"
-            style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 22, letterSpacing: 3, lineHeight: 1.1 }}
+            style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 'clamp(18px, 5.1vw, 22px)', letterSpacing: 3, lineHeight: 1.1 }}
           >
             BLOOD ON THE CLOCKTOWER
           </h1>
@@ -141,7 +141,7 @@ export function LobbyScreen({ game }: { game: GameHook }) {
           </p>
           <div
             className="text-gold-gradient mt-1"
-            style={{ fontFamily: '"Courier New", Courier, monospace', fontWeight: 700, fontSize: 42, letterSpacing: 10 }}
+            style={{ fontFamily: '"Courier New", Courier, monospace', fontWeight: 700, fontSize: 'clamp(30px, 9.8vw, 42px)', letterSpacing: 'clamp(6px, 2.3vw, 10px)' }}
           >
             {roomCode}
           </div>
