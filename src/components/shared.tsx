@@ -213,13 +213,23 @@ const SHEET_CONTAINER_STYLE: React.CSSProperties = {
   paddingBottom: 'env(safe-area-inset-bottom)',
 }
 
-function SheetPill() {
+function SheetDragHandle() {
   return (
-    <div style={{ width: 134, height: 5, background: 'rgba(221,208,188,.35)', borderRadius: 3, margin: '10px auto 0', flexShrink: 0 }} />
+    <div style={{ flexShrink: 0, padding: '10px 0 0', display: 'flex', justifyContent: 'center' }}>
+      <div style={{ width: 36, height: 4, background: 'rgba(255,255,255,.18)', borderRadius: 2 }} />
+    </div>
   )
 }
 
-function SheetBackdrop({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+function SheetSafeAreaBottom() {
+  return (
+    <div style={{ height: 34, flexShrink: 0, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+      <div style={{ width: 134, height: 5, background: 'rgba(221,208,188,.35)', borderRadius: 3 }} />
+    </div>
+  )
+}
+
+function SheetBackdrop({ onClose, title, children }: { onClose: () => void; title: string; children: React.ReactNode }) {
   return createPortal(
     <div
       className="fixed inset-0 bg-black/60"
@@ -227,7 +237,19 @@ function SheetBackdrop({ onClose, children }: { onClose: () => void; children: R
       onClick={onClose}
     >
       <div style={SHEET_CONTAINER_STYLE} onClick={e => e.stopPropagation()}>
+        <SheetDragHandle />
+        <div style={{ display: 'flex', alignItems: 'center', padding: '12px 20px 0', flexShrink: 0 }}>
+          <span style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 14,
+            letterSpacing: 2, color: '#c9a84c', flex: 1 }}>{title}</span>
+          <button onClick={onClose} style={{
+            width: 32, height: 32, borderRadius: '50%',
+            background: 'rgba(255,255,255,.06)', border: '1px solid rgba(255,255,255,.1)',
+            color: '#7a6d9a', fontSize: 14, cursor: 'pointer', display: 'flex',
+            alignItems: 'center', justifyContent: 'center',
+          }}>✕</button>
+        </div>
         {children}
+        <SheetSafeAreaBottom />
       </div>
     </div>,
     document.body
@@ -244,51 +266,45 @@ function MyRoleSheet({ myPlayer, nightLog, onClose }: { myPlayer: Player; nightL
   const alignLabel = roleDef.alignment === 'good' ? 'Good' : 'Evil'
 
   return (
-    <SheetBackdrop onClose={onClose}>
-      <SheetPill />
-      <div style={{ overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-        <p style={{ fontFamily: '"Cinzel",Georgia,serif', fontSize: 13, color: '#c9a84c', letterSpacing: 2, textAlign: 'center', marginTop: 14, marginBottom: 0, paddingBottom: 0 }}>
-          My Role
-        </p>
-        <div style={{ overflowY: 'auto', flex: 1, padding: '12px 20px 20px' }}>
-          <div style={{ textAlign: 'center', marginBottom: 16 }}>
-            <div style={{ fontSize: 40 }}>{roleEmoji}</div>
-            <div style={{ fontFamily: '"Cinzel",Georgia,serif', fontSize: 28, fontWeight: 700, color: isEvil ? '#f87171' : '#e2c97e', marginTop: 6 }}>
-              {roleDef.name}
-            </div>
-            <div style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: isEvil ? 'rgba(248,113,113,.6)' : 'rgba(201,168,76,.6)', letterSpacing: 2, marginTop: 4 }}>
-              {typeLabel} · {alignLabel}
-            </div>
-            <p style={{ fontFamily: 'Spectral, Georgia, serif', fontStyle: 'italic', fontSize: 14, color: '#c8b8f0', marginTop: 12, lineHeight: 1.55 }}>
-              {roleDef.ability}
+    <SheetBackdrop onClose={onClose} title="MY ROLE">
+      <div style={{ overflowY: 'auto', flex: 1, padding: '12px 20px 20px' }}>
+        <div style={{ textAlign: 'center', marginBottom: 16 }}>
+          <div style={{ fontSize: 40 }}>{roleEmoji}</div>
+          <div style={{ fontFamily: '"Cinzel",Georgia,serif', fontSize: 28, fontWeight: 700, color: isEvil ? '#f87171' : '#e2c97e', marginTop: 6 }}>
+            {roleDef.name}
+          </div>
+          <div style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: isEvil ? 'rgba(248,113,113,.6)' : 'rgba(201,168,76,.6)', letterSpacing: 2, marginTop: 4 }}>
+            {typeLabel} · {alignLabel}
+          </div>
+          <p style={{ fontFamily: 'Spectral, Georgia, serif', fontStyle: 'italic', fontSize: 14, color: '#c8b8f0', marginTop: 12, lineHeight: 1.55 }}>
+            {roleDef.ability}
+          </p>
+        </div>
+
+        {!myPlayer.alive && (
+          <div style={{ background: 'rgba(255,255,255,.03)', border: '1px solid rgba(255,255,255,.07)', borderRadius: 12, padding: '10px 14px', marginBottom: 12, textAlign: 'center' }}>
+            <p style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#8878a8' }}>
+              ✝ You are dead
+              {!myPlayer.ghostVoteUsed ? ' — ghost vote available 👻' : ' — ghost vote used'}
             </p>
           </div>
+        )}
 
-          {!myPlayer.alive && (
-            <div style={{ background: 'rgba(255,255,255,.03)', border: '1px solid rgba(255,255,255,.07)', borderRadius: 12, padding: '10px 14px', marginBottom: 12, textAlign: 'center' }}>
-              <p style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#8878a8' }}>
-                ✝ You are dead
-                {!myPlayer.ghostVoteUsed ? ' — ghost vote available 👻' : ' — ghost vote used'}
-              </p>
+        {nightLog.length > 0 && (
+          <div>
+            <p style={{ fontFamily: '"Cinzel",Georgia,serif', fontSize: 10, letterSpacing: 2, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>
+              Night History
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {nightLog.map((entry, i) => (
+                <div key={i} style={{ borderLeft: '3px solid rgba(201,168,76,.35)', paddingLeft: 10 }}>
+                  <p style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: 'rgba(136,120,168,.7)', marginBottom: 2 }}>Night {entry.night}</p>
+                  <p style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#c8b8f0' }}>{entry.summary}</p>
+                </div>
+              ))}
             </div>
-          )}
-
-          {nightLog.length > 0 && (
-            <div>
-              <p style={{ fontFamily: '"Cinzel",Georgia,serif', fontSize: 10, letterSpacing: 2, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>
-                Night History
-              </p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {nightLog.map((entry, i) => (
-                  <div key={i} style={{ borderLeft: '3px solid rgba(201,168,76,.35)', paddingLeft: 10 }}>
-                    <p style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: 'rgba(136,120,168,.7)', marginBottom: 2 }}>Night {entry.night}</p>
-                    <p style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#c8b8f0' }}>{entry.summary}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </SheetBackdrop>
   )
@@ -297,35 +313,42 @@ function MyRoleSheet({ myPlayer, nightLog, onClose }: { myPlayer: Player; nightL
 // ── AllRolesSheet ─────────────────────────────────────────────────────────────
 
 const TB_SHORT_ABILITIES: Record<string, string> = {
-  washerwoman:  'You start knowing that 1 of 2 players is a particular Townsfolk.',
-  librarian:    'You start knowing that 1 of 2 players is a particular Outsider. (Or 0 Outsiders are in play.)',
-  investigator: 'You start knowing that 1 of 2 players is a particular Minion.',
-  chef:         'You start knowing how many pairs of neighbouring evil players there are.',
-  empath:       'Each night, you learn how many of your 2 alive neighbours are evil.',
-  fortuneTeller:'Each night, choose 2 players: you learn if either is a Demon. There is a good player that registers as a Demon to you.',
-  undertaker:   'Each night*, you learn which character died by execution today.',
-  monk:         'Each night*, choose a player (not yourself): they are safe from the Demon tonight.',
-  ravenkeeper:  'If you die at night, you are woken to choose a player: you learn their character.',
-  virgin:       'The 1st time you are nominated, if the nominator is a Townsfolk, they are immediately executed.',
-  slayer:       'Once per game, during the day, publicly choose a player: if they are the Demon, they die.',
-  soldier:      'You are safe from the Demon.',
-  mayor:        'If only 3 players live & no execution occurs, your team wins. If you die at night, another player might die instead.',
-  butler:       'Each night, choose a player (not yourself): tomorrow, you may only vote if they are voting too.',
-  drunk:        'You do not know you are the Drunk. You think you are a Townsfolk character, but your abilities malfunction.',
-  recluse:      'You might register as evil & as a Minion or Demon, even if dead.',
-  saint:        'If you die by execution, your team loses.',
-  poisoner:     'Each night, choose a player: they are poisoned tonight and tomorrow day.',
-  spy:          'Each night, you see the Grimoire. You might register as good & as a Townsfolk or Outsider, even if dead.',
-  scarletWoman: 'If there are 5 or more players alive & the Demon dies, you become the Demon.',
-  baron:        'There are extra Outsiders in play. [+2 Outsiders]',
-  imp:          'Each night*, choose a player: they die. If you kill yourself this way, a Minion becomes the Imp.',
+  washerwoman:  'one of two shown is a Townsfolk',
+  librarian:    'one of two shown is an Outsider',
+  investigator: 'one of two shown is a Minion',
+  chef:         'adjacent evil pairs',
+  empath:       'evil neighbour count nightly',
+  fortuneTeller:'2 players — is either the Demon?',
+  undertaker:   'executed player\'s role each night',
+  monk:         'protects one from Demon nightly',
+  ravenkeeper:  'if killed: learn one player\'s role',
+  virgin:       'Townsfolk nominator dies',
+  slayer:       'once: shoot the Demon in daylight',
+  soldier:      'immune to Demon kill',
+  mayor:        '3 alive + no execution → good wins',
+  butler:       'can only vote if Master does first',
+  drunk:        'thinks they\'re a Townsfolk but aren\'t',
+  recluse:      'may register as evil',
+  saint:        'if executed, good loses',
+  poisoner:     'corrupts one player\'s info nightly',
+  spy:          'sees Grimoire; may register as good',
+  scarletWoman: 'becomes Imp if Imp dies (5+ alive)',
+  baron:        '+2 Outsiders in setup',
+  imp:          'kills nightly · can self-clone to Minion',
+}
+
+const TEAM_ACCENT: Record<string, string> = {
+  Townsfolk: '#3b82f6',
+  Outsiders: '#a78bfa',
+  Minions:   'rgba(239,68,68,.7)',
+  Demon:     '#dc2626',
 }
 
 const TB_GROUPS = [
   { label: 'Townsfolk', ids: ['washerwoman','librarian','investigator','chef','empath','fortuneTeller','undertaker','monk','ravenkeeper','virgin','slayer','soldier','mayor'], tint: 'rgba(59,130,246,.08)', border: 'rgba(59,130,246,.2)' },
-  { label: 'Outsiders',  ids: ['butler','drunk','recluse','saint'], tint: 'rgba(20,184,166,.08)', border: 'rgba(20,184,166,.2)' },
-  { label: 'Minions',    ids: ['poisoner','spy','scarletWoman','baron'], tint: 'rgba(249,115,22,.08)', border: 'rgba(249,115,22,.2)' },
-  { label: 'Demon',      ids: ['imp'], tint: 'rgba(239,68,68,.08)', border: 'rgba(239,68,68,.2)' },
+  { label: 'Outsiders',  ids: ['butler','drunk','recluse','saint'], tint: 'rgba(167,139,250,.08)', border: 'rgba(167,139,250,.2)' },
+  { label: 'Minions',    ids: ['poisoner','spy','scarletWoman','baron'], tint: 'rgba(239,68,68,.08)', border: 'rgba(239,68,68,.2)' },
+  { label: 'Demon',      ids: ['imp'], tint: 'rgba(220,38,38,.08)', border: 'rgba(220,38,38,.2)' },
 ]
 
 function AllRolesSheet({ onClose }: { onClose: () => void }) {
@@ -347,58 +370,58 @@ function AllRolesSheet({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <SheetBackdrop onClose={onClose}>
-      <SheetPill />
-      <div style={{ display: 'flex', alignItems: 'center', padding: '10px 18px 6px', flexShrink: 0 }}>
-        <p style={{ fontFamily: '"Cinzel",Georgia,serif', fontSize: 13, color: '#c9a84c', letterSpacing: 2, flex: 1 }}>All Roles</p>
+    <SheetBackdrop onClose={onClose} title="ALL ROLES">
+      <div style={{ display: 'flex', alignItems: 'center', padding: '8px 20px 4px', flexShrink: 0 }}>
         <button
           onClick={clearAll}
-          style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(136,120,168,.6)', background: 'none', border: 'none', cursor: 'pointer' }}
+          style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(136,120,168,.6)', background: 'none', border: 'none', cursor: 'pointer', marginLeft: 'auto' }}
         >
           Clear All
         </button>
       </div>
       <div style={{ overflowY: 'auto', flex: 1, padding: '0 14px 16px' }}>
-        {TB_GROUPS.map(group => (
-          <div key={group.label} style={{ marginBottom: 14 }}>
-            <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 6 }}>
-              {group.label}
-            </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              {group.ids.map(id => {
-                const elim = isElim(id)
-                const roleDef = ROLES[id as keyof typeof ROLES]
-                if (!roleDef) return null
-                const shortAbility = TB_SHORT_ABILITIES[id] ?? roleDef.ability
-                return (
-                  <button
-                    key={id}
-                    onClick={() => toggleElim(id)}
-                    style={{
-                      display: 'flex', flexDirection: 'column', gap: 2, padding: '8px 12px',
-                      borderRadius: 10,
-                      background: elim ? 'rgba(255,255,255,.02)' : group.tint,
-                      border: `1px solid ${elim ? 'rgba(255,255,255,.05)' : group.border}`,
-                      textAlign: 'left', cursor: 'pointer',
-                      opacity: elim ? 0.3 : 1,
-                      position: 'relative',
-                    }}
-                  >
-                    {elim && (
-                      <span style={{ position: 'absolute', top: 6, right: 8, fontSize: 11, color: '#8878a8' }}>×</span>
-                    )}
-                    <span style={{ fontFamily: '"Cinzel",Georgia,serif', fontSize: 13, color: '#e8d5b0', textDecoration: elim ? 'line-through' : 'none' }}>
-                      {roleDef.name}
-                    </span>
-                    <span style={{ fontFamily: 'Spectral, Georgia, serif', fontStyle: 'italic', fontSize: 11, color: '#8878a8', lineHeight: 1.4 }}>
-                      {shortAbility}
-                    </span>
-                  </button>
-                )
-              })}
+        {TB_GROUPS.map(group => {
+          const teamAccent = TEAM_ACCENT[group.label] ?? '#8878a8'
+          return (
+            <div key={group.label} style={{ marginBottom: 14 }}>
+              <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 6 }}>
+                {group.label}
+              </p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                {group.ids.map(id => {
+                  const elim = isElim(id)
+                  const roleDef = ROLES[id as keyof typeof ROLES]
+                  if (!roleDef) return null
+                  const shortAbility = TB_SHORT_ABILITIES[id] ?? roleDef.ability
+                  return (
+                    <button
+                      key={id}
+                      onClick={() => toggleElim(id)}
+                      style={elim ? {
+                        display: 'flex', alignItems: 'center', height: 36, padding: '0 12px 0 10px', borderRadius: 9,
+                        background: 'rgba(255,255,255,.02)', opacity: 0.35, borderLeft: 'none',
+                        border: '1px solid rgba(255,255,255,.05)', textAlign: 'left', cursor: 'pointer',
+                      } : {
+                        display: 'flex', alignItems: 'center', height: 36, padding: '0 12px 0 10px', borderRadius: 9,
+                        background: group.tint, borderLeft: `3px solid ${teamAccent}`,
+                        border: `1px solid ${group.border}`, textAlign: 'left', cursor: 'pointer',
+                      }}
+                    >
+                      <span style={{ fontFamily: '"Cinzel",Georgia,serif', fontSize: 12, color: elim ? '#8878a8' : '#e8d5b0',
+                        textDecoration: elim ? 'line-through' : 'none', flexShrink: 0, marginRight: 8 }}>
+                        {roleDef.name}
+                      </span>
+                      <span style={{ fontFamily: 'Georgia,serif', fontStyle: 'italic', fontSize: 10, color: '#8878a8',
+                        lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
+                        {shortAbility}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
             </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
     </SheetBackdrop>
   )
@@ -413,11 +436,7 @@ function GameLogSheet({ gameState, onClose }: { gameState: GameState; onClose: (
   const killedLastNight = gameState.killedLastNightIds ?? []
 
   return (
-    <SheetBackdrop onClose={onClose}>
-      <SheetPill />
-      <p style={{ fontFamily: '"Cinzel",Georgia,serif', fontSize: 13, color: '#c9a84c', letterSpacing: 2, textAlign: 'center', marginTop: 12, marginBottom: 0, flexShrink: 0 }}>
-        Game Log
-      </p>
+    <SheetBackdrop onClose={onClose} title="GAME LOG">
       <div style={{ overflowY: 'auto', flex: 1, padding: '12px 18px 16px' }}>
         {/* Night kills */}
         {killedLastNight.length > 0 && (
@@ -484,11 +503,7 @@ function MoreSheet({ amHost, onLeave, onCloseRoom, onClose }: { amHost: boolean;
   }
 
   return (
-    <SheetBackdrop onClose={onClose}>
-      <SheetPill />
-      <p style={{ fontFamily: '"Cinzel",Georgia,serif', fontSize: 13, color: '#c9a84c', letterSpacing: 2, textAlign: 'center', marginTop: 12, marginBottom: 0, flexShrink: 0 }}>
-        More
-      </p>
+    <SheetBackdrop onClose={onClose} title="MORE">
       <div style={{ overflowY: 'auto', flex: 1, padding: '12px 18px 20px' }}>
         {confirm ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 8 }}>

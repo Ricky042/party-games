@@ -7,46 +7,38 @@ import { SignalTopBar, HudBar } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
 
-// ── SVG Ring Timer ───────────────────────────────────────────────────────────
-function NightRingTimer({ timeLeft, maxTime }: { timeLeft: number; maxTime: number }) {
-  const R = 76, CX = 90, CY = 90
-  const circ = 2 * Math.PI * R
-  const pct = maxTime > 0 ? timeLeft / maxTime : 0
-  const offset = circ * (1 - pct)
-  const urgent = timeLeft <= 10
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-      <svg width={180} height={180} viewBox="0 0 180 180">
-        {/* Track */}
-        <circle cx={CX} cy={CY} r={R} fill="none" stroke="rgba(255,255,255,.07)" strokeWidth={6} />
-        {/* Progress */}
-        <circle
-          cx={CX} cy={CY} r={R}
-          fill="none"
-          stroke={urgent ? '#ef4444' : '#c9a84c'}
-          strokeWidth={6}
-          strokeLinecap="round"
-          strokeDasharray={circ}
-          strokeDashoffset={offset}
-          transform={`rotate(-90 ${CX} ${CY})`}
-          style={{ transition: 'stroke-dashoffset 0.5s linear, stroke 0.3s' }}
-        />
-        {/* Number in center */}
-        <text x={CX} y={CY + 2} textAnchor="middle" dominantBaseline="middle"
-          fontSize={36} fontWeight="bold"
-          fontFamily='"Cinzel",Georgia,serif'
-          fill={urgent ? '#ef4444' : '#f0dca0'}>
-          {timeLeft}
-        </text>
-        <text x={CX} y={CY + 24} textAnchor="middle" dominantBaseline="middle"
-          fontSize={8} letterSpacing={3}
-          fontFamily='Georgia,serif'
-          fill="#8878a8">
-          SECONDS
-        </text>
-      </svg>
-    </div>
-  )
+// ── Static TB Night Order ────────────────────────────────────────────────────
+
+const TB_NIGHT_ORDER_FIRST = [
+  { id: 'poisoner',     name: 'Poisoner',      team: 'Minion'    },
+  { id: 'washerwoman',  name: 'Washerwoman',   team: 'Townsfolk' },
+  { id: 'librarian',    name: 'Librarian',     team: 'Townsfolk' },
+  { id: 'investigator', name: 'Investigator',  team: 'Townsfolk' },
+  { id: 'chef',         name: 'Chef',          team: 'Townsfolk' },
+  { id: 'empath',       name: 'Empath',        team: 'Townsfolk' },
+  { id: 'fortuneTeller',name: 'Fortune Teller',team: 'Townsfolk' },
+  { id: 'butler',       name: 'Butler',        team: 'Outsider'  },
+  { id: 'spy',          name: 'Spy',           team: 'Minion'    },
+]
+
+const TB_NIGHT_ORDER_OTHER = [
+  { id: 'poisoner',     name: 'Poisoner',      team: 'Minion'    },
+  { id: 'monk',         name: 'Monk',          team: 'Townsfolk' },
+  { id: 'scarletWoman', name: 'Scarlet Woman', team: 'Minion'    },
+  { id: 'imp',          name: 'Imp',           team: 'Demon'     },
+  { id: 'ravenkeeper',  name: 'Ravenkeeper',   team: 'Townsfolk' },
+  { id: 'empath',       name: 'Empath',        team: 'Townsfolk' },
+  { id: 'fortuneTeller',name: 'Fortune Teller',team: 'Townsfolk' },
+  { id: 'undertaker',   name: 'Undertaker',    team: 'Townsfolk' },
+  { id: 'butler',       name: 'Butler',        team: 'Outsider'  },
+  { id: 'spy',          name: 'Spy',           team: 'Minion'    },
+]
+
+function teamColour(team: string, alpha: number) {
+  if (team === 'Demon')    return `rgba(220,38,38,${alpha})`
+  if (team === 'Minion')   return `rgba(239,68,68,${alpha})`
+  if (team === 'Outsider') return `rgba(167,139,250,${alpha})`
+  return `rgba(59,130,246,${alpha})`
 }
 
 export function NightScreen({ game }: { game: GameHook }) {
@@ -56,26 +48,13 @@ export function NightScreen({ game }: { game: GameHook }) {
   const [timeLeft, setTimeLeft]         = useState<number | null>(null)
   const [dawnTimeLeft, setDawnTimeLeft] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
-  const [fakeConfirmed, setFakeConfirmed] = useState(false)
   const resolvedRef  = useRef(false)
   const dawnFiredRef = useRef(false)
   const gameStateRef = useRef(gameState)
   const amHostRef    = useRef(amHost)
-  const maxTimeRef   = useRef<number | null>(null)
 
   useEffect(() => { gameStateRef.current = gameState })
   useEffect(() => { amHostRef.current    = amHost })
-  // Reset fake confirmation each time a new night begins
-  useEffect(() => { setFakeConfirmed(false) }, [gameState?.dayNumber])
-
-  // Track max time for ring timer
-  useEffect(() => {
-    if (timeLeft !== null) {
-      if (maxTimeRef.current === null) maxTimeRef.current = timeLeft
-    } else {
-      maxTimeRef.current = null
-    }
-  }, [timeLeft])
 
   const nightTimerEndsAt = gameState?.nightTimerEndsAt ?? null
   const dawnTimerEndsAt  = gameState?.dawnTimerEndsAt  ?? null
@@ -181,6 +160,14 @@ export function NightScreen({ game }: { game: GameHook }) {
   const lunaticT2Name   = lunaticChoice?.t2 ? gameState.players[lunaticChoice.t2]?.name : null
   const lunaticT3Name   = lunaticChoice?.t3 ? gameState.players[lunaticChoice.t3]?.name : null
   const lunaticTargets  = [lunaticT1Name, lunaticT2Name, lunaticT3Name].filter(Boolean).join(', ')
+
+  // Night order based on phase
+  const nightOrder = gameState.phase === 'firstNight' ? TB_NIGHT_ORDER_FIRST : TB_NIGHT_ORDER_OTHER
+
+  // Whether player has an action this phase
+  const isSpy = myPlayer.role === 'spy'
+  const showPassiveInfo = isSpy && !!myInfo
+  const showSleepScreen = !myEvilInfo && !hasMyChoice && !showPassiveInfo
 
   // ── RESULTS / DAWN PHASE ────────────────────────────────────────────────────
   if (nightResolved) {
@@ -302,99 +289,92 @@ export function NightScreen({ game }: { game: GameHook }) {
   }
 
   // ── INPUT PHASE ─────────────────────────────────────────────────────────────
-  const isSpy = myPlayer.role === 'spy'
-  const showPassiveInfo = isSpy && !!myInfo
-  const showSleepScreen = !myEvilInfo && !hasMyChoice && !showPassiveInfo
 
   return (
     <div className="h-dvh overflow-hidden flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)' }}>
       <div className="pt-3">
-        <SignalTopBar game="BOTC" phase={`Night ${nightNumber}`} right={hasMyChoice && !hasSubmitted ? 'Your action' : 'Waiting'} rightGold={hasMyChoice && !hasSubmitted} />
+        <SignalTopBar
+          game="BOTC"
+          phase={`Night ${nightNumber}`}
+          right={timeLeft !== null ? `${timeLeft}s` : (hasMyChoice && !hasSubmitted ? 'Your action' : 'Waiting')}
+          rightGold={timeLeft !== null || (hasMyChoice && !hasSubmitted)}
+        />
       </div>
 
-      {/* Hero: ring timer centered OR sleep centered */}
-      {timeLeft !== null ? (
-        <div className="flex-1 flex flex-col items-center justify-center">
-          <NightRingTimer timeLeft={timeLeft} maxTime={maxTimeRef.current ?? 90} />
-        </div>
-      ) : showSleepScreen && !fakeConfirmed ? (
-        /* Decoy card — looks like an action prompt so others can't tell who has abilities */
-        <div className="flex-1 min-h-0 flex flex-col items-center justify-center px-[18px] gap-4">
-          <div className="w-full rounded-[16px] p-5 flex flex-col items-center gap-4"
-               style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)' }}>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>Night {nightNumber}</p>
-            <div style={{ fontSize: 'clamp(36px, 10vw, 44px)' }}>💤</div>
-            <div className="text-center">
-              <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 'clamp(17px, 4.7vw, 20px)', color: '#e2c97e' }}>
-                No action tonight
-              </p>
-              <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8', marginTop: 6 }}>
-                Keep your eyes closed and stay still.
-              </p>
+      <div className="flex-1 min-h-0 overflow-y-auto">
+        <div className="flex flex-col gap-5 px-[18px] py-4 w-full">
+
+          {/* Night actions (when player has an action) */}
+          {!showSleepScreen && (
+            <>
+              {myEvilInfo && (
+                <NightAction role={myPlayer.displayRole} info={myEvilInfo} players={[]} timeLeft={timeLeft} />
+              )}
+              {myInfo && hasMyChoice && !hasSubmitted && (
+                <NightAction
+                  role={myPlayer.displayRole}
+                  info={myInfo}
+                  players={playersForChoice}
+                  roles={infoRoles}
+                  timeLeft={timeLeft}
+                  submitted={false}
+                  showHeader={!myEvilInfo}
+                  onSubmitOne={(id) => handleSubmitChoice(id)}
+                  onSubmitTwo={(id1, id2) => handleSubmitChoice(id1, id2)}
+                  onSubmitThree={(id1, id2, id3) => handleSubmitChoice(id1, id2, id3)}
+                />
+              )}
+              {myInfo && hasMyChoice && hasSubmitted && (
+                <NightAction
+                  role={myPlayer.displayRole}
+                  info={myInfo}
+                  players={playersForChoice}
+                  roles={infoRoles}
+                  timeLeft={timeLeft}
+                  submitted={true}
+                  showHeader={!myEvilInfo}
+                />
+              )}
+              {showPassiveInfo && (
+                <NightAction role={myPlayer.displayRole} info={myInfo!} players={[]} timeLeft={timeLeft} showHeader={!myEvilInfo} />
+              )}
+            </>
+          )}
+
+          {/* Night Order — always visible */}
+          <div>
+            <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#8878a8',
+              textTransform: 'uppercase', marginBottom: 8 }}>
+              POSSIBLE NIGHT ORDER
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+              {nightOrder.map((role, i) => (
+                <div key={role.id} style={{
+                  display: 'flex', alignItems: 'center', gap: 8,
+                  padding: '5px 10px', borderRadius: 8,
+                  background: 'rgba(255,255,255,.02)',
+                }}>
+                  <div style={{
+                    width: 16, height: 16, borderRadius: '50%',
+                    border: '1px solid rgba(122,109,154,.18)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    fontFamily: 'Georgia,serif', fontSize: 7, color: 'rgba(122,109,154,.5)',
+                    flexShrink: 0,
+                  }}>{i + 1}</div>
+                  <span style={{
+                    fontFamily: '"Cinzel",serif', fontSize: 11,
+                    color: 'rgba(221,208,188,.7)', flex: 1,
+                  }}>{role.name}</span>
+                  <span style={{
+                    fontFamily: 'Georgia,serif', fontSize: 9,
+                    color: teamColour(role.team, 0.6),
+                  }}>{role.team}</span>
+                </div>
+              ))}
             </div>
-            <button
-              className="w-full py-3 rounded-[14px] touch-manipulation"
-              style={{ border: '1.5px solid rgba(201,168,76,.35)', color: 'rgba(201,168,76,.7)', fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, background: 'rgba(201,168,76,.06)' }}
-              onClick={() => setFakeConfirmed(true)}
-            >
-              😴 Understood
-            </button>
           </div>
-        </div>
-      ) : showSleepScreen && fakeConfirmed ? (
-        /* Quiet confirmation state */
-        <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center px-[18px]">
-          <div style={{ fontSize: 36, opacity: 0.5 }}>💤</div>
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.5)' }}>Stay still…</p>
-        </div>
-      ) : null}
 
-      {/* Night actions — flex:1 when no timer, capped scroll when timer shown */}
-      {!showSleepScreen && (
-        <div className={`flex flex-col items-center gap-5 px-[18px] w-full z-10 overflow-y-auto ${timeLeft !== null ? 'flex-shrink-0 max-h-[55vh]' : 'flex-1 min-h-0 pt-4'} pb-6`}>
-          {timeLeft === null && (
-            <div className="text-center">
-              <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 'clamp(22px, 6.5vw, 28px)', letterSpacing: 3, color: '#f0dca0' }}>
-                NIGHT {nightNumber}
-              </p>
-              <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.5)', marginTop: 4 }}>
-                Act simultaneously — the timer decides.
-              </p>
-            </div>
-          )}
-
-          {myEvilInfo && (
-            <NightAction role={myPlayer.displayRole} info={myEvilInfo} players={[]} timeLeft={timeLeft} />
-          )}
-          {myInfo && hasMyChoice && !hasSubmitted && (
-            <NightAction
-              role={myPlayer.displayRole}
-              info={myInfo}
-              players={playersForChoice}
-              roles={infoRoles}
-              timeLeft={timeLeft}
-              submitted={false}
-              showHeader={!myEvilInfo}
-              onSubmitOne={(id) => handleSubmitChoice(id)}
-              onSubmitTwo={(id1, id2) => handleSubmitChoice(id1, id2)}
-              onSubmitThree={(id1, id2, id3) => handleSubmitChoice(id1, id2, id3)}
-            />
-          )}
-          {myInfo && hasMyChoice && hasSubmitted && (
-            <NightAction
-              role={myPlayer.displayRole}
-              info={myInfo}
-              players={playersForChoice}
-              roles={infoRoles}
-              timeLeft={timeLeft}
-              submitted={true}
-              showHeader={!myEvilInfo}
-            />
-          )}
-          {showPassiveInfo && (
-            <NightAction role={myPlayer.displayRole} info={myInfo!} players={[]} timeLeft={timeLeft} showHeader={!myEvilInfo} />
-          )}
-
+          {/* Lunatic live feed */}
           {lunaticPlayer && (
             <div className="w-full rounded-[14px] p-3 flex flex-col gap-1.5"
                  style={{ background: 'rgba(80,40,120,.18)', border: '1px solid rgba(130,80,200,.25)' }}>
@@ -412,8 +392,9 @@ export function NightScreen({ game }: { game: GameHook }) {
               )}
             </div>
           )}
+
         </div>
-      )}
+      </div>
 
       <HudBar
         myPlayer={myPlayer}

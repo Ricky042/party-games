@@ -3,6 +3,7 @@ import type { useGame } from '../hooks/useGame'
 import { addNomination, castVote, resolveVote, endDay, slayerShoot, resolveMoonchildRevenge, proceedToNight } from '../utils/gameLogic'
 import { votesNeeded } from '../data/setup'
 import { GameState, Nomination } from '../types/game'
+import type { Player } from '../types/game'
 import { PLAYER_COLORS, SignalTopBar, HudBar } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
@@ -106,6 +107,23 @@ function InteractiveCircle({ gameState, seatOrder, myPlayerId, selectedTarget, c
       </svg>
     </div>
   )
+}
+
+// ── NominationView Props ──────────────────────────────────────────────────────
+
+interface NominationViewProps {
+  nomination: Nomination
+  gameState: GameState
+  myPlayer: Player
+  needed: number
+  myVotedYes: boolean
+  nomTimeLeft: number | null
+  blockNom: Nomination | null
+  busy: boolean
+  amHost: boolean
+  playerColor: (id: string) => string
+  onVote: (id: string, vote: boolean) => void
+  onEndDay: () => void
 }
 
 export function DayScreen({ game }: { game: GameHook }) {
@@ -237,15 +255,47 @@ export function DayScreen({ game }: { game: GameHook }) {
     return PLAYER_COLORS[(idx >= 0 ? idx : 0) % PLAYER_COLORS.length]
   }
 
+  // ── NOMINATION OVERLAY ───────────────────────────────────────────────────────
+  if (activeNomination) {
+    return (
+      <div className="h-dvh overflow-hidden flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)' }}>
+        <div className="flex-shrink-0 pt-3">
+          <SignalTopBar
+            game="BOTC"
+            phase={`Day ${gameState.dayNumber} · Vote`}
+            right={nomTimeLeft !== null ? formatTime(nomTimeLeft) : undefined}
+            rightGold={true}
+          />
+        </div>
+        <NominationView
+          nomination={activeNomination}
+          gameState={gameState}
+          myPlayer={myPlayer}
+          needed={needed}
+          myVotedYes={myVotedYes}
+          nomTimeLeft={nomTimeLeft}
+          blockNom={blockNom}
+          busy={busy}
+          amHost={amHost}
+          playerColor={playerColor}
+          onVote={handleVote}
+          onEndDay={handleEndDay}
+        />
+        <HudBar myPlayer={myPlayer} nightLog={myNightLog} gameState={gameState} amHost={amHost} onLeave={leaveGame} onCloseRoom={closeRoom} />
+      </div>
+    )
+  }
+
+  // ── MAIN DAY VIEW ────────────────────────────────────────────────────────────
   return (
     <div className="h-dvh overflow-hidden flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)' }}>
 
       <div className="flex-shrink-0 pt-3">
-        <SignalTopBar game="BOTC" phase={`Day ${gameState.dayNumber}`} right={activeNomination ? 'Voting' : 'Discussion'} rightGold={!!activeNomination} />
+        <SignalTopBar game="BOTC" phase={`Day ${gameState.dayNumber}`} right="Discussion" rightGold={false} />
       </div>
 
-      {/* Hero discussion timer — dominates when active, hidden during voting */}
-      {timeLeft !== null && !activeNomination && (
+      {/* Hero discussion timer — dominates when active */}
+      {timeLeft !== null && (
         <div className="flex-1 flex flex-col items-center justify-center">
           <p className="animate-timer-pulse tabular-nums"
              style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 'clamp(56px, 18.6vw, 80px)', letterSpacing: 2, color: timeLeft <= 60 ? '#ef4444' : '#f0dca0', lineHeight: 1 }}>
@@ -257,7 +307,7 @@ export function DayScreen({ game }: { game: GameHook }) {
         </div>
       )}
 
-      <div className={`flex flex-col z-10 overflow-y-auto ${timeLeft !== null && !activeNomination ? 'flex-shrink-0 max-h-[60vh]' : 'flex-1 min-h-0'}`}>
+      <div className={`flex flex-col z-10 overflow-y-auto ${timeLeft !== null ? 'flex-shrink-0 max-h-[60vh]' : 'flex-1 min-h-0'}`}>
       <div className="flex flex-col gap-4 px-[18px] py-3 w-full">
 
         {/* Death reveal banner */}
@@ -394,31 +444,6 @@ export function DayScreen({ game }: { game: GameHook }) {
           </div>
         )}
 
-        {/* Active nomination */}
-        {activeNomination && (
-          <NominationCard
-            nomination={activeNomination}
-            gameState={gameState}
-            myPlayer={myPlayer}
-            needed={needed}
-            myVotedYes={myVotedYes}
-            nomTimeLeft={nomTimeLeft}
-            onVote={handleVote}
-            busy={busy}
-            playerColor={playerColor}
-          />
-        )}
-
-        {/* Completed nominations */}
-        {completedNoms.map(n => (
-          <div key={n.id} className="rounded-[14px] p-3" style={{ background: 'rgba(255,255,255,.02)', border: '1px solid rgba(255,255,255,.05)', opacity: 0.4 }}>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>
-              {gameState.players[n.nominatorId]?.name} nominated {gameState.players[n.nominatedId]?.name}
-              {' — '}{n.votes.length} vote{n.votes.length !== 1 ? 's' : ''}
-            </p>
-          </div>
-        ))}
-
         {/* Slayer view */}
         {view === 'slayer' && (
           <div className="rounded-[16px] p-4 flex flex-col gap-3"
@@ -516,153 +541,169 @@ export function DayScreen({ game }: { game: GameHook }) {
   )
 }
 
-function NominationCard({
+// ── NominationView ────────────────────────────────────────────────────────────
+
+function NominationView({
   nomination, gameState, myPlayer, needed,
-  myVotedYes, nomTimeLeft, onVote, busy, playerColor
-}: {
-  nomination: Nomination
-  gameState: GameState
-  myPlayer: import('../types/game').Player
-  needed: number
-  myVotedYes: boolean
-  nomTimeLeft: number | null
-  onVote: (id: string, vote: boolean) => void
-  busy: boolean
-  playerColor: (id: string) => string
-}) {
+  myVotedYes, nomTimeLeft, blockNom, busy, amHost,
+  playerColor, onVote, onEndDay,
+}: NominationViewProps) {
   const nominator = gameState.players[nomination.nominatorId]
   const nominated = gameState.players[nomination.nominatedId]
   const locked    = nomination.complete || nomTimeLeft === 0
-
-  const canVoteYes = !locked && (myPlayer.alive || (!myPlayer.ghostVoteUsed && !myVotedYes))
-  const canVoteNo  = !locked && myPlayer.alive && myVotedYes
-
-  const formatTime = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
-
   const nomColor  = playerColor(nomination.nominatorId)
   const accColor  = playerColor(nomination.nominatedId)
   const votePct   = Math.min(100, (nomination.votes.length / needed) * 100)
+  const canVoteNo  = !locked && myPlayer.alive && myVotedYes
 
   return (
-    <div className="rounded-[16px] p-4 flex flex-col gap-3"
-         style={{ background: 'rgba(201,168,76,.06)', border: '1px solid rgba(201,168,76,.22)', boxShadow: '0 0 20px rgba(201,168,76,.1)' }}>
-      <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>Nomination</p>
+    <div className="flex-1 min-h-0 overflow-y-auto">
+      <div style={{ padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 16 }}>
 
-      {/* Nominator → Accused */}
-      <div className="flex items-center gap-2">
-        <div className="flex items-center justify-center flex-shrink-0"
-             style={{ width: 28, height: 28, borderRadius: '50%', background: nomColor, fontFamily: '"Cinzel", Georgia, serif', fontSize: 11, color: 'white', fontWeight: 700 }}>
-          {nominator?.name[0].toUpperCase()}
+        {/* Hero: nominator → accused */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 20, padding: '8px 0' }}>
+          {/* Nominator disk (62×62) */}
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+            <div style={{ width: 62, height: 62, borderRadius: '50%', background: nomColor,
+              border: '2px solid rgba(255,255,255,.2)', display: 'flex', alignItems: 'center',
+              justifyContent: 'center', fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 22, color: 'white' }}>
+              {nominator?.name[0].toUpperCase()}
+            </div>
+            <span style={{ fontFamily: '"Cinzel",serif', fontSize: 11, color: '#8878a8' }}>{nominator?.name}</span>
+            <span style={{ fontFamily: 'Georgia,serif', fontSize: 9, color: 'rgba(136,120,168,.5)', letterSpacing: 1 }}>NOMINATES</span>
+          </div>
+          <span style={{ fontSize: 20, color: 'rgba(201,168,76,.5)' }}>→</span>
+          {/* Accused disk (76×76) gold border */}
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+            <div style={{ width: 76, height: 76, borderRadius: '50%', background: accColor,
+              border: '3px solid #c9a84c', boxShadow: '0 0 18px rgba(201,168,76,.3)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 26, color: 'white' }}>
+              {nominated?.name[0].toUpperCase()}
+            </div>
+            <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: '#e2c97e', fontWeight: 700 }}>{nominated?.name}</span>
+          </div>
         </div>
-        <span style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>nominates</span>
-        <div className="flex items-center justify-center flex-shrink-0"
-             style={{ width: 28, height: 28, borderRadius: '50%', background: accColor, fontFamily: '"Cinzel", Georgia, serif', fontSize: 11, color: 'white', fontWeight: 700 }}>
-          {nominated?.name[0].toUpperCase()}
-        </div>
-        <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#f0dca0', fontWeight: 700 }}>
-          {nominated?.name}
-        </span>
-      </div>
 
-      {/* Voting timer */}
-      {locked ? (
-        <div className="flex items-center justify-center gap-1.5 py-1.5 rounded-[10px]"
-             style={{ background: 'rgba(12,11,16,.9)', border: '1px solid rgba(136,120,168,.2)' }}>
-          <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8' }}>🔒 Voting closed</span>
-        </div>
-      ) : nomTimeLeft !== null ? (
-        <div className="flex items-center justify-center gap-1.5 py-1.5 rounded-[10px]"
-             style={{ border: `1px solid ${nomTimeLeft <= 10 ? 'rgba(239,68,68,.6)' : 'rgba(201,168,76,.3)'}`, background: nomTimeLeft <= 10 ? 'rgba(239,68,68,.1)' : 'rgba(201,168,76,.05)' }}>
-          <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 18, color: nomTimeLeft <= 10 ? '#f87171' : '#c9a84c' }}>
-            {formatTime(nomTimeLeft)}
-          </span>
-          <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8' }}>to vote</span>
-        </div>
-      ) : null}
+        {/* Vote timer */}
+        {nomTimeLeft !== null && !locked && (
+          <div style={{ textAlign: 'center', padding: '4px 14px', borderRadius: 10,
+            border: `1px solid ${nomTimeLeft <= 10 ? 'rgba(239,68,68,.5)' : 'rgba(201,168,76,.25)'}`,
+            background: nomTimeLeft <= 10 ? 'rgba(239,68,68,.08)' : 'rgba(201,168,76,.05)' }}>
+            <span style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 22,
+              color: nomTimeLeft <= 10 ? '#f87171' : '#c9a84c' }}>{Math.floor(nomTimeLeft/60)}:{String(nomTimeLeft%60).padStart(2,'0')}</span>
+          </div>
+        )}
+        {locked && (
+          <div style={{ textAlign: 'center', padding: '6px 0' }}>
+            <span style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#8878a8' }}>🔒 Voting closed</span>
+          </div>
+        )}
 
-      {/* Vote progress */}
-      <div>
-        <div className="flex items-center justify-between mb-2">
-          <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8' }}>
-            {nomination.votes.length} for · {needed - nomination.votes.length > 0 ? needed - nomination.votes.length : 0} yet to vote
-          </span>
-          <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 11, color: '#e2c97e', fontWeight: 700 }}>
-            {nomination.votes.length} / {needed}
-          </span>
+        {/* Progress bar */}
+        <div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+            <span style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#8878a8' }}>
+              {nomination.votes.length} for · need {needed} to execute
+            </span>
+            <span style={{ fontFamily: '"Cinzel",serif', fontSize: 11, color: '#e2c97e', fontWeight: 700 }}>
+              {nomination.votes.length} / {needed}
+            </span>
+          </div>
+          <div style={{ height: 7, borderRadius: 20, background: 'rgba(255,255,255,.06)' }}>
+            <div style={{ height: 7, borderRadius: 20, width: `${votePct}%`,
+              background: 'linear-gradient(90deg,#c9a84c,#e2c97e)', transition: 'width .3s' }} />
+          </div>
         </div>
-        <div className="rounded-[20px]" style={{ height: 7, background: 'rgba(255,255,255,.06)' }}>
-          <div className="rounded-[20px] transition-all" style={{ height: 7, width: `${votePct}%`, background: 'linear-gradient(90deg, #c9a84c, #e2c97e)' }} />
-        </div>
-        {nomination.votes.length >= needed && (
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#c9a84c', marginTop: 4 }}>
-            ✓ Threshold met — on the block if no one beats this
+
+        {/* Who voted */}
+        {nomination.votes.length > 0 && (
+          <p style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#8878a8', textAlign: 'center' }}>
+            Voting execute: {nomination.votes.map(id => gameState.players[id]?.name).join(', ')}
           </p>
         )}
-      </div>
 
-      {nomination.votes.length > 0 && (
-        <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', textAlign: 'center' }}>
-          Voting execute: {nomination.votes.map(id => gameState.players[id]?.name).join(', ')}
-        </p>
-      )}
+        {/* Vote buttons — alive player */}
+        {myPlayer.alive && (
+          <div style={{ display: 'flex', gap: 10 }}>
+            <button
+              disabled={busy || locked}
+              onClick={() => onVote(nomination.id, true)}
+              style={{ flex: 1, height: 56, borderRadius: 14, cursor: 'pointer',
+                background: myVotedYes ? 'rgba(201,168,76,.18)' : 'rgba(255,255,255,.03)',
+                border: `1.5px solid ${myVotedYes ? 'rgba(201,168,76,.6)' : 'rgba(122,109,154,.15)'}`,
+                display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2,
+                opacity: (busy || locked) ? 0.4 : 1,
+              }}>
+              <span style={{ fontSize: 20 }}>👍</span>
+              <span style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 11,
+                letterSpacing: 1, color: '#e2c97e' }}>Execute</span>
+            </button>
+            <button
+              disabled={busy || !canVoteNo}
+              onClick={() => onVote(nomination.id, false)}
+              style={{ flex: 1, height: 56, borderRadius: 14, cursor: 'pointer',
+                background: !myVotedYes ? 'rgba(100,14,14,.2)' : 'rgba(255,255,255,.03)',
+                border: `1.5px solid ${!myVotedYes ? 'rgba(239,68,68,.38)' : 'rgba(122,109,154,.15)'}`,
+                display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2,
+                opacity: (busy || !canVoteNo) ? 0.4 : 1,
+              }}>
+              <span style={{ fontSize: 20 }}>👎</span>
+              <span style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 11,
+                letterSpacing: 1, color: '#f87171' }}>Pass</span>
+            </button>
+          </div>
+        )}
 
-      {/* Alive voting */}
-      {myPlayer.alive && (
-        <div className="flex gap-2">
-          <button
-            className={`flex-1 py-3 rounded-[14px] border font-bold touch-manipulation transition-all ${locked ? 'opacity-40 cursor-not-allowed' : ''}`}
-            style={{
-              background: myVotedYes ? 'rgba(201,168,76,.2)' : 'rgba(12,11,16,.9)',
-              border: `1px solid ${myVotedYes ? 'rgba(201,168,76,.6)' : 'rgba(136,120,168,.2)'}`,
-              color: myVotedYes ? '#e2c97e' : '#e8d5b0',
-              fontFamily: '"Cinzel", Georgia, serif', fontSize: 13,
-            }}
-            disabled={busy || locked}
-            onClick={() => onVote(nomination.id, true)}
-          >
-            👍 Execute
-          </button>
-          <button
-            className={`flex-1 py-3 rounded-[14px] border font-bold touch-manipulation transition-all ${locked || !canVoteNo ? 'opacity-40 cursor-not-allowed' : ''}`}
-            style={{
-              background: !myVotedYes ? 'rgba(100,14,14,.2)' : 'rgba(12,11,16,.9)',
-              border: `1px solid ${!myVotedYes ? 'rgba(239,68,68,.4)' : 'rgba(136,120,168,.2)'}`,
-              color: !myVotedYes ? '#f87171' : '#8878a8',
-              fontFamily: '"Cinzel", Georgia, serif', fontSize: 13,
-            }}
-            disabled={busy || !canVoteNo}
-            onClick={() => onVote(nomination.id, false)}
-          >
-            👎 Pass
-          </button>
-        </div>
-      )}
-
-      {/* Dead player ghost vote */}
-      {!myPlayer.alive && !myPlayer.ghostVoteUsed && !myVotedYes && (
-        <div className="flex flex-col gap-1">
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(201,168,76,.7)', textAlign: 'center' }}>
-            👻 You have one ghost vote — use it to execute?
-          </p>
-          <button
-            className={`btn-danger w-full py-3 ${locked ? 'opacity-40 cursor-not-allowed' : ''}`}
-            disabled={busy || !canVoteYes}
-            onClick={() => onVote(nomination.id, true)}
-          >
+        {/* Dead player ghost vote */}
+        {!myPlayer.alive && !myPlayer.ghostVoteUsed && !myVotedYes && (
+          <button disabled={busy || locked} onClick={() => onVote(nomination.id, true)}
+            style={{ width: '100%', padding: '14px 0', borderRadius: 14, cursor: 'pointer',
+              background: 'rgba(100,14,14,.2)', border: '1px solid rgba(239,68,68,.4)',
+              fontFamily: '"Cinzel",serif', fontSize: 13, color: '#f87171',
+              opacity: (busy || locked) ? 0.4 : 1 }}>
             👻 Use Ghost Vote — Execute
           </button>
-        </div>
-      )}
-      {!myPlayer.alive && myVotedYes && (
-        <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#c9a84c', textAlign: 'center' }}>
-          👻 You voted to execute — ghost vote used
-        </p>
-      )}
-      {!myPlayer.alive && myPlayer.ghostVoteUsed && !myVotedYes && (
-        <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', textAlign: 'center' }}>
-          👻 Your ghost vote has already been used
-        </p>
-      )}
+        )}
+        {!myPlayer.alive && myVotedYes && (
+          <p style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#c9a84c', textAlign: 'center' }}>
+            👻 You voted to execute — ghost vote used
+          </p>
+        )}
+        {!myPlayer.alive && myPlayer.ghostVoteUsed && !myVotedYes && (
+          <p style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#8878a8', textAlign: 'center' }}>
+            👻 Ghost vote already used
+          </p>
+        )}
+
+        {/* On the Block */}
+        {blockNom && (
+          <div style={{ padding: '10px 14px', borderRadius: 12,
+            background: 'rgba(100,14,14,.14)', border: '1px solid rgba(239,68,68,.25)' }}>
+            <div style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3,
+              color: 'rgba(239,68,68,.55)', textTransform: 'uppercase', marginBottom: 4 }}>On the Block</div>
+            <div style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 16, color: '#f87171' }}>
+              🔪 {gameState.players[blockNom.nominatedId]?.name} — {blockNom.votes.length} votes
+            </div>
+            <div style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#7a6d9a', marginTop: 2 }}>
+              Executed at day's end unless beaten
+            </div>
+          </div>
+        )}
+
+        {/* Host end day */}
+        {amHost && (
+          <button onClick={onEndDay} disabled={busy} style={{
+            width: '100%', height: 44, borderRadius: 12,
+            border: '1px solid rgba(122,109,154,.2)', background: 'none',
+            fontFamily: '"Cinzel",serif', fontSize: 12, color: 'rgba(122,109,154,.5)',
+            cursor: busy ? 'not-allowed' : 'pointer',
+          }}>
+            {busy ? 'Processing…' : blockNom ? `🌙 Execute ${gameState.players[blockNom.nominatedId]?.name} → Night` : '🌙 End Day → Night (no execution)'}
+          </button>
+        )}
+
+      </div>
     </div>
   )
 }
