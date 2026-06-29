@@ -29,7 +29,7 @@ function InteractiveCircle({ gameState, seatOrder, myPlayerId, selectedTarget, c
   const CX = 177, CY = 155
 
   return (
-    <svg viewBox="0 0 354 320" style={{ width: '100%', height: 'auto' }}>
+    <svg viewBox="0 0 354 320" style={{ width: '100%', height: 'auto', maxHeight: 'min(310px, 37dvh)', display: 'block' }}>
         {seatOrder.map((id, i) => {
           const angle = (i / count) * 2 * Math.PI - Math.PI / 2
           const x = CX + r * Math.cos(angle)
