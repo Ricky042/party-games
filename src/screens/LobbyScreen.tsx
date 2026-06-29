@@ -40,12 +40,10 @@ export function LobbyScreen({ game }: { game: GameHook }) {
   const maxPlayers = 15
   const canStart   = amHost && count >= minPlayers && count <= maxPlayers
 
-  // My player info
   const myPlayerIdx     = myPlayer ? seatOrder.indexOf(myPlayer.id) : -1
   const myPlayerColor   = myPlayer ? PLAYER_COLORS[myPlayerIdx >= 0 ? myPlayerIdx % PLAYER_COLORS.length : 0] : '#8878a8'
   const myPlayerSeatNum = myPlayerIdx >= 0 ? myPlayerIdx : 0
 
-  // Other seats (everything except my player)
   const otherSeats = seatOrder.filter(id => id !== myPlayer?.id)
 
   // ── Drag-to-reorder (other-seats grid) ──────────────────────────────────────
@@ -71,11 +69,9 @@ export function LobbyScreen({ game }: { game: GameHook }) {
   async function handleContainerUp() {
     const from = draggingRef.current, to = dropTargetRef.current
     if (from !== null && to !== null && from !== to) {
-      // Reorder within otherSeats, then rebuild full seatOrder
       const newOther = [...otherSeats]
       const [item] = newOther.splice(from, 1)
       newOther.splice(to, 0, item)
-      // Rebuild full seat order: insert myPlayer back at its original position
       const myId = myPlayer?.id
       if (myId) {
         const myOrigIdx = seatOrder.indexOf(myId)
@@ -125,205 +121,179 @@ export function LobbyScreen({ game }: { game: GameHook }) {
     setNameErr('')
   }
 
+  const setup = count >= 5 && count <= 15 ? getSetup(count) : null
+
   return (
     <div
-      className="min-h-dvh flex flex-col relative overflow-hidden"
-      style={{ background: 'radial-gradient(ellipse 120% 70% at 50% -10%, #200a0a 0%, #0a0614 55%)', paddingTop: 'env(safe-area-inset-top)' }}
+      className="h-dvh overflow-hidden flex flex-col relative"
+      style={{
+        background: 'radial-gradient(ellipse 120% 70% at 50% -10%, #1a0808 0%, #08070f 55%)',
+        paddingTop: 'env(safe-area-inset-top)',
+      }}
     >
-      {/* Blood-red top glow */}
+      {/* Background layers */}
       <div className="absolute inset-0 pointer-events-none" style={{
-        background: 'radial-gradient(ellipse 80% 100% at 50% 0%, rgba(139,26,26,.28), transparent 70%)',
+        background: 'radial-gradient(ellipse 80% 100% at 50% 0%, rgba(139,26,26,.22), transparent 70%)',
       }} />
       <div className="starfield absolute inset-0 pointer-events-none animate-twinkle" />
+
       {showRoles && <RoleListModal onClose={() => setShowRoles(false)} script={selectedScript} playerCount={count} />}
 
-      <div className="flex-1 flex flex-col overflow-y-auto z-10">
-        {/* Cinematic header */}
-        <div className="text-center px-[18px] pt-5 pb-1 flex-shrink-0">
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 5, color: '#c9a84c', opacity: 0.5, textTransform: 'uppercase' }}>
-            Welcome To
-          </p>
-          <h1
-            className="text-gold-gradient mt-1"
-            style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 'clamp(18px, 5.1vw, 22px)', letterSpacing: 3, lineHeight: 1.1 }}
-          >
-            BLOOD ON THE CLOCKTOWER
-          </h1>
-          {/* Decorative divider */}
-          <div className="flex items-center justify-center gap-3 mt-3">
-            <div style={{ height: 1, width: 56, background: 'linear-gradient(90deg, transparent, rgba(201,168,76,.5))' }} />
-            <span style={{ color: '#c9a84c', fontSize: 13 }}>☽</span>
-            <div style={{ height: 1, width: 56, background: 'linear-gradient(90deg, rgba(201,168,76,.5), transparent)' }} />
-          </div>
-        </div>
+      {/* Back nav */}
+      <div style={{ display: 'flex', alignItems: 'center', height: 40, padding: '0 18px', flexShrink: 0, position: 'relative', zIndex: 5 }}>
+        <span style={{ fontFamily: 'Georgia, serif', fontSize: 18, color: 'rgba(201,168,76,.8)' }}>←</span>
+        <span style={{ fontFamily: '"Cinzel", serif', fontSize: 12, letterSpacing: 1, color: '#c9a84c', flex: 1, textAlign: 'center' }}>
+          Blood on the Clocktower
+        </span>
+        <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#7a6d9a' }}>
+          {count} player{count !== 1 ? 's' : ''}
+        </span>
+      </div>
+      {/* Room code — subtle */}
+      <div style={{ textAlign: 'center', flexShrink: 0, zIndex: 5, marginTop: -2, marginBottom: 2, position: 'relative' }}>
+        <span style={{ fontFamily: '"Courier New", monospace', fontSize: 10, color: 'rgba(201,168,76,.35)', letterSpacing: 4 }}>{roomCode}</span>
+      </div>
 
-        {/* Room code */}
-        <div className="text-center px-[18px] pt-3 pb-1 flex-shrink-0">
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>
-            Room Code
-          </p>
-          <div
-            className="text-gold-gradient mt-1"
-            style={{ fontFamily: '"Courier New", Courier, monospace', fontWeight: 700, fontSize: 'clamp(30px, 9.8vw, 42px)', letterSpacing: 'clamp(6px, 2.3vw, 10px)' }}
-          >
-            {roomCode}
-          </div>
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', opacity: 0.6, marginTop: 2 }}>
-            Share to invite · {count} / {maxPlayers} joined
-          </p>
-          {count >= 5 && count <= 15 && (() => { const s = getSetup(count); return (
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(201,168,76,.55)', marginTop: 4 }}>
-              {s.townsfolk}T · {s.outsiders}O · {s.minions}M · 1D (base)
-            </p>
-          )})()}
-        </div>
+      {/* Scrollable content */}
+      <div className="flex-1 min-h-0 overflow-y-auto" style={{ position: 'relative', zIndex: 5 }}>
 
-        {/* Script selector */}
-        <div className="px-[18px] flex-shrink-0 mt-4">
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>
-            Script
-          </p>
-          <div className="flex gap-2">
-            {([
-              { id: 'troubleBrewing' as BotcScript, label: 'Trouble Brewing', emoji: '🩸' },
-              { id: 'badMoonRising'  as BotcScript, label: 'Bad Moon Rising',  emoji: '🌙' },
-            ] as const).map(s => {
-              const active = selectedScript === s.id
-              return (
-                <button
-                  key={s.id}
-                  className="flex-1 py-2 rounded-[10px] touch-manipulation transition-all"
-                  style={{
-                    fontFamily: 'Georgia, serif', fontSize: 12,
-                    color:      active ? '#e2c97e' : '#8878a8',
-                    background: active ? 'rgba(201,168,76,.12)' : 'rgba(255,255,255,.03)',
-                    border:     active ? '1px solid rgba(201,168,76,.5)' : '1px solid rgba(255,255,255,.06)',
-                  }}
-                  onClick={() => amHost && setSelectedScript(s.id)}
-                >
-                  {s.emoji} {s.label}
-                </button>
-              )
-            })}
+        {/* Seating ring */}
+        <div style={{ padding: '4px 18px 0' }}>
+          <div style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#7a6d9a', textTransform: 'uppercase', marginBottom: 6, textAlign: 'center' }}>
+            Seating Order — drag to rearrange
           </div>
-        </div>
-
-        {/* Mini ring — CSS-positioned divs */}
-        {count >= 2 && (
-          <div
-            ref={ringRef}
-            style={{ position: 'relative', height: 120, margin: '12px auto 4px', width: 220 }}
-          >
-            <svg width="220" height="120" viewBox="0 0 220 120" style={{ position: 'absolute', inset: 0 }}>
-              <circle cx="110" cy="60" r="48" fill="none"
-                      stroke="rgba(201,168,76,.15)" strokeWidth="1" />
-            </svg>
-            {seatOrder.slice(0, count).map((id, i) => {
-              const total = count
-              const angle = (2 * Math.PI / total) * i - Math.PI / 2
-              const x = 110 + 48 * Math.cos(angle) - 10
-              const y = 60  + 48 * Math.sin(angle) - 10
-              const color = PLAYER_COLORS[i % PLAYER_COLORS.length]
-              const p = players[id]
-              const isDraggingThis = ringDragging === i
-              return (
-                <div
-                  key={id}
-                  title={p?.name}
-                  style={{
-                    position: 'absolute', left: x, top: y,
-                    width: 20, height: 20, borderRadius: '50%',
-                    background: color,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    fontFamily: 'Georgia,serif', fontSize: 7, fontWeight: 700, color: 'white',
-                    cursor: amHost ? 'pointer' : 'default',
-                    transition: isDraggingThis ? 'none' : 'left .2s ease, top .2s ease',
-                    userSelect: 'none',
-                    boxShadow: `0 0 6px ${color}66`,
-                    opacity: isDraggingThis ? 0.6 : 1,
-                  }}
-                  onPointerDown={amHost ? (e) => {
-                    e.preventDefault()
-                    e.currentTarget.setPointerCapture(e.pointerId)
-                    setRingDragging(i)
-                    setRingDragAngle(null)
-                  } : undefined}
-                  onPointerMove={amHost && ringDragging === i ? (e) => {
-                    const rect = ringRef.current?.getBoundingClientRect()
-                    if (!rect) return
-                    const cx = rect.left + rect.width / 2
-                    const cy = rect.top + 60
-                    const dx = e.clientX - cx
-                    const dy = e.clientY - cy
-                    setRingDragAngle(Math.atan2(dy, dx))
-                  } : undefined}
-                  onPointerUp={amHost && ringDragging === i ? (_e) => {
-                    if (ringDragAngle !== null) {
-                      const total = count
-                      let normalised = ringDragAngle + Math.PI / 2
-                      if (normalised < 0) normalised += 2 * Math.PI
-                      const targetIdx = Math.round(normalised / (2 * Math.PI) * total) % total
-                      if (targetIdx !== i) {
-                        const newOrder = [...seatOrder]
-                        const [item] = newOrder.splice(i, 1)
-                        newOrder.splice(targetIdx, 0, item)
-                        updateGame({ seatOrder: newOrder })
+          {count >= 2 ? (
+            <div
+              ref={ringRef}
+              style={{ position: 'relative', height: 196, margin: '0 auto', width: 290 }}
+            >
+              <svg style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} viewBox="0 0 290 196">
+                <circle cx="145" cy="98" r="80" fill="none" stroke="rgba(201,168,76,.12)" strokeWidth="1" />
+              </svg>
+              {/* Center label */}
+              <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', textAlign: 'center', pointerEvents: 'none' }}>
+                <div style={{ fontFamily: 'Georgia,serif', fontSize: 8, letterSpacing: 2, color: 'rgba(122,109,154,.35)', textTransform: 'uppercase' }}>drag</div>
+                <div style={{ fontFamily: 'Georgia,serif', fontSize: 8, letterSpacing: 2, color: 'rgba(122,109,154,.25)', textTransform: 'uppercase', marginTop: 2 }}>to order</div>
+              </div>
+              {/* Player dots */}
+              {seatOrder.map((id, i) => {
+                const total = seatOrder.length
+                const angle = (2 * Math.PI / total) * i - Math.PI / 2
+                const x = 145 + 80 * Math.cos(angle) - 12
+                const y = 98  + 80 * Math.sin(angle) - 12
+                const color = PLAYER_COLORS[i % PLAYER_COLORS.length]
+                const p = players[id]
+                const isMe = id === myPlayer?.id
+                const isDraggingThis = ringDragging === i
+                return (
+                  <div
+                    key={id}
+                    title={p?.name}
+                    style={{
+                      position: 'absolute', left: x, top: y,
+                      width: 24, height: 24, borderRadius: '50%',
+                      background: color,
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      fontFamily: 'Georgia, serif', fontSize: 8, fontWeight: 700, color: 'white',
+                      boxShadow: isMe
+                        ? '0 0 0 2.5px rgba(201,168,76,.7), 0 0 8px rgba(201,168,76,.2)'
+                        : undefined,
+                      cursor: amHost ? 'pointer' : 'default',
+                      transition: isDraggingThis ? 'none' : 'left .2s ease, top .2s ease',
+                      userSelect: 'none',
+                      opacity: isDraggingThis ? 0.6 : 1,
+                      zIndex: isDraggingThis ? 2 : 1,
+                    }}
+                    onPointerDown={amHost ? (e) => {
+                      e.preventDefault()
+                      e.currentTarget.setPointerCapture(e.pointerId)
+                      setRingDragging(i)
+                      setRingDragAngle(null)
+                    } : undefined}
+                    onPointerMove={amHost && ringDragging === i ? (e) => {
+                      const rect = ringRef.current?.getBoundingClientRect()
+                      if (!rect) return
+                      const cx = rect.left + rect.width / 2
+                      const cy = rect.top + rect.height / 2
+                      setRingDragAngle(Math.atan2(e.clientY - cy, e.clientX - cx))
+                    } : undefined}
+                    onPointerUp={amHost && ringDragging === i ? () => {
+                      if (ringDragAngle !== null) {
+                        const total = seatOrder.length
+                        let normalised = ringDragAngle + Math.PI / 2
+                        if (normalised < 0) normalised += 2 * Math.PI
+                        const targetIdx = Math.round(normalised / (2 * Math.PI) * total) % total
+                        if (targetIdx !== i) {
+                          const newOrder = [...seatOrder]
+                          const [item] = newOrder.splice(i, 1)
+                          newOrder.splice(targetIdx, 0, item)
+                          updateGame({ seatOrder: newOrder })
+                        }
                       }
-                    }
-                    setRingDragging(null)
-                    setRingDragAngle(null)
-                  } : undefined}
-                >
-                  {i + 1}
-                </div>
-              )
-            })}
-          </div>
-        )}
+                      setRingDragging(null)
+                      setRingDragAngle(null)
+                    } : undefined}
+                  >
+                    {i + 1}
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            <div style={{ height: 60, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <span style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(122,109,154,.4)' }}>
+                Waiting for players to join…
+              </span>
+            </div>
+          )}
+        </div>
 
         {/* Player list */}
-        <div className="px-[18px] flex-shrink-0 mt-1">
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>
-            Players ({count} / {maxPlayers})
-          </p>
-
-          {/* My player — full-width row at top */}
+        <div style={{ padding: '6px 18px 0' }}>
+          {/* My player row — full-width, gold border */}
           {myPlayer && (
             <div style={{
               display: 'flex', alignItems: 'center', gap: 8,
-              padding: '0 12px', height: 44, borderRadius: 10,
+              padding: '0 10px', height: 44, borderRadius: 10,
               background: 'rgba(201,168,76,.07)', border: '1px solid rgba(201,168,76,.25)',
-              marginBottom: 6,
+              marginBottom: 5,
             }}>
               <div style={{
                 width: 18, height: 18, borderRadius: '50%',
-                background: myPlayerColor, flexShrink: 0,
+                background: myPlayerColor,
+                boxShadow: '0 0 0 2px rgba(201,168,76,.5)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 fontFamily: 'Georgia,serif', fontSize: 7, fontWeight: 700, color: 'white',
+                flexShrink: 0,
               }}>
                 {myPlayerSeatNum + 1}
               </div>
               {editingName ? (
-                <div style={{ flex: 1, height: 28, borderRadius: 7,
+                <div style={{
+                  flex: 1, height: 28, borderRadius: 7,
                   background: 'rgba(0,0,0,.35)', border: '1.5px solid rgba(201,168,76,.55)',
-                  display: 'flex', alignItems: 'center', padding: '0 9px', gap: 6 }}>
+                  display: 'flex', alignItems: 'center', padding: '0 9px', gap: 6,
+                }}>
                   <input
                     autoFocus
                     value={nameInput}
                     onChange={e => { setNameInput(e.target.value); setNameErr('') }}
                     onKeyDown={e => { if (e.key === 'Enter') handleSaveName(); if (e.key === 'Escape') setEditingName(false) }}
                     maxLength={20}
-                    style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none',
-                      color: '#e8d5b0', fontFamily: '"Cinzel",Georgia,serif', fontSize: 12 }}
+                    style={{
+                      flex: 1, background: 'transparent', border: 'none', outline: 'none',
+                      color: '#e2c97e', fontFamily: '"Cinzel",Georgia,serif', fontSize: 13,
+                    }}
                   />
                   <button
                     onClick={handleSaveName}
-                    style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#c9a84c', background: 'none', border: 'none', cursor: 'pointer' }}
+                    style={{
+                      width: 26, height: 26, borderRadius: 6,
+                      background: 'rgba(201,168,76,.15)', border: '1px solid rgba(201,168,76,.4)',
+                      color: '#c9a84c', fontSize: 12, cursor: 'pointer',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                    }}
                   >✓</button>
-                  <button
-                    onClick={() => setEditingName(false)}
-                    style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#8878a8', background: 'none', border: 'none', cursor: 'pointer' }}
-                  >✕</button>
                 </div>
               ) : (
                 <>
@@ -333,7 +303,7 @@ export function LobbyScreen({ game }: { game: GameHook }) {
                   >
                     {myPlayer.name}
                   </span>
-                  <span style={{ fontFamily: 'Georgia,serif', fontSize: 9, color: '#c9a84c', letterSpacing: 1 }}>
+                  <span style={{ fontFamily: 'Georgia,serif', fontSize: 9, color: '#c9a84c', flexShrink: 0 }}>
                     {myPlayer.isHost ? 'HOST' : 'YOU'}
                   </span>
                 </>
@@ -362,78 +332,150 @@ export function LobbyScreen({ game }: { game: GameHook }) {
               return (
                 <div
                   key={id}
-                  className={`flex items-center select-none transition-all duration-150 ${isDraggingThis ? 'opacity-30 scale-95' : ''} ${isDropTarget ? 'scale-[1.02]' : ''} ${amHost ? 'cursor-grab active:cursor-grabbing' : ''}`}
+                  className={`flex items-center select-none transition-all duration-150 ${isDraggingThis ? 'opacity-30 scale-95' : ''} ${isDropTarget ? 'scale-[1.02]' : ''} ${amHost ? 'cursor-grab' : ''}`}
                   style={{
-                    height: 32,
-                    padding: '0 8px',
-                    borderRadius: 8,
+                    height: 32, padding: '0 8px', borderRadius: 8, minWidth: 0,
                     borderLeft: `2px solid ${color}`,
-                    background: 'rgba(255,255,255,.03)',
+                    background: 'rgba(255,255,255,.025)',
                     opacity: isOffline ? 0.4 : undefined,
                     outline: isDropTarget ? '1px solid rgba(201,168,76,.5)' : undefined,
                   }}
                   onPointerDown={e => startDrag(e, gridIdx)}
                 >
-                  <span style={{ fontFamily: '"Cinzel",Georgia,serif', fontSize: 11, color: '#e8d5b0',
-                    flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <div style={{
+                    width: 13, height: 13, borderRadius: '50%',
+                    background: `${color}33`,
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    fontFamily: 'Georgia,serif', fontSize: 6, color: '#7a6d9a',
+                    flexShrink: 0, marginRight: 5,
+                  }}>
+                    {fullIdx + 1}
+                  </div>
+                  <span style={{
+                    fontFamily: '"Cinzel",Georgia,serif', fontSize: 12, color: '#ddd0bc',
+                    flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                  }}>
                     {p.name}
                   </span>
-                  {p.isHost ? (
-                    <span style={{ fontFamily: 'Georgia,serif', fontSize: 8, letterSpacing: 1, color: '#c9a84c', flexShrink: 0 }}>HOST</span>
-                  ) : (
-                    <span style={{ fontFamily: 'Georgia,serif', fontSize: 8, letterSpacing: 1, color: '#8878a8', flexShrink: 0 }}>
-                      {isOffline ? 'off' : '✓'}
-                    </span>
-                  )}
-                  {amHost && (
-                    <span style={{ color: 'rgba(136,120,168,.3)', fontSize: 14, lineHeight: 1, marginLeft: 4, flexShrink: 0 }}>≡</span>
-                  )}
+                  <span style={{ color: 'rgba(122,109,154,.3)', fontSize: 14, flexShrink: 0 }}>≡</span>
                 </div>
               )
             })}
           </div>
         </div>
 
-        {/* Non-host waiting */}
-        {!amHost && (
-          <p className="text-center mt-2 mb-3" style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>
-            Waiting for the host to start the game…
-          </p>
-        )}
+        {/* Script section */}
+        <div style={{ padding: '10px 18px 0' }}>
+          <div style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#7a6d9a', textTransform: 'uppercase', marginBottom: 7 }}>
+            Script
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            {([
+              { id: 'troubleBrewing' as BotcScript, label: 'Trouble Brewing', emoji: '🩸' },
+              { id: 'badMoonRising'  as BotcScript, label: 'Bad Moon Rising',  emoji: '🌙' },
+            ] as const).map(s => {
+              const active = selectedScript === s.id
+              return (
+                <button
+                  key={s.id}
+                  style={{
+                    flex: 1, padding: '8px 12px', borderRadius: 10, textAlign: 'center',
+                    fontFamily: 'Georgia,serif', fontSize: 12, cursor: 'pointer',
+                    color:      active ? '#e2c97e' : 'rgba(122,109,154,.6)',
+                    background: active ? 'rgba(201,168,76,.12)' : 'rgba(255,255,255,.03)',
+                    border:     active ? '1px solid rgba(201,168,76,.5)' : '1px solid rgba(255,255,255,.07)',
+                  }}
+                  onClick={() => amHost && setSelectedScript(s.id)}
+                >
+                  {s.emoji} {s.label}
+                </button>
+              )
+            })}
+          </div>
+
+          {/* Role composition */}
+          {setup && (
+            <div style={{
+              marginTop: 8, padding: '8px 12px', borderRadius: 10,
+              background: 'rgba(255,255,255,.03)', border: '1px solid rgba(255,255,255,.06)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16,
+            }}>
+              <div style={{ textAlign: 'center' }}>
+                <div style={{ fontFamily: '"Cinzel",serif', fontSize: 16, fontWeight: 700, color: '#3b82f6' }}>{setup.townsfolk}</div>
+                <div style={{ fontFamily: 'Georgia,serif', fontSize: 8, letterSpacing: 2, color: '#7a6d9a', textTransform: 'uppercase' }}>Town</div>
+              </div>
+              <div style={{ width: 1, height: 24, background: 'rgba(255,255,255,.08)' }} />
+              <div style={{ textAlign: 'center' }}>
+                <div style={{ fontFamily: '"Cinzel",serif', fontSize: 16, fontWeight: 700, color: '#a78bfa' }}>{setup.outsiders}</div>
+                <div style={{ fontFamily: 'Georgia,serif', fontSize: 8, letterSpacing: 2, color: '#7a6d9a', textTransform: 'uppercase' }}>Out</div>
+              </div>
+              <div style={{ width: 1, height: 24, background: 'rgba(255,255,255,.08)' }} />
+              <div style={{ textAlign: 'center' }}>
+                <div style={{ fontFamily: '"Cinzel",serif', fontSize: 16, fontWeight: 700, color: '#ef4444' }}>{setup.minions}</div>
+                <div style={{ fontFamily: 'Georgia,serif', fontSize: 8, letterSpacing: 2, color: '#7a6d9a', textTransform: 'uppercase' }}>Min</div>
+              </div>
+              <div style={{ width: 1, height: 24, background: 'rgba(255,255,255,.08)' }} />
+              <div style={{ textAlign: 'center' }}>
+                <div style={{ fontFamily: '"Cinzel",serif', fontSize: 16, fontWeight: 700, color: '#dc2626' }}>1</div>
+                <div style={{ fontFamily: 'Georgia,serif', fontSize: 8, letterSpacing: 2, color: '#7a6d9a', textTransform: 'uppercase' }}>Demon</div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Status row */}
+        <div style={{ padding: '8px 18px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#7a6d9a' }}>
+            {count} / {maxPlayers} joined
+            {count >= minPlayers ? ' · all ready' : ` · need ${minPlayers - count} more`}
+          </span>
+          <span style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(34,197,94,.8)' }}>
+            ● All connected
+          </span>
+        </div>
+
       </div>
 
-      {/* CTA area at bottom */}
-      <div className="px-[18px] pb-[10px] pt-3 flex flex-col gap-3 z-10 flex-shrink-0" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 10px)' }}>
-        {err && <p style={{ color: '#ef4444', fontFamily: 'Georgia, serif', fontSize: 12, textAlign: 'center' }}>{err}</p>}
-        {amHost && count < minPlayers && (
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8', textAlign: 'center' }}>
-            Need {minPlayers - count} more player{minPlayers - count !== 1 ? 's' : ''}…
-          </p>
-        )}
+      {/* CTA area — fixed at bottom */}
+      <div
+        style={{
+          padding: '10px 18px 0', flexShrink: 0, position: 'relative', zIndex: 5,
+          paddingBottom: 'max(env(safe-area-inset-bottom), 10px)',
+        }}
+      >
+        {err && <p style={{ color: '#ef4444', fontFamily: 'Georgia,serif', fontSize: 12, textAlign: 'center', marginBottom: 6 }}>{err}</p>}
         {amHost && (
           <>
-            <button
-              onClick={() => setConfirming('close')}
-              style={{
-                fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(122,109,154,.4)',
-                background: 'none', border: 'none', cursor: 'pointer', textAlign: 'center', width: '100%', paddingBottom: 6,
-              }}
-            >
-              Close Room for Everyone
-            </button>
-            <GoldCTA label={starting ? 'Assigning roles…' : 'Start Game'} onClick={handleStart} disabled={!canStart || starting} />
+            <div style={{ textAlign: 'center', paddingBottom: 8 }}>
+              <button
+                onClick={() => setConfirming('close')}
+                style={{
+                  fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(122,109,154,.4)',
+                  background: 'none', border: 'none', cursor: 'pointer',
+                }}
+              >
+                Close Room for Everyone
+              </button>
+            </div>
+            <GoldCTA
+              label={starting ? 'Assigning roles…' : 'Start Game'}
+              onClick={handleStart}
+              disabled={!canStart || starting}
+            />
           </>
         )}
         {!amHost && (
-          <button
-            onClick={() => setConfirming('leave')}
-            style={{
-              fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(122,109,154,.4)',
-              background: 'none', border: 'none', cursor: 'pointer', textAlign: 'center', width: '100%',
-            }}
-          >
-            Leave Game
-          </button>
+          <div style={{ textAlign: 'center', paddingTop: 4 }}>
+            <button
+              onClick={() => setConfirming('leave')}
+              style={{
+                fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(122,109,154,.4)',
+                background: 'none', border: 'none', cursor: 'pointer',
+              }}
+            >
+              Leave Game
+            </button>
+          </div>
         )}
       </div>
 
@@ -455,12 +497,17 @@ export function LobbyScreen({ game }: { game: GameHook }) {
             <div className="flex gap-2">
               <button
                 className="flex-1 py-3 rounded-[14px] touch-manipulation"
-                style={{ border: '1px solid rgba(201,168,76,.4)', color: '#e2c97e', fontFamily: '"Cinzel", Georgia, serif', fontSize: 13 }}
+                style={{ border: '1px solid rgba(201,168,76,.4)', color: '#e2c97e', fontFamily: '"Cinzel",serif', fontSize: 13, background: 'none', cursor: 'pointer' }}
                 onClick={() => setConfirming(null)}
               >Cancel</button>
               <button
                 className="flex-1 py-3 rounded-[14px] touch-manipulation"
-                style={{ background: confirming === 'leave' ? 'rgba(201,168,76,.15)' : 'rgba(139,26,26,.4)', border: confirming === 'leave' ? '1px solid rgba(201,168,76,.4)' : '1px solid rgba(239,68,68,.4)', color: confirming === 'leave' ? '#e2c97e' : '#f87171', fontFamily: '"Cinzel", Georgia, serif', fontSize: 13 }}
+                style={{
+                  background: confirming === 'leave' ? 'rgba(201,168,76,.15)' : 'rgba(139,26,26,.4)',
+                  border: confirming === 'leave' ? '1px solid rgba(201,168,76,.4)' : '1px solid rgba(239,68,68,.4)',
+                  color: confirming === 'leave' ? '#e2c97e' : '#f87171',
+                  fontFamily: '"Cinzel",serif', fontSize: 13, cursor: 'pointer',
+                }}
                 onClick={confirming === 'leave' ? handleLeave : handleClose}
               >
                 {confirming === 'leave' ? 'Leave' : 'Close Room'}

@@ -10,11 +10,13 @@ export function SignalTopBar({
   phase,
   right,
   rightGold = false,
+  rightElement,
 }: {
   game: string
   phase?: string
   right?: string
   rightGold?: boolean
+  rightElement?: React.ReactNode
 }) {
   return (
     <div className="flex items-center px-5 pb-3 flex-shrink-0" style={{ borderBottom: '1px solid rgba(255,255,255,.06)' }}>
@@ -26,9 +28,9 @@ export function SignalTopBar({
         </>
       )}
       {!phase && <span style={{ flex: 1 }} />}
-      {right && (
+      {rightElement ?? (right && (
         <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, fontWeight: 600, color: rightGold ? '#c9a84c' : '#8878a8' }}>{right}</span>
-      )}
+      ))}
     </div>
   )
 }
@@ -229,7 +231,17 @@ function SheetSafeAreaBottom() {
   )
 }
 
-function SheetBackdrop({ onClose, title, children }: { onClose: () => void; title: string; children: React.ReactNode }) {
+function SheetBackdrop({
+  onClose,
+  title,
+  subtitle,
+  children,
+}: {
+  onClose: () => void
+  title: string
+  subtitle?: string
+  children: React.ReactNode
+}) {
   return createPortal(
     <div
       className="fixed inset-0 bg-black/60"
@@ -239,8 +251,12 @@ function SheetBackdrop({ onClose, title, children }: { onClose: () => void; titl
       <div style={SHEET_CONTAINER_STYLE} onClick={e => e.stopPropagation()}>
         <SheetDragHandle />
         <div style={{ display: 'flex', alignItems: 'center', padding: '12px 20px 0', flexShrink: 0 }}>
-          <span style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 14,
-            letterSpacing: 2, color: '#c9a84c', flex: 1 }}>{title}</span>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 14, letterSpacing: 2, color: '#c9a84c' }}>{title}</div>
+            {subtitle && (
+              <div style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#7a6d9a', marginTop: 2 }}>{subtitle}</div>
+            )}
+          </div>
           <button onClick={onClose} style={{
             width: 32, height: 32, borderRadius: '50%',
             background: 'rgba(255,255,255,.06)', border: '1px solid rgba(255,255,255,.1)',
@@ -263,45 +279,83 @@ function MyRoleSheet({ myPlayer, nightLog, onClose }: { myPlayer: Player; nightL
   const roleEmoji = roleDef.type === 'demon' ? '👹' : roleDef.type === 'minion' ? '😈' : roleDef.type === 'outsider' ? '🙈' : '✨'
   const isEvil = roleDef.alignment === 'evil'
   const typeLabel = roleDef.type.charAt(0).toUpperCase() + roleDef.type.slice(1)
-  const alignLabel = roleDef.alignment === 'good' ? 'Good' : 'Evil'
+  const teamLabel = isEvil ? 'EVIL TEAM' : 'GOOD TEAM'
+  const teamColor = isEvil ? '#ef4444' : '#60a5fa'
+  const teamBg    = isEvil ? 'rgba(139,26,26,.3)' : 'rgba(26,82,150,.28)'
+  const teamBorder = isEvil ? 'rgba(239,68,68,.45)' : 'rgba(59,130,246,.45)'
+  const cardBg    = isEvil ? 'linear-gradient(175deg,#1e0c14,#100609)' : 'linear-gradient(175deg,#080d20,#050810)'
+  const cardBorder = isEvil ? 'rgba(239,68,68,.42)' : 'rgba(59,130,246,.45)'
 
   return (
     <SheetBackdrop onClose={onClose} title="MY ROLE">
-      <div style={{ overflowY: 'auto', flex: 1, padding: '12px 20px 20px' }}>
-        <div style={{ textAlign: 'center', marginBottom: 16 }}>
-          <div style={{ fontSize: 40 }}>{roleEmoji}</div>
-          <div style={{ fontFamily: '"Cinzel",Georgia,serif', fontSize: 28, fontWeight: 700, color: isEvil ? '#f87171' : '#e2c97e', marginTop: 6 }}>
-            {roleDef.name}
+      <div style={{ overflowY: 'auto', flex: 1, padding: '14px 20px 0' }}>
+        {/* Compact role card */}
+        <div style={{
+          padding: '16px 18px', borderRadius: 16,
+          background: cardBg, border: `1px solid ${cardBorder}`,
+          boxShadow: '0 8px 30px rgba(0,0,0,.4)',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <div style={{
+              width: 56, height: 56, borderRadius: '50%', flexShrink: 0,
+              background: isEvil ? 'radial-gradient(#2a0a0a,#140404)' : 'radial-gradient(#04091e,#020508)',
+              border: `2px solid ${isEvil ? 'rgba(239,68,68,.5)' : 'rgba(59,130,246,.5)'}`,
+              boxShadow: isEvil ? '0 0 16px rgba(139,26,26,.4)' : '0 0 16px rgba(59,130,246,.3)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26,
+            }}>
+              {roleEmoji}
+            </div>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 18, color: '#f0dca0' }}>
+                {roleDef.name}
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
+                <div style={{
+                  padding: '3px 10px', borderRadius: 12, background: teamBg, border: `1px solid ${teamBorder}`,
+                  fontFamily: '"Cinzel",serif', fontSize: 10, letterSpacing: 1, color: teamColor,
+                }}>
+                  {teamLabel}
+                </div>
+                <div style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#7a6d9a' }}>{typeLabel}</div>
+              </div>
+            </div>
           </div>
-          <div style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: isEvil ? 'rgba(248,113,113,.6)' : 'rgba(201,168,76,.6)', letterSpacing: 2, marginTop: 4 }}>
-            {typeLabel} · {alignLabel}
+          <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid rgba(255,255,255,.06)' }}>
+            <p style={{ fontFamily: '"Spectral",Georgia,serif', fontStyle: 'italic', fontSize: 12, color: 'rgba(186,176,210,.8)', lineHeight: 1.6 }}>
+              {roleDef.ability}
+            </p>
           </div>
-          <p style={{ fontFamily: 'Spectral, Georgia, serif', fontStyle: 'italic', fontSize: 14, color: '#c8b8f0', marginTop: 12, lineHeight: 1.55 }}>
-            {roleDef.ability}
-          </p>
         </div>
 
         {!myPlayer.alive && (
-          <div style={{ background: 'rgba(255,255,255,.03)', border: '1px solid rgba(255,255,255,.07)', borderRadius: 12, padding: '10px 14px', marginBottom: 12, textAlign: 'center' }}>
+          <div style={{ marginTop: 10, background: 'rgba(255,255,255,.03)', border: '1px solid rgba(255,255,255,.07)', borderRadius: 12, padding: '10px 14px', textAlign: 'center' }}>
             <p style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#8878a8' }}>
-              ✝ You are dead
-              {!myPlayer.ghostVoteUsed ? ' — ghost vote available 👻' : ' — ghost vote used'}
+              ✝ You are dead{!myPlayer.ghostVoteUsed ? ' — ghost vote available 👻' : ' — ghost vote used'}
             </p>
           </div>
         )}
 
         {nightLog.length > 0 && (
-          <div>
-            <p style={{ fontFamily: '"Cinzel",Georgia,serif', fontSize: 10, letterSpacing: 2, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>
-              Night History
+          <div style={{ marginTop: 14 }}>
+            <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#7a6d9a', textTransform: 'uppercase', marginBottom: 10 }}>
+              Your Night History
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {nightLog.map((entry, i) => (
-                <div key={i} style={{ borderLeft: '3px solid rgba(201,168,76,.35)', paddingLeft: 10 }}>
-                  <p style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: 'rgba(136,120,168,.7)', marginBottom: 2 }}>Night {entry.night}</p>
-                  <p style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#c8b8f0' }}>{entry.summary}</p>
-                </div>
-              ))}
+              {nightLog.map((entry, i) => {
+                const isCurrent = i === nightLog.length - 1
+                return (
+                  <div key={i} style={{
+                    padding: '10px 14px', borderRadius: 12,
+                    background: isCurrent ? 'rgba(201,168,76,.06)' : 'rgba(255,255,255,.03)',
+                    border: isCurrent ? '1px solid rgba(201,168,76,.18)' : '1px solid rgba(255,255,255,.07)',
+                  }}>
+                    <p style={{ fontFamily: 'Georgia,serif', fontSize: 10, letterSpacing: 2, color: '#7a6d9a', marginBottom: 4 }}>
+                      NIGHT {entry.night}{isCurrent ? ' · CURRENT' : ''}
+                    </p>
+                    <p style={{ fontFamily: '"Cinzel",serif', fontSize: 14, color: '#e2c97e' }}>{entry.summary}</p>
+                  </div>
+                )
+              })}
             </div>
           </div>
         )}
@@ -337,18 +391,11 @@ const TB_SHORT_ABILITIES: Record<string, string> = {
   imp:          'kills nightly · can self-clone to Minion',
 }
 
-const TEAM_ACCENT: Record<string, string> = {
-  Townsfolk: '#3b82f6',
-  Outsiders: '#a78bfa',
-  Minions:   'rgba(239,68,68,.7)',
-  Demon:     '#dc2626',
-}
-
 const TB_GROUPS = [
-  { label: 'Townsfolk', ids: ['washerwoman','librarian','investigator','chef','empath','fortuneTeller','undertaker','monk','ravenkeeper','virgin','slayer','soldier','mayor'], tint: 'rgba(59,130,246,.08)', border: 'rgba(59,130,246,.2)' },
-  { label: 'Outsiders',  ids: ['butler','drunk','recluse','saint'], tint: 'rgba(167,139,250,.08)', border: 'rgba(167,139,250,.2)' },
-  { label: 'Minions',    ids: ['poisoner','spy','scarletWoman','baron'], tint: 'rgba(239,68,68,.08)', border: 'rgba(239,68,68,.2)' },
-  { label: 'Demon',      ids: ['imp'], tint: 'rgba(220,38,38,.08)', border: 'rgba(220,38,38,.2)' },
+  { label: 'Townsfolk', color: '#3b82f6',             ids: ['washerwoman','librarian','investigator','chef','empath','fortuneTeller','undertaker','monk','ravenkeeper','virgin','slayer','soldier','mayor'], tint: 'rgba(59,130,246,.06)', border: '3px solid #3b82f6' },
+  { label: 'Outsiders',  color: '#a78bfa',             ids: ['butler','drunk','recluse','saint'], tint: 'rgba(167,139,250,.06)', border: '3px solid #a78bfa' },
+  { label: 'Minions',    color: 'rgba(239,68,68,.7)',  ids: ['poisoner','spy','scarletWoman','baron'], tint: 'rgba(239,68,68,.06)', border: '3px solid rgba(239,68,68,.6)' },
+  { label: 'Demon',      color: '#dc2626',             ids: ['imp'], tint: 'rgba(220,38,38,.08)', border: '4px solid #dc2626' },
 ]
 
 function AllRolesSheet({ onClose }: { onClose: () => void }) {
@@ -370,58 +417,78 @@ function AllRolesSheet({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <SheetBackdrop onClose={onClose} title="ALL ROLES">
+    <SheetBackdrop onClose={onClose} title="ALL ROLES" subtitle="All possible roles · tap to eliminate">
       <div style={{ display: 'flex', alignItems: 'center', padding: '8px 20px 4px', flexShrink: 0 }}>
+        <p style={{ fontFamily: 'Georgia,serif', fontStyle: 'italic', fontSize: 9, color: 'rgba(122,109,154,.5)', flex: 1 }}>
+          Tap any role to grey it out — personal elimination tool, not shared
+        </p>
         <button
           onClick={clearAll}
-          style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(136,120,168,.6)', background: 'none', border: 'none', cursor: 'pointer', marginLeft: 'auto' }}
+          style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(136,120,168,.6)', background: 'none', border: 'none', cursor: 'pointer', flexShrink: 0 }}
         >
           Clear All
         </button>
       </div>
-      <div style={{ overflowY: 'auto', flex: 1, padding: '0 14px 16px' }}>
-        {TB_GROUPS.map(group => {
-          const teamAccent = TEAM_ACCENT[group.label] ?? '#8878a8'
-          return (
-            <div key={group.label} style={{ marginBottom: 14 }}>
-              <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 6 }}>
-                {group.label}
-              </p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                {group.ids.map(id => {
-                  const elim = isElim(id)
-                  const roleDef = ROLES[id as keyof typeof ROLES]
-                  if (!roleDef) return null
-                  const shortAbility = TB_SHORT_ABILITIES[id] ?? roleDef.ability
-                  return (
-                    <button
-                      key={id}
-                      onClick={() => toggleElim(id)}
-                      style={elim ? {
-                        display: 'flex', alignItems: 'center', height: 36, padding: '0 12px 0 10px', borderRadius: 9,
-                        background: 'rgba(255,255,255,.02)', opacity: 0.35, borderLeft: 'none',
-                        border: '1px solid rgba(255,255,255,.05)', textAlign: 'left', cursor: 'pointer',
-                      } : {
-                        display: 'flex', alignItems: 'center', height: 36, padding: '0 12px 0 10px', borderRadius: 9,
-                        background: group.tint, borderLeft: `3px solid ${teamAccent}`,
-                        border: `1px solid ${group.border}`, textAlign: 'left', cursor: 'pointer',
-                      }}
-                    >
-                      <span style={{ fontFamily: '"Cinzel",Georgia,serif', fontSize: 12, color: elim ? '#8878a8' : '#e8d5b0',
-                        textDecoration: elim ? 'line-through' : 'none', flexShrink: 0, marginRight: 8 }}>
-                        {roleDef.name}
-                      </span>
-                      <span style={{ fontFamily: 'Georgia,serif', fontStyle: 'italic', fontSize: 10, color: '#8878a8',
-                        lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
+      <div style={{ overflowY: 'auto', flex: 1, padding: '0 20px 16px' }}>
+        {TB_GROUPS.map(group => (
+          <div key={group.label} style={{ marginBottom: 12 }}>
+            <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: group.color, textTransform: 'uppercase', marginBottom: 6 }}>
+              {group.label} · {group.ids.length}
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {group.ids.map(id => {
+                const elim = isElim(id)
+                const roleDef = ROLES[id as keyof typeof ROLES]
+                if (!roleDef) return null
+                const shortAbility = TB_SHORT_ABILITIES[id] ?? roleDef.ability
+                const isDemon = id === 'imp'
+                return (
+                  <button
+                    key={id}
+                    onClick={() => toggleElim(id)}
+                    style={elim ? {
+                      display: 'flex', alignItems: 'center', height: 36,
+                      padding: '0 10px', borderRadius: 9,
+                      background: 'rgba(255,255,255,.02)', opacity: 0.35,
+                      border: '1px solid rgba(255,255,255,.04)',
+                      textAlign: 'left', cursor: 'pointer', width: '100%',
+                    } : {
+                      display: 'flex', alignItems: 'center', height: isDemon ? 38 : 36,
+                      padding: `0 12px 0 10px`, borderRadius: 9,
+                      background: group.tint,
+                      borderLeft: group.border,
+                      border: 'none',
+                      textAlign: 'left', cursor: 'pointer', width: '100%',
+                    }}
+                  >
+                    {isDemon && !elim && (
+                      <span style={{ fontSize: 12, marginRight: 8, flexShrink: 0 }}>💀</span>
+                    )}
+                    <span style={{
+                      fontFamily: '"Cinzel",Georgia,serif', fontSize: 11,
+                      color: elim ? '#7a6d9a' : '#ddd0bc',
+                      textDecoration: elim ? 'line-through' : 'none',
+                      flex: 1,
+                    }}>
+                      {roleDef.name}
+                    </span>
+                    {elim ? (
+                      <span style={{ fontSize: 9, color: '#7a6d9a', flexShrink: 0 }}>✕</span>
+                    ) : (
+                      <span style={{
+                        fontFamily: '"Spectral",Georgia,serif', fontStyle: 'italic', fontSize: 9,
+                        color: '#7a6d9a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                        flexShrink: 0, maxWidth: '55%',
+                      }}>
                         {shortAbility}
                       </span>
-                    </button>
-                  )
-                })}
-              </div>
+                    )}
+                  </button>
+                )
+              })}
             </div>
-          )
-        })}
+          </div>
+        ))}
       </div>
     </SheetBackdrop>
   )
@@ -432,55 +499,72 @@ function AllRolesSheet({ onClose }: { onClose: () => void }) {
 function GameLogSheet({ gameState, onClose }: { gameState: GameState; onClose: () => void }) {
   const players = gameState.players
   const completedNoms = Object.values(gameState.nominations).filter(n => n.complete)
-  const deadPlayerIds = Object.values(players).filter(p => !p.alive).map(p => p.id)
   const killedLastNight = gameState.killedLastNightIds ?? []
+  const allDeadIds = Object.values(players).filter(p => !p.alive).map(p => p.id)
 
   return (
     <SheetBackdrop onClose={onClose} title="GAME LOG">
-      <div style={{ overflowY: 'auto', flex: 1, padding: '12px 18px 16px' }}>
-        {/* Night kills */}
+      <div style={{ overflowY: 'auto', flex: 1, padding: '14px 20px 0' }}>
+
+        {/* Night kills this phase */}
         {killedLastNight.length > 0 && (
-          <div style={{ marginBottom: 12 }}>
-            <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 6 }}>Last Night</p>
-            {killedLastNight.map(id => (
-              <div key={id} style={{ borderLeft: '3px solid #ef4444', paddingLeft: 10, marginBottom: 6 }}>
-                <p style={{ fontFamily: '"Cinzel",Georgia,serif', fontSize: 13, color: '#f87171' }}>
-                  💀 {players[id]?.name ?? id} died in the night
-                </p>
-              </div>
-            ))}
-          </div>
+          <>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+              <div style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#7a6d9a', textTransform: 'uppercase' }}>Last Night</div>
+              <div style={{ flex: 1, height: 1, background: 'rgba(122,109,154,.1)' }} />
+            </div>
+            <div style={{ paddingLeft: 12, borderLeft: '2px solid rgba(239,68,68,.2)', marginBottom: 14 }}>
+              {killedLastNight.map(id => (
+                <div key={id} style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: 'rgba(221,208,188,.8)', marginBottom: 4 }}>
+                  💀 <strong style={{ color: '#ddd0bc' }}>{players[id]?.name ?? id}</strong> found dead at dawn
+                </div>
+              ))}
+            </div>
+          </>
         )}
 
         {/* Today's nominations */}
         {completedNoms.length > 0 && (
-          <div style={{ marginBottom: 12 }}>
-            <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 6 }}>
-              Day {gameState.dayNumber} — Nominations
-            </p>
-            {[...completedNoms].reverse().map(n => (
-              <div key={n.id} style={{ borderLeft: '3px solid #c9a84c', paddingLeft: 10, marginBottom: 6 }}>
-                <p style={{ fontFamily: '"Cinzel",Georgia,serif', fontSize: 12, color: '#e2c97e' }}>
-                  {players[n.nominatorId]?.name} nominated {players[n.nominatedId]?.name} — {n.votes.length} votes
-                </p>
+          <>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+              <div style={{ padding: '2px 8px', borderRadius: 6, background: 'rgba(201,168,76,.12)', border: '1px solid rgba(201,168,76,.3)', fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 2, color: '#c9a84c', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
+                Day {gameState.dayNumber} · Now
               </div>
-            ))}
-          </div>
+              <div style={{ flex: 1, height: 1, background: 'rgba(201,168,76,.15)' }} />
+            </div>
+            <div style={{ paddingLeft: 12, borderLeft: '2px solid rgba(201,168,76,.25)', marginBottom: 14 }}>
+              {[...completedNoms].reverse().map(n => (
+                <div key={n.id} style={{ marginBottom: 6 }}>
+                  <div style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: 'rgba(221,208,188,.8)' }}>
+                    <strong style={{ color: '#ddd0bc' }}>{players[n.nominatorId]?.name}</strong> nominated <strong style={{ color: '#ddd0bc' }}>{players[n.nominatedId]?.name}</strong>
+                  </div>
+                  <div style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#7a6d9a', marginTop: 2 }}>
+                    {n.votes.length} votes
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
         )}
 
         {/* Dead players */}
-        {deadPlayerIds.length > 0 && (
-          <div style={{ marginBottom: 12 }}>
-            <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 6 }}>Dead</p>
-            {deadPlayerIds.map(id => (
-              <div key={id} style={{ borderLeft: '3px solid #6366f1', paddingLeft: 10, marginBottom: 4 }}>
-                <p style={{ fontFamily: '"Cinzel",Georgia,serif', fontSize: 12, color: '#8878a8' }}>✝ {players[id]?.name}</p>
-              </div>
-            ))}
-          </div>
+        {allDeadIds.length > 0 && (
+          <>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+              <div style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#7a6d9a', textTransform: 'uppercase' }}>Dead</div>
+              <div style={{ flex: 1, height: 1, background: 'rgba(122,109,154,.1)' }} />
+            </div>
+            <div style={{ paddingLeft: 12, borderLeft: '2px solid rgba(100,100,120,.2)', marginBottom: 14 }}>
+              {allDeadIds.map(id => (
+                <div key={id} style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#8878a8', marginBottom: 3 }}>
+                  ✝ {players[id]?.name}
+                </div>
+              ))}
+            </div>
+          </>
         )}
 
-        {completedNoms.length === 0 && killedLastNight.length === 0 && deadPlayerIds.length === 0 && (
+        {completedNoms.length === 0 && killedLastNight.length === 0 && allDeadIds.length === 0 && (
           <p style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: 'rgba(136,120,168,.5)', textAlign: 'center', marginTop: 16 }}>
             No events yet.
           </p>
@@ -578,13 +662,23 @@ export function HudBar({ myPlayer, nightLog, gameState, amHost, onLeave, onClose
         display: 'flex',
         paddingBottom: 'env(safe-area-inset-bottom)',
       }}>
-        {buttons.map(btn => (
+        {buttons.map((btn, idx) => (
           <button
             key={btn.id}
             onClick={() => setOpen(open === btn.id ? null : btn.id)}
-            style={{ flex: 1, height: 52, flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, display: 'flex', background: 'none', border: 'none', cursor: 'pointer' }}
+            style={{
+              flex: 1, height: 52, flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+              gap: 2, display: 'flex', background: 'none', border: 'none', cursor: 'pointer',
+              borderLeft: idx > 0 ? '1px solid rgba(255,255,255,.06)' : undefined,
+            }}
           >
-            <span style={{ fontSize: 15, color: open === btn.id ? '#c9a84c' : '#7a6d9a' }}>{btn.icon}</span>
+            <span style={{
+              fontSize: btn.id === 'more' ? 17 : 15,
+              color: open === btn.id ? '#c9a84c' : '#7a6d9a',
+              fontFamily: btn.id === 'more' ? '"Cinzel",serif' : undefined,
+              lineHeight: btn.id === 'more' ? 1 : undefined,
+              marginTop: btn.id === 'more' ? 3 : undefined,
+            }}>{btn.icon}</span>
             <span style={{ fontFamily: 'Georgia,serif', fontSize: 7, letterSpacing: 1, color: open === btn.id ? 'rgba(201,168,76,.6)' : 'rgba(122,109,154,.6)', textTransform: 'uppercase' }}>{btn.label}</span>
           </button>
         ))}

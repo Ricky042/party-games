@@ -262,9 +262,12 @@ export function DayScreen({ game }: { game: GameHook }) {
         <div className="flex-shrink-0 pt-3">
           <SignalTopBar
             game="BOTC"
-            phase={`Day ${gameState.dayNumber} · Vote`}
-            right={nomTimeLeft !== null ? formatTime(nomTimeLeft) : undefined}
-            rightGold={true}
+            phase={`Day ${gameState.dayNumber} · Nominating`}
+            rightElement={nomTimeLeft !== null ? (
+              <div style={{ padding: '4px 10px', borderRadius: 8, border: '1px solid rgba(239,68,68,.5)', background: 'rgba(239,68,68,.1)' }}>
+                <span style={{ fontFamily: '"Cinzel",serif', fontSize: 12, fontWeight: 700, color: '#f87171' }}>{formatTime(nomTimeLeft)}</span>
+              </div>
+            ) : undefined}
           />
         </div>
         <NominationView
@@ -560,21 +563,32 @@ function NominationView({
     <div className="flex-1 min-h-0 overflow-y-auto">
       <div style={{ padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 16 }}>
 
-        {/* Hero: nominator → accused */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 20, padding: '8px 0' }}>
+        {/* NOMINATION label */}
+        <div style={{ textAlign: 'center' }}>
+          <span style={{ fontFamily: '"Cinzel",serif', fontSize: 10, letterSpacing: 4, color: 'rgba(239,68,68,.6)', textTransform: 'uppercase' }}>
+            Nomination
+          </span>
+        </div>
+
+        {/* Hero: nominator ⟶ accused */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16, padding: '4px 0' }}>
           {/* Nominator disk (62×62) */}
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
             <div style={{ width: 62, height: 62, borderRadius: '50%', background: nomColor,
               border: '2px solid rgba(255,255,255,.2)', display: 'flex', alignItems: 'center',
               justifyContent: 'center', fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 22, color: 'white' }}>
               {nominator?.name[0].toUpperCase()}
             </div>
-            <span style={{ fontFamily: '"Cinzel",serif', fontSize: 11, color: '#8878a8' }}>{nominator?.name}</span>
-            <span style={{ fontFamily: 'Georgia,serif', fontSize: 9, color: 'rgba(136,120,168,.5)', letterSpacing: 1 }}>NOMINATES</span>
+            <span style={{ fontFamily: '"Cinzel",serif', fontSize: 11, color: '#ddd0bc' }}>{nominator?.name}</span>
+            <span style={{ fontFamily: 'Georgia,serif', fontSize: 9, color: 'rgba(136,120,168,.45)', letterSpacing: 1 }}>nominator</span>
           </div>
-          <span style={{ fontSize: 20, color: 'rgba(201,168,76,.5)' }}>→</span>
+          {/* Arrow */}
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, paddingBottom: 20 }}>
+            <span style={{ fontSize: 18, color: 'rgba(201,168,76,.5)', lineHeight: 1 }}>⟶</span>
+            <span style={{ fontFamily: 'Georgia,serif', fontStyle: 'italic', fontSize: 9, color: 'rgba(136,120,168,.4)' }}>nominates</span>
+          </div>
           {/* Accused disk (76×76) gold border */}
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
             <div style={{ width: 76, height: 76, borderRadius: '50%', background: accColor,
               border: '3px solid #c9a84c', boxShadow: '0 0 18px rgba(201,168,76,.3)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -582,6 +596,7 @@ function NominationView({
               {nominated?.name[0].toUpperCase()}
             </div>
             <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: '#e2c97e', fontWeight: 700 }}>{nominated?.name}</span>
+            <span style={{ fontFamily: 'Georgia,serif', fontSize: 9, color: 'rgba(136,120,168,.45)', letterSpacing: 1 }}>accused</span>
           </div>
         </div>
 

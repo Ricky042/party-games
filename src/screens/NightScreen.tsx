@@ -290,15 +290,51 @@ export function NightScreen({ game }: { game: GameHook }) {
 
   // ── INPUT PHASE ─────────────────────────────────────────────────────────────
 
+  const circumference = 477.5
+  const arcFrac = timeLeft !== null ? Math.min(1, timeLeft / 60) : 1
+  const dashOffset = circumference * (1 - arcFrac)
+
   return (
     <div className="h-dvh overflow-hidden flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)' }}>
       <div className="pt-3">
         <SignalTopBar
           game="BOTC"
           phase={`Night ${nightNumber}`}
-          right={timeLeft !== null ? `${timeLeft}s` : (hasMyChoice && !hasSubmitted ? 'Your action' : 'Waiting')}
-          rightGold={timeLeft !== null || (hasMyChoice && !hasSubmitted)}
         />
+      </div>
+
+      {/* Night heading + ring timer */}
+      <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '8px 0 4px', gap: 6 }}>
+        <div style={{ fontFamily: '"Cinzel",serif', fontSize: 13, letterSpacing: 8, color: 'rgba(201,168,76,.7)', textTransform: 'uppercase' }}>
+          Night {nightNumber}
+        </div>
+        {timeLeft !== null && (
+          <svg width="180" height="180" style={{ display: 'block', transform: 'rotate(-90deg)' }}>
+            <circle cx="90" cy="90" r="76" fill="none" stroke="rgba(255,255,255,.06)" strokeWidth="9" />
+            <circle
+              cx="90" cy="90" r="76" fill="none"
+              stroke={timeLeft <= 10 ? '#ef4444' : '#c9a84c'}
+              strokeWidth="9"
+              strokeLinecap="round"
+              strokeDasharray={circumference}
+              strokeDashoffset={dashOffset}
+              style={{ transition: 'stroke-dashoffset .5s linear, stroke .3s' }}
+            />
+            <text
+              x="90" y="90"
+              textAnchor="middle" dominantBaseline="middle"
+              style={{ transform: 'rotate(90deg)', transformOrigin: '90px 90px' }}
+              fontFamily='"Cinzel",serif' fontWeight="700"
+              fontSize={timeLeft >= 100 ? 24 : 30}
+              fill={timeLeft <= 10 ? '#f87171' : '#e2c97e'}
+            >
+              {timeLeft}s
+            </text>
+          </svg>
+        )}
+        <div style={{ fontFamily: 'Georgia,serif', fontStyle: 'italic', fontSize: 12, color: 'rgba(136,120,168,.6)' }}>
+          Everyone acts at once — choose carefully
+        </div>
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto">
