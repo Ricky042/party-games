@@ -24,8 +24,8 @@ interface CircleProps {
 function InteractiveCircle({ gameState, seatOrder, myPlayerId, selectedTarget, canNominate, blockNom, activeNomination, onSelect }: CircleProps) {
   const players = gameState.players
   const count = seatOrder.length
-  const r = count <= 8 ? 100 : count <= 12 ? 110 : 118
-  const DISK = 30
+  const r = 120
+  const DISK = 24
   const CX = 177, CY = 155
 
   return (
@@ -75,7 +75,7 @@ function InteractiveCircle({ gameState, seatOrder, myPlayerId, selectedTarget, c
               <circle cx={x} cy={y} r={DISK} fill={color} stroke="rgba(255,255,255,.18)" strokeWidth={1.5} />
               {/* Initial */}
               <text x={x} y={y + 1} textAnchor="middle" dominantBaseline="middle"
-                fontSize={16} fontWeight="bold" fontFamily='"Cinzel",Georgia,serif' fill="white">
+                fontSize={15} fontWeight="bold" fontFamily='"Cinzel",Georgia,serif' fill="white">
                 {p.name[0].toUpperCase()}
               </text>
               {/* Dead cross */}
