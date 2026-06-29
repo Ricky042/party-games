@@ -656,9 +656,14 @@ export function HudBar({ myPlayer, nightLog, gameState, amHost, onLeave, onClose
   return (
     <>
       <div style={{
-        flexShrink: 0,
+        position: 'fixed',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        zIndex: 40,
         borderTop: '1px solid rgba(255,255,255,.08)',
-        background: 'rgba(8,7,15,.92)',
+        background: 'rgba(8,7,15,.96)',
+        backdropFilter: 'blur(12px)',
         display: 'flex',
         paddingBottom: 'env(safe-area-inset-bottom)',
       }}>

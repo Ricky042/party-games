@@ -180,7 +180,7 @@ export function NightScreen({ game }: { game: GameHook }) {
           <SignalTopBar game="BOTC" phase={`Night ${nightNumber}`} right="Dawn" rightGold={false} />
         </div>
 
-        <div className="flex-1 min-h-0 flex flex-col z-10 w-full overflow-y-auto">
+        <div className="flex-1 min-h-0 flex flex-col z-10 w-full overflow-y-auto" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
         <div className="my-auto flex flex-col items-center gap-5 px-[18px] py-5 w-full">
           {/* Dawn header */}
           <div className="text-center">
@@ -337,7 +337,7 @@ export function NightScreen({ game }: { game: GameHook }) {
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto">
+      <div className="flex-1 min-h-0 overflow-y-auto" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
         <div className="flex flex-col gap-5 px-[18px] py-4 w-full">
 
           {/* Night actions (when player has an action) */}

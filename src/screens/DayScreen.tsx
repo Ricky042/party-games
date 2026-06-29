@@ -310,7 +310,7 @@ export function DayScreen({ game }: { game: GameHook }) {
         </div>
       )}
 
-      <div className={`flex flex-col z-10 overflow-y-auto ${timeLeft !== null ? 'flex-shrink-0 max-h-[60vh]' : 'flex-1 min-h-0'}`}>
+      <div className={`flex flex-col z-10 overflow-y-auto ${timeLeft !== null ? 'flex-shrink-0 max-h-[60vh]' : 'flex-1 min-h-0'}`} style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
       <div className="flex flex-col gap-4 px-[18px] py-3 w-full">
 
         {/* Death reveal banner */}
@@ -560,7 +560,7 @@ function NominationView({
   const canVoteNo  = !locked && myPlayer.alive && myVotedYes
 
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto">
+    <div className="flex-1 min-h-0 overflow-y-auto" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
       <div style={{ padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 16 }}>
 
         {/* NOMINATION label */}
