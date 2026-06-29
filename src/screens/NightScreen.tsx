@@ -7,39 +7,7 @@ import { SignalTopBar, HudBar } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
 
-// ── Static TB Night Order ────────────────────────────────────────────────────
 
-const TB_NIGHT_ORDER_FIRST = [
-  { id: 'poisoner',     name: 'Poisoner',      team: 'Minion'    },
-  { id: 'washerwoman',  name: 'Washerwoman',   team: 'Townsfolk' },
-  { id: 'librarian',    name: 'Librarian',     team: 'Townsfolk' },
-  { id: 'investigator', name: 'Investigator',  team: 'Townsfolk' },
-  { id: 'chef',         name: 'Chef',          team: 'Townsfolk' },
-  { id: 'empath',       name: 'Empath',        team: 'Townsfolk' },
-  { id: 'fortuneTeller',name: 'Fortune Teller',team: 'Townsfolk' },
-  { id: 'butler',       name: 'Butler',        team: 'Outsider'  },
-  { id: 'spy',          name: 'Spy',           team: 'Minion'    },
-]
-
-const TB_NIGHT_ORDER_OTHER = [
-  { id: 'poisoner',     name: 'Poisoner',      team: 'Minion'    },
-  { id: 'monk',         name: 'Monk',          team: 'Townsfolk' },
-  { id: 'scarletWoman', name: 'Scarlet Woman', team: 'Minion'    },
-  { id: 'imp',          name: 'Imp',           team: 'Demon'     },
-  { id: 'ravenkeeper',  name: 'Ravenkeeper',   team: 'Townsfolk' },
-  { id: 'empath',       name: 'Empath',        team: 'Townsfolk' },
-  { id: 'fortuneTeller',name: 'Fortune Teller',team: 'Townsfolk' },
-  { id: 'undertaker',   name: 'Undertaker',    team: 'Townsfolk' },
-  { id: 'butler',       name: 'Butler',        team: 'Outsider'  },
-  { id: 'spy',          name: 'Spy',           team: 'Minion'    },
-]
-
-function teamColour(team: string, alpha: number) {
-  if (team === 'Demon')    return `rgba(220,38,38,${alpha})`
-  if (team === 'Minion')   return `rgba(239,68,68,${alpha})`
-  if (team === 'Outsider') return `rgba(167,139,250,${alpha})`
-  return `rgba(59,130,246,${alpha})`
-}
 
 export function NightScreen({ game }: { game: GameHook }) {
   const { gameState, myPlayer, myPlayerId, amHost, updateGame, leaveGame, closeRoom } = game
@@ -160,9 +128,6 @@ export function NightScreen({ game }: { game: GameHook }) {
   const lunaticT2Name   = lunaticChoice?.t2 ? gameState.players[lunaticChoice.t2]?.name : null
   const lunaticT3Name   = lunaticChoice?.t3 ? gameState.players[lunaticChoice.t3]?.name : null
   const lunaticTargets  = [lunaticT1Name, lunaticT2Name, lunaticT3Name].filter(Boolean).join(', ')
-
-  // Night order based on phase
-  const nightOrder = gameState.phase === 'firstNight' ? TB_NIGHT_ORDER_FIRST : TB_NIGHT_ORDER_OTHER
 
   // Whether player has an action this phase
   const isSpy = myPlayer.role === 'spy'
@@ -290,147 +255,114 @@ export function NightScreen({ game }: { game: GameHook }) {
 
   // ── INPUT PHASE ─────────────────────────────────────────────────────────────
 
-  const circumference = 477.5
-  const arcFrac = timeLeft !== null ? Math.min(1, timeLeft / 60) : 1
-  const dashOffset = circumference * (1 - arcFrac)
-
   return (
     <div className="h-dvh overflow-hidden flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)' }}>
       <div className="pt-3">
         <SignalTopBar
           game="BOTC"
           phase={`Night ${nightNumber}`}
+          right={hasMyChoice && !hasSubmitted ? 'Your turn' : undefined}
+          rightGold={hasMyChoice && !hasSubmitted}
         />
       </div>
 
-      {/* Night heading + ring timer */}
-      <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '8px 0 4px', gap: 6 }}>
-        <div style={{ fontFamily: '"Cinzel",serif', fontSize: 13, letterSpacing: 8, color: 'rgba(201,168,76,.7)', textTransform: 'uppercase' }}>
-          Night {nightNumber}
-        </div>
-        {timeLeft !== null && (
-          <svg width="180" height="180" style={{ display: 'block', transform: 'rotate(-90deg)' }}>
-            <circle cx="90" cy="90" r="76" fill="none" stroke="rgba(255,255,255,.06)" strokeWidth="9" />
-            <circle
-              cx="90" cy="90" r="76" fill="none"
-              stroke={timeLeft <= 10 ? '#ef4444' : '#c9a84c'}
-              strokeWidth="9"
-              strokeLinecap="round"
-              strokeDasharray={circumference}
-              strokeDashoffset={dashOffset}
-              style={{ transition: 'stroke-dashoffset .5s linear, stroke .3s' }}
-            />
-            <text
-              x="90" y="90"
-              textAnchor="middle" dominantBaseline="middle"
-              style={{ transform: 'rotate(90deg)', transformOrigin: '90px 90px' }}
-              fontFamily='"Cinzel",serif' fontWeight="700"
-              fontSize={timeLeft >= 100 ? 24 : 30}
-              fill={timeLeft <= 10 ? '#f87171' : '#e2c97e'}
-            >
-              {timeLeft}s
-            </text>
-          </svg>
-        )}
-        <div style={{ fontFamily: 'Georgia,serif', fontStyle: 'italic', fontSize: 12, color: 'rgba(136,120,168,.6)' }}>
-          Everyone acts at once — choose carefully
-        </div>
-      </div>
-
-      <div className="flex-1 min-h-0 overflow-y-auto" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
-        <div className="flex flex-col gap-5 px-[18px] py-4 w-full">
-
-          {/* Night actions (when player has an action) */}
-          {!showSleepScreen && (
+      {showSleepScreen ? (
+        /* No action — large centered countdown */
+        <div className="flex-1 flex flex-col items-center justify-center" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
+          {timeLeft !== null ? (
             <>
-              {myEvilInfo && (
-                <NightAction role={myPlayer.displayRole} info={myEvilInfo} players={[]} timeLeft={timeLeft} />
-              )}
-              {myInfo && hasMyChoice && !hasSubmitted && (
-                <NightAction
-                  role={myPlayer.displayRole}
-                  info={myInfo}
-                  players={playersForChoice}
-                  roles={infoRoles}
-                  timeLeft={timeLeft}
-                  submitted={false}
-                  showHeader={!myEvilInfo}
-                  onSubmitOne={(id) => handleSubmitChoice(id)}
-                  onSubmitTwo={(id1, id2) => handleSubmitChoice(id1, id2)}
-                  onSubmitThree={(id1, id2, id3) => handleSubmitChoice(id1, id2, id3)}
-                />
-              )}
-              {myInfo && hasMyChoice && hasSubmitted && (
-                <NightAction
-                  role={myPlayer.displayRole}
-                  info={myInfo}
-                  players={playersForChoice}
-                  roles={infoRoles}
-                  timeLeft={timeLeft}
-                  submitted={true}
-                  showHeader={!myEvilInfo}
-                />
-              )}
-              {showPassiveInfo && (
-                <NightAction role={myPlayer.displayRole} info={myInfo!} players={[]} timeLeft={timeLeft} showHeader={!myEvilInfo} />
-              )}
-            </>
-          )}
-
-          {/* Night Order — always visible */}
-          <div>
-            <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#8878a8',
-              textTransform: 'uppercase', marginBottom: 8 }}>
-              POSSIBLE NIGHT ORDER
-            </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-              {nightOrder.map((role, i) => (
-                <div key={role.id} style={{
-                  display: 'flex', alignItems: 'center', gap: 8,
-                  padding: '5px 10px', borderRadius: 8,
-                  background: 'rgba(255,255,255,.02)',
-                }}>
-                  <div style={{
-                    width: 16, height: 16, borderRadius: '50%',
-                    border: '1px solid rgba(122,109,154,.18)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    fontFamily: 'Georgia,serif', fontSize: 7, color: 'rgba(122,109,154,.5)',
-                    flexShrink: 0,
-                  }}>{i + 1}</div>
-                  <span style={{
-                    fontFamily: '"Cinzel",serif', fontSize: 11,
-                    color: 'rgba(221,208,188,.7)', flex: 1,
-                  }}>{role.name}</span>
-                  <span style={{
-                    fontFamily: 'Georgia,serif', fontSize: 9,
-                    color: teamColour(role.team, 0.6),
-                  }}>{role.team}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Lunatic live feed */}
-          {lunaticPlayer && (
-            <div className="w-full rounded-[14px] p-3 flex flex-col gap-1.5"
-                 style={{ background: 'rgba(80,40,120,.18)', border: '1px solid rgba(130,80,200,.25)' }}>
-              <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: 'rgba(150,100,220,.65)', textTransform: 'uppercase' }}>
-                Lunatic's Selection
+              <p className="animate-timer-pulse tabular-nums" style={{
+                fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700,
+                fontSize: 'clamp(72px, 22vw, 96px)', lineHeight: 1,
+                color: timeLeft <= 10 ? '#ef4444' : '#f0dca0',
+              }}>
+                {timeLeft}
               </p>
-              {lunaticTargets ? (
-                <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 14, color: '#a78bfa' }}>
-                  {lunaticTargets}
-                </p>
-              ) : (
-                <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(130,80,200,.45)' }}>
-                  Lunatic has not chosen yet…
-                </p>
-              )}
-            </div>
+              <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 4, color: '#8878a8', marginTop: 10, textTransform: 'uppercase' }}>
+                seconds remaining
+              </p>
+            </>
+          ) : (
+            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 18, color: '#8878a8' }}>
+              Waiting…
+            </p>
           )}
-
         </div>
-      </div>
+      ) : (
+        /* Has action — timer at top, action UI below */
+        <div className="flex-1 min-h-0 overflow-y-auto" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
+          <div className="flex flex-col gap-5 px-[18px] py-4 w-full">
+
+            {/* Timer number above action */}
+            {timeLeft !== null && (
+              <div style={{ textAlign: 'center', paddingTop: 4 }}>
+                <p className="animate-timer-pulse tabular-nums" style={{
+                  fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700,
+                  fontSize: 'clamp(56px, 18vw, 80px)', lineHeight: 1,
+                  color: timeLeft <= 10 ? '#ef4444' : '#f0dca0',
+                }}>
+                  {timeLeft}
+                </p>
+                <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 4, color: '#8878a8', marginTop: 6, textTransform: 'uppercase' }}>
+                  seconds remaining
+                </p>
+              </div>
+            )}
+
+            {myEvilInfo && (
+              <NightAction role={myPlayer.displayRole} info={myEvilInfo} players={[]} timeLeft={timeLeft} />
+            )}
+            {myInfo && hasMyChoice && !hasSubmitted && (
+              <NightAction
+                role={myPlayer.displayRole}
+                info={myInfo}
+                players={playersForChoice}
+                roles={infoRoles}
+                timeLeft={timeLeft}
+                submitted={false}
+                showHeader={!myEvilInfo}
+                onSubmitOne={(id) => handleSubmitChoice(id)}
+                onSubmitTwo={(id1, id2) => handleSubmitChoice(id1, id2)}
+                onSubmitThree={(id1, id2, id3) => handleSubmitChoice(id1, id2, id3)}
+              />
+            )}
+            {myInfo && hasMyChoice && hasSubmitted && (
+              <NightAction
+                role={myPlayer.displayRole}
+                info={myInfo}
+                players={playersForChoice}
+                roles={infoRoles}
+                timeLeft={timeLeft}
+                submitted={true}
+                showHeader={!myEvilInfo}
+              />
+            )}
+            {showPassiveInfo && (
+              <NightAction role={myPlayer.displayRole} info={myInfo!} players={[]} timeLeft={timeLeft} showHeader={!myEvilInfo} />
+            )}
+
+            {/* Lunatic live feed */}
+            {lunaticPlayer && (
+              <div className="w-full rounded-[14px] p-3 flex flex-col gap-1.5"
+                   style={{ background: 'rgba(80,40,120,.18)', border: '1px solid rgba(130,80,200,.25)' }}>
+                <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: 'rgba(150,100,220,.65)', textTransform: 'uppercase' }}>
+                  Lunatic's Selection
+                </p>
+                {lunaticTargets ? (
+                  <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 14, color: '#a78bfa' }}>
+                    {lunaticTargets}
+                  </p>
+                ) : (
+                  <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(130,80,200,.45)' }}>
+                    Lunatic has not chosen yet…
+                  </p>
+                )}
+              </div>
+            )}
+
+          </div>
+        </div>
+      )}
 
       <HudBar
         myPlayer={myPlayer}

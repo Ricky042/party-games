@@ -149,13 +149,13 @@ export function LobbyScreen({ game }: { game: GameHook }) {
           {count} player{count !== 1 ? 's' : ''}
         </span>
       </div>
-      {/* Room code — subtle */}
-      <div style={{ textAlign: 'center', flexShrink: 0, zIndex: 5, marginTop: -2, marginBottom: 2, position: 'relative' }}>
-        <span style={{ fontFamily: '"Courier New", monospace', fontSize: 10, color: 'rgba(201,168,76,.35)', letterSpacing: 4 }}>{roomCode}</span>
+      {/* Room code — prominent */}
+      <div style={{ textAlign: 'center', flexShrink: 0, zIndex: 5, marginTop: -4, marginBottom: 4, position: 'relative' }}>
+        <span style={{ fontFamily: '"Cinzel", serif', fontSize: 22, fontWeight: 700, color: 'rgba(201,168,76,.75)', letterSpacing: 8 }}>{roomCode}</span>
       </div>
 
       {/* Scrollable content */}
-      <div className="flex-1 min-h-0 overflow-y-auto" style={{ position: 'relative', zIndex: 5 }}>
+      <div className="flex-1 min-h-0 overflow-y-auto" style={{ position: 'relative', zIndex: 5, paddingBottom: 300 }}>
 
         {/* Seating ring */}
         <div style={{ padding: '4px 18px 0' }}>
@@ -364,9 +364,21 @@ export function LobbyScreen({ game }: { game: GameHook }) {
           </div>
         </div>
 
-        {/* Script section */}
-        <div style={{ padding: '10px 18px 0' }}>
-          <div style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#7a6d9a', textTransform: 'uppercase', marginBottom: 7 }}>
+      </div>
+
+      {/* Fixed bottom panel: script + composition + status + CTA */}
+      <div style={{
+        position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 10,
+        background: 'rgba(8,7,15,.96)',
+        backdropFilter: 'blur(12px)',
+        borderTop: '1px solid rgba(255,255,255,.08)',
+        padding: '10px 18px',
+        paddingBottom: 'max(env(safe-area-inset-bottom), 14px)',
+        display: 'flex', flexDirection: 'column', gap: 8,
+      }}>
+        {/* Script selector */}
+        <div>
+          <div style={{ fontFamily: 'Georgia,serif', fontSize: 8, letterSpacing: 3, color: '#7a6d9a', textTransform: 'uppercase', marginBottom: 5 }}>
             Script
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
@@ -379,7 +391,7 @@ export function LobbyScreen({ game }: { game: GameHook }) {
                 <button
                   key={s.id}
                   style={{
-                    flex: 1, padding: '8px 12px', borderRadius: 10, textAlign: 'center',
+                    flex: 1, padding: '7px 12px', borderRadius: 10, textAlign: 'center',
                     fontFamily: 'Georgia,serif', fontSize: 12, cursor: 'pointer',
                     color:      active ? '#e2c97e' : 'rgba(122,109,154,.6)',
                     background: active ? 'rgba(201,168,76,.12)' : 'rgba(255,255,255,.03)',
@@ -392,39 +404,39 @@ export function LobbyScreen({ game }: { game: GameHook }) {
               )
             })}
           </div>
-
-          {/* Role composition */}
-          {setup && (
-            <div style={{
-              marginTop: 8, padding: '8px 12px', borderRadius: 10,
-              background: 'rgba(255,255,255,.03)', border: '1px solid rgba(255,255,255,.06)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16,
-            }}>
-              <div style={{ textAlign: 'center' }}>
-                <div style={{ fontFamily: '"Cinzel",serif', fontSize: 16, fontWeight: 700, color: '#3b82f6' }}>{setup.townsfolk}</div>
-                <div style={{ fontFamily: 'Georgia,serif', fontSize: 8, letterSpacing: 2, color: '#7a6d9a', textTransform: 'uppercase' }}>Town</div>
-              </div>
-              <div style={{ width: 1, height: 24, background: 'rgba(255,255,255,.08)' }} />
-              <div style={{ textAlign: 'center' }}>
-                <div style={{ fontFamily: '"Cinzel",serif', fontSize: 16, fontWeight: 700, color: '#a78bfa' }}>{setup.outsiders}</div>
-                <div style={{ fontFamily: 'Georgia,serif', fontSize: 8, letterSpacing: 2, color: '#7a6d9a', textTransform: 'uppercase' }}>Out</div>
-              </div>
-              <div style={{ width: 1, height: 24, background: 'rgba(255,255,255,.08)' }} />
-              <div style={{ textAlign: 'center' }}>
-                <div style={{ fontFamily: '"Cinzel",serif', fontSize: 16, fontWeight: 700, color: '#ef4444' }}>{setup.minions}</div>
-                <div style={{ fontFamily: 'Georgia,serif', fontSize: 8, letterSpacing: 2, color: '#7a6d9a', textTransform: 'uppercase' }}>Min</div>
-              </div>
-              <div style={{ width: 1, height: 24, background: 'rgba(255,255,255,.08)' }} />
-              <div style={{ textAlign: 'center' }}>
-                <div style={{ fontFamily: '"Cinzel",serif', fontSize: 16, fontWeight: 700, color: '#dc2626' }}>1</div>
-                <div style={{ fontFamily: 'Georgia,serif', fontSize: 8, letterSpacing: 2, color: '#7a6d9a', textTransform: 'uppercase' }}>Demon</div>
-              </div>
-            </div>
-          )}
         </div>
 
+        {/* Role composition */}
+        {setup && (
+          <div style={{
+            padding: '6px 12px', borderRadius: 10,
+            background: 'rgba(255,255,255,.03)', border: '1px solid rgba(255,255,255,.06)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16,
+          }}>
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ fontFamily: '"Cinzel",serif', fontSize: 16, fontWeight: 700, color: '#3b82f6' }}>{setup.townsfolk}</div>
+              <div style={{ fontFamily: 'Georgia,serif', fontSize: 8, letterSpacing: 2, color: '#7a6d9a', textTransform: 'uppercase' }}>Town</div>
+            </div>
+            <div style={{ width: 1, height: 24, background: 'rgba(255,255,255,.08)' }} />
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ fontFamily: '"Cinzel",serif', fontSize: 16, fontWeight: 700, color: '#a78bfa' }}>{setup.outsiders}</div>
+              <div style={{ fontFamily: 'Georgia,serif', fontSize: 8, letterSpacing: 2, color: '#7a6d9a', textTransform: 'uppercase' }}>Out</div>
+            </div>
+            <div style={{ width: 1, height: 24, background: 'rgba(255,255,255,.08)' }} />
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ fontFamily: '"Cinzel",serif', fontSize: 16, fontWeight: 700, color: '#ef4444' }}>{setup.minions}</div>
+              <div style={{ fontFamily: 'Georgia,serif', fontSize: 8, letterSpacing: 2, color: '#7a6d9a', textTransform: 'uppercase' }}>Min</div>
+            </div>
+            <div style={{ width: 1, height: 24, background: 'rgba(255,255,255,.08)' }} />
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ fontFamily: '"Cinzel",serif', fontSize: 16, fontWeight: 700, color: '#dc2626' }}>1</div>
+              <div style={{ fontFamily: 'Georgia,serif', fontSize: 8, letterSpacing: 2, color: '#7a6d9a', textTransform: 'uppercase' }}>Demon</div>
+            </div>
+          </div>
+        )}
+
         {/* Status row */}
-        <div style={{ padding: '8px 18px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#7a6d9a' }}>
             {count} / {maxPlayers} joined
             {count >= minPlayers ? ' · all ready' : ` · need ${minPlayers - count} more`}
@@ -434,44 +446,30 @@ export function LobbyScreen({ game }: { game: GameHook }) {
           </span>
         </div>
 
-      </div>
-
-      {/* CTA area — fixed at bottom */}
-      <div
-        style={{
-          padding: '10px 18px 0', flexShrink: 0, position: 'relative', zIndex: 5,
-          paddingBottom: 'max(env(safe-area-inset-bottom), 10px)',
-        }}
-      >
-        {err && <p style={{ color: '#ef4444', fontFamily: 'Georgia,serif', fontSize: 12, textAlign: 'center', marginBottom: 6 }}>{err}</p>}
+        {/* CTA */}
+        {err && <p style={{ color: '#ef4444', fontFamily: 'Georgia,serif', fontSize: 12, textAlign: 'center' }}>{err}</p>}
         {amHost && (
           <>
-            <div style={{ textAlign: 'center', paddingBottom: 8 }}>
-              <button
-                onClick={() => setConfirming('close')}
-                style={{
-                  fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(122,109,154,.4)',
-                  background: 'none', border: 'none', cursor: 'pointer',
-                }}
-              >
-                Close Room for Everyone
-              </button>
-            </div>
             <GoldCTA
               label={starting ? 'Assigning roles…' : 'Start Game'}
               onClick={handleStart}
               disabled={!canStart || starting}
             />
+            <div style={{ textAlign: 'center' }}>
+              <button
+                onClick={() => setConfirming('close')}
+                style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(122,109,154,.4)', background: 'none', border: 'none', cursor: 'pointer' }}
+              >
+                Close Room for Everyone
+              </button>
+            </div>
           </>
         )}
         {!amHost && (
-          <div style={{ textAlign: 'center', paddingTop: 4 }}>
+          <div style={{ textAlign: 'center' }}>
             <button
               onClick={() => setConfirming('leave')}
-              style={{
-                fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(122,109,154,.4)',
-                background: 'none', border: 'none', cursor: 'pointer',
-              }}
+              style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(122,109,154,.4)', background: 'none', border: 'none', cursor: 'pointer' }}
             >
               Leave Game
             </button>

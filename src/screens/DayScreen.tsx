@@ -279,10 +279,8 @@ export function DayScreen({ game }: { game: GameHook }) {
           nomTimeLeft={nomTimeLeft}
           blockNom={blockNom}
           busy={busy}
-          amHost={amHost}
           playerColor={playerColor}
           onVote={handleVote}
-          onEndDay={handleEndDay}
         />
         <HudBar myPlayer={myPlayer} nightLog={myNightLog} gameState={gameState} amHost={amHost} onLeave={leaveGame} onCloseRoom={closeRoom} />
       </div>
@@ -312,27 +310,6 @@ export function DayScreen({ game }: { game: GameHook }) {
 
       <div className={`flex flex-col z-10 overflow-y-auto ${timeLeft !== null ? 'flex-shrink-0 max-h-[60vh]' : 'flex-1 min-h-0'}`} style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
       <div className="flex flex-col gap-4 px-[18px] py-3 w-full">
-
-        {/* Death reveal banner */}
-        {gameState.killedLastNightIds.length > 0 ? (
-          <div className="flex items-center gap-3 rounded-[14px] p-3"
-               style={{ background: 'rgba(100,14,14,.15)', border: '1px solid rgba(239,68,68,.18)' }}>
-            <div className="flex items-center justify-center flex-shrink-0"
-                 style={{ width: 34, height: 34, borderRadius: '50%', background: 'rgba(100,14,14,.5)', fontSize: 18 }}>
-              💀
-            </div>
-            <div>
-              <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#f0dca0' }}>
-                {gameState.killedLastNightIds.map(id => gameState.players[id]?.name).join(', ')}
-                {' died last night'}
-              </p>
-            </div>
-          </div>
-        ) : (
-          <div className="rounded-[14px] p-3 text-center" style={{ background: 'rgba(255,255,255,.02)', border: '1px solid rgba(255,255,255,.05)' }}>
-            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#8878a8' }}>No one died last night</p>
-          </div>
-        )}
 
         {/* Interactive seating circle */}
         {view === 'main' && (
@@ -548,9 +525,9 @@ export function DayScreen({ game }: { game: GameHook }) {
 
 function NominationView({
   nomination, gameState, myPlayer, needed,
-  myVotedYes, nomTimeLeft, blockNom, busy, amHost,
-  playerColor, onVote, onEndDay,
-}: NominationViewProps) {
+  myVotedYes, nomTimeLeft, blockNom, busy,
+  playerColor, onVote,
+}: Omit<NominationViewProps, 'amHost' | 'onEndDay'>) {
   const nominator = gameState.players[nomination.nominatorId]
   const nominated = gameState.players[nomination.nominatedId]
   const locked    = nomination.complete || nomTimeLeft === 0
@@ -704,18 +681,6 @@ function NominationView({
               Executed at day's end unless beaten
             </div>
           </div>
-        )}
-
-        {/* Host end day */}
-        {amHost && (
-          <button onClick={onEndDay} disabled={busy} style={{
-            width: '100%', height: 44, borderRadius: 12,
-            border: '1px solid rgba(122,109,154,.2)', background: 'none',
-            fontFamily: '"Cinzel",serif', fontSize: 12, color: 'rgba(122,109,154,.5)',
-            cursor: busy ? 'not-allowed' : 'pointer',
-          }}>
-            {busy ? 'Processing…' : blockNom ? `🌙 Execute ${gameState.players[blockNom.nominatedId]?.name} → Night` : '🌙 End Day → Night (no execution)'}
-          </button>
         )}
 
       </div>
