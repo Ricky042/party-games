@@ -142,7 +142,7 @@ export function NightScreen({ game }: { game: GameHook }) {
     return (
       <div className="h-dvh overflow-hidden flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)' }}>
         <div className="pt-3">
-          <SignalTopBar game="BOTC" phase={`Night ${nightNumber}`} right="Dawn" rightGold={false} />
+          <SignalTopBar game="BOTC" playerName={myPlayer.name} phase={`Night ${nightNumber}`} right="Dawn" rightGold={false} />
         </div>
 
         <div className="flex-1 min-h-0 flex flex-col z-10 w-full overflow-y-auto" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
@@ -260,6 +260,7 @@ export function NightScreen({ game }: { game: GameHook }) {
       <div className="pt-3">
         <SignalTopBar
           game="BOTC"
+          playerName={myPlayer.name}
           phase={`Night ${nightNumber}`}
           right={hasMyChoice && !hasSubmitted ? 'Your turn' : undefined}
           rightGold={hasMyChoice && !hasSubmitted}

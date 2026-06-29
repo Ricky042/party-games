@@ -11,16 +11,21 @@ export function SignalTopBar({
   right,
   rightGold = false,
   rightElement,
+  playerName,
 }: {
   game: string
   phase?: string
   right?: string
   rightGold?: boolean
   rightElement?: React.ReactNode
+  playerName?: string
 }) {
   return (
     <div className="flex items-center px-5 pb-3 flex-shrink-0" style={{ borderBottom: '1px solid rgba(255,255,255,.06)' }}>
       <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, fontWeight: 700, letterSpacing: 2, color: '#c9a84c' }}>{game}</span>
+      {playerName && (
+        <span style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(232,213,176,.55)', marginLeft: 7 }}>{playerName}</span>
+      )}
       {phase && (
         <>
           <span style={{ fontFamily: 'Georgia,serif', fontSize: 13, color: 'rgba(136,120,168,.5)', margin: '0 8px' }}>·</span>
@@ -306,22 +311,22 @@ function MyRoleSheet({ myPlayer, nightLog, onClose }: { myPlayer: Player; nightL
               {roleEmoji}
             </div>
             <div style={{ flex: 1 }}>
-              <div style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 18, color: '#f0dca0' }}>
+              <div style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 21, color: '#f0dca0' }}>
                 {roleDef.name}
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
                 <div style={{
                   padding: '3px 10px', borderRadius: 12, background: teamBg, border: `1px solid ${teamBorder}`,
-                  fontFamily: '"Cinzel",serif', fontSize: 10, letterSpacing: 1, color: teamColor,
+                  fontFamily: '"Cinzel",serif', fontSize: 11, letterSpacing: 1, color: teamColor,
                 }}>
                   {teamLabel}
                 </div>
-                <div style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#7a6d9a' }}>{typeLabel}</div>
+                <div style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#7a6d9a' }}>{typeLabel}</div>
               </div>
             </div>
           </div>
           <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid rgba(255,255,255,.06)' }}>
-            <p style={{ fontFamily: '"Spectral",Georgia,serif', fontStyle: 'italic', fontSize: 12, color: 'rgba(186,176,210,.8)', lineHeight: 1.6 }}>
+            <p style={{ fontFamily: '"Spectral",Georgia,serif', fontStyle: 'italic', fontSize: 14, color: 'rgba(186,176,210,.9)', lineHeight: 1.65 }}>
               {roleDef.ability}
             </p>
           </div>
@@ -349,10 +354,10 @@ function MyRoleSheet({ myPlayer, nightLog, onClose }: { myPlayer: Player; nightL
                     background: isCurrent ? 'rgba(201,168,76,.06)' : 'rgba(255,255,255,.03)',
                     border: isCurrent ? '1px solid rgba(201,168,76,.18)' : '1px solid rgba(255,255,255,.07)',
                   }}>
-                    <p style={{ fontFamily: 'Georgia,serif', fontSize: 10, letterSpacing: 2, color: '#7a6d9a', marginBottom: 4 }}>
+                    <p style={{ fontFamily: 'Georgia,serif', fontSize: 11, letterSpacing: 2, color: '#7a6d9a', marginBottom: 4 }}>
                       NIGHT {entry.night}{isCurrent ? ' · CURRENT' : ''}
                     </p>
-                    <p style={{ fontFamily: '"Cinzel",serif', fontSize: 14, color: '#e2c97e' }}>{entry.summary}</p>
+                    <p style={{ fontFamily: '"Cinzel",serif', fontSize: 15, color: '#e2c97e' }}>{entry.summary}</p>
                   </div>
                 )
               })}
@@ -432,7 +437,7 @@ function AllRolesSheet({ onClose }: { onClose: () => void }) {
       <div style={{ overflowY: 'auto', flex: 1, padding: '0 20px 16px' }}>
         {TB_GROUPS.map(group => (
           <div key={group.label} style={{ marginBottom: 12 }}>
-            <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: group.color, textTransform: 'uppercase', marginBottom: 6 }}>
+            <p style={{ fontFamily: 'Georgia,serif', fontSize: 11, letterSpacing: 3, color: group.color, textTransform: 'uppercase', marginBottom: 6 }}>
               {group.label} · {group.ids.length}
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -465,7 +470,7 @@ function AllRolesSheet({ onClose }: { onClose: () => void }) {
                       <span style={{ fontSize: 12, marginRight: 8, flexShrink: 0, marginTop: 1 }}>💀</span>
                     )}
                     <span style={{
-                      fontFamily: '"Cinzel",Georgia,serif', fontSize: 11,
+                      fontFamily: '"Cinzel",Georgia,serif', fontSize: 13,
                       color: elim ? '#7a6d9a' : '#ddd0bc',
                       textDecoration: elim ? 'line-through' : 'none',
                       flexShrink: 0, marginRight: 8, marginTop: 1,
@@ -476,8 +481,8 @@ function AllRolesSheet({ onClose }: { onClose: () => void }) {
                       <span style={{ fontSize: 9, color: '#7a6d9a', flexShrink: 0, marginTop: 1 }}>✕</span>
                     ) : (
                       <span style={{
-                        fontFamily: '"Spectral",Georgia,serif', fontStyle: 'italic', fontSize: 10,
-                        color: '#7a6d9a', lineHeight: 1.4, marginTop: 1,
+                        fontFamily: '"Spectral",Georgia,serif', fontStyle: 'italic', fontSize: 12,
+                        color: 'rgba(186,176,210,.8)', lineHeight: 1.4, marginTop: 1,
                       }}>
                         {shortAbility}
                       </span>
@@ -509,12 +514,12 @@ function GameLogSheet({ gameState, onClose }: { gameState: GameState; onClose: (
         {killedLastNight.length > 0 && (
           <>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-              <div style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#7a6d9a', textTransform: 'uppercase' }}>Last Night</div>
+              <div style={{ fontFamily: 'Georgia,serif', fontSize: 11, letterSpacing: 3, color: '#7a6d9a', textTransform: 'uppercase' }}>Last Night</div>
               <div style={{ flex: 1, height: 1, background: 'rgba(122,109,154,.1)' }} />
             </div>
             <div style={{ paddingLeft: 12, borderLeft: '2px solid rgba(239,68,68,.2)', marginBottom: 14 }}>
               {killedLastNight.map(id => (
-                <div key={id} style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: 'rgba(221,208,188,.8)', marginBottom: 4 }}>
+                <div key={id} style={{ fontFamily: 'Georgia,serif', fontSize: 14, color: 'rgba(221,208,188,.8)', marginBottom: 4 }}>
                   💀 <strong style={{ color: '#ddd0bc' }}>{players[id]?.name ?? id}</strong> found dead at dawn
                 </div>
               ))}
@@ -534,10 +539,10 @@ function GameLogSheet({ gameState, onClose }: { gameState: GameState; onClose: (
             <div style={{ paddingLeft: 12, borderLeft: '2px solid rgba(201,168,76,.25)', marginBottom: 14 }}>
               {[...completedNoms].reverse().map(n => (
                 <div key={n.id} style={{ marginBottom: 6 }}>
-                  <div style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: 'rgba(221,208,188,.8)' }}>
+                  <div style={{ fontFamily: 'Georgia,serif', fontSize: 14, color: 'rgba(221,208,188,.8)' }}>
                     <strong style={{ color: '#ddd0bc' }}>{players[n.nominatorId]?.name}</strong> nominated <strong style={{ color: '#ddd0bc' }}>{players[n.nominatedId]?.name}</strong>
                   </div>
-                  <div style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#7a6d9a', marginTop: 2 }}>
+                  <div style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#7a6d9a', marginTop: 2 }}>
                     {n.votes.length} votes
                   </div>
                 </div>
@@ -550,12 +555,12 @@ function GameLogSheet({ gameState, onClose }: { gameState: GameState; onClose: (
         {allDeadIds.length > 0 && (
           <>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-              <div style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#7a6d9a', textTransform: 'uppercase' }}>Dead</div>
+              <div style={{ fontFamily: 'Georgia,serif', fontSize: 11, letterSpacing: 3, color: '#7a6d9a', textTransform: 'uppercase' }}>Dead</div>
               <div style={{ flex: 1, height: 1, background: 'rgba(122,109,154,.1)' }} />
             </div>
             <div style={{ paddingLeft: 12, borderLeft: '2px solid rgba(100,100,120,.2)', marginBottom: 14 }}>
               {allDeadIds.map(id => (
-                <div key={id} style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#8878a8', marginBottom: 3 }}>
+                <div key={id} style={{ fontFamily: 'Georgia,serif', fontSize: 14, color: '#8878a8', marginBottom: 4 }}>
                   ✝ {players[id]?.name}
                 </div>
               ))}
@@ -677,13 +682,13 @@ export function HudBar({ myPlayer, nightLog, gameState, amHost, onLeave, onClose
             }}
           >
             <span style={{
-              fontSize: btn.id === 'more' ? 17 : 15,
-              color: open === btn.id ? '#c9a84c' : '#7a6d9a',
+              fontSize: btn.id === 'more' ? 20 : 18,
+              color: open === btn.id ? '#c9a84c' : 'rgba(255,255,255,.75)',
               fontFamily: btn.id === 'more' ? '"Cinzel",serif' : undefined,
               lineHeight: btn.id === 'more' ? 1 : undefined,
               marginTop: btn.id === 'more' ? 3 : undefined,
             }}>{btn.icon}</span>
-            <span style={{ fontFamily: 'Georgia,serif', fontSize: 7, letterSpacing: 1, color: open === btn.id ? 'rgba(201,168,76,.6)' : 'rgba(122,109,154,.6)', textTransform: 'uppercase' }}>{btn.label}</span>
+            <span style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 1, color: open === btn.id ? 'rgba(201,168,76,.8)' : 'rgba(255,255,255,.5)', textTransform: 'uppercase' }}>{btn.label}</span>
           </button>
         ))}
       </div>

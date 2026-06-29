@@ -25,12 +25,12 @@ function InteractiveCircle({ gameState, seatOrder, myPlayerId, selectedTarget, c
   const players = gameState.players
   const count = seatOrder.length
   const r = count <= 8 ? 100 : count <= 12 ? 110 : 118
-  const DISK = 24
+  const DISK = 30
   const CX = 155, CY = 155
 
   return (
-    <div style={{ display: 'flex', justifyContent: 'center', margin: '0 0 4px' }}>
-      <svg viewBox="0 0 310 310" style={{ width: '100%', maxWidth: 256 }}>
+    <div style={{ display: 'flex', justifyContent: 'center' }}>
+      <svg viewBox="0 0 310 330" style={{ width: '100%', maxWidth: 264 }}>
         {seatOrder.map((id, i) => {
           const angle = (i / count) * 2 * Math.PI - Math.PI / 2
           const x = CX + r * Math.cos(angle)
@@ -76,7 +76,7 @@ function InteractiveCircle({ gameState, seatOrder, myPlayerId, selectedTarget, c
               <circle cx={x} cy={y} r={DISK} fill={color} stroke="rgba(255,255,255,.18)" strokeWidth={1.5} />
               {/* Initial */}
               <text x={x} y={y + 1} textAnchor="middle" dominantBaseline="middle"
-                fontSize={13} fontWeight="bold" fontFamily='"Cinzel",Georgia,serif' fill="white">
+                fontSize={16} fontWeight="bold" fontFamily='"Cinzel",Georgia,serif' fill="white">
                 {p.name[0].toUpperCase()}
               </text>
               {/* Dead cross */}
@@ -92,14 +92,14 @@ function InteractiveCircle({ gameState, seatOrder, myPlayerId, selectedTarget, c
               {/* Name label */}
               <text
                 x={x}
-                y={y + DISK + (alreadyNominated && !isDead ? 20 : 12)}
+                y={y + DISK + (alreadyNominated && !isDead ? 22 : 13)}
                 textAnchor="middle"
                 dominantBaseline="middle"
-                fontSize={8}
+                fontSize={9}
                 fontFamily='"Cinzel",Georgia,serif'
-                fill={isSelected ? '#e2c97e' : 'rgba(232,213,176,.75)'}
+                fill={isSelected ? '#e2c97e' : 'rgba(232,213,176,.85)'}
               >
-                {p.name.length > 7 ? p.name.slice(0, 6) + '…' : p.name}
+                {p.name.length > 8 ? p.name.slice(0, 7) + '…' : p.name}
               </text>
             </g>
           )
@@ -262,6 +262,7 @@ export function DayScreen({ game }: { game: GameHook }) {
         <div className="flex-shrink-0 pt-3">
           <SignalTopBar
             game="BOTC"
+            playerName={myPlayer.name}
             phase={`Day ${gameState.dayNumber} · Nominating`}
             rightElement={nomTimeLeft !== null ? (
               <div style={{ padding: '4px 10px', borderRadius: 8, border: '1px solid rgba(239,68,68,.5)', background: 'rgba(239,68,68,.1)' }}>
@@ -292,7 +293,7 @@ export function DayScreen({ game }: { game: GameHook }) {
     <div className="h-dvh overflow-hidden flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)' }}>
 
       <div className="flex-shrink-0 pt-3">
-        <SignalTopBar game="BOTC" phase={`Day ${gameState.dayNumber}`} right="Discussion" rightGold={false} />
+        <SignalTopBar game="BOTC" playerName={myPlayer.name} phase={`Day ${gameState.dayNumber}`} right="Discussion" rightGold={false} />
       </div>
 
       {/* Hero discussion timer — dominates when active */}
