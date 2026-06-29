@@ -289,9 +289,9 @@ export function NightScreen({ game }: { game: GameHook }) {
           )}
         </div>
       ) : (
-        /* Has action — timer at top, action UI below */
+        /* Has action — timer above, action UI below, all vertically centred */
         <div className="flex-1 min-h-0 overflow-y-auto" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
-          <div className="flex flex-col gap-5 px-[18px] py-4 w-full">
+          <div style={{ minHeight: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 20, padding: '16px 18px', width: '100%', boxSizing: 'border-box' }}>
 
             {/* Timer number above action */}
             {timeLeft !== null && (

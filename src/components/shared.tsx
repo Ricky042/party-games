@@ -367,28 +367,28 @@ function MyRoleSheet({ myPlayer, nightLog, onClose }: { myPlayer: Player; nightL
 // ── AllRolesSheet ─────────────────────────────────────────────────────────────
 
 const TB_SHORT_ABILITIES: Record<string, string> = {
-  washerwoman:  'one of two shown is a Townsfolk',
-  librarian:    'one of two shown is an Outsider',
-  investigator: 'one of two shown is a Minion',
-  chef:         'adjacent evil pairs',
-  empath:       'evil neighbour count nightly',
-  fortuneTeller:'2 players — is either the Demon?',
-  undertaker:   'executed player\'s role each night',
-  monk:         'protects one from Demon nightly',
-  ravenkeeper:  'if killed: learn one player\'s role',
-  virgin:       'Townsfolk nominator dies',
-  slayer:       'once: shoot the Demon in daylight',
-  soldier:      'immune to Demon kill',
-  mayor:        '3 alive + no execution → good wins',
-  butler:       'can only vote if Master does first',
-  drunk:        'thinks they\'re a Townsfolk but aren\'t',
-  recluse:      'may register as evil',
-  saint:        'if executed, good loses',
-  poisoner:     'corrupts one player\'s info nightly',
-  spy:          'sees Grimoire; may register as good',
-  scarletWoman: 'becomes Imp if Imp dies (5+ alive)',
-  baron:        '+2 Outsiders in setup',
-  imp:          'kills nightly · can self-clone to Minion',
+  washerwoman:  'Start knowing 1 of 2 players is a specific Townsfolk',
+  librarian:    'Start knowing 1 of 2 players is a specific Outsider — or that none are in play',
+  investigator: 'Start knowing 1 of 2 players is a specific Minion',
+  chef:         'Start knowing how many pairs of evil players sit next to each other',
+  empath:       'Each night, learn how many of your two living neighbours are evil',
+  fortuneTeller:'Each night, pick 2 players — learn if either is the Demon. One red herring always pings',
+  undertaker:   'Each night after an execution, learn that player\'s role',
+  monk:         'Each night, choose a player — they are safe from the Demon tonight',
+  ravenkeeper:  'If you die at night, you wake to pick a player and learn their role',
+  virgin:       'If your first nominator is a Townsfolk, they are executed immediately instead',
+  slayer:       'Once per game in daylight, call out a player — if they\'re the Demon, they die',
+  soldier:      'The Demon cannot kill you at night',
+  mayor:        'If only 3 players live and no execution happens, good wins. You may redirect a death',
+  butler:       'Each night, pick a Master — you may only vote tomorrow if they vote first',
+  drunk:        'You think you\'re a Townsfolk, but you\'re not — your information is always wrong',
+  recluse:      'You may register as evil or as a Minion/Demon to other players, even when dead',
+  saint:        'If you are executed by the town, evil wins immediately',
+  poisoner:     'Each night, choose a player — their information is wrong until after the next day',
+  spy:          'Each night you see the Grimoire. You may register as good or as Townsfolk/Outsider',
+  scarletWoman: 'If the Demon dies with 5 or more players still alive, you immediately become the Demon',
+  baron:        'There are 2 extra Outsiders in play at game start (setup is adjusted)',
+  imp:          'Each night, choose a player to kill. If you kill yourself, a Minion becomes the new Imp',
 }
 
 const TB_GROUPS = [
@@ -447,14 +447,14 @@ function AllRolesSheet({ onClose }: { onClose: () => void }) {
                     key={id}
                     onClick={() => toggleElim(id)}
                     style={elim ? {
-                      display: 'flex', alignItems: 'center', height: 36,
-                      padding: '0 10px', borderRadius: 9,
+                      display: 'flex', alignItems: 'flex-start', minHeight: 36,
+                      padding: '8px 10px', borderRadius: 9,
                       background: 'rgba(255,255,255,.02)', opacity: 0.35,
                       border: '1px solid rgba(255,255,255,.04)',
                       textAlign: 'left', cursor: 'pointer', width: '100%',
                     } : {
-                      display: 'flex', alignItems: 'center', height: isDemon ? 38 : 36,
-                      padding: `0 12px 0 10px`, borderRadius: 9,
+                      display: 'flex', alignItems: 'flex-start', minHeight: isDemon ? 38 : 36,
+                      padding: isDemon ? '8px 12px 8px 10px' : '6px 12px 6px 10px', borderRadius: 9,
                       background: group.tint,
                       borderLeft: group.border,
                       border: 'none',
@@ -462,23 +462,22 @@ function AllRolesSheet({ onClose }: { onClose: () => void }) {
                     }}
                   >
                     {isDemon && !elim && (
-                      <span style={{ fontSize: 12, marginRight: 8, flexShrink: 0 }}>💀</span>
+                      <span style={{ fontSize: 12, marginRight: 8, flexShrink: 0, marginTop: 1 }}>💀</span>
                     )}
                     <span style={{
                       fontFamily: '"Cinzel",Georgia,serif', fontSize: 11,
                       color: elim ? '#7a6d9a' : '#ddd0bc',
                       textDecoration: elim ? 'line-through' : 'none',
-                      flex: 1,
+                      flexShrink: 0, marginRight: 8, marginTop: 1,
                     }}>
                       {roleDef.name}
                     </span>
                     {elim ? (
-                      <span style={{ fontSize: 9, color: '#7a6d9a', flexShrink: 0 }}>✕</span>
+                      <span style={{ fontSize: 9, color: '#7a6d9a', flexShrink: 0, marginTop: 1 }}>✕</span>
                     ) : (
                       <span style={{
-                        fontFamily: '"Spectral",Georgia,serif', fontStyle: 'italic', fontSize: 9,
-                        color: '#7a6d9a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                        flexShrink: 0, maxWidth: '55%',
+                        fontFamily: '"Spectral",Georgia,serif', fontStyle: 'italic', fontSize: 10,
+                        color: '#7a6d9a', lineHeight: 1.4, marginTop: 1,
                       }}>
                         {shortAbility}
                       </span>

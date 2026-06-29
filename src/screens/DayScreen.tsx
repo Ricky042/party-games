@@ -30,7 +30,7 @@ function InteractiveCircle({ gameState, seatOrder, myPlayerId, selectedTarget, c
 
   return (
     <div style={{ display: 'flex', justifyContent: 'center', margin: '0 0 4px' }}>
-      <svg viewBox="0 0 310 310" style={{ width: '100%', maxWidth: 310 }}>
+      <svg viewBox="0 0 310 310" style={{ width: '100%', maxWidth: 256 }}>
         {seatOrder.map((id, i) => {
           const angle = (i / count) * 2 * Math.PI - Math.PI / 2
           const x = CX + r * Math.cos(angle)
@@ -309,7 +309,7 @@ export function DayScreen({ game }: { game: GameHook }) {
       )}
 
       <div className={`flex flex-col z-10 overflow-y-auto ${timeLeft !== null ? 'flex-shrink-0 max-h-[60vh]' : 'flex-1 min-h-0'}`} style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
-      <div className="flex flex-col gap-4 px-[18px] py-3 w-full">
+      <div className="flex flex-col gap-2 px-[18px] pt-1 pb-0 w-full">
 
         {/* Interactive seating circle */}
         {view === 'main' && (
