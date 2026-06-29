@@ -228,13 +228,6 @@ function SheetDragHandle() {
   )
 }
 
-function SheetSafeAreaBottom() {
-  return (
-    <div style={{ height: 34, flexShrink: 0, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-      <div style={{ width: 134, height: 5, background: 'rgba(221,208,188,.35)', borderRadius: 3 }} />
-    </div>
-  )
-}
 
 function SheetBackdrop({
   onClose,
@@ -270,7 +263,6 @@ function SheetBackdrop({
           }}>✕</button>
         </div>
         {children}
-        <SheetSafeAreaBottom />
       </div>
     </div>,
     document.body
@@ -483,6 +475,7 @@ function AllRolesSheet({ onClose }: { onClose: () => void }) {
                       <span style={{
                         fontFamily: '"Spectral",Georgia,serif', fontStyle: 'italic', fontSize: 12,
                         color: 'rgba(186,176,210,.8)', lineHeight: 1.4, marginTop: 1,
+                        textAlign: 'right', flex: 1,
                       }}>
                         {shortAbility}
                       </span>

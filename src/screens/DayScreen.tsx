@@ -26,11 +26,10 @@ function InteractiveCircle({ gameState, seatOrder, myPlayerId, selectedTarget, c
   const count = seatOrder.length
   const r = count <= 8 ? 100 : count <= 12 ? 110 : 118
   const DISK = 30
-  const CX = 155, CY = 155
+  const CX = 177, CY = 155
 
   return (
-    <div style={{ display: 'flex', justifyContent: 'center' }}>
-      <svg viewBox="0 0 310 330" style={{ width: '100%', maxWidth: 264 }}>
+    <svg viewBox="0 0 354 320" style={{ width: '100%', height: 'auto' }}>
         {seatOrder.map((id, i) => {
           const angle = (i / count) * 2 * Math.PI - Math.PI / 2
           const x = CX + r * Math.cos(angle)
@@ -104,8 +103,7 @@ function InteractiveCircle({ gameState, seatOrder, myPlayerId, selectedTarget, c
             </g>
           )
         })}
-      </svg>
-    </div>
+    </svg>
   )
 }
 
@@ -309,8 +307,8 @@ export function DayScreen({ game }: { game: GameHook }) {
         </div>
       )}
 
-      <div className={`flex flex-col z-10 overflow-y-auto ${timeLeft !== null ? 'flex-shrink-0 max-h-[60vh]' : 'flex-1 min-h-0'}`} style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
-      <div className="flex flex-col gap-2 px-[18px] pt-1 pb-0 w-full">
+      <div className={`flex flex-col z-10 overflow-y-auto ${timeLeft !== null ? 'flex-shrink-0 max-h-[50vh]' : 'flex-1 min-h-0'}`}>
+      <div className="flex flex-col gap-2 px-[18px] pt-1 pb-2 w-full">
 
         {/* Interactive seating circle */}
         {view === 'main' && (
@@ -412,19 +410,6 @@ export function DayScreen({ game }: { game: GameHook }) {
           </div>
         )}
 
-        {/* On the block */}
-        {blockNom && !activeNomination && (
-          <div className="rounded-[14px] p-4 text-center" style={{ background: 'rgba(100,14,14,.15)', border: '1px solid rgba(239,68,68,.3)', boxShadow: '0 0 16px rgba(139,26,26,.2)' }}>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: 'rgba(239,68,68,.6)', textTransform: 'uppercase', marginBottom: 4 }}>On the Block</p>
-            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 20, color: '#f87171' }}>
-              🔪 {gameState.players[blockNom.nominatedId]?.name}
-            </p>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', marginTop: 4 }}>
-              {blockNom.votes.length} vote{blockNom.votes.length !== 1 ? 's' : ''} — will be executed at end of day unless someone gets more
-            </p>
-          </div>
-        )}
-
         {/* Slayer view */}
         {view === 'slayer' && (
           <div className="rounded-[16px] p-4 flex flex-col gap-3"
@@ -462,6 +447,25 @@ export function DayScreen({ game }: { game: GameHook }) {
           </button>
         )}
 
+      </div>
+      </div>
+
+      {/* Bottom section — always visible above HudBar */}
+      <div className="flex-shrink-0 flex flex-col gap-2 px-[18px]" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom) + 8px)', paddingTop: 4 }}>
+
+        {/* On the block */}
+        {blockNom && !activeNomination && (
+          <div className="rounded-[14px] p-4 text-center" style={{ background: 'rgba(100,14,14,.15)', border: '1px solid rgba(239,68,68,.3)', boxShadow: '0 0 16px rgba(139,26,26,.2)' }}>
+            <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: 'rgba(239,68,68,.6)', textTransform: 'uppercase', marginBottom: 4 }}>On the Block</p>
+            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 20, color: '#f87171' }}>
+              🔪 {gameState.players[blockNom.nominatedId]?.name}
+            </p>
+            <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', marginTop: 4 }}>
+              {blockNom.votes.length} vote{blockNom.votes.length !== 1 ? 's' : ''} — will be executed at end of day unless someone gets more
+            </p>
+          </div>
+        )}
+
         {/* Survived execution pending */}
         {survivedPending && survivedName && (
           <div className="w-full rounded-[14px] p-4 text-center" style={{ background: 'rgba(255,200,50,.1)', border: '1px solid rgba(255,200,50,.35)' }}>
@@ -487,27 +491,24 @@ export function DayScreen({ game }: { game: GameHook }) {
 
         {/* Host end day button */}
         {amHost && !activeNomination && !survivedPending && (
-          <div style={{ padding: '0 0 16px' }}>
-            <button
-              onClick={handleEndDay}
-              disabled={busy || moonchildPending}
-              style={{
-                width: '100%', padding: '14px 0', borderRadius: 14,
-                border: '1.5px solid rgba(136,120,168,.25)',
-                color: moonchildPending ? '#f87171' : 'rgba(136,120,168,.7)',
-                fontFamily: '"Cinzel",Georgia,serif', fontSize: 13,
-                background: 'transparent', cursor: busy || moonchildPending ? 'not-allowed' : 'pointer',
-                opacity: moonchildPending ? 0.5 : 1,
-              }}
-            >
-              {busy ? 'Processing…' : moonchildPending ? '☠ Moonchild is choosing…'
-                : blockNom ? `🔪 Execute ${gameState.players[blockNom.nominatedId]?.name} → Night`
-                : '🌙 End Day (no execution) → Night'}
-            </button>
-          </div>
+          <button
+            onClick={handleEndDay}
+            disabled={busy || moonchildPending}
+            style={{
+              width: '100%', padding: '14px 0', borderRadius: 14,
+              border: '1.5px solid rgba(136,120,168,.25)',
+              color: moonchildPending ? '#f87171' : 'rgba(136,120,168,.7)',
+              fontFamily: '"Cinzel",Georgia,serif', fontSize: 13,
+              background: 'transparent', cursor: busy || moonchildPending ? 'not-allowed' : 'pointer',
+              opacity: moonchildPending ? 0.5 : 1,
+            }}
+          >
+            {busy ? 'Processing…' : moonchildPending ? '☠ Moonchild is choosing…'
+              : blockNom ? `🔪 Execute ${gameState.players[blockNom.nominatedId]?.name} → Night`
+              : '🌙 End Day (no execution) → Night'}
+          </button>
         )}
 
-      </div>
       </div>
 
       <HudBar
