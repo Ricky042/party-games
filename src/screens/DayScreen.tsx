@@ -30,6 +30,9 @@ function InteractiveCircle({ gameState, seatOrder, myPlayerId, selectedTarget, c
 
   return (
     <svg viewBox="0 0 354 320" style={{ width: '100%', height: 'auto', maxHeight: 'min(310px, 37dvh)', display: 'block' }}>
+        {/* Seating ring */}
+        <circle cx={CX} cy={CY} r={r} fill="none" stroke="rgba(201,168,76,.1)" strokeWidth={1} />
+        <circle cx={CX} cy={CY} r={r} fill="none" stroke="rgba(201,168,76,.22)" strokeWidth={1.5} strokeDasharray="8 6" opacity={0.5} />
         {seatOrder.map((id, i) => {
           const angle = (i / count) * 2 * Math.PI - Math.PI / 2
           const x = CX + r * Math.cos(angle)
@@ -294,20 +297,20 @@ export function DayScreen({ game }: { game: GameHook }) {
         <SignalTopBar game="BOTC" playerName={myPlayer.name} phase={`Day ${gameState.dayNumber}`} right="Discussion" rightGold={false} />
       </div>
 
-      {/* Hero discussion timer — dominates when active */}
+      {/* Hero discussion timer */}
       {timeLeft !== null && (
-        <div className="flex-1 flex flex-col items-center justify-center">
+        <div className="flex-shrink-0 flex flex-col items-center" style={{ padding: '10px 20px 2px' }}>
           <p className="animate-timer-pulse tabular-nums"
-             style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 'clamp(56px, 18.6vw, 80px)', letterSpacing: 2, color: timeLeft <= 60 ? '#ef4444' : '#f0dca0', lineHeight: 1 }}>
+             style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 'clamp(48px, 15vw, 64px)', letterSpacing: 2, color: timeLeft <= 60 ? '#ef4444' : '#f0dca0', lineHeight: 1 }}>
             {formatTime(timeLeft)}
           </p>
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 4, color: '#8878a8', marginTop: 6, textTransform: 'uppercase' }}>
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 4, color: '#8878a8', marginTop: 4, textTransform: 'uppercase' }}>
             Discussion
           </p>
         </div>
       )}
 
-      <div className={`flex flex-col z-10 overflow-y-auto ${timeLeft !== null ? 'flex-shrink-0 max-h-[50vh]' : 'flex-1 min-h-0'}`}>
+      <div className="flex-1 min-h-0 flex flex-col z-10 overflow-y-auto">
       <div className="flex flex-col gap-2 px-[18px] pt-1 pb-2 w-full">
 
         {/* Interactive seating circle */}
