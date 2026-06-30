@@ -101,22 +101,30 @@ export function computeWasherwomanInfo(gs: GameState, player: Player): NightInfo
     return { kind: 'twoPlayer', player1Name: pair[0]?.name ?? '?', player2Name: pair[1]?.name ?? '?', roleName: ROLES[fakeRole].name, note: '' }
   }
 
-  const townsfolkPlayers = all.filter(p => TOWNSFOLK.includes(p.displayRole as RoleId))
-  if (townsfolkPlayers.length === 0) {
+  // Real Townsfolk (true role) — Drunk never registers, even though they believe
+  // themselves to be a Townsfolk (displayRole only matters for the Drunk's own sheet)
+  const realTownsfolk = all.filter(p => TOWNSFOLK.includes(p.role as RoleId))
+
+  // Spy can register as a random Townsfolk to the Washerwoman
+  const spy = all.find(p => p.role === 'spy')
+  const candidates: { player: Player; roleId: RoleId }[] = realTownsfolk.map(p => ({ player: p, roleId: p.role as RoleId }))
+  if (spy) candidates.push({ player: spy, roleId: shuffle(TOWNSFOLK)[0] })
+
+  if (candidates.length === 0) {
     // Fallback: give false info
     const pair = shuffle(all).slice(0, 2)
     return { kind: 'twoPlayer', player1Name: pair[0]?.name ?? '?', player2Name: pair[1]?.name ?? '?', roleName: 'Townsfolk', note: '' }
   }
 
-  const target = shuffle(townsfolkPlayers)[0]
-  const decoy  = shuffle(all.filter(p => p.id !== target.id))[0]
-  const pair   = shuffle([target, decoy])
+  const chosen = shuffle(candidates)[0]
+  const decoy  = shuffle(all.filter(p => p.id !== chosen.player.id))[0]
+  const pair   = shuffle([chosen.player, decoy])
 
   return {
     kind: 'twoPlayer',
     player1Name: pair[0].name,
     player2Name: pair[1].name,
-    roleName: ROLES[target.displayRole].name,
+    roleName: ROLES[chosen.roleId].name,
     note: '',
   }
 }
@@ -134,33 +142,28 @@ export function computeLibrarianInfo(gs: GameState, player: Player): NightInfoPa
     return { kind: 'twoPlayer', player1Name: pair[0]?.name ?? '?', player2Name: pair[1]?.name ?? '?', roleName: ROLES[fakeRole].name, note: '' }
   }
 
-  // Check if any actual Outsiders are in play (excluding Drunk who disguises as TF)
-  // Recluse is also an Outsider and stays an Outsider
-  const visibleOutsiders = all.filter(p => {
-    if (p.role === 'drunk') return false  // Drunk appears as their display TF role
-    return OUTSIDERS.includes(p.role as RoleId)
-  })
+  // Real Outsiders (true role) — Librarian reads true roles, so the Drunk registers
+  // as "Drunk" (not the fake Townsfolk role they believe themselves to be)
+  const realOutsiders = all.filter(p => OUTSIDERS.includes(p.role as RoleId))
 
-  if (visibleOutsiders.length === 0) {
-    // Drunk is an outsider but shows as TF — if Drunk is only outsider, show "no outsiders" since Drunk hides it
-    const hasDrunk = all.some(p => p.role === 'drunk')
-    if (hasDrunk) {
-      // Drunk registers as their Townsfolk display role — Librarian sees "no outsiders" (or Drunk player + fake TF role... either way is misleading)
-      // Standard ruling: Librarian sees no outsiders if Drunk is the only one
-      return { kind: 'noOutsiders' }
-    }
+  // Spy can register as a random Outsider to the Librarian
+  const spy = all.find(p => p.role === 'spy')
+  const candidates: { player: Player; roleId: RoleId }[] = realOutsiders.map(p => ({ player: p, roleId: p.role as RoleId }))
+  if (spy) candidates.push({ player: spy, roleId: shuffle(OUTSIDERS)[0] })
+
+  if (candidates.length === 0) {
     return { kind: 'noOutsiders' }
   }
 
-  const target = shuffle(visibleOutsiders)[0]
-  const decoy  = shuffle(all.filter(p => p.id !== target.id))[0]
-  const pair   = shuffle([target, decoy])
+  const chosen = shuffle(candidates)[0]
+  const decoy  = shuffle(all.filter(p => p.id !== chosen.player.id))[0]
+  const pair   = shuffle([chosen.player, decoy])
 
   return {
     kind: 'twoPlayer',
     player1Name: pair[0].name,
     player2Name: pair[1].name,
-    roleName: ROLES[target.role].name,
+    roleName: ROLES[chosen.roleId].name,
     note: '',
   }
 }
