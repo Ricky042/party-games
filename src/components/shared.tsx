@@ -1,7 +1,7 @@
 // Design system shared components
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { Player, NightLogEntry, GameState } from '../types/game'
+import type { Player, NightLogEntry, GameState, BotcScript } from '../types/game'
 import { ROLES } from '../data/roles'
 
 // Signal-tier persistent top bar — game name (gold) · phase (muted) · right label.
@@ -395,8 +395,45 @@ const TB_GROUPS = [
   { label: 'Demon',      color: '#dc2626',             ids: ['imp'], tint: 'rgba(220,38,38,.08)', border: '4px solid #dc2626' },
 ]
 
-function AllRolesSheet({ onClose }: { onClose: () => void }) {
+const BMR_SHORT_ABILITIES: Record<string, string> = {
+  grandmother:    'Start knowing a good player and their role — if the Demon kills them, you die too',
+  sailor:         'Each night, pick an alive player — you or they are drunk until dusk. You cannot die',
+  chambermaid:    'Each night, pick 2 players (not yourself) — learn how many used their ability tonight',
+  exorcist:       'Each night, pick a player (not repeat) — if the Demon is chosen, they cannot act tonight',
+  innkeeper:      'Each night, pick 2 players — they cannot die tonight, but one is drunk until dusk',
+  gambler:        'Each night, pick a player and guess their role — if wrong, you die',
+  cannibal:       'Gain the last executed player\'s ability. If they were evil, you are poisoned until a good player is executed',
+  courtier:       'Once per game, pick a role — that character is drunk for 3 nights and days',
+  professor:      'Once per game at night, pick a living non-Townsfolk — if they match, they are resurrected',
+  minstrel:       'When a Minion is executed, all other players are drunk until dusk tomorrow',
+  teaLady:        'If both your alive neighbours are good, neither of them can die',
+  pacifist:       'Occasionally, the Storyteller may let an executed good player survive',
+  fool:           'The first time you die, you don\'t',
+  tinker:         'You might die at any time during the game',
+  moonchild:      'When you learn you died, publicly name a player — if they are good, they die',
+  goon:           'The first player to target you each night is drunk until dusk and switches to your alignment',
+  lunatic:        'You think you are the Demon, but you are not. You attack a player each night',
+  godfather:      'Start knowing the Outsiders in play. If one died today, kill a player tonight. [±1 Outsider]',
+  devilsAdvocate: 'Each night, pick a living player (not repeat) — if executed tomorrow, they survive',
+  assassin:       'Once per game at night, kill a player — even if something would otherwise protect them',
+  mastermind:     'If the Demon is executed (ending the game), play secretly continues for 1 more day',
+  zombuul:        'Each night (only if no one died today), kill a player. Registers as dead when not active',
+  pukka:          'Each night, poison a player — the previously poisoned player dies and becomes unpoisoned',
+  shabaloth:      'Each night, choose 2 players to kill. You may un-kill one player that died tonight',
+  po:             'Each night, kill 1 player. If you chose no one last night, kill 3 players tonight',
+}
+
+const BMR_GROUPS = [
+  { label: 'Townsfolk', color: '#3b82f6',            ids: ['grandmother','sailor','chambermaid','exorcist','innkeeper','gambler','cannibal','courtier','professor','minstrel','teaLady','pacifist','fool'], tint: 'rgba(59,130,246,.06)', border: '3px solid #3b82f6' },
+  { label: 'Outsiders',  color: '#a78bfa',            ids: ['tinker','moonchild','goon','lunatic'], tint: 'rgba(167,139,250,.06)', border: '3px solid #a78bfa' },
+  { label: 'Minions',    color: 'rgba(239,68,68,.7)', ids: ['godfather','devilsAdvocate','assassin','mastermind'], tint: 'rgba(239,68,68,.06)', border: '3px solid rgba(239,68,68,.6)' },
+  { label: 'Demons',     color: '#dc2626',            ids: ['zombuul','pukka','shabaloth','po'], tint: 'rgba(220,38,38,.08)', border: '4px solid #dc2626' },
+]
+
+function AllRolesSheet({ onClose, script }: { onClose: () => void; script: BotcScript }) {
   const [, forceUpdate] = useState(0)
+  const groups      = script === 'badMoonRising' ? BMR_GROUPS      : TB_GROUPS
+  const shortAbilities = script === 'badMoonRising' ? BMR_SHORT_ABILITIES : TB_SHORT_ABILITIES
 
   function isElim(id: string) {
     return localStorage.getItem(`botc_elim_${id}`) === '1'
@@ -409,7 +446,7 @@ function AllRolesSheet({ onClose }: { onClose: () => void }) {
   }
 
   function clearAll() {
-    TB_GROUPS.forEach(g => g.ids.forEach(id => localStorage.removeItem(`botc_elim_${id}`)))
+    groups.forEach(g => g.ids.forEach(id => localStorage.removeItem(`botc_elim_${id}`)))
     forceUpdate(n => n + 1)
   }
 
@@ -427,7 +464,7 @@ function AllRolesSheet({ onClose }: { onClose: () => void }) {
         </button>
       </div>
       <div style={{ overflowY: 'auto', flex: 1, padding: '0 20px 16px' }}>
-        {TB_GROUPS.map(group => (
+        {groups.map(group => (
           <div key={group.label} style={{ marginBottom: 12 }}>
             <p style={{ fontFamily: 'Georgia,serif', fontSize: 11, letterSpacing: 3, color: group.color, textTransform: 'uppercase', marginBottom: 6 }}>
               {group.label} · {group.ids.length}
@@ -437,7 +474,7 @@ function AllRolesSheet({ onClose }: { onClose: () => void }) {
                 const elim = isElim(id)
                 const roleDef = ROLES[id as keyof typeof ROLES]
                 if (!roleDef) return null
-                const shortAbility = TB_SHORT_ABILITIES[id] ?? roleDef.ability
+                const shortAbility = shortAbilities[id] ?? roleDef.ability
                 const isDemon = id === 'imp'
                 return (
                   <button
@@ -690,7 +727,7 @@ export function HudBar({ myPlayer, nightLog, gameState, amHost, onLeave, onClose
         <MyRoleSheet myPlayer={myPlayer} nightLog={nightLog} onClose={() => setOpen(null)} />
       )}
       {open === 'allRoles' && (
-        <AllRolesSheet onClose={() => setOpen(null)} />
+        <AllRolesSheet onClose={() => setOpen(null)} script={gameState.script} />
       )}
       {open === 'gameLog' && (
         <GameLogSheet gameState={gameState} onClose={() => setOpen(null)} />
