@@ -271,10 +271,11 @@ function SheetBackdrop({
 
 // ── MyRoleSheet ───────────────────────────────────────────────────────────────
 
-function MyRoleSheet({ myPlayer, nightLog, onClose }: { myPlayer: Player; nightLog: NightLogEntry[]; onClose: () => void }) {
+function MyRoleSheet({ myPlayer, nightLog, gameState, onClose }: { myPlayer: Player; nightLog: NightLogEntry[]; gameState: GameState; onClose: () => void }) {
   const roleDef = ROLES[myPlayer.displayRole]
   const roleEmoji = roleDef.type === 'demon' ? '👹' : roleDef.type === 'minion' ? '😈' : roleDef.type === 'outsider' ? '🙈' : '✨'
-  const isEvil = roleDef.alignment === 'evil'
+  // Goon's alignment flips at runtime; use gameState.goonIsEvil for the card colour
+  const isEvil = myPlayer.role === 'goon' ? (gameState.goonIsEvil ?? false) : roleDef.alignment === 'evil'
   const typeLabel = roleDef.type.charAt(0).toUpperCase() + roleDef.type.slice(1)
   const teamLabel = isEvil ? 'EVIL TEAM' : 'GOOD TEAM'
   const teamColor = isEvil ? '#ef4444' : '#60a5fa'
@@ -724,7 +725,7 @@ export function HudBar({ myPlayer, nightLog, gameState, amHost, onLeave, onClose
       </div>
 
       {open === 'myRole' && (
-        <MyRoleSheet myPlayer={myPlayer} nightLog={nightLog} onClose={() => setOpen(null)} />
+        <MyRoleSheet myPlayer={myPlayer} nightLog={nightLog} gameState={gameState} onClose={() => setOpen(null)} />
       )}
       {open === 'allRoles' && (
         <AllRolesSheet onClose={() => setOpen(null)} script={gameState.script} />

@@ -93,6 +93,7 @@ export function initializeGame(
     goonIsEvil: false,
     moonchildRevengePending: false,
     moonchildChosenTargetId: null,
+    moonchildChosenTargetWasGood: null,
     grandmotherGrandchildId: null,
     foolUsed: false,
     sailorDrunkId: null,
@@ -221,7 +222,8 @@ export function startNight(gs: GameState): Partial<GameState> {
     innkeeperDrunkId: null,
     minstrelDrunkActive: false,
     moonchildRevengePending: false,
-    moonchildChosenTargetId: null,
+    // Do NOT reset moonchildChosenTargetId here — it must survive into resolveAllNightChoices
+    // so the curse can be resolved at night with the correct drunk state check.
     ravenKeeperPromptId: null,
     ravenKeeperChoiceId: null,
     executedTodayId: null,
@@ -444,10 +446,14 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
 
     // Courtier: once per game, drunk a role for 3 nights
     const courtier = Object.values(gs.players).find(p => p.role === 'courtier' && p.alive)
-    if (courtier && !gs.courtierUsed && choices[courtier.id]?.t1 && !isEffDrunk(players[courtier.id])) {
+    if (courtier && !gs.courtierUsed && choices[courtier.id]?.t1) {
+      // Ability is always consumed when activated (drunk or not)
       newCourtierUsed = true
-      newCourtierDrunkRole = choices[courtier.id].t1! as RoleId
-      newCourtierNightsLeft = 3
+      if (!isEffDrunk(players[courtier.id])) {
+        newCourtierDrunkRole = choices[courtier.id].t1! as RoleId
+        newCourtierNightsLeft = 3
+      }
+      // If drunk: shot consumed, no effect applied
     }
   }
 
@@ -662,17 +668,20 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
           attemptKill(choices[godfather.id].t1!)
         }
       }
-      // Assassin: one-shot kill bypassing all protection (fails if goon-drunk without consuming shot)
+      // Assassin: one-shot kill bypassing ALL protection — including Goon's drunk-the-targeter
+      // defence. If Assassin targets the Goon: Goon's alignment flips AND Assassin's kill fires.
       const assassin = Object.values(gs.players).find(p => p.alive && p.role === 'assassin')
-      if (assassin && !gs.assassinUsed && choices[assassin.id]?.t1 && assassin.id !== newGoonDrunkedId) {
+      if (assassin && !gs.assassinUsed && choices[assassin.id]?.t1) {
         const tid = choices[assassin.id].t1!
         if (players[tid]) {
-          attemptKill(tid, true)  // Assassin bypasses all protection including Fool + Tea Lady
+          attemptKill(tid, true)  // bypasses all protection including Fool + Tea Lady + Goon
           if (!assassin.poisoned) newAssassinUsed = true
         }
       }
-      // Devil's Advocate: record who is protected (skip if goon-drunk)
-      const da = Object.values(gs.players).find(p => p.alive && p.role === 'devilsAdvocate' && !p.poisoned && p.id !== newGoonDrunkedId)
+      // Devil's Advocate: record who is protected (full isDrunk check)
+      const daGs = { ...gs, goonDrunkedId: newGoonDrunkedId, sailorDrunkId: newSailorDrunkId,
+                     innkeeperDrunkId: newInnkeeperDrunkId, courtierDrunkRole: newCourtierDrunkRole } as GameState
+      const da = Object.values(gs.players).find(p => p.alive && p.role === 'devilsAdvocate' && !isDrunk(p, daGs))
       if (da && choices[da.id]?.t1) {
         const chosen = choices[da.id].t1!
         // Can't protect same player two nights in a row
@@ -699,19 +708,23 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
         if (grandmother && !isEffDrunk(players[grandmother.id])) attemptKill(grandmother.id)
       }
 
-      // Professor: once per game, resurrect a dead Townsfolk
+      // Professor: once per game, resurrect a dead Townsfolk (ability consumed even when drunk)
       const professor = Object.values(gs.players).find(p => p.role === 'professor' && p.alive)
-      if (professor && !gs.professorUsed && choices[professor.id]?.t1 && !isEffDrunk(players[professor.id])) {
-        const tid = choices[professor.id].t1!
-        const target = players[tid]
-        if (target && !target.alive && ROLES[target.role]?.type === 'townsfolk') {
-          players[tid] = { ...players[tid], alive: true }
-          killedLastNightIds = killedLastNightIds.filter(id => id !== tid)
-          nightInfoMap[professor.id] = { kind: 'activeResult', headline: `${target.name} was resurrected`, detail: `They are the ${ROLES[target.role]?.name}.` }
-        } else {
-          nightInfoMap[professor.id] = { kind: 'activeResult', headline: 'No resurrection', detail: 'Your target was not a Townsfolk.' }
-        }
+      if (professor && !gs.professorUsed && choices[professor.id]?.t1) {
         newProfessorUsed = true
+        if (!isEffDrunk(players[professor.id])) {
+          const tid = choices[professor.id].t1!
+          const target = players[tid]
+          if (target && !target.alive && ROLES[target.role]?.type === 'townsfolk') {
+            players[tid] = { ...players[tid], alive: true }
+            killedLastNightIds = killedLastNightIds.filter(id => id !== tid)
+            nightInfoMap[professor.id] = { kind: 'activeResult', headline: `${target.name} was resurrected`, detail: `They are the ${ROLES[target.role]?.name}.` }
+          } else {
+            nightInfoMap[professor.id] = { kind: 'activeResult', headline: 'No resurrection', detail: 'Your target was not a Townsfolk.' }
+          }
+        } else {
+          nightInfoMap[professor.id] = { kind: 'activeResult', headline: 'Your ability malfunctioned.', detail: 'Ability consumed — no resurrection occurred.' }
+        }
       }
 
       // Gambler: t1 = target player, t2 = guessed role ID — must pick every night; if wrong (or no pick), dies
@@ -723,12 +736,12 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
           const guessedRole = choices[gambler.id].t2! as RoleId
           const actualRole  = players[targetId]?.role
           if (gamblerDrunk) {
-            if (Math.random() < 0.5) attemptKill(gambler.id, true)
+            // Drunk Gambler: picks but never dies regardless of correctness
           } else if (actualRole !== guessedRole) {
             attemptKill(gambler.id, true)
           }
           nightInfoMap[gambler.id] = { kind: 'activeResult',
-            headline: gamblerDrunk ? 'Your ability malfunctioned'
+            headline: gamblerDrunk ? 'Your ability malfunctioned — no consequence.'
                     : actualRole === guessedRole ? 'Correct! You survive.' : 'Wrong — you die.',
             detail: gamblerDrunk ? undefined : `${players[targetId]?.name ?? '?'} is the ${ROLES[actualRole]?.name ?? '?'}.`,
           }
@@ -846,13 +859,33 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
         moonchildRevengePending = true
       }
       // Tinker: might die at night if good team is overwhelmingly winning (≥2:1 ratio)
+      // Drunk/poisoned Tinker is immune to this random death
       const tinker = Object.values(players).find(p => p.role === 'tinker' && p.alive)
-      if (tinker) {
+      if (tinker && !isEffDrunk(players[tinker.id])) {
         const aliveGood = Object.values(players).filter(p => p.alive && ROLES[p.role]?.alignment === 'good').length
         const aliveEvil = Object.values(players).filter(p => p.alive && ROLES[p.role]?.alignment === 'evil').length
         if (aliveEvil > 0 && aliveGood >= aliveEvil * 2 && Math.random() < 0.5) {
           players[tinker.id] = { ...players[tinker.id], alive: false }
           killedLastNightIds.push(tinker.id)
+        }
+      }
+    }
+
+    // 4e. Moonchild curse: resolve kill stored from previous day choice
+    // The kill lands only if the Moonchild is SOBER at night (not when they chose during day).
+    // Goon's alignment is captured at choice time and stored in moonchildChosenTargetWasGood.
+    if (gs.moonchildChosenTargetId) {
+      const moonchild = Object.values(gs.players).find(p => p.role === 'moonchild')
+      if (moonchild) {
+        const currGsForMoon = { ...gs, players, goonDrunkedId: newGoonDrunkedId, sailorDrunkId: newSailorDrunkId,
+                                innkeeperDrunkId: newInnkeeperDrunkId, courtierDrunkRole: newCourtierDrunkRole } as GameState
+        const moonchildSober = !isDrunk(moonchild, currGsForMoon)
+        if (moonchildSober && (gs.moonchildChosenTargetWasGood ?? false)) {
+          attemptKill(gs.moonchildChosenTargetId)
+        }
+        nightInfoMap[moonchild.id] = { kind: 'activeResult',
+          headline: !moonchildSober ? 'Your curse was broken — you were drunk at night.'
+                  : (gs.moonchildChosenTargetWasGood ? `${gs.players[gs.moonchildChosenTargetId]?.name ?? '?'} died from your curse.` : 'Your target was not good — no kill.'),
         }
       }
     }
@@ -1078,6 +1111,8 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
     goonDrunkedId: newGoonDrunkedId,
     goonIsEvil: newGoonIsEvil,
     moonchildRevengePending,
+    moonchildChosenTargetId: null,
+    moonchildChosenTargetWasGood: null,
     foolUsed: newFoolUsed,
     sailorDrunkId: newSailorDrunkId,
     exorcistLastTargetId: newExorcistLastTargetId,
@@ -1204,33 +1239,36 @@ export function endNight(gs: GameState): Partial<GameState> {
   }
 }
 
-// Called after Moonchild submits their dawn revenge choice.
+// Called after Moonchild submits their day choice.
+// Does NOT kill immediately — kill resolves at night start, checked against Moonchild's night drunk state.
+// Goon's alignment is captured NOW (at choice time), per the rule that the Goon is killed if
+// they were good when chosen, regardless of what alignment they have by the following night.
 export function resolveMoonchildRevenge(gs: GameState, targetId: string): Partial<GameState> {
   const target = gs.players[targetId]
   const moonchild = Object.values(gs.players).find(p => p.role === 'moonchild')
-  const targetIsGood = ROLES[target?.role]?.alignment === 'good'
 
-  // Add to night log for all players so the choice is public record
+  // For the Goon, check alignment at time of choice; for everyone else, check normal good/evil.
+  const targetWasGood = target?.role === 'goon'
+    ? !(gs.goonIsEvil ?? false)
+    : ROLES[target?.role]?.alignment === 'good'
+
+  // Broadcast the choice to all players via night log (outcome revealed at next night)
   const nightLog: Record<string, NightLogEntry[]> = {}
   for (const [id, entries] of Object.entries(gs.nightLog ?? {})) {
     nightLog[id] = Array.isArray(entries) ? [...entries] : Object.values(entries ?? {})
   }
   const logEntry: NightLogEntry = {
     night: gs.dayNumber,
-    summary: `${moonchild?.name ?? 'Moonchild'} cursed ${target?.name ?? '?'}${targetIsGood ? ' — they die.' : ' — they were not good.'}`,
+    summary: `${moonchild?.name ?? 'Moonchild'} chose ${target?.name ?? '?'} as their final curse.`,
   }
   for (const pid of Object.keys(gs.players)) {
     nightLog[pid] = [...(nightLog[pid] ?? []), logEntry]
   }
 
-  if (!target?.alive || !targetIsGood) {
-    return { moonchildRevengePending: false, moonchildChosenTargetId: targetId, nightLog }
-  }
   return {
-    players: { ...gs.players, [targetId]: { ...target, alive: false } },
-    killedLastNightIds: [...(gs.killedLastNightIds ?? []), targetId],
     moonchildRevengePending: false,
     moonchildChosenTargetId: targetId,
+    moonchildChosenTargetWasGood: targetWasGood,
     nightLog,
   }
 }
@@ -1375,7 +1413,7 @@ export function endDay(gs: GameState): Partial<GameState> {
       if (executed?.alive) {
         const daProtects = gs.script === 'badMoonRising' &&
           gs.devilsAdvocateProtectedId === blockNom.nominatedId &&
-          Object.values(gs.players).some(p => p.role === 'devilsAdvocate' && p.alive && !p.poisoned && p.id !== (gs.goonDrunkedId ?? ''))
+          Object.values(gs.players).some(p => p.role === 'devilsAdvocate' && p.alive && !isDrunk(p, gs))
         if (!daProtects) {
           players[blockNom.nominatedId] = { ...players[blockNom.nominatedId], alive: false }
           executedTodayId = blockNom.nominatedId
@@ -1413,7 +1451,7 @@ export function endDay(gs: GameState): Partial<GameState> {
       // Devil's Advocate protection (BMR only; skip if DA is goon-drunk)
       const daProtects = gs.script === 'badMoonRising' &&
         gs.devilsAdvocateProtectedId === blockNom.nominatedId &&
-        Object.values(gs.players).some(p => p.role === 'devilsAdvocate' && p.alive && !p.poisoned && p.id !== (gs.goonDrunkedId ?? ''))
+        Object.values(gs.players).some(p => p.role === 'devilsAdvocate' && p.alive && !isDrunk(p, gs))
       if (daProtects) {
         return { players, executedTodayId: null, executedTodayRole: null,
                  scarletWomanActivatedId, impOwnerId, zombuulFakeDead: newZombuulFakeDead, mastermindActive: false,
@@ -1540,7 +1578,7 @@ export function endDay(gs: GameState): Partial<GameState> {
                                zombuulFakeDead: false, nominations: {}, foolUsed: newFoolUsed,
                                cannibalRoleId: newCannibalRoleId, cannibalPoisoned: newCannibalPoisoned, cannibalOnceUsed: newCannibalOnceUsed }
         const mm2 = !(gs.mastermindActive ?? false) &&
-          Object.values(players).find(p => p.role === 'mastermind' && p.alive && !p.poisoned && p.id !== (gs.goonDrunkedId ?? ''))
+          Object.values(players).find(p => p.role === 'mastermind' && p.alive && !isDrunk(p, gs))
         if (mm2) {
           const gsForNight = { ...gs, players, executedTodayId, executedTodayRole, impOwnerId, zombuulFakeDead: false, mastermindActive: true } as GameState
           const nightUpdates = startNight(gsForNight)
@@ -1563,7 +1601,7 @@ export function endDay(gs: GameState): Partial<GameState> {
 
   // Mastermind (BMR): if demon truly died by execution, play continues for one grace day
   if (gs.script === 'badMoonRising' && demonWasReallyExecuted && !(gs.mastermindActive ?? false)) {
-    const mm = Object.values(players).find(p => p.role === 'mastermind' && p.alive && !p.poisoned && p.id !== (gs.goonDrunkedId ?? ''))
+    const mm = Object.values(players).find(p => p.role === 'mastermind' && p.alive && !isDrunk(p, gs))
     if (mm) {
       const gsForNight = { ...gs, players, executedTodayId, executedTodayRole, impOwnerId, zombuulFakeDead: newZombuulFakeDead, mastermindActive: true } as GameState
       const nightUpdates = startNight(gsForNight)
@@ -1630,9 +1668,9 @@ export function slayerShoot(gs: GameState, slayerId: string, targetId: string): 
   const target = gs.players[targetId]
   if (!target?.alive) return {}
 
-  const updates: Partial<GameState> = { slayerUsed: true }
+  const updates: Partial<GameState> = { slayerUsed: true }  // shot always consumed
 
-  const slayerMalfunctions = slayer?.poisoned || slayer?.role === 'drunk'
+  const slayerMalfunctions = slayer ? isDrunk(slayer, gs) : false
   const isDemon = !slayerMalfunctions && (target.role === 'imp' || gs.impOwnerId === targetId)
   if (isDemon) {
     let players = { ...gs.players }
@@ -1737,7 +1775,8 @@ export function resetToLobby(gs: GameState): Partial<GameState> {
     zombuulFakeDead: false, shabalothLastTargetIds: [], outsiderKilledLastNight: false,
     devilsAdvocateProtectedId: null, assassinUsed: false,
     mastermindActive: false, scarletWomanActivatedId: null,
-    moonchildRevengePending: false, survivedExecutionId: null, survivedExecutionPending: false,
+    moonchildRevengePending: false, moonchildChosenTargetId: null, moonchildChosenTargetWasGood: null,
+    survivedExecutionId: null, survivedExecutionPending: false,
     dayTimerEndsAt: null, dayTimerPausedMs: null,
   }
 }

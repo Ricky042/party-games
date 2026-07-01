@@ -102,8 +102,9 @@ export interface GameState {
   mastermindActive: boolean
   goonDrunkedId: string | null   // player drunk-until-dusk by Goon's ability
   goonIsEvil: boolean            // Goon's current alignment (flips when targeted)
-  moonchildRevengePending: boolean   // Moonchild died — awaiting target choice
-  moonchildChosenTargetId: string | null  // broadcast to all players after Moonchild picks
+  moonchildRevengePending: boolean         // Moonchild died — awaiting target choice
+  moonchildChosenTargetId: string | null   // broadcast to all players after Moonchild picks
+  moonchildChosenTargetWasGood: boolean | null  // Goon's alignment captured at choice time
   // BMR Townsfolk state
   grandmotherGrandchildId: string | null  // who Grandmother watches over
   foolUsed: boolean                       // first-death protection already consumed
