@@ -263,7 +263,7 @@ export function resolveNightAction(
     }
 
     case 'monk': {
-      if (targetId && targetId !== actorId) {
+      if (targetId && targetId !== actorId && !isDrunk(actor, gs)) {
         players[targetId] = { ...players[targetId], protected: true }
         updates.players = players
       }
@@ -278,7 +278,10 @@ export function resolveNightAction(
 
     case 'imp': {
       if (!targetId) break
-      updates.players = players
+      if (isDrunk(actor, gs)) {
+        updates.killedLastNightIds = []  // poisoned/drunk Imp's kill fails silently
+        break
+      }
       const { newPlayers, killedIds, scarletWomanId, ravenKeeperId } = resolveImpKill(gs, players, actorId, targetId)
       updates.players = newPlayers
       updates.killedLastNightIds = killedIds
