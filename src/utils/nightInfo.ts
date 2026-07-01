@@ -469,7 +469,14 @@ export function computeAllNightInfo(
         if (player.role === 'grandmother' && gs.grandmotherGrandchildId) {
           const gc = gs.players[gs.grandmotherGrandchildId]
           if (gc) {
-            map[player.id] = { kind: 'activeResult', headline: `${gc.name} is your Grandchild`, detail: `They are the ${ROLES[gc.role]?.name ?? gc.role}.` }
+            if (isDrunk(player, gs)) {
+              const others = playerList(gs).filter(p => p.alive && p.id !== player.id)
+              const fakePlayer = shuffle(others)[0]
+              const fakeRole = shuffle(TOWNSFOLK)[0]
+              map[player.id] = { kind: 'activeResult', headline: `${fakePlayer?.name ?? '?'} is your Grandchild`, detail: `They are the ${ROLES[fakeRole]?.name ?? fakeRole}.` }
+            } else {
+              map[player.id] = { kind: 'activeResult', headline: `${gc.name} is your Grandchild`, detail: `They are the ${ROLES[gc.role]?.name ?? gc.role}.` }
+            }
           }
         }
         // Sailor: choose drunk target

@@ -235,8 +235,9 @@ export function DayScreen({ game }: { game: GameHook }) {
   const survivedPending = gameState.survivedExecutionPending ?? false
   const survivedName = gameState.survivedExecutionId ? gameState.players[gameState.survivedExecutionId]?.name : null
 
-  const moonchildPending    = gameState.moonchildRevengePending ?? false
-  const isMoonchildRevenge  = moonchildPending && myPlayer.role === 'moonchild'
+  const moonchildPending      = gameState.moonchildRevengePending ?? false
+  const moonchildChosenId     = gameState.moonchildChosenTargetId ?? null
+  const isMoonchildRevenge    = moonchildPending && myPlayer.role === 'moonchild'
 
   const alreadyNominated = Object.values(gameState.nominations).some(n => n.nominatorId === myPlayerId)
   const canNominate  = myPlayer.alive && !alreadyNominated && !activeNomination && !moonchildPending
@@ -410,6 +411,19 @@ export function DayScreen({ game }: { game: GameHook }) {
                 ☠ Moonchild is choosing their final target… waiting before night falls.
               </p>
             )}
+          </div>
+        )}
+
+        {/* Moonchild curse announcement — shown to ALL players after choice is made */}
+        {!moonchildPending && moonchildChosenId && (
+          <div className="rounded-[14px] p-4 text-center" style={{ background: 'rgba(100,14,14,.12)', border: '1px solid rgba(239,68,68,.3)' }}>
+            <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: 'rgba(239,68,68,.55)', textTransform: 'uppercase', marginBottom: 4 }}>Moonchild's Final Curse</p>
+            <p style={{ fontFamily: '"Cinzel",Georgia,serif', fontSize: 15, color: '#f87171', fontWeight: 700 }}>
+              ☠ {gameState.players[moonchildChosenId]?.name ?? '?'}
+            </p>
+            <p style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#8878a8', marginTop: 4 }}>
+              {gameState.players[moonchildChosenId]?.alive === false ? 'was good — and has died.' : 'was not good — they live.'}
+            </p>
           </div>
         )}
 
