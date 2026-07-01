@@ -110,7 +110,8 @@ export function NightScreen({ game }: { game: GameHook }) {
   const isImp = myPlayer.role === 'imp' || gameState.impOwnerId === myPlayerId
   const isGambler = myPlayer.role === 'gambler' ||
     (myPlayer.role === 'cannibal' && gameState.cannibalRoleId === 'gambler')
-  const allPlayersForChoice = Object.values(gameState.players).filter(p => p.alive && (isImp || isGambler || p.id !== myPlayerId))
+  const isFortuneTeller = myPlayer.displayRole === 'fortuneTeller'
+  const allPlayersForChoice = Object.values(gameState.players).filter(p => p.alive && (isImp || isGambler || isFortuneTeller || p.id !== myPlayerId))
   // Professor picks from dead players; everyone else picks from alive players
   const isProfessor = myPlayer.role === 'professor' || myPlayer.displayRole === 'professor'
   const playersForChoice = isProfessor
