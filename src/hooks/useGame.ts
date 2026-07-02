@@ -424,7 +424,7 @@ export function useGame() {
 
       const existingCount = Object.keys(state.players ?? {}).length
       const existingNames = Object.values(state.players ?? {}).map((p: any) => p.name as string)
-      const nameErr = validateName(playerName, existingNames)
+      const nameErr = validateName(playerName, existingNames, code)
       if (nameErr) { setError(nameErr); setLoading(false); return false }
 
       if (isFARoom) {

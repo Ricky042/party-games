@@ -112,7 +112,7 @@ export function LobbyScreen({ game }: { game: GameHook }) {
   async function handleSaveName() {
     if (!myPlayer) return
     const existingNames = Object.values(players).filter(p => p.id !== myPlayer.id).map(p => p.name)
-    const err = validateName(nameInput, existingNames, myPlayer.name)
+    const err = validateName(nameInput, existingNames, roomCode, myPlayer.name)
     if (err) { setNameErr(err); return }
     const clean = nameInput.trim().replace(/\s+/g, ' ')
     storeName(clean)

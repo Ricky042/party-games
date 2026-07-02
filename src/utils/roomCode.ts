@@ -53,11 +53,12 @@ export function sanitizeName(raw: string): string | null {
 }
 
 // Returns an error string, or null if the name is valid and available.
-export function validateName(name: string, existingNames: string[], ownCurrentName?: string): string | null {
+export function validateName(name: string, existingNames: string[], roomCode: string, ownCurrentName?: string): string | null {
   const clean = sanitizeName(name)
   if (!clean) return 'Name can only contain letters, numbers, spaces, hyphens, apostrophes, or periods (no emojis or symbols).'
   if (clean.length < 1) return 'Name cannot be empty.'
   const lower = clean.toLowerCase()
+  if (lower === roomCode.trim().toLowerCase()) return 'Name cannot be the same as the room code.'
   const duplicate = existingNames.some(n => n.toLowerCase() === lower && n !== ownCurrentName)
   if (duplicate) return 'That name is already taken in this room.'
   return null

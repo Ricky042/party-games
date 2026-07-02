@@ -108,7 +108,8 @@ a:\BloodOnTheClocktower\
     │   ├── roleAssignment.ts     # Assigns roles to players; handles Drunk display role
     │   ├── faGameLogic.ts        # Fake Artist: startFAGame, startFADrawing, submitFAStroke,
     │   │                         #              submitFAGuess, skipToFAVoting, submitFAVote
-    │   └── roomCode.ts           # Room code generation, localStorage persistence
+    │   └── roomCode.ts           # Room code generation, name validation (validateName rejects
+    │                              #   empty/invalid/duplicate names and a name matching the room code)
     │
     ├── components/
     │   ├── shared.tsx            # Design system: StatusBar, HomeIndicator, BackNav,
