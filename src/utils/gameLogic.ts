@@ -193,13 +193,21 @@ export function getPlayersForChoice(gs: GameState, myPlayerId: string): Player[]
   return (isExorcist && gs.exorcistLastTargetId) ? pool.filter(p => p.id !== gs.exorcistLastTargetId) : pool
 }
 
-// Once-per-game, discretionary abilities: the player decides IF and WHEN to ever use them, so
-// declining is always valid and they must never be force-filled with a random choice. Every
-// other night action is mandatory. Checked against the GAINED ability for a Cannibal, since
-// their own `role` is always 'cannibal'.
-export function isOptionalOncePerGameAbility(gs: GameState, myPlayer: Player): boolean {
+// Night actions the player may deliberately decline, so they must never be force-filled with a
+// random choice at timeout. Two categories:
+//  - Once-per-game discretionary abilities: the player decides IF and WHEN to ever use them.
+//  - Po (real or Lunatic-mimicked) on a normal (uncharged) night: passing is a real strategic
+//    choice — it charges a 3-kill night — not a lapse to correct for. Only the charged
+//    (3-target) night is mandatory; forcing a random single kill on a "pass" night would remove
+//    the ability to ever charge up at all.
+// Every other night action is mandatory. Checked against the GAINED ability for a Cannibal,
+// since their own `role` is always 'cannibal'.
+export function isOptionalNightAction(gs: GameState, myPlayer: Player): boolean {
   const effectiveRoleId = myPlayer.role === 'cannibal' ? gs.cannibalRoleId : myPlayer.role
-  return effectiveRoleId === 'courtier' || effectiveRoleId === 'professor' || effectiveRoleId === 'assassin'
+  if (effectiveRoleId === 'courtier' || effectiveRoleId === 'professor' || effectiveRoleId === 'assassin') return true
+  if (myPlayer.role === 'po' && !(gs.poSkippedLastNight ?? false)) return true
+  if (myPlayer.role === 'lunatic' && myPlayer.displayRole === 'po' && !(gs.lunaticPoSkippedLastNight ?? false)) return true
+  return false
 }
 
 // Generates a fully random valid choice for a player who ran out of time without submitting one.
@@ -264,7 +272,7 @@ function fillMissingChoices(gs: GameState): Record<string, { t1: string | null; 
     const player = gs.players[actorId]
     const info = gs.nightInfoMap?.[actorId]
     if (!player || !info) continue
-    if (isOptionalOncePerGameAbility(gs, player)) continue
+    if (isOptionalNightAction(gs, player)) continue
     const built = buildRandomChoice(gs, actorId, info)
     if (built) choices[actorId] = { t1: built.t1, t2: built.t2 ?? null, t3: built.t3 ?? null }
   }
@@ -753,8 +761,12 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
           break
         }
       }
-    } else if (demonPlayer?.alive) {
-      // Trouble Brewing: Imp kill (with Scarlet Woman / Ravenkeeper)
+    } else if (demonPlayer?.alive && gs.script === 'troubleBrewing') {
+      // Trouble Brewing: Imp kill (with Scarlet Woman / Ravenkeeper).
+      // Must stay TB-only: without this check, a BMR demon blocked by the Exorcist (or
+      // goon-drunk, or otherwise drunk) fell through into this branch and got treated as an
+      // Imp — wrongly killing via their auto-filled t1 alone (ignoring t2/t3) and leaving
+      // BMR-specific state (e.g. Po's poSkippedLastNight charge) stuck unresolved.
       if (choices[demonPlayer.id]?.t1) {
         const { newPlayers, killedIds, scarletWomanId, ravenKeeperId } = resolveImpKill(
           { ...gs, players } as GameState, players, demonPlayer.id, choices[demonPlayer.id].t1!
