@@ -32,13 +32,16 @@ function hasAnySelection(sel: PartialSelection): boolean {
   return !!(sel.t1 || sel.t2 || sel.t3 || sel.role)
 }
 
-// Roles where declining to act has a defined negative consequence (Gambler dies; Butler already
-// has a random-master fallback baked into resolveAllNightChoices). These get a fully random
-// submission at timeout even with zero picks. Everyone else is only auto-completed if they'd
-// already started picking — a player who deliberately leaves an optional ability unused should
-// stay unsubmitted, same as before this feature existed.
-function isForcedActionRole(myPlayer: { role: string; displayRole: string }): boolean {
-  return myPlayer.role === 'gambler' || myPlayer.role === 'butler' || myPlayer.displayRole === 'butler'
+// Situations where declining to act has a defined negative consequence: Gambler dies; Butler
+// already has a random-master fallback baked into resolveAllNightChoices; a charged Po (or
+// Lunatic mimicking one) must fire all 3 kills or the charge is wasted (chooseThreeTargets is
+// only ever used for that charged prompt). These get a fully random submission at timeout even
+// with zero picks. Everyone else is only auto-completed if they'd already started picking — a
+// player who deliberately leaves an optional ability unused should stay unsubmitted, same as
+// before this feature existed.
+function isForcedActionRole(myPlayer: { role: string; displayRole: string }, info: NightInfoPayload): boolean {
+  return myPlayer.role === 'gambler' || myPlayer.role === 'butler' || myPlayer.displayRole === 'butler' ||
+    info.kind === 'chooseThreeTargets'
 }
 
 // Builds a full submission from whatever the player had picked when the timer hit 0,
@@ -143,7 +146,7 @@ export function NightScreen({ game }: { game: GameHook }) {
             (gs.nightActors ?? []).includes(myPlayerId) && !(myPlayerId in (gs.nightChoices ?? {}))) {
           const info = gs.nightInfoMap?.[myPlayerId]
           const myP = gs.players[myPlayerId]
-          const shouldAutoSubmit = !!myP && (hasAnySelection(selectionRef.current) || isForcedActionRole(myP))
+          const shouldAutoSubmit = !!myP && !!info && (hasAnySelection(selectionRef.current) || isForcedActionRole(myP, info))
           const built = (info && shouldAutoSubmit) ? buildTimeoutSubmission(gs, myPlayerId, info, selectionRef.current) : null
           if (built) {
             selfSubmitRef.current = true

@@ -83,6 +83,7 @@ export function initializeGame(
     dawnTimerEndsAt: null,
     pukkaVictimId: null,
     poSkippedLastNight: false,
+    lunaticPoSkippedLastNight: false,
     zombuulFakeDead: false,
     shabalothLastTargetIds: [],
     outsiderKilledLastNight: false,
@@ -354,6 +355,7 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
   let impOwnerId = gs.impOwnerId
   let newPukkaVictimId = gs.pukkaVictimId ?? null
   let newPoSkippedLastNight = gs.poSkippedLastNight ?? false
+  let newLunaticPoSkippedLastNight = gs.lunaticPoSkippedLastNight ?? false
   let newShabalothLastTargetIds: string[] = gs.shabalothLastTargetIds ?? []
   let shabalothRevivedId: string | null = null
   let newAssassinUsed = gs.assassinUsed ?? false
@@ -659,6 +661,17 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
       }
     }
 
+    // Lunatic mimicking Po: tracks its own charge state independently of the real Po's —
+    // their kills never land, but the picker (1 vs. 3 targets) must reflect what the Lunatic
+    // themselves did last night, not what the real demon did.
+    if (gs.script === 'badMoonRising') {
+      const lunatic = Object.values(gs.players).find(p => p.role === 'lunatic' && p.alive)
+      if (lunatic && lunatic.displayRole === 'po') {
+        const lChoice = choices[lunatic.id]
+        newLunaticPoSkippedLastNight = !(gs.lunaticPoSkippedLastNight ?? false) && !lChoice?.t1
+      }
+    }
+
     // 4b. BMR minion kills (Godfather, Assassin) + DA tracking
     if (gs.script === 'badMoonRising') {
       // Godfather: kills if outsider died (day execution OR prior night kill)
@@ -937,9 +950,26 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
     const t1Name = players[choice.t1]?.name ?? '?'
     const t2Name = choice.t2 ? (players[choice.t2]?.name ?? '?') : null
 
-    // Lunatic: always show positive kill feedback — they don't know their kills don't happen
+    // Lunatic: their "kills" never actually happen — only report a kill if the real demon
+    // independently killed that exact same player tonight. Otherwise show the same "had no
+    // effect" wording used for a real demon's failed attack (e.g. Imp vs. Soldier), so the
+    // Lunatic can't distinguish "I'm not the real demon" from "my target was protected/immune".
     if (p.role === 'lunatic') {
-      nightInfoMap[pid] = { kind: 'activeResult', headline: `You killed ${t1Name}` }
+      const targets = [choice.t1, choice.t2, choice.t3].filter(Boolean) as string[]
+      const nameOf = (tid: string) => players[tid]?.name ?? '?'
+      const killed = targets.filter(tid => demonKillIds.includes(tid))
+      const missed = targets.filter(tid => !demonKillIds.includes(tid))
+      if (missed.length === 0) {
+        nightInfoMap[pid] = { kind: 'activeResult', headline: `You killed ${killed.map(nameOf).join(' & ')}` }
+      } else if (killed.length === 0) {
+        nightInfoMap[pid] = { kind: 'activeResult', headline: `Your attack on ${missed.map(nameOf).join(' & ')} had no effect` }
+      } else {
+        nightInfoMap[pid] = {
+          kind: 'activeResult',
+          headline: `You killed ${killed.map(nameOf).join(' & ')}`,
+          detail: `Your attack on ${missed.map(nameOf).join(' & ')} had no effect.`,
+        }
+      }
       continue
     }
 
@@ -1107,6 +1137,7 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
     nightLog,
     pukkaVictimId: newPukkaVictimId,
     poSkippedLastNight: newPoSkippedLastNight,
+    lunaticPoSkippedLastNight: newLunaticPoSkippedLastNight,
     shabalothLastTargetIds: newShabalothLastTargetIds,
     assassinUsed: newAssassinUsed,
     devilsAdvocateProtectedId: newDevilsAdvocateProtectedId,
@@ -1410,8 +1441,13 @@ export function endDay(gs: GameState): Partial<GameState> {
   let newCannibalRoleId = gs.cannibalRoleId ?? null
   let newMinstrelDrunkActive = false
 
-  // Grace day: Mastermind already triggered last execution — check if a good player was executed
-  if (gs.mastermindActive) {
+  // Grace day: Mastermind already triggered last execution — check if a good player was executed.
+  // If the Mastermind has since become drunk/poisoned (or died), their trap fizzles — fall through
+  // to a normal day resolution instead of forcing a loss on execution.
+  const graceMastermind = (gs.mastermindActive ?? false)
+    ? Object.values(gs.players).find(p => p.role === 'mastermind' && p.alive && !isDrunk(p, gs))
+    : undefined
+  if (graceMastermind) {
     if (blockNom) {
       const executed = players[blockNom.nominatedId]
       if (executed?.alive) {
@@ -1616,7 +1652,10 @@ export function endDay(gs: GameState): Partial<GameState> {
     }
   }
 
-  const win = checkWinConditions({ ...gs, players, impOwnerId, zombuulFakeDead: newZombuulFakeDead } as GameState)
+  // mastermindActive is forced false here: if it was genuinely active (non-drunk Mastermind) the
+  // grace-day block above already returned; reaching this point means any grace period is resolved
+  // or voided, so it must not suppress a good win here.
+  const win = checkWinConditions({ ...gs, players, impOwnerId, zombuulFakeDead: newZombuulFakeDead, mastermindActive: false } as GameState)
   if (win) return { players, executedTodayId, executedTodayRole, scarletWomanActivatedId, impOwnerId, zombuulFakeDead: newZombuulFakeDead, mastermindActive: false, winner: win.winner, winReason: win.reason, phase: 'ended',
                     foolUsed: newFoolUsed, cannibalRoleId: newCannibalRoleId, cannibalPoisoned: newCannibalPoisoned, cannibalOnceUsed: newCannibalOnceUsed }
 
@@ -1776,6 +1815,7 @@ export function resetToLobby(gs: GameState): Partial<GameState> {
     professorUsed: false, foolUsed: false,
     cannibalRoleId: null, cannibalPoisoned: false, cannibalOnceUsed: false,
     grandmotherGrandchildId: null, pukkaVictimId: null, poSkippedLastNight: false,
+    lunaticPoSkippedLastNight: false,
     zombuulFakeDead: false, shabalothLastTargetIds: [], outsiderKilledLastNight: false,
     devilsAdvocateProtectedId: null, assassinUsed: false,
     mastermindActive: false, scarletWomanActivatedId: null,

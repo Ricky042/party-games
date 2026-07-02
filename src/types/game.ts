@@ -94,6 +94,7 @@ export interface GameState {
   nightChoices: Record<string, { t1: string | null; t2: string | null; t3?: string | null }>
   pukkaVictimId: string | null
   poSkippedLastNight: boolean
+  lunaticPoSkippedLastNight: boolean  // Lunatic-as-Po's own charge state, tracked separately from the real Po's
   zombuulFakeDead: boolean
   shabalothLastTargetIds: string[]
   outsiderKilledLastNight: boolean

@@ -634,7 +634,7 @@ export function computeAllNightInfo(
             map[player.id] = { kind: 'chooseTwoTargets', prompt: 'Choose 2 players to kill tonight.' }
             break
           case 'po':
-            map[player.id] = gs.poSkippedLastNight
+            map[player.id] = gs.lunaticPoSkippedLastNight
               ? { kind: 'chooseThreeTargets', prompt: 'You waited last night — choose 3 players to kill.' }
               : { kind: 'chooseTarget', prompt: 'Choose a player to kill, or pass to charge 3 kills next night.' }
             break

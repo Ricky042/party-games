@@ -269,7 +269,7 @@ addNomination() → castVote() → resolveVote() → endDay()
 - Host can still manually trigger "Resolve Now" to skip early.
 - Timer auto-resolves at 0 via the `useEffect` in `NightScreen.tsx`.
 - **Auto-submit on timeout**: each client tracks its own in-progress (unsubmitted) picks via `NightAction`'s `onSelectionChange` callback into `selectionRef`. When the local timer hits 0, `buildTimeoutSubmission()` submits whatever was picked, filling any still-missing target(s)/role randomly from the same valid pool the picker UI uses (`getPlayersForChoice()` — also respects Exorcist's no-repeat-target rule). This runs for every player, not just the host. If the client auto-submitting is also the host, the choice is patched into the local `gameState` snapshot *before* `resolveAllNightChoices()` runs in the same tick, so the host's own last-second choice isn't lost to a Firebase round-trip; other clients' late submissions are still a best-effort race against the host's resolution (pre-existing tradeoff, unchanged).
-  - **Zero-selection gating is intentional**: a player who made *no* picks at all is only auto-submitted if their role has a defined negative consequence for not acting (`isForcedActionRole()` — currently Gambler and Butler). Everyone else who never touched the picker stays unsubmitted at timeout, same as before this feature existed — declining an optional ability is a valid choice, not something to override. A player with a *partial* pick (e.g. 1 of 2 required targets) always gets the rest filled in, regardless of role.
+  - **Zero-selection gating is intentional**: a player who made *no* picks at all is only auto-submitted if their situation has a defined negative consequence for not acting — `isForcedActionRole(myPlayer, info)` returns true for Gambler, Butler, and anyone whose prompt is `chooseThreeTargets` (i.e. a charged Po, real or Lunatic-mimicked — that kind is only ever used for that prompt). Everyone else who never touched the picker stays unsubmitted at timeout, same as before this feature existed — declining an optional ability is a valid choice, not something to override. A player with a *partial* pick (e.g. 1 of 2 required targets) always gets the rest filled in, regardless of role.
 
 ---
 
@@ -382,7 +382,7 @@ Inside `resolveAllNightChoices`, there is also a local `isEffDrunk(players[id])`
 
 **Assassin** — once per game, can kill any player at night, bypassing all protections (including Goon drunk block). Kills Goon and still flips their alignment. Target list includes dead players (no-op if picked).
 
-**Mastermind** — if the Demon is executed, the good team does not win that day (Mastermind activates). Uses full `isDrunk(p, gs)` check.
+**Mastermind** — if the Demon is executed, the good team does not win that day (Mastermind activates). Uses full `isDrunk(p, gs)` check when the grace day starts. If the Mastermind becomes drunk/poisoned (or dies) *during* the grace day itself (e.g. Poisoner target that night), their trap fizzles: `endDay()` re-checks `isDrunk` on the current Mastermind before applying the grace-day loss condition (`graceMastermind` — see design decision below), so an execution on the grace day no longer force-loses the game for good.
 
 **Zombuul** — appears dead when first killed; wakes and kills if still "alive" underneath. Target list (for its own kill) includes dead players.
 
@@ -390,7 +390,9 @@ Inside `resolveAllNightChoices`, there is also a local `isEffDrunk(players[id])`
 
 **Shabaloth** — kills two players each night; can bring back one of last night's victims. Target list includes dead players — a classic way to obscure which of the two kills is real.
 
-**Po** — can attack 0 players one night, then attack 3 players the next night. Target list includes dead players.
+**Po** — can attack 0 players one night, then attack 3 players the next night. Target list includes dead players. If charged (`poSkippedLastNight`) and they don't submit in time, the timeout auto-fill (see Night timer behavior) forces a full random 3-target pick rather than letting the charge go to waste unsubmitted.
+
+**Lunatic** — mimics the demon type the real demon actually is (`roleAssignment.ts` sets `displayRole` to match). Their kills never land; dawn feedback only says "You killed X" if the real demon *independently* also killed that exact player that night (`demonKillIds.includes(...)`) — otherwise they get the same "Your attack on X had no effect" wording used for a real demon's blocked/failed attack, so they can't distinguish "I'm not the real demon" from "my target was protected." When mimicking Po, the Lunatic's own 1-vs-3-target charge state is tracked separately (`lunaticPoSkippedLastNight`) from the real Po's (`poSkippedLastNight`) — if the Lunatic attacked on Night 1 but the real Po waited, the Lunatic still only gets 1 target on Night 2, not 3. Minions never see the Lunatic in their evil reveal — only the real Demon is told who the Lunatic is (a distinct "here's your decoy" reveal, not a teammate-role leak).
 
 ---
 
@@ -402,6 +404,7 @@ Key fields added for BMR (beyond the base TB fields):
 // BMR Demon/special state
 pukkaVictimId: string | null
 poSkippedLastNight: boolean
+lunaticPoSkippedLastNight: boolean  // Lunatic-as-Po's own charge state, tracked separately
 zombuulFakeDead: boolean
 shabalothLastTargetIds: string[]
 
@@ -585,6 +588,10 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 17. **Innkeeper never learns which of their two protected players is drunk** — `gameLogic.ts` picks `newInnkeeperDrunkId` randomly as before, but the Innkeeper's own `nightInfoMap` entry (both the real-Innkeeper path and the Cannibal-gained-Innkeeper path) always says "One of them is drunk until dusk," never naming which.
 
 18. **Exorcist can't even select their previous target** — enforced in the UI (`getPlayersForChoice()` filters out `gs.exorcistLastTargetId` for the Exorcist and Cannibal-as-Exorcist), not just as a silent no-op in resolution. The resolution-time check (`tid !== gs.exorcistLastTargetId` in `resolveAllNightChoices`) is now a defensive backstop that should never actually trigger via normal UI flow.
+
+19. **Mastermind's grace day re-checks drunk state live, not just at trigger time** — `endDay()`'s grace-day block now computes `graceMastermind = gs.mastermindActive ? players.find(mastermind, alive, !isDrunk) : undefined` and only applies the loss-on-execution rule if `graceMastermind` exists. If the Mastermind got poisoned/drunk (or died) during the intervening night, execution on the grace day resolves normally instead of ending the game for evil. The later `checkWinConditions(...)` call in `endDay()` explicitly passes `mastermindActive: false` — by the time control reaches that line, any *real* grace period already returned early above, so the flag is always stale/moot there and must not suppress a good win.
+
+20. **Lunatic vs. real-demon state must be tracked separately whenever it persists across nights** — `poSkippedLastNight` (real demon) and `lunaticPoSkippedLastNight` (Lunatic mimicking Po) are two different `GameState` fields for exactly this reason: they can diverge (e.g. real Po waits, Lunatic attacks, or vice versa), and the Lunatic's own prompt/behavior must follow their own history, not the real demon's. If a future role has similar "remembers last night" state shared between a real demon/minion and the Lunatic's mimicry, give it the same treatment rather than reusing one field for both.
 
 ---
 
