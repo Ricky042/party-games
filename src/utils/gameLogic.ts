@@ -762,11 +762,14 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
           } else if (actualRole !== guessedRole) {
             attemptKill(gambler.id, true)
           }
-          nightInfoMap[gambler.id] = { kind: 'activeResult',
-            headline: gamblerDrunk ? 'Your ability malfunctioned — no consequence.'
-                    : actualRole === guessedRole ? 'Correct! You survive.' : 'Wrong — you die.',
-            detail: gamblerDrunk ? undefined : `${players[targetId]?.name ?? '?'} is the ${ROLES[actualRole]?.name ?? '?'}.`,
-          }
+          // Firebase rejects explicit `undefined` values — omit `detail` entirely instead of
+          // setting it to undefined when the Gambler is drunk (this froze the game at night
+          // forever any time a drunk Gambler acted, since the resolve write always failed).
+          nightInfoMap[gambler.id] = gamblerDrunk
+            ? { kind: 'activeResult', headline: 'Your ability malfunctioned — no consequence.' }
+            : { kind: 'activeResult',
+                headline: actualRole === guessedRole ? 'Correct! You survive.' : 'Wrong — you die.',
+                detail: `${players[targetId]?.name ?? '?'} is the ${ROLES[actualRole]?.name ?? '?'}.` }
         } else if (!gamblerDrunk) {
           // Gambler must act every night — failure to pick is treated as a wrong guess
           attemptKill(gambler.id, true)
@@ -1014,11 +1017,11 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
         const targetDied = killedLastNightIds.includes(choice.t1)
         if (choice.t1 === pid) {
           const newImpName = players[impOwnerId ?? '']?.name
-          nightInfoMap[pid] = {
-            kind: 'activeResult',
-            headline: 'You killed yourself',
-            detail: newImpName ? `${newImpName} is now the Imp.` : undefined,
-          }
+          // Firebase rejects explicit `undefined` values — omit `detail` entirely rather than
+          // setting it to undefined when there's no new Imp to name.
+          nightInfoMap[pid] = newImpName
+            ? { kind: 'activeResult', headline: 'You killed yourself', detail: `${newImpName} is now the Imp.` }
+            : { kind: 'activeResult', headline: 'You killed yourself' }
         } else if (targetDied) {
           nightInfoMap[pid] = { kind: 'activeResult', headline: `You killed ${t1Name}` }
         } else {
@@ -1055,8 +1058,12 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
       case 'shabaloth': {
         const t2n = choice.t2 ? (players[choice.t2]?.name ?? '?') : null
         const headline = t2n ? `You killed ${t1Name} & ${t2n}` : `You killed ${t1Name}`
-        const detail = shabalothRevivedId ? `${players[shabalothRevivedId]?.name ?? '?'} was regurgitated — they came back to life!` : undefined
-        nightInfoMap[pid] = { kind: 'activeResult', headline, detail }
+        // Firebase rejects explicit `undefined` values — this bug froze the game at night forever
+        // (the resolve write always failed) whenever the real demon was Shabaloth and no one was
+        // revived: omit `detail` entirely instead of setting it to undefined.
+        nightInfoMap[pid] = shabalothRevivedId
+          ? { kind: 'activeResult', headline, detail: `${players[shabalothRevivedId]?.name ?? '?'} was regurgitated — they came back to life!` }
+          : { kind: 'activeResult', headline }
         break
       }
       case 'po': {

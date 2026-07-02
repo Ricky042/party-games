@@ -422,7 +422,7 @@ export function DayScreen({ game }: { game: GameHook }) {
               ☠ {gameState.players[moonchildChosenId]?.name ?? '?'}
             </p>
             <p style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#8878a8', marginTop: 4 }}>
-              {gameState.players[moonchildChosenId]?.alive === false ? 'was good — and has died.' : 'was not good — they live.'}
+              {gameState.moonchildChosenTargetWasGood ? 'was good — the curse may claim them tonight.' : 'was not good — they are safe.'}
             </p>
           </div>
         )}

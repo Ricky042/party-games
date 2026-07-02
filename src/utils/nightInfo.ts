@@ -430,17 +430,20 @@ export function computeAllNightInfo(
     }
 
     // Lunatic: gets a fake evil reveal (thinks they're the demon). Shown a set of fake "minions"
-    // matching the real minion count, so the reveal looks the same shape as a real demon's —
-    // names only, no roles, same as the real evil reveal now shows.
+    // (random players, names only — matching the real minion count so the reveal looks the same
+    // shape as a real demon's) and fake "bluffs" (random roles) — entirely independent of the
+    // real demon's actual minions/bluffs, since none of this is real information.
     if (isFirstNight && player.role === 'lunatic' && gs.script === 'badMoonRising') {
       const realMinionCount = Object.values(gs.players).filter(p => ROLES[p.role]?.type === 'minion').length
       const fakeMinions = shuffle(Object.values(gs.players).filter(p => p.id !== player.id)).slice(0, realMinionCount)
+      const fakeBluffPool = [...BMR_TOWNSFOLK, ...BMR_OUTSIDERS]
+      const fakeBluffs = shuffle(fakeBluffPool).slice(0, 3)
       map[`evil_${player.id}`] = {
         kind: 'evilReveal',
         minionEntries: fakeMinions.map(p => ({ name: p.name, role: '' })),
         demonName: player.name,
         demonRole: ROLES[player.displayRole]?.name ?? 'Demon',
-        bluffs: gs.demonBluffs.map(r => ROLES[r]?.name ?? r),
+        bluffs: fakeBluffs.map(r => ROLES[r]?.name ?? r),
         iAmDemon: true,
       }
     }

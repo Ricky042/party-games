@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
-import { NightAction, PartialSelection } from '../components/NightAction'
+import { NightAction } from '../components/NightAction'
 import { endNight, resolveAllNightChoices, resolveMoonchildRevenge, resolveRavenKeeper } from '../utils/gameLogic'
 import { GameState, NightInfoPayload, Player } from '../types/game'
 import { SignalTopBar, HudBar } from '../components/shared'
@@ -37,29 +37,22 @@ function getPlayersForChoice(gs: GameState, myPlayerId: string) {
   return sortBySeat(filtered, gs.seatOrder ?? [])
 }
 
-function hasAnySelection(sel: PartialSelection): boolean {
-  return !!(sel.t1 || sel.t2 || sel.t3 || sel.role)
+// Once-per-game, discretionary abilities: the player decides IF and WHEN to ever use them, so
+// declining is always valid — they must NOT be auto-filled at timeout. Every other night action
+// is mandatory (the real-world convention: you can always burn your ability harmlessly on a dead
+// player or, where allowed, yourself — so being forced to act randomly is never actually unsafe).
+// Checked against the GAINED ability for a Cannibal, since their own `role` is always 'cannibal'.
+function isOptionalOncePerGameAbility(gs: GameState, myPlayer: Player): boolean {
+  const effectiveRoleId = myPlayer.role === 'cannibal' ? gs.cannibalRoleId : myPlayer.role
+  return effectiveRoleId === 'courtier' || effectiveRoleId === 'professor' || effectiveRoleId === 'assassin'
 }
 
-// Situations where declining to act has a defined negative consequence: Gambler dies; Butler
-// already has a random-master fallback baked into resolveAllNightChoices; a charged Po (or
-// Lunatic mimicking one) must fire all 3 kills or the charge is wasted (chooseThreeTargets is
-// only ever used for that charged prompt). These get a fully random submission at timeout even
-// with zero picks. Everyone else is only auto-completed if they'd already started picking — a
-// player who deliberately leaves an optional ability unused should stay unsubmitted, same as
-// before this feature existed.
-function isForcedActionRole(myPlayer: { role: string; displayRole: string }, info: NightInfoPayload): boolean {
-  return myPlayer.role === 'gambler' || myPlayer.role === 'butler' || myPlayer.displayRole === 'butler' ||
-    info.kind === 'chooseThreeTargets'
-}
-
-// Builds a full submission from whatever the player had picked when the timer hit 0,
-// filling any still-missing pick(s) with a random valid choice.
+// Builds a fully random submission when the timer hits 0 without a manual Submit — whatever the
+// player had clicked but not yet submitted is discarded entirely; only pressing Submit counts.
 function buildTimeoutSubmission(
   gs: GameState,
   myPlayerId: string,
-  info: NightInfoPayload,
-  current: PartialSelection
+  info: NightInfoPayload
 ): { t1: string; t2?: string; t3?: string } | null {
   const pool = getPlayersForChoice(gs, myPlayerId).map(p => p.id)
   const pickRandom = (excl: string[]): string | null => {
@@ -70,38 +63,35 @@ function buildTimeoutSubmission(
 
   switch (info.kind) {
     case 'chooseTarget': {
-      const t1 = current.t1 ?? pickRandom([])
+      const t1 = pickRandom([])
       return t1 ? { t1 } : null
     }
     case 'chooseTwoTargets': {
-      let t1 = current.t1, t2 = current.t2
-      if (!t1) t1 = pickRandom([t2].filter(Boolean) as string[])
+      const t1 = pickRandom([])
       if (!t1) return null
-      if (!t2) t2 = pickRandom([t1])
+      const t2 = pickRandom([t1])
       if (!t2) return null
       return { t1, t2 }
     }
     case 'chooseThreeTargets': {
-      let t1 = current.t1, t2 = current.t2, t3 = current.t3
-      const chosen = () => [t1, t2, t3].filter(Boolean) as string[]
-      if (!t1) t1 = pickRandom(chosen())
+      const t1 = pickRandom([])
       if (!t1) return null
-      if (!t2) t2 = pickRandom(chosen())
+      const t2 = pickRandom([t1])
       if (!t2) return null
-      if (!t3) t3 = pickRandom(chosen())
+      const t3 = pickRandom([t1, t2])
       if (!t3) return null
       return { t1, t2, t3 }
     }
     case 'chooseRole': {
       const roles = info.roles ?? []
-      const role = current.role ?? (roles.length > 0 ? roles[Math.floor(Math.random() * roles.length)].id : null)
-      return role ? { t1: role } : null
+      if (roles.length === 0) return null
+      return { t1: roles[Math.floor(Math.random() * roles.length)].id }
     }
     case 'chooseTargetAndRole': {
       const roles = info.roles ?? []
-      const t1 = current.t1 ?? pickRandom([])
-      const role = current.role ?? (roles.length > 0 ? roles[Math.floor(Math.random() * roles.length)].id : null)
-      return (t1 && role) ? { t1, t2: role } : null
+      const t1 = pickRandom([])
+      if (!t1 || roles.length === 0) return null
+      return { t1, t2: roles[Math.floor(Math.random() * roles.length)].id }
     }
     default:
       return null
@@ -120,7 +110,6 @@ export function NightScreen({ game }: { game: GameHook }) {
   const dawnFiredRef = useRef(false)
   const gameStateRef = useRef(gameState)
   const amHostRef    = useRef(amHost)
-  const selectionRef = useRef<PartialSelection>({ t1: null, t2: null, t3: null, role: null })
 
   useEffect(() => { gameStateRef.current = gameState })
   useEffect(() => { amHostRef.current    = amHost })
@@ -155,8 +144,8 @@ export function NightScreen({ game }: { game: GameHook }) {
             (gs.nightActors ?? []).includes(myPlayerId) && !(myPlayerId in (gs.nightChoices ?? {}))) {
           const info = gs.nightInfoMap?.[myPlayerId]
           const myP = gs.players[myPlayerId]
-          const shouldAutoSubmit = !!myP && !!info && (hasAnySelection(selectionRef.current) || isForcedActionRole(myP, info))
-          const built = (info && shouldAutoSubmit) ? buildTimeoutSubmission(gs, myPlayerId, info, selectionRef.current) : null
+          const shouldAutoSubmit = !!myP && !!info && !isOptionalOncePerGameAbility(gs, myP)
+          const built = shouldAutoSubmit ? buildTimeoutSubmission(gs, myPlayerId, info!) : null
           if (built) {
             selfSubmitRef.current = true
             const mySubmission = { t1: built.t1, t2: built.t2 ?? null, t3: built.t3 ?? null }
@@ -438,7 +427,6 @@ export function NightScreen({ game }: { game: GameHook }) {
                 onSubmitOne={(id) => handleSubmitChoice(id)}
                 onSubmitTwo={(id1, id2) => handleSubmitChoice(id1, id2)}
                 onSubmitThree={(id1, id2, id3) => handleSubmitChoice(id1, id2, id3)}
-                onSelectionChange={(sel) => { selectionRef.current = sel }}
               />
             )}
             {myInfo && hasMyChoice && hasSubmitted && (
