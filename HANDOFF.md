@@ -91,9 +91,6 @@ a:\BloodOnTheClocktower\
     │   ├── roles.ts              # All TB + BMR role definitions (ROLES map, MINIONS, TOWNSFOLK arrays)
     │   ├── setup.ts              # Player count → role composition table (both scripts)
     │   ├── nightOrder.ts         # Night order arrays (first night / other nights, per script)
-    │   ├── roleDetails.ts        # ROLE_DETAILS: per-role extended "how it works" bullet notes
-    │   │                         #   (drunk/poison quirks, special interactions) for the
-    │   │                         #   night-phase "learn a role" card — not shown anywhere else
     │   └── fakeArtistWords.ts    # FA_CATEGORIES word bank
     │
     ├── firebase.ts               # Firebase app init + db export
@@ -120,8 +117,6 @@ a:\BloodOnTheClocktower\
     │   │                         #   AllRolesSheet (script-aware), MyRoleSheet (goon color),
     │   │                         #   BG_BOTC, BG_FA, BG_NIGHT, BG_EVIL
     │   ├── NightAction.tsx       # Renders night info cards + choice pickers for all roles
-    │   ├── RoleLearnCard.tsx     # Flip card shown to no-action players during night; picks a
-    │   │                         #   random role from the active script and shows ROLE_DETAILS
     │   ├── RolePanel.tsx         # Slide-up sheet showing player's role + night history log
     │   ├── RoleListModal.tsx     # Full role reference list modal
     │   └── SoloSwitcher.tsx      # Fixed top bar in solo mode to switch active player POV
@@ -627,8 +622,6 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 32. **Bug found & fixed: the generic `attemptKill()` helper never checked the `protected` flag at all.** It only checked `teaLadyProtected`/Fool/Cannibal-as-Fool before killing — `players[targetId].protected` (set by Innkeeper, Sailor's self-protection, and their Cannibal-gained equivalents) was silently ignored. This meant Innkeeper's entire purpose — protecting two players from a demon's night kill — did nothing against BMR demon kills (Pukka/Shabaloth/Po) or minion kills (Godfather/Assassin bypasses anyway), and a sober Sailor's own "you cannot die" protection likewise never blocked a demon kill. (TB's Imp kill goes through the separate `resolveImpKill()`, which already checked `target.protected` correctly — this bug was BMR-only, via the `attemptKill` closure inside `resolveAllNightChoices`.) Fixed by adding `if (players[targetId].protected) return false` as `attemptKill`'s first check (still bypassed by `bypassProtection`, e.g. Assassin). **Any new protection mechanic must set `player.protected = true` to actually do anything for BMR demon/minion kills — that flag is now the single thing `attemptKill` checks, so don't invent a second parallel protection field without a reason.**
 
 33. **Pukka's poison is now explicitly cured when resolved, whether the victim dies or is saved.** Previously the victim's `poisoned` flag was only ever set (on the new target) and never cleared (on the old one) — a victim saved by the Innkeeper (or Fool/Tea Lady) stayed `poisoned: true` forever, which matters beyond flavor: `isDrunk()` treats `poisoned` as a standing drunk source, so a saved Pukka victim would have every ability of theirs silently malfunction for the rest of the game. Fixed: after `attemptKill(gs.pukkaVictimId)` resolves (success or not), that player's `poisoned` is explicitly set back to `false` before checking for a new victim.
-
-34. **Idle-player night minigame is a "learn a role" flip card, not a quiz.** `showSleepScreen` in `NightScreen.tsx` (a player with no night action and no evil-reveal/passive info to show) now renders `<RoleLearnCard script={gameState.script}>` below a shrunk countdown, instead of just a bare timer. It picks a random role from the active script's full role pool (`getRoleArrays`), reuses `RoleRevealScreen.tsx`'s 3D flip-card visual pattern, and on reveal shows the role's base `ability` text plus `ROLE_DETAILS[roleId]` — a purely informational, non-strategic list of drunk/poison quirks and special interactions (e.g. "Innkeeper malfunctions entirely if the coin-flip picks them"). A "Show Another Role" button re-rolls to a different role. This card reveals no game state whatsoever (not tied to any player's actual role) — it's flavor/engagement only, safe to show to anyone regardless of what they're actually holding. If a role's mechanics change, update both the short `ability` string in `roles.ts` *and* the matching bullets in `roleDetails.ts` — they're intentionally separate files so the base rulebook text and the "extra depth" content don't get tangled together.
 
 ---
 

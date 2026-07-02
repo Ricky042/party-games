@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { NightAction } from '../components/NightAction'
-import { RoleLearnCard } from '../components/RoleLearnCard'
 import { endNight, getPlayersForChoice, resolveAllNightChoices, resolveMoonchildRevenge, resolveRavenKeeper } from '../utils/gameLogic'
 import { GameState, Player } from '../types/game'
 import { SignalTopBar, HudBar } from '../components/shared'
@@ -271,30 +270,26 @@ export function NightScreen({ game }: { game: GameHook }) {
       </div>
 
       {showSleepScreen ? (
-        /* No action — small countdown up top, role-learning card fills the rest */
-        <div className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
-          <div className="flex-shrink-0 pt-2 pb-1">
-            {timeLeft !== null ? (
-              <>
-                <p className="animate-timer-pulse tabular-nums text-center" style={{
-                  fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700,
-                  fontSize: 'clamp(36px, 10vw, 44px)', lineHeight: 1,
-                  color: timeLeft <= 10 ? '#ef4444' : '#f0dca0',
-                }}>
-                  {timeLeft}
-                </p>
-                <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 4, color: '#8878a8', marginTop: 4, textTransform: 'uppercase', textAlign: 'center' }}>
-                  seconds remaining
-                </p>
-              </>
-            ) : (
-              <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 16, color: '#8878a8', textAlign: 'center' }}>
-                Waiting…
+        /* No action — large centered countdown */
+        <div className="flex-1 flex flex-col items-center justify-center" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
+          {timeLeft !== null ? (
+            <>
+              <p className="animate-timer-pulse tabular-nums" style={{
+                fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700,
+                fontSize: 'clamp(72px, 22vw, 96px)', lineHeight: 1,
+                color: timeLeft <= 10 ? '#ef4444' : '#f0dca0',
+              }}>
+                {timeLeft}
               </p>
-            )}
-          </div>
-
-          <RoleLearnCard script={gameState.script} />
+              <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 4, color: '#8878a8', marginTop: 10, textTransform: 'uppercase' }}>
+                seconds remaining
+              </p>
+            </>
+          ) : (
+            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 18, color: '#8878a8' }}>
+              Waiting…
+            </p>
+          )}
         </div>
       ) : (
         /* Has action — timer above, action UI below, all vertically centred */
