@@ -205,7 +205,7 @@ export function NightScreen({ game }: { game: GameHook }) {
 
           {myFinalInfo && myFinalInfo.kind !== 'chooseTarget' && myFinalInfo.kind !== 'chooseTwoTargets' &&
             myFinalInfo.kind !== 'chooseThreeTargets' && myFinalInfo.kind !== 'chooseRole' && myFinalInfo.kind !== 'chooseTargetAndRole' && (
-            <NightAction role={myPlayer.displayRole} info={myFinalInfo} players={[]} showHeader={!myEvilInfo} />
+            <NightAction role={myPlayer.displayRole} info={myFinalInfo} players={[]} />
           )}
 
           {(myFinalInfo?.kind === 'chooseTarget' || myFinalInfo?.kind === 'chooseTwoTargets' ||
@@ -323,7 +323,6 @@ export function NightScreen({ game }: { game: GameHook }) {
                 roles={infoRoles}
                 timeLeft={timeLeft}
                 submitted={false}
-                showHeader={!myEvilInfo}
                 onSubmitOne={(id) => handleSubmitChoice(id)}
                 onSubmitTwo={(id1, id2) => handleSubmitChoice(id1, id2)}
                 onSubmitThree={(id1, id2, id3) => handleSubmitChoice(id1, id2, id3)}
@@ -337,11 +336,10 @@ export function NightScreen({ game }: { game: GameHook }) {
                 roles={infoRoles}
                 timeLeft={timeLeft}
                 submitted={true}
-                showHeader={!myEvilInfo}
               />
             )}
             {showPassiveInfo && (
-              <NightAction role={myPlayer.displayRole} info={myInfo!} players={[]} timeLeft={timeLeft} showHeader={!myEvilInfo} />
+              <NightAction role={myPlayer.displayRole} info={myInfo!} players={[]} timeLeft={timeLeft} />
             )}
 
             {/* Lunatic live feed */}

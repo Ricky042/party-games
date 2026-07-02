@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { NightInfoPayload, Player, RoleId } from '../types/game'
-import { ROLES } from '../data/roles'
 import { PLAYER_COLORS } from './shared'
 
 interface Props {
@@ -10,19 +9,16 @@ interface Props {
   roles?: { id: RoleId; name: string }[]
   timeLeft?: number | null
   submitted?: boolean
-  showHeader?: boolean
   onSubmitOne?: (targetId: string) => void
   onSubmitTwo?: (target1Id: string, target2Id: string) => void
   onSubmitThree?: (target1Id: string, target2Id: string, target3Id: string) => void
 }
 
-export function NightAction({ role, info, players, roles, timeLeft, submitted, showHeader = true, onSubmitOne, onSubmitTwo, onSubmitThree }: Props) {
+export function NightAction({ role, info, players, roles, timeLeft, submitted, onSubmitOne, onSubmitTwo, onSubmitThree }: Props) {
   const [selected1, setSelected1] = useState<string | null>(null)
   const [selected2, setSelected2] = useState<string | null>(null)
   const [selected3, setSelected3] = useState<string | null>(null)
   const [selectedRole, setSelectedRole] = useState<string | null>(null)
-
-  const roleDef = ROLES[role]
 
   function handleSelectOne(id: string) { setSelected1(id) }
 
@@ -61,26 +57,10 @@ export function NightAction({ role, info, players, roles, timeLeft, submitted, s
     }
   }
 
-  const roleEmoji = roleDef.type === 'demon' ? '👹' : roleDef.type === 'minion' ? '😈' : roleDef.type === 'outsider' ? '🙈' : '✨'
   const isTimedOut = timeLeft === 0
 
   return (
     <div className="flex flex-col items-center gap-6 px-6 w-full max-w-sm z-10 animate-slide-up">
-      {showHeader && (
-        <div className="text-center">
-          <span className="text-4xl">{roleEmoji}</span>
-          <p className="text-muted text-xs uppercase tracking-widest mt-1">You wake…</p>
-          <h2 className={`font-gothic text-2xl font-bold mt-1 ${roleDef.alignment === 'evil' ? 'text-blood-light' : 'text-gold'}`}>
-            {roleDef.name}
-          </h2>
-          {timeLeft !== null && timeLeft !== undefined && !submitted && (
-            <p className={`text-sm font-bold mt-1 ${timeLeft <= 5 ? 'text-red-400' : 'text-muted'}`}>
-              {timeLeft}s remaining
-            </p>
-          )}
-        </div>
-      )}
-
       {submitted ? (
         <div className="info-panel w-full text-center border-green-500/40">
           <p className="text-green-400 font-bold text-lg">✓ Choice submitted</p>
@@ -280,17 +260,53 @@ function NightInfoDisplay({ info, players, roles, selected1, selected2, selected
     case 'grimoire':
       return (
         <div className="info-panel w-full overflow-y-auto" style={{ maxHeight: '60vh' }}>
-          <p className="text-gold text-xs text-center mb-3">📖 Grimoire — All Roles</p>
-          {info.entries.map((e, i) => (
-            <div key={i} className={`flex items-center justify-between text-sm py-1.5 border-b border-white/5 last:border-0 ${!e.alive ? 'opacity-40' : ''}`}>
-              <span className="text-parchment font-medium">{e.name}{!e.alive ? ' ✝' : ''}</span>
-              <div className="flex items-center gap-1.5 flex-shrink-0 ml-2">
-                {e.poisoned  && <span style={{ fontSize: 9, padding: '1px 5px', borderRadius: 8, background: 'rgba(34,197,94,.15)', border: '1px solid rgba(34,197,94,.3)', color: '#4ade80' }}>☠ Poisoned</span>}
-                {e.protected && <span style={{ fontSize: 9, padding: '1px 5px', borderRadius: 8, background: 'rgba(59,130,246,.15)', border: '1px solid rgba(59,130,246,.3)', color: '#93c5fd' }}>🛡 Protected</span>}
-                <span className="text-muted text-xs">{e.role}</span>
-              </div>
-            </div>
-          ))}
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', textAlign: 'center', marginBottom: 10 }}>
+            📖 The Grimoire
+          </p>
+          <div className="flex flex-col gap-[6px]">
+            {info.entries.map((e, i) => {
+              const color = PLAYER_COLORS[i % PLAYER_COLORS.length]
+              return (
+                <div key={i} style={{
+                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                  padding: '8px 10px', borderRadius: 10,
+                  borderLeft: `3px solid ${color}`,
+                  background: 'rgba(255,255,255,.03)',
+                  opacity: e.alive ? 1 : 0.45,
+                }}>
+                  <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#e8d5b0' }}>
+                    {e.name}{!e.alive && <span style={{ marginLeft: 5, opacity: .7 }}>✝</span>}
+                  </span>
+                  <div className="flex items-center gap-1.5 flex-shrink-0 ml-2">
+                    {e.poisoned  && <span style={{ fontSize: 9, padding: '1px 5px', borderRadius: 8, background: 'rgba(34,197,94,.15)', border: '1px solid rgba(34,197,94,.3)', color: '#4ade80' }}>☠</span>}
+                    {e.protected && <span style={{ fontSize: 9, padding: '1px 5px', borderRadius: 8, background: 'rgba(59,130,246,.15)', border: '1px solid rgba(59,130,246,.3)', color: '#93c5fd' }}>🛡</span>}
+                    <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#c9a84c' }}>{e.role}</span>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )
+
+    case 'roleList':
+      return (
+        <div className="info-panel w-full text-center">
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 12 }}>
+            {info.title}
+          </p>
+          <div className="flex flex-wrap gap-2 justify-center">
+            {info.roles.map((r, i) => (
+              <span key={i} style={{
+                padding: '7px 16px', borderRadius: 20,
+                background: 'rgba(201,168,76,.12)', border: '1px solid rgba(201,168,76,.4)',
+                fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 13,
+                color: '#e2c97e', letterSpacing: 0.5,
+              }}>
+                {r}
+              </span>
+            ))}
+          </div>
         </div>
       )
 

@@ -368,6 +368,8 @@ export function summarizeNightInfo(info: NightInfoPayload): string {
       return `${info.executedName} was the ${info.roleName}.`
     case 'grimoire':
       return `Grimoire: ${info.entries.map(e => `${e.name} = ${e.role}${e.alive ? '' : ' (dead)'}`).join(', ')}.`
+    case 'roleList':
+      return `${info.title}: ${info.roles.join(', ')}.`
     case 'noOutsiders':
       return 'No Outsiders are in play.'
     case 'ravenkeeper':
@@ -470,7 +472,7 @@ export function computeAllNightInfo(
           const outsiderRoles = Object.values(gs.players)
             .filter(p => p.alive && ROLES[p.role]?.type === 'outsider').map(p => p.role)
           map[player.id] = outsiderRoles.length > 0
-            ? { kind: 'grimoire', entries: outsiderRoles.map(r => ({ name: '', role: ROLES[r].name, alive: true })) }
+            ? { kind: 'roleList', title: 'Outsiders in Play', roles: outsiderRoles.map(r => ROLES[r].name) }
             : { kind: 'noOutsiders' }
         }
         // Devil's Advocate: choose protection target

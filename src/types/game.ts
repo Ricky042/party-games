@@ -57,6 +57,7 @@ export type NightInfoPayload =
   | { kind: 'yesno'; question: string; answer: boolean }
   | { kind: 'undertaker'; executedName: string; roleName: string }
   | { kind: 'grimoire'; entries: { name: string; role: string; alive: boolean; poisoned?: boolean; protected?: boolean }[] }
+  | { kind: 'roleList'; title: string; roles: string[] }
   | { kind: 'noOutsiders' }
   | { kind: 'chooseTarget'; prompt: string }
   | { kind: 'chooseTwoTargets'; prompt: string }

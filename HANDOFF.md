@@ -319,7 +319,7 @@ Inside `resolveAllNightChoices`, there is also a local `isEffDrunk(players[id])`
 - **Scarlet Woman** — becomes Imp automatically if Imp dies with 5+ players alive
 - **Ravenkeeper** — if killed by Imp, chooses any player during the 20s dawn window to learn their role
 - **Imp** — can kill themselves (triggers Scarlet Woman or random minion Imp transfer); ability fails if drunk/poisoned; target list includes dead players (killing one is a no-op, used to hide the real kill)
-- **Spy** — sees the Grimoire (all roles and alive status)
+- **Spy** — sees the Grimoire (all roles and alive status), sorted by seating order with a colored accent bar per row (redesigned from a plain dense table — see design decision below)
 - **Fortune Teller** — has a permanent red herring player who always pings as Demon; can choose themselves as one of their two targets (they are also a valid red herring)
 - **Virgin** — if nominated by a Townsfolk, that nominator dies immediately
 - **Slayer** — one daytime shot; kills the Demon if chosen correctly; one-time ability consumed when used drunk (no effect)
@@ -377,7 +377,7 @@ Inside `resolveAllNightChoices`, there is also a local `isEffDrunk(players[id])`
 
 **Lunatic** — thinks they are the Demon; acts like the Demon but choices have no effect.
 
-**Godfather** — knows the Outsiders. Each night after an Outsider dies, Godfather kills a player. Target list includes dead players (no-op if picked, used to hide the real kill).
+**Godfather** — knows the Outsiders. Each night after an Outsider dies, Godfather kills a player. Target list includes dead players (no-op if picked, used to hide the real kill). Night 1's "which Outsider roles are in play" info uses its own `roleList` payload kind (pill badges of role names) instead of misusing the Spy's `grimoire` kind with blank player names — see design decision below.
 
 **Devil's Advocate** — each night, chooses a living player; if that player would be executed today, they survive. Uses full `isDrunk(p, gs)` check.
 
@@ -611,6 +611,10 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 28. **`isOptionalNightAction()`** (renamed from `isOptionalOncePerGameAbility()` — same function, broader scope now) is where *any* "this player may legitimately decline to act tonight" exception belongs, not just once-per-game abilities. Po (real or Lunatic-mimicked) was added here: on an uncharged night, not submitting is a deliberate charge-up choice, not a lapse — only the charged (3-target) night should ever be force-filled. If a future role has a similar "not acting is itself a valid strategic choice with defined consequences" shape, add it here rather than special-casing it elsewhere.
 
 29. **Bug found & fixed: a BMR demon blocked from acting (Exorcist, or otherwise drunk) could fall through into Trouble-Brewing Imp-kill logic and wrongly kill someone anyway.** The demon-kill dispatch is `if (isActive && !exorcistBlockedDemon && ... && !isEffDrunk(demonPlayer)) { switch(role) {...BMR cases...} } else if (demonPlayer?.alive) { /* TB Imp kill */ }` — the `else if` had no script check, so *any* reason the first branch's guard failed (blocked, drunk, goon-drunk) for a BMR game sent it into the TB Imp-kill fallback instead of just correctly doing nothing. Confirmed via repro: an Exorcist correctly blocking a charged Po still resulted in a real kill, using whatever the Po's auto-filled `t1` happened to be (via `resolveImpKill`, which only reads `t1` — `t2`/`t3` were silently ignored) — and `poSkippedLastNight` was left stuck on its pre-night value since the real Po switch-case never got a chance to run. Fixed by requiring `gs.script === 'troubleBrewing'` on the `else if`. **Any code that branches on "did the BMR-specific handling run" must never have a same-shaped TB fallback without also checking `gs.script` — an unguarded `else` will silently catch BMR states it was never meant to see.**
+
+30. **Godfather's outsider list got its own `roleList` payload kind instead of reusing `grimoire` with blank names.** Before: `nightInfo.ts` built the Godfather's Night 1 info as `{ kind: 'grimoire', entries: outsiderRoles.map(r => ({ name: '', role: r, alive: true })) }` — reusing the Spy's full per-player table renderer for a case that has no players at all, just a bare list of role names, so every row rendered with an empty name column and irrelevant alive/poisoned/protected chrome. Added `{ kind: 'roleList'; title: string; roles: string[] }` to `NightInfoPayload` and a matching pill-badge renderer in `NightAction.tsx`. **When a role's info doesn't map to specific players, give it its own payload kind — don't force it into a player-shaped one just because the visual container looks similar.**
+
+31. **Removed the "You wake… {Role}" header from every night-action card** (`NightAction.tsx`) to reclaim vertical space on small phones — the role identity is already implied by the prompt/result text on each card, and the countdown it also showed was already duplicated by the large central timer in `NightScreen.tsx`. The `showHeader` prop was removed entirely (not just defaulted off) — if a future card genuinely needs a label, add one scoped to that specific `info.kind` case rather than reintroducing the global header.
 
 ---
 
