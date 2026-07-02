@@ -276,24 +276,9 @@ function fillMissingChoices(gs: GameState): Record<string, { t1: string | null; 
 export function startNight(gs: GameState): Partial<GameState> {
   const isFirst = gs.phase === 'roleReveal' || gs.dayNumber === 0
 
-  // Preserve the night log — entries are appended during resolveAllNightChoices
-  const nightLog: Record<string, NightLogEntry[]> = {}
-  for (const [id, entries] of Object.entries(gs.nightLog ?? {})) {
-    nightLog[id] = Array.isArray(entries) ? [...entries] : Object.values(entries ?? {})
-  }
-
-  // Clear old nightInfoMap keys before writing new ones — Firebase update() merges
-  // rather than replacing, so stale entries from previous nights must be explicitly nulled.
-  const nulledOldInfoMap = Object.fromEntries(Object.keys(gs.nightInfoMap ?? {}).map(k => [k, null]))
-  const nightInfoMap = { ...nulledOldInfoMap, ...computeAllNightInfo(gs, isFirst) } as Record<string, NightInfoPayload>
-  const nightActors  = buildNightActors(gs, isFirst)
-
-  const clearedPlayers: Record<string, Player> = {}
-  for (const [id, p] of Object.entries(gs.players)) {
-    clearedPlayers[id] = { ...p, protected: false, hasActedThisNight: false }
-  }
-
-  // Grandmother: pick grandchild on first night
+  // Grandmother: pick grandchild on first night. This MUST happen before computeAllNightInfo()
+  // below — it used to run after, so gs.grandmotherGrandchildId was always still null at the
+  // moment Night 1's info was built, and the Grandmother never actually learned her grandchild.
   let grandmotherGrandchildId = gs.grandmotherGrandchildId ?? null
   if (isFirst && !grandmotherGrandchildId && gs.script === 'badMoonRising') {
     const grandmother = Object.values(gs.players).find(p => p.role === 'grandmother' && p.alive)
@@ -305,6 +290,24 @@ export function startNight(gs: GameState): Partial<GameState> {
         grandmotherGrandchildId = shuffle(candidates)[0].id
       }
     }
+  }
+  const gsForInfo = { ...gs, grandmotherGrandchildId } as GameState
+
+  // Preserve the night log — entries are appended during resolveAllNightChoices
+  const nightLog: Record<string, NightLogEntry[]> = {}
+  for (const [id, entries] of Object.entries(gs.nightLog ?? {})) {
+    nightLog[id] = Array.isArray(entries) ? [...entries] : Object.values(entries ?? {})
+  }
+
+  // Clear old nightInfoMap keys before writing new ones — Firebase update() merges
+  // rather than replacing, so stale entries from previous nights must be explicitly nulled.
+  const nulledOldInfoMap = Object.fromEntries(Object.keys(gs.nightInfoMap ?? {}).map(k => [k, null]))
+  const nightInfoMap = { ...nulledOldInfoMap, ...computeAllNightInfo(gsForInfo, isFirst) } as Record<string, NightInfoPayload>
+  const nightActors  = buildNightActors(gsForInfo, isFirst)
+
+  const clearedPlayers: Record<string, Player> = {}
+  for (const [id, p] of Object.entries(gs.players)) {
+    clearedPlayers[id] = { ...p, protected: false, hasActedThisNight: false }
   }
 
   // Courtier: decrement drunk countdown each night start
@@ -533,18 +536,17 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
 
   // 2b. BMR roles that act on BOTH first night and other nights
   if (gs.script === 'badMoonRising') {
-    // Sailor: pick who is drunk (50/50 between Sailor and target), protect both
+    // Sailor: decide who is drunk (Townsfolk/Outsider target → target drunk; Minion/Demon target
+    // → Sailor drunk instead). Only the Sailor is ever protected from dying at night — the ability
+    // does not protect the chosen target from anything.
     const sailor = Object.values(gs.players).find(p => p.role === 'sailor' && p.alive)
     if (sailor && choices[sailor.id]?.t1 && !isEffDrunk(players[sailor.id])) {
       const tid = choices[sailor.id].t1!
       const targetRoleType = ROLES[gs.players[tid]?.role]?.type
-      // Townsfolk/Outsider target → target drunk; Minion/Demon target → Sailor drunk
       newSailorDrunkId = (targetRoleType === 'minion' || targetRoleType === 'demon') ? sailor.id : tid
-      // Protect both this night (if Sailor is drunk, only target is protected)
       if (newSailorDrunkId !== sailor.id && players[sailor.id]) {
         players[sailor.id] = { ...players[sailor.id], protected: true }
       }
-      if (players[tid]) players[tid] = { ...players[tid], protected: true }
     }
 
     // Devil's Advocate on first night (existing else-block code only runs on other nights)
@@ -925,7 +927,6 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
               const tType = ROLES[gs.players[tid]?.role]?.type
               newSailorDrunkId = (tType === 'minion' || tType === 'demon') ? cannibal.id : tid
               if (newSailorDrunkId !== cannibal.id && players[cannibal.id]) players[cannibal.id] = { ...players[cannibal.id], protected: true }
-              if (players[tid]) players[tid] = { ...players[tid], protected: true }
               nightInfoMap[cannibal.id] = { kind: 'activeResult', headline: `You chose ${players[tid]?.name ?? '?'}.` }
               break
             }
@@ -1195,10 +1196,8 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
         break
       }
       case 'sailor': {
-        const drunkSelf = newSailorDrunkId === pid
-        nightInfoMap[pid] = { kind: 'activeResult',
-          headline: drunkSelf ? 'You are drunk until dusk' : `${t1Name} is drunk until dusk`,
-          detail: 'Neither of you can die tonight.' }
+        // Never reveal who ended up drunk — just echo the Sailor's own choice.
+        nightInfoMap[pid] = { kind: 'activeResult', headline: `You chose ${t1Name}.` }
         break
       }
       case 'innkeeper': {
