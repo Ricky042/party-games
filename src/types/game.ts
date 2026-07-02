@@ -53,7 +53,7 @@ export interface Player {
 export type NightInfoPayload =
   | { kind: 'evilReveal'; minionEntries: { name: string; role: string }[]; demonName: string; demonRole: string; bluffs: string[]; iAmDemon: boolean }
   | { kind: 'twoPlayer'; player1Name: string; player2Name: string; roleName: string; note: string }
-  | { kind: 'count'; label: string; count: number }
+  | { kind: 'count'; label: string; count: number; names?: string[] }
   | { kind: 'yesno'; question: string; answer: boolean }
   | { kind: 'undertaker'; executedName: string; roleName: string }
   | { kind: 'grimoire'; entries: { name: string; role: string; alive: boolean; poisoned?: boolean; protected?: boolean }[] }

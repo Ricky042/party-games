@@ -111,7 +111,12 @@ export function NightScreen({ game }: { game: GameHook }) {
   const isGambler = myPlayer.role === 'gambler' ||
     (myPlayer.role === 'cannibal' && gameState.cannibalRoleId === 'gambler')
   const isFortuneTeller = myPlayer.displayRole === 'fortuneTeller'
-  const allPlayersForChoice = Object.values(gameState.players).filter(p => p.alive && (isImp || isGambler || isFortuneTeller || p.id !== myPlayerId))
+  // Demons (Imp/Zombuul/Pukka/Shabaloth/Po via impOwnerId) and killing Minions (Godfather, Assassin)
+  // can target dead players too — lets them hide a real kill among a "wasted" shot on a corpse.
+  const isGodfather = myPlayer.role === 'godfather'
+  const isAssassin = myPlayer.role === 'assassin'
+  const isAttacker = isImp || isGodfather || isAssassin
+  const allPlayersForChoice = Object.values(gameState.players).filter(p => (p.alive || isAttacker) && (isImp || isGambler || isFortuneTeller || p.id !== myPlayerId))
   // Professor picks from dead players; everyone else picks from alive players
   const isProfessor = myPlayer.role === 'professor' || myPlayer.displayRole === 'professor'
   const playersForChoice = isProfessor

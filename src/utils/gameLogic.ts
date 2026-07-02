@@ -1280,8 +1280,9 @@ export function addNomination(gs: GameState, nominatorId: string, nominatedId: s
   const nominated = gs.players[nominatedId]
 
   if (!nominator?.alive && nominator?.ghostVoteUsed) return null
-  // In BMR, dead players can be nominated (Zombuul mechanic — executing the fake-dead Zombuul kills them for real)
-  if (!nominated?.alive && gs.script !== 'badMoonRising') return null
+  // Dead players can be nominated too — lets living players "waste" an execution on a corpse to
+  // hide info, and lets Zombuul's fake-death be exposed by executing them a second time.
+  if (!nominated) return null
 
   // Check existing nominations — can only nominate once per day; each player can only be nominated once
   const existing = Object.values(gs.nominations)
@@ -1567,8 +1568,8 @@ export function endDay(gs: GameState): Partial<GameState> {
         demonWasReallyExecuted = true
       }
 
-    } else if (gs.script === 'badMoonRising') {
-      // Dead player executed in BMR
+    } else {
+      // Dead player executed (any script)
       if (isZombuulExecution && gs.zombuulFakeDead) {
         // Zombuul's real second death — resolve immediately with win or Mastermind grace
         executedTodayId = blockNom.nominatedId
@@ -1588,8 +1589,8 @@ export function endDay(gs: GameState): Partial<GameState> {
         return { ...sharedFields, mastermindActive: false, minstrelDrunkActive: newMinstrelDrunkActive,
                  winner: 'good', winReason: 'The Zombuul has truly died — good wins!', phase: 'ended' }
       }
-      // Dead non-Zombuul: no effect — "If a dead player is executed, the player can't die again"
-      // Don't set executedTodayId so the Zombuul still wakes tonight
+      // Dead non-Zombuul: no effect — a player who is already dead can't die again.
+      // Don't set executedTodayId so demons/nightly abilities still resolve normally.
     }
   }
 

@@ -316,14 +316,15 @@ export function computeChamberMaidInfo(
   t1Id: string,
   t2Id: string
 ): NightInfoPayload {
+  const names = [gs.players[t1Id]?.name ?? '?', gs.players[t2Id]?.name ?? '?']
   if (isDrunk(player, gs)) {
-    return { kind: 'count', label: 'of your chosen players woke tonight', count: randomInt(2) }
+    return { kind: 'count', label: 'of your chosen players woke tonight', count: randomInt(2), names }
   }
   const nightActors = gs.nightActors ?? []
   let count = 0
   if (nightActors.includes(t1Id)) count++
   if (nightActors.includes(t2Id)) count++
-  return { kind: 'count', label: 'of your chosen players woke tonight', count }
+  return { kind: 'count', label: 'of your chosen players woke tonight', count, names }
 }
 
 // ── NIGHT LOG: choice summaries for active roles ──────────────────────────────
@@ -356,7 +357,9 @@ export function summarizeNightInfo(info: NightInfoPayload): string {
     case 'twoPlayer':
       return `One of ${info.player1Name} or ${info.player2Name} is the ${info.roleName}.`
     case 'count':
-      return `${info.count} ${info.label}.`
+      return info.names
+        ? `${info.count} ${info.label} (chose ${info.names.join(' & ')}).`
+        : `${info.count} ${info.label}.`
     case 'yesno':
       return `${info.question} → ${info.answer ? 'Yes' : 'No'}.`
     case 'undertaker':

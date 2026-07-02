@@ -5,7 +5,8 @@
 A mobile-first PWA called **Party Games** that automates two social deduction games:
 
 1. **Blood on the Clocktower – Trouble Brewing** (5–15 players, all 18 roles fully automated)
-2. **A Fake Artist Goes to New York** (4–10 players, drawing game with an imposter)
+2. **Blood on the Clocktower – Bad Moon Rising** (all 24 roles fully automated)
+3. **A Fake Artist Goes to New York** (4–10 players, drawing game with an imposter)
 
 Every player joins on their own phone. The game orchestrates night order, role abilities, information delivery, nominations, and voting — no physical Storyteller needed. Hosted on Vercel; state syncs via Firebase Realtime Database.
 
@@ -87,9 +88,9 @@ a:\BloodOnTheClocktower\
     │   └── fakeArtist.ts         # FAGameState, FAPlayer, FAStroke, FAPhase
     │
     ├── data/
-    │   ├── roles.ts              # All 18 BotC Trouble Brewing role definitions
-    │   ├── setup.ts              # Player count → role composition table
-    │   ├── nightOrder.ts         # Night order arrays (first night / other nights)
+    │   ├── roles.ts              # All TB + BMR role definitions (ROLES map, MINIONS, TOWNSFOLK arrays)
+    │   ├── setup.ts              # Player count → role composition table (both scripts)
+    │   ├── nightOrder.ts         # Night order arrays (first night / other nights, per script)
     │   └── fakeArtistWords.ts    # FA_CATEGORIES word bank
     │
     ├── firebase.ts               # Firebase app init + db export
@@ -100,8 +101,10 @@ a:\BloodOnTheClocktower\
     ├── utils/
     │   ├── gameLogic.ts          # BotC: initializeGame, startNight, resolveAllNightChoices,
     │   │                         #       endNight, addNomination, castVote, resolveVote,
-    │   │                         #       endDay, slayerShoot, resolveRavenKeeper
-    │   ├── nightInfo.ts          # Computes NightInfoPayload for every role each night
+    │   │                         #       endDay, slayerShoot, resolveRavenKeeper,
+    │   │                         #       resolveMoonchildRevenge
+    │   ├── nightInfo.ts          # Computes NightInfoPayload for every role each night;
+    │   │                         #       exports isDrunk(player, gs) used by gameLogic
     │   ├── roleAssignment.ts     # Assigns roles to players; handles Drunk display role
     │   ├── faGameLogic.ts        # Fake Artist: startFAGame, startFADrawing, submitFAStroke,
     │   │                         #              submitFAGuess, skipToFAVoting, submitFAVote
@@ -109,19 +112,20 @@ a:\BloodOnTheClocktower\
     │
     ├── components/
     │   ├── shared.tsx            # Design system: StatusBar, HomeIndicator, BackNav,
-    │   │                         #                GoldCTA, PlayerDisk, PLAYER_COLORS,
-    │   │                         #                BG_BOTC, BG_FA, BG_NIGHT, BG_EVIL
+    │   │                         #   GoldCTA, PlayerDisk, PLAYER_COLORS, HudBar,
+    │   │                         #   AllRolesSheet (script-aware), MyRoleSheet (goon color),
+    │   │                         #   BG_BOTC, BG_FA, BG_NIGHT, BG_EVIL
     │   ├── NightAction.tsx       # Renders night info cards + choice pickers for all roles
     │   ├── RolePanel.tsx         # Slide-up sheet showing player's role + night history log
-    │   ├── RoleListModal.tsx     # Full role reference list modal (all 18 roles)
+    │   ├── RoleListModal.tsx     # Full role reference list modal
     │   └── SoloSwitcher.tsx      # Fixed top bar in solo mode to switch active player POV
     │
     └── screens/
-        ├── HomeScreen.tsx        # Hub: game cards (BotC / FA), Join Game, Solo mode
+        ├── HomeScreen.tsx        # Hub: game cards (BotC TB/BMR / FA), Join Game, Solo mode
         ├── LobbyScreen.tsx       # Room code, seating diagram, drag-to-reorder, Start Game
         ├── RoleRevealScreen.tsx  # Flip-card role reveal; "I know my role" gate
         ├── NightScreen.tsx       # Night phase: timer circle, evil reveal, choices, dawn results
-        ├── DayScreen.tsx         # Day phase: death banner, timer, nominations, voting
+        ├── DayScreen.tsx         # Day phase: death banner, timer, player circle, nominations
         ├── WinScreen.tsx         # Game over: winner declaration, full role reveal
         ├── FakeArtistLobbyScreen.tsx  # FA lobby: room code, player list, word picker
         ├── FakeArtistDrawScreen.tsx   # FA word reveal + drawing canvas (SVG)
@@ -185,6 +189,8 @@ BG_EVIL  = '#060108'  // Win screen + RoleReveal (evil)
 - `<GoldCTA label onClick disabled />` — gold gradient primary button (h:52, r:14)
 - `<PlayerDisk color initial size />` — colored circle with Cinzel initial
 - `PLAYER_COLORS` — array of 15 hex colors, indexed by seat position
+- `<AllRolesSheet onClose script />` — slide-up sheet; shows TB or BMR roles based on `script` prop
+- `<MyRoleSheet gameState />` — shows player's role card; Goon card turns red when `goonIsEvil`
 
 ### CSS utilities
 - `.starfield::before` — animated star particle background
@@ -198,6 +204,23 @@ BG_EVIL  = '#060108'  // Win screen + RoleReveal (evil)
 - `animate-timer-pulse` — night/day countdown glow
 - `animate-red-radiate` — win/role reveal red bloom
 - `animate-pulse` (Tailwind built-in) — used for sleep screen and current draw dot
+
+---
+
+## Day Screen Layout (`src/screens/DayScreen.tsx`)
+
+The day screen uses a specific layout to match the Party Games Design v2.dc.html (Frame 5):
+
+- **SVG player circle**: `viewBox="0 0 354 320"`, `r=120`, `DISK=24` (48px diameter disks), `CX=177`, `CY=155`
+  - `maxHeight: 'min(310px, 37dvh)'` — scales down on small phones
+  - Seating ring: solid gold stroke + dashed gold inner stroke connecting all player disks
+- **Timer**: `flex-shrink-0`, font `clamp(48px,15vw,64px)` — sits directly above the circle
+- **Scroll container**: `flex-1 min-h-0 overflow-y-auto` — nominations, votes, log
+- **Pinned bottom section** (outside scroll): "On the Block" banner + "End Day" button
+- **Moonchild banner**: shown to all players after Moonchild picks — displays target name and whether they were good
+
+Mobile scroll pattern: `h-dvh overflow-hidden flex flex-col` on root + `flex-1 min-h-0 overflow-y-auto` on scroll containers.  
+Scroll containers above HudBar need `paddingBottom: 'calc(52px + env(safe-area-inset-bottom))'`.
 
 ---
 
@@ -218,11 +241,12 @@ startNight()
 [30s timer OR host "Resolve Now"]
 resolveAllNightChoices()
   → Applies all choices in BotC night order
-  → Night 1 order: Poisoner → Washerwoman → Librarian → Investigator
-                   → Chef → Empath → Fortune Teller → Butler → Spy
-  → Other nights:  Poisoner → Monk → Scarlet Woman → Imp
-                   → Ravenkeeper (if killed) → Empath → Fortune Teller
-                   → Undertaker → Butler → Spy → Dawn
+  → Night 1 order (TB): Poisoner → Washerwoman → Librarian → Investigator
+                        → Chef → Empath → Fortune Teller → Butler → Spy
+  → Other nights (TB):  Poisoner → Monk → Scarlet Woman → Imp
+                        → Ravenkeeper (if killed) → Empath → Fortune Teller
+                        → Undertaker → Butler → Spy → Dawn
+  → BMR has its own night order (see BMR section)
   → Sets nightResolved: true, dawnTimerEndsAt: Date.now() + 20_000
   → Sets ravenKeeperPromptId if RK was killed (they choose during dawn window)
 
@@ -246,7 +270,34 @@ addNomination() → castVote() → resolveVote() → endDay()
 
 ---
 
-## BotC Roles Implemented (all 18 Trouble Brewing)
+## `isDrunk(player, gs)` — The Drunk Check
+
+Defined in `nightInfo.ts`, used everywhere. Checks ALL sources of drunkenness:
+
+```ts
+export function isDrunk(player: Player, gs: GameState): boolean {
+  return (
+    player.poisoned ||
+    player.role === 'drunk' ||
+    gs.goonDrunkedId === player.id ||
+    gs.sailorDrunkId === player.id ||
+    gs.innkeeperDrunkId === player.id ||
+    gs.minstrelDrunkActive ||
+    (gs.courtierDrunkRole !== null && player.role === gs.courtierDrunkRole) ||
+    (gs.cannibalPoisoned && gs.cannibalRoleId === player.role)
+  )
+}
+```
+
+**Always use `isDrunk(player, gs)` for drunk checks in game logic — never check `player.poisoned` or individual fields alone.**
+
+Inside `resolveAllNightChoices`, there is also a local `isEffDrunk(players[id])` closure that uses the *current night's* computed drunk state (including updates made earlier in the same resolution pass, like Sailor setting `newSailorDrunkId`).
+
+---
+
+## BotC Roles Implemented
+
+### Trouble Brewing (all 18)
 
 **Townsfolk (13):** Washerwoman, Librarian, Investigator, Chef, Empath, Fortune Teller, Undertaker, Monk, Ravenkeeper, Virgin, Slayer, Soldier, Mayor
 
@@ -256,23 +307,136 @@ addNomination() → castVote() → resolveVote() → endDay()
 
 **Demon (1):** Imp
 
-### Special mechanics implemented
+#### TB Special mechanics
 - **Drunk** — sees a random Townsfolk role; receives that role's (potentially wrong) info
 - **Recluse** — randomly registers as evil (50% per check) for Empath/FT/Investigator/etc.
 - **Poisoner** — poisons one player; their info is corrupted that night
-- **Monk** — protects one player from Imp kill (resets each night)
+- **Monk** — protects one player from Imp kill (resets each night); fails if drunk/poisoned
 - **Scarlet Woman** — becomes Imp automatically if Imp dies with 5+ players alive
 - **Ravenkeeper** — if killed by Imp, chooses any player during the 20s dawn window to learn their role
-- **Imp** — can kill themselves (triggers Scarlet Woman or random minion Imp transfer)
+- **Imp** — can kill themselves (triggers Scarlet Woman or random minion Imp transfer); ability fails if drunk/poisoned; target list includes dead players (killing one is a no-op, used to hide the real kill)
 - **Spy** — sees the Grimoire (all roles and alive status)
-- **Fortune Teller** — has a permanent red herring player who always pings as Demon
+- **Fortune Teller** — has a permanent red herring player who always pings as Demon; can choose themselves as one of their two targets (they are also a valid red herring)
 - **Virgin** — if nominated by a Townsfolk, that nominator dies immediately
-- **Slayer** — one daytime shot; kills the Demon if chosen correctly
+- **Slayer** — one daytime shot; kills the Demon if chosen correctly; one-time ability consumed when used drunk (no effect)
 - **Butler** — can only vote execute if their chosen Master votes first
 - **Baron** — adds 2 Outsiders to the game during role assignment
-- **Mayor** — win condition: 3 players alive, no execution (not yet enforced as win check)
-- **Saint** — if executed, good team loses (not yet enforced as win check)
-- **Soldier** — immune to Imp attack (partially implemented)
+- **Washerwoman** — sees two players + one Townsfolk role (one of them is that role); true roles used (not displayRole); Spy can appear as any random Townsfolk; Drunk never appears
+- **Librarian** — sees two players + one Outsider role; true roles used; Drunk shows as "Drunk"; Spy can appear as any random Outsider
+- **Investigator** — when drunk/poisoned: picks two random players + random minion role (fake info)
+
+---
+
+### Bad Moon Rising (all 24)
+
+**Townsfolk (13):** Grandmother, Sailor, Chambermaid, Exorcist, Innkeeper, Gambler, Cannibal, Courtier, Professor, Minstrel, Tea Lady, Pacifist, Fool
+
+**Outsiders (4):** Tinker, Moonchild, Goon, Lunatic
+
+**Minions (4):** Godfather, Devil's Advocate, Assassin, Mastermind
+
+**Demon (4, one per game):** Zombuul, Pukka, Shabaloth, Po
+
+#### BMR Special mechanics
+
+**Grandmother** — Night 1: secretly assigned a Grandchild (random living Townsfolk). If drunk Night 1: sees fake player + fake role. If Grandchild dies: Grandmother also dies (co-death), skipped if Grandmother is currently drunk.
+
+**Sailor** — each night chooses a player. If good target chosen: that player is drunk until dusk. If evil target chosen: Sailor is drunk instead (tracked via `sailorDrunkId`). Sober Sailor cannot die by execution (survives and sets `survivedExecutionPending`). Drunk Sailor can die to anything.
+
+**Chambermaid** — wakes each night to learn how many of two chosen players "woke tonight for their ability," plus the names of both chosen players (shown live and in My Role history — `computeChamberMaidInfo` returns `names` on the `count` payload).
+
+**Exorcist** — chooses a Demon each night; that Demon does not wake or act. Can't pick same player twice.
+
+**Innkeeper** — chooses two players each night to protect; one of the two randomly becomes drunk (`innkeeperDrunkId`).
+
+**Gambler** — must pick a player + role every night. If correct: survives. If wrong: dies (Storyteller kill). No pick = death. Can pick themselves. If drunk: picks but never dies regardless.
+
+**Cannibal** — gains the ability of the most recently executed player. If that player was evil: Cannibal is poisoned until next execution.
+
+**Courtier** — once per game, chooses a role; the player with that role is drunk for 3 nights. One-time ability consumed when used drunk (no effect applies).
+
+**Professor** — once per game, can resurrect a dead Townsfolk. One-time ability consumed when used drunk (no effect applies).
+
+**Minstrel** — when a Minion is executed: all other players are drunk until dusk (`minstrelDrunkActive`).
+
+**Tea Lady** — if both of Tea Lady's alive neighbours are good: execution is blocked for either of them (`survivedExecutionPending`).
+
+**Pacifist** — good players executed during the day may not die (random chance).
+
+**Fool** — first time they would die, they don't (sets `foolUsed`).
+
+**Tinker** — each night, might randomly die. Drunk Tinker: no random death chance.
+
+**Moonchild** — when they die (day or night): choose a player publicly. That choice is broadcast to all players via banner and night log. At the NEXT NIGHT, if Moonchild was sober when they died AND the target was good (at time of choice): target dies. Goon's alignment is captured at time of choice. Two-phase: `resolveMoonchildRevenge()` stores `moonchildChosenTargetId` + `moonchildChosenTargetWasGood`; `resolveAllNightChoices` section 4e resolves using Moonchild's night drunk state.
+
+**Goon** — when targeted at night by any player: Goon turns that player's alignment good for the night (`goonDrunkedId`) AND flips Goon's own alignment (`goonIsEvil`). Goon's My Role card turns red/evil when alignment is flipped. Assassin kills Goon AND flips alignment (no goon-drunk block for Assassin).
+
+**Lunatic** — thinks they are the Demon; acts like the Demon but choices have no effect.
+
+**Godfather** — knows the Outsiders. Each night after an Outsider dies, Godfather kills a player. Target list includes dead players (no-op if picked, used to hide the real kill).
+
+**Devil's Advocate** — each night, chooses a living player; if that player would be executed today, they survive. Uses full `isDrunk(p, gs)` check.
+
+**Assassin** — once per game, can kill any player at night, bypassing all protections (including Goon drunk block). Kills Goon and still flips their alignment. Target list includes dead players (no-op if picked).
+
+**Mastermind** — if the Demon is executed, the good team does not win that day (Mastermind activates). Uses full `isDrunk(p, gs)` check.
+
+**Zombuul** — appears dead when first killed; wakes and kills if still "alive" underneath. Target list (for its own kill) includes dead players.
+
+**Pukka** — poisons a player each night; poisoned player dies at the start of the following night. Target list includes dead players.
+
+**Shabaloth** — kills two players each night; can bring back one of last night's victims. Target list includes dead players — a classic way to obscure which of the two kills is real.
+
+**Po** — can attack 0 players one night, then attack 3 players the next night. Target list includes dead players.
+
+---
+
+## `GameState` Fields Reference
+
+Key fields added for BMR (beyond the base TB fields):
+
+```ts
+// BMR Demon/special state
+pukkaVictimId: string | null
+poSkippedLastNight: boolean
+zombuulFakeDead: boolean
+shabalothLastTargetIds: string[]
+
+// BMR execution modifiers
+devilsAdvocateProtectedId: string | null
+assassinUsed: boolean
+mastermindActive: boolean
+survivedExecutionId: string | null
+survivedExecutionPending: boolean
+
+// Goon
+goonDrunkedId: string | null   // player drunk-until-dusk by Goon
+goonIsEvil: boolean            // Goon's current alignment
+
+// Moonchild
+moonchildRevengePending: boolean
+moonchildChosenTargetId: string | null    // survives day→night boundary
+moonchildChosenTargetWasGood: boolean | null  // Goon alignment at choice time
+
+// BMR Townsfolk state
+grandmotherGrandchildId: string | null
+foolUsed: boolean
+sailorDrunkId: string | null
+exorcistLastTargetId: string | null
+innkeeperProtectedIds: string[]
+innkeeperDrunkId: string | null
+minstrelDrunkActive: boolean
+courtierUsed: boolean
+courtierDrunkRole: RoleId | null
+courtierNightsLeft: number
+professorUsed: boolean
+cannibalRoleId: RoleId | null
+cannibalPoisoned: boolean
+cannibalOnceUsed: boolean
+outsiderKilledLastNight: boolean
+```
+
+`startNight()` does NOT reset `moonchildChosenTargetId` — it must survive into `resolveAllNightChoices`. It is cleared in the return value of `resolveAllNightChoices`.
 
 ---
 
@@ -303,21 +467,26 @@ submitFAVote() → votes accumulate
 
 ## Known Issues / Incomplete Logic
 
-1. **Mayor win condition not enforced** — Mayor ability says good team wins if 3 players remain alive with no execution, but `endDay()` doesn't check this. Needs adding to win condition logic in `gameLogic.ts`.
+All of the mechanics previously tracked here (Mayor win, Saint execution, Soldier immunity, Butler vote enforcement, Virgin nomination trigger, FA reveal button, BMR Exorcist feedback, BMR Pacifist feedback) have been verified fixed in the current code — see "Verified Fixed (previously tracked here)" below. Only genuine gaps remain:
 
-2. **Saint execution not enforced** — Saint's ability (good loses if Saint is executed) is defined in `roles.ts` but not checked in `endDay()`.
+1. **BMR Cannibal edge cases** — `cannibalOnceUsed` resets correctly when the gained role changes (`gameLogic.ts` ~line 1510), and once-per-game gating for Courtier/Professor abilities looks correct on inspection. No reproduced bug, but this is the most tangled piece of BMR state (role gain + poison + once-used tracked across three code paths) — worth a dedicated test pass before trusting it fully.
 
-3. **Soldier immunity incomplete** — Soldier is protected from Imp attack in role definition but the Imp kill logic in `resolveAllNightChoices` doesn't currently check `player.role === 'soldier'`.
+2. **No reconnection UI feedback** — `useGame.ts` already tracks Firebase presence (`connected` field, `onDisconnect`, reconnect listeners on `visibilitychange`/`online`), but no screen surfaces a "Reconnected" toast to the player. Purely cosmetic gap.
 
-4. **Butler vote enforcement** — Butler can only vote if their Master votes first. The `castVote()` function does not currently validate this constraint.
+3. **Night order visibility for host** — the host still only sees "N / M players submitted" during night; no step-by-step night order display.
 
-5. **Virgin nomination trigger** — If a Townsfolk nominates the Virgin, the nominator should die immediately. `addNomination()` does not implement this.
+4. **Nomination history** — completed nominations render as a flat filtered list (`DayScreen.tsx` `completedNoms`); no collapse-to-summary for long day phases.
 
-6. **FA: "Reveal Fake Artist" button logic** — In `FakeArtistRevealScreen.tsx` (voting phase), the GoldCTA "Reveal Fake Artist" incorrectly calls `skipToFAVoting()` again instead of a separate `revealFakeArtist()` function. The voting → ended transition should happen automatically when all players have voted, or via a dedicated host action.
+### Verified fixed (previously tracked here — confirmed against code 2026-07-02)
 
-7. **Home screen Create Game flow** — Tapping a game card goes to the "create" sub-view, but the bottom CTA is only "Join Game". Users can only create a game by tapping a game card (which is intentional UX). There is no standalone "Create" button at the bottom anymore.
-
-8. **Solo mode** — Uses `SoloSwitcher` component (fixed top bar) to switch between player POVs. The solo player count slider (5–15) sets how many fake players are created. All logic runs normally — you simulate being each player in turn.
+- **Mayor win condition** — `gameLogic.ts:1598` checks `aliveNow.length === 3 && !executedTodayId && mayor alive`.
+- **Saint execution** — `checkSaintExecution()` (`gameLogic.ts:1701`), called from both the Virgin-nominator path and normal execution.
+- **Soldier immunity** — `gameLogic.ts:1191` skips the Demon kill for `role === 'soldier'` (unless poisoned).
+- **Butler vote enforcement** — `castVote()` (`gameLogic.ts:1341`) returns `null` (vote rejected) if Butler votes yes before their chosen master.
+- **Virgin nomination trigger** — `addNomination()` (`gameLogic.ts:1306`) executes the nominator when a Townsfolk nominates the Virgin, gated by `virginNominated` so it can't refire.
+- **FA reveal flow** — `submitFAVote()` (`faGameLogic.ts:112`) auto-transitions to `phase: 'ended'` once all players have voted; `endFAVoting()` exists as the manual host fallback and is what `FakeArtistRevealScreen.tsx` calls (not `skipToFAVoting()`).
+- **BMR Exorcist feedback** — `gameLogic.ts:1046` sets a distinct night-info message ("The Demon was exorcised!" vs "were not the Demon") shown to the Exorcist at dawn.
+- **BMR Pacifist feedback** — Pacifist saves route through the same `survivedExecutionPending`/`survivedExecutionId` banner used by Fool/Tea Lady/Sailor (`DayScreen.tsx:235`), so the village sees the executed player survived.
 
 ---
 
@@ -394,26 +563,32 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 
 9. **Evil team reveal only on Night 1** — The minion/demon identity reveal is suppressed on subsequent nights. Checked with `isFirstNight` in `nightInfo.ts`.
 
-10. **`displayRole` vs `role`** — `role` is the player's true role (used for game logic). `displayRole` is what shows on their phone (Drunk sees a fake Townsfolk role). Always use `displayRole` for UI, `role` for mechanics.
+10. **`displayRole` vs `role`** — `role` is the player's true role (used for game logic). `displayRole` is what shows on their phone (Drunk sees a fake Townsfolk role). Always use `displayRole` for UI, `role` for mechanics. Exception: Washerwoman/Librarian use `role` (not `displayRole`) for their checks.
+
+11. **One-time abilities consumed when drunk** — Courtier, Professor, Slayer: using the ability while drunk marks it as spent (`courtierUsed`, `professorUsed`, `slayerUsed`) but the effect does not apply. This is intentional design.
+
+12. **Moonchild timing split** — `resolveMoonchildRevenge()` runs at time of choice (captures alignment, broadcasts to all, stores `moonchildChosenTargetId`). The actual kill is resolved in `resolveAllNightChoices` section 4e using Moonchild's drunk state *at night*, not at time of choice.
+
+13. **claude-mem plugin** — Disabled in `~/.claude/settings.json` (`"claude-mem@thedotmack": false`) because the plugin worker was unreachable and spamming hook errors. Re-enable by setting it to `true` once the service is working.
+
+14. **Dead players are valid targets, in two places, by design:**
+    - **Night targeting** — demons (Imp/Zombuul/Pukka/Shabaloth/Po, tracked via `impOwnerId`) and killing minions (Godfather, Assassin) can select dead players in `NightScreen.tsx`'s `allPlayersForChoice` (gated by `isAttacker`). This isn't cosmetic — real BOTC storytellers let multi-kill demons (Shabaloth, Po) "waste" one of their kills on a corpse to hide which target actually died. The kill-resolution helpers (`attemptKill`, `resolveImpKill`) already no-op safely on a dead target (`if (!players[targetId]?.alive) return false`), so this only required loosening the UI's target filter — no gameLogic changes were needed there.
+    - **Day nomination** — any dead player can be nominated and voted on, in any script, not just BMR (`InteractiveCircle` in `DayScreen.tsx`, `addNomination()` in `gameLogic.ts`). Executing an already-dead player is a no-op **except** for a fake-dead Zombuul (`zombuulFakeDead`), where a second execution is their real death. `endDay()`'s dead-player branch handles both cases; the no-op path deliberately does not set `executedTodayId`, so it doesn't count as "an execution happened" for Mayor's win check or retrigger Saint/Cannibal/etc.
 
 ---
 
 ## Next Recommended Tasks
 
-### High priority (broken/missing mechanics)
-1. **Fix Soldier immunity** — in `resolveAllNightChoices` (gameLogic.ts ~line 305), the Imp kill block should check `if (target.role === 'soldier') { /* no kill */ }` before marking them dead.
-2. **Fix Saint execution** — in `endDay()`, after confirming execution, check if `executedPlayer.role === 'saint'` and set `winner: 'evil'`.
-3. **Enforce Mayor win** — in `endDay()`, before executing if `blockNom` is null, check if `alivePlayers.length <= 3 && mayorAlive` and set `winner: 'good'`.
-4. **Fix FA reveal button** — in `FakeArtistRevealScreen.tsx` voting phase, the "Reveal Fake Artist" GoldCTA should call a proper `endFAVoting()` function in `faGameLogic.ts`, not re-call `skipToFAVoting`.
+All of the previously-listed "high priority" and most "medium priority" items (Soldier immunity, Saint execution, Mayor win, FA reveal button, Butler vote constraint, Virgin nomination trigger, FA vote auto-advance, Exorcist feedback) are **already implemented** — see "Verified fixed" in Known Issues above. Remaining open work:
 
 ### Medium priority (UX improvements)
-5. **Butler vote constraint** — in `castVote()`, check if voter is Butler and their `butlerMasterId` has already voted yes before allowing their vote.
-6. **Virgin nomination trigger** — in `addNomination()`, check if nominated is Virgin and nominator is Townsfolk, then mark nominator as dead.
-7. **Night order visibility for host** — the host currently sees only "N / M players submitted" during night. A display of the night order steps (who's done, who's pending) would help the host track progress.
-8. **Nomination history** — completed nominations are shown but could be collapsed to a summary count to reduce scroll length on day screen.
+
+1. **BMR Cannibal test pass** — no known bug, but the once-per-game / poison / role-gain interaction is the most complex piece of BMR state; worth a dedicated playtest.
+2. **Night order visibility for host** — the host currently sees only "N / M players submitted" during night. A display of the night order steps would help.
+3. **Nomination history** — completed nominations could be collapsed to a summary count to reduce scroll length on day screen.
 
 ### Low priority (polish)
-9. **Animated role card entrance** — the RoleRevealScreen flip card could have a shimmer/glow on reveal.
-10. **Sound effects** — dawn chime, nomination bell, death stab. PWA can use the Web Audio API.
-11. **Reconnection banner** — if a player disconnects and reconnects, show a brief "Reconnected" toast.
-12. **FA: vote auto-advance** — when all players have voted, automatically move to ended phase rather than waiting for host to tap "Reveal Fake Artist".
+
+1. **Animated role card entrance** — the RoleRevealScreen flip card could have a shimmer/glow on reveal.
+2. **Sound effects** — dawn chime, nomination bell, death stab. PWA can use the Web Audio API.
+3. **Reconnection banner** — presence tracking already exists in `useGame.ts`; just needs a UI toast when a player reconnects.

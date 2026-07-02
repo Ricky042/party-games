@@ -252,6 +252,9 @@ function NightInfoDisplay({ info, players, roles, selected1, selected2, selected
         <div className="info-panel w-full text-center">
           <p className="text-muted text-sm mb-2">{info.label}</p>
           <p className="text-gold font-gothic text-6xl font-bold">{info.count}</p>
+          {info.names && (
+            <p className="text-muted text-xs mt-2">You chose {info.names.join(' & ')}</p>
+          )}
         </div>
       )
 
@@ -344,7 +347,7 @@ function NightInfoDisplay({ info, players, roles, selected1, selected2, selected
                   }}
                   onClick={() => onSelectOne(p.id)}
                 >
-                  {p.name}
+                  {p.name}{!p.alive && <span style={{ opacity: .5, marginLeft: 4 }}>✝</span>}
                 </button>
               )
             })}
@@ -381,7 +384,7 @@ function NightInfoDisplay({ info, players, roles, selected1, selected2, selected
                   }}
                   onClick={() => onSelectForTwo(p.id)}
                 >
-                  {p.name}
+                  {p.name}{!p.alive && <span style={{ opacity: .5, marginLeft: 2 }}>✝</span>}
                   {isS1 && <span style={{ fontSize: 9, color: '#c9a84c', letterSpacing: 1 }}>1ST</span>}
                   {isS2 && <span style={{ fontSize: 9, color: '#c9a84c', letterSpacing: 1 }}>2ND</span>}
                 </button>
@@ -423,7 +426,7 @@ function NightInfoDisplay({ info, players, roles, selected1, selected2, selected
                   }}
                   onClick={() => onSelectForThree(p.id)}
                 >
-                  {p.name}
+                  {p.name}{!p.alive && <span style={{ opacity: .5, marginLeft: 2 }}>✝</span>}
                   {isS1 && <span style={{ fontSize: 9, color: '#c9a84c', letterSpacing: 1 }}>1ST</span>}
                   {isS2 && <span style={{ fontSize: 9, color: '#c9a84c', letterSpacing: 1 }}>2ND</span>}
                   {isS3 && <span style={{ fontSize: 9, color: '#c9a84c', letterSpacing: 1 }}>3RD</span>}

@@ -43,8 +43,8 @@ function InteractiveCircle({ gameState, seatOrder, myPlayerId, selectedTarget, c
           const isDead = !p.alive
           const isMe = id === myPlayerId
           const alreadyNominated = Object.values(gameState.nominations).some(n => n.nominatedId === id)
-          // In BMR dead players can be nominated (Zombuul)
-          const isSelectableDead = gameState.script === 'badMoonRising' && canNominate && !isMe && !alreadyNominated && isDead
+          // Dead players can be nominated too (Zombuul's fake-death mechanic; a no-op for anyone else)
+          const isSelectableDead = canNominate && !isMe && !alreadyNominated && isDead
           const isSelectable = canNominate && !isMe && !alreadyNominated && !activeNomination && (!isDead || isSelectableDead)
           const isSelected = selectedTarget === id
           const isBlock = blockNom?.nominatedId === id
