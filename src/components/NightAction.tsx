@@ -1,7 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NightInfoPayload, Player, RoleId } from '../types/game'
 import { ROLES } from '../data/roles'
 import { PLAYER_COLORS } from './shared'
+
+export interface PartialSelection {
+  t1: string | null
+  t2: string | null
+  t3: string | null
+  role: string | null
+}
 
 interface Props {
   role: RoleId
@@ -14,13 +21,20 @@ interface Props {
   onSubmitOne?: (targetId: string) => void
   onSubmitTwo?: (target1Id: string, target2Id: string) => void
   onSubmitThree?: (target1Id: string, target2Id: string, target3Id: string) => void
+  // Reports the player's in-progress (unsubmitted) picks so the parent can auto-submit them if the timer runs out
+  onSelectionChange?: (selection: PartialSelection) => void
 }
 
-export function NightAction({ role, info, players, roles, timeLeft, submitted, showHeader = true, onSubmitOne, onSubmitTwo, onSubmitThree }: Props) {
+export function NightAction({ role, info, players, roles, timeLeft, submitted, showHeader = true, onSubmitOne, onSubmitTwo, onSubmitThree, onSelectionChange }: Props) {
   const [selected1, setSelected1] = useState<string | null>(null)
   const [selected2, setSelected2] = useState<string | null>(null)
   const [selected3, setSelected3] = useState<string | null>(null)
   const [selectedRole, setSelectedRole] = useState<string | null>(null)
+
+  useEffect(() => {
+    onSelectionChange?.({ t1: selected1, t2: selected2, t3: selected3, role: selectedRole })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected1, selected2, selected3, selectedRole])
 
   const roleDef = ROLES[role]
 
@@ -154,7 +168,7 @@ export function NightAction({ role, info, players, roles, timeLeft, submitted, s
       )}
 
       {isTimedOut && !submitted && (info.kind === 'chooseTarget' || info.kind === 'chooseTwoTargets' || info.kind === 'chooseThreeTargets' || info.kind === 'chooseRole' || info.kind === 'chooseTargetAndRole') && (
-        <p className="text-muted text-sm text-center">Time's up — your choice was skipped.</p>
+        <p className="text-muted text-sm text-center">Time's up — submitting your choice…</p>
       )}
     </div>
   )
@@ -190,7 +204,7 @@ function NightInfoDisplay({ info, players, roles, selected1, selected2, selected
                 <div>
                   <p className="text-muted text-xs mb-1">Your Minions:</p>
                   {minionEntries.map((m, i) => (
-                    <div key={i} className="text-blood-light text-sm">• {m.name} — {m.role}</div>
+                    <div key={i} className="text-blood-light text-sm">• {m.name}{m.role ? ` — ${m.role}` : ''}</div>
                   ))}
                 </div>
               )}
@@ -206,13 +220,13 @@ function NightInfoDisplay({ info, players, roles, selected1, selected2, selected
               <p className="text-blood-light font-bold text-center">Evil Team Revealed</p>
               <div>
                 <p className="text-muted text-xs mb-1">The Demon:</p>
-                <div className="text-blood-glow text-sm font-bold">👹 {info.demonName} — {info.demonRole}</div>
+                <div className="text-blood-glow text-sm font-bold">👹 {info.demonName}</div>
               </div>
               {minionEntries.length > 0 && (
                 <div>
                   <p className="text-muted text-xs mb-1">Fellow Minions:</p>
                   {minionEntries.map((m, i) => (
-                    <div key={i} className="text-blood-light text-sm">😈 {m.name} — {m.role}</div>
+                    <div key={i} className="text-blood-light text-sm">😈 {m.name}{m.role ? ` — ${m.role}` : ''}</div>
                   ))}
                 </div>
               )}

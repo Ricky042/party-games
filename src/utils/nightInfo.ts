@@ -73,16 +73,18 @@ export function computeEvilReveal(gs: GameState, forPlayerId: string): NightInfo
   const minions = allPlayers.filter(p => ROLES[p.role]?.type === 'minion' && p.id !== forPlayerId)
   const iAmDemon = ROLES[gs.players[forPlayerId]?.role]?.type === 'demon' || gs.impOwnerId === forPlayerId
 
-  // Real demon also sees the Lunatic (so they know who the fake-demon is)
+  // Real demon also sees the Lunatic (so they know who the fake-demon is) — this is a distinct
+  // reveal from teammate roles below, so the Lunatic's role is still shown.
   const lunaticEntries = iAmDemon
     ? allPlayers.filter(p => p.role === 'lunatic').map(p => ({ name: p.name, role: 'Lunatic' }))
     : []
 
+  // Demon and Minions know WHO is on the evil team, but not WHAT character each other plays
   return {
     kind: 'evilReveal',
-    minionEntries: [...minions.map(p => ({ name: p.name, role: ROLES[p.role].name })), ...lunaticEntries],
+    minionEntries: [...minions.map(p => ({ name: p.name, role: '' })), ...lunaticEntries],
     demonName: demon?.name ?? '???',
-    demonRole: demon ? ROLES[demon.role].name : 'Imp',
+    demonRole: '',
     bluffs: gs.demonBluffs.map(r => ROLES[r].name),
     iAmDemon,
   }
@@ -350,10 +352,10 @@ export function summarizeNightInfo(info: NightInfoPayload): string {
   switch (info.kind) {
     case 'evilReveal':
       if (info.iAmDemon) {
-        const minions = info.minionEntries.map(m => `${m.name} (${m.role})`).join(', ')
+        const minions = info.minionEntries.map(m => m.role ? `${m.name} (${m.role})` : m.name).join(', ')
         return `You are the Demon. Minions: ${minions || 'none'}. Bluffs to claim: ${info.bluffs.join(', ')}.`
       }
-      return `You are a Minion. Demon: ${info.demonName} (${info.demonRole}).`
+      return `You are a Minion. Demon: ${info.demonName}.`
     case 'twoPlayer':
       return `One of ${info.player1Name} or ${info.player2Name} is the ${info.roleName}.`
     case 'count':

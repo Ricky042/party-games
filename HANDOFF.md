@@ -268,6 +268,8 @@ addNomination() → castVote() → resolveVote() → endDay()
 - **Always runs the full 30 seconds** — the early-submit shortcut was intentionally removed.
 - Host can still manually trigger "Resolve Now" to skip early.
 - Timer auto-resolves at 0 via the `useEffect` in `NightScreen.tsx`.
+- **Auto-submit on timeout**: each client tracks its own in-progress (unsubmitted) picks via `NightAction`'s `onSelectionChange` callback into `selectionRef`. When the local timer hits 0, `buildTimeoutSubmission()` submits whatever was picked, filling any still-missing target(s)/role randomly from the same valid pool the picker UI uses (`getPlayersForChoice()` — also respects Exorcist's no-repeat-target rule). This runs for every player, not just the host. If the client auto-submitting is also the host, the choice is patched into the local `gameState` snapshot *before* `resolveAllNightChoices()` runs in the same tick, so the host's own last-second choice isn't lost to a Firebase round-trip; other clients' late submissions are still a best-effort race against the host's resolution (pre-existing tradeoff, unchanged).
+  - **Zero-selection gating is intentional**: a player who made *no* picks at all is only auto-submitted if their role has a defined negative consequence for not acting (`isForcedActionRole()` — currently Gambler and Butler). Everyone else who never touched the picker stays unsubmitted at timeout, same as before this feature existed — declining an optional ability is a valid choice, not something to override. A player with a *partial* pick (e.g. 1 of 2 required targets) always gets the rest filled in, regardless of role.
 
 ---
 
@@ -346,9 +348,9 @@ Inside `resolveAllNightChoices`, there is also a local `isEffDrunk(players[id])`
 
 **Chambermaid** — wakes each night to learn how many of two chosen players "woke tonight for their ability," plus the names of both chosen players (shown live and in My Role history — `computeChamberMaidInfo` returns `names` on the `count` payload).
 
-**Exorcist** — chooses a Demon each night; that Demon does not wake or act. Can't pick same player twice.
+**Exorcist** — chooses a Demon each night; that Demon does not wake or act. Can't pick the same player two nights in a row — enforced in the picker UI itself (`getPlayersForChoice`), not just as a silent no-op.
 
-**Innkeeper** — chooses two players each night to protect; one of the two randomly becomes drunk (`innkeeperDrunkId`).
+**Innkeeper** — chooses two players each night to protect; one of the two randomly becomes drunk (`innkeeperDrunkId`). The Innkeeper is never told which one — their night info always says "One of them is drunk until dusk."
 
 **Gambler** — must pick a player + role every night. If correct: survives. If wrong: dies (Storyteller kill). No pick = death. Can pick themselves. If drunk: picks but never dies regardless.
 
@@ -556,7 +558,7 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 
 5. **Inline styles for design system, Tailwind for layout** — The design system uses inline styles for colors/typography (easier to match exact design specs). Tailwind handles flex, gap, padding, overflow, etc. Don't try to move design colors into Tailwind classes — the current mix is intentional.
 
-6. **Evil info stored at `nightInfoMap['evil_${playerId}']`** — Separates the evil team reveal (shown immediately) from the player's active night choice info (shown after submitting, or at dawn).
+6. **Evil info stored at `nightInfoMap['evil_${playerId}']`** — Separates the evil team reveal (shown immediately) from the player's active night choice info (shown after submitting, or at dawn). In the dawn-results branch of `NightScreen.tsx`, the final-info `NightAction` must be passed `showHeader={!myEvilInfo}` (matching the input-phase versions) — this was missing once and caused evil players with a Night 1 action (e.g. Poisoner) to see the "You wake… Poisoner" header twice, once on the evil-reveal card and again on the result card. Fixed 2026; if a duplicate header reappears, check every `<NightAction>` call site sets `showHeader` consistently.
 
 7. **Night always runs full 30s** — The early-resolve-on-all-submitted logic was intentionally removed. Players can change their mind up to the last second. Host can still manually resolve early via "Resolve Now".
 
@@ -573,8 +575,16 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 13. **claude-mem plugin** — Disabled in `~/.claude/settings.json` (`"claude-mem@thedotmack": false`) because the plugin worker was unreachable and spamming hook errors. Re-enable by setting it to `true` once the service is working.
 
 14. **Dead players are valid targets, in two places, by design:**
-    - **Night targeting** — demons (Imp/Zombuul/Pukka/Shabaloth/Po, tracked via `impOwnerId`) and killing minions (Godfather, Assassin) can select dead players in `NightScreen.tsx`'s `allPlayersForChoice` (gated by `isAttacker`). This isn't cosmetic — real BOTC storytellers let multi-kill demons (Shabaloth, Po) "waste" one of their kills on a corpse to hide which target actually died. The kill-resolution helpers (`attemptKill`, `resolveImpKill`) already no-op safely on a dead target (`if (!players[targetId]?.alive) return false`), so this only required loosening the UI's target filter — no gameLogic changes were needed there.
+    - **Night targeting** — demons (Imp/Zombuul/Pukka/Shabaloth/Po, tracked via `impOwnerId`) and killing minions (Godfather, Assassin) can select dead players via `getPlayersForChoice()` in `NightScreen.tsx` (gated by `isAttacker`). This isn't cosmetic — real BOTC storytellers let multi-kill demons (Shabaloth, Po) "waste" one of their kills on a corpse to hide which target actually died. The kill-resolution helpers (`attemptKill`, `resolveImpKill`) already no-op safely on a dead target (`if (!players[targetId]?.alive) return false`), so this only required loosening the UI's target filter — no gameLogic changes were needed there.
     - **Day nomination** — any dead player can be nominated and voted on, in any script, not just BMR (`InteractiveCircle` in `DayScreen.tsx`, `addNomination()` in `gameLogic.ts`). Executing an already-dead player is a no-op **except** for a fake-dead Zombuul (`zombuulFakeDead`), where a second execution is their real death. `endDay()`'s dead-player branch handles both cases; the no-op path deliberately does not set `executedTodayId`, so it doesn't count as "an execution happened" for Mayor's win check or retrigger Saint/Cannibal/etc.
+
+15. **`getPlayersForChoice(gs, myPlayerId)`** (module-level function in `NightScreen.tsx`, not exported) is the single source of truth for "who can this player pick tonight" — it's called both to render the picker and, via `buildTimeoutSubmission()`, to fill in a random choice at timeout. Any new role-specific targeting restriction (dead/alive eligibility, self-targeting, no-repeat-target, etc.) belongs here so both paths stay in sync automatically.
+
+16. **Demon/Minions know WHO their teammates are, not WHAT they play** — `computeEvilReveal()` in `nightInfo.ts` sets `role: ''` on `minionEntries` and `demonRole: ''`; the UI (`NightAction.tsx`) and `summarizeNightInfo()` only print the role suffix when it's non-empty. Player *names* are still shown so the evil team can coordinate. The Lunatic is the one exception — the real demon is still told a given player *is* the Lunatic (`role: 'Lunatic'`), since that's a distinct "here's your decoy" reveal, not a teammate-role leak.
+
+17. **Innkeeper never learns which of their two protected players is drunk** — `gameLogic.ts` picks `newInnkeeperDrunkId` randomly as before, but the Innkeeper's own `nightInfoMap` entry (both the real-Innkeeper path and the Cannibal-gained-Innkeeper path) always says "One of them is drunk until dusk," never naming which.
+
+18. **Exorcist can't even select their previous target** — enforced in the UI (`getPlayersForChoice()` filters out `gs.exorcistLastTargetId` for the Exorcist and Cannibal-as-Exorcist), not just as a silent no-op in resolution. The resolution-time check (`tid !== gs.exorcistLastTargetId` in `resolveAllNightChoices`) is now a defensive backstop that should never actually trigger via normal UI flow.
 
 ---
 

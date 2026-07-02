@@ -1,13 +1,100 @@
 import { useEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
-import { NightAction } from '../components/NightAction'
+import { NightAction, PartialSelection } from '../components/NightAction'
 import { endNight, resolveAllNightChoices, resolveMoonchildRevenge, resolveRavenKeeper } from '../utils/gameLogic'
-import { GameState } from '../types/game'
+import { GameState, NightInfoPayload } from '../types/game'
 import { SignalTopBar, HudBar } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
 
+// Valid target pool for a player's night choice — mirrors the logic used to render the picker,
+// re-derivable from fresh gameState so it can also be used inside the timer's timeout handler.
+function getPlayersForChoice(gs: GameState, myPlayerId: string) {
+  const myPlayer = gs.players[myPlayerId]
+  if (!myPlayer) return []
+  const isImp = myPlayer.role === 'imp' || gs.impOwnerId === myPlayerId
+  const isGambler = myPlayer.role === 'gambler' ||
+    (myPlayer.role === 'cannibal' && gs.cannibalRoleId === 'gambler')
+  const isFortuneTeller = myPlayer.displayRole === 'fortuneTeller'
+  const isGodfather = myPlayer.role === 'godfather'
+  const isAssassin = myPlayer.role === 'assassin'
+  const isAttacker = isImp || isGodfather || isAssassin
+  const allPlayersForChoice = Object.values(gs.players).filter(p => (p.alive || isAttacker) && (isImp || isGambler || isFortuneTeller || p.id !== myPlayerId))
+  const isProfessor = myPlayer.role === 'professor' || myPlayer.displayRole === 'professor'
+  const pool = isProfessor ? Object.values(gs.players).filter(p => !p.alive) : allPlayersForChoice
+  // Exorcist can't pick the same player two nights in a row
+  const isExorcist = myPlayer.role === 'exorcist' ||
+    (myPlayer.role === 'cannibal' && gs.cannibalRoleId === 'exorcist')
+  return (isExorcist && gs.exorcistLastTargetId) ? pool.filter(p => p.id !== gs.exorcistLastTargetId) : pool
+}
 
+function hasAnySelection(sel: PartialSelection): boolean {
+  return !!(sel.t1 || sel.t2 || sel.t3 || sel.role)
+}
+
+// Roles where declining to act has a defined negative consequence (Gambler dies; Butler already
+// has a random-master fallback baked into resolveAllNightChoices). These get a fully random
+// submission at timeout even with zero picks. Everyone else is only auto-completed if they'd
+// already started picking — a player who deliberately leaves an optional ability unused should
+// stay unsubmitted, same as before this feature existed.
+function isForcedActionRole(myPlayer: { role: string; displayRole: string }): boolean {
+  return myPlayer.role === 'gambler' || myPlayer.role === 'butler' || myPlayer.displayRole === 'butler'
+}
+
+// Builds a full submission from whatever the player had picked when the timer hit 0,
+// filling any still-missing pick(s) with a random valid choice.
+function buildTimeoutSubmission(
+  gs: GameState,
+  myPlayerId: string,
+  info: NightInfoPayload,
+  current: PartialSelection
+): { t1: string; t2?: string; t3?: string } | null {
+  const pool = getPlayersForChoice(gs, myPlayerId).map(p => p.id)
+  const pickRandom = (excl: string[]): string | null => {
+    const avail = pool.filter(id => !excl.includes(id))
+    if (avail.length === 0) return null
+    return avail[Math.floor(Math.random() * avail.length)]
+  }
+
+  switch (info.kind) {
+    case 'chooseTarget': {
+      const t1 = current.t1 ?? pickRandom([])
+      return t1 ? { t1 } : null
+    }
+    case 'chooseTwoTargets': {
+      let t1 = current.t1, t2 = current.t2
+      if (!t1) t1 = pickRandom([t2].filter(Boolean) as string[])
+      if (!t1) return null
+      if (!t2) t2 = pickRandom([t1])
+      if (!t2) return null
+      return { t1, t2 }
+    }
+    case 'chooseThreeTargets': {
+      let t1 = current.t1, t2 = current.t2, t3 = current.t3
+      const chosen = () => [t1, t2, t3].filter(Boolean) as string[]
+      if (!t1) t1 = pickRandom(chosen())
+      if (!t1) return null
+      if (!t2) t2 = pickRandom(chosen())
+      if (!t2) return null
+      if (!t3) t3 = pickRandom(chosen())
+      if (!t3) return null
+      return { t1, t2, t3 }
+    }
+    case 'chooseRole': {
+      const roles = info.roles ?? []
+      const role = current.role ?? (roles.length > 0 ? roles[Math.floor(Math.random() * roles.length)].id : null)
+      return role ? { t1: role } : null
+    }
+    case 'chooseTargetAndRole': {
+      const roles = info.roles ?? []
+      const t1 = current.t1 ?? pickRandom([])
+      const role = current.role ?? (roles.length > 0 ? roles[Math.floor(Math.random() * roles.length)].id : null)
+      return (t1 && role) ? { t1, t2: role } : null
+    }
+    default:
+      return null
+  }
+}
 
 export function NightScreen({ game }: { game: GameHook }) {
   const { gameState, myPlayer, myPlayerId, amHost, updateGame, leaveGame, closeRoom } = game
@@ -17,9 +104,11 @@ export function NightScreen({ game }: { game: GameHook }) {
   const [dawnTimeLeft, setDawnTimeLeft] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const resolvedRef  = useRef(false)
+  const selfSubmitRef = useRef(false)
   const dawnFiredRef = useRef(false)
   const gameStateRef = useRef(gameState)
   const amHostRef    = useRef(amHost)
+  const selectionRef = useRef<PartialSelection>({ t1: null, t2: null, t3: null, role: null })
 
   useEffect(() => { gameStateRef.current = gameState })
   useEffect(() => { amHostRef.current    = amHost })
@@ -35,20 +124,40 @@ export function NightScreen({ game }: { game: GameHook }) {
   const hasMyChoice      = myPlayerId ? nightActors.includes(myPlayerId)   : false
   const hasSubmitted     = myPlayerId ? myPlayerId in nightChoices         : false
 
-  // Night timer countdown — host auto-resolves when timer hits 0
+  // Night timer countdown — host auto-resolves when timer hits 0;
+  // every player auto-submits their own in-progress pick (random-filled if incomplete) at the same moment.
   useEffect(() => {
     if (!nightTimerEndsAt || nightResolved) { setTimeLeft(null); return }
     resolvedRef.current = false
+    selfSubmitRef.current = false
 
     const tick = () => {
       const left = Math.max(0, Math.ceil((nightTimerEndsAt - Date.now()) / 1000))
       setTimeLeft(left)
-      if (left === 0 && amHostRef.current && !resolvedRef.current) {
-        const gs = gameStateRef.current
-        if (!gs || gs.nightResolved) return
-        resolvedRef.current = true
-        const updates = resolveAllNightChoices(gs)
-        updateGame(updates as Partial<GameState>).catch(() => { resolvedRef.current = false })
+      if (left === 0) {
+        let gs = gameStateRef.current
+        // Self-submit first (and patch it into the local snapshot) so that if this client is also
+        // the host, the host's own resolution below immediately sees the auto-filled choice instead
+        // of racing a Firebase round-trip.
+        if (!selfSubmitRef.current && gs && !gs.nightResolved &&
+            (gs.nightActors ?? []).includes(myPlayerId) && !(myPlayerId in (gs.nightChoices ?? {}))) {
+          const info = gs.nightInfoMap?.[myPlayerId]
+          const myP = gs.players[myPlayerId]
+          const shouldAutoSubmit = !!myP && (hasAnySelection(selectionRef.current) || isForcedActionRole(myP))
+          const built = (info && shouldAutoSubmit) ? buildTimeoutSubmission(gs, myPlayerId, info, selectionRef.current) : null
+          if (built) {
+            selfSubmitRef.current = true
+            const mySubmission = { t1: built.t1, t2: built.t2 ?? null, t3: built.t3 ?? null }
+            gs = { ...gs, nightChoices: { ...gs.nightChoices, [myPlayerId]: mySubmission } }
+            updateGame({ nightChoices: { [myPlayerId]: mySubmission } } as unknown as Partial<GameState>)
+              .catch(() => { selfSubmitRef.current = false })
+          }
+        }
+        if (amHostRef.current && !resolvedRef.current && gs && !gs.nightResolved) {
+          resolvedRef.current = true
+          const updates = resolveAllNightChoices(gs)
+          updateGame(updates as Partial<GameState>).catch(() => { resolvedRef.current = false })
+        }
       }
     }
     tick()
@@ -107,21 +216,7 @@ export function NightScreen({ game }: { game: GameHook }) {
   const killedPlayers = (gameState.killedLastNightIds ?? [])
     .map(id => gameState.players[id]).filter(Boolean)
 
-  const isImp = myPlayer.role === 'imp' || gameState.impOwnerId === myPlayerId
-  const isGambler = myPlayer.role === 'gambler' ||
-    (myPlayer.role === 'cannibal' && gameState.cannibalRoleId === 'gambler')
-  const isFortuneTeller = myPlayer.displayRole === 'fortuneTeller'
-  // Demons (Imp/Zombuul/Pukka/Shabaloth/Po via impOwnerId) and killing Minions (Godfather, Assassin)
-  // can target dead players too — lets them hide a real kill among a "wasted" shot on a corpse.
-  const isGodfather = myPlayer.role === 'godfather'
-  const isAssassin = myPlayer.role === 'assassin'
-  const isAttacker = isImp || isGodfather || isAssassin
-  const allPlayersForChoice = Object.values(gameState.players).filter(p => (p.alive || isAttacker) && (isImp || isGambler || isFortuneTeller || p.id !== myPlayerId))
-  // Professor picks from dead players; everyone else picks from alive players
-  const isProfessor = myPlayer.role === 'professor' || myPlayer.displayRole === 'professor'
-  const playersForChoice = isProfessor
-    ? Object.values(gameState.players).filter(p => !p.alive)
-    : allPlayersForChoice
+  const playersForChoice = getPlayersForChoice(gameState, myPlayerId)
   // Roles list for chooseRole (Courtier) and chooseTargetAndRole (Gambler)
   const infoRoles = (myInfo?.kind === 'chooseRole' || myInfo?.kind === 'chooseTargetAndRole') ? myInfo.roles : undefined
 
@@ -210,7 +305,7 @@ export function NightScreen({ game }: { game: GameHook }) {
           )}
 
           {myFinalInfo && myFinalInfo.kind !== 'chooseTarget' && myFinalInfo.kind !== 'chooseTwoTargets' && (
-            <NightAction role={myPlayer.displayRole} info={myFinalInfo} players={[]} />
+            <NightAction role={myPlayer.displayRole} info={myFinalInfo} players={[]} showHeader={!myEvilInfo} />
           )}
 
           {(myFinalInfo?.kind === 'chooseTarget' || myFinalInfo?.kind === 'chooseTwoTargets' || myFinalInfo?.kind === 'chooseRole' || myFinalInfo?.kind === 'chooseTargetAndRole') && (
@@ -331,6 +426,7 @@ export function NightScreen({ game }: { game: GameHook }) {
                 onSubmitOne={(id) => handleSubmitChoice(id)}
                 onSubmitTwo={(id1, id2) => handleSubmitChoice(id1, id2)}
                 onSubmitThree={(id1, id2, id3) => handleSubmitChoice(id1, id2, id3)}
+                onSelectionChange={(sel) => { selectionRef.current = sel }}
               />
             )}
             {myInfo && hasMyChoice && hasSubmitted && (

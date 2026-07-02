@@ -800,10 +800,10 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
               newInnkeeperProtectedIds = [tid1, tid2]
               if (players[tid1]) players[tid1] = { ...players[tid1], protected: true }
               if (players[tid2]) players[tid2] = { ...players[tid2], protected: true }
-              const drunkName = newInnkeeperDrunkId === tid1 ? players[tid1]?.name : players[tid2]?.name
+              // The Innkeeper is never told which of the two ends up drunk
               nightInfoMap[cannibal.id] = { kind: 'activeResult',
                 headline: `${players[tid1]?.name ?? '?'} & ${players[tid2]?.name ?? '?'} are protected tonight`,
-                detail: `${drunkName ?? '?'} is drunk until dusk.` }
+                detail: 'One of them is drunk until dusk.' }
             }
             break
           }
@@ -1039,10 +1039,10 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
       case 'innkeeper': {
         if (choice.t2) {
           const t2n = players[choice.t2]?.name ?? '?'
-          const drunkName = newInnkeeperDrunkId === choice.t1 ? t1Name : t2n
+          // The Innkeeper is never told which of the two ends up drunk
           nightInfoMap[pid] = { kind: 'activeResult',
             headline: `${t1Name} & ${t2n} are protected tonight`,
-            detail: `${drunkName} is drunk until dusk.` }
+            detail: 'One of them is drunk until dusk.' }
         }
         break
       }
