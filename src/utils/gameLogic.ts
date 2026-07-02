@@ -855,7 +855,8 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
           if (target && !target.alive && ROLES[target.role]?.type === 'townsfolk') {
             players[tid] = { ...players[tid], alive: true }
             killedLastNightIds = killedLastNightIds.filter(id => id !== tid)
-            nightInfoMap[professor.id] = { kind: 'activeResult', headline: `${target.name} was resurrected`, detail: `They are the ${ROLES[target.role]?.name}.` }
+            // Professor is never told the resurrected player's role — only that they're back.
+            nightInfoMap[professor.id] = { kind: 'activeResult', headline: `${target.name} was resurrected` }
           } else {
             nightInfoMap[professor.id] = { kind: 'activeResult', headline: 'No resurrection', detail: 'Your target was not a Townsfolk.' }
           }

@@ -359,7 +359,7 @@ Inside `resolveAllNightChoices`, there is also a local `isEffDrunk(players[id])`
 
 **Courtier** — once per game, chooses a role; the player with that role is drunk for 3 nights. One-time ability consumed when used drunk (no effect applies).
 
-**Professor** — once per game, at night, chooses a dead player: if they are a Townsfolk, they are resurrected. Target list is restricted to dead players (`NightScreen.tsx`'s `isProfessor` branch). One-time ability consumed when used drunk (no effect applies). Note: the flavor text in `roles.ts`/`shared.tsx` previously said "pick a living non-Townsfolk" — that was always wrong; the game logic was already correct, only the displayed ability text was fixed (2026-07-02).
+**Professor** — once per game, at night, chooses a dead player: if they are a Townsfolk, they are resurrected. Target list is restricted to dead players (`NightScreen.tsx`'s `isProfessor` branch). One-time ability consumed when used drunk (no effect applies). On success, the dawn message is just "X was resurrected" — the Professor is never told the resurrected player's role. Note: the flavor text in `roles.ts`/`shared.tsx` previously said "pick a living non-Townsfolk" — that was always wrong; the game logic was already correct, only the displayed ability text was fixed (2026-07-02).
 
 **Minstrel** — when a Minion is executed: all other players are drunk until dusk (`minstrelDrunkActive`).
 
