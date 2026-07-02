@@ -8,6 +8,15 @@ import {
 } from './nightInfo'
 import { votesNeeded } from '../data/setup'
 
+// Shabaloth's regurgitation should be a rare, memorable event — not a coin flip every eligible
+// night. Capped at how many times it can happen per game, with a low per-attempt chance.
+// Special case: if a regurgitated player turns out to be a Minion, that unlocks one additional
+// regurgitation for the rest of the game, at a higher chance — but that bonus attempt can only
+// bring back a Townsfolk.
+const SHABALOTH_MAX_REGURGITATIONS = 1
+const SHABALOTH_REGURGITATION_CHANCE = 0.2
+const SHABALOTH_MINION_BONUS_CHANCE = 0.35
+
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr]
   for (let i = a.length - 1; i > 0; i--) {
@@ -86,6 +95,8 @@ export function initializeGame(
     lunaticPoSkippedLastNight: false,
     zombuulFakeDead: false,
     shabalothLastTargetIds: [],
+    shabalothRegurgitationsUsed: 0,
+    shabalothMinionRegurgitated: false,
     outsiderKilledLastNight: false,
     devilsAdvocateProtectedId: null,
     assassinUsed: false,
@@ -475,6 +486,8 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
   let newPoSkippedLastNight = gs.poSkippedLastNight ?? false
   let newLunaticPoSkippedLastNight = gs.lunaticPoSkippedLastNight ?? false
   let newShabalothLastTargetIds: string[] = gs.shabalothLastTargetIds ?? []
+  let newShabalothRegurgitationsUsed = gs.shabalothRegurgitationsUsed ?? 0
+  let newShabalothMinionRegurgitated = gs.shabalothMinionRegurgitated ?? false
   let shabalothRevivedId: string | null = null
   let newAssassinUsed = gs.assassinUsed ?? false
   let newDevilsAdvocateProtectedId: string | null = null
@@ -683,10 +696,11 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
       }
     }
 
-    // Kill helper: checks Tea Lady + Fool protection, then kills
+    // Kill helper: checks generic protection (Innkeeper/Sailor/etc.) + Tea Lady + Fool, then kills
     const attemptKill = (targetId: string, bypassProtection = false): boolean => {
       if (!players[targetId]?.alive) return false
       if (!bypassProtection) {
+        if (players[targetId].protected) return false
         if (teaLadyProtected.has(targetId)) return false
         if (players[targetId].role === 'fool' && !newFoolUsed && !isEffDrunk(players[targetId])) {
           newFoolUsed = true
@@ -725,7 +739,13 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
           break
         }
         case 'pukka': {
-          if (gs.pukkaVictimId && attemptKill(gs.pukkaVictimId)) demonKillIds.push(gs.pukkaVictimId)
+          // Resolve last night's poisoned victim: dies if still poisoned and not otherwise
+          // protected (e.g. by the Innkeeper) — either way the poison is spent and cured, so a
+          // saved victim doesn't stay poisoned (and isn't mistaken for drunk) afterward.
+          if (gs.pukkaVictimId) {
+            if (attemptKill(gs.pukkaVictimId)) demonKillIds.push(gs.pukkaVictimId)
+            if (players[gs.pukkaVictimId]) players[gs.pukkaVictimId] = { ...players[gs.pukkaVictimId], poisoned: false }
+          }
           newPukkaVictimId = choice?.t1 ?? null
           if (newPukkaVictimId && players[newPukkaVictimId]) {
             players[newPukkaVictimId] = { ...players[newPukkaVictimId], poisoned: true }
@@ -733,10 +753,29 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
           break
         }
         case 'shabaloth': {
-          const revivePool = newShabalothLastTargetIds.filter(id => players[id] && !players[id].alive)
-          if (revivePool.length > 0 && Math.random() < 0.5) {
+          // Revival candidates are both of last night's targets, dead now — whether they died
+          // from that attack or were already dead when targeted (a decoy, including a dead
+          // teammate eaten to try to bring them back). Kept rare: low per-attempt chance, capped
+          // per game — UNLESS a previous revival turned out to be a Minion, which unlocks one
+          // extra (higher-chance, Townsfolk-only) revival for the rest of the game.
+          const bonusAttempt = newShabalothMinionRegurgitated && newShabalothRegurgitationsUsed >= SHABALOTH_MAX_REGURGITATIONS
+          const regurgitationCap = SHABALOTH_MAX_REGURGITATIONS + (newShabalothMinionRegurgitated ? 1 : 0)
+          const regurgitationChance = bonusAttempt ? SHABALOTH_MINION_BONUS_CHANCE : SHABALOTH_REGURGITATION_CHANCE
+          let revivePool = newShabalothLastTargetIds.filter(id => players[id] && !players[id].alive)
+          if (bonusAttempt) revivePool = revivePool.filter(id => ROLES[players[id].role]?.type === 'townsfolk')
+          if (revivePool.length > 0 && newShabalothRegurgitationsUsed < regurgitationCap &&
+              Math.random() < regurgitationChance) {
             shabalothRevivedId = revivePool[Math.floor(Math.random() * revivePool.length)]
+            newShabalothRegurgitationsUsed++
             players[shabalothRevivedId] = { ...players[shabalothRevivedId], alive: true, ghostVoteUsed: false }
+            // The regurgitated player regains their ability, even a once-per-game one already
+            // spent (and, if they're the Cannibal, whatever once-per-game ability they'd gained).
+            const revived = players[shabalothRevivedId]
+            if (revived.role === 'courtier') newCourtierUsed = false
+            if (revived.role === 'professor') newProfessorUsed = false
+            if (revived.role === 'assassin') newAssassinUsed = false
+            if (revived.role === 'cannibal') newCannibalOnceUsed = false
+            if (ROLES[revived.role]?.type === 'minion') newShabalothMinionRegurgitated = true
           }
           const nextTargets: string[] = []
           for (const tid of [choice?.t1, choice?.t2].filter(Boolean) as string[]) {
@@ -1286,6 +1325,8 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
     poSkippedLastNight: newPoSkippedLastNight,
     lunaticPoSkippedLastNight: newLunaticPoSkippedLastNight,
     shabalothLastTargetIds: newShabalothLastTargetIds,
+    shabalothRegurgitationsUsed: newShabalothRegurgitationsUsed,
+    shabalothMinionRegurgitated: newShabalothMinionRegurgitated,
     assassinUsed: newAssassinUsed,
     devilsAdvocateProtectedId: newDevilsAdvocateProtectedId,
     outsiderKilledLastNight: newOutsiderKilledLastNight,
@@ -1621,8 +1662,9 @@ export function endDay(gs: GameState): Partial<GameState> {
       executed?.role === 'zombuul'
 
     if (executed?.alive) {
-      // Zombuul first-death interception: fake death (not if poisoned, which disables the ability)
-      if (isZombuulExecution && !gs.zombuulFakeDead && !executed.poisoned) {
+      // Zombuul first-death interception: fake death (not if drunk/poisoned by any source —
+      // a malfunctioning Zombuul just dies for real, same as any other disabled passive)
+      if (isZombuulExecution && !gs.zombuulFakeDead && !isDrunk(executed, gs)) {
         players[blockNom.nominatedId] = { ...players[blockNom.nominatedId], alive: false }
         executedTodayId = blockNom.nominatedId
         executedTodayRole = 'zombuul'
@@ -1967,7 +2009,7 @@ export function resetToLobby(gs: GameState): Partial<GameState> {
     cannibalRoleId: null, cannibalPoisoned: false, cannibalOnceUsed: false,
     grandmotherGrandchildId: null, pukkaVictimId: null, poSkippedLastNight: false,
     lunaticPoSkippedLastNight: false,
-    zombuulFakeDead: false, shabalothLastTargetIds: [], outsiderKilledLastNight: false,
+    zombuulFakeDead: false, shabalothLastTargetIds: [], shabalothRegurgitationsUsed: 0, shabalothMinionRegurgitated: false, outsiderKilledLastNight: false,
     devilsAdvocateProtectedId: null, assassinUsed: false,
     mastermindActive: false, scarletWomanActivatedId: null,
     moonchildRevengePending: false, moonchildChosenTargetId: null, moonchildChosenTargetWasGood: null,

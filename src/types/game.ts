@@ -98,6 +98,8 @@ export interface GameState {
   lunaticPoSkippedLastNight: boolean  // Lunatic-as-Po's own charge state, tracked separately from the real Po's
   zombuulFakeDead: boolean
   shabalothLastTargetIds: string[]
+  shabalothRegurgitationsUsed: number  // caps how many times Shabaloth can revive someone in a game
+  shabalothMinionRegurgitated: boolean  // once a revived player turns out to be a Minion, unlocks one more (Townsfolk-only, higher-chance) revival
   outsiderKilledLastNight: boolean
   devilsAdvocateProtectedId: string | null
   assassinUsed: boolean
