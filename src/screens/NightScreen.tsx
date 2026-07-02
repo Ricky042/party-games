@@ -2,10 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { NightAction, PartialSelection } from '../components/NightAction'
 import { endNight, resolveAllNightChoices, resolveMoonchildRevenge, resolveRavenKeeper } from '../utils/gameLogic'
-import { GameState, NightInfoPayload } from '../types/game'
+import { GameState, NightInfoPayload, Player } from '../types/game'
 import { SignalTopBar, HudBar } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
+
+// This is still an in-person game — players need to be able to match an in-game name back to
+// the real person sitting at the table, so any list of player names shown for a night choice is
+// ordered by physical seating (gs.seatOrder), not object/insertion order.
+function sortBySeat(players: Player[], seatOrder: string[]): Player[] {
+  return [...players].sort((a, b) => seatOrder.indexOf(a.id) - seatOrder.indexOf(b.id))
+}
 
 // Valid target pool for a player's night choice — mirrors the logic used to render the picker,
 // re-derivable from fresh gameState so it can also be used inside the timer's timeout handler.
@@ -20,12 +27,14 @@ function getPlayersForChoice(gs: GameState, myPlayerId: string) {
   const isAssassin = myPlayer.role === 'assassin'
   const isAttacker = isImp || isGodfather || isAssassin
   const allPlayersForChoice = Object.values(gs.players).filter(p => (p.alive || isAttacker) && (isImp || isGambler || isFortuneTeller || p.id !== myPlayerId))
-  const isProfessor = myPlayer.role === 'professor' || myPlayer.displayRole === 'professor'
+  const isProfessor = myPlayer.role === 'professor' || myPlayer.displayRole === 'professor' ||
+    (myPlayer.role === 'cannibal' && gs.cannibalRoleId === 'professor')
   const pool = isProfessor ? Object.values(gs.players).filter(p => !p.alive) : allPlayersForChoice
   // Exorcist can't pick the same player two nights in a row
   const isExorcist = myPlayer.role === 'exorcist' ||
     (myPlayer.role === 'cannibal' && gs.cannibalRoleId === 'exorcist')
-  return (isExorcist && gs.exorcistLastTargetId) ? pool.filter(p => p.id !== gs.exorcistLastTargetId) : pool
+  const filtered = (isExorcist && gs.exorcistLastTargetId) ? pool.filter(p => p.id !== gs.exorcistLastTargetId) : pool
+  return sortBySeat(filtered, gs.seatOrder ?? [])
 }
 
 function hasAnySelection(sel: PartialSelection): boolean {
@@ -284,7 +293,7 @@ export function NightScreen({ game }: { game: GameHook }) {
             <NightAction
               role="ravenkeeper"
               info={{ kind: 'chooseTarget', prompt: 'You have died tonight. Choose a player to learn their character.' }}
-              players={Object.values(gameState.players).filter(p => p.id !== myPlayerId)}
+              players={sortBySeat(Object.values(gameState.players).filter(p => p.id !== myPlayerId), gameState.seatOrder ?? [])}
               onSubmitOne={handleRKChoice}
             />
           )}
@@ -293,7 +302,7 @@ export function NightScreen({ game }: { game: GameHook }) {
             <NightAction
               role="moonchild"
               info={{ kind: 'chooseTarget', prompt: 'You are dying. Choose a player — if they are good, they die with you.' }}
-              players={Object.values(gameState.players).filter(p => p.alive && p.id !== myPlayerId)}
+              players={sortBySeat(Object.values(gameState.players).filter(p => p.alive && p.id !== myPlayerId), gameState.seatOrder ?? [])}
               onSubmitOne={handleMoonchildRevenge}
             />
           )}

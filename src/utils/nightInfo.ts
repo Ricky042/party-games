@@ -429,11 +429,15 @@ export function computeAllNightInfo(
       map[`evil_${player.id}`] = computeEvilReveal(gs, player.id)
     }
 
-    // Lunatic: gets a fake evil reveal (thinks they're the demon; sees no real minions)
+    // Lunatic: gets a fake evil reveal (thinks they're the demon). Shown a set of fake "minions"
+    // matching the real minion count, so the reveal looks the same shape as a real demon's —
+    // names only, no roles, same as the real evil reveal now shows.
     if (isFirstNight && player.role === 'lunatic' && gs.script === 'badMoonRising') {
+      const realMinionCount = Object.values(gs.players).filter(p => ROLES[p.role]?.type === 'minion').length
+      const fakeMinions = shuffle(Object.values(gs.players).filter(p => p.id !== player.id)).slice(0, realMinionCount)
       map[`evil_${player.id}`] = {
         kind: 'evilReveal',
-        minionEntries: [],
+        minionEntries: fakeMinions.map(p => ({ name: p.name, role: '' })),
         demonName: player.name,
         demonRole: ROLES[player.displayRole]?.name ?? 'Demon',
         bluffs: gs.demonBluffs.map(r => ROLES[r]?.name ?? r),
@@ -568,32 +572,31 @@ export function computeAllNightInfo(
             map[player.id] = { kind: 'chooseTarget', prompt: 'Once per game: choose a dead player. If they are a Townsfolk, they are resurrected.' }
           }
         }
-        // Cannibal: passive info about current ability
+        // Cannibal: prompted with only the SHAPE of their gained ability (how many players or
+        // characters to pick) — never which ability it is, matching real BOTC. Shown even while
+        // poisoned (they don't know their ability is malfunctioning); the fake/random outcome is
+        // built in resolveAllNightChoices.
         if (player.role === 'cannibal' && gs.cannibalRoleId) {
-          const roleDef = ROLES[gs.cannibalRoleId]
-          map[player.id] = { kind: 'activeResult', headline: `You have the ${roleDef?.name ?? gs.cannibalRoleId} ability`, detail: roleDef?.ability }
-        }
-        // Cannibal: active prompts based on gained role
-        if (player.role === 'cannibal' && gs.cannibalRoleId && !isDrunk(player, gs)) {
           switch (gs.cannibalRoleId) {
             case 'sailor':
-              map[player.id] = { kind: 'chooseTarget', prompt: 'Choose an alive player: one of you is drunk tonight, neither can die.' }
+            case 'monk':
+            case 'exorcist':
+              map[player.id] = { kind: 'chooseTarget', prompt: 'Choose 1 player.' }
+              break
+            case 'professor':
+              if (!(gs.cannibalOnceUsed ?? false)) {
+                const deadPlayers = Object.values(gs.players).filter(p => !p.alive)
+                if (deadPlayers.length > 0) map[player.id] = { kind: 'chooseTarget', prompt: 'Choose 1 player.' }
+              }
               break
             case 'chambermaid':
-              map[player.id] = { kind: 'chooseTwoTargets', prompt: 'Choose 2 players (not yourself): learn how many woke tonight for their ability.' }
-              break
-            case 'exorcist': {
-              const lastName = gs.exorcistLastTargetId ? gs.players[gs.exorcistLastTargetId]?.name : null
-              map[player.id] = { kind: 'chooseTarget', prompt: lastName ? `Choose a player to exorcise (not ${lastName} again).` : 'Choose a player to exorcise: if the Demon, they cannot act tonight.' }
-              break
-            }
             case 'innkeeper':
-              map[player.id] = { kind: 'chooseTwoTargets', prompt: 'Choose 2 players: they cannot die tonight, but one will be drunk.' }
+              map[player.id] = { kind: 'chooseTwoTargets', prompt: 'Choose 2 players.' }
               break
             case 'gambler': {
               const allRoles: { id: RoleId; name: string }[] = [...BMR_TOWNSFOLK, ...BMR_OUTSIDERS, ...BMR_MINIONS, ...BMR_DEMONS]
                 .map(r => ({ id: r as RoleId, name: ROLES[r as RoleId]?.name ?? r }))
-              map[player.id] = { kind: 'chooseTargetAndRole', prompt: 'Choose a player and guess their character. Wrong = you die.', roles: allRoles }
+              map[player.id] = { kind: 'chooseTargetAndRole', prompt: 'Choose 1 player and 1 character.', roles: allRoles }
               break
             }
             case 'courtier':
@@ -601,18 +604,8 @@ export function computeAllNightInfo(
                 const allRoles: { id: RoleId; name: string }[] = [...BMR_TOWNSFOLK, ...BMR_OUTSIDERS, ...BMR_MINIONS, ...BMR_DEMONS]
                   .filter(r => r !== 'courtier')
                   .map(r => ({ id: r as RoleId, name: ROLES[r as RoleId]?.name ?? r }))
-                map[player.id] = { kind: 'chooseRole', prompt: 'Once per game: choose a character to make drunk for 3 nights.', roles: allRoles }
+                map[player.id] = { kind: 'chooseRole', prompt: 'Choose 1 character.', roles: allRoles }
               }
-              break
-            case 'professor':
-              if (!(gs.cannibalOnceUsed ?? false)) {
-                const deadPlayers = Object.values(gs.players).filter(p => !p.alive)
-                if (deadPlayers.length > 0)
-                  map[player.id] = { kind: 'chooseTarget', prompt: 'Once per game: choose a dead player. If they are a Townsfolk, they are resurrected.' }
-              }
-              break
-            case 'monk':
-              map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to protect from the Demon tonight.' }
               break
           }
         }

@@ -1,5 +1,5 @@
 import { BotcScript, GameState, NightInfoPayload, NightLogEntry, Player, RoleId } from '../types/game'
-import { ROLES, MINIONS } from '../data/roles'
+import { ROLES, MINIONS, BMR_TOWNSFOLK, BMR_OUTSIDERS, BMR_MINIONS, BMR_DEMONS } from '../data/roles'
 import { assignRoles } from './roleAssignment'
 import {
   computeAllNightInfo, computeEmpathInfo, computeFortuneTellerResult, summarizeNightInfo,
@@ -126,6 +126,23 @@ export function buildNightActors(gs: GameState, isFirstNight: boolean): string[]
     if (!player.alive && !(gs.zombuulFakeDead && player.id === gs.impOwnerId && player.role === 'zombuul')) continue
     // The Imp role may have transferred — look up effective role
     const effectiveRole: RoleId = player.id === gs.impOwnerId ? player.role : player.displayRole
+
+    // Cannibal: the Cannibal's OWN role def has hasNightChoice: false (they have no ability of
+    // their own), so they must be evaluated against the GAINED ability's def instead, never the
+    // generic checks below. If poisoned, they still act — on a fake, meaningless prompt — every
+    // night they have any gained ability at all, regardless of what that ability actually is.
+    if (effectiveRole === 'cannibal') {
+      if (!gs.cannibalRoleId) continue
+      if (gs.cannibalPoisoned) { actors.push(player.id); continue }
+      const gainedDef = ROLES[gs.cannibalRoleId]
+      if (!gainedDef?.hasNightChoice || !gainedDef.otherNights) continue
+      const isOnce = gs.cannibalRoleId === 'courtier' || gs.cannibalRoleId === 'professor'
+      if (isOnce && (gs.cannibalOnceUsed ?? false)) continue
+      if (gs.cannibalRoleId === 'professor' && !Object.values(gs.players).some(p => !p.alive)) continue
+      actors.push(player.id)
+      continue
+    }
+
     const def = ROLES[effectiveRole]
     if (!def?.hasNightChoice) continue
     const active = isFirstNight ? def.firstNight : def.otherNights
@@ -148,17 +165,6 @@ export function buildNightActors(gs: GameState, isFirstNight: boolean): string[]
     // Professor only acts if once-per-game not yet used, and there are dead players to resurrect
     if (effectiveRole === 'professor' && (gs.professorUsed ?? false)) continue
     if (effectiveRole === 'professor' && !Object.values(gs.players).some(p => !p.alive)) continue
-    // Cannibal: acts as cannibalRoleId when that role has active other-night ability
-    if (!isFirstNight && effectiveRole === 'cannibal' && gs.cannibalRoleId && !(gs.cannibalPoisoned ?? false)) {
-      const gainedDef = ROLES[gs.cannibalRoleId]
-      if (gainedDef?.otherNights && gainedDef?.hasNightChoice) {
-        const isOnce = gs.cannibalRoleId === 'courtier' || gs.cannibalRoleId === 'professor'
-        if (!isOnce || !(gs.cannibalOnceUsed ?? false)) {
-          actors.push(player.id)
-          continue
-        }
-      }
-    }
     actors.push(player.id)
   }
   return actors
@@ -775,93 +781,114 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
         nightInfoMap[chambermaid.id] = computeChamberMaidInfo(gs2cm, players[chambermaid.id], choices[chambermaid.id].t1!, choices[chambermaid.id].t2!)
       }
 
-      // Cannibal: resolve gained active ability
+      // Cannibal: resolve gained active ability. As in real BOTC, the Cannibal is never told
+      // WHICH ability they have — they only ever see an echo of their own pick (a bare count for
+      // info-gathering abilities, never names/roles/effect specifics). If poisoned, the ability
+      // doesn't function at all: their pick has no effect and the "feedback" is fabricated
+      // nonsense about random players — exactly like a Drunk Townsfolk's fake info.
       const cannibal = Object.values(gs.players).find(p => p.role === 'cannibal' && p.alive)
-      if (cannibal && gs.cannibalRoleId && !isEffDrunk(players[cannibal.id]) && choices[cannibal.id]?.t1) {
+      if (cannibal && gs.cannibalRoleId && choices[cannibal.id]?.t1) {
         const cc = choices[cannibal.id]
-        switch (gs.cannibalRoleId) {
-          case 'sailor': {
-            const tid = cc.t1!
-            const tType = ROLES[gs.players[tid]?.role]?.type
-            newSailorDrunkId = (tType === 'minion' || tType === 'demon') ? cannibal.id : tid
-            if (newSailorDrunkId !== cannibal.id && players[cannibal.id]) players[cannibal.id] = { ...players[cannibal.id], protected: true }
-            if (players[tid]) players[tid] = { ...players[tid], protected: true }
-            nightInfoMap[cannibal.id] = { kind: 'activeResult',
-              headline: newSailorDrunkId === cannibal.id ? 'You are drunk until dusk' : `${players[tid]?.name ?? '?'} is drunk until dusk`,
-              detail: 'Neither of you can die tonight.' }
-            break
+        if (isEffDrunk(players[cannibal.id])) {
+          const randomAlivePlayer = () => {
+            const pool = Object.values(players).filter(p => p.alive && p.id !== cannibal.id)
+            return pool.length > 0 ? shuffle(pool)[0].name : '?'
           }
-          case 'monk': {
-            const tid = cc.t1!
-            if (players[tid]) players[tid] = { ...players[tid], protected: true }
-            nightInfoMap[cannibal.id] = { kind: 'activeResult', headline: `${players[tid]?.name ?? '?'} is protected from the Demon tonight` }
-            break
+          const randomRoleName = () => {
+            const pool = [...BMR_TOWNSFOLK, ...BMR_OUTSIDERS, ...BMR_MINIONS, ...BMR_DEMONS]
+            return ROLES[shuffle(pool)[0]]?.name ?? '?'
           }
-          case 'exorcist': {
-            const tid = cc.t1!
-            if (tid !== gs.exorcistLastTargetId && tid === gs.impOwnerId) exorcistBlockedDemon = true
-            newExorcistLastTargetId = tid
-            nightInfoMap[cannibal.id] = exorcistBlockedDemon
-              ? { kind: 'activeResult', headline: 'The Demon was exorcised!', detail: 'They cannot act tonight.' }
-              : { kind: 'activeResult', headline: `${players[tid]?.name ?? '?'} was exorcised`, detail: 'They were not the Demon.' }
-            break
+          switch (gs.cannibalRoleId) {
+            case 'chambermaid':
+              nightInfoMap[cannibal.id] = { kind: 'count', label: '', count: Math.floor(Math.random() * 3) }
+              break
+            case 'gambler':
+              nightInfoMap[cannibal.id] = { kind: 'activeResult', headline: 'You survive.' }
+              break
+            case 'innkeeper':
+              nightInfoMap[cannibal.id] = { kind: 'activeResult', headline: `You chose ${randomAlivePlayer()} & ${randomAlivePlayer()}.` }
+              break
+            case 'courtier':
+              nightInfoMap[cannibal.id] = { kind: 'activeResult', headline: `You chose ${randomRoleName()}.` }
+              break
+            default:
+              nightInfoMap[cannibal.id] = { kind: 'activeResult', headline: `You chose ${randomAlivePlayer()}.` }
           }
-          case 'innkeeper': {
-            if (cc.t2) {
-              const tid1 = cc.t1!, tid2 = cc.t2
-              newInnkeeperDrunkId = Math.random() < 0.5 ? tid1 : tid2
-              newInnkeeperProtectedIds = [tid1, tid2]
-              if (players[tid1]) players[tid1] = { ...players[tid1], protected: true }
-              if (players[tid2]) players[tid2] = { ...players[tid2], protected: true }
-              // The Innkeeper is never told which of the two ends up drunk
-              nightInfoMap[cannibal.id] = { kind: 'activeResult',
-                headline: `${players[tid1]?.name ?? '?'} & ${players[tid2]?.name ?? '?'} are protected tonight`,
-                detail: 'One of them is drunk until dusk.' }
-            }
-            break
-          }
-          case 'gambler': {
-            if (cc.t2) {
-              const targetId = cc.t1!, guessedRole = cc.t2 as RoleId
-              const actualRole = players[targetId]?.role
-              if (actualRole !== guessedRole) attemptKill(cannibal.id, true)
-              nightInfoMap[cannibal.id] = { kind: 'activeResult',
-                headline: actualRole === guessedRole ? 'Correct! You survive.' : 'Wrong — you die.',
-                detail: `${players[targetId]?.name ?? '?'} is the ${ROLES[actualRole]?.name ?? '?'}.` }
-            }
-            break
-          }
-          case 'chambermaid': {
-            if (cc.t2) {
-              const gs2cc = { ...gs, players, nightActors: gs.nightActors } as GameState
-              nightInfoMap[cannibal.id] = computeChamberMaidInfo(gs2cc, players[cannibal.id], cc.t1!, cc.t2)
-            }
-            break
-          }
-          case 'courtier': {
-            if (!newCannibalOnceUsed) {
-              const roleId = cc.t1 as RoleId
-              newCourtierDrunkRole = roleId
-              newCourtierNightsLeft = 3
-              newCannibalOnceUsed = true
-              nightInfoMap[cannibal.id] = { kind: 'activeResult', headline: `${ROLES[roleId]?.name ?? '?'} is drunk for 3 nights` }
-            }
-            break
-          }
-          case 'professor': {
-            if (!newCannibalOnceUsed) {
+        } else {
+          switch (gs.cannibalRoleId) {
+            case 'sailor': {
               const tid = cc.t1!
-              const target = players[tid]
-              if (target && !target.alive && ROLES[target.role]?.type === 'townsfolk') {
-                players[tid] = { ...players[tid], alive: true }
-                killedLastNightIds = killedLastNightIds.filter(id => id !== tid)
-                nightInfoMap[cannibal.id] = { kind: 'activeResult', headline: `${target.name} was resurrected`, detail: `They are the ${ROLES[target.role]?.name}.` }
-              } else {
-                nightInfoMap[cannibal.id] = { kind: 'activeResult', headline: 'No resurrection', detail: 'Your target was not a Townsfolk.' }
-              }
-              newCannibalOnceUsed = true
+              const tType = ROLES[gs.players[tid]?.role]?.type
+              newSailorDrunkId = (tType === 'minion' || tType === 'demon') ? cannibal.id : tid
+              if (newSailorDrunkId !== cannibal.id && players[cannibal.id]) players[cannibal.id] = { ...players[cannibal.id], protected: true }
+              if (players[tid]) players[tid] = { ...players[tid], protected: true }
+              nightInfoMap[cannibal.id] = { kind: 'activeResult', headline: `You chose ${players[tid]?.name ?? '?'}.` }
+              break
             }
-            break
+            case 'monk': {
+              const tid = cc.t1!
+              if (players[tid]) players[tid] = { ...players[tid], protected: true }
+              nightInfoMap[cannibal.id] = { kind: 'activeResult', headline: `You chose ${players[tid]?.name ?? '?'}.` }
+              break
+            }
+            case 'exorcist': {
+              const tid = cc.t1!
+              if (tid !== gs.exorcistLastTargetId && tid === gs.impOwnerId) exorcistBlockedDemon = true
+              newExorcistLastTargetId = tid
+              nightInfoMap[cannibal.id] = { kind: 'activeResult', headline: `You chose ${players[tid]?.name ?? '?'}.` }
+              break
+            }
+            case 'innkeeper': {
+              if (cc.t2) {
+                const tid1 = cc.t1!, tid2 = cc.t2
+                newInnkeeperDrunkId = Math.random() < 0.5 ? tid1 : tid2
+                newInnkeeperProtectedIds = [tid1, tid2]
+                if (players[tid1]) players[tid1] = { ...players[tid1], protected: true }
+                if (players[tid2]) players[tid2] = { ...players[tid2], protected: true }
+                nightInfoMap[cannibal.id] = { kind: 'activeResult', headline: `You chose ${players[tid1]?.name ?? '?'} & ${players[tid2]?.name ?? '?'}.` }
+              }
+              break
+            }
+            case 'gambler': {
+              if (cc.t2) {
+                const targetId = cc.t1!, guessedRole = cc.t2 as RoleId
+                const actualRole = players[targetId]?.role
+                if (actualRole !== guessedRole) attemptKill(cannibal.id, true)
+                nightInfoMap[cannibal.id] = { kind: 'activeResult', headline: actualRole === guessedRole ? 'You survive.' : 'You die.' }
+              }
+              break
+            }
+            case 'chambermaid': {
+              if (cc.t2) {
+                const gs2cc = { ...gs, players, nightActors: gs.nightActors } as GameState
+                const info = computeChamberMaidInfo(gs2cc, players[cannibal.id], cc.t1!, cc.t2)
+                nightInfoMap[cannibal.id] = info.kind === 'count' ? { kind: 'count', label: '', count: info.count } : info
+              }
+              break
+            }
+            case 'courtier': {
+              if (!newCannibalOnceUsed) {
+                const roleId = cc.t1 as RoleId
+                newCourtierDrunkRole = roleId
+                newCourtierNightsLeft = 3
+                newCannibalOnceUsed = true
+                nightInfoMap[cannibal.id] = { kind: 'activeResult', headline: `You chose ${ROLES[roleId]?.name ?? '?'}.` }
+              }
+              break
+            }
+            case 'professor': {
+              if (!newCannibalOnceUsed) {
+                const tid = cc.t1!
+                const target = players[tid]
+                if (target && !target.alive && ROLES[target.role]?.type === 'townsfolk') {
+                  players[tid] = { ...players[tid], alive: true }
+                  killedLastNightIds = killedLastNightIds.filter(id => id !== tid)
+                }
+                nightInfoMap[cannibal.id] = { kind: 'activeResult', headline: `You chose ${target?.name ?? '?'}.` }
+                newCannibalOnceUsed = true
+              }
+              break
+            }
           }
         }
       }
