@@ -162,7 +162,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
   },
   professor: {
     id: 'professor', name: 'Professor', type: 'townsfolk', alignment: 'good',
-    ability: 'Once per game, at night*, choose a living non-Townsfolk: if they are the target character, they are resurrected.',
+    ability: 'Once per game, at night*, choose a dead player: if they are a Townsfolk, they are resurrected.',
     firstNight: false, otherNights: true, hasNightChoice: true,
   },
   minstrel: {

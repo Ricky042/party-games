@@ -218,6 +218,7 @@ The day screen uses a specific layout to match the Party Games Design v2.dc.html
 - **Scroll container**: `flex-1 min-h-0 overflow-y-auto` — nominations, votes, log
 - **Pinned bottom section** (outside scroll): "On the Block" banner + "End Day" button
 - **Moonchild banner**: shown to all players after Moonchild picks — displays target name and whether they were good
+- **Dead player disks**: always rendered at `opacity: 0.4` in `InteractiveCircle`, even when nominatable — greyed-out is a pure visual state, independent of `isSelectable`/`isSelectableDead`, so they stay dim but fully tappable
 
 Mobile scroll pattern: `h-dvh overflow-hidden flex flex-col` on root + `flex-1 min-h-0 overflow-y-auto` on scroll containers.  
 Scroll containers above HudBar need `paddingBottom: 'calc(52px + env(safe-area-inset-bottom))'`.
@@ -355,7 +356,7 @@ Inside `resolveAllNightChoices`, there is also a local `isEffDrunk(players[id])`
 
 **Courtier** — once per game, chooses a role; the player with that role is drunk for 3 nights. One-time ability consumed when used drunk (no effect applies).
 
-**Professor** — once per game, can resurrect a dead Townsfolk. One-time ability consumed when used drunk (no effect applies).
+**Professor** — once per game, at night, chooses a dead player: if they are a Townsfolk, they are resurrected. Target list is restricted to dead players (`NightScreen.tsx`'s `isProfessor` branch). One-time ability consumed when used drunk (no effect applies). Note: the flavor text in `roles.ts`/`shared.tsx` previously said "pick a living non-Townsfolk" — that was always wrong; the game logic was already correct, only the displayed ability text was fixed (2026-07-02).
 
 **Minstrel** — when a Minion is executed: all other players are drunk until dusk (`minstrelDrunkActive`).
 
@@ -369,7 +370,7 @@ Inside `resolveAllNightChoices`, there is also a local `isEffDrunk(players[id])`
 
 **Moonchild** — when they die (day or night): choose a player publicly. That choice is broadcast to all players via banner and night log. At the NEXT NIGHT, if Moonchild was sober when they died AND the target was good (at time of choice): target dies. Goon's alignment is captured at time of choice. Two-phase: `resolveMoonchildRevenge()` stores `moonchildChosenTargetId` + `moonchildChosenTargetWasGood`; `resolveAllNightChoices` section 4e resolves using Moonchild's night drunk state.
 
-**Goon** — when targeted at night by any player: Goon turns that player's alignment good for the night (`goonDrunkedId`) AND flips Goon's own alignment (`goonIsEvil`). Goon's My Role card turns red/evil when alignment is flipped. Assassin kills Goon AND flips alignment (no goon-drunk block for Assassin).
+**Goon** — when targeted at night by any player: Goon turns that player's alignment good for the night (`goonDrunkedId`) AND flips Goon's own alignment (`goonIsEvil`). Goon's My Role card turns red/evil when alignment is flipped. Assassin kills Goon AND flips alignment (no goon-drunk block for Assassin). Dawn info is deliberately minimal: the Goon is never told *who* targeted them, and if the targeting doesn't actually change their alignment (e.g. already good, targeted by a good player) they see and log nothing at all — `gameLogic.ts` compares `goonIsEvil` before/after and only writes a nightInfoMap entry ("You are now evil/good.") when it flips.
 
 **Lunatic** — thinks they are the Demon; acts like the Demon but choices have no effect.
 

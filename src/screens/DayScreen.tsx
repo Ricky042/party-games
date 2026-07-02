@@ -51,7 +51,7 @@ function InteractiveCircle({ gameState, seatOrder, myPlayerId, selectedTarget, c
           const isActiveNominated = activeNomination?.nominatedId === id
           const isActiveNominator = activeNomination?.nominatorId === id
 
-          const opacity = isDead && !isSelectableDead ? 0.4 : 1
+          const opacity = isDead ? 0.4 : 1
 
           return (
             <g

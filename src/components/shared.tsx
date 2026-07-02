@@ -405,7 +405,7 @@ const BMR_SHORT_ABILITIES: Record<string, string> = {
   gambler:        'Each night, pick a player and guess their role — if wrong, you die',
   cannibal:       'Gain the last executed player\'s ability. If they were evil, you are poisoned until a good player is executed',
   courtier:       'Once per game, pick a role — that character is drunk for 3 nights and days',
-  professor:      'Once per game at night, pick a living non-Townsfolk — if they match, they are resurrected',
+  professor:      'Once per game at night, pick a dead player — if they are a Townsfolk, they are resurrected',
   minstrel:       'When a Minion is executed, all other players are drunk until dusk tomorrow',
   teaLady:        'If both your alive neighbours are good, neither of them can die',
   pacifist:       'Occasionally, the Storyteller may let an executed good player survive',

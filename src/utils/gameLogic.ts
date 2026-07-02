@@ -393,11 +393,14 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
           newGoonDrunkedId = seatId
           const targeter = gs.players[seatId]
           if (targeter) {
+            const prevGoonIsEvil = gs.goonIsEvil ?? false
             newGoonIsEvil = ROLES[targeter.role]?.alignment === 'evil'
-            nightInfoMap[goon.id] = {
-              kind: 'activeResult',
-              headline: `You are now ${newGoonIsEvil ? 'evil' : 'good'}.`,
-              detail: `${targeter.name} targeted you.`,
+            // Goon never learns who targeted them, and learns nothing at all if their alignment didn't change
+            if (newGoonIsEvil !== prevGoonIsEvil) {
+              nightInfoMap[goon.id] = {
+                kind: 'activeResult',
+                headline: `You are now ${newGoonIsEvil ? 'evil' : 'good'}.`,
+              }
             }
           }
           break
