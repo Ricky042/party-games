@@ -191,10 +191,12 @@ export function getPlayersForChoice(gs: GameState, myPlayerId: string): Player[]
   const isGambler = myPlayer.role === 'gambler' ||
     (myPlayer.role === 'cannibal' && gs.cannibalRoleId === 'gambler')
   const isFortuneTeller = myPlayer.displayRole === 'fortuneTeller'
+  const isInnkeeper = myPlayer.role === 'innkeeper' ||
+    (myPlayer.role === 'cannibal' && gs.cannibalRoleId === 'innkeeper')
   const isGodfather = myPlayer.role === 'godfather'
   const isAssassin = myPlayer.role === 'assassin'
   const isAttacker = isImp || isGodfather || isAssassin
-  const allPlayersForChoice = Object.values(gs.players).filter(p => (p.alive || isAttacker) && (isImp || isGambler || isFortuneTeller || p.id !== myPlayerId))
+  const allPlayersForChoice = Object.values(gs.players).filter(p => (p.alive || isAttacker) && (isImp || isGambler || isFortuneTeller || isInnkeeper || p.id !== myPlayerId))
   const isProfessor = myPlayer.role === 'professor' || myPlayer.displayRole === 'professor' ||
     (myPlayer.role === 'cannibal' && gs.cannibalRoleId === 'professor')
   const pool = isProfessor ? Object.values(gs.players).filter(p => !p.alive) : allPlayersForChoice
@@ -652,15 +654,20 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
 
     // 2c. BMR other-night townsfolk (Innkeeper, Exorcist) — before Monk and demon kills
     if (gs.script === 'badMoonRising') {
-      // Innkeeper: protect 2 players, drunk one randomly
+      // Innkeeper: protect 2 players, drunk one randomly. Can choose themselves — but if that
+      // coin flip makes the Innkeeper the drunk one, their own ability has malfunctioned, so
+      // NEITHER chosen player is protected that night.
       const innkeeper = Object.values(gs.players).find(p => p.role === 'innkeeper' && p.alive)
       if (innkeeper && choices[innkeeper.id]?.t1 && choices[innkeeper.id]?.t2 && !isEffDrunk(players[innkeeper.id])) {
         const tid1 = choices[innkeeper.id].t1!
         const tid2 = choices[innkeeper.id].t2!
-        newInnkeeperProtectedIds = [tid1, tid2]
-        newInnkeeperDrunkId = Math.random() < 0.5 ? tid1 : tid2
-        if (players[tid1]) players[tid1] = { ...players[tid1], protected: true }
-        if (players[tid2]) players[tid2] = { ...players[tid2], protected: true }
+        const drunkPick = Math.random() < 0.5 ? tid1 : tid2
+        newInnkeeperDrunkId = drunkPick
+        if (drunkPick !== innkeeper.id) {
+          newInnkeeperProtectedIds = [tid1, tid2]
+          if (players[tid1]) players[tid1] = { ...players[tid1], protected: true }
+          if (players[tid2]) players[tid2] = { ...players[tid2], protected: true }
+        }
       }
 
       // Exorcist: if demon chosen, block their kill this night
@@ -998,10 +1005,13 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
             case 'innkeeper': {
               if (cc.t2) {
                 const tid1 = cc.t1!, tid2 = cc.t2
-                newInnkeeperDrunkId = Math.random() < 0.5 ? tid1 : tid2
-                newInnkeeperProtectedIds = [tid1, tid2]
-                if (players[tid1]) players[tid1] = { ...players[tid1], protected: true }
-                if (players[tid2]) players[tid2] = { ...players[tid2], protected: true }
+                const drunkPick = Math.random() < 0.5 ? tid1 : tid2
+                newInnkeeperDrunkId = drunkPick
+                if (drunkPick !== cannibal.id) {
+                  newInnkeeperProtectedIds = [tid1, tid2]
+                  if (players[tid1]) players[tid1] = { ...players[tid1], protected: true }
+                  if (players[tid2]) players[tid2] = { ...players[tid2], protected: true }
+                }
                 nightInfoMap[cannibal.id] = { kind: 'activeResult', headline: `You chose ${players[tid1]?.name ?? '?'} & ${players[tid2]?.name ?? '?'}.` }
               }
               break

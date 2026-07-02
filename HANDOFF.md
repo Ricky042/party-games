@@ -352,7 +352,7 @@ Inside `resolveAllNightChoices`, there is also a local `isEffDrunk(players[id])`
 
 **Exorcist** — chooses a Demon each night; that Demon does not wake or act. Can't pick the same player two nights in a row — enforced in the picker UI itself (`getPlayersForChoice`), not just as a silent no-op.
 
-**Innkeeper** — chooses two players each night to protect; one of the two randomly becomes drunk (`innkeeperDrunkId`). The Innkeeper is never told which one — their night info always says "One of them is drunk until dusk."
+**Innkeeper** — chooses two players each night to protect (can choose themselves — `getPlayersForChoice()` includes self for Innkeeper); one of the two randomly becomes drunk (`innkeeperDrunkId`). If that random pick lands on the Innkeeper themselves, their own ability has malfunctioned: **neither** chosen player is protected that night (`innkeeperProtectedIds` stays empty), though `innkeeperDrunkId` is still set to the Innkeeper so `isDrunk()` correctly treats them as drunk. The Innkeeper is never told which of the two ends up drunk — their night info always says "One of them is drunk until dusk."
 
 **Gambler** — must pick a player + role every night. If correct: survives. If wrong: dies (Storyteller kill). No pick = death. Can pick themselves. If drunk: picks but never dies regardless.
 
