@@ -170,6 +170,107 @@ export function buildNightActors(gs: GameState, isFirstNight: boolean): string[]
   return actors
 }
 
+// Valid target pool for a player's night choice. Single source of truth for both the live picker
+// UI (NightScreen.tsx sorts this by seating before rendering) and the random-fallback fill-in
+// below — both must agree on what's a legal pick.
+export function getPlayersForChoice(gs: GameState, myPlayerId: string): Player[] {
+  const myPlayer = gs.players[myPlayerId]
+  if (!myPlayer) return []
+  const isImp = myPlayer.role === 'imp' || gs.impOwnerId === myPlayerId
+  const isGambler = myPlayer.role === 'gambler' ||
+    (myPlayer.role === 'cannibal' && gs.cannibalRoleId === 'gambler')
+  const isFortuneTeller = myPlayer.displayRole === 'fortuneTeller'
+  const isGodfather = myPlayer.role === 'godfather'
+  const isAssassin = myPlayer.role === 'assassin'
+  const isAttacker = isImp || isGodfather || isAssassin
+  const allPlayersForChoice = Object.values(gs.players).filter(p => (p.alive || isAttacker) && (isImp || isGambler || isFortuneTeller || p.id !== myPlayerId))
+  const isProfessor = myPlayer.role === 'professor' || myPlayer.displayRole === 'professor' ||
+    (myPlayer.role === 'cannibal' && gs.cannibalRoleId === 'professor')
+  const pool = isProfessor ? Object.values(gs.players).filter(p => !p.alive) : allPlayersForChoice
+  // Exorcist can't pick the same player two nights in a row
+  const isExorcist = myPlayer.role === 'exorcist' ||
+    (myPlayer.role === 'cannibal' && gs.cannibalRoleId === 'exorcist')
+  return (isExorcist && gs.exorcistLastTargetId) ? pool.filter(p => p.id !== gs.exorcistLastTargetId) : pool
+}
+
+// Once-per-game, discretionary abilities: the player decides IF and WHEN to ever use them, so
+// declining is always valid and they must never be force-filled with a random choice. Every
+// other night action is mandatory. Checked against the GAINED ability for a Cannibal, since
+// their own `role` is always 'cannibal'.
+export function isOptionalOncePerGameAbility(gs: GameState, myPlayer: Player): boolean {
+  const effectiveRoleId = myPlayer.role === 'cannibal' ? gs.cannibalRoleId : myPlayer.role
+  return effectiveRoleId === 'courtier' || effectiveRoleId === 'professor' || effectiveRoleId === 'assassin'
+}
+
+// Generates a fully random valid choice for a player who ran out of time without submitting one.
+function buildRandomChoice(
+  gs: GameState,
+  myPlayerId: string,
+  info: NightInfoPayload
+): { t1: string; t2?: string; t3?: string } | null {
+  const pool = getPlayersForChoice(gs, myPlayerId).map(p => p.id)
+  const pickRandom = (excl: string[]): string | null => {
+    const avail = pool.filter(id => !excl.includes(id))
+    if (avail.length === 0) return null
+    return avail[Math.floor(Math.random() * avail.length)]
+  }
+
+  switch (info.kind) {
+    case 'chooseTarget': {
+      const t1 = pickRandom([])
+      return t1 ? { t1 } : null
+    }
+    case 'chooseTwoTargets': {
+      const t1 = pickRandom([])
+      if (!t1) return null
+      const t2 = pickRandom([t1])
+      if (!t2) return null
+      return { t1, t2 }
+    }
+    case 'chooseThreeTargets': {
+      const t1 = pickRandom([])
+      if (!t1) return null
+      const t2 = pickRandom([t1])
+      if (!t2) return null
+      const t3 = pickRandom([t1, t2])
+      if (!t3) return null
+      return { t1, t2, t3 }
+    }
+    case 'chooseRole': {
+      const roles = info.roles ?? []
+      if (roles.length === 0) return null
+      return { t1: roles[Math.floor(Math.random() * roles.length)].id }
+    }
+    case 'chooseTargetAndRole': {
+      const roles = info.roles ?? []
+      const t1 = pickRandom([])
+      if (!t1 || roles.length === 0) return null
+      return { t1, t2: roles[Math.floor(Math.random() * roles.length)].id }
+    }
+    default:
+      return null
+  }
+}
+
+// Fills in a random choice for any night actor who ran out of time without submitting one.
+// Runs host-side, as part of resolution itself — NOT client-side — so it can't race a Firebase
+// round-trip the way per-client self-submission did (that approach was removed: the host almost
+// always resolved before another client's own timeout write had propagated back to it, so their
+// action silently never happened). Once-per-game discretionary abilities are left alone.
+function fillMissingChoices(gs: GameState): Record<string, { t1: string | null; t2: string | null; t3?: string | null }> {
+  const choices: Record<string, { t1: string | null; t2: string | null; t3?: string | null }> = { ...(gs.nightChoices ?? {}) }
+  for (const actorId of gs.nightActors ?? []) {
+    if (choices[actorId]?.t1) continue
+    const player = gs.players[actorId]
+    const info = gs.nightInfoMap?.[actorId]
+    if (!player || !info) continue
+    if (isOptionalOncePerGameAbility(gs, player)) continue
+    const built = buildRandomChoice(gs, actorId, info)
+    if (built) choices[actorId] = { t1: built.t1, t2: built.t2 ?? null, t3: built.t3 ?? null }
+  }
+  return choices
+}
+
 // ── NIGHT RESOLUTION ──────────────────────────────────────────────────────────
 
 export function startNight(gs: GameState): Partial<GameState> {
@@ -349,7 +450,7 @@ export function resolveNightAction(
 // Other:    Poisoner → Monk → Imp (+ Scarlet Woman + Ravenkeeper if killed) → Empath → FT → Undertaker → Butler → Spy
 // Note: Ravenkeeper wakes interactively after Imp kills them, before Empath is shown at dawn.
 export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
-  const choices = gs.nightChoices ?? {}
+  const choices = fillMissingChoices(gs)
   const isFirstNight = gs.phase === 'firstNight'
   let players: Record<string, Player> = {}
   for (const [id, p] of Object.entries(gs.players)) players[id] = { ...p }
@@ -1515,7 +1616,8 @@ export function endDay(gs: GameState): Partial<GameState> {
         executedTodayRole = 'zombuul'
         newZombuulFakeDead = true
         // Skip win check — Zombuul is still the active demon
-        const gsForNight = { ...gs, players, executedTodayId, executedTodayRole, impOwnerId, zombuulFakeDead: true } as GameState
+        const gsForNight = { ...gs, players, executedTodayId, executedTodayRole, impOwnerId, zombuulFakeDead: true,
+                              cannibalRoleId: newCannibalRoleId, cannibalPoisoned: newCannibalPoisoned, cannibalOnceUsed: newCannibalOnceUsed } as GameState
         const nightUpdates = startNight(gsForNight)
         // executedTodayId placed after ...nightUpdates so startNight's null doesn't overwrite it
         return { scarletWomanActivatedId, impOwnerId, zombuulFakeDead: true, ...nightUpdates, executedTodayId, executedTodayRole, nominations: {},
@@ -1654,7 +1756,8 @@ export function endDay(gs: GameState): Partial<GameState> {
         const mm2 = !(gs.mastermindActive ?? false) &&
           Object.values(players).find(p => p.role === 'mastermind' && p.alive && !isDrunk(p, gs))
         if (mm2) {
-          const gsForNight = { ...gs, players, executedTodayId, executedTodayRole, impOwnerId, zombuulFakeDead: false, mastermindActive: true } as GameState
+          const gsForNight = { ...gs, players, executedTodayId, executedTodayRole, impOwnerId, zombuulFakeDead: false, mastermindActive: true,
+                                cannibalRoleId: newCannibalRoleId, cannibalPoisoned: newCannibalPoisoned, cannibalOnceUsed: newCannibalOnceUsed } as GameState
           const nightUpdates = startNight(gsForNight)
           return { ...sharedFields, mastermindActive: true, minstrelDrunkActive: newMinstrelDrunkActive,
                    ...nightUpdates, executedTodayId, executedTodayRole }
@@ -1677,7 +1780,8 @@ export function endDay(gs: GameState): Partial<GameState> {
   if (gs.script === 'badMoonRising' && demonWasReallyExecuted && !(gs.mastermindActive ?? false)) {
     const mm = Object.values(players).find(p => p.role === 'mastermind' && p.alive && !isDrunk(p, gs))
     if (mm) {
-      const gsForNight = { ...gs, players, executedTodayId, executedTodayRole, impOwnerId, zombuulFakeDead: newZombuulFakeDead, mastermindActive: true } as GameState
+      const gsForNight = { ...gs, players, executedTodayId, executedTodayRole, impOwnerId, zombuulFakeDead: newZombuulFakeDead, mastermindActive: true,
+                            cannibalRoleId: newCannibalRoleId, cannibalPoisoned: newCannibalPoisoned, cannibalOnceUsed: newCannibalOnceUsed } as GameState
       const nightUpdates = startNight(gsForNight)
       return { scarletWomanActivatedId, impOwnerId, mastermindActive: true, zombuulFakeDead: newZombuulFakeDead,
                ...nightUpdates, executedTodayId, executedTodayRole, nominations: {},
@@ -1712,7 +1816,8 @@ export function endDay(gs: GameState): Partial<GameState> {
              cannibalPoisoned: newCannibalPoisoned, cannibalOnceUsed: newCannibalOnceUsed }
   }
 
-  const nightUpdates = startNight({ ...gs, players, executedTodayId, executedTodayRole, impOwnerId, zombuulFakeDead: newZombuulFakeDead } as GameState)
+  const nightUpdates = startNight({ ...gs, players, executedTodayId, executedTodayRole, impOwnerId, zombuulFakeDead: newZombuulFakeDead,
+                                    cannibalRoleId: newCannibalRoleId, cannibalPoisoned: newCannibalPoisoned, cannibalOnceUsed: newCannibalOnceUsed } as GameState)
   // executedTodayId placed after ...nightUpdates so startNight's null doesn't overwrite it —
   // resolveAllNightChoices needs it to check whether the Zombuul can kill tonight
   return { scarletWomanActivatedId, impOwnerId, zombuulFakeDead: newZombuulFakeDead, mastermindActive: false,

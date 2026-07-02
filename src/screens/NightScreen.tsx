@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { NightAction } from '../components/NightAction'
-import { endNight, resolveAllNightChoices, resolveMoonchildRevenge, resolveRavenKeeper } from '../utils/gameLogic'
-import { GameState, NightInfoPayload, Player } from '../types/game'
+import { endNight, getPlayersForChoice, resolveAllNightChoices, resolveMoonchildRevenge, resolveRavenKeeper } from '../utils/gameLogic'
+import { GameState, Player } from '../types/game'
 import { SignalTopBar, HudBar } from '../components/shared'
 
 type GameHook = ReturnType<typeof useGame>
@@ -14,90 +14,6 @@ function sortBySeat(players: Player[], seatOrder: string[]): Player[] {
   return [...players].sort((a, b) => seatOrder.indexOf(a.id) - seatOrder.indexOf(b.id))
 }
 
-// Valid target pool for a player's night choice — mirrors the logic used to render the picker,
-// re-derivable from fresh gameState so it can also be used inside the timer's timeout handler.
-function getPlayersForChoice(gs: GameState, myPlayerId: string) {
-  const myPlayer = gs.players[myPlayerId]
-  if (!myPlayer) return []
-  const isImp = myPlayer.role === 'imp' || gs.impOwnerId === myPlayerId
-  const isGambler = myPlayer.role === 'gambler' ||
-    (myPlayer.role === 'cannibal' && gs.cannibalRoleId === 'gambler')
-  const isFortuneTeller = myPlayer.displayRole === 'fortuneTeller'
-  const isGodfather = myPlayer.role === 'godfather'
-  const isAssassin = myPlayer.role === 'assassin'
-  const isAttacker = isImp || isGodfather || isAssassin
-  const allPlayersForChoice = Object.values(gs.players).filter(p => (p.alive || isAttacker) && (isImp || isGambler || isFortuneTeller || p.id !== myPlayerId))
-  const isProfessor = myPlayer.role === 'professor' || myPlayer.displayRole === 'professor' ||
-    (myPlayer.role === 'cannibal' && gs.cannibalRoleId === 'professor')
-  const pool = isProfessor ? Object.values(gs.players).filter(p => !p.alive) : allPlayersForChoice
-  // Exorcist can't pick the same player two nights in a row
-  const isExorcist = myPlayer.role === 'exorcist' ||
-    (myPlayer.role === 'cannibal' && gs.cannibalRoleId === 'exorcist')
-  const filtered = (isExorcist && gs.exorcistLastTargetId) ? pool.filter(p => p.id !== gs.exorcistLastTargetId) : pool
-  return sortBySeat(filtered, gs.seatOrder ?? [])
-}
-
-// Once-per-game, discretionary abilities: the player decides IF and WHEN to ever use them, so
-// declining is always valid — they must NOT be auto-filled at timeout. Every other night action
-// is mandatory (the real-world convention: you can always burn your ability harmlessly on a dead
-// player or, where allowed, yourself — so being forced to act randomly is never actually unsafe).
-// Checked against the GAINED ability for a Cannibal, since their own `role` is always 'cannibal'.
-function isOptionalOncePerGameAbility(gs: GameState, myPlayer: Player): boolean {
-  const effectiveRoleId = myPlayer.role === 'cannibal' ? gs.cannibalRoleId : myPlayer.role
-  return effectiveRoleId === 'courtier' || effectiveRoleId === 'professor' || effectiveRoleId === 'assassin'
-}
-
-// Builds a fully random submission when the timer hits 0 without a manual Submit — whatever the
-// player had clicked but not yet submitted is discarded entirely; only pressing Submit counts.
-function buildTimeoutSubmission(
-  gs: GameState,
-  myPlayerId: string,
-  info: NightInfoPayload
-): { t1: string; t2?: string; t3?: string } | null {
-  const pool = getPlayersForChoice(gs, myPlayerId).map(p => p.id)
-  const pickRandom = (excl: string[]): string | null => {
-    const avail = pool.filter(id => !excl.includes(id))
-    if (avail.length === 0) return null
-    return avail[Math.floor(Math.random() * avail.length)]
-  }
-
-  switch (info.kind) {
-    case 'chooseTarget': {
-      const t1 = pickRandom([])
-      return t1 ? { t1 } : null
-    }
-    case 'chooseTwoTargets': {
-      const t1 = pickRandom([])
-      if (!t1) return null
-      const t2 = pickRandom([t1])
-      if (!t2) return null
-      return { t1, t2 }
-    }
-    case 'chooseThreeTargets': {
-      const t1 = pickRandom([])
-      if (!t1) return null
-      const t2 = pickRandom([t1])
-      if (!t2) return null
-      const t3 = pickRandom([t1, t2])
-      if (!t3) return null
-      return { t1, t2, t3 }
-    }
-    case 'chooseRole': {
-      const roles = info.roles ?? []
-      if (roles.length === 0) return null
-      return { t1: roles[Math.floor(Math.random() * roles.length)].id }
-    }
-    case 'chooseTargetAndRole': {
-      const roles = info.roles ?? []
-      const t1 = pickRandom([])
-      if (!t1 || roles.length === 0) return null
-      return { t1, t2: roles[Math.floor(Math.random() * roles.length)].id }
-    }
-    default:
-      return null
-  }
-}
-
 export function NightScreen({ game }: { game: GameHook }) {
   const { gameState, myPlayer, myPlayerId, amHost, updateGame, leaveGame, closeRoom } = game
 
@@ -106,7 +22,6 @@ export function NightScreen({ game }: { game: GameHook }) {
   const [dawnTimeLeft, setDawnTimeLeft] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const resolvedRef  = useRef(false)
-  const selfSubmitRef = useRef(false)
   const dawnFiredRef = useRef(false)
   const gameStateRef = useRef(gameState)
   const amHostRef    = useRef(amHost)
@@ -125,40 +40,23 @@ export function NightScreen({ game }: { game: GameHook }) {
   const hasMyChoice      = myPlayerId ? nightActors.includes(myPlayerId)   : false
   const hasSubmitted     = myPlayerId ? myPlayerId in nightChoices         : false
 
-  // Night timer countdown — host auto-resolves when timer hits 0;
-  // every player auto-submits their own in-progress pick (random-filled if incomplete) at the same moment.
+  // Night timer countdown — host auto-resolves when timer hits 0. Random fallback for anyone who
+  // didn't submit in time is generated inside resolveAllNightChoices itself (host-side), not by
+  // each client self-submitting — that used to race a Firebase round-trip and almost always lost,
+  // silently dropping the auto-fill for anyone but the host.
   useEffect(() => {
     if (!nightTimerEndsAt || nightResolved) { setTimeLeft(null); return }
     resolvedRef.current = false
-    selfSubmitRef.current = false
 
     const tick = () => {
       const left = Math.max(0, Math.ceil((nightTimerEndsAt - Date.now()) / 1000))
       setTimeLeft(left)
-      if (left === 0) {
-        let gs = gameStateRef.current
-        // Self-submit first (and patch it into the local snapshot) so that if this client is also
-        // the host, the host's own resolution below immediately sees the auto-filled choice instead
-        // of racing a Firebase round-trip.
-        if (!selfSubmitRef.current && gs && !gs.nightResolved &&
-            (gs.nightActors ?? []).includes(myPlayerId) && !(myPlayerId in (gs.nightChoices ?? {}))) {
-          const info = gs.nightInfoMap?.[myPlayerId]
-          const myP = gs.players[myPlayerId]
-          const shouldAutoSubmit = !!myP && !!info && !isOptionalOncePerGameAbility(gs, myP)
-          const built = shouldAutoSubmit ? buildTimeoutSubmission(gs, myPlayerId, info!) : null
-          if (built) {
-            selfSubmitRef.current = true
-            const mySubmission = { t1: built.t1, t2: built.t2 ?? null, t3: built.t3 ?? null }
-            gs = { ...gs, nightChoices: { ...gs.nightChoices, [myPlayerId]: mySubmission } }
-            updateGame({ nightChoices: { [myPlayerId]: mySubmission } } as unknown as Partial<GameState>)
-              .catch(() => { selfSubmitRef.current = false })
-          }
-        }
-        if (amHostRef.current && !resolvedRef.current && gs && !gs.nightResolved) {
-          resolvedRef.current = true
-          const updates = resolveAllNightChoices(gs)
-          updateGame(updates as Partial<GameState>).catch(() => { resolvedRef.current = false })
-        }
+      if (left === 0 && amHostRef.current && !resolvedRef.current) {
+        const gs = gameStateRef.current
+        if (!gs || gs.nightResolved) return
+        resolvedRef.current = true
+        const updates = resolveAllNightChoices(gs)
+        updateGame(updates as Partial<GameState>).catch(() => { resolvedRef.current = false })
       }
     }
     tick()
@@ -217,7 +115,7 @@ export function NightScreen({ game }: { game: GameHook }) {
   const killedPlayers = (gameState.killedLastNightIds ?? [])
     .map(id => gameState.players[id]).filter(Boolean)
 
-  const playersForChoice = getPlayersForChoice(gameState, myPlayerId)
+  const playersForChoice = sortBySeat(getPlayersForChoice(gameState, myPlayerId), gameState.seatOrder ?? [])
   // Roles list for chooseRole (Courtier) and chooseTargetAndRole (Gambler)
   const infoRoles = (myInfo?.kind === 'chooseRole' || myInfo?.kind === 'chooseTargetAndRole') ? myInfo.roles : undefined
 
@@ -305,11 +203,13 @@ export function NightScreen({ game }: { game: GameHook }) {
             <NightAction role={myPlayer.displayRole} info={myEvilInfo} players={[]} />
           )}
 
-          {myFinalInfo && myFinalInfo.kind !== 'chooseTarget' && myFinalInfo.kind !== 'chooseTwoTargets' && (
+          {myFinalInfo && myFinalInfo.kind !== 'chooseTarget' && myFinalInfo.kind !== 'chooseTwoTargets' &&
+            myFinalInfo.kind !== 'chooseThreeTargets' && myFinalInfo.kind !== 'chooseRole' && myFinalInfo.kind !== 'chooseTargetAndRole' && (
             <NightAction role={myPlayer.displayRole} info={myFinalInfo} players={[]} showHeader={!myEvilInfo} />
           )}
 
-          {(myFinalInfo?.kind === 'chooseTarget' || myFinalInfo?.kind === 'chooseTwoTargets' || myFinalInfo?.kind === 'chooseRole' || myFinalInfo?.kind === 'chooseTargetAndRole') && (
+          {(myFinalInfo?.kind === 'chooseTarget' || myFinalInfo?.kind === 'chooseTwoTargets' ||
+            myFinalInfo?.kind === 'chooseThreeTargets' || myFinalInfo?.kind === 'chooseRole' || myFinalInfo?.kind === 'chooseTargetAndRole') && (
             <div className="w-full rounded-[14px] p-4 text-center" style={{ background: 'rgba(14,16,40,.5)', border: '1px solid rgba(100,110,200,.2)' }}>
               <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>⏰ You did not submit an action in time.</p>
             </div>
