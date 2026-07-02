@@ -503,6 +503,7 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
   let newInnkeeperProtectedIds: string[] = []
   let newInnkeeperDrunkId: string | null = null
   let exorcistBlockedDemon = false
+  let blockingExorcistId: string | null = null
   let newCourtierUsed = gs.courtierUsed ?? false
   let newCourtierDrunkRole: RoleId | null = gs.courtierDrunkRole ?? null
   let newCourtierNightsLeft = gs.courtierNightsLeft ?? 0
@@ -676,7 +677,7 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
         const tid = choices[exorcist.id].t1!
         if (tid !== gs.exorcistLastTargetId) {
           newExorcistLastTargetId = tid
-          if (tid === gs.impOwnerId) exorcistBlockedDemon = true
+          if (tid === gs.impOwnerId) { exorcistBlockedDemon = true; blockingExorcistId = exorcist.id }
         }
       }
     }
@@ -911,7 +912,9 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
         }
       }
 
-      // Gambler: t1 = target player, t2 = guessed role ID — must pick every night; if wrong (or no pick), dies
+      // Gambler: t1 = target player, t2 = guessed role ID — must pick every night; if wrong (or no pick), dies.
+      // Never reveal whether the guess was right or the Gambler was simply drunk — only whether
+      // they lived or died, so a drunk Gambler can never be distinguished from a correct one.
       const gambler = Object.values(gs.players).find(p => p.role === 'gambler' && p.alive)
       if (gambler) {
         const gamblerDrunk = isEffDrunk(players[gambler.id])
@@ -919,23 +922,12 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
           const targetId    = choices[gambler.id].t1!
           const guessedRole = choices[gambler.id].t2! as RoleId
           const actualRole  = players[targetId]?.role
-          if (gamblerDrunk) {
-            // Drunk Gambler: picks but never dies regardless of correctness
-          } else if (actualRole !== guessedRole) {
-            attemptKill(gambler.id, true)
-          }
-          // Firebase rejects explicit `undefined` values — omit `detail` entirely instead of
-          // setting it to undefined when the Gambler is drunk (this froze the game at night
-          // forever any time a drunk Gambler acted, since the resolve write always failed).
-          nightInfoMap[gambler.id] = gamblerDrunk
-            ? { kind: 'activeResult', headline: 'Your ability malfunctioned — no consequence.' }
-            : { kind: 'activeResult',
-                headline: actualRole === guessedRole ? 'Correct! You survive.' : 'Wrong — you die.',
-                detail: `${players[targetId]?.name ?? '?'} is the ${ROLES[actualRole]?.name ?? '?'}.` }
+          const died = !gamblerDrunk && actualRole !== guessedRole && attemptKill(gambler.id, true)
+          nightInfoMap[gambler.id] = { kind: 'activeResult', headline: died ? 'You do not wake up.' : 'You wake up, alive.' }
         } else if (!gamblerDrunk) {
           // Gambler must act every night — failure to pick is treated as a wrong guess
           attemptKill(gambler.id, true)
-          nightInfoMap[gambler.id] = { kind: 'activeResult', headline: 'You did not choose — you die.', detail: 'The Gambler must act each night.' }
+          nightInfoMap[gambler.id] = { kind: 'activeResult', headline: 'You do not wake up.' }
         }
       }
 
@@ -997,7 +989,7 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
             }
             case 'exorcist': {
               const tid = cc.t1!
-              if (tid !== gs.exorcistLastTargetId && tid === gs.impOwnerId) exorcistBlockedDemon = true
+              if (tid !== gs.exorcistLastTargetId && tid === gs.impOwnerId) { exorcistBlockedDemon = true; blockingExorcistId = cannibal.id }
               newExorcistLastTargetId = tid
               nightInfoMap[cannibal.id] = { kind: 'activeResult', headline: `You chose ${players[tid]?.name ?? '?'}.` }
               break
@@ -1167,6 +1159,15 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
       continue
     }
 
+    // The Demon only learns they were blocked at dawn — not during the night — and is told
+    // who the Exorcist is (a rules deviation from the base game, deliberately requested: the
+    // Exorcist stays silent on whether they hit, the Demon gets the direct callout instead).
+    if (exorcistBlockedDemon && pid === gs.impOwnerId) {
+      const exorcistName = blockingExorcistId ? (players[blockingExorcistId]?.name ?? '?') : '?'
+      nightInfoMap[pid] = { kind: 'activeResult', headline: 'You were blocked by the Exorcist!', detail: `The Exorcist is ${exorcistName}.` }
+      continue
+    }
+
     switch (effectiveRole) {
       case 'poisoner':
         nightInfoMap[pid] = { kind: 'activeResult', headline: `You poisoned ${t1Name}` }
@@ -1273,9 +1274,10 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
         break
       }
       case 'exorcist': {
-        nightInfoMap[pid] = exorcistBlockedDemon
-          ? { kind: 'activeResult', headline: 'The Demon was exorcised!', detail: 'They cannot act tonight.' }
-          : { kind: 'activeResult', headline: `${t1Name} was exorcised`, detail: 'They were not the Demon — or the same player as last night.' }
+        // The Exorcist is never told whether they picked the Demon — same "echo your own
+        // choice, no mechanism reveal" treatment as Sailor/Innkeeper. They have to infer
+        // success from the day's body count, not a direct confirmation.
+        nightInfoMap[pid] = { kind: 'activeResult', headline: `You chose ${t1Name}.` }
         break
       }
       case 'courtier': {

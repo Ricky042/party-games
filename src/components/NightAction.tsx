@@ -1,6 +1,15 @@
 import { useState } from 'react'
 import { NightInfoPayload, Player, RoleId } from '../types/game'
 import { PLAYER_COLORS } from './shared'
+import { ROLES } from '../data/roles'
+
+function RoleTitle({ role }: { role: RoleId }) {
+  return (
+    <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 13, letterSpacing: 1, color: '#c9a84c', textAlign: 'center' }}>
+      {ROLES[role].name}
+    </p>
+  )
+}
 
 interface Props {
   role: RoleId
@@ -68,6 +77,7 @@ export function NightAction({ role, info, players, roles, timeLeft, submitted, o
         </div>
       ) : (
         <NightInfoDisplay
+          role={role}
           info={info}
           players={players}
           roles={roles}
@@ -143,6 +153,7 @@ export function NightAction({ role, info, players, roles, timeLeft, submitted, o
 // ── Info display ──────────────────────────────────────────────────────────────
 
 interface DisplayProps {
+  role: RoleId
   info: NightInfoPayload
   players: Player[]
   roles?: { id: RoleId; name: string }[]
@@ -156,7 +167,7 @@ interface DisplayProps {
   onSelectRole: (id: string) => void
 }
 
-function NightInfoDisplay({ info, players, roles, selected1, selected2, selected3, selectedRole, onSelectOne, onSelectForTwo, onSelectForThree, onSelectRole }: DisplayProps) {
+function NightInfoDisplay({ role, info, players, roles, selected1, selected2, selected3, selectedRole, onSelectOne, onSelectForTwo, onSelectForThree, onSelectRole }: DisplayProps) {
   switch (info.kind) {
     case 'evilReveal': {
       const minionEntries = info.minionEntries ?? []
@@ -344,6 +355,7 @@ function NightInfoDisplay({ info, players, roles, selected1, selected2, selected
     case 'chooseTarget': {
       return (
         <div className="w-full flex flex-col gap-2">
+          <RoleTitle role={role} />
           <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>{info.prompt}</p>
           <div className="flex flex-wrap gap-[5px]">
             {players.map(p => {
@@ -378,6 +390,7 @@ function NightInfoDisplay({ info, players, roles, selected1, selected2, selected
         : `${players.find(p => p.id === selected1)?.name} & ${players.find(p => p.id === selected2)?.name}`
       return (
         <div className="w-full flex flex-col gap-2">
+          <RoleTitle role={role} />
           <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>{info.prompt}</p>
           <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.7)', marginBottom: 2 }}>{hint}</p>
           <div className="flex flex-wrap gap-[5px]">
@@ -419,6 +432,7 @@ function NightInfoDisplay({ info, players, roles, selected1, selected2, selected
         : sel.map(id => players.find(p => p.id === id)?.name).join(', ')
       return (
         <div className="w-full flex flex-col gap-2">
+          <RoleTitle role={role} />
           <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>{info.prompt}</p>
           <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.7)', marginBottom: 2 }}>{hint}</p>
           <div className="flex flex-wrap gap-[5px]">
@@ -458,6 +472,7 @@ function NightInfoDisplay({ info, players, roles, selected1, selected2, selected
       const roleList = roles ?? []
       return (
         <div className="w-full flex flex-col gap-2">
+          <RoleTitle role={role} />
           <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>{info.prompt}</p>
           <div className="flex flex-wrap gap-[5px]">
             {roleList.map(r => {
@@ -489,6 +504,7 @@ function NightInfoDisplay({ info, players, roles, selected1, selected2, selected
       const roleList = roles ?? []
       return (
         <div className="w-full flex flex-col gap-3">
+          <RoleTitle role={role} />
           <div className="flex flex-col gap-2">
             <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>{info.prompt}</p>
             <div className="flex flex-wrap gap-[5px]">
