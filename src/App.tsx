@@ -11,11 +11,13 @@ import { FakeArtistDrawScreen }     from './screens/FakeArtistDrawScreen'
 import { FakeArtistRevealScreen }   from './screens/FakeArtistRevealScreen'
 import { SkullLobbyScreen }         from './screens/SkullLobbyScreen'
 import { SkullGameScreen }          from './screens/SkullGameScreen'
+import { WhatOnEarthLobbyScreen }   from './screens/WhatOnEarthLobbyScreen'
+import { WhatOnEarthPlayScreen }    from './screens/WhatOnEarthPlayScreen'
 import { SoloSwitcher }             from './components/SoloSwitcher'
 
 export default function App() {
   const game = useGame()
-  const { gameState, faGameState, skullGameState, loading, error, roomClosed, setRoomClosed, isSoloMode } = game
+  const { gameState, faGameState, skullGameState, woeGameState, loading, error, roomClosed, setRoomClosed, isSoloMode } = game
 
   const soloOffset = isSoloMode && gameState ? { paddingTop: 'calc(44px + env(safe-area-inset-top))' } : {}
 
@@ -42,6 +44,14 @@ export default function App() {
       return <SkullLobbyScreen game={game} />
     }
     return <SkullGameScreen game={game} />
+  }
+
+  // ── What On Earth Are You Talking About? routing ────────────────────────────
+  if (woeGameState) {
+    if (woeGameState.phase === 'lobby') {
+      return <WhatOnEarthLobbyScreen game={game} />
+    }
+    return <WhatOnEarthPlayScreen game={game} />
   }
 
   // ── Fake Artist game routing ─────────────────────────────────────────────────

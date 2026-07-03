@@ -8,8 +8,10 @@ import { db } from '../firebase'
 import { GameState, NightInfoPayload, NightLogEntry, Nomination, Player } from '../types/game'
 import { FAGameState } from '../types/fakeArtist'
 import { SkullGameState, SkullPlayer } from '../types/skull'
+import { WOEGameState } from '../types/whatOnEarth'
 import { buildFAPlayer } from '../utils/faGameLogic'
 import { buildSkullPlayer, buildInitialSkullState } from '../utils/skullLogic'
+import { buildWOEPlayer, buildInitialWOEState } from '../utils/woeGameLogic'
 import { generateRoomCode, generatePlayerId, getStoredPlayerId, storeRoom, getStoredRoom, clearRoom, validateName } from '../utils/roomCode'
 
 const SOLO_NAMES = ['Alice', 'Bob', 'Charlie', 'Diana', 'Eve', 'Frank', 'Grace', 'Hank', 'Iris', 'Jack', 'Kate', 'Liam', 'Mia', 'Noah', 'Olivia']
@@ -127,6 +129,24 @@ function normalizeSkullGame(data: unknown): SkullGameState {
   }
 }
 
+function normalizeWOEGame(data: unknown): WOEGameState {
+  const gs = data as WOEGameState
+  return {
+    ...gs,
+    players:   gs.players   ?? {},
+    seatOrder: Array.isArray(gs.seatOrder) ? gs.seatOrder : Object.values(gs.seatOrder ?? {}),
+    deck:      Array.isArray(gs.deck)      ? gs.deck      : Object.values(gs.deck      ?? {}),
+    alienIds:  Array.isArray(gs.alienIds)  ? gs.alienIds  : (gs.alienIds ? Object.values(gs.alienIds) : null),
+    tiebreakerIds: Array.isArray(gs.tiebreakerIds) ? gs.tiebreakerIds : Object.values(gs.tiebreakerIds ?? {}),
+    winnerIds: Array.isArray(gs.winnerIds) ? gs.winnerIds : Object.values(gs.winnerIds ?? {}),
+    alienGuessCounts: gs.alienGuessCounts ?? {},
+    currentConcept: gs.currentConcept ?? null,
+    turnTimerEndsAt: gs.turnTimerEndsAt ?? null,
+    triggeredAtTurnIndex: gs.triggeredAtTurnIndex ?? null,
+    winReason: gs.winReason ?? null,
+  }
+}
+
 function gamesRef(roomCode: string) {
   return ref(db, `games/${roomCode}`)
 }
@@ -157,6 +177,7 @@ export function useGame() {
   const [gameState, setGameState]         = useState<GameState | null>(null)
   const [faGameState, setFAGameState]     = useState<FAGameState | null>(null)
   const [skullGameState, setSkullGameState] = useState<SkullGameState | null>(null)
+  const [woeGameState, setWOEGameState]   = useState<WOEGameState | null>(null)
   const [roomCode, setRoomCode]       = useState<string>(getStoredRoom)
   // Fixed connection-owner ID (the real Firebase client identity for this tab)
   const [connectionOwnerId]       = useState<string>(getStoredPlayerId)
@@ -189,14 +210,22 @@ export function useGame() {
           setFAGameState(normalizeFAGame(raw))
           setGameState(null)
           setSkullGameState(null)
+          setWOEGameState(null)
         } else if (raw?.gameType === 'skull') {
           setSkullGameState(normalizeSkullGame(raw))
           setGameState(null)
           setFAGameState(null)
+          setWOEGameState(null)
+        } else if (raw?.gameType === 'whatOnEarth') {
+          setWOEGameState(normalizeWOEGame(raw))
+          setGameState(null)
+          setFAGameState(null)
+          setSkullGameState(null)
         } else {
           setGameState(normalize(raw))
           setFAGameState(null)
           setSkullGameState(null)
+          setWOEGameState(null)
         }
       } else {
         setGameState(prev => {
@@ -208,6 +237,10 @@ export function useGame() {
           return null
         })
         setSkullGameState(prev => {
+          if (prev !== null) setRoomClosed(true)
+          return null
+        })
+        setWOEGameState(prev => {
           if (prev !== null) setRoomClosed(true)
           return null
         })
@@ -383,6 +416,17 @@ export function useGame() {
     return code
   }, [connectionOwnerId])
 
+  // ── Create What On Earth Are You Talking About? game ──────────────────────────
+  const createWOEGame = useCallback(async (hostName: string): Promise<string> => {
+    const code = generateRoomCode()
+    const initialState = buildInitialWOEState(code, connectionOwnerId, hostName)
+    cleanupStaleRooms()
+    await set(gamesRef(code), initialState)
+    storeRoom(code)
+    setRoomCode(code)
+    return code
+  }, [connectionOwnerId])
+
   // ── Switch active solo player ─────────────────────────────────────────────────
   const switchSoloPlayer = useCallback((id: string) => {
     sessionStorage.setItem('botc_solo_active', id)
@@ -399,9 +443,10 @@ export function useGame() {
         setLoading(false)
         return false
       }
-      const state = snap.val() as (GameState & { gameType?: string }) | FAGameState | SkullGameState
+      const state = snap.val() as (GameState & { gameType?: string }) | FAGameState | SkullGameState | WOEGameState
       const isFARoom    = state.gameType === 'fakeArtist'
       const isSkullRoom = state.gameType === 'skull'
+      const isWOERoom   = state.gameType === 'whatOnEarth'
 
       if (state.phase !== 'lobby') {
         if (state.players?.[connectionOwnerId]) {
@@ -438,6 +483,12 @@ export function useGame() {
         await update(gamesRef(code), {
           [`players/${connectionOwnerId}`]: skullPlayer,
           seatOrder: [...((state as SkullGameState).seatOrder ?? []), connectionOwnerId],
+        })
+      } else if (isWOERoom) {
+        const woePlayer = buildWOEPlayer(connectionOwnerId, playerName, false, existingCount)
+        await update(gamesRef(code), {
+          [`players/${connectionOwnerId}`]: woePlayer,
+          seatOrder: [...((state as WOEGameState).seatOrder ?? []), connectionOwnerId],
         })
       } else {
         const player: Player = {
@@ -478,10 +529,10 @@ export function useGame() {
 
     if (!roomCode) { clearRoom(); setRoomCode(''); return }
 
-    const activeState = gameState ?? faGameState ?? skullGameState
+    const activeState = gameState ?? faGameState ?? skullGameState ?? woeGameState
     const isLobby = activeState?.phase === 'lobby'
 
-    if (!faGameState && !skullGameState) {
+    if (!faGameState && !skullGameState && !woeGameState) {
       // BotC disconnect cleanup
       fbOnDisconnect(ref(db, `games/${roomCode}/players/${myPlayerId}`)).cancel()
       fbOnDisconnect(ref(db, `games/${roomCode}/players/${myPlayerId}/connected`)).cancel()
@@ -501,11 +552,11 @@ export function useGame() {
           }
           if (activeState.players[myPlayerId]?.isHost) {
             updates[`players/${remaining[0]}/isHost`] = true
-            if (faGameState) updates['hostId'] = remaining[0]
+            if (faGameState || woeGameState) updates['hostId'] = remaining[0]
           }
           await update(gamesRef(roomCode), updates)
         }
-      } else if (!faGameState && !skullGameState) {
+      } else if (!faGameState && !skullGameState && !woeGameState) {
         await set(ref(db, `games/${roomCode}/players/${myPlayerId}/connected`), false)
       } else {
         await remove(gamesRef(roomCode))
@@ -517,7 +568,8 @@ export function useGame() {
     setGameState(null)
     setFAGameState(null)
     setSkullGameState(null)
-  }, [roomCode, myPlayerId, gameState, faGameState, skullGameState, isSoloMode])
+    setWOEGameState(null)
+  }, [roomCode, myPlayerId, gameState, faGameState, skullGameState, woeGameState, isSoloMode])
 
   // ── Generic room update (used by FA screens) ──────────────────────────────────
   const updateRoom = useCallback(async (updates: Record<string, unknown>) => {
@@ -559,16 +611,19 @@ export function useGame() {
   const faAmHost        = faMyPlayer?.isHost ?? false
   const skullMyPlayer   = skullGameState?.players?.[myPlayerId] ?? null
   const skullAmHost     = skullMyPlayer?.isHost ?? false
+  const woeMyPlayer     = woeGameState?.players?.[myPlayerId] ?? null
+  const woeAmHost       = woeMyPlayer?.isHost ?? false
 
   return {
     gameState, myPlayerId, myPlayer, amHost, roomCode,
     loading, error, roomClosed,
     isSoloMode, soloPlayerIds, activeSoloPlayerId,
     setError, setRoomClosed,
-    createGame, createSoloGame, createFAGame, createSkullGame, joinGame, leaveGame, closeRoom,
+    createGame, createSoloGame, createFAGame, createSkullGame, createWOEGame, joinGame, leaveGame, closeRoom,
     setGame, updateGame, updateRoom, switchSoloPlayer,
     faGameState, faMyPlayer, faAmHost,
     skullGameState, skullMyPlayer, skullAmHost,
+    woeGameState, woeMyPlayer, woeAmHost,
   }
 }
 

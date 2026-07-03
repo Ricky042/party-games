@@ -6,7 +6,7 @@ import { IssuesPanel } from '../components/IssuesPanel'
 import { PokerScreen } from './PokerScreen'
 
 type GameHook = ReturnType<typeof useGame>
-type GameType = 'botc' | 'fakeArtist' | 'skull'
+type GameType = 'botc' | 'fakeArtist' | 'skull' | 'whatOnEarth'
 
 function GenreBadge({ label, color }: { label: string; color: string }) {
   return (
@@ -140,6 +140,44 @@ function SkullCard({ onClick }: { onClick: () => void }) {
   )
 }
 
+function WhatOnEarthCard({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      className="relative w-full overflow-hidden active:scale-[.98] transition-transform touch-manipulation"
+      style={{ height: 148, borderRadius: 22, boxShadow: '0 14px 34px rgba(0,0,0,.5)' }}
+      onClick={onClick}
+    >
+      <div className="absolute inset-0" style={{
+        background: 'linear-gradient(145deg, #0a1f14 0%, #0d2c1a 50%, #08150f 100%)',
+      }} />
+      <div className="absolute inset-0" style={{
+        background: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(34,197,94,.3), transparent 65%)',
+      }} />
+      <GenreBadge label="Party" color="#7ee0a8" />
+      <div className="absolute inset-0 flex items-end justify-between p-5">
+        <div className="text-left">
+          <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 18, color: '#d8f5e2', letterSpacing: 0.5, lineHeight: 1.3 }}>
+            What On Earth Are<br />You Talking About?
+          </p>
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.8)', marginTop: 4 }}>
+            4–8+ players · Aliens &amp; translators
+          </p>
+        </div>
+        <div
+          className="flex-shrink-0 flex items-center justify-center"
+          style={{
+            width: 46, height: 46, borderRadius: '50%',
+            background: 'linear-gradient(145deg, #7ee0a8, #3fae6f)',
+            boxShadow: '0 0 18px rgba(126,224,168,.5)',
+          }}
+        >
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="#08140f"><polygon points="2,1 13,7 2,13" /></svg>
+        </div>
+      </div>
+    </button>
+  )
+}
+
 function DSInput({
   value, onChange, placeholder, maxLength, autoFocus, onKeyDown, mono,
 }: {
@@ -183,6 +221,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
     try {
       if (gameType === 'fakeArtist') await game.createFAGame(clean)
       else if (gameType === 'skull') await game.createSkullGame(clean)
+      else if (gameType === 'whatOnEarth') await game.createWOEGame(clean)
       else await game.createGame(clean)
     } catch (e) {
       setLocalErr((e as Error).message)
@@ -230,7 +269,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
             <>
               <div className="text-center">
                 <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 20, color: '#f0dca0', letterSpacing: 2 }}>
-                  {gameType === 'fakeArtist' ? 'Fake Artist' : gameType === 'skull' ? 'Skull' : 'Blood on the Clocktower'}
+                  {gameType === 'fakeArtist' ? 'Fake Artist' : gameType === 'skull' ? 'Skull' : gameType === 'whatOnEarth' ? 'What On Earth' : 'Blood on the Clocktower'}
                 </p>
                 <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', marginTop: 4, textTransform: 'uppercase' }}>
                   Create a Room
@@ -365,9 +404,10 @@ export function HomeScreen({ game }: { game: GameHook }) {
 
       {/* Game cards */}
       <div className="flex-1 flex flex-col gap-[13px] px-[18px] py-2 overflow-y-auto z-10">
-        <BOTCCard   onClick={() => { setGameType('botc'); setView('create'); setLocalErr('') }} />
-        <FACard     onClick={() => { setGameType('fakeArtist'); setView('create'); setLocalErr('') }} />
-        <SkullCard  onClick={() => { setGameType('skull'); setView('create'); setLocalErr('') }} />
+        <BOTCCard        onClick={() => { setGameType('botc'); setView('create'); setLocalErr('') }} />
+        <FACard          onClick={() => { setGameType('fakeArtist'); setView('create'); setLocalErr('') }} />
+        <WhatOnEarthCard onClick={() => { setGameType('whatOnEarth'); setView('create'); setLocalErr('') }} />
+        <SkullCard       onClick={() => { setGameType('skull'); setView('create'); setLocalErr('') }} />
       </div>
 
       {/* CTA bar */}

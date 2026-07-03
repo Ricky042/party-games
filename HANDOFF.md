@@ -2,11 +2,13 @@
 
 ## Project Overview
 
-A mobile-first PWA called **Party Games** that automates two social deduction games:
+A mobile-first PWA called **Party Games** that automates several social/party games:
 
 1. **Blood on the Clocktower – Trouble Brewing** (5–15 players, all 18 roles fully automated)
-2. **Blood on the Clocktower – Bad Moon Rising** (all 24 roles fully automated)
+2. **Blood on the Clocktower – Bad Moon Rising** (all 25 roles fully automated)
 3. **A Fake Artist Goes to New York** (4–10 players, drawing game with an imposter)
+4. **Skull** (2–6 players, bluffing/bidding coaster game)
+5. **What On Earth Are You Talking About?** (4–8+ players, Aliens guess concepts Humans translate using letter-constrained clues)
 
 Every player joins on their own phone. The game orchestrates night order, role abilities, information delivery, nominations, and voting — no physical Storyteller needed. Hosted on Vercel; state syncs via Firebase Realtime Database.
 
@@ -85,18 +87,22 @@ a:\BloodOnTheClocktower\
     │
     ├── types/
     │   ├── game.ts               # GameState, Player, RoleId, NightInfoPayload, etc.
-    │   └── fakeArtist.ts         # FAGameState, FAPlayer, FAStroke, FAPhase
+    │   ├── fakeArtist.ts         # FAGameState, FAPlayer, FAStroke, FAPhase
+    │   ├── skull.ts              # SkullGameState, SkullPlayer, CoasterType
+    │   └── whatOnEarth.ts        # WOEGameState, WOEPlayer, WOEEarthCard
     │
     ├── data/
     │   ├── roles.ts              # All TB + BMR role definitions (ROLES map, MINIONS, TOWNSFOLK arrays)
     │   ├── setup.ts              # Player count → role composition table (both scripts)
     │   ├── nightOrder.ts         # Night order arrays (first night / other nights, per script)
-    │   └── fakeArtistWords.ts    # FA_CATEGORIES word bank
+    │   ├── fakeArtistWords.ts    # FA_CATEGORIES word bank
+    │   └── whatOnEarthWords.ts   # WOE_CONCEPTS flat pool (2 drawn per Earth Card)
     │
     ├── firebase.ts               # Firebase app init + db export
     │
     ├── hooks/
-    │   └── useGame.ts            # Master hook: Firebase subscriptions + all game actions
+    │   └── useGame.ts            # Master hook: Firebase subscriptions + all game actions,
+    │                              #   for every game type (gameType discriminator on games/{roomCode})
     │
     ├── utils/
     │   ├── gameLogic.ts          # BotC: initializeGame, startNight, resolveAllNightChoices,
@@ -108,6 +114,9 @@ a:\BloodOnTheClocktower\
     │   ├── roleAssignment.ts     # Assigns roles to players; handles Drunk display role
     │   ├── faGameLogic.ts        # Fake Artist: startFAGame, startFADrawing, submitFAStroke,
     │   │                         #              submitFAGuess, skipToFAVoting, submitFAVote
+    │   ├── skullLogic.ts         # Skull: buildSkullPlayer, startRound, nextActivePlayer, etc.
+    │   ├── woeGameLogic.ts       # What On Earth: startWOEGame, markWOEGuess, skipWOEConcept,
+    │   │                         #                resolveWOETurn, returnToWOELobby
     │   └── roomCode.ts           # Room code generation, name validation (validateName rejects
     │                              #   empty/invalid/duplicate names and a name matching the room code)
     │
@@ -122,7 +131,7 @@ a:\BloodOnTheClocktower\
     │   └── SoloSwitcher.tsx      # Fixed top bar in solo mode to switch active player POV
     │
     └── screens/
-        ├── HomeScreen.tsx        # Hub: game cards (BotC TB/BMR / FA), Join Game, Solo mode
+        ├── HomeScreen.tsx        # Hub: game cards (BotC TB/BMR / FA / Skull / What On Earth), Join, Solo
         ├── LobbyScreen.tsx       # Room code, seating diagram, drag-to-reorder, Start Game
         ├── RoleRevealScreen.tsx  # Flip-card role reveal; "I know my role" gate
         ├── NightScreen.tsx       # Night phase: timer circle, evil reveal, choices, dawn results
@@ -130,7 +139,11 @@ a:\BloodOnTheClocktower\
         ├── WinScreen.tsx         # Game over: winner declaration, full role reveal
         ├── FakeArtistLobbyScreen.tsx  # FA lobby: room code, player list, word picker
         ├── FakeArtistDrawScreen.tsx   # FA word reveal + drawing canvas (SVG)
-        └── FakeArtistRevealScreen.tsx # FA reveal / voting / ended phases
+        ├── FakeArtistRevealScreen.tsx # FA reveal / voting / ended phases
+        ├── SkullLobbyScreen.tsx       # Skull lobby: room code, player list, Start Game
+        ├── SkullGameScreen.tsx        # Skull: placing/bidding/flipping/roundEnd/ended phases
+        ├── WhatOnEarthLobbyScreen.tsx # WOE lobby: room code, target-score slider, Start Game
+        └── WhatOnEarthPlayScreen.tsx  # WOE: Alien/Human views, turn timer, scoring, tiebreaker
 ```
 
 ---
@@ -475,6 +488,75 @@ submitFAVote() → votes accumulate
 
 ---
 
+## What On Earth Are You Talking About? Flow
+
+Digitizes the party edition of the physical game (rules PDF supplied by the user; see
+`src/data/whatOnEarthWords.ts` and `src/utils/woeGameLogic.ts`). Each turn, 2 players are
+**Aliens** (guessers); everyone else is a **Human** (translator) who sees a secret concept and
+describes it to the Aliens without saying its key words — the app doesn't enforce the actual
+verbal constraint (translator-card letters are a private, client-side-only flavor widget, not
+synced state), it just handles secret-info visibility, the turn timer, rotation, and scoring.
+
+```
+WOE lobby → host sets targetScore (10-30, default 20), clicks Start Game
+startWOEGame() → phase: 'playing'
+  → shuffled concept deck built, startOffset randomized (so turn 0 isn't always seat 0/1)
+  → turnIndex: 0, alienIds = the first sliding-window pair, currentConcept drawn (side 'A')
+  → turnTimerEndsAt = now + 150s
+
+Humans see currentConcept (side A or B); Aliens see nothing but the timer + live tallies.
+Any Human taps "{Alien} got it!" → markWOEGuess() → increments that Alien's tally, advances
+  the concept (flip to side B, or draw a brand new card once both sides are used)
+Any Human can also tap "Skip" → skipWOEConcept() → advances the concept, no score change
+
+Timer hits 0 → host client calls resolveWOETurn():
+  1. Each Alien's score += their own tally this turn
+  2. Boost: floor(totalGuessed / 3) added to every Human's score
+  3. Shutout: if exactly 2 Aliens and one guessed 3+ while the other guessed 0, +1 bonus
+  4. If nobody has reached targetScore yet → set up the next turn in the rotation
+  5. If someone just reached targetScore → mark triggeredAtTurnIndex, but keep playing until
+     the current "round" (one full lap of the sliding window — everyone gets equal Alien turns)
+     finishes, THEN check the leaderboard
+  6. If there's a unique leader when the round finishes → phase: 'ended'
+  7. If 2+ players are tied for the lead → isTiebreaker: true, tiebreakerIds = the tied
+     players (ALL of them become Aliens simultaneously for one more turn — not just a pair);
+     repeats, narrowing the tied set, until a unique winner emerges
+```
+
+### Design decisions specific to this game
+
+- **Turn rotation is a sliding window of 2 seats over the full seat circle, advancing by 1
+  seat per turn.** `aliensForTurn(gs, turnIndex)` returns `seatOrder[(startOffset+turnIndex)%n]`
+  and the next seat over. Over exactly `n` consecutive turns (one "round"), every seat is
+  covered by the window exactly twice — once entering, once leaving — which is what the
+  physical rules mean by "each player completes two turns per round as an Alien." This is why
+  the target-score trigger doesn't end the game immediately: it waits for `nextTurnIndex % n
+  === 0` so the round completes and turn-count fairness is preserved, exactly matching the
+  physical rule "finish the current round, ensuring each player has played as an Alien the
+  same number of turns."
+- **The physical board's actual loop length isn't printed anywhere in the rules** (it's on a
+  fold-out box lid), so `targetScore` (default 20, host-adjustable 10–30 in the lobby) stands
+  in for "returns to the starting space." This is mathematically equivalent to the physical
+  loop for tie-breaking/ranking purposes — the winner is decided by score compared at the
+  moment the round finishes, not by who technically crosses the line first.
+- **Translator Cards are a private, client-side-only flavor widget** (`TranslatorCard` in
+  `WhatOnEarthPlayScreen.tsx`) — random 4–6 letter sequences (with `_` wildcards) regenerated
+  on tap, never written to Firebase. The physical game's letter constraint is honor-system and
+  personal to whichever Human is currently speaking; there was no gameplay reason to sync or
+  enforce it, so it's kept purely local to avoid adding state complexity for zero functional
+  benefit.
+- **Any Human can mark a guess or skip — this isn't host-gated**, matching Fake Artist's
+  collaborative-drawing precedent. A pair of humans double-tapping the same guess in the same
+  instant could theoretically double-count (last-write-wins on the Firebase path), but this is
+  a casual party game and the risk is accepted rather than engineered around.
+- **Tiebreaker turns can have more than 2 "Aliens."** `alienIds` is typed as `string[]`, not a
+  fixed pair, specifically because the physical rule says "any tied players become Aliens" —
+  which could be 3 or more players if there's a multi-way tie. Shutout bonuses are skipped
+  whenever `alienIds.length !== 2` since that bonus is only defined for the standard 2-Alien
+  case.
+
+---
+
 ## Known Issues / Incomplete Logic
 
 All of the mechanics previously tracked here (Mayor win, Saint execution, Soldier immunity, Butler vote enforcement, Virgin nomination trigger, FA reveal button, BMR Exorcist feedback, BMR Pacifist feedback) have been verified fixed in the current code — see "Verified Fixed (previously tracked here)" below. Only genuine gaps remain:
@@ -495,7 +577,7 @@ All of the mechanics previously tracked here (Mayor win, Saint execution, Soldie
 - **Butler vote enforcement** — `castVote()` (`gameLogic.ts:1341`) returns `null` (vote rejected) if Butler votes yes before their chosen master.
 - **Virgin nomination trigger** — `addNomination()` (`gameLogic.ts:1306`) executes the nominator when a Townsfolk nominates the Virgin, gated by `virginNominated` so it can't refire.
 - **FA reveal flow** — `submitFAVote()` (`faGameLogic.ts:112`) auto-transitions to `phase: 'ended'` once all players have voted; `endFAVoting()` exists as the manual host fallback and is what `FakeArtistRevealScreen.tsx` calls (not `skipToFAVoting()`).
-- **BMR Exorcist feedback** — `gameLogic.ts:1046` sets a distinct night-info message ("The Demon was exorcised!" vs "were not the Demon") shown to the Exorcist at dawn.
+- **BMR Exorcist feedback** — superseded by design decision #34: the Exorcist no longer gets a direct confirmation (always sees a generic "You chose X" echo); the Demon is told at dawn if they were blocked, and by whom.
 - **BMR Pacifist feedback** — Pacifist saves route through the same `survivedExecutionPending`/`survivedExecutionId` banner used by Fool/Tea Lady/Sailor (`DayScreen.tsx:235`), so the village sees the executed player survived.
 
 ---
@@ -532,6 +614,18 @@ game.updateRoom(updates: Record<string, unknown>): Promise<void>
 // Fake Artist player state
 game.faMyPlayer: FAPlayer | null
 game.faAmHost: boolean
+
+// Skull actions/state
+game.createSkullGame(name: string): Promise<void>
+game.skullGameState: SkullGameState | null
+game.skullMyPlayer: SkullPlayer | null
+game.skullAmHost: boolean
+
+// What On Earth actions/state
+game.createWOEGame(name: string): Promise<void>
+game.woeGameState: WOEGameState | null
+game.woeMyPlayer: WOEPlayer | null
+game.woeAmHost: boolean
 
 // Error handling
 game.setError(msg: string | null): void
