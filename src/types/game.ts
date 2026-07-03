@@ -112,6 +112,8 @@ export interface GameState {
   // BMR Townsfolk state
   grandmotherGrandchildId: string | null  // who Grandmother watches over
   foolUsed: boolean                       // first-death protection already consumed
+  pacifistUsed: boolean                   // Pacifist's one save for the game already spent
+  pacifistMissedAttempts: number          // eligible executions that didn't trigger — raises next chance
   sailorDrunkId: string | null           // Sailor or their target is drunk this cycle
   exorcistLastTargetId: string | null    // Exorcist can't pick same player twice
   innkeeperProtectedIds: string[]        // two players Innkeeper is guarding this night

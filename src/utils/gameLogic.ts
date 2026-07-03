@@ -17,6 +17,12 @@ const SHABALOTH_MAX_REGURGITATIONS = 1
 const SHABALOTH_REGURGITATION_CHANCE = 0.2
 const SHABALOTH_MINION_BONUS_CHANCE = 0.35
 
+// Pacifist saves at most once per game. The chance escalates with each eligible execution
+// that doesn't trigger it, so a real game is very unlikely to go without a single save —
+// without literally guaranteeing one on a short game with few good-player executions.
+const PACIFIST_BASE_CHANCE = 0.3
+const PACIFIST_CHANCE_INCREMENT = 0.2
+
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr]
   for (let i = a.length - 1; i > 0; i--) {
@@ -108,6 +114,8 @@ export function initializeGame(
     moonchildChosenTargetWasGood: null,
     grandmotherGrandchildId: null,
     foolUsed: false,
+    pacifistUsed: false,
+    pacifistMissedAttempts: 0,
     sailorDrunkId: null,
     exorcistLastTargetId: null,
     innkeeperProtectedIds: [],
@@ -1638,6 +1646,8 @@ export function endDay(gs: GameState): Partial<GameState> {
   let survivedExecutionId: string | null = null
   let survivedExecutionPending = false
   let pacifistSaved = false
+  let newPacifistUsed = gs.pacifistUsed ?? false
+  let newPacifistMissedAttempts = gs.pacifistMissedAttempts ?? 0
   let newCannibalRoleId = gs.cannibalRoleId ?? null
   let newMinstrelDrunkActive = false
 
@@ -1687,7 +1697,7 @@ export function endDay(gs: GameState): Partial<GameState> {
         const nightUpdates = startNight(gsForNight)
         // executedTodayId placed after ...nightUpdates so startNight's null doesn't overwrite it
         return { scarletWomanActivatedId, impOwnerId, zombuulFakeDead: true, ...nightUpdates, executedTodayId, executedTodayRole, nominations: {},
-                 foolUsed: newFoolUsed, cannibalRoleId: newCannibalRoleId, cannibalPoisoned: newCannibalPoisoned, cannibalOnceUsed: newCannibalOnceUsed }
+                 foolUsed: newFoolUsed, pacifistUsed: newPacifistUsed, pacifistMissedAttempts: newPacifistMissedAttempts, cannibalRoleId: newCannibalRoleId, cannibalPoisoned: newCannibalPoisoned, cannibalOnceUsed: newCannibalOnceUsed }
       }
 
       // Devil's Advocate protection (BMR only; skip if DA is goon-drunk)
@@ -1698,7 +1708,7 @@ export function endDay(gs: GameState): Partial<GameState> {
         return { players, executedTodayId: null, executedTodayRole: null,
                  scarletWomanActivatedId, impOwnerId, zombuulFakeDead: newZombuulFakeDead, mastermindActive: false,
                  nominations: {}, cannibalRoleId: newCannibalRoleId, cannibalPoisoned: newCannibalPoisoned,
-                 cannibalOnceUsed: newCannibalOnceUsed, foolUsed: newFoolUsed,
+                 cannibalOnceUsed: newCannibalOnceUsed, foolUsed: newFoolUsed, pacifistUsed: newPacifistUsed, pacifistMissedAttempts: newPacifistMissedAttempts,
                  survivedExecutionId: blockNom.nominatedId,
                  survivedExecutionPending: true }
       }
@@ -1708,7 +1718,7 @@ export function endDay(gs: GameState): Partial<GameState> {
         return { players, executedTodayId: null, executedTodayRole: null,
                  scarletWomanActivatedId, impOwnerId, zombuulFakeDead: newZombuulFakeDead, mastermindActive: false,
                  nominations: {}, cannibalRoleId: newCannibalRoleId, cannibalPoisoned: newCannibalPoisoned,
-                 cannibalOnceUsed: newCannibalOnceUsed, foolUsed: newFoolUsed,
+                 cannibalOnceUsed: newCannibalOnceUsed, foolUsed: newFoolUsed, pacifistUsed: newPacifistUsed, pacifistMissedAttempts: newPacifistMissedAttempts,
                  survivedExecutionId: blockNom.nominatedId, survivedExecutionPending: true }
       }
 
@@ -1729,7 +1739,7 @@ export function endDay(gs: GameState): Partial<GameState> {
               return { players, executedTodayId: null, executedTodayRole: null,
                        scarletWomanActivatedId, impOwnerId, zombuulFakeDead: newZombuulFakeDead, mastermindActive: false,
                        nominations: {}, cannibalRoleId: newCannibalRoleId, cannibalPoisoned: newCannibalPoisoned,
-                       cannibalOnceUsed: newCannibalOnceUsed, foolUsed: newFoolUsed,
+                       cannibalOnceUsed: newCannibalOnceUsed, foolUsed: newFoolUsed, pacifistUsed: newPacifistUsed, pacifistMissedAttempts: newPacifistMissedAttempts,
                        survivedExecutionId: blockNom.nominatedId, survivedExecutionPending: true }
             }
           }
@@ -1764,18 +1774,26 @@ export function endDay(gs: GameState): Partial<GameState> {
         executedTodayRole = null
       }
 
-      // Pacifist: 25% chance to save executed good players (BMR only); also Cannibal-as-Pacifist
-      if (!foolSaved && gs.script === 'badMoonRising' && ROLES[executedRole]?.alignment === 'good') {
+      // Pacifist: escalating chance to save an executed good player (BMR only), capped at one
+      // successful save per game; also Cannibal-as-Pacifist. Each eligible execution that
+      // doesn't trigger raises the chance for the next one — not a mathematical guarantee, but
+      // makes at least one save near-certain over a full game instead of a flat coin-flip that
+      // could whiff every single time.
+      if (!foolSaved && !newPacifistUsed && gs.script === 'badMoonRising' && ROLES[executedRole]?.alignment === 'good') {
         const pacifist = Object.values(players).find(p =>
           (p.role === 'pacifist' || (p.role === 'cannibal' && gs.cannibalRoleId === 'pacifist')) &&
           p.alive && !isDrunk(p, gs))
-        if (pacifist && Math.random() < 0.25) {
+        const pacifistChance = Math.min(1, PACIFIST_BASE_CHANCE + PACIFIST_CHANCE_INCREMENT * newPacifistMissedAttempts)
+        if (pacifist && Math.random() < pacifistChance) {
           players[blockNom.nominatedId] = { ...players[blockNom.nominatedId], alive: true }
           pacifistSaved = true
+          newPacifistUsed = true
           survivedExecutionId = blockNom.nominatedId
           survivedExecutionPending = true
           executedTodayId = null
           executedTodayRole = null
+        } else if (pacifist) {
+          newPacifistMissedAttempts++
         }
       }
 
@@ -1817,7 +1835,7 @@ export function endDay(gs: GameState): Partial<GameState> {
         executedTodayRole = 'zombuul'
         newZombuulFakeDead = false
         const sharedFields = { players, executedTodayId, executedTodayRole, scarletWomanActivatedId, impOwnerId,
-                               zombuulFakeDead: false, nominations: {}, foolUsed: newFoolUsed,
+                               zombuulFakeDead: false, nominations: {}, foolUsed: newFoolUsed, pacifistUsed: newPacifistUsed, pacifistMissedAttempts: newPacifistMissedAttempts,
                                cannibalRoleId: newCannibalRoleId, cannibalPoisoned: newCannibalPoisoned, cannibalOnceUsed: newCannibalOnceUsed }
         const mm2 = !(gs.mastermindActive ?? false) &&
           Object.values(players).find(p => p.role === 'mastermind' && p.alive && !isDrunk(p, gs))
@@ -1852,7 +1870,7 @@ export function endDay(gs: GameState): Partial<GameState> {
       return { scarletWomanActivatedId, impOwnerId, mastermindActive: true, zombuulFakeDead: newZombuulFakeDead,
                ...nightUpdates, executedTodayId, executedTodayRole, nominations: {},
                cannibalRoleId: newCannibalRoleId, minstrelDrunkActive: newMinstrelDrunkActive,
-               foolUsed: newFoolUsed, cannibalPoisoned: newCannibalPoisoned, cannibalOnceUsed: newCannibalOnceUsed }
+               foolUsed: newFoolUsed, pacifistUsed: newPacifistUsed, pacifistMissedAttempts: newPacifistMissedAttempts, cannibalPoisoned: newCannibalPoisoned, cannibalOnceUsed: newCannibalOnceUsed }
     }
   }
 
@@ -1861,13 +1879,13 @@ export function endDay(gs: GameState): Partial<GameState> {
   // or voided, so it must not suppress a good win here.
   const win = checkWinConditions({ ...gs, players, impOwnerId, zombuulFakeDead: newZombuulFakeDead, mastermindActive: false } as GameState)
   if (win) return { players, executedTodayId, executedTodayRole, scarletWomanActivatedId, impOwnerId, zombuulFakeDead: newZombuulFakeDead, mastermindActive: false, winner: win.winner, winReason: win.reason, phase: 'ended',
-                    foolUsed: newFoolUsed, cannibalRoleId: newCannibalRoleId, cannibalPoisoned: newCannibalPoisoned, cannibalOnceUsed: newCannibalOnceUsed }
+                    foolUsed: newFoolUsed, pacifistUsed: newPacifistUsed, pacifistMissedAttempts: newPacifistMissedAttempts, cannibalRoleId: newCannibalRoleId, cannibalPoisoned: newCannibalPoisoned, cannibalOnceUsed: newCannibalOnceUsed }
 
   // If someone survived execution, stay in day phase to announce it to all players
   if (survivedExecutionPending) {
     return { players, executedTodayId, executedTodayRole, scarletWomanActivatedId, impOwnerId,
              zombuulFakeDead: newZombuulFakeDead, mastermindActive: false, nominations: {},
-             foolUsed: newFoolUsed, cannibalRoleId: newCannibalRoleId,
+             foolUsed: newFoolUsed, pacifistUsed: newPacifistUsed, pacifistMissedAttempts: newPacifistMissedAttempts, cannibalRoleId: newCannibalRoleId,
              cannibalPoisoned: newCannibalPoisoned, cannibalOnceUsed: newCannibalOnceUsed,
              minstrelDrunkActive: newMinstrelDrunkActive,
              survivedExecutionId, survivedExecutionPending: true }
@@ -1878,7 +1896,7 @@ export function endDay(gs: GameState): Partial<GameState> {
     return { players, executedTodayId, executedTodayRole, scarletWomanActivatedId, impOwnerId,
              zombuulFakeDead: newZombuulFakeDead, mastermindActive: false,
              moonchildRevengePending: true, nominations: {},
-             cannibalRoleId: newCannibalRoleId, foolUsed: newFoolUsed,
+             cannibalRoleId: newCannibalRoleId, foolUsed: newFoolUsed, pacifistUsed: newPacifistUsed, pacifistMissedAttempts: newPacifistMissedAttempts,
              cannibalPoisoned: newCannibalPoisoned, cannibalOnceUsed: newCannibalOnceUsed }
   }
 
@@ -1889,7 +1907,7 @@ export function endDay(gs: GameState): Partial<GameState> {
   return { scarletWomanActivatedId, impOwnerId, zombuulFakeDead: newZombuulFakeDead, mastermindActive: false,
            ...nightUpdates, executedTodayId, executedTodayRole, nominations: {},
            cannibalRoleId: newCannibalRoleId, minstrelDrunkActive: newMinstrelDrunkActive,
-           foolUsed: newFoolUsed, cannibalPoisoned: newCannibalPoisoned, cannibalOnceUsed: newCannibalOnceUsed,
+           foolUsed: newFoolUsed, pacifistUsed: newPacifistUsed, pacifistMissedAttempts: newPacifistMissedAttempts, cannibalPoisoned: newCannibalPoisoned, cannibalOnceUsed: newCannibalOnceUsed,
            survivedExecutionId: null, survivedExecutionPending: false }
 }
 
@@ -2017,7 +2035,7 @@ export function resetToLobby(gs: GameState): Partial<GameState> {
     goonDrunkedId: null, sailorDrunkId: null,
     innkeeperProtectedIds: [], innkeeperDrunkId: null, exorcistLastTargetId: null,
     minstrelDrunkActive: false, courtierUsed: false, courtierDrunkRole: null, courtierNightsLeft: 0,
-    professorUsed: false, foolUsed: false,
+    professorUsed: false, foolUsed: false, pacifistUsed: false, pacifistMissedAttempts: 0,
     cannibalRoleId: null, cannibalPoisoned: false, cannibalOnceUsed: false,
     grandmotherGrandchildId: null, pukkaVictimId: null, poSkippedLastNight: false,
     lunaticPoSkippedLastNight: false,
