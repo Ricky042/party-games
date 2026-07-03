@@ -4,6 +4,8 @@ export const WOE_COLORS = [
 ]
 
 export type WOEPhase = 'lobby' | 'playing' | 'ended'
+export type WOEMode = 'ffa' | 'teams'
+export type WOETeamId = 'A' | 'B'
 
 export interface WOEPlayer {
   id: string
@@ -21,6 +23,17 @@ export interface WOEEarthCard {
   conceptB: string
 }
 
+// One side's roster + score in Teams mode. Membership is fixed for the whole game; only the
+// Alien slot rotates through memberIds as turns pass. Both teams race the SAME shared concept
+// (gs.currentConcept) each round — there's no per-team secret, just whichever Alien guesses
+// first.
+export interface WOETeam {
+  memberIds: string[]               // rotation order within the team (min 2: 1 Alien + 1+ Humans)
+  alienIndex: number                // index into memberIds currently acting as Alien
+  score: number
+  winsThisTurn: number              // races this team has won so far this turn; every 3rd nets a boost
+}
+
 export interface WOEGameState {
   gameType: 'whatOnEarth'
   roomCode: string
@@ -30,20 +43,27 @@ export interface WOEGameState {
   hostId: string
   createdAt: number
 
-  targetScore: number   // first player to reach this triggers the final round (default 20)
+  mode: WOEMode
+
+  targetScore: number   // first to reach this wins (ffa: triggers final round; teams: wins immediately)
 
   // Deck of shuffled concept indices not yet drawn this game — reshuffled whenever exhausted.
+  // Shared by both teams in Teams mode so they never describe the same concept simultaneously.
   deck: number[]
 
-  // ── Normal rotation ──────────────────────────────────────────────────────
-  startOffset: number                // random seat offset chosen at game start, so turn 0 isn't always seat 0/1
-  turnIndex: number                  // global turn counter; aliens = seatOrder[(startOffset+i)%n] & [(startOffset+i+1)%n]
-  alienIds: string[] | null          // exactly 2 during normal rotation; 2+ during a tiebreaker
-  currentConcept: WOEEarthCard | null
-  currentConceptSide: 'A' | 'B'
   turnTimerEndsAt: number | null
   turnDurationSeconds: number        // default 150 (2.5 minutes)
   turnResolved: boolean
+
+  // Current concept: in ffa mode, only the current Aliens' concept; in teams mode, the single
+  // shared concept BOTH teams are simultaneously racing to guess.
+  currentConcept: WOEEarthCard | null
+  currentConceptSide: 'A' | 'B'
+
+  // ── Free-for-all mode ────────────────────────────────────────────────────
+  startOffset: number                // random seat offset chosen at game start, so turn 0 isn't always seat 0/1
+  turnIndex: number                  // global turn counter; aliens = seatOrder[(startOffset+i)%n] & [(startOffset+i+1)%n]
+  alienIds: string[] | null          // exactly 2 during normal rotation; 2+ during a tiebreaker
   alienGuessCounts: Record<string, number>  // this turn only, keyed by alien playerId
 
   // Set the turn a player first reaches targetScore — the current sliding-window round (a full
@@ -51,9 +71,12 @@ export interface WOEGameState {
   // player gets equal Alien turns.
   triggeredAtTurnIndex: number | null
 
-  // ── Tiebreaker (kicks in once the triggered round finishes with 2+ players tied for the lead) ──
+  // Tiebreaker (kicks in once the triggered round finishes with 2+ players tied for the lead)
   isTiebreaker: boolean
   tiebreakerIds: string[]
+
+  // ── Teams mode ───────────────────────────────────────────────────────────
+  teams: Record<WOETeamId, WOETeam> | null
 
   winnerIds: string[]
   winReason: string | null

@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
-import { startWOEGame } from '../utils/woeGameLogic'
+import { startWOEGame, startWOETeamGame, canStartWOETeams } from '../utils/woeGameLogic'
+import { WOEMode, WOETeamId } from '../types/whatOnEarth'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -9,15 +10,50 @@ const MIN_PLAYERS = 4
 export function WhatOnEarthLobbyScreen({ game }: { game: GameHook }) {
   const { woeGameState, woeAmHost, updateRoom, leaveGame } = game
   const [targetScore, setTargetScore] = useState(20)
+  const [mode, setMode] = useState<WOEMode>('ffa')
+  const [teamOf, setTeamOf] = useState<Record<string, WOETeamId>>({})
+
+  const players = woeGameState?.players ?? {}
+  const seatOrder = woeGameState?.seatOrder ?? []
+  const ordered = seatOrder.filter(id => players[id])
+  const orderedKey = ordered.join(',')
+
+  // Auto-balance newly-joined players onto whichever team is currently smaller; drop players
+  // who left. Only matters for the host's local draft — nothing is synced until Start Game.
+  useEffect(() => {
+    setTeamOf(prev => {
+      const next: Record<string, WOETeamId> = {}
+      for (const id of ordered) {
+        if (prev[id]) { next[id] = prev[id]; continue }
+        const aCount = Object.values(next).filter(t => t === 'A').length
+        const bCount = Object.values(next).filter(t => t === 'B').length
+        next[id] = aCount <= bCount ? 'A' : 'B'
+      }
+      return next
+    })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orderedKey])
 
   if (!woeGameState) return null
-  const { players, seatOrder, roomCode } = woeGameState
-  const ordered = seatOrder.filter(id => players[id])
+  const { roomCode } = woeGameState
+
+  const teamAIds = ordered.filter(id => teamOf[id] === 'A')
+  const teamBIds = ordered.filter(id => teamOf[id] === 'B')
+  const canStart = mode === 'teams' ? canStartWOETeams(teamAIds, teamBIds) : ordered.length >= MIN_PLAYERS
+
+  function toggleTeam(id: string) {
+    setTeamOf(prev => ({ ...prev, [id]: prev[id] === 'A' ? 'B' : 'A' }))
+  }
 
   async function handleStart() {
     if (!woeGameState) return
-    const updates = startWOEGame(woeGameState, targetScore, 150)
-    await updateRoom(updates as Record<string, unknown>)
+    if (mode === 'teams') {
+      const updates = startWOETeamGame(woeGameState, teamAIds, teamBIds, targetScore, 150)
+      await updateRoom(updates as Record<string, unknown>)
+    } else {
+      const updates = startWOEGame(woeGameState, targetScore, 150)
+      await updateRoom(updates as Record<string, unknown>)
+    }
   }
 
   return (
@@ -48,49 +84,101 @@ export function WhatOnEarthLobbyScreen({ game }: { game: GameHook }) {
           <p style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(136,120,168,.6)', marginTop: 6 }}>Share to invite · {ordered.length} joined</p>
         </div>
 
-        {/* Players */}
+        {/* Host settings */}
+        {woeAmHost && (
+          <div className="rounded-[16px] p-4 flex-shrink-0 flex flex-col gap-4" style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)' }}>
+            <div>
+              <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>Mode</p>
+              <div className="flex gap-2">
+                {(['ffa', 'teams'] as WOEMode[]).map(m => (
+                  <button
+                    key={m}
+                    className="flex-1 touch-manipulation"
+                    style={{
+                      height: 40, borderRadius: 10,
+                      border: `1px solid ${mode === m ? 'rgba(126,224,168,.6)' : 'rgba(136,120,168,.25)'}`,
+                      background: mode === m ? 'rgba(126,224,168,.15)' : 'transparent',
+                      fontFamily: '"Cinzel", Georgia, serif', fontSize: 12,
+                      color: mode === m ? '#7ee0a8' : '#8878a8',
+                    }}
+                    onClick={() => setMode(m)}
+                  >
+                    {m === 'teams' ? '⚔️ Teams' : '🎲 Free-for-all'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: '#8878a8' }}>
+                Race to: <span style={{ color: '#7ee0a8', fontWeight: 700 }}>{targetScore} {mode === 'teams' ? 'points' : 'spaces'}</span>
+              </label>
+              <input
+                type="range" min={10} max={30} step={1} value={targetScore}
+                onChange={e => setTargetScore(Number(e.target.value))}
+                className="w-full mt-3"
+              />
+              <div className="flex justify-between mt-1" style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8' }}>
+                <span>Short</span><span>Standard</span><span>Long</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Players / team assignment */}
         <div className="flex-shrink-0">
-          <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>PLAYERS</p>
+          <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>
+            {mode === 'teams' && woeAmHost ? 'Players — tap to swap team' : 'Players'}
+          </p>
           <div className="flex flex-col gap-1.5">
             {ordered.map(id => {
               const p = players[id]
+              const team = teamOf[id]
+              const teamColor = team === 'A' ? '#7ee0a8' : '#ec4899'
+              const isTeamsUI = mode === 'teams' && woeAmHost
               return (
-                <div key={id} style={{ display: 'flex', alignItems: 'center', height: 48, padding: '0 12px', borderRadius: 8, borderLeft: `3px solid ${p.color}`, background: 'rgba(255,255,255,.03)' }}>
+                <button
+                  key={id}
+                  disabled={!isTeamsUI}
+                  onClick={() => toggleTeam(id)}
+                  className={isTeamsUI ? 'touch-manipulation' : ''}
+                  style={{
+                    display: 'flex', alignItems: 'center', height: 48, padding: '0 12px', borderRadius: 8,
+                    borderLeft: `3px solid ${mode === 'teams' ? teamColor : p.color}`,
+                    background: 'rgba(255,255,255,.03)', width: '100%', textAlign: 'left',
+                  }}
+                >
                   <span style={{ fontFamily: '"Cinzel",serif', fontSize: 14, color: '#e8d5b0', flex: 1 }}>{p.name}</span>
+                  {mode === 'teams' && (
+                    <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 11, fontWeight: 700, color: teamColor, marginRight: 10 }}>
+                      TEAM {team}
+                    </span>
+                  )}
                   {p.isHost
                     ? <span style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#7ee0a8' }}>host</span>
                     : <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: 'rgba(34,197,94,.7)' }}>joined</span>}
-                </div>
+                </button>
               )
             })}
           </div>
         </div>
 
-        {/* Host settings */}
-        {woeAmHost && (
-          <div className="rounded-[16px] p-4 flex-shrink-0" style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)' }}>
-            <label style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: '#8878a8' }}>
-              Race to: <span style={{ color: '#7ee0a8', fontWeight: 700 }}>{targetScore} spaces</span>
-            </label>
-            <input
-              type="range" min={10} max={30} step={1} value={targetScore}
-              onChange={e => setTargetScore(Number(e.target.value))}
-              className="w-full mt-3"
-            />
-            <div className="flex justify-between mt-1" style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8' }}>
-              <span>Short</span><span>Standard</span><span>Long</span>
-            </div>
-          </div>
-        )}
-
         {/* Rules */}
         <div className="rounded-[16px] p-4 flex-shrink-0" style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)' }}>
           <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#7ee0a8', marginBottom: 9, letterSpacing: .5 }}>How to Play</p>
-          <div style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(201,185,220,.72)', lineHeight: 1.65 }}>
-            <p>Each turn, <span style={{ color: '#e8d5b0' }}>2 players are Aliens</span> — everyone else is a Human, translating a concept without saying its key words.</p>
-            <p className="mt-[5px]">Aliens race to guess; Humans win together if 3+ concepts land in one turn (<em style={{ color: '#f0dca0' }}>everyone gets a boost</em>).</p>
-            <p className="mt-[5px]">Roles rotate around the table every 2.5 minutes until someone reaches the target — <b>furthest along wins.</b></p>
-          </div>
+          {mode === 'teams' ? (
+            <div style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(201,185,220,.72)', lineHeight: 1.65 }}>
+              <p>Two teams play <span style={{ color: '#e8d5b0' }}>at the same time</span>, each with one Alien guessing while the rest translate — <em style={{ color: '#f0dca0' }}>both teams race the exact same concept.</em></p>
+              <p className="mt-[5px]">Your Alien rotates within your own team every 2.5 minutes. The first Alien — from either team — to correctly guess wins the race and scores for their team.</p>
+              <p className="mt-[5px]">First team to the target score <b>wins immediately.</b></p>
+            </div>
+          ) : (
+            <div style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(201,185,220,.72)', lineHeight: 1.65 }}>
+              <p>Each turn, <span style={{ color: '#e8d5b0' }}>2 players are Aliens</span> — everyone else is a Human, translating a concept without saying its key words.</p>
+              <p className="mt-[5px]">Aliens race to guess; Humans win together if 3+ concepts land in one turn (<em style={{ color: '#f0dca0' }}>everyone gets a boost</em>).</p>
+              <p className="mt-[5px]">Roles rotate around the table every 2.5 minutes until someone reaches the target — <b>furthest along wins.</b></p>
+            </div>
+          )}
         </div>
 
         <div className="flex-1" />
@@ -99,9 +187,9 @@ export function WhatOnEarthLobbyScreen({ game }: { game: GameHook }) {
         <div className="flex-shrink-0 flex flex-col gap-3">
           {woeAmHost ? (
             <button className="w-full touch-manipulation active:scale-[.97] transition-transform"
-              style={{ height: 52, borderRadius: 14, border: 'none', background: ordered.length >= MIN_PLAYERS ? 'linear-gradient(145deg,#7ee0a8,#3fae6f)' : 'rgba(136,120,168,.2)', color: ordered.length >= MIN_PLAYERS ? '#08140f' : 'rgba(136,120,168,.4)', fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 15, letterSpacing: 1, boxShadow: ordered.length >= MIN_PLAYERS ? '0 8px 22px rgba(126,224,168,.28)' : 'none' }}
-              onClick={handleStart} disabled={ordered.length < MIN_PLAYERS}>
-              {ordered.length < MIN_PLAYERS ? `Need ${MIN_PLAYERS}+ Players` : 'Start Game'}
+              style={{ height: 52, borderRadius: 14, border: 'none', background: canStart ? 'linear-gradient(145deg,#7ee0a8,#3fae6f)' : 'rgba(136,120,168,.2)', color: canStart ? '#08140f' : 'rgba(136,120,168,.4)', fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 15, letterSpacing: 1, boxShadow: canStart ? '0 8px 22px rgba(126,224,168,.28)' : 'none' }}
+              onClick={handleStart} disabled={!canStart}>
+              {canStart ? 'Start Game' : mode === 'teams' ? 'Need 2+ Per Team' : `Need ${MIN_PLAYERS}+ Players`}
             </button>
           ) : (
             <p style={{ fontFamily: 'Georgia,serif', fontSize: 13, color: 'rgba(136,120,168,.6)', textAlign: 'center' }}>Waiting for host to start…</p>

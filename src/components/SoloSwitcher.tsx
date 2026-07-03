@@ -3,8 +3,11 @@ import type { useGame } from '../hooks/useGame'
 type GameHook = ReturnType<typeof useGame>
 
 export function SoloSwitcher({ game }: { game: GameHook }) {
-  const { gameState, soloPlayerIds, activeSoloPlayerId, switchSoloPlayer, leaveGame } = game
-  if (!gameState || soloPlayerIds.length === 0) return null
+  const { gameState, woeGameState, soloPlayerIds, activeSoloPlayerId, switchSoloPlayer, leaveGame } = game
+  // Solo mode currently only supports BotC and What On Earth (Fake Artist/Skull have no
+  // solo entry point in HomeScreen) — check whichever active game state exists.
+  const activeState = gameState ?? woeGameState
+  if (!activeState || soloPlayerIds.length === 0) return null
 
   return (
     <div className="fixed top-0 left-0 right-0 z-50 bg-night-bg/95 border-b border-gold/30 px-3 flex items-center gap-2"
@@ -12,9 +15,10 @@ export function SoloSwitcher({ game }: { game: GameHook }) {
       <span className="text-gold/50 text-xs whitespace-nowrap shrink-0">🧪 Testing:</span>
       <div className="flex gap-1.5 overflow-x-auto flex-1 pb-0.5">
         {soloPlayerIds.map(id => {
-          const player = gameState.players[id]
+          const player = activeState.players[id]
           if (!player) return null
           const isActive = id === activeSoloPlayerId
+          const isAlive = !('alive' in player) || player.alive
           return (
             <button
               key={id}
@@ -26,7 +30,7 @@ export function SoloSwitcher({ game }: { game: GameHook }) {
             >
               {player.name}
               {player.isHost ? ' 👑' : ''}
-              {!player.alive ? ' 💀' : ''}
+              {!isAlive ? ' 💀' : ''}
             </button>
           )
         })}

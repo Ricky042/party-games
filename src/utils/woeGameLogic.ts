@@ -1,8 +1,15 @@
-import { WOEEarthCard, WOEGameState, WOEPlayer, WOE_COLORS } from '../types/whatOnEarth'
+import { WOEEarthCard, WOEGameState, WOEPlayer, WOETeam, WOETeamId, WOE_COLORS } from '../types/whatOnEarth'
 import { WOE_CONCEPTS } from '../data/whatOnEarthWords'
 
 const BOOST_EVERY = 3          // every N concepts guessed collectively nets Humans a bonus space
 const SHUTOUT_MIN_GUESSES = 3  // an Alien needs this many (while the other gets 0) for a shutout bonus
+
+// ── Teams mode scoring constants ──────────────────────────────────────────────
+// Both teams race the same shared concept — whichever Alien guesses it first wins the race.
+const TEAM_RACE_WIN_POINTS = 2   // awarded to whichever team's Alien guesses first
+const TEAM_BOOST_EVERY = 3       // every N races the SAME team wins in a row this turn
+const TEAM_BOOST_BONUS = 1       // ...nets that team this many bonus points
+const MIN_TEAM_SIZE = 2          // 1 Alien + at least 1 Human, always
 
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr]
@@ -26,13 +33,16 @@ function drawTwoConcepts(deck: number[]): { concept: WOEEarthCard; deck: number[
 }
 
 // Mid-turn advance: flip to side B of the same card, or draw a brand new card once both
-// concepts on the current one have been used.
-function advanceWithinTurn(gs: WOEGameState): { concept: WOEEarthCard; side: 'A' | 'B'; deck: number[] } {
-  if (gs.currentConceptSide === 'A' && gs.currentConcept) {
-    return { concept: gs.currentConcept, side: 'B', deck: gs.deck }
-  }
-  const { concept, deck } = drawTwoConcepts(gs.deck)
-  return { concept, side: 'A', deck }
+// concepts on the current one have been used. Shared by ffa (gs's own concept) and each
+// team's independent concept in Teams mode.
+function advanceConcept(current: WOEEarthCard | null, side: 'A' | 'B', deck: number[]): { concept: WOEEarthCard; side: 'A' | 'B'; deck: number[] } {
+  if (side === 'A' && current) return { concept: current, side: 'B', deck }
+  const { concept, deck: newDeck } = drawTwoConcepts(deck)
+  return { concept, side: 'A', deck: newDeck }
+}
+
+function advanceWithinTurn(gs: WOEGameState) {
+  return advanceConcept(gs.currentConcept, gs.currentConceptSide, gs.deck)
 }
 
 export function buildWOEPlayer(id: string, name: string, isHost: boolean, seatIndex: number): WOEPlayer {
@@ -54,8 +64,10 @@ export function buildInitialWOEState(roomCode: string, hostId: string, hostName:
     seatOrder: [hostId],
     hostId,
     createdAt: Date.now(),
+    mode: 'ffa',
     targetScore: 20,
     deck: [],
+    teams: null,
     startOffset: 0,
     turnIndex: 0,
     alienIds: null,
@@ -101,10 +113,12 @@ export function startWOEGame(
 
   return {
     phase: 'playing',
+    mode: 'ffa',
     players: resetPlayers,
     targetScore,
     turnDurationSeconds,
     deck: deck2,
+    teams: null,
     startOffset,
     turnIndex: 0,
     alienIds: aliensForTurn(gsForAliens, 0),
@@ -118,6 +132,108 @@ export function startWOEGame(
     tiebreakerIds: [],
     winnerIds: [],
     winReason: null,
+  }
+}
+
+// ── Teams mode ─────────────────────────────────────────────────────────────────
+
+export function canStartWOETeams(teamAIds: string[], teamBIds: string[]): boolean {
+  return teamAIds.length >= MIN_TEAM_SIZE && teamBIds.length >= MIN_TEAM_SIZE
+}
+
+export function startWOETeamGame(
+  gs: WOEGameState,
+  teamAIds: string[],
+  teamBIds: string[],
+  targetScore: number,
+  turnDurationSeconds: number
+): Partial<WOEGameState> {
+  const deck0 = buildShuffledDeck()
+  const { concept, deck } = drawTwoConcepts(deck0)
+
+  const resetPlayers: Record<string, WOEPlayer> = {}
+  for (const [id, p] of Object.entries(gs.players)) {
+    resetPlayers[id] = { ...p, score: 0, alienTurnsPlayed: 0 }
+  }
+
+  const teamA: WOETeam = { memberIds: shuffle(teamAIds), alienIndex: 0, score: 0, winsThisTurn: 0 }
+  const teamB: WOETeam = { memberIds: shuffle(teamBIds), alienIndex: 0, score: 0, winsThisTurn: 0 }
+
+  return {
+    phase: 'playing',
+    mode: 'teams',
+    players: resetPlayers,
+    targetScore,
+    turnDurationSeconds,
+    deck,
+    teams: { A: teamA, B: teamB },
+    currentConcept: concept,
+    currentConceptSide: 'A',
+    turnTimerEndsAt: Date.now() + turnDurationSeconds * 1000,
+    turnResolved: false,
+    // ffa-only fields, cleared/irrelevant in Teams mode
+    startOffset: 0, turnIndex: 0, alienIds: null,
+    alienGuessCounts: {}, triggeredAtTurnIndex: null, isTiebreaker: false, tiebreakerIds: [],
+    winnerIds: [], winReason: null,
+  }
+}
+
+// Both teams race the same shared concept (gs.currentConcept) — a Human on EITHER team can
+// mark which team's Alien guessed it first (the word isn't secret to one side, so anyone in
+// the room can judge either Alien's shout-out). The winning team scores; the concept then
+// advances for both teams simultaneously — there's no "second place" credit for the same word.
+export function markTeamRaceWin(gs: WOEGameState, winningTeamId: WOETeamId): Partial<WOEGameState> {
+  const teams = { ...gs.teams! }
+  const winnerTeam = { ...teams[winningTeamId] }
+
+  winnerTeam.score += TEAM_RACE_WIN_POINTS
+  winnerTeam.winsThisTurn += 1
+  if (winnerTeam.winsThisTurn % TEAM_BOOST_EVERY === 0) {
+    winnerTeam.score += TEAM_BOOST_BONUS
+  }
+  teams[winningTeamId] = winnerTeam
+
+  const { concept, side, deck } = advanceConcept(gs.currentConcept, gs.currentConceptSide, gs.deck)
+  const updates: Partial<WOEGameState> = { teams, currentConcept: concept, currentConceptSide: side, deck }
+
+  // First team to reach the target wins immediately — Teams mode has no shared "round" the
+  // way ffa does (each team's Alien rotation is independent), so there's no lap to finish.
+  if (teams[winningTeamId].score >= gs.targetScore) {
+    updates.phase = 'ended'
+    updates.winnerIds = teams[winningTeamId].memberIds
+    updates.winReason = `Team ${winningTeamId} wins!`
+    updates.turnTimerEndsAt = null
+  }
+
+  return updates
+}
+
+// Anyone can skip the shared concept if it's too hard for either team — no score change.
+export function skipTeamConcept(gs: WOEGameState): Partial<WOEGameState> {
+  const { concept, side, deck } = advanceConcept(gs.currentConcept, gs.currentConceptSide, gs.deck)
+  return { currentConcept: concept, currentConceptSide: side, deck }
+}
+
+// Called when the shared turn timer runs out in Teams mode. Rotates each team's Alien to the
+// next member, deals a fresh shared concept, and resets the timer. Scoring already happened
+// live (via markTeamRaceWin) so there's nothing to tally here.
+export function resolveTeamTurn(gs: WOEGameState): Partial<WOEGameState> {
+  const teams = { ...gs.teams! }
+  for (const tid of ['A', 'B'] as WOETeamId[]) {
+    const team = { ...teams[tid] }
+    team.alienIndex = (team.alienIndex + 1) % team.memberIds.length
+    team.winsThisTurn = 0
+    teams[tid] = team
+  }
+
+  const { concept, deck } = drawTwoConcepts(gs.deck)
+
+  return {
+    teams, deck,
+    currentConcept: concept,
+    currentConceptSide: 'A',
+    turnTimerEndsAt: Date.now() + gs.turnDurationSeconds * 1000,
+    turnResolved: false,
   }
 }
 
@@ -236,8 +352,10 @@ export function returnToWOELobby(gs: WOEGameState): Partial<WOEGameState> {
   }
   return {
     phase: 'lobby',
+    mode: 'ffa',
     players: resetPlayers,
     deck: [],
+    teams: null,
     turnIndex: 0,
     alienIds: null,
     currentConcept: null,

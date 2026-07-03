@@ -230,7 +230,10 @@ export function HomeScreen({ game }: { game: GameHook }) {
 
   async function handleSolo() {
     setBusy(true)
-    try { await game.createSoloGame(soloCount) }
+    try {
+      if (gameType === 'whatOnEarth') await game.createWOESoloGame(soloCount)
+      else await game.createSoloGame(soloCount)
+    }
     catch (e) { setLocalErr((e as Error).message) }
     finally { setBusy(false) }
   }
@@ -325,27 +328,45 @@ export function HomeScreen({ game }: { game: GameHook }) {
             </>
           )}
 
-          {view === 'solo' && (
+          {view === 'solo' && (() => {
+            const soloMin = gameType === 'whatOnEarth' ? 4 : 5
+            const soloMax = gameType === 'whatOnEarth' ? 10 : 15
+            return (
             <>
               <div className="text-center">
                 <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 20, color: '#f0dca0', letterSpacing: 2 }}>
                   Solo Test Mode
                 </p>
-                <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', letterSpacing: 2, marginTop: 4, textTransform: 'uppercase' }}>
-                  Blood on the Clocktower
-                </p>
+              </div>
+              <div className="flex gap-2">
+                {(['botc', 'whatOnEarth'] as GameType[]).map(gt => (
+                  <button
+                    key={gt}
+                    className="flex-1 touch-manipulation"
+                    style={{
+                      height: 40, borderRadius: 10,
+                      border: `1px solid ${gameType === gt ? 'rgba(201,168,76,.6)' : 'rgba(136,120,168,.25)'}`,
+                      background: gameType === gt ? 'rgba(201,168,76,.15)' : 'transparent',
+                      fontFamily: 'Georgia, serif', fontSize: 12,
+                      color: gameType === gt ? '#c9a84c' : '#8878a8',
+                    }}
+                    onClick={() => { setGameType(gt); setSoloCount(gt === 'whatOnEarth' ? 4 : 5) }}
+                  >
+                    {gt === 'whatOnEarth' ? 'What On Earth' : 'Blood on the Clocktower'}
+                  </button>
+                ))}
               </div>
               <div className="rounded-[16px] p-4" style={{ background: 'rgba(28,18,56,.5)', border: '1px solid rgba(201,168,76,.2)' }}>
                 <label style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: '#8878a8' }}>
                   Players: <span style={{ color: '#c9a84c', fontWeight: 700 }}>{soloCount}</span>
                 </label>
                 <input
-                  type="range" min={5} max={15} step={1} value={soloCount}
+                  type="range" min={soloMin} max={soloMax} step={1} value={soloCount}
                   onChange={e => setSoloCount(Number(e.target.value))}
                   className="w-full mt-3 accent-yellow-500"
                 />
                 <div className="flex justify-between mt-1" style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8' }}>
-                  <span>5</span><span>10</span><span>15</span>
+                  <span>{soloMin}</span><span>{soloMax}</span>
                 </div>
               </div>
               <div className="rounded-[16px] p-4" style={{ background: 'rgba(28,18,56,.3)', border: '1px solid rgba(136,120,168,.2)', fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.7)', lineHeight: 1.6 }}>
@@ -354,7 +375,8 @@ export function HomeScreen({ game }: { game: GameHook }) {
               {localErr && <p style={{ color: '#ef4444', fontFamily: 'Georgia, serif', fontSize: 13 }}>{localErr}</p>}
               <GoldCTA label={busy ? 'Setting up…' : `Start with ${soloCount} players`} onClick={handleSolo} disabled={busy} />
             </>
-          )}
+            )
+          })()}
         </div>
 
       </div>

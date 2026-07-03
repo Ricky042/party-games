@@ -19,7 +19,7 @@ export default function App() {
   const game = useGame()
   const { gameState, faGameState, skullGameState, woeGameState, loading, error, roomClosed, setRoomClosed, isSoloMode } = game
 
-  const soloOffset = isSoloMode && gameState ? { paddingTop: 'calc(44px + env(safe-area-inset-top))' } : {}
+  const soloOffset = isSoloMode && (gameState || woeGameState) ? { paddingTop: 'calc(44px + env(safe-area-inset-top))' } : {}
 
   if (loading) {
     return (
@@ -48,10 +48,15 @@ export default function App() {
 
   // ── What On Earth Are You Talking About? routing ────────────────────────────
   if (woeGameState) {
-    if (woeGameState.phase === 'lobby') {
-      return <WhatOnEarthLobbyScreen game={game} />
-    }
-    return <WhatOnEarthPlayScreen game={game} />
+    const woeScreen = woeGameState.phase === 'lobby'
+      ? <WhatOnEarthLobbyScreen game={game} />
+      : <WhatOnEarthPlayScreen game={game} />
+    return (
+      <>
+        <SoloSwitcher game={game} />
+        <div style={soloOffset}>{woeScreen}</div>
+      </>
+    )
   }
 
   // ── Fake Artist game routing ─────────────────────────────────────────────────

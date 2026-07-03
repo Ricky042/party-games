@@ -8,7 +8,7 @@ A mobile-first PWA called **Party Games** that automates several social/party ga
 2. **Blood on the Clocktower – Bad Moon Rising** (all 25 roles fully automated)
 3. **A Fake Artist Goes to New York** (4–10 players, drawing game with an imposter)
 4. **Skull** (2–6 players, bluffing/bidding coaster game)
-5. **What On Earth Are You Talking About?** (4–8+ players, Aliens guess concepts Humans translate using letter-constrained clues)
+5. **What On Earth Are You Talking About?** (4–8+ players, Aliens guess concepts Humans translate; free-for-all or 2-team mode)
 
 Every player joins on their own phone. The game orchestrates night order, role abilities, information delivery, nominations, and voting — no physical Storyteller needed. Hosted on Vercel; state syncs via Firebase Realtime Database.
 
@@ -116,7 +116,9 @@ a:\BloodOnTheClocktower\
     │   │                         #              submitFAGuess, skipToFAVoting, submitFAVote
     │   ├── skullLogic.ts         # Skull: buildSkullPlayer, startRound, nextActivePlayer, etc.
     │   ├── woeGameLogic.ts       # What On Earth: startWOEGame, markWOEGuess, skipWOEConcept,
-    │   │                         #                resolveWOETurn, returnToWOELobby
+    │   │                         #                resolveWOETurn, returnToWOELobby (ffa mode);
+    │   │                         #                startWOETeamGame, markTeamGuess, skipTeamConcept,
+    │   │                         #                resolveTeamTurn, canStartWOETeams (teams mode)
     │   └── roomCode.ts           # Room code generation, name validation (validateName rejects
     │                              #   empty/invalid/duplicate names and a name matching the room code)
     │
@@ -142,8 +144,10 @@ a:\BloodOnTheClocktower\
         ├── FakeArtistRevealScreen.tsx # FA reveal / voting / ended phases
         ├── SkullLobbyScreen.tsx       # Skull lobby: room code, player list, Start Game
         ├── SkullGameScreen.tsx        # Skull: placing/bidding/flipping/roundEnd/ended phases
-        ├── WhatOnEarthLobbyScreen.tsx # WOE lobby: room code, target-score slider, Start Game
-        └── WhatOnEarthPlayScreen.tsx  # WOE: Alien/Human views, turn timer, scoring, tiebreaker
+        ├── WhatOnEarthLobbyScreen.tsx # WOE lobby: room code, mode toggle (ffa/teams), team
+        │                              #   assignment, target-score slider, Start Game
+        └── WhatOnEarthPlayScreen.tsx  # WOE: Alien/Human views for both modes, turn timer,
+                                       #   scoring, tiebreaker (ffa) / interception (teams)
 ```
 
 ---
@@ -491,11 +495,17 @@ submitFAVote() → votes accumulate
 ## What On Earth Are You Talking About? Flow
 
 Digitizes the party edition of the physical game (rules PDF supplied by the user; see
-`src/data/whatOnEarthWords.ts` and `src/utils/woeGameLogic.ts`). Each turn, 2 players are
-**Aliens** (guessers); everyone else is a **Human** (translator) who sees a secret concept and
-describes it to the Aliens without saying its key words — the app doesn't enforce the actual
-verbal constraint (translator-card letters are a private, client-side-only flavor widget, not
-synced state), it just handles secret-info visibility, the turn timer, rotation, and scoring.
+`src/data/whatOnEarthWords.ts` and `src/utils/woeGameLogic.ts`). The host picks a mode in the
+lobby (`WOEGameState.mode: 'ffa' | 'teams'`) — both share the same concept deck, `players`
+map, and turn-timer scaffolding, but have entirely separate rotation/scoring logic below. In
+either mode, the app doesn't enforce the actual verbal constraint (translator-card letters are
+a private, client-side-only flavor widget, not synced state) — it just handles secret-info
+visibility, the turn timer, rotation, and scoring.
+
+### Free-for-all mode (`mode: 'ffa'`)
+
+2 players are **Aliens** (guessers) each turn; everyone else is a **Human** (translator) who
+sees a secret concept and describes it to the Aliens without saying its key words.
 
 ```
 WOE lobby → host sets targetScore (10-30, default 20), clicks Start Game
@@ -523,7 +533,7 @@ Timer hits 0 → host client calls resolveWOETurn():
      repeats, narrowing the tied set, until a unique winner emerges
 ```
 
-### Design decisions specific to this game
+### Design decisions specific to free-for-all mode
 
 - **Turn rotation is a sliding window of 2 seats over the full seat circle, advancing by 1
   seat per turn.** `aliensForTurn(gs, turnIndex)` returns `seatOrder[(startOffset+turnIndex)%n]`
@@ -554,6 +564,95 @@ Timer hits 0 → host client calls resolveWOETurn():
   which could be 3 or more players if there's a multi-way tie. Shutout bonuses are skipped
   whenever `alienIds.length !== 2` since that bonus is only defined for the standard 2-Alien
   case.
+
+### Teams mode (`mode: 'teams'`) — user-designed variant, not in the physical rules
+
+The host splits players into 2 fixed teams in the lobby (auto-balanced, tap a player to swap
+their team). Each team always has exactly one Alien and 1+ Humans; **both teams play
+simultaneously** under one shared turn timer, racing the exact same shared concept
+(`gs.currentConcept` — the same field ffa mode uses, just repurposed here since only one mode
+is ever active per game). It's a straight race: whichever team's Alien guesses first wins that
+round and scores; only the Alien slot rotates (within its own team) — team membership never
+changes. This was revised from an earlier "each team has its own secret concept, plus a
+cross-team interception steal" design after the user simplified the request to a shared-word
+race — see git history if that older mechanic is ever worth resurrecting.
+
+```
+WhatOnEarthLobbyScreen: host taps "Teams", team assignments auto-balance as players join,
+  host can tap any player to swap their team, sets targetScore, clicks Start Game (requires
+  2+ players per team)
+startWOETeamGame(gs, teamAIds, teamBIds, targetScore, 150) → phase: 'playing', mode: 'teams'
+  → teams.A / teams.B built: shuffled memberIds, alienIndex: 0, score: 0
+  → ONE shared concept drawn onto gs.currentConcept/currentConceptSide
+
+Every Human (on EITHER team — the concept isn't secret to one side) sees the same concept,
+with 3 buttons:
+  "Team A got it!"  → markTeamRaceWin(gs, 'A')
+  "Team B got it!"  → markTeamRaceWin(gs, 'B')
+  "Skip"            → skipTeamConcept(gs)
+
+markTeamRaceWin() scores IMMEDIATELY (not deferred to end-of-turn, unlike ffa mode):
+  - Winning team +2, and every 3rd race that SAME team wins in a row this turn nets +1 more
+    (boost) — tracked via winsThisTurn, reset each turn
+  - The shared concept advances either way (flip side, or draw a fresh card) — there's no
+    "second place" credit for the same word once someone's won the race
+  - Checked after every mark: first team to reach targetScore → phase: 'ended' immediately
+
+Timer hits 0 → host client calls resolveTeamTurn(): rotates BOTH teams' alienIndex by 1,
+  resets each team's winsThisTurn to 0, deals ONE fresh shared concept, restarts the shared
+  timer. No scoring happens here — it already happened live via markTeamRaceWin().
+```
+
+Design decisions specific to Teams mode:
+
+- **This mode doesn't exist in the physical rules** — it's an original variant the user
+  requested (two simultaneous teams, one shared Alien slot per team that rotates internally,
+  both racing an identical concept). The point values are judgment calls, not transcribed from
+  a rulebook — tune the constants at the top of `woeGameLogic.ts`
+  (`TEAM_RACE_WIN_POINTS = 2`, `TEAM_BOOST_EVERY = 3`, `TEAM_BOOST_BONUS = 1`) if the balance
+  feels off in practice.
+- **The concept is genuinely shared, not per-team secret.** `WOEGameState.currentConcept` /
+  `currentConceptSide` are the same top-level fields ffa mode uses — Teams mode just uses them
+  for the one concept both teams see, instead of "the current Aliens' concept." `WOETeam` has
+  no `currentConcept` field at all. Because nobody's translation is secret from the other team,
+  ANY Human (regardless of which team they're on) can credit either team's Alien — there's no
+  need to restrict the "Team A got it" button to Team A's own Humans.
+- **Scoring is immediate (per-guess), not batched at end-of-turn like ffa mode.** ffa mode
+  defers to `resolveWOETurn()` at the timer's end because it needs the *final* tally to check
+  the shutout bonus (comparing both Aliens' totals). Teams mode has nothing like that to wait
+  for — a race is won the instant someone calls it — so scoring immediately also lets the win
+  condition fire mid-turn, the moment a team crosses the target, rather than waiting for the
+  timer.
+- **No "finish the round for turn fairness" grace period, unlike ffa mode.** ffa mode's target
+  trigger waits for the sliding-window lap to complete so every player gets equal Alien turns
+  before ending (see the ffa design notes above). Teams mode has no shared "lap" — each team's
+  Alien rotation is independent of the other team's, and can even have different team sizes —
+  so "first team to the target wins" is applied literally and immediately, per the user's
+  explicit instruction ("first to the target should win").
+- **`winsThisTurn` (for the boost) is per-team and resets every turn** — it counts races that
+  specific team has won since the last rotation, not a running game-long streak, so the boost
+  rewards a hot streak within a single 2.5-minute turn rather than accumulating forever.
+- **Team sizes can differ, and are enforced independently (`MIN_TEAM_SIZE = 2`)** — no
+  requirement that both teams be equal, only that each has at least 1 Alien + 1 Human at all
+  times (`canStartWOETeams()` in `woeGameLogic.ts` gates the lobby's Start button).
+
+---
+
+## Solo Test Mode (`src/hooks/useGame.ts`, `SoloSwitcher.tsx`)
+
+Originally BotC-only; now also supports What On Earth (`createWOESoloGame(playerCount)`,
+reachable from Home → 🧪 Solo Test Mode → toggle to "What On Earth"). Mechanically identical
+to BotC's solo mode: N fake players are created in one room, `soloPlayerIds`/
+`activeSoloPlayerId` (session-storage-backed, key names still say `botc_solo_*` for legacy
+reasons but are generic in practice) track which fake player's POV is currently active, and
+`switchSoloPlayer(id)` flips `myPlayerId` without leaving the room. `SoloSwitcher.tsx` was
+generalized to read `gameState ?? faGameState ?? skullGameState ?? woeGameState` (previously
+hardcoded to BotC's `gameState` only) so the switcher bar and its `App.tsx` padding offset
+both work for either game. Once a solo WOE room is created, the host proceeds through the
+*normal* lobby (pick ffa/teams, assign teams, Start Game) — solo mode doesn't need any
+WOE-specific lobby/play logic, it only needed a way to spin up fake players and let the
+"host" flip between every seat's screen. Fake Artist and Skull still have no solo entry point
+in `HomeScreen.tsx` (not requested, so left as-is).
 
 ---
 
@@ -623,6 +722,7 @@ game.skullAmHost: boolean
 
 // What On Earth actions/state
 game.createWOEGame(name: string): Promise<void>
+game.createWOESoloGame(playerCount: number): Promise<void>
 game.woeGameState: WOEGameState | null
 game.woeMyPlayer: WOEPlayer | null
 game.woeAmHost: boolean

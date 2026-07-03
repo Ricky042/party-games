@@ -131,8 +131,19 @@ function normalizeSkullGame(data: unknown): SkullGameState {
 
 function normalizeWOEGame(data: unknown): WOEGameState {
   const gs = data as WOEGameState
+  let teams: WOEGameState['teams'] = null
+  if (gs.teams) {
+    teams = {} as NonNullable<WOEGameState['teams']>
+    for (const [tid, team] of Object.entries(gs.teams)) {
+      teams[tid as 'A' | 'B'] = {
+        ...team,
+        memberIds: Array.isArray(team.memberIds) ? team.memberIds : Object.values(team.memberIds ?? {}),
+      }
+    }
+  }
   return {
     ...gs,
+    mode: gs.mode ?? 'ffa',
     players:   gs.players   ?? {},
     seatOrder: Array.isArray(gs.seatOrder) ? gs.seatOrder : Object.values(gs.seatOrder ?? {}),
     deck:      Array.isArray(gs.deck)      ? gs.deck      : Object.values(gs.deck      ?? {}),
@@ -144,6 +155,7 @@ function normalizeWOEGame(data: unknown): WOEGameState {
     turnTimerEndsAt: gs.turnTimerEndsAt ?? null,
     triggeredAtTurnIndex: gs.triggeredAtTurnIndex ?? null,
     winReason: gs.winReason ?? null,
+    teams,
   }
 }
 
@@ -427,6 +439,29 @@ export function useGame() {
     return code
   }, [connectionOwnerId])
 
+  // ── Create solo test game for What On Earth ───────────────────────────────────
+  const createWOESoloGame = useCallback(async (playerCount: number): Promise<string> => {
+    const code = generateRoomCode()
+    const playerIds = Array.from({ length: playerCount }, generatePlayerId)
+    const initialState = buildInitialWOEState(code, playerIds[0], SOLO_NAMES[0] ?? 'Player 1')
+    const players: WOEGameState['players'] = { ...initialState.players }
+    playerIds.forEach((id, i) => {
+      if (i === 0) return
+      players[id] = buildWOEPlayer(id, SOLO_NAMES[i] ?? `Player ${i + 1}`, false, i)
+    })
+
+    cleanupStaleRooms()
+    await set(gamesRef(code), { ...initialState, players, seatOrder: playerIds })
+
+    sessionStorage.setItem('botc_solo_players', JSON.stringify(playerIds))
+    sessionStorage.setItem('botc_solo_active', playerIds[0])
+    setSoloPlayerIds(playerIds)
+    setActiveSoloPlayerId(playerIds[0])
+    storeRoom(code)
+    setRoomCode(code)
+    return code
+  }, [])
+
   // ── Switch active solo player ─────────────────────────────────────────────────
   const switchSoloPlayer = useCallback((id: string) => {
     sessionStorage.setItem('botc_solo_active', id)
@@ -619,7 +654,7 @@ export function useGame() {
     loading, error, roomClosed,
     isSoloMode, soloPlayerIds, activeSoloPlayerId,
     setError, setRoomClosed,
-    createGame, createSoloGame, createFAGame, createSkullGame, createWOEGame, joinGame, leaveGame, closeRoom,
+    createGame, createSoloGame, createFAGame, createSkullGame, createWOEGame, createWOESoloGame, joinGame, leaveGame, closeRoom,
     setGame, updateGame, updateRoom, switchSoloPlayer,
     faGameState, faMyPlayer, faAmHost,
     skullGameState, skullMyPlayer, skullAmHost,
