@@ -135,7 +135,8 @@ a:\BloodOnTheClocktower\
     └── screens/
         ├── HomeScreen.tsx        # Hub: game cards in a 2-col grid (GAME_CARDS data + shared
         │                         #   GameCard component; BotC is a full-width "featured" card),
-        │                         #   Join, Solo
+        │                         #   Join, Development Tools (issues + Solo, replaces the old
+        │                         #   standalone IssuesPanel/Solo link on the home view itself)
         ├── LobbyScreen.tsx       # Room code, seating diagram, drag-to-reorder, Start Game
         ├── RoleRevealScreen.tsx  # Flip-card role reveal; "I know my role" gate
         ├── NightScreen.tsx       # Night phase: timer circle, evil reveal, choices, dawn results
@@ -643,7 +644,8 @@ Design decisions specific to Teams mode:
 ## Solo Test Mode (`src/hooks/useGame.ts`, `SoloSwitcher.tsx`)
 
 Originally BotC-only; now also supports What On Earth (`createWOESoloGame(playerCount)`,
-reachable from Home → 🧪 Solo Test Mode → toggle to "What On Earth"). Mechanically identical
+reachable from Home → Development Tools → 🧪 Solo Test Mode → toggle to "What On Earth"; the
+old standalone home-screen link was folded into the Dev Tools page, see below). Mechanically identical
 to BotC's solo mode: N fake players are created in one room, `soloPlayerIds`/
 `activeSoloPlayerId` (session-storage-backed, key names still say `botc_solo_*` for legacy
 reasons but are generic in practice) track which fake player's POV is currently active, and
@@ -828,6 +830,8 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 37. **Pacifist now saves at most once per game, with an escalating (not flat) trigger chance.** Previously every eligible execution independently rolled a flat 25%, with no cap — a game could see the Pacifist save two or three different players, or none at all. Requested change: cap total saves at 1, and make it near-certain that the cap actually gets used at least once over a full game. Implemented as a pity-timer, the same pattern already used for Shabaloth's regurgitation (#33's sibling mechanic): `PACIFIST_BASE_CHANCE = 0.3` and `PACIFIST_CHANCE_INCREMENT = 0.2` (both module-level constants near the Shabaloth ones), with new persistent `GameState` fields `pacifistUsed: boolean` and `pacifistMissedAttempts: number`. Each eligible good-player execution that *doesn't* trigger the save increments `pacifistMissedAttempts`, raising the next attempt's chance (`min(1, BASE + INCREMENT * missedAttempts)` — 30% → 50% → 70% → 90% → guaranteed by the 5th eligible execution). Once used, `pacifistUsed` permanently blocks any further saves for the rest of the game, even if the ability later passes to a Cannibal who ate the original Pacifist — the cap is global, not tied to a specific role-holder. **Both new fields had to be threaded through all ~10 return points inside `endDay()`'s execution-resolution branch** (mirroring `foolUsed`'s existing pattern) — same lesson as #25/#26: a per-game persistent flag computed partway through a multi-return function must be explicitly included in every exit path, or intermediate branches will silently keep serving the stale pre-update value to Firebase.
 
 38. **HomeScreen's game cards moved from one-off bespoke components to a data-driven grid.** Previously each game had its own hardcoded component (`BOTCCard`, `FACard`, `SkullCard`, `WhatOnEarthCard`) stacked full-width in a `flex-col`, with heights hand-picked per game (200/148/148/112px) — this didn't scale as more games were added. Replaced with a single `GameCard` component driven by a `GAME_CARDS: GameCardSpec[]` array (title, subtitle, badge, gradient/glow colors, icon colors) rendered in a `grid grid-cols-2` — **adding a new game to the home screen is now just appending one object to `GAME_CARDS`**, no new component needed. BotC keeps a `featured: true` flag that makes its card span both columns (`col-span-2`) and render slightly taller with the glowing icon treatment, preserving its "flagship game" visual hierarchy while every other game sits in a uniform 2-up grid below it.
+
+39. **The always-visible IssuesPanel pill and standalone "Solo Test Mode" link were removed from the home view and consolidated into a new "Development Tools" grid card.** `GameCardSpec.gameType` is now optional specifically to support this — `DEV_TOOLS_CARD` is a `GameCardSpec` with no `gameType`, rendered via the same `GameCard` component as a plain extra grid cell, but with its own `onClick={() => setView('devtools')}` instead of the game-launch `setGameType/setView('create')` handler the `.map()` uses for real games. The new `view === 'devtools'` sub-view (in the same `home | create | join | solo | devtools` state machine as the other sub-views) just renders the existing `<IssuesPanel />` plus a button into `view: 'solo'` — Solo Test Mode itself didn't move, only its entry point did. This keeps the home grid uncluttered (no dev-only chrome mixed in with game cards) while keeping both tools one tap away via their own card.
 
 ---
 

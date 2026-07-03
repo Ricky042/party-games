@@ -27,7 +27,8 @@ function GenreBadge({ label, color }: { label: string; color: string }) {
 // function PokerCard ...
 
 interface GameCardSpec {
-  gameType: GameType
+  key: string
+  gameType?: GameType   // omitted for non-game cards (e.g. Development Tools)
   title: string
   subtitle: string
   badge: string
@@ -41,9 +42,18 @@ interface GameCardSpec {
   featured?: boolean   // spans both grid columns, slightly taller, glowing icon
 }
 
+const DEV_TOOLS_CARD: GameCardSpec = {
+  key: 'devTools', title: 'Development Tools', subtitle: 'Report issues · Solo test mode',
+  badge: 'Tools', badgeColor: '#a0a8c0',
+  gradient: 'linear-gradient(145deg, #14141c 0%, #1a1a26 55%, #0c0c12 100%)',
+  glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(136,144,192,.22), transparent 65%)',
+  iconGradient: 'linear-gradient(145deg, #a0a8c0, #5a6080)',
+  iconFill: '#0c0c12', titleColor: '#d4d8e8',
+}
+
 const GAME_CARDS: GameCardSpec[] = [
   {
-    gameType: 'botc', title: 'Blood on the Clocktower', subtitle: '5–15 players · Social deduction',
+    key: 'botc', gameType: 'botc', title: 'Blood on the Clocktower', subtitle: '5–15 players · Social deduction',
     badge: 'Tabletop', badgeColor: '#f0dca0',
     gradient: 'linear-gradient(145deg, #2a0a14 0%, #1c0a2e 55%, #0d0820 100%)',
     glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(139,26,26,.35), transparent 65%)',
@@ -51,7 +61,7 @@ const GAME_CARDS: GameCardSpec[] = [
     iconFill: '#16101f', titleColor: '#f0dca0', featured: true,
   },
   {
-    gameType: 'fakeArtist', title: 'A Fake Artist Goes to New York', subtitle: '4–10 players · One imposter',
+    key: 'fakeArtist', gameType: 'fakeArtist', title: 'A Fake Artist Goes to New York', subtitle: '4–10 players · One imposter',
     badge: 'Drawing', badgeColor: '#9fc3ee',
     gradient: 'linear-gradient(145deg, #0a1628 0%, #0d1c3a 50%, #080c20 100%)',
     glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(46,125,212,.3), transparent 65%)',
@@ -59,7 +69,7 @@ const GAME_CARDS: GameCardSpec[] = [
     iconFill: '#0d1428', titleColor: '#dce9fb',
   },
   {
-    gameType: 'whatOnEarth', title: 'What On Earth Are You Talking About?', subtitle: '4–8+ players · Aliens & translators',
+    key: 'whatOnEarth', gameType: 'whatOnEarth', title: 'What On Earth Are You Talking About?', subtitle: '4–8+ players · Aliens & translators',
     badge: 'Party', badgeColor: '#7ee0a8',
     gradient: 'linear-gradient(145deg, #0a1f14 0%, #0d2c1a 50%, #08150f 100%)',
     glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(34,197,94,.3), transparent 65%)',
@@ -67,7 +77,7 @@ const GAME_CARDS: GameCardSpec[] = [
     iconFill: '#08140f', titleColor: '#d8f5e2',
   },
   {
-    gameType: 'skull', title: 'Skull', subtitle: '2–6 players · Roses & Skulls',
+    key: 'skull', gameType: 'skull', title: 'Skull', subtitle: '2–6 players · Roses & Skulls',
     badge: 'Bluffing', badgeColor: '#f5e6c8',
     gradient: 'linear-gradient(145deg, #1a0808 0%, #120610 55%, #0c0b10 100%)',
     glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(180,20,20,.28), transparent 65%)',
@@ -88,10 +98,10 @@ function GameCard({ spec, onClick }: { spec: GameCardSpec; onClick: () => void }
       <div className="absolute inset-0" style={{ background: spec.glow }} />
       <GenreBadge label={spec.badge} color={spec.badgeColor} />
       <div className={`absolute inset-0 flex ${featured ? 'items-end justify-between p-4' : 'flex-col justify-between p-3.5'}`}>
-        <div className="text-left" style={{ minWidth: 0 }}>
+        <div className="text-left" style={{ minWidth: 0, marginTop: featured ? 0 : 22 }}>
           <p style={{
             fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, color: spec.titleColor,
-            letterSpacing: 0.3, lineHeight: 1.25, fontSize: featured ? 19 : 14,
+            letterSpacing: 0.3, lineHeight: 1.25, fontSize: featured ? 19 : 13,
           }}>
             {spec.title}
           </p>
@@ -142,7 +152,7 @@ function DSInput({
 
 export function HomeScreen({ game }: { game: GameHook }) {
   const [pokerOpen, setPokerOpen] = useState(false) // eslint-disable-line @typescript-eslint/no-unused-vars
-  const [view, setView]      = useState<'home' | 'create' | 'join' | 'solo'>('home')
+  const [view, setView]      = useState<'home' | 'create' | 'join' | 'solo' | 'devtools'>('home')
   const [gameType, setGameType] = useState<GameType>('botc')
   const [name, setName]      = useState('')
   const [code, setCode]      = useState('')
@@ -314,6 +324,28 @@ export function HomeScreen({ game }: { game: GameHook }) {
             </>
             )
           })()}
+
+          {view === 'devtools' && (
+            <>
+              <div className="text-center">
+                <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 20, color: '#f0dca0', letterSpacing: 2 }}>
+                  Development Tools
+                </p>
+              </div>
+              <IssuesPanel />
+              <button
+                className="w-full touch-manipulation active:scale-[.97] transition-transform"
+                style={{
+                  height: 52, borderRadius: 14, border: '1px solid rgba(136,120,168,.25)',
+                  background: 'rgba(136,120,168,.08)', color: '#c9c0e0',
+                  fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 15, letterSpacing: 1,
+                }}
+                onClick={() => { setView('solo'); setLocalErr('') }}
+              >
+                🧪 Solo Test Mode
+              </button>
+            </>
+          )}
         </div>
 
       </div>
@@ -365,29 +397,18 @@ export function HomeScreen({ game }: { game: GameHook }) {
       <div className="flex-1 grid grid-cols-2 gap-[10px] px-[18px] py-2 overflow-y-auto z-10 auto-rows-min">
         {GAME_CARDS.map(spec => (
           <GameCard
-            key={spec.gameType}
+            key={spec.key}
             spec={spec}
-            onClick={() => { setGameType(spec.gameType); setView('create'); setLocalErr('') }}
+            onClick={() => { setGameType(spec.gameType!); setView('create'); setLocalErr('') }}
           />
         ))}
+        <GameCard spec={DEV_TOOLS_CARD} onClick={() => setView('devtools')} />
       </div>
 
       {/* CTA bar */}
-      <div className="px-[18px] pb-[10px] pt-2 z-10 flex-shrink-0">
+      <div className="px-[18px] pb-[14px] pt-2 z-10 flex-shrink-0">
         <GoldCTA label="Join Room" onClick={() => { setView('join'); setLocalErr('') }} />
       </div>
-
-      <IssuesPanel />
-
-      {/* Solo link */}
-      <button
-        className="z-10 pb-1 touch-manipulation"
-        style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.45)', textAlign: 'center' }}
-        onClick={() => { setView('solo'); setLocalErr('') }}
-      >
-        🧪 Solo Test Mode
-      </button>
-
     </div>
   )
 }
