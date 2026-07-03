@@ -217,3 +217,22 @@
 }
 .input-ds:focus { border-color: rgba(201, 168, 76, .7); }
 .input-ds::placeholder { color: rgba(136, 120, 168, .6); }
+
+/* ── What On Earth: pulp comic-book sub-brand ─────────────────────────────────
+   Own visual language, distinct from the rest of the app (Bungee/Baloo 2 vs.
+   Cinzel/Georgia elsewhere) — see design_handoff_party_games/HANDOFF_whatonearth.md */
+@keyframes woe-hov { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-6px) rotate(2deg); } }
+@keyframes woe-beam-pulse { 0%, 100% { opacity: .5; } 50% { opacity: 1; } }
+@keyframes woe-wobble { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+
+.woe-comicb { border: 3px solid #050a06; box-shadow: 4px 4px 0 rgba(0,0,0,.55); }
+.woe-halftone {
+  background-image: radial-gradient(rgba(255,255,255,.06) 1px, transparent 1.3px);
+  background-size: 7px 7px;
+}
+.woe-outline-txt {
+  text-shadow: -2px -2px 0 #050a06, 2px -2px 0 #050a06, -2px 2px 0 #050a06, 2px 2px 0 #050a06, 0 4px 0 rgba(0,0,0,.4);
+}
+.woe-hover { animation: woe-hov 2.6s ease-in-out infinite; }
+.woe-wobble { animation: woe-wobble 2.4s ease-in-out infinite; }
+.woe-beam-pulse { animation: woe-beam-pulse 2.2s ease-in-out infinite; }

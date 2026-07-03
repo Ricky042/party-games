@@ -34,7 +34,7 @@ Every player joins on their own phone. The game orchestrates night order, role a
 | Database | Firebase Realtime Database v9 (modular SDK) |
 | Deployment | Vercel (auto-deploy on push to `main`) |
 | PWA | `vite-plugin-pwa` + Workbox |
-| Fonts | Cinzel + Cinzel Decorative (Google Fonts, loaded in `index.html`) |
+| Fonts | Cinzel + Cinzel Decorative (most of the app); Bungee + Baloo 2 + Space Mono (What On Earth's own pulp sub-brand only — see design decision #40) — all loaded via one Google Fonts `<link>` in `index.html` |
 
 ---
 
@@ -132,7 +132,10 @@ a:\BloodOnTheClocktower\
     │   ├── NightAction.tsx       # Renders night info cards + choice pickers for all roles
     │   ├── RolePanel.tsx         # Slide-up sheet showing player's role + night history log
     │   ├── RoleListModal.tsx     # Full role reference list modal
-    │   └── SoloSwitcher.tsx      # Fixed top bar in solo mode to switch active player POV
+    │   ├── SoloSwitcher.tsx      # Fixed top bar in solo mode to switch active player POV
+    │   └── woeShared.tsx         # What On Earth's own pulp comic-book design system:
+    │                             #   ComicBadge, FlyingSaucer, WoeCTA, OrbitTracker,
+    │                             #   CompactOrbitTracker, WOE colour/font constants
     │
     └── screens/
         ├── HomeScreen.tsx        # Hub: game cards in a 2-col grid (GAME_CARDS data + shared
@@ -150,9 +153,11 @@ a:\BloodOnTheClocktower\
         ├── SkullLobbyScreen.tsx       # Skull lobby: room code, player list, Start Game
         ├── SkullGameScreen.tsx        # Skull: placing/bidding/flipping/roundEnd/ended phases
         ├── WhatOnEarthLobbyScreen.tsx # WOE lobby: room code, mode toggle (ffa/teams), team
-        │                              #   assignment, target-score slider, Start Game
-        └── WhatOnEarthPlayScreen.tsx  # WOE: Alien/Human views for both modes, turn timer,
-                                       #   scoring, tiebreaker (ffa) / interception (teams)
+        │                              #   assignment, target-score slider, Start Game — pulp
+        │                              #   comic styling, see design decision below
+        └── WhatOnEarthPlayScreen.tsx  # WOE: Alien/Human/Spectator views for both modes, turn
+                                       #   timer, Abduction/Invasion, Rules sheet, win screens —
+                                       #   pulp comic styling, see design decision below
 ```
 
 ---
@@ -864,6 +869,16 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 38. **HomeScreen's game cards moved from one-off bespoke components to a data-driven grid.** Previously each game had its own hardcoded component (`BOTCCard`, `FACard`, `SkullCard`, `WhatOnEarthCard`) stacked full-width in a `flex-col`, with heights hand-picked per game (200/148/148/112px) — this didn't scale as more games were added. Replaced with a single `GameCard` component driven by a `GAME_CARDS: GameCardSpec[]` array (title, subtitle, badge, gradient/glow colors, icon colors) rendered in a `grid grid-cols-2` — **adding a new game to the home screen is now just appending one object to `GAME_CARDS`**, no new component needed. BotC keeps a `featured: true` flag that makes its card span both columns (`col-span-2`) and render slightly taller with the glowing icon treatment, preserving its "flagship game" visual hierarchy while every other game sits in a uniform 2-up grid below it.
 
 39. **The always-visible IssuesPanel pill and standalone "Solo Test Mode" link were removed from the home view and consolidated into a new "Development Tools" grid card.** `GameCardSpec.gameType` is now optional specifically to support this — `DEV_TOOLS_CARD` is a `GameCardSpec` with no `gameType`, rendered via the same `GameCard` component as a plain extra grid cell, but with its own `onClick={() => setView('devtools')}` instead of the game-launch `setGameType/setView('create')` handler the `.map()` uses for real games. The new `view === 'devtools'` sub-view (in the same `home | create | join | solo | devtools` state machine as the other sub-views) just renders the existing `<IssuesPanel />` plus a button into `view: 'solo'` — Solo Test Mode itself didn't move, only its entry point did. This keeps the home grid uncluttered (no dev-only chrome mixed in with game cards) while keeping both tools one tap away via their own card.
+
+40. **What On Earth got its own pulp comic-book visual sub-brand, entirely separate from the rest of the app's Cinzel/Georgia literary look.** Driven by a design handoff the user produced externally (`design_handoff_party_games/HANDOFF_whatonearth.md` + a 12-frame mockup canvas, `What On Earth Design.dc.html`) modeling the actual physical party game's pulp alien-abduction energy. Implementation:
+    - **Fonts**: Bungee (headlines/buttons/badges, always uppercase), Baloo 2 (body/labels, weight 600–700), Space Mono (room code) — added to the existing Google Fonts `<link>` in `index.html` alongside BotC's Cinzel/Spectral (no conflict, just more `@font-face`s).
+    - **New shared CSS classes** in `index.css`: `.woe-comicb` (3px near-black border + hard offset shadow), `.woe-halftone` (repeating radial-dot texture overlay), `.woe-outline-txt` (4-direction stacked text-shadow for a poster/sticker headline look), plus `.woe-hover`/`.woe-wobble`/`.woe-beam-pulse` animation classes. Prefixed `woe-` since these are a distinct visual language, not general design-system utilities — don't reuse them outside this game.
+    - **New `src/components/woeShared.tsx`**: `ComicBadge` (rotated sticker pill — HOST, team tags, "ABDUCTION ROUND!", win banners, etc.), `FlyingSaucer` (hand-built CSS dome+body graphic, `domeColor` prop swaps between green "friendly" and magenta "alien/abduction" contexts), `WoeCTA` (the big green gradient comic-bordered primary button reused everywhere — Start Game, guess buttons, Play Again), `OrbitTracker` (full circular SVG board — 16 dots around a ring, quadrant boundary tick marks, both teams' tokens, exact geometry from the handoff doc), `CompactOrbitTracker` (dual progress bars — used on secondary/spectating screens where the full circle would be too much visual weight, matching the mockup's frame-8 treatment).
+    - **Color/background split**: `bg-base` (`#070c08`, green radial glow) for ordinary Human/spectator screens; `bg-alien` (`#0c0713`, magenta radial glow) specifically for Alien-facing and Abduction screens — computed per-screen (`isAlien` / `isAlienFacing` booleans) rather than being a fixed per-mode background.
+    - **Rules bottom sheet** — a `❓` button now sits next to the existing `⚙️` settings gear on both play screens, opening `RulesSheet` (same slide-up-sheet pattern as BotC's HUD sheets, restyled: `#0e1a0d` background, 3px near-black top border) with the same mode-appropriate how-to-play copy already written for the lobby's rules card.
+    - **Win screens split by mode**: FFA keeps a wobbling 🛸 + medal-emoji standings (`ScoreBoard`'s new `medals` prop); Teams leads with a rotated `ComicBadge` sized up as a banner in the *winning* team's color (`BLUE WINS` / `GREEN WINS`), then a 2-card roster comparison — winner card with a solid team-color border, loser card dimmed to `.75` opacity showing their final `position` past/short of the finish line.
+    - **The optional "Turn Start Reveal" screen from the handoff (private "You're a Human"/"You're an Alien" sticker card with a Ready button) was explicitly NOT built** — it requires new per-turn ready-gate state (`turnReadyIds`), and the handoff itself flagged it as "confirm before building." The user liked its *visual style* (sticker badge + saucer + comic border) but asked to skip the new state for this pass — that treatment got reused instead on the existing (no-new-state) Alien views in both modes. Worth revisiting as a dedicated follow-up if the user wants the actual gated reveal screen later.
+    - **Scope discipline**: this was a pure visual restyle — no scoring, turn order, Abduction/Invasion, or win-condition logic changed. Anywhere the copy needed to shift (e.g. concept text rendered `.toUpperCase()` to match the Bungee display-font treatment) it's presentation-only.
 
 ---
 

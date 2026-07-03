@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { startWOEGame, startWOETeamGame, canStartWOETeams } from '../utils/woeGameLogic'
-import { WOEMode, WOETeamId, WOE_TEAM_LABELS, WOE_TEAM_COLORS } from '../types/whatOnEarth'
+import { WOEMode, WOETeamId, WOE_TEAM_LABELS } from '../types/whatOnEarth'
+import { WOE, WOE_FONT_DISPLAY, WOE_FONT_BODY, WOE_FONT_MONO, WOE_TEAM_UI_COLORS, ComicBadge, WoeCTA } from '../components/woeShared'
 
 type GameHook = ReturnType<typeof useGame>
 
 const MIN_PLAYERS = 4
+const TEAM_TAGS: Record<WOETeamId, string> = { A: 'GRN', B: 'BLU' }
 
 export function WhatOnEarthLobbyScreen({ game }: { game: GameHook }) {
   const { woeGameState, woeAmHost, updateRoom, leaveGame } = game
@@ -41,6 +43,8 @@ export function WhatOnEarthLobbyScreen({ game }: { game: GameHook }) {
   const teamAIds = ordered.filter(id => teamOf[id] === 'A')
   const teamBIds = ordered.filter(id => teamOf[id] === 'B')
   const canStart = mode === 'teams' ? canStartWOETeams(teamAIds, teamBIds) : ordered.length >= MIN_PLAYERS
+  const hostId = ordered.find(id => players[id]?.isHost)
+  const otherIds = ordered.filter(id => id !== hostId)
 
   function toggleTeam(id: string) {
     setTeamOf(prev => ({ ...prev, [id]: prev[id] === 'A' ? 'B' : 'A' }))
@@ -58,49 +62,49 @@ export function WhatOnEarthLobbyScreen({ game }: { game: GameHook }) {
   }
 
   return (
-    <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: 'radial-gradient(ellipse 120% 65% at 50% -8%, #0e1e18 0%, #08140f 55%)', paddingTop: 'env(safe-area-inset-top)' }}>
+    <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: WOE.bgBase, paddingTop: 'env(safe-area-inset-top)' }}>
+      <div className="woe-halftone absolute inset-0 pointer-events-none" style={{ opacity: .5 }} />
       <div className="starfield absolute inset-0 pointer-events-none animate-twinkle" />
       <div className="absolute inset-0 pointer-events-none" style={{
-        background: 'radial-gradient(ellipse 80% 100% at 50% 0%, rgba(34,197,94,.14), transparent 70%)',
+        background: `radial-gradient(ellipse 60% 45% at 50% 0%, rgba(140,255,62,.22), transparent 70%)`,
       }} />
 
-      <div className="flex-1 flex flex-col z-10 px-[18px] gap-6 overflow-y-auto" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)', paddingTop: 16 }}>
+      <div className="flex-1 flex flex-col z-10 px-[18px] gap-4 overflow-y-auto" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)', paddingTop: 8 }}>
 
         {/* Header */}
         <div className="text-center flex-shrink-0 pt-4">
-          <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 5, color: '#7ee0a8', opacity: .6, textTransform: 'uppercase', marginBottom: 8 }}>INCOMING TRANSMISSION</p>
-          <div style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 30, letterSpacing: 2, lineHeight: 1.15, color: '#d8f5e2' }}>WHAT ON EARTH<br />ARE YOU TALKING ABOUT?</div>
-          <p style={{ fontFamily: 'Georgia,serif', fontStyle: 'italic', fontSize: 12, color: '#8878a8', marginTop: 8 }}>👽 Translate human concepts for the Aliens</p>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '16px 0' }}>
-            <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, transparent, rgba(126,224,168,.3))' }} />
-            <span style={{ fontFamily: 'Georgia,serif', fontSize: 14, color: 'rgba(126,224,168,.45)' }}>✦</span>
-            <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, rgba(126,224,168,.3), transparent)' }} />
+          <div className="text-4xl woe-hover inline-block">🛸</div>
+          <div className="woe-outline-txt" style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 22, lineHeight: 1.3, color: WOE.green, marginTop: 6 }}>
+            WHAT ON EARTH<br />ARE YOU TALKING ABOUT?
+          </div>
+          <div className="mt-2.5 inline-block">
+            <ComicBadge label="PARTY MODE" bg={WOE.magenta} rotate={-2} />
           </div>
         </div>
 
         {/* Room code */}
         <div className="text-center flex-shrink-0">
-          <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 4, color: '#8878a8', textTransform: 'uppercase', marginBottom: 6 }}>ROOM CODE</p>
-          <div style={{ fontFamily: '"Courier New",monospace', fontWeight: 700, fontSize: 38, letterSpacing: 8, color: '#7ee0a8' }}>{roomCode}</div>
-          <p style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(136,120,168,.6)', marginTop: 6 }}>Share to invite · {ordered.length} joined</p>
+          <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 4, color: '#8878a8', textTransform: 'uppercase', marginBottom: 5 }}>Room Code</p>
+          <div style={{ fontFamily: WOE_FONT_MONO, fontWeight: 700, fontSize: 36, letterSpacing: 8, color: WOE.green }}>{roomCode}</div>
+          <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 12, color: 'rgba(136,120,168,.7)', marginTop: 4 }}>Share to invite · {ordered.length} joined</p>
         </div>
 
         {/* Host settings */}
         {woeAmHost && (
-          <div className="rounded-[16px] p-4 flex-shrink-0 flex flex-col gap-4" style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)' }}>
+          <div className="rounded-[16px] p-3.5 flex-shrink-0 flex flex-col gap-3.5" style={{ background: 'rgba(255,255,255,.03)', border: '2px solid rgba(140,255,62,.18)' }}>
             <div>
-              <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>Mode</p>
+              <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>Mode</p>
               <div className="flex gap-2">
                 {(['ffa', 'teams'] as WOEMode[]).map(m => (
                   <button
                     key={m}
                     className="flex-1 touch-manipulation"
                     style={{
-                      height: 40, borderRadius: 10,
-                      border: `1px solid ${mode === m ? 'rgba(126,224,168,.6)' : 'rgba(136,120,168,.25)'}`,
-                      background: mode === m ? 'rgba(126,224,168,.15)' : 'transparent',
-                      fontFamily: '"Cinzel", Georgia, serif', fontSize: 12,
-                      color: mode === m ? '#7ee0a8' : '#8878a8',
+                      height: 42, borderRadius: 10,
+                      border: `2px solid ${mode === m ? WOE.green : 'rgba(136,120,168,.25)'}`,
+                      background: mode === m ? 'rgba(140,255,62,.15)' : 'transparent',
+                      fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 12,
+                      color: mode === m ? WOE.green : '#8878a8',
                     }}
                     onClick={() => setMode(m)}
                   >
@@ -116,30 +120,31 @@ export function WhatOnEarthLobbyScreen({ game }: { game: GameHook }) {
                 style={{ padding: '10px 12px', borderRadius: 10, background: 'rgba(255,255,255,.03)', border: '1px solid rgba(255,255,255,.08)' }}
                 onClick={() => setUnlimitedSkips(v => !v)}
               >
-                <span style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8', textAlign: 'left' }}>
-                  Unlimited skips <span style={{ opacity: .7 }}>(recommended for your first game)</span>
+                <span style={{ fontFamily: WOE_FONT_BODY, fontSize: 12, color: '#8878a8', textAlign: 'left' }}>
+                  Unlimited skips <span style={{ opacity: .7 }}>(recommended for first game)</span>
                 </span>
                 <span style={{
-                  flexShrink: 0, width: 40, height: 22, borderRadius: 11, marginLeft: 10, position: 'relative',
-                  background: unlimitedSkips ? 'rgba(126,224,168,.4)' : 'rgba(136,120,168,.2)',
+                  flexShrink: 0, width: 38, height: 21, borderRadius: 11, marginLeft: 10, position: 'relative',
+                  background: unlimitedSkips ? 'rgba(140,255,62,.4)' : 'rgba(136,120,168,.2)',
                 }}>
                   <span style={{
-                    position: 'absolute', top: 2, left: unlimitedSkips ? 20 : 2, width: 18, height: 18, borderRadius: '50%',
-                    background: unlimitedSkips ? '#7ee0a8' : '#8878a8', transition: 'left .15s',
+                    position: 'absolute', top: 2, left: unlimitedSkips ? 19 : 2, width: 17, height: 17, borderRadius: '50%',
+                    background: unlimitedSkips ? WOE.green : '#8878a8', transition: 'left .15s',
                   }} />
                 </span>
               </button>
             ) : (
               <div>
-                <label style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: '#8878a8' }}>
-                  Race to: <span style={{ color: '#7ee0a8', fontWeight: 700 }}>{targetScore} spaces</span>
+                <label style={{ fontFamily: WOE_FONT_BODY, fontSize: 13, color: '#8878a8' }}>
+                  Race to: <span style={{ color: WOE.green, fontWeight: 700 }}>{targetScore} spaces</span>
                 </label>
                 <input
                   type="range" min={10} max={30} step={1} value={targetScore}
                   onChange={e => setTargetScore(Number(e.target.value))}
                   className="w-full mt-3"
+                  style={{ accentColor: WOE.green }}
                 />
-                <div className="flex justify-between mt-1" style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8' }}>
+                <div className="flex justify-between mt-1" style={{ fontFamily: WOE_FONT_BODY, fontSize: 10, color: '#8878a8' }}>
                   <span>Short</span><span>Standard</span><span>Long</span>
                 </div>
               </div>
@@ -147,17 +152,43 @@ export function WhatOnEarthLobbyScreen({ game }: { game: GameHook }) {
           </div>
         )}
 
-        {/* Players / team assignment */}
+        {/* Players — host full-width row, everyone else in a condensed 2-col grid */}
         <div className="flex-shrink-0">
-          <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>
-            {mode === 'teams' && woeAmHost ? 'Players — tap to swap team' : 'Players'}
+          <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>
+            {mode === 'teams' && woeAmHost ? 'Players — tap to swap team' : `Players (${ordered.length})`}
           </p>
-          <div className="flex flex-col gap-1.5">
-            {ordered.map(id => {
+
+          {hostId && players[hostId] && (() => {
+            const host = players[hostId]
+            const hostTeam = teamOf[hostId]
+            const isTeamsUI = mode === 'teams' && woeAmHost
+            return (
+              <button
+                disabled={!isTeamsUI}
+                onClick={() => toggleTeam(hostId)}
+                className={isTeamsUI ? 'touch-manipulation w-full' : 'w-full'}
+                style={{
+                  display: 'flex', alignItems: 'center', height: 38, padding: '0 10px', borderRadius: 9,
+                  borderLeft: `4px solid ${mode === 'teams' && hostTeam ? WOE_TEAM_UI_COLORS[hostTeam] : WOE.green}`,
+                  background: mode === 'teams' ? `${WOE.green}12` : 'rgba(255,255,255,.03)',
+                  marginBottom: 5, textAlign: 'left',
+                }}
+              >
+                <span style={{ fontFamily: WOE_FONT_BODY, fontWeight: 600, fontSize: 13, color: '#e8d5b0', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{host.name}</span>
+                {mode === 'teams' && hostTeam && (
+                  <span style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 9, color: WOE_TEAM_UI_COLORS[hostTeam], marginRight: 8, flexShrink: 0, textTransform: 'uppercase' }}>{WOE_TEAM_LABELS[hostTeam]}</span>
+                )}
+                <span style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 8, color: '#0c0212', background: WOE.green, padding: '3px 7px', borderRadius: 5, flexShrink: 0 }}>HOST</span>
+              </button>
+            )
+          })()}
+
+          <div className="grid grid-cols-2 gap-[5px]">
+            {otherIds.map(id => {
               const p = players[id]
               const team = teamOf[id]
-              const teamColor = team ? WOE_TEAM_COLORS[team] : p.color
               const isTeamsUI = mode === 'teams' && woeAmHost
+              const teamColor = team ? WOE_TEAM_UI_COLORS[team] : p.color
               return (
                 <button
                   key={id}
@@ -165,20 +196,18 @@ export function WhatOnEarthLobbyScreen({ game }: { game: GameHook }) {
                   onClick={() => toggleTeam(id)}
                   className={isTeamsUI ? 'touch-manipulation' : ''}
                   style={{
-                    display: 'flex', alignItems: 'center', height: 48, padding: '0 12px', borderRadius: 8,
-                    borderLeft: `3px solid ${mode === 'teams' ? teamColor : p.color}`,
-                    background: 'rgba(255,255,255,.03)', width: '100%', textAlign: 'left',
+                    display: 'flex', alignItems: 'center', gap: 4, height: 32, padding: '0 9px', borderRadius: 8,
+                    borderLeft: `3px solid ${teamColor}`,
+                    background: mode === 'teams' ? `${teamColor}0f` : 'rgba(255,255,255,.03)',
+                    minWidth: 0, textAlign: 'left',
                   }}
                 >
-                  <span style={{ fontFamily: '"Cinzel",serif', fontSize: 14, color: '#e8d5b0', flex: 1 }}>{p.name}</span>
-                  {mode === 'teams' && team && (
-                    <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 11, fontWeight: 700, color: teamColor, marginRight: 10, textTransform: 'uppercase' }}>
-                      {WOE_TEAM_LABELS[team]}
-                    </span>
+                  <span style={{ fontFamily: WOE_FONT_BODY, fontWeight: 600, fontSize: 12, color: '#e8d5b0', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
+                  {mode === 'teams' && team ? (
+                    <span style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 8, color: teamColor, flexShrink: 0 }}>{TEAM_TAGS[team]}</span>
+                  ) : (
+                    <span style={{ fontFamily: WOE_FONT_BODY, fontSize: 10, color: 'rgba(140,255,62,.8)', flexShrink: 0 }}>✓</span>
                   )}
-                  {p.isHost
-                    ? <span style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#7ee0a8' }}>host</span>
-                    : <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: 'rgba(34,197,94,.7)' }}>joined</span>}
                 </button>
               )
             })}
@@ -186,20 +215,18 @@ export function WhatOnEarthLobbyScreen({ game }: { game: GameHook }) {
         </div>
 
         {/* Rules */}
-        <div className="rounded-[16px] p-4 flex-shrink-0" style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)' }}>
-          <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#7ee0a8', marginBottom: 9, letterSpacing: .5 }}>How to Play</p>
+        <div className="rounded-[16px] p-3.5 flex-shrink-0" style={{ background: 'rgba(255,255,255,.03)', border: '2px solid rgba(140,255,62,.18)' }}>
+          <p style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 12, color: WOE.green, marginBottom: 8 }}>HOW TO PLAY{mode === 'teams' ? ' — TEAMS' : ''}</p>
           {mode === 'teams' ? (
-            <div style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(201,185,220,.72)', lineHeight: 1.65 }}>
-              <p>Teams <span style={{ color: '#e8d5b0' }}>Green and Blue take turns</span> — 2 minutes to translate as many concepts as you can for your Alien. The other team spectates (they know the word too — no pressure!).</p>
+            <div style={{ fontFamily: WOE_FONT_BODY, fontSize: 12, color: 'rgba(201,185,220,.8)', lineHeight: 1.6 }}>
+              <p>Teams <span style={{ color: '#e8d5b0', fontWeight: 700 }}>Green and Blue take turns</span> — 2 minutes to translate as many concepts as you can for your Alien. The other team spectates (they know the word too — no pressure!).</p>
               <p className="mt-[5px]">Move 1 space per correct guess around the 16-space Orbit Tracker. Skips per turn are capped by your quadrant (4 → 3 → 2 → 1).</p>
-              <p className="mt-[5px]"><em style={{ color: '#f0dca0' }}>Land on the other team's space</em> (Quadrant 2+) to trigger an Abduction — both Aliens race the same concept. Fall far enough behind and you can <em style={{ color: '#f0dca0' }}>Invade</em> the leader's turn to sabotage their scoring.</p>
+              <p className="mt-[5px]">Land on the other team's space to trigger an <span style={{ color: WOE.conceptGold, fontWeight: 700 }}>Abduction</span> — both Aliens race the same concept. Fall behind and you may <span style={{ color: WOE.conceptGold, fontWeight: 700 }}>Invade</span> the leader's turn.</p>
               <p className="mt-[5px]">First team back to Start <b>completes the orbit and wins</b> — but both teams always get equal turns first.</p>
             </div>
           ) : (
-            <div style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(201,185,220,.72)', lineHeight: 1.65 }}>
-              <p>Each turn, <span style={{ color: '#e8d5b0' }}>2 players are Aliens</span> — everyone else is a Human, translating a concept without saying its key words.</p>
-              <p className="mt-[5px]">Aliens race to guess; Humans win together if 3+ concepts land in one turn (<em style={{ color: '#f0dca0' }}>everyone gets a boost</em>).</p>
-              <p className="mt-[5px]">Roles rotate around the table every 2.5 minutes until someone reaches the target — <b>furthest along wins.</b></p>
+            <div style={{ fontFamily: WOE_FONT_BODY, fontSize: 12, color: 'rgba(201,185,220,.8)', lineHeight: 1.6 }}>
+              <p>Each turn, <span style={{ color: '#e8d5b0', fontWeight: 700 }}>2 players are Aliens</span> — everyone else translates a concept without saying its key words. Aliens race to guess; 3+ correct in a turn boosts every Human. Roles rotate every 2.5 min until someone reaches the target.</p>
             </div>
           )}
         </div>
@@ -207,17 +234,17 @@ export function WhatOnEarthLobbyScreen({ game }: { game: GameHook }) {
         <div className="flex-1" />
 
         {/* Bottom CTAs */}
-        <div className="flex-shrink-0 flex flex-col gap-3">
+        <div className="flex-shrink-0 flex flex-col gap-3 pb-2">
           {woeAmHost ? (
-            <button className="w-full touch-manipulation active:scale-[.97] transition-transform"
-              style={{ height: 52, borderRadius: 14, border: 'none', background: canStart ? 'linear-gradient(145deg,#7ee0a8,#3fae6f)' : 'rgba(136,120,168,.2)', color: canStart ? '#08140f' : 'rgba(136,120,168,.4)', fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 15, letterSpacing: 1, boxShadow: canStart ? '0 8px 22px rgba(126,224,168,.28)' : 'none' }}
-              onClick={handleStart} disabled={!canStart}>
-              {canStart ? 'Start Game' : mode === 'teams' ? 'Need 2+ Per Team' : `Need ${MIN_PLAYERS}+ Players`}
-            </button>
+            <WoeCTA
+              label={canStart ? 'START GAME' : mode === 'teams' ? 'NEED 2+ PER TEAM' : `NEED ${MIN_PLAYERS}+ PLAYERS`}
+              onClick={handleStart}
+              disabled={!canStart}
+            />
           ) : (
-            <p style={{ fontFamily: 'Georgia,serif', fontSize: 13, color: 'rgba(136,120,168,.6)', textAlign: 'center' }}>Waiting for host to start…</p>
+            <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 13, color: 'rgba(136,120,168,.6)', textAlign: 'center' }}>Waiting for host to start…</p>
           )}
-          <button style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: 'rgba(136,120,168,.5)', textAlign: 'center' }} className="touch-manipulation py-1" onClick={leaveGame}>
+          <button style={{ fontFamily: WOE_FONT_BODY, fontSize: 11, color: 'rgba(136,120,168,.5)', textAlign: 'center' }} className="touch-manipulation py-1" onClick={leaveGame}>
             Leave Game
           </button>
         </div>
