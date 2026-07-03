@@ -23,155 +23,92 @@ function GenreBadge({ label, color }: { label: string; color: string }) {
   )
 }
 
-function BOTCCard({ onClick }: { onClick: () => void }) {
-  return (
-    <button
-      className="relative w-full overflow-hidden active:scale-[.98] transition-transform touch-manipulation"
-      style={{ height: 200, borderRadius: 22, boxShadow: '0 14px 34px rgba(0,0,0,.5)' }}
-      onClick={onClick}
-    >
-      <div className="absolute inset-0" style={{
-        background: 'linear-gradient(145deg, #2a0a14 0%, #1c0a2e 55%, #0d0820 100%)',
-      }} />
-      <div className="absolute inset-0" style={{
-        background: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(139,26,26,.35), transparent 65%)',
-      }} />
-      <GenreBadge label="Tabletop" color="#f0dca0" />
-      <div className="absolute inset-0 flex items-end justify-between p-5">
-        <div className="text-left">
-          <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 21, color: '#f0dca0', letterSpacing: 0.5, lineHeight: 1.3 }}>
-            Blood on the Clocktower
-          </p>
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.8)', marginTop: 4 }}>
-            5–15 players · Social deduction
-          </p>
-        </div>
-        <div
-          className="flex-shrink-0 flex items-center justify-center animate-glow-gold"
-          style={{
-            width: 46, height: 46, borderRadius: '50%',
-            background: 'linear-gradient(145deg, #e2c97e, #c9a84c)',
-          }}
-        >
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="#16101f"><polygon points="2,1 13,7 2,13" /></svg>
-        </div>
-      </div>
-    </button>
-  )
-}
-
-function FACard({ onClick }: { onClick: () => void }) {
-  return (
-    <button
-      className="relative w-full overflow-hidden active:scale-[.98] transition-transform touch-manipulation"
-      style={{ height: 148, borderRadius: 22, boxShadow: '0 14px 34px rgba(0,0,0,.5)' }}
-      onClick={onClick}
-    >
-      <div className="absolute inset-0" style={{
-        background: 'linear-gradient(145deg, #0a1628 0%, #0d1c3a 50%, #080c20 100%)',
-      }} />
-      <div className="absolute inset-0" style={{
-        background: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(46,125,212,.3), transparent 65%)',
-      }} />
-      <GenreBadge label="Drawing" color="#9fc3ee" />
-      <div className="absolute inset-0 flex items-end justify-between p-5">
-        <div className="text-left">
-          <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 18, color: '#dce9fb', letterSpacing: 0.5, lineHeight: 1.3 }}>
-            A Fake Artist Goes<br />to New York
-          </p>
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.8)', marginTop: 4 }}>
-            4–10 players · One imposter
-          </p>
-        </div>
-        <div
-          className="flex-shrink-0 flex items-center justify-center"
-          style={{
-            width: 46, height: 46, borderRadius: '50%',
-            background: 'linear-gradient(145deg, #9fc3ee, #4a90d9)',
-            boxShadow: '0 0 18px rgba(159,195,238,.5)',
-          }}
-        >
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="#0d1428"><polygon points="2,1 13,7 2,13" /></svg>
-        </div>
-      </div>
-    </button>
-  )
-}
-
 // PokerCard hidden for now — kept for easy re-enable
 // function PokerCard ...
 
-function SkullCard({ onClick }: { onClick: () => void }) {
-  return (
-    <button
-      className="relative w-full overflow-hidden active:scale-[.98] transition-transform touch-manipulation"
-      style={{ height: 112, borderRadius: 22, boxShadow: '0 14px 34px rgba(0,0,0,.5)' }}
-      onClick={onClick}
-    >
-      <div className="absolute inset-0" style={{
-        background: 'linear-gradient(145deg, #1a0808 0%, #120610 55%, #0c0b10 100%)',
-      }} />
-      <div className="absolute inset-0" style={{
-        background: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(180,20,20,.28), transparent 65%)',
-      }} />
-      <GenreBadge label="Bluffing" color="#f5e6c8" />
-      <div className="absolute inset-0 flex items-end justify-between p-5">
-        <div className="text-left">
-          <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 18, color: '#f5e6c8', letterSpacing: 0.5, lineHeight: 1.3 }}>
-            Skull
-          </p>
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.8)', marginTop: 4 }}>
-            2–6 players · Roses & Skulls
-          </p>
-        </div>
-        <div
-          className="flex-shrink-0 flex items-center justify-center"
-          style={{
-            width: 46, height: 46, borderRadius: '50%',
-            background: 'linear-gradient(145deg, #6b2121, #3d0d0d)',
-            border: '1px solid rgba(239,68,68,.4)',
-            boxShadow: '0 0 18px rgba(180,30,30,.3)',
-          }}
-        >
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="rgba(239,68,68,.8)"><polygon points="2,1 13,7 2,13" /></svg>
-        </div>
-      </div>
-    </button>
-  )
+interface GameCardSpec {
+  gameType: GameType
+  title: string
+  subtitle: string
+  badge: string
+  badgeColor: string
+  gradient: string
+  glow: string
+  iconGradient: string
+  iconGlow?: string
+  iconFill: string
+  titleColor: string
+  featured?: boolean   // spans both grid columns, slightly taller, glowing icon
 }
 
-function WhatOnEarthCard({ onClick }: { onClick: () => void }) {
+const GAME_CARDS: GameCardSpec[] = [
+  {
+    gameType: 'botc', title: 'Blood on the Clocktower', subtitle: '5–15 players · Social deduction',
+    badge: 'Tabletop', badgeColor: '#f0dca0',
+    gradient: 'linear-gradient(145deg, #2a0a14 0%, #1c0a2e 55%, #0d0820 100%)',
+    glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(139,26,26,.35), transparent 65%)',
+    iconGradient: 'linear-gradient(145deg, #e2c97e, #c9a84c)', iconGlow: 'animate-glow-gold',
+    iconFill: '#16101f', titleColor: '#f0dca0', featured: true,
+  },
+  {
+    gameType: 'fakeArtist', title: 'A Fake Artist Goes to New York', subtitle: '4–10 players · One imposter',
+    badge: 'Drawing', badgeColor: '#9fc3ee',
+    gradient: 'linear-gradient(145deg, #0a1628 0%, #0d1c3a 50%, #080c20 100%)',
+    glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(46,125,212,.3), transparent 65%)',
+    iconGradient: 'linear-gradient(145deg, #9fc3ee, #4a90d9)',
+    iconFill: '#0d1428', titleColor: '#dce9fb',
+  },
+  {
+    gameType: 'whatOnEarth', title: 'What On Earth Are You Talking About?', subtitle: '4–8+ players · Aliens & translators',
+    badge: 'Party', badgeColor: '#7ee0a8',
+    gradient: 'linear-gradient(145deg, #0a1f14 0%, #0d2c1a 50%, #08150f 100%)',
+    glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(34,197,94,.3), transparent 65%)',
+    iconGradient: 'linear-gradient(145deg, #7ee0a8, #3fae6f)',
+    iconFill: '#08140f', titleColor: '#d8f5e2',
+  },
+  {
+    gameType: 'skull', title: 'Skull', subtitle: '2–6 players · Roses & Skulls',
+    badge: 'Bluffing', badgeColor: '#f5e6c8',
+    gradient: 'linear-gradient(145deg, #1a0808 0%, #120610 55%, #0c0b10 100%)',
+    glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(180,20,20,.28), transparent 65%)',
+    iconGradient: 'linear-gradient(145deg, #6b2121, #3d0d0d)',
+    iconFill: 'rgba(239,68,68,.8)', titleColor: '#f5e6c8',
+  },
+]
+
+function GameCard({ spec, onClick }: { spec: GameCardSpec; onClick: () => void }) {
+  const featured = spec.featured ?? false
   return (
     <button
-      className="relative w-full overflow-hidden active:scale-[.98] transition-transform touch-manipulation"
-      style={{ height: 148, borderRadius: 22, boxShadow: '0 14px 34px rgba(0,0,0,.5)' }}
+      className={`relative overflow-hidden active:scale-[.98] transition-transform touch-manipulation ${featured ? 'col-span-2' : ''}`}
+      style={{ height: featured ? 128 : 158, borderRadius: 20, boxShadow: '0 10px 26px rgba(0,0,0,.45)' }}
       onClick={onClick}
     >
-      <div className="absolute inset-0" style={{
-        background: 'linear-gradient(145deg, #0a1f14 0%, #0d2c1a 50%, #08150f 100%)',
-      }} />
-      <div className="absolute inset-0" style={{
-        background: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(34,197,94,.3), transparent 65%)',
-      }} />
-      <GenreBadge label="Party" color="#7ee0a8" />
-      <div className="absolute inset-0 flex items-end justify-between p-5">
-        <div className="text-left">
-          <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 18, color: '#d8f5e2', letterSpacing: 0.5, lineHeight: 1.3 }}>
-            What On Earth Are<br />You Talking About?
+      <div className="absolute inset-0" style={{ background: spec.gradient }} />
+      <div className="absolute inset-0" style={{ background: spec.glow }} />
+      <GenreBadge label={spec.badge} color={spec.badgeColor} />
+      <div className={`absolute inset-0 flex ${featured ? 'items-end justify-between p-4' : 'flex-col justify-between p-3.5'}`}>
+        <div className="text-left" style={{ minWidth: 0 }}>
+          <p style={{
+            fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, color: spec.titleColor,
+            letterSpacing: 0.3, lineHeight: 1.25, fontSize: featured ? 19 : 14,
+          }}>
+            {spec.title}
           </p>
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.8)', marginTop: 4 }}>
-            4–8+ players · Aliens &amp; translators
+          <p style={{ fontFamily: 'Georgia, serif', fontSize: featured ? 12 : 10.5, color: 'rgba(136,120,168,.8)', marginTop: 4 }}>
+            {spec.subtitle}
           </p>
         </div>
         <div
-          className="flex-shrink-0 flex items-center justify-center"
+          className={`flex-shrink-0 flex items-center justify-center ${spec.iconGlow ?? ''}`}
           style={{
-            width: 46, height: 46, borderRadius: '50%',
-            background: 'linear-gradient(145deg, #7ee0a8, #3fae6f)',
-            boxShadow: '0 0 18px rgba(126,224,168,.5)',
+            width: featured ? 44 : 34, height: featured ? 44 : 34, borderRadius: '50%',
+            background: spec.iconGradient,
+            boxShadow: spec.iconGlow ? undefined : `0 0 16px ${spec.badgeColor}55`,
+            alignSelf: featured ? undefined : 'flex-end',
           }}
         >
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="#08140f"><polygon points="2,1 13,7 2,13" /></svg>
+          <svg width={featured ? 14 : 11} height={featured ? 14 : 11} viewBox="0 0 14 14" fill={spec.iconFill}><polygon points="2,1 13,7 2,13" /></svg>
         </div>
       </div>
     </button>
@@ -425,11 +362,14 @@ export function HomeScreen({ game }: { game: GameHook }) {
       </div>
 
       {/* Game cards */}
-      <div className="flex-1 flex flex-col gap-[13px] px-[18px] py-2 overflow-y-auto z-10">
-        <BOTCCard        onClick={() => { setGameType('botc'); setView('create'); setLocalErr('') }} />
-        <FACard          onClick={() => { setGameType('fakeArtist'); setView('create'); setLocalErr('') }} />
-        <WhatOnEarthCard onClick={() => { setGameType('whatOnEarth'); setView('create'); setLocalErr('') }} />
-        <SkullCard       onClick={() => { setGameType('skull'); setView('create'); setLocalErr('') }} />
+      <div className="flex-1 grid grid-cols-2 gap-[10px] px-[18px] py-2 overflow-y-auto z-10 auto-rows-min">
+        {GAME_CARDS.map(spec => (
+          <GameCard
+            key={spec.gameType}
+            spec={spec}
+            onClick={() => { setGameType(spec.gameType); setView('create'); setLocalErr('') }}
+          />
+        ))}
       </div>
 
       {/* CTA bar */}
