@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import {
   markWOEGuess, skipWOEConcept, resolveWOETurn, returnToWOELobby,
-  markTeamRaceWin, skipTeamConcept, resolveTeamTurn,
+  markTeamGuess, markInvaderGuess, skipTeamConcept, resolveTeamTurn, markAbductionGuess,
+  canInvade, declareInvasion, skipLimitFor,
 } from '../utils/woeGameLogic'
 import { SignalTopBar, GoldCTA } from '../components/shared'
-import { WOEGameState, WOETeamId } from '../types/whatOnEarth'
+import { WOEGameState, WOETeamId, WOE_TRACK_LENGTH, WOE_TEAM_COLORS, WOE_TEAM_LABELS } from '../types/whatOnEarth'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -65,26 +66,63 @@ function ScoreBoard({ gs }: { gs: WOEGameState }) {
   )
 }
 
+// The 16-space Orbit Tracker, grouped into its 4 physical quadrants, with both teams' tokens.
+function OrbitTracker({ gs }: { gs: WOEGameState }) {
+  const teams = gs.teams!
+  return (
+    <div className="w-full rounded-[16px] p-3" style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)' }}>
+      <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8, textAlign: 'center' }}>Orbit Tracker</p>
+      <div className="flex gap-1.5">
+        {[1, 2, 3, 4].map(q => (
+          <div key={q} className="flex-1 flex flex-col gap-1">
+            <p style={{ fontFamily: 'Georgia, serif', fontSize: 8, color: 'rgba(136,120,168,.5)', textAlign: 'center' }}>Q{q}</p>
+            <div className="flex gap-1">
+              {[1, 2, 3, 4].map(i => {
+                const space = (q - 1) * 4 + i
+                const hasA = teams.A.position === space
+                const hasB = teams.B.position === space
+                return (
+                  <div key={space} className="flex-1 flex items-center justify-center gap-[2px]" style={{
+                    height: 24, borderRadius: 4, background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.08)',
+                  }}>
+                    {hasA && <span style={{ width: 7, height: 7, borderRadius: '50%', background: WOE_TEAM_COLORS.A, flexShrink: 0 }} />}
+                    {hasB && <span style={{ width: 7, height: 7, borderRadius: '50%', background: WOE_TEAM_COLORS.B, flexShrink: 0 }} />}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="flex justify-between mt-2">
+        <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: WOE_TEAM_COLORS.A }}>● {WOE_TEAM_LABELS.A}: {teams.A.position >= WOE_TRACK_LENGTH ? `+${teams.A.position - WOE_TRACK_LENGTH}` : `${teams.A.position}/${WOE_TRACK_LENGTH}`}</span>
+        <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: WOE_TEAM_COLORS.B }}>● {WOE_TEAM_LABELS.B}: {teams.B.position >= WOE_TRACK_LENGTH ? `+${teams.B.position - WOE_TRACK_LENGTH}` : `${teams.B.position}/${WOE_TRACK_LENGTH}`}</span>
+      </div>
+    </div>
+  )
+}
+
 function TeamScoreBoard({ gs }: { gs: WOEGameState }) {
   const teams = gs.teams!
-  const teamColor: Record<WOETeamId, string> = { A: '#7ee0a8', B: '#ec4899' }
   return (
     <div className="flex flex-col gap-3 w-full">
       {(['A', 'B'] as WOETeamId[]).map(tid => {
         const team = teams[tid]
-        const pct = Math.min(100, Math.round((team.score / gs.targetScore) * 100))
-        const alienName = gs.players[team.memberIds[team.alienIndex]]?.name ?? '?'
+        const pct = Math.min(100, Math.round((team.position / WOE_TRACK_LENGTH) * 100))
+        const pastStart = Math.max(0, team.position - WOE_TRACK_LENGTH)
         return (
           <div key={tid}>
             <div className="flex items-center gap-2">
-              <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 13, color: teamColor[tid], width: 64, flexShrink: 0 }}>TEAM {tid}</span>
+              <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 13, color: WOE_TEAM_COLORS[tid], width: 64, flexShrink: 0 }}>{WOE_TEAM_LABELS[tid]}</span>
               <div className="flex-1 rounded-full overflow-hidden" style={{ height: 10, background: 'rgba(255,255,255,.06)' }}>
-                <div style={{ width: `${pct}%`, height: '100%', background: teamColor[tid], borderRadius: 999 }} />
+                <div style={{ width: `${pct}%`, height: '100%', background: WOE_TEAM_COLORS[tid], borderRadius: 999 }} />
               </div>
-              <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: teamColor[tid], width: 28, textAlign: 'right', flexShrink: 0 }}>{team.score}</span>
+              <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: WOE_TEAM_COLORS[tid], width: 34, textAlign: 'right', flexShrink: 0 }}>
+                {team.position >= WOE_TRACK_LENGTH ? `+${pastStart}` : `${team.position}/16`}
+              </span>
             </div>
             <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: 'rgba(136,120,168,.6)', marginTop: 3, marginLeft: 72 }}>
-              {team.memberIds.map(id => gs.players[id]?.name).join(', ')} · Alien: {alienName}
+              {team.memberIds.map(id => gs.players[id]?.name).join(', ')}
             </p>
           </div>
         )
@@ -196,17 +234,100 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
     const myTeamId: WOETeamId | null = teams.A.memberIds.includes(myPlayerId) ? 'A' : teams.B.memberIds.includes(myPlayerId) ? 'B' : null
     if (!myTeamId) return null // shouldn't happen once teams are set
 
-    const myTeam = teams[myTeamId]
-    const amAlien = myTeam.memberIds[myTeam.alienIndex] === myPlayerId
-    const teamColor = myTeamId === 'A' ? '#7ee0a8' : '#ec4899'
-    const aliasA = gs.players[teams.A.memberIds[teams.A.alienIndex]]?.name ?? '?'
-    const aliasB = gs.players[teams.B.memberIds[teams.B.alienIndex]]?.name ?? '?'
+    const finalRoundBanner = gs.finalRoundTriggered && !gs.activeAbduction && (
+      <div className="px-4 py-2 rounded-[14px]" style={{ background: 'rgba(239,68,68,.15)', border: '1px solid rgba(239,68,68,.4)' }}>
+        <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#ef4444', textAlign: 'center' }}>🏁 Final round — one more turn decides it!</p>
+      </div>
+    )
 
-    async function handleTeamMark(winningTeamId: WOETeamId) {
-      await updateRoom(markTeamRaceWin(gs, winningTeamId) as Record<string, unknown>)
+    // ── Abduction / Tiebreaker round: both teams race the same concept, untimed ──────────
+    if (gs.activeAbduction) {
+      const abduction = gs.activeAbduction
+      const myTeam = teams[myTeamId]
+      const amAlien = myTeam.memberIds[myTeam.alienIndex] === myPlayerId
+
+      async function handleAbductionGuess() {
+        await updateRoom(markAbductionGuess(gs, myTeamId!) as Record<string, unknown>)
+      }
+
+      return (
+        <div className="h-dvh overflow-hidden flex flex-col" style={{ background: '#08140f', paddingTop: 'env(safe-area-inset-top)' }}>
+          {topBar}
+          <div className="flex-1 min-h-0 overflow-y-auto" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
+            <div className="flex flex-col items-center gap-5 px-[18px] py-5 w-full">
+              <div className="text-5xl">🛸</div>
+              <div className="px-4 py-2 rounded-[14px] text-center" style={{ background: 'rgba(239,68,68,.15)', border: '1px solid rgba(239,68,68,.4)' }}>
+                <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 15, color: '#ef4444' }}>
+                  {abduction.isTiebreaker ? 'TIE-BREAKER ABDUCTION!' : 'ABDUCTION ROUND!'}
+                </p>
+                <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(232,213,176,.8)', marginTop: 4 }}>
+                  Untimed — first to {abduction.requiredGuesses} correct guess{abduction.requiredGuesses > 1 ? 'es' : ''} wins{abduction.isTiebreaker ? ' the game!' : ' (+1 space)'}
+                </p>
+              </div>
+
+              <div className="w-full max-w-sm flex justify-between px-2">
+                <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: WOE_TEAM_COLORS.A }}>{WOE_TEAM_LABELS.A}: {abduction.guessCounts.A ?? 0}/{abduction.requiredGuesses}</span>
+                <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: WOE_TEAM_COLORS.B }}>{WOE_TEAM_LABELS.B}: {abduction.guessCounts.B ?? 0}/{abduction.requiredGuesses}</span>
+              </div>
+
+              {amAlien ? (
+                <div className="w-full max-w-sm flex flex-col items-center gap-3">
+                  <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 15, color: '#f0dca0', textAlign: 'center' }}>
+                    You're {WOE_TEAM_LABELS[myTeamId]}'s Alien — guess the concept both teams are racing!
+                  </p>
+                </div>
+              ) : (
+                <div className="w-full max-w-sm flex flex-col items-center gap-4">
+                  <div className="w-full rounded-[16px] p-6 text-center" style={{ background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.3)' }}>
+                    <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>Both Teams Are Racing This</p>
+                    <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 22, color: '#f0dca0' }}>
+                      {gs.currentConceptSide === 'A' ? gs.currentConcept?.conceptA : gs.currentConcept?.conceptB}
+                    </p>
+                  </div>
+                  <button
+                    onClick={handleAbductionGuess}
+                    className="w-full touch-manipulation active:scale-[.97] transition-transform"
+                    style={{
+                      height: 50, borderRadius: 12, border: 'none',
+                      background: `linear-gradient(145deg, ${WOE_TEAM_COLORS[myTeamId]}, ${WOE_TEAM_COLORS[myTeamId]}aa)`,
+                      color: '#08140f', fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 14,
+                    }}
+                  >
+                    ✓ Our Alien got it!
+                  </button>
+                  <TranslatorCard />
+                </div>
+              )}
+
+              <OrbitTracker gs={gs} />
+            </div>
+          </div>
+        </div>
+      )
     }
-    async function handleTeamSkip() {
+
+    // ── Ordinary turn ─────────────────────────────────────────────────────────────────
+    const currentTeamId = gs.currentTeamId!
+    const currentTeam = teams[currentTeamId]
+    const isMyTurn = myTeamId === currentTeamId
+    const amAlien = isMyTurn && currentTeam.memberIds[currentTeam.alienIndex] === myPlayerId
+    const alienName = gs.players[currentTeam.memberIds[currentTeam.alienIndex]]?.name ?? '?'
+    const skipsLeft = skipLimitFor(gs, currentTeamId) - currentTeam.skipsUsedThisTurn
+    const invasion = gs.activeInvasion
+    const invaderName = invasion ? (gs.players[invasion.invaderPlayerId]?.name ?? '?') : null
+
+    async function handleMark() {
+      await updateRoom(markTeamGuess(gs) as Record<string, unknown>)
+    }
+    async function handleInvaderMark() {
+      await updateRoom(markInvaderGuess(gs) as Record<string, unknown>)
+    }
+    async function handleSkip() {
       await updateRoom(skipTeamConcept(gs) as Record<string, unknown>)
+    }
+    async function handleDeclareInvasion() {
+      const invaderId = teams[myTeamId!].memberIds[teams[myTeamId!].alienIndex]
+      await updateRoom(declareInvasion(gs, myTeamId!, invaderId) as Record<string, unknown>)
     }
 
     return (
@@ -215,78 +336,106 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
         <div className="flex-1 min-h-0 overflow-y-auto" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
           <div className="flex flex-col items-center gap-5 px-[18px] py-5 w-full">
             {timer}
+            {finalRoundBanner}
 
-            <div className="px-4 py-1.5 rounded-[20px]" style={{ background: `${teamColor}22`, border: `1px solid ${teamColor}66` }}>
-              <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 12, letterSpacing: 1, color: teamColor }}>YOU ARE ON TEAM {myTeamId}</p>
+            <div className="px-4 py-1.5 rounded-[20px]" style={{ background: `${WOE_TEAM_COLORS[myTeamId]}22`, border: `1px solid ${WOE_TEAM_COLORS[myTeamId]}66` }}>
+              <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 12, letterSpacing: 1, color: WOE_TEAM_COLORS[myTeamId] }}>YOU ARE ON TEAM {WOE_TEAM_LABELS[myTeamId].toUpperCase()}</p>
             </div>
 
-            {amAlien ? (
-              /* ── ALIEN VIEW: no concept, just race to guess first ───────────── */
+            {!isMyTurn ? (
+              /* ── SPECTATING: the other team is playing; you can see the concept and may Invade ── */
+              <div className="w-full max-w-sm flex flex-col items-center gap-4">
+                <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 15, color: '#f0dca0', textAlign: 'center' }}>
+                  Team {WOE_TEAM_LABELS[currentTeamId]} is translating — you're spectating this turn.
+                </p>
+                <div className="w-full rounded-[16px] p-6 text-center" style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)' }}>
+                  <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>Their Concept</p>
+                  <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 20, color: '#f0dca0' }}>
+                    {gs.currentConceptSide === 'A' ? gs.currentConcept?.conceptA : gs.currentConcept?.conceptB}
+                  </p>
+                </div>
+                {invasion?.invadingTeamId === myTeamId ? (
+                  <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#ef4444', textAlign: 'center' }}>
+                    😈 {invaderName} is invading this turn — sabotaging Team {WOE_TEAM_LABELS[currentTeamId]}'s score!
+                  </p>
+                ) : canInvade(gs, myTeamId) ? (
+                  <button
+                    onClick={handleDeclareInvasion}
+                    className="w-full touch-manipulation active:scale-[.97] transition-transform"
+                    style={{ height: 48, borderRadius: 12, border: '1px solid rgba(239,68,68,.5)', background: 'rgba(239,68,68,.18)', color: '#ef4444', fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 13 }}
+                  >
+                    😈 Invade! (send {gs.players[teams[myTeamId].memberIds[teams[myTeamId].alienIndex]]?.name ?? 'your Alien'} to sabotage)
+                  </button>
+                ) : (
+                  <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.6)', textAlign: 'center' }}>
+                    You know the word, but there's nothing to do this turn — just enjoy the show.
+                  </p>
+                )}
+              </div>
+            ) : amAlien ? (
+              /* ── ALIEN VIEW: no concept, blind guessing ─────────────────────────────── */
               <div className="w-full max-w-sm flex flex-col items-center gap-4">
                 <div className="text-5xl">👽</div>
                 <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 16, color: '#f0dca0', textAlign: 'center' }}>
-                  Both teams are translating the SAME concept — be the first Alien to guess it!
+                  You're Team {WOE_TEAM_LABELS[myTeamId]}'s Alien — guess what on earth they're talking about!
                 </p>
-                <div className="w-full rounded-[16px] p-4" style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)' }}>
-                  <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>Live Scores</p>
-                  <TeamScoreBoard gs={gs} />
-                </div>
+                {invasion && (
+                  <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#ef4444', textAlign: 'center' }}>
+                    😈 Watch out — Team {WOE_TEAM_LABELS[invasion.invadingTeamId]} has invaded this turn!
+                  </p>
+                )}
                 <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.6)', textAlign: 'center' }}>
                   No penalty for wrong guesses — shout out anything that comes to mind!
                 </p>
               </div>
             ) : (
-              /* ── HUMAN VIEW: shared concept, credit whichever Alien said it first ── */
+              /* ── HUMAN VIEW (active team): concept, mark guess/invader/skip ─────────── */
               <div className="w-full max-w-sm flex flex-col items-center gap-4">
-                <div className="w-full rounded-[16px] p-6 text-center" style={{ background: `${teamColor}18`, border: `1px solid ${teamColor}55` }}>
-                  <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>Both Teams Are Translating This</p>
+                <div className="w-full rounded-[16px] p-6 text-center" style={{ background: `${WOE_TEAM_COLORS[myTeamId]}18`, border: `1px solid ${WOE_TEAM_COLORS[myTeamId]}55` }}>
+                  <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>Translate This</p>
                   <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 22, color: '#f0dca0' }}>
                     {gs.currentConceptSide === 'A' ? gs.currentConcept?.conceptA : gs.currentConcept?.conceptB}
                   </p>
                 </div>
 
-                <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.6)', textAlign: 'center' }}>
-                  First Alien to shout the right answer wins the race — tap whichever team got it.
-                </p>
+                {invasion && (
+                  <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#ef4444', textAlign: 'center' }}>
+                    😈 Team {WOE_TEAM_LABELS[invasion.invadingTeamId]} has invaded — {invaderName} is racing your Alien!
+                  </p>
+                )}
 
                 <div className="w-full flex flex-col gap-2">
                   <button
-                    disabled={disabled}
-                    onClick={() => handleTeamMark('A')}
+                    onClick={handleMark}
                     className="w-full touch-manipulation active:scale-[.97] transition-transform"
-                    style={{
-                      height: 50, borderRadius: 12, border: myTeamId === 'A' ? 'none' : '1px solid rgba(126,224,168,.5)',
-                      background: disabled ? 'rgba(126,224,168,.15)' : myTeamId === 'A' ? 'linear-gradient(145deg,#7ee0a8,#3fae6f)' : 'rgba(126,224,168,.15)',
-                      color: myTeamId === 'A' ? '#08140f' : '#7ee0a8', fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 14,
-                    }}
+                    style={{ height: 50, borderRadius: 12, border: 'none', background: `linear-gradient(145deg, ${WOE_TEAM_COLORS[myTeamId]}, ${WOE_TEAM_COLORS[myTeamId]}aa)`, color: '#08140f', fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 14 }}
                   >
-                    ✓ Team A ({aliasA}) got it!
+                    ✓ Our Alien ({alienName}) got it!
                   </button>
+                  {invasion && (
+                    <button
+                      onClick={handleInvaderMark}
+                      className="w-full touch-manipulation active:scale-[.97] transition-transform"
+                      style={{ height: 50, borderRadius: 12, border: '1px solid rgba(239,68,68,.5)', background: 'rgba(239,68,68,.18)', color: '#ef4444', fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 13 }}
+                    >
+                      😈 Invader ({invaderName}) got it first!
+                    </button>
+                  )}
                   <button
-                    disabled={disabled}
-                    onClick={() => handleTeamMark('B')}
-                    className="w-full touch-manipulation active:scale-[.97] transition-transform"
-                    style={{
-                      height: 50, borderRadius: 12, border: myTeamId === 'B' ? 'none' : '1px solid rgba(236,72,153,.5)',
-                      background: disabled ? 'rgba(236,72,153,.15)' : myTeamId === 'B' ? 'linear-gradient(145deg,#ec4899,#b3316f)' : 'rgba(236,72,153,.15)',
-                      color: myTeamId === 'B' ? '#08140f' : '#ec4899', fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 14,
-                    }}
-                  >
-                    ✓ Team B ({aliasB}) got it!
-                  </button>
-                  <button
-                    disabled={disabled}
-                    onClick={handleTeamSkip}
+                    disabled={skipsLeft <= 0}
+                    onClick={handleSkip}
                     className="w-full touch-manipulation py-2"
-                    style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.6)' }}
+                    style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: skipsLeft <= 0 ? 'rgba(136,120,168,.3)' : 'rgba(136,120,168,.6)' }}
                   >
-                    Skip this concept →
+                    {skipsLeft <= 0 ? 'No skips left this turn' : `Skip this concept → (${skipsLeft === Infinity ? '∞' : skipsLeft} left)`}
                   </button>
                 </div>
 
                 <TranslatorCard />
               </div>
             )}
+
+            <OrbitTracker gs={gs} />
           </div>
         </div>
       </div>

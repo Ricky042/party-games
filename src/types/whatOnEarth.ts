@@ -23,15 +23,37 @@ export interface WOEEarthCard {
   conceptB: string
 }
 
-// One side's roster + score in Teams mode. Membership is fixed for the whole game; only the
-// Alien slot rotates through memberIds as turns pass. Both teams race the SAME shared concept
-// (gs.currentConcept) each round — there's no per-team secret, just whichever Alien guesses
-// first.
+// One side's roster + board state in Teams mode. Membership is fixed for the whole game; only
+// the Alien slot rotates through memberIds each time this team takes a turn. Teams alternate
+// turns (never simultaneous) racing around a 16-space Orbit Tracker (4 quadrants of 4 spaces).
 export interface WOETeam {
-  memberIds: string[]               // rotation order within the team (min 2: 1 Alien + 1+ Humans)
-  alienIndex: number                // index into memberIds currently acting as Alien
-  score: number
-  winsThisTurn: number              // races this team has won so far this turn; every 3rd nets a boost
+  memberIds: string[]        // rotation order within the team (min 2: 1 Alien + 1+ Humans)
+  alienIndex: number         // index into memberIds currently acting as Alien
+  position: number           // spaces past the Start space; >= WOE_TRACK_LENGTH = orbit complete
+  skipsUsedThisTurn: number  // resets to 0 whenever this team's turn begins
+}
+
+export const WOE_TRACK_LENGTH = 16       // 4 quadrants x 4 spaces, per the physical Orbit Tracker
+export const WOE_SKIPS_BY_QUADRANT: Record<number, number> = { 1: 4, 2: 3, 3: 2, 4: 1 }
+export const WOE_TEAM_LABELS: Record<WOETeamId, string> = { A: 'Green', B: 'Blue' }
+export const WOE_TEAM_COLORS: Record<WOETeamId, string> = { A: '#7ee0a8', B: '#4a90d9' }
+
+// A same-space landing (Quadrant 2+) triggers an Abduction: both teams' current Aliens race the
+// same concept, untimed, until one side reaches requiredGuesses. Winner moves +1; the ABDUCTED
+// team (not necessarily the winner) always takes the next ordinary turn once it resolves.
+export interface WOEAbduction {
+  initiatorTeamId: WOETeamId    // the team whose move landed them on the other team's space
+  requiredGuesses: number       // 1 in Quadrant 2/3, 2 in Quadrant 4 or a game-ending tiebreaker
+  guessCounts: Record<WOETeamId, number>
+  isTiebreaker: boolean         // true only for the game-ending tiebreaker variant
+}
+
+// A trailing team may declare a sabotage Invasion against the current leader's turn once
+// eligible (Quadrant gap rules — see canInvade()). The invader races the leader's own Alien for
+// each concept; if the invader guesses first, nobody scores but the leader's point is denied.
+export interface WOEInvasion {
+  invadingTeamId: WOETeamId
+  invaderPlayerId: string
 }
 
 export interface WOEGameState {
@@ -77,6 +99,13 @@ export interface WOEGameState {
 
   // ── Teams mode ───────────────────────────────────────────────────────────
   teams: Record<WOETeamId, WOETeam> | null
+  firstTeamId: WOETeamId | null       // whichever team took the game's very first turn
+  currentTeamId: WOETeamId | null     // whose ordinary turn it currently is
+  unlimitedSkips: boolean             // lobby toggle — recommended for a first game
+  finalRoundTriggered: boolean        // true once firstTeamId completes an orbit; awaiting the
+                                       // other team's one remaining turn before ending
+  activeAbduction: WOEAbduction | null
+  activeInvasion: WOEInvasion | null  // cleared whenever the invaded turn ends
 
   winnerIds: string[]
   winReason: string | null

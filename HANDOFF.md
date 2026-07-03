@@ -117,8 +117,10 @@ a:\BloodOnTheClocktower\
     │   ├── skullLogic.ts         # Skull: buildSkullPlayer, startRound, nextActivePlayer, etc.
     │   ├── woeGameLogic.ts       # What On Earth: startWOEGame, markWOEGuess, skipWOEConcept,
     │   │                         #                resolveWOETurn, returnToWOELobby (ffa mode);
-    │   │                         #                startWOETeamGame, markTeamGuess, skipTeamConcept,
-    │   │                         #                resolveTeamTurn, canStartWOETeams (teams mode)
+    │   │                         #                startWOETeamGame, markTeamGuess, markInvaderGuess,
+    │   │                         #                skipTeamConcept, resolveTeamTurn, markAbductionGuess,
+    │   │                         #                canInvade, declareInvasion, canStartWOETeams,
+    │   │                         #                quadrantOf, skipLimitFor, otherTeam (teams mode)
     │   └── roomCode.ts           # Room code generation, name validation (validateName rejects
     │                              #   empty/invalid/duplicate names and a name matching the room code)
     │
@@ -568,76 +570,106 @@ Timer hits 0 → host client calls resolveWOETurn():
   whenever `alienIds.length !== 2` since that bonus is only defined for the standard 2-Alien
   case.
 
-### Teams mode (`mode: 'teams'`) — user-designed variant, not in the physical rules
+### Teams mode (`mode: 'teams'`) — faithful port of the physical 2-team rules
 
-The host splits players into 2 fixed teams in the lobby (auto-balanced, tap a player to swap
-their team). Each team always has exactly one Alien and 1+ Humans; **both teams play
-simultaneously** under one shared turn timer, racing the exact same shared concept
-(`gs.currentConcept` — the same field ffa mode uses, just repurposed here since only one mode
-is ever active per game). It's a straight race: whichever team's Alien guesses first wins that
-round and scores; only the Alien slot rotates (within its own team) — team membership never
-changes. This was revised from an earlier "each team has its own secret concept, plus a
-cross-team interception steal" design after the user simplified the request to a shared-word
-race — see git history if that older mechanic is ever worth resurrecting.
+Rebuilt from scratch after the user supplied the actual official rules PDF (two earlier
+invented designs — a per-team-secret "interception steal" version, then a "both teams always
+race the same shared word simultaneously" version — were both replaced; see git history if
+ever curious). This is now a **faithful digital port**: teams alternate turns (never
+simultaneous), race around a physical 16-space **Orbit Tracker** (4 quadrants of 4 spaces,
+confirmed against the user's own board), and the specific quirks below (skip limits, Abduction
+Rounds, Invasions, the asymmetric "equal turns" win condition) all come directly from the
+rulebook, not invented.
 
 ```
-WhatOnEarthLobbyScreen: host taps "Teams", team assignments auto-balance as players join,
-  host can tap any player to swap their team, sets targetScore, clicks Start Game (requires
-  2+ players per team)
-startWOETeamGame(gs, teamAIds, teamBIds, targetScore, 150) → phase: 'playing', mode: 'teams'
-  → teams.A / teams.B built: shuffled memberIds, alienIndex: 0, score: 0
-  → ONE shared concept drawn onto gs.currentConcept/currentConceptSide
+WhatOnEarthLobbyScreen: host taps "Teams", players auto-balance onto Green/Blue (tap to swap),
+  toggles "Unlimited skips" (recommended for a first game) instead of a target-score slider —
+  the board itself defines the finish line now — clicks Start Game (2+ players per team)
+startWOETeamGame(gs, teamAIds, teamBIds, unlimitedSkips) → phase: 'playing', mode: 'teams'
+  → teams.A/B built: shuffled memberIds, alienIndex: 0, position: 0, skipsUsedThisTurn: 0
+  → firstTeamId chosen randomly; currentTeamId = firstTeamId
+  → ONE concept drawn onto gs.currentConcept/currentConceptSide; turnTimerEndsAt = now + 120s
 
-Every Human (on EITHER team — the concept isn't secret to one side) sees the same concept,
-with 3 buttons:
-  "Team A got it!"  → markTeamRaceWin(gs, 'A')
-  "Team B got it!"  → markTeamRaceWin(gs, 'B')
-  "Skip"            → skipTeamConcept(gs)
+ONLY the active team (gs.currentTeamId) plays each turn — the other team spectates (and can
+SEE the concept too; it's not secret from spectators per the rules' FAQ, only from the active
+team's own Alien). The active team's Humans have 3 possible actions:
+  "Our Alien got it!"        → markTeamGuess(gs)          — +1 space, concept advances
+  "Invader ({name}) got it!" → markInvaderGuess(gs)        — only shown if activeInvasion is
+                                                              set; nobody scores, concept still
+                                                              advances (denies the leader's point)
+  "Skip"                     → skipTeamConcept(gs)         — capped per turn by quadrant
+                                                              (Q1=4, Q2=3, Q3=2, Q4=1; unlimited
+                                                              if the host enabled that toggle)
 
-markTeamRaceWin() scores IMMEDIATELY (not deferred to end-of-turn, unlike ffa mode):
-  - Winning team +2, and every 3rd race that SAME team wins in a row this turn nets +1 more
-    (boost) — tracked via winsThisTurn, reset each turn
-  - The shared concept advances either way (flip side, or draw a fresh card) — there's no
-    "second place" credit for the same word once someone's won the race
-  - Checked after every mark: first team to reach targetScore → phase: 'ended' immediately
-
-Timer hits 0 → host client calls resolveTeamTurn(): rotates BOTH teams' alienIndex by 1,
-  resets each team's winsThisTurn to 0, deals ONE fresh shared concept, restarts the shared
-  timer. No scoring happens here — it already happened live via markTeamRaceWin().
+Timer hits 0 (ordinary turn) → host calls resolveTeamTurn():
+  - If we're already in the post-orbit grace period AND it's the second team's granted final
+    turn ending → compare gs.teams.A/B.position; higher wins, or a 2-guess tiebreaker Abduction
+    if exactly equal
+  - Otherwise → rotate the finishing team's alienIndex, reset their skipsUsedThisTurn, clear
+    any activeInvasion, flip currentTeamId, deal a fresh concept, restart the 120s timer
 ```
 
-Design decisions specific to Teams mode:
+**Abduction Rounds** — `checkAbductionTrigger()` fires automatically (not a player action)
+whenever a team's move lands them on the exact same space as the other team, in Quadrant 2+
+(per the rule "once both teams make it out of Quadrant 1, Abductions are fair game"). This
+pauses the ordinary timer (`turnTimerEndsAt: null` — untimed) and both teams' CURRENT Aliens
+(no separate nomination step — kept simple) race the same freshly-drawn concept via
+`markAbductionGuess(gs, teamId)` until one side reaches the required count: 1 guess in
+Quadrant 2/3, 2 guesses in Quadrant 4 or a game-ending tiebreaker. The winner's team gets +1
+space; **the team that was landed ON (not necessarily the round's winner) always takes the
+next ordinary turn** — `resolveTeamTurn` never runs for this transition, `markAbductionGuess`
+sets `currentTeamId` directly to `otherTeam(abduction.initiatorTeamId)`.
 
-- **This mode doesn't exist in the physical rules** — it's an original variant the user
-  requested (two simultaneous teams, one shared Alien slot per team that rotates internally,
-  both racing an identical concept). The point values are judgment calls, not transcribed from
-  a rulebook — tune the constants at the top of `woeGameLogic.ts`
-  (`TEAM_RACE_WIN_POINTS = 2`, `TEAM_BOOST_EVERY = 3`, `TEAM_BOOST_BONUS = 1`) if the balance
-  feels off in practice.
-- **The concept is genuinely shared, not per-team secret.** `WOEGameState.currentConcept` /
-  `currentConceptSide` are the same top-level fields ffa mode uses — Teams mode just uses them
-  for the one concept both teams see, instead of "the current Aliens' concept." `WOETeam` has
-  no `currentConcept` field at all. Because nobody's translation is secret from the other team,
-  ANY Human (regardless of which team they're on) can credit either team's Alien — there's no
-  need to restrict the "Team A got it" button to Team A's own Humans.
-- **Scoring is immediate (per-guess), not batched at end-of-turn like ffa mode.** ffa mode
-  defers to `resolveWOETurn()` at the timer's end because it needs the *final* tally to check
-  the shutout bonus (comparing both Aliens' totals). Teams mode has nothing like that to wait
-  for — a race is won the instant someone calls it — so scoring immediately also lets the win
-  condition fire mid-turn, the moment a team crosses the target, rather than waiting for the
-  timer.
-- **No "finish the round for turn fairness" grace period, unlike ffa mode.** ffa mode's target
-  trigger waits for the sliding-window lap to complete so every player gets equal Alien turns
-  before ending (see the ffa design notes above). Teams mode has no shared "lap" — each team's
-  Alien rotation is independent of the other team's, and can even have different team sizes —
-  so "first team to the target wins" is applied literally and immediately, per the user's
-  explicit instruction ("first to the target should win").
-- **`winsThisTurn` (for the boost) is per-team and resets every turn** — it counts races that
-  specific team has won since the last rotation, not a running game-long streak, so the boost
-  rewards a hot streak within a single 2.5-minute turn rather than accumulating forever.
+**Invasions** — a voluntary sabotage a trailing team can declare against the *current* leading
+team's turn. `canInvade(gs, invadingTeamId)` implements the *exact* two conditions from the
+rules (not a general "N quadrants behind" rule): leader in Quadrant 4 while the trailer isn't,
+OR leader in Quadrant 3 specifically while the trailer is still in Quadrant 1 — Q3-vs-Q2 or
+Q2-vs-Q1 do **not** qualify, quirky as that is; it's transcribed as written. Only declarable
+while it's actually the leader's turn (`gs.currentTeamId === leaderId`) and no invasion/abduction
+is already active. `declareInvasion()` nominates the invading team's own currently-assigned
+Alien (again, no separate nomination UI) to race the leader's Alien for that turn's concepts;
+`markInvaderGuess()` advances the concept with zero score change for anyone if the invader
+calls it first. `activeInvasion` is cleared the moment the invaded turn ends (`resolveTeamTurn`),
+so it must be re-declared each time the trailing team wants to sabotage a subsequent turn.
+
+**The asymmetric "equal turns" win condition** (`checkOrbitCompletion()`) is the trickiest
+piece of state to get right — see the two-case breakdown:
+
+- If the team that is **NOT** `gs.firstTeamId` completes an orbit (position ≥ 16) first, they
+  win immediately — since turns strictly alternate starting with `firstTeamId`, this can only
+  happen on the second team's own ordinary turn, by which point both teams already have an
+  equal turn count, so there's no fairness reason to wait.
+- If `gs.firstTeamId` completes an orbit first, `finalRoundTriggered` flips true but the game
+  does **not** end yet — the other team's very next turn (guaranteed by strict alternation) is
+  their one granted "final turn." Only once *that* turn's `resolveTeamTurn()` fires does the
+  game compare final positions (or kick off a 2-guess tiebreaker Abduction if they're exactly
+  equal) — checked via `gs.finalRoundTriggered && gs.currentTeamId !== gs.firstTeamId` at the
+  top of `resolveTeamTurn()`, specifically so it doesn't misfire at the end of `firstTeamId`'s
+  own crossing turn (when `finalRoundTriggered` has *just* become true in the same turn).
+
+Design decisions and simplifications:
+
+- **Team labels/colors are fixed to "Green"/"Blue"** (`WOE_TEAM_LABELS`, `WOE_TEAM_COLORS` in
+  `types/whatOnEarth.ts`) to match the physical UFO tokens — internally still `WOETeamId = 'A'
+  | 'B'` to avoid renaming everywhere; only the *display* changed.
+- **No separate "nominate an Invader/Abduction-Alien" UI** — both mechanics reuse whichever
+  player is already that team's current Alien (from the ordinary rotation) rather than adding
+  an extra selection step. The physical rules do use the word "nominate," so a future session
+  could add a genuine picker if this feels too restrictive in practice.
+- **The Skeleton Crew co-op variant (2-3 players or "everyone vs. the clock") from the same
+  rulebook was NOT implemented** — out of scope for this pass; the ask was specifically "make
+  the team rules work properly." Worth a follow-up if requested.
+- **`gs.targetScore` is unused/irrelevant in Teams mode** (set to `0` by `startWOETeamGame`) —
+  the physical board's fixed 16-space track replaces it entirely; ffa mode still uses it
+  normally. The lobby only shows the target-score slider when `mode === 'ffa'`.
 - **Team sizes can differ, and are enforced independently (`MIN_TEAM_SIZE = 2`)** — no
   requirement that both teams be equal, only that each has at least 1 Alien + 1 Human at all
-  times (`canStartWOETeams()` in `woeGameLogic.ts` gates the lobby's Start button).
+  times (`canStartWOETeams()` gates the lobby's Start button).
+- **All of this was verified with a Node.js repro script** (esbuild-bundled `woeGameLogic.ts`,
+  no browser) covering: quadrant-scaled skip caps, turn alternation, both branches of the
+  asymmetric win condition, the tiebreaker Abduction, same-space Abduction triggering with the
+  correct "abducted team goes next," and Invasion eligibility/effect — all passed before this
+  was considered done.
 
 ---
 

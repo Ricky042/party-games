@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { startWOEGame, startWOETeamGame, canStartWOETeams } from '../utils/woeGameLogic'
-import { WOEMode, WOETeamId } from '../types/whatOnEarth'
+import { WOEMode, WOETeamId, WOE_TEAM_LABELS, WOE_TEAM_COLORS } from '../types/whatOnEarth'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -12,6 +12,7 @@ export function WhatOnEarthLobbyScreen({ game }: { game: GameHook }) {
   const [targetScore, setTargetScore] = useState(20)
   const [mode, setMode] = useState<WOEMode>('ffa')
   const [teamOf, setTeamOf] = useState<Record<string, WOETeamId>>({})
+  const [unlimitedSkips, setUnlimitedSkips] = useState(false)
 
   const players = woeGameState?.players ?? {}
   const seatOrder = woeGameState?.seatOrder ?? []
@@ -48,7 +49,7 @@ export function WhatOnEarthLobbyScreen({ game }: { game: GameHook }) {
   async function handleStart() {
     if (!woeGameState) return
     if (mode === 'teams') {
-      const updates = startWOETeamGame(woeGameState, teamAIds, teamBIds, targetScore, 150)
+      const updates = startWOETeamGame(woeGameState, teamAIds, teamBIds, unlimitedSkips)
       await updateRoom(updates as Record<string, unknown>)
     } else {
       const updates = startWOEGame(woeGameState, targetScore, 150)
@@ -109,19 +110,40 @@ export function WhatOnEarthLobbyScreen({ game }: { game: GameHook }) {
               </div>
             </div>
 
-            <div>
-              <label style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: '#8878a8' }}>
-                Race to: <span style={{ color: '#7ee0a8', fontWeight: 700 }}>{targetScore} {mode === 'teams' ? 'points' : 'spaces'}</span>
-              </label>
-              <input
-                type="range" min={10} max={30} step={1} value={targetScore}
-                onChange={e => setTargetScore(Number(e.target.value))}
-                className="w-full mt-3"
-              />
-              <div className="flex justify-between mt-1" style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8' }}>
-                <span>Short</span><span>Standard</span><span>Long</span>
+            {mode === 'teams' ? (
+              <button
+                className="w-full flex items-center justify-between touch-manipulation"
+                style={{ padding: '10px 12px', borderRadius: 10, background: 'rgba(255,255,255,.03)', border: '1px solid rgba(255,255,255,.08)' }}
+                onClick={() => setUnlimitedSkips(v => !v)}
+              >
+                <span style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8', textAlign: 'left' }}>
+                  Unlimited skips <span style={{ opacity: .7 }}>(recommended for your first game)</span>
+                </span>
+                <span style={{
+                  flexShrink: 0, width: 40, height: 22, borderRadius: 11, marginLeft: 10, position: 'relative',
+                  background: unlimitedSkips ? 'rgba(126,224,168,.4)' : 'rgba(136,120,168,.2)',
+                }}>
+                  <span style={{
+                    position: 'absolute', top: 2, left: unlimitedSkips ? 20 : 2, width: 18, height: 18, borderRadius: '50%',
+                    background: unlimitedSkips ? '#7ee0a8' : '#8878a8', transition: 'left .15s',
+                  }} />
+                </span>
+              </button>
+            ) : (
+              <div>
+                <label style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: '#8878a8' }}>
+                  Race to: <span style={{ color: '#7ee0a8', fontWeight: 700 }}>{targetScore} spaces</span>
+                </label>
+                <input
+                  type="range" min={10} max={30} step={1} value={targetScore}
+                  onChange={e => setTargetScore(Number(e.target.value))}
+                  className="w-full mt-3"
+                />
+                <div className="flex justify-between mt-1" style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8' }}>
+                  <span>Short</span><span>Standard</span><span>Long</span>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         )}
 
@@ -134,7 +156,7 @@ export function WhatOnEarthLobbyScreen({ game }: { game: GameHook }) {
             {ordered.map(id => {
               const p = players[id]
               const team = teamOf[id]
-              const teamColor = team === 'A' ? '#7ee0a8' : '#ec4899'
+              const teamColor = team ? WOE_TEAM_COLORS[team] : p.color
               const isTeamsUI = mode === 'teams' && woeAmHost
               return (
                 <button
@@ -149,9 +171,9 @@ export function WhatOnEarthLobbyScreen({ game }: { game: GameHook }) {
                   }}
                 >
                   <span style={{ fontFamily: '"Cinzel",serif', fontSize: 14, color: '#e8d5b0', flex: 1 }}>{p.name}</span>
-                  {mode === 'teams' && (
-                    <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 11, fontWeight: 700, color: teamColor, marginRight: 10 }}>
-                      TEAM {team}
+                  {mode === 'teams' && team && (
+                    <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 11, fontWeight: 700, color: teamColor, marginRight: 10, textTransform: 'uppercase' }}>
+                      {WOE_TEAM_LABELS[team]}
                     </span>
                   )}
                   {p.isHost
@@ -168,9 +190,10 @@ export function WhatOnEarthLobbyScreen({ game }: { game: GameHook }) {
           <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#7ee0a8', marginBottom: 9, letterSpacing: .5 }}>How to Play</p>
           {mode === 'teams' ? (
             <div style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(201,185,220,.72)', lineHeight: 1.65 }}>
-              <p>Two teams play <span style={{ color: '#e8d5b0' }}>at the same time</span>, each with one Alien guessing while the rest translate — <em style={{ color: '#f0dca0' }}>both teams race the exact same concept.</em></p>
-              <p className="mt-[5px]">Your Alien rotates within your own team every 2.5 minutes. The first Alien — from either team — to correctly guess wins the race and scores for their team.</p>
-              <p className="mt-[5px]">First team to the target score <b>wins immediately.</b></p>
+              <p>Teams <span style={{ color: '#e8d5b0' }}>Green and Blue take turns</span> — 2 minutes to translate as many concepts as you can for your Alien. The other team spectates (they know the word too — no pressure!).</p>
+              <p className="mt-[5px]">Move 1 space per correct guess around the 16-space Orbit Tracker. Skips per turn are capped by your quadrant (4 → 3 → 2 → 1).</p>
+              <p className="mt-[5px]"><em style={{ color: '#f0dca0' }}>Land on the other team's space</em> (Quadrant 2+) to trigger an Abduction — both Aliens race the same concept. Fall far enough behind and you can <em style={{ color: '#f0dca0' }}>Invade</em> the leader's turn to sabotage their scoring.</p>
+              <p className="mt-[5px]">First team back to Start <b>completes the orbit and wins</b> — but both teams always get equal turns first.</p>
             </div>
           ) : (
             <div style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(201,185,220,.72)', lineHeight: 1.65 }}>

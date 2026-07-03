@@ -1,15 +1,15 @@
-import { WOEEarthCard, WOEGameState, WOEPlayer, WOETeam, WOETeamId, WOE_COLORS } from '../types/whatOnEarth'
+import {
+  WOEEarthCard, WOEGameState, WOEPlayer, WOETeam, WOETeamId, WOEAbduction, WOE_COLORS,
+  WOE_TRACK_LENGTH, WOE_SKIPS_BY_QUADRANT, WOE_TEAM_LABELS,
+} from '../types/whatOnEarth'
 import { WOE_CONCEPTS } from '../data/whatOnEarthWords'
 
 const BOOST_EVERY = 3          // every N concepts guessed collectively nets Humans a bonus space
 const SHUTOUT_MIN_GUESSES = 3  // an Alien needs this many (while the other gets 0) for a shutout bonus
 
-// ── Teams mode scoring constants ──────────────────────────────────────────────
-// Both teams race the same shared concept — whichever Alien guesses it first wins the race.
-const TEAM_RACE_WIN_POINTS = 2   // awarded to whichever team's Alien guesses first
-const TEAM_BOOST_EVERY = 3       // every N races the SAME team wins in a row this turn
-const TEAM_BOOST_BONUS = 1       // ...nets that team this many bonus points
-const MIN_TEAM_SIZE = 2          // 1 Alien + at least 1 Human, always
+// ── Teams mode constants ───────────────────────────────────────────────────────
+const MIN_TEAM_SIZE = 2               // 1 Alien + at least 1 Human, always
+const WOE_TEAM_TURN_SECONDS = 120     // 2 minutes per turn, per the physical team rules
 
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr]
@@ -68,6 +68,12 @@ export function buildInitialWOEState(roomCode: string, hostId: string, hostName:
     targetScore: 20,
     deck: [],
     teams: null,
+    firstTeamId: null,
+    currentTeamId: null,
+    unlimitedSkips: false,
+    finalRoundTriggered: false,
+    activeAbduction: null,
+    activeInvasion: null,
     startOffset: 0,
     turnIndex: 0,
     alienIds: null,
@@ -136,17 +142,54 @@ export function startWOEGame(
 }
 
 // ── Teams mode ─────────────────────────────────────────────────────────────────
+// Faithful digital port of the physical 2-team ruleset: teams ALTERNATE turns (never
+// simultaneous) racing around a 16-space Orbit Tracker (4 quadrants of 4 spaces each).
+
+export function otherTeam(teamId: WOETeamId): WOETeamId {
+  return teamId === 'A' ? 'B' : 'A'
+}
+
+export function quadrantOf(position: number): number {
+  const clamped = Math.max(0, Math.min(position, WOE_TRACK_LENGTH))
+  return Math.max(1, Math.ceil(clamped / 4))
+}
+
+export function skipLimitFor(gs: WOEGameState, teamId: WOETeamId): number {
+  if (gs.unlimitedSkips) return Infinity
+  return WOE_SKIPS_BY_QUADRANT[quadrantOf(gs.teams![teamId].position)]
+}
 
 export function canStartWOETeams(teamAIds: string[], teamBIds: string[]): boolean {
   return teamAIds.length >= MIN_TEAM_SIZE && teamBIds.length >= MIN_TEAM_SIZE
+}
+
+// Eligible when the leading team is in Quadrant 4 (while the trailer isn't), or the leader is
+// in Quadrant 3 specifically while the trailer is still in Quadrant 1 — exactly the two cases
+// named in the rules, not a general "gap of N quadrants" rule (Q3-vs-Q2 doesn't qualify, e.g.).
+export function canInvade(gs: WOEGameState, invadingTeamId: WOETeamId): boolean {
+  if (!gs.teams || gs.activeInvasion || gs.activeAbduction) return false
+  const leaderId = otherTeam(invadingTeamId)
+  if (gs.currentTeamId !== leaderId) return false
+  const trailer = gs.teams[invadingTeamId].position
+  const leader = gs.teams[leaderId].position
+  if (trailer >= leader) return false
+  const leaderQ = quadrantOf(leader)
+  const trailerQ = quadrantOf(trailer)
+  if (leaderQ === 4 && trailerQ !== 4) return true
+  if (leaderQ === 3 && trailerQ === 1) return true
+  return false
+}
+
+export function declareInvasion(gs: WOEGameState, invadingTeamId: WOETeamId, invaderPlayerId: string): Partial<WOEGameState> {
+  if (!canInvade(gs, invadingTeamId)) return {}
+  return { activeInvasion: { invadingTeamId, invaderPlayerId } }
 }
 
 export function startWOETeamGame(
   gs: WOEGameState,
   teamAIds: string[],
   teamBIds: string[],
-  targetScore: number,
-  turnDurationSeconds: number
+  unlimitedSkips: boolean
 ): Partial<WOEGameState> {
   const deck0 = buildShuffledDeck()
   const { concept, deck } = drawTwoConcepts(deck0)
@@ -156,82 +199,186 @@ export function startWOETeamGame(
     resetPlayers[id] = { ...p, score: 0, alienTurnsPlayed: 0 }
   }
 
-  const teamA: WOETeam = { memberIds: shuffle(teamAIds), alienIndex: 0, score: 0, winsThisTurn: 0 }
-  const teamB: WOETeam = { memberIds: shuffle(teamBIds), alienIndex: 0, score: 0, winsThisTurn: 0 }
+  const teamA: WOETeam = { memberIds: shuffle(teamAIds), alienIndex: 0, position: 0, skipsUsedThisTurn: 0 }
+  const teamB: WOETeam = { memberIds: shuffle(teamBIds), alienIndex: 0, position: 0, skipsUsedThisTurn: 0 }
+  const firstTeamId: WOETeamId = Math.random() < 0.5 ? 'A' : 'B'
 
   return {
     phase: 'playing',
     mode: 'teams',
     players: resetPlayers,
-    targetScore,
-    turnDurationSeconds,
     deck,
     teams: { A: teamA, B: teamB },
+    firstTeamId,
+    currentTeamId: firstTeamId,
+    unlimitedSkips,
+    finalRoundTriggered: false,
+    activeAbduction: null,
+    activeInvasion: null,
     currentConcept: concept,
     currentConceptSide: 'A',
-    turnTimerEndsAt: Date.now() + turnDurationSeconds * 1000,
+    turnDurationSeconds: WOE_TEAM_TURN_SECONDS,
+    turnTimerEndsAt: Date.now() + WOE_TEAM_TURN_SECONDS * 1000,
     turnResolved: false,
     // ffa-only fields, cleared/irrelevant in Teams mode
-    startOffset: 0, turnIndex: 0, alienIds: null,
+    targetScore: 0, startOffset: 0, turnIndex: 0, alienIds: null,
     alienGuessCounts: {}, triggeredAtTurnIndex: null, isTiebreaker: false, tiebreakerIds: [],
     winnerIds: [], winReason: null,
   }
 }
 
-// Both teams race the same shared concept (gs.currentConcept) — a Human on EITHER team can
-// mark which team's Alien guessed it first (the word isn't secret to one side, so anyone in
-// the room can judge either Alien's shout-out). The winning team scores; the concept then
-// advances for both teams simultaneously — there's no "second place" credit for the same word.
-export function markTeamRaceWin(gs: WOEGameState, winningTeamId: WOETeamId): Partial<WOEGameState> {
-  const teams = { ...gs.teams! }
-  const winnerTeam = { ...teams[winningTeamId] }
-
-  winnerTeam.score += TEAM_RACE_WIN_POINTS
-  winnerTeam.winsThisTurn += 1
-  if (winnerTeam.winsThisTurn % TEAM_BOOST_EVERY === 0) {
-    winnerTeam.score += TEAM_BOOST_BONUS
+// Detects the two "someone completed an orbit" cases. Only ever fires the moment
+// finalRoundTriggered would newly flip true, or the moment the game newly ends outright —
+// re-checking after that is a harmless no-op since the guard conditions no longer hold.
+function checkOrbitCompletion(gs: WOEGameState, teams: Record<WOETeamId, WOETeam>, moverTeamId: WOETeamId): Partial<WOEGameState> {
+  if (teams[moverTeamId].position < WOE_TRACK_LENGTH) return {}
+  if (gs.finalRoundTriggered) return {}
+  if (moverTeamId === gs.firstTeamId) {
+    // The team that went first completes an orbit first — the other team still gets their
+    // turn (handled by resolveTeamTurn's ordinary rotation) before anything is decided.
+    return { finalRoundTriggered: true }
   }
-  teams[winningTeamId] = winnerTeam
-
-  const { concept, side, deck } = advanceConcept(gs.currentConcept, gs.currentConceptSide, gs.deck)
-  const updates: Partial<WOEGameState> = { teams, currentConcept: concept, currentConceptSide: side, deck }
-
-  // First team to reach the target wins immediately — Teams mode has no shared "round" the
-  // way ffa does (each team's Alien rotation is independent), so there's no lap to finish.
-  if (teams[winningTeamId].score >= gs.targetScore) {
-    updates.phase = 'ended'
-    updates.winnerIds = teams[winningTeamId].memberIds
-    updates.winReason = `Team ${winningTeamId} wins!`
-    updates.turnTimerEndsAt = null
+  // The team that went SECOND completes an orbit first — by definition both teams have had
+  // an equal number of turns at this point, so there's no fairness reason to wait.
+  return {
+    phase: 'ended', winnerIds: teams[moverTeamId].memberIds,
+    winReason: `Team ${WOE_TEAM_LABELS[moverTeamId]} completes their orbit and wins!`,
+    turnTimerEndsAt: null,
   }
-
-  return updates
 }
 
-// Anyone can skip the shared concept if it's too hard for either team — no score change.
-export function skipTeamConcept(gs: WOEGameState): Partial<WOEGameState> {
+// A team landing on the exact same space as the other team (Quadrant 2+, once both teams have
+// left Quadrant 1) triggers an untimed Abduction Round: both teams' current Aliens race the
+// same concept until one side reaches the required guess count.
+function checkAbductionTrigger(gs: WOEGameState, teams: Record<WOETeamId, WOETeam>, moverTeamId: WOETeamId): Partial<WOEGameState> | null {
+  const other = otherTeam(moverTeamId)
+  if (teams[moverTeamId].position !== teams[other].position) return null
+  if (quadrantOf(teams[moverTeamId].position) < 2) return null
+  const requiredGuesses = quadrantOf(teams[moverTeamId].position) === 4 ? 2 : 1
+  const { concept, deck } = drawTwoConcepts(gs.deck)
+  const abduction: WOEAbduction = { initiatorTeamId: moverTeamId, requiredGuesses, guessCounts: { A: 0, B: 0 }, isTiebreaker: false }
+  return {
+    activeAbduction: abduction,
+    currentConcept: concept, currentConceptSide: 'A', deck,
+    turnTimerEndsAt: null,
+  }
+}
+
+// The active team's own Alien correctly guessed the shared concept — moves their team forward
+// one space, per "move your UFO token forward one space for every correctly guessed concept."
+export function markTeamGuess(gs: WOEGameState): Partial<WOEGameState> {
+  const teamId = gs.currentTeamId!
+  const teams = { ...gs.teams! }
+  const team = { ...teams[teamId] }
+  team.position += 1
+  teams[teamId] = team
+
+  const orbitUpdate = checkOrbitCompletion(gs, teams, teamId)
+  if (orbitUpdate.phase === 'ended') return { teams, ...orbitUpdate }
+
+  const abductionUpdate = checkAbductionTrigger(gs, teams, teamId)
+  if (abductionUpdate) return { teams, ...orbitUpdate, ...abductionUpdate }
+
+  const { concept, side, deck } = advanceConcept(gs.currentConcept, gs.currentConceptSide, gs.deck)
+  return { teams, ...orbitUpdate, currentConcept: concept, currentConceptSide: side, deck }
+}
+
+// The trailing team's declared Invader guessed the leading team's concept first — nobody
+// scores, but the concept is used up either way, denying the leader's point for that round.
+export function markInvaderGuess(gs: WOEGameState): Partial<WOEGameState> {
   const { concept, side, deck } = advanceConcept(gs.currentConcept, gs.currentConceptSide, gs.deck)
   return { currentConcept: concept, currentConceptSide: side, deck }
 }
 
-// Called when the shared turn timer runs out in Teams mode. Rotates each team's Alien to the
-// next member, deals a fresh shared concept, and resets the timer. Scoring already happened
-// live (via markTeamRaceWin) so there's nothing to tally here.
-export function resolveTeamTurn(gs: WOEGameState): Partial<WOEGameState> {
+// The active team skips a concept that's too hard — capped per turn by their current
+// quadrant's skip limit (or unlimited, if the host enabled that for a first game).
+export function skipTeamConcept(gs: WOEGameState): Partial<WOEGameState> {
+  const teamId = gs.currentTeamId!
   const teams = { ...gs.teams! }
-  for (const tid of ['A', 'B'] as WOETeamId[]) {
-    const team = { ...teams[tid] }
-    team.alienIndex = (team.alienIndex + 1) % team.memberIds.length
-    team.winsThisTurn = 0
-    teams[tid] = team
+  const team = { ...teams[teamId] }
+  if (team.skipsUsedThisTurn >= skipLimitFor(gs, teamId)) return {}
+  team.skipsUsedThisTurn += 1
+  teams[teamId] = team
+  const { concept, side, deck } = advanceConcept(gs.currentConcept, gs.currentConceptSide, gs.deck)
+  return { teams, currentConcept: concept, currentConceptSide: side, deck }
+}
+
+// A team's Alien guessed correctly during an Abduction Round. Once a side reaches the required
+// count they win the round (+1 space, unless this is the game-ending tiebreaker); the ABDUCTED
+// team (whoever got landed on, not necessarily the round's winner) always takes the next turn.
+export function markAbductionGuess(gs: WOEGameState, teamId: WOETeamId): Partial<WOEGameState> {
+  const abduction = gs.activeAbduction!
+  const guessCounts = { ...abduction.guessCounts, [teamId]: (abduction.guessCounts[teamId] ?? 0) + 1 }
+
+  if (guessCounts[teamId] < abduction.requiredGuesses) {
+    const { concept, deck } = drawTwoConcepts(gs.deck)
+    return {
+      activeAbduction: { ...abduction, guessCounts },
+      currentConcept: concept, currentConceptSide: 'A', deck,
+    }
   }
+
+  if (abduction.isTiebreaker) {
+    return {
+      phase: 'ended', winnerIds: gs.teams![teamId].memberIds,
+      winReason: `Team ${WOE_TEAM_LABELS[teamId]} wins the tiebreaker and the game!`,
+      activeAbduction: null, turnTimerEndsAt: null,
+    }
+  }
+
+  const teams = { ...gs.teams! }
+  const winner = { ...teams[teamId] }
+  winner.position += 1
+  teams[teamId] = winner
+
+  const abductedTeamId = otherTeam(abduction.initiatorTeamId)
+  const { concept, deck } = drawTwoConcepts(gs.deck)
+
+  const orbitUpdate = checkOrbitCompletion(gs, teams, teamId)
+  return {
+    teams, activeAbduction: null, currentTeamId: abductedTeamId,
+    currentConcept: concept, currentConceptSide: 'A', deck,
+    turnTimerEndsAt: orbitUpdate.phase === 'ended' ? null : Date.now() + gs.turnDurationSeconds * 1000,
+    ...orbitUpdate,
+  }
+}
+
+// Called when the shared turn timer runs out on an ordinary (non-Abduction) turn. If we're
+// already in the post-orbit grace period and it's the granted second turn wrapping up, decide
+// the game (or kick off a tiebreaker). Otherwise, rotate the finishing team's Alien, clear
+// their skip count and any invasion against them, flip to the other team, deal a fresh concept.
+export function resolveTeamTurn(gs: WOEGameState): Partial<WOEGameState> {
+  if (gs.finalRoundTriggered && gs.currentTeamId !== gs.firstTeamId) {
+    const teams = gs.teams!
+    const posA = teams.A.position, posB = teams.B.position
+    if (posA === posB) {
+      const { concept, deck } = drawTwoConcepts(gs.deck)
+      return {
+        activeAbduction: { initiatorTeamId: gs.firstTeamId!, requiredGuesses: 2, guessCounts: { A: 0, B: 0 }, isTiebreaker: true },
+        currentConcept: concept, currentConceptSide: 'A', deck,
+        turnTimerEndsAt: null, turnResolved: false,
+      }
+    }
+    const winnerId: WOETeamId = posA > posB ? 'A' : 'B'
+    return {
+      phase: 'ended', winnerIds: teams[winnerId].memberIds,
+      winReason: `Team ${WOE_TEAM_LABELS[winnerId]} finishes furthest past the start and wins!`,
+      turnTimerEndsAt: null,
+    }
+  }
+
+  const finishedTeamId = gs.currentTeamId!
+  const teams = { ...gs.teams! }
+  const finished = { ...teams[finishedTeamId] }
+  finished.alienIndex = (finished.alienIndex + 1) % finished.memberIds.length
+  finished.skipsUsedThisTurn = 0
+  teams[finishedTeamId] = finished
 
   const { concept, deck } = drawTwoConcepts(gs.deck)
 
   return {
-    teams, deck,
-    currentConcept: concept,
-    currentConceptSide: 'A',
+    teams, currentTeamId: otherTeam(finishedTeamId), activeInvasion: null,
+    currentConcept: concept, currentConceptSide: 'A', deck,
     turnTimerEndsAt: Date.now() + gs.turnDurationSeconds * 1000,
     turnResolved: false,
   }
@@ -356,6 +503,12 @@ export function returnToWOELobby(gs: WOEGameState): Partial<WOEGameState> {
     players: resetPlayers,
     deck: [],
     teams: null,
+    firstTeamId: null,
+    currentTeamId: null,
+    unlimitedSkips: false,
+    finalRoundTriggered: false,
+    activeAbduction: null,
+    activeInvasion: null,
     turnIndex: 0,
     alienIds: null,
     currentConcept: null,

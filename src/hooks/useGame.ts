@@ -156,6 +156,12 @@ function normalizeWOEGame(data: unknown): WOEGameState {
     triggeredAtTurnIndex: gs.triggeredAtTurnIndex ?? null,
     winReason: gs.winReason ?? null,
     teams,
+    firstTeamId: gs.firstTeamId ?? null,
+    currentTeamId: gs.currentTeamId ?? null,
+    unlimitedSkips: gs.unlimitedSkips ?? false,
+    finalRoundTriggered: gs.finalRoundTriggered ?? false,
+    activeAbduction: gs.activeAbduction ?? null,
+    activeInvasion: gs.activeInvasion ?? null,
   }
 }
 
