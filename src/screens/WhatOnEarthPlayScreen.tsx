@@ -12,6 +12,26 @@ type GameHook = ReturnType<typeof useGame>
 
 const TRANSLATOR_LENGTH = 10
 
+// Weighted by approximate English letter frequency (per Wikipedia's standard corpus figures) so
+// common starting letters (E, T, A, O, I, N, S...) come up far more often than rare ones — and
+// Q/X/Z are dropped entirely, since there are barely any common English words to start with
+// them, making a card that draws one nearly unplayable rather than just "harder."
+const WEIGHTED_LETTERS: [string, number][] = [
+  ['E', 127], ['T', 91], ['A', 82], ['O', 75], ['I', 70], ['N', 67], ['S', 63], ['H', 61], ['R', 60],
+  ['D', 43], ['L', 40], ['C', 28], ['U', 28], ['M', 24], ['W', 24], ['F', 22], ['G', 20], ['Y', 20],
+  ['P', 19], ['B', 15], ['V', 10], ['K', 8], ['J', 2],
+]
+const TOTAL_LETTER_WEIGHT = WEIGHTED_LETTERS.reduce((sum, [, w]) => sum + w, 0)
+
+function randomWeightedLetter(): string {
+  let r = Math.random() * TOTAL_LETTER_WEIGHT
+  for (const [letter, weight] of WEIGHTED_LETTERS) {
+    r -= weight
+    if (r <= 0) return letter
+  }
+  return WEIGHTED_LETTERS[WEIGHTED_LETTERS.length - 1][0]
+}
+
 // Always exactly 2 or 3 wildcard ("_" = any letter) positions, placed randomly — enough to keep
 // the card guessable without making it trivially easy.
 function randomTranslatorSequence(): string[] {
@@ -22,7 +42,7 @@ function randomTranslatorSequence(): string[] {
   }
   const out: string[] = []
   for (let i = 0; i < TRANSLATOR_LENGTH; i++) {
-    out.push(wildPositions.has(i) ? '_' : String.fromCharCode(65 + Math.floor(Math.random() * 26)))
+    out.push(wildPositions.has(i) ? '_' : randomWeightedLetter())
   }
   return out
 }
@@ -30,40 +50,38 @@ function randomTranslatorSequence(): string[] {
 // Cached per-player (module-level, never synced to Firebase — purely a private client-side
 // aid) so switching between solo-mode POVs doesn't hand a player a fresh random sequence — or
 // lose their tapped-used progress — every time their view remounts (e.g. crossing the
-// Alien/Human branch, or the turn changing underneath a stable component instance).
-interface TranslatorState { seq: string[]; used: Set<number> }
+// Alien/Human branch). Keyed on `turnKey` (the turn's turnTimerEndsAt) so a fresh card is dealt
+// automatically the moment a new turn/round starts, whether or not the previous card was used up.
+interface TranslatorState { seq: string[]; used: Set<number>; turnKey: number | null }
 const translatorCache = new Map<string, TranslatorState>()
 
-function getTranslatorState(playerId: string): TranslatorState {
-  let state = translatorCache.get(playerId)
-  if (!state) {
-    state = { seq: randomTranslatorSequence(), used: new Set() }
-    translatorCache.set(playerId, state)
-  }
-  return state
+function getTranslatorState(playerId: string, turnKey: number | null): TranslatorState {
+  const state = translatorCache.get(playerId)
+  if (state && state.turnKey === turnKey) return state
+  return dealNewTranslatorCard(playerId, turnKey)
 }
 
-function dealNewTranslatorCard(playerId: string): TranslatorState {
-  const state: TranslatorState = { seq: randomTranslatorSequence(), used: new Set() }
+function dealNewTranslatorCard(playerId: string, turnKey: number | null): TranslatorState {
+  const state: TranslatorState = { seq: randomTranslatorSequence(), used: new Set(), turnKey }
   translatorCache.set(playerId, state)
   return state
 }
 
-// Tap a letter the moment you say a word for it. Once every tile on the card has been used,
-// a fresh card is dealt automatically — no manual "new card" action needed.
-function TranslatorCard({ playerId }: { playerId: string }) {
-  const [state, setState] = useState<TranslatorState>(() => getTranslatorState(playerId))
-  useEffect(() => { setState(getTranslatorState(playerId)) }, [playerId])
+// Tap a letter the moment you say a word for it. Once every tile on the card has been used, or
+// a new turn/round begins, a fresh card is dealt automatically — no manual "new card" action.
+function TranslatorCard({ playerId, turnKey }: { playerId: string; turnKey: number | null }) {
+  const [state, setState] = useState<TranslatorState>(() => getTranslatorState(playerId, turnKey))
+  useEffect(() => { setState(getTranslatorState(playerId, turnKey)) }, [playerId, turnKey])
 
   function toggleTile(i: number) {
     const used = new Set(state.used)
     if (used.has(i)) used.delete(i)
     else used.add(i)
     if (used.size >= state.seq.length) {
-      setState(dealNewTranslatorCard(playerId))
+      setState(dealNewTranslatorCard(playerId, turnKey))
       return
     }
-    const next: TranslatorState = { seq: state.seq, used }
+    const next: TranslatorState = { seq: state.seq, used, turnKey }
     translatorCache.set(playerId, next)
     setState(next)
   }
@@ -93,7 +111,7 @@ function TranslatorCard({ playerId }: { playerId: string }) {
         })}
       </div>
       <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 11, color: 'rgba(136,120,168,.7)', textAlign: 'center' }}>
-        Say a word starting with each letter, in order (_ = any word) — tap it once you've used it. A new card deals automatically once they're all used.
+        Say a word starting with each letter, in order (_ = any word) — tap it once you've used it. A new card deals automatically once they're all used, or when a new round starts.
       </p>
     </div>
   )
@@ -523,7 +541,7 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
                     </p>
                   </div>
                   <WoeCTA label="✓ OUR ALIEN GOT IT!" onClick={handleAbductionGuess} fontSize={13} />
-                  <TranslatorCard playerId={myPlayerId} />
+                  <TranslatorCard playerId={myPlayerId} turnKey={gs.turnTimerEndsAt} />
                 </div>
               )}
 
@@ -664,7 +682,7 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
                   </button>
                 </div>
 
-                <TranslatorCard playerId={myPlayerId} />
+                <TranslatorCard playerId={myPlayerId} turnKey={gs.turnTimerEndsAt} />
               </div>
             )}
           </div>
@@ -772,7 +790,7 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
                 </button>
               </div>
 
-              <TranslatorCard playerId={myPlayerId} />
+              <TranslatorCard playerId={myPlayerId} turnKey={gs.turnTimerEndsAt} />
             </div>
           )}
 
