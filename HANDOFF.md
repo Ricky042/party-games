@@ -9,6 +9,7 @@ A mobile-first PWA called **Party Games** that automates several social/party ga
 3. **A Fake Artist Goes to New York** (4–10 players, drawing game with an imposter)
 4. **Skull** (2–6 players, bluffing/bidding coaster game)
 5. **What On Earth Are You Talking About?** (4–8+ players, Aliens guess concepts Humans translate; free-for-all or 2-team mode)
+6. **Spyfall** (3–10 players, hidden-role deduction — one Spy vs. everyone else, with a fully player-built location pool)
 
 Every player joins on their own phone. The game orchestrates night order, role abilities, information delivery, nominations, and voting — no physical Storyteller needed. Hosted on Vercel; state syncs via Firebase Realtime Database.
 
@@ -89,7 +90,8 @@ a:\BloodOnTheClocktower\
     │   ├── game.ts               # GameState, Player, RoleId, NightInfoPayload, etc.
     │   ├── fakeArtist.ts         # FAGameState, FAPlayer, FAStroke, FAPhase
     │   ├── skull.ts              # SkullGameState, SkullPlayer, CoasterType
-    │   └── whatOnEarth.ts        # WOEGameState, WOEPlayer, WOEEarthCard
+    │   ├── whatOnEarth.ts        # WOEGameState, WOEPlayer, WOEEarthCard
+    │   └── spyfall.ts            # SpyfallGameState, SpyfallLocation, SpyfallRound, SpyfallVote
     │
     ├── data/
     │   ├── roles.ts              # All TB + BMR role definitions (ROLES map, MINIONS, TOWNSFOLK arrays)
@@ -121,6 +123,10 @@ a:\BloodOnTheClocktower\
     │   │                         #                skipTeamConcept, resolveTeamTurn, markAbductionGuess,
     │   │                         #                canInvade, declareInvasion, canStartWOETeams,
     │   │                         #                quadrantOf, skipLimitFor, otherTeam (teams mode)
+    │   ├── spyfallLogic.ts       # Spyfall: addLocation, removeLocation, canStartSpyfall,
+    │   │                         #          startSpyfallRound, nextSpyfallRound, returnToSpyfallLobby,
+    │   │                         #          callSpyfallVote, castSpyfallVote, resolveSpyfallVoteTimeout,
+    │   │                         #          guessSpyfallLocation, resolveSpyfallRoundTimeout
     │   └── roomCode.ts           # Room code generation, name validation (validateName rejects
     │                              #   empty/invalid/duplicate names and a name matching the room code)
     │
@@ -155,9 +161,14 @@ a:\BloodOnTheClocktower\
         ├── WhatOnEarthLobbyScreen.tsx # WOE lobby: room code, mode toggle (ffa/teams), team
         │                              #   assignment, target-score slider, Start Game — pulp
         │                              #   comic styling, see design decision below
-        └── WhatOnEarthPlayScreen.tsx  # WOE: Alien/Human/Spectator views for both modes, turn
+        ├── WhatOnEarthPlayScreen.tsx  # WOE: Alien/Human/Spectator views for both modes, turn
                                        #   timer, Abduction/Invasion, Rules sheet, win screens —
                                        #   pulp comic styling, see design decision below
+        ├── SpyfallLobbyScreen.tsx     # Spyfall lobby: room code, player list, player-built
+        │                              #   location pool (add/remove), discussion-length slider
+        └── SpyfallPlayScreen.tsx      # Spyfall: Spy/non-Spy reveal, discussion timer, vote-call/
+                                       #   vote sheet, Spy's private location-guess sheet, round
+                                       #   result screen (Next Round / Back to Lobby)
 ```
 
 ---
@@ -720,22 +731,111 @@ otherwise              → the ordinary turn UI (ticking timer, guess/skip butto
 
 ---
 
+## Spyfall Flow
+
+A minimal-component, phone-light hidden-role deduction game — added specifically because the
+user wanted more "verbal/social, phone-as-facilitator-not-the-game" party games (in the same
+spirit as What On Earth), with one twist on the classic Spyfall formula: **the location pool
+isn't a bundled word bank — the players build it themselves** at the table before playing, the
+same way a physical group would write locations on scraps of paper.
+
+```
+SpyfallLobbyScreen: any player types a location into the shared input → addLocation() appends
+  it to gs.locations (case/whitespace-insensitive de-dupe); each entry remembers who added it
+  (SpyfallLocation.addedBy) so only that player (or the host) can remove it. Host adjusts
+  discussionSeconds via a slider (4–15 min, default 8). Start Game enabled once
+  canStartSpyfall(gs) — MIN_PLAYERS (3) seated AND MIN_LOCATIONS (6) in the pool.
+
+startSpyfallRound(gs) → phase: 'playing'
+  → drawLocation() picks a random not-yet-used location (reshuffles the WHOLE pool back in and
+    tries again the moment every location has been drawn this session, so the game can never
+    just run out no matter how many rounds you play with a small pool)
+  → spyId chosen uniformly at random from gs.seatOrder
+  → currentRound: { spyId, locationId, location, timerEndsAt: now + discussionSeconds*1000 }
+
+Every player's SpyfallPlayScreen renders based on whether currentRound.spyId === myPlayerId:
+  Spy view    → no location shown at all; a "🎯 Guess The Location" sheet lists every location
+                in the pool (not just plausible ones — that would leak information) to tap.
+  Non-spy view → "THE LOCATION IS: {location}" card. Everyone (Spy included) sees the shared
+                discussion timer and a "📢 Call For a Vote" button.
+
+Voting: callSpyfallVote() opens gs.activeVote (any player, any time, only if none is already
+  active and no roundResult yet). Every cast vote (castSpyfallVote) immediately re-tallies —
+  the instant a STRICT MAJORITY of all seated players (not just those who've voted) agree on
+  one suspect, the vote resolves right then, without waiting for stragglers:
+    - majority correctly names the Spy  → roundResult: 'spyCaught', round ends, non-Spies win
+    - majority names an innocent player → activeVote just clears (NO penalty, NOT game-ending —
+      see design decision below), lastVoteOutcome records the miss for a transient UI banner,
+      discussion continues
+  If the deadline (20s) passes with no majority at all, resolveSpyfallVoteTimeout() clears the
+  vote the same no-penalty way.
+
+The Spy's own private action, independent of any vote: guessSpyfallLocation(gs, text) compares
+  (case-insensitively) against currentRound.location — correct → 'spyGuessedRight' (Spy wins
+  instantly); wrong → 'spyGuessedWrong' (round ends, non-Spies win instantly). One shot only —
+  the UI's guess sheet closes immediately after either outcome.
+
+Timer hits 0 with no other resolution → resolveSpyfallRoundTimeout() sets 'timeExpired' — the
+  Spy survived the whole round undetected and wins by default.
+
+Any roundResult → RoundResultScreen (reveals the Spy's identity + the actual location either
+  way, so no one's left wondering) → host taps "🔁 Next Round" (nextSpyfallRound — same location-
+  draw/spy-pick logic as the initial start, reusing the existing pool) or "Back to Lobby"
+  (returnToSpyfallLobby — resets phase/round/vote state but deliberately KEEPS gs.locations, so
+  the group doesn't have to re-type their whole location pool to play another session).
+```
+
+Design decisions and simplifications:
+
+- **A wrong majority accusation has zero penalty and does not end the round** — deliberately
+  simplified from house-rule variants where a failed accusation might auto-win the game for the
+  Spy. Digitally, a "free" wrong guess keeps the pacing loose and forgiving for a casual group
+  (per the same "optimize for a fun, light experience" reasoning used throughout this app's
+  party games) — the only two ways a round actually ends are a *correct* majority vote, the Spy's
+  own guess (right or wrong), or the clock running out.
+- **No per-location "roles" (Pilot/Waiter/etc. per location)** — the physical game's fuller
+  version assigns each non-Spy a specific role at the location for extra flavor in their
+  questions. Skipped entirely: since locations here are freeform player text (not a fixed bank
+  with matching role lists), generating meaningful roles per custom location isn't feasible
+  without an LLM or a lot of manual authoring. Everyone just gets the bare location name.
+- **Votes resolve the instant a majority is reached, not after every player has voted** — unlike
+  BotC's night phase (design decision #7, which intentionally waits the full duration so players
+  can change their mind), an accusation vote has no reason to wait once a majority has
+  irreversibly formed; resolving immediately keeps the pace snappy.
+- **`usedLocationIds` resets on `returnToSpyfallLobby` but `locations` itself does not** — the
+  location pool is the one thing worth preserving between sessions (re-typing 6+ locations every
+  time you want another game would be tedious); which locations have already been *drawn* is
+  purely a within-session concern.
+- **Solo Test Mode is supported** (`createSpyfallSoloGame`, `SoloSwitcher.tsx` generalized to
+  `gameState ?? woeGameState ?? spyfallGameState`) even though a room full of fake players can't
+  meaningfully "discuss" anything — it's there for verifying the reveal/vote/round-result state
+  machine across every seat's POV, the same dev-tool rationale as BotC/WOE's solo mode, not for
+  actually playing solo.
+- **Verified with a Node.js repro script** (esbuild-bundled `spyfallLogic.ts`, no browser) —
+  30 assertions covering location add/dedupe/remove, the full round lifecycle, a wrong-majority
+  vote NOT ending the round, a correct-majority vote catching the Spy, a vote timing out with no
+  majority, both Spy-guess outcomes (case-insensitive matching), timer-expiry survival, location-
+  pool exhaustion reshuffling instead of crashing across 5 consecutive rounds on a 1-location
+  pool, and `returnToSpyfallLobby` correctly resetting round state while preserving the pool.
+
+---
+
 ## Solo Test Mode (`src/hooks/useGame.ts`, `SoloSwitcher.tsx`)
 
-Originally BotC-only; now also supports What On Earth (`createWOESoloGame(playerCount)`,
-reachable from Home → Development Tools → 🧪 Solo Test Mode → toggle to "What On Earth"; the
-old standalone home-screen link was folded into the Dev Tools page, see below). Mechanically identical
-to BotC's solo mode: N fake players are created in one room, `soloPlayerIds`/
-`activeSoloPlayerId` (session-storage-backed, key names still say `botc_solo_*` for legacy
-reasons but are generic in practice) track which fake player's POV is currently active, and
-`switchSoloPlayer(id)` flips `myPlayerId` without leaving the room. `SoloSwitcher.tsx` was
-generalized to read `gameState ?? faGameState ?? skullGameState ?? woeGameState` (previously
-hardcoded to BotC's `gameState` only) so the switcher bar and its `App.tsx` padding offset
-both work for either game. Once a solo WOE room is created, the host proceeds through the
-*normal* lobby (pick ffa/teams, assign teams, Start Game) — solo mode doesn't need any
-WOE-specific lobby/play logic, it only needed a way to spin up fake players and let the
-"host" flip between every seat's screen. Fake Artist and Skull still have no solo entry point
-in `HomeScreen.tsx` (not requested, so left as-is).
+Originally BotC-only; now also supports What On Earth (`createWOESoloGame(playerCount)`) and
+Spyfall (`createSpyfallSoloGame(playerCount)`), both reachable from Home → Development Tools →
+🧪 Solo Test Mode → toggle the game-type selector (the old standalone home-screen link was
+folded into the Dev Tools page, see below). Mechanically identical to BotC's solo mode: N fake
+players are created in one room, `soloPlayerIds`/`activeSoloPlayerId` (session-storage-backed,
+key names still say `botc_solo_*` for legacy reasons but are generic in practice) track which
+fake player's POV is currently active, and `switchSoloPlayer(id)` flips `myPlayerId` without
+leaving the room. `SoloSwitcher.tsx` reads `gameState ?? woeGameState ?? spyfallGameState`
+(previously hardcoded to BotC's `gameState` only) so the switcher bar and its `App.tsx` padding
+offset work for any of the three. Once a solo room is created, the host proceeds through the
+*normal* lobby for that game (WOE: pick ffa/teams, assign teams; Spyfall: add locations) — solo
+mode doesn't need any game-specific lobby/play logic, it only needed a way to spin up fake
+players and let the "host" flip between every seat's screen. Fake Artist and Skull still have
+no solo entry point in `HomeScreen.tsx` (not requested, so left as-is).
 
 ---
 
@@ -931,6 +1031,8 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 44. **Translator Card switched from a manual "🔀 New Letters" reroll button to a tap-to-mark-used checklist that auto-deals a fresh card once every tile is used.** Requested so players physically tap each letter the moment they say a word for it, instead of eyeballing progress and rerolling whenever they felt like it (which also meant a card could be abandoned half-used with no real signal of how many letters had actually been said). `TranslatorCard`'s per-player module-level cache (still client-side-only, never synced to Firebase) now stores `{ seq, used: Set<number> }` instead of just `seq`, so tapped-tile progress survives the same remounts (solo-mode POV switches, turn transitions) that the letters themselves were already being preserved across. Tapping a tile toggles it between used/unused (forgiving of mis-taps — no separate undo needed); the moment every tile in the current card is used, `dealNewTranslatorCard()` is called automatically and the card silently replaces itself with a fresh one (new letters, empty used-set). No manual reroll action exists anymore — running out of letters *is* the reroll trigger.
 
 45. **Translator Card letters are now frequency-weighted (not uniform-random), and a fresh card deals automatically every new turn/round, not just when fully used.** Two related "make it easier" requests: (a) `randomWeightedLetter()` replaced the uniform `String.fromCharCode(65 + random*26)` pick with a weighted table (`WEIGHTED_LETTERS`, approximate real English letter frequency — E/T/A/O/I/N/S/H/R dominate) that **excludes Q, X, and Z entirely** — there are barely any common English words starting with those, so a card that drew one was less "harder," more "unplayable"; J is kept (low weight) since common words like *jump*/*joy* exist. Verified with a 200,000-sample Node script confirming Q/X/Z never appear and E/J land within ~0.1 of their expected real-world frequency. (b) `TranslatorState` gained a `turnKey: number | null` field (fed `gs.turnTimerEndsAt` from every call site) — `getTranslatorState()` now compares the cached entry's `turnKey` against the current one and deals a brand-new card the moment they differ, instead of only ever re-dealing when a card was fully used up. Since `turnTimerEndsAt` changes at the start of literally every new turn (ordinary rotation, ffa aliens swap, tiebreaker turns, and the handoff back from an Abduction round), this single comparison covers "new round → new card" for every mode without needing a separate top-level effect: the same `getTranslatorState()` call already used for both mount-time initialization and the `[playerId, turnKey]`-keyed resync effect handles the invalidation, so a `TranslatorCard` that stays mounted across a turn boundary (rare, but possible) picks up the fresh card via its resync effect, and one that mounts fresh mid-turn (the common case — Alien/Human branch changes) just finds a stale cache entry and replaces it on first read. Verified with a Node.js repro (same turnKey re-fetch preserves used-tile progress; different turnKey deals a fresh, empty-used card).
+
+46. **Added Spyfall as a 6th game** (`types/spyfall.ts`, `utils/spyfallLogic.ts`, `screens/SpyfallLobbyScreen.tsx`, `screens/SpyfallPlayScreen.tsx`), requested after a brainstorm about phone-light/highly-social word-and-deduction party games — the user specifically wanted the location list to be built by the players themselves rather than a bundled word bank (they already own physical Codenames and Decrypto, so those weren't candidates; Spyfall wasn't owned and its location list is a natural fit for player customization). Uses the app's existing gold/Cinzel design language (`BG_SPYFALL`, `SPYFALL_GOLD` in `SpyfallLobbyScreen.tsx`, reused by the play screen) rather than inventing a new pulp sub-brand like What On Earth (#40) — scope/time tradeoff, and Spyfall's presentation is inherently plainer (a location name and a timer, not a comic-book alien game). See "Spyfall Flow" above for the full rules/state-machine writeup and its design-simplification notes (no penalty for a wrong majority vote, no per-location roles, votes resolve the instant a majority forms). Wired into every shared integration point the same way each prior game was: `useGame.ts` (state, `createSpyfallGame`/`createSpyfallSoloGame`, join/leave/close-room branches), `App.tsx` routing, `HomeScreen.tsx`'s `GAME_CARDS` + create/solo flows, and `SoloSwitcher.tsx`'s active-state fallback chain. `tsc --noEmit`, `npm run build`, and a 30-assertion Node.js repro script all passed before this was considered done.
 
 ---
 

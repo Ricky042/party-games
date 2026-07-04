@@ -6,7 +6,7 @@ import { IssuesPanel } from '../components/IssuesPanel'
 import { PokerScreen } from './PokerScreen'
 
 type GameHook = ReturnType<typeof useGame>
-type GameType = 'botc' | 'fakeArtist' | 'skull' | 'whatOnEarth'
+type GameType = 'botc' | 'fakeArtist' | 'skull' | 'whatOnEarth' | 'spyfall'
 
 function GenreBadge({ label, color }: { label: string; color: string }) {
   return (
@@ -83,6 +83,14 @@ const GAME_CARDS: GameCardSpec[] = [
     glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(180,20,20,.28), transparent 65%)',
     iconGradient: 'linear-gradient(145deg, #6b2121, #3d0d0d)',
     iconFill: 'rgba(239,68,68,.8)', titleColor: '#f5e6c8',
+  },
+  {
+    key: 'spyfall', gameType: 'spyfall', title: 'Spyfall', subtitle: '3–10 players · Build your own locations',
+    badge: 'Deduction', badgeColor: '#c9a84c',
+    gradient: 'linear-gradient(145deg, #0a1620 0%, #0d2028 50%, #08121a 100%)',
+    glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(45,212,191,.28), transparent 65%)',
+    iconGradient: 'linear-gradient(145deg, #e2c97e, #c9a84c)',
+    iconFill: '#08141a', titleColor: '#d8f0ea',
   },
 ]
 
@@ -169,6 +177,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
       if (gameType === 'fakeArtist') await game.createFAGame(clean)
       else if (gameType === 'skull') await game.createSkullGame(clean)
       else if (gameType === 'whatOnEarth') await game.createWOEGame(clean)
+      else if (gameType === 'spyfall') await game.createSpyfallGame(clean)
       else await game.createGame(clean)
     } catch (e) {
       setLocalErr((e as Error).message)
@@ -179,6 +188,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
     setBusy(true)
     try {
       if (gameType === 'whatOnEarth') await game.createWOESoloGame(soloCount)
+      else if (gameType === 'spyfall') await game.createSpyfallSoloGame(soloCount)
       else await game.createSoloGame(soloCount)
     }
     catch (e) { setLocalErr((e as Error).message) }
@@ -219,7 +229,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
             <>
               <div className="text-center">
                 <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 20, color: '#f0dca0', letterSpacing: 2 }}>
-                  {gameType === 'fakeArtist' ? 'Fake Artist' : gameType === 'skull' ? 'Skull' : gameType === 'whatOnEarth' ? 'What On Earth' : 'Blood on the Clocktower'}
+                  {gameType === 'fakeArtist' ? 'Fake Artist' : gameType === 'skull' ? 'Skull' : gameType === 'whatOnEarth' ? 'What On Earth' : gameType === 'spyfall' ? 'Spyfall' : 'Blood on the Clocktower'}
                 </p>
                 <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', marginTop: 4, textTransform: 'uppercase' }}>
                   Create a Room
@@ -276,8 +286,8 @@ export function HomeScreen({ game }: { game: GameHook }) {
           )}
 
           {view === 'solo' && (() => {
-            const soloMin = gameType === 'whatOnEarth' ? 4 : 5
-            const soloMax = gameType === 'whatOnEarth' ? 10 : 15
+            const soloMin = gameType === 'whatOnEarth' ? 4 : gameType === 'spyfall' ? 3 : 5
+            const soloMax = gameType === 'whatOnEarth' ? 10 : gameType === 'spyfall' ? 10 : 15
             return (
             <>
               <div className="text-center">
@@ -286,7 +296,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
                 </p>
               </div>
               <div className="flex gap-2">
-                {(['botc', 'whatOnEarth'] as GameType[]).map(gt => (
+                {(['botc', 'whatOnEarth', 'spyfall'] as GameType[]).map(gt => (
                   <button
                     key={gt}
                     className="flex-1 touch-manipulation"
@@ -297,9 +307,9 @@ export function HomeScreen({ game }: { game: GameHook }) {
                       fontFamily: 'Georgia, serif', fontSize: 12,
                       color: gameType === gt ? '#c9a84c' : '#8878a8',
                     }}
-                    onClick={() => { setGameType(gt); setSoloCount(gt === 'whatOnEarth' ? 4 : 5) }}
+                    onClick={() => { setGameType(gt); setSoloCount(gt === 'whatOnEarth' ? 4 : gt === 'spyfall' ? 3 : 5) }}
                   >
-                    {gt === 'whatOnEarth' ? 'What On Earth' : 'Blood on the Clocktower'}
+                    {gt === 'whatOnEarth' ? 'What On Earth' : gt === 'spyfall' ? 'Spyfall' : 'Blood on the Clocktower'}
                   </button>
                 ))}
               </div>

@@ -9,9 +9,11 @@ import { GameState, NightInfoPayload, NightLogEntry, Nomination, Player } from '
 import { FAGameState } from '../types/fakeArtist'
 import { SkullGameState, SkullPlayer } from '../types/skull'
 import { WOEGameState } from '../types/whatOnEarth'
+import { SpyfallGameState } from '../types/spyfall'
 import { buildFAPlayer } from '../utils/faGameLogic'
 import { buildSkullPlayer, buildInitialSkullState } from '../utils/skullLogic'
 import { buildWOEPlayer, buildInitialWOEState } from '../utils/woeGameLogic'
+import { buildSpyfallPlayer, buildInitialSpyfallState } from '../utils/spyfallLogic'
 import { generateRoomCode, generatePlayerId, getStoredPlayerId, storeRoom, getStoredRoom, clearRoom, validateName } from '../utils/roomCode'
 
 const SOLO_NAMES = ['Alice', 'Bob', 'Charlie', 'Diana', 'Eve', 'Frank', 'Grace', 'Hank', 'Iris', 'Jack', 'Kate', 'Liam', 'Mia', 'Noah', 'Olivia']
@@ -167,6 +169,23 @@ function normalizeWOEGame(data: unknown): WOEGameState {
   }
 }
 
+function normalizeSpyfallGame(data: unknown): SpyfallGameState {
+  const gs = data as SpyfallGameState
+  return {
+    ...gs,
+    players:   gs.players   ?? {},
+    seatOrder: Array.isArray(gs.seatOrder) ? gs.seatOrder : Object.values(gs.seatOrder ?? {}),
+    locations: Array.isArray(gs.locations) ? gs.locations : Object.values(gs.locations ?? {}),
+    usedLocationIds: Array.isArray(gs.usedLocationIds) ? gs.usedLocationIds : Object.values(gs.usedLocationIds ?? {}),
+    currentRound: gs.currentRound ?? null,
+    activeVote: gs.activeVote
+      ? { ...gs.activeVote, votes: gs.activeVote.votes ?? {} }
+      : null,
+    lastVoteOutcome: gs.lastVoteOutcome ?? null,
+    roundResult: gs.roundResult ?? null,
+  }
+}
+
 function gamesRef(roomCode: string) {
   return ref(db, `games/${roomCode}`)
 }
@@ -198,6 +217,7 @@ export function useGame() {
   const [faGameState, setFAGameState]     = useState<FAGameState | null>(null)
   const [skullGameState, setSkullGameState] = useState<SkullGameState | null>(null)
   const [woeGameState, setWOEGameState]   = useState<WOEGameState | null>(null)
+  const [spyfallGameState, setSpyfallGameState] = useState<SpyfallGameState | null>(null)
   const [roomCode, setRoomCode]       = useState<string>(getStoredRoom)
   // Fixed connection-owner ID (the real Firebase client identity for this tab)
   const [connectionOwnerId]       = useState<string>(getStoredPlayerId)
@@ -231,21 +251,31 @@ export function useGame() {
           setGameState(null)
           setSkullGameState(null)
           setWOEGameState(null)
+          setSpyfallGameState(null)
         } else if (raw?.gameType === 'skull') {
           setSkullGameState(normalizeSkullGame(raw))
           setGameState(null)
           setFAGameState(null)
           setWOEGameState(null)
+          setSpyfallGameState(null)
         } else if (raw?.gameType === 'whatOnEarth') {
           setWOEGameState(normalizeWOEGame(raw))
           setGameState(null)
           setFAGameState(null)
           setSkullGameState(null)
+          setSpyfallGameState(null)
+        } else if (raw?.gameType === 'spyfall') {
+          setSpyfallGameState(normalizeSpyfallGame(raw))
+          setGameState(null)
+          setFAGameState(null)
+          setSkullGameState(null)
+          setWOEGameState(null)
         } else {
           setGameState(normalize(raw))
           setFAGameState(null)
           setSkullGameState(null)
           setWOEGameState(null)
+          setSpyfallGameState(null)
         }
       } else {
         setGameState(prev => {
@@ -261,6 +291,10 @@ export function useGame() {
           return null
         })
         setWOEGameState(prev => {
+          if (prev !== null) setRoomClosed(true)
+          return null
+        })
+        setSpyfallGameState(prev => {
           if (prev !== null) setRoomClosed(true)
           return null
         })
@@ -470,6 +504,40 @@ export function useGame() {
     return code
   }, [])
 
+  // ── Create Spyfall game ───────────────────────────────────────────────────────
+  const createSpyfallGame = useCallback(async (hostName: string): Promise<string> => {
+    const code = generateRoomCode()
+    const initialState = buildInitialSpyfallState(code, connectionOwnerId, hostName)
+    cleanupStaleRooms()
+    await set(gamesRef(code), initialState)
+    storeRoom(code)
+    setRoomCode(code)
+    return code
+  }, [connectionOwnerId])
+
+  // ── Create solo test game for Spyfall ──────────────────────────────────────────
+  const createSpyfallSoloGame = useCallback(async (playerCount: number): Promise<string> => {
+    const code = generateRoomCode()
+    const playerIds = Array.from({ length: playerCount }, generatePlayerId)
+    const initialState = buildInitialSpyfallState(code, playerIds[0], SOLO_NAMES[0] ?? 'Player 1')
+    const players: SpyfallGameState['players'] = { ...initialState.players }
+    playerIds.forEach((id, i) => {
+      if (i === 0) return
+      players[id] = buildSpyfallPlayer(id, SOLO_NAMES[i] ?? `Player ${i + 1}`, false, i)
+    })
+
+    cleanupStaleRooms()
+    await set(gamesRef(code), { ...initialState, players, seatOrder: playerIds })
+
+    sessionStorage.setItem('botc_solo_players', JSON.stringify(playerIds))
+    sessionStorage.setItem('botc_solo_active', playerIds[0])
+    setSoloPlayerIds(playerIds)
+    setActiveSoloPlayerId(playerIds[0])
+    storeRoom(code)
+    setRoomCode(code)
+    return code
+  }, [])
+
   // ── Switch active solo player ─────────────────────────────────────────────────
   const switchSoloPlayer = useCallback((id: string) => {
     sessionStorage.setItem('botc_solo_active', id)
@@ -486,10 +554,11 @@ export function useGame() {
         setLoading(false)
         return false
       }
-      const state = snap.val() as (GameState & { gameType?: string }) | FAGameState | SkullGameState | WOEGameState
-      const isFARoom    = state.gameType === 'fakeArtist'
-      const isSkullRoom = state.gameType === 'skull'
-      const isWOERoom   = state.gameType === 'whatOnEarth'
+      const state = snap.val() as (GameState & { gameType?: string }) | FAGameState | SkullGameState | WOEGameState | SpyfallGameState
+      const isFARoom      = state.gameType === 'fakeArtist'
+      const isSkullRoom   = state.gameType === 'skull'
+      const isWOERoom     = state.gameType === 'whatOnEarth'
+      const isSpyfallRoom = state.gameType === 'spyfall'
 
       if (state.phase !== 'lobby') {
         if (state.players?.[connectionOwnerId]) {
@@ -533,6 +602,12 @@ export function useGame() {
           [`players/${connectionOwnerId}`]: woePlayer,
           seatOrder: [...((state as WOEGameState).seatOrder ?? []), connectionOwnerId],
         })
+      } else if (isSpyfallRoom) {
+        const spyfallPlayer = buildSpyfallPlayer(connectionOwnerId, playerName, false, existingCount)
+        await update(gamesRef(code), {
+          [`players/${connectionOwnerId}`]: spyfallPlayer,
+          seatOrder: [...((state as SpyfallGameState).seatOrder ?? []), connectionOwnerId],
+        })
       } else {
         const player: Player = {
           id: connectionOwnerId, name: playerName,
@@ -572,10 +647,10 @@ export function useGame() {
 
     if (!roomCode) { clearRoom(); setRoomCode(''); return }
 
-    const activeState = gameState ?? faGameState ?? skullGameState ?? woeGameState
+    const activeState = gameState ?? faGameState ?? skullGameState ?? woeGameState ?? spyfallGameState
     const isLobby = activeState?.phase === 'lobby'
 
-    if (!faGameState && !skullGameState && !woeGameState) {
+    if (!faGameState && !skullGameState && !woeGameState && !spyfallGameState) {
       // BotC disconnect cleanup
       fbOnDisconnect(ref(db, `games/${roomCode}/players/${myPlayerId}`)).cancel()
       fbOnDisconnect(ref(db, `games/${roomCode}/players/${myPlayerId}/connected`)).cancel()
@@ -595,11 +670,11 @@ export function useGame() {
           }
           if (activeState.players[myPlayerId]?.isHost) {
             updates[`players/${remaining[0]}/isHost`] = true
-            if (faGameState || woeGameState) updates['hostId'] = remaining[0]
+            if (faGameState || woeGameState || spyfallGameState) updates['hostId'] = remaining[0]
           }
           await update(gamesRef(roomCode), updates)
         }
-      } else if (!faGameState && !skullGameState && !woeGameState) {
+      } else if (!faGameState && !skullGameState && !woeGameState && !spyfallGameState) {
         await set(ref(db, `games/${roomCode}/players/${myPlayerId}/connected`), false)
       } else {
         await remove(gamesRef(roomCode))
@@ -612,7 +687,8 @@ export function useGame() {
     setFAGameState(null)
     setSkullGameState(null)
     setWOEGameState(null)
-  }, [roomCode, myPlayerId, gameState, faGameState, skullGameState, woeGameState, isSoloMode])
+    setSpyfallGameState(null)
+  }, [roomCode, myPlayerId, gameState, faGameState, skullGameState, woeGameState, spyfallGameState, isSoloMode])
 
   // ── Generic room update (used by FA screens) ──────────────────────────────────
   const updateRoom = useCallback(async (updates: Record<string, unknown>) => {
@@ -656,17 +732,21 @@ export function useGame() {
   const skullAmHost     = skullMyPlayer?.isHost ?? false
   const woeMyPlayer     = woeGameState?.players?.[myPlayerId] ?? null
   const woeAmHost       = woeMyPlayer?.isHost ?? false
+  const spyfallMyPlayer = spyfallGameState?.players?.[myPlayerId] ?? null
+  const spyfallAmHost   = spyfallMyPlayer?.isHost ?? false
 
   return {
     gameState, myPlayerId, myPlayer, amHost, roomCode,
     loading, error, roomClosed,
     isSoloMode, soloPlayerIds, activeSoloPlayerId,
     setError, setRoomClosed,
-    createGame, createSoloGame, createFAGame, createSkullGame, createWOEGame, createWOESoloGame, joinGame, leaveGame, closeRoom,
+    createGame, createSoloGame, createFAGame, createSkullGame, createWOEGame, createWOESoloGame,
+    createSpyfallGame, createSpyfallSoloGame, joinGame, leaveGame, closeRoom,
     setGame, updateGame, updateRoom, switchSoloPlayer,
     faGameState, faMyPlayer, faAmHost,
     skullGameState, skullMyPlayer, skullAmHost,
     woeGameState, woeMyPlayer, woeAmHost,
+    spyfallGameState, spyfallMyPlayer, spyfallAmHost,
   }
 }
 
