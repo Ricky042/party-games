@@ -175,6 +175,7 @@ function normalizeSpyfallGame(data: unknown): SpyfallGameState {
     ...gs,
     players:   gs.players   ?? {},
     seatOrder: Array.isArray(gs.seatOrder) ? gs.seatOrder : Object.values(gs.seatOrder ?? {}),
+    locationMode: gs.locationMode ?? 'custom',
     locations: Array.isArray(gs.locations) ? gs.locations : Object.values(gs.locations ?? {}),
     usedLocationIds: Array.isArray(gs.usedLocationIds) ? gs.usedLocationIds : Object.values(gs.usedLocationIds ?? {}),
     currentRound: gs.currentRound ?? null,

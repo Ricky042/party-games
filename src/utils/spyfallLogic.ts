@@ -1,9 +1,11 @@
 import {
   SpyfallGameState, SpyfallPlayer, SpyfallLocation, SPYFALL_COLORS,
 } from '../types/spyfall'
+import { SPYFALL_PRESET_LOCATIONS } from '../data/spyfallLocations'
 
 export const MIN_PLAYERS = 3
-export const MIN_LOCATIONS = 6            // enough for the "Start Game" gate — more is better
+export const MIN_LOCATIONS = 6            // custom mode: min pool size before Next is enabled
+export const MAX_LOCATIONS = 30           // custom mode: contribution screen stops accepting more
 export const DEFAULT_DISCUSSION_SECONDS = 480  // 8 minutes
 export const VOTE_WINDOW_MS = 20_000
 
@@ -30,6 +32,7 @@ export function buildInitialSpyfallState(roomCode: string, hostId: string, hostN
     seatOrder: [hostId],
     hostId,
     createdAt: Date.now(),
+    locationMode: 'custom',
     locations: [],
     usedLocationIds: [],
     discussionSeconds: DEFAULT_DISCUSSION_SECONDS,
@@ -44,10 +47,12 @@ function randomLocationId(): string {
   return `loc-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 }
 
-// Case/whitespace-insensitive de-dupe — casual party input, not a strict data model.
+// Case/whitespace-insensitive de-dupe — casual party input, not a strict data model. Stops
+// accepting new entries once the pool hits MAX_LOCATIONS (the shared contribution screen shows
+// this as "pool full" rather than silently dropping the submission).
 export function addLocation(gs: SpyfallGameState, text: string, addedBy: string): Partial<SpyfallGameState> {
   const clean = text.trim()
-  if (!clean) return {}
+  if (!clean || gs.locations.length >= MAX_LOCATIONS) return {}
   const exists = gs.locations.some(l => l.text.toLowerCase() === clean.toLowerCase())
   if (exists) return {}
   const loc: SpyfallLocation = { id: randomLocationId(), text: clean, addedBy }
@@ -58,8 +63,30 @@ export function removeLocation(gs: SpyfallGameState, locationId: string): Partia
   return { locations: gs.locations.filter(l => l.id !== locationId) }
 }
 
-export function canStartSpyfall(gs: SpyfallGameState): boolean {
-  return gs.seatOrder.length >= MIN_PLAYERS && gs.locations.length >= MIN_LOCATIONS
+// Lobby gate: enough players seated to bother starting at all (locations aren't checked here —
+// preset mode doesn't need any, and custom mode's pool is built on the next screen).
+export function canBeginSpyfallSetup(gs: SpyfallGameState): boolean {
+  return gs.seatOrder.length >= MIN_PLAYERS
+}
+
+// Shared Locations screen gate: enough of a pool built to bother playing with it.
+export function canProceedFromSpyfallLocations(gs: SpyfallGameState): boolean {
+  return gs.locations.length >= MIN_LOCATIONS
+}
+
+// The Lobby's "Start Game" action. Preset mode seeds the built-in location bank and jumps
+// straight into the first round — no contribution step needed. Custom mode instead moves
+// everyone to the shared SpyfallLocationsScreen (phase: 'locations'); the actual round only
+// starts once the host taps "Next" there (see startSpyfallRound below).
+export function beginSpyfallSetup(gs: SpyfallGameState): Partial<SpyfallGameState> {
+  if (gs.locationMode === 'preset') {
+    const presetLocations: SpyfallLocation[] = SPYFALL_PRESET_LOCATIONS.map(loc => ({
+      id: randomLocationId(), text: loc.name, addedBy: gs.hostId, roles: loc.roles,
+    }))
+    const gsWithPreset: SpyfallGameState = { ...gs, locations: presetLocations, usedLocationIds: [] }
+    return { locations: presetLocations, usedLocationIds: [], ...startRoundCommon(gsWithPreset) }
+  }
+  return { phase: 'locations' }
 }
 
 // Draws a random not-yet-used location, reshuffling the whole pool back in first if every
@@ -75,6 +102,21 @@ function drawLocation(gs: SpyfallGameState): { location: SpyfallLocation; usedLo
   return { location, usedLocationIds: [...usedLocationIds, location.id] }
 }
 
+// Preset locations carry a curated role list — every non-Spy gets one dealt automatically the
+// instant the round starts (shuffled, cycling back through the list if there are more non-Spies
+// than roles). Custom locations have no curated roles to draw from, so roleAssignments starts
+// empty and each non-Spy player fills in their own by typing one in (see setSpyfallRole below).
+function assignRoles(gs: SpyfallGameState, location: SpyfallLocation, spyId: string): Record<string, string> {
+  if (!location.roles || location.roles.length === 0) return {}
+  const nonSpies = gs.seatOrder.filter(id => id !== spyId)
+  const shuffledRoles = shuffle(location.roles)
+  const assignments: Record<string, string> = {}
+  nonSpies.forEach((playerId, i) => {
+    assignments[playerId] = shuffledRoles[i % shuffledRoles.length]
+  })
+  return assignments
+}
+
 function startRoundCommon(gs: SpyfallGameState): Partial<SpyfallGameState> {
   const { location, usedLocationIds } = drawLocation(gs)
   const spyId = gs.seatOrder[Math.floor(Math.random() * gs.seatOrder.length)]
@@ -86,10 +128,24 @@ function startRoundCommon(gs: SpyfallGameState): Partial<SpyfallGameState> {
       locationId: location.id,
       location: location.text,
       timerEndsAt: Date.now() + gs.discussionSeconds * 1000,
+      roleAssignments: assignRoles(gs, location, spyId),
     },
     activeVote: null,
     lastVoteOutcome: null,
     roundResult: null,
+  }
+}
+
+// A non-Spy player at a custom (roleless) location types in their own role once the round
+// starts. No-op for the Spy (they never get a role) and once the round has already ended.
+export function setSpyfallRole(gs: SpyfallGameState, playerId: string, roleText: string): Partial<SpyfallGameState> {
+  const clean = roleText.trim()
+  if (!clean || !gs.currentRound || gs.roundResult || playerId === gs.currentRound.spyId) return {}
+  return {
+    currentRound: {
+      ...gs.currentRound,
+      roleAssignments: { ...gs.currentRound.roleAssignments, [playerId]: clean },
+    },
   }
 }
 

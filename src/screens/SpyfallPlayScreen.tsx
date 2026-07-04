@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import {
   callSpyfallVote, castSpyfallVote, resolveSpyfallVoteTimeout, guessSpyfallLocation,
-  resolveSpyfallRoundTimeout, nextSpyfallRound, returnToSpyfallLobby,
+  resolveSpyfallRoundTimeout, nextSpyfallRound, returnToSpyfallLobby, setSpyfallRole,
 } from '../utils/spyfallLogic'
 import { SpyfallGameState } from '../types/spyfall'
 import { BG_SPYFALL, SPYFALL_GOLD } from './SpyfallLobbyScreen'
@@ -97,6 +97,58 @@ function LocationReferenceList({
             </button>
           )
         })}
+      </div>
+    </div>
+  )
+}
+
+// Shows the player's role at the location once one exists (auto-dealt for preset locations, or
+// self-typed for custom ones); otherwise offers the "type your own role" input — only ever
+// reachable for custom locations, since preset ones always have a role by the time this renders.
+function RoleBox({ myRole, onSetRole }: { myRole: string | undefined; onSetRole: (role: string) => void }) {
+  const [roleInput, setRoleInput] = useState('')
+
+  if (myRole) {
+    return (
+      <div className="w-full rounded-[12px] p-3 text-center" style={{ background: 'rgba(201,168,76,.08)', border: '1px solid rgba(201,168,76,.3)' }}>
+        <p style={{ fontFamily: 'Georgia,serif', fontWeight: 700, fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 4 }}>Your Role</p>
+        <p style={{ fontFamily: '"Cinzel",serif', fontSize: 15, color: SPYFALL_GOLD }}>{myRole}</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="w-full flex flex-col gap-2">
+      <p style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(136,120,168,.7)', textAlign: 'center' }}>
+        This location has no preset roles — make one up for yourself!
+      </p>
+      <div className="flex gap-2">
+        <input
+          className="flex-1"
+          value={roleInput}
+          onChange={e => setRoleInput(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter' && roleInput.trim()) onSetRole(roleInput) }}
+          placeholder="e.g. Manager, Regular Customer…"
+          maxLength={30}
+          style={{
+            height: 42, borderRadius: 10, padding: '0 12px',
+            background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.1)',
+            color: '#e8d5b0', fontFamily: 'Georgia,serif', fontSize: 14,
+          }}
+        />
+        <button
+          onClick={() => roleInput.trim() && onSetRole(roleInput)}
+          disabled={!roleInput.trim()}
+          className="touch-manipulation active:scale-95 transition-transform"
+          style={{
+            width: 64, height: 42, borderRadius: 10, flexShrink: 0,
+            background: roleInput.trim() ? 'linear-gradient(145deg,#e2c97e,#c9a84c)' : 'rgba(136,120,168,.2)',
+            color: roleInput.trim() ? '#16101f' : 'rgba(136,120,168,.4)',
+            fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 13,
+          }}
+        >
+          Set
+        </button>
       </div>
     </div>
   )
@@ -316,6 +368,9 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
     setShowGuess(false)
     await updateRoom(guessSpyfallLocation(gs, text) as Record<string, unknown>)
   }
+  async function handleSetRole(roleText: string) {
+    await updateRoom(setSpyfallRole(gs, myPlayerId, roleText) as Record<string, unknown>)
+  }
   function toggleGreyed(locationId: string) {
     setGreyedOut(prev => {
       const next = new Set(prev)
@@ -367,6 +422,10 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
                   Listen closely, blend in, and try to figure out the location — or bluff your way to the end of the timer.
                 </p>
               </div>
+              <div className="w-full rounded-[12px] p-3 text-center" style={{ background: 'rgba(239,68,68,.06)', border: '1px solid rgba(239,68,68,.25)' }}>
+                <p style={{ fontFamily: 'Georgia,serif', fontWeight: 700, fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 4 }}>Your Role</p>
+                <p style={{ fontFamily: '"Cinzel",serif', fontSize: 15, color: SPY_RED }}>I am the Spy 🕵️</p>
+              </div>
               <button
                 onClick={() => setShowGuess(true)}
                 className="w-full touch-manipulation active:scale-[.97] transition-transform"
@@ -381,6 +440,7 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
                 <p style={{ fontFamily: 'Georgia,serif', fontWeight: 700, fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>The Location Is</p>
                 <p style={{ fontFamily: '"Cinzel",serif', fontSize: 22, color: SPYFALL_GOLD }}>{round.location}</p>
               </div>
+              <RoleBox myRole={round.roleAssignments[myPlayerId]} onSetRole={handleSetRole} />
               <p style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(136,120,168,.65)', textAlign: 'center' }}>
                 Ask each other questions about this place — one player doesn't actually know it.
               </p>

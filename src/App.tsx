@@ -14,6 +14,7 @@ import { SkullGameScreen }          from './screens/SkullGameScreen'
 import { WhatOnEarthLobbyScreen }   from './screens/WhatOnEarthLobbyScreen'
 import { WhatOnEarthPlayScreen }    from './screens/WhatOnEarthPlayScreen'
 import { SpyfallLobbyScreen }       from './screens/SpyfallLobbyScreen'
+import { SpyfallLocationsScreen }   from './screens/SpyfallLocationsScreen'
 import { SpyfallPlayScreen }        from './screens/SpyfallPlayScreen'
 import { SoloSwitcher }             from './components/SoloSwitcher'
 
@@ -63,9 +64,14 @@ export default function App() {
 
   // ── Spyfall routing ──────────────────────────────────────────────────────────
   if (spyfallGameState) {
-    const spyfallScreen = spyfallGameState.phase === 'lobby'
-      ? <SpyfallLobbyScreen game={game} />
-      : <SpyfallPlayScreen game={game} />
+    let spyfallScreen: React.ReactNode
+    if (spyfallGameState.phase === 'lobby') {
+      spyfallScreen = <SpyfallLobbyScreen game={game} />
+    } else if (spyfallGameState.phase === 'locations') {
+      spyfallScreen = <SpyfallLocationsScreen game={game} />
+    } else {
+      spyfallScreen = <SpyfallPlayScreen game={game} />
+    }
     return (
       <>
         <SoloSwitcher game={game} />

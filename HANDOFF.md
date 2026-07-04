@@ -98,7 +98,8 @@ a:\BloodOnTheClocktower\
     │   ├── setup.ts              # Player count → role composition table (both scripts)
     │   ├── nightOrder.ts         # Night order arrays (first night / other nights, per script)
     │   ├── fakeArtistWords.ts    # FA_CATEGORIES word bank
-    │   └── whatOnEarthWords.ts   # WOE_CONCEPTS flat pool (2 drawn per Earth Card)
+    │   ├── whatOnEarthWords.ts   # WOE_CONCEPTS flat pool (2 drawn per Earth Card)
+    │   └── spyfallLocations.ts   # SPYFALL_PRESET_LOCATIONS — built-in "preset mode" location bank
     │
     ├── firebase.ts               # Firebase app init + db export
     │
@@ -164,11 +165,14 @@ a:\BloodOnTheClocktower\
         ├── WhatOnEarthPlayScreen.tsx  # WOE: Alien/Human/Spectator views for both modes, turn
                                        #   timer, Abduction/Invasion, Rules sheet, win screens —
                                        #   pulp comic styling, see design decision below
-        ├── SpyfallLobbyScreen.tsx     # Spyfall lobby: room code, player list, player-built
-        │                              #   location pool (add/remove), discussion-length slider
+        ├── SpyfallLobbyScreen.tsx     # Spyfall lobby: room code, player list, preset/custom
+        │                              #   location-mode toggle, discussion-length slider, Start
+        ├── SpyfallLocationsScreen.tsx # Spyfall 'locations' phase: shared contribution screen
+        │                              #   every player lands on together in custom mode (add/
+        │                              #   host-only remove, capped at 20, host taps Next)
         └── SpyfallPlayScreen.tsx      # Spyfall: Spy/non-Spy reveal, discussion timer, vote-call/
-                                       #   vote sheet, Spy's private location-guess sheet, round
-                                       #   result screen (Next Round / Back to Lobby)
+                                       #   vote sheet, Spy's private location-guess sheet + shared
+                                       #   LocationReferenceList, round result (Next/Back to Lobby)
 ```
 
 ---
@@ -740,25 +744,51 @@ isn't a bundled word bank — the players build it themselves** at the table bef
 same way a physical group would write locations on scraps of paper.
 
 ```
-SpyfallLobbyScreen: main lobby shows a compact "📍 Locations — N added (min 6)" summary button,
-  not the add/remove UI itself — tapping it navigates (local `view` state, not a synced phase)
-  to a dedicated SpyfallLocationsScreen where any player types a location into the shared input
-  → addLocation() appends it to gs.locations (case/whitespace-insensitive de-dupe); each entry
-  remembers who added it (SpyfallLocation.addedBy) so only that player (or the host) can remove
-  it. "Done" returns to the main lobby. Host adjusts discussionSeconds via a slider (4–15 min,
-  default 8) back on the main lobby screen. Start Game enabled once canStartSpyfall(gs) —
-  MIN_PLAYERS (3) seated AND MIN_LOCATIONS (6) in the pool.
+SpyfallLobbyScreen: room code, player list, a locationMode toggle (host-only — "✏️ Custom" or
+  "🎲 Preset"), and a discussionSeconds slider (4–15 min, default 8). No location UI lives here
+  at all. Start Game enabled once canBeginSpyfallSetup(gs) — just MIN_PLAYERS (3) seated;
+  locations aren't checked in the lobby since preset mode needs none and custom mode's pool is
+  built on the NEXT screen. Tapping Start Game calls beginSpyfallSetup(gs):
+    locationMode 'preset' → seeds gs.locations from SPYFALL_PRESET_LOCATIONS (30 built-in
+      generic location names, data/spyfallLocations.ts) and jumps straight into the first round
+      (phase: 'playing') — no contribution step at all.
+    locationMode 'custom' → phase: 'locations', a real synced gs.phase (NOT client-only nav
+      state) — every player's screen changes together the instant the host taps Start Game.
+
+SpyfallLocationsScreen (phase: 'locations', custom mode only): the shared contribution screen
+  everyone lands on together. Any player types a location into the shared input →
+  addLocation() appends it to gs.locations (case/whitespace-insensitive de-dupe, rejected once
+  the pool hits MAX_LOCATIONS = 30 — the input visibly disables and shows "pool full"; raised
+  from an earlier 20 to match the preset bank's own size). Only the HOST can remove entries
+  here (a deliberate simplification from the earlier per-player self-delete model — see design
+  decision below). The host's "Next →" button is gated on canProceedFromSpyfallLocations(gs)
+  (MIN_LOCATIONS = 6 minimum) and calls startSpyfallRound(gs) to actually begin play — everyone
+  else sees "Waiting for host to continue…".
 
 startSpyfallRound(gs) → phase: 'playing'
   → drawLocation() picks a random not-yet-used location (reshuffles the WHOLE pool back in and
     tries again the moment every location has been drawn this session, so the game can never
     just run out no matter how many rounds you play with a small pool)
   → spyId chosen uniformly at random from gs.seatOrder
-  → currentRound: { spyId, locationId, location, timerEndsAt: now + discussionSeconds*1000 }
+  → assignRoles(gs, location, spyId): if the drawn SpyfallLocation carries a curated `roles`
+    list (always true for preset locations, never true for custom ones), every non-Spy is dealt
+    one automatically — shuffled, cycling back through the list if there are more non-Spies than
+    roles. Custom locations have no curated roles, so this starts as {} instead — see
+    setSpyfallRole below for how non-Spies fill theirs in themselves.
+  → currentRound: { spyId, locationId, location, timerEndsAt: now + discussionSeconds*1000,
+    roleAssignments }
+
+setSpyfallRole(gs, playerId, roleText): the only way roleAssignments ever gets filled in for a
+  custom (roleless) location — any non-Spy player can type in their own role at any point during
+  the round (SpyfallPlayScreen's RoleBox component: shows the assigned/typed role once one
+  exists, otherwise shows the input). No-op for the Spy (who never gets a role — they don't know
+  the location to invent one in) and once the round has already ended.
 
 Every player's SpyfallPlayScreen renders based on whether currentRound.spyId === myPlayerId:
-  Spy view    → no location shown at all.
-  Non-spy view → "THE LOCATION IS: {location}" card.
+  Spy view    → no location shown at all, just a static "Your Role: I am the Spy 🕵️" box for
+                visual parity with the non-Spy role display (it's not a real role — there's
+                nothing to type or submit, purely a "matching UI shape" touch).
+  Non-spy view → "THE LOCATION IS: {location}" card, plus a RoleBox showing their dealt/typed role.
   Both views  → a LocationReferenceList showing every location in the pool as a reference,
                 directly on the main discussion screen (not hidden behind a button) — for the
                 Spy it's interactive: tapping a location greys it out as a private process-of-
@@ -1045,7 +1075,11 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 
 46. **Added Spyfall as a 6th game** (`types/spyfall.ts`, `utils/spyfallLogic.ts`, `screens/SpyfallLobbyScreen.tsx`, `screens/SpyfallPlayScreen.tsx`), requested after a brainstorm about phone-light/highly-social word-and-deduction party games — the user specifically wanted the location list to be built by the players themselves rather than a bundled word bank (they already own physical Codenames and Decrypto, so those weren't candidates; Spyfall wasn't owned and its location list is a natural fit for player customization). Uses the app's existing gold/Cinzel design language (`BG_SPYFALL`, `SPYFALL_GOLD` in `SpyfallLobbyScreen.tsx`, reused by the play screen) rather than inventing a new pulp sub-brand like What On Earth (#40) — scope/time tradeoff, and Spyfall's presentation is inherently plainer (a location name and a timer, not a comic-book alien game). See "Spyfall Flow" above for the full rules/state-machine writeup and its design-simplification notes (no penalty for a wrong majority vote, no per-location roles, votes resolve the instant a majority forms). Wired into every shared integration point the same way each prior game was: `useGame.ts` (state, `createSpyfallGame`/`createSpyfallSoloGame`, join/leave/close-room branches), `App.tsx` routing, `HomeScreen.tsx`'s `GAME_CARDS` + create/solo flows, and `SoloSwitcher.tsx`'s active-state fallback chain. `tsc --noEmit`, `npm run build`, and a 30-assertion Node.js repro script all passed before this was considered done.
 
-47. **Follow-up Spyfall UX pass, after seeing the first version live**: (a) the location-building UI moved out of the main lobby into its own dedicated `SpyfallLocationsScreen`, reached via a "📍 Locations — N added (min 6)" summary button — plain client-side `view` state in `SpyfallLobbyScreen.tsx` (`'lobby' | 'locations'`), not a new synced `gs.phase`, since only the local viewer's navigation needs to change, not anything every player needs to agree on. (b) A `LocationReferenceList` was added directly to the main in-round discussion screen (previously the full location list only existed inside the Spy's separate "Guess" sheet) so non-Spy players have the whole pool as a reference during questioning, not just the one revealed location. (c) For the Spy specifically, that same reference list is interactive — tapping an entry greys it out as a personal process-of-elimination aid, mirroring the existing "tap to eliminate, personal tool, not shared" pattern already used for BotC's `AllRolesSheet` (`shared.tsx`) — implemented as plain `useState<Set<string>>` component state (not `localStorage`, unlike the BotC version) specifically because elimination marks are only meaningful for the *current* location, so they're reset via a `useEffect` keyed on `currentRound.locationId` the moment a new round starts, rather than persisting indefinitely. **Greying out a location is explicitly NOT the same as guessing it** — it's just a scratchpad with zero game effect; the actual (consequential, round-ending) guess still requires opening the separate "🎯 Guess The Location" sheet, which now visually carries over the same grey/strikethrough marks (still fully tappable there) so the Spy's notes stay consistent between the reference list and the real guess picker.
+47. **Follow-up Spyfall UX pass, after seeing the first version live**: (a) the location-building UI moved out of the main lobby into its own dedicated `SpyfallLocationsScreen`, reached via a "📍 Locations — N added (min 6)" summary button — plain client-side `view` state in `SpyfallLobbyScreen.tsx` (`'lobby' | 'locations'`), not a new synced `gs.phase`, since only the local viewer's navigation needs to change, not anything every player needs to agree on. *(Superseded by decision #48 below — this local-nav-state approach was replaced with a real synced `gs.phase` once the user asked for the contribution screen to be something "all of us" land on together.)* (b) A `LocationReferenceList` was added directly to the main in-round discussion screen (previously the full location list only existed inside the Spy's separate "Guess" sheet) so non-Spy players have the whole pool as a reference during questioning, not just the one revealed location. (c) For the Spy specifically, that same reference list is interactive — tapping an entry greys it out as a personal process-of-elimination aid, mirroring the existing "tap to eliminate, personal tool, not shared" pattern already used for BotC's `AllRolesSheet` (`shared.tsx`) — implemented as plain `useState<Set<string>>` component state (not `localStorage`, unlike the BotC version) specifically because elimination marks are only meaningful for the *current* location, so they're reset via a `useEffect` keyed on `currentRound.locationId` the moment a new round starts, rather than persisting indefinitely. **Greying out a location is explicitly NOT the same as guessing it** — it's just a scratchpad with zero game effect; the actual (consequential, round-ending) guess still requires opening the separate "🎯 Guess The Location" sheet, which now visually carries over the same grey/strikethrough marks (still fully tappable there) so the Spy's notes stay consistent between the reference list and the real guess picker.
+
+48. **Spyfall's location-building was redesigned again into a real 3-phase flow** (`gs.phase: 'lobby' | 'locations' | 'playing'`), replacing #47(a)'s client-only nav toggle. The user specifically wanted: no location UI at all in the main lobby; a genuinely *shared* contribution screen that "takes all of us" the moment the host starts the game (i.e. a synced state transition every player experiences together, not a per-viewer local toggle); a hard cap so the pool can't grow unbounded (`MAX_LOCATIONS`, originally 20 — see #49, raised to 30); host-only deletion (simplified from the previous "adder or host" rule — see below); and a **preset vs. custom** choice made in the lobby itself. Implementation: `beginSpyfallSetup(gs)` is the Lobby's new "Start Game" handler — in `'preset'` mode it seeds `gs.locations` from the new `SPYFALL_PRESET_LOCATIONS` bank (`data/spyfallLocations.ts`, 30 generic location names — plain common-noun place names, not tied to any commercial product's specific card content) and calls straight into the existing round-start logic, skipping the contribution screen entirely; in `'custom'` mode it just sets `phase: 'locations'`. The new standalone `SpyfallLocationsScreen.tsx` (routed in `App.tsx` alongside the Lobby/Play screens, not nested inside the Lobby component) is what every player's client renders while `phase === 'locations'` — `addLocation()` now rejects submissions once `gs.locations.length >= MAX_LOCATIONS` (UI shows "pool full" and disables the input), and `removeLocation()`'s call site in this screen only ever renders the delete button for `spyfallAmHost` (the old per-adder self-delete permission was dropped for this flow, since a hard-capped shared list benefits from one clear curator rather than everyone independently pruning). The host's "Next →" button (gated on `canProceedFromSpyfallLocations` — still `MIN_LOCATIONS = 6`) calls the *existing, unchanged* `startSpyfallRound()` to actually begin play. The Lobby's own gate changed from checking both players AND locations (`canStartSpyfall`, now removed) to just `canBeginSpyfallSetup` (players only) — locations are either irrelevant (preset) or checked on the next screen (custom). Verified with an expanded Node.js script covering both `beginSpyfallSetup` branches (preset seeds all 30 + jumps straight to `'playing'`; custom moves to `'locations'` with no `currentRound` yet), the `MIN_LOCATIONS`/`MAX_LOCATIONS` gates, and that `startSpyfallRound` from the locations phase correctly begins a round — plus the full original 30-assertion round-lifecycle suite re-run clean against the updated API surface. `tsc --noEmit` and `npm run build` both clean.
+
+49. **Added real per-location roles, matching how the physical Spyfall game actually works** (every non-Spy is dealt a specific role at the location, not just told the bare location name — confirmed with the user this is genuinely part of the official rules before building it, not just flavor text that could be skipped). `SPYFALL_PRESET_LOCATIONS` (`data/spyfallLocations.ts`) changed from a flat `string[]` to `{ name, roles }[]` — all 30 preset locations now carry a curated list of ~7 generic occupational roles each (e.g. Airplane → Pilot, Co-Pilot, Flight Attendant, Air Marshal, Mechanic, First/Economy Class Passenger), written as plain generic role names in the spirit of the party-game genre, not copied from any specific commercial product's card text. `SpyfallLocation` gained an optional `roles?: string[]` field (present only for preset-seeded locations) and `SpyfallRound` gained `roleAssignments: Record<playerId, string>`. `assignRoles()` (called from `startRoundCommon`, so both `startSpyfallRound` and `nextSpyfallRound` get it automatically) shuffles a preset location's role list and deals one to each non-Spy, cycling back through the list if there are more non-Spies than roles (verified with a 9-player round against a 7-role location) — the Spy never receives an entry, matching the rule that the Spy doesn't know the location and so can't have a role in it. **Custom locations have no curated roles at all** (there was no quick way to auto-generate meaningful ones for arbitrary player-typed text), so for those `roleAssignments` starts empty and the new `setSpyfallRole(gs, playerId, roleText)` lets each non-Spy privately type in their own once the round begins — exactly the "everyone creates a role, the Spy doesn't" mechanic the user asked for. `SpyfallPlayScreen.tsx`'s new `RoleBox` component shows the assigned/typed role once one exists, or the type-your-own input if not (which, per the auto-assignment logic, can only ever be reachable for custom locations). The Spy's own screen shows a static "Your Role: I am the Spy 🕵️" box — not a real role, purely a parity touch so the round-start experience has the same visual shape for every player regardless of whether they got a role. **Also raised `MAX_LOCATIONS` from 20 to 30** (matching the preset bank's size) per the same request. Verified with a dedicated Node.js script (15 assertions: preset auto-assignment excludes the Spy and only uses that location's own roles, role-list cycling with more players than roles, custom-mode starts with zero assignments, the Spy's `setSpyfallRole` call is a no-op, blank role text is rejected without clearing an existing entry, `MAX_LOCATIONS`/preset-bank-size are both 30) plus the full prior test suites re-run clean. `tsc --noEmit` and `npm run build` both clean.
 
 ---
 
