@@ -12,10 +12,17 @@ type GameHook = ReturnType<typeof useGame>
 
 const TRANSLATOR_LENGTH = 10
 
+// Always exactly 2 or 3 wildcard ("_" = any letter) positions, placed randomly — enough to keep
+// the card guessable without making it trivially easy.
 function randomTranslatorSequence(): string[] {
+  const wildCount = Math.random() < 0.5 ? 2 : 3
+  const wildPositions = new Set<number>()
+  while (wildPositions.size < wildCount) {
+    wildPositions.add(Math.floor(Math.random() * TRANSLATOR_LENGTH))
+  }
   const out: string[] = []
   for (let i = 0; i < TRANSLATOR_LENGTH; i++) {
-    out.push(Math.random() < 0.15 ? '_' : String.fromCharCode(65 + Math.floor(Math.random() * 26)))
+    out.push(wildPositions.has(i) ? '_' : String.fromCharCode(65 + Math.floor(Math.random() * 26)))
   }
   return out
 }
@@ -44,23 +51,23 @@ function TranslatorCard({ playerId }: { playerId: string }) {
   const [seq, setSeq] = useState<string[]>(() => getTranslatorSequence(playerId))
   useEffect(() => { setSeq(getTranslatorSequence(playerId)) }, [playerId])
   return (
-    <div className="rounded-[16px] p-3 flex flex-col items-center gap-2" style={{ background: 'rgba(255,255,255,.03)', border: '2px solid rgba(140,255,62,.18)' }}>
+    <div className="rounded-[16px] p-4 flex flex-col items-center gap-3 w-full" style={{ background: 'rgba(255,255,255,.03)', border: '2px solid rgba(140,255,62,.18)' }}>
       <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>Your Translator Card</p>
-      <div className="flex gap-[3px]">
+      <div className="grid grid-cols-5 gap-2 w-full" style={{ maxWidth: 280 }}>
         {seq.map((ch, i) => (
-          <div key={i} className="woe-comicb flex items-center justify-center" style={{
-            width: 27, height: 33, borderRadius: 5,
+          <div key={i} className="woe-comicb flex items-center justify-center aspect-[4/5]" style={{
+            borderRadius: 7,
             background: '#0e1e0c',
-            fontFamily: WOE_FONT_DISPLAY, fontSize: 14, color: WOE.green,
+            fontFamily: WOE_FONT_DISPLAY, fontSize: 22, color: WOE.green,
           }}>
             {ch}
           </div>
         ))}
       </div>
-      <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 10, color: 'rgba(136,120,168,.65)', textAlign: 'center' }}>
+      <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 11, color: 'rgba(136,120,168,.7)', textAlign: 'center' }}>
         Only say words starting with these letters, in order (_ = any letter)
       </p>
-      <button className="touch-manipulation" style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 11, color: WOE.green }} onClick={() => setSeq(rerollTranslatorSequence(playerId))}>
+      <button className="touch-manipulation" style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 12, color: WOE.green }} onClick={() => setSeq(rerollTranslatorSequence(playerId))}>
         🔀 New Letters
       </button>
     </div>
@@ -84,16 +91,42 @@ function useCountUp(from: number, to: number, durationMs: number): number {
 }
 
 // Brief per-turn "who am I this round" card — shown to every player for WOE_REVEAL_MS at the
-// start of every turn (game start + every swap), gated client-side off turnTimerEndsAt.
-function RoleRevealCard({ label, sublabel, isAlien }: { label: string; sublabel: string; isAlien: boolean }) {
+// start of every turn (game start + every swap), gated client-side off turnTimerEndsAt. Design
+// lifted directly from the handoff's "Turn Start Reveal" frames (sticker-badge corner tag,
+// comic-halftone panel, outline-text headline, colored info pill) — see design_handoff_party_games/
+// What On Earth Design.dc.html, Frames 3 & 4. Timed instead of Ready-gated (no new synced state).
+function RoleRevealCard({ cornerBadge, headline, headlineColor, body, pill, pillColor, isAlien }: {
+  cornerBadge: string; headline: string; headlineColor: string; body: string
+  pill: string; pillColor: string; isAlien: boolean
+}) {
+  const cornerColor = isAlien ? WOE.green : WOE.magenta
   return (
-    <div className="h-dvh overflow-hidden flex flex-col items-center justify-center relative" style={{ background: isAlien ? WOE.bgAlien : WOE.bgBase, paddingTop: 'env(safe-area-inset-top)' }}>
-      <div className="woe-halftone absolute inset-0 pointer-events-none" style={{ opacity: .3 }} />
-      {isAlien && <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse 70% 50% at 50% 30%, rgba(255,47,176,.14), transparent 70%)' }} />}
-      <div className="woe-wobble flex flex-col items-center gap-3 px-6 z-10">
-        {isAlien ? <FlyingSaucer domeColor={WOE.magenta} domeColorDeep={WOE.magentaDeep} /> : <div className="text-5xl">🌍</div>}
-        <ComicBadge label={label} bg={isAlien ? WOE.magenta : WOE.green} rotate={-2} fontSize={16} style={{ padding: '10px 22px', borderRadius: 16 }} />
-        <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 13, color: 'rgba(201,185,220,.8)', textAlign: 'center' }}>{sublabel}</p>
+    <div className="h-dvh overflow-hidden flex flex-col relative" style={{ background: isAlien ? WOE.bgAlien : WOE.bgBase, paddingTop: 'env(safe-area-inset-top)' }}>
+      <div className="woe-halftone absolute inset-0 pointer-events-none" style={{ opacity: .35 }} />
+      {isAlien && <div className="woe-beam-pulse absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse 60% 45% at 50% 10%, rgba(140,255,62,.09), transparent 70%)' }} />}
+      <div className="flex items-center flex-shrink-0" style={{ padding: '8px 20px 11px', borderBottom: '2px solid rgba(140,255,62,.15)', position: 'relative', zIndex: 5 }}>
+        <span style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 11, color: WOE.green }}>EARTH</span>
+        <span style={{ fontFamily: 'Georgia,serif', fontSize: 13, color: 'rgba(122,109,154,.45)', margin: '0 8px' }}>·</span>
+        <span style={{ fontFamily: WOE_FONT_BODY, fontSize: 13, color: '#8878a8', flex: 1 }}>Get Ready</span>
+      </div>
+      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center px-6 gap-4 relative z-[1]">
+        <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 4, color: 'rgba(136,120,168,.6)', textTransform: 'uppercase', textAlign: 'center' }}>Your Assignment This Turn</p>
+        <div className="woe-comicb woe-halftone w-full max-w-sm relative" style={{ borderRadius: 18, background: isAlien ? '#160a20' : '#0e1e0c', padding: '34px 24px' }}>
+          <div className="woe-comicb absolute" style={{ top: -14, right: 14, padding: '6px 12px', borderRadius: 20, background: cornerColor, transform: 'rotate(8deg)' }}>
+            <span style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 10, color: '#0c0212' }}>{cornerBadge}</span>
+          </div>
+          <div className="flex flex-col items-center gap-3.5">
+            {isAlien ? <FlyingSaucer domeColor={WOE.magenta} domeColorDeep={WOE.magentaDeep} /> : <div style={{ fontSize: 52, lineHeight: 1 }}>🌍</div>}
+            <p className="woe-outline-txt text-center" style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 22, color: headlineColor }}>{headline}</p>
+            <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 13, color: 'rgba(201,185,220,.85)', textAlign: 'center', lineHeight: 1.55 }}>{body}</p>
+            <div style={{ padding: '6px 18px', borderRadius: 20, background: `${pillColor}1f`, border: `2px solid ${pillColor}66` }}>
+              <span style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 11, color: pillColor }}>{pill}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="flex-shrink-0 flex flex-col items-center" style={{ paddingTop: 6, paddingBottom: 'max(env(safe-area-inset-bottom), 22px)' }}>
+        <p className="woe-wobble" style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 11, color: 'rgba(136,120,168,.55)' }}>Get ready — your turn begins in a moment…</p>
       </div>
     </div>
   )
@@ -373,12 +406,33 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
       const isMyTurn = myTeamId === currentTeamId
       const amAlien = isMyTurn && currentTeam.memberIds[currentTeam.alienIndex] === myPlayerId
       if (isMyTurn && amAlien) {
-        return <RoleRevealCard label="YOU'RE THIS TURN'S ALIEN" sublabel="Get ready — guess what on earth your team is talking about!" isAlien />
+        return (
+          <RoleRevealCard
+            cornerBadge="ABDUCTOR" isAlien
+            headline="YOU'RE THIS TURN'S ALIEN" headlineColor="#e9defc"
+            body="You won't see the concept. Listen to your team's Humans and shout out anything that comes to mind."
+            pill="🎯 NO PENALTY FOR WRONG GUESSES" pillColor="#ff85d3"
+          />
+        )
       }
       if (isMyTurn) {
-        return <RoleRevealCard label="YOUR TEAM'S TURN" sublabel="Get ready to translate the concept for your Alien!" isAlien={false} />
+        return (
+          <RoleRevealCard
+            cornerBadge="EARTHLING" isAlien={false}
+            headline="YOUR TEAM'S TURN" headlineColor="#d8f5e2"
+            body="Help translate the concept for your team's Alien — say anything except the words on the card."
+            pill="🗣️ SPEAK FREELY — NO PENALTY" pillColor={WOE.green}
+          />
+        )
       }
-      return <RoleRevealCard label={`TEAM ${WOE_TEAM_LABELS[currentTeamId].toUpperCase()}'S TURN`} sublabel="Get ready to spectate — watch for a chance to Invade!" isAlien={false} />
+      return (
+        <RoleRevealCard
+          cornerBadge="SPECTATING" isAlien={false}
+          headline={`TEAM ${WOE_TEAM_LABELS[currentTeamId].toUpperCase()}'S TURN`} headlineColor="#d8f5e2"
+          body="Watch the action and wait to see if you're eligible to Invade this turn."
+          pill="👀 WATCH FOR AN INVADE OPPORTUNITY" pillColor={WOE.green}
+        />
+      )
     }
 
     const finalRoundBanner = gs.finalRoundTriggered && !gs.activeAbduction && (
@@ -404,7 +458,7 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
           <div className="woe-beam-pulse absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse 90% 60% at 50% 20%, rgba(255,47,176,.14), transparent 65%)' }} />
           {topBar}
           <div className="flex-1 min-h-0 overflow-y-auto relative z-[1]" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
-            <div className="flex flex-col items-center gap-4 px-5 py-2 w-full">
+            <div className="flex flex-col items-center justify-center gap-4 px-5 py-3 w-full" style={{ minHeight: '100%' }}>
               <FlyingSaucer domeColor={WOE.magenta} domeColorDeep={WOE.magentaDeep} />
               <ComicBadge label={abduction.isTiebreaker ? 'TIE-BREAKER ABDUCTION!' : 'ABDUCTION ROUND!'} bg={WOE.magenta} rotate={-2} fontSize={17} style={{ padding: '14px 26px', borderRadius: 16 }} />
               <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 11, color: 'rgba(232,213,176,.85)', textAlign: 'center' }}>
@@ -421,8 +475,8 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
                   You're {WOE_TEAM_LABELS[myTeamId]}'s Alien — guess the concept both teams are racing!
                 </p>
               ) : (
-                <div className="w-full max-w-sm flex flex-col items-center gap-3">
-                  <div className="woe-comicb woe-halftone w-full rounded-[16px] p-4 text-center" style={{ background: '#1a0a12' }}>
+                <div className="w-full max-w-sm flex flex-col items-center gap-3.5">
+                  <div className="woe-comicb woe-halftone w-full rounded-[16px] p-5 text-center" style={{ background: '#1a0a12' }}>
                     <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>Both Teams Are Racing This</p>
                     <p style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 22, color: WOE.conceptGold }}>
                       {(gs.currentConceptSide === 'A' ? gs.currentConcept?.conceptA : gs.currentConcept?.conceptB)?.toUpperCase()}
@@ -476,7 +530,7 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
         {isAlienFacing && <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse 70% 50% at 50% 30%, rgba(255,47,176,.08), transparent 70%)' }} />}
         {topBar}
         <div className="flex-1 min-h-0 overflow-y-auto relative z-[1]" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
-          <div className="flex flex-col items-center gap-2.5 px-[18px] py-2 w-full">
+          <div className="flex flex-col items-center justify-center gap-3.5 px-[18px] py-3 w-full" style={{ minHeight: '100%' }}>
             {timer}
             {finalRoundBanner}
 
@@ -484,12 +538,12 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
 
             {!isMyTurn ? (
               /* ── SPECTATING: the other team is playing; you can see the concept and may Invade ── */
-              <div className="w-full max-w-sm flex flex-col items-center gap-2.5">
+              <div className="w-full max-w-sm flex flex-col items-center gap-3.5">
                 <p style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 14, color: WOE.conceptGold, textAlign: 'center', lineHeight: 1.5 }}>
                   TEAM {WOE_TEAM_LABELS[currentTeamId].toUpperCase()} IS TRANSLATING<br />
                   <span style={{ fontFamily: WOE_FONT_BODY, fontSize: 12, color: 'rgba(201,185,220,.75)' }}>you're spectating this turn</span>
                 </p>
-                <div className="w-full rounded-[16px] p-4 text-center" style={{ background: 'rgba(255,255,255,.03)', border: '2px solid rgba(140,255,62,.14)' }}>
+                <div className="w-full rounded-[16px] p-5 text-center" style={{ background: 'rgba(255,255,255,.03)', border: '2px solid rgba(140,255,62,.14)' }}>
                   <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>Their Concept</p>
                   <p style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 18, color: WOE.conceptGold }}>
                     {(gs.currentConceptSide === 'A' ? gs.currentConcept?.conceptA : gs.currentConcept?.conceptB)?.toUpperCase()}
@@ -521,7 +575,7 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
               </div>
             ) : amAlien ? (
               /* ── ALIEN VIEW: no concept, blind guessing ─────────────────────────────── */
-              <div className="w-full max-w-sm flex flex-col items-center gap-2.5">
+              <div className="w-full max-w-sm flex flex-col items-center gap-3.5">
                 <FlyingSaucer domeColor={WOE.magenta} domeColorDeep={WOE.magentaDeep} />
                 <p style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 16, color: WOE.conceptGold, textAlign: 'center', lineHeight: 1.5 }}>
                   YOU'RE AN ALIEN<br /><span style={{ fontFamily: WOE_FONT_BODY, fontSize: 13, color: 'rgba(201,185,220,.8)' }}>guess what on earth they're talking about!</span>
@@ -538,8 +592,8 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
               </div>
             ) : (
               /* ── HUMAN VIEW (active team): concept, mark guess/invader/skip ─────────── */
-              <div className="w-full max-w-sm flex flex-col items-center gap-2.5">
-                <div className="woe-comicb woe-halftone w-full rounded-[16px] p-4 text-center" style={{ background: '#0e1e0c' }}>
+              <div className="w-full max-w-sm flex flex-col items-center gap-3.5">
+                <div className="woe-comicb woe-halftone w-full rounded-[16px] p-5 text-center" style={{ background: '#0e1e0c' }}>
                   <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>Translate This</p>
                   <p style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 20, color: WOE.conceptGold }}>
                     {(gs.currentConceptSide === 'A' ? gs.currentConcept?.conceptA : gs.currentConcept?.conceptB)?.toUpperCase()}
@@ -552,7 +606,7 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
                   </p>
                 )}
 
-                <div className="w-full flex flex-col gap-1.5">
+                <div className="w-full flex flex-col gap-2">
                   <WoeCTA label={`✓ OUR ALIEN (${alienName.toUpperCase()}) GOT IT!`} onClick={handleMark} fontSize={12} />
                   {invasion && (
                     <button
@@ -588,9 +642,21 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
   const humans = gs.seatOrder.filter(id => gs.players[id] && !aliens.includes(id))
 
   if (showReveal) {
-    return isAlien
-      ? <RoleRevealCard label="YOU'RE AN ALIEN" sublabel="Get ready — guess what on earth they're talking about!" isAlien />
-      : <RoleRevealCard label="YOU'RE A HUMAN" sublabel="Get ready to translate the concept for the Aliens!" isAlien={false} />
+    return isAlien ? (
+      <RoleRevealCard
+        cornerBadge="ABDUCTOR" isAlien
+        headline="YOU'RE AN ALIEN" headlineColor="#e9defc"
+        body="You won't see the concept. Listen to your Humans and shout out anything that comes to mind."
+        pill="🎯 NO PENALTY FOR WRONG GUESSES" pillColor="#ff85d3"
+      />
+    ) : (
+      <RoleRevealCard
+        cornerBadge="EARTHLING" isAlien={false}
+        headline="YOU'RE A HUMAN" headlineColor="#d8f5e2"
+        body="Help translate the concept for the Aliens — say anything except the words on the card."
+        pill="🗣️ SPEAK FREELY — NO PENALTY" pillColor={WOE.green}
+      />
+    )
   }
 
   async function handleMark(alienId: string) {
@@ -606,7 +672,7 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
       {isAlien && <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse 70% 50% at 50% 30%, rgba(255,47,176,.08), transparent 70%)' }} />}
       {topBar}
       <div className="flex-1 min-h-0 overflow-y-auto relative z-[1]" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
-        <div className="flex flex-col items-center gap-2.5 px-[18px] py-2 w-full">
+        <div className="flex flex-col items-center justify-center gap-3.5 px-[18px] py-3 w-full" style={{ minHeight: '100%' }}>
           {timer}
 
           {gs.isTiebreaker && (
@@ -617,12 +683,12 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
 
           {isAlien ? (
             /* ── ALIEN VIEW: no concept, just the race ──────────────────────── */
-            <div className="w-full max-w-sm flex flex-col items-center gap-2.5">
+            <div className="w-full max-w-sm flex flex-col items-center gap-3.5">
               <FlyingSaucer domeColor={WOE.magenta} domeColorDeep={WOE.magentaDeep} />
               <p style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 16, color: WOE.conceptGold, textAlign: 'center', lineHeight: 1.5 }}>
                 YOU'RE AN ALIEN<br /><span style={{ fontFamily: WOE_FONT_BODY, fontSize: 13, color: 'rgba(201,185,220,.8)' }}>guess what on earth they're talking about!</span>
               </p>
-              <div className="w-full rounded-[16px] p-3.5" style={{ background: 'rgba(255,255,255,.03)', border: '2px solid rgba(140,255,62,.14)' }}>
+              <div className="w-full rounded-[16px] p-4" style={{ background: 'rgba(255,255,255,.03)', border: '2px solid rgba(140,255,62,.14)' }}>
                 <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>This Turn</p>
                 {aliens.map(id => (
                   <div key={id} className="flex items-center justify-between" style={{ padding: '6px 0' }}>
@@ -641,15 +707,15 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
             </div>
           ) : (
             /* ── HUMAN VIEW: see the concept, mark guesses, skip ─────────────── */
-            <div className="w-full max-w-sm flex flex-col items-center gap-2.5">
-              <div className="woe-comicb woe-halftone w-full rounded-[16px] p-4 text-center" style={{ background: '#0e1e0c' }}>
+            <div className="w-full max-w-sm flex flex-col items-center gap-3.5">
+              <div className="woe-comicb woe-halftone w-full rounded-[16px] p-5 text-center" style={{ background: '#0e1e0c' }}>
                 <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>Translate This Earth Card</p>
                 <p style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 20, color: WOE.conceptGold }}>
                   {(gs.currentConceptSide === 'A' ? gs.currentConcept?.conceptA : gs.currentConcept?.conceptB)?.toUpperCase()}
                 </p>
               </div>
 
-              <div className="w-full flex flex-col gap-1.5">
+              <div className="w-full flex flex-col gap-2">
                 {aliens.map(id => (
                   <WoeCTA
                     key={id}
