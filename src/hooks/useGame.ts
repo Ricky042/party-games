@@ -162,6 +162,8 @@ function normalizeWOEGame(data: unknown): WOEGameState {
     finalRoundTriggered: gs.finalRoundTriggered ?? false,
     activeAbduction: gs.activeAbduction ?? null,
     activeInvasion: gs.activeInvasion ?? null,
+    turnStartPositions: gs.turnStartPositions ?? { A: 0, B: 0 },
+    turnRecap: gs.turnRecap ?? null,
   }
 }
 

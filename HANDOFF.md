@@ -676,6 +676,30 @@ Design decisions and simplifications:
   correct "abducted team goes next," and Invasion eligibility/effect — all passed before this
   was considered done.
 
+### Turn Reveal & Recap (the deferred "Turn Start Reveal" from decision #40, now built)
+
+Every new turn's `turnTimerEndsAt` is padded with extra client-side-only display time before the
+real countdown starts — no new synced "phase" field, no extra host round-trip. The UI derives
+which of 3 things to show purely from comparing `Date.now()` against boundaries computed from
+`turnTimerEndsAt` and `turnDurationSeconds`:
+
+```
+WOE_REVEAL_MS = 4000, WOE_RECAP_MS = 4000  (woeGameLogic.ts)
+
+revealWindowEnd = turnTimerEndsAt - turnDurationSeconds * 1000
+recapWindowEnd  = revealWindowEnd - WOE_RECAP_MS     (teams mode only, only when turnRecap is set)
+
+now < recapWindowEnd   → TeamRecapScreen (teams mode only)
+now < revealWindowEnd  → RoleRevealCard  (both modes)
+otherwise              → the ordinary turn UI (ticking timer, guess/skip buttons, etc.)
+```
+
+- **`WOETurnRecap { teamId, fromPosition, toPosition }`** and **`turnStartPositions: Record<WOETeamId, number>`** (both in `types/whatOnEarth.ts`) are the only new synced state. `turnStartPositions[teamId]` is stamped the moment a team's turn *begins* (`startWOETeamGame`, and every place `currentTeamId` changes); `resolveTeamTurn`'s ordinary-rotation branch then diffs the finishing team's stamped start position against their current position to build the recap. `markAbductionGuess` explicitly sets `turnRecap: null` when handing the next turn to the abducted team — the Abduction round already has its own live guess-count UI, so a recap immediately afterward would be redundant.
+- **Every `turnTimerEndsAt` write** (ffa turn start/rotation/tiebreaker, teams turn start, `resolveTeamTurn`'s ordinary branch, `markAbductionGuess`'s post-resolution branch) got `WOE_REVEAL_MS` added; `resolveTeamTurn`'s ordinary branch additionally adds `WOE_RECAP_MS` since that's the one transition with a previous turn to recap. The Abduction-trigger and game-ending branches deliberately do NOT add either — they either go untimed (`turnTimerEndsAt: null`) or end the game outright.
+- **`RoleRevealCard`** (`WhatOnEarthPlayScreen.tsx`) is one shared component parameterized by `label`/`sublabel`/`isAlien` — ffa mode shows it per-player based on the *upcoming* turn's `alienIds` (already computed before the timer inflation, so the anticipation is accurate); teams mode shows one of 3 variants (this-turn Alien / this-turn Human teammate / spectating the other team) based on `myTeamId` vs. the *already-flipped* `gs.currentTeamId`.
+- **`TeamRecapScreen`** animates a single token along a simplified circular arc from `fromPosition` to `toPosition` and counts the total up via a `useCountUp` hook (`requestAnimationFrame`-driven, independent of the 500ms timer tick that gates which screen is shown) over ~1.4s. It intentionally does not render the full `OrbitTracker` (both teams' positions, quadrant coloring, tick marks) — just the moving team's own token — to keep this a quick, low-clutter beat between turns rather than a second full board screen.
+- **Verified with a Node.js script** (esbuild-bundled `woeGameLogic.ts`) asserting: game start has `turnRecap: null` and `revealWindowEnd ≈ now + WOE_REVEAL_MS`; an ordinary turn end sets the correct recap (`teamId`/`fromPosition`/`toPosition`) and both window boundaries; a post-Abduction turn handoff has `turnRecap: null` and only the reveal window. `tsc --noEmit` and `npm run build` both clean.
+
 ---
 
 ## Solo Test Mode (`src/hooks/useGame.ts`, `SoloSwitcher.tsx`)
@@ -877,8 +901,10 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
     - **Color/background split**: `bg-base` (`#070c08`, green radial glow) for ordinary Human/spectator screens; `bg-alien` (`#0c0713`, magenta radial glow) specifically for Alien-facing and Abduction screens — computed per-screen (`isAlien` / `isAlienFacing` booleans) rather than being a fixed per-mode background.
     - **Rules bottom sheet** — a `❓` button now sits next to the existing `⚙️` settings gear on both play screens, opening `RulesSheet` (same slide-up-sheet pattern as BotC's HUD sheets, restyled: `#0e1a0d` background, 3px near-black top border) with the same mode-appropriate how-to-play copy already written for the lobby's rules card.
     - **Win screens split by mode**: FFA keeps a wobbling 🛸 + medal-emoji standings (`ScoreBoard`'s new `medals` prop); Teams leads with a rotated `ComicBadge` sized up as a banner in the *winning* team's color (`BLUE WINS` / `GREEN WINS`), then a 2-card roster comparison — winner card with a solid team-color border, loser card dimmed to `.75` opacity showing their final `position` past/short of the finish line.
-    - **The optional "Turn Start Reveal" screen from the handoff (private "You're a Human"/"You're an Alien" sticker card with a Ready button) was explicitly NOT built** — it requires new per-turn ready-gate state (`turnReadyIds`), and the handoff itself flagged it as "confirm before building." The user liked its *visual style* (sticker badge + saucer + comic border) but asked to skip the new state for this pass — that treatment got reused instead on the existing (no-new-state) Alien views in both modes. Worth revisiting as a dedicated follow-up if the user wants the actual gated reveal screen later.
+    - **The optional "Turn Start Reveal" screen from the handoff was deferred at the time** (it needed new per-turn state and the handoff flagged it as "confirm before building") — it was built in a later pass; see decision #41 and "Turn Reveal & Recap" above for the actual implementation (it ended up not needing a Ready-button gate — timed instead, off the existing turn timer).
     - **Scope discipline**: this was a pure visual restyle — no scoring, turn order, Abduction/Invasion, or win-condition logic changed. Anywhere the copy needed to shift (e.g. concept text rendered `.toUpperCase()` to match the Bungee display-font treatment) it's presentation-only.
+
+41. **A follow-up batch of 9 What On Earth polish requests, after the pulp restyle (#40) shipped**, covering: (a) Translator Card fixed to exactly 10 characters (`TRANSLATOR_LENGTH` constant, was a random 4–6); (b) Translator Card no longer regenerates when a solo-mode viewer switches between player tabs — it's cached in a module-level `Map<playerId, string[]>` (`translatorSequenceCache`) instead of being derived fresh in `useState`'s initializer every remount, since switching POV tabs in Solo Test Mode can unmount/remount `TranslatorCard` (e.g. crossing the Alien/Human branch); (c) general vertical-space tightening on the play screen (`gap-3.5`→`gap-2.5`, card padding `p-5`→`p-4`, etc.) plus removing the full `OrbitTracker` from the Teams-mode active-Human view (it already showed on the Alien view; showing it twice per turn was the main source of scroll on small phones); (d) removed the "How to Play" card from the lobby screen (the same copy is still one tap away via the in-game `❓` Rules sheet, so nothing was lost, just decluttered the lobby); (e) Teams-mode lobby now renders players in two columns (one per team, `WhatOnEarthLobbyScreen.tsx`), filtered live off `teamOf` state so tapping a player to swap teams visibly moves their row to the other column immediately, rather than a single flat list with small team tags; (f) `OrbitTracker`'s ring got 4 colored quadrant arc segments (`WOE_QUADRANT_COLORS`, green→orange→yellow→red) instead of a plain dark ring, matching the physical board's named quadrants (Q1 "Green," Q3 "Yellow," Q4 "The Red Zone" — Q2 is unnamed in the rules, orange fills the gap for a natural progression) and making "how close is each team to danger" readable at a glance; (g)+(h) the deferred Turn Start Reveal screen (#40) was finally built as `RoleRevealCard`, plus a brand-new `TeamRecapScreen` for Teams mode — both timed purely off an inflated `turnTimerEndsAt`, see "Turn Reveal & Recap" above for the full mechanism. All 9 were delivered in one pass; verified via `tsc --noEmit`, `npm run build`, and a Node.js repro script (no browser QA per standing project convention).
 
 ---
 

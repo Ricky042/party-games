@@ -11,6 +11,13 @@ const SHUTOUT_MIN_GUESSES = 3  // an Alien needs this many (while the other gets
 const MIN_TEAM_SIZE = 2               // 1 Alien + at least 1 Human, always
 const WOE_TEAM_TURN_SECONDS = 120     // 2 minutes per turn, per the physical team rules
 
+// Every new turn's timer is padded with a brief client-side-only "role reveal" delay (and, when
+// following an ordinary turn, a "recap" of the team that just finished) before the real
+// countdown starts — baked directly into turnTimerEndsAt so no extra host round-trip is needed;
+// the UI just derives which phase to show from elapsed time. See WhatOnEarthPlayScreen.tsx.
+export const WOE_REVEAL_MS = 4000
+export const WOE_RECAP_MS = 4000
+
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr]
   for (let i = a.length - 1; i > 0; i--) {
@@ -74,6 +81,8 @@ export function buildInitialWOEState(roomCode: string, hostId: string, hostName:
     finalRoundTriggered: false,
     activeAbduction: null,
     activeInvasion: null,
+    turnStartPositions: { A: 0, B: 0 },
+    turnRecap: null,
     startOffset: 0,
     turnIndex: 0,
     alienIds: null,
@@ -130,7 +139,7 @@ export function startWOEGame(
     alienIds: aliensForTurn(gsForAliens, 0),
     currentConcept: concept,
     currentConceptSide: 'A',
-    turnTimerEndsAt: Date.now() + turnDurationSeconds * 1000,
+    turnTimerEndsAt: Date.now() + WOE_REVEAL_MS + turnDurationSeconds * 1000,
     turnResolved: false,
     alienGuessCounts: {},
     triggeredAtTurnIndex: null,
@@ -215,10 +224,12 @@ export function startWOETeamGame(
     finalRoundTriggered: false,
     activeAbduction: null,
     activeInvasion: null,
+    turnStartPositions: { A: 0, B: 0 },
+    turnRecap: null,
     currentConcept: concept,
     currentConceptSide: 'A',
     turnDurationSeconds: WOE_TEAM_TURN_SECONDS,
-    turnTimerEndsAt: Date.now() + WOE_TEAM_TURN_SECONDS * 1000,
+    turnTimerEndsAt: Date.now() + WOE_REVEAL_MS + WOE_TEAM_TURN_SECONDS * 1000,
     turnResolved: false,
     // ffa-only fields, cleared/irrelevant in Teams mode
     targetScore: 0, startOffset: 0, turnIndex: 0, alienIds: null,
@@ -337,8 +348,10 @@ export function markAbductionGuess(gs: WOEGameState, teamId: WOETeamId): Partial
   const orbitUpdate = checkOrbitCompletion(gs, teams, teamId)
   return {
     teams, activeAbduction: null, currentTeamId: abductedTeamId,
+    turnStartPositions: { ...gs.turnStartPositions, [abductedTeamId]: teams[abductedTeamId].position },
+    turnRecap: null, // no recap after an Abduction — its own outcome screen already covered it
     currentConcept: concept, currentConceptSide: 'A', deck,
-    turnTimerEndsAt: orbitUpdate.phase === 'ended' ? null : Date.now() + gs.turnDurationSeconds * 1000,
+    turnTimerEndsAt: orbitUpdate.phase === 'ended' ? null : Date.now() + WOE_REVEAL_MS + gs.turnDurationSeconds * 1000,
     ...orbitUpdate,
   }
 }
@@ -368,6 +381,7 @@ export function resolveTeamTurn(gs: WOEGameState): Partial<WOEGameState> {
   }
 
   const finishedTeamId = gs.currentTeamId!
+  const nextTeamId = otherTeam(finishedTeamId)
   const teams = { ...gs.teams! }
   const finished = { ...teams[finishedTeamId] }
   finished.alienIndex = (finished.alienIndex + 1) % finished.memberIds.length
@@ -376,10 +390,18 @@ export function resolveTeamTurn(gs: WOEGameState): Partial<WOEGameState> {
 
   const { concept, deck } = drawTwoConcepts(gs.deck)
 
+  const recap = {
+    teamId: finishedTeamId,
+    fromPosition: gs.turnStartPositions[finishedTeamId] ?? 0,
+    toPosition: teams[finishedTeamId].position,
+  }
+
   return {
-    teams, currentTeamId: otherTeam(finishedTeamId), activeInvasion: null,
+    teams, currentTeamId: nextTeamId, activeInvasion: null,
+    turnStartPositions: { ...gs.turnStartPositions, [nextTeamId]: teams[nextTeamId].position },
+    turnRecap: recap,
     currentConcept: concept, currentConceptSide: 'A', deck,
-    turnTimerEndsAt: Date.now() + gs.turnDurationSeconds * 1000,
+    turnTimerEndsAt: Date.now() + WOE_RECAP_MS + WOE_REVEAL_MS + gs.turnDurationSeconds * 1000,
     turnResolved: false,
   }
 }
@@ -449,7 +471,7 @@ export function resolveWOETurn(gs: WOEGameState): Partial<WOEGameState> {
       players, tiebreakerIds: stillTied, alienIds: stillTied,
       currentConcept: concept, currentConceptSide: 'A', deck,
       alienGuessCounts: {}, turnResolved: false,
-      turnTimerEndsAt: Date.now() + gs.turnDurationSeconds * 1000,
+      turnTimerEndsAt: Date.now() + WOE_REVEAL_MS + gs.turnDurationSeconds * 1000,
     }
   }
 
@@ -477,7 +499,7 @@ export function resolveWOETurn(gs: WOEGameState): Partial<WOEGameState> {
       players, isTiebreaker: true, tiebreakerIds: leaders, alienIds: leaders,
       currentConcept: concept, currentConceptSide: 'A', deck,
       alienGuessCounts: {}, turnResolved: false,
-      turnTimerEndsAt: Date.now() + gs.turnDurationSeconds * 1000,
+      turnTimerEndsAt: Date.now() + WOE_REVEAL_MS + gs.turnDurationSeconds * 1000,
       triggeredAtTurnIndex,
     }
   }
@@ -487,7 +509,7 @@ export function resolveWOETurn(gs: WOEGameState): Partial<WOEGameState> {
     players, turnIndex: nextTurnIndex, alienIds: aliensForTurn(gs, nextTurnIndex),
     currentConcept: concept, currentConceptSide: 'A', deck,
     alienGuessCounts: {}, turnResolved: false,
-    turnTimerEndsAt: Date.now() + gs.turnDurationSeconds * 1000,
+    turnTimerEndsAt: Date.now() + WOE_REVEAL_MS + gs.turnDurationSeconds * 1000,
     triggeredAtTurnIndex,
   }
 }
@@ -509,6 +531,8 @@ export function returnToWOELobby(gs: WOEGameState): Partial<WOEGameState> {
     finalRoundTriggered: false,
     activeAbduction: null,
     activeInvasion: null,
+    turnStartPositions: { A: 0, B: 0 },
+    turnRecap: null,
     turnIndex: 0,
     alienIds: null,
     currentConcept: null,

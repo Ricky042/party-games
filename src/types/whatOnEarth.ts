@@ -56,6 +56,14 @@ export interface WOEInvasion {
   invaderPlayerId: string
 }
 
+// Recap of the team whose ordinary turn just finished — shown briefly (client-side, timed off
+// turnTimerEndsAt) before the next team's role-reveal card and action phase.
+export interface WOETurnRecap {
+  teamId: WOETeamId
+  fromPosition: number
+  toPosition: number
+}
+
 export interface WOEGameState {
   gameType: 'whatOnEarth'
   roomCode: string
@@ -106,6 +114,8 @@ export interface WOEGameState {
                                        // other team's one remaining turn before ending
   activeAbduction: WOEAbduction | null
   activeInvasion: WOEInvasion | null  // cleared whenever the invaded turn ends
+  turnStartPositions: Record<WOETeamId, number>  // each team's position at the start of their current/most recent turn
+  turnRecap: WOETurnRecap | null                 // set when an ordinary turn ends; displayed briefly, then reveal, then action
 
   winnerIds: string[]
   winReason: string | null

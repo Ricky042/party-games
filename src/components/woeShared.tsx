@@ -70,6 +70,11 @@ export function WoeCTA({ label, onClick, disabled, fontSize = 15 }: {
   )
 }
 
+// Quadrant colors — Q1/Q3/Q4 named in the physical rules ("Quadrant 1 (Green)", "Quadrant 3
+// (Yellow)", "Quadrant 4 (The Red Zone)"); Q2 is unnamed there, so orange fills the gap for a
+// natural green→orange→yellow→red progression toward "danger."
+const WOE_QUADRANT_COLORS = ['#8cff3e', '#ffa63f', '#f5d742', '#ef4444']
+
 // Full circular Orbit Tracker — the main character moment for whoever's team is playing.
 export function OrbitTracker({ gs }: { gs: WOEGameState }) {
   const teams = gs.teams!
@@ -78,12 +83,23 @@ export function OrbitTracker({ gs }: { gs: WOEGameState }) {
   const posFor = (i: number) => ({ x: CX + R * Math.cos(angleFor(i)), y: CY + R * Math.sin(angleFor(i)) })
   const posA = posFor(Math.min(teams.A.position, WOE_TRACK_LENGTH))
   const posB = posFor(Math.min(teams.B.position, WOE_TRACK_LENGTH))
+  const polarPt = (angleDeg: number, r: number) => {
+    const rad = (angleDeg - 90) * (Math.PI / 180)
+    return { x: CX + r * Math.cos(rad), y: CY + r * Math.sin(rad) }
+  }
 
   return (
-    <div style={{ width: '100%', borderRadius: 16, padding: 16, background: 'rgba(255,255,255,.03)', border: '2px solid rgba(140,255,62,.18)', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-      <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 10 }}>Orbit Tracker</p>
-      <div style={{ position: 'relative', width: 190, height: 190 }}>
-        <svg width="190" height="190" viewBox="0 0 190 190">
+    <div style={{ width: '100%', borderRadius: 16, padding: 12, background: 'rgba(255,255,255,.03)', border: '2px solid rgba(140,255,62,.18)', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+      <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 6 }}>Orbit Tracker</p>
+      <div style={{ position: 'relative', width: 150, height: 150 }}>
+        <svg width="150" height="150" viewBox="0 0 190 190">
+          <circle cx={CX} cy={CY} r={R} fill="none" stroke="#050a06" strokeWidth={17} />
+          {[0, 1, 2, 3].map(q => {
+            const p0 = polarPt(q * 90, R), p1 = polarPt((q + 1) * 90, R)
+            return <path key={q}
+              d={`M ${p0.x} ${p0.y} A ${R} ${R} 0 0 1 ${p1.x} ${p1.y}`}
+              fill="none" stroke={WOE_QUADRANT_COLORS[q]} strokeOpacity={0.55} strokeWidth={13} strokeLinecap="butt" />
+          })}
           {[0, 4, 8, 12].map(i => {
             const a = angleFor(i)
             return <line key={i}
@@ -91,8 +107,6 @@ export function OrbitTracker({ gs }: { gs: WOEGameState }) {
               x2={CX + (R + 12) * Math.cos(a)} y2={CY + (R + 12) * Math.sin(a)}
               stroke="#050a06" strokeWidth={4} />
           })}
-          <circle cx={CX} cy={CY} r={R} fill="none" stroke="#050a06" strokeWidth={13} />
-          <circle cx={CX} cy={CY} r={R} fill="none" stroke="rgba(255,255,255,.12)" strokeWidth={9} />
           {Array.from({ length: 16 }).map((_, i) => {
             const { x, y } = posFor(i)
             const boundary = i % 4 === 0
