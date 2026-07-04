@@ -740,11 +740,14 @@ isn't a bundled word bank — the players build it themselves** at the table bef
 same way a physical group would write locations on scraps of paper.
 
 ```
-SpyfallLobbyScreen: any player types a location into the shared input → addLocation() appends
-  it to gs.locations (case/whitespace-insensitive de-dupe); each entry remembers who added it
-  (SpyfallLocation.addedBy) so only that player (or the host) can remove it. Host adjusts
-  discussionSeconds via a slider (4–15 min, default 8). Start Game enabled once
-  canStartSpyfall(gs) — MIN_PLAYERS (3) seated AND MIN_LOCATIONS (6) in the pool.
+SpyfallLobbyScreen: main lobby shows a compact "📍 Locations — N added (min 6)" summary button,
+  not the add/remove UI itself — tapping it navigates (local `view` state, not a synced phase)
+  to a dedicated SpyfallLocationsScreen where any player types a location into the shared input
+  → addLocation() appends it to gs.locations (case/whitespace-insensitive de-dupe); each entry
+  remembers who added it (SpyfallLocation.addedBy) so only that player (or the host) can remove
+  it. "Done" returns to the main lobby. Host adjusts discussionSeconds via a slider (4–15 min,
+  default 8) back on the main lobby screen. Start Game enabled once canStartSpyfall(gs) —
+  MIN_PLAYERS (3) seated AND MIN_LOCATIONS (6) in the pool.
 
 startSpyfallRound(gs) → phase: 'playing'
   → drawLocation() picks a random not-yet-used location (reshuffles the WHOLE pool back in and
@@ -754,10 +757,18 @@ startSpyfallRound(gs) → phase: 'playing'
   → currentRound: { spyId, locationId, location, timerEndsAt: now + discussionSeconds*1000 }
 
 Every player's SpyfallPlayScreen renders based on whether currentRound.spyId === myPlayerId:
-  Spy view    → no location shown at all; a "🎯 Guess The Location" sheet lists every location
-                in the pool (not just plausible ones — that would leak information) to tap.
-  Non-spy view → "THE LOCATION IS: {location}" card. Everyone (Spy included) sees the shared
-                discussion timer and a "📢 Call For a Vote" button.
+  Spy view    → no location shown at all.
+  Non-spy view → "THE LOCATION IS: {location}" card.
+  Both views  → a LocationReferenceList showing every location in the pool as a reference,
+                directly on the main discussion screen (not hidden behind a button) — for the
+                Spy it's interactive: tapping a location greys it out as a private process-of-
+                elimination aid (purely local component state, resets every new round, never
+                synced or treated as an actual guess); for everyone else it's a plain read-only
+                list. A separate "🎯 Guess The Location" sheet is still the actual (consequential)
+                guess action — it lists every location too, with any of the Spy's greyed-out
+                marks carried over as a dimmed/struck visual hint, but every entry stays tappable
+                there since it's still a real, resolving guess. Everyone (Spy included) also sees
+                the shared discussion timer and a "📢 Call For a Vote" button.
 
 Voting: callSpyfallVote() opens gs.activeVote (any player, any time, only if none is already
   active and no roundResult yet). Every cast vote (castSpyfallVote) immediately re-tallies —
@@ -1033,6 +1044,8 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 45. **Translator Card letters are now frequency-weighted (not uniform-random), and a fresh card deals automatically every new turn/round, not just when fully used.** Two related "make it easier" requests: (a) `randomWeightedLetter()` replaced the uniform `String.fromCharCode(65 + random*26)` pick with a weighted table (`WEIGHTED_LETTERS`, approximate real English letter frequency — E/T/A/O/I/N/S/H/R dominate) that **excludes Q, X, and Z entirely** — there are barely any common English words starting with those, so a card that drew one was less "harder," more "unplayable"; J is kept (low weight) since common words like *jump*/*joy* exist. Verified with a 200,000-sample Node script confirming Q/X/Z never appear and E/J land within ~0.1 of their expected real-world frequency. (b) `TranslatorState` gained a `turnKey: number | null` field (fed `gs.turnTimerEndsAt` from every call site) — `getTranslatorState()` now compares the cached entry's `turnKey` against the current one and deals a brand-new card the moment they differ, instead of only ever re-dealing when a card was fully used up. Since `turnTimerEndsAt` changes at the start of literally every new turn (ordinary rotation, ffa aliens swap, tiebreaker turns, and the handoff back from an Abduction round), this single comparison covers "new round → new card" for every mode without needing a separate top-level effect: the same `getTranslatorState()` call already used for both mount-time initialization and the `[playerId, turnKey]`-keyed resync effect handles the invalidation, so a `TranslatorCard` that stays mounted across a turn boundary (rare, but possible) picks up the fresh card via its resync effect, and one that mounts fresh mid-turn (the common case — Alien/Human branch changes) just finds a stale cache entry and replaces it on first read. Verified with a Node.js repro (same turnKey re-fetch preserves used-tile progress; different turnKey deals a fresh, empty-used card).
 
 46. **Added Spyfall as a 6th game** (`types/spyfall.ts`, `utils/spyfallLogic.ts`, `screens/SpyfallLobbyScreen.tsx`, `screens/SpyfallPlayScreen.tsx`), requested after a brainstorm about phone-light/highly-social word-and-deduction party games — the user specifically wanted the location list to be built by the players themselves rather than a bundled word bank (they already own physical Codenames and Decrypto, so those weren't candidates; Spyfall wasn't owned and its location list is a natural fit for player customization). Uses the app's existing gold/Cinzel design language (`BG_SPYFALL`, `SPYFALL_GOLD` in `SpyfallLobbyScreen.tsx`, reused by the play screen) rather than inventing a new pulp sub-brand like What On Earth (#40) — scope/time tradeoff, and Spyfall's presentation is inherently plainer (a location name and a timer, not a comic-book alien game). See "Spyfall Flow" above for the full rules/state-machine writeup and its design-simplification notes (no penalty for a wrong majority vote, no per-location roles, votes resolve the instant a majority forms). Wired into every shared integration point the same way each prior game was: `useGame.ts` (state, `createSpyfallGame`/`createSpyfallSoloGame`, join/leave/close-room branches), `App.tsx` routing, `HomeScreen.tsx`'s `GAME_CARDS` + create/solo flows, and `SoloSwitcher.tsx`'s active-state fallback chain. `tsc --noEmit`, `npm run build`, and a 30-assertion Node.js repro script all passed before this was considered done.
+
+47. **Follow-up Spyfall UX pass, after seeing the first version live**: (a) the location-building UI moved out of the main lobby into its own dedicated `SpyfallLocationsScreen`, reached via a "📍 Locations — N added (min 6)" summary button — plain client-side `view` state in `SpyfallLobbyScreen.tsx` (`'lobby' | 'locations'`), not a new synced `gs.phase`, since only the local viewer's navigation needs to change, not anything every player needs to agree on. (b) A `LocationReferenceList` was added directly to the main in-round discussion screen (previously the full location list only existed inside the Spy's separate "Guess" sheet) so non-Spy players have the whole pool as a reference during questioning, not just the one revealed location. (c) For the Spy specifically, that same reference list is interactive — tapping an entry greys it out as a personal process-of-elimination aid, mirroring the existing "tap to eliminate, personal tool, not shared" pattern already used for BotC's `AllRolesSheet` (`shared.tsx`) — implemented as plain `useState<Set<string>>` component state (not `localStorage`, unlike the BotC version) specifically because elimination marks are only meaningful for the *current* location, so they're reset via a `useEffect` keyed on `currentRound.locationId` the moment a new round starts, rather than persisting indefinitely. **Greying out a location is explicitly NOT the same as guessing it** — it's just a scratchpad with zero game effect; the actual (consequential, round-ending) guess still requires opening the separate "🎯 Guess The Location" sheet, which now visually carries over the same grey/strikethrough marks (still fully tappable there) so the Spy's notes stay consistent between the reference list and the real guess picker.
 
 ---
 

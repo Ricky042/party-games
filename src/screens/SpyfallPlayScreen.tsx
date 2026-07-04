@@ -12,7 +12,11 @@ type GameHook = ReturnType<typeof useGame>
 const SPY_RED = '#ef4444'
 const LOCATION_TEAL = '#2dd4bf'
 
-function GuessLocationSheet({ gs, onGuess, onClose }: { gs: SpyfallGameState; onGuess: (text: string) => void; onClose: () => void }) {
+function GuessLocationSheet({
+  gs, greyedOut, onGuess, onClose,
+}: {
+  gs: SpyfallGameState; greyedOut: Set<string>; onGuess: (text: string) => void; onClose: () => void
+}) {
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center" style={{ background: 'rgba(0,0,0,.68)' }} onClick={onClose}>
       <div
@@ -26,20 +30,73 @@ function GuessLocationSheet({ gs, onGuess, onClose }: { gs: SpyfallGameState; on
           <button onClick={onClose} className="touch-manipulation flex items-center justify-center" style={{ width: 32, height: 32, borderRadius: '50%', background: 'rgba(255,255,255,.06)', border: '2px solid #050a06', fontSize: 14, color: '#8878a8' }}>✕</button>
         </div>
         <p style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(136,120,168,.7)', padding: '8px 20px 0' }}>
-          One shot — guess right and you win instantly; guess wrong and everyone else wins instead.
+          One shot — guess right and you win instantly; guess wrong and everyone else wins instead. Locations you've ruled out below are dimmed as a reminder, but still tappable.
         </p>
         <div className="flex-1 overflow-y-auto px-5 pt-3.5 flex flex-col gap-1.5" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 24px)' }}>
-          {gs.locations.map(loc => (
+          {gs.locations.map(loc => {
+            const grey = greyedOut.has(loc.id)
+            return (
+              <button
+                key={loc.id}
+                onClick={() => onGuess(loc.text)}
+                className="w-full touch-manipulation active:scale-[.98] transition-transform text-left"
+                style={{
+                  height: 46, padding: '0 14px', borderRadius: 10,
+                  background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.08)',
+                  fontFamily: 'Georgia,serif', fontSize: 14, color: '#e8d5b0',
+                  opacity: grey ? 0.4 : 1, textDecoration: grey ? 'line-through' : 'none',
+                }}
+              >
+                {loc.text}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Reference list of every location in the pool — visible to everyone during discussion so
+// non-Spies can double-check details, and the Spy can privately tap entries to grey them out
+// as a process-of-elimination aid (purely local scratch state, not synced or an actual guess).
+function LocationReferenceList({
+  locations, greyedOut, onToggle, interactive,
+}: {
+  locations: SpyfallGameState['locations']; greyedOut: Set<string>; onToggle?: (id: string) => void; interactive: boolean
+}) {
+  return (
+    <div className="w-full max-w-sm rounded-[16px] p-4" style={{ background: 'rgba(255,255,255,.03)', border: '1px solid rgba(255,255,255,.08)' }}>
+      <p style={{ fontFamily: 'Georgia,serif', fontWeight: 700, fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>
+        {interactive ? 'All Locations — tap to rule out' : 'All Locations'}
+      </p>
+      <div className="grid grid-cols-2 gap-1.5">
+        {locations.map(loc => {
+          const grey = greyedOut.has(loc.id)
+          return (
             <button
               key={loc.id}
-              onClick={() => onGuess(loc.text)}
-              className="w-full touch-manipulation active:scale-[.98] transition-transform text-left"
-              style={{ height: 46, padding: '0 14px', borderRadius: 10, background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.08)', fontFamily: 'Georgia,serif', fontSize: 14, color: '#e8d5b0' }}
+              onClick={interactive ? () => onToggle?.(loc.id) : undefined}
+              disabled={!interactive}
+              className={interactive ? 'touch-manipulation active:scale-95 transition-transform text-left' : 'text-left'}
+              style={{
+                height: 36, padding: '0 10px', borderRadius: 8, display: 'flex', alignItems: 'center',
+                background: grey ? 'rgba(255,255,255,.015)' : 'rgba(255,255,255,.04)',
+                border: '1px solid rgba(255,255,255,.06)',
+                opacity: grey ? 0.4 : 1,
+                cursor: interactive ? 'pointer' : 'default',
+              }}
             >
-              {loc.text}
+              <span style={{
+                fontFamily: 'Georgia,serif', fontSize: 12, color: '#e8d5b0',
+                textDecoration: grey ? 'line-through' : 'none',
+                overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+              }}>
+                {loc.text}
+              </span>
             </button>
-          ))}
-        </div>
+          )
+        })}
       </div>
     </div>
   )
@@ -183,6 +240,7 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
   const [showMenu, setShowMenu] = useState(false)
   const [showVote, setShowVote] = useState(false)
   const [showGuess, setShowGuess] = useState(false)
+  const [greyedOut, setGreyedOut] = useState<Set<string>>(new Set())
   const roundResolvedForRef = useRef<number | null>(null)
   const voteResolvedForRef = useRef<number | null>(null)
   const gsRef = useRef(spyfallGameState)
@@ -231,6 +289,12 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
     setShowVote(!!spyfallGameState?.activeVote)
   }, [spyfallGameState?.activeVote])
 
+  // The Spy's private "ruled out" marks are purely local scratch state — reset the moment a new
+  // round starts (a fresh location makes the old marks meaningless anyway).
+  useEffect(() => {
+    setGreyedOut(new Set())
+  }, [spyfallGameState?.currentRound?.locationId])
+
   if (!spyfallGameState || !spyfallGameState.currentRound) return null
   const gs = spyfallGameState
   const round = gs.currentRound!
@@ -251,6 +315,14 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
   async function handleGuess(text: string) {
     setShowGuess(false)
     await updateRoom(guessSpyfallLocation(gs, text) as Record<string, unknown>)
+  }
+  function toggleGreyed(locationId: string) {
+    setGreyedOut(prev => {
+      const next = new Set(prev)
+      if (next.has(locationId)) next.delete(locationId)
+      else next.add(locationId)
+      return next
+    })
   }
 
   return (
@@ -315,6 +387,8 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
             </div>
           )}
 
+          <LocationReferenceList locations={gs.locations} greyedOut={greyedOut} onToggle={isSpy ? toggleGreyed : undefined} interactive={isSpy} />
+
           {gs.lastVoteOutcome && !gs.activeVote && (
             <div className="w-full max-w-sm rounded-[14px] p-3 text-center" style={{ background: 'rgba(201,168,76,.1)', border: '1px solid rgba(201,168,76,.35)' }}>
               <p style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: SPYFALL_GOLD }}>
@@ -341,7 +415,7 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
         <VoteSheet gs={gs} myPlayerId={myPlayerId} onVote={handleCastVote} onClose={() => setShowVote(false)} />
       )}
       {showGuess && (
-        <GuessLocationSheet gs={gs} onGuess={handleGuess} onClose={() => setShowGuess(false)} />
+        <GuessLocationSheet gs={gs} greyedOut={greyedOut} onGuess={handleGuess} onClose={() => setShowGuess(false)} />
       )}
     </div>
   )
