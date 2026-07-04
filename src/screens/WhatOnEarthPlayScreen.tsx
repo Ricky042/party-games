@@ -3,7 +3,7 @@ import type { useGame } from '../hooks/useGame'
 import {
   markWOEGuess, skipWOEConcept, resolveWOETurn, returnToWOELobby,
   markTeamGuess, markInvaderGuess, skipTeamConcept, resolveTeamTurn, markAbductionGuess,
-  canInvade, declareInvasion, skipLimitFor, WOE_RECAP_MS,
+  canInvade, declareInvasion, skipLimitFor, otherTeam, WOE_RECAP_MS,
 } from '../utils/woeGameLogic'
 import { WOEGameState, WOEMode, WOETeamId, WOE_TRACK_LENGTH, WOE_TEAM_LABELS } from '../types/whatOnEarth'
 import { WOE, WOE_FONT_DISPLAY, WOE_FONT_BODY, WOE_TEAM_UI_COLORS, ComicBadge, FlyingSaucer, WoeCTA, OrbitTracker, CompactOrbitTracker } from '../components/woeShared'
@@ -28,48 +28,73 @@ function randomTranslatorSequence(): string[] {
 }
 
 // Cached per-player (module-level, never synced to Firebase — purely a private client-side
-// aid) so switching between solo-mode POVs doesn't hand a player a fresh random sequence every
-// time their view remounts. Each player keeps the same letters until they explicitly reroll.
-const translatorSequenceCache = new Map<string, string[]>()
+// aid) so switching between solo-mode POVs doesn't hand a player a fresh random sequence — or
+// lose their tapped-used progress — every time their view remounts (e.g. crossing the
+// Alien/Human branch, or the turn changing underneath a stable component instance).
+interface TranslatorState { seq: string[]; used: Set<number> }
+const translatorCache = new Map<string, TranslatorState>()
 
-function getTranslatorSequence(playerId: string): string[] {
-  let seq = translatorSequenceCache.get(playerId)
-  if (!seq) {
-    seq = randomTranslatorSequence()
-    translatorSequenceCache.set(playerId, seq)
+function getTranslatorState(playerId: string): TranslatorState {
+  let state = translatorCache.get(playerId)
+  if (!state) {
+    state = { seq: randomTranslatorSequence(), used: new Set() }
+    translatorCache.set(playerId, state)
   }
-  return seq
+  return state
 }
 
-function rerollTranslatorSequence(playerId: string): string[] {
-  const seq = randomTranslatorSequence()
-  translatorSequenceCache.set(playerId, seq)
-  return seq
+function dealNewTranslatorCard(playerId: string): TranslatorState {
+  const state: TranslatorState = { seq: randomTranslatorSequence(), used: new Set() }
+  translatorCache.set(playerId, state)
+  return state
 }
 
+// Tap a letter the moment you say a word for it. Once every tile on the card has been used,
+// a fresh card is dealt automatically — no manual "new card" action needed.
 function TranslatorCard({ playerId }: { playerId: string }) {
-  const [seq, setSeq] = useState<string[]>(() => getTranslatorSequence(playerId))
-  useEffect(() => { setSeq(getTranslatorSequence(playerId)) }, [playerId])
+  const [state, setState] = useState<TranslatorState>(() => getTranslatorState(playerId))
+  useEffect(() => { setState(getTranslatorState(playerId)) }, [playerId])
+
+  function toggleTile(i: number) {
+    const used = new Set(state.used)
+    if (used.has(i)) used.delete(i)
+    else used.add(i)
+    if (used.size >= state.seq.length) {
+      setState(dealNewTranslatorCard(playerId))
+      return
+    }
+    const next: TranslatorState = { seq: state.seq, used }
+    translatorCache.set(playerId, next)
+    setState(next)
+  }
+
   return (
     <div className="rounded-[16px] p-4 flex flex-col items-center gap-3 w-full" style={{ background: 'rgba(255,255,255,.03)', border: '2px solid rgba(140,255,62,.18)' }}>
       <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>Your Translator Card</p>
       <div className="grid grid-cols-5 gap-2 w-full" style={{ maxWidth: 280 }}>
-        {seq.map((ch, i) => (
-          <div key={i} className="woe-comicb flex items-center justify-center aspect-[4/5]" style={{
-            borderRadius: 7,
-            background: '#0e1e0c',
-            fontFamily: WOE_FONT_DISPLAY, fontSize: 22, color: WOE.green,
-          }}>
-            {ch}
-          </div>
-        ))}
+        {state.seq.map((ch, i) => {
+          const used = state.used.has(i)
+          return (
+            <button
+              key={i}
+              onClick={() => toggleTile(i)}
+              className="woe-comicb flex items-center justify-center aspect-[4/5] touch-manipulation active:scale-95 transition-transform"
+              style={{
+                borderRadius: 7,
+                background: used ? 'rgba(140,255,62,.1)' : '#0e1e0c',
+                fontFamily: WOE_FONT_DISPLAY, fontSize: 22,
+                color: used ? 'rgba(140,255,62,.35)' : WOE.green,
+                textDecoration: used ? 'line-through' : 'none',
+              }}
+            >
+              {ch}
+            </button>
+          )
+        })}
       </div>
       <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 11, color: 'rgba(136,120,168,.7)', textAlign: 'center' }}>
-        Only say words starting with these letters, in order (_ = any letter)
+        Say a word starting with each letter, in order (_ = any word) — tap it once you've used it. A new card deals automatically once they're all used.
       </p>
-      <button className="touch-manipulation" style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 12, color: WOE.green }} onClick={() => setSeq(rerollTranslatorSequence(playerId))}>
-        🔀 New Letters
-      </button>
     </div>
   )
 }
@@ -215,7 +240,7 @@ function RulesSheet({ mode, onClose }: { mode: WOEMode; onClose: () => void }) {
               </div>
               <div className="rounded-[12px] p-3" style={{ background: 'rgba(255,47,176,.08)', border: '2px solid rgba(255,47,176,.3)', marginBottom: 14 }}>
                 <p style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 11, color: WOE.magenta, marginBottom: 4 }}>😈 INVASION</p>
-                <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 11, color: 'rgba(201,185,220,.8)', lineHeight: 1.55 }}>Falling far enough behind lets you send your Alien to race the leader's Alien during their turn — if your Alien guesses first, the leader scores nothing that round.</p>
+                <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 11, color: 'rgba(201,185,220,.8)', lineHeight: 1.55 }}>Falling far enough behind automatically sends your current Alien to blind-guess against the leader's Alien for the rest of their turn — if your Alien calls it first, the leader scores nothing that round (nobody scores from the invasion itself).</p>
               </div>
             </>
           ) : (
@@ -267,6 +292,21 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
     return () => clearInterval(id)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [woeGameState?.turnTimerEndsAt, woeGameState?.phase, woeAmHost])
+
+  // Invasions trigger automatically the instant the trailing team becomes eligible (no player
+  // has to tap a button) — the host client re-checks canInvade() on every state change and
+  // nominates that team's current Alien the moment it first becomes true. Once activeInvasion is
+  // set, canInvade() (and this guard) both go false, so this only ever fires once per turn.
+  useEffect(() => {
+    const g = woeGameState
+    if (!woeAmHost || !g || g.mode !== 'teams' || g.phase !== 'playing') return
+    if (g.activeAbduction || g.activeInvasion || !g.currentTeamId) return
+    const trailingTeamId = otherTeam(g.currentTeamId)
+    if (!canInvade(g, trailingTeamId)) return
+    const invaderId = g.teams![trailingTeamId].memberIds[g.teams![trailingTeamId].alienIndex]
+    updateRoom(declareInvasion(g, trailingTeamId, invaderId) as Record<string, unknown>)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [woeGameState, woeAmHost])
 
   if (!woeGameState || !woeMyPlayer) return null
   const gs = woeGameState
@@ -429,8 +469,8 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
         <RoleRevealCard
           cornerBadge="SPECTATING" isAlien={false}
           headline={`TEAM ${WOE_TEAM_LABELS[currentTeamId].toUpperCase()}'S TURN`} headlineColor="#d8f5e2"
-          body="Watch the action and wait to see if you're eligible to Invade this turn."
-          pill="👀 WATCH FOR AN INVADE OPPORTUNITY" pillColor={WOE.green}
+          body="Watch the action — if your team falls far enough behind, your Alien is automatically sent to Invade and sabotage this turn."
+          pill="👀 WATCH FOR AN AUTOMATIC INVASION" pillColor={WOE.green}
         />
       )
     }
@@ -507,8 +547,9 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
     const skipsLeft = skipLimitFor(gs, currentTeamId) - currentTeam.skipsUsedThisTurn
     const invasion = gs.activeInvasion
     const invaderName = invasion ? (gs.players[invasion.invaderPlayerId]?.name ?? '?') : null
+    const amInvader = invasion?.invaderPlayerId === myPlayerId
     const myTeamColor = WOE_TEAM_UI_COLORS[myTeamId]
-    const isAlienFacing = isMyTurn && amAlien
+    const isAlienFacing = (isMyTurn && amAlien) || (!isMyTurn && amInvader)
 
     async function handleMark() {
       await updateRoom(markTeamGuess(gs) as Record<string, unknown>)
@@ -518,10 +559,6 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
     }
     async function handleSkip() {
       await updateRoom(skipTeamConcept(gs) as Record<string, unknown>)
-    }
-    async function handleDeclareInvasion() {
-      const invaderId = teams[myTeamId!].memberIds[teams[myTeamId!].alienIndex]
-      await updateRoom(declareInvasion(gs, myTeamId!, invaderId) as Record<string, unknown>)
     }
 
     return (
@@ -536,8 +573,21 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
 
             <ComicBadge label={`YOU ARE ON TEAM ${WOE_TEAM_LABELS[myTeamId].toUpperCase()}`} bg={myTeamColor} rotate={myTeamId === 'A' ? -1 : 1} fontSize={11} style={{ padding: '5px 16px', borderRadius: 20 }} />
 
-            {!isMyTurn ? (
-              /* ── SPECTATING: the other team is playing; you can see the concept and may Invade ── */
+            {!isMyTurn && amInvader ? (
+              /* ── INVADING: automatically nominated to sabotage — blind-guessing exactly like an
+                 Alien, racing the leader's Alien; must NOT see the concept ─────────────────── */
+              <div className="w-full max-w-sm flex flex-col items-center gap-3.5">
+                <FlyingSaucer domeColor={WOE.magenta} domeColorDeep={WOE.magentaDeep} />
+                <p style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 16, color: WOE.conceptGold, textAlign: 'center', lineHeight: 1.5 }}>
+                  YOU'RE INVADING!<br /><span style={{ fontFamily: WOE_FONT_BODY, fontSize: 13, color: 'rgba(201,185,220,.8)' }}>guess blind — first to call it wins the race for your team!</span>
+                </p>
+                <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 11, color: 'rgba(136,120,168,.65)', textAlign: 'center' }}>
+                  No penalty for wrong guesses — shout out anything that comes to mind! Racing Team {WOE_TEAM_LABELS[currentTeamId]}'s Alien ({alienName}).
+                </p>
+                <CompactOrbitTracker gs={gs} />
+              </div>
+            ) : !isMyTurn ? (
+              /* ── SPECTATING: the other team is playing; you can see the concept ──────────── */
               <div className="w-full max-w-sm flex flex-col items-center gap-3.5">
                 <p style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 14, color: WOE.conceptGold, textAlign: 'center', lineHeight: 1.5 }}>
                   TEAM {WOE_TEAM_LABELS[currentTeamId].toUpperCase()} IS TRANSLATING<br />
@@ -553,19 +603,6 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
                   <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 12, color: '#ff85d3', textAlign: 'center' }}>
                     😈 {invaderName} is invading this turn — sabotaging Team {WOE_TEAM_LABELS[currentTeamId]}'s score!
                   </p>
-                ) : canInvade(gs, myTeamId) ? (
-                  <>
-                    <button
-                      onClick={handleDeclareInvasion}
-                      className="woe-comicb w-full touch-manipulation active:scale-[.97] transition-transform"
-                      style={{ height: 52, borderRadius: 12, background: WOE.magenta, color: '#0c0212', fontFamily: WOE_FONT_DISPLAY, fontSize: 12, textAlign: 'center', padding: '0 12px' }}
-                    >
-                      😈 INVADE! (SEND {gs.players[teams[myTeamId].memberIds[teams[myTeamId].alienIndex]]?.name?.toUpperCase() ?? 'YOUR ALIEN'} TO SABOTAGE)
-                    </button>
-                    <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 11, color: 'rgba(136,120,168,.6)', textAlign: 'center' }}>
-                      Your Alien races theirs for the rest of this turn
-                    </p>
-                  </>
                 ) : (
                   <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 11, color: 'rgba(136,120,168,.6)', textAlign: 'center' }}>
                     You know the word, but there's nothing to do this turn — just enjoy the show.
