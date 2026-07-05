@@ -31,3 +31,6 @@ pnpm-debug.log*
 
 # TypeScript cache
 *.tsbuildinfo
+
+# The handoff files and graphics
+design_handoff_party_games/

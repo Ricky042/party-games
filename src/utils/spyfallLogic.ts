@@ -117,9 +117,21 @@ function assignRoles(gs: SpyfallGameState, location: SpyfallLocation, spyId: str
   return assignments
 }
 
+function nonSpyCount(gs: SpyfallGameState): number {
+  return gs.seatOrder.length - 1
+}
+
+// The discussion clock only starts once every non-Spy has a role — instant for preset locations
+// (roles are auto-assigned below), but potentially not yet true for a custom location where
+// players are still typing theirs in.
+function timerEndsAtIfReady(gs: SpyfallGameState, roleAssignments: Record<string, string>): number | null {
+  return Object.keys(roleAssignments).length >= nonSpyCount(gs) ? Date.now() + gs.discussionSeconds * 1000 : null
+}
+
 function startRoundCommon(gs: SpyfallGameState): Partial<SpyfallGameState> {
   const { location, usedLocationIds } = drawLocation(gs)
   const spyId = gs.seatOrder[Math.floor(Math.random() * gs.seatOrder.length)]
+  const roleAssignments = assignRoles(gs, location, spyId)
   return {
     phase: 'playing',
     usedLocationIds,
@@ -127,8 +139,9 @@ function startRoundCommon(gs: SpyfallGameState): Partial<SpyfallGameState> {
       spyId,
       locationId: location.id,
       location: location.text,
-      timerEndsAt: Date.now() + gs.discussionSeconds * 1000,
-      roleAssignments: assignRoles(gs, location, spyId),
+      timerEndsAt: timerEndsAtIfReady(gs, roleAssignments),
+      roleAssignments,
+      bannedRoles: [],
     },
     activeVote: null,
     lastVoteOutcome: null,
@@ -137,14 +150,36 @@ function startRoundCommon(gs: SpyfallGameState): Partial<SpyfallGameState> {
 }
 
 // A non-Spy player at a custom (roleless) location types in their own role once the round
-// starts. No-op for the Spy (they never get a role) and once the round has already ended.
+// starts. If it matches another non-Spy's already-claimed role (case-insensitive), BOTH players
+// lose the assignment and that role text is banned for the rest of the round — neither of them
+// (nor anyone else) can claim it again; both just see the input reappear and have to try again.
+// No-op for the Spy (they never get a role), an already-banned role, or once the round has ended.
 export function setSpyfallRole(gs: SpyfallGameState, playerId: string, roleText: string): Partial<SpyfallGameState> {
   const clean = roleText.trim()
-  if (!clean || !gs.currentRound || gs.roundResult || playerId === gs.currentRound.spyId) return {}
+  const round = gs.currentRound
+  if (!clean || !round || gs.roundResult || playerId === round.spyId) return {}
+  const lower = clean.toLowerCase()
+  if (round.bannedRoles.includes(lower)) return {}
+
+  const duplicateHolderId = Object.entries(round.roleAssignments)
+    .find(([pid, role]) => pid !== playerId && role.toLowerCase() === lower)?.[0]
+
+  const roleAssignments = { ...round.roleAssignments }
+  let bannedRoles = round.bannedRoles
+  if (duplicateHolderId) {
+    delete roleAssignments[duplicateHolderId]
+    delete roleAssignments[playerId]
+    bannedRoles = [...bannedRoles, lower]
+  } else {
+    roleAssignments[playerId] = clean
+  }
+
   return {
     currentRound: {
-      ...gs.currentRound,
-      roleAssignments: { ...gs.currentRound.roleAssignments, [playerId]: clean },
+      ...round,
+      roleAssignments,
+      bannedRoles,
+      timerEndsAt: round.timerEndsAt ?? timerEndsAtIfReady(gs, roleAssignments),
     },
   }
 }

@@ -102,53 +102,148 @@ function LocationReferenceList({
   )
 }
 
-// Shows the player's role at the location once one exists (auto-dealt for preset locations, or
-// self-typed for custom ones); otherwise offers the "type your own role" input — only ever
-// reachable for custom locations, since preset ones always have a role by the time this renders.
-function RoleBox({ myRole, onSetRole }: { myRole: string | undefined; onSetRole: (role: string) => void }) {
-  const [roleInput, setRoleInput] = useState('')
+// Static "Your Role" display used once a role is locked in — on the main discussion screen for
+// non-Spies (always true there, since that screen only ever renders once every role is set) and
+// reused inside RoleSetupScreen for a non-Spy who's already submitted and is waiting on others.
+function RoleDisplay({ role }: { role: string }) {
+  return (
+    <div className="w-full rounded-[12px] p-3 text-center" style={{ background: 'rgba(201,168,76,.08)', border: '1px solid rgba(201,168,76,.3)' }}>
+      <p style={{ fontFamily: 'Georgia,serif', fontWeight: 700, fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 4 }}>Your Role</p>
+      <p style={{ fontFamily: '"Cinzel",serif', fontSize: 15, color: SPYFALL_GOLD }}>{role}</p>
+    </div>
+  )
+}
 
-  if (myRole) {
-    return (
-      <div className="w-full rounded-[12px] p-3 text-center" style={{ background: 'rgba(201,168,76,.08)', border: '1px solid rgba(201,168,76,.3)' }}>
-        <p style={{ fontFamily: 'Georgia,serif', fontWeight: 700, fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 4 }}>Your Role</p>
-        <p style={{ fontFamily: '"Cinzel",serif', fontSize: 15, color: SPYFALL_GOLD }}>{myRole}</p>
-      </div>
-    )
+// A dedicated screen shown while a custom (roleless) location's round is waiting on every
+// non-Spy to submit a role — the discussion clock hasn't started yet (currentRound.timerEndsAt
+// is null). The Spy just waits; a non-Spy without a role yet gets the input (with the running
+// list of banned/taken roles so they don't waste a guess); a non-Spy who's already submitted
+// waits alongside the Spy. The moment the last non-Spy submits, timerEndsAt gets set server-side
+// and this whole screen is naturally replaced by the normal discussion screen on next render.
+function RoleSetupScreen({
+  game, gs, round, isSpy,
+}: {
+  game: GameHook; gs: SpyfallGameState; round: NonNullable<SpyfallGameState['currentRound']>; isSpy: boolean
+}) {
+  const { myPlayerId, updateRoom, leaveGame, closeRoom } = game
+  const [roleInput, setRoleInput] = useState('')
+  const [showMenu, setShowMenu] = useState(false)
+  const [pendingText, setPendingText] = useState<string | null>(null)
+  const [rejectedMsg, setRejectedMsg] = useState<string | null>(null)
+
+  const myRole = round.roleAssignments[myPlayerId]
+  const nonSpyIds = gs.seatOrder.filter(id => id !== round.spyId)
+  const readyCount = nonSpyIds.filter(id => !!round.roleAssignments[id]).length
+
+  useEffect(() => {
+    if (!pendingText) return
+    if (round.bannedRoles.includes(pendingText.toLowerCase()) && !round.roleAssignments[myPlayerId]) {
+      setRejectedMsg(`"${pendingText}" was already taken by someone else — you both need a new role!`)
+      setPendingText(null)
+    } else if (round.roleAssignments[myPlayerId] === pendingText) {
+      setPendingText(null)
+      setRejectedMsg(null)
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [round.bannedRoles, round.roleAssignments, pendingText])
+
+  async function handleSetRole() {
+    const text = roleInput.trim()
+    if (!text) return
+    setPendingText(text)
+    setRoleInput('')
+    await updateRoom(setSpyfallRole(gs, myPlayerId, text) as Record<string, unknown>)
   }
 
   return (
-    <div className="w-full flex flex-col gap-2">
-      <p style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(136,120,168,.7)', textAlign: 'center' }}>
-        This location has no preset roles — make one up for yourself!
-      </p>
-      <div className="flex gap-2">
-        <input
-          className="flex-1"
-          value={roleInput}
-          onChange={e => setRoleInput(e.target.value)}
-          onKeyDown={e => { if (e.key === 'Enter' && roleInput.trim()) onSetRole(roleInput) }}
-          placeholder="e.g. Manager, Regular Customer…"
-          maxLength={30}
-          style={{
-            height: 42, borderRadius: 10, padding: '0 12px',
-            background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.1)',
-            color: '#e8d5b0', fontFamily: 'Georgia,serif', fontSize: 14,
-          }}
-        />
-        <button
-          onClick={() => roleInput.trim() && onSetRole(roleInput)}
-          disabled={!roleInput.trim()}
-          className="touch-manipulation active:scale-95 transition-transform"
-          style={{
-            width: 64, height: 42, borderRadius: 10, flexShrink: 0,
-            background: roleInput.trim() ? 'linear-gradient(145deg,#e2c97e,#c9a84c)' : 'rgba(136,120,168,.2)',
-            color: roleInput.trim() ? '#16101f' : 'rgba(136,120,168,.4)',
-            fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 13,
-          }}
-        >
-          Set
-        </button>
+    <div className="h-dvh overflow-hidden flex flex-col relative" style={{ background: BG_SPYFALL, paddingTop: 'env(safe-area-inset-top)' }}>
+      <div className="flex items-center flex-shrink-0" style={{ padding: '8px 20px 11px', borderBottom: '2px solid rgba(201,168,76,.15)' }}>
+        <span style={{ fontFamily: '"Cinzel",serif', fontSize: 11, color: SPYFALL_GOLD }}>SPYFALL</span>
+        <span style={{ fontFamily: 'Georgia,serif', fontSize: 13, color: 'rgba(122,109,154,.45)', margin: '0 8px' }}>·</span>
+        <span style={{ fontFamily: 'Georgia,serif', fontSize: 13, color: '#8878a8', flex: 1 }}>Setting Up Roles</span>
+        <button onClick={() => setShowMenu(true)} className="touch-manipulation" style={{ fontSize: 14 }}>⚙️</button>
+      </div>
+      {showMenu && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-end justify-center" onClick={() => setShowMenu(false)}>
+          <div className="w-full max-w-sm rounded-t-[22px] p-6 flex flex-col gap-3"
+               style={{ background: '#0d1620', border: '1px solid rgba(255,255,255,.08)', borderTop: '3px solid #050a06' }}
+               onClick={e => e.stopPropagation()}>
+            <p style={{ fontFamily: 'Georgia,serif', fontWeight: 700, fontSize: 10, color: '#8878a8', textAlign: 'center', letterSpacing: 3, textTransform: 'uppercase' }}>Options</p>
+            <button className="btn-secondary py-3 text-sm" onClick={() => { setShowMenu(false); leaveGame() }}>← Leave Game</button>
+            {gs.hostId === myPlayerId && <button className="btn-danger py-3 text-sm" onClick={() => { setShowMenu(false); closeRoom() }}>✕ Close Room for Everyone</button>}
+            <button className="text-muted text-sm py-2" onClick={() => setShowMenu(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
+
+      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center gap-3.5 px-[18px] py-4">
+        {isSpy ? (
+          <>
+            <div className="text-5xl">🕵️</div>
+            <p style={{ fontFamily: '"Cinzel",serif', fontSize: 20, color: SPY_RED, letterSpacing: 1, textAlign: 'center' }}>YOU'RE THE SPY</p>
+            <p style={{ fontFamily: 'Georgia,serif', fontSize: 13, color: 'rgba(201,185,220,.8)', textAlign: 'center' }}>
+              Waiting for the other players to come up with their roles…
+            </p>
+          </>
+        ) : myRole ? (
+          <>
+            <div className="w-full max-w-sm"><RoleDisplay role={myRole} /></div>
+            <p style={{ fontFamily: 'Georgia,serif', fontSize: 13, color: 'rgba(201,185,220,.8)', textAlign: 'center' }}>
+              Waiting for other players to choose their roles…
+            </p>
+          </>
+        ) : (
+          <div className="w-full max-w-sm flex flex-col items-center gap-3">
+            <div className="w-full rounded-[16px] p-5 text-center" style={{ background: 'rgba(45,212,191,.08)', border: `2px solid ${LOCATION_TEAL}66` }}>
+              <p style={{ fontFamily: 'Georgia,serif', fontWeight: 700, fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>The Location Is</p>
+              <p style={{ fontFamily: '"Cinzel",serif', fontSize: 22, color: SPYFALL_GOLD }}>{round.location}</p>
+            </div>
+            <p style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: 'rgba(201,185,220,.75)', textAlign: 'center' }}>
+              This location has no preset roles — come up with one for yourself!
+            </p>
+            {rejectedMsg && (
+              <p style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: SPY_RED, textAlign: 'center' }}>{rejectedMsg}</p>
+            )}
+            <div className="w-full flex gap-2">
+              <input
+                className="flex-1"
+                value={roleInput}
+                onChange={e => setRoleInput(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && handleSetRole()}
+                placeholder="e.g. Manager, Regular Customer…"
+                maxLength={30}
+                autoFocus
+                style={{
+                  height: 44, borderRadius: 10, padding: '0 12px',
+                  background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.1)',
+                  color: '#e8d5b0', fontFamily: 'Georgia,serif', fontSize: 14,
+                }}
+              />
+              <button
+                onClick={handleSetRole}
+                disabled={!roleInput.trim()}
+                className="touch-manipulation active:scale-95 transition-transform"
+                style={{
+                  width: 68, height: 44, borderRadius: 10, flexShrink: 0,
+                  background: roleInput.trim() ? 'linear-gradient(145deg,#e2c97e,#c9a84c)' : 'rgba(136,120,168,.2)',
+                  color: roleInput.trim() ? '#16101f' : 'rgba(136,120,168,.4)',
+                  fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 13,
+                }}
+              >
+                Set
+              </button>
+            </div>
+            {round.bannedRoles.length > 0 && (
+              <p style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(136,120,168,.6)', textAlign: 'center' }}>
+                Already taken this round: {round.bannedRoles.join(', ')}
+              </p>
+            )}
+          </div>
+        )}
+
+        <p style={{ fontFamily: 'Georgia,serif', fontWeight: 700, fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>
+          {readyCount} / {nonSpyIds.length} players ready
+        </p>
       </div>
     </div>
   )
@@ -356,6 +451,13 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
   }
 
   const isSpy = round.spyId === myPlayerId
+
+  // Custom (roleless) locations wait here until every non-Spy has a role — the discussion clock
+  // (timerEndsAt) doesn't start until then, so this check doubles as "are we still waiting."
+  if (round.timerEndsAt === null) {
+    return <RoleSetupScreen game={game} gs={gs} round={round} isSpy={isSpy} />
+  }
+
   const themeColor = isSpy ? SPY_RED : LOCATION_TEAL
 
   async function handleCallVote() {
@@ -367,9 +469,6 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
   async function handleGuess(text: string) {
     setShowGuess(false)
     await updateRoom(guessSpyfallLocation(gs, text) as Record<string, unknown>)
-  }
-  async function handleSetRole(roleText: string) {
-    await updateRoom(setSpyfallRole(gs, myPlayerId, roleText) as Record<string, unknown>)
   }
   function toggleGreyed(locationId: string) {
     setGreyedOut(prev => {
@@ -440,7 +539,7 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
                 <p style={{ fontFamily: 'Georgia,serif', fontWeight: 700, fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>The Location Is</p>
                 <p style={{ fontFamily: '"Cinzel",serif', fontSize: 22, color: SPYFALL_GOLD }}>{round.location}</p>
               </div>
-              <RoleBox myRole={round.roleAssignments[myPlayerId]} onSetRole={handleSetRole} />
+              {round.roleAssignments[myPlayerId] && <RoleDisplay role={round.roleAssignments[myPlayerId]} />}
               <p style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(136,120,168,.65)', textAlign: 'center' }}>
                 Ask each other questions about this place — one player doesn't actually know it.
               </p>

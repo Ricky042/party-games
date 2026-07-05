@@ -178,7 +178,14 @@ function normalizeSpyfallGame(data: unknown): SpyfallGameState {
     locationMode: gs.locationMode ?? 'custom',
     locations: Array.isArray(gs.locations) ? gs.locations : Object.values(gs.locations ?? {}),
     usedLocationIds: Array.isArray(gs.usedLocationIds) ? gs.usedLocationIds : Object.values(gs.usedLocationIds ?? {}),
-    currentRound: gs.currentRound ?? null,
+    currentRound: gs.currentRound
+      ? {
+          ...gs.currentRound,
+          timerEndsAt: gs.currentRound.timerEndsAt ?? null,
+          roleAssignments: gs.currentRound.roleAssignments ?? {},
+          bannedRoles: Array.isArray(gs.currentRound.bannedRoles) ? gs.currentRound.bannedRoles : Object.values(gs.currentRound.bannedRoles ?? {}),
+        }
+      : null,
     activeVote: gs.activeVote
       ? { ...gs.activeVote, votes: gs.activeVote.votes ?? {} }
       : null,
