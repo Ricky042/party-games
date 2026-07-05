@@ -140,17 +140,6 @@ export function SpyfallLobbyScreen({ game }: { game: GameHook }) {
           </div>
         )}
 
-        {/* Case briefing */}
-        <PaperCard className="flex-shrink-0" style={{ padding: 14 }}>
-          <p style={{ fontFamily: SPYFALL_FONT_DISPLAY, fontSize: 12, color: SPYFALL.stampRed, marginBottom: 8 }}>CASE BRIEFING</p>
-          <p style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 11.5, color: SPYFALL.ink, lineHeight: 1.6 }}>
-            Every round, one of you is <strong>the Mole</strong> — planted without knowledge of the location. Everyone else is briefed and must ask questions to expose whoever's <span className="spyfall-redact" style={{ padding: '1px 5px' }}>faking it</span>.
-          </p>
-          <p style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 11.5, color: SPYFALL.ink, lineHeight: 1.6, marginTop: 6 }}>
-            Anyone may call an interrogation. The Mole may privately guess the location at any time to close the case instantly.
-          </p>
-        </PaperCard>
-
         <div className="flex-1" />
 
         {/* Bottom CTAs */}

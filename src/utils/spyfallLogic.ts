@@ -225,12 +225,18 @@ export function callSpyfallVote(gs: SpyfallGameState, callerPlayerId: string): P
   }
 }
 
-// Unanimous, not majority: only resolves once EVERY seated player has voted AND all of them
-// named the same single suspect. Returns that suspect, or null if either condition isn't met yet.
+// Unanimous, not majority — but "everyone" means everyone EXCEPT the accused: a player can never
+// vote for themselves (see the candidate list in VotePage), so requiring literally all N seated
+// players to agree on one of the N players would make unanimity mathematically unreachable.
+// Instead, for each potential suspect, this checks whether every OTHER seated player has voted
+// for them — the suspect's own vote (whatever/whoever it's for, or if they haven't voted at all)
+// never counts for or against it. Returns the first suspect satisfying that, or null if none do yet.
 function tallyUnanimous(gs: SpyfallGameState, votes: Record<string, string>): string | null {
-  if (Object.keys(votes).length < gs.seatOrder.length) return null
-  const suspects = new Set(Object.values(votes))
-  return suspects.size === 1 ? [...suspects][0] : null
+  for (const suspectId of gs.seatOrder) {
+    const requiredVoterIds = gs.seatOrder.filter(id => id !== suspectId)
+    if (requiredVoterIds.length > 0 && requiredVoterIds.every(id => votes[id] === suspectId)) return suspectId
+  }
+  return null
 }
 
 // Awards every non-Spy SCORE_NON_SPY_WIN, plus SCORE_CORRECT_VOTER_BONUS to whichever of them
@@ -251,15 +257,17 @@ function awardSpyWin(gs: SpyfallGameState, spyId: string, points: number): Recor
   return players
 }
 
-// A vote only resolves once EVERY player has voted and they unanimously agree on one suspect —
-// this always ends the round, one way or the other: naming the real Spy hands the win (and
-// score) to every other player, while unanimously accusing an innocent hands the Spy the win
-// instead (a costly mistake, matching the physical game's spirit). Falling short of full
-// unanimity (anything from "nobody's voted" to "everyone but one has voted the same way") just
-// keeps collecting votes — see resolveSpyfallVoteTimeout for what happens if the clock runs out
-// before that. Votes LOCK the instant every player has voted once — if that final tally wasn't
-// unanimous, nobody (not even someone changing their mind) can vote again; the group just has to
-// wait out the rest of VOTE_WINDOW_MS with no further negotiating.
+// A vote resolves the moment every player OTHER THAN one suspect has voted for that same suspect
+// (see tallyUnanimous) — this always ends the round, one way or the other: naming the real Spy
+// hands the win (and score) to every other player, while unanimously accusing an innocent hands
+// the Spy the win instead (a costly mistake, matching the physical game's spirit). This can
+// resolve before every single player has voted (the accused's own vote is never required), so a
+// group that all agrees on one suspect doesn't have to wait on that suspect to also vote. Falling
+// short of that just keeps collecting votes — see resolveSpyfallVoteTimeout for what happens if
+// the clock runs out before that. Votes LOCK once every player has voted once without reaching a
+// resolution — if that final tally wasn't unanimous, nobody (not even someone changing their
+// mind) can vote again; the group just has to wait out the rest of VOTE_WINDOW_MS with no further
+// negotiating.
 export function castSpyfallVote(gs: SpyfallGameState, voterPlayerId: string, suspectId: string): Partial<SpyfallGameState> {
   if (!gs.activeVote || !gs.currentRound) return {}
   if (Object.keys(gs.activeVote.votes).length >= gs.seatOrder.length) return {}

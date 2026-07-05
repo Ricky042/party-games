@@ -302,7 +302,7 @@ function VotePage({
       </div>
       <div className="flex-1 min-h-0 overflow-y-auto relative z-[1] flex flex-col items-center gap-3 px-[18px] py-2">
         <p style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 11.5, color: 'rgba(156,143,116,.9)', textAlign: 'center' }}>
-          {callerName} called an interrogation. Everyone must agree unanimously — a split vote just returns to discussion.
+          {callerName} called an interrogation. Everyone else must unanimously agree on one suspect (they don't need to vote themselves) — a split vote just returns to discussion.
         </p>
         <p style={{ fontFamily: SPYFALL_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 2, color: SPYFALL.muted, textTransform: 'uppercase' }}>
           {votedCount} / {gs.seatOrder.length} have testified

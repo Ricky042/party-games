@@ -48,10 +48,12 @@ export interface SpyfallRound {
 
 // An in-progress accusation vote — pulls every player into a mandatory full-screen VotePage for
 // up to VOTE_WINDOW_MS (30s). Any player may call one at any time during a round. It resolves
-// (ending the round either way) the moment EVERY seated player has voted and all of them agree
-// on the same one suspect (unanimous, not just majority) — correctly naming the Spy ends the
-// round in the non-Spies' favor, unanimously accusing an innocent player ends it in the Spy's
-// favor. If the deadline passes without unanimity, nothing happens and discussion resumes.
+// (ending the round either way) the moment every player OTHER THAN one suspect has voted and all
+// of them agree on that same suspect (unanimous minus the accused, not majority — see
+// tallyUnanimous in spyfallLogic.ts; a player can never vote for themselves, so the accused's own
+// vote is never required) — correctly naming the Spy ends the round in the non-Spies' favor,
+// unanimously accusing an innocent player ends it in the Spy's favor. If the deadline passes
+// without that, nothing happens and discussion resumes.
 export interface SpyfallVote {
   callerPlayerId: string
   deadline: number
