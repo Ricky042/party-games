@@ -236,3 +236,18 @@
 .woe-hover { animation: woe-hov 2.6s ease-in-out infinite; }
 .woe-wobble { animation: woe-wobble 2.4s ease-in-out infinite; }
 .woe-beam-pulse { animation: woe-beam-pulse 2.2s ease-in-out infinite; }
+
+/* ── Spyfall: noir case-file sub-brand ─────────────────────────────────────────
+   Own visual language, distinct from both BotC (Cinzel/Georgia) and What On
+   Earth (Bungee/Baloo 2) — see design_handoff_party_games/HANDOFF_spyfall.md */
+@keyframes spyfall-dust { 0%, 100% { opacity: .85; } 50% { opacity: .35; } }
+@keyframes spyfall-swing { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+
+.spyfall-torn-top {
+  clip-path: polygon(0% 7px,3% 0%,7% 6px,11% 1px,15% 7px,19% 0%,23% 5px,27% 1px,31% 7px,35% 0%,39% 6px,43% 1px,47% 7px,51% 0%,55% 5px,59% 1px,63% 7px,67% 0%,71% 6px,75% 1px,79% 7px,83% 0%,87% 5px,91% 1px,95% 7px,100% 0%,100% 100%,0% 100%);
+}
+.spyfall-paper-grain { background-image: radial-gradient(rgba(0,0,0,.05) 1px, transparent 1.2px); background-size: 5px 5px; }
+.spyfall-redact { background-image: repeating-linear-gradient(97deg, #100d09 0 6px, #1a140c 6px 12px); border-radius: 2px; }
+.spyfall-dossier-shadow { box-shadow: 0 10px 26px rgba(0,0,0,.5), 0 2px 0 rgba(0,0,0,.2); }
+.spyfall-dust { animation: spyfall-dust 5s ease-in-out infinite; }
+.spyfall-swing { animation: spyfall-swing 2.4s ease-in-out infinite; transform-origin: top center; }

@@ -2,11 +2,9 @@ import type { useGame } from '../hooks/useGame'
 import { canBeginSpyfallSetup, beginSpyfallSetup, MIN_PLAYERS, MAX_LOCATIONS } from '../utils/spyfallLogic'
 import { SPYFALL_PRESET_LOCATIONS } from '../data/spyfallLocations'
 import { SpyfallGameState, SpyfallLocationMode } from '../types/spyfall'
+import { SPYFALL, SPYFALL_FONT_DISPLAY, SPYFALL_FONT_BODY, BG_SPYFALL, DeskLampGlow, DustMotes, PaperCard, FolderTab, SpyfallCTA } from '../components/spyfallShared'
 
 type GameHook = ReturnType<typeof useGame>
-
-export const BG_SPYFALL = 'radial-gradient(ellipse 120% 60% at 50% -8%, #0a1620 0%, #05080c 58%)'
-export const SPYFALL_GOLD = '#c9a84c'
 
 function minutesLabel(seconds: number): string {
   const m = Math.round(seconds / 60)
@@ -35,44 +33,49 @@ export function SpyfallLobbyScreen({ game }: { game: GameHook }) {
   }
 
   const ready = canBeginSpyfallSetup(gs)
+  const discussionPct = Math.round(((gs.discussionSeconds - 240) / (900 - 240)) * 100)
 
   return (
     <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: BG_SPYFALL, paddingTop: 'env(safe-area-inset-top)' }}>
-      <div className="starfield absolute inset-0 pointer-events-none animate-twinkle" />
-      <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse 80% 100% at 50% 0%, rgba(45,212,191,.12), transparent 70%)' }} />
+      <DustMotes />
+      <DeskLampGlow />
 
-      <div className="flex-1 flex flex-col z-10 px-[18px] gap-5 overflow-y-auto" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)', paddingTop: 16 }}>
+      <div className="flex-1 flex flex-col z-10 px-[18px] gap-4 overflow-y-auto" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)', paddingTop: 16 }}>
 
         {/* Header */}
-        <div className="text-center flex-shrink-0 pt-2">
-          <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 5, color: SPYFALL_GOLD, opacity: .5, textTransform: 'uppercase', marginBottom: 8 }}>WELCOME TO</p>
-          <div style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 40, letterSpacing: 8, lineHeight: 1, color: SPYFALL_GOLD }}>SPYFALL</div>
-          <p style={{ fontFamily: 'Georgia,serif', fontStyle: 'italic', fontSize: 12, color: '#8878a8', marginTop: 8 }}>🕵️ One of you doesn't belong here</p>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '16px 0' }}>
-            <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, transparent, rgba(201,168,76,.3))' }} />
-            <span style={{ fontFamily: 'Georgia,serif', fontSize: 14, color: 'rgba(201,168,76,.45)' }}>✦</span>
-            <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, rgba(201,168,76,.3), transparent)' }} />
+        <div className="text-center flex-shrink-0 pt-1">
+          <p style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 9, letterSpacing: 5, color: 'rgba(156,143,116,.8)', textTransform: 'uppercase' }}>CASE FILE — OPEN</p>
+          <div style={{ fontFamily: SPYFALL_FONT_DISPLAY, fontSize: 38, letterSpacing: 2, color: SPYFALL.stampRed, transform: 'rotate(-3deg)', display: 'inline-block', marginTop: 6, textShadow: '1px 1px 0 rgba(0,0,0,.5)' }}>SPYFALL</div>
+          <p style={{ fontFamily: SPYFALL_FONT_BODY, fontStyle: 'italic', fontSize: 12, color: 'rgba(156,143,116,.9)', marginTop: 6 }}>one of you doesn't belong at this table</p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '14px 0' }}>
+            <div style={{ flex: 1, height: 1, background: 'repeating-linear-gradient(90deg, rgba(156,133,88,.4) 0 4px, transparent 4px 8px)' }} />
+            <span style={{ fontSize: 12, color: 'rgba(156,133,88,.6)' }}>📎</span>
+            <div style={{ flex: 1, height: 1, background: 'repeating-linear-gradient(90deg, rgba(156,133,88,.4) 0 4px, transparent 4px 8px)' }} />
           </div>
         </div>
 
-        {/* Room code */}
+        {/* Case number / folder tab */}
         <div className="text-center flex-shrink-0">
-          <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 4, color: '#8878a8', textTransform: 'uppercase', marginBottom: 6 }}>ROOM CODE</p>
-          <div style={{ fontFamily: '"Courier New",monospace', fontWeight: 700, fontSize: 36, letterSpacing: 8, color: SPYFALL_GOLD }}>{roomCode}</div>
-          <p style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(136,120,168,.6)', marginTop: 6 }}>Share to invite · {ordered.length} joined (min {MIN_PLAYERS})</p>
+          <FolderTab label="CASE FILE NO." />
+          <PaperCard torn style={{ padding: '14px 10px' }}>
+            <div style={{ fontFamily: SPYFALL_FONT_BODY, fontWeight: 700, fontSize: 32, letterSpacing: 8, color: SPYFALL.ink }}>{roomCode}</div>
+          </PaperCard>
+          <p style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 10.5, color: 'rgba(156,143,116,.9)', marginTop: 6 }}>Share to invite · {ordered.length} joined (min {MIN_PLAYERS})</p>
         </div>
 
-        {/* Players */}
+        {/* Witness roster */}
         <div className="flex-shrink-0">
-          <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>PLAYERS</p>
+          <p style={{ fontFamily: SPYFALL_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 3, color: SPYFALL.muted, textTransform: 'uppercase', marginBottom: 8 }}>Witness Roster</p>
           <div className="grid grid-cols-2 gap-1.5">
             {ordered.map(id => {
               const p = players[id]
               return (
-                <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 6, height: 40, padding: '0 10px', borderRadius: 8, borderLeft: `3px solid ${p.color}`, background: 'rgba(255,255,255,.03)', minWidth: 0 }}>
-                  <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: '#e8d5b0', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
-                  {hasScores && <span style={{ fontFamily: '"Cinzel",serif', fontSize: 12, color: SPYFALL_GOLD, flexShrink: 0 }}>{p.score ?? 0}</span>}
-                  {p.isHost && <span style={{ fontFamily: 'Georgia,serif', fontSize: 9, color: SPYFALL_GOLD, flexShrink: 0 }}>HOST</span>}
+                <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 6, height: 38, padding: '0 9px', borderRadius: 3, borderLeft: `4px solid ${p.color}`, background: SPYFALL.paper, minWidth: 0 }}>
+                  <span style={{ fontFamily: SPYFALL_FONT_BODY, fontWeight: 700, fontSize: 12, color: SPYFALL.ink, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
+                  {hasScores && <span style={{ fontFamily: SPYFALL_FONT_DISPLAY, fontSize: 11, color: SPYFALL.stampRed, flexShrink: 0 }}>{p.score ?? 0}</span>}
+                  {p.isHost && (
+                    <span style={{ fontFamily: SPYFALL_FONT_DISPLAY, fontSize: 8, color: SPYFALL.stampRed, border: `1px solid ${SPYFALL.stampRed}`, padding: '1px 4px', borderRadius: 2, transform: 'rotate(-4deg)', flexShrink: 0 }}>HOST</span>
+                  )}
                 </div>
               )
             })}
@@ -81,21 +84,21 @@ export function SpyfallLobbyScreen({ game }: { game: GameHook }) {
 
         {/* Location mode */}
         <div className="flex-shrink-0">
-          <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>Locations</p>
+          <p style={{ fontFamily: SPYFALL_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 3, color: SPYFALL.muted, textTransform: 'uppercase', marginBottom: 8 }}>Location Source</p>
           <div className="grid grid-cols-2 gap-2">
             <button
               disabled={!spyfallAmHost}
               onClick={() => handleLocationMode('custom')}
               className="touch-manipulation active:scale-[.98] transition-transform text-left"
               style={{
-                padding: 12, borderRadius: 12,
-                background: gs.locationMode === 'custom' ? 'rgba(201,168,76,.12)' : 'rgba(255,255,255,.03)',
-                border: gs.locationMode === 'custom' ? '1.5px solid rgba(201,168,76,.5)' : '1px solid rgba(255,255,255,.08)',
+                padding: 10, borderRadius: '4px 4px 0 0',
+                background: gs.locationMode === 'custom' ? SPYFALL.paper : 'rgba(230,220,192,.35)',
+                borderBottom: gs.locationMode === 'custom' ? `3px solid ${SPYFALL.stampRed}` : '3px solid rgba(156,133,88,.4)',
               }}
             >
-              <p style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: gs.locationMode === 'custom' ? SPYFALL_GOLD : '#e8d5b0' }}>✏️ Custom</p>
-              <p style={{ fontFamily: 'Georgia,serif', fontSize: 10.5, color: 'rgba(136,120,168,.65)', marginTop: 4, lineHeight: 1.4 }}>
-                Everyone contributes locations together after Start Game (up to {MAX_LOCATIONS})
+              <p style={{ fontFamily: SPYFALL_FONT_DISPLAY, fontSize: 12, color: gs.locationMode === 'custom' ? SPYFALL.stampRed : '#8a7d68' }}>✏️ Custom</p>
+              <p style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 9.5, color: gs.locationMode === 'custom' ? '#5a4f3c' : 'rgba(156,143,116,.85)', marginTop: 4, lineHeight: 1.4 }}>
+                Build the pool together (up to {MAX_LOCATIONS})
               </p>
             </button>
             <button
@@ -103,57 +106,66 @@ export function SpyfallLobbyScreen({ game }: { game: GameHook }) {
               onClick={() => handleLocationMode('preset')}
               className="touch-manipulation active:scale-[.98] transition-transform text-left"
               style={{
-                padding: 12, borderRadius: 12,
-                background: gs.locationMode === 'preset' ? 'rgba(201,168,76,.12)' : 'rgba(255,255,255,.03)',
-                border: gs.locationMode === 'preset' ? '1.5px solid rgba(201,168,76,.5)' : '1px solid rgba(255,255,255,.08)',
+                padding: 10, borderRadius: '4px 4px 0 0',
+                background: gs.locationMode === 'preset' ? SPYFALL.paper : 'rgba(230,220,192,.35)',
+                borderBottom: gs.locationMode === 'preset' ? `3px solid ${SPYFALL.stampRed}` : '3px solid rgba(156,133,88,.4)',
               }}
             >
-              <p style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: gs.locationMode === 'preset' ? SPYFALL_GOLD : '#e8d5b0' }}>🎲 Preset</p>
-              <p style={{ fontFamily: 'Georgia,serif', fontSize: 10.5, color: 'rgba(136,120,168,.65)', marginTop: 4, lineHeight: 1.4 }}>
-                Jump straight in with {SPYFALL_PRESET_LOCATIONS.length} built-in locations
+              <p style={{ fontFamily: SPYFALL_FONT_DISPLAY, fontSize: 12, color: gs.locationMode === 'preset' ? SPYFALL.stampRed : '#8a7d68' }}>🎲 Preset</p>
+              <p style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 9.5, color: gs.locationMode === 'preset' ? '#5a4f3c' : 'rgba(156,143,116,.85)', marginTop: 4, lineHeight: 1.4 }}>
+                {SPYFALL_PRESET_LOCATIONS.length} built-in locations
               </p>
             </button>
           </div>
         </div>
 
-        {/* Discussion length (host only) */}
+        {/* Interrogation length (host only) */}
         {spyfallAmHost && (
-          <div className="rounded-[16px] p-4 flex-shrink-0" style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)' }}>
+          <div className="flex-shrink-0" style={{ borderRadius: 4, padding: 12, background: 'rgba(230,220,192,.06)', border: '1px solid rgba(156,133,88,.2)' }}>
             <div className="flex items-baseline justify-between" style={{ marginBottom: 8 }}>
-              <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>Discussion Length</p>
-              <p style={{ fontFamily: '"Cinzel",serif', fontSize: 14, color: SPYFALL_GOLD }}>{minutesLabel(gs.discussionSeconds)}</p>
+              <p style={{ fontFamily: SPYFALL_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 2, color: SPYFALL.muted, textTransform: 'uppercase' }}>Interrogation Length</p>
+              <p style={{ fontFamily: SPYFALL_FONT_DISPLAY, fontSize: 13, color: SPYFALL.cream }}>{minutesLabel(gs.discussionSeconds)}</p>
             </div>
-            <input
-              type="range" min={240} max={900} step={60} value={gs.discussionSeconds}
-              onChange={e => handleDiscussionSeconds(Number(e.target.value))}
-              className="w-full accent-yellow-500"
-            />
+            <div style={{ position: 'relative' }}>
+              <div style={{ height: 3, borderRadius: 2, background: 'rgba(156,133,88,.25)' }}>
+                <div style={{ position: 'absolute', top: -4, left: `calc(${discussionPct}% - 5.5px)`, width: 11, height: 11, borderRadius: '50%', background: SPYFALL.brass }} />
+              </div>
+              <input
+                type="range" min={240} max={900} step={60} value={gs.discussionSeconds}
+                onChange={e => handleDiscussionSeconds(Number(e.target.value))}
+                className="w-full"
+                style={{ position: 'absolute', inset: '-10px 0', opacity: 0, cursor: 'pointer' }}
+              />
+            </div>
           </div>
         )}
 
-        {/* Rules */}
-        <div className="rounded-[16px] p-4 flex-shrink-0" style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)' }}>
-          <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: SPYFALL_GOLD, marginBottom: 9, letterSpacing: .5 }}>How to Play</p>
-          <div style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(201,185,220,.72)', lineHeight: 1.65 }}>
-            <p>Each round, one random player is secretly the <span style={{ color: '#ef4444' }}>Spy</span>. Everyone else is told the secret location and asks each other questions to sniff out who doesn't know it.</p>
-            <p className="mt-[5px]">Anyone can <em style={{ color: '#f0dca0' }}>call a vote</em> to accuse a suspect. The Spy sees the full location list during play and can privately <em style={{ color: '#f0dca0' }}>guess the location</em> at any time to win instantly.</p>
-          </div>
-        </div>
+        {/* Case briefing */}
+        <PaperCard className="flex-shrink-0" style={{ padding: 14 }}>
+          <p style={{ fontFamily: SPYFALL_FONT_DISPLAY, fontSize: 12, color: SPYFALL.stampRed, marginBottom: 8 }}>CASE BRIEFING</p>
+          <p style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 11.5, color: SPYFALL.ink, lineHeight: 1.6 }}>
+            Every round, one of you is <strong>the Mole</strong> — planted without knowledge of the location. Everyone else is briefed and must ask questions to expose whoever's <span className="spyfall-redact" style={{ padding: '1px 5px' }}>faking it</span>.
+          </p>
+          <p style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 11.5, color: SPYFALL.ink, lineHeight: 1.6, marginTop: 6 }}>
+            Anyone may call an interrogation. The Mole may privately guess the location at any time to close the case instantly.
+          </p>
+        </PaperCard>
 
         <div className="flex-1" />
 
         {/* Bottom CTAs */}
         <div className="flex-shrink-0 flex flex-col gap-3">
           {spyfallAmHost ? (
-            <button className="w-full touch-manipulation active:scale-[.97] transition-transform"
-              style={{ height: 52, borderRadius: 14, border: 'none', background: ready ? 'linear-gradient(145deg,#e2c97e,#c9a84c)' : 'rgba(136,120,168,.2)', color: ready ? '#16101f' : 'rgba(136,120,168,.4)', fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 15, letterSpacing: 1, boxShadow: ready ? '0 8px 22px rgba(201,168,76,.28)' : 'none' }}
-              onClick={handleStart} disabled={!ready}>
-              {ordered.length < MIN_PLAYERS ? `Need ${MIN_PLAYERS}+ Players` : 'Start Game'}
-            </button>
+            <SpyfallCTA
+              label={ordered.length < MIN_PLAYERS ? `Need ${MIN_PLAYERS}+ Players` : 'OPEN THE CASE'}
+              onClick={handleStart}
+              disabled={!ready}
+              fontSize={14}
+            />
           ) : (
-            <p style={{ fontFamily: 'Georgia,serif', fontSize: 13, color: 'rgba(136,120,168,.6)', textAlign: 'center' }}>Waiting for host to start…</p>
+            <p style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 13, color: 'rgba(156,143,116,.7)', textAlign: 'center' }}>Waiting for host to start…</p>
           )}
-          <button style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: 'rgba(136,120,168,.5)', textAlign: 'center' }} className="touch-manipulation py-1" onClick={leaveGame}>
+          <button style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 11, color: 'rgba(156,143,116,.6)', textAlign: 'center' }} className="touch-manipulation py-1" onClick={leaveGame}>
             Leave Game
           </button>
         </div>

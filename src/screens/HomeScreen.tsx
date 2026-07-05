@@ -86,11 +86,11 @@ const GAME_CARDS: GameCardSpec[] = [
   },
   {
     key: 'spyfall', gameType: 'spyfall', title: 'Spyfall', subtitle: '3–10 players · Build your own locations',
-    badge: 'Deduction', badgeColor: '#c9a84c',
-    gradient: 'linear-gradient(145deg, #0a1620 0%, #0d2028 50%, #08121a 100%)',
-    glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(45,212,191,.28), transparent 65%)',
-    iconGradient: 'linear-gradient(145deg, #e2c97e, #c9a84c)',
-    iconFill: '#08141a', titleColor: '#d8f0ea',
+    badge: 'Deduction', badgeColor: '#c2a76e',
+    gradient: 'linear-gradient(145deg, #2e2415 0%, #1c150c 55%, #0b0904 100%)',
+    glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(156,43,46,.28), transparent 65%)',
+    iconGradient: 'linear-gradient(145deg, #cbb98d, #9c8558)',
+    iconFill: '#241f16', titleColor: '#e8d9b0',
   },
 ]
 
