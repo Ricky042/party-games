@@ -68,9 +68,13 @@ export default function App() {
     if (spyfallGameState.phase === 'lobby') {
       spyfallScreen = <SpyfallLobbyScreen game={game} />
     } else if (spyfallGameState.phase === 'locations') {
-      spyfallScreen = <SpyfallLocationsScreen game={game} />
+      // Keyed by myPlayerId so Solo Test Mode's POV switcher remounts this screen (and its local
+      // draft-text state) fresh per fake player, instead of leaking one player's unsubmitted
+      // input into the next player's view — a no-op key in real play, since myPlayerId never
+      // changes for a real device once joined.
+      spyfallScreen = <SpyfallLocationsScreen key={game.myPlayerId} game={game} />
     } else {
-      spyfallScreen = <SpyfallPlayScreen game={game} />
+      spyfallScreen = <SpyfallPlayScreen key={game.myPlayerId} game={game} />
     }
     return (
       <>

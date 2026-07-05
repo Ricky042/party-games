@@ -249,10 +249,16 @@ function RoleSetupScreen({
   )
 }
 
-function VoteSheet({
-  gs, myPlayerId, onVote, onClose,
+// A called vote pulls EVERY player into this mandatory full-screen page (not a dismissible
+// sheet — there's no way to back out except waiting out the clock) for up to VOTE_WINDOW_MS
+// (30s). It only resolves — ending the round either way — once every single seated player has
+// voted and all of them agree on the same one suspect; anything short of that (including a
+// clear but non-unanimous majority) just keeps waiting. See castSpyfallVote/
+// resolveSpyfallVoteTimeout in spyfallLogic.ts for the actual resolution logic.
+function VotePage({
+  gs, myPlayerId, onVote,
 }: {
-  gs: SpyfallGameState; myPlayerId: string; onVote: (suspectId: string) => void; onClose: () => void
+  gs: SpyfallGameState; myPlayerId: string; onVote: (suspectId: string) => void
 }) {
   const vote = gs.activeVote!
   const [secondsLeft, setSecondsLeft] = useState(Math.max(0, Math.ceil((vote.deadline - Date.now()) / 1000)))
@@ -263,26 +269,34 @@ function VoteSheet({
 
   const callerName = gs.players[vote.callerPlayerId]?.name ?? '?'
   const myVote = vote.votes[myPlayerId]
+  const votedCount = Object.keys(vote.votes).length
+  const locked = votedCount >= gs.seatOrder.length
   const tally: Record<string, number> = {}
   for (const suspectId of Object.values(vote.votes)) tally[suspectId] = (tally[suspectId] ?? 0) + 1
   const candidates = gs.seatOrder.filter(id => gs.players[id] && id !== myPlayerId)
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center" style={{ background: 'rgba(0,0,0,.68)' }} onClick={onClose}>
-      <div
-        className="w-full max-w-sm flex flex-col"
-        style={{ height: '78dvh', background: '#0d1620', borderRadius: '22px 22px 0 0', borderTop: '3px solid #050a06' }}
-        onClick={e => e.stopPropagation()}
-      >
-        <div className="flex-shrink-0 pt-2.5 flex justify-center"><div style={{ width: 36, height: 4, background: 'rgba(255,255,255,.18)', borderRadius: 2 }} /></div>
-        <div className="flex items-center px-5 pt-3 flex-shrink-0">
-          <p style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: SPYFALL_GOLD, flex: 1 }}>📢 VOTE — WHO'S THE SPY?</p>
-          <p style={{ fontFamily: '"Cinzel",serif', fontSize: 16, color: secondsLeft <= 5 ? SPY_RED : SPYFALL_GOLD }}>{secondsLeft}s</p>
-        </div>
-        <p style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(136,120,168,.7)', padding: '8px 20px 0' }}>
-          {callerName} called for a vote. A majority must agree before anyone is accused.
+    <div className="h-dvh overflow-hidden flex flex-col relative" style={{ background: BG_SPYFALL, paddingTop: 'env(safe-area-inset-top)' }}>
+      <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse 70% 50% at 50% 20%, rgba(239,68,68,.1), transparent 70%)' }} />
+      <div className="flex items-center flex-shrink-0" style={{ padding: '8px 20px 11px', borderBottom: '2px solid rgba(201,168,76,.15)', position: 'relative', zIndex: 5 }}>
+        <span style={{ fontFamily: '"Cinzel",serif', fontSize: 11, color: SPYFALL_GOLD }}>📢 VOTE</span>
+        <span style={{ fontFamily: 'Georgia,serif', fontSize: 13, color: 'rgba(122,109,154,.45)', margin: '0 8px' }}>·</span>
+        <span style={{ fontFamily: 'Georgia,serif', fontSize: 13, color: '#8878a8', flex: 1 }}>{callerName} called a vote</span>
+        <span style={{ fontFamily: '"Cinzel",serif', fontSize: 16, color: secondsLeft <= 5 ? SPY_RED : SPYFALL_GOLD }}>{secondsLeft}s</span>
+      </div>
+      <div className="flex-1 min-h-0 overflow-y-auto relative z-[1] flex flex-col items-center gap-3 px-[18px] py-4">
+        <p style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: 'rgba(201,185,220,.8)', textAlign: 'center' }}>
+          Everyone must agree unanimously on the same suspect before the round ends — a split vote just returns to discussion.
         </p>
-        <div className="flex-1 overflow-y-auto px-5 pt-3.5 flex flex-col gap-1.5" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 24px)' }}>
+        <p style={{ fontFamily: 'Georgia,serif', fontWeight: 700, fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>
+          {votedCount} / {gs.seatOrder.length} voted
+        </p>
+        {locked && (
+          <p style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: SPY_RED, textAlign: 'center' }}>
+            🔒 Not unanimous — votes are locked, returning to discussion shortly…
+          </p>
+        )}
+        <div className="w-full max-w-sm flex flex-col gap-1.5">
           {candidates.map(id => {
             const p = gs.players[id]
             const count = tally[id] ?? 0
@@ -290,12 +304,14 @@ function VoteSheet({
             return (
               <button
                 key={id}
-                onClick={() => onVote(id)}
+                onClick={() => !locked && onVote(id)}
+                disabled={locked}
                 className="w-full touch-manipulation active:scale-[.98] transition-transform flex items-center gap-2"
                 style={{
                   height: 48, padding: '0 14px', borderRadius: 10,
                   background: selected ? 'rgba(201,168,76,.15)' : 'rgba(255,255,255,.04)',
                   border: selected ? '2px solid rgba(201,168,76,.6)' : '1px solid rgba(255,255,255,.08)',
+                  opacity: locked && !selected ? 0.5 : 1,
                 }}
               >
                 <span style={{ width: 8, height: 8, borderRadius: '50%', background: p.color, flexShrink: 0 }} />
@@ -314,7 +330,7 @@ function RoundResultScreen({ game, gs }: { game: GameHook; gs: SpyfallGameState 
   const { spyfallAmHost, updateRoom } = game
   const result = gs.roundResult!
   const spyName = gs.players[result.spyId]?.name ?? '?'
-  const spyWon = result.kind === 'spyGuessedRight' || result.kind === 'timeExpired'
+  const spyWon = result.kind === 'spyGuessedRight' || result.kind === 'timeExpired' || result.kind === 'spyEscapedVote'
   const winColor = spyWon ? SPY_RED : LOCATION_TEAL
 
   let headline: string
@@ -324,6 +340,12 @@ function RoundResultScreen({ game, gs }: { game: GameHook; gs: SpyfallGameState 
       headline = 'THE SPY WAS CAUGHT!'
       detail = `${spyName} was the Spy. Everyone else wins!`
       break
+    case 'spyEscapedVote': {
+      const accusedName = gs.players[result.accusedId]?.name ?? '?'
+      headline = 'WRONG ACCUSATION!'
+      detail = `Everyone unanimously accused ${accusedName} — not the Spy! ${spyName} wins!`
+      break
+    }
     case 'spyGuessedRight':
       headline = 'THE SPY GUESSED IT!'
       detail = `${spyName} correctly named the location and wins!`
@@ -337,6 +359,10 @@ function RoundResultScreen({ game, gs }: { game: GameHook; gs: SpyfallGameState 
       detail = `${spyName} was the Spy and was never caught. The Spy wins!`
       break
   }
+
+  const scoreboard = [...gs.seatOrder]
+    .filter(id => gs.players[id])
+    .sort((a, b) => gs.players[b].score - gs.players[a].score)
 
   async function handleNext() {
     await updateRoom(nextSpyfallRound(gs) as Record<string, unknown>)
@@ -355,6 +381,21 @@ function RoundResultScreen({ game, gs }: { game: GameHook; gs: SpyfallGameState 
         <div className="w-full rounded-[14px] p-4 text-center" style={{ background: 'rgba(255,255,255,.03)', border: `2px solid ${winColor}55` }}>
           <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 6 }}>The Location Was</p>
           <p style={{ fontFamily: '"Cinzel",serif', fontSize: 18, color: SPYFALL_GOLD }}>{result.location}</p>
+        </div>
+        <div className="w-full rounded-[14px] p-4" style={{ background: 'rgba(255,255,255,.03)', border: '1px solid rgba(255,255,255,.08)' }}>
+          <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8, textAlign: 'center' }}>Scores</p>
+          <div className="flex flex-col gap-1.5">
+            {scoreboard.map(id => {
+              const p = gs.players[id]
+              return (
+                <div key={id} className="flex items-center gap-2">
+                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: p.color, flexShrink: 0 }} />
+                  <span style={{ fontFamily: 'Georgia,serif', fontSize: 13, color: '#e8d5b0', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
+                  <span style={{ fontFamily: '"Cinzel",serif', fontSize: 14, color: SPYFALL_GOLD }}>{p.score}</span>
+                </div>
+              )
+            })}
+          </div>
         </div>
         {spyfallAmHost ? (
           <div className="w-full flex flex-col gap-2.5 mt-1">
@@ -385,7 +426,6 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
   const { spyfallGameState, spyfallAmHost, myPlayerId, updateRoom, leaveGame, closeRoom } = game
   const [timeLeft, setTimeLeft] = useState<number | null>(null)
   const [showMenu, setShowMenu] = useState(false)
-  const [showVote, setShowVote] = useState(false)
   const [showGuess, setShowGuess] = useState(false)
   const [greyedOut, setGreyedOut] = useState<Set<string>>(new Set())
   const roundResolvedForRef = useRef<number | null>(null)
@@ -431,11 +471,6 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spyfallGameState?.activeVote?.deadline, spyfallAmHost])
 
-  // Auto-open the vote sheet for everyone the moment a vote is called; auto-close on resolution.
-  useEffect(() => {
-    setShowVote(!!spyfallGameState?.activeVote)
-  }, [spyfallGameState?.activeVote])
-
   // The Spy's private "ruled out" marks are purely local scratch state — reset the moment a new
   // round starts (a fresh location makes the old marks meaningless anyway).
   useEffect(() => {
@@ -450,6 +485,16 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
     return <RoundResultScreen game={game} gs={gs} />
   }
 
+  async function handleCastVote(suspectId: string) {
+    await updateRoom(castSpyfallVote(gs, myPlayerId, suspectId) as Record<string, unknown>)
+  }
+
+  // A called vote takes over every player's screen — mandatory, not dismissible — until it
+  // either resolves (unanimous agreement, ending the round) or the 30s clock runs out.
+  if (gs.activeVote) {
+    return <VotePage gs={gs} myPlayerId={myPlayerId} onVote={handleCastVote} />
+  }
+
   const isSpy = round.spyId === myPlayerId
 
   // Custom (roleless) locations wait here until every non-Spy has a role — the discussion clock
@@ -462,9 +507,6 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
 
   async function handleCallVote() {
     await updateRoom(callSpyfallVote(gs, myPlayerId) as Record<string, unknown>)
-  }
-  async function handleCastVote(suspectId: string) {
-    await updateRoom(castSpyfallVote(gs, myPlayerId, suspectId) as Record<string, unknown>)
   }
   async function handleGuess(text: string) {
     setShowGuess(false)
@@ -548,31 +590,26 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
 
           <LocationReferenceList locations={gs.locations} greyedOut={greyedOut} onToggle={isSpy ? toggleGreyed : undefined} interactive={isSpy} />
 
-          {gs.lastVoteOutcome && !gs.activeVote && (
+          {gs.lastVoteOutcome && (
             <div className="w-full max-w-sm rounded-[14px] p-3 text-center" style={{ background: 'rgba(201,168,76,.1)', border: '1px solid rgba(201,168,76,.35)' }}>
               <p style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: SPYFALL_GOLD }}>
                 {gs.lastVoteOutcome.accusedId
-                  ? `Majority accused ${gs.players[gs.lastVoteOutcome.accusedId]?.name ?? '?'} — not the Spy! Discussion continues.`
-                  : 'Vote didn\'t reach a majority — discussion continues.'}
+                  ? `Vote accused ${gs.players[gs.lastVoteOutcome.accusedId]?.name ?? '?'} but wasn't unanimous — discussion continues.`
+                  : 'Vote timed out without reaching unanimous agreement — discussion continues.'}
               </p>
             </div>
           )}
 
-          {!gs.activeVote && (
-            <button
-              onClick={handleCallVote}
-              className="w-full max-w-sm touch-manipulation active:scale-[.97] transition-transform"
-              style={{ height: 48, borderRadius: 12, border: `1.5px solid ${SPYFALL_GOLD}66`, background: 'transparent', color: SPYFALL_GOLD, fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 13 }}
-            >
-              📢 Call For a Vote
-            </button>
-          )}
+          <button
+            onClick={handleCallVote}
+            className="w-full max-w-sm touch-manipulation active:scale-[.97] transition-transform"
+            style={{ height: 48, borderRadius: 12, border: `1.5px solid ${SPYFALL_GOLD}66`, background: 'transparent', color: SPYFALL_GOLD, fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 13 }}
+          >
+            📢 Call For a Vote
+          </button>
         </div>
       </div>
 
-      {showVote && gs.activeVote && (
-        <VoteSheet gs={gs} myPlayerId={myPlayerId} onVote={handleCastVote} onClose={() => setShowVote(false)} />
-      )}
       {showGuess && (
         <GuessLocationSheet gs={gs} greyedOut={greyedOut} onGuess={handleGuess} onClose={() => setShowGuess(false)} />
       )}

@@ -20,6 +20,7 @@ export function SpyfallLobbyScreen({ game }: { game: GameHook }) {
   const gs: SpyfallGameState = spyfallGameState
   const { players, seatOrder, roomCode } = gs
   const ordered = seatOrder.filter(id => players[id])
+  const hasScores = ordered.some(id => (players[id].score ?? 0) > 0)
 
   async function handleDiscussionSeconds(seconds: number) {
     await updateRoom({ discussionSeconds: seconds })
@@ -70,6 +71,7 @@ export function SpyfallLobbyScreen({ game }: { game: GameHook }) {
               return (
                 <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 6, height: 40, padding: '0 10px', borderRadius: 8, borderLeft: `3px solid ${p.color}`, background: 'rgba(255,255,255,.03)', minWidth: 0 }}>
                   <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: '#e8d5b0', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
+                  {hasScores && <span style={{ fontFamily: '"Cinzel",serif', fontSize: 12, color: SPYFALL_GOLD, flexShrink: 0 }}>{p.score ?? 0}</span>}
                   {p.isHost && <span style={{ fontFamily: 'Georgia,serif', fontSize: 9, color: SPYFALL_GOLD, flexShrink: 0 }}>HOST</span>}
                 </div>
               )

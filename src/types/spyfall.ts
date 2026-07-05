@@ -13,6 +13,7 @@ export interface SpyfallPlayer {
   isHost: boolean
   connected: boolean
   seatIndex: number
+  score: number   // cumulative across rounds within a game session; reset to 0 on Start Game
 }
 
 // In 'custom' mode, entirely player-authored — the whole point of that mode is that the group
@@ -45,24 +46,29 @@ export interface SpyfallRound {
   bannedRoles: string[]
 }
 
-// An in-progress accusation vote. Any player may call one at any time during a round; it
-// resolves the moment a strict majority of all seated players agree on one suspect, or when
-// the deadline passes with no majority (nothing happens either way — round just continues).
+// An in-progress accusation vote — pulls every player into a mandatory full-screen VotePage for
+// up to VOTE_WINDOW_MS (30s). Any player may call one at any time during a round. It resolves
+// (ending the round either way) the moment EVERY seated player has voted and all of them agree
+// on the same one suspect (unanimous, not just majority) — correctly naming the Spy ends the
+// round in the non-Spies' favor, unanimously accusing an innocent player ends it in the Spy's
+// favor. If the deadline passes without unanimity, nothing happens and discussion resumes.
 export interface SpyfallVote {
   callerPlayerId: string
   deadline: number
   votes: Record<string, string>   // voterPlayerId -> suspectPlayerId
 }
 
-// Shown transiently after a vote resolves without ending the round (wrong accusation, or no
-// majority reached before the deadline) — cleared the moment another vote is called.
+// Shown transiently after a vote times out without reaching unanimity — cleared the moment
+// another vote is called. (A vote that DOES resolve always ends the round via roundResult
+// instead, so this is only ever set by a timeout now.)
 export interface SpyfallVoteOutcome {
-  accusedId: string | null   // null if no majority was reached at all
+  accusedId: string | null
   wasSpy: boolean
 }
 
 export type SpyfallRoundResult =
   | { kind: 'spyCaught'; spyId: string; location: string }
+  | { kind: 'spyEscapedVote'; spyId: string; location: string; accusedId: string }
   | { kind: 'spyGuessedRight'; spyId: string; location: string }
   | { kind: 'spyGuessedWrong'; spyId: string; location: string; guess: string }
   | { kind: 'timeExpired'; spyId: string; location: string }

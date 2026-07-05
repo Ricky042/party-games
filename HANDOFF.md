@@ -169,10 +169,11 @@ a:\BloodOnTheClocktower\
         │                              #   location-mode toggle, discussion-length slider, Start
         ├── SpyfallLocationsScreen.tsx # Spyfall 'locations' phase: shared contribution screen
         │                              #   every player lands on together in custom mode (add/
-        │                              #   host-only remove, capped at 20, host taps Next)
-        └── SpyfallPlayScreen.tsx      # Spyfall: Spy/non-Spy reveal, discussion timer, vote-call/
-                                       #   vote sheet, Spy's private location-guess sheet + shared
-                                       #   LocationReferenceList, round result (Next/Back to Lobby)
+        │                              #   host-only remove, capped at 30, host taps Next)
+        └── SpyfallPlayScreen.tsx      # Spyfall: RoleSetupScreen, discussion timer, mandatory
+                                       #   full-screen VotePage (unanimous/30s), Spy's private
+                                       #   location-guess sheet + shared LocationReferenceList,
+                                       #   RoundResultScreen with scoring (Next/Back to Lobby)
 ```
 
 ---
@@ -830,63 +831,95 @@ on whether currentRound.spyId === myPlayerId:
                 the shared discussion timer and a "📢 Call For a Vote" button.
 
 Voting: callSpyfallVote() opens gs.activeVote (any player, any time, only if none is already
-  active and no roundResult yet). Every cast vote (castSpyfallVote) immediately re-tallies —
-  the instant a STRICT MAJORITY of all seated players (not just those who've voted) agree on
-  one suspect, the vote resolves right then, without waiting for stragglers:
-    - majority correctly names the Spy  → roundResult: 'spyCaught', round ends, non-Spies win
-    - majority names an innocent player → activeVote just clears (NO penalty, NOT game-ending —
-      see design decision below), lastVoteOutcome records the miss for a transient UI banner,
-      discussion continues
-  If the deadline (20s) passes with no majority at all, resolveSpyfallVoteTimeout() clears the
-  vote the same no-penalty way.
+  active and no roundResult yet) — every player is immediately pulled into a mandatory,
+  non-dismissible full-screen VotePage (SpyfallPlayScreen.tsx) for up to VOTE_WINDOW_MS (30s).
+  Every cast vote (castSpyfallVote) immediately re-tallies — but it only resolves once EVERY
+  seated player has voted AND all of them named the same one suspect (UNANIMOUS, not majority):
+    - unanimous, correctly names the Spy → roundResult: 'spyCaught', non-Spies win + score
+    - unanimous, names an innocent player → roundResult: 'spyEscapedVote', the Spy wins + scores
+      (a costly mistake for the group, matching the physical game's spirit — see design
+      decision below for why this replaced the earlier no-penalty "majority" rule)
+  **The instant every seated player has cast a vote — win, lose, or draw — the tally LOCKS**:
+  `castSpyfallVote` rejects (no-ops) any further vote, including someone trying to change their
+  own, the moment `Object.keys(votes).length >= seatOrder.length`. If that final, locked tally
+  happened to be unanimous, the round already ended in the same call. If it wasn't, the vote
+  stays open (`gs.activeVote` non-null) but frozen — VotePage shows a "🔒 votes locked, not
+  unanimous" message and disables every button. **The exact submission that completes a
+  non-unanimous full house also shortens `activeVote.deadline` to `Date.now() +
+  LOCKED_VOTE_REVEAL_MS` (5s)** rather than leaving whatever was left of the original 30s window
+  — the group shouldn't have to sit through a dead vote for up to 25 more seconds once the
+  outcome is already known. resolveSpyfallVoteTimeout() then clears it (at whichever deadline is
+  now in effect — the full 30s if unanimity was never reached at all, or the shortened 5s reveal
+  if it was reached-but-failed) with no penalty and no scoring; nobody can keep negotiating or
+  flip their vote to try to force unanimity after the fact, either way.
 
 The Spy's own private action, independent of any vote: guessSpyfallLocation(gs, text) compares
   (case-insensitively) against currentRound.location — correct → 'spyGuessedRight' (Spy wins
-  instantly); wrong → 'spyGuessedWrong' (round ends, non-Spies win instantly). One shot only —
-  the UI's guess sheet closes immediately after either outcome.
+  instantly, scores SCORE_SPY_GUESS_RIGHT); wrong → 'spyGuessedWrong' (round ends, non-Spies win
+  instantly and score SCORE_NON_SPY_WIN each). One shot only — the UI's guess sheet closes
+  immediately after either outcome.
 
 Timer hits 0 with no other resolution → resolveSpyfallRoundTimeout() sets 'timeExpired' — the
-  Spy survived the whole round undetected and wins by default.
+  Spy survived the whole round undetected, wins by default, and scores SCORE_SPY_ESCAPES.
+
+**Scoring** (SpyfallPlayer.score, cumulative for the lifetime of the Firebase room — see design
+  decision below for exactly when it resets, which is NOT on Start Game):
+    - Every non-Spy scores SCORE_NON_SPY_WIN (1) when the Spy is unanimously caught or guesses
+      wrong; whichever of them personally cast a vote FOR the real Spy during a spyCaught
+      resolution additionally scores SCORE_CORRECT_VOTER_BONUS (1), so a correct voter nets 2.
+    - The Spy scores SCORE_SPY_GUESS_RIGHT (4) for actively deducing the location, or
+      SCORE_SPY_ESCAPES (2) for winning passively (surviving the timer, or the group unanimously
+      accusing an innocent player instead).
+    - Nobody scores anything from a vote that times out without reaching unanimity.
+  Shown on RoundResultScreen (every player, sorted by score) and, once any player has a nonzero
+  score, as a small number next to each name in the Lobby's player list.
 
 Any roundResult → RoundResultScreen (reveals the Spy's identity + the actual location either
-  way, so no one's left wondering) → host taps "🔁 Next Round" (nextSpyfallRound — same location-
-  draw/spy-pick logic as the initial start, reusing the existing pool) or "Back to Lobby"
-  (returnToSpyfallLobby — resets phase/round/vote state but deliberately KEEPS gs.locations, so
-  the group doesn't have to re-type their whole location pool to play another session).
+  way, so no one's left wondering, plus the scoreboard above) → host taps "🔁 Next Round"
+  (nextSpyfallRound — same location-draw/spy-pick logic as the initial start, reusing the
+  existing pool) or "Back to Lobby" (returnToSpyfallLobby — resets phase/round/vote state but
+  deliberately KEEPS gs.locations AND scores). Pressing "Start Game" again from that Lobby
+  (beginSpyfallSetup) ALSO does not touch scores — see design decision below.
 ```
 
 Design decisions and simplifications:
 
-- **A wrong majority accusation has zero penalty and does not end the round** — deliberately
-  simplified from house-rule variants where a failed accusation might auto-win the game for the
-  Spy. Digitally, a "free" wrong guess keeps the pacing loose and forgiving for a casual group
-  (per the same "optimize for a fun, light experience" reasoning used throughout this app's
-  party games) — the only two ways a round actually ends are a *correct* majority vote, the Spy's
-  own guess (right or wrong), or the clock running out.
-- **No per-location "roles" (Pilot/Waiter/etc. per location)** — the physical game's fuller
-  version assigns each non-Spy a specific role at the location for extra flavor in their
-  questions. Skipped entirely: since locations here are freeform player text (not a fixed bank
-  with matching role lists), generating meaningful roles per custom location isn't feasible
-  without an LLM or a lot of manual authoring. Everyone just gets the bare location name.
-- **Votes resolve the instant a majority is reached, not after every player has voted** — unlike
-  BotC's night phase (design decision #7, which intentionally waits the full duration so players
-  can change their mind), an accusation vote has no reason to wait once a majority has
-  irreversibly formed; resolving immediately keeps the pace snappy.
-- **`usedLocationIds` resets on `returnToSpyfallLobby` but `locations` itself does not** — the
-  location pool is the one thing worth preserving between sessions (re-typing 6+ locations every
-  time you want another game would be tedious); which locations have already been *drawn* is
-  purely a within-session concern.
+- **A unanimous WRONG accusation now ends the round in the Spy's favor** (`spyEscapedVote`) —
+  changed from an earlier version where any non-unanimous *majority* vote (right or wrong) had
+  zero penalty and never ended the round. Requiring genuine unanimity (not just majority) before
+  a vote can resolve at all, in either direction, was an explicit user request; it also gives
+  "the group guessed wrong" real teeth again, matching the physical game's spirit, without
+  reintroducing the old majority-based edge cases.
+- **Real per-location roles exist** (see decisions #49/#50 below) — the "no per-location roles,
+  not feasible without an LLM" limitation from this decision's original wording no longer
+  applies; preset locations carry a curated role list, and custom locations get player-typed
+  roles via their own dedicated setup screen.
+- **Votes now require literally everyone to have voted, not just a majority** — a deliberate
+  reversal of the earlier "resolves the instant a majority forms" behavior (which no longer
+  applies now that majority isn't the bar at all). This does mean a slow-to-respond player can
+  hold up resolution for the full 30s, but that's the explicit tradeoff of requiring unanimity.
+- **`returnToSpyfallLobby` resets `usedLocationIds` but deliberately preserves `locations` AND
+  every player's `score`** — re-typing 6+ locations, or losing a session's progress, just to add
+  a couple more locations to the pool would be tedious/unfair. *(An earlier version of this
+  decision also had `beginSpyfallSetup()` — i.e. pressing Start Game — reset scores to 0; that
+  was corrected in decision #52 below, since it broke "Play Again" from the win screen. Scores
+  now only ever reset when the room itself is destroyed.)*
 - **Solo Test Mode is supported** (`createSpyfallSoloGame`, `SoloSwitcher.tsx` generalized to
   `gameState ?? woeGameState ?? spyfallGameState`) even though a room full of fake players can't
   meaningfully "discuss" anything — it's there for verifying the reveal/vote/round-result state
   machine across every seat's POV, the same dev-tool rationale as BotC/WOE's solo mode, not for
-  actually playing solo.
-- **Verified with a Node.js repro script** (esbuild-bundled `spyfallLogic.ts`, no browser) —
-  30 assertions covering location add/dedupe/remove, the full round lifecycle, a wrong-majority
-  vote NOT ending the round, a correct-majority vote catching the Spy, a vote timing out with no
-  majority, both Spy-guess outcomes (case-insensitive matching), timer-expiry survival, location-
-  pool exhaustion reshuffling instead of crashing across 5 consecutive rounds on a 1-location
-  pool, and `returnToSpyfallLobby` correctly resetting round state while preserving the pool.
+  actually playing solo. `SpyfallPlayScreen`/`SpyfallLocationsScreen` are keyed by `myPlayerId` in
+  `App.tsx` specifically so switching the solo POV remounts their local draft-text state fresh
+  per fake player (see design decision below).
+- **Verified with Node.js repro scripts** (esbuild-bundled `spyfallLogic.ts`, no browser) —
+  113 assertions total across 5 scripts covering: location add/dedupe/remove/cap, the full round
+  lifecycle, unanimous-vote resolution in both directions (with partial/non-unanimous votes
+  correctly NOT resolving), a vote timing out with zero scoring, both Spy-guess outcomes
+  (case-insensitive matching), timer-expiry survival, preset-vs-custom role assignment (including
+  the duplicate-role-ban mechanic and cycling roles across more players than roles), location-
+  pool exhaustion reshuffling instead of crashing, `returnToSpyfallLobby` preserving locations/
+  scores while resetting round state, and every scoring payout (delta-based, since scores
+  accumulate across rounds within a session).
 
 ---
 
@@ -1113,6 +1146,12 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 50. **Bug found & fixed: custom-mode Spyfall rounds crashed to a blank screen for every non-Spy player**, immediately after #49 shipped. `startRoundCommon()` set `roleAssignments: {}` for custom (roleless) locations — but Firebase Realtime Database silently drops empty objects on write (the same long-standing gotcha `flattenForFirebase`'s own doc-comment already calls out: "Empty objects ({}) are treated as null"), so any client reading the room back via `onValue` saw `currentRound.roleAssignments` as `undefined`, not `{}`. `SpyfallPlayScreen.tsx`'s non-Spy branch immediately did `round.roleAssignments[myPlayerId]`, which threw on `undefined` and blanked the whole screen — while the Spy's branch never touched that field, so the Spy's own screen looked fine, exactly matching what the user reported ("the spy is currently going to the game screen and the other people... just go to a blank screen"). Fixed in `normalizeSpyfallGame()` (`useGame.ts`), which now defensively rebuilds `currentRound.roleAssignments` (`?? {}`) and the new `bannedRoles` (array-or-object-values coercion, the same pattern used for every other array field in this codebase) every time state comes back from Firebase — the same defensive-normalization convention already used for `WOEGameState`/`SkullGameState`/etc., just not yet applied to this brand-new field. **Lesson reinforced: any new object-typed field on a synced game state that can legitimately start empty (`{}`) needs an explicit `?? {}` (or array equivalent) in that game's `normalize*Game()` function, in the same commit that introduces the field — it's easy to remember for arrays (there's already a habit of `Array.isArray(x) ? x : Object.values(x ?? {})`) but just as easy to forget for a plain empty object, since `{}` doesn't `Array.isArray()`-fail loudly the way a missing array does.**
 
     Separately, this pass **redesigned role creation into its own dedicated screen**, per explicit user feedback that inline role-entry on the live discussion screen wasn't what they wanted — they wanted a distinct waiting/setup step, the Spy visibly waiting ("You are the Spy, waiting for players to come up with roles"), and **duplicate role claims to reject BOTH players and ban that role for the round**. Implementation: `SpyfallRound.timerEndsAt` became `number | null` — non-null immediately for preset locations (nothing to wait on), but `null` for a custom location until every non-Spy has a role, computed via `timerEndsAtIfReady()` (checked both at round start and inside `setSpyfallRole` after every submission). `SpyfallRound` also gained `bannedRoles: string[]` (lowercased). `setSpyfallRole()` now searches `roleAssignments` for another non-Spy already holding the same (case-insensitive) text; if found, it deletes BOTH that holder's and the new submitter's assignments and pushes the text onto `bannedRoles` — a subsequent attempt to submit an already-banned role is a flat no-op. `SpyfallPlayScreen.tsx` gained a new `RoleSetupScreen` component, rendered instead of the normal discussion screen whenever `currentRound.timerEndsAt === null`: the Spy sees a pure wait state, a non-Spy without a role yet sees the location + input + the live `bannedRoles` list + an "N/M ready" counter, and a non-Spy who already submitted sees their locked role plus the same counter — all with zero vote/timer/guess UI, since none of that is meaningful before real discussion (which can't meaningfully start until everyone knows what character they're playing) has begun. The moment the last valid, non-duplicate role comes in, `timerEndsAt` flips non-null and every client's next render falls straight through to the pre-existing discussion screen — no separate phase-advance action needed. Verified with an 18-assertion Node.js script (preset timer starts immediately; custom timer stays null through partial submissions; a same-text conflict clears both sides' assignments, bans the text, and correctly leaves the timer null since effectively 0/3 roles are actually set after the conflict; the banned text is rejected outright from a third player; all three non-Spies successfully re-picking distinct roles flips the timer on the very submission that completes the set; the Spy can never call `setSpyfallRole` successfully) plus all three prior Spyfall test suites re-run clean against the updated API. `tsc --noEmit` and `npm run build` both clean.
+
+51. **Fixed a Solo Test Mode bug, added Spyfall scoring end-to-end, and overhauled the vote mechanic to require unanimity.** Three requests in one pass: (a) **Bug found & fixed**: typing a draft role/location into `RoleSetupScreen`/`SpyfallLocationsScreen` and then switching the active POV via Solo Test Mode's switcher left the un-submitted text visible to the *next* fake player too — because neither screen ever unmounted on a solo POV switch (same component instance, only the underlying `myPlayerId` changed), their local `useState` draft text just carried over. Fixed by giving both `<SpyfallPlayScreen key={game.myPlayerId}>` and `<SpyfallLocationsScreen key={game.myPlayerId}>` (in `App.tsx`) an explicit React `key` — forces a full remount (and therefore fresh local state) every time the active solo player changes. This is a no-op in real multiplayer play, since a real device's `myPlayerId` never changes after joining. (b) **Scoring**: `SpyfallPlayer` gained a `score: number` field. Every round-ending resolution now awards points via two small helpers in `spyfallLogic.ts` — `awardNonSpyWin()` (every non-Spy gets `SCORE_NON_SPY_WIN`=1, plus `SCORE_CORRECT_VOTER_BONUS`=1 for whoever specifically voted for the real Spy in a `spyCaught` resolution) and `awardSpyWin()` (`SCORE_SPY_GUESS_RIGHT`=4 for a correct guess, `SCORE_SPY_ESCAPES`=2 for surviving the timer or winning via a wrong unanimous vote) — values loosely modeled on the official game's scoring spirit (a Spy who actively out-deduces the group is worth more than one who merely survives) rather than transcribed verbatim, since this app's simplified round structure (no penalty for a *non-unanimous* wrong guess, see (c)) doesn't map onto the physical rulebook 1:1 anyway. *(This entry originally also had `beginSpyfallSetup()` reset scores to 0 on every Start Game — that was wrong and got corrected the same day; see decision #52.)* Displayed on `RoundResultScreen` (full sorted scoreboard, every round) and in `SpyfallLobbyScreen`'s player list (a small number next to each name, shown only once `ordered.some(id => players[id].score > 0)` so a brand-new game's all-zero lobby stays uncluttered). (c) **Unanimous voting**: replaced the majority-based `tallyMajority()`/`requiredMajority()` with `tallyUnanimous()`, which only returns a suspect once `Object.keys(votes).length >= gs.seatOrder.length` (literally everyone) AND `new Set(Object.values(votes)).size === 1` (all of them agree). This changes the win condition itself, not just the threshold: previously a non-majority or wrong-majority vote had zero consequence and never ended the round; now ANY unanimous vote ends the round one way or the other — correctly naming the Spy still wins it for the non-Spies, but a unanimous WRONG accusation now hands the Spy the win too (`spyEscapedVote`, a new `SpyfallRoundResult` kind carrying `accusedId`) — matching the user's literal spec ("if there is ever a unanimous vote on a player then the game ends, if not we go back to normal playing") and giving a failed accusation real teeth again. `VOTE_WINDOW_MS` raised from 20s to 30s. The vote UI itself (`VoteSheet` → renamed `VotePage`) changed from a dismissible bottom-sheet overlay (`showVote` state + `onClose`) to a mandatory full-screen page rendered as its own top-level branch in `SpyfallPlayScreen` whenever `gs.activeVote` is truthy — "pull all players into a voting page," per the request, with no way to back out except waiting out the clock. Verified with two Node.js scripts: a 30-assertion scoring suite (delta-based, since scores accumulate across rounds — an earlier draft of this test wrongly asserted absolute values and had to be rewritten) covering every payout path plus the reset-on-Start-Game behavior, and the pre-existing `verifySpyfall.cjs` round-lifecycle suite updated in place to exercise unanimous (not majority) resolution in both directions. All 113 assertions across the 5 Spyfall test scripts pass; `tsc --noEmit` and `npm run build` both clean.
+
+52. **Corrected #51's score-reset rule, and made votes LOCK once everyone has voted.** (a) The user clarified that scores should NOT reset when Start Game is pressed — they specifically wanted "Play Again" from the win screen (`returnToSpyfallLobby` → `beginSpyfallSetup` again) to keep the same players' running scores intact, and only reset "when the room is closed." Since `closeRoom()` (`useGame.ts`) already `remove()`s the entire Firebase room outright, there's nothing to explicitly reset there — a brand-new room's players are simply built fresh at `score: 0` (`buildSpyfallPlayer`/`buildInitialSpyfallState`) by construction, so the fix was just to delete the score-zeroing loop that `beginSpyfallSetup()` had grown in #51. Scores now persist for the entire lifetime of a room, across as many "Back to Lobby → Start Game" cycles as the group wants. (b) **Votes now LOCK the instant every seated player has cast one**, regardless of whether that final tally happens to be unanimous — a stricter rule than #51's "resolves the instant unanimity forms, otherwise keeps collecting votes indefinitely until the 30s timeout." `castSpyfallVote()` gained a guard at the very top: `if (Object.keys(gs.activeVote.votes).length >= gs.seatOrder.length) return {}` — checked against the vote count *before* this call's own vote is added, so the call that completes the full set is still allowed to register and be checked for unanimity (ending the round immediately if so), but any subsequent call — including an already-voted player trying to switch their pick — is flatly rejected once the set is complete. If that completed set wasn't unanimous, the vote simply sits locked (still `gs.activeVote !== null`, so VotePage stays up) until `resolveSpyfallVoteTimeout()` clears it at the 30s mark; there is no way to negotiate further once everyone's committed. `VotePage` reflects this visually — once `votedCount >= seatOrder.length`, a "🔒 votes locked, not unanimous" message appears and every vote button becomes disabled/dimmed. Verified with 3 new/rewritten Node.js assertions covering: scores surviving a `beginSpyfallSetup()` call unchanged; a full non-unanimous house staying open-but-locked (a subsequent vote-change attempt is a no-op, and only `resolveSpyfallVoteTimeout` — not a vote — clears it); and the resolving call itself correctly still winning when the final vote happens to complete a unanimous set. `tsc --noEmit` and `npm run build` both clean.
+
+53. **Shortened the locked-but-not-unanimous vote wait from "whatever's left of 30s" to a fixed 5-second reveal beat.** Immediate follow-up to #52(b): once #52 made a full non-unanimous house lock and just sit there, the user pointed out the group could otherwise be stuck staring at a dead vote for up to ~25 more seconds if everyone voted quickly. New constant `LOCKED_VOTE_REVEAL_MS = 5_000`; the exact `castSpyfallVote()` call that completes a non-unanimous full house now also overwrites `activeVote.deadline` to `Date.now() + LOCKED_VOTE_REVEAL_MS`, shortening whatever remained of the original `VOTE_WINDOW_MS` (30s) window. No other mechanism needed touching — `resolveSpyfallVoteTimeout()` and the play screen's existing deadline-watching timer effect both already just react to whatever `activeVote.deadline` currently holds, so overwriting that one field is sufficient to make the reveal-then-bounce-back happen automatically; `VotePage`'s own countdown (already driven by `vote.deadline` via a `useEffect` dependency) correctly starts counting down from 5 the instant the deadline is shortened, with no separate UI wiring required. The "votes locked" message text was also tightened ("returning to discussion shortly…") since the wait is now reliably brief. Verified by asserting, at the exact submission that completes a non-unanimous full house, that the new deadline is both earlier than the original 30s one AND within 50ms of `now + LOCKED_VOTE_REVEAL_MS`. All 5 Spyfall Node.js test scripts (119 assertions total) still pass; `tsc --noEmit` and `npm run build` both clean.
 
 ---
 

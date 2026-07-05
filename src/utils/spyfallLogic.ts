@@ -7,7 +7,18 @@ export const MIN_PLAYERS = 3
 export const MIN_LOCATIONS = 6            // custom mode: min pool size before Next is enabled
 export const MAX_LOCATIONS = 30           // custom mode: contribution screen stops accepting more
 export const DEFAULT_DISCUSSION_SECONDS = 480  // 8 minutes
-export const VOTE_WINDOW_MS = 20_000
+export const VOTE_WINDOW_MS = 30_000
+// Once every player has voted without reaching unanimity, the vote is locked (see
+// castSpyfallVote) but the group shouldn't have to sit and stare at a dead vote for whatever's
+// left of the full 30s — it shortens to this brief reveal beat instead before bouncing back.
+export const LOCKED_VOTE_REVEAL_MS = 5_000
+
+// Scoring, loosely modeled on Spyfall's official rules (adapted to this app's simplified,
+// no-penalty-for-a-failed-vote round structure — see design decision in HANDOFF.md):
+export const SCORE_NON_SPY_WIN = 1          // every non-Spy when they win (spyCaught / spyGuessedWrong)
+export const SCORE_CORRECT_VOTER_BONUS = 1  // extra point for anyone who personally voted for the real Spy
+export const SCORE_SPY_GUESS_RIGHT = 4      // Spy actively deduces the location and wins
+export const SCORE_SPY_ESCAPES = 2          // Spy wins passively (survives the timer, or an unanimous-but-wrong vote)
 
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr]
@@ -19,7 +30,7 @@ function shuffle<T>(arr: T[]): T[] {
 }
 
 export function buildSpyfallPlayer(id: string, name: string, isHost: boolean, seatIndex: number): SpyfallPlayer {
-  return { id, name, isHost, seatIndex, connected: true, color: SPYFALL_COLORS[seatIndex % SPYFALL_COLORS.length] }
+  return { id, name, isHost, seatIndex, connected: true, color: SPYFALL_COLORS[seatIndex % SPYFALL_COLORS.length], score: 0 }
 }
 
 export function buildInitialSpyfallState(roomCode: string, hostId: string, hostName: string): SpyfallGameState {
@@ -77,7 +88,10 @@ export function canProceedFromSpyfallLocations(gs: SpyfallGameState): boolean {
 // The Lobby's "Start Game" action. Preset mode seeds the built-in location bank and jumps
 // straight into the first round — no contribution step needed. Custom mode instead moves
 // everyone to the shared SpyfallLocationsScreen (phase: 'locations'); the actual round only
-// starts once the host taps "Next" there (see startSpyfallRound below).
+// starts once the host taps "Next" there (see startSpyfallRound below). Scores are deliberately
+// NOT touched here — they only ever reset when the room itself is destroyed (closeRoom() wipes
+// the whole Firebase room, so a brand-new room's players naturally start at score 0 anyway);
+// pressing Start Game again after a "Play Again"/"Back to Lobby" trip keeps every score intact.
 export function beginSpyfallSetup(gs: SpyfallGameState): Partial<SpyfallGameState> {
   if (gs.locationMode === 'preset') {
     const presetLocations: SpyfallLocation[] = SPYFALL_PRESET_LOCATIONS.map(loc => ({
@@ -211,50 +225,79 @@ export function callSpyfallVote(gs: SpyfallGameState, callerPlayerId: string): P
   }
 }
 
-function requiredMajority(gs: SpyfallGameState): number {
-  return Math.floor(gs.seatOrder.length / 2) + 1
+// Unanimous, not majority: only resolves once EVERY seated player has voted AND all of them
+// named the same single suspect. Returns that suspect, or null if either condition isn't met yet.
+function tallyUnanimous(gs: SpyfallGameState, votes: Record<string, string>): string | null {
+  if (Object.keys(votes).length < gs.seatOrder.length) return null
+  const suspects = new Set(Object.values(votes))
+  return suspects.size === 1 ? [...suspects][0] : null
 }
 
-// Tallies votes cast so far; returns the suspect with a strict majority, if any.
-function tallyMajority(gs: SpyfallGameState, votes: Record<string, string>): string | null {
-  const counts: Record<string, number> = {}
-  for (const suspectId of Object.values(votes)) {
-    counts[suspectId] = (counts[suspectId] ?? 0) + 1
+// Awards every non-Spy SCORE_NON_SPY_WIN, plus SCORE_CORRECT_VOTER_BONUS to whichever of them
+// personally voted for the real Spy (only meaningful for a correctly-resolved vote).
+function awardNonSpyWin(gs: SpyfallGameState, spyId: string, correctVoterIds: string[] = []): Record<string, SpyfallPlayer> {
+  const players = { ...gs.players }
+  for (const id of gs.seatOrder) {
+    if (id === spyId || !players[id]) continue
+    const bonus = correctVoterIds.includes(id) ? SCORE_CORRECT_VOTER_BONUS : 0
+    players[id] = { ...players[id], score: players[id].score + SCORE_NON_SPY_WIN + bonus }
   }
-  const needed = requiredMajority(gs)
-  for (const [suspectId, count] of Object.entries(counts)) {
-    if (count >= needed) return suspectId
-  }
-  return null
+  return players
 }
 
-// A vote for a suspect resolves the instant a majority is reached — no need to wait for
-// everyone to weigh in. If the accused is the Spy, the round ends; if not, the vote just
-// clears (no penalty) and discussion continues, with a transient banner shown client-side.
+function awardSpyWin(gs: SpyfallGameState, spyId: string, points: number): Record<string, SpyfallPlayer> {
+  const players = { ...gs.players }
+  if (players[spyId]) players[spyId] = { ...players[spyId], score: players[spyId].score + points }
+  return players
+}
+
+// A vote only resolves once EVERY player has voted and they unanimously agree on one suspect —
+// this always ends the round, one way or the other: naming the real Spy hands the win (and
+// score) to every other player, while unanimously accusing an innocent hands the Spy the win
+// instead (a costly mistake, matching the physical game's spirit). Falling short of full
+// unanimity (anything from "nobody's voted" to "everyone but one has voted the same way") just
+// keeps collecting votes — see resolveSpyfallVoteTimeout for what happens if the clock runs out
+// before that. Votes LOCK the instant every player has voted once — if that final tally wasn't
+// unanimous, nobody (not even someone changing their mind) can vote again; the group just has to
+// wait out the rest of VOTE_WINDOW_MS with no further negotiating.
 export function castSpyfallVote(gs: SpyfallGameState, voterPlayerId: string, suspectId: string): Partial<SpyfallGameState> {
   if (!gs.activeVote || !gs.currentRound) return {}
+  if (Object.keys(gs.activeVote.votes).length >= gs.seatOrder.length) return {}
   const votes = { ...gs.activeVote.votes, [voterPlayerId]: suspectId }
-  const majoritySuspect = tallyMajority(gs, votes)
+  const unanimousSuspect = tallyUnanimous(gs, votes)
 
-  if (!majoritySuspect) {
-    return { activeVote: { ...gs.activeVote, votes } }
+  if (!unanimousSuspect) {
+    // Everyone just voted (this submission completed the set) but it wasn't unanimous — lock in
+    // and shorten the remaining wait to a brief reveal beat instead of the rest of VOTE_WINDOW_MS.
+    const justLocked = Object.keys(votes).length >= gs.seatOrder.length
+    return {
+      activeVote: {
+        ...gs.activeVote,
+        votes,
+        deadline: justLocked ? Date.now() + LOCKED_VOTE_REVEAL_MS : gs.activeVote.deadline,
+      },
+    }
   }
 
-  const wasSpy = majoritySuspect === gs.currentRound.spyId
+  const wasSpy = unanimousSuspect === gs.currentRound.spyId
   if (wasSpy) {
+    const correctVoterIds = Object.entries(votes).filter(([, s]) => s === unanimousSuspect).map(([voterId]) => voterId)
     return {
       activeVote: null,
-      lastVoteOutcome: { accusedId: majoritySuspect, wasSpy: true },
+      lastVoteOutcome: { accusedId: unanimousSuspect, wasSpy: true },
       roundResult: { kind: 'spyCaught', spyId: gs.currentRound.spyId, location: gs.currentRound.location },
+      players: awardNonSpyWin(gs, gs.currentRound.spyId, correctVoterIds),
     }
   }
   return {
     activeVote: null,
-    lastVoteOutcome: { accusedId: majoritySuspect, wasSpy: false },
+    lastVoteOutcome: { accusedId: unanimousSuspect, wasSpy: false },
+    roundResult: { kind: 'spyEscapedVote', spyId: gs.currentRound.spyId, location: gs.currentRound.location, accusedId: unanimousSuspect },
+    players: awardSpyWin(gs, gs.currentRound.spyId, SCORE_SPY_ESCAPES),
   }
 }
 
-// Deadline passed with no majority reached — nothing happens, round continues.
+// Deadline passed without everyone agreeing unanimously — nothing happens, round continues.
 export function resolveSpyfallVoteTimeout(gs: SpyfallGameState): Partial<SpyfallGameState> {
   if (!gs.activeVote) return {}
   return {
@@ -268,13 +311,22 @@ export function guessSpyfallLocation(gs: SpyfallGameState, guessText: string): P
   if (!gs.currentRound || gs.roundResult) return {}
   const correct = guessText.trim().toLowerCase() === gs.currentRound.location.trim().toLowerCase()
   if (correct) {
-    return { roundResult: { kind: 'spyGuessedRight', spyId: gs.currentRound.spyId, location: gs.currentRound.location } }
+    return {
+      roundResult: { kind: 'spyGuessedRight', spyId: gs.currentRound.spyId, location: gs.currentRound.location },
+      players: awardSpyWin(gs, gs.currentRound.spyId, SCORE_SPY_GUESS_RIGHT),
+    }
   }
-  return { roundResult: { kind: 'spyGuessedWrong', spyId: gs.currentRound.spyId, location: gs.currentRound.location, guess: guessText } }
+  return {
+    roundResult: { kind: 'spyGuessedWrong', spyId: gs.currentRound.spyId, location: gs.currentRound.location, guess: guessText },
+    players: awardNonSpyWin(gs, gs.currentRound.spyId),
+  }
 }
 
 // Discussion timer ran out with no other resolution — the Spy survives and wins the round.
 export function resolveSpyfallRoundTimeout(gs: SpyfallGameState): Partial<SpyfallGameState> {
   if (!gs.currentRound || gs.roundResult) return {}
-  return { roundResult: { kind: 'timeExpired', spyId: gs.currentRound.spyId, location: gs.currentRound.location } }
+  return {
+    roundResult: { kind: 'timeExpired', spyId: gs.currentRound.spyId, location: gs.currentRound.location },
+    players: awardSpyWin(gs, gs.currentRound.spyId, SCORE_SPY_ESCAPES),
+  }
 }
