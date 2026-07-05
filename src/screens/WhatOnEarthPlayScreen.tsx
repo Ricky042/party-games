@@ -12,14 +12,17 @@ type GameHook = ReturnType<typeof useGame>
 
 const TRANSLATOR_LENGTH = 10
 
-// Weighted by approximate English letter frequency (per Wikipedia's standard corpus figures) so
-// common starting letters (E, T, A, O, I, N, S...) come up far more often than rare ones — and
-// Q/X/Z are dropped entirely, since there are barely any common English words to start with
-// them, making a card that draws one nearly unplayable rather than just "harder."
+// Weighted by how often each letter actually STARTS an English word (not overall letter
+// frequency within text) — those are quite different tables. E is the single most common letter
+// in English prose (mostly from appearing inside/at the end of words like "the"), but a rare word
+// STARTER, so the old text-frequency table produced a lot of sentence-initial "E" words, which
+// reads unnaturally. T/A/S/O/W/C/H are the real heavy hitters for starting a word/sentence. Q/X/Z
+// are still dropped entirely — barely any common words start with them, making a card that draws
+// one nearly unplayable rather than just "harder."
 const WEIGHTED_LETTERS: [string, number][] = [
-  ['E', 127], ['T', 91], ['A', 82], ['O', 75], ['I', 70], ['N', 67], ['S', 63], ['H', 61], ['R', 60],
-  ['D', 43], ['L', 40], ['C', 28], ['U', 28], ['M', 24], ['W', 24], ['F', 22], ['G', 20], ['Y', 20],
-  ['P', 19], ['B', 15], ['V', 10], ['K', 8], ['J', 2],
+  ['T', 167], ['A', 116], ['S', 78], ['O', 76], ['W', 67], ['C', 63], ['H', 51], ['B', 47],
+  ['M', 44], ['P', 43], ['F', 38], ['D', 36], ['I', 36], ['L', 27], ['G', 26], ['N', 24],
+  ['E', 20], ['R', 17], ['Y', 16], ['U', 15], ['V', 10], ['K', 6], ['J', 6],
 ]
 const TOTAL_LETTER_WEIGHT = WEIGHTED_LETTERS.reduce((sum, [, w]) => sum + w, 0)
 
@@ -32,6 +35,15 @@ function randomWeightedLetter(): string {
   return WEIGHTED_LETTERS[WEIGHTED_LETTERS.length - 1][0]
 }
 
+// Independent weighted draws still occasionally clump the same common letter two or three times
+// in a row (a run of "T T T" or "A _ A" reads nothing like a sentence), so each draw is retried
+// against two guardrails: no letter appears more than MAX_LETTER_REPEATS times on the whole card,
+// and it never repeats the immediately preceding tile. The attempt cap is just a safety valve —
+// with 23 candidate letters and only 2 already-used slots to avoid, a satisfying draw is found
+// almost immediately in practice.
+const MAX_LETTER_REPEATS = 2
+const MAX_DRAW_ATTEMPTS = 40
+
 // Always exactly 2 or 3 wildcard ("_" = any letter) positions, placed randomly — enough to keep
 // the card guessable without making it trivially easy.
 function randomTranslatorSequence(): string[] {
@@ -41,8 +53,21 @@ function randomTranslatorSequence(): string[] {
     wildPositions.add(Math.floor(Math.random() * TRANSLATOR_LENGTH))
   }
   const out: string[] = []
+  const counts = new Map<string, number>()
   for (let i = 0; i < TRANSLATOR_LENGTH; i++) {
-    out.push(wildPositions.has(i) ? '_' : randomWeightedLetter())
+    if (wildPositions.has(i)) {
+      out.push('_')
+      continue
+    }
+    const prev = out[i - 1]
+    let letter = randomWeightedLetter()
+    let attempts = 0
+    while (((counts.get(letter) ?? 0) >= MAX_LETTER_REPEATS || letter === prev) && attempts < MAX_DRAW_ATTEMPTS) {
+      letter = randomWeightedLetter()
+      attempts++
+    }
+    out.push(letter)
+    counts.set(letter, (counts.get(letter) ?? 0) + 1)
   }
   return out
 }
