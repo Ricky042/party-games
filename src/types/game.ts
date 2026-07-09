@@ -13,8 +13,15 @@ export type RoleId =
   | 'tinker' | 'moonchild' | 'goon' | 'lunatic'
   | 'godfather' | 'devilsAdvocate' | 'assassin' | 'mastermind'
   | 'zombuul' | 'pukka' | 'shabaloth' | 'po'
+  // Prey
+  | 'technician' | 'escort' | 'psychologist' | 'overseer' | 'psychoscope'
+  | 'cloak' | 'volunteer' | 'surveyor' | 'analyst' | 'recycler'
+  | 'operator' | 'nullwave' | 'uplink'
+  | 'transfusion' | 'malfunction' | 'cryptographer' | 'recoded'
+  | 'weaver' | 'mimic' | 'telepath' | 'phantom'
+  | 'nightmare'
 
-export type BotcScript = 'troubleBrewing' | 'badMoonRising'
+export type BotcScript = 'troubleBrewing' | 'badMoonRising' | 'prey'
 
 export type RoleType = 'townsfolk' | 'outsider' | 'minion' | 'demon'
 export type Alignment = 'good' | 'evil'

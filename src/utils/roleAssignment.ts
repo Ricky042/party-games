@@ -27,13 +27,14 @@ export function assignRoles(playerIds: string[], script: BotcScript = 'troubleBr
   const roles = buildRolePool(setup, townsfolk, outsiders, minions, demons, script)
   const shuffledRoles = shuffle(roles)
 
-  // Build display roles — Drunk gets a fake Townsfolk role not already in play
+  // Build display roles — Drunk (and Prey's Malfunction, the same idea under a different name)
+  // gets a fake Townsfolk role not already in play
   const rolesInPlay = new Set(shuffledRoles)
-  const drunkIndex = shuffledRoles.indexOf('drunk')
-  let drunkDisplayRole: RoleId | null = null
-  if (drunkIndex !== -1) {
+  const fakeAbilityIndex = shuffledRoles.findIndex(r => r === 'drunk' || r === 'malfunction')
+  let fakeDisplayRole: RoleId | null = null
+  if (fakeAbilityIndex !== -1) {
     const unusedTownsfolk = townsfolk.filter(r => !rolesInPlay.has(r))
-    drunkDisplayRole = unusedTownsfolk.length > 0
+    fakeDisplayRole = unusedTownsfolk.length > 0
       ? shuffle(unusedTownsfolk)[0]
       : shuffle(townsfolk)[0]
   }
@@ -42,7 +43,7 @@ export function assignRoles(playerIds: string[], script: BotcScript = 'troubleBr
   const demonRole = shuffledRoles.find(r => ROLES[r]?.type === 'demon') ?? null
 
   const displayRoles: RoleId[] = shuffledRoles.map(r => {
-    if (r === 'drunk' && drunkDisplayRole) return drunkDisplayRole
+    if ((r === 'drunk' || r === 'malfunction') && fakeDisplayRole) return fakeDisplayRole
     if (r === 'lunatic' && demonRole) return demonRole
     return r
   })
@@ -86,12 +87,20 @@ function buildRolePool(
   const selectedMinions = shuffle(minions).slice(0, setup.minions)
   const hasBaron = script === 'troubleBrewing' && selectedMinions.includes('baron')
   const hasGodfather = script === 'badMoonRising' && selectedMinions.includes('godfather')
+  const hasMimic = script === 'prey' && selectedMinions.includes('mimic')
 
   let tfCount = setup.townsfolk
   let outCount = setup.outsiders
   if (hasBaron) {
     tfCount = Math.max(0, tfCount - 2)
     outCount = outCount + 2
+  }
+  if (hasMimic) {
+    // Mimic secretly adds 0-2 extra Outsiders at setup (variable, unlike Baron's fixed +2).
+    const extraOutsiders = Math.floor(Math.random() * 3) // 0, 1, or 2
+    const applied = Math.min(extraOutsiders, tfCount)
+    tfCount = Math.max(0, tfCount - applied)
+    outCount = outCount + applied
   }
   if (hasGodfather) {
     if (Math.random() < 0.5 && tfCount >= 1) {

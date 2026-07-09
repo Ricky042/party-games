@@ -342,6 +342,7 @@ export function buildChoiceLogSummary(
     case 'monk':     return t1 ? `You protected ${t1} from the Demon.` : ''
     case 'butler':   return t1 ? `You chose ${t1} as your Master.` : ''
     case 'imp':      return t1 ? `You chose to kill ${t1}.` : ''
+    case 'nightmare': return t1 ? `You chose to kill ${t1}.` : ''
     default:         return ''
   }
 }
@@ -662,6 +663,11 @@ export function computeAllNightInfo(
               : { kind: 'chooseTarget', prompt: 'Choose a player to kill, or pass to charge 3 kills next night.' }
             break
         }
+      }
+      // Prey: The Nightmare — TEMPORARY placeholder (simple free-choice kill), pending the real
+      // "auto-targets highest installed tier" rule once the neuromod economy exists.
+      if (player.id === gs.impOwnerId && gs.script === 'prey' && player.role === 'nightmare') {
+        map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to kill tonight.' }
       }
     }
   }

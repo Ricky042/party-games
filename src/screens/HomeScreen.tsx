@@ -4,6 +4,7 @@ import { storeName, sanitizeName } from '../utils/roomCode'
 import { GoldCTA, BG_BOTC } from '../components/shared'
 import { IssuesPanel } from '../components/IssuesPanel'
 import { PokerScreen } from './PokerScreen'
+import type { BotcScript } from '../types/game'
 
 type GameHook = ReturnType<typeof useGame>
 type GameType = 'botc' | 'fakeArtist' | 'skull' | 'whatOnEarth' | 'spyfall'
@@ -29,6 +30,7 @@ function GenreBadge({ label, color }: { label: string; color: string }) {
 interface GameCardSpec {
   key: string
   gameType?: GameType   // omitted for non-game cards (e.g. Development Tools)
+  initialScript?: BotcScript  // pre-selects a BotC script (e.g. Prey) without a separate GameType
   title: string
   subtitle: string
   badge: string
@@ -75,6 +77,14 @@ const GAME_CARDS: GameCardSpec[] = [
     glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(34,197,94,.3), transparent 65%)',
     iconGradient: 'linear-gradient(145deg, #7ee0a8, #3fae6f)',
     iconFill: '#08140f', titleColor: '#d8f5e2',
+  },
+  {
+    key: 'prey', gameType: 'botc', initialScript: 'prey', title: 'Prey', subtitle: '5–15 players · Social deduction',
+    badge: 'Neo-Deco', badgeColor: '#e8c766',
+    gradient: 'linear-gradient(145deg, #1a1712 0%, #16241f 55%, #07080a 100%)',
+    glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(47,111,111,.35), transparent 65%)',
+    iconGradient: 'linear-gradient(145deg, #e8c766, #8a6f1c)',
+    iconFill: '#12100c', titleColor: '#e8c766',
   },
   {
     key: 'skull', gameType: 'skull', title: 'Skull', subtitle: '2–6 players · Roses & Skulls',
@@ -162,6 +172,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
   const [pokerOpen, setPokerOpen] = useState(false) // eslint-disable-line @typescript-eslint/no-unused-vars
   const [view, setView]      = useState<'home' | 'create' | 'join' | 'solo' | 'devtools'>('home')
   const [gameType, setGameType] = useState<GameType>('botc')
+  const [initialScript, setInitialScript] = useState<BotcScript | undefined>(undefined)
   const [name, setName]      = useState('')
   const [code, setCode]      = useState('')
   const [soloCount, setSoloCount] = useState(5)
@@ -178,7 +189,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
       else if (gameType === 'skull') await game.createSkullGame(clean)
       else if (gameType === 'whatOnEarth') await game.createWOEGame(clean)
       else if (gameType === 'spyfall') await game.createSpyfallGame(clean)
-      else await game.createGame(clean)
+      else await game.createGame(clean, initialScript)
     } catch (e) {
       setLocalErr((e as Error).message)
     } finally { setBusy(false) }
@@ -229,7 +240,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
             <>
               <div className="text-center">
                 <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 20, color: '#f0dca0', letterSpacing: 2 }}>
-                  {gameType === 'fakeArtist' ? 'Fake Artist' : gameType === 'skull' ? 'Skull' : gameType === 'whatOnEarth' ? 'What On Earth' : gameType === 'spyfall' ? 'Spyfall' : 'Blood on the Clocktower'}
+                  {gameType === 'fakeArtist' ? 'Fake Artist' : gameType === 'skull' ? 'Skull' : gameType === 'whatOnEarth' ? 'What On Earth' : gameType === 'spyfall' ? 'Spyfall' : initialScript === 'prey' ? 'Prey' : 'Blood on the Clocktower'}
                 </p>
                 <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', marginTop: 4, textTransform: 'uppercase' }}>
                   Create a Room
@@ -409,7 +420,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
           <GameCard
             key={spec.key}
             spec={spec}
-            onClick={() => { setGameType(spec.gameType!); setView('create'); setLocalErr('') }}
+            onClick={() => { setGameType(spec.gameType!); setInitialScript(spec.initialScript); setView('create'); setLocalErr('') }}
           />
         ))}
         <GameCard spec={DEV_TOOLS_CARD} onClick={() => setView('devtools')} />

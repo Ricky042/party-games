@@ -6,10 +6,11 @@ A mobile-first PWA called **Party Games** that automates several social/party ga
 
 1. **Blood on the Clocktower – Trouble Brewing** (5–15 players, all 18 roles fully automated)
 2. **Blood on the Clocktower – Bad Moon Rising** (all 25 roles fully automated)
-3. **A Fake Artist Goes to New York** (4–10 players, drawing game with an imposter)
-4. **Skull** (2–6 players, bluffing/bidding coaster game)
-5. **What On Earth Are You Talking About?** (4–8+ players, Aliens guess concepts Humans translate; free-for-all or 2-team mode)
-6. **Spyfall** (3–10 players, hidden-role deduction — one Spy vs. everyone else, with a fully player-built location pool)
+3. **Blood on the Clocktower – Prey** (Phase 1 scaffolding only — see dedicated section below; roles are assigned and shown but don't yet resolve bespoke mechanics)
+4. **A Fake Artist Goes to New York** (4–10 players, drawing game with an imposter)
+5. **Skull** (2–6 players, bluffing/bidding coaster game)
+6. **What On Earth Are You Talking About?** (4–8+ players, Aliens guess concepts Humans translate; free-for-all or 2-team mode)
+7. **Spyfall** (3–10 players, hidden-role deduction — one Spy vs. everyone else, with a fully player-built location pool)
 
 Every player joins on their own phone. The game orchestrates night order, role abilities, information delivery, nominations, and voting — no physical Storyteller needed. Hosted on Vercel; state syncs via Firebase Realtime Database.
 
@@ -166,7 +167,7 @@ a:\BloodOnTheClocktower\
         │                              #   assignment, target-score slider, Start Game — pulp
         │                              #   comic styling, see design decision below
         ├── WhatOnEarthPlayScreen.tsx  # WOE: Alien/Human/Spectator views for both modes, turn
-                                       #   timer, Abduction/Invasion, Rules sheet, win screens —
+                                       #   timer,  /Invasion, Rules sheet, win screens —
                                        #   pulp comic styling, see design decision below
         ├── SpyfallLobbyScreen.tsx     # Spyfall lobby: room code, player list, preset/custom
         │                              #   location-mode toggle, discussion-length slider, Start
@@ -441,6 +442,51 @@ Inside `resolveAllNightChoices`, there is also a local `isEffDrunk(players[id])`
 **Po** — can attack 0 players one night, then attack 3 players the next night. Target list includes dead players. **Only the charged (3-target) night is mandatory.** On a normal (uncharged) night, passing without submitting is a real strategic choice — it's what charges the 3-kill night — so `isOptionalNightAction()` exempts Po (and Lunatic-as-Po) from timeout auto-fill *unless* `poSkippedLastNight`/`lunaticPoSkippedLastNight` is already true, in which case a missed charged night gets a full random 3-target auto-fill rather than wasting the charge unsubmitted.
 
 **Lunatic** — mimics the demon type the real demon actually is (`roleAssignment.ts` sets `displayRole` to match). Their kills never land; dawn feedback only says "You killed X" if the real demon *independently* also killed that exact player that night (`demonKillIds.includes(...)`) — otherwise they get the same "Your attack on X had no effect" wording used for a real demon's blocked/failed attack, so they can't distinguish "I'm not the real demon" from "my target was protected." When mimicking Po, the Lunatic's own 1-vs-3-target charge state is tracked separately (`lunaticPoSkippedLastNight`) from the real Po's (`poSkippedLastNight`) — if the Lunatic attacked on Night 1 but the real Po waited, the Lunatic still only gets 1 target on Night 2, not 3. Minions never see the Lunatic in their evil reveal — only the real Demon is told who the Lunatic is (a distinct "here's your decoy" reveal, not a teammate-role leak). Their own fake "evil reveal" now shows a set of *fake* minions (random other players, names only, no roles) sized to match the real minion count in this game, so it looks the same shape as a real demon's reveal — previously it showed zero fake minions regardless of how many real ones existed. Their fake "bluffs" are also independently random (any Townsfolk/Outsider role, not restricted to roles absent from play) rather than reusing the real demon's actual `demonBluffs` — none of this Lunatic-facing data is real information, so it's generated fresh and unconstrained.
+
+---
+
+### Prey (Phase 1 — homepage/lobby/data scaffolding only)
+
+Third `BotcScript` value (`'prey'`), riding the **exact same** BotC engine as TB/BMR — no new
+`GameType`, no new Lobby/Night/Day screen components, no new `initializeGame`/`assignRoles`
+signatures. Full design record (22 roles, the "neuromod" resource-economy concept, tier upgrades,
+demon-scaling rules) lives in `PREY_SCRIPT_DESIGN.md` — that file is the source of truth for
+anything not yet built.
+
+**What Phase 1 actually delivers:**
+- A new (non-featured) homepage card (`HomeScreen.tsx`'s `GAME_CARDS`) that creates a room via the
+  same `game.createGame()` path as the main BotC card, passing `initialScript: 'prey'` through so
+  the room is created with `script: 'prey'` already stashed on the lobby-phase document.
+- `LobbyScreen.tsx` seeds `selectedScript` from `gameState.script` (falls back to
+  `'troubleBrewing'` when absent) instead of always defaulting to Trouble Brewing, and shows a
+  third script button. Host can still switch to TB/BMR from the same lobby.
+- All 22 Prey roles exist in `data/roles.ts` (`PREY_TOWNSFOLK`/`OUTSIDERS`/`MINIONS`/`DEMONS`) with
+  real base-ability flavor text, correctly assigned via the existing `getSetup()`/`assignRoles()`
+  pipeline (Prey's 13/4/4/1 role-type shape matches TB's exactly, so no new composition table was
+  needed). Mimic's "adds 0-2 Outsiders at setup" is wired into `buildRolePool` (randomized, unlike
+  Baron's fixed +2). Malfunction (Prey's Drunk-equivalent, an explicit reskin exception — see
+  design doc) reuses the same fake-townsfolk-displayRole logic as TB's actual Drunk.
+- **Every Prey role except The Nightmare has `hasNightChoice: false`** — pure flavor-text
+  placeholders this phase, no bespoke mechanics resolve (no neuromods, no tiers, no tally, no
+  death-transfer, none of the 21 non-demon roles' actual abilities). **The Nightmare** gets a
+  **temporary placeholder kill** (free-choice, same shape as Imp, wired into `gameLogic.ts`'s demon
+  switch + `nightInfo.ts`'s prompt-building as a third `gs.script === 'prey'` branch alongside the
+  existing TB/BMR ones) purely so a Prey game is completable end-to-end. This gets replaced by the
+  real "auto-targets highest installed tier" rule once the neuromod economy is built.
+- Visual sub-brand: `src/components/preyShared.tsx` (Poiret One / Rajdhani fonts, brass/teal/
+  charcoal art-deco palette, `BG_PREY`, `PreyCTA`, `DecoFrame`, `ScanlineOverlay` — same template
+  as `woeShared.tsx`/`spyfallShared.tsx`). Applied via `script === 'prey'` conditionals *inside* the
+  existing `LobbyScreen`/`NightScreen`/`DayScreen`/`RoleRevealScreen` — deliberately **not** forked
+  into separate screen components, since the whole point was reusing "the exact same lobby system"
+  as BotC. `WinScreen`'s background was left alone (its base color is already visually
+  indistinguishable from Prey's palette).
+- `AllRolesSheet` (`shared.tsx`) and `RoleListModal.tsx` both got a third branch
+  (`PREY_GROUPS`/`PREY_SECTIONS`) alongside their existing TB/BMR ones.
+
+**Explicitly NOT built yet** (see `PREY_SCRIPT_DESIGN.md` for the full design): the neuromod
+economy itself (per-player currency/tier fields, day-phase install UI, the tally), any of the 21
+non-demon roles' real night-action behavior, tier 1/2/3 upgrade content (not even designed yet at
+the brainstorm level), and the Nightmare's real tally-driven auto-targeting rule.
 
 ---
 

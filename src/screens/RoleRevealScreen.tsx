@@ -3,6 +3,7 @@ import type { useGame } from '../hooks/useGame'
 import { ROLES } from '../data/roles'
 import { startNight } from '../utils/gameLogic'
 import { GoldCTA, SignalTopBar } from '../components/shared'
+import { PREY } from '../components/preyShared'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -71,8 +72,11 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
 
   return (
     <div
-      className="h-dvh overflow-hidden flex flex-col items-center bg-[#0c0b10]"
-      style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}
+      className="h-dvh overflow-hidden flex flex-col items-center"
+      style={{
+        background: gameState.script === 'prey' ? PREY.bgB : '#0c0b10',
+        paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)',
+      }}
     >
       <div className="w-full pt-3 z-10">
         <SignalTopBar game="BOTC" phase="Role Reveal" right={confirmed ? 'Ready' : undefined} rightGold={confirmed} />

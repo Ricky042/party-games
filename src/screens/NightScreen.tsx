@@ -4,6 +4,7 @@ import { NightAction } from '../components/NightAction'
 import { endNight, getPlayersForChoice, resolveAllNightChoices, resolveMoonchildRevenge, resolveRavenKeeper } from '../utils/gameLogic'
 import { GameState, Player } from '../types/game'
 import { SignalTopBar, HudBar } from '../components/shared'
+import { PREY } from '../components/preyShared'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -140,7 +141,7 @@ export function NightScreen({ game }: { game: GameHook }) {
     const myFinalInfo  = nightInfoMap[myPlayerId]
 
     return (
-      <div className="h-dvh overflow-hidden flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)' }}>
+      <div className="h-dvh overflow-hidden flex flex-col" style={{ background: gameState.script === 'prey' ? PREY.bgB : '#0c0b10', paddingTop: 'env(safe-area-inset-top)' }}>
         <div className="pt-3">
           <SignalTopBar game="BOTC" playerName={myPlayer.name} phase={`Night ${nightNumber}`} right="Dawn" rightGold={false} />
         </div>
@@ -258,7 +259,7 @@ export function NightScreen({ game }: { game: GameHook }) {
   // ── INPUT PHASE ─────────────────────────────────────────────────────────────
 
   return (
-    <div className="h-dvh overflow-hidden flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)' }}>
+    <div className="h-dvh overflow-hidden flex flex-col" style={{ background: gameState.script === 'prey' ? PREY.bgB : '#0c0b10', paddingTop: 'env(safe-area-inset-top)' }}>
       <div className="pt-3">
         <SignalTopBar
           game="BOTC"

@@ -5,7 +5,7 @@ import {
   onDisconnect as fbOnDisconnect, DataSnapshot
 } from 'firebase/database'
 import { db } from '../firebase'
-import { GameState, NightInfoPayload, NightLogEntry, Nomination, Player } from '../types/game'
+import { BotcScript, GameState, NightInfoPayload, NightLogEntry, Nomination, Player } from '../types/game'
 import { FAGameState } from '../types/fakeArtist'
 import { SkullGameState, SkullPlayer } from '../types/skull'
 import { WOEGameState } from '../types/whatOnEarth'
@@ -365,7 +365,7 @@ export function useGame() {
   }, [roomCode, myPlayerId, isSoloMode, gameState?.phase])
 
   // ── Create a new game ────────────────────────────────────────────────────────
-  const createGame = useCallback(async (hostName: string): Promise<string> => {
+  const createGame = useCallback(async (hostName: string, initialScript?: BotcScript): Promise<string> => {
     const code = generateRoomCode()
     const hostPlayer: Player = {
       id: connectionOwnerId, name: hostName,
@@ -378,6 +378,7 @@ export function useGame() {
     cleanupStaleRooms()
     await set(gamesRef(code), {
       roomCode: code, phase: 'lobby', dayNumber: 0, createdAt: Date.now(),
+      ...(initialScript ? { script: initialScript } : {}),
       players: { [connectionOwnerId]: hostPlayer },
       seatOrder: [connectionOwnerId],
       nightStep: 0, nightActors: [], nightInfoMap: {}, nominations: {},

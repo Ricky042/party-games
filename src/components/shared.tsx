@@ -431,10 +431,21 @@ const BMR_GROUPS = [
   { label: 'Demons',     color: '#dc2626',            ids: ['zombuul','pukka','shabaloth','po'], tint: 'rgba(220,38,38,.08)', border: '4px solid #dc2626' },
 ]
 
+// Prey's short-ability table is intentionally empty — AllRolesSheet falls back to each role's
+// full `ability` text (already concise) via `shortAbilities[id] ?? roleDef.ability`.
+const PREY_SHORT_ABILITIES: Record<string, string> = {}
+
+const PREY_GROUPS = [
+  { label: 'Townsfolk', color: '#3b82f6',            ids: ['technician','escort','psychologist','overseer','psychoscope','cloak','volunteer','surveyor','analyst','recycler','operator','nullwave','uplink'], tint: 'rgba(59,130,246,.06)', border: '3px solid #3b82f6' },
+  { label: 'Outsiders',  color: '#a78bfa',            ids: ['transfusion','malfunction','cryptographer','recoded'], tint: 'rgba(167,139,250,.06)', border: '3px solid #a78bfa' },
+  { label: 'Minions',    color: 'rgba(239,68,68,.7)', ids: ['weaver','mimic','telepath','phantom'], tint: 'rgba(239,68,68,.06)', border: '3px solid rgba(239,68,68,.6)' },
+  { label: 'Demon',      color: '#dc2626',            ids: ['nightmare'], tint: 'rgba(220,38,38,.08)', border: '4px solid #dc2626' },
+]
+
 function AllRolesSheet({ onClose, script }: { onClose: () => void; script: BotcScript }) {
   const [, forceUpdate] = useState(0)
-  const groups      = script === 'badMoonRising' ? BMR_GROUPS      : TB_GROUPS
-  const shortAbilities = script === 'badMoonRising' ? BMR_SHORT_ABILITIES : TB_SHORT_ABILITIES
+  const groups      = script === 'prey' ? PREY_GROUPS      : script === 'badMoonRising' ? BMR_GROUPS      : TB_GROUPS
+  const shortAbilities = script === 'prey' ? PREY_SHORT_ABILITIES : script === 'badMoonRising' ? BMR_SHORT_ABILITIES : TB_SHORT_ABILITIES
 
   function isElim(id: string) {
     return localStorage.getItem(`botc_elim_${id}`) === '1'
@@ -476,7 +487,7 @@ function AllRolesSheet({ onClose, script }: { onClose: () => void; script: BotcS
                 const roleDef = ROLES[id as keyof typeof ROLES]
                 if (!roleDef) return null
                 const shortAbility = shortAbilities[id] ?? roleDef.ability
-                const isDemon = id === 'imp'
+                const isDemon = id === 'imp' || id === 'nightmare'
                 return (
                   <button
                     key={id}

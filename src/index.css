@@ -251,3 +251,10 @@
 .spyfall-dossier-shadow { box-shadow: 0 10px 26px rgba(0,0,0,.5), 0 2px 0 rgba(0,0,0,.2); }
 .spyfall-dust { animation: spyfall-dust 5s ease-in-out infinite; }
 .spyfall-swing { animation: spyfall-swing 2.4s ease-in-out infinite; transform-origin: top center; }
+
+/* ── Prey: art-deco / retro-futurism sub-brand ─────────────────────────────────
+   Own visual language (Poiret One/Rajdhani) — see preyShared.tsx and
+   PREY_SCRIPT_DESIGN.md. Rides the same BotC lobby/night/day screens as
+   Trouble Brewing and Bad Moon Rising, just re-skinned. */
+@keyframes prey-scan { 0% { background-position: 0 0; } 100% { background-position: 0 6px; } }
+.prey-scanline { animation: prey-scan 4s linear infinite; }

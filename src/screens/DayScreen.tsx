@@ -5,6 +5,7 @@ import { votesNeeded } from '../data/setup'
 import { GameState, Nomination } from '../types/game'
 import type { Player } from '../types/game'
 import { PLAYER_COLORS, SignalTopBar, HudBar } from '../components/shared'
+import { PREY } from '../components/preyShared'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -260,7 +261,7 @@ export function DayScreen({ game }: { game: GameHook }) {
   // ── NOMINATION OVERLAY ───────────────────────────────────────────────────────
   if (activeNomination) {
     return (
-      <div className="h-dvh overflow-hidden flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)' }}>
+      <div className="h-dvh overflow-hidden flex flex-col" style={{ background: gameState.script === 'prey' ? PREY.bgB : '#0c0b10', paddingTop: 'env(safe-area-inset-top)' }}>
         <div className="flex-shrink-0 pt-3">
           <SignalTopBar
             game="BOTC"
@@ -292,7 +293,7 @@ export function DayScreen({ game }: { game: GameHook }) {
 
   // ── MAIN DAY VIEW ────────────────────────────────────────────────────────────
   return (
-    <div className="h-dvh overflow-hidden flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)' }}>
+    <div className="h-dvh overflow-hidden flex flex-col" style={{ background: gameState.script === 'prey' ? PREY.bgB : '#0c0b10', paddingTop: 'env(safe-area-inset-top)' }}>
 
       <div className="flex-shrink-0 pt-3">
         <SignalTopBar game="BOTC" playerName={myPlayer.name} phase={`Day ${gameState.dayNumber}`} right="Discussion" rightGold={false} />

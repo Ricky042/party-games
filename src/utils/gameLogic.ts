@@ -816,6 +816,15 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
           break
         }
       }
+    } else if (demonPlayer?.alive && gs.script === 'prey') {
+      // TEMPORARY placeholder: The Nightmare gets a simple free-choice kill, same shape as Imp
+      // minus the Scarlet-Woman/Ravenkeeper transfer logic (Prey has neither yet). Replace with
+      // the real "auto-targets whichever living player holds the highest installed tier" rule
+      // once the neuromod economy exists — see PREY_SCRIPT_DESIGN.md.
+      const choice = choices[demonPlayer.id]
+      if (choice?.t1) {
+        if (attemptKill(choice.t1)) demonKillIds.push(choice.t1)
+      }
     } else if (demonPlayer?.alive && gs.script === 'troubleBrewing') {
       // Trouble Brewing: Imp kill (with Scarlet Woman / Ravenkeeper).
       // Must stay TB-only: without this check, a BMR demon blocked by the Exorcist (or
@@ -1222,6 +1231,12 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
         } else {
           nightInfoMap[pid] = { kind: 'activeResult', headline: `Your attack on ${t1Name} had no effect` }
         }
+        break
+      }
+      case 'nightmare': {
+        nightInfoMap[pid] = killedLastNightIds.includes(choice.t1!)
+          ? { kind: 'activeResult', headline: `You killed ${t1Name}` }
+          : { kind: 'activeResult', headline: `Your attack on ${t1Name} had no effect` }
         break
       }
       case 'pukka': {

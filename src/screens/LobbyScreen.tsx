@@ -3,6 +3,7 @@ import type { useGame } from '../hooks/useGame'
 import { initializeGame } from '../utils/gameLogic'
 import { RoleListModal } from '../components/RoleListModal'
 import { GoldCTA, PLAYER_COLORS } from '../components/shared'
+import { PREY, BG_PREY, PREY_FONT_DISPLAY, PREY_FONT_BODY, PreyCTA } from '../components/preyShared'
 import { BotcScript } from '../types/game'
 import { storeName, validateName } from '../utils/roomCode'
 import { getSetup } from '../data/setup'
@@ -15,7 +16,7 @@ export function LobbyScreen({ game }: { game: GameHook }) {
   const [confirming, setConfirming] = useState<'leave' | 'close' | null>(null)
   const [err, setErr]               = useState('')
   const [showRoles, setShowRoles]   = useState(false)
-  const [selectedScript, setSelectedScript] = useState<BotcScript>('troubleBrewing')
+  const [selectedScript, setSelectedScript] = useState<BotcScript>(gameState?.script ?? 'troubleBrewing')
   const listRef                     = useRef<HTMLDivElement>(null)
   const [dragging, setDragging]     = useState<number | null>(null)
   const [dropTarget, setDropTarget] = useState<number | null>(null)
@@ -31,6 +32,14 @@ export function LobbyScreen({ game }: { game: GameHook }) {
   const ringRef = useRef<HTMLDivElement>(null)
 
   if (!gameState) return null
+
+  const isPrey = selectedScript === 'prey'
+  const lobbyBg = isPrey ? BG_PREY : 'radial-gradient(ellipse 120% 70% at 50% -10%, #1a0808 0%, #08070f 55%)'
+  const lobbyGlow = isPrey
+    ? `radial-gradient(ellipse 80% 100% at 50% 0%, ${PREY.teal}33, transparent 70%)`
+    : 'radial-gradient(ellipse 80% 100% at 50% 0%, rgba(139,26,26,.22), transparent 70%)'
+  const headerFont = isPrey ? PREY_FONT_DISPLAY : '"Cinzel", serif'
+  const accentColor = isPrey ? PREY.brass : '#c9a84c'
 
   const players    = gameState.players
   const seatOrder  = gameState.seatOrder ?? []
@@ -127,23 +136,21 @@ export function LobbyScreen({ game }: { game: GameHook }) {
     <div
       className="h-dvh overflow-hidden flex flex-col relative"
       style={{
-        background: 'radial-gradient(ellipse 120% 70% at 50% -10%, #1a0808 0%, #08070f 55%)',
+        background: lobbyBg,
         paddingTop: 'env(safe-area-inset-top)',
       }}
     >
       {/* Background layers */}
-      <div className="absolute inset-0 pointer-events-none" style={{
-        background: 'radial-gradient(ellipse 80% 100% at 50% 0%, rgba(139,26,26,.22), transparent 70%)',
-      }} />
-      <div className="starfield absolute inset-0 pointer-events-none animate-twinkle" />
+      <div className="absolute inset-0 pointer-events-none" style={{ background: lobbyGlow }} />
+      <div className={`absolute inset-0 pointer-events-none animate-twinkle ${isPrey ? 'prey-scanline' : 'starfield'}`} />
 
       {showRoles && <RoleListModal onClose={() => setShowRoles(false)} script={selectedScript} playerCount={count} />}
 
       {/* Back nav */}
       <div style={{ display: 'flex', alignItems: 'center', height: 40, padding: '0 18px', flexShrink: 0, position: 'relative', zIndex: 5 }}>
-        <span style={{ fontFamily: 'Georgia, serif', fontSize: 18, color: 'rgba(201,168,76,.8)' }}>←</span>
-        <span style={{ fontFamily: '"Cinzel", serif', fontSize: 12, letterSpacing: 1, color: '#c9a84c', flex: 1, textAlign: 'center' }}>
-          Blood on the Clocktower
+        <span style={{ fontFamily: 'Georgia, serif', fontSize: 18, color: `${accentColor}cc` }}>←</span>
+        <span style={{ fontFamily: headerFont, fontSize: isPrey ? 14 : 12, letterSpacing: isPrey ? 2 : 1, color: accentColor, flex: 1, textAlign: 'center' }}>
+          {isPrey ? 'Prey' : 'Blood on the Clocktower'}
         </span>
         <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#7a6d9a' }}>
           {count} player{count !== 1 ? 's' : ''}
@@ -151,7 +158,7 @@ export function LobbyScreen({ game }: { game: GameHook }) {
       </div>
       {/* Room code — prominent */}
       <div style={{ textAlign: 'center', flexShrink: 0, zIndex: 5, marginTop: -4, marginBottom: 4, position: 'relative' }}>
-        <span style={{ fontFamily: '"Cinzel", serif', fontSize: 22, fontWeight: 700, color: 'rgba(201,168,76,.75)', letterSpacing: 8 }}>{roomCode}</span>
+        <span style={{ fontFamily: headerFont, fontSize: 22, fontWeight: 700, color: `${accentColor}bf`, letterSpacing: 8 }}>{roomCode}</span>
       </div>
 
       {/* Scrollable content */}
@@ -159,7 +166,7 @@ export function LobbyScreen({ game }: { game: GameHook }) {
 
         {/* Seating ring */}
         <div style={{ padding: '4px 18px 0' }}>
-          <div style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#7a6d9a', textTransform: 'uppercase', marginBottom: 6, textAlign: 'center' }}>
+          <div style={{ fontFamily: isPrey ? PREY_FONT_BODY : 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#7a6d9a', textTransform: 'uppercase', marginBottom: 6, textAlign: 'center' }}>
             Seating Order — drag to rearrange
           </div>
           {count >= 2 ? (
@@ -385,6 +392,7 @@ export function LobbyScreen({ game }: { game: GameHook }) {
             {([
               { id: 'troubleBrewing' as BotcScript, label: 'Trouble Brewing', emoji: '🩸' },
               { id: 'badMoonRising'  as BotcScript, label: 'Bad Moon Rising',  emoji: '🌙' },
+              { id: 'prey'           as BotcScript, label: 'Prey',            emoji: '🧬' },
             ] as const).map(s => {
               const active = selectedScript === s.id
               return (
@@ -450,11 +458,19 @@ export function LobbyScreen({ game }: { game: GameHook }) {
         {err && <p style={{ color: '#ef4444', fontFamily: 'Georgia,serif', fontSize: 12, textAlign: 'center' }}>{err}</p>}
         {amHost && (
           <>
-            <GoldCTA
-              label={starting ? 'Assigning roles…' : 'Start Game'}
-              onClick={handleStart}
-              disabled={!canStart || starting}
-            />
+            {isPrey ? (
+              <PreyCTA
+                label={starting ? 'Assigning roles…' : 'Start Game'}
+                onClick={handleStart}
+                disabled={!canStart || starting}
+              />
+            ) : (
+              <GoldCTA
+                label={starting ? 'Assigning roles…' : 'Start Game'}
+                onClick={handleStart}
+                disabled={!canStart || starting}
+              />
+            )}
             <div style={{ textAlign: 'center' }}>
               <button
                 onClick={() => setConfirming('close')}
