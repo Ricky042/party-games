@@ -106,11 +106,13 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
   const [timeLeft, setTimeLeft]         = useState<number | null>(null)
   const [currentPath, setCurrentPath]   = useState('')
   const [isPointerDown, setIsPointerDown] = useState(false)
+  const [showTurnAlert, setShowTurnAlert] = useState(false)
   const svgRef       = useRef<SVGSVGElement>(null)
   const pathRef      = useRef('')
   const faGameRef    = useRef(faGameState)
   const isMyTurnRef  = useRef(false)
   const submittedRef = useRef(false)
+  const prevIsMyTurnRef = useRef(false)
 
   const phase           = faGameState?.phase ?? 'lobby'
   const drawOrder       = faGameState?.drawOrder ?? []
@@ -126,6 +128,16 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
 
   useEffect(() => { faGameRef.current = faGameState })
   useEffect(() => { isMyTurnRef.current = isMyTurn })
+
+  useEffect(() => {
+    if (phase === 'drawing' && isMyTurn && !prevIsMyTurnRef.current) {
+      setShowTurnAlert(true)
+      if (typeof navigator !== 'undefined' && navigator.vibrate) {
+        try { navigator.vibrate([120, 60, 120]) } catch { /* unsupported */ }
+      }
+    }
+    prevIsMyTurnRef.current = isMyTurn
+  }, [isMyTurn, phase])
 
   useEffect(() => {
     if (phase !== 'drawing') return
@@ -218,12 +230,31 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
 
   return (
     <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', touchAction: 'none', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-      <div className="pt-3">
+      {showTurnAlert && isMyTurn && (
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 px-8"
+             style={{ background: 'rgba(6,5,10,.92)', backdropFilter: 'blur(4px)' }}
+             onClick={() => setShowTurnAlert(false)}>
+          <div className="text-center">
+            <p style={{ fontSize: 52 }}>🎨</p>
+            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 30, color: '#f0dca0', letterSpacing: 1 }}>
+              Your Turn!
+            </p>
+            <p style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: '#c9bfe0', marginTop: 8 }}>
+              Add your stroke to the drawing
+            </p>
+          </div>
+          <div className="w-full max-w-xs">
+            <GoldCTA label="Let's Draw" onClick={() => setShowTurnAlert(false)} />
+          </div>
+        </div>
+      )}
+
+      <div className="pt-2">
         <SignalTopBar game="FAKE ARTIST" phase={`Round ${currentRound} / ${totalRounds}`} right={isMyTurn ? 'Your turn' : `${currentDrawer?.name ?? '?'}'s turn`} rightGold={isMyTurn} />
       </div>
 
       {/* Player progress dots */}
-      <div className="flex justify-center items-center gap-1.5 px-[18px] pb-2 z-10 flex-shrink-0">
+      <div className="flex justify-center items-center gap-1.5 px-[18px] pb-1 pt-0.5 z-10 flex-shrink-0">
         {drawOrder.slice(0, numPlayers).map((id, i) => {
           const p = players[id]
           const isCurrent = i === stepInRound && currentRound <= totalRounds
@@ -244,7 +275,7 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
       </div>
 
       {/* Canvas */}
-      <div className="flex-1 mx-[18px] mb-0 z-10 min-h-0">
+      <div className="flex-1 mx-[10px] mb-0 z-10 min-h-0">
         <svg
           ref={svgRef}
           viewBox="0 0 400 400"
@@ -275,16 +306,16 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
       </div>
 
       {/* Category + role hint row */}
-      <div className="mx-[18px] mt-2 z-10 flex-shrink-0 flex items-center gap-2">
+      <div className="mx-[10px] mt-1.5 z-10 flex-shrink-0 flex items-center gap-2">
         {timeLeft !== null && (
-          <div className={`flex-shrink-0 px-3 py-1.5 rounded-[12px] ${timeLeft <= 5 ? 'animate-timer-pulse' : ''}`}
+          <div className={`flex-shrink-0 px-3 py-1 rounded-[12px] ${timeLeft <= 5 ? 'animate-timer-pulse' : ''}`}
                style={{ background: 'rgba(255,255,255,.03)', border: '1px solid rgba(255,255,255,.07)' }}>
             <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 15, color: timeLeft <= 5 ? '#ef4444' : '#f0dca0' }}>
               {timeLeft}s
             </span>
           </div>
         )}
-        <div className="flex-1 px-3 py-1.5 rounded-[12px] text-center"
+        <div className="flex-1 px-3 py-1 rounded-[12px] text-center"
              style={{ background: 'rgba(255,255,255,.03)', border: '1px solid rgba(255,255,255,.07)' }}>
           <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>Category </span>
           <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 13, color: '#e2c97e', letterSpacing: 1 }}>
@@ -292,14 +323,14 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
           </span>
         </div>
         {isFakeArtist ? (
-          <div className="flex-shrink-0 px-3 py-1.5 rounded-[12px]"
+          <div className="flex-shrink-0 px-3 py-1 rounded-[12px]"
                style={{ background: 'rgba(239,68,68,.1)', border: '1px solid rgba(239,68,68,.25)' }}>
             <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 12, color: '#f87171', whiteSpace: 'nowrap' }}>
               🎭 Fake Artist
             </p>
           </div>
         ) : (
-          <div className="flex-shrink-0 px-3 py-1.5 rounded-[12px]"
+          <div className="flex-shrink-0 px-3 py-1 rounded-[12px]"
                style={{ background: 'rgba(14,20,40,.6)', border: '1px solid rgba(201,168,76,.2)' }}>
             <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 13, color: '#e2c97e', whiteSpace: 'nowrap' }}>
               {faGameState.word}
@@ -309,7 +340,7 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
       </div>
 
       {/* Submit / Done */}
-      <div className="px-[18px] pb-[10px] pt-3 z-10 flex-shrink-0">
+      <div className="px-[10px] pb-[8px] pt-2 z-10 flex-shrink-0">
         {isMyTurn ? (
           <>
             <GoldCTA label="Done Drawing" onClick={handleSubmit} disabled={!currentPath || timeLeft === 0} />

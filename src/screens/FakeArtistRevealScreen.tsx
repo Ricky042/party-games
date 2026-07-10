@@ -24,6 +24,8 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
   const { faGameState, faMyPlayer, faAmHost, updateRoom, closeRoom } = game
 
   const [guess, setGuess]           = useState('')
+  const [decoyGuess, setDecoyGuess] = useState('')
+  const [decoySubmitted, setDecoySubmitted] = useState(false)
   const [timeLeft, setTimeLeft]     = useState<number | null>(null)
   const [myVoteSent, setMyVoteSent] = useState(false)
   const faGameRef   = useRef(faGameState)
@@ -329,15 +331,36 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
             )}
           </div>
         ) : (
-          <div className="rounded-[16px] p-4 text-center"
+          <div className="rounded-[16px] p-4 flex flex-col gap-3"
                style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)' }}>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: '#8878a8' }}>
-              {timeLeft !== null && timeLeft > 0
-                ? `The Fake Artist has ${timeLeft}s to guess the word…`
-                : "Time's up — moving to voting!"}
+            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#8878a8' }}>
+              Someone's guessing the word right now — jot down your own guess too, so no one can tell who the real Fake Artist is.
             </p>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', marginTop: 4 }}>
-              Can they figure out what everyone was drawing?
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={decoyGuess}
+                onChange={e => setDecoyGuess(e.target.value)}
+                placeholder="Your guess (just for fun)"
+                onKeyDown={e => e.key === 'Enter' && !decoySubmitted && decoyGuess.trim() && setDecoySubmitted(true)}
+                disabled={decoySubmitted}
+                className="input-ds flex-1"
+              />
+              <button
+                className="px-4 rounded-[14px] touch-manipulation font-bold"
+                style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, background: 'rgba(255,255,255,.06)', color: '#e8d5b0', opacity: decoySubmitted ? 0.5 : 1 }}
+                onClick={() => decoyGuess.trim() && setDecoySubmitted(true)}
+                disabled={!decoyGuess.trim() || decoySubmitted}
+              >
+                Guess
+              </button>
+            </div>
+            <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8' }}>
+              {decoySubmitted
+                ? 'Locked in — keep a straight face!'
+                : (timeLeft !== null && timeLeft > 0
+                    ? `${timeLeft}s left…`
+                    : "Time's up — moving to voting!")}
             </p>
           </div>
         )}
