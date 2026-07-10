@@ -33,6 +33,7 @@ export function startFAGame(
     winReason: null,
     drawTimerEndsAt: null,
     guessTimerEndsAt: null,
+    voteTimerEndsAt: null,
   }
 }
 
@@ -81,6 +82,7 @@ export function submitFAGuess(gs: FAGameState, guess: string): Record<string, un
     fakeArtistGuess: guess,
     guessTimerEndsAt: null,
     phase: correct ? 'ended' : 'voting',
+    voteTimerEndsAt: correct ? null : Date.now() + 30_000,
     winner: correct ? 'fakeArtist' : null,
     winReason: correct
       ? `The Fake Artist guessed the word "${gs.word}" — Fake Artist wins!`
@@ -89,7 +91,7 @@ export function submitFAGuess(gs: FAGameState, guess: string): Record<string, un
 }
 
 export function skipToFAVoting(_gs: FAGameState): Record<string, unknown> {
-  return { phase: 'voting', guessTimerEndsAt: null }
+  return { phase: 'voting', guessTimerEndsAt: null, voteTimerEndsAt: Date.now() + 30_000 }
 }
 
 export function endFAVoting(gs: FAGameState): Record<string, unknown> {
@@ -102,6 +104,7 @@ export function endFAVoting(gs: FAGameState): Record<string, unknown> {
   const fakeName = gs.players[gs.fakeArtistId]?.name ?? '?'
   return {
     phase: 'ended',
+    voteTimerEndsAt: null,
     winner: correct ? 'artists' : 'fakeArtist',
     winReason: correct
       ? `The village identified ${fakeName} as the Fake Artist — artists win!`
@@ -110,32 +113,11 @@ export function endFAVoting(gs: FAGameState): Record<string, unknown> {
 }
 
 export function submitFAVote(
-  gs: FAGameState,
+  _gs: FAGameState,
   voterId: string,
   suspectId: string
 ): Record<string, unknown> {
-  const newVotes: Record<string, string> = { ...(gs.votes ?? {}), [voterId]: suspectId }
-  const voterIds = Object.keys(gs.players)
-  const allVoted = voterIds.every(id => id in newVotes)
-
-  const updates: Record<string, unknown> = { [`votes/${voterId}`]: suspectId }
-
-  if (allVoted) {
-    const counts: Record<string, number> = {}
-    for (const sid of Object.values(newVotes)) counts[sid] = (counts[sid] ?? 0) + 1
-    const maxVotes = Math.max(...Object.values(counts))
-    const topId = Object.entries(counts).find(([, c]) => c === maxVotes)?.[0] ?? ''
-    const correct = topId === gs.fakeArtistId
-
-    const fakeName = gs.players[gs.fakeArtistId]?.name ?? '?'
-    updates['phase'] = 'ended'
-    updates['winner'] = correct ? 'artists' : 'fakeArtist'
-    updates['winReason'] = correct
-      ? `The village identified ${fakeName} as the Fake Artist — artists win!`
-      : `${fakeName} fooled the village — Fake Artist wins!`
-  }
-
-  return updates
+  return { [`votes/${voterId}`]: suspectId }
 }
 
 export function returnToFALobby(gs: FAGameState): Record<string, unknown> {
@@ -154,6 +136,7 @@ export function returnToFALobby(gs: FAGameState): Record<string, unknown> {
     winReason: null,
     drawTimerEndsAt: null,
     guessTimerEndsAt: null,
+    voteTimerEndsAt: null,
   }
 
   if (gs.winner) {

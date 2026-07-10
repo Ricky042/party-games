@@ -40,6 +40,7 @@ export interface FAGameState {
   fakeArtistGuess: string | null
   guessTimerEndsAt: number | null
   votes: Record<string, string>  // voterId → suspectId
+  voteTimerEndsAt: number | null
   winner: 'artists' | 'fakeArtist' | null
   winReason: string | null
   createdAt?: number

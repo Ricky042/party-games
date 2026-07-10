@@ -27,7 +27,7 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
   const [decoyGuess, setDecoyGuess] = useState('')
   const [decoySubmitted, setDecoySubmitted] = useState(false)
   const [timeLeft, setTimeLeft]     = useState<number | null>(null)
-  const [myVoteSent, setMyVoteSent] = useState(false)
+  const [voteTimeLeft, setVoteTimeLeft] = useState<number | null>(null)
   const faGameRef   = useRef(faGameState)
   const faAmHostRef = useRef(faAmHost)
 
@@ -35,14 +35,13 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
   const fakeArtistId     = faGameState?.fakeArtistId ?? ''
   const players          = faGameState?.players ?? {}
   const guessTimerEndsAt = faGameState?.guessTimerEndsAt ?? null
+  const voteTimerEndsAt  = faGameState?.voteTimerEndsAt ?? null
   const votes            = faGameState?.votes ?? {}
   const isFakeArtist     = faMyPlayer?.id === fakeArtistId
   const myVote           = faMyPlayer ? votes[faMyPlayer.id] : null
 
   useEffect(() => { faGameRef.current = faGameState })
   useEffect(() => { faAmHostRef.current = faAmHost })
-
-  useEffect(() => { if (myVote) setMyVoteSent(true) }, [myVote])
 
   useEffect(() => {
     if (phase !== 'reveal' || !guessTimerEndsAt) { setTimeLeft(null); return }
@@ -61,6 +60,24 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
     return () => clearInterval(id)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, guessTimerEndsAt])
+
+  useEffect(() => {
+    if (phase !== 'voting' || !voteTimerEndsAt) { setVoteTimeLeft(null); return }
+    let locked = false
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((voteTimerEndsAt - Date.now()) / 1000))
+      setVoteTimeLeft(left)
+      if (left === 0 && faAmHostRef.current && !locked) {
+        locked = true
+        const gs = faGameRef.current
+        if (gs) updateRoom(endFAVoting(gs)).catch(() => {})
+      }
+    }
+    tick()
+    const id = setInterval(tick, 500)
+    return () => clearInterval(id)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, voteTimerEndsAt])
 
   if (!faGameState) return null
 
@@ -81,8 +98,7 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
   }
 
   async function handleVote(suspectId: string) {
-    if (!faMyPlayer || !faGameState || myVoteSent) return
-    setMyVoteSent(true)
+    if (!faMyPlayer || !faGameState) return
     await updateRoom(submitFAVote(faGameState, faMyPlayer.id, suspectId))
   }
 
@@ -182,7 +198,12 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
     return (
       <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
         <div className="pt-3">
-          <SignalTopBar game="FAKE ARTIST" phase="Vote" right={`${voteCount} / ${totalPlayers} voted`} />
+          <SignalTopBar
+            game="FAKE ARTIST"
+            phase="Vote"
+            right={voteTimeLeft !== null ? `${voteTimeLeft}s · ${voteCount} / ${totalPlayers} voted` : `${voteCount} / ${totalPlayers} voted`}
+            rightGold={!!voteTimeLeft && voteTimeLeft <= 10}
+          />
         </div>
 
         <div className="flex-1 flex flex-col gap-4 px-[18px] pt-2 pb-4 z-10 overflow-y-auto">
@@ -191,7 +212,7 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
               Who is the Fake Artist?
             </p>
             <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.8)', marginTop: 2 }}>
-              Study the drawing, then cast your vote.
+              Study the drawing, then cast your vote — you can change it until the vote locks.
             </p>
           </div>
 
@@ -207,7 +228,6 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
             {voteTally.map(p => {
               const isLeader  = p.voteCount === topVote && p.voteCount > 0
               const isMyVote  = myVote === p.id
-              const locked    = myVoteSent
               const barWidth  = totalPlayers > 0 ? Math.round((p.voteCount / totalPlayers) * 100) : 0
 
               return (
@@ -220,11 +240,9 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
                     padding: '0 12px',
                     borderLeft: isLeader ? '4px solid #c9a84c' : `3px solid ${p.color}`,
                     background: isLeader ? 'rgba(201,168,76,.07)' : 'rgba(255,255,255,.025)',
-                    opacity: locked && !isMyVote ? 0.7 : 1,
-                    cursor: locked ? 'default' : 'pointer',
+                    cursor: 'pointer',
                   }}
-                  onClick={() => !locked && handleVote(p.id)}
-                  disabled={locked}
+                  onClick={() => handleVote(p.id)}
                 >
                   <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: isLeader ? '#f0dca0' : '#e8d5b0', flex: 1, textAlign: 'left' }}>
                     {p.name}
@@ -242,22 +260,22 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
                     {p.voteCount}
                   </span>
 
-                  {locked && isMyVote && <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#c9a84c' }}>✓</span>}
+                  {isMyVote && <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#c9a84c' }}>✓</span>}
                 </button>
               )
             })}
           </div>
 
-          {myVoteSent && (
+          {myVote && (
             <p className="text-center" style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 12, color: '#8878a8' }}>
-              Vote cast! Waiting for others…
+              Vote cast — tap another name any time to change it.
             </p>
           )}
         </div>
 
         <div className="px-[18px] pb-[10px] pt-3 z-10 flex-shrink-0">
           {faAmHost && (
-            <GoldCTA label="Reveal Fake Artist" onClick={() => updateRoom(endFAVoting(faGameState)).catch(() => {})} />
+            <GoldCTA label="Lock Votes Now" onClick={() => updateRoom(endFAVoting(faGameState)).catch(() => {})} />
           )}
         </div>
 
