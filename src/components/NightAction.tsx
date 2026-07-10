@@ -16,6 +16,7 @@ interface Props {
   info: NightInfoPayload
   players: Player[]
   roles?: { id: RoleId; name: string }[]
+  options?: { id: string; label: string }[]
   timeLeft?: number | null
   submitted?: boolean
   onSubmitOne?: (targetId: string) => void
@@ -23,7 +24,7 @@ interface Props {
   onSubmitThree?: (target1Id: string, target2Id: string, target3Id: string) => void
 }
 
-export function NightAction({ role, info, players, roles, timeLeft, submitted, onSubmitOne, onSubmitTwo, onSubmitThree }: Props) {
+export function NightAction({ role, info, players, roles, options, timeLeft, submitted, onSubmitOne, onSubmitTwo, onSubmitThree }: Props) {
   const [selected1, setSelected1] = useState<string | null>(null)
   const [selected2, setSelected2] = useState<string | null>(null)
   const [selected3, setSelected3] = useState<string | null>(null)
@@ -81,6 +82,7 @@ export function NightAction({ role, info, players, roles, timeLeft, submitted, o
           info={info}
           players={players}
           roles={roles}
+          options={options}
           selected1={selected1}
           selected2={selected2}
           selected3={selected3}
@@ -143,7 +145,17 @@ export function NightAction({ role, info, players, roles, timeLeft, submitted, o
         </button>
       )}
 
-      {isTimedOut && !submitted && (info.kind === 'chooseTarget' || info.kind === 'chooseTwoTargets' || info.kind === 'chooseThreeTargets' || info.kind === 'chooseRole' || info.kind === 'chooseTargetAndRole') && (
+      {!submitted && !isTimedOut && info.kind === 'chooseTargetAndOption' && (
+        <button
+          className="btn-primary w-full"
+          disabled={!selected1 || !selectedRole}
+          onClick={() => selected1 && selectedRole && onSubmitTwo?.(selected1, selectedRole)}
+        >
+          Submit Choice
+        </button>
+      )}
+
+      {isTimedOut && !submitted && (info.kind === 'chooseTarget' || info.kind === 'chooseTwoTargets' || info.kind === 'chooseThreeTargets' || info.kind === 'chooseRole' || info.kind === 'chooseTargetAndRole' || info.kind === 'chooseTargetAndOption') && (
         <p className="text-muted text-sm text-center">Time's up.</p>
       )}
     </div>
@@ -157,6 +169,7 @@ interface DisplayProps {
   info: NightInfoPayload
   players: Player[]
   roles?: { id: RoleId; name: string }[]
+  options?: { id: string; label: string }[]
   selected1: string | null
   selected2: string | null
   selected3: string | null
@@ -167,7 +180,7 @@ interface DisplayProps {
   onSelectRole: (id: string) => void
 }
 
-function NightInfoDisplay({ role, info, players, roles, selected1, selected2, selected3, selectedRole, onSelectOne, onSelectForTwo, onSelectForThree, onSelectRole }: DisplayProps) {
+function NightInfoDisplay({ role, info, players, roles, options, selected1, selected2, selected3, selectedRole, onSelectOne, onSelectForTwo, onSelectForThree, onSelectRole }: DisplayProps) {
   switch (info.kind) {
     case 'evilReveal': {
       const minionEntries = info.minionEntries ?? []
@@ -551,6 +564,66 @@ function NightInfoDisplay({ role, info, players, roles, selected1, selected2, se
                     onClick={() => onSelectRole(r.id)}
                   >
                     {r.name}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+      )
+    }
+
+    case 'chooseTargetAndOption': {
+      const optionList = options ?? []
+      return (
+        <div className="w-full flex flex-col gap-3">
+          <RoleTitle role={role} />
+          <div className="flex flex-col gap-2">
+            <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>{info.prompt}</p>
+            <div className="flex flex-wrap gap-[5px]">
+              {players.map(p => {
+                const color = PLAYER_COLORS[p.seatIndex % PLAYER_COLORS.length]
+                const sel = selected1 === p.id
+                return (
+                  <button
+                    key={p.id}
+                    className="touch-manipulation"
+                    style={{
+                      height: 34, padding: '0 12px', borderRadius: 8,
+                      borderLeft: `3px solid ${sel ? '#c9a84c' : color}`,
+                      background: sel ? 'rgba(201,168,76,.18)' : 'rgba(255,255,255,.03)',
+                      display: 'flex', alignItems: 'center',
+                      fontFamily: '"Cinzel", Georgia, serif', fontSize: 13,
+                      color: sel ? '#e2c97e' : '#e8d5b0',
+                    }}
+                    onClick={() => onSelectOne(p.id)}
+                  >
+                    {p.name}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+          <div className="flex flex-col gap-2">
+            <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#6a5acd', textTransform: 'uppercase' }}>Choose One</p>
+            <div className="flex flex-wrap gap-[5px]">
+              {optionList.map(o => {
+                const sel = selectedRole === o.id
+                return (
+                  <button
+                    key={o.id}
+                    className="touch-manipulation"
+                    style={{
+                      height: 34, padding: '0 12px', borderRadius: 8,
+                      borderLeft: `3px solid ${sel ? '#c9a84c' : '#6a5acd'}`,
+                      background: sel ? 'rgba(201,168,76,.18)' : 'rgba(106,90,205,.08)',
+                      display: 'flex', alignItems: 'center',
+                      fontFamily: '"Cinzel", Georgia, serif', fontSize: 12,
+                      color: sel ? '#e2c97e' : '#c8b8f0',
+                    }}
+                    onClick={() => onSelectRole(o.id)}
+                  >
+                    {o.label}
                   </button>
                 )
               })}

@@ -1,11 +1,11 @@
 import { useState, useEffect, useRef } from 'react'
 import type { useGame } from '../hooks/useGame'
-import { addNomination, castVote, resolveVote, endDay, slayerShoot, resolveMoonchildRevenge, proceedToNight } from '../utils/gameLogic'
+import { addNomination, castVote, resolveVote, endDay, slayerShoot, resolveMoonchildRevenge, proceedToNight, installNeuromodTier, recyclerStrip } from '../utils/gameLogic'
 import { votesNeeded } from '../data/setup'
 import { GameState, Nomination } from '../types/game'
 import type { Player } from '../types/game'
 import { PLAYER_COLORS, SignalTopBar, HudBar } from '../components/shared'
-import { PREY } from '../components/preyShared'
+import { PREY, PREY_FONT_DISPLAY } from '../components/preyShared'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -130,7 +130,7 @@ interface NominationViewProps {
 
 export function DayScreen({ game }: { game: GameHook }) {
   const { gameState, myPlayer, myPlayerId, amHost, updateGame, leaveGame, closeRoom } = game
-  const [view, setView]               = useState<'main' | 'slayer'>('main')
+  const [view, setView]               = useState<'main' | 'slayer' | 'recycler'>('main')
   const [selectedTarget, setSelected] = useState<string | null>(null)
   const [busy, setBusy]               = useState(false)
   const [timeLeft, setTimeLeft]       = useState<number | null>(null)
@@ -225,6 +225,22 @@ export function DayScreen({ game }: { game: GameHook }) {
     setView('main'); setSelected(null); setBusy(false)
   }
 
+  async function handleInstall() {
+    if (!gameState || !canInstall) return
+    setBusy(true)
+    const updates = installNeuromodTier(gameState, myPlayerId)
+    await updateGame(updates as Partial<GameState>)
+    setBusy(false)
+  }
+
+  async function handleRecyclerStrip() {
+    if (!selectedTarget || !gameState) return
+    setBusy(true)
+    const updates = recyclerStrip(gameState, myPlayerId, selectedTarget)
+    await updateGame(updates as Partial<GameState>)
+    setView('main'); setSelected(null); setBusy(false)
+  }
+
   async function handleProceedToNight() {
     if (!gameState || busy) return
     setBusy(true)
@@ -243,6 +259,11 @@ export function DayScreen({ game }: { game: GameHook }) {
   const alreadyNominated = Object.values(gameState.nominations).some(n => n.nominatorId === myPlayerId)
   const canNominate  = myPlayer.alive && !alreadyNominated && !activeNomination && !moonchildPending
   const canSlayer    = myPlayer.role === 'slayer' && myPlayer.alive && !gameState.slayerUsed
+  const isPrey       = gameState.script === 'prey'
+  const isLockedOut  = (gameState.custodianLockedIds ?? []).includes(myPlayerId)
+  const installCost  = (gameState.custodianDiscountIds ?? []).includes(myPlayerId) ? 0 : 1
+  const canInstall   = isPrey && myPlayer.alive && (myPlayer.installedTier ?? 0) < 3 && !isLockedOut && (myPlayer.neuromodCurrency ?? 0) >= installCost
+  const canRecycler  = isPrey && myPlayer.role === 'recycler' && myPlayer.alive && !gameState.recyclerUsed
   const myVotedYes   = activeNomination ? activeNomination.votes.includes(myPlayerId) : false
 
   const completedNoms = Object.values(gameState.nominations).filter(n => n.complete)
@@ -463,6 +484,57 @@ export function DayScreen({ game }: { game: GameHook }) {
           <button className="btn-danger w-full py-3 rounded-[14px]" onClick={() => setView('slayer')}>
             🏹 Slayer Shot
           </button>
+        )}
+
+        {/* Recycler view (Prey) */}
+        {view === 'recycler' && (
+          <div className="rounded-[16px] p-4 flex flex-col gap-3"
+               style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.07)' }}>
+            <p style={{ fontFamily: PREY_FONT_DISPLAY, fontSize: 14, color: '#e8d5b0' }}>♻ Recycler — Choose your target:</p>
+            <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>Strips all of their installed tiers, no refund. Once per game.</p>
+            <div className="flex flex-col gap-2">
+              {alivePlayers.map(p => (
+                <button
+                  key={p.id}
+                  className="py-3 px-4 rounded-[14px] border text-left touch-manipulation transition-all"
+                  style={{
+                    background: selectedTarget === p.id ? 'rgba(201,162,39,.2)' : 'rgba(12,11,16,.9)',
+                    border: `1px solid ${selectedTarget === p.id ? 'rgba(201,162,39,.6)' : 'rgba(136,120,168,.2)'}`,
+                    fontFamily: '"Cinzel", Georgia, serif', fontSize: 14,
+                    color: selectedTarget === p.id ? PREY.brass : '#e8d5b0',
+                  }}
+                  onClick={() => setSelected(p.id === selectedTarget ? null : p.id)}
+                >
+                  {p.name} (tier {p.installedTier ?? 0})
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <button className="btn-secondary flex-1" onClick={() => { setView('main'); setSelected(null) }}>Cancel</button>
+              <button className="btn-danger flex-1" disabled={!selectedTarget || busy} onClick={handleRecyclerStrip}>♻ Strip!</button>
+            </div>
+          </div>
+        )}
+
+        {/* Recycler / Install buttons (Prey) */}
+        {isPrey && view === 'main' && (
+          <div className="flex flex-col gap-2">
+            {canInstall && (
+              <button
+                onClick={handleInstall}
+                disabled={busy}
+                className="w-full touch-manipulation active:scale-[.97] transition-transform"
+                style={{ height: 48, borderRadius: 14, background: `linear-gradient(145deg, ${PREY.brassLight}, ${PREY.brassDeep})`, color: PREY.ink, fontFamily: PREY_FONT_DISPLAY, fontSize: 15, letterSpacing: 1 }}
+              >
+                ⬆ Install Neuromod (tier {myPlayer.installedTier ?? 0} → {(myPlayer.installedTier ?? 0) + 1}, costs {installCost})
+              </button>
+            )}
+            {canRecycler && (
+              <button className="btn-danger w-full py-3 rounded-[14px]" onClick={() => setView('recycler')}>
+                ♻ Recycler Strip
+              </button>
+            )}
+          </div>
         )}
 
       </div>

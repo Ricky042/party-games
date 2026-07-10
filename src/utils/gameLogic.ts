@@ -40,7 +40,7 @@ export function initializeGame(
   script: BotcScript = 'troubleBrewing',
 ): GameState {
   const playerIds = players.map(p => p.id)
-  const { roles, displayRoles, demonBluffs, fortuneTellerRedHerringIndex, seatOrder } = assignRoles(playerIds, script)
+  const { roles, displayRoles, demonBluffs, fortuneTellerRedHerringIndex, cryptographerMarkedIndex, seatOrder } = assignRoles(playerIds, script)
 
   const playerMap: Record<string, Player> = {}
   seatOrder.forEach((id, seatIndex) => {
@@ -60,6 +60,8 @@ export function initializeGame(
       roleRevealed: false,
       hasActedThisNight: false,
       butlerMasterId: null,
+      neuromodCurrency: 1,
+      installedTier: 0,
     }
   })
 
@@ -130,6 +132,26 @@ export function initializeGame(
     cannibalOnceUsed: false,
     survivedExecutionId: null,
     survivedExecutionPending: false,
+    // Prey state
+    overseerBlockedId: null,
+    nullwaveLinkIds: null,
+    custodianLockedIds: [],
+    custodianDiscountIds: [],
+    distillerDrunkId: null,
+    phantomPoisonedId: null,
+    bulwarkProtectedId: null,
+    bulwarkUsed: false,
+    volunteerSubstituteActive: false,
+    volunteerUsed: false,
+    recyclerUsed: false,
+    cryptographerMarkedId: cryptographerMarkedIndex !== null ? seatOrder[cryptographerMarkedIndex] : null,
+    cryptographerUsed: false,
+    recodedUsed: false,
+    mimicDisguiseRoleId: null,
+    transfusionSwapPending: false,
+    neuromodHeirPromptId: null,
+    neuromodHeirChoiceId: null,
+    nightmareTieCandidateIds: [],
   }
 }
 
@@ -184,6 +206,20 @@ export function buildNightActors(gs: GameState, isFirstNight: boolean): string[]
     // Professor only acts if once-per-game not yet used, and there are dead players to resurrect
     if (effectiveRole === 'professor' && (gs.professorUsed ?? false)) continue
     if (effectiveRole === 'professor' && !Object.values(gs.players).some(p => !p.alive)) continue
+
+    // Prey once-per-game discretionary abilities
+    if (effectiveRole === 'volunteer' && (gs.volunteerUsed ?? false)) continue
+    if (effectiveRole === 'bulwark' && (gs.bulwarkUsed ?? false)) continue
+    if (effectiveRole === 'cryptographer' && (gs.cryptographerUsed ?? false)) continue
+    if (effectiveRole === 'recoded' && (gs.recodedUsed ?? false)) continue
+    if (effectiveRole === 'recoded' && !Object.values(gs.players).some(p => !p.alive)) continue
+    // Recycler is a day-phase ability (Slayer-style), never a night actor
+    if (effectiveRole === 'recycler') continue
+    // Phantom only acts if at least one living player (besides herself) is still at tier 0
+    if (effectiveRole === 'phantom' && !Object.values(gs.players).some(p => p.alive && p.id !== player.id && (p.installedTier ?? 0) === 0)) continue
+    // The Nightmare only gets an active prompt on the rare night the highest effective tier is
+    // tied — otherwise its kill is fully automatic (see resolveAllNightChoices).
+    if (effectiveRole === 'nightmare' && (gs.nightmareTieCandidateIds ?? []).length === 0) continue
     actors.push(player.id)
   }
   return actors
@@ -203,11 +239,21 @@ export function getPlayersForChoice(gs: GameState, myPlayerId: string): Player[]
     (myPlayer.role === 'cannibal' && gs.cannibalRoleId === 'innkeeper')
   const isGodfather = myPlayer.role === 'godfather'
   const isAssassin = myPlayer.role === 'assassin'
-  const isAttacker = isImp || isGodfather || isAssassin
+  const isNightmareTieBreak = myPlayer.role === 'nightmare' && (gs.nightmareTieCandidateIds ?? []).length > 0
+  const isAttacker = isImp || isGodfather || isAssassin || isNightmareTieBreak
   const allPlayersForChoice = Object.values(gs.players).filter(p => (p.alive || isAttacker) && (isImp || isGambler || isFortuneTeller || isInnkeeper || p.id !== myPlayerId))
   const isProfessor = myPlayer.role === 'professor' || myPlayer.displayRole === 'professor' ||
     (myPlayer.role === 'cannibal' && gs.cannibalRoleId === 'professor')
-  const pool = isProfessor ? Object.values(gs.players).filter(p => !p.alive) : allPlayersForChoice
+  const isRecoded = myPlayer.role === 'recoded'
+  const isPhantom = myPlayer.role === 'phantom'
+  const isVolunteer = myPlayer.role === 'volunteer'
+
+  let pool = allPlayersForChoice
+  if (isProfessor || isRecoded) pool = Object.values(gs.players).filter(p => !p.alive)
+  else if (isPhantom) pool = Object.values(gs.players).filter(p => p.alive && p.id !== myPlayerId && (p.installedTier ?? 0) === 0)
+  else if (isVolunteer) pool = Object.values(gs.players).filter(p => p.id === myPlayerId)
+  else if (isNightmareTieBreak) pool = Object.values(gs.players).filter(p => (gs.nightmareTieCandidateIds ?? []).includes(p.id))
+
   // Exorcist can't pick the same player two nights in a row
   const isExorcist = myPlayer.role === 'exorcist' ||
     (myPlayer.role === 'cannibal' && gs.cannibalRoleId === 'exorcist')
@@ -228,6 +274,8 @@ export function isOptionalNightAction(gs: GameState, myPlayer: Player): boolean 
   if (effectiveRoleId === 'courtier' || effectiveRoleId === 'professor' || effectiveRoleId === 'assassin') return true
   if (myPlayer.role === 'po' && !(gs.poSkippedLastNight ?? false)) return true
   if (myPlayer.role === 'lunatic' && myPlayer.displayRole === 'po' && !(gs.lunaticPoSkippedLastNight ?? false)) return true
+  // Prey once-per-game discretionary abilities — the player decides IF and WHEN to ever use them
+  if (effectiveRoleId === 'volunteer' || effectiveRoleId === 'bulwark' || effectiveRoleId === 'cryptographer' || effectiveRoleId === 'recoded') return true
   return false
 }
 
@@ -276,6 +324,12 @@ function buildRandomChoice(
       if (!t1 || roles.length === 0) return null
       return { t1, t2: roles[Math.floor(Math.random() * roles.length)].id }
     }
+    case 'chooseTargetAndOption': {
+      const options = info.options ?? []
+      const t1 = pickRandom([])
+      if (!t1 || options.length === 0) return null
+      return { t1, t2: options[Math.floor(Math.random() * options.length)].id }
+    }
     default:
       return null
   }
@@ -300,6 +354,106 @@ function fillMissingChoices(gs: GameState): Record<string, { t1: string | null; 
   return choices
 }
 
+// ── PREY — NEUROMOD ECONOMY ───────────────────────────────────────────────────
+// Flat 1-neuromod-per-tier install cost (confirmed with the user — easy to rebalance later, but
+// that would also mean rebalancing minting/player-count). Tally is computed, never stored, to
+// avoid any desync risk: sum of every player's installed tier, living or dead.
+
+const NEUROMOD_INSTALL_COST = 1
+
+export function getNeuromodTally(gs: GameState): number {
+  return Object.values(gs.players).reduce((sum, p) => sum + (p.installedTier ?? 0), 0)
+}
+
+// Strength band scales with the tally relative to starting supply (1 neuromod per player) —
+// fractional thresholds, not fixed counts, so they auto-scale with player count.
+export function getNightmareBand(gs: GameState): 0 | 1 | 2 | 3 {
+  const tally = getNeuromodTally(gs)
+  const supply = (gs.seatOrder ?? Object.keys(gs.players)).length
+  if (supply <= 0) return 0
+  if (tally >= supply) return 3
+  if (tally >= (supply * 2) / 3) return 2
+  if (tally >= supply / 3) return 1
+  return 0
+}
+
+// Operator's passive: her own installed tier never counts as more than 1 for the Nightmare's
+// targeting math, no matter how high she's actually upgraded.
+function effectiveTierForTargeting(player: Player): number {
+  const tier = player.installedTier ?? 0
+  return player.role === 'operator' ? Math.min(tier, 1) : tier
+}
+
+// Returns the living players tied for the highest effective tier — length > 1 means the
+// Nightmare's kill needs a tie-break choice; length <= 1 means it's fully automatic.
+function getNightmareTieCandidates(gs: GameState): string[] {
+  const living = Object.values(gs.players).filter(p => p.alive)
+  if (living.length === 0) return []
+  const maxTier = Math.max(0, ...living.map(effectiveTierForTargeting))
+  const tied = living.filter(p => effectiveTierForTargeting(p) === maxTier)
+  return tied.length > 1 ? tied.map(p => p.id) : []
+}
+
+export function installNeuromodTier(gs: GameState, playerId: string): Partial<GameState> {
+  const player = gs.players[playerId]
+  if (!player || !player.alive) return {}
+  if ((gs.custodianLockedIds ?? []).includes(playerId)) return {}
+  const tier = player.installedTier ?? 0
+  if (tier >= 3) return {}
+  const discounted = (gs.custodianDiscountIds ?? []).includes(playerId)
+  const cost = discounted ? Math.max(0, NEUROMOD_INSTALL_COST - 1) : NEUROMOD_INSTALL_COST
+  if ((player.neuromodCurrency ?? 0) < cost) return {}
+
+  const players = { ...gs.players }
+  players[playerId] = {
+    ...player,
+    neuromodCurrency: player.neuromodCurrency - cost,
+    installedTier: (tier + 1) as 0 | 1 | 2 | 3,
+  }
+  const updates: Partial<GameState> = { players }
+  if (discounted) {
+    updates.custodianDiscountIds = (gs.custodianDiscountIds ?? []).filter(id => id !== playerId)
+  }
+  return updates
+}
+
+// Recycler: once per game, strip ALL of a player's installed tiers down to 0. No refund — the
+// tally drops by the full amount removed (buffed from an earlier single-tier/refunded version).
+export function recyclerStrip(gs: GameState, recyclerId: string, targetId: string): Partial<GameState> {
+  if (gs.recyclerUsed) return {}
+  const target = gs.players[targetId]
+  if (!target) return {}
+  void recyclerId
+  const players = { ...gs.players }
+  players[targetId] = { ...target, installedTier: 0 }
+  return { players, recyclerUsed: true }
+}
+
+// Death-transfer: called once the dying player chooses an heir for their unspent neuromods
+// (Ravenkeeper-style dawn-window prompt), or the host auto-picks a random living player if they
+// don't respond in time.
+export function resolveNeuromodHeir(gs: GameState, dyingId: string, heirId: string): Partial<GameState> {
+  const dying = gs.players[dyingId]
+  if (!dying || (dying.neuromodCurrency ?? 0) <= 0) return { neuromodHeirPromptId: null, neuromodHeirChoiceId: null }
+  const heir = gs.players[heirId]
+  if (!heir || !heir.alive) return { neuromodHeirPromptId: null, neuromodHeirChoiceId: null }
+  const players = { ...gs.players }
+  players[dyingId] = { ...dying, neuromodCurrency: 0 }
+  players[heirId] = { ...heir, neuromodCurrency: (heir.neuromodCurrency ?? 0) + dying.neuromodCurrency }
+  return { players, neuromodHeirPromptId: null, neuromodHeirChoiceId: heirId }
+}
+
+// Auto-fallback: picks a random living player (other than the deceased) to inherit unspent
+// currency, used when a death-transfer prompt's dawn window closes with no response.
+export function autoResolveNeuromodHeir(gs: GameState, dyingId: string): Partial<GameState> {
+  const dying = gs.players[dyingId]
+  if (!dying || (dying.neuromodCurrency ?? 0) <= 0) return { neuromodHeirPromptId: null }
+  const candidates = Object.values(gs.players).filter(p => p.alive && p.id !== dyingId)
+  if (candidates.length === 0) return { neuromodHeirPromptId: null }
+  const heir = shuffle(candidates)[0]
+  return resolveNeuromodHeir(gs, dyingId, heir.id)
+}
+
 // ── NIGHT RESOLUTION ──────────────────────────────────────────────────────────
 
 export function startNight(gs: GameState): Partial<GameState> {
@@ -320,7 +474,10 @@ export function startNight(gs: GameState): Partial<GameState> {
       }
     }
   }
-  const gsForInfo = { ...gs, grandmotherGrandchildId } as GameState
+  // Prey: precompute which players (if any) are tied for highest effective tier — this decides
+  // whether the Nightmare gets an active tie-break prompt tonight, or acts fully automatically.
+  const nightmareTieCandidateIds = gs.script === 'prey' ? getNightmareTieCandidates(gs) : []
+  const gsForInfo = { ...gs, grandmotherGrandchildId, nightmareTieCandidateIds } as GameState
 
   // Preserve the night log — entries are appended during resolveAllNightChoices
   const nightLog: Record<string, NightLogEntry[]> = {}
@@ -377,6 +534,8 @@ export function startNight(gs: GameState): Partial<GameState> {
     dawnTimerEndsAt: null,
     survivedExecutionId: null,
     survivedExecutionPending: false,
+    nullwaveLinkIds: null,
+    nightmareTieCandidateIds,
   }
 }
 
@@ -520,6 +679,23 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
   let newCannibalOnceUsed = gs.cannibalOnceUsed ?? false
   const demonKillIds: string[] = []
 
+  // Prey state trackers
+  let newOverseerBlockedId: string | null = null
+  let newNullwaveLinkIds: [string, string] | null = null
+  let newCustodianLockedIds: string[] = []
+  let newCustodianDiscountIds: string[] = [...(gs.custodianDiscountIds ?? [])]
+  let newDistillerDrunkId: string | null = null
+  let newPhantomPoisonedId: string | null = null
+  let newBulwarkProtectedId: string | null = gs.bulwarkProtectedId ?? null
+  let newBulwarkUsed = gs.bulwarkUsed ?? false
+  let newVolunteerSubstituteActive = false
+  let newVolunteerUsed = gs.volunteerUsed ?? false
+  let newCryptographerUsed = gs.cryptographerUsed ?? false
+  let newRecodedUsed = gs.recodedUsed ?? false
+  let newMimicDisguiseRoleId: RoleId | null = gs.mimicDisguiseRoleId ?? null
+  let newTransfusionSwapPending = false
+  let newNeuromodHeirPromptId: string | null = null
+
   // 1. Clear poison from previous night
   for (const id of Object.keys(players)) players[id] = { ...players[id], poisoned: false }
 
@@ -564,7 +740,190 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
   const isEffDrunk = (p: Player): boolean =>
     isDrunk(p, { ...gs, goonDrunkedId: newGoonDrunkedId, sailorDrunkId: newSailorDrunkId,
                  innkeeperDrunkId: newInnkeeperDrunkId, courtierDrunkRole: newCourtierDrunkRole,
-                 cannibalPoisoned: newCannibalPoisoned } as GameState)
+                 cannibalPoisoned: newCannibalPoisoned,
+                 distillerDrunkId: newDistillerDrunkId, phantomPoisonedId: newPhantomPoisonedId } as GameState)
+
+  // ── 2c. PREY — all 21 base role mechanics ────────────────────────────────────
+  // Everything here is additive and script-gated; TB/BMR resolution above/below is untouched.
+  if (gs.script === 'prey') {
+    // Telepath: hijacks another player's night choice before anything else reads it. Scoped to
+    // chooseTarget-shaped abilities only for this pass (single-target override).
+    const telepath = Object.values(gs.players).find(p => p.alive && p.role === 'telepath')
+    if (telepath && choices[telepath.id]?.t1 && choices[telepath.id]?.t2) {
+      const controlledId = choices[telepath.id].t1!
+      const forcedTargetId = choices[telepath.id].t2!
+      if (choices[controlledId]) {
+        choices[controlledId] = { ...choices[controlledId], t1: forcedTargetId }
+      }
+    }
+
+    // Weaver: force-installs a neuromod into an unwilling target (raises the tally).
+    const weaver = Object.values(gs.players).find(p => p.alive && p.role === 'weaver')
+    if (weaver && choices[weaver.id]?.t1) {
+      const tid = choices[weaver.id].t1!
+      const target = players[tid]
+      if (target) {
+        const tier = target.installedTier ?? 0
+        if (tier < 3) players[tid] = { ...target, installedTier: (tier + 1) as 0 | 1 | 2 | 3 }
+      }
+    }
+
+    // Technician: mint a free neuromod, or audit a target's exact tier (dawn feedback below).
+    const technician = Object.values(gs.players).find(p => p.alive && p.role === 'technician')
+    if (technician && choices[technician.id]?.t1 && choices[technician.id]?.t2) {
+      const tid = choices[technician.id].t1!
+      const option = choices[technician.id].t2!
+      if (option === 'mint' && players[tid]) {
+        players[tid] = { ...players[tid], neuromodCurrency: (players[tid].neuromodCurrency ?? 0) + 1 }
+      }
+      // 'audit' feedback is built in the dawn activeResult pass below (needs the final tier).
+    }
+
+    // Distiller: chosen player becomes drunk until dusk.
+    const distiller = Object.values(gs.players).find(p => p.alive && p.role === 'distiller')
+    if (distiller && choices[distiller.id]?.t1) {
+      newDistillerDrunkId = choices[distiller.id].t1!
+    }
+
+    // Phantom: poisons a player still at tier 0 for the night.
+    const phantom = Object.values(gs.players).find(p => p.alive && p.role === 'phantom')
+    if (phantom && choices[phantom.id]?.t1) {
+      newPhantomPoisonedId = choices[phantom.id].t1!
+    }
+
+    // Overseer: chosen player can't be nominated tomorrow.
+    const overseer = Object.values(gs.players).find(p => p.alive && p.role === 'overseer')
+    if (overseer && choices[overseer.id]?.t1) {
+      newOverseerBlockedId = choices[overseer.id].t1!
+    }
+
+    // Nullwave: any ability targeting one of these two tonight hits the other instead.
+    const nullwave = Object.values(gs.players).find(p => p.alive && p.role === 'nullwave')
+    if (nullwave && choices[nullwave.id]?.t1 && choices[nullwave.id]?.t2) {
+      const [a, b] = [choices[nullwave.id].t1!, choices[nullwave.id].t2!]
+      newNullwaveLinkIds = [a, b]
+      const swap = (id: string) => (id === a ? b : id === b ? a : id)
+      for (const [actorId, c] of Object.entries(choices)) {
+        if (actorId === nullwave.id) continue
+        choices[actorId] = { ...c, t1: c.t1 ? swap(c.t1) : c.t1, t2: c.t2 ? swap(c.t2) : c.t2, t3: c.t3 ? swap(c.t3) : c.t3 }
+      }
+    }
+
+    // Custodian: locks a player's install for tomorrow, or applies their saved discount.
+    const custodian = Object.values(gs.players).find(p => p.alive && p.role === 'custodian')
+    if (custodian && choices[custodian.id]?.t1) {
+      const tid = choices[custodian.id].t1!
+      newCustodianLockedIds = [tid]
+      if (!newCustodianDiscountIds.includes(tid)) newCustodianDiscountIds = [...newCustodianDiscountIds, tid]
+    }
+
+    // Mimic: disguises as a chosen living Townsfolk role for detection purposes.
+    const mimic = Object.values(gs.players).find(p => p.alive && p.role === 'mimic')
+    if (mimic && choices[mimic.id]?.t1) {
+      newMimicDisguiseRoleId = choices[mimic.id].t1 as RoleId
+    }
+
+    // Volunteer: once per game, offers herself as tonight's Nightmare target.
+    const volunteer = Object.values(gs.players).find(p => p.alive && p.role === 'volunteer')
+    if (volunteer && !gs.volunteerUsed && choices[volunteer.id]?.t1 === volunteer.id) {
+      newVolunteerSubstituteActive = true
+      newVolunteerUsed = true
+    }
+
+    // Bulwark: once per game, marks a standing protection that survives until it triggers.
+    const bulwark = Object.values(gs.players).find(p => p.alive && p.role === 'bulwark')
+    if (bulwark && !gs.bulwarkUsed && choices[bulwark.id]?.t1) {
+      newBulwarkProtectedId = choices[bulwark.id].t1!
+      newBulwarkUsed = true
+    }
+
+    // Cryptographer: once per game, guesses who was secretly marked at game start.
+    const cryptographer = Object.values(gs.players).find(p => p.alive && p.role === 'cryptographer')
+    if (cryptographer && !gs.cryptographerUsed && choices[cryptographer.id]?.t1) {
+      newCryptographerUsed = true
+      const guess = choices[cryptographer.id].t1!
+      if (guess === gs.cryptographerMarkedId) {
+        const nm = Object.values(gs.players).find(p => p.role === 'nightmare' || p.id === gs.impOwnerId)
+        nightInfoMap[cryptographer.id] = { kind: 'activeResult', headline: 'Correct!', detail: `The Nightmare is ${nm?.name ?? '?'}.` }
+      } else {
+        const fakeTarget = shuffle(Object.values(gs.players).filter(p => p.id !== cryptographer.id))[0]
+        nightInfoMap[cryptographer.id] = { kind: 'activeResult', headline: 'Wrong.', detail: `You're told (falsely) that the Nightmare is ${fakeTarget?.name ?? '?'}.` }
+      }
+    }
+
+    // Recoded: once per game, becomes a dead player's role and alignment, fresh at tier 0.
+    const recoded = Object.values(gs.players).find(p => p.alive && p.role === 'recoded')
+    if (recoded && !gs.recodedUsed && choices[recoded.id]?.t1) {
+      const tid = choices[recoded.id].t1!
+      const deadTarget = gs.players[tid]
+      if (deadTarget && !deadTarget.alive) {
+        newRecodedUsed = true
+        players[recoded.id] = { ...players[recoded.id], role: deadTarget.role, displayRole: deadTarget.role, installedTier: 0 }
+        if (ROLES[deadTarget.role]?.type === 'demon') impOwnerId = recoded.id
+        nightInfoMap[recoded.id] = { kind: 'activeResult', headline: `You are now the ${ROLES[deadTarget.role]?.name ?? '?'}.` }
+      }
+    }
+
+    // Psychologist: same/different alignment for 2 chosen players.
+    const psychologist = Object.values(gs.players).find(p => p.alive && p.role === 'psychologist')
+    if (psychologist && choices[psychologist.id]?.t1 && choices[psychologist.id]?.t2) {
+      const t1 = gs.players[choices[psychologist.id].t1!]
+      const t2 = gs.players[choices[psychologist.id].t2!]
+      const same = t1 && t2 && ROLES[t1.role]?.alignment === ROLES[t2.role]?.alignment
+      nightInfoMap[psychologist.id] = { kind: 'yesno', question: 'Do they share the same alignment?', answer: !!same }
+    }
+
+    // Surveyor: evil-player count in the shorter seating arc to a chosen player.
+    const surveyor = Object.values(gs.players).find(p => p.alive && p.role === 'surveyor')
+    if (surveyor && choices[surveyor.id]?.t1) {
+      const order = gs.seatOrder ?? Object.keys(gs.players)
+      const iIdx = order.indexOf(surveyor.id)
+      const tIdx = order.indexOf(choices[surveyor.id].t1!)
+      if (iIdx !== -1 && tIdx !== -1) {
+        const n = order.length
+        const forward = (tIdx - iIdx + n) % n
+        const backward = (iIdx - tIdx + n) % n
+        const shortArcIds = forward <= backward
+          ? Array.from({ length: forward - 1 }, (_, k) => order[(iIdx + 1 + k) % n])
+          : Array.from({ length: backward - 1 }, (_, k) => order[(tIdx + 1 + k) % n])
+        const evilCount = shortArcIds.filter(id => ROLES[gs.players[id]?.role]?.alignment === 'evil').length
+        nightInfoMap[surveyor.id] = { kind: 'count', label: 'evil players between you', count: evilCount }
+      }
+    }
+
+    // Cartographer: passive — direction/distance to the current highest-tier living player.
+    const cartographer = Object.values(gs.players).find(p => p.alive && p.role === 'cartographer')
+    if (cartographer) {
+      const order = gs.seatOrder ?? Object.keys(gs.players)
+      const living = Object.values(gs.players).filter(p => p.alive && p.id !== cartographer.id)
+      const maxTier = Math.max(0, ...living.map(effectiveTierForTargeting))
+      const topPlayers = living.filter(p => effectiveTierForTargeting(p) === maxTier)
+      const target = topPlayers.length > 0 ? shuffle(topPlayers)[0] : null
+      if (target) {
+        const n = order.length
+        const iIdx = order.indexOf(cartographer.id)
+        const tIdx = order.indexOf(target.id)
+        const forward = (tIdx - iIdx + n) % n
+        const backward = (iIdx - tIdx + n) % n
+        const dist = Math.min(forward, backward)
+        const dir = forward <= backward ? 'clockwise' : 'counter-clockwise'
+        nightInfoMap[cartographer.id] = { kind: 'count', label: `seats away, ${dir}`, count: dist }
+      }
+    }
+
+    // Transfusion: if she died by execution today, the Nightmare's death-swap triggers — simplified
+    // to an automatic random swap rather than an interactive Nightmare choice (see design doc).
+    if (gs.executedTodayId && gs.players[gs.executedTodayId]?.role === 'transfusion') {
+      const livingOthers = Object.values(players).filter(p => p.alive)
+      if (livingOthers.length >= 2) {
+        const [a, b] = shuffle(livingOthers).slice(0, 2)
+        const aRole = players[a.id].role, aDisplay = players[a.id].displayRole
+        players[a.id] = { ...players[a.id], role: players[b.id].role, displayRole: players[b.id].displayRole }
+        players[b.id] = { ...players[b.id], role: aRole, displayRole: aDisplay }
+      }
+      newTransfusionSwapPending = false
+    }
+  }
 
   // 2b. BMR roles that act on BOTH first night and other nights
   if (gs.script === 'badMoonRising') {
@@ -816,14 +1175,99 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
           break
         }
       }
-    } else if (demonPlayer?.alive && gs.script === 'prey') {
-      // TEMPORARY placeholder: The Nightmare gets a simple free-choice kill, same shape as Imp
-      // minus the Scarlet-Woman/Ravenkeeper transfer logic (Prey has neither yet). Replace with
-      // the real "auto-targets whichever living player holds the highest installed tier" rule
-      // once the neuromod economy exists — see PREY_SCRIPT_DESIGN.md.
-      const choice = choices[demonPlayer.id]
-      if (choice?.t1) {
-        if (attemptKill(choice.t1)) demonKillIds.push(choice.t1)
+    } else if (demonPlayer?.alive && gs.script === 'prey' && !isEffDrunk(demonPlayer)) {
+      // Real rule: auto-targets whichever living player holds the highest EFFECTIVE installed
+      // tier (Operator's passive cap applied) — no free choice, except to break a genuine tie.
+      // Volunteer's substitution (if active) overrides the computed target entirely.
+      const band = getNightmareBand(gs)
+      const livingNow = () => Object.values(players).filter(p => p.alive)
+      const volunteer = Object.values(gs.players).find(p => p.role === 'volunteer')
+
+      let primaryTargetId: string | null = null
+      if (volunteer && newVolunteerSubstituteActive && players[volunteer.id]?.alive) {
+        primaryTargetId = volunteer.id
+      } else {
+        const living = livingNow()
+        const maxTier = Math.max(0, ...living.map(effectiveTierForTargeting))
+        const candidates = living.filter(p => effectiveTierForTargeting(p) === maxTier)
+        if (candidates.length === 1) {
+          primaryTargetId = candidates[0].id
+        } else if (candidates.length > 1) {
+          const choice = choices[demonPlayer.id]
+          const submitted = choice?.t1 && candidates.some(c => c.id === choice.t1) ? choice.t1 : null
+          primaryTargetId = submitted ?? shuffle(candidates)[0].id
+        }
+      }
+
+      if (primaryTargetId) {
+        const bypass = band >= 3
+        const wasBulwarkProtected = newBulwarkProtectedId === primaryTargetId
+        if (wasBulwarkProtected && !bypass) {
+          // Bulwark's standing protection: survive, but lose all tier progress instead.
+          players[primaryTargetId] = { ...players[primaryTargetId], installedTier: 0 }
+          newBulwarkProtectedId = null
+          nightInfoMap[primaryTargetId] = { kind: 'activeResult', headline: 'Bulwark saved you from the Nightmare!', detail: 'You lost all installed tier progress.' }
+        } else {
+          if (wasBulwarkProtected) newBulwarkProtectedId = null
+          if (attemptKill(primaryTargetId, bypass)) {
+            demonKillIds.push(primaryTargetId)
+            // Death-transfer: dying player with unspent currency gets a dawn-window heir prompt.
+            if ((players[primaryTargetId].neuromodCurrency ?? 0) > 0) newNeuromodHeirPromptId = primaryTargetId
+          }
+        }
+      }
+
+      // Band 2+: also kill the second-highest effective-tier living player (excluding the primary).
+      if (band >= 2) {
+        const remaining = livingNow().filter(p => p.id !== primaryTargetId)
+        if (remaining.length > 0) {
+          const maxTier2 = Math.max(0, ...remaining.map(effectiveTierForTargeting))
+          const secondCandidates = remaining.filter(p => effectiveTierForTargeting(p) === maxTier2)
+          const secondTargetId = shuffle(secondCandidates)[0]?.id
+          if (secondTargetId) {
+            const secondBulwark = newBulwarkProtectedId === secondTargetId
+            if (secondBulwark && band < 3) {
+              players[secondTargetId] = { ...players[secondTargetId], installedTier: 0 }
+              newBulwarkProtectedId = null
+              nightInfoMap[secondTargetId] = { kind: 'activeResult', headline: 'Bulwark saved you from the Nightmare!', detail: 'You lost all installed tier progress.' }
+            } else {
+              if (secondBulwark) newBulwarkProtectedId = null
+              if (attemptKill(secondTargetId, band >= 3)) {
+                demonKillIds.push(secondTargetId)
+                if ((players[secondTargetId].neuromodCurrency ?? 0) > 0) newNeuromodHeirPromptId = secondTargetId
+              }
+            }
+          }
+        }
+      }
+
+      // Dawn feedback for the Nightmare — set directly here since on most nights she never
+      // submits a choice at all (fully automatic), so the choices-driven activeResult switch
+      // below would never fire for her.
+      if (primaryTargetId) {
+        const killedNames = [primaryTargetId, ...(band >= 2 ? demonKillIds.filter(id => id !== primaryTargetId) : [])]
+          .filter(id => killedLastNightIds.includes(id))
+          .map(id => gs.players[id]?.name ?? '?')
+        // Firebase rejects explicit `undefined` values — omit `detail` entirely when band is 0
+        // rather than setting it to undefined.
+        nightInfoMap[demonPlayer.id] = killedNames.length > 0
+          ? (band >= 1
+              ? { kind: 'activeResult', headline: `You killed ${killedNames.join(' & ')}`, detail: `Tally band ${band} — strength is escalating.` }
+              : { kind: 'activeResult', headline: `You killed ${killedNames.join(' & ')}` })
+          : { kind: 'activeResult', headline: 'Your attack had no effect', detail: 'Something protected your target.' }
+      }
+
+      // Transfusion: if she died to the Nightmare tonight, trigger her death-swap immediately
+      // (simplified to an automatic random swap — see design doc).
+      const transfusionPlayer = Object.values(gs.players).find(p => p.role === 'transfusion')
+      if (transfusionPlayer && killedLastNightIds.includes(transfusionPlayer.id)) {
+        const livingOthers = Object.values(players).filter(p => p.alive)
+        if (livingOthers.length >= 2) {
+          const [a, b] = shuffle(livingOthers).slice(0, 2)
+          const aRole = players[a.id].role, aDisplay = players[a.id].displayRole
+          players[a.id] = { ...players[a.id], role: players[b.id].role, displayRole: players[b.id].displayRole }
+          players[b.id] = { ...players[b.id], role: aRole, displayRole: aDisplay }
+        }
       }
     } else if (demonPlayer?.alive && gs.script === 'troubleBrewing') {
       // Trouble Brewing: Imp kill (with Scarlet Woman / Ravenkeeper).
@@ -1142,6 +1586,21 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
     // 9. Spy (sees post-kill grimoire)
     const spy = Object.values(gs.players).find(p => p.alive && p.role === 'spy')
     if (spy) nightInfoMap[spy.id] = computeSpyInfo(gs2)
+
+    // 10. Uplink (Prey) — resolves LAST, after every other target has been finalized (including
+    // Telepath's override and Nullwave's redirect), so "who targeted them tonight" is accurate.
+    if (gs.script === 'prey') {
+      const uplink = Object.values(gs.players).find(p => p.alive && p.role === 'uplink')
+      if (uplink && choices[uplink.id]?.t1) {
+        const watched = choices[uplink.id].t1!
+        const targeters = Object.entries(choices)
+          .filter(([actorId, c]) => actorId !== uplink.id && (c.t1 === watched || c.t2 === watched || c.t3 === watched))
+          .map(([actorId]) => gs.players[actorId]?.name ?? '?')
+        nightInfoMap[uplink.id] = targeters.length > 0
+          ? { kind: 'count', label: `player(s) targeted ${gs.players[watched]?.name ?? '?'} tonight`, count: targeters.length, names: targeters }
+          : { kind: 'count', label: `player(s) targeted ${gs.players[watched]?.name ?? '?'} tonight`, count: 0 }
+      }
+    }
   }
 
   // 7. Build activeResult payloads for active roles that submitted choices.
@@ -1234,11 +1693,48 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
         break
       }
       case 'nightmare': {
-        nightInfoMap[pid] = killedLastNightIds.includes(choice.t1!)
-          ? { kind: 'activeResult', headline: `You killed ${t1Name}` }
-          : { kind: 'activeResult', headline: `Your attack on ${t1Name} had no effect` }
+        // Feedback already set directly in the Prey targeting block above (covers both the
+        // fully-automatic case and the rare tie-break case) — don't overwrite it here.
         break
       }
+      case 'technician': {
+        if (choice.t2 === 'audit') {
+          nightInfoMap[pid] = { kind: 'activeResult', headline: `${t1Name} is at tier ${players[choice.t1]?.installedTier ?? 0}` }
+        } else {
+          nightInfoMap[pid] = { kind: 'activeResult', headline: `You minted a neuromod for ${t1Name}` }
+        }
+        break
+      }
+      case 'overseer':
+        nightInfoMap[pid] = { kind: 'activeResult', headline: `${t1Name} cannot be nominated tomorrow` }
+        break
+      case 'nullwave':
+        if (t2Name) nightInfoMap[pid] = { kind: 'activeResult', headline: `Linked ${t1Name} & ${t2Name}`, detail: 'Any ability aimed at one hits the other tonight.' }
+        break
+      case 'custodian':
+        nightInfoMap[pid] = { kind: 'activeResult', headline: `${t1Name} is locked out of installing tomorrow`, detail: 'Their next install will cost 1 less.' }
+        break
+      case 'distiller':
+        nightInfoMap[pid] = { kind: 'activeResult', headline: `You chose ${t1Name}.` }
+        break
+      case 'weaver':
+        nightInfoMap[pid] = { kind: 'activeResult', headline: `You force-installed a neuromod into ${t1Name}` }
+        break
+      case 'phantom':
+        nightInfoMap[pid] = { kind: 'activeResult', headline: `You poisoned ${t1Name}` }
+        break
+      case 'mimic':
+        nightInfoMap[pid] = { kind: 'activeResult', headline: `You are disguised as the ${ROLES[choice.t1 as RoleId]?.name ?? '?'}` }
+        break
+      case 'telepath':
+        if (t2Name) nightInfoMap[pid] = { kind: 'activeResult', headline: `You forced ${t1Name} to target ${t2Name}` }
+        break
+      case 'volunteer':
+        nightInfoMap[pid] = { kind: 'activeResult', headline: 'You offered yourself to the Nightmare tonight.' }
+        break
+      case 'bulwark':
+        nightInfoMap[pid] = { kind: 'activeResult', headline: `${t1Name} is now protected`, detail: 'The next time they would die, they survive but lose all tier progress.' }
+        break
       case 'pukka': {
         nightInfoMap[pid] = { kind: 'activeResult', headline: `${t1Name} is poisoned`, detail: 'They will die next night.' }
         break
@@ -1383,6 +1879,21 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
     cannibalOnceUsed: newCannibalOnceUsed,
     survivedExecutionId: null,
     survivedExecutionPending: false,
+    overseerBlockedId: newOverseerBlockedId,
+    nullwaveLinkIds: newNullwaveLinkIds,
+    custodianLockedIds: newCustodianLockedIds,
+    custodianDiscountIds: newCustodianDiscountIds,
+    distillerDrunkId: newDistillerDrunkId,
+    phantomPoisonedId: newPhantomPoisonedId,
+    bulwarkProtectedId: newBulwarkProtectedId,
+    bulwarkUsed: newBulwarkUsed,
+    volunteerSubstituteActive: newVolunteerSubstituteActive,
+    volunteerUsed: newVolunteerUsed,
+    cryptographerUsed: newCryptographerUsed,
+    recodedUsed: newRecodedUsed,
+    mimicDisguiseRoleId: newMimicDisguiseRoleId,
+    transfusionSwapPending: newTransfusionSwapPending,
+    neuromodHeirPromptId: newNeuromodHeirPromptId,
   }
 }
 
@@ -1481,8 +1992,16 @@ function resolveImpKill(
 // ── DAWN: transition from night to day ───────────────────────────────────────
 
 export function endNight(gs: GameState): Partial<GameState> {
-  const win = checkWinConditions(gs)
+  // Prey: if the dying player never picked a neuromod heir before dawn closed, auto-fall-back
+  // to a random living player now, so it never gets stuck open into the day phase.
+  let heirUpdates: Partial<GameState> = {}
+  if (gs.script === 'prey' && gs.neuromodHeirPromptId) {
+    heirUpdates = autoResolveNeuromodHeir(gs, gs.neuromodHeirPromptId)
+  }
+  const gsForWin = { ...gs, ...heirUpdates } as GameState
+  const win = checkWinConditions(gsForWin)
   return {
+    ...heirUpdates,
     phase: win ? 'ended' : 'day',
     dayNumber: gs.dayNumber + 1,
     nominations: {},
@@ -1540,6 +2059,8 @@ export function addNomination(gs: GameState, nominatorId: string, nominatedId: s
   // Dead players can be nominated too — lets living players "waste" an execution on a corpse to
   // hide info, and lets Zombuul's fake-death be exposed by executing them a second time.
   if (!nominated) return null
+  // Overseer (Prey): blocked player cannot be nominated today
+  if (gs.script === 'prey' && gs.overseerBlockedId === nominatedId) return null
 
   // Check existing nominations — can only nominate once per day; each player can only be nominated once
   const existing = Object.values(gs.nominations)
@@ -1665,6 +2186,7 @@ export function endDay(gs: GameState): Partial<GameState> {
   let newPacifistMissedAttempts = gs.pacifistMissedAttempts ?? 0
   let newCannibalRoleId = gs.cannibalRoleId ?? null
   let newMinstrelDrunkActive = false
+  let executionHeirPromptId: string | null = null
 
   // Grace day: Mastermind already triggered last execution — check if a good player was executed.
   // If the Mastermind has since become drunk/poisoned (or died), their trap fizzles — fall through
@@ -1765,6 +2287,12 @@ export function endDay(gs: GameState): Partial<GameState> {
       players[blockNom.nominatedId] = { ...players[blockNom.nominatedId], alive: false }
       executedTodayId = blockNom.nominatedId
       executedTodayRole = executed.role
+
+      // Prey: death-transfer prompt if the executed player is holding unspent neuromods. Set
+      // here (before Fool/Pacifist might reverse the death) and only kept if they truly die.
+      if (gs.script === 'prey' && (executed.neuromodCurrency ?? 0) > 0) {
+        executionHeirPromptId = blockNom.nominatedId
+      }
 
       // Track role for Cannibal (even if player survives)
       const executedRole = executed.role
@@ -1894,7 +2422,8 @@ export function endDay(gs: GameState): Partial<GameState> {
   // or voided, so it must not suppress a good win here.
   const win = checkWinConditions({ ...gs, players, impOwnerId, zombuulFakeDead: newZombuulFakeDead, mastermindActive: false } as GameState)
   if (win) return { players, executedTodayId, executedTodayRole, scarletWomanActivatedId, impOwnerId, zombuulFakeDead: newZombuulFakeDead, mastermindActive: false, winner: win.winner, winReason: win.reason, phase: 'ended',
-                    foolUsed: newFoolUsed, pacifistUsed: newPacifistUsed, pacifistMissedAttempts: newPacifistMissedAttempts, cannibalRoleId: newCannibalRoleId, cannibalPoisoned: newCannibalPoisoned, cannibalOnceUsed: newCannibalOnceUsed }
+                    foolUsed: newFoolUsed, pacifistUsed: newPacifistUsed, pacifistMissedAttempts: newPacifistMissedAttempts, cannibalRoleId: newCannibalRoleId, cannibalPoisoned: newCannibalPoisoned, cannibalOnceUsed: newCannibalOnceUsed,
+                    neuromodHeirPromptId: executionHeirPromptId }
 
   // If someone survived execution, stay in day phase to announce it to all players
   if (survivedExecutionPending) {
@@ -1923,7 +2452,8 @@ export function endDay(gs: GameState): Partial<GameState> {
            ...nightUpdates, executedTodayId, executedTodayRole, nominations: {},
            cannibalRoleId: newCannibalRoleId, minstrelDrunkActive: newMinstrelDrunkActive,
            foolUsed: newFoolUsed, pacifistUsed: newPacifistUsed, pacifistMissedAttempts: newPacifistMissedAttempts, cannibalPoisoned: newCannibalPoisoned, cannibalOnceUsed: newCannibalOnceUsed,
-           survivedExecutionId: null, survivedExecutionPending: false }
+           survivedExecutionId: null, survivedExecutionPending: false,
+           neuromodHeirPromptId: executionHeirPromptId }
 }
 
 // Promotes Scarlet Woman to Imp if 5+ players were alive when the Demon died.
@@ -2040,6 +2570,7 @@ export function resetToLobby(gs: GameState): Partial<GameState> {
       role: 'washerwoman', displayRole: 'washerwoman',
       alive: true, ghostVoteUsed: false, poisoned: false, protected: false,
       roleRevealed: false, hasActedThisNight: false, butlerMasterId: null,
+      neuromodCurrency: 1, installedTier: 0,
     }
   }
   return {
@@ -2060,5 +2591,11 @@ export function resetToLobby(gs: GameState): Partial<GameState> {
     moonchildRevengePending: false, moonchildChosenTargetId: null, moonchildChosenTargetWasGood: null,
     survivedExecutionId: null, survivedExecutionPending: false,
     dayTimerEndsAt: null, dayTimerPausedMs: null,
+    overseerBlockedId: null, nullwaveLinkIds: null, custodianLockedIds: [], custodianDiscountIds: [],
+    distillerDrunkId: null, phantomPoisonedId: null, bulwarkProtectedId: null, bulwarkUsed: false,
+    volunteerSubstituteActive: false, volunteerUsed: false, recyclerUsed: false,
+    cryptographerMarkedId: null, cryptographerUsed: false, recodedUsed: false, mimicDisguiseRoleId: null,
+    transfusionSwapPending: false, neuromodHeirPromptId: null, neuromodHeirChoiceId: null,
+    nightmareTieCandidateIds: [],
   }
 }

@@ -16,6 +16,7 @@ export interface Assignment {
   displayRoles: RoleId[]    // what each player sees (Drunk sees fake Townsfolk)
   demonBluffs: RoleId[]
   fortuneTellerRedHerringIndex: number | null
+  cryptographerMarkedIndex: number | null  // Prey: who Cryptographer is secretly trying to guess
   seatOrder: string[]       // playerIds in shuffled seat order
 }
 
@@ -70,11 +71,20 @@ export function assignRoles(playerIds: string[], script: BotcScript = 'troubleBr
 
   void demonIndex
 
+  // Cryptographer (Prey): one other random living player is secretly marked at game start.
+  let cryptographerMarkedIndex: number | null = null
+  const cryptographerIdx = shuffledRoles.indexOf('cryptographer')
+  if (cryptographerIdx !== -1) {
+    const otherIndices = shuffledRoles.map((_, i) => i).filter(i => i !== cryptographerIdx)
+    if (otherIndices.length > 0) cryptographerMarkedIndex = shuffle(otherIndices)[0]
+  }
+
   return {
     roles: shuffledRoles,
     displayRoles,
     demonBluffs,
     fortuneTellerRedHerringIndex,
+    cryptographerMarkedIndex,
     seatOrder: playerIds,
   }
 }

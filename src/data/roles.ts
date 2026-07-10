@@ -253,58 +253,37 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
   },
 
   // ── PREY — TOWNSFOLK ───────────────────────────────────────────────────────
-  // Base (tier 0) abilities only — no tier 1/2/3 upgrade text exists yet, and none of these
-  // resolve any bespoke night logic yet (hasNightChoice: false across the board this phase,
-  // except Nightmare's temporary placeholder kill below). See PREY_SCRIPT_DESIGN.md for the
-  // full design record and the neuromod economy this roster is built around.
+  // Base (tier 0) abilities only — no tier 1/2/3 upgrade text exists yet. This is the locked v11
+  // roster from PREY_SCRIPT_DESIGN.md (Bulwark/Cartographer/Custodian/Distiller in, Escort/Cloak/
+  // Psychoscope/Analyst out). Real mechanics wired into gameLogic.ts/nightInfo.ts.
   technician: {
     id: 'technician', name: 'Technician', type: 'townsfolk', alignment: 'good',
     ability: 'Each night, choose a living player: either mint them a free neuromod, or secretly learn their exact current tier.',
-    firstNight: false, otherNights: false, hasNightChoice: false,
-  },
-  escort: {
-    id: 'escort', name: 'Escort', type: 'townsfolk', alignment: 'good',
-    ability: 'Each night, choose a living player (not yourself) to protect: if they would die tonight, you die in their place instead.',
-    firstNight: false, otherNights: false, hasNightChoice: false,
+    firstNight: true, otherNights: true, hasNightChoice: true,
   },
   psychologist: {
     id: 'psychologist', name: 'Psychologist', type: 'townsfolk', alignment: 'good',
     ability: 'Each night, choose 2 living players: learn whether they share the same alignment.',
-    firstNight: false, otherNights: false, hasNightChoice: false,
+    firstNight: true, otherNights: true, hasNightChoice: true,
   },
   overseer: {
     id: 'overseer', name: 'Overseer', type: 'townsfolk', alignment: 'good',
     ability: 'Each night, choose a player: they cannot be nominated tomorrow.',
-    firstNight: false, otherNights: false, hasNightChoice: false,
-  },
-  psychoscope: {
-    id: 'psychoscope', name: 'Psychoscope', type: 'townsfolk', alignment: 'good',
-    ability: 'Each night, choose a living player and name a role: learn Yes/No whether they are currently registering as that role.',
-    firstNight: false, otherNights: false, hasNightChoice: false,
-  },
-  cloak: {
-    id: 'cloak', name: 'Cloak', type: 'townsfolk', alignment: 'good',
-    ability: "Once per game, choose a living player: their installed tier counts as 0 for the Nightmare's targeting tonight only.",
-    firstNight: false, otherNights: false, hasNightChoice: false,
+    firstNight: true, otherNights: true, hasNightChoice: true,
   },
   volunteer: {
     id: 'volunteer', name: 'Volunteer', type: 'townsfolk', alignment: 'good',
     ability: "Once per game, choose to substitute yourself as the Nightmare's target instead of whoever it would naturally kill tonight.",
-    firstNight: false, otherNights: false, hasNightChoice: false,
+    firstNight: false, otherNights: true, hasNightChoice: true,
   },
   surveyor: {
     id: 'surveyor', name: 'Surveyor', type: 'townsfolk', alignment: 'good',
     ability: 'Each night, choose a living player: learn how many evil players are seated between the two of you (shorter arc).',
-    firstNight: false, otherNights: false, hasNightChoice: false,
-  },
-  analyst: {
-    id: 'analyst', name: 'Analyst', type: 'townsfolk', alignment: 'good',
-    ability: 'Each night, learn whether the number of living evil players is currently odd or even.',
-    firstNight: false, otherNights: false, hasNightChoice: false,
+    firstNight: true, otherNights: true, hasNightChoice: true,
   },
   recycler: {
     id: 'recycler', name: 'Recycler', type: 'townsfolk', alignment: 'good',
-    ability: "Once per game, publicly choose a player: strip one tier from them (they're refunded the neuromod, and the global tally drops).",
+    ability: "Once per game, publicly choose a player: strip all of their installed tiers down to 0. The neuromods spent are lost, not refunded — the global tally drops by the full amount removed.",
     firstNight: false, otherNights: false, hasNightChoice: false,
   },
   operator: {
@@ -315,12 +294,32 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
   nullwave: {
     id: 'nullwave', name: 'Nullwave', type: 'townsfolk', alignment: 'good',
     ability: 'Each night, choose 2 living players: for the rest of that night, any ability that would target one of them targets the other instead.',
-    firstNight: false, otherNights: false, hasNightChoice: false,
+    firstNight: true, otherNights: true, hasNightChoice: true,
   },
   uplink: {
     id: 'uplink', name: 'Uplink', type: 'townsfolk', alignment: 'good',
     ability: 'Each night, choose a living player: learn the identities of everyone who targeted them with a night ability tonight.',
+    firstNight: true, otherNights: true, hasNightChoice: true,
+  },
+  bulwark: {
+    id: 'bulwark', name: 'Bulwark', type: 'townsfolk', alignment: 'good',
+    ability: "Once per game, choose a player: the next time they'd die, they survive instead — but lose all installed tier progress, reset to 0.",
+    firstNight: true, otherNights: true, hasNightChoice: true,
+  },
+  cartographer: {
+    id: 'cartographer', name: 'Cartographer', type: 'townsfolk', alignment: 'good',
+    ability: 'Each night, learn how many seats away, and in which direction, the current highest-tier living player is from you — without learning who it is.',
     firstNight: false, otherNights: false, hasNightChoice: false,
+  },
+  custodian: {
+    id: 'custodian', name: 'Custodian', type: 'townsfolk', alignment: 'good',
+    ability: "Each night, choose a player: they can't install anything tomorrow, but their next install costs 1 less neuromod.",
+    firstNight: true, otherNights: true, hasNightChoice: true,
+  },
+  distiller: {
+    id: 'distiller', name: 'Distiller', type: 'townsfolk', alignment: 'good',
+    ability: 'Each night, choose a player: they become drunk until dusk.',
+    firstNight: true, otherNights: true, hasNightChoice: true,
   },
 
   // ── PREY — OUTSIDERS ───────────────────────────────────────────────────────
@@ -337,44 +336,44 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
   cryptographer: {
     id: 'cryptographer', name: 'Cryptographer', type: 'outsider', alignment: 'good',
     ability: "At the start of the game, one other random living player is secretly marked. Once per game, you may guess who it is: correct — you privately learn the Nightmare's identity; wrong — you're privately given a false identity instead.",
-    firstNight: false, otherNights: false, hasNightChoice: false,
+    firstNight: true, otherNights: true, hasNightChoice: true,
   },
   recoded: {
     id: 'recoded', name: 'Recoded', type: 'outsider', alignment: 'good',
     ability: 'Once per game, at night, choose a dead player: you become that player\'s role and alignment for the rest of the game. Until then, you have no ability at all.',
-    firstNight: false, otherNights: false, hasNightChoice: false,
+    firstNight: true, otherNights: true, hasNightChoice: true,
   },
 
   // ── PREY — MINIONS ─────────────────────────────────────────────────────────
   weaver: {
     id: 'weaver', name: 'Weaver', type: 'minion', alignment: 'evil',
     ability: 'Each night, force-install a neuromod into a chosen player without their consent (raises the global tally).',
-    firstNight: false, otherNights: false, hasNightChoice: false,
+    firstNight: true, otherNights: true, hasNightChoice: true,
   },
   mimic: {
     id: 'mimic', name: 'Mimic', type: 'minion', alignment: 'evil',
     ability: 'At setup, secretly adds 0-2 extra Outsiders to the game. Each night, choose a living Townsfolk role currently in play: until changed, any info ability that would reveal your true identity instead shows that role.',
-    firstNight: false, otherNights: false, hasNightChoice: false,
+    firstNight: true, otherNights: true, hasNightChoice: true,
   },
   telepath: {
     id: 'telepath', name: 'Telepath', type: 'minion', alignment: 'evil',
     ability: 'Each night, choose a living player who has an active targeted night ability: you secretly choose their target for them instead of them choosing it.',
-    firstNight: false, otherNights: false, hasNightChoice: false,
+    firstNight: false, otherNights: true, hasNightChoice: true,
   },
   phantom: {
     id: 'phantom', name: 'Phantom', type: 'minion', alignment: 'evil',
     ability: 'Each night, choose a player still at tier 0 (never installed): poison them for the night — their ability, if any, fails or gives false information.',
-    firstNight: false, otherNights: false, hasNightChoice: false,
+    firstNight: true, otherNights: true, hasNightChoice: true,
   },
 
   // ── PREY — DEMON ───────────────────────────────────────────────────────────
   nightmare: {
     id: 'nightmare', name: 'The Nightmare', type: 'demon', alignment: 'evil',
-    // TEMPORARY placeholder ability for this build phase: a simple free-choice kill, same shape
-    // as Imp. The real rule (auto-targets whichever living player holds the highest installed
-    // tier, with strength scaling off the global tally) depends on the neuromod economy, which
-    // doesn't exist in code yet — see PREY_SCRIPT_DESIGN.md.
-    ability: 'Each night, choose a player: they die.',
+    // Real rule: auto-targets whichever living player holds the highest EFFECTIVE installed tier
+    // (Operator's passive cap applied). No free choice — hasNightChoice stays true only so the
+    // generic actor/prompt machinery can surface a picker on the rare night there's a genuine tie
+    // (see buildNightActors/computeAllNightInfo's nightmare-specific branches).
+    ability: 'Each night, automatically kills whichever living player holds the highest installed tier. Strength scales with the global neuromod tally.',
     firstNight: false, otherNights: true, hasNightChoice: true,
   },
 }
@@ -401,9 +400,9 @@ export const BMR_DEMONS: RoleId[] = ['zombuul','pukka','shabaloth','po']
 
 // ── PREY ───────────────────────────────────────────────────────────────────────
 export const PREY_TOWNSFOLK: RoleId[] = [
-  'technician','escort','psychologist','overseer','psychoscope',
-  'cloak','volunteer','surveyor','analyst','recycler',
-  'operator','nullwave','uplink',
+  'technician','psychologist','overseer','volunteer','surveyor',
+  'recycler','operator','nullwave','uplink','bulwark',
+  'cartographer','custodian','distiller',
 ]
 export const PREY_OUTSIDERS: RoleId[] = ['transfusion','malfunction','cryptographer','recoded']
 export const PREY_MINIONS: RoleId[] = ['weaver','mimic','telepath','phantom']

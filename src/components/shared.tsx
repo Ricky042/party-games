@@ -436,7 +436,7 @@ const BMR_GROUPS = [
 const PREY_SHORT_ABILITIES: Record<string, string> = {}
 
 const PREY_GROUPS = [
-  { label: 'Townsfolk', color: '#3b82f6',            ids: ['technician','escort','psychologist','overseer','psychoscope','cloak','volunteer','surveyor','analyst','recycler','operator','nullwave','uplink'], tint: 'rgba(59,130,246,.06)', border: '3px solid #3b82f6' },
+  { label: 'Townsfolk', color: '#3b82f6',            ids: ['technician','psychologist','overseer','volunteer','surveyor','recycler','operator','nullwave','uplink','bulwark','cartographer','custodian','distiller'], tint: 'rgba(59,130,246,.06)', border: '3px solid #3b82f6' },
   { label: 'Outsiders',  color: '#a78bfa',            ids: ['transfusion','malfunction','cryptographer','recoded'], tint: 'rgba(167,139,250,.06)', border: '3px solid #a78bfa' },
   { label: 'Minions',    color: 'rgba(239,68,68,.7)', ids: ['weaver','mimic','telepath','phantom'], tint: 'rgba(239,68,68,.06)', border: '3px solid rgba(239,68,68,.6)' },
   { label: 'Demon',      color: '#dc2626',            ids: ['nightmare'], tint: 'rgba(220,38,38,.08)', border: '4px solid #dc2626' },

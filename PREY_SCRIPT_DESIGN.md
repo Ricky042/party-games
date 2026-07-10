@@ -51,6 +51,8 @@ role with a base ability, same as TB/BMR).
 | What "hard confirm" actually means | **Clarified in v8.** It specifically means a public, unbluffable proof of alignment (Virgin is the reference case — costs a death, but the result is a guaranteed-good reveal to the whole table). It does **not** mean any ability that yields a solid, concrete fact — private info like "who visited this player" or "swap who's targeted" is fine, and is preferred over vague/fuzzy reads (the earlier Hunch attempt was rejected for being mushy, not for being too informative). Scanner and Profiler's yes/no facts don't publicly prove alignment, so under this clarified rule they likely don't need changing — flagged as still-open rather than assumed fine. |
 | Amnesiac rework (v7 → v8) | v7 let her become any role not held by a living player. v8 simplified to the exact spec given: once per game, at night, choose a **dead** player and become their role and alignment (fresh at tier 0). No Demon exclusion — becoming the new Demon via a dead Demon's identity is an intended possibility. |
 | Prey-themed renaming pass (v10) | Renamed the 13 Townsfolk + 4 Outsiders to Prey-specific terminology (Technician, Escort, Psychologist, Overseer, Psychoscope, Cloak, Volunteer, Surveyor, Analyst, Recycler, Nullwave, Uplink; Transfusion, Malfunction, Cryptographer, Recoded) — mechanisms unchanged, names only. Minions (Weaver/Mimic/Telepath/Phantom) and the Demon (The Nightmare) were left alone since they're already real Prey Typhon names. This is for the in-app implementation — bench candidates are untouched since they aren't part of the official roster. |
+| Townsfolk roster locked (v11) | Promoted Custodian/Bulwark/Cartographer/Distiller, cut Cloak/Escort/Psychoscope/Analyst to stay at 13. Distiller's base ability lost its free neuromod-on-drunk (deferred to a future tier upgrade) since it out-produced Technician's own minting. |
+| Recycler buffed | Was: strip one tier, refund the neuromod. Now: strip **all** installed tiers, no refund — a much stronger tally-cooldown lever, at the cost of being a harsher, more punishing once-per-game tool rather than a gentle nudge. |
 
 ## Open questions (not yet decided)
 
@@ -130,6 +132,57 @@ Blindspot's downside is tied to her mere existence, not her choices, so opting o
 same/different alignment) — not public alignment-proofs under the clarified definition, so they may
 not need changing at all now. Flagging rather than touching, since the clarified rule may already
 consider them fine.
+
+## Roster skeleton v11 (Townsfolk roster locked at 13 — supersedes v9's Townsfolk table)
+
+**Roster is now locked.** Four bench Townsfolk (Custodian, Bulwark, Cartographer, Distiller) are
+promoted to official, replacing four existing ones to stay at 13 (matching Trouble Brewing's
+shape, so the app keeps reusing TB's player-count setup table unchanged — see Decisions Log).
+**Cut**: Cloak, Escort, Psychoscope, Analyst — each was the most redundant member of an
+over-represented cluster once the new arrivals were added (Cloak/Escort both overlapped with
+Volunteer/Bulwark/Operator's "avoid being the Nightmare's target" territory; Psychoscope/Analyst
+were the least interactive of an Informational category about to gain a fourth member in
+Cartographer). Outsiders, Minions, and the Demon are unchanged from v9.
+
+**Distiller rebalanced before being promoted.** User's concern: the base ability as designed
+(inflict drunk + gain 1 neuromod, every night, uncapped) is a stronger and less-conditional minting
+engine than Handler/Technician itself (which has to choose mint *or* audit, not both), risking
+runaway currency abundance that undermines the scarcity the whole tally/tension system depends on.
+Fixed by dropping the neuromod gain from her base ability entirely — base is now just the drunk
+infliction, matching the rest of the drunk-inflicting family. The neuromod-generation idea is
+deferred to one of her own tier upgrades instead (not yet designed), where it costs her something
+to unlock rather than being free from turn one.
+
+Final locked Townsfolk (13):
+
+| Name | Tag | Base ability |
+|---|---|---|
+| Technician | NEUROMOD-CORE | Each night, choose a living player: either mint them a free neuromod, or secretly learn their exact current tier. |
+| Psychologist | CLASSIC (info) | Each night, choose 2 living players: learn whether they share the same alignment. |
+| Overseer | CLASSIC (nomination-block) | Each night, choose a player: they cannot be nominated tomorrow. |
+| Volunteer | CLASSIC (protection) | Once per game, choose to substitute yourself as the Nightmare's target instead of whoever it would naturally kill tonight. |
+| Surveyor | CLASSIC (info) | Each night, choose a living player: learn how many evil players are seated between the two of you (shorter arc). |
+| Recycler | NEUROMOD-CORE | Once per game, publicly choose a player: strip **all** of their installed tiers down to 0. The neuromods spent are lost, not refunded — the global tally drops by the full amount removed. (Buffed from an earlier single-tier, refunded version — see Decisions Log.) |
+| Operator | NEUROMOD-CORE (passive) | Your installed tier never counts as more than 1 for the Nightmare's targeting purposes. |
+| Nullwave | CLASSIC (redirection) | Each night, choose 2 living players: for the rest of that night, any ability that would target one of them targets the other instead. |
+| Uplink | CLASSIC (info) | Each night, choose a living player: learn the identities of everyone who targeted them with a night ability tonight. |
+| Bulwark | NEUROMOD-CORE (protection) | Once per game, choose a player: the next time they'd die, they survive instead — but lose all installed tier progress, reset to 0. |
+| Cartographer | CLASSIC (info) | Each night, learn how many seats away, and in which direction, the current highest-tier living player is from you — without learning who it is. |
+| Custodian | NEUROMOD-CORE | Each night, choose a player: they can't install anything tomorrow, but their next install costs 1 less neuromod. |
+| Distiller | CLASSIC (support, inflicts drunk) | Each night, choose a player: they become drunk until dusk. (Neuromod-gain removed from base — see rebalance note above; may return as a tier upgrade.) |
+
+Category tally: Protective 4 (Volunteer, Operator, Nullwave, Bulwark) · Informational 4
+(Psychologist, Surveyor, Uplink, Cartographer) · Support/Economy 4 (Technician, Recycler,
+Custodian, Distiller) · Disruption 1 (Overseer) · Neuromod-core 5 of 13 (Technician, Recycler,
+Operator, Bulwark, Custodian) — still a clear minority, drifted up by one from the "only 4" rule
+after this round's swaps; flag if that should be tightened back down.
+
+**Implemented.** `data/roles.ts` now has this exact 13, and the full neuromod economy (currency,
+tiers, tally, install UI, death-transfer, minting) plus all 21 non-demon roles' real mechanics and
+the Nightmare's real auto-targeting rule are wired into `gameLogic.ts`/`nightInfo.ts`/the Night/Day
+screens — see `HANDOFF.md`'s Prey section for the implementation summary and the handful of
+scoping simplifications (Telepath, Transfusion, Recoded) flagged there. Tier 1/2/3 upgrades below
+remain design-only, not yet implemented.
 
 ## Roster skeleton v9 (Outsiders replaced with named real/homebrew roles — supersedes v8)
 
@@ -294,14 +347,11 @@ during playtesting/balancing. Split into **flagged** (user has explicitly said t
 official 13 in the v9 table above are what's actually in the script; adding any of these means
 swapping out an existing Townsfolk, since roster size is fixed at 13.
 
-### Flagged as decent
+### Promoted to official (see Roster skeleton v11)
 
-| Name | Category | Ability |
-|---|---|---|
-| Custodian | Support/Economy | Each night, choose a player: they can't install anything tomorrow, but their next install (whenever it happens) costs 1 less neuromod. |
-| Bulwark | Protective | Once per game, choose a player: the next time they'd die, they survive instead — but lose all installed tier progress, reset to 0. |
-| Cartographer | Informational | Each night, learn how many seats away, and in which direction, the current highest-tier living player is from you — without learning who it is. |
-| Distiller | Support (inflicts drunk) | Each night, choose a player: they become drunk until dusk; you gain 1 unspent neuromod for yourself. (Revised from an earlier two-target version that let players cross-reference "who got a neuromod" against "who acted drunk" to solve it — now single-target, reward goes to Distiller herself, nobody else has anything to notice or compare notes about.) |
+Custodian, Bulwark, Cartographer, and Distiller (rebalanced — the free neuromod-on-drunk was
+dropped from her base ability) are now locked into the official 13, no longer bench candidates.
+See the v11 roster table for their final text.
 
 ### Unflagged (no verdict yet)
 

@@ -62,6 +62,10 @@ export function isDrunk(player: Player, gs: GameState): boolean {
     if (player.role === gs.courtierDrunkRole || player.displayRole === gs.courtierDrunkRole) return true
   }
   if (player.role === 'cannibal' && (gs.cannibalPoisoned ?? false)) return true
+  // Prey
+  if (player.role === 'malfunction') return true
+  if (gs.distillerDrunkId === player.id) return true
+  if (gs.phantomPoisonedId === player.id) return true
   return false
 }
 
@@ -343,6 +347,11 @@ export function buildChoiceLogSummary(
     case 'butler':   return t1 ? `You chose ${t1} as your Master.` : ''
     case 'imp':      return t1 ? `You chose to kill ${t1}.` : ''
     case 'nightmare': return t1 ? `You chose to kill ${t1}.` : ''
+    case 'weaver':   return t1 ? `You force-installed a neuromod into ${t1}.` : ''
+    case 'distiller': return t1 ? `You chose ${t1}.` : ''
+    case 'phantom':  return t1 ? `You poisoned ${t1}.` : ''
+    case 'overseer': return t1 ? `You blocked ${t1} from being nominated.` : ''
+    case 'custodian': return t1 ? `You locked ${t1} out of installing tomorrow.` : ''
     default:         return ''
   }
 }
@@ -382,6 +391,7 @@ export function summarizeNightInfo(info: NightInfoPayload): string {
     case 'chooseThreeTargets':
     case 'chooseRole':
     case 'chooseTargetAndRole':
+    case 'chooseTargetAndOption':
       return ''  // Action prompts aren't informational — skip
     case 'activeResult':
       return info.detail ? `${info.headline} — ${info.detail}` : `${info.headline}.`
@@ -664,10 +674,87 @@ export function computeAllNightInfo(
             break
         }
       }
-      // Prey: The Nightmare — TEMPORARY placeholder (simple free-choice kill), pending the real
-      // "auto-targets highest installed tier" rule once the neuromod economy exists.
-      if (player.id === gs.impOwnerId && gs.script === 'prey' && player.role === 'nightmare') {
-        map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player to kill tonight.' }
+    }
+
+    // Prey — unified block (not split by first/other night; each role's own firstNight/
+    // otherNights flags in roles.ts already gate whether it applies tonight).
+    if (gs.script === 'prey' && player.alive) {
+      const active = isFirstNight ? ROLES[player.role]?.firstNight : ROLES[player.role]?.otherNights
+      if (active) {
+        switch (player.role) {
+          case 'technician':
+            map[player.id] = { kind: 'chooseTargetAndOption', prompt: 'Choose a player, then mint them a neuromod or audit their tier.', options: [{ id: 'mint', label: 'Mint a neuromod' }, { id: 'audit', label: 'Audit their tier' }] }
+            break
+          case 'psychologist':
+            map[player.id] = { kind: 'chooseTwoTargets', prompt: 'Choose 2 players: learn if they share the same alignment.' }
+            break
+          case 'overseer':
+            map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player: they cannot be nominated tomorrow.' }
+            break
+          case 'volunteer':
+            if (!(gs.volunteerUsed ?? false)) {
+              map[player.id] = { kind: 'chooseTarget', prompt: 'Once per game: offer yourself as tonight\'s Nightmare target instead of whoever it would naturally kill.' }
+            }
+            break
+          case 'surveyor':
+            map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player: learn how many evil players are seated between you (shorter arc).' }
+            break
+          case 'nullwave':
+            map[player.id] = { kind: 'chooseTwoTargets', prompt: 'Choose 2 players: any ability aimed at one hits the other instead tonight.' }
+            break
+          case 'uplink':
+            map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player: learn who targeted them tonight.' }
+            break
+          case 'bulwark':
+            if (!(gs.bulwarkUsed ?? false)) {
+              map[player.id] = { kind: 'chooseTarget', prompt: 'Once per game: the next time this player would die, they survive instead but lose all installed tier progress.' }
+            }
+            break
+          case 'custodian':
+            map[player.id] = { kind: 'chooseTarget', prompt: "Choose a player: they can't install tomorrow, but their next install costs 1 less." }
+            break
+          case 'distiller':
+            map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player: they become drunk until dusk.' }
+            break
+          case 'cryptographer':
+            if (!(gs.cryptographerUsed ?? false)) {
+              map[player.id] = { kind: 'chooseTarget', prompt: 'Once per game: guess who was secretly marked at the start of the game. Correct reveals the Nightmare; wrong gives you a false identity.' }
+            }
+            break
+          case 'recoded':
+            if (!(gs.recodedUsed ?? false) && Object.values(gs.players).some(p => !p.alive)) {
+              map[player.id] = { kind: 'chooseTarget', prompt: 'Once per game: choose a dead player. You become their role and alignment.' }
+            }
+            break
+          case 'weaver':
+            map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player: force-install a neuromod into them (raises the tally).' }
+            break
+          case 'mimic': {
+            const townsfolkInPlay: { id: RoleId; name: string }[] = Object.values(gs.players)
+              .filter(p => ROLES[p.role]?.type === 'townsfolk')
+              .map(p => ({ id: p.role, name: ROLES[p.role]?.name ?? p.role }))
+            map[player.id] = { kind: 'chooseRole', prompt: 'Choose a Townsfolk role currently in play to disguise as.', roles: townsfolkInPlay }
+            break
+          }
+          case 'telepath': {
+            const controllable = Object.values(gs.players).filter(p => p.alive && p.id !== player.id && ROLES[p.role]?.hasNightChoice)
+            if (controllable.length > 0) {
+              map[player.id] = { kind: 'chooseTwoTargets', prompt: 'Choose a player to control, then choose the target you force onto them.' }
+            }
+            break
+          }
+          case 'phantom':
+            if (Object.values(gs.players).some(p => p.alive && p.id !== player.id && (p.installedTier ?? 0) === 0)) {
+              map[player.id] = { kind: 'chooseTarget', prompt: 'Choose a player still at tier 0: poison them for the night.' }
+            }
+            break
+          case 'nightmare':
+            if ((gs.nightmareTieCandidateIds ?? []).length > 0) {
+              map[player.id] = { kind: 'chooseTarget', prompt: 'Multiple players are tied for the highest tier — choose who to kill tonight.' }
+            }
+            // Otherwise fully automatic — no prompt shown at all.
+            break
+        }
       }
     }
   }

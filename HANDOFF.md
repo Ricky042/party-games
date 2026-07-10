@@ -445,48 +445,72 @@ Inside `resolveAllNightChoices`, there is also a local `isEffDrunk(players[id])`
 
 ---
 
-### Prey (Phase 1 — homepage/lobby/data scaffolding only)
+### Prey
 
 Third `BotcScript` value (`'prey'`), riding the **exact same** BotC engine as TB/BMR — no new
 `GameType`, no new Lobby/Night/Day screen components, no new `initializeGame`/`assignRoles`
-signatures. Full design record (22 roles, the "neuromod" resource-economy concept, tier upgrades,
-demon-scaling rules) lives in `PREY_SCRIPT_DESIGN.md` — that file is the source of truth for
-anything not yet built.
+signatures. Full design record (roster history, the neuromod economy's design rationale, and the
+still-undesigned tier 1/2/3 upgrade content) lives in `PREY_SCRIPT_DESIGN.md`.
 
-**What Phase 1 actually delivers:**
-- A new (non-featured) homepage card (`HomeScreen.tsx`'s `GAME_CARDS`) that creates a room via the
-  same `game.createGame()` path as the main BotC card, passing `initialScript: 'prey'` through so
-  the room is created with `script: 'prey'` already stashed on the lobby-phase document.
-- `LobbyScreen.tsx` seeds `selectedScript` from `gameState.script` (falls back to
-  `'troubleBrewing'` when absent) instead of always defaulting to Trouble Brewing, and shows a
-  third script button. Host can still switch to TB/BMR from the same lobby.
-- All 22 Prey roles exist in `data/roles.ts` (`PREY_TOWNSFOLK`/`OUTSIDERS`/`MINIONS`/`DEMONS`) with
-  real base-ability flavor text, correctly assigned via the existing `getSetup()`/`assignRoles()`
-  pipeline (Prey's 13/4/4/1 role-type shape matches TB's exactly, so no new composition table was
-  needed). Mimic's "adds 0-2 Outsiders at setup" is wired into `buildRolePool` (randomized, unlike
-  Baron's fixed +2). Malfunction (Prey's Drunk-equivalent, an explicit reskin exception — see
-  design doc) reuses the same fake-townsfolk-displayRole logic as TB's actual Drunk.
-- **Every Prey role except The Nightmare has `hasNightChoice: false`** — pure flavor-text
-  placeholders this phase, no bespoke mechanics resolve (no neuromods, no tiers, no tally, no
-  death-transfer, none of the 21 non-demon roles' actual abilities). **The Nightmare** gets a
-  **temporary placeholder kill** (free-choice, same shape as Imp, wired into `gameLogic.ts`'s demon
-  switch + `nightInfo.ts`'s prompt-building as a third `gs.script === 'prey'` branch alongside the
-  existing TB/BMR ones) purely so a Prey game is completable end-to-end. This gets replaced by the
-  real "auto-targets highest installed tier" rule once the neuromod economy is built.
-- Visual sub-brand: `src/components/preyShared.tsx` (Poiret One / Rajdhani fonts, brass/teal/
-  charcoal art-deco palette, `BG_PREY`, `PreyCTA`, `DecoFrame`, `ScanlineOverlay` — same template
-  as `woeShared.tsx`/`spyfallShared.tsx`). Applied via `script === 'prey'` conditionals *inside* the
-  existing `LobbyScreen`/`NightScreen`/`DayScreen`/`RoleRevealScreen` — deliberately **not** forked
-  into separate screen components, since the whole point was reusing "the exact same lobby system"
-  as BotC. `WinScreen`'s background was left alone (its base color is already visually
-  indistinguishable from Prey's palette).
-- `AllRolesSheet` (`shared.tsx`) and `RoleListModal.tsx` both got a third branch
-  (`PREY_GROUPS`/`PREY_SECTIONS`) alongside their existing TB/BMR ones.
+**Homepage/lobby (Phase 1):** a non-featured homepage card creates a room via the same
+`game.createGame()` path as the main BotC card, passing `initialScript: 'prey'` so the room is
+created with `script: 'prey'` already stashed on the lobby-phase document. `LobbyScreen.tsx` seeds
+`selectedScript` from `gameState.script` and shows a third script button — host can still switch to
+TB/BMR from the same lobby. Visual sub-brand lives in `src/components/preyShared.tsx` (Poiret
+One/Rajdhani fonts, brass/teal/charcoal art-deco palette, `BG_PREY`, `PreyCTA`, `DecoFrame`,
+`ScanlineOverlay`), applied via `script === 'prey'` conditionals *inside* the existing
+`LobbyScreen`/`NightScreen`/`DayScreen`/`RoleRevealScreen` — not forked into separate screens.
+`AllRolesSheet` (`shared.tsx`) and `RoleListModal.tsx` both have a third `PREY_GROUPS`/
+`PREY_SECTIONS` branch.
 
-**Explicitly NOT built yet** (see `PREY_SCRIPT_DESIGN.md` for the full design): the neuromod
-economy itself (per-player currency/tier fields, day-phase install UI, the tally), any of the 21
-non-demon roles' real night-action behavior, tier 1/2/3 upgrade content (not even designed yet at
-the brainstorm level), and the Nightmare's real tally-driven auto-targeting rule.
+**Locked roster (13 Townsfolk / 4 Outsiders / 4 Minions / 1 Demon):** Technician, Psychologist,
+Overseer, Volunteer, Surveyor, Recycler, Operator, Nullwave, Uplink, Bulwark, Cartographer,
+Custodian, Distiller · Transfusion, Malfunction, Cryptographer, Recoded · Weaver, Mimic, Telepath,
+Phantom · The Nightmare. Full ability text for all 22 (base tier-0 only — no tier upgrades exist
+yet) is in `data/roles.ts` and `PREY_SCRIPT_DESIGN.md`.
+
+**The neuromod economy is real and playable:**
+- `Player.neuromodCurrency` (unspent currency, starts at 1) and `Player.installedTier` (0-3,
+  starts at 0). Install cost is a flat 1 neuromod per tier (`installNeuromodTier` in
+  `gameLogic.ts`), spent via a day-phase mini-flow in `DayScreen.tsx` (same `view`-state pattern as
+  Slayer's picker).
+- The tally is **computed, never stored** — `getNeuromodTally(gs)` sums every player's
+  `installedTier`, living or dead. Strength band (`getNightmareBand(gs)`, 0-3) is computed from the
+  tally as a fraction of starting supply (1 per player), shown as a public readout in
+  `NightScreen.tsx` (band only, not the exact number).
+- **The Nightmare auto-targets the highest effective tier** — no free choice. Operator's passive
+  cap (`effectiveTierForTargeting`) and Volunteer's substitution are factored in before the target
+  is chosen. A genuine tie prompts the demon player to pick among just the tied candidates
+  (`nightmareTieCandidateIds`, computed once in `startNight` and consumed by `buildNightActors`/
+  `getPlayersForChoice`); every other night it's fully automatic and no prompt is shown at all.
+  Band 2 kills a second target; Band 3 bypasses Bulwark's standing protection.
+- **Death-transfer**: a dying player (night-kill or execution) holding unspent currency gets a
+  Ravenkeeper-style prompt to choose a living heir (`resolveNeuromodHeir`); if the dawn window
+  closes with no response, `autoResolveNeuromodHeir` picks a random living player automatically
+  (wired into `endNight`).
+- Minting: **Technician** (mint-or-audit, the only genuinely new `NightInfoPayload` kind —
+  `chooseTargetAndOption`, a player picker plus a two-option picker, reusing the `chooseTargetAndRole`
+  UI shape) and **Weaver** (force-installs a tier into an unwilling target, no consent, no cost).
+
+**All 21 non-demon roles have real mechanics**, wired into `resolveAllNightChoices` inside one
+`if (gs.script === 'prey') { ... }` block (plus a few script-gated additions to `addNomination`/
+`endDay` for Overseer's block and execution-triggered death-transfer). Notable implementation
+choices/simplifications, flagged here rather than silently assumed:
+- **Telepath** only overrides a `chooseTarget`-shaped ability's single target this pass (not
+  2-target/3-target abilities).
+- **Transfusion**'s death-swap is an automatic random 2-player role/alignment swap, not an
+  interactive choice for the Nightmare player (the full interactive version would need real UI
+  plumbing beyond this pass's scope).
+- **Recoded** transforms by directly overwriting her own `role`/`displayRole` (and `impOwnerId` if
+  she copies the Demon) — fresh at tier 0, matching the design doc.
+- **Uplink** resolves last in night order specifically so "who targeted them tonight" reflects
+  Telepath's override and Nullwave's redirect correctly.
+- **Nullwave**'s redirect is a blanket swap applied to every other actor's submitted choice that
+  night — it isn't scoped role-by-role.
+
+**Explicitly NOT built yet**: tier 1/2/3 upgrade content for any of the 22 roles (63 effects
+drafted only as flavor text in `PREY_SCRIPT_DESIGN.md`, not implemented) — a clearly separate
+follow-up pass once these base mechanics have been played and confirmed working.
 
 ---
 

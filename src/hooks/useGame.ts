@@ -373,6 +373,7 @@ export function useGame() {
       alive: true, ghostVoteUsed: false, poisoned: false, protected: false,
       seatIndex: 0, isHost: true, connected: true,
       roleRevealed: false, hasActedThisNight: false, butlerMasterId: null,
+      neuromodCurrency: 1, installedTier: 0,
     }
 
     cleanupStaleRooms()
@@ -410,6 +411,7 @@ export function useGame() {
         alive: true, ghostVoteUsed: false, poisoned: false, protected: false,
         seatIndex: i, isHost: i === 0, connected: true,
         roleRevealed: false, hasActedThisNight: false, butlerMasterId: null,
+        neuromodCurrency: 1, installedTier: 0,
       }
     })
 
@@ -624,6 +626,7 @@ export function useGame() {
           alive: true, ghostVoteUsed: false, poisoned: false, protected: false,
           seatIndex: existingCount, isHost: false, connected: true,
           roleRevealed: false, hasActedThisNight: false, butlerMasterId: null,
+          neuromodCurrency: 1, installedTier: 0,
         }
         await update(gamesRef(code), {
           [`players/${connectionOwnerId}`]: player,

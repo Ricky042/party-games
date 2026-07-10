@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { NightAction } from '../components/NightAction'
-import { endNight, getPlayersForChoice, resolveAllNightChoices, resolveMoonchildRevenge, resolveRavenKeeper } from '../utils/gameLogic'
+import { endNight, getNeuromodTally, getNightmareBand, getPlayersForChoice, resolveAllNightChoices, resolveMoonchildRevenge, resolveNeuromodHeir, resolveRavenKeeper } from '../utils/gameLogic'
 import { GameState, Player } from '../types/game'
 import { SignalTopBar, HudBar } from '../components/shared'
 import { PREY } from '../components/preyShared'
@@ -85,12 +85,19 @@ export function NightScreen({ game }: { game: GameHook }) {
   const isRKPrompt           = gameState.ravenKeeperPromptId === myPlayerId && !gameState.ravenKeeperChoiceId
   const isMoonchildPrompt    = (gameState.moonchildRevengePending ?? false) && myPlayer.role === 'moonchild'
   const moonchildWaiting     = (gameState.moonchildRevengePending ?? false) && !isMoonchildPrompt
+  const isNeuromodHeirPrompt = gameState.script === 'prey' && gameState.neuromodHeirPromptId === myPlayerId
   const nightNumber = gameState.dayNumber + 1
 
   async function handleSubmitChoice(t1: string, t2?: string, t3?: string) {
     await updateGame({
       nightChoices: { [myPlayerId]: { t1, t2: t2 ?? null, t3: t3 ?? null } }
     } as unknown as Partial<GameState>)
+  }
+
+  async function handleNeuromodHeirChoice(heirId: string) {
+    if (!gameState) return
+    const updates = resolveNeuromodHeir(gameState, myPlayerId, heirId)
+    await updateGame(updates as Partial<GameState>)
   }
 
   async function handleRKChoice(targetId: string) {
@@ -119,6 +126,8 @@ export function NightScreen({ game }: { game: GameHook }) {
   const playersForChoice = sortBySeat(getPlayersForChoice(gameState, myPlayerId), gameState.seatOrder ?? [])
   // Roles list for chooseRole (Courtier) and chooseTargetAndRole (Gambler)
   const infoRoles = (myInfo?.kind === 'chooseRole' || myInfo?.kind === 'chooseTargetAndRole') ? myInfo.roles : undefined
+  // Options list for chooseTargetAndOption (Technician's mint-or-audit)
+  const infoOptions = myInfo?.kind === 'chooseTargetAndOption' ? myInfo.options : undefined
 
   // Lunatic live feed — real demon sees Lunatic's current night selection in real time
   const lunaticPlayer = (gameState.script === 'badMoonRising' && gameState.impOwnerId === myPlayerId)
@@ -186,6 +195,15 @@ export function NightScreen({ game }: { game: GameHook }) {
             />
           )}
 
+          {isNeuromodHeirPrompt && (
+            <NightAction
+              role={myPlayer.displayRole}
+              info={{ kind: 'chooseTarget', prompt: 'You died holding unspent neuromods. Choose a living player to inherit them.' }}
+              players={sortBySeat(Object.values(gameState.players).filter(p => p.alive && p.id !== myPlayerId), gameState.seatOrder ?? [])}
+              onSubmitOne={handleNeuromodHeirChoice}
+            />
+          )}
+
           {isMoonchildPrompt && (
             <NightAction
               role="moonchild"
@@ -205,12 +223,14 @@ export function NightScreen({ game }: { game: GameHook }) {
           )}
 
           {myFinalInfo && myFinalInfo.kind !== 'chooseTarget' && myFinalInfo.kind !== 'chooseTwoTargets' &&
-            myFinalInfo.kind !== 'chooseThreeTargets' && myFinalInfo.kind !== 'chooseRole' && myFinalInfo.kind !== 'chooseTargetAndRole' && (
+            myFinalInfo.kind !== 'chooseThreeTargets' && myFinalInfo.kind !== 'chooseRole' && myFinalInfo.kind !== 'chooseTargetAndRole' &&
+            myFinalInfo.kind !== 'chooseTargetAndOption' && (
             <NightAction role={myPlayer.displayRole} info={myFinalInfo} players={[]} />
           )}
 
           {(myFinalInfo?.kind === 'chooseTarget' || myFinalInfo?.kind === 'chooseTwoTargets' ||
-            myFinalInfo?.kind === 'chooseThreeTargets' || myFinalInfo?.kind === 'chooseRole' || myFinalInfo?.kind === 'chooseTargetAndRole') && (
+            myFinalInfo?.kind === 'chooseThreeTargets' || myFinalInfo?.kind === 'chooseRole' || myFinalInfo?.kind === 'chooseTargetAndRole' ||
+            myFinalInfo?.kind === 'chooseTargetAndOption') && (
             <div className="w-full rounded-[14px] p-4 text-center" style={{ background: 'rgba(14,16,40,.5)', border: '1px solid rgba(100,110,200,.2)' }}>
               <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>⏰ You did not submit an action in time.</p>
             </div>
@@ -270,7 +290,27 @@ export function NightScreen({ game }: { game: GameHook }) {
         />
       </div>
 
-      {showSleepScreen ? (
+      {gameState.script === 'prey' && (
+        <div className="flex-shrink-0 flex justify-center" style={{ padding: '2px 18px 0' }}>
+          <span style={{ fontFamily: '"Rajdhani", sans-serif', fontSize: 11, letterSpacing: 2, color: PREY.brass, textTransform: 'uppercase' }}>
+            Nightmare tally — band {getNightmareBand(gameState)} / 3 ({getNeuromodTally(gameState)} installed)
+          </span>
+        </div>
+      )}
+
+      {isNeuromodHeirPrompt ? (
+        /* Died today (execution) holding unspent neuromods — choose an heir before night starts */
+        <div className="flex-1 min-h-0 overflow-y-auto" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
+          <div style={{ padding: '16px 18px' }}>
+            <NightAction
+              role={myPlayer.displayRole}
+              info={{ kind: 'chooseTarget', prompt: 'You died holding unspent neuromods. Choose a living player to inherit them.' }}
+              players={sortBySeat(Object.values(gameState.players).filter(p => p.alive && p.id !== myPlayerId), gameState.seatOrder ?? [])}
+              onSubmitOne={handleNeuromodHeirChoice}
+            />
+          </div>
+        </div>
+      ) : showSleepScreen ? (
         /* No action — large centered countdown */
         <div className="flex-1 flex flex-col items-center justify-center" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
           {timeLeft !== null ? (
@@ -322,6 +362,7 @@ export function NightScreen({ game }: { game: GameHook }) {
                 info={myInfo}
                 players={playersForChoice}
                 roles={infoRoles}
+                options={infoOptions}
                 timeLeft={timeLeft}
                 submitted={false}
                 onSubmitOne={(id) => handleSubmitChoice(id)}
@@ -335,6 +376,7 @@ export function NightScreen({ game }: { game: GameHook }) {
                 info={myInfo}
                 players={playersForChoice}
                 roles={infoRoles}
+                options={infoOptions}
                 timeLeft={timeLeft}
                 submitted={true}
               />

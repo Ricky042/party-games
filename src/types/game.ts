@@ -14,9 +14,9 @@ export type RoleId =
   | 'godfather' | 'devilsAdvocate' | 'assassin' | 'mastermind'
   | 'zombuul' | 'pukka' | 'shabaloth' | 'po'
   // Prey
-  | 'technician' | 'escort' | 'psychologist' | 'overseer' | 'psychoscope'
-  | 'cloak' | 'volunteer' | 'surveyor' | 'analyst' | 'recycler'
-  | 'operator' | 'nullwave' | 'uplink'
+  | 'technician' | 'psychologist' | 'overseer' | 'volunteer' | 'surveyor'
+  | 'recycler' | 'operator' | 'nullwave' | 'uplink' | 'bulwark'
+  | 'cartographer' | 'custodian' | 'distiller'
   | 'transfusion' | 'malfunction' | 'cryptographer' | 'recoded'
   | 'weaver' | 'mimic' | 'telepath' | 'phantom'
   | 'nightmare'
@@ -54,6 +54,9 @@ export interface Player {
   roleRevealed: boolean
   hasActedThisNight: boolean
   butlerMasterId: string | null
+  // Prey neuromod economy — meaningful only when GameState.script === 'prey'
+  neuromodCurrency: number      // unspent neuromods
+  installedTier: 0 | 1 | 2 | 3
 }
 
 // Precomputed info to display to a player during their night turn
@@ -74,6 +77,7 @@ export type NightInfoPayload =
   | { kind: 'activeResult'; headline: string; detail?: string }
   | { kind: 'chooseRole'; prompt: string; roles: { id: RoleId; name: string }[] }
   | { kind: 'chooseTargetAndRole'; prompt: string; roles: { id: RoleId; name: string }[] }
+  | { kind: 'chooseTargetAndOption'; prompt: string; options: { id: string; label: string }[] }
 
 export interface Nomination {
   id: string
@@ -155,4 +159,24 @@ export interface GameState {
   ravenKeeperPromptId: string | null  // playerId of ravenkeeper waiting to act
   ravenKeeperChoiceId: string | null  // who they chose
   nightLog: Record<string, NightLogEntry[]>  // per-player history of what they were told each night
+  // Prey state
+  overseerBlockedId: string | null          // can't be nominated today
+  nullwaveLinkIds: [string, string] | null  // targeting redirect pair, reset each night
+  custodianLockedIds: string[]              // can't install tomorrow
+  custodianDiscountIds: string[]            // next install costs 0 instead of 1
+  distillerDrunkId: string | null           // reuses isDrunk() pattern
+  phantomPoisonedId: string | null          // reuses isDrunk() pattern
+  bulwarkProtectedId: string | null         // standing protection until it triggers
+  bulwarkUsed: boolean
+  volunteerSubstituteActive: boolean        // she offered herself as tonight's Nightmare target
+  volunteerUsed: boolean
+  recyclerUsed: boolean
+  cryptographerMarkedId: string | null      // set once at game init
+  cryptographerUsed: boolean
+  recodedUsed: boolean
+  mimicDisguiseRoleId: RoleId | null
+  transfusionSwapPending: boolean           // Transfusion died — Nightmare gets a bonus swap choice next night
+  neuromodHeirPromptId: string | null       // dying player with unspent currency, awaiting heir choice
+  neuromodHeirChoiceId: string | null       // who they chose
+  nightmareTieCandidateIds: string[]        // set when highest-tier is tied; demon picks among these
 }
