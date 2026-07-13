@@ -10,10 +10,12 @@ import { FAGameState } from '../types/fakeArtist'
 import { SkullGameState, SkullPlayer } from '../types/skull'
 import { WOEGameState } from '../types/whatOnEarth'
 import { SpyfallGameState } from '../types/spyfall'
+import { TRBGameState } from '../types/twoRooms'
 import { buildFAPlayer } from '../utils/faGameLogic'
 import { buildSkullPlayer, buildInitialSkullState } from '../utils/skullLogic'
 import { buildWOEPlayer, buildInitialWOEState } from '../utils/woeGameLogic'
 import { buildSpyfallPlayer, buildInitialSpyfallState } from '../utils/spyfallLogic'
+import { buildTRBPlayer, buildInitialTRBState } from '../utils/twoRoomsLogic'
 import { generateRoomCode, generatePlayerId, getStoredPlayerId, storeRoom, getStoredRoom, clearRoom, validateName } from '../utils/roomCode'
 
 const SOLO_NAMES = ['Alice', 'Bob', 'Charlie', 'Diana', 'Eve', 'Frank', 'Grace', 'Hank', 'Iris', 'Jack', 'Kate', 'Liam', 'Mia', 'Noah', 'Olivia']
@@ -195,6 +197,17 @@ function normalizeSpyfallGame(data: unknown): SpyfallGameState {
   }
 }
 
+function normalizeTRBGame(data: unknown): TRBGameState {
+  const gs = data as TRBGameState
+  return {
+    ...gs,
+    players:   gs.players   ?? {},
+    seatOrder: Array.isArray(gs.seatOrder) ? gs.seatOrder : Object.values(gs.seatOrder ?? {}),
+    roundIndex: gs.roundIndex ?? -1,
+    roundTimerEndsAt: gs.roundTimerEndsAt ?? null,
+  }
+}
+
 function gamesRef(roomCode: string) {
   return ref(db, `games/${roomCode}`)
 }
@@ -227,6 +240,7 @@ export function useGame() {
   const [skullGameState, setSkullGameState] = useState<SkullGameState | null>(null)
   const [woeGameState, setWOEGameState]   = useState<WOEGameState | null>(null)
   const [spyfallGameState, setSpyfallGameState] = useState<SpyfallGameState | null>(null)
+  const [trbGameState, setTRBGameState] = useState<TRBGameState | null>(null)
   const [roomCode, setRoomCode]       = useState<string>(getStoredRoom)
   // Fixed connection-owner ID (the real Firebase client identity for this tab)
   const [connectionOwnerId]       = useState<string>(getStoredPlayerId)
@@ -261,30 +275,42 @@ export function useGame() {
           setSkullGameState(null)
           setWOEGameState(null)
           setSpyfallGameState(null)
+          setTRBGameState(null)
         } else if (raw?.gameType === 'skull') {
           setSkullGameState(normalizeSkullGame(raw))
           setGameState(null)
           setFAGameState(null)
           setWOEGameState(null)
           setSpyfallGameState(null)
+          setTRBGameState(null)
         } else if (raw?.gameType === 'whatOnEarth') {
           setWOEGameState(normalizeWOEGame(raw))
           setGameState(null)
           setFAGameState(null)
           setSkullGameState(null)
           setSpyfallGameState(null)
+          setTRBGameState(null)
         } else if (raw?.gameType === 'spyfall') {
           setSpyfallGameState(normalizeSpyfallGame(raw))
           setGameState(null)
           setFAGameState(null)
           setSkullGameState(null)
           setWOEGameState(null)
+          setTRBGameState(null)
+        } else if (raw?.gameType === 'twoRooms') {
+          setTRBGameState(normalizeTRBGame(raw))
+          setGameState(null)
+          setFAGameState(null)
+          setSkullGameState(null)
+          setWOEGameState(null)
+          setSpyfallGameState(null)
         } else {
           setGameState(normalize(raw))
           setFAGameState(null)
           setSkullGameState(null)
           setWOEGameState(null)
           setSpyfallGameState(null)
+          setTRBGameState(null)
         }
       } else {
         setGameState(prev => {
@@ -304,6 +330,10 @@ export function useGame() {
           return null
         })
         setSpyfallGameState(prev => {
+          if (prev !== null) setRoomClosed(true)
+          return null
+        })
+        setTRBGameState(prev => {
           if (prev !== null) setRoomClosed(true)
           return null
         })
@@ -551,6 +581,40 @@ export function useGame() {
     return code
   }, [])
 
+  // ── Create Two Rooms and a Boom game ──────────────────────────────────────────
+  const createTRBGame = useCallback(async (hostName: string): Promise<string> => {
+    const code = generateRoomCode()
+    const initialState = buildInitialTRBState(code, connectionOwnerId, hostName)
+    cleanupStaleRooms()
+    await set(gamesRef(code), initialState)
+    storeRoom(code)
+    setRoomCode(code)
+    return code
+  }, [connectionOwnerId])
+
+  // ── Create solo test game for Two Rooms and a Boom ────────────────────────────
+  const createTRBSoloGame = useCallback(async (playerCount: number): Promise<string> => {
+    const code = generateRoomCode()
+    const playerIds = Array.from({ length: playerCount }, generatePlayerId)
+    const initialState = buildInitialTRBState(code, playerIds[0], SOLO_NAMES[0] ?? 'Player 1')
+    const players: TRBGameState['players'] = { ...initialState.players }
+    playerIds.forEach((id, i) => {
+      if (i === 0) return
+      players[id] = buildTRBPlayer(id, SOLO_NAMES[i] ?? `Player ${i + 1}`, false, i)
+    })
+
+    cleanupStaleRooms()
+    await set(gamesRef(code), { ...initialState, players, seatOrder: playerIds })
+
+    sessionStorage.setItem('botc_solo_players', JSON.stringify(playerIds))
+    sessionStorage.setItem('botc_solo_active', playerIds[0])
+    setSoloPlayerIds(playerIds)
+    setActiveSoloPlayerId(playerIds[0])
+    storeRoom(code)
+    setRoomCode(code)
+    return code
+  }, [])
+
   // ── Switch active solo player ─────────────────────────────────────────────────
   const switchSoloPlayer = useCallback((id: string) => {
     sessionStorage.setItem('botc_solo_active', id)
@@ -567,11 +631,12 @@ export function useGame() {
         setLoading(false)
         return false
       }
-      const state = snap.val() as (GameState & { gameType?: string }) | FAGameState | SkullGameState | WOEGameState | SpyfallGameState
+      const state = snap.val() as (GameState & { gameType?: string }) | FAGameState | SkullGameState | WOEGameState | SpyfallGameState | TRBGameState
       const isFARoom      = state.gameType === 'fakeArtist'
       const isSkullRoom   = state.gameType === 'skull'
       const isWOERoom     = state.gameType === 'whatOnEarth'
       const isSpyfallRoom = state.gameType === 'spyfall'
+      const isTRBRoom     = state.gameType === 'twoRooms'
 
       if (state.phase !== 'lobby') {
         if (state.players?.[connectionOwnerId]) {
@@ -621,6 +686,12 @@ export function useGame() {
           [`players/${connectionOwnerId}`]: spyfallPlayer,
           seatOrder: [...((state as SpyfallGameState).seatOrder ?? []), connectionOwnerId],
         })
+      } else if (isTRBRoom) {
+        const trbPlayer = buildTRBPlayer(connectionOwnerId, playerName, false, existingCount)
+        await update(gamesRef(code), {
+          [`players/${connectionOwnerId}`]: trbPlayer,
+          seatOrder: [...((state as TRBGameState).seatOrder ?? []), connectionOwnerId],
+        })
       } else {
         const player: Player = {
           id: connectionOwnerId, name: playerName,
@@ -661,10 +732,10 @@ export function useGame() {
 
     if (!roomCode) { clearRoom(); setRoomCode(''); return }
 
-    const activeState = gameState ?? faGameState ?? skullGameState ?? woeGameState ?? spyfallGameState
+    const activeState = gameState ?? faGameState ?? skullGameState ?? woeGameState ?? spyfallGameState ?? trbGameState
     const isLobby = activeState?.phase === 'lobby'
 
-    if (!faGameState && !skullGameState && !woeGameState && !spyfallGameState) {
+    if (!faGameState && !skullGameState && !woeGameState && !spyfallGameState && !trbGameState) {
       // BotC disconnect cleanup
       fbOnDisconnect(ref(db, `games/${roomCode}/players/${myPlayerId}`)).cancel()
       fbOnDisconnect(ref(db, `games/${roomCode}/players/${myPlayerId}/connected`)).cancel()
@@ -684,11 +755,11 @@ export function useGame() {
           }
           if (activeState.players[myPlayerId]?.isHost) {
             updates[`players/${remaining[0]}/isHost`] = true
-            if (faGameState || woeGameState || spyfallGameState) updates['hostId'] = remaining[0]
+            if (faGameState || woeGameState || spyfallGameState || trbGameState) updates['hostId'] = remaining[0]
           }
           await update(gamesRef(roomCode), updates)
         }
-      } else if (!faGameState && !skullGameState && !woeGameState && !spyfallGameState) {
+      } else if (!faGameState && !skullGameState && !woeGameState && !spyfallGameState && !trbGameState) {
         await set(ref(db, `games/${roomCode}/players/${myPlayerId}/connected`), false)
       } else {
         await remove(gamesRef(roomCode))
@@ -702,7 +773,8 @@ export function useGame() {
     setSkullGameState(null)
     setWOEGameState(null)
     setSpyfallGameState(null)
-  }, [roomCode, myPlayerId, gameState, faGameState, skullGameState, woeGameState, spyfallGameState, isSoloMode])
+    setTRBGameState(null)
+  }, [roomCode, myPlayerId, gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, isSoloMode])
 
   // ── Generic room update (used by FA screens) ──────────────────────────────────
   const updateRoom = useCallback(async (updates: Record<string, unknown>) => {
@@ -748,6 +820,8 @@ export function useGame() {
   const woeAmHost       = woeMyPlayer?.isHost ?? false
   const spyfallMyPlayer = spyfallGameState?.players?.[myPlayerId] ?? null
   const spyfallAmHost   = spyfallMyPlayer?.isHost ?? false
+  const trbMyPlayer     = trbGameState?.players?.[myPlayerId] ?? null
+  const trbAmHost       = trbMyPlayer?.isHost ?? false
 
   return {
     gameState, myPlayerId, myPlayer, amHost, roomCode,
@@ -755,12 +829,13 @@ export function useGame() {
     isSoloMode, soloPlayerIds, activeSoloPlayerId,
     setError, setRoomClosed,
     createGame, createSoloGame, createFAGame, createSkullGame, createWOEGame, createWOESoloGame,
-    createSpyfallGame, createSpyfallSoloGame, joinGame, leaveGame, closeRoom,
+    createSpyfallGame, createSpyfallSoloGame, createTRBGame, createTRBSoloGame, joinGame, leaveGame, closeRoom,
     setGame, updateGame, updateRoom, switchSoloPlayer,
     faGameState, faMyPlayer, faAmHost,
     skullGameState, skullMyPlayer, skullAmHost,
     woeGameState, woeMyPlayer, woeAmHost,
     spyfallGameState, spyfallMyPlayer, spyfallAmHost,
+    trbGameState, trbMyPlayer, trbAmHost,
   }
 }
 

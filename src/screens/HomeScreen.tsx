@@ -7,7 +7,7 @@ import { PokerScreen } from './PokerScreen'
 import type { BotcScript } from '../types/game'
 
 type GameHook = ReturnType<typeof useGame>
-type GameType = 'botc' | 'fakeArtist' | 'skull' | 'whatOnEarth' | 'spyfall'
+type GameType = 'botc' | 'fakeArtist' | 'skull' | 'whatOnEarth' | 'spyfall' | 'twoRooms'
 
 function GenreBadge({ label, color }: { label: string; color: string }) {
   return (
@@ -53,6 +53,17 @@ const DEV_TOOLS_CARD: GameCardSpec = {
   iconFill: '#0c0c12', titleColor: '#d4d8e8',
 }
 
+// Non-game card that opens the "More Games" sub-view — the home for anything past the main
+// lineup. Every game added from now on goes into MORE_GAMES_CARDS, not GAME_CARDS.
+const MORE_GAMES_CARD: GameCardSpec = {
+  key: 'moreGames', title: 'More Games', subtitle: 'The rest of the catalog',
+  badge: 'More', badgeColor: '#c2a8e0',
+  gradient: 'linear-gradient(145deg, #1c1428 0%, #140c20 55%, #0b0812 100%)',
+  glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(168,120,220,.26), transparent 65%)',
+  iconGradient: 'linear-gradient(145deg, #c2a8e0, #7a58a8)',
+  iconFill: '#140c20', titleColor: '#e4d8f0',
+}
+
 const GAME_CARDS: GameCardSpec[] = [
   {
     key: 'botc', gameType: 'botc', title: 'Blood on the Clocktower', subtitle: '5–15 players · Social deduction',
@@ -79,14 +90,6 @@ const GAME_CARDS: GameCardSpec[] = [
     iconFill: '#08140f', titleColor: '#d8f5e2',
   },
   {
-    key: 'prey', gameType: 'botc', initialScript: 'prey', title: 'Prey', subtitle: '5–15 players · Social deduction',
-    badge: 'Neo-Deco', badgeColor: '#e8c766',
-    gradient: 'linear-gradient(145deg, #1a1712 0%, #16241f 55%, #07080a 100%)',
-    glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(47,111,111,.35), transparent 65%)',
-    iconGradient: 'linear-gradient(145deg, #e8c766, #8a6f1c)',
-    iconFill: '#12100c', titleColor: '#e8c766',
-  },
-  {
     key: 'skull', gameType: 'skull', title: 'Skull', subtitle: '2–6 players · Roses & Skulls',
     badge: 'Bluffing', badgeColor: '#f5e6c8',
     gradient: 'linear-gradient(145deg, #1a0808 0%, #120610 55%, #0c0b10 100%)',
@@ -101,6 +104,27 @@ const GAME_CARDS: GameCardSpec[] = [
     glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(156,43,46,.28), transparent 65%)',
     iconGradient: 'linear-gradient(145deg, #cbb98d, #9c8558)',
     iconFill: '#241f16', titleColor: '#e8d9b0',
+  },
+  {
+    key: 'twoRooms', gameType: 'twoRooms', title: 'Two Rooms and a Boom', subtitle: '6+ players · Split into two rooms',
+    badge: 'Social', badgeColor: '#e2a83f',
+    gradient: 'linear-gradient(145deg, #241a08 0%, #0c1420 55%, #080a14 100%)',
+    glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(226,168,63,.26), transparent 65%)',
+    iconGradient: 'linear-gradient(145deg, #e2a83f, #4a90d9)',
+    iconFill: '#0c1420', titleColor: '#f0dca0',
+  },
+]
+
+// Everything past the main lineup lives here instead of GAME_CARDS, reachable via the
+// "More Games" card. Add every new game to this array from now on.
+const MORE_GAMES_CARDS: GameCardSpec[] = [
+  {
+    key: 'prey', gameType: 'botc', initialScript: 'prey', title: 'Prey', subtitle: '5–15 players · Social deduction',
+    badge: 'Neo-Deco', badgeColor: '#e8c766',
+    gradient: 'linear-gradient(145deg, #1a1712 0%, #16241f 55%, #07080a 100%)',
+    glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(47,111,111,.35), transparent 65%)',
+    iconGradient: 'linear-gradient(145deg, #e8c766, #8a6f1c)',
+    iconFill: '#12100c', titleColor: '#e8c766',
   },
 ]
 
@@ -170,7 +194,7 @@ function DSInput({
 
 export function HomeScreen({ game }: { game: GameHook }) {
   const [pokerOpen, setPokerOpen] = useState(false) // eslint-disable-line @typescript-eslint/no-unused-vars
-  const [view, setView]      = useState<'home' | 'create' | 'join' | 'solo' | 'devtools'>('home')
+  const [view, setView]      = useState<'home' | 'create' | 'join' | 'solo' | 'devtools' | 'moreGames'>('home')
   const [gameType, setGameType] = useState<GameType>('botc')
   const [initialScript, setInitialScript] = useState<BotcScript | undefined>(undefined)
   const [name, setName]      = useState('')
@@ -189,6 +213,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
       else if (gameType === 'skull') await game.createSkullGame(clean)
       else if (gameType === 'whatOnEarth') await game.createWOEGame(clean)
       else if (gameType === 'spyfall') await game.createSpyfallGame(clean)
+      else if (gameType === 'twoRooms') await game.createTRBGame(clean)
       else await game.createGame(clean, initialScript)
     } catch (e) {
       setLocalErr((e as Error).message)
@@ -200,6 +225,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
     try {
       if (gameType === 'whatOnEarth') await game.createWOESoloGame(soloCount)
       else if (gameType === 'spyfall') await game.createSpyfallSoloGame(soloCount)
+      else if (gameType === 'twoRooms') await game.createTRBSoloGame(soloCount)
       else await game.createSoloGame(soloCount)
     }
     catch (e) { setLocalErr((e as Error).message) }
@@ -240,7 +266,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
             <>
               <div className="text-center">
                 <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 20, color: '#f0dca0', letterSpacing: 2 }}>
-                  {gameType === 'fakeArtist' ? 'Fake Artist' : gameType === 'skull' ? 'Skull' : gameType === 'whatOnEarth' ? 'What On Earth' : gameType === 'spyfall' ? 'Spyfall' : initialScript === 'prey' ? 'Prey' : 'Blood on the Clocktower'}
+                  {gameType === 'fakeArtist' ? 'Fake Artist' : gameType === 'skull' ? 'Skull' : gameType === 'whatOnEarth' ? 'What On Earth' : gameType === 'spyfall' ? 'Spyfall' : gameType === 'twoRooms' ? 'Two Rooms and a Boom' : initialScript === 'prey' ? 'Prey' : 'Blood on the Clocktower'}
                 </p>
                 <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', marginTop: 4, textTransform: 'uppercase' }}>
                   Create a Room
@@ -297,8 +323,8 @@ export function HomeScreen({ game }: { game: GameHook }) {
           )}
 
           {view === 'solo' && (() => {
-            const soloMin = gameType === 'whatOnEarth' ? 4 : gameType === 'spyfall' ? 3 : 5
-            const soloMax = gameType === 'whatOnEarth' ? 10 : gameType === 'spyfall' ? 10 : 15
+            const soloMin = gameType === 'whatOnEarth' ? 4 : gameType === 'spyfall' ? 3 : gameType === 'twoRooms' ? 6 : 5
+            const soloMax = gameType === 'whatOnEarth' ? 10 : gameType === 'spyfall' ? 10 : gameType === 'twoRooms' ? 16 : 15
             return (
             <>
               <div className="text-center">
@@ -306,21 +332,21 @@ export function HomeScreen({ game }: { game: GameHook }) {
                   Solo Test Mode
                 </p>
               </div>
-              <div className="flex gap-2">
-                {(['botc', 'whatOnEarth', 'spyfall'] as GameType[]).map(gt => (
+              <div className="flex gap-2 flex-wrap">
+                {(['botc', 'whatOnEarth', 'spyfall', 'twoRooms'] as GameType[]).map(gt => (
                   <button
                     key={gt}
                     className="flex-1 touch-manipulation"
                     style={{
-                      height: 40, borderRadius: 10,
+                      height: 40, borderRadius: 10, minWidth: 90,
                       border: `1px solid ${gameType === gt ? 'rgba(201,168,76,.6)' : 'rgba(136,120,168,.25)'}`,
                       background: gameType === gt ? 'rgba(201,168,76,.15)' : 'transparent',
                       fontFamily: 'Georgia, serif', fontSize: 12,
                       color: gameType === gt ? '#c9a84c' : '#8878a8',
                     }}
-                    onClick={() => { setGameType(gt); setSoloCount(gt === 'whatOnEarth' ? 4 : gt === 'spyfall' ? 3 : 5) }}
+                    onClick={() => { setGameType(gt); setSoloCount(gt === 'whatOnEarth' ? 4 : gt === 'spyfall' ? 3 : gt === 'twoRooms' ? 6 : 5) }}
                   >
-                    {gt === 'whatOnEarth' ? 'What On Earth' : gt === 'spyfall' ? 'Spyfall' : 'Blood on the Clocktower'}
+                    {gt === 'whatOnEarth' ? 'What On Earth' : gt === 'spyfall' ? 'Spyfall' : gt === 'twoRooms' ? 'Two Rooms' : 'Blood on the Clocktower'}
                   </button>
                 ))}
               </div>
@@ -345,6 +371,25 @@ export function HomeScreen({ game }: { game: GameHook }) {
             </>
             )
           })()}
+
+          {view === 'moreGames' && (
+            <>
+              <div className="text-center">
+                <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 20, color: '#f0dca0', letterSpacing: 2 }}>
+                  More Games
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-[10px]">
+                {MORE_GAMES_CARDS.map(spec => (
+                  <GameCard
+                    key={spec.key}
+                    spec={spec}
+                    onClick={() => { setGameType(spec.gameType!); setInitialScript(spec.initialScript); setView('create'); setLocalErr('') }}
+                  />
+                ))}
+              </div>
+            </>
+          )}
 
           {view === 'devtools' && (
             <>
@@ -423,6 +468,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
             onClick={() => { setGameType(spec.gameType!); setInitialScript(spec.initialScript); setView('create'); setLocalErr('') }}
           />
         ))}
+        <GameCard spec={MORE_GAMES_CARD} onClick={() => { setView('moreGames'); setLocalErr('') }} />
         <GameCard spec={DEV_TOOLS_CARD} onClick={() => setView('devtools')} />
       </div>
 

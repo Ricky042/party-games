@@ -16,13 +16,15 @@ import { WhatOnEarthPlayScreen }    from './screens/WhatOnEarthPlayScreen'
 import { SpyfallLobbyScreen }       from './screens/SpyfallLobbyScreen'
 import { SpyfallLocationsScreen }   from './screens/SpyfallLocationsScreen'
 import { SpyfallPlayScreen }        from './screens/SpyfallPlayScreen'
+import { TwoRoomsLobbyScreen }      from './screens/TwoRoomsLobbyScreen'
+import { TwoRoomsPlayScreen }       from './screens/TwoRoomsPlayScreen'
 import { SoloSwitcher }             from './components/SoloSwitcher'
 
 export default function App() {
   const game = useGame()
-  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, loading, error, roomClosed, setRoomClosed, isSoloMode } = game
+  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, loading, error, roomClosed, setRoomClosed, isSoloMode } = game
 
-  const soloOffset = isSoloMode && (gameState || woeGameState || spyfallGameState) ? { paddingTop: 'calc(44px + env(safe-area-inset-top))' } : {}
+  const soloOffset = isSoloMode && (gameState || woeGameState || spyfallGameState || trbGameState) ? { paddingTop: 'calc(44px + env(safe-area-inset-top))' } : {}
 
   if (loading) {
     return (
@@ -80,6 +82,19 @@ export default function App() {
       <>
         <SoloSwitcher game={game} />
         <div style={soloOffset}>{spyfallScreen}</div>
+      </>
+    )
+  }
+
+  // ── Two Rooms and a Boom routing ────────────────────────────────────────────
+  if (trbGameState) {
+    const trbScreen = trbGameState.phase === 'lobby'
+      ? <TwoRoomsLobbyScreen game={game} />
+      : <TwoRoomsPlayScreen key={game.myPlayerId} game={game} />
+    return (
+      <>
+        <SoloSwitcher game={game} />
+        <div style={soloOffset}>{trbScreen}</div>
       </>
     )
   }

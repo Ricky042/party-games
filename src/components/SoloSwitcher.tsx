@@ -3,10 +3,10 @@ import type { useGame } from '../hooks/useGame'
 type GameHook = ReturnType<typeof useGame>
 
 export function SoloSwitcher({ game }: { game: GameHook }) {
-  const { gameState, woeGameState, spyfallGameState, soloPlayerIds, activeSoloPlayerId, switchSoloPlayer, leaveGame } = game
-  // Solo mode currently only supports BotC, What On Earth, and Spyfall (Fake Artist/Skull have
-  // no solo entry point in HomeScreen) — check whichever active game state exists.
-  const activeState = gameState ?? woeGameState ?? spyfallGameState
+  const { gameState, woeGameState, spyfallGameState, trbGameState, soloPlayerIds, activeSoloPlayerId, switchSoloPlayer, leaveGame } = game
+  // Solo mode currently only supports BotC, What On Earth, Spyfall, and Two Rooms and a Boom
+  // (Fake Artist/Skull have no solo entry point in HomeScreen) — check whichever active game state exists.
+  const activeState = gameState ?? woeGameState ?? spyfallGameState ?? trbGameState
   if (!activeState || soloPlayerIds.length === 0) return null
 
   return (

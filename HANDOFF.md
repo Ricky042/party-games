@@ -6,11 +6,12 @@ A mobile-first PWA called **Party Games** that automates several social/party ga
 
 1. **Blood on the Clocktower – Trouble Brewing** (5–15 players, all 18 roles fully automated)
 2. **Blood on the Clocktower – Bad Moon Rising** (all 25 roles fully automated)
-3. **Blood on the Clocktower – Prey** (Phase 1 scaffolding only — see dedicated section below; roles are assigned and shown but don't yet resolve bespoke mechanics)
+3. **Blood on the Clocktower – Prey** (custom neuromod-economy script — see dedicated section below; the neuromod economy and all 21 non-demon roles' mechanics are implemented, tier upgrades still deferred)
 4. **A Fake Artist Goes to New York** (4–10 players, drawing game with an imposter)
 5. **Skull** (2–6 players, bluffing/bidding coaster game)
 6. **What On Earth Are You Talking About?** (4–8+ players, Aliens guess concepts Humans translate; free-for-all or 2-team mode)
 7. **Spyfall** (3–10 players, hidden-role deduction — one Spy vs. everyone else, with a fully player-built location pool)
+8. **Two Rooms and a Boom** (6+ players, official Basic Game rules — the app deals roles/rooms and runs the round clock; leader election, hostage swaps, and the win check happen at the table)
 
 Every player joins on their own phone. The game orchestrates night order, role abilities, information delivery, nominations, and voting — no physical Storyteller needed. Hosted on Vercel; state syncs via Firebase Realtime Database.
 
@@ -92,7 +93,8 @@ a:\BloodOnTheClocktower\
     │   ├── fakeArtist.ts         # FAGameState, FAPlayer, FAStroke, FAPhase
     │   ├── skull.ts              # SkullGameState, SkullPlayer, CoasterType
     │   ├── whatOnEarth.ts        # WOEGameState, WOEPlayer, WOEEarthCard
-    │   └── spyfall.ts            # SpyfallGameState, SpyfallLocation, SpyfallRound, SpyfallVote
+    │   ├── spyfall.ts            # SpyfallGameState, SpyfallLocation, SpyfallRound, SpyfallVote
+    │   └── twoRooms.ts           # TRBGameState, TRBPlayer, TRBRoleId, TRBRoom, TRBTeam
     │
     ├── data/
     │   ├── roles.ts              # All TB + BMR role definitions (ROLES map, MINIONS, TOWNSFOLK arrays)
@@ -129,6 +131,10 @@ a:\BloodOnTheClocktower\
     │   │                         #          startSpyfallRound, nextSpyfallRound, returnToSpyfallLobby,
     │   │                         #          callSpyfallVote, castSpyfallVote, resolveSpyfallVoteTimeout,
     │   │                         #          guessSpyfallLocation, resolveSpyfallRoundTimeout
+    │   ├── twoRoomsLogic.ts      # Two Rooms and a Boom: buildInitialTRBState, startTRBGame
+    │   │                         #   (random room + Basic Game role assignment), advanceTRBRound
+    │   │                         #   (starts next round's timer or ends the game),
+    │   │                         #   returnToTRBLobby, getTRBHostageCounts (official chart)
     │   └── roomCode.ts           # Room code generation, name validation (validateName rejects
     │                              #   empty/invalid/duplicate names and a name matching the room code)
     │
@@ -151,7 +157,9 @@ a:\BloodOnTheClocktower\
     └── screens/
         ├── HomeScreen.tsx        # Hub: game cards in a 2-col grid (GAME_CARDS data + shared
         │                         #   GameCard component; BotC is a full-width "featured" card),
-        │                         #   Join, Development Tools (issues + Solo, replaces the old
+        │                         #   plus a "More Games" card (MORE_GAMES_CARDS — every new game
+        │                         #   goes here from now on, not GAME_CARDS; currently just Prey)
+        │                         #   and Join, Development Tools (issues + Solo, replaces the old
         │                         #   standalone IssuesPanel/Solo link on the home view itself)
         ├── LobbyScreen.tsx       # Room code, seating diagram, drag-to-reorder, Start Game
         ├── RoleRevealScreen.tsx  # Flip-card role reveal; "I know my role" gate
@@ -174,10 +182,17 @@ a:\BloodOnTheClocktower\
         ├── SpyfallLocationsScreen.tsx # Spyfall 'locations' phase: shared contribution screen
         │                              #   every player lands on together in custom mode (add/
         │                              #   host-only remove, capped at 30, host taps Next)
-        └── SpyfallPlayScreen.tsx      # Spyfall: RoleSetupScreen, discussion timer, mandatory
-                                       #   full-screen VotePage (unanimous/30s), Spy's private
-                                       #   location-guess sheet + shared LocationReferenceList,
-                                       #   RoundResultScreen with scoring (Next/Back to Lobby)
+        ├── SpyfallPlayScreen.tsx      # Spyfall: RoleSetupScreen, discussion timer, mandatory
+        │                              #   full-screen VotePage (unanimous/30s), Spy's private
+        │                              #   location-guess sheet + shared LocationReferenceList,
+        │                              #   RoundResultScreen with scoring (Next/Back to Lobby)
+        ├── TwoRoomsLobbyScreen.tsx    # TRB lobby: room code, player list, min-6-players gate,
+        │                              #   "how to play" blurb, Start deals rooms + roles
+        └── TwoRoomsPlayScreen.tsx     # TRB: room + role card, reference card (hostage chart,
+                                       #   win condition), round timer, host-only Continue button
+                                       #   that starts the next round or ends the game — the app
+                                       #   deals roles/rooms and runs the clock only; leader
+                                       #   election and hostage swaps are handled at the table
 ```
 
 ---
@@ -187,6 +202,10 @@ a:\BloodOnTheClocktower\
 `App.tsx` does phase-based routing with no library. The active screen is determined by:
 
 ```
+trbGameState present?       → TRB routing by trbGameState.phase
+  'lobby'                   → TwoRoomsLobbyScreen
+  else                      → TwoRoomsPlayScreen
+
 faGameState present?        → FA routing by faGameState.phase
   'lobby'                   → FakeArtistLobbyScreen
   'wordReveal' | 'drawing'  → FakeArtistDrawScreen
@@ -996,22 +1015,62 @@ Design decisions and simplifications:
 
 ---
 
+## Two Rooms and a Boom Flow
+
+A deliberately thin digitization of the published social-deduction party game (Basic Game rules
+only — the ~93 Advanced character cards are out of scope). The app's job is limited to exactly
+what the user asked for: **deal roles/rooms, show a reference card, run the round clock** —
+everything else (electing a room leader, picking hostages, physically swapping rooms, checking
+the win condition) happens at the table with zero app involvement. This is a much lighter game
+than the others in the catalog; there's no interactive resolution logic to speak of.
+
+- **Setup (`startTRBGame`, `twoRoomsLogic.ts`)** — on Start, every seated player is independently
+  (a) split into Room A / Room B as evenly as possible via one shuffle, and (b) dealt a role via a
+  second, unrelated shuffle: 1 President (Blue), 1 Bomber (Red), a Gambler (Grey) *only if the
+  player count is odd*, and the remaining players split evenly Blue/Red. This matches the official
+  card composition (equal Blue/Red counts around a fixed President+Bomber, Gambler as the "odd
+  player out"). Room and role assignment are intentionally independent shuffles — a room's Blue/Red
+  mix is random, exactly like the physical game.
+- **Rounds (`advanceTRBRound`)** — `roundIndex` is `-1` (roles just dealt, Round 1 not started),
+  then `0`/`1`/`2` for Rounds 1/2/3. `TRB_ROUND_DURATIONS = [180, 120, 60]` seconds, and
+  `getTRBHostageCounts(playerCount)` reproduces the official chart (6-10p → 1/1/1, 11-21p → 2/1/1,
+  22+p → 3/2/1). Round timers **do not auto-advance into each other** — when a round's timer hits
+  0, the app just shows "round over" and waits; the group needs untimed real time to swap hostages
+  before the host taps Continue (labelled "Start Round N" or, after Round 3, "Reveal Winner").
+  This single `advanceTRBRound` call handles every transition, including the final one to
+  `phase: 'ended'`.
+- **No leader/hostage/room-swap state is tracked at all** — deliberately, per explicit user
+  direction ("it doesn't really need to run the game like that"). The reference card
+  (`TwoRoomsPlayScreen.tsx`) shows the hostage chart with the current round highlighted and the
+  win condition text, but the app never knows which room anyone is actually standing in after
+  Round 1 — that's entirely on the group.
+- **Ending** — `phase: 'ended'` just shows a reminder to check the win condition in person (no
+  win/loser computation, since the app doesn't track post-Round-1 room membership) plus a
+  host-only "Play Again" (`returnToTRBLobby`, clears every player's room/team/role, back to
+  `'lobby'`).
+- **Solo Test Mode supported** (`createTRBSoloGame`, min 6 players) for previewing role/room
+  assignment across every seat, same dev-tool rationale as the other games' solo modes.
+
+---
+
 ## Solo Test Mode (`src/hooks/useGame.ts`, `SoloSwitcher.tsx`)
 
-Originally BotC-only; now also supports What On Earth (`createWOESoloGame(playerCount)`) and
-Spyfall (`createSpyfallSoloGame(playerCount)`), both reachable from Home → Development Tools →
+Originally BotC-only; now also supports What On Earth (`createWOESoloGame(playerCount)`),
+Spyfall (`createSpyfallSoloGame(playerCount)`), and Two Rooms and a Boom
+(`createTRBSoloGame(playerCount)`), all reachable from Home → Development Tools →
 🧪 Solo Test Mode → toggle the game-type selector (the old standalone home-screen link was
 folded into the Dev Tools page, see below). Mechanically identical to BotC's solo mode: N fake
 players are created in one room, `soloPlayerIds`/`activeSoloPlayerId` (session-storage-backed,
 key names still say `botc_solo_*` for legacy reasons but are generic in practice) track which
 fake player's POV is currently active, and `switchSoloPlayer(id)` flips `myPlayerId` without
-leaving the room. `SoloSwitcher.tsx` reads `gameState ?? woeGameState ?? spyfallGameState`
-(previously hardcoded to BotC's `gameState` only) so the switcher bar and its `App.tsx` padding
-offset work for any of the three. Once a solo room is created, the host proceeds through the
-*normal* lobby for that game (WOE: pick ffa/teams, assign teams; Spyfall: add locations) — solo
-mode doesn't need any game-specific lobby/play logic, it only needed a way to spin up fake
-players and let the "host" flip between every seat's screen. Fake Artist and Skull still have
-no solo entry point in `HomeScreen.tsx` (not requested, so left as-is).
+leaving the room. `SoloSwitcher.tsx` reads `gameState ?? woeGameState ?? spyfallGameState ??
+trbGameState` (previously hardcoded to BotC's `gameState` only) so the switcher bar and its
+`App.tsx` padding offset work for any of the four. Once a solo room is created, the host proceeds
+through the *normal* lobby for that game (WOE: pick ffa/teams, assign teams; Spyfall: add
+locations; TRB: just Start once 6+ fake players exist) — solo mode doesn't need any game-specific
+lobby/play logic, it only needed a way to spin up fake players and let the "host" flip between
+every seat's screen. Fake Artist and Skull still have no solo entry point in `HomeScreen.tsx`
+(not requested, so left as-is).
 
 ---
 
