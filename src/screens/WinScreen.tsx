@@ -87,33 +87,54 @@ export function WinScreen({ game }: { game: GameHook }) {
             const isEvil  = ROLES[p.role].alignment === 'evil'
             const isDrunk = p.role === 'drunk'
             const typeLabel = isDemon ? 'DEMON' : ROLES[p.role].type === 'minion' ? 'MINION' : isEvil ? 'EVIL' : 'GOOD'
+
+            // Info the game assigns automatically and never surfaces to anyone during play —
+            // worth a trivia note here since this is the only place it'll ever be seen.
+            const isFTRedHerring = gameState.fortuneTellerRedHerringId === p.id
+            const isCryptoMark   = gameState.cryptographerMarkedId === p.id
+            const hiddenNote = isFTRedHerring
+              ? "🔮 Showed as the Demon to the Fortune Teller all game"
+              : isCryptoMark
+              ? "🔒 Secretly marked for the Cryptographer's guess"
+              : null
+
             return (
               <div key={p.id} style={{
-                display: 'flex', alignItems: 'center',
-                height: isDemon ? 48 : 44,
-                padding: '0 12px',
+                display: 'flex', flexDirection: 'column', justifyContent: 'center',
+                minHeight: isDemon ? 48 : 44,
+                padding: hiddenNote ? '7px 12px' : '0 12px',
                 borderRadius: 8,
                 borderLeft: isDemon ? '4px solid #ef4444' : `3px solid ${color}`,
                 background: isDemon ? 'rgba(180,20,20,.08)' : 'rgba(255,255,255,.02)',
               }}>
-                {isDemon && <span style={{ fontSize: 18, marginRight: 10, flexShrink: 0 }}>💀</span>}
-                <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#f0dca0', flex: 1 }}>
-                  {p.name}{!p.alive ? ' ✝' : ''}
-                </span>
-                <span style={{ fontFamily: 'Georgia, serif', fontSize: 11,
-                               color: isDemon ? 'rgba(239,68,68,.8)' : 'rgba(136,120,168,.6)', marginRight: 8 }}>
-                  The {ROLES[p.role].name}
-                  {isDrunk ? ` (thought ${ROLES[p.displayRole].name})` : ''}
-                </span>
-                <div style={{
-                  padding: '3px 8px', borderRadius: 4,
-                  background: isEvil ? 'rgba(180,20,20,.2)' : 'rgba(34,197,94,.12)',
-                  border: isEvil ? '1px solid rgba(239,68,68,.3)' : '1px solid rgba(34,197,94,.3)',
-                  fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 1,
-                  color: isEvil ? '#ef4444' : '#4ade80', flexShrink: 0,
-                }}>
-                  {typeLabel}
+                <div style={{ display: 'flex', alignItems: 'center' }}>
+                  {isDemon && <span style={{ fontSize: 18, marginRight: 10, flexShrink: 0 }}>💀</span>}
+                  <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#f0dca0', flex: 1 }}>
+                    {p.name}{!p.alive ? ' ✝' : ''}
+                  </span>
+                  <span style={{ fontFamily: 'Georgia, serif', fontSize: 11,
+                                 color: isDemon ? 'rgba(239,68,68,.8)' : 'rgba(136,120,168,.6)', marginRight: 8 }}>
+                    The {ROLES[p.role].name}
+                    {isDrunk ? ` (thought ${ROLES[p.displayRole].name})` : ''}
+                  </span>
+                  <div style={{
+                    padding: '3px 8px', borderRadius: 4,
+                    background: isEvil ? 'rgba(180,20,20,.2)' : 'rgba(34,197,94,.12)',
+                    border: isEvil ? '1px solid rgba(239,68,68,.3)' : '1px solid rgba(34,197,94,.3)',
+                    fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 1,
+                    color: isEvil ? '#ef4444' : '#4ade80', flexShrink: 0,
+                  }}>
+                    {typeLabel}
+                  </div>
                 </div>
+                {hiddenNote && (
+                  <p style={{
+                    fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 10.5,
+                    color: '#c9a84c', marginTop: 3, marginLeft: isDemon ? 28 : 0,
+                  }}>
+                    {hiddenNote}
+                  </p>
+                )}
               </div>
             )
           })}
