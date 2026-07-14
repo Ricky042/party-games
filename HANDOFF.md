@@ -158,7 +158,7 @@ a:\BloodOnTheClocktower\
         ├── HomeScreen.tsx        # Hub: game cards in a 2-col grid (GAME_CARDS data + shared
         │                         #   GameCard component; BotC is a full-width "featured" card),
         │                         #   plus a "More Games" card (MORE_GAMES_CARDS — every new game
-        │                         #   goes here from now on, not GAME_CARDS; currently just Prey)
+        │                         #   goes here from now on, not GAME_CARDS; currently Prey + Skull)
         │                         #   and Join, Development Tools (issues + Solo, replaces the old
         │                         #   standalone IssuesPanel/Solo link on the home view itself)
         ├── LobbyScreen.tsx       # Room code, seating diagram, drag-to-reorder, Start Game

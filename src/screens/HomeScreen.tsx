@@ -90,14 +90,6 @@ const GAME_CARDS: GameCardSpec[] = [
     iconFill: '#08140f', titleColor: '#d8f5e2',
   },
   {
-    key: 'skull', gameType: 'skull', title: 'Skull', subtitle: '2–6 players · Roses & Skulls',
-    badge: 'Bluffing', badgeColor: '#f5e6c8',
-    gradient: 'linear-gradient(145deg, #1a0808 0%, #120610 55%, #0c0b10 100%)',
-    glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(180,20,20,.28), transparent 65%)',
-    iconGradient: 'linear-gradient(145deg, #6b2121, #3d0d0d)',
-    iconFill: 'rgba(239,68,68,.8)', titleColor: '#f5e6c8',
-  },
-  {
     key: 'spyfall', gameType: 'spyfall', title: 'Spyfall', subtitle: '3–10 players · Build your own locations',
     badge: 'Deduction', badgeColor: '#c2a76e',
     gradient: 'linear-gradient(145deg, #2e2415 0%, #1c150c 55%, #0b0904 100%)',
@@ -125,6 +117,14 @@ const MORE_GAMES_CARDS: GameCardSpec[] = [
     glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(47,111,111,.35), transparent 65%)',
     iconGradient: 'linear-gradient(145deg, #e8c766, #8a6f1c)',
     iconFill: '#12100c', titleColor: '#e8c766',
+  },
+  {
+    key: 'skull', gameType: 'skull', title: 'Skull', subtitle: '2–6 players · Roses & Skulls',
+    badge: 'Bluffing', badgeColor: '#f5e6c8',
+    gradient: 'linear-gradient(145deg, #1a0808 0%, #120610 55%, #0c0b10 100%)',
+    glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(180,20,20,.28), transparent 65%)',
+    iconGradient: 'linear-gradient(145deg, #6b2121, #3d0d0d)',
+    iconFill: 'rgba(239,68,68,.8)', titleColor: '#f5e6c8',
   },
 ]
 
