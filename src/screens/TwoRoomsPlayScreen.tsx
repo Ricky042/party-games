@@ -15,7 +15,7 @@ function fmtClock(seconds: number): string {
 }
 
 export function TwoRoomsPlayScreen({ game }: { game: GameHook }) {
-  const { trbGameState, trbMyPlayer, trbAmHost, updateRoom, leaveGame } = game
+  const { trbGameState, trbMyPlayer, trbAmHost, updateRoom, leaveGame, closeRoom } = game
 
   const [timeLeft, setTimeLeft] = useState<number | null>(null)
   const trbGameRef = useRef(trbGameState)
@@ -140,7 +140,18 @@ export function TwoRoomsPlayScreen({ game }: { game: GameHook }) {
 
       <div className="px-[18px] pb-[10px] pt-3 z-10 flex-shrink-0 flex flex-col gap-3">
         {phase === 'ended' ? (
-          trbAmHost ? <GoldCTA label="Play Again" onClick={handlePlayAgain} /> : (
+          trbAmHost ? (
+            <>
+              <GoldCTA label="Play Again" onClick={handlePlayAgain} />
+              <button
+                className="touch-manipulation py-1"
+                style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.5)', textAlign: 'center' }}
+                onClick={closeRoom}
+              >
+                ✕ Close Room
+              </button>
+            </>
+          ) : (
             <p className="text-center" style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>Waiting for host…</p>
           )
         ) : trbAmHost && awaitingAdvance ? (
