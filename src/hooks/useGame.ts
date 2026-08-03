@@ -212,6 +212,18 @@ function gamesRef(roomCode: string) {
   return ref(db, `games/${roomCode}`)
 }
 
+// generateRoomCode() has no collision check of its own — with 33^6 ≈ 1.3B possible codes a
+// collision is rare, but a raw set() on a collision would silently overwrite someone else's
+// live game. Confirm the code is actually free before handing it back.
+async function generateUniqueRoomCode(): Promise<string> {
+  for (let i = 0; i < 10; i++) {
+    const code = generateRoomCode()
+    const snap = await get(gamesRef(code))
+    if (!snap.exists()) return code
+  }
+  throw new Error('Could not generate a unique room code — please try again.')
+}
+
 // Delete rooms older than 24 hours — runs fire-and-forget on room creation
 async function cleanupStaleRooms() {
   const cutoff = Date.now() - 24 * 60 * 60 * 1000
@@ -397,7 +409,7 @@ export function useGame() {
 
   // ── Create a new game ────────────────────────────────────────────────────────
   const createGame = useCallback(async (hostName: string, initialScript?: BotcScript): Promise<string> => {
-    const code = generateRoomCode()
+    const code = await generateUniqueRoomCode()
     const hostPlayer: Player = {
       id: connectionOwnerId, name: hostName,
       role: 'washerwoman', displayRole: 'washerwoman',
@@ -430,7 +442,7 @@ export function useGame() {
 
   // ── Create solo test game ─────────────────────────────────────────────────────
   const createSoloGame = useCallback(async (playerCount: number): Promise<string> => {
-    const code = generateRoomCode()
+    const code = await generateUniqueRoomCode()
     const playerIds = Array.from({ length: playerCount }, generatePlayerId)
     const players: Record<string, Player> = {}
 
@@ -471,7 +483,7 @@ export function useGame() {
 
   // ── Create Fake Artist game ───────────────────────────────────────────────────
   const createFAGame = useCallback(async (hostName: string): Promise<string> => {
-    const code = generateRoomCode()
+    const code = await generateUniqueRoomCode()
     const hostPlayer = buildFAPlayer(connectionOwnerId, hostName, true, 0)
     const initialState: FAGameState = {
       gameType: 'fakeArtist',
@@ -504,7 +516,7 @@ export function useGame() {
 
   // ── Create Skull game ────────────────────────────────────────────────────────
   const createSkullGame = useCallback(async (hostName: string): Promise<string> => {
-    const code = generateRoomCode()
+    const code = await generateUniqueRoomCode()
     const initialState = buildInitialSkullState(code, connectionOwnerId, hostName)
     cleanupStaleRooms()
     await set(gamesRef(code), initialState)
@@ -515,7 +527,7 @@ export function useGame() {
 
   // ── Create What On Earth Are You Talking About? game ──────────────────────────
   const createWOEGame = useCallback(async (hostName: string): Promise<string> => {
-    const code = generateRoomCode()
+    const code = await generateUniqueRoomCode()
     const initialState = buildInitialWOEState(code, connectionOwnerId, hostName)
     cleanupStaleRooms()
     await set(gamesRef(code), initialState)
@@ -526,7 +538,7 @@ export function useGame() {
 
   // ── Create solo test game for What On Earth ───────────────────────────────────
   const createWOESoloGame = useCallback(async (playerCount: number): Promise<string> => {
-    const code = generateRoomCode()
+    const code = await generateUniqueRoomCode()
     const playerIds = Array.from({ length: playerCount }, generatePlayerId)
     const initialState = buildInitialWOEState(code, playerIds[0], SOLO_NAMES[0] ?? 'Player 1')
     const players: WOEGameState['players'] = { ...initialState.players }
@@ -549,7 +561,7 @@ export function useGame() {
 
   // ── Create Spyfall game ───────────────────────────────────────────────────────
   const createSpyfallGame = useCallback(async (hostName: string): Promise<string> => {
-    const code = generateRoomCode()
+    const code = await generateUniqueRoomCode()
     const initialState = buildInitialSpyfallState(code, connectionOwnerId, hostName)
     cleanupStaleRooms()
     await set(gamesRef(code), initialState)
@@ -560,7 +572,7 @@ export function useGame() {
 
   // ── Create solo test game for Spyfall ──────────────────────────────────────────
   const createSpyfallSoloGame = useCallback(async (playerCount: number): Promise<string> => {
-    const code = generateRoomCode()
+    const code = await generateUniqueRoomCode()
     const playerIds = Array.from({ length: playerCount }, generatePlayerId)
     const initialState = buildInitialSpyfallState(code, playerIds[0], SOLO_NAMES[0] ?? 'Player 1')
     const players: SpyfallGameState['players'] = { ...initialState.players }
@@ -583,7 +595,7 @@ export function useGame() {
 
   // ── Create Two Rooms and a Boom game ──────────────────────────────────────────
   const createTRBGame = useCallback(async (hostName: string): Promise<string> => {
-    const code = generateRoomCode()
+    const code = await generateUniqueRoomCode()
     const initialState = buildInitialTRBState(code, connectionOwnerId, hostName)
     cleanupStaleRooms()
     await set(gamesRef(code), initialState)
@@ -594,7 +606,7 @@ export function useGame() {
 
   // ── Create solo test game for Two Rooms and a Boom ────────────────────────────
   const createTRBSoloGame = useCallback(async (playerCount: number): Promise<string> => {
-    const code = generateRoomCode()
+    const code = await generateUniqueRoomCode()
     const playerIds = Array.from({ length: playerCount }, generatePlayerId)
     const initialState = buildInitialTRBState(code, playerIds[0], SOLO_NAMES[0] ?? 'Player 1')
     const players: TRBGameState['players'] = { ...initialState.players }

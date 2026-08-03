@@ -1,0 +1,14 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "games": {
+      ".indexOn": ["createdAt"],
+      "$roomCode": {
+        ".read": true,
+        ".write": true,
+        ".validate": "$roomCode.matches(/^[A-HJ-NP-Z2-9]{6}$/) && newData.hasChildren(['roomCode', 'phase'])"
+      }
+    }
+  }
+}
