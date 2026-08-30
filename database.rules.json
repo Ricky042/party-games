@@ -15,8 +15,12 @@
       ".write": true,
       ".indexOn": ["createdAt"],
       "$issueId": {
-        ".validate": "newData.hasChildren(['text', 'resolved', 'createdAt']) && newData.child('text').isString() && newData.child('resolved').isBoolean() && newData.child('createdAt').isNumber()"
+        ".validate": "newData.hasChildren(['text', 'resolved', 'createdAt']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 1000 && newData.child('resolved').isBoolean() && newData.child('createdAt').isNumber()"
       }
+    },
+    "rateLimits": {
+      ".read": true,
+      ".write": true
     }
   }
 }

@@ -1,17 +1,32 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useIssues } from '../hooks/useIssues'
+
+const CONFIRM_TIMEOUT_MS = 3000
 
 export function IssuesPanel() {
   const { issues, addIssue, resolveIssue } = useIssues()
   const [open, setOpen] = useState(false)
   const [adding, setAdding] = useState(false)
   const [text, setText] = useState('')
+  const [confirmingId, setConfirmingId] = useState<string | null>(null)
+  const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   function submitIssue() {
     if (!text.trim()) return
     addIssue(text)
     setText('')
     setAdding(false)
+  }
+
+  function handleDeleteClick(id: string) {
+    if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current)
+    if (confirmingId === id) {
+      setConfirmingId(null)
+      resolveIssue(id)
+      return
+    }
+    setConfirmingId(id)
+    confirmTimerRef.current = setTimeout(() => setConfirmingId(null), CONFIRM_TIMEOUT_MS)
   }
 
   const label = issues.length === 0 ? 'No open issues' : `${issues.length} open issue${issues.length !== 1 ? 's' : ''}`
@@ -71,11 +86,20 @@ export function IssuesPanel() {
               </div>
               <button
                 className="flex-shrink-0 touch-manipulation"
-                style={{ fontSize: 14, color: 'rgba(136,120,168,.5)', padding: '0 2px', lineHeight: 1 }}
-                onClick={() => resolveIssue(issue.id)}
-                title="Mark resolved"
+                style={{
+                  fontFamily: 'Georgia, serif',
+                  fontSize: confirmingId === issue.id ? 10 : 14,
+                  color: confirmingId === issue.id ? '#f87171' : 'rgba(136,120,168,.5)',
+                  padding: confirmingId === issue.id ? '3px 7px' : '0 2px',
+                  lineHeight: 1,
+                  border: confirmingId === issue.id ? '1px solid rgba(239,68,68,.4)' : 'none',
+                  borderRadius: 6,
+                  background: confirmingId === issue.id ? 'rgba(239,68,68,.12)' : 'none',
+                }}
+                onClick={() => handleDeleteClick(issue.id)}
+                title={confirmingId === issue.id ? 'Tap again to confirm' : 'Mark resolved'}
               >
-                ✕
+                {confirmingId === issue.id ? 'Sure?' : '✕'}
               </button>
             </div>
           ))}
