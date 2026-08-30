@@ -1,0 +1,57 @@
+name: Claude Auto-Fix Issue
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  id-token: write
+
+jobs:
+  fix-issue:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Setup git identity
+        run: |
+          git config --global user.email "claude[bot]@users.noreply.github.com"
+          git config --global user.name "claude[bot]"
+
+      - name: Fix issue with Claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN_2 }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            ISSUE NUMBER: ${{ github.event.issue.number }}
+            TITLE: ${{ github.event.issue.title }}
+            BODY: ${{ github.event.issue.body }}
+
+            This was reported via the in-app bug tracker of a React + TypeScript + Vite +
+            Firebase Realtime Database party-games PWA (Blood on the Clocktower and several
+            other social party games, all state-synced through Firebase). Investigate the
+            codebase, find the most likely root cause, and implement the smallest correct fix —
+            don't refactor unrelated code.
+
+            - Create a branch named claude/issue-${{ github.event.issue.number }}.
+            - Run `npm run build` (tsc + vite build) and make sure it's clean before committing.
+            - Commit WITHOUT any Claude/Anthropic co-author line — this repo's CLAUDE.md
+              explicitly forbids adding one.
+            - Push the branch and open a pull request against main with `gh pr create`, with the
+              PR body referencing "Closes #${{ github.event.issue.number }}" plus a short
+              explanation of the root cause and the fix.
+            - Request Ricky042 as a reviewer: `gh pr edit --add-reviewer Ricky042`.
+            - Comment on the original issue linking the PR you opened.
+
+            If the report is too vague to act on confidently (not reproducible, not actually a
+            bug, or missing the detail needed to locate it), just comment on the issue
+            explaining why and do not open a PR.
+          claude_args: |
+            --allowedTools "Edit,MultiEdit,Write,Read,Glob,Grep,Bash(git:*),Bash(npm:*),Bash(gh:*)"
+            --max-turns 30

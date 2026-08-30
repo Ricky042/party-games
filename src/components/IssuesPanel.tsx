@@ -54,9 +54,21 @@ export function IssuesPanel() {
               className="flex items-start justify-between gap-2"
               style={{ padding: '8px 12px', borderBottom: '1px solid rgba(136,120,168,.1)' }}
             >
-              <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(201,185,220,.8)', lineHeight: 1.45, flex: 1 }}>
-                {issue.text}
-              </p>
+              <div style={{ flex: 1 }}>
+                <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(201,185,220,.8)', lineHeight: 1.45 }}>
+                  {issue.text}
+                </p>
+                {issue.githubIssueUrl && (
+                  <a
+                    href={issue.githubIssueUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ fontFamily: 'Georgia, serif', fontSize: 10.5, color: 'rgba(201,168,76,.7)', textDecoration: 'none' }}
+                  >
+                    View on GitHub ↗
+                  </a>
+                )}
+              </div>
               <button
                 className="flex-shrink-0 touch-manipulation"
                 style={{ fontSize: 14, color: 'rgba(136,120,168,.5)', padding: '0 2px', lineHeight: 1 }}

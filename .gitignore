@@ -34,3 +34,6 @@ pnpm-debug.log*
 
 # The handoff files and graphics
 design_handoff_party_games/
+
+.vercel
+.env*

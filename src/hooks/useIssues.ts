@@ -7,6 +7,8 @@ export interface Issue {
   text: string
   resolved: boolean
   createdAt: number
+  githubIssueUrl?: string
+  githubIssueNumber?: number
 }
 
 export function useIssues() {
@@ -26,7 +28,14 @@ export function useIssues() {
   }, [])
 
   function addIssue(text: string) {
-    push(ref(db, 'issues'), { text: text.trim(), resolved: false, createdAt: Date.now() })
+    const trimmed = text.trim()
+    const newRef = push(ref(db, 'issues'), { text: trimmed, resolved: false, createdAt: Date.now() })
+    // Best-effort bridge to a real GitHub issue — never blocks the in-app tracker if it fails.
+    fetch('/api/create-github-issue', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: newRef.key, text: trimmed }),
+    }).catch(() => {})
   }
 
   function resolveIssue(id: string) {
