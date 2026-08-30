@@ -54,4 +54,4 @@ jobs:
             explaining why and do not open a PR.
           claude_args: |
             --allowedTools "Edit,MultiEdit,Write,Read,Glob,Grep,Bash(git:*),Bash(npm:*),Bash(gh:*)"
-            --max-turns 30
+            --max-turns 60
