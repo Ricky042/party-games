@@ -148,7 +148,11 @@ export function LobbyScreen({ game }: { game: GameHook }) {
 
       {/* Back nav */}
       <div style={{ display: 'flex', alignItems: 'center', height: 40, padding: '0 18px', flexShrink: 0, position: 'relative', zIndex: 5 }}>
-        <span style={{ fontFamily: 'Georgia, serif', fontSize: 18, color: `${accentColor}cc` }}>←</span>
+        <button
+          onClick={() => setConfirming(amHost ? 'close' : 'leave')}
+          className="touch-manipulation"
+          style={{ fontFamily: 'Georgia, serif', fontSize: 18, color: `${accentColor}cc`, background: 'none', border: 'none', cursor: 'pointer', padding: '4px 8px 4px 0' }}
+        >←</button>
         <span style={{ fontFamily: headerFont, fontSize: isPrey ? 14 : 12, letterSpacing: isPrey ? 2 : 1, color: accentColor, flex: 1, textAlign: 'center' }}>
           {isPrey ? 'Prey' : 'Blood on the Clocktower'}
         </span>
@@ -383,36 +387,38 @@ export function LobbyScreen({ game }: { game: GameHook }) {
         paddingBottom: 'max(env(safe-area-inset-bottom), 14px)',
         display: 'flex', flexDirection: 'column', gap: 8,
       }}>
-        {/* Script selector */}
-        <div>
-          <div style={{ fontFamily: 'Georgia,serif', fontSize: 8, letterSpacing: 3, color: '#7a6d9a', textTransform: 'uppercase', marginBottom: 5 }}>
-            Script
+        {/* Script selector — Prey is its own separate entry point (Home → More Games → Prey)
+            and is never offered here, nor can a Prey room switch away from Prey. */}
+        {!isPrey && (
+          <div>
+            <div style={{ fontFamily: 'Georgia,serif', fontSize: 8, letterSpacing: 3, color: '#7a6d9a', textTransform: 'uppercase', marginBottom: 5 }}>
+              Script
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              {([
+                { id: 'troubleBrewing' as BotcScript, label: 'Trouble Brewing', emoji: '🩸' },
+                { id: 'badMoonRising'  as BotcScript, label: 'Bad Moon Rising',  emoji: '🌙' },
+              ] as const).map(s => {
+                const active = selectedScript === s.id
+                return (
+                  <button
+                    key={s.id}
+                    style={{
+                      flex: 1, padding: '7px 12px', borderRadius: 10, textAlign: 'center',
+                      fontFamily: 'Georgia,serif', fontSize: 12, cursor: 'pointer',
+                      color:      active ? '#e2c97e' : 'rgba(122,109,154,.6)',
+                      background: active ? 'rgba(201,168,76,.12)' : 'rgba(255,255,255,.03)',
+                      border:     active ? '1px solid rgba(201,168,76,.5)' : '1px solid rgba(255,255,255,.07)',
+                    }}
+                    onClick={() => amHost && setSelectedScript(s.id)}
+                  >
+                    {s.emoji} {s.label}
+                  </button>
+                )
+              })}
+            </div>
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            {([
-              { id: 'troubleBrewing' as BotcScript, label: 'Trouble Brewing', emoji: '🩸' },
-              { id: 'badMoonRising'  as BotcScript, label: 'Bad Moon Rising',  emoji: '🌙' },
-              { id: 'prey'           as BotcScript, label: 'Prey',            emoji: '🧬' },
-            ] as const).map(s => {
-              const active = selectedScript === s.id
-              return (
-                <button
-                  key={s.id}
-                  style={{
-                    flex: 1, padding: '7px 12px', borderRadius: 10, textAlign: 'center',
-                    fontFamily: 'Georgia,serif', fontSize: 12, cursor: 'pointer',
-                    color:      active ? '#e2c97e' : 'rgba(122,109,154,.6)',
-                    background: active ? 'rgba(201,168,76,.12)' : 'rgba(255,255,255,.03)',
-                    border:     active ? '1px solid rgba(201,168,76,.5)' : '1px solid rgba(255,255,255,.07)',
-                  }}
-                  onClick={() => amHost && setSelectedScript(s.id)}
-                >
-                  {s.emoji} {s.label}
-                </button>
-              )
-            })}
-          </div>
-        </div>
+        )}
 
         {/* Role composition */}
         {setup && (

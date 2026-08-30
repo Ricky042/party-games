@@ -9,6 +9,14 @@
         ".write": true,
         ".validate": "$roomCode.matches(/^[A-HJ-NP-Z2-9]{6}$/) && newData.hasChildren(['roomCode', 'phase'])"
       }
+    },
+    "issues": {
+      ".read": true,
+      ".write": true,
+      ".indexOn": ["createdAt"],
+      "$issueId": {
+        ".validate": "newData.hasChildren(['text', 'resolved', 'createdAt']) && newData.child('text').isString() && newData.child('resolved').isBoolean() && newData.child('createdAt').isNumber()"
+      }
     }
   }
 }
