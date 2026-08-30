@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { ref, onValue, push, update } from 'firebase/database'
 import { db } from '../firebase'
 
+const GITHUB_REPO = 'Ricky042/botc-controller'
+
 export interface Issue {
   id: string
   text: string
@@ -24,6 +26,7 @@ export function useIssues() {
         .filter(i => !i.resolved)
         .sort((a, b) => a.createdAt - b.createdAt)
       setIssues(list)
+      syncClosedGithubIssues(list)
     })
   }, [])
 
@@ -43,4 +46,22 @@ export function useIssues() {
   }
 
   return { issues, addIssue, resolveIssue }
+}
+
+// A fix PR closes its linked GitHub issue on merge ("Closes #N"), but that never
+// touches the Firebase-backed in-app list. Since issue state is public, poll GitHub
+// directly and resolve the in-app issue once its linked GitHub issue is closed.
+function syncClosedGithubIssues(list: Issue[]) {
+  list
+    .filter(i => i.githubIssueNumber)
+    .forEach(i => {
+      fetch(`https://api.github.com/repos/${GITHUB_REPO}/issues/${i.githubIssueNumber}`)
+        .then(res => (res.ok ? res.json() : null))
+        .then(data => {
+          if (data?.state === 'closed') {
+            update(ref(db, `issues/${i.id}`), { resolved: true })
+          }
+        })
+        .catch(() => {})
+    })
 }
