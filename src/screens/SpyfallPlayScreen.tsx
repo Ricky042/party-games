@@ -268,11 +268,12 @@ function RoleSetupScreen({
 }
 
 // A called vote pulls EVERY player into this mandatory full-screen page (not a dismissible
-// sheet — there's no way to back out except waiting out the clock) for up to VOTE_WINDOW_MS
-// (30s). It only resolves — ending the round either way — once every single seated player has
-// voted and all of them agree on the same one suspect; anything short of that (including a
-// clear but non-unanimous majority) just keeps waiting. See castSpyfallVote/
-// resolveSpyfallVoteTimeout in spyfallLogic.ts for the actual resolution logic.
+// sheet — there's no way to back out except waiting out the clock) for the full VOTE_WINDOW_MS
+// (30s), always — it never resolves early. Anyone can change their vote as many times as they
+// like right up until the timer hits 0, at which point it resolves — ending the round either
+// way — only if everyone (bar the accused) unanimously agrees on one suspect; anything short of
+// that (including a clear but non-unanimous majority) resolves to nothing and play continues.
+// See castSpyfallVote/resolveSpyfallVoteTimeout in spyfallLogic.ts for the actual resolution logic.
 function VotePage({
   gs, myPlayerId, onVote,
 }: {
@@ -288,7 +289,6 @@ function VotePage({
   const callerName = gs.players[vote.callerPlayerId]?.name ?? '?'
   const myVote = vote.votes[myPlayerId]
   const votedCount = Object.keys(vote.votes).length
-  const locked = votedCount >= gs.seatOrder.length
   const tally: Record<string, number> = {}
   for (const suspectId of Object.values(vote.votes)) tally[suspectId] = (tally[suspectId] ?? 0) + 1
   const candidates = gs.seatOrder.filter(id => gs.players[id] && id !== myPlayerId)
@@ -302,16 +302,11 @@ function VotePage({
       </div>
       <div className="flex-1 min-h-0 overflow-y-auto relative z-[1] flex flex-col items-center gap-3 px-[18px] py-2">
         <p style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 11.5, color: 'rgba(156,143,116,.9)', textAlign: 'center' }}>
-          {callerName} called an interrogation. Everyone else must unanimously agree on one suspect (they don't need to vote themselves) — a split vote just returns to discussion.
+          {callerName} called an interrogation. Everyone else must unanimously agree on one suspect (they don't need to vote themselves) — a split vote just returns to discussion. You can change your mind as many times as you like until the timer runs out.
         </p>
         <p style={{ fontFamily: SPYFALL_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 2, color: SPYFALL.muted, textTransform: 'uppercase' }}>
           {votedCount} / {gs.seatOrder.length} have testified
         </p>
-        {locked && (
-          <p style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 12, color: SPYFALL.stampRedBright, textAlign: 'center' }}>
-            🔒 Not unanimous — testimony locked, returning to discussion shortly…
-          </p>
-        )}
         <div className="w-full max-w-sm flex flex-col gap-1.5">
           {candidates.map(id => {
             const p = gs.players[id]
@@ -320,14 +315,12 @@ function VotePage({
             return (
               <button
                 key={id}
-                onClick={() => !locked && onVote(id)}
-                disabled={locked}
+                onClick={() => onVote(id)}
                 className="w-full touch-manipulation active:scale-[.98] transition-transform flex items-center gap-2.5"
                 style={{
                   height: 52, padding: '0 12px', borderRadius: 3,
                   background: SPYFALL.paper,
                   border: selected ? `2px solid ${SPYFALL.stampRed}` : 'none',
-                  opacity: locked && !selected ? 0.5 : 1,
                 }}
               >
                 <RedactBar width={30} height={30} style={{ flexShrink: 0 }} />

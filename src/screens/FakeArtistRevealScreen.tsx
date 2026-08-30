@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
-import { submitFAGuess, skipToFAVoting, submitFAVote, endFAVoting, returnToFALobby } from '../utils/faGameLogic'
+import { submitFAGuess, submitFADecoy, resolveFAGuessPhase, submitFAVote, endFAVoting, returnToFALobby } from '../utils/faGameLogic'
 import type { FAGameState } from '../types/fakeArtist'
 import { GoldCTA, SignalTopBar } from '../components/shared'
 
@@ -24,6 +24,7 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
   const { faGameState, faMyPlayer, faAmHost, updateRoom, closeRoom } = game
 
   const [guess, setGuess]           = useState('')
+  const [guessSubmittedLocally, setGuessSubmittedLocally] = useState(false)
   const [decoyGuess, setDecoyGuess] = useState('')
   const [decoySubmitted, setDecoySubmitted] = useState(false)
   const [timeLeft, setTimeLeft]     = useState<number | null>(null)
@@ -43,16 +44,24 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
   useEffect(() => { faGameRef.current = faGameState })
   useEffect(() => { faAmHostRef.current = faAmHost })
 
+  // Resolves once every seated player has submitted (real guess or decoy) OR the timer runs
+  // out — never the instant any one person submits, so nothing about the timing of the phase
+  // change can single out the real Fake Artist to anyone watching the table.
   useEffect(() => {
     if (phase !== 'reveal' || !guessTimerEndsAt) { setTimeLeft(null); return }
-    let skipped = false
+    let resolved = false
     const tick = () => {
       const left = Math.max(0, Math.ceil((guessTimerEndsAt - Date.now()) / 1000))
       setTimeLeft(left)
-      if (left === 0 && faAmHostRef.current && !skipped) {
-        skipped = true
-        const gs = faGameRef.current
-        if (gs) updateRoom(skipToFAVoting(gs)).catch(() => {})
+      if (resolved || !faAmHostRef.current) return
+      const gs = faGameRef.current
+      if (!gs) return
+      const seatOrder = gs.seatOrder ?? []
+      const submitted = gs.guessSubmitted ?? {}
+      const allSubmitted = seatOrder.length > 0 && seatOrder.every(id => submitted[id])
+      if (left === 0 || allSubmitted) {
+        resolved = true
+        updateRoom(resolveFAGuessPhase(gs)).catch(() => {})
       }
     }
     tick()
@@ -93,8 +102,15 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
   })).sort((a, b) => b.voteCount - a.voteCount)
 
   async function handleGuess() {
-    if (!guess.trim() || !faGameState) return
-    await updateRoom(submitFAGuess(faGameState, guess.trim()))
+    if (!guess.trim() || !faGameState || !faMyPlayer || guessSubmittedLocally) return
+    setGuessSubmittedLocally(true)
+    await updateRoom(submitFAGuess(faMyPlayer.id, guess.trim()))
+  }
+
+  function handleDecoySubmit() {
+    if (!decoyGuess.trim() || decoySubmitted || !faMyPlayer) return
+    setDecoySubmitted(true)
+    updateRoom(submitFADecoy(faMyPlayer.id)).catch(() => {})
   }
 
   async function handleVote(suspectId: string) {
@@ -284,10 +300,18 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
   }
 
   // ── Reveal (fake artist guesses) ────────────────────────────────────────────
+  const guessSubmitted = faGameState.guessSubmitted ?? {}
+  const submittedCount = Object.keys(guessSubmitted).length
+
   return (
     <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
       <div className="pt-3">
-        <SignalTopBar game="FAKE ARTIST" phase="Reveal" right={timeLeft !== null ? `${timeLeft}s` : undefined} rightGold={!!timeLeft && timeLeft <= 10} />
+        <SignalTopBar
+          game="FAKE ARTIST"
+          phase="Reveal"
+          right={timeLeft !== null ? `${timeLeft}s · ${submittedCount} / ${totalPlayers} typed` : `${submittedCount} / ${totalPlayers} typed`}
+          rightGold={!!timeLeft && timeLeft <= 10}
+        />
       </div>
 
       <div className="flex-1 flex flex-col gap-4 px-[18px] pt-2 z-10 overflow-y-auto pb-6">
@@ -298,6 +322,9 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
           </p>
           <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8', marginTop: 2 }}>
             Category: {faGameState.category}
+          </p>
+          <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 11, color: '#8878a8', marginTop: 6 }}>
+            Everyone types a guess below — this keeps it a secret who's really guessing. We move on once everyone's submitted.
           </p>
         </div>
 
@@ -318,12 +345,17 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
           })}
         </div>
 
-        {/* Fake artist guess input */}
+        {/* Fake artist guess input — deliberately the SAME box styling, layout, and button
+            treatment for both branches, so a glance at someone's screen can't tell who's got
+            the red "you're the imposter" box and who doesn't. The two prompts still say
+            different things (the real guess has real stakes), but nothing about color or shape
+            gives it away any more. */}
+
         {isFakeArtist ? (
           <div className="rounded-[16px] p-4 flex flex-col gap-3"
-               style={{ background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.3)' }}>
-            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#f87171' }}>
-              You are the Fake Artist — guess the word to win!
+               style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)' }}>
+            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#8878a8' }}>
+              Someone's guessing the word right now — jot down your own guess too, so no one can tell who the real Fake Artist is.
             </p>
             <div className="flex gap-2">
               <input
@@ -332,21 +364,26 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
                 onChange={e => setGuess(e.target.value)}
                 placeholder="What was being drawn?"
                 onKeyDown={e => e.key === 'Enter' && handleGuess()}
+                disabled={guessSubmittedLocally}
                 autoFocus
                 className="input-ds flex-1"
               />
               <button
-                className="btn-danger px-4 rounded-[14px] touch-manipulation font-bold"
-                style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13 }}
+                className="px-4 rounded-[14px] touch-manipulation font-bold"
+                style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, background: 'rgba(255,255,255,.06)', color: '#e8d5b0', opacity: guessSubmittedLocally ? 0.5 : 1 }}
                 onClick={handleGuess}
-                disabled={!guess.trim()}
+                disabled={!guess.trim() || guessSubmittedLocally}
               >
                 Guess
               </button>
             </div>
-            {timeLeft !== null && timeLeft <= 10 && timeLeft > 0 && (
-              <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#f87171' }}>Hurry — {timeLeft}s left!</p>
-            )}
+            <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8' }}>
+              {guessSubmittedLocally
+                ? 'Locked in — keep a straight face!'
+                : (timeLeft !== null && timeLeft > 0
+                    ? `${timeLeft}s left…`
+                    : "Time's up — moving on!")}
+            </p>
           </div>
         ) : (
           <div className="rounded-[16px] p-4 flex flex-col gap-3"
@@ -360,14 +397,14 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
                 value={decoyGuess}
                 onChange={e => setDecoyGuess(e.target.value)}
                 placeholder="Your guess (just for fun)"
-                onKeyDown={e => e.key === 'Enter' && !decoySubmitted && decoyGuess.trim() && setDecoySubmitted(true)}
+                onKeyDown={e => e.key === 'Enter' && handleDecoySubmit()}
                 disabled={decoySubmitted}
                 className="input-ds flex-1"
               />
               <button
                 className="px-4 rounded-[14px] touch-manipulation font-bold"
                 style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, background: 'rgba(255,255,255,.06)', color: '#e8d5b0', opacity: decoySubmitted ? 0.5 : 1 }}
-                onClick={() => decoyGuess.trim() && setDecoySubmitted(true)}
+                onClick={handleDecoySubmit}
                 disabled={!decoyGuess.trim() || decoySubmitted}
               >
                 Guess
@@ -378,7 +415,7 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
                 ? 'Locked in — keep a straight face!'
                 : (timeLeft !== null && timeLeft > 0
                     ? `${timeLeft}s left…`
-                    : "Time's up — moving to voting!")}
+                    : "Time's up — moving on!")}
             </p>
           </div>
         )}

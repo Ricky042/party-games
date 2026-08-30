@@ -41,6 +41,13 @@ export interface FAGameState {
   guessTimerEndsAt: number | null
   votes: Record<string, string>  // voterId → suspectId
   voteTimerEndsAt: number | null
+  // Every player MUST type something during the reveal phase (the real Fake Artist a real
+  // guess via submitFAGuess, everyone else a decoy via submitFADecoy) — since players are
+  // physically in the same room, someone visibly NOT typing while everyone else is would out
+  // the Fake Artist. The phase only ever advances once every seated player has submitted (or
+  // the timer runs out) — never the instant any one person, including the real Fake Artist,
+  // submits — so the group's screens always change together, with no timing tell either.
+  guessSubmitted?: Record<string, boolean>  // playerId → has submitted (real guess or decoy)
   winner: 'artists' | 'fakeArtist' | null
   winReason: string | null
   createdAt?: number

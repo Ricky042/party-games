@@ -7,11 +7,10 @@ export const MIN_PLAYERS = 3
 export const MIN_LOCATIONS = 6            // custom mode: min pool size before Next is enabled
 export const MAX_LOCATIONS = 30           // custom mode: contribution screen stops accepting more
 export const DEFAULT_DISCUSSION_SECONDS = 480  // 8 minutes
+// A vote always runs the full window — it never resolves early and never locks, so anyone can
+// freely change their vote right up until the clock runs out. Resolution is checked once, at
+// the deadline (see resolveSpyfallVoteTimeout).
 export const VOTE_WINDOW_MS = 30_000
-// Once every player has voted without reaching unanimity, the vote is locked (see
-// castSpyfallVote) but the group shouldn't have to sit and stare at a dead vote for whatever's
-// left of the full 30s — it shortens to this brief reveal beat instead before bouncing back.
-export const LOCKED_VOTE_REVEAL_MS = 5_000
 
 // Scoring, loosely modeled on Spyfall's official rules (adapted to this app's simplified,
 // no-penalty-for-a-failed-vote round structure — see design decision in HANDOFF.md):
@@ -257,34 +256,29 @@ function awardSpyWin(gs: SpyfallGameState, spyId: string, points: number): Recor
   return players
 }
 
-// A vote resolves the moment every player OTHER THAN one suspect has voted for that same suspect
-// (see tallyUnanimous) — this always ends the round, one way or the other: naming the real Spy
-// hands the win (and score) to every other player, while unanimously accusing an innocent hands
-// the Spy the win instead (a costly mistake, matching the physical game's spirit). This can
-// resolve before every single player has voted (the accused's own vote is never required), so a
-// group that all agrees on one suspect doesn't have to wait on that suspect to also vote. Falling
-// short of that just keeps collecting votes — see resolveSpyfallVoteTimeout for what happens if
-// the clock runs out before that. Votes LOCK once every player has voted once without reaching a
-// resolution — if that final tally wasn't unanimous, nobody (not even someone changing their
-// mind) can vote again; the group just has to wait out the rest of VOTE_WINDOW_MS with no further
-// negotiating.
+// Votes stay open — and freely changeable, by anyone, any number of times — for the entire
+// VOTE_WINDOW_MS window. No early resolution and no lock: resolution is only ever checked once,
+// at the deadline (resolveSpyfallVoteTimeout), so the group always gets the full 30s to discuss
+// and reconsider before anything is decided.
 export function castSpyfallVote(gs: SpyfallGameState, voterPlayerId: string, suspectId: string): Partial<SpyfallGameState> {
   if (!gs.activeVote || !gs.currentRound) return {}
-  if (Object.keys(gs.activeVote.votes).length >= gs.seatOrder.length) return {}
-  const votes = { ...gs.activeVote.votes, [voterPlayerId]: suspectId }
+  return { activeVote: { ...gs.activeVote, votes: { ...gs.activeVote.votes, [voterPlayerId]: suspectId } } }
+}
+
+// Runs once the full VOTE_WINDOW_MS has elapsed. A vote resolves only if every player OTHER THAN
+// one suspect voted for that same suspect (see tallyUnanimous) — naming the real Spy hands the
+// win (and score) to every other player, while unanimously accusing an innocent hands the Spy the
+// win instead (a costly mistake, matching the physical game's spirit). The accused's own vote is
+// never required, so a group that all agrees on one suspect doesn't need that suspect to also
+// vote. Anything short of unanimity by the deadline — a split vote, or nobody accused at all —
+// resolves to nothing: the round just continues.
+export function resolveSpyfallVoteTimeout(gs: SpyfallGameState): Partial<SpyfallGameState> {
+  if (!gs.activeVote || !gs.currentRound) return {}
+  const votes = gs.activeVote.votes
   const unanimousSuspect = tallyUnanimous(gs, votes)
 
   if (!unanimousSuspect) {
-    // Everyone just voted (this submission completed the set) but it wasn't unanimous — lock in
-    // and shorten the remaining wait to a brief reveal beat instead of the rest of VOTE_WINDOW_MS.
-    const justLocked = Object.keys(votes).length >= gs.seatOrder.length
-    return {
-      activeVote: {
-        ...gs.activeVote,
-        votes,
-        deadline: justLocked ? Date.now() + LOCKED_VOTE_REVEAL_MS : gs.activeVote.deadline,
-      },
-    }
+    return { activeVote: null, lastVoteOutcome: { accusedId: null, wasSpy: false } }
   }
 
   const wasSpy = unanimousSuspect === gs.currentRound.spyId
@@ -302,15 +296,6 @@ export function castSpyfallVote(gs: SpyfallGameState, voterPlayerId: string, sus
     lastVoteOutcome: { accusedId: unanimousSuspect, wasSpy: false },
     roundResult: { kind: 'spyEscapedVote', spyId: gs.currentRound.spyId, location: gs.currentRound.location, accusedId: unanimousSuspect },
     players: awardSpyWin(gs, gs.currentRound.spyId, SCORE_SPY_ESCAPES),
-  }
-}
-
-// Deadline passed without everyone agreeing unanimously — nothing happens, round continues.
-export function resolveSpyfallVoteTimeout(gs: SpyfallGameState): Partial<SpyfallGameState> {
-  if (!gs.activeVote) return {}
-  return {
-    activeVote: null,
-    lastVoteOutcome: { accusedId: null, wasSpy: false },
   }
 }
 

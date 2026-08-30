@@ -92,4 +92,27 @@ export const WOE_CONCEPTS: string[] = [
   'Getting Emotional Over A Commercial', 'Nostalgia For The 90s',
   'Vinyl Record Comeback', 'Mixtape For A Crush', 'Awkward School Dance',
   'Slow Dance', 'Wedding Dance Floor Circle', 'Conga Line', 'Limbo Contest',
+
+  // A batch of simpler, more concrete concepts — concrete actions/objects that are easy to
+  // describe or act out without saying the key words, added alongside the more abstract/wordy
+  // idioms above to make the deck easier for a broader group (kids, non-native speakers, or
+  // just an easier round).
+  'Riding A Rollercoaster', 'Flying A Kite', 'Blowing Bubbles', 'Popping Bubble Wrap',
+  'Jumping In Puddles', 'Making A Snow Angel', 'Building A Snowman', 'Catching Fireflies',
+  'Learning To Swim', 'Doing A Cannonball Into A Pool', 'Getting A Haircut',
+  'Brushing Your Teeth', 'Tying Your Shoelaces', 'Blowing Out Birthday Candles',
+  'Opening Presents', 'Wrapping A Present Badly', 'Singing Happy Birthday', 'Making A Wish',
+  'Playing Hide And Seek', 'Playing Tag', 'Jumping Rope', 'Playing Hopscotch',
+  'Flipping A Coin', 'Rolling Dice', 'Playing Cards', 'Doing A Jigsaw Puzzle',
+  'Building With Lego', 'Drawing A Stick Figure', 'Taking A Selfie', 'Waving Goodbye',
+  'Giving A High Five', 'Giving A Hug', 'Shaking Hands', 'Blowing A Kiss', 'Winking',
+  'Sticking Out Your Tongue', 'Making A Funny Face', 'Yawning', 'Stretching In The Morning',
+  'Hitting The Snooze Button', 'Burning Toast', 'Spilling Milk', 'Washing The Dishes',
+  'Folding Laundry', 'Mowing The Lawn', 'Watering Plants', 'Walking The Dog', 'Petting A Cat',
+  'Riding A Horse', 'Blowing A Bubblegum Bubble', 'Slurping Noodles',
+  'Burning Your Mouth On Hot Food', 'Flipping A Pancake', 'Cracking An Egg',
+  'Peeling A Banana', 'Popping A Balloon', 'Blowing Up A Balloon', 'Waiting For A Bus',
+  'Missing The Bus', 'Running Late', 'Getting Caught In The Rain', 'Building A Snow Fort',
+  'Sledding Down A Hill', 'Ice Skating', 'Roasting Marshmallows', 'Pitching A Tent',
+  'Going Fishing',
 ]

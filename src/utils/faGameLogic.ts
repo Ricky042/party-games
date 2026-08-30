@@ -34,6 +34,7 @@ export function startFAGame(
     drawTimerEndsAt: null,
     guessTimerEndsAt: null,
     voteTimerEndsAt: null,
+    guessSubmitted: {},
   }
 }
 
@@ -76,10 +77,33 @@ export function submitFAStroke(
   return updates
 }
 
-export function submitFAGuess(gs: FAGameState, guess: string): Record<string, unknown> {
-  const correct = guess.trim().toLowerCase() === gs.word.trim().toLowerCase()
+// Records the real Fake Artist's actual guess — but does NOT advance the phase. Everyone is
+// physically in the same room, so if submitting instantly changed everyone's screen, the exact
+// moment the real guess went in would be visible as a timing tell even with identical UI. The
+// phase only ever moves on once every seated player (fake guess or decoy) has submitted, or the
+// timer runs out — see resolveFAGuessPhase, called from FakeArtistRevealScreen.tsx.
+export function submitFAGuess(playerId: string, guess: string): Record<string, unknown> {
   return {
     fakeArtistGuess: guess,
+    [`guessSubmitted/${playerId}`]: true,
+  }
+}
+
+// Everyone who ISN'T the Fake Artist must also submit something before the round can move on —
+// the content is never synced (it's meaningless to the game), only that they're done, so the
+// group's physical typing behavior looks identical regardless of who's really guessing.
+export function submitFADecoy(playerId: string): Record<string, unknown> {
+  return { [`guessSubmitted/${playerId}`]: true }
+}
+
+// Called once every seated player has submitted, or the guess timer has run out — never the
+// instant any single person (including the real Fake Artist) submits, so nobody can infer
+// anything from timing. Evaluates whatever fakeArtistGuess currently holds (null if the real
+// Fake Artist never got around to submitting one before time ran out — treated as wrong).
+export function resolveFAGuessPhase(gs: FAGameState): Record<string, unknown> {
+  const guess = gs.fakeArtistGuess
+  const correct = !!guess && guess.trim().toLowerCase() === gs.word.trim().toLowerCase()
+  return {
     guessTimerEndsAt: null,
     phase: correct ? 'ended' : 'voting',
     voteTimerEndsAt: correct ? null : Date.now() + 30_000,
@@ -88,10 +112,6 @@ export function submitFAGuess(gs: FAGameState, guess: string): Record<string, un
       ? `The Fake Artist guessed the word "${gs.word}" — Fake Artist wins!`
       : null,
   }
-}
-
-export function skipToFAVoting(_gs: FAGameState): Record<string, unknown> {
-  return { phase: 'voting', guessTimerEndsAt: null, voteTimerEndsAt: Date.now() + 30_000 }
 }
 
 export function endFAVoting(gs: FAGameState): Record<string, unknown> {
@@ -137,6 +157,7 @@ export function returnToFALobby(gs: FAGameState): Record<string, unknown> {
     drawTimerEndsAt: null,
     guessTimerEndsAt: null,
     voteTimerEndsAt: null,
+    guessSubmitted: {},
   }
 
   if (gs.winner) {
