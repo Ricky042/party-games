@@ -97,7 +97,7 @@ export function IssuesPanel() {
                 value={text}
                 onChange={e => setText(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') submitIssue(); if (e.key === 'Escape') { setAdding(false); setText('') } }}
-                maxLength={120}
+                maxLength={1000}
               />
               <button
                 className="touch-manipulation"
