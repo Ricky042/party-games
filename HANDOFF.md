@@ -1345,6 +1345,9 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
       - **The real Fake Artist's guess box lost its distinct red/urgent styling** ("You are the Fake Artist — guess the word to win!" in red) — both branches now render identical box/button styling and near-identical prompt copy, so a glance at a screen doesn't give it away by color either. The real Fake Artist doesn't need to be re-told their identity here — they already learned it at word-reveal, several screens earlier.
       - A live "N / M typed" counter (`SignalTopBar`'s `right` prop, mirroring Spyfall's "N/M testified" pattern) gives the group visible pressure/awareness that everyone genuinely needs to participate, not just the real guesser.
 
+67. **Added a real CI check** (`.github/workflows/ci.yml`) — `npm ci && npm run build` (type-check + build) on every `pull_request` and every push to `main`, giving a pass/fail status directly on PRs (including the ones decision #64's pipeline opens). Before this, nothing actually verified a PR built cleanly before it could be merged — Vercel deploys `main` regardless of whether the code compiles, so the only real gate was remembering to run `npm run build` locally.
+    - **Deliberately did NOT enable branch protection requiring this check before merge.** GitHub's "require a pull request before merging" branch protection rule blocks *direct pushes* to the branch, not just PR merges — and this project's normal deploy flow is `git push origin master:main` directly, with no PR involved at all for the app owner's own commits (only Claude's auto-fix PRs go through a PR). Turning that on would have silently broken the existing `git push origin master:main` workflow used throughout this whole session. If real merge-gating is wanted later, it needs a deliberate decision to switch the normal deploy flow to PR-based merges first — not something to flip on as a side effect of adding CI.
+
 ---
 
 ## Next Recommended Tasks
