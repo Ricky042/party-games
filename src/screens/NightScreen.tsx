@@ -76,7 +76,6 @@ export function NightScreen({ game }: { game: GameHook }) {
     tick()
     const id = setInterval(tick, 500)
     return () => clearInterval(id)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dawnTimerEndsAt, nightResolved])
 
   // ── CONDITIONAL RETURNS AFTER ALL HOOKS ─────────────────────────────────────

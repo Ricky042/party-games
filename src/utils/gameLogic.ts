@@ -675,7 +675,7 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
   let newCourtierDrunkRole: RoleId | null = gs.courtierDrunkRole ?? null
   let newCourtierNightsLeft = gs.courtierNightsLeft ?? 0
   let newProfessorUsed = gs.professorUsed ?? false
-  let newCannibalPoisoned = gs.cannibalPoisoned ?? false
+  const newCannibalPoisoned = gs.cannibalPoisoned ?? false
   let newCannibalOnceUsed = gs.cannibalOnceUsed ?? false
   const demonKillIds: string[] = []
 
@@ -2174,7 +2174,7 @@ export function endDay(gs: GameState): Partial<GameState> {
   let executedTodayRole: RoleId | null = null
   let scarletWomanActivatedId: string | null = null
   let impOwnerId = gs.impOwnerId
-  let newZombuulFakeDead = gs.zombuulFakeDead ?? false
+  const newZombuulFakeDead = gs.zombuulFakeDead ?? false
   let demonWasReallyExecuted = false
   let newFoolUsed = gs.foolUsed ?? false
   let newCannibalPoisoned = gs.cannibalPoisoned ?? false
@@ -2227,7 +2227,6 @@ export function endDay(gs: GameState): Partial<GameState> {
         players[blockNom.nominatedId] = { ...players[blockNom.nominatedId], alive: false }
         executedTodayId = blockNom.nominatedId
         executedTodayRole = 'zombuul'
-        newZombuulFakeDead = true
         // Skip win check — Zombuul is still the active demon
         const gsForNight = { ...gs, players, executedTodayId, executedTodayRole, impOwnerId, zombuulFakeDead: true,
                               cannibalRoleId: newCannibalRoleId, cannibalPoisoned: newCannibalPoisoned, cannibalOnceUsed: newCannibalOnceUsed } as GameState
@@ -2376,7 +2375,6 @@ export function endDay(gs: GameState): Partial<GameState> {
         // Zombuul's real second death — resolve immediately with win or Mastermind grace
         executedTodayId = blockNom.nominatedId
         executedTodayRole = 'zombuul'
-        newZombuulFakeDead = false
         const sharedFields = { players, executedTodayId, executedTodayRole, scarletWomanActivatedId, impOwnerId,
                                zombuulFakeDead: false, nominations: {}, foolUsed: newFoolUsed, pacifistUsed: newPacifistUsed, pacifistMissedAttempts: newPacifistMissedAttempts,
                                cannibalRoleId: newCannibalRoleId, cannibalPoisoned: newCannibalPoisoned, cannibalOnceUsed: newCannibalOnceUsed }

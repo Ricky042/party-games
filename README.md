@@ -31,7 +31,16 @@ React, TypeScript, and Firebase Realtime Database; deployed on Vercel.
 ## CI/CD
 
 Every pull request and push to `main` runs a GitHub Actions pipeline (`.github/workflows/ci.yml`)
-that type-checks and builds the app — the badge above reflects its current status.
+— **lint → test → build** — the badge above reflects its current status:
+
+```bash
+npm run lint    # ESLint — TypeScript + React Hooks rules
+npm run test    # Vitest — unit tests on the game logic
+npm run build   # tsc (type-check) + vite build
+```
+
+`main` also has branch protection requiring that check to pass before any pull request can merge
+— including the ones the pipeline below opens.
 
 The project also runs a self-service issue pipeline: a bug reported through the app's in-app
 issue tracker becomes a real GitHub Issue, which triggers a Claude Code Action
@@ -45,8 +54,6 @@ npm install
 # .env needs Firebase project credentials — see .env.example if present, or ask for the values
 npm run dev
 ```
-
-`npm run build` runs the same type-check + build the CI pipeline runs (`tsc && vite build`).
 
 ## Documentation
 

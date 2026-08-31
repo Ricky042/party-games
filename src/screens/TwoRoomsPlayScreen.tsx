@@ -55,10 +55,9 @@ export function TwoRoomsPlayScreen({ game }: { game: GameHook }) {
   const timerRunning = roundIndex >= 0 && timeLeft !== null && timeLeft > 0
   const awaitingAdvance = roundIndex === -1 || (roundIndex >= 0 && timeLeft === 0)
 
-  let continueLabel = ''
-  if (roundIndex === -1) continueLabel = 'Start Round 1'
-  else if (roundIndex < 2) continueLabel = `Start Round ${roundIndex + 2}`
-  else continueLabel = "Reveal Winner"
+  const continueLabel = roundIndex === -1
+    ? 'Start Round 1'
+    : roundIndex < 2 ? `Start Round ${roundIndex + 2}` : 'Reveal Winner'
 
   const topPhaseLabel = phase === 'ended'
     ? "Time's Up!"

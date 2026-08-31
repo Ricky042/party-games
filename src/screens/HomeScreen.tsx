@@ -193,7 +193,7 @@ function DSInput({
 }
 
 export function HomeScreen({ game }: { game: GameHook }) {
-  const [pokerOpen, setPokerOpen] = useState(false) // eslint-disable-line @typescript-eslint/no-unused-vars
+  const [pokerOpen, setPokerOpen] = useState(false)
   const [view, setView]      = useState<'home' | 'create' | 'join' | 'solo' | 'devtools' | 'moreGames'>('home')
   const [gameType, setGameType] = useState<GameType>('botc')
   const [initialScript, setInitialScript] = useState<BotcScript | undefined>(undefined)

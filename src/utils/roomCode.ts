@@ -44,7 +44,7 @@ export function storeName(name: string): void {
 // ── Name validation ───────────────────────────────────────────────────────────
 // Returns a sanitised name (trimmed, collapsed spaces) or null if it contains
 // disallowed characters (emojis, control chars, symbols outside basic punctuation).
-const ALLOWED_NAME = /^[A-Za-zÀ-ÖØ-öø-ÿ0-9 '\-\.]{1,20}$/
+const ALLOWED_NAME = /^[A-Za-zÀ-ÖØ-öø-ÿ0-9 '\-.]{1,20}$/
 
 export function sanitizeName(raw: string): string | null {
   const trimmed = raw.trim().replace(/\s+/g, ' ')

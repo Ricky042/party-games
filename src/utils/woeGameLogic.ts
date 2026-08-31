@@ -428,7 +428,7 @@ export function resolveWOETurn(gs: WOEGameState): Partial<WOEGameState> {
   const n = gs.seatOrder.length
   const aliens = gs.alienIds ?? []
   const counts = gs.alienGuessCounts ?? {}
-  let players = { ...gs.players }
+  const players = { ...gs.players }
 
   // 1. Each Alien moves forward one space per concept they personally guessed correctly.
   for (const id of aliens) {
