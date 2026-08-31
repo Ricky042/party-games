@@ -1,0 +1,16 @@
+version: 2
+updates:
+  # App dependencies (package.json / package-lock.json)
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+
+  # Keep the GitHub Actions themselves (actions/checkout, claude-code-action, etc.) pinned
+  # versions up to date too — a workflow file is just as much a dependency as anything in
+  # package.json.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
