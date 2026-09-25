@@ -135,7 +135,8 @@ function TranslatorCard({ playerId, turnKey, guesses }: { playerId: string; turn
 
   const left = state.seq.length - state.used.size
   return (
-    <div style={{ position: 'relative', overflow: 'hidden', padding: 14, borderRadius: 14, background: lamp.raised }}>
+    // Stretches to fill the free space; the three rows share it (never under 52 px a tile).
+    <div style={{ position: 'relative', overflow: 'hidden', padding: 14, borderRadius: 14, background: lamp.raised, flex: '1 0 auto', display: 'flex', flexDirection: 'column' }}>
       {flight > 0 && (
         <span key={flight} className="pg-saucer" aria-hidden style={{ position: 'absolute', top: 6, left: 0, color: lamp.accent, pointerEvents: 'none' }}>
           <Icon name="saucer" size={30} />
@@ -146,7 +147,7 @@ function TranslatorCard({ playerId, turnKey, guesses }: { playerId: string; turn
         <span style={{ ...T.label, color: C.chalk }}>Translator card</span>
         <span style={{ ...T.small, color: C.smoke, marginLeft: 'auto' }}>{left} left</span>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gridAutoRows: 'minmax(52px, 1fr)', gap: 8, flex: 1 }}>
         {state.seq.map((ch, i) => {
           const used = state.used.has(i)
           const wild = ch === '_'
@@ -159,7 +160,7 @@ function TranslatorCard({ playerId, turnKey, guesses }: { playerId: string; turn
               aria-label={`${wild ? 'Any letter' : ch}${used ? ', used' : ''}`}
               onClick={() => toggleTile(i)}
               style={{
-                height: 52, borderRadius: 10, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                height: '100%', borderRadius: 10, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center',
                 background: used ? 'transparent' : lamp.deep, border: `1.5px solid ${used ? chalkA(0.15) : 'rgba(238,160,220,0.6)'}`,
                 touchAction: 'manipulation',
               }}
