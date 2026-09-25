@@ -482,7 +482,7 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
                   aria-pressed={out}
                   onClick={() => toggleCrossed(loc.id)}
                   style={{
-                    minHeight: 34, display: 'flex', alignItems: 'center', textAlign: 'left', padding: 0, background: 'transparent',
+                    minHeight: 39, display: 'flex', alignItems: 'center', textAlign: 'left', padding: 0, background: 'transparent',
                     borderBottom: `1px solid ${chalkA(0.06)}`, minWidth: 0,
                   }}
                 >
