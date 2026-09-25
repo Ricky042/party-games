@@ -96,7 +96,7 @@ export function CardBack({ width, height, radius = RADIUS.card, style }: { width
  * whole face body for special cases (the Mole's redaction, the Fake Artist's broken stroke).
  */
 export function SecretCard({
-  kind, value, detail, chip, face, width = 240, deal, onFirstSeen, hint, hintNoun = 'role',
+  kind, value, detail, chip, face, width = 240, deal, onFirstSeen, hint, hintNoun = 'role', holdRing, hintExtra,
 }: {
   kind: SecretKind
   value?: string
@@ -109,6 +109,10 @@ export function SecretCard({
   /** Show the "Hold the card to see your …" lines under the card. */
   hint?: boolean
   hintNoun?: string
+  /** Dashed ring at the bottom-right corner marking where to hold (Reveal screens). */
+  holdRing?: boolean
+  /** Extra sentence after "Let go and it turns back over." */
+  hintExtra?: string
 }) {
   const { emblem } = useGameTheme()
   const { held, handlers } = useHoldToSee(onFirstSeen)
@@ -118,6 +122,7 @@ export function SecretCard({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
+      <div style={{ position: 'relative' }}>
       <div
         className={`pg-card pg-focus ${deal ? 'pg-deal' : ''}`}
         data-held={held}
@@ -154,10 +159,20 @@ export function SecretCard({
           </div>
         </div>
       </div>
+      {holdRing && !held && (
+        <span aria-hidden style={{
+          position: 'absolute', right: -14, bottom: -14, width: 64, height: 64, borderRadius: '50%',
+          border: '2px dashed rgba(243,240,231,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+          pointerEvents: 'none',
+        }}>
+          <span style={{ width: 18, height: 18, borderRadius: '50%', background: 'rgba(243,240,231,0.55)' }} />
+        </span>
+      )}
+      </div>
       {hint && (
         <div style={{ textAlign: 'center' }} aria-live="polite">
           <div style={{ ...T.lead, color: C.chalk }}>{held ? 'Holding' : `Hold the card to see your ${hintNoun}`}</div>
-          <div style={{ ...T.small, color: C.smoke, marginTop: 4 }}>{held ? 'Let go to hide it.' : 'Let go and it turns back over.'}</div>
+          <div style={{ ...T.small, color: C.smoke, marginTop: 4 }}>{held ? 'Let go to hide it.' : `Let go and it turns back over.${hintExtra ? ` ${hintExtra}` : ''}`}</div>
         </div>
       )}
     </div>

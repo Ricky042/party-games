@@ -36,7 +36,8 @@ function themeFor(game: GameHook): { flavor: GameFlavor | null; lightsDown: bool
   if (trbGameState)     return { flavor: getGame('twoRooms')!, lightsDown: false }
   if (faGameState)      return { flavor: getGame('fakeArtist')!, lightsDown: false }
   if (gameState) {
-    const night = gameState.phase === 'night' || gameState.phase === 'firstNight'
+    // Lights down for the night; dawn (nightResolved) is the lights coming back up.
+    const night = (gameState.phase === 'night' || gameState.phase === 'firstNight') && !gameState.nightResolved
     return { flavor: flavorForBotc(gameState.script), lightsDown: night }
   }
   return { flavor: null, lightsDown: false }
@@ -169,7 +170,7 @@ function AppRoutes({ game }: { game: GameHook }) {
   let screen: React.ReactNode
   switch (gameState.phase) {
     case 'lobby':      screen = <LobbyScreen game={game} />;      break
-    case 'roleReveal': screen = <RoleRevealScreen game={game} />; break
+    case 'roleReveal': screen = <RoleRevealScreen key={game.myPlayerId} game={game} />; break
     case 'firstNight':
     case 'night':      screen = <NightScreen game={game} />;      break
     case 'day':        screen = <DayScreen game={game} />;        break

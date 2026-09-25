@@ -10,7 +10,7 @@ const H = 28
  * then the count in T.tally. Strokes added since the last render draw in (.pg-tally-new),
  * so marks only animate when votes actually arrive.
  */
-export function Tally({ count, color = C.chalk, label }: { count: number; color?: string; label?: string }) {
+export function Tally({ count, color = C.chalk, label, of }: { count: number; color?: string; label?: string; of?: number }) {
   const prev = useRef(count)
   const from = Math.min(prev.current, count)
   useEffect(() => { prev.current = count }, [count])
@@ -42,7 +42,7 @@ export function Tally({ count, color = C.chalk, label }: { count: number; color?
           ))}
         </svg>
       )}
-      <span style={{ ...T.tally, color }}>{count}</span>
+      <span style={{ ...T.tally, color }}>{of != null ? `${count} of ${of}` : count}</span>
     </div>
   )
 }

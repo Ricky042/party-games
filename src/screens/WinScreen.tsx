@@ -1,34 +1,36 @@
 import { useState } from 'react'
+import type { CSSProperties } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { ROLES } from '../data/roles'
-import { GoldCTA, PLAYER_COLORS, SignalTopBar } from '../components/shared'
-import { DangerButton } from '../design/components'
+import { ConfirmRoomExit } from '../components/shared'
+import { Screen, TopStrip, ActionTray, PrimaryButton, DangerButton, WaitingTray } from '../design/components'
+import { C, T, CARD_SHADOW, inkA } from '../design/tokens'
+import { Icon } from '../design/icons'
+import { useGameTheme } from '../design/theme'
 import { resetToLobby } from '../utils/gameLogic'
 import { GameState } from '../types/game'
 
 type GameHook = ReturnType<typeof useGame>
 
 export function WinScreen({ game }: { game: GameHook }) {
-  const { gameState, amHost, updateGame, leaveGame, closeRoom } = game
+  const { gameState, myPlayerId, amHost, updateGame, leaveGame, closeRoom } = game
+  const { emblem } = useGameTheme()
   const [busy, setBusy] = useState(false)
+  const [confirming, setConfirming] = useState(false)
 
   if (!gameState) return null
 
   const isGoodWin = gameState.winner === 'good'
   const seatOrder = gameState.seatOrder ?? Object.keys(gameState.players)
   const players   = seatOrder.map(id => gameState.players[id]).filter(Boolean)
-  const evilTeam  = players.filter(p => ROLES[p.role].alignment === 'evil')
-  const goodTeam  = players.filter(p => ROLES[p.role].alignment === 'good')
+  const host      = players.find(p => p.isHost)
 
-  const winTeamLabel = isGoodWin ? 'GOOD' : 'EVIL'
-  const flavorText   = isGoodWin
-    ? 'The forces of good have prevailed.'
-    : 'The Demon feasts on the souls of the innocent.'
-
-  function playerColor(id: string) {
-    const idx = seatOrder.indexOf(id)
-    return PLAYER_COLORS[(idx >= 0 ? idx : 0) % PLAYER_COLORS.length]
-  }
+  // Things the game assigns automatically and never shows anyone during play — only seen here.
+  const notes: string[] = []
+  const redHerring = gameState.fortuneTellerRedHerringId ? gameState.players[gameState.fortuneTellerRedHerringId] : null
+  if (redHerring) notes.push(`${redHerring.name} showed as the Demon to the Fortune Teller all game.`)
+  const cryptoMark = gameState.cryptographerMarkedId ? gameState.players[gameState.cryptographerMarkedId] : null
+  if (cryptoMark) notes.push(`${cryptoMark.name} was secretly marked for the Cryptographer’s guess.`)
 
   async function handlePlayAgain() {
     if (!gameState || !amHost || busy) return
@@ -38,105 +40,79 @@ export function WinScreen({ game }: { game: GameHook }) {
   }
 
   async function handleLeave() {
+    setConfirming(false)
     await (amHost ? closeRoom() : leaveGame())
   }
 
   return (
-    <div className="min-h-dvh flex flex-col relative overflow-hidden"
-         style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-      {/* TopBar */}
-      <div className="flex-shrink-0 z-10">
-        <SignalTopBar phase="Game over" />
-      </div>
+    <>
+      <Screen fixedHeight>
+        <TopStrip phase="Game over" />
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: 12 }}>
+          <div style={{ padding: '14px 16px 0' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Icon name={isGoodWin ? 'good' : 'evil'} size={30} color={isGoodWin ? C.good : C.evil} />
+              <h1 style={{ ...T.title, color: C.chalk, margin: 0 }}>{isGoodWin ? 'Good wins' : 'Evil wins'}</h1>
+            </div>
+            {gameState.winReason && <p style={{ ...T.body, color: C.chalk, margin: '6px 0 0' }}>{gameState.winReason}</p>}
+          </div>
 
-      {/* Hero */}
-      <div className="flex-1 flex flex-col items-center justify-center z-10 gap-[4px] min-h-[180px] px-5">
-        <p style={{ fontFamily: '"Cinzel Decorative", Georgia, serif', fontWeight: 700, fontSize: 'clamp(48px, 14.9vw, 64px)',
-                    color: isGoodWin ? '#3b82f6' : '#ef4444', lineHeight: 1, letterSpacing: 2 }}>
-          {winTeamLabel}
-        </p>
-        <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 'clamp(22px, 6.5vw, 28px)',
-                    letterSpacing: 6, color: isGoodWin ? 'rgba(59,130,246,.6)' : 'rgba(239,68,68,.6)' }}>
-          WINS
-        </p>
-        <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 13,
-                    color: 'rgba(232,213,176,.45)', marginTop: 6, textAlign: 'center' }}>
-          {gameState.winReason ?? flavorText}
-        </p>
-      </div>
-
-      {/* Role list */}
-      <div className="flex-shrink-0 z-10 px-[18px] overflow-y-auto" style={{ maxHeight: '45vh' }}>
-        <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8',
-                    textTransform: 'uppercase', marginBottom: 5 }}>
-          ALL ROLES
-        </p>
-        <div className="flex flex-col" style={{ gap: 3 }}>
-          {[...evilTeam, ...goodTeam].map(p => {
-            const color = playerColor(p.id)
-            const isDemon = ROLES[p.role].type === 'demon'
-            const isEvil  = ROLES[p.role].alignment === 'evil'
-            const isDrunk = p.role === 'drunk'
-            const typeLabel = isDemon ? 'DEMON' : ROLES[p.role].type === 'minion' ? 'MINION' : isEvil ? 'EVIL' : 'GOOD'
-
-            // Info the game assigns automatically and never surfaces to anyone during play —
-            // worth a trivia note here since this is the only place it'll ever be seen.
-            const isFTRedHerring = gameState.fortuneTellerRedHerringId === p.id
-            const isCryptoMark   = gameState.cryptographerMarkedId === p.id
-            const hiddenNote = isFTRedHerring
-              ? "🔮 Showed as the Demon to the Fortune Teller all game"
-              : isCryptoMark
-              ? "🔒 Secretly marked for the Cryptographer's guess"
-              : null
-
-            return (
-              <div key={p.id} style={{
-                display: 'flex', flexDirection: 'column', justifyContent: 'center',
-                minHeight: isDemon ? 48 : 44,
-                padding: hiddenNote ? '7px 12px' : '0 12px',
-                borderRadius: 8,
-                borderLeft: isDemon ? '4px solid #ef4444' : `3px solid ${color}`,
-                background: isDemon ? 'rgba(180,20,20,.08)' : 'rgba(255,255,255,.02)',
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center' }}>
-                  {isDemon && <span style={{ fontSize: 18, marginRight: 10, flexShrink: 0 }}>💀</span>}
-                  <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#f0dca0', flex: 1 }}>
-                    {p.name}{!p.alive ? ' ✝' : ''}
-                  </span>
-                  <span style={{ fontFamily: 'Georgia, serif', fontSize: 11,
-                                 color: isDemon ? 'rgba(239,68,68,.8)' : 'rgba(136,120,168,.6)', marginRight: 8 }}>
-                    The {ROLES[p.role].name}
-                    {isDrunk ? ` (thought ${ROLES[p.displayRole].name})` : ''}
-                  </span>
-                  <div style={{
-                    padding: '3px 8px', borderRadius: 4,
-                    background: isEvil ? 'rgba(180,20,20,.2)' : 'rgba(34,197,94,.12)',
-                    border: isEvil ? '1px solid rgba(239,68,68,.3)' : '1px solid rgba(34,197,94,.3)',
-                    fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 1,
-                    color: isEvil ? '#ef4444' : '#4ade80', flexShrink: 0,
-                  }}>
-                    {typeLabel}
+          <div style={{ padding: '18px 12px 0', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', rowGap: 12, justifyItems: 'center' }}>
+            {players.map((p, i) => {
+              const role = ROLES[p.role]
+              const evil = p.role === 'goon' ? (gameState.goonIsEvil ?? false) : role.alignment === 'evil'
+              const you = p.id === myPlayerId
+              return (
+                <div key={p.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, minWidth: 0, maxWidth: 80 }}>
+                  <div
+                    className="pg-face-up"
+                    style={{
+                      width: 74, height: 96, borderRadius: 9, background: C.bone, boxShadow: CARD_SHADOW, padding: 7,
+                      boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
+                      '--i': i,
+                    } as CSSProperties}
+                    aria-label={`${p.name}: ${role.name}, ${evil ? 'evil' : 'good'}${p.alive ? '' : ', dead'}`}
+                    role="img"
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', color: C.ink }}>
+                      <Icon name={emblem} size={13} />
+                      <Icon name={evil ? 'evil' : 'good'} size={14} color={evil ? C.evilOnBone : C.goodOnBone} />
+                    </div>
+                    <div>
+                      <div lang="en" style={{ ...T.label, fontWeight: 650, fontSize: 11.5, lineHeight: '13px', color: C.ink, overflowWrap: 'anywhere', hyphens: 'auto' }}>
+                        {role.name}
+                      </div>
+                      {p.role === 'drunk' && (
+                        <div style={{ ...T.label, fontSize: 9.5, lineHeight: '11px', color: inkA(0.7), marginTop: 1 }}>thought {ROLES[p.displayRole].name}</div>
+                      )}
+                      {evil && <div style={{ ...T.label, fontWeight: 700, fontSize: 10, lineHeight: '12px', color: C.evilOnBone, marginTop: 1 }}>Evil</div>}
+                    </div>
                   </div>
+                  <span style={{ ...T.token, color: you ? C.highlighter : p.alive ? C.chalk : C.smoke, maxWidth: 76, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {you ? 'You' : p.name}{p.alive ? '' : ' (dead)'}
+                  </span>
                 </div>
-                {hiddenNote && (
-                  <p style={{
-                    fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 10.5,
-                    color: '#c9a84c', marginTop: 3, marginLeft: isDemon ? 28 : 0,
-                  }}>
-                    {hiddenNote}
-                  </p>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      </div>
+              )
+            })}
+          </div>
 
-      {/* Bottom CTAs */}
-      <div className="flex-shrink-0 z-10 px-[18px] pt-3 pb-4 flex flex-col gap-3">
-        {amHost && <GoldCTA label={busy ? 'Starting…' : 'Play again'} onClick={handlePlayAgain} disabled={busy} />}
-        <DangerButton label={amHost ? 'Close room' : 'Leave room'} onClick={handleLeave} />
-      </div>
-    </div>
+          {notes.length > 0 && (
+            <div style={{ padding: '18px 16px 0', display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {notes.map(n => <p key={n} style={{ ...T.small, color: C.smoke, margin: 0 }}>{n}</p>)}
+            </div>
+          )}
+        </div>
+
+        <ActionTray safeBottom>
+          {amHost
+            ? <PrimaryButton label={busy ? 'Starting…' : 'Play again'} onClick={handlePlayAgain} disabled={busy} />
+            : <WaitingTray names={host ? [host.name] : []} label={host ? `Waiting for ${host.name} to start another game` : 'Waiting for the host'} />}
+          <DangerButton compact label={amHost ? 'Close room' : 'Leave room'} onClick={() => setConfirming(true)} />
+        </ActionTray>
+      </Screen>
+      {confirming && (
+        <ConfirmRoomExit kind={amHost ? 'close' : 'leave'} onCancel={() => setConfirming(false)} onConfirm={handleLeave} />
+      )}
+    </>
   )
 }

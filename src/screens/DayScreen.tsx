@@ -1,135 +1,74 @@
 import { useState, useEffect, useRef } from 'react'
+import type { ReactNode } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { addNomination, castVote, resolveVote, endDay, slayerShoot, resolveMoonchildRevenge, proceedToNight, installNeuromodTier, recyclerStrip } from '../utils/gameLogic'
 import { votesNeeded } from '../data/setup'
 import { GameState, Nomination } from '../types/game'
 import type { Player } from '../types/game'
-import { PLAYER_COLORS, SignalTopBar, HudBar } from '../components/shared'
-import { PREY, PREY_FONT_DISPLAY } from '../components/preyShared'
+import { HudBar } from '../components/shared'
+import { TownOval } from '../components/botc/TownOval'
+import {
+  Screen, TopStrip, ActionTray, PrimaryButton, SecondaryButton, WaitingTray, ClockFace, Tally, Token,
+} from '../design/components'
+import { C, T, chalkA } from '../design/tokens'
+import { useGameTheme } from '../design/theme'
+import { Icon } from '../design/icons'
+import { formatClock, initialsFor } from '../design/utils'
 
 type GameHook = ReturnType<typeof useGame>
 
-// ── Interactive Seating Circle ────────────────────────────────────────────────
+const DAY_SECONDS  = 150  // proceedToNight/endNight: dayTimerEndsAt = now + 150 s
+const VOTE_SECONDS = 20   // addNomination: voteDeadlineAt = now + 20 s
 
-interface CircleProps {
-  gameState: GameState
-  seatOrder: string[]
-  myPlayerId: string
-  selectedTarget: string | null
-  canNominate: boolean
-  blockNom: Nomination | null
-  activeNomination: Nomination | undefined
-  onSelect: (id: string | null) => void
+const HudSpace = () => <div style={{ height: 'calc(56px + env(safe-area-inset-bottom))', flex: 'none' }} />
+
+function Notice({ title, detail }: { title: string; detail?: string }) {
+  return (
+    <div role="status" style={{ padding: '10px 14px', borderRadius: 12, background: 'var(--pg-raised)' }}>
+      <div style={{ ...T.label, color: C.chalk }}>{title}</div>
+      {detail && <div style={{ ...T.small, color: C.smoke, marginTop: 2 }}>{detail}</div>}
+    </div>
+  )
 }
 
-function InteractiveCircle({ gameState, seatOrder, myPlayerId, selectedTarget, canNominate, blockNom, activeNomination, onSelect }: CircleProps) {
-  const players = gameState.players
-  const count = seatOrder.length
-  const r = 120
-  const DISK = 24
-  const CX = 177, CY = 155
-
+// Prey's neuromod hexagon, used only as the balance pip.
+function Hex({ filled, color }: { filled: boolean; color: string }) {
   return (
-    <svg viewBox="0 0 354 320" style={{ width: '100%', height: 'auto', maxHeight: 'min(310px, 37dvh)', display: 'block' }}>
-        {/* Seating ring */}
-        <circle cx={CX} cy={CY} r={r} fill="none" stroke="rgba(201,168,76,.1)" strokeWidth={1} />
-        <circle cx={CX} cy={CY} r={r} fill="none" stroke="rgba(201,168,76,.22)" strokeWidth={1.5} strokeDasharray="8 6" opacity={0.5} />
-        {seatOrder.map((id, i) => {
-          const angle = (i / count) * 2 * Math.PI - Math.PI / 2
-          const x = CX + r * Math.cos(angle)
-          const y = CY + r * Math.sin(angle)
-          const p = players[id]
-          if (!p) return null
-          const color = PLAYER_COLORS[i % PLAYER_COLORS.length]
-          const isDead = !p.alive
-          const isMe = id === myPlayerId
-          const alreadyNominated = Object.values(gameState.nominations).some(n => n.nominatedId === id)
-          // Dead players can be nominated too (Zombuul's fake-death mechanic; a no-op for anyone else)
-          const isSelectableDead = canNominate && !isMe && !alreadyNominated && isDead
-          const isSelectable = canNominate && !isMe && !alreadyNominated && !activeNomination && (!isDead || isSelectableDead)
-          const isSelected = selectedTarget === id
-          const isBlock = blockNom?.nominatedId === id
-          const isActiveNominated = activeNomination?.nominatedId === id
-          const isActiveNominator = activeNomination?.nominatorId === id
-
-          const opacity = isDead ? 0.4 : 1
-
-          return (
-            <g
-              key={id}
-              onClick={() => isSelectable ? onSelect(id === selectedTarget ? null : id) : undefined}
-              style={{ cursor: isSelectable ? 'pointer' : 'default', opacity }}
-            >
-              {/* Gold glow ring if selected */}
-              {isSelected && (
-                <circle cx={x} cy={y} r={DISK + 5} fill="none" stroke="#c9a84c" strokeWidth={2.5} opacity={0.85} />
-              )}
-              {/* Block ring */}
-              {isBlock && !isSelected && (
-                <circle cx={x} cy={y} r={DISK + 5} fill="none" stroke="#ef4444" strokeWidth={2} opacity={0.7} />
-              )}
-              {/* Active nom rings */}
-              {isActiveNominated && (
-                <circle cx={x} cy={y} r={DISK + 5} fill="none" stroke="#f59e0b" strokeWidth={2.5} opacity={0.85} />
-              )}
-              {isActiveNominator && (
-                <circle cx={x} cy={y} r={DISK + 5} fill="none" stroke="#3b82f6" strokeWidth={2} opacity={0.7} />
-              )}
-              {/* Player disk */}
-              <circle cx={x} cy={y} r={DISK} fill={color} stroke="rgba(255,255,255,.18)" strokeWidth={1.5} />
-              {/* Initial */}
-              <text x={x} y={y + 1} textAnchor="middle" dominantBaseline="middle"
-                fontSize={15} fontWeight="bold" fontFamily='"Cinzel",Georgia,serif' fill="white">
-                {p.name[0].toUpperCase()}
-              </text>
-              {/* Dead cross */}
-              {isDead && (
-                <text x={x} y={y - DISK - 4} textAnchor="middle" dominantBaseline="middle"
-                  fontSize={10} fill="rgba(136,120,168,.8)">✝</text>
-              )}
-              {/* Nominated label */}
-              {alreadyNominated && !isDead && (
-                <text x={x} y={y + DISK + 10} textAnchor="middle" dominantBaseline="middle"
-                  fontSize={7} fill="rgba(136,120,168,.5)" fontFamily='Georgia,serif'>nom</text>
-              )}
-              {/* Name label */}
-              <text
-                x={x}
-                y={y + DISK + (alreadyNominated && !isDead ? 22 : 13)}
-                textAnchor="middle"
-                dominantBaseline="middle"
-                fontSize={9}
-                fontFamily='"Cinzel",Georgia,serif'
-                fill={isSelected ? '#e2c97e' : 'rgba(232,213,176,.85)'}
-              >
-                {p.name.length > 8 ? p.name.slice(0, 7) + '…' : p.name}
-              </text>
-            </g>
-          )
-        })}
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden>
+      <path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z" fill={filled ? color : 'none'} stroke={color} strokeWidth="2.2" />
     </svg>
   )
 }
 
-// ── NominationView Props ──────────────────────────────────────────────────────
-
-interface NominationViewProps {
-  nomination: Nomination
-  gameState: GameState
-  myPlayer: Player
-  needed: number
-  myVotedYes: boolean
-  nomTimeLeft: number | null
-  blockNom: Nomination | null
-  busy: boolean
-  amHost: boolean
-  playerColor: (id: string) => string
-  onVote: (id: string, vote: boolean) => void
-  onEndDay: () => void
+function NeuromodPanel({ me, lockedOut }: { me: Player; lockedOut: boolean }) {
+  const { lamp } = useGameTheme()
+  const balance = me.neuromodCurrency ?? 0
+  const tier = me.installedTier ?? 0
+  return (
+    <div style={{ margin: '12px 16px 0', padding: 14, borderRadius: 12, background: lamp.raised, display: 'flex', alignItems: 'center', gap: 14, flex: 'none' }}>
+      <div style={{ flex: 1 }}>
+        <div style={{ ...T.small, color: C.smoke }}>Your neuromods</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4 }}>
+          <span style={{ ...T.tally, fontSize: 28, lineHeight: '30px', color: C.chalk }}>{balance}</span>
+          <span style={{ display: 'inline-flex', gap: 3, flexWrap: 'wrap' }} aria-hidden>
+            {Array.from({ length: Math.max(6, balance) }, (_, i) => <Hex key={i} filled={i < balance} color={lamp.accent} />)}
+          </span>
+        </div>
+        {lockedOut && <div style={{ ...T.small, color: C.smoke, marginTop: 4 }}>You’re locked out of installing today.</div>}
+      </div>
+      <div style={{ textAlign: 'right' }} aria-label={`Installed tier ${tier} of 3`}>
+        <div style={{ ...T.small, color: C.smoke }}>Installed</div>
+        <div style={{ marginTop: 6, display: 'inline-flex', gap: 3 }} aria-hidden>
+          {[0, 1, 2].map(i => <Hex key={i} filled={i < tier} color={C.chalk} />)}
+        </div>
+      </div>
+    </div>
+  )
 }
 
 export function DayScreen({ game }: { game: GameHook }) {
   const { gameState, myPlayer, myPlayerId, amHost, updateGame, leaveGame, closeRoom } = game
+  const { flavor } = useGameTheme()
   const [view, setView]               = useState<'main' | 'slayer' | 'recycler'>('main')
   const [selectedTarget, setSelected] = useState<string | null>(null)
   const [busy, setBusy]               = useState(false)
@@ -181,9 +120,9 @@ export function DayScreen({ game }: { game: GameHook }) {
   if (!gameState || !myPlayer) return null
 
   const players      = Object.values(gameState.players)
-  const seatOrder    = gameState.seatOrder ?? players.map(p => p.id)
   const alivePlayers = players.filter(p => p.alive)
   const needed       = votesNeeded(alivePlayers.length)
+  const name         = (id: string | null | undefined) => (id && gameState.players[id]?.name) || '?'
 
   async function handleNominate() {
     if (!selectedTarget || !myPlayer || !gameState) return
@@ -270,506 +209,224 @@ export function DayScreen({ game }: { game: GameHook }) {
   const blockNom = completedNoms
     .filter(n => n.votes.length >= needed)
     .sort((a, b) => b.votes.length !== a.votes.length ? b.votes.length - a.votes.length : a.id.localeCompare(b.id))[0] ?? null
+  const nominatedToday = Object.values(gameState.nominations).map(n => n.nominatedId)
 
   const myNightLog  = gameState.nightLog?.[myPlayerId] ?? []
-  const formatTime  = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+  const hud = <HudBar myPlayer={myPlayer} nightLog={myNightLog} gameState={gameState} amHost={amHost} onLeave={leaveGame} onCloseRoom={closeRoom} />
 
-  function playerColor(id: string) {
-    const idx = seatOrder.indexOf(id)
-    return PLAYER_COLORS[(idx >= 0 ? idx : 0) % PLAYER_COLORS.length]
-  }
-
-  // ── NOMINATION OVERLAY ───────────────────────────────────────────────────────
+  // ── VOTE (Decide) ────────────────────────────────────────────────────────────
   if (activeNomination) {
     return (
-      <div className="h-dvh overflow-hidden flex flex-col" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)' }}>
-        <div className="flex-shrink-0">
-          <SignalTopBar
+      <>
+        <Screen fixedHeight>
+          <TopStrip
             phase={`Day ${gameState.dayNumber}, vote`}
-            clock={nomTimeLeft !== null ? { secondsLeft: nomTimeLeft } : undefined}
+            clock={nomTimeLeft !== null ? { secondsLeft: nomTimeLeft, fraction: nomTimeLeft / VOTE_SECONDS } : undefined}
           />
-        </div>
-        <NominationView
-          nomination={activeNomination}
-          gameState={gameState}
-          myPlayer={myPlayer}
-          needed={needed}
-          myVotedYes={myVotedYes}
-          nomTimeLeft={nomTimeLeft}
-          blockNom={blockNom}
-          busy={busy}
-          playerColor={playerColor}
-          onVote={handleVote}
-        />
-        <HudBar myPlayer={myPlayer} nightLog={myNightLog} gameState={gameState} amHost={amHost} onLeave={leaveGame} onCloseRoom={closeRoom} />
-      </div>
+          <VoteView
+            nomination={activeNomination}
+            gameState={gameState}
+            myPlayer={myPlayer}
+            needed={needed}
+            myVotedYes={myVotedYes}
+            nomTimeLeft={nomTimeLeft}
+            blockNom={blockNom}
+            busy={busy}
+            onVote={handleVote}
+          />
+          <HudSpace />
+        </Screen>
+        {hud}
+      </>
     )
   }
 
-  // ── MAIN DAY VIEW ────────────────────────────────────────────────────────────
+  // ── TOWN SQUARE ──────────────────────────────────────────────────────────────
+  const others = players.filter(p => p.id !== myPlayerId).map(p => p.id)
+  const selectable =
+    isMoonchildRevenge ? alivePlayers.map(p => p.id)
+    : view === 'slayer' ? alivePlayers.filter(p => p.id !== myPlayerId).map(p => p.id)
+    : view === 'recycler' ? alivePlayers.map(p => p.id)
+    // Dead players can be nominated too (Zombuul's fake death); a no-op for anyone else.
+    : canNominate ? others.filter(id => !nominatedToday.includes(id))
+    : []
+
+  const pickName = selectedTarget ? name(selectedTarget) : null
+  const [title, sub] =
+    isMoonchildRevenge ? ['You were executed, Moonchild', 'Choose a player. If they’re good, they die with you.']
+    : moonchildPending ? ['The Moonchild is choosing a final target', 'Night falls once they’ve chosen.']
+    : view === 'slayer' ? ['Choose a player to shoot', 'If they’re the Demon, they die. You can do this once per game.']
+    : view === 'recycler' ? ['Choose a player to strip', 'They lose every installed tier, with no refund. Once per game.']
+    : survivedPending ? [`${survivedName ?? 'The player'} was executed but didn’t die`, amHost ? 'Start the night when everyone’s ready.' : 'Waiting for the host to start the night.']
+    : canNominate ? ['Your turn to nominate', 'Tap a player, then Nominate. You can nominate once today.']
+    : !myPlayer.alive ? ['You’re dead', myPlayer.ghostVoteUsed ? 'You can still talk. You’ve used your ghost vote.' : 'You can still talk, and you have one ghost vote left.']
+    : alreadyNominated ? ['You’ve nominated today', 'Talk it over. You can still vote on every nomination.']
+    : ['Talk it over', 'Anyone alive can nominate once today.']
+
+  const center: ReactNode = flavor?.motif === 'clockHand'
+    ? <ClockFace secondsLeft={timeLeft ?? 0} elapsedFraction={timeLeft !== null ? 1 - timeLeft / DAY_SECONDS : 1} caption={timeLeft !== null ? 'left today' : 'day paused'} />
+    : (
+      <div style={{ textAlign: 'center' }}>
+        <div style={{ ...T.clock, fontSize: 28, lineHeight: '32px', color: C.chalk }}>{timeLeft !== null ? formatClock(timeLeft) : '–'}</div>
+        <div style={{ ...T.small, color: C.smoke }}>left today</div>
+      </div>
+    )
+
+  // Tray: the first "your move" action is the one yellow button; the rest are outlines.
+  const actions: { key: string; label: string; onClick: () => void; disabled?: boolean; primary: boolean }[] = []
+  if (isMoonchildRevenge) {
+    actions.push({ key: 'curse', primary: true, label: busy ? 'Cursing…' : pickName ? `Curse ${pickName}` : 'Choose a player', disabled: !selectedTarget || busy, onClick: () => selectedTarget && handleMoonchildDayRevenge(selectedTarget) })
+  } else if (view === 'slayer') {
+    actions.push({ key: 'shoot', primary: true, label: pickName ? `Shoot ${pickName}` : 'Choose a player', disabled: !selectedTarget || busy, onClick: handleSlayerShoot })
+    actions.push({ key: 'cancel', primary: false, label: 'Cancel', onClick: () => { setView('main'); setSelected(null) } })
+  } else if (view === 'recycler') {
+    actions.push({ key: 'strip', primary: true, label: pickName ? `Strip ${pickName}` : 'Choose a player', disabled: !selectedTarget || busy, onClick: handleRecyclerStrip })
+    actions.push({ key: 'cancel', primary: false, label: 'Cancel', onClick: () => { setView('main'); setSelected(null) } })
+  } else if (survivedPending) {
+    if (amHost) actions.push({ key: 'night', primary: true, label: busy ? 'Starting…' : 'Start the night', disabled: busy, onClick: handleProceedToNight })
+  } else {
+    if (canNominate) actions.push({ key: 'nominate', primary: true, label: busy ? 'Nominating…' : pickName ? `Nominate ${pickName}` : 'Nominate a player', disabled: !selectedTarget || busy, onClick: handleNominate })
+    if (canInstall) {
+      const tier = myPlayer.installedTier ?? 0
+      actions.push({ key: 'install', primary: true, label: `Install tier ${tier + 1} for ${installCost} ${installCost === 1 ? 'neuromod' : 'neuromods'}`, disabled: busy, onClick: handleInstall })
+    }
+    if (canSlayer) actions.push({ key: 'slayer', primary: false, label: 'Use your Slayer shot', onClick: () => { setSelected(null); setView('slayer') } })
+    if (canRecycler) actions.push({ key: 'recycler', primary: false, label: 'Use your Recycler strip', onClick: () => { setSelected(null); setView('recycler') } })
+    if (amHost) actions.push({
+      key: 'end', primary: true, disabled: busy || moonchildPending,
+      label: busy ? 'Ending the day…' : moonchildPending ? 'Waiting for the Moonchild' : blockNom ? `Execute ${name(blockNom.nominatedId)} and end the day` : 'End the day with no execution',
+      onClick: handleEndDay,
+    })
+  }
+  const primaryIdx = actions.findIndex(a => a.primary)
+
   return (
-    <div className="h-dvh overflow-hidden flex flex-col" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)' }}>
-
-      <div className="flex-shrink-0">
-        <SignalTopBar phase={`Day ${gameState.dayNumber}`} right="Discussion" />
-      </div>
-
-      {/* Hero discussion timer */}
-      {timeLeft !== null && (
-        <div className="flex-shrink-0 flex flex-col items-center" style={{ padding: '10px 20px 2px' }}>
-          <p className="animate-timer-pulse tabular-nums"
-             style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 'clamp(48px, 15vw, 64px)', letterSpacing: 2, color: timeLeft <= 60 ? '#ef4444' : '#f0dca0', lineHeight: 1 }}>
-            {formatTime(timeLeft)}
-          </p>
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 4, color: '#8878a8', marginTop: 4, textTransform: 'uppercase' }}>
-            Discussion
-          </p>
+    <>
+      <Screen fixedHeight>
+        <TopStrip phase={`Day ${gameState.dayNumber}`} clock={timeLeft !== null ? { secondsLeft: timeLeft, fraction: timeLeft / DAY_SECONDS } : undefined} />
+        <div style={{ padding: '12px 16px 0', flex: 'none' }}>
+          <div style={{ ...T.lead, color: C.chalk }}>{title}</div>
+          <div style={{ ...T.small, color: C.smoke, marginTop: 2 }}>{sub}</div>
         </div>
-      )}
-
-      <div className="flex-1 min-h-0 flex flex-col z-10 overflow-y-auto">
-      <div className="flex flex-col gap-2 px-[18px] pt-1 pb-2 w-full">
-
-        {/* Interactive seating circle */}
-        {view === 'main' && (
-          <InteractiveCircle
-            gameState={gameState}
-            seatOrder={seatOrder}
-            myPlayerId={myPlayerId}
-            selectedTarget={selectedTarget}
-            canNominate={canNominate}
-            blockNom={blockNom}
-            activeNomination={activeNomination}
-            onSelect={setSelected}
+        {/* Notices, Prey's panel and the oval scroll together on short screens so the tray never gets pushed off. */}
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
+        {(blockNom || (!moonchildPending && moonchildChosenId)) && (
+          <div style={{ padding: '10px 16px 0', flex: 'none', display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {blockNom && (
+              <Notice
+                title={`${name(blockNom.nominatedId)} is up for execution with ${blockNom.votes.length} ${blockNom.votes.length === 1 ? 'vote' : 'votes'}`}
+                detail="They’re executed at the end of the day unless someone gets more."
+              />
+            )}
+            {!moonchildPending && moonchildChosenId && (
+              <Notice
+                title={`The Moonchild cursed ${name(moonchildChosenId)}`}
+                detail={gameState.moonchildChosenTargetWasGood ? 'They were good, so the curse may kill them tonight.' : 'They weren’t good, so they’re safe.'}
+              />
+            )}
+          </div>
+        )}
+        {isPrey && <NeuromodPanel me={myPlayer} lockedOut={isLockedOut} />}
+        <div style={{ flex: 1, minHeight: 320, display: 'flex' }}>
+          <TownOval
+            gs={gameState} myPlayerId={myPlayerId} center={center}
+            selectable={selectable} selected={selectedTarget ? [selectedTarget] : []}
+            onToggle={id => setSelected(id === selectedTarget ? null : id)}
+            nominatedIds={nominatedToday}
           />
-        )}
-
-        {/* Nomination info bar */}
-        {selectedTarget && canNominate && view === 'main' && (
-          <div style={{ padding: '10px 16px', borderRadius: 14, background: 'rgba(201,168,76,.1)', border: '1px solid rgba(201,168,76,.3)', display: 'flex', alignItems: 'center', gap: 12 }}>
-            <span style={{ fontFamily: '"Cinzel",Georgia,serif', fontSize: 14, color: '#e2c97e', flex: 1 }}>
-              {gameState.players[selectedTarget]?.name}
-            </span>
-            <button
-              onClick={handleNominate}
-              disabled={busy}
-              style={{ background: 'rgba(201,168,76,.85)', color: '#16101f', fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 13, padding: '8px 18px', borderRadius: 10, border: 'none', cursor: 'pointer' }}
-            >
-              {busy ? 'Nominating…' : 'Nominate →'}
-            </button>
-            <button onClick={() => setSelected(null)} style={{ color: '#8878a8', fontFamily: 'Georgia,serif', fontSize: 12, background: 'none', border: 'none', padding: 4, cursor: 'pointer' }}>✕</button>
-          </div>
-        )}
-
-        {/* Prompt to tap when can nominate but nothing selected */}
-        {canNominate && !selectedTarget && !activeNomination && view === 'main' && (
-          <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 12, color: 'rgba(201,168,76,.45)', textAlign: 'center' }}>
-            Tap a player above to nominate
-          </p>
-        )}
-
-        {/* Ghost vote reminders */}
-        {!myPlayer.alive && !myPlayer.ghostVoteUsed && !activeNomination && (
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(201,168,76,.7)', textAlign: 'center' }}>
-            👻 You are dead — you still have your ghost vote to use in a nomination
-          </p>
-        )}
-        {!myPlayer.alive && myPlayer.ghostVoteUsed && !activeNomination && (
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', textAlign: 'center' }}>
-            👻 Your ghost vote has already been used
-          </p>
-        )}
-        {!canNominate && myPlayer.alive && !amHost && !canSlayer && (
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8', textAlign: 'center' }}>
-            {alreadyNominated ? 'You have already nominated today.' : 'Waiting…'}
-          </p>
-        )}
-
-        {/* Moonchild day-revenge — executed Moonchild chooses a final target */}
-        {moonchildPending && (
-          <div className="rounded-[16px] p-4 flex flex-col gap-3"
-               style={{ background: 'rgba(100,14,14,.15)', border: '1px solid rgba(239,68,68,.35)', boxShadow: '0 0 16px rgba(139,26,26,.2)' }}>
-            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 14, color: '#f87171' }}>
-              ☠ Moonchild's Last Curse
-            </p>
-            {isMoonchildRevenge ? (
-              <>
-                <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>
-                  You were executed. Choose a player — if they are Good, they die with you.
-                </p>
-                <div className="flex flex-col gap-2">
-                  {alivePlayers.map(p => (
-                    <button
-                      key={p.id}
-                      className="py-3 px-4 rounded-[14px] border text-left touch-manipulation transition-all"
-                      style={{
-                        background: selectedTarget === p.id ? 'rgba(239,68,68,.2)' : 'rgba(12,11,16,.9)',
-                        border: `1px solid ${selectedTarget === p.id ? 'rgba(239,68,68,.6)' : 'rgba(136,120,168,.2)'}`,
-                        fontFamily: '"Cinzel", Georgia, serif', fontSize: 14,
-                        color: selectedTarget === p.id ? '#f87171' : '#e8d5b0',
-                      }}
-                      onClick={() => setSelected(p.id === selectedTarget ? null : p.id)}
-                    >
-                      {p.name}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  className="btn-danger w-full py-3"
-                  disabled={!selectedTarget || busy}
-                  onClick={() => { if (selectedTarget) handleMoonchildDayRevenge(selectedTarget) }}
-                >
-                  {busy ? 'Cursing…' : selectedTarget ? `☠ Curse ${gameState.players[selectedTarget]?.name}` : 'Choose a target first'}
-                </button>
-              </>
-            ) : (
-              <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>
-                ☠ Moonchild is choosing their final target… waiting before night falls.
-              </p>
-            )}
-          </div>
-        )}
-
-        {/* Moonchild curse announcement — shown to ALL players after choice is made */}
-        {!moonchildPending && moonchildChosenId && (
-          <div className="rounded-[14px] p-4 text-center" style={{ background: 'rgba(100,14,14,.12)', border: '1px solid rgba(239,68,68,.3)' }}>
-            <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: 'rgba(239,68,68,.55)', textTransform: 'uppercase', marginBottom: 4 }}>Moonchild's Final Curse</p>
-            <p style={{ fontFamily: '"Cinzel",Georgia,serif', fontSize: 15, color: '#f87171', fontWeight: 700 }}>
-              ☠ {gameState.players[moonchildChosenId]?.name ?? '?'}
-            </p>
-            <p style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#8878a8', marginTop: 4 }}>
-              {gameState.moonchildChosenTargetWasGood ? 'was good — the curse may claim them tonight.' : 'was not good — they are safe.'}
-            </p>
-          </div>
-        )}
-
-        {/* Slayer view */}
-        {view === 'slayer' && (
-          <div className="rounded-[16px] p-4 flex flex-col gap-3"
-               style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.07)' }}>
-            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 14, color: '#e8d5b0' }}>🏹 Slayer — Choose your target:</p>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>If they are the Demon, they die. Use wisely — once per game.</p>
-            <div className="flex flex-col gap-2">
-              {alivePlayers.filter(p => p.id !== myPlayerId).map(p => (
-                <button
-                  key={p.id}
-                  className="py-3 px-4 rounded-[14px] border text-left touch-manipulation transition-all"
-                  style={{
-                    background: selectedTarget === p.id ? 'rgba(201,168,76,.2)' : 'rgba(12,11,16,.9)',
-                    border: `1px solid ${selectedTarget === p.id ? 'rgba(201,168,76,.6)' : 'rgba(136,120,168,.2)'}`,
-                    fontFamily: '"Cinzel", Georgia, serif', fontSize: 14,
-                    color: selectedTarget === p.id ? '#e2c97e' : '#e8d5b0',
-                  }}
-                  onClick={() => setSelected(p.id === selectedTarget ? null : p.id)}
-                >
-                  {p.name}
-                </button>
-              ))}
-            </div>
-            <div className="flex gap-2">
-              <button className="btn-secondary flex-1" onClick={() => { setView('main'); setSelected(null) }}>Cancel</button>
-              <button className="btn-danger flex-1" disabled={!selectedTarget || busy} onClick={handleSlayerShoot}>🏹 Shoot!</button>
-            </div>
-          </div>
-        )}
-
-        {/* Slayer shot button */}
-        {canSlayer && view === 'main' && (
-          <button className="btn-danger w-full py-3 rounded-[14px]" onClick={() => setView('slayer')}>
-            🏹 Slayer Shot
-          </button>
-        )}
-
-        {/* Recycler view (Prey) */}
-        {view === 'recycler' && (
-          <div className="rounded-[16px] p-4 flex flex-col gap-3"
-               style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.07)' }}>
-            <p style={{ fontFamily: PREY_FONT_DISPLAY, fontSize: 14, color: '#e8d5b0' }}>♻ Recycler — Choose your target:</p>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>Strips all of their installed tiers, no refund. Once per game.</p>
-            <div className="flex flex-col gap-2">
-              {alivePlayers.map(p => (
-                <button
-                  key={p.id}
-                  className="py-3 px-4 rounded-[14px] border text-left touch-manipulation transition-all"
-                  style={{
-                    background: selectedTarget === p.id ? 'rgba(201,162,39,.2)' : 'rgba(12,11,16,.9)',
-                    border: `1px solid ${selectedTarget === p.id ? 'rgba(201,162,39,.6)' : 'rgba(136,120,168,.2)'}`,
-                    fontFamily: '"Cinzel", Georgia, serif', fontSize: 14,
-                    color: selectedTarget === p.id ? PREY.brass : '#e8d5b0',
-                  }}
-                  onClick={() => setSelected(p.id === selectedTarget ? null : p.id)}
-                >
-                  {p.name} (tier {p.installedTier ?? 0})
-                </button>
-              ))}
-            </div>
-            <div className="flex gap-2">
-              <button className="btn-secondary flex-1" onClick={() => { setView('main'); setSelected(null) }}>Cancel</button>
-              <button className="btn-danger flex-1" disabled={!selectedTarget || busy} onClick={handleRecyclerStrip}>♻ Strip!</button>
-            </div>
-          </div>
-        )}
-
-        {/* Recycler / Install buttons (Prey) */}
-        {isPrey && view === 'main' && (
-          <div className="flex flex-col gap-2">
-            {canInstall && (
-              <button
-                onClick={handleInstall}
-                disabled={busy}
-                className="w-full touch-manipulation active:scale-[.97] transition-transform"
-                style={{ height: 48, borderRadius: 14, background: `linear-gradient(145deg, ${PREY.brassLight}, ${PREY.brassDeep})`, color: PREY.ink, fontFamily: PREY_FONT_DISPLAY, fontSize: 15, letterSpacing: 1 }}
-              >
-                ⬆ Install Neuromod (tier {myPlayer.installedTier ?? 0} → {(myPlayer.installedTier ?? 0) + 1}, costs {installCost})
-              </button>
-            )}
-            {canRecycler && (
-              <button className="btn-danger w-full py-3 rounded-[14px]" onClick={() => setView('recycler')}>
-                ♻ Recycler Strip
-              </button>
-            )}
-          </div>
-        )}
-
-      </div>
-      </div>
-
-      {/* Bottom section — always visible above HudBar */}
-      <div className="flex-shrink-0 flex flex-col gap-2 px-[18px]" style={{ paddingBottom: 'calc(56px + env(safe-area-inset-bottom) + 8px)', paddingTop: 4 }}>
-
-        {/* On the block */}
-        {blockNom && !activeNomination && (
-          <div className="rounded-[14px] p-4 text-center" style={{ background: 'rgba(100,14,14,.15)', border: '1px solid rgba(239,68,68,.3)', boxShadow: '0 0 16px rgba(139,26,26,.2)' }}>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: 'rgba(239,68,68,.6)', textTransform: 'uppercase', marginBottom: 4 }}>On the Block</p>
-            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 20, color: '#f87171' }}>
-              🔪 {gameState.players[blockNom.nominatedId]?.name}
-            </p>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', marginTop: 4 }}>
-              {blockNom.votes.length} vote{blockNom.votes.length !== 1 ? 's' : ''} — will be executed at end of day unless someone gets more
-            </p>
-          </div>
-        )}
-
-        {/* Survived execution pending */}
-        {survivedPending && survivedName && (
-          <div className="w-full rounded-[14px] p-4 text-center" style={{ background: 'rgba(255,200,50,.1)', border: '1px solid rgba(255,200,50,.35)' }}>
-            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 15, color: '#f0dca0', fontWeight: 700 }}>
-              ⚖️ {survivedName} was put to the vote — but did not die.
-            </p>
-            {amHost && (
-              <button
-                className="btn-primary mt-4 w-full"
-                onClick={handleProceedToNight}
-                disabled={busy}
-              >
-                {busy ? 'Transitioning…' : '🌙 Continue to Night'}
-              </button>
-            )}
-            {!amHost && (
-              <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8', marginTop: 8 }}>
-                Waiting for host to continue…
-              </p>
-            )}
-          </div>
-        )}
-
-        {/* Host end day button */}
-        {amHost && !activeNomination && !survivedPending && (
-          <button
-            onClick={handleEndDay}
-            disabled={busy || moonchildPending}
-            style={{
-              width: '100%', padding: '14px 0', borderRadius: 14,
-              border: '1.5px solid rgba(136,120,168,.25)',
-              color: moonchildPending ? '#f87171' : 'rgba(136,120,168,.7)',
-              fontFamily: '"Cinzel",Georgia,serif', fontSize: 13,
-              background: 'transparent', cursor: busy || moonchildPending ? 'not-allowed' : 'pointer',
-              opacity: moonchildPending ? 0.5 : 1,
-            }}
-          >
-            {busy ? 'Processing…' : moonchildPending ? '☠ Moonchild is choosing…'
-              : blockNom ? `🔪 Execute ${gameState.players[blockNom.nominatedId]?.name} → Night`
-              : '🌙 End Day (no execution) → Night'}
-          </button>
-        )}
-
-      </div>
-
-      <HudBar
-        myPlayer={myPlayer}
-        nightLog={myNightLog}
-        gameState={gameState}
-        amHost={amHost}
-        onLeave={leaveGame}
-        onCloseRoom={closeRoom}
-      />
-    </div>
+        </div>
+        </div>
+        <ActionTray>
+          {actions.length === 0
+            ? <WaitingTray names={[]} label={moonchildPending ? 'Waiting for the Moonchild' : survivedPending ? 'Waiting for the host to start the night' : 'Waiting for the next nomination'} />
+            : actions.map((a, i) => i === primaryIdx
+              ? <PrimaryButton key={a.key} label={a.label} onClick={a.onClick} disabled={a.disabled} />
+              : <SecondaryButton key={a.key} compact label={a.label} onClick={a.onClick} disabled={a.disabled} />)}
+        </ActionTray>
+        <HudSpace />
+      </Screen>
+      {hud}
+    </>
   )
 }
 
-// ── NominationView ────────────────────────────────────────────────────────────
+// ── Vote (Decide, yes/no) ─────────────────────────────────────────────────────
 
-function NominationView({
-  nomination, gameState, myPlayer, needed,
-  myVotedYes, nomTimeLeft, blockNom, busy,
-  playerColor, onVote,
-}: Omit<NominationViewProps, 'amHost' | 'onEndDay'>) {
+function VoteView({
+  nomination, gameState, myPlayer, needed, myVotedYes, nomTimeLeft, blockNom, busy, onVote,
+}: {
+  nomination: Nomination
+  gameState: GameState
+  myPlayer: Player
+  needed: number
+  myVotedYes: boolean
+  nomTimeLeft: number | null
+  blockNom: Nomination | null
+  busy: boolean
+  onVote: (id: string, vote: boolean) => void
+}) {
   const nominator = gameState.players[nomination.nominatorId]
   const nominated = gameState.players[nomination.nominatedId]
   const locked    = nomination.complete || nomTimeLeft === 0
-  const nomColor  = playerColor(nomination.nominatorId)
-  const accColor  = playerColor(nomination.nominatedId)
-  const votePct   = Math.min(100, (nomination.votes.length / needed) * 100)
-  const canVoteNo  = !locked && myPlayer.alive && myVotedYes
+  const canVoteNo = !locked && myPlayer.alive && myVotedYes
+  const order     = (gameState.seatOrder ?? Object.keys(gameState.players)).filter(id => gameState.players[id])
+  const initials  = initialsFor(order.map(id => gameState.players[id].name))
+
+  function status(p: Player): { text: string; icon: ReactNode } {
+    const yes = nomination.votes.includes(p.id)
+    if (yes) return { text: p.alive ? 'Voted yes' : 'Voted yes (ghost vote)', icon: <Icon name="check" size={18} color={C.chalk} strokeWidth={2.2} /> }
+    if (!p.alive && p.ghostVoteUsed) return { text: 'Dead, no vote left', icon: <Icon name="minus" size={18} color={chalkA(0.3)} /> }
+    if (locked) return { text: 'Didn’t vote', icon: <Icon name="minus" size={18} color={chalkA(0.3)} /> }
+    return { text: p.alive ? 'Not yet' : 'Not yet (ghost vote)', icon: <span style={{ width: 18, height: 18, borderRadius: '50%', border: `1.5px dashed ${chalkA(0.4)}`, boxSizing: 'border-box' }} /> }
+  }
+
+  let tray: ReactNode
+  if (locked) tray = <WaitingTray names={[]} label="Voting closed" />
+  else if (myPlayer.alive) tray = (
+    <div style={{ display: 'flex', gap: 10 }}>
+      <div style={{ flex: 1 }}><PrimaryButton label={myVotedYes ? 'You voted yes' : 'Vote yes'} onClick={() => onVote(nomination.id, true)} disabled={busy || myVotedYes} /></div>
+      <div style={{ flex: 1 }}><SecondaryButton label="Vote no" onClick={() => onVote(nomination.id, false)} disabled={busy || !canVoteNo} /></div>
+    </div>
+  )
+  else if (!myPlayer.ghostVoteUsed && !myVotedYes) tray = <PrimaryButton label="Vote yes with your ghost vote" onClick={() => onVote(nomination.id, true)} disabled={busy} />
+  else tray = <WaitingTray names={[]} label={myVotedYes ? 'You used your ghost vote on this one' : 'You’ve used your ghost vote'} />
 
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto" style={{ paddingBottom: 'calc(56px + env(safe-area-inset-bottom))' }}>
-      <div style={{ padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-
-        {/* NOMINATION label */}
-        <div style={{ textAlign: 'center' }}>
-          <span style={{ fontFamily: '"Cinzel",serif', fontSize: 10, letterSpacing: 4, color: 'rgba(239,68,68,.6)', textTransform: 'uppercase' }}>
-            Nomination
-          </span>
-        </div>
-
-        {/* Hero: nominator ⟶ accused */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16, padding: '4px 0' }}>
-          {/* Nominator disk (62×62) */}
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-            <div style={{ width: 62, height: 62, borderRadius: '50%', background: nomColor,
-              border: '2px solid rgba(255,255,255,.2)', display: 'flex', alignItems: 'center',
-              justifyContent: 'center', fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 22, color: 'white' }}>
-              {nominator?.name[0].toUpperCase()}
-            </div>
-            <span style={{ fontFamily: '"Cinzel",serif', fontSize: 11, color: '#ddd0bc' }}>{nominator?.name}</span>
-            <span style={{ fontFamily: 'Georgia,serif', fontSize: 9, color: 'rgba(136,120,168,.45)', letterSpacing: 1 }}>nominator</span>
-          </div>
-          {/* Arrow */}
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, paddingBottom: 20 }}>
-            <span style={{ fontSize: 18, color: 'rgba(201,168,76,.5)', lineHeight: 1 }}>⟶</span>
-            <span style={{ fontFamily: 'Georgia,serif', fontStyle: 'italic', fontSize: 9, color: 'rgba(136,120,168,.4)' }}>nominates</span>
-          </div>
-          {/* Accused disk (76×76) gold border */}
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-            <div style={{ width: 76, height: 76, borderRadius: '50%', background: accColor,
-              border: '3px solid #c9a84c', boxShadow: '0 0 18px rgba(201,168,76,.3)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 26, color: 'white' }}>
-              {nominated?.name[0].toUpperCase()}
-            </div>
-            <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: '#e2c97e', fontWeight: 700 }}>{nominated?.name}</span>
-            <span style={{ fontFamily: 'Georgia,serif', fontSize: 9, color: 'rgba(136,120,168,.45)', letterSpacing: 1 }}>accused</span>
+    <>
+      <div style={{ padding: '14px 16px 0', display: 'flex', gap: 14, alignItems: 'center', flex: 'none' }}>
+        <Token name={nominated?.name ?? '?'} initials={initials[order.indexOf(nomination.nominatedId)] ?? '?'} nominated dead={!nominated?.alive} />
+        <div style={{ minWidth: 0 }}>
+          <div style={{ ...T.title, color: C.chalk }}>Execute {nominated?.name}?</div>
+          <div style={{ ...T.small, color: C.smoke, marginTop: 2 }}>
+            {nominator?.name} nominated {nominated?.name}. {needed} {needed === 1 ? 'vote' : 'votes'} needed.
           </div>
         </div>
-
-        {/* Vote timer */}
-        {nomTimeLeft !== null && !locked && (
-          <div style={{ textAlign: 'center', padding: '4px 14px', borderRadius: 10,
-            border: `1px solid ${nomTimeLeft <= 10 ? 'rgba(239,68,68,.5)' : 'rgba(201,168,76,.25)'}`,
-            background: nomTimeLeft <= 10 ? 'rgba(239,68,68,.08)' : 'rgba(201,168,76,.05)' }}>
-            <span style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 22,
-              color: nomTimeLeft <= 10 ? '#f87171' : '#c9a84c' }}>{Math.floor(nomTimeLeft/60)}:{String(nomTimeLeft%60).padStart(2,'0')}</span>
-          </div>
-        )}
-        {locked && (
-          <div style={{ textAlign: 'center', padding: '6px 0' }}>
-            <span style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#8878a8' }}>🔒 Voting closed</span>
-          </div>
-        )}
-
-        {/* Progress bar */}
-        <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-            <span style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#8878a8' }}>
-              {nomination.votes.length} for · need {needed} to execute
-            </span>
-            <span style={{ fontFamily: '"Cinzel",serif', fontSize: 11, color: '#e2c97e', fontWeight: 700 }}>
-              {nomination.votes.length} / {needed}
-            </span>
-          </div>
-          <div style={{ height: 7, borderRadius: 20, background: 'rgba(255,255,255,.06)' }}>
-            <div style={{ height: 7, borderRadius: 20, width: `${votePct}%`,
-              background: 'linear-gradient(90deg,#c9a84c,#e2c97e)', transition: 'width .3s' }} />
-          </div>
-        </div>
-
-        {/* Who voted */}
-        {nomination.votes.length > 0 && (
-          <p style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#8878a8', textAlign: 'center' }}>
-            Voting execute: {nomination.votes.map(id => gameState.players[id]?.name).join(', ')}
-          </p>
-        )}
-
-        {/* Vote buttons — alive player */}
-        {myPlayer.alive && (
-          <div style={{ display: 'flex', gap: 10 }}>
-            <button
-              disabled={busy || locked}
-              onClick={() => onVote(nomination.id, true)}
-              style={{ flex: 1, height: 56, borderRadius: 14, cursor: 'pointer',
-                background: myVotedYes ? 'rgba(201,168,76,.18)' : 'rgba(255,255,255,.03)',
-                border: `1.5px solid ${myVotedYes ? 'rgba(201,168,76,.6)' : 'rgba(122,109,154,.15)'}`,
-                display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2,
-                opacity: (busy || locked) ? 0.4 : 1,
-              }}>
-              <span style={{ fontSize: 20 }}>👍</span>
-              <span style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 11,
-                letterSpacing: 1, color: '#e2c97e' }}>Execute</span>
-            </button>
-            <button
-              disabled={busy || !canVoteNo}
-              onClick={() => onVote(nomination.id, false)}
-              style={{ flex: 1, height: 56, borderRadius: 14, cursor: 'pointer',
-                background: !myVotedYes ? 'rgba(100,14,14,.2)' : 'rgba(255,255,255,.03)',
-                border: `1.5px solid ${!myVotedYes ? 'rgba(239,68,68,.38)' : 'rgba(122,109,154,.15)'}`,
-                display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2,
-                opacity: (busy || !canVoteNo) ? 0.4 : 1,
-              }}>
-              <span style={{ fontSize: 20 }}>👎</span>
-              <span style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 11,
-                letterSpacing: 1, color: '#f87171' }}>Pass</span>
-            </button>
-          </div>
-        )}
-
-        {/* Dead player ghost vote */}
-        {!myPlayer.alive && !myPlayer.ghostVoteUsed && !myVotedYes && (
-          <button disabled={busy || locked} onClick={() => onVote(nomination.id, true)}
-            style={{ width: '100%', padding: '14px 0', borderRadius: 14, cursor: 'pointer',
-              background: 'rgba(100,14,14,.2)', border: '1px solid rgba(239,68,68,.4)',
-              fontFamily: '"Cinzel",serif', fontSize: 13, color: '#f87171',
-              opacity: (busy || locked) ? 0.4 : 1 }}>
-            👻 Use Ghost Vote — Execute
-          </button>
-        )}
-        {!myPlayer.alive && myVotedYes && (
-          <p style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#c9a84c', textAlign: 'center' }}>
-            👻 You voted to execute — ghost vote used
-          </p>
-        )}
-        {!myPlayer.alive && myPlayer.ghostVoteUsed && !myVotedYes && (
-          <p style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#8878a8', textAlign: 'center' }}>
-            👻 Ghost vote already used
-          </p>
-        )}
-
-        {/* On the Block */}
-        {blockNom && (
-          <div style={{ padding: '10px 14px', borderRadius: 12,
-            background: 'rgba(100,14,14,.14)', border: '1px solid rgba(239,68,68,.25)' }}>
-            <div style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3,
-              color: 'rgba(239,68,68,.55)', textTransform: 'uppercase', marginBottom: 4 }}>On the Block</div>
-            <div style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 16, color: '#f87171' }}>
-              🔪 {gameState.players[blockNom.nominatedId]?.name} — {blockNom.votes.length} votes
-            </div>
-            <div style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#7a6d9a', marginTop: 2 }}>
-              Executed at day's end unless beaten
-            </div>
-          </div>
-        )}
-
       </div>
-    </div>
+      <div style={{ padding: '16px 16px 0', flex: 'none' }}>
+        <Tally count={nomination.votes.length} of={needed} label={`${nomination.votes.length} of ${needed} votes`} />
+      </div>
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '12px 16px 8px' }}>
+        {order.map((id, i) => {
+          const p = gameState.players[id]
+          const s = status(p)
+          return (
+            <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 38, borderBottom: `1px solid ${chalkA(0.06)}` }}>
+              <Token name={p.name} initials={initials[i]} size={22} showName={false} you={id === myPlayer.id} dead={!p.alive} style={{ width: 26 }} />
+              <span style={{ ...T.label, color: C.chalk, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {id === myPlayer.id ? 'You' : p.name}
+              </span>
+              <span style={{ ...T.small, color: C.smoke }}>{s.text}</span>
+              <span style={{ width: 18, display: 'flex', justifyContent: 'center' }}>{s.icon}</span>
+            </div>
+          )
+        })}
+        {blockNom && blockNom.id !== nomination.id && (
+          <p style={{ ...T.small, color: C.smoke, margin: '10px 0 0' }}>
+            {gameState.players[blockNom.nominatedId]?.name} is up for execution with {blockNom.votes.length} votes. This vote needs more to replace them.
+          </p>
+        )}
+      </div>
+      <ActionTray>{tray}</ActionTray>
+    </>
   )
 }
