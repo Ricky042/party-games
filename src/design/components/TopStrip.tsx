@@ -1,0 +1,62 @@
+import type { ReactNode } from 'react'
+import { C, T, chalkA } from '../tokens'
+import { Icon } from '../icons'
+import { useGameTheme } from '../theme'
+import { formatClock } from '../utils'
+
+export interface StripClock {
+  secondsLeft: number
+  /** Remaining fraction, 0–1, for the drain bar. Omit to hide the bar. */
+  fraction?: number
+}
+
+/**
+ * Height 48: emblem (lamp.accent) · shortName · phase · clock or icon button.
+ * Optional 4 px drain bar below. At ≤ 10 s the clock and bar turn Danger and a
+ * polite live region announces "10 seconds left".
+ */
+export function TopStrip({
+  phase, clock, right, name,
+}: {
+  phase?: ReactNode
+  clock?: StripClock
+  right?: ReactNode
+  /** Overrides the game's shortName (hub screens have no flavor). */
+  name?: string
+}) {
+  const { lamp, flavor, emblem } = useGameTheme()
+  const urgent = clock != null && clock.secondsLeft <= 10
+  const shortName = name ?? flavor?.shortName ?? 'Party Games'
+  return (
+    <div style={{ flex: 'none' }}>
+      <div style={{ height: 48, display: 'flex', alignItems: 'center', gap: 8, padding: '0 16px' }}>
+        <span style={{ color: lamp.accent, display: 'flex' }}><Icon name={emblem} size={20} /></span>
+        <span style={{ ...T.label, fontSize: 15, fontWeight: 620, color: C.chalk, lineHeight: '20px', whiteSpace: 'nowrap' }}>
+          {shortName}
+        </span>
+        <span style={{ ...T.label, fontSize: 15, fontWeight: 450, color: C.smoke, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {phase}
+        </span>
+        {clock && (
+          <span style={{ ...T.clock, fontSize: 21, lineHeight: '25px', color: urgent ? C.evil : C.chalk, fontWeight: urgent ? 900 : 700 }}>
+            {formatClock(clock.secondsLeft)}
+          </span>
+        )}
+        {right}
+      </div>
+      {clock?.fraction != null && <DrainBar fraction={clock.fraction} urgent={urgent} />}
+      {clock && (
+        <span className="pg-sr" aria-live="polite">{urgent ? '10 seconds left' : ''}</span>
+      )}
+    </div>
+  )
+}
+
+export function DrainBar({ fraction, urgent }: { fraction: number; urgent?: boolean }) {
+  const pct = Math.max(0, Math.min(1, fraction)) * 100
+  return (
+    <div style={{ height: 4, background: chalkA(0.10), flex: 'none' }}>
+      <div style={{ height: '100%', width: `${pct}%`, background: urgent ? C.evil : chalkA(0.70) }} />
+    </div>
+  )
+}

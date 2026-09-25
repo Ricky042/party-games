@@ -1,4 +1,5 @@
 const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789' // no confusable chars (0/O, 1/I)
+export const ROOM_CODE_CHARS = CHARS
 
 export function generateRoomCode(): string {
   let code = ''

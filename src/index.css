@@ -1,3 +1,6 @@
+@import './design/motion.css';
+@import './design/design.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

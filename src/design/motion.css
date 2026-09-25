@@ -1,0 +1,51 @@
+:root{--pg-ease-out:cubic-bezier(.2,.8,.2,1);--pg-ease-inout:cubic-bezier(.65,0,.35,1);}
+
+/* Deal: plays once when a Reveal screen mounts */
+@keyframes pg-deal{0%{transform:translateY(-260px) scale(.3) rotate(-10deg);opacity:0;}65%{transform:translateY(8px) scale(1.01) rotate(.6deg);opacity:1;}100%{transform:none;opacity:1;}}
+.pg-deal{animation:pg-deal 420ms var(--pg-ease-out) both;}
+
+/* Lift: gesture-driven transition, not a keyframe. Card = .pg-card > .pg-card-inner > (.pg-back, .pg-face) */
+.pg-card{perspective:900px;}
+.pg-card-inner{position:relative;transform-style:preserve-3d;transition:transform 260ms var(--pg-ease-out),box-shadow 260ms var(--pg-ease-out);}
+.pg-card[data-held="true"] .pg-card-inner{transform:rotateY(180deg) translateY(-8px) rotate(-2.5deg);}
+.pg-back,.pg-face{position:absolute;inset:0;backface-visibility:hidden;border-radius:14px;}
+.pg-face{transform:rotateY(180deg);}
+
+/* Lights down / dawn: the only change is the table colour */
+.pg-screen{transition:background-color 1200ms var(--pg-ease-inout);}
+.pg-screen[data-lights="down"]{--pg-text-dim:.85;}
+
+/* Dawn deaths: token turns face down, 300ms each, stagger 150ms via --i */
+@keyframes pg-turn-down{0%{transform:rotateY(0);}100%{transform:rotateY(180deg);}}
+.pg-token-dying{animation:pg-turn-down 300ms var(--pg-ease-inout) both;animation-delay:calc(var(--i,0) * 150ms);}
+
+/* Votes landing: one stroke per vote */
+@keyframes pg-tally-draw{from{stroke-dashoffset:var(--len,24);}to{stroke-dashoffset:0;}}
+.pg-tally-new{stroke-dasharray:var(--len,24);animation:pg-tally-draw 180ms var(--pg-ease-out) both;}
+
+/* Result: cards turn face up in seat order */
+@keyframes pg-face-up{0%{transform:rotateY(180deg);}100%{transform:rotateY(0);}}
+.pg-face-up{animation:pg-face-up 420ms var(--pg-ease-out) both;animation-delay:calc(var(--i,0) * 60ms);}
+
+/* What On Earth motif: saucer crosses the translator card once per correct guess */
+@keyframes pg-saucer{0%{transform:translate(-60px,20px) rotate(-6deg);opacity:0;}10%{opacity:1;}50%{transform:translate(160px,-14px) rotate(3deg);}90%{opacity:1;}100%{transform:translate(400px,6px) rotate(-4deg);opacity:0;}}
+.pg-saucer{animation:pg-saucer 1400ms var(--pg-ease-inout) both;}
+
+/* Sheets */
+@keyframes pg-sheet-up{from{transform:translateY(100%);}to{transform:none;}}
+.pg-sheet{animation:pg-sheet-up 260ms var(--pg-ease-out) both;}
+
+/* Press */
+.pg-press{transition:transform 90ms ease,box-shadow 90ms ease;}
+.pg-press:active{transform:translateY(2px);box-shadow:inset 0 -1px 0 #B89F10;}
+
+@keyframes pg-fade{from{opacity:0;}to{opacity:1;}}
+@media (prefers-reduced-motion:reduce){
+  .pg-deal,.pg-token-dying,.pg-face-up,.pg-sheet{animation:pg-fade 120ms linear both;animation-delay:0ms;}
+  .pg-card-inner{transition:none;}
+  .pg-card[data-held="true"] .pg-card-inner{transform:rotateY(180deg);} /* instant swap */
+  .pg-screen{transition:none;}
+  .pg-tally-new{animation:none;stroke-dashoffset:0;}
+  .pg-saucer{animation:none;opacity:0;}
+  .pg-press:active{transform:none;}
+}
