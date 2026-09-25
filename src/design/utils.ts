@@ -60,14 +60,23 @@ export function revealFontSize(value: string): number {
 
 export interface OvalGeometry { cx: number; cy: number; rx: number; ry: number }
 
-/** Seating ellipse for a container: rx = (w − 32)/2 − 32, ry = h/2 − 34 (min 120). */
-export function ovalGeometry(width: number, height: number): OvalGeometry {
-  return {
-    cx: width / 2,
-    cy: height / 2,
-    rx: Math.max(0, (width - 32) / 2 - 32),
-    ry: Math.max(120, height / 2 - 34),
-  }
+// Seats are placed by their token's centre. Above it the token needs ~22 px; below it the token
+// plus its name label need ~42 px — so the top and bottom padding differ.
+const SEAT_TOP = 30
+const SEAT_BOTTOM = 48
+
+/**
+ * Seating ellipse for a container: as big as the space allows, but kept close to round
+ * (it only stretches taller for big tables, so 13–15 names don't collide), and padded so the
+ * bottom seat's name never spills out of the box onto whatever sits below.
+ */
+export function ovalGeometry(width: number, height: number, seats = 0): OvalGeometry {
+  const rxMax = Math.max(0, (width - 32) / 2 - 32)
+  const ryMax = (height - SEAT_TOP - SEAT_BOTTOM) / 2
+  const stretch = seats > 12 ? 1.4 : seats > 9 ? 1.2 : 1.05
+  const ry = Math.max(110, Math.min(ryMax, rxMax * stretch))
+  const rx = Math.min(rxMax, ry * 1.1)
+  return { cx: width / 2, cy: height / 2 + (SEAT_TOP - SEAT_BOTTOM) / 2, rx, ry }
 }
 
 /**

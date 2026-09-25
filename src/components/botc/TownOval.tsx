@@ -25,15 +25,7 @@ export function TownOval({
   const rotated = me > 0 ? [...order.slice(me), ...order.slice(0, me)] : order
   const initials = initialsFor(rotated.map(id => gs.players[id].name))
 
-  // Keep the circle compact: capped in size, and only as big as the player count needs
-  // (15 seats still get enough room for their names).
-  const n = rotated.length
-  const maxHeight = n <= 8 ? 300 : n <= 12 ? 340 : 380
-  const maxWidth = n <= 12 ? 330 : 375
-
   return (
-    <div style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-    <div style={{ width: '100%', maxWidth, height: '100%', maxHeight, display: 'flex' }}>
     <SeatingOval
       center={center}
       seats={rotated.map((id, i) => {
@@ -59,7 +51,5 @@ export function TownOval({
         }
       })}
     />
-    </div>
-    </div>
   )
 }
