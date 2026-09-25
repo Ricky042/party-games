@@ -1673,7 +1673,7 @@ export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
           nightInfoMap[pid] = {
             kind: 'activeResult',
             headline: `You divined ${t1Name} & ${t2Name}`,
-            detail: answer ? '✓ YES — one of them is the Demon.' : '✗ NO — neither is the Demon.',
+            detail: answer ? 'Yes. One of them is the Demon.' : 'No. Neither of them is the Demon.',
           }
         }
         break

@@ -1,6 +1,5 @@
-// Shared in-room chrome. Since unified design step 3 these are thin wrappers over the unified
-// design system (src/design), so every screen picks up the new top strip, buttons and HUD
-// before its own internals are rebuilt. The cleanup step deletes these wrappers.
+// Shared in-room chrome built on the unified design system (src/design): the room settings sheet,
+// the leave / close room confirm, and the Clocktower HUD.
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Player, NightLogEntry, GameState, BotcScript } from '../types/game'
@@ -8,98 +7,9 @@ import { ROLES } from '../data/roles'
 import { C, T, chalkA } from '../design/tokens'
 import { Icon } from '../design/icons'
 import {
-  TopStrip, PrimaryButton, SecondaryButton, DangerButton, IconButton, HUD, Sheet, SecretCard, AlignmentChip,
+  SecondaryButton, DangerButton, HUD, Sheet, SecretCard, AlignmentChip,
 } from '../design/components'
-import type { HudItem, StripClock } from '../design/components'
-
-/** Top strip: emblem, the game's short name, phase, and a right-hand label or element. */
-export function SignalTopBar({
-  phase,
-  right,
-  rightGold = false,
-  rightElement,
-  clock,
-}: {
-  /** A live countdown: shown as the strip clock (Danger and announced at 10 s). */
-  clock?: StripClock
-  game?: string          // ignored: the strip shows the current game's short name
-  phase?: string
-  right?: string
-  rightGold?: boolean    // "gold" meant "this is you" → Highlighter
-  rightElement?: ReactNode
-  playerName?: string    // ignored: the solo strip / your token already say who you are
-}) {
-  const isClock = !!right && /^\d+:\d\d$/.test(right)
-  const rightNode = rightElement ?? (right && (
-    <span style={{
-      ...(isClock ? { ...T.clock, fontSize: 21, lineHeight: '25px' } : T.label),
-      color: rightGold ? C.highlighter : isClock ? C.chalk : C.smoke, whiteSpace: 'nowrap',
-    }}>
-      {right}
-    </span>
-  ))
-  return <TopStrip phase={phase} clock={clock} right={clock ? undefined : rightNode} />
-}
-
-/** Back chevron with an optional title. */
-export function BackNav({ label, right, onBack }: {
-  label: string; right?: string; onBack?: () => void; arrowColor?: string; labelColor?: string
-}) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', height: 52, padding: '0 16px 0 4px', flex: 'none' }}>
-      <IconButton icon="back" label="Back" onClick={onBack} />
-      <span style={{ ...T.label, color: C.chalk, flex: 1 }}>{label}</span>
-      {right && <span style={{ ...T.small, color: C.smoke }}>{right}</span>}
-    </div>
-  )
-}
-
-/** The viewer's own primary action (Highlighter). */
-export function GoldCTA({ label, onClick, disabled = false, fullWidth = true }: {
-  label: string; onClick?: () => void; disabled?: boolean; fullWidth?: boolean
-}) {
-  return (
-    <div style={{ width: fullWidth ? '100%' : undefined }}>
-      <PrimaryButton label={label} onClick={onClick} disabled={disabled} />
-    </div>
-  )
-}
-
-/** Outline secondary action. A red `color` means a danger action (Close room / Leave room). */
-export function GhostCTA({ label, onClick, disabled = false, color }: {
-  label: string; onClick?: () => void; disabled?: boolean; fullWidth?: boolean; color?: string; borderColor?: string
-}) {
-  const danger = !!color && /ef4444|f87171|dc2626|red/i.test(color)
-  return danger
-    ? <DangerButton label={label} onClick={onClick} disabled={disabled} />
-    : <SecondaryButton label={label} onClick={onClick} disabled={disabled} />
-}
-
-export const PLAYER_COLORS = [
-  '#ef4444', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7',
-  '#ec4899', '#14b8a6', '#f97316', '#6366f1', '#84cc16',
-  '#06b6d4', '#f43f5e', '#8b5cf6', '#10b981', '#eab308',
-]
-
-export function PlayerDisk({ color, initial, size = 44 }: { color: string; initial: string; size?: number }) {
-  return (
-    <div
-      className="rounded-full flex items-center justify-center flex-shrink-0"
-      style={{ width: size, height: size, background: color, border: `1.5px solid ${chalkA(0.38)}` }}
-    >
-      <span style={{ ...T.label, fontWeight: 650, fontSize: Math.round(size * 0.34), color: C.chalk, lineHeight: 1 }}>
-        {initial.toUpperCase()}
-      </span>
-    </div>
-  )
-}
-
-// Screen backgrounds: the current game's table (see GameThemeProvider's CSS variables).
-export const BG_BOTC  = 'var(--pg-table)'
-export const BG_SKULL = 'var(--pg-table)'
-export const BG_FA    = 'var(--pg-table)'
-export const BG_NIGHT = 'var(--pg-night)'
-export const BG_EVIL  = 'var(--pg-table)'
+import type { HudItem } from '../design/components'
 
 // ── HUD + sheets ─────────────────────────────────────────────────────────────
 

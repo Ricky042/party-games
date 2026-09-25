@@ -419,12 +419,3 @@ export function getRoleArrays(script: BotcScript) {
   }
 }
 
-export function getRoleColor(type: string): string {
-  switch (type) {
-    case 'townsfolk': return 'role-badge-townsfolk'
-    case 'outsider':  return 'role-badge-outsider'
-    case 'minion':    return 'role-badge-minion'
-    case 'demon':     return 'role-badge-demon'
-    default:          return ''
-  }
-}

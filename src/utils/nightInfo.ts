@@ -373,7 +373,7 @@ export function summarizeNightInfo(info: NightInfoPayload): string {
         ? `${info.count} ${info.label} (chose ${info.names.join(' & ')}).`
         : `${info.count} ${info.label}.`
     case 'yesno':
-      return `${info.question} → ${info.answer ? 'Yes' : 'No'}.`
+      return `${info.question} ${info.answer ? 'Yes' : 'No'}.`
     case 'undertaker':
       return `${info.executedName} was the ${info.roleName}.`
     case 'grimoire':
