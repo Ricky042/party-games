@@ -54,19 +54,17 @@ export function assignRoles(playerIds: string[], script: BotcScript = 'troubleBr
   const bluffPool = [...townsfolk, ...outsiders].filter(r => !displayRolesSet.has(r) && r !== 'drunk')
   const demonBluffs = shuffle(bluffPool).slice(0, 3)
 
-  // Fortune Teller red herring: one non-Demon player (TB only; BMR has no Fortune Teller)
+  // Fortune Teller red herring (TB only; BMR has no Fortune Teller): a random player who is
+  // not the Demon, not the Drunk, and not the Fortune Teller themselves. Minions can be picked.
   const isDemon = (r: RoleId) => ROLES[r]?.type === 'demon'
   const demonIndex = shuffledRoles.findIndex(isDemon)
   let fortuneTellerRedHerringIndex: number | null = null
   if (script === 'troubleBrewing') {
-    const nonDemonIndices = shuffledRoles.map((_, i) => i).filter(i => !isDemon(shuffledRoles[i]))
-    if (nonDemonIndices.length > 0) {
-      fortuneTellerRedHerringIndex = shuffle(nonDemonIndices)[0]
-      const drunkIdx = shuffledRoles.indexOf('drunk')
-      if (fortuneTellerRedHerringIndex === drunkIdx && nonDemonIndices.length > 1) {
-        fortuneTellerRedHerringIndex = nonDemonIndices.filter(i => i !== drunkIdx)[0]
-      }
-    }
+    const candidates = shuffledRoles.map((_, i) => i).filter(i => {
+      const r = shuffledRoles[i]
+      return !isDemon(r) && r !== 'drunk' && r !== 'fortuneTeller'
+    })
+    if (candidates.length > 0) fortuneTellerRedHerringIndex = shuffle(candidates)[0]
   }
 
   void demonIndex

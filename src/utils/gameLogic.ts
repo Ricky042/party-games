@@ -260,23 +260,19 @@ export function getPlayersForChoice(gs: GameState, myPlayerId: string): Player[]
   return (isExorcist && gs.exorcistLastTargetId) ? pool.filter(p => p.id !== gs.exorcistLastTargetId) : pool
 }
 
-// Night actions the player may deliberately decline, so they must never be force-filled with a
-// random choice at timeout. Two categories:
-//  - Once-per-game discretionary abilities: the player decides IF and WHEN to ever use them.
-//  - Po (real or Lunatic-mimicked) on a normal (uncharged) night: passing is a real strategic
-//    choice — it charges a 3-kill night — not a lapse to correct for. Only the charged
-//    (3-target) night is mandatory; forcing a random single kill on a "pass" night would remove
-//    the ability to ever charge up at all.
-// Every other night action is mandatory. Checked against the GAINED ability for a Cannibal,
-// since their own `role` is always 'cannibal'.
-export function isOptionalNightAction(gs: GameState, myPlayer: Player): boolean {
+// Night actions that are still force-filled with a random choice when the timer runs out.
+// Only characters whose own choice is a debuff on themselves — sitting the timer out would
+// otherwise be a free escape from it:
+//  - Butler: must pick a master every night; the master drives their voting restriction.
+//  - Gambler: a wrong guess kills them, so not guessing can't be a way to dodge the risk.
+// Every other night actor who runs out of time simply does nothing and learns nothing that
+// night. Checked against the GAINED ability for a Cannibal, since their own `role` is always
+// 'cannibal'.
+const FORCED_ON_TIMEOUT: ReadonlySet<string> = new Set(['butler', 'gambler'])
+
+export function isForcedNightAction(gs: GameState, myPlayer: Player): boolean {
   const effectiveRoleId = myPlayer.role === 'cannibal' ? gs.cannibalRoleId : myPlayer.role
-  if (effectiveRoleId === 'courtier' || effectiveRoleId === 'professor' || effectiveRoleId === 'assassin') return true
-  if (myPlayer.role === 'po' && !(gs.poSkippedLastNight ?? false)) return true
-  if (myPlayer.role === 'lunatic' && myPlayer.displayRole === 'po' && !(gs.lunaticPoSkippedLastNight ?? false)) return true
-  // Prey once-per-game discretionary abilities — the player decides IF and WHEN to ever use them
-  if (effectiveRoleId === 'volunteer' || effectiveRoleId === 'bulwark' || effectiveRoleId === 'cryptographer' || effectiveRoleId === 'recoded') return true
-  return false
+  return !!effectiveRoleId && FORCED_ON_TIMEOUT.has(effectiveRoleId)
 }
 
 // Generates a fully random valid choice for a player who ran out of time without submitting one.
@@ -335,11 +331,11 @@ function buildRandomChoice(
   }
 }
 
-// Fills in a random choice for any night actor who ran out of time without submitting one.
+// Fills in a random choice for a forced night actor (see isForcedNightAction) who ran out of time.
 // Runs host-side, as part of resolution itself — NOT client-side — so it can't race a Firebase
 // round-trip the way per-client self-submission did (that approach was removed: the host almost
 // always resolved before another client's own timeout write had propagated back to it, so their
-// action silently never happened). Once-per-game discretionary abilities are left alone.
+// action silently never happened). Everyone else who timed out is left without a choice.
 function fillMissingChoices(gs: GameState): Record<string, { t1: string | null; t2: string | null; t3?: string | null }> {
   const choices: Record<string, { t1: string | null; t2: string | null; t3?: string | null }> = { ...(gs.nightChoices ?? {}) }
   for (const actorId of gs.nightActors ?? []) {
@@ -347,7 +343,7 @@ function fillMissingChoices(gs: GameState): Record<string, { t1: string | null; 
     const player = gs.players[actorId]
     const info = gs.nightInfoMap?.[actorId]
     if (!player || !info) continue
-    if (isOptionalNightAction(gs, player)) continue
+    if (!isForcedNightAction(gs, player)) continue
     const built = buildRandomChoice(gs, actorId, info)
     if (built) choices[actorId] = { t1: built.t1, t2: built.t2 ?? null, t3: built.t3 ?? null }
   }
