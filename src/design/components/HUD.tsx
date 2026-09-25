@@ -3,21 +3,25 @@ import { Icon } from '../icons'
 import type { IconName } from '../icons'
 import { useGameTheme } from '../theme'
 
-export type HudItem = 'myCard' | 'allRoles' | 'rules' | 'settings'
+export type HudItem = 'myCard' | 'allRoles' | 'rules' | 'gameLog' | 'settings'
 
-const ITEMS: { id: HudItem; icon: IconName; label: string }[] = [
-  { id: 'myCard',   icon: 'card',    label: 'My card' },
-  { id: 'allRoles', icon: 'roles',   label: 'All roles' },
-  { id: 'rules',    icon: 'book',    label: 'Rules' },
-  { id: 'settings', icon: 'sliders', label: 'Settings' },
-]
+const ALL_ITEMS: Record<HudItem, { icon: IconName; label: string }> = {
+  myCard:   { icon: 'card',    label: 'My card' },
+  allRoles: { icon: 'roles',   label: 'All roles' },
+  rules:    { icon: 'book',    label: 'Rules' },
+  gameLog:  { icon: 'book',    label: 'Game log' },
+  settings: { icon: 'sliders', label: 'Settings' },
+}
+const DEFAULT_ITEMS: HudItem[] = ['myCard', 'allRoles', 'rules', 'settings']
 
 /** In-game bottom bar: 56 + safe area. Active item gets accent icon/label and a 2 px accent bar on top. */
 export function HUD({
-  active, onSelect, hide,
+  active, onSelect, hide, items = DEFAULT_ITEMS,
 }: {
   active?: HudItem | null
   onSelect: (item: HudItem) => void
+  /** Which items, in order (default: My card, All roles, Rules, Settings). */
+  items?: HudItem[]
   /** Items a game doesn't use (e.g. no role list). */
   hide?: HudItem[]
 }) {
@@ -32,7 +36,7 @@ export function HUD({
         paddingBottom: 'env(safe-area-inset-bottom)',
       }}
     >
-      {ITEMS.filter(i => !hide?.includes(i.id)).map(item => {
+      {items.filter(id => !hide?.includes(id)).map(id => ({ id, ...ALL_ITEMS[id] })).map(item => {
         const on = active === item.id
         const color = on ? lamp.accent : chalkA(0.72)
         return (

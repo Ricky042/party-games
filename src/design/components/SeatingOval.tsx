@@ -30,7 +30,7 @@ export function SeatingOval({
     return () => ro.disconnect()
   }, [])
 
-  const g = ovalGeometry(size.w, size.h, seats.length)
+  const g = ovalGeometry(size.w, size.h)
   const pos = size.w > 0 ? ovalSeatPositions(seats.length, g) : []
   const innerRx = Math.max(0, g.rx - 34), innerRy = Math.max(0, g.ry - 40)
 

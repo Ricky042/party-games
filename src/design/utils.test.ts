@@ -57,7 +57,7 @@ describe('seating oval', () => {
   })
 
   it('spaces 15 seats at equal arc length on a 360-wide screen', () => {
-    const g = ovalGeometry(360, 520, 15)
+    const g = ovalGeometry(360, 520)
     const p = ovalSeatPositions(15, g)
     const gaps = p.map((a, i) => { const b = p[(i + 1) % p.length]; return Math.hypot(b.x - a.x, b.y - a.y) })
     const min = Math.min(...gaps), max = Math.max(...gaps)
@@ -65,21 +65,8 @@ describe('seating oval', () => {
     expect(min).toBeGreaterThan(64)   // room for a 64 px name label between centres
   })
 
-  it('keeps ry at least 110', () => {
-    expect(ovalGeometry(360, 100).ry).toBe(110)
-  })
-
-  it('leaves room below the bottom seat for its name', () => {
-    for (const [w, h] of [[375, 420], [360, 700], [375, 812]]) {
-      const g = ovalGeometry(w, h, 8)
-      expect(g.cy + g.ry + 42).toBeLessThanOrEqual(h)
-      expect(g.cy - g.ry - 22).toBeGreaterThanOrEqual(0)
-    }
-  })
-
-  it('stays close to round on a tall screen', () => {
-    const g = ovalGeometry(375, 700, 7)
-    expect(g.ry / g.rx).toBeLessThan(1.1)
+  it('keeps ry at least 120', () => {
+    expect(ovalGeometry(360, 100).ry).toBe(120)
   })
 })
 

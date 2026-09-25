@@ -395,14 +395,20 @@ function GameLog({ gameState }: { gameState: GameState }) {
   )
 }
 
-function SettingsSheet({ gameState, amHost, onLeave, onCloseRoom, onClose }: {
-  gameState: GameState; amHost: boolean; onLeave: () => void; onCloseRoom: () => void; onClose: () => void
+function GameLogSheet({ gameState, onClose }: { gameState: GameState; onClose: () => void }) {
+  return (
+    <Sheet title="Game log" onClose={onClose}>
+      <div style={{ paddingTop: 4 }}><GameLog gameState={gameState} /></div>
+    </Sheet>
+  )
+}
+
+function SettingsSheet({ amHost, onLeave, onCloseRoom, onClose, onRules }: {
+  amHost: boolean; onLeave: () => void; onCloseRoom: () => void; onClose: () => void; onRules: () => void
 }) {
-  const [showLog, setShowLog] = useState(false)
   return (
     <RoomSettingsSheet amHost={amHost} onLeave={onLeave} onCloseRoom={onCloseRoom} onClose={onClose}>
-      <SecondaryButton compact icon={showLog ? 'close' : 'book'} label={showLog ? 'Hide game log' : 'Game log'} onClick={() => setShowLog(v => !v)} />
-      {showLog && <GameLog gameState={gameState} />}
+      <SecondaryButton compact icon="book" label="Rules" onClick={onRules} />
       <div style={{ height: 1, background: chalkA(0.1), margin: '6px 0' }} />
     </RoomSettingsSheet>
   )
@@ -474,7 +480,7 @@ export function ConfirmRoomExit({ kind, onCancel, onConfirm }: {
 // ── HUD ──────────────────────────────────────────────────────────────────────
 
 /**
- * In-game bottom bar (My card, All roles, Rules, Settings), fixed to the bottom of the screen.
+ * In-game bottom bar (My card, All roles, Game log, Settings — Rules lives in Settings), fixed to the bottom of the screen.
  * Screens reserve `calc(56px + env(safe-area-inset-bottom))` above it.
  */
 export function HudBar({ myPlayer, nightLog, gameState, amHost, onLeave, onCloseRoom }: HudBarProps) {
@@ -485,15 +491,16 @@ export function HudBar({ myPlayer, nightLog, gameState, amHost, onLeave, onClose
     <>
       <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 40 }}>
         <div style={{ maxWidth: 480, margin: '0 auto' }}>
-          <HUD active={open} onSelect={item => setOpen(open === item ? null : item)} />
+          <HUD active={open === 'rules' ? 'settings' : open} items={['myCard', 'allRoles', 'gameLog', 'settings']} onSelect={item => setOpen(open === item ? null : item)} />
         </div>
       </div>
 
       {open === 'myCard' && <MyCardSheet myPlayer={myPlayer} nightLog={nightLog} gameState={gameState} onClose={close} />}
       {open === 'allRoles' && <AllRolesSheet onClose={close} script={gameState.script} />}
+      {open === 'gameLog' && <GameLogSheet gameState={gameState} onClose={close} />}
       {open === 'rules' && <RulesSheet onClose={close} script={gameState.script} />}
       {open === 'settings' && (
-        <SettingsSheet gameState={gameState} amHost={amHost} onLeave={onLeave} onCloseRoom={onCloseRoom} onClose={close} />
+        <SettingsSheet amHost={amHost} onLeave={onLeave} onCloseRoom={onCloseRoom} onClose={close} onRules={() => setOpen('rules')} />
       )}
     </>
   )
