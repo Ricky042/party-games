@@ -1,35 +1,28 @@
 import { useEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { submitFAGuess, submitFADecoy, resolveFAGuessPhase, submitFAVote, endFAVoting, returnToFALobby } from '../utils/faGameLogic'
-import type { FAGameState } from '../types/fakeArtist'
-import { GoldCTA, SignalTopBar } from '../components/shared'
-import { DangerButton, WaitingTray } from '../design/components'
+import { ConfirmRoomExit } from '../components/shared'
+import { DrawingView, StrokeLegend } from '../components/fa/Drawing'
+import {
+  Screen, TopStrip, ActionTray, PrimaryButton, DangerButton, WaitingTray, Field, Token,
+} from '../design/components'
+import { C, T, chalkA } from '../design/tokens'
+import { Icon } from '../design/icons'
+import { initialsFor } from '../design/utils'
 
 type GameHook = ReturnType<typeof useGame>
 
-function DrawingDisplay({ faGameState, height = 154 }: { faGameState: FAGameState; height?: number }) {
-  const strokes = Object.values(faGameState.strokes).sort((a, b) => a.stepIndex - b.stepIndex)
-  return (
-    <div className="mx-[18px] overflow-hidden"
-         style={{ height, borderRadius: 14, background: '#f8f7f4', boxShadow: '0 4px 16px rgba(0,0,0,.3)' }}>
-      <svg viewBox="0 0 400 400" style={{ width: '100%', height: '100%' }}>
-        {strokes.map(s => (
-          <path key={s.stepIndex} d={s.path || 'M 0 0'} stroke={s.color} strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-        ))}
-      </svg>
-    </div>
-  )
-}
+const GUESS_SECONDS = 30  // startFADrawing's final step: guessTimerEndsAt = now + 30 s
+const VOTE_SECONDS = 30   // resolveFAGuessPhase: voteTimerEndsAt = now + 30 s
 
 export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
-  const { faGameState, faMyPlayer, faAmHost, updateRoom, closeRoom } = game
+  const { faGameState, faMyPlayer, faAmHost, updateRoom, closeRoom, leaveGame } = game
 
   const [guess, setGuess]           = useState('')
   const [guessSubmittedLocally, setGuessSubmittedLocally] = useState(false)
-  const [decoyGuess, setDecoyGuess] = useState('')
-  const [decoySubmitted, setDecoySubmitted] = useState(false)
   const [timeLeft, setTimeLeft]     = useState<number | null>(null)
   const [voteTimeLeft, setVoteTimeLeft] = useState<number | null>(null)
+  const [confirmExit, setConfirmExit] = useState(false)
   const faGameRef   = useRef(faGameState)
   const faAmHostRef = useRef(faAmHost)
 
@@ -90,321 +83,164 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
   }, [phase, voteTimerEndsAt])
 
   if (!faGameState) return null
+  const gs = faGameState
 
-  const fakeArtistPlayer = players[fakeArtistId]
-  const voteCount        = Object.keys(votes).length
-  const totalPlayers     = Object.keys(players).length
-  const playerList       = Object.values(players)
+  const order = (gs.drawOrder.length ? gs.drawOrder : gs.seatOrder).filter(id => players[id])
+  const initials = initialsFor(order.map(id => players[id].name))
+  const voteCount = Object.keys(votes).length
+  const totalPlayers = Object.keys(players).length
+  const host = players[gs.hostId]
+  const myId = faMyPlayer?.id
 
-  // Sort players by vote count (descending) for the tally
-  const voteTally = playerList.map(p => ({
-    ...p,
-    voteCount: Object.values(votes).filter(v => v === p.id).length,
-  })).sort((a, b) => b.voteCount - a.voteCount)
-
+  // The real guess and everyone's decoy look and behave identically: same field, same
+  // placeholder, same button, same "locked in" line — a glance at a screen gives nothing away.
   async function handleGuess() {
-    if (!guess.trim() || !faGameState || !faMyPlayer || guessSubmittedLocally) return
+    const text = guess.trim()
+    if (!text || !faMyPlayer || guessSubmittedLocally) return
     setGuessSubmittedLocally(true)
-    await updateRoom(submitFAGuess(faMyPlayer.id, guess.trim()))
-  }
-
-  function handleDecoySubmit() {
-    if (!decoyGuess.trim() || decoySubmitted || !faMyPlayer) return
-    setDecoySubmitted(true)
-    updateRoom(submitFADecoy(faMyPlayer.id)).catch(() => {})
+    if (isFakeArtist) await updateRoom(submitFAGuess(faMyPlayer.id, text))
+    else updateRoom(submitFADecoy(faMyPlayer.id)).catch(() => {})
   }
 
   async function handleVote(suspectId: string) {
-    if (!faMyPlayer || !faGameState) return
-    await updateRoom(submitFAVote(faGameState, faMyPlayer.id, suspectId))
+    if (!faMyPlayer) return
+    await updateRoom(submitFAVote(gs, faMyPlayer.id, suspectId))
   }
 
-  // ── Ended ──────────────────────────────────────────────────────────────────
+  // ── Result ─────────────────────────────────────────────────────────────────
   if (phase === 'ended') {
-    const isFA = faGameState.winner === 'fakeArtist'
+    const fake = players[fakeArtistId]
+    const fakeWon = gs.winner === 'fakeArtist'
+    const guessed = gs.fakeArtistGuess
+    const guessRight = !!guessed && guessed.trim().toLowerCase() === gs.word.trim().toLowerCase()
     return (
-      <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        <div className="relative z-10">
-          <SignalTopBar phase="Game over" />
-        </div>
-        <div className="flex-1 flex flex-col items-center gap-5 px-[18px] pt-6 z-10 overflow-y-auto pb-6">
-          <div className="text-center">
-            <div style={{ fontSize: 50 }}>{isFA ? '🎨' : '🎉'}</div>
-            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 22, color: '#f0dca0', marginTop: 8, letterSpacing: 1, lineHeight: 1.4, textAlign: 'center' }}>
-              {faGameState.winReason}
-            </p>
-          </div>
-
-          {/* Fake artist reveal */}
-          <div className="w-full rounded-[16px] p-4 flex items-center gap-3"
-               style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)', borderLeft: `3px solid ${fakeArtistPlayer?.color ?? '#888'}` }}>
-            <div className="flex items-center justify-center flex-shrink-0"
-                 style={{ width: 44, height: 44, borderRadius: '50%', background: fakeArtistPlayer?.color ?? '#888', fontFamily: '"Cinzel", Georgia, serif', fontSize: 16, color: 'white', fontWeight: 700 }}>
-              {fakeArtistPlayer?.name[0]?.toUpperCase()}
+      <>
+        <Screen fixedHeight>
+          <TopStrip phase="Game over" />
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 16px 12px' }}>
+            <h1 style={{ ...T.title, color: C.chalk, margin: 0 }}>{fakeWon ? 'The Fake Artist wins' : 'The artists win'}</h1>
+            {gs.winReason && <p style={{ ...T.body, color: C.chalk, margin: '6px 0 0' }}>{gs.winReason}</p>}
+            <div style={{ marginTop: 16, padding: '12px 14px', borderRadius: 12, background: 'var(--pg-raised)', display: 'flex', gap: 12, alignItems: 'center' }}>
+              <Token name={fake?.name ?? '?'} initials={initials[order.indexOf(fakeArtistId)] ?? '?'} showName={false} you={fakeArtistId === myId} />
+              <div style={{ minWidth: 0 }}>
+                <div style={{ ...T.label, color: C.chalk }}>{fakeArtistId === myId ? 'You were' : `${fake?.name} was`} the Fake Artist.</div>
+                <div style={{ ...T.small, color: C.smoke }}>The word was {gs.word} ({gs.category}).</div>
+                {guessed && (
+                  <div style={{ ...T.small, color: C.chalk, display: 'flex', alignItems: 'center', gap: 5, marginTop: 2 }}>
+                    <Icon name={guessRight ? 'check' : 'close'} size={16} strokeWidth={2.2} />
+                    Their guess, “{guessed}”, was {guessRight ? 'right' : 'wrong'}.
+                  </div>
+                )}
+              </div>
             </div>
-            <div>
-              <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 14, color: '#e8d5b0', fontWeight: 700 }}>
-                {fakeArtistPlayer?.name} was the Fake Artist 🎭
-              </p>
-              <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8', marginTop: 2 }}>
-                The word was: <span style={{ color: '#9fc3ee', fontWeight: 700 }}>{faGameState.word}</span>
-                <span style={{ color: 'rgba(136,120,168,.5)' }}> ({faGameState.category})</span>
-              </p>
-              {faGameState.fakeArtistGuess && (
-                <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', marginTop: 4 }}>
-                  Their guess: "<span style={{ color: '#e8d5b0' }}>{faGameState.fakeArtistGuess}</span>"
-                  {' '}
-                  {faGameState.fakeArtistGuess.trim().toLowerCase() === faGameState.word.trim().toLowerCase()
-                    ? <span style={{ color: '#4ade80' }}>✓ Correct!</span>
-                    : <span style={{ color: '#f87171' }}>✗ Wrong</span>}
-                </p>
-              )}
-            </div>
+            <DrawingView gs={gs} myId={myId} style={{ width: '100%', maxWidth: 320, margin: '16px auto 0' }} />
+            <div style={{ marginTop: 10 }}><StrokeLegend gs={gs} myId={myId} /></div>
           </div>
-
-          <DrawingDisplay faGameState={faGameState} height={220} />
-
-          {/* Color legend */}
-          <div className="flex flex-wrap gap-2 justify-center">
-            {faGameState.drawOrder.map((id, i) => {
-              const p = players[id]
-              if (!p) return null
-              return (
-                <div key={id} className="flex items-center gap-1.5">
-                  <span style={{ fontFamily: 'Georgia, serif', fontSize: 9, color: '#8878a8' }}>#{i + 1}</span>
-                  <div style={{ width: 12, height: 12, borderRadius: '50%', background: p.color }} />
-                  <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 11, color: '#e8d5b0' }}>{p.name}</span>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-
-        <div className="px-[18px] pb-[10px] pt-3 z-10 flex-shrink-0 flex flex-col gap-3">
-          {faAmHost ? (
-            <>
-              <GoldCTA label="Play again" onClick={() => updateRoom(returnToFALobby(faGameState)).catch(() => {})} />
-              <DangerButton label="Close room" onClick={closeRoom} />
-            </>
-          ) : (
-            <WaitingTray names={[]} label="Waiting for the host to start the next game" />
-          )}
-        </div>
-
-      </div>
+          <ActionTray safeBottom>
+            {faAmHost
+              ? <PrimaryButton label="Play again" onClick={() => updateRoom(returnToFALobby(gs)).catch(() => {})} />
+              : <WaitingTray names={host ? [host.name] : []} label={host ? `Waiting for ${host.name} to play again` : 'Waiting for the host'} />}
+            <DangerButton compact label={faAmHost ? 'Close room' : 'Leave room'} onClick={() => setConfirmExit(true)} />
+          </ActionTray>
+        </Screen>
+        {confirmExit && (
+          <ConfirmRoomExit kind={faAmHost ? 'close' : 'leave'} onCancel={() => setConfirmExit(false)}
+            onConfirm={async () => { setConfirmExit(false); await (faAmHost ? closeRoom() : leaveGame()) }} />
+        )}
+      </>
     )
   }
 
-  // ── Voting ──────────────────────────────────────────────────────────────────
+  // ── Decide: who's the Fake Artist? ─────────────────────────────────────────
   if (phase === 'voting') {
-    const topVote = voteTally[0]?.voteCount ?? 0
-
+    const tally: Record<string, number> = {}
+    for (const suspect of Object.values(votes)) tally[suspect] = (tally[suspect] ?? 0) + 1
     return (
-      <div className="min-h-dvh flex flex-col" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        <div>
-          <SignalTopBar
-            phase={`Vote, ${voteCount} of ${totalPlayers} voted`}
-            clock={voteTimeLeft !== null ? { secondsLeft: voteTimeLeft } : undefined}
-          />
-        </div>
-
-        <div className="flex-1 flex flex-col gap-4 px-[18px] pt-2 pb-4 z-10 overflow-y-auto">
-          <div>
-            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 22, letterSpacing: 1, color: '#f0dca0' }}>
-              Who is the Fake Artist?
-            </p>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.8)', marginTop: 2 }}>
-              Study the drawing, then cast your vote — you can change it until the vote locks.
-            </p>
+      <Screen fixedHeight>
+        <TopStrip
+          phase={`Vote, ${voteCount} of ${totalPlayers} voted`}
+          clock={voteTimeLeft !== null ? { secondsLeft: voteTimeLeft, fraction: voteTimeLeft / VOTE_SECONDS } : undefined}
+        />
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 16px 8px' }}>
+          <h1 style={{ ...T.title, color: C.chalk, margin: 0 }}>Who’s the Fake Artist?</h1>
+          <p style={{ ...T.small, color: C.smoke, margin: '4px 0 12px' }}>Study the drawing, then tap a player. You can change your vote until voting closes.</p>
+          <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+            <DrawingView gs={gs} myId={myId} style={{ width: 132, flex: 'none' }} />
+            <div style={{ flex: 1, minWidth: 0 }}><StrokeLegend gs={gs} myId={myId} /></div>
           </div>
-
-          {/* Mini drawing */}
-          <DrawingDisplay faGameState={faGameState} />
-
-          {/* Vote tally */}
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>
-            Vote Tally
-          </p>
-
-          <div className="flex flex-col gap-1.5">
-            {voteTally.map(p => {
-              const isLeader  = p.voteCount === topVote && p.voteCount > 0
-              const isMyVote  = myVote === p.id
-              const barWidth  = totalPlayers > 0 ? Math.round((p.voteCount / totalPlayers) * 100) : 0
-
+          <div role="radiogroup" aria-label="Who's the Fake Artist?" style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 14 }}>
+            {order.map((id, i) => {
+              const p = players[id]
+              const selected = myVote === id
+              const count = tally[id] ?? 0
               return (
                 <button
-                  key={p.id}
-                  className="flex items-center gap-3 touch-manipulation transition-all"
+                  key={id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  className="pg-focus"
+                  onClick={() => handleVote(id)}
                   style={{
-                    height: 44,
-                    borderRadius: 8,
-                    padding: '0 12px',
-                    borderLeft: isLeader ? '4px solid #c9a84c' : `3px solid ${p.color}`,
-                    background: isLeader ? 'rgba(201,168,76,.07)' : 'rgba(255,255,255,.025)',
-                    cursor: 'pointer',
+                    display: 'flex', alignItems: 'center', gap: 12, minHeight: 52, padding: '0 12px', borderRadius: 10, textAlign: 'left',
+                    background: selected ? 'var(--pg-raised)' : 'transparent', border: `1.5px solid ${selected ? chalkA(0.7) : 'transparent'}`,
                   }}
-                  onClick={() => handleVote(p.id)}
                 >
-                  <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: isLeader ? '#f0dca0' : '#e8d5b0', flex: 1, textAlign: 'left' }}>
-                    {p.name}
-                    {p.id === faMyPlayer?.id && <span style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8' }}> (you)</span>}
+                  <span style={{
+                    width: 24, height: 24, borderRadius: '50%', flex: 'none', boxSizing: 'border-box',
+                    border: selected ? 'none' : `2px solid ${chalkA(0.4)}`, background: selected ? C.chalk : 'transparent',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', color: C.ink,
+                  }}>
+                    {selected && <Icon name="check" size={16} strokeWidth={2.4} />}
                   </span>
-
-                  {/* Mini bar */}
-                  {p.voteCount > 0 && (
-                    <div style={{ width: 60, height: 4, borderRadius: 20, background: 'rgba(255,255,255,.06)', flexShrink: 0 }}>
-                      <div style={{ width: `${barWidth}%`, height: 4, borderRadius: 20, background: isLeader ? '#c9a84c' : 'rgba(136,120,168,.5)' }} />
-                    </div>
-                  )}
-
-                  <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 14, color: isLeader ? '#c9a84c' : '#8878a8', flexShrink: 0, minWidth: 16, textAlign: 'right' }}>
-                    {p.voteCount}
+                  <Token name={p.name} initials={initials[i]} size={32} showName={false} you={id === myId} />
+                  <span style={{ ...T.label, color: id === myId ? C.highlighter : C.chalk, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {id === myId ? 'You' : p.name}
                   </span>
-
-                  {isMyVote && <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#c9a84c' }}>✓</span>}
+                  <span style={{ ...T.tally, fontSize: 18, color: C.chalk, minWidth: 14, textAlign: 'right' }} aria-label={`${count} ${count === 1 ? 'vote' : 'votes'}`}>{count}</span>
                 </button>
               )
             })}
           </div>
-
-          {myVote && (
-            <p className="text-center" style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 12, color: '#8878a8' }}>
-              Vote cast — tap another name any time to change it.
-            </p>
-          )}
         </div>
-
-        <div className="px-[18px] pb-[10px] pt-3 z-10 flex-shrink-0">
-          {faAmHost && (
-            <GoldCTA label="Lock Votes Now" onClick={() => updateRoom(endFAVoting(faGameState)).catch(() => {})} />
-          )}
-        </div>
-
-      </div>
+        <ActionTray safeBottom>
+          {faAmHost
+            ? <PrimaryButton label="Close voting" onClick={() => updateRoom(endFAVoting(gs)).catch(() => {})} />
+            : <WaitingTray names={[]} label={myVote ? `You picked ${players[myVote]?.name}. You can change it until voting closes.` : 'Tap the player you think is the Fake Artist.'} />}
+        </ActionTray>
+      </Screen>
     )
   }
 
-  // ── Reveal (fake artist guesses) ────────────────────────────────────────────
-  const guessSubmitted = faGameState.guessSubmitted ?? {}
+  // ── Guess (everyone types, so nobody can tell who the Fake Artist is) ──────
+  const guessSubmitted = gs.guessSubmitted ?? {}
   const submittedCount = Object.keys(guessSubmitted).length
+  const locked = guessSubmittedLocally
 
   return (
-    <div className="min-h-dvh flex flex-col" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-      <div>
-        <SignalTopBar
-          phase={`Guess, ${submittedCount} of ${totalPlayers} typed`}
-          clock={timeLeft !== null ? { secondsLeft: timeLeft } : undefined}
-        />
-      </div>
-
-      <div className="flex-1 flex flex-col gap-4 px-[18px] pt-2 z-10 overflow-y-auto pb-6">
-        {/* Header */}
-        <div>
-          <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 22, color: '#f0dca0' }}>
-            The Drawing is Done!
-          </p>
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8', marginTop: 2 }}>
-            Category: {faGameState.category}
-          </p>
-          <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 11, color: '#8878a8', marginTop: 6 }}>
-            Everyone types a guess below — this keeps it a secret who's really guessing. We move on once everyone's submitted.
-          </p>
+    <Screen fixedHeight>
+      <TopStrip
+        phase={`Guess, ${submittedCount} of ${totalPlayers} typed`}
+        clock={timeLeft !== null ? { secondsLeft: timeLeft, fraction: timeLeft / GUESS_SECONDS } : undefined}
+      />
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 16px 8px' }}>
+        <h1 style={{ ...T.title, color: C.chalk, margin: 0 }}>The drawing’s done</h1>
+        <p style={{ ...T.small, color: C.smoke, margin: '4px 0 12px' }}>
+          Category: {gs.category}. Everyone types a guess, so nobody can tell who the Fake Artist is. We move on once everyone has.
+        </p>
+        <DrawingView gs={gs} myId={myId} style={{ width: '100%', maxWidth: 280, margin: '0 auto' }} />
+        <div style={{ marginTop: 10 }}><StrokeLegend gs={gs} myId={myId} /></div>
+        <div style={{ marginTop: 16 }}>
+          <Field
+            label="What was being drawn?" value={guess} onChange={setGuess} maxLength={40} autoFocus disabled={locked}
+            placeholder="Your guess" onKeyDown={e => { if (e.key === 'Enter') handleGuess() }}
+            helper={locked ? 'Locked in. Keep a straight face.' : timeLeft === 0 ? 'Time’s up. Moving on.' : undefined}
+          />
         </div>
-
-        <DrawingDisplay faGameState={faGameState} height={220} />
-
-        {/* Color legend */}
-        <div className="flex flex-wrap gap-2 justify-center">
-          {faGameState.drawOrder.map((id, i) => {
-            const p = players[id]
-            if (!p) return null
-            return (
-              <div key={id} className="flex items-center gap-1.5">
-                <span style={{ fontFamily: 'Georgia, serif', fontSize: 9, color: '#8878a8' }}>#{i + 1}</span>
-                <div style={{ width: 12, height: 12, borderRadius: '50%', background: p.color }} />
-                <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 11, color: '#e8d5b0' }}>{p.name}</span>
-              </div>
-            )
-          })}
-        </div>
-
-        {/* Fake artist guess input — deliberately the SAME box styling, layout, and button
-            treatment for both branches, so a glance at someone's screen can't tell who's got
-            the red "you're the imposter" box and who doesn't. The two prompts still say
-            different things (the real guess has real stakes), but nothing about color or shape
-            gives it away any more. */}
-
-        {isFakeArtist ? (
-          <div className="rounded-[16px] p-4 flex flex-col gap-3"
-               style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)' }}>
-            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#8878a8' }}>
-              Someone's guessing the word right now — jot down your own guess too, so no one can tell who the real Fake Artist is.
-            </p>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={guess}
-                onChange={e => setGuess(e.target.value)}
-                placeholder="What was being drawn?"
-                onKeyDown={e => e.key === 'Enter' && handleGuess()}
-                disabled={guessSubmittedLocally}
-                autoFocus
-                className="input-ds flex-1"
-              />
-              <button
-                className="px-4 rounded-[14px] touch-manipulation font-bold"
-                style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, background: 'rgba(255,255,255,.06)', color: '#e8d5b0', opacity: guessSubmittedLocally ? 0.5 : 1 }}
-                onClick={handleGuess}
-                disabled={!guess.trim() || guessSubmittedLocally}
-              >
-                Guess
-              </button>
-            </div>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8' }}>
-              {guessSubmittedLocally
-                ? 'Locked in — keep a straight face!'
-                : (timeLeft !== null && timeLeft > 0
-                    ? `${timeLeft}s left…`
-                    : "Time's up — moving on!")}
-            </p>
-          </div>
-        ) : (
-          <div className="rounded-[16px] p-4 flex flex-col gap-3"
-               style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)' }}>
-            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#8878a8' }}>
-              Someone's guessing the word right now — jot down your own guess too, so no one can tell who the real Fake Artist is.
-            </p>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={decoyGuess}
-                onChange={e => setDecoyGuess(e.target.value)}
-                placeholder="Your guess (just for fun)"
-                onKeyDown={e => e.key === 'Enter' && handleDecoySubmit()}
-                disabled={decoySubmitted}
-                className="input-ds flex-1"
-              />
-              <button
-                className="px-4 rounded-[14px] touch-manipulation font-bold"
-                style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, background: 'rgba(255,255,255,.06)', color: '#e8d5b0', opacity: decoySubmitted ? 0.5 : 1 }}
-                onClick={handleDecoySubmit}
-                disabled={!decoyGuess.trim() || decoySubmitted}
-              >
-                Guess
-              </button>
-            </div>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8' }}>
-              {decoySubmitted
-                ? 'Locked in — keep a straight face!'
-                : (timeLeft !== null && timeLeft > 0
-                    ? `${timeLeft}s left…`
-                    : "Time's up — moving on!")}
-            </p>
-          </div>
-        )}
       </div>
-
-    </div>
+      <ActionTray safeBottom>
+        <PrimaryButton label={locked ? 'Guess locked in' : 'Lock in my guess'} onClick={handleGuess} disabled={!guess.trim() || locked} />
+      </ActionTray>
+    </Screen>
   )
 }
