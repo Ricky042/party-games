@@ -466,12 +466,13 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
           <div style={{ ...T.small, color: C.smoke, marginTop: 2 }}>{isSpy ? 'Guess the location whenever you’re ready. You get one guess.' : 'Then it’s their turn to ask someone.'}</div>
         </div>
         {notice}
-        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
-          <div style={{ padding: '8px 16px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ padding: '8px 16px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flex: 'none' }}>
             <span style={{ ...T.label, color: C.chalk }}>Locations</span>
             <span style={{ ...T.small, color: C.smoke }}>Tap to cross one out</span>
           </div>
-          <div style={{ padding: '2px 16px 8px', display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: 16 }}>
+          {/* Rows share whatever height is left (never under 34 px); a very long list scrolls. */}
+          <div style={{ flex: 1, padding: '2px 16px 8px', display: 'grid', gridTemplateColumns: '1fr 1fr', gridAutoRows: 'minmax(34px, 1fr)', columnGap: 16 }}>
             {gs.locations.map(loc => {
               const out = crossed.has(loc.id)
               return (
@@ -482,7 +483,7 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
                   aria-pressed={out}
                   onClick={() => toggleCrossed(loc.id)}
                   style={{
-                    minHeight: 39, display: 'flex', alignItems: 'center', textAlign: 'left', padding: 0, background: 'transparent',
+                    height: '100%', display: 'flex', alignItems: 'center', textAlign: 'left', padding: 0, background: 'transparent',
                     borderBottom: `1px solid ${chalkA(0.06)}`, minWidth: 0,
                   }}
                 >
