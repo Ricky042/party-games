@@ -327,7 +327,7 @@ export function DayScreen({ game }: { game: GameHook }) {
           </div>
         )}
         {isPrey && <NeuromodPanel me={myPlayer} lockedOut={isLockedOut} />}
-        <div style={{ flex: 1, minHeight: 320, display: 'flex' }}>
+        <div style={{ flex: 1, minHeight: 280, display: 'flex' }}>
           <TownOval
             gs={gameState} myPlayerId={myPlayerId} center={center}
             selectable={selectable} selected={selectedTarget ? [selectedTarget] : []}
