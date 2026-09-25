@@ -71,7 +71,8 @@ function Spine({ flavor, thin, onClick }: { flavor: GameFlavor; thin?: boolean; 
       </span>
       <span style={{ flex: 1, display: 'flex', alignItems: 'center', padding: '0 12px 0 14px', minWidth: 0 }}>
         <span style={{
-          ...T.heading, fontSize: thin ? 18 : 21, lineHeight: thin ? '20px' : '23px', color: C.chalk,
+          // Bodoni's descenders (p, y, g) need a roomier line box, or the 2-line clamp clips them.
+          ...T.heading, fontSize: thin ? 18 : 21, lineHeight: thin ? '22px' : '26px', color: C.chalk, paddingBottom: 1,
           overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
         }}>
           {flavor.name}
