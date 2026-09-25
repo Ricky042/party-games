@@ -12,6 +12,14 @@ import { GameState } from '../types/game'
 
 type GameHook = ReturnType<typeof useGame>
 
+const CARD_W = 100, CARD_H = 130, CARD_PAD = 8
+
+/** Largest font size (9–13 px) at which `text` fits on one line inside the card. */
+function fitSize(text: string, max = 13, min = 9): number {
+  const avail = CARD_W - CARD_PAD * 2
+  return Math.max(min, Math.min(max, Math.floor(avail / (text.length * 0.58))))
+}
+
 export function WinScreen({ game }: { game: GameHook }) {
   const { gameState, myPlayerId, amHost, updateGame, leaveGame, closeRoom } = game
   const { emblem } = useGameTheme()
@@ -57,17 +65,17 @@ export function WinScreen({ game }: { game: GameHook }) {
             {gameState.winReason && <p style={{ ...T.body, color: C.chalk, margin: '6px 0 0' }}>{gameState.winReason}</p>}
           </div>
 
-          <div style={{ padding: '18px 12px 0', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', rowGap: 12, justifyItems: 'center' }}>
+          <div style={{ padding: '18px 12px 0', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', rowGap: 14, justifyItems: 'center' }}>
             {players.map((p, i) => {
               const role = ROLES[p.role]
               const evil = p.role === 'goon' ? (gameState.goonIsEvil ?? false) : role.alignment === 'evil'
               const you = p.id === myPlayerId
               return (
-                <div key={p.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, minWidth: 0, maxWidth: 80 }}>
+                <div key={p.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, minWidth: 0, maxWidth: CARD_W + 4 }}>
                   <div
                     className="pg-face-up"
                     style={{
-                      width: 74, height: 96, borderRadius: 9, background: C.bone, boxShadow: CARD_SHADOW, padding: 7,
+                      width: CARD_W, height: CARD_H, borderRadius: 10, background: C.bone, boxShadow: CARD_SHADOW, padding: CARD_PAD,
                       boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
                       '--i': i,
                     } as CSSProperties}
@@ -75,20 +83,22 @@ export function WinScreen({ game }: { game: GameHook }) {
                     role="img"
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', color: C.ink }}>
-                      <Icon name={emblem} size={13} />
-                      <Icon name={evil ? 'evil' : 'good'} size={14} color={evil ? C.evilOnBone : C.goodOnBone} />
+                      <Icon name={emblem} size={15} />
+                      <Icon name={evil ? 'evil' : 'good'} size={16} color={evil ? C.evilOnBone : C.goodOnBone} />
                     </div>
                     <div>
-                      <div lang="en" style={{ ...T.label, fontWeight: 650, fontSize: 11.5, lineHeight: '13px', color: C.ink, overflowWrap: 'anywhere', hyphens: 'auto' }}>
+                      <div style={{ ...T.label, fontWeight: 650, fontSize: fitSize(role.name), lineHeight: '16px', color: C.ink, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {role.name}
                       </div>
                       {p.role === 'drunk' && (
-                        <div style={{ ...T.label, fontSize: 9.5, lineHeight: '11px', color: inkA(0.7), marginTop: 1 }}>thought {ROLES[p.displayRole].name}</div>
+                        <div style={{ ...T.label, fontSize: Math.min(10, fitSize(`thought ${ROLES[p.displayRole].name}`)), lineHeight: '13px', color: inkA(0.7), marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          thought {ROLES[p.displayRole].name}
+                        </div>
                       )}
-                      {evil && <div style={{ ...T.label, fontWeight: 700, fontSize: 10, lineHeight: '12px', color: C.evilOnBone, marginTop: 1 }}>Evil</div>}
+                      {evil && <div style={{ ...T.label, fontWeight: 700, fontSize: 11, lineHeight: '14px', color: C.evilOnBone, marginTop: 1 }}>Evil</div>}
                     </div>
                   </div>
-                  <span style={{ ...T.token, color: you ? C.highlighter : p.alive ? C.chalk : C.smoke, maxWidth: 76, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <span style={{ ...T.token, color: you ? C.highlighter : p.alive ? C.chalk : C.smoke, maxWidth: CARD_W, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {you ? 'You' : p.name}{p.alive ? '' : ' (dead)'}
                   </span>
                 </div>
