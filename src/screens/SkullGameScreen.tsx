@@ -1,106 +1,191 @@
 import { useState, useEffect } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import type { useGame } from '../hooks/useGame'
-import { SignalTopBar } from '../components/shared'
-import { PrimaryButton, DangerButton, WaitingTray } from '../design/components'
+import { RoomSettingsSheet, ConfirmRoomExit } from '../components/shared'
+import {
+  Screen, TopStrip, ActionTray, PrimaryButton, SecondaryButton, DangerButton, WaitingTray, HUD, Sheet,
+  Stepper, Token, useHoldToSee,
+} from '../design/components'
+import type { HudItem } from '../design/components'
+import { C, T, RADIUS, CARD_SHADOW, chalkA } from '../design/tokens'
+import { Icon } from '../design/icons'
+import { useGameTheme } from '../design/theme'
+import { cardBackBackground } from '../design/cardBacks'
+import { initialsFor } from '../design/utils'
 import { CoasterType } from '../types/skull'
+import type { SkullPlayer } from '../types/skull'
 import { nextActivePlayer, activePlayers, totalFlipped } from '../utils/skullLogic'
+import { SkullRulesSheet } from './SkullLobbyScreen'
 
 type GameHook = ReturnType<typeof useGame>
 
-// ── Shared small components ──────────────────────────────────────────────────
+const HudSpace = () => <div style={{ height: 'calc(56px + env(safe-area-inset-bottom))', flex: 'none' }} />
+const COASTER_NAME: Record<CoasterType, string> = { flower: 'rose', skull: 'skull' }
 
-function TokenDots({ count, size = 18 }: { count: number; size?: number }) {
-  return (
-    <div className="flex gap-1">
-      {[0, 1].map(i => (
-        <div key={i} className={i < count ? 'animate-glow-gold' : ''}
-          style={{
-            width: size, height: size, borderRadius: '50%', flexShrink: 0,
-            background: i < count ? 'linear-gradient(145deg, #e2c97e, #c9a84c)' : 'transparent',
-            border: i < count ? 'none' : '1.5px solid rgba(201,168,76,.3)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: size * 0.55, color: '#16101f',
-          }}>
-          {i < count ? '★' : ''}
-        </div>
-      ))}
-    </div>
-  )
-}
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+const winsLabel = (n: number) => n === 0 ? '' : plural(n, 'win')
 
-function CoasterVisible({ type, size = 44 }: { type: CoasterType; size?: number }) {
-  const isSkull = type === 'skull'
+// ── Coasters ─────────────────────────────────────────────────────────────────
+
+/** Face up: Bone with a rose or skull in ink. Face down: the rings card back. */
+function Coaster({ type, size = 22, style }: { type?: CoasterType; size?: number | string; style?: CSSProperties }) {
+  const { lamp, cardBack } = useGameTheme()
+  const px = typeof size === 'number' ? size : 72
   return (
-    <div className={isSkull ? 'animate-skull-pulse' : 'animate-flower-glow'}
+    <div
+      role={type ? 'img' : undefined}
+      aria-label={type ? COASTER_NAME[type] : undefined}
       style={{
-        width: size, height: size, borderRadius: '50%', flexShrink: 0,
-        background: isSkull
-          ? 'linear-gradient(145deg, #2a0a0a, #1a0808)'
-          : 'linear-gradient(145deg, #1a2f1a, #0d2b10)',
-        border: `2px solid ${isSkull ? 'rgba(239,68,68,.6)' : 'rgba(34,197,94,.55)'}`,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        fontSize: size * 0.45,
-      }}>
-      {isSkull ? '💀' : '🌸'}
+        width: size, aspectRatio: '1', borderRadius: '50%', flex: 'none', boxSizing: 'border-box',
+        background: type ? C.bone : cardBackBackground(cardBack, lamp, 0.45),
+        border: `1.5px solid ${type ? 'transparent' : chalkA(0.35)}`,
+        display: 'flex', alignItems: 'center', justifyContent: 'center', color: C.ink,
+        ...style,
+      }}
+    >
+      {type && <Icon name={type === 'skull' ? 'skull' : 'rose'} size={Math.round(px * 0.47)} />}
     </div>
   )
 }
 
-function CoasterHidden({ size = 30, overlap = false }: { size?: number; overlap?: boolean }) {
+/**
+ * A player's stack, bottom first, overlapping by 10 px. The top `revealed` coasters are face up
+ * (flips take the top coaster first).
+ */
+function CoasterStack({ stack, revealed = 0, size = 22 }: { stack: CoasterType[]; revealed?: number; size?: number }) {
+  if (stack.length === 0) return <span style={{ ...T.small, color: C.smoke }}>None</span>
   return (
-    <div style={{
-      width: size, height: size, borderRadius: '50%', flexShrink: 0,
-      background: 'linear-gradient(145deg, #201840, #160e30)',
-      border: '2px solid rgba(201,168,76,.3)',
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      fontSize: size * 0.38, color: 'rgba(201,168,76,.45)',
-      ...(overlap ? { marginLeft: -size * 0.33, position: 'relative' } : {}),
-    }}>
-      ?
-    </div>
-  )
-}
-
-function CoasterRevealed({ type, size = 32 }: { type: CoasterType; size?: number }) {
-  const isSkull = type === 'skull'
-  return (
-    <div style={{
-      width: size, height: size, borderRadius: '50%', flexShrink: 0,
-      background: isSkull ? 'linear-gradient(145deg, #2a0a0a, #1a0808)' : 'linear-gradient(145deg, #1a2f1a, #0d2b10)',
-      border: `2px solid ${isSkull ? 'rgba(239,68,68,.6)' : 'rgba(34,197,94,.55)'}`,
-      display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: size * 0.45,
-    }}>
-      {isSkull ? '💀' : '🌸'}
-    </div>
-  )
-}
-
-// Overlapping stack of hidden coasters
-function HiddenStack({ count }: { count: number }) {
-  if (count === 0) return <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(136,120,168,.4)' }}>—</span>
-  return (
-    <div className="flex" style={{ position: 'relative' }}>
-      {Array.from({ length: Math.min(count, 4) }).map((_, i) => (
-        <div key={i} style={{ marginLeft: i === 0 ? 0 : -10, position: 'relative', zIndex: i }}>
-          <CoasterHidden size={30} />
-        </div>
+    <div style={{ display: 'flex', alignItems: 'center' }} role="img"
+      aria-label={revealed > 0 ? `${plural(stack.length, 'coaster')}, ${revealed} flipped` : plural(stack.length, 'coaster')}>
+      {stack.map((c, i) => (
+        <Coaster key={i} type={i >= stack.length - revealed ? c : undefined} size={size}
+          style={{ marginLeft: i === 0 ? 0 : -10, position: 'relative', zIndex: i }} />
       ))}
-      {count > 4 && (
-        <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(201,168,76,.5)', marginLeft: 6, alignSelf: 'center' }}>
-          +{count - 4}
-        </span>
-      )}
     </div>
+  )
+}
+
+/** One seat: 48 px row with a mini token, name, stack, status and wins. */
+function PlayerRow({ p, initials, you, turn, stack, status, action }: {
+  p: SkullPlayer; initials: string; you: boolean; turn?: boolean
+  stack: ReactNode; status?: string; action?: ReactNode
+}) {
+  return (
+    <div style={{
+      display: 'flex', alignItems: 'center', gap: 10, minHeight: 48, padding: '0 8px', margin: '0 -8px',
+      borderRadius: 10, background: turn ? chalkA(0.07) : 'transparent', opacity: p.eliminated ? 0.5 : 1,
+    }}>
+      <Token name={p.name} initials={initials} size={32} showName={false} you={you} />
+      <span style={{ ...T.label, color: C.chalk, width: 64, flex: 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        {you ? 'You' : p.name}
+      </span>
+      <div style={{ flex: 1, minWidth: 0, display: 'flex' }}>{stack}</div>
+      {status && <span style={{ ...T.small, color: turn ? C.chalk : C.smoke, whiteSpace: 'nowrap' }}>{status}</span>}
+      {action}
+      <span style={{ ...T.small, color: C.chalk, width: 44, textAlign: 'right', whiteSpace: 'nowrap', flex: 'none' }}>{winsLabel(p.tokens)}</span>
+    </div>
+  )
+}
+
+/**
+ * Your hand, held to see: face down it shows card-back coasters; while held (or 5 s after a tap)
+ * they turn face up on Bone. Your own stack sits underneath, top first.
+ */
+function HandPanel({ hand, stack }: { hand: CoasterType[]; stack: CoasterType[] }) {
+  const { lamp } = useGameTheme()
+  const { held, handlers } = useHoldToSee()
+  const size = 'min(72px, calc((100% - 24px) / 4))'
+  return (
+    <div
+      className="pg-focus"
+      role="button"
+      tabIndex={0}
+      aria-pressed={held}
+      aria-label={held ? 'Your hand. Let go to hide it.' : 'Your hand, hidden. Hold to see it.'}
+      {...handlers}
+      style={{ background: lamp.raised, borderRadius: 14, padding: 14, cursor: 'pointer', userSelect: 'none', WebkitUserSelect: 'none', touchAction: 'manipulation' }}
+    >
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 10 }}>
+        <span style={{ ...T.label, color: C.chalk, flex: 1 }}>Your hand</span>
+        <span style={{ ...T.small, color: held ? C.highlighter : C.smoke }}>{held ? 'Holding' : 'Hold to see'}</span>
+      </div>
+      {hand.length === 0 ? (
+        <div style={{ ...T.small, color: C.smoke, minHeight: 40 }}>No coasters in your hand.</div>
+      ) : (
+        <div style={{ display: 'flex', gap: 8 }}>
+          {hand.map((c, i) => (
+            <Coaster key={i} type={held ? c : undefined} size={size} style={{ boxShadow: CARD_SHADOW }} />
+          ))}
+        </div>
+      )}
+      {stack.length > 0 && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12 }}>
+          <span style={{ ...T.small, color: C.smoke }}>On the table</span>
+          <div style={{ display: 'flex', gap: 4 }}>
+            {[...stack].reverse().map((c, i) => <Coaster key={i} type={held ? c : undefined} size={22} />)}
+          </div>
+        </div>
+      )}
+      <div style={{ ...T.small, color: C.smoke, marginTop: 10 }}>
+        {held ? 'Let go and your coasters turn face down again.' : 'Hold to see your coasters. Let go and they hide again.'}
+      </div>
+    </div>
+  )
+}
+
+/** Choose a coaster from your hand, privately, in a sheet. */
+function PlaceSheet({ hand, onPlace, onClose }: { hand: CoasterType[]; onPlace: (t: CoasterType) => void; onClose: () => void }) {
+  const roses = hand.filter(c => c === 'flower').length
+  const skulls = hand.filter(c => c === 'skull').length
+  const option = (type: CoasterType, count: number, label: string) => (
+    <button type="button" className="pg-focus" onClick={() => onPlace(type)} disabled={count === 0}
+      style={{
+        flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: '14px 8px',
+        borderRadius: RADIUS.button, background: chalkA(0.06), opacity: count === 0 ? 0.4 : 1, minHeight: 44,
+      }}>
+      <Coaster type={type} size={72} style={{ boxShadow: CARD_SHADOW }} />
+      <span style={{ ...T.label, color: C.chalk }}>{label}</span>
+      <span style={{ ...T.small, color: C.smoke }}>{count} in your hand</span>
+    </button>
+  )
+  return (
+    <Sheet title="Place a coaster" onClose={onClose}>
+      <p style={{ ...T.small, color: C.smoke, margin: '4px 0 12px' }}>It goes face down on top of your stack.</p>
+      <div style={{ display: 'flex', gap: 12, paddingBottom: 8 }}>
+        {option('flower', roses, 'Rose')}
+        {option('skull', skulls, 'Skull')}
+      </div>
+    </Sheet>
+  )
+}
+
+function BidSheet({ value, max, onChange, onBid, onClose }: {
+  value: number; max: number; onChange: (v: number) => void; onBid: () => void; onClose: () => void
+}) {
+  return (
+    <Sheet title="Start bidding" onClose={onClose}>
+      <p style={{ ...T.small, color: C.smoke, margin: '4px 0 12px' }}>
+        How many coasters you’ll flip without hitting a skull. {plural(max, 'coaster')} on the table.
+      </p>
+      <Stepper label="Your bid" value={value} min={1} max={max} onChange={onChange} />
+      <p style={{ ...T.small, color: C.smoke, margin: '10px 0 14px', minHeight: 18 }}>
+        {value === max ? 'That’s every coaster, so you flip straight away.' : ''}
+      </p>
+      <PrimaryButton label={`Bid ${value}`} onClick={onBid} />
+    </Sheet>
   )
 }
 
 // ── Main screen ──────────────────────────────────────────────────────────────
 
 export function SkullGameScreen({ game }: { game: GameHook }) {
-  const { skullGameState, skullMyPlayer, skullAmHost, myPlayerId, updateRoom, leaveGame } = game
+  const { skullGameState, skullMyPlayer, skullAmHost, myPlayerId, updateRoom, leaveGame, closeRoom } = game
   const [bidValue, setBidValue] = useState(1)
   const [wantsToBid, setWantsToBid] = useState(false)
   const [challengeBid, setChallengeBid] = useState(1)
+  const [placing, setPlacing] = useState(false)
+  const [open, setOpen] = useState<HudItem | null>(null)
+  const [confirmExit, setConfirmExit] = useState(false)
 
   const gs = skullGameState!
   const { players, seatOrder, phase, currentTurnId, currentBid, highBidderId, flippedCounts, round } = gs
@@ -115,6 +200,11 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
   useEffect(() => {
     setBidValue(Math.max(1, currentBid + 1))
   }, [currentBid, phase])
+
+  // A turn that moved on closes any sheet that acted on it
+  useEffect(() => {
+    if (!isMyTurn) { setPlacing(false); setWantsToBid(false) }
+  }, [isMyTurn, phase])
 
   if (!skullGameState || !skullMyPlayer) return null
 
@@ -302,569 +392,297 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
     await updateRoom(updates)
   }
 
-  // ── Placing phase ────────────────────────────────────────────────────────
+  // ── Shared pieces ────────────────────────────────────────────────────────
+
+  const seated = seatOrder.filter(id => players[id])
+  const initials = initialsFor(seated.map(id => players[id].name))
+  const initialsOf = (id: string) => initials[seated.indexOf(id)] ?? ''
+  const nameOf = (id: string) => id === myPlayerId ? 'You' : players[id]?.name ?? 'Someone'
+  const host = players[gs.hostId]
+
+  const hud = (
+    <>
+      <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 40 }}>
+        <div style={{ maxWidth: 480, margin: '0 auto' }}>
+          <HUD active={open} items={['rules', 'settings']} onSelect={item => setOpen(open === item ? null : item)} />
+        </div>
+      </div>
+      {open === 'rules' && <SkullRulesSheet onClose={() => setOpen(null)} />}
+      {open === 'settings' && (
+        <RoomSettingsSheet amHost={skullAmHost} onLeave={leaveGame} onCloseRoom={closeRoom} onClose={() => setOpen(null)} />
+      )}
+    </>
+  )
+
+  const turnLabel = (id: string) => (
+    <span style={{ ...T.label, color: id === myPlayerId ? C.highlighter : C.smoke, whiteSpace: 'nowrap' }}>
+      {id === myPlayerId ? 'Your turn' : `${players[id]?.name ?? '…'}’s turn`}
+    </span>
+  )
+
+  function layout(strip: ReactNode, body: ReactNode, tray: ReactNode, sheets?: ReactNode) {
+    return (
+      <>
+        <Screen fixedHeight>
+          {strip}
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 16px 12px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {body}
+          </div>
+          {tray && <ActionTray>{tray}</ActionTray>}
+          <HudSpace />
+        </Screen>
+        {hud}
+        {sheets}
+      </>
+    )
+  }
+
+  const heading = (small: string, title: string, sub?: string) => (
+    <div>
+      <div style={{ ...T.small, color: C.smoke }}>{small}</div>
+      <h1 style={{ ...T.title, color: C.chalk, margin: '2px 0 0' }}>{title}</h1>
+      {sub && <div style={{ ...T.small, color: C.smoke, marginTop: 4 }}>{sub}</div>}
+    </div>
+  )
+
+  const onTable = active.reduce((s, id) => s + players[id].stack.length, 0)
+
+  // ── Placing ──────────────────────────────────────────────────────────────
 
   if (phase === 'placing') {
-    const othersOrdered = seatOrder.filter(id => id !== myPlayerId && players[id])
-    const totalCoastersPlaced = active.reduce((s, id) => s + players[id].stack.length, 0)
     const canBid = me.stack.length > 0 && isMyTurn && !me.eliminated
-    const hasFlower = me.hand.includes('flower')
-    const hasSkull = me.hand.includes('skull')
+    const canPlace = isMyTurn && !me.eliminated && me.hand.length > 0
+    const current = players[currentTurnId]
 
-    const currentPlayer = players[currentTurnId]
-    return (
-      <div className="h-dvh flex flex-col" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        <div>
-          <SignalTopBar phase={`Round ${round}, placing`} right={isMyTurn ? 'Your turn' : `${currentPlayer?.name ?? '?'}'s turn`} rightGold={isMyTurn} />
-        </div>
-
-        {/* Current player banner */}
-        <div className="px-[18px] pt-3 pb-1 flex-shrink-0">
-          {currentPlayer && (
-            <div className="flex items-center gap-[10px] px-3" style={{ height: 48, borderRadius: 8, borderLeft: '4px solid #c9a84c', background: 'rgba(201,168,76,.08)' }}>
-              <div style={{ width: 10, height: 10, borderRadius: '50%', background: currentPlayer.color, flexShrink: 0 }} />
-              <span style={{ fontFamily: '"Cinzel",serif', fontSize: 14, color: '#f0dca0', flex: 1 }}>
-                {currentPlayer.name}{isMyTurn && <span style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#c9a84c' }}> (you)</span>}
-              </span>
-              <span style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#8878a8', marginRight: 8 }}>{totalCoastersPlaced} in play</span>
-              <TokenDots count={currentPlayer.tokens} size={14} />
-            </div>
-          )}
-        </div>
-
-        {/* My HAND/STACK — flex:1 centered hero */}
-        <div className="flex-1 flex items-center justify-center gap-7 px-7">
-          <div className="flex flex-col items-center gap-[10px]">
-            <span style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#8878a8' }}>HAND</span>
-            <div className="flex gap-[10px]">
-              {me.hand.length === 0
-                ? <span style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.4)' }}>empty</span>
-                : me.hand.map((c, i) => <CoasterVisible key={i} type={c} size={52} />)
-              }
-            </div>
-          </div>
-          <div style={{ width: 1, height: 60, background: 'rgba(136,120,168,.18)', flexShrink: 0 }} />
-          <div className="flex flex-col items-center gap-[10px]">
-            <span style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#8878a8' }}>STACK ({me.stack.length})</span>
-            <div className="flex">
-              {me.stack.length === 0
-                ? <span style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.4)' }}>none</span>
-                : me.stack.map((_, i) => (
-                  <div key={i} style={{ marginLeft: i === 0 ? 0 : -10, zIndex: i, position: 'relative' }}>
-                    <CoasterHidden size={52} />
-                  </div>
-                ))
-              }
-            </div>
-          </div>
-        </div>
-
-        {/* Other players — compact rows */}
-        {othersOrdered.length > 0 && (
-          <div className="flex-shrink-0 px-[18px] pb-2">
-            <div style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', marginBottom: 7 }}>OTHER PLAYERS</div>
-            <div className="flex flex-col gap-1.5">
-              {othersOrdered.map(id => {
-                const p = players[id]
-                const isActive = currentTurnId === id
-                return (
-                  <div key={id} className="flex items-center gap-[10px] px-3" style={{
-                    height: 44, borderRadius: 8,
-                    borderLeft: isActive ? '4px solid #c9a84c' : `3px solid ${p.color}`,
-                    background: isActive ? 'rgba(201,168,76,.08)' : 'rgba(255,255,255,.025)',
-                  }}>
-                    <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: isActive ? '#f0dca0' : '#e8d5b0', flex: 1 }}>{p.name}</span>
-                    <span style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#8878a8' }}>{p.stack.length} placed</span>
-                    <HiddenStack count={p.stack.length} />
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Bottom action bar */}
-        <div className="flex-shrink-0 z-10 px-[18px] pt-2" style={{ paddingBottom: 8 }}>
-          {isMyTurn && !me.eliminated ? (
-            <div className="flex flex-col gap-[9px]">
-              {!wantsToBid && me.hand.length > 0 && (
-                <>
-                  <div style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8' }}>PLACE A COASTER</div>
-                  <div className="flex gap-[10px]">
-                    {hasFlower && (
-                      <button className="flex-1 touch-manipulation active:scale-95 transition-transform"
-                        style={{ height: 52, borderRadius: 13, background: 'rgba(34,197,94,.1)', border: '1.5px solid rgba(34,197,94,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
-                        onClick={() => placeCoaster('flower')}>
-                        <span style={{ fontSize: 20 }}>🌸</span>
-                        <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 14, color: '#86efac', fontWeight: 600 }}>Flower</span>
-                      </button>
-                    )}
-                    {hasSkull && (
-                      <button className="flex-1 touch-manipulation active:scale-95 transition-transform"
-                        style={{ height: 52, borderRadius: 13, background: 'rgba(239,68,68,.1)', border: '1.5px solid rgba(239,68,68,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
-                        onClick={() => placeCoaster('skull')}>
-                        <span style={{ fontSize: 20 }}>💀</span>
-                        <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 14, color: '#fca5a5', fontWeight: 600 }}>Skull</span>
-                      </button>
-                    )}
-                  </div>
-                </>
-              )}
-
-              {canBid && !wantsToBid && (
-                <button className="w-full touch-manipulation active:scale-[.97] transition-transform"
-                  style={{ height: 46, borderRadius: 13, border: '1.5px solid rgba(201,168,76,.4)', background: 'rgba(201,168,76,.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
-                  onClick={() => { setChallengeBid(1); setWantsToBid(true) }}>
-                  <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 14, color: '#c9a84c', fontWeight: 600 }}>Start a Bid</span>
-                  <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: 'rgba(201,168,76,.6)' }}>· {maxBid} coasters in play</span>
-                </button>
-              )}
-
-              {wantsToBid && (
-                <div className="flex flex-col gap-3">
-                  <div style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textAlign: 'center' }}>CHALLENGE — I'LL FLIP</div>
-                  <div style={{ width: '100%', display: 'flex', overflow: 'hidden', borderRadius: 16, border: '1px solid rgba(201,168,76,.3)', height: 112 }}>
-                    <button style={{ width: 88, background: 'rgba(14,12,22,.9)', borderRight: '1px solid rgba(201,168,76,.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 44, color: '#c9a84c' }}
-                      onClick={() => setChallengeBid(v => Math.max(1, v - 1))}>−</button>
-                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'rgba(201,168,76,.06)' }}>
-                      <span style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 78, color: '#f0dca0', lineHeight: 1 }}>{challengeBid}</span>
-                      <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: challengeBid === maxBid ? '#e2c97e' : '#8878a8', marginTop: 2 }}>{challengeBid === maxBid ? 'max — instant win' : `of ${maxBid}`}</span>
-                    </div>
-                    <button style={{ width: 88, background: 'rgba(14,12,22,.9)', borderLeft: '1px solid rgba(201,168,76,.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 44, color: '#c9a84c' }}
-                      onClick={() => setChallengeBid(v => Math.min(maxBid, v + 1))}>+</button>
-                  </div>
-                  <button className="w-full touch-manipulation active:scale-[.97] transition-transform"
-                    style={{ height: 52, borderRadius: 13, background: 'linear-gradient(145deg, #e2c97e, #c9a84c)', color: '#16101f', fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 15, letterSpacing: 1, boxShadow: '0 8px 22px rgba(201,168,76,.28)', border: 'none' }}
-                    onClick={() => startBid(challengeBid)}>
-                    {challengeBid === maxBid ? `Challenge ${challengeBid} — Win Now!` : `Challenge with ${challengeBid}`}
-                  </button>
-                  <button className="touch-manipulation"
-                    style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.5)', textAlign: 'center' }}
-                    onClick={() => setWantsToBid(false)}>
-                    Cancel
-                  </button>
-                </div>
-              )}
-            </div>
-          ) : !me.eliminated && (
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: 'rgba(136,120,168,.5)', textAlign: 'center', paddingBottom: 4 }}>
-              Waiting for {players[currentTurnId]?.name ?? '…'}…
-            </p>
-          )}
-        </div>
+    const tray = isMyTurn && !me.eliminated ? (
+      <div style={{ display: 'flex', gap: 10 }}>
+        {canPlace && <PrimaryButton label="Place a coaster" onClick={() => setPlacing(true)} style={{ flex: 1.4, width: 'auto' }} />}
+        {canBid && (canPlace
+          ? <SecondaryButton label="Start bidding" onClick={() => { setChallengeBid(1); setWantsToBid(true) }} style={{ flex: 1, width: 'auto' }} />
+          : <PrimaryButton label="Start bidding" onClick={() => { setChallengeBid(1); setWantsToBid(true) }} />)}
       </div>
+    ) : !me.eliminated ? (
+      <WaitingTray names={current ? [current.name] : []} initials={current ? [initialsOf(currentTurnId)] : undefined}
+        label={`Waiting for ${current?.name ?? '…'} to place a coaster or bid`} />
+    ) : null
+
+    return layout(
+      <TopStrip phase={`Round ${round}, placing`} right={turnLabel(currentTurnId)} />,
+      <>
+        {heading(isMyTurn ? 'Your turn' : 'Placing', isMyTurn ? 'Place or bid' : `${current?.name ?? '…'} is up`,
+          `${plural(onTable, 'coaster')} on the table`)}
+        <div>
+          {seated.map(id => {
+            const p = players[id]
+            return (
+              <PlayerRow key={id} p={p} initials={initialsOf(id)} you={id === myPlayerId} turn={id === currentTurnId}
+                stack={<CoasterStack stack={p.stack} />}
+                status={p.eliminated ? 'out' : id === currentTurnId ? 'placing' : undefined} />
+            )
+          })}
+        </div>
+        {!me.eliminated
+          ? <HandPanel hand={me.hand} stack={me.stack} />
+          : <p style={{ ...T.body, color: C.smoke, margin: 0 }}>You’re out of coasters. Watch the rest of the game.</p>}
+      </>,
+      tray,
+      <>
+        {placing && isMyTurn && (
+          <PlaceSheet hand={me.hand} onClose={() => setPlacing(false)}
+            onPlace={type => { setPlacing(false); placeCoaster(type) }} />
+        )}
+        {wantsToBid && canBid && (
+          <BidSheet value={Math.min(challengeBid, maxBid)} max={maxBid} onChange={setChallengeBid}
+            onBid={() => startBid(Math.min(challengeBid, maxBid))} onClose={() => setWantsToBid(false)} />
+        )}
+      </>,
     )
   }
 
-  // ── Bidding phase ────────────────────────────────────────────────────────
+  // ── Bidding ──────────────────────────────────────────────────────────────
 
   if (phase === 'bidding') {
-    const highBidderName = players[highBidderId]?.name ?? ''
-    const highBidderColor = players[highBidderId]?.color ?? '#c9a84c'
     const clampedBid = Math.max(currentBid + 1, Math.min(maxBid, bidValue))
     const myBiddingTurn = isMyTurn && !me.passed && myPlayerId !== highBidderId
+    const current = players[currentTurnId]
 
-    return (
-      <div className="h-dvh flex flex-col" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        <div>
-          <SignalTopBar phase={`Round ${round}, bidding`} right={isMyTurn ? 'Your turn' : `Bid ${currentBid}`} rightGold={isMyTurn} />
-        </div>
-
-        {/* Leader banner — fixed */}
-        <div className="flex-shrink-0 px-[18px] pt-3 z-10">
-          <div className="flex items-center gap-[10px] px-3" style={{ height: 44, borderRadius: 8, borderLeft: '4px solid #c9a84c', background: 'rgba(201,168,76,.08)' }}>
-            <div style={{ width: 9, height: 9, borderRadius: '50%', background: highBidderColor, flexShrink: 0 }} />
-            <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: '#f0dca0', flex: 1 }}>{highBidderName} leads</span>
-            <span style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#c9a84c' }}>bid {currentBid} of {maxBid}</span>
-          </div>
-        </div>
-
-        {/* Player status rows — fixed */}
-        <div className="flex-shrink-0 px-[18px] pt-2 z-10">
-          <div className="flex flex-col gap-1.5">
-            {active.map(id => {
-              const p = players[id]
-              const isHighBidder = id === highBidderId
-              const hasPassed = p.passed
-              const isMe = id === myPlayerId
-              const isTurn = currentTurnId === id && !hasPassed && !isHighBidder
-              const label = isHighBidder ? `bid ${currentBid}` : hasPassed ? 'passed' : isTurn ? 'their turn' : 'in'
-              return (
-                <div key={id} className="flex items-center gap-[10px] px-3"
-                  style={{ height: 40, borderRadius: 8, borderLeft: `3px solid ${p.color}`, background: 'rgba(255,255,255,.025)', opacity: hasPassed ? .5 : 1 }}>
-                  <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: isHighBidder ? '#f0dca0' : '#e8d5b0', flex: 1 }}>
-                    {p.name}{isMe && <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: '#8878a8' }}> (you)</span>}
-                  </span>
-                  <span style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: isHighBidder ? '#c9a84c' : '#8878a8' }}>{label}</span>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* Hero — stepper or waiting state */}
-        <div className="flex-1 flex flex-col items-center justify-center z-10 px-[18px]">
-          {myBiddingTurn ? (
-            <div className="w-full flex flex-col items-center gap-3">
-              <div style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textAlign: 'center' }}>RAISE TO</div>
-              <div style={{ width: '100%', display: 'flex', overflow: 'hidden', borderRadius: 16, border: '1px solid rgba(201,168,76,.3)', height: 112 }}>
-                <button style={{ width: 88, background: 'rgba(14,12,22,.9)', borderRight: '1px solid rgba(201,168,76,.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 44, color: '#c9a84c' }}
-                  onClick={() => setBidValue(v => Math.max(currentBid + 1, v - 1))}>−</button>
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'rgba(201,168,76,.06)' }}>
-                  <span style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 78, color: '#f0dca0', lineHeight: 1 }}>{clampedBid}</span>
-                  <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: clampedBid === maxBid ? '#e2c97e' : '#8878a8', marginTop: 2 }}>{clampedBid === maxBid ? 'max — win now' : `of ${maxBid}`}</span>
-                </div>
-                <button style={{ width: 88, background: 'rgba(14,12,22,.9)', borderLeft: '1px solid rgba(201,168,76,.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 44, color: clampedBid < maxBid ? '#c9a84c' : 'rgba(136,120,168,.3)' }}
-                  onClick={() => setBidValue(v => Math.min(maxBid, v + 1))}
-                  disabled={clampedBid >= maxBid}>+</button>
-              </div>
-            </div>
-          ) : me.passed ? (
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 15, color: 'rgba(136,120,168,.5)', textAlign: 'center' }}>
-              You passed this round.
-            </p>
-          ) : myPlayerId === highBidderId ? (
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 15, color: 'rgba(201,168,76,.6)', textAlign: 'center' }}>
-              You hold the bid at {currentBid}.<br />Waiting for others…
-            </p>
-          ) : (
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 15, color: 'rgba(136,120,168,.4)', textAlign: 'center' }}>
-              Waiting for {players[currentTurnId]?.name ?? '…'}…
-            </p>
-          )}
-        </div>
-
-        {/* Bottom — Raise/Pass only when it's your turn */}
-        <div className="flex-shrink-0 z-10 px-[18px] pt-2" style={{ paddingBottom: 8 }}>
-          {myBiddingTurn && (
-            <div className="flex gap-[10px]">
-              <button className="flex-1 touch-manipulation active:scale-[.97] transition-transform"
-                style={{ height: 52, borderRadius: 14, background: 'linear-gradient(145deg, #e2c97e, #c9a84c)', color: '#16101f', fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 15, letterSpacing: 1, boxShadow: '0 8px 22px rgba(201,168,76,.28)', border: 'none' }}
-                onClick={() => raiseBid(clampedBid)}>
-                {clampedBid === maxBid ? `Raise to ${clampedBid} — Win Now!` : `Raise to ${clampedBid}`}
-              </button>
-              <button className="touch-manipulation active:scale-[.97] transition-transform"
-                style={{ width: 90, height: 52, borderRadius: 14, background: 'rgba(239,68,68,.1)', border: '1.5px solid rgba(239,68,68,.38)', fontFamily: '"Cinzel", Georgia, serif', fontWeight: 600, fontSize: 14, color: '#fca5a5' }}
-                onClick={passBid}>
-                Pass
-              </button>
-            </div>
-          )}
-        </div>
+    const tray = myBiddingTurn ? (
+      <div style={{ display: 'flex', gap: 10 }}>
+        <PrimaryButton label={`Raise to ${clampedBid}`} onClick={() => raiseBid(clampedBid)} style={{ flex: 1.4, width: 'auto' }} />
+        <SecondaryButton label="Pass" onClick={passBid} style={{ flex: 1, width: 'auto' }} />
       </div>
+    ) : (
+      <WaitingTray names={current ? [current.name] : []} initials={current ? [initialsOf(currentTurnId)] : undefined}
+        label={me.passed ? `You passed. Waiting for ${current?.name ?? '…'}` : myPlayerId === highBidderId
+          ? `You hold the bid. Waiting for ${current?.name ?? '…'}`
+          : `Waiting for ${current?.name ?? '…'} to raise or pass`} />
+    )
+
+    return layout(
+      <TopStrip phase={`Round ${round}, bidding`} right={turnLabel(currentTurnId)} />,
+      <>
+        {heading('Highest bid', `${nameOf(highBidderId)}: ${currentBid}`, `${plural(maxBid, 'coaster')} on the table`)}
+        <div>
+          {active.map(id => {
+            const p = players[id]
+            const status = id === highBidderId ? `bid ${currentBid}` : p.passed ? 'passed' : id === currentTurnId ? 'deciding' : ''
+            return (
+              <PlayerRow key={id} p={p} initials={initialsOf(id)} you={id === myPlayerId} turn={id === currentTurnId}
+                stack={<CoasterStack stack={p.stack} />} status={status} />
+            )
+          })}
+        </div>
+        {myBiddingTurn && (
+          <div>
+            <Stepper label="Raise to" value={clampedBid} min={currentBid + 1} max={maxBid} onChange={setBidValue} />
+            {clampedBid === maxBid && (
+              <div style={{ ...T.small, color: C.smoke, marginTop: 6 }}>That’s every coaster, so you flip straight away.</div>
+            )}
+          </div>
+        )}
+        <HandPanel hand={me.hand} stack={me.stack} />
+      </>,
+      tray,
     )
   }
 
-  // ── Flipping phase ───────────────────────────────────────────────────────
+  // ── Flipping ─────────────────────────────────────────────────────────────
 
   if (phase === 'flipping') {
     const isFlipper = myPlayerId === highBidderId
     const ownDone = myFlipped >= me.stack.length
-    const progressPct = Math.round((flippedSoFar / currentBid) * 100)
+    const flipper = players[highBidderId]
+    const left = currentBid - flippedSoFar
 
-    return (
-      <div className="h-dvh flex flex-col" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+    const tray = isFlipper && isMyTurn && !ownDone ? (
+      <PrimaryButton label="Flip your top coaster" onClick={() => flipCoaster(myPlayerId)} />
+    ) : isFlipper ? null : (
+      <WaitingTray names={flipper ? [flipper.name] : []} initials={flipper ? [initialsOf(highBidderId)] : undefined}
+        label={`${flipper?.name ?? '…'} is flipping`} />
+    )
+
+    return layout(
+      <TopStrip phase={`Round ${round}, flipping`} right={
+        <span style={{ ...T.label, color: C.chalk, whiteSpace: 'nowrap' }}>{flippedSoFar} of {currentBid}</span>
+      } />,
+      <>
+        {heading(isFlipper ? 'Your bid' : `${flipper?.name ?? '…'}’s bid`, `Flip ${currentBid}`,
+          isFlipper
+            ? ownDone ? `${plural(left, 'more rose')} to go. Tap a stack to flip its top coaster.` : 'Your own stack comes first.'
+            : `${plural(left, 'more rose')} to go.`)}
         <div>
-          <SignalTopBar phase={`Round ${round}, flipping`} right={isFlipper ? 'Your bid' : `${flippedSoFar} of ${currentBid} flipped`} rightGold={isFlipper} />
+          {seated.map(id => {
+            const p = players[id]
+            const flipped = flippedCounts[id] ?? 0
+            const remaining = p.stack.length - flipped
+            const canFlip = isFlipper && isMyTurn && id !== myPlayerId && ownDone && remaining > 0
+            return (
+              <PlayerRow key={id} p={p} initials={initialsOf(id)} you={id === myPlayerId}
+                turn={canFlip || (id === myPlayerId && isFlipper && !ownDone)}
+                stack={<CoasterStack stack={p.stack} revealed={flipped} />}
+                status={p.stack.length > 0 && remaining === 0 ? 'all flipped' : undefined}
+                action={canFlip ? (
+                  <SecondaryButton compact label="Flip" onClick={() => flipCoaster(id)} ariaLabel={`Flip ${p.name}’s top coaster`}
+                    style={{ width: 'auto', padding: '0 16px' }} />
+                ) : undefined} />
+            )
+          })}
         </div>
-
-        {/* Progress hero — flex:1 */}
-        <div className="flex-1 flex flex-col items-center justify-center z-10 px-[18px]">
-          <div className="flex items-baseline gap-1">
-            <span style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 88, color: '#f0dca0', lineHeight: 1 }}>{flippedSoFar}</span>
-            <span style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 40, color: '#8878a8', lineHeight: 1 }}>/ {currentBid}</span>
-          </div>
-          <div className="w-full mt-3" style={{ height: 6, borderRadius: 20, background: 'rgba(255,255,255,.06)', overflow: 'hidden' }}>
-            <div style={{ width: `${progressPct}%`, height: '100%', background: 'linear-gradient(90deg, #c9a84c, #e2c97e)', borderRadius: 20, transition: 'width .3s ease' }} />
-          </div>
-          <div style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8', marginTop: 8, textAlign: 'center' }}>
-            {isFlipper
-              ? `${currentBid - flippedSoFar} more needed${ownDone ? ' · flip any stack' : ''}`
-              : `${players[highBidderId]?.name} must flip ${currentBid}`}
-          </div>
-        </div>
-
-        {/* Player rows — flex-shrink:0 */}
-        <div className="flex-shrink-0 z-10 px-[18px]" style={{ paddingBottom: 8 }}>
-          <div style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', marginBottom: 6 }}>ALL STACKS</div>
-          <div className="flex flex-col gap-1.5">
-            {seatOrder.filter(id => players[id]).map(id => {
-              const p = players[id]
-              const flippedFromP = flippedCounts[id] ?? 0
-              const remaining = p.stack.length - flippedFromP
-              const isOwn = id === myPlayerId
-              const isFlipperRow = isOwn && isFlipper
-              const allOwnFlipped = isOwn && flippedFromP >= p.stack.length
-              const canFlipThis = isFlipper && isMyTurn && !isOwn && ownDone && remaining > 0
-              const highlight = canFlipThis || (isFlipperRow && !allOwnFlipped && isMyTurn)
-
-              return (
-                <div key={id} className="flex items-center gap-[11px] px-3"
-                  style={{
-                    height: highlight ? 56 : 48, borderRadius: 8,
-                    borderLeft: highlight ? '4px solid #c9a84c' : `3px solid ${p.color}`,
-                    background: highlight ? 'rgba(201,168,76,.08)' : 'rgba(255,255,255,.025)',
-                  }}>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: canFlipThis ? '#f0dca0' : '#e8d5b0' }}>
-                      {p.name}{isOwn ? <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#c9a84c', fontWeight: 400 }}> (you)</span> : ''}
-                    </div>
-                    <div style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: allOwnFlipped && isOwn ? 'rgba(34,197,94,.8)' : canFlipThis ? 'rgba(201,168,76,.7)' : '#8878a8', marginTop: 2 }}>
-                      {allOwnFlipped && isOwn
-                        ? `✓ All clear — ${p.stack.filter(c => c === 'flower').length} flowers`
-                        : remaining > 0 ? `${remaining} hidden coaster${remaining !== 1 ? 's' : ''}` : 'done'
-                      }
-                    </div>
-                  </div>
-
-                  {/* Coaster display */}
-                  <div className="flex gap-1 mr-2">
-                    {allOwnFlipped && isOwn
-                      ? p.stack.map((c, i) => <CoasterRevealed key={i} type={c} size={32} />)
-                      : <HiddenStack count={remaining} />
-                    }
-                  </div>
-
-                  {/* Flip buttons */}
-                  {isFlipperRow && !allOwnFlipped && isMyTurn && (
-                    <button className="touch-manipulation active:scale-95 transition-transform"
-                      style={{ height: 34, padding: '0 14px', borderRadius: 10, background: 'rgba(201,168,76,.15)', border: '1px solid rgba(201,168,76,.4)', fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#c9a84c', whiteSpace: 'nowrap' }}
-                      onClick={() => flipCoaster(myPlayerId)}>
-                      Flip →
-                    </button>
-                  )}
-                  {canFlipThis && (
-                    <button className="touch-manipulation active:scale-95 transition-transform animate-glow-gold"
-                      style={{ height: 34, padding: '0 14px', borderRadius: 10, background: 'rgba(201,168,76,.15)', border: '1px solid rgba(201,168,76,.4)', fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#c9a84c', whiteSpace: 'nowrap' }}
-                      onClick={() => flipCoaster(id)}>
-                      Flip →
-                    </button>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-
-          {!isFlipper && (
-            <div className="rounded-[14px] flex items-center justify-center mt-1.5"
-              style={{ height: 44, background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)' }}>
-              <span style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: '#8878a8' }}>
-                {players[highBidderId]?.name} is flipping…
-              </span>
-            </div>
-          )}
-        </div>
-
-      </div>
+        {!isFlipper && <HandPanel hand={me.hand} stack={me.stack} />}
+      </>,
+      tray,
     )
   }
 
-  // ── Round end ────────────────────────────────────────────────────────────
+  // ── Game over ────────────────────────────────────────────────────────────
 
-  if (phase === 'roundEnd' || gs.winner) {
-    const isSkull = gs.roundResult === 'skull'
-    const winnerName = gs.winner ? players[gs.winner]?.name : null
-    const roundWinnerName = gs.roundWinnerId ? players[gs.roundWinnerId]?.name : null
-    const skullOwnerName = gs.skullOwnerId ? players[gs.skullOwnerId]?.name : null
-    const skullOwnerPlayer = gs.skullOwnerId ? players[gs.skullOwnerId] : null
-    const flipperPlayer = players[highBidderId]
-    const flipperIsMe = highBidderId === myPlayerId
-
-    if (gs.winner) {
-      const isMyWin = gs.winner === myPlayerId
-      const sortedPlayers = seatOrder
-        .filter(id => players[id])
-        .map(id => players[id])
-        .sort((a, b) => b.tokens - a.tokens)
-
-      return (
-        <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-          <div className="relative z-10">
-            <SignalTopBar phase="Game over" />
-          </div>
-
-          {/* Hero — flex:1 */}
-          <div className="flex-1 flex flex-col items-center justify-center z-10 gap-[10px]">
-            <div className="flex gap-2">
-              {[0, 1].map(i => (
-                <div key={i} style={{ width: 28, height: 28, borderRadius: '50%', background: 'linear-gradient(145deg, #e2c97e, #c9a84c)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, color: '#16101f' }}>★</div>
+  if (gs.winner) {
+    const ranked = [...seated].sort((a, b) => players[b].tokens - players[a].tokens)
+    const iWon = gs.winner === myPlayerId
+    return (
+      <>
+        <Screen fixedHeight>
+          <TopStrip phase="Game over" />
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 16px 12px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {heading('Two wins', iWon ? 'You win' : `${players[gs.winner]?.name ?? '…'} wins`,
+              `${nameOf(gs.winner)} flipped ${currentBid} without a skull.`)}
+            <div>
+              {ranked.map(id => (
+                <PlayerRow key={id} p={players[id]} initials={initialsOf(id)} you={id === myPlayerId} turn={id === gs.winner}
+                  stack={<span />} status={id === gs.winner ? 'winner' : players[id].eliminated ? 'out' : undefined} />
               ))}
             </div>
-            <div style={{ fontFamily: '"Cinzel Decorative", Georgia, serif', fontWeight: 700, fontSize: 46, letterSpacing: 2, lineHeight: 1, background: 'linear-gradient(180deg, #f0dca0, #c9a84c 55%, #8a6a20)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>
-              {winnerName}
-            </div>
-            <div style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 20, letterSpacing: 5, color: 'rgba(240,220,160,.5)' }}>
-              WINS
-            </div>
-            <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 13, color: 'rgba(232,213,176,.45)' }}>
-              {isMyWin ? 'You collected 2 tokens.' : '2 tokens collected.'}
-            </div>
           </div>
+          <ActionTray safeBottom>
+            {skullAmHost
+              ? <PrimaryButton label="Play again" onClick={handlePlayAgain} />
+              : <WaitingTray names={host ? [host.name] : []} label={host ? `Waiting for ${host.name} to play again` : 'Waiting for the host'} />}
+            <DangerButton compact label={skullAmHost ? 'Close room' : 'Leave room'} onClick={() => setConfirmExit(true)} />
+          </ActionTray>
+        </Screen>
+        {confirmExit && (
+          <ConfirmRoomExit kind={skullAmHost ? 'close' : 'leave'} onCancel={() => setConfirmExit(false)}
+            onConfirm={async () => { setConfirmExit(false); await (skullAmHost ? closeRoom() : leaveGame()) }} />
+        )}
+      </>
+    )
+  }
 
-          {/* Bottom — flex-shrink:0 */}
-          <div className="flex-shrink-0 z-10 px-[18px] flex flex-col gap-[4px]" style={{ paddingBottom: 8 }}>
-            <div style={{ fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', marginBottom: 4 }}>FINAL SCORES</div>
-            {sortedPlayers.map(p => {
-              const isWinner = p.id === gs.winner
-              return (
-                <div key={p.id} className="flex items-center gap-[10px] px-[14px]"
-                  style={{
-                    height: isWinner ? 52 : 44, borderRadius: 10,
-                    borderLeft: isWinner ? '4px solid #c9a84c' : `3px solid ${p.color}`,
-                    background: isWinner ? 'rgba(201,168,76,.08)' : 'rgba(255,255,255,.02)',
-                  }}>
-                  <div style={{ width: 8, height: 8, borderRadius: '50%', background: p.color, flexShrink: 0 }} />
-                  <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: isWinner ? 14 : 13, color: isWinner ? '#f0dca0' : '#e8d5b0', flex: 1 }}>
-                    {p.name}{p.id === myPlayerId ? <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: '#8878a8' }}> (you)</span> : ''}
-                  </span>
-                  <TokenDots count={p.tokens} size={isWinner ? 18 : 15} />
-                </div>
-              )
-            })}
-            {skullAmHost && (
-              <PrimaryButton label="Play again" onClick={handlePlayAgain} style={{ marginTop: 8 }} />
-            )}
-            <DangerButton compact label="Leave room" onClick={leaveGame} />
-          </div>
-        </div>
-      )
-    }
+  // ── Round over ───────────────────────────────────────────────────────────
 
-    return (
-      <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        <div className="relative z-10">
-          <SignalTopBar phase="Round over" />
-        </div>
+  if (phase === 'roundEnd') {
+    const isSkull = gs.roundResult === 'skull'
+    const flipperIsMe = highBidderId === myPlayerId
+    const ownerId = gs.skullOwnerId
+    const owner = ownerId ? players[ownerId] : null
+    const pool = [...me.hand, ...me.stack]
 
-        {/* Hero — flex:1 */}
-        <div className="flex-1 flex flex-col items-center justify-center z-10 px-7 gap-4">
-          {isSkull ? (
-            <>
-              <div className="flex items-center justify-center animate-skull-pulse"
-                style={{ width: 80, height: 80, borderRadius: '50%', background: 'rgba(180,20,20,.14)', border: '2px solid rgba(239,68,68,.5)', fontSize: 38 }}>
-                💀
-              </div>
-              <div className="text-center">
-                <div style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 26, color: '#f0dca0' }}>
-                  Skull Found!
-                </div>
-                <div style={{ fontFamily: 'Georgia, serif', fontSize: 14, color: 'rgba(232,213,176,.6)', marginTop: 6, fontStyle: 'italic' }}>
-                  {flipperIsMe ? 'You flipped' : `${flipperPlayer?.name} flipped`}{' '}
-                  {skullOwnerName === (flipperIsMe ? me.name : flipperPlayer?.name) ? 'their own skull' : `${skullOwnerName}'s skull`}.
-                </div>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="flex items-center justify-center"
-                style={{ width: 80, height: 80, borderRadius: '50%', background: 'rgba(14,43,16,.5)', border: '2px solid rgba(34,197,94,.55)', fontSize: 38 }}>
-                ✓
-              </div>
-              <div className="text-center">
-                <div style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 26, color: '#86efac' }}>
-                  Success!
-                </div>
-                <div style={{ fontFamily: 'Georgia, serif', fontSize: 14, color: 'rgba(232,213,176,.6)', marginTop: 6, fontStyle: 'italic' }}>
-                  {roundWinnerName ?? 'The bidder'} flipped {currentBid} without a skull!
-                </div>
-              </div>
-            </>
-          )}
-        </div>
+    const title = isSkull ? 'Skull' : 'Made it'
+    const sub = isSkull
+      ? `${nameOf(highBidderId)} flipped ${ownerId === highBidderId ? (flipperIsMe ? 'your own' : 'their own') : ownerId === myPlayerId ? 'your' : `${owner?.name ?? '…'}’s`} skull.`
+      : `${nameOf(gs.roundWinnerId ?? highBidderId)} flipped ${currentBid} without a skull.`
 
-        {/* Bottom — flex-shrink:0 */}
-        <div className="flex-shrink-0 z-10 px-[18px] flex flex-col gap-[6px]" style={{ paddingBottom: 8 }}>
-          {/* Skull: revealed stack + penalty */}
-          {isSkull && skullOwnerPlayer && (
-            <div className="flex items-center gap-[11px] px-[14px]"
-              style={{ height: 52, borderRadius: 10, borderLeft: '4px solid rgba(239,68,68,.5)', background: 'rgba(180,20,20,.07)' }}>
-              <div style={{ width: 8, height: 8, borderRadius: '50%', background: skullOwnerPlayer.color, flexShrink: 0 }} />
-              <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 14, color: '#e8d5b0', flex: 1 }}>{skullOwnerPlayer.name}'s stack — revealed</span>
-              <div className="flex gap-1">
-                {skullOwnerPlayer.stack.map((c, i) => {
-                  const flippedN = flippedCounts[gs.skullOwnerId!] ?? 0
-                  // LIFO: top cards (highest indices) are revealed first
-                  return i >= skullOwnerPlayer.stack.length - flippedN
-                    ? <CoasterRevealed key={i} type={c} size={34} />
-                    : <CoasterHidden key={i} size={34} />
-                })}
-              </div>
-            </div>
-          )}
-          {isSkull && flipperIsMe && (
-            gs.ownSkullPenaltyPending ? (
-              <div className="px-[14px] py-[12px] rounded-[10px] flex flex-col gap-3" style={{ background: 'rgba(180,20,20,.08)', border: '1px solid rgba(239,68,68,.25)' }}>
-                <div style={{ fontFamily: '"Cinzel",serif', fontSize: 14, color: '#fca5a5', textAlign: 'center' }}>You hit your own skull — choose a coaster to lose</div>
-                <div style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#8878a8', textAlign: 'center' }}>
-                  Pool: {[...me.hand, ...me.stack].filter(c => c === 'flower').length} 🌸 · {[...me.hand, ...me.stack].filter(c => c === 'skull').length} 💀
-                </div>
-                {(() => {
-                  const pool = [...me.hand, ...me.stack]
-                  const hasFlower = pool.includes('flower')
-                  const hasSkull = pool.includes('skull')
-                  return (
-                    <div className="flex gap-3">
-                      {hasFlower && (
-                        <button className="flex-1 touch-manipulation active:scale-95 transition-transform"
-                          style={{ height: 52, borderRadius: 12, background: 'rgba(34,197,94,.1)', border: '1.5px solid rgba(34,197,94,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
-                          onClick={() => applyOwnSkullPenalty('flower')}>
-                          <span style={{ fontSize: 20 }}>🌸</span>
-                          <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: '#86efac', fontWeight: 600 }}>Lose Flower</span>
-                        </button>
-                      )}
-                      {hasSkull && (
-                        <button className="flex-1 touch-manipulation active:scale-95 transition-transform"
-                          style={{ height: 52, borderRadius: 12, background: 'rgba(239,68,68,.1)', border: '1.5px solid rgba(239,68,68,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
-                          onClick={() => applyOwnSkullPenalty('skull')}>
-                          <span style={{ fontSize: 20 }}>💀</span>
-                          <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, color: '#fca5a5', fontWeight: 600 }}>Lose Skull</span>
-                        </button>
-                      )}
-                    </div>
-                  )
-                })()}
-              </div>
-            ) : (
-              <div className="px-[14px] py-[10px] rounded-[10px]" style={{ background: 'rgba(255,255,255,.02)', border: '1px solid rgba(255,255,255,.05)' }}>
-                <div style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(232,213,176,.65)', lineHeight: 1.6, marginBottom: me.hand.length > 0 ? 8 : 0 }}>
-                  {gs.skullOwnerId === myPlayerId ? 'You hit your own skull and lost a coaster. Remaining:' : 'You hit a skull and lost a coaster at random. Remaining:'}
-                </div>
-                {me.hand.length > 0 ? (
-                  <div className="flex items-center gap-[10px]">
-                    {me.hand.map((c, i) => <CoasterRevealed key={i} type={c} size={34} />)}
-                    {me.eliminated && <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#ef4444' }}>eliminated!</span>}
-                  </div>
-                ) : (
-                  <span style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#ef4444' }}>Eliminated — no coasters left.</span>
-                )}
-              </div>
-            )
-          )}
-
-          {/* Score rows */}
-          {seatOrder.filter(id => players[id]).map(id => {
-            const p = players[id]
-            const isMe = id === myPlayerId
-            return (
-              <div key={id} className="flex items-center gap-[10px] px-3"
-                style={{ height: 44, borderRadius: 8, borderLeft: `3px solid ${p.color}`, background: 'rgba(255,255,255,.025)' }}>
-                <span style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#e8d5b0', flex: 1 }}>
-                  {p.name}{isMe && <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: '#8878a8' }}> (you)</span>}
-                </span>
-                <TokenDots count={p.tokens} size={14} />
-              </div>
-            )
-          })}
-
-          {/* Next round */}
-          {skullAmHost ? (
-            <PrimaryButton onClick={nextRound} disabled={!!gs.ownSkullPenaltyPending} style={{ marginTop: 4 }}
-              label={gs.ownSkullPenaltyPending ? 'Waiting for the penalty choice' : 'Next round'} />
-          ) : (
-            <WaitingTray names={[]} label="Waiting for the host to start the next round" />
-          )}
+    const penalty = isSkull && flipperIsMe && (gs.ownSkullPenaltyPending ? (
+      <div style={{ background: 'var(--pg-raised)', borderRadius: 14, padding: 14 }}>
+        <div style={{ ...T.label, color: C.chalk }}>You hit your own skull. Choose a coaster to lose.</div>
+        <div style={{ ...T.small, color: C.smoke, marginTop: 2 }}>Only you see this.</div>
+        <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
+          <SecondaryButton compact label={`Lose a rose (${pool.filter(c => c === 'flower').length})`} disabled={!pool.includes('flower')}
+            onClick={() => applyOwnSkullPenalty('flower')} style={{ flex: 1, width: 'auto' }} />
+          <SecondaryButton compact label="Lose the skull" disabled={!pool.includes('skull')}
+            onClick={() => applyOwnSkullPenalty('skull')} style={{ flex: 1, width: 'auto' }} />
         </div>
       </div>
+    ) : (
+      <p style={{ ...T.body, color: C.chalk, margin: 0 }}>
+        {me.eliminated
+          ? 'You lost your last coaster. You’re out.'
+          : `You lost a coaster${ownerId === myPlayerId ? '' : ', picked at random'}. ${plural(pool.length, 'coaster')} left.`}
+      </p>
+    ))
+
+    return layout(
+      <TopStrip phase={`Round ${round} over`} />,
+      <>
+        {heading(isSkull ? 'Skull found' : 'Every coaster a rose', title, sub)}
+        {penalty}
+        <div>
+          {seated.map(id => {
+            const p = players[id]
+            return (
+              <PlayerRow key={id} p={p} initials={initialsOf(id)} you={id === myPlayerId} turn={id === (isSkull ? ownerId : gs.roundWinnerId)}
+                stack={<CoasterStack stack={p.stack} revealed={flippedCounts[id] ?? 0} />}
+                status={p.eliminated ? 'out' : undefined} />
+            )
+          })}
+        </div>
+      </>,
+      skullAmHost
+        ? <PrimaryButton onClick={nextRound} disabled={!!gs.ownSkullPenaltyPending}
+            label={gs.ownSkullPenaltyPending ? 'Waiting for the penalty choice' : 'Next round'} />
+        : <WaitingTray names={host ? [host.name] : []} label={gs.ownSkullPenaltyPending
+            ? `Waiting for ${players[highBidderId]?.name ?? '…'} to choose a coaster to lose`
+            : 'Waiting for the host to start the next round'} />,
     )
   }
 

@@ -10,7 +10,7 @@ type GameHook = ReturnType<typeof useGame>
 const MIN_PLAYERS = 2
 const MAX_PLAYERS = 6
 
-function RulesSheet({ onClose }: { onClose: () => void }) {
+export function SkullRulesSheet({ onClose }: { onClose: () => void }) {
   const p = { ...T.body, color: C.chalk, margin: 0 }
   return (
     <Sheet title="How to play" onClose={onClose}>
@@ -65,7 +65,7 @@ export function SkullLobbyScreen({ game }: { game: GameHook }) {
           disabled: need > 0,
         }}
       />
-      {showRules && <RulesSheet onClose={() => setShowRules(false)} />}
+      {showRules && <SkullRulesSheet onClose={() => setShowRules(false)} />}
       {confirming && (
         <ConfirmRoomExit kind={confirming} onCancel={() => setConfirming(null)}
           onConfirm={async () => { const k = confirming; setConfirming(null); await (k === 'close' ? closeRoom() : leaveGame()) }} />
