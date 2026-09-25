@@ -2,8 +2,8 @@ import { useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { ROLES } from '../data/roles'
 import { startNight } from '../utils/gameLogic'
-import { GoldCTA, SignalTopBar } from '../components/shared'
-import { PREY } from '../components/preyShared'
+import { GoldCTA, SignalTopBar, RoomSettingsSheet } from '../components/shared'
+import { IconButton } from '../design/components'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -74,28 +74,19 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
     <div
       className="h-dvh overflow-hidden flex flex-col items-center"
       style={{
-        background: gameState.script === 'prey' ? PREY.bgB : '#0c0b10',
+        background: 'var(--pg-table)',
         paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)',
       }}
     >
-      <div className="w-full pt-3 z-10">
-        <SignalTopBar game="BOTC" phase="Role Reveal" right={confirmed ? 'Ready' : undefined} rightGold={confirmed} />
-        <div className="flex justify-end px-5 py-1">
-          <button onClick={() => setShowMenu(true)} style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#8878a8', display: 'flex', alignItems: 'center', gap: 4 }}>⚙️ Options</button>
-        </div>
+      <div className="w-full z-10">
+        <SignalTopBar
+          phase="Your role"
+          rightElement={<IconButton icon="sliders" label="Settings" onClick={() => setShowMenu(true)} />}
+        />
       </div>
 
       {showMenu && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-end justify-center" onClick={() => setShowMenu(false)}>
-          <div className="w-full max-w-sm rounded-t-[22px] p-6 flex flex-col gap-3"
-               style={{ background: '#16121e', border: '1px solid rgba(255,255,255,.08)' }}
-               onClick={e => e.stopPropagation()}>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, color: '#8878a8', textAlign: 'center', letterSpacing: 3, textTransform: 'uppercase' }}>Options</p>
-            <button className="btn-secondary py-3 text-sm" onClick={() => { setShowMenu(false); leaveGame() }}>← Leave Game</button>
-            {amHost && <button className="btn-danger py-3 text-sm" onClick={() => { setShowMenu(false); closeRoom() }}>✕ Close Room for Everyone</button>}
-            <button className="text-muted text-sm py-2" onClick={() => setShowMenu(false)}>Cancel</button>
-          </div>
-        </div>
+        <RoomSettingsSheet amHost={amHost} onLeave={leaveGame} onCloseRoom={closeRoom} onClose={() => setShowMenu(false)} />
       )}
 
       <div className="z-10 flex-1 min-h-0 flex flex-col items-center justify-center w-full overflow-y-auto">
@@ -190,7 +181,7 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
       {/* Actions */}
       <div className="z-10 w-full px-[18px] pt-3 flex-shrink-0 flex flex-col gap-3" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 16px)' }}>
         {revealed && !confirmed && (
-          <GoldCTA label="I know my role" onClick={confirmRole} />
+          <GoldCTA label="I’ve seen my role" onClick={confirmRole} />
         )}
 
         {confirmed && (
@@ -206,13 +197,13 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
 
         {isSoloMode && !allConfirmed && (
           <button className="btn-secondary py-3 text-sm w-full" onClick={confirmAll}>
-            ✓ Auto-confirm all roles (solo)
+            Confirm every role (solo test)
           </button>
         )}
 
         {amHost && allConfirmed && (
           <GoldCTA
-            label={starting ? 'Starting night…' : '🌙 Begin First Night'}
+            label={starting ? 'Starting…' : 'Start first night'}
             onClick={startFirstNight}
             disabled={starting}
           />

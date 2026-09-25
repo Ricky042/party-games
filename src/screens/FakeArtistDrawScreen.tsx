@@ -22,9 +22,9 @@ function WordRevealScreen({
   }
 
   return (
-    <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-      <div className="pt-3">
-        <SignalTopBar game="FAKE ARTIST" phase="Word Reveal" />
+    <div className="min-h-dvh flex flex-col" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <div>
+        <SignalTopBar phase="Your word" />
       </div>
 
       <div className="flex-1 flex flex-col items-center justify-center gap-4 px-6 z-10">
@@ -229,7 +229,7 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
   const stepInRound    = numPlayers > 0 ? drawStep % numPlayers : 0
 
   return (
-    <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', touchAction: 'none', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+    <div className="min-h-dvh flex flex-col" style={{ background: 'var(--pg-table)', touchAction: 'none', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
       {showTurnAlert && isMyTurn && (
         <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 px-8"
              style={{ background: 'rgba(6,5,10,.92)', backdropFilter: 'blur(4px)' }}
@@ -250,7 +250,7 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
       )}
 
       <div className="pt-2">
-        <SignalTopBar game="FAKE ARTIST" phase={`Round ${currentRound} / ${totalRounds}`} right={isMyTurn ? 'Your turn' : `${currentDrawer?.name ?? '?'}'s turn`} rightGold={isMyTurn} />
+        <SignalTopBar phase={`Round ${currentRound} of ${totalRounds}`} right={isMyTurn ? 'Your turn' : `${currentDrawer?.name ?? '?'}'s turn`} rightGold={isMyTurn} />
       </div>
 
       {/* Player progress dots */}

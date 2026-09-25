@@ -282,17 +282,11 @@ export function DayScreen({ game }: { game: GameHook }) {
   // ── NOMINATION OVERLAY ───────────────────────────────────────────────────────
   if (activeNomination) {
     return (
-      <div className="h-dvh overflow-hidden flex flex-col" style={{ background: gameState.script === 'prey' ? PREY.bgB : '#0c0b10', paddingTop: 'env(safe-area-inset-top)' }}>
-        <div className="flex-shrink-0 pt-3">
+      <div className="h-dvh overflow-hidden flex flex-col" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)' }}>
+        <div className="flex-shrink-0">
           <SignalTopBar
-            game="BOTC"
-            playerName={myPlayer.name}
-            phase={`Day ${gameState.dayNumber} · Nominating`}
-            rightElement={nomTimeLeft !== null ? (
-              <div style={{ padding: '4px 10px', borderRadius: 8, border: '1px solid rgba(239,68,68,.5)', background: 'rgba(239,68,68,.1)' }}>
-                <span style={{ fontFamily: '"Cinzel",serif', fontSize: 12, fontWeight: 700, color: '#f87171' }}>{formatTime(nomTimeLeft)}</span>
-              </div>
-            ) : undefined}
+            phase={`Day ${gameState.dayNumber}, vote`}
+            clock={nomTimeLeft !== null ? { secondsLeft: nomTimeLeft } : undefined}
           />
         </div>
         <NominationView
@@ -314,10 +308,10 @@ export function DayScreen({ game }: { game: GameHook }) {
 
   // ── MAIN DAY VIEW ────────────────────────────────────────────────────────────
   return (
-    <div className="h-dvh overflow-hidden flex flex-col" style={{ background: gameState.script === 'prey' ? PREY.bgB : '#0c0b10', paddingTop: 'env(safe-area-inset-top)' }}>
+    <div className="h-dvh overflow-hidden flex flex-col" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)' }}>
 
-      <div className="flex-shrink-0 pt-3">
-        <SignalTopBar game="BOTC" playerName={myPlayer.name} phase={`Day ${gameState.dayNumber}`} right="Discussion" rightGold={false} />
+      <div className="flex-shrink-0">
+        <SignalTopBar phase={`Day ${gameState.dayNumber}`} right="Discussion" />
       </div>
 
       {/* Hero discussion timer */}
@@ -541,7 +535,7 @@ export function DayScreen({ game }: { game: GameHook }) {
       </div>
 
       {/* Bottom section — always visible above HudBar */}
-      <div className="flex-shrink-0 flex flex-col gap-2 px-[18px]" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom) + 8px)', paddingTop: 4 }}>
+      <div className="flex-shrink-0 flex flex-col gap-2 px-[18px]" style={{ paddingBottom: 'calc(56px + env(safe-area-inset-bottom) + 8px)', paddingTop: 4 }}>
 
         {/* On the block */}
         {blockNom && !activeNomination && (
@@ -629,7 +623,7 @@ function NominationView({
   const canVoteNo  = !locked && myPlayer.alive && myVotedYes
 
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
+    <div className="flex-1 min-h-0 overflow-y-auto" style={{ paddingBottom: 'calc(56px + env(safe-area-inset-bottom))' }}>
       <div style={{ padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 16 }}>
 
         {/* NOMINATION label */}

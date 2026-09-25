@@ -2,6 +2,7 @@
 // comic-book sub-brand (Bungee/Baloo 2/Space Mono), distinct from the rest of the app.
 // See design_handoff_party_games/HANDOFF_whatonearth.md for the full visual spec.
 import { WOEGameState, WOETeamId, WOE_TRACK_LENGTH, WOE_TEAM_LABELS } from '../types/whatOnEarth'
+import { PrimaryButton } from '../design/components'
 
 export const WOE_FONT_DISPLAY = '"Bungee", cursive'
 export const WOE_FONT_BODY = '"Baloo 2", sans-serif'
@@ -13,8 +14,8 @@ export const WOE = {
   magenta: '#ff2fb0',
   magentaDeep: '#c21a86',
   blue: '#3fa9f5',
-  bgBase: '#070c08',
-  bgAlien: '#0c0713',
+  bgBase: 'var(--pg-table)',   // unified design step 3: the game's lamp table
+  bgAlien: 'var(--pg-table)',
   ink: '#050a06',
   conceptGold: '#f0dca0',
 }
@@ -50,24 +51,11 @@ export function FlyingSaucer({ domeColor, domeColorDeep, hover = true }: {
 }
 
 // The big gradient comic-bordered CTA button (START GAME / READY / PLAY AGAIN / etc.)
-export function WoeCTA({ label, onClick, disabled, fontSize = 15 }: {
+// Unified design step 3: the primary action is the shared Highlighter button in every game.
+export function WoeCTA({ label, onClick, disabled }: {
   label: string; onClick?: () => void; disabled?: boolean; fontSize?: number
 }) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className="woe-comicb w-full touch-manipulation active:scale-[.97] transition-transform"
-      style={{
-        height: 54, borderRadius: 14,
-        background: disabled ? 'rgba(140,255,62,.25)' : 'linear-gradient(145deg,#a6ff5e,#4ccb1f)',
-        color: disabled ? 'rgba(12,2,18,.4)' : '#0c0212',
-        fontFamily: WOE_FONT_DISPLAY, fontSize, border: '3px solid #050a06',
-      }}
-    >
-      {label}
-    </button>
-  )
+  return <PrimaryButton label={label} onClick={onClick} disabled={disabled} />
 }
 
 // Quadrant colors — Q1/Q3/Q4 named in the physical rules ("Quadrant 1 (Green)", "Quadrant 3

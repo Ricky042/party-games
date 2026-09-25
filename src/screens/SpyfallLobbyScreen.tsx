@@ -1,3 +1,4 @@
+import { DangerButton, WaitingTray } from '../design/components'
 import type { useGame } from '../hooks/useGame'
 import { canBeginSpyfallSetup, beginSpyfallSetup, MIN_PLAYERS, MAX_LOCATIONS } from '../utils/spyfallLogic'
 import { SPYFALL_PRESET_LOCATIONS } from '../data/spyfallLocations'
@@ -146,17 +147,14 @@ export function SpyfallLobbyScreen({ game }: { game: GameHook }) {
         <div className="flex-shrink-0 flex flex-col gap-3">
           {spyfallAmHost ? (
             <SpyfallCTA
-              label={ordered.length < MIN_PLAYERS ? `Need ${MIN_PLAYERS}+ Players` : 'OPEN THE CASE'}
+              label={ordered.length < MIN_PLAYERS ? `Need ${MIN_PLAYERS - ordered.length} more ${MIN_PLAYERS - ordered.length === 1 ? 'player' : 'players'}` : 'Start game'}
               onClick={handleStart}
               disabled={!ready}
-              fontSize={14}
             />
           ) : (
-            <p style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 13, color: 'rgba(156,143,116,.7)', textAlign: 'center' }}>Waiting for host to start…</p>
+            <WaitingTray names={[]} label="Waiting for the host to start" />
           )}
-          <button style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 11, color: 'rgba(156,143,116,.6)', textAlign: 'center' }} className="touch-manipulation py-1" onClick={leaveGame}>
-            Leave Game
-          </button>
+          <DangerButton compact label="Leave room" onClick={leaveGame} />
         </div>
       </div>
     </div>

@@ -3,7 +3,9 @@ import type { useGame } from '../hooks/useGame'
 import { initializeGame } from '../utils/gameLogic'
 import { RoleListModal } from '../components/RoleListModal'
 import { GoldCTA, PLAYER_COLORS } from '../components/shared'
-import { PREY, BG_PREY, PREY_FONT_DISPLAY, PREY_FONT_BODY, PreyCTA } from '../components/preyShared'
+import { DangerButton, SecondaryButton } from '../design/components'
+import { C, T } from '../design/tokens'
+import { PREY, PREY_FONT_DISPLAY, PREY_FONT_BODY } from '../components/preyShared'
 import { BotcScript } from '../types/game'
 import { storeName, validateName } from '../utils/roomCode'
 import { getSetup } from '../data/setup'
@@ -34,10 +36,6 @@ export function LobbyScreen({ game }: { game: GameHook }) {
   if (!gameState) return null
 
   const isPrey = selectedScript === 'prey'
-  const lobbyBg = isPrey ? BG_PREY : 'radial-gradient(ellipse 120% 70% at 50% -10%, #1a0808 0%, #08070f 55%)'
-  const lobbyGlow = isPrey
-    ? `radial-gradient(ellipse 80% 100% at 50% 0%, ${PREY.teal}33, transparent 70%)`
-    : 'radial-gradient(ellipse 80% 100% at 50% 0%, rgba(139,26,26,.22), transparent 70%)'
   const headerFont = isPrey ? PREY_FONT_DISPLAY : '"Cinzel", serif'
   const accentColor = isPrey ? PREY.brass : '#c9a84c'
 
@@ -136,13 +134,10 @@ export function LobbyScreen({ game }: { game: GameHook }) {
     <div
       className="h-dvh overflow-hidden flex flex-col relative"
       style={{
-        background: lobbyBg,
+        background: 'var(--pg-table)',
         paddingTop: 'env(safe-area-inset-top)',
       }}
     >
-      {/* Background layers */}
-      <div className="absolute inset-0 pointer-events-none" style={{ background: lobbyGlow }} />
-      <div className={`absolute inset-0 pointer-events-none animate-twinkle ${isPrey ? 'prey-scanline' : 'starfield'}`} />
 
       {showRoles && <RoleListModal onClose={() => setShowRoles(false)} script={selectedScript} playerCount={count} />}
 
@@ -464,39 +459,15 @@ export function LobbyScreen({ game }: { game: GameHook }) {
         {err && <p style={{ color: '#ef4444', fontFamily: 'Georgia,serif', fontSize: 12, textAlign: 'center' }}>{err}</p>}
         {amHost && (
           <>
-            {isPrey ? (
-              <PreyCTA
-                label={starting ? 'Assigning roles…' : 'Start Game'}
-                onClick={handleStart}
-                disabled={!canStart || starting}
-              />
-            ) : (
-              <GoldCTA
-                label={starting ? 'Assigning roles…' : 'Start Game'}
-                onClick={handleStart}
-                disabled={!canStart || starting}
-              />
-            )}
-            <div style={{ textAlign: 'center' }}>
-              <button
-                onClick={() => setConfirming('close')}
-                style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(122,109,154,.4)', background: 'none', border: 'none', cursor: 'pointer' }}
-              >
-                Close Room for Everyone
-              </button>
-            </div>
+            <GoldCTA
+              label={starting ? 'Starting…' : count < minPlayers ? `Need ${minPlayers - count} more players` : 'Start game'}
+              onClick={handleStart}
+              disabled={!canStart || starting}
+            />
+            <DangerButton compact label="Close room" onClick={() => setConfirming('close')} />
           </>
         )}
-        {!amHost && (
-          <div style={{ textAlign: 'center' }}>
-            <button
-              onClick={() => setConfirming('leave')}
-              style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(122,109,154,.4)', background: 'none', border: 'none', cursor: 'pointer' }}
-            >
-              Leave Game
-            </button>
-          </div>
-        )}
+        {!amHost && <DangerButton compact label="Leave room" onClick={() => setConfirming('leave')} />}
       </div>
 
       {/* Confirm modal */}
@@ -504,34 +475,19 @@ export function LobbyScreen({ game }: { game: GameHook }) {
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center px-6"
              onClick={() => setConfirming(null)}>
           <div className="w-full max-w-xs rounded-[22px] p-6 flex flex-col gap-4 text-center"
-               style={{ background: '#16121e', border: '1px solid rgba(255,255,255,.08)' }}
+               style={{ background: 'var(--pg-raised)' }}
                onClick={e => e.stopPropagation()}>
-            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 15, color: '#e8d5b0' }}>
+            <p style={{ ...T.lead, color: C.chalk }}>
               {confirming === 'leave' ? 'Leave the room?' : 'Close the room for everyone?'}
             </p>
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>
+            <p style={{ ...T.small, color: C.smoke }}>
               {confirming === 'leave'
-                ? 'You can rejoin later with the room code.'
-                : 'All players will be returned to the main menu.'}
+                ? 'You can come back with the room code.'
+                : 'Everyone goes back to the games list.'}
             </p>
             <div className="flex gap-2">
-              <button
-                className="flex-1 py-3 rounded-[14px] touch-manipulation"
-                style={{ border: '1px solid rgba(201,168,76,.4)', color: '#e2c97e', fontFamily: '"Cinzel",serif', fontSize: 13, background: 'none', cursor: 'pointer' }}
-                onClick={() => setConfirming(null)}
-              >Cancel</button>
-              <button
-                className="flex-1 py-3 rounded-[14px] touch-manipulation"
-                style={{
-                  background: confirming === 'leave' ? 'rgba(201,168,76,.15)' : 'rgba(139,26,26,.4)',
-                  border: confirming === 'leave' ? '1px solid rgba(201,168,76,.4)' : '1px solid rgba(239,68,68,.4)',
-                  color: confirming === 'leave' ? '#e2c97e' : '#f87171',
-                  fontFamily: '"Cinzel",serif', fontSize: 13, cursor: 'pointer',
-                }}
-                onClick={confirming === 'leave' ? handleLeave : handleClose}
-              >
-                {confirming === 'leave' ? 'Leave' : 'Close Room'}
-              </button>
+              <SecondaryButton compact label="Cancel" onClick={() => setConfirming(null)} />
+              <DangerButton compact label={confirming === 'leave' ? 'Leave room' : 'Close room'} onClick={confirming === 'leave' ? handleLeave : handleClose} />
             </div>
           </div>
         </div>

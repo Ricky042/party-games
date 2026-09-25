@@ -3,6 +3,7 @@
 // night/day engine as Trouble Brewing and Bad Moon Rising (see PREY_SCRIPT_DESIGN.md) — this
 // file only supplies the re-skin, not a separate screen tree.
 import type { CSSProperties, ReactNode } from 'react'
+import { PrimaryButton } from '../design/components'
 
 export const PREY_FONT_DISPLAY = '"Poiret One", cursive'   // headers, badges, CTA labels
 export const PREY_FONT_BODY = '"Rajdhani", sans-serif'      // body copy, labels, data readouts
@@ -52,26 +53,11 @@ export function DecoFrame({ children, style, accent = PREY.brass }: {
 
 // The brass-gradient CTA button (Create Room / Start Game / etc.) — Prey's equivalent of the
 // base app's GoldCTA.
-export function PreyCTA({ label, onClick, disabled, fontSize = 16 }: {
+// Unified design step 3: the primary action is the shared Highlighter button in every game.
+export function PreyCTA({ label, onClick, disabled }: {
   label: string; onClick?: () => void; disabled?: boolean; fontSize?: number
 }) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className="w-full touch-manipulation active:scale-[.97] transition-transform"
-      style={{
-        height: 52, borderRadius: 4,
-        background: disabled ? 'rgba(201,162,39,.2)' : `linear-gradient(145deg, ${PREY.brassLight}, ${PREY.brassDeep})`,
-        color: disabled ? 'rgba(232,223,200,.4)' : PREY.ink,
-        fontFamily: PREY_FONT_DISPLAY, fontSize, letterSpacing: 2,
-        border: `1px solid ${PREY.brass}88`,
-        boxShadow: disabled ? 'none' : `0 8px 22px ${PREY.brass}44`,
-      }}
-    >
-      {label}
-    </button>
-  )
+  return <PrimaryButton label={label} onClick={onClick} disabled={disabled} />
 }
 
 // A thin animated scanline sweep — retro-futurism CRT/monitor flavor, used as a subtle overlay

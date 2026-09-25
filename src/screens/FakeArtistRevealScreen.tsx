@@ -3,6 +3,7 @@ import type { useGame } from '../hooks/useGame'
 import { submitFAGuess, submitFADecoy, resolveFAGuessPhase, submitFAVote, endFAVoting, returnToFALobby } from '../utils/faGameLogic'
 import type { FAGameState } from '../types/fakeArtist'
 import { GoldCTA, SignalTopBar } from '../components/shared'
+import { DangerButton, WaitingTray } from '../design/components'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -122,14 +123,9 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
   if (phase === 'ended') {
     const isFA = faGameState.winner === 'fakeArtist'
     return (
-      <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        <div className="absolute inset-0 pointer-events-none" style={{
-          background: isFA
-            ? 'radial-gradient(ellipse 80% 50% at 50% 42%, rgba(239,68,68,.2), transparent 65%)'
-            : 'radial-gradient(ellipse 80% 50% at 50% 42%, rgba(46,125,212,.2), transparent 65%)',
-        }} />
-        <div className="pt-3 relative z-10">
-          <SignalTopBar game="FAKE ARTIST" phase="Game Over" />
+      <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <div className="relative z-10">
+          <SignalTopBar phase="Game over" />
         </div>
         <div className="flex-1 flex flex-col items-center gap-5 px-[18px] pt-6 z-10 overflow-y-auto pb-6">
           <div className="text-center">
@@ -187,19 +183,11 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
         <div className="px-[18px] pb-[10px] pt-3 z-10 flex-shrink-0 flex flex-col gap-3">
           {faAmHost ? (
             <>
-              <GoldCTA label="Play Again" onClick={() => updateRoom(returnToFALobby(faGameState)).catch(() => {})} />
-              <button
-                className="touch-manipulation py-1"
-                style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.5)', textAlign: 'center' }}
-                onClick={closeRoom}
-              >
-                ✕ Close Room
-              </button>
+              <GoldCTA label="Play again" onClick={() => updateRoom(returnToFALobby(faGameState)).catch(() => {})} />
+              <DangerButton label="Close room" onClick={closeRoom} />
             </>
           ) : (
-            <p className="text-center" style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>
-              Waiting for host…
-            </p>
+            <WaitingTray names={[]} label="Waiting for the host to start the next game" />
           )}
         </div>
 
@@ -212,13 +200,11 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
     const topVote = voteTally[0]?.voteCount ?? 0
 
     return (
-      <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        <div className="pt-3">
+      <div className="min-h-dvh flex flex-col" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <div>
           <SignalTopBar
-            game="FAKE ARTIST"
-            phase="Vote"
-            right={voteTimeLeft !== null ? `${voteTimeLeft}s · ${voteCount} / ${totalPlayers} voted` : `${voteCount} / ${totalPlayers} voted`}
-            rightGold={!!voteTimeLeft && voteTimeLeft <= 10}
+            phase={`Vote, ${voteCount} of ${totalPlayers} voted`}
+            clock={voteTimeLeft !== null ? { secondsLeft: voteTimeLeft } : undefined}
           />
         </div>
 
@@ -304,13 +290,11 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
   const submittedCount = Object.keys(guessSubmitted).length
 
   return (
-    <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-      <div className="pt-3">
+    <div className="min-h-dvh flex flex-col" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <div>
         <SignalTopBar
-          game="FAKE ARTIST"
-          phase="Reveal"
-          right={timeLeft !== null ? `${timeLeft}s · ${submittedCount} / ${totalPlayers} typed` : `${submittedCount} / ${totalPlayers} typed`}
-          rightGold={!!timeLeft && timeLeft <= 10}
+          phase={`Guess, ${submittedCount} of ${totalPlayers} typed`}
+          clock={timeLeft !== null ? { secondsLeft: timeLeft } : undefined}
         />
       </div>
 

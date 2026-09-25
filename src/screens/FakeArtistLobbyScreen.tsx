@@ -2,7 +2,8 @@ import { useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { FA_CATEGORIES, randomWord } from '../data/fakeArtistWords'
 import { startFAGame } from '../utils/faGameLogic'
-import { GoldCTA } from '../components/shared'
+import { GoldCTA, ConfirmRoomExit } from '../components/shared'
+import { DangerButton } from '../design/components'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -45,13 +46,8 @@ export function FakeArtistLobbyScreen({ game }: { game: GameHook }) {
   return (
     <div
       className="min-h-dvh flex flex-col relative overflow-hidden"
-      style={{ background: 'radial-gradient(ellipse 120% 70% at 50% -10%, #071428 0%, #0a0614 55%)', paddingTop: 'env(safe-area-inset-top)' }}
+      style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)' }}
     >
-      {/* Blue top glow */}
-      <div className="absolute inset-0 pointer-events-none" style={{
-        background: 'radial-gradient(ellipse 80% 100% at 50% 0%, rgba(46,125,212,.22), transparent 70%)',
-      }} />
-      <div className="starfield absolute inset-0 pointer-events-none animate-twinkle" />
 
       <div className="flex-1 flex flex-col overflow-y-auto z-10">
         {/* Cinematic header */}
@@ -189,53 +185,19 @@ export function FakeArtistLobbyScreen({ game }: { game: GameHook }) {
 
       {/* Start button */}
       <div className="px-[18px] pb-[10px] pt-3 flex flex-col gap-3 z-10 flex-shrink-0">
-        {faAmHost && count < 4 && (
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8', textAlign: 'center' }}>
-            Need {4 - count} more player{4 - count !== 1 ? 's' : ''}…
-          </p>
-        )}
         {faAmHost && (
           <GoldCTA
-            label={starting ? 'Assigning roles…' : `Start Game (${count} players)`}
+            label={starting ? 'Starting…' : count < 4 ? `Need ${4 - count} more ${4 - count === 1 ? 'player' : 'players'}` : 'Start game'}
             onClick={handleStart}
             disabled={!canStart || starting}
           />
         )}
-        <button
-          className="touch-manipulation py-1"
-          style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.5)', textAlign: 'center' }}
-          onClick={() => setConfirming(faAmHost ? 'close' : 'leave')}
-        >
-          {faAmHost ? 'Close Room' : 'Leave Game'}
-        </button>
+        <DangerButton compact label={faAmHost ? 'Close room' : 'Leave room'} onClick={() => setConfirming(faAmHost ? 'close' : 'leave')} />
       </div>
 
 
       {confirming && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center px-6"
-             onClick={() => setConfirming(null)}>
-          <div className="w-full max-w-xs rounded-[22px] p-6 flex flex-col gap-4 text-center"
-               style={{ background: '#0d1428', border: '1px solid rgba(46,125,212,.25)' }}
-               onClick={e => e.stopPropagation()}>
-            <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 15, color: '#e8d5b0' }}>
-              {confirming === 'leave' ? 'Leave the room?' : 'Close the room for everyone?'}
-            </p>
-            <div className="flex gap-2">
-              <button
-                className="flex-1 py-3 rounded-[14px] touch-manipulation"
-                style={{ border: '1px solid rgba(159,195,238,.4)', color: '#9fc3ee', fontFamily: '"Cinzel", Georgia, serif', fontSize: 13 }}
-                onClick={() => setConfirming(null)}
-              >Cancel</button>
-              <button
-                className="flex-1 py-3 rounded-[14px] touch-manipulation"
-                style={{ background: confirming === 'leave' ? 'rgba(46,125,212,.15)' : 'rgba(139,26,26,.4)', border: confirming === 'leave' ? '1px solid rgba(159,195,238,.4)' : '1px solid rgba(239,68,68,.4)', color: confirming === 'leave' ? '#9fc3ee' : '#f87171', fontFamily: '"Cinzel", Georgia, serif', fontSize: 13 }}
-                onClick={confirming === 'leave' ? handleLeave : handleClose}
-              >
-                {confirming === 'leave' ? 'Leave' : 'Close Room'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmRoomExit kind={confirming} onCancel={() => setConfirming(null)} onConfirm={confirming === 'leave' ? handleLeave : handleClose} />
       )}
     </div>
   )

@@ -5,6 +5,7 @@ import {
   TRB_ROLE_INFO, TRB_TEAM_COLORS, TRB_ROOM_COLORS, TRB_ROUND_DURATIONS,
 } from '../utils/twoRoomsLogic'
 import { GoldCTA, SignalTopBar } from '../components/shared'
+import { DangerButton, WaitingTray } from '../design/components'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -56,21 +57,19 @@ export function TwoRoomsPlayScreen({ game }: { game: GameHook }) {
   const awaitingAdvance = roundIndex === -1 || (roundIndex >= 0 && timeLeft === 0)
 
   const continueLabel = roundIndex === -1
-    ? 'Start Round 1'
-    : roundIndex < 2 ? `Start Round ${roundIndex + 2}` : 'Reveal Winner'
+    ? 'Start round 1'
+    : roundIndex < 2 ? `Start round ${roundIndex + 2}` : 'Show the result'
 
   const topPhaseLabel = phase === 'ended'
-    ? "Time's Up!"
-    : roundIndex === -1 ? 'Get Ready' : `Round ${roundIndex + 1} of 3`
+    ? 'Time’s up'
+    : roundIndex === -1 ? 'Get ready' : `Round ${roundIndex + 1} of 3`
 
   return (
-    <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-      <div className="pt-3">
+    <div className="min-h-dvh flex flex-col" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <div>
         <SignalTopBar
-          game="TWO ROOMS & A BOOM"
           phase={topPhaseLabel}
-          right={timerRunning ? fmtClock(timeLeft!) : undefined}
-          rightGold={!!timeLeft && timeLeft <= 15}
+          clock={timerRunning ? { secondsLeft: timeLeft! } : undefined}
         />
       </div>
 
@@ -141,17 +140,11 @@ export function TwoRoomsPlayScreen({ game }: { game: GameHook }) {
         {phase === 'ended' ? (
           trbAmHost ? (
             <>
-              <GoldCTA label="Play Again" onClick={handlePlayAgain} />
-              <button
-                className="touch-manipulation py-1"
-                style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.5)', textAlign: 'center' }}
-                onClick={closeRoom}
-              >
-                ✕ Close Room
-              </button>
+              <GoldCTA label="Play again" onClick={handlePlayAgain} />
+              <DangerButton label="Close room" onClick={closeRoom} />
             </>
           ) : (
-            <p className="text-center" style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: '#8878a8' }}>Waiting for host…</p>
+            <WaitingTray names={[]} label="Waiting for the host to start the next game" />
           )
         ) : trbAmHost && awaitingAdvance ? (
           <GoldCTA label={continueLabel} onClick={handleAdvance} />
@@ -165,9 +158,7 @@ export function TwoRoomsPlayScreen({ game }: { game: GameHook }) {
           </p>
         )}
         {phase !== 'ended' && (
-          <button style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(136,120,168,.4)', textAlign: 'center' }} className="touch-manipulation py-1" onClick={leaveGame}>
-            Leave Game
-          </button>
+          <DangerButton compact label="Leave room" onClick={leaveGame} />
         )}
       </div>
     </div>

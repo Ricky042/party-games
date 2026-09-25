@@ -3,6 +3,7 @@
 // for the full visual spec (desk-lamp-lit interrogation room, manila paper cards instead of
 // translucent glass, rubber-stamp verdicts, redacted bars standing in for hidden information).
 import type { CSSProperties, ReactNode } from 'react'
+import { PrimaryButton } from '../design/components'
 
 export const SPYFALL_FONT_DISPLAY = '"Special Elite", monospace'   // stamps, headlines, badges, buttons
 export const SPYFALL_FONT_BODY = '"Courier Prime", monospace'      // body copy, data, labels, timers
@@ -23,43 +24,16 @@ export const SPYFALL = {
   brass: '#9c8558',
 }
 
-export const BG_SPYFALL = `radial-gradient(ellipse 90% 55% at 50% -10%, ${SPYFALL.bgA} 0%, ${SPYFALL.bgB} 58%)`
+// Unified design step 3: Spyfall sits on its lamp table. The desk-lamp glow and dust motes
+// are gone (flat tables, no ambient motion); these stay as no-ops until the Spyfall rebuild.
+export const BG_SPYFALL = 'var(--pg-table)'
 
-// Warm desk-lamp glow at the top of every screen — tinted red for danger (Mole's own views,
-// the interrogation/vote screen) or blue for the "location is known and safe" witness views.
-export function DeskLampGlow({ tint = 'rgba(232,201,130,.12)', swing = false }: { tint?: string; swing?: boolean }) {
-  return (
-    <div
-      className={swing ? 'spyfall-swing' : ''}
-      style={{
-        position: 'absolute', top: -40, left: '50%', transform: swing ? undefined : 'translateX(-50%)',
-        width: 340, height: 230, pointerEvents: 'none',
-        background: `radial-gradient(ellipse 55% 100% at 50% 0%, ${tint}, transparent 70%)`,
-        ...(swing ? { marginLeft: -170 } : {}),
-      }}
-    />
-  )
+export function DeskLampGlow(_props: { tint?: string; swing?: boolean }) {
+  return null
 }
 
-// Dust motes drifting in the lamp light — same twinkling-dot technique as BotC's starfield /
-// WOE's halftone, just retinted warm amber (with a couple of red-tinted specks).
 export function DustMotes() {
-  return (
-    <div
-      className="spyfall-dust"
-      style={{
-        position: 'absolute', inset: 0, pointerEvents: 'none',
-        backgroundImage: [
-          'radial-gradient(1px 1px at 14% 10%, rgba(232,217,176,.4), transparent)',
-          'radial-gradient(1px 1px at 40% 6%, rgba(232,217,176,.3), transparent)',
-          'radial-gradient(1px 1px at 68% 9%, rgba(156,43,46,.35), transparent)',
-          'radial-gradient(1px 1px at 88% 13%, rgba(232,217,176,.25), transparent)',
-          'radial-gradient(1px 1px at 25% 40%, rgba(232,217,176,.2), transparent)',
-          'radial-gradient(1px 1px at 75% 55%, rgba(232,217,176,.25), transparent)',
-        ].join(','),
-      }}
-    />
-  )
+  return null
 }
 
 // A manila/index-card surface — replaces the rest of the app's translucent glass panels for
@@ -114,24 +88,9 @@ export function FolderTab({ label }: { label: string }) {
 }
 
 // The big rubber-stamp CTA button (Open The Case / Seal The File / Reopen The Case / etc).
-export function SpyfallCTA({ label, onClick, disabled, fontSize = 15 }: {
+// Unified design step 3: the primary action is the shared Highlighter button in every game.
+export function SpyfallCTA({ label, onClick, disabled }: {
   label: string; onClick?: () => void; disabled?: boolean; fontSize?: number
 }) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className="w-full touch-manipulation active:scale-[.97] transition-transform"
-      style={{
-        height: 52, borderRadius: 3,
-        background: disabled ? 'rgba(156,43,46,.25)' : `linear-gradient(145deg, ${SPYFALL.stampRedLight}, ${SPYFALL.stampRedDeep})`,
-        color: disabled ? 'rgba(242,230,208,.4)' : '#f2e6d0',
-        fontFamily: SPYFALL_FONT_DISPLAY, fontSize, letterSpacing: 1.5,
-        border: '1.5px dashed rgba(242,230,208,.4)',
-        boxShadow: disabled ? 'none' : `0 8px 22px ${SPYFALL.stampRed}55`,
-      }}
-    >
-      {label}
-    </button>
-  )
+  return <PrimaryButton label={label} onClick={onClick} disabled={disabled} />
 }

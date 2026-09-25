@@ -30,7 +30,23 @@ export function GameThemeProvider({
     ? { lamp: flavor.lamp, flavor, lightsDown, cardBack: flavor.cardBack, emblem: flavor.emblem }
     : { ...HOUSE_THEME, lightsDown },
   [flavor, lightsDown])
-  return <GameThemeContext.Provider value={value}>{children}</GameThemeContext.Provider>
+  const { lamp } = value
+  // The lamp as CSS variables, so screens that haven't been rebuilt yet can paint their own
+  // roots with `var(--pg-table)` etc. `display: contents` keeps this wrapper out of layout.
+  const vars = {
+    '--pg-table': lightsDown ? lamp.night : lamp.table,
+    '--pg-day-table': lamp.table,
+    '--pg-night': lamp.night,
+    '--pg-raised': lightsDown ? lamp.nightRaised : lamp.raised,
+    '--pg-deep': lamp.deep,
+    '--pg-accent': lamp.accent,
+    '--pg-hud': lightsDown ? lamp.night : lamp.hud,
+  } as React.CSSProperties
+  return (
+    <GameThemeContext.Provider value={value}>
+      <div style={{ display: 'contents', ...vars }}>{children}</div>
+    </GameThemeContext.Provider>
+  )
 }
 
 export function useGameTheme(): GameTheme {

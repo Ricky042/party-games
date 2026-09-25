@@ -1,152 +1,78 @@
-// Design system shared components
+// Shared in-room chrome. Since unified design step 3 these are thin wrappers over the unified
+// design system (src/design), so every screen picks up the new top strip, buttons and HUD
+// before its own internals are rebuilt. The cleanup step deletes these wrappers.
 import { useState } from 'react'
-import { createPortal } from 'react-dom'
+import type { ReactNode } from 'react'
 import type { Player, NightLogEntry, GameState, BotcScript } from '../types/game'
 import { ROLES } from '../data/roles'
+import { C, T, chalkA } from '../design/tokens'
+import { Icon } from '../design/icons'
+import {
+  TopStrip, PrimaryButton, SecondaryButton, DangerButton, IconButton, HUD, Sheet, SecretCard, AlignmentChip,
+} from '../design/components'
+import type { HudItem, StripClock } from '../design/components'
 
-// Signal-tier persistent top bar — game name (gold) · phase (muted) · right label.
+/** Top strip: emblem, the game's short name, phase, and a right-hand label or element. */
 export function SignalTopBar({
-  game,
   phase,
   right,
   rightGold = false,
   rightElement,
-  playerName,
+  clock,
 }: {
-  game: string
+  /** A live countdown: shown as the strip clock (Danger and announced at 10 s). */
+  clock?: StripClock
+  game?: string          // ignored: the strip shows the current game's short name
   phase?: string
   right?: string
-  rightGold?: boolean
-  rightElement?: React.ReactNode
-  playerName?: string
+  rightGold?: boolean    // "gold" meant "this is you" → Highlighter
+  rightElement?: ReactNode
+  playerName?: string    // ignored: the solo strip / your token already say who you are
+}) {
+  const isClock = !!right && /^\d+:\d\d$/.test(right)
+  const rightNode = rightElement ?? (right && (
+    <span style={{
+      ...(isClock ? { ...T.clock, fontSize: 21, lineHeight: '25px' } : T.label),
+      color: rightGold ? C.highlighter : isClock ? C.chalk : C.smoke, whiteSpace: 'nowrap',
+    }}>
+      {right}
+    </span>
+  ))
+  return <TopStrip phase={phase} clock={clock} right={clock ? undefined : rightNode} />
+}
+
+/** Back chevron with an optional title. */
+export function BackNav({ label, right, onBack }: {
+  label: string; right?: string; onBack?: () => void; arrowColor?: string; labelColor?: string
 }) {
   return (
-    <div className="flex items-center px-5 pb-3 flex-shrink-0" style={{ borderBottom: '1px solid rgba(255,255,255,.06)' }}>
-      <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, fontWeight: 700, letterSpacing: 2, color: '#c9a84c' }}>{game}</span>
-      {playerName && (
-        <span style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(232,213,176,.55)', marginLeft: 7 }}>{playerName}</span>
-      )}
-      {phase && (
-        <>
-          <span style={{ fontFamily: 'Georgia,serif', fontSize: 13, color: 'rgba(136,120,168,.5)', margin: '0 8px' }}>·</span>
-          <span style={{ fontFamily: 'Georgia,serif', fontSize: 13, color: '#8878a8', flex: 1 }}>{phase}</span>
-        </>
-      )}
-      {!phase && <span style={{ flex: 1 }} />}
-      {rightElement ?? (right && (
-        <span style={{ fontFamily: '"Cinzel",serif', fontSize: 13, fontWeight: 600, color: rightGold ? '#c9a84c' : '#8878a8' }}>{right}</span>
-      ))}
+    <div style={{ display: 'flex', alignItems: 'center', height: 52, padding: '0 16px 0 4px', flex: 'none' }}>
+      <IconButton icon="back" label="Back" onClick={onBack} />
+      <span style={{ ...T.label, color: C.chalk, flex: 1 }}>{label}</span>
+      {right && <span style={{ ...T.small, color: C.smoke }}>{right}</span>}
     </div>
   )
 }
 
-export function BackNav({
-  label,
-  right,
-  onBack,
-  arrowColor = 'rgba(201,168,76,.8)',
-  labelColor = '#c9a84c',
-}: {
-  label: string
-  right?: string
-  onBack?: () => void
-  arrowColor?: string
-  labelColor?: string
+/** The viewer's own primary action (Highlighter). */
+export function GoldCTA({ label, onClick, disabled = false, fullWidth = true }: {
+  label: string; onClick?: () => void; disabled?: boolean; fullWidth?: boolean
 }) {
   return (
-    <div className="flex items-center relative z-10 flex-shrink-0" style={{ height: 40, padding: '6px 18px' }}>
-      <button
-        onClick={onBack}
-        className="touch-manipulation"
-        style={{ color: arrowColor, fontFamily: 'Georgia, serif', fontSize: 20, lineHeight: 1, minWidth: 28 }}
-      >
-        ←
-      </button>
-      <span
-        className="flex-1 text-center"
-        style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 12, color: labelColor, letterSpacing: 1 }}
-      >
-        {label}
-      </span>
-      {right && (
-        <span style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8' }}>{right}</span>
-      )}
+    <div style={{ width: fullWidth ? '100%' : undefined }}>
+      <PrimaryButton label={label} onClick={onClick} disabled={disabled} />
     </div>
   )
 }
 
-export function GoldCTA({
-  label,
-  onClick,
-  disabled = false,
-  fullWidth = true,
-}: {
-  label: string
-  onClick?: () => void
-  disabled?: boolean
-  fullWidth?: boolean
+/** Outline secondary action. A red `color` means a danger action (Close room / Leave room). */
+export function GhostCTA({ label, onClick, disabled = false, color }: {
+  label: string; onClick?: () => void; disabled?: boolean; fullWidth?: boolean; color?: string; borderColor?: string
 }) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className={`${fullWidth ? 'w-full' : ''} active:scale-[.97] transition-transform touch-manipulation select-none flex items-center justify-center`}
-      style={{
-        height: 52,
-        borderRadius: 14,
-        background: disabled ? 'rgba(201,168,76,.3)' : 'linear-gradient(145deg, #e2c97e, #c9a84c)',
-        fontFamily: '"Cinzel", Georgia, serif',
-        fontWeight: 700,
-        fontSize: 15,
-        letterSpacing: 1,
-        color: '#16101f',
-        boxShadow: disabled ? 'none' : '0 8px 22px rgba(201,168,76,.28)',
-        opacity: disabled ? 0.55 : 1,
-        border: 'none',
-        cursor: disabled ? 'not-allowed' : 'pointer',
-      }}
-    >
-      {label}
-    </button>
-  )
-}
-
-export function GhostCTA({
-  label,
-  onClick,
-  disabled = false,
-  fullWidth = true,
-  color = '#c9a84c',
-  borderColor = 'rgba(201,168,76,.38)',
-}: {
-  label: string
-  onClick?: () => void
-  disabled?: boolean
-  fullWidth?: boolean
-  color?: string
-  borderColor?: string
-}) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className={`${fullWidth ? 'w-full' : ''} active:scale-[.97] transition-transform touch-manipulation select-none flex items-center justify-center`}
-      style={{
-        height: 52,
-        borderRadius: 12,
-        border: `1.5px solid ${borderColor}`,
-        background: 'transparent',
-        fontFamily: '"Cinzel", Georgia, serif',
-        fontWeight: 600,
-        fontSize: 14,
-        color,
-        opacity: disabled ? 0.4 : 1,
-        cursor: disabled ? 'not-allowed' : 'pointer',
-      }}
-    >
-      {label}
-    </button>
-  )
+  const danger = !!color && /ef4444|f87171|dc2626|red/i.test(color)
+  return danger
+    ? <DangerButton label={label} onClick={onClick} disabled={disabled} />
+    : <SecondaryButton label={label} onClick={onClick} disabled={disabled} />
 }
 
 export const PLAYER_COLORS = [
@@ -155,49 +81,27 @@ export const PLAYER_COLORS = [
   '#06b6d4', '#f43f5e', '#8b5cf6', '#10b981', '#eab308',
 ]
 
-export function PlayerDisk({
-  color,
-  initial,
-  size = 44,
-}: {
-  color: string
-  initial: string
-  size?: number
-}) {
+export function PlayerDisk({ color, initial, size = 44 }: { color: string; initial: string; size?: number }) {
   return (
     <div
       className="rounded-full flex items-center justify-center flex-shrink-0"
-      style={{
-        width: size,
-        height: size,
-        background: color,
-        border: '2px solid rgba(255,255,255,.2)',
-        boxShadow: `0 0 ${Math.round(size * 0.27)}px ${color}88`,
-      }}
+      style={{ width: size, height: size, background: color, border: `1.5px solid ${chalkA(0.38)}` }}
     >
-      <span
-        style={{
-          fontFamily: '"Cinzel", Georgia, serif',
-          fontWeight: 700,
-          fontSize: Math.round(size * 0.3),
-          color: 'white',
-          lineHeight: 1,
-        }}
-      >
+      <span style={{ ...T.label, fontWeight: 650, fontSize: Math.round(size * 0.34), color: C.chalk, lineHeight: 1 }}>
         {initial.toUpperCase()}
       </span>
     </div>
   )
 }
 
-// Common screen backgrounds
-export const BG_BOTC  = 'radial-gradient(ellipse 120% 60% at 50% -8%, #1d1138 0%, #0a0614 58%)'
-export const BG_SKULL = 'radial-gradient(ellipse 120% 60% at 50% -8%, #1e1a0a 0%, #0c0814 58%)'
-export const BG_FA    = 'radial-gradient(ellipse 120% 60% at 50% -8%, #0a1830 0%, #060810 58%)'
-export const BG_NIGHT = 'radial-gradient(ellipse 120% 80% at 50% -10%, #0e1028 0%, #060810 55%)'
-export const BG_EVIL  = '#060108'
+// Screen backgrounds: the current game's table (see GameThemeProvider's CSS variables).
+export const BG_BOTC  = 'var(--pg-table)'
+export const BG_SKULL = 'var(--pg-table)'
+export const BG_FA    = 'var(--pg-table)'
+export const BG_NIGHT = 'var(--pg-night)'
+export const BG_EVIL  = 'var(--pg-table)'
 
-// ── HudBar + Bottom Sheets ────────────────────────────────────────────────────
+// ── HUD + sheets ─────────────────────────────────────────────────────────────
 
 interface HudBarProps {
   myPlayer: Player
@@ -208,157 +112,55 @@ interface HudBarProps {
   onCloseRoom: () => void
 }
 
-type SheetId = 'myRole' | 'allRoles' | 'gameLog' | 'more' | null
-
-const SHEET_CONTAINER_STYLE: React.CSSProperties = {
-  position: 'absolute', bottom: 0, left: 0, right: 0,
-  borderRadius: '22px 22px 0 0',
-  background: '#110e1c',
-  border: '1px solid rgba(255,255,255,.08)',
-  maxHeight: '85dvh',
-  display: 'flex', flexDirection: 'column',
-  paddingBottom: 'env(safe-area-inset-bottom)',
+function SectionLabel({ children }: { children: ReactNode }) {
+  return <h3 style={{ ...T.label, color: C.smoke, margin: '18px 0 8px' }}>{children}</h3>
 }
 
-function SheetDragHandle() {
-  return (
-    <div style={{ flexShrink: 0, padding: '10px 0 0', display: 'flex', justifyContent: 'center' }}>
-      <div style={{ width: 36, height: 4, background: 'rgba(255,255,255,.18)', borderRadius: 2 }} />
-    </div>
-  )
-}
+// ── My card ──────────────────────────────────────────────────────────────────
 
-
-function SheetBackdrop({
-  onClose,
-  title,
-  subtitle,
-  children,
-}: {
-  onClose: () => void
-  title: string
-  subtitle?: string
-  children: React.ReactNode
-}) {
-  return createPortal(
-    <div
-      className="fixed inset-0 bg-black/60"
-      style={{ zIndex: 9999 }}
-      onClick={onClose}
-    >
-      <div style={SHEET_CONTAINER_STYLE} onClick={e => e.stopPropagation()}>
-        <SheetDragHandle />
-        <div style={{ display: 'flex', alignItems: 'center', padding: '12px 20px 0', flexShrink: 0 }}>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 14, letterSpacing: 2, color: '#c9a84c' }}>{title}</div>
-            {subtitle && (
-              <div style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#7a6d9a', marginTop: 2 }}>{subtitle}</div>
-            )}
-          </div>
-          <button onClick={onClose} style={{
-            width: 32, height: 32, borderRadius: '50%',
-            background: 'rgba(255,255,255,.06)', border: '1px solid rgba(255,255,255,.1)',
-            color: '#7a6d9a', fontSize: 14, cursor: 'pointer', display: 'flex',
-            alignItems: 'center', justifyContent: 'center',
-          }}>✕</button>
-        </div>
-        {children}
-      </div>
-    </div>,
-    document.body
-  )
-}
-
-// ── MyRoleSheet ───────────────────────────────────────────────────────────────
-
-function MyRoleSheet({ myPlayer, nightLog, gameState, onClose }: { myPlayer: Player; nightLog: NightLogEntry[]; gameState: GameState; onClose: () => void }) {
+function MyCardSheet({ myPlayer, nightLog, gameState, onClose }: { myPlayer: Player; nightLog: NightLogEntry[]; gameState: GameState; onClose: () => void }) {
+  const [showHistory, setShowHistory] = useState(false)
   const roleDef = ROLES[myPlayer.displayRole]
-  const roleEmoji = roleDef.type === 'demon' ? '👹' : roleDef.type === 'minion' ? '😈' : roleDef.type === 'outsider' ? '🙈' : '✨'
-  // Goon's alignment flips at runtime; use gameState.goonIsEvil for the card colour
+  // Goon's alignment flips at runtime
   const isEvil = myPlayer.role === 'goon' ? (gameState.goonIsEvil ?? false) : roleDef.alignment === 'evil'
   const typeLabel = roleDef.type.charAt(0).toUpperCase() + roleDef.type.slice(1)
-  const teamLabel = isEvil ? 'EVIL TEAM' : 'GOOD TEAM'
-  const teamColor = isEvil ? '#ef4444' : '#60a5fa'
-  const teamBg    = isEvil ? 'rgba(139,26,26,.3)' : 'rgba(26,82,150,.28)'
-  const teamBorder = isEvil ? 'rgba(239,68,68,.45)' : 'rgba(59,130,246,.45)'
-  const cardBg    = isEvil ? 'linear-gradient(175deg,#1e0c14,#100609)' : 'linear-gradient(175deg,#080d20,#050810)'
-  const cardBorder = isEvil ? 'rgba(239,68,68,.42)' : 'rgba(59,130,246,.45)'
 
   return (
-    <SheetBackdrop onClose={onClose} title="MY ROLE">
-      <div style={{ overflowY: 'auto', flex: 1, padding: '14px 20px 0' }}>
-        {/* Compact role card */}
-        <div style={{
-          padding: '16px 18px', borderRadius: 16,
-          background: cardBg, border: `1px solid ${cardBorder}`,
-          boxShadow: '0 8px 30px rgba(0,0,0,.4)',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <div style={{
-              width: 56, height: 56, borderRadius: '50%', flexShrink: 0,
-              background: isEvil ? 'radial-gradient(#2a0a0a,#140404)' : 'radial-gradient(#04091e,#020508)',
-              border: `2px solid ${isEvil ? 'rgba(239,68,68,.5)' : 'rgba(59,130,246,.5)'}`,
-              boxShadow: isEvil ? '0 0 16px rgba(139,26,26,.4)' : '0 0 16px rgba(59,130,246,.3)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26,
-            }}>
-              {roleEmoji}
-            </div>
-            <div style={{ flex: 1 }}>
-              <div style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 21, color: '#f0dca0' }}>
-                {roleDef.name}
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
-                <div style={{
-                  padding: '3px 10px', borderRadius: 12, background: teamBg, border: `1px solid ${teamBorder}`,
-                  fontFamily: '"Cinzel",serif', fontSize: 11, letterSpacing: 1, color: teamColor,
-                }}>
-                  {teamLabel}
-                </div>
-                <div style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#7a6d9a' }}>{typeLabel}</div>
-              </div>
-            </div>
-          </div>
-          <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid rgba(255,255,255,.06)' }}>
-            <p style={{ fontFamily: '"Spectral",Georgia,serif', fontStyle: 'italic', fontSize: 14, color: 'rgba(186,176,210,.9)', lineHeight: 1.65 }}>
-              {roleDef.ability}
-            </p>
-          </div>
-        </div>
-
-        {!myPlayer.alive && (
-          <div style={{ marginTop: 10, background: 'rgba(255,255,255,.03)', border: '1px solid rgba(255,255,255,.07)', borderRadius: 12, padding: '10px 14px', textAlign: 'center' }}>
-            <p style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#8878a8' }}>
-              ✝ You are dead{!myPlayer.ghostVoteUsed ? ' — ghost vote available 👻' : ' — ghost vote used'}
-            </p>
-          </div>
-        )}
-
-        {nightLog.length > 0 && (
-          <div style={{ marginTop: 14 }}>
-            <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#7a6d9a', textTransform: 'uppercase', marginBottom: 10 }}>
-              Your Night History
-            </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {nightLog.map((entry, i) => {
-                const isCurrent = i === nightLog.length - 1
-                return (
-                  <div key={i} style={{
-                    padding: '10px 14px', borderRadius: 12,
-                    background: isCurrent ? 'rgba(201,168,76,.06)' : 'rgba(255,255,255,.03)',
-                    border: isCurrent ? '1px solid rgba(201,168,76,.18)' : '1px solid rgba(255,255,255,.07)',
-                  }}>
-                    <p style={{ fontFamily: 'Georgia,serif', fontSize: 11, letterSpacing: 2, color: '#7a6d9a', marginBottom: 4 }}>
-                      NIGHT {entry.night}{isCurrent ? ' · CURRENT' : ''}
-                    </p>
-                    <p style={{ fontFamily: '"Cinzel",serif', fontSize: 15, color: '#e2c97e' }}>{entry.summary}</p>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        )}
+    <Sheet title="My card" onClose={onClose}>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 12 }}>
+        <SecretCard
+          kind="Your role" value={roleDef.name} width={220} hint
+          detail={<><span style={{ fontWeight: 560 }}>{typeLabel}.</span> {roleDef.ability}</>}
+          chip={<AlignmentChip alignment={isEvil ? 'evil' : 'good'} />}
+        />
       </div>
-    </SheetBackdrop>
+
+      {!myPlayer.alive && (
+        <p style={{ ...T.body, color: C.chalk, margin: '18px 0 0', textAlign: 'center' }}>
+          {myPlayer.ghostVoteUsed ? 'You’re dead and you’ve used your ghost vote.' : 'You’re dead. You still have one ghost vote.'}
+        </p>
+      )}
+
+      {nightLog.length > 0 && (
+        <div style={{ marginTop: 18 }}>
+          <SecondaryButton
+            compact icon={showHistory ? 'close' : 'eye'}
+            label={showHistory ? 'Hide my night history' : 'Show my night history'}
+            onClick={() => setShowHistory(v => !v)}
+          />
+          {showHistory && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
+              {nightLog.map((entry, i) => (
+                <div key={i} style={{ padding: '10px 14px', borderRadius: 10, background: chalkA(0.05) }}>
+                  <div style={{ ...T.small, color: C.smoke }}>Night {entry.night}{i === nightLog.length - 1 ? ', latest' : ''}</div>
+                  <div style={{ ...T.body, color: C.chalk }}>{entry.summary}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </Sheet>
   )
 }
 
@@ -442,9 +244,13 @@ const PREY_GROUPS = [
   { label: 'Demon',      color: '#dc2626',            ids: ['nightmare'], tint: 'rgba(220,38,38,.08)', border: '4px solid #dc2626' },
 ]
 
+// ── All roles ────────────────────────────────────────────────────────────────
+
+const EVIL_GROUPS = new Set(['Minions', 'Demon', 'Demons'])
+
 function AllRolesSheet({ onClose, script }: { onClose: () => void; script: BotcScript }) {
   const [, forceUpdate] = useState(0)
-  const groups      = script === 'prey' ? PREY_GROUPS      : script === 'badMoonRising' ? BMR_GROUPS      : TB_GROUPS
+  const groups         = script === 'prey' ? PREY_GROUPS          : script === 'badMoonRising' ? BMR_GROUPS          : TB_GROUPS
   const shortAbilities = script === 'prey' ? PREY_SHORT_ABILITIES : script === 'badMoonRising' ? BMR_SHORT_ABILITIES : TB_SHORT_ABILITIES
 
   function isElim(id: string) {
@@ -463,289 +269,231 @@ function AllRolesSheet({ onClose, script }: { onClose: () => void; script: BotcS
   }
 
   return (
-    <SheetBackdrop onClose={onClose} title="ALL ROLES" subtitle="All possible roles · tap to eliminate">
-      <div style={{ display: 'flex', alignItems: 'center', padding: '8px 20px 4px', flexShrink: 0 }}>
-        <p style={{ fontFamily: 'Georgia,serif', fontStyle: 'italic', fontSize: 9, color: 'rgba(122,109,154,.5)', flex: 1 }}>
-          Tap any role to grey it out — personal elimination tool, not shared
+    <Sheet title="All roles" onClose={onClose}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 4 }}>
+        <p style={{ ...T.small, color: C.smoke, flex: 1, margin: 0 }}>
+          Tap a role to cross it off. Only you see this.
         </p>
-        <button
-          onClick={clearAll}
-          style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(136,120,168,.6)', background: 'none', border: 'none', cursor: 'pointer', flexShrink: 0 }}
-        >
-          Clear All
+        <button type="button" className="pg-focus" onClick={clearAll}
+          style={{ ...T.label, color: C.chalk, textDecoration: 'underline', textUnderlineOffset: 3, background: 'transparent', minHeight: 44, flex: 'none' }}>
+          Clear all
         </button>
       </div>
-      <div style={{ overflowY: 'auto', flex: 1, padding: '0 20px 16px' }}>
-        {groups.map(group => (
-          <div key={group.label} style={{ marginBottom: 12 }}>
-            <p style={{ fontFamily: 'Georgia,serif', fontSize: 11, letterSpacing: 3, color: group.color, textTransform: 'uppercase', marginBottom: 6 }}>
-              {group.label} · {group.ids.length}
-            </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      {groups.map(group => {
+        const evil = EVIL_GROUPS.has(group.label)
+        return (
+          <div key={group.label}>
+            <SectionLabel>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: evil ? C.evil : C.good }}>
+                <Icon name={evil ? 'evil' : 'good'} size={16} />
+                <span style={{ color: C.smoke }}>{group.label} ({group.ids.length})</span>
+              </span>
+            </SectionLabel>
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
               {group.ids.map(id => {
                 const elim = isElim(id)
                 const roleDef = ROLES[id as keyof typeof ROLES]
                 if (!roleDef) return null
                 const shortAbility = shortAbilities[id] ?? roleDef.ability
-                const isDemon = id === 'imp' || id === 'nightmare'
                 return (
                   <button
                     key={id}
+                    type="button"
+                    className="pg-focus"
                     onClick={() => toggleElim(id)}
-                    style={elim ? {
-                      display: 'flex', alignItems: 'flex-start', minHeight: 36,
-                      padding: '8px 10px', borderRadius: 9,
-                      background: 'rgba(255,255,255,.02)', opacity: 0.35,
-                      border: '1px solid rgba(255,255,255,.04)',
-                      textAlign: 'left', cursor: 'pointer', width: '100%',
-                    } : {
-                      display: 'flex', alignItems: 'flex-start', minHeight: isDemon ? 38 : 36,
-                      padding: isDemon ? '8px 12px 8px 10px' : '6px 12px 6px 10px', borderRadius: 9,
-                      background: group.tint,
-                      borderLeft: group.border,
-                      border: 'none',
-                      textAlign: 'left', cursor: 'pointer', width: '100%',
+                    aria-pressed={elim}
+                    style={{
+                      display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, width: '100%', minHeight: 44,
+                      padding: '8px 0', background: 'transparent', textAlign: 'left', borderBottom: `1px solid ${chalkA(0.08)}`,
+                      opacity: elim ? 0.4 : 1,
                     }}
                   >
-                    {isDemon && !elim && (
-                      <span style={{ fontSize: 12, marginRight: 8, flexShrink: 0, marginTop: 1 }}>💀</span>
-                    )}
-                    <span style={{
-                      fontFamily: '"Cinzel",Georgia,serif', fontSize: 13,
-                      color: elim ? '#7a6d9a' : '#ddd0bc',
-                      textDecoration: elim ? 'line-through' : 'none',
-                      flexShrink: 0, marginRight: 8, marginTop: 1,
-                    }}>
-                      {roleDef.name}
-                    </span>
-                    {elim ? (
-                      <span style={{ fontSize: 9, color: '#7a6d9a', flexShrink: 0, marginTop: 1 }}>✕</span>
-                    ) : (
-                      <span style={{
-                        fontFamily: '"Spectral",Georgia,serif', fontStyle: 'italic', fontSize: 12,
-                        color: 'rgba(186,176,210,.8)', lineHeight: 1.4, marginTop: 1,
-                        textAlign: 'right', flex: 1,
-                      }}>
-                        {shortAbility}
-                      </span>
-                    )}
+                    <span style={{ ...T.label, color: C.chalk, textDecoration: elim ? 'line-through' : 'none' }}>{roleDef.name}</span>
+                    {!elim && <span style={{ ...T.small, color: C.smoke }}>{shortAbility}</span>}
                   </button>
                 )
               })}
             </div>
           </div>
-        ))}
-      </div>
-    </SheetBackdrop>
+        )
+      })}
+    </Sheet>
   )
 }
 
-// ── GameLogSheet ──────────────────────────────────────────────────────────────
+// ── Rules ────────────────────────────────────────────────────────────────────
 
-function GameLogSheet({ gameState, onClose }: { gameState: GameState; onClose: () => void }) {
+function RulesSheet({ onClose, script }: { onClose: () => void; script: BotcScript }) {
+  return (
+    <Sheet title="Rules" onClose={onClose}>
+      <div style={{ ...T.body, color: C.chalk, display: 'flex', flexDirection: 'column', gap: 12, paddingTop: 8 }}>
+        <p style={{ margin: 0 }}>
+          The town is good. Hidden among you are evil players: a Demon who kills at night, and Minions who help it.
+          Good wins if the Demon dies. Evil wins if only two players are left alive.
+        </p>
+        <p style={{ margin: 0 }}>
+          At night, players whose role wakes are asked to choose. The app works out what happens and tells each
+          player what they learn.
+        </p>
+        <p style={{ margin: 0 }}>
+          By day, talk. Anyone alive can nominate a player once a day, and each player can be nominated once a day.
+          Everyone votes. The player with the most votes, if that’s at least half the living players, is executed at
+          the end of the day.
+        </p>
+        <p style={{ margin: 0 }}>
+          Dead players keep talking and have one ghost vote for the rest of the game.
+        </p>
+        {script === 'prey' && (
+          <p style={{ margin: 0 }}>
+            Prey adds neuromods: earn them and spend them to install a stronger tier of your ability.
+          </p>
+        )}
+        <p style={{ ...T.small, color: C.smoke, margin: 0 }}>All roles lists what every role in this script does.</p>
+      </div>
+    </Sheet>
+  )
+}
+
+// ── Settings (leave / close room, game log) ──────────────────────────────────
+
+function GameLog({ gameState }: { gameState: GameState }) {
   const players = gameState.players
   const completedNoms = Object.values(gameState.nominations).filter(n => n.complete)
   const killedLastNight = gameState.killedLastNightIds ?? []
   const allDeadIds = Object.values(players).filter(p => !p.alive).map(p => p.id)
+  const row = { ...T.body, color: C.chalk, margin: '0 0 6px' }
 
+  if (completedNoms.length === 0 && killedLastNight.length === 0 && allDeadIds.length === 0) {
+    return <p style={{ ...T.small, color: C.smoke, margin: 0 }}>Nothing has happened yet.</p>
+  }
   return (
-    <SheetBackdrop onClose={onClose} title="GAME LOG">
-      <div style={{ overflowY: 'auto', flex: 1, padding: '14px 20px 0' }}>
-
-        {/* Night kills this phase */}
-        {killedLastNight.length > 0 && (
-          <>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-              <div style={{ fontFamily: 'Georgia,serif', fontSize: 11, letterSpacing: 3, color: '#7a6d9a', textTransform: 'uppercase' }}>Last Night</div>
-              <div style={{ flex: 1, height: 1, background: 'rgba(122,109,154,.1)' }} />
-            </div>
-            <div style={{ paddingLeft: 12, borderLeft: '2px solid rgba(239,68,68,.2)', marginBottom: 14 }}>
-              {killedLastNight.map(id => (
-                <div key={id} style={{ fontFamily: 'Georgia,serif', fontSize: 14, color: 'rgba(221,208,188,.8)', marginBottom: 4 }}>
-                  💀 <strong style={{ color: '#ddd0bc' }}>{players[id]?.name ?? id}</strong> found dead at dawn
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-
-        {/* Today's nominations */}
-        {completedNoms.length > 0 && (
-          <>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-              <div style={{ padding: '2px 8px', borderRadius: 6, background: 'rgba(201,168,76,.12)', border: '1px solid rgba(201,168,76,.3)', fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 2, color: '#c9a84c', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
-                Day {gameState.dayNumber} · Now
-              </div>
-              <div style={{ flex: 1, height: 1, background: 'rgba(201,168,76,.15)' }} />
-            </div>
-            <div style={{ paddingLeft: 12, borderLeft: '2px solid rgba(201,168,76,.25)', marginBottom: 14 }}>
-              {[...completedNoms].reverse().map(n => (
-                <div key={n.id} style={{ marginBottom: 6 }}>
-                  <div style={{ fontFamily: 'Georgia,serif', fontSize: 14, color: 'rgba(221,208,188,.8)' }}>
-                    <strong style={{ color: '#ddd0bc' }}>{players[n.nominatorId]?.name}</strong> nominated <strong style={{ color: '#ddd0bc' }}>{players[n.nominatedId]?.name}</strong>
-                  </div>
-                  <div style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#7a6d9a', marginTop: 2 }}>
-                    {n.votes.length} votes
-                  </div>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-
-        {/* Dead players */}
-        {allDeadIds.length > 0 && (
-          <>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-              <div style={{ fontFamily: 'Georgia,serif', fontSize: 11, letterSpacing: 3, color: '#7a6d9a', textTransform: 'uppercase' }}>Dead</div>
-              <div style={{ flex: 1, height: 1, background: 'rgba(122,109,154,.1)' }} />
-            </div>
-            <div style={{ paddingLeft: 12, borderLeft: '2px solid rgba(100,100,120,.2)', marginBottom: 14 }}>
-              {allDeadIds.map(id => (
-                <div key={id} style={{ fontFamily: 'Georgia,serif', fontSize: 14, color: '#8878a8', marginBottom: 4 }}>
-                  ✝ {players[id]?.name}
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-
-        {completedNoms.length === 0 && killedLastNight.length === 0 && allDeadIds.length === 0 && (
-          <p style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: 'rgba(136,120,168,.5)', textAlign: 'center', marginTop: 16 }}>
-            No events yet.
-          </p>
-        )}
-      </div>
-    </SheetBackdrop>
+    <div>
+      {killedLastNight.length > 0 && (
+        <>
+          <SectionLabel>Last night</SectionLabel>
+          {killedLastNight.map(id => <p key={id} style={row}>{players[id]?.name ?? id} died in the night.</p>)}
+        </>
+      )}
+      {completedNoms.length > 0 && (
+        <>
+          <SectionLabel>Day {gameState.dayNumber}</SectionLabel>
+          {[...completedNoms].reverse().map(n => (
+            <p key={n.id} style={row}>
+              {players[n.nominatorId]?.name} nominated {players[n.nominatedId]?.name}.{' '}
+              <span style={{ color: C.smoke }}>{n.votes.length} {n.votes.length === 1 ? 'vote' : 'votes'}</span>
+            </p>
+          ))}
+        </>
+      )}
+      {allDeadIds.length > 0 && (
+        <>
+          <SectionLabel>Dead</SectionLabel>
+          <p style={row}>{allDeadIds.map(id => players[id]?.name).join(', ')}</p>
+        </>
+      )}
+    </div>
   )
 }
 
-// ── MoreSheet ─────────────────────────────────────────────────────────────────
+function SettingsSheet({ gameState, amHost, onLeave, onCloseRoom, onClose }: {
+  gameState: GameState; amHost: boolean; onLeave: () => void; onCloseRoom: () => void; onClose: () => void
+}) {
+  const [showLog, setShowLog] = useState(false)
+  return (
+    <RoomSettingsSheet amHost={amHost} onLeave={onLeave} onCloseRoom={onCloseRoom} onClose={onClose}>
+      <SecondaryButton compact icon={showLog ? 'close' : 'book'} label={showLog ? 'Hide game log' : 'Game log'} onClick={() => setShowLog(v => !v)} />
+      {showLog && <GameLog gameState={gameState} />}
+      <div style={{ height: 1, background: chalkA(0.1), margin: '6px 0' }} />
+    </RoomSettingsSheet>
+  )
+}
 
-function MoreSheet({ amHost, onLeave, onCloseRoom, onClose }: { amHost: boolean; onLeave: () => void; onCloseRoom: () => void; onClose: () => void }) {
-  const [confirm, setConfirm] = useState<'leave' | 'close' | null>(null)
+/**
+ * Settings sheet for any game: optional game-specific rows, then Leave room (guests) or
+ * Close room (host), each behind a confirm step.
+ */
+export function RoomSettingsSheet({ amHost, onLeave, onCloseRoom, onClose, children }: {
+  amHost: boolean; onLeave: () => void; onCloseRoom?: () => void; onClose: () => void; children?: ReactNode
+}) {
+  const [confirm, setConfirm] = useState(false)
+  const hostCloses = amHost && !!onCloseRoom
 
   function doAction() {
-    setConfirm(null)
+    setConfirm(false)
     onClose()
-    if (confirm === 'leave') onLeave()
-    else if (confirm === 'close') onCloseRoom()
+    if (hostCloses) onCloseRoom!()
+    else onLeave()
   }
 
   return (
-    <SheetBackdrop onClose={onClose} title="MORE">
-      <div style={{ overflowY: 'auto', flex: 1, padding: '12px 18px 20px' }}>
+    <Sheet title="Settings" onClose={onClose}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingTop: 8 }}>
+        {children}
         {confirm ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 8 }}>
-            <p style={{ fontFamily: '"Cinzel",Georgia,serif', fontSize: 14, color: '#e8d5b0', textAlign: 'center' }}>
-              {confirm === 'leave' ? 'Leave game?' : 'Close room for everyone?'}
+          <>
+            <p style={{ ...T.lead, color: C.chalk, margin: 0 }}>{hostCloses ? 'Close the room for everyone?' : 'Leave the room?'}</p>
+            <p style={{ ...T.small, color: C.smoke, margin: 0 }}>
+              {hostCloses ? 'Everyone goes back to the games list.' : 'You can come back with the room code.'}
             </p>
-            <p style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: '#8878a8', textAlign: 'center' }}>
-              {confirm === 'leave' ? 'You can rejoin with the room code.' : 'All players will be returned to the main menu.'}
-            </p>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button
-                onClick={() => setConfirm(null)}
-                style={{ flex: 1, padding: '12px 0', borderRadius: 12, border: '1px solid rgba(201,168,76,.4)', color: '#e2c97e', fontFamily: '"Cinzel",Georgia,serif', fontSize: 13, background: 'none', cursor: 'pointer' }}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={doAction}
-                style={{ flex: 1, padding: '12px 0', borderRadius: 12, background: 'rgba(139,26,26,.4)', border: '1px solid rgba(239,68,68,.4)', color: '#f87171', fontFamily: '"Cinzel",Georgia,serif', fontSize: 13, cursor: 'pointer' }}
-              >
-                {confirm === 'leave' ? 'Leave' : 'Close Room'}
-              </button>
-            </div>
-          </div>
+            <DangerButton label={hostCloses ? 'Close room' : 'Leave room'} onClick={doAction} />
+            <SecondaryButton label="Cancel" onClick={() => setConfirm(false)} />
+          </>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
-            {!amHost && (
-              <button
-                onClick={() => setConfirm('leave')}
-                style={{ padding: '14px 16px', borderRadius: 12, border: '1px solid rgba(201,168,76,.25)', color: 'rgba(201,168,76,.7)', fontFamily: '"Cinzel",Georgia,serif', fontSize: 13, background: 'transparent', textAlign: 'left', cursor: 'pointer' }}
-              >
-                Leave Game
-              </button>
-            )}
-            {amHost && (
-              <button
-                onClick={() => setConfirm('close')}
-                style={{ padding: '14px 16px', borderRadius: 12, border: '1px solid rgba(239,68,68,.3)', color: '#f87171', fontFamily: '"Cinzel",Georgia,serif', fontSize: 13, background: 'transparent', textAlign: 'left', cursor: 'pointer' }}
-              >
-                Close Room
-              </button>
-            )}
-            <div style={{ marginTop: 8 }}>
-              <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 6 }}>Settings</p>
-              <p style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: 'rgba(136,120,168,.5)' }}>Coming soon</p>
-            </div>
-          </div>
+          <DangerButton icon={hostCloses ? 'close' : 'leave'} label={hostCloses ? 'Close room' : 'Leave room'} onClick={() => setConfirm(true)} />
         )}
       </div>
-    </SheetBackdrop>
+    </Sheet>
   )
 }
 
-// ── HudBar ────────────────────────────────────────────────────────────────────
+/** Centred confirm dialog before leaving or closing a room (used by screens without a HUD). */
+export function ConfirmRoomExit({ kind, onCancel, onConfirm }: {
+  kind: 'leave' | 'close'; onCancel: () => void; onConfirm: () => void
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center px-6" style={{ background: 'rgba(10,8,6,.55)' }} onClick={onCancel}>
+      <div
+        role="dialog" aria-modal="true"
+        className="w-full max-w-xs flex flex-col gap-3"
+        style={{ background: 'var(--pg-raised)', borderRadius: 14, padding: 20 }}
+        onClick={e => e.stopPropagation()}
+      >
+        <p style={{ ...T.lead, color: C.chalk, margin: 0 }}>{kind === 'leave' ? 'Leave the room?' : 'Close the room for everyone?'}</p>
+        <p style={{ ...T.small, color: C.smoke, margin: 0 }}>
+          {kind === 'leave' ? 'You can come back with the room code.' : 'Everyone goes back to the games list.'}
+        </p>
+        <div className="flex gap-2" style={{ marginTop: 4 }}>
+          <SecondaryButton compact label="Cancel" onClick={onCancel} />
+          <DangerButton compact label={kind === 'leave' ? 'Leave room' : 'Close room'} onClick={onConfirm} />
+        </div>
+      </div>
+    </div>
+  )
+}
 
+// ── HUD ──────────────────────────────────────────────────────────────────────
+
+/**
+ * In-game bottom bar (My card, All roles, Rules, Settings), fixed to the bottom of the screen.
+ * Screens reserve `calc(56px + env(safe-area-inset-bottom))` above it.
+ */
 export function HudBar({ myPlayer, nightLog, gameState, amHost, onLeave, onCloseRoom }: HudBarProps) {
-  const [open, setOpen] = useState<SheetId>(null)
-
-  const buttons: { id: SheetId; icon: string; label: string }[] = [
-    { id: 'myRole',   icon: '⚑', label: 'My Role' },
-    { id: 'allRoles', icon: '☰', label: 'All Roles' },
-    { id: 'gameLog',  icon: '≡', label: 'Game Log' },
-    { id: 'more',     icon: '⋯', label: 'More' },
-  ]
+  const [open, setOpen] = useState<HudItem | null>(null)
+  const close = () => setOpen(null)
 
   return (
     <>
-      <div style={{
-        position: 'fixed',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        zIndex: 40,
-        borderTop: '1px solid rgba(255,255,255,.08)',
-        background: 'rgba(8,7,15,.96)',
-        backdropFilter: 'blur(12px)',
-        display: 'flex',
-        paddingBottom: 'env(safe-area-inset-bottom)',
-      }}>
-        {buttons.map((btn, idx) => (
-          <button
-            key={btn.id}
-            onClick={() => setOpen(open === btn.id ? null : btn.id)}
-            style={{
-              flex: 1, height: 52, flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-              gap: 2, display: 'flex', background: 'none', border: 'none', cursor: 'pointer',
-              borderLeft: idx > 0 ? '1px solid rgba(255,255,255,.06)' : undefined,
-            }}
-          >
-            <span style={{
-              fontSize: btn.id === 'more' ? 20 : 18,
-              color: open === btn.id ? '#c9a84c' : 'rgba(255,255,255,.75)',
-              fontFamily: btn.id === 'more' ? '"Cinzel",serif' : undefined,
-              lineHeight: btn.id === 'more' ? 1 : undefined,
-              marginTop: btn.id === 'more' ? 3 : undefined,
-            }}>{btn.icon}</span>
-            <span style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 1, color: open === btn.id ? 'rgba(201,168,76,.8)' : 'rgba(255,255,255,.5)', textTransform: 'uppercase' }}>{btn.label}</span>
-          </button>
-        ))}
+      <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 40 }}>
+        <div style={{ maxWidth: 480, margin: '0 auto' }}>
+          <HUD active={open} onSelect={item => setOpen(open === item ? null : item)} />
+        </div>
       </div>
 
-      {open === 'myRole' && (
-        <MyRoleSheet myPlayer={myPlayer} nightLog={nightLog} gameState={gameState} onClose={() => setOpen(null)} />
-      )}
-      {open === 'allRoles' && (
-        <AllRolesSheet onClose={() => setOpen(null)} script={gameState.script} />
-      )}
-      {open === 'gameLog' && (
-        <GameLogSheet gameState={gameState} onClose={() => setOpen(null)} />
-      )}
-      {open === 'more' && (
-        <MoreSheet amHost={amHost} onLeave={onLeave} onCloseRoom={onCloseRoom} onClose={() => setOpen(null)} />
+      {open === 'myCard' && <MyCardSheet myPlayer={myPlayer} nightLog={nightLog} gameState={gameState} onClose={close} />}
+      {open === 'allRoles' && <AllRolesSheet onClose={close} script={gameState.script} />}
+      {open === 'rules' && <RulesSheet onClose={close} script={gameState.script} />}
+      {open === 'settings' && (
+        <SettingsSheet gameState={gameState} amHost={amHost} onLeave={onLeave} onCloseRoom={onCloseRoom} onClose={close} />
       )}
     </>
   )

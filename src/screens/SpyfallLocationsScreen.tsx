@@ -1,3 +1,4 @@
+import { DangerButton, WaitingTray } from '../design/components'
 import { useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import {
@@ -108,18 +109,14 @@ export function SpyfallLocationsScreen({ game }: { game: GameHook }) {
 
         {spyfallAmHost ? (
           <SpyfallCTA
-            label={ready ? 'SEAL THE FILE →' : `Need ${MIN_LOCATIONS - locations.length} More`}
+            label={ready ? 'Next' : `Add ${MIN_LOCATIONS - locations.length} more`}
             onClick={handleNext}
             disabled={!ready}
           />
         ) : (
-          <p style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 13, color: 'rgba(156,143,116,.7)', textAlign: 'center', flexShrink: 0 }}>
-            Waiting for host to continue…
-          </p>
+          <WaitingTray names={[]} label="Waiting for the host to continue" />
         )}
-        <button style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 11, color: 'rgba(156,143,116,.6)', textAlign: 'center' }} className="touch-manipulation py-1 flex-shrink-0" onClick={leaveGame}>
-          Leave Game
-        </button>
+        <DangerButton compact label="Leave room" onClick={leaveGame} />
       </div>
     </div>
   )

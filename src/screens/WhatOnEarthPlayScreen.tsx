@@ -1,3 +1,5 @@
+import { TopStrip, IconButton, Sheet, DangerButton, WaitingTray } from '../design/components'
+import { RoomSettingsSheet } from '../components/shared'
 import { useEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import {
@@ -170,13 +172,7 @@ function RoleRevealCard({ cornerBadge, headline, headlineColor, body, pill, pill
   const cornerColor = isAlien ? WOE.green : WOE.magenta
   return (
     <div className="h-dvh overflow-hidden flex flex-col relative" style={{ background: isAlien ? WOE.bgAlien : WOE.bgBase, paddingTop: 'env(safe-area-inset-top)' }}>
-      <div className="woe-halftone absolute inset-0 pointer-events-none" style={{ opacity: .35 }} />
-      {isAlien && <div className="woe-beam-pulse absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse 60% 45% at 50% 10%, rgba(140,255,62,.09), transparent 70%)' }} />}
-      <div className="flex items-center flex-shrink-0" style={{ padding: '8px 20px 11px', borderBottom: '2px solid rgba(140,255,62,.15)', position: 'relative', zIndex: 5 }}>
-        <span style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 11, color: WOE.green }}>EARTH</span>
-        <span style={{ fontFamily: 'Georgia,serif', fontSize: 13, color: 'rgba(122,109,154,.45)', margin: '0 8px' }}>·</span>
-        <span style={{ fontFamily: WOE_FONT_BODY, fontSize: 13, color: '#8878a8', flex: 1 }}>Get Ready</span>
-      </div>
+      <TopStrip phase="Get ready" />
       <div className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center px-6 gap-4 relative z-[1]">
         <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 4, color: 'rgba(136,120,168,.6)', textTransform: 'uppercase', textAlign: 'center' }}>Your Assignment This Turn</p>
         <div className="woe-comicb woe-halftone w-full max-w-sm relative" style={{ borderRadius: 18, background: isAlien ? '#160a20' : '#0e1e0c', padding: '34px 24px' }}>
@@ -212,8 +208,6 @@ function TeamRecapScreen({ recap }: { recap: NonNullable<WOEGameState['turnRecap
   const pos = { x: CX + R * Math.cos(a), y: CY + R * Math.sin(a) }
   return (
     <div className="h-dvh overflow-hidden flex flex-col items-center justify-center relative" style={{ background: WOE.bgBase, paddingTop: 'env(safe-area-inset-top)' }}>
-      <div className="woe-halftone absolute inset-0 pointer-events-none" style={{ opacity: .3 }} />
-      <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(ellipse 80% 55% at 50% 30%, ${teamColor}30, transparent 65%)` }} />
       <div className="flex flex-col items-center gap-3 px-6 z-10">
         <ComicBadge label={`TEAM ${WOE_TEAM_LABELS[recap.teamId].toUpperCase()}`} bg={teamColor} rotate={recap.teamId === 'A' ? -2 : 2} fontSize={14} style={{ padding: '7px 18px', borderRadius: 18 }} />
         <p style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 19, color: WOE.conceptGold, textAlign: 'center' }}>
@@ -259,18 +253,8 @@ function ScoreBoard({ gs, medals = false }: { gs: WOEGameState; medals?: boolean
 // Bottom sheet with mode-appropriate how-to-play copy, opened via the ❓ button.
 function RulesSheet({ mode, onClose }: { mode: WOEMode; onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center" style={{ background: 'rgba(0,0,0,.68)' }} onClick={onClose}>
-      <div
-        className="w-full max-w-sm flex flex-col"
-        style={{ height: '78dvh', background: '#0e1a0d', borderRadius: '22px 22px 0 0', borderTop: '3px solid #050a06' }}
-        onClick={e => e.stopPropagation()}
-      >
-        <div className="flex-shrink-0 pt-2.5 flex justify-center"><div style={{ width: 36, height: 4, background: 'rgba(255,255,255,.18)', borderRadius: 2 }} /></div>
-        <div className="flex items-center px-5 pt-3 flex-shrink-0">
-          <p style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 13, color: WOE.green, flex: 1 }}>HOW TO PLAY</p>
-          <button onClick={onClose} className="touch-manipulation flex items-center justify-center" style={{ width: 32, height: 32, borderRadius: '50%', background: 'rgba(255,255,255,.06)', border: '2px solid #050a06', fontSize: 14, color: '#8878a8' }}>✕</button>
-        </div>
-        <div className="flex-1 overflow-y-auto px-5 pt-3.5" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 24px)' }}>
+    <Sheet title="Rules" onClose={onClose}>
+        <div style={{ paddingTop: 8 }}>
           {mode === 'teams' ? (
             <>
               <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 3, color: WOE.green, textTransform: 'uppercase', marginBottom: 8 }}>Teams Mode — Orbit Tracker</p>
@@ -298,8 +282,7 @@ function RulesSheet({ mode, onClose }: { mode: WOEMode; onClose: () => void }) {
             </>
           )}
         </div>
-      </div>
-    </div>
+    </Sheet>
   )
 }
 
@@ -369,9 +352,7 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
       const loseTeam = teams[losingTeamId]
       const losePast = Math.max(0, loseTeam.position - WOE_TRACK_LENGTH)
       return (
-        <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: '#070912', paddingTop: 'env(safe-area-inset-top)' }}>
-          <div className="woe-halftone absolute inset-0 pointer-events-none" style={{ opacity: .3 }} />
-          <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(ellipse 90% 65% at 50% 22%, ${winColor}3d, transparent 65%)` }} />
+        <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)' }}>
           <div className="flex-1 flex flex-col z-10 px-5 gap-2.5 overflow-y-auto items-center justify-center" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)' }}>
             <div className="woe-wobble text-5xl">🛸</div>
             <div className="text-center">
@@ -392,8 +373,8 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
               </div>
             </div>
             <div className="w-full">
-              <WoeCTA label="🔁 PLAY AGAIN" onClick={woeAmHost ? handlePlayAgain : undefined} disabled={!woeAmHost} fontSize={14} />
-              <button className="touch-manipulation w-full" style={{ textAlign: 'center', padding: '10px 0', fontFamily: WOE_FONT_BODY, fontSize: 11, color: 'rgba(136,120,168,.5)' }} onClick={leaveGame}>Leave Game</button>
+              {woeAmHost ? <WoeCTA label="Play again" onClick={handlePlayAgain} /> : <WaitingTray names={[]} label="Waiting for the host to start the next game" />}
+              <div style={{ marginTop: 10 }}><DangerButton compact label="Leave room" onClick={leaveGame} /></div>
             </div>
           </div>
         </div>
@@ -402,8 +383,6 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
 
     return (
       <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: WOE.bgBase, paddingTop: 'env(safe-area-inset-top)' }}>
-        <div className="woe-halftone absolute inset-0 pointer-events-none" style={{ opacity: .3 }} />
-        <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(ellipse 90% 65% at 50% 25%, rgba(140,255,62,.2), transparent 65%)` }} />
         <div className="flex-1 flex flex-col z-10 px-5 gap-4 overflow-y-auto items-center justify-center" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)' }}>
           <div className="woe-wobble text-5xl">🛸</div>
           <div className="text-center">
@@ -415,8 +394,8 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
             <ScoreBoard gs={gs} medals />
           </div>
           <div className="w-full">
-            <WoeCTA label="🔁 PLAY AGAIN" onClick={woeAmHost ? handlePlayAgain : undefined} disabled={!woeAmHost} fontSize={14} />
-            <button className="touch-manipulation w-full" style={{ textAlign: 'center', padding: '10px 0', fontFamily: WOE_FONT_BODY, fontSize: 11, color: 'rgba(136,120,168,.5)' }} onClick={leaveGame}>Leave Game</button>
+            {woeAmHost ? <WoeCTA label="Play again" onClick={handlePlayAgain} /> : <WaitingTray names={[]} label="Waiting for the host to start the next game" />}
+            <div style={{ marginTop: 10 }}><DangerButton compact label="Leave room" onClick={leaveGame} /></div>
           </div>
         </div>
       </div>
@@ -424,30 +403,18 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
   }
 
   // ── Shared chrome (top bar + menu + rules sheet) ─────────────────────────────
-  const phaseLabel = isTeams ? 'Teams' : (gs.isTiebreaker ? 'Tiebreaker!' : 'Playing')
+  const phaseLabel = isTeams ? 'Teams' : (gs.isTiebreaker ? 'Tiebreaker' : 'Playing')
   const topBar = (
     <>
-      <div className="flex items-center flex-shrink-0" style={{ padding: '8px 20px 11px', borderBottom: '2px solid rgba(140,255,62,.15)', position: 'relative', zIndex: 5 }}>
-        <span style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 11, color: WOE.green }}>EARTH</span>
-        <span style={{ fontFamily: 'Georgia,serif', fontSize: 13, color: 'rgba(122,109,154,.45)', margin: '0 8px' }}>·</span>
-        <span style={{ fontFamily: WOE_FONT_BODY, fontSize: 13, color: '#8878a8', flex: 1 }}>{phaseLabel}</span>
-        <div className="flex gap-2.5">
-          <button onClick={() => setShowRules(true)} className="touch-manipulation" style={{ fontSize: 14 }}>❓</button>
-          <button onClick={() => setShowMenu(true)} className="touch-manipulation" style={{ fontSize: 14 }}>⚙️</button>
+      <TopStrip phase={phaseLabel} right={
+        <div style={{ display: 'flex' }}>
+          <IconButton icon="book" label="Rules" onClick={() => setShowRules(true)} />
+          <IconButton icon="sliders" label="Settings" onClick={() => setShowMenu(true)} />
         </div>
-      </div>
+      } />
       {showRules && <RulesSheet mode={gs.mode} onClose={() => setShowRules(false)} />}
       {showMenu && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-end justify-center" onClick={() => setShowMenu(false)}>
-          <div className="w-full max-w-sm rounded-t-[22px] p-6 flex flex-col gap-3"
-               style={{ background: '#0e1a0d', border: '1px solid rgba(255,255,255,.08)', borderTop: '3px solid #050a06' }}
-               onClick={e => e.stopPropagation()}>
-            <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 10, color: '#8878a8', textAlign: 'center', letterSpacing: 3, textTransform: 'uppercase' }}>Options</p>
-            <button className="btn-secondary py-3 text-sm" onClick={() => { setShowMenu(false); leaveGame() }}>← Leave Game</button>
-            {woeAmHost && <button className="btn-danger py-3 text-sm" onClick={() => { setShowMenu(false); closeRoom() }}>✕ Close Room for Everyone</button>}
-            <button className="text-muted text-sm py-2" onClick={() => setShowMenu(false)}>Cancel</button>
-          </div>
-        </div>
+        <RoomSettingsSheet amHost={woeAmHost} onLeave={leaveGame} onCloseRoom={closeRoom} onClose={() => setShowMenu(false)} />
       )}
     </>
   )
@@ -536,9 +503,7 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
       }
 
       return (
-        <div className="h-dvh overflow-hidden flex flex-col relative" style={{ background: '#100609', paddingTop: 'env(safe-area-inset-top)' }}>
-          <div className="woe-halftone absolute inset-0 pointer-events-none" style={{ opacity: .3 }} />
-          <div className="woe-beam-pulse absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse 90% 60% at 50% 20%, rgba(255,47,176,.14), transparent 65%)' }} />
+        <div className="h-dvh overflow-hidden flex flex-col relative" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)' }}>
           {topBar}
           <div className="flex-1 min-h-0 overflow-y-auto relative z-[1]" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
             <div className="flex flex-col items-center justify-center gap-4 px-5 py-3 w-full" style={{ minHeight: '100%' }}>
@@ -606,8 +571,6 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
 
     return (
       <div className="h-dvh overflow-hidden flex flex-col relative" style={{ background: isAlienFacing ? WOE.bgAlien : WOE.bgBase, paddingTop: 'env(safe-area-inset-top)' }}>
-        <div className="woe-halftone absolute inset-0 pointer-events-none" style={{ opacity: .3 }} />
-        {isAlienFacing && <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse 70% 50% at 50% 30%, rgba(255,47,176,.08), transparent 70%)' }} />}
         {topBar}
         <div className="flex-1 min-h-0 overflow-y-auto relative z-[1]" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
           <div className="flex flex-col items-center justify-center gap-3.5 px-[18px] py-3 w-full" style={{ minHeight: '100%' }}>
@@ -748,8 +711,6 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
 
   return (
     <div className="h-dvh overflow-hidden flex flex-col relative" style={{ background: isAlien ? WOE.bgAlien : WOE.bgBase, paddingTop: 'env(safe-area-inset-top)' }}>
-      <div className="woe-halftone absolute inset-0 pointer-events-none" style={{ opacity: .3 }} />
-      {isAlien && <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse 70% 50% at 50% 30%, rgba(255,47,176,.08), transparent 70%)' }} />}
       {topBar}
       <div className="flex-1 min-h-0 overflow-y-auto relative z-[1]" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
         <div className="flex flex-col items-center justify-center gap-3.5 px-[18px] py-3 w-full" style={{ minHeight: '100%' }}>

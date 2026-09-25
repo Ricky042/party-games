@@ -1,3 +1,5 @@
+import { TopStrip, IconButton, SecondaryButton, WaitingTray } from '../design/components'
+import { RoomSettingsSheet } from '../components/shared'
 import { useEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import {
@@ -9,30 +11,12 @@ import { SPYFALL, SPYFALL_FONT_DISPLAY, SPYFALL_FONT_BODY, BG_SPYFALL, DeskLampG
 
 type GameHook = ReturnType<typeof useGame>
 
-function TopBar({ label, showMenu, danger }: { label: string; showMenu: () => void; danger?: boolean }) {
-  return (
-    <div className="flex items-center flex-shrink-0" style={{ padding: '8px 20px 11px', borderBottom: `2px solid ${danger ? 'rgba(156,43,46,.25)' : 'rgba(156,133,88,.2)'}`, position: 'relative', zIndex: 5 }}>
-      <span style={{ fontFamily: SPYFALL_FONT_DISPLAY, fontSize: 11, color: danger ? SPYFALL.stampRedBright : SPYFALL.cream }}>{danger ? '📢 INTERROGATION' : 'SPYFALL'}</span>
-      {!danger && <span style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 12, color: 'rgba(156,143,116,.5)', margin: '0 8px' }}>·</span>}
-      {!danger && <span style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 12, color: SPYFALL.muted, flex: 1 }}>{label}</span>}
-      <button onClick={showMenu} className="touch-manipulation" style={{ fontSize: 14, marginLeft: danger ? 'auto' : 0 }}>⚙️</button>
-    </div>
-  )
+function TopBar({ label, showMenu }: { label: string; showMenu: () => void }) {
+  return <TopStrip phase={label} right={<IconButton icon="sliders" label="Settings" onClick={showMenu} />} />
 }
 
 function OptionsMenu({ onClose, onLeave, onCloseRoom, isHost }: { onClose: () => void; onLeave: () => void; onCloseRoom?: () => void; isHost: boolean }) {
-  return (
-    <div className="fixed inset-0 z-50 bg-black/70 flex items-end justify-center" onClick={onClose}>
-      <div className="w-full max-w-sm rounded-t-[22px] p-6 flex flex-col gap-3"
-           style={{ background: '#150f08', border: '1px solid rgba(156,133,88,.2)', borderTop: `3px solid ${SPYFALL.stampRed}` }}
-           onClick={e => e.stopPropagation()}>
-        <p style={{ fontFamily: SPYFALL_FONT_BODY, fontWeight: 700, fontSize: 10, color: SPYFALL.muted, textAlign: 'center', letterSpacing: 3, textTransform: 'uppercase' }}>Options</p>
-        <button className="btn-secondary py-3 text-sm" onClick={() => { onClose(); onLeave() }}>← Leave Game</button>
-        {isHost && onCloseRoom && <button className="btn-danger py-3 text-sm" onClick={() => { onClose(); onCloseRoom() }}>✕ Close Room for Everyone</button>}
-        <button className="text-muted text-sm py-2" onClick={onClose}>Cancel</button>
-      </div>
-    </div>
-  )
+  return <RoomSettingsSheet amHost={isHost} onLeave={onLeave} onCloseRoom={onCloseRoom} onClose={onClose} />
 }
 
 function GuessLocationSheet({
@@ -180,7 +164,7 @@ function RoleSetupScreen({
   return (
     <div className="h-dvh overflow-hidden flex flex-col relative" style={{ background: BG_SPYFALL, paddingTop: 'env(safe-area-inset-top)' }}>
       <DeskLampGlow tint={isSpy ? 'rgba(156,43,46,.14)' : undefined} />
-      <TopBar label="Filing Cover Stories" showMenu={() => setShowMenu(true)} />
+      <TopBar label="Your card" showMenu={() => setShowMenu(true)} />
       {showMenu && <OptionsMenu onClose={() => setShowMenu(false)} onLeave={leaveGame} onCloseRoom={gs.hostId === myPlayerId ? closeRoom : undefined} isHost={gs.hostId === myPlayerId} />}
 
       <div className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center gap-3.5 px-[18px] py-4" style={{ position: 'relative', zIndex: 5 }}>
@@ -296,10 +280,7 @@ function VotePage({
   return (
     <div className="h-dvh overflow-hidden flex flex-col relative" style={{ background: BG_SPYFALL, paddingTop: 'env(safe-area-inset-top)' }}>
       <DeskLampGlow tint="rgba(156,43,46,.22)" swing />
-      <div className="flex items-center flex-shrink-0" style={{ padding: '8px 20px 11px', position: 'relative', zIndex: 5 }}>
-        <span style={{ fontFamily: SPYFALL_FONT_DISPLAY, fontSize: 12, color: SPYFALL.stampRedBright }}>📢 INTERROGATION</span>
-        <span style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 12, color: SPYFALL.muted, flex: 1, textAlign: 'right' }}>{secondsLeft}s</span>
-      </div>
+      <TopStrip phase="Vote" clock={{ secondsLeft }} />
       <div className="flex-1 min-h-0 overflow-y-auto relative z-[1] flex flex-col items-center gap-3 px-[18px] py-2">
         <p style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 11.5, color: 'rgba(156,143,116,.9)', textAlign: 'center' }}>
           {callerName} called an interrogation. Everyone else must unanimously agree on one suspect (they don't need to vote themselves) — a split vote just returns to discussion. You can change your mind as many times as you like until the timer runs out.
@@ -407,17 +388,11 @@ function RoundResultScreen({ game, gs }: { game: GameHook; gs: SpyfallGameState 
         </div>
         {spyfallAmHost ? (
           <div className="w-full flex flex-col gap-2.5 mt-1">
-            <SpyfallCTA label="🔁 REOPEN THE CASE" onClick={handleNext} fontSize={14} />
-            <button
-              className="w-full touch-manipulation"
-              style={{ textAlign: 'center', padding: '10px 0', fontFamily: SPYFALL_FONT_BODY, fontSize: 12, color: 'rgba(156,143,116,.6)' }}
-              onClick={handleBackToLobby}
-            >
-              Back to the file room (add more locations)
-            </button>
+            <SpyfallCTA label="Next round" onClick={handleNext} />
+            <SecondaryButton compact label="Back to the lobby to add locations" onClick={handleBackToLobby} />
           </div>
         ) : (
-          <p style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 12, color: 'rgba(156,143,116,.6)', textAlign: 'center', marginTop: 8 }}>Waiting for host…</p>
+          <div className="w-full" style={{ marginTop: 8 }}><WaitingTray names={[]} label="Waiting for the host to start the next round" /></div>
         )}
       </div>
     </div>
@@ -524,7 +499,7 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
   return (
     <div className="h-dvh overflow-hidden flex flex-col relative" style={{ background: BG_SPYFALL, paddingTop: 'env(safe-area-inset-top)' }}>
       <DeskLampGlow tint={isSpy ? 'rgba(156,43,46,.18)' : 'rgba(51,80,107,.16)'} />
-      <TopBar label="Interrogation Underway" showMenu={() => setShowMenu(true)} />
+      <TopBar label="Questions" showMenu={() => setShowMenu(true)} />
       {showMenu && <OptionsMenu onClose={() => setShowMenu(false)} onLeave={leaveGame} onCloseRoom={spyfallAmHost ? closeRoom : undefined} isHost={spyfallAmHost} />}
 
       <div className="flex-1 min-h-0 overflow-y-auto relative z-[1]">

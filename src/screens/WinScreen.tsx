@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { ROLES } from '../data/roles'
 import { GoldCTA, PLAYER_COLORS, SignalTopBar } from '../components/shared'
+import { DangerButton } from '../design/components'
 import { resetToLobby } from '../utils/gameLogic'
 import { GameState } from '../types/game'
 
@@ -20,7 +21,6 @@ export function WinScreen({ game }: { game: GameHook }) {
   const goodTeam  = players.filter(p => ROLES[p.role].alignment === 'good')
 
   const winTeamLabel = isGoodWin ? 'GOOD' : 'EVIL'
-  const bloomColor   = isGoodWin ? 'rgba(46,125,212,.28)' : 'rgba(180,18,18,.28)'
   const flavorText   = isGoodWin
     ? 'The forces of good have prevailed.'
     : 'The Demon feasts on the souls of the innocent.'
@@ -43,19 +43,10 @@ export function WinScreen({ game }: { game: GameHook }) {
 
   return (
     <div className="min-h-dvh flex flex-col relative overflow-hidden"
-         style={{ background: '#060108', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-      <div className="absolute inset-0 pointer-events-none" style={{
-        background: `radial-gradient(ellipse 90% 70% at 50% 42%, ${bloomColor}, transparent 65%)`,
-      }} />
-      <div className="absolute inset-0 pointer-events-none" style={{
-        background: isGoodWin
-          ? 'radial-gradient(ellipse 80% 40% at 50% 100%, rgba(46,125,212,.18), transparent 70%)'
-          : 'radial-gradient(ellipse 80% 40% at 50% 100%, rgba(139,26,26,.25), transparent 70%)',
-      }} />
-
+         style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
       {/* TopBar */}
-      <div className="flex-shrink-0 pt-3 z-10">
-        <SignalTopBar game="BOTC" phase="Game Over" />
+      <div className="flex-shrink-0 z-10">
+        <SignalTopBar phase="Game over" />
       </div>
 
       {/* Hero */}
@@ -143,12 +134,8 @@ export function WinScreen({ game }: { game: GameHook }) {
 
       {/* Bottom CTAs */}
       <div className="flex-shrink-0 z-10 px-[18px] pt-3 pb-4 flex flex-col gap-3">
-        {amHost && <GoldCTA label={busy ? 'Resetting…' : '🔁 Play Again'} onClick={handlePlayAgain} disabled={busy} />}
-        <button className="text-center py-2 touch-manipulation"
-                style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.45)' }}
-                onClick={handleLeave}>
-          {amHost ? 'Close Room' : 'Leave Game'}
-        </button>
+        {amHost && <GoldCTA label={busy ? 'Starting…' : 'Play again'} onClick={handlePlayAgain} disabled={busy} />}
+        <DangerButton label={amHost ? 'Close room' : 'Leave room'} onClick={handleLeave} />
       </div>
     </div>
   )

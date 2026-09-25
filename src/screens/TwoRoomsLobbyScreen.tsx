@@ -1,3 +1,4 @@
+import { PrimaryButton, DangerButton, WaitingTray } from '../design/components'
 import type { useGame } from '../hooks/useGame'
 import { startTRBGame, TRB_MIN_PLAYERS } from '../utils/twoRoomsLogic'
 
@@ -17,14 +18,7 @@ export function TwoRoomsLobbyScreen({ game }: { game: GameHook }) {
   }
 
   return (
-    <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: 'radial-gradient(ellipse 120% 65% at 50% -8%, #1a1408 0%, #0c1420 55%)', paddingTop: 'env(safe-area-inset-top)' }}>
-      <div className="starfield absolute inset-0 pointer-events-none animate-twinkle" />
-      <div className="absolute inset-0 pointer-events-none" style={{
-        background: 'radial-gradient(ellipse 80% 100% at 50% 0%, rgba(74,163,217,.16), transparent 70%)',
-      }} />
-      <div className="absolute inset-0 pointer-events-none" style={{
-        background: 'radial-gradient(ellipse 50% 60% at 50% 0%, rgba(226,168,63,.12), transparent 75%)',
-      }} />
+    <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)' }}>
 
       <div className="flex-1 flex flex-col z-10 px-[18px] gap-6 overflow-y-auto" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)', paddingTop: 16 }}>
 
@@ -81,17 +75,12 @@ export function TwoRoomsLobbyScreen({ game }: { game: GameHook }) {
         {/* Bottom CTAs */}
         <div className="flex-shrink-0 flex flex-col gap-3">
           {trbAmHost ? (
-            <button className="w-full touch-manipulation active:scale-[.97] transition-transform"
-              style={{ height: 52, borderRadius: 14, border: 'none', background: canStart ? 'linear-gradient(145deg,#e2c97e,#c9a84c)' : 'rgba(136,120,168,.2)', color: canStart ? '#16101f' : 'rgba(136,120,168,.4)', fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 15, letterSpacing: 1, boxShadow: canStart ? '0 8px 22px rgba(201,168,76,.28)' : 'none' }}
-              onClick={handleStart} disabled={!canStart}>
-              {canStart ? 'Deal Roles & Rooms' : `Need ${TRB_MIN_PLAYERS}+ Players`}
-            </button>
+            <PrimaryButton onClick={handleStart} disabled={!canStart}
+              label={canStart ? 'Start game' : `Need ${TRB_MIN_PLAYERS - ordered.length} more ${TRB_MIN_PLAYERS - ordered.length === 1 ? 'player' : 'players'}`} />
           ) : (
-            <p style={{ fontFamily: 'Georgia,serif', fontSize: 13, color: 'rgba(136,120,168,.6)', textAlign: 'center' }}>Waiting for host to start…</p>
+            <WaitingTray names={[]} label="Waiting for the host to start" />
           )}
-          <button style={{ fontFamily: 'Georgia,serif', fontSize: 12, color: 'rgba(136,120,168,.5)', textAlign: 'center' }} className="touch-manipulation py-1" onClick={leaveGame}>
-            Leave Game
-          </button>
+          <DangerButton compact label="Leave room" onClick={leaveGame} />
         </div>
       </div>
     </div>

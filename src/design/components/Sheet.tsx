@@ -16,7 +16,8 @@ export function Sheet({
   children: ReactNode
   maxHeight?: string
 }) {
-  const { lamp } = useGameTheme()
+  const { lamp, lightsDown } = useGameTheme()
+  const surface = lightsDown ? lamp.nightRaised : lamp.raised
   const titleId = useId()
 
   useEffect(() => {
@@ -36,7 +37,7 @@ export function Sheet({
         style={{
           position: 'absolute', left: 0, right: 0, bottom: 0, margin: '0 auto', maxWidth: 480,
           maxHeight, display: 'flex', flexDirection: 'column',
-          background: lamp.raised, borderRadius: `${RADIUS.sheet}px ${RADIUS.sheet}px 0 0`,
+          background: surface, borderRadius: `${RADIUS.sheet}px ${RADIUS.sheet}px 0 0`,
           boxShadow: `0 -1px 0 ${chalkA(0.12)}`,
           padding: '10px 16px 0', boxSizing: 'border-box',
         }}

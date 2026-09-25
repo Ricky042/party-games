@@ -149,12 +149,12 @@ export function NightScreen({ game }: { game: GameHook }) {
     const myFinalInfo  = nightInfoMap[myPlayerId]
 
     return (
-      <div className="h-dvh overflow-hidden flex flex-col" style={{ background: gameState.script === 'prey' ? PREY.bgB : '#0c0b10', paddingTop: 'env(safe-area-inset-top)' }}>
-        <div className="pt-3">
-          <SignalTopBar game="BOTC" playerName={myPlayer.name} phase={`Night ${nightNumber}`} right="Dawn" rightGold={false} />
+      <div className="h-dvh overflow-hidden flex flex-col" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)' }}>
+        <div>
+          <SignalTopBar phase={`Night ${nightNumber}`} right="Dawn" />
         </div>
 
-        <div className="flex-1 min-h-0 flex flex-col z-10 w-full overflow-y-auto" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
+        <div className="flex-1 min-h-0 flex flex-col z-10 w-full overflow-y-auto" style={{ paddingBottom: 'calc(56px + env(safe-area-inset-bottom))' }}>
         <div className="my-auto flex flex-col items-center gap-5 px-[18px] py-5 w-full">
           {/* Dawn header */}
           <div className="text-center">
@@ -278,11 +278,9 @@ export function NightScreen({ game }: { game: GameHook }) {
   // ── INPUT PHASE ─────────────────────────────────────────────────────────────
 
   return (
-    <div className="h-dvh overflow-hidden flex flex-col" style={{ background: gameState.script === 'prey' ? PREY.bgB : '#0c0b10', paddingTop: 'env(safe-area-inset-top)' }}>
-      <div className="pt-3">
+    <div className="h-dvh overflow-hidden flex flex-col" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)' }}>
+      <div>
         <SignalTopBar
-          game="BOTC"
-          playerName={myPlayer.name}
           phase={`Night ${nightNumber}`}
           right={hasMyChoice && !hasSubmitted ? 'Your turn' : undefined}
           rightGold={hasMyChoice && !hasSubmitted}
@@ -299,7 +297,7 @@ export function NightScreen({ game }: { game: GameHook }) {
 
       {isNeuromodHeirPrompt ? (
         /* Died today (execution) holding unspent neuromods — choose an heir before night starts */
-        <div className="flex-1 min-h-0 overflow-y-auto" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
+        <div className="flex-1 min-h-0 overflow-y-auto" style={{ paddingBottom: 'calc(56px + env(safe-area-inset-bottom))' }}>
           <div style={{ padding: '16px 18px' }}>
             <NightAction
               role={myPlayer.displayRole}
@@ -311,7 +309,7 @@ export function NightScreen({ game }: { game: GameHook }) {
         </div>
       ) : showSleepScreen ? (
         /* No action — large centered countdown */
-        <div className="flex-1 flex flex-col items-center justify-center" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
+        <div className="flex-1 flex flex-col items-center justify-center" style={{ paddingBottom: 'calc(56px + env(safe-area-inset-bottom))' }}>
           {timeLeft !== null ? (
             <>
               <p className="animate-timer-pulse tabular-nums" style={{
@@ -333,7 +331,7 @@ export function NightScreen({ game }: { game: GameHook }) {
         </div>
       ) : (
         /* Has action — timer above, action UI below, all vertically centred */
-        <div className="flex-1 min-h-0 overflow-y-auto" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
+        <div className="flex-1 min-h-0 overflow-y-auto" style={{ paddingBottom: 'calc(56px + env(safe-area-inset-bottom))' }}>
           <div style={{ minHeight: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 20, padding: '16px 18px', width: '100%', boxSizing: 'border-box' }}>
 
             {/* Timer number above action */}

@@ -21,9 +21,38 @@ import { TwoRoomsPlayScreen }       from './screens/TwoRoomsPlayScreen'
 import { SoloSwitcher }             from './components/SoloSwitcher'
 import { Screen, ErrorState }       from './design/components'
 import { C, T }                     from './design/tokens'
+import { GameThemeProvider }        from './design/theme'
+import { getGame, flavorForBotc }   from './design/games'
+import type { GameFlavor }          from './design/games'
+
+type GameHook = ReturnType<typeof useGame>
+
+/** Which game's lamp lights the current room (House when there's no room). */
+function themeFor(game: GameHook): { flavor: GameFlavor | null; lightsDown: boolean } {
+  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState } = game
+  if (skullGameState)   return { flavor: getGame('skull')!, lightsDown: false }
+  if (woeGameState)     return { flavor: getGame('whatOnEarth')!, lightsDown: false }
+  if (spyfallGameState) return { flavor: getGame('spyfall')!, lightsDown: false }
+  if (trbGameState)     return { flavor: getGame('twoRooms')!, lightsDown: false }
+  if (faGameState)      return { flavor: getGame('fakeArtist')!, lightsDown: false }
+  if (gameState) {
+    const night = gameState.phase === 'night' || gameState.phase === 'firstNight'
+    return { flavor: flavorForBotc(gameState.script), lightsDown: night }
+  }
+  return { flavor: null, lightsDown: false }
+}
 
 export default function App() {
   const game = useGame()
+  const { flavor, lightsDown } = themeFor(game)
+  return (
+    <GameThemeProvider flavor={flavor} lightsDown={lightsDown}>
+      <AppRoutes game={game} />
+    </GameThemeProvider>
+  )
+}
+
+function AppRoutes({ game }: { game: GameHook }) {
   const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, loading, error, roomClosed, setRoomClosed, isSoloMode } = game
 
   const soloOffset = isSoloMode && (gameState || woeGameState || spyfallGameState || trbGameState) ? { paddingTop: 'calc(44px + env(safe-area-inset-top))' } : {}

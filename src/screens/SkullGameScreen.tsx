@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { SignalTopBar } from '../components/shared'
+import { PrimaryButton, DangerButton, WaitingTray } from '../design/components'
 import { CoasterType } from '../types/skull'
 import { nextActivePlayer, activePlayers, totalFlipped } from '../utils/skullLogic'
 
@@ -312,9 +313,9 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
 
     const currentPlayer = players[currentTurnId]
     return (
-      <div className="h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        <div className="pt-3">
-          <SignalTopBar game="SKULL" phase={`Placing · Round ${round}`} right={isMyTurn ? 'Your turn' : `${currentPlayer?.name ?? '?'}'s turn`} rightGold={isMyTurn} />
+      <div className="h-dvh flex flex-col" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <div>
+          <SignalTopBar phase={`Round ${round}, placing`} right={isMyTurn ? 'Your turn' : `${currentPlayer?.name ?? '?'}'s turn`} rightGold={isMyTurn} />
         </div>
 
         {/* Current player banner */}
@@ -464,9 +465,9 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
     const myBiddingTurn = isMyTurn && !me.passed && myPlayerId !== highBidderId
 
     return (
-      <div className="h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        <div className="pt-3">
-          <SignalTopBar game="SKULL" phase={`Bidding · Round ${round}`} right={isMyTurn ? 'Your turn' : `Bid ${currentBid}`} rightGold={isMyTurn} />
+      <div className="h-dvh flex flex-col" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <div>
+          <SignalTopBar phase={`Round ${round}, bidding`} right={isMyTurn ? 'Your turn' : `Bid ${currentBid}`} rightGold={isMyTurn} />
         </div>
 
         {/* Leader banner — fixed */}
@@ -562,9 +563,9 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
     const progressPct = Math.round((flippedSoFar / currentBid) * 100)
 
     return (
-      <div className="h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        <div className="pt-3">
-          <SignalTopBar game="SKULL" phase={`Flipping · Round ${round}`} right={isFlipper ? 'Your bid' : `${flippedSoFar}/${currentBid} flipped`} rightGold={isFlipper} />
+      <div className="h-dvh flex flex-col" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <div>
+          <SignalTopBar phase={`Round ${round}, flipping`} right={isFlipper ? 'Your bid' : `${flippedSoFar} of ${currentBid} flipped`} rightGold={isFlipper} />
         </div>
 
         {/* Progress hero — flex:1 */}
@@ -677,11 +678,9 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
         .sort((a, b) => b.tokens - a.tokens)
 
       return (
-        <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-          <div className="absolute inset-0 pointer-events-none animate-glow-gold"
-            style={{ background: 'radial-gradient(ellipse 80% 60% at 50% 42%, rgba(201,130,20,.18), transparent 65%)' }} />
-          <div className="pt-3 relative z-10">
-            <SignalTopBar game="SKULL" phase="Game Over" />
+        <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+          <div className="relative z-10">
+            <SignalTopBar phase="Game over" />
           </div>
 
           {/* Hero — flex:1 */}
@@ -723,30 +722,18 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
               )
             })}
             {skullAmHost && (
-              <button className="w-full touch-manipulation active:scale-[.97] transition-transform mt-2"
-                style={{ height: 52, borderRadius: 14, background: 'linear-gradient(145deg, #e2c97e, #c9a84c)', color: '#16101f', fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 16, letterSpacing: 1, boxShadow: '0 8px 22px rgba(201,168,76,.28)', border: 'none' }}
-                onClick={handlePlayAgain}>
-                Play Again
-              </button>
+              <PrimaryButton label="Play again" onClick={handlePlayAgain} style={{ marginTop: 8 }} />
             )}
-            <button className="touch-manipulation py-2"
-              style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.55)', textAlign: 'center' }}
-              onClick={leaveGame}>
-              Return to Hub
-            </button>
+            <DangerButton compact label="Leave room" onClick={leaveGame} />
           </div>
         </div>
       )
     }
 
     return (
-      <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        {isSkull && (
-          <div className="absolute pointer-events-none animate-skull-pulse"
-            style={{ top: 120, left: '50%', transform: 'translateX(-50%)', width: 280, height: 280, borderRadius: '50%', background: 'radial-gradient(circle, rgba(180,18,18,.22), transparent 65%)' }} />
-        )}
-        <div className="pt-3 relative z-10">
-          <SignalTopBar game="SKULL" phase="Round End" />
+      <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <div className="relative z-10">
+          <SignalTopBar phase="Round over" />
         </div>
 
         {/* Hero — flex:1 */}
@@ -871,15 +858,10 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
 
           {/* Next round */}
           {skullAmHost ? (
-            <button className="w-full touch-manipulation active:scale-[.97] transition-transform mt-1"
-              style={{ height: 52, borderRadius: 14, background: gs.ownSkullPenaltyPending ? 'rgba(136,120,168,.2)' : 'linear-gradient(145deg, #e2c97e, #c9a84c)', color: gs.ownSkullPenaltyPending ? 'rgba(136,120,168,.4)' : '#16101f', fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 16, letterSpacing: 1, boxShadow: gs.ownSkullPenaltyPending ? 'none' : '0 8px 22px rgba(201,168,76,.28)', border: 'none' }}
-              onClick={nextRound} disabled={!!gs.ownSkullPenaltyPending}>
-              {gs.ownSkullPenaltyPending ? 'Awaiting Penalty Choice…' : 'Next Round'}
-            </button>
+            <PrimaryButton onClick={nextRound} disabled={!!gs.ownSkullPenaltyPending} style={{ marginTop: 4 }}
+              label={gs.ownSkullPenaltyPending ? 'Waiting for the penalty choice' : 'Next round'} />
           ) : (
-            <p style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.5)', textAlign: 'center', paddingTop: 4 }}>
-              Waiting for host to start next round…
-            </p>
+            <WaitingTray names={[]} label="Waiting for the host to start the next round" />
           )}
         </div>
       </div>
