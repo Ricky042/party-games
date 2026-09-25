@@ -9,7 +9,7 @@ import {
 import { SpyfallGameState } from '../types/spyfall'
 import { RoomSettingsSheet } from '../components/shared'
 import {
-  Screen, TopStrip, IconButton, ActionTray, PrimaryButton, SecondaryButton, WaitingTray, SecretCard, MiniCard,
+  Screen, TopStrip, IconButton, ActionTray, PrimaryButton, SecondaryButton, WaitingTray, SecretCard,
   HUD, Sheet, Field, Token,
 } from '../design/components'
 import type { HudItem } from '../design/components'
@@ -361,7 +361,6 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
   const { spyfallGameState, spyfallAmHost, myPlayerId, updateRoom, leaveGame, closeRoom } = game
   const [timeLeft, setTimeLeft] = useState<number | null>(null)
   const [showGuess, setShowGuess] = useState(false)
-  const [showMyCard, setShowMyCard] = useState(false)
   const [crossed, setCrossed] = useState<Set<string>>(new Set())
   const roundResolvedForRef = useRef<number | null>(null)
   const voteResolvedForRef = useRef<number | null>(null)
@@ -461,14 +460,8 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
     <>
       <Screen fixedHeight>
         <TopStrip phase="Questions" clock={timeLeft !== null ? { secondsLeft: timeLeft, fraction: timeLeft / gs.discussionSeconds } : undefined} />
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', flex: 'none' }}>
-          <MiniCard onClick={() => setShowMyCard(true)} label="Open my card" />
-          <div>
-            <div style={{ ...T.label, color: C.chalk }}>Your card</div>
-            <div style={{ ...T.small, color: C.smoke }}>Tap it, then hold to see your {isSpy ? 'card' : 'location and role'}.</div>
-          </div>
-        </div>
-        <div style={{ padding: '4px 16px 0', flex: 'none' }}>
+        {/* Your card is in the HUD (My card), so the top goes straight to the prompt. */}
+        <div style={{ padding: '12px 16px 0', flex: 'none' }}>
           <div style={{ ...T.lead, color: C.chalk }}>{isSpy ? 'Blend in and work out where you are' : 'Ask anyone a question about the location'}</div>
           <div style={{ ...T.small, color: C.smoke, marginTop: 2 }}>{isSpy ? 'Guess the location whenever you’re ready. You get one guess.' : 'Then it’s their turn to ask someone.'}</div>
         </div>
@@ -511,13 +504,6 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
         <HudSpace />
       </Screen>
       <SpyfallHud gs={gs} round={round} myPlayerId={myPlayerId} amHost={spyfallAmHost} onLeave={leaveGame} onCloseRoom={closeRoom} />
-      {showMyCard && (
-        <Sheet title="My card" onClose={() => setShowMyCard(false)}>
-          <div style={{ display: 'flex', justifyContent: 'center', padding: '12px 0 8px' }}>
-            <SpyfallCard round={round} myPlayerId={myPlayerId} width={220} />
-          </div>
-        </Sheet>
-      )}
       {showGuess && <GuessLocationSheet gs={gs} crossed={crossed} onGuess={handleGuess} onClose={() => setShowGuess(false)} />}
     </>
   )
