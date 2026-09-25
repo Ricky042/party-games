@@ -1,136 +1,147 @@
-import { TopStrip, IconButton, SecondaryButton, WaitingTray } from '../design/components'
-import { RoomSettingsSheet } from '../components/shared'
 import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { useGame } from '../hooks/useGame'
 import {
   callSpyfallVote, castSpyfallVote, resolveSpyfallVoteTimeout, guessSpyfallLocation,
-  resolveSpyfallRoundTimeout, nextSpyfallRound, returnToSpyfallLobby, setSpyfallRole,
+  resolveSpyfallRoundTimeout, nextSpyfallRound, returnToSpyfallLobby, setSpyfallRole, editSpyfallLocations,
+  VOTE_WINDOW_MS,
 } from '../utils/spyfallLogic'
 import { SpyfallGameState } from '../types/spyfall'
-import { SPYFALL, SPYFALL_FONT_DISPLAY, SPYFALL_FONT_BODY, BG_SPYFALL, DeskLampGlow, PaperCard, InkStamp, RedactBar, SpyfallCTA } from '../components/spyfallShared'
+import { RoomSettingsSheet } from '../components/shared'
+import {
+  Screen, TopStrip, IconButton, ActionTray, PrimaryButton, SecondaryButton, WaitingTray, SecretCard, MiniCard,
+  HUD, Sheet, Field, Token,
+} from '../design/components'
+import type { HudItem } from '../design/components'
+import { C, T, chalkA, inkA } from '../design/tokens'
+import { Icon } from '../design/icons'
+import { initialsFor } from '../design/utils'
 
 type GameHook = ReturnType<typeof useGame>
+type Round = NonNullable<SpyfallGameState['currentRound']>
 
-function TopBar({ label, showMenu }: { label: string; showMenu: () => void }) {
-  return <TopStrip phase={label} right={<IconButton icon="sliders" label="Settings" onClick={showMenu} />} />
+const list = (names: string[]) => names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+const HudSpace = () => <div style={{ height: 'calc(56px + env(safe-area-inset-bottom))', flex: 'none' }} />
+
+// ── The secret card ─────────────────────────────────────────────────────────
+
+/** Spyfall's one motif: redaction bars standing in for the location the Mole doesn't get. */
+function RedactionBar({ width }: { width: string }) {
+  return <div style={{ height: 30, width, borderRadius: 3, background: 'repeating-linear-gradient(97deg,#1F1A15 0 6px,#2d261e 6px 12px)' }} />
 }
 
-function OptionsMenu({ onClose, onLeave, onCloseRoom, isHost }: { onClose: () => void; onLeave: () => void; onCloseRoom?: () => void; isHost: boolean }) {
-  return <RoomSettingsSheet amHost={isHost} onLeave={onLeave} onCloseRoom={onCloseRoom} onClose={onClose} />
-}
-
-function GuessLocationSheet({
-  gs, greyedOut, onGuess, onClose,
-}: {
-  gs: SpyfallGameState; greyedOut: Set<string>; onGuess: (text: string) => void; onClose: () => void
-}) {
+function MoleFace({ small }: { small?: boolean }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center" style={{ background: 'rgba(0,0,0,.7)' }} onClick={onClose}>
-      <div
-        className="w-full max-w-sm flex flex-col"
-        style={{ height: '78dvh', background: '#0d0a06', borderRadius: '20px 20px 0 0', borderTop: `3px solid ${SPYFALL.stampRed}`, boxShadow: '0 -14px 40px rgba(0,0,0,.5)' }}
-        onClick={e => e.stopPropagation()}
-      >
-        <div className="flex-shrink-0 pt-2.5 flex justify-center"><div style={{ width: 36, height: 4, background: 'rgba(232,217,176,.2)', borderRadius: 2 }} /></div>
-        <div className="flex items-center px-5 pt-2.5 flex-shrink-0">
-          <p style={{ fontFamily: SPYFALL_FONT_DISPLAY, fontSize: 13, color: SPYFALL.stampRedBright, flex: 1 }}>GUESS THE LOCATION</p>
-          <button onClick={onClose} className="touch-manipulation" style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 13, color: SPYFALL.muted }}>✕</button>
-        </div>
-        <p style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 10.5, color: 'rgba(156,143,116,.8)', padding: '2px 20px 8px' }}>
-          One shot — right and the case closes in your favor. Ruled-out locations stay dimmed as a reminder, but are still tappable.
-        </p>
-        <div className="flex-1 overflow-y-auto px-5 pt-2 flex flex-col gap-1.5" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 24px)' }}>
-          {gs.locations.map(loc => {
-            const grey = greyedOut.has(loc.id)
-            return (
-              <button
-                key={loc.id}
-                onClick={() => onGuess(loc.text)}
-                className="w-full touch-manipulation active:scale-[.98] transition-transform text-left"
-                style={{
-                  height: 40, padding: '0 12px', borderRadius: 3,
-                  background: SPYFALL.paper,
-                  fontFamily: SPYFALL_FONT_BODY, fontWeight: 700, fontSize: 13, color: SPYFALL.ink,
-                  opacity: grey ? 0.4 : 1, textDecoration: grey ? 'line-through' : 'none',
-                }}
-              >
-                {loc.text}
-              </button>
-            )
-          })}
-        </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: small ? 10 : 16 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <RedactionBar width="80%" />
+        <RedactionBar width="55%" />
       </div>
+      <div style={{ ...T.reveal, fontSize: small ? 26 : 34, lineHeight: 1.1, color: C.ink }}>You’re the Mole</div>
+      <div style={{ ...T.body, fontSize: small ? 14 : 16, lineHeight: small ? '20px' : '24px', color: inkA(0.85) }}>Blend in. Guess the location before they find you.</div>
     </div>
   )
 }
 
-// Reference list of every location in the pool — visible to everyone during discussion so
-// non-Moles can double-check details, and the Mole can privately tap entries to grey them out
-// as a process-of-elimination aid (purely local scratch state, not synced or an actual guess).
-function LocationReferenceList({
-  locations, greyedOut, onToggle, interactive,
-}: {
-  locations: SpyfallGameState['locations']; greyedOut: Set<string>; onToggle?: (id: string) => void; interactive: boolean
+function SpyfallCard({ round, myPlayerId, width, reveal, onFirstSeen }: {
+  round: Round; myPlayerId: string; width: number; reveal?: boolean; onFirstSeen?: () => void
+}) {
+  const isMole = round.spyId === myPlayerId
+  const role = round.roleAssignments[myPlayerId]
+  return (
+    <SecretCard
+      kind="Your location"
+      value={isMole ? undefined : round.location}
+      detail={isMole ? undefined : role ? `You’re the ${role}.` : 'Pick your role at this location below.'}
+      face={isMole ? <MoleFace small={width < 220} /> : undefined}
+      width={width}
+      hint hintNoun={isMole ? 'card' : 'location'}
+      deal={reveal} holdRing={reveal}
+      hintExtra={reveal ? 'You can look again any time from My card.' : undefined}
+      onFirstSeen={onFirstSeen}
+    />
+  )
+}
+
+// ── Sheets ───────────────────────────────────────────────────────────────────
+
+function RulesSheet({ onClose }: { onClose: () => void }) {
+  const p = { ...T.body, color: C.chalk, margin: 0 }
+  return (
+    <Sheet title="Rules" onClose={onClose}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingTop: 8 }}>
+        <p style={p}>Everyone except the Mole is told the location and a role there. The Mole only knows they’re the Mole.</p>
+        <p style={p}>Take turns asking each other questions about the location. Answer so the others can tell you know it, without giving it away to the Mole.</p>
+        <p style={p}>Anyone can call a vote. If everyone else agrees on the same player before time runs out, the round ends there. If it’s the Mole, the others win. If not, the Mole wins.</p>
+        <p style={p}>The Mole can guess the location at any time. A right guess wins; a wrong one loses. If the clock runs out, the Mole wins.</p>
+      </div>
+    </Sheet>
+  )
+}
+
+function GuessLocationSheet({ gs, crossed, onGuess, onClose }: {
+  gs: SpyfallGameState; crossed: Set<string>; onGuess: (text: string) => void; onClose: () => void
 }) {
   return (
-    <div className="w-full max-w-sm rounded" style={{ padding: 12, background: 'rgba(230,220,192,.05)', border: '1px solid rgba(156,133,88,.25)' }}>
-      <p style={{ fontFamily: SPYFALL_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 2, color: SPYFALL.muted, textTransform: 'uppercase', marginBottom: 8 }}>
-        {interactive ? 'Full Manifest — tap to rule out' : 'Full Manifest'}
+    <Sheet title="Guess the location" onClose={onClose}>
+      <p style={{ ...T.small, color: C.smoke, margin: '4px 0 8px' }}>
+        One guess. Right and you win; wrong and you lose. Crossed-out places are dimmed but still tappable.
       </p>
-      <div className="grid grid-cols-2 gap-1.5">
-        {locations.map(loc => {
-          const grey = greyedOut.has(loc.id)
-          return (
-            <button
-              key={loc.id}
-              onClick={interactive ? () => onToggle?.(loc.id) : undefined}
-              disabled={!interactive}
-              className={interactive ? 'touch-manipulation active:scale-95 transition-transform text-left' : 'text-left'}
-              style={{
-                height: 28, padding: '0 8px', borderRadius: 3, display: 'flex', alignItems: 'center',
-                background: grey ? 'rgba(230,220,192,.04)' : 'rgba(230,220,192,.08)',
-                opacity: grey ? 0.45 : 1,
-                cursor: interactive ? 'pointer' : 'default',
-              }}
-            >
-              <span style={{
-                fontFamily: SPYFALL_FONT_BODY, fontSize: 11, color: SPYFALL.cream,
-                textDecoration: grey ? 'line-through' : 'none',
-                overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-              }}>
-                {loc.text}
-              </span>
-            </button>
-          )
-        })}
-      </div>
-    </div>
+      {gs.locations.map(loc => {
+        const out = crossed.has(loc.id)
+        return (
+          <button
+            key={loc.id}
+            type="button"
+            className="pg-focus"
+            onClick={() => onGuess(loc.text)}
+            style={{
+              width: '100%', minHeight: 48, display: 'flex', alignItems: 'center', textAlign: 'left', padding: '0 4px',
+              background: 'transparent', borderBottom: `1px solid ${chalkA(0.08)}`,
+              ...T.body, color: out ? chalkA(0.38) : C.chalk, textDecoration: out ? 'line-through' : 'none',
+            }}
+          >
+            {loc.text}
+          </button>
+        )
+      })}
+    </Sheet>
   )
 }
 
-// Static "Your Cover" display used once a role is locked in — on the main discussion screen for
-// non-Moles (always true there, since that screen only ever renders once every role is set) and
-// reused inside RoleSetupScreen for a non-Mole who's already submitted and is waiting on others.
-function RoleDisplay({ role }: { role: string }) {
-  return (
-    <div className="w-full text-center" style={{ borderRadius: 4, padding: 11, background: 'rgba(51,80,107,.1)', border: `1px solid ${SPYFALL.inkBlue}66` }}>
-      <p style={{ fontFamily: SPYFALL_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 2, color: SPYFALL.muted, textTransform: 'uppercase', marginBottom: 4 }}>Your Cover</p>
-      <p style={{ fontFamily: SPYFALL_FONT_DISPLAY, fontSize: 15, color: SPYFALL.cream }}>{role}</p>
-    </div>
-  )
-}
-
-// A dedicated screen shown while a custom (roleless) location's round is waiting on every
-// non-Mole to submit a role — the discussion clock hasn't started yet (currentRound.timerEndsAt
-// is null). The Mole just waits; a non-Mole without a role yet gets the input (with the running
-// list of banned/taken roles so they don't waste a guess); a non-Mole who's already submitted
-// waits alongside the Mole. The moment the last non-Mole submits, timerEndsAt gets set server-side
-// and this whole screen is naturally replaced by the normal discussion screen on next render.
-function RoleSetupScreen({
-  game, gs, round, isSpy,
-}: {
-  game: GameHook; gs: SpyfallGameState; round: NonNullable<SpyfallGameState['currentRound']>; isSpy: boolean
+function SpyfallHud({ gs, round, myPlayerId, amHost, onLeave, onCloseRoom }: {
+  gs: SpyfallGameState; round: Round; myPlayerId: string; amHost: boolean; onLeave: () => void; onCloseRoom: () => void
 }) {
+  const [open, setOpen] = useState<HudItem | null>(null)
+  const close = () => setOpen(null)
+  return (
+    <>
+      <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 40 }}>
+        <div style={{ maxWidth: 480, margin: '0 auto' }}>
+          <HUD active={open} items={['myCard', 'rules', 'settings']} onSelect={item => setOpen(open === item ? null : item)} />
+        </div>
+      </div>
+      {open === 'myCard' && (
+        <Sheet title="My card" onClose={close}>
+          <div style={{ display: 'flex', justifyContent: 'center', padding: '12px 0 8px' }}>
+            <SpyfallCard round={round} myPlayerId={myPlayerId} width={220} />
+          </div>
+        </Sheet>
+      )}
+      {open === 'rules' && <RulesSheet onClose={close} />}
+      {open === 'settings' && (
+        <RoomSettingsSheet amHost={amHost} onLeave={onLeave} onCloseRoom={gs.hostId === myPlayerId ? onCloseRoom : undefined} onClose={close} />
+      )}
+    </>
+  )
+}
+
+// ── Secret reveal (build-your-own locations: everyone picks a role first) ────
+
+// A custom (roleless) location's round waits here until every non-Mole has written a role —
+// the discussion clock hasn't started yet (currentRound.timerEndsAt is null). The moment the last
+// one submits, timerEndsAt is set server-side and the discussion screen takes over.
+function RoleSetupScreen({ game, gs, round, isSpy }: { game: GameHook; gs: SpyfallGameState; round: Round; isSpy: boolean }) {
   const { myPlayerId, updateRoom, leaveGame, closeRoom } = game
   const [roleInput, setRoleInput] = useState('')
   const [showMenu, setShowMenu] = useState(false)
@@ -138,13 +149,13 @@ function RoleSetupScreen({
   const [rejectedMsg, setRejectedMsg] = useState<string | null>(null)
 
   const myRole = round.roleAssignments[myPlayerId]
-  const nonSpyIds = gs.seatOrder.filter(id => id !== round.spyId)
-  const readyCount = nonSpyIds.filter(id => !!round.roleAssignments[id]).length
+  const waitingOn = gs.seatOrder.filter(id => id !== round.spyId && !round.roleAssignments[id] && gs.players[id]).map(id => gs.players[id].name)
+  const needsRole = !isSpy && !myRole
 
   useEffect(() => {
     if (!pendingText) return
     if (round.bannedRoles.includes(pendingText.toLowerCase()) && !round.roleAssignments[myPlayerId]) {
-      setRejectedMsg(`"${pendingText}" was already taken by someone else — you both need a new role!`)
+      setRejectedMsg(`Someone else also picked “${pendingText}”, so you both need a different role.`)
       setPendingText(null)
     } else if (round.roleAssignments[myPlayerId] === pendingText) {
       setPendingText(null)
@@ -162,107 +173,40 @@ function RoleSetupScreen({
   }
 
   return (
-    <div className="h-dvh overflow-hidden flex flex-col relative" style={{ background: BG_SPYFALL, paddingTop: 'env(safe-area-inset-top)' }}>
-      <DeskLampGlow tint={isSpy ? 'rgba(156,43,46,.14)' : undefined} />
-      <TopBar label="Your card" showMenu={() => setShowMenu(true)} />
-      {showMenu && <OptionsMenu onClose={() => setShowMenu(false)} onLeave={leaveGame} onCloseRoom={gs.hostId === myPlayerId ? closeRoom : undefined} isHost={gs.hostId === myPlayerId} />}
-
-      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center gap-3.5 px-[18px] py-4" style={{ position: 'relative', zIndex: 5 }}>
-        {isSpy ? (
-          <>
-            <div style={{ position: 'relative', width: 230 }}>
-              <PaperCard style={{ padding: '26px 18px', textAlign: 'center' }}>
-                <p style={{ fontFamily: SPYFALL_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 2, color: '#5a4f3c', textTransform: 'uppercase', marginBottom: 10 }}>Location Briefing</p>
-                <RedactBar />
-                <RedactBar width="70%" style={{ margin: '8px auto 0' }} />
-              </PaperCard>
-              <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <InkStamp label="CLASSIFIED" rotate={-10} />
-              </div>
-            </div>
-            <div className="text-center">
-              <p style={{ fontFamily: SPYFALL_FONT_DISPLAY, fontSize: 22, color: SPYFALL.stampRed, letterSpacing: 1 }}>YOU ARE THE MOLE</p>
-              <p style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 12.5, color: 'rgba(156,143,116,.9)', marginTop: 8, lineHeight: 1.55, maxWidth: 250 }}>
-                No file for you. Listen close, blend in, and wait for the others to write their cover stories.
-              </p>
-            </div>
-          </>
-        ) : myRole ? (
-          <>
-            <div className="w-full max-w-sm"><RoleDisplay role={myRole} /></div>
-            <p style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 13, color: 'rgba(156,143,116,.85)', textAlign: 'center' }}>
-              Waiting for other witnesses to choose their roles…
-            </p>
-          </>
-        ) : (
-          <div className="w-full flex flex-col items-center gap-3" style={{ maxWidth: 250 }}>
-            <PaperCard style={{ padding: '20px 18px', textAlign: 'center', width: '100%' }}>
-              <p style={{ fontFamily: SPYFALL_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 2, color: '#5a4f3c', textTransform: 'uppercase', marginBottom: 8 }}>Location Briefing</p>
-              <p style={{ fontFamily: SPYFALL_FONT_DISPLAY, fontSize: 21, color: SPYFALL.inkBlue }}>{round.location}</p>
-            </PaperCard>
-            <p style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 12, color: 'rgba(156,143,116,.9)', textAlign: 'center' }}>
-              No preset cover for this one — write your own alibi below.
-            </p>
-            {rejectedMsg && (
-              <p style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 12, color: SPYFALL.stampRedBright, textAlign: 'center' }}>{rejectedMsg}</p>
-            )}
-            <div className="w-full flex gap-2">
-              <input
-                className="spyfall-paper-grain flex-1"
-                value={roleInput}
-                onChange={e => setRoleInput(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && handleSetRole()}
-                placeholder="e.g. Manager, Regular Customer…"
-                maxLength={30}
-                autoFocus
-                style={{
-                  height: 42, borderRadius: 3, padding: '0 12px',
-                  background: SPYFALL.paper, border: 'none',
-                  color: SPYFALL.ink, fontFamily: SPYFALL_FONT_BODY, fontSize: 13,
-                }}
-              />
-              <button
-                onClick={handleSetRole}
-                disabled={!roleInput.trim()}
-                className="touch-manipulation active:scale-95 transition-transform"
-                style={{
-                  width: 60, height: 42, borderRadius: 3, flexShrink: 0,
-                  background: roleInput.trim() ? `linear-gradient(145deg, ${SPYFALL.stampRedLight}, ${SPYFALL.stampRedDeep})` : 'rgba(156,143,116,.15)',
-                  color: roleInput.trim() ? '#f2e6d0' : 'rgba(156,143,116,.4)',
-                  fontFamily: SPYFALL_FONT_DISPLAY, fontSize: 11,
-                }}
-              >
-                SET
-              </button>
-            </div>
-            {round.bannedRoles.length > 0 && (
-              <p style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 10.5, color: 'rgba(156,143,116,.7)', textAlign: 'center' }}>
-                Already taken this round: {round.bannedRoles.join(', ')}
-              </p>
-            )}
+    <Screen fixedHeight>
+      <TopStrip phase="Your card" right={<IconButton icon="sliders" label="Settings" onClick={() => setShowMenu(true)} />} />
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 20, padding: '16px 16px 20px' }}>
+        <SpyfallCard round={round} myPlayerId={myPlayerId} width={needsRole ? 190 : 240} reveal />
+        {needsRole && (
+          <div style={{ width: '100%' }}>
+            <Field
+              label="Your role at this location" value={roleInput} onChange={setRoleInput} maxLength={30}
+              placeholder="Manager, regular customer…" error={rejectedMsg}
+              helper={round.bannedRoles.length > 0 ? `Already taken this round: ${list(round.bannedRoles)}.` : 'Nobody else will see it until the round ends.'}
+              onKeyDown={e => { if (e.key === 'Enter') handleSetRole() }}
+            />
           </div>
         )}
-
-        <p style={{ fontFamily: SPYFALL_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 2, color: SPYFALL.muted, textTransform: 'uppercase', marginTop: 6 }}>
-          {readyCount} / {nonSpyIds.length} witnesses ready
-        </p>
       </div>
-    </div>
+      <ActionTray safeBottom>
+        {needsRole
+          ? <PrimaryButton label="Set my role" onClick={handleSetRole} disabled={!roleInput.trim()} />
+          : <WaitingTray names={waitingOn} label={waitingOn.length ? undefined : 'Starting the round…'} />}
+      </ActionTray>
+      {showMenu && (
+        <RoomSettingsSheet amHost={gs.hostId === myPlayerId} onLeave={leaveGame} onCloseRoom={gs.hostId === myPlayerId ? closeRoom : undefined} onClose={() => setShowMenu(false)} />
+      )}
+    </Screen>
   )
 }
 
-// A called vote pulls EVERY player into this mandatory full-screen page (not a dismissible
-// sheet — there's no way to back out except waiting out the clock) for the full VOTE_WINDOW_MS
-// (30s), always — it never resolves early. Anyone can change their vote as many times as they
-// like right up until the timer hits 0, at which point it resolves — ending the round either
-// way — only if everyone (bar the accused) unanimously agrees on one suspect; anything short of
-// that (including a clear but non-unanimous majority) resolves to nothing and play continues.
-// See castSpyfallVote/resolveSpyfallVoteTimeout in spyfallLogic.ts for the actual resolution logic.
-function VotePage({
-  gs, myPlayerId, onVote,
-}: {
-  gs: SpyfallGameState; myPlayerId: string; onVote: (suspectId: string) => void
-}) {
+// ── Decide: who's the Mole? ──────────────────────────────────────────────────
+
+// A called vote pulls EVERY player into this screen for the full vote window, always — it never
+// resolves early. Votes can change until the clock hits 0; then it resolves (ending the round)
+// only if everyone bar the accused agrees on one suspect. See castSpyfallVote /
+// resolveSpyfallVoteTimeout in spyfallLogic.ts for the actual resolution logic.
+function VotePage({ gs, myPlayerId, onVote }: { gs: SpyfallGameState; myPlayerId: string; onVote: (suspectId: string) => void }) {
   const vote = gs.activeVote!
   const [secondsLeft, setSecondsLeft] = useState(Math.max(0, Math.ceil((vote.deadline - Date.now()) / 1000)))
   useEffect(() => {
@@ -275,78 +219,90 @@ function VotePage({
   const votedCount = Object.keys(vote.votes).length
   const tally: Record<string, number> = {}
   for (const suspectId of Object.values(vote.votes)) tally[suspectId] = (tally[suspectId] ?? 0) + 1
-  const candidates = gs.seatOrder.filter(id => gs.players[id] && id !== myPlayerId)
+  const order = gs.seatOrder.filter(id => gs.players[id])
+  const initials = initialsFor(order.map(id => gs.players[id].name))
+  const candidates = order.filter(id => id !== myPlayerId)
 
   return (
-    <div className="h-dvh overflow-hidden flex flex-col relative" style={{ background: BG_SPYFALL, paddingTop: 'env(safe-area-inset-top)' }}>
-      <DeskLampGlow tint="rgba(156,43,46,.22)" swing />
-      <TopStrip phase="Vote" clock={{ secondsLeft }} />
-      <div className="flex-1 min-h-0 overflow-y-auto relative z-[1] flex flex-col items-center gap-3 px-[18px] py-2">
-        <p style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 11.5, color: 'rgba(156,143,116,.9)', textAlign: 'center' }}>
-          {callerName} called an interrogation. Everyone else must unanimously agree on one suspect (they don't need to vote themselves) — a split vote just returns to discussion. You can change your mind as many times as you like until the timer runs out.
+    <Screen fixedHeight>
+      <TopStrip phase={`Vote, ${votedCount} of ${order.length} voted`} clock={{ secondsLeft, fraction: secondsLeft / (VOTE_WINDOW_MS / 1000) }} />
+      <div style={{ padding: '14px 16px 0', flex: 'none' }}>
+        <h1 style={{ ...T.title, color: C.chalk, margin: 0 }}>Who’s the Mole?</h1>
+        <p style={{ ...T.small, color: C.smoke, margin: '4px 0 0' }}>
+          {callerName} called the vote. Pick one player. Everyone else has to agree on the same player before time runs out. You can change your pick.
         </p>
-        <p style={{ fontFamily: SPYFALL_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 2, color: SPYFALL.muted, textTransform: 'uppercase' }}>
-          {votedCount} / {gs.seatOrder.length} have testified
-        </p>
-        <div className="w-full max-w-sm flex flex-col gap-1.5">
-          {candidates.map(id => {
-            const p = gs.players[id]
-            const count = tally[id] ?? 0
-            const selected = myVote === id
-            return (
-              <button
-                key={id}
-                onClick={() => onVote(id)}
-                className="w-full touch-manipulation active:scale-[.98] transition-transform flex items-center gap-2.5"
-                style={{
-                  height: 52, padding: '0 12px', borderRadius: 3,
-                  background: SPYFALL.paper,
-                  border: selected ? `2px solid ${SPYFALL.stampRed}` : 'none',
-                }}
-              >
-                <RedactBar width={30} height={30} style={{ flexShrink: 0 }} />
-                <span style={{ fontFamily: SPYFALL_FONT_BODY, fontWeight: 700, fontSize: 13.5, color: SPYFALL.ink, flex: 1, textAlign: 'left' }}>{p.name}</span>
-                {count > 0 && <span style={{ fontFamily: SPYFALL_FONT_DISPLAY, fontSize: 13, color: SPYFALL.stampRed }}>{count}</span>}
-              </button>
-            )
-          })}
-        </div>
       </div>
-    </div>
+      <div role="radiogroup" aria-label="Who's the Mole?" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 12px 8px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+        {candidates.map(id => {
+          const p = gs.players[id]
+          const count = tally[id] ?? 0
+          const selected = myVote === id
+          return (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              className="pg-focus"
+              onClick={() => onVote(id)}
+              style={{
+                display: 'flex', alignItems: 'center', gap: 12, minHeight: 56, padding: '0 12px', borderRadius: 10, textAlign: 'left',
+                background: selected ? 'var(--pg-raised)' : 'transparent', border: `1.5px solid ${selected ? chalkA(0.7) : 'transparent'}`,
+                touchAction: 'manipulation',
+              }}
+            >
+              <span style={{
+                width: 24, height: 24, borderRadius: '50%', flex: 'none', boxSizing: 'border-box',
+                border: selected ? 'none' : `2px solid ${chalkA(0.4)}`, background: selected ? C.chalk : 'transparent',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', color: C.ink,
+              }}>
+                {selected && <Icon name="check" size={16} strokeWidth={2.4} />}
+              </span>
+              <Token name={p.name} initials={initials[order.indexOf(id)]} size={32} showName={false} />
+              <span style={{ ...T.label, color: C.chalk, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
+              <span style={{ ...T.tally, fontSize: 18, color: C.chalk, minWidth: 14, textAlign: 'right' }} aria-label={`${count} ${count === 1 ? 'vote' : 'votes'}`}>{count}</span>
+            </button>
+          )
+        })}
+      </div>
+      <ActionTray safeBottom>
+        <WaitingTray names={[]} label={myVote ? `You picked ${gs.players[myVote]?.name}. You can change it until time runs out.` : 'Tap the player you think is the Mole.'} />
+      </ActionTray>
+    </Screen>
   )
 }
 
+// ── Result ───────────────────────────────────────────────────────────────────
+
 function RoundResultScreen({ game, gs }: { game: GameHook; gs: SpyfallGameState }) {
-  const { spyfallAmHost, updateRoom } = game
+  const { spyfallAmHost, updateRoom, myPlayerId } = game
   const result = gs.roundResult!
   const spyName = gs.players[result.spyId]?.name ?? '?'
-  const spyWon = result.kind === 'spyGuessedRight' || result.kind === 'timeExpired' || result.kind === 'spyEscapedVote'
-  const winColor = spyWon ? SPYFALL.stampRed : SPYFALL.inkBlue
+  const custom = gs.locationMode === 'custom'
+  const host = gs.players[gs.hostId]
 
   let verdict: string
   let detail: string
   switch (result.kind) {
     case 'spyCaught':
-      verdict = 'MOLE CAUGHT'
-      detail = `${spyName} was the Mole. Case closed in the witnesses' favor.`
+      verdict = 'Mole caught'
+      detail = `${spyName} was the Mole. Everyone else wins.`
       break
-    case 'spyEscapedVote': {
-      const accusedName = gs.players[result.accusedId]?.name ?? '?'
-      verdict = 'WRONG SUSPECT'
-      detail = `Everyone unanimously accused ${accusedName} — not the Mole! ${spyName} wins the case!`
+    case 'spyEscapedVote':
+      verdict = 'Wrong suspect'
+      detail = `Everyone accused ${gs.players[result.accusedId]?.name ?? '?'}, but ${spyName} was the Mole. The Mole wins.`
       break
-    }
     case 'spyGuessedRight':
-      verdict = 'CASE CRACKED'
-      detail = `${spyName} correctly named the location and wins!`
+      verdict = 'The Mole found it'
+      detail = `${spyName} named the location. The Mole wins.`
       break
     case 'spyGuessedWrong':
-      verdict = 'MOLE EXPOSED'
-      detail = `${spyName} guessed "${result.guess}" — wrong! Everyone else wins!`
+      verdict = 'Wrong guess'
+      detail = `${spyName} guessed ${result.guess}. Everyone else wins.`
       break
     case 'timeExpired':
-      verdict = 'CASE COLD'
-      detail = `${spyName} was the Mole and was never caught. The Mole wins!`
+      verdict = 'Time’s up'
+      detail = `${spyName} was the Mole and was never caught. The Mole wins.`
       break
   }
 
@@ -354,57 +310,59 @@ function RoundResultScreen({ game, gs }: { game: GameHook; gs: SpyfallGameState 
     .filter(id => gs.players[id])
     .sort((a, b) => gs.players[b].score - gs.players[a].score)
 
-  async function handleNext() {
-    await updateRoom(nextSpyfallRound(gs) as Record<string, unknown>)
-  }
-  async function handleBackToLobby() {
-    await updateRoom(returnToSpyfallLobby(gs) as Record<string, unknown>)
-  }
-
   return (
-    <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: BG_SPYFALL, paddingTop: 'env(safe-area-inset-top)' }}>
-      <DeskLampGlow tint={`${winColor}33`} />
-      <div className="flex-1 flex flex-col z-10 px-5 gap-3.5 overflow-y-auto items-center justify-center" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)' }}>
-        <InkStamp label={verdict} color={winColor} rotate={-6} fontSize={22} />
-        <p style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 12.5, color: 'rgba(156,143,116,.9)', textAlign: 'center' }}>{detail}</p>
-        <PaperCard style={{ width: '100%', padding: 14, textAlign: 'center' }}>
-          <p style={{ fontFamily: SPYFALL_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 2, color: '#5a4f3c', textTransform: 'uppercase', marginBottom: 6 }}>The Location Was</p>
-          <p style={{ fontFamily: SPYFALL_FONT_DISPLAY, fontSize: 18, color: SPYFALL.inkBlue }}>{result.location}</p>
-        </PaperCard>
-        <div className="w-full" style={{ borderRadius: 4, padding: 14, background: 'rgba(230,220,192,.05)', border: '1px solid rgba(156,133,88,.25)' }}>
-          <p style={{ fontFamily: SPYFALL_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 2, color: SPYFALL.muted, textTransform: 'uppercase', marginBottom: 8, textAlign: 'center' }}>Case Tally</p>
-          <div className="flex flex-col gap-1.5">
-            {scoreboard.map(id => {
-              const p = gs.players[id]
-              return (
-                <div key={id} className="flex items-center gap-2">
-                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: p.color, flexShrink: 0 }} />
-                  <span style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 13, color: SPYFALL.cream, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
-                  <span style={{ fontFamily: SPYFALL_FONT_DISPLAY, fontSize: 13, color: SPYFALL.cream }}>{p.score}</span>
-                </div>
-              )
-            })}
-          </div>
+    <Screen fixedHeight>
+      <TopStrip phase="Round over" />
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 16px 12px' }}>
+        <h1 style={{ ...T.title, color: C.chalk, margin: 0 }}>{verdict}</h1>
+        <p style={{ ...T.body, color: C.chalk, margin: '6px 0 0' }}>{detail}</p>
+        <div style={{ marginTop: 16, padding: '12px 14px', borderRadius: 12, background: 'var(--pg-raised)' }}>
+          <div style={{ ...T.small, color: C.smoke }}>The location was</div>
+          <div style={{ ...T.heading, color: C.chalk, marginTop: 2 }}>{result.location}</div>
         </div>
-        {spyfallAmHost ? (
-          <div className="w-full flex flex-col gap-2.5 mt-1">
-            <SpyfallCTA label="Next round" onClick={handleNext} />
-            <SecondaryButton compact label="Back to the lobby to add locations" onClick={handleBackToLobby} />
-          </div>
-        ) : (
-          <div className="w-full" style={{ marginTop: 8 }}><WaitingTray names={[]} label="Waiting for the host to start the next round" /></div>
-        )}
+        <h2 style={{ ...T.label, color: C.smoke, margin: '18px 0 4px' }}>Scores</h2>
+        {scoreboard.map(id => {
+          const p = gs.players[id]
+          return (
+            <div key={id} style={{ display: 'flex', alignItems: 'center', minHeight: 36, borderBottom: `1px solid ${chalkA(0.08)}` }}>
+              <span style={{ ...T.label, color: id === myPlayerId ? C.highlighter : C.chalk, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {id === myPlayerId ? 'You' : p.name}
+              </span>
+              <span style={{ ...T.tally, fontSize: 18, color: C.chalk }}>{p.score}</span>
+            </div>
+          )
+        })}
       </div>
-    </div>
+      <ActionTray safeBottom>
+        {spyfallAmHost ? (
+          <>
+            <PrimaryButton label="Next round" onClick={() => updateRoom(nextSpyfallRound(gs) as Record<string, unknown>)} />
+            {custom && <div style={{ ...T.small, color: C.smoke, textAlign: 'center', marginTop: -4 }}>Uses the same {gs.locations.length} locations.</div>}
+            <div style={{ display: 'flex', gap: 8 }}>
+              {custom && (
+                <SecondaryButton compact label="Edit locations" style={{ flex: 1, width: 'auto', minWidth: 0 }}
+                  onClick={() => updateRoom(editSpyfallLocations(gs) as Record<string, unknown>)} />
+              )}
+              <SecondaryButton compact label="Back to the lobby" style={{ flex: 1, width: 'auto', minWidth: 0 }}
+                onClick={() => updateRoom(returnToSpyfallLobby(gs) as Record<string, unknown>)} />
+            </div>
+          </>
+        ) : (
+          <WaitingTray names={host ? [host.name] : []} label={host ? `Waiting for ${host.name} to start the next round` : 'Waiting for the host'} />
+        )}
+      </ActionTray>
+    </Screen>
   )
 }
+
+// ── Play: questions ──────────────────────────────────────────────────────────
 
 export function SpyfallPlayScreen({ game }: { game: GameHook }) {
   const { spyfallGameState, spyfallAmHost, myPlayerId, updateRoom, leaveGame, closeRoom } = game
   const [timeLeft, setTimeLeft] = useState<number | null>(null)
-  const [showMenu, setShowMenu] = useState(false)
   const [showGuess, setShowGuess] = useState(false)
-  const [greyedOut, setGreyedOut] = useState<Set<string>>(new Set())
+  const [showMyCard, setShowMyCard] = useState(false)
+  const [crossed, setCrossed] = useState<Set<string>>(new Set())
   const roundResolvedForRef = useRef<number | null>(null)
   const voteResolvedForRef = useRef<number | null>(null)
   const gsRef = useRef(spyfallGameState)
@@ -448,37 +406,29 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spyfallGameState?.activeVote?.deadline, spyfallAmHost])
 
-  // The Mole's private "ruled out" marks are purely local scratch state — reset the moment a new
-  // round starts (a fresh location makes the old marks meaningless anyway).
+  // Crossed-out locations are purely local scratch marks — reset when a new round starts.
   useEffect(() => {
-    setGreyedOut(new Set())
+    setCrossed(new Set())
   }, [spyfallGameState?.currentRound?.locationId])
 
   if (!spyfallGameState || !spyfallGameState.currentRound) return null
   const gs = spyfallGameState
   const round = gs.currentRound!
 
-  if (gs.roundResult) {
-    return <RoundResultScreen game={game} gs={gs} />
-  }
+  if (gs.roundResult) return <RoundResultScreen game={game} gs={gs} />
 
   async function handleCastVote(suspectId: string) {
     await updateRoom(castSpyfallVote(gs, myPlayerId, suspectId) as Record<string, unknown>)
   }
 
-  // A called vote takes over every player's screen — mandatory, not dismissible — until it
-  // either resolves (unanimous agreement, ending the round) or the 30s clock runs out.
-  if (gs.activeVote) {
-    return <VotePage gs={gs} myPlayerId={myPlayerId} onVote={handleCastVote} />
-  }
+  // A called vote takes over every player's screen until it resolves or the clock runs out.
+  if (gs.activeVote) return <VotePage gs={gs} myPlayerId={myPlayerId} onVote={handleCastVote} />
 
   const isSpy = round.spyId === myPlayerId
 
-  // Custom (roleless) locations wait here until every non-Mole has a role — the discussion clock
+  // Build-your-own locations wait here until every non-Mole has a role — the discussion clock
   // (timerEndsAt) doesn't start until then, so this check doubles as "are we still waiting."
-  if (round.timerEndsAt === null) {
-    return <RoleSetupScreen game={game} gs={gs} round={round} isSpy={isSpy} />
-  }
+  if (round.timerEndsAt === null) return <RoleSetupScreen game={game} gs={gs} round={round} isSpy={isSpy} />
 
   async function handleCallVote() {
     await updateRoom(callSpyfallVote(gs, myPlayerId) as Record<string, unknown>)
@@ -487,8 +437,8 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
     setShowGuess(false)
     await updateRoom(guessSpyfallLocation(gs, text) as Record<string, unknown>)
   }
-  function toggleGreyed(locationId: string) {
-    setGreyedOut(prev => {
+  function toggleCrossed(locationId: string) {
+    setCrossed(prev => {
       const next = new Set(prev)
       if (next.has(locationId)) next.delete(locationId)
       else next.add(locationId)
@@ -496,72 +446,79 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
     })
   }
 
-  return (
-    <div className="h-dvh overflow-hidden flex flex-col relative" style={{ background: BG_SPYFALL, paddingTop: 'env(safe-area-inset-top)' }}>
-      <DeskLampGlow tint={isSpy ? 'rgba(156,43,46,.18)' : 'rgba(51,80,107,.16)'} />
-      <TopBar label="Questions" showMenu={() => setShowMenu(true)} />
-      {showMenu && <OptionsMenu onClose={() => setShowMenu(false)} onLeave={leaveGame} onCloseRoom={spyfallAmHost ? closeRoom : undefined} isHost={spyfallAmHost} />}
-
-      <div className="flex-1 min-h-0 overflow-y-auto relative z-[1]">
-        <div className="flex flex-col items-center gap-3.5 px-[18px] py-4 w-full" style={{ minHeight: '100%' }}>
-          <div style={{ textAlign: 'center' }}>
-            <p style={{ fontFamily: SPYFALL_FONT_DISPLAY, fontSize: 'clamp(38px, 13vw, 44px)', lineHeight: 1, color: timeLeft !== null && timeLeft <= 30 ? SPYFALL.stampRedBright : SPYFALL.cream }}>
-              {timeLeft !== null ? `${Math.floor(timeLeft / 60)}:${String(timeLeft % 60).padStart(2, '0')}` : '—'}
-            </p>
-            <p style={{ fontFamily: SPYFALL_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 3, color: SPYFALL.muted, marginTop: 4, textTransform: 'uppercase' }}>time on the clock</p>
-          </div>
-
-          {isSpy ? (
-            <div className="w-full max-w-sm flex flex-col items-center gap-3.5">
-              <PaperCard style={{ width: '100%', padding: 16, textAlign: 'center' }}>
-                <p style={{ fontFamily: SPYFALL_FONT_DISPLAY, fontSize: 20, color: SPYFALL.stampRed, letterSpacing: 1 }}>YOU ARE THE MOLE</p>
-                <p style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 12, color: '#5a4f3c', marginTop: 8, lineHeight: 1.5 }}>
-                  Listen closely, blend in, and try to figure out the location — or bluff your way to the end of the clock.
-                </p>
-              </PaperCard>
-              <button
-                onClick={() => setShowGuess(true)}
-                className="w-full touch-manipulation active:scale-[.97] transition-transform"
-                style={{ height: 48, borderRadius: 3, border: `1.5px dashed rgba(156,43,46,.55)`, background: 'transparent', color: SPYFALL.stampRedBright, fontFamily: SPYFALL_FONT_DISPLAY, fontSize: 13 }}
-              >
-                🎯 Guess The Location
-              </button>
-            </div>
-          ) : (
-            <div className="w-full max-w-sm flex flex-col items-center gap-3.5">
-              <PaperCard style={{ width: '100%', padding: 16, textAlign: 'center' }}>
-                <p style={{ fontFamily: SPYFALL_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 2, color: '#5a4f3c', textTransform: 'uppercase', marginBottom: 6 }}>Location Briefing</p>
-                <p style={{ fontFamily: SPYFALL_FONT_DISPLAY, fontSize: 21, color: SPYFALL.inkBlue }}>{round.location}</p>
-              </PaperCard>
-              {round.roleAssignments[myPlayerId] && <RoleDisplay role={round.roleAssignments[myPlayerId]} />}
-            </div>
-          )}
-
-          <LocationReferenceList locations={gs.locations} greyedOut={greyedOut} onToggle={isSpy ? toggleGreyed : undefined} interactive={isSpy} />
-
-          {gs.lastVoteOutcome && (
-            <PaperCard style={{ width: '100%', maxWidth: 384, padding: 12, textAlign: 'center' }}>
-              <p style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 12, color: SPYFALL.ink }}>
-                {gs.lastVoteOutcome.accusedId
-                  ? `Interrogation named ${gs.players[gs.lastVoteOutcome.accusedId]?.name ?? '?'} but wasn't unanimous — discussion continues.`
-                  : 'Interrogation timed out without reaching unanimous agreement — discussion continues.'}
-              </p>
-            </PaperCard>
-          )}
-
-          <button
-            onClick={handleCallVote}
-            className="w-full max-w-sm touch-manipulation active:scale-[.97] transition-transform"
-            style={{ height: 46, borderRadius: 3, border: `1.5px dashed rgba(156,43,46,.55)`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: SPYFALL.stampRedBright, fontFamily: SPYFALL_FONT_DISPLAY, fontSize: 13 }}
-          >
-            📢 CALL AN INTERROGATION
-          </button>
-        </div>
+  const notice: ReactNode = gs.lastVoteOutcome && (
+    <div role="status" style={{ margin: '12px 16px 0', padding: '10px 14px', borderRadius: 12, background: 'var(--pg-raised)', flex: 'none' }}>
+      <div style={{ ...T.label, color: C.chalk }}>
+        {gs.lastVoteOutcome.accusedId
+          ? `Most people picked ${gs.players[gs.lastVoteOutcome.accusedId]?.name ?? '?'}, but not everyone agreed.`
+          : 'Time ran out before everyone agreed.'}
       </div>
-
-      {showGuess && (
-        <GuessLocationSheet gs={gs} greyedOut={greyedOut} onGuess={handleGuess} onClose={() => setShowGuess(false)} />
-      )}
+      <div style={{ ...T.small, color: C.smoke, marginTop: 2 }}>Keep asking questions.</div>
     </div>
+  )
+
+  return (
+    <>
+      <Screen fixedHeight>
+        <TopStrip phase="Questions" clock={timeLeft !== null ? { secondsLeft: timeLeft, fraction: timeLeft / gs.discussionSeconds } : undefined} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', flex: 'none' }}>
+          <MiniCard onClick={() => setShowMyCard(true)} label="Open my card" />
+          <div>
+            <div style={{ ...T.label, color: C.chalk }}>Your card</div>
+            <div style={{ ...T.small, color: C.smoke }}>Tap it, then hold to see your {isSpy ? 'card' : 'location and role'}.</div>
+          </div>
+        </div>
+        <div style={{ padding: '4px 16px 0', flex: 'none' }}>
+          <div style={{ ...T.lead, color: C.chalk }}>{isSpy ? 'Blend in and work out where you are' : 'Ask anyone a question about the location'}</div>
+          <div style={{ ...T.small, color: C.smoke, marginTop: 2 }}>{isSpy ? 'Guess the location whenever you’re ready. You get one guess.' : 'Then it’s their turn to ask someone.'}</div>
+        </div>
+        {notice}
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+          <div style={{ padding: '14px 16px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <span style={{ ...T.label, color: C.chalk }}>Locations</span>
+            <span style={{ ...T.small, color: C.smoke }}>Tap to cross one out</span>
+          </div>
+          <div style={{ padding: '4px 16px 12px', display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: 16 }}>
+            {gs.locations.map(loc => {
+              const out = crossed.has(loc.id)
+              return (
+                <button
+                  key={loc.id}
+                  type="button"
+                  className="pg-focus"
+                  aria-pressed={out}
+                  onClick={() => toggleCrossed(loc.id)}
+                  style={{
+                    minHeight: 40, display: 'flex', alignItems: 'center', textAlign: 'left', padding: 0, background: 'transparent',
+                    borderBottom: `1px solid ${chalkA(0.06)}`, minWidth: 0,
+                  }}
+                >
+                  <span style={{
+                    ...T.label, color: out ? chalkA(0.38) : C.chalk, textDecoration: out ? 'line-through' : 'none',
+                    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                  }}>
+                    {loc.text}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+        <ActionTray>
+          {isSpy && <PrimaryButton label="Guess the location" onClick={() => setShowGuess(true)} />}
+          <SecondaryButton compact={isSpy} label="Call a vote" onClick={handleCallVote} />
+        </ActionTray>
+        <HudSpace />
+      </Screen>
+      <SpyfallHud gs={gs} round={round} myPlayerId={myPlayerId} amHost={spyfallAmHost} onLeave={leaveGame} onCloseRoom={closeRoom} />
+      {showMyCard && (
+        <Sheet title="My card" onClose={() => setShowMyCard(false)}>
+          <div style={{ display: 'flex', justifyContent: 'center', padding: '12px 0 8px' }}>
+            <SpyfallCard round={round} myPlayerId={myPlayerId} width={220} />
+          </div>
+        </Sheet>
+      )}
+      {showGuess && <GuessLocationSheet gs={gs} crossed={crossed} onGuess={handleGuess} onClose={() => setShowGuess(false)} />}
+    </>
   )
 }

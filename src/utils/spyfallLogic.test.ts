@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   buildInitialSpyfallState, buildSpyfallPlayer, addLocation, removeLocation,
   castSpyfallVote, resolveSpyfallVoteTimeout, MAX_LOCATIONS,
+  startSpyfallRound, nextSpyfallRound, editSpyfallLocations, returnToSpyfallLobby, beginSpyfallSetup,
 } from './spyfallLogic'
 import type { SpyfallGameState } from '../types/spyfall'
 
@@ -101,5 +102,43 @@ describe('Spyfall voting', () => {
     expect(result.roundResult).toBeUndefined()
     expect(result.activeVote).toBeNull()
     expect(result.lastVoteOutcome).toEqual({ accusedId: null, wasSpy: false })
+  })
+})
+
+describe('keeping build-your-own locations between rounds', () => {
+  function customGameWithRound(): SpyfallGameState {
+    let gs = buildInitialSpyfallState('ABCDEF', 'p1', 'Alice')
+    for (const [id, name] of [['p2', 'Bob'], ['p3', 'Cara']]) {
+      gs = { ...gs, players: { ...gs.players, [id]: buildSpyfallPlayer(id, name, false, gs.seatOrder.length) }, seatOrder: [...gs.seatOrder, id] }
+    }
+    for (const loc of ['Submarine', 'Diner', 'Airport', 'Zoo', 'Library']) {
+      gs = { ...gs, ...addLocation(gs, loc, 'p1') } as SpyfallGameState
+    }
+    return { ...gs, ...startSpyfallRound(gs) } as SpyfallGameState
+  }
+
+  it('Next round, Edit locations and Back to the lobby all keep the list', () => {
+    const gs = customGameWithRound()
+    const texts = gs.locations.map(l => l.text)
+    for (const step of [nextSpyfallRound, editSpyfallLocations, returnToSpyfallLobby]) {
+      const next = { ...gs, ...step(gs) } as SpyfallGameState
+      expect(next.locations.map(l => l.text)).toEqual(texts)
+    }
+  })
+
+  it('Edit locations goes straight to the Locations screen with no round in progress', () => {
+    const gs = customGameWithRound()
+    const next = { ...gs, ...editSpyfallLocations(gs) } as SpyfallGameState
+    expect(next.phase).toBe('locations')
+    expect(next.currentRound).toBeNull()
+    expect(next.roundResult).toBeNull()
+  })
+
+  it('starting again from the lobby in build-your-own mode keeps the list', () => {
+    const gs = customGameWithRound()
+    const lobby = { ...gs, ...returnToSpyfallLobby(gs) } as SpyfallGameState
+    const again = { ...lobby, ...beginSpyfallSetup(lobby) } as SpyfallGameState
+    expect(again.phase).toBe('locations')
+    expect(again.locations).toHaveLength(5)
   })
 })

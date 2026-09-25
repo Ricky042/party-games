@@ -205,6 +205,19 @@ export function nextSpyfallRound(gs: SpyfallGameState): Partial<SpyfallGameState
   return startRoundCommon(gs)
 }
 
+// Result screen's "Edit locations" (build-your-own mode): straight back to the shared Locations
+// screen with the current pool kept, skipping the lobby. usedLocationIds is kept too, so the
+// next rounds still prefer locations that haven't come up yet.
+export function editSpyfallLocations(_gs: SpyfallGameState): Partial<SpyfallGameState> {
+  return {
+    phase: 'locations',
+    currentRound: null,
+    activeVote: null,
+    lastVoteOutcome: null,
+    roundResult: null,
+  }
+}
+
 export function returnToSpyfallLobby(_gs: SpyfallGameState): Partial<SpyfallGameState> {
   return {
     phase: 'lobby',
