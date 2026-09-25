@@ -5,7 +5,7 @@ import { SecondaryButton } from './Buttons'
 
 /**
  * Room code display: T.code 44 as `K7Q M2X`, a compact Share button (Web Share API,
- * copy as fallback) and "Read it out: K 7 Q, M 2 X." underneath.
+ * copy as fallback). Screen readers get the code spelled out.
  */
 export function RoomCode({ code }: { code: string }) {
   const [copied, setCopied] = useState(false)
@@ -34,7 +34,6 @@ export function RoomCode({ code }: { code: string }) {
           style={{ width: 'auto', padding: '0 14px' }}
         />
       </div>
-      <div style={{ ...T.small, color: C.smoke, marginTop: 2 }}>Read it out: {spellCode(code)}.</div>
     </div>
   )
 }

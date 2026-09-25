@@ -1,8 +1,9 @@
-import { useId } from 'react'
-import { C, T, RADIUS } from '../tokens'
+import { useId, useState } from 'react'
+import { C, T, RADIUS, chalkA } from '../tokens'
 import { Icon } from '../icons'
 import { useGameTheme } from '../theme'
 import { IconButton } from './Buttons'
+import { Sheet } from './Sheet'
 
 /** Raised track, radius 12, padding 4, 44 px segments; active segment is Chalk with Ink text. */
 export function Segmented<V extends string>({
@@ -69,7 +70,11 @@ export function Stepper({
   )
 }
 
-/** Label on the left; 44 px raised pill with the value and a down chevron. A native <select> sits over it. */
+/**
+ * Label on the left; a 44 px raised pill with the value and a down chevron. Tapping it opens a
+ * bottom sheet listing the options (one 52 px row each, a check on the current one); picking
+ * one closes the sheet. Long lists scroll inside the sheet.
+ */
 export function SelectRow<V extends string>({
   label, value, options, onChange, disabled,
 }: {
@@ -79,29 +84,56 @@ export function SelectRow<V extends string>({
   onChange: (v: V) => void
   disabled?: boolean
 }) {
-  const { lamp } = useGameTheme()
+  const { lamp, lightsDown } = useGameTheme()
+  const [open, setOpen] = useState(false)
   const id = useId()
   const current = options.find(o => o.value === value)?.label ?? value
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 48 }}>
-      <label htmlFor={id} style={{ ...T.label, color: C.chalk, flex: 1 }}>{label}</label>
-      <div style={{
-        position: 'relative', height: 44, padding: '0 10px 0 14px', borderRadius: RADIUS.button, background: lamp.raised,
-        display: 'flex', alignItems: 'center', gap: 6, opacity: disabled ? 0.6 : 1,
-      }}>
-        <span style={{ ...T.label, color: C.chalk }}>{current}</span>
+      <span id={id} style={{ ...T.label, color: C.chalk, flex: 1 }}>{label}</span>
+      <button
+        type="button"
+        className="pg-focus pg-sink"
+        aria-labelledby={id}
+        aria-haspopup="dialog"
+        disabled={disabled}
+        onClick={() => setOpen(true)}
+        style={{
+          height: 44, maxWidth: '62%', padding: '0 10px 0 14px', borderRadius: RADIUS.button,
+          background: lightsDown ? lamp.nightRaised : lamp.raised, border: `1.5px solid ${chalkA(0.18)}`,
+          display: 'flex', alignItems: 'center', gap: 6, opacity: disabled ? 0.5 : 1,
+          cursor: disabled ? 'default' : 'pointer', touchAction: 'manipulation',
+        }}
+      >
+        <span style={{ ...T.label, color: C.chalk, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{current}</span>
         <Icon name="down" size={18} color={C.smoke} />
-        <select
-          id={id}
-          className="pg-focus"
-          value={value}
-          disabled={disabled}
-          onChange={e => onChange(e.target.value as V)}
-          style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', cursor: disabled ? 'default' : 'pointer' }}
-        >
-          {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
-      </div>
+      </button>
+      {open && (
+        <Sheet title={label} onClose={() => setOpen(false)}>
+          <div role="listbox" aria-label={label} style={{ paddingTop: 4 }}>
+            {options.map(o => {
+              const on = o.value === value
+              return (
+                <button
+                  key={o.value}
+                  type="button"
+                  role="option"
+                  aria-selected={on}
+                  className="pg-focus"
+                  onClick={() => { onChange(o.value); setOpen(false) }}
+                  style={{
+                    width: '100%', minHeight: 52, display: 'flex', alignItems: 'center', gap: 12, padding: '0 4px',
+                    background: 'transparent', textAlign: 'left', borderBottom: `1px solid ${chalkA(0.08)}`,
+                  }}
+                >
+                  <span style={{ ...T.body, color: C.chalk, fontWeight: on ? 600 : 420, flex: 1 }}>{o.label}</span>
+                  {on && <Icon name="check" size={20} color={lamp.accent} strokeWidth={2.2} />}
+                </button>
+              )
+            })}
+          </div>
+        </Sheet>
+      )}
     </div>
   )
 }

@@ -264,6 +264,9 @@ export function useGame() {
   const [loading, setLoading]       = useState(false)
   const [error, setError]           = useState<string | null>(null)
   const [roomClosed, setRoomClosed] = useState(false)
+  // Set while this device is closing the room itself, so the host doesn't get the
+  // "The host closed the room" screen for their own action.
+  const closedByMeRef = useRef(false)
   const unsubRef     = useRef<(() => void) | null>(null)
   const prevPhaseRef = useRef<string | null>(null)
 
@@ -279,6 +282,7 @@ export function useGame() {
     const roomRef = gamesRef(code)
     const unsub = onValue(roomRef, (snap: DataSnapshot) => {
       if (snap.exists()) {
+        closedByMeRef.current = false
         setRoomClosed(false)
         const raw = snap.val()
         if (raw?.gameType === 'fakeArtist') {
@@ -326,27 +330,27 @@ export function useGame() {
         }
       } else {
         setGameState(prev => {
-          if (prev !== null) setRoomClosed(true)
+          if (prev !== null && !closedByMeRef.current) setRoomClosed(true)
           return null
         })
         setFAGameState(prev => {
-          if (prev !== null) setRoomClosed(true)
+          if (prev !== null && !closedByMeRef.current) setRoomClosed(true)
           return null
         })
         setSkullGameState(prev => {
-          if (prev !== null) setRoomClosed(true)
+          if (prev !== null && !closedByMeRef.current) setRoomClosed(true)
           return null
         })
         setWOEGameState(prev => {
-          if (prev !== null) setRoomClosed(true)
+          if (prev !== null && !closedByMeRef.current) setRoomClosed(true)
           return null
         })
         setSpyfallGameState(prev => {
-          if (prev !== null) setRoomClosed(true)
+          if (prev !== null && !closedByMeRef.current) setRoomClosed(true)
           return null
         })
         setTRBGameState(prev => {
-          if (prev !== null) setRoomClosed(true)
+          if (prev !== null && !closedByMeRef.current) setRoomClosed(true)
           return null
         })
         clearRoom()
@@ -797,6 +801,7 @@ export function useGame() {
   // ── Close room (host only) ────────────────────────────────────────────────────
   const closeRoom = useCallback(async () => {
     if (!roomCode) return
+    closedByMeRef.current = true
     if (!isSoloMode) {
       fbOnDisconnect(ref(db, `games/${roomCode}/players/${myPlayerId}`)).cancel()
       fbOnDisconnect(ref(db, `games/${roomCode}/players/${myPlayerId}/connected`)).cancel()

@@ -462,9 +462,9 @@ export function ConfirmRoomExit({ kind, onCancel, onConfirm }: {
         <p style={{ ...T.small, color: C.smoke, margin: 0 }}>
           {kind === 'leave' ? 'You can come back with the room code.' : 'Everyone goes back to the games list.'}
         </p>
-        <div className="flex gap-2" style={{ marginTop: 4 }}>
-          <SecondaryButton compact label="Cancel" onClick={onCancel} />
-          <DangerButton compact label={kind === 'leave' ? 'Leave room' : 'Close room'} onClick={onConfirm} />
+        <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+          <SecondaryButton compact label="Cancel" onClick={onCancel} style={{ flex: 1, width: 'auto', minWidth: 0 }} />
+          <DangerButton compact label={kind === 'leave' ? 'Leave room' : 'Close room'} onClick={onConfirm} style={{ flex: 1, width: 'auto', minWidth: 0 }} />
         </div>
       </div>
     </div>
