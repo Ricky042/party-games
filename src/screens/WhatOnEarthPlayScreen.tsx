@@ -10,16 +10,16 @@ import { WOEGameState, WOEMode, WOETeamId, WOE_TRACK_LENGTH, WOE_TEAM_LABELS } f
 import { RoomSettingsSheet, ConfirmRoomExit } from '../components/shared'
 import { Orbit, TeamFlag } from '../components/woe/Orbit'
 import {
-  Screen, TopStrip, ActionTray, PrimaryButton, SecondaryButton, DangerButton, WaitingTray, HUD, Sheet, HoldToReveal,
+  Screen, TopStrip, ActionTray, PrimaryButton, SecondaryButton, DangerButton, WaitingTray, HUD, Sheet,
 } from '../design/components'
 import type { HudItem } from '../design/components'
-import { C, T, chalkA, inkA } from '../design/tokens'
+import { C, T, chalkA } from '../design/tokens'
 import { Icon } from '../design/icons'
 import { useGameTheme } from '../design/theme'
 
 type GameHook = ReturnType<typeof useGame>
 
-const TRANSLATOR_LENGTH = 10
+const TRANSLATOR_LENGTH = 12   // a 4 × 3 grid
 const list = (names: string[]) => names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 const HudSpace = () => <div style={{ height: 'calc(56px + env(safe-area-inset-bottom))', flex: 'none' }} />
 
@@ -146,7 +146,7 @@ function TranslatorCard({ playerId, turnKey, guesses }: { playerId: string; turn
         <span style={{ ...T.label, color: C.chalk }}>Translator card</span>
         <span style={{ ...T.small, color: C.smoke, marginLeft: 'auto' }}>{left} left</span>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 8 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
         {state.seq.map((ch, i) => {
           const used = state.used.has(i)
           const wild = ch === '_'
@@ -159,7 +159,7 @@ function TranslatorCard({ playerId, turnKey, guesses }: { playerId: string; turn
               aria-label={`${wild ? 'Any letter' : ch}${used ? ', used' : ''}`}
               onClick={() => toggleTile(i)}
               style={{
-                height: 56, borderRadius: 10, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                height: 52, borderRadius: 10, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center',
                 background: used ? 'transparent' : lamp.deep, border: `1.5px solid ${used ? chalkA(0.15) : 'rgba(238,160,220,0.6)'}`,
                 touchAction: 'manipulation',
               }}
@@ -183,13 +183,13 @@ function conceptOf(gs: WOEGameState): string {
   return (gs.currentConceptSide === 'A' ? gs.currentConcept?.conceptA : gs.currentConcept?.conceptB) ?? ''
 }
 
-/** The Earth card is a secret: Aliens mustn't glance at it, so it's hold-to-see. */
+/** The Earth card, shown as plain text: turns are timed, so there's no hold-to-see step. */
 function EarthCard({ gs }: { gs: WOEGameState }) {
   return (
-    <HoldToReveal label="Earth card" minHeight={72}>
-      <p style={{ ...T.small, color: inkA(0.7), margin: 0 }}>Describe this</p>
-      <p style={{ ...T.heading, color: C.ink, margin: '2px 0 0' }}>{conceptOf(gs)}</p>
-    </HoldToReveal>
+    <div style={{ padding: '12px 14px', borderRadius: 14, background: 'var(--pg-raised)' }}>
+      <p style={{ ...T.small, color: C.smoke, margin: 0 }}>Earth card</p>
+      <p style={{ ...T.heading, color: C.chalk, margin: '2px 0 0' }}>{conceptOf(gs)}</p>
+    </div>
   )
 }
 
@@ -256,8 +256,8 @@ function RulesSheet({ mode, onClose }: { mode: WOEMode; onClose: () => void }) {
   )
 }
 
-function WoeHud({ gs, myPlayerId, myCard, amHost, onLeave, onCloseRoom }: {
-  gs: WOEGameState; myPlayerId: string; myCard: ReactNode; amHost: boolean; onLeave: () => void; onCloseRoom: () => void
+function WoeHud({ gs, amHost, onLeave, onCloseRoom }: {
+  gs: WOEGameState; amHost: boolean; onLeave: () => void; onCloseRoom: () => void
 }) {
   const [open, setOpen] = useState<HudItem | null>(null)
   const close = () => setOpen(null)
@@ -265,14 +265,9 @@ function WoeHud({ gs, myPlayerId, myCard, amHost, onLeave, onCloseRoom }: {
     <>
       <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 40 }}>
         <div style={{ maxWidth: 480, margin: '0 auto' }}>
-          <HUD active={open} items={['myCard', 'rules', 'settings']} onSelect={item => setOpen(open === item ? null : item)} />
+          <HUD active={open} items={['rules', 'settings']} onSelect={item => setOpen(open === item ? null : item)} />
         </div>
       </div>
-      {open === 'myCard' && (
-        <Sheet title="My card" onClose={close}>
-          <div style={{ paddingTop: 8 }} key={myPlayerId}>{myCard}</div>
-        </Sheet>
-      )}
       {open === 'rules' && <RulesSheet mode={gs.mode} onClose={close} />}
       {open === 'settings' && <RoomSettingsSheet amHost={amHost} onLeave={onLeave} onCloseRoom={onCloseRoom} onClose={close} />}
     </>
@@ -491,7 +486,7 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
   if (showRecap && gs.turnRecap) return <TeamRecap gs={gs} recap={gs.turnRecap} />
 
   // The play-screen frame shared by every in-turn view: strip, body (scrolls), tray, HUD.
-  function frame(phase: string, head: ReactNode, body: ReactNode, tray: ReactNode, myCard: ReactNode) {
+  function frame(phase: string, head: ReactNode, body: ReactNode, tray: ReactNode) {
     return (
       <>
         <Screen fixedHeight>
@@ -503,12 +498,10 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
           {tray && <ActionTray>{tray}</ActionTray>}
           <HudSpace />
         </Screen>
-        <WoeHud gs={gs} myPlayerId={myPlayerId} myCard={myCard} amHost={woeAmHost} onLeave={leaveGame} onCloseRoom={closeRoom} />
+        <WoeHud gs={gs} amHost={woeAmHost} onLeave={leaveGame} onCloseRoom={closeRoom} />
       </>
     )
   }
-  const alienCard = <p style={{ ...T.body, color: C.chalk, margin: 0 }}>You’re an Alien this turn, so you don’t get to see the Earth card.</p>
-  const humanCard = <EarthCard gs={gs} />
 
   // ── TEAMS MODE ───────────────────────────────────────────────────────────────
   if (isTeams) {
@@ -563,9 +556,7 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
         amAlien
           ? <Prompt title={`You’re ${WOE_TEAM_LABELS[myTeamId]}’s Alien`} detail="Guess the card both teams are racing. Call out anything." />
           : <><EarthCard gs={gs} /><TranslatorCard key={gs.turnTimerEndsAt ?? 0} playerId={myPlayerId} turnKey={gs.turnTimerEndsAt} guesses={abduction.guessCounts[myTeamId] ?? 0} /></>,
-        amAlien ? null : <PrimaryButton label={`${myAlienName} got it`} onClick={handleAbductionGuess} />,
-        amAlien ? alienCard : humanCard,
-      )
+        amAlien ? null : <PrimaryButton label={`${myAlienName} got it`} onClick={handleAbductionGuess} />)
     }
 
     // ── Ordinary turn ─────────────────────────────────────────────────────────────
@@ -598,7 +589,7 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
         {finalRound}
         <Prompt title="You’re invading" detail={`Guess blind. If you call it before ${alienName}, the ${WOE_TEAM_LABELS[currentTeamId]} team scores nothing this round. Wrong guesses don’t cost anything.`} />
         <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 8 }}><Orbit gs={gs} size={200} /></div>
-      </>, null, alienCard)
+      </>, null)
     }
     if (!isMyTurn) {
       return frame(phase, head, <>
@@ -606,7 +597,7 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
         <Prompt title={`The ${WOE_TEAM_LABELS[currentTeamId]} team is describing`} detail="You can see their Earth card, but there’s nothing to do this turn." />
         <EarthCard gs={gs} />
         {invasion?.invadingTeamId === myTeamId && <Notice title={`${invaderName} is invading`} detail={`They’re racing the ${WOE_TEAM_LABELS[currentTeamId]} team’s Alien to sabotage their score.`} />}
-      </>, null, humanCard)
+      </>, null)
     }
     if (amAlien) {
       return frame(phase, head, <>
@@ -614,7 +605,7 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
         <Prompt title="You’re the Alien" detail="Guess what your team is describing. Wrong guesses don’t cost anything." />
         {invasion && <Notice title={`The ${WOE_TEAM_LABELS[invasion.invadingTeamId]} team has invaded`} detail={`${invaderName} is racing you to the answer.`} />}
         <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 8 }}><Orbit gs={gs} size={200} /></div>
-      </>, null, alienCard)
+      </>, null)
     }
     return frame(phase, head, <>
       {finalRound}
@@ -626,7 +617,7 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
       <PrimaryButton label={`${alienName} got it`} onClick={handleMark} disabled={disabled} />
       {invasion && <SecondaryButton compact label={`${invaderName} got it first`} onClick={handleInvaderMark} disabled={disabled} />}
       <SecondaryButton compact label={skipsLeft <= 0 ? 'No skips left this turn' : `Skip this card (${skipsLeft === Infinity ? 'unlimited' : `${skipsLeft} ${skipsLeft === 1 ? 'skip' : 'skips'} left`})`} onClick={handleSkip} disabled={skipsLeft <= 0 || disabled} />
-    </>, humanCard)
+    </>)
   }
 
   // ── FREE-FOR-ALL MODE ────────────────────────────────────────────────────────
@@ -683,7 +674,7 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
       </div>
       {noHumans}
       {standings}
-    </>, null, alienCard)
+    </>, null)
   }
 
   return frame(gs.isTiebreaker ? 'Tiebreaker' : 'Playing', null, <>
@@ -702,5 +693,5 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
       ))}
     </div>
     <SecondaryButton compact label="Skip this card" onClick={handleSkip} disabled={disabled} />
-  </>, humanCard)
+  </>)
 }
