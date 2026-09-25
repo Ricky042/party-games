@@ -1,6 +1,5 @@
-import { TopStrip, IconButton, Sheet, DangerButton, WaitingTray } from '../design/components'
-import { RoomSettingsSheet } from '../components/shared'
 import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { useGame } from '../hooks/useGame'
 import {
   markWOEGuess, skipWOEConcept, resolveWOETurn, returnToWOELobby,
@@ -8,11 +7,21 @@ import {
   canInvade, declareInvasion, skipLimitFor, otherTeam, WOE_RECAP_MS,
 } from '../utils/woeGameLogic'
 import { WOEGameState, WOEMode, WOETeamId, WOE_TRACK_LENGTH, WOE_TEAM_LABELS } from '../types/whatOnEarth'
-import { WOE, WOE_FONT_DISPLAY, WOE_FONT_BODY, WOE_TEAM_UI_COLORS, ComicBadge, FlyingSaucer, WoeCTA, OrbitTracker, CompactOrbitTracker } from '../components/woeShared'
+import { RoomSettingsSheet, ConfirmRoomExit } from '../components/shared'
+import { Orbit, TeamFlag } from '../components/woe/Orbit'
+import {
+  Screen, TopStrip, ActionTray, PrimaryButton, SecondaryButton, DangerButton, WaitingTray, HUD, Sheet, HoldToReveal,
+} from '../design/components'
+import type { HudItem } from '../design/components'
+import { C, T, chalkA, inkA } from '../design/tokens'
+import { Icon } from '../design/icons'
+import { useGameTheme } from '../design/theme'
 
 type GameHook = ReturnType<typeof useGame>
 
 const TRANSLATOR_LENGTH = 10
+const list = (names: string[]) => names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+const HudSpace = () => <div style={{ height: 'calc(56px + env(safe-area-inset-bottom))', flex: 'none' }} />
 
 // Weighted by how often each letter actually STARTS an English word (not overall letter
 // frequency within text) — those are quite different tables. E is the single most common letter
@@ -94,11 +103,22 @@ function dealNewTranslatorCard(playerId: string, turnKey: number | null): Transl
   return state
 }
 
-// Tap a letter the moment you say a word for it. Once every tile on the card has been used, or
-// a new turn/round begins, a fresh card is dealt automatically — no manual "new card" action.
-function TranslatorCard({ playerId, turnKey }: { playerId: string; turnKey: number | null }) {
+/**
+ * Tap a letter the moment you say a word for it. Once every tile has been used, or a new
+ * turn/round begins, a fresh card is dealt automatically. `guesses` is a running count of correct
+ * guesses: each time it goes up, the saucer (What On Earth's motif) crosses the card once.
+ */
+function TranslatorCard({ playerId, turnKey, guesses }: { playerId: string; turnKey: number | null; guesses: number }) {
+  const { lamp } = useGameTheme()
   const [state, setState] = useState<TranslatorState>(() => getTranslatorState(playerId, turnKey))
   useEffect(() => { setState(getTranslatorState(playerId, turnKey)) }, [playerId, turnKey])
+
+  const prevGuesses = useRef(guesses)
+  const [flight, setFlight] = useState(0)
+  useEffect(() => {
+    if (guesses > prevGuesses.current) setFlight(f => f + 1)
+    prevGuesses.current = guesses
+  }, [guesses])
 
   function toggleTile(i: number) {
     const used = new Set(state.used)
@@ -113,34 +133,170 @@ function TranslatorCard({ playerId, turnKey }: { playerId: string; turnKey: numb
     setState(next)
   }
 
+  const left = state.seq.length - state.used.size
   return (
-    <div className="rounded-[16px] p-4 flex flex-col items-center gap-3 w-full" style={{ background: 'rgba(255,255,255,.03)', border: '2px solid rgba(140,255,62,.18)' }}>
-      <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase' }}>Your Translator Card</p>
-      <div className="grid grid-cols-5 gap-2 w-full" style={{ maxWidth: 280 }}>
+    <div style={{ position: 'relative', overflow: 'hidden', padding: 14, borderRadius: 14, background: lamp.raised }}>
+      {flight > 0 && (
+        <span key={flight} className="pg-saucer" aria-hidden style={{ position: 'absolute', top: 6, left: 0, color: lamp.accent, pointerEvents: 'none' }}>
+          <Icon name="saucer" size={30} />
+        </span>
+      )}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+        <Icon name="saucer" size={20} color={lamp.accent} />
+        <span style={{ ...T.label, color: C.chalk }}>Translator card</span>
+        <span style={{ ...T.small, color: C.smoke, marginLeft: 'auto' }}>{left} left</span>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 8 }}>
         {state.seq.map((ch, i) => {
           const used = state.used.has(i)
+          const wild = ch === '_'
           return (
             <button
               key={i}
+              type="button"
+              className="pg-focus"
+              aria-pressed={used}
+              aria-label={`${wild ? 'Any letter' : ch}${used ? ', used' : ''}`}
               onClick={() => toggleTile(i)}
-              className="woe-comicb flex items-center justify-center aspect-[4/5] touch-manipulation active:scale-95 transition-transform"
               style={{
-                borderRadius: 7,
-                background: used ? 'rgba(140,255,62,.1)' : '#0e1e0c',
-                fontFamily: WOE_FONT_DISPLAY, fontSize: 22,
-                color: used ? 'rgba(140,255,62,.35)' : WOE.green,
-                textDecoration: used ? 'line-through' : 'none',
+                height: 56, borderRadius: 10, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                background: used ? 'transparent' : lamp.deep, border: `1.5px solid ${used ? chalkA(0.15) : 'rgba(238,160,220,0.6)'}`,
+                touchAction: 'manipulation',
               }}
             >
-              {ch}
+              <span style={{ ...T.code, fontSize: wild ? 22 : 28, lineHeight: '32px', letterSpacing: 0, color: used ? chalkA(0.3) : C.chalk }}>
+                {wild ? '_' : ch}
+              </span>
+              {used && <span aria-hidden style={{ position: 'absolute', left: 10, right: 10, top: '50%', height: 2.5, background: chalkA(0.45), transform: 'rotate(-20deg)' }} />}
             </button>
           )
         })}
       </div>
-      <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 11, color: 'rgba(136,120,168,.7)', textAlign: 'center' }}>
-        Say a word starting with each letter, in order (_ = any word) — tap it once you've used it. A new card deals automatically once they're all used, or when a new round starts.
+      <p style={{ ...T.small, color: C.smoke, margin: '10px 0 0' }}>
+        Say a word starting with each letter, in order. _ means any word. Tap a letter once you’ve used it.
       </p>
     </div>
+  )
+}
+
+function conceptOf(gs: WOEGameState): string {
+  return (gs.currentConceptSide === 'A' ? gs.currentConcept?.conceptA : gs.currentConcept?.conceptB) ?? ''
+}
+
+/** The Earth card is a secret: Aliens mustn't glance at it, so it's hold-to-see. */
+function EarthCard({ gs }: { gs: WOEGameState }) {
+  return (
+    <HoldToReveal label="Earth card" minHeight={72}>
+      <p style={{ ...T.small, color: inkA(0.7), margin: 0 }}>Describe this</p>
+      <p style={{ ...T.heading, color: C.ink, margin: '2px 0 0' }}>{conceptOf(gs)}</p>
+    </HoldToReveal>
+  )
+}
+
+function Notice({ title, detail }: { title: string; detail?: string }) {
+  return (
+    <div role="status" style={{ padding: '10px 14px', borderRadius: 12, background: 'var(--pg-raised)' }}>
+      <div style={{ ...T.label, color: C.chalk }}>{title}</div>
+      {detail && <div style={{ ...T.small, color: C.smoke, marginTop: 2 }}>{detail}</div>}
+    </div>
+  )
+}
+
+function Prompt({ title, detail }: { title: string; detail?: string }) {
+  return (
+    <div>
+      <div style={{ ...T.lead, color: C.chalk }}>{title}</div>
+      {detail && <div style={{ ...T.small, color: C.smoke, marginTop: 2 }}>{detail}</div>}
+    </div>
+  )
+}
+
+/** Teams: the mini orbit with both scores, top right of the play screen. */
+function TeamScores({ gs }: { gs: WOEGameState }) {
+  const teams = gs.teams!
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <Orbit gs={gs} size={64} />
+      <div>
+        {(['A', 'B'] as WOETeamId[]).map(t => (
+          <div key={t} style={{ ...T.small, color: t === gs.currentTeamId ? C.chalk : C.smoke, display: 'flex', alignItems: 'center', gap: 5 }}>
+            <TeamFlag team={t} size={9} />{WOE_TEAM_LABELS[t]} {teams[t].position}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// ── Sheets and HUD ───────────────────────────────────────────────────────────
+
+function RulesSheet({ mode, onClose }: { mode: WOEMode; onClose: () => void }) {
+  const p = { ...T.body, color: C.chalk, margin: 0 }
+  const h = { ...T.label, color: C.smoke, margin: '6px 0 0' }
+  return (
+    <Sheet title="Rules" onClose={onClose}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 8 }}>
+        {mode === 'teams' ? (
+          <>
+            <p style={p}>Green and Blue take turns. Each turn, one player on the team is the Alien and the rest describe the Earth card to them. Every correct guess moves the team one space round the orbit.</p>
+            <p style={p}>Skips per turn depend on your quadrant: 4 in the first, then 3, 2 and 1 in the last.</p>
+            <h3 style={h}>Abduction</h3>
+            <p style={p}>Land on the other team’s space and both Aliens race to guess the same card, with no timer. The winner moves one space, and the abducted team always gets the next ordinary turn.</p>
+            <h3 style={h}>Invasion</h3>
+            <p style={p}>Fall far enough behind and your Alien is sent to guess blind against the leading team’s Alien for the rest of their turn. If yours calls it first, the leaders score nothing that round.</p>
+          </>
+        ) : (
+          <>
+            <p style={p}>Each turn two players are Aliens and everyone else is a Human, describing the Earth card without saying its words. The Aliens race to guess. Three or more correct guesses give every Human a bonus. Roles rotate every 2.5 minutes.</p>
+            <p style={p}>The first player to the target score starts a final round, so everyone gets the same number of turns. Whoever is furthest along at the end wins. A tie goes to a sudden-death tiebreaker turn.</p>
+          </>
+        )}
+      </div>
+    </Sheet>
+  )
+}
+
+function WoeHud({ gs, myPlayerId, myCard, amHost, onLeave, onCloseRoom }: {
+  gs: WOEGameState; myPlayerId: string; myCard: ReactNode; amHost: boolean; onLeave: () => void; onCloseRoom: () => void
+}) {
+  const [open, setOpen] = useState<HudItem | null>(null)
+  const close = () => setOpen(null)
+  return (
+    <>
+      <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 40 }}>
+        <div style={{ maxWidth: 480, margin: '0 auto' }}>
+          <HUD active={open} items={['myCard', 'rules', 'settings']} onSelect={item => setOpen(open === item ? null : item)} />
+        </div>
+      </div>
+      {open === 'myCard' && (
+        <Sheet title="My card" onClose={close}>
+          <div style={{ paddingTop: 8 }} key={myPlayerId}>{myCard}</div>
+        </Sheet>
+      )}
+      {open === 'rules' && <RulesSheet mode={gs.mode} onClose={close} />}
+      {open === 'settings' && <RoomSettingsSheet amHost={amHost} onLeave={onLeave} onCloseRoom={onCloseRoom} onClose={close} />}
+    </>
+  )
+}
+
+// ── Turn start and recap ─────────────────────────────────────────────────────
+
+// Brief per-turn "who am I this round" screen — shown to every player for WOE_REVEAL_MS at the
+// start of every turn (game start + every swap), gated client-side off turnTimerEndsAt.
+function TurnReveal({ title, body, note, alien, team }: { title: string; body: string; note: string; alien: boolean; team?: WOETeamId }) {
+  const { lamp } = useGameTheme()
+  return (
+    <Screen fixedHeight>
+      <TopStrip phase="Get ready" />
+      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, padding: '16px 24px', textAlign: 'center' }}>
+        <span style={{ color: lamp.accent }}>{alien ? <Icon name="saucer" size={64} strokeWidth={1.4} /> : <Icon name="bubble" size={64} strokeWidth={1.4} />}</span>
+        {team && <span style={{ ...T.label, color: C.smoke, display: 'inline-flex', alignItems: 'center', gap: 6 }}><TeamFlag team={team} />{WOE_TEAM_LABELS[team]} team</span>}
+        <h1 style={{ ...T.title, color: C.chalk, margin: 0 }}>{title}</h1>
+        <p style={{ ...T.body, color: C.chalk, margin: 0, maxWidth: 320 }}>{body}</p>
+        <p style={{ ...T.small, color: C.smoke, margin: 0 }}>{note}</p>
+      </div>
+      <div style={{ ...T.small, color: C.smoke, textAlign: 'center', padding: '0 16px calc(20px + env(safe-area-inset-bottom))' }}>Your turn starts in a moment.</div>
+    </Screen>
   )
 }
 
@@ -160,139 +316,34 @@ function useCountUp(from: number, to: number, durationMs: number): number {
   return val
 }
 
-// Brief per-turn "who am I this round" card — shown to every player for WOE_REVEAL_MS at the
-// start of every turn (game start + every swap), gated client-side off turnTimerEndsAt. Design
-// lifted directly from the handoff's "Turn Start Reveal" frames (sticker-badge corner tag,
-// comic-halftone panel, outline-text headline, colored info pill) — see design_handoff_party_games/
-// What On Earth Design.dc.html, Frames 3 & 4. Timed instead of Ready-gated (no new synced state).
-function RoleRevealCard({ cornerBadge, headline, headlineColor, body, pill, pillColor, isAlien }: {
-  cornerBadge: string; headline: string; headlineColor: string; body: string
-  pill: string; pillColor: string; isAlien: boolean
-}) {
-  const cornerColor = isAlien ? WOE.green : WOE.magenta
-  return (
-    <div className="h-dvh overflow-hidden flex flex-col relative" style={{ background: isAlien ? WOE.bgAlien : WOE.bgBase, paddingTop: 'env(safe-area-inset-top)' }}>
-      <TopStrip phase="Get ready" />
-      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center px-6 gap-4 relative z-[1]">
-        <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 4, color: 'rgba(136,120,168,.6)', textTransform: 'uppercase', textAlign: 'center' }}>Your Assignment This Turn</p>
-        <div className="woe-comicb woe-halftone w-full max-w-sm relative" style={{ borderRadius: 18, background: isAlien ? '#160a20' : '#0e1e0c', padding: '34px 24px' }}>
-          <div className="woe-comicb absolute" style={{ top: -14, right: 14, padding: '6px 12px', borderRadius: 20, background: cornerColor, transform: 'rotate(8deg)' }}>
-            <span style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 10, color: '#0c0212' }}>{cornerBadge}</span>
-          </div>
-          <div className="flex flex-col items-center gap-3.5">
-            {isAlien ? <FlyingSaucer domeColor={WOE.magenta} domeColorDeep={WOE.magentaDeep} /> : <div style={{ fontSize: 52, lineHeight: 1 }}>🌍</div>}
-            <p className="woe-outline-txt text-center" style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 22, color: headlineColor }}>{headline}</p>
-            <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 13, color: 'rgba(201,185,220,.85)', textAlign: 'center', lineHeight: 1.55 }}>{body}</p>
-            <div style={{ padding: '6px 18px', borderRadius: 20, background: `${pillColor}1f`, border: `2px solid ${pillColor}66` }}>
-              <span style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 11, color: pillColor }}>{pill}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div className="flex-shrink-0 flex flex-col items-center" style={{ paddingTop: 6, paddingBottom: 'max(env(safe-area-inset-bottom), 22px)' }}>
-        <p className="woe-wobble" style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 11, color: 'rgba(136,120,168,.55)' }}>Get ready — your turn begins in a moment…</p>
-      </div>
-    </div>
-  )
-}
-
 // Teams-mode-only "what just happened" screen shown right after an ordinary turn ends, before
-// the next team's role reveal — a little piece-moving animation plus a ticking-up point tally.
-function TeamRecapScreen({ recap }: { recap: NonNullable<WOEGameState['turnRecap']> }) {
-  const teamColor = WOE_TEAM_UI_COLORS[recap.teamId]
+// the next team's turn reveal: the team's marker moves round the orbit as its total counts up.
+function TeamRecap({ gs, recap }: { gs: WOEGameState; recap: NonNullable<WOEGameState['turnRecap']> }) {
   const gained = recap.toPosition - recap.fromPosition
   const animated = useCountUp(recap.fromPosition, recap.toPosition, 1400)
-  const R = 80, CX = 95, CY = 95
-  const angleFor = (i: number) => (-90 + (i % WOE_TRACK_LENGTH) * (360 / WOE_TRACK_LENGTH)) * (Math.PI / 180)
-  const a = angleFor(Math.min(animated, WOE_TRACK_LENGTH))
-  const pos = { x: CX + R * Math.cos(a), y: CY + R * Math.sin(a) }
   return (
-    <div className="h-dvh overflow-hidden flex flex-col items-center justify-center relative" style={{ background: WOE.bgBase, paddingTop: 'env(safe-area-inset-top)' }}>
-      <div className="flex flex-col items-center gap-3 px-6 z-10">
-        <ComicBadge label={`TEAM ${WOE_TEAM_LABELS[recap.teamId].toUpperCase()}`} bg={teamColor} rotate={recap.teamId === 'A' ? -2 : 2} fontSize={14} style={{ padding: '7px 18px', borderRadius: 18 }} />
-        <p style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 19, color: WOE.conceptGold, textAlign: 'center' }}>
-          {gained > 0 ? `+${gained} SPACE${gained === 1 ? '' : 'S'}!` : 'NO PROGRESS THAT TURN'}
-        </p>
-        <svg width="150" height="150" viewBox="0 0 190 190">
-          <circle cx={CX} cy={CY} r={R} fill="none" stroke="#050a06" strokeWidth={17} />
-          <circle cx={pos.x} cy={pos.y} r={12} fill={teamColor} stroke="#050a06" strokeWidth={2.5} />
-        </svg>
-        <p style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 34, color: teamColor }}>{animated}<span style={{ fontSize: 15, color: 'rgba(232,213,176,.5)' }}>/{WOE_TRACK_LENGTH}</span></p>
-        <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 10, letterSpacing: 2, color: 'rgba(136,120,168,.65)', textTransform: 'uppercase' }}>total spaces</p>
+    <Screen fixedHeight>
+      <TopStrip phase="Turn over" />
+      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, padding: 16, textAlign: 'center' }}>
+        <span style={{ ...T.label, color: C.smoke, display: 'inline-flex', alignItems: 'center', gap: 6 }}><TeamFlag team={recap.teamId} />{WOE_TEAM_LABELS[recap.teamId]} team</span>
+        <h1 style={{ ...T.title, color: C.chalk, margin: 0 }}>
+          {gained > 0 ? `${gained} ${gained === 1 ? 'space' : 'spaces'} forward` : 'No progress that turn'}
+        </h1>
+        <Orbit gs={gs} size={220} positions={{ [recap.teamId]: animated }}
+          center={<><span style={{ ...T.tally, fontSize: 28, lineHeight: '30px', color: C.chalk }}>{Math.min(animated, WOE_TRACK_LENGTH)}</span><span style={{ ...T.small, color: C.smoke }}>of {WOE_TRACK_LENGTH}</span></>} />
       </div>
-    </div>
+    </Screen>
   )
 }
 
-function ScoreBoard({ gs, medals = false }: { gs: WOEGameState; medals?: boolean }) {
-  const sorted = [...gs.seatOrder].filter(id => gs.players[id]).sort((a, b) => gs.players[b].score - gs.players[a].score)
-  const medalFor = (i: number) => i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : null
-  return (
-    <div className="flex flex-col gap-1.5 w-full" style={{ gap: medals ? 10 : 6 }}>
-      {sorted.map((id, i) => {
-        const p = gs.players[id]
-        const pct = Math.min(100, Math.round((p.score / gs.targetScore) * 100))
-        const medal = medals ? medalFor(i) : null
-        return (
-          <div key={id} className="flex items-center gap-2" style={{ height: medals ? undefined : 34, opacity: medals && i >= 3 ? .7 : 1 }}>
-            {medals && (medal
-              ? <span style={{ fontSize: 16 }}>{medal}</span>
-              : <span style={{ fontFamily: WOE_FONT_BODY, fontSize: 14, width: 16, textAlign: 'center', color: '#8878a8' }}>{i + 1}</span>)}
-            <span style={{ fontFamily: WOE_FONT_BODY, fontWeight: 600, fontSize: medals ? 13 : 12, color: '#e8d5b0', width: medals ? 66 : 84, flexShrink: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
-            <div className="flex-1 rounded-full overflow-hidden" style={{ height: medals ? 10 : 8, background: 'rgba(255,255,255,.06)', border: medals ? '1.5px solid #050a06' : undefined }}>
-              <div style={{ width: `${pct}%`, height: '100%', background: p.color, borderRadius: 999 }} />
-            </div>
-            <span style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: medals ? 13 : 12, color: WOE.green, width: 22, textAlign: 'right', flexShrink: 0 }}>{p.score}</span>
-          </div>
-        )
-      })}
-    </div>
-  )
-}
-
-// Bottom sheet with mode-appropriate how-to-play copy, opened via the ❓ button.
-function RulesSheet({ mode, onClose }: { mode: WOEMode; onClose: () => void }) {
-  return (
-    <Sheet title="Rules" onClose={onClose}>
-        <div style={{ paddingTop: 8 }}>
-          {mode === 'teams' ? (
-            <>
-              <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 3, color: WOE.green, textTransform: 'uppercase', marginBottom: 8 }}>Teams Mode — Orbit Tracker</p>
-              <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 12, color: 'rgba(201,185,220,.8)', lineHeight: 1.65, marginBottom: 14 }}>
-                Green and Blue alternate turns. Each turn's Alien rotates through the team. 1 space per correct guess. Skips per turn are capped by quadrant: <span style={{ color: '#e8d5b0', fontWeight: 700 }}>Q1 → 4, Q2 → 3, Q3 → 2, Q4 → 1</span>.
-              </p>
-              <div className="rounded-[12px] p-3" style={{ background: 'rgba(255,47,176,.08)', border: '2px solid rgba(255,47,176,.3)', marginBottom: 10 }}>
-                <p style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 11, color: WOE.magenta, marginBottom: 4 }}>🛸 ABDUCTION</p>
-                <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 11, color: 'rgba(201,185,220,.8)', lineHeight: 1.55 }}>Landing on the other team's space triggers an untimed race — both Aliens guess the same concept. Winner moves +1; the abducted team always gets the next ordinary turn.</p>
-              </div>
-              <div className="rounded-[12px] p-3" style={{ background: 'rgba(255,47,176,.08)', border: '2px solid rgba(255,47,176,.3)', marginBottom: 14 }}>
-                <p style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 11, color: WOE.magenta, marginBottom: 4 }}>😈 INVASION</p>
-                <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 11, color: 'rgba(201,185,220,.8)', lineHeight: 1.55 }}>Falling far enough behind automatically sends your current Alien to blind-guess against the leader's Alien for the rest of their turn — if your Alien calls it first, the leader scores nothing that round (nobody scores from the invasion itself).</p>
-              </div>
-            </>
-          ) : (
-            <>
-              <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 3, color: WOE.green, textTransform: 'uppercase', marginBottom: 8 }}>Free-for-All Mode</p>
-              <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 12, color: 'rgba(201,185,220,.8)', lineHeight: 1.65, marginBottom: 10 }}>
-                2 players are Aliens each turn — everyone else is a Human, translating the concept without saying its key words. Aliens race to guess; 3+ correct guesses lands a bonus for every Human. Roles rotate every 2.5 minutes.
-              </p>
-              <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 12, color: 'rgba(201,185,220,.8)', lineHeight: 1.65 }}>
-                First to the target score triggers a final round so every player gets equal turns — furthest along at the end wins. Ties go to a sudden-death tiebreaker turn.
-              </p>
-            </>
-          )}
-        </div>
-    </Sheet>
-  )
-}
+// ── Main ─────────────────────────────────────────────────────────────────────
 
 export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
   const { woeGameState, woeMyPlayer, woeAmHost, myPlayerId, updateRoom, leaveGame, closeRoom } = game
 
   const [timeLeft, setTimeLeft] = useState<number | null>(null)
   const [clockNow, setClockNow] = useState(() => Date.now())
-  const [showMenu, setShowMenu] = useState(false)
-  const [showRules, setShowRules] = useState(false)
+  const [confirmExit, setConfirmExit] = useState(false)
   const resolvedForRef = useRef<number | null>(null)
   const gsRef = useRef(woeGameState)
   useEffect(() => { gsRef.current = woeGameState })
@@ -337,112 +388,127 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
   if (!woeGameState || !woeMyPlayer) return null
   const gs = woeGameState
   const isTeams = gs.mode === 'teams'
+  const host = gs.players[gs.seatOrder.find(id => gs.players[id]?.isHost) ?? '']
 
-  // ── GAME OVER ────────────────────────────────────────────────────────────────
+  // ── GAME OVER (Result) ───────────────────────────────────────────────────────
   if (gs.phase === 'ended') {
     async function handlePlayAgain() {
       await updateRoom(returnToWOELobby(gs) as Record<string, unknown>)
     }
+    const tray = (
+      <ActionTray safeBottom>
+        {woeAmHost
+          ? <PrimaryButton label="Play again" onClick={handlePlayAgain} />
+          : <WaitingTray names={host ? [host.name] : []} label={host ? `Waiting for ${host.name} to play again` : 'Waiting for the host'} />}
+        <DangerButton compact label={woeAmHost ? 'Close room' : 'Leave room'} onClick={() => setConfirmExit(true)} />
+      </ActionTray>
+    )
+    const exit = confirmExit && (
+      <ConfirmRoomExit kind={woeAmHost ? 'close' : 'leave'} onCancel={() => setConfirmExit(false)}
+        onConfirm={async () => { setConfirmExit(false); await (woeAmHost ? closeRoom() : leaveGame()) }} />
+    )
 
     if (isTeams) {
       const teams = gs.teams!
-      const winningTeamId: WOETeamId = teams.A.memberIds.some(id => gs.winnerIds.includes(id)) ? 'A' : 'B'
-      const losingTeamId: WOETeamId = winningTeamId === 'A' ? 'B' : 'A'
-      const winColor = WOE_TEAM_UI_COLORS[winningTeamId]
-      const loseTeam = teams[losingTeamId]
-      const losePast = Math.max(0, loseTeam.position - WOE_TRACK_LENGTH)
+      const winner: WOETeamId = teams.A.memberIds.some(id => gs.winnerIds.includes(id)) ? 'A' : 'B'
       return (
-        <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)' }}>
-          <div className="flex-1 flex flex-col z-10 px-5 gap-2.5 overflow-y-auto items-center justify-center" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)' }}>
-            <div className="woe-wobble text-5xl">🛸</div>
-            <div className="text-center">
-              <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 10, letterSpacing: 4, color: `${winColor}bf`, textTransform: 'uppercase' }}>Orbit Complete</p>
-              <div className="mt-2 inline-block"><ComicBadge label={`${WOE_TEAM_LABELS[winningTeamId].toUpperCase()} WINS`} bg={winColor} rotate={-1.5} fontSize={20} style={{ padding: '8px 20px', borderRadius: 14 }} /></div>
-              <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 12, color: 'rgba(232,213,176,.65)', marginTop: 8 }}>{gs.winReason}</p>
-            </div>
-            <div className="w-full flex flex-col gap-2.5">
-              <div className="rounded-[14px] p-3.5" style={{ background: `${winColor}22`, border: `2px solid ${winColor}` }}>
-                <div className="flex items-center gap-2 mb-1.5"><span style={{ fontSize: 15 }}>🏆</span><span style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 13, color: winColor }}>TEAM {WOE_TEAM_LABELS[winningTeamId].toUpperCase()}</span></div>
-                <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 12, color: 'rgba(201,185,220,.85)' }}>{teams[winningTeamId].memberIds.map(id => gs.players[id]?.name).join(', ')}</p>
+        <>
+          <Screen fixedHeight>
+            <TopStrip phase="Game over" />
+            <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: 12 }}>
+              <div style={{ padding: '14px 16px 0' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <TeamFlag team={winner} size={26} />
+                  <h1 style={{ ...T.title, color: C.chalk, margin: 0 }}>{WOE_TEAM_LABELS[winner]} team wins</h1>
+                </div>
+                {gs.winReason && <p style={{ ...T.body, color: C.chalk, margin: '6px 0 0' }}>{gs.winReason}</p>}
               </div>
-              <div className="rounded-[14px] p-3.5" style={{ background: 'rgba(140,255,62,.05)', border: '2px solid rgba(140,255,62,.15)', opacity: .75 }}>
-                <div className="flex items-center gap-2 mb-1.5"><span style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 13, color: WOE.green }}>TEAM {WOE_TEAM_LABELS[losingTeamId].toUpperCase()}</span></div>
-                <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 12, color: 'rgba(201,185,220,.75)' }}>
-                  {loseTeam.memberIds.map(id => gs.players[id]?.name).join(', ')} · {loseTeam.position >= WOE_TRACK_LENGTH ? `+${losePast} spaces` : `${loseTeam.position}/16 spaces`}
-                </p>
+              <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 14 }}>
+                <Orbit gs={gs} size={250} center={<><Icon name="saucer" size={40} color="var(--pg-accent)" /><span style={{ ...T.small, color: C.smoke, marginTop: 4 }}>Orbit complete</span></>} />
+              </div>
+              <div style={{ padding: '6px 16px 0' }}>
+                {(['A', 'B'] as WOETeamId[]).map(t => (
+                  <div key={t} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 56, borderBottom: `1px solid ${chalkA(0.08)}` }}>
+                    <TeamFlag team={t} size={16} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ ...T.label, color: C.chalk }}>{WOE_TEAM_LABELS[t]} team</div>
+                      <div style={{ ...T.small, color: C.smoke, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {teams[t].memberIds.map(id => id === myPlayerId ? 'You' : gs.players[id]?.name).join(', ')}
+                      </div>
+                    </div>
+                    <span style={{ ...T.tally, color: C.chalk }}>{teams[t].position}</span>
+                    <span style={{ ...T.small, color: C.smoke }}>spaces</span>
+                  </div>
+                ))}
               </div>
             </div>
-            <div className="w-full">
-              {woeAmHost ? <WoeCTA label="Play again" onClick={handlePlayAgain} /> : <WaitingTray names={[]} label="Waiting for the host to start the next game" />}
-              <div style={{ marginTop: 10 }}><DangerButton compact label="Leave room" onClick={leaveGame} /></div>
-            </div>
-          </div>
-        </div>
+            {tray}
+          </Screen>
+          {exit}
+        </>
       )
     }
 
+    const sorted = [...gs.seatOrder].filter(id => gs.players[id]).sort((a, b) => gs.players[b].score - gs.players[a].score)
+    const winners = gs.winnerIds.map(id => id === myPlayerId ? 'You' : gs.players[id]?.name).filter(Boolean) as string[]
     return (
-      <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: WOE.bgBase, paddingTop: 'env(safe-area-inset-top)' }}>
-        <div className="flex-1 flex flex-col z-10 px-5 gap-4 overflow-y-auto items-center justify-center" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)' }}>
-          <div className="woe-wobble text-5xl">🛸</div>
-          <div className="text-center">
-            <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 10, letterSpacing: 4, color: 'rgba(140,255,62,.7)', textTransform: 'uppercase' }}>Game Over</p>
-            <p className="woe-outline-txt" style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 18, color: WOE.green, marginTop: 8 }}>{gs.winReason}</p>
+      <>
+        <Screen fixedHeight>
+          <TopStrip phase="Game over" />
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 16px 12px' }}>
+            <h1 style={{ ...T.title, color: C.chalk, margin: 0 }}>
+              {winners.length === 0 ? 'Game over' : `${list(winners)} ${winners.length === 1 && winners[0] !== 'You' ? 'wins' : 'win'}`}
+            </h1>
+            {gs.winReason && <p style={{ ...T.body, color: C.chalk, margin: '6px 0 0' }}>{gs.winReason}</p>}
+            <h2 style={{ ...T.label, color: C.smoke, margin: '18px 0 4px' }}>Final standings</h2>
+            {sorted.map((id, i) => (
+              <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 40, borderBottom: `1px solid ${chalkA(0.08)}` }}>
+                <span style={{ ...T.tally, fontSize: 16, color: C.smoke, width: 20 }}>{i + 1}</span>
+                <span style={{ ...T.label, color: id === myPlayerId ? C.highlighter : C.chalk, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {id === myPlayerId ? 'You' : gs.players[id].name}
+                </span>
+                <span style={{ ...T.tally, fontSize: 18, color: C.chalk }}>{gs.players[id].score}</span>
+              </div>
+            ))}
           </div>
-          <div className="w-full rounded-[16px] p-4" style={{ background: 'rgba(255,255,255,.03)', border: '2px solid rgba(140,255,62,.18)' }}>
-            <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 10, textAlign: 'center' }}>Final Standings</p>
-            <ScoreBoard gs={gs} medals />
-          </div>
-          <div className="w-full">
-            {woeAmHost ? <WoeCTA label="Play again" onClick={handlePlayAgain} /> : <WaitingTray names={[]} label="Waiting for the host to start the next game" />}
-            <div style={{ marginTop: 10 }}><DangerButton compact label="Leave room" onClick={leaveGame} /></div>
-          </div>
-        </div>
-      </div>
+          {tray}
+        </Screen>
+        {exit}
+      </>
     )
   }
 
-  // ── Shared chrome (top bar + menu + rules sheet) ─────────────────────────────
-  const phaseLabel = isTeams ? 'Teams' : (gs.isTiebreaker ? 'Tiebreaker' : 'Playing')
-  const topBar = (
-    <>
-      <TopStrip phase={phaseLabel} right={
-        <div style={{ display: 'flex' }}>
-          <IconButton icon="book" label="Rules" onClick={() => setShowRules(true)} />
-          <IconButton icon="sliders" label="Settings" onClick={() => setShowMenu(true)} />
-        </div>
-      } />
-      {showRules && <RulesSheet mode={gs.mode} onClose={() => setShowRules(false)} />}
-      {showMenu && (
-        <RoomSettingsSheet amHost={woeAmHost} onLeave={leaveGame} onCloseRoom={closeRoom} onClose={() => setShowMenu(false)} />
-      )}
-    </>
-  )
-
-  const timer = (
-    <div style={{ textAlign: 'center' }}>
-      <p className="animate-timer-pulse tabular-nums" style={{
-        fontFamily: WOE_FONT_DISPLAY, fontSize: 'clamp(42px, 14vw, 48px)', lineHeight: 1,
-        color: timeLeft !== null && timeLeft <= 15 ? '#ef4444' : WOE.green,
-      }}>
-        {timeLeft ?? '—'}
-      </p>
-      <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 4, color: '#8878a8', marginTop: 4, textTransform: 'uppercase' }}>seconds remaining</p>
-    </div>
-  )
-
   const disabled = timeLeft === 0
+  const clock = timeLeft !== null ? { secondsLeft: timeLeft, fraction: timeLeft / gs.turnDurationSeconds } : undefined
 
-  // Both the recap (Teams only) and role-reveal cards are timed purely off the same inflated
+  // Both the recap (Teams only) and turn-reveal screens are timed purely off the same inflated
   // turnTimerEndsAt — no extra synced "phase" field needed. See WOE_REVEAL_MS/WOE_RECAP_MS.
   const revealWindowEnd = gs.turnTimerEndsAt != null ? gs.turnTimerEndsAt - gs.turnDurationSeconds * 1000 : null
   const recapWindowEnd = isTeams && gs.turnRecap && revealWindowEnd != null ? revealWindowEnd - WOE_RECAP_MS : null
   const showRecap = recapWindowEnd != null && clockNow < recapWindowEnd
   const showReveal = !showRecap && revealWindowEnd != null && clockNow < revealWindowEnd
 
-  if (showRecap && gs.turnRecap) {
-    return <TeamRecapScreen recap={gs.turnRecap} />
+  if (showRecap && gs.turnRecap) return <TeamRecap gs={gs} recap={gs.turnRecap} />
+
+  // The play-screen frame shared by every in-turn view: strip, body (scrolls), tray, HUD.
+  function frame(phase: string, head: ReactNode, body: ReactNode, tray: ReactNode, myCard: ReactNode) {
+    return (
+      <>
+        <Screen fixedHeight>
+          <TopStrip phase={phase} clock={clock} />
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '10px 16px 12px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {head}
+            {body}
+          </div>
+          {tray && <ActionTray>{tray}</ActionTray>}
+          <HudSpace />
+        </Screen>
+        <WoeHud gs={gs} myPlayerId={myPlayerId} myCard={myCard} amHost={woeAmHost} onLeave={leaveGame} onCloseRoom={closeRoom} />
+      </>
+    )
   }
+  const alienCard = <p style={{ ...T.body, color: C.chalk, margin: 0 }}>You’re an Alien this turn, so you don’t get to see the Earth card.</p>
+  const humanCard = <EarthCard gs={gs} />
 
   // ── TEAMS MODE ───────────────────────────────────────────────────────────────
   if (isTeams) {
@@ -455,98 +521,54 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
       const currentTeam = teams[currentTeamId]
       const isMyTurn = myTeamId === currentTeamId
       const amAlien = isMyTurn && currentTeam.memberIds[currentTeam.alienIndex] === myPlayerId
-      if (isMyTurn && amAlien) {
-        return (
-          <RoleRevealCard
-            cornerBadge="ABDUCTOR" isAlien
-            headline="YOU'RE THIS TURN'S ALIEN" headlineColor="#e9defc"
-            body="You won't see the concept. Listen to your team's Humans and shout out anything that comes to mind."
-            pill="🎯 NO PENALTY FOR WRONG GUESSES" pillColor="#ff85d3"
-          />
-        )
-      }
-      if (isMyTurn) {
-        return (
-          <RoleRevealCard
-            cornerBadge="EARTHLING" isAlien={false}
-            headline="YOUR TEAM'S TURN" headlineColor="#d8f5e2"
-            body="Help translate the concept for your team's Alien — say anything except the words on the card."
-            pill="🗣️ SPEAK FREELY — NO PENALTY" pillColor={WOE.green}
-          />
-        )
-      }
-      return (
-        <RoleRevealCard
-          cornerBadge="SPECTATING" isAlien={false}
-          headline={`TEAM ${WOE_TEAM_LABELS[currentTeamId].toUpperCase()}'S TURN`} headlineColor="#d8f5e2"
-          body="Watch the action — if your team falls far enough behind, your Alien is automatically sent to Invade and sabotage this turn."
-          pill="👀 WATCH FOR AN AUTOMATIC INVASION" pillColor={WOE.green}
-        />
-      )
+      if (isMyTurn && amAlien) return <TurnReveal alien team={myTeamId} title="You’re the Alien" body="You won’t see the Earth card. Listen to your team and call out anything that comes to mind." note="Wrong guesses don’t cost anything." />
+      if (isMyTurn) return <TurnReveal alien={false} team={myTeamId} title="Your team’s turn" body="Describe the Earth card to your Alien. Say anything except the words on the card." note="Speak freely. Nothing costs you points." />
+      return <TurnReveal alien={false} team={currentTeamId} title={`${WOE_TEAM_LABELS[currentTeamId]} team’s turn`} body="Watch this one. If your team falls far enough behind, your Alien is sent to invade and sabotage their turn." note="Invasions start automatically." />
     }
 
-    const finalRoundBanner = gs.finalRoundTriggered && !gs.activeAbduction && (
-      <div className="px-4 py-2 rounded-[14px]" style={{ background: 'rgba(239,68,68,.15)', border: '2px solid rgba(239,68,68,.4)' }}>
-        <p style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 12, color: '#ef4444', textAlign: 'center' }}>🏁 FINAL ROUND — ONE MORE TURN DECIDES IT!</p>
-      </div>
+    const finalRound = gs.finalRoundTriggered && !gs.activeAbduction && (
+      <Notice title="Final round" detail="One more turn decides it." />
     )
 
-    // ── Abduction / Tiebreaker round: both teams race the same concept, untimed ──────────
+    // ── Abduction / tiebreaker: both teams race the same card, untimed ──────────
     if (gs.activeAbduction) {
       const abduction = gs.activeAbduction
       const myTeam = teams[myTeamId]
       const amAlien = myTeam.memberIds[myTeam.alienIndex] === myPlayerId
-      const sameSpace = teams.A.position === teams.B.position
-
+      const need = abduction.requiredGuesses
       async function handleAbductionGuess() {
         await updateRoom(markAbductionGuess(gs, myTeamId!) as Record<string, unknown>)
       }
-
-      return (
-        <div className="h-dvh overflow-hidden flex flex-col relative" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)' }}>
-          {topBar}
-          <div className="flex-1 min-h-0 overflow-y-auto relative z-[1]" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
-            <div className="flex flex-col items-center justify-center gap-4 px-5 py-3 w-full" style={{ minHeight: '100%' }}>
-              <FlyingSaucer domeColor={WOE.magenta} domeColorDeep={WOE.magentaDeep} />
-              <ComicBadge label={abduction.isTiebreaker ? 'TIE-BREAKER ABDUCTION!' : 'ABDUCTION ROUND!'} bg={WOE.magenta} rotate={-2} fontSize={17} style={{ padding: '14px 26px', borderRadius: 16 }} />
-              <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 11, color: 'rgba(232,213,176,.85)', textAlign: 'center' }}>
-                Untimed — first to {abduction.requiredGuesses} correct guess{abduction.requiredGuesses > 1 ? 'es' : ''} wins{abduction.isTiebreaker ? ' the game!' : ' (+1 space)'}
-              </p>
-
-              <div className="w-full max-w-sm flex justify-between px-2">
-                <span style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 13, color: WOE.green }}>GREEN: {abduction.guessCounts.A ?? 0}/{abduction.requiredGuesses}</span>
-                <span style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 13, color: WOE.blue }}>BLUE: {abduction.guessCounts.B ?? 0}/{abduction.requiredGuesses}</span>
-              </div>
-
-              {amAlien ? (
-                <p style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 15, color: '#f0dca0', textAlign: 'center' }}>
-                  You're {WOE_TEAM_LABELS[myTeamId]}'s Alien — guess the concept both teams are racing!
-                </p>
-              ) : (
-                <div className="w-full max-w-sm flex flex-col items-center gap-3.5">
-                  <div className="woe-comicb woe-halftone w-full rounded-[16px] p-5 text-center" style={{ background: '#1a0a12' }}>
-                    <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>Both Teams Are Racing This</p>
-                    <p style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 22, color: WOE.conceptGold }}>
-                      {(gs.currentConceptSide === 'A' ? gs.currentConcept?.conceptA : gs.currentConcept?.conceptB)?.toUpperCase()}
-                    </p>
-                  </div>
-                  <WoeCTA label="✓ OUR ALIEN GOT IT!" onClick={handleAbductionGuess} fontSize={13} />
-                  <TranslatorCard playerId={myPlayerId} turnKey={gs.turnTimerEndsAt} />
-                </div>
-              )}
-
-              <div className="w-full rounded-[16px] p-3.5 text-center" style={{ background: 'rgba(255,255,255,.03)', border: '2px solid rgba(140,255,62,.14)' }}>
-                <span style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 12, color: WOE.green }}>🟢 {teams.A.position}/16</span>
-                <span style={{ fontFamily: WOE_FONT_BODY, fontSize: 12, color: 'rgba(136,120,168,.4)', margin: '0 10px' }}>·</span>
-                <span style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 12, color: WOE.blue }}>🔵 {teams.B.position}/16{sameSpace ? ' — SAME SPACE!' : ''}</span>
-              </div>
+      const myAlienName = gs.players[myTeam.memberIds[myTeam.alienIndex]]?.name ?? 'Your Alien'
+      const race = (
+        <div style={{ display: 'flex', gap: 10 }}>
+          {(['A', 'B'] as WOETeamId[]).map(t => (
+            <div key={t} style={{ flex: 1, padding: '10px 12px', borderRadius: 12, background: 'var(--pg-raised)', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <TeamFlag team={t} />
+              <span style={{ ...T.label, color: C.chalk, flex: 1 }}>{WOE_TEAM_LABELS[t]}</span>
+              <span style={{ ...T.tally, fontSize: 18, color: C.chalk }}>{abduction.guessCounts[t] ?? 0} of {need}</span>
             </div>
-          </div>
+          ))}
         </div>
+      )
+      return frame(
+        abduction.isTiebreaker ? 'Tiebreaker' : 'Abduction',
+        <>
+          <Prompt
+            title={abduction.isTiebreaker ? 'Tiebreaker abduction' : 'Abduction'}
+            detail={`No timer. The first team to ${need} correct ${need === 1 ? 'guess' : 'guesses'} ${abduction.isTiebreaker ? 'wins the game' : 'moves one space'}.`}
+          />
+          {race}
+        </>,
+        amAlien
+          ? <Prompt title={`You’re ${WOE_TEAM_LABELS[myTeamId]}’s Alien`} detail="Guess the card both teams are racing. Call out anything." />
+          : <><EarthCard gs={gs} /><TranslatorCard key={gs.turnTimerEndsAt ?? 0} playerId={myPlayerId} turnKey={gs.turnTimerEndsAt} guesses={abduction.guessCounts[myTeamId] ?? 0} /></>,
+        amAlien ? null : <PrimaryButton label={`${myAlienName} got it`} onClick={handleAbductionGuess} />,
+        amAlien ? alienCard : humanCard,
       )
     }
 
-    // ── Ordinary turn ─────────────────────────────────────────────────────────────────
+    // ── Ordinary turn ─────────────────────────────────────────────────────────────
     const currentTeamId = gs.currentTeamId!
     const currentTeam = teams[currentTeamId]
     const isMyTurn = myTeamId === currentTeamId
@@ -556,242 +578,129 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
     const invasion = gs.activeInvasion
     const invaderName = invasion ? (gs.players[invasion.invaderPlayerId]?.name ?? '?') : null
     const amInvader = invasion?.invaderPlayerId === myPlayerId
-    const myTeamColor = WOE_TEAM_UI_COLORS[myTeamId]
-    const isAlienFacing = (isMyTurn && amAlien) || (!isMyTurn && amInvader)
 
-    async function handleMark() {
-      await updateRoom(markTeamGuess(gs) as Record<string, unknown>)
-    }
-    async function handleInvaderMark() {
-      await updateRoom(markInvaderGuess(gs) as Record<string, unknown>)
-    }
-    async function handleSkip() {
-      await updateRoom(skipTeamConcept(gs) as Record<string, unknown>)
-    }
+    async function handleMark() { await updateRoom(markTeamGuess(gs) as Record<string, unknown>) }
+    async function handleInvaderMark() { await updateRoom(markInvaderGuess(gs) as Record<string, unknown>) }
+    async function handleSkip() { await updateRoom(skipTeamConcept(gs) as Record<string, unknown>) }
 
-    return (
-      <div className="h-dvh overflow-hidden flex flex-col relative" style={{ background: isAlienFacing ? WOE.bgAlien : WOE.bgBase, paddingTop: 'env(safe-area-inset-top)' }}>
-        {topBar}
-        <div className="flex-1 min-h-0 overflow-y-auto relative z-[1]" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
-          <div className="flex flex-col items-center justify-center gap-3.5 px-[18px] py-3 w-full" style={{ minHeight: '100%' }}>
-            {timer}
-            {finalRoundBanner}
-
-            <ComicBadge label={`YOU ARE ON TEAM ${WOE_TEAM_LABELS[myTeamId].toUpperCase()}`} bg={myTeamColor} rotate={myTeamId === 'A' ? -1 : 1} fontSize={11} style={{ padding: '5px 16px', borderRadius: 20 }} />
-
-            {!isMyTurn && amInvader ? (
-              /* ── INVADING: automatically nominated to sabotage — blind-guessing exactly like an
-                 Alien, racing the leader's Alien; must NOT see the concept ─────────────────── */
-              <div className="w-full max-w-sm flex flex-col items-center gap-3.5">
-                <FlyingSaucer domeColor={WOE.magenta} domeColorDeep={WOE.magentaDeep} />
-                <p style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 16, color: WOE.conceptGold, textAlign: 'center', lineHeight: 1.5 }}>
-                  YOU'RE INVADING!<br /><span style={{ fontFamily: WOE_FONT_BODY, fontSize: 13, color: 'rgba(201,185,220,.8)' }}>guess blind — first to call it wins the race for your team!</span>
-                </p>
-                <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 11, color: 'rgba(136,120,168,.65)', textAlign: 'center' }}>
-                  No penalty for wrong guesses — shout out anything that comes to mind! Racing Team {WOE_TEAM_LABELS[currentTeamId]}'s Alien ({alienName}).
-                </p>
-                <CompactOrbitTracker gs={gs} />
-              </div>
-            ) : !isMyTurn ? (
-              /* ── SPECTATING: the other team is playing; you can see the concept ──────────── */
-              <div className="w-full max-w-sm flex flex-col items-center gap-3.5">
-                <p style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 14, color: WOE.conceptGold, textAlign: 'center', lineHeight: 1.5 }}>
-                  TEAM {WOE_TEAM_LABELS[currentTeamId].toUpperCase()} IS TRANSLATING<br />
-                  <span style={{ fontFamily: WOE_FONT_BODY, fontSize: 12, color: 'rgba(201,185,220,.75)' }}>you're spectating this turn</span>
-                </p>
-                <div className="w-full rounded-[16px] p-5 text-center" style={{ background: 'rgba(255,255,255,.03)', border: '2px solid rgba(140,255,62,.14)' }}>
-                  <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>Their Concept</p>
-                  <p style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 18, color: WOE.conceptGold }}>
-                    {(gs.currentConceptSide === 'A' ? gs.currentConcept?.conceptA : gs.currentConcept?.conceptB)?.toUpperCase()}
-                  </p>
-                </div>
-                {invasion?.invadingTeamId === myTeamId ? (
-                  <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 12, color: '#ff85d3', textAlign: 'center' }}>
-                    😈 {invaderName} is invading this turn — sabotaging Team {WOE_TEAM_LABELS[currentTeamId]}'s score!
-                  </p>
-                ) : (
-                  <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 11, color: 'rgba(136,120,168,.6)', textAlign: 'center' }}>
-                    You know the word, but there's nothing to do this turn — just enjoy the show.
-                  </p>
-                )}
-                <CompactOrbitTracker gs={gs} />
-              </div>
-            ) : amAlien ? (
-              /* ── ALIEN VIEW: no concept, blind guessing ─────────────────────────────── */
-              <div className="w-full max-w-sm flex flex-col items-center gap-3.5">
-                <FlyingSaucer domeColor={WOE.magenta} domeColorDeep={WOE.magentaDeep} />
-                <p style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 16, color: WOE.conceptGold, textAlign: 'center', lineHeight: 1.5 }}>
-                  YOU'RE AN ALIEN<br /><span style={{ fontFamily: WOE_FONT_BODY, fontSize: 13, color: 'rgba(201,185,220,.8)' }}>guess what on earth they're talking about!</span>
-                </p>
-                {invasion && (
-                  <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 11, color: '#ff85d3', textAlign: 'center' }}>
-                    😈 Watch out — Team {WOE_TEAM_LABELS[invasion.invadingTeamId]} has invaded this turn!
-                  </p>
-                )}
-                <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 11, color: 'rgba(136,120,168,.65)', textAlign: 'center' }}>
-                  No penalty for wrong guesses — shout out anything that comes to mind!
-                </p>
-                <OrbitTracker gs={gs} />
-              </div>
-            ) : (
-              /* ── HUMAN VIEW (active team): concept, mark guess/invader/skip ─────────── */
-              <div className="w-full max-w-sm flex flex-col items-center gap-3.5">
-                <div className="woe-comicb woe-halftone w-full rounded-[16px] p-5 text-center" style={{ background: '#0e1e0c' }}>
-                  <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>Translate This</p>
-                  <p style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 20, color: WOE.conceptGold }}>
-                    {(gs.currentConceptSide === 'A' ? gs.currentConcept?.conceptA : gs.currentConcept?.conceptB)?.toUpperCase()}
-                  </p>
-                </div>
-
-                {invasion && (
-                  <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 11, color: '#ff85d3', textAlign: 'center' }}>
-                    😈 Team {WOE_TEAM_LABELS[invasion.invadingTeamId]} has invaded — {invaderName} is racing your Alien!
-                  </p>
-                )}
-
-                <div className="w-full flex flex-col gap-2">
-                  <WoeCTA label={`✓ OUR ALIEN (${alienName.toUpperCase()}) GOT IT!`} onClick={handleMark} fontSize={12} />
-                  {invasion && (
-                    <button
-                      onClick={handleInvaderMark}
-                      className="woe-comicb w-full touch-manipulation active:scale-[.97] transition-transform"
-                      style={{ height: 50, borderRadius: 12, background: 'rgba(239,68,68,.18)', color: '#ff85d3', fontFamily: WOE_FONT_DISPLAY, fontSize: 12 }}
-                    >
-                      😈 INVADER ({invaderName?.toUpperCase()}) GOT IT FIRST!
-                    </button>
-                  )}
-                  <button
-                    disabled={skipsLeft <= 0}
-                    onClick={handleSkip}
-                    className="w-full touch-manipulation py-1.5"
-                    style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 12, color: skipsLeft <= 0 ? 'rgba(136,120,168,.3)' : 'rgba(136,120,168,.7)' }}
-                  >
-                    {skipsLeft <= 0 ? 'No skips left this turn' : `Skip this concept → (${skipsLeft === Infinity ? '∞' : skipsLeft} left)`}
-                  </button>
-                </div>
-
-                <TranslatorCard playerId={myPlayerId} turnKey={gs.turnTimerEndsAt} />
-              </div>
-            )}
-          </div>
-        </div>
+    const head = (
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <span style={{ ...T.small, color: C.smoke, flex: 1, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <TeamFlag team={myTeamId} />You’re on the {WOE_TEAM_LABELS[myTeamId]} team
+        </span>
+        <TeamScores gs={gs} />
       </div>
     )
+    const phase = `${WOE_TEAM_LABELS[currentTeamId]} team’s turn`
+
+    if (!isMyTurn && amInvader) {
+      return frame(phase, head, <>
+        {finalRound}
+        <Prompt title="You’re invading" detail={`Guess blind. If you call it before ${alienName}, the ${WOE_TEAM_LABELS[currentTeamId]} team scores nothing this round. Wrong guesses don’t cost anything.`} />
+        <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 8 }}><Orbit gs={gs} size={200} /></div>
+      </>, null, alienCard)
+    }
+    if (!isMyTurn) {
+      return frame(phase, head, <>
+        {finalRound}
+        <Prompt title={`The ${WOE_TEAM_LABELS[currentTeamId]} team is describing`} detail="You can see their Earth card, but there’s nothing to do this turn." />
+        <EarthCard gs={gs} />
+        {invasion?.invadingTeamId === myTeamId && <Notice title={`${invaderName} is invading`} detail={`They’re racing the ${WOE_TEAM_LABELS[currentTeamId]} team’s Alien to sabotage their score.`} />}
+      </>, null, humanCard)
+    }
+    if (amAlien) {
+      return frame(phase, head, <>
+        {finalRound}
+        <Prompt title="You’re the Alien" detail="Guess what your team is describing. Wrong guesses don’t cost anything." />
+        {invasion && <Notice title={`The ${WOE_TEAM_LABELS[invasion.invadingTeamId]} team has invaded`} detail={`${invaderName} is racing you to the answer.`} />}
+        <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 8 }}><Orbit gs={gs} size={200} /></div>
+      </>, null, alienCard)
+    }
+    return frame(phase, head, <>
+      {finalRound}
+      <Prompt title="You’re a Human. Describe it using only these letters." detail={`Tap a letter once you’ve used it. Your Alien is ${alienName}.`} />
+      <EarthCard gs={gs} />
+      {invasion && <Notice title={`The ${WOE_TEAM_LABELS[invasion.invadingTeamId]} team has invaded`} detail={`${invaderName} is racing ${alienName}.`} />}
+      <TranslatorCard key={gs.turnTimerEndsAt ?? 0} playerId={myPlayerId} turnKey={gs.turnTimerEndsAt} guesses={currentTeam.position} />
+    </>, <>
+      <PrimaryButton label={`${alienName} got it`} onClick={handleMark} disabled={disabled} />
+      {invasion && <SecondaryButton compact label={`${invaderName} got it first`} onClick={handleInvaderMark} disabled={disabled} />}
+      <SecondaryButton compact label={skipsLeft <= 0 ? 'No skips left this turn' : `Skip this card (${skipsLeft === Infinity ? 'unlimited' : `${skipsLeft} ${skipsLeft === 1 ? 'skip' : 'skips'} left`})`} onClick={handleSkip} disabled={skipsLeft <= 0 || disabled} />
+    </>, humanCard)
   }
 
   // ── FREE-FOR-ALL MODE ────────────────────────────────────────────────────────
   const aliens = gs.alienIds ?? []
   const isAlien = aliens.includes(myPlayerId)
   const humans = gs.seatOrder.filter(id => gs.players[id] && !aliens.includes(id))
+  const guessTotal = aliens.reduce((sum, id) => sum + (gs.alienGuessCounts?.[id] ?? 0), 0)
 
   if (showReveal) {
-    return isAlien ? (
-      <RoleRevealCard
-        cornerBadge="ABDUCTOR" isAlien
-        headline="YOU'RE AN ALIEN" headlineColor="#e9defc"
-        body="You won't see the concept. Listen to your Humans and shout out anything that comes to mind."
-        pill="🎯 NO PENALTY FOR WRONG GUESSES" pillColor="#ff85d3"
-      />
-    ) : (
-      <RoleRevealCard
-        cornerBadge="EARTHLING" isAlien={false}
-        headline="YOU'RE A HUMAN" headlineColor="#d8f5e2"
-        body="Help translate the concept for the Aliens — say anything except the words on the card."
-        pill="🗣️ SPEAK FREELY — NO PENALTY" pillColor={WOE.green}
-      />
-    )
+    return isAlien
+      ? <TurnReveal alien title="You’re an Alien" body="You won’t see the Earth card. Listen to the Humans and call out anything that comes to mind." note="Wrong guesses don’t cost anything." />
+      : <TurnReveal alien={false} title="You’re a Human" body="Describe the Earth card for the Aliens. Say anything except the words on the card." note="Speak freely. Nothing costs you points." />
   }
 
-  async function handleMark(alienId: string) {
-    await updateRoom(markWOEGuess(gs, alienId) as Record<string, unknown>)
-  }
-  async function handleSkip() {
-    await updateRoom(skipWOEConcept(gs) as Record<string, unknown>)
-  }
+  async function handleMark(alienId: string) { await updateRoom(markWOEGuess(gs, alienId) as Record<string, unknown>) }
+  async function handleSkip() { await updateRoom(skipWOEConcept(gs) as Record<string, unknown>) }
 
-  return (
-    <div className="h-dvh overflow-hidden flex flex-col relative" style={{ background: isAlien ? WOE.bgAlien : WOE.bgBase, paddingTop: 'env(safe-area-inset-top)' }}>
-      {topBar}
-      <div className="flex-1 min-h-0 overflow-y-auto relative z-[1]" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
-        <div className="flex flex-col items-center justify-center gap-3.5 px-[18px] py-3 w-full" style={{ minHeight: '100%' }}>
-          {timer}
-
-          {gs.isTiebreaker && (
-            <div className="px-4 py-2 rounded-[14px]" style={{ background: 'rgba(239,68,68,.15)', border: '2px solid rgba(239,68,68,.4)' }}>
-              <p style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 12, color: '#ef4444', textAlign: 'center' }}>TIED FOR THE LEAD — ONE MORE TURN DECIDES IT!</p>
+  const sorted = [...gs.seatOrder].filter(id => gs.players[id]).sort((a, b) => gs.players[b].score - gs.players[a].score)
+  const standings = (
+    <div>
+      <h2 style={{ ...T.label, color: C.smoke, margin: '4px 0 4px' }}>Standings (race to {gs.targetScore})</h2>
+      {sorted.map(id => {
+        const p = gs.players[id]
+        const pct = Math.min(100, Math.round((p.score / gs.targetScore) * 100))
+        return (
+          <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 32 }}>
+            <span style={{ ...T.small, color: id === myPlayerId ? C.highlighter : C.chalk, width: 84, flex: 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {id === myPlayerId ? 'You' : p.name}
+            </span>
+            <div style={{ flex: 1, height: 6, borderRadius: 3, background: chalkA(0.1) }}>
+              <div style={{ width: `${pct}%`, height: '100%', borderRadius: 3, background: id === myPlayerId ? C.highlighter : chalkA(0.7) }} />
             </div>
-          )}
-
-          {isAlien ? (
-            /* ── ALIEN VIEW: no concept, just the race ──────────────────────── */
-            <div className="w-full max-w-sm flex flex-col items-center gap-3.5">
-              <FlyingSaucer domeColor={WOE.magenta} domeColorDeep={WOE.magentaDeep} />
-              <p style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 16, color: WOE.conceptGold, textAlign: 'center', lineHeight: 1.5 }}>
-                YOU'RE AN ALIEN<br /><span style={{ fontFamily: WOE_FONT_BODY, fontSize: 13, color: 'rgba(201,185,220,.8)' }}>guess what on earth they're talking about!</span>
-              </p>
-              <div className="w-full rounded-[16px] p-4" style={{ background: 'rgba(255,255,255,.03)', border: '2px solid rgba(140,255,62,.14)' }}>
-                <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>This Turn</p>
-                {aliens.map(id => (
-                  <div key={id} className="flex items-center justify-between" style={{ padding: '6px 0' }}>
-                    <span style={{ fontFamily: WOE_FONT_BODY, fontWeight: 600, fontSize: 14, color: id === myPlayerId ? WOE.green : '#e8d5b0' }}>
-                      {gs.players[id]?.name}{id === myPlayerId ? ' (you)' : ''}
-                    </span>
-                    <span style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 18, color: WOE.conceptGold }}>
-                      {gs.alienGuessCounts?.[id] ?? 0}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 11, color: 'rgba(136,120,168,.65)', textAlign: 'center' }}>
-                No penalty for wrong guesses — shout out anything that comes to mind!
-              </p>
-            </div>
-          ) : (
-            /* ── HUMAN VIEW: see the concept, mark guesses, skip ─────────────── */
-            <div className="w-full max-w-sm flex flex-col items-center gap-3.5">
-              <div className="woe-comicb woe-halftone w-full rounded-[16px] p-5 text-center" style={{ background: '#0e1e0c' }}>
-                <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>Translate This Earth Card</p>
-                <p style={{ fontFamily: WOE_FONT_DISPLAY, fontSize: 20, color: WOE.conceptGold }}>
-                  {(gs.currentConceptSide === 'A' ? gs.currentConcept?.conceptA : gs.currentConcept?.conceptB)?.toUpperCase()}
-                </p>
-              </div>
-
-              <div className="w-full flex flex-col gap-2">
-                {aliens.map(id => (
-                  <WoeCTA
-                    key={id}
-                    label={`✓ ${gs.players[id]?.name?.toUpperCase()} GOT IT! (${gs.alienGuessCounts?.[id] ?? 0})`}
-                    onClick={() => handleMark(id)}
-                    disabled={disabled}
-                    fontSize={13}
-                  />
-                ))}
-                <button
-                  disabled={disabled}
-                  onClick={handleSkip}
-                  className="w-full touch-manipulation py-1.5"
-                  style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 12, color: 'rgba(136,120,168,.7)' }}
-                >
-                  Skip this concept →
-                </button>
-              </div>
-
-              <TranslatorCard playerId={myPlayerId} turnKey={gs.turnTimerEndsAt} />
-            </div>
-          )}
-
-          <div className="w-full max-w-sm rounded-[16px] p-3.5" style={{ background: 'rgba(255,255,255,.03)', border: '2px solid rgba(140,255,62,.14)' }}>
-            <p style={{ fontFamily: WOE_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>Standings</p>
-            <ScoreBoard gs={gs} />
+            <span style={{ ...T.tally, fontSize: 16, color: C.chalk, width: 24, textAlign: 'right' }}>{p.score}</span>
           </div>
-
-          {humans.length === 0 && (
-            <p style={{ fontFamily: WOE_FONT_BODY, fontSize: 11, color: 'rgba(239,68,68,.7)', textAlign: 'center' }}>
-              No Humans this turn — everyone's tied for the lead!
-            </p>
-          )}
-        </div>
-      </div>
+        )
+      })}
     </div>
   )
+  const tiebreak = gs.isTiebreaker && <Notice title="Tied for the lead" detail="One more turn decides it." />
+  const noHumans = humans.length === 0 && <Notice title="No Humans this turn" detail="Everyone’s tied for the lead." />
+
+  if (isAlien) {
+    return frame(gs.isTiebreaker ? 'Tiebreaker' : 'Playing', null, <>
+      {tiebreak}
+      <Prompt title="You’re an Alien" detail="Guess what the Humans are describing. Wrong guesses don’t cost anything." />
+      <div style={{ padding: '10px 14px', borderRadius: 12, background: 'var(--pg-raised)' }}>
+        <div style={{ ...T.small, color: C.smoke, marginBottom: 4 }}>This turn</div>
+        {aliens.map(id => (
+          <div key={id} style={{ display: 'flex', alignItems: 'center', minHeight: 32 }}>
+            <span style={{ ...T.label, color: id === myPlayerId ? C.highlighter : C.chalk, flex: 1 }}>{id === myPlayerId ? 'You' : gs.players[id]?.name}</span>
+            <span style={{ ...T.tally, fontSize: 18, color: C.chalk }}>{gs.alienGuessCounts?.[id] ?? 0}</span>
+          </div>
+        ))}
+      </div>
+      {noHumans}
+      {standings}
+    </>, null, alienCard)
+  }
+
+  return frame(gs.isTiebreaker ? 'Tiebreaker' : 'Playing', null, <>
+    {tiebreak}
+    <Prompt title="You’re a Human. Describe it using only these letters." detail={`Tap a letter once you’ve used it. The Aliens are ${list(aliens.map(id => gs.players[id]?.name ?? '?'))}.`} />
+    <EarthCard gs={gs} />
+    <TranslatorCard key={gs.turnTimerEndsAt ?? 0} playerId={myPlayerId} turnKey={gs.turnTimerEndsAt} guesses={guessTotal} />
+    {noHumans}
+    {standings}
+  </>, <>
+    {/* Two Aliens race each turn, so both "got it" buttons carry equal weight. */}
+    <div style={{ display: 'flex', gap: 8 }}>
+      {aliens.map(id => (
+        <SecondaryButton key={id} label={`${gs.players[id]?.name} got it (${gs.alienGuessCounts?.[id] ?? 0})`}
+          onClick={() => handleMark(id)} disabled={disabled} style={{ flex: 1, width: 'auto', minWidth: 0 }} />
+      ))}
+    </div>
+    <SecondaryButton compact label="Skip this card" onClick={handleSkip} disabled={disabled} />
+  </>, humanCard)
 }
