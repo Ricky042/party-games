@@ -5,7 +5,7 @@ import { ROLES } from '../data/roles'
 import type { GameState, Player } from '../types/game'
 
 describe('Fortune Teller red herring', () => {
-  it('is never the Demon, the Drunk or the Fortune Teller', () => {
+  it('is a good player or the Spy, never another Minion, the Demon, the Drunk or the Fortune Teller', () => {
     for (let n = 5; n <= 15; n++) {
       for (let run = 0; run < 60; run++) {
         const ids = Array.from({ length: n }, (_, i) => `p${i}`)
@@ -13,6 +13,7 @@ describe('Fortune Teller red herring', () => {
         if (a.fortuneTellerRedHerringIndex === null) continue
         const role = a.roles[a.fortuneTellerRedHerringIndex]
         expect(ROLES[role].type).not.toBe('demon')
+        if (ROLES[role].type === 'minion') expect(role).toBe('spy')
         expect(role).not.toBe('drunk')
         expect(role).not.toBe('fortuneTeller')
       }
