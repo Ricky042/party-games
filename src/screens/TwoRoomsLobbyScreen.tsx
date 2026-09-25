@@ -1,16 +1,37 @@
-import { PrimaryButton, DangerButton, WaitingTray } from '../design/components'
+import { useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { startTRBGame, TRB_MIN_PLAYERS } from '../utils/twoRoomsLogic'
+import { ConfirmRoomExit } from '../components/shared'
+import { LobbyLayout, TokenGrid, SecondaryButton, Sheet, openSeatCount } from '../design/components'
+import { C, T } from '../design/tokens'
 
 type GameHook = ReturnType<typeof useGame>
 
+function RulesSheet({ onClose }: { onClose: () => void }) {
+  const p = { ...T.body, color: C.chalk, margin: 0 }
+  return (
+    <Sheet title="How to play" onClose={onClose}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingTop: 8 }}>
+        <p style={p}>You need two separate rooms. Everyone gets a secret room, team and role on their phone.</p>
+        <p style={p}>Each room elects its own leader out loud. At the end of each timed round, the leaders swap some players between rooms as hostages.</p>
+        <p style={p}>There are 3 rounds, each shorter than the last. When time’s up, if the President and the Bomber are in the same room, the Red team wins. Otherwise the Blue team wins.</p>
+        <p style={{ ...T.small, color: C.smoke, margin: 0 }}>The app deals roles, splits the rooms and runs the clock. Everything else happens at the table.</p>
+      </div>
+    </Sheet>
+  )
+}
+
 export function TwoRoomsLobbyScreen({ game }: { game: GameHook }) {
-  const { trbGameState, trbAmHost, updateRoom, leaveGame } = game
+  const { trbGameState, trbAmHost, myPlayerId, updateRoom, leaveGame, closeRoom } = game
+  const [confirming, setConfirming] = useState<'leave' | 'close' | null>(null)
+  const [showRules, setShowRules] = useState(false)
 
   if (!trbGameState) return null
   const { players, seatOrder, roomCode } = trbGameState
   const ordered = seatOrder.filter(id => players[id])
   const canStart = ordered.length >= TRB_MIN_PLAYERS
+  const host = Object.values(players).find(p => p.isHost)
+  const need = TRB_MIN_PLAYERS - ordered.length
 
   async function handleStart() {
     if (!trbGameState) return
@@ -18,71 +39,32 @@ export function TwoRoomsLobbyScreen({ game }: { game: GameHook }) {
   }
 
   return (
-    <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: 'var(--pg-table)', paddingTop: 'env(safe-area-inset-top)' }}>
-
-      <div className="flex-1 flex flex-col z-10 px-[18px] gap-6 overflow-y-auto" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)', paddingTop: 16 }}>
-
-        {/* Header */}
-        <div className="text-center flex-shrink-0 pt-4">
-          <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 5, color: '#c9a84c', opacity: .5, textTransform: 'uppercase', marginBottom: 8 }}>WELCOME TO</p>
-          <div className="text-gold-gradient" style={{ fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 34, letterSpacing: 3, lineHeight: 1.15 }}>TWO ROOMS<br />AND A BOOM</div>
-          <p style={{ fontFamily: 'Georgia,serif', fontStyle: 'italic', fontSize: 12, color: '#8878a8', marginTop: 8 }}>Split into two rooms · Find the President · Dodge the Bomber</p>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '16px 0' }}>
-            <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, transparent, rgba(201,168,76,.3))' }} />
-            <span style={{ fontFamily: 'Georgia,serif', fontSize: 14, color: 'rgba(201,168,76,.45)' }}>✦</span>
-            <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, rgba(201,168,76,.3), transparent)' }} />
-          </div>
-        </div>
-
-        {/* Room code */}
-        <div className="text-center flex-shrink-0">
-          <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 4, color: '#8878a8', textTransform: 'uppercase', marginBottom: 6 }}>ROOM CODE</p>
-          <div className="text-gold-gradient" style={{ fontFamily: '"Courier New",monospace', fontWeight: 700, fontSize: 38, letterSpacing: 8 }}>{roomCode}</div>
-          <p style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: 'rgba(136,120,168,.6)', marginTop: 6 }}>Share to invite · {ordered.length} joined (min {TRB_MIN_PLAYERS})</p>
-        </div>
-
-        {/* Players */}
-        <div className="flex-shrink-0">
-          <p style={{ fontFamily: 'Georgia,serif', fontSize: 9, letterSpacing: 3, color: '#8878a8', textTransform: 'uppercase', marginBottom: 8 }}>PLAYERS</p>
-          <div className="flex flex-col gap-1.5">
-            {ordered.map(id => {
-              const p = players[id]
-              return (
-                <div key={id} style={{ display: 'flex', alignItems: 'center', height: 44, padding: '0 12px', borderRadius: 8, borderLeft: `3px solid ${p.color}`, background: 'rgba(255,255,255,.03)' }}>
-                  <span style={{ fontFamily: '"Cinzel",serif', fontSize: 14, color: '#e8d5b0', flex: 1 }}>{p.name}</span>
-                  {p.isHost
-                    ? <span style={{ fontFamily: 'Georgia,serif', fontSize: 11, color: '#c9a84c' }}>host</span>
-                    : <span style={{ fontFamily: 'Georgia,serif', fontSize: 10, color: 'rgba(34,197,94,.7)' }}>joined</span>}
-                </div>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* Rules */}
-        <div className="rounded-[16px] p-4 flex-shrink-0" style={{ background: 'rgba(255,255,255,.025)', border: '1px solid rgba(255,255,255,.06)' }}>
-          <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#c9a84c', marginBottom: 9, letterSpacing: .5 }}>How to Play</p>
-          <div style={{ fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(201,185,220,.72)', lineHeight: 1.65 }}>
-            <p>You'll need <span style={{ color: '#e8d5b0' }}>two separate rooms</span>. Everyone gets a secret room, team, and role on their phone.</p>
-            <p className="mt-[5px]">Each room elects its own leader out loud. At the end of each timed round, the leader sends some players to swap rooms as <em style={{ color: '#f0dca0' }}>hostages</em>.</p>
-            <p className="mt-[5px]" style={{ color: '#f0dca0' }}>3 rounds, each shorter than the last. When time's up: if the President and the Bomber are in the same room, <b>Red Team wins</b> — otherwise <b>Blue Team wins</b>.</p>
-            <p className="mt-[5px]">This app just deals roles, splits rooms, and runs the clock — everything else happens at the table.</p>
-          </div>
-        </div>
-
-        <div className="flex-1" />
-
-        {/* Bottom CTAs */}
-        <div className="flex-shrink-0 flex flex-col gap-3">
-          {trbAmHost ? (
-            <PrimaryButton onClick={handleStart} disabled={!canStart}
-              label={canStart ? 'Start game' : `Need ${TRB_MIN_PLAYERS - ordered.length} more ${TRB_MIN_PLAYERS - ordered.length === 1 ? 'player' : 'players'}`} />
-          ) : (
-            <WaitingTray names={[]} label="Waiting for the host to start" />
-          )}
-          <DangerButton compact label="Leave room" onClick={leaveGame} />
-        </div>
-      </div>
-    </div>
+    <>
+      <LobbyLayout
+        code={roomCode}
+        joined={ordered.length}
+        rangeText={`${TRB_MIN_PLAYERS} or more players`}
+        isHost={trbAmHost}
+        hostName={host?.name}
+        onExit={() => setConfirming(trbAmHost ? 'close' : 'leave')}
+        seats={
+          <TokenGrid
+            seats={ordered.map(id => ({ id, name: players[id].name, you: id === myPlayerId }))}
+            openSeats={openSeatCount(ordered.length, TRB_MIN_PLAYERS, 30)}
+          />
+        }
+        settings={<SecondaryButton compact icon="book" label="How to play" onClick={() => setShowRules(true)} />}
+        start={{
+          label: canStart ? 'Start game' : `Need ${need} more ${need === 1 ? 'player' : 'players'}`,
+          onClick: handleStart,
+          disabled: !canStart,
+        }}
+      />
+      {showRules && <RulesSheet onClose={() => setShowRules(false)} />}
+      {confirming && (
+        <ConfirmRoomExit kind={confirming} onCancel={() => setConfirming(null)}
+          onConfirm={async () => { const k = confirming; setConfirming(null); await (k === 'close' ? closeRoom() : leaveGame()) }} />
+      )}
+    </>
   )
 }

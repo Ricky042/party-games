@@ -1,4 +1,3 @@
-import { DangerButton, WaitingTray } from '../design/components'
 import { useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import {
@@ -6,21 +5,27 @@ import {
   MIN_LOCATIONS, MAX_LOCATIONS,
 } from '../utils/spyfallLogic'
 import { SpyfallGameState } from '../types/spyfall'
-import { SPYFALL, SPYFALL_FONT_DISPLAY, SPYFALL_FONT_BODY, BG_SPYFALL, DeskLampGlow, DustMotes, SpyfallCTA } from '../components/spyfallShared'
+import { ConfirmRoomExit } from '../components/shared'
+import {
+  Screen, TopStrip, IconButton, ActionTray, PrimaryButton, SecondaryButton, WaitingTray, Field,
+} from '../design/components'
+import { C, T, chalkA } from '../design/tokens'
 
 type GameHook = ReturnType<typeof useGame>
 
 // Shared screen every player lands on together the moment the host starts a 'custom' game —
 // everyone contributes locations to the same pool here before the round actually begins.
 export function SpyfallLocationsScreen({ game }: { game: GameHook }) {
-  const { spyfallGameState, spyfallAmHost, myPlayerId, updateRoom, leaveGame } = game
+  const { spyfallGameState, spyfallAmHost, myPlayerId, updateRoom, leaveGame, closeRoom } = game
   const [locationText, setLocationText] = useState('')
+  const [confirming, setConfirming] = useState<'leave' | 'close' | null>(null)
 
   if (!spyfallGameState) return null
   const gs: SpyfallGameState = spyfallGameState
   const { locations } = gs
   const full = locations.length >= MAX_LOCATIONS
   const ready = canProceedFromSpyfallLocations(gs)
+  const host = Object.values(gs.players).find(p => p.isHost)
 
   async function handleAddLocation() {
     if (!locationText.trim() || full) return
@@ -36,88 +41,57 @@ export function SpyfallLocationsScreen({ game }: { game: GameHook }) {
     await updateRoom(startSpyfallRound(gs) as Record<string, unknown>)
   }
 
+  const status = full
+    ? `${locations.length} of ${MAX_LOCATIONS}. The list is full.`
+    : `${locations.length} of ${MAX_LOCATIONS}, at least ${MIN_LOCATIONS} to start.`
+
   return (
-    <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: BG_SPYFALL, paddingTop: 'env(safe-area-inset-top)' }}>
-      <DustMotes />
-      <DeskLampGlow />
-
-      <div className="flex-1 flex flex-col z-10 px-[18px] gap-4 overflow-y-auto" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)', paddingTop: 16 }}>
-        <div className="text-center flex-shrink-0 pt-2">
-          <span style={{ fontFamily: SPYFALL_FONT_DISPLAY, fontSize: 14, color: SPYFALL.cream, letterSpacing: 1 }}>📍 EVIDENCE LOCKER</span>
-          <p style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 11, color: 'rgba(156,143,116,.85)', marginTop: 4 }}>
-            every witness files a location before the case opens
+    <>
+      <Screen fixedHeight>
+        <TopStrip phase="Locations" right={<IconButton icon="leave" secondary label={spyfallAmHost ? 'Close room' : 'Leave room'} onClick={() => setConfirming(spyfallAmHost ? 'close' : 'leave')} />} />
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '10px 16px 16px' }}>
+          <h1 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Add locations</h1>
+          <p style={{ ...T.small, color: C.smoke, margin: '2px 0 16px' }}>
+            Everyone adds places the round could happen. One of them will be the secret location.
           </p>
-        </div>
-
-        <div className="flex items-baseline justify-between flex-shrink-0">
-          <p style={{ fontFamily: SPYFALL_FONT_BODY, fontWeight: 700, fontSize: 9, letterSpacing: 2, color: SPYFALL.muted, textTransform: 'uppercase' }}>Filed Locations</p>
-          <p style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 11, color: ready ? SPYFALL.inkBlue : SPYFALL.stampRedBright }}>
-            {locations.length} / {MAX_LOCATIONS} {full ? '(pool full)' : `(min ${MIN_LOCATIONS})`}
-          </p>
-        </div>
-
-        <div className="flex gap-2 flex-shrink-0">
-          <input
-            className="spyfall-paper-grain flex-1"
-            value={locationText}
-            onChange={e => setLocationText(e.target.value)}
-            onKeyDown={e => e.key === 'Enter' && handleAddLocation()}
-            placeholder={full ? 'Location pool is full' : "e.g. Submarine, Grandma's Kitchen…"}
-            maxLength={40}
-            disabled={full}
-            autoFocus
-            style={{
-              height: 44, borderRadius: 3, padding: '0 12px',
-              background: SPYFALL.paper, border: 'none',
-              color: SPYFALL.ink, fontFamily: SPYFALL_FONT_BODY, fontSize: 13,
-              opacity: full ? 0.5 : 1,
-            }}
-          />
-          <button
-            onClick={handleAddLocation}
-            disabled={!locationText.trim() || full}
-            className="touch-manipulation active:scale-95 transition-transform"
-            style={{
-              width: 64, height: 44, borderRadius: 3, flexShrink: 0,
-              background: (locationText.trim() && !full) ? `linear-gradient(145deg, ${SPYFALL.stampRedLight}, ${SPYFALL.stampRedDeep})` : 'rgba(156,143,116,.15)',
-              color: (locationText.trim() && !full) ? '#f2e6d0' : 'rgba(156,143,116,.4)',
-              fontFamily: SPYFALL_FONT_DISPLAY, fontSize: 12,
-            }}
-          >
-            FILE
-          </button>
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          {locations.length === 0 && (
-            <p style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 12, color: 'rgba(156,143,116,.6)', textAlign: 'center', marginTop: 16 }}>
-              No locations yet — file the first one above.
-            </p>
-          )}
-          {locations.map((loc, i) => (
-            <div key={loc.id} className="flex items-center gap-2" style={{ height: 36, padding: '0 12px', borderRadius: 3, background: SPYFALL.paper }}>
-              <span style={{ fontFamily: SPYFALL_FONT_BODY, fontWeight: 700, fontSize: 12.5, color: SPYFALL.ink, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{loc.text}</span>
-              <span style={{ fontFamily: SPYFALL_FONT_BODY, fontSize: 9, color: 'rgba(90,79,60,.5)' }}>#{String(i + 1).padStart(3, '0')}</span>
-              {spyfallAmHost && (
-                <button onClick={() => handleRemoveLocation(loc.id)} className="touch-manipulation flex-shrink-0" style={{ color: SPYFALL.stampRed, fontSize: 13, fontFamily: SPYFALL_FONT_BODY }}>✕</button>
-              )}
+          <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+            <div style={{ flex: 1 }}>
+              <Field
+                label="Location" value={locationText} onChange={setLocationText} maxLength={40}
+                placeholder={full ? 'The list is full' : 'Submarine, Grandma’s kitchen…'}
+                disabled={full} autoFocus helper={status}
+                onKeyDown={e => { if (e.key === 'Enter') handleAddLocation() }}
+              />
             </div>
-          ))}
+          </div>
+          <div style={{ marginTop: 10 }}>
+            <SecondaryButton compact icon="plus" label="Add location" onClick={handleAddLocation} disabled={!locationText.trim() || full} />
+          </div>
+
+          <div style={{ marginTop: 16 }}>
+            {locations.length === 0 && (
+              <p style={{ ...T.small, color: C.smoke, margin: 0 }}>No locations yet. Add the first one above.</p>
+            )}
+            {locations.map(loc => (
+              <div key={loc.id} style={{ display: 'flex', alignItems: 'center', minHeight: 44, borderBottom: `1px solid ${chalkA(0.08)}` }}>
+                <span style={{ ...T.body, color: C.chalk, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{loc.text}</span>
+                {spyfallAmHost && (
+                  <IconButton icon="close" secondary label={`Remove ${loc.text}`} onClick={() => handleRemoveLocation(loc.id)} />
+                )}
+              </div>
+            ))}
+          </div>
         </div>
-
-        <div className="flex-1" />
-
-        {spyfallAmHost ? (
-          <SpyfallCTA
-            label={ready ? 'Next' : `Add ${MIN_LOCATIONS - locations.length} more`}
-            onClick={handleNext}
-            disabled={!ready}
-          />
-        ) : (
-          <WaitingTray names={[]} label="Waiting for the host to continue" />
-        )}
-        <DangerButton compact label="Leave room" onClick={leaveGame} />
-      </div>
-    </div>
+        <ActionTray safeBottom>
+          {spyfallAmHost
+            ? <PrimaryButton label={ready ? 'Next' : `Add ${MIN_LOCATIONS - locations.length} more`} onClick={handleNext} disabled={!ready} />
+            : <WaitingTray names={host ? [host.name] : []} label={host ? `Waiting for ${host.name} to continue` : 'Waiting for the host to continue'} />}
+        </ActionTray>
+      </Screen>
+      {confirming && (
+        <ConfirmRoomExit kind={confirming} onCancel={() => setConfirming(null)}
+          onConfirm={async () => { const k = confirming; setConfirming(null); await (k === 'close' ? closeRoom() : leaveGame()) }} />
+      )}
+    </>
   )
 }

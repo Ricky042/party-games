@@ -25,15 +25,16 @@ export function RoomCode({ code }: { code: string }) {
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <span style={{ ...T.code, color: C.chalk, whiteSpace: 'nowrap' }} aria-label={`Room code ${spellCode(code)}`}>
           {chunkCode(code)}
         </span>
-        <div style={{ width: 112, flex: 'none' }}>
-          <SecondaryButton compact icon={copied ? 'check' : 'share'} label={copied ? 'Copied' : 'Share'} onClick={share} />
-        </div>
+        <SecondaryButton
+          compact icon={copied ? 'check' : 'share'} label={copied ? 'Copied' : 'Share'} onClick={share}
+          style={{ width: 'auto', padding: '0 14px' }}
+        />
       </div>
-      <div style={{ ...T.small, color: C.smoke, marginTop: 4 }}>Read it out: {spellCode(code)}.</div>
+      <div style={{ ...T.small, color: C.smoke, marginTop: 2 }}>Read it out: {spellCode(code)}.</div>
     </div>
   )
 }
