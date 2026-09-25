@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { storeName, sanitizeName, getStoredName } from '../utils/roomCode'
+import { roomExists } from '../utils/roomLookup'
 import { IssuesPanel } from '../components/IssuesPanel'
 import { PokerScreen } from './PokerScreen'
 import type { BotcScript } from '../types/game'
@@ -214,6 +215,9 @@ export function HomeScreen({ game }: { game: GameHook }) {
   const [storedName]              = useState(getStoredName)
   const [name, setName]           = useState(storedName)
   const [homeCode, setHomeCode]   = useState('')
+  const [homeCodeErr, setHomeCodeErr] = useState<string | null>(null)
+  const [checkingCode, setCheckingCode] = useState(false)
+  const latestHomeCode            = useRef('')
   const [joinCode, setJoinCode]   = useState('')
   const [soloGame, setSoloGame]   = useState<(typeof SOLO_GAMES)[number]['id']>('botc')
   const [soloCount, setSoloCount] = useState(5)
@@ -232,6 +236,21 @@ export function HomeScreen({ game }: { game: GameHook }) {
   }
 
   function go(v: View) { clearErrors(); setBusy(false); setView(v) }
+
+  // Home checks the room exists as soon as the 6th character is typed, so a wrong code is
+  // caught right there instead of after filling in a name. A lookup failure (e.g. offline)
+  // falls through to Join room, where joinGame reports the real problem.
+  async function checkHomeCode(code: string) {
+    latestHomeCode.current = code
+    setHomeCodeErr(null)
+    setCheckingCode(true)
+    let exists = true
+    try { exists = await roomExists(code) } catch { /* let joinGame handle it */ }
+    if (latestHomeCode.current !== code) return // the code was edited while we were checking
+    setCheckingCode(false)
+    if (exists) { setJoinCode(code); go('join') }
+    else setHomeCodeErr(joinErrorCopy('Game not found', code))
+  }
 
   function pick(flavor: GameFlavor) { setPicked(flavor); go('create') }
 
@@ -394,9 +413,12 @@ export function HomeScreen({ game }: { game: GameHook }) {
         <p style={{ ...T.small, color: C.smoke, margin: '2px 0 12px' }}>Your host can read it out.</p>
         <CodeEntry
           value={homeCode}
-          onChange={setHomeCode}
-          onComplete={c => { setJoinCode(c); go('join') }}
+          onChange={v => { setHomeCode(v); setHomeCodeErr(null); setCheckingCode(false); latestHomeCode.current = v }}
+          onComplete={checkHomeCode}
+          error={!!homeCodeErr}
         />
+        {checkingCode && <p role="status" style={{ ...T.small, color: C.smoke, margin: '10px 0 0' }}>Checking the code…</p>}
+        {homeCodeErr && <div style={{ width: '100%', textAlign: 'left' }}><CodeError message={homeCodeErr} /></div>}
       </div>
 
       <h2 style={{ ...T.lead, color: C.chalk, margin: '20px 0 10px' }}>Host a game</h2>
