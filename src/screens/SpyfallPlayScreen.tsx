@@ -467,11 +467,11 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
         </div>
         {notice}
         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
-          <div style={{ padding: '14px 16px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+          <div style={{ padding: '8px 16px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
             <span style={{ ...T.label, color: C.chalk }}>Locations</span>
             <span style={{ ...T.small, color: C.smoke }}>Tap to cross one out</span>
           </div>
-          <div style={{ padding: '4px 16px 12px', display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: 16 }}>
+          <div style={{ padding: '2px 16px 8px', display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: 16 }}>
             {gs.locations.map(loc => {
               const out = crossed.has(loc.id)
               return (
@@ -482,7 +482,7 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
                   aria-pressed={out}
                   onClick={() => toggleCrossed(loc.id)}
                   style={{
-                    minHeight: 40, display: 'flex', alignItems: 'center', textAlign: 'left', padding: 0, background: 'transparent',
+                    minHeight: 34, display: 'flex', alignItems: 'center', textAlign: 'left', padding: 0, background: 'transparent',
                     borderBottom: `1px solid ${chalkA(0.06)}`, minWidth: 0,
                   }}
                 >
@@ -498,8 +498,14 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
           </div>
         </div>
         <ActionTray>
-          {isSpy && <PrimaryButton label="Guess the location" onClick={() => setShowGuess(true)} />}
-          <SecondaryButton compact={isSpy} label="Call a vote" onClick={handleCallVote} />
+          {isSpy ? (
+            <div style={{ display: 'flex', gap: 8 }}>
+              <PrimaryButton compact label="Guess the location" onClick={() => setShowGuess(true)} style={{ flex: 1.3, width: 'auto', minWidth: 0 }} />
+              <SecondaryButton compact label="Call a vote" onClick={handleCallVote} style={{ flex: 1, width: 'auto', minWidth: 0 }} />
+            </div>
+          ) : (
+            <SecondaryButton compact label="Call a vote" onClick={handleCallVote} />
+          )}
         </ActionTray>
         <HudSpace />
       </Screen>
