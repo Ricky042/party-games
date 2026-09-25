@@ -19,6 +19,8 @@ import { SpyfallPlayScreen }        from './screens/SpyfallPlayScreen'
 import { TwoRoomsLobbyScreen }      from './screens/TwoRoomsLobbyScreen'
 import { TwoRoomsPlayScreen }       from './screens/TwoRoomsPlayScreen'
 import { SoloSwitcher }             from './components/SoloSwitcher'
+import { Screen, ErrorState }       from './design/components'
+import { C, T }                     from './design/tokens'
 
 export default function App() {
   const game = useGame()
@@ -26,20 +28,24 @@ export default function App() {
 
   const soloOffset = isSoloMode && (gameState || woeGameState || spyfallGameState || trbGameState) ? { paddingTop: 'calc(44px + env(safe-area-inset-top))' } : {}
 
-  if (loading) {
+  const inRoom = !!(gameState || faGameState || skullGameState || woeGameState || spyfallGameState || trbGameState)
+
+  // While a join or create is in flight there's no room code yet, so Home stays mounted and
+  // shows its own busy state and inline errors. "Connecting…" is for (re)connecting to a room.
+  if (loading && (game.roomCode || inRoom)) {
     return (
-      <div className="screen items-center justify-center">
-        <div className="text-gold text-xl animate-pulse-slow">Connecting…</div>
-      </div>
+      <Screen contentStyle={{ alignItems: 'center', justifyContent: 'center' }}>
+        <div role="status" style={{ ...T.lead, color: C.smoke }}>Connecting…</div>
+      </Screen>
     )
   }
 
-  if (error) {
+  // With no room open, HomeScreen shows errors inline (e.g. under the room code).
+  if (error && inRoom) {
     return (
-      <div className="screen items-center justify-center gap-4 px-6">
-        <div className="text-blood-light text-lg text-center">{error}</div>
-        <button className="btn-secondary" onClick={() => game.setError(null)}>Go Back</button>
-      </div>
+      <Screen contentStyle={{ justifyContent: 'center', padding: 16 }}>
+        <ErrorState title="Something went wrong" next={error} actionLabel="Back to the game" onAction={() => game.setError(null)} />
+      </Screen>
     )
   }
 
@@ -115,17 +121,19 @@ export default function App() {
 
   // ── No active game → Home ────────────────────────────────────────────────────
   if (!gameState) {
-    return (
-      <>
-        {roomClosed && (
-          <div className="fixed top-0 inset-x-0 z-50 bg-blood/90 text-parchment text-center py-3 px-4 text-sm animate-slide-up safe-top">
-            The game room was closed.{' '}
-            <button className="underline ml-1" onClick={() => setRoomClosed(false)}>Dismiss</button>
-          </div>
-        )}
-        <HomeScreen game={game} />
-      </>
-    )
+    if (roomClosed) {
+      return (
+        <Screen contentStyle={{ justifyContent: 'center', padding: 16 }}>
+          <ErrorState
+            title="The host closed the room"
+            next="Start a new game or join another room."
+            actionLabel="Back to games"
+            onAction={() => setRoomClosed(false)}
+          />
+        </Screen>
+      )
+    }
+    return <HomeScreen game={game} />
   }
 
   // ── Blood on the Clocktower routing ─────────────────────────────────────────

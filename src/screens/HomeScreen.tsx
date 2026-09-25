@@ -1,481 +1,449 @@
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import type { useGame } from '../hooks/useGame'
-import { storeName, sanitizeName } from '../utils/roomCode'
-import { GoldCTA, BG_BOTC } from '../components/shared'
+import { storeName, sanitizeName, getStoredName } from '../utils/roomCode'
 import { IssuesPanel } from '../components/IssuesPanel'
 import { PokerScreen } from './PokerScreen'
 import type { BotcScript } from '../types/game'
+import { C, T, chalkA, inkA } from '../design/tokens'
+import { GAMES, getGame } from '../design/games'
+import type { GameFlavor } from '../design/games'
+import { GameThemeProvider } from '../design/theme'
+import { Icon } from '../design/icons'
+import { hexA } from '../design/utils'
+import { NAME_RULE, CODE_INCOMPLETE, joinErrorCopy, fitsPlayers } from '../design/copy'
+import {
+  Screen, IconButton, PrimaryButton, SecondaryButton, ActionTray, Field, CodeEntry, CardBack, Stepper, ErrorState,
+} from '../design/components'
 
 type GameHook = ReturnType<typeof useGame>
 type GameType = 'botc' | 'fakeArtist' | 'skull' | 'whatOnEarth' | 'spyfall' | 'twoRooms'
+type View = 'home' | 'create' | 'join' | 'devtools' | 'moreGames'
 
-function GenreBadge({ label, color }: { label: string; color: string }) {
-  return (
-    <span
-      className="absolute top-3 right-3"
-      style={{
-        fontFamily: 'Georgia, serif', fontSize: 9, letterSpacing: 2, textTransform: 'uppercase',
-        color, padding: '3px 8px', borderRadius: 6,
-        background: 'rgba(10,6,20,.55)', border: '1px solid rgba(255,255,255,.1)',
-      }}
-    >
-      {label}
-    </span>
-  )
+/** Prey is a Clocktower script, not its own game type. */
+function launchFor(flavor: GameFlavor): { gameType: GameType; script?: BotcScript } {
+  if (flavor.id === 'prey') return { gameType: 'botc', script: 'prey' }
+  return { gameType: flavor.id as GameType }
 }
 
-// PokerCard hidden for now — kept for easy re-enable
-// function PokerCard ...
-
-interface GameCardSpec {
-  key: string
-  gameType?: GameType   // omitted for non-game cards (e.g. Development Tools)
-  initialScript?: BotcScript  // pre-selects a BotC script (e.g. Prey) without a separate GameType
-  title: string
-  subtitle: string
-  badge: string
-  badgeColor: string
-  gradient: string
-  glow: string
-  iconGradient: string
-  iconGlow?: string
-  iconFill: string
-  titleColor: string
-  featured?: boolean   // spans both grid columns, slightly taller, glowing icon
-}
-
-const DEV_TOOLS_CARD: GameCardSpec = {
-  key: 'devTools', title: 'Development Tools', subtitle: 'Report issues · Solo test mode',
-  badge: 'Tools', badgeColor: '#a0a8c0',
-  gradient: 'linear-gradient(145deg, #14141c 0%, #1a1a26 55%, #0c0c12 100%)',
-  glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(136,144,192,.22), transparent 65%)',
-  iconGradient: 'linear-gradient(145deg, #a0a8c0, #5a6080)',
-  iconFill: '#0c0c12', titleColor: '#d4d8e8',
-}
-
-// Non-game card that opens the "More Games" sub-view — the home for anything past the main
-// lineup. Every game added from now on goes into MORE_GAMES_CARDS, not GAME_CARDS.
-const MORE_GAMES_CARD: GameCardSpec = {
-  key: 'moreGames', title: 'More Games', subtitle: 'The rest of the catalog',
-  badge: 'More', badgeColor: '#c2a8e0',
-  gradient: 'linear-gradient(145deg, #1c1428 0%, #140c20 55%, #0b0812 100%)',
-  glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(168,120,220,.26), transparent 65%)',
-  iconGradient: 'linear-gradient(145deg, #c2a8e0, #7a58a8)',
-  iconFill: '#140c20', titleColor: '#e4d8f0',
-}
-
-const GAME_CARDS: GameCardSpec[] = [
-  {
-    key: 'botc', gameType: 'botc', title: 'Blood on the Clocktower', subtitle: '5–15 players · Social deduction',
-    badge: 'Tabletop', badgeColor: '#f0dca0',
-    gradient: 'linear-gradient(145deg, #2a0a14 0%, #1c0a2e 55%, #0d0820 100%)',
-    glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(139,26,26,.35), transparent 65%)',
-    iconGradient: 'linear-gradient(145deg, #e2c97e, #c9a84c)', iconGlow: 'animate-glow-gold',
-    iconFill: '#16101f', titleColor: '#f0dca0', featured: true,
-  },
-  {
-    key: 'fakeArtist', gameType: 'fakeArtist', title: 'A Fake Artist Goes to New York', subtitle: '4–10 players · One imposter',
-    badge: 'Drawing', badgeColor: '#9fc3ee',
-    gradient: 'linear-gradient(145deg, #0a1628 0%, #0d1c3a 50%, #080c20 100%)',
-    glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(46,125,212,.3), transparent 65%)',
-    iconGradient: 'linear-gradient(145deg, #9fc3ee, #4a90d9)',
-    iconFill: '#0d1428', titleColor: '#dce9fb',
-  },
-  {
-    key: 'whatOnEarth', gameType: 'whatOnEarth', title: 'What On Earth Are You Talking About?', subtitle: '4–8+ players · Aliens & translators',
-    badge: 'Party', badgeColor: '#7ee0a8',
-    gradient: 'linear-gradient(145deg, #0a1f14 0%, #0d2c1a 50%, #08150f 100%)',
-    glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(34,197,94,.3), transparent 65%)',
-    iconGradient: 'linear-gradient(145deg, #7ee0a8, #3fae6f)',
-    iconFill: '#08140f', titleColor: '#d8f5e2',
-  },
-  {
-    key: 'spyfall', gameType: 'spyfall', title: 'Spyfall', subtitle: '3–10 players · Build your own locations',
-    badge: 'Deduction', badgeColor: '#c2a76e',
-    gradient: 'linear-gradient(145deg, #2e2415 0%, #1c150c 55%, #0b0904 100%)',
-    glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(156,43,46,.28), transparent 65%)',
-    iconGradient: 'linear-gradient(145deg, #cbb98d, #9c8558)',
-    iconFill: '#241f16', titleColor: '#e8d9b0',
-  },
-  {
-    key: 'twoRooms', gameType: 'twoRooms', title: 'Two Rooms and a Boom', subtitle: '6+ players · Split into two rooms',
-    badge: 'Social', badgeColor: '#e2a83f',
-    gradient: 'linear-gradient(145deg, #241a08 0%, #0c1420 55%, #080a14 100%)',
-    glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(226,168,63,.26), transparent 65%)',
-    iconGradient: 'linear-gradient(145deg, #e2a83f, #4a90d9)',
-    iconFill: '#0c1420', titleColor: '#f0dca0',
-  },
+// Solo test mode supports these four (Fake Artist and Skull have no solo entry point).
+const SOLO_GAMES: { id: 'botc' | 'whatOnEarth' | 'spyfall' | 'twoRooms'; min: number; max: number }[] = [
+  { id: 'botc', min: 5, max: 15 },
+  { id: 'whatOnEarth', min: 4, max: 10 },
+  { id: 'spyfall', min: 3, max: 10 },
+  { id: 'twoRooms', min: 6, max: 16 },
 ]
 
-// Everything past the main lineup lives here instead of GAME_CARDS, reachable via the
-// "More Games" card. Add every new game to this array from now on.
-const MORE_GAMES_CARDS: GameCardSpec[] = [
-  {
-    key: 'prey', gameType: 'botc', initialScript: 'prey', title: 'Prey', subtitle: '5–15 players · Social deduction',
-    badge: 'Neo-Deco', badgeColor: '#e8c766',
-    gradient: 'linear-gradient(145deg, #1a1712 0%, #16241f 55%, #07080a 100%)',
-    glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(47,111,111,.35), transparent 65%)',
-    iconGradient: 'linear-gradient(145deg, #e8c766, #8a6f1c)',
-    iconFill: '#12100c', titleColor: '#e8c766',
-  },
-  {
-    key: 'skull', gameType: 'skull', title: 'Skull', subtitle: '2–6 players · Roses & Skulls',
-    badge: 'Bluffing', badgeColor: '#f5e6c8',
-    gradient: 'linear-gradient(145deg, #1a0808 0%, #120610 55%, #0c0b10 100%)',
-    glow: 'radial-gradient(ellipse 80% 80% at 25% 40%, rgba(180,20,20,.28), transparent 65%)',
-    iconGradient: 'linear-gradient(145deg, #6b2121, #3d0d0d)',
-    iconFill: 'rgba(239,68,68,.8)', titleColor: '#f5e6c8',
-  },
-]
+const MAIN_GAMES = GAMES.filter(g => g.shelf === 'main')
+const MORE_GAMES = GAMES.filter(g => g.shelf === 'more')
+const INLINE_MORE = 2
 
-function GameCard({ spec, onClick }: { spec: GameCardSpec; onClick: () => void }) {
-  const featured = spec.featured ?? false
+// Name-related join errors go under the name field; the rest go under the code.
+function isNameError(raw: string) {
+  const r = raw.toLowerCase()
+  return r.includes('already taken') || r.includes('same as the room code') || r.includes('can only contain') || r.includes('cannot be empty')
+}
+
+// ── Pieces ───────────────────────────────────────────────────────────────────
+
+/** A game box on the shelf: hue table, emblem end, Bodoni name, player range. */
+function Spine({ flavor, thin, onClick }: { flavor: GameFlavor; thin?: boolean; onClick: () => void }) {
+  const { lamp } = flavor
+  const h = thin ? 48 : 60
   return (
     <button
-      className={`relative overflow-hidden active:scale-[.98] transition-transform touch-manipulation ${featured ? 'col-span-2' : ''}`}
-      style={{ height: featured ? 128 : 158, borderRadius: 20, boxShadow: '0 10px 26px rgba(0,0,0,.45)' }}
+      type="button"
+      className="pg-focus pg-sink"
       onClick={onClick}
+      aria-label={`${flavor.name}, ${flavor.players} players`}
+      style={{
+        height: h, flex: 'none', display: 'flex', alignItems: 'stretch', width: '100%', padding: 0, textAlign: 'left',
+        background: lamp.table, borderRadius: 4, overflow: 'hidden', touchAction: 'manipulation',
+        boxShadow: `inset 0 1px 0 ${chalkA(0.08)}, 0 2px 0 ${inkA(0.45)}`,
+      }}
     >
-      <div className="absolute inset-0" style={{ background: spec.gradient }} />
-      <div className="absolute inset-0" style={{ background: spec.glow }} />
-      <GenreBadge label={spec.badge} color={spec.badgeColor} />
-      <div className={`absolute inset-0 flex ${featured ? 'items-end justify-between p-4' : 'flex-col justify-between p-3.5'}`}>
-        <div className="text-left" style={{ minWidth: 0, marginTop: featured ? 0 : 22 }}>
-          <p style={{
-            fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, color: spec.titleColor,
-            letterSpacing: 0.3, lineHeight: 1.25, fontSize: featured ? 19 : 13,
-          }}>
-            {spec.title}
-          </p>
-          <p style={{ fontFamily: 'Georgia, serif', fontSize: featured ? 12 : 10.5, color: 'rgba(136,120,168,.8)', marginTop: 4 }}>
-            {spec.subtitle}
-          </p>
-        </div>
-        <div
-          className={`flex-shrink-0 flex items-center justify-center ${spec.iconGlow ?? ''}`}
-          style={{
-            width: featured ? 44 : 34, height: featured ? 44 : 34, borderRadius: '50%',
-            background: spec.iconGradient,
-            boxShadow: spec.iconGlow ? undefined : `0 0 16px ${spec.badgeColor}55`,
-            alignSelf: featured ? undefined : 'flex-end',
-          }}
-        >
-          <svg width={featured ? 14 : 11} height={featured ? 14 : 11} viewBox="0 0 14 14" fill={spec.iconFill}><polygon points="2,1 13,7 2,13" /></svg>
-        </div>
-      </div>
+      <span style={{
+        width: h, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center',
+        background: lamp.deep, borderRight: `1.5px solid ${hexA(lamp.accent, 0.45)}`, color: lamp.accent,
+      }}>
+        <Icon name={flavor.emblem} size={thin ? 20 : 26} />
+      </span>
+      <span style={{ flex: 1, display: 'flex', alignItems: 'center', padding: '0 12px 0 14px', minWidth: 0 }}>
+        <span style={{
+          ...T.heading, fontSize: thin ? 18 : 21, lineHeight: thin ? '20px' : '23px', color: C.chalk,
+          overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
+        }}>
+          {flavor.name}
+        </span>
+      </span>
+      <span style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 4, paddingRight: 14, color: C.smoke }}>
+        <Icon name="person" size={16} />
+        <span style={{ ...T.tally, fontSize: 13, lineHeight: '18px', fontWeight: 600, color: C.smoke }}>{flavor.players}</span>
+      </span>
     </button>
   )
 }
 
-function DSInput({
-  value, onChange, placeholder, maxLength, autoFocus, onKeyDown, mono,
-}: {
-  value: string
-  onChange: (v: string) => void
-  placeholder?: string
-  maxLength?: number
-  autoFocus?: boolean
-  onKeyDown?: (e: React.KeyboardEvent) => void
-  mono?: boolean
-}) {
+/** 52 px header row: back chevron, optional Bodoni 24 title. */
+function BackHeader({ onBack, title }: { onBack: () => void; title?: string }) {
   return (
-    <input
-      className="input-ds"
-      value={value}
-      onChange={e => onChange(e.target.value)}
-      placeholder={placeholder}
-      maxLength={maxLength}
-      autoFocus={autoFocus}
-      onKeyDown={onKeyDown}
-      style={mono ? { fontFamily: '"Courier New", monospace', letterSpacing: 6, fontSize: 22 } : undefined}
-    />
+    <div style={{ display: 'flex', alignItems: 'center', height: 52, padding: '0 8px 0 4px', flex: 'none' }}>
+      <IconButton icon="back" label="Back" onClick={onBack} />
+      {title && <h1 style={{ ...T.heading, color: C.chalk, margin: 0 }}>{title}</h1>}
+    </div>
   )
 }
 
+/** Hub screen frame: header, scrolling body, optional action tray. */
+function HubFrame({ header, children, tray }: { header: ReactNode; children: ReactNode; tray?: ReactNode }) {
+  return (
+    <Screen fixedHeight>
+      {header}
+      <div style={{
+        flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column',
+        padding: '0 16px', paddingBottom: tray ? 16 : 'calc(16px + env(safe-area-inset-bottom))',
+      }}>
+        {children}
+      </div>
+      {tray && <ActionTray safeBottom>{tray}</ActionTray>}
+    </Screen>
+  )
+}
+
+/** Danger-tinted message box under the code boxes. */
+function CodeError({ message }: { message: string }) {
+  return (
+    <div role="alert" style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginTop: 12, padding: 12, borderRadius: 10, background: 'rgba(255,112,98,0.12)' }}>
+      <Icon name="alert" size={20} color={C.evil} strokeWidth={2} />
+      <span style={{ ...T.small, color: C.chalk }}>{message}</span>
+    </div>
+  )
+}
+
+function Chip({ label, on, onClick, height = 40, radius = 10 }: { label: string; on: boolean; onClick: () => void; height?: number; radius?: number }) {
+  return (
+    <button
+      type="button"
+      className="pg-focus"
+      aria-pressed={on}
+      onClick={onClick}
+      style={{
+        height: 44, padding: 0, background: 'transparent', flex: 'none', display: 'flex', alignItems: 'center', touchAction: 'manipulation',
+      }}
+    >
+      <span style={{
+        height, minWidth: 44, padding: '0 12px', borderRadius: radius, boxSizing: 'border-box',
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+        background: on ? C.chalk : 'transparent', border: `1px solid ${chalkA(0.3)}`,
+        ...T.label, color: on ? C.ink : C.chalk,
+      }}>
+        {label}
+      </span>
+    </button>
+  )
+}
+
+// ── Create room ──────────────────────────────────────────────────────────────
+
+function CreateView({ flavor, name, setName, nameErr, busy, onBack, onCreate }: {
+  flavor: GameFlavor; name: string; setName: (v: string) => void; nameErr: string | null
+  busy: boolean; onBack: () => void; onCreate: () => void
+}) {
+  return (
+    <HubFrame
+      header={<BackHeader onBack={onBack} />}
+      tray={<PrimaryButton label={busy ? 'Creating room…' : 'Create room'} onClick={onCreate} disabled={busy} />}
+    >
+      <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
+        <CardBack width={92} height={129} radius={6} style={{ flex: 'none', boxShadow: `0 2px 0 ${inkA(0.35)}` }} />
+        <div style={{ minWidth: 0 }}>
+          <h1 style={{ ...T.title, fontSize: 30, lineHeight: '34px', color: C.chalk, margin: 0 }}>{flavor.name}</h1>
+          <div style={{ ...T.small, color: C.chalk, marginTop: 8, display: 'flex', alignItems: 'center', gap: 5 }}>
+            <Icon name="person" size={16} color={C.smoke} />{flavor.players} players
+          </div>
+        </div>
+      </div>
+      <p style={{ ...T.body, color: C.chalk, margin: '20px 0 0' }}>{flavor.blurb}</p>
+      <div style={{ marginTop: 28 }}>
+        <Field
+          label="Your name" value={name} onChange={setName} placeholder="Your name" maxLength={20}
+          helper="Everyone will see this." error={nameErr} autoComplete="nickname"
+          onKeyDown={e => { if (e.key === 'Enter') onCreate() }}
+        />
+      </div>
+    </HubFrame>
+  )
+}
+
+// ── Main component ───────────────────────────────────────────────────────────
+
 export function HomeScreen({ game }: { game: GameHook }) {
   const [pokerOpen, setPokerOpen] = useState(false)
-  const [view, setView]      = useState<'home' | 'create' | 'join' | 'solo' | 'devtools' | 'moreGames'>('home')
-  const [gameType, setGameType] = useState<GameType>('botc')
-  const [initialScript, setInitialScript] = useState<BotcScript | undefined>(undefined)
-  const [name, setName]      = useState('')
-  const [code, setCode]      = useState('')
+  const [view, setView]           = useState<View>('home')
+  const [picked, setPicked]       = useState<GameFlavor>(GAMES[0])
+  const [storedName]              = useState(getStoredName)
+  const [name, setName]           = useState(storedName)
+  const [homeCode, setHomeCode]   = useState('')
+  const [joinCode, setJoinCode]   = useState('')
+  const [soloGame, setSoloGame]   = useState<(typeof SOLO_GAMES)[number]['id']>('botc')
   const [soloCount, setSoloCount] = useState(5)
-  const [busy, setBusy]      = useState(false)
-  const [localErr, setLocalErr] = useState('')
+  const [busy, setBusy]           = useState(false)
+  const [nameErr, setNameErr]     = useState<string | null>(null)
+  const [codeErr, setCodeErr]     = useState<string | null>(null)
+
+  // Errors from useGame (join failures, create failures) arrive on game.error.
+  const rawErr = game.error
+  const serverNameErr = rawErr && isNameError(rawErr) ? joinErrorCopy(rawErr, joinCode) : null
+  const serverCodeErr = rawErr && !isNameError(rawErr) ? joinErrorCopy(rawErr, joinCode) : null
+
+  function clearErrors() {
+    setNameErr(null); setCodeErr(null)
+    if (game.error) game.setError(null)
+  }
+
+  function go(v: View) { clearErrors(); setBusy(false); setView(v) }
+
+  function pick(flavor: GameFlavor) { setPicked(flavor); go('create') }
+
+  function checkName(): string | null {
+    if (!name.trim()) { setNameErr('Enter your name so everyone knows who you are.'); return null }
+    const clean = sanitizeName(name)
+    if (!clean) { setNameErr(NAME_RULE); return null }
+    return clean
+  }
 
   async function handleCreate() {
-    const clean = sanitizeName(name)
-    if (!clean) { setLocalErr('Name can only contain letters, numbers, spaces, hyphens, apostrophes, or periods (no emojis or symbols).'); return }
+    clearErrors()
+    const clean = checkName()
+    if (!clean) return
     setBusy(true)
     storeName(clean)
+    const { gameType, script } = launchFor(picked)
     try {
       if (gameType === 'fakeArtist') await game.createFAGame(clean)
       else if (gameType === 'skull') await game.createSkullGame(clean)
       else if (gameType === 'whatOnEarth') await game.createWOEGame(clean)
       else if (gameType === 'spyfall') await game.createSpyfallGame(clean)
       else if (gameType === 'twoRooms') await game.createTRBGame(clean)
-      else await game.createGame(clean, initialScript)
+      else await game.createGame(clean, script)
     } catch (e) {
-      setLocalErr((e as Error).message)
-    } finally { setBusy(false) }
-  }
-
-  async function handleSolo() {
-    setBusy(true)
-    try {
-      if (gameType === 'whatOnEarth') await game.createWOESoloGame(soloCount)
-      else if (gameType === 'spyfall') await game.createSpyfallSoloGame(soloCount)
-      else if (gameType === 'twoRooms') await game.createTRBSoloGame(soloCount)
-      else await game.createSoloGame(soloCount)
+      setNameErr((e as Error).message)
+      setBusy(false)
     }
-    catch (e) { setLocalErr((e as Error).message) }
-    finally { setBusy(false) }
   }
 
   async function handleJoin() {
-    const clean = sanitizeName(name)
-    if (!clean) { setLocalErr('Name can only contain letters, numbers, spaces, hyphens, apostrophes, or periods (no emojis or symbols).'); return }
-    if (code.trim().length < 4) { setLocalErr('Enter the room code'); return }
+    clearErrors()
+    if (joinCode.length < 6) { setCodeErr(CODE_INCOMPLETE); return }
+    const clean = checkName()
+    if (!clean) return
     setBusy(true)
     storeName(clean)
     try {
-      const ok = await game.joinGame(code.trim().toUpperCase(), clean)
-      if (!ok) setLocalErr(game.error ?? 'Failed to join')
+      const ok = await game.joinGame(joinCode, clean)
+      if (!ok) setBusy(false)
     } catch (e) {
-      setLocalErr((e as Error).message)
-    } finally { setBusy(false) }
+      setCodeErr((e as Error).message)
+      setBusy(false)
+    }
+  }
+
+  async function handleSolo() {
+    clearErrors()
+    setBusy(true)
+    try {
+      if (soloGame === 'whatOnEarth') await game.createWOESoloGame(soloCount)
+      else if (soloGame === 'spyfall') await game.createSpyfallSoloGame(soloCount)
+      else if (soloGame === 'twoRooms') await game.createTRBSoloGame(soloCount)
+      else await game.createSoloGame(soloCount)
+    } catch (e) {
+      setCodeErr((e as Error).message)
+      setBusy(false)
+    }
   }
 
   if (pokerOpen) return <PokerScreen onBack={() => setPokerOpen(false)} /> // hidden for now
 
-  // ── Sub-views (create / join / solo) ────────────────────────────────────────
-  if (view !== 'home') {
+  // ── Create room (takes the chosen game's lamp) ────────────────────────────────
+  if (view === 'create') {
     return (
-      <div className="min-h-dvh flex flex-col relative overflow-hidden" style={{ background: BG_BOTC, paddingTop: 'env(safe-area-inset-top)' }}>
-        <div className="starfield absolute inset-0 pointer-events-none" />
-        <div className="flex-1 flex flex-col z-10 px-[18px] pt-4 pb-6 gap-5 overflow-y-auto">
-          <button
-            className="self-start touch-manipulation"
-            style={{ color: 'rgba(201,168,76,.8)', fontFamily: 'Georgia, serif', fontSize: 18 }}
-            onClick={() => { setView('home'); setLocalErr('') }}
-          >
-            ← Back
-          </button>
-
-          {view === 'create' && (
-            <>
-              <div className="text-center">
-                <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 20, color: '#f0dca0', letterSpacing: 2 }}>
-                  {gameType === 'fakeArtist' ? 'Fake Artist' : gameType === 'skull' ? 'Skull' : gameType === 'whatOnEarth' ? 'What On Earth' : gameType === 'spyfall' ? 'Spyfall' : gameType === 'twoRooms' ? 'Two Rooms and a Boom' : initialScript === 'prey' ? 'Prey' : 'Blood on the Clocktower'}
-                </p>
-                <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', marginTop: 4, textTransform: 'uppercase' }}>
-                  Create a Room
-                </p>
-              </div>
-              <div>
-                <label style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', letterSpacing: 2, textTransform: 'uppercase' }}>
-                  Your Name
-                </label>
-                <div className="mt-2">
-                  <DSInput
-                    value={name} onChange={setName} placeholder="Enter your name"
-                    maxLength={20} autoFocus onKeyDown={e => e.key === 'Enter' && handleCreate()}
-                  />
-                </div>
-              </div>
-              {localErr && <p style={{ color: '#ef4444', fontFamily: 'Georgia, serif', fontSize: 13 }}>{localErr}</p>}
-              <GoldCTA label={busy ? 'Connecting…' : 'Create Game'} onClick={handleCreate} disabled={busy} />
-            </>
-          )}
-
-          {view === 'join' && (
-            <>
-              <div className="text-center">
-                <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 20, color: '#f0dca0', letterSpacing: 2 }}>
-                  Join a Game
-                </p>
-              </div>
-              <div className="flex flex-col gap-4">
-                <div>
-                  <label style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', letterSpacing: 2, textTransform: 'uppercase' }}>
-                    Your Name
-                  </label>
-                  <div className="mt-2">
-                    <DSInput value={name} onChange={setName} placeholder="Enter your name" maxLength={20} autoFocus />
-                  </div>
-                </div>
-                <div>
-                  <label style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8', letterSpacing: 2, textTransform: 'uppercase' }}>
-                    Room Code
-                  </label>
-                  <div className="mt-2">
-                    <DSInput
-                      value={code} onChange={v => setCode(v.toUpperCase())}
-                      placeholder="ABC123" maxLength={6} mono
-                      onKeyDown={e => e.key === 'Enter' && handleJoin()}
-                    />
-                  </div>
-                </div>
-              </div>
-              {localErr && <p style={{ color: '#ef4444', fontFamily: 'Georgia, serif', fontSize: 13 }}>{localErr}</p>}
-              <GoldCTA label={busy ? 'Connecting…' : 'Join Game'} onClick={handleJoin} disabled={busy} />
-            </>
-          )}
-
-          {view === 'solo' && (() => {
-            const soloMin = gameType === 'whatOnEarth' ? 4 : gameType === 'spyfall' ? 3 : gameType === 'twoRooms' ? 6 : 5
-            const soloMax = gameType === 'whatOnEarth' ? 10 : gameType === 'spyfall' ? 10 : gameType === 'twoRooms' ? 16 : 15
-            return (
-            <>
-              <div className="text-center">
-                <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 20, color: '#f0dca0', letterSpacing: 2 }}>
-                  Solo Test Mode
-                </p>
-              </div>
-              <div className="flex gap-2 flex-wrap">
-                {(['botc', 'whatOnEarth', 'spyfall', 'twoRooms'] as GameType[]).map(gt => (
-                  <button
-                    key={gt}
-                    className="flex-1 touch-manipulation"
-                    style={{
-                      height: 40, borderRadius: 10, minWidth: 90,
-                      border: `1px solid ${gameType === gt ? 'rgba(201,168,76,.6)' : 'rgba(136,120,168,.25)'}`,
-                      background: gameType === gt ? 'rgba(201,168,76,.15)' : 'transparent',
-                      fontFamily: 'Georgia, serif', fontSize: 12,
-                      color: gameType === gt ? '#c9a84c' : '#8878a8',
-                    }}
-                    onClick={() => { setGameType(gt); setSoloCount(gt === 'whatOnEarth' ? 4 : gt === 'spyfall' ? 3 : gt === 'twoRooms' ? 6 : 5) }}
-                  >
-                    {gt === 'whatOnEarth' ? 'What On Earth' : gt === 'spyfall' ? 'Spyfall' : gt === 'twoRooms' ? 'Two Rooms' : 'Blood on the Clocktower'}
-                  </button>
-                ))}
-              </div>
-              <div className="rounded-[16px] p-4" style={{ background: 'rgba(28,18,56,.5)', border: '1px solid rgba(201,168,76,.2)' }}>
-                <label style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: '#8878a8' }}>
-                  Players: <span style={{ color: '#c9a84c', fontWeight: 700 }}>{soloCount}</span>
-                </label>
-                <input
-                  type="range" min={soloMin} max={soloMax} step={1} value={soloCount}
-                  onChange={e => setSoloCount(Number(e.target.value))}
-                  className="w-full mt-3 accent-yellow-500"
-                />
-                <div className="flex justify-between mt-1" style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#8878a8' }}>
-                  <span>{soloMin}</span><span>{soloMax}</span>
-                </div>
-              </div>
-              <div className="rounded-[16px] p-4" style={{ background: 'rgba(28,18,56,.3)', border: '1px solid rgba(136,120,168,.2)', fontFamily: 'Georgia, serif', fontSize: 12, color: 'rgba(136,120,168,.7)', lineHeight: 1.6 }}>
-                Creates a local game with {soloCount} fake players. Use the switcher bar to act as each player.
-              </div>
-              {localErr && <p style={{ color: '#ef4444', fontFamily: 'Georgia, serif', fontSize: 13 }}>{localErr}</p>}
-              <GoldCTA label={busy ? 'Setting up…' : `Start with ${soloCount} players`} onClick={handleSolo} disabled={busy} />
-            </>
-            )
-          })()}
-
-          {view === 'moreGames' && (
-            <>
-              <div className="text-center">
-                <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 20, color: '#f0dca0', letterSpacing: 2 }}>
-                  More Games
-                </p>
-              </div>
-              <div className="grid grid-cols-2 gap-[10px]">
-                {MORE_GAMES_CARDS.map(spec => (
-                  <GameCard
-                    key={spec.key}
-                    spec={spec}
-                    onClick={() => { setGameType(spec.gameType!); setInitialScript(spec.initialScript); setView('create'); setLocalErr('') }}
-                  />
-                ))}
-              </div>
-            </>
-          )}
-
-          {view === 'devtools' && (
-            <>
-              <div className="text-center">
-                <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: 20, color: '#f0dca0', letterSpacing: 2 }}>
-                  Development Tools
-                </p>
-              </div>
-              <IssuesPanel />
-              <button
-                className="w-full touch-manipulation active:scale-[.97] transition-transform"
-                style={{
-                  height: 52, borderRadius: 14, border: '1px solid rgba(136,120,168,.25)',
-                  background: 'rgba(136,120,168,.08)', color: '#c9c0e0',
-                  fontFamily: '"Cinzel",serif', fontWeight: 700, fontSize: 15, letterSpacing: 1,
-                }}
-                onClick={() => { setView('solo'); setLocalErr('') }}
-              >
-                🧪 Solo Test Mode
-              </button>
-            </>
-          )}
-        </div>
-
-      </div>
+      <GameThemeProvider flavor={picked}>
+        <CreateView
+          flavor={picked} name={name}
+          setName={v => { setName(v); if (nameErr) setNameErr(null) }}
+          nameErr={nameErr ?? serverNameErr ?? serverCodeErr}
+          busy={busy} onBack={() => go('home')} onCreate={handleCreate}
+        />
+      </GameThemeProvider>
     )
   }
 
-  // ── Home view ────────────────────────────────────────────────────────────────
-  return (
-    <div
-      className="min-h-dvh flex flex-col relative overflow-hidden"
-      style={{ background: 'radial-gradient(ellipse 120% 55% at 50% -5%, #1d1138 0%, #0a0614 55%)', paddingTop: 'env(safe-area-inset-top)' }}
-    >
-      {/* Starfield */}
-      <div className="starfield absolute inset-0 pointer-events-none animate-twinkle" />
-      {/* Gold top glow */}
-      <div className="absolute inset-0 pointer-events-none" style={{
-        background: 'radial-gradient(ellipse 80% 100% at 50% 0%, rgba(201,168,76,.13), transparent 70%)',
-      }} />
-
-      {/* App header */}
-      <div className="flex flex-col items-center pt-3 pb-1 z-10 flex-shrink-0">
-        {/* Diamond icon */}
-        <div className="flex items-center justify-center mb-2" style={{
-          width: 36, height: 36, borderRadius: '50%',
-          border: '1.5px solid rgba(201,168,76,.6)',
-          boxShadow: '0 0 18px rgba(201,168,76,.25)',
-        }}>
-          <div style={{
-            width: 11, height: 11,
-            transform: 'rotate(45deg)',
-            background: 'linear-gradient(145deg, #e2c97e, #c9a84c)',
-          }} />
-        </div>
-        <h1
-          className="text-gold-gradient"
-          style={{ fontFamily: '"Cinzel Decorative", Georgia, serif', fontWeight: 700, fontSize: 26, letterSpacing: 5 }}
-        >
-          PARTY GAMES
-        </h1>
-        <p style={{ fontFamily: 'Georgia, serif', fontSize: 10, letterSpacing: 3, color: '#8878a8', marginTop: 2 }}>
-          GAME NIGHT · FULLY AUTOMATED
-        </p>
-        <p style={{ fontFamily: '"Courier New", monospace', fontSize: 10, color: 'rgba(136,120,168,.4)', marginTop: 6, letterSpacing: 1 }}>
-          {__BUILD_HASH__} · {__BUILD_DATE__}
-        </p>
-      </div>
-
-      {/* Game cards */}
-      <div className="flex-1 grid grid-cols-2 gap-[10px] px-[18px] py-2 overflow-y-auto z-10 auto-rows-min">
-        {GAME_CARDS.map(spec => (
-          <GameCard
-            key={spec.key}
-            spec={spec}
-            onClick={() => { setGameType(spec.gameType!); setInitialScript(spec.initialScript); setView('create'); setLocalErr('') }}
+  // ── Join room (reached by typing a full code on Home) ─────────────────────────
+  if (view === 'join') {
+    const codeMessage = codeErr ?? serverCodeErr
+    return (
+      <HubFrame
+        header={<BackHeader onBack={() => go('home')} />}
+        tray={<PrimaryButton label={busy ? 'Joining…' : 'Join room'} onClick={handleJoin} disabled={busy} />}
+      >
+        <h1 style={{ ...T.title, color: C.chalk, margin: 0 }}>Join room</h1>
+        <div style={{ marginTop: 22 }}>
+          <div style={{ ...T.label, color: C.chalk, marginBottom: 8 }}>Room code</div>
+          <CodeEntry
+            value={joinCode}
+            onChange={v => { setJoinCode(v); if (codeErr || serverCodeErr) clearErrors() }}
+            error={!!codeMessage}
           />
-        ))}
-        <GameCard spec={MORE_GAMES_CARD} onClick={() => { setView('moreGames'); setLocalErr('') }} />
-        <GameCard spec={DEV_TOOLS_CARD} onClick={() => setView('devtools')} />
+          {codeMessage && <CodeError message={codeMessage} />}
+        </div>
+        <div style={{ marginTop: 24 }}>
+          <Field
+            label="Your name" value={name} placeholder="Your name" maxLength={20} autoFocus={!name}
+            onChange={v => { setName(v); if (nameErr || serverNameErr) clearErrors() }}
+            helper={storedName && name === storedName ? 'Saved from last time.' : undefined}
+            error={nameErr ?? serverNameErr} autoComplete="nickname"
+            onKeyDown={e => { if (e.key === 'Enter') handleJoin() }}
+          />
+        </div>
+      </HubFrame>
+    )
+  }
+
+  // ── More games (menu list with a player-count filter) ─────────────────────────
+  if (view === 'moreGames') {
+    return <MoreGamesView onBack={() => go('home')} onPick={pick} />
+  }
+
+  // ── Development tools (solo test mode + issues + build) ───────────────────────
+  if (view === 'devtools') {
+    const solo = SOLO_GAMES.find(g => g.id === soloGame)!
+    return (
+      <HubFrame header={<BackHeader onBack={() => go('home')} title="Development tools" />}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingTop: 4 }}>
+          <div>
+            <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Solo test mode</h2>
+            <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>Play every seat yourself. A strip at the top switches between players.</p>
+          </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {SOLO_GAMES.map(g => (
+              <Chip key={g.id} label={getGame(g.id)!.shortName} on={soloGame === g.id}
+                onClick={() => { setSoloGame(g.id); setSoloCount(g.min) }} />
+            ))}
+          </div>
+          <Stepper label="Players" value={soloCount} onChange={setSoloCount} min={solo.min} max={solo.max} />
+          {codeErr && <CodeError message={codeErr} />}
+          <SecondaryButton icon="flask" label={busy ? 'Starting…' : 'Start solo test'} onClick={handleSolo} disabled={busy} />
+          <div style={{ height: 1, background: chalkA(0.1), flex: 'none' }} />
+          <IssuesPanel />
+          <div style={{ ...T.tally, fontSize: 12, lineHeight: '16px', fontWeight: 400, color: chalkA(0.4) }}>
+            Build {__BUILD_HASH__}, {__BUILD_DATE__}
+          </div>
+        </div>
+      </HubFrame>
+    )
+  }
+
+  // ── Home ─────────────────────────────────────────────────────────────────────
+  const inlineMore = MORE_GAMES.slice(0, INLINE_MORE)
+  return (
+    <HubFrame
+      header={
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: 52, padding: '4px 6px 0 16px', flex: 'none' }}>
+          <Icon name="logo" size={28} color={C.chalk} />
+          <h1 style={{ ...T.title, fontSize: 30, lineHeight: '34px', color: C.chalk, flex: 1, margin: 0 }}>Party Games</h1>
+          <IconButton icon="bug" label="Development tools" secondary onClick={() => go('devtools')} />
+        </div>
+      }
+    >
+      {rawErr && (
+        <div style={{ marginTop: 12 }}>
+          <ErrorState title="Something went wrong" next={rawErr} actionLabel="Dismiss" onAction={() => game.setError(null)} />
+        </div>
+      )}
+
+      <div style={{ marginTop: 14 }}>
+        <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Got a room code?</h2>
+        <p style={{ ...T.small, color: C.smoke, margin: '2px 0 12px' }}>Your host can read it out.</p>
+        <CodeEntry
+          value={homeCode}
+          onChange={setHomeCode}
+          onComplete={c => { setJoinCode(c); go('join') }}
+        />
       </div>
 
-      {/* CTA bar */}
-      <div className="px-[18px] pb-[14px] pt-2 z-10 flex-shrink-0">
-        <GoldCTA label="Join Room" onClick={() => { setView('join'); setLocalErr('') }} />
+      <h2 style={{ ...T.lead, color: C.chalk, margin: '20px 0 10px' }}>Host a game</h2>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {MAIN_GAMES.map(g => <Spine key={g.id} flavor={g} onClick={() => pick(g)} />)}
       </div>
-    </div>
+
+      {MORE_GAMES.length > 0 && (
+        <>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', margin: '14px 0 8px' }}>
+            <h2 style={{ ...T.label, color: C.smoke, margin: 0 }}>More games</h2>
+            {MORE_GAMES.length > INLINE_MORE && (
+              <button type="button" className="pg-focus" onClick={() => go('moreGames')}
+                style={{ ...T.label, color: C.chalk, textDecoration: 'underline', textUnderlineOffset: 3, background: 'transparent', minHeight: 44, padding: '0 4px' }}>
+                See all {MORE_GAMES.length}
+              </button>
+            )}
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {inlineMore.map(g => <Spine key={g.id} flavor={g} thin onClick={() => pick(g)} />)}
+          </div>
+        </>
+      )}
+    </HubFrame>
+  )
+}
+
+// ── More games ───────────────────────────────────────────────────────────────
+
+const FILTERS: (number | '10+' | 'any')[] = ['any', 3, 4, 5, 6, 8, '10+']
+
+function MoreGamesView({ onBack, onPick }: { onBack: () => void; onPick: (g: GameFlavor) => void }) {
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]>('any')
+  const list = MORE_GAMES.filter(g => filter === 'any' || fitsPlayers(g.players, filter))
+  return (
+    <HubFrame header={<BackHeader onBack={onBack} title="More games" />}>
+      <div style={{ paddingTop: 4 }}>
+        <div id="more-filter" style={{ ...T.label, color: C.smoke, marginBottom: 4 }}>How many of you?</div>
+        <div role="group" aria-labelledby="more-filter" style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
+          {FILTERS.map(f => (
+            <Chip key={String(f)} label={f === 'any' ? 'Any' : String(f)} on={filter === f} onClick={() => setFilter(f)} height={36} radius={18} />
+          ))}
+        </div>
+      </div>
+      <div style={{ paddingTop: 6 }}>
+        {list.map(g => (
+          <button
+            key={g.id}
+            type="button"
+            className="pg-focus"
+            onClick={() => onPick(g)}
+            style={{
+              width: '100%', display: 'flex', gap: 14, alignItems: 'flex-start', padding: '14px 0', textAlign: 'left',
+              background: 'transparent', borderBottom: `1px solid ${chalkA(0.08)}`, touchAction: 'manipulation',
+            }}
+          >
+            <span style={{
+              width: 44, height: 44, borderRadius: '50%', background: g.lamp.table, flex: 'none',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              border: `1.5px solid ${hexA(g.lamp.accent, 0.5)}`, boxSizing: 'border-box', color: g.lamp.accent,
+            }}>
+              <Icon name={g.emblem} size={22} />
+            </span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ ...T.heading, fontSize: 21, lineHeight: '25px', color: C.chalk, display: 'block' }}>{g.name}</span>
+              <span style={{ ...T.small, color: C.smoke, marginTop: 3, display: 'block' }}>{g.blurb}</span>
+              <span style={{ ...T.small, color: C.chalk, marginTop: 4, display: 'block' }}>{g.players} players</span>
+            </span>
+            <span style={{ alignSelf: 'center', color: C.smoke }}><Icon name="chevron" size={20} /></span>
+          </button>
+        ))}
+        {list.length === 0 && (
+          <p style={{ ...T.small, color: C.smoke, padding: '14px 0', margin: 0 }}>No games here fit that many players. Try another number.</p>
+        )}
+      </div>
+    </HubFrame>
   )
 }
