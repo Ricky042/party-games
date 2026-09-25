@@ -5,11 +5,12 @@ import { storeName, sanitizeName, getStoredName } from '../utils/roomCode'
 import { IssuesPanel } from '../components/IssuesPanel'
 import { PokerScreen } from './PokerScreen'
 import type { BotcScript } from '../types/game'
-import { C, T, chalkA, inkA } from '../design/tokens'
+import { C, T, chalkA, inkA, HOUSE_LAMP } from '../design/tokens'
 import { GAMES, getGame } from '../design/games'
 import type { GameFlavor } from '../design/games'
 import { GameThemeProvider } from '../design/theme'
 import { Icon } from '../design/icons'
+import type { IconName } from '../design/icons'
 import { hexA } from '../design/utils'
 import { NAME_RULE, CODE_INCOMPLETE, joinErrorCopy, fitsPlayers } from '../design/copy'
 import {
@@ -36,7 +37,6 @@ const SOLO_GAMES: { id: 'botc' | 'whatOnEarth' | 'spyfall' | 'twoRooms'; min: nu
 
 const MAIN_GAMES = GAMES.filter(g => g.shelf === 'main')
 const MORE_GAMES = GAMES.filter(g => g.shelf === 'more')
-const INLINE_MORE = 2
 
 // Name-related join errors go under the name field; the rest go under the code.
 function isNameError(raw: string) {
@@ -79,6 +79,36 @@ function Spine({ flavor, thin, onClick }: { flavor: GameFlavor; thin?: boolean; 
       <span style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 4, paddingRight: 14, color: C.smoke }}>
         <Icon name="person" size={16} />
         <span style={{ ...T.tally, fontSize: 13, lineHeight: '18px', fontWeight: 600, color: C.smoke }}>{flavor.players}</span>
+      </span>
+    </button>
+  )
+}
+
+/** Thin spine in House colours for hub destinations that aren't games (More games, Development tools). */
+function NavSpine({ icon, label, detail, onClick }: { icon: IconName; label: string; detail?: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className="pg-focus pg-sink"
+      onClick={onClick}
+      style={{
+        height: 48, flex: 'none', display: 'flex', alignItems: 'stretch', width: '100%', padding: 0, textAlign: 'left',
+        background: HOUSE_LAMP.raised, borderRadius: 4, overflow: 'hidden', touchAction: 'manipulation',
+        boxShadow: `inset 0 1px 0 ${chalkA(0.08)}, 0 2px 0 ${inkA(0.45)}`,
+      }}
+    >
+      <span style={{
+        width: 48, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center',
+        background: HOUSE_LAMP.deep, borderRight: `1.5px solid ${chalkA(0.25)}`, color: C.chalk,
+      }}>
+        <Icon name={icon} size={20} />
+      </span>
+      <span style={{ flex: 1, display: 'flex', alignItems: 'center', padding: '0 12px 0 14px', minWidth: 0 }}>
+        <span style={{ ...T.lead, color: C.chalk }}>{label}</span>
+      </span>
+      <span style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 6, paddingRight: 12, color: C.smoke }}>
+        {detail && <span style={{ ...T.small, color: C.smoke }}>{detail}</span>}
+        <Icon name="chevron" size={20} />
       </span>
     </button>
   )
@@ -344,14 +374,12 @@ export function HomeScreen({ game }: { game: GameHook }) {
   }
 
   // ── Home ─────────────────────────────────────────────────────────────────────
-  const inlineMore = MORE_GAMES.slice(0, INLINE_MORE)
   return (
     <HubFrame
       header={
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: 52, padding: '4px 6px 0 16px', flex: 'none' }}>
           <Icon name="logo" size={28} color={C.chalk} />
           <h1 style={{ ...T.title, fontSize: 30, lineHeight: '34px', color: C.chalk, flex: 1, margin: 0 }}>Party Games</h1>
-          <IconButton icon="bug" label="Development tools" secondary onClick={() => go('devtools')} />
         </div>
       }
     >
@@ -361,7 +389,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
         </div>
       )}
 
-      <div style={{ marginTop: 14 }}>
+      <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
         <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Got a room code?</h2>
         <p style={{ ...T.small, color: C.smoke, margin: '2px 0 12px' }}>Your host can read it out.</p>
         <CodeEntry
@@ -376,22 +404,10 @@ export function HomeScreen({ game }: { game: GameHook }) {
         {MAIN_GAMES.map(g => <Spine key={g.id} flavor={g} onClick={() => pick(g)} />)}
       </div>
 
-      {MORE_GAMES.length > 0 && (
-        <>
-          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', margin: '14px 0 8px' }}>
-            <h2 style={{ ...T.label, color: C.smoke, margin: 0 }}>More games</h2>
-            {MORE_GAMES.length > INLINE_MORE && (
-              <button type="button" className="pg-focus" onClick={() => go('moreGames')}
-                style={{ ...T.label, color: C.chalk, textDecoration: 'underline', textUnderlineOffset: 3, background: 'transparent', minHeight: 44, padding: '0 4px' }}>
-                See all {MORE_GAMES.length}
-              </button>
-            )}
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {inlineMore.map(g => <Spine key={g.id} flavor={g} thin onClick={() => pick(g)} />)}
-          </div>
-        </>
-      )}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 14 }}>
+        <NavSpine icon="roles" label="More games" detail={`${MORE_GAMES.length} games`} onClick={() => go('moreGames')} />
+        <NavSpine icon="bug" label="Development tools" onClick={() => go('devtools')} />
+      </div>
     </HubFrame>
   )
 }
