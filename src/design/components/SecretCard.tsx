@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
-import { C, T, RADIUS, CARD_SHADOW, HELD_SHADOW, inkA } from '../tokens'
+import { C, T, RADIUS, CARD_SHADOW, CARD_EDGE, inkA } from '../tokens'
+
+// A: cards show their thickness (a Bone edge) under the drop shadow
+const CARD_REST = `${CARD_EDGE}, ${CARD_SHADOW}`
+const CARD_HELD = `0 14px 0 -6px ${inkA(0.35)}, ${CARD_EDGE}`
 import { Icon } from '../icons'
 import { useGameTheme } from '../theme'
 import { BACK_TIERS, backTier } from '../cardBacks'
@@ -125,8 +129,8 @@ export function SecretCard({
         {...handlers}
         style={{ width, height, borderRadius: RADIUS.card, cursor: 'pointer' }}
       >
-        <div className="pg-card-inner" style={{ width, height, boxShadow: held ? HELD_SHADOW : CARD_SHADOW, borderRadius: RADIUS.card }}>
-          <div className="pg-back"><CardBack width={width} height={height} /></div>
+        <div className="pg-card-inner" style={{ width, height, boxShadow: held ? CARD_HELD : CARD_REST, borderRadius: RADIUS.card }}>
+          <div className="pg-back"><CardBack width={width} height={height} /><span className="pg-foil" aria-hidden /></div>
           <div className="pg-face" aria-hidden={!held} style={{
             background: C.bone, padding: small ? '12px 12px' : '16px 18px', boxSizing: 'border-box',
             display: 'flex', flexDirection: 'column',

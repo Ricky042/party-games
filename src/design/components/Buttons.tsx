@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { C, T, RADIUS, BUTTON_EDGE, chalkA } from '../tokens'
+import { C, T, RADIUS, CLOCKTOWER, buttonEdge, chalkA } from '../tokens'
 import { Icon } from '../icons'
+import { useGameTheme } from '../theme'
 import type { IconName } from '../icons'
 
 interface ButtonProps {
@@ -22,6 +23,7 @@ const base: CSSProperties = {
 
 /** Highlighter "your move" button. At most one per screen, only for the viewer's own action. */
 export function PrimaryButton({ label, onClick, disabled, icon, compact, type = 'button', style, ariaLabel }: ButtonProps) {
+  const { lamp } = useGameTheme()
   return (
     <button
       type={type}
@@ -35,9 +37,9 @@ export function PrimaryButton({ label, onClick, disabled, icon, compact, type = 
         height: compact ? 44 : 56,
         fontSize: compact ? 14 : 16,
         fontWeight: disabled ? 600 : 640,
-        background: disabled ? chalkA(0.08) : C.highlighter,
-        color: disabled ? chalkA(0.45) : C.ink,
-        boxShadow: disabled ? 'none' : BUTTON_EDGE,
+        background: disabled ? chalkA(0.08) : lamp.you,
+        color: disabled ? chalkA(0.45) : lamp.onYou,
+        boxShadow: disabled ? 'none' : buttonEdge(lamp),
         cursor: disabled ? 'default' : 'pointer',
         ...style,
       }}
@@ -49,7 +51,10 @@ export function PrimaryButton({ label, onClick, disabled, icon, compact, type = 
 }
 
 function OutlineButton({ label, onClick, disabled, icon, compact, type = 'button', style, ariaLabel, danger }: ButtonProps & { danger?: boolean }) {
+  const { lamp } = useGameTheme()
   const color = danger ? C.evil : C.chalk
+  // Clocktower (CV3): the outline alone vanishes on the sky, so secondary buttons get a raised fill
+  const filled = !danger && lamp.display === 'cinzel'
   return (
     <button
       type={type}
@@ -63,8 +68,8 @@ function OutlineButton({ label, onClick, disabled, icon, compact, type = 'button
         height: compact ? 44 : 56,
         fontSize: compact ? 14 : 16,
         fontWeight: 600,
-        background: 'transparent',
-        border: `1.5px solid ${danger ? 'rgba(255,112,98,.6)' : chalkA(0.45)}`,
+        background: filled ? CLOCKTOWER.raised : 'transparent',
+        border: `${filled ? '1px' : '1.5px'} solid ${danger ? 'rgba(255,112,98,.6)' : filled ? chalkA(0.16) : chalkA(0.45)}`,
         color,
         opacity: disabled ? 0.45 : 1,
         cursor: disabled ? 'default' : 'pointer',

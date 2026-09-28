@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import type { GameState } from '../../types/game'
 import { SeatingOval, Token } from '../../design/components'
+import type { SeatRender } from '../../design/components'
 import { initialsFor } from '../../design/utils'
 
 /**
@@ -34,8 +35,9 @@ export function TownOval({
         const dying = dyingIds.indexOf(id)
         return {
           id,
-          node: (
+          node: ({ tokenSize }: SeatRender) => (
             <Token
+              size={tokenSize >= 44 ? 44 : 36}
               name={p.name}
               initials={initials[i]}
               you={id === myPlayerId}

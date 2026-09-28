@@ -1,22 +1,51 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { useGameTheme } from '../theme'
-import { hexA, ovalGeometry, ovalSeatPositions } from '../utils'
+import { CLOCKTOWER, NIGHT_POOL_RIM, POOL_RIM } from '../tokens'
+import { ovalGeometry, ovalSeatPositions } from '../utils'
+
+/** What a seat's render function receives, so it can draw its Token at the size the table needs. */
+export interface SeatRender {
+  /** 44 up to 12 players, 36 for 13–15 (or the `tokenSize` prop). The seat's tap area stays 44. */
+  tokenSize: number
+  labelWidth: number
+  labelGap: number
+  index: number
+}
+
+/** The night pool around your seat (cv3-screens-1: centred on (cx, cy + ry + 2), 140 × 104). */
+const SEAT_POOL = { w: 140, h: 104, dy: 2 }
 
 /**
- * Seats at equal arc length around an ellipse, the viewer at bottom centre, clockwise in
- * seat order. rx = (w − 32)/2 − 32, ry = h/2 − 34 (min 120). The inner table ellipse is
- * lamp.raised at 55%, inset 34 × 40 from the seat path. `center` goes in the middle.
- * Pass `seats` already rotated so the viewer is first.
+ * The town circle (final rules, cv3-screens-2.md "Circle geometry"). The container is the free zone
+ * between the header and the tray; `ovalGeometry` keeps 8 px clear of both.
+ *
+ * - Seats at equal arc length, the viewer (seats[0]) at bottom centre, then clockwise up the left side.
+ *   Pass `seats` already rotated so the viewer is first.
+ * - Token size is 44 up to 12 players and 36 for 13–15 (`seatTokenSize`). A seat's `node` may be a
+ *   function of `SeatRender` so it can size its Token; the seat is centred on its token either way.
+ * - The old inner table (lamp.raised at 55 %) is now the LAMP POOL: one flat ellipse centred on the
+ *   circle, radii (rx − 30, ry − 50).
+ *   Clocktower (flavor 'botc'): CLOCKTOWER.pool #1C1238, rim 1px brass .35; lights down → poolNight #140C2A, rim brass .25.
+ *   Every other lamp: lamp.pool + POOL_RIM (chalk .09); lights down → lamp.nightPool + NIGHT_POOL_RIM (chalk .07).
+ *   With the lights down the pool closes round your seat (140 × 104 at the bottom seat).
+ * - Motion: the pool carries --pg-from-x/y/w/h (centre box) and --pg-to-x/y/w/h (your-seat box) plus
+ *   --pg-pool / --pg-pool-night, so `poolClassName="pg-pool-to-seat"` (nightfall, #2), "pg-dawn-pool" (#6)
+ *   or "pg-pool-dim" (#24) run from motion.css without more wiring.
  */
 export function SeatingOval({
-  seats, center, tokenSize = 44,
+  seats, center, tokenSize, poolAt, poolClassName,
 }: {
-  seats: { id: string; node: ReactNode }[]
+  seats: { id: string; node: ReactNode | ((seat: SeatRender) => ReactNode) }[]
   center?: ReactNode
+  /** Override the token size (default: seatTokenSize(seats.length)). */
   tokenSize?: number
+  /** Where the pool sits. Default: 'seat' when the lights are down, else 'centre'. */
+  poolAt?: 'centre' | 'seat'
+  /** Motion class for the pool (see above). */
+  poolClassName?: string
 }) {
-  const { lamp } = useGameTheme()
+  const { lamp, lightsDown } = useGameTheme()
   const ref = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
 
@@ -30,24 +59,52 @@ export function SeatingOval({
     return () => ro.disconnect()
   }, [])
 
-  const g = ovalGeometry(size.w, size.h, seats.length)
+  const g = ovalGeometry(size.w, size.h, seats.length, tokenSize != null ? { tokenSize } : {})
+  const S = g.tokenSize
   const pos = size.w > 0 ? ovalSeatPositions(seats.length, g) : []
-  const innerRx = Math.max(0, g.rx - 34), innerRy = Math.max(0, g.ry - 40)
+
+  // CV3 is on for the Clocktower lamp (display 'cinzel'; switched on with the Clocktower step)
+  const clocktower = lamp.display === 'cinzel'
+  const pool = clocktower ? CLOCKTOWER.pool : lamp.pool
+  const poolNight = clocktower ? CLOCKTOWER.poolNight : lamp.nightPool
+  const at = poolAt ?? (lightsDown ? 'seat' : 'centre')
+  const centreBox = { x: g.cx - g.poolRx, y: g.cy - g.poolRy, w: g.poolRx * 2, h: g.poolRy * 2 }
+  const seatBox = {
+    x: g.cx - SEAT_POOL.w / 2, y: g.cy + g.ry + SEAT_POOL.dy - SEAT_POOL.h / 2, w: SEAT_POOL.w, h: SEAT_POOL.h,
+  }
+  const box = at === 'seat' ? seatBox : centreBox
+  const rim = lightsDown
+    ? (clocktower ? '0 0 0 1px rgba(194,163,94,.25)' : NIGHT_POOL_RIM)
+    : (clocktower ? `0 0 0 1px ${CLOCKTOWER.brassA}` : POOL_RIM)
+  const poolVars = {
+    '--pg-from-x': `${centreBox.x}px`, '--pg-from-y': `${centreBox.y}px`,
+    '--pg-from-w': `${centreBox.w}px`, '--pg-from-h': `${centreBox.h}px`,
+    '--pg-to-x': `${seatBox.x}px`, '--pg-to-y': `${seatBox.y}px`,
+    '--pg-to-w': `${seatBox.w}px`, '--pg-to-h': `${seatBox.h}px`,
+    '--pg-pool': pool, '--pg-pool-night': poolNight,
+  } as CSSProperties
 
   return (
     <div ref={ref} style={{ position: 'relative', flex: 1, minHeight: 280, width: '100%' }}>
       {size.w > 0 && (
         <>
-          <div aria-hidden style={{
-            position: 'absolute', left: g.cx - innerRx, top: g.cy - innerRy, width: innerRx * 2, height: innerRy * 2,
-            borderRadius: '50%', background: hexA(lamp.raised, 0.55),
+          <div aria-hidden className={poolClassName} style={{
+            ...poolVars,
+            position: 'absolute', left: box.x, top: box.y, width: box.w, height: box.h,
+            borderRadius: '50%', background: lightsDown ? poolNight : pool, boxShadow: rim, pointerEvents: 'none',
           }} />
           {center && (
             <div style={{ position: 'absolute', left: g.cx, top: g.cy, transform: 'translate(-50%, -50%)' }}>{center}</div>
           )}
           {seats.map((s, i) => (
-            <div key={s.id} style={{ position: 'absolute', left: pos[i].x, top: pos[i].y, transform: `translate(-50%, -${tokenSize / 2}px)` }}>
-              {s.node}
+            <div key={s.id} style={{
+              position: 'absolute', left: pos[i].x, top: pos[i].y, minWidth: 44,
+              display: 'flex', justifyContent: 'center',
+              transform: `translate(-50%, -${S / 2}px)`,
+            }}>
+              {typeof s.node === 'function'
+                ? s.node({ tokenSize: S, labelWidth: g.labelWidth, labelGap: g.labelGap, index: i })
+                : s.node}
             </div>
           ))}
         </>

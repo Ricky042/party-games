@@ -1,15 +1,23 @@
 import type { ReactNode } from 'react'
-import { C, T, chalkA } from '../tokens'
+import { C, T, chalkA, CLOCKTOWER, trayEdge } from '../tokens'
 import { useGameTheme } from '../theme'
 import { waitingLabel } from '../utils'
 
 /** Last block above the HUD: holds a PrimaryButton when it's your move, a WaitingTray when not. */
-export function ActionTray({ children, safeBottom }: { children: ReactNode; safeBottom?: boolean }) {
+export function ActionTray({ children, safeBottom, yourTurn = false }: {
+  children: ReactNode
+  safeBottom?: boolean
+  /** The game is waiting on an action only you can take (e.g. a night choice): the top edge turns your colour. */
+  yourTurn?: boolean
+}) {
+  const { lamp, lightsDown } = useGameTheme()
+  const ct = lamp.display === 'cinzel'
   return (
     <div style={{
       flex: 'none', padding: '12px 16px',
       paddingBottom: safeBottom ? 'calc(12px + env(safe-area-inset-bottom))' : 12,
-      borderTop: `1px solid ${chalkA(0.10)}`,
+      borderTop: trayEdge(lamp, yourTurn, lightsDown),
+      background: ct && lightsDown ? CLOCKTOWER.hud : undefined,
       display: 'flex', flexDirection: 'column', gap: 10,
     }}>
       {children}

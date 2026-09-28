@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { C, T, chalkA } from '../tokens'
+import { C, T, chalkA, CLOCKTOWER, YOU_PLATE, youPlateTop, youRing } from '../tokens'
 import { Icon } from '../icons'
 import { useGameTheme, useTable } from '../theme'
 import { PrintedCardBack } from './PrintedCardBack'
@@ -10,7 +10,9 @@ const TEAM_COLOR: Record<TeamId, string> = { red: C.teamRed, blue: C.teamBlue, g
 export interface TokenProps {
   name: string
   initials: string
-  size?: 44 | 32 | 22
+  size?: 44 | 36 | 32 | 22
+  /** The colour directly behind the token (for the "you" ring's gap). Default: the table. */
+  behind?: string
   /** Name label under the token (default: on at 44, off smaller). */
   showName?: boolean
   you?: boolean
@@ -35,24 +37,30 @@ export interface TokenProps {
  */
 export function Token({
   name, initials, size = 44, showName, you, nominated, voted, dead, ghostVote, selected, team,
-  onClick, disabled, ariaLabel, className, style,
+  onClick, disabled, ariaLabel, className, style, behind,
 }: TokenProps) {
-  const { lamp, cardBack } = useGameTheme()
+  const { lamp, cardBack, lightsDown } = useGameTheme()
   const table = useTable()
-  const withName = showName ?? size === 44
+  const withName = showName ?? size >= 36
   const big = size >= 32
 
   const border = nominated
     ? `3px solid ${lamp.accent}`
-    : you ? `1.5px solid ${C.highlighter}`
+    : you ? `1.5px solid ${lamp.you}`
     : dead ? `1.5px solid ${chalkA(0.2)}`
     : `1.5px solid ${chalkA(0.38)}`
 
+  // Clocktower (CV3): wooden discs in CLOCKTOWER.wood with a grain highlight, darker at night
+  const ct = lamp.display === 'cinzel'
+  const woodEdge = ct ? CLOCKTOWER.woodEdge : lamp.wood
+  const ringBehind = behind ?? table
+  const edge = `0 2px 0 ${woodEdge}`
   const ring = you
-    ? `0 0 0 2px ${table}, 0 0 0 4.5px ${C.highlighter}`
-    : selected ? `0 0 0 2px ${table}, 0 0 0 4.5px ${C.chalk}` : undefined
+    ? youRing(lamp, ringBehind, woodEdge)
+    : selected ? `0 0 0 2px ${ringBehind}, 0 0 0 4.5px ${C.chalk}, ${edge}` : edge
 
-  const background = selected ? C.chalk : dead ? lamp.deep : lamp.raised
+  const face = ct ? `${CLOCKTOWER.woodGrain}, ${lightsDown ? CLOCKTOWER.woodNight : CLOCKTOWER.wood}` : lamp.raised
+  const background = selected ? C.chalk : dead ? lamp.deep : face
 
   const circle = (
     <div
@@ -112,13 +120,17 @@ export function Token({
   )
 
   const labelText = you ? 'You' : name
+  const plate = you && withName && lamp.youRing === 'double'
   const content = (
     <>
       {circle}
-      {withName && (
+      {plate && (
+        <span aria-hidden style={{ ...YOU_PLATE, position: 'static', background: lamp.you, color: lamp.onYou, marginTop: youPlateTop(size) - size - (size >= 44 ? 6 : 4), fontFamily: T.token.fontFamily }}>You</span>
+      )}
+      {withName && !plate && (
         <span style={{
-          ...T.token, maxWidth: 64, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-          color: you ? C.highlighter : dead ? chalkA(0.5) : C.chalk,
+          ...T.token, maxWidth: size >= 44 ? 64 : 56, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+          color: you ? lamp.you : dead ? chalkA(0.5) : C.chalk,
         }}>
           {labelText}
         </span>
@@ -127,8 +139,8 @@ export function Token({
   )
 
   const wrapStyle: CSSProperties = {
-    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
-    width: withName ? 64 : size, background: 'transparent', padding: 0, touchAction: 'manipulation',
+    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: size >= 44 ? 6 : 4,
+    width: withName ? (size >= 44 ? 64 : 56) : size, background: 'transparent', padding: 0, touchAction: 'manipulation',
     ...style,
   }
 
