@@ -2,8 +2,8 @@
 // Hub screens use HOUSE_LAMP (no flavor); in-room screens pass the game's GameFlavor.
 import { createContext, useContext, useMemo } from 'react'
 import type { ReactNode } from 'react'
-import { HOUSE_LAMP } from './tokens'
-import type { Lamp } from './tokens'
+import { HOUSE_LAMP, CLOCKTOWER, skyFor } from './tokens'
+import type { Lamp, SkyPhase } from './tokens'
 import type { GameFlavor, CardBackId, EmblemId } from './games'
 
 interface GameTheme {
@@ -13,23 +13,28 @@ interface GameTheme {
   /** Card back for hidden things; the hub (no flavor) borrows Clocktower's lattice. */
   cardBack: CardBackId
   emblem: EmblemId | 'logo'
+  /** Clocktower (CV3) only: which sky to paint. Unset everywhere else, and in Clocktower until App passes it. */
+  skyPhase?: ThemeSkyPhase
 }
+
+export type ThemeSkyPhase = SkyPhase | 'reveal' | 'vote'
 
 const HOUSE_THEME: GameTheme = { lamp: HOUSE_LAMP, flavor: null, lightsDown: false, cardBack: 'lattice', emblem: 'logo' }
 
 const GameThemeContext = createContext<GameTheme>(HOUSE_THEME)
 
 export function GameThemeProvider({
-  flavor, lightsDown = false, children,
+  flavor, lightsDown = false, skyPhase, children,
 }: {
   flavor?: GameFlavor | null
   lightsDown?: boolean
+  skyPhase?: ThemeSkyPhase
   children: ReactNode
 }) {
   const value = useMemo<GameTheme>(() => flavor
-    ? { lamp: flavor.lamp, flavor, lightsDown, cardBack: flavor.cardBack, emblem: flavor.emblem }
+    ? { lamp: flavor.lamp, flavor, lightsDown, cardBack: flavor.cardBack, emblem: flavor.emblem, skyPhase }
     : { ...HOUSE_THEME, lightsDown },
-  [flavor, lightsDown])
+  [flavor, lightsDown, skyPhase])
   const { lamp } = value
   // The lamp as CSS variables, so screens that haven't been rebuilt yet can paint their own
   // roots with `var(--pg-table)` etc. `display: contents` keeps this wrapper out of layout.
@@ -41,10 +46,32 @@ export function GameThemeProvider({
     '--pg-deep': lamp.deep,
     '--pg-accent': lamp.accent,
     '--pg-hud': lightsDown ? lamp.night : lamp.hud,
-  } as React.CSSProperties
+    '--pg-pool': lamp.pool,
+    '--pg-pool-night': lamp.nightPool,
+    '--pg-wood': lamp.wood,
+    '--pg-wood-night': lamp.wood,
+    '--pg-you': lamp.you,
+    '--pg-you-edge': lamp.youEdge,
+    '--pg-on-you': lamp.onYou,
+    '--pg-foil': lamp.foil,
+  } as Record<string, string>
+  // Clocktower's sky (HANDOFF_A §10): the table variables follow the sky's base colour, and the
+  // raised / HUD / pool / wood surfaces switch to CV3's. Only once App passes a skyPhase (step 5).
+  if (flavor?.id === 'botc' && skyPhase) {
+    const base = skyFor(skyPhase).base
+    vars['--pg-sky-base'] = base
+    vars['--pg-table'] = base
+    vars['--pg-raised'] = CLOCKTOWER.raised
+    vars['--pg-hud'] = CLOCKTOWER.hud
+    vars['--pg-pool'] = CLOCKTOWER.pool
+    vars['--pg-pool-night'] = CLOCKTOWER.poolNight
+    vars['--pg-wood'] = CLOCKTOWER.wood
+    vars['--pg-wood-night'] = CLOCKTOWER.woodNight
+    vars['--pg-you-edge'] = lamp.youEdge
+  }
   return (
     <GameThemeContext.Provider value={value}>
-      <div style={{ display: 'contents', ...vars }}>{children}</div>
+      <div style={{ display: 'contents', ...(vars as React.CSSProperties) }}>{children}</div>
     </GameThemeContext.Provider>
   )
 }

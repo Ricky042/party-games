@@ -60,28 +60,80 @@ export function revealFontSize(value: string): number {
 
 export interface OvalGeometry { cx: number; cy: number; rx: number; ry: number }
 
-// Seats are placed by their token's centre. Above it the token needs ~22 px; below it the token
-// plus its name label need ~42 px — so the top and bottom padding differ.
-const SEAT_TOP = 30
-const SEAT_BOTTOM = 48
+/** What `ovalGeometry` returns: the seat ellipse plus the seat sizes and the lamp pool it was built for. */
+export interface SeatLayout extends OvalGeometry {
+  /** token diameter: 44 up to 12 players, 36 for 13–15 (the tap area stays 44 × 44) */
+  tokenSize: number
+  /** name label width under the token (ellipsis): 64, or 56 with 36 px tokens */
+  labelWidth: number
+  /** token bottom to label top: 6, or 4 with 36 px tokens */
+  labelGap: number
+  /** the lamp pool: an ellipse centred on (cx, cy), radii (rx − 30, ry − 50), never negative */
+  poolRx: number
+  poolRy: number
+}
+
+/** Tap area of a seat, whatever the token size. */
+export const SEAT_HIT = 44
+/** Clear space between the seating zone and the header above / tray below. */
+export const SEAT_ZONE_INSET = 8
+/** The circle never gets taller than this times its width ("near-round"). */
+export const SEAT_RY_CAP = 1.3
+
+/** Token diameter for a table of n: 44 up to 12 players, 36 for 13–15 (cv3-screens-2, circle geometry). */
+export function seatTokenSize(n: number): 44 | 36 {
+  return n <= 12 ? 44 : 36
+}
+
+/** Name label width for a token size: 64 under a 44 token, 56 under a 36 token. */
+export function seatLabelWidth(tokenSize: number): number {
+  return tokenSize >= 44 ? 64 : 56
+}
 
 /**
- * Seating ellipse for a container: as big as the space allows, but kept close to round
- * (it only stretches taller for big tables, so 13–15 names don't collide), and padded so the
- * bottom seat's name never spills out of the box onto whatever sits below.
+ * Seating ellipse for the free zone between the header and the tray (the container), per the final
+ * circle rules (cv3-screens-2.md):
+ *
+ *   S   = seatTokenSize(n)            Lw = 64 | 56           zone = [inset, height − inset]
+ *   rx  = W/2 − 16 − Lw/2             (the side labels keep a 16 px gutter)
+ *   ry  = min((zone − S − 34) / 2, 1.3·rx)
+ *   cy  = (ztop + zbot − 20) / 2      (S/2 + 7 clear above for ring and notch, S/2 + 27 below for the You plate)
+ *
+ * `opts.tokenSize` overrides S (Lw and the label gap follow it). Everything is clamped at 0, so an
+ * unmeasured (0 × 0) container gives a degenerate but valid layout.
  */
-export function ovalGeometry(width: number, height: number, seats = 0): OvalGeometry {
-  const rxMax = Math.max(0, (width - 32) / 2 - 32)
-  const ryMax = (height - SEAT_TOP - SEAT_BOTTOM) / 2
-  const stretch = seats > 12 ? 1.4 : seats > 9 ? 1.2 : 1.05
-  const ry = Math.max(110, Math.min(ryMax, rxMax * stretch))
-  const rx = Math.min(rxMax, ry * 1.1)
-  return { cx: width / 2, cy: height / 2 + (SEAT_TOP - SEAT_BOTTOM) / 2, rx, ry }
+export function ovalGeometry(
+  width: number,
+  height: number,
+  seats = 0,
+  opts: { tokenSize?: number; labelWidth?: number; inset?: number } = {},
+): SeatLayout {
+  const tokenSize = opts.tokenSize ?? seatTokenSize(seats)
+  const labelWidth = opts.labelWidth ?? seatLabelWidth(tokenSize)
+  const labelGap = tokenSize >= 44 ? 6 : 4
+  const inset = opts.inset ?? SEAT_ZONE_INSET
+  const ztop = inset
+  const zbot = height - inset
+  const rx = Math.max(0, width / 2 - 16 - labelWidth / 2)
+  const ry = Math.max(0, Math.min((zbot - ztop - tokenSize - 34) / 2, SEAT_RY_CAP * rx))
+  const cy = (ztop + zbot - 20) / 2
+  return {
+    cx: width / 2, cy, rx, ry,
+    tokenSize, labelWidth, labelGap,
+    poolRx: Math.max(0, rx - 30), poolRy: Math.max(0, ry - 50),
+  }
+}
+
+/** Shortest arc between neighbouring seats that keeps a side label clear of the next token's badge. */
+export function minSeatArc(tokenSize: number): number {
+  return tokenSize + (tokenSize >= 44 ? 6 : 4) + 14 + 7 // S + gap + label line + ring/notch → 71 | 61
 }
 
 /**
  * Places n seats at equal arc length around the ellipse, starting at bottom centre
- * (the viewer's seat) and going clockwise on screen (y grows downward).
+ * (the viewer's seat) and going clockwise on screen (y grows downward), i.e. up the left side.
+ * Equivalent to the spec's point(t) = (cx − rx·sin t, cy + ry·cos t). One function for every
+ * screen (day, vote, dawn and night all use equal arc; the night frames' equal angle is not used).
  */
 export function ovalSeatPositions(n: number, g: OvalGeometry): { x: number; y: number }[] {
   if (n <= 0) return []
