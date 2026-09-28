@@ -10,7 +10,7 @@ import type { HudItem } from '../design/components'
 import { C, T, RADIUS, CARD_SHADOW, chalkA } from '../design/tokens'
 import { Icon } from '../design/icons'
 import { useGameTheme } from '../design/theme'
-import { cardBackBackground } from '../design/cardBacks'
+import { PrintedCardBack } from '../design/components/PrintedCardBack'
 import { initialsFor } from '../design/utils'
 import { CoasterType } from '../types/skull'
 import type { SkullPlayer } from '../types/skull'
@@ -36,14 +36,17 @@ function Coaster({ type, size = 22, style }: { type?: CoasterType; size?: number
       role={type ? 'img' : undefined}
       aria-label={type ? COASTER_NAME[type] : undefined}
       style={{
-        width: size, aspectRatio: '1', borderRadius: '50%', flex: 'none', boxSizing: 'border-box',
-        background: type ? C.bone : cardBackBackground(cardBack, lamp, 0.45),
+        width: size, aspectRatio: '1', borderRadius: '50%', flex: 'none', boxSizing: 'border-box', position: 'relative',
+        background: type ? C.bone : lamp.deep, overflow: 'hidden',
         border: `1.5px solid ${type ? 'transparent' : chalkA(0.35)}`,
         display: 'flex', alignItems: 'center', justifyContent: 'center', color: C.ink,
         ...style,
       }}
     >
-      {type && <Icon name={type === 'skull' ? 'skull' : 'rose'} size={Math.round(px * 0.47)} />}
+      {type
+        ? <Icon name={type === 'skull' ? 'skull' : 'rose'} size={Math.round(px * 0.47)} />
+        : <PrintedCardBack id={cardBack} lamp={lamp} width={px} height={px} variant="token" alpha={0.45}
+            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }} />}
     </div>
   )
 }

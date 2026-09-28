@@ -3,8 +3,9 @@ import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import { C, T, RADIUS, CARD_SHADOW, HELD_SHADOW, inkA } from '../tokens'
 import { Icon } from '../icons'
 import { useGameTheme } from '../theme'
-import { cardBackBackground } from '../cardBacks'
-import { hexA, revealFontSize } from '../utils'
+import { BACK_TIERS, backTier } from '../cardBacks'
+import { PrintedCardBack } from './PrintedCardBack'
+import { revealFontSize } from '../utils'
 
 const TAP_MS = 250
 const TAP_SHOW_MS = 5000
@@ -68,24 +69,15 @@ export function AlignmentChip({ alignment, onBone = true }: { alignment: 'good' 
   )
 }
 
-/** Card back: game pattern, inset frame (4.5% of width), centred plate (38%) with the emblem (20%). */
-export function CardBack({ width, height, radius = RADIUS.card, style }: { width: number; height: number; radius?: number; style?: CSSProperties }) {
-  const { lamp, cardBack, emblem } = useGameTheme()
-  const inset = Math.max(3, Math.round(width * 0.045))
-  const plate = Math.round(width * 0.38)
+/**
+ * Card back: the game's printed back (PrintedCardBack), sized by tier. Kept under the name
+ * CardBack for its callers. `radius` only rounds the wrapper (for a shadow passed in `style`).
+ */
+export function CardBack({ width, height, radius, style }: { width: number; height: number; radius?: number; style?: CSSProperties }) {
+  const { lamp, cardBack } = useGameTheme()
   return (
-    <div style={{
-      width, height, borderRadius: radius, background: cardBackBackground(cardBack, lamp, 0.5),
-      position: 'relative', boxSizing: 'border-box', ...style,
-    }}>
-      <div style={{ position: 'absolute', inset, border: `1.5px solid ${hexA(lamp.accent, 0.55)}`, borderRadius: Math.max(2, radius - inset) }} />
-      <div style={{
-        position: 'absolute', left: '50%', top: '50%', width: plate, height: plate, transform: 'translate(-50%, -50%)',
-        borderRadius: '50%', background: lamp.deep, border: `1.5px solid ${hexA(lamp.accent, 0.7)}`, boxSizing: 'border-box',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', color: lamp.accent,
-      }}>
-        <Icon name={emblem} size={Math.max(12, Math.round(width * 0.2))} strokeWidth={1.6} />
-      </div>
+    <div style={{ width, height, borderRadius: radius ?? BACK_TIERS[backTier(width)].radius, position: 'relative', flex: 'none', ...style }}>
+      <PrintedCardBack id={cardBack} lamp={lamp} width={width} height={height} style={{ display: 'block' }} />
     </div>
   )
 }

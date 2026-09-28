@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import { C, T, chalkA } from '../tokens'
 import { Icon } from '../icons'
 import { useGameTheme, useTable } from '../theme'
-import { cardBackBackground } from '../cardBacks'
+import { PrintedCardBack } from './PrintedCardBack'
 import type { TeamId } from '../games'
 
 const TEAM_COLOR: Record<TeamId, string> = { red: C.teamRed, blue: C.teamBlue, green: C.teamGreen, grey: C.teamGrey }
@@ -52,7 +52,7 @@ export function Token({
     ? `0 0 0 2px ${table}, 0 0 0 4.5px ${C.highlighter}`
     : selected ? `0 0 0 2px ${table}, 0 0 0 4.5px ${C.chalk}` : undefined
 
-  const background = selected ? C.chalk : dead ? cardBackBackground(cardBack, lamp, 0.35) : lamp.raised
+  const background = selected ? C.chalk : dead ? lamp.deep : lamp.raised
 
   const circle = (
     <div
@@ -65,6 +65,10 @@ export function Token({
         flex: 'none',
       }}
     >
+      {dead && (
+        <PrintedCardBack id={cardBack} lamp={lamp} width={size - 3} height={size - 3} variant="token"
+          style={{ position: 'absolute', inset: 0, display: 'block' }} />
+      )}
       {!dead && initials}
       {dead && big && (
         <span style={{ position: 'absolute', top: -7, left: '50%', transform: 'translateX(-50%)', display: 'flex' }}>
