@@ -1,51 +1,495 @@
-:root{--pg-ease-out:cubic-bezier(.2,.8,.2,1);--pg-ease-inout:cubic-bezier(.65,0,.35,1);}
+/* ==========================================================================
+   Party Games · src/design/motion.css (final)
+   Direction A motion, Clocktower in CV3 colours, Home entrance from HV3.
 
-/* Deal: plays once when a Reveal screen mounts */
-@keyframes pg-deal{0%{transform:translateY(-260px) scale(.3) rotate(-10deg);opacity:0;}65%{transform:translateY(8px) scale(1.01) rotate(.6deg);opacity:1;}100%{transform:none;opacity:1;}}
-.pg-deal{animation:pg-deal 420ms var(--pg-ease-out) both;}
+   Rules
+   - Every animation answers one event and plays once: iteration-count 1 and a fill mode.
+     (Only #12 Last 10 seconds counts 10 knocks, one per second, then stops.)
+   - Cards and tokens: 180–480 ms, one overshoot of 2 px or less. Light (sky, table, pool): 1200 ms.
+   - To replay an animation, remount the element (change its React `key`); never loop.
+   - Clocktower (flavor id 'botc') uses the CV3 sky: phase changes are cross-fades between
+     stacked sky layers (.pg-sky-layer); the starfield appears once at nightfall and fades at dawn.
+     Prey keeps A's plain lamp: it uses the plain-lamp classes marked "plain lamp" below.
+   - Gold (#EACC7A) is "you" in Clocktower; motion never adds gold to anything that is not
+     already one of the four "you" readers. Brass (#C2A35E) is lines and engraving only.
+   - Reduced motion: one block at the end. Each animation becomes an instant cut or a 120 ms fade.
 
-/* Lift: gesture-driven transition, not a keyframe. Card = .pg-card > .pg-card-inner > (.pg-back, .pg-face) */
-.pg-card{perspective:900px;}
-.pg-card-inner{position:relative;transform-style:preserve-3d;transition:transform 260ms var(--pg-ease-out),box-shadow 260ms var(--pg-ease-out);}
-.pg-card[data-held="true"] .pg-card-inner{transform:rotateY(180deg) translateY(-8px) rotate(-2.5deg);}
-.pg-back,.pg-face{position:absolute;inset:0;backface-visibility:hidden;border-radius:14px;}
-.pg-face{transform:rotateY(180deg);}
+   Numbering: #1–#13 Clocktower, #14–#16 What On Earth, #17–#19 Spyfall, #20–#22 Fake Artist,
+   #23–#24 shared, #25–#26 Home (HV3). Hold-to-reveal (SecretCard) pieces sit with #1.
+   ========================================================================== */
 
-/* Lights down / dawn: the only change is the table colour */
-.pg-screen{transition:background-color 1200ms var(--pg-ease-inout);}
-.pg-screen[data-lights="down"]{--pg-text-dim:.85;}
+:root {
+  /* easing (existing tokens kept; in-out is the existing .65,0,.35,1 everywhere) */
+  --pg-ease-out: cubic-bezier(.2, .8, .2, 1);      /* cards and tokens settling */
+  --pg-ease-inout: cubic-bezier(.65, 0, .35, 1);   /* drawn lines, slides, sky cross-fades on Home */
+  --pg-ease-light: cubic-bezier(.45, 0, .25, 1);   /* the lamp, the sky, the table colour */
+  --pg-ease-in: cubic-bezier(.4, 0, 1, 1);         /* first half of a card turn */
 
-/* Dawn deaths: token turns face down, 300ms each, stagger 150ms via --i */
-@keyframes pg-turn-down{0%{transform:rotateY(0);}100%{transform:rotateY(180deg);}}
-.pg-token-dying{animation:pg-turn-down 300ms var(--pg-ease-inout) both;animation-delay:calc(var(--i,0) * 150ms);}
+  /* durations */
+  --pg-dur-fade: 120ms;          /* reduced-motion fade and small labels */
+  --pg-dur-turn-half: 130ms;
+  --pg-dur-deal: 420ms;
+  --pg-dur-lift: 180ms;
+  --pg-dur-turn: 260ms;
+  --pg-dur-light: 1200ms;
+  --pg-dur-stars: 600ms;
+  --pg-delay-stars: 800ms;
+  --pg-dur-quiet: 600ms;
+  --pg-dur-choose: 240ms;
+  --pg-dur-demon: 300ms;
+  --pg-dur-death: 300ms;
+  --pg-dur-wind: 700ms;
+  --pg-dur-nominate: 360ms;
+  --pg-dur-vote-seat: 180ms;
+  --pg-dur-resolve: 400ms;
+  --pg-dur-execute: 900ms;
+  --pg-dur-exec-sky: 1000ms;
+  --pg-dur-knock: 1000ms;
+  --pg-dur-result: 420ms;
+  --pg-dur-result-stagger: 60ms;
+  --pg-dur-letter: 300ms;
+  --pg-dur-saucer: 1400ms;
+  --pg-dur-orbit-step: 500ms;
+  --pg-dur-orbit-close: 900ms;
+  --pg-dur-unfold: 480ms;
+  --pg-dur-strike: 200ms;
+  --pg-dur-accuse: 600ms;
+  --pg-dur-stroke: 600ms;
+  --pg-dur-your-turn: 400ms;
+  --pg-dur-fake: 500ms;
+  --pg-dur-seat: 280ms;
+  --pg-dur-sheet: 260ms;
+  --pg-dur-home-stack: 120ms;
+  --pg-dur-home-deal: 420ms;
+  --pg-dur-home-rise: 480ms;
+  --pg-dur-home-pool: 600ms;
+  --pg-dur-home-hint: 320ms;
+  --pg-dur-press: 90ms;
+  --pg-dur-deck-lift: 260ms;
+  --pg-dur-pool-under: 380ms;
 
-/* Votes landing: one stroke per vote */
-@keyframes pg-tally-draw{from{stroke-dashoffset:var(--len,24);}to{stroke-dashoffset:0;}}
-.pg-tally-new{stroke-dasharray:var(--len,24);animation:pg-tally-draw 180ms var(--pg-ease-out) both;}
+  /* Clocktower (CV3) colours read by keyframes. GameThemeProvider may override
+     --pg-pool, --pg-pool-night, --pg-wood, --pg-wood-night, --pg-you-edge per lamp
+     (Prey: pool #12413F, from games.ts). --pg-table / --pg-day-table / --pg-night come from the provider. */
+  --pg-pool: #1C1238;
+  --pg-pool-night: #140C2A;
+  --pg-wood: #2F2152;
+  --pg-wood-night: #1F1638;
+  --pg-brass: #C2A35E;
+  --pg-foil-band: rgba(194, 163, 94, .55);   /* brass foil band on the Clocktower lattice back */
+  --pg-evil: #FF7062;
+  --pg-chalk: #F3F0E7;
+  --pg-smoke: #B0AAA0;
+  --pg-bone-edge: #CBBEA3;
+  --pg-you-edge: #B89F10;                    /* lamp.youEdge; Clocktower sets #A8893A */
+}
 
-/* Result: cards turn face up in seat order */
-@keyframes pg-face-up{0%{transform:rotateY(180deg);}100%{transform:rotateY(0);}}
-.pg-face-up{animation:pg-face-up 420ms var(--pg-ease-out) both;animation-delay:calc(var(--i,0) * 60ms);}
+/* ---------- shared helpers ---------- */
+@keyframes pg-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pg-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes pg-fade { from { opacity: 0; } to { opacity: 1; } }            /* legacy name, same as pg-fade-in */
+@keyframes pg-fade-up { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes pg-dim { to { opacity: .5; } }
+@keyframes pg-draw { to { stroke-dashoffset: 0; } }
+@keyframes pg-badge { 0% { transform: scale(0); } 70% { transform: scale(1.1); } 100% { transform: scale(1); } }
+@keyframes pg-shroud { 0% { opacity: 0; transform: translateY(-8px); } 66% { opacity: 1; transform: translateY(1px); } 100% { opacity: 1; transform: none; } }
+/* a card turn: the back turns away (ease-in), then the face turns in (ease-out) */
+@keyframes pg-turn-away { from { transform: perspective(400px) rotateY(0); } to { transform: perspective(400px) rotateY(90deg); visibility: hidden; } }
+@keyframes pg-turn-in { from { transform: perspective(400px) rotateY(-90deg); visibility: visible; } to { transform: perspective(400px) rotateY(0); visibility: visible; } }
+/* a lamp pool moving between two boxes: set --pg-from-x/y/w/h and --pg-to-x/y/w/h */
+@keyframes pg-pool-move {
+  from { left: var(--pg-from-x); top: var(--pg-from-y); width: var(--pg-from-w); height: var(--pg-from-h); }
+  to { left: var(--pg-to-x); top: var(--pg-to-y); width: var(--pg-to-w); height: var(--pg-to-h); }
+}
+.pg-turn-away { animation: pg-turn-away var(--pg-dur-turn-half) var(--pg-ease-in) 1 forwards; }
+.pg-turn-in { visibility: hidden; animation: pg-turn-in var(--pg-dur-turn-half) var(--pg-ease-out) var(--pg-dur-turn-half) 1 forwards; }
 
-/* What On Earth motif: saucer crosses the translator card once per correct guess */
-@keyframes pg-saucer{0%{transform:translate(-60px,20px) rotate(-6deg);opacity:0;}10%{opacity:1;}50%{transform:translate(160px,-14px) rotate(3deg);}90%{opacity:1;}100%{transform:translate(400px,6px) rotate(-4deg);opacity:0;}}
-.pg-saucer{animation:pg-saucer 1400ms var(--pg-ease-inout) both;}
+/* ==========================================================================
+   Clocktower sky (CV3). Mount inside the Screen root, behind content:
+   <div class="pg-sky"> <div class="pg-sky-layer pg-sky--{prev}"/> <div class="pg-sky-layer pg-sky--{now} pg-sky-in" key={now}/> <div class="pg-stars …"/> </div>
+   The previous sky stays underneath at full opacity; the new one fades in over it once.
+   ========================================================================== */
+.pg-sky { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.pg-sky-layer { position: absolute; inset: 0; }
+.pg-sky--sky   { background: #0A0614 radial-gradient(ellipse 120% 55% at 50% -5%, #1D1138, #0A0614 55%); } /* lobby, reveal */
+.pg-sky--day   { background: #140C26 radial-gradient(ellipse 120% 55% at 50% -5%, #2A1A4A, #140C26 55%); } /* day, vote */
+.pg-sky--night { background: #06030D radial-gradient(ellipse 120% 55% at 50% -5%, #120A26, #06030D 55%); }
+.pg-sky--dawn  { background: #0E0716 radial-gradient(ellipse 120% 55% at 50% -5%, #3A1834, #0E0716 55%); }
+.pg-sky--exec  { background: #0A0614 radial-gradient(ellipse 120% 55% at 50% -5%, #3A0F1C, #0A0614 55%); } /* execution, evil wins */
+.pg-sky--good  { background: #0A0614 radial-gradient(ellipse 120% 55% at 50% -5%, #15234A, #0A0614 55%); } /* good wins */
+.pg-sky--evil  { background: #0A0614 radial-gradient(ellipse 120% 55% at 50% -5%, #3A0F1C, #0A0614 55%); }
+.pg-stars {
+  position: absolute; left: 0; top: 0; width: 100%; height: 430px; pointer-events: none;
+  background:
+    radial-gradient(1.4px 1.4px at 8% 14%, rgba(243,240,231,.75) 50%, transparent 100%),
+    radial-gradient(1px 1px at 19% 31%, rgba(243,240,231,.45) 50%, transparent 100%),
+    radial-gradient(1.2px 1.2px at 27% 9%, rgba(243,240,231,.6) 50%, transparent 100%),
+    radial-gradient(1px 1px at 36% 22%, rgba(243,240,231,.45) 50%, transparent 100%),
+    radial-gradient(1.6px 1.6px at 44% 6%, rgba(243,240,231,.8) 50%, transparent 100%),
+    radial-gradient(1px 1px at 53% 27%, rgba(243,240,231,.45) 50%, transparent 100%),
+    radial-gradient(1.2px 1.2px at 61% 12%, rgba(243,240,231,.6) 50%, transparent 100%),
+    radial-gradient(1px 1px at 70% 35%, rgba(243,240,231,.4) 50%, transparent 100%),
+    radial-gradient(1.4px 1.4px at 78% 8%, rgba(243,240,231,.75) 50%, transparent 100%),
+    radial-gradient(1px 1px at 86% 24%, rgba(243,240,231,.45) 50%, transparent 100%),
+    radial-gradient(1.2px 1.2px at 93% 15%, rgba(243,240,231,.6) 50%, transparent 100%),
+    radial-gradient(1px 1px at 13% 46%, rgba(243,240,231,.35) 50%, transparent 100%),
+    radial-gradient(1px 1px at 90% 44%, rgba(243,240,231,.35) 50%, transparent 100%),
+    radial-gradient(1px 1px at 4% 38%, rgba(243,240,231,.35) 50%, transparent 100%);
+  -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent);
+}
 
-/* Sheets */
-@keyframes pg-sheet-up{from{transform:translateY(100%);}to{transform:none;}}
-.pg-sheet{animation:pg-sheet-up 260ms var(--pg-ease-out) both;}
+/* Sky change (used by #2, #6, #7, #11, #13). Trigger: the sky key changes (see motion-map.md).
+   The new layer fades in over the old one: 1200 ms light easing (execution: 1000 ms). */
+.pg-sky-in { --pg-sky-dur: var(--pg-dur-light); animation: pg-fade-in var(--pg-sky-dur) var(--pg-ease-light) 1 both; }
+.pg-sky--exec.pg-sky-in { --pg-sky-dur: var(--pg-dur-exec-sky); }
+/* Stars: in once at nightfall (600 ms, starting at 800 ms, so they come out as the sky darkens);
+   out at dawn (600 ms from the start of dawn). They never twinkle and never move. */
+.pg-stars-in { animation: pg-fade-in var(--pg-dur-stars) var(--pg-ease-out) var(--pg-delay-stars) 1 both; }
+.pg-stars-out { animation: pg-fade-out var(--pg-dur-stars) var(--pg-ease-inout) 1 forwards; }
 
-/* Press */
-.pg-press{transition:transform 90ms ease,box-shadow 90ms ease;}
-.pg-press:active{transform:translateY(2px);box-shadow:inset 0 -1px 0 #B89F10;}
+/* ==========================================================================
+   CLOCKTOWER (13), CV3 colours
+   ========================================================================== */
 
-@keyframes pg-fade{from{opacity:0;}to{opacity:1;}}
-@media (prefers-reduced-motion:reduce){
-  .pg-deal,.pg-token-dying,.pg-face-up,.pg-sheet{animation:pg-fade 120ms linear both;animation-delay:0ms;}
-  .pg-card-inner{transition:none;}
-  .pg-card[data-held="true"] .pg-card-inner{transform:rotateY(180deg);} /* instant swap */
-  .pg-screen{transition:none;}
-  .pg-tally-new{animation:none;stroke-dashoffset:0;}
-  .pg-saucer{animation:none;opacity:0;}
-  .pg-press:active{transform:none;}
+/* #1 Role reveal · deal. Trigger: RoleRevealScreen mounts (phase 'roleReveal'), SecretCard `deal`.
+   The card deals into the pool from the lower right and settles 2 px. 420 ms ease-out. */
+.pg-deal, .pg-reveal-deal { animation: pg-deal var(--pg-dur-deal) var(--pg-ease-out) 1 both; }
+@keyframes pg-deal {
+  0% { opacity: 1; transform: translate(110px, 70px) rotate(12deg); }
+  85% { transform: translate(0, -2px) rotate(0); }
+  100% { opacity: 1; transform: none; }
+}
+
+/* #1 Role reveal · hold to see (SecretCard, also Spyfall / Fake Artist / What On Earth cards).
+   Trigger: useHoldToSee `held` (data-held="true") on pointerdown / Space; release reverses.
+   Gesture-driven and reversible, so these are transitions on state, not one-shot keyframes:
+   hold  = lift 180 ms (translate -6 px, scale 1.03), then turn 260 ms; the foil band crosses the back during the lift.
+   let go = turn back 260 ms, then drop 180 ms. Markup: .pg-card > .pg-card-inner > (.pg-back > .pg-foil, .pg-face). */
+.pg-card { perspective: 900px; }
+.pg-card-inner {
+  position: relative; transform-style: preserve-3d;
+  translate: 0 0; scale: 1; transform: rotateY(0);
+  transition:
+    transform var(--pg-dur-turn) var(--pg-ease-out) 0ms,
+    translate var(--pg-dur-lift) var(--pg-ease-out) var(--pg-dur-turn),
+    scale var(--pg-dur-lift) var(--pg-ease-out) var(--pg-dur-turn),
+    box-shadow var(--pg-dur-lift) var(--pg-ease-out) var(--pg-dur-turn);
+}
+.pg-card[data-held="true"] .pg-card-inner {
+  translate: 0 -6px; scale: 1.03; transform: rotateY(180deg);
+  transition-delay: var(--pg-dur-lift), 0ms, 0ms, 0ms;
+}
+.pg-back, .pg-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 14px; overflow: hidden; }
+.pg-face { transform: rotateY(180deg); }
+/* the foil band: a 28%-wide diagonal strip inside .pg-back; brass on Clocktower's lattice */
+.pg-foil { position: absolute; top: -10%; bottom: -10%; left: 0; width: 28%; background: var(--pg-foil-band); transform: translateX(-120%) skewX(-20deg); pointer-events: none; }
+.pg-card[data-held="true"] .pg-foil { animation: pg-reveal-foil var(--pg-dur-lift) var(--pg-ease-inout) 1 both; }
+@keyframes pg-reveal-foil { from { transform: translateX(-120%) skewX(-20deg); } to { transform: translateX(520%) skewX(-20deg); } }
+/* one-shot form of the same reveal (tap-to-peek, tutorials, the motion board): lift, back away, face in */
+.pg-reveal-lift { animation: pg-reveal-lift var(--pg-dur-lift) var(--pg-ease-out) 1 forwards; }
+@keyframes pg-reveal-lift { to { transform: translateY(-6px) scale(1.03); } }
+.pg-reveal-foil { animation: pg-reveal-foil var(--pg-dur-lift) var(--pg-ease-inout) 1 both; }
+.pg-reveal-back { animation: pg-turn-away calc(var(--pg-dur-turn) / 2) var(--pg-ease-in) var(--pg-dur-lift) 1 forwards; }
+.pg-reveal-face { visibility: hidden; animation: pg-turn-in calc(var(--pg-dur-turn) / 2) var(--pg-ease-out) calc(var(--pg-dur-lift) + var(--pg-dur-turn) / 2) 1 forwards; }
+
+/* #2 Nightfall (lights down). Trigger: phase becomes 'firstNight' | 'night' with !nightResolved
+   (App themeFor → lightsDown true; NightScreen mounts). 1200 ms light.
+   CV3: the night sky layer fades in over the day (.pg-sky-in on .pg-sky--night), the stars come out once
+   (.pg-stars-in), the pool closes to your seat and darkens #1C1238 → #140C2A, the other tokens' wood
+   darkens #2F2152 → #1F1638 (your token keeps day wood: it sits in the pool). */
+.pg-pool-to-seat { animation: pg-pool-move var(--pg-dur-light) var(--pg-ease-light) 1 both, pg-pool-night var(--pg-dur-light) var(--pg-ease-light) 1 both; }
+@keyframes pg-pool-night { from { background-color: var(--pg-pool); } to { background-color: var(--pg-pool-night); } }
+.pg-wood-night { animation: pg-wood-night var(--pg-dur-light) var(--pg-ease-light) 1 both; }
+@keyframes pg-wood-night { from { background-color: var(--pg-wood); } to { background-color: var(--pg-wood-night); } }
+/* plain lamp (Prey): the flat table dims, others fall dark */
+.pg-lights-down { animation: pg-lights-down var(--pg-dur-light) var(--pg-ease-light) 1 both; }
+@keyframes pg-lights-down { from { background-color: var(--pg-day-table); } to { background-color: var(--pg-night); } }
+.pg-others-dark { animation: pg-others-dark var(--pg-dur-light) var(--pg-ease-light) 1 forwards; }
+@keyframes pg-others-dark { to { opacity: .25; } }
+/* legacy: Screen's flat background follows lightsDown with a 1200 ms transition (plain lamps only) */
+.pg-screen { transition: background-color var(--pg-dur-light) var(--pg-ease-inout); }
+.pg-screen[data-lights="down"] { --pg-text-dim: .85; }
+
+/* #3 Quiet night. Trigger: NightScreen with showSleepScreen (no evil info, no choice, no passive info).
+   Your mini card turns face down, the pool narrows to a sliver (600 ms), "Nothing to do tonight" fades up. */
+.pg-quiet-card-away { animation: pg-turn-away 150ms var(--pg-ease-in) 1 forwards; }
+.pg-quiet-card-back { visibility: hidden; animation: pg-turn-in 150ms var(--pg-ease-out) 150ms 1 forwards; }
+.pg-quiet-pool { animation: pg-quiet-pool var(--pg-dur-quiet) var(--pg-ease-inout) 1 forwards; }
+@keyframes pg-quiet-pool { to { top: var(--pg-sliver-y); height: 12px; } }
+.pg-quiet-line { animation: pg-fade-up 280ms var(--pg-ease-out) 320ms 1 both; }
+
+/* #4 Your night choice. Trigger: NightChoice `picks` gains a player. A Chalk ring draws clockwise
+   round the chosen token (240 ms, SVG circle pathLength="100", rotate(-90)); the tray button's new
+   label ("Protect Dela") fades in after it. The gold primary button itself does not animate. */
+.pg-choice-ring { stroke-dasharray: 100; stroke-dashoffset: 100; animation: pg-draw var(--pg-dur-choose) var(--pg-ease-inout) 1 forwards; }
+.pg-choice-label { animation: pg-fade-in 80ms linear var(--pg-dur-choose) 1 both; }
+
+/* #5 The Demon's choice (Demon's phone only). Trigger: NightChoice with a Demon roleId and `picks`
+   gains a player: an evil (#FF7062) notch ticks into the token rim and a short evil arc draws (300 ms);
+   when `submitted` turns true the tray locks ("Choice made. Waiting for dawn." fades in). */
+.pg-demon-notch { animation: pg-demon-notch var(--pg-dur-demon) var(--pg-ease-out) 1 both; }
+@keyframes pg-demon-notch { 0% { opacity: 0; transform: translateY(-8px); } 75% { opacity: 1; transform: translateY(1px); } 100% { opacity: 1; transform: none; } }
+.pg-demon-arc { animation: pg-demon-arc var(--pg-dur-demon) var(--pg-ease-inout) 1 forwards; } /* pathLength="100" */
+@keyframes pg-demon-arc { from { stroke-dasharray: 0 100; } to { stroke-dasharray: 14 86; } }
+.pg-tray-lock { animation: pg-fade-in var(--pg-dur-fade) linear 1 both; }
+
+/* #6 Dawn and deaths. Trigger: NightScreen `nightResolved` turns true (the dawn branch mounts).
+   CV3: the dawn sky fades in over the night (.pg-sky-in on .pg-sky--dawn), the stars fade out
+   (.pg-stars-out, 600 ms), the pool opens back from your seat and lightens, wood returns to day,
+   the clock hand swings to VI, "Dawn" fades in; then each death, one at a time, 300 ms each:
+   the token turns face down to the lattice, the shroud drops, the name dims to 50%. */
+.pg-dawn-pool { animation: pg-pool-move var(--pg-dur-light) var(--pg-ease-light) 1 reverse both, pg-pool-night var(--pg-dur-light) var(--pg-ease-light) 1 reverse both; }
+.pg-wood-day { animation: pg-wood-night var(--pg-dur-light) var(--pg-ease-light) 1 reverse both; }
+.pg-dawn-hand { transform-box: view-box; animation: pg-dawn-hand var(--pg-dur-light) var(--pg-ease-light) 1 both; }
+@keyframes pg-dawn-hand { from { transform: rotate(120deg); } to { transform: rotate(180deg); } }
+.pg-dawn-moment { animation: pg-fade-in 600ms var(--pg-ease-light) 600ms 1 both; }
+/* plain lamp (Prey) */
+.pg-dawn-table { animation: pg-dawn-table var(--pg-dur-light) var(--pg-ease-light) 1 both; }
+@keyframes pg-dawn-table { from { background-color: var(--pg-night); } to { background-color: var(--pg-day-table); } }
+/* per death: --pg-death-delay = 1200ms + n × 300ms (n = order in killedLastNightIds) */
+.pg-death-away { animation: pg-turn-away 75ms var(--pg-ease-in) var(--pg-death-delay, 1200ms) 1 forwards; }
+.pg-death-in { visibility: hidden; animation: pg-turn-in 75ms var(--pg-ease-out) calc(var(--pg-death-delay, 1200ms) + 75ms) 1 forwards; }
+.pg-death-shroud { animation: pg-shroud 150ms var(--pg-ease-out) calc(var(--pg-death-delay, 1200ms) + 150ms) 1 both; }
+.pg-death-name { animation: pg-dim 120ms linear calc(var(--pg-death-delay, 1200ms) + 100ms) 1 forwards; }
+/* legacy single-element form (the dead token turns in face down); stagger by --i */
+.pg-token-dying { animation: pg-turn-in var(--pg-dur-death) var(--pg-ease-out) calc(var(--pg-dur-light) + var(--i, 0) * var(--pg-dur-death)) 1 both; }
+
+/* #7 The day clock winds. Trigger: DayScreen mounts (phase 'day'); the day sky fades in over dawn.
+   The ClockFace hand sweeps XII → the day length (overshoot 2°), the TopStrip drain bar fills. 700 ms. */
+.pg-wind-hand { transform-box: view-box; animation: pg-wind-hand var(--pg-dur-wind) var(--pg-ease-inout) 1 both; }
+/* --pg-wind-to = hand angle for the time left (300deg on a 3-minute face; 150 s = 300deg) */
+@keyframes pg-wind-hand { 0% { transform: rotate(0); } 92% { transform: rotate(calc(var(--pg-wind-to, 300deg) + 2deg)); } 100% { transform: rotate(var(--pg-wind-to, 300deg)); } }
+.pg-wind-bar { transform-origin: left center; animation: pg-wind-bar var(--pg-dur-wind) var(--pg-ease-inout) 1 both; }
+@keyframes pg-wind-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* #8 Nomination. Trigger: a new incomplete nomination appears (activeNomination.id changes).
+   A Chalk line draws nominator → nominee (260 ms), the accent ring (#C3AEFF, never gold) closes on the
+   nominee and the hand badge pops (100 ms). Total 360 ms. */
+.pg-nominate-line { stroke-dasharray: 100; stroke-dashoffset: 100; animation: pg-draw 260ms var(--pg-ease-inout) 1 forwards; } /* on the mask path; visible path dashed 4 4 */
+.pg-nominate-ring { animation: pg-fade-in 100ms var(--pg-ease-out) 260ms 1 both; }
+.pg-nominate-badge { animation: pg-badge 100ms var(--pg-ease-out) 260ms 1 both; }
+
+/* #9 Votes landing. Trigger: nomination.votes gains ids while VoteView is open. The hand sweeps
+   180 ms a seat; each voter's check pops as it passes; a tally stroke draws (Tally .pg-tally-new). */
+.pg-vote-hand { transform-box: view-box; animation: pg-vote-hand calc(var(--pg-dur-vote-seat) * var(--pg-seats, 12)) linear 1 both; }
+@keyframes pg-vote-hand { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+/* per voter: --pg-seat = seat index counted from the hand's start */
+.pg-vote-check { animation: pg-badge var(--pg-dur-vote-seat) var(--pg-ease-out) calc(var(--pg-dur-vote-seat) * var(--pg-seat, 0)) 1 both; }
+.pg-vote-tally { stroke-dasharray: 100; stroke-dashoffset: 100; animation: pg-draw var(--pg-dur-vote-seat) var(--pg-ease-out) calc(var(--pg-dur-vote-seat) * var(--pg-seat, 0)) 1 forwards; }
+/* existing Tally component: new strokes draw in (--len = path length; delay set inline, 60 ms apart) */
+.pg-tally-new { stroke-dasharray: var(--len, 24); animation: pg-tally-draw var(--pg-dur-vote-seat) var(--pg-ease-out) 1 both; }
+@keyframes pg-tally-draw { from { stroke-dashoffset: var(--len, 24); } to { stroke-dashoffset: 0; } }
+
+/* #10 The vote resolves. Trigger: VoteView `locked` turns true (nomination.complete || nomTimeLeft === 0).
+   The tally row slides into the pool (250 ms, 2 px settle); on the block an accent ring tightens round the
+   nominee (150 ms); without enough votes the nomination line fades (400 ms). */
+.pg-resolve-tally { animation: pg-resolve-tally 250ms var(--pg-ease-out) 1 both; }
+@keyframes pg-resolve-tally { 0% { transform: translateY(90px); } 85% { transform: translateY(-2px); } 100% { transform: none; } }
+.pg-resolve-ring { transform-box: fill-box; transform-origin: center; animation: pg-resolve-ring 150ms var(--pg-ease-out) 250ms 1 both; }
+@keyframes pg-resolve-ring { 0% { opacity: 0; transform: scale(1.5); } 70% { opacity: 1; transform: scale(.96); } 100% { opacity: 1; transform: scale(1); } }
+.pg-resolve-fail { animation: pg-fade-out var(--pg-dur-resolve) var(--pg-ease-inout) 1 forwards; }
+
+/* #11 Execution. Trigger: the day ends with someone on the block (endDay with blockNom).
+   The blood sky (#3A0F1C) fades in (.pg-sky-in on .pg-sky--exec, 1000 ms); the token slides into the pool,
+   turns face down, and returns to its seat dead (900 ms); "Dela is executed" (Cinzel, brass) fades up. */
+/* --pg-to-pool = translate from the seat to the pool centre */
+.pg-execute-move { animation: pg-execute-move var(--pg-dur-execute) var(--pg-ease-inout) 1 both; }
+@keyframes pg-execute-move { 0% { transform: none; } 25% { transform: var(--pg-to-pool); } 54% { transform: var(--pg-to-pool); } 90% { transform: translateY(-1px); } 100% { transform: none; } }
+.pg-execute-away { animation: pg-turn-away 130ms var(--pg-ease-in) 260ms 1 forwards; }
+.pg-execute-in { visibility: hidden; animation: pg-turn-in 130ms var(--pg-ease-out) 390ms 1 forwards; }
+.pg-execute-shroud { animation: pg-shroud 120ms var(--pg-ease-out) 830ms 1 both; }
+.pg-execute-verdict { animation: pg-fade-up 280ms var(--pg-ease-out) var(--pg-dur-execute) 1 both; }
+
+/* #12 Last 10 seconds. Trigger: TopStrip `urgent` (clock.secondsLeft <= 10). Each second the digits
+   knock down 2 px and back (10 knocks, then it stops); the drain bar goes solid evil #FF7062 (120 ms). */
+.pg-last-knock { animation: pg-last-knock var(--pg-dur-knock) var(--pg-ease-out) 10 both; }
+@keyframes pg-last-knock { 0% { transform: none; } 6% { transform: translateY(2px); } 20%, 100% { transform: none; } }
+.pg-last-bar { animation: pg-last-bar var(--pg-dur-fade) linear 1 both; }
+@keyframes pg-last-bar { from { background-color: rgba(243,240,231,.7); } to { background-color: var(--pg-evil); } }
+
+/* #13 Result. Trigger: WinScreen mounts (phase 'ended'). The result sky (good #15234A / evil #3A0F1C)
+   fades in; the verdict ("Good wins", Cinzel, brass) rises into the pool (420 ms, 2 px settle); then every
+   role card turns face up in seat order, showing its engraved medallion on bone (90 + 90 ms, 60 ms apart). */
+.pg-result-title { animation: pg-result-title var(--pg-dur-result) var(--pg-ease-out) 1 both; }
+@keyframes pg-result-title { 0% { opacity: 0; transform: translateY(14px); } 85% { opacity: 1; transform: translateY(-2px); } 100% { opacity: 1; transform: none; } }
+/* per card: --i = seat index; .pg-result-away on the lattice back, .pg-result-in on the bone face */
+.pg-result-away { animation: pg-turn-away 90ms var(--pg-ease-in) calc(var(--pg-dur-result) + var(--i, 0) * var(--pg-dur-result-stagger)) 1 forwards; }
+.pg-result-in { visibility: hidden; animation: pg-turn-in 90ms var(--pg-ease-out) calc(var(--pg-dur-result) + 90ms + var(--i, 0) * var(--pg-dur-result-stagger)) 1 forwards; }
+/* legacy single-element form (WinScreen today renders only the face): the face turns in from edge-on */
+.pg-face-up { animation: pg-face-up 180ms var(--pg-ease-out) calc(var(--pg-dur-result) + var(--i, 0) * var(--pg-dur-result-stagger)) 1 both; }
+@keyframes pg-face-up { from { transform: perspective(400px) rotateY(-90deg); } to { transform: perspective(400px) rotateY(0); } }
+
+/* ==========================================================================
+   WHAT ON EARTH (3), unchanged from A
+   ========================================================================== */
+
+/* #14 Letter used. Trigger: toggleTile adds i to `used`. The tile turns to the starburst back (300 ms). */
+.pg-letter-away { animation: pg-turn-away 150ms var(--pg-ease-in) 1 forwards; }
+.pg-letter-in { visibility: hidden; animation: pg-turn-in 150ms var(--pg-ease-out) 150ms 1 forwards; }
+
+/* #15 Correct guess. Trigger: `flight` increments (a new correct guess). The saucer crosses the
+   Translator Card (1400 ms), "Correct" settles behind it. */
+.pg-saucer { animation: pg-saucer var(--pg-dur-saucer) var(--pg-ease-inout) 1 both; }
+/* --pg-saucer-run = width of the run (default 100vw, as A drew it; set it to the Translator Card's width) */
+@keyframes pg-saucer { 0% { transform: translate(-70px, 30px); } 50% { transform: translate(calc(var(--pg-saucer-run, 100vw) / 2), 0); } 100% { transform: translate(calc(var(--pg-saucer-run, 100vw) + 70px), 30px); } }
+.pg-correct { animation: pg-fade-up 240ms var(--pg-ease-out) 1260ms 1 both; }
+
+/* #16 Orbit track. Trigger: a team's position increments (500 ms a step); the round ends (900 ms to close).
+   The marker moves along offset-path: the orbit; set --pg-orbit-from / --pg-orbit-to (offset-distance %)
+   and --pg-line-from / --pg-line-to (stroke-dashoffset, pathLength="100"). */
+.pg-orbit-step { animation: pg-orbit-step var(--pg-dur-orbit-step) var(--pg-ease-out) 1 both; }
+@keyframes pg-orbit-step { from { offset-distance: var(--pg-orbit-from); } to { offset-distance: var(--pg-orbit-to); } }
+.pg-orbit-line { animation: pg-orbit-line var(--pg-dur-orbit-step) var(--pg-ease-out) 1 both; }
+@keyframes pg-orbit-line { from { stroke-dashoffset: var(--pg-line-from); } to { stroke-dashoffset: var(--pg-line-to); } }
+.pg-orbit-close { animation: pg-draw var(--pg-dur-orbit-close) var(--pg-ease-inout) 1 forwards; }
+.pg-orbit-planet { fill-opacity: 0; animation: pg-planet 300ms var(--pg-ease-light) var(--pg-dur-orbit-close) 1 forwards; }
+@keyframes pg-planet { to { fill-opacity: 1; } }
+
+/* ==========================================================================
+   SPYFALL (3), unchanged from A
+   ========================================================================== */
+
+/* #17 Your card. Trigger: you hold your SecretCard (first reveal). The map unfolds panel by panel
+   (240 + 240 ms), or a redaction bar sweeps the Mole's card (480 ms). */
+.pg-map-left { transform-origin: right center; animation: pg-map-left 240ms var(--pg-ease-out) 1 both; }
+@keyframes pg-map-left { from { transform: perspective(300px) rotateY(-90deg); } to { transform: perspective(300px) rotateY(0); } }
+.pg-map-right { transform-origin: left center; animation: pg-map-right 240ms var(--pg-ease-out) 240ms 1 both; }
+@keyframes pg-map-right { from { transform: perspective(300px) rotateY(90deg); } to { transform: perspective(300px) rotateY(0); } }
+.pg-map-name { animation: pg-fade-in 160ms var(--pg-ease-out) 320ms 1 both; }
+.pg-redact { transform-origin: left center; animation: pg-redact var(--pg-dur-unfold) var(--pg-ease-inout) 1 both; }
+@keyframes pg-redact { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* #18 Location crossed off. Trigger: a location id is added to `crossed`. A Chalk strike draws
+   through the name (200 ms), then the name drops to Smoke (120 ms). */
+.pg-strike { transform-origin: left center; animation: pg-redact var(--pg-dur-strike) var(--pg-ease-inout) 1 both; }
+.pg-strike-name { animation: pg-strike-name 120ms linear var(--pg-dur-strike) 1 both; }
+@keyframes pg-strike-name { from { color: var(--pg-chalk); } to { color: var(--pg-smoke); } }
+
+/* #19 Accusation and guess. Trigger: a vote result names the accused; the Mole's guess arrives.
+   The accused's pin is pulled (300 ms), then the guessed location lights in the pool (300 ms). */
+.pg-pin-pull { animation: pg-pin-pull 300ms var(--pg-ease-in) 1 forwards; }
+@keyframes pg-pin-pull { 0% { transform: none; opacity: 1; } 20% { transform: translateY(-3px); opacity: 1; } 100% { transform: translateY(-46px); opacity: 0; } }
+.pg-guess-pool { animation: pg-guess-pool 300ms var(--pg-ease-out) 300ms 1 both; }
+@keyframes pg-guess-pool { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+
+/* ==========================================================================
+   FAKE ARTIST (3), unchanged from A
+   ========================================================================== */
+
+/* #20 A stroke draws. Trigger: a new entry in faGameState.strokes (not your own). Along the real path,
+   in the player's colour (600 ms, pathLength="1"). */
+.pg-stroke { stroke-dasharray: 1; stroke-dashoffset: 1; animation: pg-draw var(--pg-dur-stroke) var(--pg-ease-inout) 1 forwards; }
+
+/* #21 Your turn to draw. Trigger: isMyTurn turns true in phase 'drawing'. The pool slides under the
+   canvas (set --pg-from-* / --pg-to-*), the tray button lifts in with a 2 px settle (400 ms). */
+.pg-pool-move { animation: pg-pool-move var(--pg-dur-your-turn) var(--pg-ease-inout) 1 both; }
+.pg-tray-lift { animation: pg-tray-lift var(--pg-dur-your-turn) var(--pg-ease-out) 1 both; }
+@keyframes pg-tray-lift { 0% { transform: translateY(64px); } 85% { transform: translateY(-2px); } 100% { transform: none; } }
+
+/* #22 The Fake revealed. Trigger: FakeArtistRevealScreen mounts with the vote on the Fake. A Chalk circle
+   (Ink core underneath so it reads on paper) draws round their stroke (500 ms); their name fades up. */
+.pg-fake-circle { stroke-dasharray: 100; stroke-dashoffset: 100; animation: pg-draw var(--pg-dur-fake) var(--pg-ease-inout) 1 forwards; }
+.pg-fake-name { animation: pg-fade-up 200ms var(--pg-ease-out) var(--pg-dur-fake) 1 both; }
+
+/* ==========================================================================
+   SHARED (2), unchanged from A
+   ========================================================================== */
+
+/* #23 A seat taken. Trigger: a player id joins seatOrder in any lobby (TokenGrid). The token drops,
+   lands 2 px low, settles (280 ms); the dashed open seat fades. */
+.pg-seat-drop { animation: pg-seat-drop var(--pg-dur-seat) var(--pg-ease-in) 1 both; }
+@keyframes pg-seat-drop { 0% { opacity: 0; transform: translateY(-40px); } 10% { opacity: 1; } 80% { transform: translateY(2px); animation-timing-function: cubic-bezier(.2, .8, .2, 1); } 100% { opacity: 1; transform: none; } }
+.pg-seat-empty-out { animation: pg-fade-out 60ms linear 220ms 1 forwards; }
+.pg-seat-name { animation: pg-fade-in 160ms var(--pg-ease-out) 220ms 1 both; }
+
+/* #24 A sheet opening. Trigger: <Sheet> mounts (All roles, Rules, My card, Settings, Your name…).
+   The sheet slides up with a 2 px settle; the scrim / pool behind dims to 60% (260 ms). */
+.pg-sheet, .pg-sheet-open { animation: pg-sheet-up var(--pg-dur-sheet) var(--pg-ease-out) 1 both; }
+@keyframes pg-sheet-up { 0% { transform: translateY(100%); } 85% { transform: translateY(-2px); } 100% { transform: none; } }
+.pg-pool-dim { animation: pg-pool-dim var(--pg-dur-sheet) var(--pg-ease-inout) 1 forwards; }
+@keyframes pg-pool-dim { to { opacity: .6; } }
+.pg-scrim-in { animation: pg-fade-in var(--pg-dur-sheet) var(--pg-ease-inout) 1 both; }
+
+/* ==========================================================================
+   HOME (HV3 "A hand of decks")
+   ========================================================================== */
+
+/* #25 Entrance: deal into the fan, Clocktower rises, the pool switches on. Trigger: HomeScreen first
+   paint per session (view === 'home' and !sessionStorage['pg-home-dealt']). Total 1800 ms.
+   0–120 the stack fades in at the pool centre; 200/320/440/560 the four side decks deal to their seats
+   (420 ms ease-out, rotating about the pivot); 1000–1480 Clocktower rises; 1000–1600 the pool switches on;
+   1480–1800 the hint fades in. The room code is live throughout (focus never stolen).
+   Per deck set: --pg-deck-angle (its fan angle) and --pg-deal-from (see motion-map.md), --pg-deal-delay. */
+.pg-home-deck { animation: pg-fade-in var(--pg-dur-home-stack) linear 1 both, pg-home-deal var(--pg-dur-home-deal) var(--pg-ease-out) var(--pg-deal-delay, 200ms) 1 both; }
+.pg-home-rise { animation: pg-fade-in var(--pg-dur-home-stack) linear 1 both, pg-home-deal var(--pg-dur-home-rise) var(--pg-ease-out) 1000ms 1 both; }
+@keyframes pg-home-deal {
+  from { transform: var(--pg-deal-from); }
+  to { transform: translate(0px, 0px) rotate(var(--pg-deck-angle, 0deg)) scale(1); }
+}
+.pg-home-pool-on { animation: pg-home-pool-on var(--pg-dur-home-pool) var(--pg-ease-inout) 1000ms 1 both; }
+@keyframes pg-home-pool-on { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+.pg-home-hint { animation: pg-fade-in var(--pg-dur-home-hint) linear 1480ms 1 both; }
+
+/* #26 Tap to lift. Trigger: pointerdown (or Enter / Space) on a deck; navigate to its host screen at 350 ms.
+   0–90 press (translateY 2 px, scale .98, linear, deck to z 4); 90–350 lift along the deck's own axis
+   (translateY -24 px, scale 1.02, ease-out), shadow deepens; the pool slides under it 90–470
+   (translateX(--pg-pool-dx) scale(.62,.8)). Clocktower lifts the same way (it is already in front). */
+.pg-deck-lift { z-index: 4; animation: pg-deck-lift calc(var(--pg-dur-press) + var(--pg-dur-deck-lift)) linear 1 both, pg-deck-shadow var(--pg-dur-deck-lift) var(--pg-ease-out) var(--pg-dur-press) 1 both; }
+@keyframes pg-deck-lift {
+  0% { z-index: 4; transform: rotate(var(--pg-deck-angle, 0deg)) translateY(0px) scale(1); animation-timing-function: linear; }
+  25.714% { z-index: 4; transform: rotate(var(--pg-deck-angle, 0deg)) translateY(2px) scale(.98); animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+  100% { z-index: 4; transform: rotate(var(--pg-deck-angle, 0deg)) translateY(-24px) scale(1.02); }
+}
+@keyframes pg-deck-shadow {
+  from { box-shadow: 0 2px 0 var(--pg-bone-edge), 0 6px 10px -4px rgba(10,8,6,.5); }
+  to { box-shadow: 0 2px 0 var(--pg-bone-edge), 0 18px 22px -8px rgba(10,8,6,.7); }
+}
+.pg-home-pool-under { animation: pg-home-pool-under var(--pg-dur-pool-under) var(--pg-ease-out) var(--pg-dur-press) 1 both; }
+@keyframes pg-home-pool-under { from { transform: none; } to { transform: translateX(var(--pg-pool-dx, 0px)) scale(.62, .8); } }
+
+/* ---------- press (primary button; lamp.youEdge) ---------- */
+.pg-press { transition: transform 90ms ease, box-shadow 90ms ease; }
+.pg-press:active { transform: translateY(2px); box-shadow: inset 0 -1px 0 var(--pg-you-edge); }
+
+/* ==========================================================================
+   Reduced motion: every fallback, in one place.
+   Light, labels, sheets and single elements: a 120 ms fade. Everything else: an instant cut to the end state.
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  /* 1. default for every class above: jump to the end state */
+  [class*="pg-"] {
+    animation-duration: 1ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
+
+  /* 2. these become a 120 ms opacity fade to their end state instead */
+  .pg-sky-in, .pg-stars-in,                                  /* #2 #6 #7 #11 #13 sky and stars: 120 ms cross-fade */
+  .pg-deal, .pg-reveal-deal,                                 /* #1 card placed, fades in */
+  .pg-quiet-line, .pg-choice-label, .pg-tray-lock,           /* #3 #4 #5 */
+  .pg-dawn-moment, .pg-nominate-ring, .pg-execute-verdict,   /* #6 #8 #11 */
+  .pg-result-title,                                          /* #13 */
+  .pg-correct, .pg-guess-pool, .pg-map-name, .pg-fake-name,  /* #15 #19 #17 #22 */
+  .pg-seat-drop, .pg-seat-name, .pg-sheet, .pg-sheet-open, .pg-scrim-in,  /* #23 #24 */
+  .pg-home-hint {                                            /* #25 */
+    animation-name: pg-fade-in !important;
+    animation-duration: var(--pg-dur-fade) !important;
+    animation-timing-function: linear !important;
+    transform: none !important;
+  }
+  .pg-stars-out { animation-name: pg-fade-out !important; animation-duration: var(--pg-dur-fade) !important; }
+
+  /* 3. cut, no transform at all */
+  .pg-card-inner, .pg-card[data-held="true"] .pg-card-inner { transition: none !important; translate: none !important; scale: none !important; } /* #1: instant swap to the face */
+  .pg-foil, .pg-reveal-foil { display: none !important; }                                    /* #1 */
+  .pg-pool-to-seat, .pg-dawn-pool, .pg-pool-move { animation-duration: 1ms !important; }    /* #2 #6 #21 pool cuts to place */
+  .pg-last-knock { animation: none !important; }                                             /* #12 no knock; bar turns solid */
+  .pg-vote-hand { animation: none !important; opacity: 0; }                                  /* #9 no sweep; checks appear */
+  .pg-saucer { animation: none !important; display: none !important; }                       /* #15 no saucer */
+  .pg-screen { transition: none !important; }                                                /* #2 plain lamp */
+  .pg-press:active { transform: none; }
+
+  /* #25 Home paints in its final state, pool on from the start; #26 no lift: focus ring 120 ms, then navigate */
+  .pg-home-deck, .pg-home-rise, .pg-home-pool-on { animation: none !important; }
+  .pg-deck-lift, .pg-home-pool-under { animation: none !important; }
 }

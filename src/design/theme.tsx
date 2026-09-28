@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { HOUSE_LAMP, CLOCKTOWER, skyFor } from './tokens'
 import type { Lamp, SkyPhase } from './tokens'
 import type { GameFlavor, CardBackId, EmblemId } from './games'
+import { hexA } from './utils'
 
 interface GameTheme {
   lamp: Lamp
@@ -54,6 +55,8 @@ export function GameThemeProvider({
     '--pg-you-edge': lamp.youEdge,
     '--pg-on-you': lamp.onYou,
     '--pg-foil': lamp.foil,
+    // The foil band crossing a lifted card: the lamp's foil at 55% (Clocktower: brass, from motion.css)
+    '--pg-foil-band': hexA(lamp.foil, 0.55),
   } as Record<string, string>
   // Clocktower's sky (HANDOFF_A §10): the table variables follow the sky's base colour, and the
   // raised / HUD / pool / wood surfaces switch to CV3's. Only once App passes a skyPhase (step 5).
@@ -68,6 +71,7 @@ export function GameThemeProvider({
     vars['--pg-wood'] = CLOCKTOWER.wood
     vars['--pg-wood-night'] = CLOCKTOWER.woodNight
     vars['--pg-you-edge'] = lamp.youEdge
+    vars['--pg-foil-band'] = 'rgba(194, 163, 94, .55)'
   }
   return (
     <GameThemeContext.Provider value={value}>

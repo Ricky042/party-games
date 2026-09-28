@@ -38,7 +38,7 @@ export function TopStrip({
           {phase}
         </span>
         {clock && (
-          <span style={{ ...T.clock, fontSize: 21, lineHeight: '25px', color: urgent ? C.evil : C.chalk, fontWeight: urgent ? 900 : 700 }}>
+          <span className={urgent ? 'pg-last-knock' : undefined} style={{ ...T.clock, fontSize: 21, lineHeight: '25px', display: 'inline-block', color: urgent ? C.evil : C.chalk, fontWeight: urgent ? 900 : 700 }}>
             {formatClock(clock.secondsLeft)}
           </span>
         )}
@@ -56,7 +56,7 @@ export function DrainBar({ fraction, urgent }: { fraction: number; urgent?: bool
   const pct = Math.max(0, Math.min(1, fraction)) * 100
   return (
     <div style={{ height: 4, background: chalkA(0.10), flex: 'none' }}>
-      <div style={{ height: '100%', width: `${pct}%`, background: urgent ? C.evil : chalkA(0.70) }} />
+      <div className={urgent ? 'pg-last-bar' : undefined} style={{ height: '100%', width: `${pct}%`, background: urgent ? C.evil : chalkA(0.70) }} />
     </div>
   )
 }

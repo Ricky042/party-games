@@ -28,7 +28,7 @@ export function Sheet({
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 60 }}>
-      <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(10,8,6,.55)' }} />
+      <div onClick={onClose} className="pg-scrim-in" style={{ position: 'absolute', inset: 0, background: 'rgba(10,8,6,.55)' }} />
       <div
         role="dialog"
         aria-modal="true"

@@ -116,6 +116,9 @@ export function TokenGrid({
   const drag = useRef<{ from: number; x: number; y: number; moved: boolean; pointerId: number } | null>(null)
   const [dragFrom, setDragFrom] = useState<number | null>(null)
   const [dropAt, setDropAt] = useState<number | null>(null)
+  // #23: a seat taken. Only players who arrive after the grid first appears drop in.
+  const firstIds = useRef<Set<string> | null>(null)
+  if (firstIds.current === null) firstIds.current = new Set(seats.map(s => s.id))
 
   function nearest(x: number, y: number): number {
     let best = 0, bestD = Infinity
@@ -182,7 +185,9 @@ export function TokenGrid({
                 userSelect: 'none',
               }}
             >
-              <Token name={s.name} initials={initials[i]} you={s.you} team={s.team} ariaLabel={s.away ? `${s.name}, away` : undefined} />
+              <div className={firstIds.current?.has(s.id) ? undefined : 'pg-seat-drop'}>
+                <Token name={s.name} initials={initials[i]} you={s.you} team={s.team} ariaLabel={s.away ? `${s.name}, away` : undefined} />
+              </div>
             </div>
           )
         })}
