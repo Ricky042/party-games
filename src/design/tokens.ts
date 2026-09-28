@@ -73,10 +73,54 @@ export const HOUSE_LAMP: Lamp = {
   ...YOU_HIGHLIGHTER,
   display: 'bodoni',
 }
-/** NEW: the Home fan's pool (HV3). The one gradient outside Clocktower: it has no text on it. */
+/** REPLACED by HV4 (TABLETOP / HOME_LIGHT below). Was the HV3 fan's pool; nothing imports it once DeckFan.tsx
+ *  is deleted. Kept one release for safety; delete with the next tokens clean-up. @deprecated */
 export const HOME_POOL = 'radial-gradient(closest-side, #4A433B, #3D3833 70%, rgba(61,56,51,0))'
 export const POOL_RIM       = `0 0 0 1px ${chalkA(0.09)}` // NEW
 export const NIGHT_POOL_RIM = `0 0 0 1px ${chalkA(0.07)}` // NEW
+
+// ── NEW (HV4): Home, "the tabletop scene" (spec/hv4-geometry.md, hv4-contrast.md) ──────────────
+// Fixed colours of the scene's parts. Ratios are the text colours drawn on that surface.
+export const TABLETOP = {
+  wall:        '#1F1A16', // Home background (and Join / More games). Chalk 15.14 · Smoke 7.48
+  ticket:      '#302822', // place card paper. Chalk 12.69 · Smoke 6.27 · evil 5.33 (non-text border)
+  ticketFold:  '#463B30', // the card's folded-back top strip (non-text)
+  codeBox:     C.houseRaised, // the six code boxes on the ticket. Chalk 10.31
+  tableTop:    C.house,   // the walnut top (no text on it)
+  grain:       'rgba(10,8,6,.18)',
+  woodEdge:    '#6B5140', // table front edge band, 10 px
+  woodEdgeHi:  'rgba(255,220,170,.35)', // 1.2 px highlight on the edge's top line
+  woodUnder:   '#3A2D22', // table underside band, 6 px
+  floor:       '#191511', // below the table: the link row. Chalk 15.93 · Smoke 7.87
+  shadow:      'rgba(8,6,4,.55)', // contact shadows (blur 6)
+  cord:        '#4A3F33',
+  collar:      '#5A4A38',
+  brassDark:   '#4E4032', // lamp shade body
+  brassMid:    '#7A6246', // lamp shade rim
+  brassLight:  '#8C7152', // lamp shade highlight
+  chain:       '#8A7556',
+  chainBead:   '#A08860',
+  bulbOn:      '#FFE2A8',
+  bulbWarm:    '#E8B870', // entrance mid-point only
+  bulbOff:     '#6B5A44',
+  glow:        'rgba(255,214,150,.28)', // soft glow under the shade (blur 6), Home only
+  seeAllFront: C.houseRaised, // the "See all n" box front. Chalk 10.31
+  flatPool:    HOUSE_LAMP.pool, // the FLAT pool on More games (no gradients off Home)
+  veil:        'rgba(12,9,7,.74)', // entrance only: over each box until it lights
+} as const
+
+/** The lamp's light, rgb(255,204,130). HV4 bends A's no-gradient rule for exactly three things, on Home
+ *  only, none of which carries text: the cone, the lit lid (Clocktower's) and the pool. */
+export const HOME_LIGHT_RGB = [255, 204, 130] as const
+export const homeLight = (a: number) => `rgba(${HOME_LIGHT_RGB.join(',')},${a})`
+export const HOME_LIGHT = {
+  /** cone stops [position 0–1, alpha], top (shade rim) to bottom (stack foot) */
+  coneStops: [[0, 0.42], [0.18, 0.2], [0.45, 0.07], [0.75, 0.025], [1, 0]] as ReadonlyArray<readonly [number, number]>,
+  lid: `radial-gradient(60% 140% at 50% 0%, ${homeLight(0.42)}, ${homeLight(0.12)} 70%, ${homeLight(0.04)})`,
+  pool: `radial-gradient(closest-side, ${homeLight(0.26)}, ${homeLight(0.1)} 55%, ${homeLight(0)})`,
+  /** flat light mixed into a lit box front, capped (text sits on the flat mix) */
+  frontMax: 0.1,
+} as const
 
 // ── Clocktower (CV3: A's system, B's Clocktower) ────────────────────────────
 // Used ONLY when flavor.id === 'botc' (Trouble Brewing, Bad Moon Rising). Prey stays on its plain A lamp.

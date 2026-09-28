@@ -1,6 +1,6 @@
 /* ==========================================================================
    Party Games · src/design/motion.css (final)
-   Direction A motion, Clocktower in CV3 colours, Home entrance from HV3.
+   Direction A motion, Clocktower in CV3 colours. Home (HV4) is in motion-hv4.css.
 
    Rules
    - Every animation answers one event and plays once: iteration-count 1 and a fill mode.
@@ -15,7 +15,7 @@
    - Reduced motion: one block at the end. Each animation becomes an instant cut or a 120 ms fade.
 
    Numbering: #1–#13 Clocktower, #14–#16 What On Earth, #17–#19 Spyfall, #20–#22 Fake Artist,
-   #23–#24 shared, #25–#26 Home (HV3). Hold-to-reveal (SecretCard) pieces sit with #1.
+   #23–#24 shared, #25–#26 Home (HV4, in motion-hv4.css). Hold-to-reveal (SecretCard) pieces sit with #1.
    ========================================================================== */
 
 :root {
@@ -59,14 +59,7 @@
   --pg-dur-fake: 500ms;
   --pg-dur-seat: 280ms;
   --pg-dur-sheet: 260ms;
-  --pg-dur-home-stack: 120ms;
-  --pg-dur-home-deal: 420ms;
-  --pg-dur-home-rise: 480ms;
-  --pg-dur-home-pool: 600ms;
-  --pg-dur-home-hint: 320ms;
   --pg-dur-press: 90ms;
-  --pg-dur-deck-lift: 260ms;
-  --pg-dur-pool-under: 380ms;
 
   /* Clocktower (CV3) colours read by keyframes. GameThemeProvider may override
      --pg-pool, --pg-pool-night, --pg-wood, --pg-wood-night, --pg-you-edge per lamp
@@ -411,41 +404,8 @@
 .pg-scrim-in { animation: pg-fade-in var(--pg-dur-sheet) var(--pg-ease-inout) 1 both; }
 
 /* ==========================================================================
-   HOME (HV3 "A hand of decks")
+   HOME (HV4 "The tabletop scene"): #25 entrance and #26 tap-to-lift live in motion-hv4.css
    ========================================================================== */
-
-/* #25 Entrance: deal into the fan, Clocktower rises, the pool switches on. Trigger: HomeScreen first
-   paint per session (view === 'home' and !sessionStorage['pg-home-dealt']). Total 1800 ms.
-   0–120 the stack fades in at the pool centre; 200/320/440/560 the four side decks deal to their seats
-   (420 ms ease-out, rotating about the pivot); 1000–1480 Clocktower rises; 1000–1600 the pool switches on;
-   1480–1800 the hint fades in. The room code is live throughout (focus never stolen).
-   Per deck set: --pg-deck-angle (its fan angle) and --pg-deal-from (see motion-map.md), --pg-deal-delay. */
-.pg-home-deck { animation: pg-fade-in var(--pg-dur-home-stack) linear 1 both, pg-home-deal var(--pg-dur-home-deal) var(--pg-ease-out) var(--pg-deal-delay, 200ms) 1 both; }
-.pg-home-rise { animation: pg-fade-in var(--pg-dur-home-stack) linear 1 both, pg-home-deal var(--pg-dur-home-rise) var(--pg-ease-out) 1000ms 1 both; }
-@keyframes pg-home-deal {
-  from { transform: var(--pg-deal-from); }
-  to { transform: translate(0px, 0px) rotate(var(--pg-deck-angle, 0deg)) scale(1); }
-}
-.pg-home-pool-on { animation: pg-home-pool-on var(--pg-dur-home-pool) var(--pg-ease-inout) 1000ms 1 both; }
-@keyframes pg-home-pool-on { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
-.pg-home-hint { animation: pg-fade-in var(--pg-dur-home-hint) linear 1480ms 1 both; }
-
-/* #26 Tap to lift. Trigger: pointerdown (or Enter / Space) on a deck; navigate to its host screen at 350 ms.
-   0–90 press (translateY 2 px, scale .98, linear, deck to z 4); 90–350 lift along the deck's own axis
-   (translateY -24 px, scale 1.02, ease-out), shadow deepens; the pool slides under it 90–470
-   (translateX(--pg-pool-dx) scale(.62,.8)). Clocktower lifts the same way (it is already in front). */
-.pg-deck-lift { z-index: 4; animation: pg-deck-lift calc(var(--pg-dur-press) + var(--pg-dur-deck-lift)) linear 1 both, pg-deck-shadow var(--pg-dur-deck-lift) var(--pg-ease-out) var(--pg-dur-press) 1 both; }
-@keyframes pg-deck-lift {
-  0% { z-index: 4; transform: rotate(var(--pg-deck-angle, 0deg)) translateY(0px) scale(1); animation-timing-function: linear; }
-  25.714% { z-index: 4; transform: rotate(var(--pg-deck-angle, 0deg)) translateY(2px) scale(.98); animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
-  100% { z-index: 4; transform: rotate(var(--pg-deck-angle, 0deg)) translateY(-24px) scale(1.02); }
-}
-@keyframes pg-deck-shadow {
-  from { box-shadow: 0 2px 0 var(--pg-bone-edge), 0 6px 10px -4px rgba(10,8,6,.5); }
-  to { box-shadow: 0 2px 0 var(--pg-bone-edge), 0 18px 22px -8px rgba(10,8,6,.7); }
-}
-.pg-home-pool-under { animation: pg-home-pool-under var(--pg-dur-pool-under) var(--pg-ease-out) var(--pg-dur-press) 1 both; }
-@keyframes pg-home-pool-under { from { transform: none; } to { transform: translateX(var(--pg-pool-dx, 0px)) scale(.62, .8); } }
 
 /* ---------- press (primary button; lamp.youEdge) ---------- */
 .pg-press { transition: transform 90ms ease, box-shadow 90ms ease; }
@@ -470,8 +430,7 @@
   .pg-dawn-moment, .pg-nominate-ring, .pg-execute-verdict,   /* #6 #8 #11 */
   .pg-result-title,                                          /* #13 */
   .pg-correct, .pg-guess-pool, .pg-map-name, .pg-fake-name,  /* #15 #19 #17 #22 */
-  .pg-seat-drop, .pg-seat-name, .pg-sheet, .pg-sheet-open, .pg-scrim-in,  /* #23 #24 */
-  .pg-home-hint {                                            /* #25 */
+  .pg-seat-drop, .pg-seat-name, .pg-sheet, .pg-sheet-open, .pg-scrim-in {  /* #23 #24 */
     animation-name: pg-fade-in !important;
     animation-duration: var(--pg-dur-fade) !important;
     animation-timing-function: linear !important;
@@ -488,8 +447,4 @@
   .pg-saucer { animation: none !important; display: none !important; }                       /* #15 no saucer */
   .pg-screen { transition: none !important; }                                                /* #2 plain lamp */
   .pg-press:active { transform: none; }
-
-  /* #25 Home paints in its final state, pool on from the start; #26 no lift: focus ring 120 ms, then navigate */
-  .pg-home-deck, .pg-home-rise, .pg-home-pool-on { animation: none !important; }
-  .pg-deck-lift, .pg-home-pool-under { animation: none !important; }
 }

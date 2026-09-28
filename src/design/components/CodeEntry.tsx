@@ -10,7 +10,7 @@ import { sanitizeCode } from '../utils'
  * anything outside the room-code alphabet (so 0 O 1 I never get in).
  */
 export function CodeEntry({
-  value, onChange, onComplete, error, compact, autoFocus, label = 'Room code',
+  value, onChange, onComplete, error, compact, autoFocus, label = 'Room code', boxWidth, boxHeight,
 }: {
   value: string
   onChange: (code: string) => void
@@ -19,11 +19,16 @@ export function CodeEntry({
   compact?: boolean
   autoFocus?: boolean
   label?: string
+  /** Home: boxes this wide, 30 px characters (and 62 tall unless boxHeight says otherwise) */
+  boxWidth?: number
+  /** Home (HV4 place card): 58 */
+  boxHeight?: number
 }) {
   const { lamp } = useGameTheme()
   const inputRef = useRef<HTMLInputElement>(null)
   const [focused, setFocused] = useState(false)
-  const w = compact ? 36 : 44, h = compact ? 46 : 56
+  const w = boxWidth ?? (compact ? 36 : 44), h = boxHeight ?? (boxWidth ? 62 : compact ? 46 : 56)
+  const charSize = boxWidth ? 30 : compact ? 22 : 28
   const active = Math.min(value.length, 5)
 
   function handle(raw: string) {
@@ -44,7 +49,7 @@ export function CodeEntry({
             display: 'flex', alignItems: 'center', justifyContent: 'center', marginLeft: i === 3 ? 14 : 0, flex: 'none',
           }}>
             {ch ? (
-              <span style={{ ...T.code, fontSize: compact ? 22 : 28, lineHeight: compact ? '26px' : '32px', letterSpacing: 0, color: C.chalk }}>{ch}</span>
+              <span style={{ ...T.code, fontSize: charSize, lineHeight: `${charSize + 4}px`, letterSpacing: 0, color: C.chalk }}>{ch}</span>
             ) : isActive ? (
               <span style={{ width: 2, height: compact ? 22 : 28, background: C.chalk }} />
             ) : (

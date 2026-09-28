@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { storeName, sanitizeName, getStoredName } from '../utils/roomCode'
@@ -6,16 +6,16 @@ import { roomExists } from '../utils/roomLookup'
 import { IssuesPanel } from '../components/IssuesPanel'
 import { PokerScreen } from './PokerScreen'
 import type { BotcScript } from '../types/game'
-import { C, T, chalkA, inkA, HOUSE_LAMP } from '../design/tokens'
+import { C, T, chalkA, typeFor, TABLETOP } from '../design/tokens'
 import { GAMES, getGame } from '../design/games'
 import type { GameFlavor } from '../design/games'
-import { GameThemeProvider } from '../design/theme'
+import { GameThemeProvider, useGameTheme } from '../design/theme'
 import { Icon } from '../design/icons'
-import type { IconName } from '../design/icons'
-import { hexA } from '../design/utils'
 import { NAME_RULE, CODE_INCOMPLETE, joinErrorCopy, fitsPlayers } from '../design/copy'
+import { ENTRANCE, TICKET_PART, codeBoxWidth, isCompact } from '../design/tabletop'
 import {
-  Screen, IconButton, PrimaryButton, SecondaryButton, ActionTray, Field, CodeEntry, CardBack, Stepper, ErrorState,
+  Screen, IconButton, PrimaryButton, SecondaryButton, ActionTray, Field, CodeEntry, Stepper, ErrorState,
+  TabletopScene, MoreGamesScene, GameBox, PlaceCard, HangingLamp,
 } from '../design/components'
 
 type GameHook = ReturnType<typeof useGame>
@@ -47,76 +47,6 @@ function isNameError(raw: string) {
 
 // ── Pieces ───────────────────────────────────────────────────────────────────
 
-/** A game box on the shelf: hue table, emblem end, Bodoni name, player range. */
-function Spine({ flavor, thin, onClick }: { flavor: GameFlavor; thin?: boolean; onClick: () => void }) {
-  const { lamp } = flavor
-  const h = thin ? 48 : 60
-  return (
-    <button
-      type="button"
-      className="pg-focus pg-sink"
-      onClick={onClick}
-      aria-label={`${flavor.name}, ${flavor.players} players`}
-      style={{
-        height: h, flex: 'none', display: 'flex', alignItems: 'stretch', width: '100%', padding: 0, textAlign: 'left',
-        background: lamp.table, borderRadius: 4, overflow: 'hidden', touchAction: 'manipulation',
-        boxShadow: `inset 0 1px 0 ${chalkA(0.08)}, 0 2px 0 ${inkA(0.45)}`,
-      }}
-    >
-      <span style={{
-        width: h, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: lamp.deep, borderRight: `1.5px solid ${hexA(lamp.accent, 0.45)}`, color: lamp.accent,
-      }}>
-        <Icon name={flavor.emblem} size={thin ? 20 : 26} />
-      </span>
-      <span style={{ flex: 1, display: 'flex', alignItems: 'center', padding: '0 12px 0 14px', minWidth: 0 }}>
-        <span style={{
-          // Bodoni's descenders (p, y, g) need a roomier line box, or the 2-line clamp clips them.
-          ...T.heading, fontSize: thin ? 18 : 21, lineHeight: thin ? '22px' : '26px', color: C.chalk, paddingBottom: 1,
-          overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
-        }}>
-          {flavor.name}
-        </span>
-      </span>
-      <span style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 4, paddingRight: 14, color: C.smoke }}>
-        <Icon name="person" size={16} />
-        <span style={{ ...T.tally, fontSize: 13, lineHeight: '18px', fontWeight: 600, color: C.smoke }}>{flavor.players}</span>
-      </span>
-    </button>
-  )
-}
-
-/** Thin spine in House colours for hub destinations that aren't games (More games, Development tools). */
-function NavSpine({ icon, label, detail, onClick }: { icon: IconName; label: string; detail?: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      className="pg-focus pg-sink"
-      onClick={onClick}
-      style={{
-        height: 48, flex: 'none', display: 'flex', alignItems: 'stretch', width: '100%', padding: 0, textAlign: 'left',
-        background: HOUSE_LAMP.raised, borderRadius: 4, overflow: 'hidden', touchAction: 'manipulation',
-        boxShadow: `inset 0 1px 0 ${chalkA(0.08)}, 0 2px 0 ${inkA(0.45)}`,
-      }}
-    >
-      <span style={{
-        width: 48, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: HOUSE_LAMP.deep, borderRight: `1.5px solid ${chalkA(0.25)}`, color: C.chalk,
-      }}>
-        <Icon name={icon} size={20} />
-      </span>
-      <span style={{ flex: 1, display: 'flex', alignItems: 'center', padding: '0 12px 0 14px', minWidth: 0 }}>
-        <span style={{ ...T.lead, color: C.chalk }}>{label}</span>
-      </span>
-      <span style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 6, paddingRight: 12, color: C.smoke }}>
-        {detail && <span style={{ ...T.small, color: C.smoke }}>{detail}</span>}
-        <Icon name="chevron" size={20} />
-      </span>
-    </button>
-  )
-}
-
-/** 52 px header row: back chevron, optional Bodoni 24 title. */
 function BackHeader({ onBack, title }: { onBack: () => void; title?: string }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', height: 52, padding: '0 8px 0 4px', flex: 'none' }}>
@@ -126,10 +56,11 @@ function BackHeader({ onBack, title }: { onBack: () => void; title?: string }) {
   )
 }
 
-/** Hub screen frame: header, scrolling body, optional action tray. */
-function HubFrame({ header, children, tray }: { header: ReactNode; children: ReactNode; tray?: ReactNode }) {
+/** Hub screen frame: header, scrolling body, optional action tray.
+ *  `background`: HV4 hub views (Join) sit on the wall; Clocktower's Create is transparent over the lobby sky. */
+function HubFrame({ header, children, tray, background }: { header: ReactNode; children: ReactNode; tray?: ReactNode; background?: string }) {
   return (
-    <Screen fixedHeight>
+    <Screen fixedHeight style={background ? { background, position: 'relative', zIndex: 1 } : undefined}>
       {header}
       <div style={{
         flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column',
@@ -152,7 +83,11 @@ function CodeError({ message }: { message: string }) {
   )
 }
 
-function Chip({ label, on, onClick, height = 40, radius = 10 }: { label: string; on: boolean; onClick: () => void; height?: number; radius?: number }) {
+function Chip({ label, on, onClick, height = 40, radius = 10, minWidth = 44, padX = 12, offBg = 'transparent' }: {
+  label: string; on: boolean; onClick: () => void; height?: number; radius?: number; minWidth?: number; padX?: number
+  /** More games (HV4): the wall, so the lamp's cord passes behind the pills */
+  offBg?: string
+}) {
   return (
     <button
       type="button"
@@ -160,13 +95,13 @@ function Chip({ label, on, onClick, height = 40, radius = 10 }: { label: string;
       aria-pressed={on}
       onClick={onClick}
       style={{
-        height: 44, padding: 0, background: 'transparent', flex: 'none', display: 'flex', alignItems: 'center', touchAction: 'manipulation',
+        height: 44, minWidth: 44, justifyContent: 'center', padding: 0, background: 'transparent', flex: 'none', display: 'flex', alignItems: 'center', touchAction: 'manipulation',
       }}
     >
       <span style={{
-        height, minWidth: 44, padding: '0 12px', borderRadius: radius, boxSizing: 'border-box',
+        height, minWidth, padding: `0 ${padX}px`, borderRadius: radius, boxSizing: 'border-box',
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-        background: on ? C.chalk : 'transparent', border: `1px solid ${chalkA(0.3)}`,
+        background: on ? C.chalk : offBg, border: `1px solid ${chalkA(0.3)}`,
         ...T.label, color: on ? C.ink : C.chalk,
       }}>
         {label}
@@ -181,15 +116,21 @@ function CreateView({ flavor, name, setName, nameErr, busy, onBack, onCreate }: 
   flavor: GameFlavor; name: string; setName: (v: string) => void; nameErr: string | null
   busy: boolean; onBack: () => void; onCreate: () => void
 }) {
+  // HV4: the chosen game's box (hero tier) instead of the 92 × 129 printed card. The view wears the picked
+  // game's lamp; Clocktower wears CV3 (lobby sky, Cinzel name, box front = lamp.table so it reads on the sky).
+  const { lamp } = useGameTheme()
+  const title = typeFor(lamp).title
+  const ct = flavor.id === 'botc'
   return (
     <HubFrame
       header={<BackHeader onBack={onBack} />}
       tray={<PrimaryButton label={busy ? 'Creating room…' : 'Create room'} onClick={onCreate} disabled={busy} />}
+      background={ct ? 'transparent' : undefined}
     >
-      <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
-        <CardBack width={92} height={129} radius={6} style={{ flex: 'none', boxShadow: `0 2px 0 ${inkA(0.35)}` }} />
+      <div style={{ display: 'flex', gap: 16, alignItems: 'center', marginTop: 4 }}>
+        <GameBox game={flavor} front={ct ? flavor.lamp.table : flavor.lamp.raised} />
         <div style={{ minWidth: 0 }}>
-          <h1 style={{ ...T.title, fontSize: 30, lineHeight: '34px', color: C.chalk, margin: 0 }}>{flavor.name}</h1>
+          <h1 style={{ ...title, fontSize: 30, lineHeight: '34px', color: C.chalk, margin: 0 }}>{flavor.name}</h1>
           <div style={{ ...T.small, color: C.chalk, marginTop: 8, display: 'flex', alignItems: 'center', gap: 5 }}>
             <Icon name="person" size={16} color={C.smoke} />{flavor.players} players
           </div>
@@ -317,7 +258,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
   // ── Create room (takes the chosen game's lamp) ────────────────────────────────
   if (view === 'create') {
     return (
-      <GameThemeProvider flavor={picked}>
+      <GameThemeProvider flavor={picked} skyPhase={picked.id === 'botc' ? 'lobby' : undefined}>
         <CreateView
           flavor={picked} name={name}
           setName={v => { setName(v); if (nameErr) setNameErr(null) }}
@@ -333,19 +274,22 @@ export function HomeScreen({ game }: { game: GameHook }) {
     const codeMessage = codeErr ?? serverCodeErr
     return (
       <HubFrame
-        header={<BackHeader onBack={() => go('home')} />}
+        header={<div style={{ position: 'relative' }}><HangingLamp y={30} style={{ right: 14 }} /><BackHeader onBack={() => go('home')} /></div>}
         tray={<PrimaryButton label={busy ? 'Joining…' : 'Join room'} onClick={handleJoin} disabled={busy} />}
+        background={TABLETOP.wall}
       >
-        <h1 style={{ ...T.title, color: C.chalk, margin: 0 }}>Join room</h1>
-        <div style={{ marginTop: 22 }}>
-          <div style={{ ...T.label, color: C.chalk, marginBottom: 8 }}>Room code</div>
-          <CodeEntry
-            value={joinCode}
-            onChange={v => { setJoinCode(v); if (codeErr || serverCodeErr) clearErrors() }}
-            error={!!codeMessage}
-          />
-          {codeMessage && <CodeError message={codeMessage} />}
-        </div>
+        <h1 style={{ ...T.title, color: C.chalk, margin: '5px 0 0', position: 'relative' }}>Join room</h1>
+        <PlaceCard style={{ marginTop: 16, marginLeft: -4, marginRight: -4, width: 'auto' }}>
+          <div style={{ padding: `12px ${TICKET_PART.padX}px` }}>
+            <div style={{ ...T.label, color: C.chalk, marginBottom: 8 }}>Room code</div>
+            <CodeEntry
+              value={joinCode}
+              onChange={v => { setJoinCode(v); if (codeErr || serverCodeErr) clearErrors() }}
+              error={!!codeMessage}
+            />
+            {codeMessage && <CodeError message={codeMessage} />}
+          </div>
+        </PlaceCard>
         <div style={{ marginTop: 24 }}>
           <Field
             label="Your name" value={name} placeholder="Your name" maxLength={20} autoFocus={!name}
@@ -393,96 +337,140 @@ export function HomeScreen({ game }: { game: GameHook }) {
     )
   }
 
-  // ── Home ─────────────────────────────────────────────────────────────────────
+  // ── Home (HV4: the tabletop scene) ───────────────────────────────────────
   return (
-    <HubFrame
-      header={
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: 52, padding: '4px 6px 0 16px', flex: 'none' }}>
-          <Icon name="logo" size={28} color={C.chalk} />
-          <h1 style={{ ...T.title, fontSize: 30, lineHeight: '34px', color: C.chalk, flex: 1, margin: 0 }}>Party Games</h1>
-        </div>
-      }
-    >
-      {rawErr && (
-        <div style={{ marginTop: 12 }}>
-          <ErrorState title="Something went wrong" next={rawErr} actionLabel="Dismiss" onAction={() => game.setError(null)} />
-        </div>
-      )}
-
-      <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
-        <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Got a room code?</h2>
-        <p style={{ ...T.small, color: C.smoke, margin: '2px 0 12px' }}>Your host can read it out.</p>
-        <CodeEntry
-          value={homeCode}
-          onChange={v => { setHomeCode(v); setHomeCodeErr(null); setCheckingCode(false); latestHomeCode.current = v }}
-          onComplete={checkHomeCode}
-          error={!!homeCodeErr}
-        />
-        {checkingCode && <p role="status" style={{ ...T.small, color: C.smoke, margin: '10px 0 0' }}>Checking the code…</p>}
-        {homeCodeErr && <div style={{ width: '100%', textAlign: 'left' }}><CodeError message={homeCodeErr} /></div>}
-      </div>
-
-      <h2 style={{ ...T.lead, color: C.chalk, margin: '20px 0 10px' }}>Host a game</h2>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {MAIN_GAMES.map(g => <Spine key={g.id} flavor={g} onClick={() => pick(g)} />)}
-      </div>
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 14 }}>
-        <NavSpine icon="roles" label="More games" detail={`${MORE_GAMES.length} games`} onClick={() => go('moreGames')} />
-        <NavSpine icon="bug" label="Development tools" onClick={() => go('devtools')} />
-      </div>
-    </HubFrame>
+    <HomeView
+      rawErr={rawErr} onDismissErr={() => game.setError(null)}
+      homeCode={homeCode} homeCodeErr={homeCodeErr} checkingCode={checkingCode}
+      onCode={v => { setHomeCode(v); setHomeCodeErr(null); setCheckingCode(false); latestHomeCode.current = v }}
+      onCodeComplete={checkHomeCode}
+      onPick={pick} onMore={() => go('moreGames')} onDevtools={() => go('devtools')}
+    />
   )
 }
 
-// ── More games ───────────────────────────────────────────────────────────────
+/** Safe-area insets in px: env(safe-area-inset-*) read through a hidden probe (the layout is absolute). */
+function readInsets(): { top: number; bottom: number } {
+  try {
+    const el = document.createElement('div')
+    el.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)'
+    document.body.appendChild(el)
+    const cs = getComputedStyle(el)
+    const r = { top: parseFloat(cs.paddingTop) || 0, bottom: parseFloat(cs.paddingBottom) || 0 }
+    el.remove()
+    return r
+  } catch { return { top: 0, bottom: 0 } }
+}
+
+/** Viewport size and safe areas, kept current on resize (Home lays out to the screen, not to its content). */
+function useViewport() {
+  const read = () => {
+    const s = readInsets()
+    return { w: Math.min(window.innerWidth, 480), h: window.innerHeight, safeTop: s.top, safeBottom: s.bottom }
+  }
+  const [vp, setVp] = useState(read)
+  useEffect(() => {
+    const on = () => setVp(read())
+    window.addEventListener('resize', on)
+    return () => window.removeEventListener('resize', on)
+  }, [])
+  return vp
+}
+
+// Once per session: 'pg-home-lit' (tabletop.ts ENTRANCE.storageKey). Renamed from HV3's 'pg-home-dealt' because it is
+// a different animation: the stale key is removed and never read. A storage failure = already lit (no entrance).
+const LIT_KEY = ENTRANCE.storageKey
+function readLit(): boolean {
+  try {
+    sessionStorage.removeItem('pg-home-dealt')
+    return sessionStorage.getItem(LIT_KEY) === '1'
+  } catch { return true }
+}
+function markLit() {
+  try { sessionStorage.setItem(LIT_KEY, '1') } catch { /* private mode */ }
+}
+
+/** Home's code error: the error line replaces the helper inside the place card (two lines of 13/18, the 18 px the
+ *  card grows by). The box reaches 6 px into the card's side padding so "Game not found" copy stays on two lines at 360. */
+function HomeCodeError({ message }: { message: string }) {
+  return (
+    <div role="alert" style={{ display: 'flex', gap: 6, alignItems: 'center', minHeight: 36, margin: '0 -6px', padding: '0 6px', borderRadius: 8, background: 'rgba(255,112,98,0.12)', boxSizing: 'border-box' }}>
+      <Icon name="alert" size={16} color={C.evil} strokeWidth={2} />
+      <span style={{ ...T.small, color: C.chalk }}>{message}</span>
+    </div>
+  )
+}
+
+function HomeView({ rawErr, onDismissErr, homeCode, homeCodeErr, checkingCode, onCode, onCodeComplete, onPick, onMore, onDevtools }: {
+  rawErr: string | null; onDismissErr: () => void
+  homeCode: string; homeCodeErr: string | null; checkingCode: boolean
+  onCode: (v: string) => void; onCodeComplete: (v: string) => void
+  onPick: (g: GameFlavor) => void; onMore: () => void; onDevtools: () => void
+}) {
+  const { w, h, safeTop, safeBottom } = useViewport()
+  // Compact scene below 700 px of free height (hv4-geometry §2).
+  const compact = isCompact(h, safeTop, safeBottom)
+  // Read once on mount, so the entrance can't restart or stop mid-play (and never remounts the code entry).
+  const [entrance] = useState(() => !readLit())
+  useEffect(() => { if (entrance) markLit() }, [entrance])
+  // Focused from the first frame where that doesn't raise a keyboard over the scene (a fine pointer: desktop).
+  // On touch the field is live from the first frame and first in focus order; nothing in the entrance moves focus.
+  const [autoFocus] = useState(() => { try { return window.matchMedia('(pointer: fine)').matches } catch { return false } })
+  return (
+    <Screen fixedHeight style={{ paddingTop: 0, background: TABLETOP.wall, overflowY: 'auto' }}>
+      <TabletopScene
+        games={MAIN_GAMES} extras={MORE_GAMES}
+        width={w} height={h} safeTop={safeTop} safeBottom={safeBottom} compact={compact}
+        codeError={!!homeCodeErr}
+        placeCard={{
+          heading: <h2 style={{ ...T.heading, color: C.chalk, margin: 0 }}>Got a room code?</h2>,
+          code: <CodeEntry value={homeCode} onChange={onCode} onComplete={onCodeComplete} error={!!homeCodeErr}
+                  boxWidth={codeBoxWidth(w)} boxHeight={58} autoFocus={autoFocus} />,
+          helper: homeCodeErr
+            ? <HomeCodeError message={homeCodeErr} />
+            : checkingCode
+              ? <p role="status" style={{ ...T.small, color: C.smoke, margin: 0 }}>Checking the code…</p>
+              : <p style={{ ...T.small, color: C.smoke, margin: 0 }}>Your host can read it out.</p>,
+        }}
+        onPick={onPick} onSeeAll={onMore} onMore={onMore} onDevtools={onDevtools}
+        entrance={entrance} onEntranceDone={markLit}
+      />
+      {rawErr && (
+        // No room in the one-screen layout: a card over the header until dismissed (the place card stays usable below).
+        <div style={{ position: 'fixed', top: safeTop + 8, left: '50%', transform: 'translateX(-50%)', width: w - 24, zIndex: 30, boxSizing: 'border-box', padding: 12, borderRadius: 10, background: TABLETOP.ticket, boxShadow: '0 8px 10px rgba(10,8,6,.55)' }}>
+          <ErrorState title="Something went wrong" next={rawErr} actionLabel="Dismiss" onAction={onDismissErr} />
+        </div>
+      )}
+    </Screen>
+  )
+}
+
+// ── More games (the set-aside pile, with a player-count filter) ─────────────
 
 const FILTERS: (number | '10+' | 'any')[] = ['any', 3, 4, 5, 6, 8, '10+']
 
 function MoreGamesView({ onBack, onPick }: { onBack: () => void; onPick: (g: GameFlavor) => void }) {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('any')
+  const { w, h, safeTop, safeBottom } = useViewport()
   const list = MORE_GAMES.filter(g => filter === 'any' || fitsPlayers(g.players, filter))
   return (
-    <HubFrame header={<BackHeader onBack={onBack} title="More games" />}>
-      <div style={{ paddingTop: 4 }}>
-        <div id="more-filter" style={{ ...T.label, color: C.smoke, marginBottom: 4 }}>How many of you?</div>
-        <div role="group" aria-labelledby="more-filter" style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
-          {FILTERS.map(f => (
-            <Chip key={String(f)} label={f === 'any' ? 'Any' : String(f)} on={filter === f} onClick={() => setFilter(f)} height={36} radius={18} />
-          ))}
-        </div>
-      </div>
-      <div style={{ paddingTop: 6 }}>
-        {list.map(g => (
-          <button
-            key={g.id}
-            type="button"
-            className="pg-focus"
-            onClick={() => onPick(g)}
-            style={{
-              width: '100%', display: 'flex', gap: 14, alignItems: 'flex-start', padding: '14px 0', textAlign: 'left',
-              background: 'transparent', borderBottom: `1px solid ${chalkA(0.08)}`, touchAction: 'manipulation',
-            }}
-          >
-            <span style={{
-              width: 44, height: 44, borderRadius: '50%', background: g.lamp.table, flex: 'none',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              border: `1.5px solid ${hexA(g.lamp.accent, 0.5)}`, boxSizing: 'border-box', color: g.lamp.accent,
-            }}>
-              <Icon name={g.emblem} size={22} />
-            </span>
-            <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ ...T.heading, fontSize: 21, lineHeight: '25px', color: C.chalk, display: 'block' }}>{g.name}</span>
-              <span style={{ ...T.small, color: C.smoke, marginTop: 3, display: 'block' }}>{g.blurb}</span>
-              <span style={{ ...T.small, color: C.chalk, marginTop: 4, display: 'block' }}>{g.players} players</span>
-            </span>
-            <span style={{ alignSelf: 'center', color: C.smoke }}><Icon name="chevron" size={20} /></span>
-          </button>
-        ))}
-        {list.length === 0 && (
-          <p style={{ ...T.small, color: C.smoke, padding: '14px 0', margin: 0 }}>No games here fit that many players. Try another number.</p>
-        )}
-      </div>
-    </HubFrame>
+    <Screen fixedHeight style={{ paddingTop: 0, background: TABLETOP.wall, overflowY: 'auto' }}>
+      <MoreGamesScene
+        games={list} width={w} height={h} safeTop={safeTop} safeBottom={safeBottom} compact={isCompact(h, safeTop, safeBottom)}
+        onPick={onPick}
+        header={<><IconButton icon="back" label="Back" onClick={onBack} /><h1 style={{ ...T.heading, color: C.chalk, margin: 0 }}>More games</h1></>}
+        filter={<>
+          <div id="more-filter" style={{ ...T.label, color: C.smoke, marginBottom: 4 }}>How many of you?</div>
+          <div role="group" aria-labelledby="more-filter" style={{ display: 'flex', gap: 3, overflowX: 'auto', scrollbarWidth: 'none' }}>
+            {FILTERS.map(f => (
+              <Chip key={String(f)} label={f === 'any' ? 'Any' : String(f)} on={filter === f} onClick={() => setFilter(f)}
+                height={36} radius={18} minWidth={40} padX={10} offBg={TABLETOP.wall} />
+            ))}
+          </div>
+        </>}
+        hint={<p style={{ ...T.small, color: C.smoke, margin: 0 }}>Tap a box to host a game</p>}
+        empty={<p style={{ ...T.small, color: C.smoke, margin: 0 }}>No games here fit that many players. Try another number.</p>}
+      />
+    </Screen>
   )
 }

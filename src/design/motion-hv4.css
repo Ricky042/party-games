@@ -1,0 +1,81 @@
+/* ==========================================================================
+   Party Games · src/design/motion-hv4.css
+   HOME (HV4 "The tabletop scene"): replaces #25 and #26 in motion.css.
+   Import it AFTER motion.css (its reduced-motion block must come after motion.css's `[class*="pg-"]` rule).
+
+   Same rules as motion.css: every animation answers one event and plays once (iteration-count 1 and a
+   fill mode); nothing loops; to replay, remount. Values = tabletop.ts ENTRANCE / TAP_LIFT
+   (spec/hv4-geometry.md §6). Each element's RESTING style is the final lit state, so with
+   `animation: none` (reduced motion, or no entrance this session) Home paints lit.
+
+   Removed from motion.css with this file (#25, #26 and their variables / reduced-motion lines):
+     classes    .pg-home-deck  .pg-home-rise  .pg-home-pool-on  .pg-home-hint  .pg-deck-lift  .pg-home-pool-under
+     keyframes  pg-home-deal  pg-home-pool-on  pg-deck-lift  pg-deck-shadow  pg-home-pool-under
+     variables  --pg-dur-home-stack  --pg-dur-home-deal  --pg-dur-home-rise  --pg-dur-home-pool
+                --pg-dur-home-hint  --pg-dur-deck-lift  --pg-dur-pool-under
+     reduced    `.pg-home-hint` in the 120 ms fade list; the two `#25` / `#26` lines at the end
+   (--pg-dur-press stays: #9 and other presses use it.)
+   ========================================================================== */
+
+:root {
+  --pg-ease-cone: cubic-bezier(.2, .7, .2, 1);   /* the cone opening */
+
+  /* #25 (HV4) entrance, from Home's first paint. Total 1640 ms. */
+  --pg-dur-tt-chain: 180ms;   --pg-at-tt-chain: 0ms;
+  --pg-dur-tt-bulb: 420ms;    --pg-at-tt-bulb: 140ms;   /* off → warm at +220 → on at +420; glow with it */
+  --pg-dur-tt-cone: 560ms;    --pg-at-tt-cone: 300ms;
+  --pg-dur-tt-pool: 500ms;    --pg-at-tt-pool: 700ms;
+  --pg-dur-tt-veil: 260ms;    /* per box; delay set inline (--pg-tt-veil-delay): stack 640 + 110·seat, row 1200 + 80·slot */
+
+  /* #26 (HV4) tap-to-lift: press 90 + slide 260, navigate at 350 */
+  --pg-dur-tt-lift: 350ms;
+}
+
+/* #25 Entrance: the chain clicks, the bulb warms, the cone opens top down, the boxes light top to bottom,
+   the pool switches on, then the table row lights left to right.
+   Trigger: HomeScreen first paint per session (view === 'home' and sessionStorage['pg-home-lit'] !== '1');
+   TabletopScene adds these classes only when its `entrance` prop is true.
+   0–180 chain · 140–560 bulb + glow · 300–860 cone · 640–1164 stack veils · 700–1200 pool · 1200–1620 row veils.
+   Never animated: the title, the place card (its input is live and keeps focus throughout), "Host a game", the links.
+   The veils are pointer-events: none, so every box is tappable from frame 0. */
+.pg-tt-chain { animation: pg-tt-chain var(--pg-dur-tt-chain) linear var(--pg-at-tt-chain) 1 both; }
+@keyframes pg-tt-chain { 0% { transform: translateY(0); } 50% { transform: translateY(6px); } 100% { transform: translateY(0); } }
+
+.pg-tt-bulb { animation: pg-tt-bulb var(--pg-dur-tt-bulb) linear var(--pg-at-tt-bulb) 1 both; }
+@keyframes pg-tt-bulb { 0% { fill: #6B5A44; } 52.381% { fill: #E8B870; } 100% { fill: #FFE2A8; } }  /* TABLETOP.bulbOff → bulbWarm → bulbOn */
+
+.pg-tt-glow { animation: pg-fade-in var(--pg-dur-tt-bulb) linear var(--pg-at-tt-bulb) 1 both; }
+
+/* The cone's polygons depend on the layout, so the element carries them: --pg-tt-cone-from (the closed polygon,
+   zero height at the shade rim) and --pg-tt-cone-to (open). Both have 4 points, so clip-path interpolates. */
+.pg-tt-cone { animation: pg-tt-cone var(--pg-dur-tt-cone) var(--pg-ease-cone) var(--pg-at-tt-cone) 1 both; }
+@keyframes pg-tt-cone {
+  from { opacity: 0; clip-path: var(--pg-tt-cone-from); }
+  to { opacity: 1; clip-path: var(--pg-tt-cone-to); }
+}
+
+.pg-tt-pool { animation: pg-tt-pool var(--pg-dur-tt-pool) var(--pg-ease-inout) var(--pg-at-tt-pool) 1 both; }
+@keyframes pg-tt-pool { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: none; } }
+
+/* The veil rgba(12,9,7,.74) over each box (resting opacity 0, set inline): 1 → 0. */
+.pg-tt-veil { animation: pg-tt-veil var(--pg-dur-tt-veil) linear var(--pg-tt-veil-delay, 640ms) 1 both; }
+@keyframes pg-tt-veil { from { opacity: 1; } to { opacity: 0; } }
+
+/* #26 Tap to lift. Trigger: click (tap, Enter or Space) on a game box; TabletopScene / MoreGamesScene navigate at
+   350 ms. The button keeps its seat rotation; this inner wrapper moves: 0–90 press (translateY 2, scale .98,
+   linear), 90–350 slide out and lift (translate(--pg-tt-lift-x, -8px) scale(1.02), ease-out) with a deeper
+   shadow. --pg-tt-lift-x: 14px for stack boxes (the open side), 0 for the table row. While lifting, the button
+   drops its clip-path and goes to z 12 so the slide isn't cut. "See all" and the links use #9's press, not this. */
+.pg-tt-lift { animation: pg-tt-lift var(--pg-dur-tt-lift) linear 1 forwards; }
+@keyframes pg-tt-lift {
+  0% { transform: translate(0, 0) scale(1); filter: drop-shadow(0 0 0 rgba(10,8,6,0)); animation-timing-function: linear; }
+  25.714% { transform: translate(0, 2px) scale(.98); filter: drop-shadow(0 0 0 rgba(10,8,6,0)); animation-timing-function: var(--pg-ease-out); }
+  100% { transform: translate(var(--pg-tt-lift-x, 14px), -8px) scale(1.02); filter: drop-shadow(0 14px 16px rgba(10,8,6,.7)); }
+}
+
+/* Reduced motion: Home paints in its final lit state (no chain, warm-up, cone, pool fade or veils); a tap shows the
+   focus ring for 120 ms and then navigates, with no transform (TabletopScene does the ring and the timing). The
+   session flag is still set, so turning reduced motion off later in the session does not replay the entrance. */
+@media (prefers-reduced-motion: reduce) {
+  .pg-tt-chain, .pg-tt-bulb, .pg-tt-glow, .pg-tt-cone, .pg-tt-pool, .pg-tt-veil, .pg-tt-lift { animation: none !important; }
+}

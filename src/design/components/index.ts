@@ -18,6 +18,9 @@ export { SecretCard, CardBack, MiniCard, AlignmentChip, useHoldToSee } from './S
 // Final handoff: the printed SVG card back. Named PrintedCardBack because `CardBack` above is SecretCard's CSS back.
 export { PrintedCardBack } from './PrintedCardBack'
 export { LampPool } from './LampPool'
+// HV4 Home (replaces DeckFan / MoreDecks; DeckFan.tsx is deleted)
+export { TabletopScene, MoreGamesScene, GameBox, PlaceCard, HangingLamp } from './TabletopScene'
+export type { TabletopSceneProps, MoreGamesSceneProps, SceneGame } from './TabletopScene'
 export type { PrintedCardBackProps } from './PrintedCardBack'
 export { Medallion, MedallionFrame, PlainRoleIcon, RoleIcon } from './Medallion'
 export type { MedallionProps, MedallionFrameProps } from './Medallion'
