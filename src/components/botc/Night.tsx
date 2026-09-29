@@ -9,6 +9,7 @@ import { C, T, chalkA, CLOCKTOWER, DISPLAY } from '../../design/tokens'
 import { ActionTray, PrimaryButton, WaitingTray, Medallion, SeatingPlan, PickMark, Token, LampPool, Sheet, PrintedCardBack } from '../../design/components'
 import { useGameTheme } from '../../design/theme'
 import { initialsFor, clockwiseFromLeft } from '../../design/utils'
+import { useRoleGuesses } from '../../utils/roleGuesses'
 import { ChoiceCard, SectionLabel, listNames, useNightType } from './NightCards'
 import type { ChoiceSlot } from './NightCards'
 
@@ -118,13 +119,14 @@ export function TownPlan({ gs, myPlayerId, selectable, selected, onToggle, demon
   const ini = Object.fromEntries(order.map((id, i) => [id, initials[i]]))
   const others = clockwiseFromLeft(order, myPlayerId)
   const n = order.length
+  const { guesses } = useRoleGuesses(gs.roomCode)
   return (
     <SeatingPlan
       width={width}
       tokenSize={n <= 12 ? 44 : 36}
       seats={others.map(id => {
         const p = gs.players[id]
-        return { id, name: p.name, initials: ini[id], dead: !p.alive, ghostVote: !p.alive && !p.ghostVoteUsed }
+        return { id, name: p.name, initials: ini[id], dead: !p.alive, ghostVote: !p.alive && !p.ghostVoteUsed, guess: guesses[id] }
       })}
       selectable={selectable} selected={selected} onToggle={onToggle} demonMark={demonMark} dyingIds={dyingIds}
     />

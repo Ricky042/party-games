@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react'
 import { C } from '../tokens'
 import { planLayout } from '../utils'
 import { Token } from './Token'
+import type { RoleId } from '../../types/game'
 
 export interface PlanSeat {
   id: string
@@ -10,6 +11,8 @@ export interface PlanSeat {
   initials: string
   dead?: boolean
   ghostVote?: boolean
+  /** your private guess at their role (Clocktower); its medallion replaces the initials */
+  guess?: RoleId
 }
 
 /**
@@ -83,7 +86,7 @@ export function SeatingPlan({
               '--i': i, ...(dying >= 0 ? { '--pg-death-delay': `${1200 + dying * 300}ms` } : {}) } as CSSProperties}>
             <div style={{ position: 'relative', height: 'fit-content', opacity: off ? 0.45 : undefined }}>
               <Token
-                size={tokenSize} name={s.name} initials={s.initials} dead={s.dead} ghostVote={s.ghostVote}
+                size={tokenSize} name={s.name} initials={s.initials} dead={s.dead} ghostVote={s.ghostVote} guess={s.guess}
                 selected={pick} behind={behind} labelWidth={L.labelWidth}
                 onClick={can ? () => onToggle!(s.id) : undefined}
                 disabled={!can}

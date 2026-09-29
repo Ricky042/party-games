@@ -3,6 +3,8 @@ import type { GameState } from '../../types/game'
 import { SeatingOval, Token, PickMark } from '../../design/components'
 import type { SeatRender } from '../../design/components'
 import { initialsFor } from '../../design/utils'
+import { useRoleGuesses } from '../../utils/roleGuesses'
+import { useLongPress } from './useLongPress'
 
 /**
  * Clocktower's town square, by day: every player on the seating oval in seat order, the viewer at
@@ -14,7 +16,7 @@ import { initialsFor } from '../../design/utils'
  * The pick ring is the shared <PickMark> (design/components/SeatingPlan.tsx).
  */
 export function TownOval({
-  gs, myPlayerId, center, selectable, selected = [], onToggle, nominatedIds = [], executingId, votedIds = [], line,
+  gs, myPlayerId, center, selectable, selected = [], onToggle, nominatedIds = [], executingId, votedIds = [], line, onGuess,
 }: {
   gs: GameState
   myPlayerId: string
@@ -29,7 +31,11 @@ export function TownOval({
   votedIds?: string[]
   /** The nomination line (#8, #10) */
   line?: { key: string; from: string; to: string; fade?: boolean }
+  /** Hold a token (not your own) to set your private guess at their role */
+  onGuess?: (id: string) => void
 }) {
+  const { guesses } = useRoleGuesses(gs.roomCode)
+  const hold = useLongPress(onGuess)
   const order = (gs.seatOrder ?? Object.keys(gs.players)).filter(id => gs.players[id])
   const me = order.indexOf(myPlayerId)
   const rotated = me > 0 ? [...order.slice(me), ...order.slice(0, me)] : order
@@ -47,7 +53,8 @@ export function TownOval({
         return {
           id,
           node: ({ tokenSize }: SeatRender) => (
-            <div className={turning} style={{ position: 'relative' } as CSSProperties}>
+            <div className={turning} {...(id !== myPlayerId ? hold(id) : {})}
+              style={{ position: 'relative', WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' } as CSSProperties}>
               <Token
                 size={tokenSize >= 44 ? 44 : 36}
                 name={p.name}
@@ -57,6 +64,7 @@ export function TownOval({
                 ghostVote={!p.alive && !p.ghostVoteUsed}
                 nominated={nominatedIds.includes(id)}
                 voted={votedIds.includes(id)}
+              guess={id === myPlayerId ? undefined : guesses[id]}
                 selected={selected.includes(id)}
                 onClick={canPick ? () => onToggle!(id) : undefined}
               />

@@ -7,6 +7,8 @@ import { GameState, Nomination } from '../types/game'
 import type { Player } from '../types/game'
 import { HudBar } from '../components/shared'
 import { TownOval } from '../components/botc/TownOval'
+import { RoleGuessSheet } from '../components/botc/RoleGuessSheet'
+import { useRoleGuesses } from '../utils/roleGuesses'
 import {
   Screen, TopStrip, ActionTray, PrimaryButton, SecondaryButton, WaitingTray, ClockFace, Tally,
 } from '../design/components'
@@ -73,6 +75,9 @@ export function DayScreen({ game }: { game: GameHook }) {
   const [busy, setBusy]               = useState(false)
   const [timeLeft, setTimeLeft]       = useState<number | null>(null)
   const [nomTimeLeft, setNomTimeLeft] = useState<number | null>(null)
+  // Your private role guesses: hold a player's token to set one
+  const [guessFor, setGuessFor]       = useState<string | null>(null)
+  const { guesses, setGuess }         = useRoleGuesses(gameState?.roomCode)
 
   const gameStateRef  = useRef(gameState)
   const updateGameRef = useRef(updateGame)
@@ -210,6 +215,13 @@ export function DayScreen({ game }: { game: GameHook }) {
     .sort((a, b) => b.votes.length !== a.votes.length ? b.votes.length - a.votes.length : a.id.localeCompare(b.id))[0] ?? null
   const nominatedToday = Object.values(gameState.nominations).map(n => n.nominatedId)
 
+  const guessSheet = guessFor && gameState.players[guessFor] && (
+    <RoleGuessSheet
+      name={gameState.players[guessFor].name} script={gameState.script} current={guesses[guessFor]}
+      onPick={role => setGuess(guessFor, role)} onClose={() => setGuessFor(null)}
+    />
+  )
+
   const myNightLog  = gameState.nightLog?.[myPlayerId] ?? []
   const hud = <HudBar myPlayer={myPlayer} nightLog={myNightLog} gameState={gameState} amHost={amHost} onLeave={leaveGame} onCloseRoom={closeRoom} />
 
@@ -232,10 +244,12 @@ export function DayScreen({ game }: { game: GameHook }) {
             blockNom={blockNom}
             busy={busy}
             onVote={handleVote}
+            onGuess={setGuessFor}
           />
           <HudSpace />
         </Screen>
         {hud}
+        {guessSheet}
       </>
     )
   }
@@ -332,6 +346,7 @@ export function DayScreen({ game }: { game: GameHook }) {
             selectable={selectable} selected={selectedTarget ? [selectedTarget] : []}
             onToggle={id => setSelected(id === selectedTarget ? null : id)}
             nominatedIds={nominatedToday}
+            onGuess={setGuessFor}
           />
         </div>
         </div>
@@ -345,6 +360,7 @@ export function DayScreen({ game }: { game: GameHook }) {
         <HudSpace />
       </Screen>
       {hud}
+      {guessSheet}
     </>
   )
 }
@@ -352,7 +368,7 @@ export function DayScreen({ game }: { game: GameHook }) {
 // ── Vote (Decide, yes/no) ─────────────────────────────────────────────────────
 
 function VoteView({
-  nomination, gameState, myPlayer, needed, myVotedYes, nomTimeLeft, blockNom, busy, onVote,
+  nomination, gameState, myPlayer, needed, myVotedYes, nomTimeLeft, blockNom, busy, onVote, onGuess,
 }: {
   nomination: Nomination
   gameState: GameState
@@ -363,6 +379,7 @@ function VoteView({
   blockNom: Nomination | null
   busy: boolean
   onVote: (id: string, vote: boolean) => void
+  onGuess: (id: string) => void
 }) {
   const { lamp } = useGameTheme()
   const ct = lamp.display === 'cinzel'
@@ -408,6 +425,7 @@ function VoteView({
           nominatedIds={[nomination.nominatedId]}
           votedIds={nomination.votes}
           line={{ key: nomination.id, from: nomination.nominatorId, to: nomination.nominatedId, fade: locked && !enough }}
+          onGuess={onGuess}
         />
       </div>
       <ActionTray>

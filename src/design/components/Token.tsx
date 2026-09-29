@@ -3,6 +3,9 @@ import { C, T, chalkA, CLOCKTOWER, YOU_PLATE, youPlateTop, youRing } from '../to
 import { Icon } from '../icons'
 import { useGameTheme, useTable } from '../theme'
 import { PrintedCardBack } from './PrintedCardBack'
+import { Medallion } from './Medallion'
+import type { RoleId } from '../../types/game'
+import { ROLES } from '../../data/roles'
 import type { TeamId } from '../games'
 
 const TEAM_COLOR: Record<TeamId, string> = { red: C.teamRed, blue: C.teamBlue, green: C.teamGreen, grey: C.teamGrey }
@@ -13,6 +16,8 @@ export interface TokenProps {
   size?: 44 | 36 | 32 | 22
   /** The colour directly behind the token (for the "you" ring's gap). Default: the table. */
   behind?: string
+  /** Clocktower: your private guess at their role; its medallion replaces the initials */
+  guess?: RoleId
   /** Name label under the token (default: on at 44, off smaller). */
   showName?: boolean
   you?: boolean
@@ -39,7 +44,7 @@ export interface TokenProps {
  */
 export function Token({
   name, initials, size = 44, showName, you, nominated, voted, dead, ghostVote, selected, team,
-  onClick, disabled, ariaLabel, className, style, behind, labelWidth,
+  onClick, disabled, ariaLabel, className, style, behind, labelWidth, guess,
 }: TokenProps) {
   const { lamp, cardBack, lightsDown } = useGameTheme()
   const table = useTable()
@@ -79,7 +84,9 @@ export function Token({
         <PrintedCardBack id={cardBack} lamp={lamp} width={size - 3} height={size - 3} variant="token"
           style={{ position: 'absolute', inset: 0, display: 'block' }} />
       )}
-      {!dead && initials}
+      {!dead && (guess && !selected
+        ? <Medallion roleId={guess} size={Math.max(16, size - 10)} surface={lamp.display === 'cinzel' ? (lightsDown ? 'night' : 'day') : 'prey'} />
+        : initials)}
       {dead && big && (
         <span style={{ position: 'absolute', top: -7, left: '50%', transform: 'translateX(-50%)', display: 'flex' }}>
           <svg width="18" height="14" viewBox="0 0 18 14" aria-hidden>
@@ -149,7 +156,7 @@ export function Token({
   }
 
   const states = [you && 'you', dead && 'dead', nominated && 'nominated', voted && 'voted', ghostVote && 'ghost vote left', selected && 'selected'].filter(Boolean).join(', ')
-  const a11y = ariaLabel ?? (states ? `${name}, ${states}` : name)
+  const a11y = ariaLabel ?? `${name}${states ? `, ${states}` : ''}${guess ? `, you think ${ROLES[guess]?.name ?? guess}` : ''}`
 
   if (onClick) {
     return (

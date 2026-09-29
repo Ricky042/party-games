@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { clearRoleGuesses } from '../utils/roleGuesses'
 import type { useGame } from '../hooks/useGame'
 import { initializeGame } from '../utils/gameLogic'
 import { ConfirmRoomExit } from '../components/shared'
@@ -63,6 +64,9 @@ export function LobbyScreen({ game }: { game: GameHook }) {
   const [editingName, setEditingName] = useState(false)
   const [nameInput, setNameInput]     = useState('')
   const [nameErr, setNameErr]         = useState('')
+
+  // A new game starts from the lobby: forget the last game's private role guesses
+  useEffect(() => { if (roomCode) clearRoleGuesses(roomCode) }, [roomCode])
 
   if (!gameState) return null
 
