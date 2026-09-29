@@ -27,3 +27,6 @@
 
 /* A card shown face up on purpose (My card): flat, no lift, tilt or turn animation */
 .pg-card-static .pg-card-inner { translate: none !important; scale: none !important; rotate: none !important; transition: none !important; }
+/* What On Earth #16: a team's marker steps along the orbit when it scores (500 ms, ease-out) */
+.pg-orbit-marker { transition: cx 500ms var(--pg-ease-out), cy 500ms var(--pg-ease-out), x 500ms var(--pg-ease-out), y 500ms var(--pg-ease-out); }
+@media (prefers-reduced-motion: reduce) { .pg-orbit-marker { transition: none; } }

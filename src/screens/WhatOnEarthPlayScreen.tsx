@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import type { useGame } from '../hooks/useGame'
 import {
   markWOEGuess, skipWOEConcept, resolveWOETurn, returnToWOELobby,
@@ -13,7 +13,9 @@ import {
   Screen, TopStrip, ActionTray, PrimaryButton, SecondaryButton, DangerButton, WaitingTray, HUD, Sheet,
 } from '../design/components'
 import type { HudItem } from '../design/components'
-import { C, T, chalkA } from '../design/tokens'
+import { C, T, chalkA, POOL_RIM } from '../design/tokens'
+import { hexA } from '../design/utils'
+import { cardBackBackground } from '../design/cardBacks'
 import { Icon } from '../design/icons'
 import { useGameTheme } from '../design/theme'
 
@@ -109,7 +111,8 @@ function dealNewTranslatorCard(playerId: string, turnKey: number | null): Transl
  * guesses: each time it goes up, the saucer (What On Earth's motif) crosses the card once.
  */
 function TranslatorCard({ playerId, turnKey, guesses }: { playerId: string; turnKey: number | null; guesses: number }) {
-  const { lamp } = useGameTheme()
+  const { lamp, cardBack } = useGameTheme()
+  const cardRef = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<TranslatorState>(() => getTranslatorState(playerId, turnKey))
   useEffect(() => { setState(getTranslatorState(playerId, turnKey)) }, [playerId, turnKey])
 
@@ -136,9 +139,10 @@ function TranslatorCard({ playerId, turnKey, guesses }: { playerId: string; turn
   const left = state.seq.length - state.used.size
   return (
     // Stretches to fill the free space; the three rows share it (never under 52 px a tile).
-    <div style={{ position: 'relative', overflow: 'hidden', padding: 14, borderRadius: 14, background: lamp.raised, flex: '1 0 auto', display: 'flex', flexDirection: 'column' }}>
+    // A: the Translator Card sits in the lamp pool
+    <div ref={cardRef} style={{ position: 'relative', overflow: 'hidden', padding: 14, borderRadius: 14, background: lamp.pool, boxShadow: POOL_RIM, flex: '1 0 auto', display: 'flex', flexDirection: 'column' }}>
       {flight > 0 && (
-        <span key={flight} className="pg-saucer" aria-hidden style={{ position: 'absolute', top: 6, left: 0, color: lamp.accent, pointerEvents: 'none' }}>
+        <span key={flight} className="pg-saucer" aria-hidden style={{ position: 'absolute', top: 6, left: 0, color: lamp.accent, pointerEvents: 'none', '--pg-saucer-run': `${cardRef.current?.offsetWidth ?? 360}px` } as CSSProperties}>
           <Icon name="saucer" size={30} />
         </span>
       )}
@@ -161,14 +165,18 @@ function TranslatorCard({ playerId, turnKey, guesses }: { playerId: string; turn
               onClick={() => toggleTile(i)}
               style={{
                 height: '100%', borderRadius: 10, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: used ? 'transparent' : lamp.deep, border: `1.5px solid ${used ? chalkA(0.15) : 'rgba(238,160,220,0.6)'}`,
-                touchAction: 'manipulation',
+                background: lamp.deep, border: `1.5px solid ${used ? chalkA(0.15) : hexA(lamp.accent, 0.6)}`,
+                touchAction: 'manipulation', overflow: 'hidden',
               }}
             >
-              <span style={{ ...T.code, fontSize: wild ? 22 : 28, lineHeight: '32px', letterSpacing: 0, color: used ? chalkA(0.3) : C.chalk }}>
-                {wild ? '_' : ch}
-              </span>
-              {used && <span aria-hidden style={{ position: 'absolute', left: 10, right: 10, top: '50%', height: 2.5, background: chalkA(0.45), transform: 'rotate(-20deg)' }} />}
+              {/* #14: a used letter turns face down to the starburst back, tiled to fill the tile */}
+              {used ? (
+                <span key="back" className="pg-letter-in" aria-hidden style={{ position: 'absolute', inset: 0, display: 'block', background: cardBackBackground(cardBack, lamp, 0.5) }} />
+              ) : (
+                <span key="face" style={{ ...T.code, fontSize: wild ? 22 : 28, lineHeight: '32px', letterSpacing: 0, color: C.chalk }}>
+                  {wild ? '_' : ch}
+                </span>
+              )}
             </button>
           )
         })}

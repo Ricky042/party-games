@@ -54,8 +54,8 @@ export function Orbit({ gs, size = 250, positions, center }: {
           const quad = i % 4 === 0
           return <circle key={i} cx={p.x} cy={p.y} r={quad ? quadR : dotR} fill={lamp.raised} stroke={chalkA(quad ? 0.45 : 0.25)} strokeWidth={big ? 1.5 : 1} />
         })}
-        <rect x={b.x - markB / 2 + nudge} y={b.y - markB / 2} width={markB} height={markB} rx={2} fill={C.teamBlue} stroke={table} strokeWidth={big ? 2.5 : 1.5} />
-        <circle cx={a.x - nudge} cy={a.y} r={markA} fill={C.teamGreen} stroke={table} strokeWidth={big ? 2.5 : 1.5} />
+        <rect className="pg-orbit-marker" x={b.x - markB / 2 + nudge} y={b.y - markB / 2} width={markB} height={markB} rx={2} fill={C.teamBlue} stroke={table} strokeWidth={big ? 2.5 : 1.5} />
+        <circle className="pg-orbit-marker" cx={a.x - nudge} cy={a.y} r={markA} fill={C.teamGreen} stroke={table} strokeWidth={big ? 2.5 : 1.5} />
       </svg>
       {center && <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>{center}</div>}
     </div>
