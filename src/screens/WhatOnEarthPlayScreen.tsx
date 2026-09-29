@@ -13,8 +13,7 @@ import {
   Screen, TopStrip, ActionTray, PrimaryButton, SecondaryButton, DangerButton, WaitingTray, HUD, Sheet,
 } from '../design/components'
 import type { HudItem } from '../design/components'
-import { C, T, chalkA, POOL_RIM } from '../design/tokens'
-import { hexA } from '../design/utils'
+import { C, T, chalkA, inkA, POOL_RIM, BONE_EDGE, DISPLAY } from '../design/tokens'
 import { cardBackBackground } from '../design/cardBacks'
 import { Icon } from '../design/icons'
 import { useGameTheme } from '../design/theme'
@@ -163,19 +162,25 @@ function TranslatorCard({ playerId, turnKey, guesses }: { playerId: string; turn
               aria-pressed={used}
               aria-label={`${wild ? 'Any letter' : ch}${used ? ', used' : ''}`}
               onClick={() => toggleTile(i)}
+              // S16: each letter is a small Bone card; using it turns the card face down to the starburst back (#14)
               style={{
-                height: '100%', borderRadius: 10, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: lamp.deep, border: `1.5px solid ${used ? chalkA(0.15) : hexA(lamp.accent, 0.6)}`,
-                touchAction: 'manipulation', overflow: 'hidden',
+                height: '100%', borderRadius: 10, position: 'relative', padding: 0, border: 0, background: 'transparent',
+                touchAction: 'manipulation', perspective: 400,
               }}
             >
-              {/* #14: a used letter turns face down to the starburst back, tiled to fill the tile */}
-              {used ? (
-                <span key="back" className="pg-letter-in" aria-hidden style={{ position: 'absolute', inset: 0, display: 'block', background: cardBackBackground(cardBack, lamp, 0.5) }} />
-              ) : (
-                <span key="face" style={{ ...T.code, fontSize: wild ? 22 : 28, lineHeight: '32px', letterSpacing: 0, color: C.chalk }}>
-                  {wild ? '_' : ch}
-                </span>
+              <span key={used ? 'used' : 'face'} className={used ? 'pg-letter-away' : undefined} aria-hidden style={{
+                position: 'absolute', inset: 0, borderRadius: 10, background: C.bone, color: C.ink,
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                boxShadow: `0 2px 0 ${BONE_EDGE}, 0 3px 0 ${inkA(0.35)}`,
+                ...DISPLAY.bodoni, fontVariationSettings: "'opsz' 96", fontWeight: 700, fontSize: wild ? 32 : 40, lineHeight: 1,
+              }}>
+                {wild ? '_' : ch}
+              </span>
+              {used && (
+                <span key="back" className="pg-letter-in" aria-hidden style={{
+                  position: 'absolute', inset: 0, borderRadius: 10, display: 'block',
+                  background: cardBackBackground(cardBack, lamp, 0.5),
+                }} />
               )}
             </button>
           )
