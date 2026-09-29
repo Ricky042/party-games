@@ -72,11 +72,11 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
 
   const done = confirmed || myPlayer.roleRevealed
   const ct = lamp.display === 'cinzel'
-  // The card is as big as the space allows (5:7, 16 px clear above and below, 28 px each side), max 340 wide;
+  // The card is as big as the space allows less a touch (5:7, 32 px clear above and below, 40 px each side), max 320 wide;
   // the pool fills the space around it.
   const areaW = area.w || Math.min(window.innerWidth, 480)
   const areaH = area.h || Math.max(360, window.innerHeight - 330)
-  const cardWidth = Math.max(180, Math.min(340, areaW - 56, Math.floor((areaH - 32) * 5 / 7)))
+  const cardWidth = Math.max(180, Math.min(320, areaW - 80, Math.floor((areaH - 64) * 5 / 7)))
   const cardHeight = Math.round(cardWidth * 7 / 5)
 
   return (
