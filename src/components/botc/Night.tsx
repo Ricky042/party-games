@@ -227,7 +227,7 @@ export function NightChoice({
         {need > 0 && (
           <div style={{ flex: 1, display: 'flex', minHeight: 300 }}>
             <TownOval gs={gs} myPlayerId={myPlayerId} center={center} selectable={submitted || timedOut ? [] : selectable} selected={picks} onToggle={toggle}
-              demonMark={ROLES[roleId]?.type === 'demon'} />
+              demonMark={ROLES[roleId]?.type === 'demon'} pool={gs.nightResolved ? 'dawn' : 'nightfall'} />
           </div>
         )}
         {needsChip && (

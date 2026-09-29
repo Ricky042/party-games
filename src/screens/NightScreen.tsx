@@ -7,7 +7,8 @@ import { HudBar } from '../components/shared'
 import { NightChoice, NightInfoContent, isChoice } from '../components/botc/Night'
 import { TownOval } from '../components/botc/TownOval'
 import { Screen, TopStrip, ActionTray, PrimaryButton, SecondaryButton, WaitingTray, HoldToReveal } from '../design/components'
-import { C, T, chalkA } from '../design/tokens'
+import { C, T, chalkA, CLOCKTOWER, CINZEL_T } from '../design/tokens'
+import { useGameTheme } from '../design/theme'
 import { formatClock } from '../design/utils'
 
 type GameHook = ReturnType<typeof useGame>
@@ -26,6 +27,26 @@ function CenterClock({ seconds, caption }: { seconds: number | null; caption: st
   )
 }
 
+const NUMBER_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']
+
+/** Dawn in Clocktower (S10, #6): a brass skyline, "Dawn" in Cinzel, and how many seats are empty. */
+function DawnMoment({ deaths }: { deaths: number }) {
+  const word = NUMBER_WORDS[deaths] ?? String(deaths)
+  return (
+    <div className="pg-dawn-moment" style={{ textAlign: 'center', width: 190, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+      <svg width="120" height="28" viewBox="0 0 120 28" fill="none" stroke={CLOCKTOWER.brass} strokeWidth="1.5" strokeLinejoin="round" aria-hidden>
+        <path d="M2 27h116M8 27V17h10v10M18 27V12l6-5 6 5v15M30 27V19h12v8M42 27V6l5-5 5 5v21M52 27V15h14v12M66 27V10h8v17M74 27V18l7-5 7 5v9M88 27V14h10v13M98 27V20h14v7" />
+      </svg>
+      <div style={{ ...CINZEL_T.moment, color: CLOCKTOWER.brass }}>Dawn</div>
+      {deaths > 0 && (
+        <div style={{ ...T.label, fontSize: 15, lineHeight: '20px', fontWeight: 600, color: chalkA(0.85) }}>
+          {word} {deaths === 1 ? 'seat is' : 'seats are'} empty.
+        </div>
+      )}
+    </div>
+  )
+}
+
 const list = (names: string[]) => names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 
 export function NightScreen({ game }: { game: GameHook }) {
@@ -39,6 +60,8 @@ export function NightScreen({ game }: { game: GameHook }) {
   const dawnFiredRef = useRef(false)
   const gameStateRef = useRef(gameState)
   const amHostRef    = useRef(amHost)
+  // Clocktower (CV3): the circle's centre shows the "Night n" watermark, then the dawn moment
+  const cv3 = useGameTheme().lamp.display === 'cinzel'
 
   useEffect(() => { gameStateRef.current = gameState })
   useEffect(() => { amHostRef.current    = amHost })
@@ -165,7 +188,9 @@ export function NightScreen({ game }: { game: GameHook }) {
       ? <SecondaryButton compact label={busy ? 'Starting…' : 'Start the day'} onClick={handleDawnBreaks} disabled={busy} />
       : null
 
-    const center = <CenterClock seconds={dawnTimeLeft} caption="dawn" />
+    const center = cv3
+      ? <DawnMoment deaths={killedIds.length} />
+      : <CenterClock seconds={dawnTimeLeft} caption="dawn" />
 
     const prompt =
       isRKPrompt ? { info: { kind: 'chooseTarget', prompt: 'Choose a player to learn their role' } as NightInfoPayload, heading: 'You died tonight, Ravenkeeper', ids: others(false), submit: handleRKChoice, role: 'ravenkeeper' as const }
@@ -195,7 +220,7 @@ export function NightScreen({ game }: { game: GameHook }) {
           ) : (
             <>
               <div style={{ flex: 1, minHeight: 240, display: 'flex' }}>
-                <TownOval gs={gameState} myPlayerId={myPlayerId} center={center} dyingIds={killedIds} />
+                <TownOval gs={gameState} myPlayerId={myPlayerId} center={center} dyingIds={killedIds} pool="dawn" />
               </div>
               <ActionTray>{startDay}</ActionTray>
             </>
@@ -224,7 +249,9 @@ export function NightScreen({ game }: { game: GameHook }) {
   // during the night, as before.
   const showPassiveInfo = !!myInfo && !isChoice(myInfo) && (isSpy || hasMyChoice)
   const showSleepScreen = !myEvilInfo && !hasMyChoice && !showPassiveInfo
-  const center = <CenterClock seconds={timeLeft} caption="until dawn" />
+  const center = cv3
+    ? <div style={{ ...CINZEL_T.watermark, color: 'rgba(194,163,94,.45)', width: 150, textAlign: 'center' }}>Night {nightNumber}</div>
+    : <CenterClock seconds={timeLeft} caption="until dawn" />
   const clock = timeLeft !== null ? { secondsLeft: timeLeft, fraction: timeLeft / NIGHT_SECONDS } : undefined
 
   const preyLine = gameState.script === 'prey' && (
@@ -279,7 +306,7 @@ export function NightScreen({ game }: { game: GameHook }) {
               </div>
             )}
             <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
-              <TownOval gs={gameState} myPlayerId={myPlayerId} center={center} />
+              <TownOval gs={gameState} myPlayerId={myPlayerId} center={center} pool="nightfall" />
             </div>
             <ActionTray><WaitingTray names={[]} label="Waiting for dawn" /></ActionTray>
           </>

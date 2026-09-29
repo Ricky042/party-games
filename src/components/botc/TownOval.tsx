@@ -10,7 +10,7 @@ import { initialsFor } from '../../design/utils'
  * `selectable` ids are tappable; `dyingIds` turn face down in order at dawn.
  */
 export function TownOval({
-  gs, myPlayerId, center, selectable, selected = [], onToggle, nominatedIds = [], dyingIds = [], executingId, demonMark,
+  gs, myPlayerId, center, selectable, selected = [], onToggle, nominatedIds = [], dyingIds = [], executingId, demonMark, pool,
 }: {
   gs: GameState
   myPlayerId: string
@@ -24,6 +24,8 @@ export function TownOval({
   executingId?: string
   /** #5: this phone belongs to the Demon, so its picks get a red notch (never shown to anyone else) */
   demonMark?: boolean
+  /** #2 nightfall: the pool closes to your seat; #6 dawn: it opens back to the centre */
+  pool?: 'nightfall' | 'dawn'
 }) {
   const order = (gs.seatOrder ?? Object.keys(gs.players)).filter(id => gs.players[id])
   const me = order.indexOf(myPlayerId)
@@ -33,6 +35,7 @@ export function TownOval({
   return (
     <SeatingOval
       center={center}
+      poolClassName={pool === 'nightfall' ? 'pg-pool-to-seat' : pool === 'dawn' ? 'pg-dawn-pool' : undefined}
       seats={rotated.map((id, i) => {
         const p = gs.players[id]
         const canPick = !!selectable?.includes(id) && !!onToggle

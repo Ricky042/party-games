@@ -264,7 +264,7 @@ export function DayScreen({ game }: { game: GameHook }) {
     : ['Talk it over', 'Anyone alive can nominate once today.']
 
   const center: ReactNode = flavor?.motif === 'clockHand'
-    ? <ClockFace secondsLeft={timeLeft ?? 0} elapsedFraction={timeLeft !== null ? 1 - timeLeft / DAY_SECONDS : 1} caption={timeLeft !== null ? 'left today' : 'day paused'} />
+    ? <ClockFace wind secondsLeft={timeLeft ?? 0} elapsedFraction={timeLeft !== null ? 1 - timeLeft / DAY_SECONDS : 1} caption={timeLeft !== null ? 'left today' : 'day paused'} />
     : (
       <div style={{ textAlign: 'center' }}>
         <div style={{ ...T.clock, fontSize: 28, lineHeight: '32px', color: C.chalk }}>{timeLeft !== null ? formatClock(timeLeft) : '–'}</div>
@@ -405,7 +405,9 @@ function VoteView({
         </div>
       </div>
       <div style={{ padding: '16px 16px 0', flex: 'none' }}>
-        <Tally count={nomination.votes.length} of={needed} label={`${nomination.votes.length} of ${needed} votes`} />
+        <div key={locked ? 'closed' : 'open'} className={locked ? 'pg-resolve-tally' : undefined}>
+          <Tally count={nomination.votes.length} of={needed} label={`${nomination.votes.length} of ${needed} votes`} />
+        </div>
       </div>
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '12px 16px 8px' }}>
         {order.map((id, i) => {
