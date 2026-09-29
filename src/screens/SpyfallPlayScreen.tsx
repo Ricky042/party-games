@@ -9,7 +9,7 @@ import {
 import { SpyfallGameState } from '../types/spyfall'
 import { RoomSettingsSheet } from '../components/shared'
 import {
-  Screen, TopStrip, IconButton, ActionTray, PrimaryButton, SecondaryButton, WaitingTray, SecretCard,
+  Screen, TopStrip, IconButton, ActionTray, PrimaryButton, SecondaryButton, WaitingTray, SecretCard, LampPool,
   HUD, Sheet, Field, Token,
 } from '../design/components'
 import type { HudItem } from '../design/components'
@@ -176,7 +176,10 @@ function RoleSetupScreen({ game, gs, round, isSpy }: { game: GameHook; gs: Spyfa
     <Screen fixedHeight>
       <TopStrip phase="Your card" right={<IconButton icon="sliders" label="Settings" onClick={() => setShowMenu(true)} />} />
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 20, padding: '16px 16px 20px' }}>
-        <SpyfallCard round={round} myPlayerId={myPlayerId} width={needsRole ? 190 : 240} reveal />
+        <div style={{ position: 'relative', display: 'flex', justifyContent: 'center' }}>
+          <LampPool width={Math.min(window.innerWidth, 480) - 24} height={Math.round((needsRole ? 190 : 240) * 1.4 * 1.15)} />
+          <SpyfallCard round={round} myPlayerId={myPlayerId} width={needsRole ? 190 : 240} reveal />
+        </div>
         {needsRole && (
           <div style={{ width: '100%' }}>
             <Field
@@ -487,11 +490,13 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
                     borderBottom: `1px solid ${chalkA(0.06)}`, minWidth: 0,
                   }}
                 >
-                  <span style={{
-                    ...T.label, color: out ? chalkA(0.38) : C.chalk, textDecoration: out ? 'line-through' : 'none',
+                  {/* #18: crossing off draws a chalk strike through the name, then the name dims */}
+                  <span key={out ? 'out' : 'in'} className={out ? 'pg-strike-name' : undefined} style={{
+                    ...T.label, color: out ? C.smoke : C.chalk, position: 'relative', maxWidth: '100%',
                     overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                   }}>
                     {loc.text}
+                    {out && <span aria-hidden className="pg-strike" style={{ position: 'absolute', left: 0, right: 0, top: '52%', height: 2, background: C.chalk, borderRadius: 1 }} />}
                   </span>
                 </button>
               )
