@@ -24,3 +24,6 @@
 
 /* Screen-reader-only text (timer announcements). */
 .pg-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+/* A card shown face up on purpose (My card): flat, no lift, tilt or turn animation */
+.pg-card-static .pg-card-inner { translate: none !important; scale: none !important; rotate: none !important; transition: none !important; }

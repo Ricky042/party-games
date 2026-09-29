@@ -161,16 +161,17 @@
 .pg-card { perspective: 900px; }
 .pg-card-inner {
   position: relative; transform-style: preserve-3d;
-  translate: 0 0; scale: 1; transform: rotateY(0);
+  translate: 0 0; scale: 1; rotate: 0deg; transform: rotateY(0);
   transition:
     transform var(--pg-dur-turn) var(--pg-ease-out) 0ms,
-    translate var(--pg-dur-lift) var(--pg-ease-out) var(--pg-dur-turn),
-    scale var(--pg-dur-lift) var(--pg-ease-out) var(--pg-dur-turn),
-    box-shadow var(--pg-dur-lift) var(--pg-ease-out) var(--pg-dur-turn);
+    translate var(--pg-dur-lift) var(--pg-ease-out) 0ms,
+    scale var(--pg-dur-lift) var(--pg-ease-out) 0ms,
+    rotate var(--pg-dur-lift) var(--pg-ease-out) 0ms,
+    box-shadow var(--pg-dur-lift) var(--pg-ease-out) 0ms;
 }
+/* held: the lift and the turn run together (no wait), and the card sits slightly slanted (S06) */
 .pg-card[data-held="true"] .pg-card-inner {
-  translate: 0 -6px; scale: 1.03; transform: rotateY(180deg);
-  transition-delay: var(--pg-dur-lift), 0ms, 0ms, 0ms;
+  translate: 0 -8px; scale: 1.03; rotate: -2.5deg; transform: rotateY(180deg);
 }
 .pg-back, .pg-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 14px; overflow: hidden; }
 .pg-face { transform: rotateY(180deg); }

@@ -34,14 +34,15 @@ function MyCardSheet({ myPlayer, nightLog, gameState, onClose }: { myPlayer: Pla
   const roleDef = ROLES[myPlayer.displayRole]
   // Goon's alignment flips at runtime
   const isEvil = myPlayer.role === 'goon' ? (gameState.goonIsEvil ?? false) : roleDef.alignment === 'evil'
-  const typeLabel = roleDef.type.charAt(0).toUpperCase() + roleDef.type.slice(1)
 
   return (
     <Sheet title="My card" onClose={onClose}>
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 12 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '16px 0 4px' }}>
         <SecretCard
-          kind="Your role" value={roleDef.name} width={220} hint
-          detail={<><span style={{ fontWeight: 560 }}>{typeLabel}.</span> {roleDef.ability}</>}
+          kind="Your role" value={roleDef.name} width={240} faceUp
+          medallion={<Medallion roleId={myPlayer.displayRole} size={76} surface="bone" />}
+          faceLabel={roleDef.type.charAt(0).toUpperCase() + roleDef.type.slice(1)}
+          detail={roleDef.ability}
           chip={<AlignmentChip alignment={isEvil ? 'evil' : 'good'} />}
         />
       </div>

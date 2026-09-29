@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { ROLES } from '../data/roles'
 import { startNight } from '../utils/gameLogic'
 import { RoomSettingsSheet } from '../components/shared'
 import {
-  Screen, TopStrip, IconButton, ActionTray, PrimaryButton, SecondaryButton, WaitingTray, SecretCard, AlignmentChip, LampPool,
+  Screen, TopStrip, IconButton, ActionTray, PrimaryButton, SecondaryButton, WaitingTray, SecretCard, AlignmentChip, LampPool, Medallion,
 } from '../design/components'
 import { useGameTheme } from '../design/theme'
 import { C, T, CLOCKTOWER, typeFor } from '../design/tokens'
@@ -18,6 +18,19 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
   const [confirmed, setConfirmed] = useState(false)
   const [starting, setStarting]   = useState(false)
   const { lamp } = useGameTheme()
+  const [held, setHeld] = useState(false)
+  // The space between the title and the hint, measured, so the card and pool can fill it
+  const areaRef = useRef<HTMLDivElement>(null)
+  const [area, setArea] = useState({ w: 0, h: 0 })
+  useLayoutEffect(() => {
+    const el = areaRef.current
+    if (!el) return
+    const measure = () => setArea({ w: el.clientWidth, h: el.clientHeight })
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
 
   if (!gameState || !myPlayer) return null
 
@@ -58,29 +71,40 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
   }
 
   const done = confirmed || myPlayer.roleRevealed
-  // 240 × 336 on Reveal, shrinking to fit short screens (min 190 wide).
-  // (the "Your role" title above the card takes 48 px of the height)
-  const cardWidth = Math.min(240, Math.max(190, Math.round((window.innerHeight - 378) * 5 / 7)))
   const ct = lamp.display === 'cinzel'
+  // The card is as big as the space allows (5:7, 16 px clear above and below, 28 px each side), max 340 wide;
+  // the pool fills the space around it.
+  const areaW = area.w || Math.min(window.innerWidth, 480)
+  const areaH = area.h || Math.max(360, window.innerHeight - 330)
+  const cardWidth = Math.max(180, Math.min(340, areaW - 56, Math.floor((areaH - 32) * 5 / 7)))
+  const cardHeight = Math.round(cardWidth * 7 / 5)
 
   return (
     <Screen fixedHeight>
       <TopStrip phase="Your role" right={<IconButton icon="sliders" label="Settings" onClick={() => setShowMenu(true)} />} />
 
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '12px 16px 24px', position: 'relative' }}>
-        <h1 style={{ ...typeFor(lamp).title, color: ct ? CLOCKTOWER.brass : C.chalk, margin: '0 0 8px', position: 'relative' }}>Your role</h1>
-        <div style={{ position: 'relative', display: 'flex', justifyContent: 'center' }}>
-        <LampPool width={Math.min(window.innerWidth, 480) - 24} height={Math.round(cardWidth * 1.4 * 1.2)} />
-        <SecretCard
-          kind="Your role"
-          value={role.name}
-          detail={<><span style={{ fontWeight: 560 }}>{typeLabel}.</span> {role.ability}</>}
-          chip={<AlignmentChip alignment={isEvil ? 'evil' : 'good'} />}
-          width={cardWidth}
-          deal hint holdRing hintNoun="role" hintExtra="Tilt your phone away from your neighbours."
-          onFirstSeen={() => setSeen(true)}
-        />
+      {/* S05/S06: the title, then the card in the lamp pool, then the hold hint at the bottom */}
+      <h1 style={{ ...typeFor(lamp).title, color: ct ? CLOCKTOWER.brass : C.chalk, margin: '13px 16px 0', flex: 'none' }}>Your role</h1>
+      <div ref={areaRef} style={{ flex: 1, minHeight: 0, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', isolation: 'isolate' }}>
+        {/* the pool fills most of the space (24 px in from each side), behind the card */}
+        <LampPool width={areaW - 48} height={Math.max(cardHeight + 40, areaH - 44)} style={{ zIndex: -1 }} />
+        <div style={{ position: 'relative' }}>
+          <SecretCard
+            kind="Your role"
+            value={role.name}
+            medallion={<Medallion roleId={myPlayer.displayRole} size={76} surface="bone" />}
+            faceLabel={typeLabel}
+            detail={ct ? role.ability : <><span style={{ fontWeight: 560 }}>{typeLabel}.</span> {role.ability}</>}
+            chip={<AlignmentChip alignment={isEvil ? 'evil' : 'good'} />}
+            width={cardWidth}
+            deal holdRing onHeldChange={setHeld}
+            onFirstSeen={() => setSeen(true)}
+          />
         </div>
+      </div>
+      <div aria-live="polite" style={{ flex: 'none', textAlign: 'center', padding: '10px 16px 12px' }}>
+        <div style={{ ...T.lead, color: C.chalk }}>{held ? 'Holding' : 'Hold the card to see your role'}</div>
+        <div style={{ ...T.small, color: C.smoke, marginTop: 2 }}>{held ? 'Let go to hide it.' : 'Let go and it turns back over. Tap to see it for 5 seconds.'}</div>
       </div>
 
       <ActionTray safeBottom>

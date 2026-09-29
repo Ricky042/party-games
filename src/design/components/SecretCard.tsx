@@ -11,6 +11,8 @@ import { BACK_TIERS, backTier } from '../cardBacks'
 import { PrintedCardBack } from './PrintedCardBack'
 import { revealFontSize } from '../utils'
 
+// The medallion face is drawn at the design's card size and zoomed to fit (see SecretCard)
+const FACE_W = 240, FACE_H = 336
 const TAP_MS = 250
 const TAP_SHOW_MS = 5000
 
@@ -66,9 +68,9 @@ export type SecretKind = 'Your role' | 'Your location' | 'Your word' | 'Your roo
 export function AlignmentChip({ alignment, onBone = true }: { alignment: 'good' | 'evil'; onBone?: boolean }) {
   const color = alignment === 'good' ? (onBone ? C.goodOnBone : C.good) : (onBone ? C.evilOnBone : C.evil)
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color }}>
-      <Icon name={alignment} size={18} strokeWidth={1.9} />
-      <span style={{ ...T.label, fontWeight: 620, color }}>{alignment === 'good' ? 'Good' : 'Evil'}</span>
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color, padding: '4px 12px 4px 8px', borderRadius: 999, border: `1.5px solid ${color}` }}>
+      <Icon name={alignment} size={16} strokeWidth={2} />
+      <span style={{ ...T.small, fontWeight: 600, color }}>{alignment === 'good' ? 'Good' : 'Evil'}</span>
     </span>
   )
 }
@@ -92,13 +94,17 @@ export function CardBack({ width, height, radius, style }: { width: number; heig
  * whole face body for special cases (the Mole's redaction, the Fake Artist's broken stroke).
  */
 export function SecretCard({
-  kind, value, detail, chip, face, width = 240, deal, onFirstSeen, hint, hintNoun = 'role', holdRing, hintExtra,
+  kind, value, detail, chip, face, medallion, faceLabel, width = 240, onHeldChange, faceUp, deal, onFirstSeen, hint, hintNoun = 'role', holdRing, hintExtra,
 }: {
   kind: SecretKind
   value?: string
   detail?: ReactNode
   chip?: ReactNode
   face?: ReactNode
+  /** The role's medallion: the face becomes the centred S06 layout (medallion, name, ability, chip at the foot). */
+  medallion?: ReactNode
+  /** The label at the top of the face (default: `kind`). Only seen while the card is held. */
+  faceLabel?: string
   width?: number
   deal?: boolean
   onFirstSeen?: () => void
@@ -109,34 +115,64 @@ export function SecretCard({
   holdRing?: boolean
   /** Extra sentence after "Let go and it turns back over." */
   hintExtra?: string
+  /** Called when the card is held or let go (for a hint drawn elsewhere on the screen). */
+  onHeldChange?: (held: boolean) => void
+  /** Always face up, flat, with no hold (e.g. My card, where the player has asked to see it). */
+  faceUp?: boolean
 }) {
   const { emblem, lamp } = useGameTheme()
-  const { held, handlers } = useHoldToSee(onFirstSeen)
+  const ct = lamp.display === 'cinzel'
+  const hold = useHoldToSee(onFirstSeen)
+  const held = faceUp || hold.held
+  const handlers = faceUp ? {} : hold.handlers
   const height = Math.round(width * 7 / 5)
   const small = width < 200
+  useEffect(() => { onHeldChange?.(held) }, [held, onHeldChange])
+  const medallionFace = !!medallion && !face
   const valueSize = value ? revealFontSize(value) : 40
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
       <div style={{ position: 'relative' }}>
       <div
-        className={`pg-card pg-focus ${deal ? 'pg-deal' : ''}`}
+        className={`pg-card ${faceUp ? 'pg-card-static' : 'pg-focus'} ${deal ? 'pg-deal' : ''}`}
         data-held={held}
-        role="button"
-        tabIndex={0}
-        aria-pressed={held}
-        aria-label={held ? `${kind}. Let go to hide it.` : `${kind}, face down. Hold to see it.`}
+        role={faceUp ? 'img' : 'button'}
+        tabIndex={faceUp ? undefined : 0}
+        aria-pressed={faceUp ? undefined : held}
+        aria-label={faceUp ? `${kind}: ${value ?? ''}` : held ? `${kind}. Let go to hide it.` : `${kind}, face down. Hold to see it.`}
         {...handlers}
-        style={{ width, height, borderRadius: RADIUS.card, cursor: 'pointer' }}
+        style={{ width, height, borderRadius: RADIUS.card, cursor: faceUp ? 'default' : 'pointer' }}
       >
         <div className="pg-card-inner" style={{ width, height, boxShadow: held ? CARD_HELD : CARD_REST, borderRadius: RADIUS.card }}>
           <div className="pg-back"><CardBack width={width} height={height} /><span className="pg-foil" aria-hidden /></div>
           <div className="pg-face" aria-hidden={!held} style={{
-            background: C.bone, padding: small ? '12px 12px' : '16px 18px', boxSizing: 'border-box',
+            background: C.bone, padding: medallionFace ? 0 : small ? '12px 12px' : '16px 18px', boxSizing: 'border-box',
             display: 'flex', flexDirection: 'column',
+            // Clocktower: a thin engraved frame line just inside the card's edge
+            boxShadow: ct ? `inset 0 0 0 5px ${C.bone}, inset 0 0 0 6px ${CLOCKTOWER.brassOnBone}` : undefined,
           }}>
+            {medallionFace ? (
+              <div style={{ width: FACE_W, height: FACE_H, zoom: width / FACE_W, padding: '16px 18px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: C.ink }}>
+                  <Icon name={emblem} size={18} color={ct ? lamp.deep : undefined} />
+                  <span style={{ ...T.small, fontWeight: 560, color: inkA(0.7) }}>{faceLabel ?? kind}</span>
+                </div>
+                <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, textAlign: 'center' }}>
+                  {medallion}
+                  {value && (
+                    <div style={{ ...typeFor(lamp).reveal, fontSize: ct ? 30 : Math.min(valueSize, 34), lineHeight: '34px', color: C.ink }}>
+                      {value}
+                    </div>
+                  )}
+                  {detail && <div style={{ ...T.small, fontSize: 14, lineHeight: '20px', color: inkA(0.85) }}>{detail}</div>}
+                </div>
+                {chip && <div style={{ alignSelf: 'center' }}>{chip}</div>}
+              </div>
+            ) : (
+            <>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: C.ink }}>
-              <Icon name={emblem} size={18} color={lamp.display === 'cinzel' ? CLOCKTOWER.brassOnBone : undefined} />
+              <Icon name={emblem} size={18} color={ct ? lamp.deep : undefined} />
               <span style={{ ...T.small, fontWeight: 560, color: inkA(0.7) }}>{kind}</span>
             </div>
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 10 }}>
@@ -152,6 +188,8 @@ export function SecretCard({
                 </>
               )}
             </div>
+            </>
+            )}
           </div>
         </div>
       </div>
