@@ -27,6 +27,8 @@ export interface TokenProps {
   ariaLabel?: string
   className?: string
   style?: CSSProperties
+  /** Night seating plan (round 6): a narrower name label than the default 64 / 56. */
+  labelWidth?: number
 }
 
 /**
@@ -37,7 +39,7 @@ export interface TokenProps {
  */
 export function Token({
   name, initials, size = 44, showName, you, nominated, voted, dead, ghostVote, selected, team,
-  onClick, disabled, ariaLabel, className, style, behind,
+  onClick, disabled, ariaLabel, className, style, behind, labelWidth,
 }: TokenProps) {
   const { lamp, cardBack, lightsDown } = useGameTheme()
   const table = useTable()
@@ -131,7 +133,7 @@ export function Token({
       )}
       {withName && !plate && (
         <span style={{
-          ...T.token, maxWidth: size >= 44 ? 64 : 56, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+          ...T.token, maxWidth: labelWidth ?? (size >= 44 ? 64 : 56), overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
           color: you ? lamp.you : dead ? chalkA(0.5) : C.chalk,
         }}>
           {labelText}
@@ -142,7 +144,7 @@ export function Token({
 
   const wrapStyle: CSSProperties = {
     display: 'flex', flexDirection: 'column', alignItems: 'center', gap: size >= 44 ? 6 : 4,
-    width: withName ? (size >= 44 ? 64 : 56) : size, background: 'transparent', padding: 0, touchAction: 'manipulation',
+    width: withName ? (labelWidth ?? (size >= 44 ? 64 : 56)) : size, background: 'transparent', padding: 0, touchAction: 'manipulation',
     ...style,
   }
 

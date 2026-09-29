@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { endNight, getNeuromodTally, getNightmareBand, getPlayersForChoice, resolveAllNightChoices, resolveMoonchildRevenge, resolveNeuromodHeir, resolveRavenKeeper } from '../utils/gameLogic'
-import { GameState, NightInfoPayload } from '../types/game'
+import { GameState, NightInfoPayload, RoleId } from '../types/game'
 import { HudBar } from '../components/shared'
-import { NightChoice, NightInfoContent, isChoice } from '../components/botc/Night'
-import { TownOval } from '../components/botc/TownOval'
-import { Screen, TopStrip, ActionTray, PrimaryButton, SecondaryButton, WaitingTray, HoldToReveal, CardBack } from '../design/components'
-import { C, T, chalkA, CLOCKTOWER, CINZEL_T, BONE_EDGE } from '../design/tokens'
+import { NightChoice, NightSpread, QuietNight, isChoice } from '../components/botc/Night'
+import { InfoCard, TeamCard, Grimoire, LunaticCard } from '../components/botc/NightCards'
+import { DawnMasthead, DawnNews } from '../components/botc/Dawn'
+import { Screen, TopStrip, ActionTray, PrimaryButton, SecondaryButton, WaitingTray, Medallion } from '../design/components'
+import { C, T, chalkA, CLOCKTOWER } from '../design/tokens'
 import { useGameTheme } from '../design/theme'
-import { formatClock } from '../design/utils'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -18,36 +17,7 @@ const DAWN_SECONDS  = 20   // resolveAllNightChoices: dawnTimerEndsAt = now + 20
 
 const HudSpace = () => <div style={{ height: 'calc(56px + env(safe-area-inset-bottom))', flex: 'none' }} />
 
-function CenterClock({ seconds, caption }: { seconds: number | null; caption: string }) {
-  return (
-    <div style={{ textAlign: 'center' }}>
-      {seconds !== null && <div style={{ ...T.clock, fontSize: 28, lineHeight: '32px', color: chalkA(0.8) }}>{formatClock(seconds)}</div>}
-      <div style={{ ...T.small, color: C.smoke }}>{caption}</div>
-    </div>
-  )
-}
-
-const NUMBER_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']
-
-/** Dawn in Clocktower (S10, #6): a brass skyline, "Dawn" in Cinzel, and how many seats are empty. */
-function DawnMoment({ deaths }: { deaths: number }) {
-  const word = NUMBER_WORDS[deaths] ?? String(deaths)
-  return (
-    <div className="pg-dawn-moment" style={{ textAlign: 'center', width: 190, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-      <svg width="120" height="28" viewBox="0 0 120 28" fill="none" stroke={CLOCKTOWER.brass} strokeWidth="1.5" strokeLinejoin="round" aria-hidden>
-        <path d="M2 27h116M8 27V17h10v10M18 27V12l6-5 6 5v15M30 27V19h12v8M42 27V6l5-5 5 5v21M52 27V15h14v12M66 27V10h8v17M74 27V18l7-5 7 5v9M88 27V14h10v13M98 27V20h14v7" />
-      </svg>
-      <div style={{ ...CINZEL_T.moment, color: CLOCKTOWER.brass }}>Dawn</div>
-      {deaths > 0 && (
-        <div style={{ ...T.label, fontSize: 15, lineHeight: '20px', fontWeight: 600, color: chalkA(0.85) }}>
-          {word} {deaths === 1 ? 'seat is' : 'seats are'} empty.
-        </div>
-      )}
-    </div>
-  )
-}
-
-const list = (names: string[]) => names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+type EvilReveal = Extract<NightInfoPayload, { kind: 'evilReveal' }>
 
 export function NightScreen({ game }: { game: GameHook }) {
   const { gameState, myPlayer, myPlayerId, amHost, updateGame, leaveGame, closeRoom } = game
@@ -60,8 +30,8 @@ export function NightScreen({ game }: { game: GameHook }) {
   const dawnFiredRef = useRef(false)
   const gameStateRef = useRef(gameState)
   const amHostRef    = useRef(amHost)
-  // Clocktower (CV3): the circle's centre shows the "Night n" watermark, then the dawn moment
-  const cv3 = useGameTheme().lamp.display === 'cinzel'
+  const { lamp } = useGameTheme()
+  const ct = lamp.display === 'cinzel'
 
   useEffect(() => { gameStateRef.current = gameState })
   useEffect(() => { amHostRef.current    = amHost })
@@ -77,10 +47,8 @@ export function NightScreen({ game }: { game: GameHook }) {
   const hasMyChoice      = myPlayerId ? nightActors.includes(myPlayerId)   : false
   const hasSubmitted     = myPlayerId ? myPlayerId in nightChoices         : false
 
-  // Night timer countdown — host auto-resolves when timer hits 0. Random fallback for anyone who
-  // didn't submit in time is generated inside resolveAllNightChoices itself (host-side), not by
-  // each client self-submitting — that used to race a Firebase round-trip and almost always lost,
-  // silently dropping the auto-fill for anyone but the host.
+  // Night timer countdown — host auto-resolves when timer hits 0. Random fallback for forced actors is
+  // generated inside resolveAllNightChoices itself (host-side). Unchanged.
   useEffect(() => {
     if (!nightTimerEndsAt || nightResolved) { setTimeLeft(null); return }
     resolvedRef.current = false
@@ -124,6 +92,7 @@ export function NightScreen({ game }: { game: GameHook }) {
   const nightNumber = gameState.dayNumber + 1
   const host = Object.values(gameState.players).find(p => p.isHost)
   const others = (alive: boolean) => Object.values(gameState.players).filter(p => p.id !== myPlayerId && (!alive || p.alive)).map(p => p.id)
+  const myRole = myPlayer.displayRole as RoleId
 
   async function handleSubmitChoice(t1: string, t2?: string, t3?: string) {
     await updateGame({
@@ -133,14 +102,12 @@ export function NightScreen({ game }: { game: GameHook }) {
 
   async function handleNeuromodHeirChoice(heirId: string) {
     if (!gameState) return
-    const updates = resolveNeuromodHeir(gameState, myPlayerId, heirId)
-    await updateGame(updates as Partial<GameState>)
+    await updateGame(resolveNeuromodHeir(gameState, myPlayerId, heirId) as Partial<GameState>)
   }
 
   async function handleRKChoice(targetId: string) {
     if (!gameState) return
-    const updates = resolveRavenKeeper(gameState, myPlayerId, targetId)
-    await updateGame(updates as Partial<GameState>)
+    await updateGame(resolveRavenKeeper(gameState, myPlayerId, targetId) as Partial<GameState>)
   }
 
   async function handleMoonchildRevenge(targetId: string) {
@@ -168,18 +135,17 @@ export function NightScreen({ game }: { game: GameHook }) {
     />
   )
 
-  const infoPanel = (info: NightInfoPayload | undefined, label: string): ReactNode =>
-    info && !isChoice(info) ? <HoldToReveal label={label}><NightInfoContent info={info} /></HoldToReveal> : null
+  const preyLine = gameState.script === 'prey' && (
+    <div style={{ ...T.small, color: C.smoke, padding: '4px 16px 0', flex: 'none' }}>
+      Nightmare band {getNightmareBand(gameState)} of 3. {getNeuromodTally(gameState)} neuromods installed.
+    </div>
+  )
 
   // ── DAWN ─────────────────────────────────────────────────────────────────────
   if (nightResolved) {
-    const killedIds    = (gameState.killedLastNightIds ?? []).filter(id => gameState.players[id])
-    const myWasDead    = killedIds.includes(myPlayerId)
-    const myFinalInfo  = nightInfoMap[myPlayerId]
-    const deathsLine   = killedIds.length === 0
-      ? 'No one died in the night.'
-      : `${list(killedIds.filter(id => id !== myPlayerId).map(id => gameState.players[id].name).concat(myWasDead ? ['you'] : []))} died in the night.`
-        .replace(/^you died/, 'You died')
+    const killedIds   = (gameState.killedLastNightIds ?? []).filter(id => gameState.players[id])
+    const myFinalInfo = nightInfoMap[myPlayerId]
+    const clock = dawnTimeLeft !== null ? { secondsLeft: dawnTimeLeft, fraction: dawnTimeLeft / DAWN_SECONDS } : undefined
 
     const startDay = amHost
       ? <PrimaryButton label={busy ? 'Starting…' : 'Start the day'} onClick={handleDawnBreaks} disabled={busy} />
@@ -188,43 +154,60 @@ export function NightScreen({ game }: { game: GameHook }) {
       ? <SecondaryButton compact label={busy ? 'Starting…' : 'Start the day'} onClick={handleDawnBreaks} disabled={busy} />
       : null
 
-    const center = cv3
-      ? <DawnMoment deaths={killedIds.length} />
-      : <CenterClock seconds={dawnTimeLeft} caption="dawn" />
-
     const prompt =
-      isRKPrompt ? { info: { kind: 'chooseTarget', prompt: 'Choose a player to learn their role' } as NightInfoPayload, heading: 'You died tonight, Ravenkeeper', ids: others(false), submit: handleRKChoice, role: 'ravenkeeper' as const }
-      : isNeuromodHeirPrompt ? { info: { kind: 'chooseTarget', prompt: 'Choose a living player to inherit your neuromods' } as NightInfoPayload, heading: 'You died with neuromods left', ids: others(true), submit: handleNeuromodHeirChoice, role: myPlayer.displayRole }
-      : isMoonchildPrompt ? { info: { kind: 'chooseTarget', prompt: 'Choose a player. If they’re good, they die too.' } as NightInfoPayload, heading: 'You’re dying, Moonchild', ids: others(true), submit: handleMoonchildRevenge, role: 'moonchild' as const }
+      isRKPrompt ? { info: { kind: 'chooseTarget', prompt: 'Choose a player to learn their role' } as NightInfoPayload, heading: 'You died tonight, Ravenkeeper', ids: others(false), submit: handleRKChoice, role: 'ravenkeeper' as RoleId }
+      : isNeuromodHeirPrompt ? { info: { kind: 'chooseTarget', prompt: 'Choose a living player to inherit your neuromods' } as NightInfoPayload, heading: 'You died with neuromods left', ids: others(true), submit: handleNeuromodHeirChoice, role: myRole }
+      : isMoonchildPrompt ? { info: { kind: 'chooseTarget', prompt: 'Choose a player. If they’re good, they die too.' } as NightInfoPayload, heading: 'You’re dying, Moonchild', ids: others(true), submit: handleMoonchildRevenge, role: 'moonchild' as RoleId }
       : null
 
-    return (
-      <>
-        <Screen fixedHeight>
-          <TopStrip phase={`Night ${nightNumber}, dawn`} clock={dawnTimeLeft !== null ? { secondsLeft: dawnTimeLeft, fraction: dawnTimeLeft / DAWN_SECONDS } : undefined} />
-          <div style={{ padding: '12px 16px 0', flex: 'none', display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '45%', overflowY: 'auto' }}>
-            <div style={{ ...T.lead, color: C.chalk }} aria-live="polite">{deathsLine}</div>
-            {myWasDead && <div style={{ ...T.small, color: C.smoke, marginTop: -6 }}>You still have one ghost vote.</div>}
-            {moonchildWaiting && <div style={{ ...T.small, color: C.smoke }}>The Moonchild is choosing a final target.</div>}
-            {!prompt && infoPanel(myEvilInfo, 'Your team')}
-            {!prompt && infoPanel(myFinalInfo, 'What you learned tonight')}
-            {!prompt && isChoice(myFinalInfo) && <div style={{ ...T.small, color: C.smoke }}>Time ran out before you chose.</div>}
-          </div>
-          {prompt ? (
+    if (prompt) {
+      return (
+        <>
+          <Screen fixedHeight>
+            <TopStrip phase={`Night ${nightNumber}, dawn`} clock={clock} />
+            {preyLine}
+            {/* the one-line deaths, unless you're the only one (the header already says you died) */}
+            {killedIds.some(id => id !== myPlayerId) && <DawnMasthead gs={gameState} myPlayerId={myPlayerId} killedIds={killedIds} compact />}
             <NightChoice
               key={`${myPlayerId}-${prompt.heading}`}
               gs={gameState} myPlayerId={myPlayerId} roleId={prompt.role} info={prompt.info}
               selectable={prompt.ids} onSubmit={t1 => prompt.submit(t1)} heading={prompt.heading}
-              center={center} tray={startDaySecondary}
+              dyingIds={killedIds} tray={startDaySecondary}
             />
-          ) : (
-            <>
-              <div style={{ flex: 1, minHeight: 240, display: 'flex' }}>
-                <TownOval gs={gameState} myPlayerId={myPlayerId} center={center} dyingIds={killedIds} pool="dawn" />
-              </div>
-              <ActionTray>{startDay}</ActionTray>
-            </>
-          )}
+            <HudSpace />
+          </Screen>
+          {hud}
+        </>
+      )
+    }
+
+    const sections: { key: string; label: string; card: JSX.Element }[] = []
+    if (myFinalInfo && isChoice(myFinalInfo)) {
+      sections.push({ key: 'late', label: 'Tonight', card: (
+        <div style={{ borderRadius: 12, border: `1.5px dashed ${chalkA(0.3)}`, padding: '12px 14px', ...T.label, fontSize: 15, color: chalkA(0.85) }}>Time ran out before you chose.</div>
+      ) })
+    } else if (myFinalInfo) {
+      sections.push({ key: 'info', label: 'What you learned tonight', card: myFinalInfo.kind === 'grimoire'
+        ? <Grimoire entries={myFinalInfo.entries} youName={myPlayer.name} style={{ maxHeight: 280 }} />
+        : <InfoCard info={myFinalInfo} roleId={myRole} /> })
+    }
+    if (myEvilInfo?.kind === 'evilReveal') sections.push({ key: 'team', label: 'Your team', card: <TeamCard info={myEvilInfo} /> })
+
+    // Waiting on the Moonchild: the same fact the old line gave, on a raised card with the Moonchild's medallion.
+    const status = moonchildWaiting ? (
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', borderRadius: 12, background: ct ? CLOCKTOWER.raised : lamp.raised, boxShadow: `inset 0 0 0 1px ${chalkA(0.1)}` }}>
+        <Medallion roleId="moonchild" size={44} surface={ct ? 'night' : 'prey'} />
+        <div style={{ ...T.label, fontSize: 15, fontWeight: 600, color: C.chalk }}>The Moonchild is choosing a final target.</div>
+      </div>
+    ) : undefined
+
+    return (
+      <>
+        <Screen fixedHeight>
+          <TopStrip phase={`Night ${nightNumber}, dawn`} clock={clock} />
+          {preyLine}
+          <DawnNews gs={gameState} myPlayerId={myPlayerId} killedIds={killedIds} sections={sections} status={status} />
+          <ActionTray>{startDay}</ActionTray>
           <HudSpace />
         </Screen>
         {hud}
@@ -234,8 +217,9 @@ export function NightScreen({ game }: { game: GameHook }) {
 
   // ── NIGHT ────────────────────────────────────────────────────────────────────
   const playersForChoice = getPlayersForChoice(gameState, myPlayerId).map(p => p.id)
+  const clock = timeLeft !== null ? { secondsLeft: timeLeft, fraction: timeLeft / NIGHT_SECONDS } : undefined
 
-  // Lunatic live feed — real demon sees Lunatic's current night selection in real time
+  // Lunatic live feed — the real demon sees the Lunatic's current night selection in real time
   const lunaticPlayer = (gameState.script === 'badMoonRising' && gameState.impOwnerId === myPlayerId)
     ? Object.values(gameState.players).find(p => p.role === 'lunatic')
     : undefined
@@ -244,84 +228,62 @@ export function NightScreen({ game }: { game: GameHook }) {
     ? [lunaticChoice.t1, lunaticChoice.t2, lunaticChoice.t3].filter(Boolean).map(id => gameState.players[id as string]?.name).filter(Boolean) as string[]
     : []
 
-  const isSpy = myPlayer.role === 'spy'
-  // The Spy's Grimoire, and any night actor whose info isn't a choice (e.g. a count), is shown
-  // during the night, as before.
-  const showPassiveInfo = !!myInfo && !isChoice(myInfo) && (isSpy || hasMyChoice)
-  const showSleepScreen = !myEvilInfo && !hasMyChoice && !showPassiveInfo
-  const center = cv3
-    ? <div style={{ ...CINZEL_T.watermark, color: 'rgba(194,163,94,.45)', width: 150, textAlign: 'center' }}>Night {nightNumber}</div>
-    : <CenterClock seconds={timeLeft} caption="until dawn" />
-  const clock = timeLeft !== null ? { secondsLeft: timeLeft, fraction: timeLeft / NIGHT_SECONDS } : undefined
+  const team = myEvilInfo?.kind === 'evilReveal' ? myEvilInfo as EvilReveal : undefined
+  const passive = myInfo && !isChoice(myInfo) ? myInfo : undefined
+  const choosing = !!myInfo && hasMyChoice && isChoice(myInfo)
 
-  const preyLine = gameState.script === 'prey' && (
-    <div style={{ ...T.small, color: C.smoke, padding: '4px 16px 0', flex: 'none' }}>
-      Nightmare band {getNightmareBand(gameState)} of 3. {getNeuromodTally(gameState)} neuromods installed.
-    </div>
-  )
-
-  const panels = (
-    <>
-      {infoPanel(myEvilInfo, 'Your team')}
-      {showPassiveInfo && infoPanel(myInfo, 'What you learned tonight')}
-      {lunaticPlayer && (
-        <HoldToReveal label="What the Lunatic chose" minHeight={72}>
-          <p style={{ ...T.body, color: C.ink, margin: 0 }}>{lunaticTargets.length ? list(lunaticTargets) : 'The Lunatic hasn’t chosen yet.'}</p>
-        </HoldToReveal>
-      )}
-    </>
-  )
-  const hasPanels = !!myEvilInfo || showPassiveInfo || !!lunaticPlayer
+  let body: JSX.Element
+  if (isNeuromodHeirPrompt) {
+    body = (
+      <NightChoice key={myPlayerId} gs={gameState} myPlayerId={myPlayerId} roleId={myRole}
+        info={{ kind: 'chooseTarget', prompt: 'Choose a living player to inherit your neuromods' }}
+        heading="You died with neuromods left" selectable={others(true)} onSubmit={t1 => handleNeuromodHeirChoice(t1)} />
+    )
+  } else if (choosing) {
+    // The band above the plan: your team (first night), the Lunatic's live choice, any passive info
+    const band = (team || lunaticPlayer || passive) ? (
+      <>
+        {team && <TeamCard info={team} />}
+        {passive && passive.kind !== 'grimoire' && <InfoCard info={passive} roleId={myRole} />}
+        {lunaticPlayer && <LunaticCard lunaticName={lunaticPlayer.name} targets={lunaticTargets} />}
+      </>
+    ) : undefined
+    body = (
+      <NightChoice key={myPlayerId} gs={gameState} myPlayerId={myPlayerId} roleId={myRole} info={myInfo!}
+        selectable={playersForChoice} submitted={hasSubmitted} timedOut={timeLeft === 0}
+        initial={nightChoices[myPlayerId]} onSubmit={handleSubmitChoice} band={band} />
+    )
+  } else if (team || passive || lunaticPlayer) {
+    // Something to read, nothing to choose: the Spy's grimoire, the evil team on the first night
+    const grimoire = passive?.kind === 'grimoire' ? passive : undefined
+    body = (
+      <NightSpread gs={gameState} myPlayerId={myPlayerId} roleId={myRole} seatInCards={!!grimoire}
+        prompt={grimoire ? 'Read the Grimoire. Nothing to choose tonight.' : team ? (team.iAmDemon ? 'Meet your Minions. Nothing to choose tonight.' : 'Meet your Demon. Nothing to choose tonight.') : undefined}>
+        {team && <TeamCard info={team} full={!grimoire} />}
+        {grimoire && <Grimoire entries={grimoire.entries} youName={myPlayer.name} style={{ flex: '1 1 auto' }} />}
+        {passive && !grimoire && <InfoCard info={passive} roleId={myRole} />}
+        {lunaticPlayer && <LunaticCard lunaticName={lunaticPlayer.name} targets={lunaticTargets} />}
+      </NightSpread>
+    )
+  } else {
+    body = (
+      <>
+        <QuietNight nightNumber={nightNumber} />
+        <ActionTray><WaitingTray names={[]} label="Waiting for dawn" /></ActionTray>
+      </>
+    )
+  }
 
   return (
     <>
       <Screen fixedHeight>
         <TopStrip phase={`Night ${nightNumber}`} clock={clock} />
         {preyLine}
-        {hasPanels && <div style={{ padding: '12px 16px 0', flex: 'none', display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '40%', overflowY: 'auto' }}>{panels}</div>}
-
-        {isNeuromodHeirPrompt ? (
-          <NightChoice
-            key={myPlayerId}
-            gs={gameState} myPlayerId={myPlayerId} roleId={myPlayer.displayRole}
-            info={{ kind: 'chooseTarget', prompt: 'Choose a living player to inherit your neuromods' }}
-            heading="You died with neuromods left" selectable={others(true)} center={center}
-            onSubmit={t1 => handleNeuromodHeirChoice(t1)}
-          />
-        ) : myInfo && hasMyChoice && isChoice(myInfo) ? (
-          <NightChoice
-            key={myPlayerId}
-            gs={gameState} myPlayerId={myPlayerId} roleId={myPlayer.displayRole} info={myInfo}
-            selectable={playersForChoice} center={center}
-            submitted={hasSubmitted} timedOut={timeLeft === 0}
-            onSubmit={handleSubmitChoice}
-          />
-        ) : (
-          <>
-            {showSleepScreen && (
-              // #3 quiet night: a blank card turns face down (no role is ever shown), then the line settles in
-              <div style={{ padding: '12px 16px 0', flex: 'none', display: 'flex', alignItems: 'center', gap: 12 }}>
-                <span aria-hidden style={{ position: 'relative', width: 40, height: 56, flex: 'none' }}>
-                  <span className="pg-quiet-card-away" style={{ position: 'absolute', inset: 0, borderRadius: 6, background: C.bone, boxShadow: `0 2px 0 ${BONE_EDGE}` }} />
-                  <span className="pg-quiet-card-back" style={{ position: 'absolute', inset: 0 }}>
-                    <CardBack width={40} height={56} radius={6} style={{ boxShadow: `0 2px 0 ${BONE_EDGE}` }} />
-                  </span>
-                </span>
-                <div className="pg-quiet-line">
-                  <div style={{ ...T.lead, color: C.chalk }}>Nothing to do tonight</div>
-                  <div style={{ ...T.small, color: C.smoke, marginTop: 2 }}>Keep your eyes down until dawn.</div>
-                </div>
-              </div>
-            )}
-            <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
-              <TownOval gs={gameState} myPlayerId={myPlayerId} center={center} pool={showSleepScreen ? 'quiet' : 'nightfall'} />
-            </div>
-            <ActionTray><WaitingTray names={[]} label="Waiting for dawn" /></ActionTray>
-          </>
-        )}
+        {body}
         <HudSpace />
       </Screen>
       {hud}
     </>
   )
 }
+

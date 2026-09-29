@@ -1,0 +1,68 @@
+/* ==========================================================================
+   motion-night.css — Night and dawn, round 6 (final_A/night/HANDOFF_NIGHT.md, spec/night-screens.md §7)
+   Import after motion.css (src/index.css). Reuses motion.css's tokens and keyframes:
+   pg-fade-in, pg-fade-up, pg-turn-away, pg-turn-in, pg-draw, pg-shroud, pg-dim.
+   Rules as motion.css: play once on the event, replay by changing the React key, never loop.
+   Individual transform properties (scale, translate) are used wherever the element already has a
+   transform (LampPool centres itself with translate(-50%, -50%)).
+   ========================================================================== */
+
+:root {
+  --pg-dur-plan: 280ms;      /* a seat settling into the plan */
+  --pg-dur-fill: 240ms;      /* #4 the name writing onto the card (same as the ring) */
+  --pg-dur-seal: 260ms;      /* #4b the card turning face down */
+  --pg-dur-info: 360ms;      /* #6b a card arriving at dawn */
+}
+
+/* ---------- #2 Nightfall (redrawn). The sky and stars are unchanged (.pg-sky-in, .pg-stars-in).
+   0 ms sky starts · 300 ms header · 400 ms seats settle, 20 ms apart · 600 ms your pool opens · 700 ms cards */
+.pg-night-head { animation: pg-fade-up var(--pg-dur-plan) var(--pg-ease-out) 300ms 1 both; }
+.pg-plan-seat { animation: pg-plan-in var(--pg-dur-plan) var(--pg-ease-out) calc(400ms + var(--i, 0) * 20ms) 1 both; }
+@keyframes pg-plan-in { from { opacity: 0; translate: 0 -6px; } to { opacity: 1; translate: 0 0; } }
+.pg-pool-to-yours { animation: pg-pool-open 600ms var(--pg-ease-inout) 600ms 1 both; }
+@keyframes pg-pool-open { from { opacity: 0; scale: .5 .3; } to { opacity: 1; scale: 1 1; } }
+.pg-night-cards { animation: pg-fade-up var(--pg-dur-plan) var(--pg-ease-out) 700ms 1 both; }
+
+/* ---------- #3 The quiet night (redrawn). The card turns face down (motion.css .pg-quiet-card-away / -back),
+   the pool narrows to a sliver, then the line settles (.pg-quiet-line). */
+.pg-quiet-sliver { animation: pg-quiet-sliver var(--pg-dur-quiet, 600ms) var(--pg-ease-inout) 1 forwards; }
+@keyframes pg-quiet-sliver { to { scale: 1 .14; opacity: .9; } }
+
+/* ---------- #4 Your choice. The Chalk ring (motion.css .pg-choice-ring) draws round the token in the plan;
+   the name writes onto the choice card left to right, and the gold button renames itself (keyed by label). */
+.pg-slot-fill { animation: pg-slot-fill var(--pg-dur-fill) var(--pg-ease-inout) 1 both; }
+@keyframes pg-slot-fill { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+/* ---------- #4b Sending: the card turns face down to the printed back, then the Bone band with your choice
+   settles across it. The tray locks (motion.css .pg-tray-lock). */
+.pg-seal-in { animation: pg-turn-in var(--pg-dur-seal) var(--pg-ease-out) 1 both; }
+.pg-seal-band { animation: pg-fade-up 200ms var(--pg-ease-out) var(--pg-dur-seal) 1 both; }
+
+/* ---------- #5 The Demon's choice. The red arc and notch (motion.css .pg-demon-arc / .pg-demon-notch) tick
+   into the token; on sending, a red seal presses into the band's end (this phone only). */
+.pg-demon-seal { animation: pg-seal-press 180ms var(--pg-ease-out) calc(var(--pg-dur-seal) + 200ms) 1 both; }
+@keyframes pg-seal-press { 0% { opacity: 0; scale: 1.35; } 70% { opacity: 1; scale: .96; } 100% { opacity: 1; scale: 1; } }
+
+/* ---------- #6 Dawn (redrawn): the dawn sky (.pg-sky-in), stars out (.pg-stars-out), the pool opens behind the
+   masthead, the skyline fades in (.pg-dawn-moment), each death turns face down (.pg-death-in, --pg-death-delay:
+   1200 + n × 300 ms). */
+.pg-dawn-open { animation: pg-pool-open var(--pg-dur-light, 1200ms) var(--pg-ease-light, cubic-bezier(.4, 0, .2, 1)) 1 both; }
+
+/* ---------- #6b New: what you learned arrives. After the last death (--pg-info-delay = 1200 + n × 300 + 200 ms,
+   then 160 ms per section), each section rises 12 px into place. */
+.pg-dawn-info { animation: pg-info-in var(--pg-dur-info) var(--pg-ease-out) var(--pg-info-delay, 1400ms) 1 both; }
+@keyframes pg-info-in { 0% { opacity: 0; translate: 0 12px; } 80% { opacity: 1; translate: 0 -1px; } 100% { opacity: 1; translate: 0 0; } }
+
+/* ---------- Reduced motion. motion.css already cuts every pg- animation to its end state (1 ms, no delay).
+   These become a 120 ms fade instead, because the change would otherwise be missed. */
+@media (prefers-reduced-motion: reduce) {
+  .pg-night-cards, .pg-dawn-info, .pg-seal-band, .pg-slot-fill {
+    animation-name: pg-fade-in !important;
+    animation-duration: var(--pg-dur-fade, 120ms) !important;
+    animation-timing-function: linear !important;
+    translate: none !important; scale: none !important; clip-path: none !important;
+  }
+  .pg-plan-seat, .pg-night-head, .pg-pool-to-yours, .pg-dawn-open, .pg-quiet-sliver, .pg-demon-seal, .pg-seal-in {
+    animation-duration: 1ms !important; animation-delay: 0s !important;
+  }
+}

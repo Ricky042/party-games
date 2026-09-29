@@ -1,5 +1,6 @@
 @import './design/motion.css';
 @import './design/motion-hv4.css';
+@import './design/motion-night.css';
 @import './design/design.css';
 
 @tailwind base;

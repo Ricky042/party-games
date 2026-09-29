@@ -161,3 +161,43 @@ export function ovalSeatPositions(n: number, g: OvalGeometry): { x: number; y: n
   }
   return out
 }
+
+// ── Night and dawn (round 6): the seating plan ──────────────────────────────────────────────────
+/** Smallest cell in the seating plan: a 56 px name label under the token. */
+export const PLAN_MIN_CELL = 56
+/** Row pitch in the seating plan: token + gap + 14 px label + 12 (ring, notch and air). */
+export const planRowHeight = (tokenSize: number) => (tokenSize >= 44 ? 76 : 66)
+
+export interface PlanLayout {
+  cols: number
+  rows: number
+  /** width of one cell (the container width / cols) */
+  cellWidth: number
+  /** name label width: min(64, cell − 4) */
+  labelWidth: number
+  rowHeight: number
+  /** total height of the plan */
+  height: number
+}
+
+/**
+ * The night seating plan (spec/night-screens.md §2): everyone but you, in seat order clockwise from your left,
+ * in a grid. As many columns as fit at PLAN_MIN_CELL, then balanced so rows differ by at most one:
+ *   maxCols = floor(width / 56); rows = ceil(n / maxCols); cols = ceil(n / rows)
+ * 375 wide (343 content): 6 columns; 360 wide (328): 5. The last row is centred.
+ */
+export function planLayout(width: number, count: number, tokenSize: number): PlanLayout {
+  const maxCols = Math.max(1, Math.floor(width / PLAN_MIN_CELL))
+  const rows = count > 0 ? Math.ceil(count / maxCols) : 0
+  const cols = rows > 0 ? Math.ceil(count / rows) : 1
+  const cellWidth = width / cols
+  const rowHeight = planRowHeight(tokenSize)
+  return { cols, rows, cellWidth, labelWidth: Math.min(64, Math.floor(cellWidth - 4)), rowHeight, height: rows * rowHeight }
+}
+
+/** Seat order for the plan: the players after you, clockwise, ending with the player on your right. */
+export function clockwiseFromLeft(seatOrder: string[], myId: string): string[] {
+  const i = seatOrder.indexOf(myId)
+  if (i < 0) return seatOrder.slice()
+  return [...seatOrder.slice(i + 1), ...seatOrder.slice(0, i)]
+}
