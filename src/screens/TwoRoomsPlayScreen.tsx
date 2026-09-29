@@ -6,7 +6,7 @@ import {
 import type { TRBGameState, TRBPlayer, TRBTeam } from '../types/twoRooms'
 import { RoomSettingsSheet, ConfirmRoomExit } from '../components/shared'
 import {
-  Screen, TopStrip, ActionTray, PrimaryButton, DangerButton, WaitingTray, SecretCard, HUD, Sheet,
+  Screen, TopStrip, ActionTray, PrimaryButton, DangerButton, WaitingTray, SecretCard, HUD, Sheet, LampPool,
 } from '../design/components'
 import type { HudItem } from '../design/components'
 import { C, T, chalkA, inkA } from '../design/tokens'
@@ -206,7 +206,10 @@ export function TwoRoomsPlayScreen({ game }: { game: GameHook }) {
               <div style={{ ...T.lead, color: C.chalk }}>Go to room {room ?? '?'}</div>
               <div style={{ ...T.small, color: C.smoke, marginTop: 2 }}>Your room is public. Your team and role stay on the card.</div>
             </div>
-            <RoomRoleCard me={trbMyPlayer} width={cardWidth} reveal />
+            <div style={{ position: 'relative', display: 'flex', justifyContent: 'center' }}>
+              <LampPool width={Math.min(window.innerWidth, 480) - 24} height={Math.round(cardWidth * 1.4 * 1.15)} />
+              <RoomRoleCard me={trbMyPlayer} width={cardWidth} reveal />
+            </div>
           </div>
           {tray && <ActionTray>{tray}</ActionTray>}
           <HudSpace />

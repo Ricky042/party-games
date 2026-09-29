@@ -423,7 +423,7 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
     </span>
   )
 
-  function layout(strip: ReactNode, body: ReactNode, tray: ReactNode, sheets?: ReactNode) {
+  function layout(strip: ReactNode, body: ReactNode, tray: ReactNode, sheets?: ReactNode, yourTurn = false) {
     return (
       <>
         <Screen fixedHeight>
@@ -431,7 +431,7 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
           <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 16px 12px', display: 'flex', flexDirection: 'column', gap: 16 }}>
             {body}
           </div>
-          {tray && <ActionTray>{tray}</ActionTray>}
+          {tray && <ActionTray yourTurn={yourTurn}>{tray}</ActionTray>}
           <HudSpace />
         </Screen>
         {hud}
@@ -499,6 +499,7 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
             onBid={() => startBid(Math.min(challengeBid, maxBid))} onClose={() => setWantsToBid(false)} />
         )}
       </>,
+      isMyTurn && !me.eliminated,
     )
   }
 
@@ -546,6 +547,8 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
         <HandPanel hand={me.hand} stack={me.stack} />
       </>,
       tray,
+      undefined,
+      myBiddingTurn,
     )
   }
 
@@ -594,6 +597,8 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
         {!isFlipper && <HandPanel hand={me.hand} stack={me.stack} />}
       </>,
       tray,
+      undefined,
+      isFlipper && isMyTurn,
     )
   }
 
