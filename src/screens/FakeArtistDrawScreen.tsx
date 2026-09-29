@@ -7,7 +7,7 @@ import { StrokeLegend, strokeColor } from '../components/fa/Drawing'
 import {
   Screen, TopStrip, IconButton, ActionTray, PrimaryButton, WaitingTray, SecretCard, Sheet,
 } from '../design/components'
-import { C, T, chalkA, inkA } from '../design/tokens'
+import { C, T, chalkA, inkA, POOL_RIM } from '../design/tokens'
 import { useGameTheme } from '../design/theme'
 
 type GameHook = ReturnType<typeof useGame>
@@ -94,6 +94,8 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
   const pathRef      = useRef('')
   const faGameRef    = useRef(faGameState)
   const isMyTurnRef  = useRef(false)
+  // Strokes already on the canvas when this screen appeared don't replay their draw-in
+  const seenStrokes  = useRef<Set<number> | null>(null)
   const submittedRef = useRef(false)
   const prevIsMyTurnRef = useRef(false)
 
@@ -208,6 +210,7 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
 
   const currentDrawer  = currentDrawerId ? players[currentDrawerId] : null
   const strokeList     = Object.values(faGameState.strokes ?? {}).sort((a, b) => a.stepIndex - b.stepIndex)
+  if (seenStrokes.current === null) seenStrokes.current = new Set(strokeList.map(s => s.stepIndex))
   const numPlayers     = Object.keys(players).length
   const totalRounds    = numPlayers > 0 ? Math.ceil(drawTotalSteps / numPlayers) : 2
   const currentRound   = numPlayers > 0 ? Math.floor(drawStep / numPlayers) + 1 : 1
@@ -266,7 +269,9 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
             role="img"
             aria-label={isMyTurn ? 'Drawing canvas. Draw your stroke here.' : 'The drawing'}
             style={{
-              height: '100%', maxWidth: '100%', aspectRatio: '1', borderRadius: 14, background: lamp.raised,
+              // #21: on your turn the lamp pool slides under the canvas
+              height: '100%', maxWidth: '100%', aspectRatio: '1', borderRadius: 14, background: isMyTurn ? lamp.pool : lamp.raised,
+              boxShadow: isMyTurn ? POOL_RIM : undefined, transition: 'background-color 400ms var(--pg-ease-inout)',
               cursor: canDraw ? 'crosshair' : 'default', touchAction: 'none',
               outline: isMyTurn ? `2px solid ${C.highlighter}` : 'none', outlineOffset: 2,
             }}
@@ -276,7 +281,9 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
             onPointerCancel={onPointerUp}
           >
             {strokeList.map(s => (
-              <path key={s.stepIndex} d={s.path || 'M 0 0'} stroke={strokeColor(faGameState, s.playerId, faMyPlayer?.id)} strokeWidth={4} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+              // #20: another player's new stroke draws itself along its path
+              <path key={s.stepIndex} d={s.path || 'M 0 0'} pathLength={1}
+                className={!seenStrokes.current?.has(s.stepIndex) && s.playerId !== faMyPlayer?.id ? 'pg-stroke' : undefined} stroke={strokeColor(faGameState, s.playerId, faMyPlayer?.id)} strokeWidth={4} fill="none" strokeLinecap="round" strokeLinejoin="round" />
             ))}
             {currentPath && (
               <path d={currentPath} stroke={C.highlighter} strokeWidth={4} fill="none" strokeLinecap="round" strokeLinejoin="round" />
@@ -287,12 +294,12 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
           <StrokeLegend gs={faGameState} myId={faMyPlayer?.id} />
         </div>
 
-        <ActionTray safeBottom>
+        <ActionTray safeBottom yourTurn={isMyTurn && timeLeft !== 0}>
           {isMyTurn ? (
-            <>
+            <div className="pg-tray-lift" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <PrimaryButton label="Done, pass it on" onClick={handleSubmit} disabled={!currentPath || timeLeft === 0} />
               {!currentPath && <div style={{ ...T.small, color: C.smoke, textAlign: 'center', marginTop: -2 }}>Draw one line on the canvas first.</div>}
-            </>
+            </div>
           ) : (
             <WaitingTray names={currentDrawer ? [currentDrawer.name] : []} label={`Waiting for ${currentDrawer?.name ?? 'the next player'} to draw`} />
           )}

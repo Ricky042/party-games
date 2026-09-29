@@ -121,9 +121,15 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
             <h1 style={{ ...T.title, color: C.chalk, margin: 0 }}>{fakeWon ? 'The Fake Artist wins' : 'The artists win'}</h1>
             {gs.winReason && <p style={{ ...T.body, color: C.chalk, margin: '6px 0 0' }}>{gs.winReason}</p>}
             <div style={{ marginTop: 16, padding: '12px 14px', borderRadius: 12, background: 'var(--pg-raised)', display: 'flex', gap: 12, alignItems: 'center' }}>
-              <Token name={fake?.name ?? '?'} initials={initials[order.indexOf(fakeArtistId)] ?? '?'} showName={false} you={fakeArtistId === myId} />
+              {/* #22: a chalk circle draws round the Fake, then the line fades up */}
+              <span style={{ position: 'relative', display: 'flex', flex: 'none' }}>
+                <Token name={fake?.name ?? '?'} initials={initials[order.indexOf(fakeArtistId)] ?? '?'} showName={false} you={fakeArtistId === myId} />
+                <svg aria-hidden width={60} height={60} viewBox="0 0 60 60" style={{ position: 'absolute', left: -8, top: -8, overflow: 'visible', pointerEvents: 'none' }}>
+                  <ellipse className="pg-fake-circle" pathLength={100} cx={30} cy={30} rx={28} ry={27} fill="none" stroke={C.chalk} strokeWidth={2.5} strokeLinecap="round" transform="rotate(-80 30 30)" />
+                </svg>
+              </span>
               <div style={{ minWidth: 0 }}>
-                <div style={{ ...T.label, color: C.chalk }}>{fakeArtistId === myId ? 'You were' : `${fake?.name} was`} the Fake Artist.</div>
+                <div className="pg-fake-name" style={{ ...T.label, color: C.chalk }}>{fakeArtistId === myId ? 'You were' : `${fake?.name} was`} the Fake Artist.</div>
                 <div style={{ ...T.small, color: C.smoke }}>The word was {gs.word} ({gs.category}).</div>
                 {guessed && (
                   <div style={{ ...T.small, color: C.chalk, display: 'flex', alignItems: 'center', gap: 5, marginTop: 2 }}>
