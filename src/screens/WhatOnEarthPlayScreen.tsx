@@ -13,7 +13,7 @@ import {
   Screen, TopStrip, ActionTray, PrimaryButton, SecondaryButton, DangerButton, WaitingTray, HUD, Sheet,
 } from '../design/components'
 import type { HudItem } from '../design/components'
-import { C, T, chalkA, inkA, POOL_RIM, BONE_EDGE, DISPLAY } from '../design/tokens'
+import { C, T, chalkA, inkA, POOL_RIM, BONE_EDGE } from '../design/tokens'
 import { cardBackBackground } from '../design/cardBacks'
 import { Icon } from '../design/icons'
 import { useGameTheme } from '../design/theme'
@@ -122,10 +122,15 @@ function TranslatorCard({ playerId, turnKey, guesses }: { playerId: string; turn
     prevGuesses.current = guesses
   }, [guesses])
 
+  // Tiles turning back face up (un-used): they play the same flip in reverse for 300 ms
+  const [unflipping, setUnflipping] = useState<Set<number>>(() => new Set())
   function toggleTile(i: number) {
     const used = new Set(state.used)
-    if (used.has(i)) used.delete(i)
-    else used.add(i)
+    if (used.has(i)) {
+      used.delete(i)
+      setUnflipping(s => new Set(s).add(i))
+      window.setTimeout(() => setUnflipping(s => { const n = new Set(s); n.delete(i); return n }), 320)
+    } else used.add(i)
     if (used.size >= state.seq.length) {
       setState(dealNewTranslatorCard(playerId, turnKey))
       return
@@ -153,6 +158,7 @@ function TranslatorCard({ playerId, turnKey, guesses }: { playerId: string; turn
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gridAutoRows: 'minmax(52px, 1fr)', gap: 8, flex: 1 }}>
         {state.seq.map((ch, i) => {
           const used = state.used.has(i)
+          const back = !used && unflipping.has(i)
           const wild = ch === '_'
           return (
             <button
@@ -168,16 +174,17 @@ function TranslatorCard({ playerId, turnKey, guesses }: { playerId: string; turn
                 touchAction: 'manipulation', perspective: 400,
               }}
             >
-              <span key={used ? 'used' : 'face'} className={used ? 'pg-letter-away' : undefined} aria-hidden style={{
+              {/* the letter: heavy Recursive (Bodoni's hairlines vanished at this size); a blank is a thick bar */}
+              <span key={used ? 'face-away' : back ? 'face-in' : 'face'} className={used ? 'pg-letter-away' : back ? 'pg-letter-in' : undefined} aria-hidden style={{
                 position: 'absolute', inset: 0, borderRadius: 10, background: C.bone, color: C.ink,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 boxShadow: `0 2px 0 ${BONE_EDGE}, 0 3px 0 ${inkA(0.35)}`,
-                ...DISPLAY.bodoni, fontVariationSettings: "'opsz' 96", fontWeight: 700, fontSize: wild ? 32 : 40, lineHeight: 1,
+                ...T.code, fontSize: 36, lineHeight: 1, letterSpacing: 0,
               }}>
-                {wild ? '_' : ch}
+                {wild ? <span style={{ width: 26, height: 5, borderRadius: 3, background: C.ink, marginTop: 20 }} /> : ch}
               </span>
-              {used && (
-                <span key="back" className="pg-letter-in" aria-hidden style={{
+              {(used || back) && (
+                <span key={used ? 'back-in' : 'back-away'} className={used ? 'pg-letter-in' : 'pg-letter-away'} aria-hidden style={{
                   position: 'absolute', inset: 0, borderRadius: 10, display: 'block',
                   background: cardBackBackground(cardBack, lamp, 0.5),
                 }} />
