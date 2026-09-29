@@ -1370,9 +1370,8 @@ All of the previously-listed "high priority" and most "medium priority" items (S
 ### Direction A follow-ups
 
 1. **36 role glyphs still to draw** (Bad Moon Rising 17, Prey 19) — they use the frame + initial fallback; see `design_handoff_party_games/final_A/spec/icons-missing.md`.
-2. **Spyfall motion #17 (map unfolds on your card) and #19 (the Mole's pin pulled)** aren't wired; the CSS exists in `motion.css`.
-3. **Exact per-screen measurements** from `final_A/spec/cv3-screens-*.md` weren't matched pixel for pixel; screens use flexible layouts.
-4. `HOME_POOL`, `HoldToReveal` and SeatingOval's night pool modes are unused and can be deleted in the next clean-up; `tabletop.ts` has one unused-variable lint warning (`_end`).
+2. **Exact per-screen measurements** from `final_A/spec/cv3-screens-*.md` weren't matched pixel for pixel; screens use flexible layouts.
+3. `HOME_POOL`, `HoldToReveal` and SeatingOval's night pool modes are unused and can be deleted in the next clean-up; `tabletop.ts` has one unused-variable lint warning (`_end`).
 
 ### Low priority (polish)
 

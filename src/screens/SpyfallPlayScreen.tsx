@@ -15,7 +15,8 @@ import {
 import type { HudItem } from '../design/components'
 import { C, T, chalkA, inkA } from '../design/tokens'
 import { Icon } from '../design/icons'
-import { initialsFor } from '../design/utils'
+import type { IconName } from '../design/icons'
+import { initialsFor, revealFontSize } from '../design/utils'
 
 type GameHook = ReturnType<typeof useGame>
 type Round = NonNullable<SpyfallGameState['currentRound']>
@@ -30,15 +31,46 @@ function RedactionBar({ width }: { width: string }) {
   return <div style={{ height: 30, width, borderRadius: 3, background: 'repeating-linear-gradient(97deg,#1F1A15 0 6px,#2d261e 6px 12px)' }} />
 }
 
-function MoleFace({ small }: { small?: boolean }) {
+function MoleFace({ small, animate }: { small?: boolean; animate?: boolean }) {
+  // #17: the first time the Mole sees their card, the redaction bars sweep across
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: small ? 10 : 16 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <RedactionBar width="80%" />
-        <RedactionBar width="55%" />
+        <div className={animate ? 'pg-redact' : undefined}><RedactionBar width="80%" /></div>
+        <div className={animate ? 'pg-redact' : undefined} style={{ animationDelay: '120ms' }}><RedactionBar width="55%" /></div>
       </div>
       <div style={{ ...T.reveal, fontSize: small ? 26 : 34, lineHeight: 1.1, color: C.ink }}>You’re the Mole</div>
       <div style={{ ...T.body, fontSize: small ? 14 : 16, lineHeight: small ? '20px' : '24px', color: inkA(0.85) }}>Blend in. Guess the location before they find you.</div>
+    </div>
+  )
+}
+
+/** Spyfall locations with their own icon; the rest use the map pin. */
+const LOCATION_ICON: Record<string, IconName> = {
+  submarine: 'submarine', diner: 'diner', 'ski lodge': 'skiLodge', hospital: 'hospital', circus: 'circus', airplane: 'airplane',
+  'circus tent': 'circus', 'passenger plane': 'airplane',
+}
+
+/**
+ * #17: your location on the card. The first time you see it, the map "unfolds" (the icon's left half,
+ * then its right half, swing open) and the name fades in; after that it simply shows.
+ */
+function LocationFace({ location, detail, small, animate }: { location: string; detail: string; small?: boolean; animate?: boolean }) {
+  const icon = LOCATION_ICON[location.trim().toLowerCase()] ?? 'pin'
+  const size = small ? 52 : 72
+  const half = (side: 'left' | 'right') => (
+    <span className={animate ? (side === 'left' ? 'pg-map-left' : 'pg-map-right') : undefined}
+      style={{ width: size / 2, height: size, overflow: 'hidden', display: 'block', position: 'relative' }}>
+      <span style={{ position: 'absolute', top: 0, left: side === 'left' ? 0 : -size / 2, display: 'flex', color: C.ink }}>
+        <Icon name={icon} size={size} strokeWidth={1.4} />
+      </span>
+    </span>
+  )
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: small ? 8 : 12, textAlign: 'center' }}>
+      <span aria-hidden style={{ display: 'flex' }}>{half('left')}{half('right')}</span>
+      <div className={animate ? 'pg-map-name' : undefined} style={{ ...T.reveal, fontSize: small ? 26 : Math.min(40, revealFontSize(location)), lineHeight: 1.1, color: C.ink }}>{location}</div>
+      <div style={{ ...T.body, fontSize: small ? 14 : 15, lineHeight: '20px', color: inkA(0.85) }}>{detail}</div>
     </div>
   )
 }
@@ -48,17 +80,21 @@ function SpyfallCard({ round, myPlayerId, width, reveal, onFirstSeen }: {
 }) {
   const isMole = round.spyId === myPlayerId
   const role = round.roleAssignments[myPlayerId]
+  // The face plays its moment the first time you look (#17), then stays still
+  const [seen, setSeen] = useState(false)
   return (
     <SecretCard
       kind="Your location"
       value={isMole ? undefined : round.location}
-      detail={isMole ? undefined : role ? `You’re the ${role}.` : 'Pick your role at this location below.'}
-      face={isMole ? <MoleFace small={width < 220} /> : undefined}
+      face={isMole
+        ? <MoleFace key={seen ? 'seen' : 'unseen'} small={width < 220} animate={seen} />
+        : <LocationFace key={seen ? 'seen' : 'unseen'} location={round.location} small={width < 220} animate={seen}
+            detail={role ? `You’re the ${role}.` : 'Pick your role at this location below.'} />}
       width={width}
       hint hintNoun={isMole ? 'card' : 'location'}
       deal={reveal} holdRing={reveal}
       hintExtra={reveal ? 'You can look again any time from My card.' : undefined}
-      onFirstSeen={onFirstSeen}
+      onFirstSeen={() => { setSeen(true); onFirstSeen?.() }}
     />
   )
 }
@@ -309,6 +345,7 @@ function RoundResultScreen({ game, gs }: { game: GameHook; gs: SpyfallGameState 
       break
   }
 
+  const moleLost = result.kind === 'spyCaught' || result.kind === 'spyGuessedWrong'
   const scoreboard = [...gs.seatOrder]
     .filter(id => gs.players[id])
     .sort((a, b) => gs.players[b].score - gs.players[a].score)
@@ -317,8 +354,16 @@ function RoundResultScreen({ game, gs }: { game: GameHook; gs: SpyfallGameState 
     <Screen fixedHeight>
       <TopStrip phase="Round over" />
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 16px 12px' }}>
-        <h1 style={{ ...T.title, color: C.chalk, margin: 0 }}>{verdict}</h1>
-        <p style={{ ...T.body, color: C.chalk, margin: '6px 0 0' }}>{detail}</p>
+        <div style={{ position: 'relative', padding: '14px 8px 18px', textAlign: 'center', isolation: 'isolate' }}>
+          {/* the result's pool grows in behind the headline */}
+          <div aria-hidden className="pg-guess-pool" style={{ position: 'absolute', inset: 0, zIndex: -1, borderRadius: '50%', background: 'var(--pg-pool)', boxShadow: `0 0 0 1px ${chalkA(0.09)}` }} />
+          {/* the Mole's pin: pulled up and away when the Mole loses */}
+          <span aria-hidden className={moleLost ? 'pg-pin-pull' : undefined} style={{ display: 'inline-flex', color: C.evil }}>
+            <Icon name="pin" size={28} strokeWidth={1.8} />
+          </span>
+          <h1 style={{ ...T.title, color: C.chalk, margin: '4px 0 0' }}>{verdict}</h1>
+          <p style={{ ...T.body, color: C.chalk, margin: '6px 0 0' }}>{detail}</p>
+        </div>
         <div style={{ marginTop: 16, padding: '12px 14px', borderRadius: 12, background: 'var(--pg-raised)' }}>
           <div style={{ ...T.small, color: C.smoke }}>The location was</div>
           <div style={{ ...T.heading, color: C.chalk, marginTop: 2 }}>{result.location}</div>
