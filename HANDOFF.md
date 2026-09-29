@@ -80,9 +80,9 @@ useEffect(() => { gameStateRef.current = gameState })
 
 ```
 a:\BloodOnTheClocktower\
-├── index.html                    # Google Fonts loaded here; title = "Party Games"
+├── index.html                    # Google Fonts (Bodoni Moda, Recursive, Cinzel) loaded here; title = "Party Games"
 ├── vite.config.ts                # Injects __BUILD_HASH__ + __BUILD_DATE__ at build time
-├── tailwind.config.js            # Extended tokens (Cinzel fonts, gold colors, animations)
+├── tailwind.config.js            # Layout utilities only; colours/type/motion come from src/design
 ├── database.rules.json           # Firebase Realtime Database security rules — see design
 │                                  #   decision #60; deploy with `firebase deploy --only database`
 ├── .env                          # Firebase keys — NEVER COMMIT
@@ -90,7 +90,16 @@ a:\BloodOnTheClocktower\
 └── src/
     ├── App.tsx                   # Phase-based router (no React Router)
     ├── main.tsx
-    ├── index.css                 # Global CSS + design system utilities
+    ├── index.css                 # Global CSS; imports design/motion.css, motion-hv4.css, motion-night.css, design.css
+    │
+    ├── design/                   # Direction A design system (see "Design System" below)
+    │   ├── tokens.ts, games.ts   # Colours, type, lamps per game, CLOCKTOWER (CV3) tokens, TABLETOP (Home)
+    │   ├── theme.tsx             # GameThemeProvider: the lamp, lights down, skyPhase + the Clocktower sky
+    │   ├── icons.tsx, cardBacks.ts, utils.ts, copy.ts, tabletop.ts (Home scene layout)
+    │   ├── motion.css, motion-hv4.css, motion-night.css, design.css
+    │   └── components/           # Screen, TopStrip, ActionTray, HUD, Sheet, Token, SeatingOval (day
+    │                             #   circle), SeatingPlan (night), SecretCard, PrintedCardBack, Medallion,
+    │                             #   LampPool, TabletopScene (Home), CodeEntry, Lobby, Tally, …
     │
     ├── types/
     │   ├── game.ts               # GameState, Player, RoleId, NightInfoPayload, etc.
@@ -143,31 +152,23 @@ a:\BloodOnTheClocktower\
     │                              #   empty/invalid/duplicate names and a name matching the room code)
     │
     ├── components/
-    │   ├── shared.tsx            # Design system: StatusBar, HomeIndicator, BackNav,
-    │   │                         #   GoldCTA, PlayerDisk, PLAYER_COLORS, HudBar,
-    │   │                         #   AllRolesSheet (script-aware), MyRoleSheet (goon color),
-    │   │                         #   BG_BOTC, BG_FA, BG_NIGHT, BG_EVIL
-    │   ├── NightAction.tsx       # Renders night info cards + choice pickers for all roles
-    │   ├── RolePanel.tsx         # Slide-up sheet showing player's role + night history log
-    │   ├── RoleListModal.tsx     # Full role reference list modal
-    │   ├── SoloSwitcher.tsx      # Fixed top bar in solo mode to switch active player POV
-    │   ├── woeShared.tsx         # What On Earth's own pulp comic-book design system:
-    │   │                         #   ComicBadge, FlyingSaucer, WoeCTA, OrbitTracker,
-    │   │                         #   CompactOrbitTracker, WOE colour/font constants
-    │   └── spyfallShared.tsx     # Spyfall's own noir case-file design system: SPYFALL
-    │                             #   color tokens, BG_SPYFALL, DeskLampGlow, DustMotes,
-    │                             #   PaperCard, InkStamp, RedactBar, FolderTab, SpyfallCTA
+    │   ├── shared.tsx            # Clocktower HudBar (My card face up, All roles medallion grid,
+    │   │                         #   Game log), RoomSettingsSheet, ConfirmRoomExit
+    │   ├── botc/                 # TownOval (day circle + vote line), Night (NightChoice, plan, pool),
+    │   │                         #   NightCards (Bone info/team/grimoire/choice cards), Dawn (dawn news),
+    │   │                         #   Execution (the execution moment), RoleGuessSheet + useLongPress
+    │   ├── woe/Orbit.tsx         # What On Earth orbit (steps along the arc, closes round the planet)
+    │   ├── fa/Drawing.tsx        # Fake Artist drawing + stroke colours + legend
+    │   └── SoloSwitcher.tsx      # Fixed top bar in solo mode to switch active player POV
     │
     └── screens/
-        ├── HomeScreen.tsx        # Hub: game cards in a 2-col grid (GAME_CARDS data + shared
-        │                         #   GameCard component; BotC is a full-width "featured" card),
-        │                         #   plus a "More Games" card (MORE_GAMES_CARDS — every new game
-        │                         #   goes here from now on, not GAME_CARDS; currently Prey + Skull)
-        │                         #   and Join, Development Tools (issues + Solo, replaces the old
-        │                         #   standalone IssuesPanel/Solo link on the home view itself)
+        ├── HomeScreen.tsx        # Hub (HV4 tabletop scene): room-code place card, the five main
+        │                         #   games (games.ts shelf 'main') as a lit stack, extras (shelf
+        │                         #   'more': Prey, Skull) on the table; More games, Join, Create room,
+        │                         #   Development Tools (issues + Solo)
         ├── LobbyScreen.tsx       # Room code, seating diagram, drag-to-reorder, Start Game
-        ├── RoleRevealScreen.tsx  # Flip-card role reveal; "I know my role" gate
-        ├── NightScreen.tsx       # Night phase: timer circle, evil reveal, choices, dawn results
+        ├── RoleRevealScreen.tsx  # Hold-to-see role card in the pool; "I've seen my role" gate
+        ├── NightScreen.tsx       # Night + dawn (round 6 design): seating plan, choice card, info cards, dawn news
         ├── DayScreen.tsx         # Day phase: death banner, timer, player circle, nominations
         ├── WinScreen.tsx         # Game over: winner declaration, full role reveal
         ├── FakeArtistLobbyScreen.tsx  # FA lobby: room code, player list, word picker
@@ -226,73 +227,40 @@ gameState.phase:
 
 ---
 
-## Design System (`src/components/shared.tsx` + `src/index.css`)
+## Design System: Direction A (`src/design/`)
 
-### Fonts
-- `"Cinzel"` — headings, player names, CTAs, badges
-- `"Cinzel Decorative"` — app title only ("PARTY GAMES")
-- `Georgia, serif` — body, labels, flavor text
-- `"Courier New"` — room codes, build hash
+The app's design is **Direction A, "the lamplit table"**, built from these handoffs (all in `design_handoff_party_games/final_A/`):
+- `HANDOFF_A.md`: everything (tokens, components, printed card backs, icons, role medallions, CV3 Clocktower, the other games, motion).
+- `hv4/HANDOFF_HV4.md`: Home, "the tabletop scene" (replaces A's HV3 fan).
+- `night/HANDOFF_NIGHT.md`: Clocktower's night and dawn screens.
+- The earlier unified system it builds on: `HANDOFF_unified.md`.
 
-### Key color values (used as inline styles throughout)
-```
-#f0dca0  gold-light (headings)
-#e2c97e  gold-mid (CTA text)
-#c9a84c  gold (borders, accents)
-#8a6a20  gold-dim
-#e8d5b0  text-warm (body)
-#8878a8  text-muted
-#ef4444  blood red (evil, deaths)
-#9fc3ee  fa-blue (Fake Artist accent)
-```
+**Principles:**
+- **One table, different lamps.** Each game's lamp (`games.ts`) sets its table, raised, deep, accent, pool, foil and wood colours. Screens read them through `useGameTheme()`; never hard-code a game colour.
+- **Yellow (Highlighter) is you**, read through `lamp.you` in exactly four places: your token's ring, the "You" label/plate, the one primary button, and the tray edge while it's your turn. **Clocktower's lamp makes it gold.**
+- **Fonts:** Bodoni Moda (display) + Recursive (everything else, mono for codes and clocks). **Cinzel** replaces Bodoni in Clocktower only, never under 16 px (`typeFor(lamp)`).
+- **The lamp pool** (`LampPool`): one flat ellipse of lit table under the thing that needs attention.
+- **Printed card backs** (`PrintedCardBack`, `cardBacks.ts`) on every face-down card; `cardBackBackground()` gives the plain tiled pattern (used on Home's box lids and What On Earth's used letters).
+- **Material:** wooden tokens (a 2 px lower edge), cards with a Bone edge.
+- **Motion:** every animation plays once on an event and has a reduced-motion fallback (the big `@media` block at the end of each motion file).
+- **No page scrolling** on play screens at 375 × 812, 360 × 780 and 375 × 667; long lists scroll inside their own frame.
 
-### Background gradients
-```ts
-BG_BOTC  = 'radial-gradient(ellipse 120% 60% at 50% -8%, #1d1138 0%, #0a0614 58%)'
-BG_FA    = 'radial-gradient(ellipse 120% 60% at 50% -8%, #0d1428 0%, #060810 58%)'
-BG_NIGHT = 'radial-gradient(ellipse 120% 80% at 50% -10%, #0e1028 0%, #060810 55%)'
-BG_EVIL  = '#060108'  // Win screen + RoleReveal (evil)
-```
+**Clocktower (CV3):** a violet sky that changes with the phase (`CLOCKTOWER.SKY`, painted behind every screen by `ClocktowerSky` in `theme.tsx`; `App.tsx` computes `skyPhase`), stars at night only, gold "you", Cinzel titles, engraved role medallions (`Medallion`, `src/data/medallions.ts`; characters without a drawn glyph show their frame + initial). **Prey stays on A's plain teal lamp** (yellow you, Bodoni, plain role icons).
 
-### Shared components
-- `<HomeIndicator />` — iOS home bar at bottom of every screen
-- `<BackNav label rightLabel onBack />` — top nav row with ← arrow
-- `<GoldCTA label onClick disabled />` — gold gradient primary button (h:52, r:14)
-- `<PlayerDisk color initial size />` — colored circle with Cinzel initial
-- `PLAYER_COLORS` — array of 15 hex colors, indexed by seat position
-- `<AllRolesSheet onClose script />` — slide-up sheet; shows TB or BMR roles based on `script` prop
-- `<MyRoleSheet gameState />` — shows player's role card; Goon card turns red when `goonIsEvil`
-
-### CSS utilities
-- `.starfield::before` — animated star particle background
-- `.text-gold-gradient` — gold gradient text fill
-- `.input-ds` — dark input field with gold border
-- `.screen`, `.night-overlay` — legacy class overrides (still used by some components)
-
-### Tailwind animations (defined in `tailwind.config.js`)
-- `animate-twinkle` — starfield fade
-- `animate-glow-gold` — gold play button pulse
-- `animate-timer-pulse` — night/day countdown glow
-- `animate-red-radiate` — win/role reveal red bloom
-- `animate-pulse` (Tailwind built-in) — used for sleep screen and current draw dot
+**Home (HV4):** the tabletop scene (`TabletopScene`, `tabletop.ts`): the place card with the room code, a hanging lamp over the stack of five main games, Prey and Skull on the table, More games / Development tools at the foot. Pinned to the full screen (`position: fixed; inset: 0`) because viewport units come up short on iPhone.
 
 ---
 
-## Day Screen Layout (`src/screens/DayScreen.tsx`)
+## Clocktower Screens (Direction A)
 
-The day screen uses a specific layout to match the Party Games Design v2.dc.html (Frame 5):
-
-- **SVG player circle**: `viewBox="0 0 354 320"`, `r=120`, `DISK=24` (48px diameter disks), `CX=177`, `CY=155`
-  - `maxHeight: 'min(310px, 37dvh)'` — scales down on small phones
-  - Seating ring: solid gold stroke + dashed gold inner stroke connecting all player disks
-- **Timer**: `flex-shrink-0`, font `clamp(48px,15vw,64px)` — sits directly above the circle
-- **Scroll container**: `flex-1 min-h-0 overflow-y-auto` — nominations, votes, log
-- **Pinned bottom section** (outside scroll): "On the Block" banner + "End Day" button
-- **Moonchild banner**: shown to all players after Moonchild picks — displays target name and whether they were good
-- **Dead player disks**: always rendered at `opacity: 0.4` in `InteractiveCircle`, even when nominatable — greyed-out is a pure visual state, independent of `isSelectable`/`isSelectableDead`, so they stay dim but fully tappable
-
-Mobile scroll pattern: `h-dvh overflow-hidden flex flex-col` on root + `flex-1 min-h-0 overflow-y-auto` on scroll containers.  
-Scroll containers above HudBar need `paddingBottom: 'calc(52px + env(safe-area-inset-bottom))'`.
+- **Lobby (S04):** the room code centred in the pool, the seats, then the script picker and four role-count boxes (Townsfolk / Outsider / Minion / Demon type frames).
+- **Reveal:** the card in the pool, as big as fits; hold to see (tap shows it 5 s). The face: type label (Townsfolk/Outsider/Minion/Demon), medallion, role name in Cinzel, ability, Good/Evil chip. The card slants while held.
+- **My card (HUD):** face up, no holding.
+- **Night / dawn:** see `night/HANDOFF_NIGHT.md`: a seating plan (everyone clockwise from your left) instead of the circle, your seat in the pool with your choice card, info on face-up Bone cards (no hiding), dawn "news". Evil teammates with no role named show their type frame.
+- **Day:** the circle (`TownOval` → `SeatingOval`) with the clock face in the pool. **Voting happens on the circle**: a dashed line from nominator to nominee, the clock sweeps the 20 s vote, checks pop on voters, the tally and Vote yes / Vote no in the tray.
+- **Execution moment:** when the day ends with an execution, every phone shows "{name} is executed" on the blood sky for ~2.5 s before nightfall. Derived client-side from `executedTodayId` (no state change).
+- **Private role guesses:** hold another player's token by day to pick the role you think they are; its medallion replaces their initials on every screen. Stored only on that phone (`src/utils/roleGuesses.ts`, localStorage per room), cleared when the room returns to the lobby.
+- **Result:** Bone cards with medallions, 4 across (5 for 13+ players).
 
 ---
 
@@ -1378,6 +1346,15 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
     - Rasterized `public/icon-192.png`, `public/icon-512.png` (the manifest's two sizes) and `public/apple-touch-icon.png` (180×180, the standard iOS size) from the existing `icon.svg`, and added the `apple-touch-icon` `<link>` to `index.html`.
     - `vite-plugin-pwa`'s `includeAssets` only listed `icon.svg`; added `apple-touch-icon.png` so it's explicitly precached too (the two manifest icons were already covered by the existing `workbox.globPatterns` glob for `**/*.png`, since Vite copies `public/` into `dist/` regardless).
 
+73. **The Direction A redesign (merged to main 2026-09-30).** Built on `direction-a-v2` from the handoffs in `design_handoff_party_games/final_A/` (see "Design System" above), after the unified design (`unified-design`). Along the way these gameplay / behaviour changes were made at the user's request (no state-shape changes):
+    - **Night timeouts:** only forced-debuff roles (Butler, Gambler, and a Cannibal who gained either) get a random action when the timer runs out; everyone else simply does nothing (`isForcedNightAction` in `gameLogic.ts`).
+    - **Fortune Teller red herring:** chosen from good players or the Spy only; never the Demon, another Minion, the Drunk or the Fortune Teller.
+    - **Spyfall:** custom locations survive "play again" (Next round / Edit locations, `editSpyfallLocations`).
+    - **What On Earth:** 12-letter translator card in a 4 × 3 grid of Bone letter cards that flip face down when used.
+    - **Clocktower voting moved onto the circle** (the old per-player vote list is gone), plus the execution moment and private role guesses (see "Clocktower Screens").
+    - **All roles sheet:** tap a role for its ability, hold to cross it off.
+    - Vercel's generated preview URLs for this project return DEPLOYMENT_NOT_FOUND; production (`botc-controller.vercel.app`) works. For a quick preview, build locally (the CLI's pulled env file carries placeholder Firebase values, so strip `VITE_FIREBASE_*` from `.vercel/.env.preview.local` first), `vercel deploy --prebuilt`, and alias it.
+
 ---
 
 ## Next Recommended Tasks
@@ -1389,6 +1366,13 @@ All of the previously-listed "high priority" and most "medium priority" items (S
 1. **BMR Cannibal test pass** — no known bug, but the once-per-game / poison / role-gain interaction is the most complex piece of BMR state; worth a dedicated playtest.
 2. **Night order visibility for host** — the host currently sees only "N / M players submitted" during night. A display of the night order steps would help.
 3. **Nomination history** — completed nominations could be collapsed to a summary count to reduce scroll length on day screen.
+
+### Direction A follow-ups
+
+1. **36 role glyphs still to draw** (Bad Moon Rising 17, Prey 19) — they use the frame + initial fallback; see `design_handoff_party_games/final_A/spec/icons-missing.md`.
+2. **Spyfall motion #17 (map unfolds on your card) and #19 (the Mole's pin pulled)** aren't wired; the CSS exists in `motion.css`.
+3. **Exact per-screen measurements** from `final_A/spec/cv3-screens-*.md` weren't matched pixel for pixel; screens use flexible layouts.
+4. `HOME_POOL`, `HoldToReveal` and SeatingOval's night pool modes are unused and can be deleted in the next clean-up; `tabletop.ts` has one unused-variable lint warning (`_end`).
 
 ### Low priority (polish)
 
