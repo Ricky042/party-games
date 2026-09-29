@@ -5,7 +5,7 @@ import {
   onDisconnect as fbOnDisconnect, DataSnapshot
 } from 'firebase/database'
 import { db } from '../firebase'
-import { BotcScript, GameState, NightInfoPayload, NightLogEntry, Nomination, Player } from '../types/game'
+import { BotcScript, GameEvent, GameState, NightInfoPayload, NightLogEntry, Nomination, Player } from '../types/game'
 import { FAGameState } from '../types/fakeArtist'
 import { SkullGameState, SkullPlayer } from '../types/skull'
 import { WOEGameState } from '../types/whatOnEarth'
@@ -36,6 +36,9 @@ function normalize(data: unknown): GameState {
     nominations:        normalizeNominations(gs.nominations),
     nightLog:           normalizeNightLog(gs.nightLog),
     killedLastNightIds: Array.isArray(gs.killedLastNightIds) ? gs.killedLastNightIds : Object.values(gs.killedLastNightIds ?? {}),
+    eventLog:           toArray<GameEvent>(gs.eventLog).map(ev =>
+                          ev.t === 'nightDeaths' ? { ...ev, deaths: toArray<string>(ev.deaths) }
+                          : ev.t === 'nomination' ? { ...ev, votes: toArray<string>(ev.votes) } : ev),
     demonBluffs:        Array.isArray(gs.demonBluffs)        ? gs.demonBluffs        : Object.values(gs.demonBluffs        ?? {}),
   }
 }
@@ -432,7 +435,7 @@ export function useGame() {
       nightStep: 0, nightActors: [], nightInfoMap: {}, nominations: {},
       nightChoices: {}, nightTimerEndsAt: null, nightResolved: false,
       dayTimerEndsAt: null, dayTimerPausedMs: null, executedTodayId: null, executedTodayRole: null,
-      killedLastNightIds: [], scarletWomanActivatedId: null,
+      killedLastNightIds: [], eventLog: [], scarletWomanActivatedId: null,
       winner: null, winReason: null, demonBluffs: [],
       fortuneTellerRedHerringId: null, impOwnerId: null,
       slayerUsed: false, virginNominated: false,
@@ -469,7 +472,7 @@ export function useGame() {
       nightStep: 0, nightActors: [], nightInfoMap: {}, nominations: {},
       nightChoices: {}, nightTimerEndsAt: null, nightResolved: false,
       dayTimerEndsAt: null, dayTimerPausedMs: null, executedTodayId: null, executedTodayRole: null,
-      killedLastNightIds: [], scarletWomanActivatedId: null,
+      killedLastNightIds: [], eventLog: [], scarletWomanActivatedId: null,
       winner: null, winReason: null, demonBluffs: [],
       fortuneTellerRedHerringId: null, impOwnerId: null,
       slayerUsed: false, virginNominated: false,

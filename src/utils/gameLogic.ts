@@ -1,4 +1,4 @@
-import { BotcScript, GameState, NightInfoPayload, NightLogEntry, Player, RoleId } from '../types/game'
+import { BotcScript, GameEvent, GameState, NightInfoPayload, NightLogEntry, Player, RoleId } from '../types/game'
 import { ROLES, MINIONS, BMR_TOWNSFOLK, BMR_OUTSIDERS, BMR_MINIONS, BMR_DEMONS } from '../data/roles'
 import { assignRoles } from './roleAssignment'
 import {
@@ -82,7 +82,7 @@ export function initializeGame(
     dayTimerPausedMs: null,
     executedTodayId: null,
     executedTodayRole: null,
-    killedLastNightIds: [],
+    killedLastNightIds: [], eventLog: [],
     scarletWomanActivatedId: null,
     winner: null,
     winReason: null,
@@ -636,7 +636,7 @@ export function resolveNightAction(
 // Night 1:  Poisoner → WW → Librarian → Investigator → Chef → Empath → FT → Butler → Spy
 // Other:    Poisoner → Monk → Imp (+ Scarlet Woman + Ravenkeeper if killed) → Empath → FT → Undertaker → Butler → Spy
 // Note: Ravenkeeper wakes interactively after Imp kills them, before Empath is shown at dawn.
-export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
+function resolveAllNightChoicesInner(gs: GameState): Partial<GameState> {
   const choices = fillMissingChoices(gs)
   const isFirstNight = gs.phase === 'firstNight'
   let players: Record<string, Player> = {}
@@ -2015,7 +2015,7 @@ export function endNight(gs: GameState): Partial<GameState> {
 // Does NOT kill immediately — kill resolves at night start, checked against Moonchild's night drunk state.
 // Goon's alignment is captured NOW (at choice time), per the rule that the Goon is killed if
 // they were good when chosen, regardless of what alignment they have by the following night.
-export function resolveMoonchildRevenge(gs: GameState, targetId: string): Partial<GameState> {
+function resolveMoonchildRevengeInner(gs: GameState, targetId: string): Partial<GameState> {
   const target = gs.players[targetId]
   const moonchild = Object.values(gs.players).find(p => p.role === 'moonchild')
 
@@ -2047,7 +2047,7 @@ export function resolveMoonchildRevenge(gs: GameState, targetId: string): Partia
 
 // ── DAY PHASE ────────────────────────────────────────────────────────────────
 
-export function addNomination(gs: GameState, nominatorId: string, nominatedId: string): Partial<GameState> | null {
+function addNominationInner(gs: GameState, nominatorId: string, nominatedId: string): Partial<GameState> | null {
   const nominator = gs.players[nominatorId]
   const nominated = gs.players[nominatedId]
 
@@ -2139,7 +2139,7 @@ export function castVote(gs: GameState, nominationId: string, voterId: string, v
 }
 
 // Closes the vote on a nomination. Execution happens in endDay, not here.
-export function resolveVote(gs: GameState, nominationId: string): Partial<GameState> | null {
+function resolveVoteInner(gs: GameState, nominationId: string): Partial<GameState> | null {
   const nomination = gs.nominations[nominationId]
   if (!nomination) return null
   return {
@@ -2153,7 +2153,7 @@ export function resolveVote(gs: GameState, nominationId: string): Partial<GameSt
   }
 }
 
-export function endDay(gs: GameState): Partial<GameState> {
+function endDayInner(gs: GameState): Partial<GameState> {
   const alivePlayers = Object.values(gs.players).filter(p => p.alive)
   const needed = votesNeeded(alivePlayers.length)
 
@@ -2467,7 +2467,7 @@ function tryScarletWoman(
 
 // ── SLAYER ────────────────────────────────────────────────────────────────────
 
-export function slayerShoot(gs: GameState, slayerId: string, targetId: string): Partial<GameState> {
+function slayerShootInner(gs: GameState, slayerId: string, targetId: string): Partial<GameState> {
   if (gs.slayerUsed) return {}
   const slayer = gs.players[slayerId]
   const target = gs.players[targetId]
@@ -2571,7 +2571,7 @@ export function resetToLobby(gs: GameState): Partial<GameState> {
     phase: 'lobby', players, dayNumber: 0, nightStep: 0,
     nightActors: [], nightInfoMap: {}, nominations: {}, nightLog: {} as Record<string, NightLogEntry[]>,
     impOwnerId: null, executedTodayId: null, executedTodayRole: null,
-    winner: null, winReason: null, killedLastNightIds: [],
+    winner: null, winReason: null, killedLastNightIds: [], eventLog: [],
     goonDrunkedId: null, sailorDrunkId: null,
     innkeeperProtectedIds: [], innkeeperDrunkId: null, exorcistLastTargetId: null,
     minstrelDrunkActive: false, courtierUsed: false, courtierDrunkRole: null, courtierNightsLeft: 0,
@@ -2592,4 +2592,80 @@ export function resetToLobby(gs: GameState): Partial<GameState> {
     transfusionSwapPending: false, neuromodHeirPromptId: null, neuromodHeirChoiceId: null,
     nightmareTieCandidateIds: [],
   }
+}
+
+// ── EVENT LOG ────────────────────────────────────────────────────────────────
+// The public moves below each append what the table saw to `eventLog` (the Game log's history).
+
+function withEvents<U extends Partial<GameState> | null>(gs: GameState, updates: U, events: GameEvent[]): U {
+  if (!updates || events.length === 0) return updates
+  return { ...updates, eventLog: [...(gs.eventLog ?? []), ...events] }
+}
+
+export function resolveAllNightChoices(gs: GameState): Partial<GameState> {
+  const updates = resolveAllNightChoicesInner(gs)
+  const deaths = updates.killedLastNightIds ?? []
+  return withEvents(gs, updates, [{ t: 'nightDeaths', phase: 'night', n: gs.dayNumber + 1, deaths }])
+}
+
+export function resolveMoonchildRevenge(gs: GameState, targetId: string): Partial<GameState> {
+  const updates = resolveMoonchildRevengeInner(gs, targetId)
+  const moonchild = Object.values(gs.players).find(p => p.role === 'moonchild')
+  const night = gs.phase === 'night'
+  return withEvents(gs, updates, [{
+    t: 'moonchild', phase: night ? 'night' : 'day', n: night ? gs.dayNumber + 1 : gs.dayNumber,
+    moonchildId: moonchild?.id ?? null, targetId,
+  }])
+}
+
+export function addNomination(gs: GameState, nominatorId: string, nominatedId: string): Partial<GameState> | null {
+  const updates = addNominationInner(gs, nominatorId, nominatedId)
+  // The Virgin's trigger: the nominator died on the spot
+  const virginFired = !!updates?.players && updates.players[nominatorId]?.alive === false && gs.players[nominatorId]?.alive
+  return withEvents(gs, updates, virginFired
+    ? [{ t: 'virgin', phase: 'day', n: gs.dayNumber, nominatorId, virginId: nominatedId }]
+    : [])
+}
+
+export function resolveVote(gs: GameState, nominationId: string): Partial<GameState> | null {
+  const nom = gs.nominations[nominationId]
+  const updates = resolveVoteInner(gs, nominationId)
+  if (!nom || nom.complete) return updates
+  const needed = votesNeeded(Object.values(gs.players).filter(p => p.alive).length)
+  return withEvents(gs, updates, [{
+    t: 'nomination', phase: 'day', n: gs.dayNumber, nominatorId: nom.nominatorId, nomineeId: nom.nominatedId,
+    votes: [...nom.votes], needed, passed: nom.votes.length >= needed,
+  }])
+}
+
+export function endDay(gs: GameState): Partial<GameState> {
+  const updates = endDayInner(gs)
+  // endDay runs a second time after a pause (someone survived, or the Moonchild chose): the day's
+  // outcome is already logged by then
+  const logged = (gs.eventLog ?? []).some(ev => (ev.t === 'execution' || ev.t === 'noExecution') && ev.n === gs.dayNumber)
+  if (logged) return updates
+  const needed = votesNeeded(Object.values(gs.players).filter(p => p.alive).length)
+  const block = Object.values(gs.nominations)
+    .filter(nom => nom.complete && nom.votes.length >= needed)
+    .sort((a, b) => b.votes.length - a.votes.length || a.id.localeCompare(b.id))[0]
+  const executedId = updates.executedTodayId ?? null
+  const survivedId = updates.survivedExecutionId ?? null
+  const n = gs.dayNumber
+  const events: GameEvent[] = executedId
+    ? [{ t: 'execution', phase: 'day', n, id: executedId, survived: false }]
+    : survivedId
+      ? [{ t: 'execution', phase: 'day', n, id: survivedId, survived: true }]
+      : block
+        ? [gs.players[block.nominatedId]?.alive
+          ? { t: 'execution', phase: 'day', n, id: block.nominatedId, survived: true }
+          : { t: 'execution', phase: 'day', n, id: block.nominatedId, survived: false, alreadyDead: true }]
+        : [{ t: 'noExecution', phase: 'day', n }]
+  return withEvents(gs, updates, events)
+}
+
+export function slayerShoot(gs: GameState, slayerId: string, targetId: string): Partial<GameState> {
+  const updates = slayerShootInner(gs, slayerId, targetId)
+  if (!updates.slayerUsed) return updates
+  const killed = updates.players?.[targetId]?.alive === false
+  return withEvents(gs, updates, [{ t: 'slayer', phase: 'day', n: gs.dayNumber, shooterId: slayerId, targetId, killed }])
 }

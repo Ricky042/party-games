@@ -93,6 +93,19 @@ export interface NightLogEntry {
   summary: string
 }
 
+/**
+ * One public moment in the game, kept for the Game log (nominations are cleared each day, so this is
+ * the history). `phase`/`n` say when: Night 1, Day 1, Night 2… Only what the whole table saw.
+ */
+export type GameEvent =
+  | { t: 'nightDeaths'; phase: 'night'; n: number; deaths: string[] }
+  | { t: 'nomination'; phase: 'day'; n: number; nominatorId: string; nomineeId: string; votes: string[]; needed: number; passed: boolean }
+  | { t: 'execution'; phase: 'day'; n: number; id: string; survived: boolean; alreadyDead?: boolean }
+  | { t: 'noExecution'; phase: 'day'; n: number }
+  | { t: 'slayer'; phase: 'day'; n: number; shooterId: string; targetId: string; killed: boolean }
+  | { t: 'virgin'; phase: 'day'; n: number; nominatorId: string; virginId: string }
+  | { t: 'moonchild'; phase: 'day' | 'night'; n: number; moonchildId: string | null; targetId: string }
+
 export interface GameState {
   roomCode: string
   phase: GamePhase
@@ -148,6 +161,7 @@ export interface GameState {
   executedTodayId: string | null
   executedTodayRole: RoleId | null
   killedLastNightIds: string[]
+  eventLog?: GameEvent[]           // the public history for the Game log (older rooms may not have it)
   scarletWomanActivatedId: string | null // who became the new Imp (if triggered)
   winner: 'good' | 'evil' | null
   winReason: string | null

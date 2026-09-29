@@ -510,6 +510,15 @@ follow-up pass once these base mechanics have been played and confirmed working.
 Key fields added for BMR (beyond the base TB fields):
 
 ```ts
+// Game log (all scripts)
+eventLog?: GameEvent[]  // public history: night deaths, nominations (voters, needed, passed), executions
+                        //   (incl. survived / already dead), no execution, Slayer shot, Virgin trigger,
+                        //   Moonchild curse. Each event has phase 'night' | 'day' and n (Night 1, Day 1…).
+                        //   Appended by thin wrappers at the end of gameLogic.ts around resolveAllNightChoices,
+                        //   resolveMoonchildRevenge, addNomination, resolveVote, endDay and slayerShoot
+                        //   (the originals are now *Inner). endDay logs once per day (it runs again after a pause).
+                        //   Reset by initializeGame / resetToLobby / room creation; NOT by startNight.
+
 // BMR Demon/special state
 pukkaVictimId: string | null
 poSkippedLastNight: boolean
@@ -1056,7 +1065,7 @@ All of the mechanics previously tracked here (Mayor win, Saint execution, Soldie
 
 3. **Night order visibility for host** — the host still only sees "N / M players submitted" during night; no step-by-step night order display.
 
-4. **Nomination history** — completed nominations render as a flat filtered list (`DayScreen.tsx` `completedNoms`); no collapse-to-summary for long day phases.
+4. **Nomination history** — now kept in `eventLog` and shown in the Game log sheet (see decision #74).
 
 ### Verified fixed (previously tracked here — confirmed against code 2026-07-02)
 
@@ -1355,6 +1364,8 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
     - **All roles sheet:** tap a role for its ability, hold to cross it off.
     - Vercel's generated preview URLs for this project return DEPLOYMENT_NOT_FOUND; production (`botc-controller.vercel.app`) works. For a quick preview, build locally (the CLI's pulled env file carries placeholder Firebase values, so strip `VITE_FIREBASE_*` from `.vercel/.env.preview.local` first), `vercel deploy --prebuilt`, and alias it.
 
+74. **Clocktower Game log keeps the whole game (2026-09-30).** `nominations` is cleared every day, so the old log only knew today. `GameState.eventLog` (see the fields reference) now records every public moment, and the Game log sheet (`shared.tsx` `GameLog` / `LogEvent`) groups it Night 1, Day 1, Night 2…, newest first, with the dead listed on top. Tap a nomination to see who voted yes (you in the lamp's "you" colour). Only public information is logged (night deaths are `killedLastNightIds`, what the town was told). Tests: `src/utils/eventLog.test.ts`.
+
 ---
 
 ## Next Recommended Tasks
@@ -1365,7 +1376,6 @@ All of the previously-listed "high priority" and most "medium priority" items (S
 
 1. **BMR Cannibal test pass** — no known bug, but the once-per-game / poison / role-gain interaction is the most complex piece of BMR state; worth a dedicated playtest.
 2. **Night order visibility for host** — the host currently sees only "N / M players submitted" during night. A display of the night order steps would help.
-3. **Nomination history** — completed nominations could be collapsed to a summary count to reduce scroll length on day screen.
 
 ### Direction A follow-ups
 
