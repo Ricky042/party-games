@@ -4,7 +4,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import type { NightInfoPayload, RoleId } from '../../types/game'
 import { ROLES } from '../../data/roles'
 import { C, T, inkA, chalkA, CLOCKTOWER, CINZEL_T, DISPLAY, CARD_EDGE, CARD_SHADOW } from '../../design/tokens'
-import { Medallion, PrintedCardBack } from '../../design/components'
+import { Medallion, MedallionFrame, PrintedCardBack } from '../../design/components'
 import { useGameTheme } from '../../design/theme'
 
 // ── Lookups ──────────────────────────────────────────────────────────────────
@@ -91,11 +91,25 @@ function Med({ name, id, size, surface = 'bone', evil }: { name?: string; id?: R
   return <span style={{ display: 'flex', flex: 'none' }}><Medallion roleId={roleId} size={size} surface={surface} alignment={evil ? 'evil' : undefined} /></span>
 }
 
-/** One role as a chip on Bone: 24 px medallion + name. */
-function RoleChip({ name, who }: { name: string; who?: string }) {
+/**
+ * The evil team learns who each other are, not which character: a teammate with no role named gets the
+ * frame for their type (Minion shield, Demon horned shield) in evil red, with their initial.
+ */
+function TypeFrame({ type, who, size }: { type: 'minion' | 'demon'; who: string; size: number }) {
+  const { lamp } = useGameTheme()
+  return (
+    <span style={{ display: 'flex', flex: 'none' }}>
+      <MedallionFrame type={type} script={lamp.display === 'cinzel' ? 'troubleBrewing' : 'prey'} alignment="evil"
+        size={size} surface="bone" initial={who.replace(/^the /i, '').charAt(0).toUpperCase()} />
+    </span>
+  )
+}
+
+/** One role as a chip on Bone: 24 px medallion + name. `type` draws the type frame when no role is named. */
+function RoleChip({ name, who, type }: { name: string; who?: string; type?: 'minion' | 'demon' }) {
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 28 }}>
-      <Med name={name} size={24} />
+      {roleIdByName(name) || !type || !who ? <Med name={name} size={24} /> : <TypeFrame type={type} who={who} size={24} />}
       <span style={{ ...T.label, color: C.ink, fontWeight: 600 }}>{who ? <>{who} <span style={{ fontWeight: 480, color: inkA(0.75) }}>{name}</span></> : name}</span>
     </span>
   )
@@ -196,9 +210,9 @@ export function TeamCard({ info, full, className, style }: { info: EvilReveal; f
   const nt = useNightType()
   const minions = info.minionEntries ?? []
   if (full) {
-    const person = (name: string, role: string, key: string) => (
+    const person = (name: string, role: string, key: string, type: 'minion' | 'demon') => (
       <div key={key} style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 52 }}>
-        {roleIdByName(role) ? <Med name={role} size={44} /> : <span style={{ width: 44, flex: 'none' }} />}
+        {roleIdByName(role) ? <Med name={role} size={44} /> : <TypeFrame type={type} who={name} size={44} />}
         <div style={{ minWidth: 0 }}>
           <div style={{ ...nt.name, color: C.ink }}>{name}</div>
           {role && <div style={detail}>{role}</div>}
@@ -211,7 +225,7 @@ export function TeamCard({ info, full, className, style }: { info: EvilReveal; f
           <>
             <p style={label}>{minions.length === 1 ? 'Your Minion' : 'Your Minions'}</p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4, margin: '6px 0 14px' }}>
-              {minions.length ? minions.map((m, i) => person(m.name, m.role, `m${i}`)) : <p style={line}>You have no Minions.</p>}
+              {minions.length ? minions.map((m, i) => person(m.name, m.role, `m${i}`, 'minion')) : <p style={line}>You have no Minions.</p>}
             </div>
             <p style={label}>Roles you can bluff as</p>
             <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.max(1, info.bluffs.length)}, minmax(0, 1fr))`, gap: 8, marginTop: 8 }}>
@@ -226,11 +240,11 @@ export function TeamCard({ info, full, className, style }: { info: EvilReveal; f
         ) : (
           <>
             <p style={label}>Your Demon</p>
-            <div style={{ margin: '6px 0 12px' }}>{person(info.demonName, info.demonRole, 'd')}</div>
+            <div style={{ margin: '6px 0 12px' }}>{person(info.demonName, info.demonRole, 'd', 'demon')}</div>
             {minions.length > 0 && <>
               <p style={label}>{minions.length === 1 ? 'Your fellow Minion' : 'Your fellow Minions'}</p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 6 }}>
-                {minions.map((m, i) => person(m.name, m.role, `m${i}`))}
+                {minions.map((m, i) => person(m.name, m.role, `m${i}`, 'minion'))}
               </div>
             </>}
           </>
@@ -246,15 +260,15 @@ export function TeamCard({ info, full, className, style }: { info: EvilReveal; f
       {info.iAmDemon ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
           <div style={rowStyle}><span style={head}>{minions.length === 1 ? 'Minion' : 'Minions'}</span>
-            {minions.length ? minions.map((m, i) => <RoleChip key={i} name={m.role} who={m.name} />) : <span style={line}>None</span>}</div>
+            {minions.length ? minions.map((m, i) => <RoleChip key={i} name={m.role} who={m.name} type="minion" />) : <span style={line}>None</span>}</div>
           <div style={rowStyle}><span style={head}>Bluff as</span>{info.bluffs.map(b => <RoleChip key={b} name={b} />)}</div>
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <div style={rowStyle}><span style={head}>Demon</span><RoleChip name={info.demonRole} who={info.demonName} /></div>
+          <div style={rowStyle}><span style={head}>Demon</span><RoleChip name={info.demonRole} who={info.demonName} type="demon" /></div>
           {minions.length > 0 && (
             <div style={rowStyle}><span style={head}>{minions.length === 1 ? 'Minion' : 'Minions'}</span>
-              {minions.map((m, i) => <RoleChip key={i} name={m.role} who={m.name} />)}</div>
+              {minions.map((m, i) => <RoleChip key={i} name={m.role} who={m.name} type="minion" />)}</div>
           )}
         </div>
       )}
