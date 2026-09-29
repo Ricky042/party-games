@@ -202,7 +202,6 @@
 @keyframes pg-others-dark { to { opacity: .25; } }
 /* legacy: Screen's flat background follows lightsDown with a 1200 ms transition (plain lamps only) */
 .pg-screen { transition: background-color var(--pg-dur-light) var(--pg-ease-inout); }
-.pg-screen[data-lights="down"] { --pg-text-dim: .85; }
 
 /* #3 Quiet night. Trigger: NightScreen with showSleepScreen (no evil info, no choice, no passive info).
    Your mini card turns face down, the pool narrows to a sliver (600 ms), "Nothing to do tonight" fades up. */
@@ -246,7 +245,6 @@
 .pg-death-shroud { animation: pg-shroud 150ms var(--pg-ease-out) calc(var(--pg-death-delay, 1200ms) + 150ms) 1 both; }
 .pg-death-name { animation: pg-dim 120ms linear calc(var(--pg-death-delay, 1200ms) + 100ms) 1 forwards; }
 /* legacy single-element form (the dead token turns in face down); stagger by --i */
-.pg-token-dying { animation: pg-turn-in var(--pg-dur-death) var(--pg-ease-out) calc(var(--pg-dur-light) + var(--i, 0) * var(--pg-dur-death)) 1 both; }
 
 /* #7 The day clock winds. Trigger: DayScreen mounts (phase 'day'); the day sky fades in over dawn.
    The ClockFace hand sweeps XII → the day length (overshoot 2°), the TopStrip drain bar fills. 700 ms. */

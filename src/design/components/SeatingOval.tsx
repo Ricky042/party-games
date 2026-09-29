@@ -24,14 +24,13 @@ const SEAT_POOL = { w: 140, h: 104, dy: 2 }
  *   Pass `seats` already rotated so the viewer is first.
  * - Token size is 44 up to 12 players and 36 for 13–15 (`seatTokenSize`). A seat's `node` may be a
  *   function of `SeatRender` so it can size its Token; the seat is centred on its token either way.
- * - The old inner table (lamp.raised at 55 %) is now the LAMP POOL: one flat ellipse centred on the
- *   circle, radii (rx − 30, ry − 50).
- *   Clocktower (flavor 'botc'): CLOCKTOWER.pool #1C1238, rim 1px brass .35; lights down → poolNight #140C2A, rim brass .25.
- *   Every other lamp: lamp.pool + POOL_RIM (chalk .09); lights down → lamp.nightPool + NIGHT_POOL_RIM (chalk .07).
- *   With the lights down the pool closes round your seat (140 × 104 at the bottom seat).
- * - Motion: the pool carries --pg-from-x/y/w/h (centre box) and --pg-to-x/y/w/h (your-seat box) plus
- *   --pg-pool / --pg-pool-night, so `poolClassName="pg-pool-to-seat"` (nightfall, #2), "pg-dawn-pool" (#6)
- *   or "pg-pool-dim" (#24) run from motion.css without more wiring.
+ * - The inner ellipse is the LAMP POOL, centred on the circle, radii (rx − 30, ry − 50).
+ *   Clocktower (the 'cinzel' lamp): CLOCKTOWER.pool #1C1238 with a brass .35 rim. Every other lamp:
+ *   lamp.pool + POOL_RIM (chalk .09).
+ * - The circle is the town square by day (and the vote, and the execution moment). Night and dawn use
+ *   the seating plan (SeatingPlan) instead, so the night pool modes below are no longer used:
+ *   `poolAt: 'seat'` and `poolClassName` 'pg-pool-to-seat' / 'pg-dawn-pool' / 'pg-quiet-pool' still work.
+ * - `line`: the nomination's dashed line from one seat to another (#8), fading if the vote fails (#10).
  */
 export function SeatingOval({
   seats, center, tokenSize, poolAt, poolClassName, line,

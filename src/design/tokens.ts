@@ -225,7 +225,6 @@ export const SPACE  = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 24, 6: 32, 7: 48 } as const
 export const GUTTER = 16
 export const CARD_SHADOW = `0 2px 0 ${inkA(0.35)}`          // cards and toasts only
 export const HELD_SHADOW = `0 14px 0 -6px ${inkA(0.35)}, ${CARD_SHADOW}`
-export const BUTTON_EDGE = `inset 0 -3px 0 ${C.highlighterEdge}` // pressed: -1px + translateY(2px). Prefer buttonEdge(lamp).
 /** NEW: a printed card's thickness under its shadow. */
 export const CARD_EDGE = `0 2px 0 ${BONE_EDGE}`
 
