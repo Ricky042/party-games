@@ -6,8 +6,8 @@ import { GameState, NightInfoPayload } from '../types/game'
 import { HudBar } from '../components/shared'
 import { NightChoice, NightInfoContent, isChoice } from '../components/botc/Night'
 import { TownOval } from '../components/botc/TownOval'
-import { Screen, TopStrip, ActionTray, PrimaryButton, SecondaryButton, WaitingTray, HoldToReveal } from '../design/components'
-import { C, T, chalkA, CLOCKTOWER, CINZEL_T } from '../design/tokens'
+import { Screen, TopStrip, ActionTray, PrimaryButton, SecondaryButton, WaitingTray, HoldToReveal, CardBack } from '../design/components'
+import { C, T, chalkA, CLOCKTOWER, CINZEL_T, BONE_EDGE } from '../design/tokens'
 import { useGameTheme } from '../design/theme'
 import { formatClock } from '../design/utils'
 
@@ -299,10 +299,18 @@ export function NightScreen({ game }: { game: GameHook }) {
         ) : (
           <>
             {showSleepScreen && (
-              // #3 quiet night: the line settles in once the night starts
-              <div className="pg-quiet-line" style={{ padding: '12px 16px 0', flex: 'none' }}>
-                <div style={{ ...T.lead, color: C.chalk }}>Nothing to do tonight</div>
-                <div style={{ ...T.small, color: C.smoke, marginTop: 2 }}>Keep your eyes down until dawn.</div>
+              // #3 quiet night: a blank card turns face down (no role is ever shown), then the line settles in
+              <div style={{ padding: '12px 16px 0', flex: 'none', display: 'flex', alignItems: 'center', gap: 12 }}>
+                <span aria-hidden style={{ position: 'relative', width: 40, height: 56, flex: 'none' }}>
+                  <span className="pg-quiet-card-away" style={{ position: 'absolute', inset: 0, borderRadius: 6, background: C.bone, boxShadow: `0 2px 0 ${BONE_EDGE}` }} />
+                  <span className="pg-quiet-card-back" style={{ position: 'absolute', inset: 0 }}>
+                    <CardBack width={40} height={56} radius={6} style={{ boxShadow: `0 2px 0 ${BONE_EDGE}` }} />
+                  </span>
+                </span>
+                <div className="pg-quiet-line">
+                  <div style={{ ...T.lead, color: C.chalk }}>Nothing to do tonight</div>
+                  <div style={{ ...T.small, color: C.smoke, marginTop: 2 }}>Keep your eyes down until dawn.</div>
+                </div>
               </div>
             )}
             <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>

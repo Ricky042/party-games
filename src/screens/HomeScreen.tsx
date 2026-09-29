@@ -366,9 +366,10 @@ function readInsets(): { top: number; bottom: number } {
 
 /**
  * Viewport size and safe areas, kept current on resize (Home lays out to the screen, not to its content).
- * The height is the small viewport (`100svh`: the screen with the browser's toolbars showing), measured,
- * not window.innerHeight. Home is exactly that tall and doesn't scroll, so on iPhone Safari the toolbars
- * never collapse and the scene fits the screen from the first frame instead of stretching on scroll.
+ * The height is the visible screen itself: a fixed box pinned to all four edges (inset 0), measured and
+ * re-measured on resize. Home is pinned to that same box, so the scene always reaches the bottom edge.
+ * (Viewport units fall short on iPhone: a home-screen app with the see-through status bar leaves the area under
+ * the status bar out of them, and in Safari the floating toolbar covers the page.)
  */
 function useViewport() {
   const probe = useRef<HTMLDivElement | null>(null)
@@ -391,16 +392,16 @@ function useViewport() {
       ro?.disconnect()
     }
   }, [])
-  // An invisible full-screen box whose height is the page's real screen height (100dvh)
+  // An invisible box pinned to the top and bottom edges: its height is the real screen height
   const Probe = probeEl(probe)
   return { ...vp, Probe }
 }
 
-/** Home and More games are exactly one small-viewport tall (see useViewport). */
-const HOME_H = '100svh'
+/** Home and More games are pinned to the visible screen (see useViewport). */
+const HOME_PIN = { position: 'fixed', inset: 0, height: 'auto', minHeight: 0 } as const
 
 function probeEl(ref: React.MutableRefObject<HTMLDivElement | null>) {
-  return <div ref={ref} aria-hidden style={{ position: 'fixed', top: 0, left: 0, width: 0, height: '100svh', visibility: 'hidden', pointerEvents: 'none' }} />
+  return <div ref={ref} aria-hidden style={{ position: 'fixed', top: 0, bottom: 0, left: 0, width: 0, visibility: 'hidden', pointerEvents: 'none' }} />
 }
 
 // Once per session: 'pg-home-lit' (tabletop.ts ENTRANCE.storageKey). Renamed from HV3's 'pg-home-dealt' because it is
@@ -443,7 +444,7 @@ function HomeView({ rawErr, onDismissErr, homeCode, homeCodeErr, checkingCode, o
   // On touch the field is live from the first frame and first in focus order; nothing in the entrance moves focus.
   const [autoFocus] = useState(() => { try { return window.matchMedia('(pointer: fine)').matches } catch { return false } })
   return (
-    <Screen fixedHeight style={{ paddingTop: 0, background: TABLETOP.wall, overflowY: 'auto', height: HOME_H, minHeight: HOME_H }}>
+    <Screen fixedHeight style={{ paddingTop: 0, background: TABLETOP.wall, overflowY: 'auto', ...HOME_PIN }}>
       {Probe}
       <TabletopScene
         games={MAIN_GAMES} extras={MORE_GAMES}
@@ -481,7 +482,7 @@ function MoreGamesView({ onBack, onPick }: { onBack: () => void; onPick: (g: Gam
   const { w, h, safeTop, safeBottom, Probe } = useViewport()
   const list = MORE_GAMES.filter(g => filter === 'any' || fitsPlayers(g.players, filter))
   return (
-    <Screen fixedHeight style={{ paddingTop: 0, background: TABLETOP.wall, overflowY: 'auto', height: HOME_H, minHeight: HOME_H }}>
+    <Screen fixedHeight style={{ paddingTop: 0, background: TABLETOP.wall, overflowY: 'auto', ...HOME_PIN }}>
       {Probe}
       <MoreGamesScene
         games={list} width={w} height={h} safeTop={safeTop} safeBottom={safeBottom} compact={isCompact(h, safeTop, safeBottom)}
