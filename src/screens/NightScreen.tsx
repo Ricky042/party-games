@@ -306,7 +306,7 @@ export function NightScreen({ game }: { game: GameHook }) {
               </div>
             )}
             <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
-              <TownOval gs={gameState} myPlayerId={myPlayerId} center={center} pool="nightfall" />
+              <TownOval gs={gameState} myPlayerId={myPlayerId} center={center} pool={showSleepScreen ? 'quiet' : 'nightfall'} />
             </div>
             <ActionTray><WaitingTray names={[]} label="Waiting for dawn" /></ActionTray>
           </>

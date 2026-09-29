@@ -34,7 +34,7 @@ const SEAT_POOL = { w: 140, h: 104, dy: 2 }
  *   or "pg-pool-dim" (#24) run from motion.css without more wiring.
  */
 export function SeatingOval({
-  seats, center, tokenSize, poolAt, poolClassName,
+  seats, center, tokenSize, poolAt, poolClassName, line,
 }: {
   seats: { id: string; node: ReactNode | ((seat: SeatRender) => ReactNode) }[]
   center?: ReactNode
@@ -44,6 +44,9 @@ export function SeatingOval({
   poolAt?: 'centre' | 'seat'
   /** Motion class for the pool (see above). */
   poolClassName?: string
+  /** #8: a dashed Chalk line from one seat to another (the nominator to the nominee), drawn in once per key.
+   *  `fade`: the vote didn't get enough (#10), so the line fades out. */
+  line?: { key: string; from: string; to: string; fade?: boolean }
 }) {
   const { lamp, lightsDown } = useGameTheme()
   const ref = useRef<HTMLDivElement>(null)
@@ -82,7 +85,20 @@ export function SeatingOval({
     '--pg-to-x': `${seatBox.x}px`, '--pg-to-y': `${seatBox.y}px`,
     '--pg-to-w': `${seatBox.w}px`, '--pg-to-h': `${seatBox.h}px`,
     '--pg-pool': pool, '--pg-pool-night': poolNight,
+    '--pg-sliver-y': `${seatBox.y + seatBox.h / 2 - 6}px`,
   } as CSSProperties
+  // The nomination line: a quadratic from seat to seat, its control point 35% of the way from the chord's
+  // midpoint to the centre (S11). The visible path is dashed; a solid twin in a mask draws it in.
+  const fromI = line ? seats.findIndex(s => s.id === line.from) : -1
+  const toI = line ? seats.findIndex(s => s.id === line.to) : -1
+  let lineD: string | null = null
+  if (line && fromI >= 0 && toI >= 0 && pos[fromI] && pos[toI]) {
+    const a = pos[fromI], b = pos[toI]
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2
+    const qx = mx + (g.cx - mx) * 0.35, qy = my + (g.cy - my) * 0.35
+    lineD = `M${a.x} ${a.y} Q${qx} ${qy} ${b.x} ${b.y}`
+  }
+  const maskId = `pg-nom-${line?.key ?? 'none'}`.replace(/[^a-zA-Z0-9_-]/g, '')
 
   return (
     <div ref={ref} style={{ position: 'relative', flex: 1, minHeight: 280, width: '100%' }}>
@@ -93,6 +109,17 @@ export function SeatingOval({
             position: 'absolute', left: box.x, top: box.y, width: box.w, height: box.h,
             borderRadius: '50%', background: lightsDown ? poolNight : pool, boxShadow: rim, pointerEvents: 'none',
           }} />
+          {lineD && line && (
+            <svg key={line.key} aria-hidden width={size.w} height={size.h} className={line.fade ? 'pg-resolve-fail' : undefined}
+              style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none', overflow: 'visible' }}>
+              <defs>
+                <mask id={maskId} maskUnits="userSpaceOnUse" x={0} y={0} width={size.w} height={size.h}>
+                  <path className="pg-nominate-line" pathLength={100} d={lineD} stroke="#fff" strokeWidth={6} fill="none" strokeLinecap="round" />
+                </mask>
+              </defs>
+              <path d={lineD} mask={`url(#${maskId})`} stroke="rgba(243,240,231,.7)" strokeWidth={2} strokeDasharray="4 4" fill="none" strokeLinecap="round" />
+            </svg>
+          )}
           {center && (
             <div style={{ position: 'absolute', left: g.cx, top: g.cy, transform: 'translate(-50%, -50%)' }}>{center}</div>
           )}

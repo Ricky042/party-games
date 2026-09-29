@@ -10,7 +10,7 @@ import { initialsFor } from '../../design/utils'
  * `selectable` ids are tappable; `dyingIds` turn face down in order at dawn.
  */
 export function TownOval({
-  gs, myPlayerId, center, selectable, selected = [], onToggle, nominatedIds = [], dyingIds = [], executingId, demonMark, pool,
+  gs, myPlayerId, center, selectable, selected = [], onToggle, nominatedIds = [], dyingIds = [], executingId, demonMark, pool, votedIds = [], line,
 }: {
   gs: GameState
   myPlayerId: string
@@ -25,7 +25,11 @@ export function TownOval({
   /** #5: this phone belongs to the Demon, so its picks get a red notch (never shown to anyone else) */
   demonMark?: boolean
   /** #2 nightfall: the pool closes to your seat; #6 dawn: it opens back to the centre */
-  pool?: 'nightfall' | 'dawn'
+  pool?: 'nightfall' | 'dawn' | 'quiet'
+  /** The vote (#9): these players' tokens show a check */
+  votedIds?: string[]
+  /** The nomination line (#8, #10) */
+  line?: { key: string; from: string; to: string; fade?: boolean }
 }) {
   const order = (gs.seatOrder ?? Object.keys(gs.players)).filter(id => gs.players[id])
   const me = order.indexOf(myPlayerId)
@@ -35,7 +39,8 @@ export function TownOval({
   return (
     <SeatingOval
       center={center}
-      poolClassName={pool === 'nightfall' ? 'pg-pool-to-seat' : pool === 'dawn' ? 'pg-dawn-pool' : undefined}
+      poolClassName={pool === 'nightfall' ? 'pg-pool-to-seat' : pool === 'dawn' ? 'pg-dawn-pool' : pool === 'quiet' ? 'pg-quiet-pool' : undefined}
+      line={line}
       seats={rotated.map((id, i) => {
         const p = gs.players[id]
         const canPick = !!selectable?.includes(id) && !!onToggle
@@ -54,6 +59,7 @@ export function TownOval({
               dead={!p.alive}
               ghostVote={!p.alive && !p.ghostVoteUsed}
               nominated={nominatedIds.includes(id)}
+              voted={votedIds.includes(id)}
               selected={selected.includes(id)}
               onClick={canPick ? () => onToggle!(id) : undefined}
             />

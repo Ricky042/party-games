@@ -8,12 +8,11 @@ import type { Player } from '../types/game'
 import { HudBar } from '../components/shared'
 import { TownOval } from '../components/botc/TownOval'
 import {
-  Screen, TopStrip, ActionTray, PrimaryButton, SecondaryButton, WaitingTray, ClockFace, Tally, Token,
+  Screen, TopStrip, ActionTray, PrimaryButton, SecondaryButton, WaitingTray, ClockFace, Tally,
 } from '../design/components'
-import { C, T, chalkA, CLOCKTOWER, typeFor } from '../design/tokens'
+import { C, T, CLOCKTOWER, typeFor } from '../design/tokens'
 import { useGameTheme } from '../design/theme'
-import { Icon } from '../design/icons'
-import { formatClock, initialsFor } from '../design/utils'
+import { formatClock } from '../design/utils'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -371,16 +370,7 @@ function VoteView({
   const nominated = gameState.players[nomination.nominatedId]
   const locked    = nomination.complete || nomTimeLeft === 0
   const canVoteNo = !locked && myPlayer.alive && myVotedYes
-  const order     = (gameState.seatOrder ?? Object.keys(gameState.players)).filter(id => gameState.players[id])
-  const initials  = initialsFor(order.map(id => gameState.players[id].name))
 
-  function status(p: Player): { text: string; icon: ReactNode } {
-    const yes = nomination.votes.includes(p.id)
-    if (yes) return { text: p.alive ? 'Voted yes' : 'Voted yes (ghost vote)', icon: <Icon name="check" size={18} color={C.chalk} strokeWidth={2.2} /> }
-    if (!p.alive && p.ghostVoteUsed) return { text: 'Dead, no vote left', icon: <Icon name="minus" size={18} color={chalkA(0.3)} /> }
-    if (locked) return { text: 'Didn’t vote', icon: <Icon name="minus" size={18} color={chalkA(0.3)} /> }
-    return { text: p.alive ? 'Not yet' : 'Not yet (ghost vote)', icon: <span style={{ width: 18, height: 18, borderRadius: '50%', border: `1.5px dashed ${chalkA(0.4)}`, boxSizing: 'border-box' }} /> }
-  }
 
   let tray: ReactNode
   if (locked) tray = <WaitingTray names={[]} label="Voting closed" />
@@ -393,44 +383,47 @@ function VoteView({
   else if (!myPlayer.ghostVoteUsed && !myVotedYes) tray = <PrimaryButton label="Vote yes with your ghost vote" onClick={() => onVote(nomination.id, true)} disabled={busy} />
   else tray = <WaitingTray names={[]} label={myVotedYes ? 'You used your ghost vote on this one' : 'You’ve used your ghost vote'} />
 
+  // The circle (S11): the nominee ringed with the hand badge, a check on everyone who has voted, and a dashed
+  // line from the nominator (#8). The centre clock sweeps the vote window (#9). Once voting closes, the
+  // line fades if there weren't enough votes (#10).
+  const enough = nomination.votes.length >= needed
+  const clock = (
+    <ClockFace
+      secondsLeft={nomTimeLeft ?? 0}
+      elapsedFraction={nomTimeLeft !== null ? 1 - nomTimeLeft / VOTE_SECONDS : 1}
+      caption={locked ? 'voting closed' : 'to vote'}
+    />
+  )
   return (
     <>
-      <div style={{ padding: '14px 16px 0', display: 'flex', gap: 14, alignItems: 'center', flex: 'none' }}>
-        <Token name={nominated?.name ?? '?'} initials={initials[order.indexOf(nomination.nominatedId)] ?? '?'} nominated dead={!nominated?.alive} />
-        <div style={{ minWidth: 0 }}>
-          <div style={ct ? { ...typeFor(lamp).heading, color: CLOCKTOWER.brass } : { ...T.title, color: C.chalk }}>Execute {nominated?.name}?</div>
-          <div style={{ ...T.small, color: C.smoke, marginTop: 2 }}>
-            {nominator?.name} nominated {nominated?.name}. {needed} {needed === 1 ? 'vote' : 'votes'} needed.
+      <div style={{ padding: '12px 16px 0', flex: 'none' }}>
+        <div style={{ ...T.lead, color: C.chalk }}>{nominator?.name} nominated {nominated?.name}</div>
+        <div style={{ ...T.small, color: C.smoke, marginTop: 2 }}>
+          {locked ? (enough ? 'Voting closed. That’s enough votes.' : 'Voting closed. Not enough votes.') : `${needed} ${needed === 1 ? 'vote' : 'votes'} needed. Vote before the time runs out.`}
+        </div>
+      </div>
+      <div style={{ flex: 1, minHeight: 240, display: 'flex' }}>
+        <TownOval
+          gs={gameState} myPlayerId={myPlayer.id} center={clock}
+          nominatedIds={[nomination.nominatedId]}
+          votedIds={nomination.votes}
+          line={{ key: nomination.id, from: nomination.nominatorId, to: nomination.nominatedId, fade: locked && !enough }}
+        />
+      </div>
+      <ActionTray>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, justifyContent: 'space-between' }}>
+          <div style={ct ? { ...typeFor(lamp).heading, color: CLOCKTOWER.brass } : { ...T.heading, color: C.chalk }}>Execute {nominated?.name}?</div>
+          <div key={locked ? 'closed' : 'open'} className={locked ? 'pg-resolve-tally' : undefined} style={{ flex: 'none' }}>
+            <Tally count={nomination.votes.length} of={needed} label={`${nomination.votes.length} of ${needed} votes`} />
           </div>
         </div>
-      </div>
-      <div style={{ padding: '16px 16px 0', flex: 'none' }}>
-        <div key={locked ? 'closed' : 'open'} className={locked ? 'pg-resolve-tally' : undefined}>
-          <Tally count={nomination.votes.length} of={needed} label={`${nomination.votes.length} of ${needed} votes`} />
-        </div>
-      </div>
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '12px 16px 8px' }}>
-        {order.map((id, i) => {
-          const p = gameState.players[id]
-          const s = status(p)
-          return (
-            <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 38, borderBottom: `1px solid ${chalkA(0.06)}` }}>
-              <Token name={p.name} initials={initials[i]} size={22} showName={false} you={id === myPlayer.id} dead={!p.alive} style={{ width: 26 }} />
-              <span style={{ ...T.label, color: C.chalk, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {id === myPlayer.id ? 'You' : p.name}
-              </span>
-              <span style={{ ...T.small, color: C.smoke }}>{s.text}</span>
-              <span style={{ width: 18, display: 'flex', justifyContent: 'center' }}>{s.icon}</span>
-            </div>
-          )
-        })}
         {blockNom && blockNom.id !== nomination.id && (
-          <p style={{ ...T.small, color: C.smoke, margin: '10px 0 0' }}>
+          <p style={{ ...T.small, color: C.smoke, margin: 0 }}>
             {gameState.players[blockNom.nominatedId]?.name} is up for execution with {blockNom.votes.length} votes. This vote needs more to replace them.
           </p>
         )}
-      </div>
-      <ActionTray>{tray}</ActionTray>
+        {tray}
+      </ActionTray>
     </>
   )
 }
