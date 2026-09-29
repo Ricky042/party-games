@@ -4,9 +4,10 @@ import { ROLES } from '../data/roles'
 import { startNight } from '../utils/gameLogic'
 import { RoomSettingsSheet } from '../components/shared'
 import {
-  Screen, TopStrip, IconButton, ActionTray, PrimaryButton, SecondaryButton, WaitingTray, SecretCard, AlignmentChip,
+  Screen, TopStrip, IconButton, ActionTray, PrimaryButton, SecondaryButton, WaitingTray, SecretCard, AlignmentChip, LampPool,
 } from '../design/components'
-import { C, T } from '../design/tokens'
+import { useGameTheme } from '../design/theme'
+import { C, T, CLOCKTOWER, typeFor } from '../design/tokens'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -16,6 +17,7 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
   const [seen, setSeen]           = useState(false)
   const [confirmed, setConfirmed] = useState(false)
   const [starting, setStarting]   = useState(false)
+  const { lamp } = useGameTheme()
 
   if (!gameState || !myPlayer) return null
 
@@ -57,13 +59,18 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
 
   const done = confirmed || myPlayer.roleRevealed
   // 240 × 336 on Reveal, shrinking to fit short screens (min 190 wide).
-  const cardWidth = Math.min(240, Math.max(190, Math.round((window.innerHeight - 330) * 5 / 7)))
+  // (the "Your role" title above the card takes 48 px of the height)
+  const cardWidth = Math.min(240, Math.max(190, Math.round((window.innerHeight - 378) * 5 / 7)))
+  const ct = lamp.display === 'cinzel'
 
   return (
     <Screen fixedHeight>
       <TopStrip phase="Your role" right={<IconButton icon="sliders" label="Settings" onClick={() => setShowMenu(true)} />} />
 
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '16px 16px 24px' }}>
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '12px 16px 24px', position: 'relative' }}>
+        <h1 style={{ ...typeFor(lamp).title, color: ct ? CLOCKTOWER.brass : C.chalk, margin: '0 0 8px', position: 'relative' }}>Your role</h1>
+        <div style={{ position: 'relative', display: 'flex', justifyContent: 'center' }}>
+        <LampPool width={Math.min(window.innerWidth, 480) - 24} height={Math.round(cardWidth * 1.4 * 1.2)} />
         <SecretCard
           kind="Your role"
           value={role.name}
@@ -73,6 +80,7 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
           deal hint holdRing hintNoun="role" hintExtra="Tilt your phone away from your neighbours."
           onFirstSeen={() => setSeen(true)}
         />
+        </div>
       </div>
 
       <ActionTray safeBottom>

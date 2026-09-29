@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { C, T, chalkA } from '../tokens'
+import { C, T, chalkA, CLOCKTOWER } from '../tokens'
 import { Icon } from '../icons'
 import { useGameTheme } from '../theme'
 import { initialsFor } from '../utils'
@@ -43,6 +43,7 @@ export function LobbyLayout({
   error?: string | null
   phase?: string
 }) {
+  const { lamp } = useGameTheme()
   return (
     <Screen fixedHeight>
       <TopStrip phase={phase} right={<IconButton icon="leave" secondary label={isHost ? 'Close room' : 'Leave room'} onClick={onExit} />} />
@@ -58,7 +59,12 @@ export function LobbyLayout({
             {rangeText}.{isHost ? ' You’re the host.' : ''}
           </span>
         </div>
-        {seats}
+        {/* Clocktower (CV3): the seats sit on the pool plate */}
+        {lamp.display === 'cinzel' ? (
+          <div style={{ position: 'relative', margin: '8px 12px 0', padding: '4px 0 12px', borderRadius: 24, background: CLOCKTOWER.pool, boxShadow: `0 0 0 1px ${CLOCKTOWER.brassA}` }}>
+            {seats}
+          </div>
+        ) : seats}
         {settings && (
           <>
             <Divider top={18} />

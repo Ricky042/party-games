@@ -1,4 +1,4 @@
-import { T, chalkA } from '../tokens'
+import { T, chalkA, CLOCKTOWER } from '../tokens'
 import { Icon } from '../icons'
 import type { IconName } from '../icons'
 import { useGameTheme } from '../theme'
@@ -31,8 +31,8 @@ export function HUD({
       aria-label="Game menu"
       style={{
         flex: 'none', display: 'flex',
-        background: lightsDown ? lamp.night : lamp.hud,
-        borderTop: `1px solid ${chalkA(0.08)}`,
+        background: lamp.display === 'cinzel' ? CLOCKTOWER.hud : lightsDown ? lamp.night : lamp.hud,
+        borderTop: `1px solid ${lamp.display === 'cinzel' ? CLOCKTOWER.brassHair : chalkA(0.08)}`,
         paddingBottom: 'env(safe-area-inset-bottom)',
       }}
     >

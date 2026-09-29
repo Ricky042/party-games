@@ -1,4 +1,4 @@
-import { C, T, chalkA } from '../tokens'
+import { C, T, chalkA, CLOCKTOWER } from '../tokens'
 import { useGameTheme } from '../theme'
 import { formatClock } from '../utils'
 
@@ -37,7 +37,7 @@ export function ClockFace({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
       <svg width="120" height="120" viewBox="0 0 120 120" aria-hidden>
-        <circle cx="60" cy="60" r="52" fill="none" stroke={chalkA(0.12)} strokeWidth="2" />
+        <circle cx="60" cy="60" r="52" fill="none" stroke={lamp.display === 'cinzel' ? CLOCKTOWER.brassA : chalkA(0.12)} strokeWidth={lamp.display === 'cinzel' ? 1.5 : 2} />
         {ticks.map((t, i) => <line key={i} {...t} stroke={chalkA(0.35)} strokeWidth="2" />)}
         <line x1="60" y1="60" x2={hx} y2={hy} stroke={lamp.accent} strokeWidth="3.5" strokeLinecap="round" />
         <circle cx="60" cy="60" r="4" fill={lamp.accent} />

@@ -10,7 +10,7 @@ import { TownOval } from '../components/botc/TownOval'
 import {
   Screen, TopStrip, ActionTray, PrimaryButton, SecondaryButton, WaitingTray, ClockFace, Tally, Token,
 } from '../design/components'
-import { C, T, chalkA } from '../design/tokens'
+import { C, T, chalkA, CLOCKTOWER, typeFor } from '../design/tokens'
 import { useGameTheme } from '../design/theme'
 import { Icon } from '../design/icons'
 import { formatClock, initialsFor } from '../design/utils'
@@ -365,6 +365,8 @@ function VoteView({
   busy: boolean
   onVote: (id: string, vote: boolean) => void
 }) {
+  const { lamp } = useGameTheme()
+  const ct = lamp.display === 'cinzel'
   const nominator = gameState.players[nomination.nominatorId]
   const nominated = gameState.players[nomination.nominatedId]
   const locked    = nomination.complete || nomTimeLeft === 0
@@ -396,7 +398,7 @@ function VoteView({
       <div style={{ padding: '14px 16px 0', display: 'flex', gap: 14, alignItems: 'center', flex: 'none' }}>
         <Token name={nominated?.name ?? '?'} initials={initials[order.indexOf(nomination.nominatedId)] ?? '?'} nominated dead={!nominated?.alive} />
         <div style={{ minWidth: 0 }}>
-          <div style={{ ...T.title, color: C.chalk }}>Execute {nominated?.name}?</div>
+          <div style={ct ? { ...typeFor(lamp).heading, color: CLOCKTOWER.brass } : { ...T.title, color: C.chalk }}>Execute {nominated?.name}?</div>
           <div style={{ ...T.small, color: C.smoke, marginTop: 2 }}>
             {nominator?.name} nominated {nominated?.name}. {needed} {needed === 1 ? 'vote' : 'votes'} needed.
           </div>

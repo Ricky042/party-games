@@ -14,7 +14,9 @@ export function Screen({
   /** Play screens: exactly one viewport tall (lists scroll inside), instead of min-height. */
   fixedHeight?: boolean
 }) {
-  const { lamp, lightsDown } = useGameTheme()
+  const { lamp, lightsDown, flavor, skyPhase } = useGameTheme()
+  // Clocktower (CV3): the sky is painted behind every screen by GameThemeProvider; the screen is see-through
+  const sky = flavor?.id === 'botc' && !!skyPhase
   return (
     <div
       className="pg-screen"
@@ -23,7 +25,8 @@ export function Screen({
         minHeight: '100dvh',
         height: fixedHeight ? '100dvh' : undefined,
         overflow: fixedHeight ? 'hidden' : undefined,
-        background: lightsDown ? lamp.night : lamp.table,
+        background: sky ? 'transparent' : lightsDown ? lamp.night : lamp.table,
+        position: 'relative', zIndex: sky ? 1 : undefined,
         paddingTop: 'env(safe-area-inset-top)',
         display: 'flex', flexDirection: 'column',
         ...style,

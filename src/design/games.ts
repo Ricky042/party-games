@@ -1,7 +1,7 @@
 // src/design/games.ts — per-game flavours and lamps (Direction A final)
 // Every lamp now carries pool, nightPool, foil, wood, the "you" set and its display face (see tokens.ts).
 // Comments give WCAG ratios of each text colour on that surface; contrast.md has the full table and targets.
-import { YOU_HIGHLIGHTER } from './tokens' // YOU_GOLD joins in step 5
+import { YOU_GOLD, YOU_HIGHLIGHTER } from './tokens'
 import type { Lamp } from './tokens'
 
 export type EmblemId = 'clocktower' | 'neuromod' | 'brush' | 'saucer' | 'pin' | 'doors' | 'skull'
@@ -43,9 +43,8 @@ export const GAMES: GameFlavor[] = [
       deep: '#52407D',        // card-back ground. Chalk 7.72 · foil 6.38
       foil: '#E0D6FF',        // card-back second ink (non-text on deep, 6.38)
       wood: '#52407D',        // = deep: token / chip lower edge
-      // HANDOFF_A §11: gold and Cinzel switch on with the Clocktower step (5). Until then: YOU_GOLD, 'cinzel'.
-      ...YOU_HIGHLIGHTER,
-      display: 'bodoni',
+      ...YOU_GOLD,              // you #EACC7A (on table 8.85; Clocktower screens paint the CV3 sky, see tokens.ts CLOCKTOWER)
+      display: 'cinzel',
     } },
   { id: 'fakeArtist', name: 'A Fake Artist Goes to New York', shortName: 'Fake Artist', players: '4–10', shelf: 'main',
     blurb: 'Draw one picture together. One of you doesn’t know what it is.',

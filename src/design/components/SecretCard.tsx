@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
-import { C, T, RADIUS, CARD_SHADOW, CARD_EDGE, inkA } from '../tokens'
+import { C, T, RADIUS, CARD_SHADOW, CARD_EDGE, inkA, typeFor, CLOCKTOWER } from '../tokens'
 
 // A: cards show their thickness (a Bone edge) under the drop shadow
 const CARD_REST = `${CARD_EDGE}, ${CARD_SHADOW}`
@@ -110,7 +110,7 @@ export function SecretCard({
   /** Extra sentence after "Let go and it turns back over." */
   hintExtra?: string
 }) {
-  const { emblem } = useGameTheme()
+  const { emblem, lamp } = useGameTheme()
   const { held, handlers } = useHoldToSee(onFirstSeen)
   const height = Math.round(width * 7 / 5)
   const small = width < 200
@@ -136,14 +136,14 @@ export function SecretCard({
             display: 'flex', flexDirection: 'column',
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: C.ink }}>
-              <Icon name={emblem} size={18} />
+              <Icon name={emblem} size={18} color={lamp.display === 'cinzel' ? CLOCKTOWER.brassOnBone : undefined} />
               <span style={{ ...T.small, fontWeight: 560, color: inkA(0.7) }}>{kind}</span>
             </div>
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 10 }}>
               {face ?? (
                 <>
                   {value && (
-                    <div style={{ ...T.reveal, fontSize: small ? Math.min(valueSize, 28) : valueSize, lineHeight: 1.1, color: C.ink, overflowWrap: 'anywhere' }}>
+                    <div style={{ ...typeFor(lamp).reveal, fontSize: small ? Math.min(valueSize, 28) : valueSize, lineHeight: 1.1, color: C.ink, overflowWrap: 'anywhere' }}>
                       {value}
                     </div>
                   )}

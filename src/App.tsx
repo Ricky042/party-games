@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useGame } from './hooks/useGame'
 import { HomeScreen }               from './screens/HomeScreen'
 import { LobbyScreen }              from './screens/LobbyScreen'
@@ -22,13 +22,15 @@ import { SoloSwitcher }             from './components/SoloSwitcher'
 import { Screen, ErrorState }       from './design/components'
 import { C, T }                     from './design/tokens'
 import { GameThemeProvider }        from './design/theme'
+import type { ThemeSkyPhase }       from './design/theme'
+import { ExecutionMoment }          from './components/botc/Execution'
 import { getGame, flavorForBotc }   from './design/games'
 import type { GameFlavor }          from './design/games'
 
 type GameHook = ReturnType<typeof useGame>
 
 /** Which game's lamp lights the current room (House when there's no room). */
-function themeFor(game: GameHook): { flavor: GameFlavor | null; lightsDown: boolean } {
+function themeFor(game: GameHook, executing: boolean): { flavor: GameFlavor | null; lightsDown: boolean; skyPhase?: ThemeSkyPhase } {
   const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState } = game
   if (skullGameState)   return { flavor: getGame('skull')!, lightsDown: false }
   if (woeGameState)     return { flavor: getGame('whatOnEarth')!, lightsDown: false }
@@ -37,23 +39,58 @@ function themeFor(game: GameHook): { flavor: GameFlavor | null; lightsDown: bool
   if (faGameState)      return { flavor: getGame('fakeArtist')!, lightsDown: false }
   if (gameState) {
     // Lights down for the night; dawn (nightResolved) is the lights coming back up.
-    const night = (gameState.phase === 'night' || gameState.phase === 'firstNight') && !gameState.nightResolved
-    return { flavor: flavorForBotc(gameState.script), lightsDown: night }
+    const isNight = gameState.phase === 'night' || gameState.phase === 'firstNight'
+    const night = isNight && !gameState.nightResolved && !executing
+    // CV3 sky (HANDOFF_A §10); Prey keeps its flat lamp and ignores it
+    const skyPhase: ThemeSkyPhase =
+      executing ? 'execution'
+      : gameState.phase === 'day' ? 'day'
+      : isNight ? (gameState.nightResolved ? 'dawn' : 'night')
+      : gameState.phase === 'ended' ? (gameState.winner === 'good' ? 'resultGood' : 'resultEvil')
+      : gameState.phase === 'roleReveal' ? 'reveal' : 'lobby'
+    return { flavor: flavorForBotc(gameState.script), lightsDown: night, skyPhase }
   }
   return { flavor: null, lightsDown: false }
 }
 
+/**
+ * The execution moment (#11): when the day ends with an execution, every phone shows who was
+ * executed for about 2.5 s before nightfall. Derived from executedTodayId, which endDay already
+ * writes; a phone that reloads mid-night simply doesn't see it.
+ */
+function useExecutionMoment(game: GameHook): string | null {
+  const gs = game.gameState
+  const phase = gs?.phase
+  const prev = useRef(phase)
+  const [shown, setShown] = useState<string | null>(null)
+  useEffect(() => {
+    const was = prev.current
+    prev.current = phase
+    if (!gs || was !== 'day' || phase !== 'night') return
+    const id = gs.executedTodayId
+    if (!id || gs.players[id]?.alive || gs.survivedExecutionId === id) return
+    setShown(id)
+  }, [phase, gs])
+  useEffect(() => {
+    if (!shown) return
+    const t = window.setTimeout(() => setShown(null), 2500)
+    return () => window.clearTimeout(t)
+  }, [shown])
+  return gs?.phase === 'night' && !gs.nightResolved ? shown : null
+}
+
 export default function App() {
   const game = useGame()
-  const { flavor, lightsDown } = themeFor(game)
+  const executing = useExecutionMoment(game)
+  const { flavor, lightsDown, skyPhase } = themeFor(game, !!executing)
   return (
-    <GameThemeProvider flavor={flavor} lightsDown={lightsDown}>
-      <AppRoutes game={game} />
+    <GameThemeProvider flavor={flavor} lightsDown={lightsDown} skyPhase={skyPhase}>
+      <AppRoutes game={game} executing={executing} />
     </GameThemeProvider>
   )
 }
 
-function AppRoutes({ game }: { game: GameHook }) {
+function AppRoutes({ game, executing }: { game: GameHook; executing: string | null }) {
   const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, loading, error, roomClosed, setRoomClosed, isSoloMode } = game
 
   const soloOffset = isSoloMode && (gameState || woeGameState || spyfallGameState || trbGameState) ? { paddingTop: 'calc(44px + env(safe-area-inset-top))' } : {}
@@ -172,7 +209,9 @@ function AppRoutes({ game }: { game: GameHook }) {
     case 'lobby':      screen = <LobbyScreen game={game} />;      break
     case 'roleReveal': screen = <RoleRevealScreen key={game.myPlayerId} game={game} />; break
     case 'firstNight':
-    case 'night':      screen = <NightScreen game={game} />;      break
+    case 'night':      screen = executing
+      ? <ExecutionMoment gs={gameState} myPlayerId={game.myPlayerId} executedId={executing} />
+      : <NightScreen game={game} />;      break
     case 'day':        screen = <DayScreen game={game} />;        break
     case 'ended':      screen = <WinScreen game={game} />;        break
     default:           screen = <HomeScreen game={game} />;       break

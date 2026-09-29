@@ -1,13 +1,14 @@
 // Shared in-room chrome built on the unified design system (src/design): the room settings sheet,
 // the leave / close room confirm, and the Clocktower HUD.
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Player, NightLogEntry, GameState, BotcScript } from '../types/game'
 import { ROLES } from '../data/roles'
-import { C, T, chalkA } from '../design/tokens'
+import { C, T, chalkA, CLOCKTOWER, CINZEL_T } from '../design/tokens'
+import { useGameTheme } from '../design/theme'
 import { Icon } from '../design/icons'
 import {
-  SecondaryButton, DangerButton, HUD, Sheet, SecretCard, AlignmentChip,
+  SecondaryButton, DangerButton, HUD, Sheet, SecretCard, AlignmentChip, Medallion,
 } from '../design/components'
 import type { HudItem } from '../design/components'
 
@@ -102,10 +103,10 @@ const TB_SHORT_ABILITIES: Record<string, string> = {
 }
 
 const TB_GROUPS = [
-  { label: 'Townsfolk', color: '#3b82f6',             ids: ['washerwoman','librarian','investigator','chef','empath','fortuneTeller','undertaker','monk','ravenkeeper','virgin','slayer','soldier','mayor'], tint: 'rgba(59,130,246,.06)', border: '3px solid #3b82f6' },
-  { label: 'Outsiders',  color: '#a78bfa',             ids: ['butler','drunk','recluse','saint'], tint: 'rgba(167,139,250,.06)', border: '3px solid #a78bfa' },
-  { label: 'Minions',    color: 'rgba(239,68,68,.7)',  ids: ['poisoner','spy','scarletWoman','baron'], tint: 'rgba(239,68,68,.06)', border: '3px solid rgba(239,68,68,.6)' },
-  { label: 'Demon',      color: '#dc2626',             ids: ['imp'], tint: 'rgba(220,38,38,.08)', border: '4px solid #dc2626' },
+  { label: 'Townsfolk', ids: ['washerwoman','librarian','investigator','chef','empath','fortuneTeller','undertaker','monk','ravenkeeper','virgin','slayer','soldier','mayor'] },
+  { label: 'Outsiders', ids: ['butler','drunk','recluse','saint'] },
+  { label: 'Minions', ids: ['poisoner','spy','scarletWoman','baron'] },
+  { label: 'Demon', ids: ['imp'] },
 ]
 
 const BMR_SHORT_ABILITIES: Record<string, string> = {
@@ -137,10 +138,10 @@ const BMR_SHORT_ABILITIES: Record<string, string> = {
 }
 
 const BMR_GROUPS = [
-  { label: 'Townsfolk', color: '#3b82f6',            ids: ['grandmother','sailor','chambermaid','exorcist','innkeeper','gambler','cannibal','courtier','professor','minstrel','teaLady','pacifist','fool'], tint: 'rgba(59,130,246,.06)', border: '3px solid #3b82f6' },
-  { label: 'Outsiders',  color: '#a78bfa',            ids: ['tinker','moonchild','goon','lunatic'], tint: 'rgba(167,139,250,.06)', border: '3px solid #a78bfa' },
-  { label: 'Minions',    color: 'rgba(239,68,68,.7)', ids: ['godfather','devilsAdvocate','assassin','mastermind'], tint: 'rgba(239,68,68,.06)', border: '3px solid rgba(239,68,68,.6)' },
-  { label: 'Demons',     color: '#dc2626',            ids: ['zombuul','pukka','shabaloth','po'], tint: 'rgba(220,38,38,.08)', border: '4px solid #dc2626' },
+  { label: 'Townsfolk', ids: ['grandmother','sailor','chambermaid','exorcist','innkeeper','gambler','cannibal','courtier','professor','minstrel','teaLady','pacifist','fool'] },
+  { label: 'Outsiders', ids: ['tinker','moonchild','goon','lunatic'] },
+  { label: 'Minions', ids: ['godfather','devilsAdvocate','assassin','mastermind'] },
+  { label: 'Demons', ids: ['zombuul','pukka','shabaloth','po'] },
 ]
 
 // Prey's short-ability table is intentionally empty — AllRolesSheet falls back to each role's
@@ -148,18 +149,28 @@ const BMR_GROUPS = [
 const PREY_SHORT_ABILITIES: Record<string, string> = {}
 
 const PREY_GROUPS = [
-  { label: 'Townsfolk', color: '#3b82f6',            ids: ['technician','psychologist','overseer','volunteer','surveyor','recycler','operator','nullwave','uplink','bulwark','cartographer','custodian','distiller'], tint: 'rgba(59,130,246,.06)', border: '3px solid #3b82f6' },
-  { label: 'Outsiders',  color: '#a78bfa',            ids: ['transfusion','malfunction','cryptographer','recoded'], tint: 'rgba(167,139,250,.06)', border: '3px solid #a78bfa' },
-  { label: 'Minions',    color: 'rgba(239,68,68,.7)', ids: ['weaver','mimic','telepath','phantom'], tint: 'rgba(239,68,68,.06)', border: '3px solid rgba(239,68,68,.6)' },
-  { label: 'Demon',      color: '#dc2626',            ids: ['nightmare'], tint: 'rgba(220,38,38,.08)', border: '4px solid #dc2626' },
+  { label: 'Townsfolk', ids: ['technician','psychologist','overseer','volunteer','surveyor','recycler','operator','nullwave','uplink','bulwark','cartographer','custodian','distiller'] },
+  { label: 'Outsiders', ids: ['transfusion','malfunction','cryptographer','recoded'] },
+  { label: 'Minions', ids: ['weaver','mimic','telepath','phantom'] },
+  { label: 'Demon', ids: ['nightmare'] },
 ]
 
 // ── All roles ────────────────────────────────────────────────────────────────
 
 const EVIL_GROUPS = new Set(['Minions', 'Demon', 'Demons'])
+// Long names break at a soft hyphen in the 5-column grid (S15)
+const SOFT_NAMES: Record<string, string> = {
+  washerwoman: 'Washer­woman', investigator: 'Investi­gator', undertaker: 'Under­taker', ravenkeeper: 'Raven­keeper',
+}
 
 function AllRolesSheet({ onClose, script }: { onClose: () => void; script: BotcScript }) {
   const [, forceUpdate] = useState(0)
+  const [picked, setPicked] = useState<string | null>(null)
+  const held = useRef(false)
+  const holdTimer = useRef<number | null>(null)
+  const { lamp } = useGameTheme()
+  const ct = lamp.display === 'cinzel'
+  const pickedRole = picked ? ROLES[picked as keyof typeof ROLES] : null
   const groups         = script === 'prey' ? PREY_GROUPS          : script === 'badMoonRising' ? BMR_GROUPS          : TB_GROUPS
   const shortAbilities = script === 'prey' ? PREY_SHORT_ABILITIES : script === 'badMoonRising' ? BMR_SHORT_ABILITIES : TB_SHORT_ABILITIES
 
@@ -182,7 +193,7 @@ function AllRolesSheet({ onClose, script }: { onClose: () => void; script: BotcS
     <Sheet title="All roles" onClose={onClose}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 4 }}>
         <p style={{ ...T.small, color: C.smoke, flex: 1, margin: 0 }}>
-          Tap a role to cross it off. Only you see this.
+          Tap a role for its ability; hold to cross it off. Only you see this.
         </p>
         <button type="button" className="pg-focus" onClick={clearAll}
           style={{ ...T.label, color: C.chalk, textDecoration: 'underline', textUnderlineOffset: 3, background: 'transparent', minHeight: 44, flex: 'none' }}>
@@ -196,30 +207,37 @@ function AllRolesSheet({ onClose, script }: { onClose: () => void; script: BotcS
             <SectionLabel>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: evil ? C.evil : C.good }}>
                 <Icon name={evil ? 'evil' : 'good'} size={16} />
-                <span style={{ color: C.smoke }}>{group.label} ({group.ids.length})</span>
+                <span style={{ color: C.smoke }}>{group.label}, {group.ids.length}</span>
               </span>
             </SectionLabel>
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', rowGap: 6, columnGap: 4 }}>
               {group.ids.map(id => {
                 const elim = isElim(id)
                 const roleDef = ROLES[id as keyof typeof ROLES]
                 if (!roleDef) return null
-                const shortAbility = shortAbilities[id] ?? roleDef.ability
+                const on = picked === id
                 return (
                   <button
                     key={id}
                     type="button"
                     className="pg-focus"
-                    onClick={() => toggleElim(id)}
-                    aria-pressed={elim}
+                    aria-pressed={on}
+                    aria-label={`${roleDef.name}${elim ? ', crossed off' : ''}`}
+                    onPointerDown={() => { held.current = false; holdTimer.current = window.setTimeout(() => { held.current = true; toggleElim(id) }, 500) }}
+                    onPointerUp={() => { if (holdTimer.current) window.clearTimeout(holdTimer.current) }}
+                    onPointerLeave={() => { if (holdTimer.current) window.clearTimeout(holdTimer.current) }}
+                    onContextMenu={ev => ev.preventDefault()}
+                    onClick={() => { if (!held.current) setPicked(on ? null : id) }}
                     style={{
-                      display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, width: '100%', minHeight: 44,
-                      padding: '8px 0', background: 'transparent', textAlign: 'left', borderBottom: `1px solid ${chalkA(0.08)}`,
-                      opacity: elim ? 0.4 : 1,
+                      display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, minHeight: 44, padding: '6px 2px',
+                      background: on ? chalkA(0.08) : 'transparent', borderRadius: 10, opacity: elim ? 0.35 : 1,
+                      touchAction: 'manipulation', WebkitUserSelect: 'none', userSelect: 'none',
                     }}
                   >
-                    <span style={{ ...T.label, color: C.chalk, textDecoration: elim ? 'line-through' : 'none' }}>{roleDef.name}</span>
-                    {!elim && <span style={{ ...T.small, color: C.smoke }}>{shortAbility}</span>}
+                    <Medallion roleId={roleDef.id} size={34} surface={script === 'prey' ? 'prey' : 'day'} />
+                    <span style={{ ...T.label, fontWeight: 600, fontSize: 13, lineHeight: '16px', color: C.chalk, textAlign: 'center', textDecoration: elim ? 'line-through' : 'none', minHeight: 32, overflowWrap: 'anywhere', hyphens: 'manual' }}>
+                      {SOFT_NAMES[id] ?? roleDef.name}
+                    </span>
                   </button>
                 )
               })}
@@ -227,6 +245,15 @@ function AllRolesSheet({ onClose, script }: { onClose: () => void; script: BotcS
           </div>
         )
       })}
+      {pickedRole && (
+        <div style={{
+          position: 'sticky', bottom: 0, marginTop: 12, padding: '12px 14px', borderRadius: 12,
+          background: ct ? CLOCKTOWER.pool : 'var(--pg-pool)', boxShadow: `0 0 0 1px ${ct ? CLOCKTOWER.brassA : chalkA(0.09)}`,
+        }}>
+          <div style={{ ...(ct ? { ...CINZEL_T.roleName, color: CLOCKTOWER.brass } : { ...T.label, color: C.chalk }) }}>{pickedRole.name}</div>
+          <div style={{ ...T.small, color: chalkA(0.75), marginTop: 4 }}>{shortAbilities[pickedRole.id] ?? pickedRole.ability}</div>
+        </div>
+      )}
     </Sheet>
   )
 }

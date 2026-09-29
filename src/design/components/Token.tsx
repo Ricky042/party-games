@@ -87,7 +87,8 @@ export function Token({
         </span>
       )}
       {nominated && big && (
-        <span style={{
+        // #8: the hand badge pops on when the nomination lands
+        <span className="pg-nominate-badge" style={{
           position: 'absolute', top: -8, right: -8, width: 20, height: 20, borderRadius: '50%',
           background: lamp.accent, display: 'flex', alignItems: 'center', justifyContent: 'center', color: C.ink,
         }}>
@@ -95,7 +96,8 @@ export function Token({
         </span>
       )}
       {voted && big && (
-        <span style={{
+        // #9: each voter's check lands as their vote arrives
+        <span className="pg-vote-check" style={{
           position: 'absolute', top: -6, right: nominated ? 'auto' : -6, left: nominated ? -6 : 'auto',
           width: 20, height: 20, borderRadius: '50%', background: C.chalk, border: `2px solid ${table}`,
           boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', color: C.ink,

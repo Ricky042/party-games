@@ -1,6 +1,6 @@
 // GameThemeProvider: every design component reads the current lamp from here.
 // Hub screens use HOUSE_LAMP (no flavor); in-room screens pass the game's GameFlavor.
-import { createContext, useContext, useMemo } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { HOUSE_LAMP, CLOCKTOWER, skyFor } from './tokens'
 import type { Lamp, SkyPhase } from './tokens'
@@ -75,7 +75,10 @@ export function GameThemeProvider({
   }
   return (
     <GameThemeContext.Provider value={value}>
-      <div style={{ display: 'contents', ...(vars as React.CSSProperties) }}>{children}</div>
+      <div style={{ display: 'contents', ...(vars as React.CSSProperties) }}>
+        {flavor?.id === 'botc' && skyPhase && <ClocktowerSky phase={skyPhase} />}
+        {children}
+      </div>
     </GameThemeContext.Provider>
   )
 }
@@ -86,6 +89,50 @@ export function useGameTheme(): GameTheme {
 
 /** The table colour for the current lighting. */
 export function useTable(): string {
-  const { lamp, lightsDown } = useGameTheme()
+  const { lamp, lightsDown, flavor, skyPhase } = useGameTheme()
+  if (flavor?.id === 'botc' && skyPhase) return skyFor(skyPhase).base
   return lightsDown ? lamp.night : lamp.table
+}
+
+// ── Clocktower (CV3) sky ─────────────────────────────────────────────────────
+// HANDOFF_A §10: the sky lives here, above the per-phase screens, so a phase change cross-fades even
+// when App swaps NightScreen for DayScreen. The new layer fades in over the old one (.pg-sky-in), then
+// the old one is dropped. Stars come out once at nightfall and fade out at dawn.
+
+const SKY_CLASS: Record<SkyPhase, string> = {
+  lobby: 'sky', day: 'day', night: 'night', dawn: 'dawn', execution: 'exec', resultGood: 'good', resultEvil: 'evil',
+}
+const toSky = (p: ThemeSkyPhase): SkyPhase => p === 'reveal' ? 'lobby' : p === 'vote' ? 'day' : p
+
+function ClocktowerSky({ phase }: { phase: ThemeSkyPhase }) {
+  const sky = toSky(phase)
+  const [layers, setLayers] = useState<{ key: number; sky: SkyPhase; fresh: boolean }[]>(() => [{ key: 0, sky, fresh: false }])
+  const [stars, setStars] = useState<'in' | 'out' | 'on' | null>(sky === 'night' ? 'on' : null)
+  const next = useRef(1)
+  const prev = useRef(sky)
+
+  useEffect(() => {
+    if (prev.current === sky) return
+    const was = prev.current
+    prev.current = sky
+    const key = next.current++
+    setLayers(ls => [...ls.slice(-1), { key, sky, fresh: true }])
+    const t = window.setTimeout(() => setLayers(ls => ls.filter(l => l.key === key)), 1300)
+    if (sky === 'night') setStars('in')
+    else if (was === 'night') setStars('out')
+    else setStars(null)
+    return () => window.clearTimeout(t)
+  }, [sky])
+
+  return (
+    <div className="pg-sky" aria-hidden style={{ position: 'fixed', zIndex: 0 }}>
+      {layers.map(l => (
+        <div key={l.key} className={`pg-sky-layer pg-sky--${SKY_CLASS[l.sky]}${l.fresh ? ' pg-sky-in' : ''}`} />
+      ))}
+      {stars && (
+        <div className={`pg-stars${stars === 'in' ? ' pg-stars-in' : stars === 'out' ? ' pg-stars-out' : ''}`}
+          onAnimationEnd={() => { if (stars === 'out') setStars(null) }} />
+      )}
+    </div>
+  )
 }

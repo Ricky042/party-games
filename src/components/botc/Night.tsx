@@ -226,7 +226,8 @@ export function NightChoice({
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
         {need > 0 && (
           <div style={{ flex: 1, display: 'flex', minHeight: 300 }}>
-            <TownOval gs={gs} myPlayerId={myPlayerId} center={center} selectable={submitted || timedOut ? [] : selectable} selected={picks} onToggle={toggle} />
+            <TownOval gs={gs} myPlayerId={myPlayerId} center={center} selectable={submitted || timedOut ? [] : selectable} selected={picks} onToggle={toggle}
+              demonMark={ROLES[roleId]?.type === 'demon'} />
           </div>
         )}
         {needsChip && (
@@ -236,7 +237,7 @@ export function NightChoice({
           </div>
         )}
       </div>
-      <ActionTray>
+      <ActionTray yourTurn={!submitted && !timedOut}>
         {submitted
           ? <WaitingTray names={[]} label="Choice made. Waiting for dawn." />
           : timedOut

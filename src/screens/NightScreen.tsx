@@ -272,7 +272,8 @@ export function NightScreen({ game }: { game: GameHook }) {
         ) : (
           <>
             {showSleepScreen && (
-              <div style={{ padding: '12px 16px 0', flex: 'none' }}>
+              // #3 quiet night: the line settles in once the night starts
+              <div className="pg-quiet-line" style={{ padding: '12px 16px 0', flex: 'none' }}>
                 <div style={{ ...T.lead, color: C.chalk }}>Nothing to do tonight</div>
                 <div style={{ ...T.small, color: C.smoke, marginTop: 2 }}>Keep your eyes down until dawn.</div>
               </div>
