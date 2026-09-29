@@ -44,27 +44,34 @@ export function LobbyLayout({
   phase?: string
 }) {
   const { lamp } = useGameTheme()
+  const ct = lamp.display === 'cinzel'
   return (
     <Screen fixedHeight>
       <TopStrip phase={phase} right={<IconButton icon="leave" secondary label={isHost ? 'Close room' : 'Leave room'} onClick={onExit} />} />
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: 16 }}>
-        <div style={{ padding: '10px 16px 0' }}>
-          <div style={{ ...T.label, color: C.smoke }}>Room code</div>
-          <div style={{ marginTop: 2 }}><RoomCode code={code} /></div>
-        </div>
-        <Divider />
+        {ct ? (
+          // Clocktower (S04): the room code sits centred in the lamp pool
+          <div style={{ position: 'relative', margin: '5px 6px 0', height: 150, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+            <div aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: CLOCKTOWER.pool, boxShadow: `0 0 0 1px ${CLOCKTOWER.brassA}` }} />
+            <div style={{ ...T.label, lineHeight: '18px', color: C.smoke, position: 'relative' }}>Room code</div>
+            <div style={{ position: 'relative' }}><RoomCode code={code} centered /></div>
+          </div>
+        ) : (
+          <>
+            <div style={{ padding: '10px 16px 0' }}>
+              <div style={{ ...T.label, color: C.smoke }}>Room code</div>
+              <div style={{ marginTop: 2 }}><RoomCode code={code} /></div>
+            </div>
+            <Divider />
+          </>
+        )}
         <div style={{ padding: '14px 16px 0', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
           <span style={{ ...T.lead, color: C.chalk }}>{joined} joined</span>
           <span style={{ ...T.small, color: C.smoke, textAlign: 'right' }}>
             {rangeText}.{isHost ? ' You’re the host.' : ''}
           </span>
         </div>
-        {/* Clocktower (CV3): the seats sit on the pool plate */}
-        {lamp.display === 'cinzel' ? (
-          <div style={{ position: 'relative', margin: '8px 12px 0', padding: '4px 0 12px', borderRadius: 24, background: CLOCKTOWER.pool, boxShadow: `0 0 0 1px ${CLOCKTOWER.brassA}` }}>
-            {seats}
-          </div>
-        ) : seats}
+        {seats}
         {settings && (
           <>
             <Divider top={18} />

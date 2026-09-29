@@ -7,7 +7,7 @@ import { SecondaryButton } from './Buttons'
  * Room code display: T.code 44 as `K7Q M2X`, a compact Share button (Web Share API,
  * copy as fallback). Screen readers get the code spelled out.
  */
-export function RoomCode({ code }: { code: string }) {
+export function RoomCode({ code, centered }: { code: string; centered?: boolean }) {
   const [copied, setCopied] = useState(false)
 
   async function share() {
@@ -25,7 +25,7 @@ export function RoomCode({ code }: { code: string }) {
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: centered ? 'center' : 'space-between', gap: 12 }}>
         <span style={{ ...T.code, color: C.chalk, whiteSpace: 'nowrap' }} aria-label={`Room code ${spellCode(code)}`}>
           {chunkCode(code)}
         </span>

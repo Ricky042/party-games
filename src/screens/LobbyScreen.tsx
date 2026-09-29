@@ -5,7 +5,8 @@ import { ConfirmRoomExit } from '../components/shared'
 import {
   LobbyLayout, TokenGrid, SelectRow, SettingNote, Sheet, Field, PrimaryButton, openSeatCount,
 } from '../design/components'
-import { C, T } from '../design/tokens'
+import { C, T, CLOCKTOWER, chalkA } from '../design/tokens'
+import { useGameTheme } from '../design/theme'
 import { NAME_RULE } from '../design/copy'
 import { BotcScript } from '../types/game'
 import { storeName, validateName } from '../utils/roomCode'
@@ -18,7 +19,40 @@ const SCRIPT_OPTIONS: { value: BotcScript; label: string }[] = [
   { value: 'badMoonRising',  label: 'Bad Moon Rising' },
 ]
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+type CountType = 'townsfolk' | 'outsider' | 'minion' | 'demon'
+// The role-type frames (A's plain icons, 32 grid): the shape carries the type, the colour the alignment
+const COUNT_FRAME: Record<CountType, string> = {
+  townsfolk: 'M16 3a13 13 0 1 1 0 26a13 13 0 1 1 0-26z',
+  outsider: 'M20.3 3.7A13 13 0 1 0 28.3 11.7',
+  minion: 'M4.5 4h23v13.5L16 29.5 4.5 17.5z',
+  demon: 'M16 30.5L4 20V5l5.3 4L16 4.5 22.7 9 28 5v15z',
+}
+
+/** S04: four boxes, one per character type: its frame icon, the count and the type. */
+function RoleCounts({ counts }: { counts: { type: CountType; n: number; one: string; many: string }[] }) {
+  const { lamp } = useGameTheme()
+  const ct = lamp.display === 'cinzel'
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8, marginTop: 4 }}>
+      {counts.map(c => {
+        const evil = c.type === 'minion' || c.type === 'demon'
+        return (
+          <div key={c.type} style={{
+            display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: '10px 0', borderRadius: 10,
+            background: ct ? CLOCKTOWER.raised : lamp.raised, boxShadow: `inset 0 0 0 1px ${ct ? CLOCKTOWER.brassHair : chalkA(0.1)}`,
+          }}>
+            <svg width={22} height={22} viewBox="0 0 32 32" fill="none" stroke={evil ? C.evil : C.good} strokeWidth={2.4}
+              strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d={COUNT_FRAME[c.type]} />
+            </svg>
+            <span style={{ ...T.tally, color: C.chalk }}>{c.n}</span>
+            <span style={{ ...T.small, fontSize: 12, lineHeight: '16px', color: C.smoke }}>{c.n === 1 ? c.one : c.many}</span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
 
 export function LobbyScreen({ game }: { game: GameHook }) {
   const { gameState, myPlayer, amHost, roomCode, isSoloMode, setGame, updateGame, leaveGame, closeRoom } = game
@@ -103,10 +137,15 @@ export function LobbyScreen({ game }: { game: GameHook }) {
         <SelectRow label="Script" value={selectedScript} options={SCRIPT_OPTIONS} onChange={setSelectedScript} />
       )}
       {setup ? (
-        <SettingNote
-          label={`Roles for ${count} players`}
-          detail={`${plural(setup.townsfolk, 'Townsfolk', 'Townsfolk')}, ${plural(setup.outsiders, 'Outsider', 'Outsiders')}, ${plural(setup.minions, 'Minion', 'Minions')}, 1 Demon`}
-        />
+        <>
+          <RoleCounts counts={[
+            { type: 'townsfolk', n: setup.townsfolk, one: 'Townsfolk', many: 'Townsfolk' },
+            { type: 'outsider', n: setup.outsiders, one: 'Outsider', many: 'Outsiders' },
+            { type: 'minion', n: setup.minions, one: 'Minion', many: 'Minions' },
+            { type: 'demon', n: 1, one: 'Demon', many: 'Demons' },
+          ]} />
+          <p style={{ ...T.small, color: C.smoke, margin: '2px 0 0' }}>Counts follow the number of players.</p>
+        </>
       ) : (
         <SettingNote label="Roles" detail={`Roles are dealt once there are ${minPlayers} to ${maxPlayers} players.`} />
       )}

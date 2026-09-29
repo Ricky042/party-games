@@ -314,7 +314,8 @@ export function tabletopLayout(inp: LayoutInput): TabletopLayout {
     const tBottom = ty + ticket.h
     const lampY = tBottom + (inp.codeError ? V.lampGapError[m] : V.lampGap[m]) + addLamp
     const rimY = lampY + LAMP_PART.rimY
-    const showHeading = !(compact && inp.codeError)
+    // "Host a game" is not shown on Home (the boxes carry "Host a game" in their labels for screen readers)
+    const showHeading = false
     const stackTop = Math.max(rimY + V.stackGap[m] + addStack, showHeading ? tBottom + 4 + V.headingH + 2 : 0)
     const hostHeading: Rect | null = showHeading ? { x: 16, y: stackTop - 2 - V.headingH, w: 120, h: V.headingH } : null
 
