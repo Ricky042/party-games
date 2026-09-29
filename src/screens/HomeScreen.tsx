@@ -6,7 +6,7 @@ import { roomExists } from '../utils/roomLookup'
 import { IssuesPanel } from '../components/IssuesPanel'
 import { PokerScreen } from './PokerScreen'
 import type { BotcScript } from '../types/game'
-import { C, T, chalkA, typeFor, TABLETOP } from '../design/tokens'
+import { C, T, chalkA, inkA, typeFor, TABLETOP, BONE_EDGE } from '../design/tokens'
 import { GAMES, getGame } from '../design/games'
 import type { GameFlavor } from '../design/games'
 import { GameThemeProvider, useGameTheme } from '../design/theme'
@@ -15,7 +15,7 @@ import { NAME_RULE, CODE_INCOMPLETE, joinErrorCopy, fitsPlayers } from '../desig
 import { ENTRANCE, TICKET_PART, codeBoxWidth, isCompact } from '../design/tabletop'
 import {
   Screen, IconButton, PrimaryButton, SecondaryButton, ActionTray, Field, CodeEntry, Stepper, ErrorState,
-  TabletopScene, MoreGamesScene, GameBox, PlaceCard, HangingLamp,
+  TabletopScene, MoreGamesScene, PlaceCard, HangingLamp, PrintedCardBack,
 } from '../design/components'
 
 type GameHook = ReturnType<typeof useGame>
@@ -128,7 +128,9 @@ function CreateView({ flavor, name, setName, nameErr, busy, onBack, onCreate }: 
       background={ct ? 'transparent' : undefined}
     >
       <div style={{ display: 'flex', gap: 16, alignItems: 'center', marginTop: 4 }}>
-        <GameBox game={flavor} front={ct ? flavor.lamp.table : flavor.lamp.raised} />
+        {/* The game's printed card (A's Create room), not a box: at this size a box is too squat to read */}
+        <PrintedCardBack id={flavor.cardBack} lamp={flavor.lamp} width={92} height={129}
+          style={{ display: 'block', flex: 'none', borderRadius: 10, boxShadow: `0 2px 0 ${BONE_EDGE}, 0 2px 0 ${inkA(0.35)}` }} />
         <div style={{ minWidth: 0 }}>
           <h1 style={{ ...title, fontSize: 30, lineHeight: '34px', color: C.chalk, margin: 0 }}>{flavor.name}</h1>
           <div style={{ ...T.small, color: C.chalk, marginTop: 8, display: 'flex', alignItems: 'center', gap: 5 }}>
@@ -362,19 +364,43 @@ function readInsets(): { top: number; bottom: number } {
   } catch { return { top: 0, bottom: 0 } }
 }
 
-/** Viewport size and safe areas, kept current on resize (Home lays out to the screen, not to its content). */
+/**
+ * Viewport size and safe areas, kept current on resize (Home lays out to the screen, not to its content).
+ * The height is the small viewport (`100svh`: the screen with the browser's toolbars showing), measured,
+ * not window.innerHeight. Home is exactly that tall and doesn't scroll, so on iPhone Safari the toolbars
+ * never collapse and the scene fits the screen from the first frame instead of stretching on scroll.
+ */
 function useViewport() {
+  const probe = useRef<HTMLDivElement | null>(null)
   const read = () => {
     const s = readInsets()
-    return { w: Math.min(window.innerWidth, 480), h: window.innerHeight, safeTop: s.top, safeBottom: s.bottom }
+    const h = probe.current?.clientHeight || window.visualViewport?.height || window.innerHeight
+    return { w: Math.min(window.innerWidth, 480), h: Math.round(h), safeTop: s.top, safeBottom: s.bottom }
   }
   const [vp, setVp] = useState(read)
   useEffect(() => {
-    const on = () => setVp(read())
+    const on = () => setVp(v => { const n = read(); return n.w === v.w && n.h === v.h && n.safeTop === v.safeTop && n.safeBottom === v.safeBottom ? v : n })
+    on()
     window.addEventListener('resize', on)
-    return () => window.removeEventListener('resize', on)
+    window.visualViewport?.addEventListener('resize', on)
+    const ro = typeof ResizeObserver !== 'undefined' && probe.current ? new ResizeObserver(on) : null
+    if (ro && probe.current) ro.observe(probe.current)
+    return () => {
+      window.removeEventListener('resize', on)
+      window.visualViewport?.removeEventListener('resize', on)
+      ro?.disconnect()
+    }
   }, [])
-  return vp
+  // An invisible full-screen box whose height is the page's real screen height (100dvh)
+  const Probe = probeEl(probe)
+  return { ...vp, Probe }
+}
+
+/** Home and More games are exactly one small-viewport tall (see useViewport). */
+const HOME_H = '100svh'
+
+function probeEl(ref: React.MutableRefObject<HTMLDivElement | null>) {
+  return <div ref={ref} aria-hidden style={{ position: 'fixed', top: 0, left: 0, width: 0, height: '100svh', visibility: 'hidden', pointerEvents: 'none' }} />
 }
 
 // Once per session: 'pg-home-lit' (tabletop.ts ENTRANCE.storageKey). Renamed from HV3's 'pg-home-dealt' because it is
@@ -407,7 +433,7 @@ function HomeView({ rawErr, onDismissErr, homeCode, homeCodeErr, checkingCode, o
   onCode: (v: string) => void; onCodeComplete: (v: string) => void
   onPick: (g: GameFlavor) => void; onMore: () => void; onDevtools: () => void
 }) {
-  const { w, h, safeTop, safeBottom } = useViewport()
+  const { w, h, safeTop, safeBottom, Probe } = useViewport()
   // Compact scene below 700 px of free height (hv4-geometry §2).
   const compact = isCompact(h, safeTop, safeBottom)
   // Read once on mount, so the entrance can't restart or stop mid-play (and never remounts the code entry).
@@ -417,7 +443,8 @@ function HomeView({ rawErr, onDismissErr, homeCode, homeCodeErr, checkingCode, o
   // On touch the field is live from the first frame and first in focus order; nothing in the entrance moves focus.
   const [autoFocus] = useState(() => { try { return window.matchMedia('(pointer: fine)').matches } catch { return false } })
   return (
-    <Screen fixedHeight style={{ paddingTop: 0, background: TABLETOP.wall, overflowY: 'auto' }}>
+    <Screen fixedHeight style={{ paddingTop: 0, background: TABLETOP.wall, overflowY: 'auto', height: HOME_H, minHeight: HOME_H }}>
+      {Probe}
       <TabletopScene
         games={MAIN_GAMES} extras={MORE_GAMES}
         width={w} height={h} safeTop={safeTop} safeBottom={safeBottom} compact={compact}
@@ -451,10 +478,11 @@ const FILTERS: (number | '10+' | 'any')[] = ['any', 3, 4, 5, 6, 8, '10+']
 
 function MoreGamesView({ onBack, onPick }: { onBack: () => void; onPick: (g: GameFlavor) => void }) {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('any')
-  const { w, h, safeTop, safeBottom } = useViewport()
+  const { w, h, safeTop, safeBottom, Probe } = useViewport()
   const list = MORE_GAMES.filter(g => filter === 'any' || fitsPlayers(g.players, filter))
   return (
-    <Screen fixedHeight style={{ paddingTop: 0, background: TABLETOP.wall, overflowY: 'auto' }}>
+    <Screen fixedHeight style={{ paddingTop: 0, background: TABLETOP.wall, overflowY: 'auto', height: HOME_H, minHeight: HOME_H }}>
+      {Probe}
       <MoreGamesScene
         games={list} width={w} height={h} safeTop={safeTop} safeBottom={safeBottom} compact={isCompact(h, safeTop, safeBottom)}
         onPick={onPick}

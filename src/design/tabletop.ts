@@ -150,8 +150,9 @@ export const V = {
   frontPad: [10, 6],       // row bottom → table front edge
   linksGap: 4,             // underside bottom → link row
   links: 44,
-  // slack is shared out: lampGap (longer cord), rowGap, below the links
-  slackShare: { lamp: 0.4, row: 0.25, links: 0.35 },
+  // slack is shared out: lampGap (longer cord), then the gap under the lamp (a longer light cone).
+  // The lamp keeps its designed share; everything else pushes the stack, table and links to the bottom.
+  slackShare: { lamp: 0.4, row: 0, links: 0, stack: 0.6 },
 } as const
 export const COMPACT_BELOW = 700 // free height (viewport − safe areas) under which the scene is compact
 export const isCompact = (height: number, safeTop: number, safeBottom: number) => height - safeTop - safeBottom < COMPACT_BELOW
@@ -295,7 +296,7 @@ export function tabletopLayout(inp: LayoutInput): TabletopLayout {
   const bottom = Hh - safeBottom
 
   // natural pass (no slack), then share the slack and lay out again
-  const build = (addLamp: number, addRow: number) => {
+  const build = (addLamp: number, addRow: number, addStack = 0) => {
     const header: Rect = { x: 16, y: safeTop, w: W - 32, h: V.header }
     const tb = V.ticketBody
     const bodyH = TICKET_PART.padTop + tb.heading + tb.gap1 + tb.code + tb.gap2 + tb.helper + (inp.codeError ? V.codeError : 0) + TICKET_PART.padBottom
@@ -314,7 +315,7 @@ export function tabletopLayout(inp: LayoutInput): TabletopLayout {
     const lampY = tBottom + (inp.codeError ? V.lampGapError[m] : V.lampGap[m]) + addLamp
     const rimY = lampY + LAMP_PART.rimY
     const showHeading = !(compact && inp.codeError)
-    const stackTop = Math.max(rimY + V.stackGap[m], showHeading ? tBottom + 4 + V.headingH + 2 : 0)
+    const stackTop = Math.max(rimY + V.stackGap[m] + addStack, showHeading ? tBottom + 4 + V.headingH + 2 : 0)
     const hostHeading: Rect | null = showHeading ? { x: 16, y: stackTop - 2 - V.headingH, w: 120, h: V.headingH } : null
 
     // the stack
@@ -380,7 +381,7 @@ export function tabletopLayout(inp: LayoutInput): TabletopLayout {
   const first = build(0, 0)
   const slack = Math.floor(bottom - first.end)
   const s = Math.max(0, slack)
-  const L = build(Math.floor(s * V.slackShare.lamp), Math.floor(s * V.slackShare.row))
+  const L = build(Math.floor(s * V.slackShare.lamp), Math.floor(s * V.slackShare.row), s - Math.floor(s * V.slackShare.lamp) - Math.floor(s * V.slackShare.row))
   // extra slack below the links is just floor
   const focus = ['code', ...L.stack.map(b => b.key), ...L.row.map(b => b.key), 'more', 'dev']
   const { end: _end, ...rest } = L

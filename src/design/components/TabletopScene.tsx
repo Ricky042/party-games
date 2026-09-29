@@ -23,9 +23,7 @@ import type { CSSProperties, FocusEvent, ReactNode } from 'react'
 import { C, T, inkA } from '../tokens'
 import { Icon } from '../icons'
 import type { GameFlavor, PlannedGame } from '../games'
-import { EXTRA_BACKS } from '../cardBacks'
-import type { PrintedBackId } from '../cardBacks'
-import { PrintedCardBack } from './PrintedCardBack'
+import { cardBackBackground } from '../cardBacks'
 import {
   TABLETOP as K, LAMP_PART, TICKET_PART, TABLE_PART, BOX_TIERS, HERO_BOX, FLAT_NAME_STEPS, ENTRANCE, TAP_LIFT,
   LID_LIGHT, POOL_GRADIENT, coneGradient, litHex, tabletopLayout, moreLayout, ticketBodyPath, ticketFoldPath,
@@ -66,27 +64,17 @@ function growPoly(pts: Pt[], by: number): Pt[] {
   })
 }
 
-function backOf(g: SceneGame): { id: PrintedBackId; emblem?: string } {
-  if (!isPlanned(g)) return { id: g.cardBack }
-  const x = EXTRA_BACKS[g.id]
-  return { id: x?.back ?? 'rules', emblem: x?.emblem ?? g.emblemPath }
-}
 
-function Back({ g, w, h }: { g: SceneGame; w: number; h: number }) {
-  const b = backOf(g)
-  return <PrintedCardBack id={b.id} lamp={g.lamp} width={w} height={h} emblem={b.emblem} style={{ display: 'block' }} />
+/**
+ * A lid or side strip: the game's card-back pattern tiled at its own size (as HV4 was drawn in the variations
+ * round), not a whole printed card squashed to fit, which stretched the medallion and flattened the pattern's angles.
+ * Planned games (no CSS pattern yet) show their deep colour.
+ */
+function tiledBack(g: SceneGame): string {
+  return isPlanned(g) ? g.lamp.deep : cardBackBackground(g.cardBack, g.lamp, 0.5)
 }
-/** A lid's print: the back rendered w × depth and squashed to lidH. PrintedCardBack's rim and border need a card at
- *  least MIN_PRINT tall (under that its inset rects go negative), so the stack's 8 px slivers (depth 16) print a
- *  48-tall back and squash it harder; only the sliver's top 8 px (rim + border band) ever shows. */
-const MIN_PRINT = 48
-function LidPrint({ g, w, depth, lidH, left = 0 }: { g: SceneGame; w: number; depth: number; lidH: number; left?: number }) {
-  const h = Math.max(depth, MIN_PRINT)
-  return (
-    <span style={{ position: 'absolute', left, top: 0, transform: `scaleY(${Math.round((lidH / h) * 1000) / 1000})`, transformOrigin: '0 0', lineHeight: 0, display: 'block' }}>
-      <Back g={g} w={w} h={h} />
-    </span>
-  )
+function LidPrint({ g, w, lidH, left = 0 }: { g: SceneGame; w: number; depth?: number; lidH: number; left?: number }) {
+  return <span style={{ position: 'absolute', left, top: 0, width: w, height: lidH, background: tiledBack(g), display: 'block' }} />
 }
 
 function Emblem({ g, size }: { g: SceneGame; size: number }) {
@@ -196,7 +184,7 @@ function BoxFace({ d, g, lit, frontBg, seeAll }: {
   const bg = frontBg ?? (a > 0 ? litHex(g.lamp.table, a) : g.lamp.table)
   const side = S.side > 0 && (
     <span aria-hidden style={{ position: 'relative', alignSelf: 'stretch', width: S.side, flexShrink: 0, overflow: 'hidden', lineHeight: 0, display: 'block' }}>
-      <span style={{ display: 'block', width: S.sideRender }}><Back g={g} w={S.sideRender} h={d.frontH} /></span>
+      <span style={{ position: 'absolute', inset: 0, background: tiledBack(g), display: 'block' }} />
       <span style={{ position: 'absolute', inset: 0, boxShadow: 'inset -1px 0 0 rgba(10,8,6,.4)' }} />
     </span>
   )
