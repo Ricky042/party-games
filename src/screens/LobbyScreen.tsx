@@ -3,56 +3,36 @@ import { clearRoleGuesses } from '../utils/roleGuesses'
 import type { useGame } from '../hooks/useGame'
 import { initializeGame } from '../utils/gameLogic'
 import { ConfirmRoomExit } from '../components/shared'
-import {
-  LobbyLayout, TokenGrid, SelectRow, SettingNote, Sheet, Field, PrimaryButton, openSeatCount,
-} from '../design/components'
-import { C, T, CLOCKTOWER, chalkA } from '../design/tokens'
-import { useGameTheme } from '../design/theme'
+import { Sheet, Field, PrimaryButton, openSeatCount } from '../design/components'
 import { NAME_RULE } from '../design/copy'
-import { BotcScript } from '../types/game'
+import type { BotcScript, GameState } from '../types/game'
 import { storeName, validateName } from '../utils/roomCode'
-import { getSetup } from '../data/setup'
+import { SeanceLobby, DeckSheet } from '../components/botc/Seance'
+import { markLobbyShowing } from '../components/botc/SeatRing'
+import type { SquareSeat } from '../components/botc/SeatRing'
+import { roleCounts, LOBBY_MIN as MIN_PLAYERS, LOBBY_MAX as MAX_PLAYERS } from '../components/botc/lobbyCircleLayout'
 
 type GameHook = ReturnType<typeof useGame>
 
-const SCRIPT_OPTIONS: { value: BotcScript; label: string }[] = [
-  { value: 'troubleBrewing', label: 'Trouble Brewing' },
-  { value: 'badMoonRising',  label: 'Bad Moon Rising' },
-]
+export { MIN_PLAYERS, MAX_PLAYERS }
 
-type CountType = 'townsfolk' | 'outsider' | 'minion' | 'demon'
-// The role-type frames (A's plain icons, 32 grid): the shape carries the type, the colour the alignment
-const COUNT_FRAME: Record<CountType, string> = {
-  townsfolk: 'M16 3a13 13 0 1 1 0 26a13 13 0 1 1 0-26z',
-  outsider: 'M20.3 3.7A13 13 0 1 0 28.3 11.7',
-  minion: 'M4.5 4h23v13.5L16 29.5 4.5 17.5z',
-  demon: 'M16 30.5L4 20V5l5.3 4L16 4.5 22.7 9 28 5v15z',
-}
-
-/** S04: four boxes, one per character type: its frame icon, the count and the type. */
-function RoleCounts({ counts }: { counts: { type: CountType; n: number; one: string; many: string }[] }) {
-  const { lamp } = useGameTheme()
-  const ct = lamp.display === 'cinzel'
-  return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8, marginTop: 4 }}>
-      {counts.map(c => {
-        const evil = c.type === 'minion' || c.type === 'demon'
-        return (
-          <div key={c.type} style={{
-            display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: '10px 0', borderRadius: 10,
-            background: ct ? CLOCKTOWER.raised : lamp.raised, boxShadow: `inset 0 0 0 1px ${ct ? CLOCKTOWER.brassHair : chalkA(0.1)}`,
-          }}>
-            <svg width={22} height={22} viewBox="0 0 32 32" fill="none" stroke={evil ? C.evil : C.good} strokeWidth={2.4}
-              strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d={COUNT_FRAME[c.type]} />
-            </svg>
-            <span style={{ ...T.tally, color: C.chalk }}>{c.n}</span>
-            <span style={{ ...T.small, fontSize: 12, lineHeight: '16px', color: C.smoke }}>{c.n === 1 ? c.one : c.many}</span>
-          </div>
-        )
-      })}
-    </div>
-  )
+/** Everything the séance needs from the game state (the lobby, and the Start that opens the reveal). */
+export function seanceFor(gs: GameState, myId: string | undefined, isSoloMode = false) {
+  const players = gs.players
+  const seatOrder = gs.seatOrder ?? []
+  const seated = seatOrder.filter(id => players[id])
+  const connected = seatOrder.filter(id => players[id]?.connected !== false)
+  const count = connected.length
+  const seats: SquareSeat[] = seated.map(id => ({ id, name: players[id].name, you: id === myId, away: players[id].connected === false }))
+  const minPlayers = isSoloMode ? 1 : MIN_PLAYERS
+  return {
+    seated, connected, count, seats, minPlayers,
+    // never more chairs than the table has (an away player still holds their seat)
+    openSeats: Math.min(openSeatCount(count, MIN_PLAYERS, MAX_PLAYERS), Math.max(0, MAX_PLAYERS - seated.length)),
+    counts: roleCounts(count),
+    pendingNote: `Roles are dealt once there are ${MIN_PLAYERS} to ${MAX_PLAYERS} players.`,
+    rangeText: `${MIN_PLAYERS} to ${MAX_PLAYERS} players`,
+  }
 }
 
 export function LobbyScreen({ game }: { game: GameHook }) {
@@ -64,6 +44,10 @@ export function LobbyScreen({ game }: { game: GameHook }) {
   const [editingName, setEditingName] = useState(false)
   const [nameInput, setNameInput]     = useState('')
   const [nameErr, setNameErr]         = useState('')
+  const [pickingScript, setPickingScript] = useState(false)
+
+  // The reveal plays the toll only when it follows this screen
+  useEffect(() => { markLobbyShowing(true) }, [])
 
   // A new game starts from the lobby: forget the last game's private role guesses
   useEffect(() => { if (roomCode) clearRoleGuesses(roomCode) }, [roomCode])
@@ -73,16 +57,13 @@ export function LobbyScreen({ game }: { game: GameHook }) {
   // Prey is its own entry point (Home → More games → Prey) and can't be switched to or from here.
   const isPrey = selectedScript === 'prey'
 
+  const sq         = seanceFor(gameState, myPlayer?.id, isSoloMode)
+  const { seated, connected, count, minPlayers } = sq
+  const maxPlayers = MAX_PLAYERS
   const players    = gameState.players
   const seatOrder  = gameState.seatOrder ?? []
-  const connected  = seatOrder.filter(id => players[id]?.connected !== false)
-  const count      = connected.length
-  const minPlayers = isSoloMode ? 1 : 5
-  const maxPlayers = 15
   const canStart   = amHost && count >= minPlayers && count <= maxPlayers
   const host       = Object.values(players).find(p => p.isHost)
-
-  const seated = seatOrder.filter(id => players[id])
 
   // `from`/`to` index the seats shown; map them back to positions in the full seatOrder.
   function reorder(from: number, to: number) {
@@ -109,8 +90,8 @@ export function LobbyScreen({ game }: { game: GameHook }) {
     } finally { setStarting(false) }
   }
 
-  async function handleLeave() { setConfirming(null); await leaveGame() }
-  async function handleClose() { setConfirming(null); await closeRoom() }
+  async function handleLeave() { setConfirming(null); markLobbyShowing(false); await leaveGame() }
+  async function handleClose() { setConfirming(null); markLobbyShowing(false); await closeRoom() }
 
   function startEditName() {
     setNameInput(myPlayer?.name ?? '')
@@ -133,51 +114,24 @@ export function LobbyScreen({ game }: { game: GameHook }) {
     setNameErr('')
   }
 
-  const setup = count >= 5 && count <= 15 ? getSetup(count) : null
-
-  const settings = (
-    <>
-      {amHost && !isPrey && (
-        <SelectRow label="Script" value={selectedScript} options={SCRIPT_OPTIONS} onChange={setSelectedScript} />
-      )}
-      {setup ? (
-        <>
-          <RoleCounts counts={[
-            { type: 'townsfolk', n: setup.townsfolk, one: 'Townsfolk', many: 'Townsfolk' },
-            { type: 'outsider', n: setup.outsiders, one: 'Outsider', many: 'Outsiders' },
-            { type: 'minion', n: setup.minions, one: 'Minion', many: 'Minions' },
-            { type: 'demon', n: 1, one: 'Demon', many: 'Demons' },
-          ]} />
-          <p style={{ ...T.small, color: C.smoke, margin: '2px 0 0' }}>Counts follow the number of players.</p>
-        </>
-      ) : (
-        <SettingNote label="Roles" detail={`Roles are dealt once there are ${minPlayers} to ${maxPlayers} players.`} />
-      )}
-      {amHost && <p style={{ ...T.small, color: C.smoke, margin: '2px 0 0' }}>Drag a player to change where they sit. Tap yourself to change your name.</p>}
-      {!amHost && <p style={{ ...T.small, color: C.smoke, margin: '2px 0 0' }}>Tap yourself to change your name.</p>}
-    </>
-  )
-
   return (
     <>
-      <LobbyLayout
+      <SeanceLobby
         code={roomCode}
+        seats={sq.seats}
+        openSeats={sq.openSeats}
         joined={count}
-        rangeText={`${minPlayers === 1 ? 5 : minPlayers} to ${maxPlayers} players`}
+        rangeText={sq.rangeText}
         isHost={amHost}
         hostName={host?.name}
         onExit={() => setConfirming(amHost ? 'close' : 'leave')}
-        seats={
-          <TokenGrid
-            seats={seated.map(id => ({
-              id, name: players[id].name, you: id === myPlayer?.id, away: players[id].connected === false,
-            }))}
-            openSeats={openSeatCount(count, minPlayers === 1 ? 5 : minPlayers, maxPlayers)}
-            onReorder={amHost ? reorder : undefined}
-            onTap={id => { if (id === myPlayer?.id) startEditName() }}
-          />
-        }
-        settings={settings}
+        onReorder={amHost ? reorder : undefined}
+        onTap={id => { if (id === myPlayer?.id) startEditName() }}
+        script={selectedScript}
+        onScript={amHost && !isPrey ? () => setPickingScript(true) : undefined}
+        counts={sq.counts}
+        pendingNote={sq.pendingNote}
+        hint={amHost ? 'Drag a player to change their seat.' : 'Tap yourself to change your name.'}
         start={{
           label: starting ? 'Starting…' : count < minPlayers ? `Need ${minPlayers - count} more ${minPlayers - count === 1 ? 'player' : 'players'}` : 'Start game',
           onClick: handleStart,
@@ -185,6 +139,10 @@ export function LobbyScreen({ game }: { game: GameHook }) {
         }}
         error={err || null}
       />
+
+      {pickingScript && (
+        <DeckSheet value={selectedScript} onChange={setSelectedScript} onClose={() => setPickingScript(false)} />
+      )}
 
       {editingName && (
         <Sheet title="Your name" onClose={() => setEditingName(false)}>
