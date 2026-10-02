@@ -1370,6 +1370,12 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
     - Changed after the handoff: **no lobby has a Share button** (`RoomCode noShare` everywhere; the code is read aloud). **The séance table shows only the players' seats** (`openSeats: 0`); a new arrival is slotted in after the last player and the seats travel round the ellipse to make room (`useArcFractions` in `SeatRing.tsx` + `ovalPointsAt` in `design/utils.ts`, rAF, 600 ms; reduced motion jumps). The CSS transitions on `.pg-circle-seat` / `.pg-candle` were removed for this.
     - **Séance sizes tuned on a phone:** `SeatRing` takes a `scale` (seat drawn at 44/36 and scaled as a whole; the geometry gets the scaled token size and label width): 1.25× up to 6 players, 1.2× up to 12, 1.15× at 13–15, −0.08 on short phones. `Candle` takes a `scale` (1.4×, 1.3× short), and `candleOffset` stands it closer to its seat. The cards are scaled 1.36× (1.18× short) with tighter gaps. The cards' tilt never showed in round 8 (`.pg-card-turn`'s animation overrode the rotate on the same element); the tilt now sits on its own wrapper.
 
+76. **The séance, richer (round 9, 2026-10-02).** Built from `design_handoff_party_games/final_A/round9/HANDOFF_SEANCE2.md`. Clocktower's lobby only:
+    - detailed velvet cloth with fringe and tassels, chairs, a different candle per player (picked from their id), a lettered spirit board with a glass-eyed planchette, illustrated cards (the Demon's scorched), a richer deck, dust, and moonlight under Bad Moon Rising;
+    - bigger moments: entering, arrival (match + planchette visits the initial), leave (candle blown out; the leaver is kept 520 ms via `seat.leaving` / `withLeavers` and can't be dragged), away (guttering), count change, script change, idle loops, and a longer Start (2.3 s; the card deals at 1.9 s).
+    - **Prey is unchanged:** round 8's séance moved into `components/botc/SeancePrey.tsx` under `pg-prey-…` classes; `SeanceLobby` hands Prey to it, and `RoleRevealScreen` deals Prey's card at round 8's time (`pg-after-start--prey`).
+    - Fix: round 8's `motion-lobby.css` overrode `--pg-dur-light` to 520 ms app-wide; removed, so night/dawn light changes are 1.2 s again.
+
 ---
 
 ## Next Recommended Tasks
