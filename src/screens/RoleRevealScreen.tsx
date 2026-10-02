@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { ROLES } from '../data/roles'
 import { startNight } from '../utils/gameLogic'
@@ -8,6 +8,9 @@ import {
 } from '../design/components'
 import { useGameTheme } from '../design/theme'
 import { C, T, CLOCKTOWER, typeFor } from '../design/tokens'
+import { SeanceLobby, SeanceStart } from '../components/botc/Seance'
+import { lobbyTollPending, markLobbyShowing } from '../components/botc/SeatRing'
+import { seanceFor } from './LobbyScreen'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -19,6 +22,10 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
   const [starting, setStarting]   = useState(false)
   const { lamp } = useGameTheme()
   const [held, setHeld] = useState(false)
+  // Round 8: when the reveal follows the lobby, it opens with the séance over it, the candles being snuffed (#S6)
+  const [toll, setToll] = useState(lobbyTollPending)
+  useEffect(() => { markLobbyShowing(false) }, [])
+  const endToll = useCallback(() => setToll(false), [])
   // The space between the title and the hint, measured, so the card and pool can fill it
   const areaRef = useRef<HTMLDivElement>(null)
   const [area, setArea] = useState({ w: 0, h: 0 })
@@ -88,7 +95,7 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
       <div ref={areaRef} style={{ flex: 1, minHeight: 0, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', isolation: 'isolate' }}>
         {/* the pool fills most of the space (24 px in from each side), behind the card */}
         <LampPool width={areaW - 48} height={Math.max(cardHeight + 40, areaH - 44)} style={{ zIndex: -1 }} />
-        <div style={{ position: 'relative' }}>
+        <div style={{ position: 'relative' }} className={toll ? 'pg-after-start' : undefined}>
           <SecretCard
             kind="Your role"
             value={role.name}
@@ -125,6 +132,17 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
           <SecondaryButton compact label="Confirm every role (solo test)" onClick={confirmAll} />
         )}
       </ActionTray>
+
+      {toll && (() => {
+        const sq = seanceFor(gameState, myPlayer.id)
+        return (
+          <SeanceStart onDone={endToll}>
+            {starting => <SeanceLobby still starting={starting} code={gameState.roomCode} seats={sq.seats} openSeats={0} joined={sq.count}
+              rangeText={sq.rangeText} isHost={amHost} onExit={() => {}} script={gameState.script} counts={sq.counts}
+              pendingNote={sq.pendingNote} hint="" />}
+          </SeanceStart>
+        )
+      })()}
 
       {showMenu && (
         <RoomSettingsSheet amHost={amHost} onLeave={leaveGame} onCloseRoom={closeRoom} onClose={() => setShowMenu(false)} />
