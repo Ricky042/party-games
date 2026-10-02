@@ -3,7 +3,9 @@ import type { useGame } from '../hooks/useGame'
 import { FA_CATEGORIES, randomWord } from '../data/fakeArtistWords'
 import { startFAGame } from '../utils/faGameLogic'
 import { ConfirmRoomExit } from '../components/shared'
-import { LobbyLayout, TokenGrid, SelectRow, SettingNote, openSeatCount } from '../design/components'
+import {
+  LobbyLayout, SelectRow, SettingNote, SettingsStrip, SecondaryButton, Sheet, SketchbookScene, openSeatCount,
+} from '../design/components'
 import { C, T, chalkA } from '../design/tokens'
 
 type GameHook = ReturnType<typeof useGame>
@@ -18,6 +20,7 @@ export function FakeArtistLobbyScreen({ game }: { game: GameHook }) {
   const [starting, setStarting] = useState(false)
   const [confirming, setConfirming] = useState<'leave' | 'close' | null>(null)
   const [err, setErr]           = useState('')
+  const [sheet, setSheet]       = useState<'settings' | 'scores' | null>(null)
 
   if (!faGameState) return null
 
@@ -55,50 +58,51 @@ export function FakeArtistLobbyScreen({ game }: { game: GameHook }) {
   async function handleLeave() { setConfirming(null); await leaveGame() }
   async function handleClose() { setConfirming(null); await closeRoom() }
 
-  const settings = (
-    <>
-      {hasPoints && (
-        <div style={{ padding: '6px 0' }}>
-          <div style={{ ...T.label, color: C.chalk, marginBottom: 4 }}>Scores so far</div>
-          {byPoints.map(id => {
-            const p = faGameState.players[id]
-            return (
-              <div key={id} style={{ display: 'flex', alignItems: 'center', minHeight: 32, borderBottom: `1px solid ${chalkA(0.08)}` }}>
-                <span style={{ ...T.small, color: C.chalk, flex: 1 }}>{p.name}{p.id === faMyPlayer?.id ? ' (you)' : ''}</span>
-                <span style={{ ...T.tally, fontSize: 16, color: C.chalk }}>{p.points ?? 0}</span>
-              </div>
-            )
-          })}
-        </div>
-      )}
-      {faAmHost && (
-        <>
-          <SelectRow label="Category" value={category} options={categoryOptions} onChange={v => { setCategory(v); setWord('Random') }} />
-          <SelectRow label="Word" value={word} options={wordOptions} onChange={setWord} disabled={category === 'Random'} />
-          {category !== 'Random' && word !== 'Random' && (
-            <SettingNote label={`Everyone but the Fake Artist will draw “${word}”`} detail={category} />
-          )}
-        </>
-      )}
-    </>
+  // Round 8: the settings live in a sheet behind one strip (the host's), the scores behind their own button
+  const scores = (
+    <div style={{ paddingTop: 4 }}>
+      {byPoints.map(id => {
+        const p = faGameState.players[id]
+        return (
+          <div key={id} style={{ display: 'flex', alignItems: 'center', minHeight: 44, borderBottom: `1px solid ${chalkA(0.08)}` }}>
+            <span style={{ ...T.body, color: C.chalk, flex: 1 }}>{p.name}{p.id === faMyPlayer?.id ? ' (you)' : ''}</span>
+            <span style={{ ...T.tally, fontSize: 18, color: C.chalk }}>{p.points ?? 0}</span>
+          </div>
+        )
+      })}
+    </div>
   )
+  const settingsBody = (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, paddingTop: 8 }}>
+      <SelectRow label="Category" value={category} options={categoryOptions} onChange={v => { setCategory(v); setWord('Random') }} />
+      <SelectRow label="Word" value={word} options={wordOptions} onChange={setWord} disabled={category === 'Random'} />
+      {category !== 'Random' && word !== 'Random' && (
+        <SettingNote label={`Everyone but the Fake Artist will draw “${word}”`} detail={category} />
+      )}
+    </div>
+  )
+  const summary = `${category === 'Random' ? 'Any category' : category} · ${word === 'Random' ? 'Any word' : word}`
+  const scoresButton = { label: 'Scores', onClick: () => setSheet('scores') }
+  const strip = faAmHost
+    ? <SettingsStrip summary={summary} onOpen={() => setSheet('settings')} extra={hasPoints ? scoresButton : undefined} />
+    : hasPoints ? <SecondaryButton compact icon="person" label="Scores so far" onClick={() => setSheet('scores')} /> : undefined
+  const seatList = seated.map(id => ({ id, name: faGameState.players[id].name, you: id === faMyPlayer?.id, away: faGameState.players[id].connected === false }))
+  const rangeText = `${MIN_PLAYERS} to ${MAX_PLAYERS} players`
 
   return (
     <>
       <LobbyLayout
         code={roomCode}
         joined={count}
-        rangeText={`${MIN_PLAYERS} to ${MAX_PLAYERS} players`}
+        rangeText={rangeText}
         isHost={faAmHost}
         hostName={host?.name}
         onExit={() => setConfirming(faAmHost ? 'close' : 'leave')}
-        seats={
-          <TokenGrid
-            seats={seated.map(id => ({ id, name: faGameState.players[id].name, you: id === faMyPlayer?.id }))}
-            openSeats={openSeatCount(count, MIN_PLAYERS, MAX_PLAYERS)}
-          />
+        scene={
+          <SketchbookScene code={roomCode} rangeText={rangeText} joined={count} note={faAmHost ? 'You’re the host.' : undefined}
+            seats={seatList} open={openSeatCount(count, MIN_PLAYERS, MAX_PLAYERS)} />
         }
-        settings={hasPoints || faAmHost ? settings : undefined}
+        strip={strip}
         start={{
           label: starting ? 'Starting…' : count < MIN_PLAYERS ? `Need ${MIN_PLAYERS - count} more ${MIN_PLAYERS - count === 1 ? 'player' : 'players'}` : 'Start game',
           onClick: handleStart,
@@ -106,6 +110,8 @@ export function FakeArtistLobbyScreen({ game }: { game: GameHook }) {
         }}
         error={err || null}
       />
+      {sheet === 'settings' && <Sheet title="Game settings" onClose={() => setSheet(null)}>{settingsBody}</Sheet>}
+      {sheet === 'scores' && <Sheet title="Scores so far" onClose={() => setSheet(null)}>{scores}</Sheet>}
       {confirming && (
         <ConfirmRoomExit kind={confirming} onCancel={() => setConfirming(null)} onConfirm={confirming === 'leave' ? handleLeave : handleClose} />
       )}
