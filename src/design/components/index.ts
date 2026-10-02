@@ -32,6 +32,11 @@ export { Tally } from './Tally'
 export { SoloStrip } from './SoloStrip'
 export { Segmented, Stepper, SelectRow } from './Controls'
 export { EmptyState, ErrorState } from './States'
-export { LobbyLayout, TokenGrid, SettingRow, SettingNote, openSeatCount } from './Lobby'
+export { LobbyLayout, TokenGrid, SettingRow, SettingNote, SettingsStrip, openSeatCount } from './Lobby'
+export {
+  CodeBlock, JoinedRow, PaperSeats, SketchbookScene, DossierScene, PubScene, DoorsScene, BoardScene, BoardSide,
+  PAD, FILE, PUB, DOORS, BOARD,
+} from './LobbyObjects'
+export type { SceneProps } from './LobbyObjects'
 export type { SeatInfo, LobbyStart } from './Lobby'
 export { HoldToReveal } from './HoldToReveal'
