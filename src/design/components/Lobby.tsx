@@ -66,13 +66,13 @@ export function LobbyLayout({
             <div style={{ position: 'relative', margin: '5px 6px 0', height: 150, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, flex: 'none' }}>
               <div aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: CLOCKTOWER.pool, boxShadow: `0 0 0 1px ${CLOCKTOWER.brassA}` }} />
               <div style={{ ...T.label, lineHeight: '18px', color: C.smoke, position: 'relative' }}>Room code</div>
-              <div style={{ position: 'relative' }}><RoomCode code={code} centered /></div>
+              <div style={{ position: 'relative' }}><RoomCode code={code} centered noShare /></div>
             </div>
           ) : (
             <>
               <div style={{ padding: '10px 16px 0', flex: 'none' }}>
                 <div style={{ ...T.label, color: C.smoke }}>Room code</div>
-                <div style={{ marginTop: 2 }}><RoomCode code={code} /></div>
+                <div style={{ marginTop: 2 }}><RoomCode code={code} noShare /></div>
               </div>
               <Divider />
             </>

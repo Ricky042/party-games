@@ -98,7 +98,7 @@ export const BOARD = {
 } as const
 
 // ── shared rows ──────────────────────────────────────────────────────────────────────────────────
-/** "Room code" · range, then the code (T.code 44 + a 44 Share icon). `tone` 'ink' on paper, manila and enamel. */
+/** "Room code" · range, then the code (no Share button). `tone` 'ink' on paper, manila and enamel. */
 export function CodeBlock({ code, rangeText, labelColor, tone = 'chalk', ink }: { code: string; rangeText?: string; labelColor?: string; tone?: 'chalk' | 'ink'; ink?: string }) {
   const lc = labelColor ?? (tone === 'ink' ? inkA(0.78) : chalkA(0.75))
   return (
@@ -107,7 +107,7 @@ export function CodeBlock({ code, rangeText, labelColor, tone = 'chalk', ink }: 
         <span style={{ ...T.label, lineHeight: '18px', color: lc }}>Room code</span>
         {rangeText && <span style={{ ...T.small, color: lc, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{rangeText}</span>}
       </div>
-      <div style={{ marginTop: 2 }}><RoomCode code={code} iconShare tone={tone} ink={ink} /></div>
+      <div style={{ marginTop: 2 }}><RoomCode code={code} noShare tone={tone} ink={ink} /></div>
     </div>
   )
 }
