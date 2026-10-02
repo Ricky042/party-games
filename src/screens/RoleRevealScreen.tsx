@@ -95,7 +95,7 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
       <div ref={areaRef} style={{ flex: 1, minHeight: 0, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', isolation: 'isolate' }}>
         {/* the pool fills most of the space (24 px in from each side), behind the card */}
         <LampPool width={areaW - 48} height={Math.max(cardHeight + 40, areaH - 44)} style={{ zIndex: -1 }} />
-        <div style={{ position: 'relative' }} className={toll ? 'pg-after-start' : undefined}>
+        <div style={{ position: 'relative' }} className={toll ? (gameState.script === 'prey' ? 'pg-after-start--prey' : 'pg-after-start') : undefined}>
           <SecretCard
             kind="Your role"
             value={role.name}
