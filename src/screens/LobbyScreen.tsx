@@ -3,7 +3,7 @@ import { clearRoleGuesses } from '../utils/roleGuesses'
 import type { useGame } from '../hooks/useGame'
 import { initializeGame } from '../utils/gameLogic'
 import { ConfirmRoomExit } from '../components/shared'
-import { Sheet, Field, PrimaryButton, openSeatCount } from '../design/components'
+import { Sheet, Field, PrimaryButton } from '../design/components'
 import { NAME_RULE } from '../design/copy'
 import type { BotcScript, GameState } from '../types/game'
 import { storeName, validateName } from '../utils/roomCode'
@@ -27,8 +27,8 @@ export function seanceFor(gs: GameState, myId: string | undefined, isSoloMode = 
   const minPlayers = isSoloMode ? 1 : MIN_PLAYERS
   return {
     seated, connected, count, seats, minPlayers,
-    // never more chairs than the table has (an away player still holds their seat)
-    openSeats: Math.min(openSeatCount(count, MIN_PLAYERS, MAX_PLAYERS), Math.max(0, MAX_PLAYERS - seated.length)),
+    // Only the players at the table: no empty chairs. A new arrival is slotted in and the circle turns to make room.
+    openSeats: 0,
     counts: roleCounts(count),
     pendingNote: `Roles are dealt once there are ${MIN_PLAYERS} to ${MAX_PLAYERS} players.`,
     rangeText: `${MIN_PLAYERS} to ${MAX_PLAYERS} players`,

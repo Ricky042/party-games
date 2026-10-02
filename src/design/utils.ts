@@ -137,6 +137,14 @@ export function minSeatArc(tokenSize: number): number {
  */
 export function ovalSeatPositions(n: number, g: OvalGeometry): { x: number; y: number }[] {
   if (n <= 0) return []
+  return ovalPointsAt(Array.from({ length: n }, (_, s) => s / n), g)
+}
+
+/**
+ * Points on the seat ellipse at fractions of its arc length (0 = bottom centre, then clockwise up the left, as
+ * ovalSeatPositions). Fractions wrap, so 1.1 is 0.1. Used to move seats round the table rather than across it.
+ */
+export function ovalPointsAt(fracs: number[], g: OvalGeometry): { x: number; y: number }[] {
   const STEPS = 720
   const start = Math.PI / 2 // bottom centre with y down
   const pts: { t: number; len: number }[] = [{ t: start, len: 0 }]
@@ -149,17 +157,15 @@ export function ovalSeatPositions(n: number, g: OvalGeometry): { x: number; y: n
     pts.push({ t, len: total })
     px = x; py = y
   }
-  const out: { x: number; y: number }[] = []
-  let k = 0
-  for (let s = 0; s < n; s++) {
-    const target = (s / n) * total
-    while (k < pts.length - 1 && pts[k + 1].len < target) k++
-    const a = pts[k], b = pts[Math.min(k + 1, pts.length - 1)]
+  return fracs.map(fr => {
+    const target = (((fr % 1) + 1) % 1) * total
+    let lo = 0, hi = pts.length - 1
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (pts[mid].len < target) lo = mid; else hi = mid }
+    const a = pts[lo], b = pts[hi]
     const f = b.len === a.len ? 0 : (target - a.len) / (b.len - a.len)
     const t = a.t + (b.t - a.t) * f
-    out.push({ x: g.cx + g.rx * Math.cos(t), y: g.cy + g.ry * Math.sin(t) })
-  }
-  return out
+    return { x: g.cx + g.rx * Math.cos(t), y: g.cy + g.ry * Math.sin(t) }
+  })
 }
 
 // ── Night and dawn (round 6): the seating plan ──────────────────────────────────────────────────

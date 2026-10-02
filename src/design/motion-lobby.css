@@ -19,9 +19,8 @@
 
 /* #S2 The circle re-spaces (someone sits, or the host reseats someone): every seat slides to its new place, 600 ms.
    The candles are drawn in the circle's coordinates, so they re-seat with the same transition on their layer. */
-.pg-circle-seat { transition: transform var(--pg-dur-reseat) var(--pg-ease-inout); }
+/* #S2 The seats (and their candles) travel round the table in JS (SeatRing's useArcFractions), so no transition here. */
 .pg-circle-drag { transition: none; }
-.pg-candle { transition: left var(--pg-dur-reseat) var(--pg-ease-inout), top var(--pg-dur-reseat) var(--pg-ease-inout); }
 
 /* #S3 Drag to reseat (host). No keyframes: the token lifts (× 1.08, 120 ms) and follows the finger (.pg-circle-drag);
    the seat it would take shows a 2 px dashed ring in the flame colour; on release everyone slides (#S2). */

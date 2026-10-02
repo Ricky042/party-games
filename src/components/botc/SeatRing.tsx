@@ -18,7 +18,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { C, T, chalkA } from '../../design/tokens'
 import { useTable } from '../../design/theme'
 import { Token } from '../../design/components'
-import { initialsFor, ovalGeometry, ovalSeatPositions } from '../../design/utils'
+import { initialsFor, ovalGeometry, ovalPointsAt, ovalSeatPositions } from '../../design/utils'
 import type { SeatLayout } from '../../design/utils'
 import { circleSeats } from './lobbyCircleLayout'
 import type { SquareSeat, CircleSlot } from './lobbyCircleLayout'
@@ -139,7 +139,12 @@ export function SeatRing({ slots, onReorder, onTap, under, seatDecor, center, ac
   const [ref, size] = useSize<HTMLDivElement>()
   const g = ovalGeometry(size.w, size.h, slots.length)
   const S = g.tokenSize
-  const pos = size.w > 0 ? ovalSeatPositions(slots.length, g) : []
+  // Where each seat is headed, and where it is now: when someone joins or is reseated, the seats travel round
+  // the table (along the ellipse) to their new places rather than cutting across it
+  const keys = slots.map(s => (s.kind === 'player' ? s.seat.id : s.key))
+  const fracs = useArcFractions(keys, keys.map((_, i) => i / Math.max(1, slots.length)))
+  const pos = size.w > 0 ? ovalPointsAt(fracs, g) : []
+  const targetPos = size.w > 0 ? ovalSeatPositions(slots.length, g) : []
   const players = slots.filter((s): s is Extract<CircleSlot, { kind: 'player' }> => s.kind === 'player')
   const byOrder = [...players].sort((a, b) => a.order - b.order)
   const initials = initialsFor(byOrder.map(p => p.seat.name))
@@ -154,7 +159,7 @@ export function SeatRing({ slots, onReorder, onTap, under, seatDecor, center, ac
     const r = ref.current?.getBoundingClientRect()
     if (!r) return 0
     let best = 0, bestD = Infinity
-    pos.forEach((p, i) => {
+    targetPos.forEach((p, i) => {
       const d = Math.hypot(clientX - r.left - p.x, clientY - r.top - p.y)
       if (d < bestD) { bestD = d; best = i }
     })
@@ -293,4 +298,48 @@ export function StartVeil({ children, onDone, duration, background }: { children
       {children}
     </div>
   )
+}
+
+/** Seat moves round the table: 600 ms, ease in-out, the short way round. Reduced motion jumps. */
+const ARC_MS = 600
+const easeInOut = (p: number) => (p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2)
+
+/**
+ * The current arc fraction of each seat (by key), animating from where it was to `targets` whenever they change.
+ * A new key starts at its target (the token drops in there).
+ */
+function useArcFractions(keys: string[], targets: number[]): number[] {
+  const cur = useRef(new Map<string, number>())
+  const [, setFrame] = useState(0)
+  const sig = keys.map((k, i) => `${k}:${targets[i].toFixed(4)}`).join('|')
+  useLayoutEffect(() => {
+    const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const from = new Map<string, number>(), to = new Map<string, number>()
+    const next = new Map<string, number>()
+    keys.forEach((k, i) => {
+      const t = targets[i]
+      const c = cur.current.get(k)
+      if (c === undefined || reduce) { next.set(k, t); return }
+      let d = t - c
+      d -= Math.round(d) // the short way round
+      from.set(k, c); to.set(k, c + d); next.set(k, c)
+    })
+    cur.current = next
+    const moving = [...from.keys()].filter(k => Math.abs(to.get(k)! - from.get(k)!) > 1e-4)
+    if (moving.length === 0) { setFrame(f => f + 1); return }
+    let raf = 0
+    const t0 = performance.now()
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - t0) / ARC_MS)
+      const e = easeInOut(p)
+      for (const k of moving) cur.current.set(k, from.get(k)! + (to.get(k)! - from.get(k)!) * e)
+      setFrame(f => f + 1)
+      if (p < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+    // sig captures keys and targets
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sig])
+  return keys.map((k, i) => cur.current.get(k) ?? targets[i])
 }
