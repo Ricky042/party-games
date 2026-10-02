@@ -1,0 +1,109 @@
+/* motion-lobby.css — round 8, the lobbies (final_A/lobby2/HANDOFF_LOBBY2.md §6). Import after motion.css.
+   Transforms and opacity only: no blur, no filters, no canvas, nothing that repaints a large area every frame. The idle
+   loops are small (a flame 7 × 12, an ember, a wisp of smoke, a pencil). Durations use motion.css's variables. */
+
+:root {
+  --pg-dur-reseat: 600ms;   /* #S2 the circle re-spaces */
+  --pg-dur-light: 520ms;    /* #S1 a candle is lit */
+}
+
+/* ==========================================================================
+   CLOCKTOWER: the séance
+   ========================================================================== */
+
+/* #S1 A player arrives. Trigger: a new id in seatOrder. Their candle is lit: the flame catches (scale 0 → 1.35 → 1,
+   520 ms, from 180 ms) and its glow comes up on the cloth; the token drops into the seat (motion.css #23, 280 ms). */
+.pg-candle--lighting .pg-flame { animation: pg-catch var(--pg-dur-light) var(--pg-ease-out) 180ms 1 both; }
+@keyframes pg-catch { 0% { transform: scale(0); opacity: 0; } 55% { transform: scale(1.35); opacity: 1; } 100% { transform: scale(1); } }
+.pg-candle--lighting .pg-candle-glow { animation: pg-fade-in 700ms var(--pg-ease-out) 260ms 1 both; }
+
+/* #S2 The circle re-spaces (someone sits, or the host reseats someone): every seat slides to its new place, 600 ms.
+   The candles are drawn in the circle's coordinates, so they re-seat with the same transition on their layer. */
+.pg-circle-seat { transition: transform var(--pg-dur-reseat) var(--pg-ease-inout); }
+.pg-circle-drag { transition: none; }
+.pg-candle { transition: left var(--pg-dur-reseat) var(--pg-ease-inout), top var(--pg-dur-reseat) var(--pg-ease-inout); }
+
+/* #S3 Drag to reseat (host). No keyframes: the token lifts (× 1.08, 120 ms) and follows the finger (.pg-circle-drag);
+   the seat it would take shows a 2 px dashed ring in the flame colour; on release everyone slides (#S2). */
+
+/* #S4 A count changes (5 → 6 players: an Outsider appears). That card turns over: rotateY-free, a squash through its
+   edge (scaleX 1 → 0 → 1, 360 ms) so it reads as a turn without 3D. Keyed on the count. */
+.pg-card-turn { animation: pg-card-turn 360ms var(--pg-ease-inout) 1 both; }
+@keyframes pg-card-turn { 0% { transform: scaleX(0); } 100% { transform: scaleX(1); } }
+
+/* #S5 Idle. Small loops only:
+   a. every lit flame flickers (scale and opacity, 2.2 s, each offset by its seat: --pg-i × 170 ms);
+   b. the Demon's ember breathes (opacity .7 ↔ 1, and its ring, 3.2 s);
+   c. a wisp of smoke rises off the Demon's card and fades (translate and opacity, 3.6 s). */
+.pg-candle--lit .pg-flame { animation: pg-flicker 2.2s ease-in-out calc(var(--pg-i, 0) * -170ms) infinite; }
+@keyframes pg-flicker {
+  0%, 100% { transform: scale(1, 1); opacity: 1; }
+  23% { transform: scale(.94, 1.08); }
+  41% { transform: scale(1.04, .92); opacity: .86; }
+  63% { transform: scale(.97, 1.05); opacity: 1; }
+  81% { transform: scale(1.02, .96); }
+}
+.pg-ember { animation: pg-ember 3.2s ease-in-out infinite; }
+@keyframes pg-ember { 0%, 100% { opacity: .78; } 50% { opacity: 1; } }
+.pg-demon-smoke { animation: pg-wisp 3.6s ease-out infinite; }
+@keyframes pg-wisp { 0% { opacity: 0; transform: translateY(6px); } 30% { opacity: .75; } 100% { opacity: 0; transform: translateY(-10px); } }
+
+/* #S6 Start: a draught. Trigger: the host taps Start game; on every phone the reveal opens with the séance over it
+   (SeanceStart), then:
+     150 ms + i × 70 ms   each candle is snuffed round the circle (the flame squashes out, 240 ms) and a wisp of smoke
+                          rises from it (900 ms); its glow goes
+     200 ms               the cloth darkens (to .45 black, 900 ms)
+     400 ms               the Demon's ember flares (scale 1.5, then settles)
+     100 ms               the planchette slides up the board to "No" (900 ms)
+     1300 ms              the scene fades out (400 ms) and your card deals into the pool (.pg-after-start)
+   Reduced motion: the scene fades out in 120 ms; the card fades in. */
+.pg-seance-start .pg-flame { animation: pg-snuff 240ms var(--pg-ease-in) calc(150ms + var(--pg-i, 0) * 70ms) 1 both; }
+@keyframes pg-snuff { 0% { transform: scale(1); opacity: 1; } 60% { transform: scale(1.25, .4); } 100% { transform: scale(0, 0); opacity: 0; } }
+.pg-seance-start .pg-candle-glow { animation: pg-fade-out 300ms linear calc(150ms + var(--pg-i, 0) * 70ms) 1 both; }
+.pg-seance-start .pg-smoke { animation: pg-smoke 900ms ease-out calc(260ms + var(--pg-i, 0) * 70ms) 1 both; }
+@keyframes pg-smoke { 0% { opacity: 0; transform: translateY(0); } 25% { opacity: .9; } 100% { opacity: 0; transform: translateY(-14px); } }
+.pg-seance-start .pg-seance-dark { animation: pg-dark 900ms var(--pg-ease-inout) 200ms 1 both; }
+@keyframes pg-dark { to { opacity: .45; } }
+.pg-seance-start .pg-ember { animation: pg-flare 700ms var(--pg-ease-out) 400ms 1 both; }
+@keyframes pg-flare { 0% { transform: scale(1); } 40% { transform: scale(1.5); opacity: 1; } 100% { transform: scale(1.15); opacity: 1; } }
+.pg-planchette-go { animation: pg-planchette 900ms var(--pg-ease-inout) 100ms 1 both; }
+@keyframes pg-planchette { from { transform: rotate(-18deg); } to { transform: translate(-4px, -70px) rotate(-6deg); } }
+.pg-start-veil { animation: pg-fade-out 400ms var(--pg-ease-inout) var(--pg-veil-at, 1300ms) 1 forwards; }
+.pg-after-start .pg-deal { animation-delay: 1300ms; }
+
+/* The deck: a small press when the host taps it (the sheet follows). */
+.pg-press-soft { transition: transform 90ms ease; }
+.pg-press-soft:active { transform: translateY(2px); }
+
+/* ==========================================================================
+   THE OTHER FIVE: each game's own object
+   ========================================================================== */
+
+/* #O1 Arrival: motion.css #23 (.pg-seat-drop) on the token; in Skull the new beer mat slides onto the table too. */
+.pg-coaster-in { animation: pg-coaster-in 300ms var(--pg-ease-out) 1 both; }
+@keyframes pg-coaster-in { 0% { opacity: 0; transform: translateY(10px); } 100% { opacity: 1; transform: none; } }
+
+/* #O2 Idle, one small loop per object: the pencil rocks (Fake Artist), a redaction bar slides (Spyfall), the light
+   under the doors breathes (Two Rooms), the saucer bobs (What On Earth). Skull's pub is quiet. */
+.pg-idle-rock { animation: pg-rock 6s var(--pg-ease-inout) infinite; transform-origin: 50% 90%; }
+@keyframes pg-rock { 0%, 70%, 100% { transform: rotate(-16deg); } 80% { transform: rotate(-13deg); } 90% { transform: rotate(-18deg); } }
+.pg-idle-slide { animation: pg-slide 8s var(--pg-ease-inout) infinite; }
+@keyframes pg-slide { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(4px); } }
+.pg-idle-breathe { animation: pg-breathe 6s var(--pg-ease-inout) infinite; }
+@keyframes pg-breathe { 0%, 100% { opacity: .6; } 50% { opacity: 1; } }
+.pg-idle-bob { animation: pg-bob 4s var(--pg-ease-inout) infinite; }
+@keyframes pg-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+
+/* ==========================================================================
+   Reduced motion (on top of motion.css's catch-all, which ends every animation at once: the flames and loops stop
+   at their resting frame, arrivals and Start cut to their end states)
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .pg-circle-seat, .pg-candle, .pg-press-soft { transition: none !important; }
+  .pg-candle--lit .pg-flame, .pg-ember, .pg-demon-smoke, .pg-idle-rock, .pg-idle-slide, .pg-idle-breathe, .pg-idle-bob { animation: none !important; }
+  .pg-demon-smoke { opacity: 0; }
+  .pg-candle--lighting .pg-flame, .pg-candle--lighting .pg-candle-glow { animation-name: pg-fade-in !important; animation-duration: var(--pg-dur-fade) !important; transform: none !important; }
+  .pg-start-veil { animation-name: pg-fade-out !important; animation-duration: var(--pg-dur-fade) !important; animation-delay: 0s !important; }
+  .pg-after-start .pg-deal { animation-delay: 0s !important; }
+  .pg-press-soft:active { transform: none; }
+}

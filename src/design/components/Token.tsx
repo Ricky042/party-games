@@ -34,6 +34,8 @@ export interface TokenProps {
   style?: CSSProperties
   /** Night seating plan (round 6): a narrower name label than the default 64 / 56. */
   labelWidth?: number
+  /** Round 8: the name label's colour on a surface that isn't the table (default Chalk; "You" keeps lamp.you). */
+  labelColor?: string
 }
 
 /**
@@ -44,7 +46,7 @@ export interface TokenProps {
  */
 export function Token({
   name, initials, size = 44, showName, you, nominated, voted, dead, ghostVote, selected, team,
-  onClick, disabled, ariaLabel, className, style, behind, labelWidth, guess,
+  onClick, disabled, ariaLabel, className, style, behind, labelWidth, guess, labelColor,
 }: TokenProps) {
   const { lamp, cardBack, lightsDown } = useGameTheme()
   const table = useTable()
@@ -141,7 +143,7 @@ export function Token({
       {withName && !plate && (
         <span style={{
           ...T.token, maxWidth: labelWidth ?? (size >= 44 ? 64 : 56), overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-          color: you ? lamp.you : dead ? chalkA(0.5) : C.chalk,
+          color: you ? lamp.you : dead ? chalkA(0.5) : labelColor ?? C.chalk,
         }}>
           {labelText}
         </span>
@@ -168,12 +170,12 @@ export function Token({
   return <div className={className} aria-label={a11y} role="img" style={wrapStyle}>{content}</div>
 }
 
-/** Empty lobby seat: dashed circle labelled "Open". */
+/** Empty lobby seat: dashed circle labelled "Open". Round 8: the label at Chalk .55 (≥ 4.5 on every table; was .35). */
 export function OpenSeat({ size = 44 }: { size?: 44 | 32 }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, width: 64 }} aria-label="Open seat" role="img">
       <div style={{ width: size, height: size, borderRadius: '50%', border: `1.5px dashed ${chalkA(0.28)}`, boxSizing: 'border-box' }} />
-      <span style={{ ...T.token, color: chalkA(0.35) }}>Open</span>
+      <span style={{ ...T.token, color: chalkA(0.55) }}>Open</span>
     </div>
   )
 }
