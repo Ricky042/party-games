@@ -1,4 +1,5 @@
-// Round 8 (final_A/lobby2/HANDOFF_LOBBY2.md): the lobby's seating circle, concept-neutral.
+// Round 8 (final_A/lobby2/HANDOFF_LOBBY2.md), round 9 (final_A/round9/HANDOFF_SEANCE2.md): the lobby's seating circle,
+// concept-neutral.
 // The seats sit on the same circle as the day screen (ovalGeometry / ovalSeatPositions), the viewer at the bottom,
 // clockwise up the left; the open chairs sit between the last player and the first (circleSeats). The host drags a
 // token to another seat; tapping your own token renames. What the circle is drawn ON (a table, a window, a page) and
@@ -119,6 +120,8 @@ export interface SeatDecorInfo {
  *   take shows a dashed ring in `accent`; let go to reseat. Dropping on an open chair moves them to the end.
  * - `onTap(id)`: a tap without a drag (8 px slop) on any token (the screen acts only on your own).
  * - New arrivals get `.pg-seat-drop` on the token (and the concept's decor gets `arrived`).
+ * - A seat whose player has just left (`seat.leaving`, kept by the caller for a moment) gets `.pg-seat-leave` and
+ *   can't be tapped or dragged; when the caller drops it, the others travel round to close the gap.
  */
 export function SeatRing({ slots, onReorder, onTap, under, seatDecor, center, accent, openColor = chalkA(0.28), openLabel = chalkA(0.55), behind, className, labelColor, scale = 1 }: {
   slots: CircleSlot[]
@@ -242,7 +245,7 @@ export function SeatRing({ slots, onReorder, onTap, under, seatDecor, center, ac
             }
             const s = slot.seat
             const arrived = arrivals.has(s.id)
-            const interactive = !!onReorder || !!onTap
+            const interactive = (!!onReorder || !!onTap) && !s.leaving
             return (
               <div key={key} className={`pg-circle-seat${isDrag ? ' pg-circle-drag' : ''}`} style={place} data-seat={i}>
                 <div
@@ -265,11 +268,11 @@ export function SeatRing({ slots, onReorder, onTap, under, seatDecor, center, ac
                   {isTarget && (
                     <span aria-hidden style={{ position: 'absolute', left: '50%', top: -5, width: base + 10, height: base + 10, marginLeft: -(base + 10) / 2, borderRadius: '50%', border: `2px dashed ${accent}`, boxSizing: 'border-box' }} />
                   )}
-                  <div className={arrived ? 'pg-seat-drop' : undefined} style={{ opacity: s.away ? 0.45 : 1, transform: isDrag ? 'scale(1.08)' : undefined, transition: 'transform 120ms ease' }}>
+                  <div className={s.leaving ? 'pg-seat-leave' : arrived ? 'pg-seat-drop' : undefined} style={{ opacity: s.away ? 0.45 : 1, transform: isDrag ? 'scale(1.08)' : undefined, transition: 'transform 120ms ease, opacity 600ms ease' }}>
                     <Token size={base} name={s.name} initials={initials[slot.order] ?? s.name.charAt(0)} you={s.you} behind={behind} labelColor={labelColor}
                       ariaLabel={`${s.name}${s.you ? ', you' : ''}${s.away ? ', away' : ''}, seat ${slot.order + 1}`} />
                   </div>
-                  {s.you && onTap && <RenameBadge size={base} behind={behind} />}
+                  {s.you && onTap && !s.leaving && <RenameBadge size={base} behind={behind} />}
                 </div>
               </div>
             )

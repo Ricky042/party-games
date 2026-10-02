@@ -1,6 +1,14 @@
-// Round 8: the pure part of the Clocktower lobby's seating circle (SeatRing.tsx). Tested in design/lobbySquare.test.ts.
+// Round 8, round 9: the pure part of the Clocktower lobby's seating circle (SeatRing.tsx, Seance.tsx). Tested in
+// design/lobbySquare.test.ts.
 import { getSetup } from '../../data/setup'
-export interface SquareSeat { id: string; name: string; you?: boolean; away?: boolean }
+export interface SquareSeat {
+  id: string
+  name: string
+  you?: boolean
+  away?: boolean
+  /** round 9: a player who has just left, kept for a moment so their seat can withdraw (not interactive) */
+  leaving?: boolean
+}
 export type CircleSlot = { kind: 'player'; seat: SquareSeat; order: number } | { kind: 'open'; key: string }
 
 /**
@@ -21,6 +29,22 @@ export function circleSeats(seats: SquareSeat[], open: number): CircleSlot[] {
   return [...rotated.slice(0, firstAt), ...opens, ...rotated.slice(firstAt)]
 }
 
+/** Round 9. Players who have just left, put back where they sat (after the player who was before them) and marked
+ *  `leaving`, so their seat can withdraw before the circle closes up. `after` null: they were first. */
+export function withLeavers(seats: SquareSeat[], leavers: { seat: SquareSeat; after: string | null }[]): SquareSeat[] {
+  const shown = [...seats]
+  for (const g of leavers) {
+    const at = g.after === null ? 0 : shown.findIndex(s => s.id === g.after) + 1
+    shown.splice(at <= 0 && g.after !== null ? shown.length : at, 0, { ...g.seat, leaving: true, you: false })
+  }
+  return shown
+}
+
+/** Round 9. Where the planchette goes for a newcomer: their initial (A–Z), or YES when it isn't a letter. */
+export function planchetteLetter(name: string): string {
+  const ch = name.trim().charAt(0).toUpperCase()
+  return /^[A-Z]$/.test(ch) ? ch : 'YES'
+}
 
 // ── The role counts (getSetup, live) ─────────────────────────────────────────────────────────────
 
