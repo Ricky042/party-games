@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { startTRBGame, TRB_MIN_PLAYERS } from '../utils/twoRoomsLogic'
 import { ConfirmRoomExit } from '../components/shared'
-import { LobbyLayout, TokenGrid, SecondaryButton, Sheet, openSeatCount } from '../design/components'
+import { LobbyLayout, TokenGrid, SecondaryButton, Sheet, DoorsScene, openSeatCount } from '../design/components'
 import { C, T } from '../design/tokens'
 
 type GameHook = ReturnType<typeof useGame>
@@ -33,6 +33,14 @@ export function TwoRoomsLobbyScreen({ game }: { game: GameHook }) {
   const host = Object.values(players).find(p => p.isHost)
   const need = TRB_MIN_PLAYERS - ordered.length
 
+  const grid = (
+    <TokenGrid
+      seats={ordered.map(id => ({ id, name: players[id].name, you: id === myPlayerId, away: players[id].connected === false }))}
+      openSeats={openSeatCount(ordered.length, TRB_MIN_PLAYERS, 30)}
+      padding="10px 8px 0"
+    />
+  )
+
   async function handleStart() {
     if (!trbGameState) return
     await updateRoom(startTRBGame(trbGameState) as Record<string, unknown>)
@@ -47,13 +55,12 @@ export function TwoRoomsLobbyScreen({ game }: { game: GameHook }) {
         isHost={trbAmHost}
         hostName={host?.name}
         onExit={() => setConfirming(trbAmHost ? 'close' : 'leave')}
-        seats={
-          <TokenGrid
-            seats={ordered.map(id => ({ id, name: players[id].name, you: id === myPlayerId }))}
-            openSeats={openSeatCount(ordered.length, TRB_MIN_PLAYERS, 30)}
-          />
+        scene={
+          <DoorsScene code={roomCode} rangeText={`${TRB_MIN_PLAYERS} or more players`} joined={ordered.length} note={trbAmHost ? 'You’re the host.' : undefined}>
+            {grid}
+          </DoorsScene>
         }
-        settings={<SecondaryButton compact icon="book" label="How to play" onClick={() => setShowRules(true)} />}
+        strip={<SecondaryButton compact icon="book" label="How to play" onClick={() => setShowRules(true)} />}
         start={{
           label: canStart ? 'Start game' : `Need ${need} more ${need === 1 ? 'player' : 'players'}`,
           onClick: handleStart,
