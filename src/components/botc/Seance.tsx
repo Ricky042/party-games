@@ -736,6 +736,17 @@ export function TarotCounts({ counts, pending, compact, tight, entering, noteApa
   )
 }
 
+/**
+ * True once `value` has changed since the component mounted, and from then on. The script change animates both ways
+ * (a lobby opened on Trouble Brewing, switched to Bad Moon Rising and back), but not on the first paint.
+ */
+function useChangedSinceMount<T>(value: T): boolean {
+  const [last, setLast] = useState(value)
+  const [changed, setChanged] = useState(false)
+  if (value !== last) { setLast(value); setChanged(true) }
+  return changed || value !== last
+}
+
 // ── The deck (the script) ────────────────────────────────────────────────────────────────────────
 /** The deck the cards came from, lying on the cloth: a card box 132 × 46 (compact 120 × 40) in the script's colour
  *  with a brass double inlay and brass corners, the title in Cinzel 16 brass on two lines (Prey: Bodoni, Chalk), two
@@ -747,8 +758,7 @@ export function Deck({ script, onClick, compact }: { script: BotcScript; onClick
   const w = compact ? 120 : 132, h = compact ? 40 : 46
   const [a, b] = SCRIPT_TITLE[script]
   const bg = script === 'badMoonRising' ? SEANCE.deckBMR : script === 'troubleBrewing' ? SEANCE.deckTB : lamp.deep
-  const first = useRef(script)
-  const shuffle = first.current !== script
+  const shuffle = useChangedSinceMount(script)
   const brass = ct ? CLOCKTOWER.brassA : chalkA(0.2)
   const corner = (k: number) => (
     <svg key={k} aria-hidden width="9" height="9" viewBox="0 0 9 9" style={{ position: 'absolute', left: k % 2 ? undefined : 2, right: k % 2 ? 5 : undefined, top: k < 2 ? 2 : undefined, bottom: k < 2 ? undefined : 2, transform: `rotate(${[0, 90, 270, 180][k]}deg)` }}>
@@ -878,8 +888,7 @@ function ClocktowerSeance(p: SeanceLobbyProps) {
   const newest = useArrivalLine(p.seats)
   const errorUp = compact && !!p.error
   const cloth = prey ? SEANCE.preyLit : SEANCE.clothLit
-  const moonFirst = useRef(p.script)
-  const moonTurned = moonFirst.current !== p.script
+  const moonTurned = useChangedSinceMount(p.script)
   const stateOf = (slot: CircleSlot): CandleState => {
     if (slot.kind === 'open') return 'unlit'
     const s = slot.seat
