@@ -1377,6 +1377,8 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
     - Fix: round 8's `motion-lobby.css` overrode `--pg-dur-light` to 520 ms app-wide; removed, so night/dawn light changes are 1.2 s again.
     - Fix after the handoff: the script change (deck shuffle, moonlight in/out) only animated when the script differed from the one the lobby opened with, so switching back snapped. `useChangedSinceMount` in `Seance.tsx` makes every change after mount animate, both ways.
 
+77. **Screens fill the phone from the first frame (2026-10-02).** In an iPhone home-screen app (see-through status bar) the viewport came up short at launch (100dvh, innerHeight and even a fixed inset-0 box) until the page was scrolled; Home had the same problem despite being pinned. `design/appHeight.ts` (started in `main.tsx`) keeps `--pg-app-h` on <html>: on iOS standalone (`navigator.standalone`) it uses the screen's own height, elsewhere the tallest of a fixed probe, innerHeight and visualViewport. `Screen fixedHeight` is now `position: fixed; top/left/right 0; height: var(--pg-app-h)`; Home's `HOME_PIN` and `useViewport` use the same height; html/body min-height and `Sheet`'s max height use the variable too.
+
 ---
 
 ## Next Recommended Tasks

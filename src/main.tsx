@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client'
 import { HashRouter } from 'react-router-dom'
 import './index.css'
 import App from './App'
+import { trackAppHeight } from './design/appHeight'
+
+trackAppHeight()
 
 // Dev-only design-system gallery at /#/design (never in production builds).
 const DesignPreview = import.meta.env.DEV ? lazy(() => import('./design/DesignPreview')) : null

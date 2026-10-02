@@ -9,7 +9,7 @@ import { IconButton } from './Buttons'
  * Scrim rgba(10,8,6,.55). Slides up 260 ms (.pg-sheet). Escape or scrim tap closes.
  */
 export function Sheet({
-  title, onClose, children, maxHeight = '85dvh',
+  title, onClose, children, maxHeight = 'calc(var(--pg-app-h, 100dvh) * 0.85)',
 }: {
   title: string
   onClose: () => void

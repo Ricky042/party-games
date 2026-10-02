@@ -16,7 +16,8 @@
 
   html, body, #root {
     height: 100%;
-    min-height: 100dvh;
+    /* --pg-app-h: the real screen height, measured in main.tsx (100dvh can come up short in an iPhone home-screen app) */
+    min-height: var(--pg-app-h, 100dvh);
   }
 
   body {

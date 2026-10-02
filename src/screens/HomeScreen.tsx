@@ -13,6 +13,7 @@ import { GameThemeProvider, useGameTheme } from '../design/theme'
 import { Icon } from '../design/icons'
 import { NAME_RULE, CODE_INCOMPLETE, joinErrorCopy, fitsPlayers } from '../design/copy'
 import { ENTRANCE, TICKET_PART, codeBoxWidth, isCompact } from '../design/tabletop'
+import { getAppHeight, onAppHeight } from '../design/appHeight'
 import {
   Screen, IconButton, PrimaryButton, SecondaryButton, ActionTray, Field, CodeEntry, Stepper, ErrorState,
   TabletopScene, MoreGamesScene, PlaceCard, HangingLamp, PrintedCardBack,
@@ -60,7 +61,7 @@ function BackHeader({ onBack, title }: { onBack: () => void; title?: string }) {
  *  `background`: HV4 hub views (Join) sit on the wall; Clocktower's Create is transparent over the lobby sky. */
 function HubFrame({ header, children, tray, background }: { header: ReactNode; children: ReactNode; tray?: ReactNode; background?: string }) {
   return (
-    <Screen fixedHeight style={background ? { background, position: 'relative', zIndex: 1 } : undefined}>
+    <Screen fixedHeight style={background ? { background, zIndex: 1 } : undefined}>
       {header}
       <div style={{
         flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column',
@@ -366,8 +367,9 @@ function readInsets(): { top: number; bottom: number } {
 
 /**
  * Viewport size and safe areas, kept current on resize (Home lays out to the screen, not to its content).
- * The height is the visible screen itself: a fixed box pinned to all four edges (inset 0), measured and
- * re-measured on resize. Home is pinned to that same box, so the scene always reaches the bottom edge.
+ * The height is the app's real height (getAppHeight, design/appHeight.ts), falling back to a box pinned to the top
+ * and bottom edges. Home is pinned to the top and sized to that same height, so the scene reaches the bottom edge.
+ * (A pinned box alone came up short too, at launch in an iPhone home-screen app.)
  * (Viewport units fall short on iPhone: a home-screen app with the see-through status bar leaves the area under
  * the status bar out of them, and in Safari the floating toolbar covers the page.)
  */
@@ -375,7 +377,7 @@ function useViewport() {
   const probe = useRef<HTMLDivElement | null>(null)
   const read = () => {
     const s = readInsets()
-    const h = probe.current?.clientHeight || window.visualViewport?.height || window.innerHeight
+    const h = getAppHeight() || probe.current?.clientHeight || window.visualViewport?.height || window.innerHeight
     return { w: Math.min(window.innerWidth, 480), h: Math.round(h), safeTop: s.top, safeBottom: s.bottom }
   }
   const [vp, setVp] = useState(read)
@@ -384,11 +386,13 @@ function useViewport() {
     on()
     window.addEventListener('resize', on)
     window.visualViewport?.addEventListener('resize', on)
+    const offApp = onAppHeight(on)
     const ro = typeof ResizeObserver !== 'undefined' && probe.current ? new ResizeObserver(on) : null
     if (ro && probe.current) ro.observe(probe.current)
     return () => {
       window.removeEventListener('resize', on)
       window.visualViewport?.removeEventListener('resize', on)
+      offApp()
       ro?.disconnect()
     }
   }, [])
@@ -398,7 +402,7 @@ function useViewport() {
 }
 
 /** Home and More games are pinned to the visible screen (see useViewport). */
-const HOME_PIN = { position: 'fixed', inset: 0, height: 'auto', minHeight: 0 } as const
+const HOME_PIN = { position: 'fixed', top: 0, left: 0, right: 0, height: 'var(--pg-app-h, 100dvh)', minHeight: 0 } as const
 
 function probeEl(ref: React.MutableRefObject<HTMLDivElement | null>) {
   return <div ref={ref} aria-hidden style={{ position: 'fixed', top: 0, bottom: 0, left: 0, width: 0, visibility: 'hidden', pointerEvents: 'none' }} />

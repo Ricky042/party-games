@@ -11,7 +11,8 @@ export function Screen({
   children: ReactNode
   style?: CSSProperties
   contentStyle?: CSSProperties
-  /** Play screens: exactly one viewport tall (lists scroll inside), instead of min-height. */
+  /** Play screens: exactly the screen (lists scroll inside), instead of min-height. Pinned to the top and sized to
+   *  --pg-app-h (design/appHeight.ts): on an iPhone home-screen app the viewport comes up short until it's scrolled. */
   fixedHeight?: boolean
 }) {
   const { lamp, lightsDown, flavor, skyPhase } = useGameTheme()
@@ -22,11 +23,11 @@ export function Screen({
       className="pg-screen"
       data-lights={lightsDown ? 'down' : 'up'}
       style={{
-        minHeight: '100dvh',
-        height: fixedHeight ? '100dvh' : undefined,
-        overflow: fixedHeight ? 'hidden' : undefined,
+        ...(fixedHeight
+          ? { position: 'fixed', top: 0, left: 0, right: 0, height: 'var(--pg-app-h, 100dvh)', overflow: 'hidden' }
+          : { position: 'relative', minHeight: 'var(--pg-app-h, 100dvh)' }),
         background: sky ? 'transparent' : lightsDown ? lamp.night : lamp.table,
-        position: 'relative', zIndex: sky ? 1 : undefined,
+        zIndex: sky ? 1 : undefined,
         paddingTop: 'env(safe-area-inset-top)',
         display: 'flex', flexDirection: 'column',
         ...style,
