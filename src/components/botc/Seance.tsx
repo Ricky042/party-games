@@ -103,12 +103,12 @@ export type CandleState = 'unlit' | 'lit' | 'lighting' | 'guttering'
 
 /** One candle, drawn in three-quarter view (wax 10 × 15 with an elliptical top, a wick, a teardrop flame 7 × 12 and a
  *  36 px glow). `i` staggers the idle flicker and the Start snuff (via --pg-i). */
-export function Candle({ state, i, x, y, prey }: { state: CandleState; i: number; x: number; y: number; prey?: boolean }) {
+export function Candle({ state, i, x, y, prey, scale = 1 }: { state: CandleState; i: number; x: number; y: number; prey?: boolean; scale?: number }) {
   const { lamp } = useGameTheme()
   const flame = prey ? lamp.accent : SEANCE.flame
   const lit = state !== 'unlit'
   return (
-    <div className={`pg-candle pg-candle--${state}`} style={{ position: 'absolute', left: x - 18, top: y - 26, width: 36, height: 40, '--pg-i': i } as CSSProperties}>
+    <div className={`pg-candle pg-candle--${state}`} style={{ position: 'absolute', left: x - 18, top: y - 26, width: 36, height: 40, '--pg-i': i, transform: scale === 1 ? undefined : `scale(${scale})`, transformOrigin: '18px 26px' } as CSSProperties}>
       {lit && <span className="pg-candle-glow" style={{ position: 'absolute', left: 0, top: 4, width: 36, height: 36, borderRadius: '50%', background: `radial-gradient(closest-side, ${prey ? 'rgba(71,214,207,.28)' : SEANCE.glow}, rgba(0,0,0,0))`, opacity: state === 'guttering' ? 0.35 : 1 }} />}
       <svg width="36" height="40" viewBox="0 0 36 40" style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible' }}>
         <path d="M13 22v12a5 2 0 0 0 10 0V22z" fill={SEANCE.wax} />
@@ -126,6 +126,12 @@ export function Candle({ state, i, x, y, prey }: { state: CandleState; i: number
       </svg>
     </div>
   )
+}
+
+/** How far in from its seat a candle stands (on the line to the centre); top-half seats' candles sit further in,
+ *  clear of the name under the token. The candle is drawn behind the token, so its foot can sit close to it. */
+function candleOffset(S: number, inwardY: number, seatScale: number, candleScale: number) {
+  return S / 2 + 11 * candleScale + (inwardY > 0.3 ? 16 * seatScale * inwardY : 0)
 }
 
 // ── The cards ────────────────────────────────────────────────────────────────────────────────────
@@ -172,7 +178,7 @@ export function TarotCounts({ counts, pending, compact, tight }: { counts: RoleC
   // two rows of two, so the side seats' candles stay clear; tight (13–15 seats) or compact: the smaller cards
   return (
     <div data-part="cards" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: `repeat(2, ${compact || tight ? 58 : 60}px)`, columnGap: compact ? 14 : 18, rowGap: compact ? 4 : 6, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: `repeat(2, ${compact || tight ? 58 : 60}px)`, columnGap: compact ? 4 : 6, rowGap: compact ? 0 : 2, alignItems: 'start' }}>
         {types.map((t, k) => {
           const c = counts?.find(x => x.type === t) ?? null
           const text = c ? (c.n === 1 ? c.one : c.many) : label[t]
@@ -180,13 +186,16 @@ export function TarotCounts({ counts, pending, compact, tight }: { counts: RoleC
           return (
             <div key={t} role={c ? 'img' : undefined} aria-label={c ? `${c.n} ${text}` : undefined} data-part={`card-${t}`}
               style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, transform: `translateY(${k % 2 ? 3 : 0}px)` }}>
-              <div key={`${t}-${c?.n ?? 'x'}`} className={c ? 'pg-card-turn' : undefined} style={{ position: 'relative', transform: `rotate(${tilt}deg)` }}>
-                {t === 'demon' && c && (
-                  <svg aria-hidden className="pg-demon-smoke" width="30" height="30" viewBox="0 0 30 30" style={{ position: 'absolute', left: w / 2 - 15, top: -24, overflow: 'visible' }}>
-                    <path d="M15 28c-3-4 3-7 0-11s3-7 0-11" stroke={SEANCE.smoke} strokeWidth="1.8" fill="none" strokeLinecap="round" />
-                  </svg>
-                )}
-                {c && t !== 'demon' ? <CardFace c={c} w={w} h={h} /> : <CardBack w={w} h={h} demon={t === 'demon' && !!c} n={c?.n} />}
+              {/* the tilt sits on its own wrapper: the turn animation (#S4) owns the card's transform */}
+              <div style={{ transform: `rotate(${tilt}deg)` }}>
+                <div key={`${t}-${c?.n ?? 'x'}`} className={c ? 'pg-card-turn' : undefined} style={{ position: 'relative' }}>
+                  {t === 'demon' && c && (
+                    <svg aria-hidden className="pg-demon-smoke" width="30" height="30" viewBox="0 0 30 30" style={{ position: 'absolute', left: w / 2 - 15, top: -24, overflow: 'visible' }}>
+                      <path d="M15 28c-3-4 3-7 0-11s3-7 0-11" stroke={SEANCE.smoke} strokeWidth="1.8" fill="none" strokeLinecap="round" />
+                    </svg>
+                  )}
+                  {c && t !== 'demon' ? <CardFace c={c} w={w} h={h} /> : <CardBack w={w} h={h} demon={t === 'demon' && !!c} n={c?.n} />}
+                </div>
               </div>
               {c && <span aria-hidden style={{ ...T.small, fontSize: 12, lineHeight: '14px', fontWeight: 560, color: t === 'demon' ? C.chalk : chalkA(0.85), whiteSpace: 'nowrap' }}>{text}</span>}
             </div>
@@ -310,6 +319,10 @@ export function SeanceLobby(p: SeanceLobbyProps) {
   const prey = lamp.display !== 'cinzel'
   const compact = useCompactLobby()
   const slots = circleSeats(p.seats, p.openSeats)
+  // Bigger on the phone: the seats and candles scale up, most when the table is small
+  const n = slots.length
+  const seatScale = (n <= 6 ? 1.25 : n <= 12 ? 1.2 : 1.15) - (compact ? 0.08 : 0)
+  const candleScale = compact ? 1.3 : 1.4
   const newest = useArrivalLine(p.seats)
   const errorUp = compact && !!p.error
   const cloth = prey ? lamp.raised : SEANCE.cloth
@@ -341,6 +354,7 @@ export function SeanceLobby(p: SeanceLobbyProps) {
         className={p.starting ? 'pg-seance-start' : undefined}
         onReorder={p.starting ? undefined : p.onReorder}
         onTap={p.starting ? undefined : p.onTap}
+        scale={seatScale}
         accent={prey ? lamp.accent : SEANCE.flame}
         behind={cloth}
         under={g => (
@@ -355,13 +369,13 @@ export function SeanceLobby(p: SeanceLobbyProps) {
         seatDecor={d => {
           const lit: CandleState = d.slot.kind === 'open' ? 'unlit' : d.slot.seat.away ? 'guttering' : d.arrived ? 'lighting' : 'lit'
           // the name label hangs under the token: seats in the top half keep their candle clear of it
-          const off = d.S / 2 + 18 + (d.inward.y > 0.3 ? 16 * d.inward.y : 0)
-          return <Candle state={lit} i={d.index} x={d.x + d.inward.x * off} y={d.y + d.inward.y * off} prey={prey} />
+          const off = candleOffset(d.S, d.inward.y, seatScale, candleScale)
+          return <Candle state={lit} i={d.index} x={d.x + d.inward.x * off} y={d.y + d.inward.y * off} prey={prey} scale={candleScale} />
         }}
         center={pool => (
-          // nudged down a little: the top seats' candles hang lower than the bottom seats' (their labels are under them)
-          <div style={{ transform: `translateY(${slots.length >= 13 ? 8 : 6}px)` }}>
-            <TarotCounts counts={p.counts} pending={p.pendingNote} compact={pool.h < 200} tight={slots.length >= 13} />
+          // nudged down a little: the top seats' candles hang lower than the bottom seats' (their names are under them)
+          <div style={{ transform: `translateY(${n >= 13 ? 8 : 6}px) scale(${compact ? 1.18 : 1.36})` }}>
+            <TarotCounts counts={p.counts} pending={p.pendingNote} compact={pool.h < 200} tight={n >= 13} />
           </div>
         )}
       />

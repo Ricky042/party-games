@@ -18,7 +18,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { C, T, chalkA } from '../../design/tokens'
 import { useTable } from '../../design/theme'
 import { Token } from '../../design/components'
-import { initialsFor, ovalGeometry, ovalPointsAt, ovalSeatPositions } from '../../design/utils'
+import { initialsFor, ovalGeometry, ovalPointsAt, ovalSeatPositions, seatLabelWidth, seatTokenSize } from '../../design/utils'
 import type { SeatLayout } from '../../design/utils'
 import { circleSeats } from './lobbyCircleLayout'
 import type { SquareSeat, CircleSlot } from './lobbyCircleLayout'
@@ -114,19 +114,19 @@ export interface SeatDecorInfo {
  *
  * - `under(g, pos)`: drawn first, behind everything (the table, the window).
  * - `seatDecor(info)`: drawn behind each seat's token, positioned in the circle's coordinates (a candle, a pane).
- * - `center(pool)`: centred on the circle (the counts, the script).
+ * - `center(pool, g)`: centred on the circle (the counts, the script). `g` is the circle's geometry.
  * - `onReorder(fromOrder, toOrder)` (host): press and drag a token; it lifts and follows the finger, the seat it would
  *   take shows a dashed ring in `accent`; let go to reseat. Dropping on an open chair moves them to the end.
  * - `onTap(id)`: a tap without a drag (8 px slop) on any token (the screen acts only on your own).
  * - New arrivals get `.pg-seat-drop` on the token (and the concept's decor gets `arrived`).
  */
-export function SeatRing({ slots, onReorder, onTap, under, seatDecor, center, accent, openColor = chalkA(0.28), openLabel = chalkA(0.55), behind, className, labelColor }: {
+export function SeatRing({ slots, onReorder, onTap, under, seatDecor, center, accent, openColor = chalkA(0.28), openLabel = chalkA(0.55), behind, className, labelColor, scale = 1 }: {
   slots: CircleSlot[]
   onReorder?: (fromOrder: number, toOrder: number) => void
   onTap?: (id: string) => void
   under?: (g: SeatLayout, pos: { x: number; y: number }[]) => ReactNode
   seatDecor?: (info: SeatDecorInfo) => ReactNode
-  center?: (pool: { w: number; h: number }) => ReactNode
+  center?: (pool: { w: number; h: number }, g: SeatLayout) => ReactNode
   accent: string
   openColor?: string
   openLabel?: string
@@ -135,9 +135,13 @@ export function SeatRing({ slots, onReorder, onTap, under, seatDecor, center, ac
   className?: string
   /** name labels under the tokens (default Chalk) */
   labelColor?: string
+  /** draw each seat (token, name, badge) this much bigger than the usual 44 / 36; the circle makes room for it */
+  scale?: number
 }) {
   const [ref, size] = useSize<HTMLDivElement>()
-  const g = ovalGeometry(size.w, size.h, slots.length)
+  // The token is drawn at its usual size (base) and scaled up as a whole; the geometry uses the scaled size
+  const base = seatTokenSize(slots.length)
+  const g = ovalGeometry(size.w, size.h, slots.length, scale === 1 ? {} : { tokenSize: base * scale, labelWidth: seatLabelWidth(base) * scale })
   const S = g.tokenSize
   // Where each seat is headed, and where it is now: when someone joins or is reseated, the seats travel round
   // the table (along the ellipse) to their new places rather than cutting across it
@@ -213,7 +217,7 @@ export function SeatRing({ slots, onReorder, onTap, under, seatDecor, center, ac
           ))}
           {center && (
             <div data-part="center" style={{ position: 'absolute', left: g.cx, top: g.cy, transform: 'translate(-50%, -50%)', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              {center(pool)}
+              {center(pool, g)}
             </div>
           )}
           {slots.map((slot, i) => {
@@ -222,7 +226,7 @@ export function SeatRing({ slots, onReorder, onTap, under, seatDecor, center, ac
             const isDrag = dragI === i
             const isTarget = target === i && dragI !== null && dragI !== i
             const place: CSSProperties = {
-              position: 'absolute', left: 0, top: 0, width: 64, marginLeft: -32, marginTop: -S / 2,
+              position: 'absolute', left: 0, top: 0, width: 64, marginLeft: -32, marginTop: -base / 2,
               transform: `translate(${p.x + (isDrag ? dragXY.dx : 0)}px, ${p.y + (isDrag ? dragXY.dy : 0)}px)`,
               zIndex: isDrag ? 5 : 1, display: 'flex', justifyContent: 'center',
             }
@@ -255,16 +259,17 @@ export function SeatRing({ slots, onReorder, onTap, under, seatDecor, center, ac
                     position: 'relative', minWidth: 44, minHeight: 44, borderRadius: 12, display: 'flex', justifyContent: 'center',
                     touchAction: onReorder ? 'none' : undefined, cursor: onReorder ? (isDrag ? 'grabbing' : 'grab') : s.you && onTap ? 'pointer' : undefined,
                     userSelect: 'none', WebkitUserSelect: 'none',
+                    transform: scale === 1 ? undefined : `scale(${scale})`, transformOrigin: `50% ${base / 2}px`,
                   } as CSSProperties}
                 >
                   {isTarget && (
-                    <span aria-hidden style={{ position: 'absolute', left: '50%', top: -5, width: S + 10, height: S + 10, marginLeft: -(S + 10) / 2, borderRadius: '50%', border: `2px dashed ${accent}`, boxSizing: 'border-box' }} />
+                    <span aria-hidden style={{ position: 'absolute', left: '50%', top: -5, width: base + 10, height: base + 10, marginLeft: -(base + 10) / 2, borderRadius: '50%', border: `2px dashed ${accent}`, boxSizing: 'border-box' }} />
                   )}
                   <div className={arrived ? 'pg-seat-drop' : undefined} style={{ opacity: s.away ? 0.45 : 1, transform: isDrag ? 'scale(1.08)' : undefined, transition: 'transform 120ms ease' }}>
-                    <Token size={S >= 44 ? 44 : 36} name={s.name} initials={initials[slot.order] ?? s.name.charAt(0)} you={s.you} behind={behind} labelColor={labelColor}
+                    <Token size={base} name={s.name} initials={initials[slot.order] ?? s.name.charAt(0)} you={s.you} behind={behind} labelColor={labelColor}
                       ariaLabel={`${s.name}${s.you ? ', you' : ''}${s.away ? ', away' : ''}, seat ${slot.order + 1}`} />
                   </div>
-                  {s.you && onTap && <RenameBadge size={S} behind={behind} />}
+                  {s.you && onTap && <RenameBadge size={base} behind={behind} />}
                 </div>
               </div>
             )
