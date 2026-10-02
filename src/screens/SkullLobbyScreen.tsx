@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { startRound } from '../utils/skullLogic'
 import { ConfirmRoomExit } from '../components/shared'
-import { LobbyLayout, TokenGrid, SecondaryButton, Sheet, openSeatCount } from '../design/components'
+import { LobbyLayout, SecondaryButton, Sheet, PubScene, openSeatCount } from '../design/components'
 import { C, T } from '../design/tokens'
 
 type GameHook = ReturnType<typeof useGame>
@@ -50,15 +50,15 @@ export function SkullLobbyScreen({ game }: { game: GameHook }) {
         joined={ordered.length}
         rangeText={`${MIN_PLAYERS} to ${MAX_PLAYERS} players`}
         isHost={skullAmHost}
+        scene={
+          <PubScene code={roomCode} rangeText={`${MIN_PLAYERS} to ${MAX_PLAYERS} players`} joined={ordered.length}
+            note={skullAmHost ? 'You’re the host.' : undefined}
+            seats={ordered.map(id => ({ id, name: players[id].name, you: id === myPlayerId, away: players[id].connected === false }))}
+            open={openSeatCount(ordered.length, MIN_PLAYERS, MAX_PLAYERS)} />
+        }
         hostName={host?.name}
         onExit={() => setConfirming(skullAmHost ? 'close' : 'leave')}
-        seats={
-          <TokenGrid
-            seats={ordered.map(id => ({ id, name: players[id].name, you: id === myPlayerId }))}
-            openSeats={openSeatCount(ordered.length, MIN_PLAYERS, MAX_PLAYERS)}
-          />
-        }
-        settings={<SecondaryButton compact icon="book" label="How to play" onClick={() => setShowRules(true)} />}
+        strip={<SecondaryButton compact icon="book" label="How to play" onClick={() => setShowRules(true)} />}
         start={{
           label: need > 0 ? `Need ${need} more ${need === 1 ? 'player' : 'players'}` : 'Start game',
           onClick: handleStart,
