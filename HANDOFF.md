@@ -1379,6 +1379,9 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 
 77. **Screens fill the phone from the first frame (2026-10-02).** In an iPhone home-screen app (see-through status bar) the viewport came up short at launch (100dvh, innerHeight and even a fixed inset-0 box) until the page was scrolled; Home had the same problem despite being pinned. `design/appHeight.ts` (started in `main.tsx`) keeps `--pg-app-h` on <html>: on iOS standalone (`navigator.standalone`) it uses the screen's own height, elsewhere the tallest of a fixed probe, innerHeight and visualViewport. `Screen fixedHeight` is now `position: fixed; top/left/right 0; height: var(--pg-app-h)`; Home's `HOME_PIN` and `useViewport` use the same height; html/body min-height and `Sheet`'s max height use the variable too.
 
+78. **The lobby script is shared (2026-10-03).** The host's script pick used to live in `LobbyScreen` state and only reached the game at Start, so other phones never saw the Bad Moon Rising deck or moonlight. It's now read from `gameState.script` and written with `updateGame({ script })` as soon as it's picked.
+79. **Bad Moon Rising icons (2026-10-03).** From `design_handoff_party_games/final_A/bmr/HANDOFF_BMR_ICONS.md`: the 17 missing BMR glyphs are in `ROLE_GLYPHS` (`src/data/medallions.ts`), so BMR is 25 of 25 (Prey still has 19 to draw). `OPTIONAL_GLYPHS.gossip` holds a glyph for the Gossip, which is **not** in the game (the Cannibal still takes its place); move it into `ROLE_GLYPHS` if the Gossip is ever added. Tests: `src/data/medallions.test.ts`.
+
 ---
 
 ## Next Recommended Tasks

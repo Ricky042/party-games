@@ -27,8 +27,9 @@ export type MedallionSurface = 'day' | 'night' | 'bone' | 'prey'
 export type SizeTier = 96 | 44 | 24 | 16
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 1. Glyphs (24 grid). 33 drawn: TB 22, BMR 8, Prey 3. Everything else uses the
-//    fallback (frame + initial). See icons-missing.md for the list.
+// 1. Glyphs (24 grid). 50 drawn: TB 22, BMR 25, Prey 3. Everything else (Prey's 19) uses the
+//    fallback (frame + initial). See icons-missing.md for the list. OPTIONAL_GLYPHS, after this
+//    table, holds glyphs for characters that aren't in the game yet (the Gossip).
 // ─────────────────────────────────────────────────────────────────────────────
 export const ROLE_GLYPHS: Partial<Record<RoleId, string>> = {
   // Trouble Brewing — Townsfolk
@@ -57,11 +58,31 @@ export const ROLE_GLYPHS: Partial<Record<RoleId, string>> = {
   baron: 'M8 9a3 3 0 1 0 6 0a3 3 0 1 0-6 0M13.5 11.5l3.5 7M5 17c2-1.5 4.5-1.5 7 0 2.5-1.5 5-1.5 7 0',
   // Trouble Brewing — Demon
   imp: 'M12 21V9M8 4v3a4 4 0 0 0 8 0V4M12 4v5M10.5 17h3',
-  // Bad Moon Rising (8 of 22 drawn)
+  // Bad Moon Rising — Townsfolk
   grandmother: 'M5 13a6 6 0 1 0 12 0a6 6 0 1 0-12 0M6.5 10.5c3 1.2 6 1 9-1M6 15c3.5 1 7 .5 10.5-1.5M17 7.5l3.5-3.5M18.5 9.5l3-1.5',
   sailor: 'M10.2 5a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0M12 6.8V20M8 10h8M5 14c0 4 3 6 7 6s7-2 7-6M5 14l-1.5 1.5M19 14l1.5 1.5',
+  chambermaid: 'M4.5 21V8.5a4.5 4.5 0 0 1 9 0V21M2.5 21h19M11 15v.01M16.5 21v-7h3v7M18 11.5c-1.3-1.2-1.3-2.7 0-4.2 1.3 1.5 1.3 3 0 4.2z', // a door and a candle
+  exorcist: 'M12 2.5v5.5M8.5 11a3.5 3 0 0 1 7 0M6.5 11h11l-1.8 5.2a3.9 3.9 0 0 1-7.4 0zM10 21h4M12 19.5V21M5.5 7.5c-1.4-1.3-.6-3 .9-3.4M18.5 7.5c1.4-1.3.6-3-.9-3.4', // a swinging censer
+  innkeeper: 'M4 7a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0M10 9.5l9 9M16 15.5l2-2M18.5 18l2-2M7.5 10.5v3M5.5 13.5h4v6h-4z', // a room key with its tag
+  gambler: 'M3.48 11.6L11.4 10.48L12.52 18.4L4.6 19.52zM5.52 13.13v.01M8 15v.01M10.48 16.87v.01M13.95 3.76L20.74 5.45L19.05 12.24L12.26 10.55zM15.26 5.94v.01M17.74 10.06v.01', // two dice
+  cannibal: 'M6 3v5a2.5 2.5 0 0 0 5 0V3M8.5 3v5M8.5 10.5V21M16 21V3c2.8 1.6 3.8 5 3.3 9.5H16', // a fork and a knife
+  courtier: 'M6.5 3.5h11c0 5-2.5 8-5.5 8s-5.5-3-5.5-8zM7.2 7h9.6M12 11.5v6.5M8 21h8M10 18h4', // a goblet
+  professor: 'M2.5 9.5L12 5l9.5 4.5L12 14zM6.5 11.5v4.8c3 2.4 8 2.4 11 0v-4.8M21.5 9.5v5', // a mortarboard
+  minstrel: 'M4.2 19.8c-2.6-2.6-1.6-7.3 1.8-10.2 2.6-2.2 6.2-2.4 8 .2 1.4 1.9.8 5-1.3 7.5-2.9 3.3-6.3 4.6-8.5 2.5zM7 14.4a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0M13.2 10.4L18.8 4.8M18.8 4.8l1.2-2.4M18.8 4.8l2.4-1.2M4.8 17.2l2 2', // a lute
+  teaLady: 'M4.5 9.5h11.5v3a5.75 5.75 0 0 1-11.5 0zM16 10.5h1.5a2.2 2.2 0 0 1 0 4.4H16M3 21h15.5M8.5 3.5c-1 1.2 1 2.3 0 3.5M12 3.5c-1 1.2 1 2.3 0 3.5', // a teacup on its saucer
+  pacifist: 'M4 20.5C8 15.5 12 10.5 20 4M7.3 16.4Q7.17 13.63 4.6 12.6Q4.73 15.37 7.3 16.4zM7.3 16.4Q8.43 18.64 10.9 18.2Q9.77 15.96 7.3 16.4zM11 12Q11.09 9.19 8.6 7.9Q8.51 10.71 11 12zM11 12Q12.38 14.19 14.9 13.6Q13.52 11.41 11 12zM15 7.8Q15.66 5.2 13.5 3.6Q12.84 6.2 15 7.8zM15 7.8Q16.54 9.88 19 9.1Q17.46 7.02 15 7.8z', // an olive branch
+  fool: 'M5 17.5C5.5 12 4.5 8.5 2.5 7.8 5.5 7.2 8.2 9.2 9.2 12 9.6 8 11.6 5 15 4.2 13.2 6.8 13.6 9.8 14.6 12 15.6 9.2 18.3 7.3 21.5 7.8 19.5 8.6 18.5 12 19 17.5zM5 17.5h14v3H5zM1.1 9.6a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0M13.9 2.6a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0M20.3 9.6a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0', // a jester's cap
+  // Bad Moon Rising — Outsiders
   moonchild: 'M15.5 18.5A7 7 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5 7 7 0 0 1-3.5 4zM17 4.5l.7 1.5 1.6.3-1.2 1.1.3 1.6-1.4-.8-1.4.8.3-1.6-1.2-1.1 1.6-.3z',
+  tinker: 'M13.6 14.5L15.1 15.7L14.7 16.9L12.8 17.1L12.3 17.8L12.4 19.7L11.4 20.2L9.9 19L9 19.1L7.8 20.6L6.6 20.2L6.4 18.3L5.7 17.8L3.8 17.9L3.3 16.9L4.5 15.4L4.4 14.5L2.9 13.3L3.3 12.1L5.2 11.9L5.7 11.2L5.6 9.3L6.6 8.8L8.1 10L9 9.9L10.2 8.4L11.4 8.8L11.6 10.7L12.3 11.2L14.2 11.1L14.7 12.1L13.5 13.6zM7.4 14.5a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0M20 7.6L20.7 9L20 9.7L18.6 9L17.9 9.2L17.1 10.5L16.1 10.2L16 8.7L15.5 8.2L14 8.1L13.7 7.1L15 6.2L15.2 5.6L14.5 4.2L15.2 3.5L16.6 4.2L17.3 4L18.1 2.7L19.1 3L19.2 4.5L19.7 5L21.2 5.1L21.5 6.1L20.2 7z', // two gears
+  goon: 'M3.5 20l-1.5-1.5 7.2-7.2c-.6-2.5.3-5.3 2.4-7.2 2.6-2.2 6.5-2.3 8.6-.2s2 6-.2 8.6c-1.9 2.1-4.7 3-7.2 2.4zM14 8.5v.01M17 11.5v.01M17.5 6.5v.01', // a studded club
+  lunatic: 'M12 12A2 2 0 0 1 8 12A4 4 0 0 1 16 12A6 6 0 0 1 4 12A8 8 0 0 1 20 12', // a spiral
+  // Bad Moon Rising — Minions
   godfather: 'M3 16c3 1.5 15 1.5 18 0M6 16l1.5-7c1-3 8-3 9 0L18 16M8 12.5c2.5 1 5.5 1 8 0',
+  devilsAdvocate: 'M12.88 2.84L20.66 10.62L17.12 14.16L9.34 6.38zM13.23 10.27L4 19.5M13 21h8M14.5 21v-2.2h5V21', // a gavel and its block
+  assassin: 'M17.4 8.4L14.6 5.6L6.5 16.5zM18.3 9.3L13.7 4.7M16 7l3.4-3.4M19.2 2.8a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M5.8 18.6c-1.1 1.4-1.6 2.1-1.6 2.8a1.6 1.6 0 0 0 3.2 0c0-.7-.5-1.4-1.6-2.8z', // a dagger and a drop
+  mastermind: 'M5 4h14M12 2v5M6 4v8M18 4v8M12 7v2.8M10.4 11.4a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0M6 12l6 2.5 6-2.5M12 13v4.5M12 17.5l-3 3.5M12 17.5l3 3.5', // a puppet on its strings
+  // Bad Moon Rising — Demons
   zombuul: 'M3 20h18M9 20v-7.5a1.2 1.2 0 0 1 2.4 0V11a1.2 1.2 0 0 1 2.4 0v1.5a1.2 1.2 0 0 1 2.4 0V20M9 15.5l-1.5-1a1 1 0 0 0-1.4 1.4L9 20',
   pukka: 'M8 20c-2 0-3-1-3-2.5S6.5 15 8.5 15h6.5c2 0 3-1.2 3-2.8S17 9.5 15 9.5h-5c-2 0-3-1-3-2.5S8 4 10 4h4.5M16.5 4v.01M16 4l1.3-1M16 4l1.3 1',
   shabaloth: 'M4 8c4-3 12-3 16 0l-2 3H6zM6 16h12l2 3c-4 3-12 3-16 0zM8.5 11l1 2 1-2M13.5 11l1 2 1-2M8.5 16l1-2 1 2M13.5 16l1-2 1 2',
@@ -70,6 +91,13 @@ export const ROLE_GLYPHS: Partial<Record<RoleId, string>> = {
   technician: 'M14.5 4a4.5 4.5 0 0 0-4 6.5L4 17l3 3 6.5-6.5A4.5 4.5 0 0 0 20 9.5l-3 1-2.5-2.5 1-3z',
   mimic: 'M6 6h10v8a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3zM16 8h1.5a2 2 0 0 1 0 4H16M8 17c-.5 2-2.5 2.5-3.5 1.5M11 17v3.5M14 17c.5 2 2.5 2.5 3.5 1.5',
   nightmare: 'M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6zM10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 18v3M8 17l-1.5 2.5M16 17l1.5 2.5',
+}
+
+/** Glyphs for characters that aren't in the game yet, ready for when they are. To use one, add the character to
+ *  roles.ts (its id becomes a RoleId) and move its line into ROLE_GLYPHS. Our Bad Moon Rising has the Cannibal in
+ *  place of the Gossip. */
+export const OPTIONAL_GLYPHS: Record<string, string> = {
+  gossip: 'M3.5 4.5h17v10.5H11l-4.5 4.5v-4.5h-3zM7.5 8.5h9M7.5 11.5h5.5', // a speech bubble
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
