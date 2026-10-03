@@ -29,7 +29,7 @@ export type SizeTier = 96 | 44 | 24 | 16
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. Glyphs (24 grid). 50 drawn: TB 22, BMR 25, Prey 3. Everything else (Prey's 19) uses the
 //    fallback (frame + initial). See icons-missing.md for the list. OPTIONAL_GLYPHS, after this
-//    table, holds glyphs for characters that aren't in the game yet (the Gossip).
+//    table, holds glyphs for characters that aren't in the game yet (none at the moment).
 // ─────────────────────────────────────────────────────────────────────────────
 export const ROLE_GLYPHS: Partial<Record<RoleId, string>> = {
   // Trouble Brewing — Townsfolk
@@ -72,7 +72,7 @@ export const ROLE_GLYPHS: Partial<Record<RoleId, string>> = {
   teaLady: 'M4.5 9.5h11.5v3a5.75 5.75 0 0 1-11.5 0zM16 10.5h1.5a2.2 2.2 0 0 1 0 4.4H16M3 21h15.5M8.5 3.5c-1 1.2 1 2.3 0 3.5M12 3.5c-1 1.2 1 2.3 0 3.5', // a teacup on its saucer
   pacifist: 'M4 20.5C8 15.5 12 10.5 20 4M7.3 16.4Q7.17 13.63 4.6 12.6Q4.73 15.37 7.3 16.4zM7.3 16.4Q8.43 18.64 10.9 18.2Q9.77 15.96 7.3 16.4zM11 12Q11.09 9.19 8.6 7.9Q8.51 10.71 11 12zM11 12Q12.38 14.19 14.9 13.6Q13.52 11.41 11 12zM15 7.8Q15.66 5.2 13.5 3.6Q12.84 6.2 15 7.8zM15 7.8Q16.54 9.88 19 9.1Q17.46 7.02 15 7.8z', // an olive branch
   fool: 'M5 17.5C5.5 12 4.5 8.5 2.5 7.8 5.5 7.2 8.2 9.2 9.2 12 9.6 8 11.6 5 15 4.2 13.2 6.8 13.6 9.8 14.6 12 15.6 9.2 18.3 7.3 21.5 7.8 19.5 8.6 18.5 12 19 17.5zM5 17.5h14v3H5zM1.1 9.6a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0M13.9 2.6a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0M20.3 9.6a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0', // a jester's cap
-  soothsayer: 'M2.5 12c2.6-4.2 5.8-6.3 9.5-6.3s6.9 2.1 9.5 6.3c-2.6 4.2-5.8 6.3-9.5 6.3S5.1 16.2 2.5 12zM9.2 12a2.8 2.8 0 1 0 5.6 0a2.8 2.8 0 1 0-5.6 0M12 2.5v1.7M5.6 4.6l1 1.4M18.4 4.6l-1 1.4', // an open eye with rays (placeholder until design draws it)
+  soothsayer: 'M3.5 4.5h17v10.5H11l-4.5 4.5v-4.5h-3zM7.5 8.5h9M7.5 11.5h5.5', // a speech bubble (drawn for the Gossip, whose place it takes)
   // Bad Moon Rising — Outsiders
   moonchild: 'M15.5 18.5A7 7 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5 7 7 0 0 1-3.5 4zM17 4.5l.7 1.5 1.6.3-1.2 1.1.3 1.6-1.4-.8-1.4.8.3-1.6-1.2-1.1 1.6-.3z',
   tinker: 'M13.6 14.5L15.1 15.7L14.7 16.9L12.8 17.1L12.3 17.8L12.4 19.7L11.4 20.2L9.9 19L9 19.1L7.8 20.6L6.6 20.2L6.4 18.3L5.7 17.8L3.8 17.9L3.3 16.9L4.5 15.4L4.4 14.5L2.9 13.3L3.3 12.1L5.2 11.9L5.7 11.2L5.6 9.3L6.6 8.8L8.1 10L9 9.9L10.2 8.4L11.4 8.8L11.6 10.7L12.3 11.2L14.2 11.1L14.7 12.1L13.5 13.6zM7.4 14.5a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0M20 7.6L20.7 9L20 9.7L18.6 9L17.9 9.2L17.1 10.5L16.1 10.2L16 8.7L15.5 8.2L14 8.1L13.7 7.1L15 6.2L15.2 5.6L14.5 4.2L15.2 3.5L16.6 4.2L17.3 4L18.1 2.7L19.1 3L19.2 4.5L19.7 5L21.2 5.1L21.5 6.1L20.2 7z', // two gears
@@ -95,11 +95,9 @@ export const ROLE_GLYPHS: Partial<Record<RoleId, string>> = {
 }
 
 /** Glyphs for characters that aren't in the game yet, ready for when they are. To use one, add the character to
- *  roles.ts (its id becomes a RoleId) and move its line into ROLE_GLYPHS. Our Bad Moon Rising has the Cannibal in
- *  place of the Gossip. */
-export const OPTIONAL_GLYPHS: Record<string, string> = {
-  gossip: 'M3.5 4.5h17v10.5H11l-4.5 4.5v-4.5h-3zM7.5 8.5h9M7.5 11.5h5.5', // a speech bubble
-}
+ *  roles.ts (its id becomes a RoleId) and move its line into ROLE_GLYPHS. (The Gossip's speech bubble went to the
+ *  Soothsayer, which took the Gossip's place in our Bad Moon Rising.) */
+export const OPTIONAL_GLYPHS: Record<string, string> = {}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 2. Frames (48 grid). The shape is the type.

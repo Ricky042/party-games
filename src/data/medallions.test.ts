@@ -9,8 +9,8 @@ describe('role glyphs', () => {
     expect(clocktower.length).toBe(47)
     expect(clocktower.filter(id => !ROLE_GLYPHS[id])).toEqual([])
   })
-  it('keeps the Gossip ready', () => {
-    expect(typeof OPTIONAL_GLYPHS.gossip).toBe('string')
+  it('gives the Soothsayer the speech bubble drawn for the Gossip', () => {
+    expect(ROLE_GLYPHS.soothsayer).toBe('M3.5 4.5h17v10.5H11l-4.5 4.5v-4.5h-3zM7.5 8.5h9M7.5 11.5h5.5')
   })
   it('is one path string each, on the 24 grid, and no two alike', () => {
     const all = [...Object.values(ROLE_GLYPHS), ...Object.values(OPTIONAL_GLYPHS)] as string[]
