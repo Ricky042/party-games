@@ -9,7 +9,7 @@ export type RoleId =
   // Bad Moon Rising
   | 'grandmother' | 'sailor' | 'chambermaid' | 'exorcist' | 'innkeeper'
   | 'gambler' | 'cannibal' | 'courtier' | 'professor' | 'minstrel'
-  | 'teaLady' | 'pacifist' | 'fool'
+  | 'teaLady' | 'pacifist' | 'fool' | 'soothsayer'
   | 'tinker' | 'moonchild' | 'goon' | 'lunatic'
   | 'godfather' | 'devilsAdvocate' | 'assassin' | 'mastermind'
   | 'zombuul' | 'pukka' | 'shabaloth' | 'po'
@@ -147,6 +147,7 @@ export interface GameState {
   courtierDrunkRole: RoleId | null       // which role is drunk'd by Courtier
   courtierNightsLeft: number             // countdown until Courtier drunk wears off
   professorUsed: boolean                 // once-per-game Professor ability spent
+  soothsayerGuessedIds?: string[]        // players the Soothsayer has already guessed (can't guess the same one twice)
   cannibalRoleId: RoleId | null          // which role Cannibal currently has
   cannibalPoisoned: boolean              // ate an evil player — gained ability malfunctions
   cannibalOnceUsed: boolean              // Cannibal's once-per-game ability (Courtier/Professor) spent

@@ -117,12 +117,13 @@ const BMR_SHORT_ABILITIES: Record<string, string> = {
   exorcist:       'Each night, pick a player (not repeat) — if the Demon is chosen, they cannot act tonight',
   innkeeper:      'Each night, pick 2 players — they cannot die tonight, but one is drunk until dusk',
   gambler:        'Each night, pick a player and guess their role — if wrong, you die',
+  soothsayer:     'Each night, guess a player\'s role — if right, they die (once per player)',
   cannibal:       'Gain the last executed player\'s ability. If they were evil, you are poisoned until a good player is executed',
   courtier:       'Once per game, pick a role — that character is drunk for 3 nights and days',
   professor:      'Once per game at night, pick a dead player — if they are a Townsfolk, they are resurrected',
   minstrel:       'When a Minion is executed, all other players are drunk until dusk tomorrow',
   teaLady:        'If both your alive neighbours are good, neither of them can die',
-  pacifist:       'Occasionally, the Storyteller may let an executed good player survive',
+  pacifist:       'The first Townsfolk executed survives (once per game)',
   fool:           'The first time you die, you don\'t',
   tinker:         'You might die at any time during the game',
   moonchild:      'When you learn you died, publicly name a player — if they are good, they die',
@@ -139,7 +140,7 @@ const BMR_SHORT_ABILITIES: Record<string, string> = {
 }
 
 const BMR_GROUPS = [
-  { label: 'Townsfolk', ids: ['grandmother','sailor','chambermaid','exorcist','innkeeper','gambler','cannibal','courtier','professor','minstrel','teaLady','pacifist','fool'] },
+  { label: 'Townsfolk', ids: ['grandmother','sailor','chambermaid','exorcist','innkeeper','gambler','soothsayer','courtier','professor','minstrel','teaLady','pacifist','fool'] },
   { label: 'Outsiders', ids: ['tinker','moonchild','goon','lunatic'] },
   { label: 'Minions', ids: ['godfather','devilsAdvocate','assassin','mastermind'] },
   { label: 'Demons', ids: ['zombuul','pukka','shabaloth','po'] },

@@ -204,7 +204,7 @@ function OptionChips({ options, selected, onPick, disabled }: { options: { id: s
 // The tray button and the card's verb name the action: "Poison Dela". Roles not listed use "Choose".
 export const ROLE_VERBS: Partial<Record<string, string>> = {
   poisoner: 'Poison', imp: 'Kill', monk: 'Protect', butler: 'Serve', fortuneTeller: 'Check', ravenkeeper: 'Learn',
-  sailor: 'Drink with', chambermaid: 'Watch', exorcist: 'Exorcise', innkeeper: 'Protect', gambler: 'Guess',
+  sailor: 'Drink with', chambermaid: 'Watch', exorcist: 'Exorcise', innkeeper: 'Protect', gambler: 'Guess', soothsayer: 'Guess',
   courtier: 'Drug', professor: 'Revive', godfather: 'Kill', devilsAdvocate: 'Protect', assassin: 'Kill',
   zombuul: 'Kill', pukka: 'Poison', shabaloth: 'Kill', po: 'Kill', lunatic: 'Attack', moonchild: 'Curse',
 }

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { assignRoles } from './roleAssignment'
-import { isForcedNightAction } from './gameLogic'
+import { isForcedNightAction, slayerShoot } from './gameLogic'
+import { registeredRole, ravenkeeperInfo } from './nightInfo'
 import { ROLES } from '../data/roles'
 import type { GameState, Player } from '../types/game'
 
@@ -37,5 +38,39 @@ describe('forced night actions on timeout', () => {
     expect(isForcedNightAction(gs('butler'), player('cannibal'))).toBe(true)
     expect(isForcedNightAction(gs('monk'), player('cannibal'))).toBe(false)
     expect(isForcedNightAction(gs(null), player('cannibal'))).toBe(false)
+  })
+})
+
+describe('Spy and Recluse registration (always good / always evil)', () => {
+  const p = (role: string, extra: Partial<Player> = {}) => ({ id: role, name: role, role, displayRole: role, alive: true, poisoned: false, ...extra } as unknown as Player)
+
+  it('shows the Spy as a Townsfolk and the Recluse as a Minion to the Undertaker and Ravenkeeper', () => {
+    for (let i = 0; i < 30; i++) {
+      expect(ROLES[registeredRole(p('spy'))].type).toBe('townsfolk')
+      const r = registeredRole(p('recluse'))
+      expect(ROLES[r].type).toBe('minion')
+      expect(r).not.toBe('spy')
+      expect(registeredRole(p('chef'))).toBe('chef')
+    }
+  })
+
+  it('gives a drunk or poisoned Ravenkeeper a false character', () => {
+    const rk = p('ravenkeeper', { poisoned: true })
+    const target = p('chef')
+    const gs = { players: { ravenkeeper: rk, chef: target } } as unknown as GameState
+    for (let i = 0; i < 30; i++) {
+      const info = ravenkeeperInfo(gs, rk, target)
+      expect(info.kind === 'ravenkeeper' && info.roleName).not.toBe('Chef')
+    }
+  })
+
+  it('lets a Slayer kill the Recluse, and the game goes on', () => {
+    const gs = {
+      script: 'troubleBrewing', slayerUsed: false, impOwnerId: 'imp', dayNumber: 1, phase: 'day', eventLog: [],
+      players: { slayer: p('slayer'), recluse: p('recluse'), imp: p('imp'), chef: p('chef'), monk: p('monk') },
+    } as unknown as GameState
+    const u = slayerShoot(gs, 'slayer', 'recluse')
+    expect(u.players?.recluse.alive).toBe(false)
+    expect(u.winner ?? null).toBe(null)
   })
 })

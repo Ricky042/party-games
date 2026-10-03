@@ -394,7 +394,9 @@ Inside `resolveAllNightChoices`, there is also a local `isEffDrunk(players[id])`
 
 **Gambler** — must pick a player + role every night. If correct: survives. If wrong: dies (Storyteller kill). No pick = death. Can pick themselves. If drunk: picks but never dies regardless.
 
-**Cannibal** — gains the ability of the most recently executed player. If that player was evil: Cannibal is poisoned until next execution. **They are never told which ability they have** (matches real BOTC) — `nightInfo.ts` only shows them the *shape* of the choice ("Choose 1 player.", "Choose 2 players.", "Choose 1 character.", "Choose 1 player and 1 character."), and `resolveAllNightChoices` only gives back non-specific feedback: an echo of their own pick ("You chose X."), a bare number with no label for info-gathering abilities (Chambermaid-shaped — never "X players woke", just the number), or a safe survive/die outcome for Gambler (never which role was guessed). **If poisoned** (`cannibalPoisoned`, or any other `isDrunk` source), the ability doesn't function at all — their pick is discarded and the "feedback" is fabricated nonsense naming random players/roles, same idea as a Drunk Townsfolk's fake info. See design decision below for a bug this uncovered in `buildNightActors`.
+**Soothsayer** (custom, replaces the Cannibal in the BMR script, decision #82) — each night except the first, may choose a player and guess their character; if right (and the Soothsayer is sober), that player dies, with the usual protections (Tea Lady, Innkeeper, Fool). The guess is used up either way, and nobody can be guessed twice (`soothsayerGuessedIds`). Feedback is only "You guessed {name} is the {character}", never whether it was right. Optional: declining is letting the night timer run out (not forced on timeout). Glyph: a placeholder eye until design draws one.
+
+**Cannibal** (defined but no longer dealt: the Soothsayer took its slot) — gains the ability of the most recently executed player. If that player was evil: Cannibal is poisoned until next execution. **They are never told which ability they have** (matches real BOTC) — `nightInfo.ts` only shows them the *shape* of the choice ("Choose 1 player.", "Choose 2 players.", "Choose 1 character.", "Choose 1 player and 1 character."), and `resolveAllNightChoices` only gives back non-specific feedback: an echo of their own pick ("You chose X."), a bare number with no label for info-gathering abilities (Chambermaid-shaped — never "X players woke", just the number), or a safe survive/die outcome for Gambler (never which role was guessed). **If poisoned** (`cannibalPoisoned`, or any other `isDrunk` source), the ability doesn't function at all — their pick is discarded and the "feedback" is fabricated nonsense naming random players/roles, same idea as a Drunk Townsfolk's fake info. See design decision below for a bug this uncovered in `buildNightActors`.
 
 **Courtier** — once per game, chooses a role; the player with that role is drunk for 3 nights. One-time ability consumed when used drunk (no effect applies).
 
@@ -404,11 +406,11 @@ Inside `resolveAllNightChoices`, there is also a local `isEffDrunk(players[id])`
 
 **Tea Lady** — if both of Tea Lady's alive neighbours are good: execution is blocked for either of them (`survivedExecutionPending`).
 
-**Pacifist** — good players executed during the day may not die; escalating chance per eligible execution, capped at one successful save per game (see design decision #37).
+**Pacifist** — the first Townsfolk executed while the Pacifist is alive and sober doesn't die; once per game, never an Outsider or an evil player (decision #81; this replaced #37's escalating chance).
 
 **Fool** — first time they would die, they don't (sets `foolUsed`).
 
-**Tinker** — each night, might randomly die. Drunk Tinker: no random death chance.
+**Tinker** — from night 3 on, a 40% chance each night to die while living good players outnumber evil 2:1 or more (`TINKER_CHANCE`, `TINKER_FIRST_NIGHT`); never on nights 1 and 2. Drunk/poisoned Tinker: no random death chance.
 
 **Moonchild** — when they die (day or night): choose a player publicly. That choice is broadcast to all players via banner and night log. At the NEXT NIGHT, if Moonchild was sober when they died AND the target was good (at time of choice): target dies. Goon's alignment is captured at time of choice. Two-phase: `resolveMoonchildRevenge()` stores `moonchildChosenTargetId` + `moonchildChosenTargetWasGood`; `resolveAllNightChoices` section 4e resolves using Moonchild's night drunk state.
 
@@ -1383,6 +1385,11 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 79. **Bad Moon Rising icons (2026-10-03).** From `design_handoff_party_games/final_A/bmr/HANDOFF_BMR_ICONS.md`: the 17 missing BMR glyphs are in `ROLE_GLYPHS` (`src/data/medallions.ts`), so BMR is 25 of 25 (Prey still has 19 to draw). `OPTIONAL_GLYPHS.gossip` holds a glyph for the Gossip, which is **not** in the game (the Cannibal still takes its place); move it into `ROLE_GLYPHS` if the Gossip is ever added. Tests: `src/data/medallions.test.ts`.
 
 80. **Killers learn only who they attacked (2026-10-03).** Every attacking Demon (Imp, Zombuul, Shabaloth, Po, Prey's Nightmare), the Lunatic and the Godfather now get "You attacked {names}" at dawn and in their night history, never whether it worked (`attackedLine` in `gameLogic.ts`); the dawn deaths already tell everyone. Before, a failed attack said "had no effect" / "was blocked", which let a Lunatic learn it wasn't the Demon. A Lunatic who thinks it's the Pukka gets the Pukka's own "{name} is poisoned" line. Kept: the Imp's starpass line, the Nightmare's band detail, the Exorcist callout. The Assassin's "(poisoned)" line is unchanged.
+
+81. **Pacifist, Assassin and Tinker reworked (2026-10-03).** Pacifist: saves the first Townsfolk executed (once per game, no chance roll; the old `PACIFIST_*` constants are gone, `pacifistMissedAttempts` is kept but unused). Assassin: a drunk or poisoned Assassin no longer kills (it used to kill anyway while being told "no effect" and keeping the ability); the ability is spent either way, and the dawn line is "You attacked {name}". Tinker: 40% a night from night 3 while good leads 2:1 (was 50% from night 1).
+
+82. **The Soothsayer replaces the Cannibal (2026-10-03).** The user didn't like the Cannibal and wanted a private stand-in for the Gossip (a public statement would confirm the role in an app, so it couldn't be bluffed). The Soothsayer is the Gambler turned around: guess right and the target dies. Balanced by: no first night, optional, one guess per player per game, normal protections, no feedback on success. The Cannibal's code is untouched (it's simply not in `BMR_TOWNSFOLK` any more).
+83. **Spy always registers good, Recluse always evil, everywhere (2026-10-03).** Kept as "always" by choice (not the real game's Storyteller "might"). Added where it was missing: the Undertaker and the Ravenkeeper see the Spy as a random Townsfolk and the Recluse as a random Minion (`registeredRole` in `nightInfo.ts`); a sober Slayer's shot kills the Recluse (the game goes on); the Spy nominating the Virgin triggers it. Bug fixed: a drunk or poisoned Ravenkeeper now gets a false character (`ravenkeeperInfo`). Tests in `nightRules.test.ts`.
 
 ---
 

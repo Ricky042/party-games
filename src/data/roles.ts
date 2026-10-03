@@ -150,6 +150,11 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     ability: 'Each night*, choose a player & guess their character: if wrong, you die.',
     firstNight: false, otherNights: true, hasNightChoice: true,
   },
+  soothsayer: {
+    id: 'soothsayer', name: 'Soothsayer', type: 'townsfolk', alignment: 'good',
+    ability: "Each night*, you may choose a player & guess their character: if you're right, they die. You can't guess the same player twice.",
+    firstNight: false, otherNights: true, hasNightChoice: true,
+  },
   cannibal: {
     id: 'cannibal', name: 'Cannibal', type: 'townsfolk', alignment: 'good',
     ability: 'You have the ability of the recently executed player. If they were evil, you are poisoned until a good player is executed.',
@@ -177,7 +182,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
   },
   pacifist: {
     id: 'pacifist', name: 'Pacifist', type: 'townsfolk', alignment: 'good',
-    ability: 'Occasionally, the Storyteller may decide that an executed good player does not die.',
+    ability: 'The first Townsfolk to be executed does not die. (Once per game.)',
     firstNight: false, otherNights: false, hasNightChoice: false,
   },
   fool: {
@@ -391,7 +396,7 @@ export const DEMONS: RoleId[] = ['imp']
 // ── BAD MOON RISING ────────────────────────────────────────────────────────────
 export const BMR_TOWNSFOLK: RoleId[] = [
   'grandmother','sailor','chambermaid','exorcist','innkeeper',
-  'gambler','cannibal','courtier','professor','minstrel',
+  'gambler','soothsayer','courtier','professor','minstrel',
   'teaLady','pacifist','fool',
 ]
 export const BMR_OUTSIDERS: RoleId[] = ['tinker','moonchild','goon','lunatic']

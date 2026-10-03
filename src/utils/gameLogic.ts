@@ -4,7 +4,7 @@ import { assignRoles } from './roleAssignment'
 import {
   computeAllNightInfo, computeEmpathInfo, computeFortuneTellerResult, summarizeNightInfo,
   computeWasherwomanInfo, computeLibrarianInfo, computeInvestigatorInfo, computeChefInfo,
-  computeSpyInfo, computeUndertakerInfo, computeChamberMaidInfo, isDrunk,
+  computeSpyInfo, computeUndertakerInfo, computeChamberMaidInfo, isDrunk, ravenkeeperInfo,
 } from './nightInfo'
 import { votesNeeded } from '../data/setup'
 
@@ -17,11 +17,9 @@ const SHABALOTH_MAX_REGURGITATIONS = 1
 const SHABALOTH_REGURGITATION_CHANCE = 0.2
 const SHABALOTH_MINION_BONUS_CHANCE = 0.35
 
-// Pacifist saves at most once per game. The chance escalates with each eligible execution
-// that doesn't trigger it, so a real game is very unlikely to go without a single save —
-// without literally guaranteeing one on a short game with few good-player executions.
-const PACIFIST_BASE_CHANCE = 0.3
-const PACIFIST_CHANCE_INCREMENT = 0.2
+// Tinker: the chance of dying each night (from night TINKER_FIRST_NIGHT on) while good leads 2:1 or better.
+const TINKER_CHANCE = 0.4
+const TINKER_FIRST_NIGHT = 3
 
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr]
@@ -127,6 +125,7 @@ export function initializeGame(
     courtierDrunkRole: null,
     courtierNightsLeft: 0,
     professorUsed: false,
+    soothsayerGuessedIds: [],
     cannibalRoleId: null,
     cannibalPoisoned: false,
     cannibalOnceUsed: false,
@@ -242,6 +241,10 @@ export function getPlayersForChoice(gs: GameState, myPlayerId: string): Player[]
   const isNightmareTieBreak = myPlayer.role === 'nightmare' && (gs.nightmareTieCandidateIds ?? []).length > 0
   const isAttacker = isImp || isGodfather || isAssassin || isNightmareTieBreak
   const allPlayersForChoice = Object.values(gs.players).filter(p => (p.alive || isAttacker) && (isImp || isGambler || isFortuneTeller || isInnkeeper || p.id !== myPlayerId))
+  if (myPlayer.role === 'soothsayer') {
+    const guessed = new Set(gs.soothsayerGuessedIds ?? [])
+    return allPlayersForChoice.filter(p => !guessed.has(p.id))
+  }
   const isProfessor = myPlayer.role === 'professor' || myPlayer.displayRole === 'professor' ||
     (myPlayer.role === 'cannibal' && gs.cannibalRoleId === 'professor')
   const isRecoded = myPlayer.role === 'recoded'
@@ -611,7 +614,7 @@ export function resolveNightAction(
     case 'ravenkeeper': {
       if (targetId) {
         const target = gs.players[targetId]
-        const result = { kind: 'ravenkeeper' as const, targetName: target.name, roleName: ROLES[target.role].name }
+        const result = ravenkeeperInfo(gs, actor, target)
         const currentMap = { ...gs.nightInfoMap }
         currentMap[actorId] = result
         updates.nightInfoMap = currentMap
@@ -679,6 +682,7 @@ function resolveAllNightChoicesInner(gs: GameState): Partial<GameState> {
   let newCourtierDrunkRole: RoleId | null = gs.courtierDrunkRole ?? null
   let newCourtierNightsLeft = gs.courtierNightsLeft ?? 0
   let newProfessorUsed = gs.professorUsed ?? false
+  let newSoothsayerGuessedIds: string[] = [...(gs.soothsayerGuessedIds ?? [])]
   const newCannibalPoisoned = gs.cannibalPoisoned ?? false
   let newCannibalOnceUsed = gs.cannibalOnceUsed ?? false
   const demonKillIds: string[] = []
@@ -1323,8 +1327,10 @@ function resolveAllNightChoicesInner(gs: GameState): Partial<GameState> {
       if (assassin && !gs.assassinUsed && choices[assassin.id]?.t1) {
         const tid = choices[assassin.id].t1!
         if (players[tid]) {
-          attemptKill(tid, true)  // bypasses all protection including Fool + Tea Lady + Goon
-          if (!assassin.poisoned) newAssassinUsed = true
+          // A drunk or poisoned Assassin kills no one, but the ability is still spent (as in the real game),
+          // so a second prompt the next night can't tell them they were poisoned.
+          if (!isEffDrunk(players[assassin.id])) attemptKill(tid, true)  // bypasses all protection including Fool + Tea Lady + Goon
+          newAssassinUsed = true
         }
       }
       // Devil's Advocate: record who is protected (full isDrunk check)
@@ -1393,6 +1399,21 @@ function resolveAllNightChoicesInner(gs: GameState): Partial<GameState> {
           // Gambler must act every night — failure to pick is treated as a wrong guess
           attemptKill(gambler.id, true)
           nightInfoMap[gambler.id] = { kind: 'activeResult', headline: 'You do not wake up.' }
+        }
+      }
+
+      // Soothsayer: t1 = player, t2 = guessed character. Right and sober: the player dies (normal
+      // protections apply: Tea Lady, Innkeeper, the Fool...). The guess is used up either way, and the
+      // Soothsayer is told only what they guessed, never whether it was right: the dawn deaths say who died.
+      const soothsayer = Object.values(gs.players).find(p => p.role === 'soothsayer' && p.alive)
+      if (soothsayer && choices[soothsayer.id]?.t1 && choices[soothsayer.id]?.t2) {
+        const targetId    = choices[soothsayer.id].t1!
+        const guessedRole = choices[soothsayer.id].t2! as RoleId
+        if (!newSoothsayerGuessedIds.includes(targetId)) newSoothsayerGuessedIds = [...newSoothsayerGuessedIds, targetId]
+        if (!isEffDrunk(players[soothsayer.id]) && players[targetId]?.role === guessedRole) attemptKill(targetId)
+        nightInfoMap[soothsayer.id] = {
+          kind: 'activeResult',
+          headline: `You guessed ${players[targetId]?.name ?? '?'} is the ${ROLES[guessedRole]?.name ?? '?'}`,
         }
       }
 
@@ -1525,13 +1546,15 @@ function resolveAllNightChoicesInner(gs: GameState): Partial<GameState> {
       if (moonchild && killedLastNightIds.includes(moonchild.id)) {
         moonchildRevengePending = true
       }
-      // Tinker: might die at night if good team is overwhelmingly winning (≥2:1 ratio)
-      // Drunk/poisoned Tinker is immune to this random death
+      // Tinker: a TINKER_CHANCE death each night while the good team is well ahead (≥2:1 alive). Never on
+      // nights 1 and 2 (almost every game starts at 2:1 or better, so it would be a likely death before the
+      // town has properly talked). Drunk/poisoned Tinker is immune to this random death.
       const tinker = Object.values(players).find(p => p.role === 'tinker' && p.alive)
-      if (tinker && !isEffDrunk(players[tinker.id])) {
+      const tinkerNight = gs.dayNumber + 1
+      if (tinker && tinkerNight >= TINKER_FIRST_NIGHT && !isEffDrunk(players[tinker.id])) {
         const aliveGood = Object.values(players).filter(p => p.alive && ROLES[p.role]?.alignment === 'good').length
         const aliveEvil = Object.values(players).filter(p => p.alive && ROLES[p.role]?.alignment === 'evil').length
-        if (aliveEvil > 0 && aliveGood >= aliveEvil * 2 && Math.random() < 0.5) {
+        if (aliveEvil > 0 && aliveGood >= aliveEvil * 2 && Math.random() < TINKER_CHANCE) {
           players[tinker.id] = { ...players[tinker.id], alive: false }
           killedLastNightIds.push(tinker.id)
         }
@@ -1752,9 +1775,7 @@ function resolveAllNightChoicesInner(gs: GameState): Partial<GameState> {
         break
       }
       case 'assassin': {
-        nightInfoMap[pid] = { kind: 'activeResult', headline: newAssassinUsed
-          ? `You assassinated ${t1Name}`
-          : `Your attempt on ${t1Name} had no effect (poisoned)` }
+        nightInfoMap[pid] = { kind: 'activeResult', headline: attackedLine([t1Name]) }
         break
       }
       case 'devilsAdvocate': {
@@ -1797,7 +1818,8 @@ function resolveAllNightChoicesInner(gs: GameState): Partial<GameState> {
         // Feedback already set in resolution block above; don't overwrite
         break
       }
-      case 'gambler': {
+      case 'gambler':
+      case 'soothsayer': {
         // Feedback already set in resolution block above; don't overwrite
         break
       }
@@ -1859,6 +1881,7 @@ function resolveAllNightChoicesInner(gs: GameState): Partial<GameState> {
     courtierDrunkRole: newCourtierDrunkRole,
     courtierNightsLeft: newCourtierNightsLeft,
     professorUsed: newProfessorUsed,
+    soothsayerGuessedIds: newSoothsayerGuessedIds,
     cannibalPoisoned: newCannibalPoisoned,
     cannibalOnceUsed: newCannibalOnceUsed,
     survivedExecutionId: null,
@@ -1884,7 +1907,7 @@ function resolveAllNightChoicesInner(gs: GameState): Partial<GameState> {
 // Called after Ravenkeeper submits their choice (they act after their own death is resolved)
 export function resolveRavenKeeper(gs: GameState, rkId: string, targetId: string): Partial<GameState> {
   const target = gs.players[targetId]
-  const rkInfo = { kind: 'ravenkeeper' as const, targetName: target.name, roleName: ROLES[target.role].name }
+  const rkInfo = ravenkeeperInfo(gs, gs.players[rkId], target)
 
   const nightLog: Record<string, NightLogEntry[]> = {}
   for (const [id, entries] of Object.entries(gs.nightLog ?? {})) {
@@ -2068,7 +2091,7 @@ function addNominationInner(gs: GameState, nominatorId: string, nominatedId: str
   // virginNominated is set regardless so the ability can't fire a second time if triggered while poisoned
   if (nominated.role === 'virgin' && !gs.virginNominated) {
     updates.virginNominated = true
-    if (ROLES[nominator.role].type === 'townsfolk' && !nominated.poisoned) {
+    if ((ROLES[nominator.role].type === 'townsfolk' || nominator.role === 'spy') && !nominated.poisoned) {
       // Nominator is immediately executed
       const players = { ...gs.players }
       players[nominatorId] = { ...players[nominatorId], alive: false }
@@ -2167,7 +2190,8 @@ function endDayInner(gs: GameState): Partial<GameState> {
   let survivedExecutionPending = false
   let pacifistSaved = false
   let newPacifistUsed = gs.pacifistUsed ?? false
-  let newPacifistMissedAttempts = gs.pacifistMissedAttempts ?? 0
+  // no longer used (the Pacifist saves the first Townsfolk executed); kept so older rooms read cleanly
+  const newPacifistMissedAttempts = gs.pacifistMissedAttempts ?? 0
   let newCannibalRoleId = gs.cannibalRoleId ?? null
   let newMinstrelDrunkActive = false
   let executionHeirPromptId: string | null = null
@@ -2300,17 +2324,13 @@ function endDayInner(gs: GameState): Partial<GameState> {
         executedTodayRole = null
       }
 
-      // Pacifist: escalating chance to save an executed good player (BMR only), capped at one
-      // successful save per game; also Cannibal-as-Pacifist. Each eligible execution that
-      // doesn't trigger raises the chance for the next one — not a mathematical guarantee, but
-      // makes at least one save near-certain over a full game instead of a flat coin-flip that
-      // could whiff every single time.
-      if (!foolSaved && !newPacifistUsed && gs.script === 'badMoonRising' && ROLES[executedRole]?.alignment === 'good') {
+      // Pacifist (BMR; also Cannibal-as-Pacifist): the first Townsfolk executed while the Pacifist
+      // is alive and sober doesn't die. Once per game; Outsiders and evil players are never saved.
+      if (!foolSaved && !newPacifistUsed && gs.script === 'badMoonRising' && ROLES[executedRole]?.type === 'townsfolk') {
         const pacifist = Object.values(players).find(p =>
           (p.role === 'pacifist' || (p.role === 'cannibal' && gs.cannibalRoleId === 'pacifist')) &&
           p.alive && !isDrunk(p, gs))
-        const pacifistChance = Math.min(1, PACIFIST_BASE_CHANCE + PACIFIST_CHANCE_INCREMENT * newPacifistMissedAttempts)
-        if (pacifist && Math.random() < pacifistChance) {
+        if (pacifist) {
           players[blockNom.nominatedId] = { ...players[blockNom.nominatedId], alive: true }
           pacifistSaved = true
           newPacifistUsed = true
@@ -2318,8 +2338,6 @@ function endDayInner(gs: GameState): Partial<GameState> {
           survivedExecutionPending = true
           executedTodayId = null
           executedTodayRole = null
-        } else if (pacifist) {
-          newPacifistMissedAttempts++
         }
       }
 
@@ -2484,7 +2502,17 @@ function slayerShootInner(gs: GameState, slayerId: string, targetId: string): Pa
       updates.phase = 'ended'
     }
   }
-  // If not demon: nothing happens (Slayer wasted their shot)
+  else if (!slayerMalfunctions && target.role === 'recluse') {
+    // The Recluse always registers as evil, and to the Slayer as the Demon: they die, and the game goes on
+    updates.players = { ...gs.players, [targetId]: { ...target, alive: false } }
+    const win = checkWinConditions({ ...gs, ...updates } as GameState)
+    if (win) {
+      updates.winner = win.winner
+      updates.winReason = win.reason
+      updates.phase = 'ended'
+    }
+  }
+  // Otherwise: nothing happens (Slayer wasted their shot)
 
   return updates
 }
@@ -2563,7 +2591,7 @@ export function resetToLobby(gs: GameState): Partial<GameState> {
     goonDrunkedId: null, sailorDrunkId: null,
     innkeeperProtectedIds: [], innkeeperDrunkId: null, exorcistLastTargetId: null,
     minstrelDrunkActive: false, courtierUsed: false, courtierDrunkRole: null, courtierNightsLeft: 0,
-    professorUsed: false, foolUsed: false, pacifistUsed: false, pacifistMissedAttempts: 0,
+    professorUsed: false, soothsayerGuessedIds: [], foolUsed: false, pacifistUsed: false, pacifistMissedAttempts: 0,
     cannibalRoleId: null, cannibalPoisoned: false, cannibalOnceUsed: false,
     grandmotherGrandchildId: null, pukkaVictimId: null, poSkippedLastNight: false,
     lunaticPoSkippedLastNight: false,

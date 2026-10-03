@@ -39,6 +39,7 @@ function normalize(data: unknown): GameState {
     eventLog:           toArray<GameEvent>(gs.eventLog).map(ev =>
                           ev.t === 'nightDeaths' ? { ...ev, deaths: toArray<string>(ev.deaths) }
                           : ev.t === 'nomination' ? { ...ev, votes: toArray<string>(ev.votes) } : ev),
+    soothsayerGuessedIds: toArray<string>(gs.soothsayerGuessedIds),
     demonBluffs:        Array.isArray(gs.demonBluffs)        ? gs.demonBluffs        : Object.values(gs.demonBluffs        ?? {}),
   }
 }

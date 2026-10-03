@@ -1,5 +1,5 @@
 import { GameState, NightInfoPayload, NightLogEntry, Player, RoleId } from '../types/game'
-import { ROLES, TOWNSFOLK, OUTSIDERS, MINIONS, BMR_TOWNSFOLK, BMR_OUTSIDERS, BMR_MINIONS, BMR_DEMONS } from '../data/roles'
+import { ROLES, TOWNSFOLK, OUTSIDERS, MINIONS, DEMONS, BMR_TOWNSFOLK, BMR_OUTSIDERS, BMR_MINIONS, BMR_DEMONS } from '../data/roles'
 
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr]
@@ -39,6 +39,26 @@ function isEvil(player: Player): boolean {
 }
 
 // Recluse always registers as evil; Spy always registers as good (opposite alignment)
+
+/**
+ * The character a player shows to abilities that learn a character (Undertaker, Ravenkeeper): the Spy always
+ * registers as good (a random Townsfolk), the Recluse always as evil (a random Minion). Everyone else: their own.
+ */
+export function registeredRole(player: Player, role: RoleId = player.role): RoleId {
+  if (role === 'spy') return shuffle(TOWNSFOLK)[0]
+  if (role === 'recluse') return shuffle(MINIONS.filter(m => m !== 'spy'))[0]
+  return role
+}
+
+/** The Ravenkeeper's answer for a target: false (a different character) if the Ravenkeeper is drunk or
+ *  poisoned, else what the target registers as. */
+export function ravenkeeperInfo(gs: GameState, ravenkeeper: Player, target: Player): NightInfoPayload {
+  if (isDrunk(ravenkeeper, gs)) {
+    const wrong = [...TOWNSFOLK, ...OUTSIDERS, ...MINIONS, ...DEMONS].filter(r => r !== target.role)
+    return { kind: 'ravenkeeper', targetName: target.name, roleName: ROLES[shuffle(wrong)[0]].name }
+  }
+  return { kind: 'ravenkeeper', targetName: target.name, roleName: ROLES[registeredRole(target)].name }
+}
 function registersAsEvil(player: Player): boolean {
   if (player.role === 'recluse') return true
   if (player.role === 'spy')     return false
@@ -297,7 +317,7 @@ export function computeUndertakerInfo(gs: GameState, player: Player): NightInfoP
     return { kind: 'undertaker', executedName: executed.name, roleName: ROLES[fakeRole].name }
   }
 
-  return { kind: 'undertaker', executedName: executed.name, roleName: ROLES[gs.executedTodayRole].name }
+  return { kind: 'undertaker', executedName: executed.name, roleName: ROLES[registeredRole(executed, gs.executedTodayRole)].name }
 }
 
 // ── SPY ───────────────────────────────────────────────────────────────────────
@@ -513,6 +533,15 @@ export function computeAllNightInfo(
           map[player.id] = { kind: 'chooseTwoTargets', prompt: 'Choose 2 players (not yourself): learn how many woke tonight for their ability.' }
         }
         // Courtier: once per game, drunk a role for 3 nights
+        if (player.role === 'soothsayer') {
+          const guessed = new Set(gs.soothsayerGuessedIds ?? [])
+          const anyLeft = Object.values(gs.players).some(p => p.alive && p.id !== player.id && !guessed.has(p.id))
+          if (anyLeft) {
+            const allRoles: { id: RoleId; name: string }[] = [...BMR_TOWNSFOLK, ...BMR_OUTSIDERS, ...BMR_MINIONS, ...BMR_DEMONS]
+              .map(r => ({ id: r as RoleId, name: ROLES[r as RoleId]?.name ?? r }))
+            map[player.id] = { kind: 'chooseTargetAndRole', prompt: "If you like, choose a player and guess their character. If you're right, they die tonight.", roles: allRoles }
+          }
+        }
         if (player.role === 'courtier' && !(gs.courtierUsed ?? false)) {
           const allRoles: { id: RoleId; name: string }[] = [...BMR_TOWNSFOLK, ...BMR_OUTSIDERS, ...BMR_MINIONS, ...BMR_DEMONS]
             .filter(r => r !== 'courtier')
