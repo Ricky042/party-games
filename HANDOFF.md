@@ -1382,6 +1382,8 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 78. **The lobby script is shared (2026-10-03).** The host's script pick used to live in `LobbyScreen` state and only reached the game at Start, so other phones never saw the Bad Moon Rising deck or moonlight. It's now read from `gameState.script` and written with `updateGame({ script })` as soon as it's picked.
 79. **Bad Moon Rising icons (2026-10-03).** From `design_handoff_party_games/final_A/bmr/HANDOFF_BMR_ICONS.md`: the 17 missing BMR glyphs are in `ROLE_GLYPHS` (`src/data/medallions.ts`), so BMR is 25 of 25 (Prey still has 19 to draw). `OPTIONAL_GLYPHS.gossip` holds a glyph for the Gossip, which is **not** in the game (the Cannibal still takes its place); move it into `ROLE_GLYPHS` if the Gossip is ever added. Tests: `src/data/medallions.test.ts`.
 
+80. **Killers learn only who they attacked (2026-10-03).** Every attacking Demon (Imp, Zombuul, Shabaloth, Po, Prey's Nightmare), the Lunatic and the Godfather now get "You attacked {names}" at dawn and in their night history, never whether it worked (`attackedLine` in `gameLogic.ts`); the dawn deaths already tell everyone. Before, a failed attack said "had no effect" / "was blocked", which let a Lunatic learn it wasn't the Demon. A Lunatic who thinks it's the Pukka gets the Pukka's own "{name} is poisoned" line. Kept: the Imp's starpass line, the Nightmare's band detail, the Exorcist callout. The Assassin's "(poisoned)" line is unchanged.
+
 ---
 
 ## Next Recommended Tasks

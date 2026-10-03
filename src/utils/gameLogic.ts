@@ -636,6 +636,14 @@ export function resolveNightAction(
 // Night 1:  Poisoner → WW → Librarian → Investigator → Chef → Empath → FT → Butler → Spy
 // Other:    Poisoner → Monk → Imp (+ Scarlet Woman + Ravenkeeper if killed) → Empath → FT → Undertaker → Butler → Spy
 // Note: Ravenkeeper wakes interactively after Imp kills them, before Empath is shown at dawn.
+/** A killer's dawn line: who they attacked, never whether it worked ("You attacked Sam", "… Sam & Iris",
+ *  "… Sam, Iris & Kai"). The dawn deaths tell everyone who died, so this gives nothing extra away; the same
+ *  wording for every Demon, the Lunatic and the Godfather keeps the Lunatic from learning it isn't the Demon. */
+function attackedLine(names: string[]): string {
+  const list = names.length <= 1 ? (names[0] ?? '?') : `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`
+  return `You attacked ${list}`
+}
+
 function resolveAllNightChoicesInner(gs: GameState): Partial<GameState> {
   const choices = fillMissingChoices(gs)
   const isFirstNight = gs.phase === 'firstNight'
@@ -1246,11 +1254,11 @@ function resolveAllNightChoicesInner(gs: GameState): Partial<GameState> {
           .map(id => gs.players[id]?.name ?? '?')
         // Firebase rejects explicit `undefined` values — omit `detail` entirely when band is 0
         // rather than setting it to undefined.
-        nightInfoMap[demonPlayer.id] = killedNames.length > 0
-          ? (band >= 1
-              ? { kind: 'activeResult', headline: `You killed ${killedNames.join(' & ')}`, detail: `Tally band ${band} — strength is escalating.` }
-              : { kind: 'activeResult', headline: `You killed ${killedNames.join(' & ')}` })
-          : { kind: 'activeResult', headline: 'Your attack had no effect', detail: 'Something protected your target.' }
+        // Told only who she attacked, never whether it worked (the dawn deaths tell everyone that)
+        const attacked = attackedLine([gs.players[primaryTargetId]?.name ?? '?'])
+        nightInfoMap[demonPlayer.id] = killedNames.length > 0 && band >= 1
+          ? { kind: 'activeResult', headline: attacked, detail: `Tally band ${band} — strength is escalating.` }
+          : { kind: 'activeResult', headline: attacked }
       }
 
       // Transfusion: if she died to the Nightmare tonight, trigger her death-swap immediately
@@ -1608,26 +1616,15 @@ function resolveAllNightChoicesInner(gs: GameState): Partial<GameState> {
     const t1Name = players[choice.t1]?.name ?? '?'
     const t2Name = choice.t2 ? (players[choice.t2]?.name ?? '?') : null
 
-    // Lunatic: their "kills" never actually happen — only report a kill if the real demon
-    // independently killed that exact same player tonight. Otherwise show the same "had no
-    // effect" wording used for a real demon's failed attack (e.g. Imp vs. Soldier), so the
-    // Lunatic can't distinguish "I'm not the real demon" from "my target was protected/immune".
+    // Lunatic: their "kills" never actually happen. Every Demon (and the Lunatic) is told only who
+    // it attacked, never whether it worked, so nothing in the Lunatic's own feedback shows it isn't
+    // the real Demon. The dawn deaths tell everyone who died.
+    // A Lunatic who thinks they're the Pukka gets the Pukka's own line.
     if (p.role === 'lunatic') {
       const targets = [choice.t1, choice.t2, choice.t3].filter(Boolean) as string[]
-      const nameOf = (tid: string) => players[tid]?.name ?? '?'
-      const killed = targets.filter(tid => demonKillIds.includes(tid))
-      const missed = targets.filter(tid => !demonKillIds.includes(tid))
-      if (missed.length === 0) {
-        nightInfoMap[pid] = { kind: 'activeResult', headline: `You killed ${killed.map(nameOf).join(' & ')}` }
-      } else if (killed.length === 0) {
-        nightInfoMap[pid] = { kind: 'activeResult', headline: `Your attack on ${missed.map(nameOf).join(' & ')} had no effect` }
-      } else {
-        nightInfoMap[pid] = {
-          kind: 'activeResult',
-          headline: `You killed ${killed.map(nameOf).join(' & ')}`,
-          detail: `Your attack on ${missed.map(nameOf).join(' & ')} had no effect.`,
-        }
-      }
+      nightInfoMap[pid] = p.displayRole === 'pukka'
+        ? { kind: 'activeResult', headline: `${t1Name} is poisoned`, detail: 'They will die next night.' }
+        : { kind: 'activeResult', headline: attackedLine(targets.map(tid => players[tid]?.name ?? '?')) }
       continue
     }
 
@@ -1651,7 +1648,6 @@ function resolveAllNightChoicesInner(gs: GameState): Partial<GameState> {
         nightInfoMap[pid] = { kind: 'activeResult', headline: `${t1Name} is your Master for tomorrow` }
         break
       case 'imp': {
-        const targetDied = killedLastNightIds.includes(choice.t1)
         if (choice.t1 === pid) {
           const newImpName = players[impOwnerId ?? '']?.name
           // Firebase rejects explicit `undefined` values — omit `detail` entirely rather than
@@ -1659,10 +1655,8 @@ function resolveAllNightChoicesInner(gs: GameState): Partial<GameState> {
           nightInfoMap[pid] = newImpName
             ? { kind: 'activeResult', headline: 'You killed yourself', detail: `${newImpName} is now the Imp.` }
             : { kind: 'activeResult', headline: 'You killed yourself' }
-        } else if (targetDied) {
-          nightInfoMap[pid] = { kind: 'activeResult', headline: `You killed ${t1Name}` }
         } else {
-          nightInfoMap[pid] = { kind: 'activeResult', headline: `Your attack on ${t1Name} had no effect` }
+          nightInfoMap[pid] = { kind: 'activeResult', headline: attackedLine([t1Name]) }
         }
         break
       }
@@ -1681,10 +1675,8 @@ function resolveAllNightChoicesInner(gs: GameState): Partial<GameState> {
       case 'zombuul': {
         if (gs.executedTodayId) {
           nightInfoMap[pid] = { kind: 'activeResult', headline: 'Someone died today — you could not kill' }
-        } else if (killedLastNightIds.includes(choice.t1!)) {
-          nightInfoMap[pid] = { kind: 'activeResult', headline: `You killed ${t1Name}` }
         } else {
-          nightInfoMap[pid] = { kind: 'activeResult', headline: `Your attack on ${t1Name} had no effect` }
+          nightInfoMap[pid] = { kind: 'activeResult', headline: attackedLine([t1Name]) }
         }
         break
       }
@@ -1737,7 +1729,7 @@ function resolveAllNightChoicesInner(gs: GameState): Partial<GameState> {
       }
       case 'shabaloth': {
         const t2n = choice.t2 ? (players[choice.t2]?.name ?? '?') : null
-        const headline = t2n ? `You killed ${t1Name} & ${t2n}` : `You killed ${t1Name}`
+        const headline = attackedLine(t2n ? [t1Name, t2n] : [t1Name])
         // Firebase rejects explicit `undefined` values — this bug froze the game at night forever
         // (the resolve write always failed) whenever the real demon was Shabaloth and no one was
         // revived: omit `detail` entirely instead of setting it to undefined.
@@ -1751,16 +1743,12 @@ function resolveAllNightChoicesInner(gs: GameState): Partial<GameState> {
           nightInfoMap[pid] = { kind: 'activeResult', headline: 'You chose to wait', detail: 'You will kill 3 players next night.' }
         } else {
           const kills = [choice.t1, choice.t2, choice.t3].filter(Boolean).map(id => players[id as string]?.name ?? '?')
-          nightInfoMap[pid] = { kind: 'activeResult', headline: `You killed ${kills.join(', ')}` }
+          nightInfoMap[pid] = { kind: 'activeResult', headline: attackedLine(kills) }
         }
         break
       }
       case 'godfather': {
-        if (killedLastNightIds.includes(choice.t1!)) {
-          nightInfoMap[pid] = { kind: 'activeResult', headline: `You killed ${t1Name}` }
-        } else {
-          nightInfoMap[pid] = { kind: 'activeResult', headline: `Your attack on ${t1Name} was blocked` }
-        }
+        nightInfoMap[pid] = { kind: 'activeResult', headline: attackedLine([t1Name]) }
         break
       }
       case 'assassin': {
