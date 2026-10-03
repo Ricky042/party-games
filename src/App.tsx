@@ -79,6 +79,22 @@ function useExecutionMoment(game: GameHook): string | null {
   return gs?.phase === 'night' && !gs.nightResolved ? shown : null
 }
 
+/**
+ * Android's Back button (and a browser's) used to close the whole app mid-game, because screens
+ * are chosen by game phase and never touch the history. While in a room, keep one extra history
+ * entry ahead of the current page and put it back on every Back press, so Back is swallowed
+ * instead of leaving; leaving a room stays an explicit action in the UI.
+ */
+function useBackGuard(active: boolean) {
+  useEffect(() => {
+    if (!active) return
+    window.history.pushState({ roomGuard: true }, '')
+    const onPop = () => window.history.pushState({ roomGuard: true }, '')
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [active])
+}
+
 export default function App() {
   const game = useGame()
   const executing = useExecutionMoment(game)
@@ -96,6 +112,7 @@ function AppRoutes({ game, executing }: { game: GameHook; executing: string | nu
   const soloOffset = isSoloMode && (gameState || woeGameState || spyfallGameState || trbGameState) ? { paddingTop: 'calc(44px + env(safe-area-inset-top))' } : {}
 
   const inRoom = !!(gameState || faGameState || skullGameState || woeGameState || spyfallGameState || trbGameState)
+  useBackGuard(inRoom)
 
   // While a join or create is in flight there's no room code yet, so Home stays mounted and
   // shows its own busy state and inline errors. "Connecting…" is for (re)connecting to a room.

@@ -1391,6 +1391,8 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 82. **The Soothsayer replaces the Cannibal (2026-10-03).** The user didn't like the Cannibal and wanted a private stand-in for the Gossip (a public statement would confirm the role in an app, so it couldn't be bluffed). The Soothsayer is the Gambler turned around: guess right and a random Townsfolk or Outsider dies (changed the same day from the guessed player dying). Balanced by: no first night, optional, one guess per player per game, normal protections, no feedback on success. The Cannibal's code is untouched (it's simply not in `BMR_TOWNSFOLK` any more).
 83. **Spy always registers good, Recluse always evil, everywhere (2026-10-03).** Kept as "always" by choice (not the real game's Storyteller "might"). Added where it was missing: the Undertaker and the Ravenkeeper see the Spy as a random Townsfolk and the Recluse as a random Minion (`registeredRole` in `nightInfo.ts`); a sober Slayer's shot kills the Recluse (the game goes on); the Spy nominating the Virgin triggers it. Bug fixed: a drunk or poisoned Ravenkeeper now gets a false character (`ravenkeeperInfo`). Tests in `nightRules.test.ts`.
 
+84. **Android Back no longer closes the app mid-game (2026-10-03, #33).** Screens are picked by game phase and never touch the browser history, so Back on Android (installed PWA) had nothing to go back to and closed the app. `useBackGuard` in `App.tsx` pushes one history entry while in a room and re-pushes it on every `popstate`, so Back is swallowed; leaving a room stays an explicit action (a silent leave on Back would be destructive). On Home, Back still exits as usual. The report's "other issues" had no detail and were not addressed.
+
 ---
 
 ## Next Recommended Tasks
