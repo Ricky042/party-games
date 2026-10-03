@@ -40,7 +40,6 @@ export function LobbyScreen({ game }: { game: GameHook }) {
   const [starting, setStarting]     = useState(false)
   const [confirming, setConfirming] = useState<'leave' | 'close' | null>(null)
   const [err, setErr]               = useState('')
-  const [selectedScript, setSelectedScript] = useState<BotcScript>(gameState?.script ?? 'troubleBrewing')
   const [editingName, setEditingName] = useState(false)
   const [nameInput, setNameInput]     = useState('')
   const [nameErr, setNameErr]         = useState('')
@@ -53,6 +52,12 @@ export function LobbyScreen({ game }: { game: GameHook }) {
   useEffect(() => { if (roomCode) clearRoleGuesses(roomCode) }, [roomCode])
 
   if (!gameState) return null
+
+  // The script lives in the game, so every phone sees the host's pick (the deck, the moonlight) as it happens
+  const selectedScript: BotcScript = gameState.script ?? 'troubleBrewing'
+  function pickScript(script: BotcScript) {
+    if (script !== selectedScript) updateGame({ script }).catch(e => setErr((e as Error).message))
+  }
 
   // Prey is its own entry point (Home → More games → Prey) and can't be switched to or from here.
   const isPrey = selectedScript === 'prey'
@@ -141,7 +146,7 @@ export function LobbyScreen({ game }: { game: GameHook }) {
       />
 
       {pickingScript && (
-        <DeckSheet value={selectedScript} onChange={setSelectedScript} onClose={() => setPickingScript(false)} />
+        <DeckSheet value={selectedScript} onChange={pickScript} onClose={() => setPickingScript(false)} />
       )}
 
       {editingName && (
