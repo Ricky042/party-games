@@ -584,10 +584,11 @@ export function resolveNightAction(
         updates.killedLastNightIds = []  // poisoned/drunk Imp's kill fails silently
         break
       }
-      const { newPlayers, killedIds, scarletWomanId, ravenKeeperId } = resolveImpKill(gs, players, actorId, targetId)
+      const { newPlayers, killedIds, scarletWomanId, ravenKeeperId, newDemonId } = resolveImpKill(gs, players, actorId, targetId)
       updates.players = newPlayers
       updates.killedLastNightIds = killedIds
       updates.scarletWomanActivatedId = scarletWomanId
+      if (newDemonId) updates.impOwnerId = newDemonId
 
       if (scarletWomanId) {
         // Transfer Imp role to Scarlet Woman
@@ -1284,7 +1285,7 @@ function resolveAllNightChoicesInner(gs: GameState): Partial<GameState> {
       // Imp — wrongly killing via their auto-filled t1 alone (ignoring t2/t3) and leaving
       // BMR-specific state (e.g. Po's poSkippedLastNight charge) stuck unresolved.
       if (choices[demonPlayer.id]?.t1) {
-        const { newPlayers, killedIds, scarletWomanId, ravenKeeperId } = resolveImpKill(
+        const { newPlayers, killedIds, scarletWomanId, ravenKeeperId, newDemonId } = resolveImpKill(
           { ...gs, players } as GameState, players, demonPlayer.id, choices[demonPlayer.id].t1!
         )
         players = newPlayers
@@ -1293,6 +1294,10 @@ function resolveAllNightChoicesInner(gs: GameState): Partial<GameState> {
           scarletWomanActivatedId = scarletWomanId
           impOwnerId = scarletWomanId
           nightInfoMap[scarletWomanId] = { kind: 'becameDemon', note: 'The Demon died. You are now the Imp.' }
+        }
+        if (newDemonId) {
+          impOwnerId = newDemonId
+          nightInfoMap[newDemonId] = { kind: 'becameDemon', note: 'The Demon died. You are now the Imp.' }
         }
         if (ravenKeeperId) ravenKeeperPromptId = ravenKeeperId
       }
@@ -1933,11 +1938,12 @@ function resolveImpKill(
   players: Record<string, Player>,
   impId: string,
   targetId: string
-): { newPlayers: Record<string, Player>; killedIds: string[]; scarletWomanId: string | null; ravenKeeperId: string | null } {
+): { newPlayers: Record<string, Player>; killedIds: string[]; scarletWomanId: string | null; ravenKeeperId: string | null; newDemonId: string | null } {
   const newPlayers = { ...players }
   const killedIds: string[] = []
   let scarletWomanId: string | null = null
   let ravenKeeperId: string | null = null
+  let newDemonId: string | null = null
 
   // Imp kills themselves — transfer to a Minion
   if (targetId === impId) {
@@ -1958,23 +1964,23 @@ function resolveImpKill(
       if (aliveMinions.length > 0) {
         const newImp = shuffle(aliveMinions)[0]
         newPlayers[newImp.id] = { ...newPlayers[newImp.id], role: 'imp' as RoleId, displayRole: 'imp' as RoleId }
-        // Note: impOwnerId will be updated via updates object in parent
+        newDemonId = newImp.id
       }
     }
-    return { newPlayers, killedIds, scarletWomanId, ravenKeeperId }
+    return { newPlayers, killedIds, scarletWomanId, ravenKeeperId, newDemonId }
   }
 
   const target = newPlayers[targetId]
-  if (!target || !target.alive) return { newPlayers, killedIds: [], scarletWomanId, ravenKeeperId }
+  if (!target || !target.alive) return { newPlayers, killedIds: [], scarletWomanId, ravenKeeperId, newDemonId }
 
   // Soldier is immune to Demon (not if drunk or poisoned)
   if (target.role === 'soldier' && !target.poisoned) {
-    return { newPlayers, killedIds: [], scarletWomanId, ravenKeeperId }
+    return { newPlayers, killedIds: [], scarletWomanId, ravenKeeperId, newDemonId }
   }
 
   // Monk protection
   if (target.protected) {
-    return { newPlayers, killedIds: [], scarletWomanId, ravenKeeperId }
+    return { newPlayers, killedIds: [], scarletWomanId, ravenKeeperId, newDemonId }
   }
 
   // Mayor bounce: redirects to a random alive non-Demon player (not if drunk or poisoned)
@@ -1987,10 +1993,10 @@ function resolveImpKill(
       newPlayers[bounceTarget.id] = { ...newPlayers[bounceTarget.id], alive: false }
       killedIds.push(bounceTarget.id)
       if (bounceTarget.role === 'ravenkeeper') ravenKeeperId = bounceTarget.id
-      return { newPlayers, killedIds, scarletWomanId, ravenKeeperId }
+      return { newPlayers, killedIds, scarletWomanId, ravenKeeperId, newDemonId }
     }
     // If no one to bounce to, Mayor lives
-    return { newPlayers, killedIds: [], scarletWomanId, ravenKeeperId }
+    return { newPlayers, killedIds: [], scarletWomanId, ravenKeeperId, newDemonId }
   }
 
   // Normal kill
@@ -1998,7 +2004,7 @@ function resolveImpKill(
   killedIds.push(targetId)
   if (target.role === 'ravenkeeper') ravenKeeperId = targetId
 
-  return { newPlayers, killedIds, scarletWomanId, ravenKeeperId }
+  return { newPlayers, killedIds, scarletWomanId, ravenKeeperId, newDemonId }
 }
 
 // ── DAWN: transition from night to day ───────────────────────────────────────

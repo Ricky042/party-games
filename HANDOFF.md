@@ -1393,6 +1393,8 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 
 84. **Android Back no longer closes the app mid-game (2026-10-03, #33).** Screens are picked by game phase and never touch the browser history, so Back on Android (installed PWA) had nothing to go back to and closed the app. `useBackGuard` in `App.tsx` pushes one history entry while in a room and re-pushes it on every `popstate`, so Back is swallowed; leaving a room stays an explicit action (a silent leave on Back would be destructive). On Home, Back still exits as usual. The report's "other issues" had no detail and were not addressed.
 
+85. **A Trouble Brewing Imp killing themselves now passes the Demon to a Minion (2026-10-03, #51).** The game ended with good winning even though a Minion was alive. `resolveImpKill` promoted a random living Minion's `role` to `imp` but only the Scarlet Woman path reported who the new Demon was, so `impOwnerId` still pointed at the dead Imp and `checkWinConditions` saw "no Demon alive". `resolveImpKill` now also returns `newDemonId`; both callers (`resolveAllNightChoices` and the `'imp'` night action) set `impOwnerId` from it, and the new Imp gets the "You are now the Imp" night info, as the Scarlet Woman already did.
+
 ---
 
 ## Next Recommended Tasks
