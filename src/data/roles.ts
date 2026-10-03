@@ -152,7 +152,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
   },
   soothsayer: {
     id: 'soothsayer', name: 'Soothsayer', type: 'townsfolk', alignment: 'good',
-    ability: "Each night*, you may choose a player & guess their character: if you're right, they die. You can't guess the same player twice.",
+    ability: "Each night*, you may choose a player & guess their character: if you're right, a random Townsfolk or Outsider dies. You can't guess the same player twice.",
     firstNight: false, otherNights: true, hasNightChoice: true,
   },
   cannibal: {

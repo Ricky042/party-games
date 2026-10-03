@@ -117,7 +117,7 @@ const BMR_SHORT_ABILITIES: Record<string, string> = {
   exorcist:       'Each night, pick a player (not repeat) — if the Demon is chosen, they cannot act tonight',
   innkeeper:      'Each night, pick 2 players — they cannot die tonight, but one is drunk until dusk',
   gambler:        'Each night, pick a player and guess their role — if wrong, you die',
-  soothsayer:     'Each night, guess a player\'s role — if right, they die (once per player)',
+  soothsayer:     'Each night, guess a player\'s role — if right, a random Townsfolk or Outsider dies',
   cannibal:       'Gain the last executed player\'s ability. If they were evil, you are poisoned until a good player is executed',
   courtier:       'Once per game, pick a role — that character is drunk for 3 nights and days',
   professor:      'Once per game at night, pick a dead player — if they are a Townsfolk, they are resurrected',

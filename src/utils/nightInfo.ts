@@ -539,7 +539,7 @@ export function computeAllNightInfo(
           if (anyLeft) {
             const allRoles: { id: RoleId; name: string }[] = [...BMR_TOWNSFOLK, ...BMR_OUTSIDERS, ...BMR_MINIONS, ...BMR_DEMONS]
               .map(r => ({ id: r as RoleId, name: ROLES[r as RoleId]?.name ?? r }))
-            map[player.id] = { kind: 'chooseTargetAndRole', prompt: "If you like, choose a player and guess their character. If you're right, they die tonight.", roles: allRoles }
+            map[player.id] = { kind: 'chooseTargetAndRole', prompt: "If you like, choose a player and guess their character. If you're right, a random Townsfolk or Outsider dies tonight.", roles: allRoles }
           }
         }
         if (player.role === 'courtier' && !(gs.courtierUsed ?? false)) {

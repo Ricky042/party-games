@@ -1402,15 +1402,20 @@ function resolveAllNightChoicesInner(gs: GameState): Partial<GameState> {
         }
       }
 
-      // Soothsayer: t1 = player, t2 = guessed character. Right and sober: the player dies (normal
-      // protections apply: Tea Lady, Innkeeper, the Fool...). The guess is used up either way, and the
-      // Soothsayer is told only what they guessed, never whether it was right: the dawn deaths say who died.
+      // Soothsayer: t1 = player, t2 = guessed character. Right and sober: a random living Townsfolk or
+      // Outsider (never the Soothsayer) dies, with the normal protections (Tea Lady, Innkeeper, the Fool...).
+      // The guess is used up either way, and the Soothsayer is told only what they guessed, never whether it
+      // was right: the dawn deaths say who died.
       const soothsayer = Object.values(gs.players).find(p => p.role === 'soothsayer' && p.alive)
       if (soothsayer && choices[soothsayer.id]?.t1 && choices[soothsayer.id]?.t2) {
         const targetId    = choices[soothsayer.id].t1!
         const guessedRole = choices[soothsayer.id].t2! as RoleId
         if (!newSoothsayerGuessedIds.includes(targetId)) newSoothsayerGuessedIds = [...newSoothsayerGuessedIds, targetId]
-        if (!isEffDrunk(players[soothsayer.id]) && players[targetId]?.role === guessedRole) attemptKill(targetId)
+        if (!isEffDrunk(players[soothsayer.id]) && players[targetId]?.role === guessedRole) {
+          const good = Object.values(players).filter(p => p.alive && p.id !== soothsayer.id &&
+            (ROLES[p.role]?.type === 'townsfolk' || ROLES[p.role]?.type === 'outsider'))
+          if (good.length > 0) attemptKill(shuffle(good)[0].id)
+        }
         nightInfoMap[soothsayer.id] = {
           kind: 'activeResult',
           headline: `You guessed ${players[targetId]?.name ?? '?'} is the ${ROLES[guessedRole]?.name ?? '?'}`,
