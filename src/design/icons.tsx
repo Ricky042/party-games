@@ -5,6 +5,9 @@
 // (A-Day, A-Play, A-Reveal, A-S14) still draws the original primitives, the original is kept.
 export const ICON_PATHS: Record<string, string> = {
   clocktower: "<path d=\"M7 21V9.5L12 3l5 6.5V21\"/><path d=\"M4 21h16\"/><circle cx=\"12\" cy=\"12.5\" r=\"2.6\"/><path d=\"M12 11.2v1.3l.9.6\"/><path d=\"M10.2 21v-3.2a1.8 1.8 0 0 1 3.6 0V21\"/>",
+  // ADDED (BMR round, final_A/bmr): Bad Moon Rising's emblem, the pair to `clocktower`: the same tower, a bell where
+  // the clock is, and the moon rising beside it.
+  badMoonRising: "<path d=\"M5 21V9.5L10 3l5 6.5V21M2.5 21h19M8.2 21v-3.2a1.8 1.8 0 0 1 3.6 0V21M8.4 14h3.2M8.9 14c0-2 .4-3 1.1-3s1.1 1 1.1 3M19.3 2.3A4 4 0 1 0 22.6 9.1a3.2 3.2 0 0 1-3.3-6.8z\"/>",
   neuromod: "<path d=\"M12 2.8l8 4.6v9.2l-8 4.6-8-4.6V7.4z\"/><path d=\"M6.8 12c1.6-2.4 3.3-3.4 5.2-3.4s3.6 1 5.2 3.4c-1.6 2.4-3.3 3.4-5.2 3.4S8.4 14.4 6.8 12z\"/><circle cx=\"12\" cy=\"12\" r=\"1.5\" fill=\"currentColor\"/>",
   brush: "<path d=\"M20 3.5l-8.2 8.2\"/><path d=\"M11.8 11.7c-1.7-.4-3.4.5-3.8 2.3-.3 1.3-.9 2-2.3 2.5 2.6 1.3 5.6.8 6.6-1.3.6-1.2.3-2.6-.5-3.5z\"/><path d=\"M3 20.5c1.4-1 2.8-1 4.2 0M11 20.5c1.4-1 2.8-1 4.2 0\"/>",
   // CHANGED (A-Icons, A-Play): the three window dots under the dome are gone; hull, dome and legs unchanged.
@@ -48,6 +51,8 @@ export const ICON_PATHS: Record<string, string> = {
   // ── Direction A small emblems: the 20 px detail level from A-Icons ("read at 20 px in the top strip"). Icon picks these automatically at size <= 20 (see SMALL_VARIANT).
   // ADDED (A-Icons 20 px, A-Components top strip): tower, base and clock ring; no hands, no door.
   clocktowerSmall: "<path d=\"M7 21V9.5L12 3l5 6.5V21\"/><path d=\"M4 21h16\"/><circle cx=\"12\" cy=\"12.5\" r=\"2.6\"/>",
+  // ADDED (BMR round): the tower and the moon; no door, no bell.
+  badMoonRisingSmall: "<path d=\"M5 21V9.5L10 3l5 6.5V21M2.5 21h19M19.3 2.3A4 4 0 1 0 22.6 9.1a3.2 3.2 0 0 1-3.3-6.8z\"/>",
   // ADDED (A-Icons 20 px): hexagon only.
   neuromodSmall: "<path d=\"M12 2.8l8 4.6v9.2l-8 4.6-8-4.6V7.4z\"/>",
   // ADDED (A-Icons 20 px): hull and dome, no legs.
@@ -98,7 +103,7 @@ export type IconName = keyof typeof ICON_PATHS
 
 /** Emblems with a lighter 20 px drawing (A-Icons). `Icon` swaps to it at size <= 20 unless detail="full". */
 export const SMALL_VARIANT: Record<string, IconName> = {
-  clocktower: 'clocktowerSmall', neuromod: 'neuromodSmall', saucer: 'saucerSmall', pin: 'pinSmall',
+  clocktower: 'clocktowerSmall', badMoonRising: 'badMoonRisingSmall', neuromod: 'neuromodSmall', saucer: 'saucerSmall', pin: 'pinSmall',
   brush: 'brushSmall', doors: 'doorsSmall', skull: 'skullSmall',
 }
 

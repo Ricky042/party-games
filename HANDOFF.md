@@ -1395,6 +1395,8 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 
 85. **A Trouble Brewing Imp killing themselves now passes the Demon to a Minion (2026-10-03, #51).** The game ended with good winning even though a Minion was alive. `resolveImpKill` promoted a random living Minion's `role` to `imp` but only the Scarlet Woman path reported who the new Demon was, so `impOwnerId` still pointed at the dead Imp and `checkWinConditions` saw "no Demon alive". `resolveImpKill` now also returns `newDemonId`; both callers (`resolveAllNightChoices` and the `'imp'` night action) set `impOwnerId` from it, and the new Imp gets the "You are now the Imp" night info, as the Scarlet Woman already did.
 
+86. **Bad Moon Rising emblem (2026-10-04).** BMR icons step 2: `badMoonRising` / `badMoonRisingSmall` in `design/icons.tsx` (the pair to `clocktower`), shown on the Bad Moon Rising deck in the script sheet, and as a script line (emblem + name) under the title of All roles and Rules (not for Prey). Long names break at soft hyphens in the All roles grid (`SOFT_NAMES` in `shared.tsx`, Soothsayer added). Not built: the round 10 version of the sheets patch (round 10 isn't in yet; apply `final_A/bmr/code/patches/round10-TownSheets.patch` after it) and the optional BMR card back.
+
 ---
 
 ## Next Recommended Tasks

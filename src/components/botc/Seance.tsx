@@ -821,7 +821,7 @@ export function DeckSheet({ value, onChange, onClose }: { value: BotcScript; onC
                 transform: on ? 'translateY(-8px)' : undefined, transition: 'transform 200ms var(--pg-ease-out, ease)',
                 display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10,
               }}>
-                <Icon name={o.value === 'badMoonRising' ? 'moon' : 'clocktower'} size={28} color={CLOCKTOWER.brass} strokeWidth={1.5} />
+                <Icon name={o.value === 'badMoonRising' ? 'badMoonRising' : 'clocktower'} size={28} color={CLOCKTOWER.brass} strokeWidth={1.5} />
                 <span style={{ ...DISPLAY.cinzel, fontWeight: 700, fontSize: 18, lineHeight: '22px', color: CLOCKTOWER.brass, textAlign: 'center' }}>{a}<br />{b}</span>
               </span>
               <span style={{ ...T.small, color: C.smoke, textAlign: 'center' }}>{o.note}</span>

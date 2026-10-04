@@ -159,10 +159,26 @@ const PREY_GROUPS = [
 
 // ── All roles ────────────────────────────────────────────────────────────────
 
+/** Which script this is, under a sheet's title: its emblem (brass on Clocktower's lamp) and its name. Prey has none. */
+function ScriptLine({ script }: { script: BotcScript }) {
+  const { lamp } = useGameTheme()
+  if (script === 'prey') return null
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 2 }}>
+      <Icon name={script === 'badMoonRising' ? 'badMoonRising' : 'clocktower'} size={22} color={lamp.display === 'cinzel' ? CLOCKTOWER.brass : C.smoke} strokeWidth={1.6} />
+      <span style={{ ...T.label, color: C.smoke }}>{script === 'badMoonRising' ? 'Bad Moon Rising' : 'Trouble Brewing'}</span>
+    </div>
+  )
+}
+
 const EVIL_GROUPS = new Set(['Minions', 'Demon', 'Demons'])
 // Long names break at a soft hyphen in the 5-column grid (S15)
 const SOFT_NAMES: Record<string, string> = {
   washerwoman: 'Washer­woman', investigator: 'Investi­gator', undertaker: 'Under­taker', ravenkeeper: 'Raven­keeper',
+  // Bad Moon Rising (BMR icons round)
+  grandmother: 'Grand­mother', godfather: 'God­father', chambermaid: 'Cham­ber­maid', innkeeper: 'Inn­keeper', professor: 'Pro­fessor',
+  moonchild: 'Moon­child', devilsAdvocate: 'Devil’s Advo­cate', mastermind: 'Master­mind', shabaloth: 'Shaba­loth',
+  soothsayer: 'Sooth­sayer',
 }
 
 function AllRolesSheet({ onClose, script }: { onClose: () => void; script: BotcScript }) {
@@ -193,6 +209,7 @@ function AllRolesSheet({ onClose, script }: { onClose: () => void; script: BotcS
 
   return (
     <Sheet title="All roles" onClose={onClose}>
+      <ScriptLine script={script} />
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 4 }}>
         <p style={{ ...T.small, color: C.smoke, flex: 1, margin: 0 }}>
           Tap a role for its ability; hold to cross it off. Only you see this.
@@ -265,6 +282,7 @@ function AllRolesSheet({ onClose, script }: { onClose: () => void; script: BotcS
 function RulesSheet({ onClose, script }: { onClose: () => void; script: BotcScript }) {
   return (
     <Sheet title="Rules" onClose={onClose}>
+      <ScriptLine script={script} />
       <div style={{ ...T.body, color: C.chalk, display: 'flex', flexDirection: 'column', gap: 12, paddingTop: 8 }}>
         <p style={{ margin: 0 }}>
           The town is good. Hidden among you are evil players: a Demon who kills at night, and Minions who help it.
