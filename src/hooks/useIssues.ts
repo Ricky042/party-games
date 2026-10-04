@@ -2,8 +2,6 @@ import { useEffect, useState } from 'react'
 import { ref, onValue, push, update } from 'firebase/database'
 import { db } from '../firebase'
 
-const GITHUB_REPO = 'Ricky042/botc-controller'
-
 export interface Issue {
   id: string
   text: string
@@ -49,19 +47,21 @@ export function useIssues() {
 }
 
 // A fix PR closes its linked GitHub issue on merge ("Closes #N"), but that never
-// touches the Firebase-backed in-app list. Since issue state is public, poll GitHub
-// directly and resolve the in-app issue once its linked GitHub issue is closed.
+// touches the Firebase-backed in-app list. Resolve the in-app issue once its linked
+// GitHub issue is closed. The repo is private, so the browser can't read issue state
+// from GitHub itself: /api/github-issue-states asks with the server's token.
 function syncClosedGithubIssues(list: Issue[]) {
-  list
-    .filter(i => i.githubIssueNumber)
-    .forEach(i => {
-      fetch(`https://api.github.com/repos/${GITHUB_REPO}/issues/${i.githubIssueNumber}`)
-        .then(res => (res.ok ? res.json() : null))
-        .then(data => {
-          if (data?.state === 'closed') {
-            update(ref(db, `issues/${i.id}`), { resolved: true })
-          }
-        })
-        .catch(() => {})
+  const linked = list.filter(i => i.githubIssueNumber)
+  if (linked.length === 0) return
+  const numbers = linked.map(i => i.githubIssueNumber).join(',')
+  fetch(`/api/github-issue-states?numbers=${numbers}`)
+    .then(res => (res.ok ? res.json() : null))
+    .then((data: { states?: Record<string, 'open' | 'closed'> } | null) => {
+      for (const i of linked) {
+        if (data?.states?.[String(i.githubIssueNumber)] === 'closed') {
+          update(ref(db, `issues/${i.id}`), { resolved: true })
+        }
+      }
     })
+    .catch(() => {})
 }

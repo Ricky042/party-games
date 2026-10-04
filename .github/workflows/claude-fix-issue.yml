@@ -40,12 +40,13 @@ jobs:
             don't refactor unrelated code.
 
             - Create a branch named claude/issue-${{ github.event.issue.number }}.
-            - Add a short new entry to HANDOFF.md documenting this fix — this repo keeps a
-              running, numbered "Important Design Decisions" log of every change and why it was
-              made (near the end of the file, before "Next Recommended Tasks"). Read a couple of
-              existing entries first to match their style: lead with what changed, then explain
-              the root cause and the fix. Use the next sequential number. Skip this only if your
-              change is trivial enough that it wouldn't belong in that log (e.g. a one-line typo).
+            - Do NOT edit HANDOFF.md (several of these PRs are often open at once, and they all
+              conflicted there). Instead, document the fix in a new file of its own,
+              docs/changes/issue-${{ github.event.issue.number }}.md: a title line, the date, then
+              what changed, the root cause and the fix, in the style of the numbered "Important
+              Design Decisions" entries near the end of HANDOFF.md (read a couple first). These
+              notes are folded into HANDOFF.md later. Skip the note only if your change is trivial
+              (e.g. a one-line typo).
             - Run `npm run build` (tsc + vite build) and make sure it's clean before committing.
             - Commit WITHOUT any Claude/Anthropic co-author line — this repo's CLAUDE.md
               explicitly forbids adding one.

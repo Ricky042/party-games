@@ -1398,6 +1398,8 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 
 86. **Bad Moon Rising emblem (2026-10-04).** BMR icons step 2: `badMoonRising` / `badMoonRisingSmall` in `design/icons.tsx` (the pair to `clocktower`), shown on the Bad Moon Rising deck in the script sheet, and as a script line (emblem + name) under the title of All roles and Rules (not for Prey). Long names break at soft hyphens in the All roles grid (`SOFT_NAMES` in `shared.tsx`, Soothsayer added). Not built: the round 10 version of the sheets patch (round 10 isn't in yet; apply `final_A/bmr/code/patches/round10-TownSheets.patch` after it) and the optional BMR card back.
 
+87. **Auto-fix PRs no longer edit HANDOFF.md, and the in-app issue list clears on merge (2026-10-04).** Every auto-fix PR appended a numbered entry at the same place in this file, so PRs open at the same time conflicted (and often picked the same number). The workflow now writes `docs/changes/issue-<N>.md` instead; fold those into this list (next number) when working locally and delete the note files. Separately, merged fixes never left the in-app issue list: `useIssues` asked api.github.com for each issue's state from the browser, but the repo is private, so GitHub answered 404 and nothing was ever marked resolved. It now asks `/api/github-issue-states` (Vercel), which uses the server's `GITHUB_ISSUES_TOKEN` and returns only open/closed.
+
 ---
 
 ## Next Recommended Tasks
