@@ -281,9 +281,11 @@ export function NightChoice({
   }
 
   const prompt = 'prompt' in info ? info.prompt : ''
-  const hint = need > 1 && !locked
-    ? (picks.length === 0 ? `Tap ${need} players.` : picks.length < need ? `Tap ${need - picks.length} more.` : null)
-    : null
+  const hint = roleId === 'imp' && picks.includes(myPlayerId) && !locked
+    ? 'Choosing yourself kills you. A Minion becomes the Imp.'
+    : need > 1 && !locked
+      ? (picks.length === 0 ? `Tap ${need} players.` : picks.length < need ? `Tap ${need - picks.length} more.` : null)
+      : null
 
   // What the choice card holds
   const slots: ChoiceSlot[] = info.kind === 'chooseRole'
