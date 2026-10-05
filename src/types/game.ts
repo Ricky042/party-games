@@ -91,7 +91,43 @@ export interface Nomination {
 export interface NightLogEntry {
   night: number
   summary: string
+  /** The same line as data, so the history can be drawn in symbols (final_A/log/HANDOFF_LOG.md §3). Older games
+   *  don't have it: the sheet falls back to `summary`. Never `undefined` in Firebase: leave the key out instead. */
+  e?: NightEntry
 }
+
+/** What a player did at night, as the log draws it. One symbol each (design/logSymbols.ts). */
+export type NightAct =
+  | 'poison' | 'protect' | 'attack' | 'killSelf' | 'master' | 'drink' | 'exorcise' | 'watch' | 'guess' | 'drunk'
+  | 'resurrect' | 'curse' | 'wait' | 'choose'
+  // Prey
+  | 'install' | 'mint' | 'audit' | 'link' | 'lock' | 'disguise'
+
+/** What a "count" is a count of. */
+export type NightCount = 'evilPairs' | 'evilNeighbours' | 'woke' | 'targeted' | 'evilBetween' | 'seatsAway' | 'other'
+
+/**
+ * One structured line of a player's night history. Player ids and RoleIds, never names, so the sheet can draw
+ * tokens and medallions and the end-of-game reveal can compare it with the truth. `by` is another player when
+ * the actor isn't you (the Moonchild's curse, which everyone is told).
+ */
+export type NightEntry =
+  // what you did
+  | { k: 'act'; act: NightAct; targets: string[]; role?: RoleId; by?: string; ok?: boolean }
+  // what you learned
+  | { k: 'oneOf'; ids: string[]; role?: RoleId; type?: 'townsfolk' | 'outsider' | 'minion' }
+  | { k: 'count'; n: number; of: NightCount; ids?: string[]; label?: string }
+  | { k: 'yesNo'; ids: string[]; yes: boolean; q: 'demon' | 'sameAlignment' }
+  | { k: 'roleOf'; id: string; role: RoleId; via: 'undertaker' | 'ravenkeeper' | 'other' }
+  | { k: 'team'; youAreDemon: boolean; demonId?: string; minionIds: string[]; minionRoles?: RoleId[]; bluffs: RoleId[] }
+  | { k: 'grimoire'; rows: { id: string; role: RoleId; alive: boolean; poisoned?: boolean; protected?: boolean }[] }
+  | { k: 'roles'; title: string; roles: RoleId[] }
+  | { k: 'became'; role?: RoleId; evil?: boolean }
+  // what happened to you
+  | { k: 'died' }
+  | { k: 'saved'; by: RoleId }
+  | { k: 'blocked'; by: RoleId }
+  | { k: 'result'; ok: boolean }
 
 /**
  * One public moment in the game, kept for the Game log (nominations are cleared each day, so this is
