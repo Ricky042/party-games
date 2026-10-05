@@ -73,6 +73,7 @@ export function initializeGame(
 
   return {
     roomCode,
+    gameId: `${roomCode}-${Date.now().toString(36)}`,
     phase: 'roleReveal',
     script,
     dayNumber: 0,
@@ -1844,6 +1845,11 @@ function resolveAllNightChoicesInner(gs: GameState): Partial<GameState> {
 
   // Build night log entries
   const nightNumber = gs.dayNumber + 1
+
+  // The night's truth, kept for the end-of-game story (never shown during play): who was poisoned or drunk
+  const truthPoisoned = Object.values(players).filter(p => p.alive && (p.poisoned || newPhantomPoisonedId === p.id)).map(p => p.id)
+  const truthDrunk = Object.values(players).filter(p => p.alive && !truthPoisoned.includes(p.id) && isEffDrunk(p)).map(p => p.id)
+  const nightTruth = { ...(gs.nightTruth ?? {}), [`n${nightNumber}`]: { poisoned: truthPoisoned, drunk: truthDrunk } }
   const nightLog: Record<string, NightLogEntry[]> = {}
   for (const [id, entries] of Object.entries(gs.nightLog ?? {})) {
     nightLog[id] = Array.isArray(entries) ? [...entries] : Object.values(entries ?? {})
@@ -1884,6 +1890,7 @@ function resolveAllNightChoicesInner(gs: GameState): Partial<GameState> {
     dawnTimerEndsAt: Date.now() + 20_000,
     nightChoices: {},
     nightLog,
+    nightTruth,
     pukkaVictimId: newPukkaVictimId,
     poSkippedLastNight: newPoSkippedLastNight,
     lunaticPoSkippedLastNight: newLunaticPoSkippedLastNight,
@@ -2616,7 +2623,7 @@ export function resetToLobby(gs: GameState): Partial<GameState> {
     phase: 'lobby', players, dayNumber: 0, nightStep: 0,
     nightActors: [], nightInfoMap: {}, nominations: {}, nightLog: {} as Record<string, NightLogEntry[]>,
     impOwnerId: null, executedTodayId: null, executedTodayRole: null,
-    winner: null, winReason: null, killedLastNightIds: [], eventLog: [],
+    winner: null, winReason: null, killedLastNightIds: [], eventLog: [], nightTruth: {},
     goonDrunkedId: null, sailorDrunkId: null,
     innkeeperProtectedIds: [], innkeeperDrunkId: null, exorcistLastTargetId: null,
     minstrelDrunkActive: false, courtierUsed: false, courtierDrunkRole: null, courtierNightsLeft: 0,

@@ -1,9 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { ROLES } from '../data/roles'
 import { ConfirmRoomExit } from '../components/shared'
-import { Screen, TopStrip, ActionTray, PrimaryButton, DangerButton, WaitingTray, LampPool, Medallion } from '../design/components'
+import { Screen, TopStrip, ActionTray, PrimaryButton, SecondaryButton, DangerButton, WaitingTray, LampPool, Medallion, Sheet } from '../design/components'
+import { GameStory } from '../components/botc/Story'
+import { StatsView } from '../components/botc/Stats'
+import { buildGameRecord } from '../utils/stats'
+import { saveDevice, saveGameRecord } from '../utils/statsStore'
 import { C, T, CLOCKTOWER, YOU_PLATE, chalkA, inkA, typeFor } from '../design/tokens'
 import { Icon } from '../design/icons'
 import { useGameTheme } from '../design/theme'
@@ -18,12 +22,30 @@ const SOFT: Record<string, string> = {
 }
 
 export function WinScreen({ game }: { game: GameHook }) {
-  const { gameState, myPlayerId, amHost, updateGame, leaveGame, closeRoom } = game
+  const { gameState, myPlayerId, amHost, isSoloMode, updateGame, leaveGame, closeRoom } = game
   const { lamp } = useGameTheme()
   const ct = lamp.display === 'cinzel'
   const type = typeFor(lamp)
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  // Each player opens the full story for themselves, once the roles have been turned over
+  const [story, setStory] = useState(false)
+  const [stats, setStats] = useState(false)
+
+  // Stats: the host saves the finished game once, and every phone says which seat it played (so a person can be
+  // followed across games). Never for solo test games, or games dealt before stats existed (no gameId).
+  const gameId = gameState?.gameId
+  const winner = gameState?.winner
+  useEffect(() => {
+    if (!gameState || !gameId || !winner || isSoloMode) return
+    if (amHost) {
+      const record = buildGameRecord(gameState)
+      if (record) saveGameRecord(gameId, record)
+    }
+    if (gameState.players[myPlayerId]) saveDevice(gameId, myPlayerId)
+    // once per finished game: the game doesn't change on this screen
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gameId, winner, amHost, isSoloMode, myPlayerId])
 
   if (!gameState) return null
 
@@ -118,12 +140,26 @@ export function WinScreen({ game }: { game: GameHook }) {
         </div>
 
         <ActionTray safeBottom>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <SecondaryButton compact icon="eye" label="Full story" onClick={() => setStory(true)} style={{ flex: 1, width: 'auto', minWidth: 0 }} />
+            <SecondaryButton compact label="Stats" onClick={() => setStats(true)} style={{ flex: 1, width: 'auto', minWidth: 0 }} />
+          </div>
           {amHost
             ? <PrimaryButton label={busy ? 'Starting…' : 'Play again'} onClick={handlePlayAgain} disabled={busy} />
             : <WaitingTray names={host ? [host.name] : []} label={host ? `Waiting for ${host.name} to start another game` : 'Waiting for the host'} />}
           <DangerButton compact label={amHost ? 'Close room' : 'Leave room'} onClick={() => setConfirming(true)} />
         </ActionTray>
       </Screen>
+      {story && (
+        <Sheet title="The full story" onClose={() => setStory(false)}>
+          <GameStory gameState={gameState} myPlayerId={myPlayerId} />
+        </Sheet>
+      )}
+      {stats && (
+        <Sheet title="Clocktower stats" onClose={() => setStats(false)}>
+          <StatsView />
+        </Sheet>
+      )}
       {confirming && (
         <ConfirmRoomExit kind={amHost ? 'close' : 'leave'} onCancel={() => setConfirming(false)} onConfirm={handleLeave} />
       )}

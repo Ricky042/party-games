@@ -117,7 +117,7 @@ export function LogLine({ badge, children, meta, caption, compact, onTap, open, 
 }
 
 /** Names and initials for a room, and the bits every line needs. */
-function useRoom(gs: GameState, myPlayerId: string) {
+export function useRoom(gs: GameState, myPlayerId: string) {
   return useMemo(() => {
     const order = (gs.seatOrder ?? Object.keys(gs.players)).filter(id => gs.players[id])
     const inits = initialsFor(order.map(id => gs.players[id].name))
@@ -232,9 +232,9 @@ export function GameLogView({ gameState, myPlayerId }: { gameState: GameState; m
   )
 }
 
-type Room = ReturnType<typeof useRoom>
+export type Room = ReturnType<typeof useRoom>
 
-function EventLine({ ev, room, compact }: { ev: GameEvent; room: Room; compact: boolean }) {
+export function EventLine({ ev, room, compact }: { ev: GameEvent; room: Room; compact: boolean }) {
   const [open, setOpen] = useState(false)
   const { name, obj, was, tok, med } = room
   const sym = (id: LogSymbolId) => <LogSymbol id={id} size={20} color={chalkA(0.85)} />
@@ -332,7 +332,8 @@ export function NightHistory({ gameState, myPlayerId, entries }: { gameState: Ga
   )
 }
 
-function NightLine({ line, room, me }: { line: NightLogEntry; room: Room; me: string }) {
+/** One night line. `me` is whose line it is (their token starts an act); the gold "you" follows the viewer in `room`. */
+export function NightLine({ line, room, me }: { line: NightLogEntry; room: Room; me: string }) {
   const { tok, med } = room
   const e: NightEntry | undefined = line.e
   const cap = line.summary

@@ -16,8 +16,9 @@ import { ENTRANCE, TICKET_PART, codeBoxWidth, isCompact } from '../design/tablet
 import { getAppHeight, onAppHeight } from '../design/appHeight'
 import {
   Screen, IconButton, PrimaryButton, SecondaryButton, ActionTray, Field, CodeEntry, Stepper, ErrorState,
-  TabletopScene, MoreGamesScene, PlaceCard, HangingLamp, PrintedCardBack,
+  TabletopScene, MoreGamesScene, PlaceCard, HangingLamp, PrintedCardBack, Sheet,
 } from '../design/components'
+import { StatsView } from '../components/botc/Stats'
 
 type GameHook = ReturnType<typeof useGame>
 type GameType = 'botc' | 'fakeArtist' | 'skull' | 'whatOnEarth' | 'spyfall' | 'twoRooms'
@@ -166,6 +167,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
   const [joinCode, setJoinCode]   = useState('')
   const [soloGame, setSoloGame]   = useState<(typeof SOLO_GAMES)[number]['id']>('botc')
   const [soloCount, setSoloCount] = useState(5)
+  const [showStats, setShowStats] = useState(false)
   const [busy, setBusy]           = useState(false)
   const [nameErr, setNameErr]     = useState<string | null>(null)
   const [codeErr, setCodeErr]     = useState<string | null>(null)
@@ -330,6 +332,17 @@ export function HomeScreen({ game }: { game: GameHook }) {
           <Stepper label="Players" value={soloCount} onChange={setSoloCount} min={solo.min} max={solo.max} />
           {codeErr && <CodeError message={codeErr} />}
           <SecondaryButton icon="flask" label={busy ? 'Starting…' : 'Start solo test'} onClick={handleSolo} disabled={busy} />
+          <div style={{ height: 1, background: chalkA(0.1), flex: 'none' }} />
+          <div>
+            <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Clocktower stats</h2>
+            <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>Win rates by team, character and player, from every finished game.</p>
+          </div>
+          <SecondaryButton label="Show the stats" onClick={() => setShowStats(true)} />
+          {showStats && (
+            <Sheet title="Clocktower stats" onClose={() => setShowStats(false)}>
+              <StatsView />
+            </Sheet>
+          )}
           <div style={{ height: 1, background: chalkA(0.1), flex: 'none' }} />
           <IssuesPanel />
           <div style={{ ...T.tally, fontSize: 12, lineHeight: '16px', fontWeight: 400, color: chalkA(0.4) }}>

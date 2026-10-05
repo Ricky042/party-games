@@ -40,6 +40,8 @@ function normalize(data: unknown): GameState {
                           ev.t === 'nightDeaths' ? { ...ev, deaths: toArray<string>(ev.deaths) }
                           : ev.t === 'nomination' ? { ...ev, votes: toArray<string>(ev.votes) } : ev),
     soothsayerGuessedIds: toArray<string>(gs.soothsayerGuessedIds),
+    nightTruth:         Object.fromEntries(Object.entries(gs.nightTruth ?? {}).map(([k, v]) =>
+                          [k, { poisoned: toArray<string>(v?.poisoned), drunk: toArray<string>(v?.drunk) }])),
     demonBluffs:        Array.isArray(gs.demonBluffs)        ? gs.demonBluffs        : Object.values(gs.demonBluffs        ?? {}),
   }
 }

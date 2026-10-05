@@ -129,6 +129,12 @@ export type NightEntry =
   | { k: 'blocked'; by: RoleId }
   | { k: 'result'; ok: boolean }
 
+/** What only the app knew about a night: the living players whose abilities weren't working, and why. */
+export interface NightTruth {
+  poisoned: string[]
+  drunk: string[]
+}
+
 /**
  * One public moment in the game, kept for the Game log (nominations are cleared each day, so this is
  * the history). `phase`/`n` say when: Night 1, Day 1, Night 2… Only what the whole table saw.
@@ -144,6 +150,8 @@ export type GameEvent =
 
 export interface GameState {
   roomCode: string
+  /** One per game dealt (not per room): the key its result is saved under for the stats. Older games have none. */
+  gameId?: string
   phase: GamePhase
   script: BotcScript
   dayNumber: number
@@ -199,6 +207,8 @@ export interface GameState {
   executedTodayRole: RoleId | null
   killedLastNightIds: string[]
   eventLog?: GameEvent[]           // the public history for the Game log (older rooms may not have it)
+  /** Hidden until the game ends: who was poisoned or drunk each night ("n1", "n2"…), for the end-of-game story. */
+  nightTruth?: Record<string, NightTruth>
   scarletWomanActivatedId: string | null // who became the new Imp (if triggered)
   winner: 'good' | 'evil' | null
   winReason: string | null
