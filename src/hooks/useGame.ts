@@ -5,7 +5,7 @@ import {
   onDisconnect as fbOnDisconnect, DataSnapshot
 } from 'firebase/database'
 import { db } from '../firebase'
-import { BotcScript, GameEvent, GameState, NightInfoPayload, NightLogEntry, Nomination, Player } from '../types/game'
+import { BotcScript, GameEvent, GameState, NightEntry, NightInfoPayload, NightLogEntry, Nomination, Player, RoleId } from '../types/game'
 import { FAGameState } from '../types/fakeArtist'
 import { SkullGameState, SkullPlayer } from '../types/skull'
 import { WOEGameState } from '../types/whatOnEarth'
@@ -79,9 +79,25 @@ function normalizeNightLog(raw: unknown): Record<string, NightLogEntry[]> {
   if (!raw || typeof raw !== 'object') return {}
   const result: Record<string, NightLogEntry[]> = {}
   for (const [id, entries] of Object.entries(raw as Record<string, unknown>)) {
-    result[id] = Array.isArray(entries) ? entries as NightLogEntry[] : Object.values(entries ?? {}) as NightLogEntry[]
+    const list = Array.isArray(entries) ? entries as NightLogEntry[] : Object.values(entries ?? {}) as NightLogEntry[]
+    result[id] = list.map(entry => (entry?.e ? { ...entry, e: normalizeNightEntry(entry.e) } : entry))
   }
   return result
+}
+
+// Firebase drops empty arrays, so a structured night entry can come back without its lists (a Minion's team
+// entry has no bluffs): put them back so the history can always map over them.
+function normalizeNightEntry(e: NightEntry): NightEntry {
+  switch (e.k) {
+    case 'act': return { ...e, targets: toArray<string>(e.targets) }
+    case 'oneOf': return { ...e, ids: toArray<string>(e.ids) }
+    case 'yesNo': return { ...e, ids: toArray<string>(e.ids) }
+    case 'count': return e.ids ? { ...e, ids: toArray<string>(e.ids) } : e
+    case 'team': return { ...e, minionIds: toArray<string>(e.minionIds), bluffs: toArray<RoleId>(e.bluffs), ...(e.minionRoles ? { minionRoles: toArray<RoleId>(e.minionRoles) } : {}) }
+    case 'grimoire': return { ...e, rows: toArray(e.rows) }
+    case 'roles': return { ...e, roles: toArray<RoleId>(e.roles) }
+    default: return e
+  }
 }
 
 function normalizeNominations(raw: unknown): Record<string, Nomination> {

@@ -1,12 +1,18 @@
 import { BotcScript, GameEvent, GameState, NightInfoPayload, NightLogEntry, Player, RoleId } from '../types/game'
 import { ROLES, MINIONS, BMR_TOWNSFOLK, BMR_OUTSIDERS, BMR_MINIONS, BMR_DEMONS } from '../data/roles'
 import { assignRoles } from './roleAssignment'
+import { nightEntryFor, curseEntry } from './nightEntries'
+
 import {
   computeAllNightInfo, computeEmpathInfo, computeFortuneTellerResult, summarizeNightInfo,
   computeWasherwomanInfo, computeLibrarianInfo, computeInvestigatorInfo, computeChefInfo,
   computeSpyInfo, computeUndertakerInfo, computeChamberMaidInfo, isDrunk, ravenkeeperInfo,
 } from './nightInfo'
 import { votesNeeded } from '../data/setup'
+
+// Belt and braces for the structured night entries: Firebase rejects any undefined value (it has frozen a
+// night before), so whatever nightEntryFor builds is passed through JSON, which drops undefined keys.
+const cleanEntry = <T,>(e: T | undefined): T | undefined => (e === undefined ? undefined : JSON.parse(JSON.stringify(e)) as T)
 
 // Shabaloth's regurgitation should be a rare, memorable event — not a coin flip every eligible
 // night. Capped at how many times it can happen per game, with a low per-attempt chance.
@@ -1843,18 +1849,28 @@ function resolveAllNightChoicesInner(gs: GameState): Partial<GameState> {
     nightLog[id] = Array.isArray(entries) ? [...entries] : Object.values(entries ?? {})
   }
 
+  // Each line also carries its structured form `e` (final_A/log): the history is drawn in symbols from it.
+  // `e` is left out, never undefined, when it can't be built (Firebase rejects undefined).
+  const logCtx = { players: gs.players, nightChoices: gs.nightChoices }
   for (const [key, info] of Object.entries(nightInfoMap)) {
     if (!key.startsWith('evil_')) continue
     const pid = key.slice(5)
     const s = summarizeNightInfo(info)
-    if (s) nightLog[pid] = [...(nightLog[pid] ?? []), { night: nightNumber, summary: s }]
+    const e = s ? cleanEntry(nightEntryFor(logCtx, pid, info)) : undefined
+    if (s) nightLog[pid] = [...(nightLog[pid] ?? []), { night: nightNumber, summary: s, ...(e ? { e } : {}) }]
   }
 
   for (const [pid, info] of Object.entries(nightInfoMap)) {
     if (pid.startsWith('evil_')) continue
     if (info === null || info.kind === 'chooseTarget' || info.kind === 'chooseTwoTargets') continue
     const s = summarizeNightInfo(info)
-    if (s) nightLog[pid] = [...(nightLog[pid] ?? []), { night: nightNumber, summary: s }]
+    const e = s ? cleanEntry(nightEntryFor(logCtx, pid, info)) : undefined
+    if (s) nightLog[pid] = [...(nightLog[pid] ?? []), { night: nightNumber, summary: s, ...(e ? { e } : {}) }]
+  }
+
+  // Your own death goes in your history too (everyone sees it at dawn, so nothing private)
+  for (const pid of killedLastNightIds) {
+    if (gs.players[pid]) nightLog[pid] = [...(nightLog[pid] ?? []), { night: nightNumber, summary: 'You died in the night.', e: { k: 'died' } }]
   }
 
   return {
@@ -1924,7 +1940,8 @@ export function resolveRavenKeeper(gs: GameState, rkId: string, targetId: string
     nightLog[id] = Array.isArray(entries) ? [...entries] : Object.values(entries ?? {})
   }
   const s = summarizeNightInfo(rkInfo)
-  if (s) nightLog[rkId] = [...(nightLog[rkId] ?? []), { night: gs.dayNumber + 1, summary: s }]
+  const e = s ? cleanEntry(nightEntryFor(gs, rkId, rkInfo)) : undefined
+  if (s) nightLog[rkId] = [...(nightLog[rkId] ?? []), { night: gs.dayNumber + 1, summary: s, ...(e ? { e } : {}) }]
 
   return {
     nightInfoMap: { ...gs.nightInfoMap, [rkId]: rkInfo },
@@ -2054,6 +2071,7 @@ function resolveMoonchildRevengeInner(gs: GameState, targetId: string): Partial<
   const logEntry: NightLogEntry = {
     night: gs.dayNumber,
     summary: `${moonchild?.name ?? 'Moonchild'} chose ${target?.name ?? '?'} as their final curse.`,
+    e: curseEntry(moonchild?.id, targetId),
   }
   for (const pid of Object.keys(gs.players)) {
     nightLog[pid] = [...(nightLog[pid] ?? []), logEntry]
