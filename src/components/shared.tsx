@@ -11,7 +11,7 @@ import {
   SecondaryButton, DangerButton, HUD, Sheet, SecretCard, AlignmentChip, Medallion,
 } from '../design/components'
 import type { HudItem } from '../design/components'
-import { GameLogView } from './botc/Logbook'
+import { GameLogView, NightHistory } from './botc/Logbook'
 
 // ── HUD + sheets ─────────────────────────────────────────────────────────────
 
@@ -62,14 +62,8 @@ function MyCardSheet({ myPlayer, nightLog, gameState, onClose }: { myPlayer: Pla
             onClick={() => setShowHistory(v => !v)}
           />
           {showHistory && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
-              {nightLog.map((entry, i) => (
-                <div key={i} style={{ padding: '10px 14px', borderRadius: 10, background: chalkA(0.05) }}>
-                  <div style={{ ...T.small, color: C.smoke }}>Night {entry.night}{i === nightLog.length - 1 ? ', latest' : ''}</div>
-                  <div style={{ ...T.body, color: C.chalk }}>{entry.summary}</div>
-                </div>
-              ))}
-            </div>
+            // final_A/log: a page per night, newest first, each line in symbols (or its sentence, for older games)
+            <div style={{ marginTop: 6 }}><NightHistory gameState={gameState} myPlayerId={myPlayer.id} entries={nightLog} /></div>
           )}
         </div>
       )}
