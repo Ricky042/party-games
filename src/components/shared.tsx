@@ -1,8 +1,8 @@
 // Shared in-room chrome built on the unified design system (src/design): the room settings sheet,
 // the leave / close room confirm, and the Clocktower HUD.
 import { useRef, useState } from 'react'
-import type { CSSProperties, ReactNode } from 'react'
-import type { Player, NightLogEntry, GameState, GameEvent, BotcScript } from '../types/game'
+import type { ReactNode } from 'react'
+import type { Player, NightLogEntry, GameState, BotcScript } from '../types/game'
 import { ROLES } from '../data/roles'
 import { C, T, chalkA, CLOCKTOWER, CINZEL_T } from '../design/tokens'
 import { useGameTheme } from '../design/theme'
@@ -11,6 +11,7 @@ import {
   SecondaryButton, DangerButton, HUD, Sheet, SecretCard, AlignmentChip, Medallion,
 } from '../design/components'
 import type { HudItem } from '../design/components'
+import { GameLogView } from './botc/Logbook'
 
 // ── HUD + sheets ─────────────────────────────────────────────────────────────
 
@@ -313,105 +314,11 @@ function RulesSheet({ onClose, script }: { onClose: () => void; script: BotcScri
 
 // ── Settings (leave / close room, game log) ──────────────────────────────────
 
-/** The Game log: everything the table saw, grouped Night 1, Day 1, Night 2…, newest first (from `eventLog`). */
-function GameLog({ gameState, myPlayerId }: { gameState: GameState; myPlayerId: string }) {
-  const players = gameState.players
-  const name = (id: string | null | undefined) => (id && players[id]?.name) || 'Someone'
-  const events = gameState.eventLog ?? []
-  const allDeadIds = gameState.seatOrder.filter(id => players[id] && !players[id].alive)
-  const row = { ...T.body, color: C.chalk, margin: '0 0 8px' }
-
-  // Group by night/day in the order they happened, then show the newest group first
-  const groups: { key: string; label: string; events: GameEvent[] }[] = []
-  for (const ev of events) {
-    const key = `${ev.phase}${ev.n}`
-    const last = groups[groups.length - 1]
-    if (last?.key === key) last.events.push(ev)
-    else groups.push({ key, label: `${ev.phase === 'night' ? 'Night' : 'Day'} ${ev.n}`, events: [ev] })
-  }
-  groups.reverse()
-
-  if (groups.length === 0 && allDeadIds.length === 0) {
-    return <p style={{ ...T.small, color: C.smoke, margin: 0 }}>Nothing has happened yet.</p>
-  }
-  return (
-    <div>
-      {allDeadIds.length > 0 && (
-        <>
-          <SectionLabel>Dead</SectionLabel>
-          <p style={row}>{allDeadIds.map(id => players[id]?.name).join(', ')}</p>
-        </>
-      )}
-      {groups.map(g => (
-        <div key={g.key}>
-          <SectionLabel>{g.label}</SectionLabel>
-          {g.events.map((ev, i) => <LogEvent key={i} ev={ev} name={name} myPlayerId={myPlayerId} row={row} />)}
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function LogEvent({ ev, name, myPlayerId, row }: {
-  ev: GameEvent; name: (id: string | null | undefined) => string; myPlayerId: string; row: CSSProperties
-}) {
-  const [open, setOpen] = useState(false)
-  const { lamp } = useGameTheme()
-  const quiet = { color: C.smoke }
-  switch (ev.t) {
-    case 'nightDeaths':
-      return ev.deaths.length === 0
-        ? <p style={{ ...row, ...quiet }}>No one died.</p>
-        : <p style={row}>{ev.deaths.map(name).join(', ')} died in the night.</p>
-    case 'nomination': {
-      const count = ev.votes.length
-      return (
-        <div style={{ margin: '0 0 8px' }}>
-          <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
-            style={{ all: 'unset', cursor: 'pointer', display: 'flex', alignItems: 'baseline', gap: 8, width: '100%' }}>
-            <span style={{ ...T.body, color: C.chalk, flex: 1 }}>{name(ev.nominatorId)} nominated {name(ev.nomineeId)}.</span>
-            <span style={{ ...T.small, color: ev.passed ? C.chalk : C.smoke, whiteSpace: 'nowrap' }}>
-              {count} {count === 1 ? 'vote' : 'votes'} · {ev.needed} needed {open ? '▴' : '▾'}
-            </span>
-          </button>
-          {open && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
-              {count === 0 && <span style={{ ...T.small, ...quiet }}>No one voted.</span>}
-              {ev.votes.map(id => {
-                const you = id === myPlayerId
-                return (
-                  <span key={id} style={{
-                    ...T.small, padding: '2px 10px', borderRadius: 999,
-                    background: you ? lamp.you : chalkA(0.1), color: you ? lamp.onYou : C.chalk,
-                  }}>{you ? 'You' : name(id)}</span>
-                )
-              })}
-            </div>
-          )}
-        </div>
-      )
-    }
-    case 'execution':
-      return <p style={row}>
-        {ev.survived ? `${name(ev.id)} was executed but didn’t die.`
-          : ev.alreadyDead ? `${name(ev.id)} was executed, but was already dead.`
-          : `${name(ev.id)} was executed.`}
-      </p>
-    case 'noExecution':
-      return <p style={{ ...row, ...quiet }}>No one was executed.</p>
-    case 'slayer':
-      return <p style={row}>{name(ev.shooterId)} used the Slayer’s shot on {name(ev.targetId)}{ev.killed ? `, and ${name(ev.targetId)} died.` : '. Nothing happened.'}</p>
-    case 'virgin':
-      return <p style={row}>{name(ev.nominatorId)} nominated the Virgin, {name(ev.virginId)}, and was executed on the spot.</p>
-    case 'moonchild':
-      return <p style={row}>{name(ev.moonchildId)}, the Moonchild, chose {name(ev.targetId)} for their curse.</p>
-  }
-}
-
 function GameLogSheet({ gameState, myPlayerId, onClose }: { gameState: GameState; myPlayerId: string; onClose: () => void }) {
   return (
     <Sheet title="Game log" onClose={onClose}>
-      <div style={{ paddingTop: 4 }}><GameLog gameState={gameState} myPlayerId={myPlayerId} /></div>
+      {/* final_A/log: the Game log in symbols (filters, sticky Night / Day headings, words under every line) */}
+      <div style={{ paddingTop: 4 }}><GameLogView gameState={gameState} myPlayerId={myPlayerId} /></div>
     </Sheet>
   )
 }
