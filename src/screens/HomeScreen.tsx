@@ -21,7 +21,7 @@ import {
 import { StatsView } from '../components/botc/Stats'
 
 type GameHook = ReturnType<typeof useGame>
-type GameType = 'botc' | 'fakeArtist' | 'skull' | 'whatOnEarth' | 'spyfall' | 'twoRooms'
+type GameType = 'botc' | 'fakeArtist' | 'skull' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies'
 type View = 'home' | 'create' | 'join' | 'devtools' | 'moreGames'
 
 /** Prey is a Clocktower script, not its own game type. */
@@ -40,6 +40,8 @@ const SOLO_GAMES: { id: 'botc' | 'whatOnEarth' | 'spyfall' | 'twoRooms'; min: nu
 
 const MAIN_GAMES = GAMES.filter(g => g.shelf === 'main')
 const MORE_GAMES = GAMES.filter(g => g.shelf === 'more')
+/** Home's table row: the 'more' games not marked moreOnly (Prey is on the More games screen only). */
+const HOME_EXTRAS = MORE_GAMES.filter(g => !g.moreOnly)
 
 // Name-related join errors go under the name field; the rest go under the code.
 function isNameError(raw: string) {
@@ -221,6 +223,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
       else if (gameType === 'whatOnEarth') await game.createWOEGame(clean)
       else if (gameType === 'spyfall') await game.createSpyfallGame(clean)
       else if (gameType === 'twoRooms') await game.createTRBGame(clean)
+      else if (gameType === 'harmonies') await game.createHarmoniesGame(clean)
       else await game.createGame(clean, script)
     } catch (e) {
       setNameErr((e as Error).message)
@@ -464,7 +467,7 @@ function HomeView({ rawErr, onDismissErr, homeCode, homeCodeErr, checkingCode, o
     <Screen fixedHeight style={{ paddingTop: 0, background: TABLETOP.wall, overflowY: 'auto', ...HOME_PIN }}>
       {Probe}
       <TabletopScene
-        games={MAIN_GAMES} extras={MORE_GAMES}
+        games={MAIN_GAMES} extras={HOME_EXTRAS}
         width={w} height={h} safeTop={safeTop} safeBottom={safeBottom} compact={compact}
         codeError={!!homeCodeErr}
         placeCard={{

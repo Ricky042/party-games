@@ -119,7 +119,7 @@ export const GAMES: GameFlavor[] = [
       ...YOU_HIGHLIGHTER,       // you #F6DC2E on table 10.00 · pool 8.45
       display: 'bodoni',
     } },
-  { id: 'prey', name: 'Prey', shortName: 'Prey', players: '5–15', shelf: 'more',
+  { id: 'prey', name: 'Prey', shortName: 'Prey', players: '5–15', shelf: 'more', moreOnly: true,
     blurb: 'Clocktower on a lunar base. Spend neuromods to get stronger.',
     hue: 190, emblem: 'neuromod', cardBack: 'grid', motif: 'neuromodHex', night: true, alignment: true,
     // Prey is a Clocktower script but keeps this plain A lamp: flat table, Highlighter you, Bodoni, no sky.
@@ -136,6 +136,27 @@ export const GAMES: GameFlavor[] = [
       foil: '#A8EEE8',        // card-back second ink (non-text on deep, 5.93)
       wood: '#005D59',        // = deep: token / chip lower edge
       ...YOU_HIGHLIGHTER,       // you #F6DC2E on table 9.67 · pool 8.20
+      display: 'bodoni',
+    } },
+  // Harmonies (final_A/harmonies/HANDOFF_HARMONIES.md §2): a moss lamp, hue 118, between Two Rooms (60) and Spyfall (151).
+  // The board game: the phone is your board. On Home it's the first box in the table row, where Prey was (Prey is
+  // now in More games only).
+  { id: 'harmonies', name: 'Harmonies', shortName: 'Harmonies', players: '1–4', shelf: 'more',
+    blurb: 'Build a landscape, one token at a time, and give its animals a home.',
+    hue: 118, emblem: 'harmonies', cardBack: 'meadow',
+    lamp: {
+      accent: '#B7C86B',       // on table 7.37 · night 10.03 · hud 8.71 · raised 6.12
+      table: '#2C3116',       // Chalk 11.83 · Smoke 5.84 · accent 7.37 · you 9.75 · evil 4.97 · good 6.75 · Chalk .75 7.35
+      raised: '#383E1F',      // Chalk 9.82 · Smoke 4.85 · accent 6.12 · you 8.10 · evil 4.13 · good 5.60 · Chalk .75 6.30
+      pool: '#373D1E',        // Chalk 9.97 · Smoke 4.92 · accent 6.21 · you 8.22 · evil 4.19 · good 5.68 · Chalk .75 6.39
+      night: '#131606',       // Chalk 16.09 · Smoke 7.95 · accent 10.03 · you 13.27 · evil 6.76 · good 9.18 · Chalk .75 9.39
+      nightRaised: '#1E220E', // Chalk 14.28 · Smoke 7.06 · accent 8.90 · you 11.78 · evil 6.00 · good 8.14 · Chalk .75 8.54
+      nightPool: '#1F2308',   // Chalk 14.15 · Smoke 6.99 · accent 8.82 · you 11.67 · evil 5.95 · good 8.07 · Chalk .75 8.51
+      hud: '#20240D',         // Chalk 13.97 · Smoke 6.90 · accent 8.71 · you 11.52 · evil 5.87 · good 7.96 · Chalk .75 8.41
+      deep: '#495400',        // card-back ground. Chalk 7.22 · foil 6.19
+      foil: '#D9E5B1',        // card-back second ink (non-text on deep, 6.19)
+      wood: '#495400',        // = deep: token / chip lower edge
+      ...YOU_HIGHLIGHTER,       // you #F6DC2E on table 9.75 · pool 8.22
       display: 'bodoni',
     } },
   { id: 'skull', name: 'Skull', shortName: 'Skull', players: '2–6', shelf: 'more',

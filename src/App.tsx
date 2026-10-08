@@ -11,6 +11,7 @@ import { FakeArtistDrawScreen }     from './screens/FakeArtistDrawScreen'
 import { FakeArtistRevealScreen }   from './screens/FakeArtistRevealScreen'
 import { SkullLobbyScreen }         from './screens/SkullLobbyScreen'
 import { SkullGameScreen }          from './screens/SkullGameScreen'
+import { HarmoniesLobbyScreen }     from './screens/HarmoniesLobbyScreen'
 import { WhatOnEarthLobbyScreen }   from './screens/WhatOnEarthLobbyScreen'
 import { WhatOnEarthPlayScreen }    from './screens/WhatOnEarthPlayScreen'
 import { SpyfallLobbyScreen }       from './screens/SpyfallLobbyScreen'
@@ -31,7 +32,8 @@ type GameHook = ReturnType<typeof useGame>
 
 /** Which game's lamp lights the current room (House when there's no room). */
 function themeFor(game: GameHook, executing: boolean): { flavor: GameFlavor | null; lightsDown: boolean; skyPhase?: ThemeSkyPhase } {
-  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState } = game
+  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState } = game
+  if (harmoniesGameState) return { flavor: getGame('harmonies')!, lightsDown: false }
   if (skullGameState)   return { flavor: getGame('skull')!, lightsDown: false }
   if (woeGameState)     return { flavor: getGame('whatOnEarth')!, lightsDown: false }
   if (spyfallGameState) return { flavor: getGame('spyfall')!, lightsDown: false }
@@ -107,11 +109,11 @@ export default function App() {
 }
 
 function AppRoutes({ game, executing }: { game: GameHook; executing: string | null }) {
-  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, loading, error, roomClosed, setRoomClosed, isSoloMode } = game
+  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, loading, error, roomClosed, setRoomClosed, isSoloMode } = game
 
   const soloOffset = isSoloMode && (gameState || woeGameState || spyfallGameState || trbGameState) ? { paddingTop: 'calc(44px + env(safe-area-inset-top))' } : {}
 
-  const inRoom = !!(gameState || faGameState || skullGameState || woeGameState || spyfallGameState || trbGameState)
+  const inRoom = !!(gameState || faGameState || skullGameState || woeGameState || spyfallGameState || trbGameState || harmoniesGameState)
   useBackGuard(inRoom)
 
   // While a join or create is in flight there's no room code yet, so Home stays mounted and
@@ -131,6 +133,12 @@ function AppRoutes({ game, executing }: { game: GameHook; executing: string | nu
         <ErrorState title="Something went wrong" next={error} actionLabel="Back to the game" onAction={() => game.setError(null)} />
       </Screen>
     )
+  }
+
+  // ── Harmonies routing ────────────────────────────────────────────────────────
+  if (harmoniesGameState) {
+    if (harmoniesGameState.phase === 'lobby') return <HarmoniesLobbyScreen game={game} />
+    return null
   }
 
   // ── Skull game routing ───────────────────────────────────────────────────────
