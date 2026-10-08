@@ -318,6 +318,7 @@ export function useGame() {
           setWOEGameState(null)
           setSpyfallGameState(null)
           setTRBGameState(null)
+          setLoading(false)
           return
         }
         setHarmoniesGameState(null)
