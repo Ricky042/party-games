@@ -7,7 +7,7 @@
 //             most four unfinished); optionally place animal cubes wherever a held card's habitat is on your board.
 //   the end = the bag can't refill a dish, or a player has two or fewer empty spaces; play goes on until everyone
 //             has had the same number of turns.
-import type { AnimalCard, BoardSide, HarmoniesPlayer, HarmoniesState, Space, TokenColour, TurnInProgress } from '../types/harmonies'
+import type { AnimalCard, BoardSide, BotLevel, HarmoniesPlayer, HarmoniesState, Space, TokenColour, TurnInProgress } from '../types/harmonies'
 import { ANIMAL_CARDS, CARD_BY_ID } from '../data/harmoniesCards'
 import { SPACE_COUNT, patternSpaces } from '../components/harmonies/hexGrid'
 
@@ -43,6 +43,17 @@ export function buildHarmoniesPlayer(id: string, name: string, isHost: boolean, 
   return { id, name, isHost, connected: true, seatIndex, board: [], cards: [], finished: [] }
 }
 
+/** A bot's seat. The host's phone plays its turns (utils/harmoniesBot.ts). */
+export function buildHarmoniesBot(id: string, name: string, level: BotLevel, seatIndex: number): HarmoniesPlayer {
+  return { ...buildHarmoniesPlayer(id, name, false, seatIndex), bot: level }
+}
+
+/** A seat carried into a new deal or back to the lobby: who they are, with nothing on the table. */
+const reseat = (p: HarmoniesPlayer, seatIndex: number, board: Space[]): HarmoniesPlayer => ({
+  id: p.id, name: p.name, isHost: p.isHost, connected: p.connected, seatIndex, board, cards: [], finished: [],
+  ...(p.bot ? { bot: p.bot } : {}),
+})
+
 export function buildInitialHarmoniesState(roomCode: string, hostId: string, hostName: string): HarmoniesState {
   return {
     gameType: 'harmonies', roomCode, phase: 'lobby', hostId, createdAt: Date.now(),
@@ -64,8 +75,7 @@ export function startHarmonies(st: HarmoniesState, rng: Rng = Math.random): Harm
   const row = deck.splice(0, ROW_SIZE)
   const players: Record<string, HarmoniesPlayer> = {}
   seats.forEach((id, seatIndex) => {
-    const p = st.players[id]
-    players[id] = { id, name: p.name, isHost: p.isHost, connected: p.connected, seatIndex, board: emptyBoard(st.side), cards: [], finished: [] }
+    players[id] = reseat(st.players[id], seatIndex, emptyBoard(st.side))
   })
   return {
     gameType: 'harmonies', roomCode: st.roomCode, hostId: st.hostId, createdAt: st.createdAt,
@@ -79,8 +89,7 @@ export function startHarmonies(st: HarmoniesState, rng: Rng = Math.random): Harm
 export function harmoniesToLobby(st: HarmoniesState): HarmoniesState {
   const players: Record<string, HarmoniesPlayer> = {}
   st.seatOrder.filter(id => st.players[id]).forEach((id, seatIndex) => {
-    const p = st.players[id]
-    players[id] = { id, name: p.name, isHost: p.isHost, connected: p.connected, seatIndex, board: [], cards: [], finished: [] }
+    players[id] = reseat(st.players[id], seatIndex, [])
   })
   return {
     gameType: 'harmonies', roomCode: st.roomCode, hostId: st.hostId, createdAt: st.createdAt,
@@ -327,7 +336,7 @@ export function turnsLeft(st: HarmoniesState): string[] {
 
 // ── Firebase ──────────────────────────────────────────────────────────────────────────────────────
 
-const PLAYER_FIELDS: (keyof HarmoniesPlayer)[] = ['name', 'isHost', 'seatIndex', 'board', 'cards', 'finished']
+const PLAYER_FIELDS: (keyof HarmoniesPlayer)[] = ['name', 'isHost', 'seatIndex', 'board', 'cards', 'finished', 'bot']
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 /**
@@ -346,7 +355,7 @@ export function harmoniesPatch(prev: HarmoniesState, next: HarmoniesState): Reco
     const a = prev.players[id], b = next.players[id]
     if (!b) { patch[`players/${id}`] = null; continue }
     if (!a) { patch[`players/${id}`] = clone(b); continue }
-    for (const f of PLAYER_FIELDS) if (!same(a[f], b[f])) patch[`players/${id}/${f}`] = clone(b[f])
+    for (const f of PLAYER_FIELDS) if (!same(a[f], b[f])) patch[`players/${id}/${f}`] = b[f] === undefined ? null : clone(b[f])
   }
   return patch
 }
@@ -371,6 +380,7 @@ export function normalizeHarmonies(raw: unknown): HarmoniesState {
     players[id] = {
       id, name: p.name, isHost: !!p.isHost, connected: p.connected !== false, seatIndex: p.seatIndex ?? 0,
       board, cards: arr(p.cards), finished: arr(p.finished),
+      ...(p.bot === 'easy' || p.bot === 'medium' || p.bot === 'hard' ? { bot: p.bot } : {}),
     }
   }
   const hand = g.hand

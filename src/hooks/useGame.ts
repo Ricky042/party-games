@@ -843,7 +843,8 @@ export function useGame() {
     try {
       if (isLobby && activeState) {
         const currentPlayers = Object.keys(activeState.players ?? {})
-        const remaining = currentPlayers.filter(id => id !== myPlayerId)
+        // bots don't keep a room open or take over as host
+        const remaining = currentPlayers.filter(id => id !== myPlayerId && !(activeState.players[id] as { bot?: string }).bot)
         if (remaining.length === 0) {
           await remove(gamesRef(roomCode))
         } else {

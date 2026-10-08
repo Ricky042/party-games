@@ -25,6 +25,9 @@ export function harmoniesSeats(st: HarmoniesState, myId: string, opts: { scores?
     return {
       id, name: p.name, initials: initials[i] ?? p.name.charAt(0),
       ...(you ? { you: true } : { mark: mark++ }),
+      ...(p.bot ? { bot: p.bot } : {}),
+      // a bot "thinks" before it takes its dish
+      ...(p.bot && live && st.turn === id && st.hand?.spot == null ? { thinking: true } : {}),
       // your own score is always yours to see; the others' follow the room's setting
       ...(opts.scores || you ? { score: scorePlayer(st, id).total } : {}),
       ...(live && st.turn === id ? { playing: true } : {}),

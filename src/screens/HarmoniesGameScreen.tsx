@@ -6,6 +6,7 @@ import {
   takeDish, placeToken, discardToken, takeCard, placeCube, undo, endTurn, canUndo, canEndTurn, legalSpaces, habitatMatches,
   heldCount, harmoniesPatch, turnsLeft, skipTurn, MAX_HELD_CARDS,
 } from '../utils/harmoniesLogic'
+import { botStep, botFinishTurn } from '../utils/harmoniesBot'
 import { scorePlayer } from '../utils/harmoniesScore'
 import type { ScoreCategory } from '../utils/harmoniesScore'
 import { harmoniesSeats, watchLine, listWords, breakdownRows, scoredView } from '../utils/harmoniesView'
@@ -39,7 +40,7 @@ const pageWidth = () => Math.min(480, typeof window !== 'undefined' ? window.inn
  * this screen works out what to mark and sends each move.
  */
 export function HarmoniesGameScreen({ game }: { game: GameHook }) {
-  const { harmoniesGameState: st, harmoniesAmHost: amHost, myPlayerId, updateRoomPaths, leaveGame, closeRoom } = game
+  const { harmoniesGameState: st, harmoniesAmHost: amHost, myPlayerId, isSoloMode, updateRoomPaths, leaveGame, closeRoom } = game
   const { lamp } = useGameTheme()
   const [slot, setSlot] = useState<number | null>(null)          // the hand token chosen
   const [placing, setPlacing] = useState<string | null>(null)    // the card whose animal is being placed
@@ -62,6 +63,29 @@ export function HarmoniesGameScreen({ game }: { game: GameHook }) {
     const t = window.setTimeout(() => setBanner(false), 2500)
     return () => window.clearTimeout(t)
   }, [turnKey, myTurn])
+  // A bot's turn is played here, on the host's phone, one action at a time so everyone can watch it land: a
+  // pause to "think", then the dish, each token, any animal or card, and the end of the turn. Each action is
+  // saved like a player's, so if this phone reloads mid-turn the bot carries on from where it was. (In solo test
+  // mode this one tab is every player, so it runs the bots whoever is showing.)
+  const botTurn = live ? st!.players[st!.turn]?.bot : undefined
+  const runsBots = amHost || isSoloMode
+  const botKey = botTurn ? `${st!.turn}-${st!.round}-${st!.hand?.spot ?? 'x'}-${st!.hand?.log.length ?? 0}-${st!.hand?.placed.length ?? 0}` : ''
+  useEffect(() => {
+    if (!botTurn || !runsBots) return
+    const thinking = botTurn === 'easy' ? 600 : botTurn === 'medium' ? 900 : 1200
+    const t = window.setTimeout(() => {
+      const now = latest.current
+      if (!now || !now.players[now.turn]?.bot) return
+      const next = botStep(now)
+      if (!next) return
+      latest.current = next
+      updateRoomPaths(harmoniesPatch(now, next)).catch(() => {})
+    }, st!.hand?.spot == null && !st!.hand?.log.length ? thinking : 720)
+    return () => window.clearTimeout(t)
+    // one action per change of the bot's turn
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [botKey, runsBots])
+
   // leaving your turn clears what you had picked
   useEffect(() => { if (!myTurn) { setSlot(null); setPlacing(null) } }, [myTurn])
 
@@ -156,6 +180,7 @@ export function HarmoniesGameScreen({ game }: { game: GameHook }) {
   if (!myTurn) {
     const watch = turnSeat && turnPlayer
       ? <WatchTray seat={turnSeat} line={watchLine(st)} onOpen={() => setSheet({ kind: 'board', playerId: st.turn })}
+          onSkip={turnPlayer.bot && runsBots ? () => { act(s => (s.players[s.turn]?.bot ? botFinishTurn(s) : null)) } : undefined}
           board={<MiniBoard side={st.side} board={turnPlayer.board} s={st.side === 'A' ? 5 : 4.5} />} />
       : null
     // no bots yet: if the player whose turn it is has dropped, the host can pass over them

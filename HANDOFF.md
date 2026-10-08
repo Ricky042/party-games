@@ -1038,7 +1038,7 @@ than the others in the catalog; there's no interactive resolution logic to speak
 
 ## Harmonies Flow
 
-A landscape-building tile game for 1 to 4 players (no bots yet), the app's first board-game-style game: each phone is its player's board, and the dishes and animal cards are shared. Built from `design_handoff_party_games/final_A/harmonies/HANDOFF_HARMONIES.md` (decision #92).
+A landscape-building tile game for 1 to 4 seats, any of which can be a bot (except the host's). It's the app's first board-game-style game: each phone is its player's board, and the dishes and animal cards are shared. Built from `design_handoff_party_games/final_A/harmonies/HANDOFF_HARMONIES.md` (decision #92).
 
 - **State:** `HarmoniesState` (`src/types/harmonies.ts`), `gameType: 'harmonies'`, in `useGame` as `harmoniesGameState` / `harmoniesMyPlayer` / `harmoniesAmHost`. Phases: `lobby` → `playing` → `lastRound` → `ended`.
 - **Rules engine:** `src/utils/harmoniesLogic.ts`, pure. Each move (`takeDish`, `placeToken`, `discardToken`, `takeCard`, `placeCube`, `undo`, `endTurn`, `skipTurn`) takes the state and returns the next one, or null if it isn't allowed. The turn in progress lives in `state.hand` (with a `log`, so Undo steps back exactly), so a phone that reloads mid-turn shows the same hand.
@@ -1051,7 +1051,8 @@ A landscape-building tile game for 1 to 4 players (no bots yet), the app's first
   - `HarmoniesGameScreen`: Layout 1 (players, dishes, card row, your board, your cards, tray), with the dishes folding away while you place. Also the card sheet, other players' boards, "What scores here", Scoring and How to play.
   - `HarmoniesEndScreen`: the tally counting up, what scored for each player, and a best score per board side when playing alone (localStorage `pg_harmonies_best_<side>`).
   - The presentational parts are design's, in `src/components/harmonies/`; `src/utils/harmoniesView.ts` turns the state into what they draw.
-- **Not built:** bots (the lobby has no "Add a bot"; the bot types and art are in place), Nature's Spirits (`spirits` is always false) and first-game hints. With no bots, the host gets "Skip {name}'s turn" when the player whose turn it is has dropped.
+- **Bots:** `src/utils/harmoniesBot.ts` (decision #94). A bot is a seat with `bot: 'easy' | 'medium' | 'hard'`; the host adds one by tapping an empty lobby slot, and taps a bot to change its level or remove it. `botStep(state)` returns the state after the bot's next single action (place a ready animal, take a dish, place one token, take a card, end the turn), always through the engine's own moves. `HarmoniesGameScreen` runs it on the host's phone with a timer (a "thinking" pause, then about 0.7 s an action), so everyone watches the move land and a reload mid-turn just carries on; "Skip ahead" (host) is `botFinishTurn`. If the host is away, bots wait.
+- **Not built:** Nature's Spirits (`spirits` is always false) and first-game hints. The host gets "Skip {name}'s turn" when a human whose turn it is has dropped.
 - **Leaving** mid-game marks you away (the room stays); in the lobby it removes your seat.
 
 ---
@@ -1428,6 +1429,8 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 92. **Harmonies added (2026-10-09).** See "Harmonies Flow". Decisions on design's open questions: a token with no legal space goes back in the box; one animal card a turn; Undo steps back through everything this turn in order (tokens, cubes, the card, then the dish itself), which is safe because the dish and the card row only refill at End turn; a building is a red token on exactly one mountain, trunk or building. Harmonies takes Prey's place on Home's table row (Prey is `moreOnly`, still on More games). Additions beyond the handoff: `bag`, `deck`, `hand.log` and `hand.tookFrom` on the state; `useGame.updateRoomPaths` (a raw multi-path update); presence now also covers Harmonies players; 16 more cards; `skipTurn` for the host.
 
 93. **Harmonies in solo test mode, and the solo strip no longer covers a game's top strip (2026-10-09).** Home → Development tools → Solo test mode now lists Harmonies (1 to 4 seats): `createHarmoniesSoloGame` in `useGame`, and `SoloSwitcher` and the `App.tsx` route know about it (the screens are keyed by `myPlayerId`, so each fake player gets fresh local state). Fix for every game: since #77 pinned `Screen fixedHeight` to the top of the phone, the solo wrapper's `paddingTop` no longer moved it, so the 44 px solo strip sat on top of the game's top strip. The wrapper now also sets `--pg-solo-top`, and `Screen` starts below it and is that much shorter.
+
+94. **Harmonies bots (2026-10-09).** Any seat but the host's can be a bot, at three levels. The bot values a board as the points it would score now plus credit for what's half built (a trunk waiting for foliage, a lone field, a base waiting for its roof, a habitat part way there: `boardValue`, `habitatProgress`), and takes whichever action leaves the best board. Easy picks a dish at random and places with a lot of noise; medium picks the dish whose tokens it can place best; hard compares the dishes by trying their tokens in every order and weighs its cards more. Measured over test games, medium and hard score about 80 to 90 against about 35 to 40 for easy; an action takes a few milliseconds. Bots don't keep a lobby open or become host when the host leaves. Also fixed: opening a Harmonies room hung on "Connecting…" (the room subscription's Harmonies branch returned before `setLoading(false)`).
 
 ---
 
