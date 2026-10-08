@@ -81,6 +81,7 @@ export const LAMP_FOILS: Record<string, string> = {
   '#F6AB6B': '#FFD4B0', // twoRooms
   '#47D6CF': '#A8EEE8', // prey
   '#FF9DA5': '#FFCCCF', // skull
+  '#B7C86B': '#D9E5B1', // harmonies
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -197,6 +198,12 @@ export const PATTERNS: Record<PrintedBackId, PatternDef> = {
   },
   // Skull: coaster grooves, 8 px
   rings: { kind: 'rings', period: 8, sw: 1.4 },
+  // Harmonies: a meadow of small leaves, 14 px staggered, every other leaf turned
+  meadow: {
+    kind: 'tile', w: 14, h: 14, layers: [
+      { d: 'M1.6 6.2c0-2.8 1.8-4.6 4.6-4.6 0 2.8-1.8 4.6-4.6 4.6zM12.4 12.4c0-2.8-1.8-4.6-4.6-4.6 0 2.8 1.8 4.6 4.6 4.6z', ink: 'accent' },
+    ],
+  },
 
   // Fallback backs for the five extra games (HV3's patterns, now printed)
   rules: { kind: 'tile', w: 6, h: 6, layers: [{ d: 'M0 3H6', ink: 'accent', sw: 1.2 }] },
@@ -217,11 +224,12 @@ export const EMBLEM_PATHS: Record<EmblemId, string> = {
   pin: 'M12 21.2s-6.2-6.4-6.2-11.1a6.2 6.2 0 0 1 12.4 0c0 4.7-6.2 11.1-6.2 11.1zM9.7 10a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0-4.6 0',
   doors: 'M3.8 4.5h6.7v16H3.8zM13.5 4.5h6.7v16h-6.7zM8.6 13v.01M15.4 13v.01',
   skull: 'M5 11.5a7 7 0 0 1 14 0v3l-2 1.2v3.3H7v-3.3l-2-1.2zM7.7 11.8a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0M13.1 11.8a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0M10 19v-2M12 19v-2M14 19v-2',
+  harmonies: 'M13.9 12.6L11.65 16.5L7.15 16.5L4.9 12.6L7.15 8.7L11.65 8.7zM20.65 16.5L18.4 20.39L13.9 20.39L11.65 16.5L13.9 12.6L18.4 12.6zM20.65 8.7L18.4 12.6L13.9 12.6L11.65 8.7L13.9 4.81L18.4 4.81z',
 }
 
 /** The emblem each of the seven backs carries in its corner index. */
 export const BACK_EMBLEM: Record<CardBackId, EmblemId> = {
-  lattice: 'clocktower', grid: 'neuromod', dots: 'brush', rays: 'saucer', pinstripe: 'pin', chevron: 'doors', rings: 'skull',
+  lattice: 'clocktower', grid: 'neuromod', dots: 'brush', rays: 'saucer', pinstripe: 'pin', chevron: 'doors', rings: 'skull', meadow: 'harmonies',
 }
 
 /** Extra games: which fallback back and emblem (24-grid path) each uses. */
@@ -379,6 +387,17 @@ export const MEDALLIONS: Record<CardBackId, MedallionDef> & { fallback: Medallio
       { d: EMBLEM_PATHS.skull, ink: 'foil', sw: 2.6, t: [26, 26, 2], only: 'simple' },
     ],
   },
+  // Harmonies: a stack of three tokens seen from the side, a leaf on top (the game in one picture)
+  meadow: {
+    layers: [
+      disc(),
+      ring(0.5),
+      { d: 'M31 62a19 6 0 0 0 38 0v8a19 6 0 0 1-38 0zM31 52a19 6 0 0 0 38 0v8a19 6 0 0 1-38 0zM31 42a19 6 0 0 0 38 0v8a19 6 0 0 1-38 0z', ink: 'foil', fill: 'deep', sw: 1.8 },
+      { d: 'M31 42a19 6 0 1 0 38 0a19 6 0 1 0-38 0', ink: 'foil', fill: 'deep', sw: 1.8 },
+      { d: 'M42 44c0-8 5-13 14-13 0 8-5 13-14 13zM42 44l8-8', ink: 'foil', sw: 1.8 },
+      { d: 'M22 76.5H78', ink: 'foil', sw: 1.4, alpha: 0.6, only: 'full' },
+    ],
+  },
   // Extra games: HV3's plain medallion, the game's emblem at the hub (PrintedCardBack's `emblem` prop)
   fallback: { layers: [disc(), { ...ring(0.5), d: circleD(50, 50, 38) }] },
 }
@@ -398,9 +417,10 @@ export type BorderKind =
   | 'hairline'   // Spyfall: a foil hairline between rim and rule, a north pip at the top
   | 'fuse'       // Two Rooms: a dashed fuse round the band, lit (spark) at the top-right corner
   | 'groove'     // Skull: a double groove, like a coaster's rim
+  | 'leaves'     // Harmonies: a pair of leaves in each corner (print adds one at each side's middle)
   | 'plain'      // extra games: rim (+ rule) only
 export const BORDERS: Record<PrintedBackId, BorderKind> = {
-  lattice: 'numerals', grid: 'reticle', dots: 'dotted', rays: 'stars', pinstripe: 'hairline', chevron: 'fuse', rings: 'groove',
+  lattice: 'numerals', grid: 'reticle', dots: 'dotted', rays: 'stars', pinstripe: 'hairline', chevron: 'fuse', rings: 'groove', meadow: 'leaves',
   rules: 'plain', hatch: 'plain', dotgrid: 'plain', stripes: 'plain', fineRings: 'plain',
 }
 /** Aura: drawn between pattern and medallion at print/deck. */
@@ -432,5 +452,7 @@ export function cardBackBackground(id: CardBackId, lamp: Pick<Lamp, 'accent' | '
       return `linear-gradient(135deg,${A} 22%,transparent 22%) -9px 0/18px 18px,linear-gradient(225deg,${A} 22%,transparent 22%) -9px 0/18px 18px,linear-gradient(315deg,${A} 22%,transparent 22%) 0 0/18px 18px,linear-gradient(45deg,${A} 22%,transparent 22%) 0 0/18px 18px,${D}`
     case 'rings':
       return `repeating-radial-gradient(circle at 50% 50%,${A} 0 1.4px,transparent 1.4px 8px),${D}`
+    case 'meadow':
+      return `radial-gradient(ellipse 3px 2px,${A} 90%,transparent) 0 0/14px 14px,radial-gradient(ellipse 3px 2px,${A} 90%,transparent) 7px 7px/14px 14px,${D}`
   }
 }

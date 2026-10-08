@@ -4,8 +4,8 @@
 import { YOU_GOLD, YOU_HIGHLIGHTER } from './tokens'
 import type { Lamp } from './tokens'
 
-export type EmblemId = 'clocktower' | 'neuromod' | 'brush' | 'saucer' | 'pin' | 'doors' | 'skull'
-export type CardBackId = 'lattice' | 'grid' | 'dots' | 'rays' | 'pinstripe' | 'chevron' | 'rings'
+export type EmblemId = 'clocktower' | 'neuromod' | 'brush' | 'saucer' | 'pin' | 'doors' | 'skull' | 'harmonies'
+export type CardBackId = 'lattice' | 'grid' | 'dots' | 'rays' | 'pinstripe' | 'chevron' | 'rings' | 'meadow'
 export type MotifId = 'clockHand' | 'neuromodHex' | 'brokenStroke' | 'saucer' | 'redaction' | 'door' | 'coaster'
 export type TeamId = 'red' | 'blue' | 'green' | 'grey'
 
@@ -24,6 +24,7 @@ export interface GameFlavor {
   alignment?: boolean          // uses good/evil semantics
   teams?: TeamId[]
   shelf: 'main' | 'more'       // Home: in the fan vs More games
+  moreOnly?: true              // a 'more' game that's left off Home's table row: only on the More games screen
 }
 
 export const GAMES: GameFlavor[] = [

@@ -47,7 +47,7 @@ export interface PrintedCardBackProps {
   className?: string
 }
 
-const SEVEN = new Set<string>(['lattice', 'grid', 'dots', 'rays', 'pinstripe', 'chevron', 'rings'])
+const SEVEN = new Set<string>(['lattice', 'grid', 'dots', 'rays', 'pinstripe', 'chevron', 'rings', 'meadow'])
 const n2 = (v: number) => Math.round(v * 100) / 100
 
 export function PrintedCardBack({ id, lamp, width: W, height: H, density = 1, variant = 'card', alpha, emblem, label, style, className }: PrintedCardBackProps) {
@@ -288,6 +288,16 @@ function drawBorder(kind: string, T: TierSpec, W: number, H: number, foil: strin
           <circle cx={n2(sx)} cy={n2(sy)} r={n2(r1 * 0.8)} fill={foil} />
         </g>
       )
+    }
+    case 'leaves': {
+      // Harmonies: two leaves in each corner of the band (print: one more at each side's middle)
+      const k = print ? 1 : 0.7
+      const leaf = (x: number, y: number, rot: number) =>
+        `<g transform="translate(${n2(x)} ${n2(y)}) rotate(${rot}) scale(${k})"><path d="M0 0c0-3.6 2.3-5.8 5.8-5.8 0 3.6-2.3 5.8-5.8 5.8z"/><path d="M0 0c-3.6 0-5.8-2.3-5.8-5.8 3.6 0 5.8 2.3 5.8 5.8z"/></g>`
+      const b = m
+      let g = leaf(b + 3, b + 3, 135) + leaf(W - b - 3, b + 3, 225) + leaf(W - b - 3, H - b - 3, 315) + leaf(b + 3, H - b - 3, 45)
+      if (print) g += leaf(cx, m + 2, 180) + leaf(cx, H - m - 2, 0) + leaf(m + 2, cy, 90) + leaf(W - m - 2, cy, 270)
+      return <g fill={foil} dangerouslySetInnerHTML={{ __html: g }} />
     }
     case 'groove':
       return (

@@ -8,6 +8,8 @@ export const ICON_PATHS: Record<string, string> = {
   // ADDED (BMR round, final_A/bmr): Bad Moon Rising's emblem, the pair to `clocktower`: the same tower, a bell where
   // the clock is, and the moon rising beside it.
   badMoonRising: "<path d=\"M5 21V9.5L10 3l5 6.5V21M2.5 21h19M8.2 21v-3.2a1.8 1.8 0 0 1 3.6 0V21M8.4 14h3.2M8.9 14c0-2 .4-3 1.1-3s1.1 1 1.1 3M19.3 2.3A4 4 0 1 0 22.6 9.1a3.2 3.2 0 0 1-3.3-6.8z\"/>",
+  // ADDED (Harmonies, final_A/harmonies): three hexes of a landscape, a peak, waves and a leaf in them.
+  harmonies: "<path d=\"M13.9 12.6L11.65 16.5L7.15 16.5L4.9 12.6L7.15 8.7L11.65 8.7zM20.65 16.5L18.4 20.39L13.9 20.39L11.65 16.5L13.9 12.6L18.4 12.6zM20.65 8.7L18.4 12.6L13.9 12.6L11.65 8.7L13.9 4.81L18.4 4.81zM14.3 10.6c0-2.3 1.5-3.7 3.7-3.7 0 2.3-1.5 3.7-3.7 3.7zM14.3 10.6l1.9-1.9M7 14l2.4-3.2 2.4 3.2M13.6 17c.85-.7 1.7.7 2.55 0s1.7-.7 2.55 0\"/>",
   neuromod: "<path d=\"M12 2.8l8 4.6v9.2l-8 4.6-8-4.6V7.4z\"/><path d=\"M6.8 12c1.6-2.4 3.3-3.4 5.2-3.4s3.6 1 5.2 3.4c-1.6 2.4-3.3 3.4-5.2 3.4S8.4 14.4 6.8 12z\"/><circle cx=\"12\" cy=\"12\" r=\"1.5\" fill=\"currentColor\"/>",
   brush: "<path d=\"M20 3.5l-8.2 8.2\"/><path d=\"M11.8 11.7c-1.7-.4-3.4.5-3.8 2.3-.3 1.3-.9 2-2.3 2.5 2.6 1.3 5.6.8 6.6-1.3.6-1.2.3-2.6-.5-3.5z\"/><path d=\"M3 20.5c1.4-1 2.8-1 4.2 0M11 20.5c1.4-1 2.8-1 4.2 0\"/>",
   // CHANGED (A-Icons, A-Play): the three window dots under the dome are gone; hull, dome and legs unchanged.
@@ -54,6 +56,8 @@ export const ICON_PATHS: Record<string, string> = {
   // ADDED (BMR round): the tower and the moon; no door, no bell.
   badMoonRisingSmall: "<path d=\"M5 21V9.5L10 3l5 6.5V21M2.5 21h19M19.3 2.3A4 4 0 1 0 22.6 9.1a3.2 3.2 0 0 1-3.3-6.8z\"/>",
   // ADDED (A-Icons 20 px): hexagon only.
+  // ADDED (Harmonies): the three hexes alone, for 20 px and under
+  harmoniesSmall: "<path d=\"M13.9 12.6L11.65 16.5L7.15 16.5L4.9 12.6L7.15 8.7L11.65 8.7zM20.65 16.5L18.4 20.39L13.9 20.39L11.65 16.5L13.9 12.6L18.4 12.6zM20.65 8.7L18.4 12.6L13.9 12.6L11.65 8.7L13.9 4.81L18.4 4.81z\"/>",
   neuromodSmall: "<path d=\"M12 2.8l8 4.6v9.2l-8 4.6-8-4.6V7.4z\"/>",
   // ADDED (A-Icons 20 px): hull and dome, no legs.
   saucerSmall: "<ellipse cx=\"12\" cy=\"13.5\" rx=\"9.5\" ry=\"3.4\"/><path d=\"M7.3 12.4a4.7 4.7 0 0 1 9.4 0\"/>",
@@ -104,7 +108,7 @@ export type IconName = keyof typeof ICON_PATHS
 /** Emblems with a lighter 20 px drawing (A-Icons). `Icon` swaps to it at size <= 20 unless detail="full". */
 export const SMALL_VARIANT: Record<string, IconName> = {
   clocktower: 'clocktowerSmall', badMoonRising: 'badMoonRisingSmall', neuromod: 'neuromodSmall', saucer: 'saucerSmall', pin: 'pinSmall',
-  brush: 'brushSmall', doors: 'doorsSmall', skull: 'skullSmall',
+  brush: 'brushSmall', doors: 'doorsSmall', skull: 'skullSmall', harmonies: 'harmoniesSmall',
 }
 
 export function Icon({
