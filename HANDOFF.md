@@ -1038,21 +1038,25 @@ than the others in the catalog; there's no interactive resolution logic to speak
 
 ## Harmonies Flow
 
-A landscape-building tile game for 1 to 4 players (no bots yet), the app's first board-game-style game: each phone is its player's board, and the dishes and animal cards are shared. Built from  (decision #92).
+A landscape-building tile game for 1 to 4 players (no bots yet), the app's first board-game-style game: each phone is its player's board, and the dishes and animal cards are shared. Built from `design_handoff_party_games/final_A/harmonies/HANDOFF_HARMONIES.md` (decision #92).
 
-- **State:**  (), , in  as  /  / . Phases:  →  →  → .
-- **Rules engine:** , pure. Each move (, , , , , , , ) takes the state and returns the next one, or null if it isn't allowed. The turn in progress lives in  (with a  so Undo steps back exactly), so a phone that reloads mid-turn shows the same hand.
-- **Saving:** screens call : only the top-level keys and per-player fields that changed, written whole (never , which presence owns).  rebuilds every list on read, because Firebase drops empty arrays and objects (an empty space, an empty dish).
-- **Scoring:**  (, , ): trees 1/3/7, mountains 1/3/7 when touching another, fields 5 per group of 2+, buildings 5 with 3+ colours round them, water (side A: longest river 2/5/8/11/15 then +4; side B: 5 per island), animals (each card's highest uncovered value).
-- **Boards:** side A is 23 spaces (columns of 5-4-5-4-5), side B is 25 (4-3-4-3-4-3-4). Geometry and indices: .
-- **Cards:** : 24 animal cards of our own (8 with drawn glyphs from design, 16 sharing a paw-print glyph until theirs are drawn).
-- **Screens:**  (the open box; side A/B and running scores; 1 seat = "Play alone"),  (Layout 1: players, dishes, card row, your board, your cards, tray; the dishes fold away while you place),  (the tally counting up, what scored per player, and a best score per side when alone, kept in localStorage ). Presentational parts are design's, in .
-- **Not built:** bots (the lobby has no "Add a bot"; the bot types and art are in place), Nature's Spirits ( is always false), and first-game hints. With no bots, the host gets "Skip {name}'s turn" when the player whose turn it is has dropped.
-- **Leaving mid-game** marks you away (the room stays); in the lobby it removes your seat.
+- **State:** `HarmoniesState` (`src/types/harmonies.ts`), `gameType: 'harmonies'`, in `useGame` as `harmoniesGameState` / `harmoniesMyPlayer` / `harmoniesAmHost`. Phases: `lobby` → `playing` → `lastRound` → `ended`.
+- **Rules engine:** `src/utils/harmoniesLogic.ts`, pure. Each move (`takeDish`, `placeToken`, `discardToken`, `takeCard`, `placeCube`, `undo`, `endTurn`, `skipTurn`) takes the state and returns the next one, or null if it isn't allowed. The turn in progress lives in `state.hand` (with a `log`, so Undo steps back exactly), so a phone that reloads mid-turn shows the same hand.
+- **Saving:** screens call `updateRoomPaths(harmoniesPatch(prev, next))`: only the top-level keys and per-player fields that changed, written whole (never `players/<id>/connected`, which presence owns). `normalizeHarmonies` rebuilds every list on read, because Firebase drops empty arrays and objects (an empty space, an empty dish).
+- **Scoring:** `src/utils/harmoniesScore.ts` (`scoreBoard`, `scorePlayer`, `harmoniesWinners`): trees 1/3/7, mountains 1/3/7 when touching another, fields 5 per group of 2+, buildings 5 with 3+ colours round them, water (side A: the longest river, 2/5/8/11/15 then +4 each; side B: 5 per island), animals (each card's highest uncovered value).
+- **Boards:** side A is 23 spaces (columns of 5-4-5-4-5), side B is 25 (4-3-4-3-4-3-4). Geometry and indices: `src/components/harmonies/hexGrid.ts`.
+- **Cards:** `src/data/harmoniesCards.ts`: 24 animal cards of our own (8 with glyphs drawn by design, 16 sharing a paw-print glyph until theirs are drawn).
+- **Screens:**
+  - `HarmoniesLobbyScreen`: the open box; settings are the board side and running scores; one seat filled starts as "Play alone".
+  - `HarmoniesGameScreen`: Layout 1 (players, dishes, card row, your board, your cards, tray), with the dishes folding away while you place. Also the card sheet, other players' boards, "What scores here", Scoring and How to play.
+  - `HarmoniesEndScreen`: the tally counting up, what scored for each player, and a best score per board side when playing alone (localStorage `pg_harmonies_best_<side>`).
+  - The presentational parts are design's, in `src/components/harmonies/`; `src/utils/harmoniesView.ts` turns the state into what they draw.
+- **Not built:** bots (the lobby has no "Add a bot"; the bot types and art are in place), Nature's Spirits (`spirits` is always false) and first-game hints. With no bots, the host gets "Skip {name}'s turn" when the player whose turn it is has dropped.
+- **Leaving** mid-game marks you away (the room stays); in the lobby it removes your seat.
 
 ---
 
-## Solo Test Mode (, )
+## Solo Test Mode (`src/hooks/useGame.ts`, `SoloSwitcher.tsx`)
 
 Originally BotC-only; now also supports What On Earth (`createWOESoloGame(playerCount)`),
 Spyfall (`createSpyfallSoloGame(playerCount)`), and Two Rooms and a Boom
