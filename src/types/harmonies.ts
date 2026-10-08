@@ -79,7 +79,8 @@ export interface TurnInProgress {
   spot?: number
   /** the three tokens taken, in the order shown in the hand */
   tokens: TokenColour[]
-  /** board indices placed so far, one per placed token (same order as `placedFrom`) */
+  /** board indices placed so far, one per placed token (same order as `placedFrom`); -1 for a token that had no
+   *  legal space and went back in the box */
   placed: number[]
   /** which hand slot each placement came from */
   placedFrom: number[]
@@ -87,6 +88,10 @@ export interface TurnInProgress {
   cubes: { cardId: string; space: number }[]
   /** a card taken this turn */
   tookCard?: string
+  /** the row slot it came from (Undo puts it back there) */
+  tookFrom?: number
+  /** everything done this turn, in order, so Undo steps back exactly (engine) */
+  log: ('token' | 'cube' | 'card')[]
 }
 
 export interface HarmoniesState {
@@ -110,6 +115,9 @@ export interface HarmoniesState {
   /** five spots of up to three tokens */
   supply: TokenColour[][]
   bagCount: number
+  /** the bag's tokens in draw order, and the deck's card ids (engine; the screens only show the counts) */
+  bag: TokenColour[]
+  deck: string[]
   /** five face-up animal card ids ('' for an empty slot when the deck runs out) */
   row: string[]
   deckCount: number
