@@ -4,10 +4,10 @@ import { SoloStrip } from '../design/components'
 type GameHook = ReturnType<typeof useGame>
 
 export function SoloSwitcher({ game }: { game: GameHook }) {
-  const { gameState, woeGameState, spyfallGameState, trbGameState, soloPlayerIds, activeSoloPlayerId, switchSoloPlayer, leaveGame } = game
-  // Solo mode currently only supports BotC, What On Earth, Spyfall, and Two Rooms and a Boom
+  const { gameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, soloPlayerIds, activeSoloPlayerId, switchSoloPlayer, leaveGame } = game
+  // Solo mode supports BotC, What On Earth, Spyfall, Two Rooms and a Boom, and Harmonies
   // (Fake Artist/Skull have no solo entry point in HomeScreen) — check whichever active game state exists.
-  const activeState = gameState ?? woeGameState ?? spyfallGameState ?? trbGameState
+  const activeState = gameState ?? woeGameState ?? spyfallGameState ?? trbGameState ?? harmoniesGameState
   if (!activeState || soloPlayerIds.length === 0) return null
 
   const players = soloPlayerIds

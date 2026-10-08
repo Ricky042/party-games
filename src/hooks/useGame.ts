@@ -649,6 +649,29 @@ export function useGame() {
     return code
   }, [])
 
+  // ── Create solo test game for Harmonies ───────────────────────────────────────
+  const createHarmoniesSoloGame = useCallback(async (playerCount: number): Promise<string> => {
+    const code = await generateUniqueRoomCode()
+    const playerIds = Array.from({ length: playerCount }, generatePlayerId)
+    const initialState = buildInitialHarmoniesState(code, playerIds[0], SOLO_NAMES[0] ?? 'Player 1')
+    const players: HarmoniesState['players'] = { ...initialState.players }
+    playerIds.forEach((id, i) => {
+      if (i === 0) return
+      players[id] = buildHarmoniesPlayer(id, SOLO_NAMES[i] ?? `Player ${i + 1}`, false, i)
+    })
+
+    cleanupStaleRooms()
+    await set(gamesRef(code), { ...initialState, players, seatOrder: playerIds })
+
+    sessionStorage.setItem('botc_solo_players', JSON.stringify(playerIds))
+    sessionStorage.setItem('botc_solo_active', playerIds[0])
+    setSoloPlayerIds(playerIds)
+    setActiveSoloPlayerId(playerIds[0])
+    storeRoom(code)
+    setRoomCode(code)
+    return code
+  }, [])
+
   // ── Create Two Rooms and a Boom game ──────────────────────────────────────────
   const createTRBGame = useCallback(async (hostName: string): Promise<string> => {
     const code = await generateUniqueRoomCode()
@@ -922,7 +945,7 @@ export function useGame() {
     woeGameState, woeMyPlayer, woeAmHost,
     spyfallGameState, spyfallMyPlayer, spyfallAmHost,
     trbGameState, trbMyPlayer, trbAmHost,
-    harmoniesGameState, harmoniesMyPlayer, harmoniesAmHost, createHarmoniesGame, updateRoomPaths,
+    harmoniesGameState, harmoniesMyPlayer, harmoniesAmHost, createHarmoniesGame, createHarmoniesSoloGame, updateRoomPaths,
   }
 }
 

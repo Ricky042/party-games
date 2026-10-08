@@ -1427,6 +1427,8 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 
 92. **Harmonies added (2026-10-09).** See "Harmonies Flow". Decisions on design's open questions: a token with no legal space goes back in the box; one animal card a turn; Undo steps back through everything this turn in order (tokens, cubes, the card, then the dish itself), which is safe because the dish and the card row only refill at End turn; a building is a red token on exactly one mountain, trunk or building. Harmonies takes Prey's place on Home's table row (Prey is `moreOnly`, still on More games). Additions beyond the handoff: `bag`, `deck`, `hand.log` and `hand.tookFrom` on the state; `useGame.updateRoomPaths` (a raw multi-path update); presence now also covers Harmonies players; 16 more cards; `skipTurn` for the host.
 
+93. **Harmonies in solo test mode, and the solo strip no longer covers a game's top strip (2026-10-09).** Home → Development tools → Solo test mode now lists Harmonies (1 to 4 seats): `createHarmoniesSoloGame` in `useGame`, and `SoloSwitcher` and the `App.tsx` route know about it (the screens are keyed by `myPlayerId`, so each fake player gets fresh local state). Fix for every game: since #77 pinned `Screen fixedHeight` to the top of the phone, the solo wrapper's `paddingTop` no longer moved it, so the 44 px solo strip sat on top of the game's top strip. The wrapper now also sets `--pg-solo-top`, and `Screen` starts below it and is that much shorter.
+
 ---
 
 ## Next Recommended Tasks

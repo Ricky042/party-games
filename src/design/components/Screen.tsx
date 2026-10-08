@@ -24,7 +24,8 @@ export function Screen({
       data-lights={lightsDown ? 'down' : 'up'}
       style={{
         ...(fixedHeight
-          ? { position: 'fixed', top: 0, left: 0, right: 0, height: 'var(--pg-app-h, 100dvh)', overflow: 'hidden' }
+          // --pg-solo-top: the height of the solo test strip above the screen (App.tsx sets it; 0 otherwise)
+          ? { position: 'fixed', top: 'var(--pg-solo-top, 0px)', left: 0, right: 0, height: 'calc(var(--pg-app-h, 100dvh) - var(--pg-solo-top, 0px))', overflow: 'hidden' }
           : { position: 'relative', minHeight: 'var(--pg-app-h, 100dvh)' }),
         background: sky ? 'transparent' : lightsDown ? lamp.night : lamp.table,
         zIndex: sky ? 1 : undefined,

@@ -113,7 +113,11 @@ export default function App() {
 function AppRoutes({ game, executing }: { game: GameHook; executing: string | null }) {
   const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, loading, error, roomClosed, setRoomClosed, isSoloMode } = game
 
-  const soloOffset = isSoloMode && (gameState || woeGameState || spyfallGameState || trbGameState) ? { paddingTop: 'calc(44px + env(safe-area-inset-top))' } : {}
+  // The solo test strip sits above the game. Screens that fill the phone are pinned to the top (Screen
+  // fixedHeight), so they read --pg-solo-top to start below the strip; the padding does the same for the rest.
+  const soloTop = 'calc(44px + env(safe-area-inset-top))'
+  const soloOffset = (isSoloMode && (gameState || woeGameState || spyfallGameState || trbGameState || harmoniesGameState)
+    ? { paddingTop: soloTop, '--pg-solo-top': soloTop } : {}) as React.CSSProperties
 
   const inRoom = !!(gameState || faGameState || skullGameState || woeGameState || spyfallGameState || trbGameState || harmoniesGameState)
   useBackGuard(inRoom)
@@ -139,9 +143,17 @@ function AppRoutes({ game, executing }: { game: GameHook; executing: string | nu
 
   // ── Harmonies routing ────────────────────────────────────────────────────────
   if (harmoniesGameState) {
-    if (harmoniesGameState.phase === 'lobby') return <HarmoniesLobbyScreen game={game} />
-    if (harmoniesGameState.phase === 'ended') return <HarmoniesEndScreen game={game} />
-    return <HarmoniesGameScreen game={game} />
+    // Keyed by myPlayerId so solo test mode's switcher gives each fake player a fresh screen (their own picked
+    // token, open sheet and so on); a no-op in real play, where myPlayerId never changes.
+    const harmoniesScreen = harmoniesGameState.phase === 'lobby' ? <HarmoniesLobbyScreen game={game} />
+      : harmoniesGameState.phase === 'ended' ? <HarmoniesEndScreen key={game.myPlayerId} game={game} />
+      : <HarmoniesGameScreen key={game.myPlayerId} game={game} />
+    return (
+      <>
+        <SoloSwitcher game={game} />
+        <div style={soloOffset}>{harmoniesScreen}</div>
+      </>
+    )
   }
 
   // ── Skull game routing ───────────────────────────────────────────────────────
