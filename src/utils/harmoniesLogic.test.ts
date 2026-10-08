@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   buildInitialHarmoniesState, buildHarmoniesPlayer, startHarmonies, canPlace, legalSpaces, takeDish, placeToken, discardToken,
-  takeCard, placeCube, habitatMatches, undo, canEndTurn, endTurn, emptyBoard, harmoniesPatch, normalizeHarmonies, turnsLeft,
+  takeCard, placeCube, habitatMatches, undo, canEndTurn, endTurn, emptyBoard, harmoniesPatch, normalizeHarmonies, turnsLeft, skipTurn,
 } from './harmoniesLogic'
 import { scoreBoard, scorePlayer, riverPoints, harmoniesWinners } from './harmoniesScore'
 import { CARD_BY_ID } from '../data/harmoniesCards'
@@ -211,6 +211,17 @@ describe('Harmonies: the end', () => {
       expect(Object.keys(totals)).toHaveLength(n)
       expect(winners.length).toBeGreaterThanOrEqual(1)
     }
+  })
+
+  it('lets the host skip an away player, taking back what they had started', () => {
+    const start = room(3)
+    const mid = placeToken(takeDish(takeCard(start, 'p0', start.row[0])!, 'p0', 1)!, 'p0', 0, 3)!
+    const after = skipTurn(mid)!
+    expect(after.turn).toBe('p1')
+    expect(after.hand).toBeUndefined()
+    expect(after.supply).toEqual(start.supply)
+    expect(after.row).toEqual(start.row)
+    expect(after.players.p0).toEqual(start.players.p0)
   })
 
   it('names who still plays in the last round', () => {

@@ -301,6 +301,24 @@ export function endTurn(st: HarmoniesState, pid: string): HarmoniesState | null 
   return next
 }
 
+/**
+ * The host passes over a player who is away on their turn (there are no bots to play for them): whatever they
+ * had done this turn is taken back, and the turn moves on. They miss that turn.
+ */
+export function skipTurn(st: HarmoniesState): HarmoniesState | null {
+  if (st.phase !== 'playing' && st.phase !== 'lastRound') return null
+  const pid = st.turn
+  let next = clone(st)
+  for (let guard = 0; guard < 12 && next.hand; guard++) next = undo(next, pid) ?? { ...next, hand: undefined }
+  delete next.hand
+  const at = next.seatOrder.indexOf(pid)
+  const nextAt = (at + 1) % next.seatOrder.length
+  if (nextAt === 0) next.round++
+  next.turn = next.seatOrder[nextAt]
+  next.phase = next.endTrigger && nextAt === 0 ? 'ended' : next.endTrigger ? 'lastRound' : 'playing'
+  return next
+}
+
 /** In the last round: the players who still have a turn to take, in order. */
 export function turnsLeft(st: HarmoniesState): string[] {
   if (st.phase !== 'lastRound') return []

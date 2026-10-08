@@ -1036,7 +1036,23 @@ than the others in the catalog; there's no interactive resolution logic to speak
 
 ---
 
-## Solo Test Mode (`src/hooks/useGame.ts`, `SoloSwitcher.tsx`)
+## Harmonies Flow
+
+A landscape-building tile game for 1 to 4 players (no bots yet), the app's first board-game-style game: each phone is its player's board, and the dishes and animal cards are shared. Built from  (decision #92).
+
+- **State:**  (), , in  as  /  / . Phases:  →  →  → .
+- **Rules engine:** , pure. Each move (, , , , , , , ) takes the state and returns the next one, or null if it isn't allowed. The turn in progress lives in  (with a  so Undo steps back exactly), so a phone that reloads mid-turn shows the same hand.
+- **Saving:** screens call : only the top-level keys and per-player fields that changed, written whole (never , which presence owns).  rebuilds every list on read, because Firebase drops empty arrays and objects (an empty space, an empty dish).
+- **Scoring:**  (, , ): trees 1/3/7, mountains 1/3/7 when touching another, fields 5 per group of 2+, buildings 5 with 3+ colours round them, water (side A: longest river 2/5/8/11/15 then +4; side B: 5 per island), animals (each card's highest uncovered value).
+- **Boards:** side A is 23 spaces (columns of 5-4-5-4-5), side B is 25 (4-3-4-3-4-3-4). Geometry and indices: .
+- **Cards:** : 24 animal cards of our own (8 with drawn glyphs from design, 16 sharing a paw-print glyph until theirs are drawn).
+- **Screens:**  (the open box; side A/B and running scores; 1 seat = "Play alone"),  (Layout 1: players, dishes, card row, your board, your cards, tray; the dishes fold away while you place),  (the tally counting up, what scored per player, and a best score per side when alone, kept in localStorage ). Presentational parts are design's, in .
+- **Not built:** bots (the lobby has no "Add a bot"; the bot types and art are in place), Nature's Spirits ( is always false), and first-game hints. With no bots, the host gets "Skip {name}'s turn" when the player whose turn it is has dropped.
+- **Leaving mid-game** marks you away (the room stays); in the lobby it removes your seat.
+
+---
+
+## Solo Test Mode (, )
 
 Originally BotC-only; now also supports What On Earth (`createWOESoloGame(playerCount)`),
 Spyfall (`createSpyfallSoloGame(playerCount)`), and Two Rooms and a Boom
@@ -1404,6 +1420,8 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 
 90. **The end-of-game story (2026-10-05).** The game-over screen still opens on the role flip; each player can then tap "Full story" (`components/botc/Story.tsx`, `GameStory`) for the whole truth, night by night and oldest first: every player's private night history side by side (what they did and what their phone told them, drawn with the log symbols), who was poisoned or drunk each night, a "may be false" mark under information given to a poisoned or drunk player, and each day's public events. New state: `GameState.nightTruth` (`{ n1: { poisoned, drunk }, … }`), written by `resolveAllNightChoices` and never shown during play; cleared by `resetToLobby`. It marks information as unreliable, not as proven false (the true answer isn't recorded yet). `Logbook.tsx` now exports `useRoom`, `EventLine` and `NightLine`.
 91. **Clocktower stats (2026-10-05).** Every finished game from now on (no old data; never solo test games) is saved once by the host at `stats/games/<gameId>` (`utils/stats.ts` `buildGameRecord`; `gameId` is new on `GameState`, set by `initializeGame`), and each phone records which seat it played at `stats/devices/<gameId>/<playerId>` using a permanent id in localStorage (`pg_device_id`, `utils/statsStore.ts`), so a person is followed across games and name changes. `components/botc/Stats.tsx` (`StatsView`) shows teams, good's wins by script and table size, characters and players; a rate only appears after `MIN_GAMES_FOR_RATE` (5) games. Opened from the game-over screen ("Stats") and Home → Development tools. **`database.rules.json` has a new `stats` block (write-once per game) that must be deployed with `firebase deploy --only database`** or the writes are refused. There is no auth, so like the rest of the database anyone with the URL could write a fake game.
+
+92. **Harmonies added (2026-10-09).** See "Harmonies Flow". Decisions on design's open questions: a token with no legal space goes back in the box; one animal card a turn; Undo steps back through everything this turn in order (tokens, cubes, the card, then the dish itself), which is safe because the dish and the card row only refill at End turn; a building is a red token on exactly one mountain, trunk or building. Harmonies takes Prey's place on Home's table row (Prey is `moreOnly`, still on More games). Additions beyond the handoff: `bag`, `deck`, `hand.log` and `hand.tookFrom` on the state; `useGame.updateRoomPaths` (a raw multi-path update); presence now also covers Harmonies players; 16 more cards; `skipTurn` for the host.
 
 ---
 

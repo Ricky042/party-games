@@ -12,6 +12,8 @@ import { FakeArtistRevealScreen }   from './screens/FakeArtistRevealScreen'
 import { SkullLobbyScreen }         from './screens/SkullLobbyScreen'
 import { SkullGameScreen }          from './screens/SkullGameScreen'
 import { HarmoniesLobbyScreen }     from './screens/HarmoniesLobbyScreen'
+import { HarmoniesGameScreen }      from './screens/HarmoniesGameScreen'
+import { HarmoniesEndScreen }       from './screens/HarmoniesEndScreen'
 import { WhatOnEarthLobbyScreen }   from './screens/WhatOnEarthLobbyScreen'
 import { WhatOnEarthPlayScreen }    from './screens/WhatOnEarthPlayScreen'
 import { SpyfallLobbyScreen }       from './screens/SpyfallLobbyScreen'
@@ -138,7 +140,8 @@ function AppRoutes({ game, executing }: { game: GameHook; executing: string | nu
   // ── Harmonies routing ────────────────────────────────────────────────────────
   if (harmoniesGameState) {
     if (harmoniesGameState.phase === 'lobby') return <HarmoniesLobbyScreen game={game} />
-    return null
+    if (harmoniesGameState.phase === 'ended') return <HarmoniesEndScreen game={game} />
+    return <HarmoniesGameScreen game={game} />
   }
 
   // ── Skull game routing ───────────────────────────────────────────────────────
