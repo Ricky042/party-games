@@ -1,0 +1,114 @@
+/* Harmonies motion (final_A/harmonies/HANDOFF_HARMONIES.md §8). Import after motion.css.
+   Transforms and opacity only: no blur, no filters, no canvas. Each one plays once on its event (replay by changing
+   the element's React key), except the two quiet loops marked IDLE, which stop under reduced motion.
+   Never put a static transform on an element that also runs one of these: wrap it instead. */
+
+:root {
+  --pg-hm-take: 320ms;      /* H1 tokens leave the dish for your hand */
+  --pg-hm-land: 280ms;      /* H2 a token lands on a space */
+  --pg-hm-refill: 360ms;    /* H3 a dish refills (per token, 90 ms apart) */
+  --pg-hm-card: 420ms;      /* H4 a card slides in from the deck / out to your cards */
+  --pg-hm-match: 1400ms;    /* H5 a habitat matches: two soft pulses */
+  --pg-hm-cube: 360ms;      /* H6 a cube drops onto its space */
+  --pg-hm-rung: 300ms;      /* H6 the ladder value uncovers */
+  --pg-hm-turn: 520ms;      /* H7 the turn passes; "your turn" */
+  --pg-hm-count: 420ms;     /* H9 a tally cell counts up */
+  --pg-hm-fold: 260ms;      /* H11 the dishes fold away while you place / come back at End turn */
+}
+
+/* H1 take: each token rises out of the dish and lands in the hand. The hand slot plays it, offset from the dish
+   by --hm-from-x / --hm-from-y (px, set by the screen from the two rects). */
+@keyframes pg-hm-take {
+  0%   { transform: translate(var(--hm-from-x, 0), var(--hm-from-y, -120px)) scale(.62); opacity: 0 }
+  25%  { opacity: 1 }
+  70%  { transform: translate(0, -10px) scale(1.06) }
+  100% { transform: none; opacity: 1 }
+}
+.pg-hm-take { animation: pg-hm-take var(--pg-hm-take) cubic-bezier(.2,.8,.2,1) both }
+
+/* H2 land: the new top token drops 14 px onto the stack and settles (a 3% squash). The stack below doesn't move. */
+@keyframes pg-hm-land {
+  0%   { transform: translateY(-14px); opacity: 0 }
+  55%  { transform: translateY(1.5px) scale(1.03, .97); opacity: 1 }
+  100% { transform: none }
+}
+.pg-hm-land { animation: pg-hm-land var(--pg-hm-land) cubic-bezier(.3,.7,.3,1) both; transform-box: fill-box; transform-origin: 50% 100% }
+
+/* H3 refill: tokens drop out of the bag into the dish, one by one (the dish sets animation-delay 0/90/180 ms) */
+@keyframes pg-hm-refill {
+  0%   { transform: translateY(-26px) scale(.8); opacity: 0 }
+  60%  { transform: translateY(2px); opacity: 1 }
+  100% { transform: none }
+}
+.pg-hm-refill { animation: pg-hm-refill var(--pg-hm-refill) cubic-bezier(.3,.7,.3,1) both }
+
+/* H4 the row refills: a card slides in from the right edge (the deck) to its slot */
+@keyframes pg-hm-card-in {
+  0%   { transform: translateX(var(--hm-card-from, 120px)) rotate(4deg); opacity: 0 }
+  100% { transform: none; opacity: 1 }
+}
+.pg-hm-card-in { animation: pg-hm-card-in var(--pg-hm-card) cubic-bezier(.2,.8,.2,1) both }
+/* H4 a card is taken: it lifts out of the row and drops toward your cards (the slot it leaves is a dashed gap) */
+@keyframes pg-hm-card-take {
+  0%   { transform: none }
+  30%  { transform: translateY(-8px) scale(1.04) }
+  100% { transform: translate(var(--hm-to-x, 0), var(--hm-to-y, 300px)) scale(.9); opacity: 0 }
+}
+.pg-hm-card-take { animation: pg-hm-card-take var(--pg-hm-card) cubic-bezier(.65,0,.35,1) both }
+
+/* H5 match: the habitat's rings breathe twice (opacity only), the "Ready" tag pops on once */
+@keyframes pg-hm-match { 0%, 100% { opacity: .45 } 25%, 75% { opacity: 1 } 50% { opacity: .45 } }
+.pg-hm-match { animation: pg-hm-match var(--pg-hm-match) ease-in-out both }
+@keyframes pg-hm-ready { 0% { transform: translateX(-50%) scale(.6); opacity: 0 } 60% { transform: translateX(-50%) scale(1.08); opacity: 1 } 100% { transform: translateX(-50%) } }
+.pg-hm-ready { animation: pg-hm-ready 260ms cubic-bezier(.2,.8,.2,1) both }
+
+/* H6 cube: it drops onto its space and bounces once; the ladder value it uncovers fades up from under it */
+@keyframes pg-hm-cube {
+  0%   { transform: translateY(-22px); opacity: 0 }
+  60%  { transform: translateY(1px); opacity: 1 }
+  80%  { transform: translateY(-2px) }
+  100% { transform: none }
+}
+.pg-hm-cube { animation: pg-hm-cube var(--pg-hm-cube) cubic-bezier(.3,.7,.3,1) both; transform-box: fill-box }
+@keyframes pg-hm-rung { 0% { transform: translateY(4px) scale(.8); opacity: 0 } 100% { transform: none; opacity: 1 } }
+.pg-hm-rung { animation: pg-hm-rung var(--pg-hm-rung) cubic-bezier(.2,.8,.2,1) 200ms both }
+
+/* H7 the turn passes: the playing chip's ring slides along the strip (the strip sets --hm-turn-from, px) */
+@keyframes pg-hm-turn { 0% { transform: translateX(var(--hm-turn-from, -80px)) } 100% { transform: none } }
+.pg-hm-turn { animation: pg-hm-turn var(--pg-hm-turn) cubic-bezier(.65,0,.35,1) both }
+/* H7 "Your turn": the toast drops in and the dishes' rings draw in (opacity); the tray edge is ActionTray's own */
+@keyframes pg-hm-yourturn { 0% { transform: translateY(-16px); opacity: 0 } 100% { transform: none; opacity: 1 } }
+.pg-hm-yourturn { animation: pg-hm-yourturn 300ms cubic-bezier(.2,.8,.2,1) both }
+
+/* H8 a bot's move is the same H1–H6, slower (the screen multiplies durations by --hm-bot-pace: 1.6; Skip ahead = 0) */
+
+/* H9 tally: a cell's number rises in as its category counts */
+@keyframes pg-hm-count { 0% { transform: translateY(8px); opacity: 0 } 100% { transform: none; opacity: 1 } }
+.pg-hm-count { animation: pg-hm-count var(--pg-hm-count) cubic-bezier(.2,.8,.2,1) both; display: inline-block }
+
+/* H10 IDLE touch: a space you press sinks 1 px (a pressed felt), on :active only */
+.pg-hm-space { transition: transform 90ms ease-out }
+.pg-hm-space:active { transform: translateY(1px) }
+
+/* IDLE: the bot's thinking dots */
+@keyframes pg-hm-think { 0%, 100% { opacity: .3 } 50% { opacity: 1 } }
+.pg-hm-think > span { animation: pg-hm-think 1100ms ease-in-out infinite }
+
+/* H11 fold: once you've taken your tokens the dishes fade up and out (GameFrame keeps a copy for 260 ms); the card row
+   and your board move up and grow by FLIP (transforms set inline by GameFrame). At End turn they fade back down. */
+@keyframes pg-hm-fold   { 0% { transform: none; opacity: 1 } 100% { transform: translateY(-10px); opacity: 0 } }
+@keyframes pg-hm-unfold { 0% { transform: translateY(-10px); opacity: 0 } 100% { transform: none; opacity: 1 } }
+.pg-hm-fold   { animation: pg-hm-fold var(--pg-hm-fold) cubic-bezier(.4,0,.6,1) both }
+.pg-hm-unfold { animation: pg-hm-unfold var(--pg-hm-fold) cubic-bezier(.2,.7,.2,1) both }
+
+@media (prefers-reduced-motion: reduce) {
+  /* H11: GameFrame skips the FLIP and the leaving copy, so the board simply resizes */
+  .pg-hm-fold { animation: none; opacity: 0 }
+  .pg-hm-unfold { animation: pg-hm-fade 120ms linear both }
+  /* moves become cuts; the moments a player could miss fade in 120 ms (a token landing, a cube, a refill, the tally) */
+  .pg-hm-take, .pg-hm-card-take, .pg-hm-turn, .pg-hm-ready, .pg-hm-match { animation: none }
+  .pg-hm-land, .pg-hm-refill, .pg-hm-card-in, .pg-hm-cube, .pg-hm-rung, .pg-hm-count, .pg-hm-yourturn { animation: pg-hm-fade 120ms linear both }
+  .pg-hm-think > span { animation: none; opacity: .8 }
+  .pg-hm-space, .pg-hm-space:active { transition: none; transform: none }
+}
+@keyframes pg-hm-fade { from { opacity: 0 } to { opacity: 1 } }

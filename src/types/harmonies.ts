@@ -1,0 +1,121 @@
+// Harmonies (final_A/harmonies/HANDOFF_HARMONIES.md §9): the room's state as the design reads it.
+// The rules engine is Claude Code's; this is the shape the presentational components are drawn against.
+// Firebase: optional keys are left out, never set to undefined.
+
+/** The six tokens, by what they build. stack[0] is the bottom of a stack. */
+export type TokenColour = 'water' | 'mountain' | 'trunk' | 'foliage' | 'field' | 'building'
+
+export type BoardSide = 'A' | 'B'
+export type BotLevel = 'easy' | 'medium' | 'hard'
+
+/** One space of a player's board, indexed as in components/harmonies/hexGrid.ts (column by column, top down). */
+export interface Space {
+  stack: TokenColour[]
+  /** the animal card id whose cube sits on this space (nothing can be built on it any more) */
+  cube?: string
+}
+
+export interface HeldCard {
+  cardId: string
+  /** cubes still on the card; the score showing is card.scores[scores.length - cubesLeft - 1] (none while all are on) */
+  cubesLeft: number
+}
+
+export interface HarmoniesPlayer {
+  id: string
+  name: string
+  isHost: boolean
+  /** a bot seat: its level. The host owns a bot's moves. */
+  bot?: BotLevel
+  connected: boolean
+  seatIndex: number
+  /** one Space per board index; length 23 (side A) or 25 (side B) */
+  board: Space[]
+  /** up to four unfinished cards */
+  cards: HeldCard[]
+  /** finished cards (every cube placed), in the order they were finished */
+  finished: string[]
+  spiritId?: string
+  /** Nature's Spirits: the two offered at the start, until one is picked */
+  spiritChoice?: [string, string]
+}
+
+/** One space of an animal card's habitat pattern. Axial offsets from the pattern's first space (dq, dr), the
+ *  stack it needs (bottom first; the top token is what has to match), and whether the animal goes there. */
+export interface PatternSpace {
+  dq: number
+  dr: number
+  stack: TokenColour[]
+  animal?: boolean
+}
+
+export interface AnimalCard {
+  id: string
+  name: string
+  /** a key of ANIMAL_GLYPHS (components/harmonies/art.ts) */
+  glyph: string
+  pattern: PatternSpace[]
+  /** the score ladder, lowest first; one cube per value */
+  scores: number[]
+}
+
+/** Nature's Spirit: an animal card with a scoring rule instead of a ladder (§7.4). */
+export interface SpiritCard {
+  id: string
+  name: string
+  glyph: string
+  pattern: PatternSpace[]
+  /** one short sentence, shown on the card */
+  rule: string
+  /** points per instance of the pattern, or a fixed value: the card shows "{points} each" */
+  points: number
+}
+
+export type HarmoniesPhase = 'lobby' | 'spirits' | 'playing' | 'lastRound' | 'ended'
+
+/** The current player's turn in progress, so a reconnecting phone shows the same hand. */
+export interface TurnInProgress {
+  /** the supply spot taken (0–4), or none yet */
+  spot?: number
+  /** the three tokens taken, in the order shown in the hand */
+  tokens: TokenColour[]
+  /** board indices placed so far, one per placed token (same order as `placedFrom`) */
+  placed: number[]
+  /** which hand slot each placement came from */
+  placedFrom: number[]
+  /** cubes placed this turn: card id and board index (for Undo) */
+  cubes: { cardId: string; space: number }[]
+  /** a card taken this turn */
+  tookCard?: string
+}
+
+export interface HarmoniesState {
+  gameType: 'harmonies'
+  roomCode: string
+  phase: HarmoniesPhase
+  hostId: string
+  createdAt: number
+  players: Record<string, HarmoniesPlayer>
+  seatOrder: string[]
+
+  // settings (host, lobby)
+  side: BoardSide
+  spirits: boolean
+  runningScores: boolean
+
+  // the table
+  turn: string
+  /** turns everyone has finished; the turn counter for "the same number of turns" */
+  round: number
+  /** five spots of up to three tokens */
+  supply: TokenColour[][]
+  bagCount: number
+  /** five face-up animal card ids ('' for an empty slot when the deck runs out) */
+  row: string[]
+  deckCount: number
+  hand?: TurnInProgress
+  /** set when the end is triggered: the player who triggered it, and why */
+  endTrigger?: { by: string; why: 'bag' | 'board' }
+  /** the last move, for the bot replay and for the "what happened" line (§4.9) */
+  lastMove?: { by: string; spot: number; spaces: number[]; tookCard?: string; cubes: number }
+}
