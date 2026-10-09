@@ -89,7 +89,8 @@ export interface StackProps {
 
 /** One stack, as an SVG <g>, centred on the hex centre (x, y). Board/diagram size; see MiniStack below 13 px. */
 export function StackGlyph({ stack, s, x = 0, y = 0, cube, ghostCube, rim = 0.5, preview, full, className, style }: StackProps) {
-  if (s < (full ? 10 : 13)) return <MiniStack stack={stack} s={s} x={x} y={y} cube={cube} className={className} style={style} />
+  // `full` (the habitats on cards): keep the stacked look down to a 7 px hex, so a small card reads like the large one
+  if (s < (full ? 7 : 13)) return <MiniStack stack={stack} s={s} x={x} y={y} cube={cube} className={className} style={style} />
   const g = stackGeometry(s)
   const all: { c: TokenColour; ghost?: boolean }[] = [...stack.map(c => ({ c })), ...(preview ? [{ c: preview, ghost: true }] : [])]
   const n = all.length

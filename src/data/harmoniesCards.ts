@@ -13,9 +13,10 @@
 // The five shapes (flat-topped hexes; the six neighbours of (0,0) are (1,0) (1,-1) (0,-1) (-1,0) (-1,1) (0,1)):
 //   line of 2   (0,0) (1,0)
 //   line of 3   (0,0) (1,0) (2,0)                 the middle is (1,0)
-//   bend        (0,0) in the middle, with (1,0) and (0,-1): the two ends don't touch
+//   bend        (0,0) in the middle, with (1,0) and (-1,1): the two ends don't touch (a wide V)
 //   triangle    (0,0) (1,0) (0,1)                 all three touch
-//   diamond     (0,0) (1,0) through the middle, with (1,-1) and (0,1) on either side: (0,0) touches all three
+//   diamond     (0,0) (0,1) through the middle, with (1,0) and (-1,1) on either side: (0,0) touches all three
+// The bend and the diamond are written in their wide orientation, so they fit a small card at a readable size.
 
 import type { AnimalCard, PatternSpace, SpiritCard, TokenColour } from '../types/harmonies'
 
@@ -32,9 +33,9 @@ const BUILDING: TokenColour[] = ['mountain', 'building']      // on any base
 type Shape = [number, number][]
 const LINE2: Shape = [[0, 0], [1, 0]]
 const LINE3: Shape = [[0, 0], [1, 0], [2, 0]]
-const BEND: Shape = [[0, 0], [1, 0], [0, -1]]
+const BEND: Shape = [[0, 0], [1, 0], [-1, 1]]
 const TRIANGLE: Shape = [[0, 0], [1, 0], [0, 1]]
-const DIAMOND: Shape = [[0, 0], [1, 0], [1, -1], [0, 1]]
+const DIAMOND: Shape = [[0, 0], [0, 1], [1, 0], [-1, 1]]
 
 /** A habitat: the shape's spaces in order, each with its stack; `animal` is the index of the cube's space. */
 function habitat(shape: Shape, stacks: TokenColour[][], animal: number): PatternSpace[] {
