@@ -109,25 +109,34 @@ export function animalPoints(p: HarmoniesPlayer): number {
   return held + done
 }
 
-/** How many of the things a spirit counts are on a board. */
-export function spiritCount(bonus: SpiritBonus, board: Space[], score: BoardScore): number {
+/** How many of the things a spirit counts are on a board (types/harmonies.ts SpiritBonus). */
+export function spiritCount(bonus: SpiritBonus, side: BoardSide, board: Space[]): number {
+  const stacks = (colour: TokenColour, height: number) => board.filter(sp => top(sp) === colour && sp.stack.length === height).length
+  const fields = () => groupsOf(side, board, sp => top(sp) === 'field')
+  const buildings = () => groupsOf(side, board, sp => top(sp) === 'building' && sp.stack.length === 2)
   switch (bonus) {
-    case 'tallTree': return board.filter(sp => top(sp) === 'foliage' && sp.stack.length === 3).length
-    case 'tree': return board.filter(sp => top(sp) === 'foliage').length
+    case 'bush': return stacks('foliage', 1)
+    case 'tree': return stacks('foliage', 2)
+    case 'tallTree': return stacks('foliage', 3)
     case 'water': return board.filter(sp => top(sp) === 'water').length
-    case 'fieldSpace': return board.filter(sp => top(sp) === 'field').length
-    case 'field': return score.fieldGroups.length
-    case 'mountain3': return board.filter(sp => top(sp) === 'mountain' && sp.stack.length === 3).length
-    case 'mountain': return Object.keys(score.labels.mountains).length
-    case 'building': return Object.keys(score.labels.buildings).length
+    case 'mountain1': return stacks('mountain', 1)
+    case 'mountain2': return stacks('mountain', 2)
+    case 'mountain3': return stacks('mountain', 3)
+    case 'fieldAny': return fields().length
+    case 'field1': return fields().filter(g => g.length === 1).length
+    case 'field2': return fields().filter(g => g.length === 2).length
+    case 'field3plus': return fields().filter(g => g.length >= 3).length
+    case 'buildingGroupAny': return buildings().length
+    case 'buildingGroup2plus': return buildings().filter(g => g.length >= 2).length
+    case 'waterGroup2plus': return groupsOf(side, board, sp => top(sp) === 'water').filter(g => g.length >= 2).length
   }
 }
 
 /** A player's spirit bonus: nothing until its cube is on their board. */
-export function spiritPoints(p: HarmoniesPlayer, score: BoardScore): number {
+export function spiritPoints(side: BoardSide, p: HarmoniesPlayer): number {
   const spirit = p.spiritId ? SPIRIT_BY_ID[p.spiritId] : undefined
   if (!spirit || !p.board.some(sp => sp.cube === spirit.id)) return 0
-  return spirit.points * spiritCount(spirit.bonus, p.board, score)
+  return spirit.bonus.reduce((t, b) => t + b.points * spiritCount(b.count, side, p.board), 0)
 }
 
 export interface PlayerScore {
@@ -142,7 +151,7 @@ export function scorePlayer(st: HarmoniesState, pid: string): PlayerScore {
   const scores: Record<ScoreCategory, number> = {
     trees: board.trees, mountains: board.mountains, fields: board.fields, buildings: board.buildings, water: board.water,
     animals: animalPoints(p),
-    spirit: spiritPoints(p, board),
+    spirit: spiritPoints(st.side, p),
   }
   return { scores, total: (Object.keys(scores) as ScoreCategory[]).reduce((t, c) => t + scores[c], 0), board }
 }

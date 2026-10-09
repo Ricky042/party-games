@@ -207,17 +207,17 @@ export function SpiritCard({ spirit, size, onClick, picked, style }: { spirit: S
           <div style={{ ...T.heading, fontSize: 22, color: CARD.spiritInk, marginTop: 18, padding: '0 14px' }}>{spirit.name}</div>
           <div style={{ marginTop: 10 }}><PatternDiagram pattern={spirit.pattern} w={170} h={84} maxS={26} dark /></div>
           <div style={{ ...T.body, color: CARD.spiritInk, margin: '8px 16px 0' }}>{spirit.rule}</div>
-          <div style={{ ...T.lead, color: CARD.spiritInk, marginTop: 'auto', marginBottom: 14 }}>{spirit.points} each</div>
+          <div style={{ ...T.lead, color: CARD.spiritInk, marginTop: 'auto', marginBottom: 14 }}>{spirit.badge ?? `${spirit.points} each`}</div>
         </>
       ) : (
         <>
           <div style={{ marginTop: 8 }}><PatternDiagram pattern={spirit.pattern} w={64} h={30} maxS={12} dark /></div>
-          <div style={{ fontFamily: T.label.fontFamily, fontWeight: 760, fontSize: 12, lineHeight: '14px', marginTop: 'auto', marginBottom: 5 }}>{spirit.points} each</div>
+          <div style={{ fontFamily: T.label.fontFamily, fontWeight: 760, fontSize: 12, lineHeight: '14px', marginTop: 'auto', marginBottom: 5, whiteSpace: 'nowrap' }}>{spirit.badge ?? `${spirit.points} each`}</div>
         </>
       )}
     </>
   )
-  const label = `Nature's Spirit, ${spirit.name}: ${spirit.rule} ${spirit.points} points each.`
+  const label = `Nature's Spirit, ${spirit.name}: ${spirit.rule}`
   return onClick
     ? <button type="button" className="pg-focus pg-press" onClick={onClick} aria-label={label} aria-pressed={picked} style={{ ...face, ...style }}>{inner}</button>
     : <div role="img" aria-label={label} style={{ ...face, ...style }}>{inner}</div>

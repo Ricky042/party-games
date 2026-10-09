@@ -4,7 +4,7 @@ import {
   takeCard, placeCube, habitatMatches, undo, canEndTurn, endTurn, emptyBoard, harmoniesPatch, normalizeHarmonies, turnsLeft, skipTurn,
   pickSpirit, stackMatches,
 } from './harmoniesLogic'
-import { scoreBoard, scorePlayer, riverPoints, harmoniesWinners } from './harmoniesScore'
+import { scoreBoard, scorePlayer, riverPoints, harmoniesWinners, spiritCount } from './harmoniesScore'
 import { ANIMAL_CARDS, CARD_BY_ID, SPIRIT_BY_ID } from '../data/harmoniesCards'
 import { indexAt, rotateAxial } from '../components/harmonies/hexGrid'
 import type { BoardSide, HarmoniesState, Space, TokenColour } from '../types/harmonies'
@@ -139,39 +139,39 @@ describe('Harmonies: animal cards', () => {
     expect(undo(st, 'p0')!.row[0]).toBe(a)
 
     const full = room(2)
-    full.players.p0.cards = ['fox', 'owl', 'bee', 'hare'].map(cardId => ({ cardId, cubesLeft: 2 }))
+    full.players.p0.cards = ['ladybug', 'koala', 'bee', 'hare'].map(cardId => ({ cardId, cubesLeft: 2 }))
     expect(takeCard(full, 'p0', full.row[0])).toBe(null)
   })
 
   it('finds a habitat in each of its six turns, and never the same animal space twice', () => {
-    const fox = CARD_BY_ID.fox // field (the animal), next to a tree
+    const fox = CARD_BY_ID.ladybug // a field (the animal), next to a bush
     const centre = indexAt('A', 2, 1)
     for (let t = 0; t < 6; t++) {
       const [dq, dr] = rotateAxial(1, 0, t)
       const tree = indexAt('A', 2 + dq, 1 + dr)
-      const board = boardWith('A', { [centre]: ['field'], [tree]: ['trunk', 'foliage'] })
+      const board = boardWith('A', { [centre]: ['field'], [tree]: ['foliage'] })
       const m = habitatMatches('A', board, fox)
       expect(m).toHaveLength(1)
       expect(m[0].animal).toBe(centre)
     }
     // a cube on the animal's space uses that place up
     const tree = indexAt('A', 3, 1)
-    const used = boardWith('A', { [centre]: ['field'], [tree]: ['trunk', 'foliage'] })
-    used[centre].cube = 'fox'
+    const used = boardWith('A', { [centre]: ['field'], [tree]: ['foliage'] })
+    used[centre].cube = 'ladybug'
     expect(habitatMatches('A', used, fox)).toEqual([])
   })
 
   it('places a cube, uncovers the score, and finishes the card at the end of the turn', () => {
     let st = room(1)
     const centre = indexAt('A', 2, 1), tree = indexAt('A', 3, 1)
-    st.players.p0.board = boardWith('A', { [centre]: ['field'], [tree]: ['trunk', 'foliage'] })
-    st.players.p0.cards = [{ cardId: 'fox', cubesLeft: 1 }]
-    expect(placeCube(st, 'p0', 'fox', tree)).toBe(null) // the animal goes on the field
-    st = placeCube(st, 'p0', 'fox', centre)!
-    expect(st.players.p0.board[centre].cube).toBe('fox')
+    st.players.p0.board = boardWith('A', { [centre]: ['field'], [tree]: ['foliage'] })
+    st.players.p0.cards = [{ cardId: 'ladybug', cubesLeft: 1 }]
+    expect(placeCube(st, 'p0', 'ladybug', tree)).toBe(null) // the animal goes on the field
+    st = placeCube(st, 'p0', 'ladybug', centre)!
+    expect(st.players.p0.board[centre].cube).toBe('ladybug')
     expect(st.players.p0.cards[0].cubesLeft).toBe(0)
-    expect(scorePlayer(st, 'p0').scores.animals).toBe(14) // the fox's top value
-    expect(placeCube(st, 'p0', 'fox', centre)).toBe(null)
+    expect(scorePlayer(st, 'p0').scores.animals).toBe(17) // the card's top value
+    expect(placeCube(st, 'p0', 'ladybug', centre)).toBe(null)
     // undo gives the cube back
     expect(undo(st, 'p0')!.players.p0.cards[0].cubesLeft).toBe(1)
 
@@ -183,8 +183,8 @@ describe('Harmonies: animal cards', () => {
     }
     st = endTurn(st, 'p0')!
     expect(st.players.p0.cards).toEqual([])
-    expect(st.players.p0.finished).toEqual(['fox'])
-    expect(scorePlayer(st, 'p0').scores.animals).toBe(14)
+    expect(st.players.p0.finished).toEqual(['ladybug'])
+    expect(scorePlayer(st, 'p0').scores.animals).toBe(17)
   })
 })
 
@@ -197,10 +197,10 @@ describe('Harmonies: buildings in a habitat', () => {
     expect(stackMatches(['mountain', 'mountain'], ['mountain', 'building'])).toBe(false)
     expect(stackMatches(['trunk', 'foliage'], ['trunk', 'trunk', 'foliage'])).toBe(false) // everything else is exact
 
-    // the bat: a building next to a tall tree. Built on a trunk, it still counts.
+    // the squirrel: a building next to a tall tree. Built on a trunk, it still counts.
     const here = indexAt('A', 2, 1), tree = indexAt('A', 3, 1)
     const board = boardWith('A', { [here]: ['trunk', 'building'], [tree]: ['trunk', 'trunk', 'foliage'] })
-    expect(habitatMatches('A', board, CARD_BY_ID.bat).map(m => m.animal)).toEqual([here])
+    expect(habitatMatches('A', board, CARD_BY_ID.squirrel).map(m => m.animal)).toEqual([here])
   })
 })
 
@@ -228,16 +228,18 @@ describe('Harmonies: Nature\'s Spirits', () => {
 
   it('scores the bonus only once the spirit\'s cube is on the board', () => {
     let st = spiritRoom()
-    st.players.p0.spiritChoice = ['tortoise', 'stag']
+    st.players.p0.spiritChoice = ['tortoise', 'spiritDeer']
     st = pickSpirit(st, 'p0', 'tortoise')!
     st = pickSpirit(st, 'p1', st.players.p1.spiritChoice![0])!
-    // the tortoise: water next to a field; 1 point for each water space
-    const water = indexAt('A', 2, 1), field = indexAt('A', 3, 1)
-    st.players.p0.board = boardWith('A', { [water]: ['water'], [field]: ['field'], 0: ['water'], 1: ['water'] })
+    // the tortoise: a mountain two high, then two water in a line, its cube on the middle one; 2 for each water
+    const mountain = indexAt('A', 1, 1), middle = indexAt('A', 2, 1), end = indexAt('A', 3, 1)
+    st.players.p0.board = boardWith('A', { [mountain]: ['mountain', 'mountain'], [middle]: ['water'], [end]: ['water'] })
     expect(scorePlayer(st, 'p0').scores.spirit).toBe(0)
-    st = placeCube(st, 'p0', 'tortoise', water)!
+    expect(placeCube(st, 'p0', 'tortoise', end)).toBe(null)   // the cube goes on the middle water
+    st = placeCube(st, 'p0', 'tortoise', middle)!
     const score = scorePlayer(st, 'p0')
-    expect(score.scores.spirit).toBe(3 * SPIRIT_BY_ID.tortoise.points)
+    expect(SPIRIT_BY_ID.tortoise.bonus).toEqual([{ count: 'water', points: 2 }])
+    expect(score.scores.spirit).toBe(4)
     expect(score.scores.animals).toBe(0)   // the cube itself is worth nothing
     expect(score.total).toBe(score.scores.water + score.scores.spirit)
   })
@@ -247,6 +249,43 @@ describe('Harmonies: Nature\'s Spirits', () => {
     expect(st.phase).toBe('playing')
     expect(st.players.p0.spiritChoice).toBeUndefined()
     expect(scorePlayer(st, 'p0').scores.spirit).toBe(0)
+  })
+})
+
+describe('Harmonies: the official cards', () => {
+  it('has the 32 animals and 10 spirits, each a connected shape with one animal space', () => {
+    expect(ANIMAL_CARDS).toHaveLength(32)
+    expect(Object.keys(SPIRIT_BY_ID)).toHaveLength(10)
+    expect(new Set(Object.keys(CARD_BY_ID)).size).toBe(42)
+    const sizes = ANIMAL_CARDS.map(c => c.pattern.length)
+    expect(sizes.filter(n => n === 2)).toHaveLength(10)   // lines of two
+    expect(sizes.filter(n => n === 3)).toHaveLength(20)   // 6 bends, 7 triangles, 7 lines of three
+    expect(sizes.filter(n => n === 4)).toHaveLength(2)    // diamonds
+  })
+
+  it('scores each spirit\'s bonus as the card says', () => {
+    const points = (id: string, fill: Record<number, TokenColour[]>) => {
+      const board = boardWith('A', fill)
+      return SPIRIT_BY_ID[id].bonus.reduce((t, b) => t + b.points * spiritCount(b.count, 'A', board), 0)
+    }
+    // owl: bush +3, tree +3, tall tree +1
+    expect(points('spiritOwl', { 0: ['foliage'], 2: ['trunk', 'foliage'], 4: ['trunk', 'trunk', 'foliage'] })).toBe(7)
+    // butterfly: +5 for each field, even a field of one (0 and 1 touch; 4 is on its own)
+    expect(points('spiritButterfly', { 0: ['field'], 1: ['field'], 4: ['field'] })).toBe(10)
+    // black cat: +4 for each building or group of buildings (0 and 1 touch; 4 is on its own); a base alone isn't one
+    expect(points('spiritCat', { 0: ['mountain', 'building'], 1: ['trunk', 'building'], 4: ['building', 'building'], 22: ['building'] })).toBe(8)
+    // great egret: +6 only for groups of two or more buildings
+    expect(points('spiritEgret', { 0: ['mountain', 'building'], 1: ['trunk', 'building'], 4: ['building', 'building'] })).toBe(6)
+    // mountain goat: +4 for each mountain two or three high, alone or not
+    expect(points('spiritGoat', { 0: ['mountain'], 2: ['mountain', 'mountain'], 4: ['mountain', 'mountain', 'mountain'] })).toBe(8)
+    // beaver: +3, +3, +1 by height
+    expect(points('spiritBeaver', { 0: ['mountain'], 2: ['mountain', 'mountain'], 4: ['mountain', 'mountain', 'mountain'] })).toBe(7)
+    // lion: +2 a lone field, +2 a field of two, +10 a field of three or more
+    expect(points('spiritLion', { 4: ['field'], 0: ['field'], 1: ['field'], 18: ['field'], 19: ['field'], 20: ['field'] })).toBe(14)
+    // deer: +4 for each tree and tall tree, nothing for a bush
+    expect(points('spiritDeer', { 0: ['foliage'], 2: ['trunk', 'foliage'], 4: ['trunk', 'trunk', 'foliage'] })).toBe(8)
+    // dragonfly: +7 for each group of two or more water
+    expect(points('spiritDragonfly', { 0: ['water'], 1: ['water'], 4: ['water'], 18: ['water'], 19: ['water'] })).toBe(14)
   })
 })
 

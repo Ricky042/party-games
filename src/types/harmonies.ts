@@ -59,9 +59,16 @@ export interface AnimalCard {
   scores: number[]
 }
 
-/** What a Nature's Spirit counts: tall trees, every tree and bush, water spaces, field spaces, fields (groups of
- *  two or more), mountains three high, mountains that score, or buildings that score. */
-export type SpiritBonus = 'tallTree' | 'tree' | 'water' | 'fieldSpace' | 'field' | 'mountain3' | 'mountain' | 'building'
+/**
+ * What a Nature's Spirit can count on your board:
+ *   bush, tree (two high), tallTree (three high) · water (each space) · mountain1 / mountain2 / mountain3 (by
+ *   height, touching another or not) · fieldAny (each field, even of one), field1 / field2 / field3plus (fields of
+ *   exactly one, exactly two, three or more) · buildingGroupAny (each building or group of touching buildings),
+ *   buildingGroup2plus (groups of two or more) · waterGroup2plus (groups of two or more touching water spaces)
+ */
+export type SpiritBonus =
+  | 'bush' | 'tree' | 'tallTree' | 'water' | 'mountain1' | 'mountain2' | 'mountain3'
+  | 'fieldAny' | 'field1' | 'field2' | 'field3plus' | 'buildingGroupAny' | 'buildingGroup2plus' | 'waterGroup2plus'
 
 /** Nature's Spirit: an animal card with one cube and a scoring rule instead of a ladder (§7.4). */
 export interface SpiritCard {
@@ -71,10 +78,12 @@ export interface SpiritCard {
   pattern: PatternSpace[]
   /** one short sentence, shown on the card */
   rule: string
-  /** points for each thing the bonus counts: the card shows "{points} each" */
+  /** the headline number (the card shows `badge`, or "{points} each" without one) */
   points: number
-  /** what the bonus counts on your board at the end, once the spirit's cube is placed */
-  bonus: SpiritBonus
+  /** a few characters for the foot of the card, e.g. "+3 · +3 · +1" */
+  badge?: string
+  /** what it pays for at the end, once the spirit's cube is on your board: each line is points per thing counted */
+  bonus: { count: SpiritBonus; points: number }[]
 }
 
 export type HarmoniesPhase = 'lobby' | 'spirits' | 'playing' | 'lastRound' | 'ended'

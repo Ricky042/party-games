@@ -76,19 +76,19 @@ describe('the Harmonies bot', () => {
     const field = indexAt('A', 2, 1), tree = indexAt('A', 3, 1)
     st.players.b0.board = emptyBoard('A')
     st.players.b0.board[field] = { stack: ['field'] }
-    st.players.b0.board[tree] = { stack: ['trunk', 'foliage'] }
-    st.players.b0.cards = [{ cardId: 'fox', cubesLeft: 4 }]
+    st.players.b0.board[tree] = { stack: ['foliage'] }
+    st.players.b0.cards = [{ cardId: 'ladybug', cubesLeft: 5 }]
     const next = botStep(st, rng(1))!
-    expect(next.players.b0.board[field].cube).toBe('fox')
+    expect(next.players.b0.board[field].cube).toBe('ladybug')
     expect(scorePlayer(next, 'b0').scores.animals).toBe(2)
   })
 
   it('sees a habitat coming together, and values a finished tree over a bare trunk', () => {
-    const fox = CARD_BY_ID.fox
+    const fox = CARD_BY_ID.koala   // a tree (the animal) next to a bush
     const field = indexAt('A', 2, 1), tree = indexAt('A', 3, 1)
     const none = emptyBoard('A')
-    const half = emptyBoard('A'); half[field] = { stack: ['field'] }; half[tree] = { stack: ['trunk'] }
-    const full = emptyBoard('A'); full[field] = { stack: ['field'] }; full[tree] = { stack: ['trunk', 'foliage'] }
+    const half = emptyBoard('A'); half[field] = { stack: ['trunk'] }; half[tree] = { stack: ['foliage'] }
+    const full = emptyBoard('A'); full[field] = { stack: ['trunk', 'foliage'] }; full[tree] = { stack: ['foliage'] }
     expect(habitatProgress('A', full, fox)).toBe(1)
     expect(habitatProgress('A', half, fox)).toBeGreaterThan(habitatProgress('A', none, fox))
     expect(habitatProgress('A', half, fox)).toBeLessThan(1)

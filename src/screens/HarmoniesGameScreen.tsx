@@ -392,7 +392,7 @@ function CardSheet({ card, st, myId, myTurn, places, how, onHow, onTake, onPlace
             </div>
             {anyBase && <p style={{ ...T.small, color: C.smoke, margin: '10px 0 0' }}>The building can stand on any base: a mountain, a trunk or another building.</p>}
             <p style={{ ...T.body, color: C.chalk, margin: '10px 0 0' }}>
-              {spirit ? `${spirit.points} points at the end ${spirit.rule.charAt(0).toLowerCase()}${spirit.rule.slice(1)}` : `Scores: ${card.scores.join(', ')}.`} On your board now: {places} {places === 1 ? 'place' : 'places'}.
+              {spirit ? `At the end: ${spirit.rule.charAt(0).toLowerCase()}${spirit.rule.slice(1)}` : `Scores: ${card.scores.join(', ')}.`} On your board now: {places} {places === 1 ? 'place' : 'places'}.
             </p>
           </div>
         ) : (
