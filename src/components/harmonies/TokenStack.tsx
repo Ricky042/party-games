@@ -95,6 +95,8 @@ export function StackGlyph({ stack, s, x = 0, y = 0, cube, ghostCube, rim = 0.5,
   const all: { c: TokenColour; ghost?: boolean }[] = [...stack.map(c => ({ c })), ...(preview ? [{ c: preview, ghost: true }] : [])]
   const n = all.length
   const rimW = Math.max(0.8, s * 0.035)
+  // On a card (`full`), a building may stand on any base, so its base is drawn in all three colours at once
+  const anyBase = !!full && !preview && n === 2 && all[1].c === 'building'
   const parts: ReactElement[] = []
   if (n > 0) parts.push(<ellipse key="sh" cx={0} cy={f2(g.ground - g.ry * 0.85)} rx={f2(g.rx * 1.1)} ry={f2(g.ry * 1.05)} fill="rgba(0,0,0,.42)" />)
   all.forEach((tok, k) => {
@@ -105,8 +107,22 @@ export function StackGlyph({ stack, s, x = 0, y = 0, cube, ghostCube, rim = 0.5,
     const op = tok.ghost ? 0.55 : 1
     parts.push(
       <g key={k} opacity={op}>
-        <path d={band} fill={a.side} stroke={MARK_INK} strokeOpacity={rim} strokeWidth={rimW} />
-        <path d={seam} fill="none" stroke={a.seam} strokeWidth={Math.max(1, s * 0.05)} />
+        {anyBase && k === 0 ? (
+          // a building on a card: its base is drawn in thirds (mountain, trunk, building), because any of them will do
+          <>
+            {(['mountain', 'trunk', 'building'] as TokenColour[]).map((c, i) => {
+              const x1 = -g.rx + (2 * g.rx * i) / 3, x2 = -g.rx + (2 * g.rx * (i + 1)) / 3
+              // the band's top and bottom edges follow the front of the token's rim
+              const dip = (x: number) => g.ry * Math.sqrt(Math.max(0, 1 - (x / g.rx) ** 2))
+              const d = `M${f2(x1)} ${f2(cy + dip(x1))}L${f2(x1)} ${f2(cy + g.t + dip(x1))}A${f2(g.rx)} ${f2(g.ry)} 0 0 0 ${f2(x2)} ${f2(cy + g.t + dip(x2))}L${f2(x2)} ${f2(cy + dip(x2))}A${f2(g.rx)} ${f2(g.ry)} 0 0 1 ${f2(x1)} ${f2(cy + dip(x1))}Z`
+              return <path key={c} d={d} fill={TOKENS[c].side} />
+            })}
+            <path d={band} fill="none" stroke={MARK_INK} strokeOpacity={rim} strokeWidth={rimW} />
+          </>
+        ) : (
+          <path d={band} fill={a.side} stroke={MARK_INK} strokeOpacity={rim} strokeWidth={rimW} />
+        )}
+        <path d={seam} fill="none" stroke={anyBase && k === 0 ? MARK_INK : a.seam} strokeOpacity={anyBase && k === 0 ? 0.55 : 1} strokeWidth={Math.max(1, s * 0.05)} />
         {k < n - 1 && (
           // the light edge just under the next token: dark seam + light edge mark every boundary (≥3 : 1, spec §3)
           <path d={`M${f2(-g.rx * 0.98)} ${f2(cy + Math.max(1.2, s * 0.05))}A${f2(g.rx)} ${f2(g.ry)} 0 0 0 ${f2(g.rx * 0.98)} ${f2(cy + Math.max(1.2, s * 0.05))}`}
