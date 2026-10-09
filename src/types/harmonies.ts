@@ -59,7 +59,11 @@ export interface AnimalCard {
   scores: number[]
 }
 
-/** Nature's Spirit: an animal card with a scoring rule instead of a ladder (§7.4). */
+/** What a Nature's Spirit counts: tall trees, every tree and bush, water spaces, field spaces, fields (groups of
+ *  two or more), mountains three high, mountains that score, or buildings that score. */
+export type SpiritBonus = 'tallTree' | 'tree' | 'water' | 'fieldSpace' | 'field' | 'mountain3' | 'mountain' | 'building'
+
+/** Nature's Spirit: an animal card with one cube and a scoring rule instead of a ladder (§7.4). */
 export interface SpiritCard {
   id: string
   name: string
@@ -67,8 +71,10 @@ export interface SpiritCard {
   pattern: PatternSpace[]
   /** one short sentence, shown on the card */
   rule: string
-  /** points per instance of the pattern, or a fixed value: the card shows "{points} each" */
+  /** points for each thing the bonus counts: the card shows "{points} each" */
   points: number
+  /** what the bonus counts on your board at the end, once the spirit's cube is placed */
+  bonus: SpiritBonus
 }
 
 export type HarmoniesPhase = 'lobby' | 'spirits' | 'playing' | 'lastRound' | 'ended'

@@ -60,7 +60,7 @@ export function HarmoniesLobbyScreen({ game }: { game: GameHook }) {
     setBotSheet(null)
     updateRoomPaths({ [`players/${id}`]: null, seatOrder: ordered.filter(x => x !== id) })
   }
-  const summary = `Side ${st.side} · ${st.side === 'A' ? 'rivers' : 'islands'} · Scores ${st.runningScores ? 'shown' : 'hidden'}`
+  const summary = `Side ${st.side} · ${st.side === 'A' ? 'rivers' : 'islands'} · Spirits ${st.spirits ? 'on' : 'off'} · Scores ${st.runningScores ? 'shown' : 'hidden'}`
 
   async function handleStart() {
     if (!st || starting) return
@@ -108,6 +108,16 @@ export function HarmoniesLobbyScreen({ game }: { game: GameHook }) {
                 {st.side === 'A'
                   ? 'Side A: 23 spaces. Water scores for your longest river.'
                   : 'Side B: 25 spaces. Water scores for each island it cuts off.'}
+              </p>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <Segmented<'off' | 'on'> label="Nature’s Spirits" value={st.spirits ? 'on' : 'off'}
+                options={[{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }]}
+                onChange={v => updateRoomPaths({ spirits: v === 'on' })} />
+              <p style={{ ...T.small, color: C.smoke, margin: 0 }}>
+                {st.spirits
+                  ? 'Everyone is dealt two spirits and keeps one. It’s held like an animal card with one cube; once that’s on your board, its bonus scores at the end.'
+                  : 'A variant: each player keeps a spirit card with its own end-of-game bonus.'}
               </p>
             </div>
             <Segmented<'shown' | 'hidden'> label="Running scores" value={st.runningScores ? 'shown' : 'hidden'}

@@ -62,17 +62,45 @@ export const ANIMAL_CARDS: AnimalCard[] = [
     pattern: [{ dq: 0, dr: 0, stack: ['mountain'], animal: true }, { dq: 1, dr: 0, stack: ['field'] }, { dq: 0, dr: 1, stack: ['water'] }] },
 ]
 
+// Nature's Spirits (the variant; the host turns it on in the lobby). As in the published game: each player is
+// dealt two and keeps one; it's held like an animal card and counts towards the four; it has a single cube, worth
+// nothing itself; once that cube is on your board, the spirit's bonus is scored at the end. The spirits themselves
+// (habitats and bonuses) are ours.
 export const SPIRIT_CARDS: SpiritCard[] = [
-  { id: 'stag', name: 'Spirit of the stag', glyph: 'stag', points: 4,
-    rule: 'Every tall tree next to a mountain two high.',
+  { id: 'stag', name: 'Spirit of the stag', glyph: 'stag', points: 3, bonus: 'tallTree',
+    rule: 'For each of your tall trees.',
     pattern: [{ dq: 0, dr: 0, stack: ['trunk', 'trunk', 'foliage'], animal: true }, { dq: 1, dr: 0, stack: ['mountain', 'mountain'] }] },
-  { id: 'tortoise', name: 'Spirit of the tortoise', glyph: 'tortoise', points: 3,
-    rule: 'Every water space next to a field.',
+  { id: 'tortoise', name: 'Spirit of the tortoise', glyph: 'tortoise', points: 1, bonus: 'water',
+    rule: 'For each of your water spaces.',
     pattern: [{ dq: 0, dr: 0, stack: ['water'], animal: true }, { dq: 1, dr: 0, stack: ['field'] }] },
+  { id: 'spiritBear', name: 'Spirit of the bear', glyph: 'paw', points: 3, bonus: 'mountain3',
+    rule: 'For each of your mountains three high.',
+    pattern: [{ dq: 0, dr: 0, stack: ['mountain', 'mountain', 'mountain'], animal: true }, { dq: 1, dr: 0, stack: ['trunk', 'foliage'] }] },
+  { id: 'spiritSwallow', name: 'Spirit of the swallow', glyph: 'paw', points: 3, bonus: 'building',
+    rule: 'For each of your buildings that scores.',
+    pattern: [{ dq: 0, dr: 0, stack: ['mountain', 'building'], animal: true }, { dq: 1, dr: 0, stack: ['field'] }] },
+  { id: 'spiritMouse', name: 'Spirit of the harvest mouse', glyph: 'paw', points: 3, bonus: 'field',
+    rule: 'For each of your fields of two or more.',
+    pattern: [{ dq: 0, dr: 0, stack: ['field'], animal: true }, { dq: 1, dr: 0, stack: ['field'] }, { dq: 0, dr: 1, stack: ['foliage'] }] },
+  { id: 'spiritWren', name: 'Spirit of the wren', glyph: 'paw', points: 1, bonus: 'tree',
+    rule: 'For each of your trees and bushes.',
+    pattern: [{ dq: 0, dr: 0, stack: ['foliage'], animal: true }, { dq: 1, dr: 0, stack: ['trunk', 'foliage'] }] },
+  { id: 'spiritIbex', name: 'Spirit of the ibex', glyph: 'paw', points: 1, bonus: 'mountain',
+    rule: 'For each of your mountains that scores.',
+    pattern: [{ dq: 0, dr: 0, stack: ['mountain', 'mountain'], animal: true }, { dq: 1, dr: 0, stack: ['mountain', 'mountain'] }] },
+  { id: 'spiritLark', name: 'Spirit of the lark', glyph: 'paw', points: 1, bonus: 'fieldSpace',
+    rule: 'For each of your field spaces.',
+    pattern: [{ dq: 0, dr: 0, stack: ['field'], animal: true }, { dq: 1, dr: 0, stack: ['foliage'] }] },
 ]
 
-export const CARD_BY_ID: Record<string, AnimalCard> = Object.fromEntries(ANIMAL_CARDS.map(c => [c.id, c]))
 export const SPIRIT_BY_ID: Record<string, SpiritCard> = Object.fromEntries(SPIRIT_CARDS.map(c => [c.id, c]))
+
+/** Every card that can be held, by id. A spirit is held as a card with one cube and no points of its own. */
+export const CARD_BY_ID: Record<string, AnimalCard> = Object.fromEntries([
+  ...ANIMAL_CARDS.map(c => [c.id, c] as const),
+  ...SPIRIT_CARDS.map(c => [c.id, { id: c.id, name: c.name, glyph: c.glyph, pattern: c.pattern, scores: [0] }] as const),
+])
+export const isSpirit = (cardId: string) => cardId in SPIRIT_BY_ID
 
 /** The score a held card shows: the highest value uncovered (0 while every cube is still on it). */
 export function cardScore(card: AnimalCard, cubesLeft: number): number {

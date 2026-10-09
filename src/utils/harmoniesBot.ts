@@ -8,19 +8,23 @@
 //   medium  picks the dish whose three tokens it can place best, one token at a time
 //   hard    as medium, but compares the dishes by trying their tokens in every order, and weighs its cards more
 import type { AnimalCard, BoardSide, BotLevel, HarmoniesState, HeldCard, Space, TokenColour } from '../types/harmonies'
-import { CARD_BY_ID } from '../data/harmoniesCards'
+import { CARD_BY_ID, isSpirit } from '../data/harmoniesCards'
 import { neighbours, patternSpaces } from '../components/harmonies/hexGrid'
 import {
   takeDish, placeToken, discardToken, takeCard, placeCube, endTurn, canEndTurn, canPlace, habitatMatches, heldCount,
-  MAX_HELD_CARDS, skipTurn,
+  stackMatches, MAX_HELD_CARDS, skipTurn,
 } from './harmoniesLogic'
 import { scoreBoard } from './harmoniesScore'
 
 type Rng = () => number
 
 const top = (sp: Space): TokenColour | undefined => sp.stack[sp.stack.length - 1]
-const isPrefix = (have: TokenColour[], want: TokenColour[]) => have.length < want.length && have.every((c, i) => c === want[i])
-const sameStack = (a: TokenColour[], b: TokenColour[]) => a.length === b.length && a.every((c, i) => c === b[i])
+/** Part built (or empty) and still able to become what the card wants. A building takes any base. */
+const isPrefix = (have: TokenColour[], want: TokenColour[]) => {
+  if (have.length >= want.length) return false
+  if (want.length === 2 && want[1] === 'building') return have.length === 0 || have[0] === 'mountain' || have[0] === 'trunk' || have[0] === 'building'
+  return have.every((c, i) => c === want[i])
+}
 
 /** How far along the best placement of a card's habitat is, 0 to 1 (1 = it's on the board, ready for its animal). */
 export function habitatProgress(side: BoardSide, board: Space[], card: AnimalCard): number {
@@ -33,7 +37,7 @@ export function habitatProgress(side: BoardSide, board: Space[], card: AnimalCar
       let sum = 0, possible = true
       for (let k = 0; k < spaces.length && possible; k++) {
         const have = board[spaces[k]].stack, want = card.pattern[k].stack
-        if (sameStack(have, want)) sum += 1
+        if (stackMatches(have, want)) sum += 1
         // part built (or still empty) and not spoken for by an animal: it can still become what's needed
         else if (isPrefix(have, want) && !board[spaces[k]].cube) sum += 0.25 + 0.5 * (have.length / want.length)
         else possible = false
@@ -46,6 +50,7 @@ export function habitatProgress(side: BoardSide, board: Space[], card: AnimalCar
 
 /** What the next cube of a held card is worth: the step up the ladder it would uncover. */
 const nextGain = (card: AnimalCard, held: HeldCard) => {
+  if (isSpirit(card.id)) return 6   // a spirit's cube scores nothing itself: it's worth about what its bonus brings
   const placed = card.scores.length - held.cubesLeft
   return card.scores[placed] - (placed > 0 ? card.scores[placed - 1] : 0)
 }

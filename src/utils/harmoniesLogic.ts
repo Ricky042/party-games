@@ -8,7 +8,7 @@
 //   the end = the bag can't refill a dish, or a player has two or fewer empty spaces; play goes on until everyone
 //             has had the same number of turns.
 import type { AnimalCard, BoardSide, BotLevel, HarmoniesPlayer, HarmoniesState, Space, TokenColour, TurnInProgress } from '../types/harmonies'
-import { ANIMAL_CARDS, CARD_BY_ID } from '../data/harmoniesCards'
+import { ANIMAL_CARDS, CARD_BY_ID, SPIRIT_CARDS, SPIRIT_BY_ID } from '../data/harmoniesCards'
 import { SPACE_COUNT, patternSpaces } from '../components/harmonies/hexGrid'
 
 export const HARMONIES_MIN_PLAYERS = 1
@@ -77,12 +77,35 @@ export function startHarmonies(st: HarmoniesState, rng: Rng = Math.random): Harm
   seats.forEach((id, seatIndex) => {
     players[id] = reseat(st.players[id], seatIndex, emptyBoard(st.side))
   })
+  // Nature's Spirits: everyone is dealt two and keeps one before the first turn (a bot keeps one at once)
+  if (st.spirits) {
+    const spirits = shuffled(SPIRIT_CARDS.map(c => c.id), rng)
+    for (const id of seats) {
+      const pair: [string, string] = [spirits.shift()!, spirits.shift()!]
+      if (players[id].bot) { players[id].spiritId = pair[0]; players[id].cards = [{ cardId: pair[0], cubesLeft: 1 }] }
+      else players[id].spiritChoice = pair
+    }
+  }
+  const choosing = seats.some(id => players[id].spiritChoice)
   return {
     gameType: 'harmonies', roomCode: st.roomCode, hostId: st.hostId, createdAt: st.createdAt,
-    side: st.side, spirits: false, runningScores: st.runningScores,
-    phase: 'playing', players, seatOrder: seats, turn: seats[0], round: 0,
+    side: st.side, spirits: st.spirits, runningScores: st.runningScores,
+    phase: choosing ? 'spirits' : 'playing', players, seatOrder: seats, turn: seats[0], round: 0,
     supply, bag, bagCount: bag.length, row, deck, deckCount: deck.length,
   }
+}
+
+/** Keep one of the two Nature's Spirits you were dealt. The game starts when everyone has. */
+export function pickSpirit(st: HarmoniesState, pid: string, spiritId: string): HarmoniesState | null {
+  const p = st.players[pid]
+  if (st.phase !== 'spirits' || !p?.spiritChoice?.includes(spiritId) || !SPIRIT_BY_ID[spiritId]) return null
+  const next = clone(st)
+  const me = next.players[pid]
+  delete me.spiritChoice
+  me.spiritId = spiritId
+  me.cards.push({ cardId: spiritId, cubesLeft: 1 })
+  if (!next.seatOrder.some(id => next.players[id].spiritChoice)) next.phase = 'playing'
+  return next
 }
 
 /** Back to the lobby with the same players and settings. */
@@ -93,7 +116,7 @@ export function harmoniesToLobby(st: HarmoniesState): HarmoniesState {
   })
   return {
     gameType: 'harmonies', roomCode: st.roomCode, hostId: st.hostId, createdAt: st.createdAt,
-    side: st.side, spirits: false, runningScores: st.runningScores,
+    side: st.side, spirits: st.spirits, runningScores: st.runningScores,
     phase: 'lobby', players, seatOrder: Object.keys(players).sort((a, b) => players[a].seatIndex - players[b].seatIndex),
     turn: st.hostId, round: 0, supply: [], bag: [], bagCount: 0, row: [], deck: [], deckCount: 0,
   }
@@ -193,6 +216,16 @@ export function takeCard(st: HarmoniesState, pid: string, cardId: string): Harmo
 
 const sameStack = (a: TokenColour[], b: TokenColour[]) => a.length === b.length && a.every((x, i) => x === b[i])
 
+/**
+ * Does a stack on the board satisfy the stack a card asks for? It has to be the same, except for a building: a
+ * card that shows a building is met by a building on any base (a mountain, a trunk or another building),
+ * whichever one the card happens to draw.
+ */
+export function stackMatches(have: TokenColour[], want: TokenColour[]): boolean {
+  if (want.length === 2 && want[1] === 'building') return have.length === 2 && have[1] === 'building'
+  return sameStack(have, want)
+}
+
 export interface HabitatMatch { spaces: number[]; animal: number }
 
 /** Every place a card's habitat sits on a board, in any of its six turns, where the animal's space is still free. */
@@ -204,7 +237,7 @@ export function habitatMatches(side: BoardSide, board: Space[], card: AnimalCard
     for (let turns = 0; turns < 6; turns++) {
       const spaces = patternSpaces(side, anchor, card.pattern, turns)
       if (!spaces) continue
-      if (!spaces.every((i, k) => sameStack(board[i].stack, card.pattern[k].stack))) continue
+      if (!spaces.every((i, k) => stackMatches(board[i].stack, card.pattern[k].stack))) continue
       const animal = spaces[animalAt]
       if (board[animal].cube) continue
       const key = `${[...spaces].sort((a, b) => a - b).join(',')}@${animal}`
@@ -336,7 +369,7 @@ export function turnsLeft(st: HarmoniesState): string[] {
 
 // ── Firebase ──────────────────────────────────────────────────────────────────────────────────────
 
-const PLAYER_FIELDS: (keyof HarmoniesPlayer)[] = ['name', 'isHost', 'seatIndex', 'board', 'cards', 'finished', 'bot']
+const PLAYER_FIELDS: (keyof HarmoniesPlayer)[] = ['name', 'isHost', 'seatIndex', 'board', 'cards', 'finished', 'bot', 'spiritId', 'spiritChoice']
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 /**
@@ -381,6 +414,8 @@ export function normalizeHarmonies(raw: unknown): HarmoniesState {
       id, name: p.name, isHost: !!p.isHost, connected: p.connected !== false, seatIndex: p.seatIndex ?? 0,
       board, cards: arr(p.cards), finished: arr(p.finished),
       ...(p.bot === 'easy' || p.bot === 'medium' || p.bot === 'hard' ? { bot: p.bot } : {}),
+      ...(p.spiritId ? { spiritId: p.spiritId } : {}),
+      ...(arr<string>(p.spiritChoice).length === 2 ? { spiritChoice: arr<string>(p.spiritChoice) as [string, string] } : {}),
     }
   }
   const hand = g.hand
@@ -395,7 +430,7 @@ export function normalizeHarmonies(raw: unknown): HarmoniesState {
   return {
     gameType: 'harmonies', roomCode: g.roomCode, phase: g.phase ?? 'lobby', hostId: g.hostId, createdAt: g.createdAt ?? 0,
     players, seatOrder: arr<string>(g.seatOrder).filter(id => players[id]),
-    side, spirits: false, runningScores: g.runningScores !== false,
+    side, spirits: g.spirits === true, runningScores: g.runningScores !== false,
     turn: g.turn, round: g.round ?? 0,
     supply: inGame ? Array.from({ length: DISHES }, (_, i) => arr<TokenColour>(at(g.supply, i))) : [],
     bag: arr<TokenColour>(g.bag), bagCount: g.bagCount ?? 0,

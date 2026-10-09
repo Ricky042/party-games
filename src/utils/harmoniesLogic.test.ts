@@ -2,9 +2,10 @@ import { describe, it, expect } from 'vitest'
 import {
   buildInitialHarmoniesState, buildHarmoniesPlayer, startHarmonies, canPlace, legalSpaces, takeDish, placeToken, discardToken,
   takeCard, placeCube, habitatMatches, undo, canEndTurn, endTurn, emptyBoard, harmoniesPatch, normalizeHarmonies, turnsLeft, skipTurn,
+  pickSpirit, stackMatches,
 } from './harmoniesLogic'
 import { scoreBoard, scorePlayer, riverPoints, harmoniesWinners } from './harmoniesScore'
-import { CARD_BY_ID } from '../data/harmoniesCards'
+import { ANIMAL_CARDS, CARD_BY_ID, SPIRIT_BY_ID } from '../data/harmoniesCards'
 import { indexAt, rotateAxial } from '../components/harmonies/hexGrid'
 import type { BoardSide, HarmoniesState, Space, TokenColour } from '../types/harmonies'
 
@@ -33,7 +34,7 @@ describe('Harmonies: setting up', () => {
     expect(st.bag).toHaveLength(105)
     expect(st.bagCount).toBe(105)
     expect(st.row.filter(Boolean)).toHaveLength(5)
-    expect(new Set([...st.row, ...st.deck]).size).toBe(Object.keys(CARD_BY_ID).length)
+    expect(new Set([...st.row, ...st.deck]).size).toBe(ANIMAL_CARDS.length)
     expect(st.players.p0.board).toHaveLength(23)
     expect(room(2, 'B').players.p0.board).toHaveLength(25)
     expect(st.turn).toBe('p0')
@@ -184,6 +185,68 @@ describe('Harmonies: animal cards', () => {
     expect(st.players.p0.cards).toEqual([])
     expect(st.players.p0.finished).toEqual(['fox'])
     expect(scorePlayer(st, 'p0').scores.animals).toBe(14)
+  })
+})
+
+describe('Harmonies: buildings in a habitat', () => {
+  it('accepts a building on any base, whichever one the card draws', () => {
+    expect(stackMatches(['trunk', 'building'], ['mountain', 'building'])).toBe(true)
+    expect(stackMatches(['building', 'building'], ['mountain', 'building'])).toBe(true)
+    expect(stackMatches(['mountain', 'building'], ['trunk', 'building'])).toBe(true)
+    expect(stackMatches(['building'], ['mountain', 'building'])).toBe(false)        // a base alone isn't a building
+    expect(stackMatches(['mountain', 'mountain'], ['mountain', 'building'])).toBe(false)
+    expect(stackMatches(['trunk', 'foliage'], ['trunk', 'trunk', 'foliage'])).toBe(false) // everything else is exact
+
+    // the bat: a building next to a tall tree. Built on a trunk, it still counts.
+    const here = indexAt('A', 2, 1), tree = indexAt('A', 3, 1)
+    const board = boardWith('A', { [here]: ['trunk', 'building'], [tree]: ['trunk', 'trunk', 'foliage'] })
+    expect(habitatMatches('A', board, CARD_BY_ID.bat).map(m => m.animal)).toEqual([here])
+  })
+})
+
+describe('Harmonies: Nature\'s Spirits', () => {
+  function spiritRoom() {
+    const st = buildInitialHarmoniesState('ABCDEF', 'p0', 'P0')
+    st.players.p1 = buildHarmoniesPlayer('p1', 'P1', false, 1); st.seatOrder.push('p1')
+    st.spirits = true
+    return startHarmonies(st, rng(9))!
+  }
+
+  it('deals two to each player, and starts once everyone has kept one', () => {
+    let st = spiritRoom()
+    expect(st.phase).toBe('spirits')
+    const [a] = st.players.p0.spiritChoice!
+    expect(new Set([...st.players.p0.spiritChoice!, ...st.players.p1.spiritChoice!]).size).toBe(4)
+    expect(pickSpirit(st, 'p0', 'not-a-spirit')).toBe(null)
+    st = pickSpirit(st, 'p0', a)!
+    expect(st.phase).toBe('spirits')
+    expect(st.players.p0.cards).toEqual([{ cardId: a, cubesLeft: 1 }])   // it counts as one of the four
+    st = pickSpirit(st, 'p1', st.players.p1.spiritChoice![1])!
+    expect(st.phase).toBe('playing')
+    expect(st.players.p1.spiritChoice).toBeUndefined()
+  })
+
+  it('scores the bonus only once the spirit\'s cube is on the board', () => {
+    let st = spiritRoom()
+    st.players.p0.spiritChoice = ['tortoise', 'stag']
+    st = pickSpirit(st, 'p0', 'tortoise')!
+    st = pickSpirit(st, 'p1', st.players.p1.spiritChoice![0])!
+    // the tortoise: water next to a field; 1 point for each water space
+    const water = indexAt('A', 2, 1), field = indexAt('A', 3, 1)
+    st.players.p0.board = boardWith('A', { [water]: ['water'], [field]: ['field'], 0: ['water'], 1: ['water'] })
+    expect(scorePlayer(st, 'p0').scores.spirit).toBe(0)
+    st = placeCube(st, 'p0', 'tortoise', water)!
+    const score = scorePlayer(st, 'p0')
+    expect(score.scores.spirit).toBe(3 * SPIRIT_BY_ID.tortoise.points)
+    expect(score.scores.animals).toBe(0)   // the cube itself is worth nothing
+    expect(score.total).toBe(score.scores.water + score.scores.spirit)
+  })
+
+  it('is off unless the host turns it on', () => {
+    const st = room(2)
+    expect(st.phase).toBe('playing')
+    expect(st.players.p0.spiritChoice).toBeUndefined()
+    expect(scorePlayer(st, 'p0').scores.spirit).toBe(0)
   })
 })
 

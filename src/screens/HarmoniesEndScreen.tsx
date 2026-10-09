@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { harmoniesToLobby, harmoniesPatch } from '../utils/harmoniesLogic'
-import { scorePlayer, harmoniesWinners, SCORE_CATEGORIES } from '../utils/harmoniesScore'
-import { harmoniesSeats, listWords, HARMONIES_CATEGORIES } from '../utils/harmoniesView'
+import { scorePlayer, harmoniesWinners, categoriesFor } from '../utils/harmoniesScore'
+import { harmoniesSeats, listWords, harmoniesCategories } from '../utils/harmoniesView'
 import { ConfirmRoomExit } from '../components/shared'
 import { Screen, TopStrip, ActionTray, PrimaryButton, SecondaryButton, DangerButton, WaitingTray } from '../design/components'
 import { C, T, chalkA } from '../design/tokens'
@@ -27,7 +27,8 @@ export function HarmoniesEndScreen({ game }: { game: GameHook }) {
   const [busy, setBusy] = useState(false)
   const [best, setBest] = useState<{ before: number | null; isNew: boolean } | null>(null)
 
-  const categories = HARMONIES_CATEGORIES
+  const categories = harmoniesCategories({ spirits: !!st?.spirits })
+  const rows = categoriesFor({ spirits: !!st?.spirits })
   // the tally counts up, one row every 700 ms (H9); all at once under reduced motion
   useEffect(() => {
     if (shown >= categories.length) return
@@ -88,9 +89,9 @@ export function HarmoniesEndScreen({ game }: { game: GameHook }) {
 
           {alone ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
-              {SCORE_CATEGORIES.map((c, i) => {
+              {rows.map((c, i) => {
                 const points = columns[0].scores[c] ?? 0
-                const top = Math.max(1, ...SCORE_CATEGORIES.map(k => columns[0].scores[k] ?? 0))
+                const top = Math.max(1, ...rows.map(k => columns[0].scores[k] ?? 0))
                 return (
                   <div key={c} style={{ opacity: i < shown ? 1 : 0.35 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', ...T.body, color: C.chalk }}>

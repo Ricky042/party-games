@@ -4,15 +4,15 @@ import type { useGame } from '../hooks/useGame'
 import type { AnimalCard as Card, HarmoniesState } from '../types/harmonies'
 import {
   takeDish, placeToken, discardToken, takeCard, placeCube, undo, endTurn, canUndo, canEndTurn, legalSpaces, habitatMatches,
-  heldCount, harmoniesPatch, turnsLeft, skipTurn, MAX_HELD_CARDS,
+  heldCount, harmoniesPatch, turnsLeft, skipTurn, pickSpirit, MAX_HELD_CARDS,
 } from '../utils/harmoniesLogic'
 import { botStep, botFinishTurn } from '../utils/harmoniesBot'
 import { scorePlayer } from '../utils/harmoniesScore'
 import type { ScoreCategory } from '../utils/harmoniesScore'
 import { harmoniesSeats, watchLine, listWords, breakdownRows, scoredView } from '../utils/harmoniesView'
-import { CARD_BY_ID, cardScore } from '../data/harmoniesCards'
+import { CARD_BY_ID, SPIRIT_BY_ID, cardScore, isSpirit } from '../data/harmoniesCards'
 import { ConfirmRoomExit } from '../components/shared'
-import { TopStrip, IconButton, PrimaryButton, SecondaryButton, DangerButton, Sheet, Toast } from '../design/components'
+import { Screen, TopStrip, ActionTray, WaitingTray, IconButton, PrimaryButton, SecondaryButton, DangerButton, Sheet, Toast } from '../design/components'
 import { C, T, chalkA } from '../design/tokens'
 import { useGameTheme } from '../design/theme'
 import { GameFrame } from '../components/harmonies/Layout'
@@ -20,7 +20,7 @@ import { HexBoard, MiniBoard } from '../components/harmonies/HexBoard'
 import type { SpaceMark } from '../components/harmonies/HexBoard'
 import { PlayerStrip, PlayerAvatar, SupplyBoard, CardRow, HeldRow, HandTray, Notice, WatchTray } from '../components/harmonies/Table'
 import type { HeldView, SeatView } from '../components/harmonies/Table'
-import { AnimalCard, PatternDiagram } from '../components/harmonies/Cards'
+import { AnimalCard, SpiritCard, PatternDiagram } from '../components/harmonies/Cards'
 import { HowToPlay, ScoringReference, ScoreBreakdown } from '../components/harmonies/Help'
 import { TOKENS } from '../components/harmonies/art'
 import { fitHexSize } from '../components/harmonies/hexGrid'
@@ -124,6 +124,11 @@ export function HarmoniesGameScreen({ game }: { game: GameHook }) {
     return true
   }
 
+  // Nature's Spirits: before the first turn, everyone keeps one of their two
+  if (st.phase === 'spirits') {
+    return <SpiritPick st={st} myId={myPlayerId} onKeep={id => { act(s => pickSpirit(s, myPlayerId, id)) }} />
+  }
+
   const placingCard = placing && me.cards.some(c => c.cardId === placing && c.cubesLeft > 0) ? CARD_BY_ID[placing] : null
   const placingMatches = placingCard ? (ready[placingCard.id] ?? []) : []
 
@@ -145,7 +150,7 @@ export function HarmoniesGameScreen({ game }: { game: GameHook }) {
       if (act(s => placeCube(s, myPlayerId, card.id, i))) {
         const held = me!.cards.find(c => c.cardId === card.id)
         const left = (held?.cubesLeft ?? 1) - 1
-        setToast(`${card.name}: ${cardScore(card, left)} points so far`)
+        setToast(isSpirit(card.id) ? `${card.name} is on your board: its bonus scores at the end` : `${card.name}: ${cardScore(card, left)} points so far`)
         // stay in placing only if there's another cube and another place for it
         if (left <= 0 || placingMatches.filter(m => m.animal !== i).length === 0) setPlacing(null)
       }
@@ -315,6 +320,39 @@ export function HarmoniesGameScreen({ game }: { game: GameHook }) {
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
+/** Nature's Spirits, before the first turn: your two, one shown large; keep one. Then wait for the others. */
+function SpiritPick({ st, myId, onKeep }: { st: HarmoniesState; myId: string; onKeep: (id: string) => void }) {
+  const choice = st.players[myId]?.spiritChoice
+  const [picked, setPicked] = useState<string | null>(null)
+  const shown = choice ? (picked && choice.includes(picked) ? picked : choice[0]) : null
+  const waiting = st.seatOrder.filter(id => st.players[id]?.spiritChoice).map(id => st.players[id].name)
+  return (
+    <Screen fixedHeight>
+      <TopStrip phase="Nature’s Spirits" />
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '10px 16px 12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+        {choice && shown ? (
+          <>
+            <p style={{ ...T.body, color: C.chalk, margin: 0, textAlign: 'center' }}>
+              Keep one. Build its habitat and place its cube, and its bonus scores at the end. It counts as one of your four cards.
+            </p>
+            <div role="group" aria-label="Your two spirits" style={{ display: 'flex', gap: 12 }}>
+              {choice.map(id => SPIRIT_BY_ID[id] && <SpiritCard key={id} spirit={SPIRIT_BY_ID[id]} size="held" picked={id === shown} onClick={() => setPicked(id)} />)}
+            </div>
+            {SPIRIT_BY_ID[shown] && <SpiritCard spirit={SPIRIT_BY_ID[shown]} size="large" />}
+          </>
+        ) : (
+          <p style={{ ...T.body, color: C.chalk, margin: '24px 0 0', textAlign: 'center' }}>You’ve kept your spirit. The game starts when everyone has.</p>
+        )}
+      </div>
+      <ActionTray safeBottom yourTurn={!!choice}>
+        {choice && shown
+          ? <PrimaryButton label="Keep this spirit" onClick={() => onKeep(shown)} />
+          : <WaitingTray names={waiting} label={waiting.length ? `Waiting for ${listWords(waiting)}` : 'Starting…'} />}
+      </ActionTray>
+    </Screen>
+  )
+}
+
 function TrayHint({ title, hint }: { title: string; hint: string }) {
   return (
     <div role="status" style={{ flex: 1, minWidth: 0, minHeight: 56, display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '0 4px' }}>
@@ -338,6 +376,8 @@ function CardSheet({ card, st, myId, myTurn, places, how, onHow, onTake, onPlace
   const inRow = st.row.includes(card.id)
   const full = heldCount(me) >= MAX_HELD_CARDS
   const tookOne = !!st.hand?.tookCard && st.turn === myId
+  const spirit = SPIRIT_BY_ID[card.id]
+  const anyBase = card.pattern.some(p => p.stack.length === 2 && p.stack[1] === 'building')
   return (
     <Sheet title={card.name} onClose={onClose}>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, paddingTop: 8 }}>
@@ -350,11 +390,20 @@ function CardSheet({ card, st, myId, myTurn, places, how, onHow, onTake, onPlace
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
               {[0, 1, 2, 3, 4, 5].map(t => <PatternDiagram key={t} pattern={card.pattern} w={96} h={80} turns={t} maxS={18} dark label={`Turned ${t} times`} />)}
             </div>
-            <p style={{ ...T.body, color: C.chalk, margin: '10px 0 0' }}>Scores: {card.scores.join(', ')}. On your board now: {places} {places === 1 ? 'place' : 'places'}.</p>
+            {anyBase && <p style={{ ...T.small, color: C.smoke, margin: '10px 0 0' }}>The building can stand on any base: a mountain, a trunk or another building.</p>}
+            <p style={{ ...T.body, color: C.chalk, margin: '10px 0 0' }}>
+              {spirit ? `${spirit.points} points at the end ${spirit.rule.charAt(0).toLowerCase()}${spirit.rule.slice(1)}` : `Scores: ${card.scores.join(', ')}.`} On your board now: {places} {places === 1 ? 'place' : 'places'}.
+            </p>
           </div>
         ) : (
-          <AnimalCard card={card} size="large" cubesLeft={mine ? mine.cubesLeft : undefined} />
+          spirit ? <SpiritCard spirit={spirit} size="large" /> : <AnimalCard card={card} size="large" cubesLeft={mine ? mine.cubesLeft : undefined} />
         )}
+        {!how && spirit && (
+          <p style={{ ...T.small, color: C.smoke, margin: 0, textAlign: 'center' }}>
+            {mine && mine.cubesLeft === 0 ? 'Its cube is on your board: the bonus scores at the end.' : 'Place its one cube on this habitat to score the bonus at the end.'}
+          </p>
+        )}
+        {!how && anyBase && <p style={{ ...T.small, color: C.smoke, margin: 0, textAlign: 'center' }}>The building can stand on a mountain, a trunk or another building.</p>}
         <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8 }}>
           {inRow && myTurn && (
             full ? <><PrimaryButton label="You already hold four" disabled /><p style={{ ...T.small, color: C.smoke, margin: 0, textAlign: 'center' }}>Finish one of your cards to free a slot.</p></>
@@ -423,7 +472,7 @@ export function ScoresSheet({ st, playerId, title, onClose }: { st: HarmoniesSta
   const rows = breakdownRows(st, score)
   return (
     <Sheet title={title} onClose={onClose}>
-      <ScoreBreakdown rows={rows} side={st.side} picked={picked} onPick={c => { if (c !== 'spirit') setPicked(c) }} />
+      <ScoreBreakdown rows={rows} side={st.side} picked={picked} onPick={setPicked} />
       <div style={{ display: 'flex', justifyContent: 'center', marginTop: 10 }}>
         <HexBoard side={st.side} board={p.board} s={s} marks={view.marks} overlay={view.overlay} label="The board, with what scores" />
       </div>
