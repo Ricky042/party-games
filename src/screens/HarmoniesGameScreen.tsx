@@ -305,7 +305,7 @@ export function HarmoniesGameScreen({ game }: { game: GameHook }) {
       )}
       {sheet?.kind === 'scores' && <ScoresSheet st={st} playerId={myPlayerId} title="What scores here" onClose={() => setSheet(null)} />}
       {sheet?.kind === 'scoring' && (
-        <Sheet title="Scoring" onClose={() => setSheet(null)}><ScoringReference side={st.side} /></Sheet>
+        <Sheet title="Scoring" onClose={() => setSheet(null)}><ScoringReference side={st.side} spirits={st.spirits} /></Sheet>
       )}
       {sheet?.kind === 'rules' && (
         <Sheet title="How to play" onClose={() => setSheet(null)}><HowToPlay side={st.side} /></Sheet>

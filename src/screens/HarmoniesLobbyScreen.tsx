@@ -117,7 +117,7 @@ export function HarmoniesLobbyScreen({ game }: { game: GameHook }) {
               <p style={{ ...T.small, color: C.smoke, margin: 0 }}>
                 {st.spirits
                   ? 'Everyone is dealt two spirits and keeps one. It’s held like an animal card with one cube; once that’s on your board, its bonus scores at the end.'
-                  : 'A variant: each player keeps a spirit card with its own end-of-game bonus.'}
+                  : 'Off: no one gets a spirit card this game.'}
               </p>
             </div>
             <Segmented<'shown' | 'hidden'> label="Running scores" value={st.runningScores ? 'shown' : 'hidden'}

@@ -74,9 +74,10 @@ export function HowToPlay({ side }: { side: BoardSide }) {
       </Panel>
       <Panel n={4} title="Animals" art={
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <AnimalCard card={CARD_BY_ID.fox} size="held" cubesLeft={3} />
+          {/* the ladybird: a field (its cube goes there) next to a bush */}
+          <AnimalCard card={CARD_BY_ID.ladybug} size="held" cubesLeft={4} />
           <Icon name="back" size={18} color={chalkA(0.6)} style={{ transform: 'scaleX(-1)' }} />
-          <span style={{ display: 'flex', gap: 2 }}><StackIcon stack={['field']} s={22} cube label="" /><StackIcon stack={['trunk', 'foliage']} s={22} label="" /></span>
+          <span style={{ display: 'flex', gap: 2 }}><StackIcon stack={['field']} s={22} cube label="" /><StackIcon stack={['foliage']} s={22} label="" /></span>
         </div>}>
         Take a card from the row (you can hold four). When your board has its habitat, turned any way, put the card’s next cube on the outlined space. Each cube uncovers a higher score. Nothing can be built on a cube.
       </Panel>
