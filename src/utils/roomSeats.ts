@@ -1,0 +1,89 @@
+/**
+ * What every game's room has in common, for rejoining, handing on the host and closing empty rooms:
+ * a seat is a player record whose id never changes. A phone that comes back adopts the seat's id
+ * (useGame.claimSeat), so no game has to move a player.
+ */
+export interface Seat {
+  id: string
+  name: string
+  isHost?: boolean
+  /** false once the phone's connection drops (Firebase onDisconnect) or the player taps Leave */
+  connected?: boolean
+  /** true after tapping Leave mid-game; cleared when the seat is taken again */
+  left?: boolean
+  bot?: string
+}
+
+export interface Room {
+  gameType?: string
+  phase: string
+  players?: Record<string, Seat>
+  seatOrder?: string[]
+  hostId?: string
+  allowLateJoin?: boolean
+  /** set by Firebase as the last phone drops; cleared by any phone that is connected */
+  idleAt?: number | null
+  solo?: boolean
+}
+
+/** A phone has to be away this long before others are offered the host's seat. */
+export const HOST_AWAY_MS = 2 * 60 * 1000
+/** A room nobody is connected to is deleted after this long (a solo test room sooner). */
+export const EMPTY_ROOM_MS = 30 * 60 * 1000
+export const EMPTY_SOLO_ROOM_MS = 5 * 60 * 1000
+
+function ordered(room: Room): Seat[] {
+  const players = room.players ?? {}
+  const order = Array.isArray(room.seatOrder) ? room.seatOrder : Object.values(room.seatOrder ?? {}) as string[]
+  const seen = new Set(order)
+  return [...order.filter(id => players[id]), ...Object.keys(players).filter(id => !seen.has(id))].map(id => ({ ...players[id], id }))
+}
+
+/** The people at the table, in seat order (bots aren't people). */
+export function humans(room: Room): Seat[] {
+  return ordered(room).filter(p => !p.bot)
+}
+
+/** Seats someone can take back: only ones whose phone is away, so nobody can take a seat that's in use. */
+export function awaySeats(room: Room): Seat[] {
+  return humans(room).filter(p => p.connected === false)
+}
+
+export function hostOf(room: Room): Seat | null {
+  return humans(room).find(p => p.isHost) ?? null
+}
+
+/** Who the host passes to: the next person in seat order after them whose phone is connected. */
+export function nextHost(room: Room, fromId: string): Seat | null {
+  const all = humans(room)
+  const i = all.findIndex(p => p.id === fromId)
+  const after = i < 0 ? all : [...all.slice(i + 1), ...all.slice(0, i)]
+  return after.find(p => p.id !== fromId && p.connected !== false && !p.left) ?? null
+}
+
+/** The writes that make `toId` the host (some games also keep a hostId). */
+export function hostPaths(room: Room, toId: string): Record<string, unknown> {
+  const paths: Record<string, unknown> = {}
+  for (const p of humans(room)) if (p.isHost && p.id !== toId) paths[`players/${p.id}/isHost`] = false
+  paths[`players/${toId}/isHost`] = true
+  if (room.hostId !== undefined) paths.hostId = toId
+  return paths
+}
+
+/** True when, once `leaverId` goes, nobody is left who hasn't also left: the room can close. */
+export function emptyWithout(room: Room, leaverId: string): boolean {
+  return humans(room).every(p => p.id === leaverId || p.left)
+}
+
+/** True when nobody but `exceptId` has a phone connected. */
+export function nobodyElseConnected(room: Room, exceptId: string): boolean {
+  return humans(room).every(p => p.id === exceptId || p.connected === false)
+}
+
+/**
+ * Joining a game in progress as a new player. Only games where arriving late is neither a head start
+ * nor a handicap allow it, and only when the host left it on in the lobby.
+ */
+export function canJoinLate(room: Room): boolean {
+  return room.gameType === 'whatOnEarth' && room.phase === 'playing' && room.allowLateJoin !== false
+}

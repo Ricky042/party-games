@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { storeName, sanitizeName, getStoredName } from '../utils/roomCode'
 import { roomExists } from '../utils/roomLookup'
+import type { SeatChoice } from '../hooks/useGame'
 import { IssuesPanel } from '../components/IssuesPanel'
 import { PokerScreen } from './PokerScreen'
 import type { BotcScript } from '../types/game'
@@ -248,6 +249,16 @@ export function HomeScreen({ game }: { game: GameHook }) {
     }
   }
 
+  // Back into the room this phone was last in, in the same seat (joinGame finds the remembered seat).
+  async function handleRejoin() {
+    const offer = game.rejoinOffer
+    if (!offer) return
+    clearErrors()
+    setBusy(true)
+    const ok = await game.joinGame(offer.code, offer.name)
+    if (!ok) { setBusy(false); game.dismissRejoinOffer() }
+  }
+
   async function handleSolo() {
     clearErrors()
     setBusy(true)
@@ -309,6 +320,13 @@ export function HomeScreen({ game }: { game: GameHook }) {
             onKeyDown={e => { if (e.key === 'Enter') handleJoin() }}
           />
         </div>
+        {game.seatChoice && (
+          <SeatPicker
+            choice={game.seatChoice} busy={busy} onClose={game.dismissSeatChoice}
+            onClaim={async id => { setBusy(true); if (!await game.claimSeat(game.seatChoice!.code, id)) setBusy(false) }}
+            onJoinLate={async () => { setBusy(true); if (!await game.joinLate(game.seatChoice!.code, game.seatChoice!.name)) setBusy(false) }}
+          />
+        )}
       </HubFrame>
     )
   }
@@ -362,6 +380,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
   return (
     <HomeView
       rawErr={rawErr} onDismissErr={() => game.setError(null)}
+      rejoin={game.rejoinOffer} rejoining={busy} onRejoin={handleRejoin} onDismissRejoin={game.dismissRejoinOffer}
       homeCode={homeCode} homeCodeErr={homeCodeErr} checkingCode={checkingCode}
       onCode={v => { setHomeCode(v); setHomeCodeErr(null); setCheckingCode(false); latestHomeCode.current = v }}
       onCodeComplete={checkHomeCode}
@@ -450,8 +469,9 @@ function HomeCodeError({ message }: { message: string }) {
   )
 }
 
-function HomeView({ rawErr, onDismissErr, homeCode, homeCodeErr, checkingCode, onCode, onCodeComplete, onPick, onMore, onDevtools }: {
+function HomeView({ rawErr, onDismissErr, rejoin, rejoining, onRejoin, onDismissRejoin, homeCode, homeCodeErr, checkingCode, onCode, onCodeComplete, onPick, onMore, onDevtools }: {
   rawErr: string | null; onDismissErr: () => void
+  rejoin: { code: string; name: string } | null; rejoining: boolean; onRejoin: () => void; onDismissRejoin: () => void
   homeCode: string; homeCodeErr: string | null; checkingCode: boolean
   onCode: (v: string) => void; onCodeComplete: (v: string) => void
   onPick: (g: GameFlavor) => void; onMore: () => void; onDevtools: () => void
@@ -485,6 +505,17 @@ function HomeView({ rawErr, onDismissErr, homeCode, homeCodeErr, checkingCode, o
         onPick={onPick} onSeeAll={onMore} onMore={onMore} onDevtools={onDevtools}
         entrance={entrance} onEntranceDone={markLit}
       />
+      {rejoin && !rawErr && (
+        // This phone was in a room that's still open: one tap back into the same seat.
+        <div style={{ position: 'fixed', top: safeTop + 8, left: '50%', transform: 'translateX(-50%)', width: w - 24, zIndex: 30, boxSizing: 'border-box', padding: 12, borderRadius: 10, background: TABLETOP.ticket, boxShadow: '0 8px 10px rgba(10,8,6,.55)', display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ ...T.label, color: C.chalk }}>You were in room {rejoin.code}</div>
+            <div style={{ ...T.small, color: C.smoke, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Your seat ({rejoin.name}) is still there.</div>
+          </div>
+          <PrimaryButton compact label={rejoining ? 'Rejoining…' : 'Rejoin'} onClick={onRejoin} disabled={rejoining} style={{ width: 'auto', minWidth: 0, flex: 'none', padding: '0 16px' }} />
+          <IconButton icon="close" label="Not now" onClick={onDismissRejoin} secondary />
+        </div>
+      )}
       {rawErr && (
         // No room in the one-screen layout: a card over the header until dismissed (the place card stays usable below).
         <div style={{ position: 'fixed', top: safeTop + 8, left: '50%', transform: 'translateX(-50%)', width: w - 24, zIndex: 30, boxSizing: 'border-box', padding: 12, borderRadius: 10, background: TABLETOP.ticket, boxShadow: '0 8px 10px rgba(10,8,6,.55)' }}>
@@ -492,6 +523,37 @@ function HomeView({ rawErr, onDismissErr, homeCode, homeCodeErr, checkingCode, o
         </div>
       )}
     </Screen>
+  )
+}
+
+// ── Coming back to a started game: which seat is yours? ─────────────────────
+// Only seats whose phone is away are offered, so nobody can take a seat that's in use. Where the game
+// allows joining late (What On Earth, if the host left it on), "Join as a new player" is offered too.
+
+function SeatPicker({ choice, busy, onClose, onClaim, onJoinLate }: {
+  choice: SeatChoice; busy: boolean; onClose: () => void; onClaim: (id: string) => void; onJoinLate: () => void
+}) {
+  return (
+    <Sheet title="This game has started" onClose={onClose}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 8 }}>
+        {choice.seats.length > 0 && (
+          <>
+            <p style={{ ...T.small, color: C.smoke, margin: 0 }}>Were you in it? Tap your name to take your seat back.</p>
+            {choice.seats.map(seat => (
+              <SecondaryButton key={seat.id} label={seat.name} onClick={() => onClaim(seat.id)} disabled={busy} />
+            ))}
+          </>
+        )}
+        {choice.canJoinLate && (
+          <>
+            <p style={{ ...T.small, color: C.smoke, margin: choice.seats.length ? '8px 0 0' : 0 }}>
+              {choice.seats.length ? 'New to this game?' : 'This game lets new players join part way through.'}
+            </p>
+            <PrimaryButton label={`Join as ${choice.name}`} onClick={onJoinLate} disabled={busy} />
+          </>
+        )}
+      </div>
+    </Sheet>
   )
 }
 

@@ -14,6 +14,7 @@ import {
 } from '../design/components'
 import type { HudItem } from '../design/components'
 import { C, T, chalkA, inkA, POOL_RIM, BONE_EDGE } from '../design/tokens'
+import { useIsAway, AWAY_OPACITY } from '../design/roomCodeContext'
 import { cardBackBackground } from '../design/cardBacks'
 import { Icon } from '../design/icons'
 import { useGameTheme } from '../design/theme'
@@ -355,6 +356,7 @@ function TeamRecap({ gs, recap }: { gs: WOEGameState; recap: NonNullable<WOEGame
 // ── Main ─────────────────────────────────────────────────────────────────────
 
 export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
+  const isAway = useIsAway()
   const { woeGameState, woeMyPlayer, woeAmHost, myPlayerId, updateRoom, leaveGame, closeRoom } = game
 
   const [timeLeft, setTimeLeft] = useState<number | null>(null)
@@ -480,8 +482,8 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
             {sorted.map((id, i) => (
               <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 40, borderBottom: `1px solid ${chalkA(0.08)}` }}>
                 <span style={{ ...T.tally, fontSize: 16, color: C.smoke, width: 20 }}>{i + 1}</span>
-                <span style={{ ...T.label, color: id === myPlayerId ? C.highlighter : C.chalk, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {id === myPlayerId ? 'You' : gs.players[id].name}
+                <span style={{ ...T.label, color: id === myPlayerId ? C.highlighter : C.chalk, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', opacity: isAway(id) ? AWAY_OPACITY : 1 }}>
+                  {id === myPlayerId ? 'You' : gs.players[id].name}{isAway(id) ? ' (away)' : ''}
                 </span>
                 <span style={{ ...T.tally, fontSize: 18, color: C.chalk }}>{gs.players[id].score}</span>
               </div>
@@ -665,8 +667,8 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
         const pct = Math.min(100, Math.round((p.score / gs.targetScore) * 100))
         return (
           <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 32 }}>
-            <span style={{ ...T.small, color: id === myPlayerId ? C.highlighter : C.chalk, width: 84, flex: 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {id === myPlayerId ? 'You' : p.name}
+            <span title={isAway(id) ? 'Away' : undefined} style={{ ...T.small, color: id === myPlayerId ? C.highlighter : C.chalk, width: 84, flex: 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', opacity: isAway(id) ? AWAY_OPACITY : 1 }}>
+              {id === myPlayerId ? 'You' : p.name}{isAway(id) && <span className="pg-sr"> (away)</span>}
             </span>
             <div style={{ flex: 1, height: 6, borderRadius: 3, background: chalkA(0.1) }}>
               <div style={{ width: `${pct}%`, height: '100%', borderRadius: 3, background: id === myPlayerId ? C.highlighter : chalkA(0.7) }} />
@@ -688,7 +690,7 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
         <div style={{ ...T.small, color: C.smoke, marginBottom: 4 }}>This turn</div>
         {aliens.map(id => (
           <div key={id} style={{ display: 'flex', alignItems: 'center', minHeight: 32 }}>
-            <span style={{ ...T.label, color: id === myPlayerId ? C.highlighter : C.chalk, flex: 1 }}>{id === myPlayerId ? 'You' : gs.players[id]?.name}</span>
+            <span style={{ ...T.label, color: id === myPlayerId ? C.highlighter : C.chalk, flex: 1, opacity: isAway(id) ? AWAY_OPACITY : 1 }}>{id === myPlayerId ? 'You' : gs.players[id]?.name}{isAway(id) ? ' (away)' : ''}</span>
             <span style={{ ...T.tally, fontSize: 18, color: C.chalk }}>{gs.alienGuessCounts?.[id] ?? 0}</span>
           </div>
         ))}

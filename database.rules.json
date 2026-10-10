@@ -3,7 +3,7 @@
     ".read": false,
     ".write": false,
     "games": {
-      ".indexOn": ["createdAt"],
+      ".indexOn": ["createdAt", "idleAt"],
       "$roomCode": {
         ".read": true,
         ".write": true,

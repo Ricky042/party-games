@@ -25,6 +25,7 @@ export function WhatOnEarthLobbyScreen({ game }: { game: GameHook }) {
   const [mode, setMode] = useState<WOEMode>('ffa')
   const [teamOf, setTeamOf] = useState<Record<string, WOETeamId>>({})
   const [unlimitedSkips, setUnlimitedSkips] = useState(false)
+  const [lateJoin, setLateJoin] = useState(true)
   const [confirming, setConfirming] = useState<'leave' | 'close' | null>(null)
   const [showSettings, setShowSettings] = useState(false)
 
@@ -65,10 +66,10 @@ export function WhatOnEarthLobbyScreen({ game }: { game: GameHook }) {
     if (!woeGameState) return
     if (mode === 'teams') {
       const updates = startWOETeamGame(woeGameState, teamAIds, teamBIds, unlimitedSkips)
-      await updateRoom(updates as Record<string, unknown>)
+      await updateRoom({ ...updates, allowLateJoin: lateJoin } as Record<string, unknown>)
     } else {
       const updates = startWOEGame(woeGameState, targetScore, 150)
-      await updateRoom(updates as Record<string, unknown>)
+      await updateRoom({ ...updates, allowLateJoin: lateJoin } as Record<string, unknown>)
     }
   }
 
@@ -119,6 +120,16 @@ export function WhatOnEarthLobbyScreen({ game }: { game: GameHook }) {
       ) : (
         <Stepper label="Race to (spaces)" value={targetScore} onChange={setTargetScore} min={10} max={30} />
       )}
+      <div style={{ padding: '6px 0' }}>
+        <div style={{ ...T.label, color: C.chalk, marginBottom: 8 }}>Joining late</div>
+        <Segmented label="Joining late" value={lateJoin ? 'on' : 'off'} onChange={v => setLateJoin(v === 'on')}
+          options={[{ value: 'on', label: 'Allowed' }, { value: 'off', label: 'Not allowed' }]} />
+        <div style={{ ...T.small, color: C.smoke, marginTop: 6 }}>
+          {lateJoin
+            ? mode === 'teams' ? 'Someone with the code can join mid-game, on the smaller team.' : 'Someone with the code can join mid-game, level with whoever is last.'
+            : 'Once the game starts, only its own players can come back in.'}
+        </div>
+      </div>
     </div>
   )
   const summary = mode === 'teams' ? `Teams · ${unlimitedSkips ? 'Unlimited' : 'Limited'} skips` : `Free-for-all · Race to ${targetScore}`

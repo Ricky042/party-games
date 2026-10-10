@@ -8,6 +8,7 @@ import {
   Screen, TopStrip, IconButton, ActionTray, PrimaryButton, WaitingTray, SecretCard, Sheet,
 } from '../design/components'
 import { C, T, chalkA, inkA, POOL_RIM } from '../design/tokens'
+import { useIsAway, AWAY_OPACITY } from '../design/roomCodeContext'
 import { useGameTheme } from '../design/theme'
 
 type GameHook = ReturnType<typeof useGame>
@@ -80,6 +81,7 @@ function WordRevealScreen({ gs, me, amHost, updateRoom, onSettings }: {
 
 // ── Main draw screen ──────────────────────────────────────────────────────────
 export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
+  const isAway = useIsAway()
   const { faGameState, faMyPlayer, faAmHost, updateRoom, leaveGame, closeRoom } = game
   const { lamp } = useGameTheme()
 
@@ -253,8 +255,9 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
                   background: current ? (you ? C.highlighter : C.chalk) : 'transparent',
                   color: current ? C.ink : done ? chalkA(0.45) : C.chalk,
                   border: current ? 'none' : `1px solid ${chalkA(0.3)}`,
+                  opacity: isAway(id) ? AWAY_OPACITY : 1,
                 }}>
-                  {you ? 'You' : p?.name}
+                  {you ? 'You' : p?.name}{isAway(id) ? ' (away)' : ''}
                 </span>
               )
             })}

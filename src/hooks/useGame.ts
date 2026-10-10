@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import {
   ref, onValue, set, update, get, remove, query,
-  orderByChild, endAt,
+  orderByChild, startAt, endAt, serverTimestamp,
   onDisconnect as fbOnDisconnect, DataSnapshot
 } from 'firebase/database'
 import { db } from '../firebase'
@@ -15,10 +15,26 @@ import { buildFAPlayer } from '../utils/faGameLogic'
 import { buildSkullPlayer, buildInitialSkullState } from '../utils/skullLogic'
 import type { HarmoniesState } from '../types/harmonies'
 import { buildHarmoniesPlayer, buildInitialHarmoniesState, normalizeHarmonies, HARMONIES_MAX_PLAYERS } from '../utils/harmoniesLogic'
-import { buildWOEPlayer, buildInitialWOEState } from '../utils/woeGameLogic'
+import { buildWOEPlayer, buildInitialWOEState, joinWOELate } from '../utils/woeGameLogic'
 import { buildSpyfallPlayer, buildInitialSpyfallState } from '../utils/spyfallLogic'
 import { buildTRBPlayer, buildInitialTRBState } from '../utils/twoRoomsLogic'
-import { generateRoomCode, generatePlayerId, getStoredPlayerId, storeRoom, getStoredRoom, clearRoom, validateName } from '../utils/roomCode'
+import {
+  generateRoomCode, generatePlayerId, getStoredPlayerId, storeRoom, getStoredRoom, clearRoom, validateName,
+  adoptPlayerId, rememberSeat, rememberedSeat, getLastRoom, clearLastRoom, getSoloRoom, storeSoloRoom,
+} from '../utils/roomCode'
+import {
+  awaySeats, canJoinLate, emptyWithout, hostPaths, nextHost, nobodyElseConnected,
+  EMPTY_ROOM_MS, EMPTY_SOLO_ROOM_MS,
+} from '../utils/roomSeats'
+import type { Room, Seat } from '../utils/roomSeats'
+
+/** A started game was found with no seat for this phone: the seats it could take back, and whether it may join as new. */
+export interface SeatChoice {
+  code: string
+  name: string
+  seats: Seat[]
+  canJoinLate: boolean
+}
 
 const SOLO_NAMES = ['Alice', 'Bob', 'Charlie', 'Diana', 'Eve', 'Frank', 'Grace', 'Hank', 'Iris', 'Jack', 'Kate', 'Liam', 'Mia', 'Noah', 'Olivia']
 
@@ -259,6 +275,36 @@ async function cleanupStaleRooms() {
     snap.forEach(child => { deletions[`games/${child.key}`] = null })
     await update(ref(db), deletions)
   } catch { /* non-critical */ }
+  sweepEmptyRooms()
+}
+
+// Delete rooms nobody has been connected to for a while. The last phone to drop leaves `idleAt` behind
+// (onDisconnect), since by then no phone is around to delete the room itself.
+async function sweepEmptyRooms() {
+  const now = Date.now()
+  try {
+    const idleQ = query(ref(db, 'games'), orderByChild('idleAt'), startAt(1), endAt(now - EMPTY_SOLO_ROOM_MS))
+    const snap  = await get(idleQ)
+    if (!snap.exists()) return
+    const deletions: Record<string, null> = {}
+    snap.forEach(child => {
+      const room = child.val() as Room
+      if (room.solo || (room.idleAt ?? now) <= now - EMPTY_ROOM_MS) deletions[`games/${child.key}`] = null
+    })
+    if (Object.keys(deletions).length) await update(ref(db), deletions)
+  } catch { /* non-critical */ }
+}
+
+// A solo test room this phone left open (the tab was closed mid-test): nothing can get back into it,
+// so delete it unless another tab is still in it.
+async function clearOrphanSoloRoom() {
+  const code = getSoloRoom()
+  if (!code || code === getStoredRoom()) return
+  try {
+    const snap = await get(ref(db, `games/${code}/idleAt`))
+    if (snap.exists()) await remove(gamesRef(code))
+    storeSoloRoom('')
+  } catch { /* try again next time */ }
 }
 
 function loadSoloIds(): string[] {
@@ -278,9 +324,14 @@ export function useGame() {
   const [woeGameState, setWOEGameState]   = useState<WOEGameState | null>(null)
   const [spyfallGameState, setSpyfallGameState] = useState<SpyfallGameState | null>(null)
   const [trbGameState, setTRBGameState] = useState<TRBGameState | null>(null)
+  // The room as stored, for what every game shares (seats, host, who's connected): see utils/roomSeats.ts
+  const [room, setRoom]               = useState<Room | null>(null)
   const [roomCode, setRoomCode]       = useState<string>(getStoredRoom)
   // Fixed connection-owner ID (the real Firebase client identity for this tab)
-  const [connectionOwnerId]       = useState<string>(getStoredPlayerId)
+  const [connectionOwnerId, setConnectionOwnerId] = useState<string>(getStoredPlayerId)
+  const [seatChoice, setSeatChoice] = useState<SeatChoice | null>(null)
+  // The room Home offers to go back to (this phone's last room, if it's still there with its seat in it)
+  const [rejoinOffer, setRejoinOffer] = useState<{ code: string; name: string } | null>(null)
   // Solo mode: list of all fake player IDs and which one is currently "active"
   const [soloPlayerIds, setSoloPlayerIds]           = useState<string[]>(loadSoloIds)
   const [activeSoloPlayerId, setActiveSoloPlayerId] = useState<string>(
@@ -293,6 +344,8 @@ export function useGame() {
   // "The host closed the room" screen for their own action.
   const closedByMeRef = useRef(false)
   const unsubRef     = useRef<(() => void) | null>(null)
+  // Set while this phone is leaving, so presence doesn't mark it back in on its way out.
+  const leavingRef   = useRef(false)
   const prevPhaseRef = useRef<string | null>(null)
 
   const isSoloMode = soloPlayerIds.length > 0
@@ -310,6 +363,7 @@ export function useGame() {
         closedByMeRef.current = false
         setRoomClosed(false)
         const raw = snap.val()
+        setRoom(raw as Room)
         if (raw?.gameType === 'harmonies') {
           setHarmoniesGameState(normalizeHarmonies(raw))
           setGameState(null)
@@ -394,6 +448,7 @@ export function useGame() {
           if (prev !== null && !closedByMeRef.current) setRoomClosed(true)
           return null
         })
+        setRoom(null)
         clearRoom()
         clearSoloStorage()
         setSoloPlayerIds([])
@@ -416,19 +471,31 @@ export function useGame() {
     return () => { if (unsubRef.current) unsubRef.current() }
   }, [roomCode, subscribeToRoom])
 
-  // ── Presence / onDisconnect ──────────────────────────────────────────────────
+  // ── Presence / onDisconnect (every game) ─────────────────────────────────────
+  // A seat is marked away when its phone's connection drops and back when it returns. The room itself
+  // carries `idleAt`: every phone asks Firebase to stamp it as it drops and any connected phone clears it,
+  // so it only stays set once nobody is connected (sweepEmptyRooms deletes the room some time later).
+  const seated = !!room?.players?.[connectionOwnerId]
+  const present = !!roomCode && (isSoloMode ? !!room : seated)
   useEffect(() => {
-    if (isSoloMode) return
-    const here = gameState?.players?.[myPlayerId] ?? harmoniesGameState?.players?.[myPlayerId]
-    if (!roomCode || !here) return
-
-    const connRef    = ref(db, `games/${roomCode}/players/${myPlayerId}/connected`)
-    const fbConnRef  = ref(db, '.info/connected')
+    if (!present) return
+    const connRef   = ref(db, `games/${roomCode}/players/${connectionOwnerId}/connected`)
+    const idleRef   = ref(db, `games/${roomCode}/idleAt`)
+    const fbConnRef = ref(db, '.info/connected')
 
     function reestablishPresence() {
-      set(connRef, true).catch(() => {})
-      fbOnDisconnect(connRef).cancel()
-      fbOnDisconnect(connRef).set(false)
+      if (leavingRef.current) return
+      // solo test mode: one phone plays every seat, so there's no seat of its own to mark
+      const here: Record<string, unknown> = isSoloMode
+        ? { idleAt: null, solo: true }
+        : { idleAt: null, [`players/${connectionOwnerId}/connected`]: true, [`players/${connectionOwnerId}/left`]: null }
+      update(gamesRef(roomCode), here).catch(() => {})
+      if (!isSoloMode) {
+        fbOnDisconnect(connRef).cancel()
+        fbOnDisconnect(connRef).set(false)
+      }
+      fbOnDisconnect(idleRef).cancel()
+      fbOnDisconnect(idleRef).set(serverTimestamp())
     }
 
     reestablishPresence()
@@ -451,7 +518,49 @@ export function useGame() {
       window.removeEventListener('online', onOnline)
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roomCode, myPlayerId, isSoloMode, gameState?.phase, harmoniesGameState?.phase])
+  }, [roomCode, connectionOwnerId, isSoloMode, present, room?.phase])
+
+  // Someone else dropped while this phone is still here: the room isn't empty.
+  const idleAt = room?.idleAt ?? null
+  useEffect(() => {
+    if (!present || idleAt === null || leavingRef.current) return
+    set(ref(db, `games/${roomCode}/idleAt`), null).catch(() => {})
+  }, [present, idleAt, roomCode])
+
+  // Remember the seat on this phone, so closing the app (or the phone killing it) doesn't lose it.
+  useEffect(() => {
+    if (!roomCode) return
+    if (isSoloMode) storeSoloRoom(roomCode)
+    else if (seated) rememberSeat(roomCode, connectionOwnerId)
+  }, [roomCode, isSoloMode, seated, connectionOwnerId])
+
+  // On Home: tidy up rooms nobody is in, and see whether this phone's last room can be rejoined.
+  useEffect(() => {
+    setRejoinOffer(null)
+    if (roomCode) return
+    clearOrphanSoloRoom()
+    sweepEmptyRooms()
+    const code = getLastRoom()
+    const seat = code ? rememberedSeat(code) : null
+    if (!code || !seat) return
+    let live = true
+    get(gamesRef(code)).then(snap => {
+      if (!live) return
+      const found = (snap.val() as Room | null)?.players?.[seat]
+      if (found) setRejoinOffer({ code, name: found.name })
+      else clearLastRoom()
+    }).catch(() => {})
+    return () => { live = false }
+  }, [roomCode])
+
+  /** Step into a room, as an existing seat if one is given (the phone takes that seat's id). */
+  const enterRoom = useCallback((code: string, asId?: string) => {
+    if (asId) { adoptPlayerId(asId); setConnectionOwnerId(asId) }
+    leavingRef.current = false
+    setSeatChoice(null)
+    storeRoom(code)
+    setRoomCode(code)
+  }, [])
 
   // ── Create Harmonies game ────────────────────────────────────────────────────
   const createHarmoniesGame = useCallback(async (hostName: string): Promise<string> => {
@@ -731,23 +840,31 @@ export function useGame() {
       const isTRBRoom     = state.gameType === 'twoRooms'
       const isHarmoniesRoom = (state as { gameType?: string }).gameType === 'harmonies'
 
-      if (state.phase !== 'lobby') {
-        if (state.players?.[connectionOwnerId]) {
-          storeRoom(code)
-          setRoomCode(code)
-          setLoading(false)
-          return true
-        }
-        setError('This game has already started.')
-        setLoading(false)
-        return false
-      }
-
+      const found = state as unknown as Room
       if (state.players?.[connectionOwnerId]) {
-        storeRoom(code)
-        setRoomCode(code)
+        enterRoom(code)
         setLoading(false)
         return true
+      }
+
+      // This phone has sat in this room before (the app was closed, or the phone killed it): same seat again.
+      // In a lobby only an away seat is taken back, so a second tab on one computer can still join as someone new.
+      const mine = rememberedSeat(code)
+      const mySeat = mine ? found.players?.[mine] : undefined
+      if (mine && mySeat && !mySeat.bot && (state.phase !== 'lobby' || mySeat.connected === false)) {
+        enterRoom(code, mine)
+        setLoading(false)
+        return true
+      }
+
+      if (state.phase !== 'lobby') {
+        // A started game: offer the seats whose phones are away, and joining as new where the game allows it.
+        const seats = awaySeats(found)
+        const late = canJoinLate(found)
+        if (seats.length === 0 && !late) setError('This game has already started.')
+        else setSeatChoice({ code, name: playerName, seats, canJoinLate: late })
+        setLoading(false)
+        return false
       }
 
       const existingCount = Object.keys(state.players ?? {}).length
@@ -806,20 +923,65 @@ export function useGame() {
         })
       }
 
-      storeRoom(code)
-      setRoomCode(code)
+      enterRoom(code)
       return true
     } catch (err) {
       setError((err as Error).message)
       setLoading(false)
       return false
     }
-  }, [connectionOwnerId])
+  }, [connectionOwnerId, enterRoom])
+
+  // ── Take back a seat in a started game (from another phone, or after this one forgot it) ──────
+  const claimSeat = useCallback(async (code: string, seatId: string): Promise<boolean> => {
+    try {
+      const snap = await get(ref(db, `games/${code}/players/${seatId}`))
+      const seat = snap.val() as Seat | null
+      if (!seat) { setSeatChoice(null); setError('That seat is no longer in the game.'); return false }
+      if (seat.connected !== false) { setSeatChoice(null); setError(`${seat.name} is back in the game on another phone.`); return false }
+      enterRoom(code, seatId)
+      return true
+    } catch (err) {
+      setError((err as Error).message)
+      return false
+    }
+  }, [enterRoom])
+
+  // ── Join a game in progress as a new player (only where the game allows it) ──────────────────
+  const joinLate = useCallback(async (code: string, playerName: string): Promise<boolean> => {
+    try {
+      const snap = await get(gamesRef(code))
+      if (!snap.exists()) { setSeatChoice(null); setError('Game not found. Check the room code.'); return false }
+      const raw = snap.val()
+      if (!canJoinLate(raw as Room)) { setSeatChoice(null); setError('This game has already started.'); return false }
+      const woe = normalizeWOEGame(raw)
+      const nameErr = validateName(playerName, Object.values(woe.players).map(p => p.name), code)
+      if (nameErr) { setSeatChoice(null); setError(nameErr); return false }
+      await update(gamesRef(code), joinWOELate(woe, buildWOEPlayer(connectionOwnerId, playerName, false, woe.seatOrder.length)))
+      enterRoom(code)
+      return true
+    } catch (err) {
+      setError((err as Error).message)
+      return false
+    }
+  }, [connectionOwnerId, enterRoom])
+
+  // ── Take over as host (offered once the host's phone has been away a while) ──────────────────
+  const takeOverHost = useCallback(async () => {
+    if (!roomCode || !room?.players?.[myPlayerId]) return
+    await update(gamesRef(roomCode), hostPaths(room, myPlayerId))
+  }, [roomCode, room, myPlayerId])
 
   // ── Leave game ───────────────────────────────────────────────────────────────
   const leaveGame = useCallback(async () => {
     if (isSoloMode) {
-      if (roomCode) await remove(gamesRef(roomCode)).catch(() => {})
+      leavingRef.current = true
+      if (roomCode) {
+        fbOnDisconnect(ref(db, `games/${roomCode}/idleAt`)).cancel()
+        await remove(gamesRef(roomCode)).catch(() => {})
+      }
+      storeSoloRoom('')
+      setRoom(null)
       clearRoom()
       clearSoloStorage()
       setSoloPlayerIds([])
@@ -834,11 +996,12 @@ export function useGame() {
     const activeState = gameState ?? faGameState ?? skullGameState ?? woeGameState ?? spyfallGameState ?? trbGameState ?? harmoniesGameState
     const isLobby = activeState?.phase === 'lobby'
 
-    if (!faGameState && !skullGameState && !woeGameState && !spyfallGameState && !trbGameState) {
-      // BotC disconnect cleanup
-      fbOnDisconnect(ref(db, `games/${roomCode}/players/${myPlayerId}`)).cancel()
-      fbOnDisconnect(ref(db, `games/${roomCode}/players/${myPlayerId}/connected`)).cancel()
-    }
+    // Leaving on purpose: presence stops, and Home won't offer this room again (the code still gets back in).
+    leavingRef.current = true
+    clearLastRoom()
+    fbOnDisconnect(ref(db, `games/${roomCode}/players/${myPlayerId}`)).cancel()
+    fbOnDisconnect(ref(db, `games/${roomCode}/players/${myPlayerId}/connected`)).cancel()
+    fbOnDisconnect(ref(db, `games/${roomCode}/idleAt`)).cancel()
 
     try {
       if (isLobby && activeState) {
@@ -846,6 +1009,7 @@ export function useGame() {
         // bots don't keep a room open or take over as host
         const remaining = currentPlayers.filter(id => id !== myPlayerId && !(activeState.players[id] as { bot?: string }).bot)
         if (remaining.length === 0) {
+          closedByMeRef.current = true
           await remove(gamesRef(roomCode))
         } else {
           const newSeatOrder = (activeState.seatOrder ?? []).filter(id => id !== myPlayerId)
@@ -857,16 +1021,29 @@ export function useGame() {
             updates[`players/${remaining[0]}/isHost`] = true
             if (faGameState || woeGameState || spyfallGameState || trbGameState || harmoniesGameState) updates['hostId'] = remaining[0]
           }
+          if (room && nobodyElseConnected(room, myPlayerId)) updates.idleAt = serverTimestamp()
           await update(gamesRef(roomCode), updates)
         }
-      } else if (harmoniesGameState || (!faGameState && !skullGameState && !woeGameState && !spyfallGameState && !trbGameState)) {
-        // mid-game (Clocktower, Harmonies): the seat stays, shown as away, and can come back with the code
-        await set(ref(db, `games/${roomCode}/players/${myPlayerId}/connected`), false)
-      } else {
-        await remove(gamesRef(roomCode))
+      } else if (room) {
+        // Mid-game, in every game: the seat stays (shown as away) and can be taken back with the code.
+        // The room closes once everyone has left; a host who leaves hands the room to the next player.
+        if (emptyWithout(room, myPlayerId)) {
+          closedByMeRef.current = true
+          await remove(gamesRef(roomCode))
+        } else {
+          const updates: Record<string, unknown> = {
+            [`players/${myPlayerId}/connected`]: false,
+            [`players/${myPlayerId}/left`]: true,
+          }
+          const heir = room.players?.[myPlayerId]?.isHost ? nextHost(room, myPlayerId) : null
+          if (heir) Object.assign(updates, hostPaths(room, heir.id))
+          if (nobodyElseConnected(room, myPlayerId)) updates.idleAt = serverTimestamp()
+          await update(gamesRef(roomCode), updates)
+        }
       }
     } catch { }
 
+    setRoom(null)
     clearRoom()
     setRoomCode('')
     setGameState(null)
@@ -876,7 +1053,7 @@ export function useGame() {
     setSpyfallGameState(null)
     setTRBGameState(null)
     setHarmoniesGameState(null)
-  }, [roomCode, myPlayerId, gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, isSoloMode])
+  }, [roomCode, myPlayerId, room, gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, isSoloMode])
 
   // ── Generic room update (used by FA screens) ──────────────────────────────────
   const updateRoom = useCallback(async (updates: Record<string, unknown>) => {
@@ -894,11 +1071,16 @@ export function useGame() {
   const closeRoom = useCallback(async () => {
     if (!roomCode) return
     closedByMeRef.current = true
+    leavingRef.current = true
     if (!isSoloMode) {
       fbOnDisconnect(ref(db, `games/${roomCode}/players/${myPlayerId}`)).cancel()
       fbOnDisconnect(ref(db, `games/${roomCode}/players/${myPlayerId}/connected`)).cancel()
     }
+    fbOnDisconnect(ref(db, `games/${roomCode}/idleAt`)).cancel()
     await remove(gamesRef(roomCode))
+    if (isSoloMode) storeSoloRoom('')
+    clearLastRoom()
+    setRoom(null)
     clearRoom()
     clearSoloStorage()
     setSoloPlayerIds([])
@@ -941,6 +1123,8 @@ export function useGame() {
     setError, setRoomClosed,
     createGame, createSoloGame, createFAGame, createSkullGame, createWOEGame, createWOESoloGame,
     createSpyfallGame, createSpyfallSoloGame, createTRBGame, createTRBSoloGame, joinGame, leaveGame, closeRoom,
+    room, seatChoice, dismissSeatChoice: () => setSeatChoice(null), claimSeat, joinLate, takeOverHost,
+    rejoinOffer, dismissRejoinOffer: () => { clearLastRoom(); setRejoinOffer(null) },
     setGame, updateGame, updateRoom, switchSoloPlayer,
     faGameState, faMyPlayer, faAmHost,
     skullGameState, skullMyPlayer, skullAmHost,

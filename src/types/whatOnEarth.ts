@@ -75,6 +75,9 @@ export interface WOEGameState {
 
   mode: WOEMode
 
+  /** Lobby setting: someone with the code can join a game in progress as a new player (joinWOELate). */
+  allowLateJoin?: boolean
+
   targetScore: number   // first to reach this wins (ffa: triggers final round; teams: wins immediately)
 
   // Deck of shuffled concept indices not yet drawn this game — reshuffled whenever exhausted.

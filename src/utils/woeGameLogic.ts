@@ -547,3 +547,34 @@ export function returnToWOELobby(gs: WOEGameState): Partial<WOEGameState> {
     winReason: null,
   }
 }
+
+/**
+ * Someone joins a game in progress (the lobby's "Allow late joining"). They start level with whoever is
+ * last, so arriving late is neither a head start nor a handicap. Returns the paths to write.
+ *
+ * Free-for-all: the Aliens are worked out from the seat order and the turn count, so the newcomer is
+ * seated where this lap ends (just before the seat that began it) and the count is restarted from the
+ * lap's start. The turn in progress, and who follows whom, stay as they were; the lap is one turn longer.
+ * Teams: they join the smaller team, at the end of its rotation.
+ */
+export function joinWOELate(gs: WOEGameState, player: WOEPlayer): Record<string, unknown> {
+  const scores = Object.values(gs.players).map(p => p.score)
+  const joiner: WOEPlayer = { ...player, score: scores.length ? Math.min(...scores) : 0, seatIndex: gs.seatOrder.length }
+  const paths: Record<string, unknown> = { [`players/${joiner.id}`]: joiner }
+
+  if (gs.mode === 'teams' && gs.teams) {
+    const tid: WOETeamId = gs.teams.A.memberIds.length <= gs.teams.B.memberIds.length ? 'A' : 'B'
+    paths[`teams/${tid}/memberIds`] = [...gs.teams[tid].memberIds, joiner.id]
+    paths.seatOrder = [...gs.seatOrder, joiner.id]
+    return paths
+  }
+
+  const n = gs.seatOrder.length
+  const done = gs.turnIndex % n                                  // turns already begun before this one, this lap
+  const lapStart = (gs.startOffset + gs.turnIndex - done) % n    // the seat that began this lap
+  paths.seatOrder = [...gs.seatOrder.slice(0, lapStart), joiner.id, ...gs.seatOrder.slice(lapStart)]
+  paths.startOffset = lapStart + 1
+  paths.turnIndex = done
+  if (gs.triggeredAtTurnIndex !== null) paths.triggeredAtTurnIndex = Math.min(gs.triggeredAtTurnIndex, done)
+  return paths
+}

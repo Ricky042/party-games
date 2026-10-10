@@ -3,6 +3,7 @@ import { C, T, chalkA } from '../tokens'
 import { Icon } from '../icons'
 import { useGameTheme } from '../theme'
 import { formatClock } from '../utils'
+import { useStripRoomCode } from '../roomCodeContext'
 
 export interface StripClock {
   secondsLeft: number
@@ -11,7 +12,7 @@ export interface StripClock {
 }
 
 /**
- * Height 48: emblem (lamp.accent) · shortName · phase · clock or icon button.
+ * Height 48: emblem (lamp.accent) · shortName · phase · room code (during a game) · clock or icon button.
  * Optional 4 px drain bar below. At ≤ 10 s the clock and bar turn Danger and a
  * polite live region announces "10 seconds left".
  */
@@ -27,6 +28,7 @@ export function TopStrip({
   const { lamp, flavor, emblem } = useGameTheme()
   const urgent = clock != null && clock.secondsLeft <= 10
   const shortName = name ?? flavor?.shortName ?? 'Party Games'
+  const roomCode = useStripRoomCode()
   return (
     <div style={{ flex: 'none' }}>
       <div style={{ height: 48, display: 'flex', alignItems: 'center', gap: 8, padding: '0 16px' }}>
@@ -37,6 +39,11 @@ export function TopStrip({
         <span style={{ ...T.label, fontSize: 15, fontWeight: 450, color: C.smoke, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {phase}
         </span>
+        {roomCode && (
+          <span aria-label={'Room code ' + roomCode.split('').join(' ')} style={{ ...T.tally, fontSize: 12, lineHeight: '16px', fontWeight: 600, letterSpacing: '0.08em', color: C.smoke, padding: '2px 6px', borderRadius: 6, border: '1px solid ' + chalkA(0.22), flex: 'none' }}>
+            {roomCode}
+          </span>
+        )}
         {clock && (
           <span className={urgent ? 'pg-last-knock' : undefined} style={{ ...T.clock, fontSize: 21, lineHeight: '25px', display: 'inline-block', color: urgent ? C.evil : C.chalk, fontWeight: urgent ? 900 : 700 }}>
             {formatClock(clock.secondsLeft)}

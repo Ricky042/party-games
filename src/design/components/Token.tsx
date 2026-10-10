@@ -7,6 +7,7 @@ import { Medallion } from './Medallion'
 import type { RoleId } from '../../types/game'
 import { ROLES } from '../../data/roles'
 import type { TeamId } from '../games'
+import { useIsAway, AWAY_OPACITY } from '../roomCodeContext'
 
 const TEAM_COLOR: Record<TeamId, string> = { red: C.teamRed, blue: C.teamBlue, green: C.teamGreen, grey: C.teamGrey }
 
@@ -45,6 +46,7 @@ export interface TokenProps {
  * you (double Highlighter ring + "You"), nominated (accent ring + hand badge),
  * voted (check badge), dead (face-down card-back pattern + shroud notch),
  * ghost vote (dot), selected (Chalk fill), team (flag: circle for green/red, square for blue/grey).
+ * During a game a player whose phone is away is dimmed and read out as "away" (AwayContext, by name).
  */
 export function Token({
   name, initials, size = 44, showName, you, nominated, voted, dead, ghostVote, selected, evilMate, team,
@@ -52,6 +54,7 @@ export function Token({
 }: TokenProps) {
   const { lamp, cardBack, lightsDown } = useGameTheme()
   const table = useTable()
+  const away = useIsAway()(name)
   const withName = showName ?? size >= 36
   const big = size >= 32
 
@@ -164,10 +167,11 @@ export function Token({
   const wrapStyle: CSSProperties = {
     display: 'flex', flexDirection: 'column', alignItems: 'center', gap: size >= 44 ? 6 : 4,
     width: withName ? (labelWidth ?? (size >= 44 ? 64 : 56)) : size, background: 'transparent', padding: 0, touchAction: 'manipulation',
+    ...(away ? { opacity: AWAY_OPACITY } : {}),
     ...style,
   }
 
-  const states = [you && 'you', dead && 'dead', nominated && 'nominated', voted && 'voted', ghostVote && 'ghost vote left', selected && 'selected', evilMate && `your evil teammate, ${evilMate === 'demon' ? 'the Demon' : 'a Minion'}`].filter(Boolean).join(', ')
+  const states = [you && 'you', away && 'away', dead && 'dead', nominated && 'nominated', voted && 'voted', ghostVote && 'ghost vote left', selected && 'selected', evilMate && `your evil teammate, ${evilMate === 'demon' ? 'the Demon' : 'a Minion'}`].filter(Boolean).join(', ')
   const a11y = ariaLabel ?? `${name}${states ? `, ${states}` : ''}${guess ? `, you think ${ROLES[guess]?.name ?? guess}` : ''}`
 
   if (onClick) {

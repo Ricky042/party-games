@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useGame } from './hooks/useGame'
 import { HomeScreen }               from './screens/HomeScreen'
 import { LobbyScreen }              from './screens/LobbyScreen'
@@ -29,6 +29,9 @@ import type { ThemeSkyPhase }       from './design/theme'
 import { ExecutionMoment }          from './components/botc/Execution'
 import { getGame, flavorForBotc }   from './design/games'
 import type { GameFlavor }          from './design/games'
+import { RoomCodeContext, AwayContext } from './design/roomCodeContext'
+import { hostOf, awaySeats, HOST_AWAY_MS } from './utils/roomSeats'
+import { PrimaryButton }            from './design/components'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -103,10 +106,50 @@ export default function App() {
   const game = useGame()
   const executing = useExecutionMoment(game)
   const { flavor, lightsDown, skyPhase } = themeFor(game, !!executing)
+  // The top strip shows the room code during a game (lobbies show it large already; solo test rooms aren't joinable).
+  const stripCode = game.room && game.room.phase !== 'lobby' && !game.isSoloMode ? game.roomCode : ''
+  // Who's away, for anything that lists players during a game (lobbies mark away seats themselves).
+  const inGame = !!game.room && game.room.phase !== 'lobby' && !game.isSoloMode
+  const awayKey = inGame ? awaySeats(game.room!).flatMap(s => [s.id, s.name]).join('\n') : ''
+  const away = useMemo(() => new Set(awayKey ? awayKey.split('\n') : []), [awayKey])
   return (
     <GameThemeProvider flavor={flavor} lightsDown={lightsDown} skyPhase={skyPhase}>
-      <AppRoutes game={game} executing={executing} />
+      <RoomCodeContext.Provider value={stripCode}>
+        <AwayContext.Provider value={away}>
+          <AppRoutes game={game} executing={executing} />
+          <HostAwayBar game={game} />
+        </AwayContext.Provider>
+      </RoomCodeContext.Provider>
     </GameThemeProvider>
+  )
+}
+
+/**
+ * A host whose phone has been away for two minutes may not be coming back (a closed app looks the same as
+ * a locked phone), and only the host can move most games on. So everyone still connected is offered the
+ * host's seat. It's a button, never automatic: a locked phone during a long discussion is normal.
+ * A host who taps Leave hands the room on straight away instead (useGame.leaveGame).
+ */
+function HostAwayBar({ game }: { game: GameHook }) {
+  const { room, myPlayerId, isSoloMode, takeOverHost } = game
+  const host = room ? hostOf(room) : null
+  const hostAway = !!host && host.connected === false && host.id !== myPlayerId
+  const seated = !!room?.players?.[myPlayerId]
+  const watching = hostAway && seated && !isSoloMode
+  const hostId = host?.id
+  const [offer, setOffer] = useState(false)
+  useEffect(() => {
+    setOffer(false)
+    if (!watching) return
+    const t = window.setTimeout(() => setOffer(true), HOST_AWAY_MS)
+    return () => window.clearTimeout(t)
+  }, [watching, hostId])
+  if (!offer || !watching || !host) return null
+  return (
+    <div role="status" style={{ position: 'fixed', top: 'calc(56px + env(safe-area-inset-top))', left: 12, right: 12, zIndex: 40, boxSizing: 'border-box', padding: '8px 8px 8px 12px', borderRadius: 10, background: 'var(--pg-raised)', boxShadow: '0 8px 10px rgba(10,8,6,.55)', display: 'flex', alignItems: 'center', gap: 8 }}>
+      <div style={{ ...T.small, color: C.chalk, flex: 1, minWidth: 0 }}>{host.name} (the host) is away.</div>
+      <PrimaryButton compact label="Take over as host" onClick={takeOverHost} style={{ width: 'auto', minWidth: 0, flex: 'none', padding: '0 14px' }} />
+    </div>
   )
 }
 
@@ -232,7 +275,7 @@ function AppRoutes({ game, executing }: { game: GameHook; executing: string | nu
       return (
         <Screen contentStyle={{ justifyContent: 'center', padding: 16 }}>
           <ErrorState
-            title="The host closed the room"
+            title="The room was closed"
             next="Start a new game or join another room."
             actionLabel="Back to games"
             onAction={() => setRoomClosed(false)}

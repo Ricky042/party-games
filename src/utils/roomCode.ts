@@ -79,3 +79,60 @@ export function storeRoom(code: string): void {
 export function clearRoom(): void {
   sessionStorage.removeItem(SESSION_KEY_ROOM)
 }
+
+/** This tab becomes an existing player (rejoining a seat): the id is the seat, so nothing in the game moves. */
+export function adoptPlayerId(id: string): void {
+  sessionStorage.setItem(SESSION_KEY_PLAYER, id)
+}
+
+// ── Seats this phone has held live in localStorage, so closing the app doesn't lose them ──
+const STORAGE_KEY_SEATS = 'pg_seats'
+const STORAGE_KEY_LAST_ROOM = 'pg_last_room'
+const STORAGE_KEY_SOLO_ROOM = 'pg_solo_room'
+const MAX_REMEMBERED_SEATS = 6
+
+function readSeats(): Record<string, string> {
+  try {
+    const v = JSON.parse(localStorage.getItem(STORAGE_KEY_SEATS) ?? '{}')
+    return v && typeof v === 'object' ? v : {}
+  } catch { return {} }
+}
+
+/** Remember that this phone is player `id` in room `code` (the newest few rooms are kept). */
+export function rememberSeat(code: string, id: string): void {
+  try {
+    const seats = readSeats()
+    if (seats[code] === id && localStorage.getItem(STORAGE_KEY_LAST_ROOM) === code) return
+    delete seats[code]
+    seats[code] = id
+    const codes = Object.keys(seats)
+    for (const old of codes.slice(0, Math.max(0, codes.length - MAX_REMEMBERED_SEATS))) delete seats[old]
+    localStorage.setItem(STORAGE_KEY_SEATS, JSON.stringify(seats))
+    localStorage.setItem(STORAGE_KEY_LAST_ROOM, code)
+  } catch { /* storage blocked: rejoining falls back to picking a seat */ }
+}
+
+export function rememberedSeat(code: string): string | null {
+  return readSeats()[code] ?? null
+}
+
+/** The room Home offers to rejoin: the last one this phone sat in and didn't leave on purpose. */
+export function getLastRoom(): string {
+  try { return localStorage.getItem(STORAGE_KEY_LAST_ROOM) ?? '' } catch { return '' }
+}
+
+export function clearLastRoom(): void {
+  try { localStorage.removeItem(STORAGE_KEY_LAST_ROOM) } catch { /* nothing to clear */ }
+}
+
+/** A solo test room belongs to one phone, which clears it up itself the next time it opens the app. */
+export function getSoloRoom(): string {
+  try { return localStorage.getItem(STORAGE_KEY_SOLO_ROOM) ?? '' } catch { return '' }
+}
+
+export function storeSoloRoom(code: string): void {
+  try {
+    if (code) localStorage.setItem(STORAGE_KEY_SOLO_ROOM, code)
+    else localStorage.removeItem(STORAGE_KEY_SOLO_ROOM)
+  } catch { /* the sweep of empty rooms catches it instead */ }
+}
