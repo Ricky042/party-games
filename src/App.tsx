@@ -32,6 +32,7 @@ import type { GameFlavor }          from './design/games'
 import { RoomCodeContext, AwayContext } from './design/roomCodeContext'
 import { hostOf, awaySeats, HOST_AWAY_MS } from './utils/roomSeats'
 import { PrimaryButton }            from './design/components'
+import { UpdateNotice }             from './appUpdate'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -118,6 +119,7 @@ export default function App() {
         <AwayContext.Provider value={away}>
           <AppRoutes game={game} executing={executing} />
           <HostAwayBar game={game} />
+          <UpdateNotice />
         </AwayContext.Provider>
       </RoomCodeContext.Provider>
     </GameThemeProvider>
