@@ -67,7 +67,7 @@ export function TownOval({
                 nominated={nominatedIds.includes(id)}
                 voted={votedIds.includes(id)}
               guess={id === myPlayerId ? undefined : guesses[id]}
-                evilMate={mates.includes(id)}
+                evilMate={mates[id]}
                 selected={selected.includes(id)}
                 onClick={canPick ? () => onToggle!(id) : undefined}
               />

@@ -14,7 +14,7 @@ export interface PlanSeat {
   /** your private guess at their role (Clocktower); its medallion replaces the initials */
   guess?: RoleId
   /** an evil teammate of yours: the token is marked red */
-  evilMate?: boolean
+  evilMate?: 'demon' | 'minion'
 }
 
 /**

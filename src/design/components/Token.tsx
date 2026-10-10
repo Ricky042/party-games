@@ -27,7 +27,7 @@ export interface TokenProps {
   ghostVote?: boolean
   selected?: boolean
   /** Clocktower: an evil teammate of yours (only ever set on an evil player's own phone) */
-  evilMate?: boolean
+  evilMate?: 'demon' | 'minion'
   team?: TeamId
   onClick?: () => void
   disabled?: boolean
@@ -127,9 +127,10 @@ export function Token({
       )}
       {evilMate && big && (
         <span aria-hidden style={{
-          position: 'absolute', bottom: -4, left: -4, width: 14, height: 14, borderRadius: 3, transform: 'rotate(45deg) scale(.85)',
-          background: C.evil, border: `2px solid ${table}`, boxSizing: 'border-box',
-        }} />
+          position: 'absolute', bottom: -5, left: -5, width: 16, height: 16, borderRadius: 8,
+          background: C.evil, border: `2px solid ${table}`, boxSizing: 'border-box', color: '#fff',
+          fontSize: 9, fontWeight: 700, lineHeight: '12px', textAlign: 'center',
+        }}>{evilMate === 'demon' ? 'D' : 'M'}</span>
       )}
       {team && big && (
         <span style={{
@@ -166,7 +167,7 @@ export function Token({
     ...style,
   }
 
-  const states = [you && 'you', dead && 'dead', nominated && 'nominated', voted && 'voted', ghostVote && 'ghost vote left', selected && 'selected', evilMate && 'your evil teammate'].filter(Boolean).join(', ')
+  const states = [you && 'you', dead && 'dead', nominated && 'nominated', voted && 'voted', ghostVote && 'ghost vote left', selected && 'selected', evilMate && `your evil teammate, ${evilMate === 'demon' ? 'the Demon' : 'a Minion'}`].filter(Boolean).join(', ')
   const a11y = ariaLabel ?? `${name}${states ? `, ${states}` : ''}${guess ? `, you think ${ROLES[guess]?.name ?? guess}` : ''}`
 
   if (onClick) {

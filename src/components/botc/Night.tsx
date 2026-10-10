@@ -128,7 +128,7 @@ export function TownPlan({ gs, myPlayerId, selectable, selected, onToggle, demon
       tokenSize={n <= 12 ? 44 : 36}
       seats={others.map(id => {
         const p = gs.players[id]
-        return { id, name: p.name, initials: ini[id], dead: !p.alive, ghostVote: !p.alive && !p.ghostVoteUsed, guess: guesses[id], evilMate: mates.includes(id) }
+        return { id, name: p.name, initials: ini[id], dead: !p.alive, ghostVote: !p.alive && !p.ghostVoteUsed, guess: guesses[id], evilMate: mates[id] }
       })}
       selectable={selectable} selected={selected} onToggle={onToggle} demonMark={demonMark} dyingIds={dyingIds}
     />

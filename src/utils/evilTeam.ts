@@ -29,16 +29,24 @@ export function useEvilMark() {
   return [on, set] as const
 }
 
-const onEvilTeam = (gs: GameState, id: string) => {
+export type EvilKind = 'demon' | 'minion'
+
+const evilKind = (gs: GameState, id: string): EvilKind | null => {
   const p = gs.players[id]
-  if (!p) return false
+  if (!p) return null
   const type = ROLES[p.role]?.type
-  return type === 'minion' || type === 'demon' || gs.impOwnerId === id
+  if (type === 'demon' || gs.impOwnerId === id) return 'demon'
+  return type === 'minion' ? 'minion' : null
 }
 
-/** Ids of your evil teammates to mark (empty if you are not a Demon or Minion, or the setting is off). */
-export function useEvilTeammates(gs: GameState, myPlayerId: string): string[] {
+/** Your evil teammates to mark, by id, and whether each is the Demon or a Minion (empty if you are not evil, or the setting is off). */
+export function useEvilTeammates(gs: GameState, myPlayerId: string): Record<string, EvilKind> {
   const [on] = useEvilMark()
-  if (!on || !onEvilTeam(gs, myPlayerId)) return []
-  return Object.keys(gs.players).filter(id => id !== myPlayerId && onEvilTeam(gs, id))
+  const out: Record<string, EvilKind> = {}
+  if (!on || !evilKind(gs, myPlayerId)) return out
+  for (const id of Object.keys(gs.players)) {
+    const k = id === myPlayerId ? null : evilKind(gs, id)
+    if (k) out[id] = k
+  }
+  return out
 }
