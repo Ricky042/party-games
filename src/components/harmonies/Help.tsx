@@ -70,7 +70,7 @@ export function HowToPlay({ side }: { side: BoardSide }) {
           <span key={t} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, width: 48 }}>
             <TokenDisc colour={t} d={30} /><span style={{ ...T.small, fontSize: 12, color: chalkA(0.75) }}>{TOKENS[t].name}</span>
           </span>))}</div>}>
-        Trees, mountains, fields and buildings score where they stand. {side === 'A' ? 'Water scores your longest river.' : 'Water scores each island it cuts off.'} The scoring sheet has every number.
+        Trees, mountains, fields and buildings score where they stand. {side === 'A' ? 'Water scores your longest river, end to end.' : 'Water scores each island it cuts off.'} The scoring sheet has every number.
       </Panel>
       <Panel n={4} title="Animals" art={
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -97,7 +97,7 @@ const RULES: Record<Category, (side: BoardSide) => { line: string; detail: strin
   fields: () => ({ line: '5 each', detail: 'Each group of two or more touching fields' }),
   buildings: () => ({ line: '5 each', detail: 'A roofed building with three colours around it' }),
   water: side => side === 'A'
-    ? { line: '2 · 5 · 8 · 11 · 15', detail: 'Your longest river of 2–6, then +4 a token' }
+    ? { line: '2 · 5 · 8 · 11 · 15', detail: 'Your longest river of 2–6, then +4 a token. Measured end to end the shortest way: loops don’t add.' }
     : { line: '5 each', detail: 'Each island of land cut off by water' },
   animals: () => ({ line: 'top value', detail: 'Each card: the highest value its cubes uncovered' }),
   spirit: () => ({ line: 'its rule', detail: 'Nature’s Spirit: what the card says' }),

@@ -4,7 +4,8 @@
 //   Mountains  1 / 2 / 3 high = 1 / 3 / 7, only when next to another mountain
 //   Fields     5 for each group of two or more touching fields
 //   Buildings  5 for each building (red on a mountain, trunk or building) with 3+ different colours round it
-//   Water      side A: the longest river, 2 / 3 / 4 / 5 / 6 long = 2 / 5 / 8 / 11 / 15, then +4 each
+//   Water      side A: the longest river, measured end to end by the shortest way along it (loops add nothing),
+//              2 / 3 / 4 / 5 / 6 long = 2 / 5 / 8 / 11 / 15, then +4 each
 //              side B: 5 for each island (land cut off by water)
 //   Animals    each card's highest uncovered value
 //   Spirit     (the Nature's Spirits variant) once its cube is on your board: its points for each thing it counts
@@ -32,7 +33,7 @@ export interface BoardScore {
   water: number
   /** per category, the points to print on each scoring space */
   labels: Record<'trees' | 'mountains' | 'buildings', Record<number, string>>
-  /** side A: the spaces of the longest river, in order */
+  /** side A: the spaces of the longest river, end to end by the shortest way, in order */
   river: number[]
   /** the field groups that scored */
   fieldGroups: number[][]
@@ -59,20 +60,30 @@ function groupsOf(side: BoardSide, board: Space[], pred: (sp: Space) => boolean)
   return out
 }
 
-/** The longest path through touching water spaces, no space used twice. */
+/**
+ * The river that scores: a river is measured end to end by the shortest way along it, so a loop or a
+ * wide patch of water adds nothing (three water spaces in a triangle are a river of 2, not 3). For each
+ * water space the shortest routes to every other are walked breadth-first; the two spaces furthest apart
+ * are the ends, and the longest such river on the board is the one that scores.
+ */
 function longestRiver(side: BoardSide, board: Space[]): number[] {
   const water = board.map(sp => top(sp) === 'water')
   let best: number[] = []
-  const walk = (path: number[], used: Set<number>) => {
-    if (path.length > best.length) best = [...path]
-    for (const j of neighbours(side, path[path.length - 1])) {
-      if (!water[j] || used.has(j)) continue
-      used.add(j); path.push(j)
-      walk(path, used)
-      path.pop(); used.delete(j)
+  board.forEach((_, start) => {
+    if (!water[start]) return
+    const from = new Map<number, number>([[start, -1]])
+    const queue = [start]
+    let last = start
+    for (let q = 0; q < queue.length; q++) {
+      last = queue[q]                                   // breadth-first: the last one reached is the furthest
+      for (const j of neighbours(side, last)) {
+        if (water[j] && !from.has(j)) { from.set(j, last); queue.push(j) }
+      }
     }
-  }
-  board.forEach((_, i) => { if (water[i]) walk([i], new Set([i])) })
+    const path: number[] = []
+    for (let at = last; at !== -1; at = from.get(at)!) path.push(at)
+    if (path.length > best.length) best = path
+  })
   return best
 }
 

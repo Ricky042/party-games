@@ -6,7 +6,7 @@ import {
 } from './harmoniesLogic'
 import { scoreBoard, scorePlayer, riverPoints, harmoniesWinners, spiritCount } from './harmoniesScore'
 import { ANIMAL_CARDS, CARD_BY_ID, SPIRIT_BY_ID } from '../data/harmoniesCards'
-import { indexAt, rotateAxial } from '../components/harmonies/hexGrid'
+import { indexAt, neighbours, rotateAxial } from '../components/harmonies/hexGrid'
 import type { BoardSide, HarmoniesState, Space, TokenColour } from '../types/harmonies'
 
 /** A repeatable random source, so a whole game can be replayed in a test. */
@@ -368,6 +368,23 @@ describe('Harmonies: scoring', () => {
     const sa = scoreBoard('A', a)
     expect(sa.river).toHaveLength(4)
     expect(sa.water).toBe(8)
+
+    // a loop adds nothing: three water spaces that all touch are a river of 2, end to end
+    const tri = [indexAt('A', 2, 1), indexAt('A', 3, 1), indexAt('A', 3, 0)]
+    const loop = scoreBoard('A', boardWith('A', Object.fromEntries(tri.map(i => [i, ['water']]))))
+    expect(loop.river).toHaveLength(2)
+    expect(loop.water).toBe(2)
+    // a ring of six round one space is 4 from one side to the other, not 6
+    const centre = indexAt('A', 2, 1)
+    const ring = scoreBoard('A', boardWith('A', Object.fromEntries(neighbours('A', centre).map(i => [i, ['water']]))))
+    expect(neighbours('A', centre)).toHaveLength(6)
+    expect(ring.river).toHaveLength(4)
+    expect(ring.water).toBe(8)
+    // a tail off the ring counts along the shortest way round to it
+    const out = neighbours('A', neighbours('A', centre)[0]).find(i => i !== centre && !neighbours('A', centre).includes(i))!
+    const tailed = scoreBoard('A', boardWith('A', Object.fromEntries([...neighbours('A', centre), out].map(i => [i, ['water']]))))
+    expect(tailed.river).toHaveLength(5)
+    expect(tailed.river[0] === out || tailed.river[4] === out).toBe(true)
 
     // side B: a column of water (column 3) cuts the board into two islands
     const fill: Record<number, TokenColour[]> = {}
