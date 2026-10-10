@@ -11,6 +11,7 @@ import {
   SecondaryButton, DangerButton, HUD, Sheet, SecretCard, AlignmentChip, Medallion,
 } from '../design/components'
 import type { HudItem } from '../design/components'
+import { useEvilMark } from '../utils/evilTeam'
 import { GameLogView, NightHistory } from './botc/Logbook'
 
 // ── HUD + sheets ─────────────────────────────────────────────────────────────
@@ -320,9 +321,11 @@ function GameLogSheet({ gameState, myPlayerId, onClose }: { gameState: GameState
 function SettingsSheet({ amHost, onLeave, onCloseRoom, onClose, onRules }: {
   amHost: boolean; onLeave: () => void; onCloseRoom: () => void; onClose: () => void; onRules: () => void
 }) {
+  const [mark, setMark] = useEvilMark()
   return (
     <RoomSettingsSheet amHost={amHost} onLeave={onLeave} onCloseRoom={onCloseRoom} onClose={onClose}>
       <SecondaryButton compact icon="book" label="Rules" onClick={onRules} />
+      <SecondaryButton compact icon="evil" label={`Mark evil teammates in red: ${mark ? 'on' : 'off'}`} onClick={() => setMark(!mark)} />
       <div style={{ height: 1, background: chalkA(0.1), margin: '6px 0' }} />
     </RoomSettingsSheet>
   )

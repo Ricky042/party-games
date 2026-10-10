@@ -4,6 +4,7 @@ import { SeatingOval, Token, PickMark } from '../../design/components'
 import type { SeatRender } from '../../design/components'
 import { initialsFor } from '../../design/utils'
 import { useRoleGuesses } from '../../utils/roleGuesses'
+import { useEvilTeammates } from '../../utils/evilTeam'
 import { useLongPress } from './useLongPress'
 
 /**
@@ -35,6 +36,7 @@ export function TownOval({
   onGuess?: (id: string) => void
 }) {
   const { guesses } = useRoleGuesses(gs.roomCode)
+  const mates = useEvilTeammates(gs, myPlayerId)
   const hold = useLongPress(onGuess)
   const order = (gs.seatOrder ?? Object.keys(gs.players)).filter(id => gs.players[id])
   const me = order.indexOf(myPlayerId)
@@ -65,6 +67,7 @@ export function TownOval({
                 nominated={nominatedIds.includes(id)}
                 voted={votedIds.includes(id)}
               guess={id === myPlayerId ? undefined : guesses[id]}
+                evilMate={mates.includes(id)}
                 selected={selected.includes(id)}
                 onClick={canPick ? () => onToggle!(id) : undefined}
               />

@@ -26,6 +26,8 @@ export interface TokenProps {
   dead?: boolean
   ghostVote?: boolean
   selected?: boolean
+  /** Clocktower: an evil teammate of yours (only ever set on an evil player's own phone) */
+  evilMate?: boolean
   team?: TeamId
   onClick?: () => void
   disabled?: boolean
@@ -45,7 +47,7 @@ export interface TokenProps {
  * ghost vote (dot), selected (Chalk fill), team (flag: circle for green/red, square for blue/grey).
  */
 export function Token({
-  name, initials, size = 44, showName, you, nominated, voted, dead, ghostVote, selected, team,
+  name, initials, size = 44, showName, you, nominated, voted, dead, ghostVote, selected, evilMate, team,
   onClick, disabled, ariaLabel, className, style, behind, labelWidth, guess, labelColor,
 }: TokenProps) {
   const { lamp, cardBack, lightsDown } = useGameTheme()
@@ -55,6 +57,7 @@ export function Token({
 
   const border = nominated
     ? `3px solid ${lamp.accent}`
+    : evilMate ? `2.5px solid ${C.evil}`
     : you ? `1.5px solid ${lamp.you}`
     : dead ? `1.5px solid ${chalkA(0.2)}`
     : `1.5px solid ${chalkA(0.38)}`
@@ -122,6 +125,12 @@ export function Token({
           background: chalkA(0.9), border: `2px solid ${table}`, boxSizing: 'border-box',
         }} />
       )}
+      {evilMate && big && (
+        <span aria-hidden style={{
+          position: 'absolute', bottom: -4, left: -4, width: 14, height: 14, borderRadius: 3, transform: 'rotate(45deg) scale(.85)',
+          background: C.evil, border: `2px solid ${table}`, boxSizing: 'border-box',
+        }} />
+      )}
       {team && big && (
         <span style={{
           position: 'absolute', bottom: -4, left: '50%', transform: 'translateX(-50%)', width: 14, height: 14,
@@ -157,7 +166,7 @@ export function Token({
     ...style,
   }
 
-  const states = [you && 'you', dead && 'dead', nominated && 'nominated', voted && 'voted', ghostVote && 'ghost vote left', selected && 'selected'].filter(Boolean).join(', ')
+  const states = [you && 'you', dead && 'dead', nominated && 'nominated', voted && 'voted', ghostVote && 'ghost vote left', selected && 'selected', evilMate && 'your evil teammate'].filter(Boolean).join(', ')
   const a11y = ariaLabel ?? `${name}${states ? `, ${states}` : ''}${guess ? `, you think ${ROLES[guess]?.name ?? guess}` : ''}`
 
   if (onClick) {
