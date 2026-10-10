@@ -1462,6 +1462,8 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 
 100. **The app updates itself while open (2026-10-11).** Phones kept playing an old build: the service worker (`vite-plugin-pwa`, `registerType: 'autoUpdate'`) only looked for a new version on page load, and an installed app stays open for hours, so it took closing and opening it a couple of times. Now `src/appUpdate.tsx` registers the worker itself (`virtual:pwa-register`, `registerType: 'prompt'` in `vite.config.ts`) and asks for an update when the app comes to the front, when the phone comes back online, and every 5 minutes. When a new version has downloaded, `UpdateNotice` (mounted in `App`) covers the screen with "Your game is out of date · Updating to the latest version" for 2.5 s, then tells the waiting worker to take over, which reloads the page (a plain reload after 6 s more if that doesn't happen). A reload mid-game is safe because the room and seat are remembered (#98). Not verifiable locally: the dev server has no service worker. A phone still on a build from before this needs one last full close and reopen to pick it up.
 
+101. **The update confirms itself (2026-10-11).** After the reload in #100, `UpdateNotice` shows a toast for 5 s: "Updated to the latest version (build abc1234)". The build the tab was on is put in sessionStorage (`pg-updated-from`) just before the reload and read once on the next load; the toast only shows if the build really changed. Added so the self-update can be seen to work, and so a phone's version is visible without opening Development tools.
+
 ---
 
 ## Next Recommended Tasks
