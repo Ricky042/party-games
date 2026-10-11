@@ -14,7 +14,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import type { AnimalCard as Card, PatternSpace, SpiritCard as Spirit } from '../../types/harmonies'
 import { C, T, CARD_EDGE, chalkA } from '../../design/tokens'
 import { useGameTheme } from '../../design/theme'
-import { ANIMAL_GLYPHS, CARD } from './art'
+import { ANIMAL_GLYPHS, CARD, TOKENS } from './art'
 import { axialToPixel, hexPath, rotateAxial } from './hexGrid'
 import { StackGlyph, Cube } from './TokenStack'
 
@@ -98,24 +98,37 @@ const CARD_W: Record<CardSize, number> = { large: 240, mini: 64, held: 64, compa
 const CARD_H: Record<CardSize, number> = { large: 336, mini: 92, held: 88, compact: 72, chip: 48 }
 export const cardSize = (size: CardSize) => ({ w: CARD_W[size], h: CARD_H[size] })
 
+/** The token the animal's cube stands on: the top of the stack on the habitat's outlined space. */
+export function cardGround(card: Card) {
+  const stack = card.pattern.find(p => p.animal)?.stack ?? []
+  return stack[stack.length - 1]
+}
+/** Width of the coloured strip down a card's left edge, which shows that token's colour (as on the printed cards). */
+const stripWidth = (size: CardSize) => (size === 'large' ? 12 : 5)
+
 /** What the screen reader hears for a card. */
 export function cardLabel(card: Card, cubesLeft?: number): string {
   const hab = card.pattern.map(p => p.stack.length === 1 ? p.stack[0] : `${p.stack.join(' on ')}`).join(', ')
   const placed = cubesLeft == null ? null : card.scores.length - cubesLeft
-  return `${card.name}: ${hab}. Scores ${card.scores.join(', ')}.` + (placed == null ? '' : ` ${placed} of ${card.scores.length} placed.`)
+  const ground = cardGround(card)
+  return `${card.name}: ${hab}. ${ground ? `Its cube goes on ${TOKENS[ground].name.toLowerCase()}. ` : ''}Scores ${card.scores.join(', ')}.` + (placed == null ? '' : ` ${placed} of ${card.scores.length} placed.`)
 }
 
 /** An animal card. On the lamp it's a Bone card with its thickness; `ring` draws the accent ring round it (a card
- *  you can place a cube from, or the one you picked). */
+ *  you can place a cube from, or the one you picked). The strip down its left edge is the colour of the token its
+ *  cube goes on, so a hand can be read at a glance (three blue strips = three cards competing for water). */
 export function AnimalCard({ card, size, cubesLeft, ring, dim, onClick, style, children, turns = 0 }: {
   card: Card; size: CardSize; cubesLeft?: number; ring?: 'match' | 'picked'; dim?: boolean
   onClick?: () => void; style?: CSSProperties; children?: ReactNode; turns?: number
 }) {
   const { lamp } = useGameTheme()
   const { w, h } = cardSize(size)
+  const ground = cardGround(card)
+  const strip = ground ? stripWidth(size) : 0
+  const radius = size === 'large' ? 14 : 7
   const ringShadow = ring ? `0 0 0 2px ${lamp.table}, 0 0 0 ${ring === 'match' ? 4.5 : 4}px ${ring === 'match' ? lamp.accent : C.chalk}, ` : ''
   const face: CSSProperties = {
-    position: 'relative', width: w, height: h, borderRadius: size === 'large' ? 14 : 7, background: CARD.face, color: CARD.ink,
+    position: 'relative', width: w, height: h, borderRadius: radius, background: CARD.face, color: CARD.ink, padding: `0 0 0 ${strip}px`,
     boxShadow: `${ringShadow}${CARD_EDGE}, 0 2px 0 rgba(31,26,21,.35)`, boxSizing: 'border-box', flex: 'none', overflow: 'visible',
     display: 'flex', flexDirection: 'column', opacity: dim ? 0.45 : 1, textAlign: 'left',
   }
@@ -127,7 +140,7 @@ export function AnimalCard({ card, size, cubesLeft, ring, dim, onClick, style, c
         </span>
         <span style={{ ...T.heading, ...(card.name.length > 10 ? { fontSize: 20, lineHeight: '24px' } : {}), color: CARD.ink, flex: 1, minWidth: 0 }}>{card.name}</span>
       </div>
-      <div style={{ margin: '12px 16px 0' }}><PatternDiagram pattern={card.pattern} w={208} h={150} turns={turns} maxS={34} /></div>
+      <div style={{ margin: '12px 16px 0' }}><PatternDiagram pattern={card.pattern} w={208 - strip} h={150} turns={turns} maxS={34} /></div>
       <div style={{ ...T.small, color: CARD.inkSoft, margin: '8px 16px 0' }}>Habitat, turned any way. The animal’s cube goes on the outlined space.</div>
       <div style={{ flex: 1 }} />
       <div style={{ padding: '0 16px 14px', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 }}>
@@ -137,7 +150,7 @@ export function AnimalCard({ card, size, cubesLeft, ring, dim, onClick, style, c
   ) : size === 'compact' ? (
     <>
       <div style={{ margin: '4px 3px 0', display: 'flex', justifyContent: 'center' }}>
-        <PatternDiagram pattern={card.pattern} w={w - 6} h={40} turns={turns} maxS={15} plate={false} />
+        <PatternDiagram pattern={card.pattern} w={w - 6 - strip} h={40} turns={turns} maxS={15} plate={false} />
       </div>
       <div style={{ flex: 1 }} />
       <div style={{ padding: '0 3px 5px 4px', display: 'flex', alignItems: 'center', gap: 2 }}>
@@ -167,7 +180,7 @@ export function AnimalCard({ card, size, cubesLeft, ring, dim, onClick, style, c
         </span>
       </div>
       <div style={{ margin: '2px 3px 0', display: 'flex', justifyContent: 'center' }}>
-        <PatternDiagram pattern={card.pattern} w={w - 6} h={46} turns={turns} maxS={17} plate={false} />
+        <PatternDiagram pattern={card.pattern} w={w - 6 - strip} h={46} turns={turns} maxS={17} plate={false} />
       </div>
       <div style={{ flex: 1 }} />
       <div style={{ padding: '0 3px 5px', display: 'flex', justifyContent: 'center' }}>
@@ -176,9 +189,15 @@ export function AnimalCard({ card, size, cubesLeft, ring, dim, onClick, style, c
     </>
   )
   const label = cardLabel(card, cubesLeft) + (ring === 'match' ? ' Your board has this habitat.' : '')
+  const band = ground && (
+    <span aria-hidden style={{
+      position: 'absolute', left: 0, top: 0, bottom: 0, width: strip, borderRadius: `${radius}px 0 0 ${radius}px`,
+      background: TOKENS[ground].top, boxShadow: `inset -1px 0 0 ${TOKENS[ground].side}`, pointerEvents: 'none',
+    }} />
+  )
   return onClick
-    ? <button type="button" className="pg-focus pg-press" onClick={onClick} aria-label={label} style={{ ...face, padding: 0, touchAction: 'manipulation', ...style }}>{inner}{children}</button>
-    : <div role="img" aria-label={label} style={{ ...face, ...style }}>{inner}{children}</div>
+    ? <button type="button" className="pg-focus pg-press" onClick={onClick} aria-label={label} style={{ ...face, touchAction: 'manipulation', ...style }}>{band}{inner}{children}</button>
+    : <div role="img" aria-label={label} style={{ ...face, ...style }}>{band}{inner}{children}</div>
 }
 
 /** A Nature's Spirit: printed on night blue with bone type, a sunburst of leaves behind the glyph, a rule. */
