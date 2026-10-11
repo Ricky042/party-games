@@ -102,7 +102,8 @@ export function PlayerStrip({ seats, scores, onOpen }: { seats: SeatView[]; scor
             <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, textAlign: 'left' }}>
               <span style={{ ...T.small, fontWeight: 620, lineHeight: '16px', color: s.you ? C.chalk : C.chalk, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.you ? 'You' : s.name}</span>
               <span style={{ ...T.small, fontSize: 12, lineHeight: '14px', color: s.playing ? lamp.accent : chalkA(0.75), whiteSpace: 'nowrap' }}>
-                {s.away ? 'Away' : s.playing ? (s.thinking ? 'Thinking' : 'Playing') : scores && s.score != null ? `${s.score}` : s.turnLeft ? 'One more' : s.bot ? 'Bot' : ' '}
+                {/* the points stay up while someone plays: the raised, ringed chip already says whose turn it is */}
+                {s.away ? 'Away' : scores && s.score != null ? `${s.score}` : s.playing ? (s.thinking ? 'Thinking' : 'Playing') : s.turnLeft ? 'One more' : s.bot ? 'Bot' : ' '}
               </span>
             </span>
           </button>

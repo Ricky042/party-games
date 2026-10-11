@@ -1468,6 +1468,8 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 
 103. **Harmonies: a coloured strip on each animal card (2026-10-11).** As on the printed cards, every animal card has a strip down its left edge in the colour of the token its cube goes on (water blue, mountain grey, foliage green, field yellow, building red), so a hand can be read at a glance: three blue strips are three cards competing for water. `cardGround(card)` in `Cards.tsx` is the top token of the habitat's outlined space; the strip is 12 px on the large card and 5 px on the small ones (market, hand, finished chips), and the card's contents are narrowed by the same amount. The card's spoken label says it too. Spirit cards have no strip.
 
+104. **Harmonies: the current player's points stay showing (2026-10-11).** In the strip of seats at the top (`PlayerStrip` in `Table.tsx`) the chip of whoever was playing swapped its score for "Playing" ("Thinking" for a bot). The user wants the score kept: the chip is already raised and ringed in the accent, which says whose turn it is. The word now only shows when running scores are off; an away seat still reads "Away".
+
 ---
 
 ## Next Recommended Tasks
