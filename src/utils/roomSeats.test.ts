@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { awaySeats, canJoinLate, emptyWithout, hostOf, hostPaths, nextHost, nobodyElseConnected } from './roomSeats'
+import {
+  awaySeats, canJoinLate, emptyWithout, hostOf, hostPaths, nextHost, nobodyElseConnected, shouldCloseRoom,
+  EMPTY_ROOM_MS, EMPTY_SOLO_ROOM_MS, PAUSED_GAME_MS, OLD_ROOM_MS, MAX_ROOM_MS,
+} from './roomSeats'
 import type { Room, Seat } from './roomSeats'
 import { buildInitialWOEState, buildWOEPlayer, joinWOELate, resolveWOETurn, startWOEGame } from './woeGameLogic'
 import type { WOEGameState } from '../types/whatOnEarth'
@@ -46,6 +49,41 @@ describe('seats in a room', () => {
     expect(canJoinLate(room([], { gameType: 'whatOnEarth', phase: 'ended' }))).toBe(false)
     expect(canJoinLate(room([], { gameType: 'skull' }))).toBe(false)
     expect(canJoinLate(room([]))).toBe(false) // Clocktower, until travellers exist
+  })
+})
+
+describe('closing unattended rooms', () => {
+  const now = 1_800_000_000_000
+  const MIN = 60 * 1000, DAY = 24 * 60 * MIN
+  const gone = [seat('a', { connected: false }), seat('b', { connected: false })]
+
+  it('keeps a game in progress for a week after the last phone goes, so it can be picked up later', () => {
+    const paused = (idleFor: number, phase = 'playing') => room(gone, { phase, idleAt: now - idleFor, createdAt: now - idleFor - MIN })
+    expect(shouldCloseRoom(paused(31 * MIN), now)).toBe(false)
+    expect(shouldCloseRoom(paused(3 * DAY), now)).toBe(false)             // older than a day, still kept
+    expect(shouldCloseRoom(paused(3 * DAY, 'lastRound'), now)).toBe(false)
+    expect(shouldCloseRoom(paused(3 * DAY, 'night'), now)).toBe(false)
+    expect(shouldCloseRoom(paused(PAUSED_GAME_MS), now)).toBe(true)
+  })
+
+  it('closes a lobby or a finished game after half an hour, and a solo test room after five minutes', () => {
+    for (const phase of ['lobby', 'ended']) {
+      expect(shouldCloseRoom(room(gone, { phase, idleAt: now - 29 * MIN }), now)).toBe(false)
+      expect(shouldCloseRoom(room(gone, { phase, idleAt: now - EMPTY_ROOM_MS }), now)).toBe(true)
+    }
+    expect(shouldCloseRoom(room(gone, { solo: true, idleAt: now - 4 * MIN }), now)).toBe(false)
+    expect(shouldCloseRoom(room(gone, { solo: true, idleAt: now - EMPTY_SOLO_ROOM_MS }), now)).toBe(true)
+  })
+
+  it('never closes a room someone is connected to, until the 30-day limit', () => {
+    const live = (age: number) => room([seat('a'), seat('b', { connected: false })], { createdAt: now - age })
+    expect(shouldCloseRoom(live(2 * OLD_ROOM_MS), now)).toBe(false)
+    expect(shouldCloseRoom(live(MAX_ROOM_MS), now)).toBe(true)
+  })
+
+  it('closes a day-old room with no idle stamp and nobody connected (from before the stamp existed)', () => {
+    expect(shouldCloseRoom(room(gone, { createdAt: now - OLD_ROOM_MS }), now)).toBe(true)
+    expect(shouldCloseRoom(room(gone, { createdAt: now - OLD_ROOM_MS + MIN }), now)).toBe(false)
   })
 })
 

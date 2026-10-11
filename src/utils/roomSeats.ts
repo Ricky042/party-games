@@ -24,13 +24,42 @@ export interface Room {
   /** set by Firebase as the last phone drops; cleared by any phone that is connected */
   idleAt?: number | null
   solo?: boolean
+  createdAt?: number
 }
 
 /** A phone has to be away this long before others are offered the host's seat. */
 export const HOST_AWAY_MS = 2 * 60 * 1000
-/** A room nobody is connected to is deleted after this long (a solo test room sooner). */
+/** A lobby or a finished game nobody is connected to is deleted after this long (a solo test room sooner). */
 export const EMPTY_ROOM_MS = 30 * 60 * 1000
 export const EMPTY_SOLO_ROOM_MS = 5 * 60 * 1000
+/** A game in progress is kept this long after the last phone goes, so a table can stop and pick it up another day. */
+export const PAUSED_GAME_MS = 7 * 24 * 60 * 60 * 1000
+/** Rooms older than this are looked at even without an idle stamp (rooms from before the stamp existed). */
+export const OLD_ROOM_MS = 24 * 60 * 60 * 1000
+/** No room outlives this, whatever its state. */
+export const MAX_ROOM_MS = 30 * 24 * 60 * 60 * 1000
+
+/** A game in progress: started, and not yet finished. (Spyfall has no end phase: it runs until the room closes.) */
+export function inProgress(room: Room): boolean {
+  return room.phase !== 'lobby' && room.phase !== 'ended'
+}
+
+/**
+ * Whether an unattended room should be deleted now. `idleAt` is when the last phone dropped (unset while
+ * anyone is connected). Closing the app pauses a game; only everyone tapping Leave ends one early.
+ */
+export function shouldCloseRoom(room: Room, now: number): boolean {
+  if (room.createdAt != null && room.createdAt <= now - MAX_ROOM_MS) return true
+  const idleAt = room.idleAt ?? null
+  if (idleAt === null) {
+    // No stamp: someone is connected, or the room predates the stamp. Old and with nobody marked connected = dead.
+    const old = room.createdAt != null && room.createdAt <= now - OLD_ROOM_MS
+    return old && !humans(room).some(p => p.connected === true)
+  }
+  const idleFor = now - idleAt
+  if (room.solo) return idleFor >= EMPTY_SOLO_ROOM_MS
+  return idleFor >= (inProgress(room) ? PAUSED_GAME_MS : EMPTY_ROOM_MS)
+}
 
 function ordered(room: Room): Seat[] {
   const players = room.players ?? {}

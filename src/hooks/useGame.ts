@@ -24,7 +24,7 @@ import {
 } from '../utils/roomCode'
 import {
   awaySeats, canJoinLate, emptyWithout, hostPaths, nextHost, nobodyElseConnected,
-  EMPTY_ROOM_MS, EMPTY_SOLO_ROOM_MS,
+  shouldCloseRoom, EMPTY_SOLO_ROOM_MS, OLD_ROOM_MS,
 } from '../utils/roomSeats'
 import type { Room, Seat } from '../utils/roomSeats'
 
@@ -264,22 +264,25 @@ async function generateUniqueRoomCode(): Promise<string> {
   throw new Error('Could not generate a unique room code — please try again.')
 }
 
-// Delete rooms older than 24 hours — runs fire-and-forget on room creation
+// Look at rooms more than a day old that the idle sweep can't see (no idle stamp): ones from before the stamp
+// existed, with nobody connected, and anything past the 30-day limit. Runs fire-and-forget on room creation.
 async function cleanupStaleRooms() {
-  const cutoff = Date.now() - 24 * 60 * 60 * 1000
+  const now = Date.now()
   try {
-    const staleQ = query(ref(db, 'games'), orderByChild('createdAt'), endAt(cutoff))
+    const staleQ = query(ref(db, 'games'), orderByChild('createdAt'), endAt(now - OLD_ROOM_MS))
     const snap   = await get(staleQ)
-    if (!snap.exists()) return
-    const deletions: Record<string, null> = {}
-    snap.forEach(child => { deletions[`games/${child.key}`] = null })
-    await update(ref(db), deletions)
+    if (snap.exists()) {
+      const deletions: Record<string, null> = {}
+      snap.forEach(child => { if (shouldCloseRoom(child.val() as Room, now)) deletions[`games/${child.key}`] = null })
+      if (Object.keys(deletions).length) await update(ref(db), deletions)
+    }
   } catch { /* non-critical */ }
   sweepEmptyRooms()
 }
 
-// Delete rooms nobody has been connected to for a while. The last phone to drop leaves `idleAt` behind
-// (onDisconnect), since by then no phone is around to delete the room itself.
+// Delete rooms nobody has been connected to for long enough: 30 minutes for a lobby or a finished game,
+// 7 days for a game in progress (a table that stopped for the night), 5 minutes for a solo test room.
+// The last phone to drop leaves `idleAt` behind (onDisconnect), since by then no phone is around to delete the room itself.
 async function sweepEmptyRooms() {
   const now = Date.now()
   try {
@@ -287,10 +290,7 @@ async function sweepEmptyRooms() {
     const snap  = await get(idleQ)
     if (!snap.exists()) return
     const deletions: Record<string, null> = {}
-    snap.forEach(child => {
-      const room = child.val() as Room
-      if (room.solo || (room.idleAt ?? now) <= now - EMPTY_ROOM_MS) deletions[`games/${child.key}`] = null
-    })
+    snap.forEach(child => { if (shouldCloseRoom(child.val() as Room, now)) deletions[`games/${child.key}`] = null })
     if (Object.keys(deletions).length) await update(ref(db), deletions)
   } catch { /* non-critical */ }
 }
