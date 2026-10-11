@@ -120,7 +120,7 @@ export function TownPlan({ gs, myPlayerId, selectable, selected, onToggle, demon
   const ini = Object.fromEntries(order.map((id, i) => [id, initials[i]]))
   const others = clockwiseFromLeft(order, myPlayerId)
   const n = order.length
-  const { guesses } = useRoleGuesses(gs.roomCode)
+  const { guesses } = useRoleGuesses(gs.roomCode, myPlayerId)
   const mates = useEvilTeammates(gs, myPlayerId)
   return (
     <SeatingPlan

@@ -1470,6 +1470,8 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 
 104. **Harmonies: the current player's points stay showing (2026-10-11).** In the strip of seats at the top (`PlayerStrip` in `Table.tsx`) the chip of whoever was playing swapped its score for "Playing" ("Thinking" for a bot). The user wants the score kept: the chip is already raised and ringed in the accent, which says whose turn it is. The word now only shows when running scores are off; an away seat still reads "Away".
 
+105. **Clocktower: a role guess belongs to the player who made it (2026-10-11).** Private role guesses (hold a token by day) were stored on the phone per room, so in solo test mode, where one phone plays every seat, a guess made as one player showed on everyone's view. `useRoleGuesses(roomCode, ownerId)` in `roleGuesses.ts` now stores them per room and per player (`botc_guess_<room>_<playerId>`); `clearRoleGuesses(roomCode)` clears every player's for that room. Guesses were never written to the game, so real phones never shared them; guesses saved under the old key are dropped.
+
 ---
 
 ## Next Recommended Tasks

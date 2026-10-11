@@ -77,7 +77,7 @@ export function DayScreen({ game }: { game: GameHook }) {
   const [nomTimeLeft, setNomTimeLeft] = useState<number | null>(null)
   // Your private role guesses: hold a player's token to set one
   const [guessFor, setGuessFor]       = useState<string | null>(null)
-  const { guesses, setGuess }         = useRoleGuesses(gameState?.roomCode)
+  const { guesses, setGuess }         = useRoleGuesses(gameState?.roomCode, myPlayerId)
 
   const gameStateRef  = useRef(gameState)
   const updateGameRef = useRef(updateGame)

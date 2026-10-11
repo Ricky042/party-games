@@ -35,7 +35,7 @@ export function TownOval({
   /** Hold a token (not your own) to set your private guess at their role */
   onGuess?: (id: string) => void
 }) {
-  const { guesses } = useRoleGuesses(gs.roomCode)
+  const { guesses } = useRoleGuesses(gs.roomCode, myPlayerId)
   const mates = useEvilTeammates(gs, myPlayerId)
   const hold = useLongPress(onGuess)
   const order = (gs.seatOrder ?? Object.keys(gs.players)).filter(id => gs.players[id])
