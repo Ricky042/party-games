@@ -6,10 +6,11 @@ import { FrontRowTable } from '../components/duel/Play'
 import { LiftView, WonderPlaque } from '../components/duel/Lift'
 import { CardPickPanel, ProgressPanel, StarterPanel } from '../components/duel/Views'
 import { Btn, Panel } from '../components/duel/Scene'
+import { CityView } from '../components/duel/CityView'
 import { CARDS, PROGRESS, WONDERS } from '../data/duelCards'
 import {
   buildFromDiscard, buildWonder, cardPrice, chooseProgress, chooseStarter, citySummary, constructCard, costViewOf,
-  destroyCard, discardCard, discardValue, duelPatch, opponentOf, revealsIfTaken, slotViews, wonderOpen, wonderPrice,
+  destroyCard, discardCard, discardValue, duelPatch, opponentOf, revealsIfTaken, scoreFor, slotViews, wonderOpen, wonderPrice,
 } from '../utils/duelLogic'
 import { DuelMenu } from './DuelMenu'
 
@@ -21,7 +22,7 @@ type GameHook = ReturnType<typeof useGame>
  * your skyline and status. Tapping a card lifts it with its price and the three choices; "A Wonder…" lists your
  * Wonders with what each costs you now. The choices a move can call for (a progress token, a card to discard or to
  * build from the pile, who starts the next Age) open as panels for the player making them; the moments and the
- * Age change come in step 8.
+ * Age change come in step 8. Tapping a status plate moves the camera to that city (`CityView`, step 7).
  */
 export function DuelGameScreen({ game }: { game: GameHook }) {
   const { duelGameState: gs, myPlayerId, updateRoomPaths } = game
@@ -30,6 +31,8 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
   const [chosenWonder, setChosenWonder] = useState<string | null>(null)
   const [picked, setPicked] = useState<string | undefined>()
   const [menu, setMenu] = useState(false)
+  // the camera: the table, or a city (yours below the table, theirs beyond the horizon)
+  const [camera, setCamera] = useState<'table' | 'you' | 'them'>('table')
   const [busy, setBusy] = useState(false)
   if (!gs || !gs.players[myPlayerId]) return null
 
@@ -62,9 +65,26 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
     : them.connected === false ? `${them.name} is away · waiting for them`
     : `${them.name} is choosing…`
 
+  // ── the cities the camera moves to ───────────────────────────────────────────────────────────────
+  const cityOf = (pid: string, side: 'you' | 'them') => {
+    const p = gs.players[pid]
+    const sum = citySummary(gs, pid, myPlayerId)
+    const score = scoreFor(gs, pid)
+    return (
+      <CityView city={sum} side={side} cards={cards(p.city)} progress={p.progress.map(id => PROGRESS[id]).filter(Boolean)}
+        wonders={p.wonders.filter(w => WONDERS[w.wonderId]).map(w => {
+          const open = !w.builtWith && wonderOpen(gs, pid, w.wonderId)
+          return { wonder: WONDERS[w.wonderId], state: w.builtWith ? 'built' : open ? 'open' : 'out',
+            cost: open && pid === myPlayerId ? costViewOf(gs, pid, wonderPrice(gs, pid, w.wonderId)) : null }
+        })}
+        points={[['Points', score.total], ['Blue', score.blue], ['Shields', sum.shields], ['Coins', p.coins]]}
+        onBack={() => setCamera('table')} />
+    )
+  }
+
   // ── the lifted card ─────────────────────────────────────────────────────────────────────────────
   let overlay: ReactNode = null
-  if (liftedCard && lifted !== null && yourTurn) {
+  if (liftedCard && lifted !== null && yourTurn && camera === 'table') {
     const price = cardPrice(gs, myPlayerId, liftedCard)
     const chainCard = price.chain ? cards(me.city).find(c => c.chainTo === price.chain)?.name : undefined
     overlay = wonderStep ? (
@@ -137,6 +157,8 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
         yourTurn={yourTurn} prompt={prompt}
         lifted={lifted ?? undefined} reveal={reveal}
         onSlot={i => { setLifted(i); setWonderStep(false); setChosenWonder(null) }}
+        camera={camera} onCity={who => setCamera(c => (c === who ? 'table' : who))}
+        yourCity={cityOf(myPlayerId, 'you')} theirCity={cityOf(themId, 'them')}
         onMenu={() => setMenu(true)}
       >
         {overlay}

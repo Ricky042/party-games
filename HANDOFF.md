@@ -1498,6 +1498,8 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 
 111. **7 Wonders Duel step 6: the table, still (2026-10-12).** `DuelGameScreen` draws the design's `FrontRowTable` from the state: their status and skyline, the front line (drawn from the viewer's side: the engine's pawn and tokens are flipped for the second player so "positive" is always towards the opponent), the map of the structure, the prompt, the accessible cards large with each one's price badge for you, your skyline and status. Tapping a card lifts it (`LiftView`: the price line by line, Build, Discard, A Wonder…, Put it back, and how many cards taking it turns over); "A Wonder…" opens a panel of your Wonders as `WonderPlaque`s with what each costs you now. Each move is saved with `duelPatch`. **Ahead of plan:** the choices a move can call for (a progress token, Zeus or Circus Maximus discarding a card, the Mausoleum, who starts the next Age) already open as the design's panels for the player making them, since a game can't go on without them; step 8 adds their moments and the Age change. The end still shows the stand-in (step 9).
 
+112. **7 Wonders Duel step 7: the cities (2026-10-12).** Tapping your status plate moves the camera down to your city, tapping theirs moves it up to their city (`FrontRowTable`'s `camera`, `yourCity`, `theirCity`); tapping the same plate again, or "Back to the table", returns. Each is the design's `CityView`: point tiles (points, blue, shields, coins), each colour's cards with their effects, science n/6, what the city makes, the Wonders (yours with what each costs you now) and the progress tokens. A lifted card is only offered on the table.
+
 ---
 
 ## Next Recommended Tasks
