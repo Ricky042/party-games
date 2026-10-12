@@ -15,6 +15,8 @@ import { buildFAPlayer } from '../utils/faGameLogic'
 import { buildSkullPlayer, buildInitialSkullState } from '../utils/skullLogic'
 import type { HarmoniesState } from '../types/harmonies'
 import { buildHarmoniesPlayer, buildInitialHarmoniesState, normalizeHarmonies, HARMONIES_MAX_PLAYERS } from '../utils/harmoniesLogic'
+import type { DuelState } from '../types/duel'
+import { buildDuelPlayer, buildInitialDuelState, normalizeDuel, DUEL_PLAYERS } from '../utils/duelLogic'
 import { buildWOEPlayer, buildInitialWOEState, joinWOELate } from '../utils/woeGameLogic'
 import { buildSpyfallPlayer, buildInitialSpyfallState } from '../utils/spyfallLogic'
 import { buildTRBPlayer, buildInitialTRBState } from '../utils/twoRoomsLogic'
@@ -321,6 +323,7 @@ export function useGame() {
   const [faGameState, setFAGameState]     = useState<FAGameState | null>(null)
   const [skullGameState, setSkullGameState] = useState<SkullGameState | null>(null)
   const [harmoniesGameState, setHarmoniesGameState] = useState<HarmoniesState | null>(null)
+  const [duelGameState, setDuelGameState] = useState<DuelState | null>(null)
   const [woeGameState, setWOEGameState]   = useState<WOEGameState | null>(null)
   const [spyfallGameState, setSpyfallGameState] = useState<SpyfallGameState | null>(null)
   const [trbGameState, setTRBGameState] = useState<TRBGameState | null>(null)
@@ -364,6 +367,19 @@ export function useGame() {
         setRoomClosed(false)
         const raw = snap.val()
         setRoom(raw as Room)
+        if (raw?.gameType === 'duel') {
+          setDuelGameState(normalizeDuel(raw))
+          setHarmoniesGameState(null)
+          setGameState(null)
+          setFAGameState(null)
+          setSkullGameState(null)
+          setWOEGameState(null)
+          setSpyfallGameState(null)
+          setTRBGameState(null)
+          setLoading(false)
+          return
+        }
+        setDuelGameState(null)
         if (raw?.gameType === 'harmonies') {
           setHarmoniesGameState(normalizeHarmonies(raw))
           setGameState(null)
@@ -433,6 +449,10 @@ export function useGame() {
           return null
         })
         setHarmoniesGameState(prev => {
+          if (prev !== null && !closedByMeRef.current) setRoomClosed(true)
+          return null
+        })
+        setDuelGameState(prev => {
           if (prev !== null && !closedByMeRef.current) setRoomClosed(true)
           return null
         })
@@ -561,6 +581,16 @@ export function useGame() {
     storeRoom(code)
     setRoomCode(code)
   }, [])
+
+  // ── Create 7 Wonders Duel game ──────────────────────────────────────────────
+  const createDuelGame = useCallback(async (hostName: string): Promise<string> => {
+    const code = await generateUniqueRoomCode()
+    cleanupStaleRooms()
+    await set(gamesRef(code), buildInitialDuelState(code, connectionOwnerId, hostName))
+    storeRoom(code)
+    setRoomCode(code)
+    return code
+  }, [connectionOwnerId])
 
   // ── Create Harmonies game ────────────────────────────────────────────────────
   const createHarmoniesGame = useCallback(async (hostName: string): Promise<string> => {
@@ -839,6 +869,7 @@ export function useGame() {
       const isSpyfallRoom = state.gameType === 'spyfall'
       const isTRBRoom     = state.gameType === 'twoRooms'
       const isHarmoniesRoom = (state as { gameType?: string }).gameType === 'harmonies'
+      const isDuelRoom = (state as { gameType?: string }).gameType === 'duel'
 
       const found = state as unknown as Room
       if (state.players?.[connectionOwnerId]) {
@@ -872,7 +903,13 @@ export function useGame() {
       const nameErr = validateName(playerName, existingNames, code)
       if (nameErr) { setError(nameErr); setLoading(false); return false }
 
-      if (isHarmoniesRoom) {
+      if (isDuelRoom) {
+        if (existingCount >= DUEL_PLAYERS) { setError('This table is full: 7 Wonders Duel is for two.'); setLoading(false); return false }
+        await update(gamesRef(code), {
+          [`players/${connectionOwnerId}`]: buildDuelPlayer(connectionOwnerId, playerName, false),
+          seatOrder: [...(((state as unknown as DuelState).seatOrder as string[] | undefined) ?? []), connectionOwnerId],
+        })
+      } else if (isHarmoniesRoom) {
         if (existingCount >= HARMONIES_MAX_PLAYERS) { setError('This table is full: Harmonies seats four.'); setLoading(false); return false }
         await update(gamesRef(code), {
           [`players/${connectionOwnerId}`]: buildHarmoniesPlayer(connectionOwnerId, playerName, false, existingCount),
@@ -993,7 +1030,7 @@ export function useGame() {
 
     if (!roomCode) { clearRoom(); setRoomCode(''); return }
 
-    const activeState = gameState ?? faGameState ?? skullGameState ?? woeGameState ?? spyfallGameState ?? trbGameState ?? harmoniesGameState
+    const activeState = gameState ?? faGameState ?? skullGameState ?? woeGameState ?? spyfallGameState ?? trbGameState ?? harmoniesGameState ?? duelGameState
     const isLobby = activeState?.phase === 'lobby'
 
     // Leaving on purpose: presence stops, and Home won't offer this room again (the code still gets back in).
@@ -1019,7 +1056,7 @@ export function useGame() {
           }
           if (activeState.players[myPlayerId]?.isHost) {
             updates[`players/${remaining[0]}/isHost`] = true
-            if (faGameState || woeGameState || spyfallGameState || trbGameState || harmoniesGameState) updates['hostId'] = remaining[0]
+            if (faGameState || woeGameState || spyfallGameState || trbGameState || harmoniesGameState || duelGameState) updates['hostId'] = remaining[0]
           }
           if (room && nobodyElseConnected(room, myPlayerId)) updates.idleAt = serverTimestamp()
           await update(gamesRef(roomCode), updates)
@@ -1053,7 +1090,8 @@ export function useGame() {
     setSpyfallGameState(null)
     setTRBGameState(null)
     setHarmoniesGameState(null)
-  }, [roomCode, myPlayerId, room, gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, isSoloMode])
+    setDuelGameState(null)
+  }, [roomCode, myPlayerId, room, gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, duelGameState, isSoloMode])
 
   // ── Generic room update (used by FA screens) ──────────────────────────────────
   const updateRoom = useCallback(async (updates: Record<string, unknown>) => {
@@ -1115,6 +1153,8 @@ export function useGame() {
   const trbAmHost       = trbMyPlayer?.isHost ?? false
   const harmoniesMyPlayer = harmoniesGameState?.players?.[myPlayerId] ?? null
   const harmoniesAmHost   = harmoniesMyPlayer?.isHost ?? false
+  const duelMyPlayer = duelGameState?.players?.[myPlayerId] ?? null
+  const duelAmHost   = duelMyPlayer?.isHost ?? false
 
   return {
     gameState, myPlayerId, myPlayer, amHost, roomCode,
@@ -1132,6 +1172,7 @@ export function useGame() {
     spyfallGameState, spyfallMyPlayer, spyfallAmHost,
     trbGameState, trbMyPlayer, trbAmHost,
     harmoniesGameState, harmoniesMyPlayer, harmoniesAmHost, createHarmoniesGame, createHarmoniesSoloGame, updateRoomPaths,
+    duelGameState, duelMyPlayer, duelAmHost, createDuelGame,
   }
 }
 

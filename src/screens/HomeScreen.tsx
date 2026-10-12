@@ -22,7 +22,7 @@ import {
 import { StatsView } from '../components/botc/Stats'
 
 type GameHook = ReturnType<typeof useGame>
-type GameType = 'botc' | 'fakeArtist' | 'skull' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies'
+type GameType = 'botc' | 'fakeArtist' | 'skull' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies' | 'duel'
 type View = 'home' | 'create' | 'join' | 'devtools' | 'moreGames'
 
 /** Prey is a Clocktower script, not its own game type. */
@@ -226,6 +226,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
       else if (gameType === 'spyfall') await game.createSpyfallGame(clean)
       else if (gameType === 'twoRooms') await game.createTRBGame(clean)
       else if (gameType === 'harmonies') await game.createHarmoniesGame(clean)
+      else if (gameType === 'duel') await game.createDuelGame(clean)
       else await game.createGame(clean, script)
     } catch (e) {
       setNameErr((e as Error).message)

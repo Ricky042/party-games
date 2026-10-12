@@ -47,7 +47,7 @@ export interface PrintedCardBackProps {
   className?: string
 }
 
-const SEVEN = new Set<string>(['lattice', 'grid', 'dots', 'rays', 'pinstripe', 'chevron', 'rings', 'meadow'])
+const SEVEN = new Set<string>(['lattice', 'grid', 'dots', 'rays', 'pinstripe', 'chevron', 'rings', 'meadow', 'horizon'])
 const n2 = (v: number) => Math.round(v * 100) / 100
 
 export function PrintedCardBack({ id, lamp, width: W, height: H, density = 1, variant = 'card', alpha, emblem, label, style, className }: PrintedCardBackProps) {
@@ -298,6 +298,18 @@ function drawBorder(kind: string, T: TierSpec, W: number, H: number, foil: strin
       let g = leaf(b + 3, b + 3, 135) + leaf(W - b - 3, b + 3, 225) + leaf(W - b - 3, H - b - 3, 315) + leaf(b + 3, H - b - 3, 45)
       if (print) g += leaf(cx, m + 2, 180) + leaf(cx, H - m - 2, 0) + leaf(m + 2, cy, 90) + leaf(W - m - 2, cy, 270)
       return <g fill={foil} dangerouslySetInnerHTML={{ __html: g }} />
+    }
+    case 'keys': {
+      // 7 Wonders Duel: a Greek key turning in from each corner of the band (print: a small column at each side's middle)
+      const k = print ? 1 : 0.7
+      const key = (x: number, y: number, rot: number) =>
+        `<path transform="translate(${n2(x)} ${n2(y)}) rotate(${rot}) scale(${k})" d="M0 9V0h9v6H3V3h3"/>`
+      const col = (x: number, y: number, rot: number) =>
+        `<path transform="translate(${n2(x)} ${n2(y)}) rotate(${rot}) scale(${k})" d="M-3 -4h6M-1.4 -4v8M1.4 -4v8M-3 4h6"/>`
+      const b = m + 1
+      let g = key(b, b, 0) + key(W - b, b, 90) + key(W - b, H - b, 180) + key(b, H - b, 270)
+      if (print) g += col(cx, m + 2, 0) + col(cx, H - m - 2, 0) + col(m + 2, cy, 90) + col(W - m - 2, cy, 90)
+      return <g fill="none" stroke={foil} strokeWidth={1.3} strokeLinecap="square" dangerouslySetInnerHTML={{ __html: g }} />
     }
     case 'groove':
       return (

@@ -14,6 +14,7 @@ import { SkullGameScreen }          from './screens/SkullGameScreen'
 import { HarmoniesLobbyScreen }     from './screens/HarmoniesLobbyScreen'
 import { HarmoniesGameScreen }      from './screens/HarmoniesGameScreen'
 import { HarmoniesEndScreen }       from './screens/HarmoniesEndScreen'
+import { DuelPlaceholderScreen }    from './screens/DuelPlaceholderScreen'
 import { WhatOnEarthLobbyScreen }   from './screens/WhatOnEarthLobbyScreen'
 import { WhatOnEarthPlayScreen }    from './screens/WhatOnEarthPlayScreen'
 import { SpyfallLobbyScreen }       from './screens/SpyfallLobbyScreen'
@@ -38,7 +39,8 @@ type GameHook = ReturnType<typeof useGame>
 
 /** Which game's lamp lights the current room (House when there's no room). */
 function themeFor(game: GameHook, executing: boolean): { flavor: GameFlavor | null; lightsDown: boolean; skyPhase?: ThemeSkyPhase } {
-  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState } = game
+  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, duelGameState } = game
+  if (duelGameState)    return { flavor: getGame('duel')!, lightsDown: false }
   if (harmoniesGameState) return { flavor: getGame('harmonies')!, lightsDown: false }
   if (skullGameState)   return { flavor: getGame('skull')!, lightsDown: false }
   if (woeGameState)     return { flavor: getGame('whatOnEarth')!, lightsDown: false }
@@ -156,7 +158,7 @@ function HostAwayBar({ game }: { game: GameHook }) {
 }
 
 function AppRoutes({ game, executing }: { game: GameHook; executing: string | null }) {
-  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, loading, error, roomClosed, setRoomClosed, isSoloMode } = game
+  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, duelGameState, loading, error, roomClosed, setRoomClosed, isSoloMode } = game
 
   // The solo test strip sits above the game. Screens that fill the phone are pinned to the top (Screen
   // fixedHeight), so they read --pg-solo-top to start below the strip; the padding does the same for the rest.
@@ -164,7 +166,7 @@ function AppRoutes({ game, executing }: { game: GameHook; executing: string | nu
   const soloOffset = (isSoloMode && (gameState || woeGameState || spyfallGameState || trbGameState || harmoniesGameState)
     ? { paddingTop: soloTop, '--pg-solo-top': soloTop } : {}) as React.CSSProperties
 
-  const inRoom = !!(gameState || faGameState || skullGameState || woeGameState || spyfallGameState || trbGameState || harmoniesGameState)
+  const inRoom = !!(gameState || faGameState || skullGameState || woeGameState || spyfallGameState || trbGameState || harmoniesGameState || duelGameState)
   useBackGuard(inRoom)
 
   // While a join or create is in flight there's no room code yet, so Home stays mounted and
@@ -185,6 +187,9 @@ function AppRoutes({ game, executing }: { game: GameHook; executing: string | nu
       </Screen>
     )
   }
+
+  // ── 7 Wonders Duel routing (a placeholder until the lobby, step 4) ──────────
+  if (duelGameState) return <DuelPlaceholderScreen game={game} />
 
   // ── Harmonies routing ────────────────────────────────────────────────────────
   if (harmoniesGameState) {

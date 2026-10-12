@@ -4,8 +4,8 @@
 import { YOU_GOLD, YOU_HIGHLIGHTER } from './tokens'
 import type { Lamp } from './tokens'
 
-export type EmblemId = 'clocktower' | 'neuromod' | 'brush' | 'saucer' | 'pin' | 'doors' | 'skull' | 'harmonies'
-export type CardBackId = 'lattice' | 'grid' | 'dots' | 'rays' | 'pinstripe' | 'chevron' | 'rings' | 'meadow'
+export type EmblemId = 'clocktower' | 'neuromod' | 'brush' | 'saucer' | 'pin' | 'doors' | 'skull' | 'harmonies' | 'duel'
+export type CardBackId = 'lattice' | 'grid' | 'dots' | 'rays' | 'pinstripe' | 'chevron' | 'rings' | 'meadow' | 'horizon'
 export type MotifId = 'clockHand' | 'neuromodHex' | 'brokenStroke' | 'saucer' | 'redaction' | 'door' | 'coaster'
 export type TeamId = 'red' | 'blue' | 'green' | 'grey'
 
@@ -159,7 +159,8 @@ export const GAMES: GameFlavor[] = [
       ...YOU_HIGHLIGHTER,       // you #F6DC2E on table 9.75 · pool 8.22
       display: 'bodoni',
     } },
-  { id: 'skull', name: 'Skull', shortName: 'Skull', players: '2–6', shelf: 'more',
+  // Off Home's table row since 7 Wonders Duel took its place (Home keeps 5 main boxes and 2 beside them); on More games
+  { id: 'skull', name: 'Skull', shortName: 'Skull', players: '2–6', shelf: 'more', moreOnly: true,
     blurb: 'Roses or a skull, face down. Bid on how many you can flip.',
     hue: 15, emblem: 'skull', cardBack: 'rings', motif: 'coaster',
     lamp: {
@@ -175,6 +176,29 @@ export const GAMES: GameFlavor[] = [
       foil: '#FFCCCF',        // card-back second ink (non-text on deep, 6.30)
       wood: '#7A323B',        // = deep: token / chip lower edge
       ...YOU_HIGHLIGHTER,       // you #F6DC2E on table 10.05 · pool 8.55
+      display: 'bodoni',
+    } },
+  // 7 Wonders Duel (final_A/sevenwonders/HANDOFF_SEVENWONDERS.md §2, round 2): this entry only themes the shared
+  // screens (the Home box, Create room). The game itself has its own look, "Horizon" (components/duel/skin.ts), and
+  // ignores the lamp. Hue 222 ("lapis") keeps 25° from every game on main; Root (designed, not on main) asked for
+  // 230: see the handoff's §11, Q1. The box lid is a sun rising behind a skyline (cardBacks 'horizon').
+  // On Home it's the second box in the table row, after Harmonies, in the place Skull had (Skull is on More games).
+  { id: 'duel', name: '7 Wonders Duel', shortName: '7 Wonders', players: '2', shelf: 'more',
+    blurb: 'Two rival cities, three Ages, one structure of cards between you.',
+    hue: 222, emblem: 'duel', cardBack: 'horizon',
+    lamp: {
+      accent: '#54CFF5',       // on table 7.43 · night 10.16 · hud 8.76 · raised 6.18
+      table: '#0F333E',       // Chalk 11.79 · Smoke 5.82 · accent 7.43 · you 9.72 · evil 4.95 · good 6.72 · Chalk .75 7.32
+      raised: '#18404D',      // Chalk 9.81 · Smoke 4.84 · accent 6.18 · you 8.09 · evil 4.12 · good 5.59 · Chalk .75 6.28
+      pool: '#163F4C',        // Chalk 9.96 · Smoke 4.92 · accent 6.28 · you 8.22 · evil 4.19 · good 5.68 · Chalk .75 6.38
+      night: '#03171D',       // Chalk 16.11 · Smoke 7.96 · accent 10.16 · you 13.28 · evil 6.77 · good 9.18 · Chalk .75 9.35
+      nightRaised: '#09232B', // Chalk 14.32 · Smoke 7.07 · accent 9.03 · you 11.81 · evil 6.02 · good 8.17 · Chalk .75 8.55
+      nightPool: '#002530',   // Chalk 14.10 · Smoke 6.96 · accent 8.89 · you 11.62 · evil 5.93 · good 8.04 · Chalk .75 8.39
+      hud: '#06262F',         // Chalk 13.90 · Smoke 6.87 · accent 8.76 · you 11.46 · evil 5.84 · good 7.93 · Chalk .75 8.31
+      deep: '#00566B',        // card-back ground. Chalk 7.25 · foil 6.23
+      foil: '#ACE9FF',        // card-back second ink (non-text on deep, 6.23)
+      wood: '#00566B',        // = deep: token / chip lower edge
+      ...YOU_HIGHLIGHTER,       // you #F6DC2E on table 9.72 · pool 8.22
       display: 'bodoni',
     } },
 ]
