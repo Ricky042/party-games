@@ -1,6 +1,6 @@
 // 7 Wonders Duel: the base game's cards, Wonders and progress tokens, as data (HANDOFF_SEVENWONDERS.md §9 step 3).
 // Ids match the design's components and harness. Written from the rulebook as remembered by the design and checked
-// again here; anything still uncertain is listed in HANDOFF.md (decision #108) for the owner of the game to confirm.
+// again here, then corrected by the owner of the game (HANDOFF.md decision #108).
 
 import type { Age, Card, CardColour, Cost, Effect, Resource, Science, Wonder, ProgressToken } from '../types/duel'
 import { EXAMPLE_WONDERS, EXAMPLE_PROGRESS } from './duelExamples'
@@ -48,7 +48,7 @@ export const AGE2: Card[] = [
   c('statue', 'Statue', 2, 'blue', R('clay', 'clay'), [V(4)], { from: 'mask', to: 'column' }),
   c('temple', 'Temple', 2, 'blue', R('wood', 'papyrus'), [V(4)], { from: 'moon', to: 'sun' }),
   c('aqueduct', 'Aqueduct', 2, 'blue', R('stone', 'stone', 'stone'), [V(5)], { from: 'drop' }),
-  c('rostrum', 'Rostrum', 2, 'blue', R('stone', 'wood'), [V(4)]),
+  c('rostrum', 'Rostrum', 2, 'blue', R('stone', 'wood'), [V(4)], { to: 'laurel' }),
   c('library', 'Library', 2, 'green', R('stone', 'wood', 'glass'), [S('quill'), V(2)], { from: 'book' }),
   c('dispensary', 'Dispensary', 2, 'green', R('clay', 'clay', 'stone'), [S('mortar'), V(2)], { from: 'gear' }),
   c('school', 'School', 2, 'green', R('wood', 'papyrus', 'papyrus'), [S('wheel'), V(1)], { to: 'harp' }),
@@ -64,7 +64,7 @@ export const AGE2: Card[] = [
   c('brewery', 'Brewery', 2, 'yellow', {}, [{ kind: 'coins', n: 6 }], { to: 'barrel' }),
 ]
 export const AGE3: Card[] = [
-  c('senate', 'Senate', 3, 'blue', R('clay', 'clay', 'stone', 'papyrus'), [V(5)]),
+  c('senate', 'Senate', 3, 'blue', R('clay', 'clay', 'stone', 'papyrus'), [V(5)], { from: 'laurel' }),
   c('obelisk', 'Obelisk', 3, 'blue', R('stone', 'stone', 'glass'), [V(5)]),
   c('gardens', 'Gardens', 3, 'blue', R('clay', 'clay', 'wood', 'wood'), [V(6)], { from: 'column' }),
   c('pantheon', 'Pantheon', 3, 'blue', R('clay', 'wood', 'papyrus', 'papyrus'), [V(6)], { from: 'sun' }),
@@ -105,7 +105,7 @@ export const WONDERS: Record<string, Wonder> = Object.fromEntries([
   W('hangingGardens', 'The Hanging Gardens', ['papyrus', 'glass', 'wood', 'wood'], [{ kind: 'coins', n: 6 }, { kind: 'playAgain' }, V(3)]),
   W('mausoleum', 'The Mausoleum', ['papyrus', 'glass', 'glass', 'clay', 'clay'], [{ kind: 'fromDiscard' }, V(2)]),
   W('piraeus', 'Piraeus', ['clay', 'stone', 'wood', 'wood'], [{ kind: 'choice', resources: ['papyrus', 'glass'] }, { kind: 'playAgain' }, V(2)]),
-  W('sphinx', 'The Sphinx', ['glass', 'clay', 'stone', 'stone'], [{ kind: 'playAgain' }, V(6)]),
+  W('sphinx', 'The Sphinx', ['glass', 'glass', 'clay', 'stone'], [{ kind: 'playAgain' }, V(6)]),
   W('templeOfArtemis', 'The Temple of Artemis', ['papyrus', 'glass', 'stone', 'wood'], [{ kind: 'coins', n: 12 }, { kind: 'playAgain' }]),
 ].map(w => [w.id, w]))
 
