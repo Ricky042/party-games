@@ -1500,6 +1500,8 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 
 112. **7 Wonders Duel step 7: the cities (2026-10-12).** Tapping your status plate moves the camera down to your city, tapping theirs moves it up to their city (`FrontRowTable`'s `camera`, `yourCity`, `theirCity`); tapping the same plate again, or "Back to the table", returns. Each is the design's `CityView`: point tiles (points, blue, shields, coins), each colour's cards with their effects, science n/6, what the city makes, the Wonders (yours with what each costs you now) and the progress tokens. A lifted card is only offered on the table.
 
+113. **7 Wonders Duel in solo test mode (2026-10-12).** Development tools › Solo test mode now offers 7 Wonders (always two seats, Alice and Bob): `createDuelSoloGame` in `useGame`, the strip at the top switches between the two seats (`SoloSwitcher` reads `duelGameState`), and the duel's screens are keyed by the active seat so each gets a fresh screen. The duel's scenes already start below the strip (`SceneRoot` reads `--pg-solo-top`).
+
 ---
 
 ## Next Recommended Tasks

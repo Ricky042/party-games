@@ -812,6 +812,25 @@ export function useGame() {
     return code
   }, [])
 
+  // ── 7 Wonders Duel, solo test mode: one phone plays both seats ─────────────────
+  const createDuelSoloGame = useCallback(async (): Promise<string> => {
+    const code = await generateUniqueRoomCode()
+    const playerIds = [generatePlayerId(), generatePlayerId()]
+    const initialState = buildInitialDuelState(code, playerIds[0], SOLO_NAMES[0])
+    const players: DuelState['players'] = { ...initialState.players, [playerIds[1]]: buildDuelPlayer(playerIds[1], SOLO_NAMES[1], false) }
+
+    cleanupStaleRooms()
+    await set(gamesRef(code), { ...initialState, players, seatOrder: playerIds })
+
+    sessionStorage.setItem('botc_solo_players', JSON.stringify(playerIds))
+    sessionStorage.setItem('botc_solo_active', playerIds[0])
+    setSoloPlayerIds(playerIds)
+    setActiveSoloPlayerId(playerIds[0])
+    storeRoom(code)
+    setRoomCode(code)
+    return code
+  }, [])
+
   // ── Create Two Rooms and a Boom game ──────────────────────────────────────────
   const createTRBGame = useCallback(async (hostName: string): Promise<string> => {
     const code = await generateUniqueRoomCode()
@@ -1172,7 +1191,7 @@ export function useGame() {
     spyfallGameState, spyfallMyPlayer, spyfallAmHost,
     trbGameState, trbMyPlayer, trbAmHost,
     harmoniesGameState, harmoniesMyPlayer, harmoniesAmHost, createHarmoniesGame, createHarmoniesSoloGame, updateRoomPaths,
-    duelGameState, duelMyPlayer, duelAmHost, createDuelGame,
+    duelGameState, duelMyPlayer, duelAmHost, createDuelGame, createDuelSoloGame,
   }
 }
 

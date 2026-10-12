@@ -31,13 +31,14 @@ function launchFor(flavor: GameFlavor): { gameType: GameType; script?: BotcScrip
   return { gameType: flavor.id as GameType }
 }
 
-// Solo test mode supports these five (Fake Artist and Skull have no solo entry point).
-const SOLO_GAMES: { id: 'botc' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies'; min: number; max: number }[] = [
+// Solo test mode supports these six (Fake Artist and Skull have no solo entry point).
+const SOLO_GAMES: { id: 'botc' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies' | 'duel'; min: number; max: number }[] = [
   { id: 'botc', min: 5, max: 15 },
   { id: 'whatOnEarth', min: 4, max: 10 },
   { id: 'spyfall', min: 3, max: 10 },
   { id: 'twoRooms', min: 6, max: 16 },
   { id: 'harmonies', min: 1, max: 4 },
+  { id: 'duel', min: 2, max: 2 },
 ]
 
 const MAIN_GAMES = GAMES.filter(g => g.shelf === 'main')
@@ -268,6 +269,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
       else if (soloGame === 'spyfall') await game.createSpyfallSoloGame(soloCount)
       else if (soloGame === 'twoRooms') await game.createTRBSoloGame(soloCount)
       else if (soloGame === 'harmonies') await game.createHarmoniesSoloGame(soloCount)
+      else if (soloGame === 'duel') await game.createDuelSoloGame()
       else await game.createSoloGame(soloCount)
     } catch (e) {
       setCodeErr((e as Error).message)

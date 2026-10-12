@@ -166,7 +166,7 @@ function AppRoutes({ game, executing }: { game: GameHook; executing: string | nu
   // The solo test strip sits above the game. Screens that fill the phone are pinned to the top (Screen
   // fixedHeight), so they read --pg-solo-top to start below the strip; the padding does the same for the rest.
   const soloTop = 'calc(44px + env(safe-area-inset-top))'
-  const soloOffset = (isSoloMode && (gameState || woeGameState || spyfallGameState || trbGameState || harmoniesGameState)
+  const soloOffset = (isSoloMode && (gameState || woeGameState || spyfallGameState || trbGameState || harmoniesGameState || duelGameState)
     ? { paddingTop: soloTop, '--pg-solo-top': soloTop } : {}) as React.CSSProperties
 
   const inRoom = !!(gameState || faGameState || skullGameState || woeGameState || spyfallGameState || trbGameState || harmoniesGameState || duelGameState)
@@ -193,10 +193,17 @@ function AppRoutes({ game, executing }: { game: GameHook; executing: string | nu
 
   // ── 7 Wonders Duel routing (the end is a placeholder until step 9) ──────────
   if (duelGameState) {
-    if (duelGameState.phase === 'lobby') return <DuelLobbyScreen game={game} />
-    if (duelGameState.phase === 'draft') return <DuelDraftScreen game={game} />
-    if (duelGameState.phase === 'playing') return <DuelGameScreen key={game.myPlayerId} game={game} />
-    return <DuelPlaceholderScreen game={game} />
+    // keyed by myPlayerId so solo test mode's switcher gives each seat a fresh screen (no-op in real play)
+    const duelScreen = duelGameState.phase === 'lobby' ? <DuelLobbyScreen game={game} />
+      : duelGameState.phase === 'draft' ? <DuelDraftScreen key={game.myPlayerId} game={game} />
+      : duelGameState.phase === 'playing' ? <DuelGameScreen key={game.myPlayerId} game={game} />
+      : <DuelPlaceholderScreen game={game} />
+    return (
+      <>
+        <SoloSwitcher game={game} />
+        <div style={soloOffset}>{duelScreen}</div>
+      </>
+    )
   }
 
   // ── Harmonies routing ────────────────────────────────────────────────────────
