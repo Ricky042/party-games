@@ -1,0 +1,142 @@
+/* 7 Wonders Duel motion, round 2 (final_A/sevenwonders/HANDOFF_SEVENWONDERS.md §6). Import after motion.css.
+   Motion explains: a card is lifted where you can read it, its price builds up in front of you, and a turn's
+   consequences play one at a time. Transforms and opacity only. Each class plays once on its event (replay by
+   changing the element's React key). Flights take their offsets from CSS variables the screen sets from the two
+   rects: --7w-from-x / --7w-from-y / --7w-from-s (where it starts, relative to where it ends), --7w-to-x / --7w-to-y
+   (where it goes), and --7w-delay for staggers. Never put a static transform on an element that runs one of these:
+   the components place an outer element and animate an inner one.
+
+   The consequence sequence after you confirm (~1.6 s; a tap anywhere adds .pg-7w-skip and it jumps to the end):
+     0      the card flies to where it goes .......................... 420 ms   pg-7w-fly / -discard / -tuck
+     380    its building rises in your skyline ....................... 300 ms   pg-7w-build
+     520    coins move, 60 ms apart (≤ 5 drawn) ...................... 360 ms   pg-7w-coin
+     760    the pawn steps (per space), a token leaves .............. 260 ms/space, 420 ms   pg-7w-pawn, pg-7w-token
+     1020+  the uncovered cards turn over on the map, then rise into the front row   300 + 420 ms   pg-7w-flip, pg-7w-rise
+   Anything that matters announces itself after the sequence (pg-7w-announce, 1.2 s), then settles into its status. */
+
+:root {
+  --pg-7w-lift: 380ms;
+  --pg-7w-row: 200ms;       /* one price line (lines 90 ms apart, starting as the lift lands) */
+  --pg-7w-fly: 420ms;
+  --pg-7w-build: 300ms;
+  --pg-7w-coin: 360ms;
+  --pg-7w-step: 260ms;      /* the pawn, per space */
+  --pg-7w-token: 420ms;
+  --pg-7w-flip: 300ms;
+  --pg-7w-rise: 420ms;
+  --pg-7w-announce: 1200ms;
+  --pg-7w-age: 900ms;
+  --pg-7w-camera: 520ms;
+  --pg-7w-reflow: 360ms;
+  --pg-7w-ease-out: cubic-bezier(.2,.8,.2,1);
+  --pg-7w-ease-move: cubic-bezier(.3,.7,.2,1);
+  --pg-7w-ease-throw: cubic-bezier(.55,0,.75,.4);
+}
+
+/* the card lifts: from its front-row slot (offset and scale given) to the middle, growing */
+@keyframes pg-7w-lift {
+  0%   { transform: translate(var(--7w-from-x, 0), var(--7w-from-y, 260px)) scale(var(--7w-from-s, .5)); }
+  70%  { transform: translateY(-4px) scale(1.02); }
+  100% { transform: none; }
+}
+.pg-7w-lift { animation: pg-7w-lift var(--pg-7w-lift) var(--pg-7w-ease-move) both }
+/* put back: exactly the reverse */
+.pg-7w-putback { animation: pg-7w-lift var(--pg-7w-lift) var(--pg-7w-ease-move) reverse both }
+/* the scrim behind it */
+@keyframes pg-7w-scrim { from { opacity: 0 } to { opacity: 1 } }
+.pg-7w-scrim { animation: pg-7w-scrim 260ms linear both }
+
+/* the price builds: each line slides in after the one before; the total last */
+@keyframes pg-7w-row { from { transform: translateY(8px); opacity: 0 } to { transform: none; opacity: 1 } }
+.pg-7w-row { animation: pg-7w-row var(--pg-7w-row) var(--pg-7w-ease-out) both; animation-delay: calc(var(--pg-7w-lift) + var(--7w-delay, 0ms)) }
+.pg-7w-buttons { animation: pg-7w-row 240ms var(--pg-7w-ease-out) both; animation-delay: calc(var(--pg-7w-lift) + var(--7w-delay, 360ms)) }
+/* a chain: the card in your city that makes it free glows twice */
+@keyframes pg-7w-chain { 0%, 100% { opacity: 1 } 25%, 75% { opacity: .35 } 50% { opacity: 1 } }
+.pg-7w-chain { animation: pg-7w-chain 900ms ease-in-out both; animation-delay: var(--pg-7w-lift) }
+
+/* 1 · the card goes: to your city (shrinking into its skyline), to the discard pile (thrown off the edge), under a Wonder */
+@keyframes pg-7w-fly { 0% { transform: none } 100% { transform: translate(var(--7w-to-x, 0), var(--7w-to-y, 320px)) scale(.16); opacity: .2 } }
+.pg-7w-fly { animation: pg-7w-fly var(--pg-7w-fly) var(--pg-7w-ease-throw) both }
+@keyframes pg-7w-discard { 0% { transform: none } 100% { transform: translate(var(--7w-to-x, 240px), var(--7w-to-y, 60px)) rotate(28deg) scale(.4); opacity: 0 } }
+.pg-7w-discard { animation: pg-7w-discard var(--pg-7w-fly) var(--pg-7w-ease-throw) both }
+@keyframes pg-7w-tuck { 0% { transform: none } 85% { transform: translate(var(--7w-to-x, 0), var(--7w-to-y, 320px)) scale(.22); opacity: 1 } 100% { transform: translate(var(--7w-to-x, 0), var(--7w-to-y, 320px)) scale(.22, 0); opacity: 0 } }
+.pg-7w-tuck { animation: pg-7w-tuck var(--pg-7w-fly) var(--pg-7w-ease-throw) both }
+/* … and its building rises in the skyline (an SVG <g>: transform-box fill-box, origin at its foot) */
+@keyframes pg-7w-build { from { transform: scaleY(0) } 70% { transform: scaleY(1.08) } to { transform: none } }
+.pg-7w-build { animation: pg-7w-build var(--pg-7w-build) var(--pg-7w-ease-out) both; animation-delay: 380ms; transform-box: fill-box; transform-origin: 50% 100% }
+
+/* 2 · coins: each arcs from where it was (--7w-from) to where it lands; the count it lands on bumps */
+@keyframes pg-7w-coin {
+  0%   { transform: translate(var(--7w-from-x, 0), var(--7w-from-y, -200px)) scale(.8); opacity: 0 }
+  15%  { opacity: 1 }
+  50%  { transform: translate(calc(var(--7w-from-x, 0) * .5), calc(var(--7w-from-y, -200px) * .5 - 26px)) scale(1.1) }
+  100% { transform: none; opacity: 1 }
+}
+.pg-7w-coin { animation: pg-7w-coin var(--pg-7w-coin) var(--pg-7w-ease-move) both; animation-delay: calc(520ms + var(--7w-delay, 0ms)) }
+@keyframes pg-7w-bump { 0% { transform: none } 40% { transform: scale(1.18) } 100% { transform: none } }
+.pg-7w-bump { animation: pg-7w-bump 280ms var(--pg-7w-ease-out) both; animation-delay: var(--7w-delay, 0ms) }
+
+/* 3 · the pawn steps (the screen updates it one space per step), a token is lifted off the field */
+@keyframes pg-7w-pawn { 0% { transform: translateX(var(--from, 0)) } 50% { transform: translateX(calc(var(--from, 0) / 2)) translateY(-5px) } 100% { transform: none } }
+.pg-7w-pawn { animation: pg-7w-pawn var(--pg-7w-step) var(--pg-7w-ease-move) both; animation-delay: var(--7w-delay, 760ms) }
+@keyframes pg-7w-token { 0% { transform: none; opacity: 1 } 35% { transform: translateY(-10px) scale(1.25) } 100% { transform: translate(var(--7w-to-x, 0), var(--7w-to-y, -90px)) scale(.6); opacity: 0 } }
+.pg-7w-token { animation: pg-7w-token var(--pg-7w-token) var(--pg-7w-ease-throw) both; animation-delay: var(--7w-delay, 900ms) }
+
+/* 4 · the uncovered cards: they turn over on the map, then rise into the front row from there */
+@keyframes pg-7w-flip { 0% { transform: scaleX(1) } 50% { transform: scaleX(0) } 100% { transform: scaleX(1) } }
+.pg-7w-flip { animation: pg-7w-flip var(--pg-7w-flip) var(--pg-7w-ease-move) both; animation-delay: var(--7w-delay, 1020ms) }
+@keyframes pg-7w-rise { 0% { transform: translate(var(--7w-from-x, 0), var(--7w-from-y, -120px)) scale(var(--7w-from-s, .25)); opacity: 0 } 20% { opacity: 1 } 100% { transform: none; opacity: 1 } }
+.pg-7w-rise { animation: pg-7w-rise var(--pg-7w-rise) var(--pg-7w-ease-out) both; animation-delay: var(--7w-delay, 1320ms) }
+/* the front row re-flows larger as the Age empties: each card slides from its old rect */
+@keyframes pg-7w-reflow { from { transform: translate(var(--7w-from-x, 0), var(--7w-from-y, 0)) scale(var(--7w-from-s, 1)) } to { transform: none } }
+.pg-7w-reflow { animation: pg-7w-reflow var(--pg-7w-reflow) var(--pg-7w-ease-move) both; animation-delay: var(--7w-delay, 1320ms) }
+
+/* things that matter announce themselves (a pair, a Wonder, a token crossed, one away from a win), then settle */
+@keyframes pg-7w-announce { 0% { transform: translateY(14px) scale(.92); opacity: 0 } 18% { transform: none; opacity: 1 } 82% { transform: none; opacity: 1 } 100% { transform: translateY(var(--7w-to-y, 0)) scale(.5); opacity: 0 } }
+.pg-7w-announce { animation: pg-7w-announce var(--pg-7w-announce) var(--pg-7w-ease-out) both; animation-delay: var(--7w-delay, 0ms) }
+/* the status element it settles into pulses once */
+@keyframes pg-7w-settle { 0%, 100% { transform: none } 40% { transform: scale(1.04) } }
+.pg-7w-settle { animation: pg-7w-settle 360ms var(--pg-7w-ease-out) both; animation-delay: var(--7w-delay, 1100ms) }
+
+/* the opponent's turn: a banner names it, then the same lift and sequence play on their side */
+@keyframes pg-7w-banner { 0% { transform: translateY(-16px); opacity: 0 } 100% { transform: none; opacity: 1 } }
+.pg-7w-banner { animation: pg-7w-banner 260ms var(--pg-7w-ease-out) both }
+
+/* a new Age: the new light fades over the old (two backdrops), the Age's name rises, the cards are dealt */
+@keyframes pg-7w-age-in { from { opacity: 0 } to { opacity: 1 } }
+.pg-7w-age-in { animation: pg-7w-age-in var(--pg-7w-age) ease-in-out both }
+@keyframes pg-7w-deal { 0% { transform: translateY(-40px) scale(.8); opacity: 0 } 100% { transform: none; opacity: 1 } }
+.pg-7w-deal { animation: pg-7w-deal 300ms var(--pg-7w-ease-out) both; animation-delay: calc(var(--pg-7w-age) + var(--7w-delay, 0ms)) }
+
+/* the camera: the world glides between the table and either city (a transition on the world's outer element) */
+.pg-7w-camera { transition: transform var(--pg-7w-camera) var(--pg-7w-ease-move) }
+
+/* panels rise */
+@keyframes pg-7w-panel { from { transform: translateY(40px); opacity: 0 } to { transform: none; opacity: 1 } }
+.pg-7w-panel { animation: pg-7w-panel 280ms var(--pg-7w-ease-out) both }
+
+/* instant wins: the picture comes in big; the words follow */
+@keyframes pg-7w-win { 0% { transform: scale(.6); opacity: 0 } 40% { transform: scale(1.08); opacity: 1 } 60% { transform: none } 100% { transform: none; opacity: 1 } }
+.pg-7w-win { animation: pg-7w-win 1400ms var(--pg-7w-ease-out) both }
+/* the count, a row at a time */
+@keyframes pg-7w-count { from { transform: translateX(-12px); opacity: 0 } to { transform: none; opacity: 1 } }
+.pg-7w-count { animation: pg-7w-count 340ms var(--pg-7w-ease-out) both; animation-delay: var(--7w-delay, 0ms) }
+
+/* skip: a tap during a sequence jumps every animation to its end */
+.pg-7w-skip, .pg-7w-skip * { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important }
+
+/* reduced motion: nothing travels. Each step is an instant change and a short highlight where it happened,
+   still in the same order (the screen keeps the sequence's timing, so the player sees what changed, in turn). */
+@keyframes pg-7w-flash { 0%, 100% { opacity: 1 } 50% { opacity: .45 } }
+@media (prefers-reduced-motion: reduce) {
+  .pg-7w-lift, .pg-7w-putback, .pg-7w-fly, .pg-7w-discard, .pg-7w-tuck, .pg-7w-coin, .pg-7w-pawn, .pg-7w-token,
+  .pg-7w-flip, .pg-7w-rise, .pg-7w-reflow, .pg-7w-deal, .pg-7w-build, .pg-7w-banner, .pg-7w-panel, .pg-7w-win, .pg-7w-count, .pg-7w-row, .pg-7w-buttons {
+    animation: pg-7w-flash 300ms linear both !important;
+  }
+  .pg-7w-fly, .pg-7w-discard, .pg-7w-tuck, .pg-7w-token { animation: pg-fade-out 120ms linear both !important }
+  .pg-7w-announce { animation: pg-fade-in 120ms linear both !important }
+  .pg-7w-chain, .pg-7w-settle, .pg-7w-bump { animation: pg-7w-flash 300ms linear both !important }
+  .pg-7w-age-in, .pg-7w-scrim { animation: pg-fade-in 120ms linear both !important }
+  /* the camera cuts instead of gliding */
+  .pg-7w-camera { transition: none }
+}

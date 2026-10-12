@@ -1472,6 +1472,8 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 
 105. **Clocktower: a role guess belongs to the player who made it (2026-10-11).** Private role guesses (hold a token by day) were stored on the phone per room, so in solo test mode, where one phone plays every seat, a guess made as one player showed on everyone's view. `useRoleGuesses(roomCode, ownerId)` in `roleGuesses.ts` now stores them per room and per player (`botc_guess_<room>_<playerId>`); `clearRoleGuesses(roomCode)` clears every player's for that room. Guesses were never written to the game, so real phones never shared them; guesses saved under the old key are dropped.
 
+106. **7 Wonders Duel: the build has begun (2026-10-12).** A new two-player game, built from `design_handoff_party_games/final_A/sevenwonders/HANDOFF_SEVENWONDERS.md` (round 2, the "Horizon" design), base game only, one step of its §9 at a time. Unlike every other game it has its own design: its own type (Forum and Figtree), colours, components and motion, not Direction A; only its Home box and Create room use the app's lamp. **Step 1 (foundations, nothing visible):** the types (`src/types/duel.ts`), example data (`src/data/duelExamples.ts`), the structure shapes (`src/components/duel/shapes.ts`, with 5 tests), the view types, card art and glyphs, the design tokens (`skin.ts`) and `motion-sevenwonders.css` are in, and `index.html` loads Forum and Figtree. The card, Wonder and token data in the handoff were written from memory and must be checked against the rulebook when the engine is written (step 3).
+
 ---
 
 ## Next Recommended Tasks

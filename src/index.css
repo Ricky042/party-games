@@ -3,6 +3,7 @@
 @import './design/motion-night.css';
 @import './design/motion-lobby.css';
 @import './design/motion-harmonies.css';
+@import './design/motion-sevenwonders.css';
 @import './design/design.css';
 
 @tailwind base;
