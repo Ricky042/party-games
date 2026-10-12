@@ -1476,6 +1476,22 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 
 107. **Home: the table row's boxes match the stack (2026-10-12).** The two boxes lying on the table (Harmonies, 7 Wonders Duel) put their player count under the name; the user wanted it beside the name, by the emblem, as on the stacked boxes (Fake Artist's), at the stack's sizes: an 18 px name, a 13 px count and a 24 px emblem (`BOX_TIERS.flat`, `FLAT_NAME_STEPS` in `tabletop.ts`; `FlatText` in `TabletopScene.tsx`). The table boxes are narrower, so the name steps down from 18 to 14 px until it fits on one line with the count; if it still doesn't, the count goes under it, and failing that the name wraps and the count is dropped (as before). Clocktower's lit top box keeps its count under the name (the user's choice: its full name doesn't fit beside it at size).
 
+108. **7 Wonders Duel step 3: the rules engine (2026-10-12).** Base game only; no screen uses it yet.
+    - **Data:** `src/data/duelCards.ts`: Ages I to III (23, 23 and 20 cards), the 7 Guilds, the 12 Wonders and the 10 progress tokens, with ids matching the design's components. Built from the design harness's lists (`final_A/sevenwonders/code/dev-harness/harness7/fake.ts`) after checking each against my own reading of the rulebook. Two changes: the **Shipowners Guild** counts brown and grey cards together (a new guild `per: 'brownGrey'`, drawn as both colour marks), and **the Sphinx** costs glass, clay and two stone (the design had one stone).
+    - **Engine:** `src/utils/duelLogic.ts`, pure functions that return the next state or null:
+      - setup and the draft: `startDuel`, `pickWonder` (picks go A, B, B, A, then B, A, A, B; the fourth of each round is taken without choosing; A starts Age I);
+      - the moves: `constructCard`, `discardCard`, `buildWonder`;
+      - the choices a move can call for, via `pending`: `chooseProgress` (a science pair, or the Great Library's three), `destroyCard` (Zeus, Circus Maximus), `buildFromDiscard` (the Mausoleum), `chooseStarter` (between Ages).
+    - **Prices:** `priceOf`, `cardPrice`, `wonderPrice`. Your fixed production is used first, then each one-of choice where it saves most, then Masonry or Architecture take two units off the dearest purchases, then the rest is bought at 2 plus what the opponent's brown and grey cards make (1 with a fixed-price yellow card). Chains make a card free (Urbanism pays 4), and Economy hands the opponent's trading coins to you.
+    - **Military and science:** shields push the pawn and take the 2- and 5-coin tokens at 3 and 6; 9 is the capital. A pair of the same science symbol offers the board's tokens; six different symbols win.
+    - **The end:** `scoreFor` counts blue, green, yellow, guilds, Wonders, tokens, military, and a point per 3 coins. A tie goes to the most blue points, else it's shared.
+    - **Views for the components:** `slotViews` (face-down cards hidden, each accessible card's price for the viewer, how many cards a take turns over) and `citySummary`.
+    - **New state fields** in `types/duel.ts`: `again` (Play again across a pending choice), `progressBox`, `wonderPool`, and a Wonder's `out`.
+    - **Tests:** `duelLogic.test.ts`, 20 tests: the data, the draft, prices with and without trading, a chain, Masonry, a science pair, six symbols, a military token, the capital, Wonders and their choices, the seventh Wonder, the count, and 60 random games played to the end.
+    - **Rules decisions I made, to confirm against the rulebook:** a Play again on an Age's last card is lost; a pair with no progress token left on the board gives nothing; coins-per cards (Lighthouse, Arena…) count themselves and Wonders built at the moment they're built; a guild's coins are paid when it's built, counted in the city with the most at that moment.
+    - **Card data to confirm** (the user has the game): the Appian Way's cost (written as papyrus, two clay, two stone); whether the Rostrum chains to the Senate (written with no chain); the Age II blue card's English name (written "Courthouse"); and every other cost and effect generally.
+    - **Known limit:** every card's id, face-down ones too, is in the shared room state, so a determined player could read the hidden cards from the database. The same is true of other games' secrets; fine among friends.
+
 ---
 
 ## Next Recommended Tasks

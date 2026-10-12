@@ -21,7 +21,7 @@ export type Effect =
   | { kind: 'shields'; n: number }
   | { kind: 'science'; symbol: Science }
   | { kind: 'trade'; resources: Resource[] }                   // these cost you 1 coin each from the bank
-  | { kind: 'guild'; per: CardColour | 'wonder' | 'coins'; points: number; coins?: number } // for the city with the most
+  | { kind: 'guild'; per: CardColour | 'brownGrey' | 'wonder' | 'coins'; points: number; coins?: number } // for the city with the most
   | { kind: 'playAgain' }
   | { kind: 'destroy'; colour: CardColour }
   | { kind: 'opponentLoses'; n: number }
@@ -76,7 +76,7 @@ export interface DuelPlayer {
   /** card ids built, in order */
   city: string[]
   /** four each; `builtWith` is the card tucked under it */
-  wonders: { wonderId: string; builtWith?: string }[]
+  wonders: { wonderId: string; builtWith?: string; /** out of the game: the seventh Wonder was built before it */ out?: true }[]
   progress: string[]
   /** Pantheon: offering tokens held (their discount values) and Divinities activated */
   offerings?: number[]
@@ -116,6 +116,12 @@ export interface DuelState {
   senate?: { senators: Record<string, number>; decree?: string; decreeFaceUp?: boolean }[]
   pending?: { kind: PendingKind; for: string; options: string[] }
   winner?: { id: string | null; by: 'military' | 'science' | 'politics' | 'civilian'; tieBreak?: boolean }
+  /** engine (step 3): the player who moves keeps the turn once the pending choice is made (a Wonder's Play again) */
+  again?: boolean
+  /** engine: the five progress tokens not on the board (the Great Library draws three of them) */
+  progressBox?: string[]
+  /** engine: the four Wonders for the draft's second round */
+  wonderPool?: string[]
   /** the last thing that happened, for the caption and the replay */
   last?: { by: string; what: 'construct' | 'discard' | 'wonder' | 'divinity'; cardId?: string; wonderId?: string; coins?: number }
 }

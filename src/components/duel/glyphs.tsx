@@ -188,8 +188,10 @@ export function CostBadge({ cost, size = 18, wide, style }: { cost: CostView; si
 
 // ── effects ───────────────────────────────────────────────────────────────────────────────────────
 const SLASH = <span aria-hidden style={{ ...NUM, fontSize: 11, color: FACE.inkSoft, margin: '0 -1px' }}>/</span>
-const PER = (colour: CardColour | 'wonder' | 'coins', size: number) =>
-  colour === 'wonder' ? <WonderMini size={size} /> : colour === 'coins' ? <Coin n={3} size={size} /> : <ColourMark colour={colour} size={size} />
+const PER = (colour: CardColour | 'brownGrey' | 'wonder' | 'coins', size: number) =>
+  colour === 'wonder' ? <WonderMini size={size} /> : colour === 'coins' ? <Coin n={3} size={size} />
+  : colour === 'brownGrey' ? <span style={{ display: 'inline-flex', gap: 1 }}><ColourMark colour="brown" size={size} /><ColourMark colour="grey" size={size} /></span>
+  : <ColourMark colour={colour} size={size} />
 
 /** A tiny Wonder mark (a stepped pyramid), for guilds and coins-per. */
 export function WonderMini({ size = 16 }: { size?: number }) {
@@ -292,7 +294,7 @@ export function effectWords(e: Effect): string {
     case 'shields': return `${e.n} shield${e.n === 1 ? '' : 's'}: the pawn moves ${e.n} towards their capital`
     case 'science': return `The ${SCIENCE[e.symbol].name.toLowerCase()} science symbol`
     case 'trade': return `You buy ${list(e.resources)} from the bank for 1 coin each`
-    case 'guild': return `At the end: ${e.points} point${e.points === 1 ? '' : 's'}${e.coins ? ` (and ${e.coins} coin now)` : ''} for each ${e.per === 'wonder' ? 'Wonder' : e.per === 'coins' ? '3 coins' : COLOURS[e.per].name.toLowerCase() + ' card'} in the city with the most`
+    case 'guild': return `At the end: ${e.points} point${e.points === 1 ? '' : 's'}${e.coins ? ` (and ${e.coins} coin now)` : ''} for each ${e.per === 'wonder' ? 'Wonder' : e.per === 'coins' ? '3 coins' : e.per === 'brownGrey' ? 'brown and grey card' : COLOURS[e.per].name.toLowerCase() + ' card'} in the city with the most`
     case 'playAgain': return 'Play again straight away'
     case 'destroy': return `Discard one of their ${COLOURS[e.colour].name.toLowerCase()} cards`
     case 'opponentLoses': return `They lose ${e.n} coins`
