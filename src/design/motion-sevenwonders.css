@@ -40,8 +40,16 @@
   100% { transform: none; }
 }
 .pg-7w-lift { animation: pg-7w-lift var(--pg-7w-lift) var(--pg-7w-ease-move) both }
-/* put back: exactly the reverse */
-.pg-7w-putback { animation: pg-7w-lift var(--pg-7w-lift) var(--pg-7w-ease-move) reverse both }
+/* put back: the card settles back into its place in the row (its own keyframes: switching the lift to `reverse`
+   under the same name doesn't restart it), while the scrim, the price and the buttons fade away */
+@keyframes pg-7w-putback {
+  0%   { transform: none; }
+  30%  { transform: translateY(-4px) scale(1.02); }
+  100% { transform: translate(var(--7w-from-x, 0), var(--7w-from-y, 260px)) scale(var(--7w-from-s, .5)); }
+}
+.pg-7w-putback { animation: pg-7w-putback var(--pg-7w-lift) var(--pg-7w-ease-move) both }
+@keyframes pg-7w-fade-away { from { opacity: 1 } to { opacity: 0 } }
+.pg-7w-fade-away { animation: pg-7w-fade-away 220ms linear both }
 /* the scrim behind it */
 @keyframes pg-7w-scrim { from { opacity: 0 } to { opacity: 1 } }
 .pg-7w-scrim { animation: pg-7w-scrim 260ms linear both }
@@ -129,7 +137,7 @@
    still in the same order (the screen keeps the sequence's timing, so the player sees what changed, in turn). */
 @keyframes pg-7w-flash { 0%, 100% { opacity: 1 } 50% { opacity: .45 } }
 @media (prefers-reduced-motion: reduce) {
-  .pg-7w-lift, .pg-7w-putback, .pg-7w-fly, .pg-7w-discard, .pg-7w-tuck, .pg-7w-coin, .pg-7w-pawn, .pg-7w-token,
+  .pg-7w-lift, .pg-7w-putback, .pg-7w-fade-away, .pg-7w-fly, .pg-7w-discard, .pg-7w-tuck, .pg-7w-coin, .pg-7w-pawn, .pg-7w-token,
   .pg-7w-flip, .pg-7w-rise, .pg-7w-reflow, .pg-7w-deal, .pg-7w-build, .pg-7w-banner, .pg-7w-panel, .pg-7w-win, .pg-7w-count, .pg-7w-row, .pg-7w-buttons {
     animation: pg-7w-flash 300ms linear both !important;
   }

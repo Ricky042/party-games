@@ -34,7 +34,7 @@ export function planTable(W: number, H: number): TablePlan {
   const mapH = short ? 84 : 112
   const map = { x: g, y: front.y + front.h + 8, w: iw, h: mapH }
   const prompt = { x: g, y: map.y + mapH + 2, w: iw, h: 26 }
-  const yourStatus = { x: g, y: H - 12 - 52, w: iw, h: 52 }
+  const yourStatus = { x: g, y: H - 20 - 52, w: iw, h: 52 }
   const yourSkyline = { x: g, y: yourStatus.y - (short ? 0 : 50), w: iw, h: short ? 0 : 48 }
   const row = { x: g, y: prompt.y + prompt.h + 6, w: iw, h: yourSkyline.y - 8 - (prompt.y + prompt.h + 6) }
   return { W, H, short, bar, theirStatus, theirSkyline, horizon, front, map, prompt, row, yourSkyline, yourStatus }
@@ -59,6 +59,8 @@ export interface TableProps {
   /** the city views the camera moves to */
   yourCity?: ReactNode; theirCity?: ReactNode
   onSlot?: (i: number) => void; onCity?: (who: 'you' | 'them') => void; onMenu?: () => void
+  /** tap the map: see the whole structure large (the face-up cards still covered, what's coming) */
+  onMap?: () => void
   /** over the table (moments), and over everything (the lifted card, panels) */
   overlay?: ReactNode
   children?: ReactNode
@@ -88,7 +90,7 @@ export function FrontRowTable(p: TableProps) {
   const shift = cam === 'you' ? -(H - peek) : cam === 'them' ? H - (P.horizon + 8) : 0
   return (
     <SceneRoot>
-      <div ref={ref} style={{ position: 'absolute', inset: 0, top: 'env(safe-area-inset-top)' }}>
+      <div ref={ref} style={{ position: 'absolute', inset: 0, top: 'env(safe-area-inset-top)', bottom: 'env(safe-area-inset-bottom)' }}>
         {/* the world: their city above the table, yours below; the camera moves it (transform only) */}
         <div className="pg-7w-camera" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: H, transform: shift ? `translateY(${shift}px)` : undefined }}>
         <div className={p.worldClass} style={{ position: 'absolute', inset: 0 }}>
@@ -100,9 +102,14 @@ export function FrontRowTable(p: TableProps) {
           {/* the front line */}
           <div style={at(P.front)}><FrontLine pawn={p.pawn} tokens={p.tokens} width={P.front.w} theirName={p.them.name} pawnClass={p.pawnClass} pawnFrom={p.pawnFrom} tokenClass={p.tokenClass} compact /></div>
           {/* the map of the structure */}
-          <div style={at(P.map, { display: 'flex', justifyContent: 'center', alignItems: 'center' })}>
-            <StructureMap age={p.age} slots={p.slots} width={P.map.w} height={P.map.h} lifted={p.lifted} reveal={p.reveal} slotClass={p.mapClass} />
-          </div>
+          {p.onMap
+            ? <button type="button" className="pg-focus" onClick={p.onMap} aria-label="The structure: see every card, large"
+                style={at(P.map, { display: 'flex', justifyContent: 'center', alignItems: 'center', background: 'transparent', border: 0, padding: 0, cursor: 'pointer', touchAction: 'manipulation' })}>
+                <StructureMap age={p.age} slots={p.slots} width={P.map.w} height={P.map.h} lifted={p.lifted} reveal={p.reveal} slotClass={p.mapClass} />
+              </button>
+            : <div style={at(P.map, { display: 'flex', justifyContent: 'center', alignItems: 'center' })}>
+                <StructureMap age={p.age} slots={p.slots} width={P.map.w} height={P.map.h} lifted={p.lifted} reveal={p.reveal} slotClass={p.mapClass} />
+              </div>}
           <div style={at(P.prompt, { display: 'flex', alignItems: 'center', justifyContent: 'center', ...LABEL_FONT, fontSize: TYPE.lead, fontWeight: 650, color: skin.ink, textAlign: 'center' })} role="status">{p.prompt}</div>
           {/* the front row: the accessible cards, large */}
           <div style={at(P.row)} role="group" aria-label="The cards you can take">
@@ -125,11 +132,11 @@ export function FrontRowTable(p: TableProps) {
           <div style={at(P.yourStatus)}><SideStatus city={p.you} side="you" onOpen={p.onCity ? () => p.onCity!('you') : undefined} turn={p.yourTurn} className={p.youStatusClass} /></div>
           {/* the city views, beyond the table's edges */}
           {p.yourCity && <div style={{ position: 'absolute', left: 0, right: 0, top: H, height: H - peek }}>{p.yourCity}</div>}
-          {p.theirCity && <div style={{ position: 'absolute', left: 0, right: 0, top: -(H - P.horizon - 8), height: H - P.horizon - 8 - 48 }}>{p.theirCity}</div>}
+          {p.theirCity && <div style={{ position: 'absolute', left: 0, right: 0, top: -(H - P.horizon - 8), height: H - P.horizon - 8 }}>{p.theirCity}</div>}
           {p.overlay && <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: H, pointerEvents: 'none', zIndex: 30 }}>{p.overlay}</div>}
         </div>
         </div>
-        <div style={{ position: 'absolute', left: 0, right: 0, top: 0 }}>
+        <div style={{ position: 'absolute', left: 0, right: 0, top: 0, zIndex: cam === 'them' ? -1 : undefined }}>
           <Bar age={p.age} code={p.code} onMenu={p.onMenu} title={cam === 'you' ? 'Your city' : cam === 'them' ? `${p.them.name}’s city` : undefined} />
         </div>
         {p.children}

@@ -7,6 +7,8 @@ import { LiftView, WonderPlaque } from '../components/duel/Lift'
 import { CardPickPanel, ProgressPanel, StarterPanel } from '../components/duel/Views'
 import { Btn, Moment, Panel, useBox } from '../components/duel/Scene'
 import { CityView } from '../components/duel/CityView'
+import { FrontCard, LiftedCard } from '../components/duel/Faces'
+import { StructureMap } from '../components/duel/Pieces'
 import { CARDS, PROGRESS, WONDERS } from '../data/duelCards'
 import {
   buildFromDiscard, buildWonder, cardPrice, chooseProgress, chooseStarter, citySummary, constructCard, costViewOf,
@@ -60,6 +62,9 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
   const [seq, setSeq] = useState<(Sequence & { n: number }) | null>(null)
   const [skipping, setSkipping] = useState(false)
   const [closing, setClosing] = useState(false)
+  // the structure, large: every card left, and a face-up one read in full
+  const [peek, setPeek] = useState(false)
+  const [peekCard, setPeekCard] = useState<number | null>(null)
   const prevRef = useRef<DuelState | null>(null)
   const counter = useRef(0)
   useEffect(() => {
@@ -168,7 +173,7 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
       <Measured render={(W, H) => <LiftView
         cardClass={closing ? 'pg-7w-putback' : 'pg-7w-lift'}
         cardStyle={liftFrom(W, H, slots.filter(x => x.accessible && !x.taken).map(x => x.index), lifted)}
-        rowClass={() => 'pg-7w-row'} buttonsClass={closing ? undefined : 'pg-7w-buttons'}
+        rowClass={() => 'pg-7w-row'} buttonsClass="pg-7w-buttons" closing={closing}
         card={liftedCard} cost={costViewOf(gs, myPlayerId, price)} theirName={them.name} chainCard={chainCard}
         discardCoins={discardValue(gs, myPlayerId)}
         anyWonder={openWonders.some(w => costViewOf(gs, myPlayerId, wonderPrice(gs, myPlayerId, w.wonderId)).kind !== 'short')}
@@ -224,13 +229,44 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
         youStatusClass={seq?.coins.you ? 'pg-7w-bump' : undefined} themStatusClass={seq?.coins.them ? 'pg-7w-bump' : undefined}
         yourTurn={yourTurn} prompt={prompt}
         lifted={lifted ?? undefined} reveal={reveal}
-        onSlot={i => { setLifted(i); setWonderStep(false); setChosenWonder(null) }}
+        onSlot={i => { if (closing) return; setLifted(i); setWonderStep(false); setChosenWonder(null) }}
         camera={camera} onCity={who => setCamera(c => (c === who ? 'table' : who))}
         prevAge={ageChange?.from} backdropClass={ageChange ? 'pg-7w-age-in' : undefined} mapClass={ageChange ? () => 'pg-7w-deal' : seq ? (i => (seq.flipped.includes(i) ? 'pg-7w-flip' : undefined)) : undefined}
         yourCity={cityOf(myPlayerId, 'you')} theirCity={cityOf(themId, 'them')}
         onMenu={() => setMenu(true)}
+        onMap={() => { setPeek(true); setPeekCard(null) }}
       >
         {overlay}
+        {peek && (
+          <Panel title={`Age ${['', 'I', 'II', 'III'][gs.age]}: the cards`} onClose={() => setPeek(false)} maxHeight="92%">
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
+              <StructureMap age={gs.age} slots={slots} width={300} height={gs.age === 3 ? 220 : 170} />
+            </div>
+            {peekCard !== null && gs.structure[peekCard] && CARDS[gs.structure[peekCard].cardId] ? (
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+                <LiftedCard card={CARDS[gs.structure[peekCard].cardId]} width={196} />
+                <p style={{ margin: 0, fontSize: 16, textAlign: 'center' }}>
+                  {slots[peekCard]?.accessible ? 'You can take this one now.'
+                    : `Under ${gs.structure[peekCard].coveredBy.filter(j => !gs.structure[j].taken).length} card${gs.structure[peekCard].coveredBy.filter(j => !gs.structure[j].taken).length === 1 ? '' : 's'}: not yet.`}
+                </p>
+                <Btn label="Back to all the cards" onClick={() => setPeekCard(null)} />
+              </div>
+            ) : (
+              <>
+                <p style={{ margin: '0 0 10px', fontSize: 16 }}>Face up but still covered: coming up. Tap one to read it.</p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
+                  {slots.filter(x => x.faceUp && !x.taken && !x.accessible && x.card).map(x => (
+                    <FrontCard key={x.index} card={x.card!} width={92} cost={costViewOf(gs, myPlayerId, cardPrice(gs, myPlayerId, x.card!))} onClick={() => setPeekCard(x.index)} />
+                  ))}
+                  {!slots.some(x => x.faceUp && !x.taken && !x.accessible) && <p style={{ margin: 0, fontSize: 16 }}>None: every face-up card left can be taken now.</p>}
+                </div>
+                <p style={{ margin: '12px 0 0', fontSize: 14, opacity: 0.8 }}>
+                  {slots.filter(x => !x.faceUp && !x.taken).length} more face down{gs.age === 3 && slots.some(x => !x.faceUp && !x.taken && x.guild) ? `, ${slots.filter(x => !x.faceUp && !x.taken && x.guild).length} of them Guilds` : ''}.
+                </p>
+              </>
+            )}
+          </Panel>
+        )}
         {seq && <Ghost key={seq.n} seq={seq} me={myPlayerId} />}
         {seq && seq.actor !== myPlayerId && (
           <div key={'b' + seq.n} className="pg-7w-banner" role="status"

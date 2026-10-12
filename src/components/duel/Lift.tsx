@@ -48,7 +48,7 @@ export function PriceList({ lines, rowClass, style }: { lines: PriceLine[]; rowC
 }
 
 /** The lifted view over the dimmed scene: the card, its price, Build / Discard / Wonder, and "Put it back". */
-export function LiftView({ card, cost, theirName, chainCard, discardCoins, anyWonder, onBuild, onDiscard, onWonder, onBack, cardClass, cardStyle, rowClass, buttonsClass, top = 64, cardWidth = 196, hint }: {
+export function LiftView({ card, cost, theirName, chainCard, discardCoins, anyWonder, onBuild, onDiscard, onWonder, onBack, cardClass, cardStyle, rowClass, buttonsClass, top = 64, cardWidth = 196, hint, closing }: {
   card: Card; cost: CostView; theirName: string; chainCard?: string
   discardCoins: number; anyWonder: boolean
   onBuild?: () => void; onDiscard?: () => void; onWonder?: () => void; onBack?: () => void
@@ -56,23 +56,25 @@ export function LiftView({ card, cost, theirName, chainCard, discardCoins, anyWo
   cardClass?: string; cardStyle?: CSSProperties; rowClass?: (i: number) => string | undefined; buttonsClass?: string
   top?: number; cardWidth?: number
   hint?: string
+  /** putting it back: everything but the card fades away while the card returns to its place */
+  closing?: boolean
 }) {
   const skin = useSkin()
   const can = cost.kind !== 'short'
   const lines = priceLines(card, cost, theirName, chainCard)
   return (
     <div style={{ position: 'absolute', inset: 0, zIndex: 35 }}>
-      <div onClick={onBack} className="pg-7w-scrim" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(10,6,8,.72) 55%, rgba(10,6,8,.94) 80%)' }} />
+      <div onClick={closing ? undefined : onBack} className={closing ? 'pg-7w-fade-away' : 'pg-7w-scrim'} style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(10,6,8,.72) 55%, rgba(10,6,8,.94) 80%)' }} />
       <div style={{ position: 'absolute', left: 16, right: 16, top, bottom: 12, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
         <div style={{ position: 'relative' }}>
           {/* the outer div is placed; the card inside moves (never both on one element) */}
           <LiftedCard card={card} width={cardWidth} className={cardClass} style={cardStyle} />
         </div>
-        <div style={{ alignSelf: 'stretch', padding: '8px 12px', borderRadius: 16, background: skin.plate, boxShadow: `inset 0 0 0 1px ${skin.plateEdge}`, color: skin.plateInk }}>
+        <div className={closing ? 'pg-7w-fade-away' : undefined} style={{ alignSelf: 'stretch', padding: '8px 12px', borderRadius: 16, background: skin.plate, boxShadow: `inset 0 0 0 1px ${skin.plateEdge}`, color: skin.plateInk }}>
           <PriceList lines={lines} rowClass={rowClass} />
           {hint && <div style={{ ...LABEL_FONT, fontSize: TYPE.small, color: skin.plateInkSoft, marginTop: 4 }}>{hint}</div>}
         </div>
-        <div className={buttonsClass} style={{ alignSelf: 'stretch', display: 'flex', flexDirection: 'column', gap: 8, marginTop: 'auto' }}>
+        <div className={closing ? 'pg-7w-fade-away' : buttonsClass} style={{ alignSelf: 'stretch', display: 'flex', flexDirection: 'column', gap: 8, marginTop: 'auto', pointerEvents: closing ? 'none' : undefined }}>
           {can
             ? <Btn kind="primary" label={cost.kind === 'free' || cost.kind === 'chain' ? 'Build it · free' : cost.coins ? `Build it · ${cost.coins} coin${cost.coins === 1 ? '' : 's'}` : 'Build it'} onClick={onBuild} />
             : <Btn kind="primary" label={`Discard it · +${discardCoins} coins`} sub={`You can't build it: ${cost.coins} coins, you have ${cost.have}`} onClick={onDiscard} />}

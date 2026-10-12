@@ -27,7 +27,7 @@ export function DraftView({ round, pick, offer, taken = [], picked = [], yours, 
   const left = offer.filter(w => !taken.includes(w.id))
   return (
     <SceneRoot>
-      <div style={{ position: 'absolute', inset: 0, top: 'env(safe-area-inset-top)' }}>
+      <div style={{ position: 'absolute', inset: 0, top: 'env(safe-area-inset-top)', bottom: 'env(safe-area-inset-bottom)' }}>
         <Backdrop age={1} horizon={horizon} />
         <Bar age={1} code={code} title="The Wonders" onMenu={onMenu} />
         <div style={{ position: 'absolute', left: 16, right: 16, top: 56, display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -37,8 +37,10 @@ export function DraftView({ round, pick, offer, taken = [], picked = [], yours, 
         <div style={{ position: 'absolute', left: 16, right: 16, top: horizon + 8, bottom: 160, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ ...skin.display, fontSize: 32, lineHeight: '36px', color: skin.ink }}>{yourPick ? (picks === 2 ? 'Choose two' : left.length === 1 ? 'The last one is yours' : 'Choose one') : `${theirName} is choosing`}</div>
           <div style={T(TYPE.body, { color: skin.inkSoft })}>Round {round} · pick {pick + 1} of 6 · {yourPick ? (picks === 2 ? `${theirName} takes the one left.` : `then ${theirName} takes two.`) : 'You can read them while you wait.'}</div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4, flex: 1, minHeight: 0, overflowY: 'auto' }}>
-            {offer.map(w => taken.includes(w.id) ? null : <WonderPlaque key={w.id} wonder={w} selected={picked.includes(w.id)} onClick={yourPick ? () => onPick?.(w.id) : undefined} width="100%" />)}
+          <div style={{ display: 'flex', flexDirection: 'column', marginTop: 4, flex: 1, minHeight: 0, overflowY: 'auto', padding: 4, marginLeft: -4, marginRight: -4 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, margin: 'auto 0' }}>
+              {offer.map(w => taken.includes(w.id) ? null : <WonderPlaque key={w.id} wonder={w} selected={picked.includes(w.id)} onClick={yourPick ? () => onPick?.(w.id) : undefined} width="100%" />)}
+            </div>
           </div>
         </div>
         <div style={{ position: 'absolute', left: 16, right: 16, bottom: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -187,7 +189,7 @@ export function EndView({ age, title, line, rows, shown, youName = 'You', themNa
   const tot = (k: 'you' | 'them') => (rows ?? []).slice(0, n).reduce((a, r) => a + r[k], 0)
   return (
     <SceneRoot>
-      <div style={{ position: 'absolute', inset: 0, top: 'env(safe-area-inset-top)' }}>
+      <div style={{ position: 'absolute', inset: 0, top: 'env(safe-area-inset-top)', bottom: 'env(safe-area-inset-bottom)' }}>
         <Backdrop age={age} horizon={100} />
         <Bar age={age} code={code} title="The end" onMenu={onMenu} />
         <div style={{ position: 'absolute', left: 16, right: 16, top: 62 }}><Skyline cards={themCards} width={343} height={36} age={age} /></div>
@@ -250,20 +252,20 @@ export function LobbyView({ code, host, guest, isHost, away, error, onStart, onR
   const other = isHost ? guest : host
   return (
     <SceneRoot>
-      <div style={{ position: 'absolute', inset: 0, top: 'env(safe-area-inset-top)' }}>
-        <Backdrop age={1} horizon={330} />
+      <div style={{ position: 'absolute', inset: 0, top: 'env(safe-area-inset-top)', bottom: 'env(safe-area-inset-bottom)' }}>
+        <Backdrop age={1} horizon={300} />
         <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 48, display: 'flex', alignItems: 'center', padding: '0 6px 0 16px' }}>
           <span style={{ ...skin.display, fontSize: 24, color: skin.ink, flex: 1 }}>7 Wonders Duel</span>
           <IconButton2 d={ICON.rules} label="How to play" onClick={onRules} />
           <IconButton2 d={ICON.leave} label={isHost ? 'Close the room' : 'Leave the room'} onClick={onLeave} />
         </div>
-        <div style={{ position: 'absolute', left: 16, right: 16, top: 70, textAlign: 'center' }}>
+        <div style={{ position: 'absolute', left: 16, right: 16, top: 54, textAlign: 'center' }}>
           <div style={T(TYPE.body, { color: skin.inkSoft })}>Room code</div>
           <div aria-label={'Room code ' + code.split('').join(' ')} style={{ ...skin.display, fontSize: 64, lineHeight: '70px', letterSpacing: '0.12em', color: skin.ink }}>{code}</div>
           <div style={T(TYPE.body, { color: skin.ink })}>{other ? 'Two cities. Ready.' : 'Read the code to the other player.'}</div>
         </div>
         {/* their city on the far horizon (an empty site until they join) */}
-        <div style={{ position: 'absolute', left: 16, right: 16, top: 236, height: 92, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 4 }}>
+        <div style={{ position: 'absolute', left: 16, right: 16, top: 206, height: 92, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 4 }}>
           {other ? <span className={undefined} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 12px', borderRadius: 999, background: skin.plate, ...T(TYPE.body, { color: skin.plateInk, fontWeight: 700 }) }}><SideMark2 side="them" size={12} />{other}{away && <span style={{ color: skin.danger }}> · Away</span>}</span>
             : <span style={{ padding: '4px 12px', borderRadius: 999, background: skin.plate, ...T(TYPE.body, { color: skin.plateInk, fontStyle: 'italic' }) }}>An empty site on the horizon…</span>}
           <Skyline cards={other ? DEMO_CITY : []} width={200} height={34} age={1} />

@@ -70,6 +70,9 @@ export function Backdrop({ age, horizon, className, style }: { age: Age; horizon
   const sunR = 26
   return (
     <div aria-hidden className={className} style={base}>
+      {/* the scene starts below the safe areas; the sky's top colour and the ground's bottom colour run on behind them */}
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 'calc(-1 * env(safe-area-inset-top, 0px))', height: 'env(safe-area-inset-top, 0px)', background: m.sky[0] }} />
+      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 'calc(-1 * env(safe-area-inset-bottom, 0px))', height: 'env(safe-area-inset-bottom, 0px)', background: m.ground[1] }} />
       <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: horizon, background: sky }} />
       <div style={{ position: 'absolute', left: 0, right: 0, top: horizon, bottom: 0, background: ground }} />
       {/* the sun: a disc and a soft halo (static gradients; the Age change fades whole layers) */}
@@ -137,7 +140,7 @@ export function Bar({ age, onMenu, code, title, right }: { age: Age; onMenu?: ()
   const skin = useSkin()
   const m = skin.ages[age]
   return (
-    <div style={{ height: 48, display: 'flex', alignItems: 'center', gap: 8, padding: '0 6px 0 16px', background: m.bar, position: 'relative', zIndex: 5 }}>
+    <div style={{ height: 48, display: 'flex', alignItems: 'center', gap: 8, padding: '0 6px 0 16px', background: 'transparent', position: 'relative', zIndex: 5 }}>
       <span style={{ ...skin.display, fontSize: 24, lineHeight: '28px', color: skin.ink }}>{title ?? `Age ${['', 'I', 'II', 'III'][age]}`}</span>
       {!title && <span style={{ fontSize: TYPE.small, color: skin.inkSoft, fontWeight: 500 }}>{m.name}</span>}
       <span style={{ flex: 1 }} />

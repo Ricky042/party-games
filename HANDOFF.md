@@ -1513,6 +1513,14 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
     - **Away and reconnect (step 11):** the table's prompt and status plate already said Away; the draft's waiting line now does too. A phone that reconnects picks up the current state and replays nothing (moments and sequences compare with a previous state, and a fresh screen has none). Rejoining, a host who leaves, and taking over from an away host all work through the shared room code (#98) unchanged. Not checked on two real phones by me.
     - **Tests:** `duelSequence.test.ts` (a build, a discard, nothing taken).
 
+117. **7 Wonders Duel: first round of fixes from play (2026-10-13).**
+    - **No bands at the top or bottom.** Every duel screen started below the notch on `SceneRoot`'s near-black ground, and the bar had a colour of its own. Now the `Backdrop` runs the sky's top colour on behind the notch and the ground's bottom colour behind the home indicator, the bar is transparent, and every scene's content also stops above the home indicator (`bottom: env(safe-area-inset-bottom)`).
+    - **Higher up:** the lobby's code, horizon and their city sit about 15 to 30 px higher; on the table your status plate is 8 px higher as well as clear of the home indicator (its corners were being cut by the screen's rounded corners).
+    - **The draft:** the Wonders on offer are centred vertically between the two rows of slots, and the list has room round it so a chosen Wonder's ring isn't clipped at the sides.
+    - **Their city:** when the camera goes up to it, it fills the top of the screen and the bar sits behind it.
+    - **Put it back** had no visible motion (switching the lift's animation to `reverse` under the same name doesn't restart it). It has its own keyframes now: the card settles back into its place in the row while the scrim, the price and the buttons fade (`LiftView` gained `closing`). Taps on the row wait until it's back.
+    - **Seeing what's coming:** tapping the small map opens the whole structure large, with every face-up card that's still covered as a card you can tap to read in full (with how many cards still cover it), and how many are face down (and, in Age III, how many of those are Guilds). `FrontRowTable` gained `onMap`.
+
 ---
 
 ## Next Recommended Tasks
