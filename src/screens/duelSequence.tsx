@@ -10,10 +10,13 @@ import type { CSSProperties } from 'react'
 import type { DuelState } from '../types/duel'
 import { CARDS } from '../data/duelCards'
 import { isAccessible } from '../utils/duelLogic'
-import { FrontCard, FRONT_RATIO } from '../components/duel/Faces'
+import { FrontCard } from '../components/duel/Faces'
 import { frontRowRects } from '../components/duel/Pieces'
-import { planTable } from '../components/duel/Play'
-import { useBox } from '../components/duel/Scene'
+import { useTableGeo } from '../components/duel/Play'
+import type { TablePlan } from '../components/duel/Play'
+
+/** The lifted card's height to width (LiftedCard). */
+const LIFTED_RATIO = 1.3
 
 /** The whole sequence, start to settled (the rise ends at 1320 + 420 ms). */
 export const SEQUENCE_MS = 1800
@@ -68,18 +71,17 @@ const slotOf = (i: number, st: DuelState) => st.structure[i]
 
 /**
  * The card that left the front row, drawn where it was and sent where it went: into the mover's skyline (built),
- * thrown off the edge (discarded), or folded under the mover's status plate (under a Wonder). Measures the same box
- * as the table, so its geometry is the table's own (planTable, frontRowRects).
+ * thrown off the edge (discarded), or folded under the mover's status plate (under a Wonder). Drawn over the whole
+ * table (FrontRowTable's `full`) with the table's own geometry (useTableGeo), so it starts exactly where the card was.
  */
 export function Ghost({ seq, me }: { seq: Sequence; me: string }) {
-  const [ref, box] = useBox<HTMLDivElement>()
+  const P = useTableGeo()
+  const W = P.W
   const card = CARDS[seq.cardId]
-  const W = box.w || 375, H = box.h || 731
-  const P = planTable(W, H)
   const R = frontRowRects(seq.openBefore.length, P.row.w, P.row.h)
   const k = seq.openBefore.indexOf(seq.slot)
   const r = R.rects[k]
-  if (!card || !r || !box.w) return <div ref={ref} style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} />
+  if (!card || !r) return null
   const x = P.row.x + r.x, y = P.row.y + r.y
   const cx = x + r.w / 2, cy = y + r.h / 2
   const mine = seq.actor === me
@@ -91,7 +93,7 @@ export function Ghost({ seq, me }: { seq: Sequence; me: string }) {
     : { x: dest.x + dest.w / 2 - cx, y: dest.y + dest.h / 2 - cy }
   const cls = seq.what === 'discard' ? 'pg-7w-discard' : seq.what === 'wonder' ? 'pg-7w-tuck' : 'pg-7w-fly'
   return (
-    <div ref={ref} aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 20 }}>
+    <div aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 20 }}>
       <div style={{ position: 'absolute', left: x, top: y, width: r.w, height: r.h }}>
         <FrontCard card={card} width={r.w} className={cls} style={{ ['--7w-to-x' as string]: `${to.x}px`, ['--7w-to-y' as string]: `${to.y}px` } as CSSProperties} />
       </div>
@@ -100,12 +102,12 @@ export function Ghost({ seq, me }: { seq: Sequence; me: string }) {
 }
 
 /** Where a lifted card starts: its front-row rect, as offsets and a scale from the lifted card's place (LiftView). */
-export function liftFrom(W: number, H: number, openSlots: number[], slot: number, liftTop = 64, liftW = 196): CSSProperties {
-  const P = planTable(W, H)
+export function liftFrom(P: TablePlan, openSlots: number[], slot: number, liftTop = 64, liftW = 196): CSSProperties {
+  const W = P.W
   const R = frontRowRects(openSlots.length, P.row.w, P.row.h)
   const r = R.rects[openSlots.indexOf(slot)]
   if (!r) return {}
   const cx = P.row.x + r.x + r.w / 2, cy = P.row.y + r.y + r.h / 2
-  const liftCx = W / 2, liftCy = liftTop + (liftW * FRONT_RATIO) / 2
+  const liftCx = W / 2, liftCy = liftTop + (liftW * LIFTED_RATIO) / 2
   return { ['--7w-from-x' as string]: `${Math.round(cx - liftCx)}px`, ['--7w-from-y' as string]: `${Math.round(cy - liftCy)}px`, ['--7w-from-s' as string]: (r.w / liftW).toFixed(3) } as CSSProperties
 }

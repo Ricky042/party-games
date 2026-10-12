@@ -156,3 +156,6 @@
 [role="list"] > .pg-7w-row:nth-child(5) { --7w-delay: 360ms }
 [role="list"] > .pg-7w-row:nth-child(6) { --7w-delay: 450ms }
 [role="list"] > .pg-7w-row:nth-child(n+7) { --7w-delay: 540ms }
+
+/* what's laid over the table (FrontRowTable's children) lets taps through to the table, except where it draws */
+.pg-7w-over > * { pointer-events: auto }

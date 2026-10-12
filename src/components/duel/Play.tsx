@@ -6,7 +6,7 @@
 // you always know the way back. Presentational: positions come from `planTable`, so the motion can move a card from
 // exactly where it is to exactly where it goes.
 
-import { useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import type { Age, Card, Wonder } from '../../types/duel'
 import type { CitySummary, SlotView } from './view'
@@ -17,28 +17,58 @@ import { Backdrop, Bar, useBox, useSkin, SceneRoot } from './Scene'
 import { TYPE } from './skin'
 import { LABEL_FONT } from './glyphs'
 
+/** How much of the screen's top and bottom the notch and the home indicator take (px), inside the scene. */
+export interface Inset { top: number; bottom: number }
+const NO_INSET: Inset = { top: 0, bottom: 0 }
+
 export interface TablePlan {
-  W: number; H: number; short: boolean
+  W: number; H: number; short: boolean; inset: Inset
   bar: Rect; theirStatus: Rect; theirSkyline: Rect; horizon: number; front: Rect; map: Rect; prompt: Rect; row: Rect; yourSkyline: Rect; yourStatus: Rect
 }
 
-/** The table's regions for a W × H screen (below the safe area). Under 680 tall the skylines go (the status
- *  plates keep the facts) so the front row keeps cards of 90 px or more. */
-export function planTable(W: number, H: number): TablePlan {
-  const short = H < 680
+/** The table's regions for a W × H screen. The table fills the whole screen, so the sky and the ground (and the
+ *  cities, the dimming behind a lifted card) reach its edges on every phone; `inset` keeps the content itself clear
+ *  of the notch and the home indicator. Under 680 px between them the skylines go (the status plates keep the facts)
+ *  so the front row keeps cards of 90 px or more. */
+export function planTable(W: number, H: number, inset: Inset = NO_INSET): TablePlan {
+  const t = inset.top
+  const short = H - inset.top - inset.bottom < 680
   const g = 16, iw = W - 2 * g
-  const bar = { x: 0, y: 0, w: W, h: 48 }
-  const theirStatus = { x: g, y: 54, w: iw, h: 52 }
-  const theirSkyline = { x: g, y: short ? 106 : 110, w: iw, h: short ? 0 : 40 }
+  const bar = { x: 0, y: t, w: W, h: 48 }
+  const theirStatus = { x: g, y: t + 54, w: iw, h: 52 }
+  const theirSkyline = { x: g, y: t + (short ? 106 : 110), w: iw, h: short ? 0 : 40 }
   const horizon = theirSkyline.y + theirSkyline.h + (short ? 6 : 2)
   const front = { x: g, y: horizon + 6, w: iw, h: 28 }
   const mapH = short ? 84 : 112
   const map = { x: g, y: front.y + front.h + 8, w: iw, h: mapH }
   const prompt = { x: g, y: map.y + mapH + 2, w: iw, h: 26 }
-  const yourStatus = { x: g, y: H - 20 - 52, w: iw, h: 52 }
+  const yourStatus = { x: g, y: H - inset.bottom - 20 - 52, w: iw, h: 52 }
   const yourSkyline = { x: g, y: yourStatus.y - (short ? 0 : 50), w: iw, h: short ? 0 : 48 }
   const row = { x: g, y: prompt.y + prompt.h + 6, w: iw, h: yourSkyline.y - 8 - (prompt.y + prompt.h + 6) }
-  return { W, H, short, bar, theirStatus, theirSkyline, horizon, front, map, prompt, row, yourSkyline, yourStatus }
+  return { W, H, short, inset, bar, theirStatus, theirSkyline, horizon, front, map, prompt, row, yourSkyline, yourStatus }
+}
+
+/** The table's geometry, for what's drawn over it (a lifted card, a card on its way out): the same plan, the same box. */
+export const TableGeo = createContext<TablePlan>(planTable(375, 812))
+export const useTableGeo = () => useContext(TableGeo)
+
+/** The notch and the home indicator, measured where the scene actually sits (in solo test mode the strip above
+ *  already clears the notch). */
+function useInset(el: HTMLElement | null, H: number): Inset {
+  const [inset, setInset] = useState<Inset>(NO_INSET)
+  useLayoutEffect(() => {
+    if (!el) return
+    const probe = document.createElement('div')
+    probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)'
+    document.body.appendChild(probe)
+    const cs = getComputedStyle(probe)
+    const safeTop = parseFloat(cs.paddingTop) || 0, safeBottom = parseFloat(cs.paddingBottom) || 0
+    probe.remove()
+    const rect = el.getBoundingClientRect()
+    const next = { top: Math.max(0, Math.round(safeTop - rect.top)), bottom: Math.max(0, Math.round(rect.bottom - (window.innerHeight - safeBottom))) }
+    setInset(v => (v.top === next.top && v.bottom === next.bottom ? v : next))
+  }, [el, H])
+  return inset
 }
 
 const at = (r: Rect, extra: CSSProperties = {}): CSSProperties => ({ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h, ...extra })
@@ -76,18 +106,22 @@ export interface TableProps {
   worldClass?: string
   /** draw at a fixed size (the harness); otherwise the screen measures itself */
   size?: { w: number; h: number }
+  /** drawn over the whole screen, edge to edge (a lifted card and its dimming, a card on its way out) */
+  full?: ReactNode
 }
 
 export function FrontRowTable(p: TableProps) {
   const skin = useSkin()
   const [ref, box] = useBox<HTMLDivElement>()
   const W = p.size?.w ?? (box.w || 375), H = p.size?.h ?? (box.h || 731)
-  const P = planTable(W, H)
+  const inset = useInset(ref.current, H)
+  const P = planTable(W, H, inset)
   const open = p.slots.filter(s => s.accessible && !s.taken)
   const shown = open.filter(s => s.index !== p.lifted)
   const R = frontRowRects(open.length, P.row.w, P.row.h)
   const cam = p.camera ?? 'table'
-  const peek = P.short ? 120 : 132
+  // your city leaves the bottom of the table in view above it (your status plate), below the notch
+  const peek = (P.short ? 120 : 132) + inset.top
   const shift = cam === 'you' ? -(H - peek) : cam === 'them' ? H - (P.horizon + 8) : 0
   // a city is drawn only while the camera is on it or travelling back (it lies beyond the table's edges, and on a
   // tall phone those edges are on screen, behind the notch and the home indicator)
@@ -100,7 +134,8 @@ export function FrontRowTable(p: TableProps) {
   const showYou = cam === 'you' || leaving === 'you', showThem = cam === 'them' || leaving === 'them'
   return (
     <SceneRoot>
-      <div ref={ref} style={{ position: 'absolute', inset: 0, top: 'env(safe-area-inset-top)', bottom: 'env(safe-area-inset-bottom)' }}>
+      <TableGeo.Provider value={P}>
+      <div ref={ref} style={{ position: 'absolute', inset: 0 }}>
         {/* the world: their city above the table, yours below; the camera moves it (transform only) */}
         <div className="pg-7w-camera" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: H, transform: shift ? `translateY(${shift}px)` : undefined }}>
         <div className={p.worldClass} style={{ position: 'absolute', inset: 0 }}>
@@ -142,16 +177,19 @@ export function FrontRowTable(p: TableProps) {
           {!P.short && <div style={at(P.yourSkyline)}><Skyline cards={p.yourCards} wonders={p.yourWonders} width={P.yourSkyline.w} height={P.yourSkyline.h} near age={p.age} buildingClass={p.buildingClass} label={`Your city: ${p.yourCards.length} buildings`} /></div>}
           <div style={at(P.yourStatus)}><SideStatus city={p.you} side="you" onOpen={p.onCity ? () => p.onCity!('you') : undefined} turn={p.yourTurn} className={p.youStatusClass} /></div>
           {/* the city views, beyond the table's edges */}
-          {p.yourCity && showYou && <div style={{ position: 'absolute', left: 0, right: 0, top: H, height: H - peek }}>{p.yourCity}</div>}
-          {p.theirCity && showThem && <div style={{ position: 'absolute', left: 0, right: 0, top: -(H - P.horizon - 8), height: H - P.horizon - 8 }}>{p.theirCity}</div>}
+          {p.yourCity && showYou && <div style={{ position: 'absolute', left: 0, right: 0, top: H, height: H - peek, paddingBottom: inset.bottom, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', background: skin.plate, borderRadius: '22px 22px 0 0' }}>{p.yourCity}</div>}
+          {p.theirCity && showThem && <div style={{ position: 'absolute', left: 0, right: 0, top: -(H - P.horizon - 8), height: H - P.horizon - 8, paddingTop: inset.top, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', background: skin.plate, borderRadius: '0 0 22px 22px' }}>{p.theirCity}</div>}
           {p.overlay && <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: H, pointerEvents: 'none', zIndex: 30 }}>{p.overlay}</div>}
         </div>
         </div>
-        <div style={{ position: 'absolute', left: 0, right: 0, top: 0, zIndex: cam === 'them' ? -1 : undefined }}>
+        <div style={{ position: 'absolute', left: 0, right: 0, top: inset.top, zIndex: cam === 'them' ? -1 : undefined }}>
           <Bar age={p.age} code={p.code} onMenu={p.onMenu} title={cam === 'you' ? 'Your city' : cam === 'them' ? `${p.them.name}’s city` : undefined} />
         </div>
-        {p.children}
+        {/* what's laid over the table sits clear of the notch and the home indicator; panels reach past them */}
+        <div className="pg-7w-over" style={{ position: 'absolute', left: 0, right: 0, top: inset.top, bottom: inset.bottom, pointerEvents: 'none' }}>{p.children}</div>
+        {p.full}
       </div>
+      </TableGeo.Provider>
     </SceneRoot>
   )
 }

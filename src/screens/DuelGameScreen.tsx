@@ -5,7 +5,8 @@ import type { Age, Card, DuelState, Wonder } from '../types/duel'
 import { FrontRowTable } from '../components/duel/Play'
 import { LiftView, WonderPlaque } from '../components/duel/Lift'
 import { CardPickPanel, ProgressPanel, StarterPanel } from '../components/duel/Views'
-import { Btn, Moment, Panel, useBox } from '../components/duel/Scene'
+import { Btn, Moment, Panel } from '../components/duel/Scene'
+import { useTableGeo } from '../components/duel/Play'
 import { CityView } from '../components/duel/CityView'
 import { CARDS, PROGRESS, WONDERS } from '../data/duelCards'
 import {
@@ -145,10 +146,12 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
 
   // ── the lifted card ─────────────────────────────────────────────────────────────────────────────
   let overlay: ReactNode = null
+  // the lifted card goes over the whole screen, dimming it edge to edge
+  let full: ReactNode = null
   if (liftedCard && lifted !== null && yourTurn && camera === 'table') {
     const price = cardPrice(gs, myPlayerId, liftedCard)
     const chainCard = price.chain ? cards(me.city).find(c => c.chainTo === price.chain)?.name : undefined
-    overlay = wonderStep ? (
+    if (wonderStep) overlay = (
       <Panel title="Build a Wonder" onClose={() => { setWonderStep(false); setChosenWonder(null) }}
         footer={<Btn kind="primary" disabled={!chosenWonder || busy}
           label={chosenWonder ? `Build ${WONDERS[chosenWonder].name.replace(/^The /, '')}` : 'Choose a Wonder'}
@@ -167,10 +170,12 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
           })}
         </div>
       </Panel>
-    ) : (
-      <Measured render={(W, H) => <LiftView
+    )
+    else full = (
+      <Lifted render={(P, top, bottom, cardWidth) => <LiftView
+        top={top} bottom={bottom} cardWidth={cardWidth}
         cardClass={closing ? 'pg-7w-putback' : 'pg-7w-lift'}
-        cardStyle={liftFrom(W, H, slots.filter(x => x.accessible && !x.taken).map(x => x.index), lifted)}
+        cardStyle={liftFrom(P, slots.filter(x => x.accessible && !x.taken).map(x => x.index), lifted, top, cardWidth)}
         rowClass={() => 'pg-7w-row'} buttonsClass="pg-7w-buttons" closing={closing}
         card={liftedCard} cost={costViewOf(gs, myPlayerId, price)} theirName={them.name} chainCard={chainCard}
         discardCoins={discardValue(gs, myPlayerId)}
@@ -233,10 +238,10 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
         yourCity={cityOf(myPlayerId, 'you')} theirCity={cityOf(themId, 'them')}
         onMenu={() => setMenu(true)}
         onMap={() => setPeek(true)}
+        full={<>{full}{seq && <Ghost key={seq.n} seq={seq} me={myPlayerId} />}</>}
       >
         {overlay}
-        {peek && <DuelBoardPanel gs={gs} me={myPlayerId} slots={slots} onClose={() => setPeek(false)} />}
-        {seq && <Ghost key={seq.n} seq={seq} me={myPlayerId} />}
+        {peek && <DuelBoardPanel gs={gs} slots={slots} onClose={() => setPeek(false)} />}
         {seq && seq.actor !== myPlayerId && (
           <div key={'b' + seq.n} className="pg-7w-banner" role="status"
             style={{ position: 'absolute', left: 16, right: 16, top: 56, zIndex: 25, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
@@ -261,8 +266,15 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
   )
 }
 
-/** Draws its child with the table's own size (the box below the safe area), for motion measured from the table. */
-function Measured({ render }: { render: (W: number, H: number) => ReactNode }) {
-  const [ref, box] = useBox<HTMLDivElement>()
-  return <div ref={ref} style={{ position: 'absolute', inset: 0, zIndex: 35 }}>{box.w ? render(box.w, box.h) : null}</div>
+/**
+ * The lifted card over the whole table: its content clear of the notch and the home indicator, and the card as large
+ * as the phone's height allows (196 to 280 px wide), leaving room for the price and the buttons.
+ */
+function Lifted({ render }: { render: (P: ReturnType<typeof useTableGeo>, top: number, bottom: number, cardWidth: number) => ReactNode }) {
+  const P = useTableGeo()
+  const top = P.inset.top + 56, bottom = P.inset.bottom + 12
+  // under the card: the price (about 4 lines) and the buttons (Build, Discard and a Wonder, Put it back), with gaps
+  const room = P.H - top - bottom - 170 - 172 - 24
+  const cardWidth = Math.max(180, Math.min(280, Math.round(room / 1.3), P.W - 64))
+  return <div style={{ position: 'absolute', inset: 0, zIndex: 35 }}>{render(P, top, bottom, cardWidth)}</div>
 }

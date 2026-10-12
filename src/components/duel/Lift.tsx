@@ -48,13 +48,13 @@ export function PriceList({ lines, rowClass, style }: { lines: PriceLine[]; rowC
 }
 
 /** The lifted view over the dimmed scene: the card, its price, Build / Discard / Wonder, and "Put it back". */
-export function LiftView({ card, cost, theirName, chainCard, discardCoins, anyWonder, onBuild, onDiscard, onWonder, onBack, cardClass, cardStyle, rowClass, buttonsClass, top = 64, cardWidth = 196, hint, closing }: {
+export function LiftView({ card, cost, theirName, chainCard, discardCoins, anyWonder, onBuild, onDiscard, onWonder, onBack, cardClass, cardStyle, rowClass, buttonsClass, top = 64, bottom = 12, cardWidth = 196, hint, closing }: {
   card: Card; cost: CostView; theirName: string; chainCard?: string
   discardCoins: number; anyWonder: boolean
   onBuild?: () => void; onDiscard?: () => void; onWonder?: () => void; onBack?: () => void
   /** motion: the card's rise (pg-7w-lift with --7w-from-*), the price lines' stagger, the buttons' arrival */
   cardClass?: string; cardStyle?: CSSProperties; rowClass?: (i: number) => string | undefined; buttonsClass?: string
-  top?: number; cardWidth?: number
+  top?: number; bottom?: number; cardWidth?: number
   hint?: string
   /** putting it back: everything but the card fades away while the card returns to its place */
   closing?: boolean
@@ -65,7 +65,7 @@ export function LiftView({ card, cost, theirName, chainCard, discardCoins, anyWo
   return (
     <div style={{ position: 'absolute', inset: 0, zIndex: 35 }}>
       <div onClick={closing ? undefined : onBack} className={closing ? 'pg-7w-fade-away' : 'pg-7w-scrim'} style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(10,6,8,.72) 55%, rgba(10,6,8,.94) 80%)' }} />
-      <div style={{ position: 'absolute', left: 16, right: 16, top, bottom: 12, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+      <div style={{ position: 'absolute', left: 16, right: 16, top, bottom, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
         <div style={{ position: 'relative' }}>
           {/* the outer div is placed; the card inside moves (never both on one element) */}
           <LiftedCard card={card} width={cardWidth} className={cardClass} style={cardStyle} />
