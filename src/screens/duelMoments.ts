@@ -1,0 +1,70 @@
+// 7 Wonders Duel: what deserves a moment (HANDOFF_SEVENWONDERS.md §5.3, §9 step 8). Worked out on each phone by
+// comparing the state before a change with the state after, so both players see the same moments whoever moved,
+// and nothing is announced on a reload (there's no "before").
+
+import type { DuelState } from '../types/duel'
+import { SCIENCE } from '../components/duel/art'
+import { WONDERS } from '../data/duelCards'
+import { CAPITAL, opponentOf, symbolsOf } from '../utils/duelLogic'
+
+export interface MomentSpec {
+  key: string
+  title: string
+  line?: string
+  tone?: 'plain' | 'alert' | 'gold'
+}
+
+const AGE_NAMES = { 1: 'Age I · Dawn', 2: 'Age II · Day', 3: 'Age III · Dusk' } as const
+
+/** The moments between two states of the same game, from `me`'s side, in the order they happened. */
+export function momentsBetween(prev: DuelState, next: DuelState, me: string): MomentSpec[] {
+  if (prev.phase === 'lobby' || prev.phase === 'draft' || next.phase !== 'playing' || !next.players[me]) return []
+  const out: MomentSpec[] = []
+  const name = (id: string) => (id === me ? 'You' : next.players[id]?.name ?? 'They')
+  const them = opponentOf(next, me)
+
+  for (const id of next.seatOrder) {
+    const a = prev.players[id], b = next.players[id]
+    if (!a || !b) continue
+    // a Wonder built
+    for (const w of b.wonders) {
+      const was = a.wonders.find(x => x.wonderId === w.wonderId)
+      if (w.builtWith && !was?.builtWith) {
+        out.push({ key: `w-${w.wonderId}`, title: WONDERS[w.wonderId]?.name.replace(/^The /, '') ?? 'A Wonder', line: `${name(id)} built ${id === me ? 'it' : 'a Wonder'}.`, tone: id === me ? 'gold' : 'plain' })
+      }
+    }
+    // a science pair
+    const before = symbolsOf(a), after = symbolsOf(b)
+    for (const s of new Set(after)) {
+      if (after.filter(x => x === s).length === 2 && before.filter(x => x === s).length === 1) {
+        out.push({ key: `p-${id}-${s}`, title: 'A pair', line: `${name(id)} ${id === me ? 'have' : 'has'} two ${SCIENCE[s].name.toLowerCase()}s: a progress token.`, tone: id === me ? 'gold' : 'plain' })
+      }
+    }
+    // one symbol from a scientific win
+    if (new Set(after).size === 5 && new Set(before).size < 5) {
+      out.push({ key: `sc-${id}`, title: 'Careful', line: id === me ? 'One more science symbol and you win.' : `${name(id)} is one science symbol from winning.`, tone: id === me ? 'gold' : 'alert' })
+    }
+  }
+
+  // a military token crossed: its coins are lost
+  const lost = prev.militaryTokens.filter(t => !next.militaryTokens.some(u => u.at === t.at))
+  for (const t of lost) {
+    const loser = t.at < 0 ? next.seatOrder[0] : next.seatOrder[1]
+    out.push({ key: `t-${t.at}`, title: `−${t.coins} coins`, line: loser === me ? 'The front crossed a token: you lose the coins.' : `${name(loser)} loses ${t.coins} coins at the front.`, tone: loser === me ? 'alert' : 'gold' })
+  }
+
+  // one step from a military win
+  const mine = (me === next.seatOrder[0] ? 1 : -1)
+  const towardsThem = (st: DuelState) => mine * st.pawn
+  if (CAPITAL - towardsThem(next) === 1 && CAPITAL - towardsThem(prev) > 1) out.push({ key: 'm-you', title: 'Careful', line: `One more shield and you take ${name(them)}’s capital.`, tone: 'gold' })
+  if (CAPITAL + towardsThem(next) === 1 && CAPITAL + towardsThem(prev) > 1) out.push({ key: 'm-them', title: 'Careful', line: `${name(them)} is one shield from your capital.`, tone: 'alert' })
+
+  // the seventh Wonder: the rest are out
+  const outCount = (st: DuelState) => Object.values(st.players).reduce((n, p) => n + p.wonders.filter(w => w.out).length, 0)
+  if (outCount(next) > outCount(prev)) out.push({ key: 'seventh', title: 'The seventh Wonder', line: 'Only seven are built: the last one is out of the game.' })
+
+  // a new Age
+  if (next.age !== prev.age) out.push({ key: `age-${next.age}`, title: AGE_NAMES[next.age], line: `${name(next.turn)} ${next.turn === me ? 'start' : 'starts'}.` })
+
+  return out
+}

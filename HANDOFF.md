@@ -1502,6 +1502,8 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 
 113. **7 Wonders Duel in solo test mode (2026-10-12).** Development tools › Solo test mode now offers 7 Wonders (always two seats, Alice and Bob): `createDuelSoloGame` in `useGame`, the strip at the top switches between the two seats (`SoloSwitcher` reads `duelGameState`), and the duel's screens are keyed by the active seat so each gets a fresh screen. The duel's scenes already start below the strip (`SceneRoot` reads `--pg-solo-top`).
 
+114. **7 Wonders Duel step 8: moments and the Ages (2026-10-12).** `momentsBetween(prev, next, me)` in `src/screens/duelMoments.ts` compares each state with the one before, on each phone, so both players see the same moments whoever moved (and nothing is announced on a reload): a Wonder built, a science pair, coins lost at the front, one step from a military or scientific win ("Careful"), the seventh Wonder, and a new Age with who starts it. `DuelGameScreen` shows them one at a time as the design's `Moment` (`pg-7w-announce`, 1.2 s each); a tap skips them all, and a choice panel (step 6) waits until they've shown. A new Age fades its light in over the old (`prevAge`, `pg-7w-age-in`) and deals its map (`pg-7w-deal`). Not done: the design's seeded deals for forcing each trigger on a phone (solo test mode serves instead), and the status plate's settle pulse (step 10, with the rest of the motion). Tests: `duelMoments.test.ts`.
+
 ---
 
 ## Next Recommended Tasks

@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { useGame } from '../hooks/useGame'
-import type { Card, DuelState, Wonder } from '../types/duel'
+import type { Age, Card, DuelState, Wonder } from '../types/duel'
 import { FrontRowTable } from '../components/duel/Play'
 import { LiftView, WonderPlaque } from '../components/duel/Lift'
 import { CardPickPanel, ProgressPanel, StarterPanel } from '../components/duel/Views'
-import { Btn, Panel } from '../components/duel/Scene'
+import { Btn, Moment, Panel } from '../components/duel/Scene'
 import { CityView } from '../components/duel/CityView'
 import { CARDS, PROGRESS, WONDERS } from '../data/duelCards'
 import {
@@ -13,6 +13,13 @@ import {
   destroyCard, discardCard, discardValue, duelPatch, opponentOf, revealsIfTaken, scoreFor, slotViews, wonderOpen, wonderPrice,
 } from '../utils/duelLogic'
 import { DuelMenu } from './DuelMenu'
+import { momentsBetween } from './duelMoments'
+import type { MomentSpec } from './duelMoments'
+
+/** A moment's whole life on screen (pg-7w-announce, 1.2 s), then the next. */
+const MOMENT_MS = 1250
+/** The new Age's light fading in over the old (pg-7w-age, 0.9 s), then the deal. */
+const AGE_CHANGE_MS = 1300
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -23,6 +30,10 @@ type GameHook = ReturnType<typeof useGame>
  * Wonders with what each costs you now. The choices a move can call for (a progress token, a card to discard or to
  * build from the pile, who starts the next Age) open as panels for the player making them; the moments and the
  * Age change come in step 8. Tapping a status plate moves the camera to that city (`CityView`, step 7).
+ *
+ * Moments (step 8): after each change, `momentsBetween` says what deserves announcing (a Wonder built, a science pair,
+ * coins lost at the front, one step from a win, the seventh Wonder, a new Age). They show one at a time; a tap skips
+ * them all. A choice panel waits until they've shown. A new Age fades its light in over the old and deals its cards.
  */
 export function DuelGameScreen({ game }: { game: GameHook }) {
   const { duelGameState: gs, myPlayerId, updateRoomPaths } = game
@@ -34,6 +45,28 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
   // the camera: the table, or a city (yours below the table, theirs beyond the horizon)
   const [camera, setCamera] = useState<'table' | 'you' | 'them'>('table')
   const [busy, setBusy] = useState(false)
+  const [moments, setMoments] = useState<(MomentSpec & { n: number })[]>([])
+  const [ageChange, setAgeChange] = useState<{ from: Age; n: number } | null>(null)
+  const prevRef = useRef<DuelState | null>(null)
+  const counter = useRef(0)
+  useEffect(() => {
+    const prev = prevRef.current
+    prevRef.current = gs
+    if (!prev || !gs) return
+    const found = momentsBetween(prev, gs, myPlayerId)
+    if (found.length) setMoments(q => [...q, ...found.map(m => ({ ...m, n: ++counter.current }))])
+    if (prev.age !== gs.age) setAgeChange({ from: prev.age, n: ++counter.current })
+  }, [gs, myPlayerId])
+  useEffect(() => {
+    if (!moments.length) return
+    const t = window.setTimeout(() => setMoments(q => q.slice(1)), MOMENT_MS)
+    return () => window.clearTimeout(t)
+  }, [moments])
+  useEffect(() => {
+    if (!ageChange) return
+    const t = window.setTimeout(() => setAgeChange(null), AGE_CHANGE_MS)
+    return () => window.clearTimeout(t)
+  }, [ageChange])
   if (!gs || !gs.players[myPlayerId]) return null
 
   const themId = opponentOf(gs, myPlayerId)
@@ -122,7 +155,7 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
 
   // ── a choice a move called for (only the player making it sees the panel) ───────────────────────
   const pend = gs.pending
-  if (pend && pend.for === myPlayerId) {
+  if (pend && pend.for === myPlayerId && !moments.length) {
     if (pend.kind === 'progress' || pend.kind === 'progressFromBox') {
       overlay = <ProgressPanel
         title={pend.kind === 'progress' ? 'A pair of symbols' : 'The Great Library'}
@@ -158,10 +191,18 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
         lifted={lifted ?? undefined} reveal={reveal}
         onSlot={i => { setLifted(i); setWonderStep(false); setChosenWonder(null) }}
         camera={camera} onCity={who => setCamera(c => (c === who ? 'table' : who))}
+        prevAge={ageChange?.from} backdropClass={ageChange ? 'pg-7w-age-in' : undefined} mapClass={ageChange ? () => 'pg-7w-deal' : undefined}
         yourCity={cityOf(myPlayerId, 'you')} theirCity={cityOf(themId, 'them')}
         onMenu={() => setMenu(true)}
       >
         {overlay}
+        {moments.length > 0 && (
+          <>
+            <Moment key={moments[0].n} className="pg-7w-announce" style={{ top: '36%' }} title={moments[0].title} line={moments[0].line} tone={moments[0].tone} />
+            <button type="button" aria-label="Skip" onClick={() => setMoments([])}
+              style={{ position: 'absolute', inset: 0, zIndex: 31, background: 'transparent', border: 0, padding: 0 }} />
+          </>
+        )}
       </FrontRowTable>
       <DuelMenu game={game} open={menu} setOpen={setMenu} />
     </>
