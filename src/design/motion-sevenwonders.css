@@ -140,3 +140,11 @@
   /* the camera cuts instead of gliding */
   .pg-7w-camera { transition: none }
 }
+
+/* the price lines arrive one after another, 90 ms apart (PriceList has no per-row style, so the stagger is here) */
+[role="list"] > .pg-7w-row:nth-child(2) { --7w-delay: 90ms }
+[role="list"] > .pg-7w-row:nth-child(3) { --7w-delay: 180ms }
+[role="list"] > .pg-7w-row:nth-child(4) { --7w-delay: 270ms }
+[role="list"] > .pg-7w-row:nth-child(5) { --7w-delay: 360ms }
+[role="list"] > .pg-7w-row:nth-child(6) { --7w-delay: 450ms }
+[role="list"] > .pg-7w-row:nth-child(n+7) { --7w-delay: 540ms }

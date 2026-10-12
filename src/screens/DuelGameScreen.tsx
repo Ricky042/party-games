@@ -5,7 +5,7 @@ import type { Age, Card, DuelState, Wonder } from '../types/duel'
 import { FrontRowTable } from '../components/duel/Play'
 import { LiftView, WonderPlaque } from '../components/duel/Lift'
 import { CardPickPanel, ProgressPanel, StarterPanel } from '../components/duel/Views'
-import { Btn, Moment, Panel } from '../components/duel/Scene'
+import { Btn, Moment, Panel, useBox } from '../components/duel/Scene'
 import { CityView } from '../components/duel/CityView'
 import { CARDS, PROGRESS, WONDERS } from '../data/duelCards'
 import {
@@ -15,11 +15,15 @@ import {
 import { DuelMenu } from './DuelMenu'
 import { momentsBetween } from './duelMoments'
 import type { MomentSpec } from './duelMoments'
+import { Ghost, liftFrom, sequenceBetween, SEQUENCE_MS } from './duelSequence'
+import type { Sequence } from './duelSequence'
 
 /** A moment's whole life on screen (pg-7w-announce, 1.2 s), then the next. */
 const MOMENT_MS = 1250
 /** The new Age's light fading in over the old (pg-7w-age, 0.9 s), then the deal. */
 const AGE_CHANGE_MS = 1300
+/** The lift's put-back, played in reverse before the card returns to the row (pg-7w-lift, 380 ms). */
+const PUTBACK_MS = 380
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -34,6 +38,12 @@ type GameHook = ReturnType<typeof useGame>
  * Moments (step 8): after each change, `momentsBetween` says what deserves announcing (a Wonder built, a science pair,
  * coins lost at the front, one step from a win, the seventh Wonder, a new Age). They show one at a time; a tap skips
  * them all. A choice panel waits until they've shown. A new Age fades its light in over the old and deals its cards.
+ *
+ * Motion (step 10): a tapped card lifts from its place in the row and its price builds line by line, then the
+ * buttons; Put it back runs the lift in reverse. After any move, either player's, `sequenceBetween` replays what it
+ * did one thing at a time (duelSequence.tsx): the card leaves for the city, the discard pile or a Wonder, its
+ * building rises, the coin plates bump, the pawn steps and a token goes, uncovered cards turn over and rise into the
+ * row. The other player's move opens with a banner naming it. A tap skips the sequence; the moments follow it.
  */
 export function DuelGameScreen({ game }: { game: GameHook }) {
   const { duelGameState: gs, myPlayerId, updateRoomPaths } = game
@@ -47,21 +57,36 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
   const [busy, setBusy] = useState(false)
   const [moments, setMoments] = useState<(MomentSpec & { n: number })[]>([])
   const [ageChange, setAgeChange] = useState<{ from: Age; n: number } | null>(null)
+  const [seq, setSeq] = useState<(Sequence & { n: number }) | null>(null)
+  const [skipping, setSkipping] = useState(false)
+  const [closing, setClosing] = useState(false)
   const prevRef = useRef<DuelState | null>(null)
   const counter = useRef(0)
   useEffect(() => {
     const prev = prevRef.current
     prevRef.current = gs
     if (!prev || !gs) return
+    const run = sequenceBetween(prev, gs, myPlayerId)
+    if (run) { setSkipping(false); setSeq({ ...run, n: ++counter.current }) }
     const found = momentsBetween(prev, gs, myPlayerId)
     if (found.length) setMoments(q => [...q, ...found.map(m => ({ ...m, n: ++counter.current }))])
     if (prev.age !== gs.age) setAgeChange({ from: prev.age, n: ++counter.current })
   }, [gs, myPlayerId])
   useEffect(() => {
-    if (!moments.length) return
+    if (!seq) return
+    const t = window.setTimeout(() => { setSeq(null); setSkipping(false) }, skipping ? 60 : SEQUENCE_MS)
+    return () => window.clearTimeout(t)
+  }, [seq, skipping])
+  useEffect(() => {
+    if (!closing) return
+    const t = window.setTimeout(() => { setLifted(null); setClosing(false) }, PUTBACK_MS)
+    return () => window.clearTimeout(t)
+  }, [closing])
+  useEffect(() => {
+    if (!moments.length || seq) return
     const t = window.setTimeout(() => setMoments(q => q.slice(1)), MOMENT_MS)
     return () => window.clearTimeout(t)
-  }, [moments])
+  }, [moments, seq])
   useEffect(() => {
     if (!ageChange) return
     const t = window.setTimeout(() => setAgeChange(null), AGE_CHANGE_MS)
@@ -140,22 +165,25 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
         </div>
       </Panel>
     ) : (
-      <LiftView
+      <Measured render={(W, H) => <LiftView
+        cardClass={closing ? 'pg-7w-putback' : 'pg-7w-lift'}
+        cardStyle={liftFrom(W, H, slots.filter(x => x.accessible && !x.taken).map(x => x.index), lifted)}
+        rowClass={() => 'pg-7w-row'} buttonsClass={closing ? undefined : 'pg-7w-buttons'}
         card={liftedCard} cost={costViewOf(gs, myPlayerId, price)} theirName={them.name} chainCard={chainCard}
         discardCoins={discardValue(gs, myPlayerId)}
         anyWonder={openWonders.some(w => costViewOf(gs, myPlayerId, wonderPrice(gs, myPlayerId, w.wonderId)).kind !== 'short')}
         onBuild={() => save(constructCard(gs, myPlayerId, lifted))}
         onDiscard={() => save(discardCard(gs, myPlayerId, lifted))}
         onWonder={() => setWonderStep(true)}
-        onBack={() => setLifted(null)}
+        onBack={() => setClosing(true)}
         hint={revealsIfTaken(gs, lifted) ? `Taking it turns over ${revealsIfTaken(gs, lifted)} card${revealsIfTaken(gs, lifted) === 1 ? '' : 's'}.` : undefined}
-      />
+      />} />
     )
   }
 
   // ── a choice a move called for (only the player making it sees the panel) ───────────────────────
   const pend = gs.pending
-  if (pend && pend.for === myPlayerId && !moments.length) {
+  if (pend && pend.for === myPlayerId && !moments.length && !seq) {
     if (pend.kind === 'progress' || pend.kind === 'progressFromBox') {
       overlay = <ProgressPanel
         title={pend.kind === 'progress' ? 'A pair of symbols' : 'The Great Library'}
@@ -181,22 +209,40 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
 
   return (
     <>
+      <div className={skipping ? 'pg-7w-skip' : undefined}>
       <FrontRowTable
         age={gs.age} code={gs.roomCode}
         you={citySummary(gs, myPlayerId, myPlayerId)} them={citySummary(gs, themId, myPlayerId)}
         yourCards={cards(me.city)} theirCards={cards(them.city)}
         yourWonders={built(me.wonders)} theirWonders={built(them.wonders)}
-        slots={slots} pawn={dir * gs.pawn} tokens={gs.militaryTokens.map(t => ({ ...t, at: dir * t.at }))}
+        slots={slots} pawn={dir * gs.pawn}
+        tokens={seq ? seq.tokensBefore : gs.militaryTokens.map(t => ({ ...t, at: dir * t.at }))}
+        tokenClass={seq && seq.tokensLost.length ? { at: seq.tokensLost[0], className: 'pg-7w-token' } : undefined}
+        pawnClass={seq && seq.pawnFrom !== dir * gs.pawn ? 'pg-7w-pawn' : undefined} pawnFrom={seq?.pawnFrom}
+        buildingClass={id => (seq && id === seq.built ? 'pg-7w-build' : undefined)}
+        frontClass={i => (seq?.risen.includes(i) ? 'pg-7w-rise' : undefined)}
+        youStatusClass={seq?.coins.you ? 'pg-7w-bump' : undefined} themStatusClass={seq?.coins.them ? 'pg-7w-bump' : undefined}
         yourTurn={yourTurn} prompt={prompt}
         lifted={lifted ?? undefined} reveal={reveal}
         onSlot={i => { setLifted(i); setWonderStep(false); setChosenWonder(null) }}
         camera={camera} onCity={who => setCamera(c => (c === who ? 'table' : who))}
-        prevAge={ageChange?.from} backdropClass={ageChange ? 'pg-7w-age-in' : undefined} mapClass={ageChange ? () => 'pg-7w-deal' : undefined}
+        prevAge={ageChange?.from} backdropClass={ageChange ? 'pg-7w-age-in' : undefined} mapClass={ageChange ? () => 'pg-7w-deal' : seq ? (i => (seq.flipped.includes(i) ? 'pg-7w-flip' : undefined)) : undefined}
         yourCity={cityOf(myPlayerId, 'you')} theirCity={cityOf(themId, 'them')}
         onMenu={() => setMenu(true)}
       >
         {overlay}
-        {moments.length > 0 && (
+        {seq && <Ghost key={seq.n} seq={seq} me={myPlayerId} />}
+        {seq && seq.actor !== myPlayerId && (
+          <div key={'b' + seq.n} className="pg-7w-banner" role="status"
+            style={{ position: 'absolute', left: 16, right: 16, top: 56, zIndex: 25, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
+            <span style={{ padding: '6px 14px', borderRadius: 999, background: 'rgba(33,26,25,.92)', color: '#F6EEDD', fontWeight: 700, fontSize: 16 }}>
+              {them.name} {seq.what === 'construct' ? 'builds' : seq.what === 'discard' ? 'discards' : 'builds a Wonder with'} {CARDS[seq.cardId]?.name ?? 'a card'}
+            </span>
+          </div>
+        )}
+        {seq && <button type="button" aria-label="Skip" onClick={() => setSkipping(true)}
+          style={{ position: 'absolute', inset: 0, zIndex: 32, background: 'transparent', border: 0, padding: 0 }} />}
+        {moments.length > 0 && !seq && (
           <>
             <Moment key={moments[0].n} className="pg-7w-announce" style={{ top: '36%' }} title={moments[0].title} line={moments[0].line} tone={moments[0].tone} />
             <button type="button" aria-label="Skip" onClick={() => setMoments([])}
@@ -204,7 +250,14 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
           </>
         )}
       </FrontRowTable>
+      </div>
       <DuelMenu game={game} open={menu} setOpen={setMenu} />
     </>
   )
+}
+
+/** Draws its child with the table's own size (the box below the safe area), for motion measured from the table. */
+function Measured({ render }: { render: (W: number, H: number) => ReactNode }) {
+  const [ref, box] = useBox<HTMLDivElement>()
+  return <div ref={ref} style={{ position: 'absolute', inset: 0, zIndex: 35 }}>{box.w ? render(box.w, box.h) : null}</div>
 }
