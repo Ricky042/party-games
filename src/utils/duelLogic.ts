@@ -517,6 +517,15 @@ export function chooseStarter(st: DuelState, pid: string, starter: string, rng: 
   return tidy(s)
 }
 
+/** Play again: the same two seats, a new draft (the host's button on the end screen). */
+export function playAgain(st: DuelState, rng: Rng): DuelState | null {
+  if (st.phase !== 'ended') return null
+  const lobby: DuelState = { ...tidy(st), phase: 'lobby' }
+  delete lobby.winner; delete lobby.pending; delete lobby.last; delete lobby.again
+  delete lobby.draft; delete lobby.wonderPool; delete lobby.progressBox
+  return startDuel(lobby, rng)
+}
+
 // ── the count ──────────────────────────────────────────────────────────────────────────────────────
 
 export interface DuelScore {

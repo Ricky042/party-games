@@ -28,13 +28,15 @@ export function ProgressBadge({ token, size = 40 }: { token: ProgressToken; size
   )
 }
 
-export function CityView({ city, side, cards, wonders, progress, points, onBack }: {
+export function CityView({ city, side, cards, wonders, progress, points, onBack, backLabel = 'Back to the table' }: {
   city: CitySummary; side: 'you' | 'them'
   cards: Card[]
   wonders: { wonder: Wonder; state: 'open' | 'built' | 'out'; cost?: CostView | null }[]
   progress: ProgressToken[]
   points: [string, number][]
   onBack?: () => void
+  /** the back button's words (the end screen: "Back to the count") */
+  backLabel?: string
 }) {
   const skin = useSkin()
   const by = new Map<CardColour, Card[]>()
@@ -42,8 +44,8 @@ export function CityView({ city, side, cards, wonders, progress, points, onBack 
   const distinct = new Set<Science>(city.science)
   return (
     <div style={{ position: 'absolute', inset: 0, background: skin.plate, borderRadius: side === 'you' ? '22px 22px 0 0' : '0 0 22px 22px', boxShadow: `0 0 0 1px ${skin.plateEdge}`, color: skin.plateInk, display: 'flex', flexDirection: 'column' }}>
-      <button type="button" className="pg-focus" onClick={onBack} aria-label="Back to the table" style={{ height: 44, flex: 'none', border: 'none', background: 'transparent', color: skin.plateInkSoft, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, ...LABEL_FONT, fontSize: TYPE.small, fontWeight: 600, cursor: 'pointer', order: side === 'you' ? 0 : 2 }}>
-        <Glyph d={side === 'you' ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} size={18} /> Back to the table
+      <button type="button" className="pg-focus" onClick={onBack} aria-label={backLabel} style={{ height: 44, flex: 'none', border: 'none', background: 'transparent', color: skin.plateInkSoft, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, ...LABEL_FONT, fontSize: TYPE.small, fontWeight: 600, cursor: 'pointer', order: side === 'you' ? 0 : 2 }}>
+        <Glyph d={side === 'you' ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} size={18} /> {backLabel}
       </button>
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 16px 16px', order: 1 }}>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

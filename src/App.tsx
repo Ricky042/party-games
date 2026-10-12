@@ -14,10 +14,10 @@ import { SkullGameScreen }          from './screens/SkullGameScreen'
 import { HarmoniesLobbyScreen }     from './screens/HarmoniesLobbyScreen'
 import { HarmoniesGameScreen }      from './screens/HarmoniesGameScreen'
 import { HarmoniesEndScreen }       from './screens/HarmoniesEndScreen'
-import { DuelPlaceholderScreen }    from './screens/DuelPlaceholderScreen'
 import { DuelLobbyScreen }          from './screens/DuelLobbyScreen'
 import { DuelDraftScreen }          from './screens/DuelDraftScreen'
 import { DuelGameScreen }           from './screens/DuelGameScreen'
+import { DuelEndScreen }            from './screens/DuelEndScreen'
 import { WhatOnEarthLobbyScreen }   from './screens/WhatOnEarthLobbyScreen'
 import { WhatOnEarthPlayScreen }    from './screens/WhatOnEarthPlayScreen'
 import { SpyfallLobbyScreen }       from './screens/SpyfallLobbyScreen'
@@ -191,13 +191,13 @@ function AppRoutes({ game, executing }: { game: GameHook; executing: string | nu
     )
   }
 
-  // ── 7 Wonders Duel routing (the end is a placeholder until step 9) ──────────
+  // ── 7 Wonders Duel routing ─────────────────────────────────────────────────
   if (duelGameState) {
     // keyed by myPlayerId so solo test mode's switcher gives each seat a fresh screen (no-op in real play)
     const duelScreen = duelGameState.phase === 'lobby' ? <DuelLobbyScreen game={game} />
       : duelGameState.phase === 'draft' ? <DuelDraftScreen key={game.myPlayerId} game={game} />
       : duelGameState.phase === 'playing' ? <DuelGameScreen key={game.myPlayerId} game={game} />
-      : <DuelPlaceholderScreen game={game} />
+      : <DuelEndScreen key={game.myPlayerId} game={game} />
     return (
       <>
         <SoloSwitcher game={game} />

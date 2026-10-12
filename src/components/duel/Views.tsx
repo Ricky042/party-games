@@ -174,10 +174,11 @@ export const countMark = {
   military: <Shield size={22} />, coins: <Coin size={22} />,
 }
 
-export function EndView({ age, title, line, rows, shown, youName = 'You', themName, youCards, themCards, children, isHost, hostName, code, rowClass, heroClass }: {
+export function EndView({ age, title, line, rows, shown, youName = 'You', themName, youCards, themCards, children, isHost, hostName, code, rowClass, heroClass, onSkip, onPlayAgain, onCities, onLeave, onMenu }: {
   age: Age; title: string; line: ReactNode; rows?: CountRow[]; shown?: number; youName?: string; themName: string; youCards: Card[]; themCards: Card[]
   children?: ReactNode; isHost: boolean; hostName: string; code: string
   rowClass?: (i: number) => string | undefined; heroClass?: string
+  onSkip?: () => void; onPlayAgain?: () => void; onCities?: () => void; onLeave?: () => void; onMenu?: () => void
 }) {
   const skin = useSkin()
   const n = shown ?? rows?.length ?? 0
@@ -186,7 +187,7 @@ export function EndView({ age, title, line, rows, shown, youName = 'You', themNa
     <SceneRoot>
       <div style={{ position: 'absolute', inset: 0, top: 'env(safe-area-inset-top)' }}>
         <Backdrop age={age} horizon={100} />
-        <Bar age={age} code={code} title="The end" />
+        <Bar age={age} code={code} title="The end" onMenu={onMenu} />
         <div style={{ position: 'absolute', left: 16, right: 16, top: 62 }}><Skyline cards={themCards} width={343} height={36} age={age} /></div>
         <div className={heroClass} style={{ position: 'absolute', left: 16, right: 16, top: 106, textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 2 }}>
           <span style={{ ...skin.display, fontSize: 40, lineHeight: '44px', color: skin.ink }}>{title}</span>
@@ -214,10 +215,10 @@ export function EndView({ age, title, line, rows, shown, youName = 'You', themNa
         <div style={{ position: 'absolute', left: 16, right: 16, bottom: 132 }}><Skyline cards={youCards} width={343} height={40} near age={age} /></div>
         <div style={{ position: 'absolute', left: 16, right: 16, bottom: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
           {rows && n < rows.length
-            ? <Btn kind="quiet" label="Tap to skip the count" />
+            ? <Btn kind="quiet" label="Tap to skip the count" onClick={onSkip} />
             : <>
-              {isHost ? <Btn kind="primary" label="Play again" /> : <WaitLine text={`Waiting for ${hostName} to play again`} />}
-              <div style={{ display: 'flex', gap: 8 }}><Btn label="Both cities" /><Btn label="Leave" /></div>
+              {isHost ? <Btn kind="primary" label="Play again" onClick={onPlayAgain} /> : <WaitLine text={`Waiting for ${hostName} to play again`} />}
+              <div style={{ display: 'flex', gap: 8 }}><Btn label="Both cities" onClick={onCities} /><Btn label="Leave" onClick={onLeave} /></div>
             </>}
         </div>
       </div>

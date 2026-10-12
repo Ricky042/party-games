@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   buildDuelPlayer, buildInitialDuelState, startDuel, pickWonder, constructCard, discardCard, buildWonder,
   chooseProgress, chooseStarter, destroyCard, buildFromDiscard, cardPrice, wonderPrice, costViewOf, isAccessible,
-  scoreFor, slotViews, citySummary, discardValue, wonderOpen, normalizeDuel, duelPatch, CAPITAL,
+  scoreFor, slotViews, citySummary, discardValue, wonderOpen, normalizeDuel, duelPatch, playAgain, CAPITAL,
 } from './duelLogic'
 import { CARDS, AGE1, AGE2, AGE3, GUILDS, WONDERS, PROGRESS } from '../data/duelCards'
 import type { DuelState } from '../types/duel'
@@ -299,5 +299,13 @@ describe('whole games', () => {
       expect(JSON.stringify(st)).not.toContain('undefined')
     }
     expect(ways.has('civilian')).toBe(true)
+  })
+  it('play again: the same two seats, a fresh draft', () => {
+    const ended = playOut(7)
+    const again = playAgain(ended, rng(8))!
+    expect(again.phase).toBe('draft')
+    expect(again.winner).toBeUndefined()
+    expect(Object.values(again.players).map(p => [p.coins, p.city.length, p.wonders.length])).toEqual([[7, 0, 0], [7, 0, 0]])
+    expect(playAgain(again, rng(9))).toBeNull()
   })
 })
