@@ -1494,6 +1494,8 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 
 109. **7 Wonders Duel step 4: the lobby (2026-10-12).** The design's round 2 components are in (`src/components/duel/`: `Scene`, `Faces`, `Pieces`, `Lift`, `Play`, `CityView`, `Views`, as given). `DuelLobbyScreen` uses `LobbyView`: the room code in the dawn sky, an empty site on the horizon until the other player joins (then their city and name, with Away when their phone drops), How to play (`RulesPanel`) and Leave or Close (the app's `ConfirmRoomExit`). The host's Raise the Wonders runs `startDuel` and saves with `duelPatch` (whole changed keys, and per-field player writes that never touch `connected` or `left`, so a save can't undo presence). The draft and the game still show the placeholder until steps 5 and 6.
 
+110. **7 Wonders Duel step 5: the Wonder draft (2026-10-12).** `DuelDraftScreen` uses the design's `DraftView`: their four slots at the top, yours at the bottom, the offer between as plaques. The picker taps one (or two, when it's their double pick) and the button takes them in one write (`pickWonder` for each, saved with `duelPatch`); the other phone reads the plaques and waits. The fourth Wonder of each round goes to its owner without a choice, and the last pick of round 2 deals Age I. `DraftView` gained an `onMenu` prop (its bar's menu button had no handler). `DuelMenu` is the menu for every screen after the lobby: How to play, and Leave the room (mid-game, leaving keeps the seat, so it's Leave for the host too). Age I still shows the placeholder until step 6.
+
 ---
 
 ## Next Recommended Tasks

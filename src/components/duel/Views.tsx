@@ -15,10 +15,10 @@ import { TYPE } from './skin'
 const T = (size: number, extra: CSSProperties = {}): CSSProperties => ({ ...LABEL_FONT, fontSize: size, lineHeight: `${Math.round(size * 1.3)}px`, ...extra })
 
 // ── the draft: Wonders rise on the horizon ────────────────────────────────────────────────────────
-export function DraftView({ round, pick, offer, taken = [], picked = [], yours, theirs, theirName, yourPick, picks, code, onPick, onTake, children }: {
+export function DraftView({ round, pick, offer, taken = [], picked = [], yours, theirs, theirName, yourPick, picks, code, onPick, onTake, onMenu, children }: {
   round: 1 | 2; pick: number; offer: Wonder[]; taken?: string[]; picked?: string[]
   yours: Wonder[]; theirs: Wonder[]; theirName: string; yourPick: boolean; picks: 1 | 2; code: string
-  onPick?: (id: string) => void; onTake?: () => void; children?: ReactNode
+  onPick?: (id: string) => void; onTake?: () => void; onMenu?: () => void; children?: ReactNode
 }) {
   const skin = useSkin()
   const horizon = 132
@@ -27,7 +27,7 @@ export function DraftView({ round, pick, offer, taken = [], picked = [], yours, 
     <SceneRoot>
       <div style={{ position: 'absolute', inset: 0, top: 'env(safe-area-inset-top)' }}>
         <Backdrop age={1} horizon={horizon} />
-        <Bar age={1} code={code} title="The Wonders" />
+        <Bar age={1} code={code} title="The Wonders" onMenu={onMenu} />
         <div style={{ position: 'absolute', left: 16, right: 16, top: 56, display: 'flex', flexDirection: 'column', gap: 4 }}>
           <span style={T(TYPE.small, { color: skin.inkSoft })}>{theirName} · {theirs.length} of 4</span>
           <div style={{ display: 'flex', gap: 6 }}>{Array.from({ length: 4 }, (_, i) => <Slot key={i} w={theirs[i]} side="them" />)}</div>
