@@ -107,7 +107,7 @@ export const BOX_TIERS: Record<BoxTier, TierSpec> = {
             name: { size: 18, line: 22, weight: 700, lines: 1, field: 'shortName' }, players: 'inline', emblem: 24, emblemMinW: 0, padL: 10, padR: 14, gap: 10 },
   // extra games lying on the table: more lid (its medallion carries the emblem), name over players
   flat:   { lidH: 26, lidHCompact: 18, frontH: 44, frontHCompact: 44, squash: 0.4, insetRatio: 0.35, side: 10, sideRender: 64,
-            name: { size: 16, line: 18, weight: 700, lines: 1, field: 'shortName' }, players: 'below', emblem: 22, emblemMinW: 140, padL: 8, padR: 8, gap: 8 },
+            name: { size: 18, line: 22, weight: 700, lines: 1, field: 'shortName' }, players: 'below', emblem: 24, emblemMinW: 140, padL: 8, padR: 8, gap: 8 },
   // "See all n": same box, the lid is the extras' backs as strips, front "See all n" + chevron
   seeAll: { lidH: 26, lidHCompact: 18, frontH: 44, frontHCompact: 44, squash: 0.4, insetRatio: 0.35, side: 0, sideRender: 0,
             name: { size: 14, line: 20, weight: 620, lines: 1, field: 'name' }, players: 'inline', emblem: 18, emblemMinW: 0, padL: 6, padR: 6, gap: 2 },
@@ -116,9 +116,10 @@ export const BOX_TIERS: Record<BoxTier, TierSpec> = {
             name: { size: 0, line: 0, weight: 0, lines: 1, field: 'name' }, players: 'inline', emblem: 32, emblemMinW: 0, padL: 0, padR: 0, gap: 0 },
 }
 export const HERO_BOX = { w: 116 } as const
-/** Flat (table row) names: shortName at the largest of 16/18, 15/18, 14/18 that fits w − side − padL − padR on one line;
- *  if 14 doesn't fit, the name wraps to two lines at 14/16 and the players line is dropped (it stays in the aria-label). */
-export const FLAT_NAME_STEPS = [16, 15, 14] as const
+/** Flat (table row) names, sized as the stack's boxes (18 px names, 13 px counts, 24 px emblems): shortName at the largest of 18 down to 14 that fits on one line with the player count
+ *  beside it; failing that, the count goes under the name; failing that, the name wraps to two lines at 14/16
+ *  and the count is dropped (it stays in the aria-label). */
+export const FLAT_NAME_STEPS = [18, 17, 16, 15, 14] as const
 
 /** Stack seats (top to bottom). Seat 0 is Clocktower. Offsets are per seat, not per game. */
 export const STACK_SEATS = [

@@ -89,11 +89,11 @@ function Emblem({ g, size }: { g: SceneGame; size: number }) {
   return <Icon name={g.emblem} size={size} color={g.lamp.accent} strokeWidth={1.6} />
 }
 
-function Players({ g }: { g: SceneGame }) {
-  // Chalk-not-Smoke under the lamp: every player count on a box is Chalk 13/16 560.
+function Players({ g, size = 13 }: { g: SceneGame; size?: number }) {
+  // Chalk-not-Smoke under the lamp: every player count on a box is Chalk 560 (13/16, on the stack and the table row alike).
   return (
-    <span style={{ ...T.small, fontSize: 13, lineHeight: '16px', fontWeight: 560, color: C.chalk, display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', flexShrink: 0 }}>
-      <Icon name="person" size={13} strokeWidth={2} />{g.players}
+    <span style={{ ...T.small, fontSize: size, lineHeight: `${size + 3}px`, fontWeight: 560, color: C.chalk, display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', flexShrink: 0 }}>
+      <Icon name="person" size={size} strokeWidth={2} />{g.players}
     </span>
   )
 }
@@ -101,15 +101,30 @@ function Players({ g }: { g: SceneGame }) {
 const nameStyle = (size: number, line: number): CSSProperties =>
   ({ ...T.heading, fontWeight: 700, fontSize: size, lineHeight: `${line}px`, color: C.chalk, whiteSpace: 'nowrap' })
 
-// Flat (table row) names: the largest of 16 / 15 / 14 that fits one line, else two lines at 14/16 and no players line.
+// The table row's boxes measure their name so the player count can sit beside it, as on the stacked boxes
+// (Fake Artist's): the largest name size that leaves room for it on one line. A name too long for that falls
+// back to the count under it, or two lines and no count.
 let measureCtx: CanvasRenderingContext2D | null | undefined
-function nameWidth(text: string, size: number): number {
+function textWidth(text: string, font: string, fallbackPerChar: number): number {
   if (measureCtx === undefined) {
     try { measureCtx = document.createElement('canvas').getContext('2d') } catch { measureCtx = null }
   }
-  if (!measureCtx) return text.length * size * 0.56
-  measureCtx.font = `700 ${size}px 'Bodoni Moda', Georgia, serif`
+  if (!measureCtx) return text.length * fallbackPerChar
+  measureCtx.font = font
   return measureCtx.measureText(text).width
+}
+function nameWidth(text: string, size: number): number {
+  return textWidth(text, `700 ${size}px 'Bodoni Moda', Georgia, serif`, size * 0.56)
+}
+/** The player count's width: the person icon, its 4 px gap and the number (Players, 560). */
+function playersWidth(g: SceneGame, size: number): number {
+  return size + 4 + textWidth(g.players, `560 ${size}px ${T.small.fontFamily}`, size * 0.58)
+}
+/** The table row's boxes draw their count at the stack's size. */
+const FLAT_PLAYERS = 13
+/** The largest of `sizes` at which the name and the player count share one line in `avail`, if any. */
+function inlineSize(g: SceneGame, text: string, sizes: readonly number[], avail: number, gap: number): number | undefined {
+  return sizes.find(s => nameWidth(text, s) + gap + playersWidth(g, FLAT_PLAYERS) <= avail)
 }
 /** Re-measure once the web fonts have loaded (the first measure may use Georgia). */
 function useFontsReady(): number {
@@ -121,8 +136,17 @@ function useFontsReady(): number {
   }, [])
   return v
 }
-function FlatText({ g, avail }: { g: SceneGame; avail: number }) {
+function FlatText({ g, avail, gap }: { g: SceneGame; avail: number; gap: number }) {
   useFontsReady()
+  const beside = inlineSize(g, g.shortName, FLAT_NAME_STEPS, avail, gap)
+  if (beside !== undefined) {
+    return (
+      <>
+        <span style={{ flexGrow: 1, minWidth: 0 }}><span style={nameStyle(beside, beside + 3)}>{g.shortName}</span></span>
+        <Players g={g} size={FLAT_PLAYERS} />
+      </>
+    )
+  }
   const size = FLAT_NAME_STEPS.find(s => nameWidth(g.shortName, s) <= avail)
   if (size === undefined) {
     return (
@@ -133,8 +157,8 @@ function FlatText({ g, avail }: { g: SceneGame; avail: number }) {
   }
   return (
     <span style={{ flexGrow: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <span style={nameStyle(size, 18)}>{g.shortName}</span>
-      <Players g={g} />
+      <span style={nameStyle(size, size + 3)}>{g.shortName}</span>
+      <Players g={g} size={FLAT_PLAYERS} />
     </span>
   )
 }
@@ -193,7 +217,7 @@ function BoxFace({ d, g, lit, frontBg, seeAll }: {
     body = <span style={{ flexGrow: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Emblem g={g} size={S.emblem} /></span>
   } else if (d.tier === 'flat') {
     const avail = d.w - S.side - S.gap - S.padR - (d.showEmblem ? S.emblem + S.gap : 0)
-    body = <><FlatText g={g} avail={avail} />{d.showEmblem && <Emblem g={g} size={S.emblem} />}</>
+    body = <><FlatText g={g} avail={avail} gap={S.gap} />{d.showEmblem && <Emblem g={g} size={S.emblem} />}</>
   } else {
     const nm = S.name.field === 'shortName' ? g.shortName : g.name
     body = S.players === 'below'
