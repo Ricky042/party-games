@@ -15,10 +15,12 @@ import { TYPE } from './skin'
 const T = (size: number, extra: CSSProperties = {}): CSSProperties => ({ ...LABEL_FONT, fontSize: size, lineHeight: `${Math.round(size * 1.3)}px`, ...extra })
 
 // ── the draft: Wonders rise on the horizon ────────────────────────────────────────────────────────
-export function DraftView({ round, pick, offer, taken = [], picked = [], yours, theirs, theirName, yourPick, picks, code, onPick, onTake, onMenu, children }: {
+export function DraftView({ round, pick, offer, taken = [], picked = [], yours, theirs, theirName, yourPick, picks, code, onPick, onTake, onMenu, theirAway, children }: {
   round: 1 | 2; pick: number; offer: Wonder[]; taken?: string[]; picked?: string[]
   yours: Wonder[]; theirs: Wonder[]; theirName: string; yourPick: boolean; picks: 1 | 2; code: string
   onPick?: (id: string) => void; onTake?: () => void; onMenu?: () => void; children?: ReactNode
+  /** the other player's phone is away: the waiting line says so */
+  theirAway?: boolean
 }) {
   const skin = useSkin()
   const horizon = 132
@@ -44,7 +46,7 @@ export function DraftView({ round, pick, offer, taken = [], picked = [], yours, 
           <div style={{ display: 'flex', gap: 6 }}>{Array.from({ length: 4 }, (_, i) => <Slot key={i} w={yours[i]} side="you" />)}</div>
           {yourPick
             ? <Btn kind="primary" label={picked.length ? `Take ${picked.map(id => offer.find(w => w.id === id)?.name.replace(/^The /, '')).join(' and ')}` : picks === 2 ? 'Choose two' : 'Choose one'} disabled={picked.length !== Math.min(picks, left.length)} onClick={onTake} />
-            : <WaitLine text={`${theirName} is choosing ${picks === 2 ? 'two' : 'one'}…`} />}
+            : <WaitLine away={theirAway} text={theirAway ? `${theirName} is away · waiting for them` : `${theirName} is choosing ${picks === 2 ? 'two' : 'one'}…`} />}
         </div>
         {children}
       </div>

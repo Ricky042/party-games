@@ -51,7 +51,7 @@ export function DuelDraftScreen({ game }: { game: GameHook }) {
         round={d.round} pick={pick} offer={d.offer.map(id => WONDERS[id]).filter(Boolean)} picked={choosing}
         yours={wondersOf(me?.wonders ?? [])} theirs={wondersOf(them?.wonders ?? [])} theirName={them?.name ?? 'They'}
         yourPick={yourPick} picks={d.picksLeft} code={gs.roomCode}
-        onPick={toggle} onTake={take} onMenu={() => setMenu(true)}
+        onPick={toggle} onTake={take} onMenu={() => setMenu(true)} theirAway={them?.connected === false}
       />
       <DuelMenu game={game} open={menu} setOpen={setMenu} />
     </>
