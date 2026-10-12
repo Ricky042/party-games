@@ -6,6 +6,7 @@
 // you always know the way back. Presentational: positions come from `planTable`, so the motion can move a card from
 // exactly where it is to exactly where it goes.
 
+import { useEffect, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import type { Age, Card, Wonder } from '../../types/duel'
 import type { CitySummary, SlotView } from './view'
@@ -88,6 +89,15 @@ export function FrontRowTable(p: TableProps) {
   const cam = p.camera ?? 'table'
   const peek = P.short ? 120 : 132
   const shift = cam === 'you' ? -(H - peek) : cam === 'them' ? H - (P.horizon + 8) : 0
+  // a city is drawn only while the camera is on it or travelling back (it lies beyond the table's edges, and on a
+  // tall phone those edges are on screen, behind the notch and the home indicator)
+  const [leaving, setLeaving] = useState<'you' | 'them' | null>(null)
+  useEffect(() => {
+    if (cam !== 'table') { setLeaving(cam); return }
+    const t = window.setTimeout(() => setLeaving(null), 560)
+    return () => window.clearTimeout(t)
+  }, [cam])
+  const showYou = cam === 'you' || leaving === 'you', showThem = cam === 'them' || leaving === 'them'
   return (
     <SceneRoot>
       <div ref={ref} style={{ position: 'absolute', inset: 0, top: 'env(safe-area-inset-top)', bottom: 'env(safe-area-inset-bottom)' }}>
@@ -106,6 +116,7 @@ export function FrontRowTable(p: TableProps) {
             ? <button type="button" className="pg-focus" onClick={p.onMap} aria-label="The structure: see every card, large"
                 style={at(P.map, { display: 'flex', justifyContent: 'center', alignItems: 'center', background: 'transparent', border: 0, padding: 0, cursor: 'pointer', touchAction: 'manipulation' })}>
                 <StructureMap age={p.age} slots={p.slots} width={P.map.w} height={P.map.h} lifted={p.lifted} reveal={p.reveal} slotClass={p.mapClass} />
+                <span aria-hidden style={{ position: 'absolute', right: 0, bottom: 0, padding: '2px 8px', borderRadius: 999, background: `${skin.plate}D9`, color: skin.plateInk, ...LABEL_FONT, fontSize: TYPE.small, fontWeight: 600 }}>See all</span>
               </button>
             : <div style={at(P.map, { display: 'flex', justifyContent: 'center', alignItems: 'center' })}>
                 <StructureMap age={p.age} slots={p.slots} width={P.map.w} height={P.map.h} lifted={p.lifted} reveal={p.reveal} slotClass={p.mapClass} />
@@ -131,8 +142,8 @@ export function FrontRowTable(p: TableProps) {
           {!P.short && <div style={at(P.yourSkyline)}><Skyline cards={p.yourCards} wonders={p.yourWonders} width={P.yourSkyline.w} height={P.yourSkyline.h} near age={p.age} buildingClass={p.buildingClass} label={`Your city: ${p.yourCards.length} buildings`} /></div>}
           <div style={at(P.yourStatus)}><SideStatus city={p.you} side="you" onOpen={p.onCity ? () => p.onCity!('you') : undefined} turn={p.yourTurn} className={p.youStatusClass} /></div>
           {/* the city views, beyond the table's edges */}
-          {p.yourCity && <div style={{ position: 'absolute', left: 0, right: 0, top: H, height: H - peek }}>{p.yourCity}</div>}
-          {p.theirCity && <div style={{ position: 'absolute', left: 0, right: 0, top: -(H - P.horizon - 8), height: H - P.horizon - 8 }}>{p.theirCity}</div>}
+          {p.yourCity && showYou && <div style={{ position: 'absolute', left: 0, right: 0, top: H, height: H - peek }}>{p.yourCity}</div>}
+          {p.theirCity && showThem && <div style={{ position: 'absolute', left: 0, right: 0, top: -(H - P.horizon - 8), height: H - P.horizon - 8 }}>{p.theirCity}</div>}
           {p.overlay && <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: H, pointerEvents: 'none', zIndex: 30 }}>{p.overlay}</div>}
         </div>
         </div>

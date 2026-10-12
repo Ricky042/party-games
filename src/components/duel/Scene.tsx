@@ -156,7 +156,8 @@ export function Bar({ age, onMenu, code, title, right }: { age: Age; onMenu?: ()
 export function Panel({ title, onClose, children, footer, maxHeight = '86%', className }: { title: string; onClose?: () => void; children: ReactNode; footer?: ReactNode; maxHeight?: string; className?: string }) {
   const skin = useSkin()
   return (
-    <div style={{ position: 'absolute', inset: 0, zIndex: 40 }}>
+    // the scene stops at the safe areas; a panel runs past them to the screen's own edges (it pads itself)
+    <div style={{ position: 'absolute', left: 0, right: 0, top: 'calc(-1 * env(safe-area-inset-top, 0px))', bottom: 'calc(-1 * env(safe-area-inset-bottom, 0px))', zIndex: 40 }}>
       <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(8,5,6,.6)' }} />
       <div role="dialog" aria-modal="true" aria-label={title} className={className ?? 'pg-7w-panel'} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight, display: 'flex', flexDirection: 'column',
         background: skin.plate, borderRadius: '22px 22px 0 0', boxShadow: `0 -1px 0 ${skin.plateEdge}`, padding: '10px 16px calc(16px + env(safe-area-inset-bottom))', boxSizing: 'border-box', color: skin.plateInk }}>

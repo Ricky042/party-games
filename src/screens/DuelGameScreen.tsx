@@ -7,14 +7,13 @@ import { LiftView, WonderPlaque } from '../components/duel/Lift'
 import { CardPickPanel, ProgressPanel, StarterPanel } from '../components/duel/Views'
 import { Btn, Moment, Panel, useBox } from '../components/duel/Scene'
 import { CityView } from '../components/duel/CityView'
-import { FrontCard, LiftedCard } from '../components/duel/Faces'
-import { StructureMap } from '../components/duel/Pieces'
 import { CARDS, PROGRESS, WONDERS } from '../data/duelCards'
 import {
   buildFromDiscard, buildWonder, cardPrice, chooseProgress, chooseStarter, citySummary, constructCard, costViewOf,
   destroyCard, discardCard, discardValue, duelPatch, opponentOf, revealsIfTaken, scoreFor, slotViews, wonderOpen, wonderPrice,
 } from '../utils/duelLogic'
 import { DuelMenu } from './DuelMenu'
+import { DuelBoardPanel } from './DuelBoardPanel'
 import { momentsBetween } from './duelMoments'
 import type { MomentSpec } from './duelMoments'
 import { Ghost, liftFrom, sequenceBetween, SEQUENCE_MS } from './duelSequence'
@@ -64,7 +63,6 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
   const [closing, setClosing] = useState(false)
   // the structure, large: every card left, and a face-up one read in full
   const [peek, setPeek] = useState(false)
-  const [peekCard, setPeekCard] = useState<number | null>(null)
   const prevRef = useRef<DuelState | null>(null)
   const counter = useRef(0)
   useEffect(() => {
@@ -234,39 +232,10 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
         prevAge={ageChange?.from} backdropClass={ageChange ? 'pg-7w-age-in' : undefined} mapClass={ageChange ? () => 'pg-7w-deal' : seq ? (i => (seq.flipped.includes(i) ? 'pg-7w-flip' : undefined)) : undefined}
         yourCity={cityOf(myPlayerId, 'you')} theirCity={cityOf(themId, 'them')}
         onMenu={() => setMenu(true)}
-        onMap={() => { setPeek(true); setPeekCard(null) }}
+        onMap={() => setPeek(true)}
       >
         {overlay}
-        {peek && (
-          <Panel title={`Age ${['', 'I', 'II', 'III'][gs.age]}: the cards`} onClose={() => setPeek(false)} maxHeight="92%">
-            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
-              <StructureMap age={gs.age} slots={slots} width={300} height={gs.age === 3 ? 220 : 170} />
-            </div>
-            {peekCard !== null && gs.structure[peekCard] && CARDS[gs.structure[peekCard].cardId] ? (
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
-                <LiftedCard card={CARDS[gs.structure[peekCard].cardId]} width={196} />
-                <p style={{ margin: 0, fontSize: 16, textAlign: 'center' }}>
-                  {slots[peekCard]?.accessible ? 'You can take this one now.'
-                    : `Under ${gs.structure[peekCard].coveredBy.filter(j => !gs.structure[j].taken).length} card${gs.structure[peekCard].coveredBy.filter(j => !gs.structure[j].taken).length === 1 ? '' : 's'}: not yet.`}
-                </p>
-                <Btn label="Back to all the cards" onClick={() => setPeekCard(null)} />
-              </div>
-            ) : (
-              <>
-                <p style={{ margin: '0 0 10px', fontSize: 16 }}>Face up but still covered: coming up. Tap one to read it.</p>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
-                  {slots.filter(x => x.faceUp && !x.taken && !x.accessible && x.card).map(x => (
-                    <FrontCard key={x.index} card={x.card!} width={92} cost={costViewOf(gs, myPlayerId, cardPrice(gs, myPlayerId, x.card!))} onClick={() => setPeekCard(x.index)} />
-                  ))}
-                  {!slots.some(x => x.faceUp && !x.taken && !x.accessible) && <p style={{ margin: 0, fontSize: 16 }}>None: every face-up card left can be taken now.</p>}
-                </div>
-                <p style={{ margin: '12px 0 0', fontSize: 14, opacity: 0.8 }}>
-                  {slots.filter(x => !x.faceUp && !x.taken).length} more face down{gs.age === 3 && slots.some(x => !x.faceUp && !x.taken && x.guild) ? `, ${slots.filter(x => !x.faceUp && !x.taken && x.guild).length} of them Guilds` : ''}.
-                </p>
-              </>
-            )}
-          </Panel>
-        )}
+        {peek && <DuelBoardPanel gs={gs} me={myPlayerId} slots={slots} onClose={() => setPeek(false)} />}
         {seq && <Ghost key={seq.n} seq={seq} me={myPlayerId} />}
         {seq && seq.actor !== myPlayerId && (
           <div key={'b' + seq.n} className="pg-7w-banner" role="status"
