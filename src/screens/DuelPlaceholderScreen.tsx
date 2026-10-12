@@ -7,8 +7,8 @@ import { C, T, chalkA } from '../design/tokens'
 type GameHook = ReturnType<typeof useGame>
 
 /**
- * 7 Wonders Duel, step 2 (HANDOFF_SEVENWONDERS.md §9): a stand-in so a room can be created and joined before the
- * game's own screens exist. The lobby (step 4) replaces it.
+ * 7 Wonders Duel: a stand-in for the screens not built yet (HANDOFF_SEVENWONDERS.md §9). Now only the end of the
+ * game, until step 9.
  */
 export function DuelPlaceholderScreen({ game }: { game: GameHook }) {
   const { duelGameState: gs, duelAmHost, myPlayerId, leaveGame, closeRoom } = game
@@ -18,7 +18,11 @@ export function DuelPlaceholderScreen({ game }: { game: GameHook }) {
   return (
     <Screen contentStyle={{ padding: 16, gap: 16, justifyContent: 'center' }}>
       <h1 style={{ ...T.title, color: C.chalk, margin: 0 }}>7 Wonders Duel</h1>
-      <p style={{ ...T.body, color: C.smoke, margin: 0 }}>Being built. The table arrives in the next step.</p>
+      <p style={{ ...T.body, color: C.smoke, margin: 0 }}>
+        {gs.winner
+          ? `${gs.winner.id ? `${gs.players[gs.winner.id]?.name} wins` : 'A shared win'} (${gs.winner.by}). The end screen arrives in step 9.`
+          : 'Being built.'}
+      </p>
       <div>
         <div style={{ ...T.label, color: C.smoke }}>Room code</div>
         <div style={{ ...T.tally, fontSize: 32, lineHeight: '40px', letterSpacing: '0.12em', color: C.chalk }}>{gs.roomCode}</div>

@@ -1,0 +1,147 @@
+import { useState } from 'react'
+import type { ReactNode } from 'react'
+import type { useGame } from '../hooks/useGame'
+import type { Card, DuelState, Wonder } from '../types/duel'
+import { FrontRowTable } from '../components/duel/Play'
+import { LiftView, WonderPlaque } from '../components/duel/Lift'
+import { CardPickPanel, ProgressPanel, StarterPanel } from '../components/duel/Views'
+import { Btn, Panel } from '../components/duel/Scene'
+import { CARDS, PROGRESS, WONDERS } from '../data/duelCards'
+import {
+  buildFromDiscard, buildWonder, cardPrice, chooseProgress, chooseStarter, citySummary, constructCard, costViewOf,
+  destroyCard, discardCard, discardValue, duelPatch, opponentOf, revealsIfTaken, slotViews, wonderOpen, wonderPrice,
+} from '../utils/duelLogic'
+import { DuelMenu } from './DuelMenu'
+
+type GameHook = ReturnType<typeof useGame>
+
+/**
+ * 7 Wonders Duel's table (HANDOFF_SEVENWONDERS.md §3, §9 step 6), still: no motion yet (step 10). Top to bottom:
+ * their status and skyline, the front line, the map of the structure, the prompt, the cards you can take (large),
+ * your skyline and status. Tapping a card lifts it with its price and the three choices; "A Wonder…" lists your
+ * Wonders with what each costs you now. The choices a move can call for (a progress token, a card to discard or to
+ * build from the pile, who starts the next Age) open as panels for the player making them; the moments and the
+ * Age change come in step 8.
+ */
+export function DuelGameScreen({ game }: { game: GameHook }) {
+  const { duelGameState: gs, myPlayerId, updateRoomPaths } = game
+  const [lifted, setLifted] = useState<number | null>(null)
+  const [wonderStep, setWonderStep] = useState(false)
+  const [chosenWonder, setChosenWonder] = useState<string | null>(null)
+  const [picked, setPicked] = useState<string | undefined>()
+  const [menu, setMenu] = useState(false)
+  const [busy, setBusy] = useState(false)
+  if (!gs || !gs.players[myPlayerId]) return null
+
+  const themId = opponentOf(gs, myPlayerId)
+  const me = gs.players[myPlayerId], them = gs.players[themId]
+  const yourTurn = gs.turn === myPlayerId && !gs.pending
+  const cards = (ids: string[]) => ids.map(id => CARDS[id]).filter(Boolean) as Card[]
+  const built = (ws: typeof me.wonders) => ws.filter(w => w.builtWith).map(w => WONDERS[w.wonderId]).filter(Boolean) as Wonder[]
+  const slots = slotViews(gs, myPlayerId).map(s => (s.index === lifted ? { ...s, selected: true } : s))
+  // the pawn and the tokens from this player's side: positive is towards their capital
+  const dir = myPlayerId === gs.seatOrder[0] ? 1 : -1
+
+  async function save(next: DuelState | null) {
+    if (!gs || !next || busy) return
+    setBusy(true)
+    try { await updateRoomPaths(duelPatch(gs, next)) } finally { setBusy(false) }
+    setLifted(null); setWonderStep(false); setChosenWonder(null); setPicked(undefined)
+  }
+
+  const liftedSlot = lifted !== null ? gs.structure[lifted] : null
+  const liftedCard = liftedSlot && liftedSlot.faceUp && !liftedSlot.taken ? CARDS[liftedSlot.cardId] : null
+  const openWonders = me.wonders.filter(w => wonderOpen(gs, myPlayerId, w.wonderId))
+  const reveal = lifted !== null ? gs.structure.map((_, i) => i).filter(i => {
+    const t = gs.structure[i]
+    return !t.taken && !t.faceUp && t.coveredBy.includes(lifted) && t.coveredBy.every(j => j === lifted || gs.structure[j].taken)
+  }) : []
+
+  const prompt = yourTurn ? 'Your turn · choose a card'
+    : gs.pending && gs.pending.for === myPlayerId ? 'Your choice'
+    : them.connected === false ? `${them.name} is away · waiting for them`
+    : `${them.name} is choosing…`
+
+  // ── the lifted card ─────────────────────────────────────────────────────────────────────────────
+  let overlay: ReactNode = null
+  if (liftedCard && lifted !== null && yourTurn) {
+    const price = cardPrice(gs, myPlayerId, liftedCard)
+    const chainCard = price.chain ? cards(me.city).find(c => c.chainTo === price.chain)?.name : undefined
+    overlay = wonderStep ? (
+      <Panel title="Build a Wonder" onClose={() => { setWonderStep(false); setChosenWonder(null) }}
+        footer={<Btn kind="primary" disabled={!chosenWonder || busy}
+          label={chosenWonder ? `Build ${WONDERS[chosenWonder].name.replace(/^The /, '')}` : 'Choose a Wonder'}
+          onClick={() => chosenWonder && save(buildWonder(gs, myPlayerId, lifted, chosenWonder, Math.random))} />}>
+        <p style={{ margin: '0 0 10px' }}>{liftedCard.name} goes under it, face down.</p>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {me.wonders.map(w => {
+            const wonder = WONDERS[w.wonderId]
+            if (!wonder) return null
+            const open = wonderOpen(gs, myPlayerId, w.wonderId)
+            const cost = open ? costViewOf(gs, myPlayerId, wonderPrice(gs, myPlayerId, w.wonderId)) : null
+            const can = open && cost?.kind !== 'short'
+            return <WonderPlaque key={w.wonderId} wonder={wonder} width="100%" cost={cost}
+              state={w.builtWith ? 'built' : w.out || !open ? 'out' : 'open'} selected={chosenWonder === w.wonderId}
+              onClick={can ? () => setChosenWonder(w.wonderId) : undefined} />
+          })}
+        </div>
+      </Panel>
+    ) : (
+      <LiftView
+        card={liftedCard} cost={costViewOf(gs, myPlayerId, price)} theirName={them.name} chainCard={chainCard}
+        discardCoins={discardValue(gs, myPlayerId)}
+        anyWonder={openWonders.some(w => costViewOf(gs, myPlayerId, wonderPrice(gs, myPlayerId, w.wonderId)).kind !== 'short')}
+        onBuild={() => save(constructCard(gs, myPlayerId, lifted))}
+        onDiscard={() => save(discardCard(gs, myPlayerId, lifted))}
+        onWonder={() => setWonderStep(true)}
+        onBack={() => setLifted(null)}
+        hint={revealsIfTaken(gs, lifted) ? `Taking it turns over ${revealsIfTaken(gs, lifted)} card${revealsIfTaken(gs, lifted) === 1 ? '' : 's'}.` : undefined}
+      />
+    )
+  }
+
+  // ── a choice a move called for (only the player making it sees the panel) ───────────────────────
+  const pend = gs.pending
+  if (pend && pend.for === myPlayerId) {
+    if (pend.kind === 'progress' || pend.kind === 'progressFromBox') {
+      overlay = <ProgressPanel
+        title={pend.kind === 'progress' ? 'A pair of symbols' : 'The Great Library'}
+        line={pend.kind === 'progress' ? 'Two of the same science symbol: take a progress token.' : 'Take one of these three progress tokens.'}
+        tokens={pend.options.map(id => PROGRESS[id]).filter(Boolean)} picked={picked} onPick={setPicked}
+        onTake={() => picked && save(chooseProgress(gs, myPlayerId, picked))} />
+    } else if (pend.kind === 'destroy') {
+      overlay = <CardPickPanel title="Discard one of theirs" line={`Choose one of ${them.name}’s cards to put on the discard pile.`}
+        cards={cards(pend.options)} picked={picked} onPick={setPicked} action={c => `Discard their ${c.name}`}
+        onAct={() => picked && save(destroyCard(gs, myPlayerId, picked))} />
+    } else if (pend.kind === 'fromDiscard') {
+      overlay = <CardPickPanel title="From the discard pile" line="Build one of these for free."
+        cards={cards(pend.options)} picked={picked} onPick={setPicked} action={c => `Build ${c.name}`}
+        onAct={() => picked && save(buildFromDiscard(gs, myPlayerId, picked))} />
+    } else if (pend.kind === 'chooseStarter') {
+      const behind = gs.pawn !== 0
+      overlay = <StarterPanel age={(gs.age + 1) as 2 | 3} theirName={them.name}
+        reason={behind ? 'You’re behind at the front, so you choose who starts the next Age.' : 'The front is level and you took the last card, so you choose.'}
+        onYou={() => save(chooseStarter(gs, myPlayerId, myPlayerId, Math.random))}
+        onThem={() => save(chooseStarter(gs, myPlayerId, themId, Math.random))} />
+    }
+  }
+
+  return (
+    <>
+      <FrontRowTable
+        age={gs.age} code={gs.roomCode}
+        you={citySummary(gs, myPlayerId, myPlayerId)} them={citySummary(gs, themId, myPlayerId)}
+        yourCards={cards(me.city)} theirCards={cards(them.city)}
+        yourWonders={built(me.wonders)} theirWonders={built(them.wonders)}
+        slots={slots} pawn={dir * gs.pawn} tokens={gs.militaryTokens.map(t => ({ ...t, at: dir * t.at }))}
+        yourTurn={yourTurn} prompt={prompt}
+        lifted={lifted ?? undefined} reveal={reveal}
+        onSlot={i => { setLifted(i); setWonderStep(false); setChosenWonder(null) }}
+        onMenu={() => setMenu(true)}
+      >
+        {overlay}
+      </FrontRowTable>
+      <DuelMenu game={game} open={menu} setOpen={setMenu} />
+    </>
+  )
+}
