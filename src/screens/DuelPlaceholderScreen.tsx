@@ -18,7 +18,7 @@ export function DuelPlaceholderScreen({ game }: { game: GameHook }) {
   return (
     <Screen contentStyle={{ padding: 16, gap: 16, justifyContent: 'center' }}>
       <h1 style={{ ...T.title, color: C.chalk, margin: 0 }}>7 Wonders Duel</h1>
-      <p style={{ ...T.body, color: C.smoke, margin: 0 }}>Being built. The lobby and the game arrive in the next steps.</p>
+      <p style={{ ...T.body, color: C.smoke, margin: 0 }}>Being built. The Wonder draft and the game arrive in the next steps.</p>
       <div>
         <div style={{ ...T.label, color: C.smoke }}>Room code</div>
         <div style={{ ...T.tally, fontSize: 32, lineHeight: '40px', letterSpacing: '0.12em', color: C.chalk }}>{gs.roomCode}</div>

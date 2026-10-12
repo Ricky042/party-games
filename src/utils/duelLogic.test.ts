@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   buildDuelPlayer, buildInitialDuelState, startDuel, pickWonder, constructCard, discardCard, buildWonder,
   chooseProgress, chooseStarter, destroyCard, buildFromDiscard, cardPrice, wonderPrice, costViewOf, isAccessible,
-  scoreFor, slotViews, citySummary, discardValue, wonderOpen, normalizeDuel, CAPITAL,
+  scoreFor, slotViews, citySummary, discardValue, wonderOpen, normalizeDuel, duelPatch, CAPITAL,
 } from './duelLogic'
 import { CARDS, AGE1, AGE2, AGE3, GUILDS, WONDERS, PROGRESS } from '../data/duelCards'
 import type { DuelState } from '../types/duel'
@@ -45,6 +45,19 @@ describe('the data', () => {
       expect(giver, c.id).toBeDefined()
       expect(giver!.age).toBeLessThan(c.age)
     }
+  })
+})
+
+describe('saving', () => {
+  it('writes what changed, never a player’s presence', () => {
+    const before = lobby()
+    before.players.ana.connected = false
+    const after = startDuel(before, rng(2))!
+    const patch = duelPatch(before, after)
+    expect(patch.phase).toBe('draft')
+    expect(patch['players/eric/coins']).toBe(7)
+    expect(Object.keys(patch).some(k => k.endsWith('/connected'))).toBe(false)
+    expect(Object.values(patch)).not.toContain(undefined)
   })
 })
 

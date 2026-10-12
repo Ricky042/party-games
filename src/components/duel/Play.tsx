@@ -1,0 +1,139 @@
+// 7 Wonders Duel, round 2: the game screen, concept "the front row" (recommended; HANDOFF_SEVENWONDERS.md §5).
+//
+// One space, three places, one camera. The table is home: their city on the far horizon at the top, the front line,
+// a small map of the whole structure, the accessible cards large in the front row, your city in the foreground at
+// the bottom. Tap a city's status (or swipe) and the camera glides to that city; the table's edge stays in view so
+// you always know the way back. Presentational: positions come from `planTable`, so the motion can move a card from
+// exactly where it is to exactly where it goes.
+
+import type { CSSProperties, ReactNode } from 'react'
+import type { Age, Card, Wonder } from '../../types/duel'
+import type { CitySummary, SlotView } from './view'
+import type { Rect } from './Pieces'
+import { StructureMap, frontRowRects, Skyline, SideStatus, FrontLine } from './Pieces'
+import { FrontCard } from './Faces'
+import { Backdrop, Bar, useBox, useSkin, SceneRoot } from './Scene'
+import { TYPE } from './skin'
+import { LABEL_FONT } from './glyphs'
+
+export interface TablePlan {
+  W: number; H: number; short: boolean
+  bar: Rect; theirStatus: Rect; theirSkyline: Rect; horizon: number; front: Rect; map: Rect; prompt: Rect; row: Rect; yourSkyline: Rect; yourStatus: Rect
+}
+
+/** The table's regions for a W × H screen (below the safe area). Under 680 tall the skylines go (the status
+ *  plates keep the facts) so the front row keeps cards of 90 px or more. */
+export function planTable(W: number, H: number): TablePlan {
+  const short = H < 680
+  const g = 16, iw = W - 2 * g
+  const bar = { x: 0, y: 0, w: W, h: 48 }
+  const theirStatus = { x: g, y: 54, w: iw, h: 52 }
+  const theirSkyline = { x: g, y: short ? 106 : 110, w: iw, h: short ? 0 : 40 }
+  const horizon = theirSkyline.y + theirSkyline.h + (short ? 6 : 2)
+  const front = { x: g, y: horizon + 6, w: iw, h: 28 }
+  const mapH = short ? 84 : 112
+  const map = { x: g, y: front.y + front.h + 8, w: iw, h: mapH }
+  const prompt = { x: g, y: map.y + mapH + 2, w: iw, h: 26 }
+  const yourStatus = { x: g, y: H - 12 - 52, w: iw, h: 52 }
+  const yourSkyline = { x: g, y: yourStatus.y - (short ? 0 : 50), w: iw, h: short ? 0 : 48 }
+  const row = { x: g, y: prompt.y + prompt.h + 6, w: iw, h: yourSkyline.y - 8 - (prompt.y + prompt.h + 6) }
+  return { W, H, short, bar, theirStatus, theirSkyline, horizon, front, map, prompt, row, yourSkyline, yourStatus }
+}
+
+const at = (r: Rect, extra: CSSProperties = {}): CSSProperties => ({ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h, ...extra })
+
+export interface TableProps {
+  age: Age
+  code: string
+  you: CitySummary; them: CitySummary
+  yourCards: Card[]; theirCards: Card[]
+  yourWonders: Wonder[]; theirWonders: Wonder[]
+  slots: SlotView[]
+  pawn: number; tokens: { at: number; coins: 2 | 5 }[]
+  yourTurn: boolean
+  /** the line above the front row ("Your turn: choose a card", "Ana is choosing") */
+  prompt?: ReactNode
+  /** the slot of the lifted card (its front-row card is hidden; its map slot is marked) and what taking it reveals */
+  lifted?: number; reveal?: number[]
+  camera?: 'table' | 'you' | 'them'
+  /** the city views the camera moves to */
+  yourCity?: ReactNode; theirCity?: ReactNode
+  onSlot?: (i: number) => void; onCity?: (who: 'you' | 'them') => void; onMenu?: () => void
+  /** over the table (moments), and over everything (the lifted card, panels) */
+  overlay?: ReactNode
+  children?: ReactNode
+  /** motion hooks */
+  frontClass?: (slot: number) => string | undefined
+  frontStyle?: (slot: number) => CSSProperties | undefined
+  mapClass?: (slot: number) => string | undefined
+  buildingClass?: (cardId: string) => string | undefined
+  pawnClass?: string; pawnFrom?: number; tokenClass?: { at: number; className: string }
+  youStatusClass?: string; themStatusClass?: string
+  backdropClass?: string; prevAge?: Age
+  worldClass?: string
+  /** draw at a fixed size (the harness); otherwise the screen measures itself */
+  size?: { w: number; h: number }
+}
+
+export function FrontRowTable(p: TableProps) {
+  const skin = useSkin()
+  const [ref, box] = useBox<HTMLDivElement>()
+  const W = p.size?.w ?? (box.w || 375), H = p.size?.h ?? (box.h || 731)
+  const P = planTable(W, H)
+  const open = p.slots.filter(s => s.accessible && !s.taken)
+  const shown = open.filter(s => s.index !== p.lifted)
+  const R = frontRowRects(open.length, P.row.w, P.row.h)
+  const cam = p.camera ?? 'table'
+  const peek = P.short ? 120 : 132
+  const shift = cam === 'you' ? -(H - peek) : cam === 'them' ? H - (P.horizon + 8) : 0
+  return (
+    <SceneRoot>
+      <div ref={ref} style={{ position: 'absolute', inset: 0, top: 'env(safe-area-inset-top)' }}>
+        {/* the world: their city above the table, yours below; the camera moves it (transform only) */}
+        <div className="pg-7w-camera" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: H, transform: shift ? `translateY(${shift}px)` : undefined }}>
+        <div className={p.worldClass} style={{ position: 'absolute', inset: 0 }}>
+          {p.prevAge && p.prevAge !== p.age && <Backdrop age={p.prevAge} horizon={P.horizon} />}
+          <Backdrop age={p.age} horizon={P.horizon} className={p.backdropClass} />
+          {/* their city, far */}
+          <div style={at(P.theirStatus)}><SideStatus city={p.them} side="them" onOpen={p.onCity ? () => p.onCity!('them') : undefined} turn={!p.yourTurn} className={p.themStatusClass} /></div>
+          {!P.short && <div style={at(P.theirSkyline)}><Skyline cards={p.theirCards} wonders={p.theirWonders} width={P.theirSkyline.w} height={P.theirSkyline.h} age={p.age} buildingClass={p.buildingClass} label={`${p.them.name}’s city: ${p.theirCards.length} buildings`} /></div>}
+          {/* the front line */}
+          <div style={at(P.front)}><FrontLine pawn={p.pawn} tokens={p.tokens} width={P.front.w} theirName={p.them.name} pawnClass={p.pawnClass} pawnFrom={p.pawnFrom} tokenClass={p.tokenClass} compact /></div>
+          {/* the map of the structure */}
+          <div style={at(P.map, { display: 'flex', justifyContent: 'center', alignItems: 'center' })}>
+            <StructureMap age={p.age} slots={p.slots} width={P.map.w} height={P.map.h} lifted={p.lifted} reveal={p.reveal} slotClass={p.mapClass} />
+          </div>
+          <div style={at(P.prompt, { display: 'flex', alignItems: 'center', justifyContent: 'center', ...LABEL_FONT, fontSize: TYPE.lead, fontWeight: 650, color: skin.ink, textAlign: 'center' })} role="status">{p.prompt}</div>
+          {/* the front row: the accessible cards, large */}
+          <div style={at(P.row)} role="group" aria-label="The cards you can take">
+            {open.map((s, k) => {
+              const r = R.rects[k]
+              if (!s.card) return null
+              const hidden = s.index === p.lifted
+              // the outer div is placed; the card inside may move (rise in, lift, fly) via frontClass
+              return (
+                <div key={s.index} style={{ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h, visibility: hidden ? 'hidden' : undefined, ...p.frontStyle?.(s.index) }}>
+                  <FrontCard card={s.card} cost={s.cost} width={r.w} onClick={p.onSlot && p.yourTurn ? () => p.onSlot!(s.index) : undefined} dim={!p.yourTurn} className={p.frontClass?.(s.index)}
+                    cover={s.cover} />
+                </div>
+              )
+            })}
+            {!shown.length && !open.length && <div style={{ ...LABEL_FONT, fontSize: TYPE.body, color: skin.inkSoft, textAlign: 'center', paddingTop: 40 }}>The Age is over.</div>}
+          </div>
+          {/* your city, near */}
+          {!P.short && <div style={at(P.yourSkyline)}><Skyline cards={p.yourCards} wonders={p.yourWonders} width={P.yourSkyline.w} height={P.yourSkyline.h} near age={p.age} buildingClass={p.buildingClass} label={`Your city: ${p.yourCards.length} buildings`} /></div>}
+          <div style={at(P.yourStatus)}><SideStatus city={p.you} side="you" onOpen={p.onCity ? () => p.onCity!('you') : undefined} turn={p.yourTurn} className={p.youStatusClass} /></div>
+          {/* the city views, beyond the table's edges */}
+          {p.yourCity && <div style={{ position: 'absolute', left: 0, right: 0, top: H, height: H - peek }}>{p.yourCity}</div>}
+          {p.theirCity && <div style={{ position: 'absolute', left: 0, right: 0, top: -(H - P.horizon - 8), height: H - P.horizon - 8 - 48 }}>{p.theirCity}</div>}
+          {p.overlay && <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: H, pointerEvents: 'none', zIndex: 30 }}>{p.overlay}</div>}
+        </div>
+        </div>
+        <div style={{ position: 'absolute', left: 0, right: 0, top: 0 }}>
+          <Bar age={p.age} code={p.code} onMenu={p.onMenu} title={cam === 'you' ? 'Your city' : cam === 'them' ? `${p.them.name}’s city` : undefined} />
+        </div>
+        {p.children}
+      </div>
+    </SceneRoot>
+  )
+}

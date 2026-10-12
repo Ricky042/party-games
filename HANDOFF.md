@@ -1492,6 +1492,8 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
     - **Card data:** the other costs and effects haven't been checked card by card against the rulebook.
     - **Known limit:** every card's id, face-down ones too, is in the shared room state, so a determined player could read the hidden cards from the database. The same is true of other games' secrets; fine among friends.
 
+109. **7 Wonders Duel step 4: the lobby (2026-10-12).** The design's round 2 components are in (`src/components/duel/`: `Scene`, `Faces`, `Pieces`, `Lift`, `Play`, `CityView`, `Views`, as given). `DuelLobbyScreen` uses `LobbyView`: the room code in the dawn sky, an empty site on the horizon until the other player joins (then their city and name, with Away when their phone drops), How to play (`RulesPanel`) and Leave or Close (the app's `ConfirmRoomExit`). The host's Raise the Wonders runs `startDuel` and saves with `duelPatch` (whole changed keys, and per-field player writes that never touch `connected` or `left`, so a save can't undo presence). The draft and the game still show the placeholder until steps 5 and 6.
+
 ---
 
 ## Next Recommended Tasks

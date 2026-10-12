@@ -586,3 +586,26 @@ export function citySummary(st: DuelState, pid: string, viewer: string): CitySum
     wonders: p.wonders.map(w => ({ id: w.wonderId, built: !!w.builtWith, ...(w.builtWith ? { builtWith: w.builtWith } : {}), ...(w.out ? { out: true } : {}) })),
   }
 }
+
+// ── saving ─────────────────────────────────────────────────────────────────────────────────────────
+
+/** The player fields the game writes; `connected` and `left` belong to presence and are never written here. */
+const PLAYER_FIELDS: (keyof DuelPlayer)[] = ['name', 'isHost', 'coins', 'city', 'wonders', 'progress']
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+
+/** What changed between two states, as Firebase update paths (whole keys; a key that's gone is written as null). */
+export function duelPatch(prev: DuelState, next: DuelState): Record<string, unknown> {
+  const patch: Record<string, unknown> = {}
+  const keys = new Set([...Object.keys(prev), ...Object.keys(next)]) as Set<keyof DuelState>
+  for (const k of keys) {
+    if (k === 'players') continue
+    if (!same(prev[k], next[k])) patch[k] = next[k] === undefined ? null : next[k]
+  }
+  for (const id of new Set([...Object.keys(prev.players), ...Object.keys(next.players)])) {
+    const a = prev.players[id], b = next.players[id]
+    if (!b) { patch[`players/${id}`] = null; continue }
+    if (!a) { patch[`players/${id}`] = b; continue }
+    for (const f of PLAYER_FIELDS) if (!same(a[f], b[f])) patch[`players/${id}/${f}`] = b[f] === undefined ? null : b[f]
+  }
+  return patch
+}

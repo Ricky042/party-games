@@ -15,6 +15,7 @@ import { HarmoniesLobbyScreen }     from './screens/HarmoniesLobbyScreen'
 import { HarmoniesGameScreen }      from './screens/HarmoniesGameScreen'
 import { HarmoniesEndScreen }       from './screens/HarmoniesEndScreen'
 import { DuelPlaceholderScreen }    from './screens/DuelPlaceholderScreen'
+import { DuelLobbyScreen }          from './screens/DuelLobbyScreen'
 import { WhatOnEarthLobbyScreen }   from './screens/WhatOnEarthLobbyScreen'
 import { WhatOnEarthPlayScreen }    from './screens/WhatOnEarthPlayScreen'
 import { SpyfallLobbyScreen }       from './screens/SpyfallLobbyScreen'
@@ -188,8 +189,8 @@ function AppRoutes({ game, executing }: { game: GameHook; executing: string | nu
     )
   }
 
-  // ── 7 Wonders Duel routing (a placeholder until the lobby, step 4) ──────────
-  if (duelGameState) return <DuelPlaceholderScreen game={game} />
+  // ── 7 Wonders Duel routing (the draft and the game are placeholders until steps 5 and 6) ──
+  if (duelGameState) return duelGameState.phase === 'lobby' ? <DuelLobbyScreen game={game} /> : <DuelPlaceholderScreen game={game} />
 
   // ── Harmonies routing ────────────────────────────────────────────────────────
   if (harmoniesGameState) {
