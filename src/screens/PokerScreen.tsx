@@ -29,7 +29,7 @@ function CardPicker({ selected, blocked, maxCards, title, onToggle, onDone }: {
   const sel = new Set(selected), blk = new Set(blocked)
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,.78)', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }} onClick={onDone}>
-      <div style={{ background: '#13101e', borderRadius: '20px 20px 0 0', padding: '18px 14px', paddingBottom: 'max(20px, var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)))' }} onClick={e => e.stopPropagation()}>
+      <div style={{ background: '#13101e', borderRadius: '20px 20px 0 0', padding: '18px 14px', paddingBottom: 'max(20px, env(safe-area-inset-bottom))' }} onClick={e => e.stopPropagation()}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
           <p style={{ fontFamily: '"Cinzel", Georgia, serif', fontSize: 13, color: '#f0dca0', letterSpacing: 1 }}>{title} ({selected.length}/{maxCards})</p>
           <button onClick={onDone} style={{ fontFamily: 'Georgia, serif', fontSize: 13, color: '#c9a84c', padding: '5px 14px', borderRadius: 8, border: '1px solid rgba(201,168,76,.4)', background: 'rgba(201,168,76,.08)' }}>Done</button>
@@ -380,7 +380,7 @@ export function PokerScreen({ onBack }: { onBack: () => void }) {
   const CY = 135, RY = 96
 
   return (
-    <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'var(--pg-safe-top, env(safe-area-inset-top, 0px))', paddingBottom: 'var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px))' }}>
+    <div className="min-h-dvh flex flex-col" style={{ background: '#0c0b10', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
 
       {/* Header */}
       <div style={{ padding: '14px 18px 8px', display: 'flex', alignItems: 'center', gap: 14, flexShrink: 0 }}>
