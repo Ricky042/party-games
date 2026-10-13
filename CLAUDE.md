@@ -36,6 +36,7 @@ state, deployed by Vercel from `main` (`botc-controller.vercel.app`, repo `Ricky
 | Anything visual, Home, lobbies, safe areas, phone sizes | `docs/design-system.md` |
 | Firebase rules, CI, the issue → auto-fix pipeline, stats, dependencies | `docs/infra.md` |
 | A new game | `docs/adding-a-game.md` |
+| Asking Claude Design for something | `docs/design-brief.md` (the stages) and `docs/design-context.md` (the page to paste) |
 | Where things stand and what's next | `HANDOFF.md` |
 | Why something is the way it is | `docs/decisions.md` — **search it by number, never read it whole** |
 

@@ -38,6 +38,8 @@ Home: the stack is Clocktower, Fake Artist, What On Earth, Spyfall, Two Rooms; b
 
 ### To check or confirm
 
+- Design: try `/design-sync` (the user starts it) to push the app's tokens and components into a Claude Design project as its design system; briefs now follow `docs/design-brief.md`.
+- The `useGame` rewrite (#126) on phones: create, join from a second phone, leave and rejoin, one solo test.
 - 7 Wonders Duel: four rules decisions and most card data against the rulebook (`docs/games/duel.md`, "Open"); away and reconnect on two real phones.
 - Harmonies: re-measure the Hard bot since the river rule changed (#99).
 - The app's self-update (#100) can't be tested locally; watch it on the next deploy.
