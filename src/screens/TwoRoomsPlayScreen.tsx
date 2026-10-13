@@ -10,6 +10,7 @@ import {
 } from '../design/components'
 import type { HudItem } from '../design/components'
 import { C, T, chalkA, inkA } from '../design/tokens'
+import { viewH, viewW } from '../design/simulate'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -196,7 +197,7 @@ export function TwoRoomsPlayScreen({ game }: { game: GameHook }) {
 
   // ── Before round 1: your room and role (Secret reveal) ──────────────────────
   if (roundIndex === -1) {
-    const cardWidth = Math.min(240, Math.max(190, Math.round((window.innerHeight - 380) * 5 / 7)))
+    const cardWidth = Math.min(240, Math.max(190, Math.round((viewH() - 380) * 5 / 7)))
     return (
       <>
         <Screen fixedHeight>
@@ -207,7 +208,7 @@ export function TwoRoomsPlayScreen({ game }: { game: GameHook }) {
               <div style={{ ...T.small, color: C.smoke, marginTop: 2 }}>Your room is public. Your team and role stay on the card.</div>
             </div>
             <div style={{ position: 'relative', display: 'flex', justifyContent: 'center' }}>
-              <LampPool width={Math.min(window.innerWidth, 480) - 24} height={Math.round(cardWidth * 1.4 * 1.15)} />
+              <LampPool width={Math.min(viewW(), 480) - 24} height={Math.round(cardWidth * 1.4 * 1.15)} />
               <RoomRoleCard me={trbMyPlayer} width={cardWidth} reveal />
             </div>
           </div>

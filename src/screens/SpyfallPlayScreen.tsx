@@ -17,6 +17,7 @@ import { C, T, chalkA, inkA } from '../design/tokens'
 import { Icon } from '../design/icons'
 import type { IconName } from '../design/icons'
 import { initialsFor, revealFontSize } from '../design/utils'
+import { viewW } from '../design/simulate'
 
 type GameHook = ReturnType<typeof useGame>
 type Round = NonNullable<SpyfallGameState['currentRound']>
@@ -213,7 +214,7 @@ function RoleSetupScreen({ game, gs, round, isSpy }: { game: GameHook; gs: Spyfa
       <TopStrip phase="Your card" right={<IconButton icon="sliders" label="Settings" onClick={() => setShowMenu(true)} />} />
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 20, padding: '16px 16px 20px' }}>
         <div style={{ position: 'relative', display: 'flex', justifyContent: 'center' }}>
-          <LampPool width={Math.min(window.innerWidth, 480) - 24} height={Math.round((needsRole ? 190 : 240) * 1.4 * 1.15)} />
+          <LampPool width={Math.min(viewW(), 480) - 24} height={Math.round((needsRole ? 190 : 240) * 1.4 * 1.15)} />
           <SpyfallCard round={round} myPlayerId={myPlayerId} width={needsRole ? 190 : 240} reveal />
         </div>
         {needsRole && (

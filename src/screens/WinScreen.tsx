@@ -13,6 +13,7 @@ import { Icon } from '../design/icons'
 import { useGameTheme } from '../design/theme'
 import { resetToLobby } from '../utils/gameLogic'
 import { GameState } from '../types/game'
+import { viewW } from '../design/simulate'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -83,7 +84,7 @@ export function WinScreen({ game }: { game: GameHook }) {
         <TopStrip phase="Game over" />
         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: 12 }}>
           <div style={{ position: 'relative', margin: '8px 24px 0', minHeight: 120, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '12px 16px' }}>
-            <LampPool width={Math.min(window.innerWidth, 480) - 48} height={120} />
+            <LampPool width={Math.min(viewW(), 480) - 48} height={120} />
             <div className="pg-result-title" style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 10 }}>
               <Icon name={isGoodWin ? 'good' : 'evil'} size={28} color={isGoodWin ? C.good : C.evil} />
               <h1 style={{ ...type.title, color: ct ? CLOCKTOWER.brass : C.chalk, margin: 0 }}>{isGoodWin ? 'Good wins' : 'Evil wins'}</h1>

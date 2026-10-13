@@ -8,6 +8,7 @@ import {
   Screen, TopStrip, IconButton, ActionTray, PrimaryButton, WaitingTray, SecretCard, Sheet,
 } from '../design/components'
 import { C, T, chalkA, inkA, POOL_RIM } from '../design/tokens'
+import { viewH } from '../design/simulate'
 import { useIsAway, AWAY_OPACITY } from '../design/roomCodeContext'
 import { useGameTheme } from '../design/theme'
 
@@ -56,7 +57,7 @@ function WordRevealScreen({ gs, me, amHost, updateRoom, onSettings }: {
   const [seen, setSeen] = useState(false)
   const isFake = me?.id === gs.fakeArtistId
   const host = gs.players[gs.hostId]
-  const cardWidth = Math.min(240, Math.max(190, Math.round((window.innerHeight - 330) * 5 / 7)))
+  const cardWidth = Math.min(240, Math.max(190, Math.round((viewH() - 330) * 5 / 7)))
   return (
     <Screen fixedHeight>
       <TopStrip phase="Your word" right={<IconButton icon="sliders" label="Settings" onClick={onSettings} />} />

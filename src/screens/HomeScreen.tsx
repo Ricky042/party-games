@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { storeName, sanitizeName, getStoredName } from '../utils/roomCode'
 import { roomExists } from '../utils/roomLookup'
+import { setSimulated, simulated, viewH, viewW, IPHONE_14 } from '../design/simulate'
 import type { SeatChoice } from '../hooks/useGame'
 import { IssuesPanel } from '../components/IssuesPanel'
 import { PokerScreen } from './PokerScreen'
@@ -364,6 +365,15 @@ export function HomeScreen({ game }: { game: GameHook }) {
             <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>The app on several phones side by side, notch and all. Best on a computer.</p>
           </div>
           <SecondaryButton label="Open phone sizes" onClick={() => { window.location.hash = '#/devices' }} />
+          <div>
+            <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Simulate {IPHONE_14.name} size</h2>
+            <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>
+              {simulated()
+                ? `On: the app is running at ${IPHONE_14.w} × ${IPHONE_14.h} with an ${IPHONE_14.name}'s notch and home bar. It stays on until you turn it off.`
+                : `Run this phone at an ${IPHONE_14.name}'s size (${IPHONE_14.w} × ${IPHONE_14.h}), notch and home bar included, then play as normal. Stays on until you turn it off.`}
+            </p>
+          </div>
+          <SecondaryButton label={simulated() ? `Turn off: back to this phone's size` : `Turn on: ${IPHONE_14.name} size`} onClick={() => setSimulated(!simulated())} />
           <div style={{ height: 1, background: chalkA(0.1), flex: 'none' }} />
           <div>
             <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Clocktower stats</h2>
@@ -423,8 +433,8 @@ function useViewport() {
   const probe = useRef<HTMLDivElement | null>(null)
   const read = () => {
     const s = readInsets()
-    const h = getAppHeight() || probe.current?.clientHeight || window.visualViewport?.height || window.innerHeight
-    return { w: Math.min(window.innerWidth, 480), h: Math.round(h), safeTop: s.top, safeBottom: s.bottom }
+    const h = getAppHeight() || probe.current?.clientHeight || (simulated() ? viewH() : window.visualViewport?.height || window.innerHeight)
+    return { w: Math.min(viewW(), 480), h: Math.round(h), safeTop: s.top, safeBottom: s.bottom }
   }
   const [vp, setVp] = useState(read)
   useEffect(() => {

@@ -6,6 +6,8 @@
  * the strip at the bottom until the page is scrolled. The app always fills the whole screen there, so on iOS in
  * home-screen mode we use the screen's own height. Everywhere else we take the tallest of the usual measures.
  */
+import { simulated } from './simulate'
+
 const EVENT = 'pg-app-height'
 let current = 0
 
@@ -33,6 +35,16 @@ export function trackAppHeight() {
   document.body.appendChild(probe)
 
   const update = () => {
+    // simulating a smaller phone: its height, whatever this screen is
+    const sim = simulated()
+    if (sim) {
+      if (current !== sim.h) {
+        current = sim.h
+        document.documentElement.style.setProperty('--pg-app-h', sim.h + 'px')
+        window.dispatchEvent(new Event(EVENT))
+      }
+      return
+    }
     const sizes = [probe.clientHeight, window.innerHeight, window.visualViewport?.height ?? 0]
     if (iosStandalone()) {
       // the whole screen, the right way up

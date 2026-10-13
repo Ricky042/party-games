@@ -11,6 +11,7 @@ import { C, T, CLOCKTOWER, typeFor } from '../design/tokens'
 import { SeanceLobby, SeanceStart } from '../components/botc/Seance'
 import { lobbyTollPending, markLobbyShowing } from '../components/botc/SeatRing'
 import { seanceFor } from './LobbyScreen'
+import { viewH, viewW } from '../design/simulate'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -81,8 +82,8 @@ export function RoleRevealScreen({ game }: { game: GameHook }) {
   const ct = lamp.display === 'cinzel'
   // The card is as big as the space allows less a touch (5:7, 32 px clear above and below, 40 px each side), max 320 wide;
   // the pool fills the space around it.
-  const areaW = area.w || Math.min(window.innerWidth, 480)
-  const areaH = area.h || Math.max(360, window.innerHeight - 330)
+  const areaW = area.w || Math.min(viewW(), 480)
+  const areaH = area.h || Math.max(360, viewH() - 330)
   const cardWidth = Math.max(180, Math.min(320, areaW - 80, Math.floor((areaH - 64) * 5 / 7)))
   const cardHeight = Math.round(cardWidth * 7 / 5)
 

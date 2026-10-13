@@ -4,6 +4,7 @@ import { HashRouter } from 'react-router-dom'
 import './index.css'
 import App from './App'
 import { trackAppHeight } from './design/appHeight'
+import { applySimulation } from './design/simulate'
 
 // ?safe=top,bottom: pretend the phone has a notch and a home indicator this tall, in px. The phone-size preview's
 // frames use it (a browser only reports them on a real iPhone); every safe-area read in the app falls back from
@@ -14,6 +15,9 @@ if (safe) {
   document.documentElement.style.setProperty('--pg-safe-top', `${top}px`)
   document.documentElement.style.setProperty('--pg-safe-bottom', `${bottom ?? 0}px`)
 }
+
+// Development tools › Simulate iPhone 14 size: the app in an iPhone 14-sized area on a bigger phone
+if (!window.location.hash.startsWith('#/devices')) applySimulation()
 
 trackAppHeight()
 

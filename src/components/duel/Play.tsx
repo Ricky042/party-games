@@ -7,6 +7,7 @@
 // exactly where it is to exactly where it goes.
 
 import { createContext, useContext, useEffect, useLayoutEffect, useState } from 'react'
+import { viewH } from '../../design/simulate'
 import type { CSSProperties, ReactNode } from 'react'
 import type { Age, Card, Wonder } from '../../types/duel'
 import type { CitySummary, SlotView } from './view'
@@ -65,7 +66,7 @@ function useInset(el: HTMLElement | null, H: number): Inset {
     const safeTop = parseFloat(cs.paddingTop) || 0, safeBottom = parseFloat(cs.paddingBottom) || 0
     probe.remove()
     const rect = el.getBoundingClientRect()
-    const next = { top: Math.max(0, Math.round(safeTop - rect.top)), bottom: Math.max(0, Math.round(rect.bottom - (window.innerHeight - safeBottom))) }
+    const next = { top: Math.max(0, Math.round(safeTop - rect.top)), bottom: Math.max(0, Math.round(rect.bottom - (viewH() - safeBottom))) }
     setInset(v => (v.top === next.top && v.bottom === next.bottom ? v : next))
   }, [el, H])
   return inset

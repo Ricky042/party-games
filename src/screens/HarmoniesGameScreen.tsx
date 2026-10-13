@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { useGame } from '../hooks/useGame'
 import type { AnimalCard as Card, HarmoniesState } from '../types/harmonies'
+import { viewW } from '../design/simulate'
 import {
   takeDish, placeToken, discardToken, takeCard, placeCube, undo, endTurn, canUndo, canEndTurn, legalSpaces, habitatMatches,
   heldCount, harmoniesPatch, turnsLeft, skipTurn, pickSpirit, MAX_HELD_CARDS,
@@ -32,7 +33,7 @@ type SheetState =
   | { kind: 'finished' }
   | { kind: 'menu' } | { kind: 'scores' } | { kind: 'scoring' } | { kind: 'rules' }
 
-const pageWidth = () => Math.min(480, typeof window !== 'undefined' ? window.innerWidth : 375)
+const pageWidth = () => Math.min(480, typeof window !== 'undefined' ? viewW() : 375)
 
 /**
  * Harmonies, the game screen (HANDOFF_HARMONIES §5, Layout 1): the players, the dishes, the animal cards, your
