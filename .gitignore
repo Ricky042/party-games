@@ -1,6 +1,9 @@
-# Claude Code project files (the shared skills are kept: /ship)
+# Claude Code project files (kept in git: the shared skills, hooks and settings)
 .claude/*
 !.claude/skills/
+!.claude/hooks/
+!.claude/settings.json
+.claude/hooks/.typecheck-stamp
 
 # Dependencies
 node_modules/
