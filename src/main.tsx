@@ -1,24 +1,45 @@
-import { StrictMode, Suspense, lazy } from 'react'
+import { StrictMode, Suspense, lazy, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { HashRouter } from 'react-router-dom'
 import './index.css'
 import App from './App'
 import { trackAppHeight } from './design/appHeight'
 
+// ?safe=top,bottom: pretend the phone has a notch and a home indicator this tall, in px. The phone-size preview's
+// frames use it (a browser only reports them on a real iPhone); every safe-area read in the app falls back from
+// --pg-safe-top / --pg-safe-bottom to env(safe-area-inset-*).
+const safe = new URLSearchParams(window.location.search).get('safe')
+if (safe) {
+  const [top, bottom] = safe.split(',').map(n => Math.max(0, Number(n) || 0))
+  document.documentElement.style.setProperty('--pg-safe-top', `${top}px`)
+  document.documentElement.style.setProperty('--pg-safe-bottom', `${bottom ?? 0}px`)
+}
+
 trackAppHeight()
 
 // Dev-only design-system gallery at /#/design (never in production builds).
 const DesignPreview = import.meta.env.DEV ? lazy(() => import('./design/DesignPreview')) : null
-const showDesignPreview = DesignPreview !== null && window.location.hash.startsWith('#/design')
+// The app at several phone sizes side by side, at /#/devices (Development tools › Phone sizes).
+const DevicePreview = lazy(() => import('./screens/DevicePreview'))
+
+function Root() {
+  const [hash, setHash] = useState(window.location.hash)
+  useEffect(() => {
+    const on = () => setHash(window.location.hash)
+    window.addEventListener('hashchange', on)
+    return () => window.removeEventListener('hashchange', on)
+  }, [])
+  if (hash.startsWith('#/devices')) return <Suspense fallback={null}><DevicePreview /></Suspense>
+  if (DesignPreview && hash.startsWith('#/design')) return <Suspense fallback={null}><DesignPreview /></Suspense>
+  return (
+    <HashRouter>
+      <App />
+    </HashRouter>
+  )
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {showDesignPreview && DesignPreview ? (
-      <Suspense fallback={null}><DesignPreview /></Suspense>
-    ) : (
-      <HashRouter>
-        <App />
-      </HashRouter>
-    )}
+    <Root />
   </StrictMode>,
 )

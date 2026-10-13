@@ -22,7 +22,7 @@ type GameHook = ReturnType<typeof useGame>
 type Round = NonNullable<SpyfallGameState['currentRound']>
 
 const list = (names: string[]) => names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
-const HudSpace = () => <div style={{ height: 'calc(56px + env(safe-area-inset-bottom))', flex: 'none' }} />
+const HudSpace = () => <div style={{ height: 'calc(56px + var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)))', flex: 'none' }} />
 
 // ── The secret card ─────────────────────────────────────────────────────────
 

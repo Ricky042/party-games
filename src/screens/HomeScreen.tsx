@@ -71,7 +71,7 @@ function HubFrame({ header, children, tray, background }: { header: ReactNode; c
       {header}
       <div style={{
         flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column',
-        padding: '0 16px', paddingBottom: tray ? 16 : 'calc(16px + env(safe-area-inset-bottom))',
+        padding: '0 16px', paddingBottom: tray ? 16 : 'calc(16px + var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)))',
       }}>
         {children}
       </div>
@@ -360,6 +360,12 @@ export function HomeScreen({ game }: { game: GameHook }) {
           <SecondaryButton icon="flask" label={busy ? 'Starting…' : 'Start solo test'} onClick={handleSolo} disabled={busy} />
           <div style={{ height: 1, background: chalkA(0.1), flex: 'none' }} />
           <div>
+            <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Phone sizes</h2>
+            <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>The app on several phones side by side, notch and all. Best on a computer.</p>
+          </div>
+          <SecondaryButton label="Open phone sizes" onClick={() => { window.location.hash = '#/devices' }} />
+          <div style={{ height: 1, background: chalkA(0.1), flex: 'none' }} />
+          <div>
             <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Clocktower stats</h2>
             <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>Win rates by team, character and player, from every finished game.</p>
           </div>
@@ -396,7 +402,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
 function readInsets(): { top: number; bottom: number } {
   try {
     const el = document.createElement('div')
-    el.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)'
+    el.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-top:var(--pg-safe-top, env(safe-area-inset-top, 0px));padding-bottom:var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px))'
     document.body.appendChild(el)
     const cs = getComputedStyle(el)
     const r = { top: parseFloat(cs.paddingTop) || 0, bottom: parseFloat(cs.paddingBottom) || 0 }

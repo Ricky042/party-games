@@ -153,7 +153,7 @@ function HostAwayBar({ game }: { game: GameHook }) {
   }, [watching, hostId])
   if (!offer || !watching || !host) return null
   return (
-    <div role="status" style={{ position: 'fixed', top: 'calc(56px + env(safe-area-inset-top))', left: 12, right: 12, zIndex: 40, boxSizing: 'border-box', padding: '8px 8px 8px 12px', borderRadius: 10, background: 'var(--pg-raised)', boxShadow: '0 8px 10px rgba(10,8,6,.55)', display: 'flex', alignItems: 'center', gap: 8 }}>
+    <div role="status" style={{ position: 'fixed', top: 'calc(56px + var(--pg-safe-top, env(safe-area-inset-top, 0px)))', left: 12, right: 12, zIndex: 40, boxSizing: 'border-box', padding: '8px 8px 8px 12px', borderRadius: 10, background: 'var(--pg-raised)', boxShadow: '0 8px 10px rgba(10,8,6,.55)', display: 'flex', alignItems: 'center', gap: 8 }}>
       <div style={{ ...T.small, color: C.chalk, flex: 1, minWidth: 0 }}>{host.name} (the host) is away.</div>
       <PrimaryButton compact label="Take over as host" onClick={takeOverHost} style={{ width: 'auto', minWidth: 0, flex: 'none', padding: '0 14px' }} />
     </div>
@@ -165,7 +165,7 @@ function AppRoutes({ game, executing }: { game: GameHook; executing: string | nu
 
   // The solo test strip sits above the game. Screens that fill the phone are pinned to the top (Screen
   // fixedHeight), so they read --pg-solo-top to start below the strip; the padding does the same for the rest.
-  const soloTop = 'calc(44px + env(safe-area-inset-top))'
+  const soloTop = 'calc(44px + var(--pg-safe-top, env(safe-area-inset-top, 0px)))'
   const soloOffset = (isSoloMode && (gameState || woeGameState || spyfallGameState || trbGameState || harmoniesGameState || duelGameState)
     ? { paddingTop: soloTop, '--pg-solo-top': soloTop } : {}) as React.CSSProperties
 

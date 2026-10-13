@@ -73,7 +73,7 @@ export function UpdateNotice() {
   if (!ready) {
     if (!updated) return null
     return (
-      <div style={{ position: 'fixed', top: 'calc(56px + env(safe-area-inset-top))', left: 0, right: 0, zIndex: 100, display: 'flex', justifyContent: 'center', padding: '0 12px', pointerEvents: 'none' }}>
+      <div style={{ position: 'fixed', top: 'calc(56px + var(--pg-safe-top, env(safe-area-inset-top, 0px)))', left: 0, right: 0, zIndex: 100, display: 'flex', justifyContent: 'center', padding: '0 12px', pointerEvents: 'none' }}>
         <Toast icon="check" message={`Updated to the latest version (build ${__BUILD_HASH__})`} onDone={clearUpdated} duration={UPDATED_MS} />
       </div>
     )

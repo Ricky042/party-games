@@ -398,7 +398,7 @@ export function ConfirmRoomExit({ kind, onCancel, onConfirm }: {
 
 /**
  * In-game bottom bar (My card, All roles, Game log, Settings — Rules lives in Settings), fixed to the bottom of the screen.
- * Screens reserve `calc(56px + env(safe-area-inset-bottom))` above it.
+ * Screens reserve `calc(56px + var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)))` above it.
  */
 export function HudBar({ myPlayer, nightLog, gameState, amHost, onLeave, onCloseRoom }: HudBarProps) {
   const [open, setOpen] = useState<HudItem | null>(null)

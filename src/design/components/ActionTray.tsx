@@ -15,7 +15,7 @@ export function ActionTray({ children, safeBottom, yourTurn = false }: {
   return (
     <div style={{
       flex: 'none', padding: '12px 16px',
-      paddingBottom: safeBottom ? 'calc(12px + env(safe-area-inset-bottom))' : 12,
+      paddingBottom: safeBottom ? 'calc(12px + var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)))' : 12,
       borderTop: trayEdge(lamp, yourTurn, lightsDown),
       background: ct && lightsDown ? CLOCKTOWER.hud : undefined,
       display: 'flex', flexDirection: 'column', gap: 10,

@@ -48,7 +48,7 @@ export function Sheet({
           <h2 id={titleId} style={{ ...typeFor(lamp).heading, color: ct ? CLOCKTOWER.brass : C.chalk, flex: 1, margin: 0 }}>{title}</h2>
           <IconButton icon="close" label="Close" onClick={onClose} />
         </div>
-        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: 'calc(16px + env(safe-area-inset-bottom))' }}>
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: 'calc(16px + var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)))' }}>
           {children}
         </div>
       </div>

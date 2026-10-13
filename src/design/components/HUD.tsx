@@ -33,7 +33,7 @@ export function HUD({
         flex: 'none', display: 'flex',
         background: lamp.display === 'cinzel' ? CLOCKTOWER.hud : lightsDown ? lamp.night : lamp.hud,
         borderTop: `1px solid ${lamp.display === 'cinzel' ? CLOCKTOWER.brassHair : chalkA(0.08)}`,
-        paddingBottom: 'env(safe-area-inset-bottom)',
+        paddingBottom: 'var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px))',
       }}
     >
       {items.filter(id => !hide?.includes(id)).map(id => ({ id, ...ALL_ITEMS[id] })).map(item => {

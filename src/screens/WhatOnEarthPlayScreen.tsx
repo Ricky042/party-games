@@ -23,7 +23,7 @@ type GameHook = ReturnType<typeof useGame>
 
 const TRANSLATOR_LENGTH = 12   // a 4 × 3 grid
 const list = (names: string[]) => names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
-const HudSpace = () => <div style={{ height: 'calc(56px + env(safe-area-inset-bottom))', flex: 'none' }} />
+const HudSpace = () => <div style={{ height: 'calc(56px + var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)))', flex: 'none' }} />
 
 // Weighted by how often each letter actually STARTS an English word (not overall letter
 // frequency within text) — those are quite different tables. E is the single most common letter
@@ -312,7 +312,7 @@ function TurnReveal({ title, body, note, alien, team }: { title: string; body: s
         <p style={{ ...T.body, color: C.chalk, margin: 0, maxWidth: 320 }}>{body}</p>
         <p style={{ ...T.small, color: C.smoke, margin: 0 }}>{note}</p>
       </div>
-      <div style={{ ...T.small, color: C.smoke, textAlign: 'center', padding: '0 16px calc(20px + env(safe-area-inset-bottom))' }}>Your turn starts in a moment.</div>
+      <div style={{ ...T.small, color: C.smoke, textAlign: 'center', padding: '0 16px calc(20px + var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)))' }}>Your turn starts in a moment.</div>
     </Screen>
   )
 }

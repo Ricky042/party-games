@@ -15,7 +15,7 @@ type GameHook = ReturnType<typeof useGame>
 const NIGHT_SECONDS = 30   // startNight: nightTimerEndsAt = now + 30 s
 const DAWN_SECONDS  = 20   // resolveAllNightChoices: dawnTimerEndsAt = now + 20 s
 
-const HudSpace = () => <div style={{ height: 'calc(56px + env(safe-area-inset-bottom))', flex: 'none' }} />
+const HudSpace = () => <div style={{ height: 'calc(56px + var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)))', flex: 'none' }} />
 
 type EvilReveal = Extract<NightInfoPayload, { kind: 'evilReveal' }>
 

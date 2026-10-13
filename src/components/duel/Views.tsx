@@ -27,7 +27,7 @@ export function DraftView({ round, pick, offer, taken = [], picked = [], yours, 
   const left = offer.filter(w => !taken.includes(w.id))
   return (
     <SceneRoot>
-      <div style={{ position: 'absolute', inset: 0, top: 'env(safe-area-inset-top)', bottom: 'env(safe-area-inset-bottom)' }}>
+      <div style={{ position: 'absolute', inset: 0, top: 'var(--pg-safe-top, env(safe-area-inset-top, 0px))', bottom: 'var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px))' }}>
         <Backdrop age={1} horizon={horizon} />
         <Bar age={1} code={code} title="The Wonders" onMenu={onMenu} />
         <div style={{ position: 'absolute', left: 16, right: 16, top: 56, display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -189,7 +189,7 @@ export function EndView({ age, title, line, rows, shown, youName = 'You', themNa
   const tot = (k: 'you' | 'them') => (rows ?? []).slice(0, n).reduce((a, r) => a + r[k], 0)
   return (
     <SceneRoot>
-      <div style={{ position: 'absolute', inset: 0, top: 'env(safe-area-inset-top)', bottom: 'env(safe-area-inset-bottom)' }}>
+      <div style={{ position: 'absolute', inset: 0, top: 'var(--pg-safe-top, env(safe-area-inset-top, 0px))', bottom: 'var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px))' }}>
         <Backdrop age={age} horizon={100} />
         <Bar age={age} code={code} title="The end" onMenu={onMenu} />
         <div style={{ position: 'absolute', left: 16, right: 16, top: 62 }}><Skyline cards={themCards} width={343} height={36} age={age} /></div>
@@ -252,7 +252,7 @@ export function LobbyView({ code, host, guest, isHost, away, error, onStart, onR
   const other = isHost ? guest : host
   return (
     <SceneRoot>
-      <div style={{ position: 'absolute', inset: 0, top: 'env(safe-area-inset-top)', bottom: 'env(safe-area-inset-bottom)' }}>
+      <div style={{ position: 'absolute', inset: 0, top: 'var(--pg-safe-top, env(safe-area-inset-top, 0px))', bottom: 'var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px))' }}>
         <Backdrop age={1} horizon={300} />
         <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 48, display: 'flex', alignItems: 'center', padding: '0 6px 0 16px' }}>
           <span style={{ ...skin.display, fontSize: 24, color: skin.ink, flex: 1 }}>7 Wonders Duel</span>

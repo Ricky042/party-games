@@ -21,7 +21,7 @@ type GameHook = ReturnType<typeof useGame>
 const DAY_SECONDS  = 150  // proceedToNight/endNight: dayTimerEndsAt = now + 150 s
 const VOTE_SECONDS = 20   // addNomination: voteDeadlineAt = now + 20 s
 
-const HudSpace = () => <div style={{ height: 'calc(56px + env(safe-area-inset-bottom))', flex: 'none' }} />
+const HudSpace = () => <div style={{ height: 'calc(56px + var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)))', flex: 'none' }} />
 
 function Notice({ title, detail }: { title: string; detail?: string }) {
   return (

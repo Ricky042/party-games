@@ -15,7 +15,7 @@ type GameHook = ReturnType<typeof useGame>
 
 const TEAM_COLOR: Record<TRBTeam, string> = { red: C.teamRed, blue: C.teamBlue, grey: C.teamGrey }
 const TEAM_NAME: Record<TRBTeam, string> = { red: 'Red team', blue: 'Blue team', grey: 'No team' }
-const HudSpace = () => <div style={{ height: 'calc(56px + env(safe-area-inset-bottom))', flex: 'none' }} />
+const HudSpace = () => <div style={{ height: 'calc(56px + var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)))', flex: 'none' }} />
 
 /** Team flag + name: a circle for red, a square for blue or grey — never colour alone. */
 function TeamChip({ team }: { team: TRBTeam }) {

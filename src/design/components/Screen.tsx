@@ -29,7 +29,7 @@ export function Screen({
           : { position: 'relative', minHeight: 'var(--pg-app-h, 100dvh)' }),
         background: sky ? 'transparent' : lightsDown ? lamp.night : lamp.table,
         zIndex: sky ? 1 : undefined,
-        paddingTop: 'env(safe-area-inset-top)',
+        paddingTop: 'var(--pg-safe-top, env(safe-area-inset-top, 0px))',
         display: 'flex', flexDirection: 'column',
         ...style,
       }}

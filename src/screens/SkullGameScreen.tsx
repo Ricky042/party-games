@@ -19,7 +19,7 @@ import { SkullRulesSheet } from './SkullLobbyScreen'
 
 type GameHook = ReturnType<typeof useGame>
 
-const HudSpace = () => <div style={{ height: 'calc(56px + env(safe-area-inset-bottom))', flex: 'none' }} />
+const HudSpace = () => <div style={{ height: 'calc(56px + var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)))', flex: 'none' }} />
 const COASTER_NAME: Record<CoasterType, string> = { flower: 'rose', skull: 'skull' }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`

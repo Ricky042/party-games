@@ -116,7 +116,7 @@ export function DuelEndScreen({ game }: { game: GameHook }) {
 /** Both final cities, over the end screen: one at a time, with a switch between them. */
 function CitiesOverlay({ children }: { children: ReactNode }) {
   const skin = useSkin()
-  const box: CSSProperties = { position: 'fixed', left: 0, right: 0, top: 'var(--pg-solo-top, 0px)', height: 'calc(var(--pg-app-h, 100dvh) - var(--pg-solo-top, 0px))', zIndex: 45, background: skin.plate, display: 'flex', flexDirection: 'column', paddingTop: 'env(safe-area-inset-top)' }
+  const box: CSSProperties = { position: 'fixed', left: 0, right: 0, top: 'var(--pg-solo-top, 0px)', height: 'calc(var(--pg-app-h, 100dvh) - var(--pg-solo-top, 0px))', zIndex: 45, background: skin.plate, display: 'flex', flexDirection: 'column', paddingTop: 'var(--pg-safe-top, env(safe-area-inset-top, 0px))' }
   return <div role="dialog" aria-modal="true" aria-label="The final cities" style={box}>{children}</div>
 }
 function Switch({ city, theirName, onSwitch }: { city: 'you' | 'them'; theirName: string; onSwitch: (c: 'you' | 'them') => void }) {
@@ -124,7 +124,7 @@ function Switch({ city, theirName, onSwitch }: { city: 'you' | 'them'; theirName
   const tab = (c: 'you' | 'them'): CSSProperties => ({ flex: 1, height: 44, borderRadius: 12, border: 'none', fontWeight: 700, fontSize: 16,
     background: city === c ? skin.plateInk : 'transparent', color: city === c ? skin.plate : skin.plateInk, boxShadow: `inset 0 0 0 1px ${skin.plateEdge}`, cursor: 'pointer' })
   return (
-    <div style={{ display: 'flex', gap: 8, padding: '8px 16px calc(8px + env(safe-area-inset-bottom))', flex: 'none' }}>
+    <div style={{ display: 'flex', gap: 8, padding: '8px 16px calc(8px + var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)))', flex: 'none' }}>
       <button type="button" style={tab('you')} aria-pressed={city === 'you'} onClick={() => onSwitch('you')}>Your city</button>
       <button type="button" style={tab('them')} aria-pressed={city === 'them'} onClick={() => onSwitch('them')}>{theirName}’s city</button>
     </div>

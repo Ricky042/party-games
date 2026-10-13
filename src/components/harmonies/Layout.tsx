@@ -144,7 +144,7 @@ export function GameFrame({ side, top, players, notice, supply, row, board, held
   useFlip(isFolded, [rowRef, boardRef])
   return (
     <Screen fixedHeight>
-      <div ref={ref} style={{ position: 'absolute', left: 0, right: 0, top: 'env(safe-area-inset-top)', bottom: 'env(safe-area-inset-bottom)', maxWidth: 480, visibility: 'hidden', pointerEvents: 'none' }} aria-hidden />
+      <div ref={ref} style={{ position: 'absolute', left: 0, right: 0, top: 'var(--pg-safe-top, env(safe-area-inset-top, 0px))', bottom: 'var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px))', maxWidth: 480, visibility: 'hidden', pointerEvents: 'none' }} aria-hidden />
       {top}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 'none', paddingBottom: PART_H.gapAfterPlayers }}>
         {players}

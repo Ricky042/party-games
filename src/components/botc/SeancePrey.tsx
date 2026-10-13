@@ -341,7 +341,7 @@ export function PreySeanceLobby(p: SeanceLobbyProps) {
             : <WaitingTray names={p.hostName ? [p.hostName] : []} label={p.hostName ? `Waiting for ${p.hostName} to start` : 'Waiting for the host to start'} />}
         </ActionTray>
       )}
-      {p.still && <div style={{ height: 'calc(80px + env(safe-area-inset-bottom))', flex: 'none' }} />}
+      {p.still && <div style={{ height: 'calc(80px + var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)))', flex: 'none' }} />}
     </Screen>
   )
 }

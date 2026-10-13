@@ -35,7 +35,7 @@ export function SceneRoot({ children, style, className }: { children: ReactNode;
   const skin = useSkin()
   return (
     <div className={className} style={{ position: 'fixed', top: 'var(--pg-solo-top, 0px)', left: 0, right: 0, height: 'calc(var(--pg-app-h, 100dvh) - var(--pg-solo-top, 0px))',
-      overflow: 'hidden', background: skin.ages[1].ground[1], paddingTop: 'env(safe-area-inset-top)', boxSizing: 'border-box', ...skinVars(skin), ...style }}>
+      overflow: 'hidden', background: skin.ages[1].ground[1], paddingTop: 'var(--pg-safe-top, env(safe-area-inset-top, 0px))', boxSizing: 'border-box', ...skinVars(skin), ...style }}>
       {children}
     </div>
   )
@@ -71,8 +71,8 @@ export function Backdrop({ age, horizon, className, style }: { age: Age; horizon
   return (
     <div aria-hidden className={className} style={base}>
       {/* the scene starts below the safe areas; the sky's top colour and the ground's bottom colour run on behind them */}
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 'calc(-1 * env(safe-area-inset-top, 0px))', height: 'env(safe-area-inset-top, 0px)', background: m.sky[0] }} />
-      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 'calc(-1 * env(safe-area-inset-bottom, 0px))', height: 'env(safe-area-inset-bottom, 0px)', background: m.ground[1] }} />
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 'calc(-1 * var(--pg-safe-top, env(safe-area-inset-top, 0px)))', height: 'var(--pg-safe-top, env(safe-area-inset-top, 0px))', background: m.sky[0] }} />
+      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 'calc(-1 * var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)))', height: 'var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px))', background: m.ground[1] }} />
       <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: horizon, background: sky }} />
       <div style={{ position: 'absolute', left: 0, right: 0, top: horizon, bottom: 0, background: ground }} />
       {/* the sun: a disc and a soft halo (static gradients; the Age change fades whole layers) */}
@@ -157,10 +157,10 @@ export function Panel({ title, onClose, children, footer, maxHeight = '86%', cla
   const skin = useSkin()
   return (
     // the scene stops at the safe areas; a panel runs past them to the screen's own edges (it pads itself)
-    <div style={{ position: 'absolute', left: 0, right: 0, top: 'calc(-1 * env(safe-area-inset-top, 0px))', bottom: 'calc(-1 * env(safe-area-inset-bottom, 0px))', zIndex: 40 }}>
+    <div style={{ position: 'absolute', left: 0, right: 0, top: 'calc(-1 * var(--pg-safe-top, env(safe-area-inset-top, 0px)))', bottom: 'calc(-1 * var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)))', zIndex: 40 }}>
       <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(8,5,6,.6)' }} />
       <div role="dialog" aria-modal="true" aria-label={title} className={className ?? 'pg-7w-panel'} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight, display: 'flex', flexDirection: 'column',
-        background: skin.plate, borderRadius: '22px 22px 0 0', boxShadow: `0 -1px 0 ${skin.plateEdge}`, padding: '10px 16px calc(16px + env(safe-area-inset-bottom))', boxSizing: 'border-box', color: skin.plateInk }}>
+        background: skin.plate, borderRadius: '22px 22px 0 0', boxShadow: `0 -1px 0 ${skin.plateEdge}`, padding: '10px 16px calc(16px + var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)))', boxSizing: 'border-box', color: skin.plateInk }}>
         <div style={{ width: 40, height: 4, borderRadius: 2, background: skin.plateEdge, margin: '0 auto 8px' }} />
         <div style={{ display: 'flex', alignItems: 'center' }}>
           <h2 style={{ ...skin.display, fontSize: 28, lineHeight: '32px', margin: 0, flex: 1, color: skin.plateInk }}>{title}</h2>
