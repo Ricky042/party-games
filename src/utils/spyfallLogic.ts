@@ -13,7 +13,7 @@ export const DEFAULT_DISCUSSION_SECONDS = 480  // 8 minutes
 export const VOTE_WINDOW_MS = 30_000
 
 // Scoring, loosely modeled on Spyfall's official rules (adapted to this app's simplified,
-// no-penalty-for-a-failed-vote round structure — see design decision in HANDOFF.md):
+// no-penalty-for-a-failed-vote round structure — see docs/games/spyfall.md):
 export const SCORE_NON_SPY_WIN = 1          // every non-Spy when they win (spyCaught / spyGuessedWrong)
 export const SCORE_CORRECT_VOTER_BONUS = 1  // extra point for anyone who personally voted for the real Spy
 export const SCORE_SPY_GUESS_RIGHT = 4      // Spy actively deduces the location and wins

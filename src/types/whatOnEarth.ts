@@ -36,8 +36,6 @@ export interface WOETeam {
 export const WOE_TRACK_LENGTH = 16       // 4 quadrants x 4 spaces, per the physical Orbit Tracker
 export const WOE_SKIPS_BY_QUADRANT: Record<number, number> = { 1: 4, 2: 3, 3: 2, 4: 1 }
 export const WOE_TEAM_LABELS: Record<WOETeamId, string> = { A: 'Green', B: 'Blue' }
-export const WOE_TEAM_COLORS: Record<WOETeamId, string> = { A: '#7ee0a8', B: '#4a90d9' }
-
 // A same-space landing (Quadrant 2+) triggers an Abduction: both teams' current Aliens race the
 // same concept, untimed, until one side reaches requiredGuesses. Winner moves +1; the ABDUCTED
 // team (not necessarily the winner) always takes the next ordinary turn once it resolves.

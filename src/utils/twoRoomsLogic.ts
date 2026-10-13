@@ -38,14 +38,6 @@ export const TRB_ROLE_INFO: Record<TRBRoleId, { label: string; team: TRBTeam; su
   },
 }
 
-export const TRB_TEAM_COLORS: Record<TRBTeam, string> = {
-  blue: '#4a90d9', red: '#ef4444', grey: '#a08cc0',
-}
-
-export const TRB_ROOM_COLORS: Record<TRBRoom, string> = {
-  A: '#e2a83f', B: '#4aa3d9',
-}
-
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr]
   for (let i = a.length - 1; i > 0; i--) {

@@ -119,7 +119,7 @@ function RoleChip({ name, who, type }: { name: string; who?: string; type?: 'min
 
 /**
  * Every passive NightInfoPayload as a face-up Bone card: medallion on the left (the role the fact is about,
- * or your own role), a small label, then the headline fact in Cinzel. Replaces NightInfoContent in HoldToReveal.
+ * or your own role), a small label, then the headline fact in Cinzel.
  * `roleId` = your role (displayRole), for cards whose fact isn't about a role (count, yes/no, results).
  */
 export function InfoCard({ info, roleId, className, style }: { info: NightInfoPayload; roleId?: RoleId; className?: string; style?: CSSProperties }) {
@@ -193,9 +193,6 @@ export function InfoCard({ info, roleId, className, style }: { info: NightInfoPa
       return null
   }
 }
-
-/** Kept for any caller still importing the old name. */
-export const NightInfoContent = InfoCard
 
 // ── Your team (evilReveal) ───────────────────────────────────────────────────
 

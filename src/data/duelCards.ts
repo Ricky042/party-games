@@ -1,6 +1,6 @@
 // 7 Wonders Duel: the base game's cards, Wonders and progress tokens, as data (HANDOFF_SEVENWONDERS.md §9 step 3).
 // Ids match the design's components and harness. Written from the rulebook as remembered by the design and checked
-// again here, then corrected by the owner of the game (HANDOFF.md decision #108).
+// again here, then corrected by the owner of the game (docs/decisions.md #108).
 
 import type { Age, Card, CardColour, Cost, Effect, Resource, Science, Wonder, ProgressToken } from '../types/duel'
 import { EXAMPLE_WONDERS, EXAMPLE_PROGRESS } from './duelExamples'

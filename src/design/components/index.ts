@@ -39,4 +39,3 @@ export {
 } from './LobbyObjects'
 export type { SceneProps } from './LobbyObjects'
 export type { SeatInfo, LobbyStart } from './Lobby'
-export { HoldToReveal } from './HoldToReveal'

@@ -43,11 +43,6 @@ export function activePlayers(seatOrder: string[], players: Record<string, Skull
   return seatOrder.filter(id => players[id] && !players[id].eliminated)
 }
 
-// Total coasters placed across all stacks
-export function totalPlaced(players: Record<string, SkullPlayer>): number {
-  return Object.values(players).reduce((sum, p) => sum + p.stack.length, 0)
-}
-
 // Total coasters flipped so far in the flipping phase
 export function totalFlipped(flippedCounts: Record<string, number>): number {
   return Object.values(flippedCounts).reduce((sum, n) => sum + n, 0)

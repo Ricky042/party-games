@@ -180,7 +180,7 @@ after this round's swaps; flag if that should be tightened back down.
 **Implemented.** `data/roles.ts` now has this exact 13, and the full neuromod economy (currency,
 tiers, tally, install UI, death-transfer, minting) plus all 21 non-demon roles' real mechanics and
 the Nightmare's real auto-targeting rule are wired into `gameLogic.ts`/`nightInfo.ts`/the Night/Day
-screens — see `HANDOFF.md`'s Prey section for the implementation summary and the handful of
+screens — see `docs/games/prey.md` for the implementation summary and the handful of
 scoping simplifications (Telepath, Transfusion, Recoded) flagged there. Tier 1/2/3 upgrades below
 remain design-only, not yet implemented.
 

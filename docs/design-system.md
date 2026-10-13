@@ -1,0 +1,50 @@
+# Design system: Direction A (`src/design/`)
+
+Decisions: #73, #75–77, #87, #107, #120–122.
+
+The app's design is **Direction A, "the lamplit table"**, built from these handoffs (all in `design_handoff_party_games/final_A/`):
+- `HANDOFF_A.md`: everything (tokens, components, printed card backs, icons, role medallions, CV3 Clocktower, the other games, motion).
+- `hv4/HANDOFF_HV4.md`: Home, "the tabletop scene" (replaces A's HV3 fan).
+- `night/HANDOFF_NIGHT.md`: Clocktower's night and dawn screens.
+- The earlier unified system it builds on: `HANDOFF_unified.md`.
+
+**Principles:**
+- **One table, different lamps.** Each game's lamp (`games.ts`) sets its table, raised, deep, accent, pool, foil and wood colours. Screens read them through `useGameTheme()`; never hard-code a game colour.
+- **Yellow (Highlighter) is you**, read through `lamp.you` in exactly four places: your token's ring, the "You" label/plate, the one primary button, and the tray edge while it's your turn. **Clocktower's lamp makes it gold.**
+- **Fonts:** Bodoni Moda (display) + Recursive (everything else, mono for codes and clocks). **Cinzel** replaces Bodoni in Clocktower only, never under 16 px (`typeFor(lamp)`).
+- **The lamp pool** (`LampPool`): one flat ellipse of lit table under the thing that needs attention.
+- **Printed card backs** (`PrintedCardBack`, `cardBacks.ts`) on every face-down card; `cardBackBackground()` gives the plain tiled pattern (used on Home's box lids and What On Earth's used letters).
+- **Material:** wooden tokens (a 2 px lower edge), cards with a Bone edge.
+- **Motion:** every animation plays once on an event and has a reduced-motion fallback (the big `@media` block at the end of each motion file).
+- **No page scrolling** on play screens at 375 × 812, 360 × 780 and 375 × 667; long lists scroll inside their own frame.
+
+**Clocktower (CV3):** a violet sky that changes with the phase (`CLOCKTOWER.SKY`, painted behind every screen by `ClocktowerSky` in `theme.tsx`; `App.tsx` computes `skyPhase`), stars at night only, gold "you", Cinzel titles, engraved role medallions (`Medallion`, `src/data/medallions.ts`; characters without a drawn glyph show their frame + initial). **Prey stays on A's plain teal lamp** (yellow you, Bodoni, plain role icons).
+
+**Home (HV4):** the tabletop scene (`TabletopScene`, `tabletop.ts`): the place card with the room code, a hanging lamp over the stack of five main games, two more lying on the table beside it (today Harmonies and 7 Wonders Duel), More games / Development tools at the foot. **Never more than five on the stack and two beside** (the user's rule): a new front-page game sends another to More games only (`moreOnly` in `games.ts`). The table boxes put the player count beside the name (#107). Pinned to the full screen (`position: fixed; inset: 0`) because viewport units come up short on iPhone.
+
+
+## Sizing and safe areas (these have each caused repeated layout bugs)
+
+- **Screen height:** `--pg-app-h`, kept by `design/appHeight.ts` (#77). `Screen fixedHeight` is `position: fixed` at that height. Don't use `100vh`/`100dvh`: an iPhone home-screen app reports them short at launch.
+- **Notch and home indicator:** always `var(--pg-safe-top, env(safe-area-inset-top, 0px))` and the same for bottom (#120), never bare `env(...)`, so the phone-size preview and the iPhone 14 simulation can set them.
+- **Sizing from the window in code:** `viewW()` / `viewH()` from `design/simulate.ts`, never `window.innerWidth` / `innerHeight` (#121). CSS media queries still see the real screen.
+- **No page scrolling** on play screens at 375 × 812, 360 × 780 and 375 × 667.
+- **Checking sizes:** Development tools → Phone sizes (`/#/devices`, `screens/DevicePreview.tsx`) shows the app in several phone frames with each one's notch drawn; Development tools → Simulate iPhone 14 size pins the app to 390 × 844 on a bigger phone.
+
+## Lobbies (#75, #76)
+
+Clocktower's is the séance (`components/botc/Seance.tsx`; Prey keeps the older one in `SeancePrey.tsx`). The others each
+have their own object in `design/components/LobbyObjects.tsx` (sketch pad, dossier, pub table, doors, board), with
+settings in a `SettingsStrip` that opens a sheet. No lobby has a Share button: the code is read aloud. Motion:
+`design/motion-lobby.css`.
+
+## Games with their own look
+
+- **7 Wonders Duel** is not Direction A: its own type (Forum, Figtree), colours, components and motion (`components/duel/skin.ts`, `motion-sevenwonders.css`). Only its Home box and Create room use the app's lamp. See `docs/games/duel.md`.
+- **Harmonies** uses Direction A's lamp with its own art (`components/harmonies/art.ts`).
+
+## Design handoffs
+
+Design arrives as a handoff folder under `design_handoff_party_games/final_A/` (not in git), usually with component
+code to use as given. Rejected and not to be built unless asked: the day screens of round 10 (`final_A/day/`) and the
+arcade redesign.

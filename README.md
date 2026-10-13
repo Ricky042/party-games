@@ -57,6 +57,7 @@ npm run dev
 
 ## Documentation
 
-[`HANDOFF.md`](./HANDOFF.md) is the project's living technical log — architecture, every
-significant design decision and why it was made, and known issues. Start there for anything
-deeper than this file covers.
+- [`CLAUDE.md`](./CLAUDE.md): the architecture, the working rules, and which doc covers what.
+- [`HANDOFF.md`](./HANDOFF.md): where things stand and what's next.
+- [`docs/games/`](./docs/games/): how each game works.
+- [`docs/decisions.md`](./docs/decisions.md): every significant decision and why it was made.

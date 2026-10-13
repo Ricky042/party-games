@@ -66,16 +66,13 @@ export const YOU_GOLD        = { you: '#EACC7A', youEdge: '#A8893A', onYou: C.in
 
 export const HOUSE_LAMP: Lamp = {
   accent: C.chalk, table: C.house, raised: C.houseRaised, deep: '#534537', night: '#191511', hud: C.houseHud, nightRaised: C.houseRaised,
-  pool: '#3D3833',      // NEW. Home paints HOME_POOL (below) instead; this flat value is for hub screens. Chalk 10.17 · Chalk .75 6.53
+  pool: '#3D3833',      // NEW. Home paints its own light (TABLETOP); this flat value is for hub screens. Chalk 10.17 · Chalk .75 6.53
   nightPool: '#261F18', // NEW (the hub has no night; kept for type completeness). Chalk 14.27
   foil: '#E7DCD0',      // NEW. oklch(.90 .02 h), the hub's neutral second ink
   wood: '#534537',      // NEW. = deep
   ...YOU_HIGHLIGHTER,
   display: 'bodoni',
 }
-/** REPLACED by HV4 (TABLETOP / HOME_LIGHT below). Was the HV3 fan's pool; nothing imports it once DeckFan.tsx
- *  is deleted. Kept one release for safety; delete with the next tokens clean-up. @deprecated */
-export const HOME_POOL = 'radial-gradient(closest-side, #4A433B, #3D3833 70%, rgba(61,56,51,0))'
 export const POOL_RIM       = `0 0 0 1px ${chalkA(0.09)}` // NEW
 export const NIGHT_POOL_RIM = `0 0 0 1px ${chalkA(0.07)}` // NEW
 

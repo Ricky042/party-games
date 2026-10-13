@@ -1,5 +1,6 @@
-# Claude Code project files
-.claude/
+# Claude Code project files (the shared skills are kept: /ship)
+.claude/*
+!.claude/skills/
 
 # Dependencies
 node_modules/

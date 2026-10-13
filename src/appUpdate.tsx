@@ -7,7 +7,7 @@ import { Toast } from './design/components'
 // version when the page loads. So an open app kept playing an old build until it had been closed and
 // opened a couple of times. Here the app asks for the new version itself: when it comes to the front,
 // and every few minutes while open. When one has downloaded, UpdateNotice says so and reloads into it.
-// A reload mid-game is safe: the room and seat are remembered (see "Rooms" in HANDOFF.md).
+// A reload mid-game is safe: the room and seat are remembered (see docs/rooms.md).
 // After the reload a toast confirms it with the new build number, so an update can be seen to have worked.
 
 const CHECK_EVERY_MS = 5 * 60 * 1000

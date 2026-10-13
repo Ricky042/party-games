@@ -1,0 +1,47 @@
+# 7 Wonders Duel
+
+A two-player game, base game only (no expansions). Built from `design_handoff_party_games/final_A/sevenwonders/HANDOFF_SEVENWONDERS.md`
+(round 2, the "Horizon" design), one step of its §9 at a time. Decisions: #106, #108–119.
+
+**It has its own look, not Direction A:** its own type (Forum, Figtree), colours, components and motion
+(`src/components/duel/skin.ts`, `src/design/motion-sevenwonders.css`). Only its Home box and Create room use the
+app's lamp (`games.ts`, hue 222).
+
+## Where things are
+
+- **State:** `DuelState` in `src/types/duel.ts`, `gameType: 'duel'`; in `useGame` as `duelGameState`. Two seats at most.
+- **Data:** `src/data/duelCards.ts`: Ages I to III (23, 23, 20 cards), 7 Guilds, 12 Wonders, 10 progress tokens. Ids match the design's components.
+- **Engine:** `src/utils/duelLogic.ts`, pure; each move returns the next state or null. Tests: `duelLogic.test.ts` (including 60 random games played to the end).
+  - Setup and draft: `startDuel`, `pickWonder` (picks go A, B, B, A, then B, A, A, B; the fourth of each round is taken without choosing).
+  - Moves: `constructCard`, `discardCard`, `buildWonder`.
+  - Choices a move can call for, held in `pending`: `chooseProgress`, `destroyCard`, `buildFromDiscard`, `chooseStarter`.
+  - Prices: `priceOf`, `cardPrice`, `wonderPrice`. Scoring: `scoreFor`. For the screens: `slotViews`, `citySummary`. `playAgain` starts a new draft with the same seats.
+- **Saving:** screens save with `duelPatch(prev, next)`: whole changed keys, and per-field player writes that never touch `connected` or `left`. `normalizeDuel` rebuilds what Firebase drops.
+- **Components** (`src/components/duel/`, the design's, used as given): `Scene`, `Faces`, `Pieces`, `Lift`, `Play` (`FrontRowTable`), `CityView`, `Views`.
+- **Screens:** `DuelLobbyScreen`, `DuelDraftScreen`, `DuelGameScreen`, `DuelBoardPanel` (the whole structure, large), `DuelEndScreen`, `DuelMenu`.
+- **Moments and motion:** `src/screens/duelMoments.ts` (`momentsBetween`) and `duelSequence.tsx` (`sequenceBetween`) compare each state with the one before on each phone, so both players see the same thing whoever moved, and a reload replays nothing.
+- **Solo test mode:** two seats, Alice and Bob (`createDuelSoloGame`).
+
+## Rules as built
+
+- **Price:** your fixed production first, then each one-of choice where it saves most, then Masonry or Architecture take two units off the dearest purchases, then the rest is bought at 2 plus what the opponent's brown and grey cards make (1 with a fixed-price yellow card). A chain makes a card free (Urbanism pays 4). Economy gives the opponent's trading coins to you.
+- **Military:** shields push the pawn; the 2- and 5-coin tokens are taken at 3 and 6; 9 is the capital. The engine's pawn is flipped for the second player on screen so "positive" is always towards the opponent.
+- **Science:** a pair of one symbol offers the board's progress tokens; six different symbols win.
+- **End:** blue, green, yellow, guilds, Wonders, tokens, military, and a point per 3 coins. A tie goes to the most blue points, else it's shared.
+- **Corrections confirmed from the user's copy:** the Shipowners Guild counts brown and grey together; the Sphinx costs two glass, a clay and a stone; the Rostrum chains to the Senate; the Appian Way costs a papyrus, two clay and two stone; Age II's 5-point blue card is the Courthouse.
+
+## Layout rules learned the hard way (#117–119)
+
+- `FrontRowTable` fills the whole screen and measures the notch and home indicator itself (`useInset`); `planTable(W, H, inset)` keeps content clear of them. Don't inset the scene instead: dimming, cities and panels must reach the screen's edges.
+- A city is drawn only while the camera is on it or travelling back, or it shows in the gaps.
+- A `Panel` runs to the screen's own edges and pads for the home indicator itself.
+- "Put it back" needs its own keyframes: switching an animation to `reverse` under the same name doesn't restart it.
+
+## Open
+
+- **To confirm against the rulebook:** a Play again on an Age's last card is lost; a pair with no progress token left gives nothing; coins-per cards count themselves and Wonders at the moment they're built; a guild's coins are paid when built, counted in the city with the most at that moment.
+- **Card data** other than the corrections above hasn't been checked card by card.
+- **Simplified from the design's motion:** a fixed timeline, coins bump rather than arc, the opponent's replay has no lift, no chain glow.
+- Every card's id, face-down ones included, is in the shared room state.
+- Away and reconnect haven't been checked on two real phones.
+- Root is designed but not built; it must take a hue other than 222.

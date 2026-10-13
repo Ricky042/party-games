@@ -40,12 +40,12 @@ jobs:
             don't refactor unrelated code.
 
             - Create a branch named claude/issue-${{ github.event.issue.number }}.
-            - Do NOT edit HANDOFF.md (several of these PRs are often open at once, and they all
-              conflicted there). Instead, document the fix in a new file of its own,
+            - Do NOT edit HANDOFF.md, CLAUDE.md or docs/decisions.md (several of these PRs are
+              often open at once, and they all conflicted there). Read CLAUDE.md first: its
+              table says which doc in docs/ covers the part of the app you are fixing. Instead, document the fix in a new file of its own,
               docs/changes/issue-${{ github.event.issue.number }}.md: a title line, the date, then
-              what changed, the root cause and the fix, in the style of the numbered "Important
-              Design Decisions" entries near the end of HANDOFF.md (read a couple first). These
-              notes are folded into HANDOFF.md later. Skip the note only if your change is trivial
+              what changed, the root cause and the fix, in two or three short paragraphs. These
+              notes are folded into docs/decisions.md later. Skip the note only if your change is trivial
               (e.g. a one-line typo).
             - Run `npm run build` (tsc + vite build) and make sure it's clean before committing.
             - Commit WITHOUT any Claude/Anthropic co-author line — this repo's CLAUDE.md

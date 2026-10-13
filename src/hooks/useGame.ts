@@ -1,34 +1,18 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
-import {
-  ref, onValue, set, update, get, remove, query,
-  orderByChild, startAt, endAt, serverTimestamp,
-  onDisconnect as fbOnDisconnect, DataSnapshot
-} from 'firebase/database'
+import { ref, onValue, set, update, get, remove, serverTimestamp, onDisconnect as fbOnDisconnect, DataSnapshot } from 'firebase/database'
 import { db } from '../firebase'
-import { BotcScript, GameEvent, GameState, NightEntry, NightInfoPayload, NightLogEntry, Nomination, Player, RoleId } from '../types/game'
-import { FAGameState } from '../types/fakeArtist'
-import { SkullGameState, SkullPlayer } from '../types/skull'
-import { WOEGameState } from '../types/whatOnEarth'
-import { SpyfallGameState } from '../types/spyfall'
-import { TRBGameState } from '../types/twoRooms'
-import { buildFAPlayer } from '../utils/faGameLogic'
-import { buildSkullPlayer, buildInitialSkullState } from '../utils/skullLogic'
-import type { HarmoniesState } from '../types/harmonies'
-import { buildHarmoniesPlayer, buildInitialHarmoniesState, normalizeHarmonies, HARMONIES_MAX_PLAYERS } from '../utils/harmoniesLogic'
-import type { DuelState } from '../types/duel'
-import { buildDuelPlayer, buildInitialDuelState, normalizeDuel, DUEL_PLAYERS } from '../utils/duelLogic'
-import { buildWOEPlayer, buildInitialWOEState, joinWOELate } from '../utils/woeGameLogic'
-import { buildSpyfallPlayer, buildInitialSpyfallState } from '../utils/spyfallLogic'
-import { buildTRBPlayer, buildInitialTRBState } from '../utils/twoRoomsLogic'
-import {
-  generateRoomCode, generatePlayerId, getStoredPlayerId, storeRoom, getStoredRoom, clearRoom, validateName,
-  adoptPlayerId, rememberSeat, rememberedSeat, getLastRoom, clearLastRoom, getSoloRoom, storeSoloRoom,
-} from '../utils/roomCode'
-import {
-  awaySeats, canJoinLate, emptyWithout, hostPaths, nextHost, nobodyElseConnected,
-  shouldCloseRoom, EMPTY_SOLO_ROOM_MS, OLD_ROOM_MS,
-} from '../utils/roomSeats'
+import type { BotcScript, GameState } from '../types/game'
+import { buildWOEPlayer, joinWOELate } from '../utils/woeGameLogic'
+import { generatePlayerId, getStoredPlayerId, storeRoom, getStoredRoom, clearRoom, validateName, adoptPlayerId, rememberSeat, rememberedSeat, getLastRoom, clearLastRoom, storeSoloRoom } from '../utils/roomCode'
+import { awaySeats, canJoinLate, emptyWithout, hostPaths, nextHost, nobodyElseConnected } from '../utils/roomSeats'
 import type { Room, Seat } from '../utils/roomSeats'
+import { GAME_DEFS, NO_GAME, activeGameKey, gameKeyOf } from './gameDefs'
+import type { GameKey, GameStates } from './gameDefs'
+import { normalizeWOEGame } from './normalize'
+import { SOLO_NAMES, gamesRef, generateUniqueRoomCode, cleanupStaleRooms, sweepEmptyRooms, clearOrphanSoloRoom, loadSoloIds, clearSoloStorage, flattenForFirebase } from './roomStore'
+
+// One hook for every game: it follows the room in Firebase and hands each screen the state and the room actions
+// (create, join, leave, host changes). What differs per game is in gameDefs.ts; rules live in src/utils.
 
 /** A started game was found with no seat for this phone: the seats it could take back, and whether it may join as new. */
 export interface SeatChoice {
@@ -38,295 +22,13 @@ export interface SeatChoice {
   canJoinLate: boolean
 }
 
-const SOLO_NAMES = ['Alice', 'Bob', 'Charlie', 'Diana', 'Eve', 'Frank', 'Grace', 'Hank', 'Iris', 'Jack', 'Kate', 'Liam', 'Mia', 'Noah', 'Olivia']
-
-// Firebase omits empty objects/arrays; ensure we always have sensible defaults
-function normalize(data: unknown): GameState {
-  const gs = data as GameState
-  return {
-    ...gs,
-    players:            gs.players           ?? {},
-    seatOrder:          Array.isArray(gs.seatOrder)          ? gs.seatOrder          : Object.values(gs.seatOrder          ?? {}),
-    nightActors:        Array.isArray(gs.nightActors)        ? gs.nightActors        : Object.values(gs.nightActors        ?? {}),
-    nightInfoMap:       normalizeNightInfo(gs.nightInfoMap),
-    nightChoices:       gs.nightChoices      ?? {},
-    nightTimerEndsAt:   gs.nightTimerEndsAt  ?? null,
-    nightResolved:      gs.nightResolved     ?? false,
-    dawnTimerEndsAt:    gs.dawnTimerEndsAt   ?? null,
-    nominations:        normalizeNominations(gs.nominations),
-    nightLog:           normalizeNightLog(gs.nightLog),
-    killedLastNightIds: Array.isArray(gs.killedLastNightIds) ? gs.killedLastNightIds : Object.values(gs.killedLastNightIds ?? {}),
-    eventLog:           toArray<GameEvent>(gs.eventLog).map(ev =>
-                          ev.t === 'nightDeaths' ? { ...ev, deaths: toArray<string>(ev.deaths) }
-                          : ev.t === 'nomination' ? { ...ev, votes: toArray<string>(ev.votes) } : ev),
-    soothsayerGuessedIds: toArray<string>(gs.soothsayerGuessedIds),
-    nightTruth:         Object.fromEntries(Object.entries(gs.nightTruth ?? {}).map(([k, v]) =>
-                          [k, { poisoned: toArray<string>(v?.poisoned), drunk: toArray<string>(v?.drunk) }])),
-    demonBluffs:        Array.isArray(gs.demonBluffs)        ? gs.demonBluffs        : Object.values(gs.demonBluffs        ?? {}),
-  }
-}
-
-// Firebase silently drops empty arrays inside objects; this restores them
-function toArray<T>(v: unknown): T[] {
-  if (Array.isArray(v)) return v as T[]
-  if (v && typeof v === 'object') return Object.values(v) as T[]
-  return []
-}
-
-function normalizeNightInfo(raw: unknown): Record<string, NightInfoPayload> {
-  if (!raw || typeof raw !== 'object') return {}
-  const result: Record<string, NightInfoPayload> = {}
-  for (const [id, payload] of Object.entries(raw as Record<string, NightInfoPayload>)) {
-    const p = payload
-    if (!p) continue
-    if (p.kind === 'evilReveal') {
-      result[id] = {
-        ...p,
-        minionEntries: toArray(p.minionEntries),
-        bluffs: toArray(p.bluffs),
-      }
-    } else if (p.kind === 'grimoire') {
-      result[id] = {
-        ...p,
-        entries: toArray(p.entries),
-      }
-    } else {
-      result[id] = p
-    }
-  }
-  return result
-}
-
-function normalizeNightLog(raw: unknown): Record<string, NightLogEntry[]> {
-  if (!raw || typeof raw !== 'object') return {}
-  const result: Record<string, NightLogEntry[]> = {}
-  for (const [id, entries] of Object.entries(raw as Record<string, unknown>)) {
-    const list = Array.isArray(entries) ? entries as NightLogEntry[] : Object.values(entries ?? {}) as NightLogEntry[]
-    result[id] = list.map(entry => (entry?.e ? { ...entry, e: normalizeNightEntry(entry.e) } : entry))
-  }
-  return result
-}
-
-// Firebase drops empty arrays, so a structured night entry can come back without its lists (a Minion's team
-// entry has no bluffs): put them back so the history can always map over them.
-function normalizeNightEntry(e: NightEntry): NightEntry {
-  switch (e.k) {
-    case 'act': return { ...e, targets: toArray<string>(e.targets) }
-    case 'oneOf': return { ...e, ids: toArray<string>(e.ids) }
-    case 'yesNo': return { ...e, ids: toArray<string>(e.ids) }
-    case 'count': return e.ids ? { ...e, ids: toArray<string>(e.ids) } : e
-    case 'team': return { ...e, minionIds: toArray<string>(e.minionIds), bluffs: toArray<RoleId>(e.bluffs), ...(e.minionRoles ? { minionRoles: toArray<RoleId>(e.minionRoles) } : {}) }
-    case 'grimoire': return { ...e, rows: toArray(e.rows) }
-    case 'roles': return { ...e, roles: toArray<RoleId>(e.roles) }
-    default: return e
-  }
-}
-
-function normalizeNominations(raw: unknown): Record<string, Nomination> {
-  if (!raw || typeof raw !== 'object') return {}
-  const result: Record<string, Nomination> = {}
-  for (const [id, nom] of Object.entries(raw as Record<string, unknown>)) {
-    const n = nom as Nomination
-    result[id] = {
-      ...n,
-      votes: Array.isArray(n.votes) ? n.votes : Object.values((n.votes as unknown) ?? {}),
-      voteDeadlineAt: n.voteDeadlineAt ?? null,
-    }
-  }
-  return result
-}
-
-function normalizeFAGame(data: unknown): FAGameState {
-  const gs = data as FAGameState
-  return {
-    ...gs,
-    players:   gs.players   ?? {},
-    strokes:   gs.strokes   ?? {},
-    votes:     gs.votes     ?? {},
-    seatOrder: Array.isArray(gs.seatOrder)  ? gs.seatOrder  : Object.values(gs.seatOrder  ?? {}),
-    drawOrder: Array.isArray(gs.drawOrder)  ? gs.drawOrder  : Object.values(gs.drawOrder  ?? {}),
-    fakeArtistGuess: gs.fakeArtistGuess ?? null,
-    guessTimerEndsAt: gs.guessTimerEndsAt ?? null,
-    voteTimerEndsAt:  gs.voteTimerEndsAt  ?? null,
-    drawTimerEndsAt:  gs.drawTimerEndsAt  ?? null,
-    winner:    gs.winner    ?? null,
-    winReason: gs.winReason ?? null,
-  }
-}
-
-function normalizeSkullGame(data: unknown): SkullGameState {
-  const gs = data as SkullGameState
-  const players: Record<string, SkullPlayer> = {}
-  for (const [id, p] of Object.entries(gs.players ?? {})) {
-    players[id] = {
-      ...p,
-      hand:  Array.isArray(p.hand)  ? p.hand  : Object.values(p.hand  ?? {}),
-      stack: Array.isArray(p.stack) ? p.stack : Object.values(p.stack ?? {}),
-    }
-  }
-  return {
-    ...gs,
-    players,
-    seatOrder:     Array.isArray(gs.seatOrder) ? gs.seatOrder : Object.values(gs.seatOrder ?? {}),
-    flippedCounts: gs.flippedCounts ?? {},
-    roundResult:   gs.roundResult   ?? null,
-    roundWinnerId: gs.roundWinnerId ?? null,
-    skullOwnerId:  gs.skullOwnerId  ?? null,
-    winner:        gs.winner        ?? null,
-  }
-}
-
-function normalizeWOEGame(data: unknown): WOEGameState {
-  const gs = data as WOEGameState
-  let teams: WOEGameState['teams'] = null
-  if (gs.teams) {
-    teams = {} as NonNullable<WOEGameState['teams']>
-    for (const [tid, team] of Object.entries(gs.teams)) {
-      teams[tid as 'A' | 'B'] = {
-        ...team,
-        memberIds: Array.isArray(team.memberIds) ? team.memberIds : Object.values(team.memberIds ?? {}),
-      }
-    }
-  }
-  return {
-    ...gs,
-    mode: gs.mode ?? 'ffa',
-    players:   gs.players   ?? {},
-    seatOrder: Array.isArray(gs.seatOrder) ? gs.seatOrder : Object.values(gs.seatOrder ?? {}),
-    deck:      Array.isArray(gs.deck)      ? gs.deck      : Object.values(gs.deck      ?? {}),
-    alienIds:  Array.isArray(gs.alienIds)  ? gs.alienIds  : (gs.alienIds ? Object.values(gs.alienIds) : null),
-    tiebreakerIds: Array.isArray(gs.tiebreakerIds) ? gs.tiebreakerIds : Object.values(gs.tiebreakerIds ?? {}),
-    winnerIds: Array.isArray(gs.winnerIds) ? gs.winnerIds : Object.values(gs.winnerIds ?? {}),
-    alienGuessCounts: gs.alienGuessCounts ?? {},
-    currentConcept: gs.currentConcept ?? null,
-    turnTimerEndsAt: gs.turnTimerEndsAt ?? null,
-    triggeredAtTurnIndex: gs.triggeredAtTurnIndex ?? null,
-    winReason: gs.winReason ?? null,
-    teams,
-    firstTeamId: gs.firstTeamId ?? null,
-    currentTeamId: gs.currentTeamId ?? null,
-    unlimitedSkips: gs.unlimitedSkips ?? false,
-    finalRoundTriggered: gs.finalRoundTriggered ?? false,
-    activeAbduction: gs.activeAbduction ?? null,
-    activeInvasion: gs.activeInvasion ?? null,
-    turnStartPositions: gs.turnStartPositions ?? { A: 0, B: 0 },
-    turnRecap: gs.turnRecap ?? null,
-  }
-}
-
-function normalizeSpyfallGame(data: unknown): SpyfallGameState {
-  const gs = data as SpyfallGameState
-  return {
-    ...gs,
-    players:   gs.players   ?? {},
-    seatOrder: Array.isArray(gs.seatOrder) ? gs.seatOrder : Object.values(gs.seatOrder ?? {}),
-    locationMode: gs.locationMode ?? 'custom',
-    locations: Array.isArray(gs.locations) ? gs.locations : Object.values(gs.locations ?? {}),
-    usedLocationIds: Array.isArray(gs.usedLocationIds) ? gs.usedLocationIds : Object.values(gs.usedLocationIds ?? {}),
-    currentRound: gs.currentRound
-      ? {
-          ...gs.currentRound,
-          timerEndsAt: gs.currentRound.timerEndsAt ?? null,
-          roleAssignments: gs.currentRound.roleAssignments ?? {},
-          bannedRoles: Array.isArray(gs.currentRound.bannedRoles) ? gs.currentRound.bannedRoles : Object.values(gs.currentRound.bannedRoles ?? {}),
-        }
-      : null,
-    activeVote: gs.activeVote
-      ? { ...gs.activeVote, votes: gs.activeVote.votes ?? {} }
-      : null,
-    lastVoteOutcome: gs.lastVoteOutcome ?? null,
-    roundResult: gs.roundResult ?? null,
-  }
-}
-
-function normalizeTRBGame(data: unknown): TRBGameState {
-  const gs = data as TRBGameState
-  return {
-    ...gs,
-    players:   gs.players   ?? {},
-    seatOrder: Array.isArray(gs.seatOrder) ? gs.seatOrder : Object.values(gs.seatOrder ?? {}),
-    roundIndex: gs.roundIndex ?? -1,
-    roundTimerEndsAt: gs.roundTimerEndsAt ?? null,
-  }
-}
-
-function gamesRef(roomCode: string) {
-  return ref(db, `games/${roomCode}`)
-}
-
-// generateRoomCode() has no collision check of its own — with 33^6 ≈ 1.3B possible codes a
-// collision is rare, but a raw set() on a collision would silently overwrite someone else's
-// live game. Confirm the code is actually free before handing it back.
-async function generateUniqueRoomCode(): Promise<string> {
-  for (let i = 0; i < 10; i++) {
-    const code = generateRoomCode()
-    const snap = await get(gamesRef(code))
-    if (!snap.exists()) return code
-  }
-  throw new Error('Could not generate a unique room code — please try again.')
-}
-
-// Look at rooms more than a day old that the idle sweep can't see (no idle stamp): ones from before the stamp
-// existed, with nobody connected, and anything past the 30-day limit. Runs fire-and-forget on room creation.
-async function cleanupStaleRooms() {
-  const now = Date.now()
-  try {
-    const staleQ = query(ref(db, 'games'), orderByChild('createdAt'), endAt(now - OLD_ROOM_MS))
-    const snap   = await get(staleQ)
-    if (snap.exists()) {
-      const deletions: Record<string, null> = {}
-      snap.forEach(child => { if (shouldCloseRoom(child.val() as Room, now)) deletions[`games/${child.key}`] = null })
-      if (Object.keys(deletions).length) await update(ref(db), deletions)
-    }
-  } catch { /* non-critical */ }
-  sweepEmptyRooms()
-}
-
-// Delete rooms nobody has been connected to for long enough: 30 minutes for a lobby or a finished game,
-// 7 days for a game in progress (a table that stopped for the night), 5 minutes for a solo test room.
-// The last phone to drop leaves `idleAt` behind (onDisconnect), since by then no phone is around to delete the room itself.
-async function sweepEmptyRooms() {
-  const now = Date.now()
-  try {
-    const idleQ = query(ref(db, 'games'), orderByChild('idleAt'), startAt(1), endAt(now - EMPTY_SOLO_ROOM_MS))
-    const snap  = await get(idleQ)
-    if (!snap.exists()) return
-    const deletions: Record<string, null> = {}
-    snap.forEach(child => { if (shouldCloseRoom(child.val() as Room, now)) deletions[`games/${child.key}`] = null })
-    if (Object.keys(deletions).length) await update(ref(db), deletions)
-  } catch { /* non-critical */ }
-}
-
-// A solo test room this phone left open (the tab was closed mid-test): nothing can get back into it,
-// so delete it unless another tab is still in it.
-async function clearOrphanSoloRoom() {
-  const code = getSoloRoom()
-  if (!code || code === getStoredRoom()) return
-  try {
-    const snap = await get(ref(db, `games/${code}/idleAt`))
-    if (snap.exists()) await remove(gamesRef(code))
-    storeSoloRoom('')
-  } catch { /* try again next time */ }
-}
-
-function loadSoloIds(): string[] {
-  try { return JSON.parse(sessionStorage.getItem('botc_solo_players') ?? '[]') } catch { return [] }
-}
-
-function clearSoloStorage() {
-  sessionStorage.removeItem('botc_solo_players')
-  sessionStorage.removeItem('botc_solo_active')
-}
-
 export function useGame() {
-  const [gameState, setGameState]         = useState<GameState | null>(null)
-  const [faGameState, setFAGameState]     = useState<FAGameState | null>(null)
-  const [skullGameState, setSkullGameState] = useState<SkullGameState | null>(null)
-  const [harmoniesGameState, setHarmoniesGameState] = useState<HarmoniesState | null>(null)
-  const [duelGameState, setDuelGameState] = useState<DuelState | null>(null)
-  const [woeGameState, setWOEGameState]   = useState<WOEGameState | null>(null)
-  const [spyfallGameState, setSpyfallGameState] = useState<SpyfallGameState | null>(null)
-  const [trbGameState, setTRBGameState] = useState<TRBGameState | null>(null)
+  // The game this room holds, as its screens read it (one is set, the rest are null): see gameDefs.ts
+  const [states, setStates] = useState<GameStates>(NO_GAME)
+  const {
+    botc: gameState, fakeArtist: faGameState, skull: skullGameState, whatOnEarth: woeGameState,
+    spyfall: spyfallGameState, twoRooms: trbGameState, harmonies: harmoniesGameState, duel: duelGameState,
+  } = states
   // The room as stored, for what every game shares (seats, host, who's connected): see utils/roomSeats.ts
   const [room, setRoom]               = useState<Room | null>(null)
   const [roomCode, setRoomCode]       = useState<string>(getStoredRoom)
@@ -367,106 +69,13 @@ export function useGame() {
         setRoomClosed(false)
         const raw = snap.val()
         setRoom(raw as Room)
-        if (raw?.gameType === 'duel') {
-          setDuelGameState(normalizeDuel(raw))
-          setHarmoniesGameState(null)
-          setGameState(null)
-          setFAGameState(null)
-          setSkullGameState(null)
-          setWOEGameState(null)
-          setSpyfallGameState(null)
-          setTRBGameState(null)
-          setLoading(false)
-          return
-        }
-        setDuelGameState(null)
-        if (raw?.gameType === 'harmonies') {
-          setHarmoniesGameState(normalizeHarmonies(raw))
-          setGameState(null)
-          setFAGameState(null)
-          setSkullGameState(null)
-          setWOEGameState(null)
-          setSpyfallGameState(null)
-          setTRBGameState(null)
-          setLoading(false)
-          return
-        }
-        setHarmoniesGameState(null)
-        if (raw?.gameType === 'fakeArtist') {
-          setFAGameState(normalizeFAGame(raw))
-          setGameState(null)
-          setSkullGameState(null)
-          setWOEGameState(null)
-          setSpyfallGameState(null)
-          setTRBGameState(null)
-        } else if (raw?.gameType === 'skull') {
-          setSkullGameState(normalizeSkullGame(raw))
-          setGameState(null)
-          setFAGameState(null)
-          setWOEGameState(null)
-          setSpyfallGameState(null)
-          setTRBGameState(null)
-        } else if (raw?.gameType === 'whatOnEarth') {
-          setWOEGameState(normalizeWOEGame(raw))
-          setGameState(null)
-          setFAGameState(null)
-          setSkullGameState(null)
-          setSpyfallGameState(null)
-          setTRBGameState(null)
-        } else if (raw?.gameType === 'spyfall') {
-          setSpyfallGameState(normalizeSpyfallGame(raw))
-          setGameState(null)
-          setFAGameState(null)
-          setSkullGameState(null)
-          setWOEGameState(null)
-          setTRBGameState(null)
-        } else if (raw?.gameType === 'twoRooms') {
-          setTRBGameState(normalizeTRBGame(raw))
-          setGameState(null)
-          setFAGameState(null)
-          setSkullGameState(null)
-          setWOEGameState(null)
-          setSpyfallGameState(null)
-        } else {
-          setGameState(normalize(raw))
-          setFAGameState(null)
-          setSkullGameState(null)
-          setWOEGameState(null)
-          setSpyfallGameState(null)
-          setTRBGameState(null)
-        }
+        const key = gameKeyOf(raw)
+        setStates({ ...NO_GAME, [key]: GAME_DEFS[key].normalize(raw) })
       } else {
-        setGameState(prev => {
-          if (prev !== null && !closedByMeRef.current) setRoomClosed(true)
-          return null
-        })
-        setFAGameState(prev => {
-          if (prev !== null && !closedByMeRef.current) setRoomClosed(true)
-          return null
-        })
-        setSkullGameState(prev => {
-          if (prev !== null && !closedByMeRef.current) setRoomClosed(true)
-          return null
-        })
-        setHarmoniesGameState(prev => {
-          if (prev !== null && !closedByMeRef.current) setRoomClosed(true)
-          return null
-        })
-        setDuelGameState(prev => {
-          if (prev !== null && !closedByMeRef.current) setRoomClosed(true)
-          return null
-        })
-        setWOEGameState(prev => {
-          if (prev !== null && !closedByMeRef.current) setRoomClosed(true)
-          return null
-        })
-        setSpyfallGameState(prev => {
-          if (prev !== null && !closedByMeRef.current) setRoomClosed(true)
-          return null
-        })
-        setTRBGameState(prev => {
-          if (prev !== null && !closedByMeRef.current) setRoomClosed(true)
-          return null
+        setStates(prev => {
+          if (!activeGameKey(prev)) return prev
+          if (!closedByMeRef.current) setRoomClosed(true)
+          return NO_GAME
         })
         setRoom(null)
         clearRoom()
@@ -582,165 +191,28 @@ export function useGame() {
     setRoomCode(code)
   }, [])
 
-  // ── Create 7 Wonders Duel game ──────────────────────────────────────────────
-  const createDuelGame = useCallback(async (hostName: string): Promise<string> => {
+  // ── Create a room ────────────────────────────────────────────────────────────
+  // Every game's room is made the same way; what differs (its first state, its players) is in gameDefs.ts.
+  const createRoom = useCallback(async (key: GameKey, hostName: string, extra?: Record<string, unknown>): Promise<string> => {
     const code = await generateUniqueRoomCode()
+    const initialState = GAME_DEFS[key].initial(code, connectionOwnerId, hostName)
     cleanupStaleRooms()
-    await set(gamesRef(code), buildInitialDuelState(code, connectionOwnerId, hostName))
+    await set(gamesRef(code), extra ? { ...initialState, ...extra } : initialState)
     storeRoom(code)
     setRoomCode(code)
     return code
   }, [connectionOwnerId])
 
-  // ── Create Harmonies game ────────────────────────────────────────────────────
-  const createHarmoniesGame = useCallback(async (hostName: string): Promise<string> => {
-    const code = await generateUniqueRoomCode()
-    const initialState = buildInitialHarmoniesState(code, connectionOwnerId, hostName)
-    cleanupStaleRooms()
-    await set(gamesRef(code), initialState)
-    storeRoom(code)
-    setRoomCode(code)
-    return code
-  }, [connectionOwnerId])
-
-  // ── Create a new game ────────────────────────────────────────────────────────
-  const createGame = useCallback(async (hostName: string, initialScript?: BotcScript): Promise<string> => {
-    const code = await generateUniqueRoomCode()
-    const hostPlayer: Player = {
-      id: connectionOwnerId, name: hostName,
-      role: 'washerwoman', displayRole: 'washerwoman',
-      alive: true, ghostVoteUsed: false, poisoned: false, protected: false,
-      seatIndex: 0, isHost: true, connected: true,
-      roleRevealed: false, hasActedThisNight: false, butlerMasterId: null,
-      neuromodCurrency: 1, installedTier: 0,
-    }
-
-    cleanupStaleRooms()
-    await set(gamesRef(code), {
-      roomCode: code, phase: 'lobby', dayNumber: 0, createdAt: Date.now(),
-      ...(initialScript ? { script: initialScript } : {}),
-      players: { [connectionOwnerId]: hostPlayer },
-      seatOrder: [connectionOwnerId],
-      nightStep: 0, nightActors: [], nightInfoMap: {}, nominations: {},
-      nightChoices: {}, nightTimerEndsAt: null, nightResolved: false,
-      dayTimerEndsAt: null, dayTimerPausedMs: null, executedTodayId: null, executedTodayRole: null,
-      killedLastNightIds: [], eventLog: [], scarletWomanActivatedId: null,
-      winner: null, winReason: null, demonBluffs: [],
-      fortuneTellerRedHerringId: null, impOwnerId: null,
-      slayerUsed: false, virginNominated: false,
-      ravenKeeperPromptId: null, ravenKeeperChoiceId: null, nightLog: {},
-    })
-
-    storeRoom(code)
-    setRoomCode(code)
-    return code
-  }, [connectionOwnerId])
-
-  // ── Create solo test game ─────────────────────────────────────────────────────
-  const createSoloGame = useCallback(async (playerCount: number): Promise<string> => {
+  // ── Create a solo test room: one phone plays every seat ───────────────────────
+  const createSoloRoom = useCallback(async (key: GameKey, playerCount: number): Promise<string> => {
     const code = await generateUniqueRoomCode()
     const playerIds = Array.from({ length: playerCount }, generatePlayerId)
-    const players: Record<string, Player> = {}
-
-    playerIds.forEach((id, i) => {
-      players[id] = {
-        id,
-        name: SOLO_NAMES[i] ?? `Player ${i + 1}`,
-        role: 'washerwoman', displayRole: 'washerwoman',
-        alive: true, ghostVoteUsed: false, poisoned: false, protected: false,
-        seatIndex: i, isHost: i === 0, connected: true,
-        roleRevealed: false, hasActedThisNight: false, butlerMasterId: null,
-        neuromodCurrency: 1, installedTier: 0,
-      }
-    })
-
-    cleanupStaleRooms()
-    await set(gamesRef(code), {
-      roomCode: code, phase: 'lobby', dayNumber: 0, createdAt: Date.now(),
-      players, seatOrder: playerIds,
-      nightStep: 0, nightActors: [], nightInfoMap: {}, nominations: {},
-      nightChoices: {}, nightTimerEndsAt: null, nightResolved: false,
-      dayTimerEndsAt: null, dayTimerPausedMs: null, executedTodayId: null, executedTodayRole: null,
-      killedLastNightIds: [], eventLog: [], scarletWomanActivatedId: null,
-      winner: null, winReason: null, demonBluffs: [],
-      fortuneTellerRedHerringId: null, impOwnerId: null,
-      slayerUsed: false, virginNominated: false,
-      ravenKeeperPromptId: null, ravenKeeperChoiceId: null, nightLog: {},
-    })
-
-    sessionStorage.setItem('botc_solo_players', JSON.stringify(playerIds))
-    sessionStorage.setItem('botc_solo_active', playerIds[0])
-    setSoloPlayerIds(playerIds)
-    setActiveSoloPlayerId(playerIds[0])
-    storeRoom(code)
-    setRoomCode(code)
-    return code
-  }, [])
-
-  // ── Create Fake Artist game ───────────────────────────────────────────────────
-  const createFAGame = useCallback(async (hostName: string): Promise<string> => {
-    const code = await generateUniqueRoomCode()
-    const hostPlayer = buildFAPlayer(connectionOwnerId, hostName, true, 0)
-    const initialState: FAGameState = {
-      gameType: 'fakeArtist',
-      roomCode: code,
-      phase: 'lobby',
-      players: { [connectionOwnerId]: hostPlayer },
-      seatOrder: [connectionOwnerId],
-      hostId: connectionOwnerId,
-      category: '',
-      word: '',
-      fakeArtistId: '',
-      drawOrder: [],
-      drawStep: 0,
-      drawTimerEndsAt: null,
-      strokes: {},
-      fakeArtistGuess: null,
-      guessTimerEndsAt: null,
-      votes: {},
-      voteTimerEndsAt: null,
-      winner: null,
-      winReason: null,
-      createdAt: Date.now(),
-    }
-    cleanupStaleRooms()
-    await set(gamesRef(code), initialState)
-    storeRoom(code)
-    setRoomCode(code)
-    return code
-  }, [connectionOwnerId])
-
-  // ── Create Skull game ────────────────────────────────────────────────────────
-  const createSkullGame = useCallback(async (hostName: string): Promise<string> => {
-    const code = await generateUniqueRoomCode()
-    const initialState = buildInitialSkullState(code, connectionOwnerId, hostName)
-    cleanupStaleRooms()
-    await set(gamesRef(code), initialState)
-    storeRoom(code)
-    setRoomCode(code)
-    return code
-  }, [connectionOwnerId])
-
-  // ── Create What On Earth Are You Talking About? game ──────────────────────────
-  const createWOEGame = useCallback(async (hostName: string): Promise<string> => {
-    const code = await generateUniqueRoomCode()
-    const initialState = buildInitialWOEState(code, connectionOwnerId, hostName)
-    cleanupStaleRooms()
-    await set(gamesRef(code), initialState)
-    storeRoom(code)
-    setRoomCode(code)
-    return code
-  }, [connectionOwnerId])
-
-  // ── Create solo test game for What On Earth ───────────────────────────────────
-  const createWOESoloGame = useCallback(async (playerCount: number): Promise<string> => {
-    const code = await generateUniqueRoomCode()
-    const playerIds = Array.from({ length: playerCount }, generatePlayerId)
-    const initialState = buildInitialWOEState(code, playerIds[0], SOLO_NAMES[0] ?? 'Player 1')
-    const players: WOEGameState['players'] = { ...initialState.players }
+    const def = GAME_DEFS[key]
+    const initialState = def.initial(code, playerIds[0], SOLO_NAMES[0] ?? 'Player 1') as { players: Record<string, unknown> }
+    const players = { ...initialState.players }
     playerIds.forEach((id, i) => {
       if (i === 0) return
-      players[id] = buildWOEPlayer(id, SOLO_NAMES[i] ?? `Player ${i + 1}`, false, i)
+      players[id] = def.player(id, SOLO_NAMES[i] ?? `Player ${i + 1}`, false, i)
     })
 
     cleanupStaleRooms()
@@ -755,115 +227,22 @@ export function useGame() {
     return code
   }, [])
 
-  // ── Create Spyfall game ───────────────────────────────────────────────────────
-  const createSpyfallGame = useCallback(async (hostName: string): Promise<string> => {
-    const code = await generateUniqueRoomCode()
-    const initialState = buildInitialSpyfallState(code, connectionOwnerId, hostName)
-    cleanupStaleRooms()
-    await set(gamesRef(code), initialState)
-    storeRoom(code)
-    setRoomCode(code)
-    return code
-  }, [connectionOwnerId])
+  const createGame = useCallback((hostName: string, initialScript?: BotcScript) =>
+    createRoom('botc', hostName, initialScript ? { script: initialScript } : undefined), [createRoom])
+  const createFAGame        = useCallback((hostName: string) => createRoom('fakeArtist', hostName), [createRoom])
+  const createSkullGame     = useCallback((hostName: string) => createRoom('skull', hostName), [createRoom])
+  const createWOEGame       = useCallback((hostName: string) => createRoom('whatOnEarth', hostName), [createRoom])
+  const createSpyfallGame   = useCallback((hostName: string) => createRoom('spyfall', hostName), [createRoom])
+  const createTRBGame       = useCallback((hostName: string) => createRoom('twoRooms', hostName), [createRoom])
+  const createHarmoniesGame = useCallback((hostName: string) => createRoom('harmonies', hostName), [createRoom])
+  const createDuelGame      = useCallback((hostName: string) => createRoom('duel', hostName), [createRoom])
 
-  // ── Create solo test game for Spyfall ──────────────────────────────────────────
-  const createSpyfallSoloGame = useCallback(async (playerCount: number): Promise<string> => {
-    const code = await generateUniqueRoomCode()
-    const playerIds = Array.from({ length: playerCount }, generatePlayerId)
-    const initialState = buildInitialSpyfallState(code, playerIds[0], SOLO_NAMES[0] ?? 'Player 1')
-    const players: SpyfallGameState['players'] = { ...initialState.players }
-    playerIds.forEach((id, i) => {
-      if (i === 0) return
-      players[id] = buildSpyfallPlayer(id, SOLO_NAMES[i] ?? `Player ${i + 1}`, false, i)
-    })
-
-    cleanupStaleRooms()
-    await set(gamesRef(code), { ...initialState, players, seatOrder: playerIds })
-
-    sessionStorage.setItem('botc_solo_players', JSON.stringify(playerIds))
-    sessionStorage.setItem('botc_solo_active', playerIds[0])
-    setSoloPlayerIds(playerIds)
-    setActiveSoloPlayerId(playerIds[0])
-    storeRoom(code)
-    setRoomCode(code)
-    return code
-  }, [])
-
-  // ── Create solo test game for Harmonies ───────────────────────────────────────
-  const createHarmoniesSoloGame = useCallback(async (playerCount: number): Promise<string> => {
-    const code = await generateUniqueRoomCode()
-    const playerIds = Array.from({ length: playerCount }, generatePlayerId)
-    const initialState = buildInitialHarmoniesState(code, playerIds[0], SOLO_NAMES[0] ?? 'Player 1')
-    const players: HarmoniesState['players'] = { ...initialState.players }
-    playerIds.forEach((id, i) => {
-      if (i === 0) return
-      players[id] = buildHarmoniesPlayer(id, SOLO_NAMES[i] ?? `Player ${i + 1}`, false, i)
-    })
-
-    cleanupStaleRooms()
-    await set(gamesRef(code), { ...initialState, players, seatOrder: playerIds })
-
-    sessionStorage.setItem('botc_solo_players', JSON.stringify(playerIds))
-    sessionStorage.setItem('botc_solo_active', playerIds[0])
-    setSoloPlayerIds(playerIds)
-    setActiveSoloPlayerId(playerIds[0])
-    storeRoom(code)
-    setRoomCode(code)
-    return code
-  }, [])
-
-  // ── 7 Wonders Duel, solo test mode: one phone plays both seats ─────────────────
-  const createDuelSoloGame = useCallback(async (): Promise<string> => {
-    const code = await generateUniqueRoomCode()
-    const playerIds = [generatePlayerId(), generatePlayerId()]
-    const initialState = buildInitialDuelState(code, playerIds[0], SOLO_NAMES[0])
-    const players: DuelState['players'] = { ...initialState.players, [playerIds[1]]: buildDuelPlayer(playerIds[1], SOLO_NAMES[1], false) }
-
-    cleanupStaleRooms()
-    await set(gamesRef(code), { ...initialState, players, seatOrder: playerIds })
-
-    sessionStorage.setItem('botc_solo_players', JSON.stringify(playerIds))
-    sessionStorage.setItem('botc_solo_active', playerIds[0])
-    setSoloPlayerIds(playerIds)
-    setActiveSoloPlayerId(playerIds[0])
-    storeRoom(code)
-    setRoomCode(code)
-    return code
-  }, [])
-
-  // ── Create Two Rooms and a Boom game ──────────────────────────────────────────
-  const createTRBGame = useCallback(async (hostName: string): Promise<string> => {
-    const code = await generateUniqueRoomCode()
-    const initialState = buildInitialTRBState(code, connectionOwnerId, hostName)
-    cleanupStaleRooms()
-    await set(gamesRef(code), initialState)
-    storeRoom(code)
-    setRoomCode(code)
-    return code
-  }, [connectionOwnerId])
-
-  // ── Create solo test game for Two Rooms and a Boom ────────────────────────────
-  const createTRBSoloGame = useCallback(async (playerCount: number): Promise<string> => {
-    const code = await generateUniqueRoomCode()
-    const playerIds = Array.from({ length: playerCount }, generatePlayerId)
-    const initialState = buildInitialTRBState(code, playerIds[0], SOLO_NAMES[0] ?? 'Player 1')
-    const players: TRBGameState['players'] = { ...initialState.players }
-    playerIds.forEach((id, i) => {
-      if (i === 0) return
-      players[id] = buildTRBPlayer(id, SOLO_NAMES[i] ?? `Player ${i + 1}`, false, i)
-    })
-
-    cleanupStaleRooms()
-    await set(gamesRef(code), { ...initialState, players, seatOrder: playerIds })
-
-    sessionStorage.setItem('botc_solo_players', JSON.stringify(playerIds))
-    sessionStorage.setItem('botc_solo_active', playerIds[0])
-    setSoloPlayerIds(playerIds)
-    setActiveSoloPlayerId(playerIds[0])
-    storeRoom(code)
-    setRoomCode(code)
-    return code
-  }, [])
+  const createSoloGame          = useCallback((playerCount: number) => createSoloRoom('botc', playerCount), [createSoloRoom])
+  const createWOESoloGame       = useCallback((playerCount: number) => createSoloRoom('whatOnEarth', playerCount), [createSoloRoom])
+  const createSpyfallSoloGame   = useCallback((playerCount: number) => createSoloRoom('spyfall', playerCount), [createSoloRoom])
+  const createTRBSoloGame       = useCallback((playerCount: number) => createSoloRoom('twoRooms', playerCount), [createSoloRoom])
+  const createHarmoniesSoloGame = useCallback((playerCount: number) => createSoloRoom('harmonies', playerCount), [createSoloRoom])
+  const createDuelSoloGame      = useCallback(() => createSoloRoom('duel', 2), [createSoloRoom])
 
   // ── Switch active solo player ─────────────────────────────────────────────────
   const switchSoloPlayer = useCallback((id: string) => {
@@ -881,14 +260,7 @@ export function useGame() {
         setLoading(false)
         return false
       }
-      const state = snap.val() as (GameState & { gameType?: string }) | FAGameState | SkullGameState | WOEGameState | SpyfallGameState | TRBGameState
-      const isFARoom      = state.gameType === 'fakeArtist'
-      const isSkullRoom   = state.gameType === 'skull'
-      const isWOERoom     = state.gameType === 'whatOnEarth'
-      const isSpyfallRoom = state.gameType === 'spyfall'
-      const isTRBRoom     = state.gameType === 'twoRooms'
-      const isHarmoniesRoom = (state as { gameType?: string }).gameType === 'harmonies'
-      const isDuelRoom = (state as { gameType?: string }).gameType === 'duel'
+      const state = snap.val() as Room
 
       const found = state as unknown as Room
       if (state.players?.[connectionOwnerId]) {
@@ -922,62 +294,12 @@ export function useGame() {
       const nameErr = validateName(playerName, existingNames, code)
       if (nameErr) { setError(nameErr); setLoading(false); return false }
 
-      if (isDuelRoom) {
-        if (existingCount >= DUEL_PLAYERS) { setError('This table is full: 7 Wonders Duel is for two.'); setLoading(false); return false }
-        await update(gamesRef(code), {
-          [`players/${connectionOwnerId}`]: buildDuelPlayer(connectionOwnerId, playerName, false),
-          seatOrder: [...(((state as unknown as DuelState).seatOrder as string[] | undefined) ?? []), connectionOwnerId],
-        })
-      } else if (isHarmoniesRoom) {
-        if (existingCount >= HARMONIES_MAX_PLAYERS) { setError('This table is full: Harmonies seats four.'); setLoading(false); return false }
-        await update(gamesRef(code), {
-          [`players/${connectionOwnerId}`]: buildHarmoniesPlayer(connectionOwnerId, playerName, false, existingCount),
-          seatOrder: [...(((state as unknown as HarmoniesState).seatOrder as string[] | undefined) ?? []), connectionOwnerId],
-        })
-      } else if (isFARoom) {
-        const faPlayer = buildFAPlayer(connectionOwnerId, playerName, false, existingCount)
-        await update(gamesRef(code), {
-          [`players/${connectionOwnerId}`]: faPlayer,
-          seatOrder: [...((state as FAGameState).seatOrder ?? []), connectionOwnerId],
-        })
-      } else if (isSkullRoom) {
-        const skullPlayer = buildSkullPlayer(connectionOwnerId, playerName, false, existingCount)
-        await update(gamesRef(code), {
-          [`players/${connectionOwnerId}`]: skullPlayer,
-          seatOrder: [...((state as SkullGameState).seatOrder ?? []), connectionOwnerId],
-        })
-      } else if (isWOERoom) {
-        const woePlayer = buildWOEPlayer(connectionOwnerId, playerName, false, existingCount)
-        await update(gamesRef(code), {
-          [`players/${connectionOwnerId}`]: woePlayer,
-          seatOrder: [...((state as WOEGameState).seatOrder ?? []), connectionOwnerId],
-        })
-      } else if (isSpyfallRoom) {
-        const spyfallPlayer = buildSpyfallPlayer(connectionOwnerId, playerName, false, existingCount)
-        await update(gamesRef(code), {
-          [`players/${connectionOwnerId}`]: spyfallPlayer,
-          seatOrder: [...((state as SpyfallGameState).seatOrder ?? []), connectionOwnerId],
-        })
-      } else if (isTRBRoom) {
-        const trbPlayer = buildTRBPlayer(connectionOwnerId, playerName, false, existingCount)
-        await update(gamesRef(code), {
-          [`players/${connectionOwnerId}`]: trbPlayer,
-          seatOrder: [...((state as TRBGameState).seatOrder ?? []), connectionOwnerId],
-        })
-      } else {
-        const player: Player = {
-          id: connectionOwnerId, name: playerName,
-          role: 'washerwoman', displayRole: 'washerwoman',
-          alive: true, ghostVoteUsed: false, poisoned: false, protected: false,
-          seatIndex: existingCount, isHost: false, connected: true,
-          roleRevealed: false, hasActedThisNight: false, butlerMasterId: null,
-          neuromodCurrency: 1, installedTier: 0,
-        }
-        await update(gamesRef(code), {
-          [`players/${connectionOwnerId}`]: player,
-          seatOrder: [...((state as GameState).seatOrder ?? []), connectionOwnerId],
-        })
-      }
+      const def = GAME_DEFS[gameKeyOf(state)]
+      if (def.maxPlayers && existingCount >= def.maxPlayers) { setError(def.fullMessage ?? 'This table is full.'); setLoading(false); return false }
+      await update(gamesRef(code), {
+        [`players/${connectionOwnerId}`]: def.player(connectionOwnerId, playerName, false, existingCount),
+        seatOrder: [...(state.seatOrder ?? []), connectionOwnerId],
+      })
 
       enterRoom(code)
       return true
@@ -1043,13 +365,16 @@ export function useGame() {
       setSoloPlayerIds([])
       setActiveSoloPlayerId('')
       setRoomCode('')
-      setGameState(null)
+      setStates(s => ({ ...s, botc: null }))
       return
     }
 
     if (!roomCode) { clearRoom(); setRoomCode(''); return }
 
-    const activeState = gameState ?? faGameState ?? skullGameState ?? woeGameState ?? spyfallGameState ?? trbGameState ?? harmoniesGameState ?? duelGameState
+    const activeKey = activeGameKey(states)
+    const activeState = activeKey
+      ? states[activeKey] as { phase?: string; players: Record<string, { isHost?: boolean; bot?: string }>; seatOrder?: string[] }
+      : null
     const isLobby = activeState?.phase === 'lobby'
 
     // Leaving on purpose: presence stops, and Home won't offer this room again (the code still gets back in).
@@ -1075,7 +400,7 @@ export function useGame() {
           }
           if (activeState.players[myPlayerId]?.isHost) {
             updates[`players/${remaining[0]}/isHost`] = true
-            if (faGameState || woeGameState || spyfallGameState || trbGameState || harmoniesGameState || duelGameState) updates['hostId'] = remaining[0]
+            if (activeKey && GAME_DEFS[activeKey].hostIdOnRoom) updates['hostId'] = remaining[0]
           }
           if (room && nobodyElseConnected(room, myPlayerId)) updates.idleAt = serverTimestamp()
           await update(gamesRef(roomCode), updates)
@@ -1102,15 +427,8 @@ export function useGame() {
     setRoom(null)
     clearRoom()
     setRoomCode('')
-    setGameState(null)
-    setFAGameState(null)
-    setSkullGameState(null)
-    setWOEGameState(null)
-    setSpyfallGameState(null)
-    setTRBGameState(null)
-    setHarmoniesGameState(null)
-    setDuelGameState(null)
-  }, [roomCode, myPlayerId, room, gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, duelGameState, isSoloMode])
+    setStates(NO_GAME)
+  }, [roomCode, myPlayerId, room, states, isSoloMode])
 
   // ── Generic room update (used by FA screens) ──────────────────────────────────
   const updateRoom = useCallback(async (updates: Record<string, unknown>) => {
@@ -1143,7 +461,7 @@ export function useGame() {
     setSoloPlayerIds([])
     setActiveSoloPlayerId('')
     setRoomCode('')
-    setGameState(null)
+    setStates(s => ({ ...s, botc: null }))
   }, [roomCode, myPlayerId, isSoloMode])
 
   // ── Full state write ──────────────────────────────────────────────────────────
@@ -1193,25 +511,4 @@ export function useGame() {
     harmoniesGameState, harmoniesMyPlayer, harmoniesAmHost, createHarmoniesGame, createHarmoniesSoloGame, updateRoomPaths,
     duelGameState, duelMyPlayer, duelAmHost, createDuelGame, createDuelSoloGame,
   }
-}
-
-// Firebase update() requires dot-notation paths for nested objects.
-// Empty objects ({}) are treated as null so they delete the Firebase path
-// rather than silently becoming a no-op (Firebase ignores empty subtrees).
-function flattenForFirebase(obj: Record<string, unknown>, prefix = ''): Record<string, unknown> {
-  const result: Record<string, unknown> = {}
-  for (const [key, value] of Object.entries(obj)) {
-    const path = prefix ? `${prefix}/${key}` : key
-    if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
-      const nested = flattenForFirebase(value as Record<string, unknown>, path)
-      if (Object.keys(nested).length === 0) {
-        result[path] = null  // Empty object → delete Firebase path
-      } else {
-        Object.assign(result, nested)
-      }
-    } else {
-      result[path] = value
-    }
-  }
-  return result
 }

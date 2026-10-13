@@ -453,7 +453,7 @@ export const AURAS: Partial<Record<PrintedBackId, 'orbits' | 'halo'>> = { rays: 
 /**
  * CSS `background` for a card back. `alpha` is the accent ink alpha (0.5 on cards, 0.35 on dead tokens).
  * @deprecated Use <PrintedCardBack>; this is the old pattern only, without border, medallion or index.
- * Still used by SecretCard, HoldToReveal, Token and SkullGameScreen until they switch.
+ * Still used by SecretCard, Token and SkullGameScreen until they switch.
  */
 export function cardBackBackground(id: CardBackId, lamp: Pick<Lamp, 'accent' | 'deep'>, alpha = 0.5): string {
   const A = hexA(lamp.accent, alpha)

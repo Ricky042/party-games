@@ -6,12 +6,11 @@ import type { Category } from '../components/harmonies/ScoreTable'
 import type { BreakdownRow } from '../components/harmonies/Help'
 import { TOKENS } from '../components/harmonies/art'
 import { initialsFor } from '../design/utils'
-import { scorePlayer, riverPoints, SCORE_CATEGORIES, categoriesFor } from './harmoniesScore'
+import { scorePlayer, riverPoints, categoriesFor } from './harmoniesScore'
 import { SPIRIT_BY_ID } from '../data/harmoniesCards'
 import type { PlayerScore, ScoreCategory } from './harmoniesScore'
 import { turnsLeft } from './harmoniesLogic'
 
-export const HARMONIES_CATEGORIES: Category[] = SCORE_CATEGORIES
 /** This game's tally rows (a Spirit row when the variant is on). */
 export const harmoniesCategories = (st: Pick<HarmoniesState, 'spirits'>): Category[] => categoriesFor(st)
 
