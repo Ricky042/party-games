@@ -1529,6 +1529,8 @@ These are displayed on the home screen below "GAME NIGHT · FULLY AUTOMATED".
 
 121. **Simulate an iPhone 14 on a bigger phone (2026-10-13).** The user wanted to play on their Pro Max at a base iPhone 14's size. Development tools › Simulate iPhone 14 size is an on/off switch, remembered on the phone (`pg-simulate` in localStorage; the page reloads to apply it). `src/design/simulate.ts`: while it's on, `#root` is 390 × 844 at the top of the screen with a transform, so every `position: fixed` screen, sheet and overlay is placed inside it; `--pg-safe-top` / `--pg-safe-bottom` are the iPhone 14's 47 and 34 px; `--pg-app-h` is 844 (`appHeight.ts`); a home indicator is drawn at the frame's foot and a reminder under it. **Code that sizes from the window must use `viewW()` / `viewH()` from `simulate.ts`** (the duel table's inset, Fake Artist's and Two Rooms' card widths, Harmonies' page width, Home's viewport, the role reveal, the lamp pools). CSS media queries still see the real screen. Off inside the phone-size preview's frames (#120).
 
+122. **Solo test mode: a floating switcher instead of the strip (2026-10-13).** The 44 px strip at the top pushed every game down (`--pg-solo-top`), so solo test mode changed the very layouts being tested. `SoloStrip` is now a 48 px hatched round button floating over the game, showing the active player's initials: tap it for a menu of the players and Leave solo test; drag it anywhere out of the way (its place is remembered, `pg-solo-pos`). `App` no longer offsets any screen in solo mode; `--pg-solo-top` is never set, so every screen reading it gets 0.
+
 ---
 
 ## Next Recommended Tasks

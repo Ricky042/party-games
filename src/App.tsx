@@ -161,13 +161,11 @@ function HostAwayBar({ game }: { game: GameHook }) {
 }
 
 function AppRoutes({ game, executing }: { game: GameHook; executing: string | null }) {
-  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, duelGameState, loading, error, roomClosed, setRoomClosed, isSoloMode } = game
+  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, duelGameState, loading, error, roomClosed, setRoomClosed } = game
 
-  // The solo test strip sits above the game. Screens that fill the phone are pinned to the top (Screen
-  // fixedHeight), so they read --pg-solo-top to start below the strip; the padding does the same for the rest.
-  const soloTop = 'calc(44px + var(--pg-safe-top, env(safe-area-inset-top, 0px)))'
-  const soloOffset = (isSoloMode && (gameState || woeGameState || spyfallGameState || trbGameState || harmoniesGameState || duelGameState)
-    ? { paddingTop: soloTop, '--pg-solo-top': soloTop } : {}) as React.CSSProperties
+  // Solo test mode's switcher floats over the game and takes no space (SoloStrip), so every screen keeps the size it
+  // has in real play. (Screens still read --pg-solo-top, which is now never set: 0.)
+  const soloOffset = {} as React.CSSProperties
 
   const inRoom = !!(gameState || faGameState || skullGameState || woeGameState || spyfallGameState || trbGameState || harmoniesGameState || duelGameState)
   useBackGuard(inRoom)
