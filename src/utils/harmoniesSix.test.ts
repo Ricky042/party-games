@@ -30,6 +30,23 @@ function boardWithHabitat(side: BoardSide, card: AnimalCard): Space[] | null {
   return null
 }
 
+describe('Harmonies: who goes first (#129)', () => {
+  it('picks a random first player and keeps the order round the table', () => {
+    const starters = new Set<string>()
+    for (let seed = 1; seed <= 40; seed++) {
+      const st = buildInitialHarmoniesState('ABCDEF', 'p0', 'P0')
+      for (let i = 1; i < 4; i++) { st.players[`p${i}`] = buildHarmoniesPlayer(`p${i}`, `P${i}`, false, i); st.seatOrder.push(`p${i}`) }
+      const next = startHarmonies(st, rng(seed))!
+      starters.add(next.turn)
+      expect(next.seatOrder[0]).toBe(next.turn)
+      const at = ['p0', 'p1', 'p2', 'p3'].indexOf(next.turn)
+      expect(next.seatOrder).toEqual([0, 1, 2, 3].map(k => `p${(at + k) % 4}`))
+      next.seatOrder.forEach((id, i) => expect(next.players[id].seatIndex).toBe(i))
+    }
+    expect(starters.size).toBe(4)
+  })
+})
+
 describe('Harmonies at five and six players', () => {
   it('seats six', () => {
     const st = room(6)!

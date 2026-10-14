@@ -19,7 +19,7 @@ function room(players = 2, side: BoardSide = 'A'): HarmoniesState {
   const st = buildInitialHarmoniesState('ABCDEF', 'p0', 'P0')
   for (let i = 1; i < players; i++) { st.players[`p${i}`] = buildHarmoniesPlayer(`p${i}`, `P${i}`, false, i); st.seatOrder.push(`p${i}`) }
   st.side = side
-  return startHarmonies(st, rng(7))!
+  return startHarmonies(st, rng(7), 0)!
 }
 
 const sp = (...stack: TokenColour[]): Space => ({ stack })
@@ -209,7 +209,7 @@ describe('Harmonies: Nature\'s Spirits', () => {
     const st = buildInitialHarmoniesState('ABCDEF', 'p0', 'P0')
     st.players.p1 = buildHarmoniesPlayer('p1', 'P1', false, 1); st.seatOrder.push('p1')
     st.spirits = true
-    return startHarmonies(st, rng(9))!
+    return startHarmonies(st, rng(9), 0)!
   }
 
   it('deals two to each player, and starts once everyone has kept one', () => {

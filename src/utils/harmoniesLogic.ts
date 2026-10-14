@@ -72,7 +72,8 @@ export function buildInitialHarmoniesState(roomCode: string, hostId: string, hos
 }
 
 /** Deal a new game: fresh boards, the bag shuffled into five dishes of three, the deck into a row of five. */
-export function startHarmonies(st: HarmoniesState, rng: Rng = Math.random): HarmoniesState | null {
+/** `first`: which seat starts (for tests); left out, it's random. */
+export function startHarmonies(st: HarmoniesState, rng: Rng = Math.random, first?: number): HarmoniesState | null {
   const seats = st.seatOrder.filter(id => st.players[id])
   if (seats.length < HARMONIES_MIN_PLAYERS || seats.length > HARMONIES_MAX_PLAYERS) return null
   const big = seats.length >= BIG_TABLE
@@ -81,24 +82,28 @@ export function startHarmonies(st: HarmoniesState, rng: Rng = Math.random): Harm
   const supply = Array.from({ length: DISHES }, () => bag.splice(0, 3))
   const deck = shuffled([...ANIMAL_CARDS, ...(big ? EXTRA_ANIMAL_CARDS : [])].map(c => c.id), rng)
   const row = deck.splice(0, ROW_SIZE)
+  // A random first player (#129). The seat order turns so they sit first (the order round the table is kept), since
+  // the turn order and the last round both count from the first seat.
+  const starter = first ?? Math.floor(rng() * seats.length)
+  const order = [...seats.slice(starter), ...seats.slice(0, starter)]
   const players: Record<string, HarmoniesPlayer> = {}
-  seats.forEach((id, seatIndex) => {
+  order.forEach((id, seatIndex) => {
     players[id] = reseat(st.players[id], seatIndex, emptyBoard(st.side))
   })
   // Nature's Spirits: everyone is dealt two and keeps one before the first turn (a bot keeps one at once)
   if (st.spirits) {
     const spirits = shuffled([...SPIRIT_CARDS, ...(big ? EXTRA_SPIRIT_CARDS : [])].map(c => c.id), rng)
-    for (const id of seats) {
+    for (const id of order) {
       const pair: [string, string] = [spirits.shift()!, spirits.shift()!]
       if (players[id].bot) { players[id].spiritId = pair[0]; players[id].cards = [{ cardId: pair[0], cubesLeft: 1 }] }
       else players[id].spiritChoice = pair
     }
   }
-  const choosing = seats.some(id => players[id].spiritChoice)
+  const choosing = order.some(id => players[id].spiritChoice)
   return {
     gameType: 'harmonies', roomCode: st.roomCode, hostId: st.hostId, createdAt: st.createdAt,
     side: st.side, spirits: st.spirits, runningScores: st.runningScores,
-    phase: choosing ? 'spirits' : 'playing', players, seatOrder: seats, turn: seats[0], round: 0,
+    phase: choosing ? 'spirits' : 'playing', players, seatOrder: order, turn: order[0], round: 0,
     supply, bag, bagCount: bag.length, row, deck, deckCount: deck.length,
   }
 }

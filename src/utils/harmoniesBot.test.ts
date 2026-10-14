@@ -17,7 +17,7 @@ function table(levels: BotLevel[], seed = 3, side: 'A' | 'B' = 'A'): HarmoniesSt
   st.players.b0.bot = levels[0]
   levels.slice(1).forEach((level, i) => { st.players[`b${i + 1}`] = buildHarmoniesBot(`b${i + 1}`, `B${i + 1}`, level, i + 1); st.seatOrder.push(`b${i + 1}`) })
   st.side = side
-  return startHarmonies(st, rng(seed))!
+  return startHarmonies(st, rng(seed), 0)!
 }
 
 function playToEnd(st: HarmoniesState, seed = 11): { end: HarmoniesState; steps: number } {

@@ -28,6 +28,8 @@ A landscape-building tile game for 1 to 4 seats, any of which can be a bot (exce
 - **Nature's Spirits** (decision #95): a lobby setting. Each player is dealt two and keeps one (`phase: 'spirits'`, `pickSpirit`; a bot keeps one at once). A spirit is held as a card with one cube (it counts towards the four) and scores nothing itself; once its cube is on the board, `spiritPoints` adds its bonus (a `spirit` category, and a Spirit row in the tally).
 - **Not built:** first-game hints. The host gets "Skip {name}'s turn" when a human whose turn it is has dropped.
 - **Leaving** mid-game marks you away (the room stays); in the lobby it removes your seat. Closing the app pauses a game; the room is kept for a week (#102).
+- **Who goes first is random** (#129): `startHarmonies` turns the seat order so a random player sits first, keeping
+  the order round the table; turn order and the last round count from the first seat. Tests pass `first` to fix it.
 - **Solo test mode** covers Harmonies, 1 to 4 seats (#93).
 - **Small things:** each animal card has a strip in the colour of the token its cube goes on (`cardGround`, #103); the current player's chip keeps its score (#104); a building in a habitat takes any base (`stackMatches`, #95).
 - **To re-measure:** the Hard bot's settings (#97) were tuned under the old river rule.
