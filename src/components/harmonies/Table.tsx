@@ -89,6 +89,8 @@ export function seatLabel(s: SeatView, scores: boolean): string {
 /** Every seat in turn order. The current player's chip is raised and ringed in the accent; a chip opens that board. */
 export function PlayerStrip({ seats, scores, onOpen }: { seats: SeatView[]; scores: boolean; onOpen?: (id: string) => void }) {
   const { lamp } = useGameTheme()
+  // five or six players (#127): no room for names, so each chip is the avatar (initials) and the score or status
+  const tight = seats.length > 4
   return (
     <div role="list" aria-label="Players, in turn order" style={{ display: 'flex', gap: 3, padding: '0 12px', flex: 'none' }}>
       {seats.map(s => (
@@ -100,10 +102,10 @@ export function PlayerStrip({ seats, scores, onOpen }: { seats: SeatView[]; scor
             }}>
             <PlayerAvatar seat={s} size={26} behind={s.playing ? lamp.raised : lamp.table} />
             <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, textAlign: 'left' }}>
-              <span style={{ ...T.small, fontWeight: 620, lineHeight: '16px', color: s.you ? C.chalk : C.chalk, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.you ? 'You' : s.name}</span>
+              {!tight && <span style={{ ...T.small, fontWeight: 620, lineHeight: '16px', color: s.you ? C.chalk : C.chalk, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.you ? 'You' : s.name}</span>}
               <span style={{ ...T.small, fontSize: 12, lineHeight: '14px', color: s.playing ? lamp.accent : chalkA(0.75), whiteSpace: 'nowrap' }}>
                 {/* the points stay up while someone plays: the raised, ringed chip already says whose turn it is */}
-                {s.away ? 'Away' : scores && s.score != null ? `${s.score}` : s.playing ? (s.thinking ? 'Thinking' : 'Playing') : s.turnLeft ? 'One more' : s.bot ? 'Bot' : ' '}
+                {s.away ? 'Away' : scores && s.score != null ? `${s.score}` : tight ? '' : s.playing ? (s.thinking ? 'Thinking' : 'Playing') : s.turnLeft ? 'One more' : s.bot ? 'Bot' : ' '}
               </span>
             </span>
           </button>
@@ -170,7 +172,7 @@ export function SupplyBoard({ supply, bagCount, width, onTake, taken, refill, di
   const bag = 36, gap = 5
   const dish = Math.min(dishMax, Math.floor((width - 32 - bag - gap * 5) / 5))
   return (
-    <div role="group" aria-label="The supply" style={{ display: 'flex', alignItems: 'center', gap, padding: '0 16px', flex: 'none' }}>
+    <div role="group" aria-label="The supply" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap, padding: '0 16px', flex: 'none' }}>
       <Bag count={bagCount} low={bagCount < 15} />
       {supply.map((tokens, i) => (
         <Dish key={i} index={i} tokens={taken === i ? [] : tokens} size={dish} onClick={onTake && taken == null ? () => onTake(i) : undefined}
@@ -191,7 +193,7 @@ export function CardRow({ cards, width, onOpen, picked, enter, variant = 'mini' 
 }) {
   const gap = Math.max(2, Math.min(8, Math.floor((width - 32 - 5 * 64) / 4)))
   return (
-    <div role="group" aria-label="Animal cards" style={{ display: 'flex', gap, padding: '0 16px', flex: 'none' }}>
+    <div role="group" aria-label="Animal cards" style={{ display: 'flex', justifyContent: 'center', gap, padding: '0 16px', flex: 'none' }}>
       {cards.map((c, i) => c
         ? <AnimalCard key={c.id} card={c} size={variant} onClick={onOpen ? () => onOpen(c.id) : undefined} ring={picked === c.id ? 'picked' : undefined}>
             {enter === i && <span className="pg-hm-card-in" aria-hidden style={{ position: 'absolute', inset: 0 }} />}
@@ -214,7 +216,7 @@ export function HeldRow({ held, finished, spirit, onOpen, onFinished, onSpirit, 
   const { lamp } = useGameTheme()
   const total = finished.reduce((t, c) => t + cardScore(c, 0), 0)
   return (
-    <div role="group" aria-label="Your cards" style={{ display: 'flex', gap: 5, padding: '0 16px', alignItems: 'flex-start', flex: 'none' }}>
+    <div role="group" aria-label="Your cards" style={{ display: 'flex', justifyContent: 'center', gap: 5, padding: '0 16px', alignItems: 'flex-start', flex: 'none' }}>
       {Array.from({ length: 4 }, (_, i) => {
         const h = held[i]
         if (!h) return <EmptyCardSlot key={`e${i}`} size={variant} note={i === held.length ? 'Up to 4' : undefined} />
@@ -226,7 +228,7 @@ export function HeldRow({ held, finished, spirit, onOpen, onFinished, onSpirit, 
           </AnimalCard>
         )
       })}
-      <div style={{ display: 'flex', flexDirection: variant === 'chip' ? 'row' : 'column', alignItems: 'center', gap: 2, marginLeft: 'auto', width: variant === 'chip' ? undefined : 56 }}>
+      <div style={{ display: 'flex', flexDirection: variant === 'chip' ? 'row' : 'column', alignItems: 'center', gap: 2, marginLeft: 6, width: variant === 'chip' ? undefined : 56 }}>
         {spirit && variant === 'held' && (
           <button type="button" className="pg-focus" onClick={onSpirit} aria-label={`Your Nature's Spirit: ${spirit.name}. ${spirit.rule} ${spirit.points} each`}
             style={{ width: 56, height: 40, borderRadius: 7, background: '#2B2F4A', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 3, boxShadow: '0 2px 0 #151829' }}>

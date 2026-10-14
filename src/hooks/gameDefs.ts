@@ -111,7 +111,7 @@ export const GAME_DEFS: { [K in GameKey]: GameDef<K> } = {
   twoRooms: { normalize: normalizeTRBGame, initial: buildInitialTRBState, player: buildTRBPlayer, hostIdOnRoom: true },
   harmonies: {
     normalize: normalizeHarmonies, initial: buildInitialHarmoniesState, player: buildHarmoniesPlayer, hostIdOnRoom: true,
-    maxPlayers: HARMONIES_MAX_PLAYERS, fullMessage: 'This table is full: Harmonies seats four.',
+    maxPlayers: HARMONIES_MAX_PLAYERS, fullMessage: 'This table is full: Harmonies seats six.',
   },
   duel: {
     normalize: normalizeDuel, initial: buildInitialDuelState, player: buildDuelPlayer, hostIdOnRoom: true,

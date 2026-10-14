@@ -1,0 +1,106 @@
+import { describe, it, expect } from 'vitest'
+import { buildInitialHarmoniesState, buildHarmoniesPlayer, startHarmonies, habitatMatches, emptyBoard, bagSizeFor } from './harmoniesLogic'
+import { spiritCount } from './harmoniesScore'
+import { ANIMAL_CARDS, EXTRA_ANIMAL_CARDS, EXTRA_SPIRIT_CARDS, SPIRIT_CARDS, CARD_BY_ID, SPIRIT_BY_ID } from '../data/harmoniesCards'
+import { indexAt } from '../components/harmonies/hexGrid'
+import type { AnimalCard, BoardSide, Space } from '../types/harmonies'
+
+// Five and six players (decision #127): a bigger bag, and our own extra animals and spirits in the deck.
+
+function rng(seed: number) {
+  let s = seed
+  return () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296 }
+}
+function room(players: number, spirits = false) {
+  const st = buildInitialHarmoniesState('ABCDEF', 'p0', 'P0')
+  for (let i = 1; i < players; i++) { st.players[`p${i}`] = buildHarmoniesPlayer(`p${i}`, `P${i}`, false, i); st.seatOrder.push(`p${i}`) }
+  st.spirits = spirits
+  return startHarmonies(st, rng(11))
+}
+
+/** A board with the card's habitat built somewhere it fits, unturned. */
+function boardWithHabitat(side: BoardSide, card: AnimalCard): Space[] | null {
+  for (let q = 0; q < 7; q++) for (let r = -6; r < 7; r++) {
+    const at = card.pattern.map(p => indexAt(side, q + p.dq, r + p.dr))
+    if (at.some(i => i < 0)) continue
+    const board = emptyBoard(side)
+    at.forEach((i, k) => { board[i] = { stack: [...card.pattern[k].stack] } })
+    return board
+  }
+  return null
+}
+
+describe('Harmonies at five and six players', () => {
+  it('seats six', () => {
+    const st = room(6)!
+    expect(st.seatOrder).toHaveLength(6)
+    expect(room(7)).toBeNull()
+  })
+
+  it('fills the bag half as big again from five players, and leaves one to four alone', () => {
+    expect(bagSizeFor(4)).toBe(120)
+    expect(bagSizeFor(5)).toBe(180)
+    expect(bagSizeFor(6)).toBe(180)
+    expect(room(6)!.bag).toHaveLength(180 - 15)
+    expect(room(4)!.bag).toHaveLength(120 - 15)
+  })
+
+  it('adds the 16 extra animals to the deck only from five players', () => {
+    const big = room(5)!
+    expect(new Set([...big.row, ...big.deck]).size).toBe(48)
+    const small = room(4)!
+    const dealt = new Set([...small.row, ...small.deck])
+    expect(dealt.size).toBe(32)
+    expect(EXTRA_ANIMAL_CARDS.some(c => dealt.has(c.id))).toBe(false)
+  })
+
+  it('deals two spirits each to six players from the 15', () => {
+    const st = room(6, true)!
+    const dealt = st.seatOrder.flatMap(id => st.players[id].spiritChoice ?? [])
+    expect(dealt).toHaveLength(12)
+    expect(new Set(dealt).size).toBe(12)
+    expect(dealt.every(id => id in SPIRIT_BY_ID)).toBe(true)
+    const four = room(4, true)!
+    const dealtFour = four.seatOrder.flatMap(id => four.players[id].spiritChoice ?? [])
+    expect(dealtFour.every(id => SPIRIT_CARDS.some(c => c.id === id))).toBe(true)
+  })
+
+  it('gives every extra card a connected habitat with one animal space, a rising ladder and a unique id', () => {
+    const ids = [...ANIMAL_CARDS, ...EXTRA_ANIMAL_CARDS, ...SPIRIT_CARDS, ...EXTRA_SPIRIT_CARDS].map(c => c.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(EXTRA_ANIMAL_CARDS).toHaveLength(16)
+    expect(EXTRA_SPIRIT_CARDS).toHaveLength(5)
+    for (const c of [...EXTRA_ANIMAL_CARDS, ...EXTRA_SPIRIT_CARDS]) {
+      expect(c.pattern.filter(p => p.animal), c.id).toHaveLength(1)
+      const key = (p: { dq: number; dr: number }) => `${p.dq},${p.dr}`
+      const seen = new Set([key(c.pattern[0])]), queue = [c.pattern[0]]
+      while (queue.length) {
+        const p = queue.shift()!
+        for (const o of c.pattern) {
+          const dq = o.dq - p.dq, dr = o.dr - p.dr
+          const touches = Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr) === 2
+          if (touches && !seen.has(key(o))) { seen.add(key(o)); queue.push(o) }
+        }
+      }
+      expect(seen.size, c.id).toBe(c.pattern.length)
+    }
+    for (const c of EXTRA_ANIMAL_CARDS) expect([...c.scores].sort((a, b) => a - b), c.id).toEqual(c.scores)
+  })
+
+  it('finds every extra habitat when it is built on a board, the river and the fork included', () => {
+    for (const card of [...EXTRA_ANIMAL_CARDS, ...EXTRA_SPIRIT_CARDS.map(s => CARD_BY_ID[s.id])]) {
+      for (const side of ['A', 'B'] as BoardSide[]) {
+        const board = boardWithHabitat(side, card)
+        expect(board, `${card.id} fits side ${side}`).not.toBeNull()
+        expect(habitatMatches(side, board!, card).length, `${card.id} on side ${side}`).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it('scores the extra spirits from what is already counted', () => {
+    const board = emptyBoard('A')
+    board[0] = { stack: ['water'] }; board[1] = { stack: ['water'] }; board[4] = { stack: ['foliage'] }
+    const heron = SPIRIT_BY_ID.spiritHeron
+    expect(heron.bonus.reduce((t, b) => t + b.points * spiritCount(b.count, 'A', board), 0)).toBe(3 * 2 + 2 * 1)
+  })
+})

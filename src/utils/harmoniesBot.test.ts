@@ -33,6 +33,13 @@ function playToEnd(st: HarmoniesState, seed = 11): { end: HarmoniesState; steps:
 }
 
 describe('the Harmonies bot', () => {
+  it('plays a six-player game with the bigger bag and the extra cards to the end (#127)', () => {
+    const { end } = playToEnd(table(['easy', 'medium', 'hard', 'easy', 'medium', 'hard'], 5), 13)
+    expect(end.phase).toBe('ended')
+    expect(end.seatOrder).toHaveLength(6)
+    expect(harmoniesWinners(end).winners.length).toBeGreaterThan(0)
+  }, 60_000)
+
   it('plays whole games to the end by the rules, at every level and on both sides', () => {
     for (const side of ['A', 'B'] as const) {
       for (const levels of [['easy'], ['medium', 'medium'], ['hard', 'easy', 'medium'], ['easy', 'medium', 'hard', 'hard']] as BotLevel[][]) {

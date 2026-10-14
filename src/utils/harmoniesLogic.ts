@@ -8,17 +8,23 @@
 //   the end = the bag can't refill a dish, or a player has two or fewer empty spaces; play goes on until everyone
 //             has had the same number of turns.
 import type { AnimalCard, BoardSide, BotLevel, HarmoniesPlayer, HarmoniesState, Space, TokenColour, TurnInProgress } from '../types/harmonies'
-import { ANIMAL_CARDS, CARD_BY_ID, SPIRIT_CARDS, SPIRIT_BY_ID } from '../data/harmoniesCards'
+import { ANIMAL_CARDS, CARD_BY_ID, EXTRA_ANIMAL_CARDS, EXTRA_SPIRIT_CARDS, SPIRIT_CARDS, SPIRIT_BY_ID } from '../data/harmoniesCards'
 import { SPACE_COUNT, patternSpaces } from '../components/harmonies/hexGrid'
 
 export const HARMONIES_MIN_PLAYERS = 1
-export const HARMONIES_MAX_PLAYERS = 4
+export const HARMONIES_MAX_PLAYERS = 6
+/** From this many players the bag is half as big again and our own extra animals and spirits join the deck (#127). */
+export const BIG_TABLE = 5
 export const MAX_HELD_CARDS = 4
 export const DISHES = 5
 export const ROW_SIZE = 5
 
 /** The bag: 120 tokens. */
 export const BAG_COUNTS: Record<TokenColour, number> = { water: 23, mountain: 23, trunk: 21, foliage: 19, field: 19, building: 15 }
+/** Five or six players: each colour × 1.5, 180 in all, so a game lasts about as many turns each as with four. */
+export const BIG_BAG_COUNTS: Record<TokenColour, number> = { water: 35, mountain: 35, trunk: 32, foliage: 28, field: 28, building: 22 }
+export const bagCountsFor = (players: number) => (players >= BIG_TABLE ? BIG_BAG_COUNTS : BAG_COUNTS)
+export const bagSizeFor = (players: number) => Object.values(bagCountsFor(players)).reduce((t, n) => t + n, 0)
 
 type Rng = () => number
 
@@ -69,9 +75,11 @@ export function buildInitialHarmoniesState(roomCode: string, hostId: string, hos
 export function startHarmonies(st: HarmoniesState, rng: Rng = Math.random): HarmoniesState | null {
   const seats = st.seatOrder.filter(id => st.players[id])
   if (seats.length < HARMONIES_MIN_PLAYERS || seats.length > HARMONIES_MAX_PLAYERS) return null
-  const bag = shuffled((Object.keys(BAG_COUNTS) as TokenColour[]).flatMap(c => Array.from({ length: BAG_COUNTS[c] }, () => c)), rng)
+  const big = seats.length >= BIG_TABLE
+  const counts = bagCountsFor(seats.length)
+  const bag = shuffled((Object.keys(counts) as TokenColour[]).flatMap(c => Array.from({ length: counts[c] }, () => c)), rng)
   const supply = Array.from({ length: DISHES }, () => bag.splice(0, 3))
-  const deck = shuffled(ANIMAL_CARDS.map(c => c.id), rng)
+  const deck = shuffled([...ANIMAL_CARDS, ...(big ? EXTRA_ANIMAL_CARDS : [])].map(c => c.id), rng)
   const row = deck.splice(0, ROW_SIZE)
   const players: Record<string, HarmoniesPlayer> = {}
   seats.forEach((id, seatIndex) => {
@@ -79,7 +87,7 @@ export function startHarmonies(st: HarmoniesState, rng: Rng = Math.random): Harm
   })
   // Nature's Spirits: everyone is dealt two and keeps one before the first turn (a bot keeps one at once)
   if (st.spirits) {
-    const spirits = shuffled(SPIRIT_CARDS.map(c => c.id), rng)
+    const spirits = shuffled([...SPIRIT_CARDS, ...(big ? EXTRA_SPIRIT_CARDS : [])].map(c => c.id), rng)
     for (const id of seats) {
       const pair: [string, string] = [spirits.shift()!, spirits.shift()!]
       if (players[id].bot) { players[id].spiritId = pair[0]; players[id].cards = [{ cardId: pair[0], cubesLeft: 1 }] }

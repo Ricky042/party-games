@@ -1,5 +1,5 @@
 // Harmonies: the end-of-game tally (final_A/harmonies/HANDOFF_HARMONIES.md §6.1).
-// A table that fits four players on a phone: a row per category, a column per player, the total underneath.
+// A table that fits up to six players on a phone (five and six since #127): a row per category, a column per player, the total underneath.
 // The tally counts up one category at a time (`shown` rows are filled; the next one counts, class pg-hm-count).
 // The winner's column is marked by its total plate (Chalk, with a laurel) and the word "Winner"; ties say "Tied".
 
@@ -63,18 +63,19 @@ export function ScoreTable({ side, columns, categories, shown = categories.lengt
   const winners = done ? columns.filter(c => c.total === best).map(c => c.seat.id) : []
   const tie = winners.length > 1
   const col = `repeat(${columns.length}, minmax(0, 1fr))`
+  const many = columns.length > 4   // five or six players (#127): a narrower label column and narrower heads
   const cell = (children: ReactNode, key: string, extra?: React.CSSProperties) =>
     <div key={key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', ...extra }}>{children}</div>
   return (
-    <div role="table" aria-label="Scores" style={{ display: 'grid', gridTemplateColumns: `104px ${col}`, rowGap: 0, columnGap: 4 }}>
+    <div role="table" aria-label="Scores" style={{ display: 'grid', gridTemplateColumns: `${many ? 80 : 104}px ${col}`, rowGap: 0, columnGap: 4 }}>
       <div role="row" style={{ display: 'contents' }}>
         <div role="columnheader" style={{ ...T.small, color: chalkA(0.75), alignSelf: 'end', paddingBottom: 6 }}>{side === 'A' ? 'Side A' : 'Side B'}</div>
         {columns.map(c => (
           <div role="columnheader" key={c.seat.id} style={{ display: 'flex', justifyContent: 'center' }}>
             <button type="button" className="pg-focus" onClick={() => onOpen?.(c.seat.id)} aria-label={`${c.seat.you ? 'Your' : `${c.seat.name}'s`} board, with what scored`}
-              style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: '4px 2px 6px', minWidth: 44, minHeight: 44, background: 'transparent' }}>
+              style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: '4px 2px 6px', minWidth: many ? 36 : 44, minHeight: 44, background: 'transparent' }}>
               <PlayerAvatar seat={{ ...c.seat, playing: false }} size={28} />
-              <span style={{ ...T.small, fontSize: 12, lineHeight: '14px', fontWeight: 620, color: C.chalk, maxWidth: 64, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.seat.you ? 'You' : c.seat.name}</span>
+              <span style={{ ...T.small, fontSize: 12, lineHeight: '14px', fontWeight: 620, color: C.chalk, maxWidth: many ? 40 : 64, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.seat.you ? 'You' : c.seat.name}</span>
             </button>
           </div>
         ))}

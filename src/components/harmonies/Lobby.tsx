@@ -1,11 +1,12 @@
 // Harmonies: the lobby, "the open box" (final_A/harmonies/HANDOFF_HARMONIES.md §4).
 // The game's box lies open on the table (lobby2 style: an object in its own colours). Inside, on the card insert:
-// the room code printed on the rules sheet, the cloth bag, and four player boards in their slots — the seats.
+// the room code printed on the rules sheet, the cloth bag, and the player boards in their slots — the seats.
 //   a player's board: their disc on it, their name (YOU: the Highlighter "You" plate, as on every paper surface)
 //   a bot's board: the bot's face, its name and its level (1–3 leaves + the word); the host taps it to change or remove
 //   an empty slot: dashed; the host's says "Add a bot"
 //   an away player: dimmed, "Away"; the host taps it to put a bot in their seat
-// Players join by code; seats fill in join order. Nothing here scrolls (four seats always fit).
+// Players join by code; seats fill in join order. Nothing here scrolls: four seats sit two by two, and six (#127)
+// sit three by two at a smaller size.
 
 import type { CSSProperties, ReactNode } from 'react'
 import { T, inkA } from '../../design/tokens'
@@ -68,28 +69,28 @@ export function seatSummary(s: LobbySeat): string {
 }
 
 /** One seat: a board in its slot with the player on it. */
-export function SeatSlot({ seat, side, isHost, onTap, fresh }: { seat: LobbySeat; side: BoardSide; isHost: boolean; onTap?: () => void; fresh?: boolean }) {
+export function SeatSlot({ seat, side, isHost, onTap, fresh, compact }: { seat: LobbySeat; side: BoardSide; isHost: boolean; onTap?: () => void; fresh?: boolean; compact?: boolean }) {
   const { lamp } = useGameTheme()
   const tappable = !!onTap && (seat.empty ? isHost : isHost && (!!seat.bot || !!seat.away))
   const body: ReactNode = (
     <>
-      <span style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: 84,
+      <span style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: compact ? 62 : 84,
         borderRadius: 8, background: BOX.insertShade, boxShadow: `inset 0 2px 0 ${inkA(0.18)}` }}>
-        {!seat.empty && <span style={{ opacity: seat.away ? 0.5 : 1 }}><SlotBoard side={side} w={104} /></span>}
+        {!seat.empty && <span style={{ opacity: seat.away ? 0.5 : 1 }}><SlotBoard side={side} w={compact ? 76 : 104} /></span>}
         {seat.empty
           ? <span style={{ position: 'absolute', inset: 6, borderRadius: 6, border: `1.5px dashed ${BOX.inkSoft}`, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, ...T.label, color: BOX.inkSoft }}>
-              {isHost ? <><Icon name="plus" size={18} color={BOX.ink} /><span style={{ color: BOX.ink }}>Add a bot</span></> : 'Open'}
+              {isHost ? <><Icon name="plus" size={18} color={BOX.ink} /><span style={{ color: BOX.ink }}>{compact ? 'Bot' : 'Add a bot'}</span></> : 'Open'}
             </span>
           : <span className={fresh ? 'pg-seat-drop' : undefined} style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)' }}>
-              <PlayerAvatar seat={{ ...seat, mark: undefined, playing: false }} size={40} behind={BOX.board} />
+              <PlayerAvatar seat={{ ...seat, mark: undefined, playing: false }} size={compact ? 32 : 40} behind={BOX.board} />
             </span>}
       </span>
       {!seat.empty && (
         <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 7, height: 18 }}>
           {seat.you
             ? <span style={{ height: 16, padding: '0 8px', borderRadius: 999, background: lamp.you, color: lamp.onYou, fontSize: 12, lineHeight: '16px', fontWeight: 720 }}>You</span>
-            : <span style={{ ...T.label, fontWeight: 620, color: BOX.ink, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 110 }}>{seat.name}</span>}
-          {seat.bot && <span style={{ display: 'flex', alignItems: 'center', gap: 4, ...T.small, color: BOX.inkSoft }}><LevelLeaves n={BOT_LEVELS[seat.bot].leaves} />{BOT_LEVELS[seat.bot].label}</span>}
+            : <span style={{ ...T.label, fontWeight: 620, color: BOX.ink, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: compact ? 64 : 110 }}>{seat.name}</span>}
+          {seat.bot && !compact && <span style={{ display: 'flex', alignItems: 'center', gap: 4, ...T.small, color: BOX.inkSoft }}><LevelLeaves n={BOT_LEVELS[seat.bot].leaves} />{BOT_LEVELS[seat.bot].label}</span>}
           {seat.away && <span style={{ ...T.small, color: BOX.inkSoft }}>Away</span>}
           {tappable && <Icon name="chevron" size={14} color={BOX.inkSoft} />}
         </span>
@@ -107,7 +108,7 @@ export function SeatSlot({ seat, side, isHost, onTap, fresh }: { seat: LobbySeat
 /** The whole scene: goes in LobbyLayout's `scene`. */
 export function HarmoniesLobbyScene({ code, joined, note, seats, side, isHost, onSeat, bagCount = 120 }: {
   code: string; joined: number; note?: string
-  /** always four: filled seats first, then empty slots */
+  /** one per seat (four, or six): filled seats first, then empty slots */
   seats: LobbySeat[]; side: BoardSide; isHost: boolean
   onSeat?: (index: number) => void
   bagCount?: number
@@ -122,12 +123,12 @@ export function HarmoniesLobbyScene({ code, joined, note, seats, side, isHost, o
         </svg>
         <div style={{ position: 'relative', flex: 1, minHeight: 0, borderRadius: 5, background: BOX.insert, padding: '12px 12px 10px', display: 'flex', flexDirection: 'column', boxShadow: `inset 0 0 0 1px ${inkA(0.12)}` }}>
           <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-            <div style={{ flex: 1, minWidth: 0 }}><CodeBlock code={code} rangeText="1 to 4 players" tone="ink" ink={BOX.ink} labelColor={BOX.inkSoft} /></div>
+            <div style={{ flex: 1, minWidth: 0 }}><CodeBlock code={code} rangeText="1 to 6 players" tone="ink" ink={BOX.ink} labelColor={BOX.inkSoft} /></div>
             <BagOnInsert count={bagCount} />
           </div>
           <JoinedRow joined={joined} note={note} strong={BOX.ink} color={BOX.inkSoft} style={{ marginTop: 10 }} />
-          <div data-part="seats" style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: '1fr 1fr', gridAutoRows: 'min-content', alignContent: 'center', gap: '12px 10px', paddingTop: 10 }}>
-            {seats.map((s, i) => <SeatSlot key={s.id} seat={s} side={side} isHost={isHost} onTap={onSeat ? () => onSeat(i) : undefined} />)}
+          <div data-part="seats" style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: seats.length > 4 ? '1fr 1fr 1fr' : '1fr 1fr', gridAutoRows: 'min-content', alignContent: 'center', gap: '12px 10px', paddingTop: 10 }}>
+            {seats.map((s, i) => <SeatSlot key={s.id} seat={s} side={side} isHost={isHost} compact={seats.length > 4} onTap={onSeat ? () => onSeat(i) : undefined} />)}
           </div>
         </div>
       </div>

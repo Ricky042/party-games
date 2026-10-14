@@ -141,7 +141,7 @@ export const GAMES: GameFlavor[] = [
   // Harmonies (final_A/harmonies/HANDOFF_HARMONIES.md §2): a moss lamp, hue 118, between Two Rooms (60) and Spyfall (151).
   // The board game: the phone is your board. On Home it's the first box in the table row, where Prey was (Prey is
   // now in More games only).
-  { id: 'harmonies', name: 'Harmonies', shortName: 'Harmonies', players: '1–4', shelf: 'more',
+  { id: 'harmonies', name: 'Harmonies', shortName: 'Harmonies', players: '1–6', shelf: 'more',
     blurb: 'Build a landscape, one token at a time, and give its animals a home.',
     hue: 118, emblem: 'harmonies', cardBack: 'meadow',
     lamp: {

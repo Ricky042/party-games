@@ -36,6 +36,10 @@ const LINE3: Shape = [[0, 0], [1, 0], [2, 0]]
 const BEND: Shape = [[0, 0], [1, 0], [-1, 1]]
 const TRIANGLE: Shape = [[0, 0], [1, 0], [0, 1]]
 const DIAMOND: Shape = [[0, 0], [0, 1], [1, 0], [-1, 1]]
+// Our own shapes, for the five-and-six-player cards (decision #127): a straight row of four, and a centre space with
+// three around it, every other neighbour (a Y).
+const LINE4: Shape = [[0, 0], [1, 0], [2, 0], [3, 0]]
+const FORK: Shape = [[0, 0], [1, 0], [0, -1], [-1, 1]]
 
 /** A habitat: the shape's spaces in order, each with its stack; `animal` is the index of the cube's space. */
 function habitat(shape: Shape, stacks: TokenColour[][], animal: number): PatternSpace[] {
@@ -88,6 +92,26 @@ export const ANIMAL_CARDS: AnimalCard[] = [
   card('lizard', 'Lizard', 'paw', [5, 10, 16], habitat(LINE3, [BUILDING, FIELD, FIELD], 0)),
 ]
 
+/** Our own 16 animals, added to the deck only when five or six play (decision #127). Not official; not playtested. */
+export const EXTRA_ANIMAL_CARDS: AnimalCard[] = [
+  card('moose', 'Moose', 'paw', [3, 6, 10, 15], habitat(LINE2, [W, TREE], 0)),
+  card('marmot', 'Marmot', 'paw', [2, 5, 9, 14], habitat(LINE2, [BUSH, M2], 0)),
+  card('swallow', 'Barn swallow', 'paw', [2, 4, 8, 13], habitat(LINE2, [BUILDING, FIELD], 0)),
+  card('lynx', 'Lynx', 'paw', [3, 7, 12], habitat(LINE2, [M2, TREE], 0)),
+  card('salmon', 'Salmon', 'paw', [4, 9, 15], habitat(LINE3, [W, W, M2], 0)),
+  card('woodpecker', 'Woodpecker', 'paw', [5, 11], habitat(LINE3, [TALL, TALL, BUILDING], 0)),
+  card('goose', 'Goose', 'paw', [4, 9, 15], habitat(LINE3, [W, FIELD, FIELD], 0)),
+  card('redFox', 'Red fox', 'fox', [5, 11], habitat(TRIANGLE, [FIELD, TREE, TREE], 0)),
+  card('snowLeopard', 'Snow leopard', 'paw', [5, 12], habitat(TRIANGLE, [M2, TALL, TALL], 0)),
+  card('ibex', 'Ibex', 'goat', [6, 13], habitat(BEND, [M3, M2, M2], 0)),
+  card('elk', 'Elk', 'stag', [6, 14], habitat(DIAMOND, [TALL, BUSH, BUSH, BUSH], 0)),
+  card('swan', 'Swan', 'heron', [5, 12], habitat(DIAMOND, [W, W, W, TREE], 0)),
+  card('eel', 'Eel', 'paw', [4, 9, 15], habitat(LINE4, [W, W, W, W], 0)),
+  card('eagle', 'Eagle', 'paw', [7, 16], habitat(LINE4, [M3, M2, M1, FIELD], 0)),
+  card('bison', 'Bison', 'paw', [5, 11], habitat(FORK, [FIELD, FIELD, FIELD, M1], 0)),
+  card('pheasant', 'Pheasant', 'paw', [5, 12], habitat(FORK, [BUSH, FIELD, FIELD, TREE], 0)),
+]
+
 // Nature's Spirits (the variant; the host turns it on in the lobby). Each player is dealt two and keeps one; it's
 // held like an animal card and counts towards the four; it has a single cube, worth nothing itself; once that cube
 // is on your board, the spirit's bonus is scored at the end. `bonus` lists what it pays for (utils/harmoniesScore).
@@ -134,12 +158,40 @@ export const SPIRIT_CARDS: SpiritCard[] = [
     pattern: habitat(LINE3, [TREE, W, TREE], 1) },
 ]
 
-export const SPIRIT_BY_ID: Record<string, SpiritCard> = Object.fromEntries(SPIRIT_CARDS.map(c => [c.id, c]))
+/** Our own 5 spirits, added only when five or six play (decision #127). Each pays for things already counted. */
+export const EXTRA_SPIRIT_CARDS: SpiritCard[] = [
+  { id: 'spiritBear', name: 'Spirit of the bear', glyph: 'paw', points: 4, badge: '+3 · +4',
+    rule: '3 more for each mountain one high, and 4 more for each tall tree.',
+    bonus: [{ count: 'mountain1', points: 3 }, { count: 'tallTree', points: 4 }],
+    pattern: habitat(TRIANGLE, [M2, TREE, TREE], 0) },
+  { id: 'spiritHeron', name: 'Spirit of the heron', glyph: 'heron', points: 3, badge: '+3 · +2',
+    rule: '3 more for each of your water spaces, and 2 more for each bush.',
+    bonus: [{ count: 'water', points: 3 }, { count: 'bush', points: 2 }],
+    pattern: habitat(BEND, [TREE, W, W], 0) },
+  { id: 'spiritFox', name: 'Spirit of the fox', glyph: 'fox', points: 3, badge: '+3 · +3',
+    rule: '3 for each building or group of buildings that touch, and 3 more for each field, even a field of one.',
+    bonus: [{ count: 'buildingGroupAny', points: 3 }, { count: 'fieldAny', points: 3 }],
+    pattern: habitat(LINE3, [FIELD, BUILDING, FIELD], 1) },
+  { id: 'spiritSalmon', name: 'Spirit of the salmon', glyph: 'paw', points: 5, badge: '+5 · +2',
+    rule: '5 for each group of two or more water spaces that touch, and 2 more for each mountain one high.',
+    bonus: [{ count: 'waterGroup2plus', points: 5 }, { count: 'mountain1', points: 2 }],
+    pattern: habitat(LINE3, [W, W, M1], 0) },
+  { id: 'spiritMoose', name: 'Spirit of the moose', glyph: 'stag', points: 4, badge: '+4 · +2',
+    rule: '4 more for each tree, and 2 more for each mountain two high.',
+    bonus: [{ count: 'tree', points: 4 }, { count: 'mountain2', points: 2 }],
+    pattern: habitat(DIAMOND, [TREE, M1, M1, TREE], 0) },
+]
+
+/** Our own cards (#127), marked with a small star on the card so players can tell them from the published ones. */
+const EXTRA_IDS = new Set([...EXTRA_ANIMAL_CARDS, ...EXTRA_SPIRIT_CARDS].map(c => c.id))
+export const isExtraCard = (cardId: string) => EXTRA_IDS.has(cardId)
+
+export const SPIRIT_BY_ID: Record<string, SpiritCard> = Object.fromEntries([...SPIRIT_CARDS, ...EXTRA_SPIRIT_CARDS].map(c => [c.id, c]))
 
 /** Every card that can be held, by id. A spirit is held as a card with one cube and no points of its own. */
 export const CARD_BY_ID: Record<string, AnimalCard> = Object.fromEntries([
-  ...ANIMAL_CARDS.map(c => [c.id, c] as const),
-  ...SPIRIT_CARDS.map(c => [c.id, { id: c.id, name: c.name, glyph: c.glyph, pattern: c.pattern, scores: [0] }] as const),
+  ...[...ANIMAL_CARDS, ...EXTRA_ANIMAL_CARDS].map(c => [c.id, c] as const),
+  ...[...SPIRIT_CARDS, ...EXTRA_SPIRIT_CARDS].map(c => [c.id, { id: c.id, name: c.name, glyph: c.glyph, pattern: c.pattern, scores: [0] }] as const),
 ])
 export const isSpirit = (cardId: string) => cardId in SPIRIT_BY_ID
 

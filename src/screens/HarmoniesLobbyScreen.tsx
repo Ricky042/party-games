@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import type { BoardSide, BotLevel } from '../types/harmonies'
-import { startHarmonies, harmoniesPatch, buildHarmoniesBot, HARMONIES_MAX_PLAYERS } from '../utils/harmoniesLogic'
+import { startHarmonies, harmoniesPatch, buildHarmoniesBot, bagSizeFor, HARMONIES_MAX_PLAYERS } from '../utils/harmoniesLogic'
 import { ConfirmRoomExit } from '../components/shared'
 import { LobbyLayout, SettingsStrip, Segmented, Sheet, DangerButton } from '../design/components'
 import { C, T } from '../design/tokens'
@@ -14,8 +14,8 @@ import { BOT_NAMES } from '../components/harmonies/art'
 type GameHook = ReturnType<typeof useGame>
 
 /**
- * Harmonies' lobby (HANDOFF_HARMONIES §4): the open game box, with the room code on the insert and four board
- * slots as the seats. One to four seats: the host taps an empty slot to add a bot, or a bot to change its level or
+ * Harmonies' lobby (HANDOFF_HARMONIES §4): the open game box, with the room code on the insert and board
+ * slots as the seats. One to six seats (five and six since #127): the host taps an empty slot to add a bot, or a bot to change its level or
  * remove it.
  */
 export function HarmoniesLobbyScreen({ game }: { game: GameHook }) {
@@ -80,13 +80,13 @@ export function HarmoniesLobbyScreen({ game }: { game: GameHook }) {
       <LobbyLayout
         code={st.roomCode}
         joined={ordered.length}
-        rangeText="1 to 4 players"
+        rangeText="1 to 6 players"
         isHost={amHost}
         hostName={host?.name}
         onExit={() => setConfirming(amHost ? 'close' : 'leave')}
         scene={
           <HarmoniesLobbyScene code={st.roomCode} joined={ordered.length} note={amHost ? 'You’re the host.' : undefined}
-            seats={seats} side={st.side} isHost={amHost} onSeat={amHost ? tapSeat : undefined} />
+            seats={seats} side={st.side} isHost={amHost} onSeat={amHost ? tapSeat : undefined} bagCount={bagSizeFor(ordered.length)} />
         }
         strip={<SettingsStrip summary={summary} onOpen={amHost ? () => setSheet('settings') : undefined} extra={{ label: 'Rules', onClick: () => setSheet('rules') }} />}
         start={{

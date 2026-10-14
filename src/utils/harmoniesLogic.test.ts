@@ -255,8 +255,8 @@ describe('Harmonies: Nature\'s Spirits', () => {
 describe('Harmonies: the official cards', () => {
   it('has the 32 animals and 10 spirits, each a connected shape with one animal space', () => {
     expect(ANIMAL_CARDS).toHaveLength(32)
-    expect(Object.keys(SPIRIT_BY_ID)).toHaveLength(10)
-    expect(new Set(Object.keys(CARD_BY_ID)).size).toBe(42)
+    expect(Object.keys(SPIRIT_BY_ID)).toHaveLength(15)               // 10 official + 5 of ours for 5-6 players (#127)
+    expect(new Set(Object.keys(CARD_BY_ID)).size).toBe(63)            // 32 + 10 official, 16 + 5 of ours
     const sizes = ANIMAL_CARDS.map(c => c.pattern.length)
     expect(sizes.filter(n => n === 2)).toHaveLength(10)   // lines of two
     expect(sizes.filter(n => n === 3)).toHaveLength(20)   // 6 bends, 7 triangles, 7 lines of three

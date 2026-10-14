@@ -15,10 +15,23 @@ import type { AnimalCard as Card, PatternSpace, SpiritCard as Spirit } from '../
 import { C, T, CARD_EDGE, chalkA } from '../../design/tokens'
 import { useGameTheme } from '../../design/theme'
 import { ANIMAL_GLYPHS, CARD, TOKENS } from './art'
+import { isExtraCard } from '../../data/harmoniesCards'
 import { axialToPixel, hexPath, rotateAxial } from './hexGrid'
 import { StackGlyph, Cube } from './TokenStack'
 
 const SQ3 = Math.sqrt(3)
+
+/** The small star on our own cards (#127): an ink disc with a bone star, at a card's top-right corner. */
+export function NewMark({ size = 13, inside }: { size?: number; inside?: boolean }) {
+  return (
+    <span aria-hidden style={{ position: 'absolute', top: inside ? 4 : -5, right: inside ? 4 : -5, width: size, height: size, borderRadius: '50%',
+      background: CARD.ink, boxShadow: `0 0 0 1.5px ${CARD.face}`, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none', zIndex: 1 }}>
+      <svg width={size * 0.7} height={size * 0.7} viewBox="0 0 24 24" aria-hidden style={{ display: 'block' }}>
+        <path d="M12 2.5l2.8 6.4 6.9.6-5.2 4.6 1.6 6.8L12 17.3l-6.1 3.6 1.6-6.8-5.2-4.6 6.9-.6z" fill={CARD.face} />
+      </svg>
+    </span>
+  )
+}
 
 export function AnimalGlyph({ glyph, size = 24, color = CARD.ink, sw }: { glyph: string; size?: number; color?: string; sw?: number }) {
   return (
@@ -188,7 +201,9 @@ export function AnimalCard({ card, size, cubesLeft, ring, dim, onClick, style, c
       </div>
     </>
   )
-  const label = cardLabel(card, cubesLeft) + (ring === 'match' ? ' Your board has this habitat.' : '')
+  const extra = isExtraCard(card.id)
+  const label = cardLabel(card, cubesLeft) + (ring === 'match' ? ' Your board has this habitat.' : '') + (extra ? ' One of our own cards.' : '')
+  const mark = extra && <NewMark size={size === 'large' ? 20 : 13} />
   const band = ground && (
     <span aria-hidden style={{
       position: 'absolute', left: 0, top: 0, bottom: 0, width: strip, borderRadius: `${radius}px 0 0 ${radius}px`,
@@ -196,8 +211,8 @@ export function AnimalCard({ card, size, cubesLeft, ring, dim, onClick, style, c
     }} />
   )
   return onClick
-    ? <button type="button" className="pg-focus pg-press" onClick={onClick} aria-label={label} style={{ ...face, touchAction: 'manipulation', ...style }}>{band}{inner}{children}</button>
-    : <div role="img" aria-label={label} style={{ ...face, ...style }}>{band}{inner}{children}</div>
+    ? <button type="button" className="pg-focus pg-press" onClick={onClick} aria-label={label} style={{ ...face, touchAction: 'manipulation', ...style }}>{band}{inner}{mark}{children}</button>
+    : <div role="img" aria-label={label} style={{ ...face, ...style }}>{band}{inner}{mark}{children}</div>
 }
 
 /** A Nature's Spirit: printed on night blue with bone type, a sunburst of leaves behind the glyph, a rule. */
@@ -238,8 +253,8 @@ export function SpiritCard({ spirit, size, onClick, picked, style }: { spirit: S
   )
   const label = `Nature's Spirit, ${spirit.name}: ${spirit.rule}`
   return onClick
-    ? <button type="button" className="pg-focus pg-press" onClick={onClick} aria-label={label} aria-pressed={picked} style={{ ...face, ...style }}>{inner}</button>
-    : <div role="img" aria-label={label} style={{ ...face, ...style }}>{inner}</div>
+    ? <button type="button" className="pg-focus pg-press" onClick={onClick} aria-label={label} aria-pressed={picked} style={{ ...face, ...style }}>{inner}{isExtraCard(spirit.id) && <NewMark size={large ? 18 : 12} inside />}</button>
+    : <div role="img" aria-label={label} style={{ ...face, ...style }}>{inner}{isExtraCard(spirit.id) && <NewMark size={large ? 18 : 12} inside />}</div>
 }
 
 /** Finished cards: up to three glyph cards fanned, and their total ("3 · 28"). */

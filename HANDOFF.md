@@ -18,7 +18,7 @@ Last updated 2026-10-14.
 | What On Earth | free-for-all and teams; Skeleton Crew co-op not built | yes |
 | Spyfall | complete, preset or player-made locations | yes |
 | Two Rooms and a Boom | basic game: deals roles and rooms, runs the clock | yes |
-| Harmonies | complete with bots and Nature's Spirits; first-game hints not built | yes |
+| Harmonies | complete with bots and Nature's Spirits; 1–6 players (5–6 is our own variant, #127); first-game hints not built | yes |
 | 7 Wonders Duel | base game complete | yes |
 
 Home: the stack is Clocktower, Fake Artist, What On Earth, Spyfall, Two Rooms; beside it, Harmonies and 7 Wonders Duel.

@@ -38,7 +38,7 @@ const SOLO_GAMES: { id: 'botc' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmo
   { id: 'whatOnEarth', min: 4, max: 10 },
   { id: 'spyfall', min: 3, max: 10 },
   { id: 'twoRooms', min: 6, max: 16 },
-  { id: 'harmonies', min: 1, max: 4 },
+  { id: 'harmonies', min: 1, max: 6 },
   { id: 'duel', min: 2, max: 2 },
 ]
 
