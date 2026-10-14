@@ -1,0 +1,70 @@
+# Building with Party Games' design system
+
+Party Games is a phone app for playing party and board games round a real table: one phone per player. Design every
+screen for a portrait phone, 375 × 812 (it must also fit 375 × 667), with no page scrolling. Read
+`guidelines/design-context.md` before composing a screen: it has the rules this page only summarises.
+
+## Setup: the lamp
+
+Everything is drawn on a dark table lit by one game's lamp. Wrap each screen in `GameThemeProvider` with that game's
+flavor; without a flavor you get the hub's neutral brown lamp.
+
+```jsx
+const { GameThemeProvider, getGame, useGameTheme, Screen, TopStrip, ActionTray, PrimaryButton, Token, RoomCode, type, colors } = window.PartyGames
+
+function Lobby() {
+  return (
+    <GameThemeProvider flavor={getGame('spyfall')}>
+      <Screen style={{ minHeight: 812 }}>
+        <TopStrip phase="Lobby" />
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 24, padding: '32px 16px' }}>
+          <RoomCode code="K7QM2X" centered noShare />
+          <p style={{ ...type.body, color: colors.smoke, margin: 0 }}>Read the code aloud.</p>
+          <Token name="Dela" initials="DE" you />
+        </div>
+        <ActionTray safeBottom={false}><PrimaryButton label="Start game" /></ActionTray>
+      </Screen>
+    </GameThemeProvider>
+  )
+}
+```
+
+Game ids for `getGame`: `botc` (Clocktower: gold "you", Cinzel titles), `fakeArtist`, `whatOnEarth`, `spyfall`,
+`twoRooms`, `prey`, `harmonies`, `skull`, `duel`. Each flavor has `lamp`, `cardBack`, `emblem`, `shortName`.
+
+Do not use `Screen`'s `fixedHeight` in a design: it pins the screen to the browser window. Give `Screen` a
+`minHeight` instead. `Sheet` and `Toast` are fixed to the window too: put them in a box with
+`transform: 'translateZ(0)'` and a set height to keep them inside a frame.
+
+## Styling: inline styles from the tokens, no class names
+
+There is no utility-class vocabulary to write. Style your own layout with inline `style` objects built from the
+exported tokens; the components style themselves.
+
+- **Lamp colours** (change per game): `const { lamp } = useGameTheme()`, then `lamp.table` (screen background),
+  `lamp.raised` (sheets, rows, inputs), `lamp.pool`, `lamp.accent`, `lamp.deep`, `lamp.hud`, `lamp.night`, and
+  `lamp.you` / `lamp.onYou`.
+- **Fixed colours**: `colors.chalk` (text and icons), `colors.smoke` (secondary text, on the table only),
+  `colors.bone` with `colors.ink` text (the face of a card), `colors.good`, `colors.evil` (also danger),
+  `colors.highlighter`. Translucent: `chalkA(0.1)`, `inkA(0.35)`.
+- **Type**: spread a step into a style: `type.moment`, `type.title`, `type.heading`, `type.caption`, `type.lead`,
+  `type.body`, `type.label`, `type.small`, `type.token`, `type.code`, `type.clock`, `type.tally`. Use
+  `typeFor(lamp)` instead of `type` inside Clocktower so titles come out in Cinzel.
+- **Shape and space**: `radius.card` (14), `radius.button` (10), `radius.sheet` (24), `space[1]`…`space[7]`
+  (4, 8, 12, 16, 24, 32, 48), `gutter` (16), `cardShadow`, `cardEdge`.
+
+## Rules the components can't enforce
+
+- **Yellow is you.** `lamp.you` appears only on your own `Token` (`you`), the one `PrimaryButton` on a screen, and
+  the `ActionTray` edge (`yourTurn`). Never use it for anything else, and never put two primary buttons on a screen.
+- One `LampPool` per screen, under the one thing that needs attention. It needs a `position: relative` parent.
+- Sentence case everywhere; no capitals for emphasis, no emoji: use `Icon` (`name="check"`, `"close"`, `"back"`,
+  `"plus"`, `"minus"`, `"share"`, `"sliders"`, `"book"`, `"person"`, `"leave"`, `"eye"`, `"alert"`, and the game
+  emblems `"clocktower"`, `"brush"`, `"saucer"`, `"pin"`, `"doors"`, `"skull"`, `"harmonies"`, `"duel"`).
+- Face-down cards show `PrintedCardBack` with the game's own `id={flavor.cardBack}` and `lamp={flavor.lamp}`.
+- Fonts (Bodoni Moda, Recursive, Cinzel) load from Google Fonts through `styles.css`.
+
+## Where the truth is
+
+`components/general/<Name>/<Name>.prompt.md` and `.d.ts` for each part's props; `guidelines/design-context.md` for
+the system's rules; `styles.css` (and `_ds_bundle.css` behind it) for the motion classes the components use.

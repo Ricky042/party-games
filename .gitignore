@@ -41,3 +41,11 @@ design_handoff_party_games/
 
 .vercel
 .env*
+
+# claude.ai/design sync: staged scripts, build output and machine state (the rest of .design-sync/ is kept)
+.ds-sync/
+ds-bundle/
+design-system/dist/
+.design-sync/.cache/
+.design-sync/learnings/
+.design-sync/node_modules

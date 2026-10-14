@@ -1,0 +1,9 @@
+{
+  "name": "party-games-ds",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The core of Party Games' design system (Direction A), packaged for claude.ai/design. Re-exports from ../src/design; nothing is reimplemented here.",
+  "module": "dist/index.js",
+  "types": "dist/types/design-system/src/index.d.ts"
+}

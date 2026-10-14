@@ -7,7 +7,7 @@ import globals from 'globals'
 // code, obviously-wrong comparisons), not style nitpicks. tsconfig.json's strict/noUnused*
 // options already cover a lot of what a stricter ESLint config would otherwise duplicate.
 export default tseslint.config(
-  { ignores: ['dist', 'dev-dist', 'node_modules', 'design_handoff_party_games', '.claude'] },
+  { ignores: ['dist', 'dev-dist', 'node_modules', 'design_handoff_party_games', '.claude', '.ds-sync', 'ds-bundle', 'design-system/dist'] },
 
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -40,7 +40,7 @@ export default tseslint.config(
 
   // Root-level tooling config files — also run in Node, outside the app's own TS project.
   {
-    files: ['*.config.{js,ts}'],
+    files: ['*.config.{js,ts}', 'design-system/build.mjs'],
     languageOptions: {
       globals: globals.node,
     },

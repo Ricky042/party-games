@@ -1,0 +1,66 @@
+{
+  "projectId": "1b7c35a8-44bd-4e12-ad31-cedb878ea200",
+  "shape": "package",
+  "pkg": "party-games-ds",
+  "globalName": "PartyGames",
+  "buildCmd": "npm run build && node design-system/build.mjs",
+  "srcDir": "../src/design",
+  "cssEntry": "dist/styles.css",
+  "provider": {
+    "component": "GameThemeProvider"
+  },
+  "componentSrcMap": {
+    "GameThemeProvider": null
+  },
+  "overrides": {
+    "Sheet": {
+      "cardMode": "single",
+      "viewport": "375x640"
+    },
+    "Toast": {
+      "cardMode": "single",
+      "viewport": "375x200"
+    },
+    "Screen": {
+      "cardMode": "single",
+      "viewport": "375x667"
+    },
+    "ActionTray": {
+      "cardMode": "column"
+    },
+    "DangerButton": {
+      "cardMode": "column"
+    },
+    "Icon": {
+      "cardMode": "column"
+    },
+    "LampPool": {
+      "cardMode": "column"
+    },
+    "PrimaryButton": {
+      "cardMode": "column"
+    },
+    "PrintedCardBack": {
+      "cardMode": "column"
+    },
+    "RoomCode": {
+      "cardMode": "column"
+    },
+    "SecondaryButton": {
+      "cardMode": "column"
+    },
+    "SecretCard": {
+      "cardMode": "column"
+    },
+    "Tally": {
+      "cardMode": "column"
+    },
+    "TopStrip": {
+      "cardMode": "column"
+    }
+  },
+  "guidelinesGlob": [
+    "../docs/design-context.md"
+  ],
+  "readmeHeader": ".design-sync/conventions.md"
+}
