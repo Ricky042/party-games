@@ -8,7 +8,8 @@ the official game: 120 tokens, the 32 animals and 10 spirits. Five players scale
 `FIVE_PLAYER_SPIRITS`. Six players scale it × 1.5: 180 tokens (`BIG_BAG_COUNTS`), all 16 of our animals (48) and all
 5 spirits (15). Our cards are in `EXTRA_ANIMAL_CARDS` and `EXTRA_SPIRIT_CARDS` (`src/data/harmoniesCards.ts`), with
 two new habitat shapes: a row of four and a fork. Dishes (5), the face-up row (5) and the hand limit (4) never change.
-Our cards' ladders are estimates and haven't been playtested. At five or six the lobby seats sit three by two, the
+Our cards' ladders are estimates and haven't been playtested. They carry a small star at the top-right corner
+(`NewMark`, `isExtraCard`). At five or six the lobby seats sit three by two, the
 players strip drops names (initials and score only), and the end tally narrows its columns.
 
 A landscape-building tile game for 1 to 4 seats, any of which can be a bot (except the host's). It's the app's first board-game-style game: each phone is its player's board, and the dishes and animal cards are shared. Built from `design_handoff_party_games/final_A/harmonies/HANDOFF_HARMONIES.md` (decision #92).
