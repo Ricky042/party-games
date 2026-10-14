@@ -2,14 +2,14 @@
 
 Decisions: #92–97, #99, #102–104, #127.
 
-**Five and six players (#127, our own variant, not in the published game).** From five seated players the bag is
-180 tokens instead of 120 (`BIG_BAG_COUNTS`, each colour × 1.5), and 16 animals and 5 Nature's Spirits of our own
-join the deck (`EXTRA_ANIMAL_CARDS`, `EXTRA_SPIRIT_CARDS` in `src/data/harmoniesCards.ts`), with two new habitat
-shapes: a row of four and a fork. Dishes (5), the face-up row (5) and the hand limit (4) are unchanged. One to four
-players is exactly the official game. The extra cards' ladders are estimates and haven't been playtested. Our own cards carry a small star
-at the top-right corner (`NewMark`, `isExtraCard`). At five
-or six the lobby seats sit three by two, the players strip drops names (initials and score only), and the end tally
-narrows its columns.
+**Five and six players (#127, #130, our own variant, not in the published game).** One to four players is exactly
+the official game: 120 tokens, the 32 animals and 10 spirits. Five players scale it × 1.25: 150 tokens
+(`FIVE_BAG_COUNTS`), 8 of our animals (40 in the deck) and 3 of our spirits (13), chosen in `FIVE_PLAYER_ANIMALS` and
+`FIVE_PLAYER_SPIRITS`. Six players scale it × 1.5: 180 tokens (`BIG_BAG_COUNTS`), all 16 of our animals (48) and all
+5 spirits (15). Our cards are in `EXTRA_ANIMAL_CARDS` and `EXTRA_SPIRIT_CARDS` (`src/data/harmoniesCards.ts`), with
+two new habitat shapes: a row of four and a fork. Dishes (5), the face-up row (5) and the hand limit (4) never change.
+Our cards' ladders are estimates and haven't been playtested. At five or six the lobby seats sit three by two, the
+players strip drops names (initials and score only), and the end tally narrows its columns.
 
 A landscape-building tile game for 1 to 4 seats, any of which can be a bot (except the host's). It's the app's first board-game-style game: each phone is its player's board, and the dishes and animal cards are shared. Built from `design_handoff_party_games/final_A/harmonies/HANDOFF_HARMONIES.md` (decision #92).
 

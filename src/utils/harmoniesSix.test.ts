@@ -54,21 +54,35 @@ describe('Harmonies at five and six players', () => {
     expect(room(7)).toBeNull()
   })
 
-  it('fills the bag half as big again from five players, and leaves one to four alone', () => {
+  it('fills the bag with 120 up to four players, 150 at five and 180 at six (#130)', () => {
+    expect(bagSizeFor(1)).toBe(120)
     expect(bagSizeFor(4)).toBe(120)
-    expect(bagSizeFor(5)).toBe(180)
+    expect(bagSizeFor(5)).toBe(150)
     expect(bagSizeFor(6)).toBe(180)
-    expect(room(6)!.bag).toHaveLength(180 - 15)
     expect(room(4)!.bag).toHaveLength(120 - 15)
+    expect(room(5)!.bag).toHaveLength(150 - 15)
+    expect(room(6)!.bag).toHaveLength(180 - 15)
   })
 
-  it('adds the 16 extra animals to the deck only from five players', () => {
-    const big = room(5)!
-    expect(new Set([...big.row, ...big.deck]).size).toBe(48)
+  it('uses the 32 published animals up to four, 40 at five and all 48 at six (#130)', () => {
+    const five = room(5)!
+    const fiveDeck = new Set([...five.row, ...five.deck])
+    expect(fiveDeck.size).toBe(40)
+    expect(EXTRA_ANIMAL_CARDS.filter(c => fiveDeck.has(c.id))).toHaveLength(8)
+    const six = room(6)!
+    expect(new Set([...six.row, ...six.deck]).size).toBe(48)
     const small = room(4)!
     const dealt = new Set([...small.row, ...small.deck])
     expect(dealt.size).toBe(32)
     expect(EXTRA_ANIMAL_CARDS.some(c => dealt.has(c.id))).toBe(false)
+  })
+
+  it('deals two spirits each to five players from 13', () => {
+    const st = room(5, true)!
+    const dealt = st.seatOrder.flatMap(id => st.players[id].spiritChoice ?? [])
+    expect(dealt).toHaveLength(10)
+    const allowed = new Set([...SPIRIT_CARDS.map(c => c.id), 'spiritBear', 'spiritHeron', 'spiritFox'])
+    expect(dealt.every(id => allowed.has(id))).toBe(true)
   })
 
   it('deals two spirits each to six players from the 15', () => {

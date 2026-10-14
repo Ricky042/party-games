@@ -182,6 +182,11 @@ export const EXTRA_SPIRIT_CARDS: SpiritCard[] = [
     pattern: habitat(DIAMOND, [TREE, M1, M1, TREE], 0) },
 ]
 
+/** Five players use part of our own cards (#130): 8 of the 16 animals (one or two of each shape) and 3 of the 5
+ *  spirits, so the deck is 40 (32 × 1.25) and the spirits 13. Six players use them all. */
+export const FIVE_PLAYER_ANIMALS = new Set(['moose', 'marmot', 'salmon', 'goose', 'redFox', 'ibex', 'eel', 'bison'])
+export const FIVE_PLAYER_SPIRITS = new Set(['spiritBear', 'spiritHeron', 'spiritFox'])
+
 /** Our own cards (#127), marked with a small star on the card so players can tell them from the published ones. */
 const EXTRA_IDS = new Set([...EXTRA_ANIMAL_CARDS, ...EXTRA_SPIRIT_CARDS].map(c => c.id))
 export const isExtraCard = (cardId: string) => EXTRA_IDS.has(cardId)

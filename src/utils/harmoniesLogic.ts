@@ -8,12 +8,15 @@
 //   the end = the bag can't refill a dish, or a player has two or fewer empty spaces; play goes on until everyone
 //             has had the same number of turns.
 import type { AnimalCard, BoardSide, BotLevel, HarmoniesPlayer, HarmoniesState, Space, TokenColour, TurnInProgress } from '../types/harmonies'
-import { ANIMAL_CARDS, CARD_BY_ID, EXTRA_ANIMAL_CARDS, EXTRA_SPIRIT_CARDS, SPIRIT_CARDS, SPIRIT_BY_ID } from '../data/harmoniesCards'
+import {
+  ANIMAL_CARDS, CARD_BY_ID, EXTRA_ANIMAL_CARDS, EXTRA_SPIRIT_CARDS, FIVE_PLAYER_ANIMALS, FIVE_PLAYER_SPIRITS, SPIRIT_CARDS, SPIRIT_BY_ID,
+} from '../data/harmoniesCards'
 import { SPACE_COUNT, patternSpaces } from '../components/harmonies/hexGrid'
 
 export const HARMONIES_MIN_PLAYERS = 1
 export const HARMONIES_MAX_PLAYERS = 6
-/** From this many players the bag is half as big again and our own extra animals and spirits join the deck (#127). */
+/** One to four players is the published game. Five and six are our own (#127, #130): a bigger bag and extra cards,
+ *  scaled × 1.25 for five and × 1.5 for six. */
 export const BIG_TABLE = 5
 export const MAX_HELD_CARDS = 4
 export const DISHES = 5
@@ -21,9 +24,16 @@ export const ROW_SIZE = 5
 
 /** The bag: 120 tokens. */
 export const BAG_COUNTS: Record<TokenColour, number> = { water: 23, mountain: 23, trunk: 21, foliage: 19, field: 19, building: 15 }
-/** Five or six players: each colour × 1.5, 180 in all, so a game lasts about as many turns each as with four. */
+/** Five players: each colour × 1.25, 150 in all. */
+export const FIVE_BAG_COUNTS: Record<TokenColour, number> = { water: 29, mountain: 29, trunk: 26, foliage: 24, field: 24, building: 18 }
+/** Six players: each colour × 1.5, 180 in all. Either way a game lasts about as many turns each as with four. */
 export const BIG_BAG_COUNTS: Record<TokenColour, number> = { water: 35, mountain: 35, trunk: 32, foliage: 28, field: 28, building: 22 }
-export const bagCountsFor = (players: number) => (players >= BIG_TABLE ? BIG_BAG_COUNTS : BAG_COUNTS)
+export const bagCountsFor = (players: number) => (players >= 6 ? BIG_BAG_COUNTS : players === 5 ? FIVE_BAG_COUNTS : BAG_COUNTS)
+/** Our own animals and spirits in play: none up to four players, part of them at five, all of them at six. */
+export const extraAnimalsFor = (players: number) =>
+  players >= 6 ? EXTRA_ANIMAL_CARDS : players === 5 ? EXTRA_ANIMAL_CARDS.filter(c => FIVE_PLAYER_ANIMALS.has(c.id)) : []
+export const extraSpiritsFor = (players: number) =>
+  players >= 6 ? EXTRA_SPIRIT_CARDS : players === 5 ? EXTRA_SPIRIT_CARDS.filter(c => FIVE_PLAYER_SPIRITS.has(c.id)) : []
 export const bagSizeFor = (players: number) => Object.values(bagCountsFor(players)).reduce((t, n) => t + n, 0)
 
 type Rng = () => number
@@ -76,11 +86,10 @@ export function buildInitialHarmoniesState(roomCode: string, hostId: string, hos
 export function startHarmonies(st: HarmoniesState, rng: Rng = Math.random, first?: number): HarmoniesState | null {
   const seats = st.seatOrder.filter(id => st.players[id])
   if (seats.length < HARMONIES_MIN_PLAYERS || seats.length > HARMONIES_MAX_PLAYERS) return null
-  const big = seats.length >= BIG_TABLE
   const counts = bagCountsFor(seats.length)
   const bag = shuffled((Object.keys(counts) as TokenColour[]).flatMap(c => Array.from({ length: counts[c] }, () => c)), rng)
   const supply = Array.from({ length: DISHES }, () => bag.splice(0, 3))
-  const deck = shuffled([...ANIMAL_CARDS, ...(big ? EXTRA_ANIMAL_CARDS : [])].map(c => c.id), rng)
+  const deck = shuffled([...ANIMAL_CARDS, ...extraAnimalsFor(seats.length)].map(c => c.id), rng)
   const row = deck.splice(0, ROW_SIZE)
   // A random first player (#129). The seat order turns so they sit first (the order round the table is kept), since
   // the turn order and the last round both count from the first seat.
@@ -92,7 +101,7 @@ export function startHarmonies(st: HarmoniesState, rng: Rng = Math.random, first
   })
   // Nature's Spirits: everyone is dealt two and keeps one before the first turn (a bot keeps one at once)
   if (st.spirits) {
-    const spirits = shuffled([...SPIRIT_CARDS, ...(big ? EXTRA_SPIRIT_CARDS : [])].map(c => c.id), rng)
+    const spirits = shuffled([...SPIRIT_CARDS, ...extraSpiritsFor(seats.length)].map(c => c.id), rng)
     for (const id of order) {
       const pair: [string, string] = [spirits.shift()!, spirits.shift()!]
       if (players[id].bot) { players[id].spiritId = pair[0]; players[id].cards = [{ cardId: pair[0], cubesLeft: 1 }] }
