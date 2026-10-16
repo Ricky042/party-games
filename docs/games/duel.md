@@ -1,7 +1,7 @@
 # 7 Wonders Duel
 
 A two-player game, base game only (no expansions). Built from `design_handoff_party_games/final_A/sevenwonders/HANDOFF_SEVENWONDERS.md`
-(round 2, the "Horizon" design), one step of its §9 at a time. Decisions: #106, #108–119.
+(round 2, the "Horizon" design), one step of its §9 at a time. Decisions: #106, #108–119, #132.
 
 **It has its own look, not Direction A:** its own type (Forum, Figtree), colours, components and motion
 (`src/components/duel/skin.ts`, `src/design/motion-sevenwonders.css`). Only its Home box and Create room use the
@@ -18,7 +18,8 @@ app's lamp (`games.ts`, hue 222).
   - Prices: `priceOf`, `cardPrice`, `wonderPrice`. Scoring: `scoreFor`. For the screens: `slotViews`, `citySummary`. `playAgain` starts a new draft with the same seats.
 - **Saving:** screens save with `duelPatch(prev, next)`: whole changed keys, and per-field player writes that never touch `connected` or `left`. `normalizeDuel` rebuilds what Firebase drops.
 - **Components** (`src/components/duel/`, the design's, used as given): `Scene`, `Faces`, `Pieces`, `Lift`, `Play` (`FrontRowTable`), `CityView`, `Views`.
-- **Screens:** `DuelLobbyScreen`, `DuelDraftScreen`, `DuelGameScreen`, `DuelBoardPanel` (the whole structure, large), `DuelEndScreen`, `DuelMenu`.
+- **Screens:** `DuelLobbyScreen`, `DuelDraftScreen`, `DuelGameScreen`, `DuelBoardPanel` (the whole structure, large, sized to fit without scrolling; a card read from it closes back to it), `DuelEndScreen`, `DuelMenu`.
+- **Reading a Wonder:** `WonderReadPanel` (`Lift.tsx`) shows its printed cost, what it costs you now, and each effect in words. Opened by the "i" on a plaque (draft, Build a Wonder), a taken Wonder in the draft's rows, or a plaque in a city (#132).
 - **Moments and motion:** `src/screens/duelMoments.ts` (`momentsBetween`) and `duelSequence.tsx` (`sequenceBetween`) compare each state with the one before on each phone, so both players see the same thing whoever moved, and a reload replays nothing.
 - **Solo test mode:** two seats, Alice and Bob (`createDuelSoloGame`).
 

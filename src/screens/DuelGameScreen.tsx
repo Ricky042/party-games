@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { useGame } from '../hooks/useGame'
 import type { Age, Card, DuelState, Wonder } from '../types/duel'
 import { FrontRowTable } from '../components/duel/Play'
-import { LiftView, WonderPlaque } from '../components/duel/Lift'
+import { LiftView, WonderPlaque, WonderReadPanel } from '../components/duel/Lift'
 import { CardPickPanel, ProgressPanel, StarterPanel } from '../components/duel/Views'
 import { Btn, Moment, Panel } from '../components/duel/Scene'
 import { useTableGeo } from '../components/duel/Play'
@@ -64,6 +64,8 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
   const [closing, setClosing] = useState(false)
   // the structure, large: every card left, and a face-up one read in full
   const [peek, setPeek] = useState(false)
+  // a Wonder read in full (from a city, or from the Build a Wonder panel)
+  const [readWonder, setReadWonder] = useState<string | null>(null)
   const prevRef = useRef<DuelState | null>(null)
   const counter = useRef(0)
   useEffect(() => {
@@ -140,8 +142,20 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
             cost: open && pid === myPlayerId ? costViewOf(gs, pid, wonderPrice(gs, pid, w.wonderId)) : null }
         })}
         points={[['Points', score.total], ['Blue', score.blue], ['Shields', sum.shields], ['Coins', p.coins]]}
-        onBack={() => setCamera('table')} />
+        onBack={() => setCamera('table')} onReadWonder={setReadWonder} />
     )
+  }
+
+  // ── a Wonder read in full ───────────────────────────────────────────────────────────────────────
+  let reading: ReactNode = null
+  const readOwner = readWonder ? gs.seatOrder.find(pid => gs.players[pid]?.wonders.some(w => w.wonderId === readWonder)) : undefined
+  if (readWonder && WONDERS[readWonder] && readOwner) {
+    const w = gs.players[readOwner].wonders.find(x => x.wonderId === readWonder)!
+    const open = !w.builtWith && wonderOpen(gs, readOwner, readWonder)
+    reading = <WonderReadPanel wonder={WONDERS[readWonder]} theirName={them.name}
+      state={w.builtWith ? 'built' : open ? 'open' : 'out'} owner={readOwner === myPlayerId ? 'Yours' : `${them.name}’s`}
+      cost={open && readOwner === myPlayerId ? costViewOf(gs, myPlayerId, wonderPrice(gs, myPlayerId, readWonder)) : null}
+      onClose={() => setReadWonder(null)} />
   }
 
   // ── the lifted card ─────────────────────────────────────────────────────────────────────────────
@@ -166,7 +180,7 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
             const can = open && cost?.kind !== 'short'
             return <WonderPlaque key={w.wonderId} wonder={wonder} width="100%" cost={cost}
               state={w.builtWith ? 'built' : w.out || !open ? 'out' : 'open'} selected={chosenWonder === w.wonderId}
-              onClick={can ? () => setChosenWonder(w.wonderId) : undefined} />
+              onClick={can ? () => setChosenWonder(w.wonderId) : undefined} onRead={() => setReadWonder(w.wonderId)} />
           })}
         </div>
       </Panel>
@@ -242,6 +256,7 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
       >
         {overlay}
         {peek && <DuelBoardPanel gs={gs} slots={slots} onClose={() => setPeek(false)} />}
+        {reading}
         {seq && seq.actor !== myPlayerId && (
           <div key={'b' + seq.n} className="pg-7w-banner" role="status"
             style={{ position: 'absolute', left: 16, right: 16, top: 56, zIndex: 25, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>

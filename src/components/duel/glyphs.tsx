@@ -223,7 +223,13 @@ export function EffectGlyph({ e, size = 20, compact }: { e: Effect; size?: numbe
     case 'trade':
       return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>{e.resources.map((r, i) => <span key={r} style={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>{i > 0 && SLASH}<ResourceChip r={r} size={e.resources.length > 1 ? Math.round(s * 0.8) : s} /></span>)}<span style={{ ...NUM, fontSize: Math.round(s * 0.55), color: FACE.ink }}>=</span><Coin n={1} size={small} /></span>
     case 'guild':
-      return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>{PER(e.per, small)}<PerMark size={small} /><Points n={e.points} size={s} />{e.coins ? <Coin n={e.coins} size={small} /> : null}</span>
+      // "for each … : points (coins)" in two halves that go onto two lines when the card is too narrow for one
+      return (
+        <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 2, rowGap: 3, minWidth: 0, maxWidth: '100%' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>{PER(e.per, small)}<PerMark size={small} /></span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}><Points n={e.points} size={s} />{e.coins ? <Coin n={e.coins} size={small} /> : null}</span>
+        </span>
+      )
     case 'playAgain': return <PlayAgainMark size={s} />
     case 'destroy': return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}><Glyph d={CROSS} size={small} color="#A92E24" sw={2.8} /><ColourMark colour={e.colour} size={s} /></span>
     case 'opponentLoses': return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}><SideMark you={false} size={Math.round(s * 0.5)} /><Coin n={e.n} minus size={s} /></span>

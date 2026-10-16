@@ -15,10 +15,12 @@ import { TYPE } from './skin'
 const T = (size: number, extra: CSSProperties = {}): CSSProperties => ({ ...LABEL_FONT, fontSize: size, lineHeight: `${Math.round(size * 1.3)}px`, ...extra })
 
 // ── the draft: Wonders rise on the horizon ────────────────────────────────────────────────────────
-export function DraftView({ round, pick, offer, taken = [], picked = [], yours, theirs, theirName, yourPick, picks, code, onPick, onTake, onMenu, theirAway, children }: {
+export function DraftView({ round, pick, offer, taken = [], picked = [], yours, theirs, theirName, yourPick, picks, code, onPick, onTake, onMenu, onRead, theirAway, children }: {
   round: 1 | 2; pick: number; offer: Wonder[]; taken?: string[]; picked?: string[]
   yours: Wonder[]; theirs: Wonder[]; theirName: string; yourPick: boolean; picks: 1 | 2; code: string
   onPick?: (id: string) => void; onTake?: () => void; onMenu?: () => void; children?: ReactNode
+  /** read a Wonder in full: one on offer, or one already taken (yours or theirs) */
+  onRead?: (id: string) => void
   /** the other player's phone is away: the waiting line says so */
   theirAway?: boolean
 }) {
@@ -32,20 +34,20 @@ export function DraftView({ round, pick, offer, taken = [], picked = [], yours, 
         <Bar age={1} code={code} title="The Wonders" onMenu={onMenu} />
         <div style={{ position: 'absolute', left: 16, right: 16, top: 56, display: 'flex', flexDirection: 'column', gap: 4 }}>
           <span style={T(TYPE.small, { color: skin.inkSoft })}>{theirName} · {theirs.length} of 4</span>
-          <div style={{ display: 'flex', gap: 6 }}>{Array.from({ length: 4 }, (_, i) => <Slot key={i} w={theirs[i]} side="them" />)}</div>
+          <div style={{ display: 'flex', gap: 6 }}>{Array.from({ length: 4 }, (_, i) => <Slot key={i} w={theirs[i]} side="them" onRead={onRead} />)}</div>
         </div>
         <div style={{ position: 'absolute', left: 16, right: 16, top: horizon + 8, bottom: 160, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ ...skin.display, fontSize: 32, lineHeight: '36px', color: skin.ink }}>{yourPick ? (picks === 2 ? 'Choose two' : left.length === 1 ? 'The last one is yours' : 'Choose one') : `${theirName} is choosing`}</div>
           <div style={T(TYPE.body, { color: skin.inkSoft })}>Round {round} · pick {pick + 1} of 6 · {yourPick ? (picks === 2 ? `${theirName} takes the one left.` : `then ${theirName} takes two.`) : 'You can read them while you wait.'}</div>
           <div style={{ display: 'flex', flexDirection: 'column', marginTop: 4, flex: 1, minHeight: 0, overflowY: 'auto', padding: 4, marginLeft: -4, marginRight: -4 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, margin: 'auto 0' }}>
-              {offer.map(w => taken.includes(w.id) ? null : <WonderPlaque key={w.id} wonder={w} selected={picked.includes(w.id)} onClick={yourPick ? () => onPick?.(w.id) : undefined} width="100%" />)}
+              {offer.map(w => taken.includes(w.id) ? null : <WonderPlaque key={w.id} wonder={w} selected={picked.includes(w.id)} onClick={yourPick ? () => onPick?.(w.id) : undefined} onRead={onRead && (() => onRead(w.id))} width="100%" />)}
             </div>
           </div>
         </div>
         <div style={{ position: 'absolute', left: 16, right: 16, bottom: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <span style={T(TYPE.small, { color: skin.inkSoft })}>You · {yours.length} of 4</span>
-          <div style={{ display: 'flex', gap: 6 }}>{Array.from({ length: 4 }, (_, i) => <Slot key={i} w={yours[i]} side="you" />)}</div>
+          <div style={{ display: 'flex', gap: 6 }}>{Array.from({ length: 4 }, (_, i) => <Slot key={i} w={yours[i]} side="you" onRead={onRead} />)}</div>
           {yourPick
             ? <Btn kind="primary" label={picked.length ? `Take ${picked.map(id => offer.find(w => w.id === id)?.name.replace(/^The /, '')).join(' and ')}` : picks === 2 ? 'Choose two' : 'Choose one'} disabled={picked.length !== Math.min(picks, left.length)} onClick={onTake} />
             : <WaitLine away={theirAway} text={theirAway ? `${theirName} is away · waiting for them` : `${theirName} is choosing ${picks === 2 ? 'two' : 'one'}…`} />}
@@ -55,13 +57,14 @@ export function DraftView({ round, pick, offer, taken = [], picked = [], yours, 
     </SceneRoot>
   )
 }
-function Slot({ w, side }: { w?: Wonder; side: 'you' | 'them' }) {
+function Slot({ w, side, onRead }: { w?: Wonder; side: 'you' | 'them'; onRead?: (id: string) => void }) {
   const skin = useSkin()
-  return (
-    <span style={{ flex: 1, height: 52, borderRadius: 12, background: w ? skin.plate : 'transparent', boxShadow: w ? `inset 0 0 0 1px ${skin.plateEdge}` : `inset 0 0 0 1.5px ${skin.inkSoft}55`, display: 'flex', alignItems: 'center', gap: 6, padding: '0 6px', overflow: 'hidden' }}>
-      {w && <><SideMark2 side={side} size={10} /><span style={T(TYPE.small, { color: skin.plateInk, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' })}>{w.name.replace(/^The /, '')}</span></>}
-    </span>
-  )
+  const style: CSSProperties = { flex: 1, minWidth: 0, height: 52, borderRadius: 12, border: 'none', background: w ? skin.plate : 'transparent', boxShadow: w ? `inset 0 0 0 1px ${skin.plateEdge}` : `inset 0 0 0 1.5px ${skin.inkSoft}55`, display: 'flex', alignItems: 'center', gap: 6, padding: '0 6px', overflow: 'hidden' }
+  const inner = w && <><SideMark2 side={side} size={10} /><span style={T(TYPE.small, { color: skin.plateInk, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' })}>{w.name.replace(/^The /, '')}</span></>
+  // a taken Wonder: tap it to read it
+  return w && onRead
+    ? <button type="button" className="pg-focus" aria-label={`Read ${w.name}`} onClick={() => onRead(w.id)} style={{ ...style, cursor: 'pointer', touchAction: 'manipulation' }}>{inner}</button>
+    : <span style={style}>{inner}</span>
 }
 
 /** The waiting line (it's someone else's move). */

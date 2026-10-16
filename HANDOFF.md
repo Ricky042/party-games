@@ -25,6 +25,7 @@ Home: the stack is Clocktower, Fake Artist, What On Earth, Spyfall, Two Rooms; b
 
 ## Most recent work
 
+- **2026-10-17:** 7 Wonders Duel: Wonders readable in full in the draft and the game, skyline Wonders on the ground, guild glyphs wrap, the board view fits without scrolling (#132).
 - **2026-10-14:** docs split out of this file; `gameLogic.ts` broken into `src/utils/botc/` (#125); `useGame.ts` rebuilt around `gameDefs.ts`, dead code removed, `docs/adding-a-game.md` and `/ship` added (#126). No behaviour change intended; the `useGame` change touches creating, joining and leaving in every game and has only been checked by tests and the build, not on phones.
 - **2026-10-13:** solo test mode's floating switcher (#122); Simulate iPhone 14 size (#121); the phone-size preview at `/#/devices` (#120); three rounds of 7 Wonders Duel layout fixes (#117–119).
 - **2026-10-12:** 7 Wonders Duel built, steps 1 to 11 (#106–116).

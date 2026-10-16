@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import type { Wonder } from '../types/duel'
 import { DraftView } from '../components/duel/Views'
+import { WonderReadPanel } from '../components/duel/Lift'
 import { WONDERS } from '../data/duelCards'
 import { duelPatch, opponentOf, pickWonder } from '../utils/duelLogic'
 import { DuelMenu } from './DuelMenu'
@@ -18,6 +19,8 @@ export function DuelDraftScreen({ game }: { game: GameHook }) {
   const [picked, setPicked] = useState<string[]>([])
   const [menu, setMenu] = useState(false)
   const [busy, setBusy] = useState(false)
+  // a Wonder read in full (the "i" on a plaque, or a taken one)
+  const [reading, setReading] = useState<string | null>(null)
   if (!gs?.draft) return null
   const d = gs.draft
   const themId = opponentOf(gs, myPlayerId)
@@ -51,8 +54,12 @@ export function DuelDraftScreen({ game }: { game: GameHook }) {
         round={d.round} pick={pick} offer={d.offer.map(id => WONDERS[id]).filter(Boolean)} picked={choosing}
         yours={wondersOf(me?.wonders ?? [])} theirs={wondersOf(them?.wonders ?? [])} theirName={them?.name ?? 'They'}
         yourPick={yourPick} picks={d.picksLeft} code={gs.roomCode}
-        onPick={toggle} onTake={take} onMenu={() => setMenu(true)} theirAway={them?.connected === false}
-      />
+        onPick={toggle} onTake={take} onMenu={() => setMenu(true)} onRead={setReading} theirAway={them?.connected === false}
+      >
+        {reading && WONDERS[reading] && <WonderReadPanel wonder={WONDERS[reading]} theirName={them?.name}
+          owner={me?.wonders.some(w => w.wonderId === reading) ? 'Yours' : them?.wonders.some(w => w.wonderId === reading) ? `${them.name}’s` : undefined}
+          onClose={() => setReading(null)} />}
+      </DraftView>
       <DuelMenu game={game} open={menu} setOpen={setMenu} />
     </>
   )

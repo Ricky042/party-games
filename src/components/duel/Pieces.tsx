@@ -101,7 +101,10 @@ function detail(c: CardColour, x: number, H: number, w: number, h: number): stri
   return ''
 }
 
-export interface SkylineItem { kind: 'card'; card: Card; className?: string }
+/** Where a Wonder's art meets the ground, when it isn't the usual y 20.5 (Piraeus's lower wave, the circus's oval). */
+const WONDER_BASE: Record<string, number> = { piraeus: 21.5, circusMaximus: 17 }
+
+export interface SkylineItem{ kind: 'card'; card: Card; className?: string }
 /** A city as a skyline: one building per card, grouped by district (colour), Wonders as gold landmarks.
  *  `near`: your city in the foreground (buildings in their card colours); otherwise theirs on the far horizon
  *  (silhouettes in the haze, with a window of each card's colour). `buildingClass(i)`: motion for card i. */
@@ -136,7 +139,9 @@ export function Skyline({ cards, wonders = [], width, height, near, age = 1, bui
         {items.map((it, i) => {
           if (it.kind === 'w' && it.wonder) {
             const s = lm / 24
-            return <g key={'w' + i} transform={`translate(${it.x} ${height - lm}) scale(${s})`}>
+            // the art's own ground line (y 20.5 of its 24 grid, the circus's oval ends at 17) stands on the buildings' ground
+            const base = WONDER_BASE[it.wonder.id] ?? 20.5
+            return <g key={'w' + i} transform={`translate(${it.x - 2 * s} ${height - base * s}) scale(${s})`}>
               <path d={WONDER_ART[it.wonder.id] ?? WONDER_FALLBACK} fill="none" stroke={near ? skin.you.colour : m.far} strokeWidth={2.2 / s * 1.4} strokeLinecap="round" strokeLinejoin="round" />
             </g>
           }

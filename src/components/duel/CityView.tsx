@@ -28,13 +28,15 @@ export function ProgressBadge({ token, size = 40 }: { token: ProgressToken; size
   )
 }
 
-export function CityView({ city, side, cards, wonders, progress, points, onBack, backLabel = 'Back to the table' }: {
+export function CityView({ city, side, cards, wonders, progress, points, onBack, onReadWonder, backLabel = 'Back to the table' }: {
   city: CitySummary; side: 'you' | 'them'
   cards: Card[]
   wonders: { wonder: Wonder; state: 'open' | 'built' | 'out'; cost?: CostView | null }[]
   progress: ProgressToken[]
   points: [string, number][]
   onBack?: () => void
+  /** tap a Wonder: read it in full */
+  onReadWonder?: (id: string) => void
   /** the back button's words (the end screen: "Back to the count") */
   backLabel?: string
 }) {
@@ -82,7 +84,7 @@ export function CityView({ city, side, cards, wonders, progress, points, onBack,
           {city.choices.map((ch, i) => <span key={i} style={{ display: 'flex', gap: 2, padding: 3, borderRadius: 8, boxShadow: `inset 0 0 0 1px ${skin.plateEdge}` }}>{ch.map(r => <ResourceChip key={r} r={r} size={20} />)}</span>)}
         </div>
         <H right={`${wonders.filter(w => w.state === 'built').length} built`}>Wonders</H>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>{wonders.map(w => <WonderPlaque key={w.wonder.id} wonder={w.wonder} state={w.state} cost={w.cost} width="100%" compact />)}</div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>{wonders.map(w => <WonderPlaque key={w.wonder.id} wonder={w.wonder} state={w.state} cost={w.cost} width="100%" compact onRead={onReadWonder && (() => onReadWonder(w.wonder.id))} />)}</div>
         <H>Progress tokens</H>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {progress.length ? progress.map(t => <span key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 6 }}><ProgressBadge token={t} size={36} /><span style={{ ...LABEL_FONT, fontSize: TYPE.body }}>{t.name}</span></span>)
