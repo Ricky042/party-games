@@ -30,6 +30,10 @@ Project: https://claude.ai/design/p/1b7c35a8-44bd-4e12-ad31-cedb878ea200
   `playwright@1.61.0` in `.ds-sync/`).
 - Windows: write preview files with the editor, not shell heredocs (quoting broke a batch).
 
+- Design's token check: `build.mjs` adds `/* @kind other */` before every custom property in `styles.css`. Tailwind's
+  `--tw-*` stay in its per-element rules (`*, ::before, ::after`, `::backdrop`, utilities) and still count as set
+  inside component styles; that is expected.
+
 ## Known render warns (expected, not new)
 
 - `[RENDER_THIN] … rendered height is 0px` on every card: `GameThemeProvider`'s wrapper is `display: contents`, so

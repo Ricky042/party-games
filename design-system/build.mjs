@@ -41,5 +41,10 @@ if (!css) { console.error('No dist/assets/index-*.css: run `npm run build` first
 const html = readFileSync(join(root, 'index.html'), 'utf8')
 const fonts = html.match(/href="(https:\/\/fonts\.googleapis\.com\/css2[^"]+)"/)?.[1]
 if (!fonts) { console.error('No Google Fonts link found in index.html.'); process.exit(1) }
-writeFileSync(join(dist, 'styles.css'), `@import url("${fonts.replace(/&amp;/g, '&')}");\n` + readFileSync(css, 'utf8'))
+// Design's token check wants every custom property typed with a `/* @kind … */` comment, and the minified build
+// keeps no comments, so they are added here. Every one is `other`: the app's own are motion (--pg-dur-*,
+// --pg-ease-*, --pg-at-*, game motion) and the rest are Tailwind's internals (--tw-*), which it composes per element
+// and so must stay where Tailwind sets them, not move to :root.
+const typed = readFileSync(css, 'utf8').replace(/([{;]\s*)(--[\w-]+\s*:)/g, '$1/* @kind other */$2')
+writeFileSync(join(dist, 'styles.css'), `@import url("${fonts.replace(/&amp;/g, '&')}");\n` + typed)
 console.log('design-system/dist built: index.js, types, styles.css')
