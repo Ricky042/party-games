@@ -42,7 +42,7 @@ export function DcGameScreen({ game }: { game: GameHook }) {
   gsRef.current = gs
 
   const [view, setView] = useState<'hand' | 'rack'>('hand')
-  const [zoom, setZoom] = useState<{ inst: string; from: 'hand' | 'lineUp' | 'look'; index?: number } | null>(null)
+  const [zoom, setZoom] = useState<{ inst: string; from: 'hand' | 'lineUp' | 'kick' | 'superVillain' | 'look'; index?: number } | null>(null)
   const [sheet, setSheet] = useState<{ kind: 'piles'; tab: string } | { kind: 'player'; pid: string } | null>(null)
   const [selected, setSelected] = useState<string[]>([])
   const [choiceTab, setChoiceTab] = useState('')
@@ -173,7 +173,11 @@ export function DcGameScreen({ game }: { game: GameHook }) {
         affordable: mine && svCost !== null && svCost <= t.power, need: (svCost ?? 0) - t.power,
       } : null,
       weaknessCount: gs.weaknesses.length, mainDeckCount: gs.mainDeck.length,
-      onOpen: i => { const c = gs.lineUp[i]; if (c) setZoom({ inst: c, from: 'lineUp', index: i }) },
+      onOpen: target => {
+        if (target === 'kick') { const k = gs.kicks[gs.kicks.length - 1]; if (k) setZoom({ inst: k, from: 'kick' }) }
+        else if (target === 'superVillain') { const sv = gs.superVillains[0]; if (sv && gs.svFaceUp) setZoom({ inst: sv, from: 'superVillain' }) }
+        else { const c = gs.lineUp[target]; if (c) setZoom({ inst: c, from: 'lineUp', index: target }) }
+      },
       onBuy: target => {
         if (!can || busy) return
         if (target === 'kick') void save(s => buyCard(s, me, { from: 'kick' }))
@@ -268,12 +272,25 @@ export function DcGameScreen({ game }: { game: GameHook }) {
     const inHand = zoom.from === 'hand' && p.hand.includes(c)
     const inLine = zoom.from === 'lineUp' && gs.lineUp.includes(c)
     const cost = cardOf(c).cost
+    const isKick = zoom.from === 'kick'
+    const isSv = zoom.from === 'superVillain' && gs.superVillains[0] === c && gs.svFaceUp
+    const price = isSv ? superVillainCost(gs) ?? cost : cost
+    const buy = (b: Parameters<typeof buyCard>[2]) => ({ label: `${isSv ? 'DEFEAT' : 'BUY'} FOR ${price}`, onPress: () => { setZoom(null); void save(s => buyCard(s, me, b)) } })
+    const affordable = can && price <= t.power
     const action = inHand && can ? { label: `PLAY IT${printedPower(baseId(c)) ? ' · +' + printedPower(baseId(c)) : ''}`, onPress: () => { setZoom(null); void save(s => playCard(s, me, c)) } }
-      : inLine && can && cost <= t.power ? { label: `BUY FOR ${cost}`, onPress: () => { setZoom(null); void save(s => buyCard(s, me, { from: 'lineUp', inst: c })) } }
+      : inLine && affordable ? buy({ from: 'lineUp', inst: c })
+      : isKick && affordable && gs.kicks.length ? buy({ from: 'kick' })
+      : isSv && affordable ? buy({ from: 'superVillain' })
       : null
     const where = inHand ? `YOUR HAND · ${p.hand.indexOf(c) + 1} OF ${p.hand.length}`
-      : inLine ? `LINE-UP · ${(zoom.index ?? gs.lineUp.indexOf(c)) + 1} OF ${gs.lineUp.length}` : typeWord(c)
-    return <CardView card={faceOf(c, false)} where={where} power={myTurn ? t.power : 0} onBack={() => setZoom(null)} action={action} />
+      : inLine ? `LINE-UP · ${(zoom.index ?? gs.lineUp.indexOf(c)) + 1} OF ${gs.lineUp.length}`
+      : isKick ? `KICK · ${gs.kicks.length} LEFT`
+      : isSv ? `SUPER-VILLAIN · ${gs.superVillains.length} LEFT` : typeWord(c)
+    const fa = isSv ? cardOf(c).firstAppearance : undefined
+    return (
+      <CardView card={isSv ? { ...faceOf(c, false), cost: price } : faceOf(c, false)} where={where} power={myTurn ? t.power : 0} onBack={() => setZoom(null)} action={action}
+        footer={fa ? <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: color.muted }}>First Appearance (already happened): {attackText(baseId(c), true)}</div> : undefined} />
+    )
   }
 
   // ── S6b / S6c · Piles and players ──

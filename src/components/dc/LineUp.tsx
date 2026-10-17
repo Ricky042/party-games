@@ -19,7 +19,8 @@ export interface LineUpProps {
   superVillain: (StackInfo & { card?: CardFaceData; faceDown?: boolean }) | null;
   weaknessCount: number;
   mainDeckCount: number;
-  onOpen?: (slotIndex: number) => void;
+  /** Tapping a card (a row, the Kick or the Super-Villain) reads it in full; only its BUY strip buys. */
+  onOpen?: (target: number | 'kick' | 'superVillain') => void;
   onBuy?: (target: number | 'kick' | 'superVillain') => void;
 }
 
@@ -35,16 +36,16 @@ export function LineUp(p: LineUpProps) {
       ) : (
         <CardFace key={s.card.id + i} card={s.card} variant="row"
           buy={p.readOnly ? undefined : !!s.affordable} need={p.readOnly || s.affordable ? undefined : s.need}
-          onPress={() => (!p.readOnly && s.affordable && p.onBuy ? p.onBuy(i) : p.onOpen?.(i))} />
+          onPress={() => p.onOpen?.(i)} onBuy={!p.readOnly && s.affordable && p.onBuy ? () => p.onBuy!(i) : undefined} />
       ))}
       <div style={{ flex: 'none', display: 'grid', gridTemplateColumns: '1fr 2fr', gap: space.row, marginTop: 4 }}>
         {p.kick.count > 0 ? (
-          <div role="button" aria-label={'Kick, cost ' + (p.kick.cost ?? 3) + ', ' + p.kick.count + ' left'} onClick={() => !p.readOnly && p.kick.affordable && p.onBuy?.('kick')}
+          <div role="button" aria-label={'Kick, cost ' + (p.kick.cost ?? 3) + ', ' + p.kick.count + ' left'} onClick={() => p.onOpen?.('kick')}
             style={{ height: 66, background: color.card, border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.stack, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
             <div style={{ flex: 'none', display: 'flex', alignItems: 'stretch', borderBottom: '2px solid ' + color.ink }}>
               <div style={{ width: 24, flex: 'none', background: color.white, borderRight: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 17 }}>{p.kick.cost ?? 3}</div>
               <div style={{ flex: 1, padding: '3px 5px 2px', fontFamily: font.display, fontSize: 15, lineHeight: 1 }}>KICK</div>
-              {!p.readOnly && p.kick.affordable ? <div style={{ background: color.gold, borderLeft: '2px solid ' + color.ink, padding: '3px 6px 2px', fontFamily: font.display, fontSize: 13 }}>BUY</div> : null}
+              {!p.readOnly && p.kick.affordable ? <div role="button" aria-label="Buy a Kick" onClick={ev => { ev.stopPropagation(); p.onBuy?.('kick'); }} style={{ background: color.gold, borderLeft: '2px solid ' + color.ink, padding: '3px 6px 2px', fontFamily: font.display, fontSize: 13, cursor: 'pointer' }}>BUY</div> : null}
             </div>
             <div style={{ flex: 1, display: 'flex' }}>
               <CardArt cardId="kick" type="superPower" iconSize={36} style={{ width: 40, flex: 'none', borderRight: '2px solid ' + color.ink }} />
@@ -56,7 +57,7 @@ export function LineUp(p: LineUpProps) {
         )}
         {sv ? (
           <div role="button" aria-label={sv.faceDown || !sv.card ? 'Next Super-Villain, face down' : sv.card.name + ', Super-Villain, cost ' + sv.card.cost}
-            onClick={() => !p.readOnly && sv.affordable && p.onBuy?.('superVillain')}
+            onClick={() => (sv.card && !sv.faceDown ? p.onOpen?.('superVillain') : undefined)}
             style={{ height: 66, background: color.ink, color: color.card, border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.stack, display: 'flex', alignItems: 'stretch', overflow: 'hidden', opacity: !p.readOnly && sv.need ? 0.6 : 1 }}>
             <div style={{ width: 32, flex: 'none', background: color.white, color: color.ink, borderRight: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 23 }}>{sv.faceDown || !sv.card ? '?' : sv.card.cost}</div>
             {sv.card && !sv.faceDown ? <CardArt cardId={sv.card.id} type="villain" iconSize={58} style={{ width: 66, flex: 'none', borderRight: '2px solid ' + color.ink }} /> : <div style={{ width: 66, flex: 'none', borderRight: '2px solid ' + color.ink, backgroundImage: 'radial-gradient(circle, rgba(244,205,75,.4) 1.4px, transparent 1.8px)', backgroundSize: '6px 6px' }} />}
@@ -65,7 +66,7 @@ export function LineUp(p: LineUpProps) {
               <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, lineHeight: 1.15, color: color.mutedOnInk }}>{sv.faceDown || !sv.card ? 'Face down · ' + sv.count + ' left' : 'Super-Villain · ' + sv.card.vp + ' VP · ' + (sv.count - 1) + ' more'}</div>
             </div>
             {!p.readOnly && sv.card && !sv.faceDown ? (sv.affordable
-              ? <div style={{ width: 42, flex: 'none', background: color.gold, color: color.ink, borderLeft: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 15 }}>BUY</div>
+              ? <div role="button" aria-label={'Defeat ' + sv.card.name} onClick={ev => { ev.stopPropagation(); p.onBuy?.('superVillain'); }} style={{ width: 42, flex: 'none', background: color.gold, color: color.ink, borderLeft: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 15, cursor: 'pointer' }}>BUY</div>
               : <div style={{ width: 46, flex: 'none', borderLeft: '2px dashed ' + color.card, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, textAlign: 'center' }}><div style={{ fontFamily: font.display, fontSize: 16, lineHeight: 1 }}>+{sv.need}</div><div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, lineHeight: 1 }}>NEEDED</div></div>) : null}
           </div>
         ) : <div style={{ ...dashed, height: 66 }}>No Super-Villains left</div>}

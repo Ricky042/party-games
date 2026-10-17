@@ -18,6 +18,8 @@ export interface CardFaceProps {
   /** Row: show BUY (affordable) or +N NEEDED (need > 0). Omit both for read-only. */
   buy?: boolean;
   need?: number;
+  /** Row: the BUY strip buys (the rest of the row is onPress, which reads the card). */
+  onBuy?: () => void;
   /** Mini: a +N tag (played) or xN tag (piles). */
   powerTag?: number;
   countTag?: number;
@@ -101,7 +103,8 @@ export function CardFace(p: CardFaceProps) {
           </div>
         </div>
         {p.buy ? (
-          <div style={{ width: 54, flex: 'none', background: color.gold, borderLeft: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 20, letterSpacing: '.05em', color: color.ink }}>BUY</div>
+          <div role={p.onBuy ? 'button' : undefined} aria-label={p.onBuy ? 'Buy ' + card.name : undefined} onClick={p.onBuy ? ev => { ev.stopPropagation(); p.onBuy!(); } : undefined}
+            style={{ width: 54, flex: 'none', background: color.gold, borderLeft: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 20, letterSpacing: '.05em', color: color.ink, cursor: p.onBuy ? 'pointer' : undefined }}>BUY</div>
         ) : p.need && p.need > 0 ? (
           <div style={{ width: 54, flex: 'none', borderLeft: '2px dashed ' + color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, textAlign: 'center', color: color.ink }}>
             <div style={{ fontFamily: font.display, fontSize: 18, lineHeight: 1 }}>+{p.need}</div>
