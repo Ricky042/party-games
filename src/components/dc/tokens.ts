@@ -1,0 +1,79 @@
+// Newsstand tokens. Hex values are sRGB conversions of the OKLCH originals (in comments).
+import type { CardType } from './types';
+
+export const color = {
+  ink: '#2b2119',
+  newsprint: '#eee0c4', // oklch(.91 .04 84)
+  card: '#f6eedb',
+  white: '#ffffff',
+  gold: '#f4cd4b', // oklch(.86 .15 92)
+  alarm: '#d02d27', // oklch(.56 .2 28)
+  alarmDark: '#c51f1c', // oklch(.53 .2 28)
+  stamp: '#b30006', // oklch(.48 .2 28)
+  villainBanner: '#8c3287', // oklch(.48 .16 330)
+  muted: '#5a4a3a',
+  mutedOnInk: '#e1d6c2', // oklch(.88 .03 84)
+  misregCyan: 'rgba(59,172,218,.7)',
+  misregMagenta: 'rgba(222,65,129,.55)',
+} as const;
+
+export const typeColor: Record<CardType, string> = {
+  hero: "#1c7abb",
+  villain: "#8c3287",
+  superPower: "#da4339",
+  equipment: "#daa932",
+  location: "#33854a",
+  starter: "#c5bdb0",
+  weakness: "#aba397"
+};
+
+export const typeLabel: Record<CardType, string> = {
+  hero: 'Hero', villain: 'Villain', superPower: 'Super Power', equipment: 'Equipment',
+  location: 'Location', starter: 'Starter', weakness: 'Weakness',
+};
+
+export const font = {
+  display: "'Bangers', system-ui, sans-serif",
+  body: "'Archivo Narrow', system-ui, sans-serif",
+} as const;
+
+export const size = {
+  roomCode: 96, alarm: 60, theEnd: 66, reveal: 42, fullName: 36, zoomName: 28, screenTitle: 26,
+  button: 23, label: 18, tileName: 17, rowName: 19, miniName: 13,
+  costTile: 20, costRow: 25, costFull: 31,
+  rulesTile: 14, rulesRow: 12, rulesSheet: 14, rulesFull: 19, meta: 11, metaMin: 10.5,
+} as const;
+
+export const space = { safeTop: 52, edge: 12, block: 10, grid: 7, row: 6, barTop: 10, barBottom: 40, barHeight: 102 } as const;
+
+export const radius = { mini: 4, tile: 5, button: 6, cover: 8, sheet: 12, pill: 20 } as const;
+
+export const border = { tile: 2, major: 2.5, cover: 3 } as const;
+
+export const shadow = {
+  tile: '2px 2px 0 ' + color.ink,
+  major: '3px 3px 0 ' + color.ink,
+  caption: '4px 4px 0 ' + color.ink,
+  coverOnDark: '6px 6px 0 #000',
+  stack: '2px 2px 0 ' + color.card + ', 4px 4px 0 ' + color.ink,
+} as const;
+
+export const misregShadow = '-2px 0 0 ' + color.misregCyan + ', 2px 1px 0 ' + color.misregMagenta;
+
+/** Screen grounds. */
+export const ground = {
+  newsprint: { background: color.newsprint, backgroundImage: 'radial-gradient(rgba(43,33,25,.07) 1px, transparent 1.3px)', backgroundSize: '4px 4px' },
+  ink: { background: color.ink, backgroundImage: 'radial-gradient(rgba(246,238,219,.07) 1.2px, transparent 1.5px)', backgroundSize: '5px 5px' },
+} as const;
+
+/** Conic rays in two shades, alternating 8 deg wedges. */
+export const rays = (a: string, b: string, at = '50% 50%') =>
+  'repeating-conic-gradient(from -4deg at ' + at + ', ' + a + ' 0deg 8deg, ' + b + ' 8deg 16deg)';
+
+/** Halftone of ink dots at 30%, masked clear in the middle. Spread onto an absolutely positioned layer. */
+export const halftone = (dot = 4) => ({
+  backgroundImage: 'radial-gradient(circle, rgba(43,33,25,.3) 1.3px, transparent 1.6px)',
+  backgroundSize: dot + 'px ' + dot + 'px',
+  WebkitMaskImage: 'radial-gradient(circle at 50% 50%, transparent 30%, #000 85%)',
+  maskImage: 'radial-gradient(circle at 50% 50%, transparent 30%, #000 85%)',
+});

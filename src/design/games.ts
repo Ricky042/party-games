@@ -5,7 +5,7 @@ import { YOU_GOLD, YOU_HIGHLIGHTER } from './tokens'
 import type { Lamp } from './tokens'
 
 export type EmblemId = 'clocktower' | 'neuromod' | 'brush' | 'saucer' | 'pin' | 'doors' | 'skull' | 'harmonies' | 'duel' | 'wingspan' | 'dc'
-export type CardBackId = 'lattice' | 'grid' | 'dots' | 'rays' | 'pinstripe' | 'chevron' | 'rings' | 'meadow' | 'horizon' | 'flock' | 'halftone'
+export type CardBackId = 'lattice' | 'grid' | 'dots' | 'rays' | 'pinstripe' | 'chevron' | 'rings' | 'meadow' | 'horizon' | 'flock' | 'newsstand'
 export type MotifId = 'clockHand' | 'neuromodHex' | 'brokenStroke' | 'saucer' | 'redaction' | 'door' | 'coaster'
 export type TeamId = 'red' | 'blue' | 'green' | 'grey'
 
@@ -224,24 +224,26 @@ export const GAMES: GameFlavor[] = [
       ...YOU_HIGHLIGHTER,
       display: 'bodoni',
     } },
-  // The DC Comics Deck-Building Game: hue 40 (docs/briefs/dc.md), 25° from Skull (15) and 20° from Two Rooms (60),
-  // both on More games only.
-  { id: 'dc', name: 'DC Deck-Building Game', shortName: 'DC', players: '2–5', shelf: 'more', comingSoon: true,
-    blurb: 'Play your hand, spend its Power, and build a deck that can beat the Super-Villains.',
-    hue: 40, emblem: 'dc', cardBack: 'halftone',
+  // The DC Comics Deck-Building Game (final_A/dc/HANDOFF_DC.md §8): this entry only themes the shared screens (the
+  // Home box, Create room). The game has its own look, "Newsstand" (components/dc/), and ignores the lamp. Hue 40
+  // ("ember"), 25° from Skull (15) and 20° from Two Rooms (60), both on More games only (§11 Q1). The lamp is the Duel
+  // lamp's colours moved to hue 40 at the same chroma and luminance. Beside Home's stack.
+  { id: 'dc', name: 'DC Comics Deck-Building Game', shortName: 'DC Deck-Building', players: '2–5', shelf: 'more',
+    blurb: 'Play your hand, power up, and buy better heroes. Beat the Super-Villains.',
+    hue: 40, emblem: 'dc', cardBack: 'newsstand',
     lamp: {
-      accent: '#FFA383',       // on table 7.12 · night 9.57 · hud 8.31 · raised 5.95
-      table: '#41261C',       // Chalk 12.13
-      raised: '#513126',
-      pool: '#4F3025',
-      night: '#1F0F09',
-      nightRaised: '#2D1912',
-      nightPool: '#32180F',
-      hud: '#321B13',
-      deep: '#79371E',        // card-back ground. Chalk 7.75 · foil 6.46
-      foil: '#FFD3C4',        // card-back second ink (non-text on deep, 6.46)
-      wood: '#79371E',        // = deep: token / chip lower edge
-      ...YOU_HIGHLIGHTER,
+      accent: '#FFAD91',       // on table 7.42 · night 10.18 · hud 8.74 · raised 6.22
+      table: '#44281E',       // Chalk 11.75 · Smoke 5.81 · accent 7.42 · you 9.69 · evil 4.94 · good 6.70 · Chalk .75 7.31
+      raised: '#533328',      // Chalk 9.84 · Smoke 4.86 · accent 6.22 · you 8.12 · evil 4.14 · good 5.61 · Chalk .75 6.33
+      pool: '#523227',        // Chalk 9.99 · Smoke 4.94 · accent 6.31 · you 8.24 · evil 4.20 · good 5.70 · Chalk .75 6.43
+      night: '#21100B',       // Chalk 16.11 · Smoke 7.96 · accent 10.18 · you 13.29 · evil 6.77 · good 9.19 · Chalk .75 9.35
+      nightRaised: '#2F1B13', // Chalk 14.32 · Smoke 7.07 · accent 9.04 · you 11.81 · evil 6.02 · good 8.17 · Chalk .75 8.58
+      nightPool: '#351A11',   // Chalk 14.10 · Smoke 6.96 · accent 8.90 · you 11.62 · evil 5.93 · good 8.04 · Chalk .75 8.49
+      hud: '#341D14',         // Chalk 13.84 · Smoke 6.84 · accent 8.74 · you 11.41 · evil 5.82 · good 7.89 · Chalk .75 8.31
+      deep: '#75412F',        // card-back ground. Chalk 7.22 · foil 6.22
+      foil: '#FED8CA',        // card-back second ink (non-text on deep, 6.22)
+      wood: '#75412F',        // = deep: token / chip lower edge
+      ...YOU_HIGHLIGHTER,       // you #F6DC2E on table 9.69 · pool 8.24
       display: 'bodoni',
     } },
 ]

@@ -1,0 +1,78 @@
+import React from 'react';
+import type { CardFaceData } from './types';
+import { CardFace } from './CardFace';
+import { CardArt } from './CardArt';
+import { color, font, radius, shadow, space } from './tokens';
+
+export type LineUpSlot =
+  | { kind: 'card'; card: CardFaceData; affordable?: boolean; need?: number }
+  | { kind: 'gap'; note?: string };
+
+export interface StackInfo { count: number; cost?: number; affordable?: boolean; need?: number }
+
+export interface LineUpProps {
+  slots: LineUpSlot[];
+  /** Read-only when watching someone else's turn. */
+  readOnly?: boolean;
+  kick: StackInfo;
+  /** null when the stack is empty (the game ends). faceDown while the next one waits. */
+  superVillain: (StackInfo & { card?: CardFaceData; faceDown?: boolean }) | null;
+  weaknessCount: number;
+  mainDeckCount: number;
+  onOpen?: (slotIndex: number) => void;
+  onBuy?: (target: number | 'kick' | 'superVillain') => void;
+}
+
+const dashed: React.CSSProperties = { border: '2px dashed rgba(43,33,25,.45)', borderRadius: radius.tile, display: 'flex', alignItems: 'center', justifyContent: 'center',
+  fontFamily: font.body, fontWeight: 600, fontSize: 13, color: color.muted, textAlign: 'center' };
+
+export function LineUp(p: LineUpProps) {
+  const sv = p.superVillain;
+  return (
+    <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: space.row }}>
+      {p.slots.map((s, i) => s.kind === 'gap' ? (
+        <div key={'g' + i} style={{ ...dashed, flex: '1 1 0', minHeight: 44, maxHeight: 80 }}>{s.note ?? 'Refills at end of turn'}</div>
+      ) : (
+        <CardFace key={s.card.id + i} card={s.card} variant="row"
+          buy={p.readOnly ? undefined : !!s.affordable} need={p.readOnly || s.affordable ? undefined : s.need}
+          onPress={() => (!p.readOnly && s.affordable && p.onBuy ? p.onBuy(i) : p.onOpen?.(i))} />
+      ))}
+      <div style={{ flex: 'none', display: 'grid', gridTemplateColumns: '1fr 2fr', gap: space.row, marginTop: 4 }}>
+        {p.kick.count > 0 ? (
+          <div role="button" aria-label={'Kick, cost ' + (p.kick.cost ?? 3) + ', ' + p.kick.count + ' left'} onClick={() => !p.readOnly && p.kick.affordable && p.onBuy?.('kick')}
+            style={{ height: 66, background: color.card, border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.stack, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+            <div style={{ flex: 'none', display: 'flex', alignItems: 'stretch', borderBottom: '2px solid ' + color.ink }}>
+              <div style={{ width: 24, flex: 'none', background: color.white, borderRight: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 17 }}>{p.kick.cost ?? 3}</div>
+              <div style={{ flex: 1, padding: '3px 5px 2px', fontFamily: font.display, fontSize: 15, lineHeight: 1 }}>KICK</div>
+              {!p.readOnly && p.kick.affordable ? <div style={{ background: color.gold, borderLeft: '2px solid ' + color.ink, padding: '3px 6px 2px', fontFamily: font.display, fontSize: 13 }}>BUY</div> : null}
+            </div>
+            <div style={{ flex: 1, display: 'flex' }}>
+              <CardArt cardId="kick" type="superPower" iconSize={36} style={{ width: 40, flex: 'none', borderRight: '2px solid ' + color.ink }} />
+              <div style={{ flex: 1, padding: '4px 6px', fontFamily: font.body, fontWeight: 700, fontSize: 11.5, lineHeight: 1.2 }}>+2 Power<br />{p.kick.count} left</div>
+            </div>
+          </div>
+        ) : (
+          <div style={{ ...dashed, height: 66 }}>No Kicks left</div>
+        )}
+        {sv ? (
+          <div role="button" aria-label={sv.faceDown || !sv.card ? 'Next Super-Villain, face down' : sv.card.name + ', Super-Villain, cost ' + sv.card.cost}
+            onClick={() => !p.readOnly && sv.affordable && p.onBuy?.('superVillain')}
+            style={{ height: 66, background: color.ink, color: color.card, border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.stack, display: 'flex', alignItems: 'stretch', overflow: 'hidden', opacity: !p.readOnly && sv.need ? 0.6 : 1 }}>
+            <div style={{ width: 32, flex: 'none', background: color.white, color: color.ink, borderRight: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 23 }}>{sv.faceDown || !sv.card ? '?' : sv.card.cost}</div>
+            {sv.card && !sv.faceDown ? <CardArt cardId={sv.card.id} type="villain" iconSize={58} style={{ width: 66, flex: 'none', borderRight: '2px solid ' + color.ink }} /> : <div style={{ width: 66, flex: 'none', borderRight: '2px solid ' + color.ink, backgroundImage: 'radial-gradient(circle, rgba(244,205,75,.4) 1.4px, transparent 1.8px)', backgroundSize: '6px 6px' }} />}
+            <div style={{ flex: 1, minWidth: 0, padding: '5px 7px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 3 }}>
+              <div style={{ fontFamily: font.display, fontSize: 17, lineHeight: 1 }}>{sv.faceDown || !sv.card ? 'NEXT SUPER-VILLAIN' : sv.card.name.toUpperCase()}</div>
+              <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, lineHeight: 1.15, color: color.mutedOnInk }}>{sv.faceDown || !sv.card ? 'Face down · ' + sv.count + ' left' : 'Super-Villain · ' + sv.card.vp + ' VP · ' + (sv.count - 1) + ' more'}</div>
+            </div>
+            {!p.readOnly && sv.card && !sv.faceDown ? (sv.affordable
+              ? <div style={{ width: 42, flex: 'none', background: color.gold, color: color.ink, borderLeft: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 15 }}>BUY</div>
+              : <div style={{ width: 46, flex: 'none', borderLeft: '2px dashed ' + color.card, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, textAlign: 'center' }}><div style={{ fontFamily: font.display, fontSize: 16, lineHeight: 1 }}>+{sv.need}</div><div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, lineHeight: 1 }}>NEEDED</div></div>) : null}
+          </div>
+        ) : <div style={{ ...dashed, height: 66 }}>No Super-Villains left</div>}
+      </div>
+      <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 12.5, lineHeight: 1, color: color.muted, padding: '2px 2px 0' }}>
+        {p.weaknessCount > 0 ? 'Weakness ' + p.weaknessCount : 'No Weaknesses left'} · Main deck {p.mainDeckCount}
+      </div>
+    </div>
+  );
+}

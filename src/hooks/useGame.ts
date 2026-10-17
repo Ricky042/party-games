@@ -27,7 +27,7 @@ export function useGame() {
   const [states, setStates] = useState<GameStates>(NO_GAME)
   const {
     botc: gameState, fakeArtist: faGameState, skull: skullGameState, whatOnEarth: woeGameState,
-    spyfall: spyfallGameState, twoRooms: trbGameState, harmonies: harmoniesGameState, duel: duelGameState,
+    spyfall: spyfallGameState, twoRooms: trbGameState, harmonies: harmoniesGameState, duel: duelGameState, dc: dcGameState,
   } = states
   // The room as stored, for what every game shares (seats, host, who's connected): see utils/roomSeats.ts
   const [room, setRoom]               = useState<Room | null>(null)
@@ -236,6 +236,7 @@ export function useGame() {
   const createTRBGame       = useCallback((hostName: string) => createRoom('twoRooms', hostName), [createRoom])
   const createHarmoniesGame = useCallback((hostName: string) => createRoom('harmonies', hostName), [createRoom])
   const createDuelGame      = useCallback((hostName: string) => createRoom('duel', hostName), [createRoom])
+  const createDcGame        = useCallback((hostName: string) => createRoom('dc', hostName), [createRoom])
 
   const createSoloGame          = useCallback((playerCount: number) => createSoloRoom('botc', playerCount), [createSoloRoom])
   const createWOESoloGame       = useCallback((playerCount: number) => createSoloRoom('whatOnEarth', playerCount), [createSoloRoom])
@@ -243,6 +244,7 @@ export function useGame() {
   const createTRBSoloGame       = useCallback((playerCount: number) => createSoloRoom('twoRooms', playerCount), [createSoloRoom])
   const createHarmoniesSoloGame = useCallback((playerCount: number) => createSoloRoom('harmonies', playerCount), [createSoloRoom])
   const createDuelSoloGame      = useCallback(() => createSoloRoom('duel', 2), [createSoloRoom])
+  const createDcSoloGame        = useCallback((playerCount: number) => createSoloRoom('dc', playerCount), [createSoloRoom])
 
   // ── Switch active solo player ─────────────────────────────────────────────────
   const switchSoloPlayer = useCallback((id: string) => {
@@ -492,6 +494,8 @@ export function useGame() {
   const harmoniesAmHost   = harmoniesMyPlayer?.isHost ?? false
   const duelMyPlayer = duelGameState?.players?.[myPlayerId] ?? null
   const duelAmHost   = duelMyPlayer?.isHost ?? false
+  const dcMyPlayer = dcGameState?.players?.[myPlayerId] ?? null
+  const dcAmHost   = dcMyPlayer?.isHost ?? false
 
   return {
     gameState, myPlayerId, myPlayer, amHost, roomCode,
@@ -510,5 +514,6 @@ export function useGame() {
     trbGameState, trbMyPlayer, trbAmHost,
     harmoniesGameState, harmoniesMyPlayer, harmoniesAmHost, createHarmoniesGame, createHarmoniesSoloGame, updateRoomPaths,
     duelGameState, duelMyPlayer, duelAmHost, createDuelGame, createDuelSoloGame,
+    dcGameState, dcMyPlayer, dcAmHost, createDcGame, createDcSoloGame,
   }
 }

@@ -4,7 +4,7 @@ The short, current picture. Standing rules and the map of the other docs are in 
 in `docs/games/`; the history is in `docs/decisions.md`. Keep this file under a page: when something here is done,
 remove it rather than adding to it.
 
-Last updated 2026-10-14.
+Last updated 2026-10-17.
 
 ## The games
 
@@ -20,11 +20,13 @@ Last updated 2026-10-14.
 | Two Rooms and a Boom | basic game: deals roles and rooms, runs the clock | yes |
 | Harmonies | complete with bots and Nature's Spirits; 1–6 players (5–6 is our own variant, #127); first-game hints not built | yes |
 | 7 Wonders Duel | base game complete | yes |
+| DC Deck-Building Game | base set, 2–5 players, all cards automated; not yet played on phones; some motion and the Reactions not built | yes |
 
-Home: the stack is Clocktower, Fake Artist, What On Earth, Harmonies, 7 Wonders Duel; beside it, Wingspan Pocket and the DC Deck-Building Game as coming-soon placeholders (#133). Spyfall and Two Rooms are on More games.
+Home: the stack is Clocktower, Fake Artist, What On Earth, Harmonies, 7 Wonders Duel; beside it, Wingspan Pocket (a coming-soon placeholder, #133) and the DC Deck-Building Game. Spyfall and Two Rooms are on More games.
 
 ## Most recent work
 
+- **2026-10-17:** the DC Deck-Building Game built from its handoff: card data, rules engine, every screen, Home box (#135).
 - **2026-10-17:** Home reshuffled for the next two games, Wingspan Pocket and the DC Deck-Building Game, as placeholders beside the stack (#133).
 - **2026-10-17:** 7 Wonders Duel: Wonders readable in full in the draft and the game, skyline Wonders on the ground, guild glyphs wrap, the board view fits without scrolling (#132).
 - **2026-10-14:** docs split out of this file; `gameLogic.ts` broken into `src/utils/botc/` (#125); `useGame.ts` rebuilt around `gameDefs.ts`, dead code removed, `docs/adding-a-game.md` and `/ship` added (#126). No behaviour change intended; the `useGame` change touches creating, joining and leaving in every game and has only been checked by tests and the build, not on phones.
@@ -39,6 +41,8 @@ Home: the stack is Clocktower, Fake Artist, What On Earth, Harmonies, 7 Wonders 
 - `endDayInner` in `day.ts` is 290 lines with about ten return points, the source of #25 and #37.
 
 ### To check or confirm
+
+- DC: play it on phones (`docs/games/dc.md`, "Open"); the four rules TODOs and the handoff's §11 questions; Reactions (§11 Q8) approve or drop.
 
 - Design: try `/design-sync` (the user starts it) to push the app's tokens and components into a Claude Design project as its design system; briefs now follow `docs/design-brief.md`.
 - The `useGame` rewrite (#126) on phones: create, join from a second phone, leave and rejoin, one solo test.

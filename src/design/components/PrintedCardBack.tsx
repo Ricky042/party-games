@@ -47,7 +47,7 @@ export interface PrintedCardBackProps {
   className?: string
 }
 
-const SEVEN = new Set<string>(['lattice', 'grid', 'dots', 'rays', 'pinstripe', 'chevron', 'rings', 'meadow', 'horizon', 'flock', 'halftone'])
+const SEVEN = new Set<string>(['lattice', 'grid', 'dots', 'rays', 'pinstripe', 'chevron', 'rings', 'meadow', 'horizon', 'flock', 'newsstand'])
 const n2 = (v: number) => Math.round(v * 100) / 100
 
 export function PrintedCardBack({ id, lamp, width: W, height: H, density = 1, variant = 'card', alpha, emblem, label, style, className }: PrintedCardBackProps) {

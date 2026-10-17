@@ -1,0 +1,178 @@
+/* motion-dc.css — Newsstand motion. CSS only; each animation plays once per event and never loops.
+   Use: class="dc-anim dc-<name> dc-ease-<easing>" plus custom properties
+     --d  duration (ms)      --t  delay (ms)
+     and the per-keyframe vars noted below (--dx, --dy, --k, --ra, --rb, --y, --rot, ...).
+   Restart a motion by removing and re-adding the class (or remounting the element).
+   --dc-speed scales every duration and delay (1 = normal; 2 = half speed, for review).
+   Every keyframe is followed by its prefers-reduced-motion fallback:
+     arrive -> 150ms fade in · leave -> 150ms fade out · emphasis -> none · decoration -> hidden. */
+
+:root { --dc-speed: 1; }
+
+.dc-anim {
+  animation-duration: calc(var(--d, 200ms) * var(--dc-speed));
+  animation-delay: calc(var(--t, 0ms) * var(--dc-speed));
+  animation-timing-function: var(--dc-ease, cubic-bezier(.2,.8,.2,1));
+  animation-iteration-count: 1;
+  animation-fill-mode: both;
+}
+.dc-ease-snap   { --dc-ease: cubic-bezier(.2,.9,.3,1.25); } /* lands with a small overshoot: slams, stamps, the burst */
+.dc-ease-out    { --dc-ease: cubic-bezier(.2,.8,.2,1); }    /* travelling to a place */
+.dc-ease-in     { --dc-ease: cubic-bezier(.5,0,.8,.4); }    /* leaving */
+.dc-ease-linear { --dc-ease: linear; }                      /* rays, number rolls, confetti */
+.dc-ease-shake  { --dc-ease: ease-in-out; }
+.dc-fwd { animation-fill-mode: forwards; }                  /* for exits that must not apply before their delay */
+
+@keyframes dc-rm-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes dc-rm-out { from { opacity: 1 } to { opacity: 0 } }
+
+/* fly — Travel in from (--dx,--dy), scaled --k0, rotated --r0, opacity --o0; ends at rest rotated --r1. Reduced: fade in. */
+@keyframes dc-fly { from { transform:translate(var(--dx,0px),var(--dy,0px)) scale(var(--k0,1)) rotate(var(--r0,0deg));opacity:var(--o0,1) } to { transform:translate(0,0) scale(1) rotate(var(--r1,0deg));opacity:1 } }
+.dc-fly { animation-name: dc-fly; }
+@media (prefers-reduced-motion: reduce) { .dc-fly { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:var(--t,0ms);animation-timing-function:linear; } }
+
+/* away — Travel out to (--dx,--dy), scaled --k0, rotated --r0, ending at opacity --o0 (default 0). Reduced: fade out. */
+@keyframes dc-away { from { transform:translate(0,0) scale(1) rotate(var(--r1,0deg));opacity:1 } to { transform:translate(var(--dx,0px),var(--dy,0px)) scale(var(--k0,1)) rotate(var(--r0,0deg));opacity:var(--o0,0) } }
+.dc-away { animation-name: dc-away; }
+@media (prefers-reduced-motion: reduce) { .dc-away { animation-name:dc-rm-out;animation-duration:150ms;animation-delay:var(--t,0ms);animation-timing-function:linear; } }
+
+/* slam — Stamps, INCOMING!, sound effects: from scale --k at angle --ra to 1 at --rb. Reduced: fade in. */
+@keyframes dc-slam { from { opacity:0;transform:scale(var(--k,2.2)) rotate(var(--ra,-12deg)) } to { opacity:1;transform:scale(1) rotate(var(--rb,0deg)) } }
+.dc-slam { animation-name: dc-slam; }
+@media (prefers-reduced-motion: reduce) { .dc-slam { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:var(--t,0ms);animation-timing-function:linear; } }
+
+/* rise — Rise into place from --y below (negative: drop from above). Reduced: fade in. */
+@keyframes dc-rise { from { opacity:0;transform:translateY(var(--y,24px)) } to { opacity:1;transform:none } }
+.dc-rise { animation-name: dc-rise; }
+@media (prefers-reduced-motion: reduce) { .dc-rise { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:var(--t,0ms);animation-timing-function:linear; } }
+
+/* sink — Leave towards --y. Reduced: fade out. */
+@keyframes dc-sink { from { opacity:1;transform:none } to { opacity:0;transform:translateY(var(--y,-24px)) } }
+.dc-sink { animation-name: dc-sink; }
+@media (prefers-reduced-motion: reduce) { .dc-sink { animation-name:dc-rm-out;animation-duration:150ms;animation-delay:var(--t,0ms);animation-timing-function:linear; } }
+
+/* fade-in — Plain fade in (backdrops). Reduced: fade in. */
+@keyframes dc-fade-in { from { opacity:0 } to { opacity:1 } }
+.dc-fade-in { animation-name: dc-fade-in; }
+@media (prefers-reduced-motion: reduce) { .dc-fade-in { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:var(--t,0ms);animation-timing-function:linear; } }
+
+/* fade-out — Plain fade out. Reduced: fade out. */
+@keyframes dc-fade-out { from { opacity:1 } to { opacity:0 } }
+.dc-fade-out { animation-name: dc-fade-out; }
+@media (prefers-reduced-motion: reduce) { .dc-fade-out { animation-name:dc-rm-out;animation-duration:150ms;animation-delay:var(--t,0ms);animation-timing-function:linear; } }
+
+/* dim — Fade to 60% (rows you can no longer afford). Already a fade: kept under reduced motion. Reduced: kept. */
+@keyframes dc-dim { to { opacity:.6 } }
+.dc-dim { animation-name: dc-dim; }
+
+/* pop — Emphasis pulse to --kp (Power burst, counters). Reduced: none. */
+@keyframes dc-pop { 0%,100% { transform:scale(1) } 50% { transform:scale(var(--kp,1.12)) } }
+.dc-pop { animation-name: dc-pop; }
+@media (prefers-reduced-motion: reduce) { .dc-pop { animation:none; } }
+
+/* squash — A card landing on the table. Reduced: none. */
+@keyframes dc-squash { from { transform:scale(1.07,.9) } to { transform:scale(1) } }
+.dc-squash { animation-name: dc-squash; }
+@media (prefers-reduced-motion: reduce) { .dc-squash { animation:none; } }
+
+/* press — A button or row being pressed. Reduced: none. */
+@keyframes dc-press { 0%,100% { transform:scale(1) } 50% { transform:scale(.96) } }
+.dc-press { animation-name: dc-press; }
+@media (prefers-reduced-motion: reduce) { .dc-press { animation:none; } }
+
+/* lift — A Defense row lifting before BLOCKED!. Reduced: none. */
+@keyframes dc-lift { to { transform:translateY(-8px) scale(1.03) } }
+.dc-lift { animation-name: dc-lift; }
+@media (prefers-reduced-motion: reduce) { .dc-lift { animation:none; } }
+
+/* shake — Attack screen shake, ±6px, three cycles. Reduced: none. */
+@keyframes dc-shake { 0%,100% { transform:translateX(0) } 17% { transform:translateX(-6px) } 33% { transform:translateX(6px) } 50% { transform:translateX(-6px) } 67% { transform:translateX(5px) } 83% { transform:translateX(-3px) } }
+.dc-shake { animation-name: dc-shake; }
+@media (prefers-reduced-motion: reduce) { .dc-shake { animation:none; } }
+
+/* spin — Rays turning once by --rot (8deg zoom, 30deg heroes, 45deg Super-Villain). Reduced: none. */
+@keyframes dc-spin { from { transform:rotate(0deg) } to { transform:rotate(var(--rot,45deg)) } }
+.dc-spin { animation-name: dc-spin; }
+@media (prefers-reduced-motion: reduce) { .dc-spin { animation:none; } }
+
+/* spin-loop — Rays turning for as long as their screen is up (our change: the handoff's rays turned once). A full
+   turn every 40 s; the 16° wedge pattern repeats, so it never jumps. Reduced: still. */
+@keyframes dc-spin-loop { from { transform:rotate(0deg) } to { transform:rotate(360deg) } }
+.dc-spin-loop { animation: dc-spin-loop calc(40s * var(--dc-speed)) linear infinite; }
+@media (prefers-reduced-motion: reduce) { .dc-spin-loop { animation:none; } }
+
+/* flip-a — First half of a flip: the face-down back turns away (pair with flip-b on the front). Reduced: hidden. */
+@keyframes dc-flip-a { from { transform:rotateY(0deg) } to { transform:rotateY(90deg) } }
+.dc-flip-a { animation-name: dc-flip-a; }
+@media (prefers-reduced-motion: reduce) { .dc-flip-a { animation:none;opacity:0; } }
+
+/* flip-b — Second half of a flip: the front turns in. Reduced: fade in. */
+@keyframes dc-flip-b { from { transform:rotateY(-90deg) } to { transform:rotateY(0deg) } }
+.dc-flip-b { animation-name: dc-flip-b; }
+@media (prefers-reduced-motion: reduce) { .dc-flip-b { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:var(--t,0ms);animation-timing-function:linear; } }
+
+/* wipe — Attack rays wiping in from (--cx,--cy). Reduced: fade in. */
+@keyframes dc-wipe { from { clip-path:circle(0% at var(--cx,0%) var(--cy,0%)) } to { clip-path:circle(150% at var(--cx,0%) var(--cy,0%)) } }
+.dc-wipe { animation-name: dc-wipe; }
+@media (prefers-reduced-motion: reduce) { .dc-wipe { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:var(--t,0ms);animation-timing-function:linear; } }
+
+/* unwipe — Takeover shrinking away to (--cx,--cy) after a block. Reduced: fade out. */
+@keyframes dc-unwipe { from { clip-path:circle(150% at var(--cx,50%) var(--cy,50%)) } to { clip-path:circle(0% at var(--cx,50%) var(--cy,50%)) } }
+.dc-unwipe { animation-name: dc-unwipe; }
+@media (prefers-reduced-motion: reduce) { .dc-unwipe { animation-name:dc-rm-out;animation-duration:150ms;animation-delay:var(--t,0ms);animation-timing-function:linear; } }
+
+/* ring — Halftone ring / ink splat / grey puff bursting out to --kr. Reduced: hidden. */
+@keyframes dc-ring { from { opacity:1;transform:scale(.2) } to { opacity:0;transform:scale(var(--kr,1.8)) } }
+.dc-ring { animation-name: dc-ring; }
+@media (prefers-reduced-motion: reduce) { .dc-ring { animation:none;opacity:0; } }
+
+/* unroll — First Appearance band unrolling (set transform-origin: top). Reduced: fade in. */
+@keyframes dc-unroll { from { transform:scaleY(0) } to { transform:scaleY(1) } }
+.dc-unroll { animation-name: dc-unroll; }
+@media (prefers-reduced-motion: reduce) { .dc-unroll { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:var(--t,0ms);animation-timing-function:linear; } }
+
+/* roll-in — Number roll: the new value rises in (stack spans in one grid cell). Reduced: fade in. */
+@keyframes dc-roll-in { from { opacity:0;transform:translateY(60%) } to { opacity:1;transform:none } }
+.dc-roll-in { animation-name: dc-roll-in; }
+@media (prefers-reduced-motion: reduce) { .dc-roll-in { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:var(--t,0ms);animation-timing-function:linear; } }
+
+/* roll-out — Number roll: the old value rises out (fill-mode forwards only). Reduced: fade out. */
+@keyframes dc-roll-out { from { opacity:1;transform:none } to { opacity:0;transform:translateY(-60%) } }
+.dc-roll-out { animation-name: dc-roll-out; }
+@media (prefers-reduced-motion: reduce) { .dc-roll-out { animation-name:dc-rm-out;animation-duration:150ms;animation-delay:var(--t,0ms);animation-timing-function:linear; } }
+
+/* fall — Confetti falling once by (--dx,--dy), turning --rot. Reduced: hidden. */
+@keyframes dc-fall { from { transform:translate(0,0) rotate(0deg) } to { transform:translate(var(--dx,0px),var(--dy,860px)) rotate(var(--rot,360deg)) } }
+.dc-fall { animation-name: dc-fall; }
+@media (prefers-reduced-motion: reduce) { .dc-fall { animation:none;opacity:0; } }
+
+/* ---------------------------------------------------------------------------
+   Recipes (delays in ms from the event; durations; easing). See HANDOFF_DC.md §6.
+
+   Tap a card (zoom)  cover: fly --dx/--dy from the tile, --k0 .5, 280 out · rays: spin --rot 8deg, 600 linear
+                      · sfx: slam --k 1.8 --ra -20deg --rb -8deg, 200 snap @220 · buttons: rise 200 out @300
+   A card played      cover: fly from zoom (--dy ≈ 207px --k0 3.5) to its slot, 440 out · inner: squash 140 snap @440
+                      · shifted tiles: fly --dx calc(100% + 7px) [--dy …], 220 out @240 · +N chip: fly 240 out @440
+                      · burst: pop 200 snap @600 · number: roll-in/out per step 40ms from @600 (≤240)
+   A card bought      row: press 80 · BOUGHT!: slam 180 snap @80 · row: away to Bought, --k0 .25, 320 out @320
+                      · gap: fade-in 200 @400 · tag: fly --dy -40px 240 out @520 · out-of-reach rows: dim 200 @500
+   Line-Up refilling  per gap i (stagger 140): wrapper fly --dx 24px --o0 0, 200 out · back flip-a 140 in @160
+                      · front flip-b 140 out @300 · ▶ pill: slam --k .6 260 out @760 · label rise 200 @820
+   Your turn begins   banner: slam --k 1.8 240 snap, sink 200 in @1100 · cards i: fly from deck, --k0 .15 --r0 24deg, 320 out @300+70i
+   Attack landing     layer: wipe 320 out · inner: shake 300 @360 · INCOMING!: slam 240 snap @120
+                      · caption rise --y -12px 200 @420 · card rise 240 @480 · defense rows rise 240 @600+60i · bar rise --y 60px 200 @700
+   Blocked            row: lift 160 out · BLOCKED!: slam 180 snap @120 · CLANG!: slam 200 snap @160 · layer: unwipe 240 in @520
+                      · drawn card: fly --dy -320px 320 out @820
+   Super-Villain revealed  dim: fade-in 200 · card: fly from stack 360 out · back: flip-a 200 in @320 · front: flip-b 200 out @520
+                      · rays: fade-in 200 @600 + spin --rot 45deg 900 linear @700 · BOOM: slam 200 snap @720
+                      · title: slam 240 snap @760 · band: unroll 260 out @940 · chips: slam --k .4 160 snap @1200+80i
+   Super-Villain defeated (buyer)  DEFEATED!: slam 220 snap · ring 480 out @120 · KA-BOOM: slam 220 @120, fade-out @900
+                      · tile: away to Bought 360 in @420 · next: fade-in 200 @700
+   Defeated (others)  banner: rise --y -30px 240 out, sink 200 in @1840
+   Heroes dealt       rays: spin --rot 30deg 900 linear · back flip-a 240 in · front flip-b 240 out @240 · title slam 240 @420
+   The end            rows i (lowest first): rise 200 @300i · VP roll per step 120 · winner: slam --k 1.5 240 snap @1500 · confetti: fall 1300–2200 in @1500+
+   Shuffle            band: rise 200, fade-out 200 @1250 · backs i: fly --dx -204px 300 out @250+50i · SHUFFLE!: slam 220 @420
+   Weakness gained    card: fly --dy -440px 420 out · squash 160 @420 · UGH slam 200 @460 · puffs: ring 500 @420 · card: away to discard 360 in @1100
+   Destroyed          halves (clip-path inset 0 50% 0 0 / 0 0 0 50%): away 600 in @160 · RRRIP! slam 200 @160 · splat ring 400 @160 · next tile fly 220 @700
+   Reactions          tray: rise 200 @120 · balloons slam --k .3 180 snap, 60 apart · sent balloon: slam 220 snap, fade-out 200 after 1.5s hold
+   --------------------------------------------------------------------------- */

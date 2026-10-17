@@ -1,0 +1,127 @@
+import { useEffect, useState } from 'react'
+import type { useGame } from '../hooks/useGame'
+import type { HeroId } from '../components/dc/types'
+import { ConfirmRoomExit } from '../components/shared'
+import { DcFrame, RaysLayer, Shout, mo } from '../components/dc/Frame'
+import { BottomBar, PrimaryButton, SecondaryButton, WaitingButton } from '../components/dc/BottomBar'
+import { HeroDisc, VpMark } from '../components/dc/marks'
+import { color, font, radius, shadow } from '../components/dc/tokens'
+import { heroName } from '../components/dc/view'
+import { dcPatch, dcToLobby, startDc } from '../utils/dcLogic'
+
+type GameHook = ReturnType<typeof useGame>
+
+const CONFETTI = ['#1c7abb', '#da4339', '#f4cd4b', '#8c3287']
+
+/**
+ * The end (HANDOFF_DC.md S8): THE END, the winner on gold rays, and a row per player (VP, Super-Villains defeated,
+ * Weaknesses). Rows rise lowest first and count up, so the winner lands last; a tie names everyone tied. The host can
+ * deal again with the same seats or close the room.
+ */
+export function DcEndScreen({ game }: { game: GameHook }) {
+  const { dcGameState: gs, myPlayerId: me, dcAmHost, updateRoomPaths, leaveGame, closeRoom } = game
+  const [confirming, setConfirming] = useState<'leave' | 'close' | null>(null)
+  const [shown, setShown] = useState(0)
+  const scores = gs?.scores ?? []
+  const order = [...scores].sort((a, b) => a.vp - b.vp || a.superVillains - b.superVillains)
+  // Count every row's VP up from 0, one row at a time, lowest first.
+  useEffect(() => {
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (reduced) { setShown(1); return }
+    const start = Date.now()
+    const iv = setInterval(() => {
+      const k = Math.min(1, (Date.now() - start) / 1500)
+      setShown(k)
+      if (k >= 1) clearInterval(iv)
+    }, 50)
+    return () => clearInterval(iv)
+  }, [])
+  if (!gs) return null
+  const winners = gs.winners ?? []
+  const ranked = [...scores].sort((a, b) => b.vp - a.vp || b.superVillains - a.superVillains)
+  const rankOf = (pid: string) => {
+    const s = ranked.find(x => x.pid === pid)!
+    return ranked.findIndex(x => x.vp === s.vp && x.superVillains === s.superVillains) + 1
+  }
+  const winnerNames = winners.map(id => (id === me ? 'YOU' : gs.players[id]?.name.toUpperCase() ?? ''))
+  const winnerScore = scores.find(s => s.pid === winners[0])
+  const why = gs.superVillains.length === 0 ? ['ALL 8', 'VILLAINS', 'DOWN'] : ['THE RACK', 'RAN', 'DRY']
+
+  async function again() {
+    if (!gs) return
+    const next = startDc(dcToLobby(gs))
+    if (next) await updateRoomPaths(dcPatch(gs, next))
+  }
+
+  return (
+    <DcFrame>
+      <div style={{ flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 58 }}>
+        <Shout size={66} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--k': 1.6 })}>THE END</Shout>
+        <div style={{ background: color.white, border: '2px solid ' + color.ink, boxShadow: shadow.tile, padding: '3px 8px', textAlign: 'center', fontFamily: font.display, fontSize: 14, lineHeight: 1 }}>
+          {why.map(w => <div key={w}>{w}</div>)}
+        </div>
+      </div>
+
+      <div className="dc-anim dc-slam dc-ease-snap" style={{ flex: 'none', position: 'relative', overflow: 'hidden', minHeight: 92, border: '2.5px solid ' + color.ink, borderRadius: radius.cover,
+        boxShadow: '4px 4px 0 ' + color.ink, display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', ...mo({ '--d': '240ms', '--t': '1500ms', '--k': 1.5, '--ra': '-4deg' }) }}>
+        <RaysLayer a={color.gold} b="#f7d96e" />
+        <div style={{ position: 'relative' }}><HeroDisc hero={(gs.players[winners[0]]?.hero || undefined) as HeroId | undefined} size={64} /></div>
+        <div style={{ position: 'relative', minWidth: 0 }}>
+          <div style={{ fontFamily: font.display, fontSize: winnerNames.length > 1 ? 30 : 40, lineHeight: 0.95, letterSpacing: '.03em' }}>
+            {winnerNames.length > 1 ? `${winnerNames.join(' & ')} SHARE IT!` : winnerNames[0] === 'YOU' ? 'YOU WIN!' : `${winnerNames[0]} WINS!`}
+          </div>
+          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 14 }}>
+            {winners.length === 1 ? heroName(gs.players[winners[0]]?.hero ?? '') + ' · ' : ''}{winnerScore?.vp ?? 0} VP
+          </div>
+        </div>
+      </div>
+
+      <div style={{ flex: 'none', display: 'grid', gridTemplateColumns: '22px 1fr 44px 58px 50px', gap: 4, padding: '0 8px', fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: color.muted }}>
+        <div>#</div><div>PLAYER</div><div>VP</div><div>VILLAINS</div><div>WEAK</div>
+      </div>
+      <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {ranked.map(s => {
+          const p = gs.players[s.pid]
+          const i = order.findIndex(x => x.pid === s.pid)
+          const k = Math.max(0, Math.min(1, shown * order.length - i))
+          return (
+            <div key={s.pid} className="dc-anim dc-rise dc-ease-out" style={{ flex: '1 1 0', minHeight: 50, maxHeight: 64, display: 'grid', gridTemplateColumns: '22px 1fr 44px 58px 50px', gap: 4,
+              alignItems: 'center', padding: '0 8px', background: winners.includes(s.pid) ? color.gold : color.card, border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.tile,
+              ...mo({ '--d': '200ms', '--t': `${300 * i}ms` }) }}>
+              <div style={{ fontFamily: font.display, fontSize: 20 }}>{rankOf(s.pid)}</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                <HeroDisc hero={(p?.hero || undefined) as HeroId | undefined} size={30} />
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontFamily: font.display, fontSize: 18, letterSpacing: '.03em', lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {(p?.name ?? '').toUpperCase()}{s.pid === me ? <span style={{ marginLeft: 5, background: color.ink, color: color.card, fontFamily: font.body, fontSize: 10.5, padding: '1px 4px' }}>YOU</span> : null}
+                  </div>
+                  <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 11, color: color.muted }}>{heroName(p?.hero ?? '')}</div>
+                </div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 2, fontFamily: font.display, fontSize: 22 }}><VpMark size={14} />{Math.round(s.vp * k)}</div>
+              <div style={{ fontFamily: font.display, fontSize: 20 }}>{s.superVillains}</div>
+              <div style={{ fontFamily: font.display, fontSize: 20 }}>{s.weaknesses}</div>
+            </div>
+          )
+        })}
+      </div>
+      <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 600, fontSize: 12, color: color.muted, lineHeight: 1.3 }}>
+        VP counts every card in each deck, Weaknesses −1 each. A tie goes to whoever defeated more Super-Villains.
+      </div>
+
+      {winners.length ? Array.from({ length: 24 }, (_, i) => (
+        <div key={i} aria-hidden className="dc-anim dc-fall dc-ease-in" style={{ position: 'absolute', top: -20, left: `${(i * 37) % 100}%`, width: 8, height: 12, background: CONFETTI[i % 4],
+          border: '1px solid ' + color.ink, pointerEvents: 'none', ...mo({ '--d': `${1300 + (i * 97) % 900}ms`, '--t': `${1500 + (i * 53) % 400}ms`, '--dx': `${((i * 29) % 80) - 40}px`, '--rot': `${180 + (i * 41) % 360}deg` }) }} />
+      )) : null}
+
+      <BottomBar>
+        <SecondaryButton onPress={() => setConfirming(dcAmHost ? 'close' : 'leave')}>{dcAmHost ? 'Close room' : 'Leave'}</SecondaryButton>
+        {dcAmHost ? <PrimaryButton onPress={again}>PLAY AGAIN</PrimaryButton> : <WaitingButton>THE HOST DEALS AGAIN</WaitingButton>}
+      </BottomBar>
+      {confirming && (
+        <ConfirmRoomExit kind={confirming} onCancel={() => setConfirming(null)}
+          onConfirm={async () => { const k = confirming; setConfirming(null); await (k === 'close' ? closeRoom() : leaveGame()) }} />
+      )}
+    </DcFrame>
+  )
+}

@@ -1,0 +1,67 @@
+import type { CardArtData, CardType, HeroId } from './types';
+import { typeMarkPath, burstPath, heroArt } from './art';
+import { color, font, typeColor } from './tokens';
+
+export function TypeMark({ type, size = 12, outline = 2.4 }: { type: CardType; size?: number; outline?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" style={{ flex: 'none' }} aria-hidden>
+      <path d={typeMarkPath[type]} fill={typeColor[type]} stroke={color.ink} strokeWidth={outline} strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** The Power burst with a number and a small label (POWER, TO SPEND). Sizes used: 98, 76, 64. */
+export function PowerBurst({ value, label = 'POWER', size = 98, outline = color.ink }: { value: number | string; label?: string; size?: number; outline?: string }) {
+  return (
+    <div style={{ position: 'relative', width: size, height: size, flex: 'none' }} role="img" aria-label={value + ' ' + label.toLowerCase()}>
+      <svg width={size} height={size} viewBox="0 0 24 24" style={{ position: 'absolute', inset: 0 }} aria-hidden>
+        <path d={burstPath} fill={color.gold} stroke={outline} strokeWidth={0.8} strokeLinejoin="round" />
+      </svg>
+      {/* The number alone sits in the star; the label is an ink tag across its lower points (the star's middle is
+          too small for both). */}
+      <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', paddingBottom: Math.round(size * 0.06), color: color.ink,
+        fontFamily: font.display, fontSize: Math.round(size * (String(value).length > 1 ? 0.36 : 0.42)), lineHeight: 1 }}>{value}</div>
+      <div style={{ position: 'absolute', left: '50%', bottom: Math.round(size * 0.05), transform: 'translateX(-50%)', background: color.ink, color: color.card, borderRadius: 3,
+        padding: '2px 6px 1px', fontFamily: font.body, fontWeight: 700, fontSize: 10.5, lineHeight: 1, letterSpacing: '.06em', whiteSpace: 'nowrap' }}>{label}</div>
+    </div>
+  );
+}
+
+export function ArtShapes({ art, size }: { art: CardArtData; size: number | string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden
+      style={{ position: 'relative', maxWidth: '88%', maxHeight: '88%', filter: 'drop-shadow(2px 2px 0 rgba(43,33,25,.85))' }}>
+      {art.layers.map((l, i) => (
+        <path key={i} d={l.d} fill={l.fill} stroke={l.stroke} strokeWidth={l.strokeWidth} strokeLinejoin="round" strokeLinecap="round" />
+      ))}
+    </svg>
+  );
+}
+
+/** A hero as a disc: rays + emblem-free motif. faceDown shows the card back (Captain Cold, proposed). */
+export function HeroDisc({ hero, size = 34, faceDown = false, away = false }: { hero?: HeroId; size?: number; faceDown?: boolean; away?: boolean }) {
+  const art = hero ? heroArt[hero] : undefined;
+  const bg = faceDown || !art ? color.ink : 'repeating-conic-gradient(from -4deg at 50% 50%, ' + art.rays[0] + ' 0deg 8deg, ' + art.rays[1] + ' 8deg 16deg)';
+  return (
+    <div style={{ width: size, height: size, flex: 'none', borderRadius: '50%', border: '2px ' + (away ? 'dashed' : 'solid') + ' ' + color.ink, background: bg, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', boxSizing: 'border-box' }}>
+      {faceDown || !art ? (
+        <svg width={size * 0.6} height={size * 0.6} viewBox="0 0 24 24" aria-hidden><path d={burstPath} fill={color.gold} /></svg>
+      ) : (
+        <svg width={size * 0.7} height={size * 0.7} viewBox="0 0 100 100" aria-hidden>
+          {art.layers.map((l, i) => <path key={i} d={l.d} fill={l.fill} stroke={l.stroke} strokeWidth={l.strokeWidth} strokeLinejoin="round" strokeLinecap="round" />)}
+        </svg>
+      )}
+    </div>
+  );
+}
+
+const VP_PATH = 'M12.00 2.30L14.59 9.24L21.99 9.56L16.18 14.16L18.17 21.29L12.00 17.20L5.83 21.29L7.82 14.16L2.01 9.56L9.41 9.24Z';
+
+/** VP: a white five-point star outlined in ink. Put it before VP numbers. */
+export function VpMark({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" style={{ flex: 'none' }} aria-hidden>
+      <path d={VP_PATH} fill="#ffffff" stroke={color.ink} strokeWidth={size > 30 ? 1.8 : 2.2} strokeLinejoin="round" />
+    </svg>
+  );
+}

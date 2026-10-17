@@ -4,6 +4,7 @@
 @import './design/motion-lobby.css';
 @import './design/motion-harmonies.css';
 @import './design/motion-sevenwonders.css';
+@import './design/motion-dc.css';
 @import './design/design.css';
 
 @tailwind base;

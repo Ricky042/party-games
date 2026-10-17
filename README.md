@@ -17,6 +17,9 @@ React, TypeScript, and Firebase Realtime Database; deployed on Vercel.
 - **What On Earth Are You Talking About?**
 - **Spyfall**
 - **Two Rooms and a Boom**
+- **Harmonies**
+- **7 Wonders Duel**
+- **DC Comics Deck-Building Game** (base set)
 
 ## Tech stack
 

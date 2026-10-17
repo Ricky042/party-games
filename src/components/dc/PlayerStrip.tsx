@@ -1,0 +1,71 @@
+import React from 'react';
+import type { HeroId } from './types';
+import { HeroDisc } from './marks';
+import { color, font } from './tokens';
+
+export interface Seat {
+  id: string;
+  name: string;
+  initial: string;
+  hero?: HeroId;
+  heroName?: string;
+  isYou?: boolean;
+  isTurn?: boolean;
+  away?: boolean;
+  /** Captain Cold: hero turned face down (proposed). */
+  heroFaceDown?: boolean;
+}
+
+export interface PlayerStripProps {
+  seats: Seat[];
+  /** Right side when it isn't your turn, e.g. "You're next". */
+  note?: string;
+  onSeatPress?: (id: string) => void;
+}
+
+/** Whose turn = ▶ + name in a gold pill. Your seat always says YOU. Never colour alone. */
+export function PlayerStrip({ seats, note, onSeatPress }: PlayerStripProps) {
+  const you = seats.find(s => s.isYou);
+  const yourTurn = !!you?.isTurn;
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 'none', minHeight: 36 }}>
+      {seats.map(s => {
+        const press = onSeatPress ? () => onSeatPress(s.id) : undefined;
+        const hit: React.CSSProperties = { minHeight: 44, display: 'flex', alignItems: 'center', margin: '-4px 0', cursor: press ? 'pointer' : undefined };
+        if (s.isYou) {
+          return (
+            <div key={s.id} style={hit} onClick={press} aria-label={'You' + (s.isTurn ? ', your turn' : '')}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7, background: color.ink, color: color.card, borderRadius: 20, padding: '3px 12px 3px 3px' }}>
+                <div style={{ width: 30, height: 30, borderRadius: '50%', background: color.gold, color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 18 }}>{s.initial}</div>
+                <div style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.04em' }}>{s.isTurn ? '▶ YOU' : 'YOU'}</div>
+              </div>
+            </div>
+          );
+        }
+        if (s.isTurn) {
+          return (
+            <div key={s.id} style={hit} onClick={press} aria-label={s.name + "'s turn"}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, background: color.gold, border: '2px solid ' + color.ink, borderRadius: 20, padding: '1px 10px 1px 1px' }}>
+                <HeroDisc hero={s.hero} size={30} faceDown={s.heroFaceDown} away={s.away} />
+                <div style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.04em' }}>▶ {s.name.toUpperCase()}</div>
+              </div>
+            </div>
+          );
+        }
+        return (
+          <div key={s.id} style={{ ...hit, width: 44, justifyContent: 'center', margin: '-4px -5px' }} onClick={press} aria-label={s.name + (s.heroName ? ', ' + s.heroName : '') + (s.away ? ', away' : '')}>
+            <HeroDisc hero={s.hero} size={34} faceDown={s.heroFaceDown} away={s.away} />
+          </div>
+        );
+      })}
+      {yourTurn && you ? (
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div style={{ fontFamily: font.display, fontSize: 19, letterSpacing: '.04em' }}>{(you.heroName ?? '').toUpperCase()}</div>
+          <HeroDisc hero={you.hero} size={30} faceDown={you.heroFaceDown} />
+        </div>
+      ) : note ? (
+        <div style={{ marginLeft: 'auto', fontFamily: font.body, fontWeight: 700, fontSize: 12, lineHeight: 1.1, textAlign: 'right', maxWidth: 70 }}>{note}</div>
+      ) : null}
+    </div>
+  );
+}

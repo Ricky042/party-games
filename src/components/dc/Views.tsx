@@ -1,0 +1,514 @@
+// The DC screens, as plain views (HANDOFF_DC.md §3, §5): everything comes in as props, the game screen decides.
+// S2 hand and rack, S3 watching, S4 attack, S5 choice, S6 card / piles / player, S7 Super-Villain revealed, 1c heroes
+// dealt. Motion classes (motion-dc.css) are applied here on mount; the screen remounts a view (by key) to replay one.
+import type React from 'react'
+import type { CardFaceData, HeroId } from './types'
+import type { Seat } from './PlayerStrip'
+import type { HandCard } from './Hand'
+import type { LineUpProps } from './LineUp'
+import { CardFace } from './CardFace'
+import { CardArt } from './CardArt'
+import { Hand } from './Hand'
+import { LineUp } from './LineUp'
+import { LocationChips } from './LocationChips'
+import { PlayerStrip } from './PlayerStrip'
+import { Tabs } from './Sheet'
+import { BottomBar, PrimaryButton, SecondaryButton, TakeItButton, WaitingButton } from './BottomBar'
+import { HeroDisc, PowerBurst, TypeMark, VpMark } from './marks'
+import { heroArt } from './art'
+import { color, font, radius, shadow, typeLabel } from './tokens'
+import { Caption, DcFrame, Label, Pill, RaysLayer, Shout, mo } from './Frame'
+
+// ── Shared pieces ───────────────────────────────────────────────────────────────────────────────────────────────
+
+export interface TableCard { key: string; card: CardFaceData; powerTag?: number; fresh?: boolean }
+
+/** How far each played card is turned and dropped, by its place on the table. */
+const TOSS_ANGLE = [-7, 5, -3, 8, -6, 3, 9, -4, 6, -9, 2, -5]
+const TOSS_Y = [2, -5, 4, -2, 6, -6, 1, 5, -4, 3, -1, 4]
+
+/** The ink band with the cards played this turn and the Power burst (S2, S3). */
+function TableBand({ cards, power, compact, watching, note, bought }: {
+  cards: TableCard[]; power: number; compact: boolean; watching?: boolean; note?: string; bought?: CardFaceData | null
+}) {
+  const h = watching ? 136 : compact ? 118 : 150
+  const w = watching ? 58 : compact ? 58 : 70
+  const ch = watching ? 92 : compact ? 84 : 104
+  const area = (watching ? 375 - 24 - 90 - 84 : 375 - 24 - 112) - w
+  const step = cards.length > 1 ? Math.min(watching ? 40 : compact ? 38 : 46, area / (cards.length - 1)) : 0
+  const burst = watching ? 78 : compact ? 84 : 98
+  return (
+    <div style={{ flex: 'none', position: 'relative', height: h, margin: '0 -12px', background: color.ink, overflow: 'hidden',
+      backgroundImage: 'radial-gradient(rgba(246,238,219,.07) 1.2px, transparent 1.5px)', backgroundSize: '5px 5px' }}>
+      {cards.length === 0 ? (
+        <div style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', maxWidth: 200, fontFamily: font.display, fontSize: 22, letterSpacing: '.04em', color: color.card, lineHeight: 1.05 }}>
+          {watching ? 'NOTHING PLAYED YET' : 'TAP A CARD TO PLAY IT'}
+        </div>
+      ) : cards.map((c, i) => (
+        // Tossed onto the table: each card at its own angle and height (by its place, so it never changes).
+        <div key={c.key} className={c.fresh ? 'dc-anim dc-fly dc-ease-out' : undefined}
+          style={{ position: 'absolute', left: 12 + i * step, top: (h - ch) / 2 - (note ? 8 : 0) + TOSS_Y[i % TOSS_Y.length], zIndex: i,
+            transform: `rotate(${TOSS_ANGLE[i % TOSS_ANGLE.length]}deg)`,
+            ...mo({ '--d': '440ms', '--dy': '-60px', '--k0': 1.4, '--o0': 0, '--r0': `${TOSS_ANGLE[i % TOSS_ANGLE.length] * 3}deg`, '--r1': `${TOSS_ANGLE[i % TOSS_ANGLE.length]}deg` }) }}>
+          <div className={c.fresh ? 'dc-anim dc-squash dc-ease-snap' : undefined} style={mo({ '--d': '140ms', '--t': '440ms' })}>
+            <CardFace card={c.card} variant="mini" powerTag={c.powerTag} style={{ width: w, height: ch }} />
+          </div>
+        </div>
+      ))}
+      {watching && bought ? (
+        <div style={{ position: 'absolute', right: 96, top: 10, width: 76, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
+          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.06em', color: color.mutedOnInk }}>JUST BOUGHT</div>
+          <CardFace card={bought} variant="mini" style={{ width: 58, height: 92 }} />
+        </div>
+      ) : null}
+      <div key={power} className="dc-anim dc-pop dc-ease-snap" style={{ position: 'absolute', right: 14, top: watching ? 29 : compact ? 17 : 26, ...mo({ '--d': '200ms' }) }}>
+        <PowerBurst value={power} size={burst} />
+      </div>
+      {note ? (
+        <div style={{ position: 'absolute', left: 12, right: 12, bottom: 5, fontFamily: font.body, fontWeight: 600, fontSize: 11.5, color: color.mutedOnInk, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{note}</div>
+      ) : null}
+    </div>
+  )
+}
+
+/** Captain Cold's frost strip (Addendum A2). */
+function FrostStrip() {
+  return (
+    <div style={{ flex: 'none', background: color.ink, color: color.card, margin: '-4px -12px 0', padding: '6px 12px', fontFamily: font.body, fontWeight: 700, fontSize: 12.5, lineHeight: 1.2 }}>
+      Captain Cold froze every hero. No hero abilities until he’s defeated.
+    </div>
+  )
+}
+
+/** The Super-Villain-defeated banner for everyone else (§6): villain colour, under the strip, 1.6 s. */
+export function DefeatedBanner({ text }: { text: string }) {
+  return (
+    <div className="dc-anim dc-rise dc-ease-out" style={{ position: 'absolute', left: 0, right: 0, top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 48px)', zIndex: 30,
+      background: color.villainBanner, color: color.white, borderTop: '2.5px solid ' + color.ink, borderBottom: '2.5px solid ' + color.ink, padding: '8px 12px',
+      fontFamily: font.display, fontSize: 22, letterSpacing: '.04em', textAlign: 'center', ...mo({ '--d': '240ms', '--y': '-30px' }) }}>{text}</div>
+  )
+}
+
+/** YOUR TURN! (§6): slams, holds, sinks. */
+export function YourTurnBanner() {
+  return (
+    <div aria-live="polite" style={{ position: 'absolute', inset: 0, zIndex: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
+      <div className="dc-anim dc-sink dc-ease-in dc-fwd" style={mo({ '--d': '200ms', '--t': '1100ms', '--y': '40px' })}>
+        {/* TODO(DC Q15): the motion spec says Bangers 40; the drawn motion uses 54. Using the drawing. */}
+        <Shout size={54} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--k': 1.8, '--ra': '-8deg', '--rb': '-4deg' })}>YOUR TURN!</Shout>
+      </div>
+    </div>
+  )
+}
+
+// ── S2 · Your turn: the hand ────────────────────────────────────────────────────────────────────────────────────
+
+export function HandView(p: {
+  seats: Seat[]; onSeat: (id: string) => void; played: TableCard[]; power: number; note?: string; compact: boolean
+  hand: HandCard[]; onCard: (key: string) => void; deck: number; discard: number; onRack: () => void
+  locations: CardFaceData[]; onLocation: (id: string) => void; frozen: boolean; banner?: React.ReactNode
+}) {
+  return (
+    <DcFrame>
+      <PlayerStrip seats={p.seats} onSeatPress={p.onSeat} />
+      {p.frozen ? <FrostStrip /> : null}
+      <LocationChips locations={p.locations} onOpen={p.onLocation} />
+      <TableBand cards={p.played} power={p.power} compact={p.compact} note={p.note} />
+      {/* TODO(DC Q13): 5c reads "YOUR HAND · 7 CARDS", the spec "YOUR HAND · 7". Using the spec. */}
+      <Label note={`Deck ${p.deck} · Discard ${p.discard}`}>YOUR HAND · {p.hand.length}</Label>
+      {p.hand.length ? <Hand cards={p.hand} onCardPress={p.onCard} /> : (
+        <div style={{ flex: '1 1 0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 15, color: color.muted }}>Your hand is empty. Off to the rack.</div>
+      )}
+      <BottomBar>
+        <PrimaryButton onPress={p.onRack}>TO THE RACK · {p.power} POWER →</PrimaryButton>
+      </BottomBar>
+      {p.banner}
+    </DcFrame>
+  )
+}
+
+// ── S2 · Your turn: the rack ────────────────────────────────────────────────────────────────────────────────────
+
+export function RackView(p: {
+  seats: Seat[]; onSeat: (id: string) => void; handCount: number; power: number; onHand: () => void
+  lineUp: LineUpProps; bought: CardFaceData[]; onEndTurn: () => void; riddler?: { canPay: boolean; onPay: () => void }
+  frozen: boolean; banner?: React.ReactNode
+}) {
+  return (
+    <DcFrame>
+      <PlayerStrip seats={p.seats} onSeatPress={p.onSeat} />
+      {p.frozen ? <FrostStrip /> : null}
+      <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, height: 48 }}>
+        <Pill onPress={p.onHand}>← Hand {p.handCount}</Pill>
+        <div style={{ flex: 1, fontFamily: font.display, fontSize: 26, letterSpacing: '.05em' }}>THE RACK</div>
+        <div key={p.power} className="dc-anim dc-pop dc-ease-snap" style={mo({ '--d': '200ms' })}><PowerBurst value={p.power} label="TO SPEND" size={76} /></div>
+      </div>
+      {p.riddler ? (
+        <button onClick={p.riddler.canPay ? p.riddler.onPay : undefined} disabled={!p.riddler.canPay}
+          style={{ flex: 'none', minHeight: 44, display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px', background: p.riddler.canPay ? color.gold : 'transparent',
+            border: '2px ' + (p.riddler.canPay ? 'solid' : 'dashed') + ' ' + color.ink, borderRadius: radius.tile, fontFamily: font.body, fontWeight: 700, fontSize: 13.5, color: color.ink, textAlign: 'left' }}>
+          <TypeMark type="villain" size={16} />
+          The Riddler: pay 3 Power for the top card of the main deck{p.riddler.canPay ? '' : ' (needs 3 Power)'}
+        </button>
+      ) : null}
+      <LineUp {...p.lineUp} />
+      <BottomBar>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: color.mutedOnInk }}>BOUGHT</div>
+          <div style={{ display: 'flex', gap: 4, overflow: 'hidden' }}>
+            {p.bought.length ? p.bought.map((c, i) => (
+              <div key={c.id + i} className="dc-anim dc-fly dc-ease-out" style={{ flex: 'none', background: color.card, color: color.ink, border: '1.5px solid ' + color.card, borderRadius: 3, padding: '2px 5px 1px',
+                fontFamily: font.display, fontSize: 13, letterSpacing: '.03em', whiteSpace: 'nowrap', ...mo({ '--d': '240ms', '--dy': '-40px', '--o0': 0 }) }}>{c.name.toUpperCase()}</div>
+            )) : <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5, color: color.mutedOnInk }}>Nothing yet</div>}
+          </div>
+        </div>
+        <PrimaryButton onPress={p.onEndTurn} width={150}>END TURN</PrimaryButton>
+      </BottomBar>
+      {p.banner}
+    </DcFrame>
+  )
+}
+
+// ── S3 · Someone else's turn ────────────────────────────────────────────────────────────────────────────────────
+
+export function WatchView(p: {
+  seats: Seat[]; onSeat: (id: string) => void; note?: string; name: string; heroLine: string; away: boolean; awayLeft?: number
+  power: number; played: TableCard[]; bought: CardFaceData | null; live: string; lineUp: LineUpProps
+  youHero: string; handCount: number; onHand: () => void; onSkip?: () => void; banner?: React.ReactNode
+}) {
+  return (
+    <DcFrame>
+      <PlayerStrip seats={p.seats} note={p.note} onSeatPress={p.onSeat} />
+      <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: 54 }}>
+        <div style={{ fontFamily: font.display, fontSize: 32, letterSpacing: '.04em', lineHeight: 1 }}>▶ {p.name.toUpperCase()}’S TURN{p.away ? ' · AWAY' : ''}</div>
+        <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5, color: color.muted, lineHeight: 1.2 }}>
+          {p.away ? `${p.name}’s phone is closed. ${p.awayLeft !== undefined ? `Their turn passes in 0:${String(Math.max(0, p.awayLeft)).padStart(2, '0')}.` : ''}` : p.heroLine}
+        </div>
+      </div>
+      <TableBand cards={p.played} power={p.power} compact watching bought={p.bought} />
+      <div aria-live="polite" style={{ flex: 'none', minHeight: 34, fontFamily: font.body, fontWeight: 700, fontSize: 13.5, lineHeight: 1.25 }}>{p.live}</div>
+      <Label note="Watching · you can’t buy now">THE RACK</Label>
+      {/* TODO(DC Q12): S3 draws the three stacks as small tiles; 5c's rack has Kick and Super-Villain tiles and a
+          Weakness count line. Both screens use the rack's row here. */}
+      <LineUp {...p.lineUp} readOnly />
+      <BottomBar>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: color.mutedOnInk }}>UP NEXT</div>
+          <div style={{ fontFamily: font.display, fontSize: 19, letterSpacing: '.04em', color: color.card }}>YOU{p.youHero ? ' · ' + p.youHero.toUpperCase() : ''}</div>
+        </div>
+        {p.onSkip ? <SecondaryButton onPress={p.onSkip}>Skip {p.name} now</SecondaryButton> : null}
+        <SecondaryButton onPress={p.onHand}>Your hand · {p.handCount}</SecondaryButton>
+      </BottomBar>
+      {p.banner}
+    </DcFrame>
+  )
+}
+
+// ── S4 · An attack on you ───────────────────────────────────────────────────────────────────────────────────────
+
+export interface DefenseRow { key: string; card: CardFaceData; line: string }
+
+export function AttackView(p: {
+  caption: string; attackCard: CardFaceData; attackText: string; defenses: DefenseRow[]; others: string
+  takeIt: string; onBlock?: (key: string) => void; onTake: () => void; compact: boolean
+}) {
+  return (
+    <div role="alertdialog" aria-label="Incoming attack" style={{ position: 'fixed', inset: 0, zIndex: 50 }}>
+      <div className="dc-anim dc-wipe dc-ease-out" style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: color.alarm, ...mo({ '--d': '320ms', '--cx': '100%', '--cy': '0%' }) }}>
+        <RaysLayer a={color.alarm} b={color.alarmDark} />
+        <div className="dc-anim dc-shake dc-ease-shake" style={{ position: 'absolute', inset: 0, ...mo({ '--d': '300ms', '--t': '360ms' }) }}>
+          <DcFrame on="none">
+            <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <Shout size={60} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--t': '120ms', '--k': 2.2, '--ra': '-12deg', '--rb': '-3deg' })}>INCOMING!</Shout>
+              <div className="dc-anim dc-rise dc-ease-out" style={mo({ '--d': '200ms', '--t': '420ms', '--y': '-12px' })}><Caption>{p.caption}</Caption></div>
+            </div>
+            <div className="dc-anim dc-rise dc-ease-out" style={{ flex: 'none', display: 'flex', height: 112, background: color.card, border: '2.5px solid ' + color.ink, borderRadius: radius.cover, boxShadow: '4px 4px 0 ' + color.ink, overflow: 'hidden', ...mo({ '--d': '240ms', '--t': '480ms' }) }}>
+              <CardArt cardId={p.attackCard.id} type={p.attackCard.type} iconSize={84} style={{ width: 104, flex: 'none', borderRight: '2.5px solid ' + color.ink }} />
+              <div style={{ flex: 1, minWidth: 0, padding: '7px 10px', display: 'flex', flexDirection: 'column', gap: 3 }}>
+                <div style={{ fontFamily: font.display, fontSize: 26, lineHeight: 0.95, letterSpacing: '.03em' }}>{p.attackCard.name.toUpperCase()}</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.body, fontWeight: 600, fontSize: 11.5, color: color.muted }}>
+                  <TypeMark type={p.attackCard.type} />{p.attackCard.superVillain ? 'Super-Villain' : typeLabel[p.attackCard.type]}
+                </div>
+                <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 13.5, lineHeight: 1.2, overflow: 'hidden' }}>
+                  <span style={{ fontFamily: font.display, letterSpacing: '.05em' }}>{p.attackCard.superVillain ? 'FIRST APPEARANCE · ' : 'ATTACK · '}</span>{p.attackText}
+                </div>
+              </div>
+            </div>
+            <div style={{ flex: 'none', alignSelf: 'flex-start', background: color.ink, color: color.card, borderRadius: 20, padding: '6px 12px', fontFamily: font.display, fontSize: 16, letterSpacing: '.04em' }}>
+              {p.defenses.length ? `BLOCK IT WITH A DEFENSE · ${p.defenses.length} IN HAND` : 'NO DEFENSE IN HAND'}
+            </div>
+            <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {p.defenses.map((d, i) => (
+                <div key={d.key} className="dc-anim dc-rise dc-ease-out" style={{ flex: '1 1 0', minHeight: p.compact ? 56 : 62, maxHeight: 96, display: 'flex', background: color.card, border: '2.5px solid ' + color.ink,
+                  borderRadius: radius.tile, boxShadow: shadow.major, overflow: 'hidden', ...mo({ '--d': '240ms', '--t': `${600 + 60 * i}ms` }) }}>
+                  <CardArt cardId={d.card.id} type={d.card.type} iconSize={52} style={{ width: 62, flex: 'none', borderRight: '2px solid ' + color.ink }} />
+                  <div style={{ flex: 1, minWidth: 0, padding: '5px 8px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 2 }}>
+                    <div style={{ fontFamily: font.display, fontSize: 19, lineHeight: 1 }}>{d.card.name}</div>
+                    <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12.5, lineHeight: 1.2 }}>{d.line}</div>
+                  </div>
+                  <button onClick={() => p.onBlock?.(d.key)} style={{ width: 68, flex: 'none', background: color.gold, border: 0, borderLeft: '2.5px solid ' + color.ink, fontFamily: font.display, fontSize: 20, letterSpacing: '.05em', color: color.ink, cursor: 'pointer' }}>BLOCK</button>
+                </div>
+              ))}
+            </div>
+            {p.others ? <div style={{ flex: 'none', minHeight: 30, margin: '0 -12px', padding: '6px 12px', background: 'rgba(43,33,25,.88)', color: color.card, fontFamily: font.body, fontWeight: 700, fontSize: 12.5 }}>{p.others}</div> : null}
+            <div className="dc-anim dc-rise dc-ease-out" style={{ flex: 'none', ...mo({ '--d': '200ms', '--t': '700ms', '--y': '60px' }) }}>
+              <BottomBar>
+                <TakeItButton onPress={p.onTake}>TAKE IT{p.takeIt ? ' · ' + p.takeIt : ''}</TakeItButton>
+              </BottomBar>
+            </div>
+          </DcFrame>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── S5 · A choice a card asks for ───────────────────────────────────────────────────────────────────────────────
+
+export interface ChoiceCard { key: string; card: CardFaceData; pile: string }
+
+export function ChoiceView(p: {
+  source: CardFaceData; ask: string; verb: string; stamp: string; min: number; max: number; counts?: number[]
+  cards: ChoiceCard[]; selected: string[]; onToggle: (key: string) => void; onConfirm: () => void; onSkip?: () => void
+  options?: { id: string; label: string }[]; onOption?: (id: string) => void; tab: string; onTab: (t: string) => void; compact: boolean
+}) {
+  const piles = [...new Set(p.cards.map(c => c.pile))]
+  const shown = piles.length > 1 ? p.cards.filter(c => c.pile === p.tab) : p.cards
+  const n = p.selected.length
+  const valid = p.counts ? p.counts.includes(n) : n >= p.min && n <= p.max
+  const limit = p.counts ? Math.max(...p.counts) : p.max
+  const countWord = p.min === p.max && !p.counts ? `CHOOSE ${p.max}` : `CHOOSE UP TO ${limit}`
+  const names = p.cards.filter(c => p.selected.includes(c.key)).map(c => c.card.name.toUpperCase())
+  const go = n === 1 ? `${p.verb} ${names[0]}` : n === 0 ? `${p.verb} NOTHING` : `${p.verb} ${n} CARDS`
+  const need = p.counts ? p.counts.find(x => x > n) ?? limit : Math.max(p.min, 1)
+  const waiting = need === 1 ? `PICK A CARD TO ${p.verb}` : `PICK ${need} CARDS TO ${p.verb}`
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 45 }}>
+      <DcFrame>
+        <div style={{ flex: 'none', display: 'flex', gap: 10, alignItems: 'center', minHeight: 58 }}>
+          <CardArt cardId={p.source.id} type={p.source.type} iconSize={50} style={{ width: 58, height: 58, flex: 'none', border: '2px solid ' + color.ink, borderRadius: radius.tile }} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontFamily: font.display, fontSize: 24, letterSpacing: '.03em', lineHeight: 1 }}>{p.source.name.toUpperCase()}</div>
+            <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 13.5, lineHeight: 1.2 }}>{p.ask}</div>
+          </div>
+        </div>
+        {p.options ? (
+          <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {p.options.map(o => (
+              <button key={o.id} onClick={() => p.onOption?.(o.id)} style={{ minHeight: 64, background: color.card, border: '2.5px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.major,
+                fontFamily: font.display, fontSize: 21, letterSpacing: '.03em', color: color.ink, textAlign: 'left', padding: '8px 12px', cursor: 'pointer' }}>{o.label.toUpperCase()}</button>
+            ))}
+          </div>
+        ) : (
+          <>
+            <div style={{ flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 55, margin: '0 -12px', padding: '0 12px', background: color.ink, color: color.card }}>
+              <div style={{ fontFamily: font.display, fontSize: 22, letterSpacing: '.05em' }}>{countWord}</div>
+              <div style={{ fontFamily: font.display, fontSize: 26 }}>{n} / {limit}</div>
+            </div>
+            {piles.length > 1 ? (
+              <Tabs tabs={piles.map(pl => ({ id: pl, label: pl, count: p.cards.filter(c => c.pile === pl).length }))} active={p.tab} onTab={p.onTab} />
+            ) : null}
+            {shown.length ? (
+              <Hand align="start" maxRow={112} cards={shown.map(c => ({ key: c.key, card: c.card, selectable: true, selected: p.selected.includes(c.key), stamp: p.stamp }))}
+                onCardPress={p.onToggle} />
+            ) : (
+              <div style={{ flex: '1 1 0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 15, color: color.muted }}>Nothing here.</div>
+            )}
+          </>
+        )}
+        <BottomBar>
+          {p.onSkip ? <SecondaryButton onPress={p.onSkip}>Skip</SecondaryButton> : null}
+          {p.options ? null : valid && (n > 0 || !p.onSkip) ? <PrimaryButton onPress={p.onConfirm}>{go}</PrimaryButton> : <WaitingButton>{waiting}</WaitingButton>}
+        </BottomBar>
+      </DcFrame>
+    </div>
+  )
+}
+
+// ── S6a · A card read in full ───────────────────────────────────────────────────────────────────────────────────
+
+export function CardView(p: {
+  card: CardFaceData; where: string; power: number; onBack: () => void
+  action?: { label: string; onPress: () => void } | null; footer?: React.ReactNode
+}) {
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 44 }}>
+      <DcFrame on="ink">
+        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, height: 40 }}>
+          <Pill dark onPress={p.onBack}>← Back</Pill>
+          <div style={{ flex: 1, fontFamily: font.body, fontWeight: 700, fontSize: 12.5, letterSpacing: '.08em', color: color.mutedOnInk }}>{p.where}</div>
+          <PowerBurst value={p.power} size={64} />
+        </div>
+        <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'stretch' }}>
+          <div className="dc-anim dc-fly dc-ease-out" style={{ display: 'flex', ...mo({ '--d': '280ms', '--k0': 0.5, '--o0': 0 }) }}>
+            <CardFace card={p.card} variant="full" footer={p.footer} style={{ boxShadow: shadow.coverOnDark, maxHeight: '100%' }} />
+          </div>
+        </div>
+        <BottomBar>
+          <SecondaryButton onPress={p.onBack}>Back</SecondaryButton>
+          {p.action ? <div className="dc-anim dc-rise dc-ease-out" style={{ flex: 1, display: 'flex', ...mo({ '--d': '200ms', '--t': '300ms' }) }}><PrimaryButton onPress={p.action.onPress}>{p.action.label}</PrimaryButton></div> : null}
+        </BottomBar>
+      </DcFrame>
+    </div>
+  )
+}
+
+// ── S6b · Your piles; S6c · a player ────────────────────────────────────────────────────────────────────────────
+
+export interface PileTab { id: string; label: string; cards: { key: string; card: CardFaceData; count: number }[]; note?: string }
+
+export function PilesView(p: { title: string; tabs: PileTab[]; tab: string; onTab: (t: string) => void; onCard?: (key: string) => void; onBack: () => void; footer?: React.ReactNode; extra?: React.ReactNode }) {
+  const t = p.tabs.find(x => x.id === p.tab) ?? p.tabs[0]
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 43 }}>
+      <DcFrame>
+        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, height: 30 }}>
+          <div style={{ flex: 1, fontFamily: font.display, fontSize: 28, letterSpacing: '.04em' }}>{p.title}</div>
+        </div>
+        <Tabs tabs={p.tabs.map(x => ({ id: x.id, label: x.label, count: x.cards.reduce((n, c) => n + c.count, 0) }))} active={t.id} onTab={p.onTab} />
+        <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gridAutoRows: 150, gap: 8, alignContent: 'start', padding: '2px 4px 4px 0' }}>
+          {t.cards.map(c => (
+            <div key={c.key} onClick={() => p.onCard?.(c.key)} style={{ display: 'flex', justifyContent: 'center' }}>
+              <CardFace card={c.card} variant="mini" countTag={c.count} style={{ width: '100%', height: 146 }} />
+            </div>
+          ))}
+          {t.cards.length === 0 ? <div style={{ gridColumn: '1 / -1', fontFamily: font.body, fontWeight: 700, fontSize: 14, color: color.muted, paddingTop: 20, textAlign: 'center' }}>Empty.</div> : null}
+        </div>
+        {t.note ? <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 600, fontSize: 12.5, color: color.muted }}>{t.note}</div> : null}
+        {p.extra}
+        <BottomBar>
+          {p.footer}
+          <PrimaryButton onPress={p.onBack}>BACK</PrimaryButton>
+        </BottomBar>
+      </DcFrame>
+    </div>
+  )
+}
+
+export function PlayerView(p: {
+  seats: Seat[]; name: string; hero: HeroId | undefined; heroName: string; ability: string; frozen: boolean
+  deck: number; hand: number; discard: number; locations: CardFaceData[]; discardTop: CardFaceData | null; onCard: (id: string) => void; onBack: () => void
+}) {
+  const count = (label: string, n: number) => (
+    <div style={{ flex: 1, textAlign: 'center' }}>
+      <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, letterSpacing: '.08em', color: color.muted }}>{label}</div>
+      <div style={{ fontFamily: font.display, fontSize: 30, lineHeight: 1 }}>{n}</div>
+    </div>
+  )
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 43 }}>
+      <DcFrame>
+        <PlayerStrip seats={p.seats} />
+        <div role="dialog" aria-label={p.name} style={{ flex: '1 1 0', minHeight: 0, margin: '0 -12px', background: color.card, borderTop: '2.5px solid ' + color.ink, borderRadius: '12px 12px 0 0',
+          boxShadow: '0 -4px 0 rgba(43,33,25,.18)', padding: 14, display: 'flex', flexDirection: 'column', gap: 12, overflowY: 'auto' }}>
+          <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+            <HeroDisc hero={p.hero} size={60} faceDown={p.frozen} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontFamily: font.display, fontSize: 32, lineHeight: 0.9, letterSpacing: '.03em' }}>{p.name.toUpperCase()}</div>
+              <div style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.04em', color: color.muted }}>{p.frozen ? 'FROZEN' : p.heroName.toUpperCase()}</div>
+              <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 14, lineHeight: 1.25 }}>{p.ability}</div>
+            </div>
+            <button onClick={p.onBack} aria-label="Close" style={{ width: 44, height: 44, flex: 'none', border: '2px solid ' + color.ink, borderRadius: '50%', background: 'transparent', fontFamily: font.body, fontWeight: 700, fontSize: 20, color: color.ink }}>✕</button>
+          </div>
+          <div style={{ display: 'flex', border: '2px solid ' + color.ink, borderRadius: radius.tile, padding: '6px 0' }}>{count('DECK', p.deck)}{count('HAND', p.hand)}{count('DISCARD', p.discard)}</div>
+          {p.locations.length ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <Label note="Stay for the whole game">LOCATIONS · {p.locations.length}</Label>
+              {p.locations.map((l, i) => <CardFace key={l.id + i} card={l} variant="row" onPress={() => p.onCard(l.id)} style={{ minHeight: 60, maxHeight: 72 }} />)}
+            </div>
+          ) : null}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <Label note="Face up">DISCARD PILE · TOP CARD</Label>
+            {p.discardTop ? <CardFace card={p.discardTop} variant="row" onPress={() => p.onCard(p.discardTop!.id)} style={{ minHeight: 60, maxHeight: 60 }} />
+              : <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, color: color.muted }}>Empty.</div>}
+          </div>
+          <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5, color: color.muted }}>Victory Points stay hidden until the end.</div>
+        </div>
+        <BottomBar><PrimaryButton onPress={p.onBack}>BACK</PrimaryButton></BottomBar>
+      </DcFrame>
+    </div>
+  )
+}
+
+// ── S7 · A Super-Villain revealed ───────────────────────────────────────────────────────────────────────────────
+
+export function RevealView(p: {
+  card: CardFaceData; left: number; firstAppearance: string; chips: { name: string; status: string; you?: boolean }[]
+  action: string; onAction: () => void; compact: boolean
+}) {
+  return (
+    <div role="alertdialog" aria-label={'New Super-Villain: ' + p.card.name} style={{ position: 'fixed', inset: 0, zIndex: 48, overflow: 'hidden', background: color.villainBanner }}>
+      <div className="dc-anim dc-fade-in" style={{ position: 'absolute', inset: 0, ...mo({ '--d': '200ms', '--t': '600ms' }) }}>
+        <RaysLayer a={color.villainBanner} b="#7a2a76" />
+      </div>
+      <DcFrame on="none" style={{ color: color.white }}>
+        <div style={{ flex: 'none', minHeight: 58 }}>
+          <Shout size={40} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--t': '760ms', '--k': 1.8 })}>NEW SUPER-VILLAIN!</Shout>
+          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 13, marginTop: 4 }}>On every phone at once · {p.left} left in the stack</div>
+        </div>
+        <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', perspective: 800 }}>
+          <div className="dc-anim dc-flip-b dc-ease-out" style={{ display: 'flex', ...mo({ '--d': '200ms', '--t': '520ms' }) }}>
+            <CardFace card={p.card} variant="full" style={{ boxShadow: shadow.coverOnDark, maxHeight: '100%' }}
+              footer={p.firstAppearance ? (
+                <div className="dc-anim dc-unroll dc-ease-out" style={{ margin: '2px -11px', background: color.alarm, color: color.white, padding: '7px 11px', transformOrigin: 'top', ...mo({ '--d': '260ms', '--t': '940ms' }) }}>
+                  <div style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.06em' }}>FIRST APPEARANCE · ATTACK</div>
+                  <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: p.compact ? 15 : 16, lineHeight: 1.25 }}>{p.firstAppearance}</div>
+                </div>
+              ) : null} />
+          </div>
+        </div>
+        <div style={{ flex: 'none', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+          {p.chips.map((c, i) => (
+            <div key={c.name + i} className="dc-anim dc-slam dc-ease-snap" style={{ background: c.you ? color.gold : color.card, color: color.ink, border: '2px solid ' + color.ink, borderRadius: radius.tile,
+              padding: '4px 8px', display: 'flex', justifyContent: 'space-between', gap: 6, ...mo({ '--d': '160ms', '--t': `${1200 + 80 * i}ms`, '--k': 0.4, '--ra': '0deg' }) }}>
+              <span style={{ fontFamily: font.display, fontSize: 15, letterSpacing: '.04em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.you ? 'YOU' : c.name.toUpperCase()}</span>
+              <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12.5, whiteSpace: 'nowrap' }}>{c.status}</span>
+            </div>
+          ))}
+        </div>
+        <BottomBar><PrimaryButton onPress={p.onAction}>{p.action}</PrimaryButton></BottomBar>
+      </DcFrame>
+    </div>
+  )
+}
+
+// ── 1c · Heroes dealt ───────────────────────────────────────────────────────────────────────────────────────────
+
+export function HeroesDealtView(p: { hero: HeroId; heroName: string; ability: string; others: string[]; onGo: () => void }) {
+  const art = heroArt[p.hero]
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 49, overflow: 'hidden', background: color.ink }}>
+      <RaysLayer a={color.ink} b="#3a2d22" />
+      <DcFrame on="none" style={{ color: color.card }}>
+        <Shout size={46} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--t': '420ms' })}>HEROES DEALT!</Shout>
+        <div style={{ flex: 'none', fontFamily: font.display, fontSize: 20, letterSpacing: '.06em' }}>YOU ARE</div>
+        <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', perspective: 800 }}>
+          <div className="dc-anim dc-flip-b dc-ease-out" style={{ width: 280, display: 'flex', flexDirection: 'column', background: color.card, color: color.ink, border: '3px solid ' + color.ink,
+            borderRadius: radius.cover, boxShadow: shadow.coverOnDark, overflow: 'hidden', ...mo({ '--d': '240ms', '--t': '240ms' }) }}>
+            <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 6, padding: '8px 10px', borderBottom: '3px solid ' + color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 13, letterSpacing: '.08em' }}>
+              <VpMark size={18} />HERO · YOURS ALL GAME
+            </div>
+            <CardArt cardId={p.hero} type="hero" iconSize={160} dot={6} art={art} style={{ flex: '1 1 0', minHeight: 60, borderBottom: '3px solid ' + color.ink }} />
+            <div style={{ flex: 'none', padding: '8px 11px 12px' }}>
+              <div style={{ fontFamily: font.display, fontSize: 40, lineHeight: 0.9, letterSpacing: '.03em' }}>{p.heroName.toUpperCase()}</div>
+              <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 16, lineHeight: 1.25 }}>{p.ability}</div>
+            </div>
+          </div>
+        </div>
+        {p.others.length ? (
+          <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, letterSpacing: '.1em', color: color.mutedOnInk }}>ALSO AT THE TABLE</div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {p.others.map((o, i) => (
+                <div key={o} className="dc-anim dc-rise dc-ease-out" style={{ background: color.card, color: color.ink, border: '2px solid ' + color.ink, borderRadius: 14, padding: '3px 10px',
+                  fontFamily: font.display, fontSize: 15, letterSpacing: '.04em', ...mo({ '--d': '200ms', '--t': `${600 + 60 * i}ms` }) }}>{o}</div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+        <BottomBar><PrimaryButton onPress={p.onGo}>LET’S GO</PrimaryButton></BottomBar>
+      </DcFrame>
+    </div>
+  )
+}
+

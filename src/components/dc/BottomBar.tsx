@@ -1,0 +1,39 @@
+import React from 'react';
+import { color, font, radius } from './tokens';
+
+/** Ink bar: padding 10 / 12 / 40 (the bottom is the home indicator + 6), 102 tall. Replaces the design-system ActionTray. */
+export function BottomBar({ children }: { children: React.ReactNode }) {
+  return (
+    <div style={{ flex: 'none', margin: '0 -12px', padding: '10px 12px calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 6px)', background: color.ink, display: 'flex', gap: 8, alignItems: 'center' }}>{children}</div>
+  );
+}
+
+export function PrimaryButton({ children, onPress, width }: { children: React.ReactNode; onPress?: () => void; width?: number }) {
+  return (
+    <button onClick={onPress} style={{ flex: width ? 'none' : 1, width, height: 52, border: '2.5px solid ' + color.card, background: color.gold, borderRadius: radius.button,
+      fontFamily: font.display, fontSize: 23, letterSpacing: '.05em', color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer' }}>{children}</button>
+  );
+}
+
+export function SecondaryButton({ children, onPress }: { children: React.ReactNode; onPress?: () => void }) {
+  return (
+    <button onClick={onPress} style={{ height: 52, padding: '0 18px', flex: 'none', border: '2.5px solid ' + color.card, background: 'transparent', borderRadius: radius.button,
+      fontFamily: font.body, fontWeight: 700, fontSize: 16, color: color.card, cursor: 'pointer' }}>{children}</button>
+  );
+}
+
+/** Not yet possible: dashed, and the label says why ("PICK A CARD TO DISCARD"). */
+export function WaitingButton({ children }: { children: React.ReactNode }) {
+  return (
+    <button disabled style={{ flex: 1, height: 52, border: '2.5px dashed ' + color.card, background: 'transparent', borderRadius: radius.button,
+      fontFamily: font.display, fontSize: 22, letterSpacing: '.05em', color: color.card }}>{children}</button>
+  );
+}
+
+/** Take it on the attack screen: card-coloured on ink. */
+export function TakeItButton({ children, onPress }: { children: React.ReactNode; onPress?: () => void }) {
+  return (
+    <button onClick={onPress} style={{ flex: 1, height: 52, border: '2.5px solid ' + color.ink, background: color.card, borderRadius: radius.button,
+      fontFamily: font.display, fontSize: 23, letterSpacing: '.05em', color: color.ink, cursor: 'pointer' }}>{children}</button>
+  );
+}

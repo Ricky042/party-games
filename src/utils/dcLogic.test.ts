@@ -1,0 +1,290 @@
+import { describe, expect, it } from 'vitest'
+import type { DcAnswer, DcPrompt, DcState } from '../types/dc'
+import {
+  answerDc, baseId, buildDcPlayer, buildInitialDcState, buyCard, canAct, cardOf, dcPatch, endTurn, normalizeDc, ownedCards,
+  playAll, playCard, priceOf, riddlerGain, startDc, vpOf,
+} from './dcLogic'
+import { MAIN_DECK } from '../data/dcCards'
+
+function lobby(n: number): DcState {
+  const st = buildInitialDcState('ROOM', 'p0', 'Ann')
+  for (let i = 1; i < n; i++) {
+    st.players[`p${i}`] = buildDcPlayer(`p${i}`, ['Ann', 'Ben', 'Cat', 'Dev', 'Eve'][i], false, i)
+    st.seatOrder.push(`p${i}`)
+  }
+  return st
+}
+
+/** A started game with the turn on p0 and these hands; everything else as dealt. */
+function table(n: number, hands: Record<string, string[]>, seed = 7): DcState {
+  const st = startDc(lobby(n), seed) as DcState
+  st.turn!.pid = 'p0'
+  for (const [pid, hand] of Object.entries(hands)) st.players[pid].hand = hand
+  return st
+}
+
+/** Every card in the room, wherever it is: none may appear twice or go missing. */
+function allCards(st: DcState): string[] {
+  const out = [...st.mainDeck, ...st.lineUp.filter(Boolean), ...st.kicks, ...st.weaknesses, ...st.superVillains, ...st.destroyed]
+  for (const id of st.seatOrder) out.push(...ownedCards(st.players[id]))
+  if (st.turn) out.push(...st.turn.played, ...st.turn.borrowed.map(b => b.inst))
+  return out
+}
+
+function lcg(seed: number) {
+  let s = seed >>> 0
+  return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296 }
+}
+
+function randomAnswer(pr: DcPrompt, r: () => number): DcAnswer {
+  if (pr.kind === 'option') return { cards: [], option: pr.options![Math.floor(r() * pr.options!.length)].id }
+  const counts = pr.counts ?? Array.from({ length: pr.max - pr.min + 1 }, (_, i) => pr.min + i)
+  const n = counts[Math.floor(r() * counts.length)]
+  const pool = [...pr.cards]
+  const cards: string[] = []
+  for (let i = 0; i < n; i++) cards.push(pool.splice(Math.floor(r() * pool.length), 1)[0])
+  return { cards }
+}
+
+describe('DC: setting up', () => {
+  it('deals heroes, starting decks, the Line-Up and the Super-Villains', () => {
+    const st = startDc(lobby(4), 42) as DcState
+    expect(st.phase).toBe('playing')
+    expect(new Set(st.seatOrder.map(id => st.players[id].hero)).size).toBe(4)
+    for (const id of st.seatOrder) {
+      const p = st.players[id]
+      expect(p.hand).toHaveLength(5)
+      expect(p.deck).toHaveLength(5)
+      expect(ownedCards(p).filter(c => baseId(c) === 'punch')).toHaveLength(7)
+    }
+    expect(st.lineUp.filter(Boolean)).toHaveLength(5)
+    expect(st.superVillains).toHaveLength(8)
+    expect(st.superVillains[0]).toBe('rasAlGhul#0')
+    expect(st.mainDeck).toHaveLength(109)
+    expect(allCards(st)).toHaveLength(new Set(allCards(st)).size)
+  })
+
+  it('The Flash goes first', () => {
+    for (let seed = 1; seed < 30; seed++) {
+      const st = startDc(lobby(5), seed) as DcState
+      const flash = st.seatOrder.find(id => st.players[id].hero === 'flash')
+      if (flash) expect(st.turn!.pid).toBe(flash)
+    }
+  })
+
+  it('needs two to five players', () => {
+    expect(startDc(lobby(1), 1)).toBeNull()
+    expect(startDc(lobby(5), 1)).not.toBeNull()
+  })
+})
+
+describe('DC: a turn', () => {
+  it('plays for Power, buys, and ends with a new hand and a full Line-Up', () => {
+    let st = table(2, { p0: ['punch#0', 'punch#1', 'punch#2', 'vulnerability#0', 'punch#3'] })
+    st.players.p0.hero = 'cyborg'
+    st = playAll(st, 'p0')!
+    expect(st.turn!.power).toBe(4)
+    st = buyCard(st, 'p0', { from: 'kick' })!
+    expect(st.turn!.power).toBe(1)
+    expect(st.players.p0.discard.some(c => baseId(c) === 'kick')).toBe(true)
+    expect(buyCard(st, 'p0', { from: 'kick' })).toBeNull()
+    st = endTurn(st, 'p0')!
+    expect(st.turn!.pid).toBe('p1')
+    expect(st.players.p0.hand).toHaveLength(5)
+    expect(st.lineUp.filter(Boolean)).toHaveLength(5)
+  })
+
+  it('refills the Line-Up only at the end of the turn', () => {
+    let st = table(2, { p0: ['superStrength#0', 'punch#0'] })
+    const target = st.lineUp.find(c => c && cardOf(c).cost <= 6)!
+    if (!target) return
+    st = playAll(st, 'p0')!
+    st = buyCard(st, 'p0', { from: 'lineUp', inst: target })!
+    expect(st.lineUp.filter(Boolean)).toHaveLength(4)
+    st = endTurn(st, 'p0')!
+    expect(st.lineUp.filter(Boolean)).toHaveLength(5)
+  })
+
+  it('defeating a Super-Villain flips the next at the end of the turn, and Ra\'s al Ghul goes to the bottom of the deck', () => {
+    let st = table(2, { p0: ['superStrength#0', 'superStrength#1'] })
+    st.players.p1.hand = []
+    st = playAll(st, 'p0')!
+    expect(priceOf(st, { from: 'superVillain' })).toBe(8)
+    st = buyCard(st, 'p0', { from: 'superVillain' })!
+    expect(st.svFaceUp).toBe(false)
+    expect(priceOf(st, { from: 'superVillain' })).toBeNull()
+    st.superVillains[0] = 'lexLuthor#0' // a First Appearance with no choices
+    st.lineUp[0] = 'bane#0'
+    st = endTurn(st, 'p0')!
+    expect(st.svFaceUp).toBe(true)
+    expect(st.players.p1.discard.filter(c => baseId(c) === 'weakness').length).toBeGreaterThanOrEqual(1)
+  })
+
+  it('Ra\'s al Ghul played goes to the bottom of its owner\'s deck', () => {
+    let st = table(2, { p0: ['rasAlGhul#0'] })
+    st = playCard(st, 'p0', 'rasAlGhul#0')!
+    expect(st.turn!.power).toBe(3)
+    st = endTurn(st, 'p0')!
+    const p = st.players.p0
+    expect(p.hand.includes('rasAlGhul#0') || p.deck[p.deck.length - 1] === 'rasAlGhul#0').toBe(true)
+    expect(p.discard).not.toContain('rasAlGhul#0')
+  })
+})
+
+describe('DC: attacks and defences', () => {
+  it('Bane: a Defense avoids it; the others choose a card to discard', () => {
+    let st = table(3, { p0: ['bane#0'], p1: ['lassoOfTruth#0', 'punch#20'], p2: ['punch#21', 'kidFlash#0'] })
+    st = playCard(st, 'p0', 'bane#0')!
+    expect(st.pending!.prompts.p1.kind).toBe('defend')
+    expect(st.pending!.prompts.p2).toBeUndefined()
+    expect(canAct(st, 'p0')).toBe(false)
+    st = answerDc(st, 'p1', { cards: ['lassoOfTruth#0'] })!
+    expect(st.players.p1.discard).toContain('lassoOfTruth#0')
+    expect(st.pending!.prompts.p2.kind).toBe('choose')
+    expect(st.pending!.prompts.p1).toBeUndefined()
+    expect(answerDc(st, 'p2', { cards: ['punch#0'] })).toBeNull()
+    st = answerDc(st, 'p2', { cards: ['kidFlash#0'] })!
+    expect(st.players.p2.discard).toContain('kidFlash#0')
+    expect(st.pending).toBeUndefined()
+    expect(st.turn!.power).toBe(2)
+  })
+
+  it('Blue Beetle stays in hand; taking it is choosing no Defense', () => {
+    let st = table(3, { p0: ['scarecrow#0'], p1: ['blueBeetle#0'], p2: ['superSpeed#0'] })
+    st = playCard(st, 'p0', 'scarecrow#0')!
+    st = answerDc(st, 'p1', { cards: ['blueBeetle#0'] })!
+    expect(st.pending).toBeDefined()
+    st = answerDc(st, 'p2', { cards: [] })!
+    expect(st.players.p1.hand).toContain('blueBeetle#0')
+    expect(st.players.p1.discard.some(c => baseId(c) === 'weakness')).toBe(false)
+    expect(st.players.p2.discard.some(c => baseId(c) === 'weakness')).toBe(true)
+  })
+
+  it('two players answering at once each write only their own answer', () => {
+    let st = table(3, { p0: ['scarecrow#0'], p1: ['blueBeetle#0'], p2: ['superSpeed#0'] })
+    st = playCard(st, 'p0', 'scarecrow#0')!
+    const a = answerDc(st, 'p1', { cards: [] })!
+    const b = answerDc(st, 'p2', { cards: [] })!
+    expect(Object.keys(dcPatch(st, a))).toEqual(['pending/answers/p1'])
+    expect(Object.keys(dcPatch(st, b))).toEqual(['pending/answers/p2'])
+  })
+})
+
+describe('DC: cards', () => {
+  it('a Location draws on the first card of its type each turn, from the next one played', () => {
+    let st = table(2, { p0: ['watchtower#0', 'kidFlash#0', 'kidFlash#1'] })
+    st.players.p0.hero = 'cyborg'
+    st.players.p0.deck = ['punch#0', 'punch#1', 'punch#2', 'punch#3']
+    st = playCard(st, 'p0', 'watchtower#0')!
+    expect(st.players.p0.locations).toEqual(['watchtower#0'])
+    st = playCard(st, 'p0', 'kidFlash#0')!
+    expect(st.players.p0.hand).toHaveLength(3) // Kid Flash's card and the Watchtower's
+    st = playCard(st, 'p0', 'kidFlash#1')!
+    expect(st.players.p0.hand).toHaveLength(3) // only Kid Flash's
+  })
+
+  it('The Flash draws one extra card the first time a card says draw', () => {
+    let st = table(2, { p0: ['kidFlash#0', 'kidFlash#1'] })
+    st.players.p0.hero = 'flash'
+    st.players.p0.deck = ['punch#0', 'punch#1', 'punch#2', 'punch#3']
+    st = playCard(st, 'p0', 'kidFlash#0')!
+    expect(st.players.p0.hand).toHaveLength(3)
+    st = playCard(st, 'p0', 'kidFlash#1')!
+    expect(st.players.p0.hand).toHaveLength(3)
+  })
+
+  it('High-Tech Hero counts a Super Power played after it', () => {
+    let st = table(2, { p0: ['highTechHero#0', 'kick#0'] })
+    st.players.p0.hero = 'wonderWoman'
+    st = playCard(st, 'p0', 'highTechHero#0')!
+    expect(st.turn!.power).toBe(1)
+    st = playCard(st, 'p0', 'kick#0')!
+    expect(st.turn!.power).toBe(5)
+  })
+
+  it('The Riddler: pay 3 for the top of the main deck', () => {
+    let st = table(2, { p0: ['riddler#0', 'superStrength#0'] })
+    st = playCard(st, 'p0', 'riddler#0')!
+    st = answerDc(st, 'p0', { cards: [], option: 'ability' })!
+    st = playCard(st, 'p0', 'superStrength#0')!
+    const top = st.mainDeck[0]
+    st = riddlerGain(st, 'p0')!
+    expect(st.turn!.power).toBe(2)
+    expect(st.players.p0.discard).toContain(top)
+    expect(riddlerGain(st, 'p0')).toBeNull()
+  })
+
+  it('Darkseid: none or two', () => {
+    let st = table(2, { p0: ['darkseid#0', 'punch#0', 'vulnerability#0'] })
+    st = playCard(st, 'p0', 'darkseid#0')!
+    expect(answerDc(st, 'p0', { cards: ['punch#0'] })).toBeNull()
+    st = answerDc(st, 'p0', { cards: ['punch#0', 'vulnerability#0'] })!
+    expect(st.turn!.power).toBe(5)
+    expect(st.destroyed).toEqual(['punch#0', 'vulnerability#0'])
+  })
+
+  it('end-of-game VP: Suicide Squad, Bizarro, Green Arrow, Weaknesses', () => {
+    expect(vpOf(['suicideSquad#0', 'suicideSquad#1', 'suicideSquad#2'])).toBe(9)
+    expect(vpOf(['bizarro#0', 'weakness#0', 'weakness#1'])).toBe(2)
+    expect(vpOf(['greenArrow#0', 'kidFlash#0', 'kidFlash#1', 'robin#0'])).toBe(3)
+    expect(vpOf(['greenArrow#0', 'kidFlash#0', 'kidFlash#1', 'robin#0', 'mera#0'])).toBe(5 + 4)
+  })
+})
+
+describe('DC: Firebase', () => {
+  it('survives Firebase dropping empty lists and objects', () => {
+    let st = table(3, { p0: ['bane#0'], p1: ['lassoOfTruth#0'], p2: [] })
+    st = playCard(st, 'p0', 'bane#0')!
+    const strip = (v: unknown): unknown => {
+      if (Array.isArray(v)) { const a = v.map(strip).filter(x => x !== undefined); return a.length ? a : undefined }
+      if (v && typeof v === 'object') {
+        const o = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, strip(x)]).filter(([, x]) => x !== undefined))
+        return Object.keys(o).length ? o : undefined
+      }
+      return v
+    }
+    const back = normalizeDc(strip(JSON.parse(JSON.stringify(st))))
+    expect(back.players.p2.hand).toEqual([])
+    expect(back.pending!.prompts.p1.cards).toEqual(['lassoOfTruth#0'])
+    expect(answerDc(back, 'p1', { cards: [] })).not.toBeNull()
+  })
+})
+
+describe('DC: whole games', () => {
+  it('random games always end, and no card is ever lost or copied', () => {
+    const cardCount = (n: number) => MAIN_DECK.reduce((t, c) => t + c.copies, 0) + 16 + 20 + 8 + n * 10
+    for (let g = 0; g < 60; g++) {
+      const r = lcg(g + 1)
+      const n = 2 + (g % 4)
+      let st = startDc(lobby(n), g * 7919) as DcState
+      let moves = 0
+      while (st.phase === 'playing') {
+        if (++moves > 6000) throw new Error(`game ${g} did not end`)
+        if (st.pending) {
+          const pid = Object.keys(st.pending.prompts).find(id => !st.pending!.answers[id])!
+          const next = answerDc(st, pid, randomAnswer(st.pending.prompts[pid], r))
+          if (!next) throw new Error(`game ${g}: a random answer was refused`)
+          st = next
+        } else {
+          const pid = st.turn!.pid
+          const p = st.players[pid]
+          const roll = r()
+          let next: DcState | null = null
+          if (p.hand.length && roll < 0.75) next = playCard(st, pid, p.hand[Math.floor(r() * p.hand.length)])
+          else if (roll < 0.95) {
+            const opts = [{ from: 'superVillain' as const }, { from: 'kick' as const }, ...st.lineUp.filter(Boolean).map(inst => ({ from: 'lineUp' as const, inst }))]
+            const affordable = opts.filter(b => { const c = priceOf(st, b); return c !== null && c <= st.turn!.power })
+            if (affordable.length) next = buyCard(st, pid, affordable[Math.floor(r() * affordable.length)])
+            else if (st.turn!.riddler) next = riddlerGain(st, pid)
+          }
+          st = next ?? endTurn(st, pid) ?? st
+        }
+        const all = allCards(st)
+        if (new Set(all).size !== all.length) throw new Error(`game ${g}: a card is in two places`)
+        if (all.length !== cardCount(n)) throw new Error(`game ${g}: ${all.length} cards, expected ${cardCount(n)}`)
+      }
+      expect(st.winners!.length).toBeGreaterThan(0)
+      expect(st.scores).toHaveLength(n)
+    }
+  }, 120_000)
+})

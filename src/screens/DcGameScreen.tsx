@@ -1,0 +1,382 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { useGame } from '../hooks/useGame'
+import type { DcPrompt, DcState } from '../types/dc'
+import type { HeroId } from '../components/dc/types'
+import type { LineUpProps } from '../components/dc/LineUp'
+import { ConfirmRoomExit } from '../components/shared'
+import { useIsAway } from '../design/roomCodeContext'
+import { viewH } from '../design/simulate'
+import { color, font } from '../components/dc/tokens'
+import { SecondaryButton } from '../components/dc/BottomBar'
+import { buzz } from '../components/dc/Frame'
+import {
+  AttackView, CardView, ChoiceView, DefeatedBanner, HandView, HeroesDealtView, PilesView, PlayerView, RackView, RevealView, WatchView, YourTurnBanner,
+} from '../components/dc/Views'
+import type { ChoiceCard, PileTab, TableCard } from '../components/dc/Views'
+import {
+  actOf, askingCardOf, attackText, defenseLine, faceOf, heroName, heroText, logLine, playerLabel, seatsOf, takeItLine,
+} from '../components/dc/view'
+import { dcCard } from '../data/dcCards'
+import {
+  answerDc, answerForAway, baseId, buyCard, canAct, cardOf, dcPatch, endTurn, foesOf, playCard, printedPower, riddlerGain,
+  settleDc, superVillainCost,
+} from '../utils/dcLogic'
+
+type GameHook = ReturnType<typeof useGame>
+
+/** An away player is answered for (the plainest answer), and an away player's turn passes, after this long (§11 Q18). */
+const AWAY_MS = 30_000
+const lastN = (st: DcState, pred: (e: DcState['log'][number]) => boolean) => [...st.log].reverse().find(pred)?.n ?? 0
+
+/**
+ * The DC Deck-Building Game (HANDOFF_DC.md S2–S7): your turn split over two screens (your hand, then the rack),
+ * someone else's turn watched live, and the takeovers that come out of turn (an attack, a choice a card asks for, a
+ * new Super-Villain). Moves go through the engine (utils/dcLogic.ts) and are written with dcPatch. Every phone settles
+ * a prompt once everyone has answered (the engine is deterministic, so they agree). The host answers for an away
+ * player after 30 s and passes an away player's turn.
+ */
+export function DcGameScreen({ game }: { game: GameHook }) {
+  const { dcGameState: gs, myPlayerId: me, dcAmHost, updateRoomPaths, leaveGame } = game
+  const isAway = useIsAway()
+  const gsRef = useRef(gs)
+  gsRef.current = gs
+
+  const [view, setView] = useState<'hand' | 'rack'>('hand')
+  const [zoom, setZoom] = useState<{ inst: string; from: 'hand' | 'lineUp' | 'look'; index?: number } | null>(null)
+  const [sheet, setSheet] = useState<{ kind: 'piles'; tab: string } | { kind: 'player'; pid: string } | null>(null)
+  const [selected, setSelected] = useState<string[]>([])
+  const [choiceTab, setChoiceTab] = useState('')
+  const [leaving, setLeaving] = useState(false)
+  const [busy, setBusy] = useState(false)
+  // What this phone has already shown (log numbers), so a reload replays nothing old.
+  const [seenReveal, setSeenReveal] = useState(() => (gs ? lastN(gs, e => e.kind === 'reveal' && !e.by) : 0))
+  const [ackHit, setAckHit] = useState(() => (gs ? lastN(gs, e => e.kind === 'hit' && e.by === me) : 0))
+  const [dealtSeen, setDealtSeen] = useState(() => !gs || gs.logCount > 1)
+  const [turnBanner, setTurnBanner] = useState(0)
+  const [defeated, setDefeated] = useState<{ n: number; text: string } | null>(null)
+  const lastTurnSeen = useRef(gs ? lastN(gs, e => e.kind === 'turn' && e.by === me) : 0)
+  const lastDefeatSeen = useRef(gs ? lastN(gs, e => e.kind === 'defeat') : 0)
+  const skipHits = useRef(0)
+  const playedBefore = useRef(gs?.turn?.playedInsts.length ?? 0)
+  const settling = useRef(0)
+  const awaySince = useRef<Record<string, number>>({})
+  const acting = useRef(false)
+  const [, tick] = useState(0)
+
+  const compact = viewH() < 740
+
+  async function save(make: (st: DcState) => DcState | null) {
+    const cur = gsRef.current
+    if (!cur || acting.current) return
+    const next = make(cur)
+    if (!next) return
+    acting.current = true
+    setBusy(true)
+    try { await updateRoomPaths(dcPatch(cur, next)) } finally { acting.current = false; setBusy(false) }
+  }
+
+  // Every phone carries on once the last answer is in (whoever answered last may have been on another phone).
+  useEffect(() => {
+    const pend = gs?.pending
+    if (!gs || !pend || settling.current === pend.id) return
+    const next = settleDc(gs)
+    if (!next) return
+    settling.current = pend.id
+    void updateRoomPaths(dcPatch(gs, next))
+  }, [gs, updateRoomPaths])
+
+  // Events in the log: your turn beginning, a Super-Villain defeated by someone else, your hit skipped after a prompt.
+  useEffect(() => {
+    if (!gs) return
+    const myTurn = lastN(gs, e => e.kind === 'turn' && e.by === me)
+    if (myTurn > lastTurnSeen.current) {
+      lastTurnSeen.current = myTurn
+      setView('hand'); setZoom(null); setSheet(null)
+      setTurnBanner(myTurn)
+      const t = setTimeout(() => setTurnBanner(0), 1400)
+      return () => clearTimeout(t)
+    }
+  }, [gs, me])
+  useEffect(() => {
+    if (!gs) return
+    const d = [...gs.log].reverse().find(e => e.kind === 'defeat')
+    if (d && d.n > lastDefeatSeen.current) {
+      lastDefeatSeen.current = d.n
+      const who = d.by === me ? 'You' : gs.players[d.by]?.name ?? ''
+      setDefeated({ n: d.n, text: d.by === me ? `DEFEATED! ${dcCard(baseId(d.card ?? '')).name.toUpperCase()}` : `${who.toUpperCase()} DEFEATED ${dcCard(baseId(d.card ?? '')).name.toUpperCase()}!` })
+      const t = setTimeout(() => setDefeated(null), 2100)
+      return () => clearTimeout(t)
+    }
+  }, [gs, me])
+  useEffect(() => {
+    if (!gs || !skipHits.current) return
+    const hit = lastN(gs, e => e.kind === 'hit' && e.by === me)
+    if (hit > ackHit) { skipHits.current -= 1; setAckHit(hit) }
+  }, [gs, me, ackHit])
+  useEffect(() => { playedBefore.current = gs?.turn?.playedInsts.length ?? 0 })
+
+  // Away players: the host answers for them, and passes their turn, after AWAY_MS. Everyone counts down.
+  const awayIds = gs ? gs.seatOrder.filter(id => isAway(id)) : []
+  const awayKey = awayIds.join(',')
+  useEffect(() => {
+    const now = Date.now()
+    const ids = awayKey ? awayKey.split(',') : []
+    for (const id of ids) awaySince.current[id] ??= now
+    for (const id of Object.keys(awaySince.current)) if (!ids.includes(id)) delete awaySince.current[id]
+    if (!ids.length) return
+    const iv = setInterval(() => {
+      tick(x => x + 1)
+      const st = gsRef.current
+      if (!st || !dcAmHost || acting.current) return
+      const due = (id: string) => Date.now() - (awaySince.current[id] ?? Date.now()) >= AWAY_MS
+      const waiting = st.pending ? Object.keys(st.pending.prompts).find(id => !st.pending!.answers[id] && ids.includes(id) && due(id)) : undefined
+      if (waiting) { void save(s => answerForAway(s, waiting)); return }
+      const turnPid = st.turn?.pid
+      if (turnPid && ids.includes(turnPid) && due(turnPid) && canAct(st, turnPid)) void save(s => endTurn(s, turnPid))
+    }, 1000)
+    return () => clearInterval(iv)
+    // save reads the latest state through gsRef; the interval only needs restarting when who's away changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [awayKey, dcAmHost])
+  const awayLeft = (id: string) => Math.ceil((AWAY_MS - (Date.now() - (awaySince.current[id] ?? Date.now()))) / 1000)
+
+  // The prompt waiting for you, and a fresh selection whenever it changes.
+  const prompt: DcPrompt | undefined = gs?.pending && !gs.pending.answers[me] ? gs.pending.prompts[me] : undefined
+  const promptKey = prompt ? `${gs!.pending!.id}` : ''
+  useEffect(() => { setSelected([]); setChoiceTab('') }, [promptKey])
+  useEffect(() => { if (prompt?.kind === 'defend') buzz() }, [promptKey, prompt?.kind])
+
+  const seats = useMemo(() => (gs ? seatsOf(gs, me, isAway) : []), [gs, me, isAway])
+  if (!gs || !gs.turn) return null
+  const t = gs.turn
+  const p = gs.players[me]
+  if (!p) return null
+  const myTurn = t.pid === me
+  const can = canAct(gs, me)
+  const turnPlayer = gs.players[t.pid]
+
+  // ── Pieces every view uses ──
+  const played: TableCard[] = t.playedInsts.map((inst, i) => ({
+    key: inst + '@' + i, card: faceOf(inst), powerTag: printedPower(baseId(inst)), fresh: i >= playedBefore.current,
+  }))
+  const lineUp = (mine: boolean): LineUpProps => {
+    const svCost = superVillainCost(gs)
+    const top = gs.superVillains[0]
+    return {
+      slots: gs.lineUp.map(c => c
+        ? { kind: 'card' as const, card: faceOf(c), affordable: mine && cardOf(c).cost <= t.power, need: cardOf(c).cost - t.power }
+        : { kind: 'gap' as const, ...(gs.mainDeck.length ? {} : { note: 'Main deck is empty · this slot stays empty' }) }),
+      kick: { count: gs.kicks.length, cost: 3, affordable: mine && t.power >= 3, need: 3 - t.power },
+      superVillain: top ? {
+        count: gs.superVillains.length, cost: svCost ?? cardOf(top).cost, faceDown: !gs.svFaceUp,
+        ...(gs.svFaceUp ? { card: { ...faceOf(top), cost: svCost ?? cardOf(top).cost } } : {}),
+        affordable: mine && svCost !== null && svCost <= t.power, need: (svCost ?? 0) - t.power,
+      } : null,
+      weaknessCount: gs.weaknesses.length, mainDeckCount: gs.mainDeck.length,
+      onOpen: i => { const c = gs.lineUp[i]; if (c) setZoom({ inst: c, from: 'lineUp', index: i }) },
+      onBuy: target => {
+        if (!can || busy) return
+        if (target === 'kick') void save(s => buyCard(s, me, { from: 'kick' }))
+        else if (target === 'superVillain') void save(s => buyCard(s, me, { from: 'superVillain' }))
+        else { const c = gs.lineUp[target]; if (c) void save(s => buyCard(s, me, { from: 'lineUp', inst: c })) }
+      },
+    }
+  }
+  const onSeat = (id: string) => setSheet(id === me ? { kind: 'piles', tab: myTurn ? 'played' : 'hand' } : { kind: 'player', pid: id })
+  const locations = p.locations.map(l => faceOf(l))
+  const openLocation = (id: string) => { const inst = p.locations.find(l => baseId(l) === id); if (inst) setZoom({ inst, from: 'look' }) }
+  const banner = (
+    <>
+      {turnBanner ? <YourTurnBanner key={turnBanner} /> : null}
+      {defeated ? <DefeatedBanner key={defeated.n} text={defeated.text} /> : null}
+    </>
+  )
+
+  // ── 1c · Heroes dealt, once, at the start ──
+  if (!dealtSeen && p.hero) {
+    return (
+      <HeroesDealtView hero={p.hero as HeroId} heroName={heroName(p.hero)} ability={heroText(p.hero)}
+        others={gs.seatOrder.filter(id => id !== me).map(id => `${gs.players[id].name.toUpperCase()} · ${heroName(gs.players[id].hero).toUpperCase()}`)}
+        onGo={() => setDealtSeen(true)} />
+    )
+  }
+
+  // ── S7 · A Super-Villain revealed (every phone) ──
+  const reveal = [...gs.log].reverse().find(e => e.kind === 'reveal' && !e.by)
+  if (reveal && reveal.n > seenReveal && reveal.card) {
+    const sv = reveal.card
+    const pend = gs.pending
+    const chips = gs.seatOrder.map(id => {
+      const pr = pend?.prompts[id]
+      const a = pend?.answers[id]
+      const status = pr && !a ? (id === me ? '▶ Your call' : isAway(id) ? `Away · 0:${String(Math.max(0, awayLeft(id))).padStart(2, '0')}` : '… Choosing')
+        : a && pr?.kind === 'defend' && a.cards.length ? '✓ Blocked' : '✓ Done'
+      return { name: gs.players[id].name, status, you: id === me }
+    })
+    return (
+      <RevealView card={faceOf(sv, false)} left={gs.superVillains.length} firstAppearance={attackText(baseId(sv), true)} chips={chips} compact={compact}
+        action={prompt ? 'YOUR CALL' : 'OK'} onAction={() => setSeenReveal(reveal.n)} />
+    )
+  }
+
+  // ── S4 · An attack: your Defense prompt, or (no Defense in hand) a hit to acknowledge ──
+  if (prompt?.kind === 'defend') {
+    const fa = prompt.by === ''
+    const attackName = dcCard(prompt.cardId).name
+    const others = othersLine(gs, me, isAway, awayLeft)
+    return (
+      <AttackView compact={compact} attackCard={faceOf(prompt.cardId, false)} attackText={attackText(prompt.cardId, fa)}
+        caption={fa ? `${attackName} attacks every player.` : `${playerLabel(gs, prompt.by)} played ${attackName} on you.`}
+        defenses={prompt.cards.map(c => ({ key: c, card: faceOf(c), line: defenseLine(c, attackName) }))}
+        others={others} takeIt={takeItLine(prompt.cardId, fa, gs)}
+        onBlock={key => { skipHits.current = 0; void save(s => answerDc(s, me, { cards: [key] })) }}
+        onTake={() => { skipHits.current += 1; void save(s => answerDc(s, me, { cards: [] })) }} />
+    )
+  }
+  const hit = [...gs.log].reverse().find(e => e.kind === 'hit' && e.by === me)
+  if (hit && hit.n > ackHit && hit.card && !skipHits.current) {
+    const attack = [...gs.log].reverse().find(e => e.kind === 'attack' && e.n < hit.n && e.card === hit.card)
+    if (attack) {
+      return (
+        <AttackView compact={compact} attackCard={faceOf(hit.card, false)} attackText={attackText(hit.card, false)}
+          caption={`${playerLabel(gs, attack.by)} played ${dcCard(hit.card).name} on you.`} defenses={[]} others={othersLine(gs, me, isAway, awayLeft)}
+          takeIt={takeItLine(hit.card, false, gs)} onTake={() => setAckHit(hit.n)} />
+      )
+    }
+  }
+
+  // ── S5 · A choice a card asks for ──
+  if (prompt) {
+    const act = actOf(prompt)
+    const cards: ChoiceCard[] = prompt.cards.map(c => ({ key: c, card: faceOf(c), pile: pileOf(gs, me, c) }))
+    const piles = [...new Set(cards.map(c => c.pile))]
+    const tab = piles.includes(choiceTab) ? choiceTab : piles[0] ?? ''
+    const answer = (cardsChosen: string[], option?: string) => void save(s => answerDc(s, me, { cards: cardsChosen, ...(option ? { option } : {}) }))
+    return (
+      <ChoiceView compact={compact} source={faceOf(askingCardOf(prompt), false)} ask={prompt.text} verb={act.verb} stamp={act.stamp}
+        min={prompt.min} max={prompt.max} counts={prompt.counts} cards={cards} selected={selected} tab={tab} onTab={setChoiceTab}
+        onToggle={key => setSelected(s => s.includes(key) ? s.filter(k => k !== key) : s.length >= (prompt.counts ? Math.max(...prompt.counts) : prompt.max) ? (prompt.max === 1 ? [key] : s) : [...s, key])}
+        onConfirm={() => answer(selected)}
+        onSkip={prompt.kind === 'choose' && (prompt.min === 0 || prompt.counts?.includes(0)) ? () => answer([]) : undefined}
+        options={prompt.kind === 'option' ? prompt.options : undefined} onOption={id => answer([], id)} />
+    )
+  }
+
+  // ── S6a · A card read in full ──
+  if (zoom) {
+    const c = zoom.inst
+    const inHand = zoom.from === 'hand' && p.hand.includes(c)
+    const inLine = zoom.from === 'lineUp' && gs.lineUp.includes(c)
+    const cost = cardOf(c).cost
+    const action = inHand && can ? { label: `PLAY IT${printedPower(baseId(c)) ? ' · +' + printedPower(baseId(c)) : ''}`, onPress: () => { setZoom(null); void save(s => playCard(s, me, c)) } }
+      : inLine && can && cost <= t.power ? { label: `BUY FOR ${cost}`, onPress: () => { setZoom(null); void save(s => buyCard(s, me, { from: 'lineUp', inst: c })) } }
+      : null
+    const where = inHand ? `YOUR HAND · ${p.hand.indexOf(c) + 1} OF ${p.hand.length}`
+      : inLine ? `LINE-UP · ${(zoom.index ?? gs.lineUp.indexOf(c)) + 1} OF ${gs.lineUp.length}` : typeWord(c)
+    return <CardView card={faceOf(c, false)} where={where} power={myTurn ? t.power : 0} onBack={() => setZoom(null)} action={action} />
+  }
+
+  // ── S6b / S6c · Piles and players ──
+  if (sheet?.kind === 'piles') {
+    const group = (list: string[]) => {
+      const m = new Map<string, { key: string; card: ReturnType<typeof faceOf>; count: number }>()
+      for (const c of list) { const id = baseId(c); const g = m.get(id); if (g) g.count += 1; else m.set(id, { key: c, card: faceOf(c), count: 1 }) }
+      return [...m.values()]
+    }
+    const tabs: PileTab[] = [
+      ...(myTurn ? [{ id: 'played', label: 'Played', cards: group(t.played) }] : [{ id: 'hand', label: 'Hand', cards: group(p.hand) }]),
+      { id: 'discard', label: 'Discard', cards: group(p.discard), note: p.discard.length ? `Top card: ${cardOf(p.discard[p.discard.length - 1]).name}. Others see only that one.` : undefined },
+      { id: 'deck', label: 'Deck', cards: group(p.deck), note: 'Your deck, in no order: what’s left to draw before the next shuffle.' },
+    ]
+    return (
+      <>
+        <PilesView title="YOUR CARDS" tabs={tabs} tab={sheet.tab} onTab={tab => setSheet({ kind: 'piles', tab })} onBack={() => setSheet(null)}
+          onCard={key => setZoom({ inst: key, from: 'look' })}
+          extra={<div style={{ flex: 'none', fontFamily: font.body, fontWeight: 600, fontSize: 12.5, color: color.muted }}>Room {gs.roomCode}</div>}
+          footer={<SecondaryButton onPress={() => setLeaving(true)}>Leave</SecondaryButton>} />
+        {leaving && (
+          <ConfirmRoomExit kind="leave" onCancel={() => setLeaving(false)} onConfirm={async () => { setLeaving(false); await leaveGame() }} />
+        )}
+      </>
+    )
+  }
+  if (sheet?.kind === 'player' && gs.players[sheet.pid]) {
+    const q = gs.players[sheet.pid]
+    const top = q.discard[q.discard.length - 1]
+    return (
+      <PlayerView seats={seats} name={q.name} hero={(q.hero || undefined) as HeroId | undefined} heroName={heroName(q.hero)} ability={heroText(q.hero)} frozen={!!q.heroDown}
+        deck={q.deck.length} hand={q.hand.length} discard={q.discard.length} locations={q.locations.map(l => faceOf(l))} discardTop={top ? faceOf(top) : null}
+        onCard={id => { const inst = [...q.locations, ...q.discard].find(c => baseId(c) === id); if (inst) setZoom({ inst, from: 'look' }) }}
+        onBack={() => setSheet(null)} />
+    )
+  }
+
+  // ── S2 · Your turn ──
+  if (myTurn) {
+    const waitingOn = gs.pending ? Object.keys(gs.pending.prompts).filter(id => !gs.pending!.answers[id]).map(id => gs.players[id]?.name).filter(Boolean) : []
+    const note = waitingOn.length ? `Waiting for ${waitingOn.join(' and ')}…`
+      : p.heroDown ? `No ${heroName(p.hero)} bonus: frozen`
+      : t.playedIds.length ? `${heroName(p.hero)} · ${heroText(p.hero)}` : undefined
+    if (view === 'rack') {
+      return (
+        <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => setView('hand')}
+          lineUp={lineUp(true)} bought={t.gained.map(c => faceOf(c))} frozen={!!p.heroDown} banner={banner}
+          riddler={t.riddler ? { canPay: can && t.power >= 3 && gs.mainDeck.length > 0, onPay: () => void save(s => riddlerGain(s, me)) } : undefined}
+          onEndTurn={() => { if (!can || busy) return; setView('hand'); void save(s => endTurn(s, me)) }} />
+      )
+    }
+    return (
+      <HandView seats={seats} onSeat={onSeat} played={played} power={t.power} note={note} compact={compact}
+        hand={p.hand.map(c => ({ key: c, card: faceOf(c) }))} onCard={key => setZoom({ inst: key, from: 'hand' })}
+        deck={p.deck.length} discard={p.discard.length} onRack={() => setView('rack')}
+        locations={locations} onLocation={openLocation} frozen={!!p.heroDown} banner={banner} />
+    )
+  }
+
+  // ── S3 · Someone else's turn ──
+  const next = foesOf(gs, t.pid)[0]
+  const live = [...gs.log].reverse().filter(e => e.n > lastN(gs, x => x.kind === 'turn') && e.kind !== 'turn').slice(0, 2).reverse().map(e => logLine(gs, e)).join(' ')
+  const turnAway = isAway(t.pid)
+  return (
+    <WatchView seats={seats} onSeat={onSeat} note={next === me ? 'You’re next' : undefined} name={turnPlayer?.name ?? ''}
+      heroLine={turnPlayer?.hero ? `${heroName(turnPlayer.hero)} · ${heroText(turnPlayer.hero)}` : ''}
+      away={turnAway} awayLeft={turnAway ? awayLeft(t.pid) : undefined}
+      power={t.power} played={played} bought={t.gained.length ? faceOf(t.gained[t.gained.length - 1]) : null}
+      live={live || `${turnPlayer?.name ?? ''} is choosing what to play.`} lineUp={lineUp(false)}
+      youHero={heroName(p.hero)} handCount={p.hand.length} onHand={() => setSheet({ kind: 'piles', tab: 'hand' })}
+      onSkip={dcAmHost && turnAway && canAct(gs, t.pid) ? () => void save(s => endTurn(s, t.pid)) : undefined}
+      banner={banner} />
+  )
+}
+
+/** Which pile a card a prompt offers is in, from the asked player's side: a tab label. */
+function pileOf(st: DcState, me: string, inst: string): string {
+  const p = st.players[me]
+  if (p.hand.includes(inst)) return 'Hand'
+  if (p.discard.includes(inst)) return 'Discard'
+  if (st.lineUp.includes(inst)) return 'Line-Up'
+  if (p.deck.includes(inst)) return 'Deck'
+  if (st.turn?.playedInsts.includes(inst)) return 'Played'
+  return 'Revealed'
+}
+
+const typeWord = (inst: string) => {
+  const c = cardOf(inst)
+  return c.superVillain ? 'SUPER-VILLAIN' : c.type.toUpperCase()
+}
+
+/** "Priya blocked with Lasso of Truth · Jo is deciding", for the attack screen. */
+function othersLine(st: DcState, me: string, isAway: (id: string) => boolean, awayLeft: (id: string) => number): string {
+  const pend = st.pending
+  if (!pend) return ''
+  const parts: string[] = []
+  for (const id of Object.keys(pend.prompts)) {
+    if (id === me) continue
+    const name = st.players[id]?.name ?? ''
+    const a = pend.answers[id]
+    if (a) parts.push(a.cards.length && pend.prompts[id].kind === 'defend' ? `${name} blocked with ${cardOf(a.cards[0]).name}` : `${name} took it`)
+    else if (isAway(id)) parts.push(`${name} is away · they take it in ${Math.max(0, awayLeft(id))} s`)
+    else parts.push(`${name} is deciding`)
+  }
+  return parts.join(' · ')
+}
