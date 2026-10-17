@@ -1,4 +1,5 @@
-# Turns the picked ComfyUI images into the app's card art: public/dc-art/<id>.webp, 512 x 512.
+# Turns the picked ComfyUI images into the app's card art: public/dc-art/<id>.webp (512 x 512, cards on the table)
+# and <id>-1024.webp (1024 x 1024, a card read in full or revealed: a phone needs ~3 device pixels a point).
 # Run with ComfyUI's own Python (it has Pillow):
 #   A:\ComfyUI\python_embeded\python.exe tools\dc-art\make-webp.py              variant 1 of every card
 #   A:\ComfyUI\python_embeded\python.exe tools\dc-art\make-webp.py riddler=2     riddler_00002_.png for the Riddler
@@ -27,13 +28,14 @@ for card in ids:
         print(f'{card}: no {os.path.basename(want)}, skipped')
         continue
     src = want
-    img = Image.open(src).convert('RGB').resize((SIZE, SIZE), Image.LANCZOS)
-    img.save(os.path.join(DEST, f'{card}.webp'), 'WEBP', quality=80, method=6)
+    full = Image.open(src).convert('RGB')
+    full.resize((SIZE, SIZE), Image.LANCZOS).save(os.path.join(DEST, f'{card}.webp'), 'WEBP', quality=80, method=6)
+    full.resize((1024, 1024), Image.LANCZOS).save(os.path.join(DEST, f'{card}-1024.webp'), 'WEBP', quality=78, method=6)
     made += 1
 print(f'{made} images written to {DEST}')
 
 # The list the app reads, so it only asks for images that exist (components/dc/artImages.ts).
-have = sorted(os.path.splitext(f)[0] for f in os.listdir(DEST) if f.endswith('.webp'))
+have = sorted(os.path.splitext(f)[0] for f in os.listdir(DEST) if f.endswith('.webp') and not f.endswith('-1024.webp'))
 with open(os.path.join(ROOT, 'src', 'components', 'dc', 'artImages.ts'), 'w', encoding='utf-8', newline='\n') as f:
     f.write('// Written by tools/dc-art/make-webp.py: the cards with a picture in public/dc-art/ (the rest keep their drawing).\n')
     f.write('export const ART_IMAGES: ReadonlySet<string> = new Set([\n')

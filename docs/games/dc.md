@@ -34,7 +34,9 @@ appear as text only; no characters, logos or published art.
 
 ## Card art
 
-Each card and hero can have a picture, `public/dc-art/<id>.webp` (512 × 512, about 40 KB), listed in
+Each card and hero can have a picture, `public/dc-art/<id>.webp` (512 × 512, about 68 KB) and `<id>-1024.webp` (about
+175 KB, only for art shown large: a card read in full, a reveal, heroes dealt; the full cover's art panel is at most
+square so a picture is never cropped at the sides), listed in
 `components/dc/artImages.ts`; `CardArt` and `HeroDisc` show it, cropped to the panel, and fall back to the design's
 drawing (`art.ts`) for a card without one. The pictures are generated locally and free: ComfyUI (Windows portable, in
 `A:ComfyUI`) with the SDXL base model, on the RTX 3080.

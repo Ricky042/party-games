@@ -339,7 +339,7 @@ export function CardView(p: {
           <div style={{ flex: 1, fontFamily: font.body, fontWeight: 700, fontSize: 12.5, letterSpacing: '.08em', color: color.mutedOnInk }}>{p.where}</div>
           <PowerBurst value={p.power} size={64} />
         </div>
-        <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'stretch' }}>
+        <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
           <div className="dc-anim dc-fly dc-ease-out" style={{ display: 'flex', ...mo({ '--d': '280ms', '--k0': 0.5, '--o0': 0 }) }}>
             <CardFace card={p.card} variant="full" footer={p.footer} style={{ boxShadow: shadow.coverOnDark, maxHeight: '100%' }} />
           </div>
@@ -446,8 +446,8 @@ export function RevealView(p: {
           <Shout size={40} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--t': '760ms', '--k': 1.8 })}>NEW SUPER-VILLAIN!</Shout>
           <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 13, marginTop: 4 }}>On every phone at once · {p.left} left in the stack</div>
         </div>
-        <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', perspective: 800 }}>
-          <div className="dc-anim dc-flip-b dc-ease-out" style={{ display: 'flex', ...mo({ '--d': '200ms', '--t': '520ms' }) }}>
+        <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center', perspective: 800 }}>
+          <div className="dc-anim dc-flip-b dc-ease-out" style={{ display: 'flex', maxHeight: '100%', ...mo({ '--d': '200ms', '--t': '520ms' }) }}>
             <CardFace card={p.card} variant="full" style={{ boxShadow: shadow.coverOnDark, maxHeight: '100%' }}
               footer={p.firstAppearance ? (
                 <div className="dc-anim dc-unroll dc-ease-out" style={{ margin: '2px -11px', background: color.alarm, color: color.white, padding: '7px 11px', transformOrigin: 'top', ...mo({ '--d': '260ms', '--t': '940ms' }) }}>
@@ -482,13 +482,13 @@ export function HeroesDealtView(p: { hero: HeroId; heroName: string; ability: st
       <DcFrame on="none" style={{ color: color.card }}>
         <Shout size={46} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--t': '420ms' })}>HEROES DEALT!</Shout>
         <div style={{ flex: 'none', fontFamily: font.display, fontSize: 20, letterSpacing: '.06em' }}>YOU ARE</div>
-        <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', perspective: 800 }}>
-          <div className="dc-anim dc-flip-b dc-ease-out" style={{ width: 280, display: 'flex', flexDirection: 'column', background: color.card, color: color.ink, border: '3px solid ' + color.ink,
+        <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center', perspective: 800 }}>
+          <div className="dc-anim dc-flip-b dc-ease-out" style={{ width: 280, maxHeight: '100%', display: 'flex', flexDirection: 'column', background: color.card, color: color.ink, border: '3px solid ' + color.ink,
             borderRadius: radius.cover, boxShadow: shadow.coverOnDark, overflow: 'hidden', ...mo({ '--d': '240ms', '--t': '240ms' }) }}>
             <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 6, padding: '8px 10px', borderBottom: '3px solid ' + color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 13, letterSpacing: '.08em' }}>
               <VpMark size={18} />HERO · YOURS ALL GAME
             </div>
-            <CardArt cardId={p.hero} type="hero" iconSize={160} dot={6} art={art} style={{ flex: '1 1 0', minHeight: 60, borderBottom: '3px solid ' + color.ink }} />
+            <CardArt cardId={p.hero} type="hero" iconSize={160} dot={6} art={art} hiRes style={{ flex: '0 1 274px', minHeight: 60, borderBottom: '3px solid ' + color.ink }} />
             <div style={{ flex: 'none', padding: '8px 11px 12px' }}>
               <div style={{ fontFamily: font.display, fontSize: 40, lineHeight: 0.9, letterSpacing: '.03em' }}>{p.heroName.toUpperCase()}</div>
               <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 16, lineHeight: 1.25 }}>{p.ability}</div>

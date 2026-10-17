@@ -3,8 +3,10 @@ import type { CardArtData, CardType } from './types';
 import { cardArt, typeMarkPath } from './art';
 import { ART_IMAGES } from './artImages';
 
-/** A card's or hero's generated picture (tools/dc-art), or undefined while it has only its drawing. */
-export const artImageUrl = (id: string): string | undefined => (ART_IMAGES.has(id) ? import.meta.env.BASE_URL + 'dc-art/' + id + '.webp' : undefined);
+/** A card's or hero's generated picture (tools/dc-art), or undefined while it has only its drawing. `hiRes`: the
+ *  1024 px one, for art shown large (a card read in full, a reveal); the 512 px one is for everything smaller. */
+export const artImageUrl = (id: string, hiRes = false): string | undefined =>
+  (ART_IMAGES.has(id) ? import.meta.env.BASE_URL + 'dc-art/' + id + (hiRes ? '-1024' : '') + '.webp' : undefined);
 import { color, font, typeColor, rays, halftone } from './tokens';
 import { ArtShapes, TypeMark } from './marks';
 
@@ -23,12 +25,14 @@ export interface CardArtProps {
   spinRays?: boolean;
   /** Fill the panel: the drawing (or the type mark) scales with the panel instead of iconSize. */
   fit?: boolean;
+  /** The panel is shown large: use the 1024 px picture (a phone screen needs ~3 device pixels a point). */
+  hiRes?: boolean;
   style?: React.CSSProperties;
 }
 
 /** Art panel. Never put text over it except the sound effect. Falls back to type rays + type mark when no art exists. */
-export function CardArt({ cardId, type, iconSize, dot = 4, showSfx = false, art, spinRays = false, fit = false, style }: CardArtProps) {
-  const img = artImageUrl(cardId);
+export function CardArt({ cardId, type, iconSize, dot = 4, showSfx = false, art, spinRays = false, fit = false, hiRes = false, style }: CardArtProps) {
+  const img = artImageUrl(cardId, hiRes);
   if (img) {
     // A picture fills the panel (cropped to it); the sound effect still slams over the full cover.
     return (
