@@ -21,10 +21,11 @@ Last updated 2026-10-14.
 | Harmonies | complete with bots and Nature's Spirits; 1–6 players (5–6 is our own variant, #127); first-game hints not built | yes |
 | 7 Wonders Duel | base game complete | yes |
 
-Home: the stack is Clocktower, Fake Artist, What On Earth, Spyfall, Two Rooms; beside it, Harmonies and 7 Wonders Duel.
+Home: the stack is Clocktower, Fake Artist, What On Earth, Harmonies, 7 Wonders Duel; beside it, Wingspan Pocket and the DC Deck-Building Game as coming-soon placeholders (#133). Spyfall and Two Rooms are on More games.
 
 ## Most recent work
 
+- **2026-10-17:** Home reshuffled for the next two games, Wingspan Pocket and the DC Deck-Building Game, as placeholders beside the stack (#133).
 - **2026-10-17:** 7 Wonders Duel: Wonders readable in full in the draft and the game, skyline Wonders on the ground, guild glyphs wrap, the board view fits without scrolling (#132).
 - **2026-10-14:** docs split out of this file; `gameLogic.ts` broken into `src/utils/botc/` (#125); `useGame.ts` rebuilt around `gameDefs.ts`, dead code removed, `docs/adding-a-game.md` and `/ship` added (#126). No behaviour change intended; the `useGame` change touches creating, joining and leaving in every game and has only been checked by tests and the build, not on phones.
 - **2026-10-13:** solo test mode's floating switcher (#122); Simulate iPhone 14 size (#121); the phone-size preview at `/#/devices` (#120); three rounds of 7 Wonders Duel layout fixes (#117–119).
@@ -47,6 +48,8 @@ Home: the stack is Clocktower, Fake Artist, What On Earth, Spyfall, Two Rooms; b
 
 ### To build
 
+- Wingspan Pocket (2–5 players, base game plus the advanced goals; no Automa or bots yet): card data done (`src/data/wingspanCards.ts`, from the BGG spreadsheet, kept in `docs/data/`); its Claude Design brief is `docs/briefs/wingspan.md` (not yet sent); then `docs/adding-a-game.md`. Rules: the official rulebook r14. To rule on: what `[gain_…]` means beside `[draw_…]` (3 birds), and the two "draw blind from 1 food deck" birds.
+- DC Deck-Building Game: brief in `docs/briefs/dc.md`; data started in `src/data/dcCards.ts` (uncommitted). Its hue 40 is 20° from Two Rooms (60): settle before it ships (#133).
 - Prey: 19 role glyphs; the tier 1 to 3 upgrades.
 - Clocktower: a night-order view for the host; joining late as a traveller; the true answer in the end-of-game story.
 - A game still waits on an away player's turn (only Harmonies can skip one); two phones claiming one seat at once both get it.

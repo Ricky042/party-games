@@ -129,10 +129,14 @@ function CreateView({ flavor, name, setName, nameErr, busy, onBack, onCreate }: 
   const { lamp } = useGameTheme()
   const title = typeFor(lamp).title
   const ct = flavor.id === 'botc'
+  // A coming-soon box (games.ts comingSoon) shows its card and blurb, but makes no room
+  const soon = !!flavor.comingSoon
   return (
     <HubFrame
       header={<BackHeader onBack={onBack} />}
-      tray={<PrimaryButton label={busy ? 'Creating room…' : 'Create room'} onClick={onCreate} disabled={busy} />}
+      tray={soon
+        ? <PrimaryButton label="Coming soon" onClick={() => {}} disabled />
+        : <PrimaryButton label={busy ? 'Creating room…' : 'Create room'} onClick={onCreate} disabled={busy} />}
       background={ct ? 'transparent' : undefined}
     >
       <div style={{ display: 'flex', gap: 16, alignItems: 'center', marginTop: 4 }}>
@@ -147,13 +151,14 @@ function CreateView({ flavor, name, setName, nameErr, busy, onBack, onCreate }: 
         </div>
       </div>
       <p style={{ ...T.body, color: C.chalk, margin: '20px 0 0' }}>{flavor.blurb}</p>
-      <div style={{ marginTop: 28 }}>
+      {soon && <p style={{ ...T.small, color: C.smoke, margin: '12px 0 0' }}>This game is being built. It can’t be played yet.</p>}
+      {!soon && <div style={{ marginTop: 28 }}>
         <Field
           label="Your name" value={name} onChange={setName} placeholder="Your name" maxLength={20}
           helper="Everyone will see this." error={nameErr} autoComplete="nickname"
           onKeyDown={e => { if (e.key === 'Enter') onCreate() }}
         />
-      </div>
+      </div>}
     </HubFrame>
   )
 }
@@ -215,6 +220,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
   }
 
   async function handleCreate() {
+    if (picked.comingSoon) return   // its id isn't a game type: the fallback below would make a Clocktower room
     clearErrors()
     const clean = checkName()
     if (!clean) return

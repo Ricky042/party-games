@@ -4,8 +4,8 @@
 import { YOU_GOLD, YOU_HIGHLIGHTER } from './tokens'
 import type { Lamp } from './tokens'
 
-export type EmblemId = 'clocktower' | 'neuromod' | 'brush' | 'saucer' | 'pin' | 'doors' | 'skull' | 'harmonies' | 'duel'
-export type CardBackId = 'lattice' | 'grid' | 'dots' | 'rays' | 'pinstripe' | 'chevron' | 'rings' | 'meadow' | 'horizon'
+export type EmblemId = 'clocktower' | 'neuromod' | 'brush' | 'saucer' | 'pin' | 'doors' | 'skull' | 'harmonies' | 'duel' | 'wingspan' | 'dc'
+export type CardBackId = 'lattice' | 'grid' | 'dots' | 'rays' | 'pinstripe' | 'chevron' | 'rings' | 'meadow' | 'horizon' | 'flock' | 'halftone'
 export type MotifId = 'clockHand' | 'neuromodHex' | 'brokenStroke' | 'saucer' | 'redaction' | 'door' | 'coaster'
 export type TeamId = 'red' | 'blue' | 'green' | 'grey'
 
@@ -25,6 +25,7 @@ export interface GameFlavor {
   teams?: TeamId[]
   shelf: 'main' | 'more'       // Home: in the fan vs More games
   moreOnly?: true              // a 'more' game that's left off Home's table row: only on the More games screen
+  comingSoon?: true            // a placeholder box: on Home, but Create room says it's coming and makes no room
 }
 
 export const GAMES: GameFlavor[] = [
@@ -83,7 +84,8 @@ export const GAMES: GameFlavor[] = [
       ...YOU_HIGHLIGHTER,       // you #F6DC2E on table 10.05 · pool 8.57
       display: 'bodoni',
     } },
-  { id: 'spyfall', name: 'Spyfall', shortName: 'Spyfall', players: '3–10', shelf: 'main',
+  // Spyfall and Two Rooms: on More games only since Harmonies and 7 Wonders Duel moved onto the stack (2026-10-17)
+  { id: 'spyfall', name: 'Spyfall', shortName: 'Spyfall', players: '3–10', shelf: 'more', moreOnly: true,
     blurb: 'Everyone knows where you are, except the Mole.',
     hue: 150, emblem: 'pin', cardBack: 'pinstripe', motif: 'redaction',
     lamp: {
@@ -101,7 +103,7 @@ export const GAMES: GameFlavor[] = [
       ...YOU_HIGHLIGHTER,       // you #F6DC2E on table 9.72 · pool 8.13
       display: 'bodoni',
     } },
-  { id: 'twoRooms', name: 'Two Rooms and a Boom', shortName: 'Two Rooms', players: '6+', shelf: 'main',
+  { id: 'twoRooms', name: 'Two Rooms and a Boom', shortName: 'Two Rooms', players: '6+', shelf: 'more', moreOnly: true,
     blurb: 'Two rooms, one President, one Bomber. Swap hostages and hope.',
     hue: 60, emblem: 'doors', cardBack: 'chevron', motif: 'door', teams: ['red', 'blue', 'grey'],
     lamp: {
@@ -139,9 +141,8 @@ export const GAMES: GameFlavor[] = [
       display: 'bodoni',
     } },
   // Harmonies (final_A/harmonies/HANDOFF_HARMONIES.md §2): a moss lamp, hue 118, between Two Rooms (60) and Spyfall (151).
-  // The board game: the phone is your board. On Home it's the first box in the table row, where Prey was (Prey is
-  // now in More games only).
-  { id: 'harmonies', name: 'Harmonies', shortName: 'Harmonies', players: '1–6', shelf: 'more',
+  // The board game: the phone is your board. Fourth on Home's stack since 2026-10-17 (it was beside the stack).
+  { id: 'harmonies', name: 'Harmonies', shortName: 'Harmonies', players: '1–6', shelf: 'main',
     blurb: 'Build a landscape, one token at a time, and give its animals a home.',
     hue: 118, emblem: 'harmonies', cardBack: 'meadow',
     lamp: {
@@ -182,8 +183,8 @@ export const GAMES: GameFlavor[] = [
   // screens (the Home box, Create room). The game itself has its own look, "Horizon" (components/duel/skin.ts), and
   // ignores the lamp. Hue 222 ("lapis") keeps 25° from every game on main; Root (designed, not on main) asked for
   // 230: see the handoff's §11, Q1. The box lid is a sun rising behind a skyline (cardBacks 'horizon').
-  // On Home it's the second box in the table row, after Harmonies, in the place Skull had (Skull is on More games).
-  { id: 'duel', name: '7 Wonders Duel', shortName: '7 Wonders', players: '2', shelf: 'more',
+  // Fifth on Home's stack since 2026-10-17 (it was beside the stack).
+  { id: 'duel', name: '7 Wonders Duel', shortName: '7 Wonders', players: '2', shelf: 'main',
     blurb: 'Two rival cities, three Ages, one structure of cards between you.',
     hue: 222, emblem: 'duel', cardBack: 'horizon',
     lamp: {
@@ -199,6 +200,48 @@ export const GAMES: GameFlavor[] = [
       foil: '#ACE9FF',        // card-back second ink (non-text on deep, 6.23)
       wood: '#00566B',        // = deep: token / chip lower edge
       ...YOU_HIGHLIGHTER,       // you #F6DC2E on table 9.72 · pool 8.22
+      display: 'bodoni',
+    } },
+  // ── Coming soon: placeholder boxes beside Home's stack (comingSoon), until each game is built ──
+  // Lamps are the tokens.ts formulas at the hue (nightRaised is oklch(.24 .035 h)); the emblem and card back are
+  // stand-ins until design supplies the game's own.
+  // Wingspan Pocket: hue 85 ("wheat"), 25° from Two Rooms (60) and 33° from Harmonies (118).
+  { id: 'wingspan', name: 'Wingspan Pocket', shortName: 'Wingspan', players: '1–5', shelf: 'more', comingSoon: true,
+    blurb: 'Attract birds, lay eggs and build an engine before the sixth bird lands.',
+    hue: 85, emblem: 'wingspan', cardBack: 'flock',
+    lamp: {
+      accent: '#E1B75C',       // on table 7.24 · night 9.77 · hud 8.50 · raised 6.05
+      table: '#382C11',       // Chalk 11.99
+      raised: '#46381A',
+      pool: '#453719',
+      night: '#1A1304',
+      nightRaised: '#271E0A',
+      nightPool: '#2A1E04',
+      hud: '#2A2009',
+      deep: '#624800',        // card-back ground. Chalk 7.53 · foil 6.34
+      foil: '#F3DBA9',        // card-back second ink (non-text on deep, 6.34)
+      wood: '#624800',        // = deep: token / chip lower edge
+      ...YOU_HIGHLIGHTER,
+      display: 'bodoni',
+    } },
+  // The DC Comics Deck-Building Game: hue 40 (docs/briefs/dc.md), 25° from Skull (15) and 20° from Two Rooms (60),
+  // both on More games only.
+  { id: 'dc', name: 'DC Deck-Building Game', shortName: 'DC', players: '2–5', shelf: 'more', comingSoon: true,
+    blurb: 'Play your hand, spend its Power, and build a deck that can beat the Super-Villains.',
+    hue: 40, emblem: 'dc', cardBack: 'halftone',
+    lamp: {
+      accent: '#FFA383',       // on table 7.12 · night 9.57 · hud 8.31 · raised 5.95
+      table: '#41261C',       // Chalk 12.13
+      raised: '#513126',
+      pool: '#4F3025',
+      night: '#1F0F09',
+      nightRaised: '#2D1912',
+      nightPool: '#32180F',
+      hud: '#321B13',
+      deep: '#79371E',        // card-back ground. Chalk 7.75 · foil 6.46
+      foil: '#FFD3C4',        // card-back second ink (non-text on deep, 6.46)
+      wood: '#79371E',        // = deep: token / chip lower edge
+      ...YOU_HIGHLIGHTER,
       display: 'bodoni',
     } },
 ]

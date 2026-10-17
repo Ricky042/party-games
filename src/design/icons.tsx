@@ -12,6 +12,10 @@ export const ICON_PATHS: Record<string, string> = {
   duel: "<path d=\"M2.5 20.5h19M3.5 5.5h6M4.2 5.5v1.6h4.6V5.5M5.3 7.1v11.4M7.7 7.1v11.4M3.8 18.5h5.4M12 18.5L16.75 6l4.75 12.5M14.3 12.4h4.9M13.1 15.5h7.3\"/>",
   // ADDED (Harmonies, final_A/harmonies): three hexes of a landscape, a peak, waves and a leaf in them.
   harmonies: "<path d=\"M13.9 12.6L11.65 16.5L7.15 16.5L4.9 12.6L7.15 8.7L11.65 8.7zM20.65 16.5L18.4 20.39L13.9 20.39L11.65 16.5L13.9 12.6L18.4 12.6zM20.65 8.7L18.4 12.6L13.9 12.6L11.65 8.7L13.9 4.81L18.4 4.81zM14.3 10.6c0-2.3 1.5-3.7 3.7-3.7 0 2.3-1.5 3.7-3.7 3.7zM14.3 10.6l1.9-1.9M7 14l2.4-3.2 2.4 3.2M13.6 17c.85-.7 1.7.7 2.55 0s1.7-.7 2.55 0\"/>",
+  // ADDED (coming soon, a stand-in until design draws it): Wingspan Pocket, a feather.
+  wingspan: "<path d=\"M3.5 20.5l4-4M19.5 4.5C11 4.5 7.5 9.5 7.5 16.5c7 0 12-3.5 12-12zM7.5 16.5l8-8M10.2 13.8h3.6M12.4 11.6h3.4\"/>",
+  // ADDED (coming soon, a stand-in until design draws it): the DC Deck-Building Game, a comic starburst.
+  dc: "<path d=\"M12 2L13.9 6.1L17.9 3.9L17 8.4L21.5 8.9L18.2 12L21.5 15.1L17 15.6L17.9 20.1L13.9 17.9L12 22L10.1 17.9L6.1 20.1L7 15.6L2.5 15.1L5.8 12L2.5 8.9L7 8.4L6.1 3.9L10.1 6.1z\"/>",
   neuromod: "<path d=\"M12 2.8l8 4.6v9.2l-8 4.6-8-4.6V7.4z\"/><path d=\"M6.8 12c1.6-2.4 3.3-3.4 5.2-3.4s3.6 1 5.2 3.4c-1.6 2.4-3.3 3.4-5.2 3.4S8.4 14.4 6.8 12z\"/><circle cx=\"12\" cy=\"12\" r=\"1.5\" fill=\"currentColor\"/>",
   brush: "<path d=\"M20 3.5l-8.2 8.2\"/><path d=\"M11.8 11.7c-1.7-.4-3.4.5-3.8 2.3-.3 1.3-.9 2-2.3 2.5 2.6 1.3 5.6.8 6.6-1.3.6-1.2.3-2.6-.5-3.5z\"/><path d=\"M3 20.5c1.4-1 2.8-1 4.2 0M11 20.5c1.4-1 2.8-1 4.2 0\"/>",
   // CHANGED (A-Icons, A-Play): the three window dots under the dome are gone; hull, dome and legs unchanged.

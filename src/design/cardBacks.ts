@@ -83,6 +83,8 @@ export const LAMP_FOILS: Record<string, string> = {
   '#FF9DA5': '#FFCCCF', // skull
   '#B7C86B': '#D9E5B1', // harmonies
   '#54CFF5': '#ACE9FF', // duel
+  '#E1B75C': '#F3DBA9', // wingspan (coming soon)
+  '#FFA383': '#FFD3C4', // dc (coming soon)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -212,6 +214,15 @@ export const PATTERNS: Record<PrintedBackId, PatternDef> = {
     ],
   },
 
+  // Coming soon (stand-ins until design supplies them). Wingspan Pocket: a flock in flight, 14 × 12 staggered
+  flock: {
+    kind: 'tile', w: 14, h: 12, layers: [
+      { d: 'M1.5 4c1.2-1.2 2.3-1.2 3 0 .7-1.2 1.8-1.2 3 0M8.5 10c1.2-1.2 2.3-1.2 3 0 .7-1.2 1.8-1.2 3 0', ink: 'accent', sw: 1.1 },
+    ],
+  },
+  // The DC Deck-Building Game: a halftone screen, 6 px at 15°
+  halftone: { kind: 'tile', w: 6, h: 6, rotate: 15, layers: [{ d: [dot(3, 3, 1.4), dot(0, 0, 1.4), dot(6, 0, 1.4), dot(0, 6, 1.4), dot(6, 6, 1.4)].join(''), ink: 'accent' }] },
+
   // Fallback backs for the five extra games (HV3's patterns, now printed)
   rules: { kind: 'tile', w: 6, h: 6, layers: [{ d: 'M0 3H6', ink: 'accent', sw: 1.2 }] },
   hatch: { kind: 'tile', w: 8, h: 8, rotate: 45, layers: [{ d: 'M0 4H8', ink: 'accent', sw: 1.2 }] },
@@ -233,11 +244,14 @@ export const EMBLEM_PATHS: Record<EmblemId, string> = {
   skull: 'M5 11.5a7 7 0 0 1 14 0v3l-2 1.2v3.3H7v-3.3l-2-1.2zM7.7 11.8a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0M13.1 11.8a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0M10 19v-2M12 19v-2M14 19v-2',
   harmonies: 'M13.9 12.6L11.65 16.5L7.15 16.5L4.9 12.6L7.15 8.7L11.65 8.7zM20.65 16.5L18.4 20.39L13.9 20.39L11.65 16.5L13.9 12.6L18.4 12.6zM20.65 8.7L18.4 12.6L13.9 12.6L11.65 8.7L13.9 4.81L18.4 4.81z',
   duel: 'M2.5 20.5h19M3.5 5.5h6M4.2 5.5v1.6h4.6V5.5M5.3 7.1v11.4M7.7 7.1v11.4M3.8 18.5h5.4M12 18.5L16.75 6l4.75 12.5M14.3 12.4h4.9M13.1 15.5h7.3',
+  wingspan: 'M3.5 20.5l4-4M19.5 4.5C11 4.5 7.5 9.5 7.5 16.5c7 0 12-3.5 12-12zM7.5 16.5l8-8M10.2 13.8h3.6M12.4 11.6h3.4',
+  dc: 'M12 2L13.9 6.1L17.9 3.9L17 8.4L21.5 8.9L18.2 12L21.5 15.1L17 15.6L17.9 20.1L13.9 17.9L12 22L10.1 17.9L6.1 20.1L7 15.6L2.5 15.1L5.8 12L2.5 8.9L7 8.4L6.1 3.9L10.1 6.1z',
 }
 
 /** The emblem each of the seven backs carries in its corner index. */
 export const BACK_EMBLEM: Record<CardBackId, EmblemId> = {
   lattice: 'clocktower', grid: 'neuromod', dots: 'brush', rays: 'saucer', pinstripe: 'pin', chevron: 'doors', rings: 'skull', meadow: 'harmonies', horizon: 'duel',
+  flock: 'wingspan', halftone: 'dc',
 }
 
 /** Extra games: which fallback back and emblem (24-grid path) each uses. */
@@ -418,6 +432,9 @@ export const MEDALLIONS: Record<CardBackId, MedallionDef> & { fallback: Medallio
       { d: 'M26 72H74', ink: 'foil', sw: 1.4, alpha: 0.6, only: 'full' },
     ],
   },
+  // Coming soon: the plain medallion with the stand-in emblem at the hub
+  flock: { layers: [disc(), ring(0.5), { d: EMBLEM_PATHS.wingspan, ink: 'foil', sw: 2.6, t: [26, 26, 2] }] },
+  halftone: { layers: [disc(), ring(0.5), { d: EMBLEM_PATHS.dc, ink: 'foil', sw: 2.6, t: [26, 26, 2] }] },
   // Extra games: HV3's plain medallion, the game's emblem at the hub (PrintedCardBack's `emblem` prop)
   fallback: { layers: [disc(), { ...ring(0.5), d: circleD(50, 50, 38) }] },
 }
@@ -442,6 +459,7 @@ export type BorderKind =
   | 'plain'      // extra games: rim (+ rule) only
 export const BORDERS: Record<PrintedBackId, BorderKind> = {
   lattice: 'numerals', grid: 'reticle', dots: 'dotted', rays: 'stars', pinstripe: 'hairline', chevron: 'fuse', rings: 'groove', meadow: 'leaves', horizon: 'keys',
+  flock: 'plain', halftone: 'plain',
   rules: 'plain', hatch: 'plain', dotgrid: 'plain', stripes: 'plain', fineRings: 'plain',
 }
 /** Aura: drawn between pattern and medallion at print/deck. */
@@ -475,6 +493,10 @@ export function cardBackBackground(id: CardBackId, lamp: Pick<Lamp, 'accent' | '
       return `repeating-radial-gradient(circle at 50% 50%,${A} 0 1.4px,transparent 1.4px 8px),${D}`
     case 'meadow':
       return `radial-gradient(ellipse 3px 2px,${A} 90%,transparent) 0 0/14px 14px,radial-gradient(ellipse 3px 2px,${A} 90%,transparent) 7px 7px/14px 14px,${D}`
+    case 'flock':
+      return `radial-gradient(ellipse 3px 1.5px,${A} 90%,transparent) 0 0/14px 12px,radial-gradient(ellipse 3px 1.5px,${A} 90%,transparent) 7px 6px/14px 12px,${D}`
+    case 'halftone':
+      return `radial-gradient(${A} 1.4px,transparent 1.9px) 0 0/6px 6px,radial-gradient(${A} 1.4px,transparent 1.9px) 3px 3px/6px 6px,${D}`
     case 'horizon':
       return `linear-gradient(0deg,transparent 0 4px,${A} 4px 5.4px,transparent 5.4px) 0 0/100% 12px,radial-gradient(circle 2px at 9px 4px,${A} 90%,transparent) 0 0/18px 12px,${D}`
   }

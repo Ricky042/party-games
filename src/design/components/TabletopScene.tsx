@@ -34,7 +34,7 @@ import type { BoxLayout, BoxTier, Pt, Rect, TabletopLayout } from '../tabletop'
 export type SceneGame = GameFlavor | PlannedGame
 
 const isPlanned = (g: SceneGame): g is PlannedGame => 'emblemPath' in g
-const hostLabel = (g: SceneGame) => `${g.name}, ${g.players} players. Host a game.`
+const hostLabel = (g: SceneGame) => `${g.name}, ${g.players} players. ${'comingSoon' in g && g.comingSoon ? 'Coming soon.' : 'Host a game.'}`
 
 // ── small pure helpers ───────────────────────────────────────────────────────
 const f1 = (n: number) => Math.round(n * 10) / 10
@@ -467,7 +467,7 @@ function LinkButton({ label, onClick, style }: { label: string; onClick: () => v
 
 // ── Home ─────────────────────────────────────────────────────────────────────
 export interface TabletopSceneProps<G extends SceneGame = SceneGame> {
-  /** The five main games in seat order: Clocktower, Fake Artist, What On Earth, Spyfall, Two Rooms. */
+  /** The five main games in seat order: Clocktower, Fake Artist, What On Earth, Harmonies, 7 Wonders Duel. */
   games: GameFlavor[]
   /** Every other game, catalogue order. n ≤ 3: all on the table; n > 3: two + "See all n". */
   extras: G[]
