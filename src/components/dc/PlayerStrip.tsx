@@ -21,10 +21,12 @@ export interface PlayerStripProps {
   /** Right side when it isn't your turn, e.g. "You're next". */
   note?: string;
   onSeatPress?: (id: string) => void;
+  /** Your hero's name and disc (right, on your turn): tapping reads its ability. */
+  onHeroPress?: () => void;
 }
 
 /** Whose turn = ▶ + name in a gold pill. Your seat always says YOU. Never colour alone. */
-export function PlayerStrip({ seats, note, onSeatPress }: PlayerStripProps) {
+export function PlayerStrip({ seats, note, onSeatPress, onHeroPress }: PlayerStripProps) {
   const you = seats.find(s => s.isYou);
   const yourTurn = !!you?.isTurn;
   return (
@@ -59,10 +61,11 @@ export function PlayerStrip({ seats, note, onSeatPress }: PlayerStripProps) {
         );
       })}
       {yourTurn && you ? (
-        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
-          <div style={{ fontFamily: font.display, fontSize: 19, letterSpacing: '.04em' }}>{(you.heroName ?? '').toUpperCase()}</div>
+        <button onClick={onHeroPress} aria-label={'Your hero, ' + (you.heroName ?? '') + ': read its ability'}
+          style={{ marginLeft: 'auto', minHeight: 44, margin: '-4px 0 -4px auto', padding: 0, background: 'transparent', border: 0, color: 'inherit', display: 'flex', alignItems: 'center', gap: 6, cursor: onHeroPress ? 'pointer' : undefined }}>
+          <div style={{ fontFamily: font.display, fontSize: 19, letterSpacing: '.04em' }}>{you.heroFaceDown ? 'FROZEN' : (you.heroName ?? '').toUpperCase()}</div>
           <HeroDisc hero={you.hero} size={30} faceDown={you.heroFaceDown} />
-        </div>
+        </button>
       ) : note ? (
         <div style={{ marginLeft: 'auto', fontFamily: font.body, fontWeight: 700, fontSize: 12, lineHeight: 1.1, textAlign: 'right', maxWidth: 70 }}>{note}</div>
       ) : null}

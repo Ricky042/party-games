@@ -10,7 +10,7 @@ import { color, font } from '../components/dc/tokens'
 import { SecondaryButton } from '../components/dc/BottomBar'
 import { buzz } from '../components/dc/Frame'
 import {
-  AttackView, CardView, ChoiceView, DefeatedBanner, HandView, HeroesDealtView, PilesView, PlayerView, RackView, RevealView, WatchView, YourTurnBanner,
+  AttackView, CardView, ChoiceView, DefeatedBanner, HandView, HeroView, HeroesDealtView, PilesView, PlayerView, RackView, RevealView, WatchView, YourTurnBanner,
 } from '../components/dc/Views'
 import type { ChoiceCard, PileTab, TableCard } from '../components/dc/Views'
 import {
@@ -47,6 +47,7 @@ export function DcGameScreen({ game }: { game: GameHook }) {
   const [selected, setSelected] = useState<string[]>([])
   const [choiceTab, setChoiceTab] = useState('')
   const [leaving, setLeaving] = useState(false)
+  const [heroOpen, setHeroOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   // What this phone has already shown (log numbers), so a reload replays nothing old.
   const [seenReveal, setSeenReveal] = useState(() => (gs ? lastN(gs, e => e.kind === 'reveal' && !e.by) : 0))
@@ -266,6 +267,11 @@ export function DcGameScreen({ game }: { game: GameHook }) {
     )
   }
 
+  // ── Your hero, read in full ──
+  if (heroOpen && p.hero) {
+    return <HeroView hero={p.hero as HeroId} heroName={heroName(p.hero)} ability={heroText(p.hero)} frozen={!!p.heroDown} onBack={() => setHeroOpen(false)} />
+  }
+
   // ── S6a · A card read in full ──
   if (zoom) {
     const c = zoom.inst
@@ -337,7 +343,7 @@ export function DcGameScreen({ game }: { game: GameHook }) {
     if (view === 'rack') {
       return (
         <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => setView('hand')}
-          lineUp={lineUp(true)} bought={t.gained.map(c => faceOf(c))} frozen={!!p.heroDown} banner={banner}
+          lineUp={lineUp(true)} bought={t.gained.map(c => faceOf(c))} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)}
           riddler={t.riddler ? { canPay: can && t.power >= 3 && gs.mainDeck.length > 0, onPay: () => void save(s => riddlerGain(s, me)) } : undefined}
           onEndTurn={() => { if (!can || busy) return; setView('hand'); void save(s => endTurn(s, me)) }} />
       )
@@ -346,7 +352,7 @@ export function DcGameScreen({ game }: { game: GameHook }) {
       <HandView seats={seats} onSeat={onSeat} played={played} power={t.power} note={note} compact={compact}
         hand={p.hand.map(c => ({ key: c, card: faceOf(c) }))} onCard={key => setZoom({ inst: key, from: 'hand' })}
         deck={p.deck.length} discard={p.discard.length} onRack={() => setView('rack')}
-        locations={locations} onLocation={openLocation} frozen={!!p.heroDown} banner={banner} />
+        locations={locations} onLocation={openLocation} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} />
     )
   }
 
@@ -362,7 +368,7 @@ export function DcGameScreen({ game }: { game: GameHook }) {
       live={live || `${turnPlayer?.name ?? ''} is choosing what to play.`} lineUp={lineUp(false)}
       youHero={heroName(p.hero)} handCount={p.hand.length} onHand={() => setSheet({ kind: 'piles', tab: 'hand' })}
       onSkip={dcAmHost && turnAway && canAct(gs, t.pid) ? () => void save(s => endTurn(s, t.pid)) : undefined}
-      banner={banner} />
+      banner={banner} onHero={() => setHeroOpen(true)} />
   )
 }
 

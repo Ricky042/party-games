@@ -106,11 +106,11 @@ export function YourTurnBanner() {
 export function HandView(p: {
   seats: Seat[]; onSeat: (id: string) => void; played: TableCard[]; power: number; note?: string; compact: boolean
   hand: HandCard[]; onCard: (key: string) => void; deck: number; discard: number; onRack: () => void
-  locations: CardFaceData[]; onLocation: (id: string) => void; frozen: boolean; banner?: React.ReactNode
+  locations: CardFaceData[]; onLocation: (id: string) => void; frozen: boolean; banner?: React.ReactNode; onHero: () => void
 }) {
   return (
     <DcFrame>
-      <PlayerStrip seats={p.seats} onSeatPress={p.onSeat} />
+      <PlayerStrip seats={p.seats} onSeatPress={p.onSeat} onHeroPress={p.onHero} />
       {p.frozen ? <FrostStrip /> : null}
       <LocationChips locations={p.locations} onOpen={p.onLocation} />
       <TableBand cards={p.played} power={p.power} compact={p.compact} note={p.note} />
@@ -132,11 +132,11 @@ export function HandView(p: {
 export function RackView(p: {
   seats: Seat[]; onSeat: (id: string) => void; handCount: number; power: number; onHand: () => void
   lineUp: LineUpProps; bought: CardFaceData[]; onEndTurn: () => void; riddler?: { canPay: boolean; onPay: () => void }
-  frozen: boolean; banner?: React.ReactNode
+  frozen: boolean; banner?: React.ReactNode; onHero: () => void
 }) {
   return (
     <DcFrame>
-      <PlayerStrip seats={p.seats} onSeatPress={p.onSeat} />
+      <PlayerStrip seats={p.seats} onSeatPress={p.onSeat} onHeroPress={p.onHero} />
       {p.frozen ? <FrostStrip /> : null}
       <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, height: 48 }}>
         <Pill onPress={p.onHand}>← Hand {p.handCount}</Pill>
@@ -174,7 +174,7 @@ export function RackView(p: {
 export function WatchView(p: {
   seats: Seat[]; onSeat: (id: string) => void; note?: string; name: string; heroLine: string; away: boolean; awayLeft?: number
   power: number; played: TableCard[]; bought: CardFaceData | null; live: string; lineUp: LineUpProps
-  youHero: string; handCount: number; onHand: () => void; onSkip?: () => void; banner?: React.ReactNode
+  youHero: string; handCount: number; onHand: () => void; onSkip?: () => void; banner?: React.ReactNode; onHero: () => void
 }) {
   return (
     <DcFrame>
@@ -192,10 +192,11 @@ export function WatchView(p: {
           Weakness count line. Both screens use the rack's row here. */}
       <LineUp {...p.lineUp} readOnly />
       <BottomBar>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: color.mutedOnInk }}>UP NEXT</div>
+        <button onClick={p.onHero} aria-label="Your hero: read its ability"
+          style={{ flex: 1, minWidth: 0, minHeight: 44, padding: 0, background: 'transparent', border: 0, textAlign: 'left', cursor: 'pointer' }}>
+          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: color.mutedOnInk }}>UP NEXT · TAP FOR YOUR HERO</div>
           <div style={{ fontFamily: font.display, fontSize: 19, letterSpacing: '.04em', color: color.card }}>YOU{p.youHero ? ' · ' + p.youHero.toUpperCase() : ''}</div>
-        </div>
+        </button>
         {p.onSkip ? <SecondaryButton onPress={p.onSkip}>Skip {p.name} now</SecondaryButton> : null}
         <SecondaryButton onPress={p.onHand}>Your hand · {p.handCount}</SecondaryButton>
       </BottomBar>
@@ -474,8 +475,47 @@ export function RevealView(p: {
 
 // ── 1c · Heroes dealt ───────────────────────────────────────────────────────────────────────────────────────────
 
+/** A hero as a full cover: the picture, the name and the ability. Frozen (Captain Cold) says so. */
+function HeroCover({ hero, heroName, ability, frozen, label = 'HERO · YOURS ALL GAME', className, style }: {
+  hero: HeroId; heroName: string; ability: string; frozen?: boolean; label?: string; className?: string; style?: React.CSSProperties
+}) {
+  return (
+    <div className={className} style={{ width: 280, maxHeight: '100%', display: 'flex', flexDirection: 'column', background: color.card, color: color.ink, border: '3px solid ' + color.ink,
+      borderRadius: radius.cover, boxShadow: shadow.coverOnDark, overflow: 'hidden', ...style }}>
+      <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 6, padding: '8px 10px', borderBottom: '3px solid ' + color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 13, letterSpacing: '.08em' }}>
+        <VpMark size={18} />{label}
+      </div>
+      <CardArt cardId={hero} type="hero" iconSize={160} dot={6} art={heroArt[hero]} hiRes style={{ flex: '0 1 274px', minHeight: 60, borderBottom: '3px solid ' + color.ink, opacity: frozen ? 0.45 : 1 }} />
+      <div style={{ flex: 'none', padding: '8px 11px 12px' }}>
+        <div style={{ fontFamily: font.display, fontSize: 40, lineHeight: 0.9, letterSpacing: '.03em' }}>{heroName.toUpperCase()}</div>
+        <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 16, lineHeight: 1.25 }}>{ability}</div>
+        {frozen ? <div style={{ marginTop: 6, background: color.ink, color: color.card, padding: '5px 8px', fontFamily: font.body, fontWeight: 700, fontSize: 13.5, lineHeight: 1.25 }}>
+          FROZEN: Captain Cold turned your hero face down. No ability until he’s defeated.</div> : null}
+      </div>
+    </div>
+  )
+}
+
+/** Your hero, read at any time (tap it in the strip, or in the bar while watching). */
+export function HeroView(p: { hero: HeroId; heroName: string; ability: string; frozen: boolean; onBack: () => void }) {
+  return (
+    <div role="dialog" aria-label={'Your hero, ' + p.heroName} style={{ position: 'fixed', inset: 0, zIndex: 44, overflow: 'hidden', background: color.ink }}>
+      <RaysLayer a={color.ink} b="#3a2d22" />
+      <DcFrame on="none" style={{ color: color.card }}>
+        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, height: 40 }}>
+          <Pill dark onPress={p.onBack}>← Back</Pill>
+          <div style={{ flex: 1, fontFamily: font.body, fontWeight: 700, fontSize: 12.5, letterSpacing: '.08em', color: color.mutedOnInk }}>YOUR HERO</div>
+        </div>
+        <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+          <HeroCover hero={p.hero} heroName={p.heroName} ability={p.ability} frozen={p.frozen} className="dc-anim dc-fly dc-ease-out" style={mo({ '--d': '280ms', '--k0': 0.5, '--o0': 0 })} />
+        </div>
+        <BottomBar><PrimaryButton onPress={p.onBack}>BACK</PrimaryButton></BottomBar>
+      </DcFrame>
+    </div>
+  )
+}
+
 export function HeroesDealtView(p: { hero: HeroId; heroName: string; ability: string; others: string[]; onGo: () => void }) {
-  const art = heroArt[p.hero]
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 49, overflow: 'hidden', background: color.ink }}>
       <RaysLayer a={color.ink} b="#3a2d22" />
@@ -483,17 +523,7 @@ export function HeroesDealtView(p: { hero: HeroId; heroName: string; ability: st
         <Shout size={46} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--t': '420ms' })}>HEROES DEALT!</Shout>
         <div style={{ flex: 'none', fontFamily: font.display, fontSize: 20, letterSpacing: '.06em' }}>YOU ARE</div>
         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center', perspective: 800 }}>
-          <div className="dc-anim dc-flip-b dc-ease-out" style={{ width: 280, maxHeight: '100%', display: 'flex', flexDirection: 'column', background: color.card, color: color.ink, border: '3px solid ' + color.ink,
-            borderRadius: radius.cover, boxShadow: shadow.coverOnDark, overflow: 'hidden', ...mo({ '--d': '240ms', '--t': '240ms' }) }}>
-            <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 6, padding: '8px 10px', borderBottom: '3px solid ' + color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 13, letterSpacing: '.08em' }}>
-              <VpMark size={18} />HERO · YOURS ALL GAME
-            </div>
-            <CardArt cardId={p.hero} type="hero" iconSize={160} dot={6} art={art} hiRes style={{ flex: '0 1 274px', minHeight: 60, borderBottom: '3px solid ' + color.ink }} />
-            <div style={{ flex: 'none', padding: '8px 11px 12px' }}>
-              <div style={{ fontFamily: font.display, fontSize: 40, lineHeight: 0.9, letterSpacing: '.03em' }}>{p.heroName.toUpperCase()}</div>
-              <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 16, lineHeight: 1.25 }}>{p.ability}</div>
-            </div>
-          </div>
+          <HeroCover hero={p.hero} heroName={p.heroName} ability={p.ability} className="dc-anim dc-flip-b dc-ease-out" style={mo({ '--d': '240ms', '--t': '240ms' })} />
         </div>
         {p.others.length ? (
           <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 5 }}>
