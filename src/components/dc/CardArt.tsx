@@ -1,6 +1,6 @@
 import React from 'react';
 import type { CardArtData, CardType } from './types';
-import { cardArt } from './art';
+import { cardArt, typeMarkPath } from './art';
 import { color, font, typeColor, rays, halftone } from './tokens';
 import { ArtShapes, TypeMark } from './marks';
 
@@ -17,11 +17,13 @@ export interface CardArtProps {
   art?: CardArtData;
   /** Keep the ray layer turning while the card is shown in full (dc-spin-loop). */
   spinRays?: boolean;
+  /** Fill the panel: the drawing (or the type mark) scales with the panel instead of iconSize. */
+  fit?: boolean;
   style?: React.CSSProperties;
 }
 
 /** Art panel. Never put text over it except the sound effect. Falls back to type rays + type mark when no art exists. */
-export function CardArt({ cardId, type, iconSize, dot = 4, showSfx = false, art, spinRays = false, style }: CardArtProps) {
+export function CardArt({ cardId, type, iconSize, dot = 4, showSfx = false, art, spinRays = false, fit = false, style }: CardArtProps) {
   const a = art ?? cardArt[cardId];
   const base = typeColor[type];
   const bg = a ? rays(a.rays[0], a.rays[1]) : rays(base, base);
@@ -30,7 +32,12 @@ export function CardArt({ cardId, type, iconSize, dot = 4, showSfx = false, art,
       <div className={spinRays ? 'dc-spin-loop' : undefined}
         style={{ position: 'absolute', inset: spinRays ? '-60%' : 0, background: bg }} />
       <div style={{ position: 'absolute', inset: 0, ...halftone(dot) }} />
-      {a ? <ArtShapes art={a} size={iconSize} /> : <div style={{ position: 'relative', opacity: 0.9 }}><TypeMark type={type} size={iconSize * 0.7} outline={1.4} /></div>}
+      {a ? <ArtShapes art={a} size={fit ? '100%' : iconSize} />
+        : fit ? (
+          <svg viewBox="0 0 24 24" aria-hidden style={{ position: 'relative', width: '55%', height: '55%', opacity: 0.9 }}>
+            <path d={typeMarkPath[type]} fill={typeColor[type]} stroke={color.ink} strokeWidth={1.4} strokeLinejoin="round" />
+          </svg>
+        ) : <div style={{ position: 'relative', opacity: 0.9 }}><TypeMark type={type} size={iconSize * 0.7} outline={1.4} /></div>}
       {showSfx && a?.sfx ? (
         <div className="dc-anim dc-slam dc-ease-snap"
           style={{ position: 'absolute', right: 8, top: 8, transform: 'rotate(-8deg)', fontFamily: font.display, fontSize: 30, lineHeight: 1, letterSpacing: '.04em',

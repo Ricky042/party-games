@@ -116,7 +116,7 @@ export function HandView(p: {
       <TableBand cards={p.played} power={p.power} compact={p.compact} note={p.note} />
       {/* TODO(DC Q13): 5c reads "YOUR HAND · 7 CARDS", the spec "YOUR HAND · 7". Using the spec. */}
       <Label note={`Deck ${p.deck} · Discard ${p.discard}`}>YOUR HAND · {p.hand.length}</Label>
-      {p.hand.length ? <Hand cards={p.hand} onCardPress={p.onCard} /> : (
+      {p.hand.length ? <Hand fill cards={p.hand} onCardPress={p.onCard} /> : (
         <div style={{ flex: '1 1 0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 15, color: color.muted }}>Your hand is empty. Off to the rack.</div>
       )}
       <BottomBar>

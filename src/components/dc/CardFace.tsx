@@ -29,7 +29,7 @@ export interface CardFaceProps {
   style?: React.CSSProperties;
 }
 
-const costBox = (w: number, h: number | string, fs: number, bw: number): React.CSSProperties => ({
+const costBox = (w: number | string, h: number | string, fs: number | string, bw: number): React.CSSProperties => ({
   width: w, height: h, flex: 'none', background: color.white, borderRight: bw + 'px solid ' + color.ink,
   display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: fs, color: color.ink,
 });
@@ -61,17 +61,19 @@ export function CardFace(p: CardFaceProps) {
 
   if (variant === 'tile') {
     return (
-      <div {...common} style={{ position: 'relative', minWidth: 0, minHeight: 0, background: color.card, border: (p.highlight ? 2.5 : border.tile) + 'px solid ' + (p.highlight ? color.gold : color.ink),
+      // Grows with its grid cell (the hand fills the screen): type and art scale with the tile's height (cqh), never
+      // below the sizes drawn for a 118 tile.
+      <div {...common} style={{ position: 'relative', minWidth: 0, minHeight: 0, containerType: 'size', background: color.card, border: (p.highlight ? 2.5 : border.tile) + 'px solid ' + (p.highlight ? color.gold : color.ink),
         borderRadius: radius.tile, boxShadow: shadow.tile, display: 'flex', flexDirection: 'column', overflow: 'hidden', cursor: p.onPress ? 'pointer' : undefined, ...p.style }}>
         <div style={{ flex: 'none', display: 'flex', alignItems: 'stretch', borderBottom: '2px solid ' + color.ink, minHeight: 30 }}>
-          <div style={costBox(30, 'auto', size.costTile, 2)}>{card.cost}</div>
-          <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', padding: '3px 6px 2px', fontFamily: font.display, fontSize: size.tileName, lineHeight: 1, letterSpacing: '.02em', color: color.ink, ...clamp(2) }}>{card.name}</div>
+          <div style={costBox('clamp(30px, 17cqh, 42px)', 'auto', 'clamp(' + size.costTile + 'px, 14cqh, 30px)', 2)}>{card.cost}</div>
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', padding: '3px 6px 2px', fontFamily: font.display, fontSize: 'clamp(' + size.tileName + 'px, 13cqh, 27px)', lineHeight: 1, letterSpacing: '.02em', color: color.ink, ...clamp(2) }}>{card.name}</div>
         </div>
         <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
-          <CardArt cardId={card.id} type={card.type} iconSize={48} style={{ width: 54, flex: 'none', borderRight: '2px solid ' + color.ink }} />
+          <CardArt cardId={card.id} type={card.type} iconSize={48} fit style={{ height: '100%', aspectRatio: '1 / 1', minWidth: 54, maxWidth: '45%', flex: 'none', borderRight: '2px solid ' + color.ink }} />
           <div style={{ flex: 1, minWidth: 0, padding: '5px 7px', display: 'flex', flexDirection: 'column', gap: 3, overflow: 'hidden' }}>
-            <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: size.rulesTile, lineHeight: 1.15, color: color.ink, minHeight: 0, overflow: 'hidden' }}>{card.text}</div>
-            <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.body, fontWeight: 600, fontSize: size.meta, lineHeight: 1, color: color.muted }}>
+            <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 'clamp(' + size.rulesTile + 'px, 9cqh, 19px)', lineHeight: 1.15, color: color.ink, minHeight: 0, overflow: 'hidden' }}>{card.text}</div>
+            <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.body, fontWeight: 600, fontSize: 'clamp(' + size.meta + 'px, 7cqh, 14px)', lineHeight: 1, color: color.muted }}>
               <TypeMark type={card.type} />{typeLabel[card.type]}
             </div>
           </div>
@@ -85,13 +87,15 @@ export function CardFace(p: CardFaceProps) {
   if (variant === 'row') {
     const readOnly = p.buy === undefined && p.need === undefined;
     return (
-      <div {...common} style={{ flex: '1 1 0', minHeight: readOnly ? 42 : 44, maxHeight: readOnly ? 60 : 80, display: 'flex', alignItems: 'stretch', background: color.card,
+      // On the rack a row takes its share of the screen (no cap); read-only rows keep the drawn 42-60. Type and art scale
+      // with the row's height (cqh), never below the drawn sizes.
+      <div {...common} style={{ flex: '1 1 0', minHeight: readOnly ? 42 : 44, ...(readOnly ? { maxHeight: 60 } : {}), containerType: 'size', display: 'flex', alignItems: 'stretch', background: color.card,
         border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.tile, overflow: 'hidden', opacity: p.need && p.need > 0 ? 0.6 : 1, ...p.style }}>
-        <div style={costBox(38, 'auto', size.costRow, 2)}>{card.cost}</div>
-        <CardArt cardId={card.id} type={card.type} iconSize={52} style={{ width: 66, flex: 'none', borderRight: '2px solid ' + color.ink }} />
+        <div style={costBox('clamp(38px, 42cqh, 50px)', 'auto', 'clamp(' + size.costRow + 'px, 30cqh, 34px)', 2)}>{card.cost}</div>
+        <CardArt cardId={card.id} type={card.type} iconSize={52} fit style={{ height: '100%', aspectRatio: '1 / 1', minWidth: 66, maxWidth: '30%', flex: 'none', borderRight: '2px solid ' + color.ink }} />
         <div style={{ flex: 1, minWidth: 0, padding: '4px 8px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 3, overflow: 'hidden', color: color.ink }}>
-          <div style={{ fontFamily: font.display, fontSize: size.rowName, lineHeight: 1, letterSpacing: '.02em' }}>{card.name}</div>
-          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12.5, lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.text}</div>
+          <div style={{ fontFamily: font.display, fontSize: 'clamp(' + size.rowName + 'px, 24cqh, 27px)', lineHeight: 1, letterSpacing: '.02em' }}>{card.name}</div>
+          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 'clamp(12.5px, 14cqh, 16px)', lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.text}</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.body, fontWeight: 600, fontSize: size.meta, lineHeight: 1, color: color.muted }}>
             <TypeMark type={card.type} />{typeLabel[card.type]} · {card.vp} VP
           </div>

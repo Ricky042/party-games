@@ -31,7 +31,7 @@ export function LineUp(p: LineUpProps) {
   return (
     <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: space.row }}>
       {p.slots.map((s, i) => s.kind === 'gap' ? (
-        <div key={'g' + i} style={{ ...dashed, flex: '1 1 0', minHeight: 44, maxHeight: 80 }}>{s.note ?? 'Refills at end of turn'}</div>
+        <div key={'g' + i} style={{ ...dashed, flex: '1 1 0', minHeight: 44, ...(p.readOnly ? { maxHeight: 60 } : {}) }}>{s.note ?? 'Refills at end of turn'}</div>
       ) : (
         <CardFace key={s.card.id + i} card={s.card} variant="row"
           buy={p.readOnly ? undefined : !!s.affordable} need={p.readOnly || s.affordable ? undefined : s.need}
