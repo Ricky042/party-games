@@ -1,0 +1,43 @@
+# Turns the picked ComfyUI images into the app's card art: public/dc-art/<id>.webp, 512 x 512.
+# Run with ComfyUI's own Python (it has Pillow):
+#   A:\ComfyUI\python_embeded\python.exe tools\dc-art\make-webp.py              variant 1 of every card
+#   A:\ComfyUI\python_embeded\python.exe tools\dc-art\make-webp.py riddler=2     riddler_00002_.png for the Riddler
+import glob, json, os, re, sys
+from PIL import Image
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+OUT_DIR = os.environ.get('COMFY_OUT', r'A:\ComfyUI\ComfyUI\output\dc')
+DEST = os.path.join(ROOT, 'public', 'dc-art')
+SIZE = 512
+
+with open(os.path.join(ROOT, 'tools', 'dc-art', 'prompts.json'), encoding='utf-8') as f:
+    ids = [k.replace('hero:', '') for k in json.load(f)['cards']]
+picks = dict(a.split('=') for a in sys.argv[1:] if '=' in a)
+os.makedirs(DEST, exist_ok=True)
+
+made = 0
+for card in ids:
+    files = sorted(glob.glob(os.path.join(OUT_DIR, f'{card}_*.png')))
+    files = [f for f in files if re.fullmatch(rf'{re.escape(card)}_\d+_\.png', os.path.basename(f))]
+    if not files:
+        continue
+    # A pick is the number in the file's name (riddler=3 is riddler_00003_.png); otherwise the first.
+    want = os.path.join(OUT_DIR, f'{card}_{int(picks[card]):05d}_.png') if card in picks else files[0]
+    if not os.path.exists(want):
+        print(f'{card}: no {os.path.basename(want)}, skipped')
+        continue
+    src = want
+    img = Image.open(src).convert('RGB').resize((SIZE, SIZE), Image.LANCZOS)
+    img.save(os.path.join(DEST, f'{card}.webp'), 'WEBP', quality=80, method=6)
+    made += 1
+print(f'{made} images written to {DEST}')
+
+# The list the app reads, so it only asks for images that exist (components/dc/artImages.ts).
+have = sorted(os.path.splitext(f)[0] for f in os.listdir(DEST) if f.endswith('.webp'))
+with open(os.path.join(ROOT, 'src', 'components', 'dc', 'artImages.ts'), 'w', encoding='utf-8', newline='\n') as f:
+    f.write('// Written by tools/dc-art/make-webp.py: the cards with a picture in public/dc-art/ (the rest keep their drawing).\n')
+    f.write('export const ART_IMAGES: ReadonlySet<string> = new Set([\n')
+    for i in range(0, len(have), 6):
+        f.write('  ' + ', '.join(f"'{h}'" for h in have[i:i + 6]) + ',\n')
+    f.write('])\n')
+print(f'{len(have)} cards listed in artImages.ts')

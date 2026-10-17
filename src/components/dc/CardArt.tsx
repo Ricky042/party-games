@@ -1,6 +1,10 @@
 import React from 'react';
 import type { CardArtData, CardType } from './types';
 import { cardArt, typeMarkPath } from './art';
+import { ART_IMAGES } from './artImages';
+
+/** A card's or hero's generated picture (tools/dc-art), or undefined while it has only its drawing. */
+export const artImageUrl = (id: string): string | undefined => (ART_IMAGES.has(id) ? import.meta.env.BASE_URL + 'dc-art/' + id + '.webp' : undefined);
 import { color, font, typeColor, rays, halftone } from './tokens';
 import { ArtShapes, TypeMark } from './marks';
 
@@ -24,6 +28,25 @@ export interface CardArtProps {
 
 /** Art panel. Never put text over it except the sound effect. Falls back to type rays + type mark when no art exists. */
 export function CardArt({ cardId, type, iconSize, dot = 4, showSfx = false, art, spinRays = false, fit = false, style }: CardArtProps) {
+  const img = artImageUrl(cardId);
+  if (img) {
+    // A picture fills the panel (cropped to it); the sound effect still slams over the full cover.
+    return (
+      <div style={{ position: 'relative', overflow: 'hidden', background: typeColor[type], ...style }}>
+        <img src={img} alt="" loading="lazy" decoding="async" draggable={false}
+          className={spinRays ? 'dc-anim dc-fade-in' : undefined}
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', ['--d' as string]: '200ms' }} />
+        {showSfx && cardArt[cardId]?.sfx ? (
+          <div className="dc-anim dc-slam dc-ease-snap"
+            style={{ position: 'absolute', right: 8, top: 8, transform: 'rotate(-8deg)', fontFamily: font.display, fontSize: 30, lineHeight: 1, letterSpacing: '.04em',
+              color: cardArt[cardId]!.sfxColor ?? color.gold, WebkitTextStroke: '1.5px ' + color.ink, textShadow: '3px 3px 0 ' + color.ink,
+              ['--d' as string]: '200ms', ['--t' as string]: '220ms', ['--k' as string]: 1.8, ['--ra' as string]: '-20deg', ['--rb' as string]: '-8deg' }}>
+            {cardArt[cardId]!.sfx}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
   const a = art ?? cardArt[cardId];
   const base = typeColor[type];
   const bg = a ? rays(a.rays[0], a.rays[1]) : rays(base, base);

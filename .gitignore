@@ -49,3 +49,6 @@ design-system/dist/
 .design-sync/.cache/
 .design-sync/learnings/
 .design-sync/node_modules
+
+# DC art: the comparison sheet from tools/dc-art/contact-sheet.py
+tools/dc-art/sheet.jpg

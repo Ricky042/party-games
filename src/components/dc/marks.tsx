@@ -1,5 +1,6 @@
 import type { CardArtData, CardType, HeroId } from './types';
 import { typeMarkPath, burstPath, heroArt } from './art';
+import { ART_IMAGES } from './artImages';
 import { color, font, typeColor } from './tokens';
 
 export function TypeMark({ type, size = 12, outline = 2.4 }: { type: CardType; size?: number; outline?: number }) {
@@ -41,6 +42,14 @@ export function ArtShapes({ art, size }: { art: CardArtData; size: number | stri
 /** A hero as a disc: rays + emblem-free motif. faceDown shows the card back (Captain Cold, proposed). */
 export function HeroDisc({ hero, size = 34, faceDown = false, away = false }: { hero?: HeroId; size?: number; faceDown?: boolean; away?: boolean }) {
   const art = hero ? heroArt[hero] : undefined;
+  const img = hero && !faceDown && ART_IMAGES.has(hero) ? import.meta.env.BASE_URL + 'dc-art/' + hero + '.webp' : undefined;
+  if (img) {
+    return (
+      <div style={{ width: size, height: size, flex: 'none', borderRadius: '50%', border: '2px ' + (away ? 'dashed' : 'solid') + ' ' + color.ink, overflow: 'hidden', boxSizing: 'border-box', background: color.ink }}>
+        <img src={img} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+      </div>
+    );
+  }
   const bg = faceDown || !art ? color.ink : 'repeating-conic-gradient(from -4deg at 50% 50%, ' + art.rays[0] + ' 0deg 8deg, ' + art.rays[1] + ' 8deg 16deg)';
   return (
     <div style={{ width: size, height: size, flex: 'none', borderRadius: '50%', border: '2px ' + (away ? 'dashed' : 'solid') + ' ' + color.ink, background: bg, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', boxSizing: 'border-box' }}>

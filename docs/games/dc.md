@@ -32,6 +32,23 @@ appear as text only; no characters, logos or published art.
   choice, S6 card / piles / player, S7 Super-Villain revealed), `DcEndScreen` (S8).
 - **Solo test mode:** 2–5 seats.
 
+## Card art
+
+Each card and hero can have a picture, `public/dc-art/<id>.webp` (512 × 512, about 40 KB), listed in
+`components/dc/artImages.ts`; `CardArt` and `HeroDisc` show it, cropped to the panel, and fall back to the design's
+drawing (`art.ts`) for a card without one. The pictures are generated locally and free: ComfyUI (Windows portable, in
+`A:ComfyUI`) with the SDXL base model, on the RTX 3080.
+
+- `tools/dc-art/prompts.json`: one scene per card plus a shared style line (1960s four-colour comic, halftone, no text
+  or logos). Scenes are original and never name DC characters; the model still knows some costumes (a "caped
+  vigilante" came out as Batman), so those prompts say what to leave out.
+- `node tools/dc-art/generate.mjs [ids] [--variants n]` with ComfyUI running
+  (`A:ComfyUIun_nvidia_gpu.bat`): about 35 s a card for two versions.
+- `python_embededpython.exe toolsdc-artcontact-sheet.py [ids]`: `sheet.jpg` to compare versions (not committed).
+- `python_embededpython.exe toolsdc-artmake-webp.py [id=n ...]`: writes the webps (version n of a card, else the
+  first) and rewrites `artImages.ts`. The versions in use are in `tools/dc-art/picks.txt` (pass its contents to rebuild).
+- The PNGs stay in ComfyUI's output folder (not committed); a redone card adds versions 3, 4, …
+
 ## Rules as built
 
 - **Setup:** heroes dealt at random; 7 Punches and 3 Vulnerabilities each, five drawn; Ra's al Ghul face up on top
