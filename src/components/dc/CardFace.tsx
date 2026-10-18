@@ -139,9 +139,9 @@ export function CardFace(p: CardFaceProps) {
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', padding: '0 10px', fontFamily: font.body, fontWeight: 700, fontSize: 13, letterSpacing: '.08em', textTransform: 'uppercase', color: color.ink }}>{p.headLabel ?? (card.superVillain ? 'Super-Villain · ' + card.vp + ' VP' : typeLabel[card.type])}</div>
         <div style={{ display: 'flex', alignItems: 'center', paddingRight: 9 }}><TypeMark type={card.type} size={26} outline={1.8} /></div>
       </div>
-      {/* At most square (the card's width less its borders), so a square picture is never cropped at the sides; it
-          gives up height first when the screen is short. */}
-      <CardArt cardId={card.id} type={card.type} iconSize={170} dot={6} showSfx spinRays hiRes style={{ flex: '0 1 294px', minHeight: 60, borderBottom: '3px solid ' + color.ink }} />
+      {/* Square at the card's width (pass a wider style.width on a bigger phone), so a square picture is never cropped
+          at the sides; it gives up height first when the screen is short. */}
+      <CardArt cardId={card.id} type={card.type} iconSize={170} dot={6} showSfx spinRays hiRes style={{ flex: '0 1 auto', aspectRatio: '1 / 1', minHeight: 60, borderBottom: '3px solid ' + color.ink }} />
       <div style={{ flex: 'none', padding: '8px 11px 10px', display: 'flex', flexDirection: 'column', gap: 5, color: color.ink }}>
         <div style={{ fontFamily: font.display, fontSize: size.fullName, lineHeight: 0.9, letterSpacing: '.03em' }}>{card.name}</div>
         <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: fullTextSize(card.text), lineHeight: 1.2 }}>{card.text}</div>

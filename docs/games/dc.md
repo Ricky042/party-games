@@ -90,6 +90,9 @@ drawing (`art.ts`) for a card without one. The pictures are generated locally an
 - **Art** exists for 17 cards and 4 heroes; the rest fall back to rays in the type colour with the type mark (§11 Q19).
 - **Changed from the handoff at the user's request:** rays (attack, reveal, heroes dealt, a card read in full, the winner) turn for as long as the screen is up (`dc-spin-loop`, one turn per 40 s; the handoff turned them once); played cards lie at angles on the table (`TOSS_ANGLE`, `TOSS_Y` in `Views.tsx`); the Power burst holds only the number, with its label on an ink tag across the lower points; no "Say it out loud" line in the lobby; the hand (at least three rows) and the rack's rows fill the screen instead of stopping at 118 and 80 px, their type and art growing with the card (container query units, never below the drawn sizes).
 - **Reading before buying (the user's request):** tapping a card on the rack (a row, the Kick, the Super-Villain) opens it in full with BUY FOR N (DEFEAT FOR N); only the gold BUY strip buys in one tap. The design bought on any tap of an affordable row.
+- **Full covers grow with the phone:** a card read in full, a reveal and your hero are `coverWidth()` wide (300 to
+  460 px, from the screen's width and height), the art a square at that width.
+- **Motion round 2** with Claude Design: `docs/briefs/dc-motion.md` (what changed since the handoff, and the ask).
 - **Your hero, read at any time (the user's request):** tap your hero's name and disc in the strip on your turn, or
   "YOU · [hero]" in the bar while watching, for `HeroView` (the hero cover from Heroes dealt, saying FROZEN under
   Captain Cold).

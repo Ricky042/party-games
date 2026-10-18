@@ -18,6 +18,16 @@ import { HeroDisc, PowerBurst, TypeMark, VpMark } from './marks'
 import { heroArt } from './art'
 import { color, font, radius, shadow, typeLabel } from './tokens'
 import { Caption, DcFrame, Label, Pill, RaysLayer, Shout, mo } from './Frame'
+import { viewH, viewW } from '../../design/simulate'
+
+/**
+ * How wide a full cover can be on this phone: as wide as the screen allows (12 px sides), and narrow enough that its
+ * square picture, its header and its words (`words` px) fit in what the rest of the screen leaves (`reserved` px).
+ * Never under 300, the drawn size (on a short phone the picture gives up height instead), never over 460.
+ */
+export function coverWidth(reserved: number, words = 170): number {
+  return Math.round(Math.max(300, Math.min(460, viewW() - 30, viewH() - reserved - 46 - words)))
+}
 
 // ── Shared pieces ───────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -342,7 +352,7 @@ export function CardView(p: {
         </div>
         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
           <div className="dc-anim dc-fly dc-ease-out" style={{ display: 'flex', ...mo({ '--d': '280ms', '--k0': 0.5, '--o0': 0 }) }}>
-            <CardFace card={p.card} variant="full" footer={p.footer} style={{ boxShadow: shadow.coverOnDark, maxHeight: '100%' }} />
+            <CardFace card={p.card} variant="full" footer={p.footer} style={{ width: coverWidth(214), boxShadow: shadow.coverOnDark, maxHeight: '100%' }} />
           </div>
         </div>
         <BottomBar>
@@ -449,7 +459,7 @@ export function RevealView(p: {
         </div>
         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center', perspective: 800 }}>
           <div className="dc-anim dc-flip-b dc-ease-out" style={{ display: 'flex', maxHeight: '100%', ...mo({ '--d': '200ms', '--t': '520ms' }) }}>
-            <CardFace card={p.card} variant="full" style={{ boxShadow: shadow.coverOnDark, maxHeight: '100%' }}
+            <CardFace card={p.card} variant="full" style={{ width: coverWidth(320, 260), boxShadow: shadow.coverOnDark, maxHeight: '100%' }}
               footer={p.firstAppearance ? (
                 <div className="dc-anim dc-unroll dc-ease-out" style={{ margin: '2px -11px', background: color.alarm, color: color.white, padding: '7px 11px', transformOrigin: 'top', ...mo({ '--d': '260ms', '--t': '940ms' }) }}>
                   <div style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.06em' }}>FIRST APPEARANCE · ATTACK</div>
@@ -476,16 +486,16 @@ export function RevealView(p: {
 // ── 1c · Heroes dealt ───────────────────────────────────────────────────────────────────────────────────────────
 
 /** A hero as a full cover: the picture, the name and the ability. Frozen (Captain Cold) says so. */
-function HeroCover({ hero, heroName, ability, frozen, label = 'HERO · YOURS ALL GAME', className, style }: {
-  hero: HeroId; heroName: string; ability: string; frozen?: boolean; label?: string; className?: string; style?: React.CSSProperties
+function HeroCover({ hero, heroName, ability, frozen, label = 'HERO · YOURS ALL GAME', width = 280, className, style }: {
+  hero: HeroId; heroName: string; ability: string; frozen?: boolean; label?: string; width?: number; className?: string; style?: React.CSSProperties
 }) {
   return (
-    <div className={className} style={{ width: 280, maxHeight: '100%', display: 'flex', flexDirection: 'column', background: color.card, color: color.ink, border: '3px solid ' + color.ink,
+    <div className={className} style={{ width, maxHeight: '100%', display: 'flex', flexDirection: 'column', background: color.card, color: color.ink, border: '3px solid ' + color.ink,
       borderRadius: radius.cover, boxShadow: shadow.coverOnDark, overflow: 'hidden', ...style }}>
       <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 6, padding: '8px 10px', borderBottom: '3px solid ' + color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 13, letterSpacing: '.08em' }}>
         <VpMark size={18} />{label}
       </div>
-      <CardArt cardId={hero} type="hero" iconSize={160} dot={6} art={heroArt[hero]} hiRes style={{ flex: '0 1 274px', minHeight: 60, borderBottom: '3px solid ' + color.ink, opacity: frozen ? 0.45 : 1 }} />
+      <CardArt cardId={hero} type="hero" iconSize={160} dot={6} art={heroArt[hero]} hiRes style={{ flex: '0 1 auto', aspectRatio: '1 / 1', minHeight: 60, borderBottom: '3px solid ' + color.ink, opacity: frozen ? 0.45 : 1 }} />
       <div style={{ flex: 'none', padding: '8px 11px 12px' }}>
         <div style={{ fontFamily: font.display, fontSize: 40, lineHeight: 0.9, letterSpacing: '.03em' }}>{heroName.toUpperCase()}</div>
         <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 16, lineHeight: 1.25 }}>{ability}</div>
@@ -507,7 +517,7 @@ export function HeroView(p: { hero: HeroId; heroName: string; ability: string; f
           <div style={{ flex: 1, fontFamily: font.body, fontWeight: 700, fontSize: 12.5, letterSpacing: '.08em', color: color.mutedOnInk }}>YOUR HERO</div>
         </div>
         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-          <HeroCover hero={p.hero} heroName={p.heroName} ability={p.ability} frozen={p.frozen} className="dc-anim dc-fly dc-ease-out" style={mo({ '--d': '280ms', '--k0': 0.5, '--o0': 0 })} />
+          <HeroCover hero={p.hero} heroName={p.heroName} ability={p.ability} frozen={p.frozen} width={coverWidth(214, 150)} className="dc-anim dc-fly dc-ease-out" style={mo({ '--d': '280ms', '--k0': 0.5, '--o0': 0 })} />
         </div>
         <BottomBar><PrimaryButton onPress={p.onBack}>BACK</PrimaryButton></BottomBar>
       </DcFrame>
@@ -523,7 +533,7 @@ export function HeroesDealtView(p: { hero: HeroId; heroName: string; ability: st
         <Shout size={46} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--t': '420ms' })}>HEROES DEALT!</Shout>
         <div style={{ flex: 'none', fontFamily: font.display, fontSize: 20, letterSpacing: '.06em' }}>YOU ARE</div>
         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center', perspective: 800 }}>
-          <HeroCover hero={p.hero} heroName={p.heroName} ability={p.ability} className="dc-anim dc-flip-b dc-ease-out" style={mo({ '--d': '240ms', '--t': '240ms' })} />
+          <HeroCover hero={p.hero} heroName={p.heroName} ability={p.ability} width={coverWidth(330, 130)} className="dc-anim dc-flip-b dc-ease-out" style={mo({ '--d': '240ms', '--t': '240ms' })} />
         </div>
         {p.others.length ? (
           <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 5 }}>
