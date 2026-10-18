@@ -92,6 +92,12 @@ between places, stamps and sound words, rolling numbers, the deal, the sweep, th
 `PACE` 1.25 (`timing.ts`); `prefers-reduced-motion` fades instead. The attack takeover stays drawn for its exit
 (BLOCKED / taken) with `useExit`.
 
+**Measured on every render of the screen.** `motion.sync()` runs in `DcGameBody`'s own layout effect, not the
+wrapper's: opening a card, hand ↔ rack and sheets are the screen's own state, so a snapshot taken only when the room
+changed was of a screen no longer showing (the buy beat couldn't find its row, an opened card only did its plain
+zoom). Unshown log entries are read fresh each time. Playing from an opened card keeps the cover's box
+(`motion.keepFrom`), so the card flies from the cover. The rolling number's clip box is padded so Bangers isn't cut.
+
 The engine writes what the beats read: `play` (with the `power` it made, filled in once it resolves), `buy` and `gain`
 (with `from` and the Line-Up `slot`), `defeat` (never a `buy` as well), `destroy` (`from`), `discard`, `topdeck`,
 `draw` (`count`; not the deal at setup or the end of a turn), `shuffle`, `attack` (`to` with one victim), `defend`,

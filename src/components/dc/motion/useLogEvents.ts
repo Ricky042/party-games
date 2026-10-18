@@ -9,5 +9,7 @@ export function useLogEvents(log: DcLogEntry[] | undefined) {
   const seen = shown.current ?? 0
   const events = log ? log.filter(e => e.n > seen).sort((a, b) => a.n - b.n) : []
   const markShown = useCallback((n: number) => { shown.current = Math.max(shown.current ?? 0, n) }, [])
-  return { events, markShown }
+  /** the last n shown, read now (not as of the last render) */
+  const shownUpTo = useCallback(() => shown.current ?? 0, [])
+  return { events, markShown, shownUpTo }
 }

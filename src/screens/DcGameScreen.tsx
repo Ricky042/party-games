@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import type { DcPrompt, DcState } from '../types/dc'
 import type { HeroId } from '../components/dc/types'
@@ -65,6 +65,8 @@ function DcGameBody({ game, motion }: { game: GameHook; motion: DcMotion }) {
   const [choiceTab, setChoiceTab] = useState('')
   const [leaving, setLeaving] = useState(false)
   const [heroOpen, setHeroOpen] = useState(false)
+  // After every render of this screen (not only when the room changes): measure, compare, play the motion.
+  useLayoutEffect(() => { motion.sync() })
   type AttackProps = React.ComponentProps<typeof AttackView>
   const attackExit = useExit<AttackProps, 'blocked' | 'taken'>()
   const [busy, setBusy] = useState(false)
@@ -308,7 +310,7 @@ function DcGameBody({ game, motion }: { game: GameHook; motion: DcMotion }) {
     const price = isSv ? superVillainCost(gs) ?? cost : cost
     const buy = (b: Parameters<typeof buyCard>[2]) => ({ label: `${isSv ? 'DEFEAT' : 'BUY'} FOR ${price}`, onPress: () => { setZoom(null); void save(s => buyCard(s, me, b)) } })
     const affordable = can && price <= t.power
-    const action = inHand && can ? { label: `PLAY IT${printedPower(baseId(c)) ? ' · +' + printedPower(baseId(c)) : ''}`, onPress: () => { setZoom(null); void save(s => playCard(s, me, c)) } }
+    const action = inHand && can ? { label: `PLAY IT${printedPower(baseId(c)) ? ' · +' + printedPower(baseId(c)) : ''}`, onPress: () => { motion.keepFrom(A.cover, A.hand(c)); setZoom(null); void save(s => playCard(s, me, c)) } }
       : inLine && affordable ? buy({ from: 'lineUp', inst: c })
       : isKick && affordable && gs.kicks.length ? buy({ from: 'kick' })
       : isSv && affordable ? buy({ from: 'superVillain' })

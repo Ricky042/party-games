@@ -1,11 +1,11 @@
 // The motion layer's one hook. Call it in the game screen with plain data; render <MotionRoot {...motion.root}> around
 // the screen. After every commit it compares where things are drawn now with where they were, reads the log entries
 // this phone hasn't shown, and plays the beats. Everything is presentational: no rules, no writes.
-import { useLayoutEffect, useRef } from 'react'
+import { useRef } from 'react'
 import type { CardFaceData } from '../types'
 import type { DcMotionEntry } from './logKinds'
 import type { MotionRootHandle } from './MotionRoot'
-import type { Snapshot } from './anchors'
+import type { Box, Snapshot } from './anchors'
 import { A, kickEl, measure, snapshot, travelIn } from './anchors'
 import { planBatch } from './beats'
 import { useLogEvents } from './useLogEvents'
@@ -30,18 +30,27 @@ export function useDcMotion(input: DcMotionInput) {
   const prev = useRef<Snapshot | null>(null)
   const before = useRef({ lineUp: input.lineUp, hand: input.hand, turn: input.turn })
   const pendingZoom = useRef<string | null>(null)
+  /** boxes to use in place of the last snapshot's for the next beat (playing from an opened card: the cover's box,
+   *  kept under the hand tile's name), with when they were kept */
+  const kept = useRef<{ at: number; boxes: Map<string, Box> } | null>(null)
   const pendingPage = useRef<0 | 1 | -1>(0)
-  const { events, markShown } = useLogEvents(input.log as never)
+  const { markShown, shownUpTo } = useLogEvents(input.log as never)
   const seq = useSequencer(() => ref.current?.skip())
   const inRef = useRef(input)
   inRef.current = input
 
-  useLayoutEffect(() => {
+  // Measure, compare with the last render, play. Called from the screen's own layout effect (DcGameBody), so it runs
+  // after every render of what's on screen: opening a card, hand ↔ rack and sheets are the screen's own state, and a
+  // snapshot taken only when the room changed would be of a screen that's no longer there.
+  const sync = () => {
     const h = ref.current
     const root = h?.el ?? null
     if (!h || !root) return
     const now = snapshot(root)
     const inp = inRef.current
+    // the entries not shown yet, read now: sync can run several times between two renders of the wrapper
+    const seen = shownUpTo()
+    const events = (inp.log ?? []).filter(x => x.n > seen).sort((a, b) => a.n - b.n)
     if (prev.current) {
       // Hand ↔ rack: the new screen turns in like a page.
       if (pendingPage.current) {
@@ -56,8 +65,15 @@ export function useDcMotion(input: DcMotionInput) {
       const changed = events.length || before.current.hand.join() !== inp.hand.join() || before.current.lineUp.join() !== inp.lineUp.join()
       if (changed && !pendingPage.current) {
         if (events.length) markShown(events[events.length - 1].n)
+        // kept boxes (a few seconds old at most) stand in for the last snapshot's
+        let prevBoxes = prev.current
+        if (kept.current && Date.now() - kept.current.at < 4000 && events.length) {
+          prevBoxes = new Map(prev.current)
+          kept.current.boxes.forEach((b, n) => prevBoxes.set(n, b))
+          kept.current = null
+        }
         const plan = planBatch(events as DcMotionEntry[], {
-          root, prev: prev.current, now, me: inp.me, seats: inp.seats, face: inp.face, isWeakness: inp.isWeakness,
+          root, prev: prevBoxes, now, me: inp.me, seats: inp.seats, face: inp.face, isWeakness: inp.isWeakness,
           lineUpBefore: before.current.lineUp, lineUpNow: inp.lineUp, handBefore: before.current.hand, handNow: inp.hand,
           turnBefore: before.current.turn, ghosts: h.ghosts,
         })
@@ -68,9 +84,11 @@ export function useDcMotion(input: DcMotionInput) {
     pendingZoom.current = null
     prev.current = snapshot(root)
     before.current = { lineUp: inp.lineUp, hand: inp.hand, turn: inp.turn }
-  })
+  }
 
   return {
+    /** call in a no-deps useLayoutEffect of the component that draws the screen (DcGameBody) */
+    sync,
     /** spread onto <MotionRoot> */
     root: { ref, locked: seq.locked, onSkip: seq.finish },
     /** a beat is playing */
@@ -79,6 +97,12 @@ export function useDcMotion(input: DcMotionInput) {
     finish: seq.finish,
     /** call with the anchor you are opening a card from (A.hand(key), A.lineUp(i), A.kick, A.superVillain) */
     zoomFrom: (anchor: string) => { pendingZoom.current = anchor },
+    /** call just before closing a card opened to read and playing it: the card then flies from the cover, which is
+     *  gone by the time the play arrives (stored as `as`, the hand tile's anchor, which the play beat reads) */
+    keepFrom: (anchor: string, as: string) => {
+      const b = measure(ref.current?.el ?? null, anchor)
+      if (b) kept.current = { at: Date.now(), boxes: new Map([[as, b]]) }
+    },
     /** call when switching hand → rack (1) or rack → hand (-1) */
     page: (dir: 1 | -1) => { pendingPage.current = dir },
   }

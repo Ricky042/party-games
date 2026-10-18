@@ -46,7 +46,10 @@ export function RollingNumber({ value, step = 60, delay = 0, flash = false }: {
   const roll = { '--d': step * 1.6 + 'ms', ...(dir < 0 ? { scale: '1 -1' } : {}) } as React.CSSProperties
   const face = dir < 0 ? { scale: '1 -1', display: 'inline-block' } as React.CSSProperties : undefined
   return (
-    <span style={{ position: 'relative', display: 'inline-grid', verticalAlign: 'baseline', overflow: 'hidden', isolation: 'isolate' }}>
+    // The clip box is padded (and pulled back by the same margin, so layout doesn't move): Bangers' glyphs rise above and
+    // lean past a 1-line box, and a tight clip cut the tops and right edges off.
+    <span style={{ position: 'relative', display: 'inline-grid', verticalAlign: 'baseline', overflow: 'hidden', isolation: 'isolate',
+      padding: '0.18em 0.12em', margin: '-0.18em -0.12em' }}>
       {flash && flashN ? <span key={'f' + flashN} aria-hidden className="dc-anim dc-flash dc-ease-out dc-fwd"
         style={{ position: 'absolute', inset: '-2px -4px', background: '#f4cd4b', zIndex: -1, opacity: 0, ['--d' as string]: '400ms' }} /> : null}
       {prev !== null ? <span key={'o' + shown} aria-hidden className="dc-anim dc-roll-out dc-ease-out dc-fwd" style={{ gridArea: '1 / 1', ...roll }}><span style={face}>{prev}</span></span> : null}
