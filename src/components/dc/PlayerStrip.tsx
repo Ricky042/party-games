@@ -36,7 +36,7 @@ export function PlayerStrip({ seats, note, onSeatPress, onHeroPress }: PlayerStr
         const hit: React.CSSProperties = { minHeight: 44, display: 'flex', alignItems: 'center', margin: '-4px 0', cursor: press ? 'pointer' : undefined };
         if (s.isYou) {
           return (
-            <div key={s.id} style={hit} onClick={press} aria-label={'You' + (s.isTurn ? ', your turn' : '')}>
+            <div key={s.id} data-dc={'seat:' + s.id} style={hit} onClick={press} aria-label={'You' + (s.isTurn ? ', your turn' : '')}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, background: color.ink, color: color.card, borderRadius: 20, padding: '3px 12px 3px 3px' }}>
                 <div style={{ width: 30, height: 30, borderRadius: '50%', background: color.gold, color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 18 }}>{s.initial}</div>
                 <div style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.04em' }}>{s.isTurn ? '▶ YOU' : 'YOU'}</div>
@@ -46,7 +46,7 @@ export function PlayerStrip({ seats, note, onSeatPress, onHeroPress }: PlayerStr
         }
         if (s.isTurn) {
           return (
-            <div key={s.id} style={hit} onClick={press} aria-label={s.name + "'s turn"}>
+            <div key={s.id} data-dc={'seat:' + s.id} style={hit} onClick={press} aria-label={s.name + "'s turn"}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, background: color.gold, border: '2px solid ' + color.ink, borderRadius: 20, padding: '1px 10px 1px 1px' }}>
                 <HeroDisc hero={s.hero} size={30} faceDown={s.heroFaceDown} away={s.away} />
                 <div style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.04em' }}>▶ {s.name.toUpperCase()}</div>
@@ -55,7 +55,7 @@ export function PlayerStrip({ seats, note, onSeatPress, onHeroPress }: PlayerStr
           );
         }
         return (
-          <div key={s.id} style={{ ...hit, width: 44, justifyContent: 'center', margin: '-4px -5px' }} onClick={press} aria-label={s.name + (s.heroName ? ', ' + s.heroName : '') + (s.away ? ', away' : '')}>
+          <div key={s.id} data-dc={'seat:' + s.id} style={{ ...hit, width: 44, justifyContent: 'center', margin: '-4px -5px' }} onClick={press} aria-label={s.name + (s.heroName ? ', ' + s.heroName : '') + (s.away ? ', away' : '')}>
             <HeroDisc hero={s.hero} size={34} faceDown={s.heroFaceDown} away={s.away} />
           </div>
         );

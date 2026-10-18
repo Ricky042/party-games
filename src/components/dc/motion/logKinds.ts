@@ -1,0 +1,29 @@
+// The new log kinds and fields the motion reads. Merge into src/types/dc.ts. Every field is optional: when one is
+// missing the beat works it out from the change between two states, or plays a plainer version.
+import type { DcLogEntry } from '../../../types/dc'
+
+export type DcPile = 'hand' | 'deck' | 'discard' | 'played' | 'lineUp' | 'kick' | 'superVillain' | 'weakness' | 'mainDeck' | 'destroyed' | 'locations'
+
+export type DcMotionKind = DcLogEntry['kind']
+  | 'draw'     // by drew `count` cards (or: the new cards in their hand)
+  | 'discard'  // by discarded `card` (from hand unless `from`)
+  | 'shuffle'  // by's discard pile became their deck
+  | 'refill'   // the Line-Up slots in `slots` were refilled from the main deck (end of turn)
+  | 'cleanup'  // by's played cards and hand went to their discard pile (end of turn)
+  | 'topdeck'  // by put `card` on top of their deck (from `from`)
+  | 'freeze'   // every hero turned face down (Captain Cold's First Appearance)
+  | 'thaw'     // heroes face up again (Captain Cold defeated)
+
+export interface DcMotionEntry extends Omit<DcLogEntry, 'kind'> {
+  kind: DcMotionKind
+  /** where `card` came from: buy / gain / destroy / discard / topdeck */
+  from?: DcPile
+  /** the Line-Up slot, when from is 'lineUp' */
+  slot?: number
+  /** draw: how many */
+  count?: number
+  /** refill: the slots refilled, left to right */
+  slots?: number[]
+  /** play: the Power the card made (shown as a +N tag flying to the burst) */
+  power?: number
+}

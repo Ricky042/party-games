@@ -19,6 +19,8 @@ import { heroArt } from './art'
 import { color, font, radius, shadow, typeLabel } from './tokens'
 import { Caption, DcFrame, Label, Pill, RaysLayer, Shout, mo } from './Frame'
 import { viewH, viewW } from '../../design/simulate'
+import { RollingNumber } from './motion/RollingNumber'
+import { Ring, Sfx, Stamp } from './motion/pieces'
 
 /**
  * How wide a full cover can be on this phone: as wide as the screen allows (12 px sides), and narrow enough that its
@@ -55,12 +57,12 @@ function TableBand({ cards, power, compact, watching, note, bought }: {
           {watching ? 'NOTHING PLAYED YET' : 'TAP A CARD TO PLAY IT'}
         </div>
       ) : cards.map((c, i) => (
-        // Tossed onto the table: each card at its own angle and height (by its place, so it never changes).
-        <div key={c.key} className={c.fresh ? 'dc-anim dc-fly dc-ease-out' : undefined}
+        // Tossed onto the table: each card at its own angle and height (by its place, so it never changes). The motion
+        // layer flies it in (data-dc table:<key>) and squashes the inner div when it lands.
+        <div key={c.key} data-dc={'table:' + c.key}
           style={{ position: 'absolute', left: 12 + i * step, top: (h - ch) / 2 - (note ? 8 : 0) + TOSS_Y[i % TOSS_Y.length], zIndex: i,
-            transform: `rotate(${TOSS_ANGLE[i % TOSS_ANGLE.length]}deg)`,
-            ...mo({ '--d': '440ms', '--dy': '-60px', '--k0': 1.4, '--o0': 0, '--r0': `${TOSS_ANGLE[i % TOSS_ANGLE.length] * 3}deg`, '--r1': `${TOSS_ANGLE[i % TOSS_ANGLE.length]}deg` }) }}>
-          <div className={c.fresh ? 'dc-anim dc-squash dc-ease-snap' : undefined} style={mo({ '--d': '140ms', '--t': '440ms' })}>
+            transform: `rotate(${TOSS_ANGLE[i % TOSS_ANGLE.length]}deg)` }}>
+          <div>
             <CardFace card={c.card} variant="mini" powerTag={c.powerTag} style={{ width: w, height: ch }} />
           </div>
         </div>
@@ -68,11 +70,11 @@ function TableBand({ cards, power, compact, watching, note, bought }: {
       {watching && bought ? (
         <div style={{ position: 'absolute', right: 96, top: 10, width: 76, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
           <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.06em', color: color.mutedOnInk }}>JUST BOUGHT</div>
-          <CardFace card={bought} variant="mini" style={{ width: 58, height: 92 }} />
+          <CardFace card={bought} variant="mini" anchor="justBought" style={{ width: 58, height: 92 }} />
         </div>
       ) : null}
-      <div key={power} className="dc-anim dc-pop dc-ease-snap" style={{ position: 'absolute', right: 14, top: watching ? 29 : compact ? 17 : 26, ...mo({ '--d': '200ms' }) }}>
-        <PowerBurst value={power} size={burst} />
+      <div data-dc="burst" style={{ position: 'absolute', right: 14, top: watching ? 29 : compact ? 17 : 26 }}>
+        <PowerBurst value={power} size={burst} rollDelay={480} />
       </div>
       {note ? (
         <div style={{ position: 'absolute', left: 12, right: 12, bottom: 5, fontFamily: font.body, fontWeight: 600, fontSize: 11.5, color: color.mutedOnInk, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{note}</div>
@@ -84,7 +86,7 @@ function TableBand({ cards, power, compact, watching, note, bought }: {
 /** Captain Cold's frost strip (Addendum A2). */
 function FrostStrip() {
   return (
-    <div style={{ flex: 'none', background: color.ink, color: color.card, margin: '-4px -12px 0', padding: '6px 12px', fontFamily: font.body, fontWeight: 700, fontSize: 12.5, lineHeight: 1.2 }}>
+    <div data-dc="frost" style={{ flex: 'none', background: color.ink, color: color.card, margin: '-4px -12px 0', padding: '6px 12px', fontFamily: font.body, fontWeight: 700, fontSize: 12.5, lineHeight: 1.2 }}>
       Captain Cold froze every hero. No hero abilities until he’s defeated.
     </div>
   )
@@ -125,12 +127,14 @@ export function HandView(p: {
       <LocationChips locations={p.locations} onOpen={p.onLocation} />
       <TableBand cards={p.played} power={p.power} compact={p.compact} note={p.note} />
       {/* TODO(DC Q13): 5c reads "YOUR HAND · 7 CARDS", the spec "YOUR HAND · 7". Using the spec. */}
-      <Label note={`Deck ${p.deck} · Discard ${p.discard}`}>YOUR HAND · {p.hand.length}</Label>
+      <Label note={<><span data-dc="deck">Deck <RollingNumber value={p.deck} flash /></span> · <span data-dc="discard">Discard <RollingNumber value={p.discard} flash /></span></>}>
+        YOUR HAND · <RollingNumber value={p.hand.length} />
+      </Label>
       {p.hand.length ? <Hand fill cards={p.hand} onCardPress={p.onCard} /> : (
         <div style={{ flex: '1 1 0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 15, color: color.muted }}>Your hand is empty. Off to the rack.</div>
       )}
       <BottomBar>
-        <PrimaryButton onPress={p.onRack}>TO THE RACK · {p.power} POWER →</PrimaryButton>
+        <PrimaryButton onPress={p.onRack}>TO THE RACK · <RollingNumber value={p.power} delay={480} /> POWER →</PrimaryButton>
       </BottomBar>
       {p.banner}
     </DcFrame>
@@ -149,9 +153,9 @@ export function RackView(p: {
       <PlayerStrip seats={p.seats} onSeatPress={p.onSeat} onHeroPress={p.onHero} />
       {p.frozen ? <FrostStrip /> : null}
       <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, height: 48 }}>
-        <Pill onPress={p.onHand}>← Hand {p.handCount}</Pill>
+        <div data-dc="yourHand" style={{ display: 'flex' }}><Pill onPress={p.onHand}>← Hand {p.handCount}</Pill></div>
         <div style={{ flex: 1, fontFamily: font.display, fontSize: 26, letterSpacing: '.05em' }}>THE RACK</div>
-        <div key={p.power} className="dc-anim dc-pop dc-ease-snap" style={mo({ '--d': '200ms' })}><PowerBurst value={p.power} label="TO SPEND" size={76} /></div>
+        <div data-dc="burst"><PowerBurst value={p.power} label="TO SPEND" size={76} rollDelay={120} /></div>
       </div>
       {p.riddler ? (
         <button onClick={p.riddler.canPay ? p.riddler.onPay : undefined} disabled={!p.riddler.canPay}
@@ -167,8 +171,8 @@ export function RackView(p: {
           <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: color.mutedOnInk }}>BOUGHT</div>
           <div style={{ display: 'flex', gap: 4, overflow: 'hidden' }}>
             {p.bought.length ? p.bought.map((c, i) => (
-              <div key={c.id + i} className="dc-anim dc-fly dc-ease-out" style={{ flex: 'none', background: color.card, color: color.ink, border: '1.5px solid ' + color.card, borderRadius: 3, padding: '2px 5px 1px',
-                fontFamily: font.display, fontSize: 13, letterSpacing: '.03em', whiteSpace: 'nowrap', ...mo({ '--d': '240ms', '--dy': '-40px', '--o0': 0 }) }}>{c.name.toUpperCase()}</div>
+              <div key={c.id + i} data-dc={'bought:' + i} style={{ flex: 'none', background: color.card, color: color.ink, border: '1.5px solid ' + color.card, borderRadius: 3, padding: '2px 5px 1px',
+                fontFamily: font.display, fontSize: 13, letterSpacing: '.03em', whiteSpace: 'nowrap' }}>{c.name.toUpperCase()}</div>
             )) : <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5, color: color.mutedOnInk }}>Nothing yet</div>}
           </div>
         </div>
@@ -208,7 +212,7 @@ export function WatchView(p: {
           <div style={{ fontFamily: font.display, fontSize: 19, letterSpacing: '.04em', color: color.card }}>YOU{p.youHero ? ' · ' + p.youHero.toUpperCase() : ''}</div>
         </button>
         {p.onSkip ? <SecondaryButton onPress={p.onSkip}>Skip {p.name} now</SecondaryButton> : null}
-        <SecondaryButton onPress={p.onHand}>Your hand · {p.handCount}</SecondaryButton>
+        <div data-dc="yourHand" style={{ display: 'flex' }}><SecondaryButton onPress={p.onHand}>Your hand · <RollingNumber value={p.handCount} /></SecondaryButton></div>
       </BottomBar>
       {p.banner}
     </DcFrame>
@@ -222,10 +226,16 @@ export interface DefenseRow { key: string; card: CardFaceData; line: string }
 export function AttackView(p: {
   caption: string; attackCard: CardFaceData; attackText: string; defenses: DefenseRow[]; others: string
   takeIt: string; onBlock?: (key: string) => void; onTake: () => void; compact: boolean
+  /** Leaving: BLOCKED (the chosen Defense lifts, CLANG!, the takeover shrinks away) or taken (it greys and drains). */
+  exit?: 'blocked' | 'taken'; blockedKey?: string
 }) {
+  const layer = p.exit === 'blocked' ? 'dc-anim dc-unwipe dc-ease-in dc-fwd' : p.exit === 'taken' ? 'dc-anim dc-drain dc-ease-in dc-fwd' : 'dc-anim dc-wipe dc-ease-out'
+  const layerVars = p.exit === 'blocked' ? { '--d': '320ms', '--t': '700ms', '--cx': '50%', '--cy': '45%' } : p.exit === 'taken' ? { '--d': '520ms', '--t': '240ms' } : { '--d': '320ms', '--cx': '100%', '--cy': '0%' }
+  const mid = { x: viewW() / 2, y: viewH() * 0.42 }
   return (
-    <div role="alertdialog" aria-label="Incoming attack" style={{ position: 'fixed', inset: 0, zIndex: 50 }}>
-      <div className="dc-anim dc-wipe dc-ease-out" style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: color.alarm, ...mo({ '--d': '320ms', '--cx': '100%', '--cy': '0%' }) }}>
+    <div role="alertdialog" aria-label="Incoming attack" data-dc="takeover" style={{ position: 'fixed', inset: 0, zIndex: 50, pointerEvents: p.exit ? 'none' : undefined }}>
+      <div className={layer} style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: color.alarm, ...mo(layerVars as Record<string, string>) }}>
+        {p.exit === 'taken' ? <div aria-hidden className="dc-anim dc-desat dc-ease-out" style={{ position: 'absolute', inset: 0, zIndex: 5, background: '#6f655a', opacity: 0, ...mo({ '--d': '240ms' }) }} /> : null}
         <RaysLayer a={color.alarm} b={color.alarmDark} />
         <div className="dc-anim dc-shake dc-ease-shake" style={{ position: 'absolute', inset: 0, ...mo({ '--d': '300ms', '--t': '360ms' }) }}>
           <DcFrame on="none">
@@ -250,8 +260,8 @@ export function AttackView(p: {
             </div>
             <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
               {p.defenses.map((d, i) => (
-                <div key={d.key} className="dc-anim dc-rise dc-ease-out" style={{ flex: '1 1 0', minHeight: p.compact ? 56 : 62, maxHeight: 96, display: 'flex', background: color.card, border: '2.5px solid ' + color.ink,
-                  borderRadius: radius.tile, boxShadow: shadow.major, overflow: 'hidden', ...mo({ '--d': '240ms', '--t': `${600 + 60 * i}ms` }) }}>
+                <div key={d.key} data-dc={'defense:' + d.key} className={p.exit === 'blocked' && p.blockedKey === d.key ? 'dc-anim dc-lift dc-ease-out' : 'dc-anim dc-rise dc-ease-out'} style={{ flex: '1 1 0', minHeight: p.compact ? 56 : 62, maxHeight: 96, display: 'flex', background: color.card, border: '2.5px solid ' + color.ink,
+                  borderRadius: radius.tile, boxShadow: shadow.major, overflow: 'hidden', ...mo(p.exit === 'blocked' && p.blockedKey === d.key ? { '--d': '160ms' } : { '--d': '240ms', '--t': `${600 + 60 * i}ms` }) }}>
                   <CardArt cardId={d.card.id} type={d.card.type} iconSize={52} style={{ width: 62, flex: 'none', borderRight: '2px solid ' + color.ink }} />
                   <div style={{ flex: 1, minWidth: 0, padding: '5px 8px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 2 }}>
                     <div style={{ fontFamily: font.display, fontSize: 19, lineHeight: 1 }}>{d.card.name}</div>
@@ -270,6 +280,12 @@ export function AttackView(p: {
           </DcFrame>
         </div>
       </div>
+      {p.exit === 'blocked' ? (<>
+        <Stamp text="BLOCKED!" at={mid} size={40} delay={120} rb={-8} />
+        <Sfx text="CLANG!" at={{ x: mid.x + 70, y: mid.y - 70 }} size={58} delay={160} rb={10} out={600} />
+      </>) : p.exit === 'taken' ? (
+        <Sfx text="OOF" at={mid} size={72} rb={-6} out={500} />
+      ) : null}
     </div>
   )
 }
@@ -351,7 +367,7 @@ export function CardView(p: {
           <PowerBurst value={p.power} size={64} />
         </div>
         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-          <div className="dc-anim dc-fly dc-ease-out" style={{ display: 'flex', ...mo({ '--d': '280ms', '--k0': 0.5, '--o0': 0 }) }}>
+          <div data-dc="cover" className="dc-anim dc-fly dc-ease-out" style={{ display: 'flex', ...mo({ '--d': '280ms', '--k0': 0.5, '--o0': 0 }) }}>
             <CardFace card={p.card} variant="full" footer={p.footer} style={{ width: coverWidth(214), boxShadow: shadow.coverOnDark, maxHeight: '100%' }} />
           </div>
         </div>
@@ -448,7 +464,11 @@ export function RevealView(p: {
   action: string; onAction: () => void; compact: boolean
 }) {
   return (
-    <div role="alertdialog" aria-label={'New Super-Villain: ' + p.card.name} style={{ position: 'fixed', inset: 0, zIndex: 48, overflow: 'hidden', background: color.villainBanner }}>
+    <div role="alertdialog" data-dc="takeover" aria-label={'New Super-Villain: ' + p.card.name} style={{ position: 'fixed', inset: 0, zIndex: 48, overflow: 'hidden', background: color.villainBanner }}>
+      <Ring at={{ x: viewW() / 2, y: viewH() * 0.45 }} size={viewW() * 1.1} delay={700} dur={600} />
+      <div style={{ position: 'absolute', inset: 0, zIndex: 60, pointerEvents: 'none' }}>
+        <Sfx text="BOOM" at={{ x: viewW() * 0.72, y: viewH() * 0.2 }} size={56} delay={720} rb={10} out={800} />
+      </div>
       <div className="dc-anim dc-fade-in" style={{ position: 'absolute', inset: 0, ...mo({ '--d': '200ms', '--t': '600ms' }) }}>
         <RaysLayer a={color.villainBanner} b="#7a2a76" />
       </div>
@@ -517,7 +537,7 @@ export function HeroView(p: { hero: HeroId; heroName: string; ability: string; f
           <div style={{ flex: 1, fontFamily: font.body, fontWeight: 700, fontSize: 12.5, letterSpacing: '.08em', color: color.mutedOnInk }}>YOUR HERO</div>
         </div>
         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-          <HeroCover hero={p.hero} heroName={p.heroName} ability={p.ability} frozen={p.frozen} width={coverWidth(214, 150)} className="dc-anim dc-fly dc-ease-out" style={mo({ '--d': '280ms', '--k0': 0.5, '--o0': 0 })} />
+          <div data-dc="cover" style={{ display: 'flex', maxHeight: '100%' }}><HeroCover hero={p.hero} heroName={p.heroName} ability={p.ability} frozen={p.frozen} width={coverWidth(214, 150)} className="dc-anim dc-fly dc-ease-out" style={mo({ '--d': '280ms', '--k0': 0.5, '--o0': 0 })} /></div>
         </div>
         <BottomBar><PrimaryButton onPress={p.onBack}>BACK</PrimaryButton></BottomBar>
       </DcFrame>

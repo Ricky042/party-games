@@ -38,7 +38,7 @@ export function Hand({ cards, align = 'end', maxRow = 118, fill = false, onCardP
     <div style={{ flex: '1 1 0', minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: space.grid, ...sizing, ...style }}>
       {Array.from({ length: pad }, (_, i) => <div key={'pad' + i} aria-hidden />)}
       {cards.map(c => (
-        <CardFace key={c.key} card={c.card} variant="tile" highlight={c.highlight} selectable={c.selectable} selected={c.selected} stamp={c.stamp}
+        <CardFace key={c.key} anchor={'hand:' + c.key} card={c.card} variant="tile" highlight={c.highlight} selectable={c.selectable} selected={c.selected} stamp={c.stamp}
           onPress={onCardPress ? () => onCardPress(c.key) : undefined} />
       ))}
     </div>

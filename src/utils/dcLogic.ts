@@ -21,7 +21,7 @@ export const LINE_UP_SIZE = 5
 export const HAND_SIZE = 5
 /** Ra's al Ghul and seven others */
 export const SUPER_VILLAINS_IN_GAME = 8
-const LOG_KEEP = 40
+const LOG_KEEP = 60
 
 // ── Small helpers ───────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -73,9 +73,12 @@ function heroOn(st: DcState, pid: string, hero: string): boolean {
   return !!st.turn && st.turn.pid === pid && p.hero === hero && !p.heroDown
 }
 
-function log(st: DcState, kind: DcLogEntry['kind'], by: string, card?: string, to?: string) {
+type LogExtra = Partial<Pick<DcLogEntry, 'from' | 'slot' | 'count' | 'slots' | 'power'>>
+/** One entry in the room's log: what the screens' live line and the motion (components/dc/motion) are drawn from. */
+function log(st: DcState, kind: DcLogEntry['kind'], by: string, card?: string, to?: string, extra: LogExtra = {}) {
   st.logCount += 1
-  st.log.push({ n: st.logCount, kind, by, ...(card ? { card } : {}), ...(to ? { to } : {}) })
+  const more = Object.fromEntries(Object.entries(extra).filter(([, v]) => v !== undefined && v !== null))
+  st.log.push({ n: st.logCount, kind, by, ...(card ? { card } : {}), ...(to ? { to } : {}), ...more })
   if (st.log.length > LOG_KEEP) st.log.splice(0, st.log.length - LOG_KEEP)
 }
 
@@ -87,23 +90,32 @@ function topOfDeck(st: DcState, pid: string): string | null {
   if (!p.deck.length && p.discard.length) {
     p.deck = shuffle(st, p.discard)
     p.discard = []
+    log(st, 'shuffle', pid)
   }
   return p.deck[0] ?? null
 }
 
-function drawRaw(st: DcState, pid: string, n: number) {
+/** Draw up to n; returns how many were drawn. */
+function drawRaw(st: DcState, pid: string, n: number): number {
   const p = P(st, pid)
   for (let i = 0; i < n; i++) {
     const top = topOfDeck(st, pid)
-    if (!top) return
+    if (!top) return i
     p.deck.shift()
     p.hand.push(top)
   }
+  return n
+}
+
+/** Drawing during a turn (a card, a Defense, The Flash): logged, unlike the deal at setup and at the end of a turn. */
+function drawLogged(st: DcState, pid: string, n: number) {
+  const got = drawRaw(st, pid, n)
+  if (got) log(st, 'draw', pid, undefined, undefined, { count: got })
 }
 
 /** A card telling `pid` to draw. The Flash's extra card is owed until the card has resolved (rulebook FAQ: Penguin). */
 function draw(st: DcState, pid: string, n: number) {
-  drawRaw(st, pid, n)
+  drawLogged(st, pid, n)
   const t = st.turn
   if (t && n > 0 && heroOn(st, pid, 'flash') && !t.flashUsed) {
     t.flashUsed = true
@@ -111,14 +123,14 @@ function draw(st: DcState, pid: string, n: number) {
   }
 }
 
-function gain(st: DcState, pid: string, inst: string, how: 'buy' | 'gain' = 'gain') {
+function gain(st: DcState, pid: string, inst: string, how: 'buy' | 'gain' | 'silent' = 'gain', where: LogExtra = {}) {
   P(st, pid).discard.push(inst)
   const t = st.turn
   if (t && t.pid === pid) {
     t.gained.push(inst)
     if (cardOf(inst).type === 'villain') t.villains += 1
   }
-  log(st, how, pid, inst)
+  if (how !== 'silent') log(st, how, pid, inst, undefined, where)
 }
 
 function gainWeakness(st: DcState, pid: string, onTop = false) {
@@ -126,17 +138,25 @@ function gainWeakness(st: DcState, pid: string, onTop = false) {
   if (!w) return
   if (onTop) P(st, pid).deck.unshift(w)
   else P(st, pid).discard.push(w)
-  log(st, 'gain', pid, w)
+  log(st, 'gain', pid, w, undefined, { from: 'weakness' })
 }
 
-/** Take a card out of whichever of the player's piles holds it. */
-function takeFromPlayer(p: DcPlayer, inst: string): boolean {
-  return remove(p.hand, inst) || remove(p.discard, inst) || remove(p.deck, inst)
+/** Take a card out of whichever of the player's piles holds it; which pile, or null. */
+function takeFromPlayer(p: DcPlayer, inst: string): 'hand' | 'discard' | 'deck' | null {
+  return remove(p.hand, inst) ? 'hand' : remove(p.discard, inst) ? 'discard' : remove(p.deck, inst) ? 'deck' : null
 }
 
-function destroy(st: DcState, pid: string, inst: string) {
+function destroy(st: DcState, pid: string, inst: string, from?: DcLogEntry['from'], slot?: number) {
   st.destroyed.push(inst)
-  log(st, 'destroy', pid, inst)
+  log(st, 'destroy', pid, inst, undefined, { from, slot })
+}
+
+/** A card from a hand (or the top of a deck) into its owner's discard pile, logged. */
+function discardCard(st: DcState, pid: string, inst: string, from: 'hand' | 'deck' = 'hand') {
+  const p = P(st, pid)
+  if (!remove(from === 'hand' ? p.hand : p.deck, inst)) return
+  p.discard.push(inst)
+  log(st, 'discard', pid, inst, undefined, from === 'deck' ? { from } : {})
 }
 
 function takeFromLineUp(st: DcState, inst: string): number {
@@ -151,13 +171,17 @@ function refillLineUp(st: DcState): boolean {
   while (st.lineUp.length > LINE_UP_SIZE && st.lineUp[st.lineUp.length - 1] === '') st.lineUp.pop()
   st.lineUp = st.lineUp.filter((c, i) => i < LINE_UP_SIZE || c !== '')
   while (st.lineUp.length < LINE_UP_SIZE) st.lineUp.push('')
+  const slots: number[] = []
+  let full = true
   for (let i = 0; i < st.lineUp.length; i++) {
     if (st.lineUp[i]) continue
     const next = st.mainDeck.shift()
-    if (!next) return false
+    if (!next) { full = false; break }
     st.lineUp[i] = next
+    slots.push(i)
   }
-  return true
+  if (slots.length) log(st, 'refill', '', undefined, undefined, { slots })
+  return full
 }
 
 // ── Setting up ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -297,7 +321,7 @@ function validAnswer(pr: DcPrompt, a: DcAnswer): boolean {
 /** An attack on `targets`: each with a Defense in hand may avoid it. Then `cardId`'s `step` runs with the players
  *  hit in `data.hits`. A First Appearance is an attack with `by` ''. */
 function attack(st: DcState, by: string, cardId: string, targets: string[], step: string, data: Record<string, unknown> = {}) {
-  if (by) log(st, 'attack', by, cardId)
+  if (by) log(st, 'attack', by, cardId, targets.length === 1 ? targets[0] : undefined)
   const prompts: Record<string, PromptIn> = {}
   for (const pid of targets) {
     const defenses = P(st, pid).hand.filter(c => cardOf(c).defense)
@@ -335,6 +359,7 @@ function play(st: DcState, pid: string, inst: string) {
   const t = turnOf(st)
   const c = cardOf(inst)
   const first = t.playedIds.length === 0
+  const p0 = t.power
   let draws = locationDraws(st, pid, inst)
 
   const spBefore = t.playedIds.filter(id => dcCard(id).type === 'superPower')
@@ -358,7 +383,7 @@ function play(st: DcState, pid: string, inst: string) {
 
   const ops: DcOp[] = [{ k: 'cont', cont: { card: c.id, step: 'play', by: pid, data: { inst, first } } }]
   if (c.id === 'catwoman' && t.darkKnightOwed) ops.push({ k: 'cont', cont: { card: 'darkKnight', step: 'catwoman', by: pid } })
-  ops.push({ k: 'after', pid, draws })
+  ops.push({ k: 'after', pid, draws, logN: st.logCount, p0 })
   st.queue.unshift(...ops)
 }
 
@@ -397,7 +422,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
     // ── Heroes ──
     case 'darkKnight/play': {
       power(st, 2)
-      for (const c of [...st.lineUp]) if (c && isType(c, 'equipment')) { takeFromLineUp(st, c); gain(st, by, c) }
+      for (const c of [...st.lineUp]) if (c && isType(c, 'equipment')) { const slot = takeFromLineUp(st, c); gain(st, by, c, 'gain', { from: 'lineUp', slot }) }
       if (t!.playedIds.filter(id => id === 'catwoman').length) return void st.queue.unshift({ k: 'cont', cont: { card: 'darkKnight', step: 'catwoman', by } })
       t!.darkKnightOwed += 1
       return
@@ -439,7 +464,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
       } }, { card: 'kingOfAtlantis', step: 'chosen', by })
     case 'kingOfAtlantis/chosen': {
       const c = picked(cont, answers, by)[0]
-      if (c && remove(p!.discard, c)) { destroy(st, by, c); power(st, 3) } else power(st, 1)
+      if (c && remove(p!.discard, c)) { destroy(st, by, c, 'discard'); power(st, 3) } else power(st, 1)
       return
     }
     case 'manOfSteel/play':
@@ -448,7 +473,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
       return
     case 'mera/play': return power(st, p!.discard.length ? 2 : 4)
     case 'princessDianaOfThemyscira/play':
-      for (const c of [...st.lineUp]) if (c && isType(c, 'villain') && cardOf(c).cost <= 7) { takeFromLineUp(st, c); gain(st, by, c) }
+      for (const c of [...st.lineUp]) if (c && isType(c, 'villain') && cardOf(c).cost <= 7) { const slot = takeFromLineUp(st, c); gain(st, by, c, 'gain', { from: 'lineUp', slot }) }
       return
     case 'robin/play':
       power(st, 1)
@@ -462,7 +487,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
       return
     case 'supergirl/play': {
       const k = st.kicks.pop()
-      if (k) { p!.hand.push(k); log(st, 'gain', by, k) }
+      if (k) { p!.hand.push(k); log(st, 'gain', by, k, undefined, { from: 'kick' }) }
       return
     }
     case 'swampThing/play': return power(st, p!.locations.length ? 5 : 2)
@@ -491,7 +516,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
       return ask(st, 'bane', by, prompts, { card: 'bane', step: 'discard', by })
     }
     case 'bane/discard':
-      for (const [f, a] of Object.entries(answersOf(cont, answers))) for (const c of a.cards) if (remove(P(st, f).hand, c)) P(st, f).discard.push(c)
+      for (const [f, a] of Object.entries(answersOf(cont, answers))) for (const c of a.cards) discardCard(st, f, c)
       return
     case 'cheetah/play':
       return ask(st, 'cheetah', by, { [by]: {
@@ -501,7 +526,8 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
     case 'cheetah/gain':
     case 'deathstroke/gain': {
       const c = picked(cont, answers, by)[0]
-      if (c && takeFromLineUp(st, c) >= 0) gain(st, by, c)
+      const slot = c ? takeFromLineUp(st, c) : -1
+      if (c && slot >= 0) gain(st, by, c, 'gain', { from: 'lineUp', slot })
       else if (cont.card === 'deathstroke') power(st, 3)
       return
     }
@@ -530,7 +556,9 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
       return ask(st, 'harleyQuinn', by, prompts, { card: 'harleyQuinn', step: 'top', by })
     }
     case 'harleyQuinn/top':
-      for (const [f, a] of Object.entries(answersOf(cont, answers))) for (const c of a.cards) if (remove(P(st, f).discard, c)) P(st, f).deck.unshift(c)
+      for (const [f, a] of Object.entries(answersOf(cont, answers))) for (const c of a.cards) {
+        if (remove(P(st, f).discard, c)) { P(st, f).deck.unshift(c); log(st, 'topdeck', f, c, undefined, { from: 'discard' }) }
+      }
       return
     case 'lobo/play':
       power(st, 3)
@@ -542,7 +570,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
     case 'heatVision/destroy':
     case 'atrocitus/destroy':
     case 'nthMetal/destroy':
-      for (const c of picked(cont, answers, by)) if (takeFromPlayer(p!, c)) destroy(st, by, c)
+      for (const c of picked(cont, answers, by)) { const from = takeFromPlayer(p!, c); if (from) destroy(st, by, c, from) }
       return
     case 'penguin/play':
       draw(st, by, 2)
@@ -550,7 +578,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
         kind: 'choose', min: 2, max: 2, cards: [...p!.hand], text: 'The Penguin: choose two cards from your hand to discard.',
       } }, { card: 'penguin', step: 'discard', by })
     case 'penguin/discard':
-      for (const c of picked(cont, answers, by)) if (remove(p!.hand, c)) p!.discard.push(c)
+      for (const c of picked(cont, answers, by)) discardCard(st, by, c)
       return
     case 'poisonIvy/play':
       power(st, 1)
@@ -559,8 +587,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
       for (const f of dataList(cont, 'hits')) {
         const top = topOfDeck(st, f)
         if (!top) continue
-        P(st, f).deck.shift()
-        P(st, f).discard.push(top)
+        discardCard(st, f, top, 'deck')
         if (cardOf(top).cost >= 1) gainWeakness(st, f)
       }
       return
@@ -587,8 +614,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
       for (const f of dataList(cont, 'hits')) {
         const top = topOfDeck(st, f)
         if (!top) continue
-        P(st, f).deck.shift()
-        P(st, f).discard.push(top)
+        discardCard(st, f, top, 'deck')
         if (!isType(top, 'location')) shown.push(top)
       }
       return ask(st, 'starro', by, { [by]: {
@@ -602,7 +628,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
     case 'suicideSquad/play': {
       power(st, 2)
       const before = t!.playedIds.filter(id => id === 'suicideSquad').length - 1
-      if (before >= 2) for (const f of foesOf(st, by)) { const q = P(st, f); q.discard.push(...q.hand); q.hand = [] }
+      if (before >= 2) for (const f of foesOf(st, by)) for (const c of [...P(st, f).hand]) discardCard(st, f, c)
       return
     }
     case 'twoFace/play':
@@ -615,11 +641,9 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
     case 'twoFace/reveal': {
       const top = topOfDeck(st, by)
       if (!top) return
-      p!.deck.shift()
       const even = cardOf(top).cost % 2 === 0
-      log(st, 'reveal', by, top)
-      if (even === (optionOf(cont, answers, by) === 'even')) p!.hand.push(top)
-      else p!.discard.push(top)
+      if (even === (optionOf(cont, answers, by) === 'even')) { p!.deck.shift(); p!.hand.push(top); log(st, 'draw', by, undefined, undefined, { count: 1 }) }
+      else discardCard(st, by, top, 'deck')
       return
     }
 
@@ -634,7 +658,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
       const shown: string[] = []
       for (const f of foesOf(st, by)) {
         const top = topOfDeck(st, f)
-        if (top) { log(st, 'reveal', f, top); if (!isType(top, 'location')) shown.push(top) }
+        if (top && !isType(top, 'location')) shown.push(top)
       }
       return ask(st, 'xRayVision', by, { [by]: {
         kind: 'choose', min: 0, max: 1, cards: shown, text: 'X-Ray Vision: you may play one of the revealed cards this turn; it goes back on its owner\'s deck.',
@@ -649,7 +673,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
     // ── Equipment ──
     case 'aquamansTrident/play': power(st, 2); t!.topDeck += 1; return
     case 'batmobile/play':
-      if (cont.data?.first) { p!.discard.push(...p!.hand); p!.hand = []; draw(st, by, 5) } else power(st, 1)
+      if (cont.data?.first) { for (const c of [...p!.hand]) discardCard(st, by, c); draw(st, by, 5) } else power(st, 1)
       return
     case 'batSignal/play':
       power(st, 1)
@@ -667,7 +691,6 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
     }
     case 'powerRing/play': {
       const top = topOfDeck(st, by)
-      if (top) log(st, 'reveal', by, top)
       return power(st, top && cardOf(top).cost >= 1 ? 3 : 2)
     }
 
@@ -682,8 +705,9 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
       for (const c of picked(cont, answers, by)) {
         const slot = takeFromLineUp(st, c)
         if (slot < 0) continue
-        destroy(st, by, c)
+        destroy(st, by, c, 'lineUp', slot)
         st.lineUp[slot] = st.mainDeck.shift() ?? ''
+        if (st.lineUp[slot]) log(st, 'refill', '', undefined, undefined, { slots: [slot] })
       }
       return
     case 'atrocitus/play':
@@ -697,7 +721,6 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
         const hand = P(st, f).hand
         if (!hand.length) continue
         const c = hand[Math.floor(rand(st) * hand.length)]
-        log(st, 'reveal', f, c)
         // TODO(DC Q-brainiac): the revealed cards are played by you and stay in their owners' hands.
         if (!isType(c, 'location')) shown.push(c)
       }
@@ -712,7 +735,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
       } }, { card: 'darkseid', step: 'destroy', by })
     case 'darkseid/destroy': {
       const cs = picked(cont, answers, by)
-      if (cs.length === 2) { for (const c of cs) if (remove(p!.hand, c)) destroy(st, by, c); power(st, 5) } else power(st, 3)
+      if (cs.length === 2) { for (const c of cs) if (remove(p!.hand, c)) destroy(st, by, c, 'hand'); power(st, 5) } else power(st, 3)
       return
     }
     case 'deathstroke/play':
@@ -736,7 +759,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
       for (const f of foesOf(st, by)) {
         if (optionOf(cont, answers, f) === 'discard') {
           const hand = P(st, f).hand
-          if (hand.length) { const c = hand[Math.floor(rand(st) * hand.length)]; remove(hand, c); P(st, f).discard.push(c) }
+          if (hand.length) discardCard(st, f, hand[Math.floor(rand(st) * hand.length)])
         } else draw(st, by, 1)
       }
       return
@@ -744,8 +767,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
     case 'sinestro/play': {
       const top = st.mainDeck.shift()
       if (!top) return
-      log(st, 'reveal', by, top)
-      if (isType(top, 'hero')) { power(st, 3); destroy(st, by, top) } else p!.hand.push(top)
+      if (isType(top, 'hero')) { power(st, 3); destroy(st, by, top, 'mainDeck') } else { p!.hand.push(top); log(st, 'gain', by, top, undefined, { from: 'mainDeck' }) }
       return
     }
 
@@ -763,9 +785,9 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
         const id = baseId(d)
         if (id === 'blueBeetle') continue
         if (remove(q.hand, d)) q.discard.push(d)
-        if (id === 'superSpeed' || id === 'capeAndCowl') drawRaw(st, f, 2)
-        else if (id === 'lassoOfTruth') drawRaw(st, f, 1)
-        else if (id === 'bulletproof') { drawRaw(st, f, 1); bullet.push(f) }
+        if (id === 'superSpeed' || id === 'capeAndCowl') drawLogged(st, f, 2)
+        else if (id === 'lassoOfTruth') drawLogged(st, f, 1)
+        else if (id === 'bulletproof') { drawLogged(st, f, 1); bullet.push(f) }
       }
       for (const f of hits) log(st, 'hit', f, (cont.data?.cardId as string) ?? '')
       const next: DcCont = { card: cont.data?.cardId as string, step: cont.data?.step as string, by, data: { ...(cont.data ?? {}), hits, answers: {} } }
@@ -775,7 +797,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
       }])), { card: '_attack', step: 'bulletproof', by, data: { next } })
     }
     case '_attack/bulletproof': {
-      for (const [f, a] of Object.entries(answersOf(cont, answers))) for (const c of a.cards) if (remove(P(st, f).discard, c)) destroy(st, f, c)
+      for (const [f, a] of Object.entries(answersOf(cont, answers))) for (const c of a.cards) if (remove(P(st, f).discard, c)) destroy(st, f, c, 'discard')
       const next = cont.data?.next as DcCont
       return void st.queue.unshift({ k: 'cont', cont: { ...next, data: { ...(next.data ?? {}), answers: {} } } })
     }
@@ -817,8 +839,7 @@ function firstAppearance(st: DcState, cont: DcCont, answers?: Record<string, DcA
       for (const f of hits) {
         const top = topOfDeck(st, f)
         if (!top) continue
-        P(st, f).deck.shift()
-        P(st, f).discard.push(top)
+        discardCard(st, f, top, 'deck')
         if (cardOf(top).cost >= 1) shown[f] = top
       }
       return ask(st, id, '', Object.fromEntries(Object.entries(shown).map(([f, c]) => [f, {
@@ -831,7 +852,7 @@ function firstAppearance(st: DcState, cont: DcCont, answers?: Record<string, DcA
       const shown = rec<string>(cont.data?.shown)
       for (const [f, c] of Object.entries(shown)) {
         const p = P(st, f)
-        if (optionOf(cont, answers, f) === 'destroy') { if (remove(p.discard, c)) destroy(st, f, c) } else { p.discard.push(...p.hand); p.hand = [] }
+        if (optionOf(cont, answers, f) === 'destroy') { if (remove(p.discard, c)) destroy(st, f, c, 'discard') } else for (const h of [...p.hand]) discardCard(st, f, h)
       }
       return
     }
@@ -853,19 +874,20 @@ function firstAppearance(st: DcState, cont: DcCont, answers?: Record<string, DcA
     }
     case 'captainCold/fa':
       for (const f of hits) P(st, f).heroDown = true
+      if (hits.length) log(st, 'freeze', '')
       return
     case 'darkseid/fa':
       return ask(st, id, '', each((_, p) => (p.hand.some(c => isType(c, 'villain')) ? null : {
         kind: 'choose', min: 2, max: 2, cards: [...p.hand], text: 'Darkseid appears: you have no Villain to reveal. Discard two cards.' })), goOn('fa2'))
     case 'darkseid/fa2':
     case 'sinestro/fa2':
-      for (const [f, a] of Object.entries(answersOf(cont, answers))) for (const c of a.cards) if (remove(P(st, f).hand, c)) P(st, f).discard.push(c)
+      for (const [f, a] of Object.entries(answersOf(cont, answers))) for (const c of a.cards) discardCard(st, f, c)
       return
     case 'deathstroke/fa':
       return ask(st, id, '', each((_, p) => ({ kind: 'choose', min: 1, max: 1, cards: [...p.hand, ...p.discard].filter(c => isType(c, 'hero', 'superPower', 'equipment')),
         text: 'Deathstroke appears: destroy a Hero, Super Power or Equipment in your hand or discard pile.' })), goOn('fa2'))
     case 'deathstroke/fa2':
-      for (const [f, a] of Object.entries(answersOf(cont, answers))) for (const c of a.cards) if (takeFromPlayer(P(st, f), c)) destroy(st, f, c)
+      for (const [f, a] of Object.entries(answersOf(cont, answers))) for (const c of a.cards) { const from = takeFromPlayer(P(st, f), c); if (from) destroy(st, f, c, from) }
       return
     case 'joker/fa':
       return ask(st, id, '', each((f, p) => ({ kind: 'choose', min: 1, max: 1, cards: [...p.hand],
@@ -890,9 +912,7 @@ function firstAppearance(st: DcState, cont: DcCont, answers?: Record<string, DcA
     case 'parallax/fa':
       for (const f of hits) {
         const p = P(st, f)
-        const low = p.hand.filter(c => cardOf(c).cost <= 2)
-        p.hand = p.hand.filter(c => cardOf(c).cost > 2)
-        p.discard.push(...low)
+        for (const c of p.hand.filter(x => cardOf(x).cost <= 2)) discardCard(st, f, c)
       }
       return
     case 'sinestro/fa':
@@ -937,11 +957,13 @@ function turnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
         if (remove(p.discard, c)) tops.push(c)
       }
       p.deck.unshift(...tops)
+      for (const c of tops) log(st, 'topdeck', pid, c, undefined, { from: 'discard' })
       for (const b of t.borrowed) {
         if (b.slot >= 0 && b.slot < st.lineUp.length && !st.lineUp[b.slot]) st.lineUp[b.slot] = b.inst
         else st.lineUp.push(b.inst)
       }
       t.borrowed = []
+      log(st, 'cleanup', pid)
       const ras = t.played.filter(c => baseId(c) === 'rasAlGhul')
       p.discard.push(...t.played.filter(c => !ras.includes(c)), ...p.hand)
       p.hand = []
@@ -1029,7 +1051,10 @@ function run(st: DcState) {
     else if (op.k === 'after') {
       if (op.draws) draw(st, op.pid, op.draws)
       const t = st.turn
-      if (t && t.flashOwed) { t.flashOwed = false; drawRaw(st, op.pid, 1) }
+      if (t && t.flashOwed) { t.flashOwed = false; drawLogged(st, op.pid, 1) }
+      // the play's log entry gets the Power it made, now that it has resolved
+      const entry = op.logN ? st.log.find(x => x.n === op.logN && x.kind === 'play') : undefined
+      if (entry && t && op.p0 !== undefined && t.power > op.p0) entry.power = t.power - op.p0
     }
   }
 }
@@ -1087,16 +1112,16 @@ export function buyCard(st: DcState, pid: string, b: DcBuy): DcState | null {
   const s: DcState = clone(st)
   const t = turnOf(s)
   t.power -= price
-  if (b.from === 'kick') gain(s, pid, s.kicks.pop() as string, 'buy')
-  else if (b.from === 'lineUp') { takeFromLineUp(s, b.inst); gain(s, pid, b.inst, 'buy') }
+  if (b.from === 'kick') gain(s, pid, s.kicks.pop() as string, 'buy', { from: 'kick' })
+  else if (b.from === 'lineUp') { const slot = takeFromLineUp(s, b.inst); gain(s, pid, b.inst, 'buy', { from: 'lineUp', slot }) }
   else {
     const sv = s.superVillains.shift() as string
     s.svFaceUp = false
     t.defeated = true
-    gain(s, pid, sv, 'buy')
-    log(s, 'defeat', pid, sv)
+    gain(s, pid, sv, 'silent')
+    log(s, 'defeat', pid, sv, undefined, { from: 'superVillain' })
     if (baseId(sv) === 'atrocitus') for (const id of s.seatOrder) { const q = P(s, id); q.deck.unshift(...q.underHero); q.underHero = [] }
-    if (baseId(sv) === 'captainCold') for (const id of s.seatOrder) delete P(s, id).heroDown
+    if (baseId(sv) === 'captainCold') { for (const id of s.seatOrder) delete P(s, id).heroDown; log(s, 'thaw', '') }
   }
   run(s)
   return s
@@ -1107,7 +1132,7 @@ export function riddlerGain(st: DcState, pid: string): DcState | null {
   if (!canAct(st, pid) || !st.turn?.riddler || st.turn.power < 3 || !st.mainDeck.length) return null
   const s: DcState = clone(st)
   turnOf(s).power -= 3
-  gain(s, pid, s.mainDeck.shift() as string)
+  gain(s, pid, s.mainDeck.shift() as string, 'gain', { from: 'mainDeck' })
   return s
 }
 

@@ -98,7 +98,7 @@ export interface DcPending {
 /** Work the engine still has to do, in order (a card's effect waits behind a prompt; its "after" step behind that). */
 export type DcOp =
   | { k: 'play'; pid: string; inst: string; replay?: true }
-  | { k: 'after'; pid: string; draws: number }
+  | { k: 'after'; pid: string; draws: number; logN?: number; p0?: number }
   | { k: 'cont'; cont: DcCont }
 
 /** A card borrowed for the turn: played without becoming yours. From the Line-Up (Emerald Knight) it goes back to its slot. */
@@ -153,10 +153,21 @@ export interface DcTurn {
 export interface DcLogEntry {
   n: number
   kind: 'turn' | 'play' | 'buy' | 'gain' | 'defeat' | 'reveal' | 'attack' | 'defend' | 'hit' | 'destroy' | 'end'
+    | 'draw' | 'discard' | 'shuffle' | 'refill' | 'cleanup' | 'topdeck' | 'freeze' | 'thaw'
   by: string
   card?: string
   /** a second player, or a detail */
   to?: string
+  /** where `card` came from (buy, gain, destroy, discard, topdeck) */
+  from?: 'hand' | 'deck' | 'discard' | 'played' | 'lineUp' | 'kick' | 'superVillain' | 'weakness' | 'mainDeck' | 'destroyed' | 'locations'
+  /** the Line-Up slot, when from is 'lineUp' */
+  slot?: number
+  /** draw: how many */
+  count?: number
+  /** refill: the slots refilled, left to right */
+  slots?: number[]
+  /** play: the Power the card made */
+  power?: number
 }
 
 export interface DcScore {

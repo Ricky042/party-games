@@ -1,0 +1,86 @@
+// The motion layer's one hook. Call it in the game screen with plain data; render <MotionRoot {...motion.root}> around
+// the screen. After every commit it compares where things are drawn now with where they were, reads the log entries
+// this phone hasn't shown, and plays the beats. Everything is presentational: no rules, no writes.
+import { useLayoutEffect, useRef } from 'react'
+import type { CardFaceData } from '../types'
+import type { DcMotionEntry } from './logKinds'
+import type { MotionRootHandle } from './MotionRoot'
+import type { Snapshot } from './anchors'
+import { A, kickEl, measure, snapshot, travelIn } from './anchors'
+import { planBatch } from './beats'
+import { useLogEvents } from './useLogEvents'
+import { useSequencer } from './sequencer'
+import { T } from './timing'
+
+export interface DcMotionInput {
+  /** the room's log (DcState.log); undefined until the room loads */
+  log: DcMotionEntry[] | undefined
+  me: string
+  seats: string[]
+  face: (inst: string) => CardFaceData
+  isWeakness: (inst: string) => boolean
+  lineUp: string[]
+  hand: string[]
+  /** whose turn it is ('' if none) */
+  turn: string
+}
+
+export function useDcMotion(input: DcMotionInput) {
+  const ref = useRef<MotionRootHandle>(null)
+  const prev = useRef<Snapshot | null>(null)
+  const before = useRef({ lineUp: input.lineUp, hand: input.hand, turn: input.turn })
+  const pendingZoom = useRef<string | null>(null)
+  const pendingPage = useRef<0 | 1 | -1>(0)
+  const { events, markShown } = useLogEvents(input.log as never)
+  const seq = useSequencer(() => ref.current?.skip())
+  const inRef = useRef(input)
+  inRef.current = input
+
+  useLayoutEffect(() => {
+    const h = ref.current
+    const root = h?.el ?? null
+    if (!h || !root) return
+    const now = snapshot(root)
+    const inp = inRef.current
+    if (prev.current) {
+      // Hand ↔ rack: the new screen turns in like a page.
+      if (pendingPage.current) {
+        const d = pendingPage.current
+        kickEl(root.firstElementChild as HTMLElement, 'page-in', T.page, 0, 'out', { '--x': d > 0 ? '100%' : '-100%', '--ry': d > 0 ? '-10deg' : '10deg', '--ox': d > 0 ? 'left' : 'right' })
+      }
+      // A card opened to read: the cover grows out of the tile you tapped.
+      if (pendingZoom.current && now.has(A.cover)) {
+        const from = prev.current.get(pendingZoom.current), to = measure(root, A.cover)
+        if (from && to) kickEl(root.querySelector<HTMLElement>('[data-dc="cover"]'), 'arc', T.zoom, 0, 'out', { ...travelIn(from, to), '--o0': 0.6, '--lift': '20px' })
+      }
+      const changed = events.length || before.current.hand.join() !== inp.hand.join() || before.current.lineUp.join() !== inp.lineUp.join()
+      if (changed && !pendingPage.current) {
+        if (events.length) markShown(events[events.length - 1].n)
+        const plan = planBatch(events as DcMotionEntry[], {
+          root, prev: prev.current, now, me: inp.me, seats: inp.seats, face: inp.face, isWeakness: inp.isWeakness,
+          lineUpBefore: before.current.lineUp, lineUpNow: inp.lineUp, handBefore: before.current.hand, handNow: inp.hand,
+          turnBefore: before.current.turn, ghosts: h.ghosts,
+        })
+        if (plan.steps.length) seq.play(plan.steps, plan.total, plan.lockUntil)
+      } else if (events.length) markShown(events[events.length - 1].n)
+    }
+    pendingPage.current = 0
+    pendingZoom.current = null
+    prev.current = snapshot(root)
+    before.current = { lineUp: inp.lineUp, hand: inp.hand, turn: inp.turn }
+  })
+
+  return {
+    /** spread onto <MotionRoot> */
+    root: { ref, locked: seq.locked, onSkip: seq.finish },
+    /** a beat is playing */
+    busy: seq.busy,
+    /** finish everything now (a tap during a big beat already does this) */
+    finish: seq.finish,
+    /** call with the anchor you are opening a card from (A.hand(key), A.lineUp(i), A.kick, A.superVillain) */
+    zoomFrom: (anchor: string) => { pendingZoom.current = anchor },
+    /** call when switching hand → rack (1) or rack → hand (-1) */
+    page: (dir: 1 | -1) => { pendingPage.current = dir },
+  }
+}
+export type DcMotion = ReturnType<typeof useDcMotion>

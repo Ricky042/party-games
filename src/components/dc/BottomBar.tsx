@@ -1,5 +1,6 @@
 import React from 'react';
 import { color, font, radius } from './tokens';
+import { Shimmer } from './motion/pieces';
 
 /** Ink bar: padding 10 / 12 / 40 (the bottom is the home indicator + 6), 102 tall. Replaces the design-system ActionTray. */
 export function BottomBar({ children }: { children: React.ReactNode }) {
@@ -11,7 +12,8 @@ export function BottomBar({ children }: { children: React.ReactNode }) {
 export function PrimaryButton({ children, onPress, width }: { children: React.ReactNode; onPress?: () => void; width?: number }) {
   return (
     <button onClick={onPress} style={{ flex: width ? 'none' : 1, width, height: 52, border: '2.5px solid ' + color.card, background: color.gold, borderRadius: radius.button,
-      fontFamily: font.display, fontSize: 23, letterSpacing: '.05em', color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer' }}>{children}</button>
+      fontFamily: font.display, fontSize: 23, letterSpacing: '.05em', color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer',
+      position: 'relative', overflow: 'hidden' }}>{children}<Shimmer /></button>
   );
 }
 

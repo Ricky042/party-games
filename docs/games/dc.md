@@ -82,12 +82,28 @@ drawing (`art.ts`) for a card without one. The pictures are generated locally an
 - **The handoff's §11:** Q1 hue 40 kept (the 25° test allows DC and Two Rooms); Q10 back pills get 44 hit areas;
   Q12 both the rack and watching use the rack's stacks row; Q13 "YOUR HAND · N"; Q15 YOUR TURN! at 54; Q18 30 s.
 
+## Motion
+
+From Claude Design's second round, `final_A/dc-motion/HANDOFF_DC_MOTION.md` (the event table, the order beats play
+in, what to check). `src/components/dc/motion/` is the layer: `useDcMotion` (in `DcGameScreen`, wrapping `DcGameBody`
+in `MotionRoot`) measures every element marked `data-dc` after each render, reads the log entries this phone hasn't
+shown (`useLogEvents`; on load the whole log counts as shown) and plays the beats (`beats.tsx`): ghost cards flying
+between places, stamps and sound words, rolling numbers, the deal, the sweep, the refill. Everything plays at
+`PACE` 1.25 (`timing.ts`); `prefers-reduced-motion` fades instead. The attack takeover stays drawn for its exit
+(BLOCKED / taken) with `useExit`.
+
+The engine writes what the beats read: `play` (with the `power` it made, filled in once it resolves), `buy` and `gain`
+(with `from` and the Line-Up `slot`), `defeat` (never a `buy` as well), `destroy` (`from`), `discard`, `topdeck`,
+`draw` (`count`; not the deal at setup or the end of a turn), `shuffle`, `attack` (`to` with one victim), `defend`,
+`hit`, `cleanup`, `refill` (`slots`), `reveal` (only a Super-Villain: a player revealing a card isn't logged),
+`freeze`, `thaw`, `turn`, `end`. The log keeps the last 60.
+
 ## Open
 
 - **Not built:** the Reactions speech balloons (§11 Q8, a new feature to approve or drop); the debug menu that
-  forces edge states (§9 step 15); these motions: BOUGHT! stamp on the row, the Line-Up refill flips, Blocked (CLANG,
-  the takeover shrinking), Take it draining, Shuffle, Weakness gained, Destroyed, the number roll.
-- **Art** exists for 17 cards and 4 heroes; the rest fall back to rays in the type colour with the type mark (§11 Q19).
+  forces edge states (§9 step 15).
+- **Motion to check on phones** (HANDOFF_DC_MOTION.md, "Check on a phone" and its open questions: the 900 ms tap lock
+  on the attack takeover, PACE 1.25).
 - **Changed from the handoff at the user's request:** rays (attack, reveal, heroes dealt, a card read in full, the winner) turn for as long as the screen is up (`dc-spin-loop`, one turn per 40 s; the handoff turned them once); played cards lie at angles on the table (`TOSS_ANGLE`, `TOSS_Y` in `Views.tsx`); the Power burst holds only the number, with its label on an ink tag across the lower points; no "Say it out loud" line in the lobby; the hand (at least three rows) and the rack's rows fill the screen instead of stopping at 118 and 80 px, their type and art growing with the card (container query units, never below the drawn sizes).
 - **Reading before buying (the user's request):** tapping a card on the rack (a row, the Kick, the Super-Villain) opens it in full with BUY FOR N (DEFEAT FOR N); only the gold BUY strip buys in one tap. The design bought on any tap of an affordable row.
 - **Full covers grow with the phone:** a card read in full, a reveal and your hero are `coverWidth()` wide (300 to

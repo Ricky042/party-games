@@ -1,4 +1,8 @@
-/* motion-dc.css — Newsstand motion. CSS only; each animation plays once per event and never loops.
+/* motion-dc.css · version 2 — Newsstand motion. CSS transforms, opacity and clip-path only (no layout animation).
+   Everything plays once per event. Two things loop: the rays (dc-spin-loop) and the idle shimmer on gold buttons you
+   can use now (dc-shimmer). Version 1's classes are unchanged; version 2 adds arc, arc-out, tear-l/-r, drain, desat,
+   punch, dots-in, zip, glint, float, flash, beacon, wobble, knock, page-in/-out, streak, shiver, tick and shimmer, and the
+   [data-dc-reduced] scope. Skipping to the end is done in JS (Element.getAnimations().finish(), see MotionRoot.tsx).
    Use: class="dc-anim dc-<name> dc-ease-<easing>" plus custom properties
      --d  duration (ms)      --t  delay (ms)
      and the per-keyframe vars noted below (--dx, --dy, --k, --ra, --rb, --y, --rot, ...).
@@ -176,3 +180,166 @@
    Destroyed          halves (clip-path inset 0 50% 0 0 / 0 0 0 50%): away 600 in @160 · RRRIP! slam 200 @160 · splat ring 400 @160 · next tile fly 220 @700
    Reactions          tray: rise 200 @120 · balloons slam --k .3 180 snap, 60 apart · sent balloon: slam 220 snap, fade-out 200 after 1.5s hold
    --------------------------------------------------------------------------- */
+
+/* ═══ Round 2 additions ═════════════════════════════════════════════════════════════════════════════════════
+   For the motion layer (src/components/dc/motion/: useDcMotion plans each beat, MotionRoot draws the travelling
+   pieces). Same use as above: dc-anim dc-<name> dc-ease-<easing> + vars. Only dc-spin-loop and dc-shimmer loop.
+   See HANDOFF_DC_MOTION.md. */
+
+.dc-x2 { animation-iteration-count: 2; }                    /* beacon: two pulses */
+.dc-ease-drop { --dc-ease: cubic-bezier(.55,0,.9,.5); }     /* falling pieces (tear halves) */
+.dc-3d { perspective: 700px; }                              /* parent of a flip */
+
+/* arc — Travel in from (--dx,--dy) on a curve lifted --lift (40px) at the middle, scaled --k0 → --kz (1.15) at the top → 1, rotated --r0 → --r1. Every card moving between places. Reduced: fade in. */
+@keyframes dc-arc { 0% { transform:translate(var(--dx,0px),var(--dy,0px)) scale(var(--k0,1)) rotate(var(--r0,0deg));opacity:var(--o0,1) } 50% { transform:translate(calc(var(--dx,0px) * .45),calc(var(--dy,0px) * .45 - var(--lift,40px))) scale(calc((var(--k0,1) + var(--kz,1.15)) / 2)) rotate(calc(var(--r1,0deg) * .5)) } 100% { transform:translate(0,0) scale(1) rotate(var(--r1,0deg));opacity:1 } }
+.dc-arc { animation-name: dc-arc; }
+@media (prefers-reduced-motion: reduce) { .dc-arc { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:var(--t,0ms);animation-timing-function:linear; } }
+
+/* arc-out — Leave on a lifted curve to (--dx,--dy), shrinking to --k1 (.3), ending at opacity --o1 (0). A card going to Bought, a discard pile or a player's token. Pair with dc-fwd. Reduced: fade out. */
+@keyframes dc-arc-out { 0% { transform:rotate(var(--r1,0deg));opacity:1 } 50% { transform:translate(calc(var(--dx,0px) * .55),calc(var(--dy,0px) * .55 - var(--lift,40px))) scale(calc((1 + var(--k1,.3)) / 2)) rotate(var(--r0,0deg));opacity:1 } 100% { transform:translate(var(--dx,0px),var(--dy,0px)) scale(var(--k1,.3)) rotate(var(--r0,0deg));opacity:var(--o1,0) } }
+.dc-arc-out { animation-name: dc-arc-out; }
+@media (prefers-reduced-motion: reduce) { .dc-arc-out { animation-name:dc-rm-out;animation-duration:150ms;animation-delay:var(--t,0ms);animation-timing-function:linear; } }
+
+/* tear-l — Destroyed: the left half (clip-path: inset(0 50% 0 0)) jolts, then falls away turning. Reduced: fade out. */
+@keyframes dc-tear-l { 0% { transform:none;opacity:1 } 18% { transform:translate(-4px,-3px) rotate(-4deg);opacity:1 } 100% { transform:translate(-48px,150px) rotate(-32deg);opacity:0 } }
+.dc-tear-l { animation-name: dc-tear-l; }
+@media (prefers-reduced-motion: reduce) { .dc-tear-l { animation-name:dc-rm-out;animation-duration:150ms;animation-delay:var(--t,0ms);animation-timing-function:linear; } }
+
+/* tear-r — Destroyed: the right half (clip-path: inset(0 0 0 50%)). Reduced: fade out. */
+@keyframes dc-tear-r { 0% { transform:none;opacity:1 } 18% { transform:translate(4px,-5px) rotate(5deg);opacity:1 } 100% { transform:translate(52px,140px) rotate(36deg);opacity:0 } }
+.dc-tear-r { animation-name: dc-tear-r; }
+@media (prefers-reduced-motion: reduce) { .dc-tear-r { animation-name:dc-rm-out;animation-duration:150ms;animation-delay:var(--t,0ms);animation-timing-function:linear; } }
+
+/* drain — Take it: the attack takeover drains down out of the screen (clipped from the top). Reduced: fade out. */
+@keyframes dc-drain { from { clip-path:inset(0 0 0 0) } to { clip-path:inset(100% 0 0 0) } }
+.dc-drain { animation-name: dc-drain; }
+@media (prefers-reduced-motion: reduce) { .dc-drain { animation-name:dc-rm-out;animation-duration:150ms;animation-delay:var(--t,0ms);animation-timing-function:linear; } }
+
+/* desat — Take it: a grey sheet over the takeover fading up to --o (.55) before it drains. Put it on an absolute
+   inset:0 child, background #6f655a, opacity 0. Reduced: kept (it is a fade). */
+@keyframes dc-desat { from { opacity:0 } to { opacity:var(--o,.55) } }
+.dc-desat { animation-name: dc-desat; }
+
+/* punch — A picture punching in: zoom to --kz (1.22), settling at --kz2 (1.08). Reveal, attack card, hero dealt. Reduced: none. */
+@keyframes dc-punch { 0% { transform:scale(1) } 35% { transform:scale(var(--kz,1.22)) } 100% { transform:scale(var(--kz2,1.08)) } }
+.dc-punch { animation-name: dc-punch; }
+@media (prefers-reduced-motion: reduce) { .dc-punch { animation:none; } }
+
+/* dots-in — Printing in: the element opens as a circle from its middle while fading up. New Line-Up card, next
+   Super-Villain, frost strip. Reduced: fade in. */
+@keyframes dc-dots-in { from { clip-path:circle(0% at 50% 50%);opacity:.3 } to { clip-path:circle(75% at 50% 50%);opacity:1 } }
+.dc-dots-in { animation-name: dc-dots-in; }
+@media (prefers-reduced-motion: reduce) { .dc-dots-in { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:var(--t,0ms);animation-timing-function:linear; } }
+
+/* zip — A line drawing on: an SVG path with pathLength="1" stroke-dasharray="1". Attack lines between tokens, the crack across a defeated Super-Villain. Reduced: fade in. */
+@keyframes dc-zip { from { stroke-dashoffset:1 } to { stroke-dashoffset:0 } }
+.dc-zip { animation-name: dc-zip; }
+@media (prefers-reduced-motion: reduce) { .dc-zip { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:var(--t,0ms);animation-timing-function:linear; } }
+
+/* glint — A white sheen sweeping across a card once (bought, refilled, dealt). Put it on a 40%-wide stripe inside an overflow:hidden card. Reduced: hidden. */
+@keyframes dc-glint { from { transform:translateX(-140%) skewX(-20deg);opacity:1 } to { transform:translateX(340%) skewX(-20deg);opacity:1 } }
+.dc-glint { animation-name: dc-glint; }
+@media (prefers-reduced-motion: reduce) { .dc-glint { animation:none;opacity:0; } }
+
+/* float — A tag floating up off something and fading: +N Power, −1 VP, BLOCKED, OOF on a token. Reduced: fade in (then the beat removes it). */
+@keyframes dc-float { 0% { opacity:0;transform:translateY(6px) scale(.6) } 18% { opacity:1;transform:translateY(0) scale(1.12) } 70% { opacity:1;transform:translateY(-16px) scale(1) } 100% { opacity:0;transform:translateY(-28px) scale(1) } }
+.dc-float { animation-name: dc-float; }
+@media (prefers-reduced-motion: reduce) { .dc-float { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:var(--t,0ms);animation-timing-function:linear; } }
+
+/* flash — Something that just changed (a count, the Bought tray, your discard): a gold sheet behind it fading out.
+   Put it on an absolute inset:0 child, background #f4cd4b, z-index -1 or under the text. Reduced: kept (it is a fade). */
+@keyframes dc-flash { from { opacity:.9 } to { opacity:0 } }
+.dc-flash { animation-name: dc-flash; }
+
+/* beacon — An ink ring pulsing out from a token: whose turn it now is (add dc-x2). Reduced: hidden (the ▶ pill already says it). */
+@keyframes dc-beacon { from { opacity:.9;transform:scale(1) } to { opacity:0;transform:scale(2.3) } }
+.dc-beacon { animation-name: dc-beacon; }
+@media (prefers-reduced-motion: reduce) { .dc-beacon { animation:none;opacity:0; } }
+
+/* wobble — A sound-effect word settling after its slam: rocks about --rb. Reduced: none. */
+@keyframes dc-wobble { 0% { transform:rotate(var(--rb,0deg)) } 30% { transform:rotate(calc(var(--rb,0deg) + 5deg)) } 60% { transform:rotate(calc(var(--rb,0deg) - 3deg)) } 100% { transform:rotate(var(--rb,0deg)) } }
+.dc-wobble { animation-name: dc-wobble; }
+@media (prefers-reduced-motion: reduce) { .dc-wobble { animation:none; } }
+
+/* knock — A player's token knocked by an attack seen from outside: jolts away from --kx and back. Reduced: none. */
+@keyframes dc-knock { 0%,100% { transform:none } 20% { transform:translateX(var(--kx,6px)) rotate(8deg) } 45% { transform:translateX(calc(var(--kx,6px) * -.6)) rotate(-5deg) } 70% { transform:translateX(calc(var(--kx,6px) * .3)) rotate(2deg) } }
+.dc-knock { animation-name: dc-knock; }
+@media (prefers-reduced-motion: reduce) { .dc-knock { animation:none; } }
+
+/* page-in — Hand ↔ rack: the new screen turns in from --x (100% = from the right) like a page. Reduced: fade in. */
+@keyframes dc-page-in { from { transform:translateX(var(--x,100%)) rotateY(var(--ry,-10deg));transform-origin:var(--ox,left) center } to { transform:none;transform-origin:var(--ox,left) center } }
+.dc-page-in { animation-name: dc-page-in; }
+@media (prefers-reduced-motion: reduce) { .dc-page-in { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:var(--t,0ms);animation-timing-function:linear; } }
+
+/* page-out — Hand ↔ rack: the old screen slides away to --x (−30%) and dims. Reduced: fade out. */
+@keyframes dc-page-out { from { transform:none;opacity:1 } to { transform:translateX(var(--x,-30%));opacity:.4 } }
+.dc-page-out { animation-name: dc-page-out; }
+@media (prefers-reduced-motion: reduce) { .dc-page-out { animation-name:dc-rm-out;animation-duration:150ms;animation-delay:var(--t,0ms);animation-timing-function:linear; } }
+
+/* streak — Speed lines behind a fast move (a card played, the takeover arriving): stretch out and fade. Reduced: hidden. */
+@keyframes dc-streak { 0% { opacity:0;transform:scaleX(.2) } 30% { opacity:.9 } 100% { opacity:0;transform:scaleX(1.5) } }
+.dc-streak { animation-name: dc-streak; }
+@media (prefers-reduced-motion: reduce) { .dc-streak { animation:none;opacity:0; } }
+
+/* shiver — A hero just frozen by Captain Cold: a fine tremor, once. Reduced: none. */
+@keyframes dc-shiver { 0%,100% { transform:none } 15%,45%,75% { transform:translateX(-1.5px) } 30%,60%,90% { transform:translateX(1.5px) } }
+.dc-shiver { animation-name: dc-shiver; }
+@media (prefers-reduced-motion: reduce) { .dc-shiver { animation:none; } }
+
+/* tick — An away player's countdown: a ring that empties over --d (30000ms), linear, by turning a half-covered disc
+   (transform only). The seconds are also written out, so reduced motion drops the ring. Reduced: hidden. */
+@keyframes dc-tick { from { transform:rotate(0deg) } to { transform:rotate(-360deg) } }
+.dc-tick { animation-name: dc-tick; }
+@media (prefers-reduced-motion: reduce) { .dc-tick { animation:none;opacity:0; } }
+
+/* shimmer — A sheen crossing a gold button you can use now (BUY strips you can afford, the primary button), every
+   3.2 s. Put it on a 30%-wide white stripe child (opacity .55) inside the overflow:hidden button. Loops. Reduced: none. */
+@keyframes dc-shimmer { 0%,72% { transform:translateX(-180%) skewX(-20deg) } 100% { transform:translateX(420%) skewX(-20deg) } }
+.dc-shimmer { animation: dc-shimmer calc(3.2s * var(--dc-speed)) ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .dc-shimmer { animation:none;opacity:0; } }
+
+/* The same reduced-motion fallbacks under [data-dc-reduced] on any ancestor: an in-game "Reduce motion" setting
+   (and the review canvases' toggle). Generated from the @media rules above; keep them in step. */
+[data-dc-reduced] .dc-fly { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:calc(var(--t,0ms) * var(--dc-speed));animation-timing-function:linear; }
+[data-dc-reduced] .dc-away { animation-name:dc-rm-out;animation-duration:150ms;animation-delay:calc(var(--t,0ms) * var(--dc-speed));animation-timing-function:linear; }
+[data-dc-reduced] .dc-slam { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:calc(var(--t,0ms) * var(--dc-speed));animation-timing-function:linear; }
+[data-dc-reduced] .dc-rise { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:calc(var(--t,0ms) * var(--dc-speed));animation-timing-function:linear; }
+[data-dc-reduced] .dc-sink { animation-name:dc-rm-out;animation-duration:150ms;animation-delay:calc(var(--t,0ms) * var(--dc-speed));animation-timing-function:linear; }
+[data-dc-reduced] .dc-fade-in { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:calc(var(--t,0ms) * var(--dc-speed));animation-timing-function:linear; }
+[data-dc-reduced] .dc-fade-out { animation-name:dc-rm-out;animation-duration:150ms;animation-delay:calc(var(--t,0ms) * var(--dc-speed));animation-timing-function:linear; }
+[data-dc-reduced] .dc-pop { animation:none; }
+[data-dc-reduced] .dc-squash { animation:none; }
+[data-dc-reduced] .dc-press { animation:none; }
+[data-dc-reduced] .dc-lift { animation:none; }
+[data-dc-reduced] .dc-shake { animation:none; }
+[data-dc-reduced] .dc-spin { animation:none; }
+[data-dc-reduced] .dc-spin-loop { animation:none; }
+[data-dc-reduced] .dc-flip-a { animation:none;opacity:0; }
+[data-dc-reduced] .dc-flip-b { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:calc(var(--t,0ms) * var(--dc-speed));animation-timing-function:linear; }
+[data-dc-reduced] .dc-wipe { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:calc(var(--t,0ms) * var(--dc-speed));animation-timing-function:linear; }
+[data-dc-reduced] .dc-unwipe { animation-name:dc-rm-out;animation-duration:150ms;animation-delay:calc(var(--t,0ms) * var(--dc-speed));animation-timing-function:linear; }
+[data-dc-reduced] .dc-ring { animation:none;opacity:0; }
+[data-dc-reduced] .dc-unroll { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:calc(var(--t,0ms) * var(--dc-speed));animation-timing-function:linear; }
+[data-dc-reduced] .dc-roll-in { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:calc(var(--t,0ms) * var(--dc-speed));animation-timing-function:linear; }
+[data-dc-reduced] .dc-roll-out { animation-name:dc-rm-out;animation-duration:150ms;animation-delay:calc(var(--t,0ms) * var(--dc-speed));animation-timing-function:linear; }
+[data-dc-reduced] .dc-fall { animation:none;opacity:0; }
+[data-dc-reduced] .dc-arc { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:calc(var(--t,0ms) * var(--dc-speed));animation-timing-function:linear; }
+[data-dc-reduced] .dc-arc-out { animation-name:dc-rm-out;animation-duration:150ms;animation-delay:calc(var(--t,0ms) * var(--dc-speed));animation-timing-function:linear; }
+[data-dc-reduced] .dc-tear-l { animation-name:dc-rm-out;animation-duration:150ms;animation-delay:calc(var(--t,0ms) * var(--dc-speed));animation-timing-function:linear; }
+[data-dc-reduced] .dc-tear-r { animation-name:dc-rm-out;animation-duration:150ms;animation-delay:calc(var(--t,0ms) * var(--dc-speed));animation-timing-function:linear; }
+[data-dc-reduced] .dc-drain { animation-name:dc-rm-out;animation-duration:150ms;animation-delay:calc(var(--t,0ms) * var(--dc-speed));animation-timing-function:linear; }
+[data-dc-reduced] .dc-punch { animation:none; }
+[data-dc-reduced] .dc-dots-in { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:calc(var(--t,0ms) * var(--dc-speed));animation-timing-function:linear; }
+[data-dc-reduced] .dc-zip { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:calc(var(--t,0ms) * var(--dc-speed));animation-timing-function:linear; }
+[data-dc-reduced] .dc-glint { animation:none;opacity:0; }
+[data-dc-reduced] .dc-float { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:calc(var(--t,0ms) * var(--dc-speed));animation-timing-function:linear; }
+[data-dc-reduced] .dc-beacon { animation:none;opacity:0; }
+[data-dc-reduced] .dc-wobble { animation:none; }
+[data-dc-reduced] .dc-knock { animation:none; }
+[data-dc-reduced] .dc-page-in { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:calc(var(--t,0ms) * var(--dc-speed));animation-timing-function:linear; }
+[data-dc-reduced] .dc-page-out { animation-name:dc-rm-out;animation-duration:150ms;animation-delay:calc(var(--t,0ms) * var(--dc-speed));animation-timing-function:linear; }
+[data-dc-reduced] .dc-streak { animation:none;opacity:0; }
+[data-dc-reduced] .dc-shiver { animation:none; }
+[data-dc-reduced] .dc-tick { animation:none;opacity:0; }
+[data-dc-reduced] .dc-shimmer { animation:none;opacity:0; }
+

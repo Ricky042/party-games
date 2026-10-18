@@ -138,5 +138,13 @@ export function logLine(st: DcState, e: DcState['log'][number]): string {
     case 'reveal': return e.by ? `${who} revealed ${card}.` : `New Super-Villain: ${card}.`
     case 'turn': return `${who}'s turn.`
     case 'end': return 'The end.'
+    case 'draw': return `${who} drew ${e.count ?? 1} card${(e.count ?? 1) > 1 ? 's' : ''}.`
+    case 'discard': return `${who} discarded ${card}.`
+    case 'shuffle': return `${who} shuffled their discard pile.`
+    case 'topdeck': return `${who} put ${card || 'a card'} on top of their deck.`
+    case 'cleanup': return `${who} ended their turn.`
+    case 'refill': return 'The Line-Up refilled.'
+    case 'freeze': return 'Captain Cold froze every hero.'
+    case 'thaw': return 'The heroes thawed.'
   }
 }

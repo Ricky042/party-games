@@ -3,6 +3,7 @@ import type { CardFaceData, Stamp } from './types';
 import { color, font, size, radius, border, shadow, typeLabel } from './tokens';
 import { TypeMark } from './marks';
 import { CardArt } from './CardArt';
+import { Shimmer } from './motion/pieces';
 
 export type CardFaceVariant = 'tile' | 'row' | 'mini' | 'full';
 
@@ -29,6 +30,8 @@ export interface CardFaceProps {
   footer?: React.ReactNode;
   onPress?: () => void;
   style?: React.CSSProperties;
+  /** data-dc anchor name, so motion can find this card (hand:<key>, lineUp:<i>, justBought). */
+  anchor?: string;
 }
 
 const costBox = (w: number | string, h: number | string, fs: number | string, bw: number): React.CSSProperties => ({
@@ -59,7 +62,7 @@ const fullTextSize = (t: string) => (t.length <= 60 ? size.rulesFull : t.length 
 export function CardFace(p: CardFaceProps) {
   const { card, variant } = p;
   const label = card.name + ', ' + typeLabel[card.type] + ', cost ' + card.cost + '. ' + card.text;
-  const common = { role: p.onPress ? 'button' : undefined, 'aria-label': label, 'aria-pressed': p.selectable ? !!p.selected : undefined, onClick: p.onPress } as const;
+  const common = { role: p.onPress ? 'button' : undefined, 'aria-label': label, 'aria-pressed': p.selectable ? !!p.selected : undefined, onClick: p.onPress, 'data-dc': p.anchor } as const;
 
   if (variant === 'tile') {
     return (
@@ -104,7 +107,7 @@ export function CardFace(p: CardFaceProps) {
         </div>
         {p.buy ? (
           <div role={p.onBuy ? 'button' : undefined} aria-label={p.onBuy ? 'Buy ' + card.name : undefined} onClick={p.onBuy ? ev => { ev.stopPropagation(); p.onBuy!(); } : undefined}
-            style={{ width: 54, flex: 'none', background: color.gold, borderLeft: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 20, letterSpacing: '.05em', color: color.ink, cursor: p.onBuy ? 'pointer' : undefined }}>BUY</div>
+            style={{ width: 54, flex: 'none', background: color.gold, borderLeft: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 20, letterSpacing: '.05em', color: color.ink, cursor: p.onBuy ? 'pointer' : undefined, position: 'relative', overflow: 'hidden' }}>BUY{p.onBuy ? <Shimmer /> : null}</div>
         ) : p.need && p.need > 0 ? (
           <div style={{ width: 54, flex: 'none', borderLeft: '2px dashed ' + color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, textAlign: 'center', color: color.ink }}>
             <div style={{ fontFamily: font.display, fontSize: 18, lineHeight: 1 }}>+{p.need}</div>

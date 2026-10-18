@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DcAnswer, DcPrompt, DcState } from '../types/dc'
 import {
-  answerDc, baseId, buildDcPlayer, buildInitialDcState, buyCard, canAct, cardOf, dcPatch, endTurn, normalizeDc, ownedCards,
+  answerDc, baseId, buildDcPlayer, buildInitialDcState, buyCard, canAct, cardOf, dcPatch, defaultAnswer, endTurn, normalizeDc, ownedCards,
   playAll, playCard, priceOf, riddlerGain, startDc, vpOf,
 } from './dcLogic'
 import { MAIN_DECK } from '../data/dcCards'
@@ -287,4 +287,39 @@ describe('DC: whole games', () => {
       expect(st.scores).toHaveLength(n)
     }
   }, 120_000)
+})
+
+describe('DC: the log the motion reads', () => {
+  it('play carries its Power; a Line-Up buy its slot; a defeat no buy; the end of a turn cleanup and refill', () => {
+    let st = table(2, { p0: ['superStrength#0', 'superStrength#1', 'kick#0'] })
+    st.players.p1.hand = []
+    st = playCard(st, 'p0', 'superStrength#0')!
+    expect(st.log.find(e => e.kind === 'play' && e.card === 'superStrength#0')?.power).toBe(5)
+    st = playAll(st, 'p0')!
+    const target = st.lineUp[2]
+    st = buyCard(st, 'p0', { from: 'lineUp', inst: target })!
+    expect(st.log.find(e => e.kind === 'buy' && e.card === target)).toMatchObject({ from: 'lineUp', slot: 2 })
+    st.turn!.power = 20
+    const sv = st.superVillains[0]
+    st = buyCard(st, 'p0', { from: 'superVillain' })!
+    expect(st.log.some(e => e.kind === 'buy' && e.card === sv)).toBe(false)
+    expect(st.log.find(e => e.kind === 'defeat')).toMatchObject({ card: sv, from: 'superVillain' })
+    st.superVillains[0] = 'lexLuthor#0'
+    st = endTurn(st, 'p0')!
+    const kinds = st.log.map(e => e.kind)
+    expect(kinds.indexOf('cleanup')).toBeLessThan(kinds.indexOf('refill'))
+    expect(st.log.find(e => e.kind === 'refill')?.slots).toContain(2)
+  })
+
+  it('only a Super-Villain is logged as a reveal', () => {
+    for (let g = 0; g < 10; g++) {
+      let st = startDc(lobby(3), g * 31) as DcState
+      for (let i = 0; i < 400 && st.phase === 'playing'; i++) {
+        if (st.pending) { const pid = Object.keys(st.pending.prompts).find(id => !st.pending!.answers[id])!; st = answerDc(st, pid, defaultAnswer(st.pending.prompts[pid]))!; continue }
+        const pid = st.turn!.pid
+        st = (st.players[pid].hand.length ? playCard(st, pid, st.players[pid].hand[0]) : null) ?? endTurn(st, pid) ?? st
+        for (const e of st.log) if (e.kind === 'reveal') expect(e.by).toBe('')
+      }
+    }
+  })
 })

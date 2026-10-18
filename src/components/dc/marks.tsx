@@ -1,6 +1,7 @@
 import type { CardArtData, CardType, HeroId } from './types';
 import { typeMarkPath, burstPath, heroArt } from './art';
 import { ART_IMAGES } from './artImages';
+import { RollingNumber } from './motion/RollingNumber';
 import { color, font, typeColor } from './tokens';
 
 export function TypeMark({ type, size = 12, outline = 2.4 }: { type: CardType; size?: number; outline?: number }) {
@@ -12,7 +13,7 @@ export function TypeMark({ type, size = 12, outline = 2.4 }: { type: CardType; s
 }
 
 /** The Power burst with a number and a small label (POWER, TO SPEND). Sizes used: 98, 76, 64. */
-export function PowerBurst({ value, label = 'POWER', size = 98, outline = color.ink }: { value: number | string; label?: string; size?: number; outline?: string }) {
+export function PowerBurst({ value, label = 'POWER', size = 98, outline = color.ink, rollDelay = 0 }: { value: number | string; label?: string; size?: number; outline?: string; rollDelay?: number }) {
   return (
     <div style={{ position: 'relative', width: size, height: size, flex: 'none' }} role="img" aria-label={value + ' ' + label.toLowerCase()}>
       <svg width={size} height={size} viewBox="0 0 24 24" style={{ position: 'absolute', inset: 0 }} aria-hidden>
@@ -21,7 +22,8 @@ export function PowerBurst({ value, label = 'POWER', size = 98, outline = color.
       {/* The number alone sits in the star; the label is an ink tag across its lower points (the star's middle is
           too small for both). */}
       <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', paddingBottom: Math.round(size * 0.06), color: color.ink,
-        fontFamily: font.display, fontSize: Math.round(size * (String(value).length > 1 ? 0.36 : 0.42)), lineHeight: 1 }}>{value}</div>
+        fontFamily: font.display, fontSize: Math.round(size * (String(value).length > 1 ? 0.36 : 0.42)), lineHeight: 1 }}>
+        {typeof value === 'number' ? <RollingNumber value={value} delay={rollDelay} step={70} /> : value}</div>
       <div style={{ position: 'absolute', left: '50%', bottom: Math.round(size * 0.05), transform: 'translateX(-50%)', background: color.ink, color: color.card, borderRadius: 3,
         padding: '2px 6px 1px', fontFamily: font.body, fontWeight: 700, fontSize: 10.5, lineHeight: 1, letterSpacing: '.06em', whiteSpace: 'nowrap' }}>{label}</div>
     </div>

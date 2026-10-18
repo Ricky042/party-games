@@ -13,6 +13,8 @@ import {
   AttackView, CardView, ChoiceView, DefeatedBanner, HandView, HeroView, HeroesDealtView, PilesView, PlayerView, RackView, RevealView, WatchView, YourTurnBanner,
 } from '../components/dc/Views'
 import type { ChoiceCard, PileTab, TableCard } from '../components/dc/Views'
+import { MotionRoot, useDcMotion, useExit, EXIT, A } from '../components/dc/motion'
+import type { DcMotion } from '../components/dc/motion'
 import {
   actOf, askingCardOf, attackText, defenseLine, faceOf, heroName, heroText, logLine, playerLabel, seatsOf, takeItLine,
 } from '../components/dc/view'
@@ -36,6 +38,21 @@ const lastN = (st: DcState, pred: (e: DcState['log'][number]) => boolean) => [..
  * player after 30 s and passes an away player's turn.
  */
 export function DcGameScreen({ game }: { game: GameHook }) {
+  const { dcGameState: gs, myPlayerId: me } = game
+  const motion = useDcMotion({
+    log: gs?.log, me, seats: gs?.seatOrder ?? [],
+    face: inst => faceOf(inst), isWeakness: inst => baseId(inst) === 'weakness',
+    lineUp: gs?.lineUp ?? [], hand: gs?.players[me]?.hand ?? [], turn: gs?.turn?.pid ?? '',
+  })
+  return (
+    <MotionRoot {...motion.root}>
+      <DcGameBody game={game} motion={motion} />
+    </MotionRoot>
+  )
+}
+
+/** The screen itself; DcGameScreen wraps it in the motion layer (components/dc/motion). */
+function DcGameBody({ game, motion }: { game: GameHook; motion: DcMotion }) {
   const { dcGameState: gs, myPlayerId: me, dcAmHost, updateRoomPaths, leaveGame } = game
   const isAway = useIsAway()
   const gsRef = useRef(gs)
@@ -48,6 +65,8 @@ export function DcGameScreen({ game }: { game: GameHook }) {
   const [choiceTab, setChoiceTab] = useState('')
   const [leaving, setLeaving] = useState(false)
   const [heroOpen, setHeroOpen] = useState(false)
+  type AttackProps = React.ComponentProps<typeof AttackView>
+  const attackExit = useExit<AttackProps, 'blocked' | 'taken'>()
   const [busy, setBusy] = useState(false)
   // What this phone has already shown (log numbers), so a reload replays nothing old.
   const [seenReveal, setSeenReveal] = useState(() => (gs ? lastN(gs, e => e.kind === 'reveal' && !e.by) : 0))
@@ -58,7 +77,6 @@ export function DcGameScreen({ game }: { game: GameHook }) {
   const lastTurnSeen = useRef(gs ? lastN(gs, e => e.kind === 'turn' && e.by === me) : 0)
   const lastDefeatSeen = useRef(gs ? lastN(gs, e => e.kind === 'defeat') : 0)
   const skipHits = useRef(0)
-  const playedBefore = useRef(gs?.turn?.playedInsts.length ?? 0)
   const settling = useRef(0)
   const awaySince = useRef<Record<string, number>>({})
   const acting = useRef(false)
@@ -114,7 +132,6 @@ export function DcGameScreen({ game }: { game: GameHook }) {
     const hit = lastN(gs, e => e.kind === 'hit' && e.by === me)
     if (hit > ackHit) { skipHits.current -= 1; setAckHit(hit) }
   }, [gs, me, ackHit])
-  useEffect(() => { playedBefore.current = gs?.turn?.playedInsts.length ?? 0 })
 
   // Away players: the host answers for them, and passes their turn, after AWAY_MS. Everyone counts down.
   const awayIds = gs ? gs.seatOrder.filter(id => isAway(id)) : []
@@ -158,7 +175,7 @@ export function DcGameScreen({ game }: { game: GameHook }) {
 
   // ── Pieces every view uses ──
   const played: TableCard[] = t.playedInsts.map((inst, i) => ({
-    key: inst + '@' + i, card: faceOf(inst), powerTag: printedPower(baseId(inst)), fresh: i >= playedBefore.current,
+    key: inst + '@' + i, card: faceOf(inst), powerTag: printedPower(baseId(inst)),
   }))
   const lineUp = (mine: boolean): LineUpProps => {
     const svCost = superVillainCost(gs)
@@ -175,9 +192,9 @@ export function DcGameScreen({ game }: { game: GameHook }) {
       } : null,
       weaknessCount: gs.weaknesses.length, mainDeckCount: gs.mainDeck.length,
       onOpen: target => {
-        if (target === 'kick') { const k = gs.kicks[gs.kicks.length - 1]; if (k) setZoom({ inst: k, from: 'kick' }) }
-        else if (target === 'superVillain') { const sv = gs.superVillains[0]; if (sv && gs.svFaceUp) setZoom({ inst: sv, from: 'superVillain' }) }
-        else { const c = gs.lineUp[target]; if (c) setZoom({ inst: c, from: 'lineUp', index: target }) }
+        if (target === 'kick') { const k = gs.kicks[gs.kicks.length - 1]; if (k) { motion.zoomFrom(A.kick); setZoom({ inst: k, from: 'kick' }) } }
+        else if (target === 'superVillain') { const sv = gs.superVillains[0]; if (sv && gs.svFaceUp) { motion.zoomFrom(A.superVillain); setZoom({ inst: sv, from: 'superVillain' }) } }
+        else { const c = gs.lineUp[target]; if (c) { motion.zoomFrom(A.lineUp(target)); setZoom({ inst: c, from: 'lineUp', index: target }) } }
       },
       onBuy: target => {
         if (!can || busy) return
@@ -225,28 +242,36 @@ export function DcGameScreen({ game }: { game: GameHook }) {
   }
 
   // ── S4 · An attack: your Defense prompt, or (no Defense in hand) a hit to acknowledge ──
+  // After BLOCK or TAKE IT the takeover stays drawn, with the props it had, for its exit (motion/useExit).
+  if (attackExit.exiting) {
+    const x = attackExit.exiting
+    return <AttackView {...x.props} exit={x.kind} blockedKey={x.detail} />
+  }
   if (prompt?.kind === 'defend') {
     const fa = prompt.by === ''
     const attackName = dcCard(prompt.cardId).name
-    const others = othersLine(gs, me, isAway, awayLeft)
+    const attackProps: AttackProps = {
+      compact, attackCard: faceOf(prompt.cardId, false), attackText: attackText(prompt.cardId, fa),
+      caption: fa ? `${attackName} attacks every player.` : `${playerLabel(gs, prompt.by)} played ${attackName} on you.`,
+      defenses: prompt.cards.map(c => ({ key: c, card: faceOf(c), line: defenseLine(c, attackName) })),
+      others: othersLine(gs, me, isAway, awayLeft), takeIt: takeItLine(prompt.cardId, fa, gs), onTake: () => {},
+    }
     return (
-      <AttackView compact={compact} attackCard={faceOf(prompt.cardId, false)} attackText={attackText(prompt.cardId, fa)}
-        caption={fa ? `${attackName} attacks every player.` : `${playerLabel(gs, prompt.by)} played ${attackName} on you.`}
-        defenses={prompt.cards.map(c => ({ key: c, card: faceOf(c), line: defenseLine(c, attackName) }))}
-        others={others} takeIt={takeItLine(prompt.cardId, fa, gs)}
-        onBlock={key => { skipHits.current = 0; void save(s => answerDc(s, me, { cards: [key] })) }}
-        onTake={() => { skipHits.current += 1; void save(s => answerDc(s, me, { cards: [] })) }} />
+      <AttackView {...attackProps}
+        onBlock={key => { skipHits.current = 0; attackExit.start(attackProps, 'blocked', EXIT.blocked, key); void save(s => answerDc(s, me, { cards: [key] })) }}
+        onTake={() => { skipHits.current += 1; attackExit.start(attackProps, 'taken', EXIT.taken); void save(s => answerDc(s, me, { cards: [] })) }} />
     )
   }
   const hit = [...gs.log].reverse().find(e => e.kind === 'hit' && e.by === me)
   if (hit && hit.n > ackHit && hit.card && !skipHits.current) {
     const attack = [...gs.log].reverse().find(e => e.kind === 'attack' && e.n < hit.n && e.card === hit.card)
     if (attack) {
-      return (
-        <AttackView compact={compact} attackCard={faceOf(hit.card, false)} attackText={attackText(hit.card, false)}
-          caption={`${playerLabel(gs, attack.by)} played ${dcCard(hit.card).name} on you.`} defenses={[]} others={othersLine(gs, me, isAway, awayLeft)}
-          takeIt={takeItLine(hit.card, false, gs)} onTake={() => setAckHit(hit.n)} />
-      )
+      const hitProps: AttackProps = {
+        compact, attackCard: faceOf(hit.card, false), attackText: attackText(hit.card, false),
+        caption: `${playerLabel(gs, attack.by)} played ${dcCard(hit.card).name} on you.`, defenses: [], others: othersLine(gs, me, isAway, awayLeft),
+        takeIt: takeItLine(hit.card, false, gs), onTake: () => {},
+      }
+      return <AttackView {...hitProps} onTake={() => { attackExit.start(hitProps, 'taken', EXIT.taken); setAckHit(hit.n) }} />
     }
   }
 
@@ -342,7 +367,7 @@ export function DcGameScreen({ game }: { game: GameHook }) {
       : t.playedIds.length ? `${heroName(p.hero)} · ${heroText(p.hero)}` : undefined
     if (view === 'rack') {
       return (
-        <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => setView('hand')}
+        <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => { motion.page(-1); setView('hand') }}
           lineUp={lineUp(true)} bought={t.gained.map(c => faceOf(c))} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)}
           riddler={t.riddler ? { canPay: can && t.power >= 3 && gs.mainDeck.length > 0, onPay: () => void save(s => riddlerGain(s, me)) } : undefined}
           onEndTurn={() => { if (!can || busy) return; setView('hand'); void save(s => endTurn(s, me)) }} />
@@ -350,8 +375,8 @@ export function DcGameScreen({ game }: { game: GameHook }) {
     }
     return (
       <HandView seats={seats} onSeat={onSeat} played={played} power={t.power} note={note} compact={compact}
-        hand={p.hand.map(c => ({ key: c, card: faceOf(c) }))} onCard={key => setZoom({ inst: key, from: 'hand' })}
-        deck={p.deck.length} discard={p.discard.length} onRack={() => setView('rack')}
+        hand={p.hand.map(c => ({ key: c, card: faceOf(c) }))} onCard={key => { motion.zoomFrom(A.hand(key)); setZoom({ inst: key, from: 'hand' }) }}
+        deck={p.deck.length} discard={p.discard.length} onRack={() => { motion.page(1); setView('rack') }}
         locations={locations} onLocation={openLocation} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} />
     )
   }
