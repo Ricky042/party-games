@@ -27,7 +27,9 @@ export function FrontCard({ card, cost, width, onClick, selected, className, sty
   const a = COLOURS[card.colour]
   const h = Math.round(width * FRONT_RATIO)
   const band = Math.round(h * 0.19)
-  const glyph = Math.round(width * 0.34)
+  // "coins per … and points" (Age III's yellow cards) is too wide for one line: two lines, a little smaller
+  const twoLines = card.effects.length > 1 && card.effects.some(e => e.kind === 'coinsPer')
+  const glyph = Math.round(width * (twoLines ? 0.29 : 0.34))
   const label = `${card.name}, ${a.name}. ${card.effects.map(effectWords).join('. ')}.${cost ? ' ' + costLabel(cost) + '.' : ''}`
   const inner = (
     <span style={{ position: 'absolute', inset: 0, borderRadius: skin.card.radius, overflow: 'hidden', background: skin.card.face, display: 'flex', flexDirection: 'column' }}>
@@ -36,7 +38,7 @@ export function FrontCard({ card, cost, width, onClick, selected, className, sty
         {width >= 84 && <span style={{ ...LABEL_FONT, fontSize: TYPE.small, lineHeight: 1, fontWeight: 700, color: a.on, whiteSpace: 'nowrap', overflow: 'hidden' }}>{a.short}</span>}
       </span>
       <span style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 4px' }}>
-        <Effects effects={card.effects} size={glyph} compact gap={4} style={{ maxWidth: '100%' }} />
+        <Effects effects={card.effects} size={glyph} compact gap={4} wrap style={{ maxWidth: '100%', rowGap: 4 }} />
       </span>
       {cost && <span style={{ flex: 'none', display: 'flex', justifyContent: 'center', paddingBottom: Math.round(h * 0.06) }}>
         <CostBadge cost={cost} size={Math.max(30, Math.round(width * 0.29))} />
