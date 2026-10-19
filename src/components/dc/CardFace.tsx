@@ -94,18 +94,29 @@ export function CardFace(p: CardFaceProps) {
   if (variant === 'row') {
     const readOnly = p.buy === undefined && p.need === undefined;
     return (
-      // On the rack a row takes its share of the screen (no cap); read-only rows keep the drawn 42-60. Type and art scale
-      // with the row's height (cqh), never below the drawn sizes.
-      <div {...common} style={{ flex: '1 1 0', minHeight: readOnly ? 42 : 44, ...(readOnly ? { maxHeight: 60 } : {}), containerType: 'size', display: 'flex', alignItems: 'stretch', background: color.card,
+      // On the rack a row takes its share of the screen (no cap); read-only rows keep 46-60 (two lines: name 19 + text 14
+      // + padding and borders). Type and art scale with the row's height (cqh), never below the drawn sizes.
+      <div {...common} style={{ flex: '1 1 0', minHeight: readOnly ? 46 : 44, ...(readOnly ? { maxHeight: 60 } : {}), containerType: 'size', display: 'flex', alignItems: 'stretch', background: color.card,
         border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.tile, overflow: 'hidden', opacity: p.need && p.need > 0 ? 0.6 : 1, ...p.style }}>
         <div style={costBox('clamp(38px, 42cqh, 50px)', 'auto', 'clamp(' + size.costRow + 'px, 30cqh, 34px)', 2)}>{card.cost}</div>
         <CardArt cardId={card.id} type={card.type} iconSize={52} fit style={{ height: '100%', aspectRatio: '1 / 1', minWidth: 66, maxWidth: '30%', flex: 'none', borderRight: '2px solid ' + color.ink }} />
-        <div style={{ flex: 1, minWidth: 0, padding: '4px 8px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 3, overflow: 'hidden', color: color.ink }}>
-          <div style={{ fontFamily: font.display, fontSize: 'clamp(' + size.rowName + 'px, 24cqh, 27px)', lineHeight: 1, letterSpacing: '.02em' }}>{card.name}</div>
+        <div style={{ flex: 1, minWidth: 0, padding: readOnly ? '3px 8px' : '4px 8px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 3, overflow: 'hidden', color: color.ink }}>
+          {readOnly ? (
+            // Read-only rows (watching another turn) are 42-60 high: three lines were cut off at the bottom, so the type
+            // and VP sit beside the name and the ability has the second line.
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, minWidth: 0 }}>
+              <div style={{ flex: 1, minWidth: 0, fontFamily: font.display, fontSize: 'clamp(' + size.rowName + 'px, 24cqh, 27px)', lineHeight: 1, letterSpacing: '.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.name}</div>
+              <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 3, fontFamily: font.body, fontWeight: 600, fontSize: size.meta, lineHeight: 1, color: color.muted }}>
+                <TypeMark type={card.type} />{card.vp} VP
+              </div>
+            </div>
+          ) : <div style={{ fontFamily: font.display, fontSize: 'clamp(' + size.rowName + 'px, 24cqh, 27px)', lineHeight: 1, letterSpacing: '.02em' }}>{card.name}</div>}
           <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 'clamp(12.5px, 14cqh, 16px)', lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.text}</div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.body, fontWeight: 600, fontSize: size.meta, lineHeight: 1, color: color.muted }}>
-            <TypeMark type={card.type} />{typeLabel[card.type]} · {card.vp} VP
-          </div>
+          {readOnly ? null : (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.body, fontWeight: 600, fontSize: size.meta, lineHeight: 1, color: color.muted }}>
+              <TypeMark type={card.type} />{typeLabel[card.type]} · {card.vp} VP
+            </div>
+          )}
         </div>
         {p.buy ? (
           <div role={p.onBuy ? 'button' : undefined} aria-label={p.onBuy ? 'Buy ' + card.name : undefined} onClick={p.onBuy ? ev => { ev.stopPropagation(); p.onBuy!(); } : undefined}

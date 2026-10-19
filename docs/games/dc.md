@@ -124,7 +124,8 @@ count and a hero bonus (`bonus` in the play entry) from your hero (`data-dc="her
 the table; hand ↔ rack slides over the page it leaves (drawn underneath, `data-dc="page"`); buy and defeat play on the
 small card even from an opened one; the opened card's ground fades in and its picture starts from the small one; a
 revealed Super-Villain flies up from the corner face down; the thaw flips every token back with THAWED!; card backs
-and the face-down villain carry a gold star; the Super-Villain tile is dimmed only when unaffordable. The Power count
+and the face-down villain carry a gold star; the Super-Villain and Kick tiles are dimmed only when unaffordable. Line-Up rows while watching another turn are two
+lines (name with type mark and VP, then the ability; 46-60 high), since three were cut off at the bottom. The Power count
 rolls only when its tag lands: a play beat holds back the Power it carries (`powerGate.ts`, `Beat.powerUntil`) and the
 count shows the real value less what is still travelling. A card bought from the Line-Up flies as a copy of itself,
 taken at the tap (`keepFrom(anchor, as, true)`, `HeldCard copy`); bought from an opened card, it plays on the small card
