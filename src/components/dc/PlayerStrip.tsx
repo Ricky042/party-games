@@ -36,10 +36,12 @@ export function PlayerStrip({ seats, note, onSeatPress, onHeroPress }: PlayerStr
         const hit: React.CSSProperties = { minHeight: 44, display: 'flex', alignItems: 'center', margin: '-4px 0', cursor: press ? 'pointer' : undefined };
         if (s.isYou) {
           return (
-            <div key={s.id} data-dc={'seat:' + s.id} style={hit} onClick={press} aria-label={'You' + (s.isTurn ? ', your turn' : '')}>
+            <div key={s.id} data-dc={'seat:' + s.id} style={hit} onClick={press} aria-label={'You' + (s.isTurn ? ', your turn' : '') + ': menu'}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, background: color.ink, color: color.card, borderRadius: 20, padding: '3px 12px 3px 3px' }}>
                 <div style={{ width: 30, height: 30, borderRadius: '50%', background: color.gold, color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 18 }}>{s.initial}</div>
                 <div style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.04em' }}>{s.isTurn ? '▶ YOU' : 'YOU'}</div>
+                {/* the menu (room code, your cards, your hero, leave) is behind YOU */}
+                <div aria-hidden style={{ fontSize: 14, lineHeight: 1, opacity: 0.85 }}>☰</div>
               </div>
             </div>
           );

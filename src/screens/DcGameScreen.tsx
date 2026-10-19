@@ -7,10 +7,9 @@ import { ConfirmRoomExit } from '../components/shared'
 import { useIsAway } from '../design/roomCodeContext'
 import { viewH } from '../design/simulate'
 import { color, font } from '../components/dc/tokens'
-import { SecondaryButton } from '../components/dc/BottomBar'
 import { buzz } from '../components/dc/Frame'
 import {
-  AttackView, CardView, ChoiceView, HandView, HeroView, HeroesDealtView, PilesView, PlayerView, RackView, RevealView, WatchView, YourTurnBanner,
+  AttackView, CardView, ChoiceView, HandView, HeroView, MenuView, HeroesDealtView, PilesView, PlayerView, RackView, RevealView, WatchView, YourTurnBanner,
 } from '../components/dc/Views'
 import type { ChoiceCard, PileTab, TableCard } from '../components/dc/Views'
 import { MotionRoot, useDcMotion, useExit, EXIT, A, T, ms } from '../components/dc/motion'
@@ -71,6 +70,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const [choiceTab, setChoiceTab] = useState('')
   const [leaving, setLeaving] = useState(false)
   const [heroOpen, setHeroOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
   // Hand ↔ rack: the page being left stays drawn underneath while the new one slides over it.
   const [under, setUnder] = useState<'hand' | 'rack' | null>(null)
   const underTimer = useRef<number>()
@@ -101,14 +101,30 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
 
   const compact = viewH() < 740
 
+  // Undo's snapshots are kept here, on the phone of the player whose turn it is, not in the room: in the room every
+  // phone downloaded a copy of the whole table with each move. The engine sees them as `undo` on the state.
+  const localUndo = useRef<Record<string, string> | undefined>(undefined)
+  const withUndo = (st: DcState): DcState => {
+    const { undo: _stored, ...rest } = st
+    void _stored
+    return st.turn?.pid === me && localUndo.current ? { ...rest, undo: localUndo.current } : rest
+  }
+  useEffect(() => { if (gs?.turn?.pid !== me) localUndo.current = undefined }, [gs?.turn?.pid, me])
+
   async function save(make: (st: DcState) => DcState | null) {
     const cur = gsRef.current
     if (!cur || acting.current) return
-    const next = make(cur)
+    const next = make(withUndo(cur))
     if (!next) return
+    if (next.turn?.pid === me) localUndo.current = next.undo
+    const { undo: _u1, ...prevRoom } = cur
+    const { undo: _u2, ...nextRoom } = next
+    void _u1; void _u2
+    const patch = dcPatch(prevRoom as DcState, nextRoom as DcState)
+    if (cur.undo) patch.undo = null   // a room from before this change: drop the copies it carried
     acting.current = true
     setBusy(true)
-    try { await updateRoomPaths(dcPatch(cur, next)) } finally { acting.current = false; setBusy(false) }
+    try { await updateRoomPaths(patch) } finally { acting.current = false; setBusy(false) }
   }
 
   // Every phone carries on once the last answer is in (whoever answered last may have been on another phone).
@@ -210,7 +226,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       },
     }
   }
-  const onSeat = (id: string) => setSheet(id === me ? { kind: 'piles', tab: myTurn ? 'played' : 'hand' } : { kind: 'player', pid: id })
+  // YOU opens the menu (room code, your cards, your hero, leave); another seat opens that player
+  const onSeat = (id: string) => (id === me ? setMenuOpen(true) : setSheet({ kind: 'player', pid: id }))
   const locations = p.locations.map(l => faceOf(l))
   const openLocation = (id: string) => { const inst = p.locations.find(l => baseId(l) === id); if (inst) setZoom({ inst, from: 'look' }) }
   const banner = (
@@ -297,6 +314,20 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     )
   }
 
+  // ── The menu ──
+  if (menuOpen) {
+    return (
+      <>
+        <MenuView roomCode={gs.roomCode} onBack={() => setMenuOpen(false)}
+          onCards={() => { setMenuOpen(false); setSheet({ kind: 'piles', tab: myTurn ? 'played' : 'hand' }) }}
+          onHero={() => { setMenuOpen(false); setHeroOpen(true) }} onLeave={() => setLeaving(true)} />
+        {leaving && (
+          <ConfirmRoomExit kind="leave" onCancel={() => setLeaving(false)} onConfirm={async () => { setLeaving(false); setMenuOpen(false); await leaveGame() }} />
+        )}
+      </>
+    )
+  }
+
   // ── Your hero, read in full ──
   if (heroOpen && p.hero) {
     return <HeroView hero={p.hero as HeroId} heroName={heroName(p.hero)} ability={heroText(p.hero)} frozen={!!p.heroDown} onBack={() => setHeroOpen(false)} />
@@ -344,12 +375,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     return (
       <>
         <PilesView title="YOUR CARDS" tabs={tabs} tab={sheet.tab} onTab={tab => setSheet({ kind: 'piles', tab })} onBack={() => setSheet(null)}
-          onCard={key => setZoom({ inst: key, from: 'look' })}
-          extra={<div style={{ flex: 'none', fontFamily: font.body, fontWeight: 600, fontSize: 12.5, color: color.muted }}>Room {gs.roomCode}</div>}
-          footer={<SecondaryButton onPress={() => setLeaving(true)}>Leave</SecondaryButton>} />
-        {leaving && (
-          <ConfirmRoomExit kind="leave" onCancel={() => setLeaving(false)} onConfirm={async () => { setLeaving(false); await leaveGame() }} />
-        )}
+          onCard={key => setZoom({ inst: key, from: 'look' })} />
       </>
     )
   }
@@ -371,7 +397,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       : p.heroDown ? `No ${heroName(p.hero)} bonus: frozen`
       : t.playedIds.length ? `${heroName(p.hero)} · ${heroText(p.hero)}` : undefined
     // Undo: your last move, while it revealed nothing and touched no one else (dcLogic.ts, "Undo")
-    const onUndo = canUndo(gs, me) && !busy ? () => void save(s => undoDc(s, me)) : undefined
+    const onUndo = canUndo(withUndo(gs), me) && !busy ? () => void save(s => undoDc(s, me)) : undefined
     const rackEl = (
       <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => turnPage('hand')}
         lineUp={lineUp(true)} bought={t.gained.map(c => faceOf(c))} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo}

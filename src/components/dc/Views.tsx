@@ -395,6 +395,38 @@ export function CardView(p: {
   )
 }
 
+// ── The menu (behind YOU in the strip) ─────────────────────────────────────────────────────────────────────────
+
+export function MenuView(p: { roomCode: string; onCards: () => void; onHero: () => void; onLeave: () => void; onBack: () => void }) {
+  const item = (label: string, note: string, onPress: () => void, danger = false) => (
+    <button onClick={onPress} style={{ minHeight: 60, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: 2, padding: '8px 14px',
+      background: danger ? color.ink : color.card, color: danger ? color.card : color.ink, border: '2.5px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.major, cursor: 'pointer', textAlign: 'left' }}>
+      <span style={{ fontFamily: font.display, fontSize: 22, letterSpacing: '.04em', lineHeight: 1 }}>{label}</span>
+      <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.2, opacity: 0.85 }}>{note}</span>
+    </button>
+  )
+  return (
+    <div role="dialog" aria-label="Menu" className="dc-anim dc-fade-in dc-ease-out" style={{ position: 'fixed', inset: 0, zIndex: 46, ...mo({ '--d': '180ms' }) }}>
+      <DcFrame>
+        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, height: 40 }}>
+          <Pill onPress={p.onBack}>← Back</Pill>
+          <div style={{ flex: 1, fontFamily: font.display, fontSize: 26, letterSpacing: '.05em' }}>MENU</div>
+        </div>
+        <div style={{ flex: 'none', background: color.white, border: '2.5px solid ' + color.ink, boxShadow: '4px 4px 0 ' + color.ink, transform: 'rotate(-1deg)', padding: '8px 12px 10px', textAlign: 'center' }}>
+          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12, letterSpacing: '.12em' }}>ROOM CODE</div>
+          <div style={{ fontFamily: font.display, fontSize: 56, lineHeight: 1, letterSpacing: '.14em', paddingLeft: '.14em' }}>{p.roomCode}</div>
+        </div>
+        <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 6 }}>
+          {item('YOUR CARDS', 'What you played, your discard pile and your deck.', p.onCards)}
+          {item('YOUR HERO', 'Read your hero\'s ability.', p.onHero)}
+          {item('LEAVE THE GAME', 'Your seat is kept: come back with the room code, or Rejoin on Home.', p.onLeave, true)}
+        </div>
+        <BottomBar><PrimaryButton onPress={p.onBack}>BACK TO THE GAME</PrimaryButton></BottomBar>
+      </DcFrame>
+    </div>
+  )
+}
+
 // ── S6b · Your piles; S6c · a player ────────────────────────────────────────────────────────────────────────────
 
 export interface PileTab { id: string; label: string; cards: { key: string; card: CardFaceData; count: number }[]; note?: string }
