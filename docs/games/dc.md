@@ -129,7 +129,10 @@ Then: a hero's bonus is a gold tag beside the played cards that travels to the c
 `source` (a card or Location instance, or a hero id; the engine draws each Location's card separately) and plays its
 tag (a Location's chip pops with "THE WATCHTOWER · DRAW 1" under it; a card or hero beside the played cards) before
 its own cards are dealt; your Location hovers over the table with LOCATION · STAYS ALL GAME, then flies into the row
-as the real pill (`LocationPill`, anchored `locpill:<id>`), the table sliding down as the row opens. Two compile-only edits (`anchors.ts`, `pieces.tsx`).
+as the real pill (`LocationPill`, anchored `locpill:<id>`), the table sliding down as the row opens.
+The ghost layer sits at z-index 42, under every takeover and overlay (43 and up), so what happens on the table (an
+attacker's card landing, the Line-Up refilling) plays beneath the attack screen or a reveal, never over it. On a
+block, BLOCKED! stamps on the Defense row you chose and CLANG! slams on the attacking card. Two compile-only edits (`anchors.ts`, `pieces.tsx`).
 
 **The motion lab** (`/#/dc-lab`, also Home › Development tools): the real game screen on a local table (no Firebase,
 nothing saved) in twenty situations from the motion handoff's mock-ups and "Check on a phone" list

@@ -20,7 +20,7 @@ import { color, font, radius, shadow, typeLabel } from './tokens'
 import { Caption, DcFrame, Label, Pill, RaysLayer, Shout, mo } from './Frame'
 import { viewH, viewW } from '../../design/simulate'
 import { RollingNumber } from './motion/RollingNumber'
-import { CardBack, Ring, Sfx, Stamp } from './motion/pieces'
+import { CardBack, Ring, Sfx } from './motion/pieces'
 
 /**
  * How wide a full cover can be on this phone: as wide as the screen allows (12 px sides), and narrow enough that its
@@ -249,7 +249,12 @@ export function AttackView(p: {
               <Shout size={60} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--t': '120ms', '--k': 2.2, '--ra': '-12deg', '--rb': '-3deg' })}>INCOMING!</Shout>
               <div className="dc-anim dc-rise dc-ease-out" style={mo({ '--d': '200ms', '--t': '420ms', '--y': '-12px' })}><Caption>{p.caption}</Caption></div>
             </div>
-            <div className="dc-anim dc-rise dc-ease-out" style={{ flex: 'none', display: 'flex', height: 112, background: color.card, border: '2.5px solid ' + color.ink, borderRadius: radius.cover, boxShadow: '4px 4px 0 ' + color.ink, overflow: 'hidden', ...mo({ '--d': '240ms', '--t': '480ms' }) }}>
+            <div className="dc-anim dc-rise dc-ease-out" style={{ flex: 'none', display: 'flex', position: 'relative', height: 112, background: color.card, border: '2.5px solid ' + color.ink, borderRadius: radius.cover, boxShadow: '4px 4px 0 ' + color.ink, overflow: 'hidden', ...mo({ '--d': '240ms', '--t': '480ms' }) }}>
+              {p.exit === 'blocked' ? (
+                <div aria-hidden style={{ position: 'absolute', right: 10, top: 6, zIndex: 2, pointerEvents: 'none' }}>
+                  <Shout size={44} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '220ms', '--t': '160ms', '--k': 1.9, '--ra': '-6deg', '--rb': '10deg' })}>CLANG!</Shout>
+                </div>
+              ) : null}
               <CardArt cardId={p.attackCard.id} type={p.attackCard.type} iconSize={84} style={{ width: 104, flex: 'none', borderRight: '2.5px solid ' + color.ink }} />
               <div style={{ flex: 1, minWidth: 0, padding: '7px 10px', display: 'flex', flexDirection: 'column', gap: 3 }}>
                 <div style={{ fontFamily: font.display, fontSize: 26, lineHeight: 0.95, letterSpacing: '.03em' }}>{p.attackCard.name.toUpperCase()}</div>
@@ -267,7 +272,14 @@ export function AttackView(p: {
             <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
               {p.defenses.map((d, i) => (
                 <div key={d.key} data-dc={'defense:' + d.key} className={p.exit === 'blocked' && p.blockedKey === d.key ? 'dc-anim dc-lift dc-ease-out' : 'dc-anim dc-rise dc-ease-out'} style={{ flex: '1 1 0', minHeight: p.compact ? 56 : 62, maxHeight: 96, display: 'flex', background: color.card, border: '2.5px solid ' + color.ink,
-                  borderRadius: radius.tile, boxShadow: shadow.major, overflow: 'hidden', ...mo(p.exit === 'blocked' && p.blockedKey === d.key ? { '--d': '160ms' } : { '--d': '240ms', '--t': `${600 + 60 * i}ms` }) }}>
+                  position: 'relative', borderRadius: radius.tile, boxShadow: shadow.major, overflow: 'hidden', ...mo(p.exit === 'blocked' && p.blockedKey === d.key ? { '--d': '160ms' } : { '--d': '240ms', '--t': `${600 + 60 * i}ms` }) }}>
+                  {p.exit === 'blocked' && p.blockedKey === d.key ? (
+                    <div aria-hidden style={{ position: 'absolute', inset: 0, zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(246,238,219,.55)', pointerEvents: 'none' }}>
+                      <div className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '200ms', '--t': '120ms', '--k': 2.2, '--ra': '-20deg', '--rb': '-8deg' })}>
+                        <div style={{ border: '3px solid ' + color.stamp, color: color.stamp, background: color.card, fontFamily: font.display, fontSize: 30, letterSpacing: '.06em', padding: '3px 12px 1px', whiteSpace: 'nowrap' }}>BLOCKED!</div>
+                      </div>
+                    </div>
+                  ) : null}
                   <CardArt cardId={d.card.id} type={d.card.type} iconSize={52} style={{ width: 62, flex: 'none', borderRight: '2px solid ' + color.ink }} />
                   <div style={{ flex: 1, minWidth: 0, padding: '5px 8px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 2 }}>
                     <div style={{ fontFamily: font.display, fontSize: 19, lineHeight: 1 }}>{d.card.name}</div>
@@ -286,10 +298,7 @@ export function AttackView(p: {
           </DcFrame>
         </div>
       </div>
-      {p.exit === 'blocked' ? (<>
-        <Stamp text="BLOCKED!" at={mid} size={40} delay={120} rb={-8} />
-        <Sfx text="CLANG!" at={{ x: mid.x + 70, y: mid.y - 70 }} size={58} delay={160} rb={10} out={600} />
-      </>) : p.exit === 'taken' ? (
+      {p.exit === 'taken' ? (
         <Sfx text="OOF" at={mid} size={72} rb={-6} out={500} />
       ) : null}
     </div>

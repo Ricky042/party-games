@@ -49,7 +49,9 @@ export const MotionRoot = forwardRef<MotionRootHandle, {
         // with only a takeover drawn the box (and the ghost layer's clip) would be 0 high and every ghost hidden.
         style={{ position: 'relative', width: '100%', height: 'var(--pg-app-h, 100dvh)', ['--dc-speed' as string]: PACE }}>
         {children}
-        <div aria-hidden style={{ position: 'absolute', inset: 0, zIndex: 70, pointerEvents: 'none', overflow: 'hidden' }}>
+        {/* Under every takeover and overlay (the attack, a reveal, a choice, an opened card, sheets: 43 and up) and above
+            the screens: what happens on the table plays beneath a takeover, never over it. */}
+        <div aria-hidden style={{ position: 'absolute', inset: 0, zIndex: 42, pointerEvents: 'none', overflow: 'hidden' }}>
           {ghosts.map(g => <React.Fragment key={g.id}>{g.node}</React.Fragment>)}
         </div>
         {locked ? <div onPointerDown={onSkip} style={{ position: 'absolute', inset: 0, zIndex: 71 }} /> : null}
