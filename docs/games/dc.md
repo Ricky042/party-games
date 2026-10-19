@@ -72,10 +72,10 @@ drawing (`art.ts`) for a card without one. The pictures are generated locally an
 - **Undo** (↶ in the hand and rack bars, your turn only): takes back your own moves one at a time, back through the
   turn, while each revealed nothing and touched no one else. Not after a draw, a shuffle, a peek at a deck (Nth Metal,
   Power Ring, X-Ray Vision, Two-Face), the Riddler, anything random, an attack, or another player answering; ending
-  the turn clears it. The snapshots (one per undoable move, at most 20) stay on the phone of the player whose turn
-  it is (`localUndo` in `DcGameScreen`), never in the room: in the room every phone downloaded the whole table with
-  each move. The engine sees them as `undo` on the state it's given. The log runs on with an `undo` entry, so the
-  motion neither replays nor deals the cards back in.
+  the turn clears it. The engine only judges and restores (`undoable(before, after, pid)`, `undoTo(before, now, pid)`);
+  the earlier states (at most 20) are a plain list on the acting phone (`undoStack` in `DcGameScreen.save`), never in
+  the state or the room, so a move costs the same with or without a history. The log runs on with an `undo` entry,
+  so the motion neither replays nor deals the cards back in.
 - **The menu:** tap YOU (marked ☰) in the strip: the room code, your cards, your hero, and Leave the game (the seat
   is kept, as in 7 Wonders Duel).
 - **Away players:** after 30 s the host's phone answers a prompt for them (no Defense, the fewest cards, the first

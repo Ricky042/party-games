@@ -210,9 +210,8 @@ export interface DcState {
   promptCount: number
   log: DcLogEntry[]
   logCount: number
-  /** Undo for the player whose turn it is: the room as it was before each of their undoable moves this turn (JSON,
-   *  keyed u1, u2, … oldest first; each move writes only its own key). Cleared at the end of a turn and by any move
-   *  that can't be taken back. */
+  /** Old rooms only: undo snapshots once kept in the room. Undo now lives on the acting phone (DcGameScreen); a room
+   *  still carrying these drops them on its next move. */
   undo?: Record<string, string>
   /** at the end */
   scores?: DcScore[]

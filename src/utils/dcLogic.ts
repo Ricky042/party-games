@@ -1076,21 +1076,17 @@ export function canAct(st: DcState, pid: string): boolean {
 // card that only makes Power, moves cards among your own piles or asks you something, and buying. Not after a draw,
 // a shuffle, a peek at a deck (Nth Metal, Power Ring, X-Ray Vision, Two-Face), anything random, an attack, or anything
 // another player answered or lost. Ending the turn clears it.
+//
+// The engine only answers "can this be taken back?" (undoable) and restores an earlier state (undoTo); the phone of
+// the player whose turn it is keeps the earlier states (DcGameScreen). A history kept in the state was copied by every
+// move, more each move: undo made the game slower whether or not anyone used it.
 
-const UNDO_MAX = 20
+export const UNDO_MAX = 20
 const PEEKS = new Set(['nthMetal', 'powerRing', 'xRayVision', 'twoFace'])
 const SEEN: ReadonlySet<DcLogEntry['kind']> = new Set(['draw', 'shuffle', 'attack', 'defend', 'hit', 'reveal', 'freeze', 'thaw'])
 
-/** The room as an undo snapshot: everything but the log (which keeps running forward) and the undo history itself. */
-function snapshotOf(st: DcState): string {
-  const { undo: _u, log: _l, promptCount: _p, ...rest } = st
-  void _u; void _l; void _p
-  return JSON.stringify(rest)
-}
-const undoKeys = (st: DcState) => Object.keys(st.undo ?? {}).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)))
-
-/** Whether `after` (pid's move) can be taken back to `before` without taking back something already seen. */
-function undoable(before: DcState, after: DcState, pid: string): boolean {
+/** Whether `after` (pid's move, or moves) can be taken back to `before` without taking back something already seen. */
+export function undoable(before: DcState, after: DcState, pid: string): boolean {
   if (after.phase !== 'playing' || after.turn?.pid !== pid || after.turn.ending) return false
   if (before.seed !== after.seed || !same(before.mainDeck, after.mainDeck)) return false
   if (after.pending && Object.keys(after.pending.prompts).some(id => id !== pid)) return false
@@ -1107,32 +1103,16 @@ function undoable(before: DcState, after: DcState, pid: string): boolean {
   return true
 }
 
-/** After pid's move: remember the room as it was (if the move can be taken back), or forget the history. */
-function recordUndo(before: DcState, after: DcState, pid: string): DcState {
-  if (!undoable(before, after, pid)) { delete after.undo; return after }
-  const keys = undoKeys(before)
-  const next = keys.length ? Number(keys[keys.length - 1].slice(1)) + 1 : 1
-  const undo: Record<string, string> = {}
-  for (const k of keys.slice(-(UNDO_MAX - 1))) undo[k] = (before.undo as Record<string, string>)[k]
-  undo['u' + next] = snapshotOf(before)
-  after.undo = undo
-  return after
-}
-
-export function canUndo(st: DcState, pid: string): boolean {
-  return canAct(st, pid) && undoKeys(st).length > 0
-}
-
-/** Take back your last move: the room as it was before it, the log running on (an 'undo' entry). */
-export function undoDc(st: DcState, pid: string): DcState | null {
-  if (!canUndo(st, pid)) return null
-  const keys = undoKeys(st)
-  const top = keys[keys.length - 1]
-  const back = JSON.parse((st.undo as Record<string, string>)[top]) as DcState
-  const rest: Record<string, string> = {}
-  for (const k of keys.slice(0, -1)) rest[k] = (st.undo as Record<string, string>)[k]
-  const s = normalizeDc({ ...back, log: clone(st.log), logCount: st.logCount, promptCount: st.promptCount, ...(keys.length > 1 ? { undo: rest } : {}) })
-  for (const id of s.seatOrder) if (st.players[id]) s.players[id].connected = st.players[id].connected
+/** Take pid's moves back to `before` (an earlier state this turn, from undoable moves): the room as it was then, the
+ *  log running on with an 'undo' entry (so nothing replays or is skipped). Null when pid can't act now. */
+export function undoTo(before: DcState, now: DcState, pid: string): DcState | null {
+  if (!canAct(now, pid) || before.turn?.pid !== pid || before.phase !== 'playing') return null
+  const s: DcState = clone(before)
+  delete s.undo
+  s.log = clone(now.log)
+  s.logCount = now.logCount
+  s.promptCount = now.promptCount
+  for (const id of s.seatOrder) if (now.players[id]) s.players[id].connected = now.players[id].connected
   log(s, 'undo', pid)
   return s
 }
@@ -1148,7 +1128,7 @@ export function playCard(st: DcState, pid: string, inst: string): DcState | null
   else turnOf(s).played.push(inst)
   play(s, pid, inst)
   run(s)
-  return recordUndo(st, s, pid)
+  return s
 }
 
 /** Play every card in hand, one after another, stopping at the first that asks something. */
@@ -1197,7 +1177,7 @@ export function buyCard(st: DcState, pid: string, b: DcBuy): DcState | null {
     if (baseId(sv) === 'captainCold') { for (const id of s.seatOrder) delete P(s, id).heroDown; log(s, 'thaw', '') }
   }
   run(s)
-  return recordUndo(st, s, pid)
+  return s
 }
 
 /** The Riddler's ability: pay 3 Power, gain the top card of the main deck. */
@@ -1206,7 +1186,7 @@ export function riddlerGain(st: DcState, pid: string): DcState | null {
   const s: DcState = clone(st)
   turnOf(s).power -= 3
   gain(s, pid, s.mainDeck.shift() as string, 'gain', { from: 'mainDeck' })
-  return recordUndo(st, s, pid)
+  return s
 }
 
 export function endTurn(st: DcState, pid: string): DcState | null {
@@ -1256,13 +1236,6 @@ export function settleDc(st: DcState): DcState | null {
   delete s.pending
   step(s, cont, answers)
   run(s)
-  // a move that asked something can still be taken back once answered, if the answer revealed nothing either
-  const keys = undoKeys(s)
-  if (keys.length) {
-    const before = JSON.parse((s.undo as Record<string, string>)[keys[keys.length - 1]]) as DcState
-    before.log = []
-    if (!s.turn || !undoable(before, s, s.turn.pid)) delete s.undo
-  }
   return s
 }
 
