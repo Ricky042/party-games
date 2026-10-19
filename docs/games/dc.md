@@ -30,6 +30,12 @@ appear as text only; no characters, logos or published art.
   frame, rays, display words), `Views.tsx` (each screen as a plain view), `view.ts` (engine → faces and wording).
 - **Screens:** `DcLobbyScreen` (S1), `DcGameScreen` (1c heroes dealt, S2 hand and rack, S3 watching, S4 attack, S5
   choice, S6 card / piles / player, S7 Super-Villain revealed), `DcEndScreen` (S8).
+- **Reading while choosing:** every card in a choice has READ in its corner (opens it in full over the choice; tapping
+  the card still picks it), and the card asking can be tapped to read. An option prompt (Black Manta) shows its card.
+- **Atrocitus:** his First Appearance logs `tuck` for each card it puts under a hero, his defeat `untuck` for each going
+  back on top of a deck; your card flies there with a tag, and the cards under your hero show as chips on the hand and
+  watching screens and as a tab in Your cards.
+- **One attack, every player at once:** the lines to each target and every BLOCKED! / OOF start together.
 - **Solo test mode:** 2–5 seats.
 
 ## Card art

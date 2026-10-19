@@ -22,11 +22,13 @@ export interface HandProps {
   /** Fill the space: at least three rows, each an equal share of the height (the hand on your turn). */
   fill?: boolean;
   onCardPress?: (key: string) => void;
+  /** a READ button on each card (choosing), opening it in full */
+  onCardRead?: (key: string) => void;
   style?: React.CSSProperties;
 }
 
 /** Whole hand at once: two columns, gap 7, no scrolling at 5-7 cards. Give it flex: 1 1 0 and min-height 0. */
-export function Hand({ cards, align = 'end', maxRow = 118, fill = false, onCardPress, style }: HandProps) {
+export function Hand({ cards, align = 'end', maxRow = 118, fill = false, onCardPress, onCardRead, style }: HandProps) {
   // Filling: at least three rows, so a short hand doesn't become two giant cards. Empty cells go first, so the
   // cards sit at the bottom, next to the button.
   const rows = Math.max(3, Math.ceil(cards.length / 2));
@@ -39,7 +41,7 @@ export function Hand({ cards, align = 'end', maxRow = 118, fill = false, onCardP
       {Array.from({ length: pad }, (_, i) => <div key={'pad' + i} aria-hidden />)}
       {cards.map(c => (
         <CardFace key={c.key} anchor={'hand:' + c.key} card={c.card} variant="tile" highlight={c.highlight} selectable={c.selectable} selected={c.selected} stamp={c.stamp}
-          onPress={onCardPress ? () => onCardPress(c.key) : undefined} />
+          onPress={onCardPress ? () => onCardPress(c.key) : undefined} onRead={onCardRead ? () => onCardRead(c.key) : undefined} />
       ))}
     </div>
   );

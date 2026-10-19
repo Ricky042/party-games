@@ -154,6 +154,8 @@ export interface DcLogEntry {
   n: number
   kind: 'turn' | 'play' | 'buy' | 'gain' | 'defeat' | 'reveal' | 'attack' | 'defend' | 'hit' | 'destroy' | 'end'
     | 'draw' | 'discard' | 'shuffle' | 'refill' | 'cleanup' | 'topdeck' | 'freeze' | 'thaw' | 'undo'
+    /** Atrocitus: `card` went from by's hand under their hero (tuck), or from under it onto their deck (untuck) */
+    | 'tuck' | 'untuck'
   by: string
   card?: string
   /** a second player, or a detail */

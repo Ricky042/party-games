@@ -84,6 +84,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const [leaving, setLeaving] = useState(false)
   const [heroOpen, setHeroOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  /** a card opened in full from a choice (READ), over the choice */
+  const [reading, setReading] = useState<string | null>(null)
   // Hand ↔ rack: the page being left stays drawn underneath while the new one slides over it.
   const [under, setUnder] = useState<'hand' | 'rack' | null>(null)
   const underTimer = useRef<number>()
@@ -249,6 +251,9 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const onSeat = (id: string) => (id === me ? setMenuOpen(true) : setSheet({ kind: 'player', pid: id }))
   const locations = p.locations.map(l => faceOf(l))
   const openLocation = (id: string) => { const inst = p.locations.find(l => baseId(l) === id); if (inst) setZoom({ inst, from: 'look' }) }
+  // Atrocitus: the cards under your hero, readable
+  const underCards = p.underHero.map(c => ({ key: c, card: faceOf(c) }))
+  const readUnder = (key: string) => setZoom({ inst: key, from: 'look' })
   const banner = (
     <>
       {turnBanner ? <YourTurnBanner key={turnBanner} /> : null}
@@ -323,13 +328,24 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const piles = [...new Set(cards.map(c => c.pile))]
     const tab = piles.includes(choiceTab) ? choiceTab : piles[0] ?? ''
     const answer = (cardsChosen: string[], option?: string) => void save(s => answerDc(s, me, { cards: cardsChosen, ...(option ? { option } : {}) }))
+    const source = askingCardOf(prompt)
+    const readInst = reading === 'source' ? source : reading && prompt.cards.includes(reading) ? reading : null
     return (
-      <ChoiceView compact={compact} source={faceOf(askingCardOf(prompt), false)} ask={prompt.text} verb={act.verb} stamp={act.stamp}
+      <>
+      {readInst ? (
+        // READ: the card in full over the choice; Back returns to it with your picks kept
+        <div style={{ position: 'fixed', inset: 0, zIndex: 48 }}>
+          <CardView card={faceOf(readInst, false)} power={t?.power ?? 0} onBack={() => setReading(null)}
+            where={reading === 'source' ? 'THE CARD ASKING' : (cards.find(c => c.key === readInst)?.pile ?? '').toUpperCase()} />
+        </div>
+      ) : null}
+      <ChoiceView compact={compact} onRead={setReading} source={faceOf(askingCardOf(prompt), false)} ask={prompt.text} verb={act.verb} stamp={act.stamp}
         min={prompt.min} max={prompt.max} counts={prompt.counts} cards={cards} selected={selected} tab={tab} onTab={setChoiceTab}
         onToggle={key => setSelected(s => s.includes(key) ? s.filter(k => k !== key) : s.length >= (prompt.counts ? Math.max(...prompt.counts) : prompt.max) ? (prompt.max === 1 ? [key] : s) : [...s, key])}
         onConfirm={() => answer(selected)}
         onSkip={prompt.kind === 'choose' && (prompt.min === 0 || prompt.counts?.includes(0)) ? () => answer([]) : undefined}
         options={prompt.kind === 'option' ? prompt.options : undefined} onOption={id => answer([], id)} />
+      </>
     )
   }
 
@@ -390,6 +406,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       ...(myTurn ? [{ id: 'played', label: 'Played', cards: group(t.played) }] : [{ id: 'hand', label: 'Hand', cards: group(p.hand) }]),
       { id: 'discard', label: 'Discard', cards: group(p.discard), note: p.discard.length ? `Top card: ${cardOf(p.discard[p.discard.length - 1]).name}. Others see only that one.` : undefined },
       { id: 'deck', label: 'Deck', cards: group(p.deck), note: 'Your deck, in no order: what’s left to draw before the next shuffle.' },
+      ...(p.underHero.length ? [{ id: 'under', label: 'Under hero', cards: group(p.underHero), note: 'Atrocitus put these under your hero. They go back on top of your deck when he’s defeated.' }] : []),
     ]
     return (
       <>
@@ -428,7 +445,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       <HandView seats={seats} onSeat={onSeat} played={played} power={t.power} note={note} compact={compact}
         hand={p.hand.map(c => ({ key: c, card: faceOf(c) }))} onCard={key => { motion.zoomFrom(A.hand(key)); setZoom({ inst: key, from: 'hand' }) }}
         deck={p.deck.length} discard={p.discard.length} onRack={() => turnPage('rack')}
-        locations={locations} onLocation={openLocation} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo} />
+        locations={locations} onLocation={openLocation} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo}
+        underHero={underCards} onUnder={readUnder} />
     )
     // The page you're turning to slides over the one you're leaving, which stays drawn underneath (taps off) until it's
     // covered. The wrapper is always there, so ending the slide doesn't remount the page.
@@ -454,7 +472,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       away={turnAway} awayLeft={turnAway ? awayLeft(t.pid) : undefined}
       power={t.power} played={played} bought={t.gained.length ? faceOf(t.gained[t.gained.length - 1]) : null}
       live={live || `${turnPlayer?.name ?? ''} is choosing what to play.`} lineUp={lineUp(false)}
-      youHero={heroName(p.hero)} handCount={p.hand.length} onHand={() => setSheet({ kind: 'piles', tab: 'hand' })}
+      youHero={heroName(p.hero)} handCount={p.hand.length} onHand={() => setSheet({ kind: 'piles', tab: 'hand' })} underHero={underCards} onUnder={readUnder}
       onSkip={dcAmHost && turnAway && canAct(gs, t.pid) ? () => void save(s => endTurn(s, t.pid)) : undefined}
       banner={banner} onHero={() => setHeroOpen(true)} />
   )

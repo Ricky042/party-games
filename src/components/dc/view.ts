@@ -147,5 +147,7 @@ export function logLine(st: DcState, e: DcState['log'][number]): string {
     case 'freeze': return 'Captain Cold froze every hero.'
     case 'thaw': return 'The heroes thawed.'
     case 'undo': return `${who} took a move back.`
+    case 'tuck': return `Atrocitus put a card from ${who}'s hand under their hero.`
+    case 'untuck': return `${who}'s card from under their hero went back on top of their deck.`
   }
 }

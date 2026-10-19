@@ -29,6 +29,8 @@ export interface CardFaceProps {
   /** Full: extra block under the text (First Appearance band). */
   footer?: React.ReactNode;
   onPress?: () => void;
+  /** Tile: a READ button in the corner opens the card in full (choosing: tapping the card itself picks it). */
+  onRead?: () => void;
   style?: React.CSSProperties;
   /** data-dc anchor name, so motion can find this card (hand:<key>, lineUp:<i>, justBought). */
   anchor?: string;
@@ -53,6 +55,15 @@ function Tick({ on }: { on: boolean }) {
   return (
     <div aria-hidden style={{ position: 'absolute', top: 5, right: 5, width: 20, height: 20, borderRadius: '50%', border: '2px solid ' + color.ink, background: on ? color.gold : color.white,
       display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 13 }}>{on ? '✓' : ''}</div>
+  );
+}
+
+/** READ, in a tile's corner: opens the card in full without picking it. */
+function ReadButton({ name, onRead }: { name: string; onRead: () => void }) {
+  return (
+    <div role="button" aria-label={'Read ' + name} onClick={ev => { ev.stopPropagation(); onRead(); }}
+      style={{ position: 'absolute', right: 0, bottom: 0, zIndex: 2, minWidth: 48, height: 30, padding: '0 8px', display: 'flex', alignItems: 'center', justifyContent: 'center',
+        background: color.ink, color: color.card, borderTopLeftRadius: radius.tile, fontFamily: font.display, fontSize: 15, letterSpacing: '.05em', cursor: 'pointer' }}>READ</div>
   );
 }
 
@@ -87,6 +98,7 @@ export function CardFace(p: CardFaceProps) {
         </div>
         {p.selectable ? <Tick on={!!p.selected} /> : null}
         {p.selected && p.stamp ? <StampMark text={p.stamp} /> : null}
+        {p.onRead ? <ReadButton name={card.name} onRead={p.onRead} /> : null}
       </div>
     );
   }

@@ -236,14 +236,14 @@ function attack(b: Beat, e: DcMotionEntry) {
   const targets = (e.to ? [e.to] : c.seats.filter(id => id !== e.by))
   const card = e.card ? findPrefix(c.now, 'table:' + e.card + '@')?.[1] : undefined
   if (card) b.ghost(0, 900, <Sfx text="POW!" at={top(card)} size={34} rb={-10} />)
-  targets.forEach((id, k) => {
+  // every target at once
+  targets.forEach(id => {
     const dst = seatOf(c, id)
     if (!src || !dst) return
-    const t = 120 * k
-    b.ghost(t, 700, <ZipLine from={centre(src)} to={centre(dst)} delay={0} dur={T.zip} />)
-    b.kick(t + T.zip, A.seat(id), 'knock', T.knock, 'out', { '--kx': (centre(dst).x > centre(src).x ? 6 : -6) + 'px' })
+    b.ghost(0, 700, <ZipLine from={centre(src)} to={centre(dst)} delay={0} dur={T.zip} />)
+    b.kick(T.zip, A.seat(id), 'knock', T.knock, 'out', { '--kx': (centre(dst).x > centre(src).x ? 6 : -6) + 'px' })
   })
-  return T.zip + T.knock + 120 * Math.max(0, targets.length - 1)
+  return T.zip + T.knock
 }
 
 function defend(b: Beat, e: DcMotionEntry) {
@@ -262,6 +262,26 @@ function hitBeat(b: Beat, e: DcMotionEntry) {
   b.kick(0, A.seat(e.by), 'knock', T.knock, 'out', { '--kx': '-6px' })
   b.ghost(40, 900, <FloatTag text="OOF" at={top(s)} dark />)
   return 600
+}
+
+/** Atrocitus: your card flies from your hand under your hero (tuck), or from your hero onto your deck when he's
+ *  defeated (untuck), with a tag saying so; another player's seat shows a tag. */
+function tuck(b: Beat, e: DcMotionEntry) {
+  const c = b.c, inst = e.card, out = e.kind === 'untuck'
+  if (e.by !== c.me || !inst) {
+    const s = seatOf(c, e.by); if (!s) return 0
+    b.ghost(0, 1000, <FloatTag text={out ? 'CARD BACK ON DECK' : 'CARD UNDER HERO'} at={top(s)} dark />)
+    return 700
+  }
+  const hero = c.now.get('hero') ?? c.prev.get('hero')
+  const from = out ? hero : c.prev.get(A.hand(inst)) ?? c.prev.get(A.yourHand)
+  const to = out ? c.now.get(A.deck) ?? c.now.get(A.yourHand) : hero
+  if (!from || !to) return 0
+  const land = out ? boxAt(centre(to), 46, 64) : boxAt(centre(to), 34, 48)
+  b.ghost(0, 760, <FlyingCard card={c.face(inst)} from={from} to={land} dur={520} lift={40} />)
+  b.ghost(380, 1300, <BonusTag text={out ? 'BACK ON TOP OF YOUR DECK' : 'UNDER YOUR HERO · ATROCITUS'} at={{ x: Math.min(Math.max(centre(to).x, 130), (c.root?.offsetWidth ?? 375) - 130), y: to.y + to.h + 18 }} hold={900} />)
+  b.kick(520, out ? A.deck : 'hero', 'pop', 220, 'snap', { '--kp': 1.15 })
+  return 1300
 }
 
 function defeat(b: Beat, e: DcMotionEntry) {
@@ -439,12 +459,17 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
   const steps: Step[] = []
   const beats: Plan['beats'] = []
   let cursor = 0, end = 0, lockUntil = 0
+  // every player's answer to one attack (BLOCKED! / OOF) plays at the same moment, not one after another
+  let answersAt = -1
   const dealt = new Set<string>()
   let refilled = false, swept = false
   events = [...events].sort((a, b) => a.n - b.n)
   for (const e of events) {
     const big = BIG.has(e.kind)
-    const start = big ? end : cursor
+    const answer = e.kind === 'hit' || e.kind === 'defend'
+    const start = answer && answersAt >= 0 ? answersAt : big ? end : cursor
+    if (answer && answersAt < 0) answersAt = start
+    if (big || e.kind === 'turn') answersAt = -1
     const b = new Beat(c, start)
     let len = 0
     switch (e.kind) {
@@ -463,6 +488,7 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
       case 'shuffle': len = shuffle(b, e); break
       case 'draw': len = drawBeat(b, e, dealt); break
       case 'freeze': case 'thaw': len = freeze(b, e.kind === 'thaw'); break
+      case 'tuck': case 'untuck': len = tuck(b, e); break
       case 'discard': case 'topdeck': len = leaveHand(b, e); break
       default: len = 0
     }

@@ -13,6 +13,8 @@ export type DcMotionKind = DcLogEntry['kind']
   | 'topdeck'  // by put `card` on top of their deck (from `from`)
   | 'freeze'   // every hero turned face down (Captain Cold's First Appearance)
   | 'thaw'     // heroes face up again (Captain Cold defeated)
+  | 'tuck'     // Atrocitus: by's `card` went from their hand under their hero
+  | 'untuck'   // Atrocitus defeated: by's `card` went from under their hero onto their deck
 
 export interface DcMotionEntry extends Omit<DcLogEntry, 'kind'> {
   kind: DcMotionKind

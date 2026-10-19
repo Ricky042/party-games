@@ -122,6 +122,22 @@ function ShownPower({ value }: { value: number }) {
   return <RollingNumber value={useShownPower(value)} />
 }
 
+/** Atrocitus took these from your hand: a line of chips (tap to read) until he's defeated and they go back on top of
+ *  your deck. Nothing when there are none. */
+function UnderHero({ cards, onOpen }: { cards: HandCard[]; onOpen: (key: string) => void }) {
+  if (!cards.length) return null
+  return (
+    <div data-dc="underHero" style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 6, minHeight: 32, overflowX: 'auto', whiteSpace: 'nowrap' }}>
+      <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 11, letterSpacing: '.06em', color: color.muted, lineHeight: 1.1 }}>UNDER YOUR HERO<br />until Atrocitus falls</div>
+      {cards.map(c => (
+        <button key={c.key} onClick={() => onOpen(c.key)} aria-label={'Read ' + c.card.name + ', under your hero'}
+          style={{ flex: 'none', minHeight: 30, padding: '3px 10px 1px', background: color.card, color: color.ink, border: '2px dashed ' + color.ink, borderRadius: 999,
+            fontFamily: font.display, fontSize: 15, letterSpacing: '.03em', cursor: 'pointer' }}>{c.card.name.toUpperCase()}</button>
+      ))}
+    </div>
+  )
+}
+
 // ── S2 · Your turn: the hand ────────────────────────────────────────────────────────────────────────────────────
 
 export function HandView(p: {
@@ -130,12 +146,15 @@ export function HandView(p: {
   locations: CardFaceData[]; onLocation: (id: string) => void; frozen: boolean; banner?: React.ReactNode; onHero: () => void
   /** take back your last move (only when it can be) */
   onUndo?: () => void
+  /** cards under your hero (Atrocitus) */
+  underHero: HandCard[]; onUnder: (key: string) => void
 }) {
   return (
     <DcFrame>
       <PlayerStrip seats={p.seats} onSeatPress={p.onSeat} onHeroPress={p.onHero} />
       {p.frozen ? <FrostStrip /> : null}
       <LocationChips locations={p.locations} onOpen={p.onLocation} />
+      <UnderHero cards={p.underHero} onOpen={p.onUnder} />
       <TableBand cards={p.played} power={p.power} compact={p.compact} note={p.note} />
       {/* TODO(DC Q13): 5c reads "YOUR HAND · 7 CARDS", the spec "YOUR HAND · 7". Using the spec. */}
       <Label note={<><span data-dc="deck">Deck <RollingNumber value={p.deck} flash /></span> · <span data-dc="discard">Discard <RollingNumber value={p.discard} flash /></span></>}>
@@ -204,6 +223,8 @@ export function WatchView(p: {
   seats: Seat[]; onSeat: (id: string) => void; note?: string; name: string; heroLine: string; away: boolean; awayLeft?: number
   power: number; played: TableCard[]; bought: CardFaceData | null; live: string; lineUp: LineUpProps
   youHero: string; handCount: number; onHand: () => void; onSkip?: () => void; banner?: React.ReactNode; onHero: () => void
+  /** cards under your hero (Atrocitus) */
+  underHero: HandCard[]; onUnder: (key: string) => void
 }) {
   return (
     <DcFrame>
@@ -216,6 +237,7 @@ export function WatchView(p: {
       </div>
       <TableBand cards={p.played} power={p.power} compact watching bought={p.bought} />
       <div aria-live="polite" style={{ flex: 'none', minHeight: 34, fontFamily: font.body, fontWeight: 700, fontSize: 13.5, lineHeight: 1.25 }}>{p.live}</div>
+      <UnderHero cards={p.underHero} onOpen={p.onUnder} />
       <Label note="Watching · you can’t buy now">THE RACK</Label>
       {/* TODO(DC Q12): S3 draws the three stacks as small tiles; 5c's rack has Kick and Super-Villain tiles and a
           Weakness count line. Both screens use the rack's row here. */}
@@ -322,6 +344,8 @@ export function ChoiceView(p: {
   source: CardFaceData; ask: string; verb: string; stamp: string; min: number; max: number; counts?: number[]
   cards: ChoiceCard[]; selected: string[]; onToggle: (key: string) => void; onConfirm: () => void; onSkip?: () => void
   options?: { id: string; label: string }[]; onOption?: (id: string) => void; tab: string; onTab: (t: string) => void; compact: boolean
+  /** open a card in full: one of the choices (its key), or the card asking ('source') */
+  onRead?: (key: string) => void
 }) {
   const piles = [...new Set(p.cards.map(c => c.pile))]
   const shown = piles.length > 1 ? p.cards.filter(c => c.pile === p.tab) : p.cards
@@ -337,7 +361,12 @@ export function ChoiceView(p: {
     <div style={{ position: 'fixed', inset: 0, zIndex: 45 }}>
       <DcFrame>
         <div style={{ flex: 'none', display: 'flex', gap: 10, alignItems: 'center', minHeight: 58 }}>
-          <CardArt cardId={p.source.id} type={p.source.type} iconSize={50} style={{ width: 58, height: 58, flex: 'none', border: '2px solid ' + color.ink, borderRadius: radius.tile }} />
+          {/* the card asking: tap it to read it */}
+          <div role={p.onRead ? 'button' : undefined} aria-label={p.onRead ? 'Read ' + p.source.name : undefined} onClick={p.onRead ? () => p.onRead!('source') : undefined}
+            style={{ position: 'relative', flex: 'none', cursor: p.onRead ? 'pointer' : undefined }}>
+            <CardArt cardId={p.source.id} type={p.source.type} iconSize={50} style={{ width: 58, height: 58, border: '2px solid ' + color.ink, borderRadius: radius.tile }} />
+            {p.onRead ? <div aria-hidden style={{ position: 'absolute', left: 0, right: 0, bottom: 0, background: color.ink, color: color.card, fontFamily: font.display, fontSize: 12, letterSpacing: '.05em', textAlign: 'center', borderRadius: '0 0 ' + radius.tile + 'px ' + radius.tile + 'px', lineHeight: '15px' }}>READ</div> : null}
+          </div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontFamily: font.display, fontSize: 24, letterSpacing: '.03em', lineHeight: 1 }}>{p.source.name.toUpperCase()}</div>
             <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 13.5, lineHeight: 1.2 }}>{p.ask}</div>
@@ -345,6 +374,9 @@ export function ChoiceView(p: {
         </div>
         {p.options ? (
           <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {p.cards.length ? (
+              <Hand align="start" maxRow={112} cards={p.cards.map(c => ({ key: c.key, card: c.card }))} onCardPress={p.onRead} onCardRead={p.onRead} style={{ flex: 'none' }} />
+            ) : null}
             {p.options.map(o => (
               <button key={o.id} onClick={() => p.onOption?.(o.id)} style={{ minHeight: 64, background: color.card, border: '2.5px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.major,
                 fontFamily: font.display, fontSize: 21, letterSpacing: '.03em', color: color.ink, textAlign: 'left', padding: '8px 12px', cursor: 'pointer' }}>{o.label.toUpperCase()}</button>
@@ -361,7 +393,7 @@ export function ChoiceView(p: {
             ) : null}
             {shown.length ? (
               <Hand align="start" maxRow={112} cards={shown.map(c => ({ key: c.key, card: c.card, selectable: true, selected: p.selected.includes(c.key), stamp: p.stamp }))}
-                onCardPress={p.onToggle} />
+                onCardPress={p.onToggle} onCardRead={p.onRead} />
             ) : (
               <div style={{ flex: '1 1 0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 15, color: color.muted }}>Nothing here.</div>
             )}

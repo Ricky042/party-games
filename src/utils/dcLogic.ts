@@ -836,6 +836,7 @@ function firstAppearance(st: DcState, cont: DcCont, answers?: Record<string, DcA
         const c = p.hand[Math.floor(rand(st) * p.hand.length)]
         remove(p.hand, c)
         p.underHero.push(c)
+        log(st, 'tuck', f, c)
       }
       return
     case 'blackManta/fa': {
@@ -1173,7 +1174,12 @@ export function buyCard(st: DcState, pid: string, b: DcBuy): DcState | null {
     t.defeated = true
     gain(s, pid, sv, 'silent')
     log(s, 'defeat', pid, sv, undefined, { from: 'superVillain' })
-    if (baseId(sv) === 'atrocitus') for (const id of s.seatOrder) { const q = P(s, id); q.deck.unshift(...q.underHero); q.underHero = [] }
+    if (baseId(sv) === 'atrocitus') for (const id of s.seatOrder) {
+      const q = P(s, id)
+      for (const c of q.underHero) log(s, 'untuck', id, c)
+      q.deck.unshift(...q.underHero)
+      q.underHero = []
+    }
     if (baseId(sv) === 'captainCold') { for (const id of s.seatOrder) delete P(s, id).heroDown; log(s, 'thaw', '') }
   }
   run(s)

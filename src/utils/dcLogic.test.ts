@@ -120,6 +120,26 @@ describe('DC: a turn', () => {
     expect(st.players.p1.discard.filter(c => baseId(c) === 'weakness').length).toBeGreaterThanOrEqual(1)
   })
 
+  it('Atrocitus appears: a random card from each hand goes under the hero (logged); defeated, back on top of the deck', () => {
+    let st = table(2, { p0: ['superStrength#0', 'superStrength#1'] })
+    st.players.p1.hand = ['punch#9', 'vulnerability#9']
+    st = playAll(st, 'p0')!
+    st = buyCard(st, 'p0', { from: 'superVillain' })!
+    st.superVillains[0] = 'atrocitus#0'
+    st = endTurn(st, 'p0')!
+    const tucks = st.log.filter(x => x.kind === 'tuck')
+    expect(tucks.map(x => x.by).sort()).toEqual(['p0', 'p1'])
+    for (const x of tucks) expect(st.players[x.by].underHero).toEqual([x.card])
+    st.turn!.power = 20
+    st = buyCard(st, st.turn!.pid, { from: 'superVillain' })!
+    const untucks = st.log.filter(x => x.kind === 'untuck')
+    expect(untucks).toHaveLength(2)
+    for (const x of untucks) {
+      expect(st.players[x.by].underHero).toEqual([])
+      expect(st.players[x.by].deck[0]).toBe(x.card)
+    }
+  })
+
   it('Ra\'s al Ghul played goes to the bottom of its owner\'s deck', () => {
     let st = table(2, { p0: ['rasAlGhul#0'] })
     st = playCard(st, 'p0', 'rasAlGhul#0')!

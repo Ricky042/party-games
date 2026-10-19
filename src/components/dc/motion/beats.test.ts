@@ -148,4 +148,17 @@ describe('DC motion: every event plans a beat', () => {
     expect(plan([{ kind: 'freeze', by: '' }]).steps.length).toBeGreaterThan(0)
     expect(plan([{ kind: 'thaw', by: '' }]).pieces).toContain('Sfx')
   })
+
+  it('every player\'s answer to one attack plays at the same moment', () => {
+    const p = plan([{ kind: 'attack', by: 'p0', card: 'bane#0' }, { kind: 'defend', by: 'p1', card: 'superSpeed#0' }, { kind: 'hit', by: 'p2', card: 'bane#0' }])
+    const [, d, h] = p.beats
+    expect(d.at).toBe(h.at)
+  })
+
+  it('Atrocitus: your card flies under your hero, and back onto your deck; another player\'s seat gets a tag', () => {
+    const over = { prev: screen([['hero', box(12, 52, 40, 40)], handTile('punch#0', 0)]), now: screen([['hero', box(12, 52, 40, 40)]]) }
+    expect(plan([{ kind: 'tuck', by: 'p0', card: 'punch#0' }], over).pieces).toEqual(expect.arrayContaining(['FlyingCard', 'BonusTag']))
+    expect(plan([{ kind: 'untuck', by: 'p0', card: 'punch#0' }], over).pieces).toEqual(expect.arrayContaining(['FlyingCard', 'BonusTag']))
+    expect(plan([{ kind: 'tuck', by: 'p1', card: 'punch#1' }]).pieces).toContain('FloatTag')
+  })
 })
