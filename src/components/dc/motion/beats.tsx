@@ -6,6 +6,7 @@ import type { CardFaceData } from '../types'
 import type { DcMotionEntry } from './logKinds'
 import type { Box, Snapshot } from './anchors'
 import { A, centre, findEl, findPrefix, hold, kick, kickEl, release } from './anchors'
+import { powerGate } from './powerGate'
 import type { Step } from './sequencer'
 import { Beacon, BonusTag, DiscFlip, FloatTag, FlyingCard, Glint, HeldCard, PillBody, RefillFlip, Ring, Sfx, Stamp, Streak, TornCard, TravelTag, ZipLine, boxAt } from './pieces'
 import { T, ms } from './timing'
@@ -30,6 +31,8 @@ export interface PlanCtx {
   heroName?: (pid: string) => string
   /** a player's hero id (the disc flipping over on a freeze or a thaw) */
   heroOf?: (pid: string) => string
+  /** copies of what was on screen when you tapped (the Line-Up card or opened card you bought), by anchor name */
+  copies?: Map<string, HTMLElement>
 }
 export interface Plan {
   steps: Step[]; total: number; lockUntil: number
@@ -61,6 +64,11 @@ class Beat {
     let id = -1
     this.steps.push({ at: 0, now: true, run: () => { id = this.c.ghosts.add(node) } })
     this.at(until, () => { if (id >= 0) this.c.ghosts.remove(id) })
+  }
+  /** n Power is travelling to the count from now until t: the count shows it only once it lands (powerGate). */
+  powerUntil(t: number, n: number) {
+    this.steps.push({ at: 0, now: true, run: () => powerGate.hold(n) })
+    this.at(t, () => powerGate.release(n))
   }
   /** Hide the real thing at `name` now (even if this beat is queued behind another): a ghost is going to land on it. */
   hide(name: string) { this.steps.push({ at: 0, now: true, run: () => hold(this.c.root, [name]) }) }
@@ -142,6 +150,7 @@ function play(b: Beat, e: DcMotionEntry) {
   const burst = c.now.get(A.burst)
   const own = (e.power ?? 0) - (e.bonus ?? 0)
   if (burst && own > 0) {
+    b.powerUntil(T.play + T.travel, own)
     b.ghost(T.play, T.travel + 200, <TravelTag text={'+' + own + ' POWER'} from={centre(to)} to={centre(burst)} dur={T.travel} />)
     b.kick(T.play + T.travel, A.burst, 'pop', 220, 'snap', { '--kp': 1.18 })
   }
@@ -150,6 +159,7 @@ function play(b: Beat, e: DcMotionEntry) {
     const at = besideTable(c) ?? centre(to)
     const label = '+' + e.bonus + ' ' + (c.heroName?.(e.by) ?? 'HERO').toUpperCase()
     const t0 = T.play + 140, hold = 360
+    b.powerUntil(t0 + hold + T.travel, e.bonus)
     b.ghost(t0, hold + T.travel + 160, <BonusTag text={label} at={at} to={centre(burst)} hold={hold} dur={T.travel} />)
     b.kick(t0 + hold + T.travel, A.burst, 'pop', 220, 'snap', { '--kp': 1.22 })
     return t0 + hold + T.travel + 300
@@ -169,7 +179,8 @@ function buy(b: Beat, e: DcMotionEntry) {
   const row = from.w > 150 && from.h < 120
   const leave = to ? (toName.startsWith('seat:') ? small(to) : to) : undefined
   b.ghost(0, T.boughtAt + T.boughtOut + 40,
-    <HeldCard card={c.face(inst)} variant={row ? 'row' : from.w > 150 ? 'tile' : 'mini'} box={from} leaveTo={leave} leaveAt={T.boughtAt} leaveDur={T.boughtOut}>
+    <HeldCard card={c.face(inst)} variant={row ? 'row' : from.w > 150 ? 'tile' : 'mini'} buy={row || undefined} copy={fromName ? c.copies?.get(fromName) : undefined}
+      box={from} leaveTo={leave} leaveAt={T.boughtAt} leaveDur={T.boughtOut}>
       <Stamp text="BOUGHT!" at={{ x: from.w / 2, y: from.h / 2 }} size={from.h < 70 ? 20 : 26} delay={T.stampAt} />
     </HeldCard>)
   b.ghost(160, 500, <Glint box={from} delay={0} />)
@@ -464,6 +475,8 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
     const step = next?.kind === 'draw' && e.kind === 'play' ? T.play : T.stagger * 2
     cursor = big ? start + len : start + (len ? Math.min(len, step) : 0)
   }
+  // An undo puts cards back where they were: they reappear, they aren't dealt or refilled in.
+  if (events.some(e => e.kind === 'undo')) { c.handNow.forEach(k => dealt.add(k)); refilled = true }
   // Changes the log didn't name (an engine that doesn't write draw / refill / cleanup yet).
   const b = new Beat(c, events.length ? cursor : 0)
   const len0 = !swept && c.turnBefore && events.some(e => e.kind === 'turn') ? sweepToDiscard(b, c.turnBefore) : 0

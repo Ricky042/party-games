@@ -1071,6 +1071,52 @@ export function canAct(st: DcState, pid: string): boolean {
   return st.phase === 'playing' && !!st.turn && st.turn.pid === pid && !st.turn.ending && !st.pending && !st.queue.length
 }
 
+// ── Undo ────────────────────────────────────────────────────────────────────────────────────────────────────────
+// Your own moves on your turn can be taken back while they revealed nothing new and touched no one else: playing a
+// card that only makes Power, moves cards among your own piles or asks you something, and buying. Not after a draw,
+// a shuffle, a peek at a deck (Nth Metal, Power Ring, X-Ray Vision, Two-Face), anything random, an attack, or anything
+// another player answered or lost. Ending the turn clears it.
+//
+// The engine only answers "can this be taken back?" (undoable) and restores an earlier state (undoTo); the phone of
+// the player whose turn it is keeps the earlier states (DcGameScreen). A history kept in the state was copied by every
+// move, more each move: undo made the game slower whether or not anyone used it.
+
+export const UNDO_MAX = 20
+const PEEKS = new Set(['nthMetal', 'powerRing', 'xRayVision', 'twoFace'])
+const SEEN: ReadonlySet<DcLogEntry['kind']> = new Set(['draw', 'shuffle', 'attack', 'defend', 'hit', 'reveal', 'freeze', 'thaw'])
+
+/** Whether `after` (pid's move, or moves) can be taken back to `before` without taking back something already seen. */
+export function undoable(before: DcState, after: DcState, pid: string): boolean {
+  if (after.phase !== 'playing' || after.turn?.pid !== pid || after.turn.ending) return false
+  if (before.seed !== after.seed || !same(before.mainDeck, after.mainDeck)) return false
+  if (after.pending && Object.keys(after.pending.prompts).some(id => id !== pid)) return false
+  for (const id of after.seatOrder) {
+    const a = before.players[id], b = after.players[id]
+    if (!a || !b || !same(a.deck, b.deck)) return false
+    if (id !== pid && !same([a.hand, a.discard, a.locations, a.underHero, !!a.heroDown], [b.hand, b.discard, b.locations, b.underHero, !!b.heroDown])) return false
+  }
+  for (const x of after.log) {
+    if (x.n <= before.logCount) continue
+    if (SEEN.has(x.kind)) return false
+    if (x.kind === 'play' && x.card && PEEKS.has(baseId(x.card))) return false
+  }
+  return true
+}
+
+/** Take pid's moves back to `before` (an earlier state this turn, from undoable moves): the room as it was then, the
+ *  log running on with an 'undo' entry (so nothing replays or is skipped). Null when pid can't act now. */
+export function undoTo(before: DcState, now: DcState, pid: string): DcState | null {
+  if (!canAct(now, pid) || before.turn?.pid !== pid || before.phase !== 'playing') return null
+  const s: DcState = clone(before)
+  delete s.undo
+  s.log = clone(now.log)
+  s.logCount = now.logCount
+  s.promptCount = now.promptCount
+  for (const id of s.seatOrder) if (now.players[id]) s.players[id].connected = now.players[id].connected
+  log(s, 'undo', pid)
+  return s
+}
+
 // ── Moves ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export function playCard(st: DcState, pid: string, inst: string): DcState | null {
@@ -1146,6 +1192,7 @@ export function riddlerGain(st: DcState, pid: string): DcState | null {
 export function endTurn(st: DcState, pid: string): DcState | null {
   if (!canAct(st, pid)) return null
   const s: DcState = clone(st)
+  delete s.undo
   const t = turnOf(s)
   t.ending = true
   const cands = topDeckChoices(s)
@@ -1276,6 +1323,7 @@ export function normalizeDc(raw: unknown): DcState {
     queue: arr(g.queue), promptCount: g.promptCount ?? 0, log: arr(g.log), logCount: g.logCount ?? 0,
     ...(turn ? { turn } : {}),
     ...(pending ? { pending } : {}),
+    ...(g.undo && Object.keys(rec<string>(g.undo)).length ? { undo: { ...rec<string>(g.undo) } } : {}),
     ...(g.scores ? { scores: arr(g.scores) } : {}),
     ...(g.winners ? { winners: arr(g.winners) } : {}),
   }

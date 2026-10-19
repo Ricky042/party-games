@@ -1,6 +1,6 @@
 // The travelling pieces: drawn in MotionRoot's ghost layer, placed by measured boxes (anchors.ts), moved by the
 // motion-dc.css classes. Plain props only. Each one plays once from the moment it mounts.
-import React from 'react'
+import React, { useLayoutEffect, useRef } from 'react'
 import type { CardFaceData } from '../types'
 import type { Box, Ease, Vars } from './anchors'
 import { centre, cssVars, px, travelIn, travelOut } from './anchors'
@@ -33,8 +33,20 @@ export function CardBack({ style }: { style?: React.CSSProperties }) {
   )
 }
 
-function Body({ card, variant }: { card?: CardFaceData; variant: 'mini' | 'row' | 'tile' }) {
-  return card ? <CardFace card={card} variant={variant} style={{ width: '100%', height: '100%', maxHeight: 'none', minHeight: 0 }} /> : <CardBack />
+/** A copy of what was on screen (taken at the tap), filling its box: the card keeps the exact look it had. */
+function Copy({ el }: { el: HTMLElement }) {
+  const box = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const k = el.cloneNode(true) as HTMLElement
+    Object.assign(k.style, { position: 'relative', left: '0', top: '0', margin: '0', width: '100%', height: '100%', transform: 'none', visibility: '' })
+    box.current?.appendChild(k)
+    return () => { k.remove() }
+  }, [el])
+  return <div ref={box} style={{ width: '100%', height: '100%' }} />
+}
+
+function Body({ card, variant, buy }: { card?: CardFaceData; variant: 'mini' | 'row' | 'tile'; buy?: boolean }) {
+  return card ? <CardFace card={card} variant={variant} buy={buy} style={{ width: '100%', height: '100%', maxHeight: 'none', minHeight: 0 }} /> : <CardBack />
 }
 
 /**
@@ -89,10 +101,15 @@ export function BonusTag({ text, at, to, delay = 0, hold = 380, dur = 380, size 
 }
 
 /** A card that sits where it is (it already arrived), then optionally leaves on a curve. Weakness, BOUGHT!, DEFEATED!. */
-export function HeldCard({ card, variant = 'mini', box, leaveTo, leaveAt = 600, leaveDur = 360, squash = false, children }: {
-  card?: CardFaceData; variant?: 'mini' | 'row' | 'tile'; box: Box; leaveTo?: Box; leaveAt?: number; leaveDur?: number; squash?: boolean; children?: React.ReactNode
+export function HeldCard({ card, variant = 'mini', buy, copy, box, leaveTo, leaveAt = 600, leaveDur = 360, squash = false, children }: {
+  card?: CardFaceData; variant?: 'mini' | 'row' | 'tile'
+  /** drawn as an affordable Line-Up card (with its BUY button), as it was when it was bought */
+  buy?: boolean
+  /** a copy of the card as it was drawn (taken at the tap): shown in place of a freshly drawn face */
+  copy?: HTMLElement
+  box: Box; leaveTo?: Box; leaveAt?: number; leaveDur?: number; squash?: boolean; children?: React.ReactNode
 }) {
-  const inner = <div className={squash ? anim('squash', 160, 0, 'snap') : undefined} style={{ width: '100%', height: '100%', position: 'relative' }}><Body card={card} variant={variant} />{children}</div>
+  const inner = <div className={squash ? anim('squash', 160, 0, 'snap') : undefined} style={{ width: '100%', height: '100%', position: 'relative' }}>{copy ? <Copy el={copy} /> : <Body card={card} variant={variant} buy={buy} />}{children}</div>
   if (!leaveTo) return <div style={{ ...place(box), zIndex: 2 }}>{inner}</div>
   return (
     <div className={anim('arc-out', leaveDur, leaveAt, 'in', true)} style={{ ...place(box), zIndex: 2, willChange: 'transform, opacity', ...timing(leaveDur, leaveAt, { ...travelOut(box, leaveTo), '--lift': '30px' }) }}>{inner}</div>

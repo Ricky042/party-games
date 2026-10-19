@@ -19,7 +19,7 @@ import {
 } from '../components/dc/view'
 import { dcCard } from '../data/dcCards'
 import {
-  answerDc, answerForAway, baseId, buyCard, canAct, cardOf, dcPatch, endTurn, foesOf, playCard, printedPower, riddlerGain,
+  answerDc, answerForAway, baseId, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, playCard, printedPower, riddlerGain,
   settleDc, superVillainCost,
 } from '../utils/dcLogic'
 
@@ -114,17 +114,35 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
 
   const compact = viewH() < 740
 
-  async function save(make: (st: DcState) => DcState | null) {
+  // Undo: the states before each of your undoable moves this turn, kept here (they're already in memory, so keeping
+  // them costs nothing). The engine says whether a move can be taken back (undoable) and restores one (undoTo).
+  const undoStack = useRef<DcState[]>([])
+  useEffect(() => { if (gs?.turn?.pid !== me) undoStack.current = [] }, [gs?.turn?.pid, me])
+
+  async function save(make: (st: DcState) => DcState | null, undoing = false) {
     const cur = gsRef.current
     if (!cur) return
     if (acting.current) { monitor.dropped(); return }
     const next = make(cur)
     if (!next) return
     monitor.tap()
+    const stack = undoStack.current
+    if (undoing) stack.pop()
+    else if (cur.turn?.pid === me && next.turn?.pid === me && !next.turn.ending && (!cur.pending || cur.pending.prompts[me])) {
+      if (cur.pending) {
+        // your answer to your own card's question: the history stands only if it's still all takeable back
+        if (stack.length && !undoable(stack[stack.length - 1], next, me)) undoStack.current = []
+      } else if (undoable(cur, next, me)) {
+        stack.push(cur)
+        if (stack.length > UNDO_MAX) stack.shift()
+      } else undoStack.current = []
+    } else if (next.turn?.pid !== me || next.turn.ending) undoStack.current = []
+    const patch = dcPatch(cur, next)
+    if (cur.undo) patch.undo = null   // a room from before undo moved to the phone: drop the copies it carried
     acting.current = true
     setBusy(true)
     const t0 = performance.now()
-    try { await updateRoomPaths(dcPatch(cur, next)) } finally { acting.current = false; setBusy(false); monitor.write(performance.now() - t0) }
+    try { await updateRoomPaths(patch) } finally { acting.current = false; setBusy(false); monitor.write(performance.now() - t0) }
   }
 
   // Every phone carries on once the last answer is in (whoever answered last may have been on another phone).
@@ -220,9 +238,10 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       },
       onBuy: target => {
         if (!can || busy) return
-        if (target === 'kick') void save(s => buyCard(s, me, { from: 'kick' }))
+        // the bought card flies as a copy of itself, taken now (the slot is refilled by the time its beat plans)
+        if (target === 'kick') { motion.keepFrom(A.kick, A.kick, true); void save(s => buyCard(s, me, { from: 'kick' })) }
         else if (target === 'superVillain') void save(s => buyCard(s, me, { from: 'superVillain' }))
-        else { const c = gs.lineUp[target]; if (c) void save(s => buyCard(s, me, { from: 'lineUp', inst: c })) }
+        else { const c = gs.lineUp[target]; if (c) { motion.keepFrom(A.lineUp(target), A.lineUp(target), true); void save(s => buyCard(s, me, { from: 'lineUp', inst: c })) } }
       },
     }
   }
@@ -396,9 +415,12 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const note = waitingOn.length ? `Waiting for ${waitingOn.join(' and ')}…`
       : p.heroDown ? `No ${heroName(p.hero)} bonus: frozen`
       : t.playedIds.length ? `${heroName(p.hero)} · ${heroText(p.hero)}` : undefined
+    // Undo: your last move, while it revealed nothing and touched no one else (dcLogic.ts, "Undo")
+    const before = undoStack.current[undoStack.current.length - 1]
+    const onUndo = before && can && !busy ? () => void save(s => undoTo(before, s, me), true) : undefined
     const rackEl = (
       <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => turnPage('hand')}
-        lineUp={lineUp(true)} bought={t.gained.map(c => faceOf(c))} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)}
+        lineUp={lineUp(true)} bought={t.gained.map(c => faceOf(c))} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo}
         riddler={t.riddler ? { canPay: can && t.power >= 3 && gs.mainDeck.length > 0, onPay: () => void save(s => riddlerGain(s, me)) } : undefined}
         onEndTurn={() => { if (!can || busy) return; setView('hand'); void save(s => endTurn(s, me)) }} />
     )
@@ -406,7 +428,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       <HandView seats={seats} onSeat={onSeat} played={played} power={t.power} note={note} compact={compact}
         hand={p.hand.map(c => ({ key: c, card: faceOf(c) }))} onCard={key => { motion.zoomFrom(A.hand(key)); setZoom({ inst: key, from: 'hand' }) }}
         deck={p.deck.length} discard={p.discard.length} onRack={() => turnPage('rack')}
-        locations={locations} onLocation={openLocation} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} />
+        locations={locations} onLocation={openLocation} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo} />
     )
     // The page you're turning to slides over the one you're leaving, which stays drawn underneath (taps off) until it's
     // covered. The wrapper is always there, so ending the slide doesn't remount the page.

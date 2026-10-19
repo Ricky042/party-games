@@ -6,7 +6,7 @@ import type { CardFaceData } from '../types'
 import type { DcMotionEntry } from './logKinds'
 import type { MotionRootHandle } from './MotionRoot'
 import type { Box, Snapshot } from './anchors'
-import { A, kickEl, measure, snapshot, travelIn } from './anchors'
+import { A, findEl, kickEl, measure, snapshot, travelIn } from './anchors'
 import { planBatch } from './beats'
 import { useLogEvents } from './useLogEvents'
 import { useSequencer } from './sequencer'
@@ -38,7 +38,7 @@ export function useDcMotion(input: DcMotionInput) {
   const pendingZoom = useRef<string | null>(null)
   /** boxes to use in place of the last snapshot's for the next beat (playing from an opened card: the cover's box,
    *  kept under the hand tile's name), with when they were kept */
-  const kept = useRef<{ at: number; boxes: Map<string, Box> } | null>(null)
+  const kept = useRef<{ at: number; boxes: Map<string, Box>; copies?: Map<string, HTMLElement> } | null>(null)
   const pendingPage = useRef<0 | 1 | -1>(0)
   /** entries held back while a takeover is up (what follows a reveal plays once it's closed) */
   const deferred = useRef<DcMotionEntry[]>([])
@@ -88,15 +88,17 @@ export function useDcMotion(input: DcMotionInput) {
       if (changed && !pendingPage.current) {
         // kept boxes (a few seconds old at most) stand in for the last snapshot's
         let prevBoxes = prev.current
+        let copies: Map<string, HTMLElement> | undefined
         if (kept.current && Date.now() - kept.current.at < 4000 && evs.length) {
           prevBoxes = new Map(prev.current)
           kept.current.boxes.forEach((b, n) => prevBoxes.set(n, b))
+          copies = kept.current.copies
           kept.current = null
         }
         const plan = planBatch(evs, {
           root, prev: prevBoxes, now, me: inp.me, seats: inp.seats, face: inp.face, isWeakness: inp.isWeakness,
           lineUpBefore: before.current.lineUp, lineUpNow: inp.lineUp, handBefore: before.current.hand, handNow: inp.hand,
-          turnBefore: before.current.turn, ghosts: h.ghosts, heroName: inp.heroName, heroOf: inp.heroOf,
+          turnBefore: before.current.turn, ghosts: h.ghosts, heroName: inp.heroName, heroOf: inp.heroOf, copies,
         })
         monitor.batch(evs.map(x => x.kind), plan.total, plan.beats.filter(x => !x.len).length)
         // each planned batch also goes to the console with ?dcmotion (or localStorage.dcMotionDebug = '1')
@@ -116,15 +118,31 @@ export function useDcMotion(input: DcMotionInput) {
 
   const syncRef = useRef(sync)
   syncRef.current = sync
+  // Keep where `anchor` is drawn now (and, with copy, a copy of it) for the next beat, under the name `as`: what you
+  // tapped is gone (or redrawn) by the time the move's beat plans.
+  const keepFrom = (anchor: string, as: string, copy = false) => {
+    const root = ref.current?.el ?? null
+    const b = measure(root, anchor)
+    if (!b) return
+    let copies: Map<string, HTMLElement> | undefined
+    const el = copy ? findEl(root, anchor) : null
+    if (el) {
+      const k = el.cloneNode(true) as HTMLElement
+      // no anchors in the copy (the ghost layer is measured too), and no motion classes (they'd replay)
+      for (const x of [k, ...k.querySelectorAll<HTMLElement>('[data-dc]')]) x.removeAttribute('data-dc')
+      for (const x of [k, ...k.querySelectorAll<HTMLElement>('[class*="dc-"]')]) [...x.classList].filter(c => c.startsWith('dc-')).forEach(c => x.classList.remove(c))
+      copies = new Map([[as, k]])
+    }
+    kept.current = { at: Date.now(), boxes: new Map([[as, b]]), copies }
+  }
+  const keepRef = useRef(keepFrom)
+  keepRef.current = keepFrom
   // What the screen calls, as one object that never changes: the screen (DcGameBody, memoised) then doesn't re-render
   // when a beat starts or ends (the sequencer's busy / locked state lives here, in the wrapper).
   const api = useMemo(() => ({
     sync: () => syncRef.current(),
     zoomFrom: (anchor: string) => { pendingZoom.current = anchor },
-    keepFrom: (anchor: string, as: string) => {
-      const b = measure(ref.current?.el ?? null, anchor)
-      if (b) kept.current = { at: Date.now(), boxes: new Map([[as, b]]) }
-    },
+    keepFrom: (anchor: string, as: string, copy?: boolean) => keepRef.current(anchor, as, copy),
     page: (dir: 1 | -1) => { pendingPage.current = dir },
   }), [])
 
@@ -143,10 +161,7 @@ export function useDcMotion(input: DcMotionInput) {
     zoomFrom: (anchor: string) => { pendingZoom.current = anchor },
     /** call just before closing a card opened to read and playing it: the card then flies from the cover, which is
      *  gone by the time the play arrives (stored as `as`, the hand tile's anchor, which the play beat reads) */
-    keepFrom: (anchor: string, as: string) => {
-      const b = measure(ref.current?.el ?? null, anchor)
-      if (b) kept.current = { at: Date.now(), boxes: new Map([[as, b]]) }
-    },
+    keepFrom,
     /** call when switching hand → rack (1) or rack → hand (-1) */
     page: (dir: 1 | -1) => { pendingPage.current = dir },
   }

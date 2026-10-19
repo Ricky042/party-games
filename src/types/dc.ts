@@ -153,7 +153,7 @@ export interface DcTurn {
 export interface DcLogEntry {
   n: number
   kind: 'turn' | 'play' | 'buy' | 'gain' | 'defeat' | 'reveal' | 'attack' | 'defend' | 'hit' | 'destroy' | 'end'
-    | 'draw' | 'discard' | 'shuffle' | 'refill' | 'cleanup' | 'topdeck' | 'freeze' | 'thaw'
+    | 'draw' | 'discard' | 'shuffle' | 'refill' | 'cleanup' | 'topdeck' | 'freeze' | 'thaw' | 'undo'
   by: string
   card?: string
   /** a second player, or a detail */
@@ -210,6 +210,9 @@ export interface DcState {
   promptCount: number
   log: DcLogEntry[]
   logCount: number
+  /** Old rooms only: undo snapshots once kept in the room. Undo now lives on the acting phone (DcGameScreen); a room
+   *  still carrying these drops them on its next move. */
+  undo?: Record<string, string>
   /** at the end */
   scores?: DcScore[]
   winners?: string[]

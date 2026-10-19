@@ -69,8 +69,13 @@ drawing (`art.ts`) for a card without one. The pictures are generated locally an
   A player with no Defense isn't asked (the game doesn't wait) but sees the attack and taps Take it.
 - **Locations** draw on the first card of their type each turn, counted from the next card played (not the Location
   itself). **The Flash's** extra card comes after the card that said draw has resolved (rulebook FAQ, Penguin).
-- **No undo.** It was tried (decisions 146–150) and taken out: the game felt slower with it, and the motion has to
-  stay smooth first. A move, once made, stands.
+- **Undo** (↶ in the hand and rack bars, your turn only): takes back your own moves one at a time, back through the
+  turn, while each revealed nothing and touched no one else. Not after a draw, a shuffle, a peek at a deck (Nth Metal,
+  Power Ring, X-Ray Vision, Two-Face), the Riddler, anything random, an attack, or another player answering; ending
+  the turn clears it. The engine only judges and restores (`undoable(before, after, pid)`, `undoTo(before, now, pid)`);
+  the earlier states (at most 20) are a plain list on the acting phone (`undoStack` in `DcGameScreen.save`), never in
+  the state or the room, so a move costs the same with or without a history. The log runs on with an `undo` entry,
+  so the motion neither replays nor deals the cards back in.
 - **The menu:** tap YOU (marked ☰) in the strip: the room code, your cards, your hero, and Leave the game (the seat
   is kept, as in 7 Wonders Duel).
 - **Away players:** after 30 s the host's phone answers a prompt for them (no Defense, the fewest cards, the first
@@ -119,7 +124,11 @@ count and a hero bonus (`bonus` in the play entry) from your hero (`data-dc="her
 the table; hand ↔ rack slides over the page it leaves (drawn underneath, `data-dc="page"`); buy and defeat play on the
 small card even from an opened one; the opened card's ground fades in and its picture starts from the small one; a
 revealed Super-Villain flies up from the corner face down; the thaw flips every token back with THAWED!; card backs
-and the face-down villain carry a gold star; the Super-Villain tile is dimmed only when unaffordable.
+and the face-down villain carry a gold star; the Super-Villain tile is dimmed only when unaffordable. The Power count
+rolls only when its tag lands: a play beat holds back the Power it carries (`powerGate.ts`, `Beat.powerUntil`) and the
+count shows the real value less what is still travelling. A card bought from the Line-Up flies as a copy of itself,
+taken at the tap (`keepFrom(anchor, as, true)`, `HeldCard copy`); bought from an opened card, it plays on the small card
+drawn with its BUY button, as it looked in the row.
 Then: KA-BOOM sits in the middle of the screen for everyone and the purple "X defeated" banner is gone; a revealed
 villain's cover drops its picture's own sound word (`CardFace sfx={false}`; the reveal slams BOOM); on a freeze or a
 thaw every hero disc in the strip (`data-dc="disc:<id>"`) flips over in turn, a copy of its old face (`DiscFlip`, put
