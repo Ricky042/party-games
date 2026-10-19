@@ -369,17 +369,23 @@ export function ChoiceView(p: {
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontFamily: font.display, fontSize: 24, letterSpacing: '.03em', lineHeight: 1 }}>{p.source.name.toUpperCase()}</div>
-            <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 13.5, lineHeight: 1.2 }}>{p.ask}</div>
+            {/* an options pick asks in the middle of the screen instead */}
+            {p.options ? null : <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 13.5, lineHeight: 1.2 }}>{p.ask}</div>}
           </div>
         </div>
         {p.options ? (
-          <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          // A pick between options (Two-Face's odd or even, Black Manta's destroy or discard): big, in the middle of the
+          // screen, with the question above them, not small under the header.
+          <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 12 }}>
             {p.cards.length ? (
               <Hand align="start" maxRow={112} cards={p.cards.map(c => ({ key: c.key, card: c.card }))} onCardPress={p.onRead} onCardRead={p.onRead} style={{ flex: 'none' }} />
             ) : null}
-            {p.options.map(o => (
-              <button key={o.id} onClick={() => p.onOption?.(o.id)} style={{ minHeight: 64, background: color.card, border: '2.5px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.major,
-                fontFamily: font.display, fontSize: 21, letterSpacing: '.03em', color: color.ink, textAlign: 'left', padding: '8px 12px', cursor: 'pointer' }}>{o.label.toUpperCase()}</button>
+            <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 17, lineHeight: 1.3, textAlign: 'center', padding: '0 6px' }}>{p.ask}</div>
+            {p.options.map((o, i) => (
+              <button key={o.id} onClick={() => p.onOption?.(o.id)} className="dc-anim dc-rise dc-ease-out"
+                style={{ minHeight: 84, background: color.card, border: '3px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.major,
+                  fontFamily: font.display, fontSize: o.label.length > 30 ? 22 : 30, letterSpacing: '.04em', lineHeight: 1.05, color: color.ink, textAlign: 'center', padding: '10px 14px', cursor: 'pointer',
+                  ...mo({ '--d': '220ms', '--t': `${80 * i}ms` }) }}>{o.label.toUpperCase()}</button>
             ))}
           </div>
         ) : (

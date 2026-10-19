@@ -5,9 +5,11 @@ import { ConfirmRoomExit } from '../components/shared'
 import { DcFrame, RaysLayer, Shout, mo } from '../components/dc/Frame'
 import { BottomBar, PrimaryButton, SecondaryButton, WaitingButton } from '../components/dc/BottomBar'
 import { HeroDisc, VpMark } from '../components/dc/marks'
-import { color, font, radius, shadow } from '../components/dc/tokens'
-import { heroName } from '../components/dc/view'
-import { dcPatch, dcToLobby, startDc } from '../utils/dcLogic'
+import { color, font, radius, shadow, typeLabel } from '../components/dc/tokens'
+import { faceOf, heroName } from '../components/dc/view'
+import { CardView, PilesView } from '../components/dc/Views'
+import type { PileTab } from '../components/dc/Views'
+import { baseId, cardOf, dcPatch, dcToLobby, fivesOf, ownedCards, startDc } from '../utils/dcLogic'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -22,6 +24,10 @@ export function DcEndScreen({ game }: { game: GameHook }) {
   const { dcGameState: gs, myPlayerId: me, dcAmHost, updateRoomPaths, leaveGame, closeRoom } = game
   const [confirming, setConfirming] = useState<'leave' | 'close' | null>(null)
   const [shown, setShown] = useState(0)
+  // a player's cards (tap their row), and a card from them read in full
+  const [viewing, setViewing] = useState<string | null>(null)
+  const [tab, setTab] = useState('all')
+  const [reading, setReading] = useState<string | null>(null)
   const scores = gs?.scores ?? []
   const order = [...scores].sort((a, b) => a.vp - b.vp || a.superVillains - b.superVillains)
   // Count every row's VP up from 0, one row at a time, lowest first.
@@ -46,6 +52,14 @@ export function DcEndScreen({ game }: { game: GameHook }) {
   const winnerNames = winners.map(id => (id === me ? 'YOU' : gs.players[id]?.name.toUpperCase() ?? ''))
   const winnerScore = scores.find(s => s.pid === winners[0])
   const why = gs.superVillains.length === 0 ? ['ALL 8', 'VILLAINS', 'DOWN'] : ['THE RACK', 'RAN', 'DRY']
+
+  const cardsOf = (pid: string) => (gs.players[pid] ? ownedCards(gs.players[pid]) : [])
+  /** "+5s 1 of 2" for a row: how many of the player's +5 cards paid (copies, not kinds) */
+  const fivesLine = (pid: string) => {
+    const f = fivesOf(cardsOf(pid))
+    if (!f.length) return ''
+    return `+5s ${f.reduce((n, x) => n + (x.met ? x.copies : 0), 0)} of ${f.reduce((n, x) => n + x.copies, 0)}`
+  }
 
   async function again() {
     if (!gs) return
@@ -85,7 +99,8 @@ export function DcEndScreen({ game }: { game: GameHook }) {
           const i = order.findIndex(x => x.pid === s.pid)
           const k = Math.max(0, Math.min(1, shown * order.length - i))
           return (
-            <div key={s.pid} className="dc-anim dc-rise dc-ease-out" style={{ flex: '1 1 0', minHeight: 50, maxHeight: 64, display: 'grid', gridTemplateColumns: '22px 1fr 44px 58px 50px', gap: 4,
+            <div key={s.pid} role="button" aria-label={'See ' + (p?.name ?? '') + '’s cards'} onClick={() => { setViewing(s.pid); setTab('all') }}
+              className="dc-anim dc-rise dc-ease-out" style={{ flex: '1 1 0', minHeight: 50, maxHeight: 64, display: 'grid', gridTemplateColumns: '22px 1fr 44px 58px 50px', gap: 4, cursor: 'pointer',
               alignItems: 'center', padding: '0 8px', background: winners.includes(s.pid) ? color.gold : color.card, border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.tile,
               ...mo({ '--d': '200ms', '--t': `${300 * i}ms` }) }}>
               <div style={{ fontFamily: font.display, fontSize: 20 }}>{rankOf(s.pid)}</div>
@@ -95,7 +110,9 @@ export function DcEndScreen({ game }: { game: GameHook }) {
                   <div style={{ fontFamily: font.display, fontSize: 18, letterSpacing: '.03em', lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {(p?.name ?? '').toUpperCase()}{s.pid === me ? <span style={{ marginLeft: 5, background: color.ink, color: color.card, fontFamily: font.body, fontSize: 10.5, padding: '1px 4px' }}>YOU</span> : null}
                   </div>
-                  <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 11, color: color.muted }}>{heroName(p?.hero ?? '')}</div>
+                  <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 11, color: color.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {[heroName(p?.hero ?? ''), fivesLine(s.pid), 'tap for cards'].filter(Boolean).join(' · ')}
+                  </div>
                 </div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 2, fontFamily: font.display, fontSize: 22 }}><VpMark size={14} />{Math.round(s.vp * k)}</div>
@@ -107,7 +124,39 @@ export function DcEndScreen({ game }: { game: GameHook }) {
       </div>
       <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 600, fontSize: 12, color: color.muted, lineHeight: 1.3 }}>
         VP counts every card in each deck, Weaknesses −1 each. A tie goes to whoever defeated more Super-Villains.
+        Tap a player to see their cards.
       </div>
+
+      {viewing && gs.players[viewing] ? (() => {
+        // Every card the player ends with, by type (Super-Villains apart), each kind once with ×N
+        const cards = cardsOf(viewing)
+        const group = (list: string[]) => {
+          const m = new Map<string, { key: string; card: ReturnType<typeof faceOf>; count: number }>()
+          for (const c of list) { const id = baseId(c); const g = m.get(id); if (g) g.count += 1; else m.set(id, { key: c, card: faceOf(c), count: 1 }) }
+          return [...m.values()].sort((a, b) => b.card.cost - a.card.cost || a.card.name.localeCompare(b.card.name))
+        }
+        const fives = fivesOf(cards).map(f => `${faceOf(f.id).name}${f.copies > 1 ? ' ×' + f.copies : ''}: ${f.met ? 'met' : 'not met'}, ${f.others} other ${f.id === 'greenArrow' ? 'Heroes' : 'Equipment'} (needs 4)`)
+        const score = scores.find(x => x.pid === viewing)
+        const kinds: [string, string, (c: string) => boolean][] = [
+          ['sv', 'Super-Villains', c => !!cardOf(c).superVillain],
+          ...(['hero', 'villain', 'equipment', 'superPower', 'location', 'starter', 'weakness'] as const).map(t => [t, typeLabel[t], (c: string) => cardOf(c).type === t && !cardOf(c).superVillain] as [string, string, (c: string) => boolean]),
+        ]
+        const tabs: PileTab[] = [
+          { id: 'all', label: 'All', cards: group(cards), note: [`${cards.length} cards · ${score?.vp ?? 0} VP.`, ...fives].join(' ') },
+          ...kinds.map(([id, label, is]) => ({ id, label, cards: group(cards.filter(is)) })).filter(t => t.cards.length),
+        ]
+        return (
+          <>
+            <PilesView title={(viewing === me ? 'YOUR' : gs.players[viewing].name.toUpperCase() + '’S') + ' CARDS'} tabs={tabs} tab={tab} onTab={setTab}
+              onCard={setReading} onBack={() => setViewing(null)} />
+            {reading ? (
+              <div style={{ position: 'fixed', inset: 0, zIndex: 48 }}>
+                <CardView card={faceOf(reading, false)} where={(gs.players[viewing].name + '’s cards').toUpperCase()} power={0} onBack={() => setReading(null)} />
+              </div>
+            ) : null}
+          </>
+        )
+      })() : null}
 
       {winners.length ? Array.from({ length: 24 }, (_, i) => (
         <div key={i} aria-hidden className="dc-anim dc-fall dc-ease-in" style={{ position: 'absolute', top: -20, left: `${(i * 37) % 100}%`, width: 8, height: 12, background: CONFETTI[i % 4],

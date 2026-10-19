@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DcAnswer, DcPrompt, DcState } from '../types/dc'
 import {
-  answerDc, baseId, buildDcPlayer, buildInitialDcState, buyCard, canAct, cardOf, dcPatch, defaultAnswer, endTurn, normalizeDc, ownedCards, undoTo, undoable,
+  answerDc, baseId, buildDcPlayer, buildInitialDcState, buyCard, canAct, cardOf, dcPatch, defaultAnswer, endTurn, fivesOf, normalizeDc, ownedCards, undoTo, undoable,
   playAll, playCard, priceOf, riddlerGain, startDc, vpOf,
 } from './dcLogic'
 import { MAIN_DECK } from '../data/dcCards'
@@ -248,6 +248,15 @@ describe('DC: cards', () => {
     expect(vpOf(['bizarro#0', 'weakness#0', 'weakness#1'])).toBe(2)
     expect(vpOf(['greenArrow#0', 'kidFlash#0', 'kidFlash#1', 'robin#0'])).toBe(3)
     expect(vpOf(['greenArrow#0', 'kidFlash#0', 'kidFlash#1', 'robin#0', 'mera#0'])).toBe(5 + 4)
+  })
+
+  it('the +5 cards: met or not, with how many of the type count beside them', () => {
+    expect(fivesOf(['punch#0'])).toEqual([])
+    expect(fivesOf(['greenArrow#0', 'kidFlash#0', 'kidFlash#1', 'robin#0'])).toEqual([{ id: 'greenArrow', copies: 1, others: 3, need: 4, met: false }])
+    expect(fivesOf(['greenArrow#0', 'greenArrow#1', 'kidFlash#0', 'kidFlash#1', 'robin#0', 'utilityBelt#0'])).toEqual([
+      { id: 'greenArrow', copies: 2, others: 4, need: 4, met: true },
+      { id: 'utilityBelt', copies: 1, others: 0, need: 4, met: false },
+    ])
   })
 })
 

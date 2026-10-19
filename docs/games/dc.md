@@ -35,6 +35,9 @@ appear as text only; no characters, logos or published art.
 - **Atrocitus:** his First Appearance logs `tuck` for each card it puts under a hero, his defeat `untuck` for each going
   back on top of a deck; your card flies there with a tag, and the cards under your hero show as chips on the hand and
   watching screens and as a tab in Your cards.
+- **Options** (Two-Face, the Riddler, the Joker, Black Manta): the question and big buttons in the middle of the screen.
+- **The end:** each row shows how many of the player's +5 cards paid (`fivesOf`: Green Arrow, Utility Belt; "+5s 1 of
+  2"); tap a row for every card they ended with, by type, each readable, with each +5 card met or not.
 - **One attack, every player at once:** the lines to each target and every BLOCKED! / OOF start together.
 - **Solo test mode:** 2–5 seats.
 

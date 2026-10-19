@@ -1014,6 +1014,20 @@ export function vpOf(cards: string[]): number {
   return vp
 }
 
+/** The +5 cards a player owns (Green Arrow: four or more other Heroes; Utility Belt: four or more other Equipment),
+ *  each with how many copies, how many of the type they count beside it, and whether that met it (every copy, or
+ *  none: they all count the same cards). For the end screen. */
+export function fivesOf(cards: string[]): { id: string; copies: number; others: number; need: number; met: boolean }[] {
+  const ids = cards.map(baseId)
+  const rules: [string, DcCardType][] = [['greenArrow', 'hero'], ['utilityBelt', 'equipment']]
+  return rules.flatMap(([id, type]) => {
+    const copies = ids.filter(x => x === id).length
+    if (!copies) return []
+    const others = ids.filter(x => dcCard(x).type === type).length - 1
+    return [{ id, copies, others, need: 4, met: others >= 4 }]
+  })
+}
+
 export function scoresOf(st: DcState): DcScore[] {
   return st.seatOrder.map(pid => {
     const cards = ownedCards(P(st, pid))
