@@ -68,7 +68,7 @@ export function PillBody({ card }: { card: CardFaceData }) {
 /** A gold tag that slams in at `at`, holds, then either travels to `to` (a hero's +Power to the count) or floats
  *  off (a draw: "THE WATCHTOWER · DRAW 1"). */
 export function BonusTag({ text, at, to, delay = 0, hold = 380, dur = 380, size = 16 }: { text: string; at: { x: number; y: number }; to?: { x: number; y: number }; delay?: number; hold?: number; dur?: number; size?: number }) {
-  const tag = <div style={{ background: color.gold, color: color.ink, border: '2px solid ' + color.ink, fontFamily: font.display, fontSize: size, letterSpacing: '.04em', padding: '2px 7px 1px', whiteSpace: 'nowrap', boxShadow: '2px 2px 0 ' + color.ink }}>{text}</div>
+  const tag = <div style={{ background: color.gold, color: color.ink, border: '2px solid ' + color.ink, borderRadius: 999, fontFamily: font.display, fontSize: size, letterSpacing: '.04em', padding: '2px 10px 1px', whiteSpace: 'nowrap', boxShadow: '2px 2px 0 ' + color.ink }}>{text}</div>
   const slam = <div className={anim('slam', 200, delay, 'snap')} style={timing(200, delay, { '--k': 1.6, '--ra': '-6deg', '--rb': '0deg' })}>{tag}</div>
   if (to) {
     return (
@@ -141,7 +141,7 @@ export function TravelTag({ text, from, to, delay = 0, dur = 380, dark = false }
     <div className={anim('fade-out', 140, delay + dur, 'in', true)} style={{ position: 'absolute', left: to.x, top: to.y, zIndex: 6, ...timing(140, delay + dur) }}>
       <div style={{ transform: 'translate(-50%,-50%)' }}>
         <div className={anim('arc', dur, delay, 'out')} style={{ willChange: 'transform, opacity', ...timing(dur, delay, { '--dx': px(from.x - to.x), '--dy': px(from.y - to.y), '--k0': 0.7, '--kz': 1.35, '--lift': '46px', '--o0': 0 }) }}>
-          <div style={{ background: dark ? color.ink : color.gold, color: dark ? color.card : color.ink, border: '2px solid ' + color.ink, fontFamily: font.display, fontSize: 18, letterSpacing: '.04em', padding: '2px 7px 1px', whiteSpace: 'nowrap', boxShadow: '2px 2px 0 ' + color.ink }}>{text}</div>
+          <div style={{ background: dark ? color.ink : color.gold, color: dark ? color.card : color.ink, border: '2px solid ' + color.ink, borderRadius: 999, fontFamily: font.display, fontSize: 18, letterSpacing: '.04em', padding: '2px 10px 1px', whiteSpace: 'nowrap', boxShadow: '2px 2px 0 ' + color.ink }}>{text}</div>
         </div>
       </div>
     </div>

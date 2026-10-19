@@ -104,15 +104,16 @@ function playLocation(b: Beat, inst: string, from: Box, chipName: string, chip: 
   const hover = table ? boxAt(centre(table), 70, 104) : boxAt({ x: chip.x + chip.w / 2, y: chip.y + 140 }, 70, 104)
   const card = c.face(inst)
   const settleAt = T.play + 520, settle = 420
-  b.holdUntil(settleAt + settle, chipName, () => kick(c.root, chipName, 'dots-in', 320))
+  // the real pill takes over exactly where the flying one lands (no print-in: on the same spot it read as a flicker)
+  b.holdUntil(settleAt + settle, chipName)
   b.ghost(0, settleAt + 40, <FlyingCard card={card} from={from} to={hover} dur={T.play} lift={60} />)
   b.ghost(T.play, 520, <BonusTag text="LOCATION · STAYS ALL GAME" at={{ x: centre(hover).x, y: hover.y - 18 }} hold={300} />)
   b.ghost(settleAt, settle + 20, <FlyingCard body={<PillBody card={card} />} from={boxAt(centre(hover), chip.w, chip.h)} to={chip} dur={settle} ease="in" lift={30} />)
-  b.ghost(settleAt + settle + 300, 460, <Glint box={chip} round={chip.h / 2} />)
+  b.ghost(settleAt + settle, 460, <Glint box={chip} round={chip.h / 2} />)
   // the chip row just opened: the table slides down from where it was
   const was = c.prev.get('table'), is = c.now.get('table')
   if (was && is && Math.abs(was.y - is.y) > 2) b.kick(0, 'table', 'reflow', 280, 'out', { '--dx': '0px', '--dy': (was.y - is.y) + 'px', '--sx': 1, '--sy': (was.h / is.h).toFixed(3) })
-  return settleAt + settle + 320
+  return settleAt + settle + 460
 }
 
 function play(b: Beat, e: DcMotionEntry) {
