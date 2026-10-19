@@ -146,8 +146,10 @@ when its beat starts, how long it runs, and NO BEAT when it found nothing to sho
 **The motion monitor** (`motion/monitor.tsx`): a small panel at the top of the screen in solo test mode, the lab, and
 any game with `?dcmotion`. It shows frames per second and dropped frames (last 10 s), room updates and the gap between
 them, how often and how long the screen is measured, how long each move takes to write, taps refused while a move was
-writing, and how each batch of beats started (queued behind the last, or cutting it short). Tap to fold it, hold to
-reset. The game only bumps counters (no React state), so it costs nothing when it's off.
+writing, and how each batch of beats started (queued behind the last, or cutting it short). Under them, your last
+move timed from the tap (drawn, animated, React's redraw, the measuring) and every step of it in order
+(`tap@0 state@1 sync(1new)@4 plan(play)@4 frame@7 … ack@180`; `sync:noroot` means the screen couldn't be measured). Tap
+to fold it, hold to reset. The game only bumps counters (no React state), so it costs nothing when it's off.
 
 The engine writes what the beats read: `play` (with the `power` it made, filled in once it resolves), `buy` and `gain`
 (with `from` and the Line-Up `slot`), `defeat` (never a `buy` as well), `destroy` (`from`), `discard`, `topdeck`,

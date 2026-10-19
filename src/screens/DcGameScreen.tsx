@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, Profiler, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import type { DcPrompt, DcState } from '../types/dc'
 import type { HeroId } from '../components/dc/types'
@@ -50,11 +50,18 @@ export function DcGameScreen({ game, lab }: { game: GameHook; lab?: DcLabOptions
   })
   // The motion monitor (components/dc/motion/monitor.tsx): in solo test mode, the lab, or with ?dcmotion
   const [watch] = useState(() => !!lab || game.isSoloMode || motionDebug())
-  useEffect(() => { if (watch) monitor.room() }, [gs, watch])
+  // noted as the new room renders (before the screen's layout effect plans its beats), so the move's timeline is in order
+  const seenGs = useRef(gs)
+  if (watch && seenGs.current !== gs) { seenGs.current = gs; monitor.room() }
   return (
     <>
       <MotionRoot {...motion.root} reduced={lab?.reduced}>
-        <DcGameBody game={game} motion={motion.api} initialView={lab?.view} />
+        {/* React's own timing of the screen's redraw, for the monitor (reported by development builds only) */}
+        {watch ? (
+          <Profiler id="dc" onRender={(_id, _phase, ms) => monitor.rendered(ms)}>
+            <DcGameBody game={game} motion={motion.api} initialView={lab?.view} />
+          </Profiler>
+        ) : <DcGameBody game={game} motion={motion.api} initialView={lab?.view} />}
       </MotionRoot>
       {watch ? <MotionMonitor /> : null}
     </>
@@ -113,6 +120,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     if (acting.current) { monitor.dropped(); return }
     const next = make(cur)
     if (!next) return
+    monitor.tap()
     acting.current = true
     setBusy(true)
     const t0 = performance.now()

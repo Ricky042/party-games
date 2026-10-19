@@ -53,13 +53,15 @@ export function useDcMotion(input: DcMotionInput) {
   const sync = () => {
     const h = ref.current
     const root = h?.el ?? null
-    if (!h || !root) return
+    if (!h || !root) { monitor.trace('sync:noroot'); return }
     const t0 = performance.now()
+    monitor.measuring()
     const now = snapshot(root)
     const inp = inRef.current
     // the entries not shown yet, read now: sync can run several times between two renders of the wrapper
     const seen = shownUpTo()
     const events = (inp.log ?? []).filter(x => x.n > seen).sort((a, b) => a.n - b.n)
+    monitor.trace(`sync(${events.length}new${prev.current ? '' : ',noprev'})`)
     if (prev.current) {
       // Hand ↔ rack: the new screen turns in like a page.
       if (pendingPage.current) {
@@ -96,7 +98,7 @@ export function useDcMotion(input: DcMotionInput) {
           lineUpBefore: before.current.lineUp, lineUpNow: inp.lineUp, handBefore: before.current.hand, handNow: inp.hand,
           turnBefore: before.current.turn, ghosts: h.ghosts, heroName: inp.heroName, heroOf: inp.heroOf,
         })
-        monitor.batch(evs.map(x => x.kind), plan.total)
+        monitor.batch(evs.map(x => x.kind), plan.total, plan.beats.filter(x => !x.len).length)
         // each planned batch also goes to the console with ?dcmotion (or localStorage.dcMotionDebug = '1')
         if (motionDebug()) {
           console.log('[dc-motion]', plan.beats.map(x => `#${x.n} ${x.kind}${x.by ? ' by ' + x.by : ''}${x.card ? ' ' + x.card : ''} @${x.at} len ${x.len}${x.len ? '' : ' (NO BEAT)'}`).join(' | '), { steps: plan.steps.length, total: plan.total, lock: plan.lockUntil })

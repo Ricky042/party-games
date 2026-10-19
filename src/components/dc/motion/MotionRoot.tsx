@@ -34,13 +34,20 @@ export const MotionRoot = forwardRef<MotionRootHandle, {
   const [skips, setSkips] = useState(0)
   const nextId = useRef(1)
 
-  const api: GhostApi = {
-    add: node => { const id = nextId.current++; setGhosts(g => [...g, { id, node }]); return id },
-    remove: id => setGhosts(g => g.filter(x => x.id !== id)),
-    clear: () => setGhosts([]),
-  }
   const skip = useCallback(() => { finishRunning(el.current); setGhosts([]); setSkips(s => s + 1) }, [])
-  useImperativeHandle(ref, () => ({ el: el.current, ghosts: api, skip }))
+  // One handle for the life of the screen ([] deps; `el` read when asked). A handle rebuilt on every render was
+  // detached during each commit until this component's own layout effects ran, after the screen's: the screen's sync
+  // found no root and skipped the beats, which then played on the next render (live: the write's ack, ~0.2 s later)
+  // after the end state had been painted.
+  useImperativeHandle(ref, () => ({
+    get el() { return el.current },
+    ghosts: {
+      add: node => { const id = nextId.current++; setGhosts(g => [...g, { id, node }]); return id },
+      remove: id => setGhosts(g => g.filter(x => x.id !== id)),
+      clear: () => setGhosts([]),
+    },
+    skip,
+  }), [skip])
 
   return (
     <SkipCtx.Provider value={skips}>
