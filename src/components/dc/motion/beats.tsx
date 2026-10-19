@@ -319,6 +319,35 @@ function drawBeat(b: Beat, e: DcMotionEntry, dealt: Set<string>) {
   return dealIn(b, fresh, t0, dealt)
 }
 
+/** A move taken back: each card returning to your hand flies back from where it was (the table, or its Location's
+ *  pill); a card un-bought flies from the Bought tray back to its Line-Up row. The Power rolls back by itself. */
+function undoBeat(b: Beat, dealt: Set<string>) {
+  const c = b.c
+  let k = 0
+  for (const key of c.handNow.filter(x => !c.handBefore.includes(x))) {
+    dealt.add(key)
+    const name = A.hand(key), to = c.now.get(name)
+    const from = findPrefix(c.prev, 'table:' + key + '@')?.[1] ?? c.prev.get('locpill:' + key.split('#')[0])
+    if (!to || !from) continue
+    const t = 50 * k++
+    b.hide(name)
+    b.ghost(t, 340, <FlyingCard card={c.face(key)} from={from} to={to} dur={300} lift={30} />)
+    b.at(t + 300, () => release(c.root, name))
+  }
+  const gone: Box[] = []
+  c.prev.forEach((box, n) => { if (n.startsWith('bought:') && !c.now.has(n)) gone.push(box) })
+  c.lineUpNow.forEach((inst, i) => {
+    if (!inst || c.lineUpBefore[i] || !gone.length) return
+    const name = A.lineUp(i), to = c.now.get(name)
+    if (!to) return
+    const t = 50 * k++
+    b.hide(name)
+    b.ghost(t, 360, <FlyingCard card={c.face(inst)} variant="row" from={gone.pop() as Box} to={to} dur={320} lift={30} />)
+    b.at(t + 320, () => release(c.root, name))
+  })
+  return k ? 50 * (k - 1) + 380 : 0
+}
+
 /** Your hand tiles flying in from your deck, one after another (turn start, or cards drawn). */
 export function dealIn(b: Beat, keys: string[], t0: number, dealt: Set<string>) {
   const c = b.c
@@ -452,6 +481,7 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
       case 'shuffle': len = shuffle(b, e); break
       case 'draw': len = drawBeat(b, e, dealt); break
       case 'freeze': case 'thaw': len = freeze(b, e.kind === 'thaw'); break
+      case 'undo': len = undoBeat(b, dealt); refilled = true; break
       case 'discard': case 'topdeck': len = leaveHand(b, e); break
       default: len = 0
     }
@@ -464,8 +494,8 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
     const step = next?.kind === 'draw' && e.kind === 'play' ? T.play : T.stagger * 2
     cursor = big ? start + len : start + (len ? Math.min(len, step) : 0)
   }
-  // An undo puts cards back where they were: they reappear, they aren't dealt or refilled in.
-  if (events.some(e => e.kind === 'undo')) { c.handNow.forEach(k => dealt.add(k)); refilled = true }
+  // An undo puts cards back (undoBeat): none of them is dealt or refilled in as if new.
+  if (events.some(e => e.kind === 'undo')) c.handNow.forEach(k => dealt.add(k))
   // Changes the log didn't name (an engine that doesn't write draw / refill / cleanup yet).
   const b = new Beat(c, events.length ? cursor : 0)
   const len0 = !swept && c.turnBefore && events.some(e => e.kind === 'turn') ? sweepToDiscard(b, c.turnBefore) : 0

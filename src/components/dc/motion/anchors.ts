@@ -31,8 +31,8 @@ function pageBox(e: HTMLElement): Box {
   return { x, y, w: e.offsetWidth, h: e.offsetHeight }
 }
 
-export function measureEl(root: HTMLElement, e: HTMLElement): Box {
-  const r = pageBox(root), b = pageBox(e)
+export function measureEl(root: HTMLElement, e: HTMLElement, r: Box = pageBox(root)): Box {
+  const b = pageBox(e)
   return { x: b.x - r.x, y: b.y - r.y, w: b.w, h: b.h }
 }
 
@@ -43,7 +43,9 @@ export function measure(root: HTMLElement | null, name: string): Box | null {
 
 export function snapshot(root: HTMLElement | null): Snapshot {
   const m: Snapshot = new Map()
-  root?.querySelectorAll<HTMLElement>('[data-dc]').forEach(e => { if (e.offsetWidth || e.offsetHeight) m.set(e.dataset.dc!, measureEl(root, e)) })
+  if (!root) return m
+  const r = pageBox(root)   // once, not once per element
+  root.querySelectorAll<HTMLElement>('[data-dc]').forEach(e => { if (e.offsetWidth || e.offsetHeight) m.set(e.dataset.dc!, measureEl(root, e, r)) })
   return m
 }
 
@@ -64,8 +66,11 @@ export function release(root: HTMLElement | null, name: string) { const e = find
 /** Restart one motion-dc.css motion on an element (removes any dc-* motion class it had). */
 export function kickEl(e: HTMLElement | null | undefined, kf: string, d: number, t = 0, ease: Ease = 'out', vars: Vars = {}, fwd = false) {
   if (!e) return
+  // Restarting the same animation needs a forced layout between removing and re-adding its class; a different one
+  // doesn't, and forcing one per kick was a full layout for every element a beat touched.
+  const again = e.classList.contains('dc-' + kf)
   ;[...e.classList].filter(c => c.startsWith('dc-') && c !== 'dc-shimmer' && c !== 'dc-spin-loop').forEach(c => e.classList.remove(c))
-  void e.offsetWidth
+  if (again) void e.offsetWidth
   e.classList.add('dc-anim', 'dc-' + kf, 'dc-ease-' + ease)
   if (fwd) e.classList.add('dc-fwd')
   e.style.setProperty('--d', d + 'ms'); e.style.setProperty('--t', t + 'ms')

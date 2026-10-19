@@ -86,7 +86,6 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   useLayoutEffect(() => { motion.sync() })
   type AttackProps = React.ComponentProps<typeof AttackView>
   const attackExit = useExit<AttackProps, 'blocked' | 'taken'>()
-  const [busy, setBusy] = useState(false)
   // What this phone has already shown (log numbers), so a reload replays nothing old.
   const [seenReveal, setSeenReveal] = useState(() => (gs ? lastN(gs, e => e.kind === 'reveal' && !e.by) : 0))
   const [ackHit, setAckHit] = useState(() => (gs ? lastN(gs, e => e.kind === 'hit' && e.by === me) : 0))
@@ -124,9 +123,10 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     } else if (next.turn?.pid !== me || next.turn.ending) undoStack.current = []
     const patch = dcPatch(cur, next)
     if (cur.undo) patch.undo = null   // a room from before undo moved to the phone: drop the copies it carried
+    // `acting` (a ref, not state) blocks a second tap while this one is written: a busy state re-rendered and
+    // re-measured the whole screen twice more for every move
     acting.current = true
-    setBusy(true)
-    try { await updateRoomPaths(patch) } finally { acting.current = false; setBusy(false) }
+    try { await updateRoomPaths(patch) } finally { acting.current = false }
   }
 
   // Every phone carries on once the last answer is in (whoever answered last may have been on another phone).
@@ -221,7 +221,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         else { const c = gs.lineUp[target]; if (c) { motion.zoomFrom(A.lineUp(target)); setZoom({ inst: c, from: 'lineUp', index: target }) } }
       },
       onBuy: target => {
-        if (!can || busy) return
+        if (!can || acting.current) return
         if (target === 'kick') void save(s => buyCard(s, me, { from: 'kick' }))
         else if (target === 'superVillain') void save(s => buyCard(s, me, { from: 'superVillain' }))
         else { const c = gs.lineUp[target]; if (c) void save(s => buyCard(s, me, { from: 'lineUp', inst: c })) }
@@ -400,12 +400,12 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       : t.playedIds.length ? `${heroName(p.hero)} · ${heroText(p.hero)}` : undefined
     // Undo: your last move, while it revealed nothing and touched no one else (dcLogic.ts, "Undo")
     const before = undoStack.current[undoStack.current.length - 1]
-    const onUndo = before && can && !busy ? () => void save(s => undoTo(before, s, me), true) : undefined
+    const onUndo = before && can ? () => void save(s => undoTo(before, s, me), true) : undefined
     const rackEl = (
       <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => turnPage('hand')}
         lineUp={lineUp(true)} bought={t.gained.map(c => faceOf(c))} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo}
         riddler={t.riddler ? { canPay: can && t.power >= 3 && gs.mainDeck.length > 0, onPay: () => void save(s => riddlerGain(s, me)) } : undefined}
-        onEndTurn={() => { if (!can || busy) return; setView('hand'); void save(s => endTurn(s, me)) }} />
+        onEndTurn={() => { if (!can || acting.current) return; setView('hand'); void save(s => endTurn(s, me)) }} />
     )
     const handEl = (
       <HandView seats={seats} onSeat={onSeat} played={played} power={t.power} note={note} compact={compact}

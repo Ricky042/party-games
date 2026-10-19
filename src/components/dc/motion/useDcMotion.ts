@@ -107,7 +107,8 @@ export function useDcMotion(input: DcMotionInput) {
     }
     pendingPage.current = 0
     pendingZoom.current = null
-    prev.current = snapshot(root)
+    // `now` is still right: nothing since it was taken changes layout (visibility and motion classes only)
+    prev.current = now
     before.current = { lineUp: inp.lineUp, hand: inp.hand, turn: inp.turn }
   }
 
