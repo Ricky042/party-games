@@ -5,7 +5,7 @@ import type { AnimalCard as Card, HarmoniesState } from '../types/harmonies'
 import { viewW } from '../design/simulate'
 import {
   takeDish, placeToken, discardToken, takeCard, placeCube, undo, endTurn, canUndo, canEndTurn, legalSpaces, habitatMatches,
-  heldCount, harmoniesPatch, turnsLeft, skipTurn, pickSpirit, MAX_HELD_CARDS,
+  heldCount, harmoniesPatch, turnsLeft, skipTurn, pickSpirit, couldTakeCard, MAX_HELD_CARDS,
 } from '../utils/harmoniesLogic'
 import { botStep, botFinishTurn } from '../utils/harmoniesBot'
 import { scorePlayer } from '../utils/harmoniesScore'
@@ -31,6 +31,7 @@ type SheetState =
   | { kind: 'card'; cardId: string; how?: boolean }
   | { kind: 'board'; playerId: string }
   | { kind: 'finished' }
+  | { kind: 'noCard' }
   | { kind: 'menu' } | { kind: 'scores' } | { kind: 'scoring' } | { kind: 'rules' }
 
 const pageWidth = () => Math.min(480, typeof window !== 'undefined' ? viewW() : 375)
@@ -166,6 +167,9 @@ export function HarmoniesGameScreen({ game }: { game: GameHook }) {
   const turnSeat = seats.find(s => s.id === st.turn)
   const turnPlayer = st.players[st.turn]
   const left = turnsLeft(st)
+  // players plan on a card and forget it: remind them before the turn ends (#145)
+  const noCardYet = myTurn && couldTakeCard(st, myPlayerId)
+  const finishTurn = () => { setSheet(null); setPlacing(null); act(s => endTurn(s, myPlayerId)) }
 
   let notice: { icon: 'alert' | 'clock' | 'person' | 'info'; text: string; tone?: 'plain' | 'accent' | 'danger' } | null = null
   if (placingCard) {
@@ -173,6 +177,8 @@ export function HarmoniesGameScreen({ game }: { game: GameHook }) {
     notice = { icon: 'info', tone: 'accent', text: `${placingCard.name}: ${n} ${n === 1 ? 'place' : 'places'} on your board. Tap the one you want.` }
   } else if (myTurn && noSpace) {
     notice = { icon: 'alert', tone: 'danger', text: `There’s no space for this ${TOKENS[chosenColour!].name.toLowerCase()}. It goes back in the box.` }
+  } else if (taken && unplaced.length === 0 && noCardYet) {
+    notice = { icon: 'info', tone: 'accent', text: 'You haven’t taken an animal card this turn. Tap one in the row to take it.' }
   } else if (live && turnPlayer && turnPlayer.connected === false && !myTurn) {
     notice = { icon: 'person', text: `${turnPlayer.name} is away. It’s their turn: waiting for ${turnPlayer.name}.` }
   } else if (st.phase === 'lastRound' && st.endTrigger) {
@@ -216,7 +222,7 @@ export function HarmoniesGameScreen({ game }: { game: GameHook }) {
         <UndoButton onClick={() => { setPlacing(null); setSlot(null); act(s => undo(s, myPlayerId)) }} />
         <div style={{ width: toPlace === 0 ? 132 : 120, flex: 'none' }}>
           {toPlace === 0
-            ? <PrimaryButton label="End turn" disabled={!canEndTurn(st, myPlayerId)} onClick={() => { setPlacing(null); act(s => endTurn(s, myPlayerId)) }} />
+            ? <PrimaryButton label="End turn" disabled={!canEndTurn(st, myPlayerId)} onClick={() => (noCardYet ? setSheet({ kind: 'noCard' }) : finishTurn())} />
             : noSpace
               ? <PrimaryButton label="Put it back" onClick={() => { if (chosen != null && act(s => discardToken(s, myPlayerId, chosen))) setSlot(null) }} />
               : <PrimaryButton label={`${toPlace} to place`} disabled />}
@@ -288,6 +294,17 @@ export function HarmoniesGameScreen({ game }: { game: GameHook }) {
             : <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, paddingTop: 8 }}>
                 {me.finished.map(id => CARD_BY_ID[id] && <AnimalCard key={id} card={CARD_BY_ID[id]} size="held" cubesLeft={0} />)}
               </div>}
+        </Sheet>
+      )}
+      {sheet?.kind === 'noCard' && (
+        <Sheet title="No animal card this turn?" onClose={() => setSheet(null)}>
+          <p style={{ ...T.small, color: C.smoke, margin: '0 0 12px' }}>
+            You can still take one before you end your turn. Once the turn passes, the row may change.
+          </p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <PrimaryButton label="Take a card" onClick={() => setSheet(null)} />
+            <SecondaryButton label="End turn without one" onClick={finishTurn} />
+          </div>
         </Sheet>
       )}
       {sheet?.kind === 'menu' && (

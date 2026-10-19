@@ -236,6 +236,10 @@ export function takeCard(st: HarmoniesState, pid: string, cardId: string): Harmo
   return next
 }
 
+/** It's your turn, you haven't taken a card yet, and you could: room in your hand and a card in the row. */
+export const couldTakeCard = (st: HarmoniesState, pid: string) =>
+  playing(st, pid) && !st.hand?.tookCard && heldCount(st.players[pid]) < MAX_HELD_CARDS && st.row.some(Boolean)
+
 const sameStack = (a: TokenColour[], b: TokenColour[]) => a.length === b.length && a.every((x, i) => x === b[i])
 
 /**

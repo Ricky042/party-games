@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   buildInitialHarmoniesState, buildHarmoniesPlayer, startHarmonies, canPlace, legalSpaces, takeDish, placeToken, discardToken,
   takeCard, placeCube, habitatMatches, undo, canEndTurn, endTurn, emptyBoard, harmoniesPatch, normalizeHarmonies, turnsLeft, skipTurn,
-  pickSpirit, stackMatches,
+  pickSpirit, stackMatches, couldTakeCard,
 } from './harmoniesLogic'
 import { scoreBoard, scorePlayer, riverPoints, harmoniesWinners, spiritCount } from './harmoniesScore'
 import { ANIMAL_CARDS, CARD_BY_ID, SPIRIT_BY_ID } from '../data/harmoniesCards'
@@ -141,6 +141,19 @@ describe('Harmonies: animal cards', () => {
     const full = room(2)
     full.players.p0.cards = ['ladybug', 'koala', 'bee', 'hare'].map(cardId => ({ cardId, cubesLeft: 2 }))
     expect(takeCard(full, 'p0', full.row[0])).toBe(null)
+  })
+
+  it('knows when you could still take a card (the End turn reminder)', () => {
+    const st = room(2)
+    expect(couldTakeCard(st, 'p0')).toBe(true)
+    expect(couldTakeCard(st, 'p1')).toBe(false) // not your turn
+    expect(couldTakeCard(takeCard(st, 'p0', st.row[0])!, 'p0')).toBe(false) // already took one
+    const full = room(2)
+    full.players.p0.cards = ['ladybug', 'koala', 'bee', 'hare'].map(cardId => ({ cardId, cubesLeft: 2 }))
+    expect(couldTakeCard(full, 'p0')).toBe(false) // hand full
+    const bare = room(2)
+    bare.row = ['', '', '', '', '']
+    expect(couldTakeCard(bare, 'p0')).toBe(false) // nothing to take
   })
 
   it('finds a habitat in each of its six turns, and never the same animal space twice', () => {

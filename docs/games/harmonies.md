@@ -1,6 +1,6 @@
 # Harmonies
 
-Decisions: #92–97, #99, #102–104, #127.
+Decisions: #92–97, #99, #102–104, #127, #145.
 
 **Five and six players (#127, #130, our own variant, not in the published game).** One to four players is exactly
 the official game: 120 tokens, the 32 animals and 10 spirits. Five players scale it × 1.25: 150 tokens
@@ -32,5 +32,5 @@ A landscape-building tile game for 1 to 4 seats, any of which can be a bot (exce
 - **Who goes first is random** (#129): `startHarmonies` turns the seat order so a random player sits first, keeping
   the order round the table; turn order and the last round count from the first seat. Tests pass `first` to fix it.
 - **Solo test mode** covers Harmonies, 1 to 4 seats (#93).
-- **Small things:** each animal card has a strip in the colour of the token its cube goes on (`cardGround`, #103); the current player's chip keeps its score (#104); a building in a habitat takes any base (`stackMatches`, #95).
+- **Small things:** if you could take an animal card and haven't, a notice says so once your tokens are down and End turn asks first (`couldTakeCard`, #145); each animal card has a strip in the colour of the token its cube goes on (`cardGround`, #103); the current player's chip keeps its score (#104); a building in a habitat takes any base (`stackMatches`, #95).
 - **To re-measure:** the Hard bot's settings (#97) were tuned under the old river rule.
