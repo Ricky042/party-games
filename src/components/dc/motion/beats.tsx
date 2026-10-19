@@ -8,7 +8,7 @@ import type { Box, Snapshot } from './anchors'
 import { A, centre, findEl, findPrefix, hold, kick, kickEl, release } from './anchors'
 import { powerGate } from './powerGate'
 import type { Step } from './sequencer'
-import { Beacon, BonusTag, DiscFlip, FloatTag, FlyingCard, Glint, HeldCard, PillBody, RefillFlip, Ring, Sfx, Stamp, Streak, TornCard, TravelTag, ZipLine, boxAt } from './pieces'
+import { Beacon, BonusTag, ShowPanel, DiscFlip, FloatTag, FlyingCard, Glint, HeldCard, PillBody, RefillFlip, Ring, Sfx, Stamp, Streak, TornCard, TravelTag, ZipLine, boxAt } from './pieces'
 import { T, ms } from './timing'
 
 export interface PlanCtx {
@@ -31,6 +31,8 @@ export interface PlanCtx {
   heroName?: (pid: string) => string
   /** a player's hero id (the disc flipping over on a freeze or a thaw) */
   heroOf?: (pid: string) => string
+  /** a player's name (a card shown from their deck) */
+  nameOf?: (pid: string) => string
   /** copies of what was on screen when you tapped (the Line-Up card or opened card you bought), by anchor name */
   copies?: Map<string, HTMLElement>
 }
@@ -264,6 +266,26 @@ function hitBeat(b: Beat, e: DcMotionEntry) {
   return 600
 }
 
+/** Cards turned over from decks: one panel for each thing that turned them (X-Ray Vision's cards side by side), in
+ *  the middle of every screen, then gone. */
+function showBeat(b: Beat, events: DcMotionEntry[], e: DcMotionEntry, done: Set<number>) {
+  if (done.has(e.n) || !e.card) return 0
+  const c = b.c
+  // this source's cards, up to a card shown by something else
+  const rest = events.slice(events.indexOf(e))
+  const stop = rest.findIndex(x => x.kind === 'show' && x.source !== e.source)
+  const group = (stop < 0 ? rest : rest.slice(0, stop)).filter(x => x.kind === 'show')
+  group.forEach(x => done.add(x.n))
+  const title = e.source ? c.face(e.source).name : 'The top card'
+  const cards = group.filter(x => x.card).map(x => ({
+    card: c.face(x.card!), note: x.note,
+    owner: x.by === c.me ? 'Your top card' : (c.nameOf?.(x.by) ?? 'Their') + '’s top card',
+  }))
+  const life = 2600 + 500 * (cards.length - 1)
+  b.ghost(0, life, <ShowPanel title={title} cards={cards} life={life} />)
+  return life
+}
+
 /** Atrocitus: your card flies from your hand under your hero (tuck), or from your hero onto your deck when he's
  *  defeated (untuck), with a tag saying so; another player's seat shows a tag. */
 function tuck(b: Beat, e: DcMotionEntry) {
@@ -461,6 +483,7 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
   let cursor = 0, end = 0, lockUntil = 0
   // every player's answer to one attack (BLOCKED! / OOF) plays at the same moment, not one after another
   let answersAt = -1
+  const shownN = new Set<number>()   // show entries already in a panel
   const dealt = new Set<string>()
   let refilled = false, swept = false
   events = [...events].sort((a, b) => a.n - b.n)
@@ -489,6 +512,7 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
       case 'draw': len = drawBeat(b, e, dealt); break
       case 'freeze': case 'thaw': len = freeze(b, e.kind === 'thaw'); break
       case 'tuck': case 'untuck': len = tuck(b, e); break
+      case 'show': len = showBeat(b, events, e, shownN); break
       case 'discard': case 'topdeck': len = leaveHand(b, e); break
       default: len = 0
     }

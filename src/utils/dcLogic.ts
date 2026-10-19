@@ -73,7 +73,7 @@ function heroOn(st: DcState, pid: string, hero: string): boolean {
   return !!st.turn && st.turn.pid === pid && p.hero === hero && !p.heroDown
 }
 
-type LogExtra = Partial<Pick<DcLogEntry, 'from' | 'slot' | 'count' | 'slots' | 'power' | 'bonus' | 'source'>>
+type LogExtra = Partial<Pick<DcLogEntry, 'from' | 'slot' | 'count' | 'slots' | 'power' | 'bonus' | 'source' | 'note'>>
 /** One entry in the room's log: what the screens' live line and the motion (components/dc/motion) are drawn from. */
 function log(st: DcState, kind: DcLogEntry['kind'], by: string, card?: string, to?: string, extra: LogExtra = {}) {
   st.logCount += 1
@@ -85,6 +85,11 @@ function log(st: DcState, kind: DcLogEntry['kind'], by: string, card?: string, t
 // ── Piles ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** The top card of a player's deck, shuffling the discard pile into a new deck if the deck is empty. */
+/** A card turned over from the top of pid's deck: every player sees it (the 'show' entry; the screens put it up). */
+function show(st: DcState, pid: string, card: string, source: string, note?: string) {
+  log(st, 'show', pid, card, undefined, { source, note })
+}
+
 function topOfDeck(st: DcState, pid: string): string | null {
   const p = P(st, pid)
   if (!p.deck.length && p.discard.length) {
@@ -591,6 +596,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
       for (const f of dataList(cont, 'hits')) {
         const top = topOfDeck(st, f)
         if (!top) continue
+        show(st, f, top, 'poisonIvy', cardOf(top).cost >= 1 ? 'Discarded · gains a Weakness' : 'Discarded · costs 0, no Weakness')
         discardCard(st, f, top, 'deck')
         if (cardOf(top).cost >= 1) gainWeakness(st, f)
       }
@@ -618,6 +624,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
       for (const f of dataList(cont, 'hits')) {
         const top = topOfDeck(st, f)
         if (!top) continue
+        show(st, f, top, 'starro', 'Discarded')
         discardCard(st, f, top, 'deck')
         if (!isType(top, 'location')) shown.push(top)
       }
@@ -646,6 +653,8 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
       const top = topOfDeck(st, by)
       if (!top) return
       const even = cardOf(top).cost % 2 === 0
+      const said = optionOf(cont, answers, by) === 'even' ? 'Even' : 'Odd'
+      show(st, by, top, 'twoFace', `Called ${said} · cost ${cardOf(top).cost}: ${even === (said === 'Even') ? 'drawn' : 'discarded'}`)
       if (even === (optionOf(cont, answers, by) === 'even')) { p!.deck.shift(); p!.hand.push(top); log(st, 'draw', by, undefined, undefined, { count: 1 }) }
       else discardCard(st, by, top, 'deck')
       return
@@ -662,6 +671,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
       const shown: string[] = []
       for (const f of foesOf(st, by)) {
         const top = topOfDeck(st, f)
+        if (top) show(st, f, top, 'xRayVision')
         if (top && !isType(top, 'location')) shown.push(top)
       }
       return ask(st, 'xRayVision', by, { [by]: {
@@ -695,6 +705,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
     }
     case 'powerRing/play': {
       const top = topOfDeck(st, by)
+      if (top) show(st, by, top, 'powerRing', cardOf(top).cost >= 1 ? 'Costs 1 or more: +3 Power' : 'Costs 0: +2 Power')
       return power(st, top && cardOf(top).cost >= 1 ? 3 : 2)
     }
 
@@ -844,6 +855,7 @@ function firstAppearance(st: DcState, cont: DcCont, answers?: Record<string, DcA
       for (const f of hits) {
         const top = topOfDeck(st, f)
         if (!top) continue
+        show(st, f, top, 'blackManta', 'Discarded')
         discardCard(st, f, top, 'deck')
         if (cardOf(top).cost >= 1) shown[f] = top
       }
@@ -1098,7 +1110,7 @@ export function canAct(st: DcState, pid: string): boolean {
 
 export const UNDO_MAX = 20
 const PEEKS = new Set(['nthMetal', 'powerRing', 'xRayVision', 'twoFace'])
-const SEEN: ReadonlySet<DcLogEntry['kind']> = new Set(['draw', 'shuffle', 'attack', 'defend', 'hit', 'reveal', 'freeze', 'thaw'])
+const SEEN: ReadonlySet<DcLogEntry['kind']> = new Set(['draw', 'shuffle', 'attack', 'defend', 'hit', 'reveal', 'freeze', 'thaw', 'show'])
 
 /** Whether `after` (pid's move, or moves) can be taken back to `before` without taking back something already seen. */
 export function undoable(before: DcState, after: DcState, pid: string): boolean {

@@ -38,6 +38,10 @@ appear as text only; no characters, logos or published art.
 - **Options** (Two-Face, the Riddler, the Joker, Black Manta): the question and big buttons in the middle of the screen.
 - **The end:** each row shows how many of the player's +5 cards paid (`fivesOf`: Green Arrow, Utility Belt; "+5s 1 of
   2"); tap a row for every card they ended with, by type, each readable, with each +5 card met or not.
+- **Cards turned over from a deck** (Power Ring, Two-Face, X-Ray Vision, Poison Ivy, Starro, Black Manta): the engine logs
+  `show` (whose card, `source`, a `note` on what came of it) and every phone puts up a panel in the middle of the
+  screen, one per source (X-Ray Vision's cards side by side); under a takeover it waits for it to close. Nth Metal is a
+  private look and stays in its choice. Undo never crosses a `show`.
 - **One attack, every player at once:** the lines to each target and every BLOCKED! / OOF start together.
 - **Solo test mode:** 2–5 seats.
 

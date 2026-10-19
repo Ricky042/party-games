@@ -140,6 +140,22 @@ describe('DC: a turn', () => {
     }
   })
 
+  it('cards turned over from a deck are logged for everyone: Power Ring, X-Ray Vision, Poison Ivy', () => {
+    let st = table(3, { p0: ['powerRing#0'] })
+    st.players.p0.deck.unshift('kick#0')
+    st = playCard(st, 'p0', 'powerRing#0')!
+    expect(st.log.find(x => x.kind === 'show')).toMatchObject({ by: 'p0', card: 'kick#0', source: 'powerRing', note: 'Costs 1 or more: +3 Power' })
+
+    st = table(3, { p0: ['xRayVision#0'], p1: [], p2: [] })
+    st = playCard(st, 'p0', 'xRayVision#0')!
+    expect(st.log.filter(x => x.kind === 'show').map(x => x.by)).toEqual(['p1', 'p2'])
+
+    st = table(2, { p0: ['poisonIvy#0'], p1: [] })
+    st.players.p1.deck.unshift('robin#0')
+    st = playCard(st, 'p0', 'poisonIvy#0')!
+    expect(st.log.find(x => x.kind === 'show')).toMatchObject({ by: 'p1', card: 'robin#0', note: 'Discarded · gains a Weakness' })
+  })
+
   it('Ra\'s al Ghul played goes to the bottom of its owner\'s deck', () => {
     let st = table(2, { p0: ['rasAlGhul#0'] })
     st = playCard(st, 'p0', 'rasAlGhul#0')!

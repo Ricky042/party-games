@@ -141,6 +141,31 @@ export function Sfx({ text, at, size = 44, delay = 0, rb = -8, out = 700 }: { te
 }
 
 /** A small tag that floats up and fades: +3 POWER, −1 VP, OOF, BLOCKED. */
+/** Cards turned over from a deck, for everyone: a panel in the middle of the screen with what did it, each card (big
+ *  enough to read), whose it was and what came of it. Rises in, holds, fades at `life`. */
+export function ShowPanel({ title, cards, life }: { title: string; cards: { card: CardFaceData; owner: string; note?: string }[]; life: number }) {
+  const one = cards.length === 1
+  return (
+    <div style={{ position: 'absolute', left: 12, right: 12, top: '50%', transform: 'translateY(-50%)', zIndex: 8, display: 'flex', justifyContent: 'center' }}>
+      <div className={anim('fade-out', 260, life - 260, 'in', true)} style={{ width: '100%', maxWidth: one ? 300 : 420, ...timing(260, life - 260) }}>
+        <div className={anim('rise', 260, 0, 'out')} style={{ background: color.card, border: '3px solid ' + color.ink, borderRadius: radius.cover, boxShadow: '5px 5px 0 ' + color.ink,
+          padding: '8px 10px 10px', display: 'flex', flexDirection: 'column', gap: 6, ...timing(260, 0, { '--y': '24px' }) }}>
+          <div style={{ fontFamily: font.display, fontSize: 22, letterSpacing: '.04em', lineHeight: 1, textAlign: 'center', color: color.ink }}>{title.toUpperCase()} REVEALS</div>
+          <div style={{ display: 'grid', gridTemplateColumns: one ? '1fr' : '1fr 1fr', gap: 8 }}>
+            {cards.map((c, i) => (
+              <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
+                <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11.5, letterSpacing: '.06em', color: color.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.owner.toUpperCase()}</div>
+                <CardFace card={c.card} variant="tile" style={{ height: one ? 150 : 112 }} />
+                {c.note ? <div style={{ alignSelf: 'flex-start', background: color.ink, color: color.card, fontFamily: font.body, fontWeight: 700, fontSize: 12, lineHeight: 1.2, padding: '2px 6px', borderRadius: 3 }}>{c.note}</div> : null}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function FloatTag({ text, at, delay = 0, dark = false }: { text: string; at: { x: number; y: number }; delay?: number; dark?: boolean }) {
   return (
     <div style={{ position: 'absolute', left: at.x, top: at.y, transform: 'translate(-50%,-100%)', zIndex: 6 }}>

@@ -47,6 +47,7 @@ export function DcGameScreen({ game, lab }: { game: GameHook; lab?: DcLabOptions
     lineUp: gs?.lineUp ?? [], hand: gs?.players[me]?.hand ?? [], turn: gs?.turn?.pid ?? '',
     heroName: pid => heroName(gs?.players[pid]?.hero ?? ''),
     heroOf: pid => gs?.players[pid]?.hero ?? '',
+    nameOf: pid => gs?.players[pid]?.name ?? '',
   })
   // The motion monitor (components/dc/motion/monitor.tsx): in solo test mode, the lab, or with ?dcmotion
   const [watch] = useState(() => !!lab || game.isSoloMode || motionDebug())

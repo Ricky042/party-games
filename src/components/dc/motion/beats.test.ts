@@ -149,6 +149,15 @@ describe('DC motion: every event plans a beat', () => {
     expect(plan([{ kind: 'thaw', by: '' }]).pieces).toContain('Sfx')
   })
 
+  it('cards shown from decks: one panel per thing that turned them over', () => {
+    const p = plan([
+      { kind: 'show', by: 'p1', card: 'punch#1', source: 'xRayVision#0' },
+      { kind: 'show', by: 'p2', card: 'robin#0', source: 'xRayVision#0' },
+      { kind: 'show', by: 'p0', card: 'kick#0', source: 'powerRing#0', note: 'Costs 1 or more: +3 Power' },
+    ])
+    expect(p.pieces.filter(x => x === 'ShowPanel')).toHaveLength(2)
+  })
+
   it('every player\'s answer to one attack plays at the same moment', () => {
     const p = plan([{ kind: 'attack', by: 'p0', card: 'bane#0' }, { kind: 'defend', by: 'p1', card: 'superSpeed#0' }, { kind: 'hit', by: 'p2', card: 'bane#0' }])
     const [, d, h] = p.beats

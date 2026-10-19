@@ -28,6 +28,8 @@ export interface DcMotionInput {
   heroName?: (pid: string) => string
   /** a player's hero id, for the disc that flips over on a freeze or a thaw */
   heroOf?: (pid: string) => string
+  /** a player's name (a card shown from their deck) */
+  nameOf?: (pid: string) => string
 }
 
 
@@ -82,6 +84,8 @@ export function useDcMotion(input: DcMotionInput) {
         const i = deferred.current.length ? -1 : evs.findIndex(x => x.kind === 'reveal')
         if (deferred.current.length) { deferred.current.push(...evs); evs = [] }
         else if (i >= 0 && i < evs.length - 1) { deferred.current = evs.slice(i + 1); evs = evs.slice(0, i + 1) }
+        // a card shown from a deck under a takeover (an attack on you) waits for it to close, and what follows with it
+        else if (i < 0) { const s = evs.findIndex(x => x.kind === 'show'); if (s >= 0) { deferred.current = evs.slice(s); evs = evs.slice(0, s) } }
       }
       const changed = evs.length || before.current.hand.join() !== inp.hand.join() || before.current.lineUp.join() !== inp.lineUp.join()
       if (events.length) markShown(events[events.length - 1].n)
@@ -98,7 +102,7 @@ export function useDcMotion(input: DcMotionInput) {
         const plan = planBatch(evs, {
           root, prev: prevBoxes, now, me: inp.me, seats: inp.seats, face: inp.face, isWeakness: inp.isWeakness,
           lineUpBefore: before.current.lineUp, lineUpNow: inp.lineUp, handBefore: before.current.hand, handNow: inp.hand,
-          turnBefore: before.current.turn, ghosts: h.ghosts, heroName: inp.heroName, heroOf: inp.heroOf, copies,
+          turnBefore: before.current.turn, ghosts: h.ghosts, heroName: inp.heroName, heroOf: inp.heroOf, nameOf: inp.nameOf, copies,
         })
         monitor.batch(evs.map(x => x.kind), plan.total, plan.beats.filter(x => !x.len).length)
         // each planned batch also goes to the console with ?dcmotion (or localStorage.dcMotionDebug = '1')

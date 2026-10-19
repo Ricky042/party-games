@@ -156,6 +156,8 @@ export interface DcLogEntry {
     | 'draw' | 'discard' | 'shuffle' | 'refill' | 'cleanup' | 'topdeck' | 'freeze' | 'thaw' | 'undo'
     /** Atrocitus: `card` went from by's hand under their hero (tuck), or from under it onto their deck (untuck) */
     | 'tuck' | 'untuck'
+    /** `card` from the top of by's deck turned over for everyone to see, by `source` (Power Ring, X-Ray Vision, …) */
+    | 'show'
   by: string
   card?: string
   /** a second player, or a detail */
@@ -174,6 +176,8 @@ export interface DcLogEntry {
   bonus?: number
   /** draw: what made it: a card or Location instance (`kidFlash#0`, `watchtower#0`) or a hero id (`cyborg`, `flash`) */
   source?: string
+  /** show: what came of it ("+3 Power", "Discarded · gains a Weakness") */
+  note?: string
 }
 
 export interface DcScore {
