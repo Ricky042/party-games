@@ -26,4 +26,8 @@ export interface DcMotionEntry extends Omit<DcLogEntry, 'kind'> {
   slots?: number[]
   /** play: the Power the card made (shown as a +N tag flying to the burst) */
   power?: number
+  /** play: the part of `power` the hero's ability added (its own tag, from the hero) */
+  bonus?: number
+  /** draw: what made it: a card or Location instance, or a hero id */
+  source?: string
 }

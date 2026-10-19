@@ -375,6 +375,11 @@ export function HomeScreen({ game }: { game: GameHook }) {
           </div>
           <SecondaryButton label="Open phone sizes" onClick={() => { window.location.hash = '#/devices' }} />
           <div>
+            <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>DC motion lab</h2>
+            <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>The DC Deck-Building Game on a pretend table, in each situation Claude Design animated. Nothing is saved.</p>
+          </div>
+          <SecondaryButton label="Open the motion lab" onClick={() => { window.location.hash = '#/dc-lab' }} />
+          <div>
             <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Simulate {IPHONE_14.name} size</h2>
             <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>
               {simulated()

@@ -1,0 +1,34 @@
+// Every motion lab situation builds, and each of its steps is a legal move at that point (other seats answering as the
+// lab makes them: a Defense if they hold one, else the plainest answer), so ▶ never stops on "couldn't run".
+import { describe, expect, it } from 'vitest'
+import type { DcState } from '../types/dc'
+import { SCENARIOS } from './dcLabScenarios'
+import { answerDc, defaultAnswer } from '../utils/dcLogic'
+
+function othersAnswer(st: DcState, me: string): DcState {
+  let s = st
+  for (let i = 0; i < 20 && s.pending; i++) {
+    const pend = s.pending
+    const pid = Object.keys(pend.prompts).find(p => p !== me && !pend.answers[p])
+    if (!pid) break
+    const pr = pend.prompts[pid]
+    s = answerDc(s, pid, pr.kind === 'defend' && pr.cards.length ? { cards: [pr.cards[0]] } : defaultAnswer(pr)) ?? s
+  }
+  return s
+}
+
+describe('DC motion lab situations', () => {
+  for (const sc of SCENARIOS) {
+    it(sc.title, () => {
+      let st = sc.build()
+      expect(st.phase).toBe('playing')
+      expect(st.logCount).toBeGreaterThan(1)
+      sc.steps.forEach((step, i) => {
+        const next = step.run(othersAnswer(st, sc.me))
+        if (!next) throw new Error(`${sc.id}: step ${i + 1} couldn't run`)
+        st = next
+      })
+      expect(st.logCount).toBeGreaterThan(2)
+    })
+  }
+})

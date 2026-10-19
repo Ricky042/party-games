@@ -5,6 +5,9 @@ import type { CardFaceData } from '../types'
 import type { Box, Ease, Vars } from './anchors'
 import { centre, cssVars, px, travelIn, travelOut } from './anchors'
 import { CardFace } from '../CardFace'
+import { HeroDisc } from '../marks'
+import { LocationPill } from '../LocationChips'
+import type { HeroId } from '../types'
 import { Shout } from '../Frame'
 import { color, font, radius } from '../tokens'
 
@@ -14,11 +17,19 @@ const timing = (d: number, t = 0, v: Vars = {}) => cssVars({ '--d': d + 'ms', '-
 /** A box of w × h centred on a point. */
 export const boxAt = (p: { x: number; y: number }, w: number, h: number): Box => ({ x: p.x - w / 2, y: p.y - h / 2, w, h })
 
-/** The card back: ink with gold halftone, as the face-down Super-Villain on the rack. */
+/** The five-point star on a card back (the VP mark's shape). */
+export const STAR_PATH = 'M12.00 2.30L14.59 9.24L21.99 9.56L16.18 14.16L18.17 21.29L12.00 17.20L5.83 21.29L7.82 14.16L2.01 9.56L9.41 9.24Z'
+
+/** The card back: ink with gold halftone and a gold star, as the face-down Super-Villain on the rack. */
 export function CardBack({ style }: { style?: React.CSSProperties }) {
   return (
     <div style={{ width: '100%', height: '100%', boxSizing: 'border-box', background: color.ink, border: '2px solid ' + color.ink, borderRadius: radius.mini,
-      backgroundImage: 'radial-gradient(circle, rgba(244,205,75,.45) 1.4px, transparent 1.8px)', backgroundSize: '6px 6px', boxShadow: '2px 3px 0 rgba(0,0,0,.35)', ...style }} />
+      backgroundImage: 'radial-gradient(circle, rgba(244,205,75,.45) 1.4px, transparent 1.8px)', backgroundSize: '6px 6px', boxShadow: '2px 3px 0 rgba(0,0,0,.35)',
+      display: 'flex', alignItems: 'center', justifyContent: 'center', ...style }}>
+      <svg viewBox="0 0 24 24" aria-hidden style={{ width: '58%', height: '58%', maxWidth: 90, maxHeight: 90 }}>
+        <path d={STAR_PATH} fill={color.gold} stroke={color.card} strokeWidth={1.2} strokeLinejoin="round" />
+      </svg>
+    </div>
   )
 }
 
@@ -31,17 +42,48 @@ function Body({ card, variant }: { card?: CardFaceData; variant: 'mini' | 'row' 
  * (hold the real card at `to` until it lands). mode 'out': drawn at `from`, leaving for `to` and shrinking into it.
  * No `card` = a card back.
  */
-export function FlyingCard({ card, variant = 'mini', from, to, mode = 'in', dur = 420, delay = 0, r0 = 0, r1 = 0, lift = 40, ease, children }: {
+export function FlyingCard({ card, variant = 'mini', from, to, mode = 'in', dur = 420, delay = 0, r0 = 0, r1 = 0, lift = 40, ease, body, children }: {
   card?: CardFaceData; variant?: 'mini' | 'row' | 'tile'; from: Box; to: Box; mode?: 'in' | 'out'; dur?: number; delay?: number
-  r0?: number; r1?: number; lift?: number; ease?: Ease; children?: React.ReactNode
+  r0?: number; r1?: number; lift?: number; ease?: Ease
+  /** drawn instead of the card face (the Location pill) */
+  body?: React.ReactNode
+  children?: React.ReactNode
 }) {
   const at = mode === 'in' ? to : from
   const v = mode === 'in' ? travelIn(from, to) : travelOut(from, to)
   return (
     <div className={anim(mode === 'in' ? 'arc' : 'arc-out', dur, delay, ease ?? (mode === 'in' ? 'out' : 'in'), mode === 'out')}
-      style={{ ...place(at), zIndex: 2, ...timing(dur, delay, { ...v, '--r0': r0 + 'deg', '--r1': r1 + 'deg', '--lift': px(lift) }) }}>
-      <Body card={card} variant={variant} />
+      style={{ ...place(at), zIndex: 2, willChange: 'transform, opacity', ...timing(dur, delay, { ...v, '--r0': r0 + 'deg', '--r1': r1 + 'deg', '--lift': px(lift) }) }}>
+      {body ?? <Body card={card} variant={variant} />}
       {children}
+    </div>
+  )
+}
+
+/** The Location pill flying (or sitting) in a box. */
+export function PillBody({ card }: { card: CardFaceData }) {
+  return <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><LocationPill card={card} /></div>
+}
+
+/** A gold tag that slams in at `at`, holds, then either travels to `to` (a hero's +Power to the count) or floats
+ *  off (a draw: "THE WATCHTOWER · DRAW 1"). */
+export function BonusTag({ text, at, to, delay = 0, hold = 380, dur = 380, size = 16 }: { text: string; at: { x: number; y: number }; to?: { x: number; y: number }; delay?: number; hold?: number; dur?: number; size?: number }) {
+  const tag = <div style={{ background: color.gold, color: color.ink, border: '2px solid ' + color.ink, fontFamily: font.display, fontSize: size, letterSpacing: '.04em', padding: '2px 7px 1px', whiteSpace: 'nowrap', boxShadow: '2px 2px 0 ' + color.ink }}>{text}</div>
+  const slam = <div className={anim('slam', 200, delay, 'snap')} style={timing(200, delay, { '--k': 1.6, '--ra': '-6deg', '--rb': '0deg' })}>{tag}</div>
+  if (to) {
+    return (
+      <div className={anim('fade-out', 140, delay + hold + dur, 'in', true)} style={{ position: 'absolute', left: to.x, top: to.y, zIndex: 6, ...timing(140, delay + hold + dur) }}>
+        <div style={{ transform: 'translate(-50%,-50%)' }}>
+          <div className={anim('arc', dur, delay + hold, 'out')} style={{ willChange: 'transform', ...timing(dur, delay + hold, { '--dx': px(at.x - to.x), '--dy': px(at.y - to.y), '--k0': 1, '--kz': 1.2, '--lift': '40px', '--o0': 1 }) }}>{slam}</div>
+        </div>
+      </div>
+    )
+  }
+  return (
+    <div style={{ position: 'absolute', left: at.x, top: at.y, zIndex: 6 }}>
+      <div style={{ transform: 'translate(-50%,-50%)' }}>
+        <div className={anim('sink', 320, delay + hold, 'in', true)} style={timing(320, delay + hold, { '--y': '-26px' })}>{slam}</div>
+      </div>
     </div>
   )
 }
@@ -53,7 +95,7 @@ export function HeldCard({ card, variant = 'mini', box, leaveTo, leaveAt = 600, 
   const inner = <div className={squash ? anim('squash', 160, 0, 'snap') : undefined} style={{ width: '100%', height: '100%', position: 'relative' }}><Body card={card} variant={variant} />{children}</div>
   if (!leaveTo) return <div style={{ ...place(box), zIndex: 2 }}>{inner}</div>
   return (
-    <div className={anim('arc-out', leaveDur, leaveAt, 'in', true)} style={{ ...place(box), zIndex: 2, ...timing(leaveDur, leaveAt, { ...travelOut(box, leaveTo), '--lift': '30px' }) }}>{inner}</div>
+    <div className={anim('arc-out', leaveDur, leaveAt, 'in', true)} style={{ ...place(box), zIndex: 2, willChange: 'transform, opacity', ...timing(leaveDur, leaveAt, { ...travelOut(box, leaveTo), '--lift': '30px' }) }}>{inner}</div>
   )
 }
 
@@ -87,6 +129,20 @@ export function FloatTag({ text, at, delay = 0, dark = false }: { text: string; 
     <div style={{ position: 'absolute', left: at.x, top: at.y, transform: 'translate(-50%,-100%)', zIndex: 6 }}>
       <div className={anim('float', 900, delay, 'out', true)} style={{ opacity: 0, ...timing(900, delay) }}>
         <div style={{ background: dark ? color.ink : color.gold, color: dark ? color.card : color.ink, border: '2px solid ' + color.ink, fontFamily: font.display, fontSize: 17, letterSpacing: '.04em', padding: '2px 7px 1px', whiteSpace: 'nowrap' }}>{text}</div>
+      </div>
+    </div>
+  )
+}
+
+/** A tag travelling on a curve from one point to another, then gone: +5 POWER from the card to the count, +1 BATMAN
+ *  from the hero. */
+export function TravelTag({ text, from, to, delay = 0, dur = 380, dark = false }: { text: string; from: { x: number; y: number }; to: { x: number; y: number }; delay?: number; dur?: number; dark?: boolean }) {
+  return (
+    <div className={anim('fade-out', 140, delay + dur, 'in', true)} style={{ position: 'absolute', left: to.x, top: to.y, zIndex: 6, ...timing(140, delay + dur) }}>
+      <div style={{ transform: 'translate(-50%,-50%)' }}>
+        <div className={anim('arc', dur, delay, 'out')} style={{ willChange: 'transform, opacity', ...timing(dur, delay, { '--dx': px(from.x - to.x), '--dy': px(from.y - to.y), '--k0': 0.7, '--kz': 1.35, '--lift': '46px', '--o0': 0 }) }}>
+          <div style={{ background: dark ? color.ink : color.gold, color: dark ? color.card : color.ink, border: '2px solid ' + color.ink, fontFamily: font.display, fontSize: 18, letterSpacing: '.04em', padding: '2px 7px 1px', whiteSpace: 'nowrap', boxShadow: '2px 2px 0 ' + color.ink }}>{text}</div>
+        </div>
       </div>
     </div>
   )
@@ -137,6 +193,18 @@ export function Glint({ box, delay = 0, round = radius.tile }: { box: Box; delay
     <div style={{ ...place(box), overflow: 'hidden', borderRadius: round, zIndex: 3 }}>
       <div className={anim('glint', 420, delay, 'out', true)} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: '40%', opacity: 0,
         background: 'linear-gradient(90deg, transparent, rgba(255,255,255,.75), transparent)', ...timing(420, delay) }} />
+    </div>
+  )
+}
+
+/** A hero disc's old face turning away (Captain Cold freezing every hero, or the thaw): drawn over the real disc,
+ *  which turns in after it. */
+export function DiscFlip({ box, hero, faceDown, delay = 0 }: { box: Box; hero?: string; faceDown: boolean; delay?: number }) {
+  return (
+    <div style={{ ...place(box), perspective: 400, zIndex: 3, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div className={anim('flip-a', 170, delay, 'in', true)} style={timing(170, delay)}>
+        <HeroDisc hero={(hero || undefined) as HeroId | undefined} size={Math.min(box.w, box.h)} faceDown={faceDown} />
+      </div>
     </div>
   )
 }

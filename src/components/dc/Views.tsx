@@ -20,7 +20,7 @@ import { color, font, radius, shadow, typeLabel } from './tokens'
 import { Caption, DcFrame, Label, Pill, RaysLayer, Shout, mo } from './Frame'
 import { viewH, viewW } from '../../design/simulate'
 import { RollingNumber } from './motion/RollingNumber'
-import { Ring, Sfx, Stamp } from './motion/pieces'
+import { CardBack, Ring, Sfx, Stamp } from './motion/pieces'
 
 /**
  * How wide a full cover can be on this phone: as wide as the screen allows (12 px sides), and narrow enough that its
@@ -50,7 +50,7 @@ function TableBand({ cards, power, compact, watching, note, bought }: {
   const step = cards.length > 1 ? Math.min(watching ? 40 : compact ? 38 : 46, area / (cards.length - 1)) : 0
   const burst = watching ? 78 : compact ? 84 : 98
   return (
-    <div style={{ flex: 'none', position: 'relative', height: h, margin: '0 -12px', background: color.ink, overflow: 'hidden',
+    <div data-dc="table" style={{ flex: 'none', position: 'relative', height: h, margin: '0 -12px', background: color.ink, overflow: 'hidden',
       backgroundImage: 'radial-gradient(rgba(246,238,219,.07) 1.2px, transparent 1.5px)', backgroundSize: '5px 5px' }}>
       {cards.length === 0 ? (
         <div style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', maxWidth: 200, fontFamily: font.display, fontSize: 22, letterSpacing: '.04em', color: color.card, lineHeight: 1.05 }}>
@@ -74,7 +74,7 @@ function TableBand({ cards, power, compact, watching, note, bought }: {
         </div>
       ) : null}
       <div data-dc="burst" style={{ position: 'absolute', right: 14, top: watching ? 29 : compact ? 17 : 26 }}>
-        <PowerBurst value={power} size={burst} rollDelay={480} />
+        <PowerBurst value={power} size={burst} rollDelay={820} />
       </div>
       {note ? (
         <div style={{ position: 'absolute', left: 12, right: 12, bottom: 5, fontFamily: font.body, fontWeight: 600, fontSize: 11.5, color: color.mutedOnInk, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{note}</div>
@@ -359,7 +359,7 @@ export function CardView(p: {
   action?: { label: string; onPress: () => void } | null; footer?: React.ReactNode
 }) {
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 44 }}>
+    <div className="dc-anim dc-fade-in dc-ease-out" style={{ position: 'fixed', inset: 0, zIndex: 44, ...mo({ '--d': '220ms' }) }}>
       <DcFrame on="ink">
         <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, height: 40 }}>
           <Pill dark onPress={p.onBack}>← Back</Pill>
@@ -478,14 +478,18 @@ export function RevealView(p: {
           <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 13, marginTop: 4 }}>On every phone at once · {p.left} left in the stack</div>
         </div>
         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center', perspective: 800 }}>
-          <div className="dc-anim dc-flip-b dc-ease-out" style={{ display: 'flex', maxHeight: '100%', ...mo({ '--d': '200ms', '--t': '520ms' }) }}>
-            <CardFace card={p.card} variant="full" style={{ width: coverWidth(320, 260), boxShadow: shadow.coverOnDark, maxHeight: '100%' }}
+          <div className="dc-anim dc-arc" style={{ display: 'flex', maxHeight: '100%', position: 'relative',
+            ...mo({ '--d': '560ms', '--dx': Math.round(viewW() * 0.42) + 'px', '--dy': Math.round(viewH() * 0.6) + 'px', '--k0': 0.22, '--kz': 1.05, '--r0': '18deg', '--lift': '80px', '--o0': 0.4 }) }}>
+            <div aria-hidden className="dc-anim dc-flip-a dc-ease-in dc-fwd" style={{ position: 'absolute', inset: 0, zIndex: 2, ...mo({ '--d': '180ms', '--t': '330ms' }) }}><CardBack style={{ borderRadius: 8 }} /></div>
+            <div className="dc-anim dc-flip-b dc-ease-out" style={{ display: 'flex', maxHeight: '100%', ...mo({ '--d': '220ms', '--t': '500ms' }) }}>
+            <CardFace card={p.card} variant="full" sfx={false} style={{ width: coverWidth(320, 260), boxShadow: shadow.coverOnDark, maxHeight: '100%' }}
               footer={p.firstAppearance ? (
                 <div className="dc-anim dc-unroll dc-ease-out" style={{ margin: '2px -11px', background: color.alarm, color: color.white, padding: '7px 11px', transformOrigin: 'top', ...mo({ '--d': '260ms', '--t': '940ms' }) }}>
                   <div style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.06em' }}>FIRST APPEARANCE · ATTACK</div>
                   <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: p.compact ? 15 : 16, lineHeight: 1.25 }}>{p.firstAppearance}</div>
                 </div>
               ) : null} />
+            </div>
           </div>
         </div>
         <div style={{ flex: 'none', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>

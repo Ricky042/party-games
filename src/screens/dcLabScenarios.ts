@@ -1,0 +1,172 @@
+// The DC motion lab's situations (/#/dc-lab): a table set up as in the motion handoff's mock-ups and "Check on a
+// phone" list (final_A/dc-motion/HANDOFF_DC_MOTION.md), then timed steps through the real engine, so each beat can be
+// compared with Claude Design's drawn animations. Local only: nothing is written to Firebase.
+//
+// The table: You (Cyborg), Sam (Batman), Priya (Aquaman), Jo (The Flash). The Line-Up: The Riddler, X-Ray Vision,
+// Robin, The Watchtower, Utility Belt. The Super-Villain on top: Black Manta.
+import type { DcPlayer, DcState } from '../types/dc'
+import { answerDc, buildDcPlayer, buildInitialDcState, buyCard, endTurn, playCard, startDc } from '../utils/dcLogic'
+
+export interface LabStep { wait: number; run: (st: DcState) => DcState | null }
+export interface LabScenario {
+  id: string
+  title: string
+  /** what to look for, and what to tap yourself */
+  note: string
+  /** whose phone the lab shows */
+  me: string
+  view?: 'hand' | 'rack'
+  build: () => DcState
+  steps: LabStep[]
+}
+
+const SEATS: [string, string, string][] = [['p0', 'You', 'cyborg'], ['p1', 'Sam', 'batman'], ['p2', 'Priya', 'aquaman'], ['p3', 'Jo', 'flash']]
+export const LAB_SEATS = SEATS.map(([id, name]) => ({ id, name }))
+
+/** A started game with the lab's table; `turn` is whose turn it is. Instance ids from #50 up are the lab's own. */
+function table(turn = 'p0'): DcState {
+  const lobby = buildInitialDcState('LAB', 'p0', 'You')
+  for (const [id, name] of SEATS.slice(1)) {
+    lobby.players[id] = buildDcPlayer(id, name, false, lobby.seatOrder.length)
+    lobby.seatOrder.push(id)
+  }
+  const st = startDc(lobby, 4242) as DcState
+  SEATS.forEach(([id, , hero]) => { st.players[id].hero = hero })
+  st.turn = { ...(st.turn as NonNullable<DcState['turn']>), pid: turn }
+  st.lineUp = ['riddler#50', 'xRayVision#50', 'robin#50', 'watchtower#50', 'utilityBelt#50']
+  st.superVillains = ['blackManta#0', 'darkseid#0', 'joker#0', 'sinestro#0']
+  st.svFaceUp = true
+  st.players.p0.hand = ['punch#50', 'kick#50', 'superStrength#50', 'kidFlash#50', 'vulnerability#50']
+  // the log says it's `turn`'s turn, and Heroes dealt has been seen (the screen shows it while logCount is 1)
+  st.log = [{ n: 2, kind: 'turn', by: turn }]
+  st.logCount = 2
+  return st
+}
+const P = (st: DcState, id: string): DcPlayer => st.players[id]
+const power = (st: DcState, n: number) => { st.turn!.power = n; return st }
+const play = (pid: string, inst: string, wait = 900): LabStep => ({ wait, run: s => playCard(s, pid, inst) })
+const buyLine = (pid: string, inst: string, wait = 900): LabStep => ({ wait, run: s => buyCard(s, pid, { from: 'lineUp', inst }) })
+const answer = (pid: string, cards: string[], wait = 1400, option?: string): LabStep => ({ wait, run: s => answerDc(s, pid, { cards, ...(option ? { option } : {}) }) })
+const end = (pid: string, wait = 900): LabStep => ({ wait, run: s => endTurn(s, pid) })
+/** apply steps now, while building (a table with cards already played) */
+const now = (st: DcState, ...fns: ((s: DcState) => DcState | null)[]) => fns.reduce((s, f) => f(s) ?? s, st)
+
+export const SCENARIOS: LabScenario[] = [
+  {
+    id: 'play', title: '1 · Play a card from the hand', me: 'p0',
+    note: 'Super Strength flies from its tile to the table, lands tilted and squashes; +5 POWER rises; the burst rolls up when it lands; the tiles close up. Or tap a card yourself, then PLAY IT (it flies from the cover).',
+    build: () => table(), steps: [play('p0', 'superStrength#50', 400)],
+  },
+  {
+    id: 'play-three', title: '2 · Play three, Power rolling', me: 'p0',
+    note: 'Punch, Kick, Super Strength one after another: each lands at its own angle, the burst rolls 1 → 3 → 8 (+1 Cyborg on the Kick).',
+    build: () => table(), steps: [play('p0', 'punch#50', 400), play('p0', 'kick#50', 1100), play('p0', 'superStrength#50', 1100)],
+  },
+  {
+    id: 'location', title: '3 · A Location, then its draw', me: 'p0',
+    note: 'The Watchtower flies to its chip under the strip; then Kid Flash: the Watchtower draws one and Kid Flash one, dealt in from the deck.',
+    build: () => { const s = table(); P(s, 'p0').hand = ['watchtower#51', 'kidFlash#50', 'punch#50', 'kick#50', 'vulnerability#50']; return s },
+    steps: [play('p0', 'watchtower#51', 400), play('p0', 'kidFlash#50', 1300)],
+  },
+  {
+    id: 'watch-play', title: '4 · Watch someone play and buy', me: 'p0',
+    note: 'Sam\'s cards fly in from his token onto the table; then he buys Kid Flash: BOUGHT! on the row, into JUST BOUGHT.',
+    build: () => { const s = table('p1'); P(s, 'p1').hand = ['utilityBelt#51', 'punch#51', 'punch#52']; s.lineUp[0] = 'kidFlash#51'; return s },
+    steps: [play('p1', 'utilityBelt#51', 400), play('p1', 'punch#51', 1000), buyLine('p1', 'kidFlash#51', 1200)],
+  },
+  {
+    id: 'buy', title: '5 · Buy from the rack', me: 'p0', view: 'rack',
+    note: 'BOUGHT! slams on Robin, a sheen crosses it, it shrinks into its name in the Bought tray, the gap prints in, Power rolls down; then a Kick. The BUY strips you can afford shimmer. Or tap BUY yourself.',
+    build: () => power(table(), 9), steps: [buyLine('p0', 'robin#50', 500), { wait: 1500, run: s => buyCard(s, 'p0', { from: 'kick' }) }],
+  },
+  {
+    id: 'watch-buy', title: '6 · Watch someone buy', me: 'p0',
+    note: 'Sam buys X-Ray Vision: the row stamps BOUGHT! and goes to JUST BOUGHT.',
+    build: () => power(table('p1'), 9), steps: [buyLine('p1', 'xRayVision#50', 500)],
+  },
+  {
+    id: 'end-turn', title: '7 · End your turn', me: 'p0',
+    note: 'The table sweeps into your discard, your new hand deals in, the Line-Up refills Robin\'s gap with a flip, Sam\'s token pulses.',
+    build: () => now(table(), s => playCard(s, 'p0', 'punch#50'), s => playCard(s, 'p0', 'kick#50'), s => playCard(s, 'p0', 'superStrength#50'),
+      s => buyCard(s, 'p0', { from: 'lineUp', inst: 'robin#50' })),
+    steps: [end('p0', 500)],
+  },
+  {
+    id: 'your-turn', title: '8 · Your turn begins', me: 'p0',
+    note: 'Jo ends her turn: her table sweeps to her token, the Line-Up refills, then YOUR TURN! and your token pulses twice.',
+    build: () => now(table('p3'), s => { P(s, 'p3').hand = ['punch#53', 'kick#53']; return s }, s => playCard(s, 'p3', 'punch#53'), s => playCard(s, 'p3', 'kick#53')),
+    steps: [end('p3', 500)],
+  },
+  {
+    id: 'attack-block', title: '9 · Attacked: block it', me: 'p0',
+    note: 'Sam plays Bane: the red takeover wipes in, INCOMING!, the shake. Tap BLOCK on the Lasso of Truth: the row lifts, BLOCKED!, CLANG!, the takeover shrinks away, a card deals in. (Or TAKE IT: grey, OOF, it drains down, then pick a card to discard.)',
+    build: () => { const s = table('p1'); P(s, 'p1').hand = ['bane#51']; P(s, 'p0').hand = ['punch#50', 'kick#50', 'lassoOfTruth#51', 'superSpeed#51', 'vulnerability#50']; return s },
+    steps: [play('p1', 'bane#51', 500)],
+  },
+  {
+    id: 'attack-take', title: '10 · Attacked with no Defense: a Weakness', me: 'p0',
+    note: 'Sam plays Scarecrow and you have no Defense: the takeover with only TAKE IT. Tap it: then UGH, a Weakness drops in mid-screen, −1 VP, into your discard.',
+    build: () => { const s = table('p1'); P(s, 'p1').hand = ['scarecrow#51']; return s },
+    steps: [play('p1', 'scarecrow#51', 500)],
+  },
+  {
+    id: 'watch-attack', title: '11 · An attack, seen by the attacker', me: 'p1',
+    note: 'You are Sam. Bane: POW!, a red line draws to each target, each is knocked; Priya blocks (BLOCKED!, CLANG! by her token), the rest take it (OOF).',
+    build: () => { const s = table('p1'); P(s, 'p1').hand = ['bane#51', 'punch#51']; P(s, 'p2').hand = ['lassoOfTruth#52', 'punch#54']; return s },
+    steps: [play('p1', 'bane#51', 500)],
+  },
+  {
+    id: 'defeat', title: '12 · Defeat a Super-Villain, then the next reveal', me: 'p0', view: 'rack',
+    note: 'Buy Black Manta: DEFEATED!, a crack, a gold ring, KA-BOOM, it lifts into Bought, the next prints in face down. Then end turn: NEW SUPER-VILLAIN! Darkseid on every phone (BOOM, the band unrolls, the chips tick over).',
+    build: () => power(table(), 12),
+    steps: [{ wait: 500, run: s => buyCard(s, 'p0', { from: 'superVillain' }) }, end('p0', 2800)],
+  },
+  {
+    id: 'reveal', title: '13 · A Super-Villain revealed', me: 'p0',
+    note: 'Jo ends her turn with Darkseid waiting face down: the reveal takes over (taps are blocked while it lands; a tap skips). Then discard two cards, or reveal a Villain.',
+    build: () => { const s = table('p3'); s.svFaceUp = false; s.superVillains = ['darkseid#0', 'joker#0']; return s },
+    steps: [end('p3', 500)],
+  },
+  {
+    id: 'destroy', title: '14 · Destroy a card (Heat Vision)', me: 'p0',
+    note: 'Heat Vision, then it asks; the lab picks Vulnerability: DESTROY, the card tears in two, RRRIP!, the tiles close up.',
+    build: () => { const s = table(); P(s, 'p0').hand = ['heatVision#51', 'punch#50', 'kick#50', 'vulnerability#50', 'kidFlash#50']; return s },
+    steps: [play('p0', 'heatVision#51', 400), answer('p0', ['vulnerability#50'], 1600)],
+  },
+  {
+    id: 'discard', title: '15 · Draw two, discard two (The Penguin)', me: 'p0',
+    note: 'The Penguin: two cards deal in, then the lab discards two: each flies from its tile to your discard count.',
+    build: () => { const s = table(); P(s, 'p0').hand = ['penguin#51', 'punch#50', 'kick#50', 'vulnerability#50', 'kidFlash#50']; return s },
+    steps: [play('p0', 'penguin#51', 400), answer('p0', ['vulnerability#50', 'punch#50'], 1800)],
+  },
+  {
+    id: 'shuffle', title: '16 · Shuffle (deck empty mid-draw)', me: 'p0',
+    note: 'Your deck is empty: Kid Flash makes you draw, the discard pile flies to the deck, SHUFFLE!, the card deals in.',
+    build: () => { const s = table(); const p = P(s, 'p0'); p.discard = [...p.deck, 'punch#60', 'punch#61', 'robin#60', 'kick#60']; p.deck = []; return s },
+    steps: [play('p0', 'kidFlash#50', 400)],
+  },
+  {
+    id: 'draw', title: '17 · Draw two (The Fastest Man Alive)', me: 'p0',
+    note: 'Two tiles fly in from the deck one after another, each with a sheen; the deck count rolls down and flashes.',
+    build: () => { const s = table(); P(s, 'p0').hand = ['fastestManAlive#51', 'punch#50', 'kick#50']; return s },
+    steps: [play('p0', 'fastestManAlive#51', 400)],
+  },
+  {
+    id: 'freeze', title: '18 · Captain Cold freezes the heroes', me: 'p0',
+    note: 'Jo ends her turn with Captain Cold waiting: the reveal, then the frost strip prints in, FROZEN!, every token shivers.',
+    build: () => { const s = table('p3'); s.svFaceUp = false; s.superVillains = ['captainCold#0', 'joker#0']; return s },
+    steps: [end('p3', 500)],
+  },
+  {
+    id: 'thaw', title: '19 · Defeat Captain Cold: the thaw', me: 'p0', view: 'rack',
+    note: 'Every hero frozen; buy Captain Cold: DEFEATED!, then a sheen crosses every token and the heroes come back.',
+    build: () => { const s = power(table(), 9); s.superVillains = ['captainCold#0', 'joker#0']; for (const [id] of SEATS) P(s, id).heroDown = true; return s },
+    steps: [{ wait: 500, run: s => buyCard(s, 'p0', { from: 'superVillain' }) }],
+  },
+  {
+    id: 'the-end', title: '20 · The end', me: 'p0', view: 'rack',
+    note: 'The last Super-Villain: buy it, end your turn: THE END, rows count up lowest first, the winner slams, confetti.',
+    build: () => { const s = power(table(), 12); s.superVillains = ['blackManta#0']; return s },
+    steps: [{ wait: 500, run: s => buyCard(s, 'p0', { from: 'superVillain' }) }, end('p0', 2800)],
+  },
+]

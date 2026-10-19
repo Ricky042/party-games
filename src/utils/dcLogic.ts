@@ -73,7 +73,7 @@ function heroOn(st: DcState, pid: string, hero: string): boolean {
   return !!st.turn && st.turn.pid === pid && p.hero === hero && !p.heroDown
 }
 
-type LogExtra = Partial<Pick<DcLogEntry, 'from' | 'slot' | 'count' | 'slots' | 'power'>>
+type LogExtra = Partial<Pick<DcLogEntry, 'from' | 'slot' | 'count' | 'slots' | 'power' | 'bonus' | 'source'>>
 /** One entry in the room's log: what the screens' live line and the motion (components/dc/motion) are drawn from. */
 function log(st: DcState, kind: DcLogEntry['kind'], by: string, card?: string, to?: string, extra: LogExtra = {}) {
   st.logCount += 1
@@ -108,14 +108,14 @@ function drawRaw(st: DcState, pid: string, n: number): number {
 }
 
 /** Drawing during a turn (a card, a Defense, The Flash): logged, unlike the deal at setup and at the end of a turn. */
-function drawLogged(st: DcState, pid: string, n: number) {
+function drawLogged(st: DcState, pid: string, n: number, source?: string) {
   const got = drawRaw(st, pid, n)
-  if (got) log(st, 'draw', pid, undefined, undefined, { count: got })
+  if (got) log(st, 'draw', pid, undefined, undefined, { count: got, source })
 }
 
 /** A card telling `pid` to draw. The Flash's extra card is owed until the card has resolved (rulebook FAQ: Penguin). */
-function draw(st: DcState, pid: string, n: number) {
-  drawLogged(st, pid, n)
+function draw(st: DcState, pid: string, n: number, source?: string) {
+  drawLogged(st, pid, n, source)
   const t = st.turn
   if (t && n > 0 && heroOn(st, pid, 'flash') && !t.flashUsed) {
     t.flashUsed = true
@@ -337,20 +337,21 @@ function attack(st: DcState, by: string, cardId: string, targets: string[], step
 
 // ── Playing ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Which Locations draw a card when this card is played (counted before it's added to what's been played). */
-function locationDraws(st: DcState, pid: string, inst: string): number {
+/** Which Locations draw a card when this card is played (counted before it's added to what's been played): their
+ *  instances, one card each. */
+function locationDraws(st: DcState, pid: string, inst: string): string[] {
   const t = turnOf(st)
   const c = cardOf(inst)
   const first = !t.types.includes(c.type)
-  let n = 0
+  const out: string[] = []
   for (const loc of P(st, pid).locations) {
     if (loc === inst) continue
     const id = baseId(loc)
-    if (id === 'titansTower') { if ((c.cost === 2 || c.cost === 3) && !t.played23) n += 1; continue }
+    if (id === 'titansTower') { if ((c.cost === 2 || c.cost === 3) && !t.played23) out.push(loc); continue }
     const wants: Record<string, DcCardType> = { arkhamAsylum: 'villain', batcave: 'equipment', fortressOfSolitude: 'superPower', watchtower: 'hero' }
-    if (wants[id] === c.type && first) n += 1
+    if (wants[id] === c.type && first) out.push(loc)
   }
-  return n
+  return out
 }
 
 /** A card is played (from hand, borrowed, or again): note it, give the hero's and High-Tech Hero's bonuses, then run
@@ -360,16 +361,18 @@ function play(st: DcState, pid: string, inst: string) {
   const c = cardOf(inst)
   const first = t.playedIds.length === 0
   const p0 = t.power
-  let draws = locationDraws(st, pid, inst)
+  const srcs = locationDraws(st, pid, inst)
 
   const spBefore = t.playedIds.filter(id => dcCard(id).type === 'superPower')
+  const heroP0 = t.power
+  let hiTechAdd = 0
   if (heroOn(st, pid, 'superman') && c.type === 'superPower' && !spBefore.includes(c.id)) t.power += 1
   if (heroOn(st, pid, 'batman') && c.type === 'equipment') t.power += 1
   if (heroOn(st, pid, 'cyborg')) {
     if (c.type === 'superPower' && !t.cyborgPower) { t.cyborgPower = true; t.power += 1 }
-    if (c.type === 'equipment' && !t.cyborgDraw) { t.cyborgDraw = true; draws += 1 }
+    if (c.type === 'equipment' && !t.cyborgDraw) { t.cyborgDraw = true; srcs.push('cyborg') }
   }
-  if ((c.type === 'superPower' || c.type === 'equipment') && t.highTechOwed) { t.power += 2 * t.highTechOwed; t.highTechOwed = 0 }
+  if ((c.type === 'superPower' || c.type === 'equipment') && t.highTechOwed) { hiTechAdd = 2 * t.highTechOwed; t.power += hiTechAdd; t.highTechOwed = 0 }
 
   t.playedIds.push(c.id)
   t.playedInsts.push(inst)
@@ -379,11 +382,12 @@ function play(st: DcState, pid: string, inst: string) {
     const names = new Set(t.playedIds.filter(id => dcCard(id).cost >= 1))
     if (names.size >= 3) { t.lanternDone = true; t.power += 3 }
   }
-  log(st, 'play', pid, inst)
+  // what the hero's ability added (High-Tech Hero's +2s are that card's Power, not the hero's)
+  log(st, 'play', pid, inst, undefined, { bonus: t.power - heroP0 - hiTechAdd || undefined })
 
   const ops: DcOp[] = [{ k: 'cont', cont: { card: c.id, step: 'play', by: pid, data: { inst, first } } }]
   if (c.id === 'catwoman' && t.darkKnightOwed) ops.push({ k: 'cont', cont: { card: 'darkKnight', step: 'catwoman', by: pid } })
-  ops.push({ k: 'after', pid, draws, logN: st.logCount, p0 })
+  ops.push({ k: 'after', pid, draws: srcs.length, srcs, logN: st.logCount, p0 })
   st.queue.unshift(...ops)
 }
 
@@ -413,7 +417,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
   if (cont.step === 'play' && SIMPLE[cont.card]) {
     const s = SIMPLE[cont.card]
     if (s.power) power(st, s.power)
-    if (s.draw) draw(st, by, s.draw)
+    if (s.draw) draw(st, by, s.draw, cont.data?.inst as string | undefined)
     return
   }
   if (!t || !p) { if (!cont.card.startsWith('_') && cont.step !== 'fa' && !cont.step.startsWith('fa')) return }
@@ -573,7 +577,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
       for (const c of picked(cont, answers, by)) { const from = takeFromPlayer(p!, c); if (from) destroy(st, by, c, from) }
       return
     case 'penguin/play':
-      draw(st, by, 2)
+      draw(st, by, 2, cont.data?.inst as string | undefined)
       return ask(st, 'penguin', by, { [by]: {
         kind: 'choose', min: 2, max: 2, cards: [...p!.hand], text: 'The Penguin: choose two cards from your hand to discard.',
       } }, { card: 'penguin', step: 'discard', by })
@@ -673,7 +677,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
     // ── Equipment ──
     case 'aquamansTrident/play': power(st, 2); t!.topDeck += 1; return
     case 'batmobile/play':
-      if (cont.data?.first) { for (const c of [...p!.hand]) discardCard(st, by, c); draw(st, by, 5) } else power(st, 1)
+      if (cont.data?.first) { for (const c of [...p!.hand]) discardCard(st, by, c); draw(st, by, 5, cont.data?.inst as string | undefined) } else power(st, 1)
       return
     case 'batSignal/play':
       power(st, 1)
@@ -760,7 +764,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
         if (optionOf(cont, answers, f) === 'discard') {
           const hand = P(st, f).hand
           if (hand.length) discardCard(st, f, hand[Math.floor(rand(st) * hand.length)])
-        } else draw(st, by, 1)
+        } else draw(st, by, 1, 'joker#0')
       }
       return
     case 'parallax/play': return power(st, t!.power) // TODO(DC Q-parallax): doubles the Power you have when he's played.
@@ -785,9 +789,9 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
         const id = baseId(d)
         if (id === 'blueBeetle') continue
         if (remove(q.hand, d)) q.discard.push(d)
-        if (id === 'superSpeed' || id === 'capeAndCowl') drawLogged(st, f, 2)
-        else if (id === 'lassoOfTruth') drawLogged(st, f, 1)
-        else if (id === 'bulletproof') { drawLogged(st, f, 1); bullet.push(f) }
+        if (id === 'superSpeed' || id === 'capeAndCowl') drawLogged(st, f, 2, d)
+        else if (id === 'lassoOfTruth') drawLogged(st, f, 1, d)
+        else if (id === 'bulletproof') { drawLogged(st, f, 1, d); bullet.push(f) }
       }
       for (const f of hits) log(st, 'hit', f, (cont.data?.cardId as string) ?? '')
       const next: DcCont = { card: cont.data?.cardId as string, step: cont.data?.step as string, by, data: { ...(cont.data ?? {}), hits, answers: {} } }
@@ -1049,9 +1053,12 @@ function run(st: DcState) {
     if (op.k === 'play') play(st, op.pid, op.inst)
     else if (op.k === 'cont') step(st, op.cont)
     else if (op.k === 'after') {
-      if (op.draws) draw(st, op.pid, op.draws)
+      // each Location (or Cyborg) draws its own card, so each draw says where it came from
+      const srcs = op.srcs ?? []
+      if (srcs.length) for (const src of srcs) draw(st, op.pid, 1, src)
+      else if (op.draws) draw(st, op.pid, op.draws)
       const t = st.turn
-      if (t && t.flashOwed) { t.flashOwed = false; drawLogged(st, op.pid, 1) }
+      if (t && t.flashOwed) { t.flashOwed = false; drawLogged(st, op.pid, 1, 'flash') }
       // the play's log entry gets the Power it made, now that it has resolved
       const entry = op.logN ? st.log.find(x => x.n === op.logN && x.kind === 'play') : undefined
       if (entry && t && op.p0 !== undefined && t.power > op.p0) entry.power = t.power - op.p0

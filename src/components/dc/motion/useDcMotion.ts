@@ -1,7 +1,7 @@
 // The motion layer's one hook. Call it in the game screen with plain data; render <MotionRoot {...motion.root}> around
 // the screen. After every commit it compares where things are drawn now with where they were, reads the log entries
 // this phone hasn't shown, and plays the beats. Everything is presentational: no rules, no writes.
-import { useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import type { CardFaceData } from '../types'
 import type { DcMotionEntry } from './logKinds'
 import type { MotionRootHandle } from './MotionRoot'
@@ -23,6 +23,15 @@ export interface DcMotionInput {
   hand: string[]
   /** whose turn it is ('' if none) */
   turn: string
+  /** a player's hero name, for the hero-bonus tag */
+  heroName?: (pid: string) => string
+  /** a player's hero id, for the disc that flips over on a freeze or a thaw */
+  heroOf?: (pid: string) => string
+}
+
+/** Log each planned batch to the console: turn on with localStorage.dcMotionDebug = '1' (or ?dcmotion in the URL). */
+const motionDebug = () => {
+  try { return localStorage.getItem('dcMotionDebug') === '1' || location.search.includes('dcmotion') } catch { return false }
 }
 
 export function useDcMotion(input: DcMotionInput) {
@@ -34,6 +43,8 @@ export function useDcMotion(input: DcMotionInput) {
    *  kept under the hand tile's name), with when they were kept */
   const kept = useRef<{ at: number; boxes: Map<string, Box> } | null>(null)
   const pendingPage = useRef<0 | 1 | -1>(0)
+  /** entries held back while a takeover is up (what follows a reveal plays once it's closed) */
+  const deferred = useRef<DcMotionEntry[]>([])
   const { markShown, shownUpTo } = useLogEvents(input.log as never)
   const seq = useSequencer(() => ref.current?.skip())
   const inRef = useRef(input)
@@ -55,30 +66,44 @@ export function useDcMotion(input: DcMotionInput) {
       // Hand ↔ rack: the new screen turns in like a page.
       if (pendingPage.current) {
         const d = pendingPage.current
-        kickEl(root.firstElementChild as HTMLElement, 'page-in', T.page, 0, 'out', { '--x': d > 0 ? '100%' : '-100%', '--ry': d > 0 ? '-10deg' : '10deg', '--ox': d > 0 ? 'left' : 'right' })
+        kickEl((root.querySelector<HTMLElement>('[data-dc="page"]') ?? root.firstElementChild) as HTMLElement, 'page-in', T.page, 0, 'out', { '--x': d > 0 ? '100%' : '-100%', '--ry': d > 0 ? '-10deg' : '10deg', '--ox': d > 0 ? 'left' : 'right' })
       }
       // A card opened to read: the cover grows out of the tile you tapped.
       if (pendingZoom.current && now.has(A.cover)) {
         const from = prev.current.get(pendingZoom.current), to = measure(root, A.cover)
         if (from && to) kickEl(root.querySelector<HTMLElement>('[data-dc="cover"]'), 'arc', T.zoom, 0, 'out', { ...travelIn(from, to), '--o0': 0.6, '--lift': '20px' })
       }
-      const changed = events.length || before.current.hand.join() !== inp.hand.join() || before.current.lineUp.join() !== inp.lineUp.join()
+      // A takeover on screen (the reveal) holds back what follows it until it's closed: Captain Cold's freeze, a First
+      // Appearance's discards and the next turn play after you've read the card, not underneath it.
+      const up = now.has(A.takeover)
+      let evs = events as DcMotionEntry[]
+      if (!up && deferred.current.length) { evs = [...deferred.current, ...evs]; deferred.current = [] }
+      if (up) {
+        const i = deferred.current.length ? -1 : evs.findIndex(x => x.kind === 'reveal')
+        if (deferred.current.length) { deferred.current.push(...evs); evs = [] }
+        else if (i >= 0 && i < evs.length - 1) { deferred.current = evs.slice(i + 1); evs = evs.slice(0, i + 1) }
+      }
+      const changed = evs.length || before.current.hand.join() !== inp.hand.join() || before.current.lineUp.join() !== inp.lineUp.join()
+      if (events.length) markShown(events[events.length - 1].n)
       if (changed && !pendingPage.current) {
-        if (events.length) markShown(events[events.length - 1].n)
         // kept boxes (a few seconds old at most) stand in for the last snapshot's
         let prevBoxes = prev.current
-        if (kept.current && Date.now() - kept.current.at < 4000 && events.length) {
+        if (kept.current && Date.now() - kept.current.at < 4000 && evs.length) {
           prevBoxes = new Map(prev.current)
           kept.current.boxes.forEach((b, n) => prevBoxes.set(n, b))
           kept.current = null
         }
-        const plan = planBatch(events as DcMotionEntry[], {
+        const plan = planBatch(evs, {
           root, prev: prevBoxes, now, me: inp.me, seats: inp.seats, face: inp.face, isWeakness: inp.isWeakness,
           lineUpBefore: before.current.lineUp, lineUpNow: inp.lineUp, handBefore: before.current.hand, handNow: inp.hand,
-          turnBefore: before.current.turn, ghosts: h.ghosts,
+          turnBefore: before.current.turn, ghosts: h.ghosts, heroName: inp.heroName, heroOf: inp.heroOf,
         })
-        if (plan.steps.length) seq.play(plan.steps, plan.total, plan.lockUntil)
-      } else if (events.length) markShown(events[events.length - 1].n)
+        if (motionDebug()) {
+          console.log('[dc-motion]', plan.beats.map(x => `#${x.n} ${x.kind}${x.by ? ' by ' + x.by : ''}${x.card ? ' ' + x.card : ''} @${x.at} len ${x.len}${x.len ? '' : ' (NO BEAT)'}`).join(' | '), { steps: plan.steps.length, total: plan.total, lock: plan.lockUntil })
+        }
+        // a beat with only a tap lock (the reveal: its screen animates itself) still has to start, or taps go through
+        if (plan.steps.length || plan.lockUntil > 0) seq.play(plan.steps, plan.total, plan.lockUntil)
+      }
     }
     pendingPage.current = 0
     pendingZoom.current = null
@@ -86,7 +111,23 @@ export function useDcMotion(input: DcMotionInput) {
     before.current = { lineUp: inp.lineUp, hand: inp.hand, turn: inp.turn }
   }
 
+  const syncRef = useRef(sync)
+  syncRef.current = sync
+  // What the screen calls, as one object that never changes: the screen (DcGameBody, memoised) then doesn't re-render
+  // when a beat starts or ends (the sequencer's busy / locked state lives here, in the wrapper).
+  const api = useMemo(() => ({
+    sync: () => syncRef.current(),
+    zoomFrom: (anchor: string) => { pendingZoom.current = anchor },
+    keepFrom: (anchor: string, as: string) => {
+      const b = measure(ref.current?.el ?? null, anchor)
+      if (b) kept.current = { at: Date.now(), boxes: new Map([[as, b]]) }
+    },
+    page: (dir: 1 | -1) => { pendingPage.current = dir },
+  }), [])
+
   return {
+    /** the stable part, for the screen: sync, zoomFrom, keepFrom, page */
+    api,
     /** call in a no-deps useLayoutEffect of the component that draws the screen (DcGameBody) */
     sync,
     /** spread onto <MotionRoot> */
@@ -108,3 +149,4 @@ export function useDcMotion(input: DcMotionInput) {
   }
 }
 export type DcMotion = ReturnType<typeof useDcMotion>
+export type DcMotionApi = DcMotion['api']

@@ -32,6 +32,8 @@ export interface CardFaceProps {
   style?: React.CSSProperties;
   /** data-dc anchor name, so motion can find this card (hand:<key>, lineUp:<i>, justBought). */
   anchor?: string;
+  /** Full: show the picture's sound-effect word (default). The reveal turns it off: it slams its own. */
+  sfx?: boolean;
 }
 
 const costBox = (w: number | string, h: number | string, fs: number | string, bw: number): React.CSSProperties => ({
@@ -144,7 +146,7 @@ export function CardFace(p: CardFaceProps) {
       </div>
       {/* Square at the card's width (pass a wider style.width on a bigger phone), so a square picture is never cropped
           at the sides; it gives up height first when the screen is short. */}
-      <CardArt cardId={card.id} type={card.type} iconSize={170} dot={6} showSfx spinRays hiRes style={{ flex: '0 1 auto', aspectRatio: '1 / 1', minHeight: 60, borderBottom: '3px solid ' + color.ink }} />
+      <CardArt cardId={card.id} type={card.type} iconSize={170} dot={6} showSfx={p.sfx !== false} spinRays hiRes style={{ flex: '0 1 auto', aspectRatio: '1 / 1', minHeight: 60, borderBottom: '3px solid ' + color.ink }} />
       <div style={{ flex: 'none', padding: '8px 11px 10px', display: 'flex', flexDirection: 'column', gap: 5, color: color.ink }}>
         <div style={{ fontFamily: font.display, fontSize: size.fullName, lineHeight: 0.9, letterSpacing: '.03em' }}>{card.name}</div>
         <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: fullTextSize(card.text), lineHeight: 1.2 }}>{card.text}</div>

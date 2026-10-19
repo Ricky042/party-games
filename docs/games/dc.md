@@ -98,6 +98,44 @@ changed was of a screen no longer showing (the buy beat couldn't find its row, a
 zoom). Unshown log entries are read fresh each time. Playing from an opened card keeps the cover's box
 (`motion.keepFrom`), so the card flies from the cover. The rolling number's clip box is padded so Bangers isn't cut.
 
+**Changes from the package** (`final_A/dc-motion/`; everything else is byte-identical): the two above; `MotionRoot` is
+`--pg-app-h` high, not 100% (the app gives its parent no height, so with only a takeover drawn the ghost layer was 0
+high and hid every ghost); a plan with only a tap lock still starts (the reveal's lock never applied); the turn beat
+deals only new cards (the engine draws your hand at the end of your turn, which already dealt it); `planBatch` returns
+what it planned per event. For smoothness: `DcGameBody` is memoised and gets the stable `motion.api` (a beat starting or
+ending re-renders only the wrapper, not the screen); ghost cards carry `will-change`; the rays' square is 1.2 × the
+longer side (2× was a huge texture to rotate on a 3× screen); card pictures load eagerly.
+
+**Round of fixes from play (2026-10-19):** `dc-arc` / `dc-arc-out` are 11 sampled keyframes run linear (a 3-keyframe
+arc eased each half, so every flying card stalled at the top); a new batch queues behind the running one when ≤1.6 s
+is left instead of cutting it off at its end state (`sequencer.ts`; what a ghost lands on is still hidden at once,
+`Beat.hide`); beats after a reveal wait until the reveal is closed (`deferred` in `useDcMotion`); a drawn card flies
+in face down and turns over; the hand's tiles slide and resize (`dc-reflow`); the Power travels from the card to the
+count and a hero bonus (`bonus` in the play entry) from your hero (`data-dc="hero"`); a Location goes to its chip, never
+the table; hand ↔ rack slides over the page it leaves (drawn underneath, `data-dc="page"`); buy and defeat play on the
+small card even from an opened one; the opened card's ground fades in and its picture starts from the small one; a
+revealed Super-Villain flies up from the corner face down; the thaw flips every token back with THAWED!; card backs
+and the face-down villain carry a gold star; the Super-Villain tile is dimmed only when unaffordable.
+Then: KA-BOOM sits in the middle of the screen for everyone and the purple "X defeated" banner is gone; a revealed
+villain's cover drops its picture's own sound word (`CardFace sfx={false}`; the reveal slams BOOM); on a freeze or a
+thaw every hero disc in the strip (`data-dc="disc:<id>"`) flips over in turn, a copy of its old face (`DiscFlip`, put
+up at once with `Beat.ghostNow`) turning away as the real disc turns in.
+Then: a hero's bonus is a gold tag beside the played cards that travels to the count; each `draw` entry carries its
+`source` (a card or Location instance, or a hero id; the engine draws each Location's card separately) and plays its
+tag (a Location's chip pops with "THE WATCHTOWER · DRAW 1" under it; a card or hero beside the played cards) before
+its own cards are dealt; your Location hovers over the table with LOCATION · STAYS ALL GAME, then flies into the row
+as the real pill (`LocationPill`, anchored `locpill:<id>`), the table sliding down as the row opens. Two compile-only edits (`anchors.ts`, `pieces.tsx`).
+
+**The motion lab** (`/#/dc-lab`, also Home › Development tools): the real game screen on a local table (no Firebase,
+nothing saved) in twenty situations from the motion handoff's mock-ups and "Check on a phone" list
+(`src/screens/dcLabScenarios.ts`): pick one, ▶ Run plays its steps through the real engine; watch from any seat,
+with reduced motion, other seats answering for themselves. `dcLabScenarios.test.ts` checks every step is a legal
+move. `DcGameScreen`'s `lab` prop (start on the rack, reduced motion) is only ever passed by the lab.
+
+**Checking:** `motion/beats.test.ts` plans every row of the event table from realistic snapshots. In a browser, set
+`localStorage.dcMotionDebug = '1'` (or add `?dcmotion` to the URL) and each batch logs `[dc-motion]`: every event,
+when its beat starts, how long it runs, and NO BEAT when it found nothing to show.
+
 The engine writes what the beats read: `play` (with the `power` it made, filled in once it resolves), `buy` and `gain`
 (with `from` and the Line-Up `slot`), `defeat` (never a `buy` as well), `destroy` (`from`), `discard`, `topdeck`,
 `draw` (`count`; not the deal at setup or the end of a turn), `shuffle`, `attack` (`to` with one victim), `defend`,

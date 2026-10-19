@@ -3,7 +3,7 @@ import type { CardFaceData } from './types';
 import { CardFace } from './CardFace';
 import { CardArt } from './CardArt';
 import { RollingNumber } from './motion/RollingNumber';
-import { Shimmer } from './motion/pieces';
+import { STAR_PATH, Shimmer } from './motion/pieces';
 import { color, font, radius, shadow, space } from './tokens';
 
 export type LineUpSlot =
@@ -60,9 +60,11 @@ export function LineUp(p: LineUpProps) {
         {sv ? (
           <div role="button" data-dc="superVillain" aria-label={sv.faceDown || !sv.card ? 'Next Super-Villain, face down' : sv.card.name + ', Super-Villain, cost ' + sv.card.cost}
             onClick={() => (sv.card && !sv.faceDown ? p.onOpen?.('superVillain') : undefined)}
-            style={{ height: 66, background: color.ink, color: color.card, border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.stack, display: 'flex', alignItems: 'stretch', overflow: 'hidden', opacity: !p.readOnly && sv.need ? 0.6 : 1 }}>
+            style={{ height: 66, background: color.ink, color: color.card, border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.stack, display: 'flex', alignItems: 'stretch', overflow: 'hidden', opacity: !p.readOnly && !sv.affordable && (sv.need ?? 0) > 0 ? 0.6 : 1 }}>
             <div style={{ width: 32, flex: 'none', background: color.white, color: color.ink, borderRight: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 23 }}>{sv.faceDown || !sv.card ? '?' : sv.card.cost}</div>
-            {sv.card && !sv.faceDown ? <CardArt cardId={sv.card.id} type="villain" iconSize={58} style={{ width: 66, flex: 'none', borderRight: '2px solid ' + color.ink }} /> : <div style={{ width: 66, flex: 'none', borderRight: '2px solid ' + color.ink, backgroundImage: 'radial-gradient(circle, rgba(244,205,75,.4) 1.4px, transparent 1.8px)', backgroundSize: '6px 6px' }} />}
+            {sv.card && !sv.faceDown ? <CardArt cardId={sv.card.id} type="villain" iconSize={58} style={{ width: 66, flex: 'none', borderRight: '2px solid ' + color.ink }} /> : <div style={{ width: 66, flex: 'none', borderRight: '2px solid ' + color.ink, backgroundImage: 'radial-gradient(circle, rgba(244,205,75,.4) 1.4px, transparent 1.8px)', backgroundSize: '6px 6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <svg viewBox="0 0 24 24" aria-hidden style={{ width: 34, height: 34 }}><path d={STAR_PATH} fill={color.gold} stroke={color.card} strokeWidth={1.2} strokeLinejoin="round" /></svg>
+            </div>}
             <div style={{ flex: 1, minWidth: 0, padding: '5px 7px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 3 }}>
               <div style={{ fontFamily: font.display, fontSize: 17, lineHeight: 1 }}>{sv.faceDown || !sv.card ? 'NEXT SUPER-VILLAIN' : sv.card.name.toUpperCase()}</div>
               <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, lineHeight: 1.15, color: color.mutedOnInk }}>{sv.faceDown || !sv.card ? 'Face down · ' + sv.count + ' left' : 'Super-Villain · ' + sv.card.vp + ' VP · ' + (sv.count - 1) + ' more'}</div>

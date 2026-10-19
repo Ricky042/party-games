@@ -98,7 +98,7 @@ export interface DcPending {
 /** Work the engine still has to do, in order (a card's effect waits behind a prompt; its "after" step behind that). */
 export type DcOp =
   | { k: 'play'; pid: string; inst: string; replay?: true }
-  | { k: 'after'; pid: string; draws: number; logN?: number; p0?: number }
+  | { k: 'after'; pid: string; draws: number; logN?: number; p0?: number; srcs?: string[] }
   | { k: 'cont'; cont: DcCont }
 
 /** A card borrowed for the turn: played without becoming yours. From the Line-Up (Emerald Knight) it goes back to its slot. */
@@ -166,8 +166,12 @@ export interface DcLogEntry {
   count?: number
   /** refill: the slots refilled, left to right */
   slots?: number[]
-  /** play: the Power the card made */
+  /** play: the Power the card made (its hero bonus included) */
   power?: number
+  /** play: the part of that Power the player's hero ability added */
+  bonus?: number
+  /** draw: what made it: a card or Location instance (`kidFlash#0`, `watchtower#0`) or a hero id (`cyborg`, `flash`) */
+  source?: string
 }
 
 export interface DcScore {

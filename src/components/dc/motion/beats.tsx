@@ -5,9 +5,9 @@ import React from 'react'
 import type { CardFaceData } from '../types'
 import type { DcMotionEntry } from './logKinds'
 import type { Box, Snapshot } from './anchors'
-import { A, centre, findEl, findPrefix, hold, kick, kickEl, release, travelIn } from './anchors'
+import { A, centre, findEl, findPrefix, hold, kick, kickEl, release } from './anchors'
 import type { Step } from './sequencer'
-import { Beacon, FloatTag, FlyingCard, Glint, HeldCard, RefillFlip, Ring, Sfx, Stamp, Streak, TornCard, ZipLine, boxAt } from './pieces'
+import { Beacon, BonusTag, DiscFlip, FloatTag, FlyingCard, Glint, HeldCard, PillBody, RefillFlip, Ring, Sfx, Stamp, Streak, TornCard, TravelTag, ZipLine, boxAt } from './pieces'
 import { T, ms } from './timing'
 
 export interface PlanCtx {
@@ -26,8 +26,16 @@ export interface PlanCtx {
   /** whose turn it was before this commit ('' if none) */
   turnBefore: string
   ghosts: { add(node: React.ReactNode): number; remove(id: number): void }
+  /** a player's hero name, for the hero-bonus tag ("+1 CYBORG") */
+  heroName?: (pid: string) => string
+  /** a player's hero id (the disc flipping over on a freeze or a thaw) */
+  heroOf?: (pid: string) => string
 }
-export interface Plan { steps: Step[]; total: number; lockUntil: number }
+export interface Plan {
+  steps: Step[]; total: number; lockUntil: number
+  /** for the debug log: each event, when its beat starts and how long it runs (0 = nothing to show) */
+  beats: { n: number; kind: string; by: string; card?: string; at: number; len: number }[]
+}
 
 const BIG = new Set(['attack', 'defeat', 'reveal'])
 
@@ -47,9 +55,18 @@ class Beat {
     this.at(t, () => kick(this.c.root, name, kf, d, 0, ease, vars))
     this.end = Math.max(this.end, t + d)
   }
-  /** Hide the real thing at `name` from 0 until t (a ghost is travelling to it). */
+  /** A ghost on screen from now (even if this beat is queued behind another) until `until` into this beat; give it
+   *  CSS delays of t0 + t. Stands in for something hidden now (a hero disc about to flip). */
+  ghostNow(until: number, node: React.ReactNode) {
+    let id = -1
+    this.steps.push({ at: 0, now: true, run: () => { id = this.c.ghosts.add(node) } })
+    this.at(until, () => { if (id >= 0) this.c.ghosts.remove(id) })
+  }
+  /** Hide the real thing at `name` now (even if this beat is queued behind another): a ghost is going to land on it. */
+  hide(name: string) { this.steps.push({ at: 0, now: true, run: () => hold(this.c.root, [name]) }) }
+  /** Hide the real thing at `name` now, until t (a ghost is travelling to it). */
   holdUntil(t: number, name: string, then?: () => void) {
-    this.at(0, () => hold(this.c.root, [name]))
+    this.hide(name)
     this.at(t, () => { release(this.c.root, name); then?.() })
   }
 }
@@ -64,11 +81,51 @@ const discardOf = (c: PlanCtx, pid: string) => (pid === c.me ? c.now.get(A.disca
 
 // ── the beats ────────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** Beside the cards on the table: where a hero's bonus or a card's draw tag appears (right of the newest card, or left
+ *  of it near the screen's edge). */
+function besideTable(c: PlanCtx): { x: number; y: number } | null {
+  const last = findPrefixLast(c.now, 'table:')
+  const W = c.root?.offsetWidth ?? 375
+  if (!last) { const t = c.now.get('table'); return t ? { x: t.x + 90, y: t.y + t.h / 2 } : null }
+  const right = last.x + last.w + 60
+  return right < W - 120 ? { x: right, y: last.y + last.h / 2 } : { x: last.x - 40, y: last.y + 18 }
+}
+const findPrefixLast = (s: Snapshot, prefix: string): Box | null => {
+  let best: Box | null = null
+  s.forEach((b, n) => { if (n.startsWith(prefix) && (!best || b.x >= best.x)) best = b })
+  return best
+}
+
+/** Your Location: it hovers over the table (it never sits there) with LOCATION · STAYS ALL GAME, then settles into
+ *  its chip under your strip as the pill; the chip row opening pushes everything below down. */
+function playLocation(b: Beat, inst: string, from: Box, chipName: string, chip: Box) {
+  const c = b.c
+  const table = c.now.get('table')
+  const hover = table ? boxAt(centre(table), 70, 104) : boxAt({ x: chip.x + chip.w / 2, y: chip.y + 140 }, 70, 104)
+  const card = c.face(inst)
+  const settleAt = T.play + 520, settle = 420
+  b.holdUntil(settleAt + settle, chipName, () => kick(c.root, chipName, 'dots-in', 320))
+  b.ghost(0, settleAt + 40, <FlyingCard card={card} from={from} to={hover} dur={T.play} lift={60} />)
+  b.ghost(T.play, 520, <BonusTag text="LOCATION · STAYS ALL GAME" at={{ x: centre(hover).x, y: hover.y - 18 }} hold={300} />)
+  b.ghost(settleAt, settle + 20, <FlyingCard body={<PillBody card={card} />} from={boxAt(centre(hover), chip.w, chip.h)} to={chip} dur={settle} ease="in" lift={30} />)
+  b.ghost(settleAt + settle + 300, 460, <Glint box={chip} round={chip.h / 2} />)
+  // the chip row just opened: the table slides down from where it was
+  const was = c.prev.get('table'), is = c.now.get('table')
+  if (was && is && Math.abs(was.y - is.y) > 2) b.kick(0, 'table', 'reflow', 280, 'out', { '--dx': '0px', '--dy': (was.y - is.y) + 'px', '--sx': 1, '--sy': (was.h / is.h).toFixed(3) })
+  return settleAt + settle + 320
+}
+
 function play(b: Beat, e: DcMotionEntry) {
   const c = b.c, inst = e.card!
   const hit = findPrefix(c.now, 'table:' + inst + '@')
   const loc = c.now.get(A.location(inst.split('#')[0]))
-  const name = hit?.[0], to = hit?.[1] ?? loc
+  const pillName = 'locpill:' + inst.split('#')[0], pill = c.now.get(pillName)
+  if (loc && pill && e.by === c.me) {
+    const fromLoc = c.prev.get(A.hand(inst)) ?? c.prev.get(A.cover)
+    if (fromLoc) return playLocation(b, inst, fromLoc, pillName, pill)
+  }
+  const seatTo = e.by !== c.me ? seatOf(c, e.by) : undefined
+  const name = hit?.[0], to = hit?.[1] ?? loc ?? (seatTo ? small(seatTo) : undefined)
   if (!to) return 0
   const from = c.prev.get(A.hand(inst)) ?? c.prev.get(A.cover) ?? (e.by !== c.me ? seatOf(c, e.by) : undefined)
   const r1 = rotOf(findEl(c.root, name ?? ''))
@@ -79,19 +136,31 @@ function play(b: Beat, e: DcMotionEntry) {
     const f = centre(from), t = centre(to)
     b.ghost(60, 360, <Streak at={{ x: (f.x + t.x) / 2, y: (f.y + t.y) / 2 }} angle={Math.atan2(t.y - f.y, t.x - f.x) * 180 / Math.PI} />)
   } else b.kick(0, target, 'rise', 240, 'out', { '--y': '-30px' })
+  // The Power travels from where the card landed to the count, and a hero bonus from the hero (or the player's token)
+  // just after it; the burst pops as each arrives (PowerBurst rolls its number then: rollDelay in Views.tsx).
   const burst = c.now.get(A.burst)
-  if (burst && e.power) {
-    b.ghost(T.play, 900, <FloatTag text={'+' + e.power + ' POWER'} at={top(burst)} />)
-    b.kick(T.powerAt + 80, A.burst, 'pop', 220, 'snap', { '--kp': 1.18 })
+  const own = (e.power ?? 0) - (e.bonus ?? 0)
+  if (burst && own > 0) {
+    b.ghost(T.play, T.travel + 200, <TravelTag text={'+' + own + ' POWER'} from={centre(to)} to={centre(burst)} dur={T.travel} />)
+    b.kick(T.play + T.travel, A.burst, 'pop', 220, 'snap', { '--kp': 1.18 })
   }
-  return T.play + 300
+  if (burst && e.bonus) {
+    // The hero's ability: a gold tag beside the played cards, a beat after the card's own Power, then to the count.
+    const at = besideTable(c) ?? centre(to)
+    const label = '+' + e.bonus + ' ' + (c.heroName?.(e.by) ?? 'HERO').toUpperCase()
+    const t0 = T.play + 140, hold = 360
+    b.ghost(t0, hold + T.travel + 160, <BonusTag text={label} at={at} to={centre(burst)} hold={hold} dur={T.travel} />)
+    b.kick(t0 + hold + T.travel, A.burst, 'pop', 220, 'snap', { '--kp': 1.22 })
+    return t0 + hold + T.travel + 300
+  }
+  return T.play + T.travel + 360
 }
 
 function buy(b: Beat, e: DcMotionEntry) {
   const c = b.c, inst = e.card!
   const slot = e.slot ?? c.lineUpBefore.indexOf(inst)
   const fromName = e.from === 'kick' || (slot < 0 && inst.startsWith('kick')) ? A.kick : slot >= 0 ? A.lineUp(slot) : null
-  const from = (fromName ? c.prev.get(fromName) : undefined) ?? c.prev.get(A.cover)
+  const from = (fromName ? c.prev.get(fromName) ?? c.now.get(fromName) : undefined) ?? c.prev.get(A.cover)
   if (!from) return 0
   const tray = e.by === c.me ? findPrefix(c.now, 'bought:') : null
   const toName = tray?.[0] ?? (c.now.has(A.justBought) ? A.justBought : A.seat(e.by))
@@ -187,11 +256,12 @@ function defeat(b: Beat, e: DcMotionEntry) {
   const c = b.c, inst = e.card!
   if (e.by !== c.me) {
     const s = seatOf(c, e.by)
-    if (s) { b.ghost(0, 1100, <Sfx text="KA-BOOM" at={{ x: centre(s).x, y: s.y + s.h + 30 }} size={34} out={900} />); b.ghost(0, 600, <Beacon at={centre(s)} size={s.h + 6} />) }
+    b.ghost(0, 1300, <Sfx text="KA-BOOM" at={centre(screenMid(c, 0, 0))} size={60} out={1000} />)
+    if (s) b.ghost(0, 600, <Beacon at={centre(s)} size={s.h + 6} />)
     b.kick(300, A.superVillain, 'dots-in', 300)
     return 1300
   }
-  const from = c.prev.get(A.superVillain) ?? c.prev.get(A.cover)
+  const from = c.prev.get(A.superVillain) ?? c.now.get(A.superVillain) ?? c.prev.get(A.cover)
   if (!from) return 0
   const tray = findPrefix(c.now, 'bought:')
   const p = centre(from)
@@ -201,7 +271,7 @@ function defeat(b: Beat, e: DcMotionEntry) {
   </HeldCard>)
   b.ghost(140, 300, <ZipLine from={{ x: from.x + 10, y: from.y + 8 }} to={{ x: from.x + from.w - 14, y: from.y + from.h - 6 }} dur={260} width={3} tone={'#ffffff'} />)
   b.ghost(140, 520, <Ring at={p} size={from.w * 1.4} />)
-  b.ghost(200, 1100, <Sfx text="KA-BOOM" at={{ x: p.x, y: from.y - 6 }} size={50} out={700} />)
+  b.ghost(200, 1300, <Sfx text="KA-BOOM" at={centre(screenMid(c, 0, 0))} size={64} out={900} />)
   if (tray) b.holdUntil(T.defeatOut + 360, tray[0], () => kick(c.root, tray[0], 'slam', 180, 0, 'snap', { '--k': 0.6, '--ra': '0deg' }))
   b.holdUntil(T.defeatOut + 200, A.superVillain, () => kick(c.root, A.superVillain, 'dots-in', 300))
   return T.defeat
@@ -217,7 +287,35 @@ function turn(b: Beat, e: DcMotionEntry, dealt: Set<string>) {
   const s = seatOf(c, e.by)
   if (s) b.ghost(0, 1300, <Beacon at={centre(s)} size={s.h + 8} delay={e.by === c.me ? 200 : 0} />)
   if (e.by !== c.me) return 600
-  return dealIn(b, c.handNow, T.dealAt, dealt)
+  // Only cards not already in the hand: the engine draws your next hand at the end of your own turn, and that deal
+  // has played then (the change between two screens); dealing the whole hand again here played it twice.
+  return dealIn(b, c.handNow.filter(k => !c.handBefore.includes(k)), T.dealAt, dealt)
+}
+
+/** Cards drawn mid-turn. What made the draw says so first: a Location's chip pops and "THE WATCHTOWER · DRAW 1" slams
+ *  in under it; a card or a hero gets its tag beside the played cards ("KID FLASH · DRAW 1", "CYBORG · DRAW 1"). Then
+ *  this draw's cards (only its own: each draw has its entry) are dealt in, face down and turned over. */
+function drawBeat(b: Beat, e: DcMotionEntry, dealt: Set<string>) {
+  const c = b.c
+  const fresh = c.handNow.filter(k => !c.handBefore.includes(k) && !dealt.has(k)).slice(0, Math.max(1, e.count ?? 1))
+  let t0 = 0
+  const src = e.source
+  if (src && e.by === c.me) {
+    const id = src.split('#')[0]
+    const isHero = !src.includes('#') && src === c.heroOf?.(e.by)
+    const name = (isHero ? c.heroName?.(e.by) ?? id : c.face(src).name).toUpperCase()
+    const text = name + ' · DRAW ' + (e.count ?? 1)
+    const chip = c.now.get('locpill:' + id)
+    if (chip && !isHero) {
+      b.kick(0, 'locpill:' + id, 'pop', 240, 'snap', { '--kp': 1.15 })
+      b.ghost(80, 900, <BonusTag text={text} at={{ x: centre(chip).x, y: chip.y + chip.h + 16 }} hold={420} size={14} />)
+    } else {
+      const at = besideTable(c)
+      if (at) b.ghost(0, 900, <BonusTag text={text} at={{ x: at.x, y: at.y + 28 }} hold={420} size={14} />)
+    }
+    t0 = 360
+  }
+  return dealIn(b, fresh, t0, dealt)
 }
 
 /** Your hand tiles flying in from your deck, one after another (turn start, or cards drawn). */
@@ -232,11 +330,14 @@ export function dealIn(b: Beat, keys: string[], t0: number, dealt: Set<string>) 
     dealt.add(key)
     const t = t0 + T.dealStep * i++
     const from = boxAt(centre(deck), 30, 44)
-    b.at(0, () => hold(c.root, [name]))
-    b.at(t, () => { release(c.root, name); kick(c.root, name, 'arc', T.deal, 0, 'out', { ...travelIn(from, to), '--r0': '24deg', '--lift': '70px' }) })
-    b.ghost(t + T.deal, 460, <Glint box={to} />)
+    // A card back flies from the deck to where the card will sit, turns away, and the card turns in: drawn.
+    b.hide(name)
+    b.ghost(t, T.deal + 20, <FlyingCard from={from} to={to} dur={T.deal} lift={70} r0={24} />)
+    b.ghost(t + T.deal, T.flip + 20, <RefillFlip box={to} />)
+    b.at(t + T.deal + T.flip, () => { release(c.root, name); kick(c.root, name, 'flip-b', T.flip + 40, 0, 'out') })
+    b.ghost(t + T.deal + T.flip * 2 + 40, 460, <Glint box={to} />)
   }
-  return i ? t0 + T.dealStep * (i - 1) + T.deal + 200 : 0
+  return i ? t0 + T.dealStep * (i - 1) + T.deal + T.flip * 2 + 260 : 0
 }
 
 /** Played cards (and Bought names) swept off to a discard pile at the end of a turn. */
@@ -264,7 +365,7 @@ export function refillFlip(b: Beat, slots: number[]) {
     if (!box) return
     const t = T.refillStep * k
     const back = { ...box }
-    b.at(0, () => hold(c.root, [name]))
+    b.hide(name)
     if (deck) b.ghost(t, T.refillFly, <FlyingCard from={boxAt(centre(deck), 30, 44)} to={back} dur={T.refillFly} lift={30} />)
     b.ghost(t + T.refillFly, T.flip + 20, <RefillFlip box={back} />)
     b.at(t + T.refillFly + T.flip, () => { release(c.root, name); kick(c.root, name, 'flip-b', T.flip + 20, 0, 'out') })
@@ -286,13 +387,23 @@ function shuffle(b: Beat, e: DcMotionEntry) {
 
 function freeze(b: Beat, thaw: boolean) {
   const c = b.c
-  c.seats.forEach((id, i) => {
-    const s = seatOf(c, id); if (!s) return
-    if (thaw) b.ghost(80 * i, 460, <Glint box={s} round={20} />)
-    else b.kick(300 + 60 * i, A.seat(id), 'shiver', 400, 'linear')
+  // Every hero disc in the strip flips over, one after another: a copy of its old face (face up for a freeze, the back
+  // for a thaw) turns away, then the real disc turns in showing its new side.
+  let k = 0
+  c.seats.forEach(id => {
+    const name = 'disc:' + id, disc = c.now.get(name)
+    if (!disc) return
+    const t = (thaw ? 120 : 260) + 130 * k++
+    b.hide(name)
+    // the old face stands in from the moment the disc is hidden, and turns away at t into the beat
+    b.ghostNow(t + 200, <DiscFlip box={disc} hero={c.heroOf?.(id)} faceDown={thaw} delay={b.t0 + t} />)
+    b.at(t + 170, () => { release(c.root, name); kick(c.root, name, 'flip-b', 200, 0, 'out') })
+    if (thaw) b.ghost(t + 360, 460, <Glint box={disc} round={disc.w} />)
+    else b.kick(t + 420, name, 'shiver', 400, 'linear')
   })
+  if (thaw) { const m = c.now.get(A.seat(c.me)); if (m) b.ghost(120, 1100, <Sfx text="THAWED!" at={{ x: centre(m).x + 30, y: m.y + m.h + 26 }} size={30} rb={4} />) }
   if (!thaw) { b.kick(0, 'frost', 'dots-in', 500); const m = c.now.get(A.seat(c.me)); if (m) b.ghost(200, 1000, <Sfx text="FROZEN!" at={{ x: centre(m).x + 30, y: m.y + m.h + 26 }} size={30} rb={-4} />) }
-  return thaw ? 600 : 900
+  return (thaw ? 120 : 260) + 130 * c.seats.length + 900
 }
 
 /** Your hand closing up when a card leaves it: each tile that moved slides from its old place. */
@@ -300,8 +411,8 @@ function reflow(b: Beat) {
   const c = b.c
   for (const key of c.handNow) {
     const a = c.prev.get(A.hand(key)), z = c.now.get(A.hand(key))
-    if (!a || !z || (Math.abs(a.x - z.x) < 2 && Math.abs(a.y - z.y) < 2)) continue
-    b.kick(80, A.hand(key), 'fly', T.reflow, 'out', { '--dx': (a.x - z.x) + 'px', '--dy': (a.y - z.y) + 'px', '--k0': (a.w / z.w).toFixed(3) })
+    if (!a || !z || (Math.abs(a.x - z.x) < 2 && Math.abs(a.y - z.y) < 2 && Math.abs(a.h - z.h) < 2)) continue
+    b.kick(80, A.hand(key), 'reflow', T.reflow, 'out', { '--dx': (a.x - z.x) + 'px', '--dy': (a.y - z.y) + 'px', '--sx': (a.w / z.w).toFixed(3), '--sy': (a.h / z.h).toFixed(3) })
   }
 }
 
@@ -314,6 +425,7 @@ function reflow(b: Beat) {
  */
 export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
   const steps: Step[] = []
+  const beats: Plan['beats'] = []
   let cursor = 0, end = 0, lockUntil = 0
   const dealt = new Set<string>()
   let refilled = false, swept = false
@@ -337,15 +449,19 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
       case 'cleanup': len = sweepToDiscard(b, e.by); swept = true; break
       case 'refill': len = refillFlip(b, e.slots ?? gapsFilled(c)); refilled = true; break
       case 'shuffle': len = shuffle(b, e); break
-      case 'draw': len = dealIn(b, c.handNow.filter(k => !c.handBefore.includes(k)), 0, dealt); break
+      case 'draw': len = drawBeat(b, e, dealt); break
       case 'freeze': case 'thaw': len = freeze(b, e.kind === 'thaw'); break
       case 'discard': case 'topdeck': len = leaveHand(b, e); break
       default: len = 0
     }
+    beats.push({ n: e.n, kind: e.kind, by: e.by, ...(e.card ? { card: e.card } : {}), at: start, len })
     steps.push(...b.steps)
     if (b.lock) lockUntil = Math.max(lockUntil, start + b.lock)
     end = Math.max(end, start + len)
-    cursor = big ? start + len : start + (len ? Math.min(len, T.stagger * 2) : 0)
+    // a draw waits for the play that caused it to land (Kid Flash's card, then its draw); other small beats overlap
+    const next = events[events.indexOf(e) + 1]
+    const step = next?.kind === 'draw' && e.kind === 'play' ? T.play : T.stagger * 2
+    cursor = big ? start + len : start + (len ? Math.min(len, step) : 0)
   }
   // Changes the log didn't name (an engine that doesn't write draw / refill / cleanup yet).
   const b = new Beat(c, events.length ? cursor : 0)
@@ -355,7 +471,8 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
   reflow(b)
   steps.push(...b.steps)
   end = Math.max(end, b.t0 + Math.max(len0, len1, len2, b.end))
-  return { steps, total: ms(end + 60), lockUntil: ms(lockUntil) }
+  if (len0 || len1 || len2) beats.push({ n: 0, kind: '(unlogged: ' + [len0 && 'sweep', len1 && 'deal', len2 && 'refill'].filter(Boolean).join(', ') + ')', by: '', at: b.t0, len: Math.max(len0, len1, len2) })
+  return { steps, total: ms(end + 60), lockUntil: ms(lockUntil), beats }
 }
 
 const gapsFilled = (c: PlanCtx) => c.lineUpNow.map((x, i) => (x && !c.lineUpBefore[i] && c.lineUpBefore.length ? i : -1)).filter(i => i >= 0)

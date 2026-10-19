@@ -1,8 +1,13 @@
 // Plays a list of steps at their times. finish() runs every step that hasn't run yet, at once, so the screen lands in
-// its end state (a tap, or a new event arriving). Steps at 0 run synchronously, before the browser paints.
+// its end state (a tap skips). A new batch arriving while one plays queues after it (if what's left is short), rather
+// than cutting it off: cutting every running motion off at its end state was what made busy moments jerk. Steps
+// marked `now` (hiding what a ghost will land on) run at once either way. Steps at 0 run before the browser paints.
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-export interface Step { at: number; run: () => void }
+export interface Step { at: number; run: () => void; now?: boolean }
+
+/** A batch arriving with more than this left of the running one finishes it instead of waiting (ms). */
+const QUEUE_MAX = 1600
 
 export function useSequencer(onSkip: () => void) {
   const timers = useRef<number[]>([])
@@ -11,6 +16,7 @@ export function useSequencer(onSkip: () => void) {
   skipRef.current = onSkip
   const [busy, setBusy] = useState(false)
   const [locked, setLocked] = useState(false)
+  const endsAt = useRef(0)
 
   const clear = () => { timers.current.forEach(clearTimeout); timers.current = [] }
   const runSafe = (s: Step) => { try { s.run() } catch (e) { console.error('[dc-motion]', e) } }
@@ -27,13 +33,24 @@ export function useSequencer(onSkip: () => void) {
 
   /** total: when the last piece is gone. lockUntil: input is blocked until then (0 = never). */
   const play = useCallback((steps: Step[], total: number, lockUntil: number) => {
-    finish()
-    const now = steps.filter(s => s.at <= 0), later = steps.filter(s => s.at > 0)
-    now.forEach(runSafe)
-    pending.current = later.slice()
+    let offset = 0
+    if (pending.current.length || timers.current.length) {
+      const left = endsAt.current - Date.now()
+      if (left > 0 && left <= QUEUE_MAX) offset = left
+      else finish()
+    }
+    steps.filter(s => s.now).forEach(runSafe)
+    const rest = steps.filter(s => !s.now).map(s => ({ ...s, at: s.at + offset }))
+    rest.filter(s => s.at <= 0).forEach(runSafe)
+    const later = rest.filter(s => s.at > 0)
+    pending.current = [...pending.current, ...later]
     for (const s of later) timers.current.push(window.setTimeout(() => { pending.current = pending.current.filter(x => x !== s); runSafe(s) }, s.at))
-    timers.current.push(window.setTimeout(() => { timers.current = []; pending.current = []; setBusy(false); setLocked(false) }, total))
-    if (lockUntil > 0) { setLocked(true); timers.current.push(window.setTimeout(() => setLocked(false), lockUntil)) }
+    endsAt.current = Math.max(endsAt.current, Date.now() + total + offset)
+    timers.current.push(window.setTimeout(() => {
+      if (Date.now() < endsAt.current - 5) return                 // a later batch is still playing
+      timers.current = []; pending.current = []; setBusy(false); setLocked(false)
+    }, total + offset))
+    if (lockUntil > 0) { setLocked(true); timers.current.push(window.setTimeout(() => setLocked(false), lockUntil + offset)) }
     setBusy(true)
   }, [finish])
 

@@ -17,4 +17,5 @@ export const T = {
   defeat: 1400, defeatOut: 900,
   reveal: 1400, attackLock: 900,
   page: 320, zoom: 300, reflow: 220,
+  travel: 380,        // a +N POWER tag from the card to the count
 } as const

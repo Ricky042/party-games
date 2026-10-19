@@ -45,7 +45,9 @@ export const MotionRoot = forwardRef<MotionRootHandle, {
   return (
     <SkipCtx.Provider value={skips}>
       <div ref={el} data-dc-reduced={reduced ? '' : undefined}
-        style={{ position: 'relative', width: '100%', height: '100%', ['--dc-speed' as string]: PACE }}>
+        // The screen's own height, not 100%: its parent in the app has none, and the takeovers are position: fixed, so
+        // with only a takeover drawn the box (and the ghost layer's clip) would be 0 high and every ghost hidden.
+        style={{ position: 'relative', width: '100%', height: 'var(--pg-app-h, 100dvh)', ['--dc-speed' as string]: PACE }}>
         {children}
         <div aria-hidden style={{ position: 'absolute', inset: 0, zIndex: 70, pointerEvents: 'none', overflow: 'hidden' }}>
           {ghosts.map(g => <React.Fragment key={g.id}>{g.node}</React.Fragment>)}

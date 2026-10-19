@@ -25,6 +25,8 @@ trackAppHeight()
 const DesignPreview = import.meta.env.DEV ? lazy(() => import('./design/DesignPreview')) : null
 // The app at several phone sizes side by side, at /#/devices (Development tools › Phone sizes).
 const DevicePreview = lazy(() => import('./screens/DevicePreview'))
+// The DC motion lab at /#/dc-lab: the game screen on a local table, in each situation Claude Design animated.
+const DcMotionLab = lazy(() => import('./screens/DcMotionLab'))
 
 function Root() {
   const [hash, setHash] = useState(window.location.hash)
@@ -34,6 +36,7 @@ function Root() {
     return () => window.removeEventListener('hashchange', on)
   }, [])
   if (hash.startsWith('#/devices')) return <Suspense fallback={null}><DevicePreview /></Suspense>
+  if (hash.startsWith('#/dc-lab')) return <Suspense fallback={null}><DcMotionLab /></Suspense>
   if (DesignPreview && hash.startsWith('#/design')) return <Suspense fallback={null}><DesignPreview /></Suspense>
   return (
     <HashRouter>

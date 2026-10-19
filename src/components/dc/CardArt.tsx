@@ -37,7 +37,8 @@ export function CardArt({ cardId, type, iconSize, dot = 4, showSfx = false, art,
     // A picture fills the panel (cropped to it); the sound effect still slams over the full cover.
     return (
       <div style={{ position: 'relative', overflow: 'hidden', background: typeColor[type], ...style }}>
-        <img src={img} alt="" loading="lazy" decoding="async" draggable={false}
+        {hiRes ? <img src={artImageUrl(cardId)} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} /> : null}
+        <img src={img} alt="" draggable={false}
           className={spinRays ? 'dc-anim dc-fade-in' : undefined}
           style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', ['--d' as string]: '200ms' }} />
         {showSfx && cardArt[cardId]?.sfx ? (

@@ -20,11 +20,12 @@ export function DcFrame({ children, on = 'newsprint', style, className }: {
 }
 
 /** Conic rays filling their parent (attack: alarm; Super-Villain: villain banner; heroes: ink), turning for as long
- *  as the screen is up. A square of the screen's longer side × 2, centred, so no corner shows as it turns. */
+ *  as the screen is up. A square of 1.2 × the screen's longer side, centred: enough to cover a phone's diagonal (at
+ *  most 1.1 × its longer side) as it turns. Twice the side was a huge texture to rotate every frame on a 3× screen. */
 export function RaysLayer({ a, b, spin = true, style }: { a: string; b: string; spin?: boolean; style?: React.CSSProperties }) {
   return (
-    <div aria-hidden style={{ position: 'absolute', left: '50%', top: '50%', width: '200vmax', height: '200vmax', margin: '-100vmax 0 0 -100vmax', pointerEvents: 'none' }}>
-      <div className={spin ? 'dc-spin-loop' : undefined} style={{ position: 'absolute', inset: 0, background: rays(a, b), ...style }} />
+    <div aria-hidden style={{ position: 'absolute', left: '50%', top: '50%', width: '120vmax', height: '120vmax', margin: '-60vmax 0 0 -60vmax', pointerEvents: 'none' }}>
+      <div className={spin ? 'dc-spin-loop' : undefined} style={{ position: 'absolute', inset: 0, background: rays(a, b), willChange: spin ? 'transform' : undefined, ...style }} />
     </div>
   )
 }

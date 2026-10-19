@@ -48,7 +48,7 @@ export function PlayerStrip({ seats, note, onSeatPress, onHeroPress }: PlayerStr
           return (
             <div key={s.id} data-dc={'seat:' + s.id} style={hit} onClick={press} aria-label={s.name + "'s turn"}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, background: color.gold, border: '2px solid ' + color.ink, borderRadius: 20, padding: '1px 10px 1px 1px' }}>
-                <HeroDisc hero={s.hero} size={30} faceDown={s.heroFaceDown} away={s.away} />
+                <span data-dc={'disc:' + s.id} style={{ display: 'inline-flex' }}><HeroDisc hero={s.hero} size={30} faceDown={s.heroFaceDown} away={s.away} /></span>
                 <div style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.04em' }}>▶ {s.name.toUpperCase()}</div>
               </div>
             </div>
@@ -56,15 +56,15 @@ export function PlayerStrip({ seats, note, onSeatPress, onHeroPress }: PlayerStr
         }
         return (
           <div key={s.id} data-dc={'seat:' + s.id} style={{ ...hit, width: 44, justifyContent: 'center', margin: '-4px -5px' }} onClick={press} aria-label={s.name + (s.heroName ? ', ' + s.heroName : '') + (s.away ? ', away' : '')}>
-            <HeroDisc hero={s.hero} size={34} faceDown={s.heroFaceDown} away={s.away} />
+            <span data-dc={'disc:' + s.id} style={{ display: 'inline-flex' }}><HeroDisc hero={s.hero} size={34} faceDown={s.heroFaceDown} away={s.away} /></span>
           </div>
         );
       })}
       {yourTurn && you ? (
-        <button onClick={onHeroPress} aria-label={'Your hero, ' + (you.heroName ?? '') + ': read its ability'}
+        <button onClick={onHeroPress} data-dc="hero" aria-label={'Your hero, ' + (you.heroName ?? '') + ': read its ability'}
           style={{ marginLeft: 'auto', minHeight: 44, margin: '-4px 0 -4px auto', padding: 0, background: 'transparent', border: 0, color: 'inherit', display: 'flex', alignItems: 'center', gap: 6, cursor: onHeroPress ? 'pointer' : undefined }}>
           <div style={{ fontFamily: font.display, fontSize: 19, letterSpacing: '.04em' }}>{you.heroFaceDown ? 'FROZEN' : (you.heroName ?? '').toUpperCase()}</div>
-          <HeroDisc hero={you.hero} size={30} faceDown={you.heroFaceDown} />
+          <span data-dc={'disc:' + you.id} style={{ display: 'inline-flex' }}><HeroDisc hero={you.hero} size={30} faceDown={you.heroFaceDown} /></span>
         </button>
       ) : note ? (
         <div style={{ marginLeft: 'auto', fontFamily: font.body, fontWeight: 700, fontSize: 12, lineHeight: 1.1, textAlign: 'right', maxWidth: 70 }}>{note}</div>

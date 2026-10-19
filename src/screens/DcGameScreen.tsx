@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import type { DcPrompt, DcState } from '../types/dc'
 import type { HeroId } from '../components/dc/types'
@@ -10,11 +10,11 @@ import { color, font } from '../components/dc/tokens'
 import { SecondaryButton } from '../components/dc/BottomBar'
 import { buzz } from '../components/dc/Frame'
 import {
-  AttackView, CardView, ChoiceView, DefeatedBanner, HandView, HeroView, HeroesDealtView, PilesView, PlayerView, RackView, RevealView, WatchView, YourTurnBanner,
+  AttackView, CardView, ChoiceView, HandView, HeroView, HeroesDealtView, PilesView, PlayerView, RackView, RevealView, WatchView, YourTurnBanner,
 } from '../components/dc/Views'
 import type { ChoiceCard, PileTab, TableCard } from '../components/dc/Views'
-import { MotionRoot, useDcMotion, useExit, EXIT, A } from '../components/dc/motion'
-import type { DcMotion } from '../components/dc/motion'
+import { MotionRoot, useDcMotion, useExit, EXIT, A, T, ms } from '../components/dc/motion'
+import type { DcMotionApi } from '../components/dc/motion'
 import {
   actOf, askingCardOf, attackText, defenseLine, faceOf, heroName, heroText, logLine, playerLabel, seatsOf, takeItLine,
 } from '../components/dc/view'
@@ -37,34 +37,51 @@ const lastN = (st: DcState, pred: (e: DcState['log'][number]) => boolean) => [..
  * a prompt once everyone has answered (the engine is deterministic, so they agree). The host answers for an away
  * player after 30 s and passes an away player's turn.
  */
-export function DcGameScreen({ game }: { game: GameHook }) {
+/** The motion lab (/#/dc-lab) starts a situation on the rack, or with reduced motion; the game never passes these. */
+export interface DcLabOptions { view?: 'hand' | 'rack'; reduced?: boolean }
+
+export function DcGameScreen({ game, lab }: { game: GameHook; lab?: DcLabOptions }) {
   const { dcGameState: gs, myPlayerId: me } = game
   const motion = useDcMotion({
     log: gs?.log, me, seats: gs?.seatOrder ?? [],
     face: inst => faceOf(inst), isWeakness: inst => baseId(inst) === 'weakness',
     lineUp: gs?.lineUp ?? [], hand: gs?.players[me]?.hand ?? [], turn: gs?.turn?.pid ?? '',
+    heroName: pid => heroName(gs?.players[pid]?.hero ?? ''),
+    heroOf: pid => gs?.players[pid]?.hero ?? '',
   })
   return (
-    <MotionRoot {...motion.root}>
-      <DcGameBody game={game} motion={motion} />
+    <MotionRoot {...motion.root} reduced={lab?.reduced}>
+      <DcGameBody game={game} motion={motion.api} initialView={lab?.view} />
     </MotionRoot>
   )
 }
 
 /** The screen itself; DcGameScreen wraps it in the motion layer (components/dc/motion). */
-function DcGameBody({ game, motion }: { game: GameHook; motion: DcMotion }) {
+/** Memoised: it re-renders when the room (`game`) or its own state changes, not when a beat starts or ends. */
+const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand' }: { game: GameHook; motion: DcMotionApi; initialView?: 'hand' | 'rack' }) {
   const { dcGameState: gs, myPlayerId: me, dcAmHost, updateRoomPaths, leaveGame } = game
   const isAway = useIsAway()
   const gsRef = useRef(gs)
   gsRef.current = gs
 
-  const [view, setView] = useState<'hand' | 'rack'>('hand')
+  const [view, setView] = useState<'hand' | 'rack'>(initialView)
   const [zoom, setZoom] = useState<{ inst: string; from: 'hand' | 'lineUp' | 'kick' | 'superVillain' | 'look'; index?: number } | null>(null)
   const [sheet, setSheet] = useState<{ kind: 'piles'; tab: string } | { kind: 'player'; pid: string } | null>(null)
   const [selected, setSelected] = useState<string[]>([])
   const [choiceTab, setChoiceTab] = useState('')
   const [leaving, setLeaving] = useState(false)
   const [heroOpen, setHeroOpen] = useState(false)
+  // Hand ↔ rack: the page being left stays drawn underneath while the new one slides over it.
+  const [under, setUnder] = useState<'hand' | 'rack' | null>(null)
+  const underTimer = useRef<number>()
+  useEffect(() => () => clearTimeout(underTimer.current), [])
+  const turnPage = (to: 'hand' | 'rack') => {
+    motion.page(to === 'rack' ? 1 : -1)
+    setUnder(to === 'rack' ? 'hand' : 'rack')
+    setView(to)
+    clearTimeout(underTimer.current)
+    underTimer.current = window.setTimeout(() => setUnder(null), ms(T.page) + 80)
+  }
   // After every render of this screen (not only when the room changes): measure, compare, play the motion.
   useLayoutEffect(() => { motion.sync() })
   type AttackProps = React.ComponentProps<typeof AttackView>
@@ -75,9 +92,7 @@ function DcGameBody({ game, motion }: { game: GameHook; motion: DcMotion }) {
   const [ackHit, setAckHit] = useState(() => (gs ? lastN(gs, e => e.kind === 'hit' && e.by === me) : 0))
   const [dealtSeen, setDealtSeen] = useState(() => !gs || gs.logCount > 1)
   const [turnBanner, setTurnBanner] = useState(0)
-  const [defeated, setDefeated] = useState<{ n: number; text: string } | null>(null)
   const lastTurnSeen = useRef(gs ? lastN(gs, e => e.kind === 'turn' && e.by === me) : 0)
-  const lastDefeatSeen = useRef(gs ? lastN(gs, e => e.kind === 'defeat') : 0)
   const skipHits = useRef(0)
   const settling = useRef(0)
   const awaySince = useRef<Record<string, number>>({})
@@ -106,7 +121,7 @@ function DcGameBody({ game, motion }: { game: GameHook; motion: DcMotion }) {
     void updateRoomPaths(dcPatch(gs, next))
   }, [gs, updateRoomPaths])
 
-  // Events in the log: your turn beginning, a Super-Villain defeated by someone else, your hit skipped after a prompt.
+  // Events in the log: your turn beginning, your hit skipped after a prompt.
   useEffect(() => {
     if (!gs) return
     const myTurn = lastN(gs, e => e.kind === 'turn' && e.by === me)
@@ -115,17 +130,6 @@ function DcGameBody({ game, motion }: { game: GameHook; motion: DcMotion }) {
       setView('hand'); setZoom(null); setSheet(null)
       setTurnBanner(myTurn)
       const t = setTimeout(() => setTurnBanner(0), 1400)
-      return () => clearTimeout(t)
-    }
-  }, [gs, me])
-  useEffect(() => {
-    if (!gs) return
-    const d = [...gs.log].reverse().find(e => e.kind === 'defeat')
-    if (d && d.n > lastDefeatSeen.current) {
-      lastDefeatSeen.current = d.n
-      const who = d.by === me ? 'You' : gs.players[d.by]?.name ?? ''
-      setDefeated({ n: d.n, text: d.by === me ? `DEFEATED! ${dcCard(baseId(d.card ?? '')).name.toUpperCase()}` : `${who.toUpperCase()} DEFEATED ${dcCard(baseId(d.card ?? '')).name.toUpperCase()}!` })
-      const t = setTimeout(() => setDefeated(null), 2100)
       return () => clearTimeout(t)
     }
   }, [gs, me])
@@ -176,7 +180,7 @@ function DcGameBody({ game, motion }: { game: GameHook; motion: DcMotion }) {
   const turnPlayer = gs.players[t.pid]
 
   // ── Pieces every view uses ──
-  const played: TableCard[] = t.playedInsts.map((inst, i) => ({
+  const played: TableCard[] = t.playedInsts.filter(inst => cardOf(inst).type !== 'location').map((inst, i) => ({
     key: inst + '@' + i, card: faceOf(inst), powerTag: printedPower(baseId(inst)),
   }))
   const lineUp = (mine: boolean): LineUpProps => {
@@ -212,7 +216,6 @@ function DcGameBody({ game, motion }: { game: GameHook; motion: DcMotion }) {
   const banner = (
     <>
       {turnBanner ? <YourTurnBanner key={turnBanner} /> : null}
-      {defeated ? <DefeatedBanner key={defeated.n} text={defeated.text} /> : null}
     </>
   )
 
@@ -367,19 +370,29 @@ function DcGameBody({ game, motion }: { game: GameHook; motion: DcMotion }) {
     const note = waitingOn.length ? `Waiting for ${waitingOn.join(' and ')}…`
       : p.heroDown ? `No ${heroName(p.hero)} bonus: frozen`
       : t.playedIds.length ? `${heroName(p.hero)} · ${heroText(p.hero)}` : undefined
-    if (view === 'rack') {
-      return (
-        <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => { motion.page(-1); setView('hand') }}
-          lineUp={lineUp(true)} bought={t.gained.map(c => faceOf(c))} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)}
-          riddler={t.riddler ? { canPay: can && t.power >= 3 && gs.mainDeck.length > 0, onPay: () => void save(s => riddlerGain(s, me)) } : undefined}
-          onEndTurn={() => { if (!can || busy) return; setView('hand'); void save(s => endTurn(s, me)) }} />
-      )
-    }
-    return (
+    const rackEl = (
+      <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => turnPage('hand')}
+        lineUp={lineUp(true)} bought={t.gained.map(c => faceOf(c))} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)}
+        riddler={t.riddler ? { canPay: can && t.power >= 3 && gs.mainDeck.length > 0, onPay: () => void save(s => riddlerGain(s, me)) } : undefined}
+        onEndTurn={() => { if (!can || busy) return; setView('hand'); void save(s => endTurn(s, me)) }} />
+    )
+    const handEl = (
       <HandView seats={seats} onSeat={onSeat} played={played} power={t.power} note={note} compact={compact}
         hand={p.hand.map(c => ({ key: c, card: faceOf(c) }))} onCard={key => { motion.zoomFrom(A.hand(key)); setZoom({ inst: key, from: 'hand' }) }}
-        deck={p.deck.length} discard={p.discard.length} onRack={() => { motion.page(1); setView('rack') }}
+        deck={p.deck.length} discard={p.discard.length} onRack={() => turnPage('rack')}
         locations={locations} onLocation={openLocation} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} />
+    )
+    // The page you're turning to slides over the one you're leaving, which stays drawn underneath (taps off) until it's
+    // covered. The wrapper is always there, so ending the slide doesn't remount the page.
+    return (
+      <>
+        {under && under !== view ? (
+          <div key="under" aria-hidden style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none' }}>{under === 'rack' ? rackEl : handEl}</div>
+        ) : null}
+        <div key="page" data-dc="page" style={{ position: 'relative', zIndex: 1, boxShadow: under ? '0 0 22px rgba(0,0,0,.45)' : undefined }}>
+          {view === 'rack' ? rackEl : handEl}
+        </div>
+      </>
     )
   }
 
@@ -397,7 +410,7 @@ function DcGameBody({ game, motion }: { game: GameHook; motion: DcMotion }) {
       onSkip={dcAmHost && turnAway && canAct(gs, t.pid) ? () => void save(s => endTurn(s, t.pid)) : undefined}
       banner={banner} onHero={() => setHeroOpen(true)} />
   )
-}
+})
 
 /** Which pile a card a prompt offers is in, from the asked player's side: a tab label. */
 function pileOf(st: DcState, me: string, inst: string): string {

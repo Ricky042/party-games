@@ -1,0 +1,134 @@
+// The DC motion lab, at /#/dc-lab: the real game screen on a local table (no Firebase, no room), set up in each of
+// the situations Claude Design animated (dcLabScenarios.ts), to compare the live motion with its drawings. Pick a
+// situation, tap ▶: the steps play through the real engine. Everything also works by hand, from any seat.
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { DcAnswer, DcState } from '../types/dc'
+import type { useGame } from '../hooks/useGame'
+import { DcGameScreen } from './DcGameScreen'
+import { DcEndScreen } from './DcEndScreen'
+import { LAB_SEATS, SCENARIOS } from './dcLabScenarios'
+import { answerDc, defaultAnswer, normalizeDc } from '../utils/dcLogic'
+
+type GameHook = ReturnType<typeof useGame>
+
+/** What Firebase's update() does with a dcPatch, on a local copy. */
+function applyPaths(st: DcState, paths: Record<string, unknown>): DcState {
+  const o = JSON.parse(JSON.stringify(st)) as Record<string, unknown>
+  for (const [path, v] of Object.entries(paths)) {
+    const keys = path.split('/')
+    let cur = o
+    for (const k of keys.slice(0, -1)) {
+      if (!cur[k] || typeof cur[k] !== 'object') cur[k] = {}
+      cur = cur[k] as Record<string, unknown>
+    }
+    const last = keys[keys.length - 1]
+    if (v === null || v === undefined) delete cur[last]
+    else cur[last] = JSON.parse(JSON.stringify(v))
+  }
+  return normalizeDc(o)
+}
+
+export default function DcMotionLab() {
+  const [id, setId] = useState(SCENARIOS[0].id)
+  const sc = SCENARIOS.find(s => s.id === id) ?? SCENARIOS[0]
+  const [st, setSt] = useState<DcState>(() => sc.build())
+  const [me, setMe] = useState(sc.me)
+  const [reduced, setReduced] = useState(false)
+  const [auto, setAuto] = useState(true)
+  const [open, setOpen] = useState(true)
+  const [round, setRound] = useState(0)
+  const [msg, setMsg] = useState('')
+  const stRef = useRef(st)
+  stRef.current = st
+  const timers = useRef<number[]>([])
+  const clear = () => { timers.current.forEach(clearTimeout); timers.current = [] }
+  useEffect(() => clear, [])
+
+  function load(scId: string) {
+    clear()
+    const s = SCENARIOS.find(x => x.id === scId) ?? SCENARIOS[0]
+    setId(s.id); setSt(s.build()); setMe(s.me); setMsg(''); setRound(r => r + 1)
+  }
+  function run() {
+    load(sc.id)
+    setOpen(false)
+    let t = 300
+    sc.steps.forEach((step, i) => {
+      t += step.wait
+      timers.current.push(window.setTimeout(() => {
+        const next = step.run(stRef.current)
+        if (next) setSt(next)
+        else setMsg(`Step ${i + 1} couldn't run here (waiting on an answer?)`)
+      }, t))
+    })
+  }
+
+  // The other seats answer for themselves: a Defense if they hold one (so blocks show), else the plainest answer.
+  useEffect(() => {
+    const pend = st.pending
+    if (!auto || !pend) return
+    const pid = Object.keys(pend.prompts).find(p => p !== me && !pend.answers[p])
+    if (!pid) return
+    const t = window.setTimeout(() => {
+      const pr = stRef.current.pending?.prompts[pid]
+      if (!pr || stRef.current.pending?.answers[pid]) return
+      const a: DcAnswer = pr.kind === 'defend' && pr.cards.length ? { cards: [pr.cards[0]] } : defaultAnswer(pr)
+      const next = answerDc(stRef.current, pid, a)
+      if (next) setSt(next)
+    }, 900)
+    return () => clearTimeout(t)
+  }, [st, me, auto])
+
+  const game = useMemo(() => ({
+    dcGameState: st, myPlayerId: me, dcAmHost: me === 'p0',
+    updateRoomPaths: async (paths: Record<string, unknown>) => { setSt(s => applyPaths(s, paths)) },
+    leaveGame: async () => { window.location.hash = '' }, closeRoom: async () => { window.location.hash = '' },
+  }) as unknown as GameHook, [st, me])
+
+  const btn: React.CSSProperties = { minHeight: 36, padding: '0 12px', borderRadius: 8, border: '1.5px solid #2b2119', background: '#f6eedb', color: '#2b2119', fontWeight: 700, fontSize: 14, cursor: 'pointer' }
+  return (
+    <div>
+      {st.phase === 'ended'
+        ? <DcEndScreen key={`${round}-${me}`} game={game} />
+        : <DcGameScreen key={`${round}-${me}`} game={game} lab={{ view: sc.view, reduced }} />}
+
+      {open ? (
+        <div style={{ position: 'fixed', left: 8, right: 8, bottom: 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 8px)', zIndex: 95,
+          background: 'rgba(246,238,219,.97)', border: '2px solid #2b2119', borderRadius: 12, boxShadow: '0 6px 24px rgba(0,0,0,.35)', padding: 10,
+          display: 'flex', flexDirection: 'column', gap: 8, fontFamily: 'system-ui, sans-serif', color: '#2b2119', maxHeight: '60%', overflowY: 'auto' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <strong style={{ flex: 1, fontSize: 15 }}>DC motion lab</strong>
+            <button style={btn} onClick={() => setOpen(false)}>Hide</button>
+          </div>
+          <select value={id} onChange={e => load(e.target.value)} style={{ ...btn, width: '100%' }}>
+            {SCENARIOS.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
+          </select>
+          <div style={{ fontSize: 13, lineHeight: 1.35 }}>{sc.note}</div>
+          {msg ? <div style={{ fontSize: 13, color: '#b30006', fontWeight: 700 }}>{msg}</div> : null}
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button style={{ ...btn, flex: 1, background: '#f4cd4b' }} onClick={run}>▶ Run</button>
+            <button style={btn} onClick={() => load(sc.id)}>↺ Reset</button>
+          </div>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
+            <span>Watch as</span>
+            {LAB_SEATS.map(s => (
+              <button key={s.id} style={{ ...btn, minHeight: 30, padding: '0 9px', background: me === s.id ? '#2b2119' : '#f6eedb', color: me === s.id ? '#f6eedb' : '#2b2119' }}
+                onClick={() => setMe(s.id)}>{s.name}</button>
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: 14, fontSize: 13 }}>
+            <label><input type="checkbox" checked={reduced} onChange={e => setReduced(e.target.checked)} /> Reduced motion</label>
+            <label><input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} /> Others answer</label>
+          </div>
+          <div style={{ fontSize: 12, opacity: 0.75 }}>Local only: nothing is saved. Run plays the steps; you can also play by hand. Hide the panel to see the whole screen.</div>
+        </div>
+      ) : (
+        <button onClick={() => setOpen(true)} aria-label="Open the motion lab"
+          style={{ position: 'fixed', left: 0, top: '42%', zIndex: 95, writingMode: 'vertical-rl', padding: '12px 6px', borderRadius: '0 8px 8px 0',
+            border: '2px solid #2b2119', borderLeft: 0, background: '#f4cd4b', color: '#2b2119', fontWeight: 800, fontSize: 12, letterSpacing: '.1em', cursor: 'pointer' }}>
+          LAB
+        </button>
+      )}
+    </div>
+  )
+}
