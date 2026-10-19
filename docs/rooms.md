@@ -31,4 +31,4 @@ Spyfall, Two Rooms, Harmonies and 7 Wonders Duel (`create…SoloGame` in `useGam
 
 - **Room codes:** always `generateUniqueRoomCode()` when creating a room, never `generateRoomCode()` directly (#60).
 - **Android Back** is swallowed while in a room (`useBackGuard` in `App.tsx`, #84); leaving is always explicit.
-- **The app updates itself while open** (`src/appUpdate.tsx`, #100, #101): it checks when it comes to the front, when back online, and every 5 minutes, shows "Your game is out of date", reloads, then confirms the new build in a toast. Safe mid-game because seats are remembered.
+- **The app updates itself while open** (`src/appUpdate.tsx`, #100, #101): it checks when it comes to the front, when back online, and every 5 minutes, shows "Your game is out of date", reloads, then confirms the new build in a toast with one line on what came in (`__BUILD_NOTE__`, `vite.config.ts`: the commit's first line, or a merged PR's title, cut at 60 characters). Safe mid-game because seats are remembered.

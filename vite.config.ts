@@ -13,10 +13,20 @@ const buildHash = rawHash.slice(0, 7)
 const now       = new Date()
 const buildDate = now.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) // "19 Jun"
 
+// What came in, for the "Updated" toast: the commit's first line (a merged PR: its title, the line after
+// "Merge pull request …"), cut to one short line. Vercel sets VERCEL_GIT_COMMIT_MESSAGE; else local git.
+function noteOf(message: string) {
+  const lines = message.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
+  const line = (/^Merge (pull request|branch)/.test(lines[0] ?? '') ? lines[1] : lines[0]) ?? ''
+  return line.length > 60 ? line.slice(0, 57).trimEnd() + '…' : line
+}
+const buildNote = noteOf(process.env.VERCEL_GIT_COMMIT_MESSAGE ?? git('git log -1 --format=%B', ''))
+
 export default defineConfig({
   define: {
     __BUILD_HASH__: JSON.stringify(buildHash),
     __BUILD_DATE__: JSON.stringify(buildDate),
+    __BUILD_NOTE__: JSON.stringify(buildNote),
   },
   plugins: [
     react(),
