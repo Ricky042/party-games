@@ -69,6 +69,11 @@ drawing (`art.ts`) for a card without one. The pictures are generated locally an
   A player with no Defense isn't asked (the game doesn't wait) but sees the attack and taps Take it.
 - **Locations** draw on the first card of their type each turn, counted from the next card played (not the Location
   itself). **The Flash's** extra card comes after the card that said draw has resolved (rulebook FAQ, Penguin).
+- **Undo** (↶ in the hand and rack bars, your turn only): takes back your own moves one at a time, back through the
+  turn, while each revealed nothing and touched no one else. Not after a draw, a shuffle, a peek at a deck (Nth Metal,
+  Power Ring, X-Ray Vision, Two-Face), the Riddler, anything random, an attack, or another player answering; ending
+  the turn clears it. The room keeps a snapshot per undoable move (`undo`, keyed u1, u2, …, at most 20); the log runs
+  on with an `undo` entry, so the motion neither replays nor deals the cards back in.
 - **Away players:** after 30 s the host's phone answers a prompt for them (no Defense, the fewest cards, the first
   option) and passes their turn (End turn with nothing played). The host can pass it at once ("Skip … now").
 

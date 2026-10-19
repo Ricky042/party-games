@@ -141,7 +141,7 @@ export function TravelTag({ text, from, to, delay = 0, dur = 380, dark = false }
     <div className={anim('fade-out', 140, delay + dur, 'in', true)} style={{ position: 'absolute', left: to.x, top: to.y, zIndex: 6, ...timing(140, delay + dur) }}>
       <div style={{ transform: 'translate(-50%,-50%)' }}>
         <div className={anim('arc', dur, delay, 'out')} style={{ willChange: 'transform, opacity', ...timing(dur, delay, { '--dx': px(from.x - to.x), '--dy': px(from.y - to.y), '--k0': 0.7, '--kz': 1.35, '--lift': '46px', '--o0': 0 }) }}>
-          <div style={{ background: dark ? color.ink : color.gold, color: dark ? color.card : color.ink, border: '2px solid ' + color.ink, borderRadius: 999, fontFamily: font.display, fontSize: 18, letterSpacing: '.04em', padding: '2px 10px 1px', whiteSpace: 'nowrap', boxShadow: '2px 2px 0 ' + color.ink }}>{text}</div>
+          <div style={{ background: dark ? color.ink : color.gold, color: dark ? color.card : color.ink, border: '2px solid ' + color.ink, fontFamily: font.display, fontSize: 18, letterSpacing: '.04em', padding: '2px 7px 1px', whiteSpace: 'nowrap', boxShadow: '2px 2px 0 ' + color.ink }}>{text}</div>
         </div>
       </div>
     </div>

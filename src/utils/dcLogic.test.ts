@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DcAnswer, DcPrompt, DcState } from '../types/dc'
 import {
-  answerDc, baseId, buildDcPlayer, buildInitialDcState, buyCard, canAct, cardOf, dcPatch, defaultAnswer, endTurn, normalizeDc, ownedCards,
+  answerDc, baseId, buildDcPlayer, buildInitialDcState, buyCard, canAct, canUndo, cardOf, dcPatch, defaultAnswer, endTurn, normalizeDc, ownedCards, undoDc,
   playAll, playCard, priceOf, riddlerGain, startDc, vpOf,
 } from './dcLogic'
 import { MAIN_DECK } from '../data/dcCards'
@@ -270,7 +270,8 @@ describe('DC: whole games', () => {
           const p = st.players[pid]
           const roll = r()
           let next: DcState | null = null
-          if (p.hand.length && roll < 0.75) next = playCard(st, pid, p.hand[Math.floor(r() * p.hand.length)])
+          if (roll > 0.9 && canUndo(st, pid)) next = undoDc(st, pid)
+          else if (p.hand.length && roll < 0.75) next = playCard(st, pid, p.hand[Math.floor(r() * p.hand.length)])
           else if (roll < 0.95) {
             const opts = [{ from: 'superVillain' as const }, { from: 'kick' as const }, ...st.lineUp.filter(Boolean).map(inst => ({ from: 'lineUp' as const, inst }))]
             const affordable = opts.filter(b => { const c = priceOf(st, b); return c !== null && c <= st.turn!.power })
@@ -321,5 +322,51 @@ describe('DC: the log the motion reads', () => {
         for (const e of st.log) if (e.kind === 'reveal') expect(e.by).toBe('')
       }
     }
+  })
+})
+
+describe('DC: undo', () => {
+  it('takes back a play and a buy, one at a time, with the log running on', () => {
+    let st = table(2, { p0: ['punch#0', 'superStrength#0', 'kick#0'] })
+    const lineUp0 = [...st.lineUp]
+    st = playCard(st, 'p0', 'superStrength#0')!
+    st = playCard(st, 'p0', 'punch#0')!
+    expect(canUndo(st, 'p0')).toBe(true)
+    const target = st.lineUp.find(c => c && cardOf(c).cost <= 6)!
+    st = buyCard(st, 'p0', { from: 'lineUp', inst: target })!
+    const n = st.logCount
+    st = undoDc(st, 'p0')!
+    expect(st.lineUp).toEqual(lineUp0)
+    expect(st.turn!.power).toBe(6)
+    expect(st.logCount).toBe(n + 1)
+    expect(st.log[st.log.length - 1].kind).toBe('undo')
+    st = undoDc(st, 'p0')!
+    st = undoDc(st, 'p0')!
+    expect(st.turn!.power).toBe(0)
+    expect(st.players.p0.hand.sort()).toEqual(['kick#0', 'punch#0', 'superStrength#0'])
+    expect(canUndo(st, 'p0')).toBe(false)
+  })
+
+  it('not after a draw, a peek, an attack, or the end of the turn', () => {
+    const draw = playCard(table(2, { p0: ['kidFlash#0'] }), 'p0', 'kidFlash#0')!
+    expect(canUndo(draw, 'p0')).toBe(false)
+    const peek = playCard(table(2, { p0: ['powerRing#0'] }), 'p0', 'powerRing#0')!
+    expect(canUndo(peek, 'p0')).toBe(false)
+    const attack = playCard(table(2, { p0: ['scarecrow#0'], p1: [] }), 'p0', 'scarecrow#0')!
+    expect(canUndo(attack, 'p0')).toBe(false)
+    let st = playCard(table(2, { p0: ['punch#0', 'kick#0'] }), 'p0', 'punch#0')!
+    expect(canUndo(st, 'p0')).toBe(true)
+    st = endTurn(st, 'p0')!
+    expect(st.undo).toBeUndefined()
+  })
+
+  it('a play that asks you something can be taken back once answered', () => {
+    let st = table(2, { p0: ['heatVision#0', 'vulnerability#0'] })
+    st = playCard(st, 'p0', 'heatVision#0')!
+    st = answerDc(st, 'p0', { cards: ['vulnerability#0'] })!
+    expect(canUndo(st, 'p0')).toBe(true)
+    st = undoDc(st, 'p0')!
+    expect(st.players.p0.hand.sort()).toEqual(['heatVision#0', 'vulnerability#0'])
+    expect(st.destroyed).not.toContain('vulnerability#0')
   })
 })

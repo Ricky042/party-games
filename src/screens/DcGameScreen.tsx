@@ -20,7 +20,7 @@ import {
 } from '../components/dc/view'
 import { dcCard } from '../data/dcCards'
 import {
-  answerDc, answerForAway, baseId, buyCard, canAct, cardOf, dcPatch, endTurn, foesOf, playCard, printedPower, riddlerGain,
+  answerDc, answerForAway, baseId, buyCard, canAct, canUndo, undoDc, cardOf, dcPatch, endTurn, foesOf, playCard, printedPower, riddlerGain,
   settleDc, superVillainCost,
 } from '../utils/dcLogic'
 
@@ -181,7 +181,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
 
   // ── Pieces every view uses ──
   const played: TableCard[] = t.playedInsts.filter(inst => cardOf(inst).type !== 'location').map((inst, i) => ({
-    key: inst + '@' + i, card: faceOf(inst), powerTag: printedPower(baseId(inst)),
+    key: inst + '@' + i, card: faceOf(inst),
   }))
   const lineUp = (mine: boolean): LineUpProps => {
     const svCost = superVillainCost(gs)
@@ -370,9 +370,11 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const note = waitingOn.length ? `Waiting for ${waitingOn.join(' and ')}…`
       : p.heroDown ? `No ${heroName(p.hero)} bonus: frozen`
       : t.playedIds.length ? `${heroName(p.hero)} · ${heroText(p.hero)}` : undefined
+    // Undo: your last move, while it revealed nothing and touched no one else (dcLogic.ts, "Undo")
+    const onUndo = canUndo(gs, me) && !busy ? () => void save(s => undoDc(s, me)) : undefined
     const rackEl = (
       <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => turnPage('hand')}
-        lineUp={lineUp(true)} bought={t.gained.map(c => faceOf(c))} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)}
+        lineUp={lineUp(true)} bought={t.gained.map(c => faceOf(c))} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo}
         riddler={t.riddler ? { canPay: can && t.power >= 3 && gs.mainDeck.length > 0, onPay: () => void save(s => riddlerGain(s, me)) } : undefined}
         onEndTurn={() => { if (!can || busy) return; setView('hand'); void save(s => endTurn(s, me)) }} />
     )
@@ -380,7 +382,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       <HandView seats={seats} onSeat={onSeat} played={played} power={t.power} note={note} compact={compact}
         hand={p.hand.map(c => ({ key: c, card: faceOf(c) }))} onCard={key => { motion.zoomFrom(A.hand(key)); setZoom({ inst: key, from: 'hand' }) }}
         deck={p.deck.length} discard={p.discard.length} onRack={() => turnPage('rack')}
-        locations={locations} onLocation={openLocation} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} />
+        locations={locations} onLocation={openLocation} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo} />
     )
     // The page you're turning to slides over the one you're leaving, which stays drawn underneath (taps off) until it's
     // covered. The wrapper is always there, so ending the slide doesn't remount the page.

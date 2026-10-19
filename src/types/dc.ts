@@ -153,7 +153,7 @@ export interface DcTurn {
 export interface DcLogEntry {
   n: number
   kind: 'turn' | 'play' | 'buy' | 'gain' | 'defeat' | 'reveal' | 'attack' | 'defend' | 'hit' | 'destroy' | 'end'
-    | 'draw' | 'discard' | 'shuffle' | 'refill' | 'cleanup' | 'topdeck' | 'freeze' | 'thaw'
+    | 'draw' | 'discard' | 'shuffle' | 'refill' | 'cleanup' | 'topdeck' | 'freeze' | 'thaw' | 'undo'
   by: string
   card?: string
   /** a second player, or a detail */
@@ -210,6 +210,10 @@ export interface DcState {
   promptCount: number
   log: DcLogEntry[]
   logCount: number
+  /** Undo for the player whose turn it is: the room as it was before each of their undoable moves this turn (JSON,
+   *  keyed u1, u2, … oldest first; each move writes only its own key). Cleared at the end of a turn and by any move
+   *  that can't be taken back. */
+  undo?: Record<string, string>
   /** at the end */
   scores?: DcScore[]
   winners?: string[]

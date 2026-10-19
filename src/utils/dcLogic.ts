@@ -1071,6 +1071,72 @@ export function canAct(st: DcState, pid: string): boolean {
   return st.phase === 'playing' && !!st.turn && st.turn.pid === pid && !st.turn.ending && !st.pending && !st.queue.length
 }
 
+// ── Undo ────────────────────────────────────────────────────────────────────────────────────────────────────────
+// Your own moves on your turn can be taken back while they revealed nothing new and touched no one else: playing a
+// card that only makes Power, moves cards among your own piles or asks you something, and buying. Not after a draw,
+// a shuffle, a peek at a deck (Nth Metal, Power Ring, X-Ray Vision, Two-Face), anything random, an attack, or anything
+// another player answered or lost. Ending the turn clears it.
+
+const UNDO_MAX = 20
+const PEEKS = new Set(['nthMetal', 'powerRing', 'xRayVision', 'twoFace'])
+const SEEN: ReadonlySet<DcLogEntry['kind']> = new Set(['draw', 'shuffle', 'attack', 'defend', 'hit', 'reveal', 'freeze', 'thaw'])
+
+/** The room as an undo snapshot: everything but the log (which keeps running forward) and the undo history itself. */
+function snapshotOf(st: DcState): string {
+  const { undo: _u, log: _l, promptCount: _p, ...rest } = st
+  void _u; void _l; void _p
+  return JSON.stringify(rest)
+}
+const undoKeys = (st: DcState) => Object.keys(st.undo ?? {}).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)))
+
+/** Whether `after` (pid's move) can be taken back to `before` without taking back something already seen. */
+function undoable(before: DcState, after: DcState, pid: string): boolean {
+  if (after.phase !== 'playing' || after.turn?.pid !== pid || after.turn.ending) return false
+  if (before.seed !== after.seed || !same(before.mainDeck, after.mainDeck)) return false
+  if (after.pending && Object.keys(after.pending.prompts).some(id => id !== pid)) return false
+  for (const id of after.seatOrder) {
+    const a = before.players[id], b = after.players[id]
+    if (!a || !b || !same(a.deck, b.deck)) return false
+    if (id !== pid && !same([a.hand, a.discard, a.locations, a.underHero, !!a.heroDown], [b.hand, b.discard, b.locations, b.underHero, !!b.heroDown])) return false
+  }
+  for (const x of after.log) {
+    if (x.n <= before.logCount) continue
+    if (SEEN.has(x.kind)) return false
+    if (x.kind === 'play' && x.card && PEEKS.has(baseId(x.card))) return false
+  }
+  return true
+}
+
+/** After pid's move: remember the room as it was (if the move can be taken back), or forget the history. */
+function recordUndo(before: DcState, after: DcState, pid: string): DcState {
+  if (!undoable(before, after, pid)) { delete after.undo; return after }
+  const keys = undoKeys(before)
+  const next = keys.length ? Number(keys[keys.length - 1].slice(1)) + 1 : 1
+  const undo: Record<string, string> = {}
+  for (const k of keys.slice(-(UNDO_MAX - 1))) undo[k] = (before.undo as Record<string, string>)[k]
+  undo['u' + next] = snapshotOf(before)
+  after.undo = undo
+  return after
+}
+
+export function canUndo(st: DcState, pid: string): boolean {
+  return canAct(st, pid) && undoKeys(st).length > 0
+}
+
+/** Take back your last move: the room as it was before it, the log running on (an 'undo' entry). */
+export function undoDc(st: DcState, pid: string): DcState | null {
+  if (!canUndo(st, pid)) return null
+  const keys = undoKeys(st)
+  const top = keys[keys.length - 1]
+  const back = JSON.parse((st.undo as Record<string, string>)[top]) as DcState
+  const rest: Record<string, string> = {}
+  for (const k of keys.slice(0, -1)) rest[k] = (st.undo as Record<string, string>)[k]
+  const s = normalizeDc({ ...back, log: clone(st.log), logCount: st.logCount, promptCount: st.promptCount, ...(keys.length > 1 ? { undo: rest } : {}) })
+  for (const id of s.seatOrder) if (st.players[id]) s.players[id].connected = st.players[id].connected
+  log(s, 'undo', pid)
+  return s
+}
+
 // ── Moves ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export function playCard(st: DcState, pid: string, inst: string): DcState | null {
@@ -1082,7 +1148,7 @@ export function playCard(st: DcState, pid: string, inst: string): DcState | null
   else turnOf(s).played.push(inst)
   play(s, pid, inst)
   run(s)
-  return s
+  return recordUndo(st, s, pid)
 }
 
 /** Play every card in hand, one after another, stopping at the first that asks something. */
@@ -1131,7 +1197,7 @@ export function buyCard(st: DcState, pid: string, b: DcBuy): DcState | null {
     if (baseId(sv) === 'captainCold') { for (const id of s.seatOrder) delete P(s, id).heroDown; log(s, 'thaw', '') }
   }
   run(s)
-  return s
+  return recordUndo(st, s, pid)
 }
 
 /** The Riddler's ability: pay 3 Power, gain the top card of the main deck. */
@@ -1140,12 +1206,13 @@ export function riddlerGain(st: DcState, pid: string): DcState | null {
   const s: DcState = clone(st)
   turnOf(s).power -= 3
   gain(s, pid, s.mainDeck.shift() as string, 'gain', { from: 'mainDeck' })
-  return s
+  return recordUndo(st, s, pid)
 }
 
 export function endTurn(st: DcState, pid: string): DcState | null {
   if (!canAct(st, pid)) return null
   const s: DcState = clone(st)
+  delete s.undo
   const t = turnOf(s)
   t.ending = true
   const cands = topDeckChoices(s)
@@ -1189,6 +1256,13 @@ export function settleDc(st: DcState): DcState | null {
   delete s.pending
   step(s, cont, answers)
   run(s)
+  // a move that asked something can still be taken back once answered, if the answer revealed nothing either
+  const keys = undoKeys(s)
+  if (keys.length) {
+    const before = JSON.parse((s.undo as Record<string, string>)[keys[keys.length - 1]]) as DcState
+    before.log = []
+    if (!s.turn || !undoable(before, s, s.turn.pid)) delete s.undo
+  }
   return s
 }
 
@@ -1276,6 +1350,7 @@ export function normalizeDc(raw: unknown): DcState {
     queue: arr(g.queue), promptCount: g.promptCount ?? 0, log: arr(g.log), logCount: g.logCount ?? 0,
     ...(turn ? { turn } : {}),
     ...(pending ? { pending } : {}),
+    ...(g.undo && Object.keys(rec<string>(g.undo)).length ? { undo: { ...rec<string>(g.undo) } } : {}),
     ...(g.scores ? { scores: arr(g.scores) } : {}),
     ...(g.winners ? { winners: arr(g.winners) } : {}),
   }
