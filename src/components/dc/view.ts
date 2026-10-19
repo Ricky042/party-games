@@ -146,6 +146,5 @@ export function logLine(st: DcState, e: DcState['log'][number]): string {
     case 'refill': return 'The Line-Up refilled.'
     case 'freeze': return 'Captain Cold froze every hero.'
     case 'thaw': return 'The heroes thawed.'
-    case 'undo': return `${who} took a move back.`
   }
 }

@@ -464,8 +464,6 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
     const step = next?.kind === 'draw' && e.kind === 'play' ? T.play : T.stagger * 2
     cursor = big ? start + len : start + (len ? Math.min(len, step) : 0)
   }
-  // An undo puts cards back where they were: they reappear, they aren't dealt or refilled in.
-  if (events.some(e => e.kind === 'undo')) { c.handNow.forEach(k => dealt.add(k)); refilled = true }
   // Changes the log didn't name (an engine that doesn't write draw / refill / cleanup yet).
   const b = new Beat(c, events.length ? cursor : 0)
   const len0 = !swept && c.turnBefore && events.some(e => e.kind === 'turn') ? sweepToDiscard(b, c.turnBefore) : 0

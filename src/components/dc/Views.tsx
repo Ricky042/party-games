@@ -119,8 +119,6 @@ export function HandView(p: {
   seats: Seat[]; onSeat: (id: string) => void; played: TableCard[]; power: number; note?: string; compact: boolean
   hand: HandCard[]; onCard: (key: string) => void; deck: number; discard: number; onRack: () => void
   locations: CardFaceData[]; onLocation: (id: string) => void; frozen: boolean; banner?: React.ReactNode; onHero: () => void
-  /** take back your last move (only when it can be) */
-  onUndo?: () => void
 }) {
   return (
     <DcFrame>
@@ -136,7 +134,6 @@ export function HandView(p: {
         <div style={{ flex: '1 1 0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 15, color: color.muted }}>Your hand is empty. Off to the rack.</div>
       )}
       <BottomBar>
-        {p.onUndo ? <SecondaryButton onPress={p.onUndo}>↶ Undo</SecondaryButton> : null}
         <PrimaryButton onPress={p.onRack}>TO THE RACK · <RollingNumber value={p.power} delay={480} /> POWER →</PrimaryButton>
       </BottomBar>
       {p.banner}
@@ -150,8 +147,6 @@ export function RackView(p: {
   seats: Seat[]; onSeat: (id: string) => void; handCount: number; power: number; onHand: () => void
   lineUp: LineUpProps; bought: CardFaceData[]; onEndTurn: () => void; riddler?: { canPay: boolean; onPay: () => void }
   frozen: boolean; banner?: React.ReactNode; onHero: () => void
-  /** take back your last move (only when it can be) */
-  onUndo?: () => void
 }) {
   return (
     <DcFrame>
@@ -181,8 +176,7 @@ export function RackView(p: {
             )) : <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5, color: color.mutedOnInk }}>Nothing yet</div>}
           </div>
         </div>
-        {p.onUndo ? <SecondaryButton onPress={p.onUndo}>↶ Undo</SecondaryButton> : null}
-        <PrimaryButton onPress={p.onEndTurn} width={p.onUndo ? 128 : 150}>END TURN</PrimaryButton>
+        <PrimaryButton onPress={p.onEndTurn} width={150}>END TURN</PrimaryButton>
       </BottomBar>
       {p.banner}
     </DcFrame>
