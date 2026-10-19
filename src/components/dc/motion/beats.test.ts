@@ -142,16 +142,6 @@ describe('DC motion: every event plans a beat', () => {
     expect(plan([{ kind: 'defeat', card: 'rasAlGhul#0', from: 'superVillain' }], { prev: screen(), now: screen([['bought:0', box(12, 718, 60, 18)]]) }).pieces.length).toBeGreaterThan(0)
     expect(plan([{ kind: 'defeat', by: 'p1', card: 'rasAlGhul#0', from: 'superVillain' }]).pieces.length).toBeGreaterThan(0)
   })
-  it('undo: a played card flies back to its tile, an un-bought card from the tray to its row', () => {
-    const p = plan([{ kind: 'undo' }], {
-      prev: screen([['table:kick#0@0', box(12, 120, 70, 104)], ['bought:0', box(12, 718, 60, 18)]]),
-      now: screen([handTile('kick#0', 0), row(2)]),
-      handBefore: [], handNow: ['kick#0'],
-      lineUpBefore: ['bane#0', 'kick#9', '', 'mera#0', 'lobo#0'], lineUpNow: ['bane#0', 'kick#9', 'robin#0', 'mera#0', 'lobo#0'],
-    })
-    expect(p.pieces.filter(x => x === 'FlyingCard')).toHaveLength(2)
-    expect(p.pieces).not.toContain('RefillFlip')
-  })
   it('reveal, freeze, thaw', () => {
     // the reveal screen animates itself; the beat only blocks taps while it lands
     expect(plan([{ kind: 'reveal', by: '', card: 'joker#0' }]).lockUntil).toBeGreaterThan(0)

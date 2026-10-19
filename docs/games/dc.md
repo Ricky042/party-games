@@ -113,11 +113,7 @@ high and hid every ghost); a plan with only a tap lock still starts (the reveal'
 deals only new cards (the engine draws your hand at the end of your turn, which already dealt it); `planBatch` returns
 what it planned per event. For smoothness: `DcGameBody` is memoised and gets the stable `motion.api` (a beat starting or
 ending re-renders only the wrapper, not the screen); ghost cards carry `will-change`; the rays' square is 1.2 × the
-longer side (2× was a huge texture to rotate on a 3× screen); card pictures load eagerly. Per move the screen renders once for the room's change (the "a move is being saved" guard is
-a ref, not state); `sync()` measures once (its end-of-run snapshot reused the first) with the root's position taken
-once per snapshot; `kickEl` forces a layout only when it restarts the same animation. An undo flies the cards back:
-a played card from the table (or its Location's pill) to its tile, an un-bought card from the Bought tray to its row
-(`undoBeat`).
+longer side (2× was a huge texture to rotate on a 3× screen); card pictures load eagerly.
 
 **Round of fixes from play (2026-10-19):** `dc-arc` / `dc-arc-out` are 11 sampled keyframes run linear (a 3-keyframe
 arc eased each half, so every flying card stalled at the top); a new batch queues behind the running one when ≤1.6 s
