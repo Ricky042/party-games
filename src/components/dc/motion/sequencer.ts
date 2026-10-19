@@ -3,6 +3,7 @@
 // than cutting it off: cutting every running motion off at its end state was what made busy moments jerk. Steps
 // marked `now` (hiding what a ghost will land on) run at once either way. Steps at 0 run before the browser paints.
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { monitor } from './monitor'
 
 export interface Step { at: number; run: () => void; now?: boolean }
 
@@ -36,8 +37,8 @@ export function useSequencer(onSkip: () => void) {
     let offset = 0
     if (pending.current.length || timers.current.length) {
       const left = endsAt.current - Date.now()
-      if (left > 0 && left <= QUEUE_MAX) offset = left
-      else finish()
+      if (left > 0 && left <= QUEUE_MAX) { offset = left; monitor.overlap('queued', left) }
+      else { if (left > 0) monitor.overlap('cut'); finish() }
     }
     steps.filter(s => s.now).forEach(runSafe)
     const rest = steps.filter(s => !s.now).map(s => ({ ...s, at: s.at + offset }))

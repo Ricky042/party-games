@@ -12,7 +12,7 @@ import {
   AttackView, CardView, ChoiceView, HandView, HeroView, MenuView, HeroesDealtView, PilesView, PlayerView, RackView, RevealView, WatchView, YourTurnBanner,
 } from '../components/dc/Views'
 import type { ChoiceCard, PileTab, TableCard } from '../components/dc/Views'
-import { MotionRoot, useDcMotion, useExit, EXIT, A, T, ms } from '../components/dc/motion'
+import { MotionRoot, MotionMonitor, monitor, motionDebug, useDcMotion, useExit, EXIT, A, T, ms } from '../components/dc/motion'
 import type { DcMotionApi } from '../components/dc/motion'
 import {
   actOf, askingCardOf, attackText, defenseLine, faceOf, heroName, heroText, logLine, playerLabel, seatsOf, takeItLine,
@@ -48,10 +48,16 @@ export function DcGameScreen({ game, lab }: { game: GameHook; lab?: DcLabOptions
     heroName: pid => heroName(gs?.players[pid]?.hero ?? ''),
     heroOf: pid => gs?.players[pid]?.hero ?? '',
   })
+  // The motion monitor (components/dc/motion/monitor.tsx): in solo test mode, the lab, or with ?dcmotion
+  const [watch] = useState(() => !!lab || game.isSoloMode || motionDebug())
+  useEffect(() => { if (watch) monitor.room() }, [gs, watch])
   return (
-    <MotionRoot {...motion.root} reduced={lab?.reduced}>
-      <DcGameBody game={game} motion={motion.api} initialView={lab?.view} />
-    </MotionRoot>
+    <>
+      <MotionRoot {...motion.root} reduced={lab?.reduced}>
+        <DcGameBody game={game} motion={motion.api} initialView={lab?.view} />
+      </MotionRoot>
+      {watch ? <MotionMonitor /> : null}
+    </>
   )
 }
 
@@ -103,12 +109,14 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
 
   async function save(make: (st: DcState) => DcState | null) {
     const cur = gsRef.current
-    if (!cur || acting.current) return
+    if (!cur) return
+    if (acting.current) { monitor.dropped(); return }
     const next = make(cur)
     if (!next) return
     acting.current = true
     setBusy(true)
-    try { await updateRoomPaths(dcPatch(cur, next)) } finally { acting.current = false; setBusy(false) }
+    const t0 = performance.now()
+    try { await updateRoomPaths(dcPatch(cur, next)) } finally { acting.current = false; setBusy(false); monitor.write(performance.now() - t0) }
   }
 
   // Every phone carries on once the last answer is in (whoever answered last may have been on another phone).

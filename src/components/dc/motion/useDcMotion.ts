@@ -11,6 +11,7 @@ import { planBatch } from './beats'
 import { useLogEvents } from './useLogEvents'
 import { useSequencer } from './sequencer'
 import { T } from './timing'
+import { monitor, motionDebug } from './monitor'
 
 export interface DcMotionInput {
   /** the room's log (DcState.log); undefined until the room loads */
@@ -29,10 +30,6 @@ export interface DcMotionInput {
   heroOf?: (pid: string) => string
 }
 
-/** Log each planned batch to the console: turn on with localStorage.dcMotionDebug = '1' (or ?dcmotion in the URL). */
-const motionDebug = () => {
-  try { return localStorage.getItem('dcMotionDebug') === '1' || location.search.includes('dcmotion') } catch { return false }
-}
 
 export function useDcMotion(input: DcMotionInput) {
   const ref = useRef<MotionRootHandle>(null)
@@ -57,6 +54,7 @@ export function useDcMotion(input: DcMotionInput) {
     const h = ref.current
     const root = h?.el ?? null
     if (!h || !root) return
+    const t0 = performance.now()
     const now = snapshot(root)
     const inp = inRef.current
     // the entries not shown yet, read now: sync can run several times between two renders of the wrapper
@@ -98,6 +96,8 @@ export function useDcMotion(input: DcMotionInput) {
           lineUpBefore: before.current.lineUp, lineUpNow: inp.lineUp, handBefore: before.current.hand, handNow: inp.hand,
           turnBefore: before.current.turn, ghosts: h.ghosts, heroName: inp.heroName, heroOf: inp.heroOf,
         })
+        monitor.batch(evs.map(x => x.kind), plan.total)
+        // each planned batch also goes to the console with ?dcmotion (or localStorage.dcMotionDebug = '1')
         if (motionDebug()) {
           console.log('[dc-motion]', plan.beats.map(x => `#${x.n} ${x.kind}${x.by ? ' by ' + x.by : ''}${x.card ? ' ' + x.card : ''} @${x.at} len ${x.len}${x.len ? '' : ' (NO BEAT)'}`).join(' | '), { steps: plan.steps.length, total: plan.total, lock: plan.lockUntil })
         }
@@ -109,6 +109,7 @@ export function useDcMotion(input: DcMotionInput) {
     pendingZoom.current = null
     prev.current = snapshot(root)
     before.current = { lineUp: inp.lineUp, hand: inp.hand, turn: inp.turn }
+    monitor.sync(performance.now() - t0)
   }
 
   const syncRef = useRef(sync)
