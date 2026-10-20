@@ -4,7 +4,7 @@ import { CardFace } from './CardFace';
 import { CardArt } from './CardArt';
 import { RollingNumber } from './motion/RollingNumber';
 import { STAR_PATH, Shimmer } from './motion/pieces';
-import { color, font, radius, shadow, space } from './tokens';
+import { color, font, night, onGround, radius, shadow, space } from './tokens';
 
 export type LineUpSlot =
   | { kind: 'card'; card: CardFaceData; affordable?: boolean; need?: number }
@@ -19,6 +19,10 @@ export interface LineUpProps {
   kick: StackInfo;
   /** null when the stack is empty (the game ends). faceDown while the next one waits. */
   superVillain: (StackInfo & { card?: CardFaceData; faceDown?: boolean }) | null;
+  /** Justice League Dark: the Mystic Ritual stack in the Kick's place (its name, picture, line and empty note) */
+  kickCard?: { id: string; name: string; text: string; empty: string };
+  /** Justice League Dark: the Transformation Zone, opened to read (never bought) */
+  zone?: { count: number; onOpen: () => void };
   weaknessCount: number;
   mainDeckCount: number;
   /** Tapping a card (a row, the Kick or the Super-Villain) reads it in full; only its BUY strip buys. */
@@ -26,13 +30,14 @@ export interface LineUpProps {
   onBuy?: (target: number | 'kick' | 'superVillain') => void;
 }
 
-const dashed: React.CSSProperties = { border: '2px dashed rgba(43,33,25,.45)', borderRadius: radius.tile, display: 'flex', alignItems: 'center', justifyContent: 'center',
-  fontFamily: font.body, fontWeight: 600, fontSize: 13, color: color.muted, textAlign: 'center' };
+const dashed: React.CSSProperties = { border: '2px dashed ' + onGround.dash, borderRadius: radius.tile, display: 'flex', alignItems: 'center', justifyContent: 'center',
+  fontFamily: font.body, fontWeight: 600, fontSize: 13, color: onGround.muted, textAlign: 'center' };
 
 export function LineUp(p: LineUpProps) {
   const sv = p.superVillain;
   return (
-    <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: space.row }}>
+    // Justice League Dark's Surges can make 6–8 rows: on a short phone they keep 44 and the list scrolls inside its frame
+    <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: space.row, ...(p.slots.length > 5 ? { overflowY: 'auto' } : {}) }}>
       {p.slots.map((s, i) => s.kind === 'gap' ? (
         <div key={'g' + i} data-dc={'lineUp:' + i} style={{ ...dashed, flex: '1 1 0', minHeight: 44, ...(p.readOnly ? { maxHeight: 60 } : {}) }}>{s.note ?? 'Refills at end of turn'}</div>
       ) : (
@@ -42,21 +47,21 @@ export function LineUp(p: LineUpProps) {
       ))}
       <div style={{ flex: 'none', display: 'grid', gridTemplateColumns: '1fr 2fr', gap: space.row, marginTop: 4 }}>
         {p.kick.count > 0 ? (
-          <div role="button" data-dc="kick" aria-label={'Kick, cost ' + (p.kick.cost ?? 3) + ', ' + p.kick.count + ' left'} onClick={() => p.onOpen?.('kick')}
+          <div role="button" data-dc="kick" aria-label={(p.kickCard?.name ?? 'Kick') + ', cost ' + (p.kick.cost ?? 3) + ', ' + p.kick.count + ' left'} onClick={() => p.onOpen?.('kick')}
             // dimmed when you can't afford one, as the Super-Villain is
             style={{ height: 66, background: color.card, border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.stack, display: 'flex', flexDirection: 'column', overflow: 'hidden', opacity: !p.readOnly && !p.kick.affordable && (p.kick.need ?? 0) > 0 ? 0.6 : 1 }}>
             <div style={{ flex: 'none', display: 'flex', alignItems: 'stretch', borderBottom: '2px solid ' + color.ink }}>
               <div style={{ width: 24, flex: 'none', background: color.white, borderRight: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 17 }}>{p.kick.cost ?? 3}</div>
-              <div style={{ flex: 1, padding: '3px 5px 2px', fontFamily: font.display, fontSize: 15, lineHeight: 1 }}>KICK</div>
-              {!p.readOnly && p.kick.affordable ? <div role="button" aria-label="Buy a Kick" onClick={ev => { ev.stopPropagation(); p.onBuy?.('kick'); }} style={{ background: color.gold, borderLeft: '2px solid ' + color.ink, padding: '3px 6px 2px', fontFamily: font.display, fontSize: 13, cursor: 'pointer', position: 'relative', overflow: 'hidden' }}>BUY<Shimmer /></div> : null}
+              <div style={{ flex: 1, minWidth: 0, padding: '3px 5px 2px', fontFamily: font.display, fontSize: 15, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(p.kickCard?.name ?? 'Kick').toUpperCase()}</div>
+              {!p.readOnly && p.kick.affordable ? <div role="button" aria-label={'Buy a ' + (p.kickCard?.name ?? 'Kick')} onClick={ev => { ev.stopPropagation(); p.onBuy?.('kick'); }} style={{ background: color.gold, borderLeft: '2px solid ' + color.ink, padding: '3px 6px 2px', fontFamily: font.display, fontSize: 13, cursor: 'pointer', position: 'relative', overflow: 'hidden' }}>BUY<Shimmer /></div> : null}
             </div>
             <div style={{ flex: 1, display: 'flex' }}>
-              <CardArt cardId="kick" type="superPower" iconSize={36} style={{ width: 40, flex: 'none', borderRight: '2px solid ' + color.ink }} />
-              <div style={{ flex: 1, padding: '4px 6px', fontFamily: font.body, fontWeight: 700, fontSize: 11.5, lineHeight: 1.2 }}>+2 Power<br /><RollingNumber value={p.kick.count} /> left</div>
+              <CardArt cardId={p.kickCard?.id ?? 'kick'} type="superPower" iconSize={36} style={{ width: 40, flex: 'none', borderRight: '2px solid ' + color.ink }} />
+              <div style={{ flex: 1, padding: '4px 6px', fontFamily: font.body, fontWeight: 700, fontSize: 11.5, lineHeight: 1.2 }}>{p.kickCard?.text ?? '+2 Power'}<br /><RollingNumber value={p.kick.count} /> left</div>
             </div>
           </div>
         ) : (
-          <div style={{ ...dashed, height: 66 }}>No Kicks left</div>
+          <div style={{ ...dashed, height: 66 }}>{p.kickCard?.empty ?? 'No Kicks left'}</div>
         )}
         {sv ? (
           <div role="button" data-dc="superVillain" aria-label={sv.faceDown || !sv.card ? 'Next Super-Villain, face down' : sv.card.name + ', Super-Villain, cost ' + sv.card.cost}
@@ -68,7 +73,7 @@ export function LineUp(p: LineUpProps) {
             </div>}
             <div style={{ flex: 1, minWidth: 0, padding: '5px 7px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 3 }}>
               <div style={{ fontFamily: font.display, fontSize: 17, lineHeight: 1 }}>{sv.faceDown || !sv.card ? 'NEXT SUPER-VILLAIN' : sv.card.name.toUpperCase()}</div>
-              <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, lineHeight: 1.15, color: color.mutedOnInk }}>{sv.faceDown || !sv.card ? 'Face down · ' + sv.count + ' left' : 'Super-Villain · ' + sv.card.vp + ' VP · ' + (sv.count - 1) + ' more'}</div>
+              <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, lineHeight: 1.15, color: color.mutedOnInk }}>{sv.faceDown || !sv.card ? 'Face down · ' + sv.count + ' left' : (sv.card.level ? 'Level ' + sv.card.level + ' of 4 · ' : 'Super-Villain · ') + sv.card.vp + ' VP · ' + (sv.count - 1) + ' more'}</div>
             </div>
             {!p.readOnly && sv.card && !sv.faceDown ? (sv.affordable
               ? <div role="button" aria-label={'Defeat ' + sv.card.name} onClick={ev => { ev.stopPropagation(); p.onBuy?.('superVillain'); }} style={{ width: 42, flex: 'none', background: color.gold, color: color.ink, borderLeft: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 15, cursor: 'pointer', position: 'relative', overflow: 'hidden' }}>BUY<Shimmer /></div>
@@ -76,8 +81,15 @@ export function LineUp(p: LineUpProps) {
           </div>
         ) : <div style={{ ...dashed, height: 66 }}>No Super-Villains left</div>}
       </div>
-      <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 12.5, lineHeight: 1, color: color.muted, padding: '2px 2px 0' }}>
-        {p.weaknessCount > 0 ? <span data-dc="weakness">Weakness <RollingNumber value={p.weaknessCount} /></span> : 'No Weaknesses left'} · <span data-dc="mainDeck">Main deck <RollingNumber value={p.mainDeckCount} /></span>
+      <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 8, fontFamily: font.body, fontWeight: 700, fontSize: 12.5, lineHeight: 1, color: onGround.muted, padding: '2px 2px 0' }}>
+        <span style={{ flex: 1 }}>{p.weaknessCount > 0 ? <span data-dc="weakness">Weakness <RollingNumber value={p.weaknessCount} /></span> : 'No Weaknesses left'} · <span data-dc="mainDeck">Main deck <RollingNumber value={p.mainDeckCount} /></span></span>
+        {p.zone ? (
+          <button onClick={p.zone.onOpen} aria-label="The Transformation Zone: look"
+            style={{ flex: 'none', minHeight: 44, margin: '-12px 0', padding: '0 2px', background: 'transparent', border: 0, display: 'flex', alignItems: 'center', cursor: 'pointer' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 5, height: 28, padding: '0 10px', borderRadius: 14, background: night.tfCard, border: '2px solid ' + night.mystic, color: night.mystic,
+              fontFamily: font.display, fontSize: 14, letterSpacing: '.04em', whiteSpace: 'nowrap' }}>✦ TRANSFORMATION ZONE · {p.zone.count} · LOOK</span>
+          </button>
+        ) : null}
       </div>
     </div>
   );

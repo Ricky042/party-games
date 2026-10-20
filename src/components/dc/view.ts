@@ -3,27 +3,58 @@
 import type { DcPrompt, DcState } from '../../types/dc'
 import type { CardFaceData, HeroId } from './types'
 import type { Seat } from './PlayerStrip'
-import { dcCard, dcHero } from '../../data/dcCards'
-import { baseId, printedPower } from '../../utils/dcLogic'
+import { SUPER_HEROES, dcCard, dcHero } from '../../data/dcCards'
+import { baseId, jldPrintedPower, lentBy, printedPower } from '../../utils/dcLogic'
+import { JLD_CHARACTERS, JLD_MAIN_DECK, JLD_STARTERS, jldCardOrNull } from '../../data/dcJldCards'
 
-/** A card's printed text on one line. Tiles and rows drop a Location's first sentence (it's the same on all five). */
+/** A card's printed text on one line. Tiles and rows drop a base-set Location's first sentence (it's the same on all
+ *  five); Justice League Dark's cards drop the blue banner (shown on its own) and the starter-deck notes, and short
+ *  faces drop "Ongoing:" and a Nemesis's First Appearance (it has happened by the time anyone reads it in a pile). */
 export function textOf(id: string, short = false): string {
-  const lines = dcCard(id).text.split('\n')
-  const kept = short && dcCard(id).type === 'location' ? lines.filter(l => l.startsWith('Ongoing')).map(l => l.replace(/^Ongoing: /, '')) : lines
-  return kept.join(' ') || (id === 'vulnerability' ? 'Does nothing.' : '')
+  const c = dcCard(id)
+  let lines = c.text.split('\n')
+  if (short && c.type === 'location' && !c.edition) lines = lines.filter(l => l.startsWith('Ongoing')).map(l => l.replace(/^Ongoing: /, ''))
+  if (c.edition) {
+    lines = lines.filter(l => l !== c.afterBanner && !/^\(.*\)\.?$/.test(l))
+    if (short) lines = lines.map(l => l.replace(/^Ongoing: /, '')).filter(l => !/First Appearance/.test(l))
+  }
+  return lines.join(' ') || (/^vulnerability/.test(id) ? 'Does nothing.' : '')
 }
 
-/** A face for an instance (`kick#3`) or a card id. `short` for tiles and rows. */
+/** A face for an instance (`kick#3`), a card id, or a character's id (Justice League Dark's choices name them).
+ *  `short` for tiles and rows. */
 export function faceOf(instOrId: string, short = true): CardFaceData {
-  const c = dcCard(baseId(instOrId))
+  const id = baseId(instOrId)
+  if (!jldCardOrNull(id) && JLD_CHARACTERS.some(x => x.id === id)) {
+    const h = dcHero(id)
+    return { id, name: h.name, type: 'hero', cost: 0, vp: '', text: h.text, character: true }
+  }
+  const c = dcCard(id)
+  const pw = c.edition ? jldPrintedPower(c.id) : printedPower(c.id)
+  const from = c.transformed ? baseVersionName(c.id) : undefined
   return {
     id: c.id, name: c.name, type: c.type, cost: c.cost, vp: c.vp ?? '*', text: textOf(c.id, short),
     ...(c.superVillain ? { superVillain: true } : {}),
-    ...(printedPower(c.id) !== undefined ? { power: printedPower(c.id) } : {}),
+    ...(pw !== undefined ? { power: pw } : {}),
+    ...(c.transformed ? { transformed: true, ...(from ? { from } : {}) } : {}),
+    ...(c.afterBanner ? { banner: c.afterBanner } : {}),
+    ...(c.level ? { level: c.level } : {}),
+    ...(c.transformsInto ? { transforms: true } : {}),
   }
 }
 
+/** The card a Transformed card came from, by name ("Billy Batson, Chosen"). */
+function baseVersionName(id: string): string | undefined {
+  const c = dcCard(id)
+  const base = c.revertsTo ?? [...JLD_MAIN_DECK, ...JLD_STARTERS].find(x => x.transformsInto?.includes(id))?.id
+  return base ? dcCard(base).name : undefined
+}
+
 export const heroName = (id: string) => (id ? dcHero(id).name : '')
+
+const HERO_IDS = new Set([...SUPER_HEROES, ...JLD_CHARACTERS].map(h => h.id))
+/** The name of a card, a hero or a character (a log entry's source can be any of them). */
+export const anyName = (id: string) => { const b = baseId(id); return HERO_IDS.has(b) && !jldCardOrNull(b) ? dcHero(b).name : dcCard(b).name }
 export const heroText = (id: string) => (id ? dcHero(id).text.replace(/^You go first\.\n/, '') : '')
 
 /** The seats for the player strip, from `me`'s point of view. */
@@ -34,12 +65,15 @@ export function seatsOf(st: DcState, me: string, isAway: (id: string) => boolean
       id, name: p.name, initial: (p.name.trim()[0] ?? '?').toUpperCase(),
       ...(p.hero ? { hero: p.hero as HeroId, heroName: heroName(p.hero) } : {}),
       isYou: id === me, isTurn: st.turn?.pid === id, away: isAway(id), heroFaceDown: !!p.heroDown,
+      ...(st.set === 'jld' ? { sealed: p.scorePile.length, ...(lentBy(st, id).length ? { lending: true } : {}) } : {}),
     }
   })
 }
 
 /** The word a chosen card is stamped with, and the verb in the count bar, for each prompt (by the card asking). */
 export function actOf(pr: DcPrompt): { stamp: string; verb: string } {
+  // Justice League Dark's prompts say what picking does
+  if (pr.verb) return { stamp: pr.verb === 'TOP' ? 'ON TOP' : pr.verb, verb: VERB_WORD[pr.verb] ?? pr.verb }
   const fa = pr.by === ''
   const id = pr.cardId
   const destroy = { stamp: 'DESTROY', verb: 'DESTROY' }
@@ -63,8 +97,11 @@ export function actOf(pr: DcPrompt): { stamp: string; verb: string } {
   }
 }
 
-/** The card asking, for the top of a choice: the Super-Villain or card's id ('_turn' has none). */
-export const askingCardOf = (pr: DcPrompt) => (pr.cardId === '_turn' ? 'aquamansTrident' : pr.cardId)
+const VERB_WORD: Record<string, string> = { BOTTOM: 'PUT UNDER', TOP: 'PUT ON TOP', SHUFFLE: 'SHUFFLE IN' }
+
+/** The card asking, for the top of a choice: the Super-Villain or card's id ('_turn' has none; a choice of characters
+ *  shows the first). */
+export const askingCardOf = (pr: DcPrompt) => (pr.cardId === '_turn' ? 'aquamansTrident' : pr.cardId === '_characters' ? (pr.options?.[0]?.id ?? '') : pr.cardId)
 
 /** What a defence does, said on its row (S4). */
 export function defenseLine(inst: string, attackName: string): string {
@@ -73,6 +110,19 @@ export function defenseLine(inst: string, attackName: string): string {
     case 'lassoOfTruth': return `Discard it to stop ${attackName}, then draw a card.`
     case 'superSpeed': case 'capeAndCowl': return `Discard it to stop ${attackName}, then draw two cards.`
     case 'bulletproof': return `Discard it to stop ${attackName}, draw a card, and you may destroy a card in your discard pile.`
+    case 'incorporeal': return `Reveal it to stop ${attackName}. It stays in your hand.`
+    case 'magicalShield': return `It goes from in front of you to the bottom of your deck, and stops ${attackName}.`
+    case 'enchantressDzamor': return `Seal it to stop ${attackName}: she Transforms into June Moone, and the attacker Seals the Attack card.`
+    case 'traci13': return `Seal it to stop ${attackName}, then draw two cards.`
+    case 'solomonGrundyJld': return `Stop ${attackName}: he goes to the bottom of your deck, then draw a card.`
+    case 'jasonBloodSoulBound': return `Discard it to stop ${attackName}, then draw two cards or Transform into Etrigan.`
+    case 'khalidNassour': return `Discard it to stop ${attackName}, draw a card, and you may Seal a card.`
+    case 'chainsOfFate': return `Discard it to stop ${attackName}, draw two cards, and you may Seal a card.`
+    case 'misterE': return `Discard it to stop ${attackName}, look at your top card (Seal it or not), then draw two.`
+    case 'raeppasid': return `Discard it to stop ${attackName}; you may put a discard under your deck, then draw a card.`
+    case 'sealingSpell': return `Discard it to stop ${attackName}, then draw a card.`
+    case 'breastplateOfHoku': return `Discard it to stop ${attackName}, draw a card, and Seal the top of the main deck.`
+    case 'swordOfNight': return `Discard it to stop ${attackName}, take a Location from your discard or score pile, then draw.`
     default: return `Stops ${attackName}.`
   }
 }
@@ -147,12 +197,12 @@ export function logLine(st: DcState, e: DcState['log'][number]): string {
     case 'freeze': return 'Captain Cold froze every hero.'
     case 'thaw': return 'The heroes thawed.'
     case 'undo': return `${who} took a move back.`
-    case 'show': return `${e.source ? dcCard(baseId(e.source)).name + ': ' : ''}${who}'s top card is ${card}${e.note ? ' (' + e.note.toLowerCase() + ')' : ''}.`
+    case 'show': return `${e.source ? anyName(e.source) + ': ' : ''}${who}'s top card is ${card}${e.note ? ' (' + e.note.toLowerCase() + ')' : ''}.`
     case 'tuck': return `Atrocitus put a card from ${who}'s hand under their hero.`
     case 'untuck': return `${who}'s card from under their hero went back on top of their deck.`
     case 'seal': return `${who} Sealed ${card}.`
-    case 'transform': return `${who} Transformed ${card} into ${e.to ? dcCard(e.to).name : 'nothing'}.`
-    case 'revert': return `${who}'s ${card} Reverted${e.to ? ' into ' + dcCard(e.to).name : ''}.`
+    case 'transform': return `${who} Transformed ${card} into ${e.to ? anyName(e.to) : 'nothing'}.`
+    case 'revert': return `${who}'s ${card} Reverted${e.to ? ' into ' + anyName(e.to) : ''}.`
     case 'surge': return `${card} Surged into the Line-Up.`
     case 'return': return `${who} returned a Weakness to its stack.`
     case 'control': return `${who} took control of ${card} until the end of the turn.`

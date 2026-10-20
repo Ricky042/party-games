@@ -20,19 +20,26 @@ Last updated 2026-10-20.
 | Two Rooms and a Boom | basic game: deals roles and rooms, runs the clock | yes |
 | Harmonies | complete with bots and Nature's Spirits; 1–6 players (5–6 is our own variant, #127); first-game hints not built | yes |
 | 7 Wonders Duel | base game complete | yes |
-| DC Deck-Building Game | base set, 2–5 players, all cards automated, played on phones; the Reactions not built; Justice League Dark planned | yes |
+| DC Deck-Building Game | base set, 2–5 players, all cards automated, played on phones; the Reactions not built. Justice League Dark: rules and every card built, playable in a night edition, not yet played on phones; no art | yes (base set) |
 
 Home: the stack is Clocktower, Fake Artist, What On Earth, Harmonies, 7 Wonders Duel; beside it, Wingspan Pocket (a coming-soon placeholder, #133) and the DC Deck-Building Game. Spyfall and Two Rooms are on More games.
 
 ## Now: Justice League Dark (the DC game's second set)
 
-The work in hand, started 2026-10-20 and handed to a new Claude account. Read `docs/games/dc-jld.md` (the rules, what
-is new against the base-set engine, the order to build in, and the user's answers to its questions) and
-`docs/games/dc.md` (the base set as built). Done: the card data (`docs/data/jld/`, every card checked against the
-rulebook) and the design round, whose handoff is in `design_handoff_party_games/final_A/dc-jld/` (local only; read
-its `README.md`). Step 2, the card data in code, is done too (`src/data/dcJldCards.ts`). Next: step 3, splitting the engine so both sets share it; nothing of the engine or screens is built.
+Started 2026-10-20. Read `docs/games/dc-jld.md` (the rules, the rulings, what's built, what isn't) and `docs/games/dc.md`.
+Done (2026-10-21): the card data, the design round (`design_handoff_party_games/final_A/dc-jld/`, local only), the
+engine split for two sets (`src/utils/dc/`), Justice League Dark's rules and every card (`jld.ts`, `jldCards.ts`),
+and the screens, in the existing Newsstand layouts with a night edition. Next:
+
+- **Play it on phones** (two or more), and check 375 × 667: nothing of the look has been seen yet. The rulings where the
+  cards are vague are listed in `dc-jld.md`: confirm or change.
+- **Step 7, art:** prompts for about 140 cards (`tools/dc-art/`), ComfyUI, then picking.
+- **Step 8:** solo test mode with the new set, and motion-lab scenarios.
+- **The design's own layouts** (ritual circle, swiped hand, stacks row, full motion): `dc-jld.md`, "Not built".
 
 ## Most recent work
+
+- **2026-10-21:** DC: Justice League Dark built through step 6 of its plan: card data in code, the engine split for two sets, the set's rules and every card, the screens in a night edition (#161–164).
 
 - **2026-10-17:** the DC Deck-Building Game built from its handoff: card data, rules engine, every screen, Home box (#135).
 - **2026-10-17:** Home reshuffled for the next two games, Wingspan Pocket and the DC Deck-Building Game, as placeholders beside the stack (#133).

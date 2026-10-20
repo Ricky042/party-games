@@ -215,6 +215,21 @@ function gain(b: Beat, e: DcMotionEntry) {
   return 600
 }
 
+/** Justice League Dark: a Sealed card flies from where it was (your hand, the table, the Line-Up, the main deck) to
+ *  your score-pile medal, or to the player's seat, which pops (final_A/dc-jld/README.md §5, Seal). */
+function sealBeat(b: Beat, e: DcMotionEntry) {
+  const c = b.c, inst = e.card!
+  const slot = e.slot ?? c.lineUpBefore.indexOf(inst)
+  const from = c.prev.get(A.hand(inst)) ?? findPrefix(c.prev, 'table:' + inst + '@')?.[1] ?? (slot >= 0 ? c.prev.get(A.lineUp(slot)) : undefined)
+    ?? (e.from === 'mainDeck' ? c.now.get(A.mainDeck) : undefined) ?? c.prev.get(A.cover)
+  const toName = e.by === c.me && c.now.has(A.scorePile) ? A.scorePile : A.seat(e.by)
+  const to = c.now.get(toName)
+  if (!from || !to) return 0
+  b.ghost(0, 520, <FlyingCard card={c.face(inst)} from={from} to={small(to)} mode="out" dur={500} />)
+  b.kick(500, toName, 'pop', 220, 'snap')
+  return 560
+}
+
 function destroy(b: Beat, e: DcMotionEntry) {
   const c = b.c, inst = e.card!
   const slot = c.lineUpBefore.indexOf(inst)
@@ -514,6 +529,8 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
       case 'tuck': case 'untuck': len = tuck(b, e); break
       case 'show': len = showBeat(b, events, e, shownN); break
       case 'discard': case 'topdeck': len = leaveHand(b, e); break
+      case 'seal': len = sealBeat(b, e); break
+      case 'surge': len = e.slot !== undefined ? refillFlip(b, [e.slot]) : 0; break
       default: len = 0
     }
     beats.push({ n: e.n, kind: e.kind, by: e.by, ...(e.card ? { card: e.card } : {}), at: start, len })

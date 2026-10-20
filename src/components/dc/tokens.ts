@@ -78,3 +78,24 @@ export const halftone = (dot = 4) => ({
   WebkitMaskImage: 'radial-gradient(circle at 50% 50%, transparent 30%, #000 85%)',
   maskImage: 'radial-gradient(circle at 50% 50%, transparent 30%, #000 85%)',
 });
+
+/** Justice League Dark's night edition of Newsstand (final_A/dc-jld/README.md §1): an ink ground and one new colour
+ *  family, mystic, which always means Seal, the score pile, Transform, or a borrowed or magical thing. */
+export const night = {
+  ground: '#2b2119',
+  band: '#140f0b',
+  bar: '#0e0a07',
+  mystic: '#8fd3d0',
+  mysticDeep: '#10606c',
+  mysticSoft: '#d5efed',
+  /** a Transformed card's ground at every size, and its black text box in full */
+  tfCard: '#16110d',
+  tfBox: '#0b0806',
+} as const;
+
+/** What's drawn straight on the screen's ground (not on a card): the frame sets these for the night edition. */
+export const onGround = {
+  muted: 'var(--dc-ground-muted, ' + color.muted + ')',
+  dash: 'var(--dc-ground-dash, rgba(43,33,25,.45))',
+  bar: 'var(--dc-bar, ' + color.ink + ')',
+} as const;

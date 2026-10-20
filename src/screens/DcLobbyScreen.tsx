@@ -3,14 +3,18 @@ import type { useGame } from '../hooks/useGame'
 import { ConfirmRoomExit } from '../components/shared'
 import { DcFrame, Label } from '../components/dc/Frame'
 import { BottomBar, PrimaryButton, SecondaryButton, WaitingButton } from '../components/dc/BottomBar'
-import { color, font, shadow } from '../components/dc/tokens'
-import { DC_MAX_PLAYERS, DC_MIN_PLAYERS, dcPatch, startDc } from '../utils/dcLogic'
+import { color, font, night, onGround, shadow } from '../components/dc/tokens'
+import { DcNight } from '../components/dc/night'
+import type { DcLength, DcSet } from '../types/dc'
+import { DC_MAX_PLAYERS, DC_MIN_PLAYERS, dcPatch, nemesisCounts, setDcOptions, startDc } from '../utils/dcLogic'
 
 type GameHook = ReturnType<typeof useGame>
 
 /**
  * The DC Deck-Building Game's lobby (HANDOFF_DC.md S1): the masthead, the room code to read out, the seats, and Start
- * for the host once two to five are here. Heroes are dealt at Start (the reveal is the game screen's, 1c).
+ * for the host once two to five are here. Heroes are dealt at Start (the reveal is the game screen's, 1c). The host
+ * picks the set, Base set or Justice League Dark, and for Justice League Dark the length (final_A/dc-jld/README.md
+ * 01); choosing Justice League Dark turns the lobby to the night edition at once. Guests see the choice, read-only.
  */
 export function DcLobbyScreen({ game }: { game: GameHook }) {
   const { dcGameState: gs, dcAmHost, myPlayerId, updateRoomPaths, leaveGame, closeRoom } = game
@@ -19,6 +23,22 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
   if (!gs) return null
   const seats = gs.seatOrder.filter(id => gs.players[id])
   const open = Math.max(0, DC_MAX_PLAYERS - seats.length)
+  const jld = gs.set === 'jld'
+
+  async function choose(set: DcSet, length?: DcLength) {
+    if (!gs || !dcAmHost) return
+    const next = setDcOptions(gs, set, length)
+    if (next) await updateRoomPaths(dcPatch(gs, next))
+  }
+  const lengths: [DcLength, string, string][] = (() => {
+    const total = (l: DcLength) => nemesisCounts(l, Math.max(2, seats.length)).reduce((a, b) => a + b, 0)
+    const five = seats.length >= 5 ? ' · one fewer L3' : ''
+    return [
+      ['standard', 'STANDARD', total('standard') + ' villains · L1–4' + five],
+      ['short', 'SHORT', total('short') + ' · no Level 4'],
+      ['extended', 'EXTENDED', total('extended') + ' · +1 L2, +1 L3'],
+    ]
+  })()
 
   async function start() {
     if (!gs) return
@@ -29,6 +49,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
   }
 
   return (
+    <DcNight.Provider value={jld}>
     <DcFrame>
       {/* Masthead: the price box and the title */}
       <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, height: 43 }}>
@@ -43,10 +64,21 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
       <div style={{ flex: 'none', margin: '0 -1px', background: color.white, border: '2.5px solid ' + color.ink, boxShadow: '4px 4px 0 ' + color.ink,
         transform: 'rotate(-1deg)', padding: '10px 12px 12px', textAlign: 'center' }}>
         <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12, letterSpacing: '.12em' }}>ROOM CODE</div>
-        <div style={{ fontFamily: font.display, fontSize: 96, lineHeight: 0.95, letterSpacing: '.14em', paddingLeft: '.14em' }}>{gs.roomCode}</div>
+        <div style={{ fontFamily: font.display, fontSize: jld ? 76 : 96, lineHeight: 0.95, letterSpacing: '.14em', paddingLeft: '.14em' }}>{gs.roomCode}</div>
       </div>
 
-      <Label note="Heroes are dealt at Start">AT THE TABLE · {seats.length} OF {DC_MAX_PLAYERS}</Label>
+      {/* The set, and Justice League Dark's length: the host's to choose */}
+      <Segments label="Choose the set" readOnly={!dcAmHost} height={44} night={jld}
+        items={[{ id: 'base', label: 'BASE SET', on: !jld }, { id: 'jld', label: 'JUSTICE LEAGUE DARK', on: jld }]}
+        onPick={id => void choose(id as DcSet)} />
+      {jld ? (
+        <Segments label="Game length" readOnly={!dcAmHost} height={52} night
+          items={lengths.map(([id, label, sub]) => ({ id, label, sub, on: (gs.length ?? 'standard') === id }))}
+          onPick={id => void choose('jld', id as DcLength)} />
+      ) : null}
+      {!dcAmHost ? <div style={{ flex: 'none', marginTop: -4, fontFamily: font.body, fontWeight: 600, fontSize: 12, color: onGround.muted }}>The host picks the set</div> : null}
+
+      <Label note={jld ? 'Each is dealt 2 characters at Start' : 'Heroes are dealt at Start'}>AT THE TABLE · {seats.length} OF {DC_MAX_PLAYERS}</Label>
 
       {/* Seats (flex) */}
       <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -77,7 +109,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
         })}
         {Array.from({ length: open }, (_, i) => (
           <div key={'open' + i} style={{ flex: '1 1 0', minHeight: 44, maxHeight: 62, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '0 12px',
-            border: '2px dashed rgba(43,33,25,.45)', borderRadius: 5, color: color.muted }}>
+            border: '2px dashed ' + onGround.dash, borderRadius: 5, color: onGround.muted }}>
             <div style={{ fontFamily: font.display, fontSize: 18, letterSpacing: '.04em' }}>SEAT OPEN</div>
             {i === 0 ? <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5 }}>Share the code to fill it</div> : null}
           </div>
@@ -100,5 +132,27 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
           onConfirm={async () => { const k = confirming; setConfirming(null); await (k === 'close' ? closeRoom() : leaveGame()) }} />
       )}
     </DcFrame>
+    </DcNight.Provider>
+  )
+}
+
+/** A segmented control: one bordered strip, the chosen segment filled (gold for the base set, mystic for the night
+ *  edition). Read-only for guests. */
+function Segments({ label, items, onPick, readOnly, height, night: dark }: {
+  label: string; items: { id: string; label: string; sub?: string; on: boolean }[]; onPick: (id: string) => void; readOnly: boolean; height: number; night: boolean
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} style={{ flex: 'none', display: 'flex', height, border: '2.5px solid ' + color.ink, borderRadius: 6, boxShadow: '3px 3px 0 ' + (dark ? '#000' : color.ink), overflow: 'hidden',
+      background: dark ? night.band : color.card }}>
+      {items.map((it, i) => (
+        <button key={it.id} role="radio" aria-checked={it.on} disabled={readOnly} onClick={readOnly || it.on ? undefined : () => onPick(it.id)}
+          style={{ flex: 1, minWidth: 0, padding: '0 4px', borderLeft: i ? '2px solid ' + color.ink : 0, border: 0, ...(i ? { borderLeft: '2px solid ' + color.ink } : {}),
+            background: it.on ? (dark ? night.mysticDeep : color.gold) : 'transparent', color: it.on ? (dark ? color.white : color.ink) : dark ? color.mutedOnInk : color.ink,
+            display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, cursor: readOnly ? 'default' : 'pointer', opacity: readOnly && !it.on ? 0.7 : 1 }}>
+          <span style={{ fontFamily: font.display, fontSize: 18, letterSpacing: '.04em', lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{it.label}</span>
+          {it.sub ? <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 10.5, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{it.sub}</span> : null}
+        </button>
+      ))}
+    </div>
   )
 }

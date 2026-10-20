@@ -504,7 +504,7 @@ function defendedStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnsw
 // ── Abilities you use: characters, and Locations' "Once per turn" ───────────────────────────────────────────────
 
 export interface DcAbility {
-  /** what useDcAbility takes: a character id, or a Location instance */
+  /** what activateDcAbility takes: a character id, or a Location instance */
   key: string
   /** the character or Location it belongs to (an id or an instance) */
   source: string
@@ -571,7 +571,7 @@ export function dcAbilities(st: DcState, pid: string): DcAbility[] {
 }
 
 /** Use an ability from dcAbilities. */
-export function useDcAbility(st: DcState, pid: string, key: string): DcState | null {
+export function activateDcAbility(st: DcState, pid: string, key: string): DcState | null {
   const a = dcAbilities(st, pid).find(x => x.key === key)
   if (!a || !a.ready) return null
   const s: DcState = clone(st)

@@ -8,6 +8,10 @@ import { useIsAway } from '../design/roomCodeContext'
 import { viewH } from '../design/simulate'
 import { color, font } from '../components/dc/tokens'
 import { buzz } from '../components/dc/Frame'
+import { DcNight } from '../components/dc/night'
+import { LocationChips } from '../components/dc/LocationChips'
+import { AbilityChip, CharactersView, ScoreMedal, SealToast, TransformView } from '../components/dc/JldViews'
+import type { CharacterChoice } from '../components/dc/JldViews'
 import {
   AttackView, CardView, ChoiceView, HandView, HeroView, MenuView, HeroesDealtView, PilesView, PlayerView, RackView, RevealView, WatchView, YourTurnBanner,
 } from '../components/dc/Views'
@@ -19,8 +23,8 @@ import {
 } from '../components/dc/view'
 import { dcCard } from '../data/dcCards'
 import {
-  answerDc, answerForAway, baseId, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, playCard, printedPower, riddlerGain,
-  settleDc, superVillainCost,
+  answerDc, answerForAway, baseId, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, playCard, riddlerGain,
+  settleDc, superVillainCost, dcAbilities, activateDcAbility, transformReady, transformSource, vpOf,
 } from '../utils/dcLogic'
 
 type GameHook = ReturnType<typeof useGame>
@@ -43,7 +47,7 @@ export function DcGameScreen({ game, lab }: { game: GameHook; lab?: DcLabOptions
   const { dcGameState: gs, myPlayerId: me } = game
   const motion = useDcMotion({
     log: gs?.log, me, seats: gs?.seatOrder ?? [],
-    face: inst => faceOf(inst), isWeakness: inst => baseId(inst) === 'weakness',
+    face: inst => faceOf(inst), isWeakness: inst => baseId(inst).startsWith('weakness'),
     lineUp: gs?.lineUp ?? [], hand: gs?.players[me]?.hand ?? [], turn: gs?.turn?.pid ?? '',
     heroName: pid => heroName(gs?.players[pid]?.hero ?? ''),
     heroOf: pid => gs?.players[pid]?.hero ?? '',
@@ -55,7 +59,7 @@ export function DcGameScreen({ game, lab }: { game: GameHook; lab?: DcLabOptions
   const seenGs = useRef(gs)
   if (watch && seenGs.current !== gs) { seenGs.current = gs; monitor.room() }
   return (
-    <>
+    <DcNight.Provider value={gs?.set === 'jld'}>
       <MotionRoot {...motion.root} reduced={lab?.reduced}>
         {/* React's own timing of the screen's redraw, for the monitor (reported by development builds only) */}
         {watch ? (
@@ -65,7 +69,7 @@ export function DcGameScreen({ game, lab }: { game: GameHook; lab?: DcLabOptions
         ) : <DcGameBody game={game} motion={motion.api} initialView={lab?.view} />}
       </MotionRoot>
       {watch ? <MotionMonitor /> : null}
-    </>
+    </DcNight.Provider>
   )
 }
 
@@ -79,7 +83,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
 
   const [view, setView] = useState<'hand' | 'rack'>(initialView)
   const [zoom, setZoom] = useState<{ inst: string; from: 'hand' | 'lineUp' | 'kick' | 'superVillain' | 'look'; index?: number } | null>(null)
-  const [sheet, setSheet] = useState<{ kind: 'piles'; tab: string } | { kind: 'player'; pid: string } | null>(null)
+  const [sheet, setSheet] = useState<{ kind: 'piles'; tab: string } | { kind: 'player'; pid: string } | { kind: 'zone'; tab: string } | null>(null)
   const [selected, setSelected] = useState<string[]>([])
   const [choiceTab, setChoiceTab] = useState('')
   const [leaving, setLeaving] = useState(false)
@@ -208,6 +212,65 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   useEffect(() => { if (prompt?.kind === 'defend') buzz() }, [promptKey, prompt?.kind])
 
   const seats = useMemo(() => (gs ? seatsOf(gs, me, isAway) : []), [gs, me, isAway])
+
+  // ── Justice League Dark ──
+  const [charPick, setCharPick] = useState<string | null>(null)
+  // a Transform or Revert of yours this phone hasn't shown yet (the takeover waits for its button)
+  const [seenTf, setSeenTf] = useState(() => (gs ? lastN(gs, e => (e.kind === 'transform' || e.kind === 'revert') && e.by === me) : 0))
+  // the Sealed toast (yours), and others' Transforms, for 1.6 s
+  const [toast, setToast] = useState<{ n: number; title: string; line: string } | null>(null)
+  const seenToast = useRef(gs?.logCount ?? 0)
+  const toastTimer = useRef<number>()
+  useEffect(() => () => clearTimeout(toastTimer.current), [])
+  useEffect(() => {
+    if (!gs || gs.set !== 'jld') return
+    const fresh = gs.log.filter(e => e.n > seenToast.current)
+    seenToast.current = gs.logCount
+    const seals = fresh.filter(e => e.kind === 'seal' && e.by === me)
+    const others = fresh.filter(e => (e.kind === 'transform' || e.kind === 'revert') && e.by !== me)
+    let next: { title: string; line: string } | null = null
+    if (seals.length) {
+      const last = seals[seals.length - 1]
+      const pile = gs.players[me]?.scorePile ?? []
+      next = {
+        title: seals.length > 1 ? `${seals.length} SEALED` : `SEALED · ${last.card ? cardOf(last.card).name.toUpperCase() : ''}`,
+        line: `${fromWord(last.from)} · ${pile.length} in your score pile · ${vpOf(pile)} VP at the end`,
+      }
+    } else if (others.length) {
+      const e = others[others.length - 1]
+      next = { title: `${(gs.players[e.by]?.name ?? '').toUpperCase()} ${e.kind === 'transform' ? 'TRANSFORMED' : 'REVERTED'}`, line: logLine(gs, e) }
+    }
+    if (!next) return
+    const n = gs.logCount
+    setToast({ n, ...next })
+    clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => setToast(x => (x && x.n === n ? null : x)), 1600)
+  }, [gs, me])
+
+  // ── Justice League Dark · 02 · Characters dealt: everyone keeps one before the first turn ──
+  if (gs && gs.set === 'jld' && !gs.turn) {
+    const pend = gs.pending
+    const p = gs.players[me]
+    if (!pend || pend.cont.card !== '_setup' || !p) return null
+    const mine = pend.prompts[me]
+    const kept = pend.answers[me]?.option
+    const ids = p.dealt ?? mine?.options?.map(o => o.id) ?? []
+    const choices: CharacterChoice[] = ids.map(id => {
+      const lines = heroText(id).split('\n')
+      const paid = lines.find(l => /^Discard [^:]+: /.test(l))
+      return { id, name: heroName(id), text: lines.filter(l => l !== paid).join(' '), ...(paid ? { paid } : {}) }
+    })
+    const choosing = Object.keys(pend.prompts).filter(id => !pend.answers[id])
+    const status = gs.seatOrder.filter(id => id !== me).map(id => {
+      const name = gs.players[id]?.name ?? ''
+      return pend.answers[id] ? `${name} has chosen` : isAway(id) ? `${name} is away · chosen for them in ${Math.max(0, awayLeft(id))} s` : `${name} is choosing`
+    }).join(' · ')
+    return (
+      <CharactersView seats={seats} choices={choices} selected={kept ?? charPick} onSelect={setCharPick} status={status}
+        waitingFor={kept || !mine ? choosing.map(id => gs.players[id]?.name ?? '') : undefined}
+        onKeep={() => { if (charPick) void save(s => answerDc(s, me, { cards: [], option: charPick })) }} />
+    )
+  }
   if (!gs || !gs.turn) return null
   const t = gs.turn
   const p = gs.players[me]
@@ -215,9 +278,10 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const myTurn = t.pid === me
   const can = canAct(gs, me)
   const turnPlayer = gs.players[t.pid]
+  const jld = gs.set === 'jld'
 
   // ── Pieces every view uses ──
-  const played: TableCard[] = t.playedInsts.filter(inst => cardOf(inst).type !== 'location').map((inst, i) => ({
+  const played: TableCard[] = t.playedInsts.filter(inst => cardOf(inst).type !== 'location' && !cardOf(inst).ongoing).map((inst, i) => ({
     key: inst + '@' + i, card: faceOf(inst),
   }))
   const lineUp = (mine: boolean): LineUpProps => {
@@ -234,6 +298,10 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         affordable: mine && svCost !== null && svCost <= t.power, need: (svCost ?? 0) - t.power,
       } : null,
       weaknessCount: gs.weaknesses.length, mainDeckCount: gs.mainDeck.length,
+      ...(jld ? {
+        kickCard: { id: 'mysticRitual', name: 'Mystic Ritual', text: '+2 Power · Surge', empty: 'No Mystic Rituals left' },
+        zone: { count: gs.transformZone?.length ?? 0, onOpen: () => setSheet({ kind: 'zone', tab: 'zone' }) },
+      } : {}),
       onOpen: target => {
         if (target === 'kick') { const k = gs.kicks[gs.kicks.length - 1]; if (k) { motion.zoomFrom(A.kick); setZoom({ inst: k, from: 'kick' }) } }
         else if (target === 'superVillain') { const sv = gs.superVillains[0]; if (sv && gs.svFaceUp) { motion.zoomFrom(A.superVillain); setZoom({ inst: sv, from: 'superVillain' }) } }
@@ -260,6 +328,25 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       {turnBanner ? <YourTurnBanner key={turnBanner} /> : null}
     </>
   )
+  // Justice League Dark: your score pile, your abilities, what's in front of you (and Locations taken for the turn)
+  const borrowedChips = (pid: string) => (t.pid === pid ? t.borrowed.filter(b => b.control) : []).map(b => ({
+    card: faceOf(b.inst), note: b.owner ? `${gs.players[b.owner]?.name ?? ''}'s · till end of turn` : 'Line-Up · till end of turn',
+  }))
+  const lentChips = (pid: string) => t.borrowed.filter(b => b.control && b.owner === pid && t.pid !== pid).map(b => ({
+    card: faceOf(b.inst), note: `Lent to ${gs.players[t.pid]?.name ?? ''} · till end of turn`,
+  }))
+  const openInPlay = (id: string) => {
+    const inst = [...p.locations, ...t.borrowed.map(b => b.inst), ...gs.seatOrder.flatMap(x => gs.players[x].locations)].find(l => baseId(l) === id)
+    if (inst) setZoom({ inst, from: 'look' })
+  }
+  const myChips = jld ? (
+    <LocationChips locations={locations} onOpen={openInPlay} label={['IN FRONT', 'OF YOU']} borrowed={myTurn ? borrowedChips(me) : lentChips(me)}
+      before={<>
+        <ScoreMedal count={p.scorePile.length} onOpen={() => setSheet({ kind: 'piles', tab: 'score' })} />
+        {myTurn ? dcAbilities(gs, me).map(a => <AbilityChip key={a.key} a={a} onUse={key => void save(s => activateDcAbility(s, me, key))} />) : null}
+      </>} />
+  ) : undefined
+  const toastEl = toast ? <SealToast key={toast.n} title={toast.title} line={toast.line} /> : null
 
   // ── 1c · Heroes dealt, once, at the start ──
   if (!dealtSeen && p.hero) {
@@ -284,6 +371,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     })
     return (
       <RevealView card={faceOf(sv, false)} left={gs.superVillains.length} firstAppearance={attackText(baseId(sv), true)} chips={chips} compact={compact}
+        reward={cardOf(sv).reward} unavoidable={!!cardOf(sv).unavoidable}
         action={prompt ? 'YOUR CALL' : 'OK'} onAction={() => setSeenReveal(reveal.n)} />
     )
   }
@@ -322,15 +410,30 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     }
   }
 
+  // ── Justice League Dark · 05 · Transforming / Reverting: your card, on your phone, until you press on ──
+  const tfEntry = jld ? [...gs.log].reverse().find(e => (e.kind === 'transform' || e.kind === 'revert') && e.by === me) : undefined
+  if (tfEntry && tfEntry.n > seenTf && tfEntry.card) {
+    const from = faceOf(tfEntry.card, false)
+    const to = tfEntry.to ? faceOf(tfEntry.to, false) : null
+    const toHand = !!tfEntry.to && p.hand.some(c => baseId(c) === tfEntry.to)
+    const tf = tfEntry.kind === 'transform'
+    const where = !to ? '' : to.character ? 'in front of you for the rest of the game' : toHand ? 'into your hand' : 'into your discard pile'
+    const captions = tf
+      ? [`${from.name} → Sealed in your score pile`, to ? `${to.name} → from ${fromWord(tfEntry.from).toLowerCase()}, ${where}` : 'None left to gain: you gain nothing.']
+      : [`${from.name} → ${baseId(tfEntry.card) === 'darkRaven' ? 'back to the Transformation Zone' : 'Sealed in your score pile'}`, to ? `${to.name} → out of your score pile, into your discard pile` : 'It wasn’t in your score pile: nothing comes back.']
+    return <TransformView kind={tf ? 'transform' : 'revert'} from={from} to={to} captions={captions} action={toHand ? 'INTO YOUR HAND ✓' : 'OK ✓'} onDone={() => setSeenTf(tfEntry.n)} />
+  }
+
   // ── S5 · A choice a card asks for ──
   if (prompt) {
     const act = actOf(prompt)
-    const cards: ChoiceCard[] = prompt.cards.map(c => ({ key: c, card: faceOf(c), pile: pileOf(gs, me, c) }))
+    // an option about cards (a Transform, a look at a deck) shows them; a choice offers its cards
+    const cards: ChoiceCard[] = (prompt.kind === 'option' ? prompt.show ?? [] : prompt.cards).map(c => ({ key: c, card: faceOf(c), pile: pileOf(gs, me, c) }))
     const piles = [...new Set(cards.map(c => c.pile))]
     const tab = piles.includes(choiceTab) ? choiceTab : piles[0] ?? ''
     const answer = (cardsChosen: string[], option?: string) => void save(s => answerDc(s, me, { cards: cardsChosen, ...(option ? { option } : {}) }))
     const source = askingCardOf(prompt)
-    const readInst = reading === 'source' ? source : reading && prompt.cards.includes(reading) ? reading : null
+    const readInst = reading === 'source' ? source : reading && (prompt.cards.includes(reading) || prompt.show?.includes(reading)) ? reading : null
     return (
       <>
       {readInst ? (
@@ -380,19 +483,23 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const price = isSv ? superVillainCost(gs) ?? cost : cost
     const buy = (b: Parameters<typeof buyCard>[2]) => ({ label: `${isSv ? 'DEFEAT' : 'BUY'} FOR ${price}`, onPress: () => { setZoom(null); void save(s => buyCard(s, me, b)) } })
     const affordable = can && price <= t.power
-    const action = inHand && can ? { label: `PLAY IT${printedPower(baseId(c)) ? ' · +' + printedPower(baseId(c)) : ''}`, onPress: () => { motion.keepFrom(A.cover, A.hand(c)); setZoom(null); void save(s => playCard(s, me, c)) } }
+    const pw = faceOf(c).power
+    const isWeak = jld && baseId(c) === 'weaknessJld'
+    const playable = inHand && can && (!isWeak || p.hand.length >= 3)
+    const action = playable ? { label: isWeak ? 'RETURN IT · DISCARD 2' : `PLAY IT${pw ? ' · +' + pw : ''}`, onPress: () => { motion.keepFrom(A.cover, A.hand(c)); setZoom(null); void save(s => playCard(s, me, c)) } }
       : inLine && affordable ? buy({ from: 'lineUp', inst: c })
       : isKick && affordable && gs.kicks.length ? buy({ from: 'kick' })
       : isSv && affordable ? buy({ from: 'superVillain' })
       : null
     const where = inHand ? `YOUR HAND · ${p.hand.indexOf(c) + 1} OF ${p.hand.length}`
       : inLine ? `LINE-UP · ${(zoom.index ?? gs.lineUp.indexOf(c)) + 1} OF ${gs.lineUp.length}`
-      : isKick ? `KICK · ${gs.kicks.length} LEFT`
+      : isKick ? `${jld ? 'MYSTIC RITUAL' : 'KICK'} · ${gs.kicks.length} LEFT`
       : isSv ? `SUPER-VILLAIN · ${gs.superVillains.length} LEFT` : typeWord(c)
     const fa = isSv ? cardOf(c).firstAppearance : undefined
+    const note = jld ? zoomNote(gs, me, c, isSv) : fa ? `First Appearance (already happened): ${attackText(baseId(c), true)}` : ''
     return (
       <CardView card={isSv ? { ...faceOf(c, false), cost: price } : faceOf(c, false)} where={where} power={myTurn ? t.power : 0} onBack={() => setZoom(null)} action={action}
-        footer={fa ? <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: color.muted }}>First Appearance (already happened): {attackText(baseId(c), true)}</div> : undefined} />
+        footer={note ? <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: cardOf(c).transformed ? color.mutedOnInk : color.muted }}>{note}</div> : undefined} />
     )
   }
 
@@ -408,6 +515,9 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       { id: 'discard', label: 'Discard', cards: group(p.discard), note: p.discard.length ? `Top card: ${cardOf(p.discard[p.discard.length - 1]).name}. Others see only that one.` : undefined },
       { id: 'deck', label: 'Deck', cards: group(p.deck), note: 'Your deck, in no order: what’s left to draw before the next shuffle.' },
       ...(p.underHero.length ? [{ id: 'under', label: 'Under hero', cards: group(p.underHero), note: 'Atrocitus put these under your hero. They go back on top of your deck when he’s defeated.' }] : []),
+      ...(jld ? [{ id: 'score', label: 'Score pile', cards: group(p.scorePile),
+        note: p.scorePile.length ? `Out of your deck for good. Counts at the end: ${vpOf(p.scorePile)} VP, ${new Set(p.scorePile.map(c => cardOf(c).type).filter(x => x !== 'none' && x !== 'weakness')).size} card types. Super-Villains count as Villains.` : 'Nothing Sealed yet.' }] : []),
+      ...(jld && p.locations.length ? [{ id: 'inPlay', label: 'In play', cards: group(p.locations), note: 'Ongoing: in front of you for the rest of the game.' }] : []),
     ]
     return (
       <>
@@ -416,13 +526,28 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       </>
     )
   }
+  if (sheet?.kind === 'zone') {
+    const group = (list: string[]) => {
+      const m = new Map<string, { key: string; card: ReturnType<typeof faceOf>; count: number }>()
+      for (const c of list) { const id = baseId(c); const g = m.get(id); if (g) g.count += 1; else m.set(id, { key: c, card: faceOf(c), count: 1 }) }
+      return [...m.values()].sort((a, b) => a.card.name.localeCompare(b.card.name))
+    }
+    const held = gs.seatOrder.flatMap(id => { const q = gs.players[id]; return [...q.hand, ...q.deck, ...q.discard, ...q.scorePile, ...q.locations, ...(t.pid === id ? t.played : [])].filter(c => cardOf(c).transformed).map(c => [id, c] as const) })
+    const who = [...new Set(held.map(([id]) => id))].map(id => `${id === me ? 'You have' : (gs.players[id]?.name ?? '') + ' has'} ${held.filter(([x]) => x === id).map(([, c]) => cardOf(c).name).join(', ')}.`)
+    const tabs: PileTab[] = [
+      { id: 'zone', label: 'In the zone', cards: group(gs.transformZone ?? []), note: 'Shared, open to everyone, not for sale. A card comes out only when its other side Transforms.' },
+      { id: 'out', label: 'Out', cards: group(held.map(([, c]) => c)), note: who.join(' ') || 'None are out yet.' },
+    ]
+    return <PilesView title="TRANSFORMATION ZONE" tabs={tabs} tab={sheet.tab} onTab={tab => setSheet({ kind: 'zone', tab })} onBack={() => setSheet(null)} onCard={key => setZoom({ inst: key, from: 'look' })} />
+  }
   if (sheet?.kind === 'player' && gs.players[sheet.pid]) {
     const q = gs.players[sheet.pid]
     const top = q.discard[q.discard.length - 1]
     return (
       <PlayerView seats={seats} name={q.name} hero={(q.hero || undefined) as HeroId | undefined} heroName={heroName(q.hero)} ability={heroText(q.hero)} frozen={!!q.heroDown}
         deck={q.deck.length} hand={q.hand.length} discard={q.discard.length} locations={q.locations.map(l => faceOf(l))} discardTop={top ? faceOf(top) : null}
-        onCard={id => { const inst = [...q.locations, ...q.discard].find(c => baseId(c) === id); if (inst) setZoom({ inst, from: 'look' }) }}
+        scorePile={jld ? { cards: q.scorePile.map(c => faceOf(c)), vp: vpOf(q.scorePile) } : undefined}
+        onCard={id => { const inst = [...q.locations, ...q.discard, ...q.scorePile].find(c => baseId(c) === id); if (inst) setZoom({ inst, from: 'look' }) }}
         onBack={() => setSheet(null)} />
     )
   }
@@ -437,14 +562,15 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const before = undoStack.current[undoStack.current.length - 1]
     const onUndo = before && can && !busy ? () => void save(s => undoTo(before, s, me), true) : undefined
     const rackEl = (
-      <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => turnPage('hand')}
+      <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => turnPage('hand')} chipRow={jld ? myChips : undefined} toast={toastEl}
         lineUp={lineUp(true)} bought={t.gained.map(c => faceOf(c))} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo}
         riddler={t.riddler ? { canPay: can && t.power >= 3 && gs.mainDeck.length > 0, onPay: () => void save(s => riddlerGain(s, me)) } : undefined}
         onEndTurn={() => { if (!can || busy) return; setView('hand'); void save(s => endTurn(s, me)) }} />
     )
     const handEl = (
       <HandView seats={seats} onSeat={onSeat} played={played} power={t.power} note={note} compact={compact}
-        hand={p.hand.map(c => ({ key: c, card: faceOf(c) }))} onCard={key => { motion.zoomFrom(A.hand(key)); setZoom({ inst: key, from: 'hand' }) }}
+        hand={p.hand.map(c => ({ key: c, card: jld ? { ...faceOf(c), ...footOf(gs, me, c) } : faceOf(c) }))} onCard={key => { motion.zoomFrom(A.hand(key)); setZoom({ inst: key, from: 'hand' }) }}
+        chipRow={myChips} toast={toastEl}
         deck={p.deck.length} discard={p.discard.length} onRack={() => turnPage('rack')}
         locations={locations} onLocation={openLocation} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo}
         underHero={underCards} onUnder={readUnder} />
@@ -474,6 +600,10 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       power={t.power} played={played} bought={t.gained.length ? faceOf(t.gained[t.gained.length - 1]) : null}
       live={live || `${turnPlayer?.name ?? ''} is choosing what to play.`} lineUp={lineUp(false)}
       youHero={heroName(p.hero)} handCount={p.hand.length} onHand={() => setSheet({ kind: 'piles', tab: 'hand' })} underHero={underCards} onUnder={readUnder}
+      chipRow={jld ? (
+        <LocationChips locations={turnPlayer ? turnPlayer.locations.map(l => faceOf(l)) : []} onOpen={openInPlay} label={['IN FRONT', 'OF ' + (turnPlayer?.name ?? '').toUpperCase()]}
+          borrowed={borrowedChips(t.pid).map(b => (b.note.startsWith(p.name + "'s") ? { ...b, note: 'Yours · lent till end of turn' } : b))} />
+      ) : undefined} toast={toastEl}
       onSkip={dcAmHost && turnAway && canAct(gs, t.pid) ? () => void save(s => endTurn(s, t.pid)) : undefined}
       banner={banner} onHero={() => setHeroOpen(true)} />
   )
@@ -485,9 +615,53 @@ function pileOf(st: DcState, me: string, inst: string): string {
   if (p.hand.includes(inst)) return 'Hand'
   if (p.discard.includes(inst)) return 'Discard'
   if (st.lineUp.includes(inst)) return 'Line-Up'
+  if (p.scorePile.includes(inst)) return 'Score pile'
+  if (p.locations.includes(inst)) return 'In play'
   if (p.deck.includes(inst)) return 'Deck'
   if (st.turn?.playedInsts.includes(inst)) return 'Played'
+  if (st.destroyed.includes(inst)) return 'Destroyed'
   return 'Revealed'
+}
+
+/** Where a Sealed or Transformed card came from, in words. */
+function fromWord(from: string | undefined): string {
+  switch (from) {
+    case 'hand': return 'From your hand'
+    case 'discard': return 'From your discard pile'
+    case 'deck': return 'From your deck'
+    case 'played': case 'locations': return 'From your play area'
+    case 'lineUp': return 'From the Line-Up'
+    case 'mainDeck': return 'From the main deck'
+    case 'destroyed': return 'From the destroyed pile'
+    case 'scorePile': return 'From your score pile'
+    case 'transformZone': return 'From the Transformation Zone'
+    case 'kick': return 'From the Mystic Ritual stack'
+    default: return 'Sealed'
+  }
+}
+
+/** Justice League Dark: the strip at the foot of a card in your hand (TRANSFORM READY, or a Weakness to return). */
+function footOf(st: DcState, me: string, inst: string): Partial<ReturnType<typeof faceOf>> {
+  if (baseId(inst) === 'weaknessJld') {
+    const enough = st.players[me].hand.length >= 3
+    return { foot: { text: enough ? '↩ DISCARD 2 TO RETURN' : 'NEED 2 OTHER CARDS', tone: 'muted' } }
+  }
+  return transformReady(st, me, inst) ? { foot: { text: '✦ TRANSFORM READY', tone: 'mystic' } } : {}
+}
+
+/** Justice League Dark: the line under a card read in full: what it Transforms into and where that is, what it Reverts
+ *  to, a Nemesis's Reward. */
+function zoomNote(st: DcState, me: string, inst: string, isSv: boolean): string {
+  const c = cardOf(inst)
+  const parts: string[] = []
+  if (isSv && c.firstAppearance) parts.push(`First Appearance (already happened): ${attackText(baseId(inst), true)}`)
+  for (const into of c.transformsInto ?? []) {
+    const src = transformSource(st, me, into)
+    const name = into === 'mysticRitual' ? 'a Mystic Ritual' : faceOf(into).name
+    parts.push(`Transforms into ${name}: ${src === 'character' ? 'put in front of you' : src ? (src.from === 'scorePile' ? 'from your score pile' : src.from === 'transformZone' ? 'from the Transformation Zone' : src.from === 'kick' ? 'from its stack' : 'from the destroyed pile') : 'none left'}.`)
+  }
+  if (c.revertsTo) parts.push(`Reverts to ${faceOf(c.revertsTo).name}, from your score pile.`)
+  return parts.join(' ')
 }
 
 const typeWord = (inst: string) => {

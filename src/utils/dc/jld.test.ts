@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { DcAnswer, DcPrompt, DcState } from '../../types/dc'
 import {
   answerDc, baseId, buildDcPlayer, buildInitialDcState, buyCard, canAct, cardOf, dcAbilities, endTurn, normalizeDc,
-  ownedCards, playCard, priceOf, setDcOptions, startDc, undoTo, undoable, useDcAbility,
+  ownedCards, playCard, priceOf, setDcOptions, startDc, undoTo, undoable, activateDcAbility,
 } from '../dcLogic'
 import { JLD_MAIN_DECK, JLD_TRANSFORMED } from '../../data/dcJldCards'
 import * as cardsMod from '../../data/dcJldCards'
@@ -209,7 +209,7 @@ describe('Justice League Dark: the rulebook examples', () => {
     st.lineUp = ['ember#0', 'nickNecro#0', 'kentNelson#0', 'ankhPortal#0', 'dreamstone#0']
     st = playCard(st, 'p0', 'khalidNassour#0')!
     expect(dcAbilities(st, 'p0').find(x => x.key === 'ragman')!.ready).toBe(true)
-    st = useDcAbility(st, 'p0', 'ragman')!
+    st = activateDcAbility(st, 'p0', 'ragman')!
     expect([...st.pending!.prompts.p0.cards].sort()).toEqual(['ember#0', 'nickNecro#0'])
     st = answerDc(st, 'p0', { cards: ['ember#0'] })!
     expect(st.players.p0.scorePile).toEqual(['ember#0'])
@@ -303,7 +303,7 @@ describe('Justice League Dark: whole games', () => {
           let next: DcState | null = null
           const ready = dcAbilities(st, pid).filter(a => a.ready)
           if (roll > 0.93 && stack.length) next = undoTo(stack.pop()!, st, pid)
-          else if (ready.length && roll < 0.1) { next = useDcAbility(st, pid, ready[Math.floor(r() * ready.length)].key); if (next) abilitiesUsed++ }
+          else if (ready.length && roll < 0.1) { next = activateDcAbility(st, pid, ready[Math.floor(r() * ready.length)].key); if (next) abilitiesUsed++ }
           else if (p.hand.length && roll < 0.75) next = playCard(st, pid, p.hand[Math.floor(r() * p.hand.length)])
           else if (roll < 0.93) {
             const opts = [{ from: 'superVillain' as const }, { from: 'kick' as const }, ...st.lineUp.filter(Boolean).map(inst => ({ from: 'lineUp' as const, inst }))]

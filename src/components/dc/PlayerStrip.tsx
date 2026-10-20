@@ -1,7 +1,7 @@
 import React from 'react';
 import type { HeroId } from './types';
 import { HeroDisc } from './marks';
-import { color, font } from './tokens';
+import { color, font, night } from './tokens';
 
 export interface Seat {
   id: string;
@@ -14,6 +14,18 @@ export interface Seat {
   away?: boolean;
   /** Captain Cold: hero turned face down (proposed). */
   heroFaceDown?: boolean;
+  /** Justice League Dark: how many cards are in their score pile (every seat shows it) */
+  sealed?: number;
+  /** Justice League Dark: a Location of theirs is borrowed this turn (their seat is dashed) */
+  lending?: boolean;
+}
+
+/** The score-pile count on a seat: the seal mark and the number, mystic. */
+function SealCount({ n }: { n: number }) {
+  return (
+    <span aria-label={n + ' Sealed'} style={{ position: 'absolute', right: -6, bottom: -4, minWidth: 18, height: 16, padding: '0 3px', borderRadius: 8, background: night.mysticDeep, color: color.white,
+      border: '1.5px solid ' + night.mystic, fontFamily: font.display, fontSize: 11.5, lineHeight: '14px', textAlign: 'center', boxSizing: 'border-box' }}>⦿{n}</span>
+  );
 }
 
 export interface PlayerStripProps {
@@ -37,8 +49,8 @@ export function PlayerStrip({ seats, note, onSeatPress, onHeroPress }: PlayerStr
         if (s.isYou) {
           return (
             <div key={s.id} data-dc={'seat:' + s.id} style={hit} onClick={press} aria-label={'You' + (s.isTurn ? ', your turn' : '') + ': menu'}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 7, background: color.ink, color: color.card, borderRadius: 20, padding: '3px 12px 3px 3px' }}>
-                <div style={{ width: 30, height: 30, borderRadius: '50%', background: color.gold, color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 18 }}>{s.initial}</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7, background: color.ink, color: color.card, borderRadius: 20, padding: '3px 12px 3px 3px', border: s.lending ? '2px dashed ' + night.mystic : undefined }}>
+                <div style={{ position: 'relative', width: 30, height: 30, borderRadius: '50%', background: color.gold, color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 18 }}>{s.initial}{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}</div>
                 <div style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.04em' }}>{s.isTurn ? '▶ YOU' : 'YOU'}</div>
                 {/* the menu (room code, your cards, your hero, leave) is behind YOU */}
                 <div aria-hidden style={{ fontSize: 14, lineHeight: 1, opacity: 0.85 }}>☰</div>
@@ -49,8 +61,8 @@ export function PlayerStrip({ seats, note, onSeatPress, onHeroPress }: PlayerStr
         if (s.isTurn) {
           return (
             <div key={s.id} data-dc={'seat:' + s.id} style={hit} onClick={press} aria-label={s.name + "'s turn"}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, background: color.gold, border: '2px solid ' + color.ink, borderRadius: 20, padding: '1px 10px 1px 1px' }}>
-                <span data-dc={'disc:' + s.id} style={{ display: 'inline-flex' }}><HeroDisc hero={s.hero} size={30} faceDown={s.heroFaceDown} away={s.away} /></span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, background: color.gold, border: '2px ' + (s.lending ? 'dashed' : 'solid') + ' ' + color.ink, borderRadius: 20, padding: '1px 10px 1px 1px' }}>
+                <span data-dc={'disc:' + s.id} style={{ position: 'relative', display: 'inline-flex' }}><HeroDisc hero={s.hero} size={30} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}</span>
                 <div style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.04em' }}>▶ {s.name.toUpperCase()}</div>
               </div>
             </div>
@@ -58,7 +70,7 @@ export function PlayerStrip({ seats, note, onSeatPress, onHeroPress }: PlayerStr
         }
         return (
           <div key={s.id} data-dc={'seat:' + s.id} style={{ ...hit, width: 44, justifyContent: 'center', margin: '-4px -5px' }} onClick={press} aria-label={s.name + (s.heroName ? ', ' + s.heroName : '') + (s.away ? ', away' : '')}>
-            <span data-dc={'disc:' + s.id} style={{ display: 'inline-flex' }}><HeroDisc hero={s.hero} size={34} faceDown={s.heroFaceDown} away={s.away} /></span>
+            <span data-dc={'disc:' + s.id} style={{ position: 'relative', display: 'inline-flex', borderRadius: '50%', outline: s.lending ? '2px dashed ' + night.mystic : undefined, outlineOffset: 1 }}><HeroDisc hero={s.hero} size={34} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}</span>
           </div>
         );
       })}

@@ -9,6 +9,6 @@ export {
 } from './dc/core'
 export type { DcBuy } from './dc/core'
 export { SUPER_VILLAINS_IN_GAME, fivesOf, printedPower, riddlerGain } from './dc/base'
-export { characterName, dcAbilities, lentBy, nemesisCounts, transformReady, transformSource, transforms, useDcAbility } from './dc/jld'
+export { characterName, dcAbilities, lentBy, nemesisCounts, transformReady, transformSource, transforms, activateDcAbility } from './dc/jld'
 export type { DcAbility } from './dc/jld'
 export { jldPrintedPower } from './dc/jldCards'

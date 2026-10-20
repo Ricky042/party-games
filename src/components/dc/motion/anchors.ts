@@ -20,6 +20,8 @@ export const A = {
   kick: 'kick', superVillain: 'superVillain', mainDeck: 'mainDeck', deck: 'deck', discard: 'discard',
   burst: 'burst', justBought: 'justBought', yourHand: 'yourHand', cover: 'cover',
   takeover: 'takeover', attackCard: 'attackCard', revealTravel: 'revealTravel',
+  /** Justice League Dark: your score-pile medal */
+  scorePile: 'scorePile',
 } as const
 
 export const findEl = (root: HTMLElement | null, name: string) =>

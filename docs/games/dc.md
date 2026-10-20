@@ -33,7 +33,9 @@ appear as text only; no characters, logos or published art.
   `LineUp`, `LocationChips`, `PlayerStrip`, `Sheet`, `BottomBar`), used as given; ours: `Frame.tsx` (the screen
   frame, rays, display words), `Views.tsx` (each screen as a plain view), `view.ts` (engine → faces and wording).
 - **Screens:** `DcLobbyScreen` (S1), `DcGameScreen` (1c heroes dealt, S2 hand and rack, S3 watching, S4 attack, S5
-  choice, S6 card / piles / player, S7 Super-Villain revealed), `DcEndScreen` (S8).
+  choice, S6 card / piles / player, S7 Super-Villain revealed), `DcEndScreen` (S8). The same screens play Justice
+  League Dark, in a night edition with its own parts (`JldViews.tsx`): `docs/games/dc-jld.md`, "Screens as built".
+  `dcJldScreens.test.ts` renders that set's games from every seat.
 - **Reading while choosing:** every card in a choice has READ in its corner (opens it in full over the choice; tapping
   the card still picks it), and the card asking can be tapped to read. An option prompt (Black Manta) shows its card.
 - **Atrocitus:** his First Appearance logs `tuck` for each card it puts under a hero, his defeat `untuck` for each going

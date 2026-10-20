@@ -17,6 +17,20 @@ export interface CardFaceData {
   superVillain?: boolean;
   /** The +Power shown on a played mini cover, when known. */
   power?: number;
+  // Justice League Dark (final_A/dc-jld/README.md §2)
+  /** a Transformed card: dark with a mystic edge at every size; `from` names the card it came from */
+  transformed?: boolean;
+  from?: string;
+  /** a Transform card (it names what it becomes): "✦ Transforms" on its type line */
+  transforms?: boolean;
+  /** the blue banner: what the card does when Sealed, destroyed or discarded */
+  banner?: string;
+  /** a Nemesis's level, 1 to 4 */
+  level?: number;
+  /** a character (a choice of characters shows them as cards) */
+  character?: boolean;
+  /** a strip across the foot of a tile in the hand: ready to Transform, or a Weakness you can return */
+  foot?: { text: string; tone: 'mystic' | 'muted' };
 }
 
 export interface ArtLayer { d: string; fill: string; stroke?: string; strokeWidth?: number }

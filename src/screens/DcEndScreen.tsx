@@ -5,7 +5,8 @@ import { ConfirmRoomExit } from '../components/shared'
 import { DcFrame, RaysLayer, Shout, mo } from '../components/dc/Frame'
 import { BottomBar, PrimaryButton, SecondaryButton, WaitingButton } from '../components/dc/BottomBar'
 import { HeroDisc, VpMark } from '../components/dc/marks'
-import { color, font, radius, shadow, typeLabel } from '../components/dc/tokens'
+import { color, font, night, onGround, radius, shadow, typeLabel } from '../components/dc/tokens'
+import { DcNight } from '../components/dc/night'
 import { faceOf, heroName } from '../components/dc/view'
 import { CardView, PilesView } from '../components/dc/Views'
 import type { PileTab } from '../components/dc/Views'
@@ -51,7 +52,14 @@ export function DcEndScreen({ game }: { game: GameHook }) {
   }
   const winnerNames = winners.map(id => (id === me ? 'YOU' : gs.players[id]?.name.toUpperCase() ?? ''))
   const winnerScore = scores.find(s => s.pid === winners[0])
-  const why = gs.superVillains.length === 0 ? ['ALL 8', 'VILLAINS', 'DOWN'] : ['THE RACK', 'RAN', 'DRY']
+  const jld = gs.set === 'jld'
+  const why = gs.superVillains.length === 0 ? (jld ? ['THE LAST', 'VILLAIN', 'FELL'] : ['ALL 8', 'VILLAINS', 'DOWN']) : ['THE RACK', 'RAN', 'DRY']
+  /** Justice League Dark: VP split into deck and score pile, and the Weaknesses' cost */
+  const splitLine = (pid: string) => {
+    const sc = scores.find(x => x.pid === pid)
+    if (!jld || !sc) return ''
+    return `Deck ${sc.vp - (sc.pileVp ?? 0)} · ⦿ Score pile ${sc.pileVp ?? 0}${sc.weaknesses ? ` · Weakness ×${sc.weaknesses} −${2 * sc.weaknesses}` : ''}`
+  }
 
   const cardsOf = (pid: string) => (gs.players[pid] ? ownedCards(gs.players[pid]) : [])
   /** "+5s 1 of 2" for a row: how many of the player's +5 cards paid (copies, not kinds) */
@@ -68,6 +76,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
   }
 
   return (
+    <DcNight.Provider value={jld}>
     <DcFrame>
       <div style={{ flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 58 }}>
         <Shout size={66} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--k': 1.6 })}>THE END</Shout>
@@ -78,7 +87,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
 
       <div className="dc-anim dc-slam dc-ease-snap" style={{ flex: 'none', position: 'relative', overflow: 'hidden', minHeight: 92, border: '2.5px solid ' + color.ink, borderRadius: radius.cover,
         boxShadow: '4px 4px 0 ' + color.ink, display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', ...mo({ '--d': '240ms', '--t': '1500ms', '--k': 1.5, '--ra': '-4deg' }) }}>
-        <RaysLayer a={color.gold} b="#f7d96e" />
+        {jld ? <RaysLayer a={night.ground} b="#173b3f" /> : <RaysLayer a={color.gold} b="#f7d96e" />}
         <div style={{ position: 'relative' }}><HeroDisc hero={(gs.players[winners[0]]?.hero || undefined) as HeroId | undefined} size={64} /></div>
         <div style={{ position: 'relative', minWidth: 0 }}>
           <div style={{ fontFamily: font.display, fontSize: winnerNames.length > 1 ? 30 : 40, lineHeight: 0.95, letterSpacing: '.03em' }}>
@@ -90,7 +99,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
         </div>
       </div>
 
-      <div style={{ flex: 'none', display: 'grid', gridTemplateColumns: '22px 1fr 44px 58px 50px', gap: 4, padding: '0 8px', fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: color.muted }}>
+      <div style={{ flex: 'none', display: 'grid', gridTemplateColumns: '22px 1fr 44px 58px 50px', gap: 4, padding: '0 8px', fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: onGround.muted }}>
         <div>#</div><div>PLAYER</div><div>VP</div><div>VILLAINS</div><div>WEAK</div>
       </div>
       <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -111,7 +120,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
                     {(p?.name ?? '').toUpperCase()}{s.pid === me ? <span style={{ marginLeft: 5, background: color.ink, color: color.card, fontFamily: font.body, fontSize: 10.5, padding: '1px 4px' }}>YOU</span> : null}
                   </div>
                   <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 11, color: color.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {[heroName(p?.hero ?? ''), fivesLine(s.pid), 'tap for cards'].filter(Boolean).join(' · ')}
+                    {jld ? splitLine(s.pid) : [heroName(p?.hero ?? ''), fivesLine(s.pid), 'tap for cards'].filter(Boolean).join(' · ')}
                   </div>
                 </div>
               </div>
@@ -122,9 +131,10 @@ export function DcEndScreen({ game }: { game: GameHook }) {
           )
         })}
       </div>
-      <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 600, fontSize: 12, color: color.muted, lineHeight: 1.3 }}>
-        VP counts every card in each deck, Weaknesses −1 each. A tie goes to whoever defeated more Super-Villains.
-        Tap a player to see their cards.
+      <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 600, fontSize: 12, color: onGround.muted, lineHeight: 1.3 }}>
+        {jld
+          ? 'VP counts every card in each deck and score pile, Weaknesses −2 each. Ties: more Super-Villains, then more cards in the deck. Tap a player to see their cards.'
+          : 'VP counts every card in each deck, Weaknesses −1 each. A tie goes to whoever defeated more Super-Villains. Tap a player to see their cards.'}
       </div>
 
       {viewing && gs.players[viewing] ? (() => {
@@ -139,10 +149,12 @@ export function DcEndScreen({ game }: { game: GameHook }) {
         const score = scores.find(x => x.pid === viewing)
         const kinds: [string, string, (c: string) => boolean][] = [
           ['sv', 'Super-Villains', c => !!cardOf(c).superVillain],
-          ...(['hero', 'villain', 'equipment', 'superPower', 'location', 'starter', 'weakness'] as const).map(t => [t, typeLabel[t], (c: string) => cardOf(c).type === t && !cardOf(c).superVillain] as [string, string, (c: string) => boolean]),
+          ...(['hero', 'villain', 'equipment', 'superPower', 'location', 'starter', 'weakness', 'none'] as const).map(t => [t, typeLabel[t] || 'No type', (c: string) => cardOf(c).type === t && !cardOf(c).superVillain] as [string, string, (c: string) => boolean]),
         ]
+        const pile = gs.players[viewing].scorePile
         const tabs: PileTab[] = [
           { id: 'all', label: 'All', cards: group(cards), note: [`${cards.length} cards · ${score?.vp ?? 0} VP.`, ...fives].join(' ') },
+          ...(jld && pile.length ? [{ id: 'pile', label: 'Score pile', cards: group(pile), note: `Sealed: ${score?.pileVp ?? 0} VP of the ${score?.vp ?? 0}.` }] : []),
           ...kinds.map(([id, label, is]) => ({ id, label, cards: group(cards.filter(is)) })).filter(t => t.cards.length),
         ]
         return (
@@ -172,5 +184,6 @@ export function DcEndScreen({ game }: { game: GameHook }) {
           onConfirm={async () => { const k = confirming; setConfirming(null); await (k === 'close' ? closeRoom() : leaveGame()) }} />
       )}
     </DcFrame>
+    </DcNight.Provider>
   )
 }
