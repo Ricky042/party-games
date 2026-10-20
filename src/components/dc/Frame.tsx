@@ -1,23 +1,20 @@
 // The DC screens' frame and display pieces (HANDOFF_DC.md §2–§3): a full-height column on newsprint or ink, from
 // safeTop to the bottom bar; rays for takeovers; the gold display words (INCOMING!, NEW SUPER-VILLAIN!).
 import type React from 'react'
-import { color, font, ground, night, onGround, rays, space } from './tokens'
-import { useDcNight } from './night'
+import { color, font, ground, onGround, rays, space } from './tokens'
 
 /** Every DC screen: one vertical flex column, 12 px sides, the notch + 5 at the top, the bottom bar at the foot. */
 export function DcFrame({ children, on = 'newsprint', style, className }: {
   children: React.ReactNode; on?: 'newsprint' | 'ink' | 'none'; style?: React.CSSProperties; className?: string
 }) {
-  const dark = useDcNight()
-  // the night edition: the newsprint ground becomes ink, and what's drawn on it turns light (README §1)
-  const nightGround = dark && on === 'newsprint'
-  const bg = on === 'none' ? {} : nightGround ? { ...ground.ink, background: night.ground } : ground[on]
-  const vars = dark ? { '--dc-ground-muted': color.mutedOnInk, '--dc-ground-dash': 'rgba(143,211,208,.55)', '--dc-bar': night.bar } as React.CSSProperties : {}
+  // Justice League Dark keeps the newsprint ground (the user's call, #167): its dark band is the ritual circle. What's
+  // drawn on the ground reads the onGround tokens, so a dark ground could come back by setting them here.
+  const bg = on === 'none' ? {} : ground[on]
   return (
-    <div className={className} style={{ ...vars,
+    <div className={className} style={{
       position: 'relative', height: 'var(--pg-app-h, 100dvh)', overflow: 'hidden', boxSizing: 'border-box',
       paddingTop: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 5px)', paddingLeft: space.edge, paddingRight: space.edge,
-      display: 'flex', flexDirection: 'column', gap: space.block, color: on === 'ink' || nightGround ? color.card : color.ink, ...bg, ...style,
+      display: 'flex', flexDirection: 'column', gap: space.block, color: on === 'ink' ? color.card : color.ink, ...bg, ...style,
     }}>
       {children}
     </div>

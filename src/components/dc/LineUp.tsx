@@ -23,6 +23,8 @@ export interface LineUpProps {
   kickCard?: { id: string; name: string; text: string; empty: string };
   /** Justice League Dark: the Transformation Zone, opened to read (never bought) */
   zone?: { count: number; onOpen: () => void };
+  /** Justice League Dark: the rows only (the stacks are in their own row above, or not shown when watching) */
+  rowsOnly?: boolean;
   weaknessCount: number;
   mainDeckCount: number;
   /** Tapping a card (a row, the Kick or the Super-Villain) reads it in full; only its BUY strip buys. */
@@ -45,6 +47,7 @@ export function LineUp(p: LineUpProps) {
           buy={p.readOnly ? undefined : !!s.affordable} need={p.readOnly || s.affordable ? undefined : s.need}
           onPress={() => p.onOpen?.(i)} onBuy={!p.readOnly && s.affordable && p.onBuy ? () => p.onBuy!(i) : undefined} />
       ))}
+      {p.rowsOnly ? null : <>
       <div style={{ flex: 'none', display: 'grid', gridTemplateColumns: '1fr 2fr', gap: space.row, marginTop: 4 }}>
         {p.kick.count > 0 ? (
           <div role="button" data-dc="kick" aria-label={(p.kickCard?.name ?? 'Kick') + ', cost ' + (p.kick.cost ?? 3) + ', ' + p.kick.count + ' left'} onClick={() => p.onOpen?.('kick')}
@@ -91,6 +94,7 @@ export function LineUp(p: LineUpProps) {
           </button>
         ) : null}
       </div>
+      </>}
     </div>
   );
 }

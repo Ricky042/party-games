@@ -79,6 +79,7 @@ describe('Justice League Dark screens', () => {
       let moves = 0
       while (st.phase === 'playing' && moves++ < 4000) {
         if (moves % 3 === 0) for (const id of st.seatOrder) render(st, id)
+        if (moves % 5 === 0 && st.turn) renderToString(createElement(DcGameScreen, { game: fakeGame(st, st.turn.pid), lab: { view: 'rack' } }))
         if (st.pending) {
           const pid = Object.keys(st.pending.prompts).find(id => !st.pending!.answers[id])!
           st = answerDc(st, pid, randomAnswer(st.pending.prompts[pid], r)) ?? st

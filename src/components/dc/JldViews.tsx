@@ -1,6 +1,7 @@
 // Justice League Dark's own pieces for the DC screens (final_A/dc-jld/README.md "Ritual Circle"), as plain views: the
 // characters dealt (keep one), the Transform / Revert takeover, the Sealed toast, the ability chips, the score-pile
 // medal. Everything comes in as props; DcGameScreen decides. Built in the Newsstand parts and motion-dc.css classes.
+import { useState } from 'react'
 import type React from 'react'
 import type { CardFaceData } from './types'
 import type { Seat } from './PlayerStrip'
@@ -9,7 +10,8 @@ import { CardFace } from './CardFace'
 import { PlayerStrip } from './PlayerStrip'
 import { BottomBar, PrimaryButton, WaitingButton } from './BottomBar'
 import { DcFrame, RaysLayer, Shout, mo } from './Frame'
-import { color, font, night, radius } from './tokens'
+import { color, font, night, onGround, radius, typeLabel } from './tokens'
+import { TypeMark } from './marks'
 import { viewH } from '../../design/simulate'
 
 // ── The chip row ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -47,7 +49,7 @@ export function AbilityChip({ a, onUse }: { a: AbilityChipData; onUse: (key: str
     <button onClick={a.ready ? () => onUse(a.key) : undefined} disabled={!a.ready} aria-label={a.label + (a.ready ? '' : ', not now')}
       style={{ flex: 'none', minHeight: 44, padding: 0, background: 'transparent', border: 0, display: 'flex', alignItems: 'center', cursor: a.ready ? 'pointer' : undefined }}>
       <span style={{ display: 'flex', alignItems: 'center', gap: 6, maxWidth: 230, minHeight: 34, padding: '2px 4px 2px 9px', borderRadius: 17, border: '2px ' + (a.ready ? 'solid' : 'dashed') + ' ' + night.mystic,
-        background: 'transparent', color: color.card, opacity: a.ready ? 1 : 0.65 }}>
+        background: night.tfCard, color: color.card, opacity: a.ready ? 1 : 0.65 }}>
         <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11.5, lineHeight: 1.1, textAlign: 'left' }}>
           {a.paid ? <span style={{ display: 'block', fontSize: 9.5, letterSpacing: '.07em', color: night.mystic }}>PAY · ANY NUMBER OF TIMES</span> : null}
           {a.label}
@@ -133,6 +135,163 @@ export function RitualCircle({ cards, power, small, note, medal, bought }: {
         <div style={{ position: 'absolute', left: 12, right: 12, bottom: 2, zIndex: 25, textAlign: 'center', fontFamily: font.body, fontWeight: 600, fontSize: 11.5, color: color.mutedOnInk,
           whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{note}</div>
       ) : null}
+    </div>
+  )
+}
+
+// ── 03 · Your hand: a row you swipe ─────────────────────────────────────────────────────────────────────────────
+
+/** One line, always (README §1): from the drawn size down to 12, then an ellipsis. Bangers is about .45em a letter. */
+const fitName = (name: string, width: number, max = 19) => Math.max(12, Math.min(max, Math.floor(width / (0.45 * name.length))))
+
+/** A card in the hand (README §2 "Hand card"): 156 wide, the picture full width with the cost on its corner, the name
+ *  on one line, the blue banner, the text, and a foot line or strip (TRANSFORM READY, a Weakness to return). */
+function HandCardJ({ card, onPress, short, anchor }: { card: CardFaceData; onPress?: () => void; short: boolean; anchor: string }) {
+  const tf = !!card.transformed
+  const ink = tf ? color.card : color.ink
+  const edge = tf ? night.mystic : color.ink
+  return (
+    <div role={onPress ? 'button' : undefined} data-dc={anchor} onClick={onPress} aria-label={card.name + '. ' + card.text}
+      style={{ flex: 'none', width: 156, height: '100%', scrollSnapAlign: 'start', background: tf ? night.tfCard : color.card, color: ink, border: '2px solid ' + edge, borderRadius: 6,
+        boxShadow: tf ? '0 0 0 2px ' + color.ink + ', 3px 3px 0 2px #000' : '3px 3px 0 #000', display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative', cursor: onPress ? 'pointer' : undefined }}>
+      <div style={{ flex: 'none', height: short ? 78 : 118, position: 'relative', borderBottom: '2px solid ' + edge }}>
+        <CardArt cardId={card.id} type={card.type} iconSize={short ? 56 : 80} dot={4} fit style={{ position: 'absolute', inset: 0 }} />
+        <span style={{ position: 'absolute', left: 0, top: 0, minWidth: 26, height: 26, padding: '0 4px', boxSizing: 'border-box', background: tf ? night.mysticDeep : color.white,
+          color: tf ? color.white : color.ink, border: 'solid ' + edge, borderWidth: '0 2px 2px 0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 18 }}>{card.cost}</span>
+      </div>
+      <div style={{ flex: 'none', padding: '6px 8px 2px', fontFamily: font.display, fontSize: fitName(card.name, 140), lineHeight: 1, letterSpacing: '.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.name}</div>
+      {card.banner ? (
+        <div style={{ flex: 'none', margin: '0 8px 4px', display: 'flex', gap: 5, alignItems: 'center', background: night.mysticDeep, color: color.white, border: '1.5px solid ' + color.ink, borderRadius: 3,
+          padding: '3px 6px', fontFamily: font.body, fontWeight: 700, fontSize: 11.5, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden' }}><SealMark size={12} />On Seal</div>
+      ) : null}
+      <p style={{ margin: 0, padding: '0 8px', flex: '1 1 0', minHeight: 0, overflow: 'hidden', fontFamily: font.body, fontWeight: 700, fontSize: 13, lineHeight: 1.2 }}>{card.text}</p>
+      {card.foot ? (
+        <div style={{ flex: 'none', height: 23, display: 'flex', alignItems: 'center', gap: 5, padding: '1px 7px 0', borderTop: '2px solid ' + color.ink,
+          background: card.foot.tone === 'mystic' ? night.mysticDeep : color.muted, color: card.foot.tone === 'mystic' ? color.white : color.card,
+          fontFamily: font.body, fontWeight: 700, fontSize: 11, letterSpacing: '.04em', whiteSpace: 'nowrap', overflow: 'hidden' }}>{card.foot.text}</div>
+      ) : (
+        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 4, padding: '5px 8px 7px', fontFamily: font.body, fontWeight: 600, fontSize: 11.5, lineHeight: 1,
+          color: tf ? night.mystic : color.muted, whiteSpace: 'nowrap', overflow: 'hidden' }}>
+          <TypeMark type={card.type} size={12} />{tf ? 'Transformed · ' : ''}{typeLabel[card.type] || 'No type'} · {card.vp} VP
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** README §3 "Your hand": the cards in a row you swipe (gap 8), fading over the right 18%, with page dots. */
+export function HandRow({ cards, onCard, short }: { cards: { key: string; card: CardFaceData }[]; onCard: (key: string) => void; short: boolean }) {
+  const [page, setPage] = useState(0)
+  const pages = Math.max(1, Math.ceil((cards.length * 164 - 8) / 330))
+  const onScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget
+    const max = el.scrollWidth - el.clientWidth
+    setPage(max > 0 ? Math.round((el.scrollLeft / max) * (pages - 1)) : 0)
+  }
+  return (
+    <>
+      <div onScroll={onScroll} style={{ flex: '1 1 0', minHeight: 0, display: 'flex', gap: 8, margin: '0 -12px 0 0', paddingRight: 40, paddingBottom: 4, overflowX: 'auto', overflowY: 'hidden',
+        scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none',
+        WebkitMaskImage: 'linear-gradient(90deg, #000 82%, transparent)', maskImage: 'linear-gradient(90deg, #000 82%, transparent)' }}>
+        {cards.map(c => <HandCardJ key={c.key} card={c.card} anchor={'hand:' + c.key} short={short} onPress={() => onCard(c.key)} />)}
+      </div>
+      {pages > 1 ? (
+        <div aria-hidden style={{ flex: 'none', display: 'flex', gap: 5, justifyContent: 'center', marginTop: -4 }}>
+          {Array.from({ length: pages }, (_, i) => <i key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i === page ? color.ink : 'rgba(43,33,25,.3)', display: 'block' }} />)}
+        </div>
+      ) : null}
+    </>
+  )
+}
+
+// ── 03 · The rack: the stacks row ───────────────────────────────────────────────────────────────────────────────
+
+/** A pile: two backs behind a face, and a count pill below (README §2 "Stacks row"). */
+function Pile({ face, count, zone }: { face?: CardFaceData; count: string; zone?: number }) {
+  const back: React.CSSProperties = { position: 'absolute', inset: 0, borderRadius: 4, border: '2px solid ' + color.ink, background: '#1d1611', display: 'block' }
+  return (
+    <div style={{ position: 'relative', width: 52, height: 70, flex: 'none' }}>
+      <i style={{ ...back, transform: 'translate(5px,-3px)' }} />
+      <i style={{ ...back, transform: 'translate(2.5px,-1.5px)' }} />
+      {zone !== undefined ? (
+        <div style={{ position: 'absolute', inset: 0, borderRadius: 4, border: '2px solid ' + night.mystic, background: night.tfCard, color: night.mystic, display: 'flex', flexDirection: 'column',
+          alignItems: 'center', justifyContent: 'center', gap: 2, boxShadow: '2px 2px 0 #000' }}>
+          <span style={{ fontSize: 14 }}>✦</span><span style={{ fontFamily: font.display, fontSize: 13 }}>{zone}</span>
+        </div>
+      ) : face ? (
+        <div style={{ position: 'absolute', inset: 0, borderRadius: 4, border: '2px solid ' + color.ink, background: color.card, color: color.ink, display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '2px 2px 0 #000' }}>
+          <div style={{ flex: 'none', height: 18, borderBottom: '2px solid ' + color.ink, background: color.white, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 14 }}>{face.cost}</div>
+          <CardArt cardId={face.id} type={face.type} iconSize={30} dot={3} style={{ flex: 1, minHeight: 0 }} />
+        </div>
+      ) : (
+        <div style={{ ...back, boxShadow: '2px 2px 0 #000', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><SealMark size={20} tone={night.mystic} /></div>
+      )}
+      <span style={{ position: 'absolute', left: '50%', bottom: -8, transform: 'translateX(-50%)', background: color.ink, color: color.card, border: '1.5px solid ' + color.card, borderRadius: 9,
+        padding: '1px 6px 0', fontFamily: font.display, fontSize: 13, whiteSpace: 'nowrap', zIndex: 2 }}>{count}</span>
+    </div>
+  )
+}
+
+/** The Super-Villain ring: the picture in a disc, four level pips on the upper rim (lit mystic), the cost box. */
+function NemesisRing({ card, faceDown, cost, affordable }: { card?: CardFaceData; faceDown: boolean; cost: number | string; affordable: boolean }) {
+  const level = card?.level ?? 0
+  return (
+    <div style={{ position: 'relative', width: 70, height: 70, flex: 'none' }}>
+      <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', border: '1.5px solid rgba(143,211,208,.55)' }} />
+      <div style={{ position: 'absolute', inset: 7, borderRadius: '50%', overflow: 'hidden', border: '2px solid ' + color.card, background: color.ink }}>
+        {card && !faceDown ? <CardArt cardId={card.id} type="villain" iconSize={40} dot={3} fit style={{ position: 'absolute', inset: 0 }} />
+          : <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 26, color: color.gold }}>?</div>}
+      </div>
+      {[1, 2, 3, 4].map(i => {
+        const a = (-90 + (i - 2.5) * 34) * Math.PI / 180
+        return <i key={i} style={{ position: 'absolute', width: 10, height: 10, borderRadius: '50%', border: '1.5px solid ' + night.mystic, background: i <= level && !faceDown ? night.mystic : night.ground,
+          left: 35 + Math.cos(a) * 35, top: 35 + Math.sin(a) * 35, margin: '-5px 0 0 -5px', boxSizing: 'border-box' }} />
+      })}
+      <span style={{ position: 'absolute', right: -6, bottom: -2, minWidth: 24, height: 24, background: affordable ? color.gold : color.white, color: color.ink, border: '2px solid ' + color.ink,
+        borderRadius: 4, fontFamily: font.display, fontSize: 17, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}>{faceDown ? '?' : cost}</span>
+    </div>
+  )
+}
+
+/** README §2 "Stacks row": H 104, four equal tiles: the Super-Villain, Mystic Ritual, the Transformation Zone (LOOK),
+ *  the main deck. Tapping the Super-Villain or Mystic Ritual reads it in full (DEFEAT / BUY are there). */
+export function StacksRow(p: {
+  sv: { card?: CardFaceData; faceDown: boolean; cost: number | string; count: number; affordable: boolean } | null
+  ritual: { face: CardFaceData; count: number; affordable: boolean } | null
+  zone: number; mainDeck: number; weaknesses: number
+  onOpen: (what: 'superVillain' | 'kick' | 'zone') => void
+}) {
+  const label = (name: string, line: string) => (
+    <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 10.5, lineHeight: 1.15, color: onGround.muted, textAlign: 'center', whiteSpace: 'nowrap', marginTop: 6, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+      <b style={{ color: color.ink, fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase' }}>{name}</b><br />{line}
+    </span>
+  )
+  const tile = (key: string, body: React.ReactNode, onPress?: () => void, aria?: string) => (
+    <div key={key} data-dc={key} role={onPress ? 'button' : undefined} aria-label={aria} onClick={onPress}
+      style={{ flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, paddingTop: 2, cursor: onPress ? 'pointer' : undefined }}>{body}</div>
+  )
+  return (
+    <div style={{ flex: 'none', display: 'flex', gap: 6, height: 104 }}>
+      {p.sv ? tile('superVillain', <>
+        <NemesisRing card={p.sv.card} faceDown={p.sv.faceDown} cost={p.sv.cost} affordable={p.sv.affordable} />
+        {label(p.sv.faceDown || !p.sv.card ? 'Next villain' : p.sv.card.name, p.sv.faceDown || !p.sv.card ? `Face down · ${p.sv.count} left` : `Level ${p.sv.card.level ?? '?'} of 4`)}
+      </>, p.sv.card && !p.sv.faceDown ? () => p.onOpen('superVillain') : undefined, 'The Super-Villain')
+        : tile('superVillain', label('No villains', 'left'))}
+      {p.ritual ? tile('kick', <><Pile face={p.ritual.face} count={'×' + p.ritual.count} />{label('Ritual', `${p.ritual.face.cost} · +2, Surge`)}</>, () => p.onOpen('kick'), 'Mystic Ritual')
+        : tile('kick', <><div style={{ width: 52, height: 70, border: '2px dashed rgba(143,211,208,.55)', borderRadius: 4 }} />{label('Ritual', 'None left')}</>)}
+      {tile('zone', <><Pile count="LOOK" zone={p.zone} />{label('Transform', 'Look only')}</>, () => p.onOpen('zone'), 'The Transformation Zone: look')}
+      {tile('mainDeck', <><Pile count={String(p.mainDeck)} />{label('Main deck', `Weakness ${p.weaknesses}`)}</>)}
+    </div>
+  )
+}
+
+/** The rack's bar: ← Hand, the Power pill (mystic border, gold number), END TURN. */
+export function PowerPill({ children }: { children: React.ReactNode }) {
+  return (
+    <div data-dc="burst" style={{ flex: 'none', width: 76, height: 52, boxSizing: 'border-box', border: '2.5px solid ' + night.mystic, borderRadius: 6, display: 'flex', flexDirection: 'column',
+      alignItems: 'center', justifyContent: 'center', gap: 1 }}>
+      <b style={{ fontFamily: font.display, fontWeight: 400, fontSize: 26, lineHeight: 1, color: color.gold }}>{children}</b>
+      <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 9.5, letterSpacing: '.08em', color: night.mystic }}>POWER</span>
     </div>
   )
 }

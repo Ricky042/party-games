@@ -349,7 +349,6 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       </>} />
   )
   const myChips = jld ? chipsOf(false) : undefined
-  const rackChips = jld ? chipsOf(true) : undefined
   const myMedal = jld ? { count: p.scorePile.length, onOpen: () => setSheet({ kind: 'piles', tab: 'score' }), label: 'yours' } : undefined
   const toastEl = toast ? <SealToast key={toast.n} title={toast.title} line={toast.line} /> : null
 
@@ -567,7 +566,22 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const before = undoStack.current[undoStack.current.length - 1]
     const onUndo = before && can && !busy ? () => void save(s => undoTo(before, s, me), true) : undefined
     const rackEl = (
-      <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => turnPage('hand')} chipRow={rackChips} toast={toastEl}
+      <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => turnPage('hand')} toast={toastEl}
+        stacks={jld ? {
+          sv: gs.superVillains[0] ? {
+            card: gs.svFaceUp ? faceOf(gs.superVillains[0]) : undefined, faceDown: !gs.svFaceUp, cost: superVillainCost(gs) ?? cardOf(gs.superVillains[0]).cost,
+            count: gs.superVillains.length, affordable: can && (superVillainCost(gs) ?? 99) <= t.power,
+          } : null,
+          ritual: gs.kicks.length ? { face: faceOf(gs.kicks[gs.kicks.length - 1]), count: gs.kicks.length, affordable: can && t.power >= 3 } : null,
+          zone: gs.transformZone?.length ?? 0, mainDeck: gs.mainDeck.length, weaknesses: gs.weaknesses.length,
+          onOpen: what => {
+            motion.finish()
+            if (what === 'zone') return setSheet({ kind: 'zone', tab: 'zone' })
+            if (what === 'kick') { const k = gs.kicks[gs.kicks.length - 1]; if (k) { motion.zoomFrom(A.kick); setZoom({ inst: k, from: 'kick' }) } }
+            else { const sv = gs.superVillains[0]; if (sv && gs.svFaceUp) { motion.zoomFrom(A.superVillain); setZoom({ inst: sv, from: 'superVillain' }) } }
+          },
+        } : undefined}
+        surged={jld ? gs.lineUp.filter(Boolean).length > 5 ? gs.lineUp.filter(Boolean).length - 5 : 0 : undefined}
         lineUp={lineUp(true)} bought={t.gained.map(c => faceOf(c))} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo}
         riddler={t.riddler ? { canPay: can && t.power >= 3 && gs.mainDeck.length > 0, onPay: () => void save(s => riddlerGain(s, me)) } : undefined}
         onEndTurn={() => { if (!can || busy) return; setView('hand'); void save(s => endTurn(s, me)) }} />

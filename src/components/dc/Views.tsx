@@ -22,7 +22,7 @@ import { viewH, viewW } from '../../design/simulate'
 import { RollingNumber } from './motion/RollingNumber'
 import { useShownPower } from './motion/powerGate'
 import { CardBack, Ring, Sfx } from './motion/pieces'
-import { RitualCircle } from './JldViews'
+import { HandRow, PowerPill, RitualCircle, StacksRow } from './JldViews'
 import { useDcNight } from './night'
 
 /**
@@ -163,6 +163,7 @@ export function HandView(p: {
   /** Justice League Dark: your seal medal, on the ritual circle */
   medal?: { count: number; onOpen: () => void; label: string }
 }) {
+  const dark = useDcNight()
   return (
     <DcFrame>
       <PlayerStrip seats={p.seats} onSeatPress={p.onSeat} onHeroPress={p.onHero} />
@@ -171,10 +172,10 @@ export function HandView(p: {
       <UnderHero cards={p.underHero} onOpen={p.onUnder} />
       <TableBand cards={p.played} power={p.power} compact={p.compact} note={p.note} medal={p.medal} />
       {/* TODO(DC Q13): 5c reads "YOUR HAND · 7 CARDS", the spec "YOUR HAND · 7". Using the spec. */}
-      <Label note={<><span data-dc="deck">Deck <RollingNumber value={p.deck} flash /></span> · <span data-dc="discard">Discard <RollingNumber value={p.discard} flash /></span></>}>
+      <Label note={<>{dark ? 'Swipe · ' : ''}<span data-dc="deck">Deck <RollingNumber value={p.deck} flash /></span> · <span data-dc="discard">Discard <RollingNumber value={p.discard} flash /></span></>}>
         YOUR HAND · <RollingNumber value={p.hand.length} />
       </Label>
-      {p.hand.length ? <Hand fill cards={p.hand} onCardPress={p.onCard} /> : (
+      {p.hand.length ? (dark ? <HandRow cards={p.hand} onCard={p.onCard} short={p.compact} /> : <Hand fill cards={p.hand} onCardPress={p.onCard} />) : (
         <div style={{ flex: '1 1 0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 15, color: onGround.muted }}>Your hand is empty. Off to the rack.</div>
       )}
       <BottomBar>
@@ -198,7 +199,28 @@ export function RackView(p: {
   /** Justice League Dark: the chip row (abilities, score pile), and a toast */
   chipRow?: React.ReactNode
   toast?: React.ReactNode
+  /** Justice League Dark: the stacks row, and how many cards were Surged this turn */
+  stacks?: React.ComponentProps<typeof StacksRow>; surged?: number
 }) {
+  if (p.stacks) {
+    const n = p.lineUp.slots.filter(x => x.kind === 'card').length
+    return (
+      <DcFrame>
+        <PlayerStrip seats={p.seats} onSeatPress={p.onSeat} onHeroPress={p.onHero} />
+        <StacksRow {...p.stacks} />
+        <Label note={p.surged ? `${p.surged} Surged · 5 + ${p.surged}` : undefined}>LINE-UP · {n}</Label>
+        <LineUp {...p.lineUp} rowsOnly />
+        <BottomBar>
+          <div data-dc="yourHand" style={{ display: 'flex' }}><SecondaryButton onPress={p.onHand}>← Hand</SecondaryButton></div>
+          {p.onUndo ? <SecondaryButton onPress={p.onUndo}>↶</SecondaryButton> : null}
+          <PowerPill><ShownPower value={p.power} /></PowerPill>
+          <PrimaryButton onPress={p.onEndTurn}>END TURN</PrimaryButton>
+        </BottomBar>
+        {p.toast}
+        {p.banner}
+      </DcFrame>
+    )
+  }
   return (
     <DcFrame>
       <PlayerStrip seats={p.seats} onSeatPress={p.onSeat} onHeroPress={p.onHero} />
@@ -266,7 +288,7 @@ export function WatchView(p: {
       <Label note="Watching · you can’t buy now">THE RACK</Label>
       {/* TODO(DC Q12): S3 draws the three stacks as small tiles; 5c's rack has Kick and Super-Villain tiles and a
           Weakness count line. Both screens use the rack's row here. */}
-      <LineUp {...p.lineUp} readOnly />
+      <LineUp {...p.lineUp} readOnly rowsOnly={!!p.medal} />
       <BottomBar>
         <button onClick={p.onHero} aria-label="Your hero: read its ability"
           style={{ flex: 1, minWidth: 0, minHeight: 44, padding: 0, background: 'transparent', border: 0, textAlign: 'left', cursor: 'pointer' }}>

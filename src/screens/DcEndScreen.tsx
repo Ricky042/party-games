@@ -86,7 +86,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
       </div>
 
       <div className="dc-anim dc-slam dc-ease-snap" style={{ flex: 'none', position: 'relative', overflow: 'hidden', minHeight: 92, border: '2.5px solid ' + color.ink, borderRadius: radius.cover,
-        boxShadow: '4px 4px 0 ' + color.ink, display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', ...mo({ '--d': '240ms', '--t': '1500ms', '--k': 1.5, '--ra': '-4deg' }) }}>
+        boxShadow: '4px 4px 0 ' + color.ink, color: jld ? color.card : color.ink, display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', ...mo({ '--d': '240ms', '--t': '1500ms', '--k': 1.5, '--ra': '-4deg' }) }}>
         {jld ? <RaysLayer a={night.ground} b="#173b3f" /> : <RaysLayer a={color.gold} b="#f7d96e" />}
         <div style={{ position: 'relative' }}><HeroDisc hero={(gs.players[winners[0]]?.hero || undefined) as HeroId | undefined} size={64} /></div>
         <div style={{ position: 'relative', minWidth: 0 }}>

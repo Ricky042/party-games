@@ -134,9 +134,10 @@ Built in the existing Newsstand screens and components, not as the design's new 
 (nor at 375 × 667): the tests render every state from every seat without error, which says nothing of how it looks.
 
 - **The night edition:** `components/dc/night.tsx` (a context the lobby, game and end screens set for Justice League
-  Dark); `DcFrame` then draws the ink ground and light text, and what's drawn straight on the ground (labels' notes,
-  dashed gaps, the bottom bar) uses `onGround` tokens. The `night` tokens are the design's (§1). The base set never
-  sets the context, so its look is unchanged.
+  Dark) switches on the set's own parts; the `night` tokens are the design's (§1). **The page keeps the newsprint
+  ground** (the user's call, #167, against the design's ink ground): the dark band is the ritual circle. What's drawn
+  straight on the ground uses the `onGround` tokens, so the ink ground could come back by setting them in `DcFrame`.
+  The base set never sets the context, so its look is unchanged.
 - **Lobby:** the set (BASE SET | JUSTICE LEAGUE DARK) and, for Justice League Dark, the length (Standard, Short,
   Extended, each with its villain count; five players say "one fewer L3") as segmented controls under the list of
   players (the user's call: the room code stays the base set's size); host only, guests read-only with "The host picks
@@ -150,12 +151,19 @@ Built in the existing Newsstand screens and components, not as the design's new 
   full with the black text box; the blue banner sits above the text in full; a Nemesis shows its level badge; type
   lines carry "✦ Transforms" and "⦿ On Seal". In the hand, a foot strip says ✦ TRANSFORM READY, or a Weakness's
   ↩ DISCARD 2 TO RETURN (NEED 2 OTHER CARDS).
-- **The chip row** (hand, rack; on the rack it also holds the score-pile medal): your abilities with USE (paid
+- **The hand** (`HandRow`, README §2 "Hand card"): a row you swipe of upright cards, 156 wide (picture full width with
+  the cost on its corner, the name on one line, the On Seal banner, the text, a foot line or strip), fading at the right
+  edge, with page dots; the picture is shorter on a short phone.
+- **The rack** (README §3): the strip, the stacks row (`StacksRow`: the Super-Villain ring with level pips and its
+  cost, the Mystic Ritual pile, the Transformation Zone pile with LOOK, the main deck with the Weakness count; tap the
+  first two to read them, DEFEAT or BUY there), LINE-UP · N with "k Surged · 5 + k", the rows, and a bar with ← Hand,
+  ↶ Undo when it can, the Power pill and END TURN. Watching shows the rows only, as drawn.
+- **The chip row** (the hand): your abilities with USE (paid
   ones say PAY · ANY NUMBER OF TIMES), what's in front of you (Ongoing cards), Locations taken for the turn (dashed,
   "Ben's · till end of turn"). Watching: the turn player's.
 - **Seats** show each player's score-pile count; a lender's seat is dashed.
-- **The rack:** Mystic Ritual in the Kick's tile, the Nemesis's level on its tile, a "✦ TRANSFORMATION ZONE · LOOK"
-  button (a sheet: in the zone, and who has the rest), a Line-Up that scrolls inside its frame past five rows.
+- **The Transformation Zone** (from the stacks row): a sheet, in the zone and who has the rest. The Line-Up scrolls
+  inside its frame past five rows.
 - **A card read in full** says what it Transforms into and where that card is now (score pile, zone, destroyed, none
   left), or what it Reverts to. A Weakness's button is RETURN IT · DISCARD 2.
 - **Your cards** has a Score pile tab (VP and card types) and In play; a player's sheet shows their score pile in full
@@ -166,11 +174,11 @@ Built in the existing Newsstand screens and components, not as the design's new 
 - **A Super-Villain revealed:** level, the UNAVOIDABLE band, the Reward box, on mystic rays.
 - **The end:** each row splits Deck VP and Score pile VP, with Weaknesses at −2; a Score pile tab in a player's cards.
 
-**Not built from the design** (the next design-led round): the hand as a swiped row of upright cards; the seats as
-named pills with counts; the stacks row (Nemesis ring with level pips, piles with backs); card names always on one
+**Not built from the design**: the seats as named pills with counts; Seal mode on the rack (rows reading SEAL; choices
+use the shared choice screen); the stacks row (Nemesis ring with level pips, piles with backs); card names always on one
 line with the cost on the picture; the Seal medal on the circle; the dashed gaps left by a Seal; the full motion
 timings for Transform, Revert, Surge's slide and returning a Weakness; the SURGED tag; the stack track on the reveal;
-the 375 × 667 frames. The SVG marks in `final_A/dc-jld/svg/` aren't used yet (the seal mark is drawn inline).
+the 375 × 667 frames (sizes are set for them, but not checked). The SVG marks in `final_A/dc-jld/svg/` aren't used yet (the seal mark is drawn inline).
 
 ## What the base-set engine already has
 
@@ -212,6 +220,6 @@ stack with First Appearances, end-of-game scoring, undo, away players, `dcPatch`
 5. **Done (2026-10-21).** **Every card's effect**, in batches by type; the random-games test extended to Justice League Dark (no card lost
    or copied, counting the score piles and the Transformation Zone).
 6. **Done, in part (2026-10-21).** **Screens** from the design handoff, then motion. See "Screens as built": the game is
-   playable on phones in the night edition, with the ritual circle; the swiped hand and the stacks row wait.
+   playable on phones in the night edition, with the ritual circle, the swiped hand and the stacks row.
 7. **Art:** a prompt per new card (ids that repeat a base card's end in `Jld`, so all art can share `public/dc-art/`) in `tools/dc-art/prompts.json`, generated with ComfyUI.
 8. Solo test mode with the new set; the motion lab gets Justice League Dark scenarios.
