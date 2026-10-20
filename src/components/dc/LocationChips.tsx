@@ -8,7 +8,7 @@ import { color, font, night } from './tokens';
  *  flies one into the row when a Location is played. */
 export function LocationPill({ card, note }: { card: CardFaceData; note?: string }) {
   return (
-    <span style={{ display: 'flex', alignItems: 'center', gap: 6, background: color.card, border: '2px ' + (note ? 'dashed ' + night.mysticDeep : 'solid ' + color.ink), borderRadius: 18, boxShadow: '2px 2px 0 ' + color.ink, padding: '2px 10px 2px 2px', whiteSpace: 'nowrap' }}>
+    <span style={{ color: color.ink, display: 'flex', alignItems: 'center', gap: 6, background: color.card, border: '2px ' + (note ? 'dashed ' + night.mysticDeep : 'solid ' + color.ink), borderRadius: 18, boxShadow: '2px 2px 0 ' + color.ink, padding: '2px 10px 2px 2px', whiteSpace: 'nowrap' }}>
       <CardArt cardId={card.id} type={card.type} iconSize={26} dot={3} style={{ width: 30, height: 30, flex: 'none', borderRadius: '50%', border: '1.5px solid ' + color.ink }} />
       <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1 }}>
         <span style={{ fontFamily: font.display, fontSize: 15, letterSpacing: '.03em', color: color.ink }}>{card.name.toUpperCase()}</span>

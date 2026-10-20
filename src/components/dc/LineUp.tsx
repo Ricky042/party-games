@@ -49,11 +49,11 @@ export function LineUp(p: LineUpProps) {
         {p.kick.count > 0 ? (
           <div role="button" data-dc="kick" aria-label={(p.kickCard?.name ?? 'Kick') + ', cost ' + (p.kick.cost ?? 3) + ', ' + p.kick.count + ' left'} onClick={() => p.onOpen?.('kick')}
             // dimmed when you can't afford one, as the Super-Villain is
-            style={{ height: 66, background: color.card, border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.stack, display: 'flex', flexDirection: 'column', overflow: 'hidden', opacity: !p.readOnly && !p.kick.affordable && (p.kick.need ?? 0) > 0 ? 0.6 : 1 }}>
+            style={{ color: color.ink, height: 66, background: color.card, border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.stack, display: 'flex', flexDirection: 'column', overflow: 'hidden', opacity: !p.readOnly && !p.kick.affordable && (p.kick.need ?? 0) > 0 ? 0.6 : 1 }}>
             <div style={{ flex: 'none', display: 'flex', alignItems: 'stretch', borderBottom: '2px solid ' + color.ink }}>
-              <div style={{ width: 24, flex: 'none', background: color.white, borderRight: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 17 }}>{p.kick.cost ?? 3}</div>
+              <div style={{ color: color.ink, width: 24, flex: 'none', background: color.white, borderRight: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 17 }}>{p.kick.cost ?? 3}</div>
               <div style={{ flex: 1, minWidth: 0, padding: '3px 5px 2px', fontFamily: font.display, fontSize: 15, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(p.kickCard?.name ?? 'Kick').toUpperCase()}</div>
-              {!p.readOnly && p.kick.affordable ? <div role="button" aria-label={'Buy a ' + (p.kickCard?.name ?? 'Kick')} onClick={ev => { ev.stopPropagation(); p.onBuy?.('kick'); }} style={{ background: color.gold, borderLeft: '2px solid ' + color.ink, padding: '3px 6px 2px', fontFamily: font.display, fontSize: 13, cursor: 'pointer', position: 'relative', overflow: 'hidden' }}>BUY<Shimmer /></div> : null}
+              {!p.readOnly && p.kick.affordable ? <div role="button" aria-label={'Buy a ' + (p.kickCard?.name ?? 'Kick')} onClick={ev => { ev.stopPropagation(); p.onBuy?.('kick'); }} style={{ color: color.ink, background: color.gold, borderLeft: '2px solid ' + color.ink, padding: '3px 6px 2px', fontFamily: font.display, fontSize: 13, cursor: 'pointer', position: 'relative', overflow: 'hidden' }}>BUY<Shimmer /></div> : null}
             </div>
             <div style={{ flex: 1, display: 'flex' }}>
               <CardArt cardId={p.kickCard?.id ?? 'kick'} type="superPower" iconSize={36} style={{ width: 40, flex: 'none', borderRight: '2px solid ' + color.ink }} />

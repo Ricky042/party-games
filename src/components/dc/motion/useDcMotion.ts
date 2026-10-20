@@ -143,8 +143,12 @@ export function useDcMotion(input: DcMotionInput) {
   keepRef.current = keepFrom
   // What the screen calls, as one object that never changes: the screen (DcGameBody, memoised) then doesn't re-render
   // when a beat starts or ends (the sequencer's busy / locked state lives here, in the wrapper).
+  const finishRef = useRef(seq.finish)
+  finishRef.current = seq.finish
   const api = useMemo(() => ({
     sync: () => syncRef.current(),
+    /** end whatever is playing now, at its end state: a tap that starts something new (no queue behind it) */
+    finish: () => finishRef.current(),
     zoomFrom: (anchor: string) => { pendingZoom.current = anchor },
     keepFrom: (anchor: string, as: string, copy?: boolean) => keepRef.current(anchor, as, copy),
     page: (dir: 1 | -1) => { pendingPage.current = dir },

@@ -22,6 +22,8 @@ import { viewH, viewW } from '../../design/simulate'
 import { RollingNumber } from './motion/RollingNumber'
 import { useShownPower } from './motion/powerGate'
 import { CardBack, Ring, Sfx } from './motion/pieces'
+import { RitualCircle } from './JldViews'
+import { useDcNight } from './night'
 
 /**
  * How wide a full cover can be on this phone: as wide as the screen allows (12 px sides), and narrow enough that its
@@ -40,10 +42,16 @@ export interface TableCard { key: string; card: CardFaceData; powerTag?: number;
 const TOSS_ANGLE = [-7, 5, -3, 8, -6, 3, 9, -4, 6, -9, 2, -5]
 const TOSS_Y = [2, -5, 4, -2, 6, -6, 1, 5, -4, 3, -1, 4]
 
-/** The ink band with the cards played this turn and the Power burst (S2, S3). */
-function TableBand({ cards, power, compact, watching, note, bought }: {
+/** The ink band with the cards played this turn and the Power burst (S2, S3). Justice League Dark draws the ritual
+ *  circle instead (final_A/dc-jld/README.md §2), small when watching or on a short phone. */
+function TableBand({ cards, power, compact, watching, note, bought, medal }: {
   cards: TableCard[]; power: number; compact: boolean; watching?: boolean; note?: string; bought?: CardFaceData | null
+  medal?: { count: number; onOpen: () => void; label: string }
 }) {
+  const dark = useDcNight()
+  if (dark) {
+    return <RitualCircle cards={cards} power={<ShownPower value={power} />} small={!!watching || compact} note={note} medal={medal} bought={watching ? bought : undefined} />
+  }
   const h = watching ? 136 : compact ? 118 : 150
   const w = watching ? 58 : compact ? 58 : 70
   const ch = watching ? 92 : compact ? 84 : 104
@@ -152,6 +160,8 @@ export function HandView(p: {
   chipRow?: React.ReactNode
   /** Justice League Dark: a toast over the hand label (Sealed) */
   toast?: React.ReactNode
+  /** Justice League Dark: your seal medal, on the ritual circle */
+  medal?: { count: number; onOpen: () => void; label: string }
 }) {
   return (
     <DcFrame>
@@ -159,7 +169,7 @@ export function HandView(p: {
       {p.frozen ? <FrostStrip /> : null}
       {p.chipRow ?? <LocationChips locations={p.locations} onOpen={p.onLocation} />}
       <UnderHero cards={p.underHero} onOpen={p.onUnder} />
-      <TableBand cards={p.played} power={p.power} compact={p.compact} note={p.note} />
+      <TableBand cards={p.played} power={p.power} compact={p.compact} note={p.note} medal={p.medal} />
       {/* TODO(DC Q13): 5c reads "YOUR HAND · 7 CARDS", the spec "YOUR HAND · 7". Using the spec. */}
       <Label note={<><span data-dc="deck">Deck <RollingNumber value={p.deck} flash /></span> · <span data-dc="discard">Discard <RollingNumber value={p.discard} flash /></span></>}>
         YOUR HAND · <RollingNumber value={p.hand.length} />
@@ -235,9 +245,10 @@ export function WatchView(p: {
   youHero: string; handCount: number; onHand: () => void; onSkip?: () => void; banner?: React.ReactNode; onHero: () => void
   /** cards under your hero (Atrocitus) */
   underHero: HandCard[]; onUnder: (key: string) => void
-  /** Justice League Dark: their chip row (their Ongoing cards, borrowed Locations), and a toast */
+  /** Justice League Dark: their chip row (their Ongoing cards, borrowed Locations), a toast, and their seal medal */
   chipRow?: React.ReactNode
   toast?: React.ReactNode
+  medal?: { count: number; onOpen: () => void; label: string }
 }) {
   return (
     <DcFrame>
@@ -249,7 +260,7 @@ export function WatchView(p: {
           {p.away ? `${p.name}’s phone is closed. ${p.awayLeft !== undefined ? `Their turn passes in 0:${String(Math.max(0, p.awayLeft)).padStart(2, '0')}.` : ''}` : p.heroLine}
         </div>
       </div>
-      <TableBand cards={p.played} power={p.power} compact watching bought={p.bought} />
+      <TableBand cards={p.played} power={p.power} compact watching bought={p.bought} medal={p.medal} />
       <div aria-live="polite" style={{ flex: 'none', minHeight: 34, fontFamily: font.body, fontWeight: 700, fontSize: 13.5, lineHeight: 1.25 }}>{p.live}</div>
       <UnderHero cards={p.underHero} onOpen={p.onUnder} />
       <Label note="Watching · you can’t buy now">THE RACK</Label>
@@ -295,7 +306,7 @@ export function AttackView(p: {
               <Shout size={60} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--t': '120ms', '--k': 2.2, '--ra': '-12deg', '--rb': '-3deg' })}>INCOMING!</Shout>
               <div className="dc-anim dc-rise dc-ease-out" style={mo({ '--d': '200ms', '--t': '420ms', '--y': '-12px' })}><Caption>{p.caption}</Caption></div>
             </div>
-            <div className="dc-anim dc-rise dc-ease-out" style={{ flex: 'none', display: 'flex', position: 'relative', height: 112, background: color.card, border: '2.5px solid ' + color.ink, borderRadius: radius.cover, boxShadow: '4px 4px 0 ' + color.ink, overflow: 'hidden', ...mo({ '--d': '240ms', '--t': '480ms' }) }}>
+            <div className="dc-anim dc-rise dc-ease-out" style={{ color: color.ink, flex: 'none', display: 'flex', position: 'relative', height: 112, background: color.card, border: '2.5px solid ' + color.ink, borderRadius: radius.cover, boxShadow: '4px 4px 0 ' + color.ink, overflow: 'hidden', ...mo({ '--d': '240ms', '--t': '480ms' }) }}>
               {p.exit === 'blocked' ? (
                 <div aria-hidden style={{ position: 'absolute', right: 10, top: 6, zIndex: 2, pointerEvents: 'none' }}>
                   <Shout size={44} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '220ms', '--t': '160ms', '--k': 1.9, '--ra': '-6deg', '--rb': '10deg' })}>CLANG!</Shout>
@@ -317,7 +328,7 @@ export function AttackView(p: {
             </div>
             <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
               {p.defenses.map((d, i) => (
-                <div key={d.key} data-dc={'defense:' + d.key} className={p.exit === 'blocked' && p.blockedKey === d.key ? 'dc-anim dc-lift dc-ease-out' : 'dc-anim dc-rise dc-ease-out'} style={{ flex: '1 1 0', minHeight: p.compact ? 56 : 62, maxHeight: 96, display: 'flex', background: color.card, border: '2.5px solid ' + color.ink,
+                <div key={d.key} data-dc={'defense:' + d.key} className={p.exit === 'blocked' && p.blockedKey === d.key ? 'dc-anim dc-lift dc-ease-out' : 'dc-anim dc-rise dc-ease-out'} style={{ color: color.ink, flex: '1 1 0', minHeight: p.compact ? 56 : 62, maxHeight: 96, display: 'flex', background: color.card, border: '2.5px solid ' + color.ink,
                   position: 'relative', borderRadius: radius.tile, boxShadow: shadow.major, overflow: 'hidden', ...mo(p.exit === 'blocked' && p.blockedKey === d.key ? { '--d': '160ms' } : { '--d': '240ms', '--t': `${600 + 60 * i}ms` }) }}>
                   {p.exit === 'blocked' && p.blockedKey === d.key ? (
                     <div aria-hidden style={{ position: 'absolute', inset: 0, zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(246,238,219,.55)', pointerEvents: 'none' }}>
@@ -474,7 +485,7 @@ export function MenuView(p: { roomCode: string; onCards: () => void; onHero: () 
           <Pill onPress={p.onBack}>← Back</Pill>
           <div style={{ flex: 1, fontFamily: font.display, fontSize: 26, letterSpacing: '.05em' }}>MENU</div>
         </div>
-        <div style={{ flex: 'none', background: color.white, border: '2.5px solid ' + color.ink, boxShadow: '4px 4px 0 ' + color.ink, transform: 'rotate(-1deg)', padding: '8px 12px 10px', textAlign: 'center' }}>
+        <div style={{ color: color.ink, flex: 'none', background: color.white, border: '2.5px solid ' + color.ink, boxShadow: '4px 4px 0 ' + color.ink, transform: 'rotate(-1deg)', padding: '8px 12px 10px', textAlign: 'center' }}>
           <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12, letterSpacing: '.12em' }}>ROOM CODE</div>
           <div style={{ fontFamily: font.display, fontSize: 56, lineHeight: 1, letterSpacing: '.14em', paddingLeft: '.14em' }}>{p.roomCode}</div>
         </div>
@@ -537,7 +548,7 @@ export function PlayerView(p: {
     <div style={{ position: 'fixed', inset: 0, zIndex: 43 }}>
       <DcFrame>
         <PlayerStrip seats={p.seats} />
-        <div role="dialog" aria-label={p.name} style={{ flex: '1 1 0', minHeight: 0, margin: '0 -12px', background: color.card, borderTop: '2.5px solid ' + color.ink, borderRadius: '12px 12px 0 0',
+        <div role="dialog" aria-label={p.name} style={{ color: color.ink, flex: '1 1 0', minHeight: 0, margin: '0 -12px', background: color.card, borderTop: '2.5px solid ' + color.ink, borderRadius: '12px 12px 0 0',
           boxShadow: '0 -4px 0 rgba(43,33,25,.18)', padding: 14, display: 'flex', flexDirection: 'column', gap: 12, overflowY: 'auto' }}>
           <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
             <HeroDisc hero={p.hero} size={60} faceDown={p.frozen} />

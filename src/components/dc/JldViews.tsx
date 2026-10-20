@@ -1,6 +1,7 @@
 // Justice League Dark's own pieces for the DC screens (final_A/dc-jld/README.md "Ritual Circle"), as plain views: the
 // characters dealt (keep one), the Transform / Revert takeover, the Sealed toast, the ability chips, the score-pile
 // medal. Everything comes in as props; DcGameScreen decides. Built in the Newsstand parts and motion-dc.css classes.
+import type React from 'react'
 import type { CardFaceData } from './types'
 import type { Seat } from './PlayerStrip'
 import { CardArt } from './CardArt'
@@ -58,6 +59,84 @@ export function AbilityChip({ a, onUse }: { a: AbilityChipData; onUse: (key: str
   )
 }
 
+// ── The ritual circle (replaces the table band) ─────────────────────────────────────────────────────────────────
+
+export interface CircleCard { key: string; card: CardFaceData; powerTag?: number }
+
+/** Where played cards sit on the ring, by place (degrees, 0 = right, clockwise): first the design's three (upper left,
+ *  lower left, upper right), then round the ring, keeping clear of the seal medal (lower right). */
+const RING_AT = [-158, 152, -24, -112, 120, -66, 92, 180, -90, 60, -138, 136, -45, 168]
+const RING_TILT = [-14, 8, 12, -6, 5, -10, 3, 9, -4, 7, -12, 6, 10, -8]
+
+/**
+ * README §2 "Ritual circle": full bleed, H 240 on the night band; rings Ø 236 solid, Ø 196 dashed, Ø 130 glow; eight
+ * nodes on R 118; the cards played this turn (58 × 86) on the ring; the Power in the middle; the seal medal on the edge;
+ * a note line at the foot. Small (watching, and the hand on a short phone): H 150, R 66, cards 44 × 64, Power 58.
+ * Keeps the table's motion anchors (table:<key> for each card, burst for the Power).
+ */
+export function RitualCircle({ cards, power, small, note, medal, bought }: {
+  cards: CircleCard[]; power: React.ReactNode; small: boolean; note?: string
+  /** the seal medal (your score pile, or the turn player's when watching) */
+  medal?: { count: number; onOpen: () => void; label: string }
+  /** watching: what they just bought */
+  bought?: CardFaceData | null
+}) {
+  const h = small ? 150 : 240, R = small ? 66 : 118, w = small ? 44 : 58, ch = small ? 64 : 86
+  const nodes = [0, 45, 90, 135, 180, 225, 270, 315]
+  const ring = (d: number, style: React.CSSProperties) => (
+    <div aria-hidden style={{ position: 'absolute', left: '50%', top: '50%', width: d, height: d, borderRadius: '50%', transform: 'translate(-50%, -50%)', ...style }} />
+  )
+  return (
+    <div data-dc="table" style={{ flex: 'none', position: 'relative', height: h, margin: '0 -12px', background: night.band, overflow: 'hidden' }}>
+      {ring(2 * R, { border: '1.5px solid rgba(143,211,208,.35)' })}
+      {ring(2 * R - (small ? 24 : 40), { border: '1.5px dashed rgba(143,211,208,.5)' })}
+      {ring(small ? 80 : 130, { background: 'radial-gradient(circle, rgba(143,211,208,.18), transparent 70%)' })}
+      {nodes.map(a => (
+        <i key={a} aria-hidden style={{ position: 'absolute', width: 6, height: 6, borderRadius: '50%', background: night.mystic,
+          left: `calc(50% + ${Math.round(Math.cos(a * Math.PI / 180) * R) - 3}px)`, top: h / 2 + Math.round(Math.sin(a * Math.PI / 180) * R) - 3 }} />
+      ))}
+      <div data-dc="burst" style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -54%)', textAlign: 'center', zIndex: 1, pointerEvents: 'none' }}>
+        <Shout size={small ? 58 : 84} style={{ WebkitTextStroke: '2px ' + color.ink, textShadow: '4px 4px 0 ' + color.ink }}>{power}</Shout>
+        <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, letterSpacing: '.1em', color: night.mystic, marginTop: -2 }}>POWER</div>
+      </div>
+      {cards.map((c, i) => {
+        const lap = Math.floor(i / RING_AT.length)
+        const a = (RING_AT[i % RING_AT.length] + lap * 11) * Math.PI / 180
+        return (
+          // the motion layer flies it in (data-dc table:<key>) and squashes the inner div when it lands
+          <div key={c.key} data-dc={'table:' + c.key} style={{ position: 'absolute', zIndex: 2 + i,
+            left: `calc(50% + ${Math.round(Math.cos(a) * R - w / 2)}px)`, top: Math.round(h / 2 + Math.sin(a) * R - ch / 2),
+            transform: `rotate(${RING_TILT[i % RING_TILT.length]}deg)` }}>
+            <div><CardFace card={c.card} variant="mini" powerTag={c.powerTag} style={{ width: w, height: ch }} /></div>
+          </div>
+        )
+      })}
+      {cards.length === 0 && !note ? (
+        <div style={{ position: 'absolute', left: 12, right: 12, bottom: 4, textAlign: 'center', fontFamily: font.body, fontWeight: 600, fontSize: 11.5, color: color.mutedOnInk }}>Tap a card to play it</div>
+      ) : null}
+      {bought ? (
+        <div style={{ position: 'absolute', left: 8, top: 6, zIndex: 20, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.06em', color: color.mutedOnInk }}>JUST BOUGHT</div>
+          <CardFace card={bought} variant="mini" anchor="justBought" style={{ width: 44, height: 64 }} />
+        </div>
+      ) : null}
+      {medal ? (
+        <button onClick={medal.onOpen} data-dc={medal.label === 'yours' ? 'scorePile' : undefined} aria-label={'Score pile: ' + medal.count + ' Sealed'}
+          style={{ position: 'absolute', zIndex: 30, left: `calc(50% + ${small ? 62 : 95}px)`, top: small ? 78 : 140, width: small ? 48 : 64, height: small ? 48 : 64, padding: 0,
+            borderRadius: '50%', background: night.mysticDeep, border: '2.5px solid ' + night.mystic, boxShadow: '3px 3px 0 #000', color: color.white, cursor: 'pointer',
+            display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+          <SealMark size={small ? 16 : 22} />
+          <span style={{ fontFamily: font.display, fontSize: small ? 14 : 17, lineHeight: 1, marginTop: 2 }}>{medal.count}</span>
+        </button>
+      ) : null}
+      {note ? (
+        <div style={{ position: 'absolute', left: 12, right: 12, bottom: 2, zIndex: 25, textAlign: 'center', fontFamily: font.body, fontWeight: 600, fontSize: 11.5, color: color.mutedOnInk,
+          whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{note}</div>
+      ) : null}
+    </div>
+  )
+}
+
 // ── 02 · Characters dealt ───────────────────────────────────────────────────────────────────────────────────────
 
 export interface CharacterChoice { id: string; name: string; text: string; paid?: string }
@@ -102,7 +181,7 @@ export function CharactersView(p: {
                   ) : null}
                   <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12.5, lineHeight: 1.2 }}>{c.text}</div>
                 </div>
-                {on ? <div aria-hidden style={{ position: 'absolute', top: 4, right: 4, width: 26, height: 26, borderRadius: '50%', background: color.gold, border: '2px solid ' + color.ink,
+                {on ? <div aria-hidden style={{ color: color.ink, position: 'absolute', top: 4, right: 4, width: 26, height: 26, borderRadius: '50%', background: color.gold, border: '2px solid ' + color.ink,
                   display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 15 }}>✓</div> : null}
               </button>
             )

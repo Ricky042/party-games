@@ -138,15 +138,19 @@ Built in the existing Newsstand screens and components, not as the design's new 
   dashed gaps, the bottom bar) uses `onGround` tokens. The `night` tokens are the design's (§1). The base set never
   sets the context, so its look is unchanged.
 - **Lobby:** the set (BASE SET | JUSTICE LEAGUE DARK) and, for Justice League Dark, the length (Standard, Short,
-  Extended, each with its villain count; five players say "one fewer L3") as segmented controls; host only, guests
-  read-only with "The host picks the set" (`setDcOptions`).
+  Extended, each with its villain count; five players say "one fewer L3") as segmented controls under the list of
+  players (the user's call: the room code stays the base set's size); host only, guests read-only with "The host picks
+  the set" (`setDcOptions`). The list of players scrolls inside its frame when the phone is short.
+- **The ritual circle** (`RitualCircle`, in place of the table band, README §2): a solid night-band strip, H 240, with
+  the rings, the eight nodes, the cards played on the ring, the Power in the middle and your seal medal on its edge
+  (tap: your score pile); small (H 150) when watching (their medal: their sheet) or on a short phone.
 - **Characters dealt** (`CharactersView`): two covers, tap to choose, KEEP; then who's still choosing. A paid ability
   is boxed. Then the base set's "Heroes dealt" beat.
 - **Cards** (`CardFace`): Transformed cards are dark with a mystic edge at every size, "✦ Transformed · from X" in
   full with the black text box; the blue banner sits above the text in full; a Nemesis shows its level badge; type
   lines carry "✦ Transforms" and "⦿ On Seal". In the hand, a foot strip says ✦ TRANSFORM READY, or a Weakness's
   ↩ DISCARD 2 TO RETURN (NEED 2 OTHER CARDS).
-- **The chip row** (hand, rack): your score-pile medal (tap: Your cards › Score pile), your abilities with USE (paid
+- **The chip row** (hand, rack; on the rack it also holds the score-pile medal): your abilities with USE (paid
   ones say PAY · ANY NUMBER OF TIMES), what's in front of you (Ongoing cards), Locations taken for the turn (dashed,
   "Ben's · till end of turn"). Watching: the turn player's.
 - **Seats** show each player's score-pile count; a lender's seat is dashed.
@@ -162,8 +166,8 @@ Built in the existing Newsstand screens and components, not as the design's new 
 - **A Super-Villain revealed:** level, the UNAVOIDABLE band, the Reward box, on mystic rays.
 - **The end:** each row splits Deck VP and Score pile VP, with Weaknesses at −2; a Score pile tab in a player's cards.
 
-**Not built from the design** (the next design-led round): the ritual circle in place of the table band; the hand as a
-swiped row of upright cards; the stacks row (Nemesis ring with level pips, piles with backs); card names always on one
+**Not built from the design** (the next design-led round): the hand as a swiped row of upright cards; the seats as
+named pills with counts; the stacks row (Nemesis ring with level pips, piles with backs); card names always on one
 line with the cost on the picture; the Seal medal on the circle; the dashed gaps left by a Seal; the full motion
 timings for Transform, Revert, Surge's slide and returning a Weakness; the SURGED tag; the stack track on the reveal;
 the 375 × 667 frames. The SVG marks in `final_A/dc-jld/svg/` aren't used yet (the seal mark is drawn inline).
@@ -208,6 +212,6 @@ stack with First Appearances, end-of-game scoring, undo, away players, `dcPatch`
 5. **Done (2026-10-21).** **Every card's effect**, in batches by type; the random-games test extended to Justice League Dark (no card lost
    or copied, counting the score piles and the Transformation Zone).
 6. **Done, in part (2026-10-21).** **Screens** from the design handoff, then motion. See "Screens as built": the game is
-   playable on phones in the night edition; the design's big re-layouts (the ritual circle, the swiped hand) wait.
+   playable on phones in the night edition, with the ritual circle; the swiped hand and the stacks row wait.
 7. **Art:** a prompt per new card (ids that repeat a base card's end in `Jld`, so all art can share `public/dc-art/`) in `tools/dc-art/prompts.json`, generated with ComfyUI.
 8. Solo test mode with the new set; the motion lab gets Justice League Dark scenarios.

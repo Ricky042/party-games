@@ -80,7 +80,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
     <DcFrame>
       <div style={{ flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 58 }}>
         <Shout size={66} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--k': 1.6 })}>THE END</Shout>
-        <div style={{ background: color.white, border: '2px solid ' + color.ink, boxShadow: shadow.tile, padding: '3px 8px', textAlign: 'center', fontFamily: font.display, fontSize: 14, lineHeight: 1 }}>
+        <div style={{ color: color.ink, background: color.white, border: '2px solid ' + color.ink, boxShadow: shadow.tile, padding: '3px 8px', textAlign: 'center', fontFamily: font.display, fontSize: 14, lineHeight: 1 }}>
           {why.map(w => <div key={w}>{w}</div>)}
         </div>
       </div>
@@ -110,7 +110,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
           return (
             <div key={s.pid} role="button" aria-label={'See ' + (p?.name ?? '') + '’s cards'} onClick={() => { setViewing(s.pid); setTab('all') }}
               className="dc-anim dc-rise dc-ease-out" style={{ flex: '1 1 0', minHeight: 50, maxHeight: 64, display: 'grid', gridTemplateColumns: '22px 1fr 44px 58px 50px', gap: 4, cursor: 'pointer',
-              alignItems: 'center', padding: '0 8px', background: winners.includes(s.pid) ? color.gold : color.card, border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.tile,
+              alignItems: 'center', padding: '0 8px', background: winners.includes(s.pid) ? color.gold : color.card, color: color.ink, border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.tile,
               ...mo({ '--d': '200ms', '--t': `${300 * i}ms` }) }}>
               <div style={{ fontFamily: font.display, fontSize: 20 }}>{rankOf(s.pid)}</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>

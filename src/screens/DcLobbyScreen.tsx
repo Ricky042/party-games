@@ -53,7 +53,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
     <DcFrame>
       {/* Masthead: the price box and the title */}
       <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, height: 43 }}>
-        <div style={{ flex: 'none', background: color.white, border: '2px solid ' + color.ink, padding: '3px 6px', textAlign: 'center', lineHeight: 1 }}>
+        <div style={{ color: color.ink, flex: 'none', background: color.white, border: '2px solid ' + color.ink, padding: '3px 6px', textAlign: 'center', lineHeight: 1 }}>
           <div style={{ fontFamily: font.display, fontSize: 18 }}>2–5</div>
           <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.06em' }}>HEROES</div>
         </div>
@@ -61,34 +61,23 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
       </div>
 
       {/* The room code */}
-      <div style={{ flex: 'none', margin: '0 -1px', background: color.white, border: '2.5px solid ' + color.ink, boxShadow: '4px 4px 0 ' + color.ink,
+      <div style={{ color: color.ink, flex: 'none', margin: '0 -1px', background: color.white, border: '2.5px solid ' + color.ink, boxShadow: '4px 4px 0 ' + color.ink,
         transform: 'rotate(-1deg)', padding: '10px 12px 12px', textAlign: 'center' }}>
         <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12, letterSpacing: '.12em' }}>ROOM CODE</div>
-        <div style={{ fontFamily: font.display, fontSize: jld ? 76 : 96, lineHeight: 0.95, letterSpacing: '.14em', paddingLeft: '.14em' }}>{gs.roomCode}</div>
+        <div style={{ fontFamily: font.display, fontSize: 96, lineHeight: 0.95, letterSpacing: '.14em', paddingLeft: '.14em' }}>{gs.roomCode}</div>
       </div>
-
-      {/* The set, and Justice League Dark's length: the host's to choose */}
-      <Segments label="Choose the set" readOnly={!dcAmHost} height={44} night={jld}
-        items={[{ id: 'base', label: 'BASE SET', on: !jld }, { id: 'jld', label: 'JUSTICE LEAGUE DARK', on: jld }]}
-        onPick={id => void choose(id as DcSet)} />
-      {jld ? (
-        <Segments label="Game length" readOnly={!dcAmHost} height={52} night
-          items={lengths.map(([id, label, sub]) => ({ id, label, sub, on: (gs.length ?? 'standard') === id }))}
-          onPick={id => void choose('jld', id as DcLength)} />
-      ) : null}
-      {!dcAmHost ? <div style={{ flex: 'none', marginTop: -4, fontFamily: font.body, fontWeight: 600, fontSize: 12, color: onGround.muted }}>The host picks the set</div> : null}
 
       <Label note={jld ? 'Each is dealt 2 characters at Start' : 'Heroes are dealt at Start'}>AT THE TABLE · {seats.length} OF {DC_MAX_PLAYERS}</Label>
 
       {/* Seats (flex) */}
-      <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 6, overflowY: 'auto' }}>
         {seats.map(id => {
           const p = gs.players[id]
           const you = id === myPlayerId
           const away = p.connected === false
           return (
             <div key={id} style={{ flex: '1 1 0', minHeight: 44, maxHeight: 62, display: 'flex', alignItems: 'center', gap: 10, padding: '0 10px',
-              background: color.card, border: '2px ' + (away ? 'dashed' : 'solid') + ' ' + color.ink, borderRadius: 5, boxShadow: away ? 'none' : shadow.tile }}>
+              background: color.card, color: color.ink, border: '2px ' + (away ? 'dashed' : 'solid') + ' ' + color.ink, borderRadius: 5, boxShadow: away ? 'none' : shadow.tile }}>
               <div style={{ width: 34, height: 34, flex: 'none', borderRadius: '50%', background: you ? color.gold : color.ink, color: you ? color.ink : color.card,
                 border: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 19 }}>
                 {(p.name.trim()[0] ?? '?').toUpperCase()}
@@ -115,6 +104,17 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
           </div>
         ))}
       </div>
+
+      {/* The set, and Justice League Dark's length: the host's to choose */}
+      <Segments label="Choose the set" readOnly={!dcAmHost} height={44} night={jld}
+        items={[{ id: 'base', label: 'BASE SET', on: !jld }, { id: 'jld', label: 'JUSTICE LEAGUE DARK', on: jld }]}
+        onPick={id => void choose(id as DcSet)} />
+      {jld ? (
+        <Segments label="Game length" readOnly={!dcAmHost} height={52} night
+          items={lengths.map(([id, label, sub]) => ({ id, label, sub, on: (gs.length ?? 'standard') === id }))}
+          onPick={id => void choose('jld', id as DcLength)} />
+      ) : null}
+      {!dcAmHost ? <div style={{ flex: 'none', marginTop: -4, fontFamily: font.body, fontWeight: 600, fontSize: 12, color: onGround.muted }}>The host picks the set</div> : null}
 
       {error ? <div role="alert" style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 13, color: color.stamp }}>{error}</div> : null}
 

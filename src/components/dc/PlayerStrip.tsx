@@ -61,7 +61,7 @@ export function PlayerStrip({ seats, note, onSeatPress, onHeroPress }: PlayerStr
         if (s.isTurn) {
           return (
             <div key={s.id} data-dc={'seat:' + s.id} style={hit} onClick={press} aria-label={s.name + "'s turn"}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, background: color.gold, border: '2px ' + (s.lending ? 'dashed' : 'solid') + ' ' + color.ink, borderRadius: 20, padding: '1px 10px 1px 1px' }}>
+              <div style={{ color: color.ink, display: 'flex', alignItems: 'center', gap: 6, background: color.gold, border: '2px ' + (s.lending ? 'dashed' : 'solid') + ' ' + color.ink, borderRadius: 20, padding: '1px 10px 1px 1px' }}>
                 <span data-dc={'disc:' + s.id} style={{ position: 'relative', display: 'inline-flex' }}><HeroDisc hero={s.hero} size={30} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}</span>
                 <div style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.04em' }}>▶ {s.name.toUpperCase()}</div>
               </div>

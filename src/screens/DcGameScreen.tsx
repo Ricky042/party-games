@@ -303,12 +303,14 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         zone: { count: gs.transformZone?.length ?? 0, onOpen: () => setSheet({ kind: 'zone', tab: 'zone' }) },
       } : {}),
       onOpen: target => {
+        motion.finish()
         if (target === 'kick') { const k = gs.kicks[gs.kicks.length - 1]; if (k) { motion.zoomFrom(A.kick); setZoom({ inst: k, from: 'kick' }) } }
         else if (target === 'superVillain') { const sv = gs.superVillains[0]; if (sv && gs.svFaceUp) { motion.zoomFrom(A.superVillain); setZoom({ inst: sv, from: 'superVillain' }) } }
         else { const c = gs.lineUp[target]; if (c) { motion.zoomFrom(A.lineUp(target)); setZoom({ inst: c, from: 'lineUp', index: target }) } }
       },
       onBuy: target => {
         if (!can || busy) return
+        motion.finish()
         // the bought card flies as a copy of itself, taken now (the slot is refilled by the time its beat plans)
         if (target === 'kick') { motion.keepFrom(A.kick, A.kick, true); void save(s => buyCard(s, me, { from: 'kick' })) }
         else if (target === 'superVillain') void save(s => buyCard(s, me, { from: 'superVillain' }))
@@ -339,13 +341,16 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const inst = [...p.locations, ...t.borrowed.map(b => b.inst), ...gs.seatOrder.flatMap(x => gs.players[x].locations)].find(l => baseId(l) === id)
     if (inst) setZoom({ inst, from: 'look' })
   }
-  const myChips = jld ? (
+  const chipsOf = (withMedal: boolean) => (
     <LocationChips locations={locations} onOpen={openInPlay} label={['IN FRONT', 'OF YOU']} borrowed={myTurn ? borrowedChips(me) : lentChips(me)}
       before={<>
-        <ScoreMedal count={p.scorePile.length} onOpen={() => setSheet({ kind: 'piles', tab: 'score' })} />
-        {myTurn ? dcAbilities(gs, me).map(a => <AbilityChip key={a.key} a={a} onUse={key => void save(s => activateDcAbility(s, me, key))} />) : null}
+        {withMedal ? <ScoreMedal count={p.scorePile.length} onOpen={() => setSheet({ kind: 'piles', tab: 'score' })} /> : null}
+        {myTurn ? dcAbilities(gs, me).map(a => <AbilityChip key={a.key} a={a} onUse={key => { motion.finish(); void save(s => activateDcAbility(s, me, key)) }} />) : null}
       </>} />
-  ) : undefined
+  )
+  const myChips = jld ? chipsOf(false) : undefined
+  const rackChips = jld ? chipsOf(true) : undefined
+  const myMedal = jld ? { count: p.scorePile.length, onOpen: () => setSheet({ kind: 'piles', tab: 'score' }), label: 'yours' } : undefined
   const toastEl = toast ? <SealToast key={toast.n} title={toast.title} line={toast.line} /> : null
 
   // ── 1c · Heroes dealt, once, at the start ──
@@ -445,7 +450,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       ) : null}
       <ChoiceView compact={compact} onRead={setReading} source={faceOf(askingCardOf(prompt), false)} ask={prompt.text} verb={act.verb} stamp={act.stamp}
         min={prompt.min} max={prompt.max} counts={prompt.counts} cards={cards} selected={selected} tab={tab} onTab={setChoiceTab}
-        onToggle={key => setSelected(s => s.includes(key) ? s.filter(k => k !== key) : s.length >= (prompt.counts ? Math.max(...prompt.counts) : prompt.max) ? (prompt.max === 1 ? [key] : s) : [...s, key])}
+        onToggle={key => motion.finish() ?? setSelected(s => s.includes(key) ? s.filter(k => k !== key) : s.length >= (prompt.counts ? Math.max(...prompt.counts) : prompt.max) ? (prompt.max === 1 ? [key] : s) : [...s, key])}
         onConfirm={() => answer(selected)}
         onSkip={prompt.kind === 'choose' && (prompt.min === 0 || prompt.counts?.includes(0)) ? () => answer([]) : undefined}
         options={prompt.kind === 'option' ? prompt.options : undefined} onOption={id => answer([], id)} />
@@ -481,12 +486,12 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const isKick = zoom.from === 'kick'
     const isSv = zoom.from === 'superVillain' && gs.superVillains[0] === c && gs.svFaceUp
     const price = isSv ? superVillainCost(gs) ?? cost : cost
-    const buy = (b: Parameters<typeof buyCard>[2]) => ({ label: `${isSv ? 'DEFEAT' : 'BUY'} FOR ${price}`, onPress: () => { setZoom(null); void save(s => buyCard(s, me, b)) } })
+    const buy = (b: Parameters<typeof buyCard>[2]) => ({ label: `${isSv ? 'DEFEAT' : 'BUY'} FOR ${price}`, onPress: () => { motion.finish(); setZoom(null); void save(s => buyCard(s, me, b)) } })
     const affordable = can && price <= t.power
     const pw = faceOf(c).power
     const isWeak = jld && baseId(c) === 'weaknessJld'
     const playable = inHand && can && (!isWeak || p.hand.length >= 3)
-    const action = playable ? { label: isWeak ? 'RETURN IT · DISCARD 2' : `PLAY IT${pw ? ' · +' + pw : ''}`, onPress: () => { motion.keepFrom(A.cover, A.hand(c)); setZoom(null); void save(s => playCard(s, me, c)) } }
+    const action = playable ? { label: isWeak ? 'RETURN IT · DISCARD 2' : `PLAY IT${pw ? ' · +' + pw : ''}`, onPress: () => { motion.finish(); motion.keepFrom(A.cover, A.hand(c)); setZoom(null); void save(s => playCard(s, me, c)) } }
       : inLine && affordable ? buy({ from: 'lineUp', inst: c })
       : isKick && affordable && gs.kicks.length ? buy({ from: 'kick' })
       : isSv && affordable ? buy({ from: 'superVillain' })
@@ -562,15 +567,15 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const before = undoStack.current[undoStack.current.length - 1]
     const onUndo = before && can && !busy ? () => void save(s => undoTo(before, s, me), true) : undefined
     const rackEl = (
-      <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => turnPage('hand')} chipRow={jld ? myChips : undefined} toast={toastEl}
+      <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => turnPage('hand')} chipRow={rackChips} toast={toastEl}
         lineUp={lineUp(true)} bought={t.gained.map(c => faceOf(c))} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo}
         riddler={t.riddler ? { canPay: can && t.power >= 3 && gs.mainDeck.length > 0, onPay: () => void save(s => riddlerGain(s, me)) } : undefined}
         onEndTurn={() => { if (!can || busy) return; setView('hand'); void save(s => endTurn(s, me)) }} />
     )
     const handEl = (
       <HandView seats={seats} onSeat={onSeat} played={played} power={t.power} note={note} compact={compact}
-        hand={p.hand.map(c => ({ key: c, card: jld ? { ...faceOf(c), ...footOf(gs, me, c) } : faceOf(c) }))} onCard={key => { motion.zoomFrom(A.hand(key)); setZoom({ inst: key, from: 'hand' }) }}
-        chipRow={myChips} toast={toastEl}
+        hand={p.hand.map(c => ({ key: c, card: jld ? { ...faceOf(c), ...footOf(gs, me, c) } : faceOf(c) }))} onCard={key => { motion.finish(); motion.zoomFrom(A.hand(key)); setZoom({ inst: key, from: 'hand' }) }}
+        chipRow={myChips} toast={toastEl} medal={myMedal}
         deck={p.deck.length} discard={p.discard.length} onRack={() => turnPage('rack')}
         locations={locations} onLocation={openLocation} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo}
         underHero={underCards} onUnder={readUnder} />
@@ -604,6 +609,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         <LocationChips locations={turnPlayer ? turnPlayer.locations.map(l => faceOf(l)) : []} onOpen={openInPlay} label={['IN FRONT', 'OF ' + (turnPlayer?.name ?? '').toUpperCase()]}
           borrowed={borrowedChips(t.pid).map(b => (b.note.startsWith(p.name + "'s") ? { ...b, note: 'Yours · lent till end of turn' } : b))} />
       ) : undefined} toast={toastEl}
+      medal={jld && turnPlayer ? { count: turnPlayer.scorePile.length, onOpen: () => setSheet({ kind: 'player', pid: t.pid }), label: 'theirs' } : undefined}
       onSkip={dcAmHost && turnAway && canAct(gs, t.pid) ? () => void save(s => endTurn(s, t.pid)) : undefined}
       banner={banner} onHero={() => setHeroOpen(true)} />
   )
