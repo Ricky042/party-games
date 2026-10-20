@@ -150,5 +150,12 @@ export function logLine(st: DcState, e: DcState['log'][number]): string {
     case 'show': return `${e.source ? dcCard(baseId(e.source)).name + ': ' : ''}${who}'s top card is ${card}${e.note ? ' (' + e.note.toLowerCase() + ')' : ''}.`
     case 'tuck': return `Atrocitus put a card from ${who}'s hand under their hero.`
     case 'untuck': return `${who}'s card from under their hero went back on top of their deck.`
+    case 'seal': return `${who} Sealed ${card}.`
+    case 'transform': return `${who} Transformed ${card} into ${e.to ? dcCard(e.to).name : 'nothing'}.`
+    case 'revert': return `${who}'s ${card} Reverted${e.to ? ' into ' + dcCard(e.to).name : ''}.`
+    case 'surge': return `${card} Surged into the Line-Up.`
+    case 'return': return `${who} returned a Weakness to its stack.`
+    case 'control': return `${who} took control of ${card} until the end of the turn.`
+    case 'pick': return `${who} chose ${e.to ? heroName(e.to) : 'a character'}.`
   }
 }

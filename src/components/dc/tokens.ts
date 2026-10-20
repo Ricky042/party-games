@@ -24,12 +24,13 @@ export const typeColor: Record<CardType, string> = {
   equipment: "#daa932",
   location: "#33854a",
   starter: "#c5bdb0",
-  weakness: "#aba397"
+  weakness: "#aba397",
+  none: "#c5bdb0"
 };
 
 export const typeLabel: Record<CardType, string> = {
   hero: 'Hero', villain: 'Villain', superPower: 'Super Power', equipment: 'Equipment',
-  location: 'Location', starter: 'Starter', weakness: 'Weakness',
+  location: 'Location', starter: 'Starter', weakness: 'Weakness', none: '',
 };
 
 export const font = {

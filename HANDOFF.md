@@ -27,11 +27,10 @@ Home: the stack is Clocktower, Fake Artist, What On Earth, Harmonies, 7 Wonders 
 ## Now: Justice League Dark (the DC game's second set)
 
 The work in hand, started 2026-10-20 and handed to a new Claude account. Read `docs/games/dc-jld.md` (the rules, what
-is new against the base-set engine, the order to build in, and five questions to ask the user first) and
-`docs/games/dc.md` (the base set as built). The card data is done (`docs/data/jld/`, every card checked against the
-rulebook); nothing else is. The Claude Design account changed too, and the new one is set up: its "Party Games"
-project has the app's design system (synced 2026-10-20). For the design round, `docs/briefs/dc-jld.md` says what to
-attach (the DC look's pack, `design_handoff_party_games/dc-jld-pack.zip`, and phone screenshots) and what to send.
+is new against the base-set engine, the order to build in, and the user's answers to its questions) and
+`docs/games/dc.md` (the base set as built). Done: the card data (`docs/data/jld/`, every card checked against the
+rulebook) and the design round, whose handoff is in `design_handoff_party_games/final_A/dc-jld/` (local only; read
+its `README.md`). Step 2, the card data in code, is done too (`src/data/dcJldCards.ts`). Next: step 3, splitting the engine so both sets share it; nothing of the engine or screens is built.
 
 ## Most recent work
 

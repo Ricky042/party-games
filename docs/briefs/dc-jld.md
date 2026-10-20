@@ -24,11 +24,10 @@ between accounts, so the new one is rebuilt from the repo, which holds everythin
    - `dc.md`: what the build changed from the handoff since (read "Changed from the handoff");
    - `design-context.md`: the app around it;
    - `jld-cards.json`, `jld-nemeses.json`, `jld-characters.json`: the real card text.
-3. **Screenshots from a phone** of the DC game as it is now (lobby, heroes dealt, your hand, the rack, watching, an
-   attack, a card read in full, a Super-Villain revealed, the end), taken by the user. Drawing next to the real thing
-   matters more than the canvases, since the build moved on from them.
+3. **No phone screenshots** (the user's call, 2026-10-20): the canvases in the pack are the reference for the look,
+   and `dc.md`'s "Changed from the handoff" covers where the build moved on from them.
 
-Start the session with the pack and screenshots attached, then paste Message 1.
+Start the session with the pack attached, then paste Message 1.
 
 ---
 
@@ -36,7 +35,7 @@ Start the session with the pack and screenshots attached, then paste Message 1.
 
 I'm adding a second set to the **DC Deck-Building Game** in Party Games, the phone app described in the attached
 `design-context.md`. The game is built and played already; its look is the attached Newsstand handoff
-(`HANDOFF_DC.md`, canvases, SVGs, tokens) with the changes listed in `dc.md`, and the screenshots show it as it is now.
+(`HANDOFF_DC.md`, canvases, SVGs, tokens) with the changes listed in `dc.md`.
 **Keep that look.** Use its parts, type, colours, marks and motion; draw only what the new set needs.
 
 **The new set: Justice League Dark** (Cryptozoic, 2024). The same game (buy cards from a Line-Up with Power, fight a
@@ -60,13 +59,14 @@ stack of Super-Villains, most VP wins), darker and magical, with these new thing
   most a First Appearance attack; some attacks are **unavoidable**.
 - **Characters:** each player is dealt two and picks one (the base set deals one). Some have an ability you pay for,
   any number of times a turn ("Discard a non-Weakness card: Surge").
-- **The lobby** chooses the set (Base set or Justice League Dark), and maybe whether the Kickstarter cards are in.
+- **The lobby** chooses the set (Base set or Justice League Dark) and, for Justice League Dark, the length: Standard,
+  Short (no Level 4 Super-Villain) or Extended (one more Level 2 and Level 3). The Kickstarter cards are always in.
 
 The real cards are attached as JSON: names, types, costs, VP and full text. Use them, not placeholders.
 
 **Screens in scope, only these:**
 
-1. **Lobby:** the set choice (and the Kickstarter switch).
+1. **Lobby:** the set choice and the length (Standard, Short, Extended).
 2. **Characters dealt:** two characters, pick one.
 3. **Your hand and the rack**, with: your score pile (count, and something to tap); the Mystic Ritual stack in place
    of the Kick; a Line-Up of six to eight after Surges; the Super-Villain's level; Ongoing cards in your row; a

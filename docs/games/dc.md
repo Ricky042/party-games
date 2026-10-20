@@ -14,9 +14,13 @@ appear as text only; no characters, logos or published art.
   Weakness. The Martian Manhunter promo is left out. `dcCards.test.ts` pins the counts.
 - **State:** `DcState` in `src/types/dc.ts`, `gameType: 'dc'`; in `useGame` as `dcGameState`. Every physical card is
   an instance id, `<cardId>#<n>`. A deck's top is index 0; a discard pile's top is its last entry.
-- **Engine:** `src/utils/dcLogic.ts`, pure. Moves: `startDc`, `playCard`, `playAll`, `buyCard`, `riddlerGain`,
-  `endTurn`, `answerDc`, `answerForAway`, `settleDc`, `dcToLobby`. Each card's effect is a step in `step()`, keyed
-  `card/step`; First Appearances are in `firstAppearance()`, the end of a turn in `turnStep()`.
+- **Engine:** `src/utils/dc/`, pure, re-exported by `src/utils/dcLogic.ts`. `core.ts` is what both sets share: the
+  piles, prompts, attacks, the queue, buying, the end of the game, undo, `dcPatch`, `normalizeDc`. Moves: `startDc`,
+  `setDcOptions`, `playCard`, `playAll`, `buyCard`, `endTurn`, `answerDc`, `answerForAway`, `settleDc`, `dcToLobby`
+  (and the base set's `riddlerGain`). What a set decides is a `DcRules` object (`rulesOf(st)`, by `st.set`):
+  `base.ts` for the base set, where each card's effect is a step in `step()`, keyed `card/step`, First Appearances
+  are in `firstAppearance()` and the end of a turn in `turnStep()`; `jld.ts` for Justice League Dark
+  (`docs/games/dc-jld.md`). One lookup, `dcCard(id)`, serves both sets: no Justice League Dark id repeats a base one.
 - **Prompts:** a card that asks something sets `pending`: prompts for one or more players at once (an attack's
   defences, every player's First Appearance choice). Obvious answers are filled in and nobody is asked. When every
   prompt is answered the engine carries on from `pending.cont`.

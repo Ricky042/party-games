@@ -1,8 +1,16 @@
-// DC Comics Deck-Building Game (base set): the cards and the room's state. The rules engine is
-// src/utils/dcLogic.ts. Firebase: optional keys are left out, never set to undefined.
+// DC Comics Deck-Building Game: the cards and the room's state, for both sets (the base set and Justice League Dark).
+// The rules engine is src/utils/dc/ (re-exported by src/utils/dcLogic.ts). Firebase: optional keys are left out,
+// never set to undefined.
 
-/** The types the rules care about. A Super-Villain is a Villain (`superVillain: true`); a Weakness has no type. */
-export type DcCardType = 'hero' | 'villain' | 'superPower' | 'equipment' | 'location' | 'starter' | 'weakness'
+/** The types the rules care about. A Super-Villain is a Villain (`superVillain: true`); a Weakness has no type, and
+ *  nor has Justice League Dark's Mystic Ritual ('none'). */
+export type DcCardType = 'hero' | 'villain' | 'superPower' | 'equipment' | 'location' | 'starter' | 'weakness' | 'none'
+
+/** Which set a room plays. Absent in the state: the base set. */
+export type DcSet = 'base' | 'jld'
+/** Justice League Dark's game length: the Nemesis stack's size (rulebook p. 12). */
+export type DcLength = 'standard' | 'short' | 'extended'
+export type JldEdition = 'retail' | 'kickstarter' | 'promo'
 
 export interface DcCard {
   id: string
@@ -20,13 +28,39 @@ export interface DcCard {
   superVillain?: true
   /** a Super-Villain's First Appearance – Attack, as printed */
   firstAppearance?: string
+
+  // Justice League Dark only
+  edition?: JldEdition
+  /** stays in play once played (every Location, and Magical Shield) */
+  ongoing?: true
+  /** kept in the Transformation Zone: never in the main deck, only gained by Transforming */
+  transformed?: true
+  /** Transform: the card(s) it may become (Mary Bromfield has two; Vestments of Fate's is a character) */
+  transformsInto?: string[]
+  /** Revert: the card it goes back to, from the score pile */
+  revertsTo?: string
+  /** the blue banner, "After you Seal / destroy / discard this card…", which works on changing zone, not on play */
+  afterBanner?: string
+  /** a Nemesis (Super-Villain), 1 to 4 */
+  level?: 1 | 2 | 3 | 4
+  /** a Nemesis's Reward, resolved when it's defeated */
+  reward?: string
+  /** a First Appearance no Defense can stop */
+  unavoidable?: true
 }
+
+/** A Justice League Dark card: every one says which edition it's from. */
+export type JldCard = DcCard & { edition: JldEdition }
 
 /** The oversized hero cards: an ability that works every turn. */
 export interface DcSuperHero {
   id: string
   name: string
   text: string
+}
+
+export interface JldCharacter extends DcSuperHero {
+  edition: JldEdition
 }
 
 // ── The room ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -41,15 +75,22 @@ export interface DcPlayer {
   isHost: boolean
   connected: boolean
   seatIndex: number
-  /** a DcSuperHero id; '' in the lobby */
+  /** a DcSuperHero (or Justice League Dark character) id; '' in the lobby, and while choosing a character */
   hero: string
+  /** Justice League Dark: a second character put in front of the player (Vestments of Fate's Doctor Fate) */
+  hero2?: string
+  /** Justice League Dark: the two characters dealt, until one is kept */
+  dealt?: string[]
   deck: string[]
   hand: string[]
   discard: string[]
-  /** Locations played: they stay in front of the player for the rest of the game */
+  /** cards that stay in play in front of the player for the rest of the game: Locations, and in Justice League Dark
+   *  any Ongoing card (Magical Shield) */
   locations: string[]
   /** put under the hero by Atrocitus's First Appearance; back on top of the deck when Atrocitus is defeated */
   underHero: string[]
+  /** Justice League Dark: Sealed cards. Owned but not controlled, out of the deck for good, counted at the end */
+  scorePile: string[]
   /** turned face down by Captain Cold's First Appearance until he is defeated: the hero's ability is off */
   heroDown?: true
 }
@@ -71,6 +112,8 @@ export interface DcPrompt {
   /** the counts allowed, when not every count from min to max is (Darkseid: none or two) */
   counts?: number[]
   options?: { id: string; label: string }[]
+  /** the order picked matters (cards put back on a deck: the first picked ends up on top) */
+  ordered?: true
 }
 
 export interface DcAnswer {
@@ -101,10 +144,14 @@ export type DcOp =
   | { k: 'after'; pid: string; draws: number; logN?: number; p0?: number; srcs?: string[] }
   | { k: 'cont'; cont: DcCont }
 
-/** A card borrowed for the turn: played without becoming yours. From the Line-Up (Emerald Knight) it goes back to its slot. */
+/** A card borrowed for the turn: played without becoming yours. From the Line-Up (Emerald Knight) it goes back to its
+ *  slot. Justice League Dark also borrows control of Locations (Houdini Key): `control`, and `owner` when it's a
+ *  foe's (it stays in front of them); from the Line-Up it stays there. */
 export interface DcBorrowed {
   inst: string
   slot: number
+  control?: true
+  owner?: string
 }
 
 export interface DcTurn {
@@ -147,6 +194,8 @@ export interface DcTurn {
   defeated: boolean
   /** End turn has been pressed: the clean-up, refill and any First Appearance are under way */
   ending: boolean
+  /** Justice League Dark's memory of the turn, by name: counts and once-per-turn uses (`seals`, `once:myrra#0`…) */
+  mem?: Record<string, number>
 }
 
 /** One thing that happened, for the other players' view and for motion (§6 of the handoff). */
@@ -158,12 +207,17 @@ export interface DcLogEntry {
     | 'tuck' | 'untuck'
     /** `card` from the top of by's deck turned over for everyone to see, by `source` (Power Ring, X-Ray Vision, …) */
     | 'show'
+    /** Justice League Dark: `card` into by's score pile (`from` where); `card` Transformed into `to` (an id), or
+     *  Reverted back into `to`; a card added to the Line-Up from the main deck; a Weakness returned to its stack;
+     *  control of a Location taken for the turn; a character kept */
+    | 'seal' | 'transform' | 'revert' | 'surge' | 'return' | 'control' | 'pick'
   by: string
   card?: string
   /** a second player, or a detail */
   to?: string
   /** where `card` came from (buy, gain, destroy, discard, topdeck) */
   from?: 'hand' | 'deck' | 'discard' | 'played' | 'lineUp' | 'kick' | 'superVillain' | 'weakness' | 'mainDeck' | 'destroyed' | 'locations'
+    | 'scorePile' | 'transformZone'
   /** the Line-Up slot, when from is 'lineUp' */
   slot?: number
   /** draw: how many */
@@ -185,6 +239,10 @@ export interface DcScore {
   vp: number
   superVillains: number
   weaknesses: number
+  /** Justice League Dark: the part of `vp` from the score pile (the rest is the deck's), and the cards owned outside
+   *  the score pile (the last tie-break) */
+  pileVp?: number
+  cards?: number
 }
 
 export interface DcState {
@@ -196,11 +254,19 @@ export interface DcState {
   players: Record<string, DcPlayer>
   seatOrder: string[]
 
+  /** the set played (the host's choice in the lobby); absent: the base set */
+  set?: 'jld'
+  /** Justice League Dark's length */
+  length?: DcLength
+
   /** the engine's random number state: every phone resolving the same state gets the same result */
   seed: number
   mainDeck: string[]
+  /** Justice League Dark's Transformation Zone: the Transformed cards, never bought, only gained by Transforming */
+  transformZone?: string[]
   /** five slots ('' empty until the end of the turn); The Anti-Monitor's First Appearance can add more */
   lineUp: string[]
+  /** the Kick stack; in Justice League Dark the Mystic Ritual stack, which can run out (top is the last entry) */
   kicks: string[]
   weaknesses: string[]
   /** top is index 0 */

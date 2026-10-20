@@ -1,5 +1,6 @@
 // Plain data shapes. No game rules live here; the engine is yours.
-export type CardType = 'hero' | 'villain' | 'superPower' | 'equipment' | 'location' | 'starter' | 'weakness';
+/** 'none': Justice League Dark's Mystic Ritual, which has no card type. */
+export type CardType = 'hero' | 'villain' | 'superPower' | 'equipment' | 'location' | 'starter' | 'weakness' | 'none';
 
 export type HeroId = 'aquaman' | 'batman' | 'cyborg' | 'flash' | 'greenLantern' | 'superman' | 'wonderWoman';
 

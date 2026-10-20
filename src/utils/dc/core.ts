@@ -1,0 +1,750 @@
+// DC Deck-Building Game: the engine both sets share. Pure: every move takes the room's state and returns the next one,
+// or null when the move isn't allowed. The screens send the difference to Firebase with dcPatch.
+//
+// A turn: play cards from your hand in any order, spend the Power they make on the Line-Up, the Kick stack (Mystic
+// Ritual in Justice League Dark) or the top Super-Villain, then End turn: everything goes to your discard pile, you
+// draw five, the Line-Up is refilled and, if a Super-Villain was defeated, the next one is flipped and its First
+// Appearance attacks everyone. The game ends when the Line-Up can't be refilled or no Super-Villain is left to flip.
+//
+// Cards that ask something set `pending`: prompts for one or more players at once. When all are answered the
+// engine carries on from `pending.cont`. Randomness comes from `seed`, so any phone resolving a state gets the same
+// result: answers are written per player (dcPatch writes only what changed), and whichever phone sees the last
+// answer resolves it (settleDc).
+//
+// What differs between the sets (dealing, what each card does, the end of a turn, scoring's tie-break) is a DcRules
+// object: base.ts for the base set, jld.ts for Justice League Dark. `st.set` picks one (absent: the base set).
+import type {
+  DcAnswer, DcBorrowed, DcCard, DcCardType, DcCont, DcLength, DcLogEntry, DcOp, DcPending, DcPlayer, DcPrompt, DcScore,
+  DcSet, DcState, DcTurn,
+} from '../../types/dc'
+import { dcCard } from '../../data/dcCards'
+import { BASE_RULES } from './base'
+import { JLD_RULES } from './jld'
+
+export const DC_MIN_PLAYERS = 2
+export const DC_MAX_PLAYERS = 5
+export const LINE_UP_SIZE = 5
+export const HAND_SIZE = 5
+const LOG_KEEP = 60
+
+/** What a set decides. The shared engine calls these; each set's module supplies them. */
+export interface DcRules {
+  /** Deal a new game into `s` (its players already reset to empty seats, `s.seed` set): heroes or characters, decks,
+   *  the main deck, the stacks and the Line-Up; then begin the first turn, or ask something first. */
+  setup(s: DcState): void
+  /** A card is played (from hand, borrowed, or again): note it, give bonuses, queue its effect. */
+  play(st: DcState, pid: string, inst: string): void
+  /** A step of a card's effect, an attack's defences, a First Appearance, or the end of a turn. */
+  step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>): void
+  /** The instances `pid` may avoid an Attack with. */
+  defenses(st: DcState, pid: string): string[]
+  /** End turn pressed: the step the end of the turn starts at. */
+  endTurn(st: DcState): DcCont
+  /** The top Super-Villain was bought: it's out of the stack; put it where it goes and do what follows. */
+  defeated(st: DcState, pid: string, sv: string): void
+  /** A card told `pid` to draw `n` (after the draw): hero abilities that add to it. */
+  drew?(st: DcState, pid: string, n: number): void
+  /** Ties at the end: after VP and Super-Villains, more cards owned wins. */
+  tieOnCards: boolean
+  /** Cards that look at a deck when played, so they can't be undone. */
+  peeks: ReadonlySet<string>
+}
+
+export const rulesOf = (st: DcState): DcRules => (st.set === 'jld' ? JLD_RULES : BASE_RULES)
+
+// ── Small helpers ───────────────────────────────────────────────────────────────────────────────────────────────
+
+export const baseId = (inst: string) => inst.split('#')[0]
+export const cardOf = (inst: string): DcCard => dcCard(baseId(inst))
+export const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T
+export const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+export const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? v as T[] : v && typeof v === 'object' ? Object.values(v as object) as T[] : [])
+export const rec = <T,>(v: unknown): Record<string, T> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, T> : {})
+export const remove = (list: string[], inst: string): boolean => {
+  const i = list.indexOf(inst)
+  if (i < 0) return false
+  list.splice(i, 1)
+  return true
+}
+export const isType = (inst: string, ...types: DcCardType[]) => types.includes(cardOf(inst).type)
+
+/** mulberry32 on the state's seed */
+export function rand(st: DcState): number {
+  st.seed = (st.seed + 0x6D2B79F5) | 0
+  let t = st.seed
+  t = Math.imul(t ^ (t >>> 15), t | 1)
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+}
+export function shuffle<T>(st: DcState, items: T[]): T[] {
+  const a = [...items]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rand(st) * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
+export const P = (st: DcState, pid: string): DcPlayer => st.players[pid]
+export const turnOf = (st: DcState): DcTurn => st.turn as DcTurn
+/** The other players, starting on the left of `pid`. */
+export function foesOf(st: DcState, pid: string): string[] {
+  const i = st.seatOrder.indexOf(pid)
+  return [...st.seatOrder.slice(i + 1), ...st.seatOrder.slice(0, i)]
+}
+/** Everyone, starting with `pid`. */
+export const everyoneFrom = (st: DcState, pid: string) => [pid, ...foesOf(st, pid)]
+export const leftOf = (st: DcState, pid: string) => foesOf(st, pid)[0]
+
+/** A hero's ability works on its player's own turn, unless Captain Cold has turned it face down. */
+export function heroOn(st: DcState, pid: string, hero: string): boolean {
+  const p = P(st, pid)
+  return !!st.turn && st.turn.pid === pid && (p.hero === hero || p.hero2 === hero) && !p.heroDown
+}
+
+export type LogExtra = Partial<Pick<DcLogEntry, 'from' | 'slot' | 'count' | 'slots' | 'power' | 'bonus' | 'source' | 'note'>>
+/** One entry in the room's log: what the screens' live line and the motion (components/dc/motion) are drawn from. */
+export function log(st: DcState, kind: DcLogEntry['kind'], by: string, card?: string, to?: string, extra: LogExtra = {}) {
+  st.logCount += 1
+  const more = Object.fromEntries(Object.entries(extra).filter(([, v]) => v !== undefined && v !== null))
+  st.log.push({ n: st.logCount, kind, by, ...(card ? { card } : {}), ...(to ? { to } : {}), ...more })
+  if (st.log.length > LOG_KEEP) st.log.splice(0, st.log.length - LOG_KEEP)
+}
+
+// ── Piles ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** A card turned over from the top of pid's deck: every player sees it (the 'show' entry; the screens put it up). */
+export function show(st: DcState, pid: string, card: string, source: string, note?: string) {
+  log(st, 'show', pid, card, undefined, { source, note })
+}
+
+/** The top card of a player's deck, shuffling the discard pile into a new deck if the deck is empty. */
+export function topOfDeck(st: DcState, pid: string): string | null {
+  const p = P(st, pid)
+  if (!p.deck.length && p.discard.length) {
+    p.deck = shuffle(st, p.discard)
+    p.discard = []
+    log(st, 'shuffle', pid)
+  }
+  return p.deck[0] ?? null
+}
+
+/** The top n cards of a player's deck (fewer if there aren't n), shuffling the discard pile in when the deck runs out
+ *  part-way, as drawing them one by one would. */
+export function topCards(st: DcState, pid: string, n: number): string[] {
+  const p = P(st, pid)
+  if (p.deck.length < n && p.discard.length) {
+    p.deck.push(...shuffle(st, p.discard))
+    p.discard = []
+    log(st, 'shuffle', pid)
+  }
+  return p.deck.slice(0, n)
+}
+
+/** Draw up to n; returns how many were drawn. */
+export function drawRaw(st: DcState, pid: string, n: number): number {
+  const p = P(st, pid)
+  for (let i = 0; i < n; i++) {
+    const top = topOfDeck(st, pid)
+    if (!top) return i
+    p.deck.shift()
+    p.hand.push(top)
+  }
+  return n
+}
+
+/** Drawing during a turn (a card, a Defense, The Flash): logged, unlike the deal at setup and at the end of a turn. */
+export function drawLogged(st: DcState, pid: string, n: number, source?: string) {
+  const got = drawRaw(st, pid, n)
+  if (got) log(st, 'draw', pid, undefined, undefined, { count: got, source })
+}
+
+/** A card telling `pid` to draw; then the set's hero abilities that add to it (The Flash). */
+export function draw(st: DcState, pid: string, n: number, source?: string) {
+  drawLogged(st, pid, n, source)
+  rulesOf(st).drew?.(st, pid, n)
+}
+
+export function gain(st: DcState, pid: string, inst: string, how: 'buy' | 'gain' | 'silent' = 'gain', where: LogExtra = {}) {
+  P(st, pid).discard.push(inst)
+  noteGained(st, pid, inst)
+  if (how !== 'silent') log(st, how, pid, inst, undefined, where)
+}
+
+/** A card bought or gained on `pid`'s own turn, for the cards that count them. */
+export function noteGained(st: DcState, pid: string, inst: string) {
+  const t = st.turn
+  if (t && t.pid === pid) {
+    t.gained.push(inst)
+    if (cardOf(inst).type === 'villain') t.villains += 1
+  }
+}
+
+export function gainWeakness(st: DcState, pid: string, onTop = false) {
+  const w = st.weaknesses.pop()
+  if (!w) return
+  if (onTop) P(st, pid).deck.unshift(w)
+  else P(st, pid).discard.push(w)
+  log(st, 'gain', pid, w, undefined, { from: 'weakness' })
+}
+
+/** Take a card out of whichever of the player's piles holds it; which pile, or null. */
+export function takeFromPlayer(p: DcPlayer, inst: string): 'hand' | 'discard' | 'deck' | null {
+  return remove(p.hand, inst) ? 'hand' : remove(p.discard, inst) ? 'discard' : remove(p.deck, inst) ? 'deck' : null
+}
+
+export function destroy(st: DcState, pid: string, inst: string, from?: DcLogEntry['from'], slot?: number) {
+  st.destroyed.push(inst)
+  log(st, 'destroy', pid, inst, undefined, { from, slot })
+}
+
+/** A card from a hand (or the top of a deck) into its owner's discard pile, logged. */
+export function discardCard(st: DcState, pid: string, inst: string, from: 'hand' | 'deck' = 'hand') {
+  const p = P(st, pid)
+  if (!remove(from === 'hand' ? p.hand : p.deck, inst)) return
+  p.discard.push(inst)
+  log(st, 'discard', pid, inst, undefined, from === 'deck' ? { from } : {})
+}
+
+export function takeFromLineUp(st: DcState, inst: string): number {
+  const slot = st.lineUp.indexOf(inst)
+  if (slot >= 0) st.lineUp[slot] = ''
+  return slot
+}
+
+/** Fill the Line-Up's empty slots from the main deck. Extra slots (from The Anti-Monitor) aren't refilled.
+ *  False when the main deck ran out before every slot was filled: that ends the game. */
+export function refillLineUp(st: DcState): boolean {
+  while (st.lineUp.length > LINE_UP_SIZE && st.lineUp[st.lineUp.length - 1] === '') st.lineUp.pop()
+  st.lineUp = st.lineUp.filter((c, i) => i < LINE_UP_SIZE || c !== '')
+  while (st.lineUp.length < LINE_UP_SIZE) st.lineUp.push('')
+  const slots: number[] = []
+  let full = true
+  for (let i = 0; i < st.lineUp.length; i++) {
+    if (st.lineUp[i]) continue
+    const next = st.mainDeck.shift()
+    if (!next) { full = false; break }
+    st.lineUp[i] = next
+    slots.push(i)
+  }
+  if (slots.length) log(st, 'refill', '', undefined, undefined, { slots })
+  return full
+}
+
+// ── Setting up ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+export function buildDcPlayer(id: string, name: string, isHost: boolean, seatIndex: number): DcPlayer {
+  return { id, name, isHost, connected: true, seatIndex, hero: '', deck: [], hand: [], discard: [], locations: [], underHero: [], scorePile: [] }
+}
+
+export function buildInitialDcState(roomCode: string, hostId: string, hostName: string): DcState {
+  return {
+    gameType: 'dc', roomCode, phase: 'lobby', hostId, createdAt: Date.now(),
+    players: { [hostId]: buildDcPlayer(hostId, hostName, true, 0) }, seatOrder: [hostId],
+    seed: 1, mainDeck: [], lineUp: [], kicks: [], weaknesses: [], superVillains: [], svFaceUp: true, destroyed: [],
+    queue: [], promptCount: 0, log: [], logCount: 0,
+  }
+}
+
+export const copiesOf = (card: DcCard, from = 0, count = card.copies) => Array.from({ length: count }, (_, i) => `${card.id}#${from + i}`)
+
+/** Deal a new game, as the room's set deals it. */
+export function startDc(st: DcState, seed: number = Math.floor(Math.random() * 2 ** 31)): DcState | null {
+  if (st.phase === 'playing') return null
+  const ids = st.seatOrder.filter(id => st.players[id])
+  if (ids.length < DC_MIN_PLAYERS || ids.length > DC_MAX_PLAYERS) return null
+  const s: DcState = clone(st)
+  s.seed = seed | 0
+  ids.forEach((id, i) => {
+    const p = s.players[id]
+    s.players[id] = { ...buildDcPlayer(id, p.name, p.isHost, i), connected: p.connected }
+  })
+  s.seatOrder = ids
+  s.lineUp = []
+  s.destroyed = []
+  s.svFaceUp = true
+  s.phase = 'playing'
+  s.queue = []
+  delete s.pending
+  delete s.scores
+  delete s.winners
+  delete s.turn
+  s.log = []
+  s.logCount = 0
+  s.promptCount = 0
+  rulesOf(s).setup(s)
+  run(s)
+  return s
+}
+
+/** The lobby's set and length (the host's choice). */
+export function setDcOptions(st: DcState, set: DcSet, length?: DcLength): DcState | null {
+  if (st.phase !== 'lobby') return null
+  const s: DcState = clone(st)
+  if (set === 'jld') { s.set = 'jld'; s.length = length ?? s.length ?? 'standard' } else { delete s.set; delete s.length }
+  return s
+}
+
+/** Back to the lobby with the same seats and set (Play again). */
+export function dcToLobby(st: DcState): DcState {
+  const s: DcState = buildInitialDcState(st.roomCode, st.hostId, '')
+  s.createdAt = st.createdAt
+  s.players = Object.fromEntries(st.seatOrder.filter(id => st.players[id]).map((id, i) => {
+    const p = st.players[id]
+    return [id, { ...buildDcPlayer(id, p.name, p.isHost, i), connected: p.connected }]
+  }))
+  s.seatOrder = Object.keys(s.players)
+  if (st.set) s.set = st.set
+  if (st.length) s.length = st.length
+  return s
+}
+
+export function beginTurn(st: DcState, pid: string) {
+  st.turn = {
+    pid, power: 0, played: [], playedIds: [], playedInsts: [], borrowed: [], types: [], played23: false, gained: [], villains: 0,
+    flashUsed: false, flashOwed: false, svDiscount: 0, topDeck: 0, highTechOwed: 0, darkKnightOwed: 0, riddler: false,
+    lanternDone: false, cyborgPower: false, cyborgDraw: false, defeated: false, ending: false,
+  }
+  log(st, 'turn', pid)
+}
+
+// ── Prompts ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+export type PromptIn = Omit<DcPrompt, 'cardId' | 'by'>
+
+/** An answer that needs no thought: nothing to pick, everything to pick, or only copies of one card to pick from. */
+function obvious(pr: DcPrompt): DcAnswer | null {
+  if (pr.kind === 'option') return pr.options && pr.options.length === 1 ? { cards: [], option: pr.options[0].id } : null
+  if (pr.counts && pr.counts.length === 1) return { cards: pr.cards.slice(0, pr.counts[0]) }
+  if (pr.max === 0 || pr.cards.length === 0) return { cards: [] }
+  if (pr.min >= pr.cards.length && !pr.counts && !pr.ordered) return { cards: [...pr.cards] }
+  if (pr.min === pr.max && !pr.counts && pr.kind === 'choose' && new Set(pr.cards.map(baseId)).size === 1) {
+    return { cards: pr.cards.slice(0, pr.min) }
+  }
+  return null
+}
+
+/** Ask these players (in parallel), then carry on at `cont`. Obvious answers are filled in; if every answer is
+ *  obvious nobody is asked and the engine carries straight on. */
+export function ask(st: DcState, cardId: string, by: string, prompts: Record<string, PromptIn>, cont: DcCont) {
+  const pending: DcPending = { id: 0, prompts: {}, answers: {}, cont }
+  for (const [pid, p] of Object.entries(prompts)) {
+    const pr: DcPrompt = { ...p, cardId, by }
+    pr.max = Math.min(pr.max, pr.cards.length)
+    pr.min = Math.min(pr.min, pr.max)
+    if (pr.counts) pr.counts = pr.counts.filter(n => n <= pr.max)
+    const auto = obvious(pr)
+    if (auto) pending.answers[pid] = auto
+    else pending.prompts[pid] = pr
+  }
+  if (!Object.keys(pending.prompts).length) {
+    st.queue.unshift({ k: 'cont', cont: { ...cont, data: { ...(cont.data ?? {}), answers: pending.answers } } })
+    return
+  }
+  st.promptCount += 1
+  pending.id = st.promptCount
+  st.pending = pending
+}
+
+/** The answers a step was resumed with: from the prompt, or filled in by `ask`. */
+export function answersOf(cont: DcCont, answers?: Record<string, DcAnswer>): Record<string, DcAnswer> {
+  const raw = answers ?? rec<DcAnswer>(cont.data?.answers)
+  return Object.fromEntries(Object.entries(raw).map(([pid, a]) => [pid, { cards: arr<string>(a?.cards), ...(a?.option ? { option: a.option } : {}) }]))
+}
+export const picked = (cont: DcCont, answers: Record<string, DcAnswer> | undefined, pid: string) => answersOf(cont, answers)[pid]?.cards ?? []
+export const optionOf = (cont: DcCont, answers: Record<string, DcAnswer> | undefined, pid: string) => answersOf(cont, answers)[pid]?.option
+export const dataList = (cont: DcCont, key: string) => arr<string>(cont.data?.[key])
+
+function validAnswer(pr: DcPrompt, a: DcAnswer): boolean {
+  if (pr.kind === 'option') return !!pr.options?.some(o => o.id === a.option)
+  if (new Set(a.cards).size !== a.cards.length) return false
+  if (!a.cards.every(c => pr.cards.includes(c))) return false
+  if (pr.counts) return pr.counts.includes(a.cards.length)
+  return a.cards.length >= pr.min && a.cards.length <= pr.max
+}
+
+/** An attack on `targets`: each with a Defense may avoid it, unless it's unavoidable. Then `cardId`'s `step` runs
+ *  with the players hit in `data.hits`. A First Appearance is an attack with `by` ''. */
+export function attack(st: DcState, by: string, cardId: string, targets: string[], step: string, data: Record<string, unknown> = {}) {
+  if (by) log(st, 'attack', by, cardId, targets.length === 1 ? targets[0] : undefined)
+  const prompts: Record<string, PromptIn> = {}
+  if (!dcCard(cardId).unavoidable) {
+    for (const pid of targets) {
+      const defenses = rulesOf(st).defenses(st, pid)
+      if (defenses.length) {
+        prompts[pid] = {
+          kind: 'defend', cards: defenses, min: 0, max: 1,
+          text: `${dcCard(cardId).name} attacks: play a Defense to avoid it, or take it.`,
+        }
+      }
+    }
+  }
+  ask(st, cardId, by, prompts, { card: '_attack', step: 'defended', by, data: { cardId, step, targets, ...data } })
+}
+
+/** Play a card borrowed for the turn: from a foe, from the Super-Villain stack, or again (it doesn't move). */
+export const playBorrowed = (st: DcState, pid: string, inst: string) => st.queue.unshift({ k: 'play', pid, inst, replay: true })
+
+// ── Scoring ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Every card a player owns: deck, hand, discard pile, cards in play that stay, and the score pile. */
+export function ownedCards(p: DcPlayer): string[] {
+  return [...p.deck, ...p.hand, ...p.discard, ...p.locations, ...p.underHero, ...p.scorePile]
+}
+
+export function vpOf(cards: string[]): number {
+  const ids = cards.map(baseId)
+  const count = (pred: (c: DcCard) => boolean) => ids.filter(id => pred(dcCard(id))).length
+  let vp = 0
+  for (const id of ids) {
+    const c = dcCard(id)
+    if (c.vp !== null) { vp += c.vp; continue }
+    if (id === 'greenArrow') vp += count(x => x.type === 'hero') - 1 >= 4 ? 5 : 0
+    else if (id === 'utilityBelt') vp += count(x => x.type === 'equipment') - 1 >= 4 ? 5 : 0
+    else if (id === 'bizarro') vp += 2 * ids.filter(x => x === 'weakness').length
+    else if (id === 'suicideSquad') vp += ids.filter(x => x === 'suicideSquad').length
+  }
+  return vp
+}
+
+const isWeakness = (inst: string) => cardOf(inst).type === 'weakness'
+
+export function scoresOf(st: DcState): DcScore[] {
+  return st.seatOrder.map(pid => {
+    const p = P(st, pid)
+    const cards = ownedCards(p)
+    const pile = p.scorePile
+    return {
+      pid, vp: vpOf(cards),
+      superVillains: cards.filter(c => cardOf(c).superVillain).length,
+      weaknesses: cards.filter(isWeakness).length,
+      ...(st.set === 'jld' ? { pileVp: vpOf(pile), cards: cards.length - pile.length } : {}),
+    }
+  })
+}
+
+export function endGame(st: DcState) {
+  const t = st.turn
+  if (t) {
+    const p = P(st, t.pid)
+    p.discard.push(...t.played)
+    t.played = []
+  }
+  st.phase = 'ended'
+  st.queue = []
+  delete st.pending
+  const scores = scoresOf(st)
+  const best = Math.max(...scores.map(s => s.vp))
+  let top = scores.filter(s => s.vp === best)
+  const mostSv = Math.max(...top.map(s => s.superVillains))
+  top = top.filter(s => s.superVillains === mostSv)
+  if (rulesOf(st).tieOnCards) {
+    const most = Math.max(...top.map(s => s.cards ?? 0))
+    top = top.filter(s => (s.cards ?? 0) === most)
+  }
+  st.scores = scores
+  st.winners = top.map(s => s.pid)
+  log(st, 'end', '')
+}
+
+// ── Running the queue ───────────────────────────────────────────────────────────────────────────────────────────
+
+export function run(st: DcState) {
+  let guard = 0
+  while (!st.pending && st.queue.length && st.phase === 'playing') {
+    if (++guard > 5000) throw new Error('DC engine: the queue did not settle')
+    const op = st.queue.shift() as DcOp
+    if (op.k === 'play') rulesOf(st).play(st, op.pid, op.inst)
+    else if (op.k === 'cont') step(st, op.cont)
+    else if (op.k === 'after') {
+      // each Location (or Cyborg) draws its own card, so each draw says where it came from
+      const srcs = op.srcs ?? []
+      if (srcs.length) for (const src of srcs) draw(st, op.pid, 1, src)
+      else if (op.draws) draw(st, op.pid, op.draws)
+      const t = st.turn
+      if (t && t.flashOwed) { t.flashOwed = false; drawLogged(st, op.pid, 1, 'flash') }
+      // the play's log entry gets the Power it made, now that it has resolved
+      const entry = op.logN ? st.log.find(x => x.n === op.logN && x.kind === 'play') : undefined
+      if (entry && t && op.p0 !== undefined && t.power > op.p0) entry.power = t.power - op.p0
+    }
+  }
+}
+
+function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
+  if (cont.card === '_turn' && cont.step === 'next') {
+    if (st.phase !== 'playing') return
+    return beginTurn(st, foesOf(st, cont.by)[0] ?? cont.by)
+  }
+  rulesOf(st).step(st, cont, answers)
+}
+
+/** Whether it's `pid`'s turn and they can act (nothing waiting on an answer, the turn not ending). */
+export function canAct(st: DcState, pid: string): boolean {
+  return st.phase === 'playing' && !!st.turn && st.turn.pid === pid && !st.turn.ending && !st.pending && !st.queue.length
+}
+
+// ── Undo ────────────────────────────────────────────────────────────────────────────────────────────────────────
+// Your own moves on your turn can be taken back while they revealed nothing new and touched no one else: playing a
+// card that only makes Power, moves cards among your own piles or asks you something, and buying. Not after a draw,
+// a shuffle, a peek at a deck (Nth Metal, Power Ring, X-Ray Vision, Two-Face), anything random, an attack, or anything
+// another player answered or lost. Ending the turn clears it.
+//
+// The engine only answers "can this be taken back?" (undoable) and restores an earlier state (undoTo); the phone of
+// the player whose turn it is keeps the earlier states (DcGameScreen). A history kept in the state was copied by every
+// move, more each move: undo made the game slower whether or not anyone used it.
+
+export const UNDO_MAX = 20
+const SEEN: ReadonlySet<DcLogEntry['kind']> = new Set(['draw', 'shuffle', 'attack', 'defend', 'hit', 'reveal', 'freeze', 'thaw', 'show', 'surge'])
+
+/** Whether `after` (pid's move, or moves) can be taken back to `before` without taking back something already seen. */
+export function undoable(before: DcState, after: DcState, pid: string): boolean {
+  if (after.phase !== 'playing' || after.turn?.pid !== pid || after.turn.ending) return false
+  if (before.seed !== after.seed || !same(before.mainDeck, after.mainDeck)) return false
+  if (after.pending && Object.keys(after.pending.prompts).some(id => id !== pid)) return false
+  for (const id of after.seatOrder) {
+    const a = before.players[id], b = after.players[id]
+    if (!a || !b || !same(a.deck, b.deck)) return false
+    const mine = (q: DcPlayer) => [q.hand, q.discard, q.locations, q.underHero, q.scorePile, !!q.heroDown]
+    if (id !== pid && !same(mine(a), mine(b))) return false
+  }
+  const peeks = rulesOf(after).peeks
+  for (const x of after.log) {
+    if (x.n <= before.logCount) continue
+    if (SEEN.has(x.kind)) return false
+    if (x.kind === 'play' && x.card && peeks.has(baseId(x.card))) return false
+  }
+  return true
+}
+
+/** Take pid's moves back to `before` (an earlier state this turn, from undoable moves): the room as it was then, the
+ *  log running on with an 'undo' entry (so nothing replays or is skipped). Null when pid can't act now. */
+export function undoTo(before: DcState, now: DcState, pid: string): DcState | null {
+  if (!canAct(now, pid) || before.turn?.pid !== pid || before.phase !== 'playing') return null
+  const s: DcState = clone(before)
+  delete s.undo
+  s.log = clone(now.log)
+  s.logCount = now.logCount
+  s.promptCount = now.promptCount
+  for (const id of s.seatOrder) if (now.players[id]) s.players[id].connected = now.players[id].connected
+  log(s, 'undo', pid)
+  return s
+}
+
+// ── Moves ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Whether a card stays in front of its player once played: a Location, or any Ongoing card. */
+export const staysInPlay = (inst: string) => { const c = cardOf(inst); return c.type === 'location' || !!c.ongoing }
+
+export function playCard(st: DcState, pid: string, inst: string): DcState | null {
+  if (!canAct(st, pid) || !st.players[pid].hand.includes(inst)) return null
+  const s: DcState = clone(st)
+  const p = P(s, pid)
+  remove(p.hand, inst)
+  if (staysInPlay(inst)) p.locations.push(inst)
+  else turnOf(s).played.push(inst)
+  rulesOf(s).play(s, pid, inst)
+  run(s)
+  return s
+}
+
+/** Play every card in hand, one after another, stopping at the first that asks something. A Weakness is left in
+ *  hand in Justice League Dark, where playing it is a choice (returning it). */
+export function playAll(st: DcState, pid: string): DcState | null {
+  let s: DcState | null = canAct(st, pid) ? st : null
+  if (!s || !s.players[pid].hand.length) return null
+  const playable = (q: DcState) => q.players[pid].hand.filter(c => q.set !== 'jld' || !isWeakness(c))
+  let guard = 0
+  while (s && canAct(s, pid) && playable(s).length && guard++ < 40) {
+    const next: DcState | null = playCard(s, pid, playable(s)[0])
+    if (!next) break
+    s = next
+  }
+  return s === st ? null : s
+}
+
+export type DcBuy = { from: 'lineUp'; inst: string } | { from: 'kick' } | { from: 'superVillain' }
+
+export function superVillainCost(st: DcState): number | null {
+  const top = st.superVillains[0]
+  if (!top || !st.svFaceUp) return null
+  return Math.max(0, cardOf(top).cost - (st.turn?.svDiscount ?? 0))
+}
+
+export function priceOf(st: DcState, b: DcBuy): number | null {
+  if (b.from === 'kick') return st.kicks.length ? cardOf(st.kicks[st.kicks.length - 1]).cost : null
+  if (b.from === 'superVillain') return superVillainCost(st)
+  return st.lineUp.includes(b.inst) && b.inst ? cardOf(b.inst).cost : null
+}
+
+export function buyCard(st: DcState, pid: string, b: DcBuy): DcState | null {
+  if (!canAct(st, pid)) return null
+  const price = priceOf(st, b)
+  if (price === null || price > turnOf(st).power) return null
+  const s: DcState = clone(st)
+  const t = turnOf(s)
+  t.power -= price
+  if (b.from === 'kick') gain(s, pid, s.kicks.pop() as string, 'buy', { from: 'kick' })
+  else if (b.from === 'lineUp') { const slot = takeFromLineUp(s, b.inst); gain(s, pid, b.inst, 'buy', { from: 'lineUp', slot }) }
+  else defeatTop(s, pid)
+  run(s)
+  return s
+}
+
+/** The top Super-Villain is defeated by `pid` (bought, or for free): out of the stack, the next one stays face down. */
+export function defeatTop(st: DcState, pid: string) {
+  const sv = st.superVillains.shift() as string
+  st.svFaceUp = false
+  turnOf(st).defeated = true
+  rulesOf(st).defeated(st, pid, sv)
+}
+
+export function endTurn(st: DcState, pid: string): DcState | null {
+  if (!canAct(st, pid)) return null
+  const s: DcState = clone(st)
+  delete s.undo
+  turnOf(s).ending = true
+  s.queue.push({ k: 'cont', cont: rulesOf(s).endTurn(s) })
+  run(s)
+  return s
+}
+
+/** Answer your prompt. When it's the last answer the engine carries on. */
+export function answerDc(st: DcState, pid: string, answer: DcAnswer): DcState | null {
+  const pr = st.pending?.prompts[pid]
+  if (!st.pending || !pr || st.pending.answers[pid]) return null
+  const a: DcAnswer = { cards: [...answer.cards], ...(answer.option ? { option: answer.option } : {}) }
+  if (!validAnswer(pr, a)) return null
+  const s: DcState = clone(st)
+  ;(s.pending as DcPending).answers[pid] = a
+  return settleDc(s) ?? s
+}
+
+/** The plainest answer to a prompt: no Defense, the fewest cards (the first ones), the first option. For an away
+ *  player, answered by the host. */
+export function defaultAnswer(pr: DcPrompt): DcAnswer {
+  if (pr.kind === 'option') return { cards: [], option: pr.options?.[0]?.id }
+  const n = pr.counts ? Math.min(...pr.counts) : pr.min
+  return { cards: pr.cards.slice(0, n) }
+}
+
+/** Answer for a player who's away (the host's button). */
+export function answerForAway(st: DcState, pid: string): DcState | null {
+  const pr = st.pending?.prompts[pid]
+  if (!pr || st.pending?.answers[pid]) return null
+  return answerDc(st, pid, defaultAnswer(pr))
+}
+
+/** When every prompt is answered, carry on. Null when there's nothing to do (still waiting, or nothing pending). */
+export function settleDc(st: DcState): DcState | null {
+  const pend = st.pending
+  if (!pend || Object.keys(pend.prompts).some(pid => !pend.answers[pid])) return null
+  const s: DcState = clone(st)
+  const { cont, answers } = s.pending as DcPending
+  delete s.pending
+  step(s, cont, answers)
+  run(s)
+  return s
+}
+
+// ── For the screens ─────────────────────────────────────────────────────────────────────────────────────────────
+
+/** What each player owns, counted, and the VP showing (for the end screen and a look at a player). */
+export function playerSummary(st: DcState, pid: string) {
+  const p = P(st, pid)
+  return {
+    deck: p.deck.length, hand: p.hand.length, discard: p.discard.length, discardTop: p.discard[p.discard.length - 1] ?? '',
+    scorePile: p.scorePile.length, vp: vpOf(ownedCards(p)),
+  }
+}
+
+// ── Firebase ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const plain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+
+function diff(prev: unknown, next: unknown, path: string, out: Record<string, unknown>) {
+  if (same(prev, next)) return
+  if (plain(prev) && plain(next)) {
+    for (const k of new Set([...Object.keys(prev), ...Object.keys(next)])) {
+      if (/^players\/[^/]+\/connected$/.test(`${path}/${k}`)) continue
+      diff(prev[k], next[k], `${path}/${k}`, out)
+    }
+    return
+  }
+  out[path] = next === undefined ? null : clone(next)
+}
+
+/** What changed between two states, as Firebase update paths, as deep as objects go (lists are written whole), so two
+ *  phones answering at once each write only their own answer. A player's `connected` is never written. */
+export function dcPatch(prev: DcState, next: DcState): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const k of new Set([...Object.keys(prev), ...Object.keys(next)])) {
+    diff((prev as unknown as Record<string, unknown>)[k], (next as unknown as Record<string, unknown>)[k], k, out)
+  }
+  return out
+}
+
+function normalizePrompt(v: unknown): DcPrompt {
+  const p = v as DcPrompt
+  return {
+    kind: p.kind, cardId: p.cardId ?? '', by: p.by ?? '', text: p.text ?? '', cards: arr(p.cards), min: p.min ?? 0, max: p.max ?? 0,
+    ...(p.counts ? { counts: arr<number>(p.counts) } : {}),
+    ...(p.options ? { options: arr(p.options) } : {}),
+    ...(p.ordered ? { ordered: true as const } : {}),
+  }
+}
+
+/** The Line-Up as stored: an array with holes, or an object by index when Firebase dropped empty slots. */
+function slots(v: unknown, min: number): string[] {
+  const src = (v && typeof v === 'object' ? v : {}) as Record<string, string | undefined>
+  const len = Math.max(min, ...Object.keys(src).map(k => Number(k) + 1).filter(n => Number.isFinite(n)))
+  return Array.from({ length: len }, (_, i) => src[i] ?? '')
+}
+
+/** Firebase drops empty lists and objects: put every one back. */
+export function normalizeDc(raw: unknown): DcState {
+  const g = raw as DcState
+  const players: Record<string, DcPlayer> = {}
+  for (const [id, p] of Object.entries(g.players ?? {})) {
+    players[id] = {
+      id, name: p.name ?? '', isHost: !!p.isHost, connected: p.connected !== false, seatIndex: p.seatIndex ?? 0, hero: p.hero ?? '',
+      deck: arr(p.deck), hand: arr(p.hand), discard: arr(p.discard), locations: arr(p.locations), underHero: arr(p.underHero),
+      scorePile: arr(p.scorePile),
+      ...(p.heroDown ? { heroDown: true as const } : {}),
+      ...(p.hero2 ? { hero2: p.hero2 } : {}),
+      ...(p.dealt ? { dealt: arr<string>(p.dealt) } : {}),
+    }
+  }
+  const t = g.turn
+  const turn: DcTurn | undefined = t ? {
+    ...t, power: t.power ?? 0, played: arr(t.played), playedIds: arr(t.playedIds), playedInsts: arr(t.playedInsts),
+    borrowed: arr<DcBorrowed>(t.borrowed), types: arr(t.types), gained: arr(t.gained),
+    played23: !!t.played23, villains: t.villains ?? 0, flashUsed: !!t.flashUsed, flashOwed: !!t.flashOwed, svDiscount: t.svDiscount ?? 0,
+    topDeck: t.topDeck ?? 0, highTechOwed: t.highTechOwed ?? 0, darkKnightOwed: t.darkKnightOwed ?? 0, riddler: !!t.riddler,
+    lanternDone: !!t.lanternDone, cyborgPower: !!t.cyborgPower, cyborgDraw: !!t.cyborgDraw, defeated: !!t.defeated, ending: !!t.ending,
+  } : undefined
+  if (turn) {
+    const mem = rec<number>(t?.mem)
+    if (Object.keys(mem).length) turn.mem = { ...mem }
+    else delete turn.mem
+  }
+  const pend = g.pending
+  const pending: DcPending | undefined = pend ? {
+    id: pend.id ?? 0,
+    prompts: Object.fromEntries(Object.entries(rec(pend.prompts)).map(([k, v]) => [k, normalizePrompt(v)])),
+    answers: Object.fromEntries(Object.entries(rec<DcAnswer>(pend.answers)).map(([k, a]) => [k, { cards: arr<string>(a?.cards), ...(a?.option ? { option: a.option } : {}) }])),
+    cont: pend.cont,
+  } : undefined
+  return {
+    gameType: 'dc', roomCode: g.roomCode, phase: g.phase ?? 'lobby', hostId: g.hostId, createdAt: g.createdAt ?? 0,
+    players, seatOrder: arr<string>(g.seatOrder).filter(id => players[id]),
+    seed: g.seed ?? 1, mainDeck: arr(g.mainDeck), lineUp: slots(g.lineUp, g.phase === 'lobby' ? 0 : LINE_UP_SIZE), kicks: arr(g.kicks),
+    weaknesses: arr(g.weaknesses), superVillains: arr(g.superVillains), svFaceUp: g.svFaceUp !== false, destroyed: arr(g.destroyed),
+    queue: arr(g.queue), promptCount: g.promptCount ?? 0, log: arr(g.log), logCount: g.logCount ?? 0,
+    ...(g.set === 'jld' ? { set: 'jld' as const, length: g.length ?? 'standard', transformZone: arr<string>(g.transformZone) } : {}),
+    ...(turn ? { turn } : {}),
+    ...(pending ? { pending } : {}),
+    ...(g.undo && Object.keys(rec<string>(g.undo)).length ? { undo: { ...rec<string>(g.undo) } } : {}),
+    ...(g.scores ? { scores: arr(g.scores) } : {}),
+    ...(g.winners ? { winners: arr(g.winners) } : {}),
+  }
+}

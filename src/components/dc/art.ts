@@ -511,7 +511,8 @@ export const typeMarkPath: Record<CardType, string> = {
   equipment: "M12 1.5L21.1 6.75V17.25L12 22.5L2.9 17.25V6.75Z",
   location: "M12 2L22 10V22H2V10Z",
   starter: "M12 2.5A9.5 9.5 0 1 1 11.99 2.5Z",
-  weakness: "M2 3.5H22L12 21.5Z"
+  weakness: "M2 3.5H22L12 21.5Z",
+  none: "M12 2.5A9.5 9.5 0 1 1 11.99 2.5ZM12 7A5 5 0 1 0 12.01 7Z"
 };
 
 /** 24-point Power burst, 24 x 24. Also the centre of the card back. */

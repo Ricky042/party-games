@@ -3,6 +3,7 @@
 // Martian Manhunter is left out.
 
 import type { DcCard, DcCardType, DcSuperHero } from '../types/dc'
+import { JLD_CHARACTERS, jldCardOrNull } from './dcJldCards'
 
 const c = (id: string, name: string, type: DcCardType, cost: number, vp: number | null, copies: number, text: string,
   flags: { defense?: true; attack?: true } = {}): DcCard => ({ id, name, type, cost, vp, copies, text, ...flags })
@@ -99,14 +100,16 @@ export const WEAKNESS = c('weakness', 'Weakness', 'weakness', 0, -1, 20, 'Weakne
 
 const BY_ID = new Map<string, DcCard>([...MAIN_DECK, ...SUPER_VILLAINS, PUNCH, VULNERABILITY, KICK, WEAKNESS].map(card => [card.id, card]))
 
+/** Any card of either set, by id: Justice League Dark's ids never repeat the base set's (dcJldCards.ts). */
 export function dcCard(id: string): DcCard {
-  const card = BY_ID.get(id)
+  const card = BY_ID.get(id) ?? jldCardOrNull(id)
   if (!card) throw new Error('Unknown DC card: ' + id)
   return card
 }
 
+/** A base-set hero or a Justice League Dark character, by id. */
 export function dcHero(id: string): DcSuperHero {
-  const hero = SUPER_HEROES.find(x => x.id === id)
+  const hero = SUPER_HEROES.find(x => x.id === id) ?? JLD_CHARACTERS.find(x => x.id === id)
   if (!hero) throw new Error('Unknown DC hero: ' + id)
   return hero
 }
