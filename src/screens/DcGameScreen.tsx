@@ -573,7 +573,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
             count: gs.superVillains.length, affordable: can && (superVillainCost(gs) ?? 99) <= t.power,
           } : null,
           ritual: gs.kicks.length ? { face: faceOf(gs.kicks[gs.kicks.length - 1]), count: gs.kicks.length, affordable: can && t.power >= 3 } : null,
-          zone: gs.transformZone?.length ?? 0, mainDeck: gs.mainDeck.length, weaknesses: gs.weaknesses.length,
+          zone: gs.transformZone?.length ?? 0, power: t.power,
           onOpen: what => {
             motion.finish()
             if (what === 'zone') return setSheet({ kind: 'zone', tab: 'zone' })

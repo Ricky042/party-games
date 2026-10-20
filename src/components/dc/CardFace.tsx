@@ -1,6 +1,6 @@
 import React from 'react';
 import type { CardFaceData, Stamp } from './types';
-import { color, font, night, size, radius, border, shadow, typeLabel } from './tokens';
+import { color, font, night, size, radius, border, shadow, typeLabel, typeTint } from './tokens';
 import { TypeMark } from './marks';
 import { CardArt } from './CardArt';
 import { Shimmer } from './motion/pieces';
@@ -46,7 +46,7 @@ const costBox = (w: number | string, h: number | string, fs: number | string, bw
 /** A Transformed card (Justice League Dark) is dark with a mystic edge at every size (final_A/dc-jld/README.md §2). */
 function look(card: CardFaceData) {
   const tf = !!card.transformed;
-  return { tf, ground: tf ? night.tfCard : color.card, ink: tf ? color.card : color.ink, edge: tf ? night.mystic : color.ink, meta: tf ? night.mystic : color.muted };
+  return { tf, ground: tf ? night.tfCard : typeTint[card.type], ink: tf ? color.card : color.ink, edge: tf ? night.mystic : color.ink, meta: tf ? night.mystic : color.muted };
 }
 
 /** Tags on a Justice League Dark card's type line. */

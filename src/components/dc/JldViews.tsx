@@ -10,8 +10,8 @@ import { CardFace } from './CardFace'
 import { PlayerStrip } from './PlayerStrip'
 import { BottomBar, PrimaryButton, WaitingButton } from './BottomBar'
 import { DcFrame, RaysLayer, Shout, mo } from './Frame'
-import { color, font, night, radius, typeLabel } from './tokens'
-import { TypeMark } from './marks'
+import { color, font, night, radius, typeLabel, typeTint } from './tokens'
+import { PowerBurst, TypeMark } from './marks'
 import { viewH } from '../../design/simulate'
 
 // ── The chip row ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -83,7 +83,9 @@ export function RitualCircle({ cards, power, small, note, medal, bought }: {
   /** watching: what they just bought */
   bought?: CardFaceData | null
 }) {
-  const h = small ? 150 : 240, R = small ? 66 : 118, w = small ? 44 : 58, ch = small ? 64 : 86
+  const h = small ? 150 : 290, R = small ? 66 : 128, w = small ? 44 : 58, ch = small ? 64 : 86
+  // played cards sit on an ellipse that keeps them inside the band: the ring's width, the band's height
+  const Ry = Math.min(R, (h - ch) / 2 - (small ? 4 : 8))
   const nodes = [0, 45, 90, 135, 180, 225, 270, 315]
   const ring = (d: number, style: React.CSSProperties) => (
     <div aria-hidden style={{ position: 'absolute', left: '50%', top: '50%', width: d, height: d, borderRadius: '50%', transform: 'translate(-50%, -50%)', ...style }} />
@@ -97,7 +99,8 @@ export function RitualCircle({ cards, power, small, note, medal, bought }: {
         <i key={a} aria-hidden style={{ position: 'absolute', width: 6, height: 6, borderRadius: '50%', background: night.mystic,
           left: `calc(50% + ${Math.round(Math.cos(a * Math.PI / 180) * R) - 3}px)`, top: h / 2 + Math.round(Math.sin(a * Math.PI / 180) * R) - 3 }} />
       ))}
-      <div data-dc="burst" style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -54%)', textAlign: 'center', zIndex: 1, pointerEvents: 'none' }}>
+      {/* full width with the text centred: a box shrunk to the number moved sideways as the digits rolled */}
+      <div data-dc="burst" style={{ position: 'absolute', left: 0, right: 0, top: '50%', transform: 'translateY(-54%)', display: 'flex', flexDirection: 'column', alignItems: 'center', zIndex: 1, pointerEvents: 'none' }}>
         <Shout size={small ? 58 : 84} style={{ WebkitTextStroke: '2px ' + color.ink, textShadow: '4px 4px 0 ' + color.ink }}>{power}</Shout>
         <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, letterSpacing: '.1em', color: night.mystic, marginTop: -2 }}>POWER</div>
       </div>
@@ -107,7 +110,7 @@ export function RitualCircle({ cards, power, small, note, medal, bought }: {
         return (
           // the motion layer flies it in (data-dc table:<key>) and squashes the inner div when it lands
           <div key={c.key} data-dc={'table:' + c.key} style={{ position: 'absolute', zIndex: 2 + i,
-            left: `calc(50% + ${Math.round(Math.cos(a) * R - w / 2)}px)`, top: Math.round(h / 2 + Math.sin(a) * R - ch / 2),
+            left: `calc(50% + ${Math.round(Math.cos(a) * R - w / 2)}px)`, top: Math.round(h / 2 + Math.sin(a) * Ry - ch / 2),
             transform: `rotate(${RING_TILT[i % RING_TILT.length]}deg)` }}>
             <div><CardFace card={c.card} variant="mini" powerTag={c.powerTag} style={{ width: w, height: ch }} /></div>
           </div>
@@ -124,7 +127,7 @@ export function RitualCircle({ cards, power, small, note, medal, bought }: {
       ) : null}
       {medal ? (
         <button onClick={medal.onOpen} data-dc={medal.label === 'yours' ? 'scorePile' : undefined} aria-label={'Score pile: ' + medal.count + ' Sealed'}
-          style={{ position: 'absolute', zIndex: 30, left: `calc(50% + ${small ? 62 : 95}px)`, top: small ? 78 : 140, width: small ? 48 : 64, height: small ? 48 : 64, padding: 0,
+          style={{ position: 'absolute', zIndex: 30, left: `calc(50% + ${small ? 62 : 104}px)`, top: small ? 78 : h / 2 + 22, width: small ? 48 : 64, height: small ? 48 : 64, padding: 0,
             borderRadius: '50%', background: night.mysticDeep, border: '2.5px solid ' + night.mystic, boxShadow: '3px 3px 0 #000', color: color.white, cursor: 'pointer',
             display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
           <SealMark size={small ? 16 : 22} />
@@ -152,10 +155,10 @@ function HandCardJ({ card, onPress, short, anchor }: { card: CardFaceData; onPre
   const edge = tf ? night.mystic : color.ink
   return (
     <div role={onPress ? 'button' : undefined} data-dc={anchor} onClick={onPress} aria-label={card.name + '. ' + card.text}
-      style={{ flex: 'none', width: 156, height: '100%', scrollSnapAlign: 'start', background: tf ? night.tfCard : color.card, color: ink, border: '2px solid ' + edge, borderRadius: 6,
+      style={{ flex: 'none', width: 156, height: '100%', scrollSnapAlign: 'start', background: tf ? night.tfCard : typeTint[card.type], color: ink, border: '2px solid ' + edge, borderRadius: 6,
         boxShadow: tf ? '0 0 0 2px ' + color.ink + ', 3px 3px 0 2px #000' : '3px 3px 0 #000', display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative', cursor: onPress ? 'pointer' : undefined }}>
-      <div style={{ flex: 'none', height: short ? 78 : 118, position: 'relative', borderBottom: '2px solid ' + edge }}>
-        <CardArt cardId={card.id} type={card.type} iconSize={short ? 56 : 80} dot={4} fit style={{ position: 'absolute', inset: 0 }} />
+      <div style={{ flex: 'none', height: short ? 68 : 92, position: 'relative', borderBottom: '2px solid ' + edge }}>
+        <CardArt cardId={card.id} type={card.type} iconSize={short ? 50 : 66} dot={4} fit style={{ position: 'absolute', inset: 0 }} />
         <span style={{ position: 'absolute', left: 0, top: 0, minWidth: 26, height: 26, padding: '0 4px', boxSizing: 'border-box', background: tf ? night.mysticDeep : color.white,
           color: tf ? color.white : color.ink, border: 'solid ' + edge, borderWidth: '0 2px 2px 0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 18 }}>{card.cost}</span>
       </div>
@@ -258,7 +261,9 @@ function NemesisRing({ card, faceDown, cost, affordable }: { card?: CardFaceData
 export function StacksRow(p: {
   sv: { card?: CardFaceData; faceDown: boolean; cost: number | string; count: number; affordable: boolean } | null
   ritual: { face: CardFaceData; count: number; affordable: boolean } | null
-  zone: number; mainDeck: number; weaknesses: number
+  zone: number
+  /** Power to spend: the gold star, as in the base set */
+  power: number
   onOpen: (what: 'superVillain' | 'kick' | 'zone') => void
 }) {
   const label = (name: string, line: string) => (
@@ -280,7 +285,9 @@ export function StacksRow(p: {
       {p.ritual ? tile('kick', <><Pile face={p.ritual.face} count={'×' + p.ritual.count} />{label('Ritual', `${p.ritual.face.cost} · +2, Surge`)}</>, () => p.onOpen('kick'), 'Mystic Ritual')
         : tile('kick', <><div style={{ width: 52, height: 70, border: '2px dashed rgba(143,211,208,.55)', borderRadius: 4 }} />{label('Ritual', 'None left')}</>)}
       {tile('zone', <><Pile count="LOOK" zone={p.zone} />{label('Transform', 'Look only')}</>, () => p.onOpen('zone'), 'The Transformation Zone: look')}
-      {tile('mainDeck', <><Pile count={String(p.mainDeck)} />{label('Main deck', `Weakness ${p.weaknesses}`)}</>)}
+      <div data-dc="burst" style={{ flex: '1 1 0', minWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <PowerBurst value={p.power} label="TO SPEND" size={92} rollDelay={120} />
+      </div>
     </div>
   )
 }

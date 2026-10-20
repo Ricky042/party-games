@@ -29,6 +29,9 @@ appear as text only; no characters, logos or published art.
   state gets the same result; every game screen settles a complete prompt (`settleDc`).
 - **Tests:** `dcLogic.test.ts` (rules, and 60 random games played to the end, checking after every move that no card
   is lost or copied); `src/screens/dcScreens.test.ts` (the screens render every state of random games from every seat).
+- **Card colours** (both sets, the user's call, #168): heroes blue, villains red, Super Powers orange, Locations pink,
+  Equipment grey, Weaknesses green, Starters yellow (`typeColor`: the type marks and pictureless art); every card
+  face is a soft shade of its type's colour (`typeTint`), as are the attack card, Defense rows and Location chips.
 - **Components** (`src/components/dc/`): the design's (`tokens`, `art`, `marks`, `CardArt`, `CardFace`, `Hand`,
   `LineUp`, `LocationChips`, `PlayerStrip`, `Sheet`, `BottomBar`), used as given; ours: `Frame.tsx` (the screen
   frame, rays, display words), `Views.tsx` (each screen as a plain view), `view.ts` (engine → faces and wording).

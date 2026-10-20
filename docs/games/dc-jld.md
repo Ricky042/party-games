@@ -142,9 +142,10 @@ Built in the existing Newsstand screens and components, not as the design's new 
   players (the user's call: the room code stays the base set's size); host only, guests read-only with "The host picks
   the set" (`setDcOptions`). The list of players scrolls inside its frame when the phone is short.
 - **The ritual circle** (`RitualCircle`, in place of the table band, README §2): on the base set's dotted ink band (the
-  user's call, #167, not the design's solid night band), H 240, with
+  user's call, #167, not the design's solid night band), H 290 (taller than drawn, the user's call, #168), with
   the rings, the eight nodes, the cards played on the ring, the Power in the middle and your seal medal on its edge
-  (tap: your score pile); small (H 150) when watching (their medal: their sheet) or on a short phone.
+  (tap: your score pile); small (H 150) when watching (their medal: their sheet) or on a short phone. Played cards sit
+  on an ellipse inside the band, so nothing above or below covers them; the Power is centred in a full-width box.
 - **Characters dealt** (`CharactersView`): two covers, tap to choose, KEEP; then who's still choosing. A paid ability
   is boxed. Then the base set's "Heroes dealt" beat.
 - **Cards** (`CardFace`): Transformed cards are dark with a mystic edge at every size, "✦ Transformed · from X" in
@@ -153,11 +154,12 @@ Built in the existing Newsstand screens and components, not as the design's new 
   ↩ DISCARD 2 TO RETURN (NEED 2 OTHER CARDS).
 - **The hand** (`HandRow`, README §2 "Hand card"): a row you swipe of upright cards, 156 wide (picture full width with
   the cost on its corner, the name on one line, the On Seal banner, the text, a foot line or strip), fading at the right
-  edge, with page dots; the picture is shorter on a short phone.
+  edge, with page dots; the picture is 92 high (68 on a short phone), shorter than drawn, to give the circle room.
 - **The rack** (README §3): the strip, the stacks row (`StacksRow`: the Super-Villain ring with level pips and its
-  cost, the Mystic Ritual pile, the Transformation Zone pile with LOOK, the main deck with the Weakness count; tap the
-  first two to read them, DEFEAT or BUY there), LINE-UP · N with "k Surged · 5 + k", the rows, and a bar with ← Hand,
-  ↶ Undo when it can, the Power pill and END TURN. Watching shows the rows only, as drawn.
+  cost, the Mystic Ritual pile, the Transformation Zone pile with LOOK, and, in place of the main deck, the Power to
+  spend in the base set's gold star (the user's call, #168); tap the first two to read them, DEFEAT or BUY there),
+  LINE-UP · N with the Surged, main deck and Weakness counts, the rows, and a bar with ← Hand, ↶ Undo when it can and
+  END TURN. Watching shows the rows only, as drawn.
 - **The chip row** (the hand): your abilities with USE (paid
   ones say PAY · ANY NUMBER OF TIMES), what's in front of you (Ongoing cards), Locations taken for the turn (dashed,
   "Ben's · till end of turn"). Watching: the turn player's.

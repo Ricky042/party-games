@@ -16,13 +16,13 @@ import { Tabs } from './Sheet'
 import { BottomBar, PrimaryButton, SecondaryButton, TakeItButton, WaitingButton } from './BottomBar'
 import { HeroDisc, PowerBurst, TypeMark, VpMark } from './marks'
 import { heroArt } from './art'
-import { color, font, night, onGround, radius, shadow, typeLabel } from './tokens'
+import { color, font, night, onGround, radius, shadow, typeLabel, typeTint } from './tokens'
 import { Caption, DcFrame, Label, Pill, RaysLayer, Shout, mo } from './Frame'
 import { viewH, viewW } from '../../design/simulate'
 import { RollingNumber } from './motion/RollingNumber'
 import { useShownPower } from './motion/powerGate'
 import { CardBack, Ring, Sfx } from './motion/pieces'
-import { HandRow, PowerPill, RitualCircle, StacksRow } from './JldViews'
+import { HandRow, RitualCircle, StacksRow } from './JldViews'
 import { useDcNight } from './night'
 
 /**
@@ -208,12 +208,11 @@ export function RackView(p: {
       <DcFrame>
         <PlayerStrip seats={p.seats} onSeatPress={p.onSeat} onHeroPress={p.onHero} />
         <StacksRow {...p.stacks} />
-        <Label note={p.surged ? `${p.surged} Surged · 5 + ${p.surged}` : undefined}>LINE-UP · {n}</Label>
+        <Label note={[p.surged ? `${p.surged} Surged` : '', `Main deck ${p.lineUp.mainDeckCount}`, `Weakness ${p.lineUp.weaknessCount}`].filter(Boolean).join(' · ')}>LINE-UP · {n}</Label>
         <LineUp {...p.lineUp} rowsOnly />
         <BottomBar>
           <div data-dc="yourHand" style={{ display: 'flex' }}><SecondaryButton onPress={p.onHand}>← Hand</SecondaryButton></div>
-          {p.onUndo ? <SecondaryButton onPress={p.onUndo}>↶</SecondaryButton> : null}
-          <PowerPill><ShownPower value={p.power} /></PowerPill>
+          {p.onUndo ? <SecondaryButton onPress={p.onUndo}>↶ Undo</SecondaryButton> : null}
           <PrimaryButton onPress={p.onEndTurn}>END TURN</PrimaryButton>
         </BottomBar>
         {p.toast}
@@ -328,7 +327,7 @@ export function AttackView(p: {
               <Shout size={60} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--t': '120ms', '--k': 2.2, '--ra': '-12deg', '--rb': '-3deg' })}>INCOMING!</Shout>
               <div className="dc-anim dc-rise dc-ease-out" style={mo({ '--d': '200ms', '--t': '420ms', '--y': '-12px' })}><Caption>{p.caption}</Caption></div>
             </div>
-            <div className="dc-anim dc-rise dc-ease-out" style={{ color: color.ink, flex: 'none', display: 'flex', position: 'relative', height: 112, background: color.card, border: '2.5px solid ' + color.ink, borderRadius: radius.cover, boxShadow: '4px 4px 0 ' + color.ink, overflow: 'hidden', ...mo({ '--d': '240ms', '--t': '480ms' }) }}>
+            <div className="dc-anim dc-rise dc-ease-out" style={{ color: color.ink, flex: 'none', display: 'flex', position: 'relative', height: 112, background: typeTint[p.attackCard.type], border: '2.5px solid ' + color.ink, borderRadius: radius.cover, boxShadow: '4px 4px 0 ' + color.ink, overflow: 'hidden', ...mo({ '--d': '240ms', '--t': '480ms' }) }}>
               {p.exit === 'blocked' ? (
                 <div aria-hidden style={{ position: 'absolute', right: 10, top: 6, zIndex: 2, pointerEvents: 'none' }}>
                   <Shout size={44} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '220ms', '--t': '160ms', '--k': 1.9, '--ra': '-6deg', '--rb': '10deg' })}>CLANG!</Shout>
@@ -350,7 +349,7 @@ export function AttackView(p: {
             </div>
             <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
               {p.defenses.map((d, i) => (
-                <div key={d.key} data-dc={'defense:' + d.key} className={p.exit === 'blocked' && p.blockedKey === d.key ? 'dc-anim dc-lift dc-ease-out' : 'dc-anim dc-rise dc-ease-out'} style={{ color: color.ink, flex: '1 1 0', minHeight: p.compact ? 56 : 62, maxHeight: 96, display: 'flex', background: color.card, border: '2.5px solid ' + color.ink,
+                <div key={d.key} data-dc={'defense:' + d.key} className={p.exit === 'blocked' && p.blockedKey === d.key ? 'dc-anim dc-lift dc-ease-out' : 'dc-anim dc-rise dc-ease-out'} style={{ color: color.ink, flex: '1 1 0', minHeight: p.compact ? 56 : 62, maxHeight: 96, display: 'flex', background: typeTint[d.card.type], border: '2.5px solid ' + color.ink,
                   position: 'relative', borderRadius: radius.tile, boxShadow: shadow.major, overflow: 'hidden', ...mo(p.exit === 'blocked' && p.blockedKey === d.key ? { '--d': '160ms' } : { '--d': '240ms', '--t': `${600 + 60 * i}ms` }) }}>
                   {p.exit === 'blocked' && p.blockedKey === d.key ? (
                     <div aria-hidden style={{ position: 'absolute', inset: 0, zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(246,238,219,.55)', pointerEvents: 'none' }}>

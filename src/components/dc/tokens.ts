@@ -17,15 +17,29 @@ export const color = {
   misregMagenta: 'rgba(222,65,129,.55)',
 } as const;
 
+/** Each card type's colour (the user's choice, both sets, #168): heroes blue, villains red, Super Powers orange,
+ *  Locations pink, Equipment grey, Weaknesses green, Starters yellow. Type marks and pictureless art use it. */
 export const typeColor: Record<CardType, string> = {
   hero: "#1c7abb",
-  villain: "#8c3287",
-  superPower: "#da4339",
-  equipment: "#daa932",
-  location: "#33854a",
-  starter: "#c5bdb0",
-  weakness: "#aba397",
+  villain: "#cf2e2e",
+  superPower: "#ea8a1f",
+  equipment: "#8a8c90",
+  location: "#d6559a",
+  starter: "#e8c22e",
+  weakness: "#3f9a4a",
   none: "#c5bdb0"
+};
+
+/** A soft shade of each type's colour: the ground of a card face, at every size. */
+export const typeTint: Record<CardType, string> = {
+  hero: "#d6e6f2",
+  villain: "#f4d3cf",
+  superPower: "#f8dcc0",
+  equipment: "#e0deda",
+  location: "#f6d4e4",
+  starter: "#f8eab8",
+  weakness: "#d6ebcf",
+  none: "#f6eedb"
 };
 
 export const typeLabel: Record<CardType, string> = {
