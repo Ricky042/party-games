@@ -30,7 +30,10 @@ function Lobby() {
 ```
 
 Game ids for `getGame`: `botc` (Clocktower: gold "you", Cinzel titles), `fakeArtist`, `whatOnEarth`, `spyfall`,
-`twoRooms`, `prey`, `harmonies`, `skull`, `duel`. Each flavor has `lamp`, `cardBack`, `emblem`, `shortName`.
+`twoRooms`, `prey`, `harmonies`, `skull`, `duel`, `dc`, `wingspan` (coming soon). Each flavor has `lamp`, `cardBack`,
+`emblem`, `shortName`. `duel` (7 Wonders Duel) and `dc` (the DC Deck-Building Game) have their own look inside the
+game, not drawn with these parts: use their flavor only for their Home box and Create room, never for their game
+screens.
 
 Do not use `Screen`'s `fixedHeight` in a design: it pins the screen to the browser window. Give `Screen` a
 `minHeight` instead. `Sheet` and `Toast` are fixed to the window too: put them in a box with

@@ -29,8 +29,9 @@ Home: the stack is Clocktower, Fake Artist, What On Earth, Harmonies, 7 Wonders 
 The work in hand, started 2026-10-20 and handed to a new Claude account. Read `docs/games/dc-jld.md` (the rules, what
 is new against the base-set engine, the order to build in, and five questions to ask the user first) and
 `docs/games/dc.md` (the base set as built). The card data is done (`docs/data/jld/`, every card checked against the
-rulebook); nothing else is. The Claude Design account changed too: `docs/briefs/dc-jld.md` says how to set up the
-new one and what to send.
+rulebook); nothing else is. The Claude Design account changed too, and the new one is set up: its "Party Games"
+project has the app's design system (synced 2026-10-20). For the design round, `docs/briefs/dc-jld.md` says what to
+attach (the DC look's pack, `design_handoff_party_games/dc-jld-pack.zip`, and phone screenshots) and what to send.
 
 ## Most recent work
 
@@ -52,7 +53,6 @@ new one and what to send.
 
 - DC: the four rules TODOs (the user has seen nothing wrong in play) and the handoff's §11 questions; Reactions (§11 Q8) approve or drop.
 
-- Design: try `/design-sync` (the user starts it) to push the app's tokens and components into a Claude Design project as its design system; briefs now follow `docs/design-brief.md`.
 - The `useGame` rewrite (#126) on phones: create, join from a second phone, leave and rejoin, one solo test.
 - 7 Wonders Duel: four rules decisions and most card data against the rulebook (`docs/games/duel.md`, "Open"); away and reconnect on two real phones.
 - Harmonies: re-measure the Hard bot since the river rule changed (#99).
