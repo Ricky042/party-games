@@ -42,8 +42,12 @@ export interface DcRules {
   endTurn(st: DcState): DcCont
   /** The top Super-Villain was bought: it's out of the stack; put it where it goes and do what follows. */
   defeated(st: DcState, pid: string, sv: string): void
+  /** A card was bought or gained into pid's discard pile, from `from`. */
+  gained?(st: DcState, pid: string, inst: string, from?: string): void
   /** A card told `pid` to draw `n` (after the draw): hero abilities that add to it. */
   drew?(st: DcState, pid: string, n: number): void
+  /** Whether a card in hand can be played now (Justice League Dark's Weakness needs two other cards to pay with). */
+  canPlay?(st: DcState, pid: string, inst: string): boolean
   /** Ties at the end: after VP and Super-Villains, more cards owned wins. */
   tieOnCards: boolean
   /** Cards that look at a deck when played, so they can't be undone. */
@@ -168,6 +172,7 @@ export function draw(st: DcState, pid: string, n: number, source?: string) {
 export function gain(st: DcState, pid: string, inst: string, how: 'buy' | 'gain' | 'silent' = 'gain', where: LogExtra = {}) {
   P(st, pid).discard.push(inst)
   noteGained(st, pid, inst)
+  rulesOf(st).gained?.(st, pid, inst, where.from)
   if (how !== 'silent') log(st, how, pid, inst, undefined, where)
 }
 
@@ -317,6 +322,7 @@ function obvious(pr: DcPrompt): DcAnswer | null {
   if (pr.kind === 'option') return pr.options && pr.options.length === 1 ? { cards: [], option: pr.options[0].id } : null
   if (pr.counts && pr.counts.length === 1) return { cards: pr.cards.slice(0, pr.counts[0]) }
   if (pr.max === 0 || pr.cards.length === 0) return { cards: [] }
+  if (pr.distinct) return null
   if (pr.min >= pr.cards.length && !pr.counts && !pr.ordered) return { cards: [...pr.cards] }
   if (pr.min === pr.max && !pr.counts && pr.kind === 'choose' && new Set(pr.cards.map(baseId)).size === 1) {
     return { cards: pr.cards.slice(0, pr.min) }
@@ -359,6 +365,10 @@ function validAnswer(pr: DcPrompt, a: DcAnswer): boolean {
   if (pr.kind === 'option') return !!pr.options?.some(o => o.id === a.option)
   if (new Set(a.cards).size !== a.cards.length) return false
   if (!a.cards.every(c => pr.cards.includes(c))) return false
+  if (pr.distinct) {
+    const keys = a.cards.map(c => (pr.distinct === 'name' ? cardOf(c).name : cardOf(c).type))
+    if (new Set(keys).size !== keys.length) return false
+  }
   if (pr.counts) return pr.counts.includes(a.cards.length)
   return a.cards.length >= pr.min && a.cards.length <= pr.max
 }
@@ -537,6 +547,7 @@ export const staysInPlay = (inst: string) => { const c = cardOf(inst); return c.
 
 export function playCard(st: DcState, pid: string, inst: string): DcState | null {
   if (!canAct(st, pid) || !st.players[pid].hand.includes(inst)) return null
+  if (rulesOf(st).canPlay && !rulesOf(st).canPlay!(st, pid, inst)) return null
   const s: DcState = clone(st)
   const p = P(s, pid)
   remove(p.hand, inst)
@@ -552,7 +563,7 @@ export function playCard(st: DcState, pid: string, inst: string): DcState | null
 export function playAll(st: DcState, pid: string): DcState | null {
   let s: DcState | null = canAct(st, pid) ? st : null
   if (!s || !s.players[pid].hand.length) return null
-  const playable = (q: DcState) => q.players[pid].hand.filter(c => q.set !== 'jld' || !isWeakness(c))
+  const playable = (q: DcState) => q.players[pid].hand.filter(c => !isWeakness(c) || q.set !== 'jld')
   let guard = 0
   while (s && canAct(s, pid) && playable(s).length && guard++ < 40) {
     const next: DcState | null = playCard(s, pid, playable(s)[0])
@@ -624,6 +635,11 @@ export function answerDc(st: DcState, pid: string, answer: DcAnswer): DcState | 
 export function defaultAnswer(pr: DcPrompt): DcAnswer {
   if (pr.kind === 'option') return { cards: [], option: pr.options?.[0]?.id }
   const n = pr.counts ? Math.min(...pr.counts) : pr.min
+  if (pr.distinct) {
+    const seen = new Set<string>()
+    const key = (c: string) => (pr.distinct === 'name' ? cardOf(c).name : cardOf(c).type)
+    return { cards: pr.cards.filter(c => (seen.has(key(c)) ? false : (seen.add(key(c)), true))).slice(0, n) }
+  }
   return { cards: pr.cards.slice(0, n) }
 }
 
@@ -690,6 +706,9 @@ function normalizePrompt(v: unknown): DcPrompt {
     ...(p.counts ? { counts: arr<number>(p.counts) } : {}),
     ...(p.options ? { options: arr(p.options) } : {}),
     ...(p.ordered ? { ordered: true as const } : {}),
+    ...(p.distinct ? { distinct: p.distinct } : {}),
+    ...(p.verb ? { verb: p.verb } : {}),
+    ...(p.show ? { show: arr<string>(p.show) } : {}),
   }
 }
 

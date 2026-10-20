@@ -26,7 +26,9 @@ const line = (text, re) => text.split('\n').find(l => re.test(l))
 const BASE_IDS = new Set([...readFileSync('src/data/dcCards.ts', 'utf8').matchAll(/\b(?:c|sv|h)\('(\w+)'/g)].map(m => m[1]))
 const cardIds = new Set(cards.map(c => camel(c.name)))
 const unique = id => (BASE_IDS.has(id) ? id + 'Jld' : id)
-const idOf = (name, kind) => unique(camel(name) + (kind && cardIds.has(camel(name)) ? kind : ''))
+const nemesisIds = new Set(nemeses.map(c => camel(c.name)))
+// a character also gets its kind where a Nemesis has its name (John Constantine, Man-Bat)
+const idOf = (name, kind) => unique(camel(name) + (kind && (cardIds.has(camel(name)) || (kind === 'Character' && nemesisIds.has(camel(name)))) ? kind : ''))
 
 const transformedNames = cards.filter(c => c.subtype === 'Transformed').map(c => c.name)
 const plainNames = cards.filter(c => c.subtype !== 'Transformed').map(c => c.name)
@@ -112,7 +114,7 @@ ${list(starters)}
 ]
 
 /** Each player's ten starting cards. */
-export const JLD_STARTING_DECK: Record<string, number> = { punch: 6, vulnerability: 2, incantation: 1, sealedDefense: 1 }
+export const JLD_STARTING_DECK: Record<string, number> = { punchJld: 6, vulnerabilityJld: 2, incantation: 1, sealedDefense: 1 }
 
 export const MYSTIC_RITUAL: JldCard = ${obj(ritual)}
 export const JLD_WEAKNESS: JldCard = ${obj(weakness)}

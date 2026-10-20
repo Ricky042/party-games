@@ -114,6 +114,13 @@ export interface DcPrompt {
   options?: { id: string; label: string }[]
   /** the order picked matters (cards put back on a deck: the first picked ends up on top) */
   ordered?: true
+  /** the cards picked must all differ in name or in card type (Black Adam, Upside-Down Man, Doctor Destiny) */
+  distinct?: 'name' | 'type'
+  /** what picking a card does, in a word for its stamp and the count bar (SEAL, DESTROY…); Justice League Dark's
+   *  prompts say it, the base set's are named by card in components/dc/view.ts */
+  verb?: string
+  /** for an option prompt about cards (a Transform, a look at a deck): the cards to show beside the question */
+  show?: string[]
 }
 
 export interface DcAnswer {

@@ -126,7 +126,7 @@ export const JLD_STARTERS: JldCard[] = [
 ]
 
 /** Each player's ten starting cards. */
-export const JLD_STARTING_DECK: Record<string, number> = { punch: 6, vulnerability: 2, incantation: 1, sealedDefense: 1 }
+export const JLD_STARTING_DECK: Record<string, number> = { punchJld: 6, vulnerabilityJld: 2, incantation: 1, sealedDefense: 1 }
 
 export const MYSTIC_RITUAL: JldCard = { id: 'mysticRitual', name: 'Mystic Ritual', type: 'none', cost: 3, vp: 1, copies: 12, text: '+2 Power\nYou may Surge.', edition: 'retail' }
 export const JLD_WEAKNESS: JldCard = { id: 'weaknessJld', name: 'Weakness', type: 'weakness', cost: 0, vp: -2, copies: 16, text: 'Return this card to its stack if destroyed.\nDiscard 2 cards: Return this card to its stack.', edition: 'retail' }
@@ -159,9 +159,9 @@ export const JLD_CHARACTERS: JldCharacter[] = [
   { id: 'deadmanCharacter', name: 'Deadman', text: 'Each time you play a card you don\'t own, +1 Power.\nDiscard a card with cost 1+: Play the top card of a foe\'s deck. Return it at end of turn.', edition: 'kickstarter' },
   { id: 'detectiveChimpCharacter', name: 'Detective Chimp', text: 'The first time you play an Equipment each turn, +1 Power and you may put a card you gain from the Line-Up this turn on top of your deck.', edition: 'retail' },
   { id: 'doctorFate', name: 'Doctor Fate', text: 'The first time you Seal a card each turn, draw a card.', edition: 'retail' },
-  { id: 'johnConstantine', name: 'John Constantine', text: 'The first time you play a non-Starter card each turn, you may Seal it. If you do, draw a card.', edition: 'retail' },
+  { id: 'johnConstantineCharacter', name: 'John Constantine', text: 'The first time you play a non-Starter card each turn, you may Seal it. If you do, draw a card.', edition: 'retail' },
   { id: 'madameXanaduCharacter', name: 'Madame Xanadu', text: 'Once per your turns: Reveal the top card of your deck. If it shares a non-Starter card type with a card you played this turn, draw it.\nOtherwise, you may discard it.', edition: 'kickstarter' },
-  { id: 'manBat', name: 'Man-bat', text: 'The first time you play a Villain each turn, +1 Power.\nThe first time you play an Equipment each turn, discard a card. If you do, you may draw a card.', edition: 'retail' },
+  { id: 'manBatCharacter', name: 'Man-bat', text: 'The first time you play a Villain each turn, +1 Power.\nThe first time you play an Equipment each turn, discard a card. If you do, you may draw a card.', edition: 'retail' },
   { id: 'ragman', name: 'Ragman', text: 'Each time you Seal a Villain, +1 Power.\nOnce per turn: Seal a card from the Line-Up with cost less than the cost of a Hero or Equipment you have played this turn.', edition: 'retail' },
   { id: 'swampThingJld', name: 'Swamp Thing', text: 'Discard a non-Weakness card: Surge\nOnce per your turns: If you control 2+ Locations, draw a card.', edition: 'retail' },
   { id: 'wonderWomanCharacter', name: 'Wonder Woman', text: 'Each time you Seal an Equipment, +1 Power.\nOnce per turn: Seal a card from the Line-Up with cost less than the cost of a Villain or Super Power you have played this turn.', edition: 'retail' },

@@ -87,6 +87,47 @@ Nemeses, then more cards in deck.
 - **Unavoidable** First Appearances (Upside-Down Man; Klarion in the Kickstarter set) can't be defended.
 - Defending against an Attack that would do nothing still gives the Defense's reward.
 
+## Rules as built
+
+The engine: `src/utils/dc/jld.ts` (the set's mechanics and its `DcRules`) and `jldCards.ts` (each card, First
+Appearance, Reward, and what characters and Locations set off). Tests: `jld.test.ts` (the rulebook's examples; 60
+random games to the end, checking after every move that no card is lost or copied, score piles and the Transformation
+Zone counted; every card played six times on a busy table with random answers; every Nemesis's Reward and First
+Appearance).
+
+- **State:** `set: 'jld'`, `length`, `transformZone`; per player `scorePile`, `dealt` (the two characters until
+  one is kept), `hero2` (Vestments of Fate's Doctor Fate). `kicks` holds the Mystic Rituals; `locations` holds every
+  Ongoing card in play (Magical Shield too). `turn.mem` is the turn's memory by name (Seals, cards destroyed, once-per-
+  turn uses, keys with `#` written `_` for Firebase).
+- **The deal** asks every player at once to keep one of two characters (a prompt, `_characters`), then a random
+  player starts. The Level 1 Nemesis is drawn at random too (Hecate or the Kickstarter Enchantress).
+- **Moving cards:** `pull` takes a card from wherever it is; `seal`, `destroyCard`, `discard`, `gainTo`, `moveOwn`
+  put it somewhere and set off what that triggers: the blue banners (and The Demons Three), the character
+  (Doctor Fate, Ragman, Wonder Woman), Myrra, House of Secrets, Oblivion Bar. Power made between turns is lost.
+- **Transform** asks Transform or the Otherwise text only when the condition holds (no "remember" choice); the
+  cost (a card to discard, a Location or Hero to Seal, 4 Sealed cards, 3 Power) is picked after. `transformReady`
+  says when a card in hand could. **Revert** is checked when the Transformed card is played; Dark Raven's and June
+  Moone's ask, being "you may".
+- **A Weakness is played to return it** (two other cards discarded); `playAll` leaves Weaknesses in hand.
+- **Abilities you use** (`dcAbilities`, `useDcAbility`): Swamp Thing and Deadman's paid ones (any number of times),
+  the characters' and Locations' "Once per turn".
+- **Defenses:** in hand, and Magical Shield only in play. Unavoidable First Appearances ask nobody.
+- **The end of a turn:** Magical Portal (top, then bottom) and Detective Chimp's card on top, then the clean-up,
+  borrowed cards back, draw (John Constantine's Reward: one more), the Line-Up topped up to five (gaps close up; game
+  over at once if it can't be), then the next Nemesis.
+
+**Rulings where the cards are vague** (each can change if the user disagrees):
+
+- Defeating a Nemesis puts it in the score pile but isn't a Seal: it sets off no Seal ability.
+- "A card in your X and/or Y" (Jinx, Scarab Necklace, Witchmarked Witchfire) is one card; Doctor Destiny's and
+  Zatanna Zatara's Rewards ("a card you control and/or in…") are up to two; Witchmarked Wonder Woman puts up to two.
+- Staff of Merlin's play is optional, and can't play a Nemesis. Etrigan's deal is optional: Seal him, and the top
+  Nemesis is defeated for nothing (still one a turn). Man-Bat's character draws after discarding (no second choice).
+- Sealing a Location you only control (Houdini Key) Seals it for good; the rulebook returns it at the end of the turn
+  (p. 13). Not built.
+- Ember refills only the Line-Up's gaps. Lord Satanus's and Merlin's Rewards Seal first, then may move the card to the
+  top of the deck.
+
 ## What the base-set engine already has
 
 `src/utils/dc/core.ts` (shared since step 3; the base set's cards are `base.ts`) and `src/types/dc.ts`: instance ids (`<cardId>#<n>`), the turn, buying,
@@ -121,10 +162,10 @@ stack with First Appearances, end-of-game scoring, undo, away players, `dcPatch`
 3. **Done (2026-10-21).** **Split the engine** so both sets share the core: turn, buy, prompts, attacks, patch, undo in one place; each set's
    cards, setup and scoring in its own module (`src/utils/dc/`). No behaviour change for the base set: its tests and
    the 60 random games must still pass.
-4. **Justice League Dark's rules:** score pile, Seal, Transform and Revert, Surge, Mystic Ritual, Weakness return,
+4. **Done (2026-10-21).** **Justice League Dark's rules:** score pile, Seal, Transform and Revert, Surge, Mystic Ritual, Weakness return,
    Nemesis levels, Ongoing and control, characters. Tests for each, from the rulebook's examples (Billy Batson and
    Shazam!, Word of Power, Mordru, Enchantress, Black Adam, Zatanna, Nergal, Raeppasid, Ragman and Wonder Woman).
-5. **Every card's effect**, in batches by type; the random-games test extended to Justice League Dark (no card lost
+5. **Done (2026-10-21).** **Every card's effect**, in batches by type; the random-games test extended to Justice League Dark (no card lost
    or copied, counting the score piles and the Transformation Zone).
 6. **Screens** from the design handoff, then motion.
 7. **Art:** a prompt per new card in `tools/dc-art/prompts.json`, generated with ComfyUI.
