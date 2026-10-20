@@ -83,7 +83,7 @@ export function RitualCircle({ cards, power, small, note, medal, bought }: {
   /** watching: what they just bought */
   bought?: CardFaceData | null
 }) {
-  const h = small ? 150 : 290, R = small ? 66 : 128, w = small ? 44 : 58, ch = small ? 64 : 86
+  const h = small ? 150 : 320, R = small ? 66 : 138, w = small ? 44 : 58, ch = small ? 64 : 86
   // played cards sit on an ellipse that keeps them inside the band: the ring's width, the band's height
   const Ry = Math.min(R, (h - ch) / 2 - (small ? 4 : 8))
   const nodes = [0, 45, 90, 135, 180, 225, 270, 315]
@@ -99,10 +99,14 @@ export function RitualCircle({ cards, power, small, note, medal, bought }: {
         <i key={a} aria-hidden style={{ position: 'absolute', width: 6, height: 6, borderRadius: '50%', background: night.mystic,
           left: `calc(50% + ${Math.round(Math.cos(a * Math.PI / 180) * R) - 3}px)`, top: h / 2 + Math.round(Math.sin(a * Math.PI / 180) * R) - 3 }} />
       ))}
-      {/* full width with the text centred: a box shrunk to the number moved sideways as the digits rolled */}
-      <div data-dc="burst" style={{ position: 'absolute', left: 0, right: 0, top: '50%', transform: 'translateY(-54%)', display: 'flex', flexDirection: 'column', alignItems: 'center', zIndex: 1, pointerEvents: 'none' }}>
-        <Shout size={small ? 58 : 84} style={{ WebkitTextStroke: '2px ' + color.ink, textShadow: '4px 4px 0 ' + color.ink }}>{power}</Shout>
-        <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, letterSpacing: '.1em', color: night.mystic, marginTop: -2 }}>POWER</div>
+      {/* Full width with the text centred (a box shrunk to the number moved sideways as the digits rolled). The motion
+          layer's pop animates the transform of the burst element, so the centring transform is on a wrapper: on the same
+          element the pop replaced it and the number jumped off-centre while it played. */}
+      <div style={{ position: 'absolute', left: 0, right: 0, top: '50%', transform: 'translateY(-54%)', zIndex: 1, pointerEvents: 'none' }}>
+        <div data-dc="burst" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+          <Shout size={small ? 58 : 84} style={{ WebkitTextStroke: '2px ' + color.ink, textShadow: '4px 4px 0 ' + color.ink, textAlign: 'center' }}>{power}</Shout>
+          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, letterSpacing: '.1em', color: night.mystic, marginTop: -2 }}>POWER</div>
+        </div>
       </div>
       {cards.map((c, i) => {
         const lap = Math.floor(i / RING_AT.length)
@@ -127,7 +131,7 @@ export function RitualCircle({ cards, power, small, note, medal, bought }: {
       ) : null}
       {medal ? (
         <button onClick={medal.onOpen} data-dc={medal.label === 'yours' ? 'scorePile' : undefined} aria-label={'Score pile: ' + medal.count + ' Sealed'}
-          style={{ position: 'absolute', zIndex: 30, left: `calc(50% + ${small ? 62 : 104}px)`, top: small ? 78 : h / 2 + 22, width: small ? 48 : 64, height: small ? 48 : 64, padding: 0,
+          style={{ position: 'absolute', zIndex: 30, left: `calc(50% + ${small ? 62 : 112}px)`, top: small ? 78 : h / 2 + 24, width: small ? 48 : 64, height: small ? 48 : 64, padding: 0,
             borderRadius: '50%', background: night.mysticDeep, border: '2.5px solid ' + night.mystic, boxShadow: '3px 3px 0 #000', color: color.white, cursor: 'pointer',
             display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
           <SealMark size={small ? 16 : 22} />
@@ -383,13 +387,22 @@ export function TransformView(p: { kind: 'transform' | 'revert'; from: CardFaceD
         <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative' }}>
           <div aria-hidden style={{ position: 'absolute', left: '50%', top: '50%', width: 300, height: 300, margin: '-150px 0 0 -150px', borderRadius: '50%', border: '1.5px solid rgba(143,211,208,.35)' }} />
           <div aria-hidden style={{ position: 'absolute', left: '50%', top: '50%', width: 250, height: 250, margin: '-125px 0 0 -125px', borderRadius: '50%', border: '1.5px dashed rgba(143,211,208,.5)' }} />
-          <div className="dc-anim dc-sink dc-ease-in dc-fwd" style={{ position: 'absolute', left: 4, top: '18%', transform: 'rotate(-13deg)', opacity: 0.35, ...mo({ '--d': '360ms', '--t': '480ms', '--y': '60px' }) }}>
-            <CardFace card={p.from} variant="mini" style={{ width: short ? 96 : 116, height: short ? 150 : 180 }} />
+          {/* README §5: the old card dims (+200) and drops away (+480); the new one rises from the circle's centre (+760,
+              snap). Each card's place and tilt are on a wrapper, never on the element that animates: an animated transform
+              replaces an inline one, which dropped the tilt mid-move and snapped it back after (the "skipped frames"). */}
+          <div style={{ position: 'absolute', left: 4, top: '18%', transform: 'rotate(-13deg)' }}>
+            <div className="dc-anim dc-dim dc-ease-out" style={mo({ '--d': '280ms', '--t': '200ms' })}>
+              <div className="dc-anim dc-sink dc-ease-in dc-fwd" style={mo({ '--d': '360ms', '--t': '480ms', '--y': '70px' })}>
+                <CardFace card={p.from} variant="mini" style={{ width: short ? 96 : 116, height: short ? 150 : 180 }} />
+              </div>
+            </div>
           </div>
           {p.to ? (
-            <div className="dc-anim dc-fly dc-ease-snap" style={{ position: 'absolute', right: 0, top: '4%', bottom: '4%', display: 'flex', alignItems: 'center', transform: 'rotate(3deg)', ...mo({ '--d': '420ms', '--t': '760ms', '--k0': 0.6, '--o0': 0 }) }}>
-              <CardFace card={p.to} variant="full" sfx={false} style={{ width: short ? 190 : 214, maxHeight: '100%',
-                boxShadow: tf ? '0 0 0 4px rgba(143,211,208,.35), 0 0 46px rgba(143,211,208,.55)' : '0 0 0 4px rgba(246,238,219,.25)' }} />
+            <div style={{ position: 'absolute', right: 0, top: '4%', bottom: '4%', display: 'flex', alignItems: 'center', transform: 'rotate(3deg)' }}>
+              <div className="dc-anim dc-fly dc-ease-snap" style={{ display: 'flex', maxHeight: '100%', ...mo({ '--d': '420ms', '--t': '760ms', '--k0': 0.6, '--o0': 0, '--dx': '-60px', '--dy': '40px' }) }}>
+                <CardFace card={p.to} variant="full" sfx={false} style={{ width: short ? 190 : 214, maxHeight: '100%',
+                  boxShadow: tf ? '0 0 0 4px rgba(143,211,208,.35), 0 0 46px rgba(143,211,208,.55)' : '0 0 0 4px rgba(246,238,219,.25)' }} />
+              </div>
             </div>
           ) : (
             <div style={{ position: 'absolute', right: 10, top: '35%', width: 180, fontFamily: font.display, fontSize: 22, lineHeight: 1.1, color: night.mystic, textAlign: 'center' }}>NOTHING TO GAIN: NONE LEFT</div>

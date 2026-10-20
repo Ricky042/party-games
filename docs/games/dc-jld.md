@@ -142,7 +142,7 @@ Built in the existing Newsstand screens and components, not as the design's new 
   players (the user's call: the room code stays the base set's size); host only, guests read-only with "The host picks
   the set" (`setDcOptions`). The list of players scrolls inside its frame when the phone is short.
 - **The ritual circle** (`RitualCircle`, in place of the table band, README §2): on the base set's dotted ink band (the
-  user's call, #167, not the design's solid night band), H 290 (taller than drawn, the user's call, #168), with
+  user's call, #167, not the design's solid night band), H 320 (taller than drawn, the user's call, #168–169), with
   the rings, the eight nodes, the cards played on the ring, the Power in the middle and your seal medal on its edge
   (tap: your score pile); small (H 150) when watching (their medal: their sheet) or on a short phone. Played cards sit
   on an ellipse inside the band, so nothing above or below covers them; the Power is centred in a full-width box.
@@ -224,4 +224,7 @@ stack with First Appearances, end-of-game scoring, undo, away players, `dcPatch`
 6. **Done, in part (2026-10-21).** **Screens** from the design handoff, then motion. See "Screens as built": the game is
    playable on phones in the night edition, with the ritual circle, the swiped hand and the stacks row.
 7. **Art:** a prompt per new card (ids that repeat a base card's end in `Jld`, so all art can share `public/dc-art/`) in `tools/dc-art/prompts.json`, generated with ComfyUI.
-8. Solo test mode with the new set; the motion lab gets Justice League Dark scenarios.
+8. Solo test mode with the new set (not tried yet). **Done (2026-10-21):** the motion lab's Justice League Dark
+   situations, at `/#/dc-lab/jld` (a button on Home beside the base set's lab): playing onto the circle, Surge and
+   Seal from the Line-Up, Seal from the hand, Mystic Ritual's Surge, Transform, Revert, returning a Weakness, watching
+   someone Transform, an unavoidable Super-Villain, borrowing a Location (`dcJldLabScenarios.ts`).

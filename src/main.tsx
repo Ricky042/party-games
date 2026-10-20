@@ -25,7 +25,8 @@ trackAppHeight()
 const DesignPreview = import.meta.env.DEV ? lazy(() => import('./design/DesignPreview')) : null
 // The app at several phone sizes side by side, at /#/devices (Development tools › Phone sizes).
 const DevicePreview = lazy(() => import('./screens/DevicePreview'))
-// The DC motion lab at /#/dc-lab: the game screen on a local table, in each situation Claude Design animated.
+// The DC motion lab at /#/dc-lab (and /#/dc-lab/jld for Justice League Dark): the game screen on a local table, in each
+// situation Claude Design animated.
 const DcMotionLab = lazy(() => import('./screens/DcMotionLab'))
 
 function Root() {

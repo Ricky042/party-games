@@ -1,12 +1,14 @@
-// The DC motion lab, at /#/dc-lab: the real game screen on a local table (no Firebase, no room), set up in each of
-// the situations Claude Design animated (dcLabScenarios.ts), to compare the live motion with its drawings. Pick a
+// The DC motion lab, at /#/dc-lab (the base set) and /#/dc-lab/jld (Justice League Dark): the real game screen on a
+// local table (no Firebase, no room), set up in each of the situations Claude Design animated (dcLabScenarios.ts,
+// dcJldLabScenarios.ts), to compare the live motion with its drawings. Pick a
 // situation, tap ▶: the steps play through the real engine. Everything also works by hand, from any seat.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DcAnswer, DcState } from '../types/dc'
 import type { useGame } from '../hooks/useGame'
 import { DcGameScreen } from './DcGameScreen'
 import { DcEndScreen } from './DcEndScreen'
-import { LAB_SEATS, SCENARIOS } from './dcLabScenarios'
+import { LAB_SEATS as BASE_SEATS, SCENARIOS as BASE_SCENARIOS } from './dcLabScenarios'
+import { JLD_LAB_SEATS, JLD_SCENARIOS } from './dcJldLabScenarios'
 import { answerDc, defaultAnswer, normalizeDc } from '../utils/dcLogic'
 
 type GameHook = ReturnType<typeof useGame>
@@ -29,6 +31,9 @@ function applyPaths(st: DcState, paths: Record<string, unknown>): DcState {
 }
 
 export default function DcMotionLab() {
+  const jld = window.location.hash.startsWith('#/dc-lab/jld')
+  const SCENARIOS = jld ? JLD_SCENARIOS : BASE_SCENARIOS
+  const LAB_SEATS = jld ? JLD_LAB_SEATS : BASE_SEATS
   const [id, setId] = useState(SCENARIOS[0].id)
   const sc = SCENARIOS.find(s => s.id === id) ?? SCENARIOS[0]
   const [st, setSt] = useState<DcState>(() => sc.build())
@@ -97,7 +102,8 @@ export default function DcMotionLab() {
           background: 'rgba(246,238,219,.97)', border: '2px solid #2b2119', borderRadius: 12, boxShadow: '0 6px 24px rgba(0,0,0,.35)', padding: 10,
           display: 'flex', flexDirection: 'column', gap: 8, fontFamily: 'system-ui, sans-serif', color: '#2b2119', maxHeight: '60%', overflowY: 'auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <strong style={{ flex: 1, fontSize: 15 }}>DC motion lab</strong>
+            <strong style={{ flex: 1, fontSize: 15 }}>DC motion lab · {jld ? 'Justice League Dark' : 'Base set'}</strong>
+            <button style={btn} onClick={() => { window.location.hash = jld ? '#/dc-lab' : '#/dc-lab/jld'; window.location.reload() }}>{jld ? 'Base set' : 'JL Dark'}</button>
             <button style={btn} onClick={() => setOpen(false)}>Hide</button>
           </div>
           <select value={id} onChange={e => load(e.target.value)} style={{ ...btn, width: '100%' }}>

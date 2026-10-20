@@ -2,7 +2,10 @@
 // lab makes them: a Defense if they hold one, else the plainest answer), so ▶ never stops on "couldn't run".
 import { describe, expect, it } from 'vitest'
 import type { DcState } from '../types/dc'
-import { SCENARIOS } from './dcLabScenarios'
+import { SCENARIOS as BASE } from './dcLabScenarios'
+import { JLD_SCENARIOS } from './dcJldLabScenarios'
+
+const SCENARIOS = [...BASE, ...JLD_SCENARIOS]
 import { answerDc, defaultAnswer } from '../utils/dcLogic'
 
 function othersAnswer(st: DcState, me: string): DcState {
