@@ -1,6 +1,11 @@
 # Design sync notes (claude.ai/design project "Party Games")
 
-Project: https://claude.ai/design/p/1b7c35a8-44bd-4e12-ad31-cedb878ea200
+Project: https://claude.ai/design/p/2cedc396-6809-4042-85e5-2996a903ca17
+
+- **2026-10-20: moved to a new Claude account.** The old account's project (`1b7c35a8-…`) is not visible from the
+  new one (404), so a fresh "Party Games" project was created and the same 16 parts uploaded. Grades carried forward
+  from the local cache, so nothing was re-authored. Another account change means the same: create a project, re-pin
+  `projectId`, rebuild, upload everything.
 
 ## How this repo is synced
 

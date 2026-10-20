@@ -12,8 +12,8 @@ between accounts, so the new one is rebuilt from the repo, which holds everythin
 
 1. **The app's design system** (the lamplit table: tokens, Screen, Sheet, Token, buttons). It was pushed into the old
    account from code with `/design-sync` (the user starts it in Claude Code, signed in to the account that should
-   receive it). Run it again from the new account. The last export it made is in `claude_design/Party Games/`
-   (README, `guidelines/design-context.md`, the component bundle), kept locally as a fallback to upload by hand.
+   receive it). **Done on 2026-10-20:** the new account's "Party Games" project,
+   `https://claude.ai/design/p/2cedc396-6809-4042-85e5-2996a903ca17`, has the same 16 parts.
 2. **The DC game's own look is not in that design system**, as the game has its own world. Upload it as reference
    files instead: the pack `design_handoff_party_games/dc-jld-pack.zip` (local only, as `design_handoff_party_games/`
    isn't in git; rebuild it with `powershell -File tools/dc-jld/design-pack.ps1`). It holds:
