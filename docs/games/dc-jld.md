@@ -134,15 +134,15 @@ Built in the existing Newsstand screens and components, not as the design's new 
 (nor at 375 × 667): the tests render every state from every seat without error, which says nothing of how it looks.
 
 - **The night edition:** `components/dc/night.tsx` (a context the lobby, game and end screens set for Justice League
-  Dark) switches on the set's own parts; the `night` tokens are the design's (§1). **The page keeps the newsprint
-  ground** (the user's call, #167, against the design's ink ground): the dark band is the ritual circle. What's drawn
-  straight on the ground uses the `onGround` tokens, so the ink ground could come back by setting them in `DcFrame`.
-  The base set never sets the context, so its look is unchanged.
+  Dark); `DcFrame` then draws the ink ground and light text, and what's drawn straight on the ground (labels' notes,
+  dashed gaps, the bottom bar) uses `onGround` tokens. The `night` tokens are the design's (§1). The base set never
+  sets the context, so its look is unchanged.
 - **Lobby:** the set (BASE SET | JUSTICE LEAGUE DARK) and, for Justice League Dark, the length (Standard, Short,
   Extended, each with its villain count; five players say "one fewer L3") as segmented controls under the list of
   players (the user's call: the room code stays the base set's size); host only, guests read-only with "The host picks
   the set" (`setDcOptions`). The list of players scrolls inside its frame when the phone is short.
-- **The ritual circle** (`RitualCircle`, in place of the table band, README §2): a solid night-band strip, H 240, with
+- **The ritual circle** (`RitualCircle`, in place of the table band, README §2): on the base set's dotted ink band (the
+  user's call, #167, not the design's solid night band), H 240, with
   the rings, the eight nodes, the cards played on the ring, the Power in the middle and your seal medal on its edge
   (tap: your score pile); small (H 150) when watching (their medal: their sheet) or on a short phone.
 - **Characters dealt** (`CharactersView`): two covers, tap to choose, KEEP; then who's still choosing. A paid ability

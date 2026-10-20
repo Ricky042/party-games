@@ -10,7 +10,7 @@ import { CardFace } from './CardFace'
 import { PlayerStrip } from './PlayerStrip'
 import { BottomBar, PrimaryButton, WaitingButton } from './BottomBar'
 import { DcFrame, RaysLayer, Shout, mo } from './Frame'
-import { color, font, night, onGround, radius, typeLabel } from './tokens'
+import { color, font, night, radius, typeLabel } from './tokens'
 import { TypeMark } from './marks'
 import { viewH } from '../../design/simulate'
 
@@ -49,7 +49,7 @@ export function AbilityChip({ a, onUse }: { a: AbilityChipData; onUse: (key: str
     <button onClick={a.ready ? () => onUse(a.key) : undefined} disabled={!a.ready} aria-label={a.label + (a.ready ? '' : ', not now')}
       style={{ flex: 'none', minHeight: 44, padding: 0, background: 'transparent', border: 0, display: 'flex', alignItems: 'center', cursor: a.ready ? 'pointer' : undefined }}>
       <span style={{ display: 'flex', alignItems: 'center', gap: 6, maxWidth: 230, minHeight: 34, padding: '2px 4px 2px 9px', borderRadius: 17, border: '2px ' + (a.ready ? 'solid' : 'dashed') + ' ' + night.mystic,
-        background: night.tfCard, color: color.card, opacity: a.ready ? 1 : 0.65 }}>
+        background: 'transparent', color: color.card, opacity: a.ready ? 1 : 0.65 }}>
         <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11.5, lineHeight: 1.1, textAlign: 'left' }}>
           {a.paid ? <span style={{ display: 'block', fontSize: 9.5, letterSpacing: '.07em', color: night.mystic }}>PAY · ANY NUMBER OF TIMES</span> : null}
           {a.label}
@@ -71,7 +71,7 @@ const RING_AT = [-158, 152, -24, -112, 120, -66, 92, 180, -90, 60, -138, 136, -4
 const RING_TILT = [-14, 8, 12, -6, 5, -10, 3, 9, -4, 7, -12, 6, 10, -8]
 
 /**
- * README §2 "Ritual circle": full bleed, H 240 on the night band; rings Ø 236 solid, Ø 196 dashed, Ø 130 glow; eight
+ * README §2 "Ritual circle": full bleed, H 240, on the base set's dotted ink band (the user's call, #167); rings Ø 236 solid, Ø 196 dashed, Ø 130 glow; eight
  * nodes on R 118; the cards played this turn (58 × 86) on the ring; the Power in the middle; the seal medal on the edge;
  * a note line at the foot. Small (watching, and the hand on a short phone): H 150, R 66, cards 44 × 64, Power 58.
  * Keeps the table's motion anchors (table:<key> for each card, burst for the Power).
@@ -89,7 +89,7 @@ export function RitualCircle({ cards, power, small, note, medal, bought }: {
     <div aria-hidden style={{ position: 'absolute', left: '50%', top: '50%', width: d, height: d, borderRadius: '50%', transform: 'translate(-50%, -50%)', ...style }} />
   )
   return (
-    <div data-dc="table" style={{ flex: 'none', position: 'relative', height: h, margin: '0 -12px', background: night.band, overflow: 'hidden' }}>
+    <div data-dc="table" style={{ flex: 'none', position: 'relative', height: h, margin: '0 -12px', background: color.ink, backgroundImage: 'radial-gradient(rgba(246,238,219,.07) 1.2px, transparent 1.5px)', backgroundSize: '5px 5px', overflow: 'hidden' }}>
       {ring(2 * R, { border: '1.5px solid rgba(143,211,208,.35)' })}
       {ring(2 * R - (small ? 24 : 40), { border: '1.5px dashed rgba(143,211,208,.5)' })}
       {ring(small ? 80 : 130, { background: 'radial-gradient(circle, rgba(143,211,208,.18), transparent 70%)' })}
@@ -197,7 +197,7 @@ export function HandRow({ cards, onCard, short }: { cards: { key: string; card: 
       </div>
       {pages > 1 ? (
         <div aria-hidden style={{ flex: 'none', display: 'flex', gap: 5, justifyContent: 'center', marginTop: -4 }}>
-          {Array.from({ length: pages }, (_, i) => <i key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i === page ? color.ink : 'rgba(43,33,25,.3)', display: 'block' }} />)}
+          {Array.from({ length: pages }, (_, i) => <i key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i === page ? color.card : color.muted, display: 'block' }} />)}
         </div>
       ) : null}
     </>
@@ -262,8 +262,8 @@ export function StacksRow(p: {
   onOpen: (what: 'superVillain' | 'kick' | 'zone') => void
 }) {
   const label = (name: string, line: string) => (
-    <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 10.5, lineHeight: 1.15, color: onGround.muted, textAlign: 'center', whiteSpace: 'nowrap', marginTop: 6, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-      <b style={{ color: color.ink, fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase' }}>{name}</b><br />{line}
+    <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 10.5, lineHeight: 1.15, color: color.mutedOnInk, textAlign: 'center', whiteSpace: 'nowrap', marginTop: 6, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+      <b style={{ color: color.card, fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase' }}>{name}</b><br />{line}
     </span>
   )
   const tile = (key: string, body: React.ReactNode, onPress?: () => void, aria?: string) => (
