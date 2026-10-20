@@ -4,7 +4,7 @@ The short, current picture. Standing rules and the map of the other docs are in 
 in `docs/games/`; the history is in `docs/decisions.md`. Keep this file under a page: when something here is done,
 remove it rather than adding to it.
 
-Last updated 2026-10-17.
+Last updated 2026-10-20.
 
 ## The games
 
@@ -20,9 +20,17 @@ Last updated 2026-10-17.
 | Two Rooms and a Boom | basic game: deals roles and rooms, runs the clock | yes |
 | Harmonies | complete with bots and Nature's Spirits; 1–6 players (5–6 is our own variant, #127); first-game hints not built | yes |
 | 7 Wonders Duel | base game complete | yes |
-| DC Deck-Building Game | base set, 2–5 players, all cards automated; not yet played on phones; some motion and the Reactions not built | yes |
+| DC Deck-Building Game | base set, 2–5 players, all cards automated, played on phones; the Reactions not built; Justice League Dark planned | yes |
 
 Home: the stack is Clocktower, Fake Artist, What On Earth, Harmonies, 7 Wonders Duel; beside it, Wingspan Pocket (a coming-soon placeholder, #133) and the DC Deck-Building Game. Spyfall and Two Rooms are on More games.
+
+## Now: Justice League Dark (the DC game's second set)
+
+The work in hand, started 2026-10-20 and handed to a new Claude account. Read `docs/games/dc-jld.md` (the rules, what
+is new against the base-set engine, the order to build in, and five questions to ask the user first) and
+`docs/games/dc.md` (the base set as built). The card data is done (`docs/data/jld/`, every card checked against the
+rulebook); nothing else is. The Claude Design account changed too: `docs/briefs/dc-jld.md` says how to set up the
+new one and what to send.
 
 ## Most recent work
 
@@ -42,7 +50,7 @@ Home: the stack is Clocktower, Fake Artist, What On Earth, Harmonies, 7 Wonders 
 
 ### To check or confirm
 
-- DC: play it on phones (`docs/games/dc.md`, "Open"); the four rules TODOs and the handoff's §11 questions; Reactions (§11 Q8) approve or drop.
+- DC: the four rules TODOs (the user has seen nothing wrong in play) and the handoff's §11 questions; Reactions (§11 Q8) approve or drop.
 
 - Design: try `/design-sync` (the user starts it) to push the app's tokens and components into a Claude Design project as its design system; briefs now follow `docs/design-brief.md`.
 - The `useGame` rewrite (#126) on phones: create, join from a second phone, leave and rejoin, one solo test.
@@ -53,7 +61,6 @@ Home: the stack is Clocktower, Fake Artist, What On Earth, Harmonies, 7 Wonders 
 ### To build
 
 - Wingspan Pocket (2–5 players, base game plus the advanced goals; no Automa or bots yet): card data done (`src/data/wingspanCards.ts`, from the BGG spreadsheet, kept in `docs/data/`); its Claude Design brief is `docs/briefs/wingspan.md` (not yet sent); then `docs/adding-a-game.md`. Rules: the official rulebook r14. To rule on: what `[gain_…]` means beside `[draw_…]` (3 birds), and the two "draw blind from 1 food deck" birds.
-- DC Deck-Building Game: brief in `docs/briefs/dc.md`; data started in `src/data/dcCards.ts` (uncommitted). Its hue 40 is 20° from Two Rooms (60): settle before it ships (#133).
 - Prey: 19 role glyphs; the tier 1 to 3 upgrades.
 - Clocktower: a night-order view for the host; joining late as a traveller; the true answer in the end-of-game story.
 - A game still waits on an away player's turn (only Harmonies can skip one); two phones claiming one seat at once both get it.

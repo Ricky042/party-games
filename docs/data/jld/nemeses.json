@@ -1,0 +1,322 @@
+[
+ {
+  "siteId": 85,
+  "name": "Enchantress",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 8,
+  "vp": 4,
+  "copies": 1,
+  "text": "Reward: Each foe gains a Weakness.",
+  "tags": [
+   "Reward"
+  ],
+  "subtype": "Super-Villain (Level 1)",
+  "level": 1,
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 86,
+  "name": "Hecate",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 8,
+  "vp": 4,
+  "copies": 1,
+  "text": "Reward: Seal the top 2 cards of the main deck.\n(This starts on top of the Nemesis stack.)",
+  "tags": [
+   "Reward",
+   "Seal"
+  ],
+  "subtype": "Super-Villain (Level 1)",
+  "level": 1,
+  "edition": "retail"
+ },
+ {
+  "siteId": 87,
+  "name": "Anton Arcane",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 9,
+  "vp": 6,
+  "copies": 1,
+  "text": "First Appearance — Attack: Each player reveals a random card from their discard pile and may destroy it. If you did not destroy a card with cost 1 or greater this way, gain a Weakness.\nReward: You may Seal up to 2 cards from the destroyed pile.",
+  "tags": [
+   "Reward",
+   "Seal"
+  ],
+  "subtype": "Super-Villain (Level 2)",
+  "level": 2,
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 88,
+  "name": "Brother Night",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 9,
+  "vp": 6,
+  "copies": 1,
+  "text": "First Appearance — Attack: Each player gains a Weakness unless they Seal a Hero from their hand or discard pile.\nReward: You may gain a Hero from your score pile or the Line-Up.",
+  "tags": [
+   "Gain",
+   "Reward",
+   "Seal"
+  ],
+  "subtype": "Super-Villain (Level 2)",
+  "level": 2,
+  "edition": "retail"
+ },
+ {
+  "siteId": 89,
+  "name": "Doctor Destiny",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 10,
+  "vp": 6,
+  "copies": 1,
+  "text": "First Appearance — Attack: Each player shuffles 3 different cards with cost 0 from their discard pile into their deck. For each you cannot, discard a card.\nReward: You may destroy a card you control and/or in your score pile.",
+  "tags": [
+   "Reward"
+  ],
+  "subtype": "Super-Villain (Level 2)",
+  "level": 2,
+  "edition": "retail"
+ },
+ {
+  "siteId": 90,
+  "name": "Man-Bat",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 9,
+  "vp": 6,
+  "copies": 1,
+  "text": "First Appearance — Attack: Each player gains a Weakness and places it on the bottom of their deck.\nReward: You may put a Villain or Equipment you control or in your discard pile on top of your deck.",
+  "tags": [
+   "Reward"
+  ],
+  "subtype": "Super-Villain (Level 2)",
+  "level": 2,
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 91,
+  "name": "Morgaine le Fey",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 9,
+  "vp": 6,
+  "copies": 1,
+  "text": "First Appearance — Attack: Each player gains a Weakness unless they Seal an Equipment from their hand or discard pile.\nReward: You may gain an Equipment from your score pile or the Line-Up.",
+  "tags": [
+   "Gain",
+   "Reward",
+   "Seal"
+  ],
+  "subtype": "Super-Villain (Level 2)",
+  "level": 2,
+  "edition": "retail"
+ },
+ {
+  "siteId": 92,
+  "name": "The Otherkind",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 10,
+  "vp": 6,
+  "copies": 1,
+  "text": "First Appearance — Attack: The player(s) with the most Sealed cards gains a Weakness. Then, each player discards a card.\nReward: Each foe discards a random card.",
+  "tags": [
+   "Reward"
+  ],
+  "subtype": "Super-Villain (Level 2)",
+  "level": 2,
+  "edition": "retail"
+ },
+ {
+  "siteId": 93,
+  "name": "Queen of Fables",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 10,
+  "vp": 6,
+  "copies": 1,
+  "text": "First Appearance — Attack: Each player Seals the top card of their deck. If you Sealed a card with cost 0 this way, discard a card.\nReward: You may gain a card with cost 5 or less from the Line-Up.",
+  "tags": [
+   "Gain",
+   "Reward",
+   "Seal"
+  ],
+  "subtype": "Super-Villain (Level 2)",
+  "level": 2,
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 94,
+  "name": "Zatanna Zatara",
+  "set": "Justice League Dark",
+  "type": "Hero",
+  "cost": 10,
+  "vp": 6,
+  "copies": 1,
+  "text": "First Appearance — Attack: Each player puts 2 cards from their hand on the bottom of their deck.\nReward: You may put a card you control and/or from your discard pile on the bottom of your deck.",
+  "tags": [
+   "Reward"
+  ],
+  "subtype": "Super Hero (Level 2)",
+  "level": 2,
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 95,
+  "name": "John Constantine",
+  "set": "Justice League Dark",
+  "type": "Hero",
+  "cost": 11,
+  "vp": 7,
+  "copies": 1,
+  "text": "First Appearance — Attack: Each player reveals the top 4 cards of their deck. Destroy a revealed card with cost 1 or greater and discard the rest.\nReward: Destroy any number of cards from the Line-Up. At end of turn, draw an extra card.",
+  "tags": [
+   "Draw",
+   "Reward"
+  ],
+  "subtype": "Super Hero (Level 3)",
+  "level": 3,
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 96,
+  "name": "Klarion",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 12,
+  "vp": 7,
+  "copies": 1,
+  "text": "UNAVOIDABLE First Appearance — Attack: Each player Seals a card with cost 1 or greater in their hand and discard pile.\nReward: Gain Teekl, Familiar from the Transformation Zone into your discard pile.",
+  "tags": [
+   "Reward",
+   "Seal",
+   "Transform/Revert"
+  ],
+  "subtype": "Super-Villain (Level 3)",
+  "level": 3,
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 97,
+  "name": "Lord Satanus",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 11,
+  "vp": 7,
+  "copies": 1,
+  "text": "First Appearance — Attack: Each player puts 2 Sealed non-Nemesis Villains on the bottom of the main deck. For each you cannot, gain a Weakness.\nReward: Seal a Villain from the Line-Up. You may put it on top of your deck.",
+  "tags": [
+   "Gain",
+   "Reward",
+   "Seal"
+  ],
+  "subtype": "Super-Villain (Level 3)",
+  "level": 3,
+  "edition": "retail"
+ },
+ {
+  "siteId": 98,
+  "name": "The Lords of Order",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 12,
+  "vp": 7,
+  "copies": 1,
+  "text": "First Appearance — Attack: Each player gains a Weakness for every 5 cards in their score pile.\nReward: Seal up to 2 cards from the Line-Up.",
+  "tags": [
+   "Reward",
+   "Seal"
+  ],
+  "subtype": "Super-Villain (Level 3)",
+  "level": 3,
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 99,
+  "name": "Merlin",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 11,
+  "vp": 7,
+  "copies": 1,
+  "text": "First Appearance — Attack: Each player puts a Super Power from their discard and score pile into the Line-Up. For each you cannot, gain a Weakness.\nReward: Seal a Super Power from the Line-Up. You may put it on top of your deck.",
+  "tags": [
+   "Gain",
+   "Reward",
+   "Seal"
+  ],
+  "subtype": "Super-Villain (Level 3)",
+  "level": 3,
+  "edition": "retail"
+ },
+ {
+  "siteId": 100,
+  "name": "Mordru",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 12,
+  "vp": 7,
+  "copies": 1,
+  "text": "First Appearance — Attack: Each player puts a non-Starter Transform card from their hand or discard pile into the Line-Up. Each who cannot gains a Weakness.\nReward: You may transform a card in the Line-Up, you control, or in your discard pile.",
+  "tags": [
+   "Reward",
+   "Seal",
+   "Transform/Revert"
+  ],
+  "subtype": "Super-Villain (Level 3)",
+  "level": 3,
+  "edition": "retail"
+ },
+ {
+  "siteId": 101,
+  "name": "Neron",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 11,
+  "vp": 7,
+  "copies": 1,
+  "text": "First Appearance — Attack: Each player gains the top card of the main deck and a number of Weakness cards equal to its VP value.\nReward: You may pass a card from your discard or score pile to each foe's hand.",
+  "tags": [
+   "Gain",
+   "Pass",
+   "Reward"
+  ],
+  "subtype": "Super-Villain (Level 3)",
+  "level": 3,
+  "edition": "retail"
+ },
+ {
+  "siteId": 102,
+  "name": "Upside-Down Man",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 13,
+  "vp": 9,
+  "copies": 1,
+  "text": "UNAVOIDABLE First Appearance — Attack: Each player destroys up to 4 Sealed cards with different card types. For each you do not, gain a Weakness.",
+  "tags": [],
+  "subtype": "Super-Villain (Level 4)",
+  "level": 4,
+  "edition": "retail"
+ },
+ {
+  "siteId": 103,
+  "name": "Xanadoth, Lord of Chaos",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 13,
+  "vp": 9,
+  "copies": 1,
+  "text": "First Appearance — Attack: Each player destroys a random card in their hand, then destroys the top card of their deck.",
+  "tags": [],
+  "subtype": "Super-Villain (Level 4)",
+  "level": 4,
+  "edition": "kickstarter"
+ }
+]

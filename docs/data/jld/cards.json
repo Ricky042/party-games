@@ -1,0 +1,1549 @@
+[
+ {
+  "siteId": 510,
+  "name": "Billy Batson, Chosen",
+  "set": "Justice League Dark",
+  "type": "Hero",
+  "cost": 2,
+  "vp": 1,
+  "copies": 2,
+  "text": "Transform: You may discard a Super Power. If you do, Seal this card and gain Shazam! Champion of Magic into your hand.\nOtherwise, +1 Power.",
+  "tags": [
+   "Transform/Revert"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 511,
+  "name": "Black Alice",
+  "set": "Justice League Dark",
+  "type": "Hero",
+  "cost": 3,
+  "vp": 1,
+  "copies": 2,
+  "text": "If you have a Sealed Super Power, +3 Power.\nOtherwise, +1 Power.",
+  "tags": [],
+  "edition": "retail"
+ },
+ {
+  "siteId": 512,
+  "name": "Deadman",
+  "set": "Justice League Dark",
+  "type": "Hero",
+  "cost": 5,
+  "vp": 1,
+  "copies": 2,
+  "text": "Attack: Each foe reveals the top card of their deck. You may play one of the revealed cards, then return it.\nIf you did not play a card with cost 1 or greater this way, draw a card.",
+  "tags": [
+   "Attack"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 513,
+  "name": "Detective Chimp",
+  "set": "Justice League Dark",
+  "type": "Hero",
+  "cost": 5,
+  "vp": 1,
+  "copies": 1,
+  "text": "+2 Power\nIf you control an Equipment, reveal the top card of the main deck. Gain it or Seal it.",
+  "tags": [
+   "Gain",
+   "Seal"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 514,
+  "name": "Doctor Mist",
+  "set": "Justice League Dark",
+  "type": "Hero",
+  "cost": 6,
+  "vp": 2,
+  "copies": 1,
+  "text": "+3 Power\nAttack: Each foe puts a card with cost 0 from their discard or score pile on the bottom of their deck.",
+  "tags": [
+   "Attack"
+  ],
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 515,
+  "name": "Dr. Kirk Langstrom",
+  "set": "Justice League Dark",
+  "type": "Hero",
+  "cost": 4,
+  "vp": 1,
+  "copies": 2,
+  "text": "Transform: You may discard an Equipment. If you do, Seal this card and gain Man-Bat, Mutated Scientist into your hand.\nOtherwise, you may Seal a card in your hand or discard pile",
+  "tags": [
+   "Seal",
+   "Transform/Revert"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 516,
+  "name": "The Hellblazer",
+  "set": "Justice League Dark",
+  "type": "Hero",
+  "cost": 6,
+  "vp": 2,
+  "copies": 1,
+  "text": "After you destroy, discard, or Seal this card from any zone during your turn, gain it and play it.\n+2 Power",
+  "tags": [
+   "Gain"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 517,
+  "name": "Jason Blood, Soul Bound",
+  "set": "Justice League Dark",
+  "type": "Hero",
+  "cost": 7,
+  "vp": 2,
+  "copies": 1,
+  "text": "+3 Power\nDefense: Discard this card to avoid an Attack. If you do, choose 1: Draw 2 cards OR Transform: Seal this card and gain Etrigan, Soul Bound to your discard pile.",
+  "tags": [
+   "Defense",
+   "Transform/Revert"
+  ],
+  "edition": "promo"
+ },
+ {
+  "siteId": 518,
+  "name": "Kent Nelson",
+  "set": "Justice League Dark",
+  "type": "Hero",
+  "cost": 6,
+  "vp": 2,
+  "copies": 1,
+  "text": "Play a card with cost 5 or less from the Line-Up. Then, Seal it.",
+  "tags": [
+   "Seal"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 519,
+  "name": "Khalid Nassour",
+  "set": "Justice League Dark",
+  "type": "Hero",
+  "cost": 4,
+  "vp": 1,
+  "copies": 2,
+  "text": "+2 Power\nDefense: Discard this card to avoid an Attack. If you do, draw a card and you may Seal a card in your hand or discard pile.",
+  "tags": [
+   "Defense",
+   "Seal"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 520,
+  "name": "Madame Xanadu",
+  "set": "Justice League Dark",
+  "type": "Hero",
+  "cost": 3,
+  "vp": 1,
+  "copies": 2,
+  "text": "+2 Power\nLook at the top card of your deck. Discard it or put it on the top or bottom of your deck.",
+  "tags": [],
+  "edition": "retail"
+ },
+ {
+  "siteId": 521,
+  "name": "Mary Bromfield",
+  "set": "Justice League Dark",
+  "type": "Hero",
+  "cost": 4,
+  "vp": 1,
+  "copies": 2,
+  "text": "Transform: You may discard a Hero or Villain and Seal this card. If you discarded a Hero, gain Mary Marvel, New Champion into your hand. If you discarded a Villain, gain Mary Marvel, Corrupted into your hand.\nOtherwise, +2 Power.",
+  "tags": [
+   "Transform/Revert"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 522,
+  "name": "Nightmare Nurse",
+  "set": "Justice League Dark",
+  "type": "Hero",
+  "cost": 3,
+  "vp": 1,
+  "copies": 2,
+  "text": "+1 Power\nYou may destroy a card in your discard or score pile.",
+  "tags": [],
+  "edition": "retail"
+ },
+ {
+  "siteId": 523,
+  "name": "Ragman, Redeemer",
+  "set": "Justice League Dark",
+  "type": "Hero",
+  "cost": 5,
+  "vp": 1,
+  "copies": 2,
+  "text": "Transform: If you have 5 or more Sealed Villains, you may Seal this card. If you do, gain Ragman, Soul-Powered into your hand.\nOtherwise, Seal a Villain from the Line-Up.\nIf you cannot, +2 Power.",
+  "tags": [
+   "Seal",
+   "Transform/Revert"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 524,
+  "name": "Raven, Rachel",
+  "set": "Justice League Dark",
+  "type": "Hero",
+  "cost": 4,
+  "vp": 1,
+  "copies": 1,
+  "text": "+1 Power and destroy a card in your hand.\nTransform: If you destroyed a card with cost 1 or greater this way, Seal this card and gain Dark Raven into your discard pile.",
+  "tags": [
+   "Transform/Revert"
+  ],
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 525,
+  "name": "Shade, The Changing Man",
+  "set": "Justice League Dark",
+  "type": "Hero",
+  "cost": 4,
+  "vp": 1,
+  "copies": 1,
+  "text": "+2 Power\nIf you control a Transformed card, draw a card.",
+  "tags": [],
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 526,
+  "name": "Traci 13",
+  "set": "Justice League Dark",
+  "type": "Hero",
+  "cost": 2,
+  "vp": 1,
+  "copies": 2,
+  "text": "Draw a card.\nDefense: Discard this card to avoid an Attack. If you do, Seal this card and draw 2 cards.",
+  "tags": [
+   "Defense",
+   "Draw",
+   "Seal"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 527,
+  "name": "Wonder Woman",
+  "set": "Justice League Dark",
+  "type": "Hero",
+  "cost": 7,
+  "vp": 2,
+  "copies": 1,
+  "text": "Transform: If there is an Attack and Defense card in your play zone and/or discard pile, you may Seal this card. If you do, gain Witchmarked Wonder Woman into your hand.\nOtherwise, +3 Power.",
+  "tags": [
+   "Transform/Revert"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 528,
+  "name": "Zach Zatara",
+  "set": "Justice League Dark",
+  "type": "Hero",
+  "cost": 3,
+  "vp": 1,
+  "copies": 1,
+  "text": "+1 Power\nYou may put a card from your discard pile on the bottom of your deck.",
+  "tags": [],
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 529,
+  "name": "Zatanna Zatara",
+  "set": "Justice League Dark",
+  "type": "Hero",
+  "cost": 7,
+  "vp": 2,
+  "copies": 1,
+  "text": "+2 Power\nPlay the bottom card of your deck. Then, if you still control it, play it again.",
+  "tags": [],
+  "edition": "retail"
+ },
+ {
+  "siteId": 530,
+  "name": "Arion the Sorcerer",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 7,
+  "vp": 2,
+  "copies": 1,
+  "text": "Transform: If you control a Super Power and Equipment, you may Seal this card. If you do, gain Arion, Risen into your hand.\nOtherwise, +3 Power.",
+  "tags": [
+   "Transform/Revert"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 531,
+  "name": "Circe, Witch of Aeaea",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 5,
+  "vp": 1,
+  "copies": 2,
+  "text": "Transform: If you have 4 or more Sealed Super Powers, you may Seal this card. If you do, gain Witchmarked Circe into your hand.\nOtherwise, Seal a Super Power from the Line-Up.\nIf you cannot, +2 Power.",
+  "tags": [
+   "Seal",
+   "Transform/Revert"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 532,
+  "name": "The Demons Three",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 3,
+  "vp": 1,
+  "copies": 1,
+  "text": "If you destroy or Seal this card from any zone, +3 Power.\n+2 Power",
+  "tags": [],
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 533,
+  "name": "Ember",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 3,
+  "vp": 1,
+  "copies": 1,
+  "text": "+2 Power\nYou may Seal this card. If you do, destroy any number of cards in the Line-Up. Then, refill the Line-Up.",
+  "tags": [
+   "Seal",
+   "Surge"
+  ],
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 534,
+  "name": "Enchantress, Dzamor",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 6,
+  "vp": 2,
+  "copies": 1,
+  "text": "+3 Power\nDefense: Transform: Seal this card from your hand to avoid an Attack. If you do, gain June Moone, Freelancer into your hand. Then, the owner of the Attack cards Seals it.",
+  "tags": [
+   "Defense",
+   "Seal",
+   "Transform/Revert"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 535,
+  "name": "Felix Faust, Power Hungry",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 5,
+  "vp": 1,
+  "copies": 2,
+  "text": "Transform: If you have 4 or more Sealed Equipment, you may Seal this card. If you do, gain Felix Faust, Unbound into your hand.\nOtherwise, Seal an Equipment from the Line-Up.\nIf you cannot, +2 Power.",
+  "tags": [
+   "Seal",
+   "Transform/Revert"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 536,
+  "name": "Floronic Man, Woodrue",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 6,
+  "vp": 2,
+  "copies": 1,
+  "text": "Transform: You may Seal a Location you control. If you do, Seal this card and gain New Avatar of the Green into your hand.\nOtherwise, +3 Power.",
+  "tags": [
+   "Seal",
+   "Transform/Revert"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 537,
+  "name": "Fuseli",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 2,
+  "vp": 1,
+  "copies": 2,
+  "text": "After you Seal this card from any zone, you may pass a card from your discard or score pile to a foe's discard pile.\n+1 Power",
+  "tags": [
+   "Pass"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 538,
+  "name": "Jinx",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 4,
+  "vp": 1,
+  "copies": 1,
+  "text": "Draw a card.\nIf you control a Location, +2 Power and you may destroy a card in your discard and/or score pile.",
+  "tags": [
+   "Draw"
+  ],
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 539,
+  "name": "Klarion",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 6,
+  "vp": 2,
+  "copies": 1,
+  "text": "+3 Power\nReveal the top 3 cards of your deck. Draw a revealed card with cost 3 or less and put the rest back in any order.",
+  "tags": [
+   "Draw"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 540,
+  "name": "Mister E",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 5,
+  "vp": 1,
+  "copies": 1,
+  "text": "+2 Power\nDefense: Discard this card to avoid an Attack.\nIf you do, look at the top card of your deck. Seal it or return it. Then, draw 2 cards.",
+  "tags": [
+   "Defense",
+   "Seal"
+  ],
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 541,
+  "name": "Nergal",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 7,
+  "vp": 2,
+  "copies": 1,
+  "text": "+3 Power\nAttack: Each foe reveals the top card of their deck and gains a number of Weakness cards equal to its VP value.",
+  "tags": [
+   "Attack"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 542,
+  "name": "Nick Necro",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 3,
+  "vp": 1,
+  "copies": 2,
+  "text": "If you have a Sealed Equipment, +3 Power.\nOtherwise, +1 Power.",
+  "tags": [],
+  "edition": "retail"
+ },
+ {
+  "siteId": 543,
+  "name": "Papa Midnite",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 4,
+  "vp": 1,
+  "copies": 2,
+  "text": "+2 Power\nYou may Seal a card in your hand or discard pile.\nIf you Sealed a card with cost 1 or greater this way, draw a card.",
+  "tags": [
+   "Seal"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 544,
+  "name": "Solomon Grundy",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 4,
+  "vp": 1,
+  "copies": 2,
+  "text": "+2 Power\nDefense: Discard this card to avoid an Attack. If you do, put this card on the bottom of your deck and draw a card.",
+  "tags": [
+   "Defense"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 545,
+  "name": "Tannarak",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 5,
+  "vp": 1,
+  "copies": 1,
+  "text": "After you Seal or destroy this card from any zone, gain the top card of the main deck.\n+2 Power",
+  "tags": [
+   "Gain"
+  ],
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 546,
+  "name": "Teekl",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 3,
+  "vp": 1,
+  "copies": 2,
+  "text": "You may put a card from your discard pile on top of your deck.\nIf you choose not to, +2 Power.",
+  "tags": [],
+  "edition": "retail"
+ },
+ {
+  "siteId": 547,
+  "name": "Witchmarked Black Orchid",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 4,
+  "vp": 1,
+  "copies": 2,
+  "text": "+2 Power\nAttack: Target foe puts an Ongoing card they control into their discard pile.",
+  "tags": [
+   "Attack"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 548,
+  "name": "Witchmarked Manitou Dawn",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 3,
+  "vp": 1,
+  "copies": 2,
+  "text": "+2 Power\nYou may Seal this card. If you do, each foe gains a Weakness.",
+  "tags": [
+   "Seal"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 549,
+  "name": "Witchmarked Witchfire",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 2,
+  "vp": 1,
+  "copies": 2,
+  "text": "+1 Power\nYou may Seal this card. If you do, destroy a card in your hand and/or score pile.",
+  "tags": [
+   "Seal"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 550,
+  "name": "Ankh Portal",
+  "set": "Justice League Dark",
+  "type": "Super Power",
+  "cost": 4,
+  "vp": 1,
+  "copies": 2,
+  "text": "+2 Power\nIf you have a Sealed Hero, draw a card.",
+  "tags": [],
+  "edition": "retail"
+ },
+ {
+  "siteId": 551,
+  "name": "Chains of Fate",
+  "set": "Justice League Dark",
+  "type": "Super Power",
+  "cost": 6,
+  "vp": 2,
+  "copies": 1,
+  "text": "+2 Power\nYou may Seal a card in your hand or discard pile.\nDefense: Discard this card to avoid an Attack. If you do, draw 2 cards, and you may Seal a card in your hand or discard pile.",
+  "tags": [
+   "Defense",
+   "Seal"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 552,
+  "name": "Channel the Green",
+  "set": "Justice League Dark",
+  "type": "Super Power",
+  "cost": 3,
+  "vp": 1,
+  "copies": 2,
+  "text": "+2 Power and an additional +1 Power for each Location you control.",
+  "tags": [],
+  "edition": "retail"
+ },
+ {
+  "siteId": 553,
+  "name": "Eldritch Magic",
+  "set": "Justice League Dark",
+  "type": "Super Power",
+  "cost": 4,
+  "vp": 1,
+  "copies": 1,
+  "text": "+2 Power\nYou may put a Transform or Revert card from your discard pile on top of your deck.",
+  "tags": [],
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 554,
+  "name": "Incorporeal",
+  "set": "Justice League Dark",
+  "type": "Super Power",
+  "cost": 6,
+  "vp": 2,
+  "copies": 1,
+  "text": "Play a Hero or Villain from the Line-Up. Return it at end of turn or when it leaves play.\nDefense: Reveal this card from your hand to avoid an Attack.",
+  "tags": [
+   "Defense"
+  ],
+  "edition": "promo"
+ },
+ {
+  "siteId": 555,
+  "name": "Leather Wings",
+  "set": "Justice League Dark",
+  "type": "Super Power",
+  "cost": 2,
+  "vp": 1,
+  "copies": 2,
+  "text": "If you control a Transformed card, +3 Power.\nOtherwise, +1 Power.",
+  "tags": [],
+  "edition": "retail"
+ },
+ {
+  "siteId": 556,
+  "name": "Magical Portal",
+  "set": "Justice League Dark",
+  "type": "Super Power",
+  "cost": 2,
+  "vp": 1,
+  "copies": 2,
+  "text": "+1 Power\nYou may put any cards you gain this turn on the top or bottom of your deck.",
+  "tags": [],
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 557,
+  "name": "Magical Shield",
+  "set": "Justice League Dark",
+  "type": "Super Power",
+  "cost": 5,
+  "vp": 1,
+  "copies": 1,
+  "text": "You may Seal a card in your hand.\nOngoing: Defense: Put this card on the bottom of your deck to avoid an Attack.",
+  "tags": [
+   "Defense",
+   "Ongoing",
+   "Seal"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 558,
+  "name": "Noitanivid",
+  "set": "Justice League Dark",
+  "type": "Super Power",
+  "cost": 3,
+  "vp": 1,
+  "copies": 2,
+  "text": "Draw 2 cards, then put a card from your hand on the bottom of your deck.",
+  "tags": [
+   "Draw"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 559,
+  "name": "Polymorph",
+  "set": "Justice League Dark",
+  "type": "Super Power",
+  "cost": 6,
+  "vp": 2,
+  "copies": 2,
+  "text": "+3 Power\nAttack: Each foe discards a card with cost 4 or greater. Each who does puts a card with cost 0 from their discard pile into their hand.",
+  "tags": [
+   "Attack"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 560,
+  "name": "Possession",
+  "set": "Justice League Dark",
+  "type": "Super Power",
+  "cost": 3,
+  "vp": 1,
+  "copies": 2,
+  "text": "Attack: Each foe reveals a non-Ongoing card with cost 1 or greater from their hand. You may play one of the revealed cards. If you do, return it.",
+  "tags": [
+   "Attack"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 561,
+  "name": "Raeppasid",
+  "set": "Justice League Dark",
+  "type": "Super Power",
+  "cost": 4,
+  "vp": 1,
+  "copies": 2,
+  "text": "Draw a card and you may Surge.\nDefense: Discard this card to avoid an Attack. If you do, you may put another card from your discard pile on the bottom of your deck. Then, draw a card.",
+  "tags": [
+   "Defense",
+   "Draw",
+   "Surge"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 562,
+  "name": "Rip Asunder",
+  "set": "Justice League Dark",
+  "type": "Super Power",
+  "cost": 7,
+  "vp": 2,
+  "copies": 1,
+  "text": "+3 Power\nAttack: Each foe Reverts a Transformed card in their discard pile. (They Seal it and gain its Transform version from their score pile.)",
+  "tags": [
+   "Attack",
+   "Seal",
+   "Transform/Revert"
+  ],
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 563,
+  "name": "Sealing Spell",
+  "set": "Justice League Dark",
+  "type": "Super Power",
+  "cost": 2,
+  "vp": 1,
+  "copies": 2,
+  "text": "Look at the top card of your deck. Seal it or return it.\nDefense: Discard this card to avoid an Attack. If you do, draw a card.",
+  "tags": [
+   "Defense",
+   "Seal"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 564,
+  "name": "Sigil of Fate",
+  "set": "Justice League Dark",
+  "type": "Super Power",
+  "cost": 7,
+  "vp": 2,
+  "copies": 1,
+  "text": "+1 Power and an additional +1 Power for each different card type among your Sealed cards.",
+  "tags": [],
+  "edition": "retail"
+ },
+ {
+  "siteId": 565,
+  "name": "Soul Siphon",
+  "set": "Justice League Dark",
+  "type": "Super Power",
+  "cost": 5,
+  "vp": 1,
+  "copies": 2,
+  "text": "Surge\nYou may Seal a card from the Line-Up.",
+  "tags": [
+   "Seal",
+   "Surge"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 566,
+  "name": "Witchmark of Hecate",
+  "set": "Justice League Dark",
+  "type": "Super Power",
+  "cost": 4,
+  "vp": 1,
+  "copies": 2,
+  "text": "+2 Power\nYou may Seal this card. If you do, put a card from your discard pile into your hand.",
+  "tags": [
+   "Seal"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 567,
+  "name": "Word of Power",
+  "set": "Justice League Dark",
+  "type": "Super Power",
+  "cost": 4,
+  "vp": 1,
+  "copies": 2,
+  "text": "After you destroy, discard, or Seal this card from any zone, draw a card.\n+2 Power",
+  "tags": [],
+  "edition": "retail"
+ },
+ {
+  "siteId": 568,
+  "name": "Ace of Winchesters",
+  "set": "Justice League Dark",
+  "type": "Equipment",
+  "cost": 3,
+  "vp": 1,
+  "copies": 2,
+  "text": "+1 Power\nYou may destroy a card in the Line-Up. If you destroyed a card with cost 5 or greater this way, draw a card.",
+  "tags": [],
+  "edition": "retail"
+ },
+ {
+  "siteId": 569,
+  "name": "Ancient Tomes",
+  "set": "Justice League Dark",
+  "type": "Equipment",
+  "cost": 2,
+  "vp": 1,
+  "copies": 2,
+  "text": "After you discard or Seal this card from any zone, you may Surge.\n+1 Power",
+  "tags": [
+   "Surge"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 570,
+  "name": "Boots of Delphi",
+  "set": "Justice League Dark",
+  "type": "Equipment",
+  "cost": 5,
+  "vp": 1,
+  "copies": 1,
+  "text": "You may gain a Location from the Line-Up or your score pile and put it into your hand. I you choose not to, +2 Power.",
+  "tags": [
+   "Gain"
+  ],
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 571,
+  "name": "Breastplate of Hoku",
+  "set": "Justice League Dark",
+  "type": "Equipment",
+  "cost": 6,
+  "vp": 2,
+  "copies": 1,
+  "text": "Seal the top 2 cards of the main deck.\nDefense: Discard this card to avoid an Attack. If you do, draw a card and Seal the top card of the main deck.",
+  "tags": [
+   "Defense",
+   "Seal"
+  ],
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 572,
+  "name": "Cloak of Cyra",
+  "set": "Justice League Dark",
+  "type": "Equipment",
+  "cost": 4,
+  "vp": 1,
+  "copies": 1,
+  "text": "Reveal the top card of your deck. If it has cost 3 or less, draw it. Otherwise, +Power equal to its cost.",
+  "tags": [],
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 573,
+  "name": "Dreamstone",
+  "set": "Justice League Dark",
+  "type": "Equipment",
+  "cost": 6,
+  "vp": 2,
+  "copies": 2,
+  "text": "+2 Power\nAttack: Each foe gains a Weakness.",
+  "tags": [
+   "Attack"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 574,
+  "name": "Eight-Dimensional Map",
+  "set": "Justice League Dark",
+  "type": "Equipment",
+  "cost": 3,
+  "vp": 1,
+  "copies": 2,
+  "text": "Transform: You may discard a card with cost 5 or greater. If you do, Seal this card and gain The Books of Magic into your hand.\nOtherwise, draw a card.",
+  "tags": [
+   "Transform/Revert"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 575,
+  "name": "Gauntlets of Myrath",
+  "set": "Justice League Dark",
+  "type": "Equipment",
+  "cost": 5,
+  "vp": 1,
+  "copies": 1,
+  "text": "+2 Power\nIf you have 5 or more Sealed cards, draw a card.",
+  "tags": [],
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 576,
+  "name": "Heart of Darkness",
+  "set": "Justice League Dark",
+  "type": "Equipment",
+  "cost": 5,
+  "vp": 1,
+  "copies": 2,
+  "text": "Transform: If you have 5 or more Sealed Heroes, you may Seal this card. If you do, gain Eclipso, Possessor into your hand.\nOtherwise, Seal a Hero from the Line-Up.\nIf you cannot, +2 Power.",
+  "tags": [
+   "Seal",
+   "Transform/Revert"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 577,
+  "name": "Helmet of Fate",
+  "set": "Justice League Dark",
+  "type": "Equipment",
+  "cost": 7,
+  "vp": 2,
+  "copies": 1,
+  "text": "Look at the top 3 cards of your deck. Draw 1, Seal 1, and put 1 on the top or bottom of your deck.",
+  "tags": [
+   "Draw",
+   "Seal"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 578,
+  "name": "Houdini Key",
+  "set": "Justice League Dark",
+  "type": "Equipment",
+  "cost": 2,
+  "vp": 1,
+  "copies": 2,
+  "text": "+1 Power\nTake control of a Location from the Line-Up or controlled by another player until the end of your turn.",
+  "tags": [],
+  "edition": "retail"
+ },
+ {
+  "siteId": 579,
+  "name": "Man-Bat Serum",
+  "set": "Justice League Dark",
+  "type": "Equipment",
+  "cost": 4,
+  "vp": 1,
+  "copies": 2,
+  "text": "After you discard or Seal this card from any zone, you may destroy a card in your hand or discard pile.\n+2 Power",
+  "tags": [],
+  "edition": "retail"
+ },
+ {
+  "siteId": 580,
+  "name": "Moonblade, New Moon",
+  "set": "Justice League Dark",
+  "type": "Equipment",
+  "cost": 4,
+  "vp": 1,
+  "copies": 2,
+  "text": "Transform: If you destroyed a card this turn, you may Seal this card. If you do, gain Moonblade, Full Moon into your hand.\nOtherwise, +2 Power.",
+  "tags": [
+   "Transform/Revert"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 581,
+  "name": "Scarab Necklace",
+  "set": "Justice League Dark",
+  "type": "Equipment",
+  "cost": 6,
+  "vp": 2,
+  "copies": 1,
+  "text": "Transform: If you control 5 or more cards (including this one) with different card types, you may Seal this card. If you do, gain Black Adam, Corrupted into your hand.\nOtherwise, draw a card. You may destroy a card in your hand, discard pile, or score pile.",
+  "tags": [
+   "Transform/Revert"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 582,
+  "name": "Skeleton Key",
+  "set": "Justice League Dark",
+  "type": "Equipment",
+  "cost": 3,
+  "vp": 1,
+  "copies": 1,
+  "text": "+2 Power\nYou may Seal this card. If you do, put a Transform card from your discard pile into your hand.",
+  "tags": [
+   "Seal"
+  ],
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 583,
+  "name": "Staff of Merlin",
+  "set": "Justice League Dark",
+  "type": "Equipment",
+  "cost": 5,
+  "vp": 2,
+  "copies": 2,
+  "text": "+2 Power\nYou play a non-Transform card from your score pile. If you do, Destroy it.",
+  "tags": [
+   "Destroy"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 584,
+  "name": "Suit of Souls",
+  "set": "Justice League Dark",
+  "type": "Equipment",
+  "cost": 4,
+  "vp": 1,
+  "copies": 2,
+  "text": "+2 Power\nIf you have a Sealed Villain, draw a card.",
+  "tags": [],
+  "edition": "retail"
+ },
+ {
+  "siteId": 585,
+  "name": "Sword of Night",
+  "set": "Justice League Dark",
+  "type": "Equipment",
+  "cost": 3,
+  "vp": 1,
+  "copies": 2,
+  "text": "+2 Power\nDefense: Discard this card to avoid an Attack. If you do, put a Location from your discard or score pile into your hand and draw a card.",
+  "tags": [
+   "Defense"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 586,
+  "name": "Vestments of Fate",
+  "set": "Justice League Dark",
+  "type": "Equipment",
+  "cost": 7,
+  "vp": 2,
+  "copies": 1,
+  "text": "Transform: You may Seal a Hero in your hand and this card. If you do, gain Doctor Fate, Lord of Order and put it in front of you for the rest of the game.\nIf you choose not to, draw 2 cards.",
+  "tags": [
+   "Seal",
+   "Transform/Revert"
+  ],
+  "edition": "promo"
+ },
+ {
+  "siteId": 587,
+  "name": "Hall of Justice Archives",
+  "set": "Justice League Dark",
+  "type": "Location",
+  "cost": 5,
+  "vp": 1,
+  "copies": 1,
+  "text": "Ongoing: Once per turn: If you played a Hero this turn, draw the bottom card of your deck.",
+  "tags": [
+   "Ongoing"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 588,
+  "name": "House of Mystery",
+  "set": "Justice League Dark",
+  "type": "Location",
+  "cost": 4,
+  "vp": 1,
+  "copies": 1,
+  "text": "Ongoing: Once per turn: You may pay 3 Power. If you do, Seal the top card of the main deck.",
+  "tags": [
+   "Ongoing",
+   "Seal"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 589,
+  "name": "House of Secrets",
+  "set": "Justice League Dark",
+  "type": "Location",
+  "cost": 6,
+  "vp": 2,
+  "copies": 1,
+  "text": "Ongoing: Each time you play or Seal a Villain during your turn, +1 Power and you may Surge.",
+  "tags": [
+   "Ongoing",
+   "Surge"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 590,
+  "name": "Limbo Town",
+  "set": "Justice League Dark",
+  "type": "Location",
+  "cost": 4,
+  "vp": 1,
+  "copies": 1,
+  "text": "Ongoing: Once per turn: Look at the top 3 cards of your deck. Put them back in any order.",
+  "tags": [
+   "Ongoing"
+  ],
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 591,
+  "name": "Myrra",
+  "set": "Justice League Dark",
+  "type": "Location",
+  "cost": 6,
+  "vp": 2,
+  "copies": 1,
+  "text": "Ongoing: Each time you Seal a card, +1 Power.",
+  "tags": [
+   "Ongoing"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 592,
+  "name": "Nanda Parbat",
+  "set": "Justice League Dark",
+  "type": "Location",
+  "cost": 6,
+  "vp": 2,
+  "copies": 1,
+  "text": "Ongoing: Once per turn: If you played a Super Power this turn, look at the top card of your deck. Draw it or Seal it.",
+  "tags": [
+   "Draw",
+   "Ongoing",
+   "Seal"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 593,
+  "name": "Oblivion Bar",
+  "set": "Justice League Dark",
+  "type": "Location",
+  "cost": 5,
+  "vp": 1,
+  "copies": 1,
+  "text": "Ongoing: The first time you Seal a card each turn, look at the top card of your deck. Destroy it or return it.",
+  "tags": [
+   "Destroy",
+   "Ongoing"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 594,
+  "name": "Tower of Fate",
+  "set": "Justice League Dark",
+  "type": "Location",
+  "cost": 6,
+  "vp": 2,
+  "copies": 1,
+  "text": "Ongoing: Once per turn: You may Seal a card from the Line-Up with a cost less than an Equipment you played this turn.",
+  "tags": [
+   "Ongoing",
+   "Seal"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 595,
+  "name": "Tree of Wonder",
+  "set": "Justice League Dark",
+  "type": "Location",
+  "cost": 5,
+  "vp": 1,
+  "copies": 1,
+  "text": "Ongoing: The first time you play a Transformed card each turn, draw a card.",
+  "tags": [
+   "Ongoing"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 596,
+  "name": "Mary Marvel, New Champion",
+  "set": "Justice League Dark",
+  "type": "Hero",
+  "cost": 6,
+  "vp": 1,
+  "copies": 2,
+  "text": "+4 Power\nRevert: If there are no Heroes in your discard pile, Seal this card and gain Mary Bromfield from your score pile.",
+  "tags": [
+   "Transform/Revert"
+  ],
+  "subtype": "Transformed",
+  "edition": "retail"
+ },
+ {
+  "siteId": 597,
+  "name": "Ragman, Soul-Powered",
+  "set": "Justice League Dark",
+  "type": "Hero",
+  "cost": 7,
+  "vp": 2,
+  "copies": 2,
+  "text": "+1 Power for each Sealed Villain.",
+  "tags": [],
+  "subtype": "Transformed",
+  "edition": "retail"
+ },
+ {
+  "siteId": 598,
+  "name": "Shazam! Champion of Magic",
+  "set": "Justice League Dark",
+  "type": "Hero",
+  "cost": 4,
+  "vp": 1,
+  "copies": 2,
+  "text": "+3 Power\nRevert: If there are no Super Powers in your discard pile, Seal this card and gain Billy Batson, Chosen from your score pile.",
+  "tags": [
+   "Transform/Revert"
+  ],
+  "subtype": "Transformed",
+  "edition": "retail"
+ },
+ {
+  "siteId": 599,
+  "name": "Witchmarked Wonder Woman",
+  "set": "Justice League Dark",
+  "type": "Hero",
+  "cost": 9,
+  "vp": 2,
+  "copies": 1,
+  "text": "+4 Power\nYou may put a Defense and/or Attack card from your discard pile on top of your deck.",
+  "tags": [],
+  "subtype": "Transformed",
+  "edition": "retail"
+ },
+ {
+  "siteId": 600,
+  "name": "Arion, Risen",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 9,
+  "vp": 2,
+  "copies": 1,
+  "text": "+2 Power\nYou may put your deck into your discard pile, then put a card from your discard pile into your hand.",
+  "tags": [],
+  "subtype": "Transformed",
+  "edition": "retail"
+ },
+ {
+  "siteId": 601,
+  "name": "Black Adam, Corrupted",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 8,
+  "vp": 2,
+  "copies": 1,
+  "text": "You may put any number of cards with cost 5 or less and different card types from your discard pile into your hand. If you choose not to, +3 Power.",
+  "tags": [],
+  "subtype": "Transformed",
+  "edition": "retail"
+ },
+ {
+  "siteId": 602,
+  "name": "Dark Raven",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 6,
+  "vp": -3,
+  "copies": 1,
+  "text": "+5 Power and gain a Weakness.\nRevert: If you control 2 or more Heroes, you may return this card to the Transformation Zone and gain Raven, Rachel from your score pile.",
+  "tags": [
+   "Transform/Revert"
+  ],
+  "subtype": "Transformed",
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 603,
+  "name": "Eclipso, Possessor",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 7,
+  "vp": 2,
+  "copies": 2,
+  "text": "+1 Power for each Sealed Hero.",
+  "tags": [],
+  "subtype": "Transformed",
+  "edition": "retail"
+ },
+ {
+  "siteId": 604,
+  "name": "Etrigan, Soul Bound",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 9,
+  "vp": 2,
+  "copies": 1,
+  "text": "Your Nemesis I may slay,\nand no power you will pay.\nIf you choose to make this deal,\ngone this demon you must Seal.",
+  "tags": [
+   "Gain",
+   "Seal"
+  ],
+  "subtype": "Transformed",
+  "edition": "promo"
+ },
+ {
+  "siteId": 605,
+  "name": "Felix Faust, Unbound",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 7,
+  "vp": 2,
+  "copies": 2,
+  "text": "+2 Power\nYou may put an Equipment from your discard or score pile into your hand.",
+  "tags": [],
+  "subtype": "Transformed",
+  "edition": "retail"
+ },
+ {
+  "siteId": 606,
+  "name": "June Moone, Freelancer",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 4,
+  "vp": 1,
+  "copies": 1,
+  "text": "+2 Power\nRevert: If you gained 3 or more cards this turn, you may Seal this card. If you do, gain Enchantress, Dzamor from your score pile.",
+  "tags": [
+   "Transform/Revert"
+  ],
+  "subtype": "Transformed",
+  "edition": "retail"
+ },
+ {
+  "siteId": 607,
+  "name": "Man-Bat, Mutated Scientist",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 6,
+  "vp": 1,
+  "copies": 2,
+  "text": "+2 Power and you may destroy a card you control.\nRevert: If there are no Equipment in your discard pile, Seal this card and gain Dr. Kirk Langstrom from your score pile.",
+  "tags": [
+   "Transform/Revert"
+  ],
+  "subtype": "Transformed",
+  "edition": "retail"
+ },
+ {
+  "siteId": 608,
+  "name": "Mary Marvel, Corrupted",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 6,
+  "vp": 2,
+  "copies": 2,
+  "text": "+4 Power\nRevert: If there are no Villains in your discard pile, Seal this card and gain Mary Bromfield from your score pile.",
+  "tags": [
+   "Transform/Revert"
+  ],
+  "subtype": "Transformed",
+  "edition": "retail"
+ },
+ {
+  "siteId": 609,
+  "name": "New Avatar of the Green",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 8,
+  "vp": 2,
+  "copies": 1,
+  "text": "Draw 2 cards.\nTake control of all Locations in the Line-Up and in front of each foe until the end of your turn.",
+  "tags": [
+   "Draw"
+  ],
+  "subtype": "Transformed",
+  "edition": "retail"
+ },
+ {
+  "siteId": 610,
+  "name": "Teekl, Familiar",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 5,
+  "vp": 1,
+  "copies": 1,
+  "text": "You may gain a card from the destroyed pile and put it into your hand.\nIf you choose not to, +2 Power.",
+  "tags": [
+   "Gain"
+  ],
+  "subtype": "Transformed",
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 611,
+  "name": "Witchmarked Circe",
+  "set": "Justice League Dark",
+  "type": "Villain",
+  "cost": 7,
+  "vp": 2,
+  "copies": 2,
+  "text": "+2 Power\nYou may put a Super Power from your discard or score pile into your hand.",
+  "tags": [],
+  "subtype": "Transformed",
+  "edition": "retail"
+ },
+ {
+  "siteId": 612,
+  "name": "The Books of Magic",
+  "set": "Justice League Dark",
+  "type": "Equipment",
+  "cost": 5,
+  "vp": 2,
+  "copies": 2,
+  "text": "Draw 2 cards.",
+  "tags": [
+   "Draw"
+  ],
+  "subtype": "Transformed",
+  "edition": "retail"
+ },
+ {
+  "siteId": 613,
+  "name": "Moonblade, Full Moon",
+  "set": "Justice League Dark",
+  "type": "Equipment",
+  "cost": 6,
+  "vp": 2,
+  "copies": 2,
+  "text": "+3 Power and Attack: Each foe reveals the top card of their deck. You may Seal one of the revealed cards.\nRevert: If you Sealed a card with cost 3 or greater this way, Seal this card and gain Moonblade, New Moon from your score pile.",
+  "tags": [
+   "Attack",
+   "Seal",
+   "Transform/Revert"
+  ],
+  "subtype": "Transformed",
+  "edition": "retail"
+ },
+ {
+  "siteId": 614,
+  "name": "Defend",
+  "set": "Justice League Dark",
+  "type": "Starter",
+  "cost": 0,
+  "vp": 1,
+  "copies": 4,
+  "text": "You may Surge.\nDefense: Discard this card to avoid an Attack.",
+  "tags": [
+   "Defense",
+   "Surge"
+  ],
+  "subtype": "Transformed",
+  "edition": "retail"
+ },
+ {
+  "siteId": 615,
+  "name": "Punch",
+  "set": "Justice League Dark",
+  "type": "Starter",
+  "cost": 0,
+  "vp": 0,
+  "copies": 24,
+  "text": "+1 Power\n(6x in Starter deck)",
+  "tags": [],
+  "edition": "retail"
+ },
+ {
+  "siteId": 616,
+  "name": "Vulnerability",
+  "set": "Justice League Dark",
+  "type": "Starter",
+  "cost": 0,
+  "vp": 0,
+  "copies": 8,
+  "text": "(No effect)\n(2x in Starter deck)",
+  "tags": [],
+  "edition": "retail"
+ },
+ {
+  "siteId": 617,
+  "name": "Incantation",
+  "set": "Justice League Dark",
+  "type": "Starter",
+  "cost": 0,
+  "vp": 0,
+  "copies": 4,
+  "text": "+1 Power\nTransform: You may destroy 4 Sealed cards. If you do, Seal this card and gain a Mystic Ritual from its stack into your hand.\n(1x in Starter deck.)",
+  "tags": [
+   "Transform/Revert"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 618,
+  "name": "Sealed Defense",
+  "set": "Justice League Dark",
+  "type": "Starter",
+  "cost": 0,
+  "vp": 0,
+  "copies": 4,
+  "text": "Transform: You may pay 3 Power. If you do, Seal this card and gain Defend into your hand.\n(1x in Starter deck)",
+  "tags": [
+   "Transform/Revert"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 619,
+  "name": "Mystic Ritual",
+  "set": "Justice League Dark",
+  "type": "Typeless",
+  "cost": 3,
+  "vp": 1,
+  "copies": 12,
+  "text": "+2 Power\nYou may Surge.",
+  "tags": [
+   "Surge"
+  ],
+  "edition": "retail"
+ },
+ {
+  "siteId": 620,
+  "name": "Weakness",
+  "set": "Justice League Dark",
+  "type": null,
+  "cost": 0,
+  "vp": -2,
+  "copies": 16,
+  "text": "Return this card to its stack if destroyed.\nDiscard 2 cards: Return this card to its stack.",
+  "tags": [],
+  "subtype": "Weakness",
+  "edition": "retail"
+ }
+]

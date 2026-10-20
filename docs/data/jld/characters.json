@@ -1,0 +1,117 @@
+[
+ {
+  "siteId": 64,
+  "name": "Doctor Fate, Lord of Order",
+  "set": "Justice League Dark",
+  "text": "Once per turn: +1 Power for each Equipment and Super Power you played this turn.",
+  "tags": [],
+  "subtype": "Super Hero",
+  "edition": "promo"
+ },
+ {
+  "siteId": 65,
+  "name": "Deadman",
+  "set": "Justice League Dark",
+  "text": "Each time you play a card you don't own, +1 Power.\nDiscard a card with cost 1+: Play the top card of a foe's deck. Return it at end of turn.",
+  "tags": [],
+  "subtype": "Super Hero",
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 66,
+  "name": "Detective Chimp",
+  "set": "Justice League Dark",
+  "text": "The first time you play an Equipment each turn, +1 Power and you may put a card you gain from the Line-Up this turn on top of your deck.",
+  "tags": [],
+  "subtype": "Super Hero",
+  "edition": "retail"
+ },
+ {
+  "siteId": 67,
+  "name": "Doctor Fate",
+  "set": "Justice League Dark",
+  "text": "The first time you Seal a card each turn, draw a card.",
+  "tags": [
+   "Draw"
+  ],
+  "subtype": "Super Hero",
+  "edition": "retail"
+ },
+ {
+  "siteId": 68,
+  "name": "John Constantine",
+  "set": "Justice League Dark",
+  "text": "The first time you play a non-Starter card each turn, you may Seal it. If you do, draw a card.",
+  "tags": [
+   "Draw",
+   "Seal"
+  ],
+  "subtype": "Super Hero",
+  "edition": "retail"
+ },
+ {
+  "siteId": 69,
+  "name": "Madame Xanadu",
+  "set": "Justice League Dark",
+  "text": "Once per your turns: Reveal the top card of your deck. If it shares a non-Starter card type with a card you played this turn, draw it.\nOtherwise, you may discard it.",
+  "tags": [
+   "Draw"
+  ],
+  "subtype": "Super Hero",
+  "edition": "kickstarter"
+ },
+ {
+  "siteId": 70,
+  "name": "Man-bat",
+  "set": "Justice League Dark",
+  "text": "The first time you play a Villain each turn, +1 Power.\nThe first time you play an Equipment each turn, discard a card. If you do, you may draw a card.",
+  "tags": [
+   "Draw"
+  ],
+  "subtype": "Super Hero",
+  "edition": "retail"
+ },
+ {
+  "siteId": 71,
+  "name": "Ragman",
+  "set": "Justice League Dark",
+  "text": "Each time you Seal a Villain, +1 Power.\nOnce per turn: Seal a card from the Line-Up with cost less than the cost of a Hero or Equipment you have played this turn.",
+  "tags": [
+   "Seal"
+  ],
+  "subtype": "Super Hero",
+  "edition": "retail"
+ },
+ {
+  "siteId": 72,
+  "name": "Swamp Thing",
+  "set": "Justice League Dark",
+  "text": "Discard a non-Weakness card: Surge\nOnce per your turns: If you control 2+ Locations, draw a card.",
+  "tags": [
+   "Draw",
+   "Surge"
+  ],
+  "subtype": "Super Hero",
+  "edition": "retail"
+ },
+ {
+  "siteId": 73,
+  "name": "Wonder Woman",
+  "set": "Justice League Dark",
+  "text": "Each time you Seal an Equipment, +1 Power.\nOnce per turn: Seal a card from the Line-Up with cost less than the cost of a Villain or Super Power you have played this turn.",
+  "tags": [
+   "Seal"
+  ],
+  "subtype": "Super Hero",
+  "edition": "retail"
+ },
+ {
+  "siteId": 74,
+  "name": "Zatanna",
+  "set": "Justice League Dark",
+  "text": "The first time you play a Hero each turn, +1 Power.\nThe first time you play a Super Power each turn, you may put a card from your discard pile on the bottom of your deck.",
+  "tags": [],
+  "subtype": "Super Hero",
+  "edition": "retail"
+ }
+]

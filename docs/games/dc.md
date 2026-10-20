@@ -197,4 +197,5 @@ The engine writes what the beats read: `play` (with the `power` it made, filled 
 - **Our own additions** not in the canvases: a Riddler button on the rack (pay 3 for the top card), Leave and the room
   code on your piles sheet (tap YOU in the strip), the host's "Skip … now" on the watching screen.
 - Every hand and deck is in the shared room state, as in 7 Wonders Duel.
-- Not yet played on real phones.
+- Played on real phones (October 2026); the fixes from those games are the DC entries from #137 to #158.
+- **Next set: Justice League Dark**, planned in `docs/games/dc-jld.md`.
