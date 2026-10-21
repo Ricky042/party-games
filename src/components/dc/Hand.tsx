@@ -21,6 +21,9 @@ export interface HandProps {
   maxRow?: number;
   /** Fill the space: at least three rows, each an equal share of the height (the hand on your turn). */
   fill?: boolean;
+  /** Choosing: the rows share the height, up to this tall each, shrinking (to 58) as cards are added; the grid sits
+   *  in the middle, and an odd last card is centred. */
+  fit?: number;
   onCardPress?: (key: string) => void;
   /** a READ button on each card (choosing), opening it in full */
   onCardRead?: (key: string) => void;
@@ -28,7 +31,20 @@ export interface HandProps {
 }
 
 /** Whole hand at once: two columns, gap 7, no scrolling at 5-7 cards. Give it flex: 1 1 0 and min-height 0. */
-export function Hand({ cards, align = 'end', maxRow = 118, fill = false, onCardPress, onCardRead, style }: HandProps) {
+export function Hand({ cards, align = 'end', maxRow = 118, fill = false, fit, onCardPress, onCardRead, style }: HandProps) {
+  if (fit) {
+    const rows = Math.ceil(cards.length / 2);
+    return (
+      <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: space.grid,
+        gridTemplateRows: 'repeat(' + rows + ', minmax(58px, ' + fit + 'px))', alignContent: 'center', ...style }}>
+        {cards.map((c, i) => (
+          <CardFace key={c.key} anchor={'hand:' + c.key} card={c.card} variant="tile" highlight={c.highlight} selectable={c.selectable} selected={c.selected} stamp={c.stamp}
+            style={i === cards.length - 1 && cards.length % 2 ? { gridColumn: '1 / -1', justifySelf: 'center', width: 'calc(50% - ' + space.grid / 2 + 'px)' } : undefined}
+            onPress={onCardPress ? () => onCardPress(c.key) : undefined} onRead={onCardRead ? () => onCardRead(c.key) : undefined} />
+        ))}
+      </div>
+    );
+  }
   // Filling: at least three rows, so a short hand doesn't become two giant cards. Empty cells go first, so the
   // cards sit at the bottom, next to the button.
   const rows = Math.max(3, Math.ceil(cards.length / 2));

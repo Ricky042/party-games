@@ -279,18 +279,20 @@ export function StacksRow(p: {
       <b style={{ color: color.card, fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase' }}>{name}</b><br />{line}
     </span>
   )
-  const tile = (key: string, body: React.ReactNode, onPress?: () => void, aria?: string) => (
+  // a stack you can't afford is greyed out (still tappable, to read)
+  const tile = (key: string, body: React.ReactNode, onPress?: () => void, aria?: string, dim = false) => (
     <div key={key} data-dc={key} role={onPress ? 'button' : undefined} aria-label={aria} onClick={onPress}
-      style={{ flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, paddingTop: 2, cursor: onPress ? 'pointer' : undefined }}>{body}</div>
+      style={{ flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, paddingTop: 2, cursor: onPress ? 'pointer' : undefined,
+        ...(dim ? { opacity: 0.45, filter: 'grayscale(.85)' } : {}) }}>{body}</div>
   )
   return (
     <div style={{ flex: 'none', display: 'flex', gap: 6, height: 104 }}>
       {p.sv ? tile('superVillain', <>
         <NemesisRing card={p.sv.card} faceDown={p.sv.faceDown} cost={p.sv.cost} affordable={p.sv.affordable} />
         {label(p.sv.faceDown || !p.sv.card ? 'Next villain' : p.sv.card.name, p.sv.faceDown || !p.sv.card ? `Face down · ${p.sv.count} left` : `Level ${p.sv.card.level ?? '?'} of 4`)}
-      </>, p.sv.card && !p.sv.faceDown ? () => p.onOpen('superVillain') : undefined, 'The Super-Villain')
+      </>, p.sv.card && !p.sv.faceDown ? () => p.onOpen('superVillain') : undefined, 'The Super-Villain', !p.sv.affordable)
         : tile('superVillain', label('No villains', 'left'))}
-      {p.ritual ? tile('kick', <><Pile face={p.ritual.face} count={'×' + p.ritual.count} />{label('Ritual', `${p.ritual.face.cost} · +2, Surge`)}</>, () => p.onOpen('kick'), 'Mystic Ritual')
+      {p.ritual ? tile('kick', <><Pile face={p.ritual.face} count={'×' + p.ritual.count} />{label('Ritual', `${p.ritual.face.cost} · +2, Surge`)}</>, () => p.onOpen('kick'), 'Mystic Ritual', !p.ritual.affordable)
         : tile('kick', <><div style={{ width: 52, height: 70, border: '2px dashed rgba(143,211,208,.55)', borderRadius: 4 }} />{label('Ritual', 'None left')}</>)}
       {tile('zone', <><Pile count="LOOK" zone={p.zone} />{label('Transform', 'Look only')}</>, () => p.onOpen('zone'), 'The Transformation Zone: look')}
       <div data-dc="burst" style={{ flex: '1 1 0', minWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -415,22 +417,6 @@ export function ZoneSheet({ seats, rows, onCard, onClose }: { seats: Seat[]; row
           </div>
         </div>
       </DcFrame>
-    </div>
-  )
-}
-
-// ── 08 · A card read in full: the same card, small ──────────────────────────────────────────────────────────────
-
-/** README 08: under a card read in full, the same card as it looks in your hand, on the circle and in the Line-Up. */
-export function SameCardSmall({ card }: { card: CardFaceData }) {
-  return (
-    <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 5 }}>
-      <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.1em', color: color.mutedOnInk }}>THE SAME CARD, SMALL</div>
-      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, height: 178 }}>
-        <div style={{ width: 118, height: 178, flex: 'none' }}><HandCardJ card={card} short anchor="" width={118} /></div>
-        <CardFace card={card} variant="mini" style={{ width: 58, height: 86 }} />
-        <div style={{ flex: 1, minWidth: 0, height: 48, display: 'flex' }}><CardFace card={card} variant="row" buy={false} style={{ height: 48 }} /></div>
-      </div>
     </div>
   )
 }

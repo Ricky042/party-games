@@ -11,7 +11,7 @@ import { buzz } from '../components/dc/Frame'
 import { DcNight } from '../components/dc/night'
 import { LocationChips } from '../components/dc/LocationChips'
 import { PrimaryButton, SecondaryButton, WaitingButton } from '../components/dc/BottomBar'
-import { AbilityChip, CharactersView, SameCardSmall, ScoreMedal, ScorePileBody, SealToast, TransformView, ZoneSheet } from '../components/dc/JldViews'
+import { AbilityChip, CharactersView, ScoreMedal, ScorePileBody, SealToast, TransformView, ZoneSheet } from '../components/dc/JldViews'
 import { JLD_TRANSFORMED } from '../data/dcJldCards'
 import type { CharacterChoice } from '../components/dc/JldViews'
 import {
@@ -504,7 +504,6 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         : { label: on ? 'UNPICK' : picks.length >= prompt.max ? `${prompt.max} PICKED ALREADY` : 'PICK TO SEAL', onPress: () => { if (on || picks.length < prompt.max) toggle(slot); setZoom(null) } }
       return (
         <CardView card={faceOf(c, false)} where={`LINE-UP · ${slot + 1} OF ${gs.lineUp.length} · ${source} SEALS`} power={t.power} onBack={() => setZoom(null)} action={action}
-          small={!compact ? <SameCardSmall card={faceOf(c)} /> : undefined}
           footer={can ? undefined : <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: color.muted }}>{source[0] + source.slice(1).toLowerCase()} can’t Seal this one.</div>} />
       )
     }
@@ -591,7 +590,6 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const note = jld ? zoomNote(gs, me, c, isSv) : fa ? `First Appearance (already happened): ${attackText(baseId(c), true)}` : ''
     return (
       <CardView card={isSv ? { ...faceOf(c, false), cost: price } : faceOf(c, false)} where={where} power={myTurn ? t.power : 0} onBack={() => setZoom(null)} action={action}
-        small={jld && !compact && !isSv ? <SameCardSmall card={faceOf(c)} /> : undefined}
         footer={note ? <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: cardOf(c).transformed ? color.mutedOnInk : color.muted }}>{note}</div> : undefined} />
     )
   }

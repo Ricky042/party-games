@@ -423,14 +423,15 @@ export function ChoiceView(p: {
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 45 }}>
       <DcFrame>
-        <div style={{ flex: 'none', display: 'flex', gap: 10, alignItems: 'center', minHeight: 58 }}>
+        {/* the header, centred: the card asking (tap to read), its name and the question */}
+        <div style={{ flex: 'none', display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'center', minHeight: 58 }}>
           {/* the card asking: tap it to read it */}
           <div role={p.onRead ? 'button' : undefined} aria-label={p.onRead ? 'Read ' + p.source.name : undefined} onClick={p.onRead ? () => p.onRead!('source') : undefined}
             style={{ position: 'relative', flex: 'none', cursor: p.onRead ? 'pointer' : undefined }}>
             <CardArt cardId={p.source.id} type={p.source.type} iconSize={50} style={{ width: 58, height: 58, border: '2px solid ' + color.ink, borderRadius: radius.tile }} />
             {p.onRead ? <div aria-hidden style={{ position: 'absolute', left: 0, right: 0, bottom: 0, background: color.ink, color: color.card, fontFamily: font.display, fontSize: 12, letterSpacing: '.05em', textAlign: 'center', borderRadius: '0 0 ' + radius.tile + 'px ' + radius.tile + 'px', lineHeight: '15px' }}>READ</div> : null}
           </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ flex: '0 1 auto', minWidth: 0, textAlign: 'center' }}>
             <div style={{ fontFamily: font.display, fontSize: 24, letterSpacing: '.03em', lineHeight: 1 }}>{p.source.name.toUpperCase()}</div>
             {/* an options pick asks in the middle of the screen instead */}
             {p.options ? null : <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 13.5, lineHeight: 1.2 }}>{p.ask}</div>}
@@ -460,7 +461,7 @@ export function ChoiceView(p: {
           </div>
         ) : (
           <>
-            <div style={{ flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 55, margin: '0 -12px', padding: '0 12px', background: color.ink, color: color.card }}>
+            <div style={{ flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16, height: 55, margin: '0 -12px', padding: '0 12px', background: color.ink, color: color.card }}>
               <div style={{ fontFamily: font.display, fontSize: 22, letterSpacing: '.05em' }}>{countWord}</div>
               <div style={{ fontFamily: font.display, fontSize: 26 }}>{n} / {limit}</div>
             </div>
@@ -468,7 +469,7 @@ export function ChoiceView(p: {
               <Tabs tabs={piles.map(pl => ({ id: pl, label: pl, count: p.cards.filter(c => c.pile === pl).length }))} active={p.tab} onTab={p.onTab} />
             ) : null}
             {shown.length ? (
-              <Hand align="start" maxRow={112} cards={shown.map(c => ({ key: c.key, card: c.card, selectable: true, selected: p.selected.includes(c.key), stamp: p.stamp }))}
+              <Hand fit={p.compact ? 150 : 190} cards={shown.map(c => ({ key: c.key, card: c.card, selectable: true, selected: p.selected.includes(c.key), stamp: p.stamp }))}
                 onCardPress={p.onToggle} onCardRead={p.onRead} />
             ) : (
               <div style={{ flex: '1 1 0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 15, color: onGround.muted }}>Nothing here.</div>
@@ -494,8 +495,6 @@ export function ChoiceView(p: {
 export function CardView(p: {
   card: CardFaceData; where: string; power: number; onBack: () => void
   action?: { label: string; onPress: () => void } | null; footer?: React.ReactNode
-  /** Justice League Dark: the same card as it looks in the hand, on the circle and in the Line-Up (README 08) */
-  small?: React.ReactNode
 }) {
   return (
     <div className="dc-anim dc-fade-in dc-ease-out" style={{ position: 'fixed', inset: 0, zIndex: 44, ...mo({ '--d': '220ms' }) }}>
@@ -507,10 +506,9 @@ export function CardView(p: {
         </div>
         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
           <div data-dc="cover" className="dc-anim dc-fly dc-ease-out" style={{ display: 'flex', ...mo({ '--d': '280ms', '--k0': 0.5, '--o0': 0 }) }}>
-            <CardFace card={p.card} variant="full" footer={p.footer} style={{ width: p.small ? Math.min(310, coverWidth(214 + 190)) : coverWidth(214), boxShadow: shadow.coverOnDark, maxHeight: '100%' }} />
+            <CardFace card={p.card} variant="full" footer={p.footer} style={{ width: coverWidth(214), boxShadow: shadow.coverOnDark, maxHeight: '100%' }} />
           </div>
         </div>
-        {p.small}
         <BottomBar>
           <SecondaryButton onPress={p.onBack}>Back</SecondaryButton>
           {p.action ? <div className="dc-anim dc-rise dc-ease-out" style={{ flex: 1, display: 'flex', ...mo({ '--d': '200ms', '--t': '300ms' }) }}><PrimaryButton onPress={p.action.onPress}>{p.action.label}</PrimaryButton></div> : null}

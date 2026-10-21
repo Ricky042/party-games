@@ -197,7 +197,7 @@ the count, VP, types and a legend, then a row per card with how it got there, fr
 Transformation Zone as its own night sheet (`ZoneSheet`: a row per Transformed card, from what, and where every copy is);
 the end's night band with the rays disc and a card per player (total, Deck / Score pile / Weakness chips, the
 Super-Villains they defeated); the lobby's night band behind the title; "the same card, small" under a card read in
-full (on a tall phone); watching's dashed "NAME'S TURN · N POWER" bar; card names on one line at every size with the
+full (since removed at the user's request, #174); watching's dashed "NAME'S TURN · N POWER" bar; card names on one line at every size with the
 tile's cost on its picture (night only); the takeover's seal medal, with Revert's card rising out of it; Seal's lift
 with a mystic edge before it flies. Nothing from the design is left unbuilt.
 
@@ -207,7 +207,9 @@ flips once (the batch leaves a Surged slot out of its refill flip); a Seal of yo
 mid-screen to the medal; the hand cards' picture is about 45% of the card; a choice between options with no card of its own (Mystic Ritual's
 Surge or not) draws the asking card in full above the buttons, as a Transform's choice does. An options pick has no bottom bar (both sets): the card and the buttons
 take the screen, on the dotted ground. The two characters dealt are stacked, each a wide card with its picture on the
-left and its words beside it.
+left and its words beside it. The Super-Villain and Mystic Ritual stacks are greyed out when you can't afford them. A
+choice of cards (Papa Midnite) fills the screen: the rows share the height up to 190 each (150 on a short phone),
+shrink as cards are added, and sit centred with the header (both sets).
 
 **Still not checked:** the look on phones, at 375 × 812 and 375 × 667; solo test mode with this set (its lobby has the
 set choice, so it should work as is).
