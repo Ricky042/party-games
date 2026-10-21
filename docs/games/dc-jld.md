@@ -205,7 +205,9 @@ with a mystic edge before it flies. Nothing from the design is left unbuilt.
 SEAL IT (or PICK TO SEAL when several may be Sealed); Seal mode rows share the rack's height evenly; a Surge slides in and
 flips once (the batch leaves a Surged slot out of its refill flip); a Seal of yours from somewhere not on screen rises
 mid-screen to the medal; the hand cards' picture is about 45% of the card; a choice between options with no card of its own (Mystic Ritual's
-Surge or not) draws the asking card in full above the buttons, as a Transform's choice does.
+Surge or not) draws the asking card in full above the buttons, as a Transform's choice does. An options pick has no bottom bar (both sets): the card and the buttons
+take the screen, on the dotted ground. The two characters dealt are stacked, each a wide card with its picture on the
+left and its words beside it.
 
 **Still not checked:** the look on phones, at 375 × 812 and 375 × 667; solo test mode with this set (its lobby has the
 set choice, so it should work as is).

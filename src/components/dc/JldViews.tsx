@@ -457,27 +457,28 @@ export function CharactersView(p: {
             {p.waitingFor ? 'Kept. The other went back.' : 'Tap a character to choose it. The other goes back in the box.'}
           </div>
         </div>
-        <div style={{ flex: '1 1 0', minHeight: 0, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'stretch' }}>
+        {/* the two stacked, each a wide card: the picture on the left at the card's full height, the words beside it */}
+        <div style={{ flex: '1 1 0', minHeight: 0, display: 'grid', gridTemplateRows: '1fr 1fr', gap: 12, alignItems: 'stretch' }}>
           {p.choices.map((c, i) => {
             const on = p.selected === c.id
             const gone = !!p.waitingFor && !on
             return (
               <button key={c.id} onClick={p.waitingFor ? undefined : () => p.onSelect(c.id)} aria-pressed={on} aria-label={c.name + '. ' + c.text}
                 className="dc-anim dc-rise dc-ease-out"
-                style={{ position: 'relative', minHeight: 0, display: 'flex', flexDirection: 'column', padding: 0, textAlign: 'left', background: color.card, color: color.ink,
+                style={{ position: 'relative', minHeight: 0, maxHeight: 300, alignSelf: 'center', height: '100%', display: 'flex', flexDirection: 'row', padding: 0, textAlign: 'left', background: color.card, color: color.ink,
                   border: (on ? 3.5 : 2.5) + 'px solid ' + (on ? color.gold : color.ink), borderRadius: radius.cover, boxShadow: on ? '0 0 0 3px ' + color.ink + ', 4px 4px 0 #000' : '4px 4px 0 #000',
                   overflow: 'hidden', opacity: gone ? 0.35 : 1, cursor: p.waitingFor ? undefined : 'pointer', ...mo({ '--d': '240ms', '--t': `${300 + 100 * i}ms` }) }}>
-                <div style={{ flex: 'none', padding: '5px 8px', borderBottom: '2.5px solid ' + color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em' }}>CHARACTER</div>
-                <CardArt cardId={c.id} type="hero" iconSize={90} dot={5} fit style={{ flex: '1 1 auto', minHeight: 40, maxHeight: short ? 120 : 170, borderBottom: '2.5px solid ' + color.ink }} />
-                <div style={{ flex: 'none', padding: '6px 8px 8px', display: 'flex', flexDirection: 'column', gap: 4, overflowY: 'auto', maxHeight: short ? 170 : 230 }}>
-                  <div style={{ fontFamily: font.display, fontSize: 22, lineHeight: 0.95, letterSpacing: '.03em' }}>{c.name.toUpperCase()}</div>
+                <CardArt cardId={c.id} type="hero" iconSize={90} dot={5} fit style={{ flex: 'none', width: '42%', height: '100%', borderRight: '2.5px solid ' + color.ink }} />
+                <div style={{ flex: 1, minWidth: 0, padding: short ? '7px 9px' : '10px 11px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: short ? 4 : 6, overflowY: 'auto' }}>
+                  <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: color.muted }}>CHARACTER</div>
+                  <div style={{ fontFamily: font.display, fontSize: short ? 24 : 28, lineHeight: 0.95, letterSpacing: '.03em', paddingRight: on ? 26 : 0 }}>{c.name.toUpperCase()}</div>
                   {c.paid ? (
                     <div style={{ border: '2px solid ' + night.mysticDeep, background: '#e3efec', borderRadius: 4, padding: '3px 5px' }}>
                       <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 9.5, letterSpacing: '.07em', color: night.mysticDeep }}>PAY · ANY NUMBER OF TIMES</div>
                       <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12.5, lineHeight: 1.2 }}>{c.paid}</div>
                     </div>
                   ) : null}
-                  <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12.5, lineHeight: 1.2 }}>{c.text}</div>
+                  <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: short ? 13 : 14, lineHeight: 1.25 }}>{c.text}</div>
                 </div>
                 {on ? <div aria-hidden style={{ color: color.ink, position: 'absolute', top: 4, right: 4, width: 26, height: 26, borderRadius: '50%', background: color.gold, border: '2px solid ' + color.ink,
                   display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 15 }}>✓</div> : null}

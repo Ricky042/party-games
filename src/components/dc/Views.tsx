@@ -445,7 +445,7 @@ export function ChoiceView(p: {
               // picture gives up height first on a short phone. Justice League Dark draws the asking card (Mystic
               // Ritual's Surge or not) the same way when the choice has no card of its own.
               <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center' }}>
-                <CardFace card={p.cards[0]?.card ?? p.source} variant="full" sfx={false} style={{ width: Math.min(viewW() - 40, 320), maxHeight: '100%', boxShadow: shadow.major }} />
+                <CardFace card={p.cards[0]?.card ?? p.source} variant="full" sfx={false} style={{ width: Math.min(viewW() - 32, 360), maxHeight: '100%', boxShadow: shadow.major }} />
               </div>
             ) : p.cards.length ? (
               <Hand align="start" maxRow={112} cards={p.cards.map(c => ({ key: c.key, card: c.card }))} onCardPress={p.onRead} onCardRead={p.onRead} style={{ flex: 'none' }} />
@@ -475,10 +475,15 @@ export function ChoiceView(p: {
             )}
           </>
         )}
-        <BottomBar>
-          {p.onSkip ? <SecondaryButton onPress={p.onSkip}>Skip</SecondaryButton> : null}
-          {p.options ? null : valid && (n > 0 || !p.onSkip) ? <PrimaryButton onPress={p.onConfirm}>{go}</PrimaryButton> : <WaitingButton>{waiting}</WaitingButton>}
-        </BottomBar>
+        {p.options && !p.onSkip ? (
+          // an options pick has nothing for the bar: no bar, the card and the buttons take the screen, on the dotted ground
+          <div style={{ flex: 'none', height: 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 6px)' }} />
+        ) : (
+          <BottomBar>
+            {p.onSkip ? <SecondaryButton onPress={p.onSkip}>Skip</SecondaryButton> : null}
+            {p.options ? null : valid && (n > 0 || !p.onSkip) ? <PrimaryButton onPress={p.onConfirm}>{go}</PrimaryButton> : <WaitingButton>{waiting}</WaitingButton>}
+          </BottomBar>
+        )}
       </DcFrame>
     </div>
   )
