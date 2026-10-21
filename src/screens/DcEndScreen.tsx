@@ -78,6 +78,61 @@ export function DcEndScreen({ game }: { game: GameHook }) {
   return (
     <DcNight.Provider value={jld}>
     <DcFrame>
+      {jld ? (
+        <>
+          {/* README 10: the night band from the top, how it ended, who won (a tie says so), the rays disc */}
+          <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', margin: 'calc(-5px - var(--pg-safe-top, env(safe-area-inset-top, 0px))) -12px 0',
+            padding: 'calc(14px + var(--pg-safe-top, env(safe-area-inset-top, 0px))) 12px 14px', minHeight: 150, background: night.band, borderBottom: '2px solid ' + night.mystic, color: color.card }}>
+            <div aria-hidden style={{ position: 'absolute', right: -40, top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) - 10px)', width: 220, height: 220, borderRadius: '50%', overflow: 'hidden' }}>
+              <RaysLayer a={night.ground} b="#173b3f" />
+            </div>
+            <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12, letterSpacing: '.1em', color: night.mystic }}>{gs.superVillains.length === 0 ? 'THE LAST SUPER-VILLAIN FELL' : 'THE LINE-UP RAN DRY'}</div>
+              <Shout size={46} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--k': 1.6 })}>
+                {winnerNames.length > 1 ? 'A TIE' : winnerNames[0] === 'YOU' ? 'YOU WIN' : `${winnerNames[0]} WINS`}
+              </Shout>
+              <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 14 }}>
+                {winners.length === 1 ? heroName(gs.players[winners[0]]?.hero ?? '') + ' · ' + (winnerScore?.vp ?? 0) + ' VP' : winnerNames.join(' & ') + ' · ' + (winnerScore?.vp ?? 0) + ' VP each'}
+              </div>
+            </div>
+          </div>
+          {/* a card per player: total, chips (deck, score pile, Weaknesses), the Super-Villains they defeated; tap for their cards */}
+          <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 2 }}>
+            {ranked.map((sc, i) => {
+              const q = gs.players[sc.pid]
+              const villains = (q?.scorePile ?? []).filter(c => cardOf(c).superVillain).map(c => cardOf(c).name)
+              const chip = (text: string, bg: string, fg: string) => <span style={{ background: bg, color: fg, borderRadius: 4, padding: '2px 6px 1px', fontFamily: font.body, fontWeight: 700, fontSize: 11.5, whiteSpace: 'nowrap' }}>{text}</span>
+              const win = winners.includes(sc.pid)
+              return (
+                <div key={sc.pid} role="button" aria-label={'See ' + (q?.name ?? '') + '’s cards'} onClick={() => { setViewing(sc.pid); setTab('all') }}
+                  className="dc-anim dc-rise dc-ease-out" style={{ flex: 'none', minHeight: 84, display: 'flex', flexDirection: 'column', gap: 6, padding: '9px 11px', cursor: 'pointer',
+                    background: color.card, color: color.ink, border: '2px solid ' + color.ink, borderRadius: 8, boxShadow: win ? '0 0 0 3px ' + color.gold + ', 3px 3px 0 3px #000' : '3px 3px 0 #000',
+                    ...mo({ '--d': '220ms', '--t': `${300 + 120 * i}ms` }) }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <HeroDisc hero={(q?.hero || undefined) as HeroId | undefined} size={30} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontFamily: font.display, fontSize: 20, lineHeight: 1, letterSpacing: '.03em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {rankOf(sc.pid)}. {(q?.name ?? '').toUpperCase()}{sc.pid === me ? ' · YOU' : ''}
+                      </div>
+                      <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, color: color.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{heroName(q?.hero ?? '')}</div>
+                    </div>
+                    <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 3, fontFamily: font.display, fontSize: 34, lineHeight: 1 }}><VpMark size={18} />{Math.round(sc.vp * Math.max(0, Math.min(1, shown * order.length - order.findIndex(x => x.pid === sc.pid))))}</div>
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                    {chip('Deck ' + (sc.vp - (sc.pileVp ?? 0)), color.mutedOnInk, color.ink)}
+                    {chip('⦿ Score pile ' + (sc.pileVp ?? 0), night.mysticDeep, color.white)}
+                    {sc.weaknesses ? chip('Weakness ×' + sc.weaknesses + ' · −' + 2 * sc.weaknesses, color.muted, color.card) : null}
+                  </div>
+                  <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, lineHeight: 1.2, color: color.muted }}>
+                    {villains.length ? 'Super-Villains: ' + villains.join(', ') : 'No Super-Villains'}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </>
+      ) : (
+        <>
       <div style={{ flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 58 }}>
         <Shout size={66} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--k': 1.6 })}>THE END</Shout>
         <div style={{ color: color.ink, background: color.white, border: '2px solid ' + color.ink, boxShadow: shadow.tile, padding: '3px 8px', textAlign: 'center', fontFamily: font.display, fontSize: 14, lineHeight: 1 }}>
@@ -137,6 +192,8 @@ export function DcEndScreen({ game }: { game: GameHook }) {
           : 'VP counts every card in each deck, Weaknesses −1 each. A tie goes to whoever defeated more Super-Villains. Tap a player to see their cards.'}
       </div>
 
+        </>
+      )}
       {viewing && gs.players[viewing] ? (() => {
         // Every card the player ends with, by type (Super-Villains apart), each kind once with ×N
         const cards = cardsOf(viewing)

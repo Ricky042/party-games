@@ -11,7 +11,8 @@ import { buzz } from '../components/dc/Frame'
 import { DcNight } from '../components/dc/night'
 import { LocationChips } from '../components/dc/LocationChips'
 import { PrimaryButton, SecondaryButton, WaitingButton } from '../components/dc/BottomBar'
-import { AbilityChip, CharactersView, ScoreMedal, SealToast, TransformView } from '../components/dc/JldViews'
+import { AbilityChip, CharactersView, SameCardSmall, ScoreMedal, ScorePileBody, SealToast, TransformView, ZoneSheet } from '../components/dc/JldViews'
+import { JLD_TRANSFORMED } from '../data/dcJldCards'
 import type { CharacterChoice } from '../components/dc/JldViews'
 import {
   AttackView, CardView, ChoiceView, HandView, HeroView, MenuView, HeroesDealtView, PilesView, PlayerView, RackView, RevealView, WatchView, YourTurnBanner,
@@ -479,17 +480,34 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       const c = gs.lineUp[slot]
       setSelected(sel => sel.includes(c) ? sel.filter(x => x !== c) : prompt.max === 1 ? [c] : sel.length >= prompt.max ? sel : [...sel, c])
     }
+    // the screen goes back to the rack first (so the card flies from its row to your medal), then the answer is written
+    const sealNow = (cards: string[]) => { motion.finish(); setZoom(null); void save(s => answerDc(s, me, { cards })) }
     const sealBar = (
       <>
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
           <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: color.mutedOnInk, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{source} · SEAL {prompt.min === prompt.max ? prompt.max : 'UP TO ' + prompt.max}</div>
           <div style={{ fontFamily: font.display, fontSize: 19, letterSpacing: '.04em', color: color.card }}>{n} / {prompt.max} PICKED</div>
         </div>
-        {prompt.min === 0 ? <SecondaryButton onPress={() => void save(s => answerDc(s, me, { cards: [] }))}>Skip</SecondaryButton> : null}
-        {valid && n > 0 ? <PrimaryButton onPress={() => { motion.finish(); void save(s => answerDc(s, me, { cards: picks })) }}>SEAL {n === 1 ? cardOf(picks[0]).name.toUpperCase() : n}</PrimaryButton>
+        {prompt.min === 0 ? <SecondaryButton onPress={() => { setZoom(null); void save(s => answerDc(s, me, { cards: [] })) }}>Skip</SecondaryButton> : null}
+        {valid && n > 0 ? <PrimaryButton onPress={() => sealNow(picks)}>SEAL {n === 1 ? cardOf(picks[0]).name.toUpperCase() : n}</PrimaryButton>
           : <WaitingButton>PICK A ROW</WaitingButton>}
       </>
     )
+    // a row tapped is read in full first, as when buying: SEAL IT from there (or pick it, when you may Seal several)
+    if (zoom && zoom.from === 'lineUp' && gs.lineUp.includes(zoom.inst)) {
+      const c = zoom.inst
+      const slot = gs.lineUp.indexOf(c)
+      const can = prompt.cards.includes(c)
+      const on = picks.includes(c)
+      const action = !can ? null
+        : prompt.max === 1 ? { label: 'SEAL IT', onPress: () => sealNow([c]) }
+        : { label: on ? 'UNPICK' : picks.length >= prompt.max ? `${prompt.max} PICKED ALREADY` : 'PICK TO SEAL', onPress: () => { if (on || picks.length < prompt.max) toggle(slot); setZoom(null) } }
+      return (
+        <CardView card={faceOf(c, false)} where={`LINE-UP · ${slot + 1} OF ${gs.lineUp.length} · ${source} SEALS`} power={t.power} onBack={() => setZoom(null)} action={action}
+          small={!compact ? <SameCardSmall card={faceOf(c)} /> : undefined}
+          footer={can ? undefined : <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: color.muted }}>{source[0] + source.slice(1).toLowerCase()} can’t Seal this one.</div>} />
+      )
+    }
     return (
       <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => {}} toast={toastEl}
         lineUp={{ ...lineUp(false), seal: { eligible, picked: picks.map(c => gs.lineUp.indexOf(c)), onToggle: toggle } }} bought={[]} frozen={false} banner={banner}
@@ -573,6 +591,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const note = jld ? zoomNote(gs, me, c, isSv) : fa ? `First Appearance (already happened): ${attackText(baseId(c), true)}` : ''
     return (
       <CardView card={isSv ? { ...faceOf(c, false), cost: price } : faceOf(c, false)} where={where} power={myTurn ? t.power : 0} onBack={() => setZoom(null)} action={action}
+        small={jld && !compact && !isSv ? <SameCardSmall card={faceOf(c)} /> : undefined}
         footer={note ? <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: cardOf(c).transformed ? color.mutedOnInk : color.muted }}>{note}</div> : undefined} />
     )
   }
@@ -590,7 +609,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       { id: 'deck', label: 'Deck', cards: group(p.deck), note: 'Your deck, in no order: what’s left to draw before the next shuffle.' },
       ...(p.underHero.length ? [{ id: 'under', label: 'Under hero', cards: group(p.underHero), note: 'Atrocitus put these under your hero. They go back on top of your deck when he’s defeated.' }] : []),
       ...(jld ? [{ id: 'score', label: 'Score pile', cards: group(p.scorePile),
-        note: p.scorePile.length ? `Out of your deck for good. Counts at the end: ${vpOf(p.scorePile)} VP, ${new Set(p.scorePile.map(c => cardOf(c).type).filter(x => x !== 'none' && x !== 'weakness')).size} card types. Super-Villains count as Villains.` : 'Nothing Sealed yet.' }] : []),
+        body: <ScorePileBody vp={vpOf(p.scorePile)} onCard={key => setZoom({ inst: key, from: 'look' })}
+          rows={[...p.scorePile].reverse().map(c => ({ key: c, card: faceOf(c), how: sealedHow(p.sealedFrom?.[c.replace(/#/g, '_')]) }))} /> }] : []),
       ...(jld && p.locations.length ? [{ id: 'inPlay', label: 'In play', cards: group(p.locations), note: 'Ongoing: in front of you for the rest of the game.' }] : []),
     ]
     return (
@@ -601,18 +621,26 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     )
   }
   if (sheet?.kind === 'zone') {
-    const group = (list: string[]) => {
-      const m = new Map<string, { key: string; card: ReturnType<typeof faceOf>; count: number }>()
-      for (const c of list) { const id = baseId(c); const g = m.get(id); if (g) g.count += 1; else m.set(id, { key: c, card: faceOf(c), count: 1 }) }
-      return [...m.values()].sort((a, b) => a.card.name.localeCompare(b.card.name))
+    // where every copy of each Transformed card is: in the zone, with a player (hand, deck, play), in a score pile, destroyed
+    const where = (id: string): string => {
+      const parts: string[] = []
+      const inZone = (gs.transformZone ?? []).filter(c => baseId(c) === id).length
+      if (inZone) parts.push(`${inZone} left`)
+      for (const pid of gs.seatOrder) {
+        const q = gs.players[pid]
+        const name = pid === me ? 'You' : q.name
+        if ([...q.hand, ...q.deck, ...q.discard, ...q.locations, ...(t.pid === pid ? t.played : [])].some(c => baseId(c) === id)) parts.push(pid === me ? 'You have it' : `${name} has it`)
+        if (q.scorePile.some(c => baseId(c) === id)) parts.push(pid === me ? 'In your score pile' : `In ${name}'s score pile`)
+      }
+      if (gs.destroyed.some(c => baseId(c) === id)) parts.push('Destroyed')
+      return parts.join(' · ') || 'None left'
     }
-    const held = gs.seatOrder.flatMap(id => { const q = gs.players[id]; return [...q.hand, ...q.deck, ...q.discard, ...q.scorePile, ...q.locations, ...(t.pid === id ? t.played : [])].filter(c => cardOf(c).transformed).map(c => [id, c] as const) })
-    const who = [...new Set(held.map(([id]) => id))].map(id => `${id === me ? 'You have' : (gs.players[id]?.name ?? '') + ' has'} ${held.filter(([x]) => x === id).map(([, c]) => cardOf(c).name).join(', ')}.`)
-    const tabs: PileTab[] = [
-      { id: 'zone', label: 'In the zone', cards: group(gs.transformZone ?? []), note: 'Shared, open to everyone, not for sale. A card comes out only when its other side Transforms.' },
-      { id: 'out', label: 'Out', cards: group(held.map(([, c]) => c)), note: who.join(' ') || 'None are out yet.' },
-    ]
-    return <PilesView title="TRANSFORMATION ZONE" tabs={tabs} tab={sheet.tab} onTab={tab => setSheet({ kind: 'zone', tab })} onBack={() => setSheet(null)} onCard={key => setZoom({ inst: key, from: 'look' })} />
+    const rows = [...JLD_TRANSFORMED].sort((a, b) => a.name.localeCompare(b.name)).map(c => {
+      const face = faceOf(c.id, false)
+      const inst = [...(gs.transformZone ?? []), ...gs.seatOrder.flatMap(id => ownedOf(gs.players[id])), ...gs.destroyed].find(x => baseId(x) === c.id) ?? c.id + '#0'
+      return { key: inst, card: face, from: face.from ?? '', where: where(c.id) }
+    })
+    return <ZoneSheet seats={seats} rows={rows} onCard={key => setZoom({ inst: key, from: 'look' })} onClose={() => setSheet(null)} />
   }
   if (sheet?.kind === 'player' && gs.players[sheet.pid]) {
     const q = gs.players[sheet.pid]
@@ -699,6 +727,16 @@ function pileOf(st: DcState, me: string, inst: string): string {
   if (st.destroyed.includes(inst)) return 'Destroyed'
   return 'Revealed'
 }
+
+/** How a card got into the score pile, for its row (README 07). */
+function sealedHow(from: string | undefined): string {
+  if (from === 'defeated') return 'Defeated'
+  if (from === 'played') return 'Sealed from your play area'
+  return from ? fromWord(from).replace(/^From /, 'Sealed from ') : 'Sealed'
+}
+
+/** Every card a player holds, anywhere but the score pile's companions in play. */
+const ownedOf = (q: DcState['players'][string]) => [...q.hand, ...q.deck, ...q.discard, ...q.locations, ...q.scorePile]
 
 /** Where a Sealed or Transformed card came from, in words. */
 function fromWord(from: string | undefined): string {

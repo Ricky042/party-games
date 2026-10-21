@@ -11,7 +11,7 @@ import {
 import { DcGameScreen } from './DcGameScreen'
 import { DcEndScreen } from './DcEndScreen'
 import { DcLobbyScreen } from './DcLobbyScreen'
-import { CharactersView, SealToast, TransformView } from '../components/dc/JldViews'
+import { CharactersView, SameCardSmall, ScorePileBody, SealToast, TransformView, ZoneSheet } from '../components/dc/JldViews'
 import { CardFace } from '../components/dc/CardFace'
 import { DcNight } from '../components/dc/night'
 import { faceOf } from '../components/dc/view'
@@ -100,7 +100,7 @@ describe('Justice League Dark screens', () => {
         st = next ?? endTurn(st, pid) ?? st
       }
       expect(st.phase).toBe('ended')
-      for (const id of st.seatOrder) expect(renderToString(createElement(DcEndScreen, { game: fakeGame(st, id) }))).toContain('THE END')
+      for (const id of st.seatOrder) expect(renderToString(createElement(DcEndScreen, { game: fakeGame(st, id) }))).toMatch(/WIN|A TIE/)
     }
   }, 300_000)
 
@@ -116,6 +116,11 @@ describe('Justice League Dark screens', () => {
     expect(renderToString(createElement(TransformView, { kind: 'transform', from: faceOf('billyBatsonChosen', false), to: faceOf('shazamChampionOfMagic', false),
       captions: ['a', 'b'], action: 'INTO YOUR HAND ✓', onDone: () => {} }))).toContain('TRANSFORM!')
     expect(renderToString(createElement(TransformView, { kind: 'revert', from: faceOf('shazamChampionOfMagic', false), to: null, captions: [], action: 'OK', onDone: () => {} }))).toContain('REVERT')
+    const night = (el: Parameters<typeof renderToString>[0]) => renderToString(createElement(DcNight.Provider, { value: true }, el)).replace(/<!-- -->/g, '')
+    expect(night(createElement(ScorePileBody, { vp: 7, onCard: () => {}, rows: ['hecate', 'ember', 'shazamChampionOfMagic'].map(id => ({ key: id + '#0', card: faceOf(id), how: 'Defeated' })) }))).toContain('7 VP')
+    expect(night(createElement(ScorePileBody, { vp: 0, onCard: () => {}, rows: [] }))).toContain('Nothing Sealed yet')
+    expect(night(createElement(ZoneSheet, { seats: [], onCard: () => {}, onClose: () => {}, rows: JLD_TRANSFORMED.map(c => ({ key: c.id + '#0', card: faceOf(c.id, false), from: 'x', where: '1 left' })) }))).toContain('TRANSFORMATION ZONE')
+    for (const id of ['billyBatsonChosen', 'shazamChampionOfMagic', 'wordOfPower', 'hecate']) expect(night(createElement(SameCardSmall, { card: faceOf(id) }))).toContain('THE SAME CARD, SMALL')
     expect(renderToString(createElement(SealToast, { title: 'SEALED · EMBER', line: 'From the Line-Up' }))).toContain('EMBER')
     expect(renderToString(createElement(CharactersView, { seats: [], choices: [{ id: 'ragman', name: 'Ragman', text: 'x' }], selected: 'ragman', onSelect: () => {}, onKeep: () => {}, status: '' })).replace(/<!-- -->/g, '')).toContain('KEEP RAGMAN')
   })

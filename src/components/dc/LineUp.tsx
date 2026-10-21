@@ -47,7 +47,7 @@ export function LineUp(p: LineUpProps) {
       ) : (
         p.seal ? (
           <CardFace key={s.card.id + i} anchor={'lineUp:' + i} card={s.card} variant="row" onPress={() => p.onOpen?.(i)}
-            {...(p.seal.eligible.includes(i) ? { seal: { on: p.seal.picked.includes(i), onPress: () => p.seal!.onToggle(i) } } : { dim: true, need: 0 })} />
+            {...(p.seal.eligible.includes(i) ? { seal: { on: p.seal.picked.includes(i), onPress: () => p.seal!.onToggle(i) } } : { dim: true, need: 0, buy: false })} />
         ) : (
         <CardFace key={s.card.id + i} anchor={'lineUp:' + i} card={s.card} variant="row"
           buy={p.readOnly ? undefined : !!s.affordable} need={p.readOnly || s.affordable ? undefined : s.need}

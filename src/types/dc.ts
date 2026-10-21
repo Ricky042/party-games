@@ -91,6 +91,9 @@ export interface DcPlayer {
   underHero: string[]
   /** Justice League Dark: Sealed cards. Owned but not controlled, out of the deck for good, counted at the end */
   scorePile: string[]
+  /** Justice League Dark: how each card in the score pile got there (where it was Sealed from, or 'defeated'), keyed
+   *  by instance with '#' written '_' (Firebase keys can't hold '#'); for the score pile's rows */
+  sealedFrom?: Record<string, string>
   /** turned face down by Captain Cold's First Appearance until he is defeated: the hero's ability is off */
   heroDown?: true
 }

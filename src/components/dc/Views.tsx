@@ -295,7 +295,13 @@ export function WatchView(p: {
       {/* TODO(DC Q12): S3 draws the three stacks as small tiles; 5c's rack has Kick and Super-Villain tiles and a
           Weakness count line. Both screens use the rack's row here. */}
       <LineUp {...p.lineUp} readOnly rowsOnly={!!p.medal} />
-      <BottomBar>
+      {p.medal ? (
+        <BottomBar>
+          <div data-dc="yourHand" style={{ display: 'flex' }}><SecondaryButton onPress={p.onHand}>Your hand · <RollingNumber value={p.handCount} /></SecondaryButton></div>
+          {p.onSkip ? <SecondaryButton onPress={p.onSkip}>Skip</SecondaryButton> : null}
+          <WaitingButton>{p.name.toUpperCase()}’S TURN · <ShownPower value={p.power} /> POWER</WaitingButton>
+        </BottomBar>
+      ) : <BottomBar>
         <button onClick={p.onHero} aria-label="Your hero: read its ability"
           style={{ flex: 1, minWidth: 0, minHeight: 44, padding: 0, background: 'transparent', border: 0, textAlign: 'left', cursor: 'pointer' }}>
           <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: color.mutedOnInk }}>UP NEXT · TAP FOR YOUR HERO</div>
@@ -303,7 +309,7 @@ export function WatchView(p: {
         </button>
         {p.onSkip ? <SecondaryButton onPress={p.onSkip}>Skip {p.name} now</SecondaryButton> : null}
         <div data-dc="yourHand" style={{ display: 'flex' }}><SecondaryButton onPress={p.onHand}>Your hand · <RollingNumber value={p.handCount} /></SecondaryButton></div>
-      </BottomBar>
+      </BottomBar>}
       {p.toast}
       {p.banner}
     </DcFrame>
@@ -479,6 +485,8 @@ export function ChoiceView(p: {
 export function CardView(p: {
   card: CardFaceData; where: string; power: number; onBack: () => void
   action?: { label: string; onPress: () => void } | null; footer?: React.ReactNode
+  /** Justice League Dark: the same card as it looks in the hand, on the circle and in the Line-Up (README 08) */
+  small?: React.ReactNode
 }) {
   return (
     <div className="dc-anim dc-fade-in dc-ease-out" style={{ position: 'fixed', inset: 0, zIndex: 44, ...mo({ '--d': '220ms' }) }}>
@@ -490,9 +498,10 @@ export function CardView(p: {
         </div>
         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
           <div data-dc="cover" className="dc-anim dc-fly dc-ease-out" style={{ display: 'flex', ...mo({ '--d': '280ms', '--k0': 0.5, '--o0': 0 }) }}>
-            <CardFace card={p.card} variant="full" footer={p.footer} style={{ width: coverWidth(214), boxShadow: shadow.coverOnDark, maxHeight: '100%' }} />
+            <CardFace card={p.card} variant="full" footer={p.footer} style={{ width: p.small ? Math.min(310, coverWidth(214 + 190)) : coverWidth(214), boxShadow: shadow.coverOnDark, maxHeight: '100%' }} />
           </div>
         </div>
+        {p.small}
         <BottomBar>
           <SecondaryButton onPress={p.onBack}>Back</SecondaryButton>
           {p.action ? <div className="dc-anim dc-rise dc-ease-out" style={{ flex: 1, display: 'flex', ...mo({ '--d': '200ms', '--t': '300ms' }) }}><PrimaryButton onPress={p.action.onPress}>{p.action.label}</PrimaryButton></div> : null}
@@ -536,7 +545,9 @@ export function MenuView(p: { roomCode: string; onCards: () => void; onHero: () 
 
 // ── S6b · Your piles; S6c · a player ────────────────────────────────────────────────────────────────────────────
 
-export interface PileTab { id: string; label: string; cards: { key: string; card: CardFaceData; count: number }[]; note?: string }
+export interface PileTab { id: string; label: string; cards: { key: string; card: CardFaceData; count: number }[]; note?: string
+  /** drawn instead of the grid (Justice League Dark's score pile, README 07) */
+  body?: React.ReactNode }
 
 export function PilesView(p: { title: string; tabs: PileTab[]; tab: string; onTab: (t: string) => void; onCard?: (key: string) => void; onBack: () => void; footer?: React.ReactNode; extra?: React.ReactNode }) {
   const t = p.tabs.find(x => x.id === p.tab) ?? p.tabs[0]
@@ -547,15 +558,15 @@ export function PilesView(p: { title: string; tabs: PileTab[]; tab: string; onTa
           <div style={{ flex: 1, fontFamily: font.display, fontSize: 28, letterSpacing: '.04em' }}>{p.title}</div>
         </div>
         <Tabs tabs={p.tabs.map(x => ({ id: x.id, label: x.label, count: x.cards.reduce((n, c) => n + c.count, 0) }))} active={t.id} onTab={p.onTab} />
-        <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gridAutoRows: 150, gap: 8, alignContent: 'start', padding: '2px 4px 4px 0' }}>
+        {t.body ?? <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gridAutoRows: 150, gap: 8, alignContent: 'start', padding: '2px 4px 4px 0' }}>
           {t.cards.map(c => (
             <div key={c.key} onClick={() => p.onCard?.(c.key)} style={{ display: 'flex', justifyContent: 'center' }}>
               <CardFace card={c.card} variant="mini" countTag={c.count} style={{ width: '100%', height: 146 }} />
             </div>
           ))}
           {t.cards.length === 0 ? <div style={{ gridColumn: '1 / -1', fontFamily: font.body, fontWeight: 700, fontSize: 14, color: onGround.muted, paddingTop: 20, textAlign: 'center' }}>Empty.</div> : null}
-        </div>
-        {t.note ? <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 600, fontSize: 12.5, color: onGround.muted }}>{t.note}</div> : null}
+        </div>}
+        {t.note && !t.body ? <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 600, fontSize: 12.5, color: onGround.muted }}>{t.note}</div> : null}
         {p.extra}
         <BottomBar>
           {p.footer}

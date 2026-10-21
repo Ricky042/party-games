@@ -30,16 +30,16 @@ export const typeColor: Record<CardType, string> = {
   none: "#c5bdb0"
 };
 
-/** A soft shade of each type's colour: the ground of a card face, at every size. */
+/** A solid shade of each type's colour: the ground of a card face, at every size. Light enough for ink text. */
 export const typeTint: Record<CardType, string> = {
-  hero: "#d6e6f2",
-  villain: "#f4d3cf",
-  superPower: "#f8dcc0",
-  equipment: "#e0deda",
-  location: "#f6d4e4",
-  starter: "#f8eab8",
-  weakness: "#d6ebcf",
-  none: "#f6eedb"
+  hero: "#9fc6e6",
+  villain: "#eca69e",
+  superPower: "#f5bb7c",
+  equipment: "#c3c1bc",
+  location: "#eeabcb",
+  starter: "#f0d677",
+  weakness: "#a9d49c",
+  none: "#e6dcc6"
 };
 
 export const typeLabel: Record<CardType, string> = {

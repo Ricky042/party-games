@@ -4,6 +4,14 @@ import { color, font, night, size, radius, border, shadow, typeLabel, typeTint }
 import { TypeMark } from './marks';
 import { CardArt } from './CardArt';
 import { Flourish, LevelBadgeMark, TransformReadyMark } from './jldMarks';
+import { useDcNight } from './night';
+
+/** Justice League Dark (README §1): card names are always one line, from the drawn size down to a floor, then an
+ *  ellipsis. Bangers is about .45em a letter; `width` is the room the name has. */
+const oneLine = (name: string, width: string, max: number, min: number): React.CSSProperties => ({
+  fontSize: `max(${min}px, min(${max}px, calc((${width}) / ${(0.45 * Math.max(1, name.length)).toFixed(2)})))`,
+  whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block',
+});
 import { Shimmer } from './motion/pieces';
 
 export type CardFaceVariant = 'tile' | 'row' | 'mini' | 'full';
@@ -134,6 +142,8 @@ const fullTextSize = (t: string) => (t.length <= 60 ? size.rulesFull : t.length 
 
 export function CardFace(p: CardFaceProps) {
   const { card, variant } = p;
+  // the night edition's one-line names; the tile's cost moves onto its picture so the name has the full width
+  const dark = useDcNight();
   const label = card.name + ', ' + typeLabel[card.type] + ', cost ' + card.cost + '. ' + card.text;
   const common = { role: p.onPress ? 'button' : undefined, 'aria-label': label, 'aria-pressed': p.selectable ? !!p.selected : undefined, onClick: p.onPress, 'data-dc': p.anchor } as const;
 
@@ -145,11 +155,16 @@ export function CardFace(p: CardFaceProps) {
       <div {...common} style={{ position: 'relative', minWidth: 0, minHeight: 0, containerType: 'size', background: L.ground, border: (p.highlight ? 2.5 : border.tile) + 'px solid ' + (p.highlight ? color.gold : L.edge),
         borderRadius: radius.tile, boxShadow: shadow.tile, display: 'flex', flexDirection: 'column', overflow: 'hidden', cursor: p.onPress ? 'pointer' : undefined, ...p.style }}>
         <div style={{ flex: 'none', display: 'flex', alignItems: 'stretch', borderBottom: '2px solid ' + L.edge, minHeight: 30 }}>
-          <div style={costBox('clamp(30px, 17cqh, 42px)', 'auto', 'clamp(' + size.costTile + 'px, 14cqh, 30px)', 2, L.tf)}>{card.cost}</div>
-          <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', padding: '3px 6px 2px', fontFamily: font.display, fontSize: 'clamp(' + size.tileName + 'px, 13cqh, 27px)', lineHeight: 1, letterSpacing: '.02em', color: L.ink, ...clamp(2) }}>{card.name}</div>
+          {dark ? null : <div style={costBox('clamp(30px, 17cqh, 42px)', 'auto', 'clamp(' + size.costTile + 'px, 14cqh, 30px)', 2, L.tf)}>{card.cost}</div>}
+          {dark
+            ? <div style={{ flex: 1, minWidth: 0, padding: '5px 7px 3px', fontFamily: font.display, lineHeight: 1.05, letterSpacing: '.02em', color: L.ink, ...oneLine(card.name, '100cqw - 16px', 27, 12) }}>{card.name}</div>
+            : <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', padding: '3px 6px 2px', fontFamily: font.display, fontSize: 'clamp(' + size.tileName + 'px, 13cqh, 27px)', lineHeight: 1, letterSpacing: '.02em', color: L.ink, ...clamp(2) }}>{card.name}</div>}
         </div>
         <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
-          <CardArt cardId={card.id} type={card.type} iconSize={48} fit style={{ height: '100%', aspectRatio: '1 / 1', minWidth: 54, maxWidth: '45%', flex: 'none', borderRight: '2px solid ' + L.edge }} />
+          <div style={{ position: 'relative', height: '100%', aspectRatio: '1 / 1', minWidth: 54, maxWidth: '45%', flex: 'none', borderRight: '2px solid ' + L.edge }}>
+            <CardArt cardId={card.id} type={card.type} iconSize={48} fit style={{ position: 'absolute', inset: 0 }} />
+            {dark ? <div style={{ ...costBox(26, 26, 18, 2, L.tf), position: 'absolute', left: 0, top: 0, borderBottom: '2px solid ' + L.edge }}>{card.cost}</div> : null}
+          </div>
           <div style={{ flex: 1, minWidth: 0, padding: '5px 7px', display: 'flex', flexDirection: 'column', gap: 3, overflow: 'hidden' }}>
             <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 'clamp(' + size.rulesTile + 'px, 9cqh, 19px)', lineHeight: 1.15, color: L.ink, minHeight: 0, overflow: 'hidden' }}><CardText text={card.text} gap="0.35em" /></div>
             <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.body, fontWeight: 600, fontSize: 'clamp(' + size.meta + 'px, 7cqh, 14px)', lineHeight: 1, color: L.meta, whiteSpace: 'nowrap', overflow: 'hidden' }}>
@@ -166,7 +181,8 @@ export function CardFace(p: CardFaceProps) {
   }
 
   if (variant === 'row') {
-    const readOnly = p.buy === undefined && p.need === undefined;
+    // a row in Seal mode isn't read-only: it takes its share of the rack like the rest
+    const readOnly = p.buy === undefined && p.need === undefined && !p.seal;
     return (
       // On the rack a row takes its share of the screen (no cap); read-only rows keep 46-60 (two lines: name 19 + text 14
       // + padding and borders). Type and art scale with the row's height (cqh), never below the drawn sizes.
@@ -184,7 +200,7 @@ export function CardFace(p: CardFaceProps) {
                 <TypeMark type={card.type} />{card.vp} VP
               </div>
             </div>
-          ) : <div style={{ fontFamily: font.display, fontSize: 'clamp(' + size.rowName + 'px, 24cqh, 27px)', lineHeight: 1, letterSpacing: '.02em' }}>{card.name}</div>}
+          ) : <div style={{ fontFamily: font.display, fontSize: 'clamp(' + size.rowName + 'px, 24cqh, 27px)', lineHeight: 1, letterSpacing: '.02em', ...(dark ? { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } : {}) }}>{card.name}</div>}
           <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 'clamp(12.5px, 14cqh, 16px)', lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.text.split('\n').join('  ·  ')}</div>
           {readOnly ? null : (
             <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.body, fontWeight: 600, fontSize: size.meta, lineHeight: 1, color: L.meta, whiteSpace: 'nowrap', overflow: 'hidden' }}>
@@ -220,7 +236,7 @@ export function CardFace(p: CardFaceProps) {
           <div style={{ paddingRight: 3, display: 'flex' }}><TypeMark type={card.type} size={14} outline={2} /></div>
         </div>
         <CardArt cardId={card.id} type={card.type} iconSize={56} dot={5} style={{ flex: 1, minHeight: 0 }} />
-        <div style={{ flex: 'none', borderTop: '2px solid ' + L.edge, padding: '3px 4px', fontFamily: font.display, fontSize: size.miniName, lineHeight: 0.98, color: L.ink }}>{card.name}</div>
+        <div style={{ flex: 'none', borderTop: '2px solid ' + L.edge, padding: '3px 4px', fontFamily: font.display, fontSize: size.miniName, lineHeight: 0.98, color: L.ink, ...(dark ? oneLine(card.name, '62px', size.miniName, 9) : {}) }}>{card.name}</div>
         {p.powerTag !== undefined ? <div style={{ color: color.ink, position: 'absolute', right: -2, top: 22, background: color.gold, border: '2px solid ' + color.ink, fontFamily: font.display, fontSize: 15, padding: '2px 5px 1px' }}>+{p.powerTag}</div> : null}
         {p.countTag && p.countTag > 1 ? <div style={{ color: color.ink, position: 'absolute', right: -1, top: 24, background: color.gold, border: '2px solid ' + color.ink, fontFamily: font.display, fontSize: 16, padding: '2px 6px 1px' }}>×{p.countTag}</div> : null}
       </div>
@@ -242,7 +258,7 @@ export function CardFace(p: CardFaceProps) {
           at the sides; it gives up height first when the screen is short. */}
       <CardArt cardId={card.id} type={card.type} iconSize={170} dot={6} showSfx={p.sfx !== false} spinRays hiRes style={{ flex: '0 1 auto', aspectRatio: '1 / 1', minHeight: 60, borderBottom: '3px solid ' + L.edge }} />
       <div style={{ flex: 'none', padding: '8px 11px 10px', display: 'flex', flexDirection: 'column', gap: 5, color: L.ink }}>
-        <div style={{ fontFamily: font.display, fontSize: card.name.length > 18 ? 28 : size.fullName, lineHeight: 0.9, letterSpacing: '.03em' }}>{card.name}</div>
+        <div style={{ fontFamily: font.display, fontSize: card.name.length > 18 ? 28 : size.fullName, lineHeight: 0.9, letterSpacing: '.03em', ...(dark ? oneLine(card.name, '280px', 30, 16) : {}) }}>{card.name}</div>
         {card.banner ? <Banner text={card.banner} /> : null}
         <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: fullTextSize(card.text), lineHeight: 1.2, ...(L.tf ? { background: night.tfBox, border: '1.5px solid ' + night.mystic, borderRadius: 4, padding: '8px 10px 9px' } : {}) }}><CardText text={card.text} /></div>
         {p.footer}

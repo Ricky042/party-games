@@ -223,10 +223,16 @@ function sealBeat(b: Beat, e: DcMotionEntry) {
   const slot = e.slot ?? c.lineUpBefore.indexOf(inst)
   const from = c.prev.get(A.hand(inst)) ?? findPrefix(c.prev, 'table:' + inst + '@')?.[1] ?? (slot >= 0 ? c.prev.get(A.lineUp(slot)) : undefined)
     ?? (e.from === 'mainDeck' ? c.now.get(A.mainDeck) : undefined) ?? c.prev.get(A.cover)
+    // yours, but not on the screen it left (the main deck, seen from the hand screen): it rises mid-screen
+    ?? (e.by === c.me ? screenMid(c, 132, 196) : undefined)
   const toName = e.by === c.me && c.now.has(A.scorePile) ? A.scorePile : A.seat(e.by)
   const to = c.now.get(toName)
   if (!from || !to) return 0
-  b.ghost(0, 520, <FlyingCard card={c.face(inst)} from={from} to={small(to)} mode="out" dur={500} />)
+  // it lifts with a mystic edge (120 ms), then travels on an arc to the medal, shrinking and fading (README §5, Seal)
+  const variant = from.w > 150 && from.h < 120 ? 'row' : from.w > 120 ? 'tile' : 'mini'
+  b.ghost(0, 520, <HeldCard card={c.face(inst)} variant={variant} box={from} leaveTo={small(to)} leaveAt={120} leaveDur={380}>
+    <div style={{ position: 'absolute', inset: -3, border: '3px solid #8fd3d0', borderRadius: 6, boxShadow: '0 0 16px rgba(143,211,208,.75)', pointerEvents: 'none' }} />
+  </HeldCard>)
   b.kick(500, toName, 'pop', 220, 'snap')
   // the medal's rings pulse out, and a gold +1 pops beside it (the count rolls up in the medal itself)
   if (toName === A.scorePile) {
@@ -247,7 +253,8 @@ function surgeBeat(b: Beat, e: DcMotionEntry) {
   if (!row) return 0
   const from = { x: viewW() + 20, y: row.y, w: row.w, h: row.h }
   b.ghost(0, 220, <FlyingCard from={from} to={row} dur={200} lift={0} body={<CardBack style={{ width: '100%', height: '100%', borderRadius: 5 }} />} />)
-  return 200 + refillFlip(b, [e.slot])
+  // then it flips once, where it landed (planBatch leaves this slot out of its refill)
+  return refillFlip(b, [e.slot], 200)
 }
 
 /** Justice League Dark: a Weakness returned. The two discarded cards have flown to the discard pile (their own beats);
@@ -458,9 +465,11 @@ export function sweepToDiscard(b: Beat, pid: string) {
 }
 
 /** Gaps in the Line-Up filled from the main deck: a back flies to each, turns away, the new card turns in. */
-export function refillFlip(b: Beat, slots: number[]) {
+export function refillFlip(b: Beat, slots: number[], slid?: number) {
+  // slid: Surge's back already slid in (taking this long), so no back flies from the main deck
   const c = b.c
-  const deck = c.now.get(A.mainDeck)
+  const deck = slid === undefined ? c.now.get(A.mainDeck) : undefined
+  const arrive = slid ?? T.refillFly
   slots.forEach((s, k) => {
     const name = A.lineUp(s), box = c.now.get(name)
     if (!box) return
@@ -468,11 +477,11 @@ export function refillFlip(b: Beat, slots: number[]) {
     const back = { ...box }
     b.hide(name)
     if (deck) b.ghost(t, T.refillFly, <FlyingCard from={boxAt(centre(deck), 30, 44)} to={back} dur={T.refillFly} lift={30} />)
-    b.ghost(t + T.refillFly, T.flip + 20, <RefillFlip box={back} />)
-    b.at(t + T.refillFly + T.flip, () => { release(c.root, name); kick(c.root, name, 'flip-b', T.flip + 20, 0, 'out') })
-    b.ghost(t + T.refillFly + T.flip * 2, 460, <Glint box={box} />)
+    b.ghost(t + arrive, T.flip + 20, <RefillFlip box={back} />)
+    b.at(t + arrive + T.flip, () => { release(c.root, name); kick(c.root, name, 'flip-b', T.flip + 20, 0, 'out') })
+    b.ghost(t + arrive + T.flip * 2, 460, <Glint box={box} />)
   })
-  return slots.length ? T.refillStep * (slots.length - 1) + T.refillFly + T.flip * 2 + 420 : 0
+  return slots.length ? T.refillStep * (slots.length - 1) + arrive + T.flip * 2 + 420 : 0
 }
 
 function shuffle(b: Beat, e: DcMotionEntry) {
@@ -581,7 +590,9 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
   const b = new Beat(c, events.length ? cursor : 0)
   const len0 = !swept && c.turnBefore && events.some(e => e.kind === 'turn') ? sweepToDiscard(b, c.turnBefore) : 0
   const len1 = dealIn(b, c.handNow.filter(k => !c.handBefore.includes(k) && !dealt.has(k)), len0 ? T.dealAt : 0, dealt)
-  const len2 = refilled ? 0 : refillFlip(b, gapsFilled(c))
+  // a slot a Surge filled has had its own slide and flip
+  const surged = new Set(events.filter(e => e.kind === 'surge' && e.slot !== undefined).map(e => e.slot!))
+  const len2 = refilled ? 0 : refillFlip(b, gapsFilled(c).filter(i => !surged.has(i)))
   reflow(b)
   steps.push(...b.steps)
   end = Math.max(end, b.t0 + Math.max(len0, len1, len2, b.end))

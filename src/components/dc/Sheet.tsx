@@ -1,5 +1,6 @@
 import React from 'react';
-import { color, font, radius } from './tokens';
+import { color, font, night, radius } from './tokens';
+import { useDcNight } from './night';
 
 export interface SheetTab { id: string; label: string; count?: number }
 
@@ -41,13 +42,14 @@ export function Sheet(p: SheetProps) {
 
 /** Segmented tabs: active is ink with ▶. Drawn 40 high: the row keeps a 44 hit area. */
 export function Tabs({ tabs, active, onTab }: { tabs: SheetTab[]; active?: string; onTab?: (id: string) => void }) {
+  const dark = useDcNight();
   return (
     <div role="tablist" style={{ flex: 'none', display: 'grid', gridTemplateColumns: 'repeat(' + tabs.length + ', 1fr)', border: '2px solid ' + color.ink, borderRadius: radius.tile, overflow: 'hidden' }}>
       {tabs.map((t, i) => {
         const on = t.id === active;
         return (
           <button key={t.id} role="tab" aria-selected={on} onClick={() => onTab?.(t.id)}
-            style={{ height: 40, border: 0, borderLeft: i ? '2px solid ' + color.ink : 0, background: on ? color.ink : color.card, color: on ? color.card : color.ink,
+            style={{ height: 40, border: 0, borderLeft: i ? '2px solid ' + color.ink : 0, background: on ? (dark ? night.mysticDeep : color.ink) : (dark ? color.mutedOnInk : color.card), color: on ? (dark ? color.white : color.card) : color.ink,
               fontFamily: font.display, fontSize: 17, letterSpacing: '.05em', cursor: 'pointer' }}>
             {(on ? '▶ ' : '') + t.label.toUpperCase() + (t.count !== undefined ? ' · ' + t.count : '')}
           </button>

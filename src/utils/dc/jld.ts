@@ -92,7 +92,11 @@ export function pull(st: DcState, inst: string): Pulled | null {
       const p = P(st, id)
       const where: [string[], From][] = [[p.hand, 'hand'], [p.discard, 'discard'], [p.deck, 'deck'], [p.locations, 'locations'], [p.scorePile, 'scorePile'], [p.underHero, 'hand']]
       const hit = where.find(([list]) => remove(list, inst))
-      if (hit) { out = { from: hit[1], owner: id }; break }
+      if (hit) {
+        if (hit[1] === 'scorePile' && p.sealedFrom) { const rest = { ...p.sealedFrom }; delete rest[howKey(inst)]; p.sealedFrom = rest }
+        out = { from: hit[1], owner: id }
+        break
+      }
     }
   }
   if (!out) {
@@ -106,6 +110,12 @@ export function pull(st: DcState, inst: string): Pulled | null {
     if (hit) out = { from: hit[1] }
   }
   return out
+}
+
+/** The score pile's memory of where a card came from; forgotten when it leaves the pile. */
+export const howKey = (inst: string) => inst.replace(/#/g, '_')
+function noteHow(p: DcPlayer, inst: string, from: string) {
+  p.sealedFrom = { ...(p.sealedFrom ?? {}), [howKey(inst)]: from }
 }
 
 /** Whether pid owns a card at the moment (their piles, their Ongoing cards, their own cards played this turn). */
@@ -136,6 +146,7 @@ export function seal(st: DcState, pid: string, inst: string): boolean {
   const from = pull(st, inst)
   if (!from) return false
   P(st, pid).scorePile.push(inst)
+  noteHow(P(st, pid), inst, from.from)
   if (lent) st.turn!.borrowed.push({ ...lent, sealed: true })
   if (!owned) noteGained(st, pid, inst)
   log(st, 'seal', pid, inst, from.owner && from.owner !== pid ? from.owner : undefined, { from: from.from, slot: from.slot })
@@ -728,6 +739,7 @@ function turnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
 /** Into the score pile (a card with a Reward goes there, not the discard pile), then its Reward. */
 function defeated(st: DcState, pid: string, sv: string) {
   P(st, pid).scorePile.push(sv)
+  noteHow(P(st, pid), sv, 'defeated')
   noteGained(st, pid, sv)
   log(st, 'defeat', pid, sv, undefined, { from: 'superVillain' })
   if (cardOf(sv).reward) andThen(st, step(baseId(sv), 'reward', pid, { inst: sv }))

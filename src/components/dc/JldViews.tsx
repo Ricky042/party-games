@@ -10,7 +10,7 @@ import { CardFace, CardText } from './CardFace'
 import { PlayerStrip } from './PlayerStrip'
 import { BottomBar, PrimaryButton, WaitingButton } from './BottomBar'
 import { DcFrame, RaysLayer, Shout, mo } from './Frame'
-import { color, font, night, radius, typeLabel, typeTint } from './tokens'
+import { color, font, night, radius, typeColor, typeLabel, typeTint } from './tokens'
 import { PowerBurst, TypeMark } from './marks'
 import { Flourish, SealMark, TransformReadyMark } from './jldMarks'
 import { RollingNumber } from './motion/RollingNumber'
@@ -148,21 +148,22 @@ const fitName = (name: string, width: number, max = 19) => Math.max(12, Math.min
 
 /** A card in the hand (README §2 "Hand card"): 156 wide, the picture full width with the cost on its corner, the name
  *  on one line, the blue banner, the text, and a foot line or strip (TRANSFORM READY, a Weakness to return). */
-function HandCardJ({ card, onPress, short, anchor, glow }: { card: CardFaceData; onPress?: () => void; short: boolean; anchor: string; glow?: boolean }) {
+export function HandCardJ({ card, onPress, short, anchor, glow, width = 156 }: { card: CardFaceData; onPress?: () => void; short: boolean; anchor: string; glow?: boolean; width?: number }) {
   const tf = !!card.transformed
   const ink = tf ? color.card : color.ink
   const edge = tf ? night.mystic : color.ink
   return (
-    <div role={onPress ? 'button' : undefined} data-dc={anchor} onClick={onPress} aria-label={card.name + '. ' + card.text}
+    <div role={onPress ? 'button' : undefined} data-dc={anchor || undefined} onClick={onPress} aria-label={card.name + '. ' + card.text}
       className={glow ? 'dc-anim dc-slam dc-ease-snap' : undefined}
-      style={{ ...(glow ? mo({ '--d': '320ms', '--k': 1.25, '--ra': '4deg', '--rb': '0deg' }) : {}), flex: 'none', width: 156, height: '100%', scrollSnapAlign: 'start', background: tf ? night.tfCard : typeTint[card.type], color: ink, border: '2px solid ' + edge, borderRadius: 6,
+      style={{ ...(glow ? mo({ '--d': '320ms', '--k': 1.25, '--ra': '4deg', '--rb': '0deg' }) : {}), flex: 'none', width, height: '100%', scrollSnapAlign: 'start', background: tf ? night.tfCard : typeTint[card.type], color: ink, border: '2px solid ' + edge, borderRadius: 6,
         boxShadow: glow ? '0 0 0 3px ' + night.mystic + ', 0 0 26px rgba(143,211,208,.7)' : tf ? '0 0 0 2px ' + color.ink + ', 3px 3px 0 2px #000' : '3px 3px 0 #000', display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative', cursor: onPress ? 'pointer' : undefined }}>
-      <div style={{ flex: 'none', height: short ? 68 : 92, position: 'relative', borderBottom: '2px solid ' + edge }}>
-        <CardArt cardId={card.id} type={card.type} iconSize={short ? 50 : 66} dot={4} fit style={{ position: 'absolute', inset: 0 }} />
+      {/* the picture takes a good share of the card's height, more on a taller phone */}
+      <div style={{ flex: 'none', height: short ? 'max(82px, 38%)' : 'max(112px, 45%)', position: 'relative', borderBottom: '2px solid ' + edge }}>
+        <CardArt cardId={card.id} type={card.type} iconSize={short ? 58 : 76} dot={4} fit style={{ position: 'absolute', inset: 0 }} />
         <span style={{ position: 'absolute', left: 0, top: 0, minWidth: 26, height: 26, padding: '0 4px', boxSizing: 'border-box', background: tf ? night.mysticDeep : color.white,
           color: tf ? color.white : color.ink, border: 'solid ' + edge, borderWidth: '0 2px 2px 0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 18 }}>{card.cost}</span>
       </div>
-      <div style={{ flex: 'none', padding: '6px 8px 2px', fontFamily: font.display, fontSize: fitName(card.name, 140), lineHeight: 1, letterSpacing: '.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.name}</div>
+      <div style={{ flex: 'none', padding: '6px 8px 2px', fontFamily: font.display, fontSize: fitName(card.name, width - 16), lineHeight: 1, letterSpacing: '.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.name}</div>
       {card.banner ? (
         <div style={{ flex: 'none', margin: '0 8px 4px', display: 'flex', gap: 5, alignItems: 'center', background: night.mysticDeep, color: color.white, border: '1.5px solid ' + color.ink, borderRadius: 3,
           padding: '3px 6px', fontFamily: font.body, fontWeight: 700, fontSize: 11.5, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden' }}><SealMark size={12} />On Seal</div>
@@ -310,6 +311,130 @@ export function PowerPill({ children }: { children: React.ReactNode }) {
   )
 }
 
+// ── 07 · Your score pile, read in full ──────────────────────────────────────────────────────────────────────────
+
+export interface SealedRow { key: string; card: CardFaceData; how: string }
+
+/** README 07 "Score pile": the score ring (a segment per card type in its colour, Super-Villains as Villains) with the
+ *  count, the VP and the number of types beside it with a legend, the line, then a row per card (cost, mark, name over
+ *  how it got here, VP). Empty: a dashed circle, "Nothing Sealed yet". */
+export function ScorePileBody({ rows, vp, onCard }: { rows: SealedRow[]; vp: number; onCard: (key: string) => void }) {
+  const kinds = new Map<CardFaceData['type'], number>()
+  for (const r of rows) { const t = r.card.superVillain ? 'villain' : r.card.type; kinds.set(t, (kinds.get(t) ?? 0) + 1) }
+  const types = [...kinds.keys()].filter(t => t !== 'none' && t !== 'weakness').length
+  let at = 0
+  const stops = [...kinds.entries()].map(([t, n]) => { const a = at; at += (n / Math.max(1, rows.length)) * 360; return `${typeColor[t]} ${a}deg ${at}deg` })
+  return (
+    <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 14, minHeight: 86 }}>
+        {rows.length ? (
+          <div aria-hidden style={{ position: 'relative', width: 86, height: 86, flex: 'none', borderRadius: '50%', background: `conic-gradient(${stops.join(', ')})`, border: '2px solid ' + color.ink }}>
+            <div style={{ position: 'absolute', inset: 13, borderRadius: '50%', background: color.card, border: '2px solid ' + color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+              <span style={{ fontFamily: font.display, fontSize: 22, lineHeight: 1, color: color.ink }}>{rows.length}</span>
+              <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 8.5, letterSpacing: '.08em', color: color.muted }}>SEALED</span>
+            </div>
+          </div>
+        ) : (
+          <div style={{ width: 86, height: 86, flex: 'none', borderRadius: '50%', border: '2px dashed ' + color.muted, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center',
+            fontFamily: font.body, fontWeight: 700, fontSize: 11, lineHeight: 1.15, color: color.muted, padding: 8, boxSizing: 'border-box' }}>Nothing Sealed yet</div>
+        )}
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
+            <span style={{ fontFamily: font.display, fontSize: 30, lineHeight: 1, color: color.ink }}>{vp} VP</span>
+            <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12, letterSpacing: '.08em', color: color.muted }}>{types} TYPE{types === 1 ? '' : 'S'}</span>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '3px 10px' }}>
+            {[...kinds.entries()].map(([t, n]) => (
+              <span key={t} style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.body, fontWeight: 600, fontSize: 11.5, color: color.ink }}>
+                <i style={{ width: 10, height: 10, borderRadius: 2, background: typeColor[t], border: '1.5px solid ' + color.ink, display: 'block' }} />{(typeLabel[t] || 'No type')} {n}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 600, fontSize: 12.5, lineHeight: 1.3, color: color.muted }}>
+        Out of your deck for good. Counts at the end. Super-Villains count as Villains.
+      </div>
+      <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6, paddingBottom: 6 }}>
+        {rows.map(r => (
+          <button key={r.key} onClick={() => onCard(r.key)} aria-label={r.card.name + ', ' + r.how}
+            style={{ flex: 'none', minHeight: 46, display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px 0 0', textAlign: 'left', cursor: 'pointer',
+              background: r.card.transformed ? night.tfCard : typeTint[r.card.type], color: r.card.transformed ? color.card : color.ink,
+              border: '2px solid ' + (r.card.transformed ? night.mystic : color.ink), borderRadius: radius.tile, overflow: 'hidden' }}>
+            <span style={{ width: 28, alignSelf: 'stretch', flex: 'none', background: color.white, color: color.ink, borderRight: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 17 }}>{r.card.cost}</span>
+            <TypeMark type={r.card.type} size={16} />
+            <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
+              <span style={{ fontFamily: font.display, fontSize: 17, lineHeight: 1, letterSpacing: '.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.card.name}</span>
+              <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 11.5, lineHeight: 1.1, opacity: 0.85 }}>{r.how}</span>
+            </span>
+            <span style={{ flex: 'none', fontFamily: font.display, fontSize: 17 }}>{r.card.vp} VP</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// ── 07 · The Transformation Zone ────────────────────────────────────────────────────────────────────────────────
+
+export interface ZoneRow { key: string; card: CardFaceData; from: string; where: string }
+
+/** README 07 "Transformation Zone": a night sheet on the black text box's ground with a mystic rule along its top; the
+ *  title with the flourish, the intro, then a row per Transformed card: cost, mark, name over "from [base]", and where
+ *  it is ("1 left", "You have it", "Sam has it"). No price, no BUY: tap a row to read it. */
+export function ZoneSheet({ seats, rows, onCard, onClose }: { seats: Seat[]; rows: ZoneRow[]; onCard: (key: string) => void; onClose: () => void }) {
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 43 }}>
+      <DcFrame>
+        <PlayerStrip seats={seats} />
+        <div role="dialog" aria-label="The Transformation Zone" style={{ flex: '1 1 0', minHeight: 0, margin: '0 -12px', background: night.tfBox, borderTop: '2px solid ' + night.mystic,
+          borderRadius: '18px 18px 0 0', padding: '12px 12px 0', display: 'flex', flexDirection: 'column', gap: 10, color: color.card }}>
+          <div aria-hidden style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: 3, background: 'rgba(143,211,208,.5)' }} />
+          <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 8, minHeight: 44 }}>
+            <Flourish size={16} />
+            <div style={{ flex: 1, fontFamily: font.display, fontSize: 24, letterSpacing: '.04em', lineHeight: 1, color: night.mystic }}>TRANSFORMATION ZONE</div>
+            <button onClick={onClose} style={{ minHeight: 44, padding: '0 6px', background: 'transparent', border: 0, color: color.card, fontFamily: font.body, fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>Close ✕</button>
+          </div>
+          <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.3, color: color.mutedOnInk }}>
+            Shared, open to everyone, not for sale. A card comes out only when its other side Transforms.
+          </div>
+          <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6, paddingBottom: 12 }}>
+            {rows.map(r => (
+              <button key={r.key} onClick={() => onCard(r.key)} aria-label={r.card.name + ', ' + r.where}
+                style={{ flex: 'none', minHeight: 46, display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px 0 0', textAlign: 'left', cursor: 'pointer',
+                  background: night.tfCard, color: color.card, border: '2px solid ' + night.mystic, borderRadius: radius.tile, overflow: 'hidden' }}>
+                <span style={{ width: 32, alignSelf: 'stretch', flex: 'none', background: night.mysticDeep, color: color.white, borderRight: '2px solid ' + night.mystic, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 19 }}>{r.card.cost}</span>
+                <TypeMark type={r.card.type} size={16} />
+                <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
+                  <span style={{ fontFamily: font.display, fontSize: 17, lineHeight: 1, letterSpacing: '.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.card.name}</span>
+                  <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 11.5, lineHeight: 1.1, color: night.mystic, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>from {r.from}</span>
+                </span>
+                <span style={{ flex: 'none', maxWidth: 120, textAlign: 'right', fontFamily: font.body, fontWeight: 700, fontSize: 12, lineHeight: 1.15, color: color.mutedOnInk }}>{r.where}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </DcFrame>
+    </div>
+  )
+}
+
+// ── 08 · A card read in full: the same card, small ──────────────────────────────────────────────────────────────
+
+/** README 08: under a card read in full, the same card as it looks in your hand, on the circle and in the Line-Up. */
+export function SameCardSmall({ card }: { card: CardFaceData }) {
+  return (
+    <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 5 }}>
+      <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.1em', color: color.mutedOnInk }}>THE SAME CARD, SMALL</div>
+      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, height: 178 }}>
+        <div style={{ width: 118, height: 178, flex: 'none' }}><HandCardJ card={card} short anchor="" width={118} /></div>
+        <CardFace card={card} variant="mini" style={{ width: 58, height: 86 }} />
+        <div style={{ flex: 1, minWidth: 0, height: 48, display: 'flex' }}><CardFace card={card} variant="row" buy={false} style={{ height: 48 }} /></div>
+      </div>
+    </div>
+  )
+}
+
 // ── 02 · Characters dealt ───────────────────────────────────────────────────────────────────────────────────────
 
 export interface CharacterChoice { id: string; name: string; text: string; paid?: string }
@@ -397,14 +522,17 @@ export function TransformView(p: { kind: 'transform' | 'revert'; from: CardFaceD
               replaces an inline one, which dropped the tilt mid-move and snapped it back after (the "skipped frames"). */}
           <div style={{ position: 'absolute', left: 4, top: '18%', transform: 'rotate(-13deg)' }}>
             <div className="dc-anim dc-dim dc-ease-out" style={mo({ '--d': '280ms', '--t': '200ms' })}>
-              <div className="dc-anim dc-sink dc-ease-in dc-fwd" style={mo({ '--d': '360ms', '--t': '480ms', '--y': '70px' })}>
+              <div className="dc-anim dc-sink dc-ease-in dc-fwd" style={mo({ '--d': '360ms', '--t': '480ms', '--y': '150px' })}>
                 <CardFace card={p.from} variant="mini" style={{ width: short ? 96 : 116, height: short ? 150 : 180 }} />
               </div>
             </div>
           </div>
           {p.to ? (
             <div style={{ position: 'absolute', right: 0, top: '4%', bottom: '4%', display: 'flex', alignItems: 'center', transform: 'rotate(3deg)' }}>
-              <div className="dc-anim dc-fly dc-ease-snap" style={{ display: 'flex', maxHeight: '100%', ...mo({ '--d': '420ms', '--t': '760ms', '--k0': 0.6, '--o0': 0, '--dx': '-60px', '--dy': '40px' }) }}>
+              {/* Transform: the new card rises from the circle's centre; Revert: out of the seal medal (README §5) */}
+              <div className={'dc-anim dc-fly ' + (tf ? 'dc-ease-snap' : 'dc-ease-out')} style={{ display: 'flex', maxHeight: '100%', ...mo(tf
+                ? { '--d': '420ms', '--t': '760ms', '--k0': 0.6, '--o0': 0, '--dx': '-60px', '--dy': '40px' }
+                : { '--d': '420ms', '--t': '760ms', '--k0': 0.2, '--o0': 0.2, '--dx': '-210px', '--dy': '230px' }) }}>
                 <CardFace card={p.to} variant="full" sfx={false} style={{ width: short ? 190 : 214, maxHeight: '100%',
                   boxShadow: tf ? '0 0 0 4px rgba(143,211,208,.35), 0 0 46px rgba(143,211,208,.55)' : '0 0 0 4px rgba(246,238,219,.25)' }} />
               </div>
@@ -412,6 +540,12 @@ export function TransformView(p: { kind: 'transform' | 'revert'; from: CardFaceD
           ) : (
             <div style={{ position: 'absolute', right: 10, top: '35%', width: 180, fontFamily: font.display, fontSize: 22, lineHeight: 1.1, color: night.mystic, textAlign: 'center' }}>NOTHING TO GAIN: NONE LEFT</div>
           )}
+          {/* the seal medal, hot: the old card drops into it (Transform), the base card rises out of it (Revert) */}
+          <div aria-hidden style={{ position: 'absolute', left: 24, bottom: 4, zIndex: 3 }}>
+            <div className="dc-anim dc-pop dc-ease-snap" style={{ width: 64, height: 64, borderRadius: '50%', background: night.mysticDeep, border: '2.5px solid ' + night.mystic,
+              boxShadow: '0 0 0 6px rgba(143,211,208,.25), 0 0 0 12px rgba(143,211,208,.1), 3px 3px 0 #000', display: 'flex', alignItems: 'center', justifyContent: 'center',
+              ...mo({ '--d': '320ms', '--t': tf ? '840ms' : '700ms', '--kp': 1.18 }) }}><SealMark size={26} /></div>
+          </div>
         </div>
         <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 7 }}>
           {p.captions.map((c, i) => (

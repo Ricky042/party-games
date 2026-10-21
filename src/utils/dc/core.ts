@@ -731,6 +731,7 @@ export function normalizeDc(raw: unknown): DcState {
       ...(p.heroDown ? { heroDown: true as const } : {}),
       ...(p.hero2 ? { hero2: p.hero2 } : {}),
       ...(p.dealt ? { dealt: arr<string>(p.dealt) } : {}),
+      ...(p.sealedFrom && Object.keys(rec(p.sealedFrom)).length ? { sealedFrom: { ...rec<string>(p.sealedFrom) } } : {}),
     }
   }
   const t = g.turn

@@ -52,7 +52,10 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
     <DcNight.Provider value={jld}>
     <DcFrame>
       {/* Masthead: the price box and the title */}
-      <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, height: 43 }}>
+      {/* the night edition: a full-bleed band from the top of the screen, with a mystic rule under it (README 01) */}
+      <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, height: 43,
+        ...(jld ? { margin: 'calc(-5px - var(--pg-safe-top, env(safe-area-inset-top, 0px))) -12px 0', padding: 'calc(5px + var(--pg-safe-top, env(safe-area-inset-top, 0px))) 12px 8px',
+          background: night.band, borderBottom: '2px solid ' + night.mystic, color: color.card } : {}) }}>
         <div style={{ color: color.ink, flex: 'none', background: color.white, border: '2px solid ' + color.ink, padding: '3px 6px', textAlign: 'center', lineHeight: 1 }}>
           <div style={{ fontFamily: font.display, fontSize: 18 }}>2–5</div>
           <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.06em' }}>HEROES</div>

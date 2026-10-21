@@ -192,6 +192,20 @@ opening word ("Attack:", "Defense:", "Transform:"…) in the display face (`Card
 lines with a dot); a choice about one card (a Transform, a look at a deck) shows it in full, so every word reads
 without READ.
 
+**And the rest of the design (2026-10-22):** the score pile tab (`ScorePileBody`: the ring coloured by card type with
+the count, VP, types and a legend, then a row per card with how it got there, from `player.sealedFrom`); the
+Transformation Zone as its own night sheet (`ZoneSheet`: a row per Transformed card, from what, and where every copy is);
+the end's night band with the rays disc and a card per player (total, Deck / Score pile / Weakness chips, the
+Super-Villains they defeated); the lobby's night band behind the title; "the same card, small" under a card read in
+full (on a tall phone); watching's dashed "NAME'S TURN · N POWER" bar; card names on one line at every size with the
+tile's cost on its picture (night only); the takeover's seal medal, with Revert's card rising out of it; Seal's lift
+with a mystic edge before it flies. Nothing from the design is left unbuilt.
+
+**Fixes from the phone (2026-10-21):** in Seal mode a tapped row opens the card in full first, as when buying, with
+SEAL IT (or PICK TO SEAL when several may be Sealed); Seal mode rows share the rack's height evenly; a Surge slides in and
+flips once (the batch leaves a Surged slot out of its refill flip); a Seal of yours from somewhere not on screen rises
+mid-screen to the medal; the hand cards' picture is about 45% of the card.
+
 **Still not checked:** the look on phones, at 375 × 812 and 375 × 667; solo test mode with this set (its lobby has the
 set choice, so it should work as is).
 
