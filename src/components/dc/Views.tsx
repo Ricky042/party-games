@@ -24,6 +24,7 @@ import { useShownPower } from './motion/powerGate'
 import { CardBack, Ring, Sfx } from './motion/pieces'
 import { HandRow, RitualCircle, StacksRow } from './JldViews'
 import { useDcNight } from './night'
+import { UnavoidableMark } from './jldMarks'
 
 /**
  * How wide a full cover can be on this phone: as wide as the screen allows (12 px sides), and narrow enough that its
@@ -36,7 +37,9 @@ export function coverWidth(reserved: number, words = 170): number {
 
 // ── Shared pieces ───────────────────────────────────────────────────────────────────────────────────────────────
 
-export interface TableCard { key: string; card: CardFaceData; powerTag?: number; fresh?: boolean }
+export interface TableCard { key: string; card: CardFaceData; powerTag?: number; fresh?: boolean
+  /** Justice League Dark: it left play (Sealed, destroyed): a dashed slot on the circle */
+  gone?: boolean }
 
 /** How far each played card is turned and dropped, by its place on the table. */
 const TOSS_ANGLE = [-7, 5, -3, 8, -6, 3, 9, -4, 6, -9, 2, -5]
@@ -162,6 +165,8 @@ export function HandView(p: {
   toast?: React.ReactNode
   /** Justice League Dark: your seal medal, on the ritual circle */
   medal?: { count: number; onOpen: () => void; label: string }
+  /** Justice League Dark: a dashed gap where a card was just Sealed from the hand; a card just Transformed in, glowing */
+  handGap?: boolean; handGlow?: string
 }) {
   const dark = useDcNight()
   return (
@@ -175,7 +180,7 @@ export function HandView(p: {
       <Label note={<>{dark ? 'Swipe · ' : ''}<span data-dc="deck">Deck <RollingNumber value={p.deck} flash /></span> · <span data-dc="discard">Discard <RollingNumber value={p.discard} flash /></span></>}>
         YOUR HAND · <RollingNumber value={p.hand.length} />
       </Label>
-      {p.hand.length ? (dark ? <HandRow cards={p.hand} onCard={p.onCard} short={p.compact} /> : <Hand fill cards={p.hand} onCardPress={p.onCard} />) : (
+      {p.hand.length ? (dark ? <HandRow cards={p.hand} onCard={p.onCard} short={p.compact} gap={p.handGap} glow={p.handGlow} /> : <Hand fill cards={p.hand} onCardPress={p.onCard} />) : (
         <div style={{ flex: '1 1 0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 15, color: onGround.muted }}>Your hand is empty. Off to the rack.</div>
       )}
       <BottomBar>
@@ -201,6 +206,8 @@ export function RackView(p: {
   toast?: React.ReactNode
   /** Justice League Dark: the stacks row, and how many cards were Surged this turn */
   stacks?: React.ComponentProps<typeof StacksRow>; surged?: number
+  /** Justice League Dark's Seal mode: the bar names the card and the limit (it replaces the usual bar) */
+  sealBar?: React.ReactNode
 }) {
   if (p.stacks) {
     const n = p.lineUp.slots.filter(x => x.kind === 'card').length
@@ -210,11 +217,11 @@ export function RackView(p: {
         <StacksRow {...p.stacks} />
         <Label note={[p.surged ? `${p.surged} Surged` : '', `Main deck ${p.lineUp.mainDeckCount}`, `Weakness ${p.lineUp.weaknessCount}`].filter(Boolean).join(' · ')}>LINE-UP · {n}</Label>
         <LineUp {...p.lineUp} rowsOnly />
-        <BottomBar>
+        {p.sealBar ? <BottomBar>{p.sealBar}</BottomBar> : <BottomBar>
           <div data-dc="yourHand" style={{ display: 'flex' }}><SecondaryButton onPress={p.onHand}>← Hand</SecondaryButton></div>
           {p.onUndo ? <SecondaryButton onPress={p.onUndo}>↶ Undo</SecondaryButton> : null}
           <PrimaryButton onPress={p.onEndTurn}>END TURN</PrimaryButton>
-        </BottomBar>
+        </BottomBar>}
         {p.toast}
         {p.banner}
       </DcFrame>
@@ -424,14 +431,20 @@ export function ChoiceView(p: {
           // A pick between options (Two-Face's odd or even, Black Manta's destroy or discard): big, in the middle of the
           // screen, with the question above them, not small under the header.
           <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 12 }}>
-            {p.cards.length ? (
+            {p.cards.length === 1 ? (
+              // one card (a Transform, a look at a deck): drawn in full, so every word can be read without READ; the
+              // picture gives up height first on a short phone
+              <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center' }}>
+                <CardFace card={p.cards[0].card} variant="full" sfx={false} style={{ width: Math.min(viewW() - 40, 320), maxHeight: '100%', boxShadow: shadow.major }} />
+              </div>
+            ) : p.cards.length ? (
               <Hand align="start" maxRow={112} cards={p.cards.map(c => ({ key: c.key, card: c.card }))} onCardPress={p.onRead} onCardRead={p.onRead} style={{ flex: 'none' }} />
             ) : null}
             <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 17, lineHeight: 1.3, textAlign: 'center', padding: '0 6px' }}>{p.ask}</div>
             {p.options.map((o, i) => (
               <button key={o.id} onClick={() => p.onOption?.(o.id)} className="dc-anim dc-rise dc-ease-out"
-                style={{ minHeight: 84, background: color.card, border: '3px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.major,
-                  fontFamily: font.display, fontSize: o.label.length > 30 ? 22 : 30, letterSpacing: '.04em', lineHeight: 1.05, color: color.ink, textAlign: 'center', padding: '10px 14px', cursor: 'pointer',
+                style={{ minHeight: p.cards.length === 1 ? 58 : 84, background: color.card, border: '3px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.major,
+                  fontFamily: font.display, fontSize: o.label.length > 30 || p.cards.length === 1 ? 22 : 30, letterSpacing: '.04em', lineHeight: 1.05, color: color.ink, textAlign: 'center', padding: '10px 14px', cursor: 'pointer',
                   ...mo({ '--d': '220ms', '--t': `${80 * i}ms` }) }}>{o.label.toUpperCase()}</button>
             ))}
           </div>
@@ -617,6 +630,8 @@ export function RevealView(p: {
   action: string; onAction: () => void; compact: boolean
   /** Justice League Dark: the Reward when defeated, and whether no Defense stops the First Appearance */
   reward?: string; unavoidable?: boolean
+  /** Justice League Dark: the stack track, a dot per villain in the game (defeated, this one, still to come) */
+  track?: { defeated: number; total: number }
 }) {
   const dark = !!p.card.level
   return (
@@ -632,6 +647,16 @@ export function RevealView(p: {
         <div style={{ flex: 'none', minHeight: 58 }}>
           <Shout size={40} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--t': '760ms', '--k': 1.8 })}>NEW SUPER-VILLAIN!</Shout>
           <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 13, marginTop: 4 }}>{p.card.level ? 'Level ' + p.card.level + ' of 4 · ' : 'On every phone at once · '}{p.left} left in the stack</div>
+          {p.track ? (
+            // a dot per villain in the game: defeated ✓, this one (it pops in), still to come dashed (README 09)
+            <div aria-label={`Villain ${p.track.defeated + 1} of ${p.track.total}`} style={{ display: 'flex', gap: 5, marginTop: 6 }}>
+              {Array.from({ length: p.track.total }, (_, i) => i < p.track!.defeated
+                ? <span key={i} style={{ width: 24, height: 24, borderRadius: '50%', background: color.muted, color: color.card, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 13 }}>✓</span>
+                : i === p.track!.defeated
+                  ? <span key={i} className="dc-anim dc-slam dc-ease-snap" style={{ width: 24, height: 24, boxSizing: 'border-box', borderRadius: '50%', background: color.alarm, border: '2px solid ' + color.card, ...mo({ '--d': '160ms', '--t': '1250ms', '--k': 1.8 }) }} />
+                  : <span key={i} style={{ width: 24, height: 24, boxSizing: 'border-box', borderRadius: '50%', border: '2px dashed ' + night.mystic }} />)}
+            </div>
+          ) : null}
         </div>
         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center', perspective: 800 }}>
           <div className="dc-anim dc-arc" style={{ display: 'flex', maxHeight: '100%', position: 'relative',
@@ -645,6 +670,7 @@ export function RevealView(p: {
                     <div className="dc-anim dc-unroll dc-ease-out" style={{ margin: '2px -11px', background: color.alarm, color: color.white, padding: p.unavoidable ? '0 0 7px' : '7px 11px', transformOrigin: 'top', ...mo({ '--d': '260ms', '--t': '940ms' }) }}>
                       {p.unavoidable ? (
                         <div className="dc-anim dc-slam dc-ease-snap" style={{ display: 'flex', alignItems: 'baseline', gap: 8, background: color.ink, padding: '4px 11px', marginBottom: 5, ...mo({ '--d': '180ms', '--t': '1200ms', '--k': 1.6 }) }}>
+                          <span style={{ alignSelf: 'center' }}><UnavoidableMark size={16} /></span>
                           <span style={{ fontFamily: font.display, fontSize: 16, letterSpacing: '.06em', color: color.gold }}>UNAVOIDABLE</span>
                           <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 11, color: color.card }}>No Defense stops it</span>
                         </div>

@@ -25,6 +25,8 @@ export interface LineUpProps {
   zone?: { count: number; onOpen: () => void };
   /** Justice League Dark: the rows only (the stacks are in their own row above, or not shown when watching) */
   rowsOnly?: boolean;
+  /** Justice League Dark's Seal mode (README 06): the rows a card lets you Seal read SEAL, the others fade */
+  seal?: { eligible: number[]; picked: number[]; onToggle: (slot: number) => void };
   weaknessCount: number;
   mainDeckCount: number;
   /** Tapping a card (a row, the Kick or the Super-Villain) reads it in full; only its BUY strip buys. */
@@ -43,9 +45,14 @@ export function LineUp(p: LineUpProps) {
       {p.slots.map((s, i) => s.kind === 'gap' ? (
         <div key={'g' + i} data-dc={'lineUp:' + i} style={{ ...dashed, flex: '1 1 0', minHeight: 44, ...(p.readOnly ? { maxHeight: 60 } : {}) }}>{s.note ?? 'Refills at end of turn'}</div>
       ) : (
+        p.seal ? (
+          <CardFace key={s.card.id + i} anchor={'lineUp:' + i} card={s.card} variant="row" onPress={() => p.onOpen?.(i)}
+            {...(p.seal.eligible.includes(i) ? { seal: { on: p.seal.picked.includes(i), onPress: () => p.seal!.onToggle(i) } } : { dim: true, need: 0 })} />
+        ) : (
         <CardFace key={s.card.id + i} anchor={'lineUp:' + i} card={s.card} variant="row"
           buy={p.readOnly ? undefined : !!s.affordable} need={p.readOnly || s.affordable ? undefined : s.need}
           onPress={() => p.onOpen?.(i)} onBuy={!p.readOnly && s.affordable && p.onBuy ? () => p.onBuy!(i) : undefined} />
+        )
       ))}
       {p.rowsOnly ? null : <>
       <div style={{ flex: 'none', display: 'grid', gridTemplateColumns: '1fr 2fr', gap: space.row, marginTop: 4 }}>

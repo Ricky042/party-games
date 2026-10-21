@@ -10,6 +10,7 @@ import { color, font } from '../components/dc/tokens'
 import { buzz } from '../components/dc/Frame'
 import { DcNight } from '../components/dc/night'
 import { LocationChips } from '../components/dc/LocationChips'
+import { PrimaryButton, SecondaryButton, WaitingButton } from '../components/dc/BottomBar'
 import { AbilityChip, CharactersView, ScoreMedal, SealToast, TransformView } from '../components/dc/JldViews'
 import type { CharacterChoice } from '../components/dc/JldViews'
 import {
@@ -218,7 +219,11 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   // a Transform or Revert of yours this phone hasn't shown yet (the takeover waits for its button)
   const [seenTf, setSeenTf] = useState(() => (gs ? lastN(gs, e => (e.kind === 'transform' || e.kind === 'revert') && e.by === me) : 0))
   // the Sealed toast (yours), and others' Transforms, for 1.6 s
-  const [toast, setToast] = useState<{ n: number; title: string; line: string } | null>(null)
+  const [toast, setToast] = useState<{ n: number; title: string; line: string; fromHand?: boolean } | null>(null)
+  // a card just Transformed into your hand: it pops in with a glow (README §5, "on INTO YOUR HAND")
+  const [glowKey, setGlowKey] = useState<string | undefined>()
+  const glowTimer = useRef<number>()
+  useEffect(() => () => clearTimeout(glowTimer.current), [])
   const seenToast = useRef(gs?.logCount ?? 0)
   const toastTimer = useRef<number>()
   useEffect(() => () => clearTimeout(toastTimer.current), [])
@@ -228,14 +233,19 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     seenToast.current = gs.logCount
     const seals = fresh.filter(e => e.kind === 'seal' && e.by === me)
     const others = fresh.filter(e => (e.kind === 'transform' || e.kind === 'revert') && e.by !== me)
-    let next: { title: string; line: string } | null = null
+    const surges = fresh.filter(e => e.kind === 'surge' && e.by === me)
+    let next: { title: string; line: string; fromHand?: boolean } | null = null
     if (seals.length) {
       const last = seals[seals.length - 1]
       const pile = gs.players[me]?.scorePile ?? []
       next = {
         title: seals.length > 1 ? `${seals.length} SEALED` : `SEALED · ${last.card ? cardOf(last.card).name.toUpperCase() : ''}`,
         line: `${fromWord(last.from)} · ${pile.length} in your score pile · ${vpOf(pile)} VP at the end`,
+        ...(seals.some(e => e.from === 'hand') ? { fromHand: true } : {}),
       }
+    } else if (surges.length) {
+      const n = gs.lineUp.filter(Boolean).length
+      next = { title: `SURGE · LINE-UP ${n}`, line: `${surges.map(e => (e.card ? cardOf(e.card).name : '')).join(', ')} joined the Line-Up. See it on the rack.` }
     } else if (others.length) {
       const e = others[others.length - 1]
       next = { title: `${(gs.players[e.by]?.name ?? '').toUpperCase()} ${e.kind === 'transform' ? 'TRANSFORMED' : 'REVERTED'}`, line: logLine(gs, e) }
@@ -283,14 +293,35 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   // ── Pieces every view uses ──
   const played: TableCard[] = t.playedInsts.filter(inst => cardOf(inst).type !== 'location' && !cardOf(inst).ongoing).map((inst, i) => ({
     key: inst + '@' + i, card: faceOf(inst),
+    ...(jld && !t.played.includes(inst) && !t.borrowed.some(b => b.inst === inst) && (gs.players[t.pid]?.scorePile.includes(inst) || gs.destroyed.includes(inst)) ? { gone: true } : {}),
   }))
+  // Justice League Dark's rack: the stacks row (also under Seal mode), and how far Surges have grown the Line-Up
+  const rackStacks = () => ({
+    sv: gs.superVillains[0] ? {
+      card: gs.svFaceUp ? faceOf(gs.superVillains[0]) : undefined, faceDown: !gs.svFaceUp, cost: superVillainCost(gs) ?? cardOf(gs.superVillains[0]).cost,
+      count: gs.superVillains.length, affordable: can && (superVillainCost(gs) ?? 99) <= t.power,
+    } : null,
+    ritual: gs.kicks.length ? { face: faceOf(gs.kicks[gs.kicks.length - 1]), count: gs.kicks.length, affordable: can && t.power >= 3 } : null,
+    zone: gs.transformZone?.length ?? 0, power: t.power,
+    onOpen: (what: 'superVillain' | 'kick' | 'zone') => {
+      motion.finish()
+      if (what === 'zone') return setSheet({ kind: 'zone', tab: 'zone' })
+      if (what === 'kick') { const k = gs.kicks[gs.kicks.length - 1]; if (k) { motion.zoomFrom(A.kick); setZoom({ inst: k, from: 'kick' }) } }
+      else { const sv = gs.superVillains[0]; if (sv && gs.svFaceUp) { motion.zoomFrom(A.superVillain); setZoom({ inst: sv, from: 'superVillain' }) } }
+    },
+  })
+  const surgedCount = Math.max(0, gs.lineUp.filter(Boolean).length - 5)
+  // this turn's Surges and Seals from the Line-Up, for the SURGED tag and the gap a Seal leaves (README 03, 06)
+  const turnN = lastN(gs, e => e.kind === 'turn')
+  const surgedNow = new Set(jld ? gs.log.filter(e => e.n > turnN && e.kind === 'surge' && e.card).map(e => e.card!) : [])
+  const sealedSlots = new Set(jld ? gs.log.filter(e => e.n > turnN && e.kind === 'seal' && e.from === 'lineUp' && e.slot !== undefined).map(e => e.slot!) : [])
   const lineUp = (mine: boolean): LineUpProps => {
     const svCost = superVillainCost(gs)
     const top = gs.superVillains[0]
     return {
-      slots: gs.lineUp.map(c => c
-        ? { kind: 'card' as const, card: faceOf(c), affordable: mine && cardOf(c).cost <= t.power, need: cardOf(c).cost - t.power }
-        : { kind: 'gap' as const, ...(gs.mainDeck.length ? {} : { note: 'Main deck is empty · this slot stays empty' }) }),
+      slots: gs.lineUp.map((c, i) => c
+        ? { kind: 'card' as const, card: surgedNow.has(c) ? { ...faceOf(c), surged: true } : faceOf(c), affordable: mine && cardOf(c).cost <= t.power, need: cardOf(c).cost - t.power }
+        : { kind: 'gap' as const, ...(!gs.mainDeck.length ? { note: 'Main deck is empty · this slot stays empty' } : sealedSlots.has(i) ? { note: 'Sealed · refills at the end of the turn' } : {}) }),
       kick: { count: gs.kicks.length, cost: 3, affordable: mine && t.power >= 3, need: 3 - t.power },
       superVillain: top ? {
         count: gs.superVillains.length, cost: svCost ?? cardOf(top).cost, faceDown: !gs.svFaceUp,
@@ -376,6 +407,10 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     return (
       <RevealView card={faceOf(sv, false)} left={gs.superVillains.length} firstAppearance={attackText(baseId(sv), true)} chips={chips} compact={compact}
         reward={cardOf(sv).reward} unavoidable={!!cardOf(sv).unavoidable}
+        track={jld ? (() => {
+          const defeated = gs.seatOrder.reduce((n, id) => n + gs.players[id].scorePile.filter(c => cardOf(c).superVillain).length, 0)
+          return { defeated, total: defeated + gs.superVillains.length }
+        })() : undefined}
         action={prompt ? 'YOUR CALL' : 'OK'} onAction={() => setSeenReveal(reveal.n)} />
     )
   }
@@ -425,14 +460,49 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const captions = tf
       ? [`${from.name} → Sealed in your score pile`, to ? `${to.name} → from ${fromWord(tfEntry.from).toLowerCase()}, ${where}` : 'None left to gain: you gain nothing.']
       : [`${from.name} → ${baseId(tfEntry.card) === 'darkRaven' ? 'back to the Transformation Zone' : 'Sealed in your score pile'}`, to ? `${to.name} → out of your score pile, into your discard pile` : 'It wasn’t in your score pile: nothing comes back.']
-    return <TransformView kind={tf ? 'transform' : 'revert'} from={from} to={to} captions={captions} action={toHand ? 'INTO YOUR HAND ✓' : 'OK ✓'} onDone={() => setSeenTf(tfEntry.n)} />
+    return <TransformView kind={tf ? 'transform' : 'revert'} from={from} to={to} captions={captions} action={toHand ? 'INTO YOUR HAND ✓' : 'OK ✓'} onDone={() => {
+      setSeenTf(tfEntry.n)
+      const got = toHand ? p.hand.find(c => baseId(c) === tfEntry.to) : undefined
+      if (got) { setGlowKey(got); clearTimeout(glowTimer.current); glowTimer.current = window.setTimeout(() => setGlowKey(undefined), 1400) }
+    }} />
+  }
+
+  // ── Justice League Dark · Seal mode (README 06): Sealing from the Line-Up is picked on the rack's rows ──
+  if (jld && prompt && prompt.kind === 'choose' && prompt.verb === 'SEAL' && prompt.cards.length && prompt.cards.every(c => gs.lineUp.includes(c))) {
+    const eligible = prompt.cards.map(c => gs.lineUp.indexOf(c))
+    const picks = selected.filter(c => prompt.cards.includes(c))
+    const n = picks.length
+    const valid = n >= prompt.min && n <= prompt.max
+    const source = faceOf(askingCardOf(prompt)).name.toUpperCase()
+    const toggle = (slot: number) => {
+      motion.finish()
+      const c = gs.lineUp[slot]
+      setSelected(sel => sel.includes(c) ? sel.filter(x => x !== c) : prompt.max === 1 ? [c] : sel.length >= prompt.max ? sel : [...sel, c])
+    }
+    const sealBar = (
+      <>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: color.mutedOnInk, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{source} · SEAL {prompt.min === prompt.max ? prompt.max : 'UP TO ' + prompt.max}</div>
+          <div style={{ fontFamily: font.display, fontSize: 19, letterSpacing: '.04em', color: color.card }}>{n} / {prompt.max} PICKED</div>
+        </div>
+        {prompt.min === 0 ? <SecondaryButton onPress={() => void save(s => answerDc(s, me, { cards: [] }))}>Skip</SecondaryButton> : null}
+        {valid && n > 0 ? <PrimaryButton onPress={() => { motion.finish(); void save(s => answerDc(s, me, { cards: picks })) }}>SEAL {n === 1 ? cardOf(picks[0]).name.toUpperCase() : n}</PrimaryButton>
+          : <WaitingButton>PICK A ROW</WaitingButton>}
+      </>
+    )
+    return (
+      <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => {}} toast={toastEl}
+        lineUp={{ ...lineUp(false), seal: { eligible, picked: picks.map(c => gs.lineUp.indexOf(c)), onToggle: toggle } }} bought={[]} frozen={false} banner={banner}
+        onHero={() => setHeroOpen(true)} onEndTurn={() => {}} sealBar={sealBar}
+        stacks={rackStacks()} surged={surgedCount} />
+    )
   }
 
   // ── S5 · A choice a card asks for ──
   if (prompt) {
     const act = actOf(prompt)
     // an option about cards (a Transform, a look at a deck) shows them; a choice offers its cards
-    const cards: ChoiceCard[] = (prompt.kind === 'option' ? prompt.show ?? [] : prompt.cards).map(c => ({ key: c, card: faceOf(c), pile: pileOf(gs, me, c) }))
+    const cards: ChoiceCard[] = (prompt.kind === 'option' ? prompt.show ?? [] : prompt.cards).map(c => ({ key: c, card: faceOf(c, prompt.kind !== 'option'), pile: pileOf(gs, me, c) }))
     const piles = [...new Set(cards.map(c => c.pile))]
     const tab = piles.includes(choiceTab) ? choiceTab : piles[0] ?? ''
     const answer = (cardsChosen: string[], option?: string) => void save(s => answerDc(s, me, { cards: cardsChosen, ...(option ? { option } : {}) }))
@@ -567,21 +637,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const onUndo = before && can && !busy ? () => void save(s => undoTo(before, s, me), true) : undefined
     const rackEl = (
       <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => turnPage('hand')} toast={toastEl}
-        stacks={jld ? {
-          sv: gs.superVillains[0] ? {
-            card: gs.svFaceUp ? faceOf(gs.superVillains[0]) : undefined, faceDown: !gs.svFaceUp, cost: superVillainCost(gs) ?? cardOf(gs.superVillains[0]).cost,
-            count: gs.superVillains.length, affordable: can && (superVillainCost(gs) ?? 99) <= t.power,
-          } : null,
-          ritual: gs.kicks.length ? { face: faceOf(gs.kicks[gs.kicks.length - 1]), count: gs.kicks.length, affordable: can && t.power >= 3 } : null,
-          zone: gs.transformZone?.length ?? 0, power: t.power,
-          onOpen: what => {
-            motion.finish()
-            if (what === 'zone') return setSheet({ kind: 'zone', tab: 'zone' })
-            if (what === 'kick') { const k = gs.kicks[gs.kicks.length - 1]; if (k) { motion.zoomFrom(A.kick); setZoom({ inst: k, from: 'kick' }) } }
-            else { const sv = gs.superVillains[0]; if (sv && gs.svFaceUp) { motion.zoomFrom(A.superVillain); setZoom({ inst: sv, from: 'superVillain' }) } }
-          },
-        } : undefined}
-        surged={jld ? gs.lineUp.filter(Boolean).length > 5 ? gs.lineUp.filter(Boolean).length - 5 : 0 : undefined}
+        stacks={jld ? rackStacks() : undefined}
+        surged={jld ? surgedCount : undefined}
         lineUp={lineUp(true)} bought={t.gained.map(c => faceOf(c))} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo}
         riddler={t.riddler ? { canPay: can && t.power >= 3 && gs.mainDeck.length > 0, onPay: () => void save(s => riddlerGain(s, me)) } : undefined}
         onEndTurn={() => { if (!can || busy) return; setView('hand'); void save(s => endTurn(s, me)) }} />
@@ -589,7 +646,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const handEl = (
       <HandView seats={seats} onSeat={onSeat} played={played} power={t.power} note={note} compact={compact}
         hand={p.hand.map(c => ({ key: c, card: jld ? { ...faceOf(c), ...footOf(gs, me, c) } : faceOf(c) }))} onCard={key => { motion.finish(); motion.zoomFrom(A.hand(key)); setZoom({ inst: key, from: 'hand' }) }}
-        chipRow={myChips} toast={toastEl} medal={myMedal}
+        chipRow={myChips} toast={toastEl} medal={myMedal} handGap={!!toast?.fromHand} handGlow={glowKey}
         deck={p.deck.length} discard={p.discard.length} onRack={() => turnPage('rack')}
         locations={locations} onLocation={openLocation} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo}
         underHero={underCards} onUnder={readUnder} />
@@ -666,7 +723,7 @@ function footOf(st: DcState, me: string, inst: string): Partial<ReturnType<typeo
     const enough = st.players[me].hand.length >= 3
     return { foot: { text: enough ? '↩ DISCARD 2 TO RETURN' : 'NEED 2 OTHER CARDS', tone: 'muted' } }
   }
-  return transformReady(st, me, inst) ? { foot: { text: '✦ TRANSFORM READY', tone: 'mystic' } } : {}
+  return transformReady(st, me, inst) ? { foot: { text: 'TRANSFORM READY', tone: 'mystic' } } : {}
 }
 
 /** Justice League Dark: the line under a card read in full: what it Transforms into and where that is, what it Reverts

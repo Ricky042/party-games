@@ -18,7 +18,8 @@ export function textOf(id: string, short = false): string {
     lines = lines.filter(l => l !== c.afterBanner && !/^\(.*\)\.?$/.test(l))
     if (short) lines = lines.map(l => l.replace(/^Ongoing: /, '')).filter(l => !/First Appearance/.test(l))
   }
-  return lines.join(' ') || (/^vulnerability/.test(id) ? 'Does nothing.' : '')
+  // the printed lines stay apart (the card faces draw each as its own paragraph); one line when short and in a row
+  return lines.join('\n') || (/^vulnerability/.test(id) ? 'Does nothing.' : '')
 }
 
 /** A face for an instance (`kick#3`), a card id, or a character's id (Justice League Dark's choices name them).

@@ -8,8 +8,9 @@ import type { Box, Snapshot } from './anchors'
 import { A, centre, findEl, findPrefix, hold, kick, kickEl, release } from './anchors'
 import { powerGate } from './powerGate'
 import type { Step } from './sequencer'
-import { Beacon, BonusTag, ShowPanel, DiscFlip, FloatTag, FlyingCard, Glint, HeldCard, PillBody, RefillFlip, Ring, Sfx, Stamp, Streak, TornCard, TravelTag, ZipLine, boxAt } from './pieces'
+import { Beacon, BonusTag, CardBack, ShowPanel, DiscFlip, FloatTag, FlyingCard, Glint, HeldCard, PillBody, RefillFlip, Ring, Sfx, Stamp, Streak, TornCard, TravelTag, ZipLine, boxAt } from './pieces'
 import { T, ms } from './timing'
+import { viewH, viewW } from '../../../design/simulate'
 
 export interface PlanCtx {
   root: HTMLElement | null
@@ -227,7 +228,38 @@ function sealBeat(b: Beat, e: DcMotionEntry) {
   if (!from || !to) return 0
   b.ghost(0, 520, <FlyingCard card={c.face(inst)} from={from} to={small(to)} mode="out" dur={500} />)
   b.kick(500, toName, 'pop', 220, 'snap')
+  // the medal's rings pulse out, and a gold +1 pops beside it (the count rolls up in the medal itself)
+  if (toName === A.scorePile) {
+    const m = centre(to)
+    b.ghost(500, 360, <Ring at={m} size={to.w * 1.6} tone="mystic" dur={320} />)
+    b.ghost(520, 900, <FloatTag text="+1" at={{ x: to.x + to.w, y: to.y + 6 }} />)
+  }
   return 560
+}
+
+/** Justice League Dark: Surge. The main deck's top slides in from the right edge face down into the new last row,
+ *  then flips up (README §5, Surge); the rack's other rows close up around it. Off the rack, nothing: the hand screen
+ *  shows its own SURGE chip. */
+function surgeBeat(b: Beat, e: DcMotionEntry) {
+  const c = b.c
+  if (e.slot === undefined) return 0
+  const row = c.now.get(A.lineUp(e.slot))
+  if (!row) return 0
+  const from = { x: viewW() + 20, y: row.y, w: row.w, h: row.h }
+  b.ghost(0, 220, <FlyingCard from={from} to={row} dur={200} lift={0} body={<CardBack style={{ width: '100%', height: '100%', borderRadius: 5 }} />} />)
+  return 200 + refillFlip(b, [e.slot])
+}
+
+/** Justice League Dark: a Weakness returned. The two discarded cards have flown to the discard pile (their own beats);
+ *  the Weakness leaves the hand downward to its stack and RETURNED stamps where it was (README §5). */
+function returnBeat(b: Beat, e: DcMotionEntry) {
+  const c = b.c, inst = e.card!
+  const from = c.prev.get(A.hand(inst))
+  if (!from) return 0
+  const away = { x: from.x, y: from.y + viewH(), w: from.w, h: from.h }
+  b.ghost(480, 360, <FlyingCard card={c.face(inst)} variant="tile" from={from} to={away} mode="out" dur={280} lift={0} />)
+  b.ghost(480, 900, <Stamp text="RETURNED" at={centre(from)} size={22} />)
+  return 900
 }
 
 function destroy(b: Beat, e: DcMotionEntry) {
@@ -530,7 +562,8 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
       case 'show': len = showBeat(b, events, e, shownN); break
       case 'discard': case 'topdeck': len = leaveHand(b, e); break
       case 'seal': len = sealBeat(b, e); break
-      case 'surge': len = e.slot !== undefined ? refillFlip(b, [e.slot]) : 0; break
+      case 'surge': len = surgeBeat(b, e); break
+      case 'return': len = returnBeat(b, e); break
       default: len = 0
     }
     beats.push({ n: e.n, kind: e.kind, by: e.by, ...(e.card ? { card: e.card } : {}), at: start, len })

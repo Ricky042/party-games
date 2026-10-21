@@ -3,6 +3,7 @@ import type { CardFaceData, Stamp } from './types';
 import { color, font, night, size, radius, border, shadow, typeLabel, typeTint } from './tokens';
 import { TypeMark } from './marks';
 import { CardArt } from './CardArt';
+import { Flourish, LevelBadgeMark, TransformReadyMark } from './jldMarks';
 import { Shimmer } from './motion/pieces';
 
 export type CardFaceVariant = 'tile' | 'row' | 'mini' | 'full';
@@ -21,6 +22,10 @@ export interface CardFaceProps {
   need?: number;
   /** Row: the BUY strip buys (the rest of the row is onPress, which reads the card). */
   onBuy?: () => void;
+  /** Row, Justice League Dark's Seal mode: this row reads SEAL (tap to pick it); `on` once picked. */
+  seal?: { on: boolean; onPress: () => void };
+  /** Row: faded (not one of the cards a choice can pick). */
+  dim?: boolean;
   /** Mini: a +N tag (played) or xN tag (piles). */
   powerTag?: number;
   countTag?: number;
@@ -57,18 +62,13 @@ function FootStrip({ foot }: { foot: NonNullable<CardFaceData['foot']> }) {
   const mystic = foot.tone === 'mystic';
   return (
     <div style={{ flex: 'none', height: 23, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, background: mystic ? night.mysticDeep : color.muted,
-      color: mystic ? color.white : color.card, borderTop: '2px solid ' + color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 11, letterSpacing: '.04em', whiteSpace: 'nowrap' }}>{foot.text}</div>
+      color: mystic ? color.white : color.card, borderTop: '2px solid ' + color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 11, letterSpacing: '.04em', whiteSpace: 'nowrap' }}>{mystic ? <TransformReadyMark size={13} /> : null}{foot.text}</div>
   );
 }
 
-/** A Nemesis's level: L1–L4 and four pips (lit mystic). */
+/** A Nemesis's level: the design's badge (svg/level-N.svg). */
 export function LevelBadge({ level }: { level: number }) {
-  return (
-    <span aria-label={'Level ' + level} style={{ display: 'inline-flex', alignItems: 'center', gap: 3, height: 22, padding: '0 6px', background: color.ink, borderRadius: 3, flex: 'none' }}>
-      <span style={{ fontFamily: font.display, fontSize: 14, color: color.card, letterSpacing: '.04em' }}>L{level}</span>
-      {[1, 2, 3, 4].map(i => <span key={i} style={{ width: 7, height: 7, borderRadius: '50%', background: i <= level ? night.mystic : 'transparent', border: '1.5px solid ' + (i <= level ? night.mystic : color.card) }} />)}
-    </span>
-  );
+  return <LevelBadgeMark level={level} />;
 }
 
 /** The blue banner, in full or on one line. */
@@ -107,6 +107,28 @@ function ReadButton({ name, onRead }: { name: string; onRead: () => void }) {
 
 const clamp = (lines: number): React.CSSProperties => ({ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: lines, overflow: 'hidden' });
 
+/** The words that open an ability ("Attack:", "Defense:", "Transform:", "Ongoing:"…): set in the display face so
+ *  each ability reads as its own block. */
+const KEYWORD = /^((?:UNAVOIDABLE )?First Appearance — Attack|Attack|Defense|Transform|Revert|Ongoing|Reward|Otherwise|Once per (?:your )?turns?|Discard [^:]{1,40}|Ongoing: Defense)(:|,)/
+
+/** A card's text as printed: each line its own paragraph with a gap between, the Power line first (the user asked for
+ *  "+2 Power" apart from "Attack: …"), an ability's opening word set off. */
+export function CardText({ text, gap = '0.45em', style }: { text: string; gap?: string; style?: React.CSSProperties }) {
+  const lines = text.split('\n').filter(Boolean)
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap, ...style }}>
+      {lines.map((line, i) => {
+        const m = KEYWORD.exec(line)
+        return (
+          <div key={i}>
+            {m ? <><span style={{ fontFamily: font.display, fontWeight: 400, letterSpacing: '.04em' }}>{m[1]}{m[2]}</span>{line.slice(m[0].length)}</> : line}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 /** Full-cover text size: assumption, see HANDOFF §11 Q9. */
 const fullTextSize = (t: string) => (t.length <= 60 ? size.rulesFull : t.length <= 100 ? 17 : 15);
 
@@ -129,7 +151,7 @@ export function CardFace(p: CardFaceProps) {
         <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
           <CardArt cardId={card.id} type={card.type} iconSize={48} fit style={{ height: '100%', aspectRatio: '1 / 1', minWidth: 54, maxWidth: '45%', flex: 'none', borderRight: '2px solid ' + L.edge }} />
           <div style={{ flex: 1, minWidth: 0, padding: '5px 7px', display: 'flex', flexDirection: 'column', gap: 3, overflow: 'hidden' }}>
-            <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 'clamp(' + size.rulesTile + 'px, 9cqh, 19px)', lineHeight: 1.15, color: L.ink, minHeight: 0, overflow: 'hidden' }}>{card.text}</div>
+            <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 'clamp(' + size.rulesTile + 'px, 9cqh, 19px)', lineHeight: 1.15, color: L.ink, minHeight: 0, overflow: 'hidden' }}><CardText text={card.text} gap="0.35em" /></div>
             <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.body, fontWeight: 600, fontSize: 'clamp(' + size.meta + 'px, 7cqh, 14px)', lineHeight: 1, color: L.meta, whiteSpace: 'nowrap', overflow: 'hidden' }}>
               <TypeMark type={card.type} />{L.tf ? 'Transformed · ' : ''}{typeLabel[card.type]}{tagsOf(card)}
             </div>
@@ -149,7 +171,7 @@ export function CardFace(p: CardFaceProps) {
       // On the rack a row takes its share of the screen (no cap); read-only rows keep 46-60 (two lines: name 19 + text 14
       // + padding and borders). Type and art scale with the row's height (cqh), never below the drawn sizes.
       <div {...common} style={{ flex: '1 1 0', minHeight: readOnly ? 46 : 44, ...(readOnly ? { maxHeight: 60 } : {}), containerType: 'size', display: 'flex', alignItems: 'stretch', background: L.ground,
-        border: '2px solid ' + L.edge, borderRadius: radius.tile, boxShadow: shadow.tile, overflow: 'hidden', opacity: p.need && p.need > 0 ? 0.6 : 1, ...p.style }}>
+        border: '2px solid ' + L.edge, borderRadius: radius.tile, boxShadow: shadow.tile, overflow: 'hidden', opacity: p.dim || (p.need && p.need > 0 && !p.seal) ? 0.6 : 1, ...p.style }}>
         <div style={costBox('clamp(38px, 42cqh, 50px)', 'auto', 'clamp(' + size.costRow + 'px, 30cqh, 34px)', 2, L.tf)}>{card.cost}</div>
         <CardArt cardId={card.id} type={card.type} iconSize={52} fit style={{ height: '100%', aspectRatio: '1 / 1', minWidth: 66, maxWidth: '30%', flex: 'none', borderRight: '2px solid ' + L.edge }} />
         <div style={{ flex: 1, minWidth: 0, padding: readOnly ? '3px 8px' : '4px 8px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 3, overflow: 'hidden', color: L.ink }}>
@@ -163,14 +185,19 @@ export function CardFace(p: CardFaceProps) {
               </div>
             </div>
           ) : <div style={{ fontFamily: font.display, fontSize: 'clamp(' + size.rowName + 'px, 24cqh, 27px)', lineHeight: 1, letterSpacing: '.02em' }}>{card.name}</div>}
-          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 'clamp(12.5px, 14cqh, 16px)', lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.text}</div>
+          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 'clamp(12.5px, 14cqh, 16px)', lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.text.split('\n').join('  ·  ')}</div>
           {readOnly ? null : (
             <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.body, fontWeight: 600, fontSize: size.meta, lineHeight: 1, color: L.meta, whiteSpace: 'nowrap', overflow: 'hidden' }}>
+              {card.surged ? <span style={{ background: night.mysticDeep, color: color.white, padding: '2px 5px 1px', borderRadius: 3, fontWeight: 700, fontSize: 9.5, letterSpacing: '.07em', flex: 'none' }}>SURGED</span> : null}
               <TypeMark type={card.type} />{L.tf ? 'Transformed · ' : ''}{typeLabel[card.type] || 'No type'} · {card.vp} VP{tagsOf(card)}
             </div>
           )}
         </div>
-        {p.buy ? (
+        {p.seal ? (
+          <div role="button" aria-label={(p.seal.on ? 'Picked to Seal: ' : 'Seal ') + card.name} aria-pressed={p.seal.on} onClick={ev => { ev.stopPropagation(); p.seal!.onPress(); }}
+            style={{ width: 62, flex: 'none', background: p.seal.on ? color.gold : night.mysticDeep, color: p.seal.on ? color.ink : color.white, borderLeft: '2px solid ' + color.ink,
+              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 3, fontFamily: font.display, fontSize: 17, letterSpacing: '.04em', cursor: 'pointer' }}>{p.seal.on ? '✓ SEAL' : 'SEAL'}</div>
+        ) : p.buy ? (
           <div role={p.onBuy ? 'button' : undefined} aria-label={p.onBuy ? 'Buy ' + card.name : undefined} onClick={p.onBuy ? ev => { ev.stopPropagation(); p.onBuy!(); } : undefined}
             style={{ width: 54, flex: 'none', background: color.gold, borderLeft: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 20, letterSpacing: '.05em', color: color.ink, cursor: p.onBuy ? 'pointer' : undefined, position: 'relative', overflow: 'hidden' }}>BUY{p.onBuy ? <Shimmer /> : null}</div>
         ) : p.need && p.need > 0 ? (
@@ -206,7 +233,8 @@ export function CardFace(p: CardFaceProps) {
         <div style={costBox(46, 46, size.costFull, 3, L.tf)}>{card.cost}</div>
         <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6, padding: '0 10px', fontFamily: font.body, fontWeight: 700, fontSize: 13, letterSpacing: '.08em', textTransform: 'uppercase', color: L.tf ? night.mystic : color.ink }}>
           {card.level ? <LevelBadge level={card.level} /> : null}
-          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.headLabel ?? (card.character ? 'Character' : L.tf ? '✦ Transformed' + (card.from ? ' · from ' + card.from : '') : card.superVillain ? 'Super-Villain · ' + card.vp + ' VP' : typeLabel[card.type] || 'No card type')}</span>
+          {L.tf && !p.headLabel ? <Flourish size={11} /> : null}
+          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.headLabel ?? (card.character ? 'Character' : L.tf ? 'Transformed' + (card.from ? ' · from ' + card.from : '') : card.superVillain ? 'Super-Villain · ' + card.vp + ' VP' : typeLabel[card.type] || 'No card type')}</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', paddingRight: 9 }}><TypeMark type={card.type} size={26} outline={1.8} /></div>
       </div>
@@ -216,7 +244,7 @@ export function CardFace(p: CardFaceProps) {
       <div style={{ flex: 'none', padding: '8px 11px 10px', display: 'flex', flexDirection: 'column', gap: 5, color: L.ink }}>
         <div style={{ fontFamily: font.display, fontSize: card.name.length > 18 ? 28 : size.fullName, lineHeight: 0.9, letterSpacing: '.03em' }}>{card.name}</div>
         {card.banner ? <Banner text={card.banner} /> : null}
-        <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: fullTextSize(card.text), lineHeight: 1.2, ...(L.tf ? { background: night.tfBox, border: '1.5px solid ' + night.mystic, borderRadius: 4, padding: '8px 10px 9px' } : {}) }}>{card.text}</div>
+        <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: fullTextSize(card.text), lineHeight: 1.2, ...(L.tf ? { background: night.tfBox, border: '1.5px solid ' + night.mystic, borderRadius: 4, padding: '8px 10px 9px' } : {}) }}><CardText text={card.text} /></div>
         {p.footer}
         {card.character ? null : <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1, color: L.meta }}>{card.vp} VP{tagsOf(card)}</div>}
       </div>

@@ -2,6 +2,8 @@ import React from 'react';
 import type { HeroId } from './types';
 import { HeroDisc } from './marks';
 import { color, font, night } from './tokens';
+import { useDcNight } from './night';
+import { SealMark } from './jldMarks';
 
 export interface Seat {
   id: string;
@@ -38,7 +40,40 @@ export interface PlayerStripProps {
 }
 
 /** Whose turn = ▶ + name in a gold pill. Your seat always says YOU. Never colour alone. */
-export function PlayerStrip({ seats, note, onSeatPress, onHeroPress }: PlayerStripProps) {
+/** Justice League Dark's seats: every player a pill sharing the width (H 36, radius 18): disc 26, name over the
+ *  score-pile count; whose turn has a light border on the night band; your name is gold; a lender's seat is dashed. */
+function NightSeats({ seats, onSeatPress }: PlayerStripProps) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 4, flex: 'none', minHeight: 36 }}>
+      {seats.map(s => (
+        <div key={s.id} data-dc={'seat:' + s.id} role={onSeatPress ? 'button' : undefined} onClick={onSeatPress ? () => onSeatPress(s.id) : undefined}
+          aria-label={(s.isYou ? 'You' : s.name) + (s.isTurn ? ', whose turn it is' : '') + (s.sealed !== undefined ? ', ' + s.sealed + ' Sealed' : '') + (s.isYou ? ': menu' : '')}
+          style={{ flex: '1 1 0', minWidth: 0, minHeight: 44, display: 'flex', alignItems: 'center', margin: '-4px 0', cursor: onSeatPress ? 'pointer' : undefined }}>
+          <div style={{ flex: 1, minWidth: 0, height: 36, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 5, padding: '0 6px 0 3px', borderRadius: 18, overflow: 'hidden',
+            border: '2px ' + (s.lending ? 'dashed' : 'solid') + ' ' + (s.isTurn ? color.card : 'rgba(246,238,219,.25)'), background: s.isTurn ? night.band : 'transparent' }}>
+            <span data-dc={'disc:' + s.id} style={{ display: 'inline-flex', flex: 'none' }}><HeroDisc hero={s.hero} size={26} faceDown={s.heroFaceDown} away={s.away} /></span>
+            <span style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
+              <span style={{ fontFamily: font.display, fontSize: 14, lineHeight: 1, letterSpacing: '.03em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+                color: s.isYou ? color.gold : color.card }}>{s.isTurn ? '▶ ' : ''}{s.isYou ? 'YOU' : s.name.toUpperCase()}</span>
+              {s.sealed !== undefined ? (
+                <span style={{ display: 'flex', alignItems: 'center', gap: 2, fontFamily: font.body, fontWeight: 700, fontSize: 11, lineHeight: 1, color: night.mystic, whiteSpace: 'nowrap' }}>
+                  <SealMark size={11} />{s.sealed}
+                </span>
+              ) : null}
+            </span>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function PlayerStrip(props: PlayerStripProps) {
+  const dark = useDcNight();
+  return dark ? <NightSeats {...props} /> : <DayStrip {...props} />;
+}
+
+function DayStrip({ seats, note, onSeatPress, onHeroPress }: PlayerStripProps) {
   const you = seats.find(s => s.isYou);
   const yourTurn = !!you?.isTurn;
   return (

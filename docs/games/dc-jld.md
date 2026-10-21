@@ -123,8 +123,9 @@ Appearance).
   Zatanna Zatara's Rewards ("a card you control and/or in…") are up to two; Witchmarked Wonder Woman puts up to two.
 - Staff of Merlin's play is optional, and can't play a Nemesis. Etrigan's deal is optional: Seal him, and the top
   Nemesis is defeated for nothing (still one a turn). Man-Bat's character draws after discarding (no second choice).
-- Sealing a Location you only control (Houdini Key) Seals it for good; the rulebook returns it at the end of the turn
-  (p. 13). Not built.
+- Sealing a Location you only control (Houdini Key) puts it in your score pile for the turn and sends it back where it
+  was at the end of the turn (p. 13; `DcBorrowed.sealed`). A card Incorporeal plays from the Line-Up goes back there as
+  soon as it would leave play (Sealed or destroyed), so that Seal or destroy doesn't happen (`DcBorrowed.returns`).
 - Ember refills only the Line-Up's gaps. Lord Satanus's and Merlin's Rewards Seal first, then may move the card to the
   top of the deck.
 
@@ -176,11 +177,23 @@ Built in the existing Newsstand screens and components, not as the design's new 
 - **A Super-Villain revealed:** level, the UNAVOIDABLE band, the Reward box, on mystic rays.
 - **The end:** each row splits Deck VP and Score pile VP, with Weaknesses at −2; a Score pile tab in a player's cards.
 
-**Not built from the design**: the seats as named pills with counts; Seal mode on the rack (rows reading SEAL; choices
-use the shared choice screen); the stacks row (Nemesis ring with level pips, piles with backs); card names always on one
-line with the cost on the picture; the Seal medal on the circle; the dashed gaps left by a Seal; the full motion
-timings for Transform, Revert, Surge's slide and returning a Weakness; the SURGED tag; the stack track on the reveal;
-the 375 × 667 frames (sizes are set for them, but not checked). The SVG marks in `final_A/dc-jld/svg/` aren't used yet (the seal mark is drawn inline).
+**Built in the last round (2026-10-22):** the seats as named pills with their Sealed count (`PlayerStrip` at night);
+Seal mode on the rack (a choice to Seal from the Line-Up is picked on the rows, which read SEAL, the others faded; the
+bar names the card and the count, with Skip when it's "may"); the SURGED tag on rows Surged in this turn; dashed slots
+where a card was Sealed from (on the circle, in the hand while the toast shows, "Sealed · refills…" in the Line-Up);
+the villain track on the reveal (a dot per villain: defeated, this one, to come); the design's marks as components
+(`jldMarks.tsx`: seal, score pile, flourish, ready to Transform, unavoidable, level badges); motion for the Seal medal
+(rings, the count rolling, a gold +1), Surge (the card slides in from the edge face down and flips), returning a
+Weakness (it leaves the hand, RETURNED stamps), Transform (the rays turn 30° once; the card given to your hand pops in
+with a glow).
+
+**Also, at the user's request:** card text keeps each printed line as its own paragraph with a gap, the ability's
+opening word ("Attack:", "Defense:", "Transform:"…) in the display face (`CardText`, both sets; one-line rows join the
+lines with a dot); a choice about one card (a Transform, a look at a deck) shows it in full, so every word reads
+without READ.
+
+**Still not checked:** the look on phones, at 375 × 812 and 375 × 667; solo test mode with this set (its lobby has the
+set choice, so it should work as is).
 
 ## What the base-set engine already has
 

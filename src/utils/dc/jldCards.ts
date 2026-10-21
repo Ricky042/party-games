@@ -506,7 +506,7 @@ export function cardStep(st: DcState, cont: DcCont, answers: Answers) {
       const slot = st.lineUp.indexOf(c)
       if (slot < 0) return
       st.lineUp[slot] = ''
-      turnOf(st).borrowed.push({ inst: c, slot })
+      turnOf(st).borrowed.push({ inst: c, slot, returns: true })
       return playBorrowed(st, by, c)
     }
     case 'leatherWings/play': return power(st, by, controlled(st, by).some(c => cardOf(c).transformed) ? 3 : 1)

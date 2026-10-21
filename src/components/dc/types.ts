@@ -29,6 +29,8 @@ export interface CardFaceData {
   level?: number;
   /** a character (a choice of characters shows them as cards) */
   character?: boolean;
+  /** added to the Line-Up by a Surge this turn: the row says SURGED */
+  surged?: boolean;
   /** a strip across the foot of a tile in the hand: ready to Transform, or a Weakness you can return */
   foot?: { text: string; tone: 'mystic' | 'muted' };
 }

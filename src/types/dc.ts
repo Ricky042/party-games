@@ -159,6 +159,11 @@ export interface DcBorrowed {
   slot: number
   control?: true
   owner?: string
+  /** Incorporeal: it goes back to the Line-Up as soon as it leaves play, not only at the end of the turn */
+  returns?: true
+  /** a Location only controlled (Houdini Key) that was Sealed: it's in the score pile for the turn, then goes back
+   *  where it was (rulebook p. 13, Floronic Man) */
+  sealed?: true
 }
 
 export interface DcTurn {

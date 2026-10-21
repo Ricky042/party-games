@@ -6,12 +6,15 @@ import type React from 'react'
 import type { CardFaceData } from './types'
 import type { Seat } from './PlayerStrip'
 import { CardArt } from './CardArt'
-import { CardFace } from './CardFace'
+import { CardFace, CardText } from './CardFace'
 import { PlayerStrip } from './PlayerStrip'
 import { BottomBar, PrimaryButton, WaitingButton } from './BottomBar'
 import { DcFrame, RaysLayer, Shout, mo } from './Frame'
 import { color, font, night, radius, typeLabel, typeTint } from './tokens'
 import { PowerBurst, TypeMark } from './marks'
+import { Flourish, SealMark, TransformReadyMark } from './jldMarks'
+import { RollingNumber } from './motion/RollingNumber'
+export { SealMark }
 import { viewH } from '../../design/simulate'
 
 // ── The chip row ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -28,16 +31,6 @@ export function ScoreMedal({ count, onOpen }: { count: number; onOpen: () => voi
         <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.06em', color: night.mysticSoft }}>SEALED</span>
       </span>
     </button>
-  )
-}
-
-/** The seal mark: a ring with a five-pointed star (svg/seal.svg). */
-export function SealMark({ size = 22, tone = color.white }: { size?: number; tone?: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden style={{ flex: 'none' }}>
-      <circle cx="12" cy="12" r="10" fill="none" stroke={tone} strokeWidth="2" />
-      <path d="M12 4.5 14.1 10.3 20.1 10.4 15.3 14 17 19.8 12 16.3 7 19.8 8.7 14 3.9 10.4 9.9 10.3Z" fill="none" stroke={tone} strokeWidth="1.6" strokeLinejoin="round" />
-    </svg>
   )
 }
 
@@ -63,7 +56,7 @@ export function AbilityChip({ a, onUse }: { a: AbilityChipData; onUse: (key: str
 
 // ── The ritual circle (replaces the table band) ─────────────────────────────────────────────────────────────────
 
-export interface CircleCard { key: string; card: CardFaceData; powerTag?: number }
+export interface CircleCard { key: string; card: CardFaceData; powerTag?: number; gone?: boolean }
 
 /** Where played cards sit on the ring, by place (degrees, 0 = right, clockwise): first the design's three (upper left,
  *  lower left, upper right), then round the ring, keeping clear of the seal medal (lower right). */
@@ -116,7 +109,9 @@ export function RitualCircle({ cards, power, small, note, medal, bought }: {
           <div key={c.key} data-dc={'table:' + c.key} style={{ position: 'absolute', zIndex: 2 + i,
             left: `calc(50% + ${Math.round(Math.cos(a) * R - w / 2)}px)`, top: Math.round(h / 2 + Math.sin(a) * Ry - ch / 2),
             transform: `rotate(${RING_TILT[i % RING_TILT.length]}deg)` }}>
-            <div><CardFace card={c.card} variant="mini" powerTag={c.powerTag} style={{ width: w, height: ch }} /></div>
+            {c.gone
+              ? <div aria-label={c.card.name + ', Sealed from here'} style={{ width: w, height: ch, boxSizing: 'border-box', border: '2px dashed rgba(143,211,208,.6)', borderRadius: 4 }} />
+              : <div><CardFace card={c.card} variant="mini" powerTag={c.powerTag} style={{ width: w, height: ch }} /></div>}
           </div>
         )
       })}
@@ -135,7 +130,7 @@ export function RitualCircle({ cards, power, small, note, medal, bought }: {
             borderRadius: '50%', background: night.mysticDeep, border: '2.5px solid ' + night.mystic, boxShadow: '3px 3px 0 #000', color: color.white, cursor: 'pointer',
             display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
           <SealMark size={small ? 16 : 22} />
-          <span style={{ fontFamily: font.display, fontSize: small ? 14 : 17, lineHeight: 1, marginTop: 2 }}>{medal.count}</span>
+          <span style={{ fontFamily: font.display, fontSize: small ? 14 : 17, lineHeight: 1, marginTop: 2 }}><RollingNumber value={medal.count} delay={520} /></span>
         </button>
       ) : null}
       {note ? (
@@ -153,14 +148,15 @@ const fitName = (name: string, width: number, max = 19) => Math.max(12, Math.min
 
 /** A card in the hand (README §2 "Hand card"): 156 wide, the picture full width with the cost on its corner, the name
  *  on one line, the blue banner, the text, and a foot line or strip (TRANSFORM READY, a Weakness to return). */
-function HandCardJ({ card, onPress, short, anchor }: { card: CardFaceData; onPress?: () => void; short: boolean; anchor: string }) {
+function HandCardJ({ card, onPress, short, anchor, glow }: { card: CardFaceData; onPress?: () => void; short: boolean; anchor: string; glow?: boolean }) {
   const tf = !!card.transformed
   const ink = tf ? color.card : color.ink
   const edge = tf ? night.mystic : color.ink
   return (
     <div role={onPress ? 'button' : undefined} data-dc={anchor} onClick={onPress} aria-label={card.name + '. ' + card.text}
-      style={{ flex: 'none', width: 156, height: '100%', scrollSnapAlign: 'start', background: tf ? night.tfCard : typeTint[card.type], color: ink, border: '2px solid ' + edge, borderRadius: 6,
-        boxShadow: tf ? '0 0 0 2px ' + color.ink + ', 3px 3px 0 2px #000' : '3px 3px 0 #000', display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative', cursor: onPress ? 'pointer' : undefined }}>
+      className={glow ? 'dc-anim dc-slam dc-ease-snap' : undefined}
+      style={{ ...(glow ? mo({ '--d': '320ms', '--k': 1.25, '--ra': '4deg', '--rb': '0deg' }) : {}), flex: 'none', width: 156, height: '100%', scrollSnapAlign: 'start', background: tf ? night.tfCard : typeTint[card.type], color: ink, border: '2px solid ' + edge, borderRadius: 6,
+        boxShadow: glow ? '0 0 0 3px ' + night.mystic + ', 0 0 26px rgba(143,211,208,.7)' : tf ? '0 0 0 2px ' + color.ink + ', 3px 3px 0 2px #000' : '3px 3px 0 #000', display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative', cursor: onPress ? 'pointer' : undefined }}>
       <div style={{ flex: 'none', height: short ? 68 : 92, position: 'relative', borderBottom: '2px solid ' + edge }}>
         <CardArt cardId={card.id} type={card.type} iconSize={short ? 50 : 66} dot={4} fit style={{ position: 'absolute', inset: 0 }} />
         <span style={{ position: 'absolute', left: 0, top: 0, minWidth: 26, height: 26, padding: '0 4px', boxSizing: 'border-box', background: tf ? night.mysticDeep : color.white,
@@ -171,15 +167,15 @@ function HandCardJ({ card, onPress, short, anchor }: { card: CardFaceData; onPre
         <div style={{ flex: 'none', margin: '0 8px 4px', display: 'flex', gap: 5, alignItems: 'center', background: night.mysticDeep, color: color.white, border: '1.5px solid ' + color.ink, borderRadius: 3,
           padding: '3px 6px', fontFamily: font.body, fontWeight: 700, fontSize: 11.5, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden' }}><SealMark size={12} />On Seal</div>
       ) : null}
-      <p style={{ margin: 0, padding: '0 8px', flex: '1 1 0', minHeight: 0, overflow: 'hidden', fontFamily: font.body, fontWeight: 700, fontSize: 13, lineHeight: 1.2 }}>{card.text}</p>
+      <p style={{ margin: 0, padding: '0 8px', flex: '1 1 0', minHeight: 0, overflow: 'hidden', fontFamily: font.body, fontWeight: 700, fontSize: 13, lineHeight: 1.2 }}><CardText text={card.text} gap="0.4em" /></p>
       {card.foot ? (
         <div style={{ flex: 'none', height: 23, display: 'flex', alignItems: 'center', gap: 5, padding: '1px 7px 0', borderTop: '2px solid ' + color.ink,
           background: card.foot.tone === 'mystic' ? night.mysticDeep : color.muted, color: card.foot.tone === 'mystic' ? color.white : color.card,
-          fontFamily: font.body, fontWeight: 700, fontSize: 11, letterSpacing: '.04em', whiteSpace: 'nowrap', overflow: 'hidden' }}>{card.foot.text}</div>
+          fontFamily: font.body, fontWeight: 700, fontSize: 11, letterSpacing: '.04em', whiteSpace: 'nowrap', overflow: 'hidden' }}>{card.foot.tone === 'mystic' ? <TransformReadyMark size={13} /> : null}{card.foot.text}</div>
       ) : (
         <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 4, padding: '5px 8px 7px', fontFamily: font.body, fontWeight: 600, fontSize: 11.5, lineHeight: 1,
           color: tf ? night.mystic : color.muted, whiteSpace: 'nowrap', overflow: 'hidden' }}>
-          <TypeMark type={card.type} size={12} />{tf ? 'Transformed · ' : ''}{typeLabel[card.type] || 'No type'} · {card.vp} VP
+          {tf ? <Flourish size={11} /> : <TypeMark type={card.type} size={12} />}{tf ? 'Transformed · ' : ''}{typeLabel[card.type] || 'No type'} · {card.vp} VP
         </div>
       )}
     </div>
@@ -187,7 +183,13 @@ function HandCardJ({ card, onPress, short, anchor }: { card: CardFaceData; onPre
 }
 
 /** README §3 "Your hand": the cards in a row you swipe (gap 8), fading over the right 18%, with page dots. */
-export function HandRow({ cards, onCard, short }: { cards: { key: string; card: CardFaceData }[]; onCard: (key: string) => void; short: boolean }) {
+export function HandRow({ cards, onCard, short, gap, glow }: {
+  cards: { key: string; card: CardFaceData }[]; onCard: (key: string) => void; short: boolean
+  /** a card was just Sealed from the hand: a dashed gap where it was (README 06), for as long as the toast */
+  gap?: boolean
+  /** a card just Transformed into the hand: it pops in with a glow */
+  glow?: string
+}) {
   const [page, setPage] = useState(0)
   const pages = Math.max(1, Math.ceil((cards.length * 164 - 8) / 330))
   const onScroll = (e: React.UIEvent<HTMLDivElement>) => {
@@ -200,7 +202,8 @@ export function HandRow({ cards, onCard, short }: { cards: { key: string; card: 
       <div onScroll={onScroll} style={{ flex: '1 1 0', minHeight: 0, display: 'flex', gap: 8, margin: '0 -12px 0 0', paddingRight: 40, paddingBottom: 4, overflowX: 'auto', overflowY: 'hidden',
         scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none',
         WebkitMaskImage: 'linear-gradient(90deg, #000 82%, transparent)', maskImage: 'linear-gradient(90deg, #000 82%, transparent)' }}>
-        {cards.map(c => <HandCardJ key={c.key} card={c.card} anchor={'hand:' + c.key} short={short} onPress={() => onCard(c.key)} />)}
+        {gap ? <div aria-label="Sealed from your hand" style={{ flex: 'none', width: 156, height: '100%', boxSizing: 'border-box', border: '2px dashed rgba(143,211,208,.6)', borderRadius: 6 }} /> : null}
+        {cards.map(c => <HandCardJ key={c.key} card={c.card} anchor={'hand:' + c.key} short={short} glow={glow === c.key} onPress={() => onCard(c.key)} />)}
       </div>
       {pages > 1 ? (
         <div aria-hidden style={{ flex: 'none', display: 'flex', gap: 5, justifyContent: 'center', marginTop: -4 }}>
@@ -223,7 +226,7 @@ function Pile({ face, count, zone }: { face?: CardFaceData; count: string; zone?
       {zone !== undefined ? (
         <div style={{ position: 'absolute', inset: 0, borderRadius: 4, border: '2px solid ' + night.mystic, background: night.tfCard, color: night.mystic, display: 'flex', flexDirection: 'column',
           alignItems: 'center', justifyContent: 'center', gap: 2, boxShadow: '2px 2px 0 #000' }}>
-          <span style={{ fontSize: 14 }}>✦</span><span style={{ fontFamily: font.display, fontSize: 13 }}>{zone}</span>
+          <Flourish size={13} /><span style={{ fontFamily: font.display, fontSize: 13 }}>{zone}</span>
         </div>
       ) : face ? (
         <div style={{ position: 'absolute', inset: 0, borderRadius: 4, border: '2px solid ' + color.ink, background: color.card, color: color.ink, display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '2px 2px 0 #000' }}>
@@ -378,7 +381,9 @@ export function TransformView(p: { kind: 'transform' | 'revert'; from: CardFaceD
   return (
     <div role="alertdialog" aria-label={(tf ? 'Transform: ' : 'Revert: ') + p.from.name} style={{ position: 'fixed', inset: 0, zIndex: 47, overflow: 'hidden', background: night.ground }}>
       <div className="dc-anim dc-fade-in" style={{ position: 'absolute', inset: 0, ...mo({ '--d': '200ms' }) }}>
-        <RaysLayer a={night.ground} b={tf ? '#173b3f' : '#3d3127'} spin={false} />
+        <div className="dc-anim dc-spin dc-ease-linear" style={{ position: 'absolute', inset: 0, ...mo({ '--d': '900ms', '--t': '200ms', '--rot': '30deg' }) }}>
+          <RaysLayer a={night.ground} b={tf ? '#173b3f' : '#3d3127'} spin={false} />
+        </div>
       </div>
       <DcFrame on="none" style={{ color: color.card }}>
         <div style={{ flex: 'none', textAlign: 'center', paddingTop: 6 }}>

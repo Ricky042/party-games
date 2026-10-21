@@ -273,6 +273,32 @@ describe('Justice League Dark: the rulebook examples', () => {
     expect(s.superVillains).toBe(1)
   })
 
+  it('a borrowed Location that is Sealed goes back to its owner at the end of the turn (p. 13, Floronic Man)', () => {
+    let st = table({ p0: ['houdiniKey#60', 'floronicManWoodrue#60', 'punchJld#60'] })
+    st.players.p1.locations = ['myrra#60']
+    st = playCard(st, 'p0', 'houdiniKey#60')!
+    st = answerDc(st, 'p0', { cards: ['myrra#60'] })!
+    st = playCard(st, 'p0', 'floronicManWoodrue#60')!
+    st = answerDc(st, 'p0', { cards: [], option: 'transform' })!
+    expect(st.players.p0.scorePile).toContain('myrra#60')
+    expect(st.players.p1.locations).not.toContain('myrra#60')
+    st = endTurn(st, 'p0')!
+    expect(st.players.p0.scorePile).not.toContain('myrra#60')
+    expect(st.players.p1.locations).toContain('myrra#60')
+  })
+
+  it('a card Incorporeal plays goes back to the Line-Up when it leaves play, instead of being Sealed', () => {
+    let st = table({ p0: ['incorporeal#60', 'punchJld#60'] })
+    st.lineUp = ['witchmarkedManitouDawn#60', 'ember#60', 'nickNecro#60', 'ankhPortal#60', 'dreamstone#60']
+    const w = st.weaknesses.length
+    st = playCard(st, 'p0', 'incorporeal#60')!
+    st = answerDc(st, 'p0', { cards: ['witchmarkedManitouDawn#60'] })!
+    st = answerDc(st, 'p0', { cards: [], option: 'yes' })!
+    expect(st.players.p0.scorePile).not.toContain('witchmarkedManitouDawn#60')
+    expect(st.lineUp[0]).toBe('witchmarkedManitouDawn#60')
+    expect(st.weaknesses.length).toBe(w)   // not Sealed, so no Weakness for anyone
+  })
+
   it('survives a trip through Firebase', () => {
     const st = started(3)
     const back = normalizeDc(JSON.parse(JSON.stringify(st)))

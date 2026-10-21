@@ -191,8 +191,10 @@ export function TravelTag({ text, from, to, delay = 0, dur = 380, dark = false }
 }
 
 /** A ring bursting out: halftone ring (gold), ink splat, grey puff. */
-export function Ring({ at, size, delay = 0, tone = 'gold', dur = 480 }: { at: { x: number; y: number }; size: number; delay?: number; tone?: 'gold' | 'ink' | 'puff'; dur?: number }) {
-  const bg = tone === 'gold' ? 'radial-gradient(circle, ' + color.gold + ' 2px, transparent 2.6px) 0 0 / 8px 8px'
+export function Ring({ at, size, delay = 0, tone = 'gold', dur = 480 }: { at: { x: number; y: number }; size: number; delay?: number; tone?: 'gold' | 'ink' | 'puff' | 'mystic'; dur?: number }) {
+  // mystic: Justice League Dark's seal medal pulsing (README §5, Seal)
+  const bg = tone === 'mystic' ? 'radial-gradient(circle, transparent 54%, rgba(143,211,208,.55) 56%, rgba(143,211,208,.55) 66%, transparent 68%)'
+    : tone === 'gold' ? 'radial-gradient(circle, ' + color.gold + ' 2px, transparent 2.6px) 0 0 / 8px 8px'
     : tone === 'ink' ? 'radial-gradient(circle, ' + color.ink + ' 0 40%, transparent 41%)' : 'radial-gradient(circle, rgba(111,101,90,.75) 0 45%, transparent 46%)'
   return (
     <div className={anim('ring', dur, delay, 'out', true)} style={{ ...place(boxAt(at, size, size)), borderRadius: '50%', background: bg, opacity: 0, zIndex: 1,

@@ -129,10 +129,14 @@ function banner(st: DcState, pid: string, inst: string, how: 'seal' | 'destroy' 
 /** Seal: into pid's score pile, from wherever it is. A card they didn't own is gained. Then what Sealing sets off:
  *  their character, their Ongoing Locations, and the card's own blue banner. False when the card wasn't found. */
 export function seal(st: DcState, pid: string, inst: string): boolean {
+  if (returnsToLineUp(st, inst)) return false
   const owned = owns(st, pid, inst)
+  // a Location only controlled for the turn: Sealed for now, back where it was at the end of the turn
+  const lent = st.turn?.borrowed.find(b => b.control && b.inst === inst)
   const from = pull(st, inst)
   if (!from) return false
   P(st, pid).scorePile.push(inst)
+  if (lent) st.turn!.borrowed.push({ ...lent, sealed: true })
   if (!owned) noteGained(st, pid, inst)
   log(st, 'seal', pid, inst, from.owner && from.owner !== pid ? from.owner : undefined, { from: from.from, slot: from.slot })
   if (onTurn(st, pid)) {
@@ -155,6 +159,7 @@ export function seal(st: DcState, pid: string, inst: string): boolean {
 
 /** Destroy: into the destroyed pile, or a Weakness or Mystic Ritual back to its stack. */
 export function destroyCard(st: DcState, pid: string, inst: string): boolean {
+  if (returnsToLineUp(st, inst)) return false
   const from = pull(st, inst)
   if (!from) return false
   const id = baseId(inst)
@@ -164,6 +169,19 @@ export function destroyCard(st: DcState, pid: string, inst: string): boolean {
   log(st, 'destroy', pid, inst, undefined, { from: from.from, slot: from.slot })
   if (onTurn(st, pid)) bump(st, 'destroyed')
   banner(st, pid, inst, 'destroy')
+  return true
+}
+
+/** Incorporeal's card leaving play goes straight back to the Line-Up (rulebook: "Return it at end of turn or when it
+ *  leaves play"). True when it did, so the Seal or destroy that was moving it doesn't happen. */
+function returnsToLineUp(st: DcState, inst: string): boolean {
+  const t = st.turn
+  const b = t?.borrowed.find(x => x.returns && x.inst === inst)
+  if (!t || !b) return false
+  t.borrowed = t.borrowed.filter(x => x !== b)
+  if (b.slot >= 0 && b.slot < st.lineUp.length && !st.lineUp[b.slot]) st.lineUp[b.slot] = inst
+  else st.lineUp.push(inst)
+  log(st, 'refill', '', undefined, undefined, { slots: [st.lineUp.indexOf(inst)] })
   return true
 }
 
@@ -671,7 +689,15 @@ function turnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
       p.discard.push(...p.hand)
       p.hand = []
       for (const b of t.borrowed) {
-        if (b.control) continue
+        if (b.control) {
+          // a borrowed Location that was Sealed goes back where it was
+          if (b.sealed && remove(p.scorePile, b.inst)) {
+            if (b.owner) P(st, b.owner).locations.push(b.inst)
+            else if (b.slot >= 0 && b.slot < st.lineUp.length && !st.lineUp[b.slot]) st.lineUp[b.slot] = b.inst
+            else st.lineUp.push(b.inst)
+          }
+          continue
+        }
         if (b.owner) P(st, b.owner).deck.unshift(b.inst)
         else if (b.slot >= 0 && b.slot < st.lineUp.length && !st.lineUp[b.slot]) st.lineUp[b.slot] = b.inst
         else st.lineUp.push(b.inst)
