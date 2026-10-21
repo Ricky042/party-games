@@ -204,7 +204,8 @@ with a mystic edge before it flies. Nothing from the design is left unbuilt.
 **Fixes from the phone (2026-10-21):** in Seal mode a tapped row opens the card in full first, as when buying, with
 SEAL IT (or PICK TO SEAL when several may be Sealed); Seal mode rows share the rack's height evenly; a Surge slides in and
 flips once (the batch leaves a Surged slot out of its refill flip); a Seal of yours from somewhere not on screen rises
-mid-screen to the medal; the hand cards' picture is about 45% of the card.
+mid-screen to the medal; the hand cards' picture is about 45% of the card; a choice between options with no card of its own (Mystic Ritual's
+Surge or not) draws the asking card in full above the buttons, as a Transform's choice does.
 
 **Still not checked:** the look on phones, at 375 × 812 and 375 × 667; solo test mode with this set (its lobby has the
 set choice, so it should work as is).

@@ -417,6 +417,9 @@ export function ChoiceView(p: {
   const go = n === 1 ? `${p.verb} ${names[0]}` : n === 0 ? `${p.verb} NOTHING` : `${p.verb} ${n} CARDS`
   const need = p.counts ? p.counts.find(x => x > n) ?? limit : Math.max(p.min, 1)
   const waiting = need === 1 ? `PICK A CARD TO ${p.verb}` : `PICK ${need} CARDS TO ${p.verb}`
+  const dark = useDcNight()
+  // the options' buttons are sized for a card drawn in full above them
+  const big = p.cards.length === 1 || (dark && !p.cards.length)
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 45 }}>
       <DcFrame>
@@ -437,11 +440,12 @@ export function ChoiceView(p: {
           // A pick between options (Two-Face's odd or even, Black Manta's destroy or discard): big, in the middle of the
           // screen, with the question above them, not small under the header.
           <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 12 }}>
-            {p.cards.length === 1 ? (
+            {p.cards.length === 1 || (dark && !p.cards.length) ? (
               // one card (a Transform, a look at a deck): drawn in full, so every word can be read without READ; the
-              // picture gives up height first on a short phone
+              // picture gives up height first on a short phone. Justice League Dark draws the asking card (Mystic
+              // Ritual's Surge or not) the same way when the choice has no card of its own.
               <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center' }}>
-                <CardFace card={p.cards[0].card} variant="full" sfx={false} style={{ width: Math.min(viewW() - 40, 320), maxHeight: '100%', boxShadow: shadow.major }} />
+                <CardFace card={p.cards[0]?.card ?? p.source} variant="full" sfx={false} style={{ width: Math.min(viewW() - 40, 320), maxHeight: '100%', boxShadow: shadow.major }} />
               </div>
             ) : p.cards.length ? (
               <Hand align="start" maxRow={112} cards={p.cards.map(c => ({ key: c.key, card: c.card }))} onCardPress={p.onRead} onCardRead={p.onRead} style={{ flex: 'none' }} />
@@ -449,8 +453,8 @@ export function ChoiceView(p: {
             <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 17, lineHeight: 1.3, textAlign: 'center', padding: '0 6px' }}>{p.ask}</div>
             {p.options.map((o, i) => (
               <button key={o.id} onClick={() => p.onOption?.(o.id)} className="dc-anim dc-rise dc-ease-out"
-                style={{ minHeight: p.cards.length === 1 ? 58 : 84, background: color.card, border: '3px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.major,
-                  fontFamily: font.display, fontSize: o.label.length > 30 || p.cards.length === 1 ? 22 : 30, letterSpacing: '.04em', lineHeight: 1.05, color: color.ink, textAlign: 'center', padding: '10px 14px', cursor: 'pointer',
+                style={{ minHeight: big ? 58 : 84, background: color.card, border: '3px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.major,
+                  fontFamily: font.display, fontSize: o.label.length > 30 || big ? 22 : 30, letterSpacing: '.04em', lineHeight: 1.05, color: color.ink, textAlign: 'center', padding: '10px 14px', cursor: 'pointer',
                   ...mo({ '--d': '220ms', '--t': `${80 * i}ms` }) }}>{o.label.toUpperCase()}</button>
             ))}
           </div>
