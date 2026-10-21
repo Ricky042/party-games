@@ -223,7 +223,9 @@ stack with First Appearances, end-of-game scoring, undo, away players, `dcPatch`
    or copied, counting the score piles and the Transformation Zone).
 6. **Done, in part (2026-10-21).** **Screens** from the design handoff, then motion. See "Screens as built": the game is
    playable on phones in the night edition, with the ritual circle, the swiped hand and the stacks row.
-7. **Art:** a prompt per new card (ids that repeat a base card's end in `Jld`, so all art can share `public/dc-art/`) in `tools/dc-art/prompts.json`, generated with ComfyUI.
+7. **Done (2026-10-22).** **Art:** a picture for each of the set's 141 cards and characters (128 generated, 13 reused),
+   in `public/dc-art/` beside the base set's; prompts in `tools/dc-art/prompts-jld.json`, picks in `picks-jld.txt`
+   (`docs/games/dc.md`, "Card art").
 8. Solo test mode with the new set (not tried yet). **Done (2026-10-21):** the motion lab's Justice League Dark
    situations, at `/#/dc-lab/jld` (a button on Home beside the base set's lab): playing onto the circle, Surge and
    Seal from the Line-Up, Seal from the hand, Mystic Ritual's Surge, Transform, Revert, returning a Weakness, watching

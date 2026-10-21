@@ -11,13 +11,21 @@ OUT_DIR = os.environ.get('COMFY_OUT', r'A:\ComfyUI\ComfyUI\output\dc')
 DEST = os.path.join(ROOT, 'public', 'dc-art')
 SIZE = 512
 
-with open(os.path.join(ROOT, 'tools', 'dc-art', 'prompts.json'), encoding='utf-8') as f:
-    ids = [k.replace('hero:', '') for k in json.load(f)['cards']]
+ids, aliases = [], {}
+for name in ('prompts.json', 'prompts-jld.json'):
+    with open(os.path.join(ROOT, 'tools', 'dc-art', name), encoding='utf-8') as f:
+        sheet = json.load(f)
+    ids += [k.replace('hero:', '') for k in sheet['cards']]
+    aliases.update(sheet.get('aliases', {}))
 picks = dict(a.split('=') for a in sys.argv[1:] if '=' in a)
+# -id: leave that card out (it waits on a redo), and any card that reuses its picture
+skip = {a[1:] for a in sys.argv[1:] if a.startswith('-')}
 os.makedirs(DEST, exist_ok=True)
 
 made = 0
 for card in ids:
+    if card in skip:
+        continue
     files = sorted(glob.glob(os.path.join(OUT_DIR, f'{card}_*.png')))
     files = [f for f in files if re.fullmatch(rf'{re.escape(card)}_\d+_\.png', os.path.basename(f))]
     if not files:
@@ -33,6 +41,16 @@ for card in ids:
     full.resize((1024, 1024), Image.LANCZOS).save(os.path.join(DEST, f'{card}-1024.webp'), 'WEBP', quality=78, method=6)
     made += 1
 print(f'{made} images written to {DEST}')
+
+# A card that reuses another's picture (Justice League Dark's Punch, a character drawn as its card): copy the files.
+import shutil
+for card, src in aliases.items():
+    if src in skip:
+        continue
+    for suffix in ('', '-1024'):
+        a = os.path.join(DEST, f'{src}{suffix}.webp')
+        if os.path.exists(a):
+            shutil.copyfile(a, os.path.join(DEST, f'{card}{suffix}.webp'))
 
 # The list the app reads, so it only asks for images that exist (components/dc/artImages.ts).
 have = sorted(os.path.splitext(f)[0] for f in os.listdir(DEST) if f.endswith('.webp') and not f.endswith('-1024.webp'))

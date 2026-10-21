@@ -20,7 +20,7 @@ Last updated 2026-10-20.
 | Two Rooms and a Boom | basic game: deals roles and rooms, runs the clock | yes |
 | Harmonies | complete with bots and Nature's Spirits; 1–6 players (5–6 is our own variant, #127); first-game hints not built | yes |
 | 7 Wonders Duel | base game complete | yes |
-| DC Deck-Building Game | base set, 2–5 players, all cards automated, played on phones; the Reactions not built. Justice League Dark: rules and every card built, playable in a night edition, not yet played on phones; no art | yes (base set) |
+| DC Deck-Building Game | base set, 2–5 players, all cards automated, played on phones; the Reactions not built. Justice League Dark: rules, every card, the night edition and all its art built; not yet played on phones | yes (base set) |
 
 Home: the stack is Clocktower, Fake Artist, What On Earth, Harmonies, 7 Wonders Duel; beside it, Wingspan Pocket (a coming-soon placeholder, #133) and the DC Deck-Building Game. Spyfall and Two Rooms are on More games.
 
@@ -33,7 +33,6 @@ and the screens, in the existing Newsstand layouts with a night edition. Next:
 
 - **Play it on phones** (two or more), and check 375 × 667: nothing of the look has been seen yet. The rulings where the
   cards are vague are listed in `dc-jld.md`: confirm or change.
-- **Step 7, art:** prompts for about 140 cards (`tools/dc-art/`), ComfyUI, then picking.
 - **Step 8:** solo test mode with the new set, and motion-lab scenarios.
 - **The design's own layouts** (ritual circle, swiped hand, stacks row, full motion): `dc-jld.md`, "Not built".
 

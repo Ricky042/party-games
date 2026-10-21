@@ -72,6 +72,15 @@ drawing (`art.ts`) for a card without one. The pictures are generated locally an
 - `python_embededpython.exe toolsdc-artmake-webp.py [id=n ...]`: writes the webps (version n of a card, else the
   first) and rewrites `artImages.ts`. The versions in use are in `tools/dc-art/picks.txt` (pass its contents to rebuild).
 - The PNGs stay in ComfyUI's output folder (not committed); a redone card adds versions 3, 4, …
+- **Justice League Dark** (#170): `tools/dc-art/prompts-jld.json` has its own style line (1970s mystery and horror
+  comic, night lighting, violet, teal and crimson) and `aliases`: a card that reuses another's picture (Punch,
+  Vulnerability, Solomon Grundy, Swamp Thing from the base set; each character that is also a card), which
+  `make-webp.py` copies. `generate.mjs --set jld` and `contact-sheet.py --set jld` take one set; `make-webp.py -id`
+  leaves a card out while it waits on a redo. Its picks are `tools/dc-art/picks-jld.txt`; rebuild every picture with
+  `make-webp.py $(cat tools/dc-art/picks.txt) $(cat tools/dc-art/picks-jld.txt)`. The user picked on a page that shows
+  both versions and stores choices for Claude to read (an artifact; 16 cards needed a second round: name the object
+  close up, describe a shape the model mistakes, give figures their skin and hair). SDXL at two 1024 versions fills
+  the RTX 3080's 10 GB: if a run stalls on its last step, restart ComfyUI.
 
 ## Rules as built
 

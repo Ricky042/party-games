@@ -2,6 +2,7 @@
 #   A:\ComfyUI\python_embeded\python.exe tools\dc-art\contact-sheet.py              everything in output/dc
 #   A:\ComfyUI\python_embeded\python.exe tools\dc-art\contact-sheet.py punch kick   only these cards
 #   A:\ComfyUI\python_embeded\python.exe tools\dc-art\contact-sheet.py --from 3 bane only versions 3 and up
+#   ... contact-sheet.py --set jld                 only Justice League Dark's cards (prompts-jld.json)
 import glob, os, sys
 from PIL import Image, ImageDraw
 
@@ -10,7 +11,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CELL, COLS = 256, 4
 args = sys.argv[1:]
 first = int(args[args.index('--from') + 1]) if '--from' in args else 1   # --from 3: only versions 3 and up
-only = [a for i, a in enumerate(args) if a != '--from' and (i == 0 or args[i - 1] != '--from')]
+only = [a for i, a in enumerate(args) if a not in ('--from', '--set') and (i == 0 or args[i - 1] not in ('--from', '--set'))]
+if '--set' in args and args[args.index('--set') + 1] == 'jld':
+    import json
+    with open(os.path.join(HERE, 'prompts-jld.json'), encoding='utf-8') as f:
+        only = list(json.load(f)['cards'])
 num = lambda f: int(os.path.basename(f).rsplit('_', 2)[1])
 files = sorted(f for f in glob.glob(os.path.join(OUT_DIR, '*.png'))
                if (not only or os.path.basename(f).rsplit('_', 2)[0] in only) and num(f) >= first)
