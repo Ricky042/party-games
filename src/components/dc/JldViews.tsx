@@ -337,24 +337,24 @@ export function ScorePileBody({ rows, vp, onCard }: { rows: SealedRow[]; vp: num
             </div>
           </div>
         ) : (
-          <div style={{ width: 86, height: 86, flex: 'none', borderRadius: '50%', border: '2px dashed ' + color.muted, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center',
-            fontFamily: font.body, fontWeight: 700, fontSize: 11, lineHeight: 1.15, color: color.muted, padding: 8, boxSizing: 'border-box' }}>Nothing Sealed yet</div>
+          <div style={{ width: 86, height: 86, flex: 'none', borderRadius: '50%', border: '2px dashed ' + color.mutedOnInk, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center',
+            fontFamily: font.body, fontWeight: 700, fontSize: 11, lineHeight: 1.15, color: color.mutedOnInk, padding: 8, boxSizing: 'border-box' }}>Nothing Sealed yet</div>
         )}
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
-            <span style={{ fontFamily: font.display, fontSize: 30, lineHeight: 1, color: color.ink }}>{vp} VP</span>
-            <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12, letterSpacing: '.08em', color: color.muted }}>{types} TYPE{types === 1 ? '' : 'S'}</span>
+            <span style={{ fontFamily: font.display, fontSize: 30, lineHeight: 1, color: color.card }}>{vp} VP</span>
+            <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12, letterSpacing: '.08em', color: color.mutedOnInk }}>{types} TYPE{types === 1 ? '' : 'S'}</span>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '3px 10px' }}>
             {[...kinds.entries()].map(([t, n]) => (
-              <span key={t} style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.body, fontWeight: 600, fontSize: 11.5, color: color.ink }}>
-                <i style={{ width: 10, height: 10, borderRadius: 2, background: typeColor[t], border: '1.5px solid ' + color.ink, display: 'block' }} />{(typeLabel[t] || 'No type')} {n}
+              <span key={t} style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.body, fontWeight: 600, fontSize: 11.5, color: color.card }}>
+                <i style={{ width: 10, height: 10, borderRadius: 2, background: typeColor[t], border: '1.5px solid ' + color.card, display: 'block' }} />{(typeLabel[t] || 'No type')} {n}
               </span>
             ))}
           </div>
         </div>
       </div>
-      <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 600, fontSize: 12.5, lineHeight: 1.3, color: color.muted }}>
+      <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 600, fontSize: 12.5, lineHeight: 1.3, color: color.mutedOnInk }}>
         Out of your deck for good. Counts at the end. Super-Villains count as Villains.
       </div>
       <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6, paddingBottom: 6 }}>

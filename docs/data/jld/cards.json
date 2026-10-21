@@ -836,7 +836,7 @@
   "cost": 5,
   "vp": 1,
   "copies": 1,
-  "text": "You may gain a Location from the Line-Up or your score pile and put it into your hand. I you choose not to, +2 Power.",
+  "text": "You may gain a Location from the Line-Up or your score pile and put it into your hand. If you choose not to, +2 Power.",
   "tags": [
    "Gain"
   ],

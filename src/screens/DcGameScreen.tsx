@@ -93,6 +93,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const [menuOpen, setMenuOpen] = useState(false)
   /** a card opened in full from a choice (READ), over the choice */
   const [reading, setReading] = useState<string | null>(null)
+  // a choice waiting for you, stepped out of to look at your hand, the rack or your cards (a pill brings you back)
+  const [peek, setPeek] = useState(false)
   // Hand ↔ rack: the page being left stays drawn underneath while the new one slides over it.
   const [under, setUnder] = useState<'hand' | 'rack' | null>(null)
   const underTimer = useRef<number>()
@@ -210,7 +212,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   // The prompt waiting for you, and a fresh selection whenever it changes.
   const prompt: DcPrompt | undefined = gs?.pending && !gs.pending.answers[me] ? gs.pending.prompts[me] : undefined
   const promptKey = prompt ? `${gs!.pending!.id}` : ''
-  useEffect(() => { setSelected([]); setChoiceTab('') }, [promptKey])
+  useEffect(() => { setSelected([]); setChoiceTab(''); setPeek(false) }, [promptKey])
   useEffect(() => { if (prompt?.kind === 'defend') buzz() }, [promptKey, prompt?.kind])
 
   const seats = useMemo(() => (gs ? seatsOf(gs, me, isAway) : []), [gs, me, isAway])
@@ -288,7 +290,6 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   if (!p) return null
   const myTurn = t.pid === me
   const can = canAct(gs, me)
-  const turnPlayer = gs.players[t.pid]
   const jld = gs.set === 'jld'
 
   // ── Pieces every view uses ──
@@ -360,6 +361,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const banner = (
     <>
       {turnBanner ? <YourTurnBanner key={turnBanner} /> : null}
+      {peek && prompt ? <BackToCall name={faceOf(askingCardOf(prompt)).name} onPress={() => { setZoom(null); setSheet(null); setPeek(false) }} /> : null}
     </>
   )
   // Justice League Dark: your score pile, your abilities, what's in front of you (and Locations taken for the turn)
@@ -469,7 +471,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   }
 
   // ── Justice League Dark · Seal mode (README 06): Sealing from the Line-Up is picked on the rack's rows ──
-  if (jld && prompt && prompt.kind === 'choose' && prompt.verb === 'SEAL' && prompt.cards.length && prompt.cards.every(c => gs.lineUp.includes(c))) {
+  if (jld && prompt && !peek && prompt.kind === 'choose' && prompt.verb === 'SEAL' && prompt.cards.length && prompt.cards.every(c => gs.lineUp.includes(c))) {
     const eligible = prompt.cards.map(c => gs.lineUp.indexOf(c))
     const picks = selected.filter(c => prompt.cards.includes(c))
     const n = picks.length
@@ -488,6 +490,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: color.mutedOnInk, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{source} · SEAL {prompt.min === prompt.max ? prompt.max : 'UP TO ' + prompt.max}</div>
           <div style={{ fontFamily: font.display, fontSize: 19, letterSpacing: '.04em', color: color.card }}>{n} / {prompt.max} PICKED</div>
         </div>
+        <SecondaryButton onPress={() => { setZoom(null); setPeek(true) }}>Look</SecondaryButton>
         {prompt.min === 0 ? <SecondaryButton onPress={() => { setZoom(null); void save(s => answerDc(s, me, { cards: [] })) }}>Skip</SecondaryButton> : null}
         {valid && n > 0 ? <PrimaryButton onPress={() => sealNow(picks)}>SEAL {n === 1 ? cardOf(picks[0]).name.toUpperCase() : n}</PrimaryButton>
           : <WaitingButton>PICK A ROW</WaitingButton>}
@@ -516,7 +519,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   }
 
   // ── S5 · A choice a card asks for ──
-  if (prompt) {
+  if (prompt && !peek) {
     const act = actOf(prompt)
     // an option about cards (a Transform, a look at a deck) shows them; a choice offers its cards
     const cards: ChoiceCard[] = (prompt.kind === 'option' ? prompt.show ?? [] : prompt.cards).map(c => ({ key: c, card: faceOf(c, prompt.kind !== 'option'), pile: pileOf(gs, me, c) }))
@@ -534,7 +537,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
             where={reading === 'source' ? 'THE CARD ASKING' : (cards.find(c => c.key === readInst)?.pile ?? '').toUpperCase()} />
         </div>
       ) : null}
-      <ChoiceView compact={compact} onRead={setReading} source={faceOf(askingCardOf(prompt), false)} ask={prompt.text} verb={act.verb} stamp={act.stamp}
+      <ChoiceView compact={compact} onRead={setReading} onLook={() => { setReading(null); setPeek(true) }} source={faceOf(askingCardOf(prompt), false)} ask={prompt.text} verb={act.verb} stamp={act.stamp}
         min={prompt.min} max={prompt.max} counts={prompt.counts} cards={cards} selected={selected} tab={tab} onTab={setChoiceTab}
         onToggle={key => motion.finish() ?? setSelected(s => s.includes(key) ? s.filter(k => k !== key) : s.length >= (prompt.counts ? Math.max(...prompt.counts) : prompt.max) ? (prompt.max === 1 ? [key] : s) : [...s, key])}
         onConfirm={() => answer(selected)}
@@ -590,7 +593,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const note = jld ? zoomNote(gs, me, c, isSv) : fa ? `First Appearance (already happened): ${attackText(baseId(c), true)}` : ''
     return (
       <CardView card={isSv ? { ...faceOf(c, false), cost: price } : faceOf(c, false)} where={where} power={myTurn ? t.power : 0} onBack={() => setZoom(null)} action={action}
-        footer={note ? <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: cardOf(c).transformed ? color.mutedOnInk : color.muted }}>{note}</div> : undefined} />
+        footer={note ? <div style={{ whiteSpace: 'pre-line', fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: cardOf(c).transformed ? color.mutedOnInk : color.muted }}>{note}</div> : undefined} />
     )
   }
 
@@ -652,8 +655,9 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     )
   }
 
-  // ── S2 · Your turn ──
-  if (myTurn) {
+  // ── S2 · Your turn ── (once you've pressed END TURN, what's left of it (a Reward, the next Super-Villain's reveal and
+  // attack) plays out over the watching screen, on the player who's next, not over your hand)
+  if (myTurn && !t.ending) {
     const waitingOn = gs.pending ? Object.keys(gs.pending.prompts).filter(id => !gs.pending!.answers[id]).map(id => gs.players[id]?.name).filter(Boolean) : []
     const note = waitingOn.length ? `Waiting for ${waitingOn.join(' and ')}…`
       : p.heroDown ? `No ${heroName(p.hero)} bonus: frozen`
@@ -691,26 +695,43 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     )
   }
 
-  // ── S3 · Someone else's turn ──
-  const next = foesOf(gs, t.pid)[0]
+  // ── S3 · Someone else's turn ── (or yours ending: the player who's next, with nothing played yet)
+  const ending = myTurn
+  const wid = ending ? foesOf(gs, me)[0] ?? me : t.pid
+  const wp = gs.players[wid]
+  const next = foesOf(gs, wid)[0]
   const live = [...gs.log].reverse().filter(e => e.n > lastN(gs, x => x.kind === 'turn') && e.kind !== 'turn').slice(0, 2).reverse().map(e => logLine(gs, e)).join(' ')
-  const turnAway = isAway(t.pid)
+  const turnAway = isAway(wid)
   return (
-    <WatchView seats={seats} onSeat={onSeat} note={next === me ? 'You’re next' : undefined} name={turnPlayer?.name ?? ''}
-      heroLine={turnPlayer?.hero ? `${heroName(turnPlayer.hero)} · ${heroText(turnPlayer.hero)}` : ''}
-      away={turnAway} awayLeft={turnAway ? awayLeft(t.pid) : undefined}
-      power={t.power} played={played} bought={t.gained.length ? faceOf(t.gained[t.gained.length - 1]) : null}
-      live={live || `${turnPlayer?.name ?? ''} is choosing what to play.`} lineUp={lineUp(false)}
+    <WatchView seats={seats} onSeat={onSeat} note={next === me ? 'You’re next' : undefined} name={wp?.name ?? ''}
+      heroLine={wp?.hero ? `${heroName(wp.hero)} · ${heroText(wp.hero)}` : ''}
+      away={turnAway} awayLeft={turnAway ? awayLeft(wid) : undefined}
+      power={ending ? 0 : t.power} played={ending ? [] : played} bought={!ending && t.gained.length ? faceOf(t.gained[t.gained.length - 1]) : null}
+      live={live || (ending ? 'Your turn is ending.' : `${wp?.name ?? ''} is choosing what to play.`)} lineUp={lineUp(false)}
       youHero={heroName(p.hero)} handCount={p.hand.length} onHand={() => setSheet({ kind: 'piles', tab: 'hand' })} underHero={underCards} onUnder={readUnder}
       chipRow={jld ? (
-        <LocationChips locations={turnPlayer ? turnPlayer.locations.map(l => faceOf(l)) : []} onOpen={openInPlay} label={['IN FRONT', 'OF ' + (turnPlayer?.name ?? '').toUpperCase()]}
-          borrowed={borrowedChips(t.pid).map(b => (b.note.startsWith(p.name + "'s") ? { ...b, note: 'Yours · lent till end of turn' } : b))} />
+        <LocationChips locations={wp ? wp.locations.map(l => faceOf(l)) : []} onOpen={openInPlay} label={['IN FRONT', 'OF ' + (wp?.name ?? '').toUpperCase()]}
+          borrowed={ending ? [] : borrowedChips(t.pid).map(b => (b.note.startsWith(p.name + "'s") ? { ...b, note: 'Yours · lent till end of turn' } : b))} />
       ) : undefined} toast={toastEl}
-      medal={jld && turnPlayer ? { count: turnPlayer.scorePile.length, onOpen: () => setSheet({ kind: 'player', pid: t.pid }), label: 'theirs' } : undefined}
-      onSkip={dcAmHost && turnAway && canAct(gs, t.pid) ? () => void save(s => endTurn(s, t.pid)) : undefined}
+      medal={jld && wp ? { count: wp.scorePile.length, onOpen: () => setSheet({ kind: 'player', pid: wid }), label: 'theirs' } : undefined}
+      onSkip={!ending && dcAmHost && turnAway && canAct(gs, t.pid) ? () => void save(s => endTurn(s, t.pid)) : undefined}
       banner={banner} onHero={() => setHeroOpen(true)} />
   )
 })
+
+/** Stepped out of a choice: a gold pill above the bar, back to it. */
+function BackToCall({ name, onPress }: { name: string; onPress: () => void }) {
+  return (
+    // placed by the wrapper; the button rises (an animated element never carries its own transform)
+    <div style={{ position: 'fixed', left: 12, right: 12, bottom: 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 82px)', zIndex: 46, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
+    <button onClick={onPress} className="dc-anim dc-rise dc-ease-out"
+      style={{ pointerEvents: 'auto', maxWidth: '100%', minHeight: 44, padding: '0 16px', background: color.gold, color: color.ink, border: '2.5px solid ' + color.ink, borderRadius: 24,
+        boxShadow: '3px 3px 0 #000', fontFamily: font.display, fontSize: 18, letterSpacing: '.04em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', cursor: 'pointer' }}>
+      ▶ BACK TO YOUR CALL · {name.toUpperCase()}
+    </button>
+    </div>
+  )
+}
 
 /** Which pile a card a prompt offers is in, from the asked player's side: a tab label. */
 function pileOf(st: DcState, me: string, inst: string): string {
@@ -767,14 +788,16 @@ function footOf(st: DcState, me: string, inst: string): Partial<ReturnType<typeo
 function zoomNote(st: DcState, me: string, inst: string, isSv: boolean): string {
   const c = cardOf(inst)
   const parts: string[] = []
-  if (isSv && c.firstAppearance) parts.push(`First Appearance (already happened): ${attackText(baseId(inst), true)}`)
+  // a Nemesis's attack and Reward are left out of its text drawn in full (view.ts textOf): they're here, a line each
+  if (c.superVillain && c.firstAppearance) parts.push(`First Appearance${isSv ? ' (already happened)' : ''} — Attack: ${c.firstAppearance}`)
+  if (c.superVillain && c.reward) parts.push(`Reward: ${c.reward}`)
   for (const into of c.transformsInto ?? []) {
     const src = transformSource(st, me, into)
     const name = into === 'mysticRitual' ? 'a Mystic Ritual' : faceOf(into).name
     parts.push(`Transforms into ${name}: ${src === 'character' ? 'put in front of you' : src ? (src.from === 'scorePile' ? 'from your score pile' : src.from === 'transformZone' ? 'from the Transformation Zone' : src.from === 'kick' ? 'from its stack' : 'from the destroyed pile') : 'none left'}.`)
   }
   if (c.revertsTo) parts.push(`Reverts to ${faceOf(c.revertsTo).name}, from your score pile.`)
-  return parts.join(' ')
+  return parts.join('\n')
 }
 
 const typeWord = (inst: string) => {

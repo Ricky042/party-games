@@ -406,6 +406,8 @@ export function ChoiceView(p: {
   options?: { id: string; label: string }[]; onOption?: (id: string) => void; tab: string; onTab: (t: string) => void; compact: boolean
   /** open a card in full: one of the choices (its key), or the card asking ('source') */
   onRead?: (key: string) => void
+  /** step out to look at your hand, the rack, your cards; a pill there brings you back */
+  onLook?: () => void
 }) {
   const piles = [...new Set(p.cards.map(c => c.pile))]
   const shown = piles.length > 1 ? p.cards.filter(c => c.pile === p.tab) : p.cards
@@ -424,6 +426,7 @@ export function ChoiceView(p: {
     <div style={{ position: 'fixed', inset: 0, zIndex: 45 }}>
       <DcFrame>
         {/* the header, centred: the card asking (tap to read), its name and the question */}
+        {p.onLook ? <div style={{ flex: 'none', display: 'flex', margin: '-4px 0 -8px' }}><Pill onPress={p.onLook}>← Look at the table</Pill></div> : null}
         <div style={{ flex: 'none', display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'center', minHeight: 58 }}>
           {/* the card asking: tap it to read it */}
           <div role={p.onRead ? 'button' : undefined} aria-label={p.onRead ? 'Read ' + p.source.name : undefined} onClick={p.onRead ? () => p.onRead!('source') : undefined}

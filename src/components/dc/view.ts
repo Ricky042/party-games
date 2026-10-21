@@ -17,6 +17,9 @@ export function textOf(id: string, short = false): string {
   if (c.edition) {
     lines = lines.filter(l => l !== c.afterBanner && !/^\(.*\)\.?$/.test(l))
     if (short) lines = lines.map(l => l.replace(/^Ongoing: /, '')).filter(l => !/First Appearance/.test(l))
+    // a Nemesis drawn in full: its attack and Reward are drawn in their own bands under the text (the reveal, a card
+    // read in full), so they aren't printed twice
+    else if (c.superVillain) lines = lines.filter(l => !/First Appearance/.test(l) && !/^Reward: /.test(l))
   }
   // the printed lines stay apart (the card faces draw each as its own paragraph); one line when short and in a row
   return lines.join('\n') || (/^vulnerability/.test(id) ? 'Does nothing.' : '')

@@ -211,6 +211,12 @@ left and its words beside it. The Super-Villain and Mystic Ritual stacks are gre
 choice of cards (Papa Midnite) fills the screen: the rows share the height up to 190 each (150 on a short phone),
 shrink as cards are added, and sit centred with the header (both sets).
 
+**Looking away from a choice; the end of your turn (2026-10-21):** a choice a card asks for (and Seal mode) has a Look
+button: the choice steps aside for the usual screens (hand, rack, your cards, a player), and a gold BACK TO YOUR CALL pill
+returns to it, picks kept. Once you press END TURN, what's left of the turn (a Reward, the next Super-Villain's reveal and
+First Appearance) plays over the watching screen on the player who's next, not over your hand (both sets). The score
+pile tab's VP, legend and note are drawn in the night's light ink.
+
 **Still not checked:** the look on phones, at 375 × 812 and 375 × 667; solo test mode with this set (its lobby has the
 set choice, so it should work as is).
 
