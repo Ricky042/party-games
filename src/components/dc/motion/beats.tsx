@@ -8,7 +8,7 @@ import type { Box, Snapshot } from './anchors'
 import { A, centre, findEl, findPrefix, hold, kick, kickEl, release } from './anchors'
 import { powerGate } from './powerGate'
 import type { Step } from './sequencer'
-import { Beacon, BonusTag, CardBack, Coins, Comet, Cracks, ShowPanel, DiscFlip, FloatTag, FlyingCard, Glint, GlyphFlight, HeldCard, LineBurst, Motes, PillBody, RaysBurst, RefillFlip, RewardRead, Ring, Sfx, Sigil, Stamp, Streak, TornCard, TravelTag, TurnBanner, Veil, WhiteFlash, ZipLine, boxAt } from './pieces'
+import { Beacon, BonusTag, CardBack, Coins, Comet, Cracks, Shatter, ShowPanel, DiscFlip, FloatTag, FlyingCard, Glint, GlyphFlight, HeldCard, LineBurst, Motes, PillBody, RaysBurst, RefillFlip, RewardRead, Ring, Sfx, Sigil, Stamp, Streak, TornCard, TravelTag, TurnBanner, Veil, WhiteFlash, ZipLine, boxAt } from './pieces'
 import { night as nightTone } from '../tokens'
 import { T, ms } from './timing'
 import { viewH, viewW } from '../../../design/simulate'
@@ -334,6 +334,7 @@ function sealBeat(b: Beat, e: DcMotionEntry, k = 0, of = 1) {
       t0 += 800
     } else t0 += 0
     from = mid
+    b.ghost(t0 - 300, 700, <Sigil at={centre(mid)} size={Math.max(mid.w, mid.h) * 1.25} life={680} z={1} />)
     b.ghost(t0 - 300, 300, <HeldCard card={c.face(inst)} variant="tile" box={mid} />)
   }
   from ??= e.by !== c.me ? undefined : c.prev.get(A.cover) ?? screenMid(c, 132, 196)
@@ -341,10 +342,11 @@ function sealBeat(b: Beat, e: DcMotionEntry, k = 0, of = 1) {
   const variant = from && from.w > 150 && from.h < 120 ? 'row' : from && from.w > 120 ? 'tile' : 'mini'
   if (from) {
     // the lift, with the mystic edge; it folds away into the glyph at +360
-    b.ghost(t0, 400, <HeldCard card={c.face(inst)} variant={variant} box={from} leaveTo={boxAt(f, 12, 16)} leaveAt={300} leaveDur={100}>
+    b.ghost(t0, 400, <HeldCard card={c.face(inst)} variant={variant} box={from} leaveTo={boxAt(f, 12, 16)} leaveAt={300} leaveDur={100} >
       <div style={{ position: 'absolute', inset: -3, border: '3px solid ' + nightTone.mystic, borderRadius: 6, boxShadow: '0 0 16px rgba(143,211,208,.75)', pointerEvents: 'none' }} />
     </HeldCard>)
-    b.ghost(t0 + 60, 520, <Sigil at={f} size={Math.min(220, Math.max(from.w, from.h) * 1.25)} />)
+    // the magic circle behind the card, appearing with it (unless it already came with the card off a pile)
+    if (!(e.from === 'mainDeck' || e.from === 'deck') || c.prev.get(A.hand(inst))) b.ghost(t0, 440, <Sigil at={f} size={Math.min(220, Math.max(from.w, from.h) * 1.3)} life={420} z={1} />)
   }
   const m = centre(to)
   const dest = to
@@ -422,16 +424,21 @@ function surgeBeat(b: Beat, e: DcMotionEntry) {
  *  the Weakness leaves the hand downward to its stack and RETURNED stamps where it was (README §5). */
 function returnBeat(b: Beat, e: DcMotionEntry) {
   const c = b.c, inst = e.card!
-  const from = c.prev.get(A.hand(inst))
+  // where it sat in your hand: its own tile if it was drawn, else the place of its index in the hand as it is now
+  // (the screen before was the choice of two cards to discard, which doesn't show it)
+  const at = c.handBefore.indexOf(inst)
+  const keys = c.handNow
+  const near = keys.length ? c.now.get(A.hand(keys[Math.min(Math.max(0, at), keys.length - 1)])) : undefined
+  const from = c.prev.get(A.hand(inst)) ?? (near ? (at >= keys.length ? { ...near, x: near.x + near.w + 8 } : near) : undefined) ?? (e.by === c.me ? screenMid(c, 132, 196) : undefined)
   if (!from) return 0
   const btn = c.now.get('toRack')
-  const away = btn ? boxAt({ x: centre(btn).x, y: btn.y + 10 }, 24, 32) : { x: from.x, y: from.y + viewH(), w: from.w, h: from.h }
+  const away = btn ? boxAt({ x: centre(btn).x, y: btn.y + 10 }, 24, 32) : { x: from.x, y: from.y + viewH() * 0.6, w: from.w, h: from.h }
   // a sickly green lift, then it crumbles down into TO THE RACK (760 In-out), shedding flakes
   b.ghost(0, 460, <HeldCard card={c.face(inst)} variant="tile" box={from}>
     <div style={{ position: 'absolute', inset: -3, border: '3px solid #a9d49c', borderRadius: 6, boxShadow: '0 0 16px rgba(169,212,156,.8)', pointerEvents: 'none' }} />
   </HeldCard>)
-  b.ghost(440, 800, <FlyingCard card={c.face(inst)} variant="tile" from={from} to={away} mode="out" dur={760} lift={btn ? 60 : 0} r1={-30} />)
-  b.ghost(440, 600, <Motes at={centre(from)} n={10} spread={50} tone="#a9d49c" />)
+  b.ghost(420, 900, <Shatter card={c.face(inst)} variant="tile" box={from} toward={{ x: centre(away).x - from.x, y: centre(away).y - from.y }} dur={760} />)
+  b.ghost(420, 600, <Motes at={centre(from)} n={12} spread={56} tone="#a9d49c" />)
   b.ghost(500, 900, <Stamp text="RETURNED!" at={centre(from)} size={22} />)
   if (btn) {
     b.kick(1200, 'toRack', 'slam', 220, 'snap', { '--k': 1.1, '--ra': '0deg', '--rb': '0deg' })
@@ -575,8 +582,8 @@ function defeatNight(b: Beat, e: DcMotionEntry) {
   const pillName = e.by === c.me && c.now.has(A.scorePile) ? A.scorePile : A.seat(e.by)
   const pill = c.now.get(pillName) ?? seatOf(c, e.by) ?? boxAt({ x: W - 40, y: 70 }, 40, 40)
   b.lock = 1900
-  b.ghost(0, 2000, <Veil life={2000} />)
-  b.ghost(200, 1700, <RaysBurst at={m} size={Math.max(W, 660) * 1.1} life={1700} />)
+  b.ghost(0, 2000, <Veil life={2000} o={0.45} />)
+  b.ghost(200, 1700, <RaysBurst at={m} size={Math.max(W, 660) * 1.1} life={1700} o={0.45} />)
   b.ghost(0, 480, <FlyingCard card={card} variant="tile" from={from} to={mid} dur={460} lift={60} />)
   b.ghost(460, 860, <HeldCard card={card} variant="tile" box={mid} shake={{ at: 40, dur: 400 }} leaveTo={boxAt(centre(pill), 20, 28)} leaveAt={840} leaveDur={480} spin={-540}>
     <Cracks box={{ x: 0, y: 0, w: mid.w, h: mid.h }} delay={40} tone="#ffd2cc" />

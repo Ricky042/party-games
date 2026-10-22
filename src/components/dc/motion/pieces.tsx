@@ -293,10 +293,12 @@ export { centre }
 
 /** A seal sigil drawing on round a point (rim, ticks, a seven-point star), holding, fading: the build-up before a
  *  Seal or a Transform. `size` across; `turn` turns it the other way (the second sigil of a Transform). */
-export function Sigil({ at, size = 120, delay = 0, life = 520, turn = false, tone = night.mystic }: { at: { x: number; y: number }; size?: number; delay?: number; life?: number; turn?: boolean; tone?: string }) {
+export function Sigil({ at, size = 120, delay = 0, life = 520, turn = false, tone = night.mystic, z = 3 }: { at: { x: number; y: number }; size?: number; delay?: number; life?: number; turn?: boolean; tone?: string
+  /** 1 to sit behind a card drawn with it (a Seal: the circle behind the card) */
+  z?: number }) {
   const star = Array.from({ length: 7 }, (_, i) => { const a = (i * 4 * Math.PI * 2) / 7 - Math.PI / 2; return `${(12 + Math.cos(a) * 7.6).toFixed(2)} ${(12 + Math.sin(a) * 7.6).toFixed(2)}` }).join(' L')
   return (
-    <div style={{ ...place(boxAt(at, size, size)), zIndex: 3, pointerEvents: 'none' }}>
+    <div style={{ ...place(boxAt(at, size, size)), zIndex: z, pointerEvents: 'none' }}>
       <div className={anim('sigil', life, delay, 'inout')} style={{ width: '100%', height: '100%', opacity: 0, ...timing(life, delay, { '--rot': (turn ? -140 : 140) + 'deg' }) }}>
         <svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden style={{ overflow: 'visible', filter: 'drop-shadow(0 0 4px rgba(143,211,208,.8))' }}>
           <circle cx="12" cy="12" r="11" fill="none" stroke={tone} strokeWidth=".55" />
@@ -392,19 +394,21 @@ export function WhiteFlash({ delay = 0, dur = 260 }: { delay?: number; dur?: num
  *  starts dark and lifts (YOUR TURN's lights coming up). */
 export function Veil({ delay = 0, life = 1600, o = 0.75, lift = false }: { delay?: number; life?: number; o?: number; lift?: boolean }) {
   return lift
-    ? <div className={anim('fade-out', 600, delay, 'inout', true)} style={{ position: 'absolute', inset: 0, background: '#0b0806', opacity: o, zIndex: 1, pointerEvents: 'none', ...timing(600, delay) }} />
-    : <div className={anim('fade-out', 300, delay + life - 300, 'in', true)} style={{ position: 'absolute', inset: 0, zIndex: 1, pointerEvents: 'none', ...timing(300, delay + life - 300) }}>
+    ? <div className={anim('fade-out', 600, delay, 'inout', true)} style={{ position: 'absolute', inset: 0, background: '#0b0806', opacity: o, zIndex: 0, pointerEvents: 'none', ...timing(600, delay) }} />
+    : <div className={anim('fade-out', 300, delay + life - 300, 'in', true)} style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none', ...timing(300, delay + life - 300) }}>
         <div className={anim('desat', 400, delay, 'linear')} style={{ position: 'absolute', inset: 0, background: '#0b0806', opacity: 0, ...timing(400, delay, { '--o': o }) }} />
       </div>
 }
 
 /** Rays opening behind a big moment and turning (red for a defeat, mystic for a Transform), centred on a point. */
-export function RaysBurst({ at, size = 700, delay = 0, life = 1600, tone = 'red' }: { at: { x: number; y: number }; size?: number; delay?: number; life?: number; tone?: 'red' | 'mystic' }) {
+export function RaysBurst({ at, size = 700, delay = 0, life = 1600, tone = 'red', o = 0.5 }: { at: { x: number; y: number }; size?: number; delay?: number; life?: number; tone?: 'red' | 'mystic'; o?: number }) {
   return (
-    <div className={anim('fade-out', 300, delay + life - 300, 'in', true)} style={{ ...place(boxAt(at, size, size)), zIndex: 1, borderRadius: '50%', overflow: 'hidden', pointerEvents: 'none', ...timing(300, delay + life - 300) }}>
+    <div className={anim('fade-out', 300, delay + life - 300, 'in', true)} style={{ ...place(boxAt(at, size, size)), zIndex: 0, borderRadius: '50%', overflow: 'hidden', pointerEvents: 'none', ...timing(300, delay + life - 300) }}>
       <div className={anim('fade-in', 300, delay)} style={{ position: 'absolute', inset: 0, opacity: 0, ...timing(300, delay) }}>
+        <div style={{ position: 'absolute', inset: 0, opacity: o }}>
         <div className={anim('spin', life, delay, 'linear')} style={{ position: 'absolute', inset: 0, ...timing(life, delay, { '--rot': '40deg' }) }}>
           {tone === 'red' ? <RaysLayer a="#5a1712" b="#a3271c" spin={false} /> : <RaysLayer a="#2b2119" b="#173b3f" spin={false} />}
+        </div>
         </div>
       </div>
     </div>
@@ -464,6 +468,43 @@ export function RewardRead({ card, text, box, pill, delay = 0 }: { card: CardFac
           <span className={anim('wipe', 420, delay + 560, 'inout')} style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12.5, lineHeight: 1.2, display: 'inline-block', ...timing(420, delay + 560, { '--cx': '0%', '--cy': '50%' }) }}>{text}</span>
         </div>
       </div>
+    </div>
+  )
+}
+
+/** A pulse shot from one point to another (a First Appearance hitting a player's chip): a glowing dot on a short arc,
+ *  gone with a small burst where it lands. */
+export function Pulse({ from, to, delay = 0, dur = 260, tone = color.alarm, size = 12 }: { from: { x: number; y: number }; to: { x: number; y: number }; delay?: number; dur?: number; tone?: string; size?: number }) {
+  return (
+    <>
+      <div className={anim('fade-out', 80, delay + dur, 'in', true)} style={{ position: 'absolute', left: to.x, top: to.y, zIndex: 7, pointerEvents: 'none', ...timing(80, delay + dur) }}>
+        <div className={anim('arc', dur, delay, 'in')} style={{ ...timing(dur, delay, { '--dx': px(from.x - to.x), '--dy': px(from.y - to.y), '--k0': 1.4, '--kz': 1.2, '--lift': '28px', '--o0': 0 }) }}>
+          <i style={{ display: 'block', width: size, height: size, margin: `-${size / 2}px 0 0 -${size / 2}px`, borderRadius: '50%', background: '#fff', boxShadow: '0 0 0 3px ' + tone + ', 0 0 12px 5px ' + tone }} />
+        </div>
+      </div>
+      <Motes at={to} n={8} spread={22} delay={delay + dur} tone={tone} dur={320} />
+    </>
+  )
+}
+
+/** A card shattering into six shards that fly apart and fall (or spiral into `toward`, a point relative to the box's
+ *  own top-left), 30 apart. Drawn where the card was. */
+export function Shatter({ card, variant = 'tile', box, delay = 0, toward, dur = 640 }: { card: CardFaceData; variant?: 'mini' | 'row' | 'tile'; box: Box; delay?: number; toward?: { x: number; y: number }; dur?: number }) {
+  const shards = ['0 0, 52% 0, 42% 44%, 0 34%', '52% 0, 100% 0, 100% 32%, 60% 52%, 42% 44%', '0 34%, 42% 44%, 32% 100%, 0 100%', '42% 44%, 60% 52%, 70% 100%, 32% 100%', '60% 52%, 100% 32%, 100% 72%, 70% 100%', '100% 72%, 100% 100%, 70% 100%']
+  const cx = box.w / 2, cy = box.h / 2
+  return (
+    <div style={{ ...place(box), zIndex: 4, pointerEvents: 'none' }}>
+      {shards.map((poly, i) => {
+        const sx = [-1, 1, -1, 0, 1, 1][i], sy = [-1, -1, 0.5, 1, 0.5, 1][i]
+        const dx = toward ? toward.x - cx + sx * 8 : sx * (60 + i * 8)
+        const dy = toward ? toward.y - cy + sy * 6 : 140 + Math.abs(sy) * 60 + i * 12
+        return (
+          <div key={i} className={anim('arc-out', dur, delay + i * 30, 'in', true)} style={{ position: 'absolute', inset: 0, clipPath: 'polygon(' + poly + ')', willChange: 'transform, opacity',
+            ...timing(dur, delay + i * 30, { '--dx': px(dx), '--dy': px(dy), '--k1': toward ? 0.15 : 0.6, '--r1': '0deg', '--r0': ((i % 2 ? 1 : -1) * (toward ? 320 : 120 + i * 20)) + 'deg', '--lift': (toward ? 30 : 40 - i * 8) + 'px' }) }}>
+            <Body card={card} variant={variant} />
+          </div>
+        )
+      })}
     </div>
   )
 }

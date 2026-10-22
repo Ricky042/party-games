@@ -23,7 +23,7 @@ import { Caption, DcFrame, Label, Pill, RaysLayer, Shout, mo } from './Frame'
 import { viewH, viewW } from '../../design/simulate'
 import { RollingNumber } from './motion/RollingNumber'
 import { useShownPower } from './motion/powerGate'
-import { CardBack, Ring, Sfx, ShieldSplit, Stamp, ZipLine } from './motion/pieces'
+import { CardBack, Pulse, Ring, Sfx, ShieldSplit, Stamp } from './motion/pieces'
 import { CountedPile, HandRow, LineUpLine, RitualCircle, ScoreMedal, StacksRow, TinyPile } from './JldViews'
 import type { MedalData } from './JldViews'
 import { useDcNight } from './night'
@@ -706,7 +706,7 @@ export function RevealView(p: {
         </> : null}
         {/* the bolts, from the First Appearance to every chip (60 apart; an unavoidable one all at once, thicker) */}
         {geo && p.firstAppearance ? geo.chips.map((ch, i) => (
-          <ZipLine key={i} from={geo.from} to={{ x: ch.x + ch.w / 2, y: ch.y + 4 }} delay={boltAt(i)} dur={240} width={p.unavoidable ? 7 : 4} />
+          <Pulse key={i} from={geo.from} to={{ x: ch.x + ch.w / 2, y: ch.y + ch.h / 2 }} delay={boltAt(i)} dur={240} size={p.unavoidable ? 18 : 12} />
         )) : null}
         {geo?.badge && p.card.level ? <Ring at={geo.badge} size={70} tone="mystic" delay={900} dur={440} /> : null}
         {geo && p.unavoidable ? (() => {

@@ -228,4 +228,9 @@ describe('DC motion: Justice League Dark (round 3)', () => {
     const p = plan([{ kind: 'turn', by: 'p2' }], { ...night, turnBefore: 'p1', nameOf: () => 'Priya' })
     expect(p.pieces).toEqual(expect.arrayContaining(['Comet', 'TurnBanner']))
   })
+  it('a Weakness returned shatters out of where it sat in your hand (the screen before did not show it)', () => {
+    const p = plan([{ kind: 'return', card: 'weaknessJld#0' }], { ...night, handBefore: ['punchJld#0', 'weaknessJld#0', 'ankhPortal#0'], handNow: ['ankhPortal#0'],
+      now: screen([handTile('ankhPortal#0', 0), ['toRack', box(130, 720, 230, 52)]]) })
+    expect(p.pieces).toEqual(expect.arrayContaining(['HeldCard', 'Shatter', 'Motes', 'Stamp', 'FloatTag']))
+  })
 })

@@ -125,11 +125,13 @@ export function LineUpGrid(p: LineUpProps) {
         const eligible = p.seal ? p.seal.eligible.includes(i) : false;
         const picked = p.seal ? p.seal.picked.includes(i) : false;
         const ok = !p.readOnly && !p.seal && !!s.affordable;
+        // on your rack, a card you can't afford is greyed out (still tappable, to read)
+        const grey = !p.readOnly && !p.seal && !s.affordable;
         const first = s.card.text.split('\n')[0] ?? '';
         return (
           <div key={s.card.id + i} data-dc={'lineUp:' + i} role="button" aria-label={s.card.name + ', cost ' + s.card.cost + (ok ? ', you can afford it' : '')} onClick={() => p.onOpen?.(i)}
             style={{ position: 'relative', minHeight: 0, boxSizing: 'border-box', border: '2px solid ' + color.ink, borderRadius: 6, boxShadow: '2px 2px 0 #000', overflow: 'hidden',
-              display: 'flex', flexDirection: 'column', color: color.ink, background: typeTint[s.card.type], cursor: 'pointer', opacity: p.seal && !eligible ? 0.45 : 1 }}>
+              display: 'flex', flexDirection: 'column', color: color.ink, background: typeTint[s.card.type], cursor: 'pointer', opacity: p.seal && !eligible ? 0.45 : grey ? 0.5 : 1, filter: grey ? 'grayscale(.85)' : undefined }}>
             <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', borderBottom: '2px solid ' + color.ink }}>
               <CardArt cardId={s.card.id} type={s.card.type} iconSize={40} fit focus="center 30%" style={{ position: 'absolute', inset: 0 }} />
               <span style={{ position: 'absolute', left: 0, top: 0, minWidth: 24, height: 24, boxSizing: 'border-box', background: ok ? color.gold : color.white, borderStyle: 'solid', borderColor: color.ink,

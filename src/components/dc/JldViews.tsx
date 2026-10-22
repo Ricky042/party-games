@@ -16,7 +16,7 @@ import { color, font, night, radius, typeColor, typeLabel, typeTint } from './to
 import { PowerBurst, TypeMark } from './marks'
 import { Flourish, SealMark, TransformReadyMark } from './jldMarks'
 import { RollingNumber } from './motion/RollingNumber'
-import { Cracks, Motes, Sfx, Sigil, WhiteFlash } from './motion/pieces'
+import { Cracks, FloatTag, Motes, Sfx, Shatter, Sigil, WhiteFlash } from './motion/pieces'
 import { ms, prefersReduced } from './motion/timing'
 export { SealMark }
 import { viewH, viewW } from '../../design/simulate'
@@ -594,7 +594,8 @@ export function TransformView(p: { kind: 'transform' | 'revert'; from: CardFaceD
   useEffect(() => {
     if (p.sealed === undefined) return
     const n = p.sealed
-    const ts = tf ? [window.setTimeout(() => setCount(n), ms(1500))] : [window.setTimeout(() => setCount(n + 1), ms(1180)), window.setTimeout(() => setCount(n), ms(1250))]
+    // a Revert: Shazam! goes in (+1), then Billy comes out of the pile (−1) as he rises past it
+    const ts = tf ? [window.setTimeout(() => setCount(n), ms(1500))] : [window.setTimeout(() => setCount(n + 1), ms(1180)), window.setTimeout(() => setCount(n), ms(1750))]
     return () => ts.forEach(clearTimeout)
     // once, when the takeover opens
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -617,7 +618,7 @@ export function TransformView(p: { kind: 'transform' | 'revert'; from: CardFaceD
           <div aria-hidden style={{ position: 'absolute', left: '50%', top: '50%', width: 250, height: 250, margin: '-125px 0 0 -125px', borderRadius: '50%', border: '1.5px dashed rgba(143,211,208,.5)' }} />
           {/* round 3 §5: a great sigil draws round the middle and keeps turning, a second counter-turning (Transform);
               the impact at +900: a white flash, KRA-KOOM!, motes (a Revert: KRRRK! at +760, no flash) */}
-          <div aria-hidden style={{ position: 'absolute', left: '50%', top: '50%', width: 0, height: 0, zIndex: 2 }}>
+          <div aria-hidden style={{ position: 'absolute', left: '50%', top: '50%', width: 0, height: 0, zIndex: 0 }}>
             {tf ? <>
               <Sigil at={{ x: 0, y: 0 }} size={270} delay={200} life={1800} />
               <Sigil at={{ x: 0, y: 0 }} size={200} delay={260} life={1700} turn />
@@ -628,10 +629,9 @@ export function TransformView(p: { kind: 'transform' | 'revert'; from: CardFaceD
           {/* README §5: the old card dims (+200) and drops away (+480); the new one rises from the circle's centre (+760,
               snap). Each card's place and tilt are on a wrapper, never on the element that animates: an animated transform
               replaces an inline one, which dropped the tilt mid-move and snapped it back after (the "skipped frames"). */}
-          <div style={{ position: 'absolute', left: 4, top: '18%', transform: 'rotate(-13deg)', zIndex: 1 }}>
-            <div className={'dc-anim dc-arc-out dc-fwd ' + (tf ? 'dc-ease-inout' : 'dc-ease-in')} style={mo(tf
-              ? { '--d': '760ms', '--t': '900ms', '--dx': '0px', '--dy': '230px', '--k1': 0.1, '--r1': '0deg', '--r0': '-420deg', '--lift': '30px' }
-              : { '--d': '380ms', '--t': '800ms', '--dx': '0px', '--dy': '230px', '--k1': 0.1, '--r1': '0deg', '--r0': '-90deg', '--lift': '10px' })}>
+          <div style={{ position: 'absolute', left: 4, top: '18%', transform: 'rotate(-13deg)', zIndex: 2 }}>
+            {/* the whole card goes at the impact (gone in 1 ms), and its shards fly on into the medal */}
+            <div className="dc-anim dc-fade-out dc-fwd" style={mo({ '--d': '1ms', '--t': tf ? '900ms' : '800ms' })}>
               <div className={'dc-anim ' + (tf ? 'dc-tremble dc-ease-linear' : 'dc-dim dc-ease-out')} style={mo(tf ? { '--d': '600ms', '--t': '300ms' } : { '--d': '500ms', '--t': '250ms' })}>
                 <div style={{ position: 'relative' }}>
                   <CardFace card={p.from} variant="mini" style={{ width: cw, height: chh }} />
@@ -640,9 +640,10 @@ export function TransformView(p: { kind: 'transform' | 'revert'; from: CardFaceD
                 </div>
               </div>
             </div>
+            <Shatter card={p.from} variant="mini" box={{ x: 0, y: 0, w: cw, h: chh }} delay={tf ? 900 : 800} toward={{ x: 40, y: chh + 200 }} dur={tf ? 760 : 420} />
           </div>
           {p.to ? (
-            <div style={{ position: 'absolute', right: 0, top: '4%', bottom: '4%', display: 'flex', alignItems: 'center', transform: 'rotate(3deg)' }}>
+            <div style={{ position: 'absolute', right: 0, top: '4%', bottom: '4%', display: 'flex', alignItems: 'center', transform: 'rotate(3deg)', zIndex: 2 }}>
               {/* Transform: the new card rises from the circle's centre; Revert: out of the seal medal (README §5) */}
               <div className={'dc-anim dc-fly ' + (tf ? 'dc-ease-snap' : 'dc-ease-out')} style={{ display: 'flex', maxHeight: '100%', ...mo(tf
                 ? { '--d': '420ms', '--t': '920ms', '--k0': 0.6, '--o0': 0, '--dx': '-60px', '--dy': '40px' }
@@ -662,6 +663,10 @@ export function TransformView(p: { kind: 'transform' | 'revert'; from: CardFaceD
               <SealMark size={22} />
               {p.sealed !== undefined ? <span data-dc="tfCount" style={{ fontFamily: font.display, fontSize: 17, lineHeight: 1, marginTop: 2, color: color.white }}><RollingNumber value={count} /></span> : null}
             </div>
+            {p.sealed !== undefined ? <>
+              <FloatTag text="+1" at={{ x: 32, y: -4 }} delay={tf ? 1500 : 1180} />
+              {tf ? null : <FloatTag text="−1" at={{ x: 32, y: -4 }} delay={1750} dark />}
+            </> : null}
           </div>
         </div>
         <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 7 }}>
@@ -920,8 +925,9 @@ export function SpellSheet(p: { name: string; played: CircleCard[]; power: numbe
                   : (
                     // drawn at 166 × 186 and scaled, so every card has the same layout and its text grows with it
                     <div style={{ position: 'absolute', left: 0, top: 0, width: baseW, height: baseH, transform: `scale(${k})`, transformOrigin: '0 0', borderRadius: 6,
-                      boxShadow: i === n - 1 ? '0 0 0 3px ' + color.gold + ', 3px 3px 0 3px #000' : 'none' }}>
-                      <HandCardJ card={c.card} short={false} anchor="" width={baseW} picture="60%" />
+                      }}>
+                      <HandCardJ card={c.card} short={false} anchor="" width={baseW} picture={Math.round(Math.min(baseW - 4, baseH * 0.62)) + 'px'} />
+                      {i === n - 1 ? <i aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: 6, boxShadow: 'inset 0 0 0 4px ' + color.gold, pointerEvents: 'none', zIndex: 2 }} /> : null}
                     </div>
                   )}
                 <span className="dc-anim dc-slam dc-ease-snap" style={{ position: 'absolute', left: 5, top: 5, zIndex: 3, width: 24, height: 24, boxSizing: 'border-box', borderRadius: '50%', background: color.ink, color: color.card, border: '1.5px solid ' + color.card,
@@ -972,6 +978,20 @@ export function SpreadView(p: { title: string; piles: SpreadPile[]; start: strin
   const touchX = useRef<number | null>(null)
   const focusEl = useRef<HTMLDivElement>(null)
   const dragX = useRef(0)
+  const focusBox = useRef<HTMLDivElement>(null)
+  const [space, setSpace] = useState({ w: viewW() - 24, h: Math.round(viewH() * 0.42) })
+  useLayoutEffect(() => {
+    const el = focusBox.current
+    if (!el) return
+    const fit = () => setSpace({ w: el.clientWidth, h: el.clientHeight })
+    fit()
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null
+    ro?.observe(el)
+    return () => ro?.disconnect()
+  }, [])
+  // the card's size: 263 × 336 drawn, scaled to the space (less 8 for its shadow, and the arrows' room at the sides)
+  const FW = 263, FH = 336
+  const fk = Math.max(0.4, Math.min(1.35, (space.w - 96) / FW, (space.h - 8) / FH))
   const pile = p.piles.find(x => x.id === pileId) ?? first
   const list = pile.cards
   const i = Math.min(at, Math.max(0, list.length - 1))
@@ -1069,19 +1089,21 @@ export function SpreadView(p: { title: string; piles: SpreadPile[]; start: strin
               el.style.transform = ''
             }
           }}
-          style={{ flex: '1 1 0', minHeight: 0, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          ref={focusBox} style={{ flex: '1 1 0', minHeight: 0, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           {pile.hidden ? (
-            <div aria-label={pile.hidden + ' cards, hidden'} style={{ height: '100%', maxHeight: Math.round(Math.min(340, Math.max(263, viewW() - 112)) * 336 / 263), aspectRatio: '263 / 336', boxSizing: 'border-box', borderRadius: 8, border: '2.5px solid ' + color.ink, background: BACK,
+            <div aria-label={pile.hidden + ' cards, hidden'} style={{ width: Math.round(FW * fk), height: Math.round(FH * fk), boxSizing: 'border-box', borderRadius: 8, border: '2.5px solid ' + color.ink, background: BACK,
               boxShadow: '0 0 0 1.5px ' + color.card + ', 4px 4px 0 1.5px #000', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <span style={{ fontFamily: font.display, fontSize: 40, color: color.card, WebkitTextStroke: '1.5px ' + color.ink }}>{pile.hidden}</span>
             </div>
           ) : cur ? (
             <div key={pile.id + ':' + cur.key} ref={focusEl} data-dc="spreadFocus" role="button" aria-label={'Read ' + cur.card.name} onClick={() => p.onCard(cur.key, pile.id)}
               className={moved.how === 'pile' ? undefined : 'dc-anim ' + (moved.how === 'swipe' ? 'dc-fly dc-ease-out' : 'dc-rise dc-ease-snap')}
-              style={{ height: '100%', display: 'flex', justifyContent: 'center', cursor: 'pointer', ...mo(moved.how === 'swipe'
+              style={{ position: 'relative', width: Math.round(FW * fk), height: Math.round(FH * fk), flex: 'none', cursor: 'pointer', ...mo(moved.how === 'swipe'
                 ? { '--d': '300ms', '--t': '60ms', '--dx': (moved.dir * 160) + 'px', '--r0': (moved.dir * 8) + 'deg', '--o0': 0, '--k0': 1.03 }
                 : { '--d': '380ms', '--t': moved.how === 'open' ? '400ms' : '300ms', '--y': '60px' }) }}>
-              <CardFace card={cur.card} variant="full" sfx={false} style={{ width: Math.min(340, Math.max(263, viewW() - 112)), maxHeight: '100%', boxShadow: '4px 4px 0 #000' }} />
+              <div style={{ position: 'absolute', left: 0, top: 0, width: FW, height: FH, transform: `scale(${fk})`, transformOrigin: '0 0' }}>
+                <CardFace card={cur.card} variant="full" sfx={false} style={{ width: FW, height: FH, maxHeight: FH, boxShadow: '4px 4px 0 #000' }} />
+              </div>
             </div>
           ) : null}
           {list.length > 1 && !pile.hidden ? <>

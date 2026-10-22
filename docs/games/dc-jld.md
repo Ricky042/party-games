@@ -275,6 +275,13 @@ clip its cards (tilted ones and the gold ring sit over its edges). In the sheet 
 third of the space's height, so nine fit as they are and a few sit at the top; past nine the rows get shorter. Each is
 drawn as a hand card (166 wide, as tall as its cell, never squatter than 3 : 4) and scaled; it never scrolls.
 
+**From the phone (2026-10-23):** Your cards' big card is drawn at 263 × 336 and scaled to its space (it spilled over the
+stacks on a tall phone); the spell list's gold ring is drawn inside the card and its picture is square. On the rack a
+card you can't afford is greyed out. A defeat darkens the screen (not black) under everything of the moment. A Seal's
+magic circle sits behind the card and comes with it. The reveal shoots a pulse at each chip (it flashes red) instead of
+drawing a line. Transform and Revert shatter the old card into the medal, the circles behind the cards, +1 over the
+count (Revert: −1 as the base card leaves). A returned Weakness shatters out of where it sat in your hand.
+
 **Still not checked:** the look on phones, at 375 × 812 and 375 × 667; solo test mode with this set (its lobby has the
 set choice, so it should work as is).
 
