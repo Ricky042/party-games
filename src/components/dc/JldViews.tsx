@@ -203,7 +203,9 @@ const fitName = (name: string, width: number, max = 19) => Math.max(12, Math.min
 
 /** A card in the hand (README §2 "Hand card"): 156 wide, the picture full width with the cost on its corner, the name
  *  on one line, the blue banner, the text, and a foot line or strip (TRANSFORM READY, a Weakness to return). */
-export function HandCardJ({ card, onPress, short, anchor, glow, width = 166, fill }: { card: CardFaceData; onPress?: () => void; short: boolean; anchor: string; glow?: boolean; width?: number
+export function HandCardJ({ card, onPress, short, anchor, glow, width = 166, fill, picture }: { card: CardFaceData; onPress?: () => void; short: boolean; anchor: string; glow?: boolean; width?: number
+  /** the picture's share of the card's height (47% in the hand) */
+  picture?: string
   /** in the hand row: as tall as the row, as wide as that height makes it (a taller phone, a bigger card) */
   fill?: boolean }) {
   const tf = !!card.transformed
@@ -215,7 +217,7 @@ export function HandCardJ({ card, onPress, short, anchor, glow, width = 166, fil
       style={{ ...(glow ? mo({ '--d': '320ms', '--k': 1.25, '--ra': '4deg', '--rb': '0deg' }) : {}), flex: 'none', ...(fill ? { height: '100%', aspectRatio: '166 / 186', minWidth: width } : { width, height: '100%' }), scrollSnapAlign: 'start', background: tf ? night.tfCard : typeTint[card.type], color: ink, border: '2px solid ' + edge, borderRadius: 6,
         boxShadow: glow ? '0 0 0 3px ' + night.mystic + ', 0 0 26px rgba(143,211,208,.7)' : tf ? '0 0 0 2px ' + color.ink + ', 3px 3px 0 2px #000' : '3px 3px 0 #000', display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative', cursor: onPress ? 'pointer' : undefined }}>
       {/* round 3 §1: the picture is 47% of the card's height (a little less on a short phone, for the text) */}
-      <div style={{ flex: 'none', height: short ? 'max(76px, 41%)' : '47%', position: 'relative', borderBottom: '2px solid ' + edge }}>
+      <div style={{ flex: 'none', height: picture ?? (short ? 'max(76px, 41%)' : '47%'), position: 'relative', borderBottom: '2px solid ' + edge }}>
         <CardArt cardId={card.id} type={card.type} iconSize={short ? 58 : 76} dot={4} fit style={{ position: 'absolute', inset: 0 }} />
         <span style={{ position: 'absolute', left: 0, top: 0, minWidth: 26, height: 26, padding: '0 4px', boxSizing: 'border-box', background: tf ? night.mysticDeep : color.white,
           color: tf ? color.white : color.ink, border: 'solid ' + edge, borderWidth: '0 2px 2px 0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 18 }}>{card.cost}</span>
@@ -826,7 +828,8 @@ export function SpellSheet(p: { name: string; played: CircleCard[]; power: numbe
   useLayoutEffect(() => {
     const el = scroller.current
     if (!el) return
-    const fit = () => setArea({ w: el.clientWidth - 24, h: el.clientHeight - 8 })
+    // a margin all round: the latest card's gold ring and every card's shadow stand outside it
+    const fit = () => setArea({ w: el.clientWidth - 24 - 16, h: el.clientHeight - 8 - 16 })
     fit()
     window.addEventListener('resize', fit)
     return () => window.removeEventListener('resize', fit)
@@ -855,6 +858,9 @@ export function SpellSheet(p: { name: string; played: CircleCard[]; power: numbe
     const { at, ribbon } = ribbonBoxes()
     const box = el.getBoundingClientRect()
     const anims: Animation[] = []
+    el.querySelectorAll<HTMLElement>('[data-chrome]').forEach(x => {
+      anims.push(x.animate([{ opacity: open ? 0 : 1 }, { opacity: open ? 1 : 0 }], { duration: ms(open ? 220 : 120), delay: ms(open ? 300 : 0), easing: 'linear', fill: 'both' }))
+    })
     if (ribbon) {
       const shut = `inset(${Math.max(0, ribbon.top - box.top)}px 0 ${Math.max(0, box.bottom - ribbon.bottom)}px 0 round 0px)`
       const full = 'inset(0px 0 0px 0 round 14px 14px 0 0)'
@@ -896,14 +902,14 @@ export function SpellSheet(p: { name: string; played: CircleCard[]; power: numbe
       <div ref={panel} role="dialog" aria-label={p.name + '’s spell'} onTouchStart={onStart} onTouchEnd={onEnd}
         style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 49px)', background: night.band, color: color.card,
           borderTop: '2.5px solid ' + night.mystic, borderRadius: '14px 14px 0 0', boxShadow: '0 -6px 0 rgba(0,0,0,.35)', display: 'flex', flexDirection: 'column' }}>
-        <button onClick={close} aria-label="Close" style={{ flex: 'none', height: 22, padding: 0, background: 'transparent', border: 0, display: 'flex', justifyContent: 'center', alignItems: 'flex-start', paddingTop: 8, cursor: 'pointer' }}>
+        <button data-chrome onClick={close} aria-label="Close" style={{ flex: 'none', height: 22, padding: 0, background: 'transparent', border: 0, display: 'flex', justifyContent: 'center', alignItems: 'flex-start', paddingTop: 8, cursor: 'pointer' }}>
           <i style={{ width: 40, height: 5, borderRadius: 3, background: color.muted, display: 'block' }} />
         </button>
-        <div style={{ flex: 'none', display: 'flex', alignItems: 'baseline', gap: 8, padding: '0 12px 10px' }}>
+        <div data-chrome style={{ flex: 'none', display: 'flex', alignItems: 'baseline', gap: 8, padding: '0 12px 10px' }}>
           <span style={{ fontFamily: font.display, fontSize: 26, letterSpacing: '.04em', lineHeight: 1, whiteSpace: 'nowrap' }}>{p.name.toUpperCase()}’S SPELL</span>
           <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, color: color.mutedOnInk, whiteSpace: 'nowrap' }}>{n} played · {p.power} Power left</span>
         </div>
-        <div ref={scroller} style={{ flex: '1 1 0', minHeight: 0, overflow: 'hidden', padding: '4px 12px', display: 'flex', alignItems: 'flex-start', justifyContent: 'center' }}>
+        <div ref={scroller} style={{ flex: '1 1 0', minHeight: 0, overflow: 'hidden', padding: '12px 20px', display: 'flex', alignItems: 'flex-start', justifyContent: 'center' }}>
           {n === 0 ? <div style={{ padding: 24, textAlign: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 14, color: color.mutedOnInk }}>Nothing played yet.</div> : null}
           <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, ${cw}px)`, gridAutoRows: ch, gap: GAP, justifyContent: 'center', alignContent: 'start', alignSelf: 'stretch' }}>
             {p.played.map((c, i) => (
@@ -915,7 +921,7 @@ export function SpellSheet(p: { name: string; played: CircleCard[]; power: numbe
                     // drawn at 166 × 186 and scaled, so every card has the same layout and its text grows with it
                     <div style={{ position: 'absolute', left: 0, top: 0, width: baseW, height: baseH, transform: `scale(${k})`, transformOrigin: '0 0', borderRadius: 6,
                       boxShadow: i === n - 1 ? '0 0 0 3px ' + color.gold + ', 3px 3px 0 3px #000' : 'none' }}>
-                      <HandCardJ card={c.card} short={false} anchor="" width={baseW} />
+                      <HandCardJ card={c.card} short={false} anchor="" width={baseW} picture="60%" />
                     </div>
                   )}
                 <span className="dc-anim dc-slam dc-ease-snap" style={{ position: 'absolute', left: 5, top: 5, zIndex: 3, width: 24, height: 24, boxSizing: 'border-box', borderRadius: '50%', background: color.ink, color: color.card, border: '1.5px solid ' + color.card,
@@ -924,7 +930,7 @@ export function SpellSheet(p: { name: string; played: CircleCard[]; power: numbe
             ))}
           </div>
         </div>
-        <div style={{ flex: 'none', padding: '6px 12px calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 8px)', textAlign: 'center', fontFamily: font.body, fontWeight: 600, fontSize: 12, color: '#e1d6c2' }}>
+        <div data-chrome style={{ flex: 'none', padding: '6px 12px calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 8px)', textAlign: 'center', fontFamily: font.body, fontWeight: 600, fontSize: 12, color: '#e1d6c2' }}>
           In the order played · tap one to read it · swipe down to close
         </div>
       </div>
@@ -991,7 +997,7 @@ export function SpreadView(p: { title: string; piles: SpreadPile[]; start: strin
     const a = stack.getBoundingClientRect(), z = el.getBoundingClientRect()
     if (!z.width) return
     el.animate([{ transform: `translate(${a.left - z.left}px, ${a.top - z.top}px) scale(${a.width / z.width}, ${a.height / z.height}) rotateY(80deg)`, opacity: 0.6 }, { transform: 'none', opacity: 1 }],
-      { duration: ms(360), easing: 'cubic-bezier(.2,.8,.2,1)', delay: ms(60) })
+      { duration: ms(360), easing: 'cubic-bezier(.2,.8,.2,1)', delay: ms(60), fill: 'backwards' })
   }, [pile.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const rootEl = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -1013,7 +1019,7 @@ export function SpreadView(p: { title: string; piles: SpreadPile[]; start: strin
         </div>
         {p.sub ? <div style={{ flex: 'none', marginTop: -8, fontFamily: font.body, fontWeight: 600, fontSize: 12, color: color.mutedOnInk, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.sub}</div> : null}
         {/* the pile row: five or six stacks, spaced between */}
-        <div style={{ flex: 'none', height: 108, display: 'flex', justifyContent: p.piles.length < 5 ? 'flex-start' : 'space-between', gap: p.piles.length < 5 ? 12 : 0, alignItems: 'flex-start', paddingTop: 6, boxSizing: 'border-box' }}>
+        <div style={{ flex: 'none', height: 122, display: 'flex', justifyContent: p.piles.length < 5 ? 'flex-start' : 'space-between', gap: p.piles.length < 5 ? 12 : 0, alignItems: 'flex-start', padding: '14px 4px 0', boxSizing: 'border-box', overflow: 'visible' }}>
           {p.piles.map((x, k) => {
             const on = x.id === pile.id
             const empty = !x.cards.length && !x.hidden
@@ -1024,11 +1030,11 @@ export function SpreadView(p: { title: string; piles: SpreadPile[]; start: strin
                 style={{ width: 58, padding: 0, background: 'transparent', border: 0, color: color.card, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, cursor: 'pointer',
                   opacity: empty ? 0.45 : on ? 1 : 0.75, transform: on ? 'translateY(-6px)' : 'none', transition: 'transform .2s, opacity .2s' }}>
                 <span className={p.still ? undefined : 'dc-anim dc-rise dc-ease-out'} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, ...mo({ '--d': '320ms', '--t': (120 + 60 * k) + 'ms', '--y': '-30px' }) }}>
-                <span key={shook?.id === x.id ? 'shake' + shook.n : 'still'} className={shook?.id === x.id ? 'dc-anim dc-shake dc-ease-shake' : undefined} style={{ position: 'relative', width: 52, height: 70, boxSizing: 'border-box', borderRadius: 4, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                <span key={shook?.id === x.id ? 'shake' + shook.n : 'still'} className={shook?.id === x.id ? 'dc-anim dc-shake dc-ease-shake' : undefined} style={{ position: 'relative', width: 52, height: 70, flex: 'none', boxSizing: 'border-box', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center',
                   border: empty ? '2px dashed ' + color.mutedOnInk : '2px solid ' + color.ink, background: empty ? 'transparent' : BACK,
                   boxShadow: empty ? 'none' : on ? '0 0 0 3px ' + color.gold + ', 3px 3px 0 3px #000' : '0 0 0 1.5px ' + color.card + ', 3px 3px 0 1.5px #3d3127, 5px 5px 0 1.5px #000' }}>
                   {empty ? <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 8.5, letterSpacing: '.06em', color: color.mutedOnInk }}>EMPTY</span>
-                    : !showBack && top ? <CardArt cardId={top.card.id} type={top.card.type} iconSize={30} fit style={{ position: 'absolute', inset: 0 }} /> : null}
+                    : !showBack && top ? <CardArt cardId={top.card.id} type={top.card.type} iconSize={30} fit style={{ position: 'absolute', inset: 0, borderRadius: 2 }} /> : null}
                 </span>
                 <b style={{ fontFamily: font.display, fontWeight: 400, fontSize: 18, lineHeight: 1, marginTop: 6 }}>{count(x)}</b>
                 <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10, letterSpacing: '.05em', color: on ? color.gold : color.mutedOnInk, whiteSpace: 'nowrap' }}>{x.label}</span>
