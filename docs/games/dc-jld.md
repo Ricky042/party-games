@@ -269,7 +269,10 @@ out of the seat you tapped. Back from reading a card, the sheet and the spread a
 Lab situation 23 is the paid ability.
 
 **The ribbon and the sheet fitted (2026-10-22):** the ribbon is laid out left to right: the cards (up to four are a
-little bigger and spread without overlapping; more overlap), the caption in what's left (at least 100), and the star(60, the number alone) hanging off the ribbon's bottom-right corner with POWER beside it inside the ribbon, so nothing overlaps. In the sheet the cards fill the whole page whatever their number: each fills its grid cell, drawn as a handcard (166 wide, as tall as the cell's shape, never squatter than 3 : 4) and scaled, so all share one layout; it never scrolls.
+little bigger and spread without overlapping; more overlap), then the caption in everything that's left, running
+under the star (60, the number alone, no word), which hangs off the ribbon's bottom-right corner. In the sheet the
+cards fill the whole page whatever their number: each fills its grid cell, drawn as a hand card (166 wide, as tall as
+the cell's shape, never squatter than 3 : 4) and scaled, so all share one layout; it never scrolls.
 
 **Still not checked:** the look on phones, at 375 × 812 and 375 × 667; solo test mode with this set (its lobby has the
 set choice, so it should work as is).
