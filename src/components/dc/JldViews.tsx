@@ -734,8 +734,8 @@ export function WatchNight(p: {
 }) {
   const n = p.played.length
   const m = Math.max(0, n - 1)
-  // Left to right: the cards, then the caption in whatever is left (at least 100). The star hangs off the ribbon's
-  // bottom-right corner, POWER beside it, so the caption only keeps clear of its column (72).
+  // Left to right: the cards, then the caption in everything that's left (it runs under the star, which hangs off the
+  // ribbon's bottom-right corner over it). The cards keep the caption at least 100 + 72.
   // A few cards are a little bigger and spread out without overlapping; many overlap to keep the caption its room.
   const few = n <= 4
   const ew = few ? 60 : 52, eh = few ? 88 : 76, lw = few ? 66 : 62, lh = few ? 96 : 92
@@ -776,13 +776,11 @@ export function WatchNight(p: {
           )
         })}
         {n ? (
-          <div style={{ position: 'absolute', left: captionLeft, right: STAR_COL, top: 6, bottom: 20, zIndex: 20, display: 'flex', flexDirection: 'column', justifyContent: 'center', minWidth: 0 }}>
+          <div style={{ position: 'absolute', left: captionLeft, right: 12, top: 6, bottom: 6, zIndex: 20, display: 'flex', flexDirection: 'column', justifyContent: 'center', minWidth: 0 }}>
             {p.latest ? <b style={{ flex: 'none', fontFamily: font.display, fontWeight: 400, fontSize: 15.5, lineHeight: 1.1, color: color.gold, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.latest.name.toUpperCase()} ›</b> : null}
             <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 13.5, lineHeight: 1.22, color: color.card, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' } as React.CSSProperties}>{p.live}</span>
           </div>
         ) : null}
-        {/* POWER, inside the ribbon's foot, just left of the star */}
-        <span style={{ position: 'absolute', right: 74, bottom: 5, zIndex: 20, fontFamily: font.body, fontWeight: 700, fontSize: 11.5, letterSpacing: '.06em', color: night.mystic }}>POWER</span>
       </div>
       {/* their Power: the star, the number alone, hanging off the ribbon's bottom-right corner */}
       <div data-dc="burst" style={{ position: 'absolute', right: 10, bottom: -24, zIndex: 25, pointerEvents: 'none', filter: 'drop-shadow(2px 3px 0 #000)' }}>
@@ -833,15 +831,23 @@ export function SpellSheet(p: { name: string; played: CircleCard[]; power: numbe
     window.addEventListener('resize', fit)
     return () => window.removeEventListener('resize', fit)
   }, [])
+  // The grid fills the space whatever the number of cards: each card fills its cell. It's drawn as a hand card at a
+  // base size (166 wide; as tall as the cell's shape makes it, but never squatter than 3 : 4 of a hand card) and scaled
+  // to the cell, so every card has the same layout and its text grows with it. The column count is the one that gives
+  // the biggest scale.
   const GAP = 10, BW = 166, BH = 186
+  const N = Math.max(1, n)
   let cols = 1, k = 0
-  for (let c = 1; c <= Math.max(1, n); c++) {
-    const rows = Math.ceil(Math.max(1, n) / c)
-    const fitK = Math.min((area.w - GAP * (c - 1)) / c / BW, (area.h - GAP * (rows - 1)) / rows / BH)
+  for (let c = 1; c <= N; c++) {
+    const rows = Math.ceil(N / c)
+    const cellW = (area.w - GAP * (c - 1)) / c, cellH = (area.h - GAP * (rows - 1)) / rows
+    const fitK = Math.min(cellW / BW, cellH / (BH * 0.75))
     if (fitK > k) { k = fitK; cols = c }
   }
-  k = Math.max(0.3, Math.min(1.6, k))
-  const cw = Math.floor(BW * k), ch = Math.floor(BH * k)
+  k = Math.max(0.3, Math.min(2.4, k))
+  const rowsN = Math.ceil(N / cols)
+  const cw = Math.floor((area.w - GAP * (cols - 1)) / cols), ch = Math.floor((area.h - GAP * (rowsN - 1)) / rowsN)
+  const baseW = cw / k, baseH = ch / k
   const reduced = () => prefersReduced() || !!panel.current?.closest('[data-dc-reduced]')
   // where each card sits on the ribbon, and the ribbon itself, measured now (the ribbon is under the sheet)
   const ribbonBoxes = () => {
@@ -914,9 +920,9 @@ export function SpellSheet(p: { name: string; played: CircleCard[]; power: numbe
                   ? <div style={{ width: '100%', height: '100%', boxSizing: 'border-box', border: '2px dashed rgba(143,211,208,.6)', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 6, fontFamily: font.body, fontWeight: 600, fontSize: Math.max(10, 12.5 * k), color: night.mystic }}>{c.card.name}<br />Sealed</div>
                   : (
                     // drawn at 166 × 186 and scaled, so every card has the same layout and its text grows with it
-                    <div style={{ position: 'absolute', left: 0, top: 0, width: BW, height: BH, transform: `scale(${k})`, transformOrigin: '0 0', borderRadius: 6,
+                    <div style={{ position: 'absolute', left: 0, top: 0, width: baseW, height: baseH, transform: `scale(${k})`, transformOrigin: '0 0', borderRadius: 6,
                       boxShadow: i === n - 1 ? '0 0 0 3px ' + color.gold + ', 3px 3px 0 3px #000' : 'none' }}>
-                      <HandCardJ card={c.card} short={false} anchor="" width={BW} />
+                      <HandCardJ card={c.card} short={false} anchor="" width={baseW} />
                     </div>
                   )}
                 <span className="dc-anim dc-slam dc-ease-snap" style={{ position: 'absolute', left: 5, top: 5, zIndex: 3, width: 24, height: 24, boxSizing: 'border-box', borderRadius: '50%', background: color.ink, color: color.card, border: '1.5px solid ' + color.card,
