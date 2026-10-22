@@ -9,7 +9,7 @@ import type { LineUpProps } from './LineUp'
 import { CardFace } from './CardFace'
 import { CardArt } from './CardArt'
 import { Hand } from './Hand'
-import { LineUp } from './LineUp'
+import { LineUp, LineUpGrid } from './LineUp'
 import { LocationChips } from './LocationChips'
 import { PlayerStrip } from './PlayerStrip'
 import { Tabs } from './Sheet'
@@ -21,8 +21,9 @@ import { Caption, DcFrame, Label, Pill, RaysLayer, Shout, mo } from './Frame'
 import { viewH, viewW } from '../../design/simulate'
 import { RollingNumber } from './motion/RollingNumber'
 import { useShownPower } from './motion/powerGate'
-import { CardBack, Ring, Sfx } from './motion/pieces'
-import { HandRow, RitualCircle, StacksRow } from './JldViews'
+import { CardBack, Ring, Sfx, Stamp } from './motion/pieces'
+import { CountedPile, HandRow, LineUpLine, RitualCircle, ScoreMedal, StacksRow, TinyPile } from './JldViews'
+import type { MedalData } from './JldViews'
 import { useDcNight } from './night'
 import { UnavoidableMark } from './jldMarks'
 
@@ -49,11 +50,11 @@ const TOSS_Y = [2, -5, 4, -2, 6, -6, 1, 5, -4, 3, -1, 4]
  *  circle instead (final_A/dc-jld/README.md §2), small when watching or on a short phone. */
 function TableBand({ cards, power, compact, watching, note, bought, medal }: {
   cards: TableCard[]; power: number; compact: boolean; watching?: boolean; note?: string; bought?: CardFaceData | null
-  medal?: { count: number; onOpen: () => void; label: string }
+  medal?: MedalData
 }) {
   const dark = useDcNight()
   if (dark) {
-    return <RitualCircle cards={cards} power={<ShownPower value={power} />} small={!!watching || compact} note={note} medal={medal} bought={watching ? bought : undefined} />
+    return <RitualCircle cards={cards} power={<ShownPower value={power} />} powerN={power} small={!!watching || compact} note={note} medal={medal} bought={watching ? bought : undefined} />
   }
   const h = watching ? 136 : compact ? 118 : 150
   const w = watching ? 58 : compact ? 58 : 70
@@ -164,9 +165,12 @@ export function HandView(p: {
   /** Justice League Dark: a toast over the hand label (Sealed) */
   toast?: React.ReactNode
   /** Justice League Dark: your seal medal, on the ritual circle */
-  medal?: { count: number; onOpen: () => void; label: string }
+  medal?: MedalData
   /** Justice League Dark: a dashed gap where a card was just Sealed from the hand; a card just Transformed in, glowing */
   handGap?: boolean; handGlow?: string
+  /** Justice League Dark: the discard's top card (its picture on the tiny pile), and how many cards joined the rack
+   *  while you were on your table (TO THE RACK's "+n LINE-UP" badge) */
+  discardTop?: CardFaceData | null; rackNew?: number
 }) {
   const dark = useDcNight()
   return (
@@ -177,7 +181,10 @@ export function HandView(p: {
       <UnderHero cards={p.underHero} onOpen={p.onUnder} />
       <TableBand cards={p.played} power={p.power} compact={p.compact} note={p.note} medal={p.medal} />
       {/* TODO(DC Q13): 5c reads "YOUR HAND · 7 CARDS", the spec "YOUR HAND · 7". Using the spec. */}
-      <Label note={<>{dark ? 'Swipe · ' : ''}<span data-dc="deck">Deck <RollingNumber value={p.deck} flash /></span> · <span data-dc="discard">Discard <RollingNumber value={p.discard} flash /></span></>}>
+      <Label note={dark
+        // round 3 §1: tiny piles before the counts, a back and the discard's top picture; they are the deck and discard anchors
+        ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>Swipe · <TinyPile anchor="deck" back />Deck <RollingNumber value={p.deck} flash /> · <TinyPile anchor="discard" face={p.discardTop ?? undefined} empty={!p.discard} />Discard <RollingNumber value={p.discard} flash /></span>
+        : <><span data-dc="deck">Deck <RollingNumber value={p.deck} flash /></span> · <span data-dc="discard">Discard <RollingNumber value={p.discard} flash /></span></>}>
         YOUR HAND · <RollingNumber value={p.hand.length} />
       </Label>
       {p.hand.length ? (dark ? <HandRow cards={p.hand} onCard={p.onCard} short={p.compact} gap={p.handGap} glow={p.handGlow} /> : <Hand fill cards={p.hand} onCardPress={p.onCard} />) : (
@@ -185,7 +192,14 @@ export function HandView(p: {
       )}
       <BottomBar>
         {p.onUndo ? <SecondaryButton onPress={p.onUndo}>↶ Undo</SecondaryButton> : null}
-        <PrimaryButton onPress={p.onRack}>TO THE RACK · <ShownPower value={p.power} /> POWER →</PrimaryButton>
+        <div data-dc="toRack" style={{ flex: 1, minWidth: 0, display: 'flex', position: 'relative' }}>
+          <PrimaryButton onPress={p.onRack}>TO THE RACK · <ShownPower value={p.power} /> POWER →</PrimaryButton>
+          {/* round 3 §1: something joined the rack while you were here (a Surge); clears when you open the rack */}
+          {p.rackNew ? (
+            <span data-dc="rackBadge" style={{ position: 'absolute', right: -6, top: -10, zIndex: 2, background: night.mysticDeep, color: color.white, border: '1.5px solid ' + night.mystic, borderRadius: 4,
+              padding: '2px 6px 1px', fontFamily: font.display, fontSize: 13, letterSpacing: '.04em', whiteSpace: 'nowrap', boxShadow: '2px 2px 0 #000', pointerEvents: 'none' }}>+{p.rackNew} LINE-UP</span>
+          ) : null}
+        </div>
       </BottomBar>
       {p.toast}
       {p.banner}
@@ -208,6 +222,8 @@ export function RackView(p: {
   stacks?: React.ComponentProps<typeof StacksRow>; surged?: number
   /** Justice League Dark's Seal mode: the bar names the card and the limit (it replaces the usual bar) */
   sealBar?: React.ReactNode
+  /** Justice League Dark: your score pile, as a pill on the LINE-UP line */
+  medal?: MedalData
 }) {
   if (p.stacks) {
     const n = p.lineUp.slots.filter(x => x.kind === 'card').length
@@ -215,8 +231,13 @@ export function RackView(p: {
       <DcFrame>
         <PlayerStrip seats={p.seats} onSeatPress={p.onSeat} onHeroPress={p.onHero} />
         <StacksRow {...p.stacks} />
-        <Label note={[p.surged ? `${p.surged} Surged` : '', `Main deck ${p.lineUp.mainDeckCount}`, `Weakness ${p.lineUp.weaknessCount}`].filter(Boolean).join(' · ')}>LINE-UP · {n}</Label>
-        <LineUp {...p.lineUp} rowsOnly />
+        {/* round 3 §2: the LINE-UP line (the Weakness and main-deck piles, your score pile) and the Line-Up as a grid */}
+        <LineUpLine count={n} surged={p.surged}>
+          <CountedPile anchor="weakness" count={p.lineUp.weaknessCount} tone="#a9d49c" label="Weaknesses" />
+          <CountedPile anchor="mainDeck" count={p.lineUp.mainDeckCount} back label="Main deck" />
+          {p.medal ? <ScoreMedal count={p.medal.count} onOpen={p.medal.onOpen} bare /> : null}
+        </LineUpLine>
+        <LineUpGrid {...p.lineUp} />
         {p.sealBar ? <BottomBar>{p.sealBar}</BottomBar> : <BottomBar>
           <div data-dc="yourHand" style={{ display: 'flex' }}><SecondaryButton onPress={p.onHand}>← Hand</SecondaryButton></div>
           {p.onUndo ? <SecondaryButton onPress={p.onUndo}>↶ Undo</SecondaryButton> : null}
@@ -276,7 +297,7 @@ export function WatchView(p: {
   /** Justice League Dark: their chip row (their Ongoing cards, borrowed Locations), a toast, and their seal medal */
   chipRow?: React.ReactNode
   toast?: React.ReactNode
-  medal?: { count: number; onOpen: () => void; label: string }
+  medal?: MedalData
 }) {
   return (
     <DcFrame>
@@ -660,6 +681,14 @@ export function RevealView(p: {
       <Ring at={{ x: viewW() / 2, y: viewH() * 0.45 }} size={viewW() * 1.1} delay={700} dur={600} />
       <div style={{ position: 'absolute', inset: 0, zIndex: 60, pointerEvents: 'none' }}>
         <Sfx text="BOOM" at={{ x: viewW() * 0.72, y: viewH() * 0.2 }} size={56} delay={720} rb={10} out={800} />
+        {/* round 3 §5: the First Appearance hits every player (POW!); an unavoidable one turns the takeover upside
+            down (VWORRP!), and the shield over your chip splits: NO DEFENSE, then WHAM! */}
+        {dark && p.firstAppearance && !p.unavoidable ? <Sfx text="POW!" at={{ x: viewW() * 0.3, y: viewH() * 0.74 }} size={40} delay={1000} rb={-10} out={600} /> : null}
+        {dark && p.unavoidable ? <>
+          <Sfx text="VWORRP!" at={{ x: viewW() * 0.5, y: viewH() * 0.3 }} size={48} delay={600} rb={-6} mystic out={700} />
+          <Stamp text="NO DEFENSE" at={{ x: viewW() * 0.5, y: viewH() * 0.8 }} size={28} delay={1600} rb={-6} />
+          <Sfx text="WHAM!" at={{ x: viewW() * 0.72, y: viewH() * 0.7 }} size={44} delay={1950} rb={8} out={600} />
+        </> : null}
       </div>
       <div className="dc-anim dc-fade-in" style={{ position: 'absolute', inset: 0, ...mo({ '--d': '200ms', '--t': '600ms' }) }}>
         {dark ? <RaysLayer a={night.ground} b="#173b3f" /> : <RaysLayer a={color.villainBanner} b="#7a2a76" />}
@@ -680,6 +709,8 @@ export function RevealView(p: {
           ) : null}
         </div>
         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center', perspective: 800 }}>
+          {/* the Upside-Down Man: everything turns over (460), holds, and rights itself (420), from +560 */}
+          <div className={dark && p.unavoidable ? 'dc-anim dc-flipover dc-ease-inout' : undefined} style={{ display: 'flex', maxHeight: '100%', ...(dark && p.unavoidable ? mo({ '--d': '1300ms', '--t': '560ms' }) : {}) }}>
           <div className="dc-anim dc-arc" style={{ display: 'flex', maxHeight: '100%', position: 'relative',
             ...mo({ '--d': '560ms', '--dx': Math.round(viewW() * 0.42) + 'px', '--dy': Math.round(viewH() * 0.6) + 'px', '--k0': 0.22, '--kz': 1.05, '--r0': '18deg', '--lift': '80px', '--o0': 0.4 }) }}>
             <div aria-hidden className="dc-anim dc-flip-a dc-ease-in dc-fwd" style={{ position: 'absolute', inset: 0, zIndex: 2, ...mo({ '--d': '180ms', '--t': '330ms' }) }}><CardBack style={{ borderRadius: 8 }} /></div>
@@ -711,6 +742,7 @@ export function RevealView(p: {
                 </>
               ) : null} />
             </div>
+          </div>
           </div>
         </div>
         <div style={{ flex: 'none', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>

@@ -9,6 +9,7 @@ import { color, font, night, onGround, radius, shadow, typeLabel } from '../comp
 import { DcNight } from '../components/dc/night'
 import { faceOf, heroName } from '../components/dc/view'
 import { CardView, PilesView } from '../components/dc/Views'
+import { Stamp } from '../components/dc/motion/pieces'
 import type { PileTab } from '../components/dc/Views'
 import { baseId, cardOf, dcPatch, dcToLobby, fivesOf, ownedCards, startDc } from '../utils/dcLogic'
 
@@ -25,6 +26,8 @@ export function DcEndScreen({ game }: { game: GameHook }) {
   const { dcGameState: gs, myPlayerId: me, dcAmHost, updateRoomPaths, leaveGame, closeRoom } = game
   const [confirming, setConfirming] = useState<'leave' | 'close' | null>(null)
   const [shown, setShown] = useState(0)
+  // Justice League Dark's final count (round 3 §5): deck VP from +700, score pile VP from +1250, the winner at +2200
+  const [elapsed, setElapsed] = useState(0)
   // a player's cards (tap their row), and a card from them read in full
   const [viewing, setViewing] = useState<string | null>(null)
   const [tab, setTab] = useState('all')
@@ -34,17 +37,21 @@ export function DcEndScreen({ game }: { game: GameHook }) {
   // Count every row's VP up from 0, one row at a time, lowest first.
   useEffect(() => {
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    if (reduced) { setShown(1); return }
+    if (reduced) { setShown(1); setElapsed(99999); return }
     const start = Date.now()
     const iv = setInterval(() => {
-      const k = Math.min(1, (Date.now() - start) / 1500)
+      const el = Date.now() - start
+      const k = Math.min(1, el / 1500)
       setShown(k)
-      if (k >= 1) clearInterval(iv)
+      setElapsed(el)
+      if (el >= 2600) clearInterval(iv)
     }, 50)
     return () => clearInterval(iv)
   }, [])
   if (!gs) return null
   const winners = gs.winners ?? []
+  const part = (from: number, len: number) => Math.max(0, Math.min(1, (elapsed - from) / len))
+  const lit = elapsed >= 2200
   const ranked = [...scores].sort((a, b) => b.vp - a.vp || b.superVillains - a.superVillains)
   const rankOf = (pid: string) => {
     const s = ranked.find(x => x.pid === pid)!
@@ -88,8 +95,8 @@ export function DcEndScreen({ game }: { game: GameHook }) {
             </div>
             <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 6 }}>
               <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12, letterSpacing: '.1em', color: night.mystic }}>{gs.superVillains.length === 0 ? 'THE LAST SUPER-VILLAIN FELL' : 'THE LINE-UP RAN DRY'}</div>
-              <Shout size={46} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--k': 1.6 })}>
-                {winnerNames.length > 1 ? 'A TIE' : winnerNames[0] === 'YOU' ? 'YOU WIN' : `${winnerNames[0]} WINS`}
+              <Shout key={lit ? 'won' : 'count'} size={lit ? 46 : 38} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': lit ? '240ms' : '200ms', '--k': 1.6 })}>
+                {!lit ? 'THE FINAL COUNT' : winnerNames.length > 1 ? 'A TIE' : winnerNames[0] === 'YOU' ? 'YOU WIN' : `${winnerNames[0]} WINS`}
               </Shout>
               <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 14 }}>
                 {winners.length === 1 ? heroName(gs.players[winners[0]]?.hero ?? '') + ' · ' + (winnerScore?.vp ?? 0) + ' VP' : winnerNames.join(' & ') + ' · ' + (winnerScore?.vp ?? 0) + ' VP each'}
@@ -103,11 +110,14 @@ export function DcEndScreen({ game }: { game: GameHook }) {
               const villains = (q?.scorePile ?? []).filter(c => cardOf(c).superVillain).map(c => cardOf(c).name)
               const chip = (text: string, bg: string, fg: string) => <span style={{ background: bg, color: fg, borderRadius: 4, padding: '2px 6px 1px', fontFamily: font.body, fontWeight: 700, fontSize: 11.5, whiteSpace: 'nowrap' }}>{text}</span>
               const win = winners.includes(sc.pid)
+              const deckVp = sc.vp - (sc.pileVp ?? 0), pileVp = sc.pileVp ?? 0
+              const deckNow = Math.round(deckVp * part(700, 500)), pileNow = Math.round(pileVp * part(1250 + 80 * i, 450))
               return (
                 <div key={sc.pid} role="button" aria-label={'See ' + (q?.name ?? '') + '’s cards'} onClick={() => { setViewing(sc.pid); setTab('all') }}
-                  className="dc-anim dc-rise dc-ease-out" style={{ flex: 'none', minHeight: 84, display: 'flex', flexDirection: 'column', gap: 6, padding: '9px 11px', cursor: 'pointer',
-                    background: color.card, color: color.ink, border: '2px solid ' + color.ink, borderRadius: 8, boxShadow: win ? '0 0 0 3px ' + color.gold + ', 3px 3px 0 3px #000' : '3px 3px 0 #000',
-                    ...mo({ '--d': '220ms', '--t': `${300 + 120 * i}ms` }) }}>
+                  className="dc-anim dc-rise dc-ease-out" style={{ position: 'relative', flex: 'none', minHeight: 84, display: 'flex', flexDirection: 'column', gap: 6, padding: '9px 11px', cursor: 'pointer',
+                    background: color.card, color: color.ink, border: '2px solid ' + color.ink, borderRadius: 8, boxShadow: win && lit ? '0 0 0 3px ' + color.gold + ', 3px 3px 0 3px #000' : '3px 3px 0 #000',
+                    opacity: lit && !win ? 0.6 : 1, transition: 'opacity .2s, box-shadow .2s', ...mo({ '--d': '260ms', '--t': `${400 + 60 * i}ms` }) }}>
+                  {win && lit ? <Stamp text="WINNER!" at={{ x: 230, y: 16 }} size={22} rb={-8} /> : null}
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <HeroDisc hero={(q?.hero || undefined) as HeroId | undefined} size={30} />
                     <div style={{ flex: 1, minWidth: 0 }}>
@@ -116,11 +126,11 @@ export function DcEndScreen({ game }: { game: GameHook }) {
                       </div>
                       <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, color: color.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{heroName(q?.hero ?? '')}</div>
                     </div>
-                    <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 3, fontFamily: font.display, fontSize: 34, lineHeight: 1 }}><VpMark size={18} />{Math.round(sc.vp * Math.max(0, Math.min(1, shown * order.length - order.findIndex(x => x.pid === sc.pid))))}</div>
+                    <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 3, fontFamily: font.display, fontSize: 34, lineHeight: 1 }}><VpMark size={18} />{deckNow + pileNow}</div>
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-                    {chip('Deck ' + (sc.vp - (sc.pileVp ?? 0)), color.mutedOnInk, color.ink)}
-                    {chip('⦿ Score pile ' + (sc.pileVp ?? 0), night.mysticDeep, color.white)}
+                    {chip('Deck ' + deckNow, color.mutedOnInk, color.ink)}
+                    {elapsed >= 1250 + 80 * i ? <span className="dc-anim dc-slam dc-ease-snap" style={{ display: 'inline-flex', ...mo({ '--d': '220ms', '--k': 1.8 }) }}>{chip('⦿ Score pile ' + pileNow, night.mysticDeep, color.white)}</span> : chip('⦿ Score pile ' + 0, night.mysticDeep, color.white)}
                     {sc.weaknesses ? chip('Weakness ×' + sc.weaknesses + ' · −' + 2 * sc.weaknesses, color.muted, color.card) : null}
                   </div>
                   <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, lineHeight: 1.2, color: color.muted }}>

@@ -31,10 +31,13 @@ Done (2026-10-21): the card data, the design round (`design_handoff_party_games/
 engine split for two sets (`src/utils/dc/`), Justice League Dark's rules and every card (`jld.ts`, `jldCards.ts`),
 and the screens, in the existing Newsstand layouts with a night edition. Next:
 
-- **Play it on phones** (two or more), and check 375 × 667: nothing of the look has been seen yet. The rulings where the
-  cards are vague are listed in `dc-jld.md`: confirm or change.
-- **Step 8:** solo test mode with the new set, and motion-lab scenarios.
-- **The design's own layouts** (ritual circle, swiped hand, stacks row, full motion): `dc-jld.md`, "Not built".
+- **Design round 3 is built** (2026-10-22, #177): the rack's grid, watching's ribbon and sheet, the Your-cards spread,
+  the mystic motion. Handoff in `design_handoff_party_games/final_A/dc-jld-2/` (local); what was simplified is listed
+  in `dc-jld.md`. Run `/design-sync` once to push the fixed design-system build.
+- **Keep playing it on phones** and check 375 × 667. The rulings where the cards are vague are listed in `dc-jld.md`:
+  confirm or change. Solo test mode with the new set is untried.
+- **Maybe later:** the separate Justice League Dark Expansion (Circe and the villain characters, Super Hero Nemeses,
+  Cursed Weaknesses, the 2-v-2 Team variant); not started.
 
 ## Most recent work
 

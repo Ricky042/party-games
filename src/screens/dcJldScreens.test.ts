@@ -11,8 +11,9 @@ import {
 import { DcGameScreen } from './DcGameScreen'
 import { DcEndScreen } from './DcEndScreen'
 import { DcLobbyScreen } from './DcLobbyScreen'
-import { CharactersView, ScorePileBody, SealToast, TransformView, ZoneSheet } from '../components/dc/JldViews'
+import { CharactersView, ScorePileBody, SealToast, SpellSheet, SpreadView, TransformView, ZoneSheet } from '../components/dc/JldViews'
 import { CardFace } from '../components/dc/CardFace'
+import { LineUpGrid } from '../components/dc/LineUp'
 import { DcNight } from '../components/dc/night'
 import { faceOf } from '../components/dc/view'
 import { JLD_CHARACTERS, JLD_MAIN_DECK, JLD_NEMESES, JLD_TRANSFORMED } from '../data/dcJldCards'
@@ -100,7 +101,7 @@ describe('Justice League Dark screens', () => {
         st = next ?? endTurn(st, pid) ?? st
       }
       expect(st.phase).toBe('ended')
-      for (const id of st.seatOrder) expect(renderToString(createElement(DcEndScreen, { game: fakeGame(st, id) }))).toMatch(/WIN|A TIE/)
+      for (const id of st.seatOrder) expect(renderToString(createElement(DcEndScreen, { game: fakeGame(st, id) }))).toMatch(/THE FINAL COUNT/)
     }
   }, 300_000)
 
@@ -122,5 +123,27 @@ describe('Justice League Dark screens', () => {
     expect(night(createElement(ZoneSheet, { seats: [], onCard: () => {}, onClose: () => {}, rows: JLD_TRANSFORMED.map(c => ({ key: c.id + '#0', card: faceOf(c.id, false), from: 'x', where: '1 left' })) }))).toContain('TRANSFORMATION ZONE')
     expect(renderToString(createElement(SealToast, { title: 'SEALED · EMBER', line: 'From the Line-Up' }))).toContain('EMBER')
     expect(renderToString(createElement(CharactersView, { seats: [], choices: [{ id: 'ragman', name: 'Ragman', text: 'x' }], selected: 'ragman', onSelect: () => {}, onKeep: () => {}, status: '' })).replace(/<!-- -->/g, '')).toContain('KEEP RAGMAN')
+  })
+  it('draw the rack Line-Up as a grid: a tile a card, dashed places, SEAL strips in Seal mode', () => {
+    const night = (el: Parameters<typeof renderToString>[0]) => renderToString(createElement(DcNight.Provider, { value: true }, el)).replace(/<!-- -->/g, '')
+    const base = { kick: { count: 12 }, superVillain: null, weaknessCount: 16, mainDeckCount: 90 }
+    const slots = [{ kind: 'card' as const, card: { ...faceOf('ember'), surged: true }, affordable: true }, { kind: 'gap' as const }, { kind: 'card' as const, card: faceOf('fuseli') }]
+    const html = night(createElement(LineUpGrid, { ...base, slots }))
+    expect(html).toContain('Ember')
+    expect(html).toContain('SURGED')
+    expect(html).toContain('Bought · refills at the end of the turn')
+    expect(html).toContain('repeat(2,')
+    const sealed = night(createElement(LineUpGrid, { ...base, slots, seal: { eligible: [0], picked: [], onToggle: () => {} } }))
+    expect(sealed.match(/>SEAL</g)?.length).toBe(1)
+    const spell = night(createElement(SpellSheet, { name: 'Sam', power: 4, onCard: () => {}, onClose: () => {}, played: ['ember#0@0', 'fuseli#0@1'].map(key => ({ key, card: faceOf(key.split('#')[0]) })) }))
+    expect(spell).toContain('SAM’S SPELL')
+    expect(spell).toContain('2 played · 4 Power left')
+    const piles = [{ id: 'hand', label: 'HAND', cards: [], hidden: 5 }, { id: 'discard', label: 'DISCARD', cards: [{ key: 'ember#0', card: faceOf('ember') }], note: 'Others see only this one' },
+      { id: 'score', label: 'SCORE', cards: ['hecate#0', 'fuseli#0'].map(key => ({ key, card: faceOf(key.split('#')[0]), note: 'Defeated' })) }, { id: 'inPlay', label: 'IN PLAY', cards: [] }]
+    const spread = night(createElement(SpreadView, { title: 'SAM’S CARDS', piles, start: 'score', onCard: () => {}, onClose: () => {} }))
+    expect(spread).toContain('SCORE · 1 OF 2')
+    expect(spread).toContain('EMPTY')
+    expect(spread).toContain('Defeated')
+    expect(night(createElement(SpreadView, { title: 'X', piles, start: 'hand', onCard: () => {}, onClose: () => {} }))).toContain('5 CARDS, HIDDEN')
   })
 })

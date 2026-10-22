@@ -25,13 +25,15 @@ export interface CardArtProps {
   spinRays?: boolean;
   /** Fill the panel: the drawing (or the type mark) scales with the panel instead of iconSize. */
   fit?: boolean;
+  /** Where a picture is cropped from (object-position), e.g. 'center 30%'. */
+  focus?: string;
   /** The panel is shown large: use the 1024 px picture (a phone screen needs ~3 device pixels a point). */
   hiRes?: boolean;
   style?: React.CSSProperties;
 }
 
 /** Art panel. Never put text over it except the sound effect. Falls back to type rays + type mark when no art exists. */
-export function CardArt({ cardId, type, iconSize, dot = 4, showSfx = false, art, spinRays = false, fit = false, hiRes = false, style }: CardArtProps) {
+export function CardArt({ cardId, type, iconSize, dot = 4, showSfx = false, art, spinRays = false, fit = false, hiRes = false, focus, style }: CardArtProps) {
   const img = artImageUrl(cardId, hiRes);
   if (img) {
     // A picture fills the panel (cropped to it); the sound effect still slams over the full cover.
@@ -40,7 +42,7 @@ export function CardArt({ cardId, type, iconSize, dot = 4, showSfx = false, art,
         {hiRes ? <img src={artImageUrl(cardId)} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} /> : null}
         <img src={img} alt="" draggable={false}
           className={spinRays ? 'dc-anim dc-fade-in' : undefined}
-          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', ['--d' as string]: '200ms' }} />
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', ...(focus ? { objectPosition: focus } : {}), ['--d' as string]: '200ms' }} />
         {showSfx && cardArt[cardId]?.sfx ? (
           <div className="dc-anim dc-slam dc-ease-snap"
             style={{ position: 'absolute', right: 8, top: 8, transform: 'rotate(-8deg)', fontFamily: font.display, fontSize: 30, lineHeight: 1, letterSpacing: '.04em',

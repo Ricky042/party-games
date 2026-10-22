@@ -171,3 +171,41 @@ describe('DC motion: every event plans a beat', () => {
     expect(plan([{ kind: 'tuck', by: 'p1', card: 'punch#1' }]).pieces).toContain('FloatTag')
   })
 })
+
+describe('DC motion: Justice League Dark (round 3)', () => {
+  const night = { night: true }
+  const medal = (): [string, Box] => ['scorePile', box(250, 300, 64, 64)]
+  it('a Seal from your hand: the lift, the sigil, the glyph\'s flight, the impact', () => {
+    const p = plan([{ kind: 'seal', card: 'punchJld#0', from: 'hand' }], { ...night, prev: screen([handTile('punchJld#0', 0), medal()]), now: screen([medal()]) })
+    expect(p.pieces).toEqual(expect.arrayContaining(['HeldCard', 'Sigil', 'GlyphFlight', 'Motes', 'Sfx', 'FloatTag']))
+  })
+  it('several Seals in one batch share one impact', () => {
+    const cards = ['punchJld#0', 'punchJld#1', 'punchJld#2']
+    const p = plan(cards.map(card => ({ kind: 'seal' as const, card, from: 'hand' as const })), { ...night, prev: screen([...cards.map(handTile), medal()]), now: screen([medal()]) })
+    expect(p.pieces.filter(x => x === 'GlyphFlight')).toHaveLength(3)
+    expect(p.pieces.filter(x => x === 'Sfx')).toHaveLength(1)
+    expect(p.pieces.filter(x => x === 'Motes')).toHaveLength(1)
+  })
+  it('a Seal off the main deck rises mid-screen and turns face up first', () => {
+    const p = plan([{ kind: 'seal', card: 'ember#0', from: 'mainDeck' }], { ...night, prev: screen([medal()]), now: screen([medal()]) })
+    expect(p.pieces).toEqual(expect.arrayContaining(['FlyingCard', 'RefillFlip', 'GlyphFlight']))
+  })
+  it('a Surge on the rack: SURGE!, the card from the main deck pile, its flip', () => {
+    const six = ['bane#0', 'kick#9', 'robin#0', 'mera#0', 'lobo#0', 'ember#0']
+    const p = plan([{ kind: 'surge', card: 'ember#0', slot: 5 }], { ...night, lineUpNow: six, now: screen([0, 1, 2, 3, 4, 5].map(row)) })
+    expect(p.pieces).toEqual(expect.arrayContaining(['Sfx', 'FlyingCard', 'RefillFlip']))
+    expect(p.pieces.filter(x => x === 'RefillFlip')).toHaveLength(1)
+  })
+  it('a Surge from your table: a beam to TO THE RACK', () => {
+    const p = plan([{ kind: 'surge', card: 'ember#0', slot: 5 }], { ...night, now: screen([['toRack', box(130, 720, 230, 52)], ['table', box(0, 150, 375, 320)]]) })
+    expect(p.pieces).toEqual(expect.arrayContaining(['ZipLine', 'Sfx']))
+  })
+  it('the hand-over: a comet runs from the last player\'s pill to the next', () => {
+    const p = plan([{ kind: 'turn', by: 'p1' }], { ...night, turnBefore: 'p0' })
+    expect(p.pieces).toContain('Comet')
+  })
+  it('a card lands on the circle with a mystic ring, and your own play its SFX', () => {
+    const p = plan([{ kind: 'play', card: 'ember#0', power: 2 }], { ...night, prev: screen([handTile('ember#0', 0)]), now: screen([['table:ember#0@0', box(60, 200, 58, 86)]]), handBefore: ['ember#0'] })
+    expect(p.pieces).toEqual(expect.arrayContaining(['Ring', 'Sfx']))
+  })
+})

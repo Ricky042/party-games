@@ -352,3 +352,64 @@
 [data-dc-reduced] .dc-tick { animation:none;opacity:0; }
 [data-dc-reduced] .dc-shimmer { animation:none;opacity:0; }
 
+
+/* ── Version 3 (Justice League Dark, round 3 §5): the mystic language. Build-up: a sigil drawing round what's about
+   to change. Impact: motes, mystic SFX. Ambient: the circle's glow breathing, the dashed ring turning, the medal's
+   shine. Same use: dc-anim dc-<name> dc-ease-<easing> + vars. Loops: dc-breathe, dc-shine. ── */
+.dc-ease-inout { --dc-ease: cubic-bezier(.65,0,.35,1); }
+
+/* sigil — A seal sigil drawing on round a point: grows from --k0 (.4) turning --rot (120deg), holds, fades at the end
+   to --o1 (0). Reduced: hidden. */
+@keyframes dc-sigil { 0% { transform:scale(var(--k0,.4)) rotate(calc(var(--rot,120deg) * -1));opacity:0 } 35% { opacity:1 } 70% { transform:scale(1) rotate(0deg);opacity:1 } 100% { transform:scale(1.08) rotate(calc(var(--rot,120deg) * .25));opacity:var(--o1,0) } }
+.dc-sigil { animation-name: dc-sigil; }
+@media (prefers-reduced-motion: reduce) { .dc-sigil { animation:none;opacity:0; } }
+[data-dc-reduced] .dc-sigil { animation:none;opacity:0; }
+
+/* mote — A spark flying out from a point to (--dx,--dy), shrinking and fading. Impacts. Reduced: hidden. */
+@keyframes dc-mote { from { transform:translate(0,0) scale(1);opacity:1 } to { transform:translate(var(--dx,0px),var(--dy,0px)) scale(.3);opacity:0 } }
+.dc-mote { animation-name: dc-mote; }
+@media (prefers-reduced-motion: reduce) { .dc-mote { animation:none;opacity:0; } }
+[data-dc-reduced] .dc-mote { animation:none;opacity:0; }
+
+/* jolt — A pile jolting (the main deck on a Surge): up --y (-8px) with a twist, slamming back. Reduced: none. */
+@keyframes dc-jolt { 0% { transform:none } 30% { transform:translateY(var(--y,-8px)) rotate(-6deg) scale(1.15) } 60% { transform:translateY(2px) rotate(3deg) scale(.95) } 100% { transform:none } }
+.dc-jolt { animation-name: dc-jolt; }
+@media (prefers-reduced-motion: reduce) { .dc-jolt { animation:none; } }
+[data-dc-reduced] .dc-jolt { animation:none; }
+
+/* flipover — The whole takeover turning upside down and back (the Upside-Down Man's unavoidable attack). Reduced: none. */
+@keyframes dc-flipover { 0% { transform:none } 32% { transform:rotate(180deg) } 66% { transform:rotate(180deg) } 100% { transform:rotate(360deg) } }
+.dc-flipover { animation-name: dc-flipover; }
+@media (prefers-reduced-motion: reduce) { .dc-flipover { animation:none; } }
+[data-dc-reduced] .dc-flipover { animation:none; }
+
+/* flash — A white sheet flashing over everything at an impact (KRA-KOOM!). Reduced: hidden. */
+@keyframes dc-whiteout { 0% { opacity:0 } 25% { opacity:.85 } 100% { opacity:0 } }
+.dc-whiteout { animation-name: dc-whiteout; }
+@media (prefers-reduced-motion: reduce) { .dc-whiteout { animation:none;opacity:0; } }
+[data-dc-reduced] .dc-whiteout { animation:none;opacity:0; }
+
+/* tremble — Build-up before a Transform: a fine shake growing, brightening. Reduced: none. */
+@keyframes dc-tremble { 0%,100% { transform:none;filter:brightness(1) } 20% { transform:translate(-1px,1px) rotate(-.6deg) } 40% { transform:translate(2px,-1px) rotate(.8deg);filter:brightness(1.15) } 60% { transform:translate(-2px,2px) rotate(-1deg);filter:brightness(1.3) } 80% { transform:translate(3px,-2px) rotate(1.2deg);filter:brightness(1.5) } }
+.dc-tremble { animation-name: dc-tremble; }
+@media (prefers-reduced-motion: reduce) { .dc-tremble { animation:none; } }
+[data-dc-reduced] .dc-tremble { animation:none; }
+
+/* breathe — The circle's glow breathing at your Power: loops over --d (4200 / 3200 / 2400ms by tier), swelling to
+   --kb. Reduced: none (the glow sits at its tier's brightness). */
+@keyframes dc-breathe { 0%,100% { transform:translate(-50%,-50%) scale(1);opacity:.75 } 50% { transform:translate(-50%,-50%) scale(var(--kb,1.12));opacity:1 } }
+.dc-breathe { animation: dc-breathe calc(var(--d,4200ms) * var(--dc-speed)) ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .dc-breathe { animation:none; } }
+[data-dc-reduced] .dc-breathe { animation:none; }
+
+/* ring-turn — The dashed ring turning from Power 10, 40 s a lap (keeps the ring's centring). Reduced: none. */
+@keyframes dc-ring-turn { from { transform:translate(-50%,-50%) rotate(0deg) } to { transform:translate(-50%,-50%) rotate(360deg) } }
+.dc-ring-turn { animation: dc-ring-turn calc(40s * var(--dc-speed)) linear infinite; }
+@media (prefers-reduced-motion: reduce) { .dc-ring-turn { animation:none; } }
+[data-dc-reduced] .dc-ring-turn { animation:none; }
+
+/* shine — A highlight running round the medal's rim every 6 s. Reduced: hidden. */
+@keyframes dc-shine { 0% { transform:rotate(0deg);opacity:0 } 4% { opacity:1 } 16% { transform:rotate(360deg);opacity:0 } 100% { transform:rotate(360deg);opacity:0 } }
+.dc-shine { animation: dc-shine calc(6s * var(--dc-speed)) linear infinite; }
+@media (prefers-reduced-motion: reduce) { .dc-shine { animation:none;opacity:0; } }
+[data-dc-reduced] .dc-shine { animation:none;opacity:0; }

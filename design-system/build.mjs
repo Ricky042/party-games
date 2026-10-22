@@ -45,6 +45,8 @@ if (!fonts) { console.error('No Google Fonts link found in index.html.'); proces
 // keeps no comments, so they are added here. Every one is `other`: the app's own are motion (--pg-dur-*,
 // --pg-ease-*, --pg-at-*, game motion) and the rest are Tailwind's internals (--tw-*), which it composes per element
 // and so must stay where Tailwind sets them, not move to :root.
-const typed = readFileSync(css, 'utf8').replace(/([{;]\s*)(--[\w-]+\s*:)/g, '$1/* @kind other */$2')
+const isColor = v => /^\s*(#|rgba?\(|hsla?\(|oklch\(|color-mix\()/i.test(v)
+const typed = readFileSync(css, 'utf8').replace(/([{;]\s*)(--[\w-]+\s*:)([^;{}]*)/g,
+  (m, pre, decl, val) => isColor(val) ? m : `${pre}${decl}${val} /* @kind other */`)
 writeFileSync(join(dist, 'styles.css'), `@import url("${fonts.replace(/&amp;/g, '&')}");\n` + typed)
 console.log('design-system/dist built: index.js, types, styles.css')

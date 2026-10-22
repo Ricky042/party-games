@@ -4,7 +4,8 @@ import { CardFace } from './CardFace';
 import { CardArt } from './CardArt';
 import { RollingNumber } from './motion/RollingNumber';
 import { STAR_PATH, Shimmer } from './motion/pieces';
-import { color, font, night, onGround, radius, shadow, space } from './tokens';
+import { color, font, night, onGround, radius, shadow, space, typeTint } from './tokens';
+import { SealMark } from './jldMarks';
 
 export type LineUpSlot =
   | { kind: 'card'; card: CardFaceData; affordable?: boolean; need?: number }
@@ -102,6 +103,51 @@ export function LineUp(p: LineUpProps) {
         ) : null}
       </div>
       </>}
+    </div>
+  );
+}
+
+/**
+ * Justice League Dark's Line-Up as a grid (round 3 §2, §3): 2 columns, gap 6, every row an equal share of the height
+ * (r = ceil(n / 2) rows), scrolling only past 12. A tile: the picture filling it with the cost on its corner (gold
+ * when you can afford it), the name and the first line of text, a SURGED tag; in Seal mode a SEAL strip at its foot.
+ * Tapping a tile reads it in full (BUY, or SEAL IT, there). An empty place is a dashed tile. Read-only when watching.
+ */
+export function LineUpGrid(p: LineUpProps) {
+  const rows = Math.max(1, Math.ceil(p.slots.length / 2));
+  return (
+    <div data-dc="lineUpGrid" style={{ flex: '1 1 0', minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: 6,
+      gridTemplateRows: 'repeat(' + rows + ', minmax(' + (p.slots.length > 12 ? 64 : 40) + 'px, 1fr))', ...(p.slots.length > 12 ? { overflowY: 'auto' } : {}) }}>
+      {p.slots.map((s, i) => s.kind === 'gap' ? (
+        <div key={'g' + i} data-dc={'lineUp:' + i} style={{ minHeight: 0, boxSizing: 'border-box', border: '2px dashed rgba(143,211,208,.6)', borderRadius: 6, display: 'flex', alignItems: 'center',
+          justifyContent: 'center', textAlign: 'center', padding: 6, fontFamily: font.body, fontWeight: 600, fontSize: 11.5, lineHeight: 1.25, color: night.mystic }}>{s.note ?? 'Bought · refills at the end of the turn'}</div>
+      ) : (() => {
+        const eligible = p.seal ? p.seal.eligible.includes(i) : false;
+        const picked = p.seal ? p.seal.picked.includes(i) : false;
+        const ok = !p.readOnly && !p.seal && !!s.affordable;
+        const first = s.card.text.split('\n')[0] ?? '';
+        return (
+          <div key={s.card.id + i} data-dc={'lineUp:' + i} role="button" aria-label={s.card.name + ', cost ' + s.card.cost + (ok ? ', you can afford it' : '')} onClick={() => p.onOpen?.(i)}
+            style={{ position: 'relative', minHeight: 0, boxSizing: 'border-box', border: '2px solid ' + color.ink, borderRadius: 6, boxShadow: '2px 2px 0 #000', overflow: 'hidden',
+              display: 'flex', flexDirection: 'column', color: color.ink, background: typeTint[s.card.type], cursor: 'pointer', opacity: p.seal && !eligible ? 0.45 : 1 }}>
+            <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', borderBottom: '2px solid ' + color.ink }}>
+              <CardArt cardId={s.card.id} type={s.card.type} iconSize={40} fit focus="center 30%" style={{ position: 'absolute', inset: 0 }} />
+              <span style={{ position: 'absolute', left: 0, top: 0, minWidth: 24, height: 24, boxSizing: 'border-box', background: ok ? color.gold : color.white, borderStyle: 'solid', borderColor: color.ink,
+                borderWidth: '0 2px 2px 0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 17 }}>{s.card.cost}</span>
+              {s.card.surged ? <span style={{ position: 'absolute', right: 3, top: 3, background: night.mysticDeep, color: color.white, padding: '2px 5px 1px', borderRadius: 3, fontFamily: font.body, fontWeight: 700, fontSize: 9.5, lineHeight: 1, letterSpacing: '.07em' }}>SURGED</span> : null}
+            </div>
+            <div style={{ flex: 'none', padding: '3px 6px 1px', fontFamily: font.display, fontSize: 15, lineHeight: 1.05, letterSpacing: '.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.card.name}</div>
+            <div style={{ flex: 'none', padding: '0 6px 4px', fontFamily: font.body, fontWeight: 600, fontSize: 10.5, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{first}</div>
+            {p.seal && eligible ? (
+              <div role="button" aria-label={(picked ? 'Picked to Seal: ' : 'Seal ') + s.card.name} aria-pressed={picked} onClick={ev => { ev.stopPropagation(); p.seal!.onToggle(i); }}
+                style={{ flex: 'none', height: 26, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, background: picked ? color.gold : night.mysticDeep, color: picked ? color.ink : color.white,
+                  borderTop: '2px solid ' + color.ink, fontFamily: font.display, fontSize: 15, letterSpacing: '.05em', cursor: 'pointer' }}>
+                <SealMark size={14} tone={picked ? color.ink : undefined} />{picked ? '✓ SEAL' : 'SEAL'}
+              </div>
+            ) : null}
+          </div>
+        );
+      })())}
     </div>
   );
 }

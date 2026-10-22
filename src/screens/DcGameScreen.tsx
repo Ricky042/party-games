@@ -11,7 +11,8 @@ import { buzz } from '../components/dc/Frame'
 import { DcNight } from '../components/dc/night'
 import { LocationChips } from '../components/dc/LocationChips'
 import { PrimaryButton, SecondaryButton, WaitingButton } from '../components/dc/BottomBar'
-import { AbilityChip, CharactersView, ScoreMedal, ScorePileBody, SealToast, TransformView, ZoneSheet } from '../components/dc/JldViews'
+import { AbilityChip, CharactersView, ScoreMedal, SealToast, SpellSheet, SpreadView, TransformView, WatchNight, ZoneSheet } from '../components/dc/JldViews'
+import type { SpreadPile } from '../components/dc/JldViews'
 import { JLD_TRANSFORMED } from '../data/dcJldCards'
 import type { CharacterChoice } from '../components/dc/JldViews'
 import {
@@ -54,6 +55,7 @@ export function DcGameScreen({ game, lab }: { game: GameHook; lab?: DcLabOptions
     heroName: pid => heroName(gs?.players[pid]?.hero ?? ''),
     heroOf: pid => gs?.players[pid]?.hero ?? '',
     nameOf: pid => gs?.players[pid]?.name ?? '',
+    night: gs?.set === 'jld',
   })
   // The motion monitor (components/dc/motion/monitor.tsx): in solo test mode, the lab, or with ?dcmotion
   const [watch] = useState(() => !!lab || game.isSoloMode || motionDebug())
@@ -95,11 +97,17 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const [reading, setReading] = useState<string | null>(null)
   // a choice waiting for you, stepped out of to look at your hand, the rack or your cards (a pill brings you back)
   const [peek, setPeek] = useState(false)
+  // round 3 §1: cards that joined the rack (your Surges) while you were on your table; TO THE RACK's badge
+  const [rackNew, setRackNew] = useState(0)
+  // round 3 §3: watching, the sheet of everything the turn's player has played (opened from the ribbon)
+  const [spellOpen, setSpellOpen] = useState(false)
+  useEffect(() => { setSpellOpen(false) }, [gs?.turn?.pid])
   // Hand ↔ rack: the page being left stays drawn underneath while the new one slides over it.
   const [under, setUnder] = useState<'hand' | 'rack' | null>(null)
   const underTimer = useRef<number>()
   useEffect(() => () => clearTimeout(underTimer.current), [])
   const turnPage = (to: 'hand' | 'rack') => {
+    if (to === 'rack') setRackNew(0)
     motion.page(to === 'rack' ? 1 : -1)
     setUnder(to === 'rack' ? 'hand' : 'rack')
     setView(to)
@@ -237,6 +245,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const seals = fresh.filter(e => e.kind === 'seal' && e.by === me)
     const others = fresh.filter(e => (e.kind === 'transform' || e.kind === 'revert') && e.by !== me)
     const surges = fresh.filter(e => e.kind === 'surge' && e.by === me)
+    if (surges.length && view === 'hand') setRackNew(x => x + surges.length)
+    if (fresh.some(e => e.kind === 'turn')) setRackNew(0)
     let next: { title: string; line: string; fromHand?: boolean } | null = null
     if (seals.length) {
       const last = seals[seals.length - 1]
@@ -258,6 +268,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     setToast({ n, ...next })
     clearTimeout(toastTimer.current)
     toastTimer.current = window.setTimeout(() => setToast(x => (x && x.n === n ? null : x)), 1600)
+    // view: read for the badge only; the effect runs on the room's change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gs, me])
 
   // ── Justice League Dark · 02 · Characters dealt: everyone keeps one before the first turn ──
@@ -323,7 +335,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     return {
       slots: gs.lineUp.map((c, i) => c
         ? { kind: 'card' as const, card: surgedNow.has(c) ? { ...faceOf(c), surged: true } : faceOf(c), affordable: mine && cardOf(c).cost <= t.power, need: cardOf(c).cost - t.power }
-        : { kind: 'gap' as const, ...(!gs.mainDeck.length ? { note: 'Main deck is empty · this slot stays empty' } : sealedSlots.has(i) ? { note: 'Sealed · refills at the end of the turn' } : {}) }),
+        : { kind: 'gap' as const, ...(!gs.mainDeck.length ? { note: 'Main deck is empty · this slot stays empty' } : sealedSlots.has(i) ? { note: 'Sealed · refills at the end of the turn' } : jld ? { note: 'Bought · refills at the end of the turn' } : {}) }),
       kick: { count: gs.kicks.length, cost: 3, affordable: mine && t.power >= 3, need: 3 - t.power },
       superVillain: top ? {
         count: gs.superVillains.length, cost: svCost ?? cardOf(top).cost, faceDown: !gs.svFaceUp,
@@ -383,7 +395,11 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       </>} />
   )
   const myChips = jld ? chipsOf(false) : undefined
-  const myMedal = jld ? { count: p.scorePile.length, onOpen: () => setSheet({ kind: 'piles', tab: 'score' }), label: 'yours' } : undefined
+  const medalFill = (pid: string) => {
+    const top = Math.max(0, ...gs.seatOrder.map(id => vpOf(gs.players[id].scorePile)))
+    return top > 0 ? Math.max(0, vpOf(gs.players[pid].scorePile)) / top : 0
+  }
+  const myMedal = jld ? { count: p.scorePile.length, onOpen: () => setSheet({ kind: 'piles', tab: 'score' }), label: 'yours', fill: medalFill(me) } : undefined
   const toastEl = toast ? <SealToast key={toast.n} title={toast.title} line={toast.line} /> : null
 
   // ── 1c · Heroes dealt, once, at the start ──
@@ -463,7 +479,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const captions = tf
       ? [`${from.name} → Sealed in your score pile`, to ? `${to.name} → from ${fromWord(tfEntry.from).toLowerCase()}, ${where}` : 'None left to gain: you gain nothing.']
       : [`${from.name} → ${baseId(tfEntry.card) === 'darkRaven' ? 'back to the Transformation Zone' : 'Sealed in your score pile'}`, to ? `${to.name} → out of your score pile, into your discard pile` : 'It wasn’t in your score pile: nothing comes back.']
-    return <TransformView kind={tf ? 'transform' : 'revert'} from={from} to={to} captions={captions} action={toHand ? 'INTO YOUR HAND ✓' : 'OK ✓'} onDone={() => {
+    return <TransformView sealed={p.scorePile.length} kind={tf ? 'transform' : 'revert'} from={from} to={to} captions={captions} action={toHand ? 'INTO YOUR HAND ✓' : 'OK ✓'} onDone={() => {
       setSeenTf(tfEntry.n)
       const got = toHand ? p.hand.find(c => baseId(c) === tfEntry.to) : undefined
       if (got) { setGlowKey(got); clearTimeout(glowTimer.current); glowTimer.current = window.setTimeout(() => setGlowKey(undefined), 1400) }
@@ -514,7 +530,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => {}} toast={toastEl}
         lineUp={{ ...lineUp(false), seal: { eligible, picked: picks.map(c => gs.lineUp.indexOf(c)), onToggle: toggle } }} bought={[]} frozen={false} banner={banner}
         onHero={() => setHeroOpen(true)} onEndTurn={() => {}} sealBar={sealBar}
-        stacks={rackStacks()} surged={surgedCount} />
+        stacks={rackStacks()} surged={surgedCount} medal={myMedal} />
     )
   }
 
@@ -598,6 +614,35 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   }
 
   // ── S6b / S6c · Piles and players ──
+  // Justice League Dark (round 3 §4): the spread, every pile a stack across the top, the one picked as one big card
+  const cardsOf = (list: string[]) => list.map(c => ({ key: c, card: faceOf(c) }))
+  const byName = (list: string[]) => [...list].sort((a, b) => cardOf(a).name.localeCompare(cardOf(b).name))
+  if (jld && sheet?.kind === 'piles') {
+    const piles: SpreadPile[] = [
+      myTurn ? { id: 'played', label: 'PLAYED', cards: cardsOf(t.played) } : { id: 'hand', label: 'HAND', cards: cardsOf(p.hand) },
+      // the deck in no order (its real order is what you'll draw next)
+      { id: 'deck', label: 'DECK', cards: cardsOf(byName(p.deck)), note: 'In no order' },
+      { id: 'discard', label: 'DISCARD', cards: cardsOf([...p.discard].reverse()), note: 'Others see only this one' },
+      { id: 'score', label: 'SCORE', cards: [...p.scorePile].reverse().map(c => ({ key: c, card: faceOf(c), note: sealedHow(p.sealedFrom?.[c.replace(/#/g, '_')]) })), note: `Newest first · ${vpOf(p.scorePile)} VP at the end` },
+      { id: 'inPlay', label: 'IN PLAY', cards: cardsOf(p.locations) },
+      ...(p.underHero.length ? [{ id: 'under', label: 'UNDER HERO', cards: cardsOf(p.underHero) }] : []),
+    ]
+    return <SpreadView title="YOUR CARDS" piles={piles} start={sheet.tab} onCard={key => setZoom({ inst: key, from: 'look' })} onClose={() => setSheet(null)} onMenu={() => setMenuOpen(true)} />
+  }
+  if (jld && sheet?.kind === 'player' && gs.players[sheet.pid]) {
+    const q = gs.players[sheet.pid]
+    const top = q.discard[q.discard.length - 1]
+    // their hand and deck stay hidden; their discard shows its top card; their score pile is public
+    const piles: SpreadPile[] = [
+      { id: 'hand', label: 'HAND', cards: [], hidden: q.hand.length },
+      { id: 'deck', label: 'DECK', cards: [], hidden: q.deck.length },
+      { id: 'discard', label: 'DISCARD', cards: top ? cardsOf([top]) : [], note: q.discard.length > 1 ? `The top card of ${q.discard.length}` : undefined },
+      { id: 'score', label: 'SCORE', cards: cardsOf([...q.scorePile].reverse()), note: `Newest first · ${vpOf(q.scorePile)} VP at the end` },
+      { id: 'inPlay', label: 'IN PLAY', cards: cardsOf(q.locations) },
+    ].map(x => (x.hidden === 0 ? { ...x, hidden: undefined } : x))
+    return <SpreadView key={sheet.pid} title={`${q.name.toUpperCase()}’S CARDS`} sub={q.hero ? `${heroName(q.hero)} · ${heroText(q.hero).split('\n').join(' ')}` : undefined}
+      piles={piles} start="score" onCard={key => setZoom({ inst: key, from: 'look' })} onClose={() => setSheet(null)} />
+  }
   if (sheet?.kind === 'piles') {
     const group = (list: string[]) => {
       const m = new Map<string, { key: string; card: ReturnType<typeof faceOf>; count: number }>()
@@ -609,10 +654,6 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       { id: 'discard', label: 'Discard', cards: group(p.discard), note: p.discard.length ? `Top card: ${cardOf(p.discard[p.discard.length - 1]).name}. Others see only that one.` : undefined },
       { id: 'deck', label: 'Deck', cards: group(p.deck), note: 'Your deck, in no order: what’s left to draw before the next shuffle.' },
       ...(p.underHero.length ? [{ id: 'under', label: 'Under hero', cards: group(p.underHero), note: 'Atrocitus put these under your hero. They go back on top of your deck when he’s defeated.' }] : []),
-      ...(jld ? [{ id: 'score', label: 'Score pile', cards: group(p.scorePile),
-        body: <ScorePileBody vp={vpOf(p.scorePile)} onCard={key => setZoom({ inst: key, from: 'look' })}
-          rows={[...p.scorePile].reverse().map(c => ({ key: c, card: faceOf(c), how: sealedHow(p.sealedFrom?.[c.replace(/#/g, '_')]) }))} /> }] : []),
-      ...(jld && p.locations.length ? [{ id: 'inPlay', label: 'In play', cards: group(p.locations), note: 'Ongoing: in front of you for the rest of the game.' }] : []),
     ]
     return (
       <>
@@ -668,7 +709,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const rackEl = (
       <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => turnPage('hand')} toast={toastEl}
         stacks={jld ? rackStacks() : undefined}
-        surged={jld ? surgedCount : undefined}
+        surged={jld ? surgedCount : undefined} medal={myMedal}
         lineUp={lineUp(true)} bought={t.gained.map(c => faceOf(c))} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo}
         riddler={t.riddler ? { canPay: can && t.power >= 3 && gs.mainDeck.length > 0, onPay: () => void save(s => riddlerGain(s, me)) } : undefined}
         onEndTurn={() => { if (!can || busy) return; setView('hand'); void save(s => endTurn(s, me)) }} />
@@ -678,6 +719,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         hand={p.hand.map(c => ({ key: c, card: jld ? { ...faceOf(c), ...footOf(gs, me, c) } : faceOf(c) }))} onCard={key => { motion.finish(); motion.zoomFrom(A.hand(key)); setZoom({ inst: key, from: 'hand' }) }}
         chipRow={myChips} toast={toastEl} medal={myMedal} handGap={!!toast?.fromHand} handGlow={glowKey}
         deck={p.deck.length} discard={p.discard.length} onRack={() => turnPage('rack')}
+        discardTop={p.discard.length ? faceOf(p.discard[p.discard.length - 1]) : null} rackNew={jld ? rackNew : 0}
         locations={locations} onLocation={openLocation} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo}
         underHero={underCards} onUnder={readUnder} />
     )
@@ -702,19 +744,49 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const next = foesOf(gs, wid)[0]
   const live = [...gs.log].reverse().filter(e => e.n > lastN(gs, x => x.kind === 'turn') && e.kind !== 'turn').slice(0, 2).reverse().map(e => logLine(gs, e)).join(' ')
   const turnAway = isAway(wid)
+  const liveLine = live || (ending ? 'Your turn is ending.' : `${wp?.name ?? ''} is choosing what to play.`)
+  const skip = !ending && dcAmHost && turnAway && canAct(gs, t.pid) ? () => void save(s => endTurn(s, t.pid)) : undefined
+  // ── Justice League Dark (round 3 §3): the ribbon, the stacks as icons, the Line-Up as a grid; no bottom bar ──
+  if (jld) {
+    const shown = ending ? [] : played
+    const latest = [...shown].reverse().find(c => !c.gone)?.card
+    const readPlayed = (key: string) => setZoom({ inst: key.split('@')[0], from: 'look' })
+    const sv = gs.superVillains[0]
+    const icons = {
+      sv: sv ? { card: gs.svFaceUp ? faceOf(sv) : undefined, faceDown: !gs.svFaceUp, cost: gs.svFaceUp ? (superVillainCost(gs) ?? cardOf(sv).cost) : '?',
+        ...(gs.svFaceUp ? { onOpen: () => { motion.finish(); setZoom({ inst: sv, from: 'superVillain' }) } } : {}) } : null,
+      ritual: gs.kicks.length ? { face: faceOf(gs.kicks[gs.kicks.length - 1]), count: gs.kicks.length, onOpen: () => { motion.finish(); setZoom({ inst: gs.kicks[gs.kicks.length - 1], from: 'kick' }) } } : null,
+      zone: { count: gs.transformZone?.length ?? 0, onOpen: () => setSheet({ kind: 'zone', tab: 'zone' }) },
+      mainDeck: gs.mainDeck.length,
+    }
+    return (
+      <>
+        <WatchNight seats={seats} note={next === me ? 'You’re next' : undefined} name={wp?.name ?? ''}
+          // your hand is a tap on your seat pill (no bottom bar); another seat opens that player
+          onSeat={id => (id === me ? setSheet({ kind: 'piles', tab: 'hand' }) : setSheet({ kind: 'player', pid: id }))}
+          power={ending ? 0 : t.power} played={shown} live={liveLine} latest={latest}
+          away={turnAway ? `Away · passes in 0:${String(Math.max(0, awayLeft(wid))).padStart(2, '0')}` : undefined} onSkip={skip}
+          onRibbon={() => { motion.finish(); setSpellOpen(true) }}
+          lineUp={lineUp(false)} surged={surgedCount} icons={icons}
+          medal={wp ? { count: wp.scorePile.length, onOpen: () => setSheet({ kind: 'player', pid: wid }), label: 'theirs', fill: medalFill(wid) } : undefined}
+          toast={toastEl} banner={banner} />
+        {spellOpen ? <SpellSheet name={wp?.name ?? ''} played={shown} power={ending ? 0 : t.power} onCard={readPlayed} onClose={() => setSpellOpen(false)} /> : null}
+      </>
+    )
+  }
   return (
     <WatchView seats={seats} onSeat={onSeat} note={next === me ? 'You’re next' : undefined} name={wp?.name ?? ''}
       heroLine={wp?.hero ? `${heroName(wp.hero)} · ${heroText(wp.hero)}` : ''}
       away={turnAway} awayLeft={turnAway ? awayLeft(wid) : undefined}
       power={ending ? 0 : t.power} played={ending ? [] : played} bought={!ending && t.gained.length ? faceOf(t.gained[t.gained.length - 1]) : null}
-      live={live || (ending ? 'Your turn is ending.' : `${wp?.name ?? ''} is choosing what to play.`)} lineUp={lineUp(false)}
+      live={liveLine} lineUp={lineUp(false)}
       youHero={heroName(p.hero)} handCount={p.hand.length} onHand={() => setSheet({ kind: 'piles', tab: 'hand' })} underHero={underCards} onUnder={readUnder}
       chipRow={jld ? (
         <LocationChips locations={wp ? wp.locations.map(l => faceOf(l)) : []} onOpen={openInPlay} label={['IN FRONT', 'OF ' + (wp?.name ?? '').toUpperCase()]}
           borrowed={ending ? [] : borrowedChips(t.pid).map(b => (b.note.startsWith(p.name + "'s") ? { ...b, note: 'Yours · lent till end of turn' } : b))} />
       ) : undefined} toast={toastEl}
-      medal={jld && wp ? { count: wp.scorePile.length, onOpen: () => setSheet({ kind: 'player', pid: wid }), label: 'theirs' } : undefined}
-      onSkip={!ending && dcAmHost && turnAway && canAct(gs, t.pid) ? () => void save(s => endTurn(s, t.pid)) : undefined}
+      medal={jld && wp ? { count: wp.scorePile.length, onOpen: () => setSheet({ kind: 'player', pid: wid }), label: 'theirs', fill: medalFill(wid) } : undefined}
+      onSkip={skip}
       banner={banner} onHero={() => setHeroOpen(true)} />
   )
 })

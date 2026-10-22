@@ -6,7 +6,7 @@ import type React from 'react'
 export type Box = { x: number; y: number; w: number; h: number }
 export type Snapshot = Map<string, Box>
 export type Vars = Record<string, string | number>
-export type Ease = 'snap' | 'out' | 'in' | 'linear' | 'shake' | 'drop'
+export type Ease = 'snap' | 'out' | 'in' | 'inout' | 'linear' | 'shake' | 'drop'
 
 /** Anchor names. `key` is the TableCard / HandCard key the views already use. */
 export const A = {

@@ -9,7 +9,8 @@ import { HeroDisc } from '../marks'
 import { LocationPill } from '../LocationChips'
 import type { HeroId } from '../types'
 import { Shout } from '../Frame'
-import { color, font, radius } from '../tokens'
+import { color, font, night, radius } from '../tokens'
+import { SealMark } from '../jldMarks'
 
 export const place = (b: Box): React.CSSProperties => ({ position: 'absolute', left: b.x, top: b.y, width: b.w, height: b.h })
 const anim = (kf: string, _d: number, _t = 0, ease: Ease = 'out', fwd = false) => `dc-anim dc-${kf} dc-ease-${ease}${fwd ? ' dc-fwd' : ''}`
@@ -128,12 +129,14 @@ export function Stamp({ text, at, size = 26, delay = 0, rb = -10 }: { text: stri
 }
 
 /** A sound-effect word (POW! UGH RRRIP! CLANG! KA-BOOM SHUFFLE!): slams, wobbles, then fades out at `out`. */
-export function Sfx({ text, at, size = 44, delay = 0, rb = -8, out = 700 }: { text: string; at: { x: number; y: number }; size?: number; delay?: number; rb?: number; out?: number }) {
+export function Sfx({ text, at, size = 44, delay = 0, rb = -8, out = 700, mystic = false }: { text: string; at: { x: number; y: number }; size?: number; delay?: number; rb?: number; out?: number
+  /** Justice League Dark: in mystic ink (a teal fill, the ink stroke, a misregistered shadow) */
+  mystic?: boolean }) {
   return (
     <div className={anim('fade-out', 200, delay + out, 'in', true)} style={{ position: 'absolute', left: at.x, top: at.y, zIndex: 5, ...timing(200, delay + out) }}>
       <div style={{ transform: 'translate(-50%,-50%)' }}>
         <div className={anim('wobble', 320, delay + 220, 'out')} style={timing(320, delay + 220, { '--rb': rb + 'deg' })}>
-          <Shout size={size} className={anim('slam', 220, delay, 'snap')} style={{ whiteSpace: 'nowrap', ...timing(220, delay, { '--k': 1.9, '--ra': rb - 16 + 'deg', '--rb': rb + 'deg' }) }}>{text}</Shout>
+          <Shout size={size} className={anim('slam', 220, delay, 'snap')} style={{ whiteSpace: 'nowrap', ...(mystic ? { color: night.mystic, textShadow: '3px 3px 0 ' + night.mysticDeep + ', 5px 4px 0 ' + color.ink } : {}), ...timing(220, delay, { '--k': 1.9, '--ra': rb - 16 + 'deg', '--rb': rb + 'deg' }) }}>{text}</Shout>
         </div>
       </div>
     </div>
@@ -280,3 +283,102 @@ export function Shimmer() {
 }
 
 export { centre }
+
+// ── Justice League Dark (round 3 §5): the mystic language ──────────────────────────────────────────────────────────
+
+/** A seal sigil drawing on round a point (rim, ticks, a seven-point star), holding, fading: the build-up before a
+ *  Seal or a Transform. `size` across; `turn` turns it the other way (the second sigil of a Transform). */
+export function Sigil({ at, size = 120, delay = 0, life = 520, turn = false, tone = night.mystic }: { at: { x: number; y: number }; size?: number; delay?: number; life?: number; turn?: boolean; tone?: string }) {
+  const star = Array.from({ length: 7 }, (_, i) => { const a = (i * 4 * Math.PI * 2) / 7 - Math.PI / 2; return `${(12 + Math.cos(a) * 7.6).toFixed(2)} ${(12 + Math.sin(a) * 7.6).toFixed(2)}` }).join(' L')
+  return (
+    <div style={{ ...place(boxAt(at, size, size)), zIndex: 3, pointerEvents: 'none' }}>
+      <div className={anim('sigil', life, delay, 'inout')} style={{ width: '100%', height: '100%', opacity: 0, ...timing(life, delay, { '--rot': (turn ? -140 : 140) + 'deg' }) }}>
+        <svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden style={{ overflow: 'visible', filter: 'drop-shadow(0 0 4px rgba(143,211,208,.8))' }}>
+          <circle cx="12" cy="12" r="11" fill="none" stroke={tone} strokeWidth=".55" />
+          <circle cx="12" cy="12" r="9.4" fill="none" stroke={tone} strokeWidth=".35" strokeDasharray=".6 .9" />
+          {Array.from({ length: 14 }, (_, i) => { const a = (i / 14) * Math.PI * 2; return <line key={i} x1={12 + Math.cos(a) * 9.9} y1={12 + Math.sin(a) * 9.9} x2={12 + Math.cos(a) * 11} y2={12 + Math.sin(a) * 11} stroke={tone} strokeWidth=".4" /> })}
+          <path d={'M' + star + ' Z'} fill="none" stroke={tone} strokeWidth=".45" strokeLinejoin="round" />
+        </svg>
+      </div>
+    </div>
+  )
+}
+
+/** Motes bursting out from a point at an impact: `n` sparks in a ring, `spread` px out. */
+export function Motes({ at, n = 10, spread = 60, delay = 0, tone = night.mystic, dur = 520 }: { at: { x: number; y: number }; n?: number; spread?: number; delay?: number; tone?: string; dur?: number }) {
+  return (
+    <div style={{ position: 'absolute', left: at.x, top: at.y, zIndex: 6, pointerEvents: 'none' }}>
+      {Array.from({ length: n }, (_, i) => {
+        const a = (i / n) * Math.PI * 2 + (i % 2 ? 0.3 : 0), r = spread * (i % 3 === 0 ? 1.15 : i % 3 === 1 ? 0.8 : 1)
+        return <i key={i} className={anim('mote', dur, delay + (i % 3) * 30, 'out', true)} style={{ position: 'absolute', left: -3, top: -3, width: 6, height: 6, borderRadius: '50%', background: tone,
+          boxShadow: '0 0 6px 1px ' + tone, opacity: 0, ...timing(dur, delay + (i % 3) * 30, { '--dx': px(Math.cos(a) * r), '--dy': px(Math.sin(a) * r) }) }} />
+      })}
+    </div>
+  )
+}
+
+/** A card folded into a seal glyph, on a turning flight from one point to another (into the medal, or a seat). */
+export function GlyphFlight({ from, to, delay = 0, dur = 400, size = 34, count }: { from: { x: number; y: number }; to: { x: number; y: number }; delay?: number; dur?: number; size?: number
+  /** several Sealed at once, fused into one seal: its number */
+  count?: number }) {
+  return (
+    <div className={anim('fade-out', 120, delay + dur, 'in', true)} style={{ position: 'absolute', left: to.x, top: to.y, zIndex: 7, ...timing(120, delay + dur) }}>
+      <div style={{ transform: 'translate(-50%,-50%)' }}>
+        <div className={anim('arc', dur, delay, 'in')} style={{ willChange: 'transform, opacity', ...timing(dur, delay, { '--dx': px(from.x - to.x), '--dy': px(from.y - to.y), '--k0': 1.6, '--kz': 1.2, '--lift': '70px', '--o0': 0.3, '--r0': '-300deg', '--r1': '0deg' }) }}>
+          <div style={{ position: 'relative', filter: 'drop-shadow(0 0 8px rgba(143,211,208,.9))' }}>
+            <SealMark size={size} />
+            {count ? <span style={{ position: 'absolute', right: -6, bottom: -6, minWidth: 18, height: 18, borderRadius: 9, background: color.gold, color: color.ink, border: '1.5px solid ' + color.ink,
+              display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 13 }}>{count}</span> : null}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Gold coins draining from the Power star into what's being bought, `n` of them 70 apart. */
+export function Coins({ from, to, n = 3, delay = 0, dur = 300 }: { from: { x: number; y: number }; to: { x: number; y: number }; n?: number; delay?: number; dur?: number }) {
+  return (
+    <>
+      {Array.from({ length: n }, (_, i) => (
+        <div key={i} className={anim('fade-out', 80, delay + i * 70 + dur, 'in', true)} style={{ position: 'absolute', left: to.x, top: to.y, zIndex: 6, ...timing(80, delay + i * 70 + dur) }}>
+          <div className={anim('arc', dur, delay + i * 70, 'in')} style={{ ...timing(dur, delay + i * 70, { '--dx': px(from.x - to.x), '--dy': px(from.y - to.y), '--k0': 1, '--kz': 1.2, '--lift': '30px', '--o0': 0 }) }}>
+            <i style={{ display: 'block', width: 12, height: 12, margin: '-6px 0 0 -6px', borderRadius: '50%', background: color.gold, border: '1.5px solid ' + color.ink }} />
+          </div>
+        </div>
+      ))}
+    </>
+  )
+}
+
+/** The hand-over: a gold comet running the seat strip from one pill to the next, sparks trailing. */
+export function Comet({ from, to, delay = 0, dur = 420 }: { from: { x: number; y: number }; to: { x: number; y: number }; delay?: number; dur?: number }) {
+  return (
+    <>
+      <div className={anim('fade-out', 120, delay + dur, 'in', true)} style={{ position: 'absolute', left: to.x, top: to.y, zIndex: 7, ...timing(120, delay + dur) }}>
+        <div className={anim('arc', dur, delay, 'inout')} style={{ ...timing(dur, delay, { '--dx': px(from.x - to.x), '--dy': px(from.y - to.y), '--k0': 0.8, '--kz': 1.3, '--lift': '18px', '--o0': 1 }) }}>
+          <i style={{ display: 'block', width: 16, height: 16, margin: '-8px 0 0 -8px', borderRadius: '50%', background: color.gold, boxShadow: '0 0 10px 4px rgba(244,205,75,.75)' }} />
+        </div>
+      </div>
+      <Motes at={to} n={8} spread={26} delay={delay + dur} tone={color.gold} dur={360} />
+    </>
+  )
+}
+
+/** Cracks of light running across a box (a card about to Transform), drawn on one after another, 70 apart. */
+export function Cracks({ box, delay = 0, tone = '#ffffff', n = 5 }: { box: Box; delay?: number; tone?: string; n?: number }) {
+  const lines = ['M10 8 L38 30 L30 52 L62 74', 'M90 12 L66 38 L74 60 L48 92', 'M8 60 L34 56 L50 72 L44 96', 'M94 50 L72 58 L60 44 L40 40', 'M52 4 L56 26 L44 44']
+  return (
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ ...place(box), zIndex: 4, overflow: 'visible', pointerEvents: 'none' }} aria-hidden>
+      {lines.slice(0, n).map((d, i) => (
+        <path key={i} d={d} pathLength={1} strokeDasharray="1" fill="none" stroke={tone} strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinecap="round"
+          className={anim('zip', 180, delay + i * 70)} style={{ strokeDashoffset: 1, filter: 'drop-shadow(0 0 3px ' + tone + ')', ...timing(180, delay + i * 70) }} />
+      ))}
+    </svg>
+  )
+}
+
+/** A white sheet over the whole screen at an impact. */
+export function WhiteFlash({ delay = 0, dur = 260 }: { delay?: number; dur?: number }) {
+  return <div className={anim('whiteout', dur, delay, 'out', true)} style={{ position: 'absolute', inset: 0, background: '#fff', opacity: 0, zIndex: 9, pointerEvents: 'none', ...timing(dur, delay) }} />
+}

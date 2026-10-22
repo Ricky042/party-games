@@ -30,6 +30,8 @@ export interface DcMotionInput {
   heroOf?: (pid: string) => string
   /** a player's name (a card shown from their deck) */
   nameOf?: (pid: string) => string
+  /** Justice League Dark: the mystic beats (round 3 §5) */
+  night?: boolean
 }
 
 
@@ -102,7 +104,7 @@ export function useDcMotion(input: DcMotionInput) {
         const plan = planBatch(evs, {
           root, prev: prevBoxes, now, me: inp.me, seats: inp.seats, face: inp.face, isWeakness: inp.isWeakness,
           lineUpBefore: before.current.lineUp, lineUpNow: inp.lineUp, handBefore: before.current.hand, handNow: inp.hand,
-          turnBefore: before.current.turn, ghosts: h.ghosts, heroName: inp.heroName, heroOf: inp.heroOf, nameOf: inp.nameOf, copies,
+          turnBefore: before.current.turn, ghosts: h.ghosts, heroName: inp.heroName, heroOf: inp.heroOf, nameOf: inp.nameOf, copies, night: inp.night,
         })
         monitor.batch(evs.map(x => x.kind), plan.total, plan.beats.filter(x => !x.len).length)
         // each planned batch also goes to the console with ?dcmotion (or localStorage.dcMotionDebug = '1')

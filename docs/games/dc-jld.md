@@ -217,6 +217,39 @@ returns to it, picks kept. Once you press END TURN, what's left of the turn (a R
 First Appearance) plays over the watching screen on the player who's next, not over your hand (both sets). The score
 pile tab's VP, legend and note are drawn in the night's light ink.
 
+**Design round 3 (2026-10-22)**, from `design_handoff_party_games/final_A/dc-jld-2/` (local only; README, `design/JLD Motion v4.html`,
+the picks 3c, 1b's sheet and 2b):
+
+- **Small changes:** the circle sits on the screen's ground (no band); its 8 nodes light one per card played; the seal
+  medal has a fill ring (its VP ÷ the table's biggest score pile's VP) and a shine every 6 s; hand cards 166 × 186 (47%
+  picture); tiny deck and discard piles on the YOUR HAND label (the `deck` / `discard` anchors); TO THE RACK takes a
+  "+n LINE-UP" badge when you Surge from your table, cleared when you open the rack; the Transform takeover's medal
+  counts.
+- **Your rack:** the Line-Up is a 2-column grid of picture tiles (`LineUpGrid`: rows share the height, scrolling only
+  past 12; gold cost when you can afford it; tap to read and BUY; SEAL strips in Seal mode; dashed places), under a
+  LINE-UP line with the Weakness and main-deck piles and your score pile pill (`LineUpLine`).
+- **Watching (3c, `WatchNight`):** no bottom bar (your seat pill opens your hand); `SAM'S SPELL · n`; the ribbon (their
+  plays overlapped, the latest framed in gold with what it did, their Power); the LINE-UP line with the stacks as icons
+  and their seal pill; the read-only grid. Tapping the ribbon opens the sheet (`SpellSheet`): every card played, in
+  order, full faces in three columns, tap to read, swipe down to close.
+- **Your cards (2b, `SpreadView`):** every pile a stack across the top (empty ones dimmed, EMPTY), the picked one as a
+  big card with arrows, swipes and thumbnails; another player's seat opens the same on their score pile, their hand
+  and deck hidden, their discard's top card only. Your deck shows in name order (its real order would give away your
+  draws). A ☰ beside the ✕ opens the menu (with no bottom bar while watching, it's the way to leave).
+- **Motion (§5):** new pieces (`Sigil`, `Motes`, `GlyphFlight`, `Coins`, `Comet`, `Cracks`, `WhiteFlash`, mystic
+  `Sfx`) and keyframes (sigil, mote, jolt, flipover, whiteout, tremble, breathe, ring-turn, shine), each with its
+  reduced-motion version. Beats: Seal from anywhere (lift, sigil, glyph flight, impact; several share one "3 SEALED!";
+  off a pile it rises mid-screen and turns first), Surge (the pile jolts, the grid knocks and re-flows by FLIP, the card
+  flips in; from your table a beam to TO THE RACK), the grid's FLIP on any change of rows, a card landing on the circle
+  (a ring, its node, the SFX by type), buying (coins, KA-CHING!), BLEGH!, a Weakness crumbling into TO THE RACK, the
+  hand-over comet and YOUR TURN's nodes; the circle breathing by Power tier (the dashed ring turns from 10); Transform
+  (sigils, tremble, cracks, KRA-KOOM!, the old card spiralling into the medal, which counts) and Revert (drain, ink
+  cracks, KRRRK!); the Unavoidable reveal turning over (VWORRP!, NO DEFENSE, WHAM!); the sheet and the spread opening;
+  the final count (deck VP, then score pile VP, then WINNER!).
+- **Simplified from the motion page:** the reveal's bolts to each player's chip, the END TURN page slide, the Reward
+  rising back out of the pill, a paid ability's spark into USE, and the final count's re-ordering (the rows start
+  sorted, the reduced version) aren't built; each plays its plainer existing version.
+
 **Still not checked:** the look on phones, at 375 × 812 and 375 × 667; solo test mode with this set (its lobby has the
 set choice, so it should work as is).
 
