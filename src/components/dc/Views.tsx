@@ -2,6 +2,8 @@
 // S2 hand and rack, S3 watching, S4 attack, S5 choice, S6 card / piles / player, S7 Super-Villain revealed, 1c heroes
 // dealt. Motion classes (motion-dc.css) are applied here on mount; the screen remounts a view (by key) to replay one.
 import type React from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { measureEl } from './motion/anchors'
 import type { CardFaceData, HeroId } from './types'
 import type { Seat } from './PlayerStrip'
 import type { HandCard } from './Hand'
@@ -21,7 +23,7 @@ import { Caption, DcFrame, Label, Pill, RaysLayer, Shout, mo } from './Frame'
 import { viewH, viewW } from '../../design/simulate'
 import { RollingNumber } from './motion/RollingNumber'
 import { useShownPower } from './motion/powerGate'
-import { CardBack, Ring, Sfx, Stamp } from './motion/pieces'
+import { CardBack, Ring, Sfx, ShieldSplit, Stamp, ZipLine } from './motion/pieces'
 import { CountedPile, HandRow, LineUpLine, RitualCircle, ScoreMedal, StacksRow, TinyPile } from './JldViews'
 import type { MedalData } from './JldViews'
 import { useDcNight } from './night'
@@ -676,24 +678,49 @@ export function RevealView(p: {
   track?: { defeated: number; total: number }
 }) {
   const dark = !!p.card.level
+  // round 3 §5: where the First Appearance box and each chip are (layout boxes, so the arc in flight doesn't matter)
+  const rootEl = useRef<HTMLDivElement>(null)
+  const faEl = useRef<HTMLDivElement>(null)
+  const cardEl = useRef<HTMLDivElement>(null)
+  const chipEls = useRef<(HTMLDivElement | null)[]>([])
+  const [geo, setGeo] = useState<{ from: { x: number; y: number }; chips: { x: number; y: number; w: number; h: number; you?: boolean }[]; badge?: { x: number; y: number } } | null>(null)
+  useLayoutEffect(() => {
+    const r = rootEl.current, f = faEl.current
+    if (!r || !f || !dark) return
+    const fb = measureEl(r, f)
+    const cb = cardEl.current ? measureEl(r, cardEl.current) : null
+    setGeo({ badge: cb ? { x: cb.x + cb.w - 30, y: cb.y + 58 } : undefined, from: { x: fb.x + fb.w / 2, y: fb.y + fb.h }, chips: chipEls.current.map((el, i) => (el ? { ...measureEl(r, el), you: p.chips[i]?.you } : null)).filter((x): x is NonNullable<typeof x> => !!x) })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const boltAt = (i: number) => (p.unavoidable ? 1950 : 1350 + 60 * i)
   return (
-    <div role="alertdialog" data-dc="takeover" aria-label={'New Super-Villain: ' + p.card.name} style={{ position: 'fixed', inset: 0, zIndex: 48, overflow: 'hidden', background: dark ? night.ground : color.villainBanner }}>
+    <div ref={rootEl} role="alertdialog" data-dc="takeover" aria-label={'New Super-Villain: ' + p.card.name} style={{ position: 'fixed', inset: 0, zIndex: 48, overflow: 'hidden', background: dark ? night.ground : color.villainBanner }}>
       <Ring at={{ x: viewW() / 2, y: viewH() * 0.45 }} size={viewW() * 1.1} delay={700} dur={600} />
       <div style={{ position: 'absolute', inset: 0, zIndex: 60, pointerEvents: 'none' }}>
         <Sfx text="BOOM" at={{ x: viewW() * 0.72, y: viewH() * 0.2 }} size={56} delay={720} rb={10} out={800} />
         {/* round 3 §5: the First Appearance hits every player (POW!); an unavoidable one turns the takeover upside
             down (VWORRP!), and the shield over your chip splits: NO DEFENSE, then WHAM! */}
-        {dark && p.firstAppearance && !p.unavoidable ? <Sfx text="POW!" at={{ x: viewW() * 0.3, y: viewH() * 0.74 }} size={40} delay={1000} rb={-10} out={600} /> : null}
+        {dark && p.firstAppearance && !p.unavoidable ? <Sfx text="POW!" at={{ x: viewW() * 0.3, y: viewH() * 0.74 }} size={40} delay={1560} rb={-10} out={600} /> : null}
         {dark && p.unavoidable ? <>
           <Sfx text="VWORRP!" at={{ x: viewW() * 0.5, y: viewH() * 0.3 }} size={48} delay={600} rb={-6} mystic out={700} />
-          <Stamp text="NO DEFENSE" at={{ x: viewW() * 0.5, y: viewH() * 0.8 }} size={28} delay={1600} rb={-6} />
           <Sfx text="WHAM!" at={{ x: viewW() * 0.72, y: viewH() * 0.7 }} size={44} delay={1950} rb={8} out={600} />
         </> : null}
+        {/* the bolts, from the First Appearance to every chip (60 apart; an unavoidable one all at once, thicker) */}
+        {geo && p.firstAppearance ? geo.chips.map((ch, i) => (
+          <ZipLine key={i} from={geo.from} to={{ x: ch.x + ch.w / 2, y: ch.y + 4 }} delay={boltAt(i)} dur={240} width={p.unavoidable ? 7 : 4} />
+        )) : null}
+        {geo?.badge && p.card.level ? <Ring at={geo.badge} size={70} tone="mystic" delay={900} dur={440} /> : null}
+        {geo && p.unavoidable ? (() => {
+          const you = geo.chips.find(ch => ch.you) ?? geo.chips[0]
+          return you ? <>
+            <ShieldSplit at={{ x: you.x + you.w / 2, y: you.y - 26 }} delay={1600} />
+            <Stamp text="NO DEFENSE" at={{ x: you.x + you.w / 2, y: you.y - 62 }} size={22} delay={1860} rb={-6} />
+          </> : null
+        })() : null}
       </div>
       <div className="dc-anim dc-fade-in" style={{ position: 'absolute', inset: 0, ...mo({ '--d': '200ms', '--t': '600ms' }) }}>
         {dark ? <RaysLayer a={night.ground} b="#173b3f" /> : <RaysLayer a={color.villainBanner} b="#7a2a76" />}
       </div>
-      <DcFrame on="none" style={{ color: color.white }}>
+      <DcFrame on="none" className={dark && p.unavoidable ? 'dc-anim dc-shake dc-ease-shake' : undefined} style={{ color: color.white, ...(dark && p.unavoidable ? mo({ '--d': '360ms', '--t': '1300ms' }) : {}) }}>
         <div style={{ flex: 'none', minHeight: 58 }}>
           <Shout size={40} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--t': '760ms', '--k': 1.8 })}>NEW SUPER-VILLAIN!</Shout>
           <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 13, marginTop: 4 }}>{p.card.level ? 'Level ' + p.card.level + ' of 4 · ' : 'On every phone at once · '}{p.left} left in the stack</div>
@@ -711,7 +738,7 @@ export function RevealView(p: {
         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center', perspective: 800 }}>
           {/* the Upside-Down Man: everything turns over (460), holds, and rights itself (420), from +560 */}
           <div className={dark && p.unavoidable ? 'dc-anim dc-flipover dc-ease-inout' : undefined} style={{ display: 'flex', maxHeight: '100%', ...(dark && p.unavoidable ? mo({ '--d': '1300ms', '--t': '560ms' }) : {}) }}>
-          <div className="dc-anim dc-arc" style={{ display: 'flex', maxHeight: '100%', position: 'relative',
+          <div ref={cardEl} className="dc-anim dc-arc" style={{ display: 'flex', maxHeight: '100%', position: 'relative',
             ...mo({ '--d': '560ms', '--dx': Math.round(viewW() * 0.42) + 'px', '--dy': Math.round(viewH() * 0.6) + 'px', '--k0': 0.22, '--kz': 1.05, '--r0': '18deg', '--lift': '80px', '--o0': 0.4 }) }}>
             <div aria-hidden className="dc-anim dc-flip-a dc-ease-in dc-fwd" style={{ position: 'absolute', inset: 0, zIndex: 2, ...mo({ '--d': '180ms', '--t': '330ms' }) }}><CardBack style={{ borderRadius: 8 }} /></div>
             <div className="dc-anim dc-flip-b dc-ease-out" style={{ display: 'flex', maxHeight: '100%', ...mo({ '--d': '220ms', '--t': '500ms' }) }}>
@@ -719,7 +746,7 @@ export function RevealView(p: {
               footer={p.firstAppearance || p.reward ? (
                 <>
                   {p.firstAppearance ? (
-                    <div className="dc-anim dc-unroll dc-ease-out" style={{ margin: '2px -11px', background: color.alarm, color: color.white, padding: p.unavoidable ? '0 0 7px' : '7px 11px', transformOrigin: 'top', ...mo({ '--d': '260ms', '--t': '940ms' }) }}>
+                    <div ref={faEl} className="dc-anim dc-unroll dc-ease-out" style={{ margin: '2px -11px', background: color.alarm, color: color.white, padding: p.unavoidable ? '0 0 7px' : '7px 11px', transformOrigin: 'top', ...mo({ '--d': '260ms', '--t': '940ms' }) }}>
                       {p.unavoidable ? (
                         <div className="dc-anim dc-slam dc-ease-snap" style={{ display: 'flex', alignItems: 'baseline', gap: 8, background: color.ink, padding: '4px 11px', marginBottom: 5, ...mo({ '--d': '180ms', '--t': '1200ms', '--k': 1.6 }) }}>
                           <span style={{ alignSelf: 'center' }}><UnavoidableMark size={16} /></span>
@@ -747,10 +774,14 @@ export function RevealView(p: {
         </div>
         <div style={{ flex: 'none', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
           {p.chips.map((c, i) => (
-            <div key={c.name + i} className="dc-anim dc-slam dc-ease-snap" style={{ background: c.you ? color.gold : color.card, color: color.ink, border: '2px solid ' + color.ink, borderRadius: radius.tile,
-              padding: '4px 8px', display: 'flex', justifyContent: 'space-between', gap: 6, ...mo({ '--d': '160ms', '--t': `${1200 + 80 * i}ms`, '--k': 0.4, '--ra': '0deg' }) }}>
-              <span style={{ fontFamily: font.display, fontSize: 15, letterSpacing: '.04em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.you ? 'YOU' : c.name.toUpperCase()}</span>
-              <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12.5, whiteSpace: 'nowrap' }}>{c.status}</span>
+            <div key={c.name + i} ref={el => { chipEls.current[i] = el }} className="dc-anim dc-slam dc-ease-snap" style={{ position: 'relative', background: c.you ? color.gold : color.card, color: color.ink, border: '2px solid ' + color.ink, borderRadius: radius.tile,
+              ...mo({ '--d': '160ms', '--t': `${1200 + 80 * i}ms`, '--k': 0.4, '--ra': '0deg' }) }}>
+              {/* a bolt lands: the chip knocks and flashes red */}
+              <div className={dark && p.firstAppearance ? 'dc-anim dc-knock dc-ease-out' : undefined} style={{ padding: '4px 8px', display: 'flex', justifyContent: 'space-between', gap: 6, ...(dark ? mo({ '--d': '320ms', '--t': (boltAt(i) + 220) + 'ms', '--kx': '5px' }) : {}) }}>
+                <span style={{ fontFamily: font.display, fontSize: 15, letterSpacing: '.04em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.you ? 'YOU' : c.name.toUpperCase()}</span>
+                <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12.5, whiteSpace: 'nowrap' }}>{c.status}</span>
+              </div>
+              {dark && p.firstAppearance ? <i aria-hidden className="dc-anim dc-flash dc-fwd" style={{ position: 'absolute', inset: 0, borderRadius: radius.tile, background: color.alarm, opacity: 0, pointerEvents: 'none', ...mo({ '--d': '360ms', '--t': (boltAt(i) + 220) + 'ms' }) }} /> : null}
             </div>
           ))}
         </div>

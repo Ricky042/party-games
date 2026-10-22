@@ -715,7 +715,13 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         surged={jld ? surgedCount : undefined} medal={myMedal}
         lineUp={lineUp(true)} bought={t.gained.map(c => faceOf(c))} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo}
         riddler={t.riddler ? { canPay: can && t.power >= 3 && gs.mainDeck.length > 0, onPay: () => void save(s => riddlerGain(s, me)) } : undefined}
-        onEndTurn={() => { if (!can || busy) return; setView('hand'); void save(s => endTurn(s, me)) }} />
+        onEndTurn={() => {
+          if (!can || busy) return
+          // Justice League Dark: the rack slides away first (your table, the page you play on, slides back in), then the
+          // turn ends over it: the played cards peel off the circle into your discard pile
+          if (jld && view === 'rack') { turnPage('hand'); window.setTimeout(() => void save(s => endTurn(s, me)), ms(T.page) + 60) }
+          else { setView('hand'); void save(s => endTurn(s, me)) }
+        }} />
     )
     const handEl = (
       <HandView seats={seats} onSeat={onSeat} played={played} power={t.power} note={note} compact={compact}

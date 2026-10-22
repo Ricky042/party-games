@@ -773,10 +773,10 @@ export function cardStep(st: DcState, cont: DcCont, answers: Answers) {
     case 'manBatCharacter/drew': { const c = picked(cont, answers, by)[0]; if (c && discard(st, by, c)) draw(st, by, 1, 'manBatCharacter'); return }
     case 'zatanna/bottom':
       return choose(st, 'zatanna', by, [...p.discard], 0, 1, 'BOTTOM', 'Zatanna: you may put a card from your discard pile on the bottom of your deck.', 'bottom2')
-    case 'swampThingJld/surge': for (const c of picked(cont, answers, by)) if (discard(st, by, c)) surge(st, by); return
+    case 'swampThingJld/surge': for (const c of picked(cont, answers, by)) if (discard(st, by, c, 'hand', 'swampThingJld')) surge(st, by); return
     case 'deadmanCharacter/paid': {
       const c = picked(cont, answers, by)[0]
-      if (!c || !discard(st, by, c)) return
+      if (!c || !discard(st, by, c, 'hand', 'deadmanCharacter')) return
       const foes = foesOf(st, by).filter(f => P(st, f).deck.length + P(st, f).discard.length > 0)
       return ask(st, 'deadmanCharacter', by, { [by]: { kind: 'option', min: 1, max: 1, cards: [], options: foes.map(f => ({ id: f, label: P(st, f).name })),
         text: 'Deadman: play the top card of whose deck? It goes back on top at the end of the turn.' } }, step('deadmanCharacter', 'foe', by))

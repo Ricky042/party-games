@@ -197,11 +197,12 @@ function returnsToLineUp(st: DcState, inst: string): boolean {
 }
 
 /** Discard from pid's hand (or the top of their deck), as a card tells them to. */
-export function discard(st: DcState, pid: string, inst: string, from: 'hand' | 'deck' = 'hand'): boolean {
+export function discard(st: DcState, pid: string, inst: string, from: 'hand' | 'deck' = 'hand', source?: string): boolean {
   const p = P(st, pid)
   if (!remove(from === 'hand' ? p.hand : p.deck, inst)) return false
   p.discard.push(inst)
-  log(st, 'discard', pid, inst, undefined, from === 'deck' ? { from } : {})
+  // source: the ability this discard paid for (a character's "Discard a card: …")
+  log(st, 'discard', pid, inst, undefined, { ...(from === 'deck' ? { from } : {}), ...(source ? { source } : {}) })
   banner(st, pid, inst, 'discard')
   return true
 }

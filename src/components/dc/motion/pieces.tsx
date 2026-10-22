@@ -8,7 +8,7 @@ import { CardFace } from '../CardFace'
 import { HeroDisc } from '../marks'
 import { LocationPill } from '../LocationChips'
 import type { HeroId } from '../types'
-import { Shout } from '../Frame'
+import { RaysLayer, Shout } from '../Frame'
 import { color, font, night, radius } from '../tokens'
 import { SealMark } from '../jldMarks'
 
@@ -102,18 +102,23 @@ export function BonusTag({ text, at, to, delay = 0, hold = 380, dur = 380, size 
 }
 
 /** A card that sits where it is (it already arrived), then optionally leaves on a curve. Weakness, BOUGHT!, DEFEATED!. */
-export function HeldCard({ card, variant = 'mini', buy, copy, box, leaveTo, leaveAt = 600, leaveDur = 360, squash = false, children }: {
+export function HeldCard({ card, variant = 'mini', buy, copy, box, leaveTo, leaveAt = 600, leaveDur = 360, squash = false, shake, spin, children }: {
   card?: CardFaceData; variant?: 'mini' | 'row' | 'tile'
+  /** a build-up: it trembles harder and harder from shake.at for shake.dur */
+  shake?: { at: number; dur: number }
+  /** it spirals as it leaves: turns this far (deg) */
+  spin?: number
   /** drawn as an affordable Line-Up card (with its BUY button), as it was when it was bought */
   buy?: boolean
   /** a copy of the card as it was drawn (taken at the tap): shown in place of a freshly drawn face */
   copy?: HTMLElement
   box: Box; leaveTo?: Box; leaveAt?: number; leaveDur?: number; squash?: boolean; children?: React.ReactNode
 }) {
-  const inner = <div className={squash ? anim('squash', 160, 0, 'snap') : undefined} style={{ width: '100%', height: '100%', position: 'relative' }}>{copy ? <Copy el={copy} /> : <Body card={card} variant={variant} buy={buy} />}{children}</div>
+  const body = <div className={squash ? anim('squash', 160, 0, 'snap') : undefined} style={{ width: '100%', height: '100%', position: 'relative' }}>{copy ? <Copy el={copy} /> : <Body card={card} variant={variant} buy={buy} />}{children}</div>
+  const inner = shake ? <div className={anim('tremble', shake.dur, shake.at, 'linear')} style={{ width: '100%', height: '100%', ...timing(shake.dur, shake.at) }}>{body}</div> : body
   if (!leaveTo) return <div style={{ ...place(box), zIndex: 2 }}>{inner}</div>
   return (
-    <div className={anim('arc-out', leaveDur, leaveAt, 'in', true)} style={{ ...place(box), zIndex: 2, willChange: 'transform, opacity', ...timing(leaveDur, leaveAt, { ...travelOut(box, leaveTo), '--lift': '30px' }) }}>{inner}</div>
+    <div className={anim('arc-out', leaveDur, leaveAt, 'in', true)} style={{ ...place(box), zIndex: 2, willChange: 'transform, opacity', ...timing(leaveDur, leaveAt, { ...travelOut(box, leaveTo), '--lift': '30px', ...(spin ? { '--r1': '0deg', '--r0': spin + 'deg' } : {}) }) }}>{inner}</div>
   )
 }
 
@@ -381,4 +386,84 @@ export function Cracks({ box, delay = 0, tone = '#ffffff', n = 5 }: { box: Box; 
 /** A white sheet over the whole screen at an impact. */
 export function WhiteFlash({ delay = 0, dur = 260 }: { delay?: number; dur?: number }) {
   return <div className={anim('whiteout', dur, delay, 'out', true)} style={{ position: 'absolute', inset: 0, background: '#fff', opacity: 0, zIndex: 9, pointerEvents: 'none', ...timing(dur, delay) }} />
+}
+
+/** The screen darkening behind a big moment (to --o), held, then lifting: from `delay` for `life`. `lift`: it
+ *  starts dark and lifts (YOUR TURN's lights coming up). */
+export function Veil({ delay = 0, life = 1600, o = 0.75, lift = false }: { delay?: number; life?: number; o?: number; lift?: boolean }) {
+  return lift
+    ? <div className={anim('fade-out', 600, delay, 'inout', true)} style={{ position: 'absolute', inset: 0, background: '#0b0806', opacity: o, zIndex: 1, pointerEvents: 'none', ...timing(600, delay) }} />
+    : <div className={anim('fade-out', 300, delay + life - 300, 'in', true)} style={{ position: 'absolute', inset: 0, zIndex: 1, pointerEvents: 'none', ...timing(300, delay + life - 300) }}>
+        <div className={anim('desat', 400, delay, 'linear')} style={{ position: 'absolute', inset: 0, background: '#0b0806', opacity: 0, ...timing(400, delay, { '--o': o }) }} />
+      </div>
+}
+
+/** Rays opening behind a big moment and turning (red for a defeat, mystic for a Transform), centred on a point. */
+export function RaysBurst({ at, size = 700, delay = 0, life = 1600, tone = 'red' }: { at: { x: number; y: number }; size?: number; delay?: number; life?: number; tone?: 'red' | 'mystic' }) {
+  return (
+    <div className={anim('fade-out', 300, delay + life - 300, 'in', true)} style={{ ...place(boxAt(at, size, size)), zIndex: 1, borderRadius: '50%', overflow: 'hidden', pointerEvents: 'none', ...timing(300, delay + life - 300) }}>
+      <div className={anim('fade-in', 300, delay)} style={{ position: 'absolute', inset: 0, opacity: 0, ...timing(300, delay) }}>
+        <div className={anim('spin', life, delay, 'linear')} style={{ position: 'absolute', inset: 0, ...timing(life, delay, { '--rot': '40deg' }) }}>
+          {tone === 'red' ? <RaysLayer a="#5a1712" b="#a3271c" spin={false} /> : <RaysLayer a="#2b2119" b="#173b3f" spin={false} />}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Speed lines bursting out of a point in a ring (an impact, a Power landing, WINNER!). */
+export function LineBurst({ at, n = 14, r0 = 14, r1 = 110, delay = 0, tone = color.gold, dur = 420, width = 3 }: { at: { x: number; y: number }; n?: number; r0?: number; r1?: number; delay?: number; tone?: string; dur?: number; width?: number }) {
+  return (
+    <div style={{ position: 'absolute', left: at.x, top: at.y, zIndex: 6, pointerEvents: 'none' }}>
+      {Array.from({ length: n }, (_, i) => (
+        <i key={i} className={anim('burst-line', dur, delay + (i % 2) * 30, 'out', true)} style={{ position: 'absolute', left: 0, top: -width / 2, width: 34, height: width, borderRadius: width, background: tone,
+          boxShadow: '0 0 0 1px ' + color.ink, opacity: 0, ...timing(dur, delay + (i % 2) * 30, { '--a': Math.round((i / n) * 360) + 'deg', '--r0': r0 + 'px', '--r1': r1 + 'px' }) }} />
+      ))}
+    </div>
+  )
+}
+
+/** The hand-over's banner: NAME'S TURN wipes in from the right on speed streaks, holds, shrinks away up into the header. */
+export function TurnBanner({ text, at, delay = 0 }: { text: string; at: { x: number; y: number }; delay?: number }) {
+  return (
+    <div style={{ position: 'absolute', left: at.x, top: at.y, zIndex: 8, pointerEvents: 'none' }}>
+      <div className={anim('arc-out', 260, delay + 660, 'inout', true)} style={timing(260, delay + 660, { '--dx': '-40px', '--dy': '-150px', '--k1': 0.4, '--lift': '0px', '--r0': '0deg', '--r1': '0deg' })}>
+        <div style={{ transform: 'translate(-50%,-50%)' }}>
+          <div className={anim('fly', 260, delay, 'out')} style={timing(260, delay, { '--dx': '320px', '--o0': 1 })}>
+            <Shout size={40} style={{ whiteSpace: 'nowrap', transform: 'rotate(-4deg)', display: 'inline-block' }}>{text}</Shout>
+          </div>
+        </div>
+      </div>
+      <Streak at={{ x: 60, y: 0 }} angle={0} delay={delay} />
+    </div>
+  )
+}
+
+/** A Defense shield over your chip: rises, cracks and splits in two: NO DEFENSE (an unavoidable attack). */
+export function ShieldSplit({ at, delay = 0, size = 56 }: { at: { x: number; y: number }; delay?: number; size?: number }) {
+  const shield = <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden><path d="M12 2 L20 5 V11 C20 16.5 16.5 20.5 12 22 C7.5 20.5 4 16.5 4 11 V5 Z" fill={color.card} stroke={color.ink} strokeWidth="1.6" /><path d="M12 6 V18 M7 11 H17" stroke={color.ink} strokeWidth="1.2" /></svg>
+  const half = (side: 'l' | 'r') => (
+    <div className={anim('tear-' + side, 420, delay + 300, 'drop', true)} style={{ position: 'absolute', inset: 0, clipPath: side === 'l' ? 'polygon(0 0, 52% 0, 44% 40%, 56% 62%, 47% 100%, 0 100%)' : 'polygon(52% 0, 100% 0, 100% 100%, 47% 100%, 56% 62%, 44% 40%)', ...timing(420, delay + 300) }}>{shield}</div>
+  )
+  return (
+    <div style={{ ...place(boxAt(at, size, size)), zIndex: 7, pointerEvents: 'none' }}>
+      <div className={anim('rise', 220, delay, 'out')} style={{ position: 'relative', width: size, height: size, ...timing(220, delay, { '--y': '30px' }) }}>{half('l')}{half('r')}</div>
+    </div>
+  )
+}
+
+/** A defeated Super-Villain's Reward, read: the card rises out of the pill, the white REWARD line unrolls under it with
+ *  a gold edge and writes itself, then it all sinks back into the pill. */
+export function RewardRead({ card, text, box, pill, delay = 0 }: { card: CardFaceData; text: string; box: Box; pill: Box; delay?: number }) {
+  return (
+    <div className={anim('arc-out', 300, delay + 1000, 'in', true)} style={{ ...place(box), zIndex: 8, ...timing(300, delay + 1000, { ...travelOut(box, boxAt(centre(pill), 20, 28)), '--lift': '20px' }) }}>
+      <div className={anim('fly', 400, delay, 'out')} style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', ...timing(400, delay, { ...travelIn(boxAt(centre(pill), 20, 28), box), '--o0': 0.3 }) }}>
+        <div style={{ flex: '1 1 0', minHeight: 0 }}><Body card={card} variant="tile" /></div>
+        <div className={anim('unroll', 260, delay + 300, 'out')} style={{ flex: 'none', marginTop: -2, background: color.white, color: color.ink, border: '2px solid ' + color.ink, boxShadow: '0 0 0 2px ' + color.gold, padding: '5px 8px', transformOrigin: 'top', ...timing(260, delay + 300) }}>
+          <span style={{ fontFamily: font.display, fontSize: 14, letterSpacing: '.06em' }}>REWARD · </span>
+          <span className={anim('wipe', 420, delay + 560, 'inout')} style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12.5, lineHeight: 1.2, display: 'inline-block', ...timing(420, delay + 560, { '--cx': '0%', '--cy': '50%' }) }}>{text}</span>
+        </div>
+      </div>
+    </div>
+  )
 }

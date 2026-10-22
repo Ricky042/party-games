@@ -59,7 +59,7 @@ export function AbilityChip({ a, onUse }: { a: AbilityChipData; onUse: (key: str
     onUse(a.key)
   }
   return (
-    <button onClick={a.ready ? use : undefined} disabled={!a.ready} aria-label={a.label + (a.ready ? '' : ', not now')}
+    <button data-dc={'ability:' + a.key} onClick={a.ready ? use : undefined} disabled={!a.ready} aria-label={a.label + (a.ready ? '' : ', not now')}
       style={{ flex: 'none', minHeight: 44, padding: 0, background: 'transparent', border: 0, display: 'flex', alignItems: 'center', cursor: a.ready ? 'pointer' : undefined, position: 'relative' }}>
       {paid ? <span key={paid} aria-hidden className="dc-anim dc-slam dc-ease-snap" style={{ position: 'absolute', right: -4, top: -2, zIndex: 3, background: color.card, color: color.stamp, border: '2px solid ' + color.stamp,
         fontFamily: font.display, fontSize: 12, letterSpacing: '.06em', padding: '1px 5px 0', transform: 'rotate(-8deg)', pointerEvents: 'none', ...mo({ '--d': '200ms', '--t': '520ms', '--k': 2 }) }}>PAID ×{paid}</span> : null}
@@ -130,6 +130,11 @@ export function RitualCircle({ cards, power, powerN = 0, small, note, medal, bou
     <div data-dc="table" style={{ flex: 'none', position: 'relative', height: h, margin: '0 -12px', overflow: 'hidden' }}>
       {ring(2 * R, { border: '1.5px solid rgba(143,211,208,.35)' })}
       {ring(2 * R - (small ? 24 : 40), { border: '1.5px dashed rgba(143,211,208,.5)' }, tier === 2 ? 'dc-ring-turn' : undefined)}
+      {tier === 2 ? (
+        <div aria-hidden className="dc-orbit" style={{ position: 'absolute', left: '50%', top: '50%', width: 2 * R, height: 2 * R, pointerEvents: 'none' }}>
+          <i style={{ position: 'absolute', left: '50%', top: -4, width: 8, height: 8, marginLeft: -4, borderRadius: '50%', background: '#fff', boxShadow: '0 0 8px 3px rgba(143,211,208,.9)' }} />
+        </div>
+      ) : null}
       {ring(small ? 80 : Math.round(130 * k), { background: 'radial-gradient(circle, rgba(143,211,208,' + [0.18, 0.26, 0.36][tier] + '), transparent 70%)',
         ['--d' as string]: [4200, 3200, 2400][tier] + 'ms', ['--kb' as string]: [1.08, 1.14, 1.22][tier] }, 'dc-breathe')}
       {nodes.map((a, i) => (
@@ -628,6 +633,7 @@ export function TransformView(p: { kind: 'transform' | 'revert'; from: CardFaceD
               <div className={'dc-anim ' + (tf ? 'dc-tremble dc-ease-linear' : 'dc-dim dc-ease-out')} style={mo(tf ? { '--d': '600ms', '--t': '300ms' } : { '--d': '500ms', '--t': '250ms' })}>
                 <div style={{ position: 'relative' }}>
                   <CardFace card={p.from} variant="mini" style={{ width: cw, height: chh }} />
+                  {tf ? null : <div aria-hidden className="dc-anim dc-flicker dc-fwd" style={{ position: 'absolute', inset: -3, border: '3px solid ' + night.mystic, borderRadius: 6, boxShadow: '0 0 14px rgba(143,211,208,.8)', pointerEvents: 'none', ...mo({ '--d': '420ms', '--t': '250ms' }) }} />}
                   <Cracks box={{ x: 0, y: 0, w: cw, h: chh }} delay={tf ? 300 : 500} tone={tf ? '#ffffff' : color.ink} />
                 </div>
               </div>
@@ -661,7 +667,9 @@ export function TransformView(p: { kind: 'transform' | 'revert'; from: CardFaceD
             <div key={i} className="dc-anim dc-rise dc-ease-out" style={{ fontFamily: font.body, fontWeight: 700, fontSize: 13.5, lineHeight: 1.2, ...mo({ '--d': '200ms', '--t': `${(tf ? 1500 : 1800) + 60 * i}ms` }) }}>{c}</div>
           ))}
         </div>
-        <BottomBar><PrimaryButton onPress={p.onDone}>{p.action}</PrimaryButton></BottomBar>
+        <BottomBar>
+          <div className="dc-pulse" style={{ flex: 1, minWidth: 0, display: 'flex', ...mo({ '--t': tf ? '1950ms' : '1800ms' }) }}><PrimaryButton onPress={p.onDone}>{p.action}</PrimaryButton></div>
+        </BottomBar>
       </DcFrame>
       {tf ? <WhiteFlash delay={900} /> : null}
     </div>
@@ -924,6 +932,8 @@ export function SpreadView(p: { title: string; piles: SpreadPile[]; start: strin
   const [shook, setShook] = useState<{ id: string; n: number } | null>(null)
   const nothingTimer = useRef<number>()
   const touchX = useRef<number | null>(null)
+  const focusEl = useRef<HTMLDivElement>(null)
+  const dragX = useRef(0)
   const pile = p.piles.find(x => x.id === pileId) ?? first
   const list = pile.cards
   const i = Math.min(at, Math.max(0, list.length - 1))
@@ -941,6 +951,16 @@ export function SpreadView(p: { title: string; piles: SpreadPile[]; start: strin
     setMoved({ how: 'pile', dir: 0 }); setPileId(x.id); setAt(0)
   }
   const count = (x: SpreadPile) => x.hidden ?? x.cards.length
+  // SWITCH PILE: the new pile's top card rises out of its stack into the middle (360 Out), turning face up
+  useLayoutEffect(() => {
+    if (moved.how !== 'pile') return
+    const el = focusEl.current, stack = document.querySelector<HTMLElement>('[data-dc="pile:' + pile.id + '"]')
+    if (!el || !stack || prefersReduced() || el.closest('[data-dc-reduced]')) return
+    const a = stack.getBoundingClientRect(), z = el.getBoundingClientRect()
+    if (!z.width) return
+    el.animate([{ transform: `translate(${a.left - z.left}px, ${a.top - z.top}px) scale(${a.width / z.width}, ${a.height / z.height}) rotateY(80deg)`, opacity: 0.6 }, { transform: 'none', opacity: 1 }],
+      { duration: ms(360), easing: 'cubic-bezier(.2,.8,.2,1)', delay: ms(60) })
+  }, [pile.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const rootEl = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const el = rootEl.current
@@ -990,8 +1010,27 @@ export function SpreadView(p: { title: string; piles: SpreadPile[]; start: strin
           {nothing ?? (pile.hidden ? pile.label + ' · ' + pile.hidden + ' CARDS, HIDDEN' : pile.label + ' · ' + (list.length ? i + 1 : 0) + ' OF ' + list.length)}
         </div>
         {/* the focus card: as big as the space allows up to 263 × 336; swipe it, or the arrows */}
-        <div onTouchStart={e => { touchX.current = e.touches[0]?.clientX ?? null }}
-          onTouchEnd={e => { const x0 = touchX.current; touchX.current = null; const x1 = e.changedTouches[0]?.clientX; if (x0 !== null && x1 !== undefined && Math.abs(x1 - x0) > 40) go(x1 < x0 ? 1 : -1) }}
+        <div onTouchStart={e => { touchX.current = e.touches[0]?.clientX ?? null; dragX.current = 0 }}
+          onTouchMove={e => {
+            const x0 = touchX.current, x1 = e.touches[0]?.clientX, el = focusEl.current
+            if (x0 === null || x1 === undefined || !el || list.length < 2) return
+            dragX.current = x1 - x0
+            el.style.transform = `translateX(${dragX.current}px) rotate(${Math.max(-8, Math.min(8, dragX.current / 20))}deg)`
+          }}
+          onTouchEnd={() => {
+            const el = focusEl.current, dx = dragX.current
+            touchX.current = null; dragX.current = 0
+            if (!el) return
+            const w = el.getBoundingClientRect().width || 263
+            if (Math.abs(dx) > w / 3) {
+              // let go past a third: it flies out (220 In), the next one slides in from the other side
+              const out = el.animate([{ transform: el.style.transform }, { transform: `translateX(${dx > 0 ? w * 1.4 : -w * 1.4}px) rotate(${dx > 0 ? 14 : -14}deg)`, opacity: 0 }], { duration: ms(220), easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' })
+              void out.finished.catch(() => undefined).then(() => { el.style.transform = ''; go(dx > 0 ? -1 : 1) })
+            } else if (dx) {
+              el.animate([{ transform: el.style.transform }, { transform: 'none' }], { duration: ms(200), easing: 'cubic-bezier(.2,.9,.3,1.25)' })
+              el.style.transform = ''
+            }
+          }}
           style={{ flex: '1 1 0', minHeight: 0, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           {pile.hidden ? (
             <div aria-label={pile.hidden + ' cards, hidden'} style={{ height: '100%', maxHeight: Math.round(Math.min(340, Math.max(263, viewW() - 112)) * 336 / 263), aspectRatio: '263 / 336', boxSizing: 'border-box', borderRadius: 8, border: '2.5px solid ' + color.ink, background: BACK,
@@ -999,10 +1038,10 @@ export function SpreadView(p: { title: string; piles: SpreadPile[]; start: strin
               <span style={{ fontFamily: font.display, fontSize: 40, color: color.card, WebkitTextStroke: '1.5px ' + color.ink }}>{pile.hidden}</span>
             </div>
           ) : cur ? (
-            <div key={pile.id + ':' + cur.key} data-dc="spreadFocus" role="button" aria-label={'Read ' + cur.card.name} onClick={() => p.onCard(cur.key, pile.id)}
-              className={'dc-anim ' + (moved.how === 'swipe' ? 'dc-fly dc-ease-out' : 'dc-rise dc-ease-snap')}
+            <div key={pile.id + ':' + cur.key} ref={focusEl} data-dc="spreadFocus" role="button" aria-label={'Read ' + cur.card.name} onClick={() => p.onCard(cur.key, pile.id)}
+              className={moved.how === 'pile' ? undefined : 'dc-anim ' + (moved.how === 'swipe' ? 'dc-fly dc-ease-out' : 'dc-rise dc-ease-snap')}
               style={{ height: '100%', display: 'flex', justifyContent: 'center', cursor: 'pointer', ...mo(moved.how === 'swipe'
-                ? { '--d': '300ms', '--t': '60ms', '--dx': (moved.dir * 160) + 'px', '--r0': (moved.dir * 8) + 'deg', '--o0': 0 }
+                ? { '--d': '300ms', '--t': '60ms', '--dx': (moved.dir * 160) + 'px', '--r0': (moved.dir * 8) + 'deg', '--o0': 0, '--k0': 1.03 }
                 : { '--d': '380ms', '--t': moved.how === 'open' ? '400ms' : '300ms', '--y': '60px' }) }}>
               <CardFace card={cur.card} variant="full" sfx={false} style={{ width: Math.min(340, Math.max(263, viewW() - 112)), maxHeight: '100%', boxShadow: '4px 4px 0 #000' }} />
             </div>

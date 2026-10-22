@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import type { HeroId } from '../components/dc/types'
 import { ConfirmRoomExit } from '../components/shared'
@@ -9,7 +9,8 @@ import { color, font, night, onGround, radius, shadow, typeLabel } from '../comp
 import { DcNight } from '../components/dc/night'
 import { faceOf, heroName } from '../components/dc/view'
 import { CardView, PilesView } from '../components/dc/Views'
-import { Stamp } from '../components/dc/motion/pieces'
+import { LineBurst, Stamp } from '../components/dc/motion/pieces'
+import { ms } from '../components/dc/motion/timing'
 import type { PileTab } from '../components/dc/Views'
 import { baseId, cardOf, dcPatch, dcToLobby, fivesOf, ownedCards, startDc } from '../utils/dcLogic'
 
@@ -28,6 +29,17 @@ export function DcEndScreen({ game }: { game: GameHook }) {
   const [shown, setShown] = useState(0)
   // Justice League Dark's final count (round 3 §5): deck VP from +700, score pile VP from +1250, the winner at +2200
   const [elapsed, setElapsed] = useState(0)
+  // each row's last place, so a re-order glides (FLIP)
+  const rowEls = useRef(new Map<string, HTMLDivElement>())
+  const lastTop = useRef(new Map<string, number>())
+  useLayoutEffect(() => {
+    rowEls.current.forEach((el, pid) => {
+      const top = el.offsetTop, was = lastTop.current.get(pid)
+      if (was !== undefined && Math.abs(was - top) > 2 && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+        el.animate([{ transform: `translateY(${was - top}px)` }, { transform: 'none' }], { duration: ms(320), easing: 'cubic-bezier(.65,0,.35,1)', composite: 'add' })
+      lastTop.current.set(pid, top)
+    })
+  })
   // a player's cards (tap their row), and a card from them read in full
   const [viewing, setViewing] = useState<string | null>(null)
   const [tab, setTab] = useState('all')
@@ -105,7 +117,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
           </div>
           {/* a card per player: total, chips (deck, score pile, Weaknesses), the Super-Villains they defeated; tap for their cards */}
           <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 2 }}>
-            {ranked.map((sc, i) => {
+            {(elapsed >= 1950 ? ranked : gs.seatOrder.map(id => scores.find(x => x.pid === id)).filter((x): x is NonNullable<typeof x> => !!x)).map((sc, i) => {
               const q = gs.players[sc.pid]
               const villains = (q?.scorePile ?? []).filter(c => cardOf(c).superVillain).map(c => cardOf(c).name)
               const chip = (text: string, bg: string, fg: string) => <span style={{ background: bg, color: fg, borderRadius: 4, padding: '2px 6px 1px', fontFamily: font.body, fontWeight: 700, fontSize: 11.5, whiteSpace: 'nowrap' }}>{text}</span>
@@ -113,11 +125,15 @@ export function DcEndScreen({ game }: { game: GameHook }) {
               const deckVp = sc.vp - (sc.pileVp ?? 0), pileVp = sc.pileVp ?? 0
               const deckNow = Math.round(deckVp * part(700, 500)), pileNow = Math.round(pileVp * part(1250 + 80 * i, 450))
               return (
-                <div key={sc.pid} role="button" aria-label={'See ' + (q?.name ?? '') + '’s cards'} onClick={() => { setViewing(sc.pid); setTab('all') }}
-                  className="dc-anim dc-rise dc-ease-out" style={{ position: 'relative', flex: 'none', minHeight: 84, display: 'flex', flexDirection: 'column', gap: 6, padding: '9px 11px', cursor: 'pointer',
+                <div key={sc.pid} ref={el => { if (el) rowEls.current.set(sc.pid, el); else rowEls.current.delete(sc.pid) }} role="button" aria-label={'See ' + (q?.name ?? '') + '’s cards'} onClick={() => { setViewing(sc.pid); setTab('all') }}
+                  className="dc-anim dc-rise dc-ease-out" style={{ position: 'relative', isolation: 'isolate', overflow: 'hidden', flex: 'none', minHeight: 84, display: 'flex', flexDirection: 'column', gap: 6, padding: '9px 11px', cursor: 'pointer',
                     background: color.card, color: color.ink, border: '2px solid ' + color.ink, borderRadius: 8, boxShadow: win && lit ? '0 0 0 3px ' + color.gold + ', 3px 3px 0 3px #000' : '3px 3px 0 #000',
                     opacity: lit && !win ? 0.6 : 1, transition: 'opacity .2s, box-shadow .2s', ...mo({ '--d': '260ms', '--t': `${400 + 60 * i}ms` }) }}>
-                  {win && lit ? <Stamp text="WINNER!" at={{ x: 230, y: 16 }} size={22} rb={-8} /> : null}
+                  {win && lit ? <>
+                    <div aria-hidden className="dc-anim dc-fade-in" style={{ position: 'absolute', inset: 0, zIndex: -1, opacity: 0.35, ...mo({ '--d': '300ms' }) }}><RaysLayer a={color.gold} b="#f7d96e" /></div>
+                    <LineBurst at={{ x: 230, y: 16 }} n={12} r0={26} r1={80} />
+                    <Stamp text="WINNER!" at={{ x: 230, y: 16 }} size={22} rb={-8} />
+                  </> : null}
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <HeroDisc hero={(q?.hero || undefined) as HeroId | undefined} size={30} />
                     <div style={{ flex: 1, minWidth: 0 }}>

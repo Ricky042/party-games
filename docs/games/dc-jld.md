@@ -246,9 +246,15 @@ the picks 3c, 1b's sheet and 2b):
   (sigils, tremble, cracks, KRA-KOOM!, the old card spiralling into the medal, which counts) and Revert (drain, ink
   cracks, KRRRK!); the Unavoidable reveal turning over (VWORRP!, NO DEFENSE, WHAM!); the sheet and the spread opening;
   the final count (deck VP, then score pile VP, then WINNER!).
-- **Simplified from the motion page:** the reveal's bolts to each player's chip, the END TURN page slide, the Reward
-  rising back out of the pill, a paid ability's spark into USE, and the final count's re-ordering (the rows start
-  sorted, the reduced version) aren't built; each plays its plainer existing version.
+- **At the motion page's level (2026-10-22, #180):** every beat on `JLD Motion v4.html` is built: the defeat (veil, red
+  rays, the shake and cracks, KA-BOOM!, the spiral into the pill, three rings, +VP) and its Reward read out of the pill;
+  YOUR TURN (the lights come up, the circle draws itself, speed lines); END TURN (the rack slides away so the played cards
+  peel off the circle); the hand-over banner; the play's gold edge and trail and the Power's burst; buys arcing into
+  ← Hand (+1 DISCARD); the Ritual's circle answering (OMMMM…); Seals fusing into one; the reveal's bolts to every chip
+  (knock, red flash, POW!) and the level ring; the unavoidable shake and splitting shield; a paid card drawn into its
+  chip (the engine marks that discard with the ability as `source`); the Weakness's splashes; TO YOUR HAND pulsing;
+  Revert's flicker; the spark round the nodes; the swipe following your finger; a pile's card rising out of its stack;
+  the final count's re-order and the winner's rays.
 
 **Taller phones (2026-10-22):** the circle is 320 high at 812 and grows with the screen (40% of its height, up to
 1.3×, everything in it scaled); hand cards fill the row's height at 166 : 186, so they grow too; the spread's big card, the

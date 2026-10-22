@@ -179,10 +179,10 @@ describe('DC motion: Justice League Dark (round 3)', () => {
     const p = plan([{ kind: 'seal', card: 'punchJld#0', from: 'hand' }], { ...night, prev: screen([handTile('punchJld#0', 0), medal()]), now: screen([medal()]) })
     expect(p.pieces).toEqual(expect.arrayContaining(['HeldCard', 'Sigil', 'GlyphFlight', 'Motes', 'Sfx', 'FloatTag']))
   })
-  it('several Seals in one batch share one impact', () => {
+  it('several Seals in one batch converge, fuse into one seal, and share one impact', () => {
     const cards = ['punchJld#0', 'punchJld#1', 'punchJld#2']
     const p = plan(cards.map(card => ({ kind: 'seal' as const, card, from: 'hand' as const })), { ...night, prev: screen([...cards.map(handTile), medal()]), now: screen([medal()]) })
-    expect(p.pieces.filter(x => x === 'GlyphFlight')).toHaveLength(3)
+    expect(p.pieces.filter(x => x === 'GlyphFlight')).toHaveLength(4)
     expect(p.pieces.filter(x => x === 'Sfx')).toHaveLength(1)
     expect(p.pieces.filter(x => x === 'Motes')).toHaveLength(1)
   })
@@ -211,5 +211,21 @@ describe('DC motion: Justice League Dark (round 3)', () => {
   it('ending your turn stamps TURN OVER, FWOOSH! as the table clears', () => {
     const p = plan([{ kind: 'cleanup', by: 'p0' }], { ...night, prev: screen([['table', box(0, 150, 375, 320)], ['table:ember#0@0', box(60, 200, 58, 86)]]), now: screen([['table', box(0, 150, 375, 320)]]) })
     expect(p.pieces).toEqual(expect.arrayContaining(['Stamp', 'Sfx']))
+  })
+  it('a Super-Villain defeated: veil, rays, the shake, KA-BOOM!, into the pill; then its Reward is read', () => {
+    const p = plan([{ kind: 'defeat', card: 'hecate#0' }], { ...night, prev: screen([medal()]), now: screen([medal()]) })
+    expect(p.pieces).toEqual(expect.arrayContaining(['Veil', 'RaysBurst', 'FlyingCard', 'HeldCard', 'WhiteFlash', 'LineBurst', 'RewardRead']))
+  })
+  it('your buy on the rack arcs into ← Hand, a Ritual with its sigil', () => {
+    const p = plan([{ kind: 'buy', card: 'mysticRitual#3', from: 'kick' }], { ...night, now: screen([['burst', box(300, 100, 90, 90)]]) })
+    expect(p.pieces).toEqual(expect.arrayContaining(['HeldCard', 'Coins', 'Sigil', 'Sfx', 'FloatTag']))
+  })
+  it('a card paid for an ability is drawn into its chip', () => {
+    const p = plan([{ kind: 'discard', card: 'punchJld#0', source: 'swampThingJld' }], { ...night, prev: screen([handTile('punchJld#0', 0)]), now: screen([['ability:swampThingJld', box(100, 96, 180, 40)]]) })
+    expect(p.pieces).toEqual(expect.arrayContaining(['FlyingCard', 'Motes', 'GlyphFlight']))
+  })
+  it('the hand-over shows the next player turn banner on another phone', () => {
+    const p = plan([{ kind: 'turn', by: 'p2' }], { ...night, turnBefore: 'p1', nameOf: () => 'Priya' })
+    expect(p.pieces).toEqual(expect.arrayContaining(['Comet', 'TurnBanner']))
   })
 })
