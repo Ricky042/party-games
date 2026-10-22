@@ -757,9 +757,9 @@ export function WatchNight(p: {
         )}
       </div>
       {/* the ribbon: full bleed, the whole of it opens the sheet; the star overhangs its foot (outside its clip) */}
-      <div style={{ flex: 'none', position: 'relative', margin: '0 -12px 14px' }}>
+      <div style={{ flex: 'none', position: 'relative', zIndex: 5, margin: '0 -12px 14px' }}>
       <div role="button" data-dc="ribbon" aria-label={p.name + '’s spell: ' + n + ' played. Spread it out'} onClick={p.onRibbon}
-        style={{ position: 'relative', height: 104, boxSizing: 'border-box', background: night.band, borderTop: '2px solid ' + night.mystic, borderBottom: '2px solid ' + night.mystic, overflow: 'hidden', cursor: 'pointer' }}>
+        style={{ position: 'relative', height: 104, boxSizing: 'border-box', background: night.band, borderTop: '2px solid ' + night.mystic, borderBottom: '2px solid ' + night.mystic, overflow: 'visible', cursor: 'pointer' }}>
         {n === 0 ? (
           <div style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', fontFamily: font.display, fontSize: 20, letterSpacing: '.04em', color: color.mutedOnInk }}>NOTHING PLAYED YET</div>
         ) : p.played.map((c, i) => {
@@ -831,22 +831,15 @@ export function SpellSheet(p: { name: string; played: CircleCard[]; power: numbe
     window.addEventListener('resize', fit)
     return () => window.removeEventListener('resize', fit)
   }, [])
-  // The grid fills the space whatever the number of cards: each card fills its cell. It's drawn as a hand card at a
-  // base size (166 wide; as tall as the cell's shape makes it, but never squatter than 3 : 4 of a hand card) and scaled
-  // to the cell, so every card has the same layout and its text grows with it. The column count is the one that gives
-  // the biggest scale.
+  // Three to a row, each a third of the space's height: nine fit as they are, a few sit at the top at that size, and
+  // past nine the rows get shorter so everything stays on one page. A card is drawn as a hand card (166 wide, as tall as
+  // its cell's shape, never squatter than 3 : 4 of one) and scaled, so they all share one layout.
   const GAP = 10, BW = 166, BH = 186
-  const N = Math.max(1, n)
-  let cols = 1, k = 0
-  for (let c = 1; c <= N; c++) {
-    const rows = Math.ceil(N / c)
-    const cellW = (area.w - GAP * (c - 1)) / c, cellH = (area.h - GAP * (rows - 1)) / rows
-    const fitK = Math.min(cellW / BW, cellH / (BH * 0.75))
-    if (fitK > k) { k = fitK; cols = c }
-  }
-  k = Math.max(0.3, Math.min(2.4, k))
-  const rowsN = Math.ceil(N / cols)
-  const cw = Math.floor((area.w - GAP * (cols - 1)) / cols), ch = Math.floor((area.h - GAP * (rowsN - 1)) / rowsN)
+  const cols = 3
+  const rowsN = Math.max(3, Math.ceil(Math.max(1, n) / cols))
+  const cellW = (area.w - GAP * (cols - 1)) / cols, cellH = (area.h - GAP * (rowsN - 1)) / rowsN
+  const k = Math.max(0.3, Math.min(cellW / BW, cellH / (BH * 0.75)))
+  const cw = Math.floor(Math.min(cellW, BW * k)), ch = Math.floor(cellH)
   const baseW = cw / k, baseH = ch / k
   const reduced = () => prefersReduced() || !!panel.current?.closest('[data-dc-reduced]')
   // where each card sits on the ribbon, and the ribbon itself, measured now (the ribbon is under the sheet)
@@ -910,9 +903,9 @@ export function SpellSheet(p: { name: string; played: CircleCard[]; power: numbe
           <span style={{ fontFamily: font.display, fontSize: 26, letterSpacing: '.04em', lineHeight: 1, whiteSpace: 'nowrap' }}>{p.name.toUpperCase()}’S SPELL</span>
           <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, color: color.mutedOnInk, whiteSpace: 'nowrap' }}>{n} played · {p.power} Power left</span>
         </div>
-        <div ref={scroller} style={{ flex: '1 1 0', minHeight: 0, overflow: 'hidden', padding: '4px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div ref={scroller} style={{ flex: '1 1 0', minHeight: 0, overflow: 'hidden', padding: '4px 12px', display: 'flex', alignItems: 'flex-start', justifyContent: 'center' }}>
           {n === 0 ? <div style={{ padding: 24, textAlign: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 14, color: color.mutedOnInk }}>Nothing played yet.</div> : null}
-          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, ${cw}px)`, gridAutoRows: ch, gap: GAP, justifyContent: 'center', alignContent: 'center' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, ${cw}px)`, gridAutoRows: ch, gap: GAP, justifyContent: 'center', alignContent: 'start', alignSelf: 'stretch' }}>
             {p.played.map((c, i) => (
               <div key={c.key} data-spell={c.key} role="button" aria-label={(i + 1) + ': ' + c.card.name + '. Read it'} onClick={c.gone ? undefined : () => p.onCard(c.key)}
                 style={{ position: 'relative', width: cw, height: ch, transformOrigin: '0 0', cursor: c.gone ? undefined : 'pointer' }}>
