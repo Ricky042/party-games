@@ -1,5 +1,6 @@
 // The motion lab's Justice League Dark situations (/#/dc-lab/jld): a night table set up for each of the set's new
-// moments (final_A/dc-jld/README.md §5 and screens 05, 06), then timed steps through the real engine. Local only.
+// moments (final_A/dc-jld/README.md §5 and screens 05, 06; round 3's motion, final_A/dc-jld-2/), then timed steps
+// through the real engine. Local only.
 //
 // The table: You (Madame Xanadu), Sam (Ragman), Priya (Zatanna), Jo (Swamp Thing). The Line-Up: Papa Midnite, Black
 // Alice, Eight-Dimensional Map, Word of Power, House of Secrets. The Super-Villain on top: Hecate, Level 1.
@@ -39,6 +40,9 @@ const play = (pid: string, inst: string, wait = 900): LabStep => ({ wait, run: s
 const answer = (pid: string, cards: string[], wait = 1400, option?: string): LabStep => ({ wait, run: s => answerDc(s, pid, { cards, ...(option ? { option } : {}) }) })
 const choose = (pid: string, option: string, wait = 1400): LabStep => answer(pid, [], wait, option)
 const end = (pid: string, wait = 900): LabStep => ({ wait, run: s => endTurn(s, pid) })
+const buyLine = (pid: string, inst: string, wait = 900): LabStep => ({ wait, run: s => buyCard(s, pid, { from: 'lineUp', inst }) })
+/** Hands with no Defense for the other three, so an attack lands without asking them */
+const quiet = (s: DcState) => { for (const id of ['p1', 'p2', 'p3']) P(s, id).hand = ['punchJld#7' + id[1], 'vulnerabilityJld#7' + id[1]]; return s }
 
 export const JLD_SCENARIOS: LabScenario[] = [
   {
@@ -111,5 +115,79 @@ export const JLD_SCENARIOS: LabScenario[] = [
     note: 'Sam has Myrra in front of him. You play Houdini Key and take control of it until the end of your turn: it shows dashed in your row, "Sam\'s · till end of turn", and Sam\'s seat is dashed.',
     build: () => { const s = table(); P(s, 'p1').locations = ['myrra#60']; P(s, 'p0').hand = ['houdiniKey#60', 'punchJld#60']; return s },
     steps: [play('p0', 'houdiniKey#60', 400), answer('p0', ['myrra#60'], 1400)],
+  },
+
+  // ── Round 3 (final_A/dc-jld-2/README.md §5, design/JLD Motion v4.html) ──
+  {
+    id: 'jld-your-turn', title: '11 · The hand-over and YOUR TURN', me: 'p0',
+    note: 'Jo ends their turn: a gold comet runs the seat strip from Jo\'s pill to yours, which slams; YOUR TURN, the circle\'s eight nodes pop one after another, your new hand deals in from the tiny deck pile. Then tap your seat pill: Your cards opens out of it as a circle, the stacks rise, the card turns up, the thumbnails deal in.',
+    build: () => table('p3'), steps: [end('p3', 500)],
+  },
+  {
+    id: 'jld-play-ring', title: '12 · A card lands on the circle', me: 'p0',
+    note: 'Punch, Channel the Green, Ankh Portal: each lands with a mystic ring, the next node lights and pops, ZAP! / ZRAKK! by type; +2 travels to the middle. The glow breathes faster as the Power climbs a tier (5, then 10), and from 10 the dashed ring starts turning.',
+    build: () => { const s = table(); s.turn!.power = 4; return s },
+    steps: [play('p0', 'punchJld#60', 400), play('p0', 'channelTheGreen#60', 1500), play('p0', 'ankhPortal#60', 1500)],
+  },
+  {
+    id: 'jld-buy-grid', title: '13 · Buy on the rack', view: 'rack', me: 'p0',
+    note: 'The Line-Up as the grid. Gold coins drain from the Power star into Papa Midnite, KA-CHING!, it goes to your discard and its place turns dashed ("Bought · refills at the end of the turn"); then a Mystic Ritual from its stack. Tap a tile yourself to read it with BUY.',
+    build: () => { const s = table(); s.turn!.power = 12; return s },
+    steps: [buyLine('p0', 'papaMidnite#60', 500), { wait: 1500, run: s => buyCard(s, 'p0', { from: 'kick' }) }],
+  },
+  {
+    id: 'jld-surge-grid', title: '14 · Surge past five, on the rack', view: 'rack', me: 'p0',
+    note: 'Four Mystic Rituals, each choosing Surge: the main deck pile on the LINE-UP line jolts, SURGE!, the grid re-flows round the new place (FLIP) and the card flips in with SURGED; the LINE-UP count slams. Nine places in five rows by the end.',
+    build: () => { const s = table(); P(s, 'p0').hand = ['mysticRitual#60', 'mysticRitual#61', 'mysticRitual#62', 'mysticRitual#63']; return s },
+    steps: [0, 1, 2, 3].flatMap(i => [play('p0', 'mysticRitual#6' + i, i ? 900 : 400), choose('p0', 'surge', 900)]),
+  },
+  {
+    id: 'jld-surge-beam', title: '15 · Surge from your table', me: 'p0',
+    note: 'Mystic Ritual on your table, choose Surge: a mystic beam leaves the circle\'s foot for TO THE RACK, which slams, SURGE!, and takes its "+1 LINE-UP" badge (it clears when you open the rack).',
+    build: () => table(), steps: [play('p0', 'mysticRitual#60', 400), choose('p0', 'surge', 1400)],
+  },
+  {
+    id: 'jld-seal-played', title: '16 · Seal from your play area', me: 'p0',
+    note: 'Ember, then Seal Ember: it lifts off the circle with the mystic edge, a sigil draws round it, it folds into a glyph that spins up into your medal; motes, SEALED!, the medal swells with two rings and its fill grows, +1. A dashed outline keeps its place on the ring.',
+    build: () => { const s = table(); P(s, 'p0').hand = ['ember#60', 'punchJld#60']; return s },
+    steps: [play('p0', 'ember#60', 400), choose('p0', 'yes', 1400), answer('p0', [], 1200)],
+  },
+  {
+    id: 'jld-seal-deck', title: '17 · Seal the top of your deck', me: 'p0',
+    note: 'Sealing Spell: your deck\'s top card shows; choose Seal: it jolts off the tiny deck pile, rises to mid-screen and turns face up, then the sigil and the glyph\'s flight into the medal.',
+    build: () => { const s = table(); P(s, 'p0').hand = ['sealingSpell#60', 'punchJld#60']; return s },
+    steps: [play('p0', 'sealingSpell#60', 400), choose('p0', 'seal', 1400)],
+  },
+  {
+    id: 'jld-seal-several', title: '18 · Defeat a Super-Villain; Seal two at once', view: 'rack', me: 'p0',
+    note: 'You defeat The Lords of Order (DEFEATED!), whose Reward Seals up to two from the Line-Up: in Seal mode the lab picks Papa Midnite and Black Alice; both lift with their sigils and two glyphs fly into your pill, one impact: 2 SEALED!, +2. Hecate\'s Reward (situation 9) Seals off the main deck: those rise mid-screen first.',
+    build: () => { const s = table(); s.superVillains = ['theLordsOfOrder#0', 'hecate#0', 'merlin#0']; s.turn!.power = 12; return s },
+    steps: [{ wait: 400, run: s => buyCard(s, 'p0', { from: 'superVillain' }) }, answer('p0', ['papaMidnite#60', 'blackAlice#60'], 2600)],
+  },
+  {
+    id: 'jld-weakness-gained', title: '19 · A Weakness gained', me: 'p0',
+    note: 'Sam plays Dreamstone: each foe gains a Weakness. On your phone it falls in from above, squashes mid-screen, BLEGH!, −1 VP, and slinks to your discard pile.',
+    build: () => { const s = quiet(table('p1')); P(s, 'p0').hand = ['punchJld#64', 'vulnerabilityJld#64']; P(s, 'p1').hand = ['dreamstone#60', 'punchJld#65']; return s },
+    steps: [play('p1', 'dreamstone#60', 500)],
+  },
+  {
+    id: 'jld-watch-ribbon', title: '20 · Watching: the ribbon, a buy, a Surge, a Seal', me: 'p0',
+    note: 'Sam\'s turn on the new watching screen: his plays land on the ribbon (the latest framed in gold, what it did beside it), a Mystic Ritual Surges onto your read-only grid (the main deck icon jolts, the grid re-flows), he buys from the Line-Up (coins, KA-CHING!, to his seat), and Soul Siphon Seals from the Line-Up into his seat. Tap the ribbon for the sheet of everything he played; swipe down (or tap above it) to close.',
+    build: () => { const s = table('p1'); P(s, 'p1').hand = ['punchJld#66', 'mysticRitual#66', 'soulSiphon#66', 'punchJld#67']; s.turn!.power = 3; return s },
+    steps: [play('p1', 'punchJld#66', 400), play('p1', 'mysticRitual#66', 1200), buyLine('p1', 'wordOfPower#60', 2000),
+      // played and answered in one step (the lab answers others' choices with their plainest, which Seals nothing)
+      { wait: 1600, run: st => { const x = playCard(st, 'p1', 'soulSiphon#66'); const pr = x?.pending?.prompts.p1; return x && pr?.kind === 'choose' && pr.cards.length ? answerDc(x, 'p1', { cards: [pr.cards[0]] }) ?? x : x } }],
+  },
+  {
+    id: 'jld-refill', title: '21 · End your turn: the refill and the hand-over', view: 'rack', me: 'p0',
+    note: 'A Surge and a buy, then END TURN: your played cards sweep to the discard, the dashed place and the Surged one fold away as the grid re-flows back to five, new cards deal into the empty places, then the comet hands the turn to Sam.',
+    build: () => { const s = table(); s.turn!.power = 6; return s },
+    steps: [play('p0', 'mysticRitual#60', 400), choose('p0', 'surge', 1000), buyLine('p0', 'blackAlice#60', 1400), end('p0', 1600)],
+  },
+  {
+    id: 'jld-final-count', title: '22 · The final count', me: 'p0',
+    note: 'You defeat the last Super-Villain and end your turn: THE FINAL COUNT; every row\'s deck VP counts up, then its score pile VP (the chip slams in), the totals with them; the winner\'s card lifts with WINNER! and the rest dim.',
+    build: () => { const s = table(); s.superVillains = ['hecate#0']; s.turn!.power = 8; return s },
+    steps: [{ wait: 400, run: s => buyCard(s, 'p0', { from: 'superVillain' }) }, end('p0', 1800)],
   },
 ]

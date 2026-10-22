@@ -300,4 +300,7 @@ stack with First Appearances, end-of-game scoring, undo, away players, `dcPatch`
 8. Solo test mode with the new set (not tried yet). **Done (2026-10-21):** the motion lab's Justice League Dark
    situations, at `/#/dc-lab/jld` (a button on Home beside the base set's lab): playing onto the circle, Surge and
    Seal from the Line-Up, Seal from the hand, Mystic Ritual's Surge, Transform, Revert, returning a Weakness, watching
-   someone Transform, an unavoidable Super-Villain, borrowing a Location (`dcJldLabScenarios.ts`).
+   someone Transform, an unavoidable Super-Villain, borrowing a Location (`dcJldLabScenarios.ts`). Round 3 added 11 to 22
+   (2026-10-22): the hand-over and YOUR TURN, a card landing on the circle, buying on the rack, Surging past five on the
+   rack, Surging from your table, Sealing from your play area, from your deck, and two at once after a defeat, a
+   Weakness gained, watching on the ribbon (tap it for the sheet), the end-of-turn refill, and the final count.
