@@ -600,6 +600,15 @@ function freeze(b: Beat, thaw: boolean) {
   return (thaw ? 120 : 260) + 130 * c.seats.length + 900
 }
 
+/** Justice League Dark: END TURN (round 3 §5): TURN OVER stamps over the bar, FWOOSH! as your played cards go. */
+function turnOver(b: Beat) {
+  const c = b.c
+  const W = c.root?.offsetWidth ?? 375, H = c.root?.offsetHeight ?? 812
+  b.ghost(0, 760, <Stamp text="TURN OVER" at={{ x: W / 2, y: H - 70 }} size={26} rb={-6} />)
+  const table = c.prev.get('table') ?? c.now.get('table')
+  if (table) b.ghost(500, 900, <Sfx text="FWOOSH!" at={{ x: centre(table).x, y: table.y + 40 }} size={36} rb={-8} mystic out={500} />)
+}
+
 /** Justice League Dark's Line-Up grid re-flowing (round 3 §5, FLIP): when the rows change (a Surge, the refill), each
  *  tile glides from its old box to its new one, 250 Out. */
 function regrid(b: Beat) {
@@ -658,7 +667,7 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
       case 'defeat': len = defeat(b, e); break
       case 'reveal': len = reveal(b); break
       case 'turn': len = turn(b, e, dealt); break
-      case 'cleanup': len = sweepToDiscard(b, e.by); swept = true; break
+      case 'cleanup': len = sweepToDiscard(b, e.by); swept = true; if (c.night && e.by === c.me) turnOver(b); break
       case 'refill': len = refillFlip(b, e.slots ?? gapsFilled(c)); refilled = true; break
       case 'shuffle': len = shuffle(b, e); break
       case 'draw': len = drawBeat(b, e, dealt); break

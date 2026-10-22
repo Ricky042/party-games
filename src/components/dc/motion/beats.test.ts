@@ -208,4 +208,8 @@ describe('DC motion: Justice League Dark (round 3)', () => {
     const p = plan([{ kind: 'play', card: 'ember#0', power: 2 }], { ...night, prev: screen([handTile('ember#0', 0)]), now: screen([['table:ember#0@0', box(60, 200, 58, 86)]]), handBefore: ['ember#0'] })
     expect(p.pieces).toEqual(expect.arrayContaining(['Ring', 'Sfx']))
   })
+  it('ending your turn stamps TURN OVER, FWOOSH! as the table clears', () => {
+    const p = plan([{ kind: 'cleanup', by: 'p0' }], { ...night, prev: screen([['table', box(0, 150, 375, 320)], ['table:ember#0@0', box(60, 200, 58, 86)]]), now: screen([['table', box(0, 150, 375, 320)]]) })
+    expect(p.pieces).toEqual(expect.arrayContaining(['Stamp', 'Sfx']))
+  })
 })

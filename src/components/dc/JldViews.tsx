@@ -1,7 +1,7 @@
 // Justice League Dark's own pieces for the DC screens (final_A/dc-jld/README.md "Ritual Circle"), as plain views: the
 // characters dealt (keep one), the Transform / Revert takeover, the Sealed toast, the ability chips, the score-pile
 // medal. Everything comes in as props; DcGameScreen decides. Built in the Newsstand parts and motion-dc.css classes.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type React from 'react'
 import type { CardFaceData } from './types'
 import type { Seat } from './PlayerStrip'
@@ -17,7 +17,7 @@ import { PowerBurst, TypeMark } from './marks'
 import { Flourish, SealMark, TransformReadyMark } from './jldMarks'
 import { RollingNumber } from './motion/RollingNumber'
 import { Cracks, Motes, Sfx, Sigil, WhiteFlash } from './motion/pieces'
-import { ms } from './motion/timing'
+import { ms, prefersReduced } from './motion/timing'
 export { SealMark }
 import { viewH, viewW } from '../../design/simulate'
 
@@ -47,10 +47,23 @@ export interface AbilityChipData { key: string; label: string; ready: boolean; p
 
 /** Your character's (or a Location's) ability you use: mystic USE while you can, dashed when you can't yet. */
 export function AbilityChip({ a, onUse }: { a: AbilityChipData; onUse: (key: string) => void }) {
+  const chip = useRef<HTMLSpanElement>(null)
+  const [paid, setPaid] = useState(0)
+  const use = () => {
+    const el = chip.current
+    if (el && !(prefersReduced() || el.closest('[data-dc-reduced]'))) {
+      el.animate([{ transform: 'scale(1)' }, { transform: 'scale(.92)' }, { transform: 'scale(1.06)' }, { transform: 'scale(1)' }], { duration: ms(300), easing: 'cubic-bezier(.2,.9,.3,1.25)' })
+      el.animate([{ boxShadow: '0 0 0 0 rgba(143,211,208,.9)' }, { boxShadow: '0 0 0 10px rgba(143,211,208,0)' }], { duration: ms(600), easing: 'cubic-bezier(.2,.8,.2,1)' })
+    }
+    if (a.paid) setPaid(x => x + 1)
+    onUse(a.key)
+  }
   return (
-    <button onClick={a.ready ? () => onUse(a.key) : undefined} disabled={!a.ready} aria-label={a.label + (a.ready ? '' : ', not now')}
-      style={{ flex: 'none', minHeight: 44, padding: 0, background: 'transparent', border: 0, display: 'flex', alignItems: 'center', cursor: a.ready ? 'pointer' : undefined }}>
-      <span style={{ display: 'flex', alignItems: 'center', gap: 6, maxWidth: 230, minHeight: 34, padding: '2px 4px 2px 9px', borderRadius: 17, border: '2px ' + (a.ready ? 'solid' : 'dashed') + ' ' + night.mystic,
+    <button onClick={a.ready ? use : undefined} disabled={!a.ready} aria-label={a.label + (a.ready ? '' : ', not now')}
+      style={{ flex: 'none', minHeight: 44, padding: 0, background: 'transparent', border: 0, display: 'flex', alignItems: 'center', cursor: a.ready ? 'pointer' : undefined, position: 'relative' }}>
+      {paid ? <span key={paid} aria-hidden className="dc-anim dc-slam dc-ease-snap" style={{ position: 'absolute', right: -4, top: -2, zIndex: 3, background: color.card, color: color.stamp, border: '2px solid ' + color.stamp,
+        fontFamily: font.display, fontSize: 12, letterSpacing: '.06em', padding: '1px 5px 0', transform: 'rotate(-8deg)', pointerEvents: 'none', ...mo({ '--d': '200ms', '--t': '520ms', '--k': 2 }) }}>PAID ×{paid}</span> : null}
+      <span ref={chip} style={{ display: 'flex', alignItems: 'center', gap: 6, maxWidth: 230, minHeight: 34, padding: '2px 4px 2px 9px', borderRadius: 17, border: '2px ' + (a.ready ? 'solid' : 'dashed') + ' ' + night.mystic,
         background: 'transparent', color: color.card, opacity: a.ready ? 1 : 0.65 }}>
         <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11.5, lineHeight: 1.1, textAlign: 'left' }}>
           {a.paid ? <span style={{ display: 'block', fontSize: 9.5, letterSpacing: '.07em', color: night.mystic }}>PAY · ANY NUMBER OF TIMES</span> : null}
@@ -713,7 +726,9 @@ export function WatchNight(p: {
 }) {
   const n = p.played.length
   const m = Math.max(0, n - 1)
-  const step = m ? Math.min(30, 150 / m) : 0
+  // the caption takes the right 131 px on any width; the cards use the rest (latest 62 wide, after a 10 gap)
+  const room = Math.max(120, viewW() - 131 - 12 - 62 - 22)
+  const step = m ? Math.min(30, room / m) : 0
   const latestX = m ? 12 + m * step + 10 : 12
   const cards = p.lineUp.slots.filter(x => x.kind === 'card').length
   return (
@@ -745,14 +760,15 @@ export function WatchNight(p: {
             </div>
           )
         })}
-        <div style={{ position: 'absolute', left: 244, right: 9, top: 12, zIndex: 20, fontFamily: font.body, fontWeight: 700, fontSize: 12, lineHeight: 1.25, color: color.card,
+        <div style={{ position: 'absolute', left: 'calc(100% - 131px)', right: 8, top: 8, zIndex: 20, fontFamily: font.body, fontWeight: 700, fontSize: 13.5, lineHeight: 1.22, color: color.card,
           display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' } as React.CSSProperties}>
-          {p.latest ? <b style={{ display: 'block', fontFamily: font.display, fontWeight: 400, fontSize: 14, color: color.gold, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.latest.name.toUpperCase()} ›</b> : null}
+          {p.latest ? <b style={{ display: 'block', fontFamily: font.display, fontWeight: 400, fontSize: 15.5, color: color.gold, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.latest.name.toUpperCase()} ›</b> : null}
           {p.live}
         </div>
-        <div data-dc="burst" style={{ position: 'absolute', left: 244, top: 62, zIndex: 20, display: 'flex', alignItems: 'center', gap: 6 }}>
-          <PowerBurst value={p.power} size={44} label="POWER" />
-          <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, color: night.mystic }}>POWER</span>
+        {/* their Power: a bigger star, the number alone, the word beside it */}
+        <div data-dc="burst" style={{ position: 'absolute', left: 'calc(100% - 131px)', bottom: 4, zIndex: 20, display: 'flex', alignItems: 'center', gap: 6 }}>
+          <PowerBurst value={p.power} size={56} noTag />
+          <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11.5, letterSpacing: '.06em', color: night.mystic }}>POWER</span>
         </div>
       </div>
       {/* the LINE-UP line: the stacks as icons, each opening what its stack opens; the turn player's seal pill */}
@@ -775,26 +791,78 @@ export function WatchNight(p: {
   )
 }
 
-/** README round 3 §3 "The sheet (1b)": everything they've played, in order, as full faces in three columns; tap one to
- *  read it; swipe down (or tap above it) to close. */
-export function SpellSheet(p: { name: string; played: CircleCard[]; power: number; onCard: (key: string) => void; onClose: () => void }) {
+/** README round 3 §3 "The sheet (1b)": everything they've played, in order, as full faces (two to a row on a phone,
+ *  three on a wide screen, as big as the width allows); tap one to read it; swipe down (or tap above it) to close.
+ *  §5 "THE RIBBON · INTO THE SHEET": the ribbon flashes, the sheet unfolds out of it (320 In-out) and every card flies
+ *  from its place on the ribbon to its place in the sheet (360 Out, 40 apart), growing and turning upright; closing
+ *  folds it all back into the ribbon (260 In). Reduced motion: a fade. */
+export function SpellSheet(p: { name: string; played: CircleCard[]; power: number; onCard: (key: string) => void; onClose: () => void
+  /** back from reading a card: there, without unfolding again */
+  still?: boolean }) {
   const startY = useRef<number | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const closing = useRef(false)
+  const n = p.played.length
+  const W = viewW()
+  const cols = W >= 600 ? 3 : 2
+  const cw = Math.min(300, Math.floor((W - 24 - 10 * (cols - 1)) / cols))
+  const reduced = () => prefersReduced() || !!panel.current?.closest('[data-dc-reduced]')
+  // where each card sits on the ribbon, and the ribbon itself, measured now (the ribbon is under the sheet)
+  const ribbonBoxes = () => {
+    const at = new Map<string, DOMRect>()
+    for (const c of p.played) { const el = document.querySelector<HTMLElement>('[data-dc="table:' + c.key + '"]'); if (el) at.set(c.key, el.getBoundingClientRect()) }
+    return { at, ribbon: document.querySelector<HTMLElement>('[data-dc="ribbon"]')?.getBoundingClientRect() }
+  }
+  const fold = (open: boolean) => {
+    const el = panel.current
+    if (!el) return []
+    if (reduced()) return [el.animate([{ opacity: open ? 0 : 1 }, { opacity: open ? 1 : 0 }], { duration: 150, fill: 'both' })]
+    const { at, ribbon } = ribbonBoxes()
+    const box = el.getBoundingClientRect()
+    const anims: Animation[] = []
+    if (ribbon) {
+      const shut = `inset(${Math.max(0, ribbon.top - box.top)}px 0 ${Math.max(0, box.bottom - ribbon.bottom)}px 0 round 0px)`
+      const full = 'inset(0px 0 0px 0 round 14px 14px 0 0)'
+      anims.push(el.animate([{ clipPath: open ? shut : full }, { clipPath: open ? full : shut }], { duration: ms(open ? 320 : 260), delay: open ? ms(80) : ms(120), easing: open ? 'cubic-bezier(.65,0,.35,1)' : 'cubic-bezier(.5,0,.8,.4)', fill: 'both' }))
+      const rib = document.querySelector<HTMLElement>('[data-dc="ribbon"]')
+      if (open && rib) rib.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.8) saturate(1.4)' }, { filter: 'brightness(1)' }], { duration: ms(240) })
+    }
+    el.querySelectorAll<HTMLElement>('[data-spell]').forEach((card, i) => {
+      const from = at.get(card.dataset.spell ?? '')
+      if (!from) return
+      const to = card.getBoundingClientRect()
+      if (!to.width) return
+      const there = `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`
+      const k = Math.min(i, 12)
+      anims.push(card.animate([{ transform: open ? there : 'none' }, { transform: open ? 'none' : there }], {
+        duration: ms(open ? 360 : 260), delay: ms(open ? 120 + 40 * k : 20 * k), easing: open ? 'cubic-bezier(.2,.8,.2,1)' : 'cubic-bezier(.5,0,.8,.4)', fill: 'both' }))
+    })
+    return anims
+  }
+  useLayoutEffect(() => { if (!p.still) fold(true) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const close = () => {
+    if (closing.current) return
+    closing.current = true
+    const anims = fold(false)
+    if (!anims.length) { p.onClose(); return }
+    // a tap ends the running motion at once (finish()): the folds resolve, and the sheet goes
+    void Promise.all(anims.map(a => a.finished.catch(() => undefined))).then(() => p.onClose())
+  }
   const onStart = (e: React.TouchEvent) => { startY.current = e.touches[0]?.clientY ?? null }
   const onEnd = (e: React.TouchEvent) => {
     const y0 = startY.current
     startY.current = null
     const y1 = e.changedTouches[0]?.clientY
-    if (y0 !== null && y1 !== undefined && y1 - y0 > 70 && (scroller.current?.scrollTop ?? 0) <= 0) p.onClose()
+    if (y0 !== null && y1 !== undefined && y1 - y0 > 70 && (scroller.current?.scrollTop ?? 0) <= 0) close()
   }
-  const n = p.played.length
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 44 }}>
-      <div aria-hidden onClick={p.onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.35)' }} />
-      <div role="dialog" aria-label={p.name + '’s spell'} onTouchStart={onStart} onTouchEnd={onEnd} className="dc-anim dc-rise dc-ease-out"
+      <div aria-hidden onClick={close} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.35)' }} />
+      <div ref={panel} role="dialog" aria-label={p.name + '’s spell'} onTouchStart={onStart} onTouchEnd={onEnd}
         style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 49px)', background: night.band, color: color.card,
-          borderTop: '2.5px solid ' + night.mystic, borderRadius: '14px 14px 0 0', boxShadow: '0 -6px 0 rgba(0,0,0,.35)', display: 'flex', flexDirection: 'column', ...mo({ '--d': '260ms', '--y': '60px' }) }}>
-        <button onClick={p.onClose} aria-label="Close" style={{ flex: 'none', height: 22, padding: 0, background: 'transparent', border: 0, display: 'flex', justifyContent: 'center', alignItems: 'flex-start', paddingTop: 8, cursor: 'pointer' }}>
+          borderTop: '2.5px solid ' + night.mystic, borderRadius: '14px 14px 0 0', boxShadow: '0 -6px 0 rgba(0,0,0,.35)', display: 'flex', flexDirection: 'column' }}>
+        <button onClick={close} aria-label="Close" style={{ flex: 'none', height: 22, padding: 0, background: 'transparent', border: 0, display: 'flex', justifyContent: 'center', alignItems: 'flex-start', paddingTop: 8, cursor: 'pointer' }}>
           <i style={{ width: 40, height: 5, borderRadius: 3, background: color.muted, display: 'block' }} />
         </button>
         <div style={{ flex: 'none', display: 'flex', alignItems: 'baseline', gap: 8, padding: '0 12px 10px' }}>
@@ -803,15 +871,15 @@ export function SpellSheet(p: { name: string; played: CircleCard[]; power: numbe
         </div>
         <div ref={scroller} style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', padding: '4px 0 8px' }}>
           {n === 0 ? <div style={{ padding: 24, textAlign: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 14, color: color.mutedOnInk }}>Nothing played yet.</div> : null}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 111px)', columnGap: 8, rowGap: 12, justifyContent: 'center' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, ${cw}px)`, columnGap: 10, rowGap: 14, justifyContent: 'center', alignItems: 'start' }}>
             {p.played.map((c, i) => (
-              <div key={c.key} role="button" aria-label={(i + 1) + ': ' + c.card.name + '. Read it'} onClick={c.gone ? undefined : () => p.onCard(c.key)}
-                className="dc-anim dc-rise dc-ease-out" style={{ position: 'relative', width: 111, height: 228, cursor: c.gone ? undefined : 'pointer', ...mo({ '--d': '360ms', '--t': (120 + 40 * Math.min(i, 12)) + 'ms', '--y': '60px' }) }}>
+              <div key={c.key} data-spell={c.key} role="button" aria-label={(i + 1) + ': ' + c.card.name + '. Read it'} onClick={c.gone ? undefined : () => p.onCard(c.key)}
+                style={{ position: 'relative', width: cw, transformOrigin: '0 0', cursor: c.gone ? undefined : 'pointer' }}>
                 {c.gone
-                  ? <div style={{ width: '100%', height: '100%', boxSizing: 'border-box', border: '2px dashed rgba(143,211,208,.6)', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 6, fontFamily: font.body, fontWeight: 600, fontSize: 11.5, color: night.mystic }}>{c.card.name}<br />Sealed</div>
-                  : <CardFace card={c.card} variant="full" sfx={false} style={{ width: 111, height: 228, maxHeight: 228, boxShadow: i === n - 1 ? '0 0 0 3px ' + color.gold + ', 3px 3px 0 3px #000' : '3px 3px 0 #000' }} />}
-                <span className="dc-anim dc-slam dc-ease-snap" style={{ position: 'absolute', left: 4, top: 4, zIndex: 3, width: 20, height: 20, boxSizing: 'border-box', borderRadius: '50%', background: color.ink, color: color.card, border: '1.5px solid ' + color.card,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 12, ...mo({ '--d': '160ms', '--t': (480 + 40 * Math.min(i, 12)) + 'ms', '--k': 1.8 }) }}>{i + 1}</span>
+                  ? <div style={{ width: '100%', height: Math.round(cw * 1.45), boxSizing: 'border-box', border: '2px dashed rgba(143,211,208,.6)', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 6, fontFamily: font.body, fontWeight: 600, fontSize: 12.5, color: night.mystic }}>{c.card.name}<br />Sealed</div>
+                  : <CardFace card={c.card} variant="full" sfx={false} style={{ width: cw, boxShadow: i === n - 1 ? '0 0 0 3px ' + color.gold + ', 3px 3px 0 3px #000' : '3px 3px 0 #000' }} />}
+                <span className="dc-anim dc-slam dc-ease-snap" style={{ position: 'absolute', left: 5, top: 5, zIndex: 3, width: 24, height: 24, boxSizing: 'border-box', borderRadius: '50%', background: color.ink, color: color.card, border: '1.5px solid ' + color.card,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 14, ...mo({ '--d': '160ms', '--t': (480 + 40 * Math.min(i, 12)) + 'ms', '--k': 1.8 }) }}>{i + 1}</span>
               </div>
             ))}
           </div>
@@ -841,6 +909,10 @@ const BACK = 'repeating-conic-gradient(#2b2119 0 8deg, #3d3127 8deg 16deg)'
  *  card (tap to read or play), arrows and swipes, the thumbnails, the pile's note, BACK. Another player's: their hand
  *  and deck as backs with counts, their discard's top card, their score pile in full. */
 export function SpreadView(p: { title: string; piles: SpreadPile[]; start: string; onCard: (key: string, pile: string) => void; onClose: () => void; onMenu?: () => void
+  /** the anchor it opens out of (the seat pill you tapped) */
+  from?: string
+  /** back from reading a card: no opening */
+  still?: boolean
   /** under the title: another player's character */
   sub?: string }) {
   const first = p.piles.find(x => x.id === p.start && (x.cards.length || x.hidden)) ?? p.piles.find(x => x.cards.length || x.hidden) ?? p.piles[0]
@@ -869,8 +941,18 @@ export function SpreadView(p: { title: string; piles: SpreadPile[]; start: strin
     setMoved({ how: 'pile', dir: 0 }); setPileId(x.id); setAt(0)
   }
   const count = (x: SpreadPile) => x.hidden ?? x.cards.length
+  const rootEl = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = rootEl.current
+    if (!el || p.still) return
+    const reduced = prefersReduced() || !!el.closest('[data-dc-reduced]')
+    if (reduced) { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150 }); return }
+    const src = p.from ? document.querySelector<HTMLElement>('[data-dc="' + p.from + '"]')?.getBoundingClientRect() : undefined
+    const at = src ? `${Math.round(src.left + src.width / 2)}px ${Math.round(src.top + src.height / 2)}px` : '50% 50%'
+    el.animate([{ clipPath: `circle(0% at ${at})` }, { clipPath: `circle(150% at ${at})` }], { duration: ms(380), easing: 'cubic-bezier(.65,0,.35,1)' })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="dc-anim dc-dots-in dc-ease-inout" style={{ position: 'fixed', inset: 0, zIndex: 43, ...mo({ '--d': '380ms' }) }}>
+    <div ref={rootEl} style={{ position: 'fixed', inset: 0, zIndex: 43 }}>
       <DcFrame>
         <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 8, height: 34 }}>
           <div style={{ flex: 1, minWidth: 0, fontFamily: font.display, fontSize: 28, letterSpacing: '.04em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.title}</div>
@@ -889,7 +971,7 @@ export function SpreadView(p: { title: string; piles: SpreadPile[]; start: strin
               <button key={x.id} data-dc={'pile:' + x.id} onClick={() => pick(x)} aria-label={x.label + ': ' + count(x) + (empty ? ', empty' : '')} aria-pressed={on}
                 style={{ width: 58, padding: 0, background: 'transparent', border: 0, color: color.card, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, cursor: 'pointer',
                   opacity: empty ? 0.45 : on ? 1 : 0.75, transform: on ? 'translateY(-6px)' : 'none', transition: 'transform .2s, opacity .2s' }}>
-                <span className="dc-anim dc-rise dc-ease-out" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, ...mo({ '--d': '320ms', '--t': (120 + 60 * k) + 'ms', '--y': '-30px' }) }}>
+                <span className={p.still ? undefined : 'dc-anim dc-rise dc-ease-out'} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, ...mo({ '--d': '320ms', '--t': (120 + 60 * k) + 'ms', '--y': '-30px' }) }}>
                 <span key={shook?.id === x.id ? 'shake' + shook.n : 'still'} className={shook?.id === x.id ? 'dc-anim dc-shake dc-ease-shake' : undefined} style={{ position: 'relative', width: 52, height: 70, boxSizing: 'border-box', borderRadius: 4, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center',
                   border: empty ? '2px dashed ' + color.mutedOnInk : '2px solid ' + color.ink, background: empty ? 'transparent' : BACK,
                   boxShadow: empty ? 'none' : on ? '0 0 0 3px ' + color.gold + ', 3px 3px 0 3px #000' : '0 0 0 1.5px ' + color.card + ', 3px 3px 0 1.5px #3d3127, 5px 5px 0 1.5px #000' }}>

@@ -254,6 +254,14 @@ the picks 3c, 1b's sheet and 2b):
 1.3×, everything in it scaled); hand cards fill the row's height at 166 : 186, so they grow too; the spread's big card, the
 Transform takeover's cards and a choice's rows grow on a bigger phone.
 
+**Watching and the sheet, again (2026-10-22):** the ribbon's star is 56 with POWER beside it only, and its caption is
+larger (13.5; the name 15.5); the caption and star keep to the right edge on any width. The sheet unfolds out of the
+ribbon, each card flying from its place there, and folds back into it on closing (Web Animations; a tap finishes
+them); its cards are full faces two to a row on a phone (three from 600 wide), as wide as the screen allows. Also
+built: TURN OVER and FWOOSH! when you end your turn, a paid ability's press, ring and PAID ×n, and Your cards opening
+out of the seat you tapped. Back from reading a card, the sheet and the spread are just there (no second opening).
+Lab situation 23 is the paid ability.
+
 **Still not checked:** the look on phones, at 375 × 812 and 375 × 667; solo test mode with this set (its lobby has the
 set choice, so it should work as is).
 

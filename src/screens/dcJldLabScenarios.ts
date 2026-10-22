@@ -6,7 +6,7 @@
 // Alice, Eight-Dimensional Map, Word of Power, House of Secrets. The Super-Villain on top: Hecate, Level 1.
 import type { DcPlayer, DcState } from '../types/dc'
 import type { LabScenario, LabStep } from './dcLabScenarios'
-import { answerDc, buildDcPlayer, buildInitialDcState, buyCard, endTurn, playCard, setDcOptions, startDc } from '../utils/dcLogic'
+import { activateDcAbility, answerDc, buildDcPlayer, buildInitialDcState, buyCard, dcAbilities, endTurn, playCard, setDcOptions, startDc } from '../utils/dcLogic'
 
 const SEATS: [string, string, string][] = [['p0', 'You', 'madameXanaduCharacter'], ['p1', 'Sam', 'ragman'], ['p2', 'Priya', 'zatanna'], ['p3', 'Jo', 'swampThingJld']]
 export const JLD_LAB_SEATS = SEATS.map(([id, name]) => ({ id, name }))
@@ -189,5 +189,11 @@ export const JLD_SCENARIOS: LabScenario[] = [
     note: 'You defeat the last Super-Villain and end your turn: THE FINAL COUNT; every row\'s deck VP counts up, then its score pile VP (the chip slams in), the totals with them; the winner\'s card lifts with WINNER! and the rest dim.',
     build: () => { const s = table(); s.superVillains = ['hecate#0']; s.turn!.power = 8; return s },
     steps: [{ wait: 400, run: s => buyCard(s, 'p0', { from: 'superVillain' }) }, end('p0', 1800)],
+  },
+  {
+    id: 'jld-paid-ability', title: '23 · A paid ability', me: 'p0',
+    note: 'You are Swamp Thing (Discard a non-Weakness card: Surge). Tap USE on the chip yourself: it presses, a ring of light runs round it, PAID ×1 stamps on, then the discard and the beam of the Surge to TO THE RACK with its badge. The run does the same through the engine, without the press of the chip (that is your tap).',
+    build: () => { const s = table(); P(s, 'p0').hero = 'swampThingJld'; return s },
+    steps: [{ wait: 500, run: s => { const a = dcAbilities(s, 'p0')[0]; return a ? activateDcAbility(s, 'p0', a.key) : null } }, { wait: 1200, run: s => { const pr = s.pending?.prompts.p0; return pr ? answerDc(s, 'p0', { cards: pr.cards.slice(0, Math.max(1, pr.min)) }) : s } }],
   },
 ]

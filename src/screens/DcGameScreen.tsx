@@ -101,6 +101,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const [rackNew, setRackNew] = useState(0)
   // round 3 §3: watching, the sheet of everything the turn's player has played (opened from the ribbon)
   const [spellOpen, setSpellOpen] = useState(false)
+  // what was on screen last commit, so a sheet or the spread coming back from reading a card doesn't open again
+  const shownLast = useRef('')
   useEffect(() => { setSpellOpen(false) }, [gs?.turn?.pid])
   // Hand ↔ rack: the page being left stays drawn underneath while the new one slides over it.
   const [under, setUnder] = useState<'hand' | 'rack' | null>(null)
@@ -116,6 +118,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   }
   // After every render of this screen (not only when the room changes): measure, compare, play the motion.
   useLayoutEffect(() => { motion.sync() })
+  useEffect(() => { shownLast.current = (zoom ? 'zoom' : spellOpen ? 'spell' : sheet ? 'sheet:' + sheet.kind + ('pid' in sheet ? sheet.pid : '') : '') })
   type AttackProps = React.ComponentProps<typeof AttackView>
   const attackExit = useExit<AttackProps, 'blocked' | 'taken'>()
   const [busy, setBusy] = useState(false)
@@ -627,7 +630,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       { id: 'inPlay', label: 'IN PLAY', cards: cardsOf(p.locations) },
       ...(p.underHero.length ? [{ id: 'under', label: 'UNDER HERO', cards: cardsOf(p.underHero) }] : []),
     ]
-    return <SpreadView title="YOUR CARDS" piles={piles} start={sheet.tab} onCard={key => setZoom({ inst: key, from: 'look' })} onClose={() => setSheet(null)} onMenu={() => setMenuOpen(true)} />
+    return <SpreadView title="YOUR CARDS" from={A.seat(me)} still={shownLast.current === 'zoom' || shownLast.current === 'sheet:piles'} piles={piles} start={sheet.tab} onCard={key => setZoom({ inst: key, from: 'look' })} onClose={() => setSheet(null)} onMenu={() => setMenuOpen(true)} />
   }
   if (jld && sheet?.kind === 'player' && gs.players[sheet.pid]) {
     const q = gs.players[sheet.pid]
@@ -640,7 +643,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       { id: 'score', label: 'SCORE', cards: cardsOf([...q.scorePile].reverse()), note: `Newest first · ${vpOf(q.scorePile)} VP at the end` },
       { id: 'inPlay', label: 'IN PLAY', cards: cardsOf(q.locations) },
     ].map(x => (x.hidden === 0 ? { ...x, hidden: undefined } : x))
-    return <SpreadView key={sheet.pid} title={`${q.name.toUpperCase()}’S CARDS`} sub={q.hero ? `${heroName(q.hero)} · ${heroText(q.hero).split('\n').join(' ')}` : undefined}
+    return <SpreadView key={sheet.pid} from={A.seat(sheet.pid)} still={shownLast.current === 'zoom' || shownLast.current === 'sheet:player' + sheet.pid} title={`${q.name.toUpperCase()}’S CARDS`} sub={q.hero ? `${heroName(q.hero)} · ${heroText(q.hero).split('\n').join(' ')}` : undefined}
       piles={piles} start="score" onCard={key => setZoom({ inst: key, from: 'look' })} onClose={() => setSheet(null)} />
   }
   if (sheet?.kind === 'piles') {
@@ -770,7 +773,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           lineUp={lineUp(false)} surged={surgedCount} icons={icons}
           medal={wp ? { count: wp.scorePile.length, onOpen: () => setSheet({ kind: 'player', pid: wid }), label: 'theirs', fill: medalFill(wid) } : undefined}
           toast={toastEl} banner={banner} />
-        {spellOpen ? <SpellSheet name={wp?.name ?? ''} played={shown} power={ending ? 0 : t.power} onCard={readPlayed} onClose={() => setSpellOpen(false)} /> : null}
+        {spellOpen ? <SpellSheet still={shownLast.current === 'zoom'} name={wp?.name ?? ''} played={shown} power={ending ? 0 : t.power} onCard={readPlayed} onClose={() => setSpellOpen(false)} /> : null}
       </>
     )
   }
