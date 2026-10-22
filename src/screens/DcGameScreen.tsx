@@ -308,7 +308,10 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const jld = gs.set === 'jld'
 
   // ── Pieces every view uses ──
-  const played: TableCard[] = t.playedInsts.filter(inst => cardOf(inst).type !== 'location' && !cardOf(inst).ongoing).map((inst, i) => ({
+  const played: TableCard[] = t.playedInsts.filter(inst => cardOf(inst).type !== 'location' && !cardOf(inst).ongoing
+    // Justice League Dark: only what's still in play, borrowed, or left it by a Seal or a destroy (a dashed place);
+    // a card that went back to the hand or a stack (a Weakness played to return it) isn't on the table
+    && (!jld || t.played.includes(inst) || t.borrowed.some(b => b.inst === inst) || !!gs.players[t.pid]?.scorePile.includes(inst) || gs.destroyed.includes(inst))).map((inst, i) => ({
     key: inst + '@' + i, card: faceOf(inst),
     ...(jld && !t.played.includes(inst) && !t.borrowed.some(b => b.inst === inst) && (gs.players[t.pid]?.scorePile.includes(inst) || gs.destroyed.includes(inst)) ? { gone: true } : {}),
   }))
@@ -375,7 +378,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const readUnder = (key: string) => setZoom({ inst: key, from: 'look' })
   const banner = (
     <>
-      {turnBanner ? <YourTurnBanner key={turnBanner} /> : null}
+      {turnBanner && !jld ? <YourTurnBanner key={turnBanner} /> : null}
       {peek && prompt ? <BackToCall name={faceOf(askingCardOf(prompt)).name} onPress={() => { setZoom(null); setSheet(null); setPeek(false) }} /> : null}
     </>
   )

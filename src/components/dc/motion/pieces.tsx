@@ -11,6 +11,7 @@ import type { HeroId } from '../types'
 import { RaysLayer, Shout } from '../Frame'
 import { color, font, night, radius } from '../tokens'
 import { SealMark } from '../jldMarks'
+import { useDcNight } from '../night'
 
 export const place = (b: Box): React.CSSProperties => ({ position: 'absolute', left: b.x, top: b.y, width: b.w, height: b.h })
 const anim = (kf: string, _d: number, _t = 0, ease: Ease = 'out', fwd = false) => `dc-anim dc-${kf} dc-ease-${ease}${fwd ? ' dc-fwd' : ''}`
@@ -23,6 +24,13 @@ export const STAR_PATH = 'M12.00 2.30L14.59 9.24L21.99 9.56L16.18 14.16L18.17 21
 
 /** The card back: ink with gold halftone and a gold star, as the face-down Super-Villain on the rack. */
 export function CardBack({ style }: { style?: React.CSSProperties }) {
+  const dark = useDcNight()
+  if (dark) return (
+    <div style={{ width: '100%', height: '100%', boxSizing: 'border-box', border: '2px solid ' + color.ink, borderRadius: radius.mini, boxShadow: '2px 3px 0 rgba(0,0,0,.35)',
+      background: 'repeating-conic-gradient(#2b2119 0 8deg, #3d3127 8deg 16deg)', display: 'flex', alignItems: 'center', justifyContent: 'center', ...style }}>
+      <i style={{ width: '42%', aspectRatio: '1 / 1', borderRadius: '50%', border: '2px solid ' + night.mystic, boxShadow: '0 0 8px rgba(143,211,208,.5)', display: 'block' }} />
+    </div>
+  )
   return (
     <div style={{ width: '100%', height: '100%', boxSizing: 'border-box', background: color.ink, border: '2px solid ' + color.ink, borderRadius: radius.mini,
       backgroundImage: 'radial-gradient(circle, rgba(244,205,75,.45) 1.4px, transparent 1.8px)', backgroundSize: '6px 6px', boxShadow: '2px 3px 0 rgba(0,0,0,.35)',
@@ -46,7 +54,9 @@ function Copy({ el }: { el: HTMLElement }) {
   return <div ref={box} style={{ width: '100%', height: '100%' }} />
 }
 
-function Body({ card, variant, buy }: { card?: CardFaceData; variant: 'mini' | 'row' | 'tile'; buy?: boolean }) {
+type BodyVariant = 'mini' | 'row' | 'tile' | 'full'
+function Body({ card, variant, buy }: { card?: CardFaceData; variant: BodyVariant; buy?: boolean }) {
+  if (card && variant === 'full') return <CardFace card={card} variant="full" sfx={false} style={{ width: '100%', height: '100%', maxHeight: '100%', minHeight: 0 }} />
   return card ? <CardFace card={card} variant={variant} buy={buy} style={{ width: '100%', height: '100%', maxHeight: 'none', minHeight: 0 }} /> : <CardBack />
 }
 
@@ -56,7 +66,7 @@ function Body({ card, variant, buy }: { card?: CardFaceData; variant: 'mini' | '
  * No `card` = a card back.
  */
 export function FlyingCard({ card, variant = 'mini', from, to, mode = 'in', dur = 420, delay = 0, r0 = 0, r1 = 0, lift = 40, ease, body, children }: {
-  card?: CardFaceData; variant?: 'mini' | 'row' | 'tile'; from: Box; to: Box; mode?: 'in' | 'out'; dur?: number; delay?: number
+  card?: CardFaceData; variant?: BodyVariant; from: Box; to: Box; mode?: 'in' | 'out'; dur?: number; delay?: number
   r0?: number; r1?: number; lift?: number; ease?: Ease
   /** drawn instead of the card face (the Location pill) */
   body?: React.ReactNode
@@ -103,7 +113,7 @@ export function BonusTag({ text, at, to, delay = 0, hold = 380, dur = 380, size 
 
 /** A card that sits where it is (it already arrived), then optionally leaves on a curve. Weakness, BOUGHT!, DEFEATED!. */
 export function HeldCard({ card, variant = 'mini', buy, copy, box, leaveTo, leaveAt = 600, leaveDur = 360, squash = false, shake, spin, children }: {
-  card?: CardFaceData; variant?: 'mini' | 'row' | 'tile'
+  card?: CardFaceData; variant?: BodyVariant
   /** a build-up: it trembles harder and harder from shake.at for shake.dur */
   shake?: { at: number; dur: number }
   /** it spirals as it leaves: turns this far (deg) */
@@ -123,11 +133,13 @@ export function HeldCard({ card, variant = 'mini', buy, copy, box, leaveTo, leav
 }
 
 /** A stamp (red frame on card stock: BOUGHT!, DEFEATED!, BLOCKED!) slammed on at an angle. */
-export function Stamp({ text, at, size = 26, delay = 0, rb = -10 }: { text: string; at: { x: number; y: number }; size?: number; delay?: number; rb?: number }) {
+export function Stamp({ text, at, size = 26, delay = 0, rb = -10, tone = color.stamp }: { text: string; at: { x: number; y: number }; size?: number; delay?: number; rb?: number
+  /** the frame and ink colour (red; a returned Weakness's is green) */
+  tone?: string }) {
   return (
     <div style={{ position: 'absolute', left: at.x, top: at.y, transform: 'translate(-50%,-50%)', zIndex: 4 }}>
       <div className={anim('slam', 200, delay, 'snap')} style={timing(200, delay, { '--k': 2.2, '--ra': rb - 12 + 'deg', '--rb': rb + 'deg' })}>
-        <div style={{ border: '3px solid ' + color.stamp, color: color.stamp, background: color.card, fontFamily: font.display, fontSize: size, letterSpacing: '.06em', padding: '3px 10px 1px', whiteSpace: 'nowrap', transform: `rotate(${rb}deg)` }}>{text}</div>
+        <div style={{ border: '3px solid ' + tone, color: tone, background: color.card, fontFamily: font.display, fontSize: size, letterSpacing: '.06em', padding: '3px 10px 1px', whiteSpace: 'nowrap', transform: `rotate(${rb}deg)` }}>{text}</div>
       </div>
     </div>
   )
@@ -230,7 +242,7 @@ export function ZipLine({ from, to, delay = 0, dur = 280, width = 4, tone = colo
 }
 
 /** A card torn in two: the halves jolt, then fall away turning (Destroyed). */
-export function TornCard({ card, variant = 'mini', box, delay = 160 }: { card: CardFaceData; variant?: 'mini' | 'row' | 'tile'; box: Box; delay?: number }) {
+export function TornCard({ card, variant = 'mini', box, delay = 160 }: { card: CardFaceData; variant?: BodyVariant; box: Box; delay?: number }) {
   const half = (side: 'l' | 'r') => (
     <div className={anim('tear-' + side, 600, delay, 'drop', true)} style={{ position: 'absolute', inset: 0, clipPath: side === 'l' ? 'polygon(0 0, 54% 0, 46% 30%, 55% 55%, 44% 78%, 52% 100%, 0 100%)' : 'polygon(54% 0, 100% 0, 100% 100%, 52% 100%, 44% 78%, 55% 55%, 46% 30%)', ...timing(600, delay) }}>
       <Body card={card} variant={variant} />
@@ -372,14 +384,15 @@ export function Comet({ from, to, delay = 0, dur = 420 }: { from: { x: number; y
   )
 }
 
-/** Cracks of light running across a box (a card about to Transform), drawn on one after another, 70 apart. */
+/** Cracks of light running across a box (a card about to Transform), one after another, 70 apart: each flashes in
+ *  whole (a drawn-on dash broke on a box stretched unevenly). */
 export function Cracks({ box, delay = 0, tone = '#ffffff', n = 5 }: { box: Box; delay?: number; tone?: string; n?: number }) {
   const lines = ['M10 8 L38 30 L30 52 L62 74', 'M90 12 L66 38 L74 60 L48 92', 'M8 60 L34 56 L50 72 L44 96', 'M94 50 L72 58 L60 44 L40 40', 'M52 4 L56 26 L44 44']
   return (
-    <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ ...place(box), zIndex: 4, overflow: 'visible', pointerEvents: 'none' }} aria-hidden>
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ ...place(box), zIndex: 30, overflow: 'visible', pointerEvents: 'none', filter: 'drop-shadow(0 0 3px ' + tone + ')' }} aria-hidden>
       {lines.slice(0, n).map((d, i) => (
-        <path key={i} d={d} pathLength={1} strokeDasharray="1" fill="none" stroke={tone} strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinecap="round"
-          className={anim('zip', 180, delay + i * 70)} style={{ strokeDashoffset: 1, filter: 'drop-shadow(0 0 3px ' + tone + ')', ...timing(180, delay + i * 70) }} />
+        <path key={i} d={d} fill="none" stroke={tone} strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round"
+          className={anim('fade-in', 120, delay + i * 70)} style={{ opacity: 0, ...timing(120, delay + i * 70) }} />
       ))}
     </svg>
   )
@@ -462,7 +475,7 @@ export function RewardRead({ card, text, box, pill, delay = 0 }: { card: CardFac
   return (
     <div className={anim('arc-out', 300, delay + 1000, 'in', true)} style={{ ...place(box), zIndex: 8, ...timing(300, delay + 1000, { ...travelOut(box, boxAt(centre(pill), 20, 28)), '--lift': '20px' }) }}>
       <div className={anim('fly', 400, delay, 'out')} style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', ...timing(400, delay, { ...travelIn(boxAt(centre(pill), 20, 28), box), '--o0': 0.3 }) }}>
-        <div style={{ flex: '1 1 0', minHeight: 0 }}><Body card={card} variant="tile" /></div>
+        <div style={{ flex: '1 1 0', minHeight: 0 }}><Body card={card} variant="full" /></div>
         <div className={anim('unroll', 260, delay + 300, 'out')} style={{ flex: 'none', marginTop: -2, background: color.white, color: color.ink, border: '2px solid ' + color.ink, boxShadow: '0 0 0 2px ' + color.gold, padding: '5px 8px', transformOrigin: 'top', ...timing(260, delay + 300) }}>
           <span style={{ fontFamily: font.display, fontSize: 14, letterSpacing: '.06em' }}>REWARD · </span>
           <span className={anim('wipe', 420, delay + 560, 'inout')} style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12.5, lineHeight: 1.2, display: 'inline-block', ...timing(420, delay + 560, { '--cx': '0%', '--cy': '50%' }) }}>{text}</span>
@@ -488,12 +501,12 @@ export function Pulse({ from, to, delay = 0, dur = 260, tone = color.alarm, size
 }
 
 /** A card shattering into six shards that fly apart and fall (or spiral into `toward`, a point relative to the box's
- *  own top-left), 30 apart. Drawn where the card was. */
-export function Shatter({ card, variant = 'tile', box, delay = 0, toward, dur = 640 }: { card: CardFaceData; variant?: 'mini' | 'row' | 'tile'; box: Box; delay?: number; toward?: { x: number; y: number }; dur?: number }) {
+ *  own top-left), 30 apart. Drawn where the card was, and only from `delay` (before it, the card itself shows). */
+export function Shatter({ card, variant = 'tile', box, delay = 0, toward, dur = 640 }: { card: CardFaceData; variant?: BodyVariant; box: Box; delay?: number; toward?: { x: number; y: number }; dur?: number }) {
   const shards = ['0 0, 52% 0, 42% 44%, 0 34%', '52% 0, 100% 0, 100% 32%, 60% 52%, 42% 44%', '0 34%, 42% 44%, 32% 100%, 0 100%', '42% 44%, 60% 52%, 70% 100%, 32% 100%', '60% 52%, 100% 32%, 100% 72%, 70% 100%', '100% 72%, 100% 100%, 70% 100%']
   const cx = box.w / 2, cy = box.h / 2
   return (
-    <div style={{ ...place(box), zIndex: 4, pointerEvents: 'none' }}>
+    <div className={anim('fade-in', 1, delay)} style={{ ...place(box), zIndex: 4, pointerEvents: 'none', opacity: 0, ...timing(1, delay) }}>
       {shards.map((poly, i) => {
         const sx = [-1, 1, -1, 0, 1, 1][i], sy = [-1, -1, 0.5, 1, 0.5, 1][i]
         const dx = toward ? toward.x - cx + sx * 8 : sx * (60 + i * 8)

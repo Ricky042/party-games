@@ -130,7 +130,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
                     background: color.card, color: color.ink, border: '2px solid ' + color.ink, borderRadius: 8, boxShadow: win && lit ? '0 0 0 3px ' + color.gold + ', 3px 3px 0 3px #000' : '3px 3px 0 #000',
                     opacity: lit && !win ? 0.6 : 1, transition: 'opacity .2s, box-shadow .2s', ...mo({ '--d': '260ms', '--t': `${400 + 60 * i}ms` }) }}>
                   {win && lit ? <>
-                    <div aria-hidden className="dc-anim dc-fade-in" style={{ position: 'absolute', inset: 0, zIndex: -1, opacity: 0.35, ...mo({ '--d': '300ms' }) }}><RaysLayer a={color.gold} b="#f7d96e" /></div>
+                    <div aria-hidden className="dc-anim dc-fade-in" style={{ position: 'absolute', inset: 0, zIndex: -1, opacity: 0.35, ...mo({ '--d': '300ms', '--t': '0ms' }) }}><RaysLayer a={color.gold} b="#f7d96e" /></div>
                     <LineBurst at={{ x: 230, y: 16 }} n={12} r0={26} r1={80} />
                     <Stamp text="WINNER!" at={{ x: 230, y: 16 }} size={22} rb={-8} />
                   </> : null}
@@ -146,7 +146,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
                     {chip('Deck ' + deckNow, color.mutedOnInk, color.ink)}
-                    {elapsed >= 1250 + 80 * i ? <span className="dc-anim dc-slam dc-ease-snap" style={{ display: 'inline-flex', ...mo({ '--d': '220ms', '--k': 1.8 }) }}>{chip('⦿ Score pile ' + pileNow, night.mysticDeep, color.white)}</span> : chip('⦿ Score pile ' + 0, night.mysticDeep, color.white)}
+                    {elapsed >= 1250 + 80 * i ? <span className="dc-anim dc-slam dc-ease-snap" style={{ display: 'inline-flex', ...mo({ '--d': '220ms', '--t': '0ms', '--k': 1.8 }) }}>{chip('⦿ Score pile ' + pileNow, night.mysticDeep, color.white)}</span> : chip('⦿ Score pile ' + 0, night.mysticDeep, color.white)}
                     {sc.weaknesses ? chip('Weakness ×' + sc.weaknesses + ' · −' + 2 * sc.weaknesses, color.muted, color.card) : null}
                   </div>
                   <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, lineHeight: 1.2, color: color.muted }}>

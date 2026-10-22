@@ -342,18 +342,20 @@ function sealBeat(b: Beat, e: DcMotionEntry, k = 0, of = 1) {
   const variant = from && from.w > 150 && from.h < 120 ? 'row' : from && from.w > 120 ? 'tile' : 'mini'
   if (from) {
     // the lift, with the mystic edge; it folds away into the glyph at +360
-    b.ghost(t0, 400, <HeldCard card={c.face(inst)} variant={variant} box={from} leaveTo={boxAt(f, 12, 16)} leaveAt={300} leaveDur={100} >
+    b.ghost(t0, 360, <HeldCard card={c.face(inst)} variant={variant} box={from}>
       <div style={{ position: 'absolute', inset: -3, border: '3px solid ' + nightTone.mystic, borderRadius: 6, boxShadow: '0 0 16px rgba(143,211,208,.75)', pointerEvents: 'none' }} />
     </HeldCard>)
     // the magic circle behind the card, appearing with it (unless it already came with the card off a pile)
-    if (!(e.from === 'mainDeck' || e.from === 'deck') || c.prev.get(A.hand(inst))) b.ghost(t0, 440, <Sigil at={f} size={Math.min(220, Math.max(from.w, from.h) * 1.3)} life={420} z={1} />)
+    if (!(e.from === 'mainDeck' || e.from === 'deck') || c.prev.get(A.hand(inst))) b.ghost(t0, 880, <Sigil at={f} size={Math.min(240, Math.max(from.w, from.h) * 1.35)} life={860} z={1} />)
   }
   const m = centre(to)
   const dest = to
   const table = c.now.get('table')
   const fuse = c.night && of > 1
   const core = table ? centre(table) : centre(screenMid(c, 0, 0))
-  b.ghost(t0 + 360, 420, <GlyphFlight from={f} to={fuse ? core : m} dur={fuse ? 380 : 400} />)
+  // the card folds smaller and turns as it flies (as design draws it), into the medal, or into the fusion's core
+  if (from) b.ghost(t0 + 360, 440, <FlyingCard card={c.face(inst)} variant={variant} from={from} to={boxAt(fuse ? core : m, 18, 24)} mode="out" dur={fuse ? 380 : 400} lift={50} r1={-28} ease="in" />)
+  else b.ghost(t0 + 360, 420, <GlyphFlight from={f} to={fuse ? core : m} dur={fuse ? 380 : 400} />)
   if (fuse) {
     if (k < of - 1) return t0 + 760
     // fusion: a great sigil flashes, a ring and mystic speed lines; one seal, marked N, drops into the medal
@@ -439,7 +441,8 @@ function returnBeat(b: Beat, e: DcMotionEntry) {
   </HeldCard>)
   b.ghost(420, 900, <Shatter card={c.face(inst)} variant="tile" box={from} toward={{ x: centre(away).x - from.x, y: centre(away).y - from.y }} dur={760} />)
   b.ghost(420, 600, <Motes at={centre(from)} n={12} spread={56} tone="#a9d49c" />)
-  b.ghost(500, 900, <Stamp text="RETURNED!" at={centre(from)} size={22} />)
+  const tb = c.now.get('table')
+  b.ghost(500, 900, <Stamp text="RETURNED!" at={tb ? centre(tb) : centre(from)} size={tb ? 34 : 22} rb={-6} tone="#3f9a4a" />)
   if (btn) {
     b.kick(1200, 'toRack', 'slam', 220, 'snap', { '--k': 1.1, '--ra': '0deg', '--rb': '0deg' })
     b.ghost(1220, 900, <FloatTag text="WEAKNESS STACK +1" at={{ x: centre(btn).x, y: btn.y }} dark />)
@@ -583,14 +586,14 @@ function defeatNight(b: Beat, e: DcMotionEntry) {
   const pill = c.now.get(pillName) ?? seatOf(c, e.by) ?? boxAt({ x: W - 40, y: 70 }, 40, 40)
   b.lock = 1900
   b.ghost(0, 2000, <Veil life={2000} o={0.45} />)
-  b.ghost(200, 1700, <RaysBurst at={m} size={Math.max(W, 660) * 1.1} life={1700} o={0.45} />)
-  b.ghost(0, 480, <FlyingCard card={card} variant="tile" from={from} to={mid} dur={460} lift={60} />)
-  b.ghost(460, 860, <HeldCard card={card} variant="tile" box={mid} shake={{ at: 40, dur: 400 }} leaveTo={boxAt(centre(pill), 20, 28)} leaveAt={840} leaveDur={480} spin={-540}>
+  b.ghost(200, 1700, <RaysBurst at={m} size={Math.max(W, 660) * 1.1} life={1700} o={0.22} />)
+  b.ghost(0, 480, <FlyingCard card={card} variant="full" from={from} to={mid} dur={460} lift={60} />)
+  b.ghost(460, 860, <HeldCard card={card} variant="full" box={mid} shake={{ at: 40, dur: 400 }} leaveTo={boxAt(centre(pill), 20, 28)} leaveAt={840} leaveDur={480} spin={-540}>
     <Cracks box={{ x: 0, y: 0, w: mid.w, h: mid.h }} delay={40} tone="#ffd2cc" />
     <Stamp text="DEFEATED!" at={{ x: mid.w / 2, y: mid.h / 2 }} size={34} delay={440} rb={-8} />
   </HeldCard>)
   b.ghost(900, 300, <WhiteFlash />)
-  b.ghost(900, 1100, <Sfx text="KA-BOOM!" at={{ x: m.x, y: mid.y - 20 }} size={60} rb={-8} out={800} />)
+  b.ghost(900, 900, <Sfx text="KA-BOOM!" at={{ x: m.x, y: mid.y - 20 }} size={60} rb={-8} out={600} />)
   b.ghost(900, 520, <LineBurst at={m} n={18} r0={60} r1={200} tone="#ffffff" width={4} />)
   b.ghost(1500, 520, <Motes at={{ x: (m.x + centre(pill).x) / 2, y: (m.y + centre(pill).y) / 2 }} n={10} spread={40} tone="#ff7062" />)
   // the pill takes it big
@@ -603,8 +606,9 @@ function defeatNight(b: Beat, e: DcMotionEntry) {
   const reward = card.text.split('\n').find(l => l.startsWith('Reward: '))?.replace(/^Reward: /, '')
   if (!reward) return 2300
   const read = screenMid(c, 160, 240)
-  b.ghost(2300, 1340, <RewardRead card={card} text={reward} box={read} pill={pill} />)
-  return 3600
+  b.lock = 3300
+  b.ghost(1960, 1340, <RewardRead card={card} text={reward} box={read} pill={pill} />)
+  return 3300
 }
 
 function reveal(b: Beat) {
@@ -625,7 +629,10 @@ function turn(b: Beat, e: DcMotionEntry, dealt: Set<string>) {
     if (c.now.has('table')) b.kick(0, 'table', 'dots-in', 700, 'inout')
     for (let i = 0; i < 8; i++) if (c.now.has('node:' + i)) b.kick(200 + 40 * i, 'node:' + i, 'pop', 220, 'snap', { '--kp': 2 })
     const W = c.root?.offsetWidth ?? 375, H = c.root?.offsetHeight ?? 812
-    b.ghost(300, 520, <LineBurst at={{ x: W / 2, y: H / 2 }} n={16} r0={70} r1={190} />)
+    const tb = c.now.get('table')
+    const at = tb ? centre(tb) : { x: W / 2, y: H / 2 }
+    b.ghost(300, 520, <LineBurst at={at} n={16} r0={70} r1={190} />)
+    b.ghost(300, 900, <Sfx text="YOUR TURN!" at={at} size={48} rb={-6} out={700} />)
     if (s) b.kick(300, A.seat(e.by), 'knock', 360, 'out', { '--kx': '5px' })
   }
   if (c.night && e.by !== c.me && was) {

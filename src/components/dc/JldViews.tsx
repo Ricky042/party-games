@@ -10,7 +10,7 @@ import { CardFace, CardText } from './CardFace'
 import { PlayerStrip } from './PlayerStrip'
 import { LineUpGrid } from './LineUp'
 import type { LineUpProps } from './LineUp'
-import { BottomBar, PrimaryButton, SecondaryButton, WaitingButton } from './BottomBar'
+import { BottomBar, PrimaryButton, WaitingButton } from './BottomBar'
 import { DcFrame, RaysLayer, Shout, mo } from './Frame'
 import { color, font, night, radius, typeColor, typeLabel, typeTint } from './tokens'
 import { PowerBurst, TypeMark } from './marks'
@@ -620,10 +620,14 @@ export function TransformView(p: { kind: 'transform' | 'revert'; from: CardFaceD
               the impact at +900: a white flash, KRA-KOOM!, motes (a Revert: KRRRK! at +760, no flash) */}
           <div aria-hidden style={{ position: 'absolute', left: '50%', top: '50%', width: 0, height: 0, zIndex: 0 }}>
             {tf ? <>
-              <Sigil at={{ x: 0, y: 0 }} size={270} delay={200} life={1800} />
-              <Sigil at={{ x: 0, y: 0 }} size={200} delay={260} life={1700} turn />
+              <Sigil at={{ x: 0, y: 0 }} size={330} delay={200} life={1800} />
+              <Sigil at={{ x: 0, y: 0 }} size={250} delay={260} life={1700} turn />
+            </> : null}
+          </div>
+          <div aria-hidden style={{ position: 'absolute', left: '50%', top: '50%', width: 0, height: 0, zIndex: 5 }}>
+            {tf ? <>
               <Motes at={{ x: 0, y: 0 }} n={16} spread={130} delay={900} dur={640} />
-              <Sfx text="KRA-KOOM!" at={{ x: 10, y: -110 }} size={short ? 40 : 48} delay={900} rb={-8} mystic out={700} />
+              <Sfx text="KRA-KOOM!" at={{ x: -40, y: -150 }} size={short ? 46 : 56} delay={900} rb={-10} out={900} />
             </> : <Sfx text="KRRRK!" at={{ x: -20, y: -100 }} size={short ? 34 : 40} delay={760} rb={6} out={600} />}
           </div>
           {/* README §5: the old card dims (+200) and drops away (+480); the new one rises from the circle's centre (+760,
@@ -930,7 +934,7 @@ export function SpellSheet(p: { name: string; played: CircleCard[]; power: numbe
                       {i === n - 1 ? <i aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: 6, boxShadow: 'inset 0 0 0 4px ' + color.gold, pointerEvents: 'none', zIndex: 2 }} /> : null}
                     </div>
                   )}
-                <span className="dc-anim dc-slam dc-ease-snap" style={{ position: 'absolute', left: 5, top: 5, zIndex: 3, width: 24, height: 24, boxSizing: 'border-box', borderRadius: '50%', background: color.ink, color: color.card, border: '1.5px solid ' + color.card,
+                <span className="dc-anim dc-slam dc-ease-snap" style={{ position: 'absolute', right: 5, top: 5, zIndex: 3, width: 24, height: 24, boxSizing: 'border-box', borderRadius: '50%', background: color.ink, color: color.card, border: '1.5px solid ' + color.card,
                   display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 14, ...mo({ '--d': '160ms', '--t': (480 + 40 * Math.min(i, 12)) + 'ms', '--k': 1.8 }) }}>{i + 1}</span>
               </div>
             ))}
@@ -991,7 +995,7 @@ export function SpreadView(p: { title: string; piles: SpreadPile[]; start: strin
   }, [])
   // the card's size: 263 × 336 drawn, scaled to the space (less 8 for its shadow, and the arrows' room at the sides)
   const FW = 263, FH = 336
-  const fk = Math.max(0.4, Math.min(1.35, (space.w - 96) / FW, (space.h - 8) / FH))
+  const fk = Math.max(0.4, Math.min(1.35, (space.w - 40) / FW, (space.h - 8) / FH))
   const pile = p.piles.find(x => x.id === pileId) ?? first
   const list = pile.cards
   const i = Math.min(at, Math.max(0, list.length - 1))
@@ -1043,14 +1047,14 @@ export function SpreadView(p: { title: string; piles: SpreadPile[]; start: strin
           {p.piles.map((x, k) => {
             const on = x.id === pile.id
             const empty = !x.cards.length && !x.hidden
-            const top = x.cards[x.cards.length - 1]
+            const top = x.cards[0]
             const showBack = !!x.hidden || x.id === 'deck'
             return (
               <button key={x.id} data-dc={'pile:' + x.id} onClick={() => pick(x)} aria-label={x.label + ': ' + count(x) + (empty ? ', empty' : '')} aria-pressed={on}
                 style={{ width: 58, padding: 0, background: 'transparent', border: 0, color: color.card, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, cursor: 'pointer',
                   opacity: empty ? 0.45 : on ? 1 : 0.75, transform: on ? 'translateY(-6px)' : 'none', transition: 'transform .2s, opacity .2s' }}>
                 <span className={p.still ? undefined : 'dc-anim dc-rise dc-ease-out'} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, ...mo({ '--d': '320ms', '--t': (120 + 60 * k) + 'ms', '--y': '-30px' }) }}>
-                <span key={shook?.id === x.id ? 'shake' + shook.n : 'still'} className={shook?.id === x.id ? 'dc-anim dc-shake dc-ease-shake' : undefined} style={{ position: 'relative', width: 52, height: 70, flex: 'none', boxSizing: 'border-box', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                <span key={shook?.id === x.id ? 'shake' + shook.n : 'still'} className={shook?.id === x.id ? 'dc-anim dc-shake dc-ease-shake' : undefined} style={{ ['--t' as string]: '0ms', ['--d' as string]: '260ms', position: 'relative', width: 52, height: 70, flex: 'none', boxSizing: 'border-box', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center',
                   border: empty ? '2px dashed ' + color.mutedOnInk : '2px solid ' + color.ink, background: empty ? 'transparent' : BACK,
                   boxShadow: empty ? 'none' : on ? '0 0 0 3px ' + color.gold + ', 3px 3px 0 3px #000' : '0 0 0 1.5px ' + color.card + ', 3px 3px 0 1.5px #3d3127, 5px 5px 0 1.5px #000' }}>
                   {empty ? <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 8.5, letterSpacing: '.06em', color: color.mutedOnInk }}>EMPTY</span>
@@ -1125,8 +1129,8 @@ export function SpreadView(p: { title: string; piles: SpreadPile[]; start: strin
             ))}
           </div>
         ) : null}
-        <div style={{ flex: 'none', textAlign: 'center', fontFamily: font.body, fontWeight: 600, fontSize: 11.5, color: color.mutedOnInk, minHeight: 14 }}>{[cur?.note, pile.note].filter(Boolean).join(' · ')}</div>
-        <BottomBar><SecondaryButton onPress={p.onClose}>BACK</SecondaryButton></BottomBar>
+        <div style={{ flex: 'none', textAlign: 'center', fontFamily: font.body, fontWeight: 600, fontSize: 11.5, color: color.mutedOnInk, minHeight: 14 }}>{[cur?.note, pile.note ?? (pile.hidden ? '' : 'Swipe the card or tap a thumbnail · tap the card to read it')].filter(Boolean).join(' · ')}</div>
+        <BottomBar><PrimaryButton onPress={p.onClose}>BACK</PrimaryButton></BottomBar>
       </DcFrame>
     </div>
   )

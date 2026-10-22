@@ -177,18 +177,19 @@ describe('DC motion: Justice League Dark (round 3)', () => {
   const medal = (): [string, Box] => ['scorePile', box(250, 300, 64, 64)]
   it('a Seal from your hand: the lift, the sigil, the glyph\'s flight, the impact', () => {
     const p = plan([{ kind: 'seal', card: 'punchJld#0', from: 'hand' }], { ...night, prev: screen([handTile('punchJld#0', 0), medal()]), now: screen([medal()]) })
-    expect(p.pieces).toEqual(expect.arrayContaining(['HeldCard', 'Sigil', 'GlyphFlight', 'Motes', 'Sfx', 'FloatTag']))
+    expect(p.pieces).toEqual(expect.arrayContaining(['HeldCard', 'Sigil', 'FlyingCard', 'Motes', 'Sfx', 'FloatTag']))
   })
   it('several Seals in one batch converge, fuse into one seal, and share one impact', () => {
     const cards = ['punchJld#0', 'punchJld#1', 'punchJld#2']
     const p = plan(cards.map(card => ({ kind: 'seal' as const, card, from: 'hand' as const })), { ...night, prev: screen([...cards.map(handTile), medal()]), now: screen([medal()]) })
-    expect(p.pieces.filter(x => x === 'GlyphFlight')).toHaveLength(4)
+    expect(p.pieces.filter(x => x === 'FlyingCard')).toHaveLength(3)
+    expect(p.pieces.filter(x => x === 'GlyphFlight')).toHaveLength(1)
     expect(p.pieces.filter(x => x === 'Sfx')).toHaveLength(1)
     expect(p.pieces.filter(x => x === 'Motes')).toHaveLength(1)
   })
   it('a Seal off the main deck rises mid-screen and turns face up first', () => {
     const p = plan([{ kind: 'seal', card: 'ember#0', from: 'mainDeck' }], { ...night, prev: screen([medal()]), now: screen([medal()]) })
-    expect(p.pieces).toEqual(expect.arrayContaining(['FlyingCard', 'RefillFlip', 'GlyphFlight']))
+    expect(p.pieces).toEqual(expect.arrayContaining(['FlyingCard', 'RefillFlip', 'HeldCard', 'Sigil']))
   })
   it('a Surge on the rack: SURGE!, the card from the main deck pile, its flip', () => {
     const six = ['bane#0', 'kick#9', 'robin#0', 'mera#0', 'lobo#0', 'ember#0']

@@ -1,6 +1,7 @@
 import React from 'react';
 import { color, font, onGround, radius } from './tokens';
 import { Shimmer } from './motion/pieces';
+import { useDcNight } from './night';
 
 /** Ink bar: padding 10 / 12 / 40 (the bottom is the home indicator + 6), 102 tall. Replaces the design-system ActionTray. */
 export function BottomBar({ children }: { children: React.ReactNode }) {
@@ -18,9 +19,10 @@ export function PrimaryButton({ children, onPress, width }: { children: React.Re
 }
 
 export function SecondaryButton({ children, onPress }: { children: React.ReactNode; onPress?: () => void }) {
+  const dark = useDcNight();
   return (
     <button onClick={onPress} style={{ height: 52, padding: '0 18px', flex: 'none', border: '2.5px solid ' + color.card, background: 'transparent', borderRadius: radius.button,
-      fontFamily: font.body, fontWeight: 700, fontSize: 16, color: color.card, cursor: 'pointer' }}>{children}</button>
+      color: color.card, cursor: 'pointer', ...(dark ? { fontFamily: font.display, fontWeight: 400, fontSize: 20, letterSpacing: '.05em', textTransform: 'uppercase' } : { fontFamily: font.body, fontWeight: 700, fontSize: 16 }) }}>{children}</button>
   );
 }
 

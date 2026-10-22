@@ -282,6 +282,17 @@ magic circle sits behind the card and comes with it. The reveal shoots a pulse a
 drawing a line. Transform and Revert shatter the old card into the medal, the circles behind the cards, +1 over the
 count (Revert: −1 as the base card leaves). A returned Weakness shatters out of where it sat in your hand.
 
+**Checked against design in a browser (2026-10-23):** the lab and `JLD Motion v4.html` shot side by side (Playwright, frames
+every 200 ms). Fixed from it: the reveal card waited ~2 s (it inherited a wrapper's `--t` delay) and arced in from
+off-screen; now its back (Justice League Dark's own: rays and a mystic ring) pops up in the middle and the whole
+takeover turns over after it lands. A Seal flies the card itself (shrinking, turning), its circle staying behind. The
+defeat draws the villain upright in full under fainter rays, and the Reward read plays before any Seal prompt can be
+answered. The Transform's shards had covered Billy from the start (hiding his cracks and tremble); they appear only
+when he shatters; KRA-KOOM! is white and on top. YOUR TURN! is the beat's own. A returned Weakness no longer shows on
+the circle (it showed every card played this turn; now only what's in play, borrowed, or left by a Seal or a destroy).
+The rack's pill says SEALED; secondary buttons are in the display face; Your cards has a gold BACK, the arrows over a
+bigger card, the top card as each stack's cover; the sheet's order numbers sit top-right.
+
 **Still not checked:** the look on phones, at 375 × 812 and 375 × 667; solo test mode with this set (its lobby has the
 set choice, so it should work as is).
 

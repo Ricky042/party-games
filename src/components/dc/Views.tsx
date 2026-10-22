@@ -237,7 +237,7 @@ export function RackView(p: {
         <LineUpLine count={n} surged={p.surged}>
           <CountedPile anchor="weakness" count={p.lineUp.weaknessCount} tone="#a9d49c" label="Weaknesses" />
           <CountedPile anchor="mainDeck" count={p.lineUp.mainDeckCount} back label="Main deck" />
-          {p.medal ? <ScoreMedal count={p.medal.count} onOpen={p.medal.onOpen} bare /> : null}
+          {p.medal ? <ScoreMedal count={p.medal.count} onOpen={p.medal.onOpen} /> : null}
         </LineUpLine>
         <LineUpGrid {...p.lineUp} />
         {p.sealBar ? <BottomBar>{p.sealBar}</BottomBar> : <BottomBar>
@@ -720,7 +720,9 @@ export function RevealView(p: {
       <div className="dc-anim dc-fade-in" style={{ position: 'absolute', inset: 0, ...mo({ '--d': '200ms', '--t': '600ms' }) }}>
         {dark ? <RaysLayer a={night.ground} b="#173b3f" /> : <RaysLayer a={color.villainBanner} b="#7a2a76" />}
       </div>
-      <DcFrame on="none" className={dark && p.unavoidable ? 'dc-anim dc-shake dc-ease-shake' : undefined} style={{ color: color.white, ...(dark && p.unavoidable ? mo({ '--d': '360ms', '--t': '1300ms' }) : {}) }}>
+      {/* the Upside-Down Man: the whole takeover turns over (+700) and rights itself (by +1600) */}
+      <div className={dark && p.unavoidable ? 'dc-anim dc-flipover dc-ease-inout' : undefined} style={{ position: 'absolute', inset: 0, ...(dark && p.unavoidable ? ownTiming(900, 700) : {}) }}>
+      <DcFrame on="none" className={dark && p.unavoidable ? 'dc-anim dc-shake dc-ease-shake' : undefined} style={{ color: color.white, ...(dark && p.unavoidable ? ownTiming(360, 1700) : {}) }}>
         <div style={{ flex: 'none', minHeight: 58 }}>
           <Shout size={40} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--t': '760ms', '--k': 1.8 })}>NEW SUPER-VILLAIN!</Shout>
           <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 13, marginTop: 4 }}>{p.card.level ? 'Level ' + p.card.level + ' of 4 · ' : 'On every phone at once · '}{p.left} left in the stack</div>
@@ -737,9 +739,11 @@ export function RevealView(p: {
         </div>
         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center', perspective: 800 }}>
           {/* the Upside-Down Man: everything turns over (460), holds, and rights itself (420), from +560 */}
-          <div className={dark && p.unavoidable ? 'dc-anim dc-flipover dc-ease-inout' : undefined} style={{ display: 'flex', maxHeight: '100%', ...(dark && p.unavoidable ? mo({ '--d': '1300ms', '--t': '560ms' }) : {}) }}>
+          <div style={{ display: 'flex', maxHeight: '100%' }}>
           <div ref={cardEl} className="dc-anim dc-arc" style={{ display: 'flex', maxHeight: '100%', position: 'relative',
-            ...mo({ '--d': '560ms', '--dx': Math.round(viewW() * 0.42) + 'px', '--dy': Math.round(viewH() * 0.6) + 'px', '--k0': 0.22, '--kz': 1.05, '--r0': '18deg', '--lift': '80px', '--o0': 0.4 }) }}>
+            ...mo(dark
+              ? { '--d': '320ms', '--t': '0ms', '--dx': '0px', '--dy': '40px', '--k0': 0.6, '--kz': 1.04, '--r0': '0deg', '--lift': '0px', '--o0': 0 }
+              : { '--d': '560ms', '--dx': Math.round(viewW() * 0.42) + 'px', '--dy': Math.round(viewH() * 0.6) + 'px', '--k0': 0.22, '--kz': 1.05, '--r0': '18deg', '--lift': '80px', '--o0': 0.4 }) }}>
             <div aria-hidden className="dc-anim dc-flip-a dc-ease-in dc-fwd" style={{ position: 'absolute', inset: 0, zIndex: 2, ...mo({ '--d': '180ms', '--t': '330ms' }) }}><CardBack style={{ borderRadius: 8 }} /></div>
             <div className="dc-anim dc-flip-b dc-ease-out" style={{ display: 'flex', maxHeight: '100%', ...mo({ '--d': '220ms', '--t': '500ms' }) }}>
             <CardFace card={p.card} variant="full" sfx={false} style={{ width: coverWidth(320, 260), boxShadow: shadow.coverOnDark, maxHeight: '100%' }}
@@ -787,9 +791,14 @@ export function RevealView(p: {
         </div>
         <BottomBar><PrimaryButton onPress={p.onAction}>{p.action}</PrimaryButton></BottomBar>
       </DcFrame>
+      </div>
     </div>
   )
 }
+
+/** A wrapper's own duration and delay, set on its animation itself rather than as --d / --t (custom properties are
+ *  inherited: an animated element inside that sets none of its own would take the wrapper's delay). */
+const ownTiming = (d: number, t: number): React.CSSProperties => ({ animationDuration: `calc(${d}ms * var(--dc-speed))`, animationDelay: `calc(${t}ms * var(--dc-speed))` })
 
 // ── 1c · Heroes dealt ───────────────────────────────────────────────────────────────────────────────────────────
 

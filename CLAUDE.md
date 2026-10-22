@@ -14,8 +14,10 @@ state, deployed by Vercel from `main` (`botc-controller.vercel.app`, repo `Ricky
   fetch and rebase if a push is rejected. Every other local branch is retired.
 - **Never commit `.env`** (real Firebase keys).
 - **Keep the docs true in the same commit as the change** (see "Docs" below).
-- **No browser automation for visual checks** (no Playwright). Verify with `npx tsc --noEmit`, `npm run lint`,
-  `npm test`, `npm run build`, and say that the look wasn't checked. The user checks on their phone.
+- **Visual checks in a headless browser are allowed** (since 2026-10-23): Playwright, installed in the scratchpad (never
+  the repo), shooting deterministic situations (the DC motion lab, design's own HTML pages) at 375 × 812, 375 × 667 and
+  a tall phone, to compare against design. Still verify with `npx tsc --noEmit`, `npm run lint`, `npm test`,
+  `npm run build`, and say what was and wasn't seen. The user also checks on their phone.
 - **During step-by-step work**, keep a LAN dev server running (`npx vite --host --port 5173 --strictPort`, in the
   background) and give the network URL with each step.
 - **Home shows at most five games on the stack and two beside it.** A new front-page game needs one to move to More

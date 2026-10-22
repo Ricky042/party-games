@@ -162,7 +162,7 @@ export const JLD_SCENARIOS: LabScenario[] = [
     id: 'jld-seal-several', title: '18 · Defeat a Super-Villain; Seal two at once', view: 'rack', me: 'p0',
     note: 'You defeat The Lords of Order (DEFEATED!), whose Reward Seals up to two from the Line-Up: in Seal mode the lab picks Papa Midnite and Black Alice; both lift with their sigils and two glyphs fly into your pill, one impact: 2 SEALED!, +2. Hecate\'s Reward (situation 9) Seals off the main deck: those rise mid-screen first.',
     build: () => { const s = table(); s.superVillains = ['theLordsOfOrder#0', 'hecate#0', 'merlin#0']; s.turn!.power = 12; return s },
-    steps: [{ wait: 400, run: s => buyCard(s, 'p0', { from: 'superVillain' }) }, answer('p0', ['papaMidnite#60', 'blackAlice#60'], 2600)],
+    steps: [{ wait: 400, run: s => buyCard(s, 'p0', { from: 'superVillain' }) }, answer('p0', ['papaMidnite#60', 'blackAlice#60'], 4600)],
   },
   {
     id: 'jld-weakness-gained', title: '19 · A Weakness gained', me: 'p0',
