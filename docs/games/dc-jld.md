@@ -250,6 +250,10 @@ the picks 3c, 1b's sheet and 2b):
   rising back out of the pill, a paid ability's spark into USE, and the final count's re-ordering (the rows start
   sorted, the reduced version) aren't built; each plays its plainer existing version.
 
+**Taller phones (2026-10-22):** the circle is 320 high at 812 and grows with the screen (40% of its height, up to
+1.3×, everything in it scaled); hand cards fill the row's height at 166 : 186, so they grow too; the spread's big card, the
+Transform takeover's cards and a choice's rows grow on a bigger phone.
+
 **Still not checked:** the look on phones, at 375 × 812 and 375 × 667; solo test mode with this set (its lobby has the
 set choice, so it should work as is).
 

@@ -19,7 +19,7 @@ import { RollingNumber } from './motion/RollingNumber'
 import { Cracks, Motes, Sfx, Sigil, WhiteFlash } from './motion/pieces'
 import { ms } from './motion/timing'
 export { SealMark }
-import { viewH } from '../../design/simulate'
+import { viewH, viewW } from '../../design/simulate'
 
 // ── The chip row ────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -101,7 +101,9 @@ export function RitualCircle({ cards, power, powerN = 0, small, note, medal, bou
 }) {
   // round 3 §1: one node lit per card played (up to 8); clean-up empties the table, so they all go out
   const lit = Math.min(8, cards.length)
-  const h = small ? 150 : 320, R = small ? 66 : 138, w = small ? 44 : 58, ch = small ? 64 : 86
+  // drawn at 375 × 812 (320 high); a taller phone gets a bigger circle, everything in it scaled by k
+  const k = small ? 1 : Math.max(1, Math.min(1.3, (viewH() * 0.4) / 320))
+  const h = small ? 150 : Math.round(320 * k), R = small ? 66 : Math.round(138 * k), w = small ? 44 : Math.round(58 * k), ch = small ? 64 : Math.round(86 * k)
   // played cards sit on an ellipse that keeps them inside the band: the ring's width, the band's height
   const Ry = Math.min(R, (h - ch) / 2 - (small ? 4 : 8))
   const nodes = [0, 45, 90, 135, 180, 225, 270, 315]
@@ -115,7 +117,7 @@ export function RitualCircle({ cards, power, powerN = 0, small, note, medal, bou
     <div data-dc="table" style={{ flex: 'none', position: 'relative', height: h, margin: '0 -12px', overflow: 'hidden' }}>
       {ring(2 * R, { border: '1.5px solid rgba(143,211,208,.35)' })}
       {ring(2 * R - (small ? 24 : 40), { border: '1.5px dashed rgba(143,211,208,.5)' }, tier === 2 ? 'dc-ring-turn' : undefined)}
-      {ring(small ? 80 : 130, { background: 'radial-gradient(circle, rgba(143,211,208,' + [0.18, 0.26, 0.36][tier] + '), transparent 70%)',
+      {ring(small ? 80 : Math.round(130 * k), { background: 'radial-gradient(circle, rgba(143,211,208,' + [0.18, 0.26, 0.36][tier] + '), transparent 70%)',
         ['--d' as string]: [4200, 3200, 2400][tier] + 'ms', ['--kb' as string]: [1.08, 1.14, 1.22][tier] }, 'dc-breathe')}
       {nodes.map((a, i) => (
         <i key={a} aria-hidden data-dc={'node:' + i} style={{ position: 'absolute', width: 8, height: 8, boxSizing: 'border-box', borderRadius: '50%', border: '1.5px solid ' + night.mystic,
@@ -127,7 +129,7 @@ export function RitualCircle({ cards, power, powerN = 0, small, note, medal, bou
           element the pop replaced it and the number jumped off-centre while it played. */}
       <div style={{ position: 'absolute', left: 0, right: 0, top: '50%', transform: 'translateY(-54%)', zIndex: 1, pointerEvents: 'none' }}>
         <div data-dc="burst" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          <Shout size={small ? 58 : 84} style={{ WebkitTextStroke: '2px ' + color.ink, textShadow: '4px 4px 0 ' + color.ink, textAlign: 'center' }}>{power}</Shout>
+          <Shout size={small ? 58 : Math.round(84 * k)} style={{ WebkitTextStroke: '2px ' + color.ink, textShadow: '4px 4px 0 ' + color.ink, textAlign: 'center' }}>{power}</Shout>
           <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, letterSpacing: '.1em', color: night.mystic, marginTop: -2 }}>POWER</div>
         </div>
       </div>
@@ -156,7 +158,7 @@ export function RitualCircle({ cards, power, powerN = 0, small, note, medal, bou
       ) : null}
       {medal ? (
         <button onClick={medal.onOpen} data-dc={medal.label === 'yours' ? 'scorePile' : undefined} aria-label={'Score pile: ' + medal.count + ' Sealed'}
-          style={{ position: 'absolute', zIndex: 30, left: `calc(50% + ${small ? 62 : 112}px)`, top: small ? 78 : h / 2 + 24, width: small ? 48 : 64, height: small ? 48 : 64, padding: 0,
+          style={{ position: 'absolute', zIndex: 30, left: `calc(50% + ${small ? 62 : Math.round(112 * k)}px)`, top: small ? 78 : h / 2 + Math.round(24 * k), width: small ? 48 : Math.round(64 * k), height: small ? 48 : Math.round(64 * k), padding: 0,
             borderRadius: '50%', background: night.mysticDeep, border: '2.5px solid ' + night.mystic, boxShadow: '3px 3px 0 #000', color: color.white, cursor: 'pointer',
             display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
           {/* the fill ring: how this score pile's VP stands against the table's biggest */}
@@ -164,8 +166,8 @@ export function RitualCircle({ cards, power, powerN = 0, small, note, medal, bou
           {/* a highlight runs round the rim every 6 s */}
           <i aria-hidden className="dc-shine" style={{ position: 'absolute', inset: 0, borderRadius: '50%', pointerEvents: 'none',
             background: 'conic-gradient(from 0deg, transparent 0 80%, rgba(255,255,255,.55) 88%, transparent 96%)' }} />
-          <span style={{ position: 'relative', display: 'flex' }}><SealMark size={small ? 16 : 22} /></span>
-          <span style={{ position: 'relative', fontFamily: font.display, fontSize: small ? 14 : 17, lineHeight: 1, marginTop: 2 }}><RollingNumber value={medal.count} delay={520} /></span>
+          <span style={{ position: 'relative', display: 'flex' }}><SealMark size={small ? 16 : Math.round(22 * k)} /></span>
+          <span style={{ position: 'relative', fontFamily: font.display, fontSize: small ? 14 : Math.round(17 * k), lineHeight: 1, marginTop: 2 }}><RollingNumber value={medal.count} delay={520} /></span>
         </button>
       ) : null}
       {note ? (
@@ -183,14 +185,16 @@ const fitName = (name: string, width: number, max = 19) => Math.max(12, Math.min
 
 /** A card in the hand (README §2 "Hand card"): 156 wide, the picture full width with the cost on its corner, the name
  *  on one line, the blue banner, the text, and a foot line or strip (TRANSFORM READY, a Weakness to return). */
-export function HandCardJ({ card, onPress, short, anchor, glow, width = 166 }: { card: CardFaceData; onPress?: () => void; short: boolean; anchor: string; glow?: boolean; width?: number }) {
+export function HandCardJ({ card, onPress, short, anchor, glow, width = 166, fill }: { card: CardFaceData; onPress?: () => void; short: boolean; anchor: string; glow?: boolean; width?: number
+  /** in the hand row: as tall as the row, as wide as that height makes it (a taller phone, a bigger card) */
+  fill?: boolean }) {
   const tf = !!card.transformed
   const ink = tf ? color.card : color.ink
   const edge = tf ? night.mystic : color.ink
   return (
     <div role={onPress ? 'button' : undefined} data-dc={anchor || undefined} onClick={onPress} aria-label={card.name + '. ' + card.text}
       className={glow ? 'dc-anim dc-slam dc-ease-snap' : undefined}
-      style={{ ...(glow ? mo({ '--d': '320ms', '--k': 1.25, '--ra': '4deg', '--rb': '0deg' }) : {}), flex: 'none', width, height: '100%', scrollSnapAlign: 'start', background: tf ? night.tfCard : typeTint[card.type], color: ink, border: '2px solid ' + edge, borderRadius: 6,
+      style={{ ...(glow ? mo({ '--d': '320ms', '--k': 1.25, '--ra': '4deg', '--rb': '0deg' }) : {}), flex: 'none', ...(fill ? { height: '100%', aspectRatio: '166 / 186', minWidth: width } : { width, height: '100%' }), scrollSnapAlign: 'start', background: tf ? night.tfCard : typeTint[card.type], color: ink, border: '2px solid ' + edge, borderRadius: 6,
         boxShadow: glow ? '0 0 0 3px ' + night.mystic + ', 0 0 26px rgba(143,211,208,.7)' : tf ? '0 0 0 2px ' + color.ink + ', 3px 3px 0 2px #000' : '3px 3px 0 #000', display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative', cursor: onPress ? 'pointer' : undefined }}>
       {/* round 3 §1: the picture is 47% of the card's height (a little less on a short phone, for the text) */}
       <div style={{ flex: 'none', height: short ? 'max(76px, 41%)' : '47%', position: 'relative', borderBottom: '2px solid ' + edge }}>
@@ -236,11 +240,11 @@ export function HandRow({ cards, onCard, short, gap, glow }: {
   }
   return (
     <>
-      <div onScroll={onScroll} style={{ flex: '1 1 0', minHeight: 0, maxHeight: 190, display: 'flex', gap: 8, margin: '0 -12px 0 0', paddingRight: 40, paddingBottom: 4, overflowX: 'auto', overflowY: 'hidden',
+      <div onScroll={onScroll} style={{ flex: '1 1 0', minHeight: 0, maxHeight: Math.round(viewH() * 0.3), display: 'flex', gap: 8, margin: '0 -12px 0 0', paddingRight: 40, paddingBottom: 4, overflowX: 'auto', overflowY: 'hidden',
         scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none',
         WebkitMaskImage: 'linear-gradient(90deg, #000 82%, transparent)', maskImage: 'linear-gradient(90deg, #000 82%, transparent)' }}>
-        {gap ? <div aria-label="Sealed from your hand" style={{ flex: 'none', width: 166, height: '100%', boxSizing: 'border-box', border: '2px dashed rgba(143,211,208,.6)', borderRadius: 6 }} /> : null}
-        {cards.map(c => <HandCardJ key={c.key} card={c.card} anchor={'hand:' + c.key} short={short} glow={glow === c.key} onPress={() => onCard(c.key)} />)}
+        {gap ? <div aria-label="Sealed from your hand" style={{ flex: 'none', minWidth: 166, aspectRatio: '166 / 186', height: '100%', boxSizing: 'border-box', border: '2px dashed rgba(143,211,208,.6)', borderRadius: 6 }} /> : null}
+        {cards.map(c => <HandCardJ key={c.key} card={c.card} anchor={'hand:' + c.key} short={short} glow={glow === c.key} fill onPress={() => onCard(c.key)} />)}
       </div>
       {pages > 1 ? (
         <div aria-hidden style={{ flex: 'none', display: 'flex', gap: 5, justifyContent: 'center', marginTop: -4 }}>
@@ -575,7 +579,8 @@ export function TransformView(p: { kind: 'transform' | 'revert'; from: CardFaceD
     // once, when the takeover opens
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  const cw = short ? 96 : 116, chh = short ? 150 : 180
+  const tall = viewH() > 860
+  const cw = short ? 96 : tall ? 136 : 116, chh = short ? 150 : tall ? 210 : 180
   return (
     <div role="alertdialog" aria-label={(tf ? 'Transform: ' : 'Revert: ') + p.from.name} style={{ position: 'fixed', inset: 0, zIndex: 47, overflow: 'hidden', background: night.ground }}>
       <div className="dc-anim dc-fade-in" style={{ position: 'absolute', inset: 0, ...mo({ '--d': '200ms' }) }}>
@@ -621,7 +626,7 @@ export function TransformView(p: { kind: 'transform' | 'revert'; from: CardFaceD
               <div className={'dc-anim dc-fly ' + (tf ? 'dc-ease-snap' : 'dc-ease-out')} style={{ display: 'flex', maxHeight: '100%', ...mo(tf
                 ? { '--d': '420ms', '--t': '920ms', '--k0': 0.6, '--o0': 0, '--dx': '-60px', '--dy': '40px' }
                 : { '--d': '460ms', '--t': '1250ms', '--k0': 0.2, '--o0': 0.2, '--dx': '-210px', '--dy': '230px' }) }}>
-                <CardFace card={p.to} variant="full" sfx={false} style={{ width: short ? 190 : 214, maxHeight: '100%',
+                <CardFace card={p.to} variant="full" sfx={false} style={{ width: short ? 190 : tall ? 250 : 214, maxHeight: '100%',
                   boxShadow: tf ? '0 0 0 4px rgba(143,211,208,.35), 0 0 46px rgba(143,211,208,.55)' : '0 0 0 4px rgba(246,238,219,.25)' }} />
               </div>
             </div>
@@ -907,17 +912,17 @@ export function SpreadView(p: { title: string; piles: SpreadPile[]; start: strin
           onTouchEnd={e => { const x0 = touchX.current; touchX.current = null; const x1 = e.changedTouches[0]?.clientX; if (x0 !== null && x1 !== undefined && Math.abs(x1 - x0) > 40) go(x1 < x0 ? 1 : -1) }}
           style={{ flex: '1 1 0', minHeight: 0, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           {pile.hidden ? (
-            <div aria-label={pile.hidden + ' cards, hidden'} style={{ height: '100%', maxHeight: 336, aspectRatio: '263 / 336', boxSizing: 'border-box', borderRadius: 8, border: '2.5px solid ' + color.ink, background: BACK,
+            <div aria-label={pile.hidden + ' cards, hidden'} style={{ height: '100%', maxHeight: Math.round(Math.min(340, Math.max(263, viewW() - 112)) * 336 / 263), aspectRatio: '263 / 336', boxSizing: 'border-box', borderRadius: 8, border: '2.5px solid ' + color.ink, background: BACK,
               boxShadow: '0 0 0 1.5px ' + color.card + ', 4px 4px 0 1.5px #000', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <span style={{ fontFamily: font.display, fontSize: 40, color: color.card, WebkitTextStroke: '1.5px ' + color.ink }}>{pile.hidden}</span>
             </div>
           ) : cur ? (
             <div key={pile.id + ':' + cur.key} data-dc="spreadFocus" role="button" aria-label={'Read ' + cur.card.name} onClick={() => p.onCard(cur.key, pile.id)}
               className={'dc-anim ' + (moved.how === 'swipe' ? 'dc-fly dc-ease-out' : 'dc-rise dc-ease-snap')}
-              style={{ height: '100%', maxHeight: 336, display: 'flex', justifyContent: 'center', cursor: 'pointer', ...mo(moved.how === 'swipe'
+              style={{ height: '100%', display: 'flex', justifyContent: 'center', cursor: 'pointer', ...mo(moved.how === 'swipe'
                 ? { '--d': '300ms', '--t': '60ms', '--dx': (moved.dir * 160) + 'px', '--r0': (moved.dir * 8) + 'deg', '--o0': 0 }
                 : { '--d': '380ms', '--t': moved.how === 'open' ? '400ms' : '300ms', '--y': '60px' }) }}>
-              <CardFace card={cur.card} variant="full" sfx={false} style={{ width: 263, maxHeight: '100%', boxShadow: '4px 4px 0 #000' }} />
+              <CardFace card={cur.card} variant="full" sfx={false} style={{ width: Math.min(340, Math.max(263, viewW() - 112)), maxHeight: '100%', boxShadow: '4px 4px 0 #000' }} />
             </div>
           ) : null}
           {list.length > 1 && !pile.hidden ? <>

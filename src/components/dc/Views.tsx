@@ -493,7 +493,7 @@ export function ChoiceView(p: {
               <Tabs tabs={piles.map(pl => ({ id: pl, label: pl, count: p.cards.filter(c => c.pile === pl).length }))} active={p.tab} onTab={p.onTab} />
             ) : null}
             {shown.length ? (
-              <Hand fit={p.compact ? 150 : 190} cards={shown.map(c => ({ key: c.key, card: c.card, selectable: true, selected: p.selected.includes(c.key), stamp: p.stamp }))}
+              <Hand fit={p.compact ? 150 : Math.round(Math.max(190, viewH() * 0.26))} cards={shown.map(c => ({ key: c.key, card: c.card, selectable: true, selected: p.selected.includes(c.key), stamp: p.stamp }))}
                 onCardPress={p.onToggle} onCardRead={p.onRead} />
             ) : (
               <div style={{ flex: '1 1 0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 15, color: onGround.muted }}>Nothing here.</div>
