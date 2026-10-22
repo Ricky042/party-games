@@ -211,20 +211,20 @@ function ritualAnswers(b: Beat) {
 
 /** Watching (round 3 §5, THEIR PLAY · ONTO THE RIBBON): the card leaves their seat pill and swells to the middle of
  *  your screen to be read (320 Out) with a gold ring and its SFX, then shrinks into the gold frame at the end of the
- *  ribbon (300 In) and slams. */
+ *  ribbon (300 In) and slams. Drawn throughout as the ribbon draws it (the mini face, its picture on top). */
 function theirPlay(b: Beat, e: DcMotionEntry, name: string, to: Box) {
   const c = b.c, inst = e.card!
   const seat = seatOf(c, e.by)
   const mid = screenMid(c, 150, 222)
   const card = c.face(inst)
   b.holdUntil(1000, name, () => { const el = findEl(c.root, name); kickEl(el?.firstElementChild as HTMLElement, 'squash', T.land, 0, 'snap') })
-  b.ghost(0, 340, <FlyingCard card={card} variant="tile" from={seat ? small(seat) : boxAt(centre(mid), 20, 30)} to={mid} dur={320} lift={20} />)
-  b.ghost(320, 400, <HeldCard card={card} variant="tile" box={mid}>
+  b.ghost(0, 340, <FlyingCard card={card} variant="mini" from={seat ? small(seat) : boxAt(centre(mid), 20, 30)} to={mid} dur={320} lift={20} />)
+  b.ghost(320, 400, <HeldCard card={card} variant="mini" box={mid}>
     <div style={{ position: 'absolute', inset: -3, border: '3px solid #f4cd4b', borderRadius: 6, boxShadow: '0 0 0 3px #000', pointerEvents: 'none' }} />
   </HeldCard>)
   const word = ({ hero: 'ZAP!', villain: 'WHAM!', superPower: 'ZRAKK!', equipment: 'KLIK!', location: 'FWUMP!' } as Record<string, string>)[card.type]
   if (word) b.ghost(360, 700, <Sfx text={word} at={{ x: mid.x + mid.w - 10, y: mid.y + 10 }} size={30} rb={-10} mystic out={400} />)
-  b.ghost(700, 320, <FlyingCard card={card} variant="tile" from={mid} to={to} dur={300} lift={0} ease="in" />)
+  b.ghost(700, 320, <FlyingCard card={card} variant="mini" from={mid} to={to} dur={300} lift={0} ease="in" />)
   return 1100
 }
 
