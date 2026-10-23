@@ -196,4 +196,10 @@ export const JLD_SCENARIOS: LabScenario[] = [
     build: () => { const s = table(); P(s, 'p0').hero = 'swampThingJld'; return s },
     steps: [{ wait: 500, run: s => { const a = dcAbilities(s, 'p0')[0]; return a ? activateDcAbility(s, 'p0', a.key) : null } }, { wait: 1200, run: s => { const pr = s.pending?.prompts.p0; return pr ? answerDc(s, 'p0', { cards: pr.cards.slice(0, Math.max(1, pr.min)) }) : s } }],
   },
+  {
+    id: 'jld-end-turn', title: '24 · END TURN (tap it)', view: 'rack', me: 'p0',
+    note: 'Run plays three cards and buys one; then tap END TURN yourself. TURN OVER stamps, the rack slides away and your table slides in, the played cards peel off the circle into your discard (FWOOSH!), the nodes go out, what is left in your hand follows, your next hand deals in face down, then the turn hands over to Sam.',
+    build: () => { const s = table(); P(s, 'p0').hand = ['punchJld#60', 'channelTheGreen#60', 'ankhPortal#60', 'vulnerabilityJld#60', 'punchJld#61']; return s },
+    steps: [play('p0', 'punchJld#60', 400), play('p0', 'channelTheGreen#60', 700), play('p0', 'ankhPortal#60', 700), buyLine('p0', 'papaMidnite#60', 900)],
+  },
 ]

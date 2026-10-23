@@ -297,7 +297,7 @@ function gain(b: Beat, e: DcMotionEntry) {
     for (let i = 0; i < 3; i++) b.ghost(420 + i * 60, 560, <Ring at={{ x: p.x + (i - 1) * 46, y: mid.y + mid.h - 10 }} size={90} tone="puff" />)
     b.ghost(460, 960, <Sfx text={c.night ? 'BLEGH!' : 'UGH'} at={{ x: p.x + 40, y: mid.y }} size={52} rb={6} />)
     if (c.night) b.ghost(400, 700, <Motes at={{ x: p.x, y: mid.y + mid.h - 16 }} n={12} spread={70} tone="#7fbf6a" dur={620} />)
-    b.ghost(520, 900, <FloatTag text="−1 VP" at={{ x: p.x - 40, y: mid.y + 20 }} dark />)
+    b.ghost(520, 900, <FloatTag text={c.night ? "−2 VP" : "−1 VP"} at={{ x: p.x - 40, y: mid.y + 20 }} dark />)
     b.kick(1520, mine && c.now.has(A.discard) ? A.discard : A.seat(e.by), 'pop', 220, 'snap')
     return 1560
   }
@@ -305,7 +305,7 @@ function gain(b: Beat, e: DcMotionEntry) {
   const slot = e.slot ?? c.lineUpBefore.indexOf(inst)
   const from = (slot >= 0 ? c.prev.get(A.lineUp(slot)) : undefined) ?? (e.from === 'mainDeck' ? c.now.get(A.mainDeck) : undefined) ?? { ...small(to), y: -80 }
   b.ghost(0, 520, <FlyingCard card={card} from={from} to={small(to)} mode="out" dur={480} />)
-  if (c.isWeakness(inst)) { const s = seatOf(c, e.by); if (s) { b.kick(460, A.seat(e.by), 'knock', T.knock, 'out', { '--kx': '6px' }); b.ghost(460, 900, <FloatTag text="−1 VP" at={top(s)} dark />) } }
+  if (c.isWeakness(inst)) { const s = seatOf(c, e.by); if (s) { b.kick(460, A.seat(e.by), 'knock', T.knock, 'out', { '--kx': '6px' }); b.ghost(460, 900, <FloatTag text={c.night ? "−2 VP" : "−1 VP"} at={top(s)} dark />) } }
   return 600
 }
 
@@ -707,7 +707,20 @@ export function sweepToDiscard(b: Beat, pid: string) {
     b.ghost(T.sweepStep * i, T.sweep + 40, <FlyingCard card={card} from={box} to={small(to)} mode="out" dur={T.sweep} lift={50} r0={-12} />)
   })
   if (gone.length) b.kick(T.sweepStep * (gone.length - 1) + T.sweep, pid === c.me && c.now.has(A.discard) ? A.discard : A.seat(pid), 'pop', 200, 'snap')
-  return gone.length ? T.sweepStep * (gone.length - 1) + T.sweep + 100 : 0
+  let end = gone.length ? T.sweepStep * (gone.length - 1) + T.sweep + 100 : 0
+  if (c.night && pid === c.me) {
+    // the nodes go out in reverse (they lit one per card played)
+    for (let i = 7; i >= 0; i--) if (c.prev.has('node:' + i)) b.kick(60 + 40 * (7 - i), 'node:' + i, 'pop', 200, 'snap', { '--kp': 0.6 })
+    // what was left in your hand slides to the discard after the table, 60 apart; the pile slams each
+    const left = c.handBefore.filter(k => !c.handNow.includes(k)).map(k => [k, c.prev.get(A.hand(k))] as const).filter((x): x is readonly [string, Box] => !!x[1])
+    const t0 = Math.max(500, end)
+    left.forEach(([k, box], i) => {
+      b.ghost(t0 + 60 * i, T.sweep + 40, <FlyingCard card={c.face(k)} variant="tile" from={box} to={small(to)} mode="out" dur={T.sweep} lift={40} r0={-10} />)
+      if (c.now.has(A.discard)) b.kick(t0 + 60 * i + T.sweep, A.discard, 'slam', 160, 'snap', { '--k': 1.3, '--ra': '0deg', '--rb': '0deg' })
+    })
+    if (left.length) end = Math.max(end, t0 + 60 * (left.length - 1) + T.sweep + 100)
+  }
+  return end
 }
 
 /** Gaps in the Line-Up filled from the main deck: a back flies to each, turns away, the new card turns in. */

@@ -16,7 +16,7 @@ import { color, font, night, radius, typeColor, typeLabel, typeTint } from './to
 import { PowerBurst, TypeMark } from './marks'
 import { Flourish, SealMark, TransformReadyMark } from './jldMarks'
 import { RollingNumber } from './motion/RollingNumber'
-import { Cracks, FloatTag, Motes, Sfx, Shatter, Sigil, WhiteFlash } from './motion/pieces'
+import { CardBack, Cracks, FloatTag, Motes, Sfx, Shatter, Sigil, WhiteFlash } from './motion/pieces'
 import { ms, prefersReduced } from './motion/timing'
 export { SealMark }
 import { viewH, viewW } from '../../design/simulate'
@@ -243,8 +243,10 @@ export function HandCardJ({ card, onPress, short, anchor, glow, width = 166, fil
 }
 
 /** README §3 "Your hand": the cards in a row you swipe (gap 8), fading over the right 18%, with page dots. */
-export function HandRow({ cards, onCard, short, gap, glow }: {
+export function HandRow({ cards, onCard, short, gap, glow, backs }: {
   cards: { key: string; card: CardFaceData }[]; onCard: (key: string) => void; short: boolean
+  /** your next hand, just dealt face down at the end of your turn (it turns up at YOUR TURN) */
+  backs?: boolean
   /** a card was just Sealed from the hand: a dashed gap where it was (README 06), for as long as the toast */
   gap?: boolean
   /** a card just Transformed into the hand: it pops in with a glow */
@@ -264,7 +266,9 @@ export function HandRow({ cards, onCard, short, gap, glow }: {
         scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none',
         WebkitMaskImage: 'linear-gradient(90deg, #000 82%, transparent)', maskImage: 'linear-gradient(90deg, #000 82%, transparent)' }}>
         {gap ? <div aria-label="Sealed from your hand" style={{ flex: 'none', minWidth: 166, aspectRatio: '166 / 186', height: '100%', boxSizing: 'border-box', border: '2px dashed rgba(143,211,208,.6)', borderRadius: 6 }} /> : null}
-        {cards.map(c => <HandCardJ key={c.key} card={c.card} anchor={'hand:' + c.key} short={short} glow={glow === c.key} fill onPress={() => onCard(c.key)} />)}
+        {cards.map(c => backs
+          ? <div key={c.key} data-dc={'hand:' + c.key} style={{ flex: 'none', height: '100%', aspectRatio: '166 / 186', minWidth: 166 }}><CardBack style={{ borderRadius: 6, boxShadow: '3px 3px 0 #000' }} /></div>
+          : <HandCardJ key={c.key} card={c.card} anchor={'hand:' + c.key} short={short} glow={glow === c.key} fill onPress={() => onCard(c.key)} />)}
       </div>
       {pages > 1 ? (
         <div aria-hidden style={{ flex: 'none', display: 'flex', gap: 5, justifyContent: 'center', marginTop: -4 }}>

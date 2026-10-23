@@ -293,6 +293,15 @@ the circle (it showed every card played this turn; now only what's in play, borr
 The rack's pill says SEALED; secondary buttons are in the display face; Your cards has a gold BACK, the arrows over a
 bigger card, the top card as each stack's cover; the sheet's order numbers sit top-right.
 
+**Second browser pass (2026-10-23):** every beat compared frame by frame with design. Built in full from it: THE FINAL
+COUNT as design's takeover before the end screen (rows by seat, deck then score pile then totals, the re-order, the
+winner lit; a tap skips); a choice your own play asks for waits ~1 s so the play lands first (Mystic Ritual's
+OMMMM…); Seal mode ending keeps you on the rack; no Surge toast on the rack; END TURN keeps your table for the sweep
+(the played cards, then what's left in your hand, into the discard; the nodes out in reverse; the Power rolling to 0)
+and deals your next hand face down, then hands over to watching (an ending with a Reward or a reveal still goes
+straight to watching); the attack takeover's exit is drawn over the screen beneath (it went blank as it drained).
+Lab situation 24 taps END TURN for real.
+
 **Still not checked:** the look on phones, at 375 × 812 and 375 × 667; solo test mode with this set (its lobby has the
 set choice, so it should work as is).
 
