@@ -704,7 +704,7 @@ export function RevealView(p: {
         {dark && p.firstAppearance && !p.unavoidable ? <Sfx text="POW!" at={{ x: viewW() * 0.3, y: viewH() * 0.74 }} size={40} delay={1560} rb={-10} out={600} /> : null}
         {dark && p.unavoidable ? <>
           <Sfx text="VWORRP!" at={{ x: viewW() * 0.5, y: viewH() * 0.3 }} size={48} delay={600} rb={-6} mystic out={700} />
-          <Sfx text="WHAM!" at={{ x: viewW() * 0.72, y: viewH() * 0.7 }} size={44} delay={1950} rb={8} out={600} />
+          <Sfx text="WHAM!" at={{ x: viewW() * 0.72, y: viewH() * 0.85 }} size={44} delay={1950} rb={8} out={600} />
         </> : null}
         {/* the bolts, from the First Appearance to every chip (60 apart; an unavoidable one all at once, thicker) */}
         {geo && p.firstAppearance ? geo.chips.map((ch, i) => (
@@ -714,8 +714,9 @@ export function RevealView(p: {
         {geo && p.unavoidable ? (() => {
           const you = geo.chips.find(ch => ch.you) ?? geo.chips[0]
           return you ? <>
-            <ShieldSplit at={{ x: you.x + you.w / 2, y: you.y - 26 }} delay={1600} />
-            <Stamp text="NO DEFENSE" at={{ x: you.x + you.w / 2, y: you.y - 62 }} size={22} delay={1860} rb={-6} />
+            {/* on your own chip, never over the card's attack box above it */}
+            <ShieldSplit at={{ x: you.x + you.w / 2, y: you.y + you.h / 2 }} size={40} delay={1600} />
+            <Stamp text="NO DEFENSE" at={{ x: you.x + you.w / 2, y: you.y + you.h / 2 }} size={16} delay={1860} rb={-4} />
           </> : null
         })() : null}
       </div>
