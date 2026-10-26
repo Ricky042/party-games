@@ -10,25 +10,9 @@ import { DcEndScreen } from './DcEndScreen'
 import { LAB_SEATS as BASE_SEATS, SCENARIOS as BASE_SCENARIOS } from './dcLabScenarios'
 import { JLD_LAB_SEATS, JLD_SCENARIOS } from './dcJldLabScenarios'
 import { answerDc, defaultAnswer, normalizeDc } from '../utils/dcLogic'
+import { applyPaths } from './labPaths'
 
 type GameHook = ReturnType<typeof useGame>
-
-/** What Firebase's update() does with a dcPatch, on a local copy. */
-function applyPaths(st: DcState, paths: Record<string, unknown>): DcState {
-  const o = JSON.parse(JSON.stringify(st)) as Record<string, unknown>
-  for (const [path, v] of Object.entries(paths)) {
-    const keys = path.split('/')
-    let cur = o
-    for (const k of keys.slice(0, -1)) {
-      if (!cur[k] || typeof cur[k] !== 'object') cur[k] = {}
-      cur = cur[k] as Record<string, unknown>
-    }
-    const last = keys[keys.length - 1]
-    if (v === null || v === undefined) delete cur[last]
-    else cur[last] = JSON.parse(JSON.stringify(v))
-  }
-  return normalizeDc(o)
-}
 
 export default function DcMotionLab() {
   const jld = window.location.hash.startsWith('#/dc-lab/jld')
@@ -86,7 +70,7 @@ export default function DcMotionLab() {
 
   const game = useMemo(() => ({
     dcGameState: st, myPlayerId: me, dcAmHost: me === 'p0',
-    updateRoomPaths: async (paths: Record<string, unknown>) => { setSt(s => applyPaths(s, paths)) },
+    updateRoomPaths: async (paths: Record<string, unknown>) => { setSt(s => applyPaths(s, paths, normalizeDc)) },
     leaveGame: async () => { window.location.hash = '' }, closeRoom: async () => { window.location.hash = '' },
   }) as unknown as GameHook, [st, me])
 

@@ -490,15 +490,6 @@ export function computeAllNightInfo(
           map[player.id] = { kind: 'chooseTwoTargets', prompt: 'Choose 2 players (not yourself): learn how many woke tonight for their ability.' }
         }
         // Courtier: once per game, drunk a role for 3 nights
-        if (player.role === 'soothsayer') {
-          const guessed = new Set(gs.soothsayerGuessedIds ?? [])
-          const anyLeft = Object.values(gs.players).some(p => p.alive && p.id !== player.id && !guessed.has(p.id))
-          if (anyLeft) {
-            const allRoles: { id: RoleId; name: string }[] = [...BMR_TOWNSFOLK, ...BMR_OUTSIDERS, ...BMR_MINIONS, ...BMR_DEMONS]
-              .map(r => ({ id: r as RoleId, name: ROLES[r as RoleId]?.name ?? r }))
-            map[player.id] = { kind: 'chooseTargetAndRole', prompt: "If you like, choose a player and guess their character. If you're right, a random Townsfolk or Outsider dies tonight.", roles: allRoles }
-          }
-        }
         if (player.role === 'courtier' && !(gs.courtierUsed ?? false)) {
           const allRoles: { id: RoleId; name: string }[] = [...BMR_TOWNSFOLK, ...BMR_OUTSIDERS, ...BMR_MINIONS, ...BMR_DEMONS]
             .filter(r => r !== 'courtier')
@@ -561,6 +552,17 @@ export function computeAllNightInfo(
           const allRoles: { id: RoleId; name: string }[] = [...BMR_TOWNSFOLK, ...BMR_OUTSIDERS, ...BMR_MINIONS, ...BMR_DEMONS]
             .map(r => ({ id: r as RoleId, name: ROLES[r as RoleId]?.name ?? r }))
           map[player.id] = { kind: 'chooseTargetAndRole', prompt: 'Choose a player and guess their character. Wrong = you die.', roles: allRoles }
+        }
+        // Soothsayer: every night but the first (it was only ever prompted on the first night, which it never
+        // wakes for, so it could never guess). Optional; no one can be guessed twice.
+        if (player.role === 'soothsayer') {
+          const guessed = new Set(gs.soothsayerGuessedIds ?? [])
+          const anyLeft = Object.values(gs.players).some(p => p.alive && p.id !== player.id && !guessed.has(p.id))
+          if (anyLeft) {
+            const allRoles: { id: RoleId; name: string }[] = [...BMR_TOWNSFOLK, ...BMR_OUTSIDERS, ...BMR_MINIONS, ...BMR_DEMONS]
+              .map(r => ({ id: r as RoleId, name: ROLES[r as RoleId]?.name ?? r }))
+            map[player.id] = { kind: 'chooseTargetAndRole', prompt: "If you like, choose a player and guess their character. If you're right, a random Townsfolk or Outsider dies tonight.", roles: allRoles }
+          }
         }
         if (player.role === 'courtier' && !(gs.courtierUsed ?? false)) {
           const allRoles: { id: RoleId; name: string }[] = [...BMR_TOWNSFOLK, ...BMR_OUTSIDERS, ...BMR_MINIONS, ...BMR_DEMONS]

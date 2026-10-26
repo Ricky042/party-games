@@ -14,6 +14,33 @@ Project: https://claude.ai/design/p/2cedc396-6809-4042-85e5-2996a903ca17
   47 parts after this sync. The project also holds design's own work (`design_handoff_jld*/`, `templates/`,
   `uploads/`, `screenshots/`): never put those paths in a plan's deletes.
 
+- **2026-10-26 (later): every game's group, and its real screens.** 138 parts. Groups now also: 7 Wonders Duel,
+  Clocktower, Harmonies, DC, and a screen part per lamp game. Each game's screen part (`DuelScreen`,
+  `ClocktowerScreen`, `HarmoniesScreen`, `DcScreen`, `FakeArtistScreen`…) runs the real screen on a local table in a
+  situation built through the rules (`src/screens/*LabScenarios.ts`, each with a test that its seeds still reach their
+  moments). Data helpers for designs: `duel`, `clocktower`, `harmonies`, `dc` (lower-case value exports).
+
+## The design build (design-system/build.mjs) differs from the app's in three ways
+
+- `src/firebase.ts` is replaced by `design-system/src/firebase-stub.ts`: the real screens reach Firebase through the
+  stats store, and initializeApp throws on load without the keys (it took every card down). Nothing a design renders
+  may touch the real database. Screens that save on mount must be guarded: ClocktowerScreen passes
+  `isSoloMode: true` on the end screen so WinScreen doesn't save stats.
+- `import.meta.env` is defined (esbuild has no Vite env): `BASE_URL` is the live app, so DC's card art (47 MB in
+  public/, not uploaded) loads from botc-controller.vercel.app.
+- `flattenForFirebase` lives in `src/utils/firebasePaths.ts` (pure) so the situations don't import roomStore.
+
+## Previews that need care
+
+- Clocktower's sky is position-fixed and drawn by `GameThemeProvider`: wrap the provider (not its children) in a
+  frame with `transform: translateZ(0)` or the sky fills the whole card.
+- `DcFrame` is the whole-screen ground (`height: var(--pg-app-h)`, a column): give it `height: 'auto'` and the
+  direction you want. DC hand tiles size from their own box (a CSS size container): give each a sized cell.
+- `MapCard` (Duel) positions itself absolutely: put each in a slot-sized box. `StructureMap` is 343 × 112 and
+  centred, as on the table (`planTable`).
+- Situations built with the clock (timers, game ids, nomination and location ids) differ build to build; the tests
+  mask them, the previews don't care.
+
 ## How this repo is synced
 
 - The app is not a component library and has no Storybook. `design-system/` is a small package that re-exports

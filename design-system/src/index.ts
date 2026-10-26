@@ -33,6 +33,125 @@ export {
 } from '../../src/design/components/LobbyObjects'
 export type { SceneProps } from '../../src/design/components/LobbyObjects'
 
+// ── 7 Wonders Duel: its own look (the Horizon skin), not the lamp. Names that would read as generic are prefixed
+// Duel- here; the source name is in each part's doc.
+export { DuelScreen } from '../../src/screens/DuelSituationScreen'
+export type { DuelSituationId } from '../../src/screens/DuelSituationScreen'
+export { FrontCard, MapCard, LiftedCard, BackCard } from '../../src/components/duel/Faces'
+export { StructureMap, Skyline, SideStatus, FrontLine } from '../../src/components/duel/Pieces'
+export { LiftView, WonderPlaque, WonderReadPanel } from '../../src/components/duel/Lift'
+export { CityView, ProgressBadge } from '../../src/components/duel/CityView'
+export { ProgressPanel, CardPickPanel, StarterPanel } from '../../src/components/duel/Views'
+export {
+  SceneRoot as DuelScene, Backdrop as DuelBackdrop, Bar as DuelBar, Btn as DuelButton, Panel as DuelPanel,
+  Moment as DuelMoment,
+} from '../../src/components/duel/Scene'
+export {
+  ResourceChip, Coin, Shield, Points, ScienceGlyph, ChainTab, CostBadge, PrintedCost, Effects,
+} from '../../src/components/duel/glyphs'
+import { HORIZON, skinVars, TYPE as DUEL_TYPE } from '../../src/components/duel/skin'
+import * as duelArtValues from '../../src/components/duel/art'
+import { DUEL_SITUATIONS, duelSituation, DUEL_LAB_ME, DUEL_LAB_THEM } from '../../src/screens/duelLabScenarios'
+import { CARDS as DUEL_CARDS, WONDERS as DUEL_WONDERS, PROGRESS as DUEL_PROGRESS } from '../../src/data/duelCards'
+import {
+  slotViews, citySummary, cardPrice, wonderPrice, costViewOf, scoreFor, revealsIfTaken, discardValue,
+} from '../../src/utils/duelLogic'
+/** 7 Wonders Duel's skin (Horizon), its CSS variables for a surface outside DuelScene, its type sizes and its art. */
+export const duelSkin = HORIZON
+export const duelSkinVars = skinVars(HORIZON)
+export const duelType = DUEL_TYPE
+export const duelArt = { ...duelArtValues }
+/** Real game data for a Duel design: situations played through the rules engine (Sam is you, Priya the opponent),
+ *  the cards, Wonders and progress tokens, and the engine's views of a state. */
+export const duel = {
+  situations: DUEL_SITUATIONS.map(s => ({ id: s.id, title: s.title, note: s.note })),
+  situation: duelSituation, you: DUEL_LAB_ME, them: DUEL_LAB_THEM,
+  cards: DUEL_CARDS, wonders: DUEL_WONDERS, progress: DUEL_PROGRESS,
+  slotViews, citySummary, cardPrice, wonderPrice, costViewOf, scoreFor, revealsIfTaken, discardValue,
+}
+
+// ── Clocktower (Trouble Brewing, Bad Moon Rising): the CV3 sky by phase, gold "you", Cinzel, engraved medallions.
+export { ClocktowerScreen } from '../../src/screens/BotcSituationScreen'
+export type { BotcSituationId } from '../../src/screens/BotcSituationScreen'
+export { Medallion } from '../../src/design/components/Medallion'
+export { SeatingOval } from '../../src/design/components/SeatingOval'
+export { ClockFace } from '../../src/design/components/ClockFace'
+export { HUD } from '../../src/design/components/HUD'
+export { TownOval } from '../../src/components/botc/TownOval'
+export { NightHeader, TownPlan, RolePicker, QuietNight } from '../../src/components/botc/Night'
+export { InfoCard, ChoiceCard } from '../../src/components/botc/NightCards'
+export { DawnMasthead } from '../../src/components/botc/Dawn'
+export { ExecutionMoment } from '../../src/components/botc/Execution'
+export { SpiritBoard, TarotCounts, Deck } from '../../src/components/botc/Seance'
+export { GameLogView } from '../../src/components/botc/Logbook'
+export { GameStory } from '../../src/components/botc/Story'
+export { RoleGuessSheet } from '../../src/components/botc/RoleGuessSheet'
+import { BOTC_SITUATIONS, BOTC_LAB_ME, botcSituation } from '../../src/screens/botcLabScenarios'
+import { ROLES, getRoleArrays } from '../../src/data/roles'
+import { roleCounts } from '../../src/components/botc/lobbyCircleLayout'
+/** Real Clocktower data for a design: games played through the rules engine to a moment (Sam is you, and hosts),
+ *  every role, each script's roles (`scriptRoles('troubleBrewing' | 'badMoonRising')`), and the role counts for a
+ *  table size. */
+export const clocktower = {
+  situations: BOTC_SITUATIONS.map(s => ({ id: s.id, title: s.title, note: s.note })),
+  situation: botcSituation, you: BOTC_LAB_ME, roles: ROLES, scriptRoles: getRoleArrays, roleCounts,
+}
+
+// ── Harmonies: the lamp (green) with its own art: hex boards, stacked tokens, animal cards, Nature's Spirits.
+export { HarmoniesScreen } from '../../src/screens/HarmoniesSituationScreen'
+export type { HarmoniesSituationId } from '../../src/screens/HarmoniesSituationScreen'
+export { HexBoard } from '../../src/components/harmonies/HexBoard'
+export { AnimalCard, SpiritCard } from '../../src/components/harmonies/Cards'
+export { SupplyBoard, Dish, HandTray, PlayerStrip, HeldRow } from '../../src/components/harmonies/Table'
+export { TokenDisc } from '../../src/components/harmonies/TokenStack'
+export { ScoreTable } from '../../src/components/harmonies/ScoreTable'
+export { StackLegend } from '../../src/components/harmonies/Help'
+import { HARMONIES_SITUATIONS, HARMONIES_LAB_ME, harmoniesSituation } from '../../src/screens/harmoniesLabScenarios'
+import { ANIMAL_CARDS, SPIRIT_CARDS, CARD_BY_ID, SPIRIT_BY_ID } from '../../src/data/harmoniesCards'
+import { harmoniesSeats, harmoniesCategories } from '../../src/utils/harmoniesView'
+import { scorePlayer, harmoniesWinners } from '../../src/utils/harmoniesScore'
+import { habitatMatches } from '../../src/utils/harmoniesLogic'
+/** Real Harmonies data for a design: games played through the rules engine to a moment (Sam is you, Priya, and Dela
+ *  a bot), the animal and spirit cards, and the views the screens use (seats, categories, scores). */
+export const harmonies = {
+  situations: HARMONIES_SITUATIONS.map(s => ({ id: s.id, title: s.title, note: s.note })),
+  situation: harmoniesSituation, you: HARMONIES_LAB_ME,
+  animals: ANIMAL_CARDS, spirits: SPIRIT_CARDS, cardById: CARD_BY_ID, spiritById: SPIRIT_BY_ID,
+  seats: harmoniesSeats, categories: harmoniesCategories, scorePlayer, winners: harmoniesWinners, habitatMatches,
+}
+
+// ── DC Deck-Building Game: its own look (the Newsstand: comic newsprint, Bangers, ink outlines), and a night edition
+// for Justice League Dark. Names that would clash with the shared parts are prefixed Dc-.
+export { DcScreen, DC_SITUATIONS as dcSituations } from '../../src/screens/DcSituationScreen'
+export { CardFace } from '../../src/components/dc/CardFace'
+export { PowerBurst, TypeMark, HeroDisc, VpMark } from '../../src/components/dc/marks'
+export { DcFrame, Shout, Caption, Pill } from '../../src/components/dc/Frame'
+export { PlayerStrip as DcPlayerStrip } from '../../src/components/dc/PlayerStrip'
+export { Hand as DcHand } from '../../src/components/dc/Hand'
+export { LocationChips } from '../../src/components/dc/LocationChips'
+export {
+  BottomBar as DcBottomBar, PrimaryButton as DcPrimaryButton, SecondaryButton as DcSecondaryButton, WaitingButton as DcWaitingButton,
+} from '../../src/components/dc/BottomBar'
+export { YourTurnBanner } from '../../src/components/dc/Views'
+export { SealMark, ScorePileMark, UnavoidableMark, LevelBadgeMark } from '../../src/components/dc/jldMarks'
+export { DcNight } from '../../src/components/dc/night'
+import { faceOf, seatsOf, heroName } from '../../src/components/dc/view'
+import { SCENARIOS as DC_BASE, LAB_SEATS as DC_SEATS } from '../../src/screens/dcLabScenarios'
+import { JLD_SCENARIOS as DC_JLD } from '../../src/screens/dcJldLabScenarios'
+import { dcLobby } from '../../src/screens/DcSituationScreen'
+import { color as dcColor, font as dcFont, night as dcNight } from '../../src/components/dc/tokens'
+/** Real DC data for a design: the motion lab's situations (and the two lobbies) as game states, a card's face data
+ *  from its id (`face('batman')`, `face('punch#50')`), the seats as the strip shows them, and the Newsstand's tokens
+ *  (`dc.color`, `dc.font`, and `dc.night` for Justice League Dark). */
+export const dc = {
+  situation: (id: string) => (id === 'lobby' ? dcLobby('base') : id === 'lobbyJld' ? dcLobby('jld') : [...DC_BASE, ...DC_JLD].find(s => s.id === id)?.build() ?? null),
+  seatsFor: DC_SEATS, face: faceOf, seats: seatsOf, heroName,
+  color: dcColor, font: dcFont, night: dcNight,
+}
+
+// ── The lamp games' real play screens (their lobbies are LobbyLayout with each game's object, above)
+export { FakeArtistScreen, SpyfallScreen, SkullScreen, TwoRoomsScreen, WhatOnEarthScreen } from '../../src/screens/LampSituationScreen'
+
 // Home (HV4, the tabletop scene) and More games
 export { TabletopScene, MoreGamesScene, GameBox, PlaceCard, HangingLamp } from '../../src/design/components/TabletopScene'
 export type { SceneGame } from '../../src/design/components/TabletopScene'

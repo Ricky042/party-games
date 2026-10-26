@@ -1,0 +1,24 @@
+import { describe, it, expect } from 'vitest'
+import { DUEL_SITUATIONS, DUEL_LAB_ME, duelSituation } from './duelLabScenarios'
+
+describe("7 Wonders Duel's set situations", () => {
+  it('every situation still reaches its moment through the engine', () => {
+    for (const s of DUEL_SITUATIONS) expect(() => s.build(), s.id).not.toThrow()
+  })
+  it('each is the moment it says', () => {
+    expect(duelSituation('lobby').phase).toBe('lobby')
+    const draft = duelSituation('draft')
+    expect([draft.phase, draft.draft?.picker]).toEqual(['draft', DUEL_LAB_ME])
+    const age1 = duelSituation('ageI')
+    expect([age1.age, age1.turn, age1.structure.some(s => s.taken)]).toEqual([1, DUEL_LAB_ME, false])
+    expect(duelSituation('ageII').age).toBe(2)
+    expect(duelSituation('ageIII').age).toBe(3)
+    expect(duelSituation('progress').pending).toMatchObject({ kind: 'progress', for: DUEL_LAB_ME })
+    expect(duelSituation('endCivilian').winner?.by).toBe('civilian')
+    expect(duelSituation('endMilitary').winner?.by).toBe('military')
+    expect(duelSituation('endScience').winner?.by).toBe('science')
+  })
+  it('builds the same state every time', () => {
+    expect(JSON.stringify(duelSituation('ageII'))).toBe(JSON.stringify(duelSituation('ageII')))
+  })
+})

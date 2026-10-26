@@ -12,11 +12,32 @@ const dist = join(here, 'dist')
 rmSync(dist, { recursive: true, force: true })
 mkdirSync(dist, { recursive: true })
 
+// The real screens (DuelScreen, ClocktowerScreen…) reach src/firebase.ts through the stats store. In the design
+// bundle it's replaced by a stub: nothing a design renders may touch the real database, and initializeApp would
+// throw on load without the app's keys (taking every card down with it).
+const noFirebase = {
+  name: 'no-firebase',
+  setup(b) {
+    b.onResolve({ filter: /^(\.\.?\/)+firebase$/ }, args => {
+      const target = join(args.resolveDir, args.path)
+      if (target !== join(root, 'src', 'firebase')) return undefined
+      return { path: join(here, 'src', 'firebase-stub.ts') }
+    })
+  },
+}
+
 await build({
   entryPoints: [join(here, 'src/index.ts')],
   outfile: join(dist, 'index.js'),
   bundle: true, format: 'esm', target: 'es2020', jsx: 'automatic',
   external: ['react', 'react-dom', 'react/jsx-runtime'],
+  plugins: [noFirebase],
+  // Vite's import.meta.env, which esbuild doesn't provide. Assets under public/ (DC's 47 MB of card art) aren't
+  // uploaded to the design project: the base URL is the live app, so a design loads them from there.
+  define: {
+    'import.meta.env.BASE_URL': JSON.stringify('https://botc-controller.vercel.app/'),
+    'import.meta.env.DEV': 'false', 'import.meta.env.PROD': 'true', 'import.meta.env.MODE': '"production"',
+  },
   logLevel: 'warning',
 })
 

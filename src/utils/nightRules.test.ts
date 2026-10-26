@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { assignRoles } from './roleAssignment'
 import { isForcedNightAction, slayerShoot } from './gameLogic'
-import { registeredRole, ravenkeeperInfo } from './nightInfo'
+import { computeAllNightInfo, registeredRole, ravenkeeperInfo } from './nightInfo'
 import { ROLES } from '../data/roles'
 import type { GameState, Player } from '../types/game'
 
@@ -72,5 +72,22 @@ describe('Spy and Recluse registration (always good / always evil)', () => {
     const u = slayerShoot(gs, 'slayer', 'recluse')
     expect(u.players?.recluse.alive).toBe(false)
     expect(u.winner ?? null).toBe(null)
+  })
+})
+
+describe('the Soothsayer', () => {
+  const p = (id: string, role: string, alive = true) =>
+    ({ id, name: id, role, displayRole: role, alive, poisoned: false, protected: false } as unknown as Player)
+  const gs = (guessed: string[] = [], othersAlive = true) => ({
+    script: 'badMoonRising', impOwnerId: 'po', soothsayerGuessedIds: guessed, seatOrder: ['sooth', 'a', 'b', 'po'], demonBluffs: [],
+    players: { sooth: p('sooth', 'soothsayer'), a: p('a', 'chambermaid', othersAlive), b: p('b', 'fool', othersAlive), po: p('po', 'po', othersAlive) },
+  } as unknown as GameState)
+
+  it('is asked to guess on every night but the first (it was once only asked on the first, which it never wakes for)', () => {
+    expect(computeAllNightInfo(gs(), false).sooth).toMatchObject({ kind: 'chooseTargetAndRole' })
+    expect(computeAllNightInfo(gs(), true).sooth).toBeUndefined()
+  })
+  it('is not asked once everyone left alive has been guessed', () => {
+    expect(computeAllNightInfo(gs(['a', 'b', 'po']), false).sooth).toBeUndefined()
   })
 })

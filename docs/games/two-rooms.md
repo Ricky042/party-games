@@ -35,3 +35,8 @@ than the others in the catalog; there's no interactive resolution logic to speak
   `'lobby'`).
 - **Solo Test Mode supported** (`createTRBSoloGame`, min 6 players) for previewing role/room
   assignment across every seat, same dev-tool rationale as the other games' solo modes.
+
+## Open
+
+- **Seen in the design previews (2026-10-26, at 375 × 812):** on the deal screen ("Go to room A"), the lamp pool is
+  drawn over the middle of the line under the card ("Hold the card to see your team and role"), hiding it.

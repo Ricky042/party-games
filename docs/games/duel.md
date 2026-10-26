@@ -40,6 +40,12 @@ app's lamp (`games.ts`, hue 222).
 
 ## Open
 
+- **Seen in the design previews (2026-10-26, at 375 × 812):** the end screen's two-line title ("You take their
+  capital", "Six symbols: you win") is covered by the panel under it; the "reveals 1" tab covers the card's colour
+  label; a long Wonder cost (Statue of Zeus) runs under its price badge.
+- **Set situations** for previews and a motion lab: `src/screens/duelLabScenarios.ts` (lobby, draft, each Age, a
+  pair of symbols, each way to win), played through the engine, tested.
+
 - **To confirm against the rulebook:** a Play again on an Age's last card is lost; a pair with no progress token left gives nothing; coins-per cards count themselves and Wonders at the moment they're built; a guild's coins are paid when built, counted in the city with the most at that moment.
 - **Card data** other than the corrections above hasn't been checked card by card.
 - **Simplified from the design's motion:** a fixed timeline, coins bump rather than arc, the opponent's replay has no lift, no chain glow.

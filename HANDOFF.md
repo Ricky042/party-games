@@ -28,11 +28,14 @@ Home: the stack is Clocktower, Fake Artist, What On Earth, Harmonies, 7 Wonders 
 
 Started 2026-10-26. The order the user set:
 
-1. **Give Claude Design the whole app (#182).** One project, a group per game. Done: Shared, Lobby, Home and the
-   five lobby objects (47 parts, synced). Next: Duel, Clocktower (not Prey), Harmonies, DC, and each game's real
-   screens in set situations; then `/design-sync`.
+1. **Give Claude Design the whole app (#182, #183).** One project, a group per game, every game's real screens in
+   situations played through its rules: 138 parts built and checked. Synced so far: the first 47. Next: run
+   `/design-sync` to upload the rest (the Claude account changed on 2026-10-26: check the "Party Games" project is
+   still reachable, `.design-sync/NOTES.md`).
 2. **7 Wonders Duel's kinks.** Bugs: the front row isn't in the pile's left-to-right order (`Play.tsx` lists open
-   cards in structure order); "reveals N" is sometimes missing when cards will turn over. Then a design round:
+   cards in structure order); "reveals N" is sometimes missing when cards will turn over. Seen in the design
+   previews (2026-10-26): the end screen's two-line title ("You take their capital") is covered by the panel under
+   it; the "reveals 1" tab covers the card's colour label; a long Wonder cost runs under its price badge. Then a design round:
    See all, which science token was taken, Wonders being built, what you can afford; and the motion built in full.
 3. **The pipeline:** handoffs in the repo, a side-by-side check of design's frames against the app, no silent
    simplification (each spec item built or answered).
@@ -56,7 +59,7 @@ and the screens, in the existing Newsstand layouts with a night edition. Next:
 
 ## Most recent work
 
-- **2026-10-26:** Claude Design's "Party Games" project now holds the whole shared system, grouped: lobbies, Home, every lobby object (#182).
+- **2026-10-26:** Claude Design's design system holds every game, grouped, with each game's real screens in set situations (#182, #183). The previews found a Bad Moon Rising bug: the Soothsayer could never guess (fixed, #184), and layout faults in Duel and Two Rooms (in their docs' Open lists).
 
 - **2026-10-21:** DC: Justice League Dark built through step 6 of its plan: card data in code, the engine split for two sets, the set's rules and every card, the screens in a night edition (#161–164).
 

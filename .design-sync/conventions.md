@@ -54,6 +54,55 @@ another game.
   go in one `SettingsStrip` (`strip`) that opens a `Sheet`; the page never scrolls. `LobbyLayout` is fixed-height:
   in a design, hold it in a 375 × 812 box with `transform: 'translateZ(0)'` and `'--pg-app-h': '812px'`.
 
+## Start from the real screens
+
+Every game has a part that runs its real screens on a local table, in situations played through the game's own
+rules (Sam is you and hosts; nothing invented): `ClocktowerScreen`, `DuelScreen`, `HarmoniesScreen`, `DcScreen`,
+`FakeArtistScreen`, `SpyfallScreen`, `SkullScreen`, `TwoRoomsScreen`, `WhatOnEarthScreen`. Each takes a
+`situation` (listed in its doc). They are fixed-height: hold one in a 375 × 812 box with
+`transform: 'translateZ(0)'` and `'--pg-app-h': '812px'`. Design changes as edits to what these show, and take a
+part's data from the game's helper object (`clocktower`, `duel`, `harmonies`, `dc`), never invented.
+
+## Clocktower (Trouble Brewing, Bad Moon Rising)
+
+Drawn with the lamp (`getGame('botc')`) plus a sky that changes with the phase: pass `skyPhase` to
+`GameThemeProvider` (`'lobby'`, `'reveal'`, `'night'` with `lightsDown`, `'dawn'`, `'day'`, `'execution'`,
+`'resultGood'`, `'resultEvil'`). The sky is fixed-position: put the provider inside a box with
+`transform: 'translateZ(0)'`. "You" is gold here, titles are Cinzel (`typeFor(lamp)`), characters are `Medallion`s
+(`surface` `'day'`, `'night'` or `'bone'`). Data: `clocktower.situation(id)` (a GameState), `clocktower.roles`,
+`clocktower.scriptRoles('troubleBrewing' | 'badMoonRising')`, `clocktower.roleCounts(n)`. Prey is not in scope.
+
+## Harmonies
+
+The lamp (`getGame('harmonies')`) with its own art: `HexBoard` (side `'A'` rivers or `'B'` islands), stacked
+tokens, `AnimalCard`, `SpiritCard`, the `SupplyBoard`. Data: `harmonies.situation(id)`, `harmonies.cardById`,
+`harmonies.seats(st, harmonies.you, { scores })`, `harmonies.scorePlayer`, `harmonies.habitatMatches`.
+
+## DC Deck-Building Game: its own look
+
+The Newsstand: comic newsprint, Bangers display type, ink outlines, hard shadows. Not the lamp, not the Shared
+parts: `DcFrame` is the ground (it fills the app height; pass `height: 'auto'` for a part), `DcBottomBar` with
+`DcPrimaryButton` / `DcSecondaryButton` / `DcWaitingButton`, `Shout`, `Caption`, `Pill`, `CardFace`.
+Justice League Dark is the night edition: wrap in `<DcNight.Provider value>` and use `DcFrame on="ink"`. Colours
+and type: `dc.color`, `dc.font`, `dc.night`. A card's face data: `dc.face('robin')`; a table: `dc.situation(id)`.
+Card art loads from the live app (botc-controller.vercel.app); never use the publisher's card images.
+
+## 7 Wonders Duel: its own look
+
+Inside the game, Duel is not drawn with the lamp or the Shared parts. It has its own skin (Horizon: Forum titles,
+Figtree text, a sky that turns from dawn to dusk over the three Ages) and its own controls: `DuelScene` (the
+screen), `DuelBackdrop`, `DuelBar` (not TopStrip), `DuelButton` (not PrimaryButton), `DuelPanel` (not Sheet),
+`DuelMoment`. Colours come from `duelSkin` (`duelSkin.you.colour` is your gold, `duelSkin.them.colour` their lapis,
+`duelSkin.plate` panels, `duelSkin.card` card faces, `duelSkin.ages[age]` the sky and ground); type sizes from
+`duelType`. A surface outside `DuelScene` needs `style={{ ...duelSkinVars }}`. Only its Home box and Create room use
+the lamp (`getGame('duel')`).
+
+**Start from the real screens:** `<DuelScreen situation="ageII" />` (also `lobby`, `draft`, `ageI`, `ageIII`,
+`progress`, `endCivilian`, `endMilitary`, `endScience`; `seat="opponent"` for Priya's phone) runs the game itself.
+For a part's data use `duel`: `duel.situation(id)` is that game's state, and `duel.slotViews(st, duel.you)`,
+`duel.citySummary(st, pid, duel.you)`, `duel.cardPrice` + `duel.costViewOf`, `duel.cards`, `duel.wonders`,
+`duel.progress` give exactly what the screens show. Never invent cards, prices or names.
+
 ## Styling: inline styles from the tokens, no class names
 
 There is no utility-class vocabulary to write. Style your own layout with inline `style` objects built from the

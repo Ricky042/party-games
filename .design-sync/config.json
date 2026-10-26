@@ -158,6 +158,300 @@
     },
     "BoardSide": {
       "cardMode": "column"
+    },
+    "DuelScreen": {
+      "cardMode": "single",
+      "viewport": "423x860"
+    },
+    "LiftView": {
+      "cardMode": "single",
+      "viewport": "423x860"
+    },
+    "WonderReadPanel": {
+      "cardMode": "single",
+      "viewport": "423x860"
+    },
+    "CityView": {
+      "cardMode": "single",
+      "viewport": "423x860"
+    },
+    "ProgressPanel": {
+      "cardMode": "single",
+      "viewport": "423x860"
+    },
+    "CardPickPanel": {
+      "cardMode": "single",
+      "viewport": "423x860"
+    },
+    "StarterPanel": {
+      "cardMode": "single",
+      "viewport": "423x860"
+    },
+    "DuelScene": {
+      "cardMode": "single",
+      "viewport": "423x860"
+    },
+    "DuelPanel": {
+      "cardMode": "single",
+      "viewport": "423x860"
+    },
+    "FrontCard": {
+      "cardMode": "column"
+    },
+    "MapCard": {
+      "cardMode": "column"
+    },
+    "LiftedCard": {
+      "cardMode": "column"
+    },
+    "BackCard": {
+      "cardMode": "column"
+    },
+    "StructureMap": {
+      "cardMode": "column"
+    },
+    "Skyline": {
+      "cardMode": "column"
+    },
+    "SideStatus": {
+      "cardMode": "column"
+    },
+    "FrontLine": {
+      "cardMode": "column"
+    },
+    "WonderPlaque": {
+      "cardMode": "column"
+    },
+    "ProgressBadge": {
+      "cardMode": "column"
+    },
+    "DuelBackdrop": {
+      "cardMode": "column"
+    },
+    "DuelBar": {
+      "cardMode": "column"
+    },
+    "DuelButton": {
+      "cardMode": "column"
+    },
+    "DuelMoment": {
+      "cardMode": "column"
+    },
+    "ResourceChip": {
+      "cardMode": "column"
+    },
+    "Coin": {
+      "cardMode": "column"
+    },
+    "Shield": {
+      "cardMode": "column"
+    },
+    "Points": {
+      "cardMode": "column"
+    },
+    "ScienceGlyph": {
+      "cardMode": "column"
+    },
+    "ChainTab": {
+      "cardMode": "column"
+    },
+    "CostBadge": {
+      "cardMode": "column"
+    },
+    "PrintedCost": {
+      "cardMode": "column"
+    },
+    "Effects": {
+      "cardMode": "column"
+    },
+    "ClocktowerScreen": {
+      "cardMode": "single",
+      "viewport": "423x860"
+    },
+    "ExecutionMoment": {
+      "cardMode": "single",
+      "viewport": "423x860"
+    },
+    "Medallion": {
+      "cardMode": "column"
+    },
+    "SeatingOval": {
+      "cardMode": "column"
+    },
+    "ClockFace": {
+      "cardMode": "column"
+    },
+    "HUD": {
+      "cardMode": "column"
+    },
+    "TownOval": {
+      "cardMode": "column"
+    },
+    "TownPlan": {
+      "cardMode": "column"
+    },
+    "NightHeader": {
+      "cardMode": "column"
+    },
+    "RolePicker": {
+      "cardMode": "column"
+    },
+    "QuietNight": {
+      "cardMode": "column"
+    },
+    "InfoCard": {
+      "cardMode": "column"
+    },
+    "ChoiceCard": {
+      "cardMode": "column"
+    },
+    "DawnMasthead": {
+      "cardMode": "column"
+    },
+    "SpiritBoard": {
+      "cardMode": "column"
+    },
+    "TarotCounts": {
+      "cardMode": "column"
+    },
+    "Deck": {
+      "cardMode": "column"
+    },
+    "GameLogView": {
+      "cardMode": "column"
+    },
+    "GameStory": {
+      "cardMode": "column"
+    },
+    "RoleGuessSheet": {
+      "cardMode": "column"
+    },
+    "HarmoniesScreen": {
+      "cardMode": "single",
+      "viewport": "423x860"
+    },
+    "HexBoard": {
+      "cardMode": "column"
+    },
+    "AnimalCard": {
+      "cardMode": "column"
+    },
+    "SpiritCard": {
+      "cardMode": "column"
+    },
+    "SupplyBoard": {
+      "cardMode": "column"
+    },
+    "Dish": {
+      "cardMode": "column"
+    },
+    "HandTray": {
+      "cardMode": "column"
+    },
+    "PlayerStrip": {
+      "cardMode": "column"
+    },
+    "HeldRow": {
+      "cardMode": "column"
+    },
+    "TokenDisc": {
+      "cardMode": "column"
+    },
+    "ScoreTable": {
+      "cardMode": "column"
+    },
+    "StackLegend": {
+      "cardMode": "column"
+    },
+    "DcScreen": {
+      "cardMode": "single",
+      "viewport": "423x860"
+    },
+    "CardFace": {
+      "cardMode": "column"
+    },
+    "PowerBurst": {
+      "cardMode": "column"
+    },
+    "TypeMark": {
+      "cardMode": "column"
+    },
+    "VpMark": {
+      "cardMode": "column"
+    },
+    "HeroDisc": {
+      "cardMode": "column"
+    },
+    "DcFrame": {
+      "cardMode": "column"
+    },
+    "Shout": {
+      "cardMode": "column"
+    },
+    "Caption": {
+      "cardMode": "column"
+    },
+    "Pill": {
+      "cardMode": "column"
+    },
+    "DcPlayerStrip": {
+      "cardMode": "column"
+    },
+    "DcHand": {
+      "cardMode": "column"
+    },
+    "LocationChips": {
+      "cardMode": "column"
+    },
+    "DcBottomBar": {
+      "cardMode": "column"
+    },
+    "DcPrimaryButton": {
+      "cardMode": "column"
+    },
+    "DcSecondaryButton": {
+      "cardMode": "column"
+    },
+    "DcWaitingButton": {
+      "cardMode": "column"
+    },
+    "YourTurnBanner": {
+      "cardMode": "column"
+    },
+    "SealMark": {
+      "cardMode": "column"
+    },
+    "ScorePileMark": {
+      "cardMode": "column"
+    },
+    "UnavoidableMark": {
+      "cardMode": "column"
+    },
+    "LevelBadgeMark": {
+      "cardMode": "column"
+    },
+    "DcNight": {
+      "cardMode": "column"
+    },
+    "FakeArtistScreen": {
+      "cardMode": "single",
+      "viewport": "423x860"
+    },
+    "SpyfallScreen": {
+      "cardMode": "single",
+      "viewport": "423x860"
+    },
+    "SkullScreen": {
+      "cardMode": "single",
+      "viewport": "423x860"
+    },
+    "TwoRoomsScreen": {
+      "cardMode": "single",
+      "viewport": "423x860"
+    },
+    "WhatOnEarthScreen": {
+      "cardMode": "single",
+      "viewport": "423x860"
     }
   },
   "docsDir": "../.design-sync/docs",

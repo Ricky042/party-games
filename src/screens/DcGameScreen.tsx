@@ -43,8 +43,9 @@ const lastN = (st: DcState, pred: (e: DcState['log'][number]) => boolean) => [..
  * a prompt once everyone has answered (the engine is deterministic, so they agree). The host answers for an away
  * player after 30 s and passes an away player's turn.
  */
-/** The motion lab (/#/dc-lab) starts a situation on the rack, or with reduced motion; the game never passes these. */
-export interface DcLabOptions { view?: 'hand' | 'rack'; reduced?: boolean }
+/** The motion lab (/#/dc-lab) starts a situation on the rack, or with reduced motion; the game never passes these.
+ *  `monitor: false`: no motion monitor (Claude Design's previews of the real screen). */
+export interface DcLabOptions { view?: 'hand' | 'rack'; reduced?: boolean; monitor?: false }
 
 export function DcGameScreen({ game, lab }: { game: GameHook; lab?: DcLabOptions }) {
   const { dcGameState: gs, myPlayerId: me } = game
@@ -58,7 +59,7 @@ export function DcGameScreen({ game, lab }: { game: GameHook; lab?: DcLabOptions
     night: gs?.set === 'jld',
   })
   // The motion monitor (components/dc/motion/monitor.tsx): in solo test mode, the lab, or with ?dcmotion
-  const [watch] = useState(() => !!lab || game.isSoloMode || motionDebug())
+  const [watch] = useState(() => (!!lab && lab.monitor !== false) || game.isSoloMode || motionDebug())
   // noted as the new room renders (before the screen's layout effect plans its beats), so the move's timeline is in order
   const seenGs = useRef(gs)
   if (watch && seenGs.current !== gs) { seenGs.current = gs; monitor.room() }

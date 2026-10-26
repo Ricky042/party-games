@@ -126,8 +126,9 @@ export function isForcedNightAction(gs: GameState, myPlayer: Player): boolean {
   return !!effectiveRoleId && FORCED_ON_TIMEOUT.has(effectiveRoleId)
 }
 
-// Generates a fully random valid choice for a player who ran out of time without submitting one.
-function buildRandomChoice(
+// Generates a fully random valid choice for a player who ran out of time without submitting one. (Also what a
+// player picks in the design previews' set situations, screens/botcLabScenarios.ts.)
+export function buildRandomChoice(
   gs: GameState,
   myPlayerId: string,
   info: NightInfoPayload
