@@ -26,6 +26,7 @@ import {
   backTier, circleD, lampFoil, medallionDetail, medallionSize, patternScale, romanPath,
 } from '../cardBacks'
 import type { BackLamp, Ink, MedLayer, PatternDef, PrintedBackId, TierSpec } from '../cardBacks'
+import { MARKS } from '../../components/lotr/marks'
 import { hexA } from '../utils'
 
 export interface PrintedCardBackProps {
@@ -52,6 +53,8 @@ const n2 = (v: number) => Math.round(v * 100) / 100
 
 export function PrintedCardBack({ id, lamp, width: W, height: H, density = 1, variant = 'card', alpha, emblem, label, style, className }: PrintedCardBackProps) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
+  // Duel for Middle-earth's back is design's own drawing (final_A/lotr/svg/card/back.svg), not a printed pattern
+  if (id === 'nightfall' && variant !== 'token') return <DrawnBack width={W} height={H} label={label} style={style} className={className} />
   const token = variant === 'token'
   const a = alpha ?? (token ? 0.35 : 0.5)
   const foil = lampFoil(lamp)
@@ -321,4 +324,11 @@ function drawBorder(kind: string, T: TierSpec, W: number, H: number, foil: strin
     default:
       return null
   }
+}
+
+/** A back drawn whole by design (Duel for Middle-earth), filling the card and cropped to its shape. */
+function DrawnBack({ width, height, label, style, className }: { width: number; height: number; label?: string; style?: React.CSSProperties; className?: string }) {
+  const svg = MARKS['card/back'].replace('width="160" height="224"', 'width="100%" height="100%" preserveAspectRatio="xMidYMid slice"')
+  return <span role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true} className={className}
+    style={{ display: 'block', width, height, overflow: 'hidden', borderRadius: Math.max(4, width * 0.06), ...style }} dangerouslySetInnerHTML={{ __html: svg }} />
 }

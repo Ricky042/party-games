@@ -28,6 +28,8 @@ const DevicePreview = lazy(() => import('./screens/DevicePreview'))
 // The DC motion lab at /#/dc-lab (and /#/dc-lab/jld for Justice League Dark): the game screen on a local table, in each
 // situation Claude Design animated.
 const DcMotionLab = lazy(() => import('./screens/DcMotionLab'))
+// The Duel for Middle-earth lab at /#/lotr-lab: one real screen in a set situation, for the checks against design.
+const LotrLab = lazy(() => import('./screens/LotrLab'))
 
 function Root() {
   const [hash, setHash] = useState(window.location.hash)
@@ -38,6 +40,7 @@ function Root() {
   }, [])
   if (hash.startsWith('#/devices')) return <Suspense fallback={null}><DevicePreview /></Suspense>
   if (hash.startsWith('#/dc-lab')) return <Suspense fallback={null}><DcMotionLab /></Suspense>
+  if (hash.startsWith('#/lotr-lab')) return <Suspense fallback={null}><LotrLab /></Suspense>
   if (DesignPreview && hash.startsWith('#/design')) return <Suspense fallback={null}><DesignPreview /></Suspense>
   return (
     <HashRouter>

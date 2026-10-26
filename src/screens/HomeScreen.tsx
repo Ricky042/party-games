@@ -23,7 +23,7 @@ import {
 import { StatsView } from '../components/botc/Stats'
 
 type GameHook = ReturnType<typeof useGame>
-type GameType = 'botc' | 'fakeArtist' | 'skull' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies' | 'duel' | 'dc'
+type GameType = 'botc' | 'fakeArtist' | 'skull' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies' | 'duel' | 'dc' | 'lotr'
 type View = 'home' | 'create' | 'join' | 'devtools' | 'moreGames'
 
 /** Prey is a Clocktower script, not its own game type. */
@@ -32,8 +32,8 @@ function launchFor(flavor: GameFlavor): { gameType: GameType; script?: BotcScrip
   return { gameType: flavor.id as GameType }
 }
 
-// Solo test mode supports these seven (Fake Artist and Skull have no solo entry point).
-const SOLO_GAMES: { id: 'botc' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies' | 'duel' | 'dc'; min: number; max: number }[] = [
+// Solo test mode supports these eight (Fake Artist and Skull have no solo entry point).
+const SOLO_GAMES: { id: 'botc' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies' | 'duel' | 'dc' | 'lotr'; min: number; max: number }[] = [
   { id: 'botc', min: 5, max: 15 },
   { id: 'whatOnEarth', min: 4, max: 10 },
   { id: 'spyfall', min: 3, max: 10 },
@@ -41,6 +41,7 @@ const SOLO_GAMES: { id: 'botc' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmo
   { id: 'harmonies', min: 1, max: 6 },
   { id: 'duel', min: 2, max: 2 },
   { id: 'dc', min: 2, max: 5 },
+  { id: 'lotr', min: 2, max: 2 },
 ]
 
 const MAIN_GAMES = GAMES.filter(g => g.shelf === 'main')
@@ -237,6 +238,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
       else if (gameType === 'harmonies') await game.createHarmoniesGame(clean)
       else if (gameType === 'duel') await game.createDuelGame(clean)
       else if (gameType === 'dc') await game.createDcGame(clean)
+      else if (gameType === 'lotr') await game.createLotrGame(clean)
       else await game.createGame(clean, script)
     } catch (e) {
       setNameErr((e as Error).message)
@@ -280,6 +282,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
       else if (soloGame === 'harmonies') await game.createHarmoniesSoloGame(soloCount)
       else if (soloGame === 'duel') await game.createDuelSoloGame()
       else if (soloGame === 'dc') await game.createDcSoloGame(soloCount)
+      else if (soloGame === 'lotr') await game.createLotrSoloGame()
       else await game.createSoloGame(soloCount)
     } catch (e) {
       setCodeErr((e as Error).message)

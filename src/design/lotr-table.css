@@ -1,0 +1,136 @@
+/* Duel for Middle-earth: the table, the sheets, the map and the motion (final_A/lotr; spec sections B, E, G, H).
+   Design's classes from screens/worlds2.css, beacons.css, beacons2.css and screens.css, scoped to .lotr. */
+
+/* card colours (B) */
+.lotr .t-grey { --tc: #A7A398; --tk: #1E1C1A; } .lotr .t-yellow { --tc: #E2B648; --tk: #1E1C1A; }
+.lotr .t-blue { --tc: #36659A; --tk: #F5EDDA; } .lotr .t-green { --tc: #4A7739; --tk: #F5EDDA; }
+.lotr .t-red { --tc: #A33A26; --tk: #F5EDDA; } .lotr .t-purple { --tc: #5E3F80; --tk: #F5EDDA; }
+
+/* front cards (E) */
+.lotr .fc { position: absolute; width: 80px; height: 118px; border-radius: var(--kr); background: var(--kface); color: var(--kink);
+  border: var(--kborder); box-shadow: var(--ksh); transition: transform 180ms cubic-bezier(.2,.8,.2,1), opacity 260ms linear; text-align: left; padding: 0; }
+.lotr .fc.small { width: 64px; height: 100px; }
+.lotr .fc .bd { position: relative; height: 56px; margin: 3px 3px 0; border-radius: 1px 1px 3px 3px; background: var(--tc); color: var(--tk);
+  display: flex; align-items: center; justify-content: center; gap: 2px; font: 800 18px/1 var(--ui); background-image: var(--bandtex); }
+.lotr .fc.small .bd { height: 44px; }
+.lotr .chn { position: absolute; right: -4px; top: -4px; width: 20px; height: 20px; border-radius: 50%; background: var(--kface); color: var(--kink);
+  display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 1.5px var(--kink); }
+.lotr .fc .rg { height: 18px; padding-top: 4px; display: flex; justify-content: center; gap: 4px; }
+.lotr .fc .pc { display: flex; align-items: center; justify-content: center; gap: 1px; margin-top: 4px; opacity: .85; flex-wrap: wrap; padding: 0 2px; }
+.lotr .pc .or { display: flex; align-items: center; gap: 1px; margin-left: 3px; padding-left: 3px; border-left: 1px solid currentColor; }
+.lotr .fc.sel { transform: translateY(-10px); box-shadow: var(--selsh); z-index: 3; }
+.lotr .fc.dim { opacity: .45; }
+.lotr .fc.gone { background: none; border: 1.5px dashed rgba(243, 238, 228, .25); box-shadow: none; }
+.lotr .cb { position: absolute; left: 50%; bottom: -12px; transform: translateX(-50%); height: 24px; padding: 0 9px; border-radius: 12px;
+  background: var(--bdg); color: var(--bdgink); font: 800 13px/1 var(--ui); display: flex; align-items: center; gap: 4px; white-space: nowrap;
+  z-index: 4; box-shadow: 0 0 0 2px var(--bg2); }
+.lotr .cb.short { background: var(--bg2); box-shadow: 0 0 0 1.5px var(--line2); color: var(--mut); }
+.lotr .rv { position: absolute; left: 50%; top: -11px; transform: translateX(-50%); height: 20px; padding: 0 7px 0 5px; border-radius: 10px;
+  background: var(--kface); color: var(--kink); font: 800 11px/1 var(--ui); display: flex; align-items: center; gap: 4px; z-index: 4;
+  box-shadow: 0 0 0 1.5px var(--kink); white-space: nowrap; }
+.lotr .bk { display: inline-block; flex: none; width: 8px; height: 11px; border-radius: 1.5px; border: 1.5px solid currentColor;
+  background: repeating-linear-gradient(45deg, currentColor 0 1px, transparent 1px 3px); }
+
+/* the structure map (E) */
+.lotr .ms { position: absolute; width: 22px; height: 30px; border-radius: 3px; }
+.lotr .ms.up { background: var(--tc); border: 1px solid var(--msedge); }
+.lotr .ms.dn { background: var(--msback); border: 1px solid var(--msedge); }
+.lotr .ms.gone { border: 1px dashed var(--msghost); }
+.lotr .ms.av { box-shadow: 0 0 0 1.5px var(--msav); }
+.lotr .ms.sel { box-shadow: 0 0 0 2.5px var(--you); }
+.lotr .ms.fl { outline: 1.5px dashed var(--you); outline-offset: 2px; }
+
+/* the tray, chips, the tab bar */
+.lotr .tray { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 16px 0; background: linear-gradient(#17171C, #111114); }
+.lotr .tray .edge { position: absolute; left: 0; right: 0; top: -2px; height: 2px; transform-origin: 0 50%; }
+.lotr .th { display: flex; align-items: center; gap: 8px; height: 28px; }
+.lotr .chip { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px; border-radius: 15px;
+  background: rgba(243, 238, 228, .08); font: 700 14px/1 var(--ui); white-space: nowrap; }
+.lotr .nav { position: absolute; left: 12px; right: 12px; height: 44px; display: flex; gap: 4px; z-index: 10; }
+.lotr .nav button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px; border-radius: 10px; color: var(--mut); position: relative; }
+.lotr .nav button.on { color: var(--ink); background: var(--navon); }
+.lotr .nav .badge { position: absolute; top: 4px; left: calc(50% + 8px); font: 800 11px var(--ui); background: #F3EEE4; color: #1A1A1E; border-radius: 8px; padding: 1px 5px; }
+.lotr .nav .pip { position: absolute; top: 6px; left: calc(50% + 10px); width: 10px; height: 10px; border-radius: 3px; border: 1.5px solid #F3EEE4;
+  animation: lotr-land 260ms cubic-bezier(.3,1.4,.5,1) 400ms both; --fy: -12px; }
+
+/* sheets */
+.lotr .dimmer { position: absolute; inset: 0; background: rgba(8, 9, 15, .62); z-index: 20; animation: lotr-fade-in 180ms linear both; }
+.lotr .sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 30; background: #141418; border-radius: 24px 24px 0 0;
+  box-shadow: 0 -1px 0 rgba(243, 238, 228, .2), 0 -20px 40px rgba(0, 0, 0, .5);
+  padding: 10px 16px calc(var(--safe-bottom) + 76px); animation: lotr-rise 260ms cubic-bezier(.2,.8,.2,1) both; }
+.lotr .grab { width: 40px; height: 5px; border-radius: 3px; background: rgba(243, 238, 228, .3); margin: 0 auto 12px; }
+.lotr .foot { position: absolute; left: 16px; right: 16px; bottom: calc(var(--safe-bottom) + 12px); z-index: 31; }
+.lotr .note { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(243, 238, 228, .06); font: 500 14px/20px var(--ui); }
+.lotr .opt { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border-radius: 12px; width: 100%;
+  background: rgba(243, 238, 228, .06); border: 1.5px solid transparent; font: 600 15px/20px var(--ui); text-align: left; }
+.lotr .opt.on { border-color: #FFB547; background: rgba(255, 181, 71, .1); }
+.lotr .opt:disabled { opacity: .4; }
+.lotr .mini { display: inline-flex; align-items: center; justify-content: center; gap: 1px; width: 22px; height: 30px; border-radius: 3px;
+  background: var(--tc); color: var(--tk); border: 1px solid #08090F; flex: none; font: 800 12px var(--ui); }
+.lotr .gc { display: flex; flex-direction: column; align-items: center; gap: 6px; font: 600 12px/14px var(--ui); text-align: center; }
+.lotr .gc .mini { width: 56px; height: 76px; border-radius: 5px; font: 800 14px var(--ui); }
+.lotr .gc.on .mini { box-shadow: 0 0 0 3px #141418, 0 0 0 5.5px #FFB547; }
+.lotr .seal { width: 96px; height: 96px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  background: radial-gradient(circle at 50% 35%, #3A3A50, #24243A); border: 2px solid rgba(243, 238, 228, .35); box-shadow: 0 5px 0 #08090F; }
+.lotr .seal.sel { border: 3px solid #FFB547; box-shadow: 0 0 0 4px #141418, 0 0 28px rgba(255, 181, 71, .45), 0 5px 0 #08090F; }
+.lotr .plaque { border-radius: 14px; background: linear-gradient(#4A4A5C, #34344A); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 6px 0 #08090F; padding: 18px; text-align: center; }
+.lotr .rd2 { font: 500 15px/22px var(--ui); color: var(--ink); }
+.lotr .rd2 .r { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid rgba(243, 238, 228, .12); }
+.lotr .rd2 .r > span:first-child { width: 28px; flex: none; display: flex; justify-content: center; padding-top: 2px; color: var(--mut); }
+
+/* the big card (R1) */
+.lotr .big { position: absolute; border-radius: 10px; background: #E9E3D6; color: #1E1C1A; border: 1.5px solid #1E1C1A;
+  box-shadow: 0 0 0 3px #FFB547, 0 0 50px rgba(255, 181, 71, .35), 0 10px 0 #08090F; z-index: 30; }
+.lotr .big .bd { margin: 6px 6px 0; border-radius: 6px 6px 3px 3px; background: var(--tc); color: var(--tk); display: flex; align-items: center;
+  justify-content: center; gap: 4px; background-image: repeating-linear-gradient(135deg, rgba(0, 0, 0, .07) 0 2px, transparent 2px 6px); position: relative; font: 800 32px var(--ui); }
+.lotr .big .chn { right: -10px; top: -10px; width: 36px; height: 36px; box-shadow: 0 0 0 2px #1E1C1A; }
+
+/* the map (E) */
+.lotr .rg2 { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.lotr .rg2 .d { width: 58px; height: 58px; border-radius: 50%; background: #24243A; border: 1.5px solid rgba(243, 238, 228, .3); display: flex; flex-wrap: wrap;
+  align-items: center; justify-content: center; gap: 2px; padding: 8px; box-shadow: 0 4px 0 #08090F; transition: opacity 260ms linear; }
+.lotr .rg2.y .d { border: 2.5px solid #FFB547; } .lotr .rg2.o .d { border: 2.5px solid #E5664A; }
+.lotr .rg2.hl .d { box-shadow: 0 0 0 4px #141418, 0 0 0 6px #F3EEE4, 0 4px 0 #08090F; }
+.lotr .rg2.sel .d { background: #3A2A14; box-shadow: 0 0 0 4px #141418, 0 0 0 7px #FFB547, 0 0 30px rgba(255, 181, 71, .5); }
+.lotr .rg2.dim { opacity: .32; }
+.lotr .rg2 b { font: 600 12px/14px var(--ui); color: #F3EEE4; }
+.lotr .uf { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: #B6CFEA; border: 1.5px solid #08090F; flex: none; }
+.lotr .us { display: inline-block; width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 12px solid #E5664A; flex: none; }
+.lotr .ghost { opacity: .35; }
+.lotr .add { outline: 2px solid #FFB547; outline-offset: 1px; }
+.lotr .land { animation: lotr-land 260ms cubic-bezier(.3,1.4,.5,1) both; }
+
+/* everything played (P1) */
+.lotr .tbl { display: grid; grid-template-columns: 110px 1fr 1fr; align-items: center; row-gap: 8px; }
+.lotr .tbl > span { display: flex; align-items: center; justify-content: center; font: 800 18px/1 var(--ui); }
+.lotr .stk { display: flex; flex-direction: column; align-items: center; gap: 4px; font: 800 15px/1 var(--ui); }
+.lotr .stk .mini { width: 30px; height: 40px; box-shadow: 2px -2px 0 -1px var(--tc), 2px -2px 0 0 #08090F, 4px -4px 0 -1px var(--tc), 4px -4px 0 0 #08090F; }
+.lotr .stk.z { opacity: .3; }
+.lotr .endt { font: 400 36px/40px var(--disp); text-align: center; text-wrap: balance; }
+
+/* ── motion (H; motion/LOTR Motion.html): settle .2,.8,.2,1 · slide .65,0,.35,1 · land .3,1.4,.5,1 ── */
+@keyframes lotr-rise { from { transform: translateY(40px); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes lotr-fade-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes lotr-fade-out { from { opacity: 1 } to { opacity: 0 } }
+@keyframes lotr-flip { 0% { transform: perspective(300px) rotateY(180deg); filter: brightness(.4) } 55% { filter: brightness(.4) } 100% { transform: perspective(300px) rotateY(0); filter: none } }
+@keyframes lotr-deal { from { transform: translateY(-40px); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes lotr-mv { from { transform: translate(var(--fx, 0), var(--fy, 0)) scale(var(--fs, 1)); opacity: var(--fo, 1) } to { transform: translate(var(--tx, 0), var(--ty, 0)) scale(var(--ts, 1)); opacity: var(--to, 1) } }
+@keyframes lotr-land { from { transform: translateY(var(--fy, -50px)); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes lotr-flare { 0% { transform: scale(0); opacity: 0 } 60% { transform: scale(1.18); opacity: 1 } 100% { transform: scale(1); opacity: 1 } }
+@keyframes lotr-douse { from { transform: scale(1); opacity: 1 } to { transform: scale(0); opacity: 0 } }
+@keyframes lotr-burst { from { transform: scale(.4); opacity: 1 } to { transform: scale(2.2); opacity: 0 } }
+@keyframes lotr-wash { 0% { opacity: 0 } 35% { opacity: 1 } 100% { opacity: var(--to, 0) } }
+@keyframes lotr-sx { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+@keyframes lotr-banner { 0% { transform: translateY(-90px); opacity: 0 } 12% { transform: none; opacity: 1 } 88% { transform: none; opacity: 1 } 100% { transform: translateY(-90px); opacity: 0 } }
+@keyframes lotr-tick { 0% { transform: scale(1) } 40% { transform: scale(1.25) } 100% { transform: scale(1) } }
+@keyframes lotr-dim { 0% { opacity: 0 } 30% { opacity: 1 } 70% { opacity: 1 } 100% { opacity: 0 } }
+.lotr .fx { animation-fill-mode: both; }
+.lotr .flame-in b { animation: lotr-flare 420ms cubic-bezier(.2,.8,.2,1) var(--d, 0ms) both; transform-origin: 50% 100%; }
+.lotr .flame-out b { animation: lotr-douse 260ms cubic-bezier(.65,0,.35,1) both; transform-origin: 50% 100%; }
+.lotr .tick { animation: lotr-tick 260ms cubic-bezier(.2,.8,.2,1); display: inline-block; }
+/* Reduced motion (H): every beat is a 120 ms fade to its end state */
+@media (prefers-reduced-motion: reduce) {
+  .lotr .fx, .lotr .sheet, .lotr .dimmer, .lotr .land, .lotr .flame-in b, .lotr .tick, .lotr .nav .pip {
+    animation: lotr-fade-in 120ms linear both !important; transform: none !important; }
+  .lotr .fx-out, .lotr .flame-out b { animation: lotr-fade-out 120ms linear both !important; }
+}

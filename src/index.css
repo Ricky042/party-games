@@ -5,6 +5,8 @@
 @import './design/motion-harmonies.css';
 @import './design/motion-sevenwonders.css';
 @import './design/motion-dc.css';
+@import './design/lotr.css';
+@import './design/lotr-table.css';
 @import './design/design.css';
 
 @tailwind base;

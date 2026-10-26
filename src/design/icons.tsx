@@ -97,6 +97,8 @@ export const ICON_PATHS: Record<string, string> = {
   // ADDED (A-Icons): What On Earth team, alien head.
   aliens: "<path d=\"M12 3c4.5 0 7 3 7 7 0 5-4 10-7 10s-7-5-7-10c0-4 2.5-7 7-7z\"/><path d=\"M8 10.5c1 1.5 2.5 2 3 1.5M16 10.5c-1 1.5-2.5 2-3 1.5\"/>",
   // ADDED (A-Icons): What On Earth team, person with speech flag.
+  // ADDED (Duel for Middle-earth, final_A/lotr/svg/home/emblem-small.svg): a beacon lit on a peak, filled as design drew it.
+  lotr: "<path d=\"M2 21L9 10l3 4 4-6 6 13z\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M16 1c2 2 3 3.5 3 5a3 3 0 0 1-6 0c0-1.3 1-2.3 1.5-3 0 1 .5 1.5 1 1.5 0-1.5-.5-2.5.5-3.5z\" fill=\"currentColor\" stroke=\"none\"/>",
   humans: "<circle cx=\"9\" cy=\"8\" r=\"3\"/><path d=\"M4 20c.5-3.5 2.5-5.5 5-5.5s4.5 2 5 5.5\"/><path d=\"M14 4h7v5h-3l-2 2V9h-2z\"/>",
   // ADDED (A-Icons "The Fake", A-S23 FAFake): question mark over a wavering line.
   fake: "<path d=\"M3 17c2-3 4-3 6-1M14 16c2-2 4-2 6 0\"/><path d=\"M9.5 5.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.4v.8\"/><path d=\"M12 13v.01\"/>",

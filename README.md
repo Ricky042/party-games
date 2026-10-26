@@ -20,6 +20,7 @@ React, TypeScript, and Firebase Realtime Database; deployed on Vercel.
 - **Harmonies**
 - **7 Wonders Duel**
 - **DC Comics Deck-Building Game** (base set)
+- **The Lord of the Rings: Duel for Middle-earth**
 
 ## Tech stack
 

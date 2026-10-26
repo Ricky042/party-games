@@ -2,7 +2,7 @@
 
 A mobile-first PWA that runs party and board games, one phone per player: Blood on the Clocktower (Trouble Brewing,
 Bad Moon Rising, Prey), A Fake Artist Goes to New York, Skull, What On Earth, Spyfall, Two Rooms and a Boom,
-Harmonies, 7 Wonders Duel and the DC Deck-Building Game. React 18 + TypeScript + Vite, Tailwind for layout, Firebase Realtime Database for
+Harmonies, 7 Wonders Duel, the DC Deck-Building Game and Lord of the Rings: Duel for Middle-earth. React 18 + TypeScript + Vite, Tailwind for layout, Firebase Realtime Database for
 state, deployed by Vercel from `main` (`botc-controller.vercel.app`, repo `Ricky042/botc-controller`).
 
 ## Working rules

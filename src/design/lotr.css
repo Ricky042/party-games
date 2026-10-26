@@ -1,0 +1,86 @@
+/* The Lord of the Rings: Duel for Middle-earth, "Nightfall ridge" (design_handoff_party_games/final_A/lotr/).
+   Design's classes, ported from screens/worlds2.css, beacons.css, beacons2.css and screens.css, scoped to .lotr.
+   Spec item numbers (A1, E4 ...) are in docs/games/lotr.md, "Design handoff". */
+
+.lotr {
+  --bg: #121626; --bg2: #1A1A1E; --ink: #F3EEE4; --mut: #BCB6AB; --line2: rgba(243, 238, 228, .38);
+  --disp: 'Libre Caslon Display', serif; --ui: 'Work Sans', sans-serif;
+  --you: #FFB547; --youink: #2A1806; --them: #E5664A; --unlit: #8A8490;
+  --fel: #B6CFEA; --sau: #E5664A; --tkedge: #08090F; --br: 6px;
+  --btnsh: 0 0 24px rgba(255, 181, 71, .35), inset 0 -3px 0 rgba(42, 24, 6, .3);
+  --kr: 4px; --kface: #E9E3D6; --kink: #1E1C1A; --kborder: 1px solid #1E1C1A; --ksh: 0 4px 0 #08090F;
+  --selsh: 0 0 0 2.5px #FFB547, 0 0 22px rgba(255, 181, 71, .45), 0 12px 0 -2px #08090F;
+  --bandtex: repeating-linear-gradient(135deg, rgba(0, 0, 0, .07) 0 2px, transparent 2px 6px);
+  --bdg: #1E1C1A; --bdgink: #F3EEE4; --msedge: #08090F; --msback: #3A3A44; --msghost: rgba(243, 238, 228, .22);
+  --msav: #F3EEE4; --navon: rgba(243, 238, 228, .1);
+  --safe-top: var(--pg-safe-top, env(safe-area-inset-top, 0px));
+  --safe-bottom: var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px));
+  position: relative; height: var(--pg-app-h); overflow: hidden;
+  background: #1A1A1E; color: var(--ink); font-family: var(--ui);
+  -webkit-font-smoothing: antialiased;
+}
+.lotr * { box-sizing: border-box; }
+.lotr .abs { position: absolute; }
+.lotr button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.lotr button:disabled { cursor: default; }
+
+/* marks */
+.lotr .mk { display: inline-flex; flex: none; }
+.lotr .mk svg { display: block; width: 100%; height: 100%; }
+.lotr .coin { display: inline-flex; align-items: center; justify-content: center; flex: none; width: var(--s); height: var(--s);
+  border-radius: 50%; background: #D9A536; color: #2A1D08; font: 800 calc(var(--s) * .6)/1 var(--ui);
+  box-shadow: inset 0 0 0 1px rgba(42, 29, 8, .55), inset 0 -2px 0 rgba(42, 29, 8, .25); }
+.lotr .tk { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; flex: none;
+  color: #1A1410; border: 1.5px solid var(--tkedge); }
+.lotr .tk.fel { background: var(--fel); }
+.lotr .tk.sau { background: var(--sau); }
+.lotr .tk.none { background: #3A3A50; color: #8A8490; }
+.lotr .row { display: flex; align-items: center; }
+.lotr .sht { font: 500 14px/20px var(--ui); color: var(--mut); }
+
+/* the sky */
+.lotr .sky { left: 0; right: 0; top: 0;
+  background: linear-gradient(#0E1222 0 34%, #161B31 34% 54%, #232842 54% 70%, #3A3350 70% 84%, #55405A 84%); }
+.lotr .star { position: absolute; border-radius: 50%; background: #F3EEE4; }
+.lotr .moon { position: absolute; border-radius: 50%; background: radial-gradient(circle at 38% 40%, #F6F1E6 0 55%, #D8D1C2 56%);
+  box-shadow: 0 0 40px rgba(246, 241, 230, .25); }
+.lotr .mt { position: absolute; left: 0; right: 0; }
+.lotr .mist { position: absolute; left: 0; right: 0; height: 18px; background: rgba(188, 182, 171, .12); }
+.lotr .peakfire { position: absolute; width: 12px; height: 16px; border-radius: 50% 50% 50% 50%/60% 60% 40% 40%; transform: translate(-50%, -100%); }
+.lotr .peakfire.y { background: radial-gradient(circle at 50% 70%, #FFF0B8 0 25%, #FFB547 26% 60%, #E3772A 61%); box-shadow: 0 0 18px 6px rgba(255, 181, 71, .35); }
+.lotr .peakfire.o { background: radial-gradient(circle at 50% 70%, #FFD0C0 0 22%, #E5664A 23% 60%, #9E2B1E 61%); box-shadow: 0 0 18px 6px rgba(229, 102, 74, .3); }
+
+/* a brazier: a bowl, a flame when lit, its mark under it (E1) */
+.lotr .bowl { position: relative; width: 24px; height: 30px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; flex: none; }
+.lotr .bowl i { width: 22px; height: 9px; border-radius: 0 0 11px 11px; background: #5A5560; border-top: 2px solid #8A8490; }
+.lotr .bowl b { position: absolute; bottom: 10px; left: 5px; width: 14px; height: 18px; border-radius: 50% 50% 50% 50%/60% 60% 40% 40%; }
+.lotr .bowl.y b { background: radial-gradient(circle at 50% 70%, #FFF0B8 0 25%, #FFB547 26% 60%, #E3772A 61%); }
+.lotr .bowl.o b { background: radial-gradient(circle at 50% 70%, #FFD0C0 0 22%, #E5664A 23% 60%, #9E2B1E 61%); height: 14px; width: 12px; left: 6px; }
+.lotr .bowl em { position: absolute; bottom: -12px; font-style: normal; display: flex; }
+
+/* buttons and the bottom tray */
+.lotr .btns { display: flex; gap: 8px; }
+.lotr .bt { height: 50px; border-radius: var(--br); display: flex; align-items: center; justify-content: center; gap: 6px; font: 700 16px/1 var(--ui); }
+.lotr .bt.s { flex: 0 0 128px; color: var(--ink); border: 1.5px solid var(--line2); }
+.lotr .bt.p { flex: 1; background: var(--you); color: var(--youink); box-shadow: var(--btnsh); }
+.lotr .bt.p:disabled { background: #3A3A44; color: var(--mut); box-shadow: none; }
+.lotr .bt:focus-visible, .lotr .seg:focus-visible, .lotr .iconbt:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.lotr .iconbt { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--mut); border-radius: 22px; }
+
+/* the lobby's sides switch (L1) */
+.lotr .segs { display: flex; flex: 1; height: 48px; border-radius: 6px; border: 1.5px solid var(--line2); padding: 3px; gap: 3px; font: 600 14px var(--ui); }
+.lotr .seg { display: flex; flex: 1; align-items: center; justify-content: center; gap: 6px; height: 40px; border-radius: 4px; color: var(--mut); }
+.lotr .seg.on { background: #F3EEE4; color: #1A1A1E; }
+.lotr .swap { width: 48px; height: 48px; border-radius: 6px; border: 1.5px solid var(--line2); display: flex; align-items: center; justify-content: center; flex: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lotr *, .lotr *::before, .lotr *::after { transition-duration: 0ms !important; }
+}
+
+/* L1 at short heights (design drew 812 only): the sides block moves down into the gap above the button */
+.lotr .l1-sides-label { top: calc(100% - var(--safe-bottom) - 212px); }
+.lotr .l1-sides { top: calc(100% - var(--safe-bottom) - 188px); }
+@media (max-height: 720px) {
+  .lotr .l1-sides-label { top: calc(100% - var(--safe-bottom) - 158px); }
+  .lotr .l1-sides { top: calc(100% - var(--safe-bottom) - 134px); }
+}

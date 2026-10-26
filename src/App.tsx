@@ -18,6 +18,8 @@ import { DuelLobbyScreen }          from './screens/DuelLobbyScreen'
 import { DuelDraftScreen }          from './screens/DuelDraftScreen'
 import { DuelGameScreen }           from './screens/DuelGameScreen'
 import { DuelEndScreen }            from './screens/DuelEndScreen'
+import { LotrLobbyScreen }          from './screens/LotrLobbyScreen'
+import { LotrGameScreen }           from './screens/LotrGameScreen'
 import { DcLobbyScreen }            from './screens/DcLobbyScreen'
 import { DcGameScreen }             from './screens/DcGameScreen'
 import { DcEndScreen }              from './screens/DcEndScreen'
@@ -45,7 +47,8 @@ type GameHook = ReturnType<typeof useGame>
 
 /** Which game's lamp lights the current room (House when there's no room). */
 function themeFor(game: GameHook, executing: boolean): { flavor: GameFlavor | null; lightsDown: boolean; skyPhase?: ThemeSkyPhase } {
-  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, duelGameState, dcGameState } = game
+  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, duelGameState, dcGameState, lotrGameState } = game
+  if (lotrGameState)    return { flavor: getGame('lotr')!, lightsDown: false }
   if (dcGameState)      return { flavor: getGame('dc')!, lightsDown: false }
   if (duelGameState)    return { flavor: getGame('duel')!, lightsDown: false }
   if (harmoniesGameState) return { flavor: getGame('harmonies')!, lightsDown: false }
@@ -165,13 +168,13 @@ function HostAwayBar({ game }: { game: GameHook }) {
 }
 
 function AppRoutes({ game, executing }: { game: GameHook; executing: string | null }) {
-  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, duelGameState, dcGameState, loading, error, roomClosed, setRoomClosed } = game
+  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, duelGameState, dcGameState, lotrGameState, loading, error, roomClosed, setRoomClosed } = game
 
   // Solo test mode's switcher floats over the game and takes no space (SoloStrip), so every screen keeps the size it
   // has in real play. (Screens still read --pg-solo-top, which is now never set: 0.)
   const soloOffset = {} as React.CSSProperties
 
-  const inRoom = !!(gameState || faGameState || skullGameState || woeGameState || spyfallGameState || trbGameState || harmoniesGameState || duelGameState || dcGameState)
+  const inRoom = !!(gameState || faGameState || skullGameState || woeGameState || spyfallGameState || trbGameState || harmoniesGameState || duelGameState || dcGameState || lotrGameState)
   useBackGuard(inRoom)
 
   // While a join or create is in flight there's no room code yet, so Home stays mounted and
@@ -203,6 +206,19 @@ function AppRoutes({ game, executing }: { game: GameHook; executing: string | nu
       <>
         <SoloSwitcher game={game} />
         <div style={soloOffset}>{dcScreen}</div>
+      </>
+    )
+  }
+
+  // ── Duel for Middle-earth routing ─────────────────────────────────────────
+  if (lotrGameState) {
+    // keyed by myPlayerId so solo test mode's switcher gives each seat a fresh screen (no-op in real play)
+    const lotrScreen = lotrGameState.phase === 'lobby' ? <LotrLobbyScreen key={game.myPlayerId} game={game} />
+      : <LotrGameScreen key={game.myPlayerId} game={game} />
+    return (
+      <>
+        <SoloSwitcher game={game} />
+        <div style={soloOffset}>{lotrScreen}</div>
       </>
     )
   }

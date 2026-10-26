@@ -100,7 +100,8 @@ describe('game flavours', () => {
   it('keeps hues at least 25° apart', () => {
     // Coming-soon placeholders are left out until they ship.
     // TODO(DC Q1): DC's hue 40 is 20° from Two Rooms (60); both are on More games only. Kept as the handoff proposes.
-    const allowed = (a: string, b: string) => [a, b].sort().join() === 'dc,twoRooms'
+    // Duel for Middle-earth's 355 is design's own (the user's call, 2026-10-27): 20° from What On Earth and Skull.
+    const allowed = (a: string, b: string) => ['dc,twoRooms', 'lotr,whatOnEarth', 'lotr,skull'].includes([a, b].sort().join())
     const live = GAMES.filter(g => !g.comingSoon)
     for (const a of live) for (const b of live) {
       if (a === b || allowed(a.id, b.id)) continue

@@ -2,10 +2,10 @@
 
 Repos Production, 2024 (Antoine Bauza and Bruno Cathala): 7 Wonders Duel's card layouts with a war for Middle-earth
 on top. Two players, the Fellowship and Sauron. Base game only (not the Allies expansion, not the Grond and Shire
-promo tiles). On More games only. Decisions: #186.
+promo tiles). On More games only. Decisions: #186, #187.
 
-**State (2026-10-27):** the card data, the rules engine and the room are built and tested; no screens yet. Next is
-the design round (`docs/briefs/lotr.md`), then the screens per `docs/adding-a-game.md` steps 3 to 5.
+**State (2026-10-27):** built in full from design's handoff ("Nightfall ridge", `design_handoff_party_games/final_A/lotr/`,
+local): every screen and beat, checked in a browser at 375 × 812 and 375 × 667. Not yet played on two phones.
 
 ## Where things are
 
@@ -20,6 +20,12 @@ the design round (`docs/briefs/lotr.md`), then the screens per `docs/adding-a-ga
   - For the screens: `cardPrice`, `landmarkPrice`, `discardValue`, `isAvailable`, `revealsIfTaken`, `waitingFor`,
     `stepRegions`, `regionsHeld`, `distinctRaces`. Saving: `lotrPatch(prev, next)`; `normalizeLotr`.
   - Tests: `lotrLogic.test.ts`, including 60 random games played to their end.
+- **Screens:** `LotrLobbyScreen` (L1) and `LotrGameScreen` (everything else: the table, the choices, the tabs, the reads,
+  the end). Parts in `src/components/lotr/`: `Parts` (marks, token, brazier), `Table` (sky, structure, front cards, tab
+  bar), `Road`, `MapView`, `Choices` (C1–C8), `Reads` (R1–R3, Landmarks, P1, M1, menu, rules), `End` (E1–E5), `view`
+  (the words), `marks.ts` (design's SVGs, generated). Styles: `src/design/lotr.css`, `lotr-table.css` (with the motion).
+- **The lab:** `/#/lotr-lab` lists the set situations (`lotrLabScenarios.ts`, each a seeded game played to its moment
+  through the rules, tested): lobby, each chapter, Priya's turn, each of C1–C8, each of E1–E5.
 - **The layouts** are 7 Wonders Duel's Age I, II and III structures (`src/components/duel/shapes.ts`, shared): the
   rulebook's chapter diagrams match them slot for slot, face-up rows included.
 
@@ -71,9 +77,39 @@ the design round (`docs/briefs/lotr.md`), then the screens per `docs/adding-a-ga
   thing.
 - **Coins** have no limit (the box has 30).
 
+## Design handoff: answers to the spec
+
+Design's spec numbers its decisions by section (A to K). Each is built as drawn unless answered here.
+
+- **A2, the lamp:** hue 355 exactly as given (the user's call, 2026-10-27), though in our formulas it reads rose rather than
+  ember. The emblem and card back are design's own drawings (`src/components/lotr/marks.ts`, generated from the
+  SVGs); the card back is drawn whole by `PrintedCardBack`, a new kind of back.
+- **C, the question on 10 and 11 px region names:** banner glyphs only on front cards (the user's call); names stay in
+  the reads, the tray and the map.
+- **K:** the Landmark costs are ours except Barad-dûr's (see above); Bree places a Fortress and 2 Units in Arnor and makes
+  2 movements, Minas Tirith a Fortress and 1 Unit in Gondor and 2 Quest steps; all 18 token texts are in
+  `lotrCards.ts`; the Quest bonuses are steps 3, 6, 9, 12 from each character's start (the Nazgûl's at spaces 3 to
+  12, Frodo and Sam's at 17 to 26), not every third space from the track's start.
+- **L1, added:** a 44 px close button top left (close the room, or leave it): the frame had no way out. At 375 × 667
+  (not drawn) the Sides block moves down into the gap above the button. A guest sees the switch read-only and
+  "Waiting for Sam to light the beacons" instead of the button; before sides are drawn the tokens are blank.
+- **E, front cards with 5 or 6 available:** one row, 64 wide, or as wide as fits (52 at six: 64 × 6 plus gaps is
+  414, over the screen). The user first asked for two rows; two full rows don't fit at 812, so one row (their call).
+- **G, the tray at 667 (T1s):** the chip row drops and the tab bar folds into one button that opens the views.
+- **Added, not in the frames:** a menu ("···" on the opponent line: How to play, leave or close the room); "Skip" on a
+  movement (the rules let a movement be skipped); Priya's banner and ghost road stay 1.86 s, as M16 says.
+- **H, motion:** every beat is built in CSS from its table (`lotr-table.css`, driven by `LotrGameScreen` comparing
+  each state with the one before, so both phones see the same and a reload replays nothing). Simplified, to answer:
+  M3's card flies towards the Played tab rather than to its exact stack; M12's chosen token doesn't travel to
+  your area (the sheet closes); M17–M21 play their flares and title, but the last hop onto Mount Doom isn't
+  replayed on the end screen.
+- **Checking:** `/#/lotr-lab` shows each real screen in a set situation (`src/screens/lotrLabScenarios.ts`), to
+  shoot beside design's frames (`?frame=ID` on its screens page).
+
 ## Open
 
-- No screens yet: the design round comes first (`docs/briefs/lotr.md`).
-- Home: its box goes on More games (`moreOnly`); its lamp hue, emblem and card back come from design.
+- Play it on two phones: reconnecting mid-choice, the host leaving, a whole game.
+- The three motion simplifications above.
+- Home: its box is on More games (`moreOnly`).
 - Every card's id, the face-down ones included, is in the shared room state (as in 7 Wonders Duel), and so is the
   discard that Barad-dûr and the Wizards choose from "secretly".
