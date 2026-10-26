@@ -340,3 +340,36 @@ describe('whole games', () => {
     expect(Object.keys(by).length).toBeGreaterThan(1)
   })
 })
+
+describe('events (what each phone replays)', () => {
+  it('a discard: the card taken, then its coins', () => {
+    const st = started()
+    const me = st.turn
+    const i = st.layout.findIndex((s, k) => isAvailable(st, k) && s.faceUp)
+    const next = discardCard(st, me, i, seeded(1))!
+    const kinds = next.events.filter(e => e.n > st.seq).map(e => e.kind)
+    expect(kinds[0]).toBe('take')
+    expect(kinds).toContain('coins')
+    expect(next.seq).toBeGreaterThan(st.seq)
+  })
+  it('units placed: the units, then the beacon lit', () => {
+    let st = started()
+    const me = st.turn
+    const r = withCardAvailable(st, 'c1-units-helmet')
+    st = playCard(r.st, me, r.i, seeded(1))!
+    st = choose(st, me, { region: 'rhovanion' }, seeded(1))!
+    const evs = st.events.map(e => e.kind)
+    expect(evs.indexOf('units')).toBeLessThan(evs.lastIndexOf('lit'))
+    expect(st.events.some(e => e.kind === 'lit' && e.key === 'rhovanion' && e.on)).toBe(true)
+  })
+  it('a Quest step: the walk, then the bonus it passed', () => {
+    let st = started()
+    const me = st.turn
+    st.players[me].quest = 2
+    const r = withCardAvailable(st, 'c1-quest')
+    st = playCard(r.st, me, r.i, seeded(1))!
+    const evs = st.events.map(e => e.kind)
+    expect(evs.slice(evs.indexOf('quest'))).toEqual(expect.arrayContaining(['quest', 'bonus', 'coins']))
+    expect(evs.indexOf('quest')).toBeLessThan(evs.indexOf('bonus'))
+  })
+})

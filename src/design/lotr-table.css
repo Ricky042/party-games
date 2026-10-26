@@ -134,3 +134,21 @@
     animation: lotr-fade-in 120ms linear both !important; transform: none !important; }
   .lotr .fx-out, .lotr .flame-out b { animation: lotr-fade-out 120ms linear both !important; }
 }
+
+/* beat keyframes (Beats.tsx) */
+@keyframes lotr-lift { from { transform: none } to { transform: translateY(var(--fy, -10px)) scale(var(--fs, 1)) } }
+@keyframes lotr-pair-a { to { transform: translateX(var(--px, 6px)) } }
+@keyframes lotr-pair-b { to { transform: translateX(var(--px, -6px)) } }
+@keyframes lotr-die { to { transform: translate(calc(var(--px, 0px) + var(--tx, 0px)), var(--ty, 0px)) scale(0); opacity: 0 } }
+@keyframes lotr-land-big { from { transform: translateY(var(--fy, -60px)) scale(1.2); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes lotr-banner-in { from { transform: translateY(-90px); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes lotr-banner-out { to { transform: translateY(-90px); opacity: 0 } }
+@keyframes lotr-hop { 0% { transform: translate(var(--hx, 0), 0) } 50% { transform: translate(calc(var(--hx, 0px) / 2), -7px) } 100% { transform: none } }
+@keyframes lotr-draw { from { stroke-dashoffset: var(--len) } to { stroke-dashoffset: 0 } }
+@keyframes lotr-undraw { from { stroke-dashoffset: 0 } to { stroke-dashoffset: var(--len) } }
+@keyframes lotr-tick120 { 0% { transform: scale(1) } 50% { transform: scale(1.2) } 100% { transform: scale(1) } }
+.lotr .tick120 { display: inline-block; animation: lotr-tick120 120ms linear; }
+@keyframes lotr-rise8 { from { transform: translateY(8px); opacity: 0 } to { transform: none; opacity: 1 } }
+@media (prefers-reduced-motion: reduce) {
+  .lotr .tick120 { animation: none; }
+}

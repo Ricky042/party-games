@@ -1,13 +1,14 @@
 // Duel for Middle-earth: the table (frames T1, T1s, O1; spec E): the night sky carrying the three ways to win, the
 // chapter's structure map, the front cards, the tray and the tab bar.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import type { Card, LotrState, Race, Region, Side } from '../../types/lotr'
 import { CARDS, RACES, REGIONS } from '../../data/lotrCards'
 import { AGE_SPAN } from '../duel/shapes'
-import { distinctRaces, isPresent, raceSymbols, regionsHeld } from '../../utils/lotrLogic'
+import { isPresent, raceSymbols } from '../../utils/lotrLogic'
 import { AMBER, Brazier, Coin, EMBER, Mark, RACE_MARK, REGION_MARK, SKILL_MARK, SideToken, Stars, Ui } from './Parts'
 import { Road, roadPositions } from './Road'
+import type { Hop } from './Road'
 export { roadX, roadY, roadPositions } from './Road'
 import type { MarkName } from './marks'
 
@@ -40,10 +41,14 @@ export interface HeroProps {
   dousing?: string[]
   onMenu?: () => void
   coinsTick?: boolean
+  /** while beats play: the braziers lit ("pid race elves"), the coin counts, the step being hopped */
+  lit?: Set<string> | null
+  coins?: Record<string, number> | null
+  hop?: Hop | null
 }
 
 /** The sky block, 0 to 320 at 812 (heroV1): opponent line, Race and Region braziers, panorama, the road. */
-export function Hero({ st, me, them, hob: hobIn, naz: nazIn, ghost, children, top, flaring = [], dousing = [], onMenu, coinsTick }: HeroProps) {
+export function Hero({ st, me, them, hob: hobIn, naz: nazIn, ghost, children, top, flaring = [], dousing = [], onMenu, coinsTick, lit, coins, hop }: HeroProps) {
   const sideMe = st.players[me]?.side ?? 'fellowship'
   const fellowship = sideMe === 'fellowship' ? me : them
   const sauron = sideMe === 'fellowship' ? them : me
@@ -53,11 +58,14 @@ export function Hero({ st, me, them, hob: hobIn, naz: nazIn, ghost, children, to
   const y0 = 282
   const Y = (y: number) => top(y)
   const opp = st.players[them]
-  const meP = st.players[me]
-  const races = (pid: string) => new Set(raceSymbols(st.players[pid]).races)
+  const races = (pid: string) => (lit ? new Set(RACES.filter(r => lit.has(`${pid} race ${r}`))) : new Set(raceSymbols(st.players[pid]).races))
   const myR = races(me), thR = races(them)
+  const holds = (pid: string, r: Region) => (lit ? lit.has(`${pid} region ${r}`) : isPresent(st, pid, r))
   const rState = (r: Race): 'you' | 'them' | null => (myR.has(r) ? 'you' : thR.has(r) ? 'them' : null)
-  const gState = (r: Region): 'you' | 'them' | null => (isPresent(st, me, r) ? 'you' : isPresent(st, them, r) ? 'them' : null)
+  const gState = (r: Region): 'you' | 'them' | null => (holds(me, r) ? 'you' : holds(them, r) ? 'them' : null)
+  const raceCount = (pid: string, set: Set<Race>) => set.size + (raceSymbols(st.players[pid] ?? { cards: [], tokens: [] } as never).eagle ? 1 : 0)
+  const held = (pid: string) => REGIONS.filter(r => holds(pid, r)).length
+  const oppCoins = coins?.[them] ?? opp?.coins
   const both = (a: boolean, b: boolean) => a && b
   const gap = hob - naz
   const ch = st.chapter
@@ -65,12 +73,12 @@ export function Hero({ st, me, them, hob: hobIn, naz: nazIn, ghost, children, to
   const cnt = (icon: 'people' | 'banner', a: number, b: number) => (
     <span className="row" style={{ width: 70, gap: 4, font: '800 16px/1 var(--ui)', flex: 'none' }}>
       {icon === 'people' ? <Ui name="people" size={16} color="#BCB6AB" /> : <Mark name="parts/banner" size={16} color="#BCB6AB" />}
-      <span style={{ color: AMBER }}>{a}</span><span style={{ color: '#BCB6AB', fontSize: 12 }}>·</span><span style={{ color: EMBER }}>{b}</span>
+      <span key={`a${a}`} className="tick120" style={{ color: AMBER, animationDelay: '300ms' }}>{a}</span><span style={{ color: '#BCB6AB', fontSize: 12 }}>·</span><span key={`b${b}`} className="tick120" style={{ color: EMBER, animationDelay: '300ms' }}>{b}</span>
     </span>
   )
   return (
     <>
-      <div className="abs sky" style={{ height: Y(320), background: skyGradient(ch), transition: 'background 1200ms cubic-bezier(.65,0,.35,1)' }} />
+      <div className="abs sky" data-hero style={{ height: Y(320), background: skyGradient(ch), transition: 'background 1200ms cubic-bezier(.65,0,.35,1)' }} />
       <div className="abs" style={{ left: 0, right: 0, top: Y(0), height: 320, pointerEvents: 'none' }}>
         <Stars />
         <div className="moon" style={{ left: 286, top: 92, width: 30, height: 30 }} />
@@ -84,33 +92,33 @@ export function Hero({ st, me, them, hob: hobIn, naz: nazIn, ghost, children, to
         <span className="abs" style={{ left: 327, top: 205, width: 22, height: 10, borderRadius: '50%', background: EMBER, filter: 'blur(3px)', opacity: ch === 3 ? 1 : 0.8, transform: ch === 3 ? 'scale(1.3)' : undefined }} />
         <span className="abs" style={{ left: 332, top: 170, width: 8, height: 36, borderRadius: 4, background: 'rgba(229,102,74,.25)', filter: 'blur(4px)' }} />
         <div className="mt" style={{ top: 262, height: 58, background: '#1A1A1E', clipPath: 'polygon(0 40%,20% 25%,45% 45%,70% 20%,100% 35%,100% 100%,0 100%)' }} />
-        <Road st={st} hob={hob} naz={naz} ghost={ghost} y0={y0} fellowship={fellowship} sauron={sauron} sideMe={sideMe} gap={gap} />
+        <Road st={st} hob={hob} naz={naz} ghost={ghost} y0={y0} fellowship={fellowship} sauron={sauron} sideMe={sideMe} gap={gap} hop={hop} />
         {children}
       </div>
 
       {/* the opponent's line (y 50) */}
-      <div className="abs row" style={{ left: 16, right: 16, top: Y(50), height: 30, gap: 8, zIndex: 4 }}>
+      <div className="abs row" data-opp style={{ left: 16, right: 16, top: Y(50), height: 30, gap: 8, zIndex: 4 }}>
         <SideToken side={opp?.side ?? 'sauron'} size={24} />
         <b style={{ font: '700 14px var(--ui)' }}>{opp?.name}{opp?.connected === false ? <span className="sht" style={{ fontWeight: 500 }}> · away</span> : null}</b>
         <span style={{ marginLeft: 'auto', display: 'flex', gap: 5, alignItems: 'center', font: '700 14px var(--ui)' }}>
-          <Coin size={18} n={opp?.coins} /><span key={coinsTick ? opp?.coins : undefined} className={coinsTick ? 'tick' : undefined}>{opp?.coins}</span>
+          <span data-coin={them} style={{ display: 'inline-flex' }}><Coin size={18} n={oppCoins} /></span><span key={coinsTick ? oppCoins : undefined} className={coinsTick ? 'tick' : undefined}>{oppCoins}</span>
         </span>
         {onMenu && <button className="iconbt" aria-label="Menu" onClick={onMenu} style={{ marginRight: -12, width: 40 }}><span aria-hidden style={{ font: '800 18px/1 var(--ui)', letterSpacing: 1 }}>···</span></button>}
       </div>
 
       {/* Races (y 100) and Regions (y 150) */}
       <div className="abs row" style={{ left: 16, right: 16, top: Y(100), gap: 6, zIndex: 3 }} role="group"
-        aria-label={`Races: you ${distinctRaces(meP)}, ${opp?.name} ${opp ? distinctRaces(opp) : 0}, of 6`}>
-        {cnt('people', distinctRaces(meP), opp ? distinctRaces(opp) : 0)}
+        aria-label={`Races: you ${raceCount(me, myR)}, ${opp?.name} ${raceCount(them, thR)}, of 6`}>
+        {cnt('people', raceCount(me, myR), raceCount(them, thR))}
         {RACES.map(r => (
           <BrazierCell key={r} id={r} lit={rState(r)} mark={RACE_MARK[r]} shared={both(myR.has(r), thR.has(r))} flare={flaring.includes(r)} douse={dousing.includes(r)} />
         ))}
       </div>
-      <div className="abs row" style={{ left: 16, right: 60, top: Y(150), gap: 6, zIndex: 3 }} role="group"
-        aria-label={`Regions: you ${regionsHeld(st, me).length}, ${opp?.name} ${regionsHeld(st, them).length}, of 7`}>
-        {cnt('banner', regionsHeld(st, me).length, regionsHeld(st, them).length)}
+      <div className="abs row" data-row="regions" style={{ left: 16, right: 60, top: Y(150), gap: 6, zIndex: 3 }} role="group"
+        aria-label={`Regions: you ${held(me)}, ${opp?.name} ${held(them)}, of 7`}>
+        {cnt('banner', held(me), held(them))}
         {REGIONS.map(r => (
-          <BrazierCell key={r} id={r} lit={gState(r)} mark={REGION_MARK[r]} shared={both(isPresent(st, me, r), isPresent(st, them, r))} flare={flaring.includes(r)} douse={dousing.includes(r)} />
+          <BrazierCell key={r} id={r} lit={gState(r)} mark={REGION_MARK[r]} shared={both(holds(me, r), holds(them, r))} flare={flaring.includes(r)} douse={dousing.includes(r)} />
         ))}
       </div>
     </>
@@ -134,53 +142,34 @@ function BrazierCell({ id, lit, mark, shared, flare, douse }: { id: string; lit:
 }
 
 // ── the structure map (E) ─────────────────────────────────────────────────────────────────────────
-export function StructureMap({ st, top, selected, reveal, dealt, onPick }: {
-  st: LotrState; top: string; selected: number | null; reveal: number[]; dealt?: number; onPick?: (i: number) => void
+export function StructureMap({ st, top, selected, reveal, dealt, onPick, flipping = new Map(), gaps = [] }: {
+  st: LotrState; top: string; selected: number | null; reveal: number[]; dealt?: boolean; onPick?: (i: number) => void
+  /** M2: tiles flipping now, with their delays; slots taken this beat (shown as gone) */
+  flipping?: Map<number, number>; gaps?: number[]
 }) {
   const ch = st.chapter
   const span = AGE_SPAN[ch]
   const mid = (span.cols - 1) / 2
-  const flipping = useFlipped(st)
   return (
-    <div className="abs" style={{ left: 0, right: 0, top, height: span.rows * 14 + 16 }} aria-label={`Chapter ${['', 'I', 'II', 'III'][ch]}: ${st.layout.filter(s => !s.taken).length} cards left`}>
+    <div className="abs" data-structure style={{ left: 0, right: 0, top, height: span.rows * 14 + 16 }} aria-label={`Chapter ${['', 'I', 'II', 'III'][ch]}: ${st.layout.filter(s => !s.taken).length} cards left`}>
       <div className="abs" style={{ left: 20, top: 18, font: '400 30px/1 var(--disp)', color: '#BCB6AB' }}>{['', 'I', 'II', 'III'][ch]}</div>
       {st.layout.map((s, i) => {
         const left = 187.5 + (s.x - mid) * 24 - 11
         const t = s.row * 14
         const card = CARDS[s.cardId]
         const av = !s.taken && s.coveredBy.every(j => st.layout[j]?.taken)
-        const cls = s.taken ? 'ms gone' : `ms ${s.faceUp ? `up t-${card.colour}` : 'dn'}${av ? ' av' : ''}${selected === i ? ' sel' : ''}${reveal.includes(i) ? ' fl' : ''}`
+        const cls = s.taken || gaps.includes(i) ? 'ms gone' : `ms ${s.faceUp ? `up t-${card.colour}` : 'dn'}${av ? ' av' : ''}${selected === i ? ' sel' : ''}${reveal.includes(i) ? ' fl' : ''}`
         const flip = flipping.get(i)
-        const deal = dealt != null ? { animation: `lotr-fade-in 420ms cubic-bezier(.2,.8,.2,1) ${700 + i * 40}ms both` } : undefined
+        // M14: the new chapter deals tile by tile, top row first (420 settle at 700, +40 each)
+        const deal = dealt ? { animation: `lotr-deal 420ms cubic-bezier(.2,.8,.2,1) ${700 + i * 40}ms both` } : undefined
         return (
-          <span key={`${ch}-${i}`} className={`${cls}${flip != null || deal ? ' fx' : ''}`}
+          <span key={`${ch}-${i}`} data-tile={i} className={`${cls}${flip != null || deal ? ' fx' : ''}`}
             onClick={av && onPick ? () => onPick(i) : undefined}
-            style={{ left, top: t, ...(flip != null ? { animation: `lotr-flip 420ms cubic-bezier(.2,.8,.2,1) ${flip * 80}ms both` } : {}), ...deal }} />
+            style={{ left, top: t, ...(flip != null ? { animation: `lotr-flip 420ms cubic-bezier(.2,.8,.2,1) ${flip}ms both` } : {}), ...deal }} />
         )
       })}
     </div>
   )
-}
-
-/** Slots that turned face up since the last render (M2), with their order. */
-function useFlipped(st: LotrState): Map<number, number> {
-  const prev = useRef<{ ch: number; up: boolean[] } | null>(null)
-  const [map, setMap] = useState<Map<number, number>>(new Map())
-  useEffect(() => {
-    const up = st.layout.map(s => s.faceUp)
-    const p = prev.current
-    if (p && p.ch === st.chapter) {
-      const turned = up.map((u, i) => (u && !p.up[i] ? i : -1)).filter(i => i >= 0)
-      if (turned.length) {
-        setMap(new Map(turned.map((i, k) => [i, k])))
-        const t = setTimeout(() => setMap(new Map()), 420 + turned.length * 80 + 50)
-        prev.current = { ch: st.chapter, up }
-        return () => clearTimeout(t)
-      }
-    }
-    prev.current = { ch: st.chapter, up }
-  }, [st])
-  return map
 }
 
 // ── a card's face (front card, big card, mini) ─────────────────────────────────────────────────────
@@ -208,14 +197,14 @@ export function PrintedCost({ c, size = 13 }: { c: Card; size?: number }) {
   )
 }
 
-export function FrontCard({ c, left, top, small, sel, dim, cost, short, revealN, onClick, style, label }: {
+export function FrontCard({ c, left, top, small, sel, dim, cost, short, revealN, onClick, style, label, slot }: {
   c: Card; left: number; top: string; small?: boolean; sel?: boolean; dim?: boolean
-  cost?: number | null; short?: boolean; revealN?: number; onClick?: () => void; style?: CSSProperties; label: string
+  cost?: number | null; short?: boolean; revealN?: number; onClick?: () => void; style?: CSSProperties; label: string; slot?: number
 }) {
   const band = small ? 15 : 17
   return (
     <button className={`fc t-${c.colour}${small ? ' small' : ''}${sel ? ' sel' : ''}${dim ? ' dim' : ''}`} style={{ left, top, ...style }}
-      onClick={onClick} aria-pressed={sel} aria-label={label} disabled={!onClick}>
+      onClick={onClick} aria-pressed={sel} aria-label={label} disabled={!onClick} data-slot={slot}>
       <div className="bd">
         <BandMark c={c} size={c.colour === 'blue' && (c.rings ?? 0) > 2 ? band : c.colour === 'green' ? band + 9 : band + 4} />
         {c.chainTo && <i className="chn"><Mark name={`chains/${c.chainTo}` as MarkName} size={12} /></i>}
@@ -242,7 +231,7 @@ export function TabBar({ tab, onTab, landmarks, pip, bottom }: { tab: Tab; onTab
   return (
     <nav className="nav" style={{ bottom }} aria-label="Views">
       {items.map(it => (
-        <button key={it.id} className={tab === it.id ? 'on' : undefined} aria-label={it.label} aria-current={tab === it.id ? 'page' : undefined} onClick={() => onTab(it.id)}>
+        <button key={it.id} data-tab={it.id} className={tab === it.id ? 'on' : undefined} aria-label={it.label} aria-current={tab === it.id ? 'page' : undefined} onClick={() => onTab(it.id)}>
           <Ui name={it.icon} size={22} />
           {it.id === 'landmarks' && landmarks > 0 && <span className="badge">{landmarks}</span>}
           {it.id === 'played' && pip && <span key={pip} className="pip" style={{ background: pip }} />}

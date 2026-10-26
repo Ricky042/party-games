@@ -1,5 +1,6 @@
 // Duel for Middle-earth: the end (frames E1–E5) and its beats (M17–M21): a sky for how it ended, the winner, both
 // players' braziers, the Quest's numbers, "Table" to look back and "Play again".
+import { useEffect, useState } from 'react'
 import type { LotrState, Race, Region } from '../../types/lotr'
 import { RACES, REGIONS, REGION_NAMES } from '../../data/lotrCards'
 import { isPresent, opponentOf, raceSymbols, regionsHeld } from '../../utils/lotrLogic'
@@ -53,8 +54,29 @@ export function EndView({ st, me, top, isHost, onTable, onPlayAgain, onLeave }: 
   const raceLit = (r: Race) => (myR.has(r) ? 'you' : thR.has(r) ? 'them' : null)
   const regLit = (r: Region) => (isPresent(st, me, r) ? 'you' : isPresent(st, them, r) ? 'them' : null)
   // M19/M20/M21: the winning row's braziers flare in order; M17: yours flare one by one
-  const raceDelay = (k: number) => (kind === 'races' ? k * 120 : kind === 'reach' ? 300 + k * 120 : null)
-  const regDelay = (k: number) => (kind === 'conquer' ? k * 120 : kind === 'most' ? k * 160 : null)
+  // M17: your braziers flare one by one (+120 each, after the dawn begins); M19: the six Races in order (120 apart, the
+  // lit ones again); M20: the seven Regions in map order (120 apart); M21: beacons light alternately, yours then the
+  // other's, as a count (160 apart)
+  const myLit = [...RACES.filter(r => raceLit(r) === 'you').map(r => `race ${r}`), ...REGIONS.filter(r => regLit(r) === 'you').map(r => `region ${r}`)]
+  // each player's own beacons, a Region both hold counting for both
+  const mineR = REGIONS.filter(r => isPresent(st, me, r)), theirsR = REGIONS.filter(r => isPresent(st, them, r))
+  const alternate: { r: Region; who: 'a' | 'b' }[] = []
+  for (let k = 0; k < Math.max(mineR.length, theirsR.length); k++) { if (mineR[k]) alternate.push({ r: mineR[k], who: 'a' }); if (theirsR[k]) alternate.push({ r: theirsR[k], who: 'b' }) }
+  const raceDelay = (r: Race, k: number) => (kind === 'races' ? k * 120 : kind === 'reach' && myLit.includes(`race ${r}`) ? 300 + myLit.indexOf(`race ${r}`) * 120 : null)
+  const regDelay = (r: Region, k: number) => (kind === 'conquer' ? k * 120 : kind === 'most' ? alternate.findIndex(x => x.r === r) * 160
+    : kind === 'reach' && myLit.includes(`region ${r}`) ? 300 + myLit.indexOf(`region ${r}`) * 120 : null)
+  // M21's tally counts up as the beacons light
+  const [tally, setTally] = useState(() => (kind === 'most' ? { a: 0, b: 0 } : { a: heldMe, b: heldThem }))
+  useEffect(() => {
+    if (kind !== 'most') return
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (reduce) { setTally({ a: heldMe, b: heldThem }); return }
+    const ts = alternate.map((x, k) => window.setTimeout(() => setTally(t => (x.who === 'a' ? { ...t, a: t.a + 1 } : { ...t, b: t.b + 1 })), k * 160 + 300))
+    return () => ts.forEach(clearTimeout)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // M17: the last hop onto Mount Doom; M18: the Nazgûl hop onto Frodo and Sam (180 settle)
+  const hop = kind === 'reach' ? { hob: true, naz: false, key: 1, fromHob: pos.hob - 1, fromNaz: pos.naz }
+    : kind === 'catch' ? { hob: false, naz: true, key: 1, fromHob: pos.hob, fromNaz: Math.min(pos.naz, pos.hob) - 1 } : null
 
   return (
     <div className="lotr">
@@ -66,7 +88,7 @@ export function EndView({ st, me, top, isHost, onTable, onPlayAgain, onLeave }: 
         <div className="mt" style={{ top: 305, height: 115, background: dawn ? '#33283C' : '#1F1C2E', clipPath: 'polygon(0 50%,14% 30%,26% 52%,38% 28%,50% 50%,64% 34%,74% 58%,82% 40%,90% 4%,95% 16%,100% 40%,100% 100%,0 100%)' }} />
         <span className="abs" style={{ left: 327, top: 305, width: 22, height: 10, borderRadius: '50%', background: EMBER, filter: 'blur(3px)' }} />
         <div className="mt" style={{ top: 362, height: 58, background: '#1A1A1E', clipPath: 'polygon(0 40%,20% 25%,45% 45%,70% 20%,100% 35%,100% 100%,0 100%)' }} />
-        <Road st={st} hob={pos.hob} naz={Math.min(pos.naz, pos.hob)} y0={382} fellowship={fellowship} sauron={sauron} sideMe={st.players[me].side ?? 'fellowship'} gap={pos.hob - pos.naz} />
+        <Road st={st} hob={pos.hob} naz={Math.min(pos.naz, pos.hob)} y0={382} fellowship={fellowship} sauron={sauron} sideMe={st.players[me].side ?? 'fellowship'} gap={pos.hob - pos.naz} hop={hop} />
         {kind === 'reach' && <span className="abs" style={{ left: 342 - 28, top: 330, width: 56, height: 56, borderRadius: '50%', background: 'radial-gradient(#FFB547,transparent 70%)' }} />}
       </div>
 
@@ -81,11 +103,11 @@ export function EndView({ st, me, top, isHost, onTable, onPlayAgain, onLeave }: 
       <div className="abs" style={{ left: 16, top: top(440), font: '400 18px var(--disp)' }}>{win ? `${win.name} wins` : 'A shared victory'}</div>
       <div className="abs row" style={{ left: 16, right: 16, top: top(476), gap: 6 }}>
         <Count icon="people" a={new Set([...myR]).size + (raceSymbols(st.players[me]).eagle ? 1 : 0)} b={new Set([...thR]).size + (raceSymbols(st.players[them]).eagle ? 1 : 0)} />
-        {RACES.map((r, k) => <Flare key={r} lit={raceLit(r)} mark={RACE_MARK[r]} delay={raceLit(r) === 'you' || kind === 'races' ? raceDelay(k) : null} />)}
+        {RACES.map((r, k) => <Flare key={r} lit={raceLit(r)} mark={RACE_MARK[r]} delay={raceLit(r) ? raceDelay(r, k) : null} />)}
       </div>
       <div className="abs row" style={{ left: 16, right: 60, top: top(526), gap: 6 }}>
-        <Count icon="banner" a={heldMe} b={heldThem} />
-        {REGIONS.map((r, k) => <Flare key={r} lit={regLit(r)} mark={REGION_MARK[r]} delay={regLit(r) ? regDelay(k) : null} label={REGION_NAMES[r]} />)}
+        <Count icon="banner" a={tally.a} b={tally.b} />
+        {REGIONS.map((r, k) => <Flare key={r} lit={regLit(r)} mark={REGION_MARK[r]} delay={regLit(r) ? regDelay(r, k) : null} label={REGION_NAMES[r]} />)}
       </div>
       <div className="abs sht" style={{ left: 16, right: 16, top: top(584) }}>
         Quest: the Nine {st.players[sauron]?.quest ?? 0} of 14, Frodo and Sam {st.players[fellowship]?.quest ?? 0} of 14 towards Mount Doom.

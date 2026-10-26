@@ -98,18 +98,20 @@ Design's spec numbers its decisions by section (A to K). Each is built as drawn 
 - **G, the tray at 667 (T1s):** the chip row drops and the tab bar folds into one button that opens the views.
 - **Added, not in the frames:** a menu ("···" on the opponent line: How to play, leave or close the room); "Skip" on a
   movement (the rules let a movement be skipped); Priya's banner and ghost road stay 1.86 s, as M16 says.
-- **H, motion:** every beat is built in CSS from its table (`lotr-table.css`, driven by `LotrGameScreen` comparing
-  each state with the one before, so both phones see the same and a reload replays nothing). Simplified, to answer:
-  M3's card flies towards the Played tab rather than to its exact stack; M12's chosen token doesn't travel to
-  your area (the sheet closes); M17–M21 play their flares and title, but the last hop onto Mount Doom isn't
-  replayed on the end screen.
+- **H, motion, in full:** the engine records what each move did (`state.events`: the card taken, cards turned over,
+  coins, Quest steps and bonuses, units, fights, movements, removals, fortresses, Alliance tokens, beacons lit and put
+  out, a new chapter). Each phone plays the events it hasn't seen, one beat after another, with design's durations,
+  easings and delays (`components/lotr/Beats.tsx`); the table shows the state as it was until each beat moves it on,
+  and a reload replays nothing. M5–M8 play in a panel over the structure, as design's beat stages draw them, since
+  the map isn't on the table. Priya's moves play the same beats on Sam's phone under M16's banner. M17–M21 play on
+  the end screen, which waits for the last move's beats. Under reduced motion every beat is a 120 ms fade.
+- **The lab** has `&auto=1`: the other seat plays legal moves by itself, to watch its beats from one phone.
 - **Checking:** `/#/lotr-lab` shows each real screen in a set situation (`src/screens/lotrLabScenarios.ts`), to
   shoot beside design's frames (`?frame=ID` on its screens page).
 
 ## Open
 
 - Play it on two phones: reconnecting mid-choice, the host leaving, a whole game.
-- The three motion simplifications above.
 - Home: its box is on More games (`moreOnly`).
 - Every card's id, the face-down ones included, is in the shared room state (as in 7 Wonders Duel), and so is the
   discard that Barad-dûr and the Wizards choose from "secretly".

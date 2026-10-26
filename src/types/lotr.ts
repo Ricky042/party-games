@@ -100,7 +100,7 @@ export interface Slot {
 
 /** Something a move still has to do, in order. The first one that needs the player's choice waits for it. */
 export type Step =
-  | { kind: 'coins'; by: string; n: number }
+  | { kind: 'coins'; by: string; n: number; why?: 'card' | 'bonus' | 'landmark' }
   | { kind: 'quest'; by: string; n: number }
   | { kind: 'units'; by: string; n: number; regions: Region[] }
   | { kind: 'fortress'; by: string; region: Region }
@@ -123,6 +123,28 @@ export type Choice =
   | { cardId: string }
   | { action: Maneuver }
   | { skip: true }
+
+/** What happened, in order, so both phones play the same beats (spec H, M1–M16). `n` counts up through the game. */
+export type LotrEvent = { n: number } & (
+  | { kind: 'take'; by: string; slot: number; cardId: string; what: 'play' | 'discard'; paid: number }
+  | { kind: 'reveal'; slots: number[] }
+  | { kind: 'coins'; by: string; amount: number; why: 'discard' | 'card' | 'bonus' | 'landmark' | 'chain' }
+  | { kind: 'loseCoin'; by: string; victim: string }
+  | { kind: 'quest'; by: string; from: number; to: number }
+  | { kind: 'bonus'; by: string; at: number; bonus: 'coin' | 'unit' | 'again' | 'removeFortress' }
+  | { kind: 'units'; by: string; region: Region; amount: number; fought: number }
+  | { kind: 'move'; by: string; from: Region; to: Region; fought: number }
+  | { kind: 'removeUnit'; by: string; region: Region }
+  | { kind: 'removeFortress'; by: string; region: Region }
+  | { kind: 'landmark'; by: string; id: string; paid: number }
+  | { kind: 'fortress'; by: string; region: Region }
+  | { kind: 'keep'; by: string; token: TokenPower; options: TokenPower[] }
+  | { kind: 'discardGrey'; by: string; cardId: string }
+  | { kind: 'fromDiscard'; by: string; cardId: string }
+  | { kind: 'lit'; by: string; key: string; on: boolean }
+  | { kind: 'again'; by: string }
+  | { kind: 'chapter'; chapter: Chapter }
+)
 
 export interface LotrState {
   gameType: 'lotr'
@@ -148,6 +170,9 @@ export interface LotrState {
   units: Record<Region, Record<string, number>>
   fortresses: Record<Region, string[]>
   steps: Step[]
+  /** the last moves' events (the most recent 60), and the count so far */
+  events: LotrEvent[]
+  seq: number
   /** the mover keeps the turn when the steps are done */
   again?: true
   winner?: { id: string | null; by: 'quest' | 'races' | 'conquest' | 'regions' }

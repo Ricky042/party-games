@@ -5,7 +5,7 @@
 //
 // The table: Sam (you, the host, the Fellowship) and Priya (Sauron), as in design's frames.
 import type { Choice, LotrState, Step } from '../types/lotr'
-import { CARDS, REGIONS, adjacent } from '../data/lotrCards'
+import { CARDS, LANDMARKS, REGIONS, adjacent } from '../data/lotrCards'
 import {
   buildInitialLotrState, buildLotrPlayer, cardPrice, choose, discardCard, isAvailable, landmarkPrice, normalizeLotr,
   opponentOf, playCard, startLotr, stepRegions, takeLandmark,
@@ -98,6 +98,9 @@ export const LOTR_SITUATIONS: LotrSituation[] = [
   { id: 'chapter3', title: 'Chapter III, Sam to play', build: () => playTo(st => st.chapter === 3 && st.turn === LOTR_LAB_ME && !st.steps.length && st.layout.filter(s => s.taken).length >= 4) },
   { id: 'priyaTurn', title: 'Chapter II, Priya to play (O1, from Sam\'s phone)', build: () => playTo(st => st.chapter === 2 && st.turn === LOTR_LAB_THEM && !st.steps.length && st.layout.filter(s => s.taken).length >= 9) },
   { id: 'choiceUnits', title: 'C1: Sam chooses where his units go', build: () => playTo(samToChoose('units')) },
+  { id: 'choiceFight', title: 'C1, into a fight: one of the regions holds Priya’s units', build: () => playTo(st => samToChoose('units')(st) && st.steps[0].kind === 'units' && st.steps[0].regions.some(r => (st.units[r][LOTR_LAB_THEM] ?? 0) > 0) && st.steps[0].regions.length === 2) },
+  { id: 'landmarkReady', title: 'Sam can afford a Landmark', build: () => playTo(st => st.turn === LOTR_LAB_ME && !st.steps.length && st.landmarksOpen.some(id => landmarkPrice(st, LOTR_LAB_ME, id).total <= st.players[LOTR_LAB_ME].coins && !!LANDMARKS[id].units)) },
+  { id: 'lastCard', title: 'Chapter I’s last card, Sam to play (M14 next)', build: () => playTo(st => st.chapter === 1 && st.turn === LOTR_LAB_ME && !st.steps.length && st.layout.filter(t => !t.taken).length === 1) },
   { id: 'choiceMove', title: 'C2: Sam makes a movement', build: () => playTo(samToChoose('move')) },
   { id: 'choiceRemove', title: 'C3: Sam removes an enemy unit', build: () => playTo(samToChoose('removeUnit')) },
   { id: 'choiceAlliance', title: 'C4: Sam chooses an Alliance token', build: () => playTo(samToChoose('tokens')) },

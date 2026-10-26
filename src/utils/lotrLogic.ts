@@ -7,7 +7,7 @@
 // token, a movement); `choose` answers it and runs on. When no steps are left the turn ends: the chapter may end,
 // and the turn passes (or stays, after a "take another turn").
 
-import type { Card, Choice, LotrPlayer, LotrState, Race, Region, Side, Skill, Slot, Step, TokenPower } from '../types/lotr'
+import type { Card, Choice, LotrEvent, LotrPlayer, LotrState, Race, Region, Side, Skill, Slot, Step, TokenPower } from '../types/lotr'
 import { AGE_SHAPES, coverMap, startsFaceUp } from '../components/duel/shapes'
 import {
   CARDS, CHAPTER_CARDS, FORTRESSES_EACH, LANDMARKS, LANDMARKS_LIST, ONCE_TOKENS, QUEST_BONUSES, QUEST_END, RACES, REGIONS,
@@ -40,7 +40,7 @@ export function buildInitialLotrState(roomCode: string, hostId: string, hostName
     layout: [], discard: [], landmarksOpen: [], landmarkStack: [],
     tokenStacks: Object.fromEntries(RACES.map(r => [r, []])) as unknown as LotrState['tokenStacks'],
     ...emptyBoard(),
-    steps: [],
+    steps: [], events: [], seq: 0,
   }
 }
 
@@ -69,6 +69,8 @@ export function normalizeLotr(raw: unknown): LotrState {
     tokenStacks: Object.fromEntries(RACES.map(r => [r, arr<TokenPower>(g.tokenStacks?.[r])])) as LotrState['tokenStacks'],
     units: Object.fromEntries(REGIONS.map(r => [r, { ...(g.units?.[r] ?? {}) }])) as LotrState['units'],
     fortresses: Object.fromEntries(REGIONS.map(r => [r, arr<string>(g.fortresses?.[r])])) as LotrState['fortresses'],
+    events: arr<LotrEvent>(g.events).map(e => (e.kind === 'reveal' ? { ...e, slots: arr<number>(e.slots) } : e.kind === 'keep' ? { ...e, options: arr<TokenPower>(e.options) } : e)),
+    seq: g.seq ?? 0,
     steps: arr<Step>(g.steps).map(s => ('options' in s ? { ...s, options: arr<TokenPower>(s.options) } : s.kind === 'units' ? { ...s, regions: arr<Region>(s.regions) } : s)),
   }
 }
@@ -76,6 +78,30 @@ export function normalizeLotr(raw: unknown): LotrState {
 // ── helpers ────────────────────────────────────────────────────────────────────────────────────────
 
 const tidy = (st: LotrState): LotrState => JSON.parse(JSON.stringify(st))
+
+/** Record what happened (spec H): every phone plays the events it hasn't seen, in order. Keeps the last 60. */
+type EventBody = LotrEvent extends infer E ? E extends LotrEvent ? Omit<E, 'n'> : never : never
+function ev(s: LotrState, e: EventBody) {
+  s.seq = (s.seq ?? 0) + 1
+  s.events = [...(s.events ?? []), { ...e, n: s.seq } as LotrEvent].slice(-60)
+}
+
+/** Who has which Race brazier and Region beacon lit, as keys ("pid race elves", "pid region arnor"). */
+function litSnap(s: LotrState): Set<string> {
+  const k = new Set<string>()
+  for (const pid of s.seatOrder) {
+    const p = s.players[pid]
+    if (!p) continue
+    for (const c of p.cards) { const r = CARDS[c]?.race; if (r) k.add(`${pid} race ${r}`) }
+    for (const r of REGIONS) if (isPresent(s, pid, r)) k.add(`${pid} region ${r}`)
+  }
+  return k
+}
+function emitLit(s: LotrState, before: Set<string>) {
+  const after = litSnap(s)
+  for (const k of after) if (!before.has(k)) { const [by, , key] = k.split(' '); ev(s, { kind: 'lit', by, key, on: true }) }
+  for (const k of before) if (!after.has(k)) { const [by, , key] = k.split(' '); ev(s, { kind: 'lit', by, key, on: false }) }
+}
 
 function shuffled<T>(xs: T[], rng: Rng): T[] {
   const a = [...xs]
@@ -185,9 +211,11 @@ function dealChapter(s: LotrState, chapter: 1 | 2 | 3, rng: Rng) {
   s.discard.push(...ids.slice(AGE_SHAPES[chapter].length))
 }
 
-function takeSlot(s: LotrState, i: number) {
+function takeSlot(s: LotrState, i: number): number[] {
   s.layout[i].taken = true
-  s.layout.forEach(t => { if (!t.taken && !t.faceUp && t.coveredBy.every(j => s.layout[j].taken)) t.faceUp = true })
+  const turned: number[] = []
+  s.layout.forEach((t, k) => { if (!t.taken && !t.faceUp && t.coveredBy.every(j => s.layout[j].taken)) { t.faceUp = true; turned.push(k) } })
+  return turned
 }
 
 function refillLandmarks(s: LotrState) {
@@ -221,6 +249,7 @@ export function startLotr(st: LotrState, rng: Rng): LotrState | null {
   s.discard = []
   dealChapter(s, 1, rng)
   s.steps = []
+  s.events = []
   s.phase = 'playing'
   s.turn = sauron
   delete s.again; delete s.winner; delete s.last
@@ -236,27 +265,34 @@ export function playCard(st: LotrState, pid: string, i: number, rng: Rng): LotrS
   const price = cardPrice(st, pid, card)
   if (st.players[pid].coins < price.total) return null
   const s = tidy(st)
+  const snap = litSnap(s)
   const p = s.players[pid]
   p.coins -= price.total
-  takeSlot(s, i)
+  const turned = takeSlot(s, i)
+  ev(s, { kind: 'take', by: pid, slot: i, cardId: card.id, what: 'play', paid: price.total })
+  if (turned.length) ev(s, { kind: 'reveal', slots: turned })
   p.cards.push(card.id)
-  if (price.chained && has(p, 'hobbitsChainCoins')) p.coins += 3
+  if (price.chained && has(p, 'hobbitsChainCoins')) { p.coins += 3; ev(s, { kind: 'coins', by: pid, amount: 3, why: 'chain' }) }
   s.last = { by: pid, what: 'play', cardId: card.id }
   s.steps = effectsOf(s, pid, card)
-  return run(s, rng)
+  return run(s, rng, snap)
 }
 
 /** Take an available card and discard it, face down, for coins. */
 export function discardCard(st: LotrState, pid: string, i: number, rng: Rng): LotrState | null {
   if (!canAct(st, pid) || !isAvailable(st, i) || !st.layout[i].faceUp) return null
   const s = tidy(st)
+  const snap = litSnap(s)
   const gain = discardValue(s, pid)
-  s.players[pid].coins += gain
   s.discard.push(s.layout[i].cardId)
-  takeSlot(s, i)
+  const turned = takeSlot(s, i)
+  ev(s, { kind: 'take', by: pid, slot: i, cardId: st.layout[i].cardId, what: 'discard', paid: 0 })
+  if (turned.length) ev(s, { kind: 'reveal', slots: turned })
+  s.players[pid].coins += gain
+  ev(s, { kind: 'coins', by: pid, amount: gain, why: 'discard' })
   s.last = { by: pid, what: 'discard', cardId: st.layout[i].cardId, coins: gain }
   s.steps = []
-  return run(s, rng)
+  return run(s, rng, snap)
 }
 
 /** Take a face-up Landmark: pay, place its Fortress (and units), then its effects. No tile replaces it until the chapter ends. */
@@ -266,9 +302,11 @@ export function takeLandmark(st: LotrState, pid: string, landmarkId: string, rng
   const price = landmarkPrice(st, pid, landmarkId)
   if (st.players[pid].coins < price.total) return null
   const s = tidy(st)
+  const snap = litSnap(s)
   const p = s.players[pid]
   const lm = LANDMARKS[landmarkId]
   p.coins -= price.total
+  ev(s, { kind: 'landmark', by: pid, id: landmarkId, paid: price.total })
   s.landmarksOpen = s.landmarksOpen.filter(id => id !== landmarkId)
   p.landmarks.push(landmarkId)
   s.last = { by: pid, what: 'landmark', landmarkId }
@@ -277,14 +315,14 @@ export function takeLandmark(st: LotrState, pid: string, landmarkId: string, rng
   for (const e of lm.effects) {
     if (e.kind === 'fromDiscard') steps.push({ kind: 'fromDiscard', by: pid })
     if (e.kind === 'moves') for (let k = 0; k < e.n; k++) steps.push({ kind: 'move', by: pid })
-    if (e.kind === 'coins') steps.push({ kind: 'coins', by: pid, n: e.n })
+    if (e.kind === 'coins') steps.push({ kind: 'coins', by: pid, n: e.n, why: 'landmark' })
     if (e.kind === 'raceTokens') steps.push({ kind: 'raceTokens', by: pid })
     if (e.kind === 'discardGrey') steps.push({ kind: 'discardGrey', by: pid })
     if (e.kind === 'quest') steps.push({ kind: 'quest', by: pid, n: e.n })
   }
   if (has(p, 'dwarvesLandmarkAgain')) steps.push({ kind: 'again', by: pid })
   s.steps = steps
-  return run(s, rng)
+  return run(s, rng, snap)
 }
 
 /** What playing a card does, as steps (with the Alliance tokens' boosts). */
@@ -339,13 +377,14 @@ function allianceSteps(s: LotrState, pid: string, race: Race): Step[] {
 // ── the board ──────────────────────────────────────────────────────────────────────────────────────
 
 /** Units arriving in a region: any enemy units there fight them off one for one. */
-function arrive(s: LotrState, pid: string, r: Region, n: number) {
+function arrive(s: LotrState, pid: string, r: Region, n: number): number {
   const enemy = opponentOf(s, pid)
   const mine = unitsIn(s, r, pid) + n
   const theirs = unitsIn(s, r, enemy)
   const lost = Math.min(mine, theirs)
   setUnits(s, r, pid, mine - lost)
   setUnits(s, r, enemy, theirs - lost)
+  return lost
 }
 function setUnits(s: LotrState, r: Region, pid: string, n: number) {
   if (n > 0) s.units[r][pid] = n
@@ -355,14 +394,19 @@ function setUnits(s: LotrState, r: Region, pid: string, n: number) {
 function questAdvance(s: LotrState, pid: string, n: number): Step[] {
   const p = s.players[pid]
   const bonus: Step[] = []
+  const from = p.quest
+  const bonuses: { at: number; bonus: 'coin' | 'unit' | 'again' | 'removeFortress' }[] = []
   for (let k = 0; k < n && p.quest < QUEST_END; k++) {
     p.quest++
     const b = QUEST_BONUSES.find(q => q.at === p.quest)
-    if (b?.kind === 'coin') bonus.push({ kind: 'coins', by: pid, n: 1 })
+    if (b) bonuses.push({ at: p.quest, bonus: b.kind })
+    if (b?.kind === 'coin') bonus.push({ kind: 'coins', by: pid, n: 1, why: 'bonus' })
     if (b?.kind === 'unit') bonus.push({ kind: 'units', by: pid, n: 1, regions: [...REGIONS] })
     if (b?.kind === 'again') bonus.push({ kind: 'again', by: pid })
     if (b?.kind === 'removeFortress') bonus.push({ kind: 'removeFortress', by: pid })
   }
+  if (p.quest !== from) ev(s, { kind: 'quest', by: pid, from, to: p.quest })
+  for (const b of bonuses) ev(s, { kind: 'bonus', by: pid, ...b })
   if (p.quest >= QUEST_END) s.winner = { id: pid, by: 'quest' }
   return bonus
 }
@@ -391,8 +435,11 @@ function checkWin(s: LotrState) {
 }
 
 /** Does every step that needs no choice; stops at one that does, or ends the turn. */
-function run(s: LotrState, rng: Rng): LotrState {
+function run(s: LotrState, rng: Rng, before?: Set<string>): LotrState {
+  let snap = before ?? litSnap(s)
   for (;;) {
+    emitLit(s, snap)
+    snap = litSnap(s)
     checkWin(s)
     if (s.winner) {
       s.phase = 'ended'
@@ -405,18 +452,30 @@ function run(s: LotrState, rng: Rng): LotrState {
     const p = s.players[step.by]
     const enemy = opponentOf(s, step.by)
     switch (step.kind) {
-      case 'coins': p.coins += step.n; s.steps.shift(); continue
+      case 'coins': p.coins += step.n; s.steps.shift(); ev(s, { kind: 'coins', by: step.by, amount: step.n, why: step.why ?? 'card' }); continue
       case 'quest': { s.steps.shift(); s.steps.unshift(...questAdvance(s, step.by, step.n)); continue }
       case 'fortress':
         s.steps.shift()
-        if (fortressesOnBoard(s, step.by) < FORTRESSES_EACH && !s.fortresses[step.region].includes(step.by)) s.fortresses[step.region].push(step.by)
+        if (fortressesOnBoard(s, step.by) < FORTRESSES_EACH && !s.fortresses[step.region].includes(step.by)) {
+          s.fortresses[step.region].push(step.by)
+          ev(s, { kind: 'fortress', by: step.by, region: step.region })
+        }
         continue
-      case 'loseCoin': s.players[enemy].coins = Math.max(0, s.players[enemy].coins - 1); s.steps.shift(); continue
-      case 'again': s.again = true; s.steps.shift(); continue
+      case 'loseCoin':
+        s.steps.shift()
+        if (s.players[enemy].coins > 0) { s.players[enemy].coins -= 1; ev(s, { kind: 'loseCoin', by: step.by, victim: enemy }) }
+        continue
+      case 'again': s.again = true; s.steps.shift(); ev(s, { kind: 'again', by: step.by }); continue
       case 'units': {
         const regions = stepRegions(s, step)
         if (!regions.length) { s.steps.shift(); continue }
-        if (regions.length === 1) { s.steps.shift(); arrive(s, step.by, regions[0], Math.min(step.n, unitsInReserve(s, step.by))); continue }
+        if (regions.length === 1) {
+          s.steps.shift()
+          const amount = Math.min(step.n, unitsInReserve(s, step.by))
+          const fought = arrive(s, step.by, regions[0], amount)
+          ev(s, { kind: 'units', by: step.by, region: regions[0], amount, fought })
+          continue
+        }
         return tidy(s)
       }
       case 'move': case 'removeUnit': case 'removeFortress':
@@ -437,6 +496,7 @@ function endTurn(s: LotrState, rng: Rng): LotrState {
     if (s.chapter === 3) return endGame(s)
     dealChapter(s, (s.chapter + 1) as 2 | 3, rng)
     refillLandmarks(s)
+    ev(s, { kind: 'chapter', chapter: s.chapter })
   }
   s.turn = s.again ? pid : opponentOf(s, pid)
   delete s.again
@@ -463,6 +523,7 @@ export function choose(st: LotrState, pid: string, choice: Choice, rng: Rng): Lo
   const step = waitingFor(st, pid)
   if (!step) return null
   const s = tidy(st)
+  const snap = litSnap(s)
   const p = s.players[pid]
   const enemy = opponentOf(s, pid)
   const rest = () => { s.steps.shift() }
@@ -470,23 +531,30 @@ export function choose(st: LotrState, pid: string, choice: Choice, rng: Rng): Lo
   switch (step.kind) {
     case 'units': {
       if (!('region' in choice) || !regionOk(choice.region)) return null
-      rest(); arrive(s, pid, choice.region, Math.min(step.n, unitsInReserve(s, pid)))
+      rest()
+      const amount = Math.min(step.n, unitsInReserve(s, pid))
+      const fought = arrive(s, pid, choice.region, amount)
+      ev(s, { kind: 'units', by: pid, region: choice.region, amount, fought })
       break
     }
     case 'move': {
       if ('skip' in choice) { rest(); break }
       if (!('from' in choice) || !regionOk(choice.from) || !adjacent(choice.from, choice.to)) return null
-      rest(); setUnits(s, choice.from, pid, unitsIn(s, choice.from, pid) - 1); arrive(s, pid, choice.to, 1)
+      rest(); setUnits(s, choice.from, pid, unitsIn(s, choice.from, pid) - 1)
+      const fought = arrive(s, pid, choice.to, 1)
+      ev(s, { kind: 'move', by: pid, from: choice.from, to: choice.to, fought })
       break
     }
     case 'removeUnit': {
       if (!('region' in choice) || !regionOk(choice.region)) return null
       rest(); setUnits(s, choice.region, enemy, unitsIn(s, choice.region, enemy) - 1)
+      ev(s, { kind: 'removeUnit', by: pid, region: choice.region })
       break
     }
     case 'removeFortress': {
       if (!('region' in choice) || !regionOk(choice.region)) return null
       rest(); s.fortresses[choice.region] = s.fortresses[choice.region].filter(id => id !== enemy)
+      ev(s, { kind: 'removeFortress', by: pid, region: choice.region })
       break
     }
     case 'tokens': {
@@ -495,6 +563,7 @@ export function choose(st: LotrState, pid: string, choice: Choice, rng: Rng): Lo
       // the others go back, face down, on top of their stacks
       for (const t of step.options.filter(o => o !== choice.token).reverse()) s.tokenStacks[TOKENS[t].race].unshift(t)
       p.tokens.push(choice.token)
+      ev(s, { kind: 'keep', by: pid, token: choice.token, options: [...step.options] })
       s.steps.unshift(...tokenSteps(pid, choice.token))
       break
     }
@@ -509,6 +578,7 @@ export function choose(st: LotrState, pid: string, choice: Choice, rng: Rng): Lo
       rest()
       s.players[enemy].cards = s.players[enemy].cards.filter(id => id !== choice.cardId)
       s.discard.push(choice.cardId)
+      ev(s, { kind: 'discardGrey', by: pid, cardId: choice.cardId })
       break
     }
     case 'fromDiscard': {
@@ -516,6 +586,7 @@ export function choose(st: LotrState, pid: string, choice: Choice, rng: Rng): Lo
       rest()
       s.discard = s.discard.filter(id => id !== choice.cardId)
       p.cards.push(choice.cardId)
+      ev(s, { kind: 'fromDiscard', by: pid, cardId: choice.cardId })
       s.steps.unshift(...effectsOf(s, pid, CARDS[choice.cardId]))
       break
     }
@@ -527,7 +598,7 @@ export function choose(st: LotrState, pid: string, choice: Choice, rng: Rng): Lo
     }
     default: return null
   }
-  return run(s, rng)
+  return run(s, rng, snap)
 }
 
 /** An Ents or Wizards token acts once, when taken. */

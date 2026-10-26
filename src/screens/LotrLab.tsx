@@ -18,5 +18,5 @@ export default function LotrLab() {
       </div>
     )
   }
-  return <LotrScreen key={`${s}-${seat}`} situation={s} seat={seat} />
+  return <LotrScreen key={`${s}-${seat}`} situation={s} seat={seat} auto={q.get('auto') === '1'} />
 }
