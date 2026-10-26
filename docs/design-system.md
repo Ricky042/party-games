@@ -45,8 +45,10 @@ settings in a `SettingsStrip` that opens a sheet. No lobby has a Share button: t
 
 ## Design handoffs
 
-The claude.ai/design project "Party Games" holds the core shared parts as a design system (#128); how to re-sync
-it is in `.design-sync/NOTES.md`. Briefs for Design are in `docs/briefs/`.
+The claude.ai/design project "Party Games" is the design system for the whole app (#128, #182): the shared parts,
+the lobbies and Home, then a group per game (each part's group is set in `.design-sync/docs/<Name>.md`). How to
+re-sync it is in `.design-sync/NOTES.md`; run `/design-sync` after changing a synced part. Briefs for Design are in
+`docs/briefs/`.
 
 Design arrives as a handoff folder under `design_handoff_party_games/final_A/` (not in git), usually with component
 code to use as given. Rejected and not to be built unless asked: the day screens of round 10 (`final_A/day/`) and the

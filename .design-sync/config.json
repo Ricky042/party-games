@@ -57,8 +57,110 @@
     },
     "TopStrip": {
       "cardMode": "column"
+    },
+    "LobbyLayout": {
+      "cardMode": "single",
+      "viewport": "423x860"
+    },
+    "TabletopScene": {
+      "cardMode": "single",
+      "viewport": "423x860"
+    },
+    "MoreGamesScene": {
+      "cardMode": "single",
+      "viewport": "423x860"
+    },
+    "WaitingTray": {
+      "cardMode": "column"
+    },
+    "DrainBar": {
+      "cardMode": "column"
+    },
+    "OpenSeat": {
+      "cardMode": "column"
+    },
+    "MiniCard": {
+      "cardMode": "column"
+    },
+    "AlignmentChip": {
+      "cardMode": "column"
+    },
+    "Field": {
+      "cardMode": "column"
+    },
+    "CodeEntry": {
+      "cardMode": "column"
+    },
+    "Segmented": {
+      "cardMode": "column"
+    },
+    "Stepper": {
+      "cardMode": "column"
+    },
+    "SelectRow": {
+      "cardMode": "column"
+    },
+    "EmptyState": {
+      "cardMode": "column"
+    },
+    "ErrorState": {
+      "cardMode": "column"
+    },
+    "TokenGrid": {
+      "cardMode": "column"
+    },
+    "SettingsStrip": {
+      "cardMode": "column"
+    },
+    "SettingRow": {
+      "cardMode": "column"
+    },
+    "SettingNote": {
+      "cardMode": "column"
+    },
+    "CodeBlock": {
+      "cardMode": "column"
+    },
+    "JoinedRow": {
+      "cardMode": "column"
+    },
+    "PaperSeats": {
+      "cardMode": "column"
+    },
+    "GameBox": {
+      "cardMode": "column"
+    },
+    "PlaceCard": {
+      "cardMode": "column"
+    },
+    "HangingLamp": {
+      "cardMode": "column"
+    },
+    "SketchbookScene": {
+      "cardMode": "single",
+      "viewport": "423x860"
+    },
+    "DossierScene": {
+      "cardMode": "single",
+      "viewport": "423x860"
+    },
+    "PubScene": {
+      "cardMode": "single",
+      "viewport": "423x860"
+    },
+    "DoorsScene": {
+      "cardMode": "single",
+      "viewport": "423x860"
+    },
+    "BoardScene": {
+      "cardMode": "single",
+      "viewport": "423x860"
+    },
+    "BoardSide": {
+      "cardMode": "column"
     }
   },
+  "docsDir": "../.design-sync/docs",
   "guidelinesGlob": [
     "../docs/design-context.md"
   ],

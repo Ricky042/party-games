@@ -4,7 +4,7 @@ The short, current picture. Standing rules and the map of the other docs are in 
 in `docs/games/`; the history is in `docs/decisions.md`. Keep this file under a page: when something here is done,
 remove it rather than adding to it.
 
-Last updated 2026-10-20.
+Last updated 2026-10-26.
 
 ## The games
 
@@ -24,7 +24,22 @@ Last updated 2026-10-20.
 
 Home: the stack is Clocktower, Fake Artist, What On Earth, Harmonies, 7 Wonders Duel; beside it, Wingspan Pocket (a coming-soon placeholder, #133) and the DC Deck-Building Game. Spyfall and Two Rooms are on More games.
 
-## Now: Justice League Dark (the DC game's second set)
+## Now: design and code in step, then 7 Wonders Duel and Lord of the Rings Duel
+
+Started 2026-10-26. The order the user set:
+
+1. **Give Claude Design the whole app (#182).** One project, a group per game. Done: Shared, Lobby, Home and the
+   five lobby objects (47 parts, synced). Next: Duel, Clocktower (not Prey), Harmonies, DC, and each game's real
+   screens in set situations; then `/design-sync`.
+2. **7 Wonders Duel's kinks.** Bugs: the front row isn't in the pile's left-to-right order (`Play.tsx` lists open
+   cards in structure order); "reveals N" is sometimes missing when cards will turn over. Then a design round:
+   See all, which science token was taken, Wonders being built, what you can afford; and the motion built in full.
+3. **The pipeline:** handoffs in the repo, a side-by-side check of design's frames against the app, no silent
+   simplification (each spec item built or answered).
+4. **Lord of the Rings: Duel for Middle-earth**, on More games only, with a full design round; rules and card data
+   from the rulebook.
+
+## Justice League Dark (the DC game's second set)
 
 Started 2026-10-20. Read `docs/games/dc-jld.md` (the rules, the rulings, what's built, what isn't) and `docs/games/dc.md`.
 Done (2026-10-21): the card data, the design round (`design_handoff_party_games/final_A/dc-jld/`, local only), the
@@ -33,13 +48,15 @@ and the screens, in the existing Newsstand layouts with a night edition. Next:
 
 - **Design round 3 is built** (2026-10-22, #177): the rack's grid, watching's ribbon and sheet, the Your-cards spread,
   the mystic motion. Handoff in `design_handoff_party_games/final_A/dc-jld-2/` (local); what was simplified is listed
-  in `dc-jld.md`. Run `/design-sync` once to push the fixed design-system build.
+  in `dc-jld.md`.
 - **Keep playing it on phones** and check 375 × 667. The rulings where the cards are vague are listed in `dc-jld.md`:
   confirm or change. Solo test mode with the new set is untried.
 - **Maybe later:** the separate Justice League Dark Expansion (Circe and the villain characters, Super Hero Nemeses,
   Cursed Weaknesses, the 2-v-2 Team variant); not started.
 
 ## Most recent work
+
+- **2026-10-26:** Claude Design's "Party Games" project now holds the whole shared system, grouped: lobbies, Home, every lobby object (#182).
 
 - **2026-10-21:** DC: Justice League Dark built through step 6 of its plan: card data in code, the engine split for two sets, the set's rules and every card, the screens in a night edition (#161–164).
 

@@ -7,6 +7,13 @@ Project: https://claude.ai/design/p/2cedc396-6809-4042-85e5-2996a903ca17
   from the local cache, so nothing was re-authored. Another account change means the same: create a project, re-pin
   `projectId`, rebuild, upload everything.
 
+- **2026-10-26: one project for every game, grouped.** The user chose one design system for the whole app rather
+  than one per game. Each part has a doc in `.design-sync/docs/<Name>.md` (`cfg.docsDir`) whose `category` sets its
+  group (Shared, Lobby, Home, then one per game: Fake Artist, Spyfall, Skull, Two Rooms, What On Earth so far;
+  Clocktower, 7 Wonders Duel, Harmonies and DC to come). A new part needs a doc there or it lands in `general`.
+  47 parts after this sync. The project also holds design's own work (`design_handoff_jld*/`, `templates/`,
+  `uploads/`, `screenshots/`): never put those paths in a plan's deletes.
+
 ## How this repo is synced
 
 - The app is not a component library and has no Storybook. `design-system/` is a small package that re-exports
@@ -15,10 +22,12 @@ Project: https://claude.ai/design/p/2cedc396-6809-4042-85e5-2996a903ca17
 - Build before syncing: `npm run build && node design-system/build.mjs` (the stylesheet is the app's own compiled
   CSS from `dist/assets`, with the Google Fonts import from `index.html` put first).
 - Converter: `--entry ./design-system/dist/index.js --node-modules ./node_modules`.
-- The first sync (2026-10-14) was scoped to the core only: 16 parts. About 35 other exports in
-  `src/design/components` (seating oval and plan, medallions, lobby frame and controls, Home's tabletop scene, the
-  lobby objects) are not synced yet. A game with its own look (7 Wonders Duel today, Harmonies later) is meant to
-  get its own project when it is designed for, not to be added here.
+- The first sync (2026-10-14) was scoped to the core only: 16 parts. The 2026-10-26 sync added the lobby frame
+  and controls, Home's tabletop scene and the five lobby objects. Still not synced: the seating oval and plan,
+  medallions, clock face and HUD (they go in the Clocktower group), and every game's own components and screens.
+- Values the design agent needs are exported lower-case from `design-system/src/index.ts`: `mainGames` and
+  `homeExtras` (built exactly as HomeScreen builds them), `moreGames`, `tabletop`, and the lobby objects' colours
+  (`sketchPad`, `dossier`, `pub`, `doors`, `board`).
 
 ## Gotchas
 
@@ -28,11 +37,13 @@ Project: https://claude.ai/design/p/2cedc396-6809-4042-85e5-2996a903ca17
   that one error and `index.ts` re-exports it as `type` with an explicit type. Any other error fails the build.
 - `GameThemeProvider` is the `cfg.provider`; with no `flavor` it gives the hub lamp. Previews that want a game's
   colours wrap themselves in a second `GameThemeProvider flavor={getGame(id)}`.
-- The preview card adds a 24 px margin, so a full-screen preview must be 48 px shorter than its card viewport
-  (`Screen`: minHeight 619 in a 375 × 667 card), and anything `position: fixed` (`Sheet`) needs a parent with
-  `transform: translateZ(0)` and a set height or its bottom is cut off.
-- Playwright must match the Chromium already cached in `%LOCALAPPDATA%\ms-playwright` (build 1228 →
-  `playwright@1.61.0` in `.ds-sync/`).
+- The preview card adds a 24 px margin on every side, so a full-screen preview must be 48 px smaller than its card
+  viewport (`Screen`: minHeight 619 in a 375 × 667 card). Whole phones (Home, More games, lobbies) use a
+  423 × 860 card holding a 375 × 812 box. Anything `position: fixed` (`Sheet`, `LobbyLayout`'s fixed-height
+  `Screen`) needs a parent with `transform: translateZ(0)` and a set height, plus `'--pg-app-h'` for the screen.
+- Playwright must match the Chromium in `%LOCALAPPDATA%\ms-playwright` (build 1228 → `playwright@1.61.0` in
+  `.ds-sync/`). On 2026-10-26 the 1228 headless shell had gone from the cache; `npx playwright install
+  chromium-headless-shell` from `.ds-sync/` put it back.
 - Windows: write preview files with the editor, not shell heredocs (quoting broke a batch).
 
 - Design's token check: `build.mjs` adds `/* @kind other */` before every custom property in `styles.css`. Tailwind's

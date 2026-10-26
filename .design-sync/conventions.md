@@ -39,6 +39,21 @@ Do not use `Screen`'s `fixedHeight` in a design: it pins the screen to the brows
 `minHeight` instead. `Sheet` and `Toast` are fixed to the window too: put them in a box with
 `transform: 'translateZ(0)'` and a set height to keep them inside a frame.
 
+## What's here: one design system, grouped by game
+
+The parts are grouped. **Shared** and **Lobby** are used by every game drawn with the lamp; **Home** is the hub (Home,
+More games, Create room's box, Join room). Each game then has its own group with the parts only it uses, starting
+with its lobby object. Build a game's screen from its own group first, then Shared. Never use one game's parts in
+another game.
+
+- **Home:** `TabletopScene` is the whole of Home (pass `mainGames` and `homeExtras`); `MoreGamesScene` is More games
+  (`moreGames()`). At most five games on the stack and two beside it.
+- **A lobby** is always `LobbyLayout`. A game with a lobby object passes it as `scene` (Fake Artist
+  `SketchbookScene`, Spyfall `DossierScene`, Skull `PubScene`, Two Rooms `DoorsScene` around a `TokenGrid`, What On
+  Earth `BoardScene` around a `TokenGrid` or two `BoardSide`s); otherwise pass `seats={<TokenGrid … />}`. Settings
+  go in one `SettingsStrip` (`strip`) that opens a `Sheet`; the page never scrolls. `LobbyLayout` is fixed-height:
+  in a design, hold it in a 375 × 812 box with `transform: 'translateZ(0)'` and `'--pg-app-h': '812px'`.
+
 ## Styling: inline styles from the tokens, no class names
 
 There is no utility-class vocabulary to write. Style your own layout with inline `style` objects built from the
@@ -69,5 +84,5 @@ exported tokens; the components style themselves.
 
 ## Where the truth is
 
-`components/general/<Name>/<Name>.prompt.md` and `.d.ts` for each part's props; `guidelines/design-context.md` for
+`components/<group>/<Name>/<Name>.prompt.md` and `.d.ts` for each part's props and when to use it; `guidelines/design-context.md` for
 the system's rules; `styles.css` (and `_ds_bundle.css` behind it) for the motion classes the components use.
