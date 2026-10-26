@@ -6,7 +6,7 @@ const Frame = ({ children }: { children: React.ReactNode }) => <div style={{ pos
 
 // How many of each character type a table of that size gets, as tarot cards (the séance shows a line of text
 // instead until there are enough players).
-const box = { position: 'relative', width: 375, height: 150, overflow: 'hidden', transform: 'translateZ(0)', padding: 16, boxSizing: 'border-box', display: 'flex', justifyContent: 'center' } as CSSProperties
+const box = { position: 'relative', width: 375, height: 240, overflow: 'hidden', transform: 'translateZ(0)', padding: 16, boxSizing: 'border-box', display: 'flex', justifyContent: 'center' } as CSSProperties
 const note = 'Roles are dealt once there are 5 to 15 players.'
 export const SevenPlayers = () => (
   <Frame><GameThemeProvider flavor={getGame('botc')} skyPhase="lobby"><div style={box}><TarotCounts counts={clocktower.roleCounts(7)} pending={note} /></div></GameThemeProvider></Frame>

@@ -6,6 +6,7 @@
 // The table: Sam (you, the host), Priya, Dela, Marcus, Jo, Kit.
 import type { FAGameState } from '../types/fakeArtist'
 import type { SpyfallGameState } from '../types/spyfall'
+import type { WOEGameState } from '../types/whatOnEarth'
 import { GAME_DEFS } from '../hooks/gameDefs'
 import { normalizeFAGame, normalizeSkullGame, normalizeSpyfallGame, normalizeTRBGame, normalizeWOEGame } from '../hooks/normalize'
 import { flattenForFirebase } from '../utils/firebasePaths'
@@ -13,7 +14,7 @@ import { resolveFAGuessPhase, startFADrawing, startFAGame, submitFADecoy, submit
 import { beginSpyfallSetup, callSpyfallVote, castSpyfallVote, resolveSpyfallRoundTimeout } from '../utils/spyfallLogic'
 import { startRound } from '../utils/skullLogic'
 import { advanceTRBRound, startTRBGame } from '../utils/twoRoomsLogic'
-import { markWOEGuess, resolveWOETurn, startWOEGame, startWOETeamGame } from '../utils/woeGameLogic'
+import { WOE_REVEAL_MS, markWOEGuess, resolveWOETurn, startWOEGame, startWOETeamGame } from '../utils/woeGameLogic'
 import { applyPaths } from './labPaths'
 import { withSeed } from './botcLabScenarios'
 
@@ -35,6 +36,12 @@ function lobby<T>(key: Key, normalize: (raw: unknown) => T): T {
     st = applyRoom(st, { players: { [id]: def.player(id, name, false, i + 1) }, seatOrder: [...seats, id] }, normalize)
   })
   return st
+}
+
+/** What On Earth: the clock past the turn's "Get ready" screen (WOE_REVEAL_MS), so the turn itself shows. Time
+ *  passing, not a move: the turn ends no later than it would by waiting. */
+function revealOver(st: WOEGameState): WOEGameState {
+  return st.turnTimerEndsAt == null ? st : { ...st, turnTimerEndsAt: st.turnTimerEndsAt - WOE_REVEAL_MS }
 }
 
 // ── Fake Artist ────────────────────────────────────────────────────────────────────────────────────────────
@@ -131,13 +138,13 @@ export const LAMP_SITUATIONS: LampSituation[] = [
         if (alien) for (let g = 0; g < 2; g++) st = applyRoom(st, markWOEGuess(st, alien) as Record<string, unknown>, normalizeWOEGame)
         st = applyRoom(st, resolveWOETurn(st) as Record<string, unknown>, normalizeWOEGame)
       }
-      return st
+      return revealOver(st)
     }) },
   { game: 'whatOnEarth', id: 'woeTeams', title: 'What On Earth: teams', note: 'Green against blue.',
     build: () => withSeed(WOE_SEED, () => {
       const st = lobby('whatOnEarth', normalizeWOEGame)
       const ids = st.seatOrder
-      return applyRoom(st, startWOETeamGame(st, ids.filter((_, i) => i % 2 === 0), ids.filter((_, i) => i % 2 === 1), false) as Record<string, unknown>, normalizeWOEGame)
+      return revealOver(applyRoom(st, startWOETeamGame(st, ids.filter((_, i) => i % 2 === 0), ids.filter((_, i) => i % 2 === 1), false) as Record<string, unknown>, normalizeWOEGame))
     }) },
 ]
 

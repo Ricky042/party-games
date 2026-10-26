@@ -29,9 +29,7 @@ Home: the stack is Clocktower, Fake Artist, What On Earth, Harmonies, 7 Wonders 
 Started 2026-10-26. The order the user set:
 
 1. **Give Claude Design the whole app (#182, #183).** One project, a group per game, every game's real screens in
-   situations played through its rules: 138 parts built and checked. Synced so far: the first 47. Next: run
-   `/design-sync` to upload the rest (the Claude account changed on 2026-10-26: check the "Party Games" project is
-   still reachable, `.design-sync/NOTES.md`).
+   situations played through its rules: all 138 parts synced (#185). Done.
 2. **7 Wonders Duel's kinks.** Bugs: the front row isn't in the pile's left-to-right order (`Play.tsx` lists open
    cards in structure order); "reveals N" is sometimes missing when cards will turn over. Seen in the design
    previews (2026-10-26): the end screen's two-line title ("You take their capital") is covered by the panel under

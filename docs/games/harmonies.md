@@ -34,3 +34,5 @@ A landscape-building tile game for 1 to 4 seats, any of which can be a bot (exce
 - **Solo test mode** covers Harmonies, 1 to 4 seats (#93).
 - **Small things:** if you could take an animal card and haven't, a notice says so once your tokens are down and End turn asks first (`couldTakeCard`, #145); each animal card has a strip in the colour of the token its cube goes on (`cardGround`, #103); the current player's chip keeps its score (#104); a building in a habitat takes any base (`stackMatches`, #95).
 - **To re-measure:** the Hard bot's settings (#97) were tuned under the old river rule.
+- **Seen in the design previews (2026-10-26):** a large Nature's Spirit card (240 × 336) clips a long text (the
+  mountain goat's runs past the card's foot); a compact animal card's four score steps run past its edge.

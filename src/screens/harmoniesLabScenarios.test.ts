@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import { HARMONIES_SITUATIONS, HARMONIES_LAB_ME, harmoniesSituation } from './harmoniesLabScenarios'
 
-describe("Harmonies' set situations", () => {
+// Each situation plays whole games with bots (the last round and the end most of one): seconds each, so slower
+// than Vitest's 5 s default when the whole suite runs in parallel.
+describe("Harmonies' set situations", { timeout: 30_000 }, () => {
   it('every situation still reaches its moment through the engine', () => {
     for (const s of HARMONIES_SITUATIONS) expect(() => s.build(), s.id).not.toThrow()
   })

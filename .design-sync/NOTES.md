@@ -19,6 +19,7 @@ Project: https://claude.ai/design/p/2cedc396-6809-4042-85e5-2996a903ca17
   `ClocktowerScreen`, `HarmoniesScreen`, `DcScreen`, `FakeArtistScreen`…) runs the real screen on a local table in a
   situation built through the rules (`src/screens/*LabScenarios.ts`, each with a test that its seeds still reach their
   moments). Data helpers for designs: `duel`, `clocktower`, `harmonies`, `dc` (lower-case value exports).
+  All 138 uploaded on 2026-10-26 (after the account swap; `projectId` unchanged).
 
 ## The design build (design-system/build.mjs) differs from the app's in three ways
 
@@ -38,6 +39,12 @@ Project: https://claude.ai/design/p/2cedc396-6809-4042-85e5-2996a903ca17
   direction you want. DC hand tiles size from their own box (a CSS size container): give each a sized cell.
 - `MapCard` (Duel) positions itself absolutely: put each in a slot-sized box. `StructureMap` is 343 × 112 and
   centred, as on the table (`planTable`).
+- A preview that plays a long game (Harmonies' situations especially) must do it in render, inside `useMemo`, not
+  at module load: at load it can hold the page past the render check, which then sees an empty card (ScoreTable and
+  AnimalCard each failed this way once). Lighter situations at load have been fine.
+- Moments that animate away (DC's YOUR TURN!) need holding for the still: pause the animations at the frame wanted
+  with a scoped `<style>` (`YourTurnBanner.tsx`). What On Earth's situations move `turnTimerEndsAt` past the
+  "Get ready" window (`revealOver` in `lampLabScenarios.ts`) except free-for-all, which shows it.
 - Situations built with the clock (timers, game ids, nomination and location ids) differ build to build; the tests
   mask them, the previews don't care.
 

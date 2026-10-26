@@ -274,6 +274,7 @@ Later additions (see `src/types/game.ts`): `gameId` (set by `initializeGame`, us
 3. The Cannibal's once-per-game / poison / role-gain logic has never had a dedicated playtest (and the role is no longer dealt).
 4. The end-of-game story marks information as possibly false; it doesn't record the true answer (#90).
 5. Joining late (travellers) isn't built.
+6. Seen in the design previews (2026-10-26): a sent night choice card clips its label at 375 wide ("eck Priya and"); the role picker's long names (Grandmother) touch their tile's edge.
 
 ## Code map (`src/utils/botc/`)
 
