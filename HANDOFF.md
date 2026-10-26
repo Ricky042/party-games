@@ -37,8 +37,10 @@ Started 2026-10-26. The order the user set:
    See all, which science token was taken, Wonders being built, what you can afford; and the motion built in full.
 3. **The pipeline:** handoffs in the repo, a side-by-side check of design's frames against the app, no silent
    simplification (each spec item built or answered).
-4. **Lord of the Rings: Duel for Middle-earth**, on More games only, with a full design round; rules and card data
-   from the rulebook.
+4. **Lord of the Rings: Duel for Middle-earth**, on More games only (`docs/games/lotr.md`, #186). Done: every card,
+   the rules engine (tested, random games played to the end) and the room. Next: the design round from
+   `docs/briefs/lotr.md` (the user sends it to Claude Design), then the screens, Home box and solo test mode.
+   Six of the seven Landmark costs are our estimates.
 
 ## Justice League Dark (the DC game's second set)
 

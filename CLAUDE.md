@@ -32,7 +32,7 @@ state, deployed by Vercel from `main` (`botc-controller.vercel.app`, repo `Ricky
 | --- | --- |
 | Clocktower (Trouble Brewing, Bad Moon Rising) | `docs/games/clocktower.md` |
 | Prey | `docs/games/prey.md`, `PREY_SCRIPT_DESIGN.md` |
-| Fake Artist, What On Earth, Spyfall, Two Rooms, Harmonies, 7 Wonders Duel, DC | `docs/games/<game>.md` |
+| Fake Artist, What On Earth, Spyfall, Two Rooms, Harmonies, 7 Wonders Duel, DC, Lord of the Rings Duel (`lotr`) | `docs/games/<game>.md` |
 | DC: Justice League Dark (the second set, planned) | `docs/games/dc-jld.md`, then `docs/games/dc.md`; cards in `docs/data/jld/` |
 | Skull | no doc; `src/utils/skullLogic.ts`, `src/screens/SkullGameScreen.tsx` |
 | Joining, rejoining, hosts, rooms closing, solo test mode, app updates | `docs/rooms.md` |
