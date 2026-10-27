@@ -89,8 +89,10 @@ export function useBeats({ gs, me, rootRef }: { gs: LotrState | null; me: string
     const root = rootRef.current
     const el = root?.querySelector(sel)
     if (!root || !el) return null
-    const a = root.getBoundingClientRect(), b = el.getBoundingClientRect()
-    return { x: b.left - a.left, y: b.top - a.top, w: b.width, h: b.height, cx: b.left - a.left + b.width / 2, cy: b.top - a.top + b.height / 2 }
+    // in the stage's own (design) px: the root is scaled to fill the phone (Stage.tsx)
+    const a = root.getBoundingClientRect(), r = el.getBoundingClientRect(), k = a.width / root.offsetWidth || 1
+    const x = (r.left - a.left) / k, y = (r.top - a.top) / k, w = r.width / k, h = r.height / k
+    return { x, y, w, h, cx: x + w / 2, cy: y + h / 2 }
   }
   const heroTop = () => box('[data-hero]')?.y ?? 0
 

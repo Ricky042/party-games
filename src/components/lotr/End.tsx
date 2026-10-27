@@ -5,6 +5,7 @@ import type { LotrState, Race, Region } from '../../types/lotr'
 import { RACES, REGIONS, REGION_NAMES } from '../../data/lotrCards'
 import { isPresent, opponentOf, raceSymbols, regionsHeld } from '../../utils/lotrLogic'
 import { AMBER, Brazier, EMBER, Mark, RACE_MARK, REGION_MARK, SideToken, Ui } from './Parts'
+import { Stage } from './Stage'
 import { Road, roadPositions } from './Road'
 
 type Kind = 'reach' | 'catch' | 'races' | 'conquer' | 'most'
@@ -79,7 +80,7 @@ export function EndView({ st, me, top, isHost, onTable, onPlayAgain, onLeave }: 
     : kind === 'catch' ? { hob: false, naz: true, key: 1, fromHob: pos.hob, fromNaz: Math.min(pos.naz, pos.hob) - 1 } : null
 
   return (
-    <div className="lotr">
+    <Stage>
       <div className="abs sky" style={{ height: top(420), background: nightSky }} />
       {dawn && <div className="abs sky fx" style={{ height: top(420), background: dawnSky, animation: 'lotr-fade-in 1200ms cubic-bezier(.65,0,.35,1) 180ms both' }} />}
       {kind === 'catch' && <div className="abs fx" style={{ left: 0, right: 0, top: 0, height: top(420), background: 'rgba(229,102,74,.12)', animation: 'lotr-wash 1200ms cubic-bezier(.65,0,.35,1) 180ms both', ['--to' as string]: 1 }} />}
@@ -122,7 +123,7 @@ export function EndView({ st, me, top, isHost, onTable, onPlayAgain, onLeave }: 
       <button className="abs iconbt" aria-label={isHost ? 'Close the room' : 'Leave the room'} style={{ left: 6, top: 'calc(var(--safe-top) + 2px)', zIndex: 5 }} onClick={onLeave}>
         <Ui name="close" size={20} />
       </button>
-    </div>
+    </Stage>
   )
 }
 

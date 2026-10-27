@@ -16,7 +16,9 @@ The app's design is **Direction A, "the lamplit table"**, built from these hando
 - **Printed card backs** (`PrintedCardBack`, `cardBacks.ts`) on every face-down card; `cardBackBackground()` gives the plain tiled pattern (used on Home's box lids and What On Earth's used letters).
 - **Material:** wooden tokens (a 2 px lower edge), cards with a Bone edge.
 - **Motion:** every animation plays once on an event and has a reduced-motion fallback (the big `@media` block at the end of each motion file).
-- **No page scrolling** on play screens at 375 × 812, 360 × 780 and 375 × 667; long lists scroll inside their own frame.
+- **Fill the phone.** Every screen grows and shrinks with the viewport; the sizes that matter are 390 × 844 (iPhone 14)
+  and 430 × 932 (iPhone 14 Pro Max). No fixed 375-wide layouts.
+- **No page scrolling** on play screens at 430 × 932, 390 × 844 and 375 × 667; long lists scroll inside their own frame.
 
 **Clocktower (CV3):** a violet sky that changes with the phase (`CLOCKTOWER.SKY`, painted behind every screen by `ClocktowerSky` in `theme.tsx`; `App.tsx` computes `skyPhase`), stars at night only, gold "you", Cinzel titles, engraved role medallions (`Medallion`, `src/data/medallions.ts`; characters without a drawn glyph show their frame + initial). **Prey stays on A's plain teal lamp** (yellow you, Bodoni, plain role icons).
 

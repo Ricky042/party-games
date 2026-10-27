@@ -4,6 +4,7 @@ import type { useGame } from '../hooks/useGame'
 import type { LotrPlayer, Side } from '../types/lotr'
 import { ConfirmRoomExit } from '../components/shared'
 import { Brazier, Mark, SideToken, Stars, Ui } from '../components/lotr/Parts'
+import { Stage } from '../components/lotr/Stage'
 import { lotrPatch, startLotr } from '../utils/lotrLogic'
 
 type GameHook = ReturnType<typeof useGame>
@@ -45,7 +46,7 @@ export function LotrLobbyScreen({ game }: { game: GameHook }) {
   const code = gs.roomCode.length === 6 ? `${gs.roomCode.slice(0, 3)} ${gs.roomCode.slice(3)}` : gs.roomCode
 
   return (
-    <div className="lotr">
+    <Stage>
       <div className="abs sky" style={{ height: at(540) }} />
       <Stars dy={0} />
       <div className="moon" style={{ left: 300, top: at(70), width: 30, height: 30 }} />
@@ -105,7 +106,7 @@ export function LotrLobbyScreen({ game }: { game: GameHook }) {
         <ConfirmRoomExit kind={confirming} onCancel={() => setConfirming(null)}
           onConfirm={async () => { const k = confirming; setConfirming(null); await (k === 'close' ? closeRoom() : leaveGame()) }} />
       )}
-    </div>
+    </Stage>
   )
 }
 

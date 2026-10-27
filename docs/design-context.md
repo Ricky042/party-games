@@ -9,7 +9,8 @@ A phone app that runs party and board games at a real table: every player holds 
 show hidden information, run clocks and keep score. People are looking at each other, not at the screen, so a screen
 must be readable in a glance and say whose turn it is.
 
-- **Phones only, portrait.** Design at 375 × 812. It must also work at 375 × 667 (the smallest) and 430 × 932.
+- **Phones only, portrait.** Design at **390 × 844 (iPhone 14) and 430 × 932 (iPhone 14 Pro Max)**: every screen must grow
+  to fill the larger phone, not sit at a fixed width with empty space. It must also work at 375 × 667 (the smallest).
 - **No page scrolling on a play screen.** Long lists scroll inside their own frame.
 - **Keep clear of the notch and the home indicator** (about 47 px top, 34 px bottom on an iPhone).
 - **Tap targets are at least 44 px.**

@@ -14,6 +14,11 @@ state, deployed by Vercel from `main` (`botc-controller.vercel.app`, repo `Ricky
   fetch and rebase if a push is rejected. Every other local branch is retired.
 - **Never commit `.env`** (real Firebase keys).
 - **Keep the docs true in the same commit as the change** (see "Docs" below).
+- **Every screen fills the phone** (since 2026-10-27): layouts grow and shrink with the viewport, never fixed at 375 wide.
+  The sizes that matter most: iPhone 14 (390 × 844) and iPhone 14 Pro Max (430 × 932, the user's phone); still
+  check 375 × 667. Browser checks shoot all three.
+- **Never invent design.** If something isn't in design's frames or spec, stop and give the user the exact message to
+  send to Claude Design (numbered questions), then build from its answer.
 - **Visual checks in a headless browser are allowed** (since 2026-10-23): Playwright, installed in the scratchpad (never
   the repo), shooting deterministic situations (the DC motion lab, design's own HTML pages) at 375 × 812, 375 × 667 and
   a tall phone, to compare against design. Still verify with `npx tsc --noEmit`, `npm run lint`, `npm test`,

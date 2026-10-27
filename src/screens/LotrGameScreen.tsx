@@ -7,7 +7,7 @@ import {
   cardPrice, choose, discardCard, discardValue, isAvailable, lotrPatch, opponentOf, playAgain, playCard, revealsIfTaken, takeLandmark, waitingFor,
 } from '../utils/lotrLogic'
 import { ConfirmRoomExit } from '../components/shared'
-import { viewH } from '../design/simulate'
+import { viewH, viewW } from '../design/simulate'
 import { AMBER, Coin, EMBER, Mark, RACE_MARK, SKILL_MARK, SideToken, Ui } from '../components/lotr/Parts'
 import { FrontCard, Hero, StructureMap, TabBar } from '../components/lotr/Table'
 import type { Tab } from '../components/lotr/Table'
@@ -16,6 +16,7 @@ import { CardRead, LandmarkRead, LandmarksSheet, MapScreen, MenuSheet, PlayedVie
 import { EndView } from '../components/lotr/End'
 import { BannerView, useBeats } from '../components/lotr/Beats'
 import { cardTitle, preselect } from '../components/lotr/view'
+import { Stage } from '../components/lotr/Stage'
 import type { MarkName } from '../components/lotr/marks'
 
 type GameHook = ReturnType<typeof useGame>
@@ -60,7 +61,8 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   const [showTable, setShowTable] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
-  const compact = viewH() < 740
+  // the stage is 375 wide: compact when its height, in design px, is under 740 (375 × 667)
+  const compact = (viewH() * 375) / viewW() < 740
   const top = (y: number) => `calc(var(--safe-top) + ${y - 47}px)`
   const rootRef = useRef<HTMLDivElement>(null)
 
@@ -187,7 +189,7 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   const showNav = !compact || tab !== 'table'
 
   return (
-    <div className="lotr" ref={rootRef} style={{ background: '#1A1A1E' }}>
+    <Stage rootRef={rootRef}>
       {tab === 'table' && <>
         <Hero st={gs} me={me} them={them} top={top} hob={shown.road?.hob} naz={shown.road?.naz} ghost={banner?.ghost ?? null}
           flaring={shown.flaring} dousing={shown.dousing} onMenu={() => setMenu(true)} coinsTick
@@ -254,6 +256,6 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
       {rules && <RulesSheet top={top} onClose={() => setRules(false)} />}
       {confirming && <ConfirmRoomExit kind={confirming} onCancel={() => setConfirming(null)}
         onConfirm={async () => { const k = confirming; setConfirming(null); await (k === 'close' ? closeRoom() : leaveGame()) }} />}
-    </div>
+    </Stage>
   )
 }
