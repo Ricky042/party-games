@@ -102,8 +102,10 @@ Design's spec numbers its decisions by section (A to K). Each is built as drawn 
   coins, Quest steps and bonuses, units, fights, movements, removals, fortresses, Alliance tokens, beacons lit and put
   out, a new chapter). Each phone plays the events it hasn't seen, one beat after another, with design's durations,
   easings and delays (`components/lotr/Beats.tsx`); the table shows the state as it was until each beat moves it on,
-  and a reload replays nothing. M5–M8 play in a panel over the structure, as design's beat stages draw them, since
-  the map isn't on the table. Priya's moves play the same beats on Sam's phone under M16's banner. M17–M21 play on
+  and a reload replays nothing. M5–M8 play in design's beat sheet (`MAP_BEATS.md`, frames B1–B4,
+  `components/lotr/BeatSheet.tsx`): the choice sheet's geometry without buttons, staying open after your own map choice
+  and rising for every other map event (Priya's with her red edge); chains in one opening; 500 / 900 ms hold; tap to
+  skip; on the map tab they play in place; reads and other tabs hold the queue. Priya's moves play the same beats on Sam's phone under M16's banner. M17–M21 play on
   the end screen, which waits for the last move's beats. Under reduced motion every beat is a 120 ms fade.
 - **The lab** has `&auto=1`: the other seat plays legal moves by itself, to watch its beats from one phone.
 - **Checking:** `/#/lotr-lab` shows each real screen in a set situation (`src/screens/lotrLabScenarios.ts`), to

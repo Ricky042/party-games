@@ -258,7 +258,7 @@ export function PlayedView({ st, me, top, onCard, onToken }: { st: LotrState; me
 }
 
 // ── M1, the map ───────────────────────────────────────────────────────────────────────────────────
-export function MapScreen({ st, me, top, mapH, landed }: { st: LotrState; me: string; top: (y: number) => string; mapH: number; landed?: Parameters<typeof MapView>[0]['landed'] }) {
+export function MapScreen({ st, me, top, mapH, landed, beat }: { st: LotrState; me: string; top: (y: number) => string; mapH: number; landed?: Parameters<typeof MapView>[0]['landed']; beat?: (h: number) => ReactNode }) {
   const them = opponentOf(st, me)
   const sideMe = st.players[me].side ?? 'fellowship'
   return (
@@ -270,7 +270,9 @@ export function MapScreen({ st, me, top, mapH, landed }: { st: LotrState; me: st
           You hold <b style={{ color: AMBER }}>{regionsHeld(st, me).length}</b> of 7<br />{st.players[them].name} <b style={{ color: EMBER }}>{regionsHeld(st, them).length}</b>
         </span>
       </div>
-      <MapView st={st} me={me} them={them} w={343} h={mapH} pins fires landed={landed} style={{ left: 16, top: top(130) }} />
+      {/* a map beat arriving while you're here plays in place, no sheet (MAP_BEATS.md) */}
+      {beat ? <div style={{ position: 'absolute', left: 16, top: top(130), width: 343, height: mapH }}>{beat(mapH)}</div>
+        : <MapView st={st} me={me} them={them} w={343} h={mapH} pins fires landed={landed} style={{ left: 16, top: top(130) }} />}
       <div className="abs" style={{ left: 16, right: 16, top: `calc(${top(130)} + ${mapH + 20}px)`, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 16px', font: '500 13px/18px var(--ui)', color: '#BCB6AB' }}>
         <span className="row" style={{ gap: 8 }}><span className={sideMe === 'fellowship' ? 'uf' : 'us'} />Your units</span>
         <span className="row" style={{ gap: 8 }}><span className={sideMe === 'fellowship' ? 'us' : 'uf'} />{st.players[them].name}'s units</span>

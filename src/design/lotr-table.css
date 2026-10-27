@@ -152,3 +152,6 @@
 @media (prefers-reduced-motion: reduce) {
   .lotr .tick120 { animation: none; }
 }
+/* the beat sheet (MAP_BEATS.md): rises 280 slide, lowers 240 slide reversed */
+@keyframes lotr-sheet-up { from { transform: translateY(100%) } to { transform: none } }
+@keyframes lotr-sheet-down { from { transform: none } to { transform: translateY(100%) } }

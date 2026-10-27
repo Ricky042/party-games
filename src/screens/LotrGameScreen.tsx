@@ -15,6 +15,8 @@ import { ChoiceSheet } from '../components/lotr/Choices'
 import { CardRead, LandmarkRead, LandmarksSheet, MapScreen, MenuSheet, PlayedView, RulesSheet, TokenRead } from '../components/lotr/Reads'
 import { EndView } from '../components/lotr/End'
 import { BannerView, useBeats } from '../components/lotr/Beats'
+import { BeatMap, BeatSheet } from '../components/lotr/BeatSheet'
+import { REGION_NAMES } from '../data/lotrCards'
 import { cardTitle, preselect } from '../components/lotr/view'
 import { Stage } from '../components/lotr/Stage'
 import type { MarkName } from '../components/lotr/marks'
@@ -63,11 +65,16 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   const [sending, setSending] = useState(false)
   // the stage is 375 wide: compact when its height, in design px, is under 740 (375 × 667)
   const compact = (viewH() * 375) / viewW() < 740
+  const reducedMotion = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   const top = (y: number) => `calc(var(--safe-top) + ${y - 47}px)`
   const rootRef = useRef<HTMLDivElement>(null)
 
   // ── the beats (H) ────────────────────────────────────────────────────────────────────────────────
-  const { shown, pieces, banner, busy: beating } = useBeats({ gs, me, rootRef })
+  // where the player is, for the beat queue: map beats play in place on the map; reads and the other tabs wait (MAP_BEATS.md)
+  const reading = read != null || !!readCard || !!landmarkRead || landmarksOpen || !!tokenRead || menu || rules || tabMenu
+  const view = tab === 'map' ? 'map' : tab === 'played' || reading ? 'away' : 'table'
+  const beats = useBeats({ gs, me, rootRef, view })
+  const { shown, pieces, banner, busy: beating } = beats
 
   const them = gs ? opponentOf(gs, me) : ''
   const live = !!gs && gs.phase === 'playing' && gs.turn === me && gs.steps.length === 0
@@ -101,7 +108,14 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   const doPlay = (i: number) => { setRead(null); void commit(playCard(gs, me, i, Math.random), 'move') }
   const doDiscard = (i: number) => { setRead(null); void commit(discardCard(gs, me, i, Math.random), 'discard') }
   const doBuild = (id: string) => { setLandmarkRead(null); setLandmarksOpen(false); void commit(takeLandmark(gs, me, id, Math.random), 'Landmark') }
-  const doChoose = (c: Choice) => void commit(choose(gs, me, c, Math.random), 'choice')
+  const doChoose = (c: Choice) => {
+    // a map choice: the beat sheet stays open after it, the pressed button fading (MAP_BEATS.md, a)
+    const s = waitingFor(gs, me)
+    if (s && ('region' in c || 'from' in c)) {
+      beats.markChoice('from' in c ? `Move to ${REGION_NAMES[c.to]}` : s.kind === 'units' ? `Place in ${REGION_NAMES[c.region]}` : `Remove from ${REGION_NAMES[c.region]}`)
+    }
+    void commit(choose(gs, me, c, Math.random), 'choice')
+  }
 
   // ── the end (after the last move's beats have played) ─────────────────────────────────────────────
   if (gs.phase === 'ended' && !showTable && !beating) {
@@ -214,7 +228,8 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
         })}
         {tray}
       </>}
-      {tab === 'map' && <MapScreen st={gs} me={me} top={top} mapH={compact ? 400 : 460} />}
+      {tab === 'map' && <MapScreen st={gs} me={me} top={top} mapH={compact ? 400 : 460}
+        beat={beats.board && beats.mapAnim ? (h: number) => <BeatMap st={gs} me={me} board={beats.board!} anim={beats.mapAnim} still={beats.mapStill} w={343} h={h} reduced={reducedMotion} /> : undefined} />}
       {tab === 'played' && <PlayedView st={gs} me={me} top={top} onCard={c => setReadCard(c)} onToken={(t, owner) => setTokenRead({ t, owner })} />}
       {showNav && <TabBar tab={tab} onTab={t => { if (t === 'landmarks') { setTab('table'); setLandmarksOpen(true) } else setTab(t) }}
         landmarks={gs.landmarksOpen.length} pip={shown.pip} bottom="calc(var(--safe-bottom) + 2px)" />}
@@ -223,6 +238,13 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
       {banner && tab === 'table' && <BannerView b={banner} opp={opp} top={top(compact ? 187 : 196)} />}
 
       {pieces.map(p => <span key={p.id} style={{ display: 'contents' }}>{p.node}</span>)}
+
+      {/* M5–M8: the beat sheet (MAP_BEATS.md, B1–B4) */}
+      {beats.sheet && tab === 'table' && beats.board && (
+        <BeatSheet sheet={beats.sheet} top={top} compact={compact} mapH={mapH} onSkip={beats.skip}>
+          <BeatMap st={gs} me={me} board={beats.board} anim={beats.mapAnim} still={beats.mapStill} w={343} h={mapH} reduced={reducedMotion} />
+        </BeatSheet>
+      )}
 
       {/* choices (C1–C8): only for the player whose step it is, once the beats before it have played */}
       {step && !ended && <ChoiceSheet st={gs} me={me} step={step} onChoose={doChoose} top={top} compact={compact} mapH={mapH} />}

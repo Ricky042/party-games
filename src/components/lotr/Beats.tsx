@@ -7,9 +7,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode, RefObject } from 'react'
 import type { LotrEvent, LotrState, Region, Slot, TokenPower } from '../../types/lotr'
 import { CARDS, LANDMARKS, REGIONS, REGION_NAMES, TOKENS } from '../../data/lotrCards'
-import { isPresent, opponentOf, unitsIn } from '../../utils/lotrLogic'
+import { isPresent, opponentOf } from '../../utils/lotrLogic'
 import { AMBER, Coin, EMBER, Mark, RACE_MARK, REGION_MARK, Ui } from './Parts'
 import { FrontCard, Mini, roadPositions, roadX, roadY } from './Table'
+import { SideToken } from './Parts'
+import { applyToBoard, mapBeatMs } from './BeatSheet'
+import type { Board, MapAnim, SheetState } from './BeatSheet'
 import { RACE_NAME, cardTitle } from './view'
 import type { MarkName } from './marks'
 
@@ -54,14 +57,31 @@ const EMPTY: Shown = { road: null, hop: null, coins: null, lit: null, layout: nu
 
 export interface Banner { key: number; card?: string; landmark?: string; title: string; line: string; ghost?: number }
 
-type Beat = { ev: LotrEvent; pre: LotrState; post: LotrState } | { ev: { kind: 'played'; by: string; cardId: string; n: number }; pre: LotrState; post: LotrState }
+type Beat = ({ ev: LotrEvent } | { ev: { kind: 'played'; by: string; cardId: string; n: number } }) & { pre: LotrState; post: LotrState; card?: string }
 
 const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 /** The overlay pieces a beat draws, in the root's px. */
 interface Piece { id: number; node: ReactNode }
 
-export function useBeats({ gs, me, rootRef }: { gs: LotrState | null; me: string; rootRef: RefObject<HTMLDivElement> }) {
+/** `view`: where the player is. On the table every beat plays; on the map (M1) map beats play in place and the others
+ *  wait; anywhere else (a read, Everything played, a menu) the queue waits until the player is back (MAP_BEATS.md). */
+export function useBeats({ gs, me, rootRef, view }: { gs: LotrState | null; me: string; rootRef: RefObject<HTMLDivElement>; view: 'table' | 'map' | 'away' }) {
+  const [sheet, setSheet] = useState<SheetState | null>(null)
+  const [mapAnim, setMapAnim] = useState<MapAnim | null>(null)
+  const [mapStill, setMapStill] = useState(false)
+  const [board, setBoard] = useState<Board | null>(null)
+  const sheetRef = useRef<SheetState | null>(null)
+  const boardRef = useRef<Board | null>(null)
+  const choiceMark = useRef<string | null>(null)
+  const viewRef = useRef(view)
+  const waiting = useRef(false)
+  const curTimer = useRef<number | null>(null)
+  const current = useRef<{ anim: MapAnim; applied: boolean } | null>(null)
+  useEffect(() => {
+    viewRef.current = view
+    if (waiting.current && view !== 'away') { waiting.current = false; next() }
+  }, [view]) // eslint-disable-line react-hooks/exhaustive-deps
   const [shown, setShown] = useState<Shown>(EMPTY)
   const [pieces, setPieces] = useState<Piece[]>([])
   const [banner, setBanner] = useState<Banner | null>(null)
@@ -113,8 +133,12 @@ export function useBeats({ gs, me, rootRef }: { gs: LotrState | null; me: string
       road: roadOf(pre, me), coins: Object.fromEntries(pre.seatOrder.map(id => [id, pre.players[id]?.coins ?? 0])),
       lit: litKeys(pre), layout: pre.layout, chapter: pre.chapter, myTurn: pre.turn === me && pre.phase === 'playing',
     })
+    if (!wasRunning) { boardRef.current = { units: pre.units, fortresses: pre.fortresses }; setBoard(boardRef.current) }
+    let card: string | undefined
     for (const ev of fresh) {
-      queue.current.push({ ev, pre, post: gs })
+      if (ev.kind === 'take') card = ev.cardId
+      if (ev.kind === 'landmark') card = undefined
+      queue.current.push({ ev, pre, post: gs, card })
       if (ev.kind === 'take' && ev.what === 'play' && ev.by === me) {
         // M3 follows M1 (and M2 when the take turned cards over)
         const next = fresh[fresh.indexOf(ev) + 1]
@@ -138,18 +162,227 @@ export function useBeats({ gs, me, rootRef }: { gs: LotrState | null; me: string
     return () => clearTimeout(t)
   }, [banner])
 
+  const MAP_KINDS = ['units', 'move', 'removeUnit', 'removeFortress', 'landmark', 'fortress']
+  const isMap = (b: Beat) => MAP_KINDS.includes(b.ev.kind)
+  /** run `f` after `ms` as the beat in progress (Tap to skip cancels it) */
+  const step = (ms: number, f: () => void) => {
+    const id = window.setTimeout(f, R ? Math.min(ms, 120) : ms)
+    curTimer.current = id
+    timers.current.push(id)
+  }
+
   function next() {
-    const b = queue.current.shift()
-    if (!b) { finish(); return }
     running.current = true
     setBusy(true)
+    if (viewRef.current === 'away') { waiting.current = true; return }
+    const b = queue.current[0]
+    if (!b) { if (sheetRef.current) closeSheet(finish); else finish(); return }
+    if (isMap(b)) {
+      queue.current.shift()
+      if (viewRef.current === 'map') { const ms = playMap(b); step(ms, () => { endMap(); next() }); return }
+      if (!sheetRef.current) { const open = openSheet(b); step(open, () => { const ms = playMap(b); step(ms, () => { endMap(); next() }) }) }
+      else { const ms = playMap(b); step(ms, () => { endMap(); next() }) }
+      return
+    }
+    // a beat off the map: the sheet lowers first (it holds after the last map beat)
+    if (sheetRef.current) { closeSheet(next); return }
+    if (viewRef.current !== 'table') { waiting.current = true; return }
+    queue.current.shift()
     const ms = play(b)
-    at(ms, next)
+    step(ms, next)
+  }
+
+  // ── the beat sheet (MAP_BEATS.md) ──────────────────────────────────────────────────────────────
+  /** Opens it: stays after your own map choice (the button fades, 120), else rises (280 slide). The first beat starts on settle. */
+  function openSheet(b: Beat): number {
+    const ev = b.ev as LotrEvent & { by: string }
+    const mine = ev.by === me
+    const stay = mine && choiceMark.current != null
+    const sh: SheetState = { mode: stay ? 'stay' : 'rise', theirs: !mine, closing: false, key: Date.now(), ...headerFor(b),
+      ...(stay ? { pressed: choiceMark.current as string } : {}) }
+    choiceMark.current = null
+    sheetRef.current = sh
+    setSheet(sh)
+    // it rises already focused on the Region(s), the board as it is (B1–B4)
+    setMapAnim(animOf(b))
+    setMapStill(true)
+    return stay ? 120 : 280
+  }
+
+  /** Holds (500 yours, 900 Priya's; 600 under reduced motion), lowers (240 slide), then `cb`. */
+  function closeSheet(cb: () => void) {
+    const sh = sheetRef.current
+    if (!sh) { cb(); return }
+    const hold = R ? 600 : sh.theirs ? 900 : 500
+    const id = window.setTimeout(() => {
+      setSheet(x => (x ? { ...x, closing: true } : x))
+      const id2 = window.setTimeout(() => { sheetRef.current = null; setSheet(null); setMapAnim(null); setMapStill(false); cb() }, R ? 120 : 240)
+      curTimer.current = id2
+      timers.current.push(id2)
+    }, hold)
+    curTimer.current = id
+    timers.current.push(id)
+  }
+
+  /** One map beat: the header says what's happening, the map plays it (M5–M8). */
+  function playMap(b: Beat): number {
+    const ev = b.ev as LotrEvent
+    const k = Date.now()
+    let anim: MapAnim
+    switch (ev.kind) {
+      case 'units': anim = { kind: 'units', by: ev.by, region: ev.region, amount: ev.amount, fought: ev.fought, key: k }; break
+      case 'move': anim = { kind: 'move', by: ev.by, from: ev.from, to: ev.to, fought: ev.fought, key: k }; break
+      case 'removeUnit': anim = { kind: 'remove', by: ev.by, region: ev.region, what: 'unit', key: k }; break
+      case 'removeFortress': anim = { kind: 'remove', by: ev.by, region: ev.region, what: 'fortress', key: k }; break
+      case 'fortress': anim = { kind: 'fortress', by: ev.by, region: ev.region, key: k }; break
+      case 'landmark': {
+        // the Landmark's fortress and units (in its region) are this beat (M5)
+        const lm = LANDMARKS[ev.id]
+        let units = 0, fought = 0
+        const own = (x: Beat) => (x.ev.kind === 'fortress' || x.ev.kind === 'units') && (x.ev as { by: string }).by === ev.by && (x.ev as { region: Region }).region === lm.region
+        while (queue.current.length && own(queue.current[0])) {
+          const e = queue.current.shift()!.ev as LotrEvent
+          if (e.kind === 'units') { units = e.amount; fought = e.fought }
+        }
+        setShown(sh => ({ ...sh, coins: sh.coins ? { ...sh.coins, [ev.by]: (sh.coins[ev.by] ?? 0) - ev.paid } : null }))
+        anim = { kind: 'landmark', by: ev.by, id: ev.id, region: lm.region, units, fought, key: k }
+        break
+      }
+      default: return 0
+    }
+    current.current = { anim, applied: false }
+    if (sheetRef.current) {
+      const head = headerFor(b, anim)
+      setSheet(x => (x ? { ...x, ...head } : x))
+      sheetRef.current = { ...sheetRef.current, ...head }
+    }
+    setMapAnim(anim)
+    setMapStill(false)
+    return mapBeatMs(anim)
+  }
+
+  /** The beat played: the board moves on, the map rests on it. */
+  function endMap() {
+    const c = current.current
+    if (!c || c.applied) return
+    c.applied = true
+    const s = latest.current
+    if (!s || !boardRef.current) return
+    boardRef.current = applyToBoard(boardRef.current, c.anim, pid => opponentOf(s, pid))
+    setBoard(boardRef.current)
+    setMapStill(true)
+  }
+
+  /** Tap to skip: every map beat jumps to its end state and the sheet lowers at once. */
+  function skip() {
+    if (!sheetRef.current) return
+    if (curTimer.current != null) clearTimeout(curTimer.current)
+    endMap()
+    const s = latest.current
+    while (queue.current.length && isMap(queue.current[0]) && s && boardRef.current) {
+      const b = queue.current.shift()!
+      const anim = animOf(b)
+      if (anim) boardRef.current = applyToBoard(boardRef.current, anim, pid => opponentOf(s, pid))
+    }
+    setBoard(boardRef.current)
+    sheetRef.current = null
+    setSheet(null)
+    setMapAnim(null)
+    setMapStill(false)
+    next()
+  }
+
+  /** A map event as an animation, without playing it (for skipping). */
+  function animOf(b: Beat): MapAnim | null {
+    const ev = b.ev as LotrEvent
+    if (ev.kind === 'units') return { kind: 'units', by: ev.by, region: ev.region, amount: ev.amount, fought: ev.fought, key: 0 }
+    if (ev.kind === 'move') return { kind: 'move', by: ev.by, from: ev.from, to: ev.to, fought: ev.fought, key: 0 }
+    if (ev.kind === 'removeUnit') return { kind: 'remove', by: ev.by, region: ev.region, what: 'unit', key: 0 }
+    if (ev.kind === 'removeFortress') return { kind: 'remove', by: ev.by, region: ev.region, what: 'fortress', key: 0 }
+    if (ev.kind === 'fortress') return { kind: 'fortress', by: ev.by, region: ev.region, key: 0 }
+    if (ev.kind === 'landmark') { const lm = LANDMARKS[ev.id]; return { kind: 'landmark', by: ev.by, id: ev.id, region: lm.region, units: lm.units ?? 0, fought: 0, key: 0 } }
+    return null
+  }
+
+  /** The sheet's header and note for a beat (B1–B4's wording). */
+  function headerFor(b: Beat, anim?: MapAnim): Pick<SheetState, 'lead' | 'title' | 'sub' | 'note'> {
+    const s = latest.current ?? b.post
+    const ev = b.ev as LotrEvent & { by: string }
+    const mine = ev.by === me
+    const them = opponentOf(s, me)
+    const name = s.players[ev.by]?.name ?? ''
+    // the card the move came from: this batch's, else the room's last played card (a choice arrives after its card)
+    const cardId = b.card ?? (s.last?.what === 'play' && s.last.by === ev.by ? s.last.cardId : undefined)
+    const card = cardId ? CARDS[cardId] : undefined
+    const before = boardRef.current ?? { units: b.pre.units, fortresses: b.pre.fortresses }
+    const a = anim ?? animOf(b)
+    const after = a ? applyToBoard(before, a, pid => opponentOf(s, pid)) : before
+    const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
+    const WORD = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven']
+    const describe = (r: Region) => {
+      const parts: string[] = []
+      for (const pid of [me, them]) {
+        const u = after.units[r]?.[pid] ?? 0, f = after.fortresses[r].includes(pid)
+        if (!u && !f) continue
+        const who = pid === me ? 'your' : `${s.players[pid]?.name ?? ''}'s`
+        parts.push(`${who} ${[f ? 'fortress' : '', u ? plural(u, 'unit') : ''].filter(Boolean).join(' and ')}`)
+      }
+      return parts.length ? `${REGION_NAMES[r]}: ${parts.join('; ')}.` : `${REGION_NAMES[r]} empties.`
+    }
+    const token = (node: ReactNode) => (mine ? node : <span className="row" style={{ gap: 6 }}><SideToken side={s.players[ev.by]?.side ?? 'sauron'} size={32} />{node}</span>)
+    const chip = (n: ReactNode) => <span className="chip" style={{ height: 40, flex: 'none' }}>{n}</span>
+    const regionNote = (r: Region, icon: ReactNode = <Mark name={REGION_MARK[r]} size={18} />) => <>{icon}{describe(r)}</>
+    const fightNote = (pairs: number, r: Region) => <>
+      <span className={s.players[ev.by]?.side === 'fellowship' ? 'uf' : 'us'} /><Ui name="close" size={14} /><span className={s.players[ev.by]?.side === 'fellowship' ? 'us' : 'uf'} />
+      {`${WORD[pairs] ?? pairs} pair${pairs === 1 ? ' fights' : 's fight'}. ${describe(r).replace(/^[^:]+: /, `${REGION_NAMES[r]}: `)}`}
+    </>
+    switch (a?.kind) {
+      case 'units': {
+        const theirsThere = before.units[a.region]?.[ev.by === me ? them : me] ?? 0
+        const lead = card?.colour === 'red' ? <Mini c={card} w={30} h={40} /> : chip(<Mark name="parts/banner" size={18} />)
+        return {
+          lead: token(lead),
+          title: mine ? `Placing ${plural(a.amount, 'unit')}` : `${name} places ${plural(a.amount, 'unit')}`,
+          sub: !mine && theirsThere ? `${REGION_NAMES[a.region]}, where ${theirsThere === 1 ? 'your unit stands' : `your ${theirsThere} stand`}` : REGION_NAMES[a.region],
+          note: a.fought ? fightNote(a.fought, a.region) : regionNote(a.region),
+        }
+      }
+      case 'move': return {
+        lead: token(chip(<Mark name="parts/maneuverMove" size={18} />)),
+        title: mine ? 'Moving a unit' : `${name} moves a unit`,
+        sub: `${REGION_NAMES[a.from]} to ${REGION_NAMES[a.to]}`,
+        note: a.fought
+          ? <><span className={s.players[ev.by]?.side === 'fellowship' ? 'uf' : 'us'} /><Ui name="close" size={14} /><span className={s.players[ev.by]?.side === 'fellowship' ? 'us' : 'uf'} />
+            {mine ? `Your unit meets ${s.players[them]?.name}'s. Both are removed.` : 'Her unit meets yours. Both are removed.'}</>
+          : regionNote(a.to),
+      }
+      case 'remove': return {
+        lead: token(chip(<Mark name={a.what === 'unit' ? 'parts/maneuverRemoveUnit' : 'parts/fortress'} size={18} />)),
+        title: a.what === 'unit' ? (mine ? 'Removing an enemy unit' : `${name} removes one of your units`) : (mine ? 'Removing an enemy fortress' : `${name} removes your fortress`),
+        sub: REGION_NAMES[a.region],
+        note: regionNote(a.region),
+      }
+      case 'landmark': return {
+        lead: token(chip(<Ui name="tower" size={18} />)),
+        title: LANDMARKS[a.id].name,
+        sub: mine ? `Built in ${REGION_NAMES[a.region]}` : `${name} builds it in ${REGION_NAMES[a.region]}`,
+        note: a.fought ? fightNote(a.fought, a.region) : regionNote(a.region, <Mark name="parts/fortress" size={18} />),
+      }
+      case 'fortress': return {
+        lead: token(chip(<Mark name="parts/fortress" size={18} />)),
+        title: mine ? 'A fortress' : `${name}'s fortress`,
+        sub: REGION_NAMES[a.region],
+        note: regionNote(a.region, <Mark name="parts/fortress" size={18} />),
+      }
+      default: return { lead: null, title: '', sub: '', note: null }
+    }
   }
 
   /** The queue is empty: show the live state; M15 if it's now your turn. */
   function finish() {
     running.current = false
+    boardRef.current = null
+    setBoard(null)
     const s = latest.current
     const mine = !!s && s.turn === me && s.steps.length === 0 && s.phase === 'playing'
     setShown(sh => {
@@ -174,18 +407,13 @@ export function useBeats({ gs, me, rootRef }: { gs: LotrState | null; me: string
       case 'loseCoin': return beatLoseCoin(ev.victim)
       case 'quest': return beatQuest(ev, s)
       case 'bonus': return beatBonus(ev, s)
-      case 'units': return beatUnits(ev.by, ev.region, ev.amount, ev.fought, b.pre)
-      case 'move': return beatMove(ev.by, ev.from, ev.to, ev.fought, b.pre)
-      case 'removeUnit': return beatRemove(ev.by, ev.region, 'unit', b.pre)
-      case 'removeFortress': return beatRemove(ev.by, ev.region, 'fortress', b.pre)
-      case 'landmark': return beatLandmark(ev.by, ev.id, ev.paid, b.pre)
-      case 'fortress': return beatFortress(ev.by, ev.region)
       case 'keep': return beatKeep(ev.by, ev.token, ev.options)
       case 'discardGrey': return beatGrey(ev.by, ev.cardId)
       case 'fromDiscard': return beatFromDiscard(ev.cardId)
       case 'lit': return beatLit(ev)
       case 'again': setShown(sh => ({ ...sh, again: mine(ev.by) })); return 0
       case 'chapter': return beatChapter(s)
+      default: return 0
     }
   }
 
@@ -324,55 +552,6 @@ export function useBeats({ gs, me, rootRef }: { gs: LotrState | null; me: string
     return d(120 + 420)
   }
 
-  // M6 + M7: the region in a panel; units drop 50 px and land (260 land, 90 apart); then each fighting pair slides
-  // together (180 slide), shrinks and fades (180) with a ring burst (260 at 160), +300 per pair
-  function beatUnits(by: string, region: Region, n: number, fought: number, pre: LotrState): number {
-    const arrive = 260 + 90 * (n - 1)
-    const fight = fought ? 300 * fought + 260 : 0
-    const total = 120 + arrive + fight + 300
-    put(d(total), <RegionPanel key="u" st={pre} me={me} region={region} by={by} add={n} fought={fought} fightAt={120 + arrive} duration={total} reduced={R} />)
-    return d(total)
-  }
-
-  // M8: the path draws (260 slide), the unit travels it (520 slide at 200), the path fades (180 at 720); M7 if it meets units
-  function beatMove(by: string, from: Region, to: Region, fought: number, pre: LotrState): number {
-    const fight = fought ? 300 + 260 : 0
-    const total = 120 + 900 + fight + 300
-    put(d(total), <MovePanel st={pre} me={me} by={by} from={from} to={to} fought={fought} fightAt={120 + 900} duration={total} reduced={R} />)
-    return d(total)
-  }
-
-  function beatRemove(by: string, region: Region, what: 'unit' | 'fortress', pre: LotrState): number {
-    const total = 120 + 180 + 260 + 300
-    put(d(total), <RegionPanel st={pre} me={me} region={region} by={by} add={0} fought={0} remove={what} fightAt={120} duration={total} reduced={R} />)
-    return d(total)
-  }
-
-  // M5: the Landmark drops in (420 land, scale 1.2 → 1); its fortress lands (260 at 420); its units one by one (260 at
-  // 680, +90 each); the beacon flares after (M13, the lit event that follows). The fortress and units events after
-  // it, in its region, are part of this beat.
-  function beatLandmark(by: string, id: string, paid: number, pre: LotrState): number {
-    const lm = LANDMARKS[id]
-    const units = lm.units ?? 0
-    // the fortress and units events that belong to this beat
-    const own = (e: LotrEvent) => (e.kind === 'fortress' || e.kind === 'units') && e.by === by && e.region === lm.region
-    let fought = 0
-    while (queue.current.length && own(queue.current[0].ev as LotrEvent)) {
-      const e = queue.current.shift()!.ev as LotrEvent
-      if (e.kind === 'units') fought = e.fought
-    }
-    setShown(sh => ({ ...sh, coins: sh.coins ? { ...sh.coins, [by]: (sh.coins[by] ?? 0) - paid } : null }))
-    const total = 120 + 680 + (units ? 90 * (units - 1) + 260 : 0) + (fought ? 300 * fought + 260 : 0) + 500
-    put(d(total), <LandmarkPanel st={pre} me={me} by={by} id={id} fought={fought} duration={total} reduced={R} />)
-    return d(total)
-  }
-
-  function beatFortress(by: string, region: Region): number {
-    const total = 120 + 260 + 400
-    put(d(total), <RegionPanel st={latest.current ?? prevState.current!} me={me} region={region} by={by} add={0} fought={0} fortress fightAt={0} duration={total} reduced={R} />)
-    return d(total)
-  }
-
   // M12: the tokens turn face up (420 settle, 120 apart; the chooser saw this in the sheet); the kept one lifts 1.1×
   // (180 settle), travels to its owner, shrinking (420 slide at 180); the others fade (260 at 180)
   function beatKeep(by: string, token: TokenPower, options: TokenPower[]): number {
@@ -446,7 +625,9 @@ export function useBeats({ gs, me, rootRef }: { gs: LotrState | null; me: string
     return { cx: roadX(i), cy: hero + roadY(i, 282) - 14 }
   }
 
-  return { shown, pieces, banner, busy }
+  /** Your own map choice (C1–C3): the beat sheet stays open, the pressed button fading (a). */
+  const markChoice = (label: string) => { choiceMark.current = label }
+  return { shown, pieces, banner, busy, sheet, mapAnim, mapStill, board, skip, markChoice }
 }
 
 function roadOf(s: LotrState, me: string) {
@@ -481,135 +662,6 @@ function bannerFor(evs: LotrEvent[], s: LotrState, pre: LotrState, them: string,
   // O1: the Nine's old place ghosted, the stretch gained in red
   const ghost = sauron && b.naz > a.naz ? a.naz : undefined
   return { key: Date.now(), card: card?.id, landmark: lm?.id, title, line, ...(ghost != null ? { ghost } : {}) }
-}
-
-// ── the region panels (M5–M8): design's beat stages, over the structure ───────────────────────────
-const PANEL: CSSProperties = { position: 'absolute', left: 16, right: 16, zIndex: 18, pointerEvents: 'none', borderRadius: 16, background: 'rgba(20,20,24,.97)',
-  boxShadow: '0 0 0 1px rgba(243,238,228,.12), 0 10px 30px rgba(0,0,0,.5)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6 }
-
-function panelStyle(duration: number, reduced: boolean, extra?: CSSProperties): CSSProperties {
-  const out = Math.max(0, duration - 160)
-  return { ...PANEL, top: 'calc(var(--safe-top) + 280px)', height: 200,
-    animation: `lotr-fade-in ${reduced ? 120 : 140}ms linear both, lotr-fade-out ${reduced ? 120 : 140}ms linear ${reduced ? 0 : out}ms forwards`, ...extra }
-}
-
-function unitClass(st: LotrState, me: string, pid: string) {
-  const side = st.players[pid]?.side ?? (pid === me ? 'fellowship' : 'sauron')
-  return side === 'fellowship' ? 'uf' : 'us'
-}
-
-function Disc({ children, size = 64, ring }: { children?: ReactNode; size?: number; ring?: string }) {
-  return (
-    <div style={{ width: size, height: size, borderRadius: '50%', background: '#24243A', border: `1.5px solid ${ring ?? 'rgba(243,238,228,.3)'}`, boxShadow: '0 4px 0 #08090F',
-      display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 3, padding: 8, position: 'relative' }}>{children}</div>
-  )
-}
-
-function RegionPanel({ st, me, region, by, add, fought, fightAt, duration, reduced, remove, fortress }: {
-  st: LotrState; me: string; region: Region; by: string; add: number; fought: number; fightAt: number; duration: number; reduced: boolean
-  remove?: 'unit' | 'fortress'; fortress?: boolean
-}) {
-  const enemy = opponentOf(st, by)
-  const own = unitsIn(st, region, by), theirs = unitsIn(st, region, enemy)
-  const fortBy = st.fortresses[region].includes(by), fortEnemy = st.fortresses[region].includes(enemy)
-  const cu = unitClass(st, me, by), ce = unitClass(st, me, enemy)
-  const T = (ms: number) => (reduced ? 0 : ms)
-  const pieces: ReactNode[] = []
-  for (let i = 0; i < own; i++) pieces.push(<span key={`o${i}`} className={cu} />)
-  // the arriving units drop in, 90 apart
-  for (let i = 0; i < add; i++) {
-    const dies = i >= add - fought
-    pieces.push(<span key={`a${i}`} className={`${cu} fx`} style={{ ['--px' as string]: dies ? '6px' : '0px', animation: `lotr-land 260ms ${EASE.land} ${T(120 + i * 90)}ms both${dies ? `, lotr-pair-a 180ms ${EASE.slide} ${T(fightAt + (add - 1 - i) * 300)}ms forwards, lotr-die 180ms ${EASE.settle} ${T(fightAt + (add - 1 - i) * 300 + 180)}ms forwards` : ''}`, ['--fy' as string]: '-50px' } as CSSProperties} />)
-  }
-  for (let i = 0; i < theirs; i++) {
-    const k = theirs - 1 - i
-    const dies = (k < fought) || (remove === 'unit' && i === theirs - 1)
-    const when = remove === 'unit' ? 120 : fightAt + k * 300
-    pieces.push(<span key={`t${i}`} className={`${ce} fx`} style={dies ? { ['--px' as string]: remove ? '0px' : '-6px', animation: `${remove ? '' : `lotr-pair-b 180ms ${EASE.slide} ${T(when)}ms forwards, `}lotr-die 180ms ${EASE.settle} ${T(when + (remove ? 0 : 180))}ms forwards` } : undefined} />)
-  }
-  if (fortBy || fortress) pieces.push(<span key="fb" className={fortress ? 'fx' : undefined} style={{ color: cu === 'uf' ? '#B6CFEA' : EMBER, display: 'flex', ...(fortress ? { animation: `lotr-land 260ms ${EASE.land} ${T(120)}ms both`, ['--fy' as string]: '-40px' } : {}) } as CSSProperties}><Mark name="parts/fortress" size={20} /></span>)
-  if (fortEnemy) pieces.push(<span key="fe" className={remove === 'fortress' ? 'fx' : undefined} style={{ color: ce === 'uf' ? '#B6CFEA' : EMBER, display: 'flex', ...(remove === 'fortress' ? { animation: `lotr-die 260ms ${EASE.settle} ${T(120)}ms forwards` } : {}) }}><Mark name="parts/fortress" size={20} /></span>)
-  const bursts: ReactNode[] = []
-  const pairs = remove === 'unit' ? 1 : fought
-  for (let k = 0; k < pairs; k++) {
-    const when = (remove ? 120 : fightAt + k * 300) + 160
-    bursts.push(<span key={`b${k}`} className="fx" style={{ position: 'absolute', left: '50%', top: '50%', width: 30, height: 30, marginLeft: -15, marginTop: -15, borderRadius: '50%', boxShadow: `0 0 0 2px ${AMBER}`,
-      animation: `lotr-burst 260ms ${EASE.settle} ${T(when)}ms both` }} />)
-  }
-  return (
-    <div className="fx" style={panelStyle(duration, reduced)}>
-      <Disc>{pieces.length ? pieces : <span style={{ color: 'rgba(243,238,228,.35)', display: 'flex' }}><Mark name={REGION_MARK[region]} size={18} /></span>}{bursts}</Disc>
-      <b style={{ font: '600 13px var(--ui)', color: '#BCB6AB' }}>{REGION_NAMES[region]}</b>
-    </div>
-  )
-}
-
-function MovePanel({ st, me, by, from, to, fought, fightAt, duration, reduced }: {
-  st: LotrState; me: string; by: string; from: Region; to: Region; fought: number; fightAt: number; duration: number; reduced: boolean
-}) {
-  const enemy = opponentOf(st, by)
-  const cu = unitClass(st, me, by), ce = unitClass(st, me, enemy)
-  const T = (ms: number) => (reduced ? 0 : ms)
-  const left = (r: Region, moving: boolean) => {
-    const own = unitsIn(st, r, by) - (moving ? 1 : 0), theirs = unitsIn(st, r, enemy)
-    const out: ReactNode[] = []
-    for (let i = 0; i < own; i++) out.push(<span key={`o${i}`} className={cu} />)
-    for (let i = 0; i < theirs; i++) {
-      const dies = r === to && i === theirs - 1 && fought > 0
-      out.push(<span key={`t${i}`} className={`${ce}${dies ? ' fx' : ''}`} style={dies ? { animation: `lotr-pair-b 180ms ${EASE.slide} ${T(fightAt)}ms forwards, lotr-die 180ms ${EASE.settle} ${T(fightAt + 180)}ms forwards` } : undefined} />)
-    }
-    if (st.fortresses[r].includes(by)) out.push(<span key="fb" style={{ color: cu === 'uf' ? '#B6CFEA' : EMBER, display: 'flex' }}><Mark name="parts/fortress" size={18} /></span>)
-    if (st.fortresses[r].includes(enemy)) out.push(<span key="fe" style={{ color: ce === 'uf' ? '#B6CFEA' : EMBER, display: 'flex' }}><Mark name="parts/fortress" size={18} /></span>)
-    return out
-  }
-  return (
-    <div className="fx" style={panelStyle(duration, reduced, { flexDirection: 'row', gap: 0 })}>
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, width: 100 }}>
-        <Disc>{left(from, true)}</Disc><b style={{ font: '600 13px var(--ui)', color: '#BCB6AB' }}>{REGION_NAMES[from]}</b>
-      </div>
-      <div style={{ position: 'relative', width: 110, height: 70 }}>
-        {/* the path draws (260 slide), the unit travels it (520 slide at 200), the path fades (180 at 720) */}
-        <span className="fx" style={{ position: 'absolute', left: 0, right: 0, top: 33, height: 4, borderRadius: 2, background: AMBER, transformOrigin: '0 50%',
-          animation: `lotr-sx 260ms ${EASE.slide} both, lotr-fade-out 180ms linear ${T(720)}ms forwards` }} />
-        <span className={`${cu} fx`} style={{ position: 'absolute', left: -56, top: 29, zIndex: 2, ['--tx' as string]: '210px', animation: `lotr-mv 520ms ${EASE.slide} ${T(200)}ms both${fought ? `, lotr-die 180ms ${EASE.settle} ${T(fightAt + 180)}ms forwards` : ''}` } as CSSProperties} />
-        {fought > 0 && <span className="fx" style={{ position: 'absolute', left: 145, top: 20, width: 30, height: 30, borderRadius: '50%', boxShadow: `0 0 0 2px ${AMBER}`, animation: `lotr-burst 260ms ${EASE.settle} ${T(fightAt + 160)}ms both` }} />}
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, width: 100 }}>
-        <Disc>{left(to, false)}</Disc><b style={{ font: '600 13px var(--ui)', color: '#BCB6AB' }}>{REGION_NAMES[to]}</b>
-      </div>
-    </div>
-  )
-}
-
-function LandmarkPanel({ st, me, by, id, fought, duration, reduced }: { st: LotrState; me: string; by: string; id: string; fought: number; duration: number; reduced: boolean }) {
-  const lm = LANDMARKS[id]
-  const enemy = opponentOf(st, by)
-  const cu = unitClass(st, me, by), ce = unitClass(st, me, enemy)
-  const T = (ms: number) => (reduced ? 0 : ms)
-  const units = lm.units ?? 0
-  const own = unitsIn(st, lm.region, by), theirs = unitsIn(st, lm.region, enemy)
-  const after = 680 + (units ? 90 * (units - 1) + 260 : 0)
-  return (
-    <div className="fx" style={panelStyle(duration, reduced, { height: 230, top: 'calc(var(--safe-top) + 265px)' })}>
-      <span className="fx" style={{ display: 'flex', alignItems: 'center', gap: 6, height: 36, padding: '0 12px', borderRadius: 10, background: '#E9E3D6', color: '#1E1C1A', font: '700 13px var(--ui)',
-        boxShadow: '0 6px 0 #08090F', ['--fy' as string]: '-60px', animation: `lotr-land-big 420ms ${EASE.land} both` } as CSSProperties}>
-        <Ui name="tower" size={16} />{lm.name}
-      </span>
-      <Disc>
-        {Array.from({ length: own }, (_, i) => <span key={`o${i}`} className={cu} />)}
-        {Array.from({ length: theirs }, (_, i) => <span key={`t${i}`} className={`${ce}${theirs - 1 - i < fought ? ' fx' : ''}`} style={theirs - 1 - i < fought ? { animation: `lotr-die 180ms ${EASE.settle} ${T(after + (theirs - 1 - i) * 300 + 180)}ms forwards` } : undefined} />)}
-        <span className="fx" style={{ color: cu === 'uf' ? '#B6CFEA' : EMBER, display: 'flex', ['--fy' as string]: '-40px', animation: `lotr-land 260ms ${EASE.land} ${T(420)}ms both` } as CSSProperties}><Mark name="parts/fortress" size={20} /></span>
-        {Array.from({ length: units }, (_, i) => {
-          const dies = units - 1 - i < fought
-          return <span key={`u${i}`} className={`${cu} fx`} style={{ ['--fy' as string]: '-30px', animation: `lotr-land 260ms ${EASE.land} ${T(680 + i * 90)}ms both${dies ? `, lotr-die 180ms ${EASE.settle} ${T(after + (units - 1 - i) * 300 + 180)}ms forwards` : ''}` } as CSSProperties} />
-        })}
-        <span className="fx" style={{ position: 'absolute', left: '50%', top: -18, marginLeft: -8, width: 16, height: 22, borderRadius: '50% 50% 50% 50%/60% 60% 40% 40%',
-          background: cu === 'uf' && by === me ? 'radial-gradient(circle at 50% 70%,#FFF0B8 0 25%,#FFB547 26% 60%,#E3772A 61%)' : by === me ? 'radial-gradient(circle at 50% 70%,#FFF0B8 0 25%,#FFB547 26% 60%,#E3772A 61%)' : 'radial-gradient(circle at 50% 70%,#FFD0C0 0 22%,#E5664A 23% 60%,#9E2B1E 61%)',
-          transformOrigin: '50% 100%', animation: `lotr-flare 420ms ${EASE.settle} ${T(after + fought * 300)}ms both` }} />
-      </Disc>
-      <b style={{ font: '600 13px var(--ui)', color: '#BCB6AB' }}>{REGION_NAMES[lm.region]}</b>
-    </div>
-  )
 }
 
 function KeepPanel({ options, token, flip, dest, rootW, top, reduced }: {
