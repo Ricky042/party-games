@@ -1,0 +1,743 @@
+// Duel for Middle-earth, round 2: the motion played from the engine's events (final_A/lotr/v2/LOTR Motion v2.html,
+// M1–M46). Each phone queues the events it hasn't seen and plays one beat at a time, each starting on the settle of
+// the one before, in design's order: the other player's move told first (M16 her card flies out, M38's popup), the
+// take (M1/M4, M2), what the card gives (M12, M3, M9 with M10), the map in one sheet (M6, M7, M5, M8, M36), the
+// braziers (M11), choices, then the turn (M13, M15). While beats play the table shows the state as it was and each
+// beat moves it on. A reload replays nothing. Three or more of the other player's moves at once: catching up (M41).
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { ReactNode, RefObject } from 'react'
+import type { LotrEvent, LotrState, Region, Slot, TokenPower } from '../../types/lotr'
+import { CARDS, LANDMARKS, REGIONS, REGION_NAMES, TOKENS } from '../../data/lotrCards'
+import { isPresent, opponentOf } from '../../utils/lotrLogic'
+import { AMB, CardFace, EMB, Seal, Tok } from './Card'
+import { Coin, Mark } from './Parts'
+import { RACE_NAME } from './view'
+import { Fx, T, an, arc, boxIn, reduced, setSpeed } from './motion'
+import type { Box } from './motion'
+import { applyToBoard, changesHands, mapBeatMs } from './BeatSheetV2'
+import type { Board, MapAnim, SheetState } from './BeatSheetV2'
+import { summarize } from './PopupsV2'
+import type { MoveSummary } from './PopupsV2'
+import { Cap } from './ChoicesV2'
+import { Lead } from './Sheet'
+import { Icon } from './icons'
+import type { Frame } from './frame'
+
+/** Keys of lit braziers, as the engine names them: "pid race elves", "pid region arnor". */
+export function litKeys(s: LotrState): Set<string> {
+  const k = new Set<string>()
+  for (const pid of s.seatOrder) {
+    const p = s.players[pid]
+    if (!p) continue
+    for (const c of p.cards) { const r = CARDS[c]?.race; if (r) k.add(`${pid} race ${r}`) }
+    for (const r of REGIONS) if (isPresent(s, pid, r)) k.add(`${pid} region ${r}`)
+  }
+  return k
+}
+
+export interface PlayerView { cards: string[]; tokens: TokenPower[] }
+
+/** What the table shows while beats play (null fields: the live state). */
+export interface Shown {
+  road: { fr: number; gap: number } | null
+  coins: Record<string, number> | null
+  lit: Set<string> | null
+  layout: Slot[] | null
+  chapter: 1 | 2 | 3 | null
+  players: Record<string, PlayerView> | null
+  /** taken slots, gone from the front row */
+  gaps: number[]
+  /** front cards arriving now (M2, M31), with their delays */
+  deal: Map<number, number>
+  /** tiles turning over now (M2), with their delays */
+  flip: Map<number, number>
+  /** the layout dealing in (M31) */
+  dealTiles: boolean
+  myTurn: boolean | null
+  /** the chapter opening on screen (M30) */
+  chapterOpen: { chapter: 1 | 2 | 3; leaving: boolean } | null
+  /** the new chapter's layout waits, unseen, for its deal (M30 → M31) */
+  hideLayout: boolean
+}
+
+const EMPTY: Shown = { road: null, coins: null, lit: null, layout: null, chapter: null, players: null, gaps: [], deal: new Map(), flip: new Map(), dealTiles: false, myTurn: null, chapterOpen: null, hideLayout: false }
+
+type Popup = { kind: 'popup'; s: MoveSummary }
+type QEvent = LotrEvent | Popup
+interface Beat { ev: QEvent; pre: LotrState; post: LotrState; card?: string }
+
+interface Piece { id: number; node: ReactNode }
+
+const MAP_KINDS = ['units', 'move', 'removeUnit', 'removeFortress', 'landmark', 'fortress']
+const TC: Record<string, string> = { grey: '#A7A398', yellow: '#E2B648', blue: '#36659A', green: '#4A7739', red: '#A33A26', purple: '#5E3F80' }
+export const tcOf = (c: string) => TC[c]
+
+function roadOf(s: LotrState) {
+  const fel = s.seatOrder.find(id => s.players[id]?.side === 'fellowship')
+  const sau = s.seatOrder.find(id => s.players[id]?.side === 'sauron')
+  return { fr: fel ? s.players[fel].quest : 0, gap: 14 - (sau ? s.players[sau].quest : 0) }
+}
+const playersOf = (s: LotrState): Record<string, PlayerView> => Object.fromEntries(s.seatOrder.filter(id => s.players[id]).map(id => [id, { cards: [...s.players[id].cards], tokens: [...s.players[id].tokens] }]))
+
+/** Splits a batch of events into moves: each take or Landmark and what follows it. */
+function movesOf(evs: LotrEvent[]): LotrEvent[][] {
+  const out: LotrEvent[][] = []
+  for (const e of evs) {
+    if (e.kind === 'take' || e.kind === 'landmark' || !out.length) out.push([e])
+    else out[out.length - 1].push(e)
+  }
+  return out
+}
+
+export interface CatchUp { rows: MoveSummary[]; watchMs: number | null }
+
+/**
+ * `view`: where the player is. On the table every beat plays; on the map tab map beats play in place and the others
+ * wait; anywhere else (a read, Everything played, a menu) the queue waits until the player is back.
+ */
+export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null; me: string; rootRef: RefObject<HTMLDivElement>; view: 'table' | 'map' | 'away'; F: Frame }) {
+  const [shown, setShown] = useState<Shown>(EMPTY)
+  const [pieces, setPieces] = useState<Piece[]>([])
+  const [busy, setBusy] = useState(false)
+  const [popup, setPopup] = useState<{ s: MoveSummary; ms: number; key: number } | null>(null)
+  const [catchUp, setCatchUp] = useState<CatchUp | null>(null)
+  const [sheet, setSheet] = useState<SheetState | null>(null)
+  const [mapAnim, setMapAnim] = useState<MapAnim | null>(null)
+  const [mapStill, setMapStill] = useState(false)
+  const [board, setBoard] = useState<Board | null>(null)
+  const sheetRef = useRef<SheetState | null>(null)
+  const boardRef = useRef<Board | null>(null)
+  const choiceMark = useRef<string | null>(null)
+  const viewRef = useRef(view)
+  const waiting = useRef(false)
+  const held = useRef(false)
+  const seen = useRef<number | null>(null)
+  const prevState = useRef<LotrState | null>(null)
+  const queue = useRef<Beat[]>([])
+  const running = useRef(false)
+  const timers = useRef<number[]>([])
+  const cur = useRef<{ id: number; cb: () => void } | null>(null)
+  const pieceId = useRef(0)
+  const latest = useRef<LotrState | null>(gs)
+  const coinSrc = useRef<{ cx: number; cy: number } | null>(null)
+  const readBox = useRef<Box | null>(null)
+  const watching = useRef(false)
+  const Fref = useRef(F)
+  Fref.current = F
+  latest.current = gs
+  useEffect(() => () => { timers.current.forEach(clearTimeout); setSpeed(1) }, [])
+  useEffect(() => {
+    viewRef.current = view
+    if (waiting.current && view !== 'away') { waiting.current = false; next() }
+  }, [view]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const at = (ms: number, f: () => void) => { timers.current.push(window.setTimeout(f, T(ms))) }
+  const put = (ms: number, node: ReactNode) => {
+    const id = ++pieceId.current
+    setPieces(p => [...p, { id, node }])
+    at(ms + 60, () => setPieces(p => p.filter(x => x.id !== id)))
+  }
+  const box = (sel: string) => boxIn(rootRef.current, rootRef.current?.querySelector(sel))
+  /** run `f` after `ms` as the beat in progress (a new event or a tap finishes it at once) */
+  const step = (ms: number, f: () => void) => {
+    const id = window.setTimeout(() => { cur.current = null; f() }, T(ms))
+    cur.current = { id, cb: f }
+    timers.current.push(id)
+  }
+  /** finishes the beat in progress at its end state, at once */
+  const finishCurrent = () => {
+    const c = cur.current
+    if (!c) return
+    clearTimeout(c.id)
+    cur.current = null
+    c.cb()
+  }
+
+  // ── new events arrive ────────────────────────────────────────────────────────────────────────────
+  useLayoutEffect(() => {
+    if (!gs) return
+    const pre = prevState.current
+    prevState.current = gs
+    if (seen.current == null || gs.phase === 'lobby') { seen.current = gs.seq ?? 0; return }
+    const fresh = (gs.events ?? []).filter(e => e.n > (seen.current ?? 0))
+    seen.current = gs.seq ?? seen.current
+    if (!fresh.length || !pre) return
+    const them = opponentOf(gs, me)
+    const wasRunning = running.current
+    if (!wasRunning) {
+      setShown(s => ({ ...s, road: roadOf(pre), coins: Object.fromEntries(pre.seatOrder.map(id => [id, pre.players[id]?.coins ?? 0])),
+        lit: litKeys(pre), layout: pre.layout, chapter: pre.chapter, players: playersOf(pre), myTurn: pre.turn === me && pre.phase === 'playing' }))
+      boardRef.current = { units: pre.units, fortresses: pre.fortresses }
+      setBoard(boardRef.current)
+    }
+    // the other player's moves: M16 lifts the card, M38's popup tells a move that did more than one thing (or anything on the map)
+    const moves = movesOf(fresh)
+    const theirMoves = moves.filter(m => (m[0].kind === 'take' || m[0].kind === 'landmark') && m[0].by === them)
+    for (const m of moves) {
+      let card: string | undefined
+      m.forEach((ev, i) => {
+        if (ev.kind === 'take') card = ev.cardId
+        if (ev.kind === 'landmark') card = undefined
+        // her move is told first: after her card's flight (M16), or before a Landmark (it has no card to fly)
+        const tell = i === 0 && (ev.kind === 'take' || ev.kind === 'landmark') && ev.by === them ? summarize(m, gs, me) : null
+        const told = tell && (tell.weight > 1 || m.some(e => MAP_KINDS.includes(e.kind))) ? { ev: { kind: 'popup' as const, s: tell }, pre, post: gs, card } : null
+        if (told && ev.kind === 'landmark') queue.current.push(told)
+        queue.current.push({ ev, pre, post: gs, card })
+        if (told && ev.kind === 'take') queue.current.push(told)
+      })
+    }
+    // a new event finishes the beat in progress at its end state (design's order note)
+    if (wasRunning) finishCurrent()
+    // M41: three or more of their moves waiting: the summary first, Watch (2.5×) or Show the table
+    if (theirMoves.length >= 3 && !wasRunning) {
+      const rows = theirMoves.map(m => summarize(m, gs, me)).filter((x): x is MoveSummary => !!x)
+      held.current = true
+      running.current = true
+      setBusy(true)
+      setCatchUp({ rows, watchMs: fresh.length > 12 ? null : Math.round(queue.current.reduce((n, b) => n + estimate(b), 0) / 2.5) })
+      return
+    }
+    if (!wasRunning) { running.current = true; setBusy(true); timers.current.push(window.setTimeout(next, 30)) }
+  }, [gs]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** a rough length of a beat at 1×, for Watch's label */
+  function estimate(b: Beat): number {
+    switch (b.ev.kind) {
+      case 'take': return 900
+      case 'popup': return 1200 * 2.5
+      case 'quest': return 420 * ((b.ev as Extract<LotrEvent, { kind: 'quest' }>).to - (b.ev as Extract<LotrEvent, { kind: 'quest' }>).from) + 280
+      case 'coins': return 800
+      default: return MAP_KINDS.includes(b.ev.kind) ? 1600 : 500
+    }
+  }
+
+  const isMap = (b: Beat) => MAP_KINDS.includes(b.ev.kind)
+
+  function next() {
+    running.current = true
+    setBusy(true)
+    if (held.current) return
+    if (viewRef.current === 'away') { waiting.current = true; return }
+    const b = queue.current[0]
+    if (!b) { if (sheetRef.current) closeSheet(finish); else finish(); return }
+    if (isMap(b)) {
+      queue.current.shift()
+      if (viewRef.current === 'map') { const ms = playMap(b); step(ms, () => { endMap(); next() }); return }
+      if (!sheetRef.current) { const open = openSheet(b); step(open, () => { const ms = playMap(b); step(ms, () => { endMap(); next() }) }) }
+      else { const ms = playMap(b); step(ms, () => { endMap(); next() }) }
+      return
+    }
+    if (sheetRef.current) { closeSheet(next); return }
+    if (viewRef.current !== 'table') { waiting.current = true; return }
+    queue.current.shift()
+    const ms = play(b)
+    step(ms, next)
+  }
+
+  /** The queue is empty: the live state shows. */
+  function finish() {
+    running.current = false
+    boardRef.current = null
+    setBoard(null)
+    if (watching.current) { watching.current = false; setSpeed(1) }
+    setShown(sh => ({ ...EMPTY, deal: sh.deal, flip: sh.flip }))
+    at(900, () => setShown(sh => ({ ...sh, deal: new Map(), flip: new Map() })))
+    setBusy(false)
+  }
+
+  // ── catching up (M41) ──────────────────────────────────────────────────────────────────────────────
+  function watch() {
+    setCatchUp(null)
+    held.current = false
+    watching.current = true
+    setSpeed(2.5)
+    next()
+  }
+  /** Show the table (M41), or you act while beats are still to play: everything jumps to its end state at once. */
+  function showTable() {
+    setCatchUp(null)
+    held.current = false
+    waiting.current = false
+    queue.current = []
+    if (cur.current) { clearTimeout(cur.current.id); cur.current = null }
+    setPieces([])
+    setPopup(null)
+    sheetRef.current = null
+    setSheet(null)
+    finish()
+  }
+
+  // ── the beat sheet (MAP_BEATS.md) ──────────────────────────────────────────────────────────────────
+  function openSheet(b: Beat): number {
+    const ev = b.ev as LotrEvent & { by: string }
+    const mine = ev.by === me
+    const stay = mine && choiceMark.current != null
+    const sh: SheetState = { mode: stay ? 'stay' : 'rise', theirs: !mine, closing: false, key: Date.now(), ...headerFor(b), ...(stay ? { pressed: choiceMark.current as string } : {}) }
+    choiceMark.current = null
+    sheetRef.current = sh
+    setSheet(sh)
+    setMapAnim(animOf(b))
+    setMapStill(true)
+    return stay ? 120 : 280
+  }
+  function closeSheet(cb: () => void) {
+    const sh = sheetRef.current
+    if (!sh) { cb(); return }
+    const hold = reduced() ? 600 : sh.theirs ? 900 : 500
+    step(hold, () => {
+      setSheet(x => (x ? { ...x, closing: true } : x))
+      step(240, () => { sheetRef.current = null; setSheet(null); setMapAnim(null); setMapStill(false); cb() })
+    })
+  }
+  function playMap(b: Beat): number {
+    const ev = b.ev as LotrEvent
+    const k = Date.now()
+    let anim: MapAnim
+    switch (ev.kind) {
+      case 'units': anim = { kind: 'units', by: ev.by, region: ev.region, amount: ev.amount, fought: ev.fought, key: k }; break
+      case 'move': anim = { kind: 'move', by: ev.by, from: ev.from, to: ev.to, fought: ev.fought, key: k }; break
+      case 'removeUnit': anim = { kind: 'remove', by: ev.by, region: ev.region, what: 'unit', key: k }; break
+      case 'removeFortress': anim = { kind: 'remove', by: ev.by, region: ev.region, what: 'fortress', key: k }; break
+      case 'fortress': anim = { kind: 'fortress', by: ev.by, region: ev.region, key: k }; break
+      case 'landmark': {
+        const lm = LANDMARKS[ev.id]
+        let units = 0, fought = 0
+        const own = (x: Beat) => (x.ev.kind === 'fortress' || x.ev.kind === 'units') && (x.ev as { by: string }).by === ev.by && (x.ev as { region: Region }).region === lm.region
+        while (queue.current.length && own(queue.current[0])) {
+          const e = queue.current.shift()!.ev as LotrEvent
+          if (e.kind === 'units') { units = e.amount; fought = e.fought }
+        }
+        setShown(sh => ({ ...sh, coins: sh.coins ? { ...sh.coins, [ev.by]: (sh.coins[ev.by] ?? 0) - ev.paid } : null }))
+        anim = { kind: 'landmark', by: ev.by, id: ev.id, region: lm.region, units, fought, key: k }
+        break
+      }
+      default: return 0
+    }
+    const s = latest.current ?? b.post
+    const before = boardRef.current ?? { units: b.pre.units, fortresses: b.pre.fortresses }
+    const after = applyToBoard(before, anim, pid => opponentOf(s, pid))
+    const target = anim.kind === 'move' ? anim.to : anim.region
+    const hands = changesHands(before, after, target, anim.by, opponentOf(s, anim.by))
+    if (sheetRef.current) {
+      const head = headerFor(b, anim)
+      setSheet(x => (x ? { ...x, ...head } : x))
+      sheetRef.current = { ...sheetRef.current, ...head }
+    }
+    current.current = { anim, applied: false }
+    setMapAnim(anim)
+    setMapStill(false)
+    return mapBeatMs(anim, hands)
+  }
+  const current = useRef<{ anim: MapAnim; applied: boolean } | null>(null)
+  function endMap() {
+    const c = current.current
+    if (!c || c.applied) return
+    c.applied = true
+    const s = latest.current
+    if (!s || !boardRef.current) return
+    boardRef.current = applyToBoard(boardRef.current, c.anim, pid => opponentOf(s, pid))
+    setBoard(boardRef.current)
+    setMapStill(true)
+  }
+  /** Tap to skip: every map beat jumps to its end and the sheet lowers at once. */
+  function skip() {
+    if (!sheetRef.current) return
+    if (cur.current) { clearTimeout(cur.current.id); cur.current = null }
+    endMap()
+    const s = latest.current
+    while (queue.current.length && isMap(queue.current[0]) && s && boardRef.current) {
+      const b = queue.current.shift()!
+      const a = animOf(b)
+      if (a) boardRef.current = applyToBoard(boardRef.current, a, pid => opponentOf(s, pid))
+    }
+    setBoard(boardRef.current)
+    sheetRef.current = null
+    setSheet(null)
+    setMapAnim(null)
+    setMapStill(false)
+    next()
+  }
+  function animOf(b: Beat): MapAnim | null {
+    const ev = b.ev as LotrEvent
+    if (ev.kind === 'units') return { kind: 'units', by: ev.by, region: ev.region, amount: ev.amount, fought: ev.fought, key: 0 }
+    if (ev.kind === 'move') return { kind: 'move', by: ev.by, from: ev.from, to: ev.to, fought: ev.fought, key: 0 }
+    if (ev.kind === 'removeUnit') return { kind: 'remove', by: ev.by, region: ev.region, what: 'unit', key: 0 }
+    if (ev.kind === 'removeFortress') return { kind: 'remove', by: ev.by, region: ev.region, what: 'fortress', key: 0 }
+    if (ev.kind === 'fortress') return { kind: 'fortress', by: ev.by, region: ev.region, key: 0 }
+    if (ev.kind === 'landmark') { const lm = LANDMARKS[ev.id]; return { kind: 'landmark', by: ev.by, id: ev.id, region: lm.region, units: lm.units ?? 0, fought: 0, key: 0 } }
+    return null
+  }
+  /** The sheet's head and note for a beat. */
+  function headerFor(b: Beat, anim?: MapAnim): Pick<SheetState, 'lead' | 'title' | 'sub' | 'note'> {
+    const s = latest.current ?? b.post
+    const ev = b.ev as LotrEvent & { by: string }
+    const mine = ev.by === me
+    const them = opponentOf(s, me)
+    const name = s.players[ev.by]?.name ?? ''
+    const cardId = b.card ?? (s.last?.what === 'play' && s.last.by === ev.by ? s.last.cardId : undefined)
+    const card = cardId ? CARDS[cardId] : undefined
+    const before = boardRef.current ?? { units: b.pre.units, fortresses: b.pre.fortresses }
+    const a = anim ?? animOf(b)
+    const after = a ? applyToBoard(before, a, pid => opponentOf(s, pid)) : before
+    const pl = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
+    const WORD = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven']
+    const describe = (r: Region) => {
+      const parts: string[] = []
+      for (const pid of [me, them]) {
+        const u = after.units[r]?.[pid] ?? 0, f = after.fortresses[r].includes(pid)
+        if (!u && !f) continue
+        parts.push(`${pid === me ? 'your' : `${s.players[pid]?.name ?? ''}'s`} ${[f ? 'fortress' : '', u ? pl(u, 'unit') : ''].filter(Boolean).join(' and ')}`)
+      }
+      return parts.length ? `${REGION_NAMES[r]}: ${parts.join('; ')}.` : `${REGION_NAMES[r]} empties.`
+    }
+    const lead = (n: ReactNode) => (mine ? n : <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><Tok side={s.players[ev.by]?.side ?? 'sauron'} s={32} />{n}</span>)
+    const unit = (pid: string) => <Mark name={s.players[pid]?.side === 'sauron' ? 'parts/unitSauron' : 'parts/unitFellowship'} size={16} />
+    const fight = (pairs: number, r: Region) => <>{unit(ev.by)}<Icon name="x" size={12} />{unit(opponentOf(s, ev.by))} {`${WORD[pairs] ?? pairs} pair${pairs === 1 ? ' fights' : 's fight'}. ${describe(r)}`}</>
+    switch (a?.kind) {
+      case 'units': {
+        const theirsThere = before.units[a.region]?.[ev.by === me ? them : me] ?? 0
+        return {
+          lead: lead(card?.colour === 'red' ? <Cap id={card.id} /> : <Lead><Mark name="parts/banner" size={18} /></Lead>),
+          title: mine ? `Placing ${pl(a.amount, 'unit')}` : `${name} places ${pl(a.amount, 'unit')}`,
+          sub: !mine && theirsThere ? `${REGION_NAMES[a.region]}, where ${theirsThere === 1 ? 'your unit stands' : `your ${theirsThere} stand`}` : REGION_NAMES[a.region],
+          note: a.fought ? fight(a.fought, a.region) : <><Mark name="parts/banner" size={18} /> {describe(a.region)}</>,
+        }
+      }
+      case 'move': return {
+        lead: lead(<Lead><Mark name="parts/maneuverMove" size={18} /></Lead>),
+        title: mine ? 'Moving a unit' : `${name} moves a unit`,
+        sub: `${REGION_NAMES[a.from]} to ${REGION_NAMES[a.to]}`,
+        note: a.fought ? <>{unit(ev.by)}<Icon name="x" size={12} />{unit(opponentOf(s, ev.by))} {mine ? `Your unit meets ${s.players[them]?.name}'s. Both are removed.` : `${name}'s unit meets yours. Both are removed.`}</> : <>{describe(a.to)}</>,
+      }
+      case 'remove': return {
+        lead: lead(<Lead><Mark name={a.what === 'unit' ? 'parts/maneuverRemoveUnit' : 'parts/fortress'} size={18} /></Lead>),
+        title: a.what === 'unit' ? (mine ? 'Removing an enemy unit' : `${name} removes one of your units`) : (mine ? 'Removing an enemy fortress' : `${name} removes your fortress`),
+        sub: REGION_NAMES[a.region],
+        note: <>{describe(a.region)}</>,
+      }
+      case 'landmark': return {
+        lead: lead(<Lead><Icon name="lm" size={20} /></Lead>),
+        title: LANDMARKS[a.id].name,
+        sub: mine ? `Built in ${REGION_NAMES[a.region]}` : `${name} builds it in ${REGION_NAMES[a.region]}`,
+        note: a.fought ? fight(a.fought, a.region) : <><Mark name="parts/fortress" size={18} /> {describe(a.region)}</>,
+      }
+      case 'fortress': return {
+        lead: lead(<Lead><Mark name="parts/fortress" size={18} /></Lead>),
+        title: mine ? 'A fortress' : `${name}'s fortress`,
+        sub: REGION_NAMES[a.region],
+        note: <><Mark name="parts/fortress" size={18} /> {describe(a.region)}</>,
+      }
+      default: return { lead: null, title: '', sub: '', note: null }
+    }
+  }
+
+  // ── one beat ─────────────────────────────────────────────────────────────────────────────────────
+  function play(b: Beat): number {
+    const ev = b.ev
+    switch (ev.kind) {
+      case 'take': return beatTake(ev, b.pre)
+      case 'popup': return beatPopup(ev.s)
+      case 'reveal': return beatReveal(ev.slots, b.pre)
+      case 'coins': return beatCoins(ev.by, ev.amount, ev.why)
+      case 'loseCoin': return beatLoseCoin(ev.victim)
+      case 'quest': return beatQuest(ev)
+      case 'bonus': return beatBonus(ev)
+      case 'keep': return beatKeep(ev.by, ev.token, ev.options)
+      case 'discardGrey': return beatGrey(ev.by, ev.cardId)
+      case 'fromDiscard': return beatFromDiscard(ev.by, ev.cardId)
+      case 'lit': return beatLit(ev)
+      case 'again': return beatAgain(ev.by)
+      case 'chapter': return beatChapter(b.post)
+      default: return 0
+    }
+  }
+
+  const playerBar = (pid: string) => (pid === me ? '[data-bar="me"]' : '[data-bar="them"]')
+  const sideOf = (pid: string) => latest.current?.players[pid]?.side ?? (pid === me ? 'fellowship' : 'sauron')
+  /** Where a card's effect lands (M1, M1g, M1y, M3, M16): the road token, its brazier, mid-screen for coins, the skill box, the map. */
+  function destOf(c: (typeof CARDS)[string], by: string): { box: Box | null; scale: number } {
+    const F = Fref.current
+    switch (c.colour) {
+      case 'blue': return { box: box(sideOf(by) === 'fellowship' ? '[data-tok="fr"]' : '[data-tok="naz"]'), scale: 0.18 }
+      case 'green': return { box: box(`[data-brazier="${c.race}"]`), scale: 0.14 }
+      case 'grey': return { box: box(`${playerBar(by)} [data-skills]`) ?? box(`[data-coin="${by}"]`), scale: 0.16 }
+      case 'yellow': return { box: { x: F.W / 2 - 20, y: F.H * 0.42, w: 40, h: 40, cx: F.W / 2, cy: F.H * 0.42 + 20 }, scale: 0.5 }
+      default: return { box: { x: F.W / 2 - 20, y: F.H * 0.4, w: 40, h: 40, cx: F.W / 2, cy: F.H * 0.4 + 20 }, scale: 0.3 }
+    }
+  }
+  const updatePlayer = (pid: string, f: (p: PlayerView) => PlayerView) => setShown(sh => {
+    const ps = sh.players ?? (latest.current ? playersOf(latest.current) : {})
+    return { ...sh, players: { ...ps, [pid]: f(ps[pid] ?? { cards: [], tokens: [] }) } }
+  })
+
+  // M1 (yours, from the read: the card arcs onto where its effect lands, 520 settle at 120) and M16 (theirs: the card
+  // lifts 14 px and rings ember, 220 settle, then arcs, 520 settle at 260); M4: a discard turns face down and drops
+  function beatTake(ev: Extract<LotrEvent, { kind: 'take' }>, pre: LotrState): number {
+    const c = CARDS[ev.cardId]
+    const yours = ev.by === me
+    const fromRead = yours ? readBox.current : null
+    readBox.current = null
+    const src = fromRead ?? box(`[data-slot="${ev.slot}"]`) ?? { x: Fref.current.W / 2 - 40, y: Fref.current.H * 0.55, w: 80, h: 120, cx: Fref.current.W / 2, cy: Fref.current.H * 0.55 + 60 }
+    setShown(sh => ({ ...sh, gaps: [...sh.gaps, ev.slot], coins: sh.coins ? { ...sh.coins, [ev.by]: (sh.coins[ev.by] ?? 0) - ev.paid } : null,
+      layout: (sh.layout ?? pre.layout).map((t, k) => (k === ev.slot ? { ...t, taken: true } : t)) }))
+    const face = <CardFace c={c} x={0} y={0} w={src.w} h={src.h} wh={fromRead ? Math.round(src.w * 1.02) : 'auto'} ph={fromRead ? undefined : Math.round(Math.min(src.w * 0.26, 28))} />
+    if (ev.what === 'discard') {
+      // M4: the card turns face down (scaleX 1 → 0, back in), drops below the screen (320 in at 280); its coins arc onto your coin at 420
+      coinSrc.current = { cx: src.cx, cy: src.cy }
+      put(920, <Fx x={src.x} y={src.y} z={30} play={el => {
+        an(el.firstElementChild, [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], 140, 0, 'in')
+        an(el.lastElementChild, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)', offset: 0.3 }, { transform: 'scaleX(1)', offset: 0.5 }, { transform: `translateY(${Fref.current.H - src.y}px) scale(.5)` }], 600, 140, 'in')
+      }}>
+        <div style={{ position: 'relative', width: src.w, height: src.h }}>{face}</div>
+        <div style={{ position: 'absolute', left: 0, top: 0, width: src.w, height: src.h, borderRadius: 4, background: '#3A3A44', border: '1px solid #08090F', boxShadow: '0 4px 0 #08090F', transform: 'scaleX(0)' }} />
+      </Fx>)
+      return 420
+    }
+    const dest = destOf(c, ev.by)
+    const d = dest.box ?? { cx: src.cx, cy: src.cy - 200 }
+    const lift = yours ? 0 : 260
+    const ring = yours ? AMB : EMB
+    const dx = d.cx - src.cx, dy = d.cy - src.cy
+    if (c.colour === 'yellow') coinSrc.current = { cx: d.cx, cy: d.cy }
+    put(lift + 520 + 300, <Fx x={src.x} y={src.y} z={30} play={el => {
+      if (!yours || !fromRead) {
+        an(el, [{ transform: 'none' }, { transform: 'translateY(-14px)' }], 220, 0, 'settle')
+        an(el.querySelector('.cd'), [{ boxShadow: '0 4px 0 #08090F' }, { boxShadow: `0 0 0 2.5px ${ring},0 0 22px ${ring}66` }], 220, 0, 'settle')
+      }
+      const kf = arc(dx, dy - (yours && fromRead ? 0 : -14), 90, 1, c.colour === 'yellow' ? 0.6 : dest.scale)
+      if (c.colour === 'yellow') kf.forEach((k, i) => { k.opacity = i / (kf.length - 1) > 0.5 ? 0 : 1 })
+      else { kf[kf.length - 2].opacity = 1; kf[kf.length - 1].opacity = 0 }
+      an(el.firstElementChild, kf, 520, yours && fromRead ? 120 : lift, 'settle')
+    }}>
+      <div style={{ position: 'relative', width: src.w, height: src.h, transformOrigin: '50% 50%' }}>{face}</div>
+    </Fx>)
+    const land = (yours && fromRead ? 120 : lift) + 520
+    // the card has landed: the token pulses (M1, 280 land), its skill joins the box (M3, the box pops 1 → 1.25 → 1)
+    at(land, () => {
+      updatePlayer(ev.by, p => ({ ...p, cards: [...p.cards, ev.cardId] }))
+      if (c.colour === 'blue') an(rootRef.current?.querySelector(sideOf(ev.by) === 'fellowship' ? '[data-tok="fr"]' : '[data-tok="naz"]'), [{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], 280, 0, 'land')
+      if (c.colour === 'grey') at(40, () => an(rootRef.current?.querySelector(`${playerBar(ev.by)} [data-skills]`), [{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], 260, 0, 'land'))
+    })
+    // M1y: the card breaks into its coins mid-screen (the coins event arcs them onto the coin)
+    return land + (c.colour === 'blue' ? 280 : c.colour === 'grey' ? 300 : 0)
+  }
+
+  // M38: the popup tells the other player's move (2.6 s; 1.2 s while watching); a tap closes it
+  function beatPopup(s: MoveSummary): number {
+    const ms = watching.current ? 1200 : 2900
+    setPopup({ s, ms, key: Date.now() })
+    at(ms + 200, () => setPopup(null))
+    return ms + 200
+  }
+  const closePopup = () => { setPopup(null); finishCurrent() }
+
+  // M2: only a card nothing covers any more turns over: its back squashes (140 in), its face opens (160 settle at 140),
+  // a cream ring flashes (300 linear at 300); it joins the front row
+  function beatReveal(slots: number[], pre: LotrState): number {
+    setShown(sh => {
+      const layout = (sh.layout ?? pre.layout).map((t, k) => (slots.includes(k) ? { ...t, faceUp: true } : t))
+      return { ...sh, layout, flip: new Map(slots.map((k, i) => [k, i * 80])), deal: new Map(slots.map((k, i) => [k, 300 + i * 80])) }
+    })
+    return 300 + 80 * (slots.length - 1) + 300
+  }
+
+  // M12: each coin, the size of the coin it lands on, arcs onto it (560 settle, 70 px apex), 80 apart, at most 6; the
+  // number rolls one per coin
+  function beatCoins(by: string, n: number, why: string): number {
+    const to = box(`${playerBar(by)} [data-coin]`) ?? box(`[data-coin="${by}"]`)
+    const F = Fref.current
+    const src = coinSrc.current ?? (why === 'bonus' ? box(sideOf(by) === 'fellowship' ? '[data-tok="fr"]' : '[data-tok="naz"]') : null) ?? { cx: F.W / 2, cy: F.H * 0.45 }
+    coinSrc.current = null
+    const drawn = Math.max(1, Math.min(6, n))
+    if (!to || n <= 0) return 0
+    for (let k = 0; k < drawn; k++) {
+      const last = k === drawn - 1
+      put(560 + k * 80, <Fx x={src.cx - 15} y={src.cy - 15} z={32} play={el => an(el, [...arc(to.cx - src.cx, to.cy - src.cy, 70, 0.6, 1)], 560, k * 80, 'settle')}><Coin size={30} /></Fx>)
+      at(560 + k * 80, () => setShown(sh => ({ ...sh, coins: sh.coins ? { ...sh.coins, [by]: (sh.coins[by] ?? 0) + (last ? n - (drawn - 1) : 1) } : null })))
+    }
+    return 560 + (drawn - 1) * 80 + 160
+  }
+
+  // M12, losing a coin: it leaves the coin the same way and the number rolls down
+  function beatLoseCoin(victim: string): number {
+    const from = box(`${playerBar(victim)} [data-coin]`) ?? box(`[data-coin="${victim}"]`)
+    setShown(sh => ({ ...sh, coins: sh.coins ? { ...sh.coins, [victim]: Math.max(0, (sh.coins[victim] ?? 0) - 1) } : null }))
+    if (from) put(560, <Fx x={from.cx - 15} y={from.cy - 15} z={32} play={el => an(el, [...arc(0, 120, 60, 1, 0.6).map((k, i, a) => ({ ...k, opacity: i === a.length - 1 ? 0 : 1 }))], 560, 0, 'settle')}>
+      <span style={{ position: 'relative', display: 'inline-flex' }}><Coin size={30} /><Icon name="x" size={16} color={EMB} style={{ position: 'absolute', left: 7, top: 7 }} /></span>
+    </Fx>)
+    return 560
+  }
+
+  // M9: one hop per step, 420 apart (the road hops the token, stretches the gap line and rolls its labels)
+  function beatQuest(ev: Extract<LotrEvent, { kind: 'quest' }>): number {
+    const steps = ev.to - ev.from
+    const fellowship = sideOf(ev.by) === 'fellowship'
+    for (let k = 0; k < steps; k++) {
+      at(k * 420, () => setShown(sh => {
+        const r = sh.road ?? (latest.current ? roadOf(latest.current) : { fr: 0, gap: 14 })
+        return { ...sh, road: fellowship ? { fr: r.fr + 1, gap: r.gap } : { fr: r.fr, gap: r.gap - 1 } }
+      }))
+    }
+    return (steps - 1) * 420 + 280 + 180
+  }
+
+  // M10: the bonus space bursts (scale 1 → 1.8, fade, 300 settle); its mark rises 30 px (420 land at 120)
+  function beatBonus(ev: Extract<LotrEvent, { kind: 'bonus' }>): number {
+    const tok = box(sideOf(ev.by) === 'fellowship' ? '[data-tok="fr"]' : '[data-tok="naz"]')
+    if (!tok) return 560
+    const mark: ReactNode = ev.bonus === 'coin' ? <Coin size={24} n={1} /> : ev.bonus === 'unit' ? <Mark name={sideOf(ev.by) === 'fellowship' ? 'parts/unitFellowship' : 'parts/unitSauron'} size={24} />
+      : ev.bonus === 'again' ? <Icon name="turn" size={24} color={AMB} /> : <Mark name="parts/fortress" size={24} color={EMB} />
+    put(320, <Fx x={tok.cx - 10} y={tok.cy - 10} z={8} play={el => an(el, [{ transform: 'rotate(45deg) scale(1)', opacity: 1 }, { transform: 'rotate(45deg) scale(1.8)', opacity: 0 }], 300, 0, 'settle')}>
+      <span style={{ display: 'block', width: 20, height: 20, border: `2px solid ${AMB}`, background: 'rgba(255,181,71,.25)' }} />
+    </Fx>)
+    put(600, <Fx x={tok.cx - 12} y={tok.cy - 30} z={33} play={el => an(el, [{ transform: 'translateY(30px)', opacity: 0 }, { transform: 'none', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 0 }], 420, 120, 'land')}>{mark}</Fx>)
+    if (ev.bonus === 'coin') coinSrc.current = { cx: tok.cx, cy: tok.cy - 30 }
+    return 560
+  }
+
+  // M13: the kept seal flips once (320 settle), the other sinks and fades (240 in), the kept one flies into its owner's
+  // bar shrinking to 26 px (480 settle at 360), the sheet lowers (300 slide at 700), the token lands and pops (260 land at 1000)
+  function beatKeep(by: string, token: TokenPower, options: TokenPower[]): number {
+    const F = Fref.current
+    const yours = by === me
+    const top = F.c ? 170 : Math.round(F.H * 0.3)
+    const y = top + (F.c ? 104 : 118)
+    const n = options.length
+    const cw = (F.W - 32 - (n - 1) * 16) / n
+    const s = (F.c ? 76 : 96) * (n > 2 ? 0.8 : 1)
+    const dest = box(`${playerBar(by)} [data-tokens]`) ?? box(`${playerBar(by)} [data-coin]`)
+    if (yours) put(1000, <Fx x={0} y={top} z={29} play={el => an(el, [{ transform: 'none' }, { transform: `translateY(${F.H - top}px)` }], 300, 700, 'slide')}>
+      <div style={{ width: F.W, height: F.H - top, background: '#1A1A1E', borderRadius: '16px 16px 0 0', boxShadow: '0 -1px 0 rgba(243,238,228,.14)' }} />
+    </Fx>)
+    options.forEach((t, k) => {
+      const x = 16 + k * (cw + 16) + cw / 2 - s / 2
+      const kept = t === token
+      put(1300, <Fx x={x} y={y} z={31} play={el => {
+        if (!kept) { an(el, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(24px)', opacity: 0 }], 240, 0, 'in'); return }
+        an(el.firstElementChild, [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], 320, 0, 'settle')
+        if (dest) an(el, arc(dest.x + dest.w - 13 - (x + s / 2), dest.cy - (y + s / 2), 60, 1, 26 / s), 480, 360, 'settle')
+      }}>
+        <span style={{ display: 'flex' }}><Seal race={t === 'hobbitsEagle' ? 'eagle' : TOKENS[t].race} s={s} on={kept} label={RACE_NAME[TOKENS[t].race]} /></span>
+      </Fx>)
+    })
+    at(1000, () => {
+      updatePlayer(by, p => ({ ...p, tokens: [...p.tokens, token] }))
+      at(30, () => an(rootRef.current?.querySelector(`${playerBar(by)} [data-tokens] > :last-child`), [{ transform: 'scale(0)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], 260, 0, 'land'))
+    })
+    return 1300
+  }
+
+  // Isengard: the grey card leaves its owner's skill box and fades
+  function beatGrey(by: string, cardId: string): number {
+    const s = latest.current
+    const victim = s ? opponentOf(s, by) : ''
+    const from = box(`${playerBar(victim)} [data-skills]`)
+    updatePlayer(victim, p => ({ ...p, cards: p.cards.filter((x, i) => x !== cardId || p.cards.indexOf(cardId) !== i) }))
+    if (from) put(560, <Fx x={from.cx - 28} y={from.cy - 36} z={30} play={el => an(el, [{ transform: 'scale(.4)', opacity: 1 }, { transform: 'translateY(80px) scale(1)', opacity: 1, offset: 0.6 }, { transform: 'translateY(120px) scale(.8)', opacity: 0 }], 520, 0, 'slide')}>
+      <span style={{ position: 'relative', display: 'block', width: 56, height: 73 }}><CardFace c={CARDS[cardId]} x={0} y={0} w={56} h={73} wh={67} ph={15} bare /></span>
+    </Fx>)
+    return 520
+  }
+
+  // A card played from the discard (Barad-dûr, the Wizards): it rises into view, then flies to where it acts (M1)
+  function beatFromDiscard(by: string, cardId: string): number {
+    const F = Fref.current
+    const c = CARDS[cardId]
+    const w = F.c ? 76 : 100, h = Math.round(w * 1.3)
+    const src = { x: F.W / 2 - w / 2, y: F.H * 0.5, w, h, cx: F.W / 2, cy: F.H * 0.5 + h / 2 }
+    const dest = destOf(c, by)
+    const d = dest.box ?? { cx: src.cx, cy: src.cy - 200 }
+    put(420 + 520 + 60, <Fx x={src.x} y={src.y} z={30} play={el => {
+      an(el, [{ transform: 'translateY(60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 420, 0, 'settle')
+      const kf = arc(d.cx - src.cx, d.cy - src.cy, 90, 1, dest.scale)
+      kf[kf.length - 1].opacity = 0
+      an(el.firstElementChild, kf, 520, 420, 'settle')
+    }}>
+      <div style={{ position: 'relative', width: w, height: h }}><CardFace c={c} x={0} y={0} w={w} h={h} wh={h - 6} ph={Math.round(w * 0.26)} bare /></div>
+    </Fx>)
+    if (c.colour === 'yellow') coinSrc.current = { cx: d.cx, cy: d.cy }
+    at(940, () => updatePlayer(by, p => ({ ...p, cards: [...p.cards, cardId] })))
+    return 940
+  }
+
+  // M11: braziers light or go out (the Bowl plays it); a batch in a row plays together; the counts roll
+  function beatLit(first: Extract<LotrEvent, { kind: 'lit' }>): number {
+    const batch = [first]
+    while (queue.current.length && queue.current[0].ev.kind === 'lit') batch.push(queue.current.shift()!.ev as Extract<LotrEvent, { kind: 'lit' }>)
+    setShown(sh => {
+      const lit = new Set(sh.lit ?? [])
+      for (const e of batch) {
+        const k = `${e.by} ${REGIONS.includes(e.key as Region) ? 'region' : 'race'} ${e.key}`
+        if (e.on) lit.add(k); else lit.delete(k)
+      }
+      return { ...sh, lit }
+    })
+    return 520
+  }
+
+  // M15: an amber sweep crosses the mover's bar (420 slide, clip-path); "Again" rises above it (260 land at 200), fades at 1300
+  function beatAgain(by: string): number {
+    const bar = box(by === me ? '[data-tray]' : '[data-opp]')
+    if (!bar) return 0
+    const F = Fref.current
+    const yours = by === me
+    const col = yours ? '255,181,71' : '229,102,74'
+    const name = latest.current?.players[by]?.name ?? ''
+    put(1500, <Fx x={0} y={bar.y} z={6} play={el => an(el, [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], 420, 0, 'slide', { keep: true })}>
+      <div style={{ width: F.W, height: bar.h, background: `linear-gradient(90deg,rgba(${col},0),rgba(${col},.35),rgba(${col},0))` }} />
+    </Fx>)
+    put(1500, <Fx x={F.W / 2 - 80} y={yours ? bar.y - 40 : bar.y + bar.h + 10} z={33} play={el => {
+      an(el, [{ transform: 'translateY(10px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 260, 200, 'land')
+      an(el.firstElementChild, [{ opacity: 1 }, { opacity: 0 }], 200, 1300, 'linear')
+    }}>
+      <div style={{ width: 160, display: 'flex', justifyContent: 'center' }}>
+        <span style={{ height: 30, padding: '0 14px', borderRadius: 15, background: yours ? AMB : EMB, color: yours ? '#2A1806' : '#1A0A06', display: 'flex', alignItems: 'center', font: "800 14px 'Work Sans'", whiteSpace: 'nowrap' }}>
+          {yours ? 'Again: your turn' : `Again: ${name}'s turn`}
+        </span>
+      </div>
+    </Fx>)
+    return 420
+  }
+
+  // M14: unseen cards fade and fall 10 px, 30 apart (260 in); the front cards drop to the discard (300 in); then the
+  // chapter opening (M30, 3.4 s, a tap skips it) and the layout deals (M31)
+  function beatChapter(s: LotrState): number {
+    const root = rootRef.current
+    const tiles = root ? [...root.querySelectorAll('[data-tile]')] : []
+    tiles.forEach((el, i) => an(el, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(10px)', opacity: 0 }], 260, i * 30, 'in'))
+    const fronts = root ? [...root.querySelectorAll('[data-slot]')] : []
+    fronts.forEach(el => an(el, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(60px)', opacity: 0 }], 300, 0, 'in'))
+    const clear = 260 + 30 * Math.max(0, tiles.length - 1)
+    at(clear, () => setShown(sh => ({ ...sh, layout: s.layout, chapter: s.chapter, gaps: [], hideLayout: true, chapterOpen: { chapter: s.chapter, leaving: false } })))
+    return clear + 3400
+  }
+  /** M30 ends (or is skipped): the opening lifts (500 slide) and the layout deals in (M31: 360 settle, 40 apart; the front cards rise last, 60 apart) */
+  function endOpening() {
+    const s = latest.current
+    setShown(sh => (sh.chapterOpen ? { ...sh, chapterOpen: { ...sh.chapterOpen, leaving: true } } : sh))
+    at(500, () => setShown(sh => {
+      const layout = sh.layout ?? s?.layout ?? []
+      const front = layout.map((t, k) => ({ t, k })).filter(({ t }) => t.faceUp && !t.taken)
+      return { ...sh, chapterOpen: null, hideLayout: false, dealTiles: true, deal: new Map(front.map(({ k }, i) => [k, 40 * layout.length + i * 60])) }
+    }))
+    at(500 + 40 * 20 + 360 + 6 * 60 + 360, () => setShown(sh => ({ ...sh, dealTiles: false })))
+  }
+  // the opening's 2.9 s, then its lift; the beat itself waits 3.4 s from the opening (or less, if skipped)
+  useEffect(() => {
+    if (!shown.chapterOpen || shown.chapterOpen.leaving) return
+    const t = window.setTimeout(endOpening, T(2900))
+    return () => clearTimeout(t)
+  }, [shown.chapterOpen?.chapter, shown.chapterOpen?.leaving]) // eslint-disable-line react-hooks/exhaustive-deps
+  const skipOpening = () => {
+    if (!shown.chapterOpen || shown.chapterOpen.leaving) return
+    endOpening()
+    if (cur.current) { const c = cur.current; clearTimeout(c.id); cur.current = null; step(500 + 40 * 20 + 360, c.cb) }
+  }
+
+  /** Your own map choice (C1–C3): the beat sheet stays open, the pressed button fading. */
+  const markChoice = (label: string) => { choiceMark.current = label }
+  /** Play or Discard from the read: the take flies from the read's card (M1, M4). */
+  const fromRead = (b: Box | null) => { readBox.current = b }
+
+  return { shown, pieces, busy, popup, closePopup, catchUp, watch, showTable, flush: showTable, sheet, mapAnim, mapStill, board, skip, markChoice, fromRead, skipOpening }
+}

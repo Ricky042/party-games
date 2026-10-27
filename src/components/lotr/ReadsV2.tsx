@@ -1,0 +1,100 @@
+// Duel for Middle-earth, round 2: the reads (R1 a card, R2 a Landmark, R3 an Alliance token) and the menu (MN1),
+// final_A/lotr/v2/frames-other.js and frames-table.js.
+import { useLayoutEffect, useRef } from 'react'
+import type { ReactNode } from 'react'
+import { an } from './motion'
+import type { Box } from './motion'
+import type { ReadPhase } from './Sheet'
+import type { Card, LotrState } from '../../types/lotr'
+import { cardPrice, discardValue } from '../../utils/lotrLogic'
+import { CardFace, MUT, Tok, chainMark } from './Card'
+import { Coin, Mark, SKILL_MARK } from './Parts'
+import { CHAIN_NAME, cardEffect, cardKind, cardTitle, costSentence } from './view'
+import { Head, Panel, ReadSheet, Rows } from './Sheet'
+import type { Frame } from './frame'
+import { Icon } from './icons'
+
+/** R1: the card, as large as the space over its rules allows; Play and Discard when it can be taken. */
+export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, onDiscard, onClose, from, phase = 'open' }: {
+  F: Frame; st: LotrState; me: string; c: Card; canTake: boolean; reveals: number; sending?: boolean
+  onPlay?: () => void; onDiscard?: () => void; onClose: () => void
+  /** the card's slot on the table: it lifts out of it (M23) and flies back on close (M24) */
+  from?: Box | null; phase?: ReadPhase
+}) {
+  const card = useRef<HTMLDivElement | null>(null)
+  const placed = useRef<Box | null>(null)
+  const toSlot = (to: Box, k = 1) => (from ? `translate(${from.x - to.x}px,${from.y - to.y}px) scale(${(from.w / to.w) * k},${(from.h / to.h) * k})` : 'none')
+  // M23: the card travels from its slot to the read position and grows (420 settle), as soon as it is placed
+  const mountCard = (el: HTMLDivElement | null) => {
+    card.current = el
+    const to = placed.current
+    if (!el || !to || !from || el.dataset.entered) return
+    el.dataset.entered = '1'
+    an(el, [{ transform: toSlot(to), transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], 420, 0, 'settle')
+  }
+  // M24: it travels back to its slot and shrinks to its size (380 settle at 60), landing 1.03 → 1 (160 land at 440)
+  useLayoutEffect(() => {
+    const el = card.current, to = placed.current
+    if (!el || !to) return
+    if (phase === 'closing' && from) {
+      an(el, [{ transform: 'none', transformOrigin: '0 0' }, { transform: toSlot(to, 1.03), transformOrigin: '0 0', offset: 0.7 }, { transform: toSlot(to), transformOrigin: '0 0' }], 540, 60, 'settle')
+    } else if (phase === 'closing') an(el, [{ opacity: 1 }, { opacity: 0 }], 200, 0, 'linear')
+    if (phase === 'leaving') el.style.opacity = '0'
+  }, [phase]) // eslint-disable-line react-hooks/exhaustive-deps
+  const fellowship = st.players[me].side === 'fellowship'
+  const price = cardPrice(st, me, c)
+  const short = Math.max(0, price.total - st.players[me].coins)
+  const cs = costSentence(st, me, c)
+  const rows: [ReactNode, ReactNode][] = [
+    [c.colour === 'blue' ? <Tok side={st.players[me].side ?? 'fellowship'} s={20} /> : <span className={`t-${c.colour}`} style={{ width: 16, height: 22, borderRadius: 2, background: 'var(--tc)', border: '1px solid #08090F', display: 'inline-block' }} />,
+      cardEffect(c, fellowship)],
+    [<Mark name={c.skills?.[0] ? SKILL_MARK[c.skills[0]] : 'parts/coin'} size={18} />,
+      <>{cs.text} {cs.good && <b style={short ? { color: '#E5664A' } : undefined}>{short ? `You're ${short} coin${short === 1 ? '' : 's'} short.` : cs.good}</b>}</>],
+  ]
+  if (!F.c && c.chainTo) rows.push([<Mark name={chainMark(c.chainTo)} size={18} />, <>Gives you the <b>{CHAIN_NAME[c.chainTo]}</b>. A later card showing it costs nothing.</>])
+  // kept from round 1 (the brief's "what must stay"): how many face-down cards taking it turns over; asked of design
+  if (canTake && reveals > 0) rows.push([<i className="bk" style={{ width: 12, height: 16, color: '#F3EEE4' }} />, <>Taking it turns over <b>{reveals} face-down card{reveals === 1 ? '' : 's'}</b> above it.</>])
+  const kind = F.c ? null : cardKind(c)
+  return (
+    <ReadSheet F={F} onClose={onClose} phase={phase}
+      head={<Head F={F} title={cardTitle(c)} sub={kind} onClose={onClose} />}
+      body={<Rows rows={rows} enter />}
+      foot={canTake ? <>
+        <button className="bt s" style={{ flex: '0 0 140px' }} disabled={sending} onClick={onDiscard}>Discard <Coin n={`+${discardValue(st, me)}`} size={22} /></button>
+        <button className="bt p" disabled={sending || short > 0} onClick={onPlay}>
+          {short > 0 ? `Short by ${short}` : price.total === 0 ? 'Play · free' : `Play · ${price.total} coin${price.total === 1 ? '' : 's'}`}
+        </button>
+      </> : undefined}
+      above={(y0, avail) => {
+        const cw = Math.min(F.W - 80, Math.round(avail / 1.45))
+        const chh = Math.round(cw * 1.45)
+        const x = (F.W - cw) / 2, y = y0 + (avail - chh) / 2
+        placed.current = { x, y, w: cw, h: chh, cx: x + cw / 2, cy: y + chh / 2 }
+        return <div ref={mountCard} data-read-card className="abs" style={{ left: x, top: y, width: cw, height: chh, ...(from ? {} : { animation: 'lotr-rise 260ms cubic-bezier(.2,.8,.2,1) both' }) }}>
+          <CardFace c={c} x={0} y={0} w={cw} h={chh} wh={Math.round(cw * 1.02)} />
+        </div>
+      }} />
+  )
+}
+
+/** MN1: the menu over the table: back to the game, leave the room (and How to play, kept from round 1). */
+export function MenuV2({ F, isHost, onRules, onLeave, onClose }: { F: Frame; isHost: boolean; onRules: () => void; onLeave: () => void; onClose: () => void }) {
+  const top = F.H - F.sb - 12 - 52 - (F.c ? 150 : 170) - 64
+  return (
+    <>
+      <Panel F={F} top={top} onDim={onClose}>
+        <div style={{ position: 'absolute', left: 16, right: 16, top: 24 }}>
+          <Head F={F} title="Menu" />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 22 }}>
+            <button className="opt" onClick={onClose}><span style={{ width: 28, display: 'flex', justifyContent: 'center' }}><Icon name="table" /></span><div>Back to the game</div></button>
+            <button className="opt" onClick={onRules}><span style={{ width: 28, display: 'flex', justifyContent: 'center', color: MUT }}><Icon name="played" /></span><div>How to play</div></button>
+            <button className="opt" style={{ borderColor: '#E5664A' }} onClick={onLeave}>
+              <span style={{ width: 28, display: 'flex', justifyContent: 'center' }}><Icon name="x" size={18} color="#E5664A" /></span>
+              <div style={{ color: '#E5664A' }}>{isHost ? 'Close the room' : 'Leave the room'}</div>
+            </button>
+          </div>
+        </div>
+      </Panel>
+    </>
+  )
+}

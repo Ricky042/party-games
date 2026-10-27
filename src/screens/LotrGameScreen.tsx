@@ -1,58 +1,53 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
 import type { useGame } from '../hooks/useGame'
-import type { Card, Choice, LotrState, TokenPower } from '../types/lotr'
-import { CARDS } from '../data/lotrCards'
+import type { Card, Choice, LotrPlayer, LotrState, Step, TokenPower } from '../types/lotr'
+import { CARDS, RACES, REGIONS, REGION_NAMES } from '../data/lotrCards'
 import {
-  cardPrice, choose, discardCard, discardValue, isAvailable, lotrPatch, opponentOf, playAgain, playCard, revealsIfTaken, takeLandmark, waitingFor,
+  cardPrice, choose, discardCard, isAvailable, isPresent, lotrPatch, opponentOf, playAgain, playCard, raceSymbols, revealsIfTaken, takeLandmark, waitingFor,
 } from '../utils/lotrLogic'
 import { ConfirmRoomExit } from '../components/shared'
-import { viewH, viewW } from '../design/simulate'
-import { AMBER, Coin, EMBER, Mark, RACE_MARK, SKILL_MARK, SideToken, Ui } from '../components/lotr/Parts'
-import { FrontCard, Hero, StructureMap, TabBar } from '../components/lotr/Table'
-import type { Tab } from '../components/lotr/Table'
-import { ChoiceSheet } from '../components/lotr/Choices'
-import { CardRead, LandmarkRead, LandmarksSheet, MapScreen, MenuSheet, PlayedView, RulesSheet, TokenRead } from '../components/lotr/Reads'
-import { EndView } from '../components/lotr/End'
-import { BannerView, useBeats } from '../components/lotr/Beats'
-import { BeatMap, BeatSheet } from '../components/lotr/BeatSheet'
-import { REGION_NAMES } from '../data/lotrCards'
-import { cardTitle, preselect } from '../components/lotr/view'
-import { Stage } from '../components/lotr/Stage'
-import type { MarkName } from '../components/lotr/marks'
+import { EMBER, Mark, RACE_MARK, REGION_MARK, Ui } from '../components/lotr/Parts'
+import { Bowl, DangerStrip, FrontCardV2, Icon, MenuDots, PlayerBar, Road, Sky, Structure, Tabs, barInfo, findDanger, tableGeom } from '../components/lotr/TableV2'
+import type { Lit, Tab } from '../components/lotr/TableV2'
+import { useFrame } from '../components/lotr/frame'
+import { Count } from '../components/lotr/Card'
+import { CardReadV2, MenuV2 } from '../components/lotr/ReadsV2'
+import { ChoiceSheetV2 } from '../components/lotr/ChoicesV2'
+import { LandmarksSheet, RulesSheet } from '../components/lotr/Reads'
+import { LandmarkReadV2, MapTab, PlayedTab, TokenReadV2 } from '../components/lotr/ViewsV2'
+import { EndV2 } from '../components/lotr/EndV2'
+import { ChapterOpening, OpeningV2 } from '../components/lotr/OpeningsV2'
+import { useBeatsV2 } from '../components/lotr/BeatsV2'
+import { BeatMapV2, BeatSheetV2 } from '../components/lotr/BeatSheetV2'
+import { CatchUpV2, PopupV2 } from '../components/lotr/PopupsV2'
+import { an, boxIn } from '../components/lotr/motion'
+import type { Box } from '../components/lotr/motion'
+import type { ReadPhase } from '../components/lotr/Sheet'
+import { cardTitle } from '../components/lotr/view'
 
 type GameHook = ReturnType<typeof useGame>
 
-const FRONT_W = 80, FRONT_GAP = 8, SMALL_W = 64, SMALL_GAP = 6
-
-/** The front row's x positions: four or fewer at 80 wide; five or six at 64, or as wide as fits (52 at six). */
-function frontLayout(n: number): { left: number[]; small: boolean; w: number } {
-  const small = n > 4
-  const w = small ? Math.min(SMALL_W, Math.floor((343 - (n - 1) * SMALL_GAP) / n)) : FRONT_W, gap = small ? SMALL_GAP : FRONT_GAP
-  const total = n * w + (n - 1) * gap
-  const start = n === 4 ? 15.5 : (375 - total) / 2
-  return { left: Array.from({ length: n }, (_, k) => start + k * (w + gap)), small, w }
-}
-
-/** The front row as shown: available face-up cards, plus this beat's taken ones kept as gaps (O1), left to right. */
-function shownFront(st: LotrState, gaps: number[]): { i: number; gap: boolean }[] {
+/** The front row as shown: available face-up cards, left to right; this beat's taken ones are gone. */
+function shownFront(st: LotrState, gaps: number[]): number[] {
   return st.layout.map((s, i) => ({ s, i }))
-    .filter(({ s, i }) => gaps.includes(i) || (isAvailable(st, i) && s.faceUp))
+    .filter(({ s, i }) => !gaps.includes(i) && isAvailable(st, i) && s.faceUp)
     .sort((a, b) => a.s.x - b.s.x || a.s.row - b.s.row)
-    .map(({ i }) => ({ i, gap: gaps.includes(i) }))
+    .map(({ i }) => i)
 }
+
+interface ReadState { i: number | null; card: Card; from: Box | null; phase: ReadPhase }
 
 /**
- * Duel for Middle-earth's table (final_A/lotr frames T1, O1, C1–C8, M1, P1, R1–R3, E1–E5; motion M1–M21): the night
- * sky carries the three ways to win, the chapter's cards sit below it, and every choice rises over the table. Each
- * move plays as design's beats (components/lotr/Beats.tsx) before the next action.
+ * Duel for Middle-earth's table, round 2 (final_A/lotr/v2: T1, O1, D1–D3, C1–C8, M1, P1, R1–R3, PP1, CU1, CH1–CH3,
+ * E1–E5): the night sky carries the three ways to win, the opponent's bar sits on top and yours at the foot, the
+ * chapter's layout and its front cards between. Tap a card to read it, and play or discard it there. Every move plays
+ * as design's beats (components/lotr/BeatsV2.tsx).
  */
 export function LotrGameScreen({ game }: { game: GameHook }) {
   const { lotrGameState: gs, myPlayerId: me, lotrAmHost, updateRoomPaths, leaveGame, closeRoom } = game
+  const F = useFrame()
   const [tab, setTab] = useState<Tab>('table')
-  const [sel, setSel] = useState<number | null>(null)
-  const [read, setRead] = useState<number | null>(null)
-  const [readCard, setReadCard] = useState<Card | null>(null)
+  const [read, setRead] = useState<ReadState | null>(null)
   const [landmarkRead, setLandmarkRead] = useState<string | null>(null)
   const [landmarksOpen, setLandmarksOpen] = useState(false)
   const [tokenRead, setTokenRead] = useState<{ t: TokenPower; owner: string } | null>(null)
@@ -63,40 +58,59 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   const [showTable, setShowTable] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
-  // the stage is 375 wide: compact when its height, in design px, is under 740 (375 × 667)
-  const compact = (viewH() * 375) / viewW() < 740
-  const reducedMotion = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const [leaving, setLeaving] = useState<{ step: Step; st: LotrState } | null>(null)
+  // the round 1 sheets still in use (Landmarks, How to play, the views list) are placed on its 812 grid
   const top = (y: number) => `calc(var(--safe-top) + ${y - 47}px)`
   const rootRef = useRef<HTMLDivElement>(null)
+  // M27: switching tabs, the new view fades in rising 8 px (180 settle at 80)
+  const viewEl = useRef<HTMLDivElement>(null)
+  const firstTab = useRef(true)
+  useEffect(() => {
+    if (firstTab.current) { firstTab.current = false; return }
+    an(viewEl.current, [{ transform: 'translateY(8px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 180, 80, 'settle')
+  }, [tab])
 
-  // ── the beats (H) ────────────────────────────────────────────────────────────────────────────────
-  // where the player is, for the beat queue: map beats play in place on the map; reads and the other tabs wait (MAP_BEATS.md)
-  const reading = read != null || !!readCard || !!landmarkRead || landmarksOpen || !!tokenRead || menu || rules || tabMenu
+  // ── the beats ────────────────────────────────────────────────────────────────────────────────────
+  const reading = (read != null && read.phase === 'open') || !!landmarkRead || landmarksOpen || !!tokenRead || menu || rules || tabMenu
   const view = tab === 'map' ? 'map' : tab === 'played' || reading ? 'away' : 'table'
-  const beats = useBeats({ gs, me, rootRef, view })
-  const { shown, pieces, banner, busy: beating } = beats
+  const beats = useBeatsV2({ gs, me, rootRef, view, F })
+  const { shown, pieces, busy: beating } = beats
 
   const them = gs ? opponentOf(gs, me) : ''
   const live = !!gs && gs.phase === 'playing' && gs.turn === me && gs.steps.length === 0
-  // actions wait for the beats; the table shows whose turn it was until M15 says otherwise
-  const myTurn = live && !beating
   const shownMyTurn = shown.myTurn ?? live
   const step = gs && !beating ? waitingFor(gs, me) : null
-  const theirSteps = !!gs && gs.steps.length > 0 && gs.steps[0].by !== me
-  const ds: LotrState | null = useMemo(() => (gs && shown.layout ? { ...gs, layout: shown.layout, chapter: shown.chapter ?? gs.chapter } : gs), [gs, shown.layout, shown.chapter])
+  // the table as the beats have it so far: the layout, the chapter, each player's cards and tokens
+  const ds: LotrState | null = useMemo(() => {
+    if (!gs) return gs
+    if (!shown.layout && !shown.players) return gs
+    const players: Record<string, LotrPlayer> = { ...gs.players }
+    if (shown.players) for (const [id, p] of Object.entries(shown.players)) if (players[id]) players[id] = { ...players[id], cards: p.cards, tokens: p.tokens }
+    return { ...gs, players, layout: shown.layout ?? gs.layout, chapter: shown.chapter ?? gs.chapter }
+  }, [gs, shown.layout, shown.chapter, shown.players])
   const front = useMemo(() => (ds ? shownFront(ds, shown.gaps) : []), [ds, shown.gaps])
+  const liveFront = useMemo(() => (gs ? shownFront(gs, []) : []), [gs])
 
+  // OP1 then CH1 when a game starts (M29, M30): no event announces it, so the screen plays it; a tap skips
+  const fresh = !!gs && gs.phase === 'playing' && gs.chapter === 1 && gs.layout.every(sl => !sl.taken)
+  const [opening, setOpening] = useState<{ kind: 'op' | 'ch'; leaving?: boolean } | null>(() => (fresh ? { kind: 'op' } : null))
   useEffect(() => {
-    if (!gs) return
-    const live = shownFront(gs, []).map(f => f.i)
-    if (myTurn && (sel == null || !live.includes(sel))) setSel(preselect(gs, me))
-    if (!myTurn && sel != null && !live.includes(sel)) setSel(null)
-  }, [gs, myTurn]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (!opening) return
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const t = opening.kind === 'op' ? window.setTimeout(() => setOpening({ kind: 'ch' }), reduce ? 1600 : 2600)
+      : !opening.leaving ? window.setTimeout(() => setOpening({ kind: 'ch', leaving: true }), reduce ? 1600 : 2900)
+      : window.setTimeout(() => setOpening(null), reduce ? 120 : 500)
+    return () => clearTimeout(t)
+  }, [opening])
+  const skipOpening = () => setOpening(o => (!o ? o : o.kind === 'op' ? { kind: 'ch' } : { kind: 'ch', leaving: true }))
+
   useEffect(() => { if (step) { setTab('table'); setRead(null); setLandmarkRead(null); setLandmarksOpen(false) } }, [step?.kind, gs?.steps.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  // a card being read that can no longer be taken closes its read
+  useEffect(() => { if (read?.i != null && read.phase === 'open' && live && !liveFront.includes(read.i)) setRead(null) }, [liveFront]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!gs || !ds || !gs.players[me]) return null
-  const mine = gs.players[me]
-  const opp = gs.players[them]
+  const mine = ds.players[me]
+  const opp = ds.players[them]
   const coinsOf = (pid: string) => shown.coins?.[pid] ?? gs.players[pid]?.coins ?? 0
 
   async function commit(next: LotrState | null, what: string) {
@@ -105,179 +119,205 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
     setError(null); setSending(true)
     try { await updateRoomPaths(lotrPatch(gs, next)) } catch { setError('Couldn’t reach the table. Check your connection and try again.') } finally { setSending(false) }
   }
-  const doPlay = (i: number) => { setRead(null); void commit(playCard(gs, me, i, Math.random), 'move') }
-  const doDiscard = (i: number) => { setRead(null); void commit(discardCard(gs, me, i, Math.random), 'discard') }
-  const doBuild = (id: string) => { setLandmarkRead(null); setLandmarksOpen(false); void commit(takeLandmark(gs, me, id, Math.random), 'Landmark') }
+  const slotBox = (i: number) => boxIn(rootRef.current, rootRef.current?.querySelector(`[data-slot="${i}"]`) ?? rootRef.current?.querySelector(`[data-tile="${i}"]`))
+  const openRead = (i: number | null, card: Card) => setRead({ i, card, from: i != null ? slotBox(i) : null, phase: 'open' })
+  // M24: the read closes, its card flying back to its slot
+  const closeRead = () => {
+    setRead(r => (r ? { ...r, phase: 'closing' } : r))
+    window.setTimeout(() => setRead(r => (r?.phase === 'closing' ? null : r)), 600)
+  }
+  // M1, M4: played or discarded from the read: the sheet lowers and the take flies the card from where it is
+  const leaveRead = () => {
+    beats.fromRead(boxIn(rootRef.current, rootRef.current?.querySelector('[data-read-card]')))
+    setRead(r => (r ? { ...r, phase: 'leaving' } : r))
+    window.setTimeout(() => setRead(r => (r?.phase === 'leaving' ? null : r)), 420)
+  }
+  // acting while beats are still to play (a read holds the queue): they jump to their end state first
+  const settle = () => { if (beating) beats.flush() }
+  const doPlay = (i: number) => { leaveRead(); settle(); void commit(playCard(gs, me, i, Math.random), 'move') }
+  const doDiscard = (i: number) => { leaveRead(); settle(); void commit(discardCard(gs, me, i, Math.random), 'discard') }
+  const doBuild = (id: string) => { setLandmarkRead(null); setLandmarksOpen(false); settle(); void commit(takeLandmark(gs, me, id, Math.random), 'Landmark') }
   const doChoose = (c: Choice) => {
-    // a map choice: the beat sheet stays open after it, the pressed button fading (MAP_BEATS.md, a)
     const s = waitingFor(gs, me)
     if (s && ('region' in c || 'from' in c)) {
       beats.markChoice('from' in c ? `Move to ${REGION_NAMES[c.to]}` : s.kind === 'units' ? `Place in ${REGION_NAMES[c.region]}` : `Remove from ${REGION_NAMES[c.region]}`)
+    } else if (s && s.kind !== 'tokens') {
+      // M26: the sheet lowers after its choice (a map choice stays as the beat sheet; an Alliance flies out with M13)
+      setLeaving({ step: s, st: gs })
+      window.setTimeout(() => setLeaving(null), 420)
     }
     void commit(choose(gs, me, c, Math.random), 'choice')
   }
+  const exitConfirm = confirming && <ConfirmRoomExit kind={confirming} onCancel={() => setConfirming(null)}
+    onConfirm={async () => { const k = confirming; setConfirming(null); await (k === 'close' ? closeRoom() : leaveGame()) }} />
 
   // ── the end (after the last move's beats have played) ─────────────────────────────────────────────
   if (gs.phase === 'ended' && !showTable && !beating) {
     return (
       <>
-        <EndView st={gs} me={me} top={top} isHost={lotrAmHost} onTable={() => setShowTable(true)}
-          onPlayAgain={() => void commit(playAgain(gs, Math.random), 'new game')} onLeave={() => setConfirming(lotrAmHost ? 'close' : 'leave')} />
-        {confirming && <ConfirmRoomExit kind={confirming} onCancel={() => setConfirming(null)}
-          onConfirm={async () => { const k = confirming; setConfirming(null); await (k === 'close' ? closeRoom() : leaveGame()) }} />}
+        <div className="lotr" style={{ height: 'var(--pg-app-h)' }}><div className="v2">
+          <EndV2 F={F} st={gs} me={me} isHost={lotrAmHost} onTable={() => setShowTable(true)}
+            onPlayAgain={() => void commit(playAgain(gs, Math.random), 'new game')} onLeave={() => setConfirming(lotrAmHost ? 'close' : 'leave')} />
+        </div></div>
+        {exitConfirm}
       </>
     )
   }
 
-  const selCard = sel != null && myTurn ? CARDS[gs.layout[sel]?.cardId] : null
-  const selPrice = selCard ? cardPrice(gs, me, selCard) : null
-  const short = selPrice ? Math.max(0, selPrice.total - mine.coins) : 0
-  const revealSel = sel != null && myTurn ? revealsIfTaken(gs, sel) : 0
-  const revealIdx = sel != null && myTurn ? gs.layout.map((s, k) => (!s.taken && !s.faceUp && s.coveredBy.includes(sel) && s.coveredBy.every(j => j === sel || gs.layout[j].taken) ? k : -1)).filter(k => k >= 0) : []
-  const fl = frontLayout(front.length)
-  const frontTop = top(ds.chapter === 3 ? 436 : 432)
   const ended = gs.phase === 'ended'
-  const trayCoinsOf = shownMyTurn || step ? me : them
+  const mySide = mine.side ?? 'fellowship'
+  const oppSide = opp?.side ?? 'sauron'
 
-  const effectChip = (c: Card): ReactNode => {
-    switch (c.colour) {
-      case 'blue': return <><SideToken side={mine.side ?? 'fellowship'} size={18} />+{c.rings}</>
-      case 'yellow': return <><Coin size={18} />+{c.gain}</>
-      case 'green': return <><Mark name={RACE_MARK[c.race ?? 'elves']} size={16} />{c.race && c.race[0].toUpperCase() + c.race.slice(1)}</>
-      case 'red': return <>{c.units}<Mark name="parts/banner" size={16} /></>
-      case 'grey': return <>{(c.choice ?? c.gives ?? []).map((s, k) => <Mark key={k} name={SKILL_MARK[s]} size={16} />)}</>
-      case 'purple': return <>{(c.maneuvers ?? []).map((m, k) => <Mark key={k} name={m === 'move' ? 'parts/maneuverMove' : m === 'loseCoin' ? 'parts/maneuverCoinLoss' : 'parts/maneuverRemoveUnit'} size={16} />)}</>
-    }
-  }
+  // ── what the sky shows: braziers, counts, the road (as the beats have them so far) ──────────────────
+  const races = (pid: string) => new Set(shown.lit ? RACES.filter(r => shown.lit!.has(`${pid} race ${r}`)) : raceSymbols(ds.players[pid] ?? { cards: [], tokens: [] } as never).races)
+  const holds = (pid: string, r: (typeof REGIONS)[number]) => (shown.lit ? shown.lit.has(`${pid} region ${r}`) : isPresent(gs, pid, r))
+  const myR = races(me), thR = races(them)
+  const eagle = (pid: string) => (raceSymbols(ds.players[pid] ?? { cards: [], tokens: [] } as never).eagle ? 1 : 0)
+  const raceLit = (r: (typeof RACES)[number]): Lit => (myR.has(r) ? 'y' : thR.has(r) ? 'o' : '')
+  const regLit = (r: (typeof REGIONS)[number]): Lit => (holds(me, r) ? 'y' : holds(them, r) ? 'o' : '')
+  const fellowship = mySide === 'fellowship' ? me : them
+  const sauron = mySide === 'fellowship' ? them : me
+  const fQuest = shown.road ? shown.road.fr : gs.players[fellowship]?.quest ?? 0
+  const gap = shown.road ? shown.road.gap : 14 - (gs.players[sauron]?.quest ?? 0)
+  // M34: danger is told once the move's beats have played, on both phones
+  const danger = !ended && !beating ? findDanger(gs, me, them) : null
 
-  // M15: the tray edge draws left to right in amber (420 slide); "Your turn" rises 8 px and fades in (260 settle at 200)
-  const tray = (
-    <div className="tray" data-tray style={{ top: top(compact ? 567 : 564), paddingBottom: compact ? 'calc(var(--safe-bottom) + 12px)' : undefined, zIndex: 5 }}>
-      {shownMyTurn
-        ? <span key={`edge${shown.turnBeat}`} className="edge fx" style={{ background: AMBER, animation: shown.turnBeat ? 'lotr-sx 420ms cubic-bezier(.65,0,.35,1) both' : undefined }} />
-        : <span className="edge" style={{ background: EMBER }} />}
-      <div className="th">
-        <SideToken side={(shownMyTurn || step ? mine : opp)?.side ?? 'fellowship'} size={26} />
-        <b key={`t${shown.turnBeat}`} className={shownMyTurn && shown.turnBeat ? 'fx' : undefined}
-          style={{ font: '400 24px/28px var(--disp)', fontWeight: 400, ...(shownMyTurn && shown.turnBeat ? { animation: 'lotr-rise8 260ms cubic-bezier(.2,.8,.2,1) 200ms both' } : {}) }}>
-          {ended ? 'The end' : shownMyTurn || step ? 'Your turn' : `${opp?.name}'s turn`}
-        </b>
-        <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, font: '700 15px var(--ui)' }}>
-          <span data-coin={trayCoinsOf} style={{ display: 'inline-flex' }}><Coin size={22} n={coinsOf(trayCoinsOf)} /></span>
-          <span key={coinsOf(trayCoinsOf)} className="tick">{coinsOf(trayCoinsOf)}</span>
-        </span>
-        {compact && <button className="iconbt" aria-label="Views" onClick={() => setTabMenu(true)} style={{ marginRight: -8 }}><Ui name="cards" size={20} /></button>}
+  const g = tableGeom(F, Math.max(1, front.length), !!danger)
+  const x0 = F.c ? 92 : F.big ? 118 : 104
+  const stp = Math.min(46, (F.W - x0 - 30) / 6.6)
+  const myInfo = barInfo(ds, me, coinsOf(me))
+  const oppInfo = barInfo(ds, them, coinsOf(them))
+  const theyThink = !shownMyTurn && !ended && !beating
+  const tableView = (
+    <>
+      <Sky F={F} h={g.sky} chapter={ds.chapter} />
+      <div className="abs" style={{ left: 0, top: g.sky, width: F.W, height: F.H - g.sky, background: '#1A1A1E' }} />
+
+      {/* the opponent's bar: lit ember with the thinking dots while they move (M37) */}
+      <PlayerBar F={F} y={g.ob} h={g.obH} ts={F.c ? 28 : 32} side={oppSide} name={opp?.name} on={!shownMyTurn && !ended} info={oppInfo} coinKey={them}
+        away={opp?.connected === false} right={<MenuDots onClick={() => setMenu(true)} />} />
+
+      {/* Races and Regions: the counts, then a brazier each */}
+      <div className="abs" style={{ left: 16, top: g.b1 + 12 }} role="group" aria-label={`Races: you ${myR.size + eagle(me)}, ${opp?.name} ${thR.size + eagle(them)}, of 6`}>
+        <Count a={myR.size + eagle(me)} b={thR.size + eagle(them)} icon={<Icon name="people" />} s={F.c ? 18 : 21} />
       </div>
-      {shown.again && shownMyTurn && <div className="sht" style={{ marginTop: 2, color: AMBER }}>Another turn</div>}
-      {ended ? (
-        <div className="btns" style={{ marginTop: 12 }}><button className="bt p" onClick={() => setShowTable(false)}>Back to the end</button></div>
-      ) : myTurn && selCard && selPrice ? (
-        <>
-          {!compact && (
-            <div className="row" style={{ gap: 8, margin: '10px 0 12px' }}>
-              <span className="chip">{effectChip(selCard)}</span>
-              {revealSel > 0 && <span className="chip"><i className="bk" />{revealSel}</span>}
-              {selCard.chainTo && <span className="chip"><Mark name={`chains/${selCard.chainTo}` as MarkName} size={16} /></span>}
-              <span className="chip" style={{ marginLeft: 'auto', ...(selPrice.total === 0 ? { background: AMBER, color: '#2A1806' } : {}) }}>{selPrice.total === 0 ? 'Free' : <><Coin size={18} n={selPrice.total} /></>}</span>
-            </div>
-          )}
-          <div className="btns" style={compact ? { marginTop: 12 } : undefined}>
-            <button className="bt s" disabled={sending} onClick={() => sel != null && doDiscard(sel)}><Coin size={22} n={`+${discardValue(gs, me)}`} /></button>
-            <button className="bt p" disabled={sending || short > 0} onClick={() => sel != null && doPlay(sel)}>{short > 0 ? `Short by ${short}` : compact && selPrice.total === 0 ? 'Play · free' : 'Play'}</button>
-          </div>
-        </>
-      ) : step ? (
-        <div className="sht" style={{ marginTop: 10 }}>Choose, then the turn goes on.</div>
-      ) : beating && shownMyTurn ? (
-        <div className="sht" style={{ marginTop: 10 }}>&nbsp;</div>
-      ) : theirSteps ? (
-        <div className="sht" style={{ marginTop: 10 }}>{opp?.name} is choosing.</div>
-      ) : (
-        <div className="sht" style={{ marginTop: 10 }}>Your cards are shown as they will be when {opp?.name} is done.</div>
+      {RACES.map((r, i) => (
+        <Bowl key={r} id={r} x={x0 + i * stp} y={g.b1} mark={RACE_MARK[r]} lit={raceLit(r)} shared={myR.has(r) && thR.has(r)}
+          extra={danger?.race === r ? (danger.who === 'them' ? 'want' : 'mywant') : undefined} />
+      ))}
+      <div className="abs" style={{ left: 16, top: g.b2 + 12 }} role="group" aria-label={`Regions: you ${REGIONS.filter(r => holds(me, r)).length}, ${opp?.name} ${REGIONS.filter(r => holds(them, r)).length}, of 7`}>
+        <Count a={REGIONS.filter(r => holds(me, r)).length} b={REGIONS.filter(r => holds(them, r)).length} icon={<Mark name="parts/banner" size={(F.c ? 18 : 21) + 1} />} s={F.c ? 18 : 21} />
+      </div>
+      {REGIONS.map((r, i) => (
+        <Bowl key={r} id={r} x={x0 - 10 + i * stp} y={g.b2} mark={REGION_MARK[r]} lit={regLit(r)} shared={holds(me, r) && holds(them, r)}
+          extra={danger?.region === r ? (danger.who === 'them' ? 'want' : 'mywant') : undefined} />
+      ))}
+
+      <Road F={F} y0={g.road} fr={Math.max(0, Math.min(14, fQuest))} gap={gap} danger={gap <= 1} />
+
+      {!shown.hideLayout && <Structure F={F} g={g} st={ds} flipping={shown.flip} gaps={shown.gaps} dealt={shown.dealTiles}
+        onPick={i => { if (front.includes(i)) openRead(i, CARDS[ds.layout[i].cardId]) }} />}
+
+      {danger && <DangerStrip F={F} g={g} d={danger} />}
+
+      {!shown.hideLayout && front.map((i, k) => {
+        const c = CARDS[ds.layout[i].cardId]
+        const price = cardPrice(ds, me, c)
+        const deal = shown.deal.get(i)
+        return (
+          <FrontCardV2 key={`${ds.chapter}-${i}`} F={F} g={g} k={k} c={c} slot={i} mine={shownMyTurn && !ended}
+            price={price.total} short={price.total > coinsOf(me)} chainFree={!!price.chained}
+            label={`${cardTitle(c)}${shownMyTurn ? `, ${price.total === 0 ? 'free' : `${price.total} coins`}` : ''}`}
+            onClick={() => openRead(i, c)}
+            style={deal != null ? { animation: `lotr-rise 360ms cubic-bezier(.3,1.4,.5,1) ${deal}ms backwards` } : undefined} />
+        )
+      })}
+
+      {error && <div className="abs" role="alert" style={{ left: 16, right: 16, top: g.bar - 28, font: "500 14px/20px 'Work Sans'", color: EMBER, zIndex: 7 }}>{error}</div>}
+
+      {/* your bar: lit amber on your turn; dimmed to 70 % while they think (M37) */}
+      <PlayerBar F={F} y={g.bar} h={g.barH} ts={F.c ? 30 : 34} side={mySide} on={shownMyTurn && !ended} bottom info={myInfo} coinKey={me} waiting={theyThink}
+        right={F.c ? (
+          <button aria-label="Views" onClick={() => setTabMenu(true)} style={{ position: 'relative', width: 44, height: 44, borderRadius: 8, border: '1.5px solid rgba(243,238,228,.38)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginLeft: 4 }}>
+            <Icon name="views" />{gs.landmarksOpen.length > 0 && <em className="vb">{gs.landmarksOpen.length}</em>}
+          </button>
+        ) : undefined} />
+      {ended && (
+        <button className="bt p abs" style={{ left: 16, right: 16, top: g.bar - 64, zIndex: 8 }} onClick={() => setShowTable(false)}>Back to the end</button>
       )}
-      {error && <div className="sht" role="alert" style={{ color: EMBER, marginTop: 6 }}>{error}</div>}
-    </div>
+    </>
   )
 
-  const mapH = compact ? 380 : 420
-  const showNav = !compact || tab !== 'table'
+  const beatMap = (b: { x: number; y: number; w: number; h: number }) => (beats.board
+    ? <BeatMapV2 st={gs} me={me} board={beats.board} anim={beats.mapAnim} still={beats.mapStill} {...b} /> : null)
+  const chapterOpen = shown.chapterOpen
 
   return (
-    <Stage rootRef={rootRef}>
-      {tab === 'table' && <>
-        <Hero st={gs} me={me} them={them} top={top} hob={shown.road?.hob} naz={shown.road?.naz} ghost={banner?.ghost ?? null}
-          flaring={shown.flaring} dousing={shown.dousing} onMenu={() => setMenu(true)} coinsTick
-          lit={shown.lit} coins={shown.coins} hop={shown.hop} />
-        <StructureMap st={ds} top={top(ds.chapter === 3 ? 314 : 326)} selected={myTurn ? sel : null} reveal={revealIdx} dealt={shown.dealTiles}
-          flipping={shown.flip} gaps={shown.gaps}
-          onPick={i => { if (myTurn && front.some(f => f.i === i && !f.gap)) { setSel(i); setRead(i) } }} />
-        {front.map((f, k) => {
-          const c = CARDS[ds.layout[f.i].cardId]
-          if (f.gap) return <div key={`${ds.chapter}-${f.i}`} className="fc gone" style={{ left: fl.left[k], top: frontTop, ...(fl.small ? { width: fl.w, height: 100 } : {}) }} />
-          const price = cardPrice(gs, me, c)
-          const deal = shown.deal.get(f.i)
-          return (
-            <FrontCard key={`${ds.chapter}-${f.i}`} slot={f.i} c={c} left={fl.left[k]} top={frontTop} small={fl.small}
-              sel={myTurn && sel === f.i} dim={!shownMyTurn} cost={myTurn ? price.total : null} short={price.total > mine.coins}
-              revealN={myTurn ? revealsIfTaken(gs, f.i) : 0}
-              style={{ zIndex: 6, ...(fl.small ? { width: fl.w } : {}), transition: 'transform 180ms cubic-bezier(.2,.8,.2,1), opacity 260ms linear 200ms',
-                ...(deal != null ? { animation: `lotr-deal 420ms cubic-bezier(.2,.8,.2,1) ${deal}ms backwards` } : {}) }}
-              label={`${cardTitle(c)}${myTurn ? `, ${price.total === 0 ? 'free' : `${price.total} coins`}` : ''}`}
-              onClick={myTurn ? () => (sel === f.i ? setRead(f.i) : setSel(f.i)) : () => { setReadCard(c) }} />
-          )
-        })}
-        {tray}
-      </>}
-      {tab === 'map' && <MapScreen st={gs} me={me} top={top} mapH={compact ? 400 : 460}
-        beat={beats.board && beats.mapAnim ? (h: number) => <BeatMap st={gs} me={me} board={beats.board!} anim={beats.mapAnim} still={beats.mapStill} w={343} h={h} reduced={reducedMotion} /> : undefined} />}
-      {tab === 'played' && <PlayedView st={gs} me={me} top={top} onCard={c => setReadCard(c)} onToken={(t, owner) => setTokenRead({ t, owner })} />}
-      {showNav && <TabBar tab={tab} onTab={t => { if (t === 'landmarks') { setTab('table'); setLandmarksOpen(true) } else setTab(t) }}
-        landmarks={gs.landmarksOpen.length} pip={shown.pip} bottom="calc(var(--safe-bottom) + 2px)" />}
+    <div className="lotr" style={{ height: 'var(--pg-app-h)' }}>
+      <div className="v2" ref={rootRef}>
+        <div ref={viewEl} className="abs" style={{ inset: 0 }}>
+          {tab === 'table' && tableView}
+          {tab === 'map' && <MapTab F={F} st={gs} me={me} onClose={() => setTab('table')} onLandmark={id => setLandmarkRead(id)}
+            beat={beats.board && beats.mapAnim ? beatMap : undefined} />}
+          {tab === 'played' && <PlayedTab F={F} st={ds} me={me} onClose={() => setTab('table')} onCard={c => openRead(null, c)} onToken={(t, owner) => setTokenRead({ t, owner })} onLandmark={id => setLandmarkRead(id)} />}
+        </div>
+        <Tabs F={F} on={tab} badge={gs.landmarksOpen.length} onTab={t => { if (t === 'landmarks') { setTab('table'); setLandmarksOpen(true) } else setTab(t) }} />
 
-      {/* M16 / O1: what Priya did, over the beats it announces */}
-      {banner && tab === 'table' && <BannerView b={banner} opp={opp} top={top(compact ? 187 : 196)} />}
+        {pieces.map(p => <span key={p.id} style={{ display: 'contents' }}>{p.node}</span>)}
 
-      {pieces.map(p => <span key={p.id} style={{ display: 'contents' }}>{p.node}</span>)}
+        {/* M5–M8, M36: the beat sheet */}
+        {beats.sheet && tab === 'table' && beats.board && <BeatSheetV2 F={F} sheet={beats.sheet} onSkip={beats.skip}>{beatMap}</BeatSheetV2>}
 
-      {/* M5–M8: the beat sheet (MAP_BEATS.md, B1–B4) */}
-      {beats.sheet && tab === 'table' && beats.board && (
-        <BeatSheet sheet={beats.sheet} top={top} compact={compact} mapH={mapH} onSkip={beats.skip}>
-          <BeatMap st={gs} me={me} board={beats.board} anim={beats.mapAnim} still={beats.mapStill} w={343} h={mapH} reduced={reducedMotion} />
-        </BeatSheet>
-      )}
+        {/* M38: the other player's move in a popup */}
+        {beats.popup && tab === 'table' && <PopupV2 key={beats.popup.key} F={F} st={gs} s={beats.popup.s} ms={beats.popup.ms} onClose={beats.closePopup} />}
 
-      {/* choices (C1–C8): only for the player whose step it is, once the beats before it have played */}
-      {step && !ended && <ChoiceSheet st={gs} me={me} step={step} onChoose={doChoose} top={top} compact={compact} mapH={mapH} />}
+        {/* M41: catching up */}
+        {beats.catchUp && <CatchUpV2 F={F} st={gs} them={them} rows={beats.catchUp.rows} watchMs={beats.catchUp.watchMs} onWatch={beats.watch} onShow={beats.showTable} />}
 
-      {/* reads */}
-      {!step && read != null && gs.layout[read] && (
-        <CardRead st={gs} me={me} c={CARDS[gs.layout[read].cardId]} top={top} compact={compact} canTake={myTurn && front.some(f => f.i === read && !f.gap)} reveals={revealsIfTaken(gs, read)}
-          onPlay={() => doPlay(read)} onDiscard={() => doDiscard(read)} onClose={() => setRead(null)} />
-      )}
-      {!step && readCard && <CardRead st={gs} me={me} c={readCard} top={top} compact={compact} canTake={false} reveals={0} onClose={() => setReadCard(null)} />}
-      {!step && landmarksOpen && !landmarkRead && <LandmarksSheet st={gs} me={me} top={top} onRead={id => setLandmarkRead(id)} onClose={() => setLandmarksOpen(false)} />}
-      {!step && landmarkRead && <LandmarkRead st={gs} me={me} id={landmarkRead} top={top} canTake={myTurn && gs.landmarksOpen.includes(landmarkRead)}
-        onBuild={() => doBuild(landmarkRead)} onClose={() => setLandmarkRead(null)} />}
-      {tokenRead && <TokenRead t={tokenRead.t} owner={tokenRead.owner} top={top} onClose={() => setTokenRead(null)} />}
+        {/* choices (C1–C8): only for the player whose step it is, once the beats before it have played */}
+        {leaving && <ChoiceSheetV2 key="leaving" F={F} st={leaving.st} me={me} step={leaving.step} onChoose={() => {}} closing />}
+        {step && !ended && <ChoiceSheetV2 key={`${step.kind}${gs.steps.length}`} F={F} st={gs} me={me} step={step} onChoose={doChoose} />}
 
-      {tabMenu && (
-        <>
-          <div className="dimmer" onClick={() => setTabMenu(false)} />
-          <div className="sheet plain" style={{ top: top(420) }}>
-            <div className="grab" />
-            {([['map', 'map', 'The map'], ['played', 'cards', 'Everything played'], ['landmarks', 'tower', `Landmarks (${gs.landmarksOpen.length})`]] as const).map(([t, icon, label]) => (
-              <button key={t} className="opt" style={{ marginBottom: 8 }} onClick={() => { setTabMenu(false); if (t === 'landmarks') setLandmarksOpen(true); else setTab(t) }}>
-                <Ui name={icon} size={20} />{label}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-      {menu && <MenuSheet code={gs.roomCode} isHost={lotrAmHost} top={top} onRules={() => { setMenu(false); setRules(true) }}
-        onLeave={() => { setMenu(false); setConfirming(lotrAmHost ? 'close' : 'leave') }} onClose={() => setMenu(false)} />}
-      {rules && <RulesSheet top={top} onClose={() => setRules(false)} />}
-      {confirming && <ConfirmRoomExit kind={confirming} onCancel={() => setConfirming(null)}
-        onConfirm={async () => { const k = confirming; setConfirming(null); await (k === 'close' ? closeRoom() : leaveGame()) }} />}
-    </Stage>
+        {/* reads */}
+        {!step && read && (
+          <CardReadV2 F={F} st={ds} me={me} c={read.card} from={read.from} phase={read.phase}
+            canTake={read.i != null && live && liveFront.includes(read.i)} sending={sending} reveals={read.i != null ? revealsIfTaken(gs, read.i) : 0}
+            onPlay={() => read.i != null && doPlay(read.i)} onDiscard={() => read.i != null && doDiscard(read.i)} onClose={closeRead} />
+        )}
+        {!step && landmarksOpen && !landmarkRead && <LandmarksSheet st={gs} me={me} top={top} onRead={id => setLandmarkRead(id)} onClose={() => setLandmarksOpen(false)} />}
+        {!step && landmarkRead && <LandmarkReadV2 F={F} st={gs} me={me} id={landmarkRead} canTake={live && !sending && gs.landmarksOpen.includes(landmarkRead)}
+          onBuild={() => doBuild(landmarkRead)} onClose={() => setLandmarkRead(null)} />}
+        {tokenRead && <TokenReadV2 F={F} t={tokenRead.t} owner={tokenRead.owner} onClose={() => setTokenRead(null)} />}
+
+        {tabMenu && (
+          <>
+            <div className="dimmer" onClick={() => setTabMenu(false)} />
+            <div className="sheet plain" style={{ top: top(420) }}>
+              <div className="grab" />
+              {([['map', 'map', 'The map'], ['played', 'cards', 'Everything played'], ['landmarks', 'tower', `Landmarks (${gs.landmarksOpen.length})`]] as const).map(([t, icon, label]) => (
+                <button key={t} className="opt" style={{ marginBottom: 8 }} onClick={() => { setTabMenu(false); if (t === 'landmarks') setLandmarksOpen(true); else setTab(t) }}>
+                  <Ui name={icon} size={20} />{label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+
+        {/* M29, M30: the opening and the chapter openings */}
+        {opening?.kind === 'op' && mine.side && opp?.side && (
+          <OpeningV2 F={F} me={{ name: mine.name, side: mine.side }} them={{ name: opp.name, side: opp.side }} onSkip={skipOpening} />
+        )}
+        {(opening?.kind === 'ch' || chapterOpen) && (
+          <ChapterOpening F={F} chapter={chapterOpen?.chapter ?? 1} gap={14 - (gs.players[sauron]?.quest ?? 0)}
+            leaving={chapterOpen ? chapterOpen.leaving : opening?.leaving} onSkip={chapterOpen ? beats.skipOpening : skipOpening}
+            begins={{ side: gs.players[gs.turn]?.side ?? 'sauron', you: gs.turn === me, name: gs.players[gs.turn]?.name ?? '' }} />
+        )}
+
+        {menu && <MenuV2 F={F} isHost={lotrAmHost} onRules={() => { setMenu(false); setRules(true) }}
+          onLeave={() => { setMenu(false); setConfirming(lotrAmHost ? 'close' : 'leave') }} onClose={() => setMenu(false)} />}
+        {rules && <RulesSheet top={top} onClose={() => setRules(false)} />}
+        {exitConfirm}
+      </div>
+    </div>
   )
 }

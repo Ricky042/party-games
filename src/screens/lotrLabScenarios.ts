@@ -8,7 +8,7 @@ import type { Choice, LotrState, Step } from '../types/lotr'
 import { CARDS, LANDMARKS, REGIONS, adjacent } from '../data/lotrCards'
 import {
   buildInitialLotrState, buildLotrPlayer, cardPrice, choose, discardCard, isAvailable, landmarkPrice, normalizeLotr,
-  opponentOf, playCard, startLotr, stepRegions, takeLandmark,
+  distinctRaces, opponentOf, playCard, regionsHeld, startLotr, stepRegions, takeLandmark,
 } from '../utils/lotrLogic'
 
 export const LOTR_LAB_ME = 'sam'
@@ -82,6 +82,7 @@ function playTo(stop: (st: LotrState) => boolean, from = 1, to = 400): LotrState
   throw new Error('no seed reached this situation')
 }
 
+const samsTurn = (st: LotrState) => st.phase === 'playing' && st.turn === LOTR_LAB_ME && !st.steps.length
 const samToChoose = (kind: Step['kind']) => (st: LotrState) => st.steps[0]?.kind === kind && st.steps[0].by === LOTR_LAB_ME
 const ending = (by: NonNullable<LotrState['winner']>['by'], side?: 'fellowship' | 'sauron') => (st: LotrState) =>
   st.phase === 'ended' && st.winner?.by === by && (!side || (!!st.winner.id && st.players[st.winner.id].side === side))
@@ -108,6 +109,9 @@ export const LOTR_SITUATIONS: LotrSituation[] = [
   { id: 'choiceIsengard', title: "C6: Isengard, one of Priya's grey cards", build: () => playTo(samToChoose('discardGrey')) },
   { id: 'choiceDiscard', title: 'C7: a card from the discard', build: () => playTo(samToChoose('fromDiscard')) },
   { id: 'choiceEnts', title: 'C8: the Ents, three actions', build: () => playTo(samToChoose('entsAction')) },
+  { id: 'dangerRaces', title: 'D1: Priya one Race from winning, Sam to play', build: () => playTo(st => samsTurn(st) && distinctRaces(st.players[LOTR_LAB_THEM]) === 5) },
+  { id: 'dangerQuest', title: 'D2: the Nazgûl close on Frodo and Sam, Sam to play', build: () => playTo(st => samsTurn(st) && st.players[LOTR_LAB_THEM].quest >= 12) },
+  { id: 'dangerRegions', title: 'D3: Sam one Region from all seven, Sam to play', build: () => playTo(st => samsTurn(st) && regionsHeld(st, LOTR_LAB_ME).length === 6) },
   { id: 'endReach', title: 'E1: Frodo and Sam reach Mount Doom', build: () => playTo(ending('quest', 'fellowship')) },
   { id: 'endCatch', title: 'E2: the Nazgûl catch them', build: () => playTo(ending('quest', 'sauron')) },
   { id: 'endRaces', title: 'E3: six Races', build: () => playTo(ending('races')) },

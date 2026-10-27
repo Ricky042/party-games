@@ -56,6 +56,7 @@ export function costSentence(st: LotrState, pid: string, c: Card): { text: strin
   if (!parts.length) return { text: 'No cost.', good: 'Free.' }
   const head = `Costs ${parts.join(' and ')}.`
   if (p.total === 0) return { text: head, good: 'Your grey cards cover it, so it is free.' }
+  if (!p.missing) return { text: head, good: null }
   const lack = p.missing ? `You lack ${plural(p.missing, 'skill')}` : ''
   return { text: `${head} ${lack}${lack && c.coins ? ', plus its coins' : ''}${lack || c.coins ? ':' : ''}`, good: `${plural(p.total, 'coin')}.` }
 }

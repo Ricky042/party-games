@@ -16,7 +16,7 @@ type GameHook = ReturnType<typeof useGame>
 
 /** One phone at the table. `seat`: whose phone (Sam is the host). The screen fills its positioned parent. */
 /** `auto`: the other seat plays by itself (legal, seeded moves, 2.5 s apart), to watch its beats from this phone. */
-export function LotrScreen({ situation, seat = 'you', auto = false }: { situation: string; seat?: 'you' | 'opponent'; auto?: boolean }) {
+export function LotrScreen({ situation, seat = 'you', auto = false, burst = 0 }: { situation: string; seat?: 'you' | 'opponent'; auto?: boolean; burst?: number }) {
   const me = seat === 'you' ? LOTR_LAB_ME : LOTR_LAB_THEM
   const [st, setSt] = useState<LotrState>(() => lotrSituation(situation))
   const game = useMemo(() => ({
@@ -32,6 +32,12 @@ export function LotrScreen({ situation, seat = 'you', auto = false }: { situatio
     const t = window.setTimeout(() => setSt(s => randomStep(s, rng.current)), 2500)
     return () => clearTimeout(t)
   }, [st, auto, me])
+  // `burst`: that many moves land at once, 1.5 s in (both seats, as the engine allows), to see catching up (M41)
+  useEffect(() => {
+    if (!burst) return
+    const t = window.setTimeout(() => setSt(s => { let n = s; for (let k = 0; k < burst && n.phase === 'playing'; k++) n = randomStep(n, rng.current); return n }), 1500)
+    return () => clearTimeout(t)
+  }, [burst])
   const screen = st.phase === 'lobby' ? <LotrLobbyScreen game={game} /> : <LotrGameScreen key={me} game={game} />
   return <GameThemeProvider flavor={getGame('lotr') ?? null}>{screen}</GameThemeProvider>
 }

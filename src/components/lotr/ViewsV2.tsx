@@ -1,0 +1,222 @@
+// Duel for Middle-earth, round 2: the map tab (M1), everything played (P1), a Landmark read (R2) and an Alliance
+// token read (R3), as final_A/lotr/v2/frames-other.js draws them.
+import { useState } from 'react'
+import type { ReactNode } from 'react'
+import type { Card, LotrState, Region, TokenPower } from '../../types/lotr'
+import { CARDS, LANDMARKS, ONCE_TOKENS, REGIONS, REGION_NAMES, TOKENS, adjacent } from '../../data/lotrCards'
+import { isPresent, opponentOf, unitsIn } from '../../utils/lotrLogic'
+import { CardFace, Count, EMB, INK, LandmarkTile, MUT, Seal, Tok, chainMark } from './Card'
+import { Coin, Mark, RACE_MARK, REGION_MARK, SKILL_MARK } from './Parts'
+import { LandmarkScene } from './art'
+import { MapV2, boardOf } from './MapV2'
+import { Head, Panel, ReadSheet, Rows, footY } from './Sheet'
+import { Icon } from './icons'
+import { barInfo } from './TableV2'
+import { RACE_NAME, landmarkSentences } from './view'
+import { TokenFormula } from './Reads'
+import type { Frame } from './frame'
+
+/** The header of a full-screen view (M1, P1): close (back at 375 × 667), the title, something on the right. */
+function ViewHead({ F, title, onClose, right }: { F: Frame; title: string; onClose: () => void; right?: ReactNode }) {
+  return (
+    <>
+      <button className="abs" aria-label="Back to the table" onClick={onClose} style={{ left: 6, top: F.st + 2, width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', color: INK }}>
+        <Icon name={F.c ? 'back' : 'x'} size={20} />
+      </button>
+      <span className="abs disp" style={{ left: 56, top: F.st + (F.c ? 10 : 12), fontSize: F.c ? 24 : 28, lineHeight: 1 }}>{title}</span>
+      {right && <div className="abs" style={{ left: F.W - 108, top: F.st + (F.c ? 10 : 14), width: 92, display: 'flex', justifyContent: 'flex-end' }}>{right}</div>}
+    </>
+  )
+}
+
+const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
+
+// ── M1, the map ──────────────────────────────────────────────────────────────────────────────────────────────
+export function MapTab({ F, st, me, onClose, onLandmark, beat }: {
+  F: Frame; st: LotrState; me: string; onClose: () => void; onLandmark: (id: string) => void
+  /** a map beat playing in place, in the map's box */
+  beat?: (g: { x: number; y: number; w: number; h: number }) => ReactNode
+}) {
+  const them = opponentOf(st, me)
+  const [sel, setSel] = useState<Region>(() => REGIONS.find(r => isPresent(st, me, r)) ?? 'lindon')
+  const top = F.st + (F.c ? 48 : 56)
+  const pan = F.c ? 124 : F.big ? 172 : 166
+  const mb = (F.c ? F.H - F.sb : F.H - F.sb - 46) - pan
+  const tw = F.c ? 132 : F.big ? 172 : 150, th = Math.round(tw * 0.72)
+  const mine = isPresent(st, me, sel), theirs = isPresent(st, them, sel)
+  const lm = Object.values(LANDMARKS).find(l => l.region === sel)
+  const lmShown = lm && (st.landmarksOpen.includes(lm.id) || st.seatOrder.some(p => st.players[p]?.landmarks.includes(lm.id)))
+  const holding = (pid: string) => {
+    const u = unitsIn(st, sel, pid), f = st.fortresses[sel].includes(pid)
+    return [u ? plural(u, 'Unit') : '', f ? 'a Fortress' : ''].filter(Boolean).join(' and ')
+  }
+  const held = REGIONS.filter(r => isPresent(st, me, r)).length, heldThem = REGIONS.filter(r => isPresent(st, them, r)).length
+  return (
+    <>
+      <div className="abs" style={{ left: 0, top: 0, width: F.W, height: F.H, background: '#1A1A1E' }} />
+      {beat ? beat({ x: 0, y: top, w: F.W, h: mb - top }) : (
+        <MapV2 x={0} y={top} w={F.W} h={mb - top} board={boardOf(st, me, them)} mySide={st.players[me].side ?? 'fellowship'} sel={[sel]}
+          hl={REGIONS} onRegion={setSel} />
+      )}
+      <ViewHead F={F} title="Middle-earth" onClose={onClose} right={<Count a={held} b={heldThem} icon={<Mark name="parts/banner" size={19} />} s={18} />} />
+      <div className="abs" style={{ left: 0, top: mb, width: F.W, height: F.H - mb, background: '#1A1A1E', borderTop: '1px solid rgba(243,238,228,.14)' }} />
+      <div className="abs" style={{ left: 16, top: mb + 14, display: 'flex', alignItems: 'center', gap: 8 }}>
+        <Mark name={REGION_MARK[sel]} size={24} color={INK} /><span className="disp" style={{ fontSize: F.c ? 24 : 30, lineHeight: 1 }}>{REGION_NAMES[sel]}</span>
+      </div>
+      <div className="abs" style={{ left: 16, top: mb + (F.c ? 48 : 56), width: F.W - (lmShown ? tw : 0) - 44, display: 'flex', flexDirection: 'column', gap: 6, font: "500 14px/20px 'Work Sans'", color: MUT }}>
+        {mine && <span style={{ display: 'flex', alignItems: 'center', gap: 6, color: INK }}><Tok side={st.players[me].side ?? 'fellowship'} s={18} />Yours: {holding(me)}</span>}
+        {theirs && <span style={{ display: 'flex', alignItems: 'center', gap: 6, color: INK }}><Tok side={st.players[them].side ?? 'sauron'} s={18} />{st.players[them].name}'s: {holding(them)}</span>}
+        {!mine && !theirs && <span style={{ color: INK }}>No one holds it yet</span>}
+        <span>Next to {REGIONS.filter(r => adjacent(sel, r)).map(r => REGION_NAMES[r]).join(', ')}</span>
+      </div>
+      {lm && lmShown && <LandmarkTile id={lm.id} x={F.W - 16 - tw} y={mb + 14} w={tw} h={th} onClick={() => onLandmark(lm.id)} />}
+    </>
+  )
+}
+
+// ── P1, everything played ────────────────────────────────────────────────────────────────────────────────────
+const ORDER = ['grey', 'yellow', 'blue', 'green', 'red', 'purple'] as const
+
+function PlayedSide({ F, st, pid, me, cw, onCard, onToken, onLandmark }: {
+  F: Frame; st: LotrState; pid: string; me: string; cw: number
+  onCard: (c: Card) => void; onToken: (t: TokenPower, owner: string) => void; onLandmark: (id: string) => void
+}) {
+  const p = st.players[pid]
+  const info = barInfo(st, pid)
+  const ch = Math.round(cw * 1.3)
+  const cards = [...p.cards].sort((a, b) => ORDER.indexOf(CARDS[a].colour) - ORDER.indexOf(CARDS[b].colour))
+  const tw = F.c ? 100 : 120, tht = F.c ? 62 : 74
+  return (
+    <div style={{ padding: '0 16px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <Tok side={p.side ?? 'fellowship'} s={28} /><b style={{ font: "700 17px 'Work Sans'", flex: 1 }}>{p.name}{pid === me ? ' · you' : ''}</b><Coin n={p.coins} size={28} />
+      </div>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
+        {info.skills.map(([s, n]) => <span key={s} className="chip" style={{ height: 30 }}><Mark name={SKILL_MARK[s]} size={15} />{n > 1 ? n : ''}</span>)}
+        {info.choices.map((c, i) => <span key={`c${i}`} className="chip" style={{ height: 30, gap: 3 }}>{c.map(s => <Mark key={s} name={SKILL_MARK[s]} size={13} />)}</span>)}
+        {info.chains.length > 0 && <span className="chip" style={{ height: 30 }}>{info.chains.map((c, i) => <Mark key={i} name={chainMark(c)} size={15} />)}</span>}
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 6px', marginTop: 12 }}>
+        {cards.length === 0 && <span style={{ font: "500 14px/20px 'Work Sans'", color: MUT }}>No cards played yet</span>}
+        {cards.map((id, i) => (
+          <span key={`${id}${i}`} style={{ position: 'relative', width: cw, height: ch }}>
+            <CardFace c={CARDS[id]} x={0} y={0} w={cw} h={ch} wh={ch - 6} ph={Math.round(cw * 0.28)} bare onClick={() => onCard(CARDS[id])} label={id} />
+          </span>
+        ))}
+      </div>
+      {(p.landmarks.length > 0 || p.tokens.length > 0) && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginTop: 12 }}>
+          {p.landmarks.map(id => <span key={id} style={{ position: 'relative', width: tw, height: tht }}><LandmarkTile id={id} x={0} y={0} w={tw} h={tht} onClick={() => onLandmark(id)} /></span>)}
+          {p.tokens.map(t => (
+            <button key={t} onClick={() => onToken(t, p.name)} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Seal race={t === 'hobbitsEagle' ? 'eagle' : TOKENS[t].race} s={F.c ? 44 : 52} />
+              <span style={{ font: "500 13px/18px 'Work Sans'", color: MUT, textAlign: 'left' }}>{RACE_NAME[TOKENS[t].race]}<br />Alliance</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function PlayedTab({ F, st, me, onClose, onCard, onToken, onLandmark }: {
+  F: Frame; st: LotrState; me: string; onClose: () => void
+  onCard: (c: Card) => void; onToken: (t: TokenPower, owner: string) => void; onLandmark: (id: string) => void
+}) {
+  const them = opponentOf(st, me)
+  const cw = F.c ? 36 : F.big ? 44 : 40
+  const bodyTop = F.st + (F.c ? 56 : 72)
+  const bodyB = F.c ? F.H - F.sb : F.H - F.sb - 46
+  return (
+    <>
+      <div className="abs" style={{ left: 0, top: 0, width: F.W, height: F.H, background: '#1A1A1E' }} />
+      <ViewHead F={F} title="Everything played" onClose={onClose} />
+      <div className="abs" style={{ left: 0, top: bodyTop, width: F.W, height: bodyB - bodyTop, overflowY: 'auto', paddingBottom: 16 }}>
+        <PlayedSide F={F} st={st} pid={me} me={me} cw={cw} onCard={onCard} onToken={onToken} onLandmark={onLandmark} />
+        <div style={{ margin: F.c ? '12px 16px' : '16px', height: 1, background: 'rgba(243,238,228,.14)' }} />
+        <PlayedSide F={F} st={st} pid={them} me={me} cw={cw} onCard={onCard} onToken={onToken} onLandmark={onLandmark} />
+      </div>
+    </>
+  )
+}
+
+// ── R2, a Landmark ───────────────────────────────────────────────────────────────────────────────────────────
+export function LandmarkReadV2({ F, st, me, id, canTake, onBuild, onClose }: { F: Frame; st: LotrState; me: string; id: string; canTake: boolean; onBuild: () => void; onClose: () => void }) {
+  const lm = LANDMARKS[id]
+  const s = landmarkSentences(st, me, id)
+  const them = opponentOf(st, me)
+  const region = REGION_NAMES[lm.region]
+  const status = isPresent(st, me, lm.region)
+    ? `${region} is already yours: the fortress keeps it, whatever happens to your units.`
+    : isPresent(st, them, lm.region) ? `${st.players[them].name} holds ${region} now. Your fortress there makes it yours too.` : `No one holds ${region} yet: the fortress makes it yours.`
+  const rows: [ReactNode, ReactNode][] = [
+    [<Mark name="parts/fortress" size={18} />, s.places],
+    [<Mark name={SKILL_MARK[lm.skills[0]]} size={18} />, <>{s.cost} <b style={s.short ? { color: EMB } : undefined}>{s.short ? `You're ${plural(s.short, 'coin')} short.` : s.total ? `For you: ${plural(s.total, 'coin')}.` : 'For you: free.'}</b></>],
+  ]
+  if (!F.c) rows.push([<Mark name="parts/banner" size={18} />, status])
+  return (
+    <ReadSheet F={F} onClose={onClose}
+      head={<Head F={F} title={lm.name} sub={F.c ? null : `A Landmark · ${region}`} onClose={onClose} />}
+      body={<Rows rows={rows} />}
+      foot={canTake ? <>
+        <button className="bt s" style={{ flex: '0 0 128px' }} aria-label="Back" onClick={onClose}><Icon name="back" /></button>
+        <button className="bt p" disabled={s.short > 0} onClick={onBuild}>{s.short ? `Short by ${s.short}` : s.total ? `Build · ${plural(s.total, 'coin')}` : 'Build · free'}</button>
+      </> : undefined}
+      above={(y0, avail) => {
+        const band = F.c ? 34 : 40, cost = F.c ? 40 : 48, unitsH = F.c ? 0 : 34, h = avail, ah = h - band - cost - unitsH - 6
+        const unitMark = st.players[me].side === 'sauron' ? 'parts/unitSauron' : 'parts/unitFellowship'
+        return (
+          <div className="tile" style={{ left: 16, top: y0, width: F.W - 32, height: h, animation: 'lotr-rise 260ms cubic-bezier(.2,.8,.2,1) both' }}>
+            <div className="tw" style={{ bottom: 'auto', height: ah }}><LandmarkScene id={id} /></div>
+            <div style={{ position: 'absolute', left: 0, right: 0, top: ah + 3, height: band, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, font: `400 ${F.c ? 20 : 24}px/1 'Libre Caslon Display',serif` }}>
+              <Mark name={REGION_MARK[lm.region]} size={F.c ? 16 : 20} />{lm.name}
+            </div>
+            <div style={{ position: 'absolute', left: 10, right: 10, top: ah + 3 + band, height: cost, borderTop: '1px solid rgba(30,28,26,.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+              {lm.skills.map((k, i) => <Mark key={i} name={SKILL_MARK[k]} size={F.c ? 18 : 22} />)}
+              <span style={{ marginLeft: 8, font: "700 13px 'Work Sans'", display: 'flex', alignItems: 'center', gap: 3 }}>+<Coin n={1} size={18} /> each fortress</span>
+            </div>
+            {unitsH > 0 && (
+              <div style={{ position: 'absolute', left: 10, right: 10, top: ah + 3 + band + cost, height: unitsH, borderTop: '1px solid rgba(30,28,26,.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, font: "700 13px 'Work Sans'" }}>
+                <Mark name="parts/fortress" size={18} />Fortress
+                {!!lm.units && <><span style={{ width: 10 }} /><Mark name={unitMark} size={18} />×{lm.units} Units</>}
+              </div>
+            )}
+          </div>
+        )
+      }} />
+  )
+}
+
+// ── R3, an Alliance token ────────────────────────────────────────────────────────────────────────────────────
+export function TokenReadV2({ F, t, owner, onClose }: { F: Frame; t: TokenPower; owner: string; onClose: () => void }) {
+  const tok = TOKENS[t]
+  const s = F.c ? 84 : 104
+  const top = F.H - F.sb - 12 - 52 - (F.c ? 300 : F.big ? 350 : 340)
+  const once = ONCE_TOKENS.includes(t)
+  return (
+    <>
+      <Panel F={F} top={top} onDim={onClose}>
+        <div style={{ position: 'absolute', left: 16, right: 16, top: 24, display: 'flex', flexDirection: 'column', gap: F.c ? 12 : 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            <span className="seal on" style={{ width: s, height: s }}><Mark name={RACE_MARK[t === 'hobbitsEagle' ? 'eagle' : tok.race]} size={s * 0.4} /><b>{RACE_NAME[tok.race]}</b></span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="disp" style={{ fontSize: F.c ? 24 : 28, lineHeight: 1.1 }}>{RACE_NAME[tok.race]} Alliance</div>
+              <div style={{ font: "500 14px/20px 'Work Sans'", color: MUT, marginTop: 4 }}>{owner}'s token · {once ? 'acted once' : 'lasts the game'}</div>
+            </div>
+            <button aria-label="Close" onClick={onClose} style={{ width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' }}><Icon name="x" size={20} /></button>
+          </div>
+          <div style={{ height: F.c ? 52 : 60, borderRadius: 10, background: '#26262E', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, color: INK }}>
+            <TokenFormula t={t} />
+            {t === 'hobbitsEagle' && <span style={{ font: "700 15px 'Work Sans'" }}>1 of the 6 Races</span>}
+          </div>
+          <div style={{ font: `500 ${F.c ? 16 : 17}px/${F.c ? 23 : 25}px 'Work Sans'`, color: INK }}>{tok.text}</div>
+          <div style={{ font: "500 14px/20px 'Work Sans'", color: MUT }}>
+            {t === 'hobbitsEagle' ? 'Other Alliance tokens are powers, not Race symbols.' : once ? 'Its power acted once, when it was taken. Tokens are not Race symbols.' : 'Its power lasts the game. Tokens are not Race symbols, except the Eagle.'}
+          </div>
+        </div>
+      </Panel>
+      <div className="abs" style={{ left: 16, top: footY(F), width: F.W - 32, display: 'flex', zIndex: 12 }}><button className="bt p" onClick={onClose}>Close</button></div>
+    </>
+  )
+}
+

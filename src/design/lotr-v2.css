@@ -1,0 +1,161 @@
+/* Duel for Middle-earth, round 2 ("route A", design_handoff_party_games/final_A/lotr/v2): design's look.css and
+   v2/screens.css, scoped to .lotr .v2 so they take over from round 1's classes screen by screen. */
+
+.lotr .v2 { position: absolute; inset: 0; overflow: hidden; background: #1A1A1E; color: #F3EEE4; font-family: 'Work Sans', sans-serif; }
+.lotr .v2 .disp { font-family: 'Libre Caslon Display', serif; font-weight: 400; }
+.lotr .v2 .fl { font: 600 12px/1 'Work Sans'; letter-spacing: .1em; text-transform: uppercase; color: #BCB6AB; }
+.lotr .v2 .scn, .lotr .v2 .scn > svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+
+/* a card (U.cardHTML) */
+.lotr .v2 .cd { position: absolute; border-radius: 4px; background: #E9E3D6; color: #1E1C1A; border: 1px solid #1E1C1A; box-shadow: 0 4px 0 #08090F;
+  padding: 0; text-align: left; display: block; }
+.lotr .v2 .cd.sel { transform: translateY(-12px); box-shadow: 0 0 0 2.5px #FFB547, 0 0 22px rgba(255, 181, 71, .45), 0 12px 0 -2px #08090F; }
+.lotr .v2 .cd .win { position: relative; margin: 3px 3px 0; border-radius: 2px 2px 3px 3px; overflow: hidden; background: var(--tc);
+  background-image: repeating-linear-gradient(135deg, rgba(0, 0, 0, .07) 0 2px, transparent 2px 6px); }
+.lotr .v2 .cd .pl { position: absolute; left: 0; right: 0; bottom: 0; background: var(--tc);
+  background-image: repeating-linear-gradient(135deg, rgba(0, 0, 0, .08) 0 2px, transparent 2px 6px); color: var(--tk);
+  display: flex; align-items: center; justify-content: center; gap: 2px; font: 800 15px/1 'Work Sans'; box-shadow: 0 -1.5px 0 #1E1C1A; }
+.lotr .v2 .cd .pl .sep { width: 1px; background: currentColor; opacity: .5; }
+.lotr .v2 .cd .chn { position: absolute; right: -5px; top: -5px; width: 22px; height: 22px; border-radius: 50%; background: #E9E3D6; color: #1E1C1A;
+  display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 1.5px #1E1C1A; z-index: 2; }
+.lotr .v2 .cd .rg { display: flex; justify-content: center; gap: 4px; margin-top: 5px; height: auto; padding: 0; }
+.lotr .v2 .cd .pc { display: flex; justify-content: center; align-items: center; gap: 1px; margin-top: 6px; flex-wrap: wrap; padding: 0 3px; opacity: .9; }
+.lotr .v2 .cd .pc .or { display: flex; align-items: center; margin-left: 3px; padding-left: 3px; border-left: 1px solid currentColor; }
+.lotr .v2 .cd .cb { position: absolute; left: 50%; bottom: -13px; transform: translateX(-50%); height: 26px; padding: 0 10px; border-radius: 13px;
+  background: #1E1C1A; color: #F3EEE4; font: 800 13px/1 'Work Sans'; display: flex; align-items: center; gap: 4px; white-space: nowrap; z-index: 3;
+  box-shadow: 0 0 0 2px #1A1A1E; }
+.lotr .v2 .cd .cb.short { background: #1A1A1E; box-shadow: 0 0 0 1.5px rgba(243, 238, 228, .38); color: #BCB6AB; }
+.lotr .v2 .cd .ctag { position: absolute; left: 50%; top: -9px; transform: translateX(-50%); height: 22px; padding: 0 8px; border-radius: 11px; color: #1A0A06;
+  font: 800 11px/22px 'Work Sans'; letter-spacing: .04em; white-space: nowrap; z-index: 4; box-shadow: 0 0 0 2px #1A1A1E; }
+.lotr .v2 .cd.dim { opacity: .45; }
+
+/* the structure's minis (U.mini) */
+.lotr .v2 .mi { position: absolute; border-radius: 3px; background: var(--tc);
+  background-image: repeating-linear-gradient(135deg, rgba(0, 0, 0, .08) 0 2px, transparent 2px 6px); border: 1px solid #08090F; }
+.lotr .v2 .mi.dn { background: #3A3A44; border: 1px solid #08090F; }
+.lotr .v2 .mi.av { box-shadow: 0 0 0 1.5px #F3EEE4; }
+.lotr .v2 .mi.av.on { box-shadow: 0 0 0 2px #FFB547, 0 0 12px rgba(255, 181, 71, .5); }
+.lotr .v2 .mi.gone { background: none; border: 1.5px dashed rgba(243, 238, 228, .22); }
+
+/* braziers (U.bowls) */
+.lotr .v2 .bowl { position: absolute; width: 30px; height: 36px; display: block; transform-origin: 0 100%; }
+.lotr .v2 .bowl > i { position: absolute; left: 1px; bottom: 0; width: 28px; height: 11px; border-radius: 0 0 14px 14px; background: #5A5560; border-top: 2px solid #8A8490; }
+.lotr .v2 .bowl b { position: absolute; left: 7px; bottom: 11px; width: 16px; height: 21px; border-radius: 50% 50% 50% 50%/60% 60% 40% 40%; }
+.lotr .v2 .bowl.y b { background: radial-gradient(circle at 50% 70%, #FFF0B8 0 25%, #FFB547 26% 60%, #E3772A 61%); box-shadow: 0 0 16px 4px rgba(255, 181, 71, .3); }
+.lotr .v2 .bowl.o b { left: 8px; width: 14px; height: 16px; background: radial-gradient(circle at 50% 70%, #FFD0C0 0 22%, #E5664A 23% 60%, #9E2B1E 61%);
+  box-shadow: 0 0 14px 3px rgba(229, 102, 74, .3); }
+.lotr .v2 .bowl em { position: absolute; left: 0; width: 30px; bottom: -19px; display: flex; justify-content: center; font-style: normal; }
+.lotr .v2 .bowl.want i { border-top-color: #E5664A; box-shadow: 0 0 0 2px #E5664A; }
+.lotr .v2 .bowl.want em { color: #E5664A; }
+.lotr .v2 .bowl.mywant i { border-top-color: #FFB547; box-shadow: 0 0 0 2px #FFB547; }
+.lotr .v2 .cnt { display: flex; align-items: center; gap: 6px; font: 800 21px/1 'Work Sans'; }
+.lotr .v2 .cnt .d { color: #BCB6AB; font-weight: 600; }
+
+/* chips, buttons, tabs */
+.lotr .v2 .chip { height: 34px; min-width: 38px; padding: 0 10px; border-radius: 17px; background: #26262E; color: #F3EEE4; display: flex;
+  align-items: center; justify-content: center; gap: 6px; font: 700 14px/1 'Work Sans'; white-space: nowrap; }
+.lotr .v2 .bt { position: relative; height: 52px; border-radius: 6px; display: flex; align-items: center; justify-content: center; gap: 8px; font: 700 17px/1 'Work Sans'; }
+.lotr .v2 .bt.s { color: #F3EEE4; border: 1.5px solid rgba(243, 238, 228, .38); flex: 1; }
+.lotr .v2 .bt.p { background: #FFB547; color: #2A1806; box-shadow: 0 0 24px rgba(255, 181, 71, .35), inset 0 -3px 0 rgba(42, 24, 6, .3); flex: 1; }
+.lotr .v2 .bt.p:disabled { background: #3A3A44; color: #BCB6AB; box-shadow: none; }
+.lotr .v2 .tabs { position: absolute; left: 12px; right: 12px; height: 46px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; z-index: 5; }
+.lotr .v2 .tabs button { position: relative; display: flex; align-items: center; justify-content: center; border-radius: 12px; color: #BCB6AB; }
+.lotr .v2 .tabs button.on { color: #F3EEE4; }
+@media (prefers-reduced-motion: reduce) { .lotr .v2 .tabs .pill { transition: none !important; } }
+.lotr .v2 .tabs em { position: absolute; right: 28px; top: 2px; min-width: 20px; height: 20px; border-radius: 10px; background: #F3EEE4; color: #1A1A1E;
+  font: 800 12px/20px 'Work Sans'; font-style: normal; text-align: center; }
+.lotr .v2 .vb { position: absolute; right: -6px; top: -6px; min-width: 20px; height: 20px; border-radius: 10px; background: #F3EEE4; color: #1A1A1E;
+  font: 800 12px/20px 'Work Sans'; font-style: normal; text-align: center; }
+.lotr .v2 .think { display: inline-flex; gap: 4px; }
+.lotr .v2 .think i { width: 6px; height: 6px; border-radius: 50%; background: #E5664A; }
+.lotr .v2 .think i:nth-child(2) { opacity: .6; }
+.lotr .v2 .think i:nth-child(3) { opacity: .3; }
+.lotr .v2 .dstrip { position: absolute; left: 12px; right: 12px; height: 34px; border-radius: 10px; display: flex; align-items: center; gap: 10px; padding: 0 12px;
+  font: 700 14px/1.25 'Work Sans'; z-index: 6; }
+
+/* M34: the danger strip wipes in from the left */
+@keyframes lotr-wipe { from { clip-path: inset(0 100% 0 0) } to { clip-path: inset(0 0 0 0) } }
+@media (prefers-reduced-motion: reduce) { .lotr .v2 .dstrip { animation: lotr-fade-in 120ms linear both !important; } }
+
+/* sheets, options, rows */
+.lotr .v2 .opt { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border-radius: 8px; border: 1.5px solid rgba(243, 238, 228, .2);
+  font: 600 15px/1.3 'Work Sans'; color: #F3EEE4; background: none; width: 100%; text-align: left; }
+.lotr .v2 .opt.on { border-color: #FFB547; background: rgba(255, 181, 71, .1); box-shadow: 0 0 0 1px #FFB547; }
+.lotr .v2 .opt.off, .lotr .v2 .opt:disabled { opacity: .45; }
+.lotr .v2 .opt small { display: block; font: 500 13px/18px 'Work Sans'; color: #BCB6AB; margin-top: 2px; }
+.lotr .v2 .rowx { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-top: 1px solid rgba(243, 238, 228, .1);
+  font: 500 15px/22px 'Work Sans'; color: #F3EEE4; }
+.lotr .v2 .rowx b { color: #FFB547; font-weight: 700; }
+.lotr .v2 .rowx > span:first-child { display: flex; justify-content: center; padding-top: 2px; }
+.lotr .v2 .seal { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 50%; background: #E9E3D6; color: #1E1C1A;
+  border: 2px solid #1E1C1A; box-shadow: 0 4px 0 #08090F; flex: none; }
+.lotr .v2 .seal b { font: 700 12px/1 'Work Sans'; }
+.lotr .v2 .seal.on { box-shadow: 0 0 0 3px #FFB547, 0 0 22px rgba(255, 181, 71, .45), 0 4px 0 #08090F; }
+
+/* the map's labels (U.map) */
+.lotr .v2 .rlab { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.lotr .v2 .rlab .nm { height: 24px; padding: 0 9px 0 5px; border-radius: 12px; background: #15151A; display: flex; align-items: center; gap: 5px;
+  font: 700 10.5px/1 'Work Sans'; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.lotr .v2 .rlab .nm.me { box-shadow: 0 0 0 1.5px #FFB547; }
+.lotr .v2 .rlab .nm.them { box-shadow: 0 0 0 1.5px #E5664A; }
+.lotr .v2 .rlab .nm.sel { background: #F3EEE4; color: #1A1A1E; box-shadow: 0 0 0 2px #F3EEE4, 0 0 18px rgba(243, 238, 228, .35); }
+.lotr .v2 .rlab .us { display: flex; align-items: center; gap: 1px; font: 800 12px/1 'Work Sans'; }
+.lotr .v2 .dl { height: 18px; padding: 0 5px; border-radius: 9px; font: 800 11px/18px 'Work Sans'; margin-left: 3px; }
+
+/* a Landmark tile */
+.lotr .v2 .tile { position: absolute; border-radius: 4px; background: #E9E3D6; border: 1px solid #1E1C1A; box-shadow: 0 4px 0 #08090F; overflow: hidden; color: #1E1C1A; padding: 0; text-align: left; }
+.lotr .v2 .tile .tw { position: absolute; left: 3px; right: 3px; top: 3px; bottom: 24px; border-radius: 2px; overflow: hidden; background: #33395A; }
+.lotr .v2 .tile .tn { position: absolute; left: 0; right: 0; bottom: 0; height: 24px; display: flex; align-items: center; gap: 5px; padding: 0 7px; font: 700 12px/1 'Work Sans'; }
+
+/* the end's rows */
+.lotr .v2 .trk { position: absolute; left: 20px; right: 20px; height: 46px; display: flex; align-items: center; gap: 12px; border-top: 1px solid rgba(243, 238, 228, .12); }
+.lotr .v2 .trk .lb { width: 86px; display: flex; align-items: center; gap: 7px; font: 600 14px/1 'Work Sans'; color: #BCB6AB; flex: none; }
+.lotr .v2 .won { height: 22px; padding: 0 8px; border-radius: 11px; background: #FFB547; color: #2A1806; font: 800 11px/22px 'Work Sans'; letter-spacing: .06em; text-transform: uppercase; }
+
+/* M29: a token turns to its side; M30: the chapter's numeral rises 20 px and grows .8 → 1 */
+@keyframes lotr-flipx { 0% { transform: scaleX(1) } 50% { transform: scaleX(0) } 100% { transform: scaleX(1) } }
+@keyframes lotr-numeral { from { transform: translateY(20px) scale(.8); opacity: 0 } to { transform: none; opacity: 1 } }
+@media (prefers-reduced-motion: reduce) {
+  .lotr .v2 [style*="lotr-"] { animation-duration: 120ms !important; animation-delay: 0ms !important; }
+}
+
+/* M11: a brazier's glow bloom and smoke wisp; M42: each flame stretches .94 ↔ 1.06 on its own period (900–1400) */
+.lotr .v2 .bowl b { transform-origin: 50% 100%; animation: lotr-flicker var(--fp, 1100ms) cubic-bezier(.37,0,.63,1) infinite alternate; }
+.lotr .v2 .bowl b.out { animation: none; }
+.lotr .v2 .bowl b.out.y { background: radial-gradient(circle at 50% 70%, #FFF0B8 0 25%, #FFB547 26% 60%, #E3772A 61%); }
+.lotr .v2 .bowl b.out.o { left: 8px; width: 14px; height: 16px; background: radial-gradient(circle at 50% 70%, #FFD0C0 0 22%, #E5664A 23% 60%, #9E2B1E 61%); }
+.lotr .v2 .bowl .glow { position: absolute; left: -15px; top: -30px; width: 60px; height: 60px; border-radius: 50%; opacity: 0; pointer-events: none;
+  background: radial-gradient(rgba(255, 181, 71, .45), rgba(0, 0, 0, 0) 70%); }
+.lotr .v2 .bowl.o .glow { background: radial-gradient(rgba(229, 102, 74, .45), rgba(0, 0, 0, 0) 70%); }
+.lotr .v2 .bowl .smoke { position: absolute; left: 11px; bottom: 14px; width: 8px; height: 12px; border-radius: 50%; background: rgba(188, 182, 171, .6); filter: blur(2px); opacity: 0; }
+.lotr .v2 .bowl > i { transform-origin: 50% 50%; }
+@keyframes lotr-flicker { from { transform: scaleY(.94) } to { transform: scaleY(1.06) } }
+
+/* M37: their bar's ember wash breathes .6 ↔ 1 (1600 sine), the dots rise in turn 160 apart (900 sine); your bar dims to 70 % */
+.lotr .v2 .wash { animation: lotr-breathe 1600ms cubic-bezier(.37,0,.63,1) infinite alternate; }
+.lotr .v2 .think.on i { animation: lotr-dot 900ms cubic-bezier(.37,0,.63,1) infinite; }
+.lotr .v2 .think.on i:nth-child(2) { animation-delay: 160ms; }
+.lotr .v2 .think.on i:nth-child(3) { animation-delay: 320ms; }
+.lotr .v2 .waiting { opacity: .7; transition: opacity 240ms linear; }
+@keyframes lotr-breathe { from { opacity: .6 } to { opacity: 1 } }
+@keyframes lotr-dot { 0%, 100% { transform: none } 40% { transform: translateY(-4px) } }
+
+/* M22: pressing a card (scale .96, shadow to 2 px, 90 settle; back to 1, 180 land) */
+.lotr .v2 button.cd { transition: transform 180ms cubic-bezier(.3,1.4,.5,1), box-shadow 180ms cubic-bezier(.3,1.4,.5,1); }
+.lotr .v2 button.cd:active { transform: scale(.96); box-shadow: 0 2px 0 #08090F; transition-duration: 90ms; transition-timing-function: cubic-bezier(.2,.8,.2,1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .lotr .v2 .bowl b, .lotr .v2 .wash, .lotr .v2 .think.on i { animation: none !important; }
+  .lotr .v2 button.cd { transition: none; }
+}
+
+/* M25, M26: a sheet rises from below (320 settle) and lowers (240 slide); its content fades in (180 at 160); the pressed button presses (90) */
+@keyframes lotr-up { from { transform: translateY(100%) } to { transform: none } }
+@keyframes lotr-down { from { transform: none } to { transform: translateY(100%) } }
+@keyframes lotr-press { from { transform: none } to { transform: scale(.96) } }
+.lotr .v2 .sheet-in { animation: lotr-fade-in 180ms linear 160ms both; }
+@media (prefers-reduced-motion: reduce) { .lotr .v2 .sheet-in { animation: lotr-fade-in 120ms linear both !important; } }
+
+/* M28: a joining player's glow blooms and settles back (500 settle); their name rises 6 px (220 settle) */
+@keyframes lotr-bloom { 0% { transform: scale(.3); opacity: 0 } 40% { transform: scale(1.3); opacity: 1 } 100% { transform: scale(1); opacity: 0 } }
+@keyframes lotr-rise6 { from { transform: translateY(6px); opacity: 0 } to { transform: none; opacity: 1 } }

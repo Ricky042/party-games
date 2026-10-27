@@ -1,25 +1,26 @@
 import { useState } from 'react'
-import type { CSSProperties } from 'react'
 import type { useGame } from '../hooks/useGame'
 import type { LotrPlayer, Side } from '../types/lotr'
 import { ConfirmRoomExit } from '../components/shared'
-import { Brazier, Mark, SideToken, Stars, Ui } from '../components/lotr/Parts'
-import { Stage } from '../components/lotr/Stage'
+import { Mark } from '../components/lotr/Parts'
+import { MUT } from '../components/lotr/Card'
+import { Icon } from '../components/lotr/icons'
+import { useFrame } from '../components/lotr/frame'
+import { LobbyTitle, LobbyWorld, Seat, WinChips, lobbyGeom } from '../components/lotr/OpeningsV2'
 import { lotrPatch, startLotr } from '../utils/lotrLogic'
 
 type GameHook = ReturnType<typeof useGame>
 
-/** A y from design's 375 × 812 frames (status bar 47), placed below this phone's own safe area. */
-const at = (y: number) => `calc(var(--safe-top) + ${y - 47}px)`
 const other = (s: Side): Side => (s === 'fellowship' ? 'sauron' : 'fellowship')
-const SIDE_NAME: Record<Side, string> = { fellowship: 'Fellowship', sauron: 'Sauron' }
+const SIDE_NAME: Record<Side, string> = { fellowship: 'The Fellowship', sauron: 'Sauron' }
 
 /**
- * Duel for Middle-earth's lobby (final_A/lotr, frame L1): the room code under the night sky, the two players as
- * beacons on two hills, who plays which side, and "Light the beacons" to start.
+ * Duel for Middle-earth's lobby (final_A/lotr/v2, frames L1 and L1w): the room code under the night sky, the two
+ * players as beacons on two hills (lit as each joins, M28), who plays which side, and "Light the beacons" to start.
  */
 export function LotrLobbyScreen({ game }: { game: GameHook }) {
   const { lotrGameState: gs, lotrAmHost, myPlayerId, updateRoomPaths, leaveGame, closeRoom } = game
+  const F = useFrame()
   const [confirming, setConfirming] = useState<'leave' | 'close' | null>(null)
   const [error, setError] = useState<string | undefined>()
   if (!gs) return null
@@ -29,9 +30,9 @@ export function LotrLobbyScreen({ game }: { game: GameHook }) {
   const random = gs.hostSide === 'random'
   const hostSide: Side | null = random ? null : gs.hostSide as Side
   const sideOf = (p: LotrPlayer): Side | null => (!hostSide ? null : p.id === host?.id ? hostSide : other(hostSide))
-  const otherName = (myPlayerId === host?.id ? guest?.name : host?.name)
+  const otherName = myPlayerId === host?.id ? guest?.name : host?.name
 
-  async function setSides(next: LotrStateHostSide) {
+  async function setSides(next: 'random' | Side) {
     if (!gs || !lotrAmHost) return
     try { await updateRoomPaths({ hostSide: next }) } catch { setError('Couldn’t change the sides. Check your connection.') }
   }
@@ -44,85 +45,71 @@ export function LotrLobbyScreen({ game }: { game: GameHook }) {
   }
 
   const code = gs.roomCode.length === 6 ? `${gs.roomCode.slice(0, 3)} ${gs.roomCode.slice(3)}` : gs.roomCode
+  const { cy, by } = lobbyGeom(F)
+  const y = by - 70
+  const role = (p: LotrPlayer) => {
+    const s = sideOf(p)
+    const r = s ? SIDE_NAME[s] : 'Drawn at start'
+    const base = p.id === host?.id ? `Host · ${r}` : r
+    return p.connected === false ? `${base} · away` : base
+  }
+  const lit = (p?: LotrPlayer) => (!p ? '' : p.id === myPlayerId ? 'y' : 'o') as 'y' | 'o' | ''
+  const nameOf = (p: LotrPlayer) => (p.id === myPlayerId ? `${p.name} · you` : p.name)
 
   return (
-    <Stage>
-      <div className="abs sky" style={{ height: at(540) }} />
-      <Stars dy={0} />
-      <div className="moon" style={{ left: 300, top: at(70), width: 30, height: 30 }} />
-      <div className="abs" style={{ left: 16, right: 16, top: at(84), textAlign: 'center', font: '400 38px/42px var(--disp)' }}>
-        Duel for<br />Middle-earth
-      </div>
-      <div className="abs sht" style={{ left: 0, right: 0, top: at(178), textAlign: 'center' }}>Two players · about 30 minutes</div>
-      <div className="abs" style={{ left: 16, right: 16, top: at(214), textAlign: 'center' }}>
-        <div className="sht">Room code</div>
-        <div style={{ font: '600 50px/58px var(--ui)' }}>{code}</div>
-        <div className="sht">{otherName ? `Read it out to ${otherName}` : 'Read it out to the other player'}</div>
-      </div>
-
-      {/* two hills, snow on their peaks, the near ridge */}
-      <div className="mt" style={{ top: at(330), height: 210, background: '#2A2740', clipPath: 'polygon(0 40%,12% 22%,24% 8%,34% 30%,50% 45%,66% 28%,76% 6%,88% 24%,100% 40%,100% 100%,0 100%)' }} />
-      <div className="mt" style={{ top: at(330), height: 210, background: '#C9C4D6', opacity: 0.5, clipPath: 'polygon(20% 15%,24% 8%,28% 15%,26% 13%,24% 16%,22% 13%,72% 14%,76% 6%,80% 14%,78% 12%,76% 15%,74% 12%)' }} />
-      <div className="mt" style={{ top: at(410), height: 130, background: '#1A1A1E', clipPath: 'polygon(0 30%,25% 10%,50% 35%,75% 8%,100% 30%,100% 100%,0 100%)' }} />
-
-      {host && <Seat left={22} top={at(354)} p={host} side={sideOf(host)} me={host.id === myPlayerId}
-        role={`Host · ${hostSide ? SIDE_NAME[hostSide] : 'Drawn at start'}`} />}
-      {guest
-        ? <Seat left={203} top={at(350)} p={guest} side={sideOf(guest)} me={guest.id === myPlayerId}
-            role={sideOf(guest) ? SIDE_NAME[sideOf(guest) as Side] : 'Drawn at start'} />
-        : <Seat left={203} top={at(350)} side={null} me={false} role="" />}
-
-      <div className="abs sht l1-sides-label" style={{ left: 16 }}>Sides</div>
-      <div className="abs row l1-sides" style={{ left: 16, right: 16, gap: 8 }}>
-        <div className="segs" role="radiogroup" aria-label="Sides">
-          <button className={`seg${random ? ' on' : ''}`} role="radio" aria-checked={random} disabled={!lotrAmHost}
-            onClick={() => setSides('random')}><Ui name="dice" size={18} />Random</button>
-          <button className={`seg${random ? '' : ' on'}`} role="radio" aria-checked={!random} disabled={!lotrAmHost}
-            onClick={() => random && setSides('fellowship')}><Ui name="crown" size={18} />Host picks</button>
+    <div className="lotr" style={{ height: 'var(--pg-app-h)' }}>
+      <div className="v2">
+        <LobbyWorld F={F} />
+        <button className="abs" aria-label={lotrAmHost ? 'Close the room' : 'Leave the room'} onClick={() => setConfirming(lotrAmHost ? 'close' : 'leave')}
+          style={{ left: 6, top: F.st + 2, width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#F3EEE4', zIndex: 5 }}><Icon name="x" size={20} /></button>
+        <LobbyTitle F={F} />
+        <div className="abs" style={{ left: 0, top: cy, width: F.W, textAlign: 'center' }}>
+          <div style={{ font: "500 14px/20px 'Work Sans'", color: MUT }}>Room code</div>
+          <div style={{ font: `600 ${F.c ? 44 : 54}px/1.15 'Work Sans'`, letterSpacing: '.04em' }}>{code}</div>
+          <div style={{ font: "500 14px/20px 'Work Sans'", color: MUT }}>{otherName ? `Read it out to ${otherName}` : 'Read it out to the other player'}</div>
         </div>
-        {lotrAmHost && (
-          <button className="swap" aria-label="Swap sides" disabled={random} style={{ opacity: random ? 0.4 : 1 }}
-            onClick={() => hostSide && setSides(other(hostSide))}><Ui name="swap" size={22} /></button>
+
+        {host && <Seat F={F} left side={sideOf(host) ?? 'none'} lit={lit(host)} name={nameOf(host)} role={role(host)} />}
+        {guest
+          ? <Seat F={F} left={false} side={sideOf(guest) ?? 'none'} lit={lit(guest)} name={nameOf(guest)} role={role(guest)} />
+          : <Seat F={F} left={false} side="none" lit="" name="Waiting for a player" role="Not joined yet" faded />}
+
+        <WinChips F={F} y={y} />
+        <div className="abs fl" style={{ left: 16, top: y - 26 }}>Sides</div>
+        <div className="abs" style={{ left: 16, top: y, width: F.W - 32, display: 'flex', gap: 8 }}>
+          <div role="radiogroup" aria-label="Sides" style={{ flex: 1, display: 'flex', height: 48, borderRadius: 6, border: '1.5px solid rgba(243,238,228,.38)', padding: 3, gap: 3, font: "600 14px 'Work Sans'" }}>
+            {([['random', 'dice', 'Random'], ['host', 'crown', 'Host picks']] as const).map(([k, ic, label]) => {
+              const on = (k === 'random') === random
+              return (
+                <button key={k} role="radio" aria-checked={on} disabled={!lotrAmHost} onClick={() => setSides(k === 'random' ? 'random' : (hostSide ?? 'fellowship'))}
+                  style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 4, background: on ? '#F3EEE4' : undefined, color: on ? '#1A1A1E' : MUT }}>
+                  <Icon name={ic} />{label}
+                </button>
+              )
+            })}
+          </div>
+          {lotrAmHost && (
+            <button aria-label="Swap sides" disabled={random} onClick={() => hostSide && setSides(other(hostSide))}
+              style={{ width: 48, height: 48, borderRadius: 6, border: '1.5px solid rgba(243,238,228,.38)', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: random ? 0.4 : 1 }}>
+              <Icon name="swap" />
+            </button>
+          )}
+        </div>
+
+        {error && <div className="abs" role="alert" style={{ left: 16, right: 16, top: by - 30, textAlign: 'center', font: "500 14px/20px 'Work Sans'", color: '#E5664A' }}>{error}</div>}
+        <div className="abs" style={{ left: 16, top: by, width: F.W - 32, display: 'flex' }}>
+          {lotrAmHost
+            ? <button className="bt p" disabled={!guest} onClick={start}>{guest ? <><Mark name="parts/flame" size={20} />Light the beacons</> : 'Waiting for a player'}</button>
+            : <div style={{ flex: 1, height: 52, display: 'flex', alignItems: 'center', justifyContent: 'center', font: "500 14px/20px 'Work Sans'", color: MUT }}>
+                Waiting for {host?.name ?? 'the host'} to light the beacons
+              </div>}
+        </div>
+
+        {confirming && (
+          <ConfirmRoomExit kind={confirming} onCancel={() => setConfirming(null)}
+            onConfirm={async () => { const k = confirming; setConfirming(null); await (k === 'close' ? closeRoom() : leaveGame()) }} />
         )}
       </div>
-
-      {error && <div className="abs sht" role="alert" style={{ left: 16, right: 16, bottom: `calc(var(--safe-bottom) + 76px)`, textAlign: 'center', color: '#E5664A' }}>{error}</div>}
-      <div className="abs btns" style={{ left: 16, right: 16, bottom: `calc(var(--safe-bottom) + 12px)` }}>
-        {lotrAmHost
-          ? <button className="bt p" disabled={!guest} onClick={start}>
-              <Mark name="parts/flame" size={20} />{guest ? 'Light the beacons' : 'Waiting for a player'}
-            </button>
-          : <div className="sht" style={{ flex: 1, height: 50, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              Waiting for {host?.name ?? 'the host'} to light the beacons
-            </div>}
-      </div>
-
-      {/* Not in the frame: every lobby needs a way out (an answer to the spec, docs/games/lotr.md) */}
-      <button className="abs iconbt" aria-label={lotrAmHost ? 'Close the room' : 'Leave the room'}
-        style={{ left: 6, top: `calc(var(--safe-top) + 2px)` }} onClick={() => setConfirming(lotrAmHost ? 'close' : 'leave')}>
-        <Ui name="close" size={20} />
-      </button>
-      {confirming && (
-        <ConfirmRoomExit kind={confirming} onCancel={() => setConfirming(null)}
-          onConfirm={async () => { const k = confirming; setConfirming(null); await (k === 'close' ? closeRoom() : leaveGame()) }} />
-      )}
-    </Stage>
-  )
-}
-
-type LotrStateHostSide = 'random' | Side
-
-/** A seat as a beacon on its hill: the brazier (amber yours, red theirs, unlit before sides are drawn), token, name, role. */
-function Seat({ left, top, p, side, me, role }: { left: number; top: string; p?: LotrPlayer; side: Side | null; me: boolean; role: string }) {
-  const style: CSSProperties = { left, top, width: 150, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }
-  return (
-    <div className="abs" style={style}>
-      <Brazier lit={!p || !side ? null : me ? 'you' : 'them'} scale={1.8} style={{ marginBottom: 22 }} />
-      <SideToken side={side ?? 'none'} size={40} />
-      <b style={{ font: '700 17px var(--ui)', marginTop: 8, opacity: p ? 1 : 0.6 }}>
-        {p ? (me ? `${p.name} · you` : p.name) : 'Waiting for a player'}
-      </b>
-      {p && <span className="sht">{p.connected === false ? `${role} · away` : role}</span>}
     </div>
   )
 }
