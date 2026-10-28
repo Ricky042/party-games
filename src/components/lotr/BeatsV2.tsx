@@ -815,7 +815,7 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
   function endOpening() {
     const s = latest.current
     setShown(sh => (sh.chapterOpen ? { ...sh, chapterOpen: { ...sh.chapterOpen, leaving: true } } : sh))
-    at(500, () => setShown(sh => {
+    at(540, () => setShown(sh => { // once the lift (500) has fully faded
       const layout = sh.layout ?? s?.layout ?? []
       const front = layout.map((t, k) => ({ t, k })).filter(({ t }) => t.faceUp && !t.taken)
       return { ...sh, chapterOpen: null, hideLayout: false, dealTiles: true, deal: new Map(front.map(({ k }, i) => [k, 40 * layout.length + i * 60])) }

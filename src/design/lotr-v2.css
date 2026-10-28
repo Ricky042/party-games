@@ -133,6 +133,8 @@
 .lotr .v2 .won { height: 22px; padding: 0 8px; border-radius: 11px; background: #FFB547; color: #2A1806; font: 800 11px/22px 'Work Sans'; letter-spacing: .06em; text-transform: uppercase; }
 
 /* M29: a token turns to its side; M30: the chapter's numeral rises 20 px and grows .8 → 1 */
+/* M30's end: the opening lifts 40 px and fades, the table below (500 slide) */
+@keyframes lotr-liftout { from { transform: none; opacity: 1 } to { transform: translateY(-40px); opacity: 0 } }
 @keyframes lotr-optpop { from { transform: translateY(-10px) scale(.4); opacity: 0 } 70% { transform: scale(1.08); opacity: 1 } to { transform: none; opacity: 1 } }
 @keyframes lotr-flipx { 0% { transform: scaleX(1) } 50% { transform: scaleX(0) } 100% { transform: scaleX(1) } }
 /* M29: the token's back shows until the flip is edge-on, then the side */

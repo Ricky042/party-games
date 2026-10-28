@@ -52,6 +52,20 @@ export function boxIn(root: HTMLElement | null, el: Element | null | undefined) 
 }
 export type Box = NonNullable<ReturnType<typeof boxIn>>
 
+/**
+ * An element's laid-out box in the root's px, ignoring transforms on it and its parents (a pressed card's 0.96, a
+ * glide in progress): where it rests, not where it is drawn this frame.
+ */
+export function layoutBoxIn(root: HTMLElement | null, el: Element | null | undefined): Box | null {
+  if (!root || !(el instanceof HTMLElement)) return null
+  let x = 0, y = 0
+  let e: HTMLElement | null = el
+  while (e && e !== root) { x += e.offsetLeft; y += e.offsetTop; const parent = e.offsetParent as HTMLElement | null; if (!parent || !root.contains(parent) && parent !== root) break; e = parent }
+  if (e !== root) { const b = boxIn(root, el); return b }
+  const w = el.offsetWidth, h = el.offsetHeight
+  return { x, y, w, h, cx: x + w / 2, cy: y + h / 2 }
+}
+
 /** An arc from a to b with its apex `lift` px above the straight line (design's coin and card flights). */
 export function arc(dx: number, dy: number, lift: number, s0 = 1, s1 = 1, n = 8, extra = ''): Keyframe[] {
   const out: Keyframe[] = []

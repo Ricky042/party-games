@@ -15,9 +15,11 @@ import type { Frame } from './frame'
 import { Icon } from './icons'
 
 /** R1: the card, as large as the space over its rules allows; Play and Discard when it can be taken. */
-export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, onDiscard, onClose, from, phase = 'open', small }: {
+export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, onDiscard, onClose, onClosed, from, phase = 'open', small }: {
   F: Frame; st: LotrState; me: string; c: Card; canTake: boolean; reveals: number; sending?: boolean
   onPlay?: () => void; onDiscard?: () => void; onClose: () => void
+  /** its flight back has finished (the table's card takes over then, not on a timer: a phone may start it late) */
+  onClosed?: () => void
   /** the card's slot on the table: it lifts out of it (M23) and flies back on close (M24) */
   from?: Box | null; phase?: ReadPhase
   /** the card as the table draws it, at the slot's size: on the way back the read's face gives way to it */
@@ -42,16 +44,21 @@ export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, on
   useLayoutEffect(() => {
     const el = card.current, to = placed.current
     if (!el || !to) return
+    const flights: (Animation | null)[] = []
     if (phase === 'closing' && from) {
-      an(el, [{ transform: 'none', transformOrigin: '0 0' }, { transform: toSlot(to), transformOrigin: '0 0' }], 540, 60, 'settle')
+      flights.push(an(el, [{ transform: 'none', transformOrigin: '0 0' }, { transform: toSlot(to), transformOrigin: '0 0' }], 540, 60, 'settle'))
       const se = smallEl.current
       if (se) {
         const big = `translate(${to.x - from.x}px,${to.y - from.y}px) scale(${to.w / from.w},${to.h / from.h})`
-        an(se, [{ transform: big, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], 540, 60, 'settle')
-        an(se, [{ opacity: 0 }, { opacity: 0, offset: 0.2 }, { opacity: 1, offset: 0.55 }, { opacity: 1 }], 540, 60, 'linear')
-        an(el, [{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0, offset: 0.6 }, { opacity: 0 }], 540, 60, 'linear')
+        flights.push(an(se, [{ transform: big, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], 540, 60, 'settle'))
+        flights.push(an(se, [{ opacity: 0 }, { opacity: 0, offset: 0.2 }, { opacity: 1, offset: 0.55 }, { opacity: 1 }], 540, 60, 'linear'))
+        flights.push(an(el, [{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0, offset: 0.6 }, { opacity: 0 }], 540, 60, 'linear'))
       }
-    } else if (phase === 'closing') an(el, [{ opacity: 1 }, { opacity: 0 }], 200, 0, 'linear')
+    } else if (phase === 'closing') flights.push(an(el, [{ opacity: 1 }, { opacity: 0 }], 200, 0, 'linear'))
+    if (phase === 'closing') {
+      let done = false
+      Promise.all(flights.map(a => a?.finished.catch(() => null))).then(() => { if (!done) { done = true; onClosed?.() } })
+    }
   }, [phase]) // eslint-disable-line react-hooks/exhaustive-deps
   const fellowship = st.players[me].side === 'fellowship'
   const price = cardPrice(st, me, c)

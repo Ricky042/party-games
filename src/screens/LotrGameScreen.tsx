@@ -21,7 +21,7 @@ import { useBeatsV2 } from '../components/lotr/BeatsV2'
 import { RoadRead } from '../components/lotr/RoadV3'
 import { BeatMapV2, BeatSheetV2 } from '../components/lotr/BeatSheetV2'
 import { CatchUpV2, PopupV2 } from '../components/lotr/PopupsV2'
-import { an, boxIn } from '../components/lotr/motion'
+import { an, boxIn, layoutBoxIn } from '../components/lotr/motion'
 import type { Box } from '../components/lotr/motion'
 import type { ReadPhase } from '../components/lotr/Sheet'
 import { cardTitle } from '../components/lotr/view'
@@ -104,7 +104,7 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     const t = opening.kind === 'op' ? window.setTimeout(() => setOpening({ kind: 'ch', cut: true }), reduce ? 1600 : 2600)
       : !opening.leaving ? window.setTimeout(() => setOpening({ kind: 'ch', leaving: true, cut: true }), reduce ? 1600 : 2900)
-      : window.setTimeout(() => setOpening(null), reduce ? 120 : 500)
+      : window.setTimeout(() => setOpening(null), reduce ? 140 : 540) // after its 500 ms lift has fully faded
     return () => clearTimeout(t)
   }, [opening])
   const skipOpening = () => setOpening(o => (!o ? o : o.kind === 'op' ? { kind: 'ch', cut: true } : { kind: 'ch', leaving: true, cut: true }))
@@ -124,13 +124,15 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
     setError(null); setSending(true)
     try { await updateRoomPaths(lotrPatch(gs, next)) } catch { setError('Couldn’t reach the table. Check your connection and try again.') } finally { setSending(false) }
   }
-  const slotBox = (i: number) => boxIn(rootRef.current, rootRef.current?.querySelector(`[data-slot="${i}"]`) ?? rootRef.current?.querySelector(`[data-tile="${i}"]`))
+  // where the slot rests, not where it's drawn: a card measured mid-press is 96 % of its size, and the read flew back to that
+  const slotBox = (i: number) => layoutBoxIn(rootRef.current, rootRef.current?.querySelector(`[data-slot="${i}"]`) ?? rootRef.current?.querySelector(`[data-tile="${i}"]`))
   const openRead = (i: number | null, card: Card) => setRead({ i, card, from: i != null ? slotBox(i) : null, phase: 'open' })
   // M24: the read closes, its card flying back to its slot
   const closeRead = () => {
-    setRead(r => (r ? { ...r, phase: 'closing' } : r))
-    // the read's own card hands over to the row's once its flight (540 at 60) has fully landed
-    window.setTimeout(() => setRead(r => (r?.phase === 'closing' ? null : r)), 660)
+    // it flies back to where its slot rests now
+    setRead(r => (r ? { ...r, phase: 'closing', from: r.i != null ? slotBox(r.i) ?? r.from : r.from } : r))
+    // the read's own card hands over to the row's when its flight has finished (onClosed); this is only a fallback
+    window.setTimeout(() => setRead(r => (r?.phase === 'closing' ? null : r)), 2000)
   }
   // M1, M4: played or discarded from the read: the sheet lowers and the take flies the card from where it is; the
   // card stays up until that flight replaces it (however long the table takes to answer), or 2.5 s at most
@@ -313,7 +315,8 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
         {!step && read && (
           <CardReadV2 F={F} st={ds} me={me} c={read.card} from={read.from} phase={read.phase} small={readOut != null ? smallFace(read.card) : undefined}
             canTake={read.i != null && live && liveFront.includes(read.i)} sending={sending} reveals={read.i != null ? revealsIfTaken(gs, read.i) : 0}
-            onPlay={() => read.i != null && doPlay(read.i)} onDiscard={() => read.i != null && doDiscard(read.i)} onClose={closeRead} />
+            onPlay={() => read.i != null && doPlay(read.i)} onDiscard={() => read.i != null && doDiscard(read.i)} onClose={closeRead}
+            onClosed={() => setRead(r => (r?.phase === 'closing' ? null : r))} />
         )}
         {!step && landmarkRead && <LandmarkReadV2 F={F} st={gs} me={me} id={landmarkRead} canTake={live && !sending && gs.landmarksOpen.includes(landmarkRead)}
           onBuild={() => doBuild(landmarkRead)} onClose={() => setLandmarkRead(null)} />}

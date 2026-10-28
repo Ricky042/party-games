@@ -171,7 +171,7 @@ export function ChapterOpening({ F, chapter, gap, begins, onSkip, leaving, cut }
   }, [chapter])
   return (
     <div ref={ref} className="abs" role="dialog" aria-label={`Chapter ${['', 'I', 'II', 'III'][chapter]}`} onClick={onSkip}
-      style={{ inset: 0, zIndex: 40, background: '#1A1A1E', animation: leaving ? 'lotr-lift 500ms cubic-bezier(.65,0,.35,1) both' : cut ? undefined : 'lotr-fade-in 600ms cubic-bezier(.65,0,.35,1) both', ['--fy' as string]: '-40px' } as CSSProperties}>
+      style={{ inset: 0, zIndex: 40, background: '#1A1A1E', animation: leaving ? 'lotr-liftout 500ms cubic-bezier(.65,0,.35,1) both' : cut ? undefined : 'lotr-fade-in 600ms cubic-bezier(.65,0,.35,1) both', ['--fy' as string]: '-40px' } as CSSProperties}>
       <World w={W} h={H} o={{ bands: BANDS[chapter], hz: ry, pal: chapter === 3 ? 'deep' : 'night', seed: chapter * 3 + 1, stars: 140, moon: chapter === 3 ? null : [W * 0.18, H * 0.42, F.c ? 12 : 16],
         doom: [W * 0.82, ry - 6, H * (chapter === 3 ? 0.2 : 0.16), {}], tower: [W * 0.96, ry - 20, H * 0.12, chapter === 3], beacons, clouds: 6 }} />
       <div className="abs" style={{ left: 0, top: ry, width: W, height: H - ry, background: '#1A1A1E' }} />
