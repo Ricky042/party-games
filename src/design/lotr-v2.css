@@ -29,6 +29,8 @@
   font: 800 11px/22px 'Work Sans'; letter-spacing: .04em; white-space: nowrap; z-index: 4; box-shadow: 0 0 0 2px #1A1A1E; }
 /* not your turn: the card dims under a veil, its price stays readable (the user's call, 2026-10-28) */
 .lotr .v2 .cd.dim::after { content: ''; position: absolute; inset: -1px; border-radius: 4px; background: rgba(26, 26, 30, .55); z-index: 2; pointer-events: none; }
+/* the chain circle overhangs the card, past the veil: it sits above the veil and dims to match */
+.lotr .v2 .cd.dim .chn { z-index: 3; filter: brightness(.45); }
 
 /* the structure's minis (U.mini) */
 .lotr .v2 .mi { position: absolute; border-radius: 3px; background: var(--tc);
