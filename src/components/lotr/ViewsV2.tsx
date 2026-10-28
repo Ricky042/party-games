@@ -1,15 +1,16 @@
 // Duel for Middle-earth, round 2: the map tab (M1), everything played (P1), a Landmark read (R2) and an Alliance
 // token read (R3), as final_A/lotr/v2/frames-other.js draws them.
-import { useState } from 'react'
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import type { Card, LotrState, Region, TokenPower } from '../../types/lotr'
 import { CARDS, LANDMARKS, ONCE_TOKENS, REGIONS, REGION_NAMES, TOKENS, adjacent } from '../../data/lotrCards'
-import { isPresent, opponentOf, unitsIn } from '../../utils/lotrLogic'
+import { isPresent, landmarkPrice, opponentOf, unitsIn } from '../../utils/lotrLogic'
 import { CardFace, Count, EMB, INK, LandmarkTile, MUT, Seal, Tok, chainMark, mapCol } from './Card'
 import { Coin, Mark, RACE_MARK, REGION_MARK, SKILL_MARK } from './Parts'
 import { LandmarkScene } from './art'
 import { MapV2, boardOf } from './MapV2'
 import { Head, Panel, ReadSheet, Rows, footY } from './Sheet'
+import { an } from './motion'
 import { Icon } from './icons'
 import { barInfo } from './TableV2'
 import { RACE_NAME, landmarkSentences } from './view'
@@ -56,7 +57,7 @@ export function MapTab({ F, st, me, onClose, onLandmark, beat }: {
       <div className="abs" style={{ left: 0, top: 0, width: F.W, height: F.H, background: '#1A1A1E' }} />
       {beat ? beat({ x: 0, y: top, w: F.W, h: mb - top }) : (
         <MapV2 x={0} y={top} w={F.W} h={mb - top} board={boardOf(st, me, them)} mySide={st.players[me].side ?? 'fellowship'} sel={[sel]}
-          hl={REGIONS} onRegion={setSel} />
+          onRegion={setSel} />
       )}
       <ViewHead F={F} title="Middle-earth" onClose={onClose} right={<Count a={held} b={heldThem} icon={<Mark name="parts/banner" size={19} />} s={18} ca={mapCol(st.players[me].side)} cb={mapCol(st.players[opponentOf(st, me)]?.side)} />} />
       <div className="abs" style={{ left: 0, top: mb, width: F.W, height: F.H - mb, background: '#1A1A1E', borderTop: '1px solid rgba(243,238,228,.14)' }} />
@@ -137,6 +138,138 @@ export function PlayedTab({ F, st, me, onClose, onCard, onToken, onLandmark }: {
         <PlayedSide F={F} st={st} pid={them} me={me} cw={cw} onCard={onCard} onToken={onToken} onLandmark={onLandmark} />
       </div>
     </>
+  )
+}
+
+// ── LM1, the Landmarks (v3 item 1) ───────────────────────────────────────────────────────────────────────────
+/** What a Landmark gives, in marks: its fortress, then units, coins, movements, Quest steps, a grey card lost, and so on. */
+export function LandmarkGives({ id, s, side }: { id: string; s: number; side: 'fellowship' | 'sauron' }) {
+  const lm = LANDMARKS[id]
+  const txt: CSSProperties = { display: 'flex', alignItems: 'center', font: `800 ${s - 4}px 'Work Sans'` }
+  const out: ReactNode[] = [<Mark key="f" name="parts/fortress" size={s} />]
+  if (lm.units) out.push(<span key="u" style={txt}><Mark name={side === 'sauron' ? 'parts/unitSauron' : 'parts/unitFellowship'} size={s} />{lm.units}</span>)
+  lm.effects.forEach((e, i) => {
+    if (e.kind === 'coins') out.push(<Coin key={i} n={e.n} size={s} />)
+    if (e.kind === 'moves') for (let k = 0; k < e.n; k++) out.push(<Mark key={`${i}${k}`} name="parts/maneuverMove" size={s} />)
+    if (e.kind === 'quest') out.push(<span key={i} style={txt}>{e.n}<Mark name="parts/ring" size={s} /></span>)
+    if (e.kind === 'discardGrey') out.push(
+      <span key={i} style={{ position: 'relative', display: 'flex', width: s * 0.7, height: s, borderRadius: 2, background: '#A7A398', border: '1px solid #1E1C1A', alignItems: 'center', justifyContent: 'center' }}><Icon name="x" size={Math.round(s * 0.6)} color="#1E1C1A" /></span>)
+    // the two the frames don't draw: a card from the discard (Barad-dûr), an Alliance token of any Race (Grey Havens)
+    if (e.kind === 'fromDiscard') out.push(<span key={i} style={{ display: 'flex', width: s * 0.7, height: s, borderRadius: 2, background: '#3A3A44', boxShadow: 'inset 0 0 0 1px #8A8A98', alignItems: 'center', justifyContent: 'center', color: INK }}><Icon name="back" size={Math.round(s * 0.55)} style={{ transform: 'rotate(90deg)' }} /></span>)
+    if (e.kind === 'raceTokens') out.push(<span key={i} className="seal" style={{ width: s + 2, height: s + 2, borderWidth: 1.5 }}><Mark name="races/eagle" size={Math.round(s * 0.55)} /></span>)
+  })
+  return <>{out}</>
+}
+
+/** One face-up Landmark as a full landscape card: picture to the edges, its name on a scrim, what it gives, its cost. */
+function LandmarkCard({ F, st, me, id, x, y, w, h, onRead }: { F: Frame; st: LotrState; me: string; id: string; x: number; y: number; w: number; h: number; onRead: () => void }) {
+  const lm = LANDMARKS[id]
+  const p = landmarkPrice(st, me, id)
+  const short = p.total > st.players[me].coins
+  const strip = F.c ? 36 : 42, ms = F.c ? 15 : 18
+  return (
+    <button className="tile" data-lm={id} onClick={onRead} aria-label={`${lm.name}, ${REGION_NAMES[lm.region]}: ${p.total ? `${p.total} coins for you` : 'free for you'}`}
+      style={{ left: x, top: y, width: w, height: h, overflow: 'visible' }}>
+      <div className="tw" style={{ left: 0, right: 0, top: 0, bottom: strip, borderRadius: '3px 3px 0 0' }}>
+        <LandmarkScene id={id} />
+        <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 46, background: 'linear-gradient(rgba(8,9,15,0),rgba(8,9,15,.82))' }} />
+        <div style={{ position: 'absolute', left: 10, right: 10, bottom: 8, display: 'flex', alignItems: 'center', gap: 8, color: INK }}>
+          <Mark name={REGION_MARK[lm.region]} size={F.c ? 16 : 18} color={INK} />
+          <span className="disp" style={{ fontSize: F.c ? 20 : 23, lineHeight: 1 }}>{lm.name}</span>
+          <span style={{ marginLeft: 'auto', font: "700 11px/1 'Work Sans'", letterSpacing: '.1em', textTransform: 'uppercase', color: MUT }}>{REGION_NAMES[lm.region]}</span>
+        </div>
+      </div>
+      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: strip, display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px', color: '#1E1C1A' }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><LandmarkGives id={id} s={ms + 2} side={st.players[me].side ?? 'fellowship'} /></span>
+        <i style={{ width: 1, height: strip - 14, background: '#1E1C1A', opacity: 0.3 }} />
+        <span style={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>{lm.skills.map((k, i) => <Mark key={i} name={SKILL_MARK[k]} size={ms} />)}</span>
+      </div>
+      <div data-badge style={{ position: 'absolute', right: 12, bottom: -13, height: 26, padding: '0 6px 0 10px', borderRadius: 13, display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', zIndex: 3,
+        font: "700 12px/1 'Work Sans'", ...(short ? { background: '#1A1A1E', color: MUT, boxShadow: '0 0 0 1.5px rgba(243,238,228,.38)' } : { background: '#1E1C1A', color: INK, boxShadow: '0 0 0 2px #1A1A1E' }) }}>
+        For you {p.total ? <Coin n={p.total} size={18} /> : <b style={{ paddingRight: 4 }}>Free</b>}
+      </div>
+    </button>
+  )
+}
+
+export function LandmarksView({ F, st, me, onClose, onRead }: { F: Frame; st: LotrState; me: string; onClose: () => void; onRead: (id: string) => void }) {
+  const W = F.W
+  const them = opponentOf(st, me)
+  const forts = REGIONS.filter(r => st.fortresses[r].includes(me)).length
+  const open = st.landmarksOpen
+  const y0 = F.st + (F.c ? 50 : 62)
+  const built = st.seatOrder.flatMap(pid => (st.players[pid]?.landmarks ?? []).map(id => ({ pid, id })))
+  // Built holds two chips a row (design drew one row); the cards above share what's left
+  const bottom = F.c ? F.H - 12 : F.H - F.sb - 46 - 8, bh = F.c ? 58 : 72, rows = Math.max(1, Math.ceil(built.length / 2))
+  const by = bottom - bh - (rows - 1) * (bh - 24 + 8)
+  const top = y0 + (F.c ? 46 : 52), gap = F.c ? 20 : 24, ch = Math.floor((by - 14 - top - 2 * gap) / 3)
+  const root = useRef<HTMLDivElement>(null)
+  // M55: the three cards slide up 24 px and fade in, 70 apart (340 settle at 60); each badge pops (240 land at 360);
+  // the Built chips fade in (200 at 460)
+  useLayoutEffect(() => {
+    const el = root.current
+    if (!el) return
+    el.querySelectorAll('[data-lm]').forEach((c, i) => {
+      an(c, [{ transform: 'translateY(24px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 340, 60 + i * 70, 'settle')
+      an(c.querySelector('[data-badge]'), [{ transform: 'scale(0)' }, { transform: 'scale(1.1)', offset: 0.6 }, { transform: 'scale(1)' }], 240, 360 + i * 70, 'land')
+    })
+    an(el.querySelector('[data-built]'), [{ opacity: 0 }, { opacity: 1 }], 200, 460, 'linear')
+  }, [])
+  return (
+    <div ref={root}>
+      <div className="abs" style={{ left: 0, top: 0, width: W, height: F.H, background: '#1A1A1E' }} />
+      <ViewHead F={F} title="Landmarks" onClose={onClose} right={<Coin n={st.players[me].coins} size={26} />} />
+      <div className="abs" style={{ left: 16, top: y0, width: W - 32, font: "500 14px/20px 'Work Sans'", color: MUT, textWrap: 'pretty' } as CSSProperties}>
+        {open.length ? `${open.length} to build. Each costs 1 coin more for every fortress you have: you have ${forts}.` : 'None face up until the next chapter.'}
+      </div>
+      {open.map((id, i) => <LandmarkCard key={id} F={F} st={st} me={me} id={id} x={16} y={top + i * (ch + gap)} w={W - 32} h={ch} onRead={() => onRead(id)} />)}
+      <div className="abs" data-built style={{ left: 16, top: by, width: W - 32 }}>
+        <div className="fl" style={{ marginBottom: 8 }}>Built</div>
+        {built.length === 0 && <div style={{ font: "500 14px/20px 'Work Sans'", color: MUT }}>None yet</div>}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {built.map(({ pid, id }) => (
+            <button key={id} onClick={() => onRead(id)} style={{ flex: '1 1 40%', minWidth: 0, display: 'flex', alignItems: 'center', gap: 8, height: bh - 24, padding: '0 8px 0 0', borderRadius: 8, background: '#26262E' }}>
+              <span style={{ position: 'relative', width: F.c ? 40 : 48, height: '100%', flex: 'none' }}>
+                <span style={{ position: 'absolute', inset: 0, borderRadius: '8px 0 0 8px', overflow: 'hidden' }}><LandmarkScene id={id} /></span>
+                <span style={{ position: 'absolute', right: -8, bottom: 4, display: 'flex' }}><Tok side={st.players[pid].side ?? 'fellowship'} s={18} /></span>
+              </span>
+              <span style={{ minWidth: 0, paddingLeft: 6, font: "600 13px/16px 'Work Sans'", color: INK, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'left' }}>
+                {LANDMARKS[id].name}<br /><span style={{ color: MUT, fontWeight: 500 }}>{pid === me ? 'You' : st.players[them]?.name} · {REGION_NAMES[LANDMARKS[id].region]}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** VW1: at 375 the tab bar folds into one button that opens this short list. */
+export function ViewsList({ F, st, me, onPick, onClose }: { F: Frame; st: LotrState; me: string; onPick: (t: 'map' | 'played' | 'landmarks') => void; onClose: () => void }) {
+  const them = opponentOf(st, me)
+  const top = F.H - (F.c ? 12 : F.sb + 12) - (F.c ? 250 : 262)
+  const held = REGIONS.filter(r => isPresent(st, me, r)).length, heldThem = REGIONS.filter(r => isPresent(st, them, r)).length
+  const prices = st.landmarksOpen.map(id => landmarkPrice(st, me, id).total)
+  const row = (t: 'map' | 'played' | 'landmarks', icon: ReactNode, title: string, sub: string, right: ReactNode) => (
+    <button key={t} className="opt" onClick={() => onPick(t)}>
+      <span style={{ width: 28, display: 'flex', justifyContent: 'center', color: INK }}>{icon}</span>
+      <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>{title}<small>{sub}</small></div>
+      <span style={{ display: 'flex', gap: 4, alignItems: 'center' }}>{right}</span>
+    </button>
+  )
+  return (
+    <Panel F={F} top={top} onDim={onClose}>
+      <div style={{ position: 'absolute', left: 16, right: 16, top: 22 }}>
+        <Head F={F} title="Views" />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
+          {row('map', <Icon name="map" />, 'The map', `You hold ${held} Region${held === 1 ? '' : 's'}, ${st.players[them]?.name} ${heldThem}`,
+            <Count a={held} b={heldThem} icon={<Mark name="parts/banner" size={16} />} s={15} ca={mapCol(st.players[me].side)} cb={mapCol(st.players[them]?.side)} />)}
+          {row('played', <Icon name="played" />, 'Everything played', `Your ${st.players[me].cards.length} cards, ${st.players[them]?.name}'s ${st.players[them]?.cards.length ?? 0}`, null)}
+          {row('landmarks', <Icon name="lm" />, 'Landmarks', st.landmarksOpen.length ? `${st.landmarksOpen.length} to build · from ${Math.min(...prices)} coin${Math.min(...prices) === 1 ? '' : 's'}` : 'None to build this chapter',
+            st.landmarksOpen.map(id => <span key={id} style={{ position: 'relative', width: 34, height: 24, borderRadius: 3, overflow: 'hidden', flex: 'none', boxShadow: '0 0 0 1px #1E1C1A' }}><LandmarkScene id={id} /></span>))}
+        </div>
+      </div>
+    </Panel>
   )
 }
 

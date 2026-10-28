@@ -20,7 +20,7 @@ Last updated 2026-10-28.
 | Two Rooms and a Boom | basic game: deals roles and rooms, runs the clock | yes |
 | Harmonies | complete with bots and Nature's Spirits; 1–6 players (5–6 is our own variant, #127); first-game hints not built | yes |
 | 7 Wonders Duel | base game complete | yes |
-| Lord of the Rings: Duel for Middle-earth | round 2 built: every screen at three sizes, drawn art, motion M1–M46 (#190); the first playtest's fixes and calls built (#191); round 3 being built in stages, stage 1 done (#195); six Landmark costs estimated; not yet played on two phones | yes |
+| Lord of the Rings: Duel for Middle-earth | round 2 built: every screen at three sizes, drawn art, motion M1–M46 (#190); the first playtest's fixes and calls built (#191); design's round 3 built (#195, #196); six Landmark costs estimated; not yet played on two phones | yes |
 | DC Deck-Building Game | base set, 2–5 players, all cards automated, played on phones; the Reactions not built. Justice League Dark: rules, every card, the night edition and all its art built; not yet played on phones | yes (base set) |
 
 Home: the stack is Clocktower, Fake Artist, What On Earth, Harmonies, 7 Wonders Duel; beside it, Middle-earth and the DC Deck-Building Game (#192). Spyfall, Two Rooms and the Wingspan Pocket placeholder are on More games.
@@ -39,9 +39,9 @@ Started 2026-10-26. The order the user set:
 3. **The pipeline:** handoffs in the repo, a side-by-side check of design's frames against the app, no silent
    simplification (each spec item built or answered).
 4. **Lord of the Rings: Duel for Middle-earth**: round 2 built from design's route A handoff (#190), beside Home's stack;
-   the user's first playtest list built where it was a fix or the user's call (#191). Design's round 3 answer is in
-   `final_A/lotr/v3/` (local), being built in five stages (#195; what's left is in `docs/games/lotr.md`, Open); then
-   play it on two phones; replace the six estimated Landmark costs if a copy turns up.
+   the user's first playtest list built where it was a fix or the user's call (#191). Design's round 3 answer
+   (`final_A/lotr/v3/`, local) is built (#195, #196). Next: play it on two phones; replace the six estimated Landmark
+   costs if a copy turns up.
 
 ## Justice League Dark (the DC game's second set)
 
@@ -59,6 +59,8 @@ and the screens, in the existing Newsstand layouts with a night edition. Next:
   Cursed Weaknesses, the 2-v-2 Team variant); not started.
 
 ## Most recent work
+
+- **2026-10-28:** Lord of the Rings Duel: design's round 3 built (the shrinking road and its bonus marks, the map with flags and pieces, the Landmarks view, the Alliance panels; #195, #196).
 
 - **2026-10-28:** Lord of the Rings Duel, round 2: design's route A built in full: every screen at 430, 390 and 375 wide, the drawn art generated from design's scripts, and the motion M1–M46 (#190). Then the first playtest list: the 29-space road, edge-to-edge card art, reads lifting cards out of the row, and the beat flickers fixed; the rest asked of design (#191).
 

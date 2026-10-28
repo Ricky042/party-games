@@ -6,18 +6,19 @@ import {
   cardPrice, choose, discardCard, isAvailable, isPresent, lotrPatch, opponentOf, playAgain, playCard, raceSymbols, revealsIfTaken, takeLandmark, waitingFor,
 } from '../utils/lotrLogic'
 import { ConfirmRoomExit } from '../components/shared'
-import { EMBER, Mark, RACE_MARK, REGION_MARK, Ui } from '../components/lotr/Parts'
+import { EMBER, Mark, RACE_MARK, REGION_MARK } from '../components/lotr/Parts'
 import { Bowl, DangerStrip, FrontCardV2, Icon, MenuDots, PlayerBar, Road, Sky, Structure, Tabs, barInfo, findDanger, frontBadge, frontPh, tableGeom } from '../components/lotr/TableV2'
 import type { Lit, Tab } from '../components/lotr/TableV2'
 import { useFrame } from '../components/lotr/frame'
 import { CardFace, Count, flameCol, sideLit } from '../components/lotr/Card'
 import { CardReadV2, MenuV2 } from '../components/lotr/ReadsV2'
 import { ChoiceSheetV2 } from '../components/lotr/ChoicesV2'
-import { LandmarksSheet, RulesSheet } from '../components/lotr/Reads'
-import { LandmarkReadV2, MapTab, PlayedTab, TokenReadV2 } from '../components/lotr/ViewsV2'
+import { RulesSheet } from '../components/lotr/Reads'
+import { LandmarkReadV2, LandmarksView, MapTab, PlayedTab, TokenReadV2, ViewsList } from '../components/lotr/ViewsV2'
 import { EndV2 } from '../components/lotr/EndV2'
 import { ChapterOpening, OpeningV2 } from '../components/lotr/OpeningsV2'
 import { useBeatsV2 } from '../components/lotr/BeatsV2'
+import { RoadRead } from '../components/lotr/RoadV3'
 import { BeatMapV2, BeatSheetV2 } from '../components/lotr/BeatSheetV2'
 import { CatchUpV2, PopupV2 } from '../components/lotr/PopupsV2'
 import { an, boxIn } from '../components/lotr/motion'
@@ -51,11 +52,11 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   const [tab, setTab] = useState<Tab>('table')
   const [read, setRead] = useState<ReadState | null>(null)
   const [landmarkRead, setLandmarkRead] = useState<string | null>(null)
-  const [landmarksOpen, setLandmarksOpen] = useState(false)
   const [tokenRead, setTokenRead] = useState<{ t: TokenPower; owner: string } | null>(null)
   const [menu, setMenu] = useState(false)
   const [tabMenu, setTabMenu] = useState(false)
   const [rules, setRules] = useState(false)
+  const [roadRead, setRoadRead] = useState(false)
   const [confirming, setConfirming] = useState<'leave' | 'close' | null>(null)
   const [showTable, setShowTable] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -74,8 +75,8 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   }, [tab])
 
   // ── the beats ────────────────────────────────────────────────────────────────────────────────────
-  const reading = (read != null && read.phase === 'open') || !!landmarkRead || landmarksOpen || !!tokenRead || menu || rules || tabMenu
-  const view = tab === 'map' ? 'map' : tab === 'played' || reading ? 'away' : 'table'
+  const reading = (read != null && read.phase === 'open') || !!landmarkRead || !!tokenRead || menu || rules || tabMenu || roadRead
+  const view = tab === 'map' ? 'map' : tab !== 'table' || reading ? 'away' : 'table'
   const beats = useBeatsV2({ gs, me, rootRef, view, F })
   const { shown, pieces, busy: beating } = beats
 
@@ -108,7 +109,7 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   }, [opening])
   const skipOpening = () => setOpening(o => (!o ? o : o.kind === 'op' ? { kind: 'ch', cut: true } : { kind: 'ch', leaving: true, cut: true }))
 
-  useEffect(() => { if (step) { setTab('table'); setRead(null); setLandmarkRead(null); setLandmarksOpen(false) } }, [step?.kind, gs?.steps.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (step) { setTab('table'); setRead(null); setLandmarkRead(null) } }, [step?.kind, gs?.steps.length]) // eslint-disable-line react-hooks/exhaustive-deps
   // a card being read that can no longer be taken closes its read
   useEffect(() => { if (read?.i != null && read.phase === 'open' && live && !liveFront.includes(read.i)) setRead(null) }, [liveFront]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -143,7 +144,7 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   const settle = () => { if (beating) beats.flush() }
   const doPlay = (i: number) => { leaveRead(); settle(); void commit(playCard(gs, me, i, Math.random), 'move') }
   const doDiscard = (i: number) => { leaveRead(); settle(); void commit(discardCard(gs, me, i, Math.random), 'discard') }
-  const doBuild = (id: string) => { setLandmarkRead(null); setLandmarksOpen(false); settle(); void commit(takeLandmark(gs, me, id, Math.random), 'Landmark') }
+  const doBuild = (id: string) => { setLandmarkRead(null); setTab('table'); settle(); void commit(takeLandmark(gs, me, id, Math.random), 'Landmark') }
   const doChoose = (c: Choice) => {
     const s = waitingFor(gs, me)
     if (s && ('region' in c || 'from' in c)) {
@@ -236,7 +237,7 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
           extra={danger?.region === r ? (danger.who === 'them' ? 'want' : 'mywant') : undefined} />
       ))}
 
-      <Road F={F} y0={g.road} fr={Math.max(0, Math.min(14, fQuest))} gap={gap} danger={gap <= 1} />
+      <Road F={F} y0={g.road} fr={Math.max(0, Math.min(14, fQuest))} gap={gap} danger={gap <= 1} onTap={() => setRoadRead(true)} />
 
       {/* any face-up card in the layout opens its read: the ones still covered can be read, not taken */}
       {!shown.hideLayout && <Structure F={F} g={g} st={ds} flipping={shown.flip} gaps={shown.gaps} dealt={shown.dealTiles}
@@ -285,9 +286,10 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
           {tab === 'table' && tableView}
           {tab === 'map' && <MapTab F={F} st={gs} me={me} onClose={() => setTab('table')} onLandmark={id => setLandmarkRead(id)}
             beat={beats.board && beats.mapAnim ? beatMap : undefined} />}
+          {tab === 'landmarks' && <LandmarksView F={F} st={gs} me={me} onClose={() => setTab('table')} onRead={id => setLandmarkRead(id)} />}
           {tab === 'played' && <PlayedTab F={F} st={ds} me={me} onClose={() => setTab('table')} onCard={c => openRead(null, c)} onToken={(t, owner) => setTokenRead({ t, owner })} onLandmark={id => setLandmarkRead(id)} />}
         </div>
-        <Tabs F={F} on={tab} badge={gs.landmarksOpen.length} onTab={t => { if (t === 'landmarks') { setTab('table'); setLandmarksOpen(true) } else setTab(t) }} />
+        <Tabs F={F} on={tab} badge={gs.landmarksOpen.length} onTab={setTab} />
 
         {pieces.map(p => <span key={p.id} style={{ display: 'contents' }}>{p.node}</span>)}
 
@@ -312,24 +314,12 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
             canTake={read.i != null && live && liveFront.includes(read.i)} sending={sending} reveals={read.i != null ? revealsIfTaken(gs, read.i) : 0}
             onPlay={() => read.i != null && doPlay(read.i)} onDiscard={() => read.i != null && doDiscard(read.i)} onClose={closeRead} />
         )}
-        {!step && landmarksOpen && !landmarkRead && <LandmarksSheet st={gs} me={me} top={top} onRead={id => setLandmarkRead(id)} onClose={() => setLandmarksOpen(false)} />}
         {!step && landmarkRead && <LandmarkReadV2 F={F} st={gs} me={me} id={landmarkRead} canTake={live && !sending && gs.landmarksOpen.includes(landmarkRead)}
           onBuild={() => doBuild(landmarkRead)} onClose={() => setLandmarkRead(null)} />}
         {tokenRead && <TokenReadV2 F={F} t={tokenRead.t} owner={tokenRead.owner} onClose={() => setTokenRead(null)} />}
 
-        {tabMenu && (
-          <>
-            <div className="dimmer" onClick={() => setTabMenu(false)} />
-            <div className="sheet plain" style={{ top: top(420) }}>
-              <div className="grab" />
-              {([['map', 'map', 'The map'], ['played', 'cards', 'Everything played'], ['landmarks', 'tower', `Landmarks (${gs.landmarksOpen.length})`]] as const).map(([t, icon, label]) => (
-                <button key={t} className="opt" style={{ marginBottom: 8 }} onClick={() => { setTabMenu(false); if (t === 'landmarks') setLandmarksOpen(true); else setTab(t) }}>
-                  <Ui name={icon} size={20} />{label}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
+        {/* VW1: at 375 the tab bar folds into one button and this short list */}
+        {tabMenu && <ViewsList F={F} st={gs} me={me} onClose={() => setTabMenu(false)} onPick={t => { setTabMenu(false); setTab(t) }} />}
 
         {/* M29, M30: the opening and the chapter openings */}
         {opening?.kind === 'op' && mine.side && opp?.side && (
@@ -344,6 +334,8 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
         {menu && <MenuV2 F={F} isHost={lotrAmHost} onRules={() => { setMenu(false); setRules(true) }}
           onLeave={() => { setMenu(false); setConfirming(lotrAmHost ? 'close' : 'leave') }} onClose={() => setMenu(false)} />}
         {rules && <RulesSheet top={top} onClose={() => setRules(false)} />}
+        {/* RD1, M54: the road, read */}
+        {roadRead && !step && <RoadRead F={F} fr={Math.max(0, Math.min(14, gs.players[fellowship]?.quest ?? 0))} gap={14 - (gs.players[sauron]?.quest ?? 0)} onClose={() => setRoadRead(false)} />}
         {exitConfirm}
       </div>
     </div>

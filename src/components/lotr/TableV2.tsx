@@ -6,7 +6,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import type { Card, LotrState, Race, Region, Skill, TokenPower } from '../../types/lotr'
 import { CARDS, RACES, REGIONS, TOKENS } from '../../data/lotrCards'
 import { T, an } from './motion'
-import { Roll, RollCoin } from './Roll'
+import { RollCoin } from './Roll'
 import { AGE_SPAN } from '../duel/shapes'
 import { isPresent, raceSymbols, skillsOf } from '../../utils/lotrLogic'
 import { Coin, Mark, RACE_MARK, REGION_MARK, SKILL_MARK } from './Parts'
@@ -154,91 +154,8 @@ export function Bowl({ x, y, mark, lit, extra, scale, shared, id, noMark }: { x:
   )
 }
 
-// ── the road (U.road): Frodo and Sam's 14 steps to Mount Doom, the Nazgûl behind them ─────────────────────────
-/**
- * The road is the whole track, twice design's length (the user's call, 2026-10-28): the Nazgûl start on its first
- * space, Frodo and Sam halfway (space 14), Mount Doom at 28. Frodo and Sam carry the Nazgûl along, so the Nazgûl
- * stand `gap` behind them.
- */
-export const ROAD_N = 28
-export function roadPoints(F: Frame, y0: number): [number, number][] {
-  const x1 = 34, x2 = F.W - 52
-  return Array.from({ length: ROAD_N + 1 }, (_, i) => [x1 + i * (x2 - x1) / ROAD_N, y0 - 8 * Math.sin(Math.PI * i / ROAD_N)] as [number, number])
-}
-
-export function Road({ F, y0, fr, gap, danger, labels = true, style }: {
-  F: Frame; y0: number
-  /** Frodo and Sam's steps, 0 to 14 */
-  fr: number
-  /** how far behind them the Nazgûl are */
-  gap: number
-  danger?: boolean; labels?: boolean; style?: CSSProperties
-}) {
-  const P = roadPoints(F, y0)
-  const half = ROAD_N / 2
-  const at = Math.min(ROAD_N, half + fr)
-  const nz = Math.max(0, at - gap)
-  const frEl = useRef<HTMLDivElement>(null), nzEl = useRef<HTMLDivElement>(null), pulse = useRef<SVGPathElement>(null)
-  const last = useRef({ fr: at, nz, gap })
-  // the counts under the road roll as the hop lands, not as it leaves
-  const [lab, setLab] = useState({ fr, gap })
-  useEffect(() => {
-    if (lab.fr === fr && lab.gap === gap) return
-    const t = window.setTimeout(() => setLab({ fr, gap }), T(240))
-    return () => clearTimeout(t)
-  }, [fr, gap]) // eslint-disable-line react-hooks/exhaustive-deps
-  // M9: a token hops one space, up 12 px and over (280 land); M33: the gap closing to 3, 2 or 1
-  useLayoutEffect(() => {
-    const was = last.current
-    last.current = { fr: at, nz, gap }
-    const hop = (el: HTMLDivElement | null, from: number, to: number) => {
-      if (from === to || !el) return
-      const dx = P[from][0] - P[to][0], dy = P[from][1] - P[to][1]
-      an(el, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: `translate(${dx / 2}px,${dy / 2 - 12}px)` }, { transform: 'none' }], 280, 0, 'land')
-    }
-    hop(frEl.current, was.fr, at)
-    hop(nzEl.current, was.nz, nz)
-    if (gap < was.gap && gap <= 3 && gap >= 1) {
-      const n = gap === 3 ? 1 : 2
-      const kf: Keyframe[] = [{ opacity: 0 }]
-      for (let i = 0; i < n; i++) kf.push({ opacity: 0.6 }, { opacity: 0 })
-      an(pulse.current, kf, gap === 3 ? 400 : 800, 0, 'sine')
-      if (gap === 1) {
-        const dx = P[at][0] > P[nz][0] ? 4 : -4
-        an(nzEl.current, [{ transform: 'none' }, { transform: `translateX(${dx}px)` }, { transform: 'none' }], 300, 280, 'sine', { iterations: 3 })
-      }
-    }
-  }, [at, nz, gap]) // eslint-disable-line react-hooks/exhaustive-deps
-  const seg = (a: number, b: number) => P.slice(a, b + 1).map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ')
-  const col = danger ? EMB : AMB
-  const ts = F.c ? 30 : 34
-  // "n apart" sits between the two, kept clear of "n to Mount Doom" at the right
-  const mid = Math.min((P[nz][0] + P[at][0]) / 2, F.W - 186)
-  // each character's bonus spaces, 3, 6, 9 and 12 of its own steps on: Frodo and Sam's from the halfway space, the
-  // Nazgûl's from where they would stand had they not taken a step
-  const bonus = new Set([3, 6, 9, 12].flatMap(k => [half + k, at - half + k]))
-  const glide = useGlide(y0)
-  return (
-    <div ref={glide} className="abs" style={{ left: 0, top: 0, width: F.W, height: 0, ...style }} data-road>
-      <svg className="abs" style={{ left: 0, top: 0, overflow: 'visible' }} width={F.W} height={10} aria-hidden>
-        <path d={seg(0, ROAD_N)} stroke={INK} strokeOpacity=".55" strokeWidth="2" strokeDasharray="1.5 6" strokeLinecap="round" fill="none" />
-        <path data-gapline d={seg(nz, at)} stroke={col} strokeWidth={danger || gap <= 2 ? 5 : 3.5} strokeLinecap="round" fill="none" />
-        {danger && <path d={seg(nz, at)} stroke={EMB} strokeWidth="14" strokeOpacity=".25" strokeLinecap="round" fill="none" />}
-        <path ref={pulse} d={seg(nz, at)} stroke={EMB} strokeWidth="10" strokeLinecap="round" fill="none" opacity="0" />
-        {P.map((p, i) => i === nz || i === at ? null : bonus.has(i)
-          ? <rect key={i} x={p[0] - 3.5} y={p[1] - 3.5} width="7" height="7" transform={`rotate(45 ${p[0]} ${p[1]})`} fill={BG} stroke={INK} strokeWidth="1.5" />
-          : <circle key={i} cx={p[0]} cy={p[1]} r={i === half ? 3.6 : 2.6} fill={BG} stroke={INK} strokeWidth="1.5" />)}
-      </svg>
-      <div className="abs" style={{ left: F.W - 44, top: P[ROAD_N][1] - 24 }}><Mark name="parts/mountDoom" size={22} color={EMB} /></div>
-      <div ref={nzEl} className="abs" data-tok="naz" style={{ left: P[nz][0] - ts / 2, top: P[nz][1] - ts / 2 }}><Tok side="sauron" s={ts} /></div>
-      <div ref={frEl} className="abs" data-tok="fr" style={{ left: P[at][0] - ts / 2, top: P[at][1] - ts / 2 }}><Tok side="fellowship" s={ts} /></div>
-      {labels && <>
-        <div className="abs" data-gap style={{ left: mid - 50, top: P[nz][1] + (F.c ? 16 : 20), width: 100, textAlign: 'center', font: `800 ${danger ? 16 : 14}px/1 'Work Sans'`, color: col }}><Roll value={lab.gap} /> apart</div>
-        <div className="abs" data-togo style={{ left: F.W - 52 - 120, top: P[ROAD_N - 1][1] + (F.c ? 16 : 20), width: 150, textAlign: 'right', font: "700 13px/1 'Work Sans'", color: INK }}><Roll value={14 - lab.fr} /> to Mount Doom</div>
-      </>}
-    </div>
-  )
-}
+// the road (U.road, v3): components/lotr/RoadV3.tsx
+export { Road, ROAD_N, roadPoints } from './RoadV3'
 
 // ── a player's bar (U.pbar, U.chipGroup) ─────────────────────────────────────────────────────────────────────
 export interface BarInfo { skills: [Skill, number][]; choices: Skill[][]; chains: string[]; coins: number; tokens: TokenPower[] }

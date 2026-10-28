@@ -1,15 +1,18 @@
 // Duel for Middle-earth, round 2: the choices a move can call for (frames C1–C8, C2b; final_A/lotr/v2/frames-sheets.js),
 // each a sheet over the dimmed table, answering the engine's waiting step (lotrLogic `waitingFor`) with a `Choice`.
-import { useMemo, useState } from 'react'
-import type { ReactNode } from 'react'
-import type { Choice, LotrState, Maneuver, Race, Region, Step, TokenPower } from '../../types/lotr'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
+import type { Card, Choice, LotrState, Maneuver, Race, Region, Step, TokenPower } from '../../types/lotr'
 import { CARDS, RACES, REGIONS, REGION_NAMES, TOKENS, adjacent } from '../../data/lotrCards'
 import { opponentOf, regionsHeld, stepRegions, unitsIn, unitsInReserve } from '../../utils/lotrLogic'
 import { Coin, Mark, RACE_MARK, REGION_MARK, SKILL_MARK } from './Parts'
 import { AMB, CardFace, INK, MUT, Seal } from './Card'
 import { MapV2, boardOf } from './MapV2'
+import type { Outcome } from './MapV2'
 import { Foot, Head, Lead, Note, Panel } from './Sheet'
 import { Icon } from './icons'
+import { CardScene, sceneOf } from './art'
+import { an } from './motion'
 import { TokenFormula } from './Reads'
 import { RACE_NAME, cardEffect, cardTitle } from './view'
 import type { Frame } from './frame'
@@ -81,14 +84,15 @@ function MapSheet({ F, st, me, lead, title, sub, map, icon, note, foot, closing 
 
 /** A sheet from `top` with its head 24 below (C4–C8). */
 function MidSheet({ F, top, lead, title, sub, children, foot, closing }: { closing?: boolean; F: Frame; top: number; lead: ReactNode; title: string; sub: string; children: ReactNode; foot: ReactNode }) {
+  // data-choice: M13 lowers this very sheet once its token has lifted out of it
   return (
-    <>
+    <div data-choice className="abs" style={{ left: 0, top: 0, width: 0, height: 0 }}>
       <Panel F={F} top={top} closing={closing}>
         <div style={{ position: 'absolute', left: 16, right: 16, top: 24 }}><Head F={F} lead={lead} title={title} sub={sub} /></div>
       </Panel>
       <div className={closing ? 'abs' : 'abs sheet-in'} style={{ left: 0, top: 0, width: F.W, zIndex: 11, ...(closing ? { animation: 'lotr-fade-out 160ms linear 90ms forwards' } : {}) }}>{children}</div>
       <Foot F={F} closing={closing}>{foot}</Foot>
-    </>
+    </div>
   )
 }
 
@@ -100,23 +104,39 @@ function UnitsChoice({ F, st, me, step, onChoose, closing }: ChoiceV2Props) {
   const them = opponentOf(st, me)
   const regions = stepRegions(st, step)
   const n = Math.min(s.n, unitsInReserve(st, me))
-  const [sel, setSel] = useState<Region>(() => regions.find(r => !unitsIn(st, r, them)) ?? regions[0])
+  // C1b: nothing is chosen until the player taps a Region (one allowed Region is chosen for them)
+  const [sel, setSel] = useState<Region | null>(() => (regions.length === 1 ? regions[0] : null))
   const any = regions.length === 7
-  const theirs = unitsIn(st, sel, them), mine = unitsIn(st, sel, me), fort = st.fortresses[sel].includes(me)
   const what = `${n} unit${n === 1 ? '' : 's'}`
   const v = (one: string, many: string) => (n === 1 ? one : many)
   const name = st.players[them].name
-  const note = theirs
-    ? `${what} ${v('fights', 'fight')} ${Math.min(n, theirs)} of ${name}'s ${theirs} in ${REGION_NAMES[sel]}.${n > theirs ? ` ${n - theirs} stay.` : ''}`
-    : fort ? `${what} ${v('joins', 'join')} your fortress in ${REGION_NAMES[sel]}.` : mine ? `${what} ${v('joins', 'join')} your ${mine} in ${REGION_NAMES[sel]}.` : `${what} ${v('arrives', 'arrive')} in ${REGION_NAMES[sel]}.`
-  const other = regions.find(r => r !== sel)
+  const noteFor = (r: Region) => {
+    const theirs = unitsIn(st, r, them), mine = unitsIn(st, r, me), fort = st.fortresses[r].includes(me)
+    return theirs
+      ? `${what} ${v('fights', 'fight')} ${Math.min(n, theirs)} of ${name}'s ${theirs} in ${REGION_NAMES[r]}.${n > theirs ? ` ${n - theirs} ${n - theirs === 1 ? 'stays' : 'stay'} and ${n - theirs === 1 ? 'takes' : 'take'} it.` : ''}`
+      : fort ? `${what} ${v('joins', 'join')} your fortress in ${REGION_NAMES[r]}.` : mine ? `${what} ${v('joins', 'join')} your ${mine} in ${REGION_NAMES[r]}.` : `${what} ${v('arrives', 'arrive')} in ${REGION_NAMES[r]} and ${v('holds', 'hold')} it.`
+  }
+  // item 8: what placing here would do, shown on the map under each allowed Region's flag
+  const outcomeOf = (r: Region): Outcome => {
+    const h = unitsIn(st, r, them), m = unitsIn(st, r, me)
+    return h ? { t: 'fight', n, have: h } : m ? { t: 'join', n, have: m } : { t: 'arrive', n }
+  }
+  const other = sel && regions.find(r => r !== sel)
   const otherNote = !any && other && unitsIn(st, other, them) ? ` In ${REGION_NAMES[other]} they would fight ${Math.min(n, unitsIn(st, other, them))} of ${name}'s ${unitsIn(st, other, them)}.` : ''
+  // before choosing, C1b's short form: "Lindon: 2 arrive and hold it. Enedwaith: 2 fight her 1, and your last one takes it."
+  const brief = (r: Region) => {
+    const theirs = unitsIn(st, r, them), mine = unitsIn(st, r, me)
+    const left = n - theirs
+    return `${REGION_NAMES[r]}: ${theirs ? `${n} ${v('fights', 'fight')} ${name}'s ${theirs}${left > 0 ? `, and ${left === 1 ? 'your last one takes' : `your last ${left} take`} it` : ''}.` : mine ? `${n} ${v('joins', 'join')} your ${mine}.` : `${n} ${v('arrives', 'arrive')} and ${v('holds', 'hold')} it.`}`
+  }
+  const note = sel ? <>{noteFor(sel)}{otherNote}</> : any ? 'Tap the Region they go to.' : regions.map(brief).join(' ')
+  const chips = any ? (sel ? [sel] : []) : regions
   return (
     <MapSheet F={F} closing={closing} st={st} me={me} lead={source(st) ?? <Lead><Mark name="parts/banner" size={18} /></Lead>} title={`Place ${what}`}
       sub={any ? 'In any Region' : `${regions.map(r => REGION_NAMES[r]).join(' or ')}${st.last?.what === 'play' ? ', as the card shows' : ''}`}
-      map={{ hl: regions, sel: [sel], add: { [sel]: n }, lose: theirs ? { [sel]: Math.min(n, theirs) } : {}, onRegion: setSel }}
-      icon={<Mark name={REGION_MARK[sel]} size={18} />} note={<>{note}{otherNote}</>}
-      foot={<P onClick={() => onChoose({ region: sel })}>Place in {REGION_NAMES[sel]}</P>} />
+      map={{ hl: any ? [] : regions, sel: sel ? [sel] : [], opt: Object.fromEntries(chips.map(r => [r, outcomeOf(r)])), onRegion: setSel }}
+      icon={sel ? <Mark name={REGION_MARK[sel]} size={18} /> : <Mark name="parts/banner" size={18} />} note={note}
+      foot={sel ? <P onClick={() => onChoose({ region: sel })}>Place in {REGION_NAMES[sel]}</P> : <P disabled onClick={() => {}}>Choose a Region</P>} />
   )
 }
 
@@ -187,30 +207,84 @@ function TokenChoice({ F, step, onChoose, closing }: ChoiceV2Props) {
   const races = opts.map(t => TOKENS[t].race)
   const sameRace = new Set(races).size === 1
   const race = TOKENS[sel].race
-  const top = F.c ? 170 : Math.round(F.H * 0.3)
-  const y = top + (F.c ? 104 : 118)
-  const n = opts.length
-  const cw = (F.W - 32 - (n - 1) * 16) / n
-  const s = (F.c ? 76 : 96) * (n > 2 ? 0.8 : 1)
+  const g = tokenGeom(F, opts.length)
+  const root = useRef<HTMLDivElement>(null)
+  // M49: the panels rise 40 px and fade in, 80 apart (360 settle at 120); each seal drops onto its picture's edge,
+  // 1.2 → 1 (300 land at 320); a light glints across the chosen seal (600 sine at 700); each picture drifts
+  // 1.04 ↔ 1.08 and 6 px sideways (7 s, alternate)
+  useLayoutEffect(() => {
+    const el = root.current
+    if (!el || closing) return
+    el.querySelectorAll('[data-panel]').forEach((p, i) => {
+      an(p, [{ transform: 'translateY(40px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 360, 120 + i * 80, 'settle')
+      an(p.querySelector('.seal'), [{ transform: 'scale(1.2)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], 300, 320 + i * 80, 'land')
+      an(p.querySelector('[data-art] .scn'), [{ transform: `scale(1.04) translateX(${i % 2 ? 3 : -3}px)` }, { transform: `scale(1.08) translateX(${i % 2 ? -3 : 3}px)` }], 7000, 0, 'sine', { ambient: true, loop: true, alt: true })
+    })
+    an(el.querySelector('[data-panel][aria-pressed="true"] [data-glint]'), [{ transform: 'translateX(-120%) rotate(20deg)' }, { transform: 'translateX(360%) rotate(20deg)' }], 600, 700, 'sine')
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // tapping the other panel moves the amber ring across: the new one grows 1.04 → 1 (220 land)
+  const pickToken = (t: TokenPower) => {
+    if (t === sel) return
+    setSel(t)
+    requestAnimationFrame(() => an(root.current?.querySelector(`[data-panel="${t}"]`), [{ transform: 'scale(1.04)' }, { transform: 'none' }], 220, 0, 'land'))
+  }
   return (
-    <MidSheet F={F} closing={closing} top={top} title="Choose an Alliance"
+    <MidSheet F={F} closing={closing} top={g.top} title="Choose an Alliance"
       lead={<span style={{ display: 'flex', gap: 3 }}>{races.map((r, k) => <span key={k} className="chip" style={{ height: 40, minWidth: 34 }}><Mark name={RACE_MARK[r]} size={18} /></span>)}</span>}
       sub={sameRace ? `Two ${RACE_NAME[race]} tokens. Keep one; the other goes back.` : 'Three Races, one token each. Keep one.'}
       foot={<P onClick={() => onChoose({ token: sel })}><Mark name={RACE_MARK[race]} size={20} />Keep {RACE_NAME[race]}</P>}>
-      <div className="abs" style={{ left: 16, top: y, width: F.W - 32, display: 'flex', justifyContent: 'space-between' }}>
-        {opts.map((t, k) => {
+      <div ref={root} className="abs" style={{ left: 16, top: g.y, width: F.W - 32, display: 'flex', justifyContent: 'space-between' }}>
+        {opts.map(t => {
           const on = sel === t
           return (
-            <button key={t} aria-pressed={on} onClick={() => setSel(t)} style={{ width: cw, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, textAlign: 'center' }}>
-              <span style={{ animation: `lotr-flip 420ms cubic-bezier(.2,.8,.2,1) ${k * 120}ms both` }}><Seal race={TOKENS[t].race} s={s} on={on} label={RACE_NAME[TOKENS[t].race]} /></span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 4, height: 28, color: INK }}><TokenFormula t={t} /></div>
-              <span style={{ font: "500 14px/20px 'Work Sans'", color: on ? INK : MUT }}>{TOKENS[t].text}</span>
+            <button key={t} data-panel={t} aria-pressed={on} onClick={() => pickToken(t)} style={{
+              position: 'relative', width: g.cw, height: g.ph, borderRadius: 10, overflow: 'hidden', background: '#15151A', padding: 0,
+              boxShadow: on ? `0 0 0 2.5px ${AMB},0 0 28px rgba(255,181,71,.3)` : '0 0 0 1px rgba(243,238,228,.16)', transition: 'box-shadow 160ms linear',
+            }}>
+              {/* C4 (v3 item 6): the top of the panel is a picture of its Race: one of that Race's card scenes */}
+              <div data-art style={{ position: 'absolute', left: 0, top: 0, width: g.cw, height: g.artH, overflow: 'hidden' }}>
+                <CardScene c={tokenScene(t, opts)} />
+                <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '50%', background: 'linear-gradient(rgba(21,21,26,0),#15151A)' }} />
+              </div>
+              <div style={{ position: 'absolute', left: 0, right: 0, top: g.artH - g.ss * 0.55, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: F.c ? 8 : 12, textAlign: 'center', padding: '0 12px' }}>
+                <span data-tokseal={t} style={{ position: 'relative', display: 'flex', borderRadius: '50%', overflow: 'hidden' }}>
+                  <Seal race={t === 'hobbitsEagle' ? 'eagle' : TOKENS[t].race} s={g.ss} on={on} label={RACE_NAME[TOKENS[t].race]} />
+                  <i data-glint aria-hidden style={{ position: 'absolute', left: 0, top: '-20%', width: '30%', height: '140%', background: 'linear-gradient(90deg,rgba(255,255,255,0),rgba(255,248,230,.75),rgba(255,255,255,0))', transform: 'translateX(-120%) rotate(20deg)', pointerEvents: 'none' }} />
+                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4, height: 28, color: INK }}><TokenFormula t={t} /></div>
+                <span style={{ font: "500 14px/20px 'Work Sans'", color: on ? INK : MUT, textWrap: 'pretty' } as CSSProperties}>{TOKENS[t].text}</span>
+              </div>
             </button>
           )
         })}
       </div>
     </MidSheet>
   )
+}
+
+/** C4's geometry (frames-v3.js FR.C4): panels from `y`, the picture the top 46 % (42 % at 375), the seal on its edge. */
+export function tokenGeom(F: Frame, n: number) {
+  const top = F.c ? 96 : Math.round(F.H * 0.2)
+  const y = top + (F.c ? 104 : 112)
+  const cw = (F.W - 32 - (n - 1) * 12) / n
+  const ph = F.H - F.sb - 12 - 52 - 20 - y
+  const artH = Math.round(ph * (F.c ? 0.42 : 0.46))
+  const ss = (F.c ? 68 : 84) * (n > 2 ? 0.8 : 1)
+  return { top, y, cw, ph, artH, ss }
+}
+
+/**
+ * An Alliance token's picture: one of its Race's green card scenes (each scene once), taken in turn by the tokens of
+ * that Race on offer, so two tokens of one Race never share a picture (the user's call, 2026-10-28, until tokens get
+ * pictures of their own).
+ */
+export function tokenScene(t: TokenPower, offered: TokenPower[]): Card {
+  const race = TOKENS[t].race
+  const seen = new Set<string>()
+  const greens = Object.values(CARDS).filter(c => c.colour === 'green' && c.race === race).sort((a, b) => a.id.localeCompare(b.id))
+    .filter(c => { const k = sceneOf(c) ?? c.id; if (seen.has(k)) return false; seen.add(k); return true })
+  const k = offered.filter(x => TOKENS[x].race === race).indexOf(t)
+  return greens[Math.max(0, k) % greens.length]
 }
 
 // ── C5, the Grey Havens: which Race's tokens ─────────────────────────────────────────────────────────────────

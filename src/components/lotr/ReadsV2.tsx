@@ -7,7 +7,7 @@ import type { Box } from './motion'
 import type { ReadPhase } from './Sheet'
 import type { Card, LotrState } from '../../types/lotr'
 import { cardPrice, discardValue } from '../../utils/lotrLogic'
-import { CardFace, MUT, Tok, chainMark } from './Card'
+import { CardFace, Tok, chainMark } from './Card'
 import { Coin, Mark, SKILL_MARK } from './Parts'
 import { CHAIN_NAME, cardEffect, cardKind, cardTitle, costSentence } from './view'
 import { Head, Panel, ReadSheet, Rows } from './Sheet'
@@ -97,15 +97,17 @@ export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, on
 
 /** MN1: the menu over the table: back to the game, leave the room (and How to play, kept from round 1). */
 export function MenuV2({ F, isHost, onRules, onLeave, onClose }: { F: Frame; isHost: boolean; onRules: () => void; onLeave: () => void; onClose: () => void }) {
-  const top = F.H - F.sb - 12 - 52 - (F.c ? 150 : 170) - 64
+  // MN1 (v3, item 12b): How to play stays, between Back to the game and Leave, which is set apart at the bottom
+  const top = F.H - F.sb - 12 - 52 - (F.c ? 214 : 234)
   return (
     <>
       <Panel F={F} top={top} onDim={onClose}>
         <div style={{ position: 'absolute', left: 16, right: 16, top: 24 }}>
           <Head F={F} title="Menu" />
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 22 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: F.c ? 24 : 19 }}>
             <button className="opt" onClick={onClose}><span style={{ width: 28, display: 'flex', justifyContent: 'center' }}><Icon name="table" /></span><div>Back to the game</div></button>
-            <button className="opt" onClick={onRules}><span style={{ width: 28, display: 'flex', justifyContent: 'center', color: MUT }}><Icon name="played" /></span><div>How to play</div></button>
+            <button className="opt" onClick={onRules}><span style={{ width: 28, display: 'flex', justifyContent: 'center' }}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" aria-hidden><path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1z" /><path d="M12 6v14" /></svg></span><div>How to play</div></button>
+            <span style={{ height: 6 }} />
             <button className="opt" style={{ borderColor: '#E5664A' }} onClick={onLeave}>
               <span style={{ width: 28, display: 'flex', justifyContent: 'center' }}><Icon name="x" size={18} color="#E5664A" /></span>
               <div style={{ color: '#E5664A' }}>{isHost ? 'Close the room' : 'Leave the room'}</div>

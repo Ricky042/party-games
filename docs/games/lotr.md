@@ -208,11 +208,54 @@ kept it amber (2026-10-28), so wherever v3 says blue the app uses amber.
 - **A card with no cost** (item 11): no foot; with a badge its plate grows 11 px so the badge never covers the mark.
 - **The sword chain mark** is design's v3 drawing (blade, guard, grip, pommel).
 
+**Stages 2–4, the road, the map, the views and sheets** (`RoadV3.tsx`, `MapV2.tsx`, `BeatSheetV2.tsx`, `ViewsV2.tsx`):
+
+- **The road** (item 9b, M58): only what is still ahead of the Nazgûl shows; the track behind them falls away and the
+  rest stretches to the width, down to the last 14 spaces. Plain spaces are 2 px dots ahead of Frodo and Sam only; the
+  gap line stands for the spaces between the two. Tokens are 28 px (26 at 375). In our rules Frodo and Sam carry the
+  Nazgûl, so when they walk both tokens stride together (design drew only Frodo moving) and the Nazgûl's diamonds,
+  which lie their remaining steps ahead of them, are carried too; once the Nazgûl land, M58 drops the track behind them.
+- **The walk** (M52, replaces M9): stride by stride (170 ease-in-out and a 50 beat), the gap line growing with it, dots
+  eaten, a reached diamond flashing; the counts roll once, on landing. One beat for the whole walk.
+- **Bonus spaces** (item 10): a mark above each diamond in its side's colour (coin, unit, another turn, struck-out
+  fortress), faded once taken; dropped at 375. Tapping the road (a 56 px band) opens RD1 (M54): the whole track and a
+  table of the four rewards with "taken" or "in n" for each side. M53 (replaces M10): the reached mark lifts and flies to
+  where it pays (a coin to your coin, a unit and a fortress to where their choice will rise, another turn to the bar).
+- **The map** (item 7): the label is a flag in the holder's colour (dark outline for nobody), a 7 px band of that colour
+  runs inside the Region's border, fills are stronger (the Fellowship's dots in amber). Units stand as pieces under the
+  flag (3 a row, up to 6, then "+n"); each fortress is a keep on the flag's left ringed in its owner's colour. Labels
+  are anchored at the flag and kept inside the map. The map tab has no dashed outlines, only the chosen Region's.
+- **C1** (item 8, M56): the other Regions sink under a 62 % veil; the allowed ones get a dashed cream outline and an
+  outcome chip (join yours, arrive, fight) that pops in, 80 apart; nothing is chosen until a tap (C1b, the button reads
+  "Choose a Region"), unless only one Region is allowed. With any Region allowed, only the chosen one has a chip.
+- **C2b**: a dotted trail with an origin dot and a target ring, no arrowhead.
+- **The map beats** (beats7.js, "pieces", the user's pick): M6 the pieces shuffle and the new ones drop in with dust;
+  M7 yours drop in at the edge, each pair marches to meet, leans and tips over, the survivors regroup; M50 = M8 one piece
+  is picked up and carried along the trail, the dots lighting, then set down (and the face-off if hers stands there);
+  M5 the tile slams down, tips back as the keep rises, the pieces hop out; M51 = M36 the new holder's colour washes out
+  from where the last piece stands and the flag is lowered and the new one raised; a Region left empty fades its flag
+  to neutral and flashes white. Removing a unit or fortress (not redrawn) shrinks it with a flash, as before. The
+  beats play on overlays in the map's own box and hand over to the end state in the same commit.
+- **LM1** (item 1, M55): the fourth tab is a full view of the face-up Landmarks as landscape cards (picture, name on a
+  scrim, what it gives, its skills, a "For you" badge), the fortress surcharge said once at the top, and Built chips
+  below (two a row; design drew one row). Tapping a card or a chip opens R2. Design drew the marks for six of the seven
+  Landmarks' gifts; Barad-dûr's card from the discard is a card back with an arrow and the Grey Havens' token is a seal
+  with the Eagle (built, asked).
+- **VW1**: at 375 the views button opens a short list (the map with its count, Everything played, Landmarks with three
+  tiny pictures and "from n coins"); Landmarks opens LM1 with a back arrow.
+- **C4** (item 6, M49): each token is a tall panel, the top half a picture of its Race (one of the Race's green card
+  scenes, each token on offer taking a different one: the user's call until tokens get pictures of their own), the seal
+  on its edge. The panels rise, the seals drop in, a light glints across the chosen seal, the pictures drift. **M13**:
+  the other panel sinks, the kept seal lifts out of the sheet itself and flies to just after the last chip in the bar,
+  the sheet lowers under it.
+- **MN1** (12b): How to play stays, with a book mark, Leave set apart. **E1–E5** (12d): no "Won" pill.
+- **CU1** (12c): while the app is in the background the beats wait; back in it, two or more of the other player's moves
+  open the summary (one plays as PP1). A batch of two or more at once (a reconnect) does too.
+- **12a**: the danger strip stays on M34's rule (as built).
+
 ## Open
 
-- **Round 3 still to build** (stages 2–5): the road (shrinking track, bonus marks, RD1, M52–M54, M58); the map (flags,
-  keeps, pieces, C1's outcome chips, the trail, M5–M8, M50, M51, M56); the views and sheets (LM1, VW1, C4 with art and
-  M49, M13, MN1, E1–E5 without the Won pill, CU1 on returning to the app, M55).
+- **Round 3, not yet seen on a phone:** M53 (a bonus paying) and CU1 (returning to the app) were not filmed.
 - Play it on two phones: reconnecting mid-choice, the host leaving, a whole game.
 - Home: its box lies beside the stack, where Wingspan Pocket's placeholder was (#192).
 - Every card's id, the face-down ones included, is in the shared room state (as in 7 Wonders Duel), and so is the

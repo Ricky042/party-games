@@ -117,7 +117,7 @@ export function EndV2({ F, st, me, isHost, onTable, onPlayAgain, onLeave }: {
     races: 'Elves, Ents, Hobbits, Humans, Dwarves and Wizards.', conquer: `${win?.name ?? ''} is present in all seven Regions.`,
     most: win ? `No one won outright. ${win.name} holds the most Regions, ${Math.max(heldMe, heldThem)} to ${Math.min(heldMe, heldThem)}.` : `No one won outright, and the Regions are level, ${heldMe} each.`,
   }[kind]
-  const wonRow = kind === 'reach' || kind === 'catch' ? 0 : kind === 'races' ? 1 : 2
+  // E1–E5 (v3, item 12d): no "Won" pill; the title already says how the game was won, and the braziers have room
   // the winner's beacons: E3 lights the six Races, E4 the seven Regions in the winner's colour, E5 each Region as held
   const winLit: Lit = sideLit(win?.side)
   const heroLit = kind === 'races' ? RACES.map(() => winLit) : kind === 'conquer' ? REGIONS.map(() => winLit) : regLit
@@ -206,7 +206,7 @@ export function EndV2({ F, st, me, isHost, onTable, onPlayAgain, onLeave }: {
   )
   const row = (i: number, label: ReactNode, mid: ReactNode, count: ReactNode) => (
     <div className="trk" style={{ top: y + i * rh, height: rh }}>
-      <span className="lb">{label}</span><span style={{ position: 'relative', flex: 1, height: '100%' }}>{mid}</span>{count}{wonRow === i && win && <span className="won">Won</span>}
+      <span className="lb">{label}</span><span style={{ position: 'relative', flex: 1, height: '100%' }}>{mid}</span>{count}
     </div>
   )
   // M17: your braziers flare one by one; M21: the tally counts as the beacons light

@@ -14,11 +14,12 @@ import { Coin, Mark } from './Parts'
 import { RACE_NAME } from './view'
 import { Fx, T, an, arc, boxIn, reduced, setSpeed } from './motion'
 import type { Box } from './motion'
-import { applyToBoard, mapBeatMs, newHolder } from './BeatSheetV2'
+import { applyToBoard, mapBeatMs } from './BeatSheetV2'
 import type { Board, MapAnim, SheetState } from './BeatSheetV2'
 import { summarize } from './PopupsV2'
 import type { MoveSummary } from './PopupsV2'
-import { Cap } from './ChoicesV2'
+import { Cap, tokenGeom } from './ChoicesV2'
+import { BonusMark, SHRINK_AT, SHRINK_MS, roadStart, walkMs } from './RoadV3'
 import { Lead } from './Sheet'
 import { Icon } from './icons'
 import type { Frame } from './frame'
@@ -97,6 +98,9 @@ export interface CatchUp { rows: MoveSummary[]; watchMs: number | null }
  */
 export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null; me: string; rootRef: RefObject<HTMLDivElement>; view: 'table' | 'map' | 'away'; F: Frame }) {
   const [shown, setShown] = useState<Shown>(EMPTY)
+  // the road as shown, for a beat that needs to know where it walks from
+  const roadRef = useRef<Shown['road']>(null)
+  roadRef.current = shown.road
   const [pieces, setPieces] = useState<Piece[]>([])
   const [busy, setBusy] = useState(false)
   const [popup, setPopup] = useState<{ s: MoveSummary; ms: number; key: number } | null>(null)
@@ -139,8 +143,31 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
   useEffect(() => () => { timers.current.forEach(clearTimeout); setSpeed(1) }, [])
   useEffect(() => {
     viewRef.current = view
-    if (waiting.current && view !== 'away') { waiting.current = false; next() }
+    if (waiting.current && view !== 'away' && !hidden.current) { waiting.current = false; next() }
   }, [view]) // eslint-disable-line react-hooks/exhaustive-deps
+  // CU1 (v3, item 12c): while the app is in the background the beats wait; back in it, two or more of the other
+  // player's moves (extra turns included) open the catch-up summary, and one plays as usual (PP1)
+  const hidden = useRef(typeof document !== 'undefined' && document.hidden)
+  const missed = useRef<LotrEvent[][]>([])
+  useEffect(() => {
+    const onVis = () => {
+      hidden.current = document.hidden
+      if (document.hidden) return
+      const away = missed.current
+      missed.current = []
+      const s = latest.current
+      if (away.length >= 2 && queue.current.length && s && !held.current) {
+        const rows = away.map(m => summarize(m, s, me)).filter((x): x is MoveSummary => !!x)
+        held.current = true
+        waiting.current = false
+        setCatchUp({ rows, watchMs: queue.current.length > 12 ? null : Math.round(queue.current.reduce((n, b) => n + estimate(b), 0) / 2.5) })
+        return
+      }
+      if (waiting.current && viewRef.current !== 'away') { waiting.current = false; next() }
+    }
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const at = (ms: number, f: () => void) => { timers.current.push(window.setTimeout(f, T(ms))) }
   const put = (ms: number, node: ReactNode) => {
@@ -200,8 +227,10 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
     }
     // a new event finishes the beat in progress at its end state (design's order note)
     if (wasRunning) finishCurrent()
-    // M41: three or more of their moves waiting: the summary first, Watch (2.5×) or Show the table
-    if (theirMoves.length >= 3 && !wasRunning) {
+    // M41: two or more of their moves waiting (v3; three before): the summary first, Watch (2.5×) or Show the table
+    if (hidden.current) missed.current.push(...theirMoves)
+    // a batch of two or more of their moves at once is a return too (a reconnect)
+    if (theirMoves.length >= 2 && !wasRunning && !hidden.current) {
       const rows = theirMoves.map(m => summarize(m, gs, me)).filter((x): x is MoveSummary => !!x)
       held.current = true
       running.current = true
@@ -217,7 +246,7 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
     switch (b.ev.kind) {
       case 'take': return 900
       case 'popup': return 1200 * 2.5
-      case 'quest': return 420 * ((b.ev as Extract<LotrEvent, { kind: 'quest' }>).to - (b.ev as Extract<LotrEvent, { kind: 'quest' }>).from) + 280
+      case 'quest': return walkMs((b.ev as Extract<LotrEvent, { kind: 'quest' }>).to - (b.ev as Extract<LotrEvent, { kind: 'quest' }>).from) + 180
       case 'coins': return 800
       default: return MAP_KINDS.includes(b.ev.kind) ? 1600 : 500
     }
@@ -229,7 +258,7 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
     running.current = true
     setBusy(true)
     if (held.current) return
-    if (viewRef.current === 'away') { waiting.current = true; return }
+    if (viewRef.current === 'away' || hidden.current) { waiting.current = true; return }
     const b = queue.current[0]
     if (!b) { if (sheetRef.current) closeSheet(finish); else finish(); return }
     if (isMap(b)) {
@@ -328,8 +357,6 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
     const s = latest.current ?? b.post
     const before = boardRef.current ?? { units: b.pre.units, fortresses: b.pre.fortresses }
     const after = applyToBoard(before, anim, pid => opponentOf(s, pid))
-    const target = anim.kind === 'move' ? anim.to : anim.region
-    const hands = !!newHolder(before, after, target, me, opponentOf(s, me))
     if (sheetRef.current) {
       const head = headerFor(b, anim)
       setSheet(x => (x ? { ...x, ...head } : x))
@@ -338,7 +365,7 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
     current.current = { anim, applied: false }
     setMapAnim(anim)
     setMapStill(false)
-    return mapBeatMs(anim, hands)
+    return mapBeatMs(anim, before, after, me, opponentOf(s, me))
   }
   const current = useRef<{ anim: MapAnim; applied: boolean } | null>(null)
   function endMap() {
@@ -615,64 +642,89 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
     return 560
   }
 
-  // M9: one hop per step, 420 apart (the road hops the token, stretches the gap line and rolls its labels)
+  // M52 (replaces M9): the token strides space by space along the track, one beat for the whole walk (the road plays
+  // it); M58: once the Nazgûl land, the track behind them falls away while more than 14 spaces are left
   function beatQuest(ev: Extract<LotrEvent, { kind: 'quest' }>): number {
     const steps = ev.to - ev.from
     const fellowship = sideOf(ev.by) === 'fellowship'
-    for (let k = 0; k < steps; k++) {
-      at(k * 420, () => setShown(sh => {
-        const r = sh.road ?? (latest.current ? roadOf(latest.current) : { fr: 0, gap: 14 })
-        return { ...sh, road: fellowship ? { fr: r.fr + 1, gap: r.gap } : { fr: r.fr, gap: r.gap - 1 } }
-      }))
-    }
-    return (steps - 1) * 420 + 280 + 180
+    const r0 = shownRoad()
+    const r1 = fellowship ? { fr: r0.fr + steps, gap: r0.gap } : { fr: r0.fr, gap: r0.gap - steps }
+    setShown(sh => ({ ...sh, road: r1 }))
+    const nz = (r: { fr: number; gap: number }) => Math.max(0, 14 + r.fr - r.gap)
+    const shrinks = roadStart(nz(r0)) !== roadStart(nz(r1))
+    return walkMs(steps) + 180 + (shrinks ? SHRINK_AT + SHRINK_MS : 0)
   }
+  const shownRoad = () => roadRef.current ?? (latest.current ? roadOf(latest.current) : { fr: 0, gap: 14 })
 
-  // M10: the bonus space bursts (scale 1 → 1.8, fade, 300 settle); its mark rises 30 px (420 land at 120)
+  // M53 (replaces M10): the reached diamond fills; its mark lifts and grows 1.6× (300 land), then flies to where it pays
+  // (520 settle at 360): a coin to your coin (M12), a unit to the Region choice, another turn to your bar, a fortress to
+  // its removal choice. The used mark stays faded on the road.
   function beatBonus(ev: Extract<LotrEvent, { kind: 'bonus' }>): number {
-    const tok = box(sideOf(ev.by) === 'fellowship' ? '[data-tok="fr"]' : '[data-tok="naz"]')
-    if (!tok) return 560
-    const mark: ReactNode = ev.bonus === 'coin' ? <Coin size={24} n={1} /> : ev.bonus === 'unit' ? <Mark name={sideOf(ev.by) === 'fellowship' ? 'parts/unitFellowship' : 'parts/unitSauron'} size={24} />
-      : ev.bonus === 'again' ? <Icon name="turn" size={24} color={AMB} /> : <Mark name="parts/fortress" size={24} color={EMB} />
-    put(320, <Fx x={tok.cx - 10} y={tok.cy - 10} z={8} play={el => an(el, [{ transform: 'rotate(45deg) scale(1)', opacity: 1 }, { transform: 'rotate(45deg) scale(1.8)', opacity: 0 }], 300, 0, 'settle')}>
-      <span style={{ display: 'block', width: 20, height: 20, border: `2px solid ${AMB}`, background: 'rgba(255,181,71,.25)' }} />
-    </Fx>)
-    put(600, <Fx x={tok.cx - 12} y={tok.cy - 30} z={33} play={el => an(el, [{ transform: 'translateY(30px)', opacity: 0 }, { transform: 'none', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 0 }], 420, 120, 'land')}>{mark}</Fx>)
-    if (ev.bonus === 'coin') coinSrc.current = { cx: tok.cx, cy: tok.cy - 30 }
-    return 560
+    const F = Fref.current
+    const fel = sideOf(ev.by) === 'fellowship'
+    // the Nazgûl's diamond goes with the track once reached: their mark lifts from the token
+    const g = box(`[data-bglyph="${fel ? 'fr' : 'nz'}-${ev.at}"]`) ?? box(fel ? '[data-tok="fr"]' : '[data-tok="naz"]')
+    if (!g) return 560
+    const s = g.w > 20 ? 14 : Math.max(10, Math.round(g.w - 2))
+    const to = ev.bonus === 'coin' ? box(`${playerBar(ev.by)} [data-coin]`)
+      : ev.bonus === 'again' ? box(ev.by === me ? '[data-tray]' : '[data-opp]')
+      : { x: F.W / 2 - 10, y: F.H - 170, w: 20, h: 20, cx: F.W / 2, cy: F.H - 160 }
+    const dest = to ?? { cx: F.W / 2, cy: F.H - 160 }
+    const dx = dest.cx - g.cx, dy = dest.cy - (g.y + s / 2)
+    put(900, <Fx x={g.cx - s / 2} y={g.y} z={33} play={el => {
+      an(el, [{ transform: 'none' }, { transform: 'translateY(-10px) scale(1.6)', offset: 0.6 }, { transform: 'translateY(-10px) scale(1.4)' }], 300, 0, 'land')
+      an(el.firstElementChild, [{ transform: 'none', opacity: 1 }, { transform: `translate(${dx}px,${dy + 10}px) scale(1.5)`, opacity: 0 }], 520, 360, 'settle')
+    }}><span style={{ display: 'flex' }}><BonusMark step={{ coin: 3, unit: 6, again: 9, removeFortress: 12 }[ev.bonus]} s={s} col={fel ? AMB : EMB} fellowship={fel} /></span></Fx>)
+    if (ev.bonus === 'coin' && to) coinSrc.current = { cx: to.cx, cy: to.cy }
+    return 880
   }
 
-  // M13: the kept seal flips once (320 settle), the other sinks and fades (240 in), the kept one flies into its owner's
-  // bar shrinking to 26 px (480 settle at 360), the sheet lowers (300 slide at 700), the token lands and pops (260 land at 1000)
+  // M13 (v3): the other panel sinks 30 px and fades (240 in); the kept seal flips once (320 settle), then lifts out of
+  // the sheet above everything and flies to just after the last chip in the bar, shrinking to 26 px (520 settle at 360);
+  // the sheet lowers and the dimmer clears under it (300 slide at 500); it lands and pops (260 land at 880), and nothing
+  // else on the bar moves. On the other player's phone the seals rise over the table and fly the same way.
   function beatKeep(by: string, token: TokenPower, options: TokenPower[]): number {
     const F = Fref.current
+    const root = rootRef.current
     const yours = by === me
-    const top = F.c ? 170 : Math.round(F.H * 0.3)
-    const y = top + (F.c ? 104 : 118)
-    const n = options.length
-    const cw = (F.W - 32 - (n - 1) * 16) / n
-    const s = (F.c ? 76 : 96) * (n > 2 ? 0.8 : 1)
-    const dest = box(`${playerBar(by)} [data-tokens]`) ?? box(`${playerBar(by)} [data-coin]`)
-    // C4's sheet stays up until this one takes its place
-    if (yours) put(1000, <Fx x={0} y={top} z={29} play={el => { const f = handoff.current; handoff.current = null; f?.(); an(el, [{ transform: 'none' }, { transform: `translateY(${F.H - top}px)` }], 300, 700, 'slide') }}>
-      <div style={{ width: F.W, height: F.H - top, background: '#1A1A1E', borderRadius: '16px 16px 0 0', boxShadow: '0 -1px 0 rgba(243,238,228,.14)' }} />
-    </Fx>)
-    options.forEach((t, k) => {
-      const x = 16 + k * (cw + 16) + cw / 2 - s / 2
-      const kept = t === token
-      put(1300, <Fx x={x} y={y} z={31} play={el => {
-        if (!kept) { an(el, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(24px)', opacity: 0 }], 240, 0, 'in'); return }
-        an(el.firstElementChild, [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], 320, 0, 'settle')
-        if (dest) an(el, arc(dest.x + dest.w - 13 - (x + s / 2), dest.cy - (y + s / 2), 60, 1, 26 / s), 480, 360, 'settle')
-      }}>
-        <span style={{ display: 'flex' }}><Seal race={t === 'hobbitsEagle' ? 'eagle' : TOKENS[t].race} s={s} on={kept} label={RACE_NAME[TOKENS[t].race]} /></span>
-      </Fx>)
-    })
-    at(1000, () => {
+    const chips = root?.querySelector(`${playerBar(by)} [data-chips]`)
+    const last = chips?.lastElementChild ? boxIn(root, chips.lastElementChild) : null
+    const cb = chips ? boxIn(root, chips) : null
+    const tx = last ? last.x + last.w + 5 + 13 : cb ? cb.x + 13 : F.W / 2
+    const ty = last ? last.cy : cb ? cb.cy : F.H - 40
+    const sheet = yours ? root?.querySelector('[data-choice]') : null
+    const g = tokenGeom(F, options.length)
+    const seal = (t: TokenPower, s: number, on: boolean) => <Seal race={t === 'hobbitsEagle' ? 'eagle' : TOKENS[t].race} s={s} on={on} label={RACE_NAME[TOKENS[t].race]} />
+    const fly = (kb: Box, s: number) => put(900, <Fx x={kb.x} y={kb.y} z={95} play={el => {
+      const dx = tx - kb.cx, dy = ty - kb.cy, sc = 26 / s
+      an(el.firstElementChild, [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], 320, 0, 'settle')
+      an(el, [{ transform: 'none' }, { transform: `translate(${dx * 0.4}px,${dy * 0.4 - 50}px) scale(${(1 + sc) / 1.6})`, offset: 0.45 }, { transform: `translate(${dx}px,${dy}px) scale(${sc})` }], 520, 360, 'settle')
+    }}><span style={{ display: 'flex', transformOrigin: '50% 50%' }}>{seal(token, s, true)}</span></Fx>)
+    if (sheet) {
+      options.filter(t => t !== token).forEach(t => an(sheet.querySelector(`[data-panel="${t}"]`), [{ transform: 'none', opacity: 1 }, { transform: 'translateY(30px)', opacity: 0 }], 240, 0, 'in'))
+      const kept = sheet.querySelector(`[data-tokseal="${token}"]`) as HTMLElement | null
+      const kb = kept ? boxIn(root, kept) : null
+      if (kept && kb) { kept.style.visibility = 'hidden'; fly(kb, g.ss) }
+      const panel = sheet.firstElementChild
+      an(panel?.firstElementChild, [{ opacity: 1 }, { opacity: 0 }], 300, 500, 'linear')
+      ;[panel?.lastElementChild, sheet.children[1], sheet.children[2]].forEach(el => an(el, [{ transform: 'none' }, { transform: `translateY(${F.H}px)` }], 300, 500, 'slide'))
+      at(820, () => { const f = handoff.current; handoff.current = null; f?.() })
+    } else {
+      const s = (F.c ? 76 : 96) * (options.length > 2 ? 0.8 : 1)
+      const y = F.H * 0.4
+      options.forEach((t, k) => {
+        const x = 16 + k * (g.cw + 12) + g.cw / 2 - s / 2
+        if (t === token) { fly({ x, y, w: s, h: s, cx: x + s / 2, cy: y + s / 2 }, s); return }
+        put(600, <Fx x={x} y={y} z={31} play={el => { an(el, [{ transform: 'translateY(30px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 200, 0, 'settle'); an(el, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(30px)', opacity: 0 }], 240, 300, 'in') }}>
+          <span style={{ display: 'flex' }}>{seal(t, s, false)}</span>
+        </Fx>)
+      })
+    }
+    at(880, () => {
       updatePlayer(by, p => ({ ...p, tokens: [...p.tokens, token] }))
-      at(30, () => an(rootRef.current?.querySelector(`${playerBar(by)} [data-tokens] > :last-child`), [{ transform: 'scale(0)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], 260, 0, 'land'))
+      at(20, () => an(rootRef.current?.querySelector(`${playerBar(by)} [data-tokens] > :last-child`), [{ transform: 'scale(1.25)' }, { transform: 'scale(1)' }], 260, 0, 'land'))
     })
-    return 1300
+    return 1140
   }
 
   // Isengard: the grey card leaves its owner's skill box and fades

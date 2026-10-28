@@ -1,7 +1,10 @@
-// Duel for Middle-earth, round 2: where the map beats play (MAP_BEATS.md: the choice sheet's geometry, no buttons;
-// final_A/lotr/v2 motion M5–M8, M36). After your own map choice it stays; for every other map event it rises (with an
-// ember edge for the other player's). The map is the round 2 map; each beat's pieces fly over it at design's timings.
-import { useEffect, useRef, useState } from 'react'
+// Duel for Middle-earth: where the map beats play (MAP_BEATS.md: the choice sheet's geometry, no buttons). After your
+// own map choice it stays; for every other map event it rises (with an ember edge for the other player's). Round 3
+// (final_A/lotr/v3/motion/beats7.js, "pieces", the user's pick): units stand on the map as pieces; they drop in (M6),
+// march to meet and knock each other over (M7), are picked up and carried along the trail (M50 = M8), hop out of a
+// Landmark's keep (M5); a Region changing hands is washed in its new holder's colour and its flag changes (M51 = M36).
+import { useEffect, useLayoutEffect, useRef } from 'react'
+import { MARKS } from './marks'
 import type { ReactNode } from 'react'
 import type { LotrState, Region } from '../../types/lotr'
 import { LANDMARKS, REGIONS } from '../../data/lotrCards'
@@ -9,11 +12,13 @@ import { opponentOf } from '../../utils/lotrLogic'
 import { AMB, EMB, INK, mapCol } from './Card'
 import { LandmarkScene } from './art'
 import { Mark } from './Parts'
-import { MapV2, RG, mapFit, sidePattern } from './MapV2'
+import { COAST, FILLS, MapV2, PIECE, RG, VB, flagStyle, mapFit, pieceHtml, pieceSpots } from './MapV2'
 import type { Board as ViewBoard } from './MapV2'
 import { Head, Note, Panel } from './Sheet'
-import { T, an } from './motion'
+import { T, an, reduced } from './motion'
 import type { Frame } from './frame'
+
+
 
 export interface Board { units: LotrState['units']; fortresses: LotrState['fortresses'] }
 
@@ -59,32 +64,62 @@ export function applyToBoard(b: Board, a: MapAnim, enemyOf: (pid: string) => str
 }
 
 const present = (b: Board, pid: string, r: Region) => (b.units[r]?.[pid] ?? 0) > 0 || b.fortresses[r].includes(pid)
+/** Who this phone shows holding a Region: you whenever you are present (boardOf), else them, else no one. */
+const holderOf = (b: Board, r: Region, me: string, them: string) => (present(b, me, r) ? me : present(b, them, r) ? them : '')
 
 /**
- * The Region's new holder as this phone shows it, if a beat changes it (M36), else null. The map shows a Region as
- * yours whenever you are present in it (boardOf), so a fortress Priya adds where your units stand changes nothing.
+ * The Region's new holder as this phone shows it, if a beat changes it (M51), else null. A fortress Priya adds where
+ * your units stand changes nothing.
  */
 export function newHolder(before: Board, after: Board, r: Region, me: string, them: string): string | null {
-  const own = (b: Board) => (present(b, me, r) ? me : present(b, them, r) ? them : '')
-  const was = own(before), now = own(after)
+  const was = holderOf(before, r, me, them), now = holderOf(after, r, me, them)
   return was !== now && now ? now : null
 }
 
-/**
- * How long a map beat takes, from design's tables: M6 (each unit 300 land, 90 apart; the count rolls, 220 at 300),
- * M7 (520 + 120 per extra pair), M8 (900, landing at 780 + 260), M5 (the tile 460, the pin at 900, the fortress at
- * 1100, units from 1300), M36 (1300 + 260 after the fight).
- */
-export function mapBeatMs(a: MapAnim, hands: boolean): number {
-  const fight = (n: number) => (n ? 520 + 120 * (n - 1) + 200 : 0)
-  const wipe = hands ? 900 + 260 : 0
+// ── the timeline (beats7.js), shared by the beat and by the queue that waits for it ─────────────────────────────
+const DROP = 340, DROP_GAP = 130, ATT_GAP = 120, FIGHT_START = 560
+/** a pair marches in (180) and both tip over (440 from the meeting, the next pair 260 after) */
+const PAIR = 180 + 260
+const BAND = 620, WASH = 620, FLAG = 520
+const MOVE_D = 900, MOVE_SET = 440 + MOVE_D
+const LM_HOP = 1120
+
+interface Plan { end: number; band: number | null; hands: boolean; empties: Region | null; total: number; fightAt: number | null; pairs: number }
+
+function planOf(a: MapAnim, before: Board, after: Board, me: string, them: string): Plan {
+  const target = a.kind === 'move' ? a.to : a.region
+  const hands = !!newHolder(before, after, target, me, them)
+  const emptyOf = (r: Region) => (holderOf(before, r, me, them) && !holderOf(after, r, me, them) ? r : null)
+  const empties = a.kind === 'move' ? emptyOf(a.from) ?? emptyOf(a.to) : emptyOf(a.region)
+  const pairs = 'fought' in a ? Math.min(a.fought, 6) : 0
+  let end = 0, band: number | null = null, fightAt: number | null = null
   switch (a.kind) {
-    case 'units': return 300 + 90 * (a.amount - 1) + 220 + fight(a.fought) + wipe
-    case 'move': return 1040 + fight(a.fought) + wipe
-    case 'remove': return 520
-    case 'landmark': return 1300 + (a.units ? 300 + 90 * (a.units - 1) + 220 : 0) + fight(a.fought) + wipe
-    case 'fortress': return 260
+    case 'units':
+      if (pairs) { fightAt = FIGHT_START; end = FIGHT_START + pairs * PAIR + 200 + 300 } else end = 200 + DROP_GAP * (Math.min(a.amount, 6) - 1) + DROP
+      band = end + 30
+      break
+    case 'move':
+      if (pairs) { fightAt = MOVE_SET + 300; end = fightAt + pairs * PAIR + 200 + 300 } else end = MOVE_SET + 220
+      break
+    case 'landmark': {
+      const hop = LM_HOP + 120 * Math.max(0, Math.min(a.units + unitsBy(before, a.region, a.by), 6) - 1) + 320
+      if (pairs) { fightAt = hop + 100; end = fightAt + pairs * PAIR + 200 + 300 } else end = hop
+      band = Math.max(1600, end)
+      break
+    }
+    case 'fortress': end = 300; break
+    case 'remove': end = 360; break
   }
+  let total = band != null ? band + BAND : end
+  if (hands) total = Math.max(total, end + 100 + WASH, end + 200 + FLAG)
+  if (empties) total = Math.max(total, end + 360, end + BAND)
+  return { end, band, hands, empties, total, fightAt, pairs }
+}
+const unitsBy = (b: Board, r: Region, pid: string) => b.units[r]?.[pid] ?? 0
+
+/** How long a map beat takes. */
+export function mapBeatMs(a: MapAnim, before: Board, after: Board, me: string, them: string): number {
+  return reduced() ? 240 : planOf(a, before, after, me, them).total
 }
 
 function toView(st: LotrState, me: string, b: Board): ViewBoard {
@@ -100,165 +135,302 @@ function toView(st: LotrState, me: string, b: Board): ViewBoard {
   return v
 }
 
+interface Box { x: number; y: number; w: number; h: number }
+interface Pc { el: HTMLElement; fig: () => HTMLElement | null; sh: () => HTMLElement | null; bx: number; by: number; x: number; y: number }
+
 /** The map playing one beat over `board` (the board before it); `still` once it has played (the hold). */
 export function BeatMapV2({ st, me, board, anim, still, x, y, w, h }: {
   st: LotrState; me: string; board: Board; anim: MapAnim | null; still: boolean; x: number; y: number; w: number; h: number
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const mySide = st.players[me]?.side ?? 'fellowship'
-  const fit = mapFit(x, y, w, h)
+  const them = opponentOf(st, me)
   const focus: Region[] = !anim ? [] : anim.kind === 'move' ? [anim.from, anim.to] : [anim.region]
   const target = !anim ? null : anim.kind === 'move' ? anim.to : anim.region
   const sideOf = (pid: string) => st.players[pid]?.side ?? (pid === me ? 'fellowship' : 'sauron')
-  const unitMark = (pid: string) => (sideOf(pid) === 'fellowship' ? 'parts/unitFellowship' : 'parts/unitSauron')
   const enemyOf = (pid: string) => opponentOf(st, pid)
-  const after = anim ? applyToBoard(board, anim, enemyOf) : board
-  const holder = anim && target ? newHolder(board, after, target, me, opponentOf(st, me)) : null
-  const hands = !!holder
-  // the labels count along with the beat: each unit as it lands, each pair as it goes, the fortress as it pops
-  const [mid, setMid] = useState<{ key: number; b: Board } | null>(null)
-  const labels = anim && !still && mid?.key === anim.key ? mid.b : board
-  const who = (pid: string) => (pid === me ? 'me' : 'them')
+  const fit = mapFit(x, y, w, h)
 
-  useEffect(() => {
+  // a layout effect: its overlays go in the same commit that draws the beat's end state
+  useLayoutEffect(() => {
     const root = ref.current
     if (!root || !anim || still || !target) return
-    const q = (s: string) => root.querySelector(s) as HTMLElement | null
-    const qa = (s: string) => [...root.querySelectorAll(s)] as HTMLElement[]
-    const [tx, ty] = fit.at(target)
+    const after = applyToBoard(board, anim, enemyOf)
+    const plan = planOf(anim, board, after, me, them)
     const timers: number[] = []
-    let cur = board
-    const at = (ms: number, f: (b: Board) => Board, pop?: string) => timers.push(window.setTimeout(() => {
-      cur = f(cur)
-      setMid({ key: anim.key, b: cur })
-      if (pop) requestAnimationFrame(() => an(root.querySelector(`[data-region="${target}"] ${pop}`), [{ transform: 'scale(0)' }, { transform: 'scale(1.25)', offset: 0.6 }, { transform: 'scale(1)' }], 260, 0, 'land'))
-    }, T(ms)))
-    const units = (r: Region, pid: string, n: number) => (b: Board): Board => {
-      const u = JSON.parse(JSON.stringify(b.units)) as Board['units']
-      const v = (u[r]?.[pid] ?? 0) + n
-      if (v > 0) u[r] = { ...u[r], [pid]: v }; else if (u[r]) delete u[r][pid]
-      return { units: u, fortresses: b.fortresses }
-    }
-    const fort = (r: Region, pid: string) => (b: Board): Board => ({ units: b.units, fortresses: { ...b.fortresses, [r]: b.fortresses[r].includes(pid) ? b.fortresses[r] : [...b.fortresses[r], pid] } })
-    const enemy = enemyOf(anim.by)
-    let t0 = 0
-    // M5: the tile drops onto its Region from above the screen, 1.2 → 1 (460 land); holds; shrinks into a pin by the
-    // label (320 settle at 900); the fortress pops in the label itself at 1100, where it stays
-    if (anim.kind === 'landmark') {
-      an(q('[data-fx="tile"]'), [{ transform: `translate(0,${-ty - 140}px) scale(1.2)`, opacity: 1 }, { transform: 'none', opacity: 1, offset: 0.33 }, { transform: 'none', opacity: 1, offset: 0.73 },
-        { transform: 'translate(46px,-24px) scale(.2)', opacity: 0 }], 1220, 0, 'land')
-      at(1100, fort(anim.region, anim.by), `[data-f="${who(anim.by)}"]`)
-      t0 = 1300
-    }
-    if (anim.kind === 'fortress') at(0, fort(anim.region, anim.by), `[data-f="${who(anim.by)}"]`)
-    // M6: each unit drops from 40 px above onto the label's count (300 land), 90 apart; the count rolls as it lands
-    const label = q(`[data-region="${target}"]`)
+    const made: HTMLElement[] = []
+    const hidden: HTMLElement[] = []
+    const at = (ms: number, f: () => void) => { timers.push(window.setTimeout(f, T(ms))) }
     const rb = root.getBoundingClientRect()
-    const spot = () => {
-      const el = label?.querySelector(`[data-u="${who(anim.by)}"]`) ?? label?.querySelector('.us') ?? label
-      const r = el?.getBoundingClientRect()
-      return r ? [r.left - rb.left + Math.min(r.width, 16) / 2, r.top - rb.top + r.height / 2] : [tx, ty + 14]
+    const rel = (el: Element | null): Box => { if (!el) return { x: 0, y: 0, w: 0, h: 0 }; const r = el.getBoundingClientRect(); return { x: r.left - rb.left, y: r.top - rb.top, w: r.width, h: r.height } }
+    const q = (s: string) => root.querySelector(s) as HTMLElement | null
+    const ov = (html: string, x0: number, y0: number, z = 61) => {
+      const d = document.createElement('div')
+      d.style.cssText = `position:absolute;left:${x0}px;top:${y0}px;z-index:${z};pointer-events:none`
+      d.innerHTML = html
+      root.appendChild(d)
+      made.push(d)
+      return d
     }
-    const [sx, sy] = spot()
-    qa('[data-fx="drop"]').forEach((el, i) => {
-      const dx = sx - 9 - el.offsetLeft, dy = sy - 9 - el.offsetTop
-      an(el, [{ transform: `translate(${dx}px,${dy - 40}px)`, opacity: 0 }, { transform: `translate(${dx}px,${dy}px)`, opacity: 1, offset: 0.6 }, { transform: `translate(${dx}px,${dy}px) scale(.6)`, opacity: 0 }], 520, t0 + i * 90, 'land')
-      at(t0 + i * 90 + 300, units(target, anim.by, 1), i === 0 ? `[data-u="${who(anim.by)}"]` : undefined)
-    })
-    if (anim.kind === 'remove') at(360, b => (anim.what === 'unit' ? units(anim.region, enemy, -1)(b) : { units: b.units, fortresses: { ...b.fortresses, [anim.region]: b.fortresses[anim.region].filter(id => id !== enemy) } }))
-    // a moving unit leaves its count as it lifts and joins the other as it lands
-    if (anim.kind === 'move') { at(140, units(anim.from, anim.by, -1)); at(780, units(anim.to, anim.by, 1), `[data-u="${who(anim.by)}"]`) }
-    // M8: the unit lifts 8 px (140 settle); the trail draws (640 slide at 140); the unit follows the curve, growing 1.25× mid-flight; lands with a dust ring (260 land at 780)
-    if (anim.kind === 'move') {
-      const [ax, ay] = fit.at(anim.from)
-      const mover = q('[data-fx="mover"]')
-      const kf: Keyframe[] = [{ transform: 'translate(0,0)', offset: 0 }, { transform: 'translate(0,-8px)', offset: 140 / 780 }]
-      for (let i = 1; i <= 8; i++) {
-        const t = i / 8, cx = (ax + tx) / 2 + 30 * fit.s, cy = (ay + ty) / 2
-        const bx = (1 - t) * (1 - t) * ax + 2 * (1 - t) * t * cx + t * t * tx, by = (1 - t) * (1 - t) * ay + 2 * (1 - t) * t * cy + t * t * ty
-        kf.push({ transform: `translate(${bx - ax}px,${by - ay - 8 * (1 - t)}px) scale(${1 + 0.25 * Math.sin(Math.PI * t)})`, offset: (140 + 640 * t) / 780 })
+    const hide = (el: HTMLElement | null) => { if (el) { el.style.visibility = 'hidden'; hidden.push(el) } }
+    const by = anim.by, enemy = enemyOf(by)
+    const fel = (pid: string) => sideOf(pid) === 'fellowship'
+    const col = (pid: string) => mapCol(sideOf(pid))
+    const who = (pid: string) => (pid === me ? 'me' : 'them')
+
+    // ── the kit (beats7.js): pieces lifted into overlays, walked, dropped, knocked over ──
+    const mkPiece = (pid: string, x0: number, y0: number): Pc => {
+      const o = ov(`<span style="position:relative;width:${PIECE}px;height:${PIECE + 4}px;display:block">${pieceHtml(fel(pid))}</span>`, x0, y0, 72)
+      return { el: o, fig: () => o.querySelector('[data-fig]'), sh: () => o.querySelector('[data-sh]'), bx: x0, by: y0, x: x0, y: y0 }
+    }
+    const piecesIn = (k: Region, pid: string) => [...root.querySelectorAll<HTMLElement>(`[data-pieces="${k}"][data-side="${who(pid)}"] [data-pc]`)]
+    const take = (el: HTMLElement, pid: string): Pc => { const r = rel(el); hide(el); return mkPiece(pid, r.x, r.y) }
+    const fresh = (pid: string, x0: number, y0: number): Pc => { const p = mkPiece(pid, x0, y0); p.el.style.opacity = '0'; return p }
+    const tr = (p: Pc, x1: number, y1: number) => `translate(${(x1 - p.bx).toFixed(1)}px,${(y1 - p.by).toFixed(1)}px)`
+    const show = (p: Pc, d: number) => at(d, () => { p.el.style.opacity = '1' })
+    /** march: small steps with a 3 px bob, so it reads as walking */
+    const walk = (p: Pc, x1: number, y1: number, d: number, per = 46, fixed?: number) => {
+      const fx = p.x, fy = p.y, dist = Math.hypot(x1 - fx, y1 - fy), n = Math.max(2, Math.round(dist / 9)), dur = fixed ?? Math.max(180, n * per)
+      p.x = x1; p.y = y1
+      const kf: Keyframe[] = []
+      for (let i = 0; i <= n; i++) { const u = i / n; kf.push({ transform: tr(p, fx + (x1 - fx) * u, fy + (y1 - fy) * u - (i % 2 ? 3 : 0)), offset: u }) }
+      an(p.el, kf, dur, d, 'linear')
+      return d + dur
+    }
+    const dust = (x0: number, y0: number, d: number) => {
+      const o = ov('<div style="width:24px;height:8px;border-radius:50%;box-shadow:0 0 0 1.5px rgba(243,238,228,.55)"></div>', x0 - 12, y0 - 4, 71)
+      an(o, [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'scale(.4)', opacity: 1, offset: 0.01 }, { transform: 'scale(1.7)', opacity: 0 }], 380, d, 'settle')
+    }
+    const drop = (p: Pc, d: number, hgt = 48) => {
+      show(p, d)
+      an(p.fig(), [{ transform: `translateY(${-hgt}px)` }, { transform: 'none' }], DROP, d, 'land')
+      an(p.sh(), [{ transform: 'scale(.2)', opacity: 0 }, { transform: 'none', opacity: 1 }], DROP, d, 'land')
+      dust(p.x + 8, p.y + 18, d + 300)
+      return d + DROP
+    }
+    /** lean in, then tip over away from the other; dir +1 = standing on the left */
+    const topple = (p: Pc, dir: number, d: number) => {
+      an(p.fig(), [{ transform: 'rotate(0)' }, { transform: `rotate(${dir * 16}deg)`, offset: 0.28 }, { transform: `translateY(3px) rotate(${-dir * 86}deg)`, offset: 0.75 }, { transform: `translateY(3px) rotate(${-dir * 86}deg)`, opacity: 0 }], 440, d, 'in')
+      an(p.sh(), [{ opacity: 1 }, { opacity: 0 }], 260, d + 180, 'linear')
+    }
+    /** pairs meet between them and fall together; returns when the last pair is down */
+    const fight = (att: Pc[], def: Pc[], d: number) => {
+      let t = d
+      for (let i = 0; i < Math.min(att.length, def.length, plan.pairs); i++) {
+        const a = att[i], b = def[i], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2
+        const e = Math.max(walk(a, mx - 9, my, t, 40, 180), walk(b, mx + 9, my, t, 40, 180))
+        topple(a, 1, e); topple(b, -1, e); dust(mx + 8, my + 18, e + 200)
+        t = e + 260
       }
-      an(mover, kf, 780, 0, 'linear')
-      an(mover, [{ opacity: 1 }, { opacity: 0 }], 120, 900, 'linear')
-      const trail = root.querySelector('[data-fx="trail"]') as SVGPathElement | null
-      if (trail) { const len = trail.getTotalLength?.() ?? 200; trail.style.strokeDasharray = `${len}`; an(trail, [{ strokeDashoffset: len }, { strokeDashoffset: 0 }], 640, 140, 'slide'); an(trail, [{ opacity: 1 }, { opacity: 0 }], 200, 900, 'linear') }
-      an(q('[data-fx="dust"]'), [{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1.4)', opacity: 0.6, offset: 0.4 }, { transform: 'scale(1.8)', opacity: 0 }], 420, 780, 'settle')
-      t0 = 1040
-    } else if (anim.kind === 'units' || anim.kind === 'landmark') {
-      t0 += 300 + 90 * ((anim.kind === 'units' ? anim.amount : anim.units) - 1) + 220
+      return t + 200
     }
-    // M7: the two sides' units slide together (220 in); an ember flash and × (180 at 220); both shrink to 0 in pairs, 120 apart (240 in at 260)
-    qa('[data-fx="pair"]').forEach((el, i) => {
-      const at = t0 + Math.floor(i / 2) * 120
-      const dx = i % 2 ? -14 : 14
-      an(el, [{ transform: 'none', opacity: 1 }, { transform: `translateX(${dx}px)`, opacity: 1, offset: 0.46 }, { transform: `translateX(${dx}px) scale(0)`, opacity: 0 }], 480, at, 'in')
-    })
-    const pairs = 'fought' in anim ? anim.fought : 0
-    for (let k = 0; k < pairs; k++) at(t0 + k * 120 + 300, b => units(target, enemy, -1)(units(target, anim.by, -1)(b)))
-    qa('[data-fx="flash"]').forEach((el, i) => an(el, [{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(1.5)', opacity: 1 }, { transform: 'scale(2)', opacity: 0 }], 360, t0 + 200 + i * 120, 'linear'))
-    // removing a unit or a fortress: it shrinks and fades with a flash (240 in)
-    if (anim.kind === 'remove') {
-      an(q('[data-fx="gone"]'), [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(0)', opacity: 0 }], 240, 120, 'in')
-      an(q('[data-fx="flash"]'), [{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(1.5)', opacity: 1 }, { transform: 'scale(2)', opacity: 0 }], 360, 0, 'linear')
+    /** where n pieces stand in Region k: under its flag (measured from the label as it is) */
+    const spots = (k: Region, n: number) => {
+      const lab = q(`[data-lab="${k}"]`), row = lab?.querySelector('[data-flagrow]')
+      const l = rel(lab), r = rel(row ?? lab)
+      return pieceSpots(n, l.x + l.w / 2, r.y + r.h + 4)
     }
-    // M36: the new holder's pattern wipes across the Region from where the unit stands (circle, 600 settle)
-    if (hands) {
-      const fight = 'fought' in anim && anim.fought ? 520 + 120 * (anim.fought - 1) : 0
-      an(root.querySelector('[data-fx="wipe"]'), [{ transform: 'scale(0)' }, { transform: 'scale(1)' }], 600, t0 + fight, 'settle', { keep: true })
+    const regroup = (list: Pc[], rs: { x: number; y: number }[], d: number) => { list.forEach((p, i) => rs[i] && walk(p, rs[i].x, rs[i].y, d + i * 40, 40)); return d + 300 }
+
+    // ── the map's own coordinates, for overlays that sit exactly on a Region ──
+    const map = q('svg[data-map]')
+    const mr = rel(map), sc = mr.w / VB[2]
+    let uid = 0
+    const region = (k: Region, inner: (id: string) => string, z = 61) => {
+      const id = `p7${anim.key}${++uid}`
+      return ov(`<svg width="${mr.w}" height="${mr.h}" viewBox="${VB.join(' ')}" style="overflow:visible;display:block"><defs><clipPath id="${id}"><polygon points="${RG[k].p}"/></clipPath><clipPath id="${id}c"><path d="${COAST}"/></clipPath>` +
+        `<pattern id="${id}h" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="${FILLS.sauron.bg}"/><line x1="0" y1="0" x2="0" y2="7" stroke="${FILLS.sauron.fg}" stroke-width="2.5"/></pattern>` +
+        `<pattern id="${id}d" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="${FILLS.fellowship.bg}"/><circle cx="4" cy="4" r="1.4" fill="${FILLS.fellowship.fg}"/></pattern></defs>` +
+        `<g clip-path="url(#${id}c)"><g clip-path="url(#${id})">${inner(id)}</g></g></svg>`, mr.x, mr.y, z)
     }
-    // and at the end the labels hold exactly what the board will
-    at(Math.max(0, mapBeatMs(anim, hands) - 40), () => after)
-    return () => timers.forEach(clearTimeout)
+    /** the band inside the border flashes a colour once (620 sine) */
+    const band = (k: Region, c: string, d: number) => {
+      const o = region(k, () => `<polygon points="${RG[k].p}" fill="none" stroke="${c}" stroke-width="12"/>`)
+      an(o, [{ opacity: 0 }, { opacity: 0.9, offset: 0.35 }, { opacity: 0 }], BAND, d, 'sine')
+    }
+    const toMap = (p: { x: number; y: number }) => [(p.x - mr.x) / sc + VB[0], (p.y - mr.y) / sc + VB[1]]
+    /** the new holder's colour washes over the Region from a point (soft circle, 620 settle); the old band fades */
+    const wash = (k: Region, pid: string, from: { x: number; y: number }, d: number) => {
+      const [mx, my] = toMap(from)
+      const o = region(k, id => `<g data-w><polygon points="${RG[k].p}" fill="url(#${id}${fel(pid) ? 'd' : 'h'})"/><polygon points="${RG[k].p}" fill="none" stroke="${col(pid)}" stroke-opacity=".85" stroke-width="7"/></g>`, 60)
+      const px = ((mx - VB[0]) / VB[2]) * 100, py = ((my - VB[1]) / VB[3]) * 100
+      an(o.querySelector('[data-w]'), [{ clipPath: `circle(0% at ${px}% ${py}%)` }, { clipPath: `circle(150% at ${px}% ${py}%)` }], WASH, d, 'settle')
+      an(q(`[data-edge="${k}"]`), [{ opacity: 1 }, { opacity: 0 }], 400, d + 100, 'linear')
+    }
+    /** a flag changes: lowered into its pole and the new one raised (overshooting 3 px), or faded to neutral */
+    const flag = (k: Region, pid: string, d: number, how: 'fade' | 'raise') => {
+      const f = q(`[data-flag="${k}"]`)
+      if (!f) return
+      const r = rel(f)
+      const n = f.cloneNode(true) as HTMLElement
+      for (const [k2, v] of Object.entries(flagStyle(pid ? col(pid) : null))) n.style.setProperty(k2.replace(/[A-Z]/g, m => `-${m.toLowerCase()}`), typeof v === 'number' ? `${v}px` : String(v))
+      if (pid) n.style.boxShadow = 'none'
+      const holder = ov('', r.x, r.y, 68)
+      holder.appendChild(n)
+      if (how === 'fade') { an(n, [{ opacity: 0 }, { opacity: 1 }], 360, d, 'linear'); an(f, [{ opacity: 1 }, { opacity: 0 }], 360, d, 'linear'); return }
+      an(f, [{ transform: 'none', clipPath: 'inset(-4px)' }, { transform: 'translateY(12px)', clipPath: 'inset(-4px -4px 100% -4px)' }], 260, d, 'in')
+      an(n, [{ transform: 'translateY(14px)', clipPath: 'inset(-4px -4px 100% -4px)', opacity: 0 }, { transform: 'translateY(14px)', clipPath: 'inset(-4px -4px 100% -4px)', opacity: 1, offset: 0.4 },
+        { transform: 'translateY(-3px)', clipPath: 'inset(-4px)', opacity: 1, offset: 0.85 }, { transform: 'none', clipPath: 'inset(-4px)', opacity: 1 }], FLAG, d + 120, 'settle')
+    }
+    /** a keep rises out of the map beside the flag (300 settle); the flag makes room for it */
+    const keepUp = (k: Region, pid: string, d: number) => {
+      const row = q(`[data-lab="${k}"] [data-flagrow]`)
+      const r = rel(row)
+      const kp = ov(`<span style="width:24px;height:24px;border-radius:50%;background:#15151A;box-shadow:inset 0 0 0 2px ${col(pid)};display:flex;align-items:center;justify-content:center;color:${col(pid)}"><span class="mk" style="width:14px;height:14px">${MARKS['parts/fortress']}</span></span>`, r.x - 9.5, r.y, 69)
+      kp.style.opacity = '0'
+      an(kp, [{ transform: 'translateY(10px) scale(.8)', opacity: 0 }, { transform: 'none', opacity: 1 }], 300, d, 'settle')
+      an(row, [{ transform: 'none' }, { transform: 'translateX(9.5px)' }], 300, d, 'settle')
+      return { x: r.x - 9.5, y: r.y }
+    }
+
+    const end = plan.end
+    let hold: { x: number; y: number } | null = null
+    if (anim.kind === 'units' || anim.kind === 'landmark') {
+      const k = anim.region
+      const amount = anim.kind === 'units' ? anim.amount : anim.units
+      const old = piecesIn(k, by).map(e => take(e, by))
+      if (anim.kind === 'landmark') {
+        // M5: the tile slams down onto the Region (260 in); the map jolts (260 land); it holds; it tips back as the keep
+        // rises (300 at 820); the pieces hop out of the keep onto their spots, 120 apart
+        const fr = rel(q(`[data-flag="${k}"]`))
+        const tw = 150, th = 96, tx = fr.x + fr.w / 2 - tw / 2, ty = fr.y - th + 6
+        // the tile is drawn by React off screen (below) and placed here
+        const tile = q('[data-fx="tile"]') ?? document.createElement('div')
+        tile.style.left = `${tx}px`; tile.style.top = `${ty}px`; tile.style.width = `${tw}px`; tile.style.height = `${th}px`
+        an(tile,[{ transform: `translateY(${-ty - th}px)` }, { transform: 'none' }], 260, 0, 'in')
+        an(map, [{ transform: 'none' }, { transform: 'translateY(3px)' }, { transform: 'none' }], 260, 260, 'land')
+        dust(tx + tw / 2, ty + th, 260)
+        an(tile, [{ transform: 'perspective(400px) rotateX(0)', opacity: 1 }, { transform: 'perspective(400px) rotateX(90deg)', opacity: 0 }], 300, 820, 'in')
+        const kp = keepUp(k, by, 900)
+        const rs = spots(k, old.length + amount)
+        regroup(old, rs, LM_HOP)
+        if (!plan.fightAt) {
+          for (let i = 0; i < Math.min(amount, rs.length - old.length); i++) {
+            const r = rs[old.length + i], p = fresh(by, kp.x + 4, kp.y), d = LM_HOP + i * 120
+            show(p, d)
+            const kf: Keyframe[] = []
+            for (let j = 0; j <= 10; j++) { const u = j / 10; kf.push({ transform: `translate(${((r.x - p.bx) * u).toFixed(1)}px,${((r.y - p.by) * u - 28 * Math.sin(Math.PI * u)).toFixed(1)}px)`, offset: u }) }
+            an(p.el, kf, 320, d, 'settle')
+            dust(r.x + 8, r.y + 18, d + 300)
+          }
+        }
+      }
+      if (plan.fightAt) {
+        // M7: your pieces drop in at the Region's edge, left of hers, 120 apart; each pair marches to meet halfway,
+        // leans in and tips over; the survivors march back into a tidy group
+        const def = piecesIn(k, enemy).map(e => take(e, enemy))
+        const minx = def.length ? Math.min(...def.map(p => p.x)) : rel(q(`[data-lab="${k}"]`)).x, y0 = def[0]?.y ?? rel(q(`[data-flag="${k}"]`)).y + 28
+        const att = Array.from({ length: Math.min(amount, 6) }, (_, i) => fresh(by, minx - 26 - i * 18, y0))
+        const d0 = anim.kind === 'landmark' ? plan.fightAt - 400 : 80
+        att.forEach((p, i) => drop(p, d0 + i * ATT_GAP, 40))
+        const fe = fight(att, def, plan.fightAt)
+        const restA = att.slice(plan.pairs), restD = def.slice(plan.pairs)
+        if (restA.length) { const rs = spots(k, old.length + restA.length); regroup([...old, ...restA], rs, fe); hold = rs[old.length] ?? rs[0] }
+        else if (restD.length) regroup(restD, spots(k, restD.length), fe)
+      } else if (anim.kind === 'units') {
+        // M6: the pieces already there shuffle along; each new one drops 48 px onto its spot and bounces, 130 apart
+        const rs = spots(k, old.length + amount)
+        regroup(old, rs, 60)
+        for (let i = 0; i < Math.min(amount, rs.length - old.length); i++) { const r = rs[old.length + i]; drop(fresh(by, r.x, r.y), 200 + i * DROP_GAP) }
+        hold = rs[old.length] ?? null
+      }
+    } else if (anim.kind === 'move') {
+      // M50 = M8: the trail draws in; one piece is picked up (rises 12 px, grows 1.3; its shadow stays on the map) and
+      // carried along the trail, the dots lighting as it passes; the pieces left behind close up; it is set down
+      const a = RG[anim.from].c, b = RG[anim.to].c, s0 = fit.s
+      const sy = a[1] + 27 / s0, ey = b[1] + 27 / s0, qx = (a[0] + b[0]) / 2, qy = Math.min(sy, ey) - 46
+      const trail = ov(`<svg width="${mr.w}" height="${mr.h}" viewBox="${VB.join(' ')}" style="overflow:visible;display:block"><path d="M${a[0]} ${sy} Q${qx} ${qy} ${b[0]} ${ey}" stroke="${AMB}" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 10" fill="none"/>` +
+        `<circle cx="${a[0]}" cy="${sy}" r="5" fill="${AMB}"/><circle data-target cx="${b[0]}" cy="${ey}" r="12" fill="none" stroke="${AMB}" stroke-width="2.5"/><circle cx="${b[0]}" cy="${ey}" r="4" fill="${AMB}"/></svg>`, mr.x, mr.y, 62)
+      const path = trail.querySelector('path') as SVGPathElement
+      const L = path.getTotalLength()
+      const pt = (u: number) => { const p = path.getPointAtLength(L * u); return { x: mr.x + (p.x - VB[0]) * sc, y: mr.y + (p.y - VB[1]) * sc } }
+      const p0 = pt(0)
+      an(trail, [{ clipPath: `inset(-30px ${(mr.w - (p0.x - mr.x) + 6).toFixed(1)}px -30px -30px)` }, { clipPath: 'inset(-30px)' }], 360, 0, 'slide')
+      const src = piecesIn(anim.from, by).map(e => take(e, by))
+      const mover = src[src.length - 1] ?? fresh(by, p0.x - 8, p0.y - 18)
+      if (!src.length) show(mover, 0)
+      const stay = src.slice(0, -1)
+      const her = plan.fightAt ? piecesIn(anim.to, enemy).map(e => take(e, enemy)) : []
+      const mineThere = !plan.fightAt ? piecesIn(anim.to, by).map(e => take(e, by)) : []
+      const dest = her[0] ? { x: her[0].x - 20, y: her[0].y } : (() => { const rs = spots(anim.to, mineThere.length + 1); regroup(mineThere, rs, MOVE_SET); return rs[mineThere.length] ?? rs[0] })()
+      hold = dest
+      an(mover.fig(), [{ transform: 'none' }, { transform: 'translateY(-12px) scale(1.3)' }], 240, 200, 'settle')
+      an(mover.sh(), [{ transform: 'none' }, { transform: 'scale(1.6)', opacity: 0.6 }], 240, 200, 'settle')
+      const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
+      const o0 = { x: mover.x - p0.x, y: mover.y - p0.y }, p1 = pt(1), o1 = { x: dest.x - p1.x, y: dest.y - p1.y }
+      const kf: Keyframe[] = []
+      for (let i = 0; i <= 30; i++) { const u = i / 30, e = ease(u), p = pt(e); kf.push({ transform: tr(mover, p.x + o0.x + (o1.x - o0.x) * e, p.y + o0.y + (o1.y - o0.y) * e), offset: u }) }
+      an(mover.el, kf, MOVE_D, 440, 'linear')
+      mover.x = dest.x; mover.y = dest.y
+      const inv = (v: number) => { let lo = 0, hi = 1; for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; if (ease(m) < v) lo = m; else hi = m } return lo }
+      const n = Math.floor((L * sc) / (10 * sc))
+      for (let i = 1; i <= n; i++) {
+        const p = pt(i / n), dt = ov(`<i style="display:block;width:6px;height:6px;border-radius:50%;background:#FFE3A8;box-shadow:0 0 6px ${AMB}"></i>`, p.x - 3, p.y - 3, 63)
+        dt.style.opacity = '0'
+        an(dt, [{ opacity: 1, transform: 'scale(1.4)' }, { opacity: 0, transform: 'scale(.6)' }], 420, 440 + MOVE_D * inv(i / n), 'settle')
+      }
+      regroup(stay, spots(anim.from, stay.length), 520)
+      an(mover.fig(), [{ transform: 'translateY(-12px) scale(1.3)' }, { transform: 'none' }], 220, MOVE_SET, 'land')
+      an(mover.sh(), [{ transform: 'scale(1.6)', opacity: 0.6 }, { transform: 'none', opacity: 1 }], 220, MOVE_SET, 'land')
+      dust(dest.x + 8, dest.y + 18, MOVE_SET + 180)
+      an(trail.querySelector('[data-target]'), [{ opacity: 1 }, { opacity: 0 }], 200, MOVE_SET, 'linear')
+      const fe = plan.fightAt ? fight([mover], her, plan.fightAt) : MOVE_SET + 220
+      an(trail, [{ opacity: 1 }, { opacity: 0 }], 260, fe, 'linear')
+      if (plan.fightAt && her.length > 1) regroup(her.slice(1), spots(anim.to, her.length - 1), fe)
+    } else if (anim.kind === 'fortress') {
+      keepUp(anim.region, by, 0)
+    } else if (anim.kind === 'remove') {
+      // a piece or a keep is taken off: it shrinks with a flash (240 in at 120); the rest close up
+      const k = anim.region
+      const flash = (x0: number, y0: number) => {
+        const f = ov(`<span style="display:block;width:34px;height:34px;border-radius:50%;background:radial-gradient(#FFF0B8,${EMB} 45%,rgba(229,102,74,0) 70%)"></span>`, x0 - 17, y0 - 17, 73)
+        an(f, [{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(1.5)', opacity: 1 }, { transform: 'scale(2)', opacity: 0 }], 360, 0, 'linear')
+      }
+      if (anim.what === 'unit') {
+        const ps = piecesIn(k, enemy).map(e => take(e, enemy))
+        const gone = ps[ps.length - 1]
+        if (gone) { an(gone.el, [{ transform: 'none', opacity: 1 }, { transform: 'scale(0)', opacity: 0 }], 240, 120, 'in'); flash(gone.x + 8, gone.y + 10) }
+        regroup(ps.slice(0, -1), spots(k, ps.length - 1), 200)
+      } else {
+        const keeps = [...root.querySelectorAll<HTMLElement>(`[data-lab="${k}"] [data-keep]`)]
+        const kp = keeps.find(e => (e.style.boxShadow || '').includes(col(enemy))) ?? keeps[keeps.length - 1]
+        if (kp) { const r = rel(kp); an(kp, [{ transform: 'none', opacity: 1 }, { transform: 'scale(0)', opacity: 0 }], 240, 120, 'in'); flash(r.x + r.w / 2, r.y + r.h / 2) }
+      }
+    }
+
+    // the Region's colour: the band flashes its holder's colour; a new holder washes in and its flag is raised; a Region
+    // left empty fades its flag to neutral and flashes white
+    const newH = holderOf(after, target, me, them)
+    if (plan.band != null && !plan.hands) band(target, newH ? col(newH) : INK, plan.band)
+    if (plan.hands && newH) {
+      const lab = rel(q(`[data-lab="${target}"]`))
+      wash(target, newH, hold ? { x: hold.x + 8, y: hold.y + 10 } : { x: lab.x + lab.w / 2, y: lab.y + 30 }, end + 100)
+      flag(target, newH, end + 200, 'raise')
+    }
+    if (plan.empties) {
+      flag(plan.empties, '', end, 'fade')
+      an(q(`[data-edge="${plan.empties}"]`), [{ opacity: 1 }, { opacity: 0 }], 360, end, 'linear')
+      band(plan.empties, INK, end)
+    }
+    const cleanup = () => {
+      timers.forEach(clearTimeout)
+      made.forEach(d => d.remove())
+      hidden.forEach(e => { e.style.visibility = '' })
+      ;[...root.querySelectorAll<HTMLElement>('[data-flag],[data-flagrow],[data-edge],[data-keep],svg[data-map]')].forEach(e => e.getAnimations().forEach(a => a.cancel()))
+    }
+    // the overlays go as the board takes the beat's end state (`still`, the same commit)
+    return cleanup
   }, [anim?.key, still]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const pieces: ReactNode[] = []
-  if (anim && !still && target) {
-    const [tx, ty] = fit.at(target)
-    const enemy = opponentOf(st, anim.by)
-    const arriving = anim.kind === 'units' ? anim.amount : anim.kind === 'landmark' ? anim.units : 0
-    for (let i = 0; i < arriving; i++) pieces.push(<span key={`d${i}`} data-fx="drop" className="abs" style={{ left: tx - 9 + (i - (arriving - 1) / 2) * 12, top: ty + 2 }}><Mark name={unitMark(anim.by)} size={18} /></span>)
-    const fought = 'fought' in anim ? anim.fought : 0
-    for (let k = 0; k < fought; k++) {
-      pieces.push(<span key={`pa${k}`} data-fx="pair" className="abs" style={{ left: tx - 30, top: ty + 14 + k * 4 }}><Mark name={unitMark(anim.by)} size={20} /></span>)
-      pieces.push(<span key={`pb${k}`} data-fx="pair" className="abs" style={{ left: tx + 10, top: ty + 14 + k * 4 }}><Mark name={unitMark(enemy)} size={20} /></span>)
-      pieces.push(<span key={`fl${k}`} data-fx="flash" className="abs" style={{ left: tx - 17, top: ty + 8, width: 34, height: 34, borderRadius: '50%', background: `radial-gradient(#FFF0B8,${EMB} 45%,rgba(229,102,74,0) 70%)`, opacity: 0 }} />)
-    }
-    if (anim.kind === 'remove') {
-      pieces.push(<span key="gone" data-fx="gone" className="abs" style={{ left: tx - 10, top: ty + 12 }}>{anim.what === 'unit' ? <Mark name={unitMark(enemy)} size={20} /> : <Mark name="parts/fortress" size={20} color={mapCol(sideOf(enemy))} />}</span>)
-      pieces.push(<span key="flash" data-fx="flash" className="abs" style={{ left: tx - 17, top: ty + 6, width: 34, height: 34, borderRadius: '50%', background: `radial-gradient(#FFF0B8,${EMB} 45%,rgba(229,102,74,0) 70%)`, opacity: 0 }} />)
-    }
-    if (anim.kind === 'move') {
-      const [ax, ay] = fit.at(anim.from)
-      pieces.push(<span key="mover" data-fx="mover" className="abs" style={{ left: ax - 14, top: ay + 6, width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '50%', background: 'radial-gradient(rgba(255,181,71,.35),rgba(0,0,0,0) 70%)', zIndex: 3 }}><Mark name={unitMark(anim.by)} size={24} /></span>)
-      pieces.push(<span key="dust" data-fx="dust" className="abs" style={{ left: tx - 20, top: ty + 20, width: 40, height: 14, borderRadius: '50%', border: `2px solid ${INK}`, opacity: 0 }} />)
-    }
-    if (anim.kind === 'landmark') {
-      const tw = 120, th = 86
-      pieces.push(
-        <div key="tile" data-fx="tile" className="tile" style={{ left: tx - tw / 2, top: ty - th / 2 - 10, width: tw, height: th, zIndex: 4, boxShadow: '0 14px 30px rgba(0,0,0,.55),0 4px 0 #08090F' }}>
-          <div className="tw" style={{ bottom: 24 }}><LandmarkScene id={anim.id} /></div>
-          <div className="tn"><Mark name="parts/landmark" size={14} />{LANDMARKS[anim.id].name}</div>
-        </div>,
-      )
-    }
-  }
-  const wipeFor = holder && target && anim && !still ? holder : null
   return (
     <div ref={ref} className="abs" style={{ left: 0, top: 0 }}>
-      <MapV2 x={x} y={y} w={w} h={h} board={toView(st, me, labels)} fills={toView(st, me, board)} mySide={mySide} hl={focus} sel={target ? [target] : []}
-        layer={id => (
-          <>
-            {anim?.kind === 'move' && !still && (() => {
-              const a = RG[anim.from].c, b = RG[anim.to].c
-              return <path data-fx="trail" d={`M${a[0]} ${a[1] + 22} Q${(a[0] + b[0]) / 2 + 30} ${(a[1] + b[1]) / 2} ${b[0]} ${b[1] - 26}`} stroke={AMB} strokeWidth="4" fill="none" strokeLinecap="round" />
-            })()}
-            {wipeFor && target && <>
-              <clipPath id={`wp${id}`}><circle data-fx="wipe" cx={RG[target].c[0]} cy={RG[target].c[1]} r="260" style={{ transformBox: 'fill-box', transformOrigin: 'center', transform: 'scale(0)' }} /></clipPath>
-              <polygon points={RG[target].p} fill={sidePattern(sideOf(wipeFor), id)} stroke="#0B0E1A" strokeWidth="3" clipPath={`url(#wp${id})`} />
-            </>}
-          </>
-        )} />
-      {pieces}
+      <MapV2 x={x} y={y} w={w} h={h} board={toView(st, me, board)} mySide={mySide} hl={focus} sel={target ? [target] : []} />
+      {anim?.kind === 'landmark' && !still && (
+        <div data-fx="tile" className="tile" style={{ left: -999, top: -999, width: 150, height: 96, zIndex: 66, transformOrigin: '50% 100%' }}>
+          <div className="tw" style={{ bottom: 24 }}><LandmarkScene id={anim.id} /></div>
+          <div className="tn"><Mark name="parts/landmark" size={14} />{LANDMARKS[anim.id].name}</div>
+        </div>
+      )}
     </div>
   )
 }
@@ -299,4 +471,3 @@ export function BeatSheetV2({ F, sheet, onSkip, children }: { F: Frame; sheet: S
     </div>
   )
 }
-
