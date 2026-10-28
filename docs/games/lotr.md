@@ -258,8 +258,6 @@ kept it amber (2026-10-28), so wherever v3 says blue the app uses amber.
 
 ## Open
 
-- **Alliance pictures in R3 and M13:** art-v4 says to use the token's picture there too, but no frame shows where;
-  asked of design. Until then R3 and M13 show the seal only.
 - **Card art round 4:** art-v4 also holds six sample styles for brighter card art (`LOTR Art v4.html`); once the user
   picks one, design paints the whole deck in it.
 - **Round 3, not yet seen on a phone:** M53 (a bonus paying) and CU1 (returning to the app) were not filmed.
