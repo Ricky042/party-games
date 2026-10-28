@@ -46,7 +46,8 @@
 .lotr .v2 .bowl > i { position: absolute; left: 1px; bottom: 0; width: 28px; height: 11px; border-radius: 0 0 14px 14px; background: #5A5560; border-top: 2px solid #8A8490; }
 .lotr .v2 .bowl b { position: absolute; left: 7px; bottom: 11px; width: 16px; height: 21px; border-radius: 50% 50% 50% 50%/60% 60% 40% 40%; }
 .lotr .v2 .bowl.y b { background: radial-gradient(circle at 50% 70%, #FFF0B8 0 25%, #FFB547 26% 60%, #E3772A 61%); box-shadow: 0 0 16px 4px rgba(255, 181, 71, .3); }
-.lotr .v2 .bowl.o b { left: 8px; width: 14px; height: 16px; background: radial-gradient(circle at 50% 70%, #FFD0C0 0 22%, #E5664A 23% 60%, #9E2B1E 61%);
+/* every flame is one size (the user's call, 2026-10-28; design drew Sauron's smaller, 14 × 16) */
+.lotr .v2 .bowl.o b { background: radial-gradient(circle at 50% 70%, #FFD0C0 0 22%, #E5664A 23% 60%, #9E2B1E 61%);
   box-shadow: 0 0 14px 3px rgba(229, 102, 74, .3); }
 .lotr .v2 .bowl em { position: absolute; left: 0; width: 30px; bottom: -19px; display: flex; justify-content: center; font-style: normal; }
 .lotr .v2 .bowl.want i { border-top-color: #E5664A; box-shadow: 0 0 0 2px #E5664A; }
@@ -131,7 +132,7 @@
 .lotr .v2 .bowl b { transform-origin: 50% 100%; animation: lotr-flicker var(--fp, 1100ms) cubic-bezier(.37,0,.63,1) infinite alternate; }
 .lotr .v2 .bowl b.out { animation: none; }
 .lotr .v2 .bowl b.out.y { background: radial-gradient(circle at 50% 70%, #FFF0B8 0 25%, #FFB547 26% 60%, #E3772A 61%); }
-.lotr .v2 .bowl b.out.o { left: 8px; width: 14px; height: 16px; background: radial-gradient(circle at 50% 70%, #FFD0C0 0 22%, #E5664A 23% 60%, #9E2B1E 61%); }
+.lotr .v2 .bowl b.out.o { background: radial-gradient(circle at 50% 70%, #FFD0C0 0 22%, #E5664A 23% 60%, #9E2B1E 61%); }
 .lotr .v2 .bowl .glow { position: absolute; left: -15px; top: -30px; width: 60px; height: 60px; border-radius: 50%; opacity: 0; pointer-events: none;
   background: radial-gradient(rgba(255, 181, 71, .45), rgba(0, 0, 0, 0) 70%); }
 .lotr .v2 .bowl.o .glow { background: radial-gradient(rgba(229, 102, 74, .45), rgba(0, 0, 0, 0) 70%); }

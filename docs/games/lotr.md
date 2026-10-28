@@ -161,7 +161,8 @@ The user's own calls, built (design is told in `docs/briefs/lotr-round3.md`, "Al
   rings, fortresses and counts are blue; Sauron's are ember, on both phones (`sideLit`, `flameCol`, `mapCol` in
   `Card.tsx`, `sidePattern` in `MapV2`). Design had yours amber and theirs ember. The end screen's beacons recolour
   design's amber one to blue; the chapter openings' beacons are unchanged. UI accents (your turn, prices, the road's
-  gap line, danger) keep amber.
+  gap line, danger) keep amber. Every flame is one size (design drew Sauron's smaller), and the lobby's two seats
+  stand level (design raised the right one 4 px).
 - **Taken slots** leave nothing in the layout (design drew a dashed outline). **Any face-up card** in the layout opens
   R1, read only while it's covered.
 - **A read lifts its card out of the row** (the others close up, M46) and puts it back on close: the others make room at

@@ -58,7 +58,8 @@ export function Seat({ F, left, side, lit, name, role, faded, flip, flipDelay = 
 }) {
   const { hy } = lobbyGeom(F)
   const sw = Math.min(170, F.W / 2 - 24)
-  const sy = hy + (F.c ? 6 : 12) - (left ? 0 : 4)
+  // both seats level (the user's call, 2026-10-28; design raised the right one 4 px with its hill)
+  const sy = hy + (F.c ? 6 : 12)
   const x = F.W * (left ? 0.25 : 0.75) - sw / 2
   return (
     <div className="abs" style={{ left: x, top: sy, width: sw, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 6, ...style }}>
