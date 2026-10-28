@@ -6,7 +6,7 @@
   --bg: #121626; --bg2: #1A1A1E; --ink: #F3EEE4; --mut: #BCB6AB; --line2: rgba(243, 238, 228, .38);
   --disp: 'Libre Caslon Display', serif; --ui: 'Work Sans', sans-serif;
   --you: #FFB547; --youink: #2A1806; --them: #E5664A; --unlit: #8A8490;
-  --fel: #B6CFEA; --sau: #E5664A; --tkedge: #08090F; --br: 6px;
+  --fel: #FFB547; --sau: #E5664A; --tkedge: #08090F; --br: 6px;
   --btnsh: 0 0 24px rgba(255, 181, 71, .35), inset 0 -3px 0 rgba(42, 24, 6, .3);
   --kr: 4px; --kface: #E9E3D6; --kink: #1E1C1A; --kborder: 1px solid #1E1C1A; --ksh: 0 4px 0 #08090F;
   --selsh: 0 0 0 2.5px #FFB547, 0 0 22px rgba(255, 181, 71, .45), 0 12px 0 -2px #08090F;

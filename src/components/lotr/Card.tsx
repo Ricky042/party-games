@@ -10,11 +10,11 @@ import { Coin, Mark, REGION_MARK, SKILL_MARK, RACE_MARK } from './Parts'
 import type { MarkName } from './marks'
 
 export const AMB = '#FFB547', EMB = '#E5664A', INK = '#F3EEE4', MUT = '#BCB6AB', BG = '#1A1A1E'
-/** the Fellowship's pale blue (its token) */
+/** the Fellowship's pale blue (design's token colour, now unused there: the token is amber) */
 export const BLU = '#B6CFEA'
 
 // Colours follow the side, not the viewer (the user's call, 2026-10-28; design had yours amber, theirs ember):
-// the Fellowship's flames, marks and Regions are amber; Sauron's are ember (a blue fire, 'b', was tried and dropped).
+// the Fellowship's token, units, flames, marks and Regions are amber; Sauron's are ember (a blue fire, 'b', was tried and dropped).
 export const sideLit = (s: Side | null | undefined): 'y' | 'o' => (s === 'sauron' ? 'o' : 'y')
 export const flameCol = (s: Side | null | undefined) => (s === 'sauron' ? EMB : AMB)
 export const mapCol = (s: Side | null | undefined) => (s === 'sauron' ? EMB : AMB)
@@ -22,12 +22,12 @@ export const mapCol = (s: Side | null | undefined) => (s === 'sauron' ? EMB : AM
 export const chainMark = (k: string) => `chains/${k}` as MarkName
 export const MANEUVER_MARK = { move: 'parts/maneuverMove', loseCoin: 'parts/maneuverCoinLoss', removeUnit: 'parts/maneuverRemoveUnit' } as const
 
-/** A side's token (U.tk): pale blue with the star, ember with the eye, slate before sides are drawn; `ring` when moving. */
+/** A side's token (U.tk): amber with the star, ember with the eye, slate before sides are drawn; `ring` when moving. */
 export function Tok({ side, s, ring, style }: { side: Side | 'none'; s: number; ring?: string | null; style?: CSSProperties }) {
   return (
     <span role="img" aria-label={side === 'fellowship' ? 'Fellowship' : side === 'sauron' ? 'Sauron' : 'Side not drawn yet'}
       style={{
-        width: s, height: s, borderRadius: '50%', background: side === 'fellowship' ? '#B6CFEA' : side === 'sauron' ? EMB : '#3A3A50',
+        width: s, height: s, borderRadius: '50%', background: side === 'fellowship' ? AMB : side === 'sauron' ? EMB : '#3A3A50',
         color: '#1A1410', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '1.5px solid #08090F', flex: 'none',
         boxShadow: ring ? `0 0 0 2px ${BG},0 0 0 4px ${ring}` : undefined, ...style,
       }}>

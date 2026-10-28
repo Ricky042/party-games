@@ -40,7 +40,7 @@ numbered from M47, every item numbered. Then tell Claude Code "the lotr v3 hando
 >   - Frodo and Sam's strip reads "2 steps from Mount Doom", so it fits at 375.
 > - i. **When the front cards change rows,** the sky, road and structure glide with them (360 ms settle at 200 ms)
 >   instead of jumping.
-> - j. **Colours follow the side, not the viewer.** Your frames had yours amber and theirs ember. Now the Fellowship's
+> - j. **Colours follow the side, not the viewer.** Your frames had yours amber and theirs ember. Now the Fellowship's token (pale blue in your frames), unit marks,
 >   flames, brazier marks, Regions (your gold dots), label rings, fortresses and counts are amber, and Sauron's are
 >   ember, on both phones: the table, the map, the end screen, OP1, and the lobby once sides are set. The chapter
 >   openings' beacons are unchanged. Every flame is now one size (Sauron's was smaller), and the lobby's two seats
