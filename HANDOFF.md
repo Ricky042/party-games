@@ -4,7 +4,7 @@ The short, current picture. Standing rules and the map of the other docs are in 
 in `docs/games/`; the history is in `docs/decisions.md`. Keep this file under a page: when something here is done,
 remove it rather than adding to it.
 
-Last updated 2026-10-28.
+Last updated 2026-10-29.
 
 ## The games
 
@@ -20,7 +20,7 @@ Last updated 2026-10-28.
 | Two Rooms and a Boom | basic game: deals roles and rooms, runs the clock | yes |
 | Harmonies | complete with bots and Nature's Spirits; 1–6 players (5–6 is our own variant, #127); first-game hints not built | yes |
 | 7 Wonders Duel | base game complete | yes |
-| Lord of the Rings: Duel for Middle-earth | round 2 built: every screen at three sizes, drawn art, motion M1–M46 (#190); the first playtest's fixes and calls built (#191); design's round 3 built (#195, #196); six Landmark costs estimated; not yet played on two phones | yes |
+| Lord of the Rings: Duel for Middle-earth | round 2 built: every screen at three sizes, drawn art, motion M1–M46 (#190); the first playtest's fixes and calls built (#191); design's round 3 built (#195, #196); every Alliance token has its own picture (#199); six Landmark costs estimated; not yet played on two phones | yes |
 | DC Deck-Building Game | base set, 2–5 players, all cards automated, played on phones; the Reactions not built. Justice League Dark: rules, every card, the night edition and all its art built; not yet played on phones | yes (base set) |
 
 Home: the stack is Clocktower, Fake Artist, What On Earth, Harmonies, 7 Wonders Duel; beside it, Middle-earth and the DC Deck-Building Game (#192). Spyfall, Two Rooms and the Wingspan Pocket placeholder are on More games.
@@ -59,6 +59,8 @@ and the screens, in the existing Newsstand layouts with a night edition. Next:
   Cursed Weaknesses, the 2-v-2 Team variant); not started.
 
 ## Most recent work
+
+- **2026-10-29:** Lord of the Rings Duel: each Alliance token's own picture in C4, from design's art-v4 (#199).
 
 - **2026-10-28:** Lord of the Rings Duel: design's round 3 built (the shrinking road and its bonus marks, the map with flags and pieces, the Landmarks view, the Alliance panels; #195, #196).
 

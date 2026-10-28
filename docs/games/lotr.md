@@ -26,9 +26,9 @@ sent). Checked in a browser at all three sizes. Not yet played on two phones.
 - **Screens:** `LotrLobbyScreen` (L1, L1w) and `LotrGameScreen` (everything else). Every screen is laid out in the
   phone's own px from design's formulas (`frame.ts`: `useFrame()` gives width, height, safe areas, `c` for 375 × 667,
   `big` for 430). Parts in `src/components/lotr/`:
-  - `art/`: `design.js` is design's scene kit, the 49 card scenes, the 7 Landmarks, the world backdrops and the map's
-    terrain, **generated** by `node tools/lotr-art/build.mjs` from the handoff (design's scripts run against a local
-    stand-in for `window`; don't hand-edit). `art/index.tsx` renders them (`CardScene`, `LandmarkScene`, `World` with
+  - `art/`: `design.js` is design's scene kit, the 49 card scenes, the 7 Landmarks, the world backdrops, the map's
+    terrain and the 18 Alliance token pictures (`art-v4/alliance-art.js`), **generated** by `node tools/lotr-art/build.mjs` from the handoff (design's scripts run against a local
+    stand-in for `window`; don't hand-edit). `art/index.tsx` renders them (`CardScene`, `LandmarkScene`, `AllianceScene`, `World` with
     its ambient life, M43–M44).
   - `Card` (a card's face, a Landmark tile, a seal, the count pair), `TableV2` (the geometry, sky, braziers, road,
     both bars, the layout, front cards in rows, tabs, the danger strip), `MapV2`, `ChoicesV2` (C1–C8), `ReadsV2` (R1,
@@ -246,9 +246,9 @@ kept it amber (2026-10-28), so wherever v3 says blue the app uses amber.
   with the Eagle (built, asked).
 - **VW1**: at 375 the views button opens a short list (the map with its count, Everything played, Landmarks with three
   tiny pictures and "from n coins"); Landmarks opens LM1 with a back arrow.
-- **C4** (item 6, M49): each token is a tall panel, the top half a picture of its Race (one of the Race's green card
-  scenes, each token on offer taking a different one: the user's call until tokens get pictures of their own), the seal
-  on its edge. The panels rise, the seals drop in, a light glints across the chosen seal, the pictures drift. **M13**:
+- **C4** (item 6, M49): each token is a tall panel, the top half the token's own picture (design's art-v4
+  Alliance handoff, `final_A/lotr/art-v4/`, local: 18 Nightfall pictures, one per token, so two of one Race never
+  match), the seal on its edge. The panels rise, the seals drop in, a light glints across the chosen seal, the pictures drift. **M13**:
   the other panel sinks, the kept seal lifts out of the sheet itself and flies to just after the last chip in the bar,
   the sheet lowers under it.
 - **MN1** (12b): How to play stays, with a book mark, Leave set apart. **E1–E5** (12d): no "Won" pill.
@@ -258,6 +258,10 @@ kept it amber (2026-10-28), so wherever v3 says blue the app uses amber.
 
 ## Open
 
+- **Alliance pictures in R3 and M13:** art-v4 says to use the token's picture there too, but no frame shows where;
+  asked of design. Until then R3 and M13 show the seal only.
+- **Card art round 4:** art-v4 also holds six sample styles for brighter card art (`LOTR Art v4.html`); once the user
+  picks one, design paints the whole deck in it.
 - **Round 3, not yet seen on a phone:** M53 (a bonus paying) and CU1 (returning to the app) were not filmed.
 - Play it on two phones: reconnecting mid-choice, the host leaving, a whole game.
 - Home: its box lies beside the stack, where Wingspan Pocket's placeholder was (#192).

@@ -2,7 +2,7 @@
 // each a sheet over the dimmed table, answering the engine's waiting step (lotrLogic `waitingFor`) with a `Choice`.
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
-import type { Card, Choice, LotrState, Maneuver, Race, Region, Step, TokenPower } from '../../types/lotr'
+import type { Choice, LotrState, Maneuver, Race, Region, Step, TokenPower } from '../../types/lotr'
 import { CARDS, RACES, REGIONS, REGION_NAMES, TOKENS, adjacent } from '../../data/lotrCards'
 import { opponentOf, regionsHeld, stepRegions, unitsIn, unitsInReserve } from '../../utils/lotrLogic'
 import { Coin, Mark, RACE_MARK, REGION_MARK, SKILL_MARK } from './Parts'
@@ -11,7 +11,7 @@ import { MapV2, boardOf } from './MapV2'
 import type { Outcome } from './MapV2'
 import { Foot, Head, Lead, Note, Panel } from './Sheet'
 import { Icon } from './icons'
-import { CardScene, sceneOf } from './art'
+import { AllianceScene } from './art'
 import { an } from './motion'
 import { TokenFormula } from './Reads'
 import { RACE_NAME, cardEffect, cardTitle } from './view'
@@ -241,9 +241,9 @@ function TokenChoice({ F, step, onChoose, closing }: ChoiceV2Props) {
               position: 'relative', width: g.cw, height: g.ph, borderRadius: 10, overflow: 'hidden', background: '#15151A', padding: 0,
               boxShadow: on ? `0 0 0 2.5px ${AMB},0 0 28px rgba(255,181,71,.3)` : '0 0 0 1px rgba(243,238,228,.16)', transition: 'box-shadow 160ms linear',
             }}>
-              {/* C4 (v3 item 6): the top of the panel is a picture of its Race: one of that Race's card scenes */}
+              {/* C4: the top of the panel is the token's own picture (art-v4, Nightfall) */}
               <div data-art style={{ position: 'absolute', left: 0, top: 0, width: g.cw, height: g.artH, overflow: 'hidden' }}>
-                <CardScene c={tokenScene(t, opts)} />
+                <AllianceScene t={t} />
                 <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '50%', background: 'linear-gradient(rgba(21,21,26,0),#15151A)' }} />
               </div>
               <div style={{ position: 'absolute', left: 0, right: 0, top: g.artH - g.ss * 0.55, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: F.c ? 8 : 12, textAlign: 'center', padding: '0 12px' }}>
@@ -271,20 +271,6 @@ export function tokenGeom(F: Frame, n: number) {
   const artH = Math.round(ph * (F.c ? 0.42 : 0.46))
   const ss = (F.c ? 68 : 84) * (n > 2 ? 0.8 : 1)
   return { top, y, cw, ph, artH, ss }
-}
-
-/**
- * An Alliance token's picture: one of its Race's green card scenes (each scene once), taken in turn by the tokens of
- * that Race on offer, so two tokens of one Race never share a picture (the user's call, 2026-10-28, until tokens get
- * pictures of their own).
- */
-export function tokenScene(t: TokenPower, offered: TokenPower[]): Card {
-  const race = TOKENS[t].race
-  const seen = new Set<string>()
-  const greens = Object.values(CARDS).filter(c => c.colour === 'green' && c.race === race).sort((a, b) => a.id.localeCompare(b.id))
-    .filter(c => { const k = sceneOf(c) ?? c.id; if (seen.has(k)) return false; seen.add(k); return true })
-  const k = offered.filter(x => TOKENS[x].race === race).indexOf(t)
-  return greens[Math.max(0, k) % greens.length]
 }
 
 // ── C5, the Grey Havens: which Race's tokens ─────────────────────────────────────────────────────────────────

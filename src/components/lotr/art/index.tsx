@@ -3,7 +3,7 @@
 import { memo, useEffect, useRef } from 'react'
 import type { CSSProperties } from 'react'
 import type { Card } from '../../../types/lotr'
-import { ART, ART_KEY, LMART, W } from './design.js'
+import { ALLIANCE_ART, ART, ART_KEY, LMART, W } from './design.js'
 import type { WorldOptions } from './design.js'
 import { an } from '../motion'
 export { K, W } from './design.js'
@@ -16,6 +16,13 @@ export const sceneOf = (c: Card): string | undefined => ART_KEY[c.art]
 export const CardScene = memo(function CardScene({ c }: { c: Card }) {
   const k = sceneOf(c)
   const svg = k ? ART[k] : undefined
+  if (!svg) return null
+  return <span className="scn" aria-hidden dangerouslySetInnerHTML={{ __html: svg }} />
+})
+
+/** An Alliance token's own picture (art-v4): 120 × 100, `slice`; in C4's tall panel the sides crop. */
+export const AllianceScene = memo(function AllianceScene({ t }: { t: string }) {
+  const svg = ALLIANCE_ART[t]
   if (!svg) return null
   return <span className="scn" aria-hidden dangerouslySetInnerHTML={{ __html: svg }} />
 })

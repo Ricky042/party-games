@@ -6,6 +6,8 @@ export const K: Record<string, (...args: any[]) => string>
 export const ART: Record<string, string>
 /** Landmark scenes by Landmark id: a whole <svg>, 160 × 100. */
 export const LMART: Record<string, string>
+/** Alliance token pictures by token id (art-v4/alliance-art.js): a whole <svg>, 120 × 100, `slice`. */
+export const ALLIANCE_ART: Record<string, string>
 /** A card's `art` text → its scene key. */
 export const ART_KEY: Record<string, string>
 
