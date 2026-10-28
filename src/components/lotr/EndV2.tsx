@@ -8,7 +8,7 @@ import type { LotrState } from '../../types/lotr'
 import { RACES, REGIONS } from '../../data/lotrCards'
 import { isPresent, opponentOf, raceSymbols, regionsHeld } from '../../utils/lotrLogic'
 import { BANDS, K, W, World } from './art'
-import { AMB, EMB, INK, MUT, Tok } from './Card'
+import { AMB, EMB, INK, MUT, Tok, flameCol, sideLit } from './Card'
 import { Mark, RACE_MARK, REGION_MARK } from './Parts'
 import { Bowl, Road } from './TableV2'
 import type { Lit } from './TableV2'
@@ -36,9 +36,11 @@ function ridgeBase(Wd: number, y: number, n: number, sz: number) {
   for (let i = 0; i < n; i++) v += `<rect x="${x(i) - 1.5}" y="${y - 2}" width="3" height="10" fill="#120E16"/>` + W.beacon(x(i), y, '', sz)
   return v
 }
+/** design's beacon burns amber or ember; the Fellowship's is recoloured to its blue fire */
+const blue = (l: Lit, svg: string) => (l === 'b' ? svg.split('#FFB547').join('#8EC3F4').split('#FFF0B8').join('#F4F9FF') : svg)
 function ridgeFlames(Wd: number, y: number, lit: Lit[], sz: number) {
   const x = ridgeAt(Wd, lit.length)
-  return lit.map((l, i) => (l ? `<g data-b="${i}" style="transform-box:fill-box;transform-origin:50% 100%">${W.beacon(x(i), y, l, sz)}</g>` : '')).join('')
+  return lit.map((l, i) => (l ? `<g data-b="${i}" style="transform-box:fill-box;transform-origin:50% 100%">${blue(l, W.beacon(x(i), y, l === 'b' ? 'y' : l, sz))}</g>` : '')).join('')
 }
 
 const Svg = ({ w, h, html, fx, style }: { w: number; h: number; html: string; fx: string; style?: CSSProperties }) => (
@@ -99,8 +101,10 @@ export function EndV2({ F, st, me, isHost, onTable, onPlayAgain, onLeave }: {
   const host = st.players[st.hostId]
   const heldMe = regionsHeld(st, me).length, heldThem = regionsHeld(st, them).length
   const myR = raceSymbols(st.players[me]), thR = raceSymbols(st.players[them])
-  const raceLit = RACES.map((r): Lit => (myR.races.includes(r) ? 'y' : thR.races.includes(r) ? 'o' : ''))
-  const regLit = REGIONS.map((r): Lit => (isPresent(st, me, r) ? 'y' : isPresent(st, them, r) ? 'o' : ''))
+  // flames in each side's colour (the Fellowship's blue fire, Sauron's ember), whoever is looking
+  const myL = sideLit(st.players[me]?.side), thL = sideLit(st.players[them]?.side)
+  const raceLit = RACES.map((r): Lit => (myR.races.includes(r) ? myL : thR.races.includes(r) ? thL : ''))
+  const regLit = REGIONS.map((r): Lit => (isPresent(st, me, r) ? myL : isPresent(st, them, r) ? thL : ''))
   const rc = [new Set(myR.races).size + (myR.eagle ? 1 : 0), new Set(thR.races).size + (thR.eagle ? 1 : 0)]
   const title = {
     reach: 'The Ring is destroyed', catch: 'The Nine have found the Ring-bearer', races: 'Six Races stand together',
@@ -115,17 +119,17 @@ export function EndV2({ F, st, me, isHost, onTable, onPlayAgain, onLeave }: {
   }[kind]
   const wonRow = kind === 'reach' || kind === 'catch' ? 0 : kind === 'races' ? 1 : 2
   // the winner's beacons: E3 lights the six Races, E4 the seven Regions in the winner's colour, E5 each Region as held
-  const winLit: Lit = win?.id === me ? 'y' : 'o'
+  const winLit: Lit = sideLit(win?.side)
   const heroLit = kind === 'races' ? RACES.map(() => winLit) : kind === 'conquer' ? REGIONS.map(() => winLit) : regLit
 
   // ── the finale's state: the last hop (M17, M18), your braziers flaring one by one (M17), the tally (M21) ──────────
   const quest = kind === 'reach' || kind === 'catch'
   const [hopped, setHopped] = useState(!quest)
-  const myLit = [...raceLit.map((l, i) => (l === 'y' ? `r${i}` : '')), ...regLit.map((l, i) => (l === 'y' ? `g${i}` : ''))].filter(Boolean)
+  const myLit = [...raceLit.map((l, i) => (l === myL ? `r${i}` : '')), ...regLit.map((l, i) => (l === myL ? `g${i}` : ''))].filter(Boolean)
   const [flared, setFlared] = useState(kind === 'reach' ? 0 : myLit.length)
   const alternate: number[] = []
   {
-    const mine = regLit.map((l, i) => (l === 'y' ? i : -1)).filter(i => i >= 0), theirs = regLit.map((l, i) => (l === 'o' ? i : -1)).filter(i => i >= 0)
+    const mine = regLit.map((l, i) => (l === myL ? i : -1)).filter(i => i >= 0), theirs = regLit.map((l, i) => (l === thL ? i : -1)).filter(i => i >= 0)
     for (let k = 0; k < Math.max(mine.length, theirs.length); k++) { if (mine[k] != null) alternate.push(mine[k]); if (theirs[k] != null) alternate.push(theirs[k]) }
   }
   const [tally, setTally] = useState(kind === 'most' ? 0 : alternate.length)
@@ -196,8 +200,8 @@ export function EndV2({ F, st, me, isHost, onTable, onPlayAgain, onLeave }: {
   const bs = F.c ? 28 : F.big ? 36 : 32
   const cnt = (a: number, b: number, glow?: 'a' | 'b') => (
     <span className="cnt" style={{ fontSize: 16 }}>
-      <span style={{ color: AMB }} data-tally-win={glow === 'a' ? true : undefined}><Roll value={a} /></span><span className="d">·</span>
-      <span style={{ color: EMB }} data-tally-win={glow === 'b' ? true : undefined}><Roll value={b} /></span>
+      <span style={{ color: flameCol(st.players[me]?.side) }} data-tally-win={glow === 'a' ? true : undefined}><Roll value={a} /></span><span className="d">·</span>
+      <span style={{ color: flameCol(st.players[them]?.side) }} data-tally-win={glow === 'b' ? true : undefined}><Roll value={b} /></span>
     </span>
   )
   const row = (i: number, label: ReactNode, mid: ReactNode, count: ReactNode) => (
@@ -206,10 +210,10 @@ export function EndV2({ F, st, me, isHost, onTable, onPlayAgain, onLeave }: {
     </div>
   )
   // M17: your braziers flare one by one; M21: the tally counts as the beacons light
-  const shownLit = (key: string, l: Lit): Lit => (l !== 'y' || kind !== 'reach' ? l : myLit.indexOf(key) < flared ? 'y' : '')
+  const shownLit = (key: string, l: Lit): Lit => (l !== myL || kind !== 'reach' ? l : myLit.indexOf(key) < flared ? myL : '')
   const tallied = alternate.slice(0, tally)
-  const tallyMe = kind === 'most' ? tallied.filter(i => regLit[i] === 'y').length : heldMe
-  const tallyThem = kind === 'most' ? tallied.filter(i => regLit[i] === 'o').length : heldThem
+  const tallyMe = kind === 'most' ? tallied.filter(i => regLit[i] === myL).length : heldMe
+  const tallyThem = kind === 'most' ? tallied.filter(i => regLit[i] === thL).length : heldThem
   return (
     <div ref={root}>
       <div className="abs" style={{ left: 0, top: 0, width: F.W, height: F.H, background: '#1A1A1E' }} />

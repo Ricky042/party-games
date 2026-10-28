@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import type { Card, LotrState, Region, TokenPower } from '../../types/lotr'
 import { CARDS, LANDMARKS, ONCE_TOKENS, REGIONS, REGION_NAMES, TOKENS, adjacent } from '../../data/lotrCards'
 import { isPresent, opponentOf, unitsIn } from '../../utils/lotrLogic'
-import { CardFace, Count, EMB, INK, LandmarkTile, MUT, Seal, Tok, chainMark } from './Card'
+import { CardFace, Count, EMB, INK, LandmarkTile, MUT, Seal, Tok, chainMark, mapCol } from './Card'
 import { Coin, Mark, RACE_MARK, REGION_MARK, SKILL_MARK } from './Parts'
 import { LandmarkScene } from './art'
 import { MapV2, boardOf } from './MapV2'
@@ -58,7 +58,7 @@ export function MapTab({ F, st, me, onClose, onLandmark, beat }: {
         <MapV2 x={0} y={top} w={F.W} h={mb - top} board={boardOf(st, me, them)} mySide={st.players[me].side ?? 'fellowship'} sel={[sel]}
           hl={REGIONS} onRegion={setSel} />
       )}
-      <ViewHead F={F} title="Middle-earth" onClose={onClose} right={<Count a={held} b={heldThem} icon={<Mark name="parts/banner" size={19} />} s={18} />} />
+      <ViewHead F={F} title="Middle-earth" onClose={onClose} right={<Count a={held} b={heldThem} icon={<Mark name="parts/banner" size={19} />} s={18} ca={mapCol(st.players[me].side)} cb={mapCol(st.players[opponentOf(st, me)]?.side)} />} />
       <div className="abs" style={{ left: 0, top: mb, width: F.W, height: F.H - mb, background: '#1A1A1E', borderTop: '1px solid rgba(243,238,228,.14)' }} />
       <div className="abs" style={{ left: 16, top: mb + 14, display: 'flex', alignItems: 'center', gap: 8 }}>
         <Mark name={REGION_MARK[sel]} size={24} color={INK} /><span className="disp" style={{ fontSize: F.c ? 24 : 30, lineHeight: 1 }}>{REGION_NAMES[sel]}</span>

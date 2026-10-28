@@ -10,6 +10,14 @@ import { Coin, Mark, REGION_MARK, SKILL_MARK, RACE_MARK } from './Parts'
 import type { MarkName } from './marks'
 
 export const AMB = '#FFB547', EMB = '#E5664A', INK = '#F3EEE4', MUT = '#BCB6AB', BG = '#1A1A1E'
+/** the Fellowship's pale blue (its token) */
+export const BLU = '#B6CFEA'
+
+// Colours follow the side, not the viewer (the user's call, 2026-10-28; design had yours amber, theirs ember):
+// the Fellowship burns blue fire and holds blue Regions; Sauron's flames and Regions are ember.
+export const sideLit = (s: Side | null | undefined): 'b' | 'o' => (s === 'sauron' ? 'o' : 'b')
+export const flameCol = (s: Side | null | undefined) => (s === 'sauron' ? EMB : BLU)
+export const mapCol = (s: Side | null | undefined) => (s === 'sauron' ? EMB : BLU)
 
 export const chainMark = (k: string) => `chains/${k}` as MarkName
 export const MANEUVER_MARK = { move: 'parts/maneuverMove', loseCoin: 'parts/maneuverCoinLoss', removeUnit: 'parts/maneuverRemoveUnit' } as const
@@ -37,7 +45,11 @@ export function Plate({ c, s }: { c: Card; s: number }) {
     case 'yellow': return <Coin n={c.gain} size={s * 1.1} />
     case 'blue': return (c.rings ?? 0) > 2 ? <>{c.rings}<Mark name="parts/ring" size={s} /></> : <>{Array.from({ length: c.rings ?? 0 }, (_, i) => <Mark key={i} name="parts/ring" size={s} />)}</>
     case 'green': return <Mark name={RACE_MARK[c.race ?? 'elves']} size={s * 1.05} />
-    case 'red': return <>{c.units}<Mark name="parts/banner" size={s * 0.9} /></>
+    // the regions it can go to sit in the plate beside the units (the user's call, 2026-10-28): the foot is cost only
+    case 'red': return <>{c.units}<Mark name="parts/banner" size={s * 0.9} />{c.regions && <>
+      <i className="sep" style={{ height: s * 0.7, margin: `0 ${Math.round(s * 0.18)}px` }} />
+      {c.regions.map(r => <Mark key={r} name={REGION_MARK[r]} size={s * 0.85} />)}
+    </>}</>
     case 'purple': return <>{(c.maneuvers ?? []).map((m, i) => <Mark key={i} name={MANEUVER_MARK[m]} size={s * 0.8} />)}</>
   }
 }
@@ -59,8 +71,11 @@ export interface CardFaceProps {
   y: number
   w: number
   h?: number
-  /** the window's height, or 'auto' (the table's front cards: the picture fills down to the cost line) */
-  wh?: number | 'auto'
+  /**
+   * the window's height, or 'auto' (the table's front cards) and 'fit' (the read): the picture fills down to the cost
+   * line, or the whole card when it costs nothing
+   */
+  wh?: number | 'auto' | 'fit'
   /** the effect plate's height */
   ph?: number
   sel?: boolean
@@ -81,33 +96,43 @@ export interface CardFaceProps {
   elRef?: Ref<HTMLElement>
 }
 
-/** A card (U.cardHTML): a picture window with the effect plate across its foot, then regions and cost, a price badge. */
+/**
+ * A card (U.cardHTML): a picture window with the effect plate across its foot, then the cost, a price badge. The
+ * picture runs to the card's edges (no cream frame: the user's call, 2026-10-28); a red card's regions sit in its plate.
+ */
 export const CardFace = memo(function CardFace(p: CardFaceProps) {
   const { c, w } = p
   const h = p.h ?? Math.round(w * 1.57)
-  const ph = p.ph ?? Math.round(Math.min(w * 0.27, 58))
-  const ps = Math.round(Math.min(w * 0.2, 36))
-  const auto = p.wh === 'auto'
-  const ms = Math.round(Math.min(w * (auto ? 0.13 : 0.145), 24))
+  const fit = p.wh === 'fit'
+  const auto = p.wh === 'auto' || fit
+  const ph = p.ph ?? Math.round(fit ? Math.min(w * 0.3, 72) : Math.min(w * 0.27, 58))
+  const ps = Math.round(fit ? Math.min(w * 0.22, 46) : Math.min(w * 0.2, 36))
+  const ms = Math.round(fit ? Math.min(w * 0.15, 40) : Math.min(w * 0.145, 24))
   const costN = (c.skills ?? []).length + (c.coins ? 1 : 0) + (c.chainFrom ? 1 : 0)
-  const costRows = auto && costN * (ms + 1) > w - 12 ? 2 : 1
-  const wh = auto ? h - 3 - (c.regions ? ms + 9 : 0) - costRows * (ms + 2) - 19 : (p.wh || Math.round(w * 0.86))
-  const wide = w > 150 && !auto
+  const costRows = costN * (ms + 4) > w - 12 ? 2 : 1
+  const inner = h - 2
+  // the badge hangs 13 over the card's foot: the cost sits clear above it
+  const under = p.badge != null ? 13 : 0
+  const pad = Math.max(4, Math.round(ms * 0.3))
+  const foot = p.bare || !costN ? under : pad * 2 + costRows * (ms + 4) + under
+  const wh = auto || p.bare ? inner - foot : Math.min(inner, typeof p.wh === 'number' ? p.wh : Math.round(w * 0.86))
   const Tag = p.onClick ? 'button' : 'div'
+  const chn = Math.round(Math.max(22, Math.min(54, w * 0.17)))
   return (
     <Tag ref={p.elRef as never} className={`cd t-${c.colour}${p.sel ? ' sel' : ''}${p.dim ? ' dim' : ''}`} data-slot={p.slot} onClick={p.onClick} aria-label={p.label}
       style={{ left: p.x, top: p.y, width: w, height: h, zIndex: p.z, ...p.style }}>
-      <div className="win" style={{ height: wh }}>
+      <div className="win" style={{ height: wh, borderRadius: wh >= inner ? 3 : undefined }}>
         {!p.flat && <CardScene c={c} />}
         {ph > 0 && <div className="pl" style={{ height: ph, fontSize: Math.round(ps * 0.85) }}><Plate c={c} s={ps} /></div>}
       </div>
       {c.chainTo && !p.bare && (
-        <i className="chn" style={{ width: Math.min(22, w * 0.3), height: Math.min(22, w * 0.3) }}><Mark name={chainMark(c.chainTo)} size={Math.min(13, w * 0.17)} /></i>
+        <i className="chn" style={{ width: chn, height: chn, right: -Math.round(chn * 0.22), top: -Math.round(chn * 0.22) }}><Mark name={chainMark(c.chainTo)} size={Math.round(chn * 0.6)} /></i>
       )}
-      {!p.bare && <>
-        {c.regions && <div className="rg" style={wide ? { marginTop: 12, gap: 10 } : auto ? { marginTop: 4 } : undefined}>{c.regions.map(r => <Mark key={r} name={REGION_MARK[r]} size={ms} />)}</div>}
-        <div className="pc" style={wide ? { marginTop: 14, gap: 4 } : auto ? { marginTop: 4 } : undefined}><Cost c={c} s={ms} /></div>
-      </>}
+      {!p.bare && costN > 0 && (
+        <div className="pc" style={{ position: 'absolute', left: 0, right: 0, top: wh + 1, height: foot - under, margin: 0, gap: Math.max(1, Math.round(ms * 0.12)), alignContent: 'center' }}>
+          <Cost c={c} s={ms} />
+        </div>
+      )}
       {p.badge != null && <div className={`cb${p.badgeShort ? ' short' : ''}`}>{p.badge}</div>}
       {p.tag != null && <div className="ctag" style={{ background: p.tagColour ?? EMB }}>{p.tag}</div>}
     </Tag>
@@ -138,12 +163,12 @@ export function Seal({ race, s, on, label }: { race: keyof typeof RACE_MARK; s: 
   )
 }
 
-/** The count pair (U.cnt): yours in amber, theirs in ember. */
-export function Count({ a, b, icon, s = 21 }: { a: number; b: number; icon: ReactNode; s?: number }) {
+/** The count pair (U.cnt): yours first, theirs second, each in its side's colour. */
+export function Count({ a, b, icon, s = 21, ca = AMB, cb = EMB }: { a: number; b: number; icon: ReactNode; s?: number; ca?: string; cb?: string }) {
   return (
     <div className="cnt" style={{ fontSize: s }}>
       <span style={{ color: MUT, display: 'flex' }}>{icon}</span>
-      <span data-count="me" style={{ color: AMB }}><Roll value={a} /></span><span className="d">·</span><span data-count="them" style={{ color: EMB }}><Roll value={b} /></span>
+      <span data-count="me" style={{ color: ca }}><Roll value={a} /></span><span className="d">·</span><span data-count="them" style={{ color: cb }}><Roll value={b} /></span>
     </div>
   )
 }

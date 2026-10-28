@@ -3,7 +3,7 @@ import type { useGame } from '../hooks/useGame'
 import type { LotrPlayer, Side } from '../types/lotr'
 import { ConfirmRoomExit } from '../components/shared'
 import { Mark } from '../components/lotr/Parts'
-import { MUT } from '../components/lotr/Card'
+import { MUT, sideLit } from '../components/lotr/Card'
 import { Icon } from '../components/lotr/icons'
 import { useFrame } from '../components/lotr/frame'
 import { LobbyTitle, LobbyWorld, Seat, WinChips, lobbyGeom } from '../components/lotr/OpeningsV2'
@@ -53,7 +53,8 @@ export function LotrLobbyScreen({ game }: { game: GameHook }) {
     const base = p.id === host?.id ? `Host · ${r}` : r
     return p.connected === false ? `${base} · away` : base
   }
-  const lit = (p?: LotrPlayer) => (!p ? '' : p.id === myPlayerId ? 'y' : 'o') as 'y' | 'o' | ''
+  // once sides are set each beacon burns its side's colour; drawn at random, yours amber and theirs ember until the start
+  const lit = (p?: LotrPlayer) => (!p ? '' : sideOf(p) ? sideLit(sideOf(p)) : p.id === myPlayerId ? 'y' : 'o')
   const nameOf = (p: LotrPlayer) => (p.id === myPlayerId ? `${p.name} · you` : p.name)
 
   return (

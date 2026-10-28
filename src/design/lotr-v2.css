@@ -10,7 +10,7 @@
 .lotr .v2 .cd { position: absolute; border-radius: 4px; background: #E9E3D6; color: #1E1C1A; border: 1px solid #1E1C1A; box-shadow: 0 4px 0 #08090F;
   padding: 0; text-align: left; display: block; }
 .lotr .v2 .cd.sel { transform: translateY(-12px); box-shadow: 0 0 0 2.5px #FFB547, 0 0 22px rgba(255, 181, 71, .45), 0 12px 0 -2px #08090F; }
-.lotr .v2 .cd .win { position: relative; margin: 3px 3px 0; border-radius: 2px 2px 3px 3px; overflow: hidden; background: var(--tc);
+.lotr .v2 .cd .win { position: absolute; left: 0; right: 0; top: 0; margin: 0; border-radius: 3px 3px 0 0; overflow: hidden; background: var(--tc);
   background-image: repeating-linear-gradient(135deg, rgba(0, 0, 0, .07) 0 2px, transparent 2px 6px); }
 .lotr .v2 .cd .pl { position: absolute; left: 0; right: 0; bottom: 0; background: var(--tc);
   background-image: repeating-linear-gradient(135deg, rgba(0, 0, 0, .08) 0 2px, transparent 2px 6px); color: var(--tk);
@@ -27,7 +27,8 @@
 .lotr .v2 .cd .cb.short { background: #1A1A1E; box-shadow: 0 0 0 1.5px rgba(243, 238, 228, .38); color: #BCB6AB; }
 .lotr .v2 .cd .ctag { position: absolute; left: 50%; top: -9px; transform: translateX(-50%); height: 22px; padding: 0 8px; border-radius: 11px; color: #1A0A06;
   font: 800 11px/22px 'Work Sans'; letter-spacing: .04em; white-space: nowrap; z-index: 4; box-shadow: 0 0 0 2px #1A1A1E; }
-.lotr .v2 .cd.dim { opacity: .45; }
+/* not your turn: the card dims under a veil, its price stays readable (the user's call, 2026-10-28) */
+.lotr .v2 .cd.dim::after { content: ''; position: absolute; inset: -1px; border-radius: 4px; background: rgba(26, 26, 30, .55); z-index: 2; pointer-events: none; }
 
 /* the structure's minis (U.mini) */
 .lotr .v2 .mi { position: absolute; border-radius: 3px; background: var(--tc);
@@ -35,7 +36,10 @@
 .lotr .v2 .mi.dn { background: #3A3A44; border: 1px solid #08090F; }
 .lotr .v2 .mi.av { box-shadow: 0 0 0 1.5px #F3EEE4; }
 .lotr .v2 .mi.av.on { box-shadow: 0 0 0 2px #FFB547, 0 0 12px rgba(255, 181, 71, .5); }
-.lotr .v2 .mi.gone { background: none; border: 1.5px dashed rgba(243, 238, 228, .22); }
+/* a taken slot leaves nothing behind (the user's call, 2026-10-28; design drew a dashed outline) */
+.lotr .v2 .mi.gone { visibility: hidden; }
+/* a face-up card that can't be taken yet still opens its read */
+.lotr .v2 button.mi { padding: 0; }
 
 /* braziers (U.bowls) */
 .lotr .v2 .bowl { position: absolute; width: 30px; height: 36px; display: block; transform-origin: 0 100%; }
@@ -98,8 +102,12 @@
   font: 700 10.5px/1 'Work Sans'; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
 .lotr .v2 .rlab .nm.me { box-shadow: 0 0 0 1.5px #FFB547; }
 .lotr .v2 .rlab .nm.them { box-shadow: 0 0 0 1.5px #E5664A; }
+/* a held Region's label rings in its holder's side's colour, whoever is looking */
+.lotr .v2 .rlab .nm.fel { box-shadow: 0 0 0 1.5px #B6CFEA; }
+.lotr .v2 .rlab .nm.sau { box-shadow: 0 0 0 1.5px #E5664A; }
 .lotr .v2 .rlab .nm.sel { background: #F3EEE4; color: #1A1A1E; box-shadow: 0 0 0 2px #F3EEE4, 0 0 18px rgba(243, 238, 228, .35); }
-.lotr .v2 .rlab .us { display: flex; align-items: center; gap: 1px; font: 800 12px/1 'Work Sans'; }
+/* round 1's .us (a red triangle drawn with borders) must not reach the v2 labels */
+.lotr .v2 .rlab .us { display: flex; align-items: center; gap: 1px; font: 800 12px/1 'Work Sans'; width: auto; height: auto; border: 0; }
 .lotr .v2 .dl { height: 18px; padding: 0 5px; border-radius: 9px; font: 800 11px/18px 'Work Sans'; margin-left: 3px; }
 
 /* a Landmark tile */
@@ -127,6 +135,9 @@
 .lotr .v2 .bowl .glow { position: absolute; left: -15px; top: -30px; width: 60px; height: 60px; border-radius: 50%; opacity: 0; pointer-events: none;
   background: radial-gradient(rgba(255, 181, 71, .45), rgba(0, 0, 0, 0) 70%); }
 .lotr .v2 .bowl.o .glow { background: radial-gradient(rgba(229, 102, 74, .45), rgba(0, 0, 0, 0) 70%); }
+/* the Fellowship's blue fire (the user's call, 2026-10-28): a white core, pale blue, a deep blue edge */
+.lotr .v2 .bowl.b b, .lotr .v2 .bowl b.out.b { background: radial-gradient(circle at 50% 70%, #F4F9FF 0 25%, #8EC3F4 26% 60%, #3F74BE 61%); box-shadow: 0 0 16px 4px rgba(142, 195, 244, .3); }
+.lotr .v2 .bowl.b .glow { background: radial-gradient(rgba(142, 195, 244, .45), rgba(0, 0, 0, 0) 70%); }
 .lotr .v2 .bowl .smoke { position: absolute; left: 11px; bottom: 14px; width: 8px; height: 12px; border-radius: 50%; background: rgba(188, 182, 171, .6); filter: blur(2px); opacity: 0; }
 .lotr .v2 .bowl > i { transform-origin: 50% 50%; }
 @keyframes lotr-flicker { from { transform: scaleY(.94) } to { transform: scaleY(1.06) } }

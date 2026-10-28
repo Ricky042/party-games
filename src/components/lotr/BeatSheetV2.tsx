@@ -1,18 +1,18 @@
 // Duel for Middle-earth, round 2: where the map beats play (MAP_BEATS.md: the choice sheet's geometry, no buttons;
 // final_A/lotr/v2 motion M5–M8, M36). After your own map choice it stays; for every other map event it rises (with an
 // ember edge for the other player's). The map is the round 2 map; each beat's pieces fly over it at design's timings.
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { LotrState, Region } from '../../types/lotr'
 import { LANDMARKS, REGIONS } from '../../data/lotrCards'
 import { opponentOf } from '../../utils/lotrLogic'
-import { AMB, EMB, INK } from './Card'
+import { AMB, EMB, INK, mapCol } from './Card'
 import { LandmarkScene } from './art'
 import { Mark } from './Parts'
-import { MapV2, RG, mapFit } from './MapV2'
+import { MapV2, RG, mapFit, sidePattern } from './MapV2'
 import type { Board as ViewBoard } from './MapV2'
 import { Head, Note, Panel } from './Sheet'
-import { an } from './motion'
+import { T, an } from './motion'
 import type { Frame } from './frame'
 
 export interface Board { units: LotrState['units']; fortresses: LotrState['fortresses'] }
@@ -60,11 +60,14 @@ export function applyToBoard(b: Board, a: MapAnim, enemyOf: (pid: string) => str
 
 const present = (b: Board, pid: string, r: Region) => (b.units[r]?.[pid] ?? 0) > 0 || b.fortresses[r].includes(pid)
 
-/** Whether a beat leaves its Region with a different holder (M36). */
-export function changesHands(before: Board, after: Board, r: Region, by: string, enemy: string) {
-  const was = present(before, by, r) ? 'by' : present(before, enemy, r) ? 'enemy' : ''
-  const now = present(after, by, r) ? 'by' : present(after, enemy, r) ? 'enemy' : ''
-  return was !== now && now !== ''
+/**
+ * The Region's new holder as this phone shows it, if a beat changes it (M36), else null. The map shows a Region as
+ * yours whenever you are present in it (boardOf), so a fortress Priya adds where your units stand changes nothing.
+ */
+export function newHolder(before: Board, after: Board, r: Region, me: string, them: string): string | null {
+  const own = (b: Board) => (present(b, me, r) ? me : present(b, them, r) ? them : '')
+  const was = own(before), now = own(after)
+  return was !== now && now ? now : null
 }
 
 /**
@@ -108,8 +111,14 @@ export function BeatMapV2({ st, me, board, anim, still, x, y, w, h }: {
   const target = !anim ? null : anim.kind === 'move' ? anim.to : anim.region
   const sideOf = (pid: string) => st.players[pid]?.side ?? (pid === me ? 'fellowship' : 'sauron')
   const unitMark = (pid: string) => (sideOf(pid) === 'fellowship' ? 'parts/unitFellowship' : 'parts/unitSauron')
-  const after = anim ? applyToBoard(board, anim, pid => opponentOf(st, pid)) : board
-  const hands = !!anim && !!target && changesHands(board, after, target, anim.by, opponentOf(st, anim.by))
+  const enemyOf = (pid: string) => opponentOf(st, pid)
+  const after = anim ? applyToBoard(board, anim, enemyOf) : board
+  const holder = anim && target ? newHolder(board, after, target, me, opponentOf(st, me)) : null
+  const hands = !!holder
+  // the labels count along with the beat: each unit as it lands, each pair as it goes, the fortress as it pops
+  const [mid, setMid] = useState<{ key: number; b: Board } | null>(null)
+  const labels = anim && !still && mid?.key === anim.key ? mid.b : board
+  const who = (pid: string) => (pid === me ? 'me' : 'them')
 
   useEffect(() => {
     const root = ref.current
@@ -117,16 +126,48 @@ export function BeatMapV2({ st, me, board, anim, still, x, y, w, h }: {
     const q = (s: string) => root.querySelector(s) as HTMLElement | null
     const qa = (s: string) => [...root.querySelectorAll(s)] as HTMLElement[]
     const [tx, ty] = fit.at(target)
+    const timers: number[] = []
+    let cur = board
+    const at = (ms: number, f: (b: Board) => Board, pop?: string) => timers.push(window.setTimeout(() => {
+      cur = f(cur)
+      setMid({ key: anim.key, b: cur })
+      if (pop) requestAnimationFrame(() => an(root.querySelector(`[data-region="${target}"] ${pop}`), [{ transform: 'scale(0)' }, { transform: 'scale(1.25)', offset: 0.6 }, { transform: 'scale(1)' }], 260, 0, 'land'))
+    }, T(ms)))
+    const units = (r: Region, pid: string, n: number) => (b: Board): Board => {
+      const u = JSON.parse(JSON.stringify(b.units)) as Board['units']
+      const v = (u[r]?.[pid] ?? 0) + n
+      if (v > 0) u[r] = { ...u[r], [pid]: v }; else if (u[r]) delete u[r][pid]
+      return { units: u, fortresses: b.fortresses }
+    }
+    const fort = (r: Region, pid: string) => (b: Board): Board => ({ units: b.units, fortresses: { ...b.fortresses, [r]: b.fortresses[r].includes(pid) ? b.fortresses[r] : [...b.fortresses[r], pid] } })
+    const enemy = enemyOf(anim.by)
     let t0 = 0
-    // M5: the tile drops onto its Region from above the screen, 1.2 → 1 (460 land); holds; shrinks into a pin by the label (320 settle at 900)
+    // M5: the tile drops onto its Region from above the screen, 1.2 → 1 (460 land); holds; shrinks into a pin by the
+    // label (320 settle at 900); the fortress pops in the label itself at 1100, where it stays
     if (anim.kind === 'landmark') {
       an(q('[data-fx="tile"]'), [{ transform: `translate(0,${-ty - 140}px) scale(1.2)`, opacity: 1 }, { transform: 'none', opacity: 1, offset: 0.33 }, { transform: 'none', opacity: 1, offset: 0.73 },
-        { transform: 'translate(46px,-24px) scale(.2)', opacity: 1 }], 1220, 0, 'land')
-      an(q('[data-fx="fort"]'), [{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(1.25)', opacity: 1, offset: 0.6 }, { transform: 'scale(1)', opacity: 1 }], 260, 1100, 'land')
+        { transform: 'translate(46px,-24px) scale(.2)', opacity: 0 }], 1220, 0, 'land')
+      at(1100, fort(anim.region, anim.by), `[data-f="${who(anim.by)}"]`)
       t0 = 1300
     }
-    // M6: each unit drops into the Region from 40 px above (300 land), 90 apart
-    qa('[data-fx="drop"]').forEach((el, i) => an(el, [{ transform: 'translateY(-40px)', opacity: 0 }, { transform: 'none', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 0 }], 520, t0 + i * 90, 'land'))
+    if (anim.kind === 'fortress') at(0, fort(anim.region, anim.by), `[data-f="${who(anim.by)}"]`)
+    // M6: each unit drops from 40 px above onto the label's count (300 land), 90 apart; the count rolls as it lands
+    const label = q(`[data-region="${target}"]`)
+    const rb = root.getBoundingClientRect()
+    const spot = () => {
+      const el = label?.querySelector(`[data-u="${who(anim.by)}"]`) ?? label?.querySelector('.us') ?? label
+      const r = el?.getBoundingClientRect()
+      return r ? [r.left - rb.left + Math.min(r.width, 16) / 2, r.top - rb.top + r.height / 2] : [tx, ty + 14]
+    }
+    const [sx, sy] = spot()
+    qa('[data-fx="drop"]').forEach((el, i) => {
+      const dx = sx - 9 - el.offsetLeft, dy = sy - 9 - el.offsetTop
+      an(el, [{ transform: `translate(${dx}px,${dy - 40}px)`, opacity: 0 }, { transform: `translate(${dx}px,${dy}px)`, opacity: 1, offset: 0.6 }, { transform: `translate(${dx}px,${dy}px) scale(.6)`, opacity: 0 }], 520, t0 + i * 90, 'land')
+      at(t0 + i * 90 + 300, units(target, anim.by, 1), i === 0 ? `[data-u="${who(anim.by)}"]` : undefined)
+    })
+    if (anim.kind === 'remove') at(360, b => (anim.what === 'unit' ? units(anim.region, enemy, -1)(b) : { units: b.units, fortresses: { ...b.fortresses, [anim.region]: b.fortresses[anim.region].filter(id => id !== enemy) } }))
+    // a moving unit leaves its count as it lifts and joins the other as it lands
+    if (anim.kind === 'move') { at(140, units(anim.from, anim.by, -1)); at(780, units(anim.to, anim.by, 1), `[data-u="${who(anim.by)}"]`) }
     // M8: the unit lifts 8 px (140 settle); the trail draws (640 slide at 140); the unit follows the curve, growing 1.25× mid-flight; lands with a dust ring (260 land at 780)
     if (anim.kind === 'move') {
       const [ax, ay] = fit.at(anim.from)
@@ -152,6 +193,8 @@ export function BeatMapV2({ st, me, board, anim, still, x, y, w, h }: {
       const dx = i % 2 ? -14 : 14
       an(el, [{ transform: 'none', opacity: 1 }, { transform: `translateX(${dx}px)`, opacity: 1, offset: 0.46 }, { transform: `translateX(${dx}px) scale(0)`, opacity: 0 }], 480, at, 'in')
     })
+    const pairs = 'fought' in anim ? anim.fought : 0
+    for (let k = 0; k < pairs; k++) at(t0 + k * 120 + 300, b => units(target, enemy, -1)(units(target, anim.by, -1)(b)))
     qa('[data-fx="flash"]').forEach((el, i) => an(el, [{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(1.5)', opacity: 1 }, { transform: 'scale(2)', opacity: 0 }], 360, t0 + 200 + i * 120, 'linear'))
     // removing a unit or a fortress: it shrinks and fades with a flash (240 in)
     if (anim.kind === 'remove') {
@@ -163,6 +206,9 @@ export function BeatMapV2({ st, me, board, anim, still, x, y, w, h }: {
       const fight = 'fought' in anim && anim.fought ? 520 + 120 * (anim.fought - 1) : 0
       an(root.querySelector('[data-fx="wipe"]'), [{ transform: 'scale(0)' }, { transform: 'scale(1)' }], 600, t0 + fight, 'settle', { keep: true })
     }
+    // and at the end the labels hold exactly what the board will
+    at(Math.max(0, mapBeatMs(anim, hands) - 40), () => after)
+    return () => timers.forEach(clearTimeout)
   }, [anim?.key, still]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const pieces: ReactNode[] = []
@@ -178,7 +224,7 @@ export function BeatMapV2({ st, me, board, anim, still, x, y, w, h }: {
       pieces.push(<span key={`fl${k}`} data-fx="flash" className="abs" style={{ left: tx - 17, top: ty + 8, width: 34, height: 34, borderRadius: '50%', background: `radial-gradient(#FFF0B8,${EMB} 45%,rgba(229,102,74,0) 70%)`, opacity: 0 }} />)
     }
     if (anim.kind === 'remove') {
-      pieces.push(<span key="gone" data-fx="gone" className="abs" style={{ left: tx - 10, top: ty + 12 }}>{anim.what === 'unit' ? <Mark name={unitMark(enemy)} size={20} /> : <Mark name="parts/fortress" size={20} color={sideOf(enemy) === mySide ? AMB : EMB} />}</span>)
+      pieces.push(<span key="gone" data-fx="gone" className="abs" style={{ left: tx - 10, top: ty + 12 }}>{anim.what === 'unit' ? <Mark name={unitMark(enemy)} size={20} /> : <Mark name="parts/fortress" size={20} color={mapCol(sideOf(enemy))} />}</span>)
       pieces.push(<span key="flash" data-fx="flash" className="abs" style={{ left: tx - 17, top: ty + 6, width: 34, height: 34, borderRadius: '50%', background: `radial-gradient(#FFF0B8,${EMB} 45%,rgba(229,102,74,0) 70%)`, opacity: 0 }} />)
     }
     if (anim.kind === 'move') {
@@ -194,13 +240,12 @@ export function BeatMapV2({ st, me, board, anim, still, x, y, w, h }: {
           <div className="tn"><Mark name="parts/landmark" size={14} />{LANDMARKS[anim.id].name}</div>
         </div>,
       )
-      pieces.push(<span key="fort" data-fx="fort" className="abs" style={{ left: tx + 30, top: ty - 30, opacity: 0 }}><Mark name="parts/fortress" size={20} color={anim.by === me ? AMB : EMB} /></span>)
     }
   }
-  const wipeFor = hands && target && anim && !still ? anim.by : null
+  const wipeFor = holder && target && anim && !still ? holder : null
   return (
     <div ref={ref} className="abs" style={{ left: 0, top: 0 }}>
-      <MapV2 x={x} y={y} w={w} h={h} board={toView(st, me, board)} mySide={mySide} hl={focus} sel={target ? [target] : []}
+      <MapV2 x={x} y={y} w={w} h={h} board={toView(st, me, labels)} fills={toView(st, me, board)} mySide={mySide} hl={focus} sel={target ? [target] : []}
         layer={id => (
           <>
             {anim?.kind === 'move' && !still && (() => {
@@ -209,7 +254,7 @@ export function BeatMapV2({ st, me, board, anim, still, x, y, w, h }: {
             })()}
             {wipeFor && target && <>
               <clipPath id={`wp${id}`}><circle data-fx="wipe" cx={RG[target].c[0]} cy={RG[target].c[1]} r="260" style={{ transformBox: 'fill-box', transformOrigin: 'center', transform: 'scale(0)' }} /></clipPath>
-              <polygon points={RG[target].p} fill={wipeFor === me ? `url(#dt${id})` : `url(#ht${id})`} stroke="#0B0E1A" strokeWidth="3" clipPath={`url(#wp${id})`} />
+              <polygon points={RG[target].p} fill={sidePattern(sideOf(wipeFor), id)} stroke="#0B0E1A" strokeWidth="3" clipPath={`url(#wp${id})`} />
             </>}
           </>
         )} />

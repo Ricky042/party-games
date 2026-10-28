@@ -14,7 +14,7 @@ import { Coin, Mark } from './Parts'
 import { RACE_NAME } from './view'
 import { Fx, T, an, arc, boxIn, reduced, setSpeed } from './motion'
 import type { Box } from './motion'
-import { applyToBoard, changesHands, mapBeatMs } from './BeatSheetV2'
+import { applyToBoard, mapBeatMs, newHolder } from './BeatSheetV2'
 import type { Board, MapAnim, SheetState } from './BeatSheetV2'
 import { summarize } from './PopupsV2'
 import type { MoveSummary } from './PopupsV2'
@@ -125,6 +125,17 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
   const Fref = useRef(F)
   Fref.current = F
   latest.current = gs
+  const handoff = useRef<(() => void) | null>(null)
+  // New events are seen while rendering, so the very first frame with them already shows the state as it was: the
+  // effect below would otherwise let one render through with the new state (a road token hopping forward then
+  // back, counts rolling early, front cards sliding and back).
+  const lastGs = useRef<LotrState | null>(gs)
+  const pending = useRef<LotrState | null>(null)
+  if (gs !== lastGs.current) {
+    const pre = lastGs.current
+    lastGs.current = gs
+    if (gs && pre && seen.current != null && gs.phase !== 'lobby' && !running.current && (gs.events ?? []).some(e => e.n > (seen.current ?? 0))) pending.current = pre
+  }
   useEffect(() => () => { timers.current.forEach(clearTimeout); setSpeed(1) }, [])
   useEffect(() => {
     viewRef.current = view
@@ -155,6 +166,7 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
 
   // ── new events arrive ────────────────────────────────────────────────────────────────────────────
   useLayoutEffect(() => {
+    pending.current = null
     if (!gs) return
     const pre = prevState.current
     prevState.current = gs
@@ -317,7 +329,7 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
     const before = boardRef.current ?? { units: b.pre.units, fortresses: b.pre.fortresses }
     const after = applyToBoard(before, anim, pid => opponentOf(s, pid))
     const target = anim.kind === 'move' ? anim.to : anim.region
-    const hands = changesHands(before, after, target, anim.by, opponentOf(s, anim.by))
+    const hands = !!newHolder(before, after, target, me, opponentOf(s, me))
     if (sheetRef.current) {
       const head = headerFor(b, anim)
       setSheet(x => (x ? { ...x, ...head } : x))
@@ -460,7 +472,12 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
     switch (c.colour) {
       case 'blue': return { box: box(sideOf(by) === 'fellowship' ? '[data-tok="fr"]' : '[data-tok="naz"]'), scale: 0.18 }
       case 'green': return { box: box(`[data-brazier="${c.race}"]`), scale: 0.14 }
-      case 'grey': return { box: box(`${playerBar(by)} [data-skills]`) ?? box(`[data-coin="${by}"]`), scale: 0.16 }
+      // a first skill card goes where its box will open: the start of the bar's chips
+      case 'grey': {
+        const chips = box(`${playerBar(by)} [data-chips]`)
+        const start = chips && { x: chips.x, y: chips.y, w: 40, h: chips.h, cx: chips.x + 20, cy: chips.cy }
+        return { box: box(`${playerBar(by)} [data-skills]`) ?? start ?? box(`[data-coin="${by}"]`), scale: 0.16 }
+      }
       case 'yellow': return { box: { x: F.W / 2 - 20, y: F.H * 0.42, w: 40, h: 40, cx: F.W / 2, cy: F.H * 0.42 + 20 }, scale: 0.5 }
       default: return { box: { x: F.W / 2 - 20, y: F.H * 0.4, w: 40, h: 40, cx: F.W / 2, cy: F.H * 0.4 + 20 }, scale: 0.3 }
     }
@@ -480,11 +497,15 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
     const src = fromRead ?? box(`[data-slot="${ev.slot}"]`) ?? { x: Fref.current.W / 2 - 40, y: Fref.current.H * 0.55, w: 80, h: 120, cx: Fref.current.W / 2, cy: Fref.current.H * 0.55 + 60 }
     setShown(sh => ({ ...sh, gaps: [...sh.gaps, ev.slot], coins: sh.coins ? { ...sh.coins, [ev.by]: (sh.coins[ev.by] ?? 0) - ev.paid } : null,
       layout: (sh.layout ?? pre.layout).map((t, k) => (k === ev.slot ? { ...t, taken: true } : t)) }))
-    const face = <CardFace c={c} x={0} y={0} w={src.w} h={src.h} wh={fromRead ? Math.round(src.w * 1.02) : 'auto'} ph={fromRead ? undefined : Math.round(Math.min(src.w * 0.26, 28))} />
+    const face = <CardFace c={c} x={0} y={0} w={src.w} h={src.h} wh={fromRead ? 'fit' : 'auto'} ph={fromRead ? undefined : Math.round(Math.min(src.w * 0.26, 28))} />
+    // the read's card stays up until this flight takes its place
+    const takeOver = () => { const f = handoff.current; handoff.current = null; f?.() }
+    if (!fromRead) takeOver()
     if (ev.what === 'discard') {
       // M4: the card turns face down (scaleX 1 → 0, back in), drops below the screen (320 in at 280); its coins arc onto your coin at 420
       coinSrc.current = { cx: src.cx, cy: src.cy }
       put(920, <Fx x={src.x} y={src.y} z={30} play={el => {
+        takeOver()
         an(el.firstElementChild, [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], 140, 0, 'in')
         an(el.lastElementChild, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)', offset: 0.3 }, { transform: 'scaleX(1)', offset: 0.5 }, { transform: `translateY(${Fref.current.H - src.y}px) scale(.5)` }], 600, 140, 'in')
       }}>
@@ -500,13 +521,13 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
     const dx = d.cx - src.cx, dy = d.cy - src.cy
     if (c.colour === 'yellow') coinSrc.current = { cx: d.cx, cy: d.cy }
     put(lift + 520 + 300, <Fx x={src.x} y={src.y} z={30} play={el => {
+      takeOver()
       if (!yours || !fromRead) {
         an(el, [{ transform: 'none' }, { transform: 'translateY(-14px)' }], 220, 0, 'settle')
         an(el.querySelector('.cd'), [{ boxShadow: '0 4px 0 #08090F' }, { boxShadow: `0 0 0 2.5px ${ring},0 0 22px ${ring}66` }], 220, 0, 'settle')
       }
       const kf = arc(dx, dy - (yours && fromRead ? 0 : -14), 90, 1, c.colour === 'yellow' ? 0.6 : dest.scale)
-      if (c.colour === 'yellow') kf.forEach((k, i) => { k.opacity = i / (kf.length - 1) > 0.5 ? 0 : 1 })
-      else { kf[kf.length - 2].opacity = 1; kf[kf.length - 1].opacity = 0 }
+      kf[kf.length - 2].opacity = 1; kf[kf.length - 1].opacity = 0
       an(el.firstElementChild, kf, 520, yours && fromRead ? 120 : lift, 'settle')
     }}>
       <div style={{ position: 'relative', width: src.w, height: src.h, transformOrigin: '50% 50%' }}>{face}</div>
@@ -518,7 +539,8 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
       if (c.colour === 'blue') an(rootRef.current?.querySelector(sideOf(ev.by) === 'fellowship' ? '[data-tok="fr"]' : '[data-tok="naz"]'), [{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], 280, 0, 'land')
       if (c.colour === 'grey') at(40, () => an(rootRef.current?.querySelector(`${playerBar(ev.by)} [data-skills]`), [{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], 260, 0, 'land'))
     })
-    // M1y: the card breaks into its coins mid-screen (the coins event arcs them onto the coin)
+    // M1y: the card reaches mid-screen and breaks into its coins there: the coins beat starts as it fades, no pause
+    if (c.colour === 'yellow') return land - 70
     return land + (c.colour === 'blue' ? 280 : c.colour === 'grey' ? 300 : 0)
   }
 
@@ -606,7 +628,8 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
     const cw = (F.W - 32 - (n - 1) * 16) / n
     const s = (F.c ? 76 : 96) * (n > 2 ? 0.8 : 1)
     const dest = box(`${playerBar(by)} [data-tokens]`) ?? box(`${playerBar(by)} [data-coin]`)
-    if (yours) put(1000, <Fx x={0} y={top} z={29} play={el => an(el, [{ transform: 'none' }, { transform: `translateY(${F.H - top}px)` }], 300, 700, 'slide')}>
+    // C4's sheet stays up until this one takes its place
+    if (yours) put(1000, <Fx x={0} y={top} z={29} play={el => { const f = handoff.current; handoff.current = null; f?.(); an(el, [{ transform: 'none' }, { transform: `translateY(${F.H - top}px)` }], 300, 700, 'slide') }}>
       <div style={{ width: F.W, height: F.H - top, background: '#1A1A1E', borderRadius: '16px 16px 0 0', boxShadow: '0 -1px 0 rgba(243,238,228,.14)' }} />
     </Fx>)
     options.forEach((t, k) => {
@@ -739,5 +762,16 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
   /** Play or Discard from the read: the take flies from the read's card (M1, M4). */
   const fromRead = (b: Box | null) => { readBox.current = b }
 
-  return { shown, pieces, busy, popup, closePopup, catchUp, watch, showTable, flush: showTable, sheet, mapAnim, mapStill, board, skip, markChoice, fromRead, skipOpening }
+  /**
+   * What stands on screen until a beat's own piece replaces it (the read's card, the Alliance sheet): `f` runs as that
+   * piece appears, so nothing blinks out between the two.
+   */
+  const handOff = (f: (() => void) | null) => { handoff.current = f }
+
+  const pre = pending.current
+  const shownNow: Shown = pre
+    ? { ...shown, road: roadOf(pre), coins: Object.fromEntries(pre.seatOrder.map(id => [id, pre.players[id]?.coins ?? 0])), lit: litKeys(pre), layout: pre.layout,
+        chapter: pre.chapter, players: playersOf(pre), myTurn: pre.turn === me && pre.phase === 'playing' }
+    : shown
+  return { shown: shownNow, pieces, busy: busy || !!pre, popup, closePopup, catchUp, watch, showTable, flush: showTable, sheet, mapAnim, mapStill, board, skip, markChoice, fromRead, skipOpening, handOff }
 }

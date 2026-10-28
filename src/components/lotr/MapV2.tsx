@@ -7,7 +7,7 @@ import type { LotrState, Region } from '../../types/lotr'
 import { REGIONS, REGION_NAMES } from '../../data/lotrCards'
 import { isPresent, unitsIn } from '../../utils/lotrLogic'
 import { W } from './art'
-import { AMB, EMB, INK, Tok } from './Card'
+import { AMB, EMB, INK, Tok, mapCol } from './Card'
 import { Mark, REGION_MARK } from './Parts'
 import { Roll } from './Roll'
 
@@ -27,6 +27,9 @@ const VB = [16, 12, 410, 560] as const
 let TERRAIN: string | null = null, SEA: string | null = null
 const terrain = () => (TERRAIN ??= W.mapTerrain('m'))
 const sea = () => (SEA ??= W.mapSea())
+
+/** A Region's pattern by its holder's side: the Fellowship's blue dots, Sauron's red hatching (whoever is looking). */
+export const sidePattern = (s: 'fellowship' | 'sauron', id: string) => (s === 'sauron' ? `url(#ht${id})` : `url(#dt${id})`)
 
 export interface RegionView { o?: 'me' | 'them'; u?: number; f?: boolean; them?: { u: number; f: boolean } }
 export type Board = Partial<Record<Region, RegionView>>
@@ -68,9 +71,11 @@ export interface MapV2Props {
   style?: CSSProperties
   /** drawn in the map's own coordinates, over the Regions (the beats' wipes, trails) */
   layer?: (id: string) => ReactNode
+  /** whose pattern each Region shows, when it differs from the labels' board (a beat's wipe has yet to repaint it) */
+  fills?: Board
 }
 
-export function MapV2({ x, y, w, h, board, mySide, hl = [], sel = [], add = {}, lose = {}, arrow, onRegion, style, layer }: MapV2Props) {
+export function MapV2({ x, y, w, h, board, mySide, hl = [], sel = [], add = {}, lose = {}, arrow, onRegion, style, layer, fills }: MapV2Props) {
   const id = useId().replace(/:/g, '')
   const { s, ox, oy, at } = mapFit(x, y, w, h)
   const theirSide = mySide === 'fellowship' ? 'sauron' : 'fellowship'
@@ -86,7 +91,7 @@ export function MapV2({ x, y, w, h, board, mySide, hl = [], sel = [], add = {}, 
       <svg className="abs" style={{ left: ox, top: oy }} width={VB[2] * s} height={VB[3] * s} viewBox={VB.join(' ')} role="img" aria-label="Map of Middle-earth">
         <defs>
           <pattern id={`ht${id}`} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#3A2329" /><line x1="0" y1="0" x2="0" y2="7" stroke="#5E323C" strokeWidth="2.5" /></pattern>
-          <pattern id={`dt${id}`} width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#3A3324" /><circle cx="4" cy="4" r="1.2" fill="#66542E" /></pattern>
+          <pattern id={`dt${id}`} width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#1F2A3E" /><circle cx="4" cy="4" r="1.2" fill="#4A6488" /></pattern>
           <clipPath id={`cl${id}`}><path d={COAST} /></clipPath>
           <marker id={`ar${id}`} viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill={AMB} /></marker>
         </defs>
@@ -95,8 +100,9 @@ export function MapV2({ x, y, w, h, board, mySide, hl = [], sel = [], add = {}, 
         <path d={COAST} fill="none" stroke="#3A4A6A" strokeWidth="6" opacity=".5" />
         <g clipPath={`url(#cl${id})`}>
           {REGIONS.map(k => {
-            const b = board[k] ?? {}
-            const fill = b.o === 'me' ? `url(#dt${id})` : b.o === 'them' ? `url(#ht${id})` : '#2A2C3E'
+            const b = (fills ?? board)[k] ?? {}
+            const holder = b.o === 'me' ? mySide : b.o === 'them' ? theirSide : null
+            const fill = holder ? sidePattern(holder, id) : '#2A2C3E'
             const dim = hl.length > 0 && !hl.includes(k) && !sel.includes(k)
             return <polygon key={k} points={RG[k].p} fill={fill} stroke="#0B0E1A" strokeWidth="3" strokeLinejoin="round" opacity={dim ? 0.45 : undefined}
               onClick={pick(k)} style={pick(k) ? { cursor: 'pointer' } : undefined} />
@@ -121,14 +127,14 @@ export function MapV2({ x, y, w, h, board, mySide, hl = [], sel = [], add = {}, 
         const label = `${REGION_NAMES[k]}${b.o ? `, ${b.o === 'me' ? 'yours' : 'theirs'}: ${b.u ?? 0} units${b.f ? ' and a fortress' : ''}` : ', empty'}`
         return (
           <Tag key={k} className="rlab" style={{ left: px, top: py }} onClick={pick(k)} aria-label={label} aria-pressed={Tag === 'button' ? isSel : undefined} data-region={k}>
-            <span className={`nm ${isSel ? 'sel' : b.o ?? ''}`}>{side && <Tok side={side} s={15} />}<Mark name={REGION_MARK[k]} size={13} />{REGION_NAMES[k]}</span>
+            <span className={`nm ${isSel ? 'sel' : side ? (side === 'sauron' ? 'sau' : 'fel') : ''}`}>{side && <Tok side={side} s={15} />}<Mark name={REGION_MARK[k]} size={13} />{REGION_NAMES[k]}</span>
             {(b.u || b.f || a || b.them) && (
               <span className="us">
-                {!!b.u && <><Mark name={unitMark(b.o!)} size={16} /><Roll value={b.u} /></>}
-                {b.f && <Mark name="parts/fortress" size={16} color={b.o === 'me' ? AMB : EMB} />}
+                {!!b.u && <span data-u={b.o} style={{ display: 'flex', alignItems: 'center', gap: 1 }}><Mark name={unitMark(b.o!)} size={16} /><Roll value={b.u} /></span>}
+                {b.f && <span data-f={b.o} style={{ display: 'flex' }}><Mark name="parts/fortress" size={16} color={mapCol(side)} /></span>}
                 {b.them && <>
-                  {!!b.them.u && <><Mark name={unitMark(b.o === 'me' ? 'them' : 'me')} size={16} /><Roll value={b.them.u} /></>}
-                  {b.them.f && <Mark name="parts/fortress" size={16} color={b.o === 'me' ? EMB : AMB} />}
+                  {!!b.them.u && <span data-u={b.o === 'me' ? 'them' : 'me'} style={{ display: 'flex', alignItems: 'center', gap: 1 }}><Mark name={unitMark(b.o === 'me' ? 'them' : 'me')} size={16} /><Roll value={b.them.u} /></span>}
+                  {b.them.f && <span data-f={b.o === 'me' ? 'them' : 'me'} style={{ display: 'flex' }}><Mark name="parts/fortress" size={16} color={mapCol(side === 'sauron' ? 'fellowship' : 'sauron')} /></span>}
                 </>}
                 {!!a && <span className="dl" style={{ background: AMB, color: '#2A1806' }}>+{a}</span>}
                 {!!l && <span className="dl" style={{ background: EMB, color: '#1A0A06' }}>−{l}</span>}

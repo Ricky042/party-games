@@ -6,7 +6,7 @@ import { an } from './motion'
 import type { Side } from '../../types/lotr'
 import { AGE_SHAPES, AGE_SPAN } from '../duel/shapes'
 import { BANDS, World } from './art'
-import { AMB, INK, MUT, Tok } from './Card'
+import { AMB, INK, MUT, Tok, sideLit } from './Card'
 import { Mark } from './Parts'
 import { Bowl } from './TableV2'
 import type { Lit } from './TableV2'
@@ -65,12 +65,13 @@ export function Seat({ F, left, side, lit, name, role, faded, flip, flipDelay = 
       <div style={{ position: 'relative', width: 30, height: 36, transform: 'scale(1.6)', transformOrigin: '50% 100%', marginBottom: 12 }}>
         {/* M28: a player joins: the flame grows from 0 (360 land), the glow blooms (500 settle) */}
         {lit && <span key={`g${lit}`} aria-hidden style={{ position: 'absolute', left: -15, top: -24, width: 60, height: 60, borderRadius: '50%', pointerEvents: 'none',
-          background: `radial-gradient(${lit === 'o' ? 'rgba(229,102,74,.45)' : 'rgba(255,181,71,.45)'},rgba(0,0,0,0) 70%)`, animation: 'lotr-bloom 500ms cubic-bezier(.2,.8,.2,1) both' }} />}
+          background: `radial-gradient(${lit === 'o' ? 'rgba(229,102,74,.45)' : lit === 'b' ? 'rgba(142,195,244,.45)' : 'rgba(255,181,71,.45)'},rgba(0,0,0,0) 70%)`, animation: 'lotr-bloom 500ms cubic-bezier(.2,.8,.2,1) both' }} />}
         <div key={lit} style={lit ? { animation: 'lotr-flare 360ms cubic-bezier(.3,1.4,.5,1) both', transformOrigin: '50% 100%' } : undefined}>
           <Bowl x={0} y={0} mark="parts/flame" lit={lit} noMark />
         </div>
       </div>
-      <span style={flip ? { animation: `lotr-flipx 520ms cubic-bezier(.2,.8,.2,1) ${flipDelay}ms both` } : undefined}><Tok side={side} s={44} /></span>
+      {/* a flex box, so a blank token sits exactly where a drawn one does (inline, its baseline moved the name) */}
+      <span style={{ display: 'flex', ...(flip ? { animation: `lotr-flipx 520ms cubic-bezier(.2,.8,.2,1) ${flipDelay}ms both` } : {}) }}><Tok side={side} s={44} /></span>
       {/* M28: name and role fade in, rising 6 px (220 settle at 160) */}
       <b key={`n${String(name)}`} style={{ font: "700 17px/1.2 'Work Sans'", opacity: faded ? 0.6 : 1, animation: faded ? undefined : 'lotr-rise6 220ms cubic-bezier(.2,.8,.2,1) 160ms both' }}>{name}</b>
       <span key={`r${String(name)}`} style={{ font: "500 14px/1.3 'Work Sans'", color: MUT, animation: flip ? `lotr-fade-in 220ms cubic-bezier(.2,.8,.2,1) ${flipDelay + 520}ms both` : faded ? undefined : 'lotr-rise6 220ms cubic-bezier(.2,.8,.2,1) 160ms both' }}>{role}</span>
@@ -112,8 +113,8 @@ export function OpeningV2({ F, me, them, onSkip }: {
       <LobbyWorld F={F} />
       <LobbyTitle F={F} />
       <div className="abs" style={{ left: 0, top: cy + 24, width: F.W, textAlign: 'center' }}><span className="fl">The sides are drawn</span></div>
-      <Seat F={F} left side={me.side} lit="y" name={`${me.name} · you`} role={sideName(me.side)} flip />
-      <Seat F={F} left={false} side={them.side} lit="o" name={them.name} role={sideName(them.side)} flip flipDelay={160} />
+      <Seat F={F} left side={me.side} lit={sideLit(me.side)} name={`${me.name} · you`} role={sideName(me.side)} flip />
+      <Seat F={F} left={false} side={them.side} lit={sideLit(them.side)} name={them.name} role={sideName(them.side)} flip flipDelay={160} />
       <div className="abs" style={{ left: 16, top: y2, width: F.W - 32, animation: 'lotr-rise8 300ms cubic-bezier(.2,.8,.2,1) 700ms both' }}>
         <div className="disp" style={{ fontSize: F.c ? 26 : 32, lineHeight: 1.1 }}>{lead}</div>
         <div style={{ display: 'flex', flexDirection: 'column', marginTop: 12 }}>
@@ -134,8 +135,10 @@ const CH_LINE = {
 }
 
 /** CH1–CH3 (M30): the chapter's own sky, its numeral, beacons lit along the ridge, a line, who begins, the layout's outline. */
-export function ChapterOpening({ F, chapter, gap, begins, onSkip, leaving }: {
+export function ChapterOpening({ F, chapter, gap, begins, onSkip, leaving, cut }: {
   F: Frame; chapter: 1 | 2 | 3; gap: number; begins: { side: Side; you: boolean; name: string }; onSkip: () => void; leaving?: boolean
+  /** straight after OP1: it's there at once, with no fade showing the table between the two */
+  cut?: boolean
 }) {
   const W = F.W, H = F.H
   const ry = Math.round(H * 0.76)
@@ -163,7 +166,7 @@ export function ChapterOpening({ F, chapter, gap, begins, onSkip, leaving }: {
   }, [chapter])
   return (
     <div ref={ref} className="abs" role="dialog" aria-label={`Chapter ${['', 'I', 'II', 'III'][chapter]}`} onClick={onSkip}
-      style={{ inset: 0, zIndex: 40, background: '#1A1A1E', animation: leaving ? 'lotr-lift 500ms cubic-bezier(.65,0,.35,1) both' : 'lotr-fade-in 600ms cubic-bezier(.65,0,.35,1) both', ['--fy' as string]: '-40px' } as CSSProperties}>
+      style={{ inset: 0, zIndex: 40, background: '#1A1A1E', animation: leaving ? 'lotr-lift 500ms cubic-bezier(.65,0,.35,1) both' : cut ? undefined : 'lotr-fade-in 600ms cubic-bezier(.65,0,.35,1) both', ['--fy' as string]: '-40px' } as CSSProperties}>
       <World w={W} h={H} o={{ bands: BANDS[chapter], hz: ry, pal: chapter === 3 ? 'deep' : 'night', seed: chapter * 3 + 1, stars: 140, moon: chapter === 3 ? null : [W * 0.18, H * 0.42, F.c ? 12 : 16],
         doom: [W * 0.82, ry - 6, H * (chapter === 3 ? 0.2 : 0.16), {}], tower: [W * 0.96, ry - 20, H * 0.12, chapter === 3], beacons, clouds: 6 }} />
       <div className="abs" style={{ left: 0, top: ry, width: W, height: H - ry, background: '#1A1A1E' }} />

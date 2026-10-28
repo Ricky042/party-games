@@ -1,19 +1,20 @@
 // Duel for Middle-earth, round 2: the table (frames T1, T1r1–T1r6, O1, D1–D3; final_A/lotr/v2/ui.js U.lay, U.table,
 // U.road, U.pbar, U.structure, U.tabs). Everything is placed in the phone's px from design's formulas: the sky with
 // the braziers and the road, the opponent's bar on top, the chapter's layout, the front cards in rows, your bar, tabs.
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import type { Card, LotrState, Race, Region, Skill, TokenPower } from '../../types/lotr'
 import { CARDS, RACES, REGIONS, TOKENS } from '../../data/lotrCards'
-import { an } from './motion'
+import { T, an } from './motion'
 import { Roll, RollCoin } from './Roll'
 import { AGE_SPAN } from '../duel/shapes'
 import { isPresent, raceSymbols, skillsOf } from '../../utils/lotrLogic'
 import { Coin, Mark, RACE_MARK, REGION_MARK, SKILL_MARK } from './Parts'
 import type { MarkName } from './marks'
 import { BANDS, World } from './art'
-import { AMB, BG, CardFace, EMB, INK, MUT, Tok, chainMark } from './Card'
+import { AMB, BG, BLU, CardFace, EMB, INK, MUT, Tok, chainMark } from './Card'
 import { Dots, Icon } from './icons'
+import { cardTitle } from './view'
 import type { Frame } from './frame'
 
 // ── geometry (U.lay and U.table, rows mode: the default since round 6) ─────────────────────────────────────────
@@ -62,26 +63,49 @@ export function tableGeom(F: Frame, n: number, danger: boolean): TableGeom {
   return { bar, barH, ob: F.st + (c ? 0 : 2), obH: c ? 44 : 48, b1, b2, mw, mh, strT, strB, sky, road, capY, rows, cw, ch, cards, rg }
 }
 
-/** Where front card k (0-based, left to right, top row first) sits: rows centred, 12 apart. */
-export function frontPos(F: Frame, g: TableGeom, k: number): { x: number; y: number } {
+/**
+ * Where front card k (0-based, left to right, top row first) sits: rows centred, 12 apart. `n`: fewer cards than the
+ * geometry was laid out for (one lifted into its read): they keep their size and close up within the same rows.
+ */
+export function frontPos(F: Frame, g: TableGeom, k: number, n?: number): { x: number; y: number } {
+  const rows = n == null || n === g.rows.reduce((a, b) => a + b, 0) ? g.rows : g.rows.length === 1 ? [n] : [Math.ceil(n / 2), Math.floor(n / 2)]
   let r = 0, i = k
-  while (r < g.rows.length - 1 && i >= g.rows[r]) { i -= g.rows[r]; r++ }
-  const inRow = g.rows[r], g2 = 12
+  while (r < rows.length - 1 && i >= rows[r]) { i -= rows[r]; r++ }
+  const inRow = rows[r], g2 = 12
   const rw = inRow * g.cw + (inRow - 1) * g2
   return { x: Math.round((F.W - rw) / 2 + i * (g.cw + g2)), y: g.cards + r * (g.ch + g.rg) }
+}
+
+/**
+ * The table's layout follows the number of front cards (design's U.table): when the rows change, the sky, the road
+ * and the structure glide to their new places with the cards (M45's 360 settle at 200) instead of jumping there.
+ */
+export function useGlide(value: number, how: 'y' | 'h' = 'y') {
+  const ref = useRef<HTMLDivElement>(null)
+  const prev = useRef(value)
+  useLayoutEffect(() => {
+    const p = prev.current
+    prev.current = value
+    if (p === value || !ref.current || !value) return
+    const from = how === 'y' ? `translateY(${p - value}px)` : `scaleY(${p / value})`
+    an(ref.current, [{ transform: from, transformOrigin: '50% 0' }, { transform: 'none', transformOrigin: '50% 0' }], 360, 200, 'settle')
+  }, [value]) // eslint-disable-line react-hooks/exhaustive-deps
+  return ref
 }
 
 // ── the sky (U.sky) ──────────────────────────────────────────────────────────────────────────────────────────
 export function Sky({ F, h, chapter }: { F: Frame; h: number; chapter: 1 | 2 | 3 }) {
   const W = F.W
-  return <World w={W} h={h} ambient o={{
+  const ref = useGlide(h, 'h')
+  return <div ref={ref} className="abs" style={{ left: 0, top: 0, width: W, height: h }}><World w={W} h={h} ambient o={{
     bands: BANDS[chapter], hz: h - 4, pal: chapter === 3 ? 'deep' : 'night', seed: chapter * 7, stars: 70, moon: null,
     doom: [W - 46, h - 6, Math.min(110, h * 0.3), {}], tower: [W - 14, h - 24, h * 0.2], clouds: 3,
-  }} />
+  }} /></div>
 }
 
 // ── braziers (U.bowls) ───────────────────────────────────────────────────────────────────────────────────────
-export type Lit = 'y' | 'o' | ''
+/** a brazier's flame: amber, ember, or the Fellowship's blue fire */
+export type Lit = 'y' | 'o' | 'b' | ''
 const flickerMs = (id: string) => 900 + ([...id].reduce((n, c) => n * 31 + c.charCodeAt(0), 7) % 500)
 
 export function Bowl({ x, y, mark, lit, extra, scale, shared, id, noMark }: { x: number; y: number; mark: MarkName; lit: Lit; extra?: string; scale?: number; shared?: boolean; id?: string; noMark?: boolean }) {
@@ -123,16 +147,22 @@ export function Bowl({ x, y, mark, lit, extra, scale, shared, id, noMark }: { x:
       {!lit && out && <b className={`out ${out}`} />}
       {!lit && out && <span className="smoke" aria-hidden />}
       <i />
-      {!noMark && <em><Mark name={mark} size={15} color={lit === 'y' ? AMB : lit === 'o' ? EMB : '#8A8490'} /></em>}
+      {!noMark && <em><Mark name={mark} size={15} color={lit === 'y' ? AMB : lit === 'o' ? EMB : lit === 'b' ? BLU : '#8A8490'} /></em>}
       {shared && <span aria-hidden style={{ position: 'absolute', right: -2, top: 6, width: 7, height: 7, borderRadius: 4, background: EMB, boxShadow: '0 0 0 1.5px #08090F' }} />}
     </div>
   )
 }
 
 // ── the road (U.road): Frodo and Sam's 14 steps to Mount Doom, the Nazgûl behind them ─────────────────────────
+/**
+ * The road is the whole track, twice design's length (the user's call, 2026-10-28): the Nazgûl start on its first
+ * space, Frodo and Sam halfway (space 14), Mount Doom at 28. Frodo and Sam carry the Nazgûl along, so the Nazgûl
+ * stand `gap` behind them.
+ */
+export const ROAD_N = 28
 export function roadPoints(F: Frame, y0: number): [number, number][] {
   const x1 = 34, x2 = F.W - 52
-  return Array.from({ length: 15 }, (_, i) => [x1 + i * (x2 - x1) / 14, y0 - 8 * Math.sin(Math.PI * i / 14)] as [number, number])
+  return Array.from({ length: ROAD_N + 1 }, (_, i) => [x1 + i * (x2 - x1) / ROAD_N, y0 - 8 * Math.sin(Math.PI * i / ROAD_N)] as [number, number])
 }
 
 export function Road({ F, y0, fr, gap, danger, labels = true, style }: {
@@ -144,20 +174,28 @@ export function Road({ F, y0, fr, gap, danger, labels = true, style }: {
   danger?: boolean; labels?: boolean; style?: CSSProperties
 }) {
   const P = roadPoints(F, y0)
-  // the Nazgûl wait at the road's start while they're further back than it reaches (a question for design)
-  const nz = Math.max(0, fr - gap)
+  const half = ROAD_N / 2
+  const at = Math.min(ROAD_N, half + fr)
+  const nz = Math.max(0, at - gap)
   const frEl = useRef<HTMLDivElement>(null), nzEl = useRef<HTMLDivElement>(null), pulse = useRef<SVGPathElement>(null)
-  const last = useRef({ fr, nz, gap })
+  const last = useRef({ fr: at, nz, gap })
+  // the counts under the road roll as the hop lands, not as it leaves
+  const [lab, setLab] = useState({ fr, gap })
+  useEffect(() => {
+    if (lab.fr === fr && lab.gap === gap) return
+    const t = window.setTimeout(() => setLab({ fr, gap }), T(240))
+    return () => clearTimeout(t)
+  }, [fr, gap]) // eslint-disable-line react-hooks/exhaustive-deps
   // M9: a token hops one space, up 12 px and over (280 land); M33: the gap closing to 3, 2 or 1
   useLayoutEffect(() => {
     const was = last.current
-    last.current = { fr, nz, gap }
+    last.current = { fr: at, nz, gap }
     const hop = (el: HTMLDivElement | null, from: number, to: number) => {
       if (from === to || !el) return
       const dx = P[from][0] - P[to][0], dy = P[from][1] - P[to][1]
       an(el, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: `translate(${dx / 2}px,${dy / 2 - 12}px)` }, { transform: 'none' }], 280, 0, 'land')
     }
-    hop(frEl.current, was.fr, fr)
+    hop(frEl.current, was.fr, at)
     hop(nzEl.current, was.nz, nz)
     if (gap < was.gap && gap <= 3 && gap >= 1) {
       const n = gap === 3 ? 1 : 2
@@ -165,32 +203,37 @@ export function Road({ F, y0, fr, gap, danger, labels = true, style }: {
       for (let i = 0; i < n; i++) kf.push({ opacity: 0.6 }, { opacity: 0 })
       an(pulse.current, kf, gap === 3 ? 400 : 800, 0, 'sine')
       if (gap === 1) {
-        const dx = P[fr][0] > P[nz][0] ? 4 : -4
+        const dx = P[at][0] > P[nz][0] ? 4 : -4
         an(nzEl.current, [{ transform: 'none' }, { transform: `translateX(${dx}px)` }, { transform: 'none' }], 300, 280, 'sine', { iterations: 3 })
       }
     }
-  }, [fr, nz, gap]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [at, nz, gap]) // eslint-disable-line react-hooks/exhaustive-deps
   const seg = (a: number, b: number) => P.slice(a, b + 1).map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ')
   const col = danger ? EMB : AMB
   const ts = F.c ? 30 : 34
-  const mid = (P[nz][0] + P[fr][0]) / 2
+  // "n apart" sits between the two, kept clear of "n to Mount Doom" at the right
+  const mid = Math.min((P[nz][0] + P[at][0]) / 2, F.W - 186)
+  // each character's bonus spaces, 3, 6, 9 and 12 of its own steps on: Frodo and Sam's from the halfway space, the
+  // Nazgûl's from where they would stand had they not taken a step
+  const bonus = new Set([3, 6, 9, 12].flatMap(k => [half + k, at - half + k]))
+  const glide = useGlide(y0)
   return (
-    <div className="abs" style={{ left: 0, top: 0, width: F.W, height: 0, ...style }} data-road>
+    <div ref={glide} className="abs" style={{ left: 0, top: 0, width: F.W, height: 0, ...style }} data-road>
       <svg className="abs" style={{ left: 0, top: 0, overflow: 'visible' }} width={F.W} height={10} aria-hidden>
-        <path d={seg(0, 14)} stroke={INK} strokeOpacity=".55" strokeWidth="2" strokeDasharray="1.5 6" strokeLinecap="round" fill="none" />
-        <path data-gapline d={seg(nz, fr)} stroke={col} strokeWidth={danger || gap <= 2 ? 5 : 3.5} strokeLinecap="round" fill="none" />
-        {danger && <path d={seg(nz, fr)} stroke={EMB} strokeWidth="14" strokeOpacity=".25" strokeLinecap="round" fill="none" />}
-        <path ref={pulse} d={seg(nz, fr)} stroke={EMB} strokeWidth="10" strokeLinecap="round" fill="none" opacity="0" />
-        {P.map((p, i) => i === nz || i === fr ? null : [3, 6, 9, 12].includes(i)
-          ? <rect key={i} x={p[0] - 4} y={p[1] - 4} width="8" height="8" transform={`rotate(45 ${p[0]} ${p[1]})`} fill={BG} stroke={INK} strokeWidth="1.5" />
-          : <circle key={i} cx={p[0]} cy={p[1]} r="3.6" fill={BG} stroke={INK} strokeWidth="1.5" />)}
+        <path d={seg(0, ROAD_N)} stroke={INK} strokeOpacity=".55" strokeWidth="2" strokeDasharray="1.5 6" strokeLinecap="round" fill="none" />
+        <path data-gapline d={seg(nz, at)} stroke={col} strokeWidth={danger || gap <= 2 ? 5 : 3.5} strokeLinecap="round" fill="none" />
+        {danger && <path d={seg(nz, at)} stroke={EMB} strokeWidth="14" strokeOpacity=".25" strokeLinecap="round" fill="none" />}
+        <path ref={pulse} d={seg(nz, at)} stroke={EMB} strokeWidth="10" strokeLinecap="round" fill="none" opacity="0" />
+        {P.map((p, i) => i === nz || i === at ? null : bonus.has(i)
+          ? <rect key={i} x={p[0] - 3.5} y={p[1] - 3.5} width="7" height="7" transform={`rotate(45 ${p[0]} ${p[1]})`} fill={BG} stroke={INK} strokeWidth="1.5" />
+          : <circle key={i} cx={p[0]} cy={p[1]} r={i === half ? 3.6 : 2.6} fill={BG} stroke={INK} strokeWidth="1.5" />)}
       </svg>
-      <div className="abs" style={{ left: F.W - 44, top: P[14][1] - 24 }}><Mark name="parts/mountDoom" size={22} color={EMB} /></div>
+      <div className="abs" style={{ left: F.W - 44, top: P[ROAD_N][1] - 24 }}><Mark name="parts/mountDoom" size={22} color={EMB} /></div>
       <div ref={nzEl} className="abs" data-tok="naz" style={{ left: P[nz][0] - ts / 2, top: P[nz][1] - ts / 2 }}><Tok side="sauron" s={ts} /></div>
-      <div ref={frEl} className="abs" data-tok="fr" style={{ left: P[fr][0] - ts / 2, top: P[fr][1] - ts / 2 }}><Tok side="fellowship" s={ts} /></div>
+      <div ref={frEl} className="abs" data-tok="fr" style={{ left: P[at][0] - ts / 2, top: P[at][1] - ts / 2 }}><Tok side="fellowship" s={ts} /></div>
       {labels && <>
-        <div className="abs" data-gap style={{ left: mid - 50, top: P[nz][1] + (F.c ? 16 : 20), width: 100, textAlign: 'center', font: `800 ${danger ? 16 : 14}px/1 'Work Sans'`, color: col }}><Roll value={gap} /> apart</div>
-        <div className="abs" data-togo style={{ left: F.W - 52 - 120, top: P[13][1] + (F.c ? 16 : 20), width: 150, textAlign: 'right', font: "700 13px/1 'Work Sans'", color: INK }}><Roll value={14 - fr} /> to Mount Doom</div>
+        <div className="abs" data-gap style={{ left: mid - 50, top: P[nz][1] + (F.c ? 16 : 20), width: 100, textAlign: 'center', font: `800 ${danger ? 16 : 14}px/1 'Work Sans'`, color: col }}><Roll value={lab.gap} /> apart</div>
+        <div className="abs" data-togo style={{ left: F.W - 52 - 120, top: P[ROAD_N - 1][1] + (F.c ? 16 : 20), width: 150, textAlign: 'right', font: "700 13px/1 'Work Sans'", color: INK }}><Roll value={14 - lab.fr} /> to Mount Doom</div>
       </>}
     </div>
   )
@@ -287,7 +330,7 @@ export function PlayerBar({ F, y, h, ts, side, name, on, bottom, info, coinKey, 
         <span data-bartok style={{ display: 'flex' }}><Tok side={side} s={ts} ring={on ? ring : null} /></span>
         {name && <span style={{ font: `700 ${F.c ? 15 : 17}px/1 'Work Sans'`, whiteSpace: 'nowrap' }}>{name}{away && <span style={{ fontWeight: 500, color: MUT }}> · away</span>}</span>}
         {on && !bottom && <span className="think on" style={{ margin: '0 2px' }} aria-label="thinking"><i /><i /><i /></span>}
-        <span ref={chipsEl} style={{ flex: 1, minWidth: 0, display: 'flex', gap: 5, overflow: 'hidden' }}>
+        <span ref={chipsEl} data-chips style={{ flex: 1, minWidth: 0, display: 'flex', gap: 5, overflow: 'hidden' }}>
           <Chips info={info} sz={F.c ? 14 : 16} tight={F.W < 430} noChains={F.c && !!name} level={level} />
         </span>
         <span data-coin={coinKey} style={{ display: 'flex' }}><RollCoin n={info.coins} size={30} /></span>
@@ -330,7 +373,9 @@ export function Structure({ F, g, st, onPick, flipping, gaps, dealt, highlight }
       if (s.faceUp) an(el, [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)', offset: 0.47 }, { transform: 'scaleX(1)' }], 300, i * 40 + 360, 'settle')
     })
   }, [dealt]) // eslint-disable-line react-hooks/exhaustive-deps
+  const glide = useGlide(g.strT)
   return (
+    <div ref={glide} className="abs" style={{ left: 0, top: 0, width: F.W, height: 0 }}>
     <div ref={root} className="abs" data-structure style={{ left: 0, top: 0, width: F.W, height: 0 }}
       aria-label={`Chapter ${['', 'I', 'II', 'III'][ch]}: ${st.layout.filter(s => !s.taken).length} cards left`}>
       <div className="abs disp" style={{ left: 16, top: g.strT, fontSize: F.c ? 28 : 34, lineHeight: 1, color: MUT }}>{['', 'I', 'II', 'III'][ch]}</div>
@@ -340,11 +385,14 @@ export function Structure({ F, g, st, onPick, flipping, gaps, dealt, highlight }
         const av = !gone && s.coveredBy.every(j => st.layout[j]?.taken)
         const cls = gone ? 'mi gone' : s.faceUp ? `mi t-${card.colour}${av ? ' av' : ''}${highlight === i ? ' on' : ''}` : 'mi dn'
         const p = posOf(s)
+        const open = !gone && s.faceUp && !!onPick
         return (
-          <i key={`${ch}-${i}`} data-tile={i} className={cls} onClick={av && onPick ? () => onPick(i) : undefined}
-            style={{ left: p.x, top: p.y, width: g.mw, height: g.mh }} />
+          <i key={`${ch}-${i}`} data-tile={i} className={cls} onClick={open ? () => onPick(i) : undefined}
+            role={open ? 'button' : undefined} aria-label={open ? cardTitle(card) : undefined}
+            style={{ left: p.x, top: p.y, width: g.mw, height: g.mh, cursor: open ? 'pointer' : undefined }} />
         )
       })}
+    </div>
     </div>
   )
 }
@@ -371,7 +419,7 @@ export function Tabs({ F, on, badge, onTab }: { F: Frame; on: Tab; badge: number
 }
 
 // ── the danger strip (D1–D3, M34) ────────────────────────────────────────────────────────────────────────────
-export interface Danger { who: 'me' | 'them'; side: 'fellowship' | 'sauron'; text: ReactNode; mark?: MarkName; race?: Race; region?: Region }
+export interface Danger { who: 'me' | 'them'; side: 'fellowship' | 'sauron'; text: ReactNode; mark?: MarkName; races?: Race[]; region?: Region }
 
 /** A player one Race, one Region or two Quest steps from winning (M34), the opponent's first. */
 export function findDanger(st: LotrState, me: string, them: string): Danger | null {
@@ -382,9 +430,12 @@ export function findDanger(st: LotrState, me: string, them: string): Danger | nu
     const col = who === 'them' ? EMB : AMB
     const sym = raceSymbols(p)
     const count = new Set(sym.races).size + (sym.eagle ? 1 : 0)
+    // the Hobbits' Eagle stands in for any Race: with it, every Race still missing wins
     if (count === 5) {
-      const missing = RACES.find(r => !sym.races.includes(r))
-      if (missing) out.push({ who, side: p.side, race: missing, mark: RACE_MARK[missing], text: <>One Race from winning: <span style={{ color: col }}>{missing[0].toUpperCase() + missing.slice(1)}</span></> })
+      const missing = RACES.filter(r => !sym.races.includes(r))
+      const names = missing.map(r => r[0].toUpperCase() + r.slice(1))
+      const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}` : names[0]
+      if (missing.length) out.push({ who, side: p.side, races: missing, mark: missing.length === 1 ? RACE_MARK[missing[0]] : undefined, text: <>One Race from winning: <span style={{ color: col }}>{list}</span></> })
     }
     const held = REGIONS.filter(r => isPresent(st, pid, r))
     if (held.length === 6) {
@@ -394,7 +445,7 @@ export function findDanger(st: LotrState, me: string, them: string): Danger | nu
     }
     if (p.side === 'fellowship' && 14 - p.quest <= 2 && p.quest < 14) {
       const n = 14 - p.quest
-      out.push({ who, side: p.side, text: <>Frodo and Sam are <span style={{ color: col }}>{n} {n === 1 ? 'step' : 'steps'}</span> from Mount Doom</> })
+      out.push({ who, side: p.side, mark: 'parts/mountDoom', text: <><span style={{ color: col }}>{n} {n === 1 ? 'step' : 'steps'}</span> from Mount Doom</> })
     }
     if (p.side === 'sauron' && 14 - p.quest <= 2 && p.quest < 14) {
       const n = 14 - p.quest
@@ -417,19 +468,22 @@ export function DangerStrip({ F, g, d }: { F: Frame; g: TableGeom; d: Danger }) 
 }
 
 // ── a front card with its price (T1) ─────────────────────────────────────────────────────────────────────────
-export function FrontCardV2({ F, g, k, c, price, short, chainFree, mine, onClick, slot, style, label }: {
-  F: Frame; g: TableGeom; k: number; c: Card; price: number | null; short: boolean; chainFree: boolean; mine: boolean
+export function FrontCardV2({ F, g, k, n, quick, c, price, short, chainFree, mine, onClick, slot, style, label }: {
+  F: Frame; g: TableGeom; k: number
+  /** how many front cards show now (one being read is out of the row) */
+  n?: number
+  /** make room at once: a read's card is on its way back into the row */
+  quick?: boolean
+  c: Card; price: number | null; short: boolean; chainFree: boolean; mine: boolean
   onClick?: () => void; slot: number; style?: CSSProperties; label: string
 }) {
-  const { x, y } = frontPos(F, g, k)
-  const badge = !mine || price == null ? null : price === 0
-    ? <>{chainFree && c.chainFrom && <Mark name={chainMark(c.chainFrom)} size={13} />}Free</>
-    : <Coin n={price} size={16} />
+  const { x, y } = frontPos(F, g, k, n)
+  const badge = frontBadge(c, price, chainFree)
   const el = useRef<HTMLElement>(null)
   const last = useRef<{ x: number; y: number; w: number; h: number; rows: number; price: number | null; short: boolean } | null>(null)
   useLayoutEffect(() => {
     const was = last.current
-    const now = { x, y, w: g.cw, h: g.ch, rows: g.rows.length, price: mine ? price : null, short }
+    const now = { x, y, w: g.cw, h: g.ch, rows: g.rows.length, price, short }
     last.current = now
     if (!was || !el.current) return
     // M45 (rows merge into one: 420 settle at 240) and M46 (a gap closes: 360 settle at 200), 30 apart, top row first
@@ -437,7 +491,7 @@ export function FrontCardV2({ F, g, k, c, price, short, chainFree, mine, onClick
       const merge = was.rows > now.rows
       const sx = was.w / now.w, sy = was.h / now.h
       an(el.current, [{ transform: `translate(${was.x - x}px,${was.y - y}px) scale(${sx},${sy})`, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }],
-        merge ? 420 : 360, (merge ? 240 : 200) + k * 30, 'settle')
+        merge ? 420 : 360, quick ? 0 : (merge ? 240 : 200) + k * 30, 'settle')
     }
     // M39: a price that changes flips (old out up, 160 in; new in from below, 200 land at 140); a card that becomes
     // free glows amber once (400 linear at 340); one you can no longer afford dims its badge (200 at 340)
@@ -451,9 +505,16 @@ export function FrontCardV2({ F, g, k, c, price, short, chainFree, mine, onClick
     }
   }, [x, y, g.cw, g.ch, price, short, mine]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <CardFace c={c} x={x} y={y} w={g.cw} h={g.ch} wh="auto" ph={Math.round(Math.min(g.cw * 0.26, 28))} badge={badge} badgeShort={mine && short}
+    <CardFace c={c} x={x} y={y} w={g.cw} h={g.ch} wh="auto" ph={frontPh(g)} badge={badge} badgeShort={short}
       dim={!mine} onClick={onClick} slot={slot} style={{ zIndex: 6, ...style }} label={label} elRef={el} />
   )
+}
+export const frontPh = (g: TableGeom) => Math.round(Math.min(g.cw * 0.26, 28))
+/** A front card's price: it shows on the other player's turn too, over the dimmed card (the user's call, 2026-10-28). */
+export function frontBadge(c: Card, price: number | null, chainFree: boolean): ReactNode {
+  return price == null ? null : price === 0
+    ? <>{chainFree && c.chainFrom && <Mark name={chainMark(c.chainFrom)} size={13} />}Free</>
+    : <Coin n={price} size={16} />
 }
 
 /** The menu button on the opponent's bar (40 × 40, three dots). */

@@ -7,10 +7,10 @@ import {
 } from '../utils/lotrLogic'
 import { ConfirmRoomExit } from '../components/shared'
 import { EMBER, Mark, RACE_MARK, REGION_MARK, Ui } from '../components/lotr/Parts'
-import { Bowl, DangerStrip, FrontCardV2, Icon, MenuDots, PlayerBar, Road, Sky, Structure, Tabs, barInfo, findDanger, tableGeom } from '../components/lotr/TableV2'
+import { Bowl, DangerStrip, FrontCardV2, Icon, MenuDots, PlayerBar, Road, Sky, Structure, Tabs, barInfo, findDanger, frontBadge, frontPh, tableGeom } from '../components/lotr/TableV2'
 import type { Lit, Tab } from '../components/lotr/TableV2'
 import { useFrame } from '../components/lotr/frame'
-import { Count } from '../components/lotr/Card'
+import { CardFace, Count, flameCol, sideLit } from '../components/lotr/Card'
 import { CardReadV2, MenuV2 } from '../components/lotr/ReadsV2'
 import { ChoiceSheetV2 } from '../components/lotr/ChoicesV2'
 import { LandmarksSheet, RulesSheet } from '../components/lotr/Reads'
@@ -37,6 +37,8 @@ function shownFront(st: LotrState, gaps: number[]): number[] {
 
 interface ReadState { i: number | null; card: Card; from: Box | null; phase: ReadPhase }
 
+const sheetKey = (s: Step, st: LotrState) => `${s.kind}${st.steps.length}`
+
 /**
  * Duel for Middle-earth's table, round 2 (final_A/lotr/v2: T1, O1, D1–D3, C1–C8, M1, P1, R1–R3, PP1, CU1, CH1–CH3,
  * E1–E5): the night sky carries the three ways to win, the opponent's bar sits on top and yours at the foot, the
@@ -58,7 +60,8 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   const [showTable, setShowTable] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
-  const [leaving, setLeaving] = useState<{ step: Step; st: LotrState } | null>(null)
+  // a choice sheet after its choice: lowering (M26), or held up until the beat's own pieces take its place (C4 → M13)
+  const [leaving, setLeaving] = useState<{ step: Step; st: LotrState; key: string; hold?: boolean } | null>(null)
   // the round 1 sheets still in use (Landmarks, How to play, the views list) are placed on its 812 grid
   const top = (y: number) => `calc(var(--safe-top) + ${y - 47}px)`
   const rootRef = useRef<HTMLDivElement>(null)
@@ -93,16 +96,17 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
 
   // OP1 then CH1 when a game starts (M29, M30): no event announces it, so the screen plays it; a tap skips
   const fresh = !!gs && gs.phase === 'playing' && gs.chapter === 1 && gs.layout.every(sl => !sl.taken)
-  const [opening, setOpening] = useState<{ kind: 'op' | 'ch'; leaving?: boolean } | null>(() => (fresh ? { kind: 'op' } : null))
+  // `cut`: chapter I's opening follows OP1 at once, with no fade that would show the table between them
+  const [opening, setOpening] = useState<{ kind: 'op' | 'ch'; leaving?: boolean; cut?: boolean } | null>(() => (fresh ? { kind: 'op' } : null))
   useEffect(() => {
     if (!opening) return
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    const t = opening.kind === 'op' ? window.setTimeout(() => setOpening({ kind: 'ch' }), reduce ? 1600 : 2600)
-      : !opening.leaving ? window.setTimeout(() => setOpening({ kind: 'ch', leaving: true }), reduce ? 1600 : 2900)
+    const t = opening.kind === 'op' ? window.setTimeout(() => setOpening({ kind: 'ch', cut: true }), reduce ? 1600 : 2600)
+      : !opening.leaving ? window.setTimeout(() => setOpening({ kind: 'ch', leaving: true, cut: true }), reduce ? 1600 : 2900)
       : window.setTimeout(() => setOpening(null), reduce ? 120 : 500)
     return () => clearTimeout(t)
   }, [opening])
-  const skipOpening = () => setOpening(o => (!o ? o : o.kind === 'op' ? { kind: 'ch' } : { kind: 'ch', leaving: true }))
+  const skipOpening = () => setOpening(o => (!o ? o : o.kind === 'op' ? { kind: 'ch', cut: true } : { kind: 'ch', leaving: true, cut: true }))
 
   useEffect(() => { if (step) { setTab('table'); setRead(null); setLandmarkRead(null); setLandmarksOpen(false) } }, [step?.kind, gs?.steps.length]) // eslint-disable-line react-hooks/exhaustive-deps
   // a card being read that can no longer be taken closes its read
@@ -126,11 +130,14 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
     setRead(r => (r ? { ...r, phase: 'closing' } : r))
     window.setTimeout(() => setRead(r => (r?.phase === 'closing' ? null : r)), 600)
   }
-  // M1, M4: played or discarded from the read: the sheet lowers and the take flies the card from where it is
+  // M1, M4: played or discarded from the read: the sheet lowers and the take flies the card from where it is; the
+  // card stays up until that flight replaces it (however long the table takes to answer), or 2.5 s at most
   const leaveRead = () => {
     beats.fromRead(boxIn(rootRef.current, rootRef.current?.querySelector('[data-read-card]')))
+    const gone = () => setRead(r => (r?.phase === 'leaving' ? null : r))
+    beats.handOff(gone)
     setRead(r => (r ? { ...r, phase: 'leaving' } : r))
-    window.setTimeout(() => setRead(r => (r?.phase === 'leaving' ? null : r)), 420)
+    window.setTimeout(gone, 2500)
   }
   // acting while beats are still to play (a read holds the queue): they jump to their end state first
   const settle = () => { if (beating) beats.flush() }
@@ -141,10 +148,17 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
     const s = waitingFor(gs, me)
     if (s && ('region' in c || 'from' in c)) {
       beats.markChoice('from' in c ? `Move to ${REGION_NAMES[c.to]}` : s.kind === 'units' ? `Place in ${REGION_NAMES[c.region]}` : `Remove from ${REGION_NAMES[c.region]}`)
-    } else if (s && s.kind !== 'tokens') {
-      // M26: the sheet lowers after its choice (a map choice stays as the beat sheet; an Alliance flies out with M13)
-      setLeaving({ step: s, st: gs })
-      window.setTimeout(() => setLeaving(null), 420)
+    } else if (s && s.kind === 'tokens') {
+      // an Alliance stays up until M13's sheet and seals take its place
+      const key = sheetKey(s, gs)
+      const gone = () => setLeaving(l => (l?.key === key ? null : l))
+      setLeaving({ step: s, st: gs, key, hold: true })
+      beats.handOff(gone)
+      window.setTimeout(gone, 2500)
+    } else if (s) {
+      // M26: the sheet lowers after its choice (a map choice stays as the beat sheet)
+      setLeaving({ step: s, st: gs, key: 'leaving' })
+      window.setTimeout(() => setLeaving(l => (l?.key === 'leaving' ? null : l)), 420)
     }
     void commit(choose(gs, me, c, Math.random), 'choice')
   }
@@ -173,8 +187,9 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   const holds = (pid: string, r: (typeof REGIONS)[number]) => (shown.lit ? shown.lit.has(`${pid} region ${r}`) : isPresent(gs, pid, r))
   const myR = races(me), thR = races(them)
   const eagle = (pid: string) => (raceSymbols(ds.players[pid] ?? { cards: [], tokens: [] } as never).eagle ? 1 : 0)
-  const raceLit = (r: (typeof RACES)[number]): Lit => (myR.has(r) ? 'y' : thR.has(r) ? 'o' : '')
-  const regLit = (r: (typeof REGIONS)[number]): Lit => (holds(me, r) ? 'y' : holds(them, r) ? 'o' : '')
+  // a brazier burns in its holder's side's colour: the Fellowship amber, Sauron ember
+  const raceLit = (r: (typeof RACES)[number]): Lit => (myR.has(r) ? sideLit(mySide) : thR.has(r) ? sideLit(oppSide) : '')
+  const regLit = (r: (typeof REGIONS)[number]): Lit => (holds(me, r) ? sideLit(mySide) : holds(them, r) ? sideLit(oppSide) : '')
   const fellowship = mySide === 'fellowship' ? me : them
   const sauron = mySide === 'fellowship' ? them : me
   const fQuest = shown.road ? shown.road.fr : gs.players[fellowship]?.quest ?? 0
@@ -183,6 +198,14 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   const danger = !ended && !beating ? findDanger(gs, me, them) : null
 
   const g = tableGeom(F, Math.max(1, front.length), !!danger)
+  const readOut = read?.i != null && front.includes(read.i) ? read.i : null
+  const row = readOut == null || read?.phase === 'closing' ? front : front.filter(i => i !== readOut)
+  // the read's card as the table draws it, for its way back (M24)
+  const smallFace = (c: Card) => {
+    const price = cardPrice(ds, me, c)
+    return <CardFace c={c} x={0} y={0} w={g.cw} h={g.ch} wh="auto" ph={frontPh(g)} badge={frontBadge(c, price.total, !!price.chained)} badgeShort={price.total > coinsOf(me)}
+      dim={!(shownMyTurn && !ended)} />
+  }
   const x0 = F.c ? 92 : F.big ? 118 : 104
   const stp = Math.min(46, (F.W - x0 - 30) / 6.6)
   const myInfo = barInfo(ds, me, coinsOf(me))
@@ -199,14 +222,14 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
 
       {/* Races and Regions: the counts, then a brazier each */}
       <div className="abs" style={{ left: 16, top: g.b1 + 12 }} role="group" aria-label={`Races: you ${myR.size + eagle(me)}, ${opp?.name} ${thR.size + eagle(them)}, of 6`}>
-        <Count a={myR.size + eagle(me)} b={thR.size + eagle(them)} icon={<Icon name="people" />} s={F.c ? 18 : 21} />
+        <Count a={myR.size + eagle(me)} b={thR.size + eagle(them)} icon={<Icon name="people" />} s={F.c ? 18 : 21} ca={flameCol(mySide)} cb={flameCol(oppSide)} />
       </div>
       {RACES.map((r, i) => (
         <Bowl key={r} id={r} x={x0 + i * stp} y={g.b1} mark={RACE_MARK[r]} lit={raceLit(r)} shared={myR.has(r) && thR.has(r)}
-          extra={danger?.race === r ? (danger.who === 'them' ? 'want' : 'mywant') : undefined} />
+          extra={danger?.races?.includes(r) ? (danger.who === 'them' ? 'want' : 'mywant') : undefined} />
       ))}
       <div className="abs" style={{ left: 16, top: g.b2 + 12 }} role="group" aria-label={`Regions: you ${REGIONS.filter(r => holds(me, r)).length}, ${opp?.name} ${REGIONS.filter(r => holds(them, r)).length}, of 7`}>
-        <Count a={REGIONS.filter(r => holds(me, r)).length} b={REGIONS.filter(r => holds(them, r)).length} icon={<Mark name="parts/banner" size={(F.c ? 18 : 21) + 1} />} s={F.c ? 18 : 21} />
+        <Count a={REGIONS.filter(r => holds(me, r)).length} b={REGIONS.filter(r => holds(them, r)).length} icon={<Mark name="parts/banner" size={(F.c ? 18 : 21) + 1} />} s={F.c ? 18 : 21} ca={flameCol(mySide)} cb={flameCol(oppSide)} />
       </div>
       {REGIONS.map((r, i) => (
         <Bowl key={r} id={r} x={x0 - 10 + i * stp} y={g.b2} mark={REGION_MARK[r]} lit={regLit(r)} shared={holds(me, r) && holds(them, r)}
@@ -215,21 +238,24 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
 
       <Road F={F} y0={g.road} fr={Math.max(0, Math.min(14, fQuest))} gap={gap} danger={gap <= 1} />
 
+      {/* any face-up card in the layout opens its read: the ones still covered can be read, not taken */}
       {!shown.hideLayout && <Structure F={F} g={g} st={ds} flipping={shown.flip} gaps={shown.gaps} dealt={shown.dealTiles}
-        onPick={i => { if (front.includes(i)) openRead(i, CARDS[ds.layout[i].cardId]) }} />}
+        onPick={i => openRead(i, CARDS[ds.layout[i].cardId])} />}
 
       {danger && <DangerStrip F={F} g={g} d={danger} />}
 
-      {!shown.hideLayout && front.map((i, k) => {
+      {/* the card being read leaves the row (the others close up) and slots back in when its read closes */}
+      {!shown.hideLayout && row.map((i, k) => {
         const c = CARDS[ds.layout[i].cardId]
         const price = cardPrice(ds, me, c)
         const deal = shown.deal.get(i)
+        const back = i === readOut && read?.phase === 'closing'
         return (
-          <FrontCardV2 key={`${ds.chapter}-${i}`} F={F} g={g} k={k} c={c} slot={i} mine={shownMyTurn && !ended}
+          <FrontCardV2 key={`${ds.chapter}-${i}`} F={F} g={g} k={k} n={row.length} quick={read?.phase === 'closing'} c={c} slot={i} mine={shownMyTurn && !ended}
             price={price.total} short={price.total > coinsOf(me)} chainFree={!!price.chained}
-            label={`${cardTitle(c)}${shownMyTurn ? `, ${price.total === 0 ? 'free' : `${price.total} coins`}` : ''}`}
+            label={`${cardTitle(c)}, ${price.total === 0 ? 'free' : `${price.total} coins`}`}
             onClick={() => openRead(i, c)}
-            style={deal != null ? { animation: `lotr-rise 360ms cubic-bezier(.3,1.4,.5,1) ${deal}ms backwards` } : undefined} />
+            style={back ? { visibility: 'hidden' } : deal != null ? { animation: `lotr-rise 360ms cubic-bezier(.3,1.4,.5,1) ${deal}ms backwards` } : undefined} />
         )
       })}
 
@@ -275,12 +301,14 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
         {beats.catchUp && <CatchUpV2 F={F} st={gs} them={them} rows={beats.catchUp.rows} watchMs={beats.catchUp.watchMs} onWatch={beats.watch} onShow={beats.showTable} />}
 
         {/* choices (C1–C8): only for the player whose step it is, once the beats before it have played */}
-        {leaving && <ChoiceSheetV2 key="leaving" F={F} st={leaving.st} me={me} step={leaving.step} onChoose={() => {}} closing />}
-        {step && !ended && <ChoiceSheetV2 key={`${step.kind}${gs.steps.length}`} F={F} st={gs} me={me} step={step} onChoose={doChoose} />}
+        {leaving && !leaving.hold && <ChoiceSheetV2 key="leaving" F={F} st={leaving.st} me={me} step={leaving.step} onChoose={() => {}} closing />}
+        {leaving?.hold
+          ? <ChoiceSheetV2 key={leaving.key} F={F} st={leaving.st} me={me} step={leaving.step} onChoose={() => {}} />
+          : step && !ended && <ChoiceSheetV2 key={sheetKey(step, gs)} F={F} st={gs} me={me} step={step} onChoose={doChoose} />}
 
         {/* reads */}
         {!step && read && (
-          <CardReadV2 F={F} st={ds} me={me} c={read.card} from={read.from} phase={read.phase}
+          <CardReadV2 F={F} st={ds} me={me} c={read.card} from={read.from} phase={read.phase} small={readOut != null ? smallFace(read.card) : undefined}
             canTake={read.i != null && live && liveFront.includes(read.i)} sending={sending} reveals={read.i != null ? revealsIfTaken(gs, read.i) : 0}
             onPlay={() => read.i != null && doPlay(read.i)} onDiscard={() => read.i != null && doDiscard(read.i)} onClose={closeRead} />
         )}
@@ -308,7 +336,7 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
           <OpeningV2 F={F} me={{ name: mine.name, side: mine.side }} them={{ name: opp.name, side: opp.side }} onSkip={skipOpening} />
         )}
         {(opening?.kind === 'ch' || chapterOpen) && (
-          <ChapterOpening F={F} chapter={chapterOpen?.chapter ?? 1} gap={14 - (gs.players[sauron]?.quest ?? 0)}
+          <ChapterOpening F={F} chapter={chapterOpen?.chapter ?? 1} gap={14 - (gs.players[sauron]?.quest ?? 0)} cut={!chapterOpen && opening?.cut}
             leaving={chapterOpen ? chapterOpen.leaving : opening?.leaving} onSkip={chapterOpen ? beats.skipOpening : skipOpening}
             begins={{ side: gs.players[gs.turn]?.side ?? 'sauron', you: gs.turn === me, name: gs.players[gs.turn]?.name ?? '' }} />
         )}

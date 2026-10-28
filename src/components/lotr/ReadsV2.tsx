@@ -15,13 +15,16 @@ import type { Frame } from './frame'
 import { Icon } from './icons'
 
 /** R1: the card, as large as the space over its rules allows; Play and Discard when it can be taken. */
-export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, onDiscard, onClose, from, phase = 'open' }: {
+export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, onDiscard, onClose, from, phase = 'open', small }: {
   F: Frame; st: LotrState; me: string; c: Card; canTake: boolean; reveals: number; sending?: boolean
   onPlay?: () => void; onDiscard?: () => void; onClose: () => void
   /** the card's slot on the table: it lifts out of it (M23) and flies back on close (M24) */
   from?: Box | null; phase?: ReadPhase
+  /** the card as the table draws it, at the slot's size: on the way back the read's face gives way to it */
+  small?: ReactNode
 }) {
   const card = useRef<HTMLDivElement | null>(null)
+  const smallEl = useRef<HTMLDivElement | null>(null)
   const placed = useRef<Box | null>(null)
   const toSlot = (to: Box, k = 1) => (from ? `translate(${from.x - to.x}px,${from.y - to.y}px) scale(${(from.w / to.w) * k},${(from.h / to.h) * k})` : 'none')
   // M23: the card travels from its slot to the read position and grows (420 settle), as soon as it is placed
@@ -32,14 +35,22 @@ export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, on
     el.dataset.entered = '1'
     an(el, [{ transform: toSlot(to), transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], 420, 0, 'settle')
   }
-  // M24: it travels back to its slot and shrinks to its size (380 settle at 60), landing 1.03 → 1 (160 land at 440)
+  // M24: it travels back to its slot and shrinks to its size (380 settle at 60), landing 1.03 → 1 (160 land at 440).
+  // On the way the read's face crossfades into the table's (the two are laid out differently), which travels with it.
+  // Played or discarded, it stays where it is until the beat's flight takes its place.
   useLayoutEffect(() => {
     const el = card.current, to = placed.current
     if (!el || !to) return
     if (phase === 'closing' && from) {
       an(el, [{ transform: 'none', transformOrigin: '0 0' }, { transform: toSlot(to, 1.03), transformOrigin: '0 0', offset: 0.7 }, { transform: toSlot(to), transformOrigin: '0 0' }], 540, 60, 'settle')
+      const se = smallEl.current
+      if (se) {
+        const big = `translate(${to.x - from.x}px,${to.y - from.y}px) scale(${to.w / from.w},${to.h / from.h})`
+        an(se, [{ transform: big, transformOrigin: '0 0' }, { transform: 'scale(1.03)', transformOrigin: '0 0', offset: 0.7 }, { transform: 'none', transformOrigin: '0 0' }], 540, 60, 'settle')
+        an(se, [{ opacity: 0 }, { opacity: 0, offset: 0.2 }, { opacity: 1, offset: 0.55 }, { opacity: 1 }], 540, 60, 'linear')
+        an(el, [{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0, offset: 0.6 }, { opacity: 0 }], 540, 60, 'linear')
+      }
     } else if (phase === 'closing') an(el, [{ opacity: 1 }, { opacity: 0 }], 200, 0, 'linear')
-    if (phase === 'leaving') el.style.opacity = '0'
   }, [phase]) // eslint-disable-line react-hooks/exhaustive-deps
   const fellowship = st.players[me].side === 'fellowship'
   const price = cardPrice(st, me, c)
@@ -66,13 +77,20 @@ export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, on
         </button>
       </> : undefined}
       above={(y0, avail) => {
-        const cw = Math.min(F.W - 80, Math.round(avail / 1.45))
+        // once it's closing or leaving, the card holds still where it is (the sheet under it changes as it goes)
+        const held = phase !== 'open' ? placed.current : null
+        const cw = held ? held.w : Math.min(F.W - 80, Math.round(avail / 1.45))
         const chh = Math.round(cw * 1.45)
-        const x = (F.W - cw) / 2, y = y0 + (avail - chh) / 2
+        const x = held ? held.x : (F.W - cw) / 2, y = held ? held.y : y0 + (avail - chh) / 2
         placed.current = { x, y, w: cw, h: chh, cx: x + cw / 2, cy: y + chh / 2 }
-        return <div ref={mountCard} data-read-card className="abs" style={{ left: x, top: y, width: cw, height: chh, ...(from ? {} : { animation: 'lotr-rise 260ms cubic-bezier(.2,.8,.2,1) both' }) }}>
-          <CardFace c={c} x={0} y={0} w={cw} h={chh} wh={Math.round(cw * 1.02)} />
-        </div>
+        return <>
+          <div ref={mountCard} data-read-card className="abs" style={{ left: x, top: y, width: cw, height: chh, ...(from ? {} : { animation: 'lotr-rise 260ms cubic-bezier(.2,.8,.2,1) both' }) }}>
+            <CardFace c={c} x={0} y={0} w={cw} h={chh} wh="fit" />
+          </div>
+          {phase === 'closing' && from && small && (
+            <div ref={smallEl} className="abs" style={{ left: from.x, top: from.y, width: from.w, height: from.h, opacity: 0 }}>{small}</div>
+          )}
+        </>
       }} />
   )
 }

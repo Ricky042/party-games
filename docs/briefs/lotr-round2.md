@@ -129,7 +129,7 @@ to paste.
 
 ---
 
-## Round 2 questions (send after the handoff is built, 2026-10-28)
+## Round 2 questions (superseded: folded into `lotr-round3.md`, 2026-10-28)
 
 > Your route A handoff is built in the app: every frame at three sizes, all the art, and M1–M46. A few things the
 > frames don't settle, numbered so you can answer each:

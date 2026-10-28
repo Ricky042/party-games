@@ -2,12 +2,13 @@
 
 Repos Production, 2024 (Antoine Bauza and Bruno Cathala): 7 Wonders Duel's card layouts with a war for Middle-earth
 on top. Two players, the Fellowship and Sauron. Base game only (not the Allies expansion, not the Grond and Shire
-promo tiles). On More games only. Decisions: #186, #187, #188, #189, #190.
+promo tiles). On More games only. Decisions: #186, #187, #188, #189, #190, #191.
 
 **State (2026-10-28):** round 2 built from design's handoff (`design_handoff_party_games/final_A/lotr/v2/`, local,
 "route A"): every screen redrawn at 430 × 932, 390 × 844 and 375 × 667 with drawn art on every card, Landmark, the map
-and each backdrop, and the motion M1–M46. Checked in a browser at all three sizes, beside design's frames. Not yet
-played on two phones. Questions for design are under "Open".
+and each backdrop, and the motion M1–M46. Then the user's first playtest list (33 points): the fixes and the user's
+own calls are built (see "After round 2"), the rest is a message for design (`docs/briefs/lotr-round3.md`, not yet
+sent). Checked in a browser at all three sizes. Not yet played on two phones.
 
 ## Where things are
 
@@ -122,12 +123,12 @@ and `v2/MOTION.md` the notes, `motion/beats.js` and `beats2.js` every beat's tab
 - **Kept from round 1 (no v2 frame for them):** the Landmarks tab's sheet (round 1's), How to play in the menu (MN1
   has only Back and Leave), the views list behind the 375 × 667 views button, and R1's row saying how many face-down
   cards taking the card turns over (the brief's "what must stay"; v2 shows it nowhere).
+- **Since changed by the user:** see "After round 2" below (the road, card faces, reads, taken slots).
 - **Read from design's notes, not drawn:**
   - The danger strip (M34) shows when anyone is 1 Race, 1 Region or 2 Quest steps from winning, the other player's
     danger first, after the move's beats have played. M33 puts D2's strip at a gap of 1: the M34 rule is the one built
     (asked). Strips for the cases not drawn (Frodo two steps from Mount Doom; your own Race) are worded like D1–D3.
-  - The road: design's 15-point road can't show the Nazgûl more than 14 behind Frodo and Sam (at the start they are
-    14 behind Frodo, who stands on its first space); they wait on the first space with the true "n apart" (asked).
+  - The road: superseded by the user's 29-space road (see "After round 2").
   - PP1 (M38) shows when the other player's move did more than one thing (a Race or Skill card's own symbol counts as
     one) or anything on the map: after her card's flight (M16), or before a Landmark (no card to fly). 2.9 s, 1.2 s while
     watching; a tap closes it. Its words use the player's name, not "She".
@@ -140,16 +141,57 @@ and `v2/MOTION.md` the notes, `motion/beats.js` and `beats2.js` every beat's tab
   to "+n"): design's round 6 only collapsed chains below 430, and no text may be clipped. A read holds the beat queue
   (MAP_BEATS.md); if you play from a read while the other player's beats are still waiting, they jump to their end
   state first.
-- **Design's slips, built as intended:** a taken slot in the layout uses `.mi.gone` (dashed); design's frame code
-  writes the class `t-gone`, so its frames show solid outlines. At 430 the sixth or seventh lit brazier on the end
-  screen covers the count beside it, in design's frames too (asked).
+- **Design's slips, built as intended:** at 430 the sixth or seventh lit brazier on the end screen covers the count
+  beside it, in design's frames too (asked).
+
+## After round 2: the user's playtest list (2026-10-28)
+
+The user's own calls, built (design is told in `docs/briefs/lotr-round3.md`, "Already changed"):
+
+- **The road is the whole track,** 29 spaces (`ROAD_N = 28`): the Nazgûl start on the first, Frodo and Sam halfway,
+  Mount Doom at the end. Frodo and Sam carry the Nazgûl along, so the Nazgûl stand `gap` behind them. Each character's
+  bonus spaces (3, 6, 9, 12 of its own steps) are the diamonds: Frodo and Sam's fixed at 17–26, the Nazgûl's moving with
+  them. The counts under the road roll as the hop lands, and "n apart" keeps clear of "n to Mount Doom".
+- **Card faces:** the picture runs to the card's edges (no cream frame); a red card's regions sit in its plate beside
+  the units; the cream foot is the cost alone, laid out clear of the price badge. In R1 (`wh="fit"`) the cost marks
+  grow to 40 px, the plate to 72, the chain circle to 54, and a card with no cost has no foot. The price badge shows
+  on the other player's turn too, over a veil instead of the card fading. Design's sword chain mark was open at the
+  tip; redrawn closed in the same strokes (`marks.ts`, asked).
+- **Colours follow the side, not the viewer:** the Fellowship burns blue fire (`.bowl.b`) and its Regions, label
+  rings, fortresses and counts are blue; Sauron's are ember, on both phones (`sideLit`, `flameCol`, `mapCol` in
+  `Card.tsx`, `sidePattern` in `MapV2`). Design had yours amber and theirs ember. The end screen's beacons recolour
+  design's amber one to blue; the chapter openings' beacons are unchanged. UI accents (your turn, prices, the road's
+  gap line, danger) keep amber.
+- **Taken slots** leave nothing in the layout (design drew a dashed outline). **Any face-up card** in the layout opens
+  R1, read only while it's covered.
+- **A read lifts its card out of the row** (the others close up, M46) and puts it back on close: the others make room at
+  once and the card flies in, R1's face crossfading into the table's.
+- **Danger with the Eagle:** every Race still missing is named ("Ents or Dwarves") and its braziers ring. Frodo and
+  Sam's strip reads "2 steps from Mount Doom" so it fits at 375.
+
+Fixes (bugs, built without asking):
+
+- The first frame of new events now shows the state before them (`useBeatsV2` sees them while rendering): before,
+  one frame of the new state started animations that ran back, so the road token jumped forward and back, counts
+  ticked early and front cards slid and back.
+- The read's card, and C4's sheet, stay up until the beat's own piece replaces them (`handOff`), however long the
+  table takes to answer; the read's card holds still once it's leaving.
+- A first skill card flies to where the skills chip will open, not to the coins; a coin card's coins leave as the
+  card arrives mid-screen, without a pause.
+- Map labels: round 1's `.us` rule (a red triangle drawn with borders) hid every unit count and drew stray triangles.
+  Units now land on the label's count, which rolls as each lands (design's M6); a fortress pops in the label where it
+  stays; a moving unit leaves one count and joins the other. M36's wipe only plays when the Region's holder as this
+  phone shows it changes (a fortress Priya builds where your units stand changed nothing, and wiped).
+- When the front cards change rows the sky, road and structure glide with them (360 settle at 200) instead of jumping.
+- Chapter I's opening follows OP1 with no fade (the table showed between them); the lobby's blank tokens no longer
+  move the names down.
 
 ## Open
 
-- **Questions for design (round 2), not yet sent:** the road before the Nazgûl reach it; the danger threshold (M33's
-  gap of 1 or M34's 2 steps); a frame for the Landmarks tab; How to play in MN1; where the face-down count goes; CU1
-  in a game where moves alternate; the end screen's count covered at 430; the 375 × 667 views list. The message is in `docs/briefs/lotr-round2.md`,
-  "Round 2 questions".
+- **The message for design** (`docs/briefs/lotr-round3.md`, not yet sent): the Landmarks view with art, a count of the
+  cards a take turns over, a new discard beat, the layout readable at a glance, corner circles for cost and chain,
+  art for C4, the map at a glance, C1's choice, the Quest walk, the bonus spaces explained, R1 for a card with no
+  cost, and four questions left from round 2.
 - Play it on two phones: reconnecting mid-choice, the host leaving, a whole game.
 - Home: its box is on More games (`moreOnly`).
 - Every card's id, the face-down ones included, is in the shared room state (as in 7 Wonders Duel), and so is the
