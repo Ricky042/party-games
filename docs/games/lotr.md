@@ -157,10 +157,10 @@ The user's own calls, built (design is told in `docs/briefs/lotr-round3.md`, "Al
   grow to 40 px, the plate to 72, the chain circle to 54, and a card with no cost has no foot. The price badge shows
   on the other player's turn too, over a veil instead of the card fading. Design's sword chain mark was open at the
   tip; redrawn closed in the same strokes (`marks.ts`, asked).
-- **Colours follow the side, not the viewer:** the Fellowship burns blue fire (`.bowl.b`) and its Regions, label
-  rings, fortresses and counts are blue; Sauron's are ember, on both phones (`sideLit`, `flameCol`, `mapCol` in
-  `Card.tsx`, `sidePattern` in `MapV2`). Design had yours amber and theirs ember. The end screen's beacons recolour
-  design's amber one to blue; the chapter openings' beacons are unchanged. UI accents (your turn, prices, the road's
+- **Colours follow the side, not the viewer:** the Fellowship's flames, brazier marks, Regions, label rings,
+  fortresses and counts are amber; Sauron's are ember, on both phones (`sideLit`, `flameCol`, `mapCol` in
+  `Card.tsx`, `sidePattern` in `MapV2`). Design had yours amber and theirs ember. A blue fire for the Fellowship
+  was tried and dropped the same day (`.bowl.b` and the end screen's recolouring are still there, unused). UI accents (your turn, prices, the road's
   gap line, danger) keep amber. Every flame is one size (design drew Sauron's smaller), and the lobby's two seats
   stand level (design raised the right one 4 px).
 - **Taken slots** leave nothing in the layout (design drew a dashed outline). **Any face-up card** in the layout opens

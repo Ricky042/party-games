@@ -28,7 +28,7 @@ let TERRAIN: string | null = null, SEA: string | null = null
 const terrain = () => (TERRAIN ??= W.mapTerrain('m'))
 const sea = () => (SEA ??= W.mapSea())
 
-/** A Region's pattern by its holder's side: the Fellowship's blue dots, Sauron's red hatching (whoever is looking). */
+/** A Region's pattern by its holder's side: the Fellowship's gold dots, Sauron's red hatching (whoever is looking). */
 export const sidePattern = (s: 'fellowship' | 'sauron', id: string) => (s === 'sauron' ? `url(#ht${id})` : `url(#dt${id})`)
 
 export interface RegionView { o?: 'me' | 'them'; u?: number; f?: boolean; them?: { u: number; f: boolean } }
@@ -91,7 +91,7 @@ export function MapV2({ x, y, w, h, board, mySide, hl = [], sel = [], add = {}, 
       <svg className="abs" style={{ left: ox, top: oy }} width={VB[2] * s} height={VB[3] * s} viewBox={VB.join(' ')} role="img" aria-label="Map of Middle-earth">
         <defs>
           <pattern id={`ht${id}`} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#3A2329" /><line x1="0" y1="0" x2="0" y2="7" stroke="#5E323C" strokeWidth="2.5" /></pattern>
-          <pattern id={`dt${id}`} width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#1F2A3E" /><circle cx="4" cy="4" r="1.2" fill="#4A6488" /></pattern>
+          <pattern id={`dt${id}`} width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#3A3324" /><circle cx="4" cy="4" r="1.2" fill="#66542E" /></pattern>
           <clipPath id={`cl${id}`}><path d={COAST} /></clipPath>
           <marker id={`ar${id}`} viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill={AMB} /></marker>
         </defs>

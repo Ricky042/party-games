@@ -14,10 +14,10 @@ export const AMB = '#FFB547', EMB = '#E5664A', INK = '#F3EEE4', MUT = '#BCB6AB',
 export const BLU = '#B6CFEA'
 
 // Colours follow the side, not the viewer (the user's call, 2026-10-28; design had yours amber, theirs ember):
-// the Fellowship burns blue fire and holds blue Regions; Sauron's flames and Regions are ember.
-export const sideLit = (s: Side | null | undefined): 'b' | 'o' => (s === 'sauron' ? 'o' : 'b')
-export const flameCol = (s: Side | null | undefined) => (s === 'sauron' ? EMB : BLU)
-export const mapCol = (s: Side | null | undefined) => (s === 'sauron' ? EMB : BLU)
+// the Fellowship's flames, marks and Regions are amber; Sauron's are ember (a blue fire, 'b', was tried and dropped).
+export const sideLit = (s: Side | null | undefined): 'y' | 'o' => (s === 'sauron' ? 'o' : 'y')
+export const flameCol = (s: Side | null | undefined) => (s === 'sauron' ? EMB : AMB)
+export const mapCol = (s: Side | null | undefined) => (s === 'sauron' ? EMB : AMB)
 
 export const chainMark = (k: string) => `chains/${k}` as MarkName
 export const MANEUVER_MARK = { move: 'parts/maneuverMove', loseCoin: 'parts/maneuverCoinLoss', removeUnit: 'parts/maneuverRemoveUnit' } as const

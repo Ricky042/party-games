@@ -104,7 +104,7 @@
 .lotr .v2 .rlab .nm.me { box-shadow: 0 0 0 1.5px #FFB547; }
 .lotr .v2 .rlab .nm.them { box-shadow: 0 0 0 1.5px #E5664A; }
 /* a held Region's label rings in its holder's side's colour, whoever is looking */
-.lotr .v2 .rlab .nm.fel { box-shadow: 0 0 0 1.5px #B6CFEA; }
+.lotr .v2 .rlab .nm.fel { box-shadow: 0 0 0 1.5px #FFB547; }
 .lotr .v2 .rlab .nm.sau { box-shadow: 0 0 0 1.5px #E5664A; }
 .lotr .v2 .rlab .nm.sel { background: #F3EEE4; color: #1A1A1E; box-shadow: 0 0 0 2px #F3EEE4, 0 0 18px rgba(243, 238, 228, .35); }
 /* round 1's .us (a red triangle drawn with borders) must not reach the v2 labels */

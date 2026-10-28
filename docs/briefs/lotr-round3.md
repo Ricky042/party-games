@@ -41,12 +41,10 @@ numbered from M47, every item numbered. Then tell Claude Code "the lotr v3 hando
 > - i. **When the front cards change rows,** the sky, road and structure glide with them (360 ms settle at 200 ms)
 >   instead of jumping.
 > - j. **Colours follow the side, not the viewer.** Your frames had yours amber and theirs ember. Now the Fellowship's
->   braziers burn blue fire (a white core, pale blue #8EC3F4, a deep blue edge), its Regions on the map are blue dots
->   (#1F2A3E with #4A6488), and its label rings, fortresses and counts are its token's blue (#B6CFEA). Sauron's flames,
->   hatching, rings and counts stay ember. This holds on both phones, in the table, the map, the end screen, OP1 and the
->   lobby once sides are set. The chapter openings' beacons are unchanged. Every flame is now one size (Sauron's was
->   smaller), and the lobby's two seats stand level (the right one was 4 px higher). Please carry this through, and check the
->   blue fire.
+>   flames, brazier marks, Regions (your gold dots), label rings, fortresses and counts are amber, and Sauron's are
+>   ember, on both phones: the table, the map, the end screen, OP1, and the lobby once sides are set. The chapter
+>   openings' beacons are unchanged. Every flame is now one size (Sauron's was smaller), and the lobby's two seats
+>   stand level (the right one was 4 px higher). Please carry this through.
 > - k. **The sword chain mark** (`chains/sword`) was open at the blade's tip and looked like it was coming apart. I
 >   redrew it in your strokes: blade, guard and grip. Please check it or redraw it.
 >
