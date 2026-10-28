@@ -252,7 +252,7 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
         const back = i === readOut && read?.phase === 'closing'
         return (
           <FrontCardV2 key={`${ds.chapter}-${i}`} F={F} g={g} k={k} n={row.length} quick={read?.phase === 'closing'} c={c} slot={i} mine={shownMyTurn && !ended}
-            price={price.total} short={price.total > coinsOf(me)} chainFree={!!price.chained}
+            price={price.total} short={price.total > coinsOf(me)} chainFree={!!price.chained} flips={revealsIfTaken(ds, i)}
             label={`${cardTitle(c)}, ${price.total === 0 ? 'free' : `${price.total} coins`}`}
             onClick={() => openRead(i, c)}
             style={back ? { visibility: 'hidden' } : deal != null ? { animation: `lotr-rise 360ms cubic-bezier(.3,1.4,.5,1) ${deal}ms backwards` } : undefined} />

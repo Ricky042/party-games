@@ -12,7 +12,7 @@ import { isPresent, raceSymbols, skillsOf } from '../../utils/lotrLogic'
 import { Coin, Mark, RACE_MARK, REGION_MARK, SKILL_MARK } from './Parts'
 import type { MarkName } from './marks'
 import { BANDS, World } from './art'
-import { AMB, BG, BLU, CardFace, EMB, INK, MUT, Tok, chainMark } from './Card'
+import { AMB, BG, BLU, CardFace, EMB, Glyph, INK, MUT, Tok, chainMark } from './Card'
 import { Dots, Icon } from './icons'
 import { cardTitle } from './view'
 import type { Frame } from './frame'
@@ -42,7 +42,8 @@ export function tableGeom(F: Frame, n: number, danger: boolean): TableGeom {
   const mw = Math.round(mh * 0.72)
   const b1 = F.st + (c ? 50 : big ? 60 : 54)
   const b2 = b1 + (c ? 48 : big ? 60 : 56)
-  const gap = 6, rg = 16
+  // rows 28 apart (v3, from 16), so a "Reveals n" tab clears the price badge of the card above
+  const gap = 6, rg = 28
   const capH = danger ? 40 : 0
   const strH = c ? 76 : big ? 104 : 90
   const need = b2 + (c ? 70 : 84) + (c ? 42 : 48) + strH + 26 + capH
@@ -349,10 +350,16 @@ export function Structure({ F, g, st, onPick, flipping, gaps, dealt, highlight }
   const span = AGE_SPAN[ch]
   const mid = (span.cols - 1) / 2
   const nRows = span.rows
-  const step = (g.strB - g.strT - g.mh) / (nRows - 1)
+  // v3 item 4: every row keeps a strip at least 13 px tall (11 at 375) for its marks; the minis grow shorter to make
+  // room, and the stack can grow up into the sky's foot
+  const minB = F.c ? 11 : 13, avail = g.strB - g.strT
+  const mh = Math.round(Math.max(g.mh * 0.7, Math.min(g.mh, avail - minB * (nRows - 1))))
+  const step = Math.max(minB, (avail - mh) / (nRows - 1))
+  const top = g.strB - mh - step * (nRows - 1)
+  const band = Math.floor(Math.min(step, mh))
   const hx = g.mw + 4
   const root = useRef<HTMLDivElement>(null)
-  const posOf = (s: { x: number; row: number }) => ({ x: Math.round(F.W / 2 + (s.x - mid) * hx - g.mw / 2), y: Math.round(g.strT + s.row * step) })
+  const posOf = (s: { x: number; row: number }) => ({ x: Math.round(F.W / 2 + (s.x - mid) * hx - g.mw / 2), y: Math.round(top + s.row * step) })
   // M2: a card nothing covers any more turns over: its back squashes (140 in), its face opens (160 settle at 140),
   // a cream ring flashes once (300 linear at 300)
   useLayoutEffect(() => {
@@ -389,7 +396,9 @@ export function Structure({ F, g, st, onPick, flipping, gaps, dealt, highlight }
         return (
           <i key={`${ch}-${i}`} data-tile={i} className={cls} onClick={open ? () => onPick(i) : undefined}
             role={open ? 'button' : undefined} aria-label={open ? cardTitle(card) : undefined}
-            style={{ left: p.x, top: p.y, width: g.mw, height: g.mh, cursor: open ? 'pointer' : undefined }} />
+            style={{ left: p.x, top: p.y, width: g.mw, height: mh, cursor: open ? 'pointer' : undefined }}>
+            {!gone && s.faceUp && <Glyph c={card} mw={g.mw} band={band} />}
+          </i>
         )
       })}
     </div>
@@ -468,18 +477,40 @@ export function DangerStrip({ F, g, d }: { F: Frame; g: TableGeom; d: Danger }) 
 }
 
 // ── a front card with its price (T1) ─────────────────────────────────────────────────────────────────────────
-export function FrontCardV2({ F, g, k, n, quick, c, price, short, chainFree, mine, onClick, slot, style, label }: {
+export function FrontCardV2({ F, g, k, n, quick, c, price, short, chainFree, mine, flips = 0, onClick, slot, style, label }: {
   F: Frame; g: TableGeom; k: number
   /** how many front cards show now (one being read is out of the row) */
   n?: number
   /** make room at once: a read's card is on its way back into the row */
   quick?: boolean
   c: Card; price: number | null; short: boolean; chainFree: boolean; mine: boolean
+  /** v3 item 2: how many face-down cards taking it turns over */
+  flips?: number
   onClick?: () => void; slot: number; style?: CSSProperties; label: string
 }) {
+  const elRef = useRef<HTMLElement>(null)
+  // M48: after a take, the tabs on the cards left re-count at 840: a tab pops in, re-counts, or shrinks out
+  const [tab, setTab] = useState(flips)
+  useEffect(() => {
+    if (flips === tab) return
+    const t = window.setTimeout(() => {
+      const el = elRef.current?.querySelector('[data-flips]')
+      if (!flips && el) {
+        an(el, [{ transform: 'translateX(-50%) scale(1)', opacity: 1 }, { transform: 'translateX(-50%) scale(0)', opacity: 0 }], 220, 0, 'in')
+        window.setTimeout(() => setTab(0), T(220))
+      } else setTab(flips)
+    }, T(840))
+    return () => clearTimeout(t)
+  }, [flips]) // eslint-disable-line react-hooks/exhaustive-deps
+  const popped = useRef(tab)
+  useLayoutEffect(() => {
+    const was = popped.current
+    popped.current = tab
+    if (tab && tab !== was) an(elRef.current?.querySelector('[data-flips]'), [{ transform: 'translateX(-50%) scale(0)' }, { transform: 'translateX(-50%) scale(1.2)', offset: 0.6 }, { transform: 'translateX(-50%) scale(1)' }], 220, 0, 'land')
+  }, [tab])
   const { x, y } = frontPos(F, g, k, n)
   const badge = frontBadge(c, price, chainFree)
-  const el = useRef<HTMLElement>(null)
+  const el = elRef
   const last = useRef<{ x: number; y: number; w: number; h: number; rows: number; price: number | null; short: boolean } | null>(null)
   useLayoutEffect(() => {
     const was = last.current
@@ -506,7 +537,7 @@ export function FrontCardV2({ F, g, k, n, quick, c, price, short, chainFree, min
   }, [x, y, g.cw, g.ch, price, short, mine]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <CardFace c={c} x={x} y={y} w={g.cw} h={g.ch} wh="auto" ph={frontPh(g)} badge={badge} badgeShort={short}
-      dim={!mine} onClick={onClick} slot={slot} style={{ zIndex: 6, ...style }} label={label} elRef={el} />
+      dim={!mine} flips={tab} onClick={onClick} slot={slot} style={{ zIndex: 6, ['--vd' as string]: `${80 + k * 30}ms`, ...style }} label={label} elRef={el} />
   )
 }
 export const frontPh = (g: TableGeom) => Math.round(Math.min(g.cw * 0.26, 28))

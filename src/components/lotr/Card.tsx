@@ -87,6 +87,8 @@ export interface CardFaceProps {
   badgeShort?: boolean
   tag?: ReactNode
   tagColour?: string
+  /** v3 item 2: how many face-down cards taking this one turns over (the "Reveals n" tab on its top edge) */
+  flips?: number
   z?: number
   flat?: boolean
   onClick?: () => void
@@ -111,10 +113,12 @@ export const CardFace = memo(function CardFace(p: CardFaceProps) {
   const costN = (c.skills ?? []).length + (c.coins ? 1 : 0) + (c.chainFrom ? 1 : 0)
   const costRows = costN * (ms + 4) > w - 12 ? 2 : 1
   const inner = h - 2
-  // the badge hangs 13 over the card's foot: the cost sits clear above it
-  const under = p.badge != null ? 13 : 0
+  // the badge hangs 13 over the card's foot: the cost sits clear above it. A card with no cost has no foot: its
+  // picture runs down to the plate, which grows 11 px so the badge never covers its mark (v3, R1f)
+  const under = p.badge != null && costN > 0 ? 13 : 0
+  const padB = p.badge != null && (!costN || p.bare) ? 11 : 0
   const pad = Math.max(4, Math.round(ms * 0.3))
-  const foot = p.bare || !costN ? under : pad * 2 + costRows * (ms + 4) + under
+  const foot = p.bare || !costN ? 0 : pad * 2 + costRows * (ms + 4) + under
   const wh = auto || p.bare ? inner - foot : Math.min(inner, typeof p.wh === 'number' ? p.wh : Math.round(w * 0.86))
   const Tag = p.onClick ? 'button' : 'div'
   const chn = Math.round(Math.max(22, Math.min(54, w * 0.17)))
@@ -123,8 +127,9 @@ export const CardFace = memo(function CardFace(p: CardFaceProps) {
       style={{ left: p.x, top: p.y, width: w, height: h, zIndex: p.z, ...p.style }}>
       <div className="win" style={{ height: wh, borderRadius: wh >= inner ? 3 : undefined }}>
         {!p.flat && <CardScene c={c} />}
-        {ph > 0 && <div className="pl" style={{ height: ph, fontSize: Math.round(ps * 0.85) }}><Plate c={c} s={ps} /></div>}
+        {ph > 0 && <div className="pl" style={{ height: ph + padB, paddingBottom: padB, fontSize: Math.round(ps * 0.85) }}><Plate c={c} s={ps} /></div>}
       </div>
+      {!!p.flips && <FlipTab n={p.flips} />}
       {c.chainTo && !p.bare && (
         <i className="chn" style={{ width: chn, height: chn, right: -Math.round(chn * 0.22), top: -Math.round(chn * 0.22) }}><Mark name={chainMark(c.chainTo)} size={Math.round(chn * 0.6)} /></i>
       )}
@@ -138,6 +143,35 @@ export const CardFace = memo(function CardFace(p: CardFaceProps) {
     </Tag>
   )
 })
+
+/** v3 item 2 (U.flipTab): a dark tab centred on a front card's top edge, "Reveals n" beside a card-back mark. */
+export function FlipTab({ n }: { n: number }) {
+  return (
+    <div data-flips={n} aria-label={`Taking it turns over ${n} ${n === 1 ? 'card' : 'cards'}`} style={{
+      position: 'absolute', left: '50%', transform: 'translateX(-50%)', top: -13, height: 16, padding: '0 6px 0 4px', borderRadius: '5px 5px 0 0',
+      background: '#1E1C1A', color: INK, display: 'flex', alignItems: 'center', gap: 4, font: "800 10px/1 'Work Sans'", whiteSpace: 'nowrap', zIndex: 1,
+    }}>
+      <i style={{ width: 7, height: 10, borderRadius: 1.5, background: '#3A3A44', boxShadow: 'inset 0 0 0 1px #8A8A98', flex: 'none' }} />Reveals {n}
+    </div>
+  )
+}
+
+/**
+ * v3 item 4 (U.glyph): a face-up mini in the layout shows its plate's mark in the strip left visible at its top, in the
+ * card's ink: a skill (or two), a coin with its number, the rings, the Race, "2⚑", or the maneuvers.
+ */
+export function Glyph({ c, mw, band }: { c: Card; mw: number; band: number }) {
+  const many = c.colour === 'purple' ? 3 : c.colour === 'grey' && (c.choice ?? c.gives ?? []).length > 1 ? 2 : 1
+  const s = Math.max(8, Math.round(Math.min(band - 3, (mw - 4) / many, mw * 0.42)))
+  const txt: CSSProperties = { display: 'flex', alignItems: 'center', font: `800 ${s}px/1 'Work Sans'` }
+  const g = c.colour === 'red' ? <span style={{ ...txt, gap: 1 }}>{c.units}<Mark name="parts/banner" size={s * 0.85} /></span>
+    : c.colour === 'grey' ? <>{(c.choice ?? c.gives ?? []).slice(0, 2).map((k, i) => <Mark key={i} name={SKILL_MARK[k]} size={s} />)}</>
+    : c.colour === 'yellow' ? <Coin n={c.gain} size={s + 1} />
+    : c.colour === 'blue' ? <span style={txt}>{(c.rings ?? 0) > 1 ? c.rings : ''}<Mark name="parts/ring" size={s} /></span>
+    : c.colour === 'green' ? <Mark name={RACE_MARK[c.race ?? 'elves']} size={s + 1} />
+    : <>{(c.maneuvers ?? []).map((m, i) => <Mark key={i} name={MANEUVER_MARK[m]} size={s} />)}</>
+  return <span aria-hidden style={{ position: 'absolute', left: 0, right: 0, top: 0, height: band, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1, color: 'var(--tk)', pointerEvents: 'none' }}>{g}</span>
+}
 
 /** A Landmark tile (frames M1, P1): its picture, then its name between the landmark and fortress marks. */
 export function LandmarkTile({ id, x, y, w, h, z, onClick }: { id: string; x: number; y: number; w: number; h: number; z?: number; onClick?: () => void }) {

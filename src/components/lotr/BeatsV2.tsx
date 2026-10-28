@@ -495,6 +495,25 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
     const fromRead = yours ? readBox.current : null
     readBox.current = null
     const src = fromRead ?? box(`[data-slot="${ev.slot}"]`) ?? { x: Fref.current.W / 2 - 40, y: Fref.current.H * 0.55, w: 80, h: 120, cx: Fref.current.W / 2, cy: Fref.current.H * 0.55 + 60 }
+    // M48 (with M2): the card-back mark in its "Reveals n" tab flies to each card the take turns over, growing to its
+    // size (360 settle at 180, 60 apart); those cards turn at 540
+    const nextEv = queue.current[0]?.ev
+    if (nextEv?.kind === 'reveal') {
+      queue.current.shift()
+      const slots = nextEv.slots
+      const g0 = box(`[data-slot="${ev.slot}"] [data-flips] > i`) ?? { x: src.cx - 3.5, y: src.y - 10, w: 7, h: 10, cx: src.cx, cy: src.y - 5 }
+      slots.forEach((k, i) => {
+        const t = box(`[data-tile="${k}"]`)
+        if (!t) return
+        put(180 + i * 60 + 360, <Fx x={g0.x} y={g0.y} z={31} play={el => {
+          const kf = (o: number): Keyframe => ({ transform: `translate(${t.x - g0.x}px,${t.y - g0.y}px) scale(${t.w / g0.w},${t.h / g0.h})`, opacity: o })
+          an(el.firstElementChild, [{ transform: 'none', opacity: 1 }, { ...kf(1), offset: 0.9 }, kf(0)], 360, 180 + i * 60, 'settle')
+        }}>
+          <i style={{ display: 'block', width: g0.w, height: g0.h, borderRadius: 1.5, background: '#3A3A44', boxShadow: 'inset 0 0 0 1px #8A8A98', transformOrigin: '0 0' }} />
+        </Fx>)
+      })
+      at(540, () => { beatReveal(slots, pre) })
+    }
     setShown(sh => ({ ...sh, gaps: [...sh.gaps, ev.slot], coins: sh.coins ? { ...sh.coins, [ev.by]: (sh.coins[ev.by] ?? 0) - ev.paid } : null,
       layout: (sh.layout ?? pre.layout).map((t, k) => (k === ev.slot ? { ...t, taken: true } : t)) }))
     const face = <CardFace c={c} x={0} y={0} w={src.w} h={src.h} wh={fromRead ? 'fit' : 'auto'} ph={fromRead ? undefined : Math.round(Math.min(src.w * 0.26, 28))} />
@@ -502,17 +521,23 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
     const takeOver = () => { const f = handoff.current; handoff.current = null; f?.() }
     if (!fromRead) takeOver()
     if (ev.what === 'discard') {
-      // M4: the card turns face down (scaleX 1 → 0, back in), drops below the screen (320 in at 280); its coins arc onto your coin at 420
-      coinSrc.current = { cx: src.cx, cy: src.cy }
-      put(920, <Fx x={src.x} y={src.y} z={30} play={el => {
+      // M47 (replaces M4): the card burns from its top edge down (clip-path, 460 in at 80), an ember line riding the
+      // edge (500 in at 80), six sparks lifting off it (500 settle, 50 apart from 120); its coins rise out of the burn
+      // onto your coin from 260 (M12)
+      coinSrc.current = { cx: src.cx, cy: src.y + src.h * 0.45 }
+      put(760, <Fx x={src.x} y={src.y} z={30} play={el => {
         takeOver()
-        an(el.firstElementChild, [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], 140, 0, 'in')
-        an(el.lastElementChild, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)', offset: 0.3 }, { transform: 'scaleX(1)', offset: 0.5 }, { transform: `translateY(${Fref.current.H - src.y}px) scale(.5)` }], 600, 140, 'in')
+        an(el.firstElementChild, [{ clipPath: 'inset(0 -12px 0 -12px)', transform: 'none' }, { clipPath: 'inset(100% -12px 0 -12px)', transform: 'translateY(-10px)' }], 460, 80, 'in')
+        an(el.children[1], [{ transform: 'translateY(0)', opacity: 1 }, { transform: `translateY(${src.h - 10}px)`, opacity: 1, offset: 0.9 }, { transform: `translateY(${src.h - 10}px)`, opacity: 0 }], 500, 80, 'in')
+        ;[...el.querySelectorAll('[data-spark]')].forEach((s, i) => an(s, [{ transform: 'none', opacity: 0 }, { transform: `translate(${i % 2 ? 8 : -8}px,-30px)`, opacity: 1, offset: 0.3 }, { transform: `translate(${i % 2 ? 14 : -14}px,-70px)`, opacity: 0 }], 500, 120 + i * 50, 'settle'))
       }}>
         <div style={{ position: 'relative', width: src.w, height: src.h }}>{face}</div>
-        <div style={{ position: 'absolute', left: 0, top: 0, width: src.w, height: src.h, borderRadius: 4, background: '#3A3A44', border: '1px solid #08090F', boxShadow: '0 4px 0 #08090F', transform: 'scaleX(0)' }} />
+        <div style={{ position: 'absolute', left: -10, top: -5, width: src.w + 20, height: 10, borderRadius: 5, background: `radial-gradient(closest-side,#FFF0B8,${EMB} 55%,rgba(229,102,74,0))`, boxShadow: '0 0 18px 4px rgba(229,102,74,.55)', opacity: 0 }} />
+        {Array.from({ length: 6 }, (_, i) => (
+          <i key={i} data-spark style={{ position: 'absolute', left: src.w * (0.12 + 0.15 * i), top: src.h * (0.15 + 0.1 * i), width: 4, height: 4, borderRadius: '50%', background: '#FFD08A', boxShadow: '0 0 6px 2px rgba(255,181,71,.7)', opacity: 0 }} />
+        ))}
       </Fx>)
-      return 420
+      return 260
     }
     const dest = destOf(c, ev.by)
     const d = dest.box ?? { cx: src.cx, cy: src.cy - 200 }

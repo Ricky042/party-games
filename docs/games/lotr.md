@@ -187,12 +187,32 @@ Fixes (bugs, built without asking):
 - Chapter I's opening follows OP1 with no fade (the table showed between them); the lobby's blank tokens no longer
   move the names down.
 
+## Design handoff, round 3 (`final_A/lotr/v3/`): built in stages
+
+Design's answers are in `v3/ROUND3.md`; its code (`ui3.js`, `frames-v3.js`, `motion/beats3.js`–`beats7.js`, later files
+overriding earlier ones) is the source. One standing difference: design drew the Fellowship blue (`#6AA6EA`); the user
+kept it amber (2026-10-28), so wherever v3 says blue the app uses amber.
+
+**Stage 1, cards and layout:**
+
+- **Reveals n** (item 2, M48): a dark tab centred on a front card's top edge counts the face-down cards taking it turns
+  over (`revealsIfTaken`); none, no tab. Rows are 28 apart (from 16) so the tab clears the badge above. R1 has no tab.
+  On a take the tab's card-back mark flies to each card it names and they turn at 540 (the reveal event is played
+  inside the take's beat); the tabs left re-count at 840, popping in or shrinking out.
+- **The layout at a glance** (item 4): a face-up mini shows its plate's mark in the strip left visible at its top
+  (`Glyph`); each row keeps at least 13 px (11 at 375), the minis growing shorter and the stack reaching into the sky's
+  foot to make room.
+- **Discard burns** (M47, replaces M4): the card burns from the top down under an ember line with sparks; its coins
+  rise out of the burn onto your coin from 260.
+- **Her turn** (M57): each front card's veil fades in 30 apart, left to right, and lifts the same way.
+- **A card with no cost** (item 11): no foot; with a badge its plate grows 11 px so the badge never covers the mark.
+- **The sword chain mark** is design's v3 drawing (blade, guard, grip, pommel).
+
 ## Open
 
-- **The message for design** (`docs/briefs/lotr-round3.md`, not yet sent): the Landmarks view with art, a count of the
-  cards a take turns over, a new discard beat, the layout readable at a glance, corner circles for cost and chain,
-  art for C4, the map at a glance, C1's choice, the Quest walk, the bonus spaces explained, R1 for a card with no
-  cost, and four questions left from round 2.
+- **Round 3 still to build** (stages 2–5): the road (shrinking track, bonus marks, RD1, M52–M54, M58); the map (flags,
+  keeps, pieces, C1's outcome chips, the trail, M5–M8, M50, M51, M56); the views and sheets (LM1, VW1, C4 with art and
+  M49, M13, MN1, E1–E5 without the Won pill, CU1 on returning to the app, M55).
 - Play it on two phones: reconnecting mid-choice, the host leaving, a whole game.
 - Home: its box lies beside the stack, where Wingspan Pocket's placeholder was (#192).
 - Every card's id, the face-down ones included, is in the shared room state (as in 7 Wonders Duel), and so is the

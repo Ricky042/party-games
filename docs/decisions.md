@@ -493,3 +493,5 @@ redesign (#73), so the screens, components and copy they name are often gone; th
 193. **Lord of the Rings Duel: the chain circle dims with its card (2026-10-28).** On the other player's turn the veil covered the card but not the chain circle overhanging its corner. The circle now sits above the veil and dims to match. Rule: anything that overhangs a card needs its own dimming.
 
 194. **Lord of the Rings Duel: OP1's tokens flip from their back (2026-10-28).** M29 squeezed the drawn token flat and back, so it showed its side before the flip. Each token now starts as the undrawn slate token and shows its side only once edge-on.
+
+195. **Lord of the Rings Duel: design's round 3, stage 1 (2026-10-28).** v3 is built in five stages; the first is the cards and the layout: "Reveals n" tabs (M48), the marks on the layout's face-up minis, the burning discard (M47, replacing M4), the staggered veil on her turn (M57), cost-free cards with no foot, design's sword. The Fellowship stays amber where v3 drew it blue (the user's call). Rule: a beat that design plays in parallel with the next event (the reveal in M48) is played inside the first beat, not queued after it.
