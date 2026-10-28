@@ -165,8 +165,9 @@ The user's own calls, built (design is told in `docs/briefs/lotr-round3.md`, "Al
   stand level (design raised the right one 4 px).
 - **Taken slots** leave nothing in the layout (design drew a dashed outline). **Any face-up card** in the layout opens
   R1, read only while it's covered.
-- **A read lifts its card out of the row** (the others close up, M46) and puts it back on close: the others make room at
-  once and the card flies in, R1's face crossfading into the table's.
+- **A read flies its card out of the row, leaving its space empty** (nothing slides: the user's call, #197, replacing
+  the others closing up), and flies it back into the same space on close, R1's face crossfading into the table's (the
+  table's face drawn exactly as the row draws it, tab included), handing over once it has fully landed.
 - **Danger with the Eagle:** every Race still missing is named ("Ents or Dwarves") and its braziers ring. Frodo and
   Sam's strip reads "2 steps from Mount Doom" so it fits at 375.
 

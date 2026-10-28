@@ -129,7 +129,8 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   // M24: the read closes, its card flying back to its slot
   const closeRead = () => {
     setRead(r => (r ? { ...r, phase: 'closing' } : r))
-    window.setTimeout(() => setRead(r => (r?.phase === 'closing' ? null : r)), 600)
+    // the read's own card hands over to the row's once its flight (540 at 60) has fully landed
+    window.setTimeout(() => setRead(r => (r?.phase === 'closing' ? null : r)), 660)
   }
   // M1, M4: played or discarded from the read: the sheet lowers and the take flies the card from where it is; the
   // card stays up until that flight replaces it (however long the table takes to answer), or 2.5 s at most
@@ -200,12 +201,12 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
 
   const g = tableGeom(F, Math.max(1, front.length), !!danger)
   const readOut = read?.i != null && front.includes(read.i) ? read.i : null
-  const row = readOut == null || read?.phase === 'closing' ? front : front.filter(i => i !== readOut)
   // the read's card as the table draws it, for its way back (M24)
   const smallFace = (c: Card) => {
     const price = cardPrice(ds, me, c)
+    const i = readOut ?? -1
     return <CardFace c={c} x={0} y={0} w={g.cw} h={g.ch} wh="auto" ph={frontPh(g)} badge={frontBadge(c, price.total, !!price.chained)} badgeShort={price.total > coinsOf(me)}
-      dim={!(shownMyTurn && !ended)} />
+      dim={!(shownMyTurn && !ended)} flips={i >= 0 ? revealsIfTaken(ds, i) : 0} />
   }
   const x0 = F.c ? 92 : F.big ? 118 : 104
   const stp = Math.min(46, (F.W - x0 - 30) / 6.6)
@@ -245,18 +246,18 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
 
       {danger && <DangerStrip F={F} g={g} d={danger} />}
 
-      {/* the card being read leaves the row (the others close up) and slots back in when its read closes */}
-      {!shown.hideLayout && row.map((i, k) => {
+      {/* the card being read flies out of the row, leaving its space empty (nothing slides), and flies back into it */}
+      {!shown.hideLayout && front.map((i, k) => {
         const c = CARDS[ds.layout[i].cardId]
         const price = cardPrice(ds, me, c)
         const deal = shown.deal.get(i)
-        const back = i === readOut && read?.phase === 'closing'
+        const out = i === readOut
         return (
-          <FrontCardV2 key={`${ds.chapter}-${i}`} F={F} g={g} k={k} n={row.length} quick={read?.phase === 'closing'} c={c} slot={i} mine={shownMyTurn && !ended}
+          <FrontCardV2 key={`${ds.chapter}-${i}`} F={F} g={g} k={k} c={c} slot={i} mine={shownMyTurn && !ended}
             price={price.total} short={price.total > coinsOf(me)} chainFree={!!price.chained} flips={revealsIfTaken(ds, i)}
             label={`${cardTitle(c)}, ${price.total === 0 ? 'free' : `${price.total} coins`}`}
             onClick={() => openRead(i, c)}
-            style={back ? { visibility: 'hidden' } : deal != null ? { animation: `lotr-rise 360ms cubic-bezier(.3,1.4,.5,1) ${deal}ms backwards` } : undefined} />
+            style={out ? { visibility: 'hidden' } : deal != null ? { animation: `lotr-rise 360ms cubic-bezier(.3,1.4,.5,1) ${deal}ms backwards` } : undefined} />
         )
       })}
 
