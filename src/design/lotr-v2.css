@@ -125,6 +125,8 @@
 
 /* M29: a token turns to its side; M30: the chapter's numeral rises 20 px and grows .8 → 1 */
 @keyframes lotr-flipx { 0% { transform: scaleX(1) } 50% { transform: scaleX(0) } 100% { transform: scaleX(1) } }
+/* M29: the token's back shows until the flip is edge-on, then the side */
+@keyframes lotr-back-half { 0%, 49.9% { opacity: 1 } 50%, 100% { opacity: 0 } }
 @keyframes lotr-numeral { from { transform: translateY(20px) scale(.8); opacity: 0 } to { transform: none; opacity: 1 } }
 @media (prefers-reduced-motion: reduce) {
   .lotr .v2 [style*="lotr-"] { animation-duration: 120ms !important; animation-delay: 0ms !important; }

@@ -491,3 +491,5 @@ redesign (#73), so the screens, components and copy they name are often gone; th
 192. **Middle-earth beside Home's stack, in Wingspan's place (2026-10-28).** The user's call: the built game takes the table spot of a coming-soon placeholder. Wingspan Pocket moves to More games (`moreOnly`), still coming soon. Rule unchanged: five on the stack, two beside.
 
 193. **Lord of the Rings Duel: the chain circle dims with its card (2026-10-28).** On the other player's turn the veil covered the card but not the chain circle overhanging its corner. The circle now sits above the veil and dims to match. Rule: anything that overhangs a card needs its own dimming.
+
+194. **Lord of the Rings Duel: OP1's tokens flip from their back (2026-10-28).** M29 squeezed the drawn token flat and back, so it showed its side before the flip. Each token now starts as the undrawn slate token and shows its side only once edge-on.

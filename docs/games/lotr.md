@@ -155,7 +155,7 @@ The user's own calls, built (design is told in `docs/briefs/lotr-round3.md`, "Al
 - **Card faces:** the picture runs to the card's edges (no cream frame); a red card's regions sit in its plate beside
   the units; the cream foot is the cost alone, laid out clear of the price badge. In R1 (`wh="fit"`) the cost marks
   grow to 40 px, the plate to 72, the chain circle to 54, and a card with no cost has no foot. The price badge shows
-  on the other player's turn too, over a veil instead of the card fading (the chain circle, which overhangs the card, dims with it). Design's sword chain mark was open at the
+  on the other player's turn too, over a veil instead of the card fading (the chain circle, which overhangs the card, dims with it). In OP1 each token flips from its back (the undrawn slate token) to its side, the side showing only once the flip is edge-on. Design's sword chain mark was open at the
   tip; redrawn closed in the same strokes (`marks.ts`, asked).
 - **Colours follow the side, not the viewer:** the Fellowship's token, units, flames, brazier marks, Regions, label rings,
   fortresses and counts are amber; Sauron's are ember, on both phones (`sideLit`, `flameCol`, `mapCol` in

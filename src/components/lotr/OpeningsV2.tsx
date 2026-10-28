@@ -72,7 +72,11 @@ export function Seat({ F, left, side, lit, name, role, faded, flip, flipDelay = 
         </div>
       </div>
       {/* a flex box, so a blank token sits exactly where a drawn one does (inline, its baseline moved the name) */}
-      <span style={{ display: 'flex', ...(flip ? { animation: `lotr-flipx 520ms cubic-bezier(.2,.8,.2,1) ${flipDelay}ms both` } : {}) }}><Tok side={side} s={44} /></span>
+      <span style={{ display: 'flex', position: 'relative', ...(flip ? { animation: `lotr-flipx 520ms cubic-bezier(.2,.8,.2,1) ${flipDelay}ms both` } : {}) }}>
+        <Tok side={side} s={44} />
+        {/* the flip starts from the token's back (design's undrawn slate token) and shows the side only once edge-on */}
+        {flip && <span aria-hidden style={{ position: 'absolute', inset: 0, display: 'flex', animation: `lotr-back-half 520ms linear ${flipDelay}ms both` }}><Tok side="none" s={44} /></span>}
+      </span>
       {/* M28: name and role fade in, rising 6 px (220 settle at 160) */}
       <b key={`n${String(name)}`} style={{ font: "700 17px/1.2 'Work Sans'", opacity: faded ? 0.6 : 1, animation: faded ? undefined : 'lotr-rise6 220ms cubic-bezier(.2,.8,.2,1) 160ms both' }}>{name}</b>
       <span key={`r${String(name)}`} style={{ font: "500 14px/1.3 'Work Sans'", color: MUT, animation: flip ? `lotr-fade-in 220ms cubic-bezier(.2,.8,.2,1) ${flipDelay + 520}ms both` : faded ? undefined : 'lotr-rise6 220ms cubic-bezier(.2,.8,.2,1) 160ms both' }}>{role}</span>
