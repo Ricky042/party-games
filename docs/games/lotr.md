@@ -2,7 +2,7 @@
 
 Repos Production, 2024 (Antoine Bauza and Bruno Cathala): 7 Wonders Duel's card layouts with a war for Middle-earth
 on top. Two players, the Fellowship and Sauron. Base game only (not the Allies expansion, not the Grond and Shire
-promo tiles). On More games only. Decisions: #186, #187, #188, #189, #190, #191.
+promo tiles). Beside Home's stack (since 2026-10-28, in Wingspan's place). Decisions: #186 to #192.
 
 **State (2026-10-28):** round 2 built from design's handoff (`design_handoff_party_games/final_A/lotr/v2/`, local,
 "route A"): every screen redrawn at 430 × 932, 390 × 844 and 375 × 667 with drawn art on every card, Landmark, the map
@@ -193,6 +193,6 @@ Fixes (bugs, built without asking):
   art for C4, the map at a glance, C1's choice, the Quest walk, the bonus spaces explained, R1 for a card with no
   cost, and four questions left from round 2.
 - Play it on two phones: reconnecting mid-choice, the host leaving, a whole game.
-- Home: its box is on More games (`moreOnly`).
+- Home: its box lies beside the stack, where Wingspan Pocket's placeholder was (#192).
 - Every card's id, the face-down ones included, is in the shared room state (as in 7 Wonders Duel), and so is the
   discard that Barad-dûr and the Wizards choose from "secretly".

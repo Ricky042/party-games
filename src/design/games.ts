@@ -205,8 +205,9 @@ export const GAMES: GameFlavor[] = [
   // ── Coming soon: placeholder boxes beside Home's stack (comingSoon), until each game is built ──
   // Lamps are the tokens.ts formulas at the hue (nightRaised is oklch(.24 .035 h)); the emblem and card back are
   // stand-ins until design supplies the game's own.
-  // Wingspan Pocket: hue 85 ("wheat"), 25° from Two Rooms (60) and 33° from Harmonies (118).
-  { id: 'wingspan', name: 'Wingspan Pocket', shortName: 'Wingspan', players: '1–5', shelf: 'more', comingSoon: true,
+  // Wingspan Pocket: hue 85 ("wheat"), 25° from Two Rooms (60) and 33° from Harmonies (118). On More games only since
+  // 2026-10-28 (Middle-earth took its place beside the stack).
+  { id: 'wingspan', name: 'Wingspan Pocket', shortName: 'Wingspan', players: '1–5', shelf: 'more', comingSoon: true, moreOnly: true,
     blurb: 'Attract birds, lay eggs and build an engine before the sixth bird lands.',
     hue: 85, emblem: 'wingspan', cardBack: 'flock',
     lamp: {
@@ -221,6 +222,28 @@ export const GAMES: GameFlavor[] = [
       deep: '#624800',        // card-back ground. Chalk 7.53 · foil 6.34
       foil: '#F3DBA9',        // card-back second ink (non-text on deep, 6.34)
       wood: '#624800',        // = deep: token / chip lower edge
+      ...YOU_HIGHLIGHTER,
+      display: 'bodoni',
+    } },
+  // The Lord of the Rings: Duel for Middle-earth (final_A/lotr/spec, A2): this entry only themes the shared screens
+  // (the Home box, Create room). The game has its own world, "Nightfall ridge" (components/lotr/), and
+  // ignores the lamp. Hue 355 as design gave it, the lamp formulas exactly; the emblem and the card back are design's
+  // own drawings (marks.ts), not a printed pattern. Beside Home's stack since 2026-10-28, in Wingspan's place.
+  { id: 'lotr', name: 'The Lord of the Rings: Duel for Middle-earth', shortName: 'Middle-earth', players: '2', shelf: 'more',
+    blurb: 'Destroy the Ring or seize it, rally the Races, or conquer Middle-earth.',
+    hue: 355, emblem: 'lotr', cardBack: 'nightfall',
+    lamp: {
+      accent: '#FB9DC2',       // oklch(.80 .12 355)
+      table: '#40242F',       // oklch(.30 .045 355)
+      raised: '#4F2F3C',      // oklch(.35 .05 355)
+      pool: '#4E2E3A',        // oklch(.345 .05 355)
+      night: '#1E0E14',       // oklch(.19 .03 355)
+      nightRaised: '#2C1820', // oklch(.24 .035 355)
+      nightPool: '#311721',   // oklch(.245 .045 355)
+      hud: '#311923',         // oklch(.25 .04 355)
+      deep: '#763350',        // oklch(.42 .10 355)
+      foil: '#FFCBE0',        // oklch(.90 .07 355)
+      wood: '#763350',        // = deep
       ...YOU_HIGHLIGHTER,
       display: 'bodoni',
     } },
@@ -244,28 +267,6 @@ export const GAMES: GameFlavor[] = [
       foil: '#FED8CA',        // card-back second ink (non-text on deep, 6.22)
       wood: '#75412F',        // = deep: token / chip lower edge
       ...YOU_HIGHLIGHTER,       // you #F6DC2E on table 9.69 · pool 8.24
-      display: 'bodoni',
-    } },
-  // The Lord of the Rings: Duel for Middle-earth (final_A/lotr/spec, A2): this entry only themes the shared screens
-  // (the Home box on More games, Create room). The game has its own world, "Nightfall ridge" (components/lotr/), and
-  // ignores the lamp. Hue 355 as design gave it, the lamp formulas exactly; the emblem and the card back are design's
-  // own drawings (marks.ts), not a printed pattern.
-  { id: 'lotr', name: 'The Lord of the Rings: Duel for Middle-earth', shortName: 'Middle-earth', players: '2', shelf: 'more', moreOnly: true,
-    blurb: 'Destroy the Ring or seize it, rally the Races, or conquer Middle-earth.',
-    hue: 355, emblem: 'lotr', cardBack: 'nightfall',
-    lamp: {
-      accent: '#FB9DC2',       // oklch(.80 .12 355)
-      table: '#40242F',       // oklch(.30 .045 355)
-      raised: '#4F2F3C',      // oklch(.35 .05 355)
-      pool: '#4E2E3A',        // oklch(.345 .05 355)
-      night: '#1E0E14',       // oklch(.19 .03 355)
-      nightRaised: '#2C1820', // oklch(.24 .035 355)
-      nightPool: '#311721',   // oklch(.245 .045 355)
-      hud: '#311923',         // oklch(.25 .04 355)
-      deep: '#763350',        // oklch(.42 .10 355)
-      foil: '#FFCBE0',        // oklch(.90 .07 355)
-      wood: '#763350',        // = deep
-      ...YOU_HIGHLIGHTER,
       display: 'bodoni',
     } },
 ]
