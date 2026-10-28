@@ -35,18 +35,19 @@ export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, on
     el.dataset.entered = '1'
     an(el, [{ transform: toSlot(to), transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], 420, 0, 'settle')
   }
-  // M24: it travels back to its slot and shrinks to its size (380 settle at 60), landing 1.03 → 1 (160 land at 440).
-  // On the way the read's face crossfades into the table's (the two are laid out differently), which travels with it.
+  // M24: it travels back to its slot and shrinks to its size (540 settle at 60), coming to rest exactly on it: no
+  // 1.03 landing (the user's call, 2026-10-28: grown from its top left corner it showed a strip on the right, then
+  // snapped). On the way the read's face crossfades into the table's (laid out differently), which travels with it.
   // Played or discarded, it stays where it is until the beat's flight takes its place.
   useLayoutEffect(() => {
     const el = card.current, to = placed.current
     if (!el || !to) return
     if (phase === 'closing' && from) {
-      an(el, [{ transform: 'none', transformOrigin: '0 0' }, { transform: toSlot(to, 1.03), transformOrigin: '0 0', offset: 0.7 }, { transform: toSlot(to), transformOrigin: '0 0' }], 540, 60, 'settle')
+      an(el, [{ transform: 'none', transformOrigin: '0 0' }, { transform: toSlot(to), transformOrigin: '0 0' }], 540, 60, 'settle')
       const se = smallEl.current
       if (se) {
         const big = `translate(${to.x - from.x}px,${to.y - from.y}px) scale(${to.w / from.w},${to.h / from.h})`
-        an(se, [{ transform: big, transformOrigin: '0 0' }, { transform: 'scale(1.03)', transformOrigin: '0 0', offset: 0.7 }, { transform: 'none', transformOrigin: '0 0' }], 540, 60, 'settle')
+        an(se, [{ transform: big, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], 540, 60, 'settle')
         an(se, [{ opacity: 0 }, { opacity: 0, offset: 0.2 }, { opacity: 1, offset: 0.55 }, { opacity: 1 }], 540, 60, 'linear')
         an(el, [{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0, offset: 0.6 }, { opacity: 0 }], 540, 60, 'linear')
       }

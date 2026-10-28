@@ -167,7 +167,8 @@ The user's own calls, built (design is told in `docs/briefs/lotr-round3.md`, "Al
   R1, read only while it's covered.
 - **A read flies its card out of the row, leaving its space empty** (nothing slides: the user's call, #197, replacing
   the others closing up), and flies it back into the same space on close, R1's face crossfading into the table's (the
-  table's face drawn exactly as the row draws it, tab included), handing over once it has fully landed.
+  table's face drawn exactly as the row draws it, tab included), coming to rest exactly on its slot (no 1.03 landing)
+  and handing over once it has fully landed.
 - **Danger with the Eagle:** every Race still missing is named ("Ents or Dwarves") and its braziers ring. Frodo and
   Sam's strip reads "2 steps from Mount Doom" so it fits at 375.
 
