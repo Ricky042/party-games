@@ -31,6 +31,68 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
+    decision: 204, date: '2026-10-31',
+    subject: 'Lord of the Rings Duel: every chapter deals face down with no flash, cards fly down from the tree, tabs slide with their cards, a danger strip that stays up',
+    changes: [
+      {
+        title: 'Chapter I deals too',
+        what: 'The first chapter used to be on the table already when its opening lifted. Now it deals like the others, and the other player’s first move waits until it has finished.',
+        tries: [
+          { label: 'The start of a game', lab: 'lotr', entry: 'opening', look: 'It plays as this opens: the sides, then chapter I, then the deal. ↺ Reset plays it again. Tap to skip the opening: it still deals.' },
+          { label: 'Priya moves straight away', lab: 'lotr', entry: 'pOpening', look: 'Tap Run. Her popup comes only once the opening and the deal have finished.' },
+        ],
+      },
+      {
+        title: 'Minis deal face down',
+        what: 'Every mini flies in showing its back, and the face-up ones turn from back to face as they land, not from front to front.',
+        tries: [{ label: 'A chapter’s last card', lab: 'lotr', entry: 'rEnd', look: 'Tap Run. After Priya’s popup and the chapter opening, watch the tree as it deals. Half speed is in the panel.' }],
+      },
+      {
+        title: 'No flash before the deal',
+        what: 'The opening lifts onto an empty table: no glimpse of the new cards and a flicker before they deal.',
+        tries: [{ label: 'A chapter’s last card', lab: 'lotr', entry: 'rEnd', look: 'Tap Run, and watch the moment the chapter opening lifts.' }],
+      },
+      {
+        title: 'A card joining the row flies down from the tree',
+        what: 'From either phone: the new card leaves its mini in the tree and flies, growing, to its place in the row. A mini turning over mid-chapter also goes from its back to its face now.',
+        tries: [
+          { label: 'A card that turns over first', lab: 'lotr', entry: 'rStay', look: 'Tap Run. After Priya’s popup: the mini turns from its back to its face, then the card flies down.' },
+          { label: 'A face-up card, uncovered', lab: 'lotr', entry: 'rUncovers', look: 'Tap Run. Nothing to turn over: it flies straight down.' },
+          { label: 'From the player who took', lab: 'lotr', entry: 'rStay', seat: 'them', look: 'Tap Run. Priya’s phone: the same flight.' },
+        ],
+      },
+      {
+        title: '“Reveals n” slides with its card',
+        what: 'A card that moves carries its tab with it, already showing its new count, instead of it popping in after the card has stopped.',
+        tries: [
+          { label: 'Four become three', lab: 'lotr', entry: 'rDown', look: 'Tap Run, and watch the tabs on the cards as they slide into one row.' },
+          { label: 'A take that reveals two', lab: 'lotr', entry: 'rShift', look: 'Tap Run. The tab rides on the card that slides.' },
+        ],
+      },
+      {
+        title: 'Closing a covered card',
+        what: 'A card further up the tree shrinks as it flies back, turns into its mini on the way and lands behind the cards over it, with no stop in front of the tree.',
+        tries: [{ label: 'Read a covered card', lab: 'lotr', entry: 'chapter2', look: 'Hide the panel, tap a card in the tree that’s covered by others, then close it.' }],
+      },
+      {
+        title: 'The dot on a brazier both sides hold',
+        what: 'It’s the other side’s colour: amber on Sauron’s phone, red on the Fellowship’s.',
+        tries: [
+          { label: 'As Sauron', lab: 'lotr', entry: 'sharedRegion', seat: 'them', look: 'The Regions’ row: the red flame with the yellow dot.' },
+          { label: 'As the Fellowship', lab: 'lotr', entry: 'sharedRegion', look: 'The same brazier: the yellow flame with the red dot.' },
+        ],
+      },
+      {
+        title: 'The danger strip stands still',
+        what: 'It stays up through every move, with no wipe. Its number rolls when it changes.',
+        tries: [
+          { label: 'A move with the strip up', lab: 'lotr', entry: 'dHold', look: 'Tap Run. The table resets once as it starts; from there the strip doesn’t move, all through the move.' },
+          { label: 'A step closer', lab: 'lotr', entry: 'dTick', look: 'Tap Run. Once the move has played, “2 steps” rolls to “1 step”.' },
+        ],
+      },
+    ],
+  },
+  {
     decision: 201, hash: 'bca6ed8', date: '2026-10-31',
     subject: 'Lord of the Rings Duel: every move told in the popup, a table that stands still, rings one by one; motion labs for it and 7 Wonders Duel',
     changes: [

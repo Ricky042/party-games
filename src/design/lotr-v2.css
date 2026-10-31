@@ -87,8 +87,6 @@
   font: 700 14px/1.25 'Work Sans'; z-index: 6; }
 
 /* M34: the danger strip wipes in from the left */
-@keyframes lotr-wipe { from { clip-path: inset(0 100% 0 0) } to { clip-path: inset(0 0 0 0) } }
-@media (prefers-reduced-motion: reduce) { .lotr .v2 .dstrip { animation: lotr-fade-in 120ms linear both !important; } }
 
 /* sheets, options, rows */
 .lotr .v2 .opt { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border-radius: 8px; border: 1.5px solid rgba(243, 238, 228, .2);

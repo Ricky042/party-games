@@ -60,6 +60,8 @@ and the screens, in the existing Newsstand layouts with a night edition. Next:
 
 ## Most recent work
 
+- **2026-10-31:** Lord of the Rings Duel: the second polish list: every chapter deals, the first too, face down with no flash first, cards fly down from the tree into the row, tabs slide with their cards, a covered card's read lands behind the cards over it, the shared dot in the other side's colour, a danger strip that stays up (#204).
+
 - **2026-10-31:** The changes lab: pick a commit, try what it changed (`/#/changes`, #203).
 
 - **2026-10-31:** Lord of the Rings Duel: every move of the other player told in the popup, its card flying on from the window; the table stands still (fixed frame, one larger row or two, no 2 × 2 → 3 × 1 → 2 × 2); rings drawn one by one; Regions on the layout's red strip (#201). Motion labs for it and 7 Wonders Duel (#202).

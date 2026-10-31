@@ -15,7 +15,7 @@ import type { Frame } from './frame'
 import { Icon } from './icons'
 
 /** R1: the card, as large as the space over its rules allows; Play and Discard when it can be taken. */
-export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, onDiscard, onClose, onClosed, from, phase = 'open', small }: {
+export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, onDiscard, onClose, onClosed, from, phase = 'open', small, strip }: {
   F: Frame; st: LotrState; me: string; c: Card; canTake: boolean; reveals: number; sending?: boolean
   onPlay?: () => void; onDiscard?: () => void; onClose: () => void
   /** its flight back has finished (the table's card takes over then, not on a timer: a phone may start it late) */
@@ -24,6 +24,8 @@ export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, on
   from?: Box | null; phase?: ReadPhase
   /** the card as the table draws it, at the slot's size: on the way back the read's face gives way to it */
   small?: ReactNode
+  /** a card going back under others in the tree: how much of its slot's height shows there */
+  strip?: number
 }) {
   const card = useRef<HTMLDivElement | null>(null)
   const smallEl = useRef<HTMLDivElement | null>(null)
@@ -53,6 +55,12 @@ export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, on
         flights.push(an(se, [{ transform: big, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], 540, 60, 'settle'))
         flights.push(an(se, [{ opacity: 0 }, { opacity: 0, offset: 0.2 }, { opacity: 1, offset: 0.55 }, { opacity: 1 }], 540, 60, 'linear'))
         flights.push(an(el, [{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0, offset: 0.6 }, { opacity: 0 }], 540, 60, 'linear'))
+        // it comes to rest behind the cards covering it: all but the strip they leave is cut away as it arrives
+        if (strip != null && strip < from.h) {
+          const cut: Keyframe[] = [{ clipPath: 'inset(0 0 0% 0)' }, { clipPath: 'inset(0 0 0% 0)', offset: 0.8 }, { clipPath: `inset(0 0 ${(1 - strip / from.h) * 100}% 0)` }]
+          an(se, cut, 540, 60, 'settle')
+          an(el, cut, 540, 60, 'settle')
+        }
       }
     } else if (phase === 'closing') flights.push(an(el, [{ opacity: 1 }, { opacity: 0 }], 200, 0, 'linear'))
     if (phase === 'closing') {

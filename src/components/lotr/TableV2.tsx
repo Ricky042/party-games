@@ -5,8 +5,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import type { Card, LotrState, Race, Region, Skill, TokenPower } from '../../types/lotr'
 import { CARDS, RACES, REGIONS, TOKENS } from '../../data/lotrCards'
-import { T, an } from './motion'
-import { RollCoin } from './Roll'
+import { EASE, T, an } from './motion'
+import type { Box } from './motion'
+import { Roll, RollCoin } from './Roll'
 import { AGE_SPAN } from '../duel/shapes'
 import { isPresent, raceSymbols, skillsOf } from '../../utils/lotrLogic'
 import { Coin, Mark, RACE_MARK, REGION_MARK, SKILL_MARK } from './Parts'
@@ -134,7 +135,9 @@ export function Sky({ F, h, chapter }: { F: Frame; h: number; chapter: 1 | 2 | 3
 export type Lit = 'y' | 'o' | 'b' | ''
 const flickerMs = (id: string) => 900 + ([...id].reduce((n, c) => n * 31 + c.charCodeAt(0), 7) % 500)
 
-export function Bowl({ x, y, mark, lit, extra, scale, shared, id, noMark }: { x: number; y: number; mark: MarkName; lit: Lit; extra?: string; scale?: number; shared?: boolean; id?: string; noMark?: boolean }) {
+export function Bowl({ x, y, mark, lit, extra, scale, shared, id, noMark }: { x: number; y: number; mark: MarkName; lit: Lit; extra?: string; scale?: number
+  /** the other side holds it too: the small dot, in that side's colour */
+  shared?: string; id?: string; noMark?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   const was = useRef(lit)
   const [out, setOut] = useState<Lit>('')
@@ -174,7 +177,7 @@ export function Bowl({ x, y, mark, lit, extra, scale, shared, id, noMark }: { x:
       {!lit && out && <span className="smoke" aria-hidden />}
       <i />
       {!noMark && <em><Mark name={mark} size={15} color={lit === 'y' ? AMB : lit === 'o' ? EMB : lit === 'b' ? BLU : '#8A8490'} /></em>}
-      {shared && <span aria-hidden style={{ position: 'absolute', right: -2, top: 6, width: 7, height: 7, borderRadius: 4, background: EMB, boxShadow: '0 0 0 1.5px #08090F' }} />}
+      {shared && <span aria-hidden style={{ position: 'absolute', right: -2, top: 6, width: 7, height: 7, borderRadius: 4, background: shared, boxShadow: '0 0 0 1.5px #08090F' }} />}
     </div>
   )
 }
@@ -284,6 +287,23 @@ export function PlayerBar({ F, y, h, ts, side, name, on, bottom, info, coinKey, 
 }
 
 // ── the structure (U.structure) ──────────────────────────────────────────────────────────────────────────────
+/**
+ * v3 item 4: every row keeps a strip at least 13 px tall (11 at 375) for its marks; the minis grow shorter to make room,
+ * and the stack can grow up into the sky's foot.
+ */
+export function miniPlan(F: Frame, g: TableGeom, chapter: 1 | 2 | 3) {
+  const nRows = AGE_SPAN[chapter].rows
+  const minB = F.c ? 11 : 13, avail = g.strB - g.strT
+  const mh = Math.round(Math.max(g.mh * 0.7, Math.min(g.mh, avail - minB * (nRows - 1))))
+  const step = Math.max(minB, (avail - mh) / (nRows - 1))
+  return { mh, step, top: g.strB - mh - step * (nRows - 1), band: Math.floor(Math.min(step, mh)) }
+}
+
+/** when a mini turning over is edge-on (of its 300 ms): the back gives way to the face there */
+const EDGE = 140 / 300
+const backOff = (tile: Element | null | undefined, delay: number) =>
+  an(tile?.querySelector('[data-back]'), [{ opacity: 1 }, { opacity: 1, offset: EDGE }, { opacity: 0, offset: EDGE }, { opacity: 0 }], 300, delay, 'linear')
+
 export function Structure({ F, g, st, onPick, flipping, gaps, dealt, highlight }: {
   F: Frame; g: TableGeom; st: LotrState; onPick?: (i: number) => void
   flipping?: Map<number, number>; gaps?: number[]; dealt?: boolean; highlight?: number | null
@@ -291,14 +311,7 @@ export function Structure({ F, g, st, onPick, flipping, gaps, dealt, highlight }
   const ch = st.chapter
   const span = AGE_SPAN[ch]
   const mid = (span.cols - 1) / 2
-  const nRows = span.rows
-  // v3 item 4: every row keeps a strip at least 13 px tall (11 at 375) for its marks; the minis grow shorter to make
-  // room, and the stack can grow up into the sky's foot
-  const minB = F.c ? 11 : 13, avail = g.strB - g.strT
-  const mh = Math.round(Math.max(g.mh * 0.7, Math.min(g.mh, avail - minB * (nRows - 1))))
-  const step = Math.max(minB, (avail - mh) / (nRows - 1))
-  const top = g.strB - mh - step * (nRows - 1)
-  const band = Math.floor(Math.min(step, mh))
+  const { mh, step, top, band } = miniPlan(F, g, ch)
   const hx = g.mw + 4
   const root = useRef<HTMLDivElement>(null)
   const posOf = (s: { x: number; row: number }) => ({ x: Math.round(F.W / 2 + (s.x - mid) * hx - g.mw / 2), y: Math.round(top + s.row * step) })
@@ -308,18 +321,24 @@ export function Structure({ F, g, st, onPick, flipping, gaps, dealt, highlight }
     if (!flipping?.size || !root.current) return
     flipping.forEach((delay, i) => {
       const el = root.current?.querySelector(`[data-tile="${i}"]`)
-      an(el, [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)', offset: 0.47 }, { transform: 'scaleX(1)' }], 300, delay, 'settle')
+      an(el, [{ transform: 'scaleX(1)', easing: EASE.in }, { transform: 'scaleX(0)', easing: EASE.settle, offset: EDGE }, { transform: 'scaleX(1)' }], 300, delay, 'linear')
+      backOff(el, delay)
       an(el, [{ boxShadow: '0 0 0 0 rgba(243,238,228,0)' }, { boxShadow: '0 0 0 3px rgba(243,238,228,.9)' }, { boxShadow: '0 0 0 0 rgba(243,238,228,0)' }], 300, delay + 300, 'linear')
     })
   }, [flipping])
-  // M31: each card deals from the top centre into its slot, top row first (360 settle, 40 apart); face-up ones flip as they land (300)
+  // M31: each card deals face down from the top centre into its slot, top row first (360 settle, 40 apart); face-up ones turn over as they land (300)
   useLayoutEffect(() => {
     if (!dealt || !root.current) return
     st.layout.forEach((s, i) => {
       const el = root.current?.querySelector(`[data-tile="${i}"]`)
       const p = posOf(s)
-      an(el, [{ transform: `translate(${F.W / 2 - g.mw / 2 - p.x}px,${g.strT - 60 - p.y}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], 360, i * 40, 'settle')
-      if (s.faceUp) an(el, [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)', offset: 0.47 }, { transform: 'scaleX(1)' }], 300, i * 40 + 360, 'settle')
+      const start = { transform: `translate(${F.W / 2 - g.mw / 2 - p.x}px,${g.strT - 60 - p.y}px)`, opacity: 0 }
+      if (!s.faceUp) { an(el, [start, { transform: 'none', opacity: 1 }], 360, i * 40, 'settle'); return }
+      // one animation for the flight and the turn: two on the same transform would hold the flight still
+      const land = 360 / 660
+      an(el, [{ ...start, easing: EASE.settle }, { transform: 'none', opacity: 1, easing: EASE.in, offset: land },
+        { transform: 'scaleX(0)', opacity: 1, easing: EASE.settle, offset: land + (1 - land) * EDGE }, { transform: 'scaleX(1)', opacity: 1 }], 660, i * 40, 'linear')
+      backOff(el, i * 40 + 360)
     })
   }, [dealt]) // eslint-disable-line react-hooks/exhaustive-deps
   const glide = useGlide(g.strT)
@@ -340,6 +359,7 @@ export function Structure({ F, g, st, onPick, flipping, gaps, dealt, highlight }
             role={open ? 'button' : undefined} aria-label={open ? cardTitle(card) : undefined}
             style={{ left: p.x, top: p.y, width: g.mw, height: mh, cursor: open ? 'pointer' : undefined }}>
             {!gone && s.faceUp && <Glyph c={card} mw={g.mw} band={band} />}
+            {!gone && s.faceUp && (dealt || flipping?.has(i)) && <span data-back aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: 3, background: '#3A3A44', border: '1px solid #08090F', pointerEvents: 'none' }} />}
           </i>
         )
       })}
@@ -370,7 +390,7 @@ export function Tabs({ F, on, badge, onTab }: { F: Frame; on: Tab; badge: number
 }
 
 // ── the danger strip (D1–D3, M34) ────────────────────────────────────────────────────────────────────────────
-export interface Danger { who: 'me' | 'them'; side: 'fellowship' | 'sauron'; text: ReactNode; mark?: MarkName; races?: Race[]; region?: Region }
+export interface Danger { kind: 'race' | 'region' | 'quest'; who: 'me' | 'them'; side: 'fellowship' | 'sauron'; text: ReactNode; mark?: MarkName; races?: Race[]; region?: Region }
 
 /** A player one Race, one Region or two Quest steps from winning (M34), the opponent's first. */
 export function findDanger(st: LotrState, me: string, them: string): Danger | null {
@@ -386,32 +406,42 @@ export function findDanger(st: LotrState, me: string, them: string): Danger | nu
       const missing = RACES.filter(r => !sym.races.includes(r))
       const names = missing.map(r => r[0].toUpperCase() + r.slice(1))
       const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}` : names[0]
-      if (missing.length) out.push({ who, side: p.side, races: missing, mark: missing.length === 1 ? RACE_MARK[missing[0]] : undefined, text: <>One Race from winning: <span style={{ color: col }}>{list}</span></> })
+      if (missing.length) out.push({ kind: 'race', who, side: p.side, races: missing, mark: missing.length === 1 ? RACE_MARK[missing[0]] : undefined, text: <>One Race from winning: <span style={{ color: col }}>{list}</span></> })
     }
     const held = REGIONS.filter(r => isPresent(st, pid, r))
     if (held.length === 6) {
       const r = REGIONS.find(x => !held.includes(x))!
       const name = r[0].toUpperCase() + r.slice(1)
-      out.push({ who, side: p.side, region: r, mark: REGION_MARK[r], text: <>One Region from all seven: <span style={{ color: col }}>{name}</span></> })
+      out.push({ kind: 'region', who, side: p.side, region: r, mark: REGION_MARK[r], text: <>One Region from all seven: <span style={{ color: col }}>{name}</span></> })
     }
     if (p.side === 'fellowship' && 14 - p.quest <= 2 && p.quest < 14) {
       const n = 14 - p.quest
-      out.push({ who, side: p.side, mark: 'parts/mountDoom', text: <><span style={{ color: col }}>{n} {n === 1 ? 'step' : 'steps'}</span> from Mount Doom</> })
+      out.push({ kind: 'quest', who, side: p.side, mark: 'parts/mountDoom', text: <><span style={{ color: col }}><Roll value={n} /> {n === 1 ? 'step' : 'steps'}</span> from Mount Doom</> })
     }
     if (p.side === 'sauron' && 14 - p.quest <= 2 && p.quest < 14) {
       const n = 14 - p.quest
-      out.push({ who, side: p.side, text: <>The Nazgûl are <span style={{ color: col }}>{n} {n === 1 ? 'step' : 'steps'}</span> behind them</> })
+      out.push({ kind: 'quest', who, side: p.side, text: <>The Nazgûl are <span style={{ color: col }}><Roll value={n} /> {n === 1 ? 'step' : 'steps'}</span> behind them</> })
     }
   }
   return out[0] ?? null
 }
 
-export function DangerStrip({ F, g, d }: { F: Frame; g: TableGeom; d: Danger }) {
+/**
+ * The strip stands still from move to move (the user's call), its number rolling: it wipes in only when a new danger
+ * appears. `seen` outlives the strip, so coming back from another tab doesn't wipe it again.
+ */
+export function DangerStrip({ F, g, d, seen }: { F: Frame; g: TableGeom; d: Danger; seen: { current: string | null } }) {
   const e = d.who === 'them'
+  const el = useRef<HTMLDivElement>(null)
+  const key = `${d.who} ${d.kind}`
+  useLayoutEffect(() => {
+    if (seen.current === key) return
+    seen.current = key
+    an(el.current, [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], 360, 0, 'settle')
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="dstrip" role="status" style={{
+    <div ref={el} className="dstrip" role="status" style={{
       top: g.capY + (F.c ? 3 : 6), background: e ? 'rgba(229,102,74,.16)' : 'rgba(255,181,71,.14)', boxShadow: `inset 0 0 0 1.5px ${e ? EMB : AMB}`, color: INK,
-      animation: 'lotr-wipe 360ms cubic-bezier(.2,.8,.2,1) both',
     }}>
       <Tok side={d.side} s={24} /><span style={{ flex: 1 }}>{d.text}</span>{d.mark && <Mark name={d.mark} size={22} color={e ? EMB : AMB} />}
     </div>
@@ -419,7 +449,7 @@ export function DangerStrip({ F, g, d }: { F: Frame; g: TableGeom; d: Danger }) 
 }
 
 // ── a front card with its price (T1) ─────────────────────────────────────────────────────────────────────────
-export function FrontCardV2({ F, g, k, n, quick, c, price, short, chainFree, mine, flips = 0, onClick, slot, style, label }: {
+export function FrontCardV2({ F, g, k, n, quick, c, price, short, chainFree, mine, flips = 0, onClick, slot, style, label, arrive }: {
   F: Frame; g: TableGeom; k: number
   /** how many front cards show now (one being read is out of the row) */
   n?: number
@@ -429,26 +459,35 @@ export function FrontCardV2({ F, g, k, n, quick, c, price, short, chainFree, min
   /** v3 item 2: how many face-down cards taking it turns over */
   flips?: number
   onClick?: () => void; slot: number; style?: CSSProperties; label: string
+  /** it has just joined the row: it flies down from its mini in the tree (read once, as it mounts) */
+  arrive?: { from: Box; delay: number }
 }) {
   const elRef = useRef<HTMLElement>(null)
   // M48: after a take, the tabs on the cards left re-count at 840: a tab pops in, re-counts, or shrinks out
+  // (the user's call: on a card that's moving, the tab changes as it sets off and slides with it, with no pop)
   const [tab, setTab] = useState(flips)
+  const tabNow = useRef(tab)
+  tabNow.current = tab
+  const slides = useRef(false)
+  const retab = () => {
+    const el = elRef.current?.querySelector('[data-flips]')
+    if (!flips && el) {
+      an(el, [{ transform: 'translateX(-50%) scale(1)', opacity: 1 }, { transform: 'translateX(-50%) scale(0)', opacity: 0 }], 220, 0, 'in')
+      window.setTimeout(() => setTab(0), T(220))
+    } else setTab(flips)
+  }
   useEffect(() => {
-    if (flips === tab) return
-    const t = window.setTimeout(() => {
-      const el = elRef.current?.querySelector('[data-flips]')
-      if (!flips && el) {
-        an(el, [{ transform: 'translateX(-50%) scale(1)', opacity: 1 }, { transform: 'translateX(-50%) scale(0)', opacity: 0 }], 220, 0, 'in')
-        window.setTimeout(() => setTab(0), T(220))
-      } else setTab(flips)
-    }, T(840))
+    if (flips === tabNow.current) return
+    const t = window.setTimeout(() => { if (flips !== tabNow.current) retab() }, T(840))
     return () => clearTimeout(t)
   }, [flips]) // eslint-disable-line react-hooks/exhaustive-deps
   const popped = useRef(tab)
   useLayoutEffect(() => {
     const was = popped.current
     popped.current = tab
-    if (tab && tab !== was) an(elRef.current?.querySelector('[data-flips]'), [{ transform: 'translateX(-50%) scale(0)' }, { transform: 'translateX(-50%) scale(1.2)', offset: 0.6 }, { transform: 'translateX(-50%) scale(1)' }], 220, 0, 'land')
+    const slid = slides.current
+    slides.current = false
+    if (tab && tab !== was && !slid) an(elRef.current?.querySelector('[data-flips]'), [{ transform: 'translateX(-50%) scale(0)' }, { transform: 'translateX(-50%) scale(1.2)', offset: 0.6 }, { transform: 'translateX(-50%) scale(1)' }], 220, 0, 'land')
   }, [tab])
   const { x, y } = frontPos(F, g, k, n)
   const badge = frontBadge(c, price, chainFree)
@@ -458,9 +497,18 @@ export function FrontCardV2({ F, g, k, n, quick, c, price, short, chainFree, min
     const was = last.current
     const now = { x, y, w: g.cw, h: g.ch, rows: g.rows.length, price, short }
     last.current = now
+    if (!was && arrive && el.current) {
+      const { from: b, delay } = arrive
+      const a = an(el.current, [
+        { transform: `translate(${b.x - x}px,${b.y - y}px) scale(${b.w / g.cw},${b.h / g.ch})`, transformOrigin: '0 0', opacity: 0, zIndex: 9 },
+        { opacity: 1, offset: 0.15, zIndex: 9 },
+        { transform: 'none', transformOrigin: '0 0', opacity: 1, zIndex: 9 }], 460, delay, 'settle')
+      a?.finished.then(() => a.cancel()).catch(() => {})
+    }
     if (!was || !el.current) return
     // M45 (rows merge into one: 420 settle at 240) and M46 (a gap closes: 360 settle at 200), 30 apart, top row first
     if (was.x !== x || was.y !== y || was.w !== now.w) {
+      if (flips !== tabNow.current) { slides.current = true; retab() }
       const merge = was.rows > now.rows
       const sx = was.w / now.w, sy = was.h / now.h
       an(el.current, [{ transform: `translate(${was.x - x}px,${was.y - y}px) scale(${sx},${sy})`, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }],

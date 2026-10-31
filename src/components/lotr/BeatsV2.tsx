@@ -71,6 +71,19 @@ interface Beat { ev: QEvent; pre: LotrState; post: LotrState; card?: string }
 
 interface Piece { id: number; node: ReactNode }
 
+/** the chapter opening's lift, fully faded */
+const LIFT = 540
+/** how long a layout takes to deal (M31): its last mini landing and turning over (660), or its last front card rising */
+export function dealMs(layout: Slot[]): number {
+  const front = layout.filter(t => t.faceUp && !t.taken).length
+  return 40 * layout.length + Math.max(620, 60 * Math.max(0, front - 1) + 360)
+}
+/** when each front card rises in a deal (M31): after the whole layout, 60 apart */
+export function dealDelays(layout: Slot[]): Map<number, number> {
+  const front = layout.map((t, k) => ({ t, k })).filter(({ t }) => t.faceUp && !t.taken)
+  return new Map(front.map(({ k }, i) => [k, 40 * layout.length + i * 60]))
+}
+
 const MAP_KINDS = ['units', 'move', 'removeUnit', 'removeFortress', 'landmark', 'fortress']
 const TC: Record<string, string> = { grey: '#A7A398', yellow: '#E2B648', blue: '#36659A', green: '#4A7739', red: '#A33A26', purple: '#5E3F80' }
 export const tcOf = (c: string) => TC[c]
@@ -107,6 +120,7 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
   const [busy, setBusy] = useState(false)
   const [popup, setPopup] = useState<{ s: MoveSummary; ms: number; key: number; from: Box | null; closing?: boolean } | null>(null)
   const popupUp = useRef(false)
+  const dealing = useRef(false)
   const [catchUp, setCatchUp] = useState<CatchUp | null>(null)
   const [sheet, setSheet] = useState<SheetState | null>(null)
   const [mapAnim, setMapAnim] = useState<MapAnim | null>(null)
@@ -226,8 +240,9 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
       })
     }
     // a new event finishes the beat in progress at its end state (design's order note), but the popup keeps its time:
-    // the other player choosing a Region a second later mustn't take it away before it's been read
-    if (wasRunning && !popupUp.current) finishCurrent()
+    // the other player choosing a Region a second later mustn't take it away before it's been read. Nor can a move cut a
+    // chapter's opening and deal: ending that beat early would show the new table under them
+    if (wasRunning && !popupUp.current && !dealing.current) finishCurrent()
     // M41: two or more of their moves waiting (v3; three before): the summary first, Watch (2.5×) or Show the table
     if (hidden.current) missed.current.push(...theirMoves)
     // a batch of two or more of their moves at once is a return too (a reconnect)
@@ -258,6 +273,7 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
   function next() {
     running.current = true
     setBusy(true)
+    dealing.current = false
     if (held.current) return
     if (popupUp.current && queue.current[0]?.ev.kind !== 'take') lowerPopup()
     if (viewRef.current === 'away' || hidden.current) { waiting.current = true; return }
@@ -280,6 +296,7 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
   /** The queue is empty: the live state shows. */
   function finish() {
     running.current = false
+    dealing.current = false
     boardRef.current = null
     setBoard(null)
     if (watching.current) { watching.current = false; setSpeed(1) }
@@ -814,8 +831,10 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
   }
 
   // M14: unseen cards fade and fall 10 px, 30 apart (260 in); the front cards drop to the discard (300 in); then the
-  // chapter opening (M30, 3.4 s, a tap skips it) and the layout deals (M31)
+  // chapter opening (M30, 2.9 s and its lift, a tap skips it) and the layout deals (M31). The beat lasts until the deal
+  // has played: finishing any sooner brings the whole new table up for a moment, just before its deal
   function beatChapter(s: LotrState): number {
+    dealing.current = true
     const root = rootRef.current
     const tiles = root ? [...root.querySelectorAll('[data-tile]')] : []
     tiles.forEach((el, i) => an(el, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(10px)', opacity: 0 }], 260, i * 30, 'in'))
@@ -823,20 +842,18 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
     fronts.forEach(el => an(el, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(60px)', opacity: 0 }], 300, 0, 'in'))
     const clear = 260 + 30 * Math.max(0, tiles.length - 1)
     at(clear, () => setShown(sh => ({ ...sh, layout: s.layout, chapter: s.chapter, gaps: [], hideLayout: true, chapterOpen: { chapter: s.chapter, leaving: false } })))
-    return clear + 3400
+    return clear + 2900 + LIFT + dealMs(s.layout)
   }
   /** M30 ends (or is skipped): the opening lifts (500 slide) and the layout deals in (M31: 360 settle, 40 apart; the front cards rise last, 60 apart) */
   function endOpening() {
     const s = latest.current
     setShown(sh => (sh.chapterOpen ? { ...sh, chapterOpen: { ...sh.chapterOpen, leaving: true } } : sh))
-    at(540, () => setShown(sh => { // once the lift (500) has fully faded
-      const layout = sh.layout ?? s?.layout ?? []
-      const front = layout.map((t, k) => ({ t, k })).filter(({ t }) => t.faceUp && !t.taken)
-      return { ...sh, chapterOpen: null, hideLayout: false, dealTiles: true, deal: new Map(front.map(({ k }, i) => [k, 40 * layout.length + i * 60])) }
+    at(LIFT, () => setShown(sh => { // once the lift (500) has fully faded
+      return { ...sh, chapterOpen: null, hideLayout: false, dealTiles: true, deal: dealDelays(sh.layout ?? s?.layout ?? []) }
     }))
     at(500 + 40 * 20 + 360 + 6 * 60 + 360, () => setShown(sh => ({ ...sh, dealTiles: false })))
   }
-  // the opening's 2.9 s, then its lift; the beat itself waits 3.4 s from the opening (or less, if skipped)
+  // the opening's 2.9 s, then its lift
   useEffect(() => {
     if (!shown.chapterOpen || shown.chapterOpen.leaving) return
     const t = window.setTimeout(endOpening, T(2900))
@@ -845,7 +862,7 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
   const skipOpening = () => {
     if (!shown.chapterOpen || shown.chapterOpen.leaving) return
     endOpening()
-    if (cur.current) { const c = cur.current; clearTimeout(c.id); cur.current = null; step(500 + 40 * 20 + 360, c.cb) }
+    if (cur.current) { const c = cur.current; clearTimeout(c.id); cur.current = null; step(LIFT + dealMs(latest.current?.layout ?? []), c.cb) }
   }
 
   /** Your own map choice (C1–C3): the beat sheet stays open, the pressed button fading. */

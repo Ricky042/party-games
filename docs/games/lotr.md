@@ -4,7 +4,7 @@ Repos Production, 2024 (Antoine Bauza and Bruno Cathala): 7 Wonders Duel's card 
 on top. Two players, the Fellowship and Sauron. Base game only (not the Allies expansion, not the Grond and Shire
 promo tiles). Beside Home's stack (since 2026-10-28, in Wingspan's place). Decisions: #186 to #192.
 
-**State (2026-10-31):** the motion lab, every move of the other player told in the popup and a table that stands still are built (see "After round 3"). Before that (2026-10-28): round 2 built from design's handoff (`design_handoff_party_games/final_A/lotr/v2/`, local,
+**State (2026-10-31):** the motion lab, every move of the other player told in the popup, a table that stands still and the second polish list are built (see "After round 3"). Before that (2026-10-28): round 2 built from design's handoff (`design_handoff_party_games/final_A/lotr/v2/`, local,
 "route A"): every screen redrawn at 430 × 932, 390 × 844 and 375 × 667 with drawn art on every card, Landmark, the map
 and each backdrop, and the motion M1–M46. Then the user's first playtest list (33 points): the fixes and the user's
 own calls are built (see "After round 2"), the rest is a message for design (`docs/briefs/lotr-round3.md`, not yet
@@ -129,7 +129,7 @@ and `v2/MOTION.md` the notes, `motion/beats.js` and `beats2.js` every beat's tab
 - **Since changed by the user:** see "After round 2" below (the road, card faces, reads, taken slots).
 - **Read from design's notes, not drawn:**
   - The danger strip (M34) shows when anyone is 1 Race, 1 Region or 2 Quest steps from winning, the other player's
-    danger first, after the move's beats have played. M33 puts D2's strip at a gap of 1: the M34 rule is the one built
+    danger first, settling after the move's beats have played; through them the strip as it stood stays up (see "After round 3"). M33 puts D2's strip at a gap of 1: the M34 rule is the one built
     (asked). Strips for the cases not drawn (Frodo two steps from Mount Doom; your own Race) are worded like D1–D3.
   - The road: superseded by the user's 29-space road (see "After round 2").
   - PP1 (M38) shows when the other player's move did more than one thing (a Race or Skill card's own symbol counts as
@@ -279,6 +279,21 @@ The user's own calls, built (none of it is in design's frames):
 - **Rings are always drawn one by one,** on cards and in the layout (design wrote "3" and a ring above two).
 - **The layout's red strip** shows its Regions after "1⚑". On the smallest minis (375 × 667) there's no room for the flag too: the
   count and Regions stay.
+- **Every chapter deals, the first too:** under chapter I's opening the layout waits unseen, it deals once the opening has
+  gone, and the other player's first move waits for that (`firstDeal`).
+- **A chapter deals face down:** every mini flies in showing its back, and the face-up ones turn over as they land (one
+  animation for the flight and the turn, or the turn's hold stops the flight). A mini revealed mid-chapter shows its back
+  until edge-on, too. The chapter beat lasts until the deal has played, and no event cuts it short: ending it sooner
+  brought the whole new table up for a moment before its deal.
+- **A card joining the row flies down from its mini** in the tree, on either phone, replacing M2's rise: after its turn if
+  it was face down, straight away if it was face up already (those have no reveal event). The chapter's own deal keeps M31.
+- **"Reveals n" goes with its card:** on a card that's moving, the tab changes as it sets off and slides with it. Only a card
+  that stays still keeps M48's re-count at 840.
+- **Closing a read of a covered card:** it shrinks as it flies, crossfades into the mini, and is cut down to the strip the
+  cards covering it leave, so it lands behind them with nothing to pop.
+- **The dot on a brazier both sides hold** is the other side's colour: amber on Sauron's phone, ember on the Fellowship's.
+- **The danger strip stands still** from move to move, its number rolling: it wipes in only when a new danger appears (not
+  on coming back from another tab), and its band and brazier rings stay too.
 
 ## Open
 

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { frontPlan, frontPos, tableGeom } from './TableV2'
+import { findDanger, frontPlan, frontPos, miniPlan, tableGeom } from './TableV2'
+import { LOTR_LAB_ME, LOTR_LAB_THEM, lotrSituation } from '../../screens/lotrLabScenarios'
 import type { Frame } from './frame'
 
 const SIZES: Frame[] = [
@@ -7,6 +8,24 @@ const SIZES: Frame[] = [
   { W: 390, H: 844, st: 47, sb: 34, c: false, big: false },
   { W: 375, H: 667, st: 20, sb: 0, c: true, big: false },
 ]
+
+describe('the tree and the danger strip', () => {
+  for (const F of SIZES) {
+    it(`${F.W} x ${F.H}: every row of the tree keeps its strip, and the stack ends where the structure does`, () => {
+      const g = tableGeom(F, 6, false)
+      for (const ch of [1, 2, 3] as const) {
+        const m = miniPlan(F, g, ch)
+        expect(m.step).toBeGreaterThanOrEqual(F.c ? 11 : 13)
+        expect(m.band).toBeGreaterThan(0)
+      }
+    })
+  }
+  it('names its kind, so the same danger next move keeps the strip it has', () => {
+    const st = lotrSituation('dangerQuest')
+    expect(findDanger(st, LOTR_LAB_ME, LOTR_LAB_THEM)?.kind).toBe('quest')
+    expect(findDanger(st, LOTR_LAB_ME, LOTR_LAB_THEM)?.who).toBe('them')
+  })
+})
 
 describe('the table stands still', () => {
   for (const F of SIZES) {

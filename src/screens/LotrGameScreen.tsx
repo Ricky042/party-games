@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import type { Card, Choice, LotrPlayer, LotrState, Step, TokenPower } from '../types/lotr'
 import { CARDS, RACES, REGIONS, REGION_NAMES } from '../data/lotrCards'
@@ -7,21 +7,21 @@ import {
 } from '../utils/lotrLogic'
 import { ConfirmRoomExit } from '../components/shared'
 import { EMBER, Mark, RACE_MARK, REGION_MARK } from '../components/lotr/Parts'
-import { Bowl, DangerStrip, FrontCardV2, Icon, MenuDots, PlayerBar, Road, Sky, Structure, Tabs, barInfo, findDanger, frontBadge, frontPh, frontPlan, tableGeom } from '../components/lotr/TableV2'
-import type { Lit, Tab } from '../components/lotr/TableV2'
+import { Bowl, DangerStrip, FrontCardV2, Icon, MenuDots, PlayerBar, Road, Sky, Structure, Tabs, barInfo, findDanger, frontBadge, frontPh, frontPlan, miniPlan, tableGeom } from '../components/lotr/TableV2'
+import type { Danger, Lit, Tab } from '../components/lotr/TableV2'
 import { useFrame } from '../components/lotr/frame'
-import { CardFace, Count, flameCol, sideLit } from '../components/lotr/Card'
+import { CardFace, Count, Glyph, flameCol, sideLit } from '../components/lotr/Card'
 import { CardReadV2, MenuV2 } from '../components/lotr/ReadsV2'
 import { ChoiceSheetV2 } from '../components/lotr/ChoicesV2'
 import { RulesSheet } from '../components/lotr/Reads'
 import { LandmarkReadV2, LandmarksView, MapTab, PlayedTab, TokenReadV2, ViewsList } from '../components/lotr/ViewsV2'
 import { EndV2 } from '../components/lotr/EndV2'
 import { ChapterOpening, OpeningV2 } from '../components/lotr/OpeningsV2'
-import { useBeatsV2 } from '../components/lotr/BeatsV2'
+import { dealDelays, dealMs, useBeatsV2 } from '../components/lotr/BeatsV2'
 import { RoadRead } from '../components/lotr/RoadV3'
 import { BeatMapV2, BeatSheetV2 } from '../components/lotr/BeatSheetV2'
 import { CatchUpV2, PopupV2 } from '../components/lotr/PopupsV2'
-import { an, boxIn, layoutBoxIn } from '../components/lotr/motion'
+import { T, an, boxIn, layoutBoxIn } from '../components/lotr/motion'
 import type { Box } from '../components/lotr/motion'
 import type { ReadPhase } from '../components/lotr/Sheet'
 import { cardTitle } from '../components/lotr/view'
@@ -36,7 +36,7 @@ function shownFront(st: LotrState, gaps: number[]): number[] {
     .map(({ i }) => i)
 }
 
-interface ReadState { i: number | null; card: Card; from: Box | null; phase: ReadPhase }
+interface ReadState { i: number | null; card: Card; from: Box | null; phase: ReadPhase; strip?: number }
 
 const sheetKey = (s: Step, st: LotrState) => `${s.kind}${st.steps.length}`
 
@@ -66,7 +66,8 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   // the round 1 sheets still in use (Landmarks, How to play, the views list) are placed on its 812 grid
   const top = (y: number) => `calc(var(--safe-top) + ${y - 47}px)`
   const rootRef = useRef<HTMLDivElement>(null)
-  const dangerBand = useRef(false)
+  const shownDanger = useRef<Danger | null>(null)
+  const dangerSeen = useRef<string | null>(null)
   // M27: switching tabs, the new view fades in rising 8 px (180 settle at 80)
   const viewEl = useRef<HTMLDivElement>(null)
   const firstTab = useRef(true)
@@ -79,10 +80,17 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   const fresh = !!gs && gs.phase === 'playing' && gs.chapter === 1 && gs.layout.every(sl => !sl.taken)
   // `cut`: chapter I's opening follows OP1 at once, with no fade that would show the table between them
   const [opening, setOpening] = useState<{ kind: 'op' | 'ch'; leaving?: boolean; cut?: boolean } | null>(() => (fresh ? { kind: 'op' } : null))
+  // chapter I deals once its opening has gone, as the others do (the user's call)
+  const [firstDeal, setFirstDeal] = useState(false)
+  useEffect(() => {
+    if (!firstDeal) return
+    const t = window.setTimeout(() => setFirstDeal(false), T(dealMs(gs?.layout ?? [])))
+    return () => clearTimeout(t)
+  }, [firstDeal]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── the beats ────────────────────────────────────────────────────────────────────────────────────
-  // a read, a menu or the opening holds them: the other player's first move waits until the opening has gone
-  const reading = (read != null && read.phase === 'open') || !!landmarkRead || !!tokenRead || menu || rules || tabMenu || roadRead || !!opening
+  // a read, a menu or the opening and its deal hold them: the other player's first move waits until they've gone
+  const reading = (read != null && read.phase === 'open') || !!landmarkRead || !!tokenRead || menu || rules || tabMenu || roadRead || !!opening || firstDeal
   const view = tab === 'map' ? 'map' : tab !== 'table' || reading ? 'away' : 'table'
   const beats = useBeatsV2({ gs, me, rootRef, view, F })
   const { shown, pieces, busy: beating } = beats
@@ -101,13 +109,17 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   }, [gs, shown.layout, shown.chapter, shown.players])
   const front = useMemo(() => (ds ? shownFront(ds, shown.gaps) : []), [ds, shown.gaps])
   const liveFront = useMemo(() => (gs ? shownFront(gs, []) : []), [gs])
+  // the row as it stood: a card not in it has just joined
+  const frontWas = useRef<Set<string>>(new Set())
+  const chapterNow = ds?.chapter
+  useLayoutEffect(() => { frontWas.current = new Set(front.map(i => `${chapterNow}-${i}`)) }, [front, chapterNow])
 
   useEffect(() => {
     if (!opening) return
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     const t = opening.kind === 'op' ? window.setTimeout(() => setOpening({ kind: 'ch', cut: true }), reduce ? 1600 : 2600)
       : !opening.leaving ? window.setTimeout(() => setOpening({ kind: 'ch', leaving: true, cut: true }), reduce ? 1600 : 2900)
-      : window.setTimeout(() => setOpening(null), reduce ? 140 : 540) // after its 500 ms lift has fully faded
+      : window.setTimeout(() => { setOpening(null); setFirstDeal(true) }, reduce ? 140 : 540) // after its 500 ms lift has fully faded
     return () => clearTimeout(t)
   }, [opening])
   const skipOpening = () => setOpening(o => (!o ? o : o.kind === 'op' ? { kind: 'ch', cut: true } : { kind: 'ch', leaving: true, cut: true }))
@@ -129,11 +141,18 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   }
   // where the slot rests, not where it's drawn: a card measured mid-press is 96 % of its size, and the read flew back to that
   const slotBox = (i: number) => layoutBoxIn(rootRef.current, rootRef.current?.querySelector(`[data-slot="${i}"]`) ?? rootRef.current?.querySelector(`[data-tile="${i}"]`))
+  const tileBox = (i: number) => layoutBoxIn(rootRef.current, rootRef.current?.querySelector(`[data-tile="${i}"]`))
+  /** how much of a mini in the tree shows above the cards still covering it */
+  const stripOf = (i: number) => {
+    const y = tileBox(i)?.y
+    const tops = ds.layout[i].coveredBy.filter(j => !ds.layout[j].taken && !shown.gaps.includes(j)).map(j => tileBox(j)?.y ?? Infinity)
+    return y == null || !tops.length ? undefined : Math.min(...tops) - y
+  }
   const openRead = (i: number | null, card: Card) => setRead({ i, card, from: i != null ? slotBox(i) : null, phase: 'open' })
   // M24: the read closes, its card flying back to its slot
   const closeRead = () => {
     // it flies back to where its slot rests now
-    setRead(r => (r ? { ...r, phase: 'closing', from: r.i != null ? slotBox(r.i) ?? r.from : r.from } : r))
+    setRead(r => (r ? { ...r, phase: 'closing', from: r.i != null ? slotBox(r.i) ?? r.from : r.from, strip: r.i != null && !front.includes(r.i) ? stripOf(r.i) : undefined } : r))
     // the read's own card hands over to the row's when its flight has finished (onClosed); this is only a fallback
     window.setTimeout(() => setRead(r => (r?.phase === 'closing' ? null : r)), 2000)
   }
@@ -201,13 +220,14 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   const sauron = mySide === 'fellowship' ? them : me
   const fQuest = shown.road ? shown.road.fr : gs.players[fellowship]?.quest ?? 0
   const gap = shown.road ? shown.road.gap : 14 - (gs.players[sauron]?.quest ?? 0)
-  // M34: danger is told once the move's beats have played, on both phones
-  const danger = !ended && !beating ? findDanger(gs, me, them) : null
-  // its band stays reserved through the beats, when the strip itself steps aside, so the cards don't resize each move
-  if (!beating) dangerBand.current = !!danger
+  // M34: danger is told once the move's beats have played, on both phones; through the beats the strip as it stood
+  // stays put (the user's call), and so does its band, so nothing wipes or resizes each move
+  if (!beating) shownDanger.current = ended ? null : findDanger(gs, me, them)
+  const danger = shownDanger.current
+  if (!danger) dangerSeen.current = null
 
   const plan = frontPlan(front, liveFront, ds.chapter === gs.chapter)
-  const g = tableGeom(F, Math.max(1, plan.length), dangerBand.current)
+  const g = tableGeom(F, Math.max(1, plan.length), !!danger)
   const readOut = read?.i != null && front.includes(read.i) ? read.i : null
   // the read's card as the table draws it, for its way back (M24)
   const smallFace = (c: Card) => {
@@ -216,11 +236,21 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
     return <CardFace c={c} x={0} y={0} w={g.cw} h={g.ch} wh="auto" ph={frontPh(g)} badge={frontBadge(c, price.total, !!price.chained)} badgeShort={price.total > coinsOf(me)}
       dim={!(shownMyTurn && !ended)} flips={i >= 0 ? revealsIfTaken(ds, i) : 0} />
   }
+  // a card going back to the tree: the mini it lands as
+  const readTile = read?.i != null && readOut == null ? read.card : null
+  const tileFace = (c: Card) => {
+    const m = miniPlan(F, g, ds.chapter)
+    return <i className={`mi t-${c.colour}`} style={{ left: 0, top: 0, width: g.mw, height: m.mh }}><Glyph c={c} mw={g.mw} band={m.band} /></i>
+  }
   const x0 = F.c ? 92 : F.big ? 118 : 104
   const stp = Math.min(46, (F.W - x0 - 30) / 6.6)
   const myInfo = barInfo(ds, me, coinsOf(me))
   const oppInfo = barInfo(ds, them, coinsOf(them))
   const theyThink = !shownMyTurn && !ended && !beating
+  // the layout waits, unseen, under an opening, and deals when it has gone
+  const hideLayout = shown.hideLayout || !!opening
+  const dealing = shown.dealTiles || firstDeal
+  const deals = firstDeal ? dealDelays(ds.layout) : shown.deal
   const tableView = (
     <>
       <Sky F={F} h={g.sky} chapter={ds.chapter} />
@@ -235,38 +265,41 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
         <Count a={myR.size + eagle(me)} b={thR.size + eagle(them)} icon={<Icon name="people" />} s={F.c ? 18 : 21} ca={flameCol(mySide)} cb={flameCol(oppSide)} />
       </div>
       {RACES.map((r, i) => (
-        <Bowl key={r} id={r} x={x0 + i * stp} y={g.b1} mark={RACE_MARK[r]} lit={raceLit(r)} shared={myR.has(r) && thR.has(r)}
+        <Bowl key={r} id={r} x={x0 + i * stp} y={g.b1} mark={RACE_MARK[r]} lit={raceLit(r)} shared={myR.has(r) && thR.has(r) ? flameCol(oppSide) : undefined}
           extra={danger?.races?.includes(r) ? (danger.who === 'them' ? 'want' : 'mywant') : undefined} />
       ))}
       <div className="abs" style={{ left: 16, top: g.b2 + 12 }} role="group" aria-label={`Regions: you ${REGIONS.filter(r => holds(me, r)).length}, ${opp?.name} ${REGIONS.filter(r => holds(them, r)).length}, of 7`}>
         <Count a={REGIONS.filter(r => holds(me, r)).length} b={REGIONS.filter(r => holds(them, r)).length} icon={<Mark name="parts/banner" size={(F.c ? 18 : 21) + 1} />} s={F.c ? 18 : 21} ca={flameCol(mySide)} cb={flameCol(oppSide)} />
       </div>
       {REGIONS.map((r, i) => (
-        <Bowl key={r} id={r} x={x0 - 10 + i * stp} y={g.b2} mark={REGION_MARK[r]} lit={regLit(r)} shared={holds(me, r) && holds(them, r)}
+        <Bowl key={r} id={r} x={x0 - 10 + i * stp} y={g.b2} mark={REGION_MARK[r]} lit={regLit(r)} shared={holds(me, r) && holds(them, r) ? flameCol(oppSide) : undefined}
           extra={danger?.region === r ? (danger.who === 'them' ? 'want' : 'mywant') : undefined} />
       ))}
 
       <Road F={F} y0={g.road} fr={Math.max(0, Math.min(14, fQuest))} gap={gap} danger={gap <= 1} onTap={() => setRoadRead(true)} />
 
       {/* any face-up card in the layout opens its read: the ones still covered can be read, not taken */}
-      {!shown.hideLayout && <Structure F={F} g={g} st={ds} flipping={shown.flip} gaps={shown.gaps} dealt={shown.dealTiles}
+      {!hideLayout && <Structure F={F} g={g} st={ds} flipping={shown.flip} gaps={shown.gaps} dealt={dealing}
         onPick={i => openRead(i, CARDS[ds.layout[i].cardId])} />}
 
-      {danger && <DangerStrip F={F} g={g} d={danger} />}
+      {danger && <DangerStrip F={F} g={g} d={danger} seen={dangerSeen} />}
 
       {/* the card being read flies out of the row, leaving its space empty (nothing slides), and flies back into it */}
-      {!shown.hideLayout && front.map(i => {
+      {!hideLayout && front.map(i => {
         const k = plan.indexOf(i)
         const c = CARDS[ds.layout[i].cardId]
         const price = cardPrice(ds, me, c)
-        const deal = shown.deal.get(i)
+        const deal = deals.get(i)
         const out = i === readOut || i === shown.told
+        const key = `${ds.chapter}-${i}`
+        const joining = !dealing && frontWas.current.size > 0 && !frontWas.current.has(key)
+        const from = joining ? tileBox(i) : null
         return (
-          <FrontCardV2 key={`${ds.chapter}-${i}`} F={F} g={g} k={k} c={c} slot={i} mine={shownMyTurn && !ended}
-            price={price.total} short={price.total > coinsOf(me)} chainFree={!!price.chained} flips={revealsIfTaken(ds, i)}
+          <FrontCardV2 key={key} F={F} g={g} k={k} c={c} slot={i} mine={shownMyTurn && !ended}
+            price={price.total} short={price.total > coinsOf(me)} chainFree={!!price.chained} flips={revealsIfTaken(plan === liveFront ? gs : ds, i)} arrive={from ? { from, delay: deal ?? 240 } : undefined}
             label={`${cardTitle(c)}, ${price.total === 0 ? 'free' : `${price.total} coins`}`}
             onClick={() => openRead(i, c)}
-            style={out ? { visibility: 'hidden' } : deal != null ? { animation: `lotr-rise 360ms cubic-bezier(.3,1.4,.5,1) ${deal}ms backwards` } : undefined} />
+            style={out ? { visibility: 'hidden' } : deal != null && dealing ? { pointerEvents: 'none', animation: `lotr-rise 360ms cubic-bezier(.3,1.4,.5,1) ${deal}ms backwards` } : undefined} />
         )
       })}
 
@@ -320,7 +353,7 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
 
         {/* reads */}
         {!step && read && (
-          <CardReadV2 F={F} st={ds} me={me} c={read.card} from={read.from} phase={read.phase} small={readOut != null ? smallFace(read.card) : undefined}
+          <CardReadV2 F={F} st={ds} me={me} c={read.card} from={read.from} phase={read.phase} small={readOut != null ? smallFace(read.card) : readTile ? tileFace(readTile) : undefined} strip={read.strip}
             canTake={read.i != null && live && liveFront.includes(read.i)} sending={sending} reveals={read.i != null ? revealsIfTaken(gs, read.i) : 0}
             onPlay={() => read.i != null && doPlay(read.i)} onDiscard={() => read.i != null && doDiscard(read.i)} onClose={closeRead}
             onClosed={() => setRead(r => (r?.phase === 'closing' ? null : r))} />
