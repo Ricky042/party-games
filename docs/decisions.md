@@ -519,3 +519,5 @@ redesign (#73), so the screens, components and copy they name are often gone; th
 206. **Middle-earth: a covered card clears the cards in front first (2026-10-31).** It came up from below and eased to a stop overlapping them, so it sat in front, then popped behind. It now stops 20 px clear, and the cut starts on contact, not at the start of the drop.
 
 207. **Middle-earth: a covered card slides behind a still edge (2026-10-31).** The cut was animated next to the card's transform to cancel it out, which only holds if both run in step. On the phone the card still showed over the minis, then popped behind. The cut is now a still window on a parent. Rule: to hide something moving, keep the edge still rather than animating it in step; stepped frames can't show this kind of lag.
+
+208. **Middle-earth: a covered card goes behind the cards' rings too (2026-10-31).** A selectable mini's 1.5 px ring is a box-shadow outside its box, so measuring the box left the sliding card over the ring. `coversOf` now adds the spread read from the computed style. Rule: measuring a box for what's visually on top means counting what's drawn outside it.

@@ -7,7 +7,7 @@ import {
 } from '../utils/lotrLogic'
 import { ConfirmRoomExit } from '../components/shared'
 import { EMBER, Mark, RACE_MARK, REGION_MARK } from '../components/lotr/Parts'
-import { Bowl, DangerStrip, FrontCardV2, Icon, MenuDots, PlayerBar, Road, Sky, Structure, Tabs, barInfo, findDanger, frontBadge, frontPh, frontPlan, miniPlan, tableGeom } from '../components/lotr/TableV2'
+import { Bowl, DangerStrip, FrontCardV2, Icon, MenuDots, PlayerBar, Road, Sky, Structure, Tabs, barInfo, findDanger, frontBadge, frontPh, frontPlan, miniPlan, ringOf, tableGeom } from '../components/lotr/TableV2'
 import type { Cover, Danger, Lit, Tab } from '../components/lotr/TableV2'
 import { useFrame } from '../components/lotr/frame'
 import { CardFace, Count, Glyph, flameCol, sideLit } from '../components/lotr/Card'
@@ -143,14 +143,18 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   // where the slot rests, not where it's drawn: a card measured mid-press is 96 % of its size, and the read flew back to that
   const slotBox = (i: number) => layoutBoxIn(rootRef.current, rootRef.current?.querySelector(`[data-slot="${i}"]`) ?? rootRef.current?.querySelector(`[data-tile="${i}"]`))
   const tileBox = (i: number) => layoutBoxIn(rootRef.current, rootRef.current?.querySelector(`[data-tile="${i}"]`))
-  /** the minis lying over one in the tree, in its own px: any later row, not only those it's officially covered by */
+  /** the minis lying over one in the tree, ring included, in its own px: any later row, not only those it's officially covered by */
   const coversOf = (i: number): Cover[] => {
     const a = tileBox(i)
     if (!a) return []
     const out: Cover[] = []
     ds.layout.forEach((s, j) => {
       const b = !s.taken && !shown.gaps.includes(j) && s.row > ds.layout[i].row ? tileBox(j) : null
-      if (b && b.x < a.x + a.w && a.x < b.x + b.w && b.y < a.y + a.h) out.push({ x0: Math.max(0, b.x - a.x), x1: Math.min(a.w, b.x + b.w - a.x), y: b.y - a.y })
+      if (!b) return
+      const tile = rootRef.current?.querySelector(`[data-tile="${j}"]`)
+      const ring = tile ? ringOf(getComputedStyle(tile).boxShadow) : 0
+      const x0 = b.x - ring - a.x, x1 = b.x + b.w + ring - a.x, y = b.y - ring - a.y
+      if (x0 < a.w && x1 > 0 && y < a.h) out.push({ x0: Math.max(0, x0), x1: Math.min(a.w, x1), y })
     })
     return out
   }

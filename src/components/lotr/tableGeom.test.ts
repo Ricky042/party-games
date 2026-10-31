@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { findDanger, frontPlan, frontPos, miniPlan, tableGeom, tuckPath } from './TableV2'
+import { findDanger, frontPlan, frontPos, miniPlan, ringOf, tableGeom, tuckPath } from './TableV2'
 import { LOTR_LAB_ME, LOTR_LAB_THEM, lotrSituation } from '../../screens/lotrLabScenarios'
 import type { Frame } from './frame'
 
@@ -13,6 +13,14 @@ describe('a card sliding back behind the tree', () => {
   const covers = [{ x0: 0, x1: 14, y: 20 }, { x0: 18, x1: 32, y: 20 }]
   it('the window opens above its place and ends at the top edge of the covers, with the gap between them open', () => {
     expect(tuckPath(covers, 32, 44, 24)).toBe('polygon(0px -24px, 32px -24px, 32px 20px, 18px 20px, 18px 44px, 14px 44px, 14px 20px, 0px 20px)')
+  })
+})
+
+describe('the ring round a mini', () => {
+  it('is read from its computed box-shadow, as a browser writes it', () => {
+    expect(ringOf('none')).toBe(0)
+    expect(ringOf('rgb(243, 238, 228) 0px 0px 0px 1.5px')).toBe(1.5)
+    expect(ringOf('rgb(255, 181, 71) 0px 0px 0px 2px, rgba(255, 181, 71, 0.5) 0px 0px 12px 0px')).toBe(2)
   })
 })
 

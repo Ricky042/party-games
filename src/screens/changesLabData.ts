@@ -33,7 +33,17 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 207, date: '2026-10-31',
+    decision: 208, date: '2026-10-31',
+    subject: 'Lord of the Rings Duel: a covered card slides behind the white outline of the cards in front too',
+    changes: [{
+      title: 'The white outline stays on top',
+      was: 'As the card slid down, it covered the white outline along the top of the selectable cards in front of it, until the slide ended and the outline came back.',
+      what: 'The edge that hides the card now sits along the top of that outline, not the top of the card inside it.',
+      tries: [{ label: 'Read a covered card, close it', lab: 'lotr', entry: 'chapter2', look: 'Hide the panel. Tap a card in the tree that has a white-outlined card over it, then close it. The outline should stay whole and unbroken for the whole slide. Half speed makes this easier to see.' }],
+    }],
+  },
+  {
+    decision: 207, hash: 'd8c372e', date: '2026-10-31',
     subject: 'Lord of the Rings Duel: a covered card slides down behind the cards in front, never over them',
     changes: [{
       title: 'The slide goes behind from its first frame',

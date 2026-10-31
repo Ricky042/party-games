@@ -309,6 +309,11 @@ export function miniPlan(F: Frame, g: TableGeom, chapter: 1 | 2 | 3) {
 /** A mini over part of another: its span across that mini's width, and how far down that mini it starts. */
 export interface Cover { x0: number; x1: number; y: number }
 
+/** How far a mini's ring stands outside its box, from its computed box-shadow: the widest spread, 0 with none. */
+export function ringOf(boxShadow: string): number {
+  return Math.max(0, ...[...boxShadow.matchAll(/-?[\d.]+px -?[\d.]+px -?[\d.]+px (-?[\d.]+)px/g)].map(m => +m[1]))
+}
+
 /**
  * The window a card w × h slides down through to go behind the minis over it, in its resting place's px: open from
  * `above` px over that place down to the minis' top edge, column by column, so the gaps between them stay open.
