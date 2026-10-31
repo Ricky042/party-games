@@ -31,6 +31,7 @@ export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, on
 }) {
   const card = useRef<HTMLDivElement | null>(null)
   const smallEl = useRef<HTMLDivElement | null>(null)
+  const smallWindow = useRef<HTMLDivElement | null>(null)
   const placed = useRef<Box | null>(null)
   const toSlot = (to: Box, k = 1) => (from ? `translate(${from.x - to.x}px,${from.y - to.y}px) scale(${(from.w / to.w) * k},${(from.h / to.h) * k})` : 'none')
   // M23: the card travels from its slot to the read position and grows (420 settle), as soon as it is placed
@@ -52,7 +53,8 @@ export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, on
     if (phase === 'closing' && from && small && covers?.length) {
       // Back into the tree (the user's call): the whole card flies up, shrinking to its mini (420), to rest clear above
       // the minis over it, so it doesn't slow down in front of them. It falls (70) until it touches their top edge, then
-      // slides in (200) with what's under that edge cut away from exactly then: it goes in behind them
+      // slides in (200). While it's clear above them, the window it travels in closes to their top edge and stays still,
+      // so it can't show over them: a cut animated beside the transform runs on another thread, and on a phone lags it
       const se = smallEl.current
       const lift = Math.max(0, from.h - Math.min(...covers.map(c => c.y)))
       const CLEAR = 20, TOTAL = 690
@@ -67,8 +69,8 @@ export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, on
         flights.push(an(se, [{ transform: big, easing: EASE.slide, ...origin }, { transform: `translateY(${-lift - CLEAR}px)`, easing: EASE.in, offset: at, ...origin },
           { transform: `translateY(${-lift}px)`, easing: EASE.settle, offset: touch, ...origin }, { transform: 'none', ...origin }], TOTAL, 60, 'linear'))
         flights.push(an(se, [{ opacity: 0 }, { opacity: 0, offset: at * 0.5 }, { opacity: 1, offset: at * 0.8 }, { opacity: 1 }], TOTAL, 60, 'linear'))
-        const whole = tuckPath(covers, from.w, from.h, lift)
-        flights.push(an(se, [{ clipPath: whole }, { clipPath: whole, easing: EASE.settle, offset: touch }, { clipPath: tuckPath(covers, from.w, from.h, 0) }], TOTAL, 60, 'linear'))
+        const shut = (at + touch) / 2, cut = tuckPath(covers, from.w, from.h, lift + CLEAR)
+        flights.push(an(smallWindow.current, [{ clipPath: 'none' }, { clipPath: 'none', offset: shut }, { clipPath: cut, offset: shut }, { clipPath: cut }], TOTAL, 60, 'linear'))
       }
     } else if (phase === 'closing' && from) {
       flights.push(an(el, [{ transform: 'none', transformOrigin: '0 0' }, { transform: toSlot(to), transformOrigin: '0 0' }], 540, 60, 'settle'))
@@ -121,7 +123,9 @@ export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, on
             <CardFace c={c} x={0} y={0} w={cw} h={chh} wh="fit" />
           </div>
           {phase === 'closing' && from && small && (
-            <div ref={smallEl} className="abs" style={{ left: from.x, top: from.y, width: from.w, height: from.h, opacity: 0 }}>{small}</div>
+            <div ref={smallWindow} className="abs" style={{ left: from.x, top: from.y, width: from.w, height: from.h }}>
+              <div ref={smallEl} className="abs" style={{ left: 0, top: 0, width: from.w, height: from.h, opacity: 0 }}>{small}</div>
+            </div>
           )}
         </>
       }} />

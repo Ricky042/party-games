@@ -291,7 +291,7 @@ The user's own calls, built (none of it is in design's frames):
   that stays still keeps M48's re-count at 840.
 - **Closing a read of a covered card:** its place in the tree stands empty during the read. The whole card flies up, shrinking
   and crossfading into its mini, to rest clear above the minis over it (so it never slows down in front of them), falls until
-  it touches their top edge, then slides in (`tuckPath`) with what's under that edge cut away from exactly then.
+  it touches their top edge, then slides in. It travels in a window (`tuckPath`) that closes to their top edge while it's clear above them, then stays still.
 - **The enemy's bar** has its line along its top as well as its foot.
 - **A long name gives way first** (`PlayerBar`): it shortens with "…" down to a minimum, and only then do the chips collapse.
 - **The dot on a brazier both sides hold** is the other side's colour: amber on Sauron's phone, ember on the Fellowship's.

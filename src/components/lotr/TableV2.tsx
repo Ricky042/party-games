@@ -310,18 +310,18 @@ export function miniPlan(F: Frame, g: TableGeom, chapter: 1 | 2 | 3) {
 export interface Cover { x0: number; x1: number; y: number }
 
 /**
- * The clip-path of a card w × h sliding behind the minis over it, `lift` px above its place: what's under their top edge
- * is cut away. Column by column, so it stays the same shape as the mini it lands on (and the keyframes can interpolate).
+ * The window a card w × h slides down through to go behind the minis over it, in its resting place's px: open from
+ * `above` px over that place down to the minis' top edge, column by column, so the gaps between them stay open.
  */
-export function tuckPath(covers: Cover[], w: number, h: number, lift: number): string {
+export function tuckPath(covers: Cover[], w: number, h: number, above: number): string {
   const cuts = [...new Set([0, w, ...covers.flatMap(c => [c.x0, c.x1])])].sort((a, b) => a - b)
   const foot: string[] = []
   for (let k = cuts.length - 2; k >= 0; k--) {
     const mid = (cuts[k] + cuts[k + 1]) / 2
-    const y = Math.min(h, ...covers.filter(c => c.x0 <= mid && mid <= c.x1).map(c => c.y + lift))
+    const y = Math.min(h, ...covers.filter(c => c.x0 <= mid && mid <= c.x1).map(c => c.y))
     foot.push(`${cuts[k + 1]}px ${y}px`, `${cuts[k]}px ${y}px`)
   }
-  return `polygon(0px 0px, ${w}px 0px, ${foot.join(', ')})`
+  return `polygon(0px ${-above}px, ${w}px ${-above}px, ${foot.join(', ')})`
 }
 
 /** when a mini turning over is edge-on (of its 300 ms): the back gives way to the face there */

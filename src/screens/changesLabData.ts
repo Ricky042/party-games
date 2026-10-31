@@ -33,7 +33,17 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 206, date: '2026-10-31',
+    decision: 207, date: '2026-10-31',
+    subject: 'Lord of the Rings Duel: a covered card slides down behind the cards in front, never over them',
+    changes: [{
+      title: 'The slide goes behind from its first frame',
+      was: 'As the card slid down into its place, it covered the cards in front of it for a moment, then popped behind them part way through the slide.',
+      what: 'The edge that hides the card no longer moves with it. It is fixed along the top of the cards in front before the slide starts, and the card slides down behind that edge.',
+      tries: [{ label: 'Read a covered card, close it', lab: 'lotr', entry: 'chapter2', look: 'Hide the panel. Tap a card in the tree that has others over it, then close it. Watch the bottom of the card as it slides down: it should disappear along the top of the cards in front, with no moment on top of them and no pop. Try it at full speed as well as half speed.' }],
+    }],
+  },
+  {
+    decision: 206, hash: '3095ab4', date: '2026-10-31',
     subject: 'Lord of the Rings Duel: a covered card clears the cards in front before it slots in behind them',
     changes: [{
       title: 'A covered card goes straight in behind',
