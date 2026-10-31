@@ -68,13 +68,13 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const shownDanger = useRef<Danger | null>(null)
   const dangerSeen = useRef<string | null>(null)
-  // M27: switching tabs, the new view fades in rising 8 px (180 settle at 80)
+  // M27: switching tabs, the new view fades in rising (the user's call: design's 180 at 80 read as a blink on the phone)
   const viewEl = useRef<HTMLDivElement>(null)
   const firstTab = useRef(true)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (firstTab.current) { firstTab.current = false; return }
     // dropped once played: a held animation keeps the whole table in its own layer (on a phone, its art drew shifted)
-    transient(an(viewEl.current, [{ transform: 'translateY(8px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 180, 80, 'settle'))
+    transient(an(viewEl.current, [{ transform: 'translateY(16px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 320, 0, 'slide'))
   }, [tab])
 
   // OP1 then CH1 when a game starts (M29, M30): no event announces it, so the screen plays it; a tap skips

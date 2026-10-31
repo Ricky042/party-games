@@ -147,6 +147,11 @@ export function PrintedCost({ cost, size = 14, gap = 2, wrap }: { cost: Cost; si
 //   short          dark pill, a cross and the total (you can't pay it; you can still discard it or use it for a Wonder)
 const TICK = 'M5 12.5l4.5 4.5L19 7.5'
 const CROSS = 'M6.5 6.5l11 11M17.5 6.5l-11 11'
+const PER_X = 'M7 7l10 10M17 7L7 17'
+const WONDER_MARK = 'M3.5 19.5h17M6 19.5l2.5-4h7l2.5 4M8.5 15.5l1.6-4h3.8l1.6 4M10.1 11.5l1.9-6 1.9 6'
+const PLAY_AGAIN = 'M17 8.5A6 6 0 1 0 18 13M17 4v4.5h-4.5'
+const FROM_DISCARD = 'M7 4.5h10v15H7zM10 9.5l2-2 2 2M12 7.5v8'
+const PROGRESS_STAR = 'M12 5l2 4.5 4.8.4-3.6 3.2 1.1 4.7L12 15.3l-4.3 2.5 1.1-4.7-3.6-3.2 4.8-.4z'
 const TRADE = 'M4 8.5h13l-3-3M20 15.5H7l3 3'
 export const COST_COLOURS = {
   free: { bg: '#2E6B3A', ink: '#FBF6EC' },
@@ -197,7 +202,7 @@ const PER = (colour: CardColour | 'brownGrey' | 'wonder' | 'coins', size: number
 export function WonderMini({ size = 16 }: { size?: number }) {
   return (
     <span title="Wonder" style={{ width: size, height: size, borderRadius: Math.round(size * 0.22), background: '#3A2A1E', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
-      <Glyph d="M3.5 19.5h17M6 19.5l2.5-4h7l2.5 4M8.5 15.5l1.6-4h3.8l1.6 4M10.1 11.5l1.9-6 1.9 6" size={Math.round(size * 0.8)} color="#E8C04A" sw={2} />
+      <Glyph d={WONDER_MARK} size={Math.round(size * 0.8)} color="#E8C04A" sw={2} />
     </span>
   )
 }
@@ -243,26 +248,26 @@ export function EffectGlyph({ e, size = 20, compact }: { e: Effect; size?: numbe
 
 /** "for each": a small multiplication mark. */
 export function PerMark({ size = 12 }: { size?: number }) {
-  return <Glyph d="M7 7l10 10M17 7L7 17" size={size} color={FACE.inkSoft} sw={2.4} />
+  return <Glyph d={PER_X} size={size} color={FACE.inkSoft} sw={2.4} />
 }
 export function PlayAgainMark({ size = 20 }: { size?: number }) {
   return (
     <span title="Play again" style={{ width: size, height: size, borderRadius: '50%', background: FACE.ink, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
-      <Glyph d="M17 8.5A6 6 0 1 0 18 13M17 4v4.5h-4.5" size={Math.round(size * 0.74)} color={FACE.paper} sw={2.4} />
+      <Glyph d={PLAY_AGAIN} size={Math.round(size * 0.74)} color={FACE.paper} sw={2.4} />
     </span>
   )
 }
 export function DiscardMark({ size = 20 }: { size?: number }) {
   return (
     <span title="Build from the discard pile" style={{ width: size, height: size, borderRadius: Math.round(size * 0.2), background: '#5A4E3E', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
-      <Glyph d="M7 4.5h10v15H7zM10 9.5l2-2 2 2M12 7.5v8" size={Math.round(size * 0.8)} color={FACE.paper} sw={2} />
+      <Glyph d={FROM_DISCARD} size={Math.round(size * 0.8)} color={FACE.paper} sw={2} />
     </span>
   )
 }
 /** A progress token, tiny (the disc and its seal). `three`: "one of three from the box". */
 export function ProgressMini({ size = 20, three }: { size?: number; three?: boolean }) {
   const disc = <span style={{ width: size, height: size, borderRadius: '50%', background: '#2E6B3A', boxShadow: 'inset 0 0 0 1.5px #E8C04A', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
-    <Glyph d="M12 5l2 4.5 4.8.4-3.6 3.2 1.1 4.7L12 15.3l-4.3 2.5 1.1-4.7-3.6-3.2 4.8-.4z" size={Math.round(size * 0.7)} color="#E8C04A" sw={1.8} />
+    <Glyph d={PROGRESS_STAR} size={Math.round(size * 0.7)} color="#E8C04A" sw={1.8} />
   </span>
   if (!three) return disc
   return <span title="A progress token from three in the box" style={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}><span style={{ ...NUM, fontSize: Math.round(size * 0.55), color: FACE.ink }}>1/3</span>{disc}</span>
@@ -273,6 +278,41 @@ export function ConspiracyMini({ size = 20 }: { size?: number }) {
       <Glyph d="M12 6a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5zM12 11v7M9.5 15.5h5" size={Math.round(size * 0.66)} color="#D9C79E" sw={2} />
     </span>
   )
+}
+
+/** A card's effects in one colour, for the tree's minis (as Middle-earth's): the shapes alone, on no ground of their own. */
+export function MonoEffects({ effects, size: s, color, gap = 2 }: { effects: Effect[]; size: number; color: string; gap?: number }) {
+  const small = Math.round(s * 0.72)
+  const sw = s < 14 ? 2.6 : 2.2
+  const row = (children: ReactNode) => <span style={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>{children}</span>
+  const g = (d: string, size = s, key?: number | string) => <Glyph key={key} d={d} size={size} color={color} sw={sw} />
+  const num = (n: number | string, size: number) => <span style={{ ...NUM, fontSize: size, lineHeight: 1, color }}>{n}</span>
+  const coin = (n: number | string, size = s, key?: string) => (
+    <span key={key} style={{ width: size, height: size, borderRadius: '50%', boxShadow: `inset 0 0 0 1.25px ${color}`, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>{num(n, Math.round(size * 0.58))}</span>
+  )
+  const per = (c: CardColour | 'brownGrey' | 'wonder' | 'coins') => c === 'wonder' ? g(WONDER_MARK, small) : c === 'coins' ? coin(3, small)
+    : c === 'brownGrey' ? row(<>{g(COLOURS.brown.mark, small)}{g(COLOURS.grey.mark, small)}</>) : g(COLOURS[c].mark, small)
+  const one = (e: Effect) => {
+    switch (e.kind) {
+      case 'produce': return row(e.resources.map((r, i) => g(RESOURCES[r].d, s, i)))
+      case 'choice': return row(e.resources.map((r, i) => <span key={r} style={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>{i > 0 && num('/', small)}{g(RESOURCES[r].d, e.resources.length > 2 ? small : s)}</span>))
+      case 'points': return <Points n={e.n} size={s} color={color} ink={color} />
+      case 'coins': return coin(e.n)
+      case 'coinsPer': return row(<>{coin(e.n)}{g(PER_X, small)}{per(e.per)}</>)
+      case 'shields': return e.n <= 2 ? row(Array.from({ length: e.n }, (_, i) => g(SHIELD, s, i)))
+        : <span style={{ position: 'relative', width: s, height: s, display: 'inline-flex', flex: 'none' }}>{g(SHIELD)}<span style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', paddingBottom: 1 }}>{num(e.n, Math.round(s * 0.5))}</span></span>
+      case 'science': return g(SCIENCE[e.symbol].d)
+      case 'trade': return row(<>{e.resources.map((r, i) => <span key={r} style={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>{i > 0 && num('/', small)}{g(RESOURCES[r].d, e.resources.length > 1 ? small : s)}</span>)}{num('=', small)}{coin(1, small)}</>)
+      case 'guild': return row(<>{per(e.per)}{g(PER_X, small)}<Points n={e.points} size={s} color={color} ink={color} />{e.coins ? coin(e.coins, small) : null}</>)
+      case 'playAgain': return g(PLAY_AGAIN)
+      case 'destroy': return row(<>{g(CROSS, small)}{g(COLOURS[e.colour].mark)}</>)
+      case 'opponentLoses': return coin(`−${e.n}`)
+      case 'fromDiscard': return g(FROM_DISCARD)
+      case 'progressFromBox': return g(PROGRESS_STAR)
+      default: return g('M5 12h.01M12 12h.01M19 12h.01')
+    }
+  }
+  return <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap }}>{effects.map((e, i) => <span key={i} style={{ display: 'inline-flex' }}>{one(e)}</span>)}</span>
 }
 
 /** All of a card's effects in a row. */

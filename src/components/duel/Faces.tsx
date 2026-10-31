@@ -1,15 +1,16 @@
 // 7 Wonders Duel, round 2: the card at the sizes the new screens use (HANDOFF_SEVENWONDERS.md §4).
 //   FrontCard  an accessible card in the front row (96–124 wide): colour + mark, one big effect, the cost FOR YOU.
 //              No name, no chain, no Age: they're on the lifted card.
-//   MapCard    a slot in the structure map (18–30 wide): its colour and mark if face up, its Age's back if not.
+//   MapCard    a slot in the tree: all its colour, and in the strip that stays showing what it does, in that colour's ink; its Age's back if face down.
 //   LiftedCard the card lifted to the middle of the screen (190–230 wide): everything.
 // A painted plaster face; the colour band is the card's colour with its type mark, so colour is never alone.
 
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import type { Age, Card } from '../../types/duel'
 import type { CostView } from './view'
 import { COLOURS, BACKS, CHAINS } from './art'
-import { Glyph, Effects, CostBadge, PrintedCost, ChainTab, effectWords, costLabel, LABEL_FONT } from './glyphs'
+import { Glyph, Effects, MonoEffects, CostBadge, PrintedCost, ChainTab, effectWords, costLabel, LABEL_FONT } from './glyphs'
 import { useSkin } from './Scene'
 import { TYPE } from './skin'
 
@@ -59,23 +60,42 @@ export function FrontCard({ card, cost, width, onClick, selected, className, sty
     : <span role="img" aria-label={label} className={className} style={{ ...box, display: 'block' }}>{inner}{tab}</span>
 }
 
-/** A slot in the map of the structure. `state`: 'open' (you can take it), 'up' (face up, covered), 'down', 'gone'. */
-export function MapCard({ card, age, guild, width, state, mark, className, style }: {
-  card?: Card; age: Age; guild?: boolean; width: number; state: 'open' | 'up' | 'down' | 'gone'
+/** A card's effects at the strip's size, drawn smaller when they'd be wider than the mini (Age III's yellow cards, the Guilds). */
+function FitEffects({ card, size, color, maxW, maxH }: { card: Card; size: number; color: string; maxW: number; maxH: number }) {
+  const el = useRef<HTMLSpanElement>(null)
+  const [k, setK] = useState(1)
+  useLayoutEffect(() => {
+    if (el.current) setK(Math.min(1, maxW / el.current.offsetWidth, maxH / el.current.offsetHeight))
+  }, [card.id, size, maxW, maxH])
+  return (
+    <span ref={el} style={{ display: 'inline-flex', flex: 'none', width: 'max-content', transform: k < 1 ? `scale(${k})` : undefined }}>
+      <MonoEffects effects={card.effects} size={size} color={color} />
+    </span>
+  )
+}
+
+/** A slot in the tree. `state`: 'open' (you can take it), 'up' (face up, covered), 'down', 'gone'. What it does sits in
+ *  its top `band` px, the strip that shows when the row below lies over it. */
+export function MapCard({ card, age, guild, width, height, band, state, mark, className, style }: {
+  card?: Card; age: Age; guild?: boolean; width: number; height: number; band: number; state: 'open' | 'up' | 'down' | 'gone'
   /** 'reveal': this face-down card would turn over if the lifted card is taken; 'lifted': the lifted card's slot */
   mark?: 'reveal' | 'lifted'
   className?: string; style?: CSSProperties
 }) {
   const skin = useSkin()
-  const h = Math.round(width * 1.4)
-  const r = Math.max(2, Math.round(width * 0.12))
+  const h = height
+  const r = Math.max(3, Math.round(width * 0.1))
   if (state === 'gone') return <span aria-hidden style={{ position: 'absolute', width, height: h, borderRadius: r, boxShadow: `inset 0 0 0 1px ${skin.inkSoft}33`, ...style }} />
   const b = BACKS[guild ? 'guild' : age]
   const a = card ? COLOURS[card.colour] : null
   const body = state === 'down' || !a
-    ? <span style={{ position: 'absolute', inset: 0, borderRadius: r, background: b.ground, boxShadow: `inset 0 0 0 1.5px ${b.ink}88`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: b.ink, fontSize: Math.max(9, Math.round(width * 0.36)), fontFamily: "'Forum', Georgia, serif" }}>{guild ? '★' : AGE_NUMERAL[age]}</span>
-    : <span style={{ position: 'absolute', inset: 0, borderRadius: r, background: a.band, boxShadow: `inset 0 0 0 1.5px ${a.edge}`, display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: state === 'up' ? 0.62 : 1 }}>
-        <Glyph d={a.mark} size={Math.round(width * 0.62)} color={a.on} sw={2.4} />
+    ? <span style={{ position: 'absolute', inset: 0, borderRadius: r, background: b.ground, boxShadow: `inset 0 0 0 1.5px ${b.ink}88`, color: b.ink, fontFamily: "'Forum', Georgia, serif" }}>
+        <span style={{ position: 'absolute', left: 0, right: 0, top: 0, height: band, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: Math.max(9, band - 5), lineHeight: 1 }}>{guild ? '★' : AGE_NUMERAL[age]}</span>
+      </span>
+    : <span style={{ position: 'absolute', inset: 0, borderRadius: r, background: a.band, boxShadow: `inset 0 0 0 1.5px ${a.edge}` }}>
+        {card && <span style={{ position: 'absolute', left: 0, right: 0, top: 0, height: band, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <FitEffects card={card} size={Math.max(8, band - 4)} color={a.on} maxW={width - 5} maxH={band - 2} />
+        </span>}
       </span>
   return (
     <span aria-hidden className={className} style={{ position: 'absolute', width, height: h, borderRadius: r, ...style,

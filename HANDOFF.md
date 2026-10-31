@@ -35,7 +35,7 @@ Started 2026-10-26. The order the user set:
    cards in structure order); "reveals N" is sometimes missing when cards will turn over. Seen in the design
    previews (2026-10-26): the end screen's two-line title ("You take their capital") is covered by the panel under
    it; the "reveals 1" tab covers the card's colour label; a long Wonder cost runs under its price badge. Then a design round:
-   See all, which science token was taken, Wonders being built, what you can afford; and the motion built in full.
+   the tree, which science token was taken, Wonders being built, what you can afford; and the motion built in full.
 3. **The pipeline:** handoffs in the repo, a side-by-side check of design's frames against the app, no silent
    simplification (each spec item built or answered).
 4. **Lord of the Rings: Duel for Middle-earth**: round 2 built from design's route A handoff (#190), beside Home's stack;

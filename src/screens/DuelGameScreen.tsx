@@ -14,10 +14,13 @@ import {
   destroyCard, discardCard, discardValue, duelPatch, opponentOf, revealsIfTaken, scoreFor, slotViews, wonderOpen, wonderPrice,
 } from '../utils/duelLogic'
 import { DuelMenu } from './DuelMenu'
-import { DuelBoardPanel } from './DuelBoardPanel'
+import { TreeRead } from '../components/duel/TreeRead'
+import { ProgressBadge } from '../components/duel/CityView'
+import { boxIn } from '../components/lotr/motion'
+import type { Box } from '../components/lotr/motion'
 import { momentsBetween } from './duelMoments'
 import type { MomentSpec } from './duelMoments'
-import { Ghost, liftFrom, sequenceBetween, SEQUENCE_MS } from './duelSequence'
+import { Ghost, liftFrom, liftFromBox, sequenceBetween, SEQUENCE_MS } from './duelSequence'
 import type { Sequence } from './duelSequence'
 
 /** A moment's whole life on screen (pg-7w-announce, 1.2 s), then the next. */
@@ -62,8 +65,11 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
   const [seq, setSeq] = useState<(Sequence & { n: number }) | null>(null)
   const [skipping, setSkipping] = useState(false)
   const [closing, setClosing] = useState(false)
-  // the structure, large: every card left, and a face-up one read in full
-  const [peek, setPeek] = useState(false)
+  // a card read from the tree (its Age, as a new Age reuses the slot numbers), and where a card lifted from there starts
+  const [treeRead, setTreeRead] = useState<{ age: Age; i: number } | null>(null)
+  const [liftBox, setLiftBox] = useState<Box | null>(null)
+  // a progress token read in full, from beside the tree
+  const [readToken, setReadToken] = useState<string | null>(null)
   // a Wonder read in full (from a city, or from the Build a Wonder panel)
   const [readWonder, setReadWonder] = useState<string | null>(null)
   const prevRef = useRef<DuelState | null>(null)
@@ -158,6 +164,21 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
       onClose={() => setReadWonder(null)} />
   }
 
+  // ── a card or token read from beside the front row ──────────────────────────────────────────────
+  const onTree = (i: number, el: HTMLElement) => {
+    if (closing || lifted !== null) return
+    if (yourTurn && slots[i]?.accessible) {
+      setLiftBox(boxIn(el.closest('.pg-7w-camera')?.parentElement as HTMLElement | null, el))
+      setLifted(i); setWonderStep(false); setChosenWonder(null)
+    } else setTreeRead({ age: gs.age, i })
+  }
+  const treeSlot = treeRead && treeRead.age === gs.age ? gs.structure[treeRead.i] : null
+  const treeCard = treeRead && treeSlot && treeSlot.faceUp && !treeSlot.taken ? CARDS[treeSlot.cardId] : null
+  const treeCovering = treeSlot ? treeSlot.coveredBy.filter(j => !gs.structure[j].taken).length : 0
+  const tokens = gs.progressOnBoard.map(id => PROGRESS[id]).filter(Boolean)
+  const tokenRead = readToken ? PROGRESS[readToken] : null
+  const tokenWords = tokenRead?.effects.find(e => e.kind === 'text')
+
   // ── the lifted card ─────────────────────────────────────────────────────────────────────────────
   let overlay: ReactNode = null
   // the lifted card goes over the whole screen, dimming it edge to edge
@@ -189,7 +210,7 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
       <Lifted render={(P, top, bottom, cardWidth) => <LiftView
         top={top} bottom={bottom} cardWidth={cardWidth}
         cardClass={closing ? 'pg-7w-putback' : 'pg-7w-lift'}
-        cardStyle={liftFrom(P, slots.filter(x => x.accessible && !x.taken).map(x => x.index), lifted, top, cardWidth)}
+        cardStyle={liftBox ? liftFromBox(P, liftBox, top, cardWidth) : liftFrom(P, slots.filter(x => x.accessible && !x.taken).map(x => x.index), lifted, top, cardWidth)}
         rowClass={() => 'pg-7w-row'} buttonsClass="pg-7w-buttons" closing={closing}
         card={liftedCard} cost={costViewOf(gs, myPlayerId, price)} theirName={them.name} chainCard={chainCard}
         discardCoins={discardValue(gs, myPlayerId)}
@@ -246,16 +267,29 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
         youStatusClass={seq?.coins.you ? 'pg-7w-bump' : undefined} themStatusClass={seq?.coins.them ? 'pg-7w-bump' : undefined}
         yourTurn={yourTurn} prompt={prompt}
         lifted={lifted ?? undefined} reveal={reveal}
-        onSlot={i => { if (closing) return; setLifted(i); setWonderStep(false); setChosenWonder(null) }}
+        onSlot={i => { if (closing) return; setLiftBox(null); setLifted(i); setWonderStep(false); setChosenWonder(null) }}
         camera={camera} onCity={who => setCamera(c => (c === who ? 'table' : who))}
         prevAge={ageChange?.from} backdropClass={ageChange ? 'pg-7w-age-in' : undefined} mapClass={ageChange ? () => 'pg-7w-deal' : seq ? (i => (seq.flipped.includes(i) ? 'pg-7w-flip' : undefined)) : undefined}
         yourCity={cityOf(myPlayerId, 'you')} theirCity={cityOf(themId, 'them')}
         onMenu={() => setMenu(true)}
-        onMap={() => setPeek(true)}
-        full={<>{full}{seq && <Ghost key={seq.n} seq={seq} me={myPlayerId} />}</>}
+        onTree={onTree} treeOut={treeCard && treeRead ? treeRead.i : undefined}
+        progress={tokens} onToken={setReadToken}
+        full={<>
+          {full}
+          {treeCard && treeRead && <TreeRead key={treeRead.i} age={gs.age} slots={slots} i={treeRead.i} card={treeCard}
+            line={treeCovering ? `Still under ${treeCovering} card${treeCovering === 1 ? '' : 's'}.` : 'Nothing is over it.'} onClosed={() => setTreeRead(null)} />}
+          {seq && <Ghost key={seq.n} seq={seq} me={myPlayerId} />}
+        </>}
       >
         {overlay}
-        {peek && <DuelBoardPanel gs={gs} slots={slots} onClose={() => setPeek(false)} />}
+        {tokenRead && (
+          <Panel title={tokenRead.name} onClose={() => setReadToken(null)}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, paddingBottom: 8 }}>
+              <ProgressBadge token={tokenRead} size={56} />
+              <p style={{ margin: 0, fontSize: 16, lineHeight: '22px' }}>{tokenWords?.kind === 'text' ? tokenWords.text : tokenRead.short}</p>
+            </div>
+          </Panel>
+        )}
         {reading}
         {seq && seq.actor !== myPlayerId && (
           <div key={'b' + seq.n} className="pg-7w-banner" role="status"

@@ -33,7 +33,43 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 209, date: '2026-10-31',
+    decision: 210, date: '2026-10-31',
+    subject: '7 Wonders Duel: the tree shows what each card does and every card pops out; the science tokens stand beside it; no more See all. Lord of the Rings Duel: a tab change you can see',
+    changes: [
+      {
+        title: 'The tree shows what each card does',
+        was: 'The small tree only showed each card’s colour, with its mark half hidden by the row in front. To know more you opened See all, a separate screen.',
+        what: 'See all is gone. As in Lord of the Rings Duel, each face-up card is all its colour, with what it does in white (dark on yellow) along the strip that stays showing. The tree is a little larger than before, and scales with the phone.',
+        tries: [
+          { label: 'Age I', lab: 'duel', entry: 'ageI', look: 'Hide the panel. Every face-up card in the tree should be one solid colour with readable white symbols, and six open cards should still fit below it.' },
+          { label: 'Age III', lab: 'duel', entry: 'ageIII', look: 'Hide the panel. This is the tightest tree, with seven rows. The Guilds’ long effects should shrink to fit inside their cards, not spill out.' },
+        ],
+      },
+      {
+        title: 'Tap any face-up card in the tree',
+        was: 'Tapping anywhere on the tree opened See all. You couldn’t tap a single card, and nothing moved.',
+        what: 'The card you tap pops out of its place to read in full, and flies back when you put it down. If others lie over it, it slots back in behind them, as in Lord of the Rings Duel. A card you can take right now opens the usual build, discard and Wonder choices, rising from the tree.',
+        tries: [
+          { label: 'A card with others over it', lab: 'duel', entry: 'ageII', look: 'Hide the panel. Tap a card in the top row that has cards over it. It should grow from its own place and its slot should stand empty. Tap Put it back: it should fly above the cards in front, then slide down behind them, with their rounded corners and white outlines untouched.' },
+          { label: 'A card you can take', lab: 'duel', entry: 'ageII', look: 'Hide the panel. Tap a white-outlined card in the tree. It should rise from the tree into the build screen, and Put it back should return it there.' },
+        ],
+      },
+      {
+        title: 'The science tokens stand beside the tree',
+        was: 'The science tokens in play were only listed inside See all.',
+        what: 'They now stand in a column each side of the tree, always in view. Tap one to read what it does.',
+        tries: [{ label: 'The tokens', lab: 'duel', entry: 'ageII', look: 'Hide the panel. You should see three tokens left of the tree and two right. Tap one: a panel should say what it does. In Age III, with fewer left, the columns should just get shorter.' }],
+      },
+      {
+        title: 'Lord of the Rings Duel: changing tabs',
+        was: 'Changing tabs looked like no animation at all: a short blank, then the new view in about a twentieth of a second.',
+        what: 'The new view now fades in rising, over about a third of a second, with no blank first.',
+        tries: [{ label: 'Change tabs', lab: 'lotr', entry: 'chapter2', look: 'Hide the panel. Tap between Table, Map, Everything played and Landmarks. Each view should visibly fade in as it rises, while the lit pill slides along the tab bar.' }],
+      },
+    ],
+  },
+  {
+    decision: 209, hash: 'c933353', date: '2026-10-31',
     subject: 'Lord of the Rings Duel: the cards in front keep their rounded corners as a covered card slides behind them',
     changes: [{
       title: 'No more black corners',

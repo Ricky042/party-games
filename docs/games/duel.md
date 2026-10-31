@@ -17,8 +17,10 @@ app's lamp (`games.ts`, hue 222).
   - Choices a move can call for, held in `pending`: `chooseProgress`, `destroyCard`, `buildFromDiscard`, `chooseStarter`.
   - Prices: `priceOf`, `cardPrice`, `wonderPrice`. Scoring: `scoreFor`. For the screens: `slotViews`, `citySummary`. `playAgain` starts a new draft with the same seats.
 - **Saving:** screens save with `duelPatch(prev, next)`: whole changed keys, and per-field player writes that never touch `connected` or `left`. `normalizeDuel` rebuilds what Firebase drops.
-- **Components** (`src/components/duel/`, the design's, used as given): `Scene`, `Faces`, `Pieces`, `Lift`, `Play` (`FrontRowTable`), `CityView`, `Views`.
-- **Screens:** `DuelLobbyScreen`, `DuelDraftScreen`, `DuelGameScreen`, `DuelBoardPanel` (the whole structure, large, sized to fit without scrolling; a card read from it closes back to it), `DuelEndScreen`, `DuelMenu`.
+- **Components** (`src/components/duel/`, the design's, used as given): `Scene`, `Faces`, `Pieces`, `Lift`, `Play` (`FrontRowTable`), `TreeRead`, `CityView`, `Views`.
+- **Screens:** `DuelLobbyScreen`, `DuelDraftScreen`, `DuelGameScreen`, `DuelEndScreen`, `DuelMenu`.
+- **The tree (`StructureMap`, #210):** every card in its place on the table, as Middle-earth's: each face-up mini is all its colour, with what it does in that colour's ink (`MonoEffects`) in the strip the row below leaves showing (`MapCard`, sized by `miniPlan`). Its height follows the phone's, up to what six open cards leave (`planTable`). Tapping a card you can take on your turn lifts it from the tree, as from the front row. Any other face-up card pops out to read (`TreeRead`) and goes back to its place; one with others over it slides in behind them, as in Middle-earth.
+- **Progress tokens:** the ones in play stand in a column each side of the tree (three left, two right); tap one to read it.
 - **Reading a Wonder:** `WonderReadPanel` (`Lift.tsx`) shows its printed cost, what it costs you now, and each effect in words. Opened by the "i" on a plaque (draft, Build a Wonder), a taken Wonder in the draft's rows, or a plaque in a city (#132).
 - **Moments and motion:** `src/screens/duelMoments.ts` (`momentsBetween`) and `duelSequence.tsx` (`sequenceBetween`) compare each state with the one before on each phone, so both players see the same thing whoever moved, and a reload replays nothing.
 - **Solo test mode:** two seats, Alice and Bob (`createDuelSoloGame`).

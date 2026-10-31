@@ -289,6 +289,7 @@ The user's own calls, built (none of it is in design's frames):
   it was face down, straight away if it was face up already (those have no reveal event). The chapter's own deal keeps M31.
 - **"Reveals n" goes with its card:** on a card that's moving, the tab changes as it sets off and slides with it. Only a card
   that stays still keeps M48's re-count at 840.
+- **Changing tabs:** the new view fades in rising 16 px (320 ms), longer than design's M27 (180 ms after an 80 ms wait), which read as a blink on the phone (#211).
 - **Closing a read of a covered card:** its place in the tree stands empty during the read. The whole card flies up, shrinking
   and crossfading into its mini, to rest clear above the minis over it (so it never slows down in front of them), falls until
   it touches their top edge, then slides in. It travels in a window (`tuckPath`) that closes to their top edge, rings and rounded corners included (`ringOf`), while it's clear above them, then stays still.

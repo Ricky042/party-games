@@ -14,34 +14,47 @@ import { MapCard, FRONT_RATIO } from './Faces'
 import { useSkin, SideMark2 } from './Scene'
 import { TYPE } from './skin'
 
-// ── the structure map ─────────────────────────────────────────────────────────────────────────────
-export function mapCardWidth(age: Age, W: number, H: number, gap = 3) {
+// ── the tree ──────────────────────────────────────────────────────────────────────────────────────
+/** What stands each side of the tree: a column of progress tokens. */
+export const TOKEN_SIZE = 30
+export const treeWidth = (W: number) => W - 2 * (TOKEN_SIZE + 2)
+
+/** The minis of a tree in W × H: as wide as fit (42 at most), and each row's strip as tall as fits, a mini being two strips. */
+export function miniPlan(age: Age, W: number, H: number, gap = 3) {
   const { cols, rows } = AGE_SPAN[age]
-  return Math.max(14, Math.floor(Math.min((W - (cols - 1) * gap) / cols, H / ((1 + (rows - 1) * 0.5) * 1.4), 30)))
+  const w = Math.max(18, Math.floor(Math.min((W - (cols - 1) * gap) / cols, 42)))
+  const band = Math.floor(H / (rows + 1))
+  const h = band * 2
+  return { w, h, band, width: cols * (w + gap) - gap, height: (rows - 1) * band + h }
 }
 
-/** The whole structure, small: what's coming and what a take will uncover. Open slots are ringed. */
-export function StructureMap({ age, slots, width, height, lifted, reveal = [], slotClass, slotStyle, label }: {
+/** The whole structure: what each card does, what's coming and what a take will uncover. Open slots are ringed; a
+ *  face-up card can be tapped to read. */
+export function StructureMap({ age, slots, width, height, lifted, reveal = [], slotClass, slotStyle, label, onPick, out }: {
   age: Age; slots: SlotView[]; width: number; height: number
   lifted?: number; reveal?: number[]
   slotClass?: (i: number) => string | undefined
   slotStyle?: (i: number) => CSSProperties | undefined
   label?: string
+  onPick?: (i: number, el: HTMLElement) => void
+  /** the slot of the card being read: its place stands empty */
+  out?: number
 }) {
-  const w = mapCardWidth(age, width, height)
-  const h = Math.round(w * 1.4)
-  const L = structureLayout(age, w, h, 3, Math.round(h * 0.5))
+  const { w, h, band } = miniPlan(age, width, height)
+  const L = structureLayout(age, w, h, 3, band)
   const shape = AGE_SHAPES[age]
   return (
-    <div role="img" aria-label={label ?? `The structure: ${slots.filter(s => !s.taken).length} cards left, ${slots.filter(s => s.accessible).length} you can take`}
+    <div role="group" aria-label={label ?? `The structure: ${slots.filter(s => !s.taken).length} cards left, ${slots.filter(s => s.accessible).length} you can take`}
       style={{ position: 'relative', width: L.width, height: L.height, flex: 'none' }}>
       {slots.map((s, i) => {
         const at = L.slots[i]
         const state = s.taken ? 'gone' : s.accessible ? 'open' : s.faceUp ? 'up' : 'down'
         // the outer span is placed; the MapCard inside may animate (flip, rise) via slotClass
+        const open = !!onPick && s.faceUp && !s.taken && !!s.card
         return (
-          <span key={i} style={{ position: 'absolute', left: at.left, top: at.top, width: w, height: h, zIndex: shape[i].row + 1, ...slotStyle?.(i) }}>
-            <MapCard card={s.card} age={age} guild={s.guild} width={w} state={lifted === i ? 'up' : state} mark={lifted === i ? 'lifted' : reveal.includes(i) ? 'reveal' : undefined}
+          <span key={i} data-tile={i} role={open ? 'button' : undefined} aria-label={open ? `${s.card!.name}. Read it` : undefined} onClick={open ? e => onPick!(i, e.currentTarget) : undefined}
+            style={{ position: 'absolute', left: at.left, top: at.top, width: w, height: h, zIndex: shape[i].row + 1, cursor: open ? 'pointer' : undefined, touchAction: 'manipulation', visibility: out === i ? 'hidden' : undefined, ...slotStyle?.(i) }}>
+            <MapCard card={s.card} age={age} guild={s.guild} width={w} height={h} band={band} state={lifted === i ? 'up' : state} mark={lifted === i ? 'lifted' : reveal.includes(i) ? 'reveal' : undefined}
               className={slotClass?.(i)} style={{ left: 0, top: 0 }} />
           </span>
         )

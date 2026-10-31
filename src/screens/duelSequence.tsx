@@ -101,6 +101,12 @@ export function Ghost({ seq, me }: { seq: Sequence; me: string }) {
   )
 }
 
+/** Where a card lifted from the tree starts: its mini's box, as offsets and a scale from the lifted card's place (LiftView). */
+export function liftFromBox(P: TablePlan, box: { cx: number; cy: number; w: number }, liftTop = 64, liftW = 196): CSSProperties {
+  const liftCx = P.W / 2, liftCy = liftTop + (liftW * LIFTED_RATIO) / 2
+  return { ['--7w-from-x' as string]: `${Math.round(box.cx - liftCx)}px`, ['--7w-from-y' as string]: `${Math.round(box.cy - liftCy)}px`, ['--7w-from-s' as string]: (box.w / liftW).toFixed(3) } as CSSProperties
+}
+
 /** Where a lifted card starts: its front-row rect, as offsets and a scale from the lifted card's place (LiftView). */
 export function liftFrom(P: TablePlan, openSlots: number[], slot: number, liftTop = 64, liftW = 196): CSSProperties {
   const W = P.W

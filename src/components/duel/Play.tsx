@@ -1,7 +1,7 @@
 // 7 Wonders Duel, round 2: the game screen, concept "the front row" (recommended; HANDOFF_SEVENWONDERS.md §5).
 //
 // One space, three places, one camera. The table is home: their city on the far horizon at the top, the front line,
-// a small map of the whole structure, the accessible cards large in the front row, your city in the foreground at
+// the whole structure as a tree with the progress tokens beside it, the accessible cards large in the front row, your city in the foreground at
 // the bottom. Tap a city's status (or swipe) and the camera glides to that city; the table's edge stays in view so
 // you always know the way back. Presentational: positions come from `planTable`, so the motion can move a card from
 // exactly where it is to exactly where it goes.
@@ -9,11 +9,12 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useState } from 'react'
 import { viewH } from '../../design/simulate'
 import type { CSSProperties, ReactNode } from 'react'
-import type { Age, Card, Wonder } from '../../types/duel'
+import type { Age, Card, ProgressToken, Wonder } from '../../types/duel'
 import type { CitySummary, SlotView } from './view'
 import type { Rect } from './Pieces'
-import { StructureMap, frontRowRects, Skyline, SideStatus, FrontLine } from './Pieces'
-import { FrontCard } from './Faces'
+import { StructureMap, TOKEN_SIZE, frontRowRects, treeWidth, Skyline, SideStatus, FrontLine } from './Pieces'
+import { FrontCard, FRONT_RATIO } from './Faces'
+import { ProgressBadge } from './CityView'
 import { Backdrop, Bar, useBox, useSkin, SceneRoot } from './Scene'
 import { TYPE } from './skin'
 import { LABEL_FONT } from './glyphs'
@@ -30,7 +31,7 @@ export interface TablePlan {
 /** The table's regions for a W × H screen. The table fills the whole screen, so the sky and the ground (and the
  *  cities, the dimming behind a lifted card) reach its edges on every phone; `inset` keeps the content itself clear
  *  of the notch and the home indicator. Under 680 px between them the skylines go (the status plates keep the facts)
- *  so the front row keeps cards of 90 px or more. */
+ *  so the front row keeps cards of 90 px or more. The tree takes what six open cards don't need, so its icons grow with the phone. */
 export function planTable(W: number, H: number, inset: Inset = NO_INSET): TablePlan {
   const t = inset.top
   const short = H - inset.top - inset.bottom < 680
@@ -40,11 +41,13 @@ export function planTable(W: number, H: number, inset: Inset = NO_INSET): TableP
   const theirSkyline = { x: g, y: t + (short ? 106 : 110), w: iw, h: short ? 0 : 40 }
   const horizon = theirSkyline.y + theirSkyline.h + (short ? 6 : 2)
   const front = { x: g, y: horizon + 6, w: iw, h: 28 }
-  const mapH = short ? 84 : 112
-  const map = { x: g, y: front.y + front.h + 8, w: iw, h: mapH }
-  const prompt = { x: g, y: map.y + mapH + 2, w: iw, h: 26 }
   const yourStatus = { x: g, y: H - inset.bottom - 20 - 52, w: iw, h: 52 }
   const yourSkyline = { x: g, y: yourStatus.y - (short ? 0 : 50), w: iw, h: short ? 0 : 48 }
+  const mapY = front.y + front.h + 8
+  const sixCards = 2 * Math.ceil((short ? 92 : 96) * FRONT_RATIO) + 18
+  const mapH = Math.max(84, Math.min(short ? 100 : Math.round(H * 0.135), yourSkyline.y - 8 - sixCards - 6 - 26 - 2 - mapY))
+  const map = { x: g, y: mapY, w: iw, h: mapH }
+  const prompt = { x: g, y: map.y + mapH + 2, w: iw, h: 26 }
   const row = { x: g, y: prompt.y + prompt.h + 6, w: iw, h: yourSkyline.y - 8 - (prompt.y + prompt.h + 6) }
   return { W, H, short, inset, bar, theirStatus, theirSkyline, horizon, front, map, prompt, row, yourSkyline, yourStatus }
 }
@@ -91,8 +94,13 @@ export interface TableProps {
   /** the city views the camera moves to */
   yourCity?: ReactNode; theirCity?: ReactNode
   onSlot?: (i: number) => void; onCity?: (who: 'you' | 'them') => void; onMenu?: () => void
-  /** tap the map: see the whole structure large (the face-up cards still covered, what's coming) */
-  onMap?: () => void
+  /** tap a face-up card in the tree */
+  onTree?: (i: number, el: HTMLElement) => void
+  /** the card being read from the tree: its place stands empty */
+  treeOut?: number
+  /** the progress tokens still in play, beside the tree, and tapping one */
+  progress?: ProgressToken[]
+  onToken?: (id: string) => void
   /** over the table (moments), and over everything (the lifted card, panels) */
   overlay?: ReactNode
   children?: ReactNode
@@ -147,16 +155,20 @@ export function FrontRowTable(p: TableProps) {
           {!P.short && <div style={at(P.theirSkyline)}><Skyline cards={p.theirCards} wonders={p.theirWonders} width={P.theirSkyline.w} height={P.theirSkyline.h} age={p.age} buildingClass={p.buildingClass} label={`${p.them.name}’s city: ${p.theirCards.length} buildings`} /></div>}
           {/* the front line */}
           <div style={at(P.front)}><FrontLine pawn={p.pawn} tokens={p.tokens} width={P.front.w} theirName={p.them.name} pawnClass={p.pawnClass} pawnFrom={p.pawnFrom} tokenClass={p.tokenClass} compact /></div>
-          {/* the map of the structure */}
-          {p.onMap
-            ? <button type="button" className="pg-focus" onClick={p.onMap} aria-label="The structure: see every card, large"
-                style={at(P.map, { display: 'flex', justifyContent: 'center', alignItems: 'center', background: 'transparent', border: 0, padding: 0, cursor: 'pointer', touchAction: 'manipulation' })}>
-                <StructureMap age={p.age} slots={p.slots} width={P.map.w} height={P.map.h} lifted={p.lifted} reveal={p.reveal} slotClass={p.mapClass} />
-                <span aria-hidden style={{ position: 'absolute', right: 0, bottom: 0, padding: '2px 8px', borderRadius: 999, background: `${skin.plate}D9`, color: skin.plateInk, ...LABEL_FONT, fontSize: TYPE.small, fontWeight: 600 }}>See all</span>
-              </button>
-            : <div style={at(P.map, { display: 'flex', justifyContent: 'center', alignItems: 'center' })}>
-                <StructureMap age={p.age} slots={p.slots} width={P.map.w} height={P.map.h} lifted={p.lifted} reveal={p.reveal} slotClass={p.mapClass} />
-              </div>}
+          {/* the tree, the progress tokens in a column each side */}
+          <div style={at(P.map, { display: 'flex', justifyContent: 'center', alignItems: 'center' })}>
+            <StructureMap age={p.age} slots={p.slots} width={treeWidth(P.map.w)} height={P.map.h} lifted={p.lifted} reveal={p.reveal} slotClass={p.mapClass} onPick={p.onTree} out={p.treeOut} />
+            {[p.progress?.slice(0, 3), p.progress?.slice(3)].map((column, side) => (
+              <div key={side} style={{ position: 'absolute', top: 0, bottom: 0, [side ? 'right' : 'left']: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 4 }}>
+                {column?.map(t => (
+                  <button key={t.id} type="button" className="pg-focus" onClick={p.onToken ? () => p.onToken!(t.id) : undefined} aria-label={`Progress token: ${t.name}. Read it`}
+                    style={{ width: TOKEN_SIZE, height: TOKEN_SIZE, padding: 0, border: 0, borderRadius: '50%', background: 'transparent', cursor: 'pointer', touchAction: 'manipulation' }}>
+                    <ProgressBadge token={t} size={TOKEN_SIZE} />
+                  </button>
+                ))}
+              </div>
+            ))}
+          </div>
           <div style={at(P.prompt, { display: 'flex', alignItems: 'center', justifyContent: 'center', ...LABEL_FONT, fontSize: TYPE.lead, fontWeight: 650, color: skin.ink, textAlign: 'center' })} role="status">{p.prompt}</div>
           {/* the front row: the accessible cards, large */}
           <div style={at(P.row)} role="group" aria-label="The cards you can take">
