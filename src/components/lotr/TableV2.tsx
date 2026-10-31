@@ -306,8 +306,8 @@ export function miniPlan(F: Frame, g: TableGeom, chapter: 1 | 2 | 3) {
   return { mh, step, top: g.strB - mh - step * (nRows - 1), band: Math.floor(Math.min(step, mh)) }
 }
 
-/** A mini over part of another: its span across that mini's width, and how far down that mini it starts. */
-export interface Cover { x0: number; x1: number; y: number }
+/** A mini over part of another: its span across that mini (it can run past the sides), how far down that mini it starts, its corners' radius. */
+export interface Cover { x0: number; x1: number; y: number; r?: number }
 
 /** How far a mini's ring stands outside its box, from its computed box-shadow: the widest spread, 0 with none. */
 export function ringOf(boxShadow: string): number {
@@ -316,15 +316,24 @@ export function ringOf(boxShadow: string): number {
 
 /**
  * The window a card w × h slides down through to go behind the minis over it, in its resting place's px: open from
- * `above` px over that place down to the minis' top edge, column by column, so the gaps between them stay open.
+ * `above` px over that place down to the minis' top edge, round their corners, so the gaps between them stay open.
  */
 export function tuckPath(covers: Cover[], w: number, h: number, above: number): string {
-  const cuts = [...new Set([0, w, ...covers.flatMap(c => [c.x0, c.x1])])].sort((a, b) => a - b)
+  const px = (n: number) => +n.toFixed(2)
+  // how far in from a corner's side each point of its curve lies, as a share of the radius
+  const ARC = [0, 1 - Math.cos(Math.PI / 8), 1 - Math.cos(Math.PI / 4), 1 - Math.cos((3 * Math.PI) / 8), 1]
+  const marks = covers.flatMap(({ x0, x1, r = 0 }) => [x0, x1, ...(r ? ARC.flatMap(k => [x0 + k * r, x1 - k * r]) : [])])
+  const cuts = [...new Set([0, w, ...marks.filter(x => x > 0 && x < w).map(px)])].sort((a, b) => a - b)
+  const top = ({ x0, x1, y, r = 0 }: Cover, x: number) => {
+    const d = Math.max(0, x0 + r - x, x - (x1 - r))
+    return y + r - Math.sqrt(Math.max(0, r * r - d * d))
+  }
   const foot: string[] = []
   for (let k = cuts.length - 2; k >= 0; k--) {
-    const mid = (cuts[k] + cuts[k + 1]) / 2
-    const y = Math.min(h, ...covers.filter(c => c.x0 <= mid && mid <= c.x1).map(c => c.y))
-    foot.push(`${cuts[k + 1]}px ${y}px`, `${cuts[k]}px ${y}px`)
+    const a = cuts[k], b = cuts[k + 1], mid = (a + b) / 2
+    const over = covers.filter(c => c.x0 <= mid && mid <= c.x1)
+    const at = (x: number) => px(Math.min(h, ...over.map(c => top(c, x))))
+    foot.push(`${b}px ${at(b)}px`, `${a}px ${at(a)}px`)
   }
   return `polygon(0px ${-above}px, ${w}px ${-above}px, ${foot.join(', ')})`
 }

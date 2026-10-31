@@ -33,7 +33,17 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 208, date: '2026-10-31',
+    decision: 209, date: '2026-10-31',
+    subject: 'Lord of the Rings Duel: the cards in front keep their rounded corners as a covered card slides behind them',
+    changes: [{
+      title: 'No more black corners',
+      was: 'During the slide, the cards in front looked squared off: their rounded corners filled in with black, then went back to normal when the slide ended.',
+      what: 'The edge that hides the sliding card now follows the curve of each card’s corners, so the sliding card shows in those notches, as it does at rest.',
+      tries: [{ label: 'Read a covered card, close it', lab: 'lotr', entry: 'chapter2', look: 'Hide the panel. Tap a card in the tree that has others over it, then close it. Watch the top corners of the cards in front as the card slides down behind them: they should stay rounded, with no black, and not change when the slide ends. Half speed makes this easier to see.' }],
+    }],
+  },
+  {
+    decision: 208, hash: 'e4ee0ac', date: '2026-10-31',
     subject: 'Lord of the Rings Duel: a covered card slides behind the white outline of the cards in front too',
     changes: [{
       title: 'The white outline stays on top',

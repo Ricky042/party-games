@@ -16,6 +16,28 @@ describe('a card sliding back behind the tree', () => {
   })
 })
 
+describe('a card sliding back behind rounded minis', () => {
+  const foot = (path: string) => path.slice(8, -1).split(', ').slice(2).map(p => p.split(' ').map(parseFloat))
+  it('follows a corner down, so the card shows in the notch outside the curve', () => {
+    const pts = foot(tuckPath([{ x0: 10, x1: 30, y: 20, r: 4 }], 40, 44, 24))
+    expect(pts).toContainEqual([10, 24])
+    expect(pts).toContainEqual([14, 20])
+    expect(pts).toContainEqual([26, 20])
+    expect(pts).toContainEqual([30, 24])
+    const y45 = pts.find(([x]) => x === 11.17)?.[1] ?? 0
+    expect(y45).toBeCloseTo(21.17, 1)
+  })
+  it('leaves out a corner past the side of the card', () => {
+    const pts = foot(tuckPath([{ x0: -8, x1: 12, y: 20, r: 4 }], 32, 44, 24))
+    expect(pts[pts.length - 1]).toEqual([0, 20])
+    expect(pts.every(([x]) => x >= 0 && x <= 32)).toBe(true)
+  })
+  it('a nearer mini over part of another wins there', () => {
+    const pts = foot(tuckPath([{ x0: 0, x1: 20, y: 30, r: 0 }, { x0: 10, x1: 32, y: 20, r: 0 }], 32, 44, 24))
+    expect(pts).toEqual([[32, 20], [20, 20], [20, 20], [10, 20], [10, 30], [0, 30]])
+  })
+})
+
 describe('the ring round a mini', () => {
   it('is read from its computed box-shadow, as a browser writes it', () => {
     expect(ringOf('none')).toBe(0)

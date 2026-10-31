@@ -152,9 +152,10 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
       const b = !s.taken && !shown.gaps.includes(j) && s.row > ds.layout[i].row ? tileBox(j) : null
       if (!b) return
       const tile = rootRef.current?.querySelector(`[data-tile="${j}"]`)
-      const ring = tile ? ringOf(getComputedStyle(tile).boxShadow) : 0
+      const look = tile ? getComputedStyle(tile) : null
+      const ring = look ? ringOf(look.boxShadow) : 0
       const x0 = b.x - ring - a.x, x1 = b.x + b.w + ring - a.x, y = b.y - ring - a.y
-      if (x0 < a.w && x1 > 0 && y < a.h) out.push({ x0: Math.max(0, x0), x1: Math.min(a.w, x1), y })
+      if (x0 < a.w && x1 > 0 && y < a.h) out.push({ x0, x1, y, r: (parseFloat(look?.borderTopLeftRadius ?? '') || 0) + ring })
     })
     return out
   }
