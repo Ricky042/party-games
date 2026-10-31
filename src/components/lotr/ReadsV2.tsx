@@ -50,21 +50,25 @@ export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, on
     if (!el || !to) return
     const flights: (Animation | null)[] = []
     if (phase === 'closing' && from && small && covers?.length) {
-      // Back into the tree (the user's call): the whole card flies up, shrinking to its mini (480), comes to rest just
-      // above its place, then slides down (240) with what's under the minis over it cut away: it goes in behind them
+      // Back into the tree (the user's call): the whole card flies up, shrinking to its mini (420), to rest clear above
+      // the minis over it, so it doesn't slow down in front of them. It falls (70) until it touches their top edge, then
+      // slides in (200) with what's under that edge cut away from exactly then: it goes in behind them
       const se = smallEl.current
       const lift = Math.max(0, from.h - Math.min(...covers.map(c => c.y)))
-      const at = 480 / 720
+      const CLEAR = 20, TOTAL = 690
+      const at = 420 / TOTAL, touch = 490 / TOTAL
       const origin = { transformOrigin: '0 0' }
-      const hover = `translate(${from.x - to.x}px,${from.y - lift - to.y}px) scale(${from.w / to.w},${from.h / to.h})`
+      const above = (up: number) => `translate(${from.x - to.x}px,${from.y - up - to.y}px) scale(${from.w / to.w},${from.h / to.h})`
       const big = `translate(${to.x - from.x}px,${to.y - from.y}px) scale(${to.w / from.w},${to.h / from.h})`
-      flights.push(an(el, [{ transform: 'none', easing: EASE.slide, ...origin }, { transform: hover, easing: EASE.slide, offset: at, ...origin }, { transform: toSlot(to), ...origin }], 720, 60, 'linear'))
-      flights.push(an(el, [{ opacity: 1 }, { opacity: 1, offset: at * 0.55 }, { opacity: 0, offset: at * 0.85 }, { opacity: 0 }], 720, 60, 'linear'))
+      flights.push(an(el, [{ transform: 'none', easing: EASE.slide, ...origin }, { transform: above(lift + CLEAR), easing: EASE.in, offset: at, ...origin },
+        { transform: above(lift), easing: EASE.settle, offset: touch, ...origin }, { transform: toSlot(to), ...origin }], TOTAL, 60, 'linear'))
+      flights.push(an(el, [{ opacity: 1 }, { opacity: 1, offset: at * 0.55 }, { opacity: 0, offset: at * 0.85 }, { opacity: 0 }], TOTAL, 60, 'linear'))
       if (se) {
-        flights.push(an(se, [{ transform: big, easing: EASE.slide, ...origin }, { transform: `translateY(${-lift}px)`, easing: EASE.slide, offset: at, ...origin }, { transform: 'none', ...origin }], 720, 60, 'linear'))
-        flights.push(an(se, [{ opacity: 0 }, { opacity: 0, offset: at * 0.5 }, { opacity: 1, offset: at * 0.8 }, { opacity: 1 }], 720, 60, 'linear'))
-        const open = tuckPath(covers, from.w, from.h, lift)
-        flights.push(an(se, [{ clipPath: open }, { clipPath: open, easing: EASE.slide, offset: at }, { clipPath: tuckPath(covers, from.w, from.h, 0) }], 720, 60, 'linear'))
+        flights.push(an(se, [{ transform: big, easing: EASE.slide, ...origin }, { transform: `translateY(${-lift - CLEAR}px)`, easing: EASE.in, offset: at, ...origin },
+          { transform: `translateY(${-lift}px)`, easing: EASE.settle, offset: touch, ...origin }, { transform: 'none', ...origin }], TOTAL, 60, 'linear'))
+        flights.push(an(se, [{ opacity: 0 }, { opacity: 0, offset: at * 0.5 }, { opacity: 1, offset: at * 0.8 }, { opacity: 1 }], TOTAL, 60, 'linear'))
+        const whole = tuckPath(covers, from.w, from.h, lift)
+        flights.push(an(se, [{ clipPath: whole }, { clipPath: whole, easing: EASE.settle, offset: touch }, { clipPath: tuckPath(covers, from.w, from.h, 0) }], TOTAL, 60, 'linear'))
       }
     } else if (phase === 'closing' && from) {
       flights.push(an(el, [{ transform: 'none', transformOrigin: '0 0' }, { transform: toSlot(to), transformOrigin: '0 0' }], 540, 60, 'settle'))

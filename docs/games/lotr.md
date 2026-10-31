@@ -290,8 +290,8 @@ The user's own calls, built (none of it is in design's frames):
 - **"Reveals n" goes with its card:** on a card that's moving, the tab changes as it sets off and slides with it. Only a card
   that stays still keeps M48's re-count at 840.
 - **Closing a read of a covered card:** its place in the tree stands empty during the read. The whole card flies up, shrinking
-  and crossfading into its mini, rests just above its place, then slides down (`tuckPath`) with what's under the minis over
-  it cut away, so it goes in behind them with nothing to pop.
+  and crossfading into its mini, to rest clear above the minis over it (so it never slows down in front of them), falls until
+  it touches their top edge, then slides in (`tuckPath`) with what's under that edge cut away from exactly then.
 - **The enemy's bar** has its line along its top as well as its foot.
 - **A long name gives way first** (`PlayerBar`): it shortens with "…" down to a minimum, and only then do the chips collapse.
 - **The dot on a brazier both sides hold** is the other side's colour: amber on Sauron's phone, ember on the Fellowship's.

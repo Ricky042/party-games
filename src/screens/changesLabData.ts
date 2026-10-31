@@ -33,7 +33,17 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 205, date: '2026-10-31',
+    decision: 206, date: '2026-10-31',
+    subject: 'Lord of the Rings Duel: a covered card clears the cards in front before it slots in behind them',
+    changes: [{
+      title: 'A covered card goes straight in behind',
+      was: 'Coming up from below, the card slowed down while still overlapping the cards in front of it, sat over them for a moment, then popped behind them as it slid in.',
+      what: 'It rises clear above those cards first, then drops. It only starts being cut away at the moment it touches their top edge.',
+      tries: [{ label: 'Read a covered card, close it', lab: 'lotr', entry: 'chapter2', look: 'Hide the panel. Tap a card in the tree that has others over it, then close it. It should pass the cards in front quickly, stop above them, then drop in behind them, without ever resting on top of them. The panel’s half speed makes this easier to see.' }],
+    }],
+  },
+  {
+    decision: 205, hash: '640a6fd', date: '2026-10-31',
     subject: 'Lord of the Rings Duel: a covered card slots back behind the tree, the enemy bar outlined, long names give way to resources; a clearer changes lab, one button for the motion labs',
     changes: [
       {
