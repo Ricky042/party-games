@@ -64,15 +64,25 @@ export function useLabTable<S>(entries: LabEntry<S>[], initial?: string): LabTab
 
 const btn: CSSProperties = { minHeight: 36, padding: '0 12px', borderRadius: 8, border: '1.5px solid #2b2119', background: '#f6eedb', color: '#2b2119', fontWeight: 700, fontSize: 14, cursor: 'pointer' }
 
-export function MotionLabPanel<S>({ title, lab, entries, seats, me, onSeat, auto, onAuto, extra, guide }: {
+export function MotionLabPanel<S>({ title, lab, entries, seats, me, onSeat, auto, onAuto, extra, guide, notes }: {
   title: string; lab: LabTable<S>; entries: LabEntry<S>[]
   seats: { id: string; name: string }[]; me: string; onSeat: (id: string) => void
   auto: boolean; onAuto: (on: boolean) => void
   extra?: ReactNode
-  /** over the panel's own controls: where you are in the changes lab, and what to look for */
+  /** over the panel's own controls: where you are in the changes lab */
   guide?: ReactNode
+  /** under Run: what to look for, however long, with Run still in reach */
+  notes?: ReactNode
 }) {
   const groups = [...new Set(entries.map(e => e.group))]
+  const hide = <button style={btn} onClick={() => lab.setOpen(false)}>Hide</button>
+  const runRow = (
+    <div style={{ display: 'flex', gap: 8 }}>
+      <button style={{ ...btn, flex: 1, background: lab.entry.steps.length ? '#f4cd4b' : '#f6eedb', opacity: lab.entry.steps.length ? 1 : 0.5 }} disabled={!lab.entry.steps.length} onClick={lab.run}>▶ Run</button>
+      <button style={btn} onClick={() => lab.load(lab.entry.id)}>↺ Reset</button>
+      {guide && hide}
+    </div>
+  )
   if (!lab.open) {
     return (
       <button onClick={() => lab.setOpen(true)} aria-label="Open the motion lab"
@@ -87,9 +97,12 @@ export function MotionLabPanel<S>({ title, lab, entries, seats, me, onSeat, auto
       background: 'rgba(246,238,219,.97)', border: '2px solid #2b2119', borderRadius: 12, boxShadow: '0 6px 24px rgba(0,0,0,.35)', padding: 10,
       display: 'flex', flexDirection: 'column', gap: 8, fontFamily: 'system-ui, sans-serif', color: '#2b2119', maxHeight: '60%', overflowY: 'auto' }}>
       {guide}
+      {guide && runRow}
+      {notes}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        {!guide && <button style={btn} onClick={() => { window.location.hash = '#/labs' }}>‹ Labs</button>}
         <strong style={{ flex: 1, fontSize: 15 }}>{title}</strong>
-        <button style={btn} onClick={() => lab.setOpen(false)}>Hide</button>
+        {!guide && hide}
       </div>
       <select value={lab.entry.id} onChange={e => lab.load(e.target.value)} style={{ ...btn, width: '100%' }}>
         {groups.map(g => (
@@ -100,10 +113,7 @@ export function MotionLabPanel<S>({ title, lab, entries, seats, me, onSeat, auto
       </select>
       <div style={{ fontSize: 13, lineHeight: 1.35 }}>{lab.entry.note}</div>
       {lab.msg ? <div style={{ fontSize: 13, color: '#b30006', fontWeight: 700 }}>{lab.msg}</div> : null}
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button style={{ ...btn, flex: 1, background: lab.entry.steps.length ? '#f4cd4b' : '#f6eedb', opacity: lab.entry.steps.length ? 1 : 0.5 }} disabled={!lab.entry.steps.length} onClick={lab.run}>▶ Run</button>
-        <button style={btn} onClick={() => lab.load(lab.entry.id)}>↺ Reset</button>
-      </div>
+      {!guide && runRow}
       <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
         <span>Watch as</span>
         {seats.map(s => (

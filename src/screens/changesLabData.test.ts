@@ -17,6 +17,8 @@ describe("the changes lab's list", () => {
   it('every try opens a situation its lab still has', () => {
     for (const c of COMMIT_CHANGES) for (const ch of c.changes) {
       expect(ch.tries.length, ch.title).toBeGreaterThan(0)
+      expect(ch.was, ch.title).toBeTruthy()
+      expect(ch.what, ch.title).toBeTruthy()
       for (const t of ch.tries) expect(ENTRIES[t.lab].some(e => e.id === t.entry), `${ch.title}: ${t.entry}`).toBe(true)
     }
   })

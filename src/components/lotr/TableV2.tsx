@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import type { Card, LotrState, Race, Region, Skill, TokenPower } from '../../types/lotr'
 import { CARDS, RACES, REGIONS, TOKENS } from '../../data/lotrCards'
-import { EASE, T, an } from './motion'
+import { EASE, T, an, transient } from './motion'
 import type { Box } from './motion'
 import { Roll, RollCoin } from './Roll'
 import { AGE_SPAN } from '../duel/shapes'
@@ -200,7 +200,8 @@ export function barInfo(st: LotrState, pid: string, coins?: number): BarInfo {
 /**
  * The chips: skills (with counts and choice cards), chains, Alliance tokens. At 390 and 375 more than 2 chains collapse
  * to "+n" (design's round 6); where even that doesn't fit, the bar collapses further until it does (`level`): all the
- * chains to "+n", then the choice cards, then all but the first Alliance token.
+ * chains to "+n", then the choice cards, then all but the first Alliance token, then all of them to "+n", and at
+ * last the chains go (as they do at 375; Everything played still lists them).
  */
 function Chips({ info, sz, tight, noChains, level = 0 }: { info: BarInfo; sz: number; tight: boolean; noChains?: boolean; level?: number }) {
   let chains: string[] = info.chains
@@ -225,7 +226,7 @@ function Chips({ info, sz, tight, noChains, level = 0 }: { info: BarInfo; sz: nu
           ))}
         </span>
       )}
-      {!noChains && chains.length > 0 && (
+      {!noChains && level < 6 && chains.length > 0 && (
         <span className="chip" style={{ gap: 4, padding: '0 9px', flex: 'none', color: MUT }}>
           {chains.map((k, i) => k[0] === '+' ? <b key={i} style={{ font: "800 12px 'Work Sans'" }}>{k}</b> : <Mark key={i} name={chainMark(k)} size={sz - 1} />)}
         </span>
@@ -233,12 +234,12 @@ function Chips({ info, sz, tight, noChains, level = 0 }: { info: BarInfo; sz: nu
       {/* M13: an Alliance token kept lands at the end of the chips, 26 px */}
       {info.tokens.length > 0 && (
         <span data-tokens style={{ display: 'flex', gap: 3, flex: 'none', alignItems: 'center' }}>
-          {(level >= 4 ? info.tokens.slice(0, 1) : info.tokens).map(t => (
+          {(level >= 5 ? [] : level >= 4 ? info.tokens.slice(0, 1) : info.tokens).map(t => (
             <span key={t} className="seal" style={{ width: 26, height: 26, borderWidth: 1.5, boxShadow: '0 2px 0 #08090F' }}>
               <Mark name={RACE_MARK[t === 'hobbitsEagle' ? 'eagle' : TOKENS[t].race]} size={13} />
             </span>
           ))}
-          {level >= 4 && info.tokens.length > 1 && <b style={{ font: "800 12px 'Work Sans'", color: MUT }}>+{info.tokens.length - 1}</b>}
+          {level >= 4 && info.tokens.length > (level >= 5 ? 0 : 1) && <b style={{ font: "800 12px 'Work Sans'", color: MUT }}>+{info.tokens.length - (level >= 5 ? 0 : 1)}</b>}
         </span>
       )}
     </>
@@ -255,11 +256,11 @@ export function PlayerBar({ F, y, h, ts, side, name, on, bottom, info, coinKey, 
   // collapse the chips until they fit (no text is ever clipped: design's round 6)
   const chipsEl = useRef<HTMLSpanElement>(null)
   const [level, setLevel] = useState(0)
-  const sig = `${info.skills.length}.${info.choices.length}.${info.chains.length}.${info.tokens.length}.${F.W}`
+  const sig = `${info.skills.length}.${info.choices.length}.${info.chains.length}.${info.tokens.length}.${F.W}.${on}`
   useLayoutEffect(() => { setLevel(0) }, [sig])
   useLayoutEffect(() => {
     const el = chipsEl.current
-    if (el && el.scrollWidth > el.clientWidth + 1 && level < 4) setLevel(l => l + 1)
+    if (el && el.scrollWidth > el.clientWidth + 1 && level < 6) setLevel(l => l + 1)
   }, [level, sig])
   return (
     <>
@@ -267,19 +268,25 @@ export function PlayerBar({ F, y, h, ts, side, name, on, bottom, info, coinKey, 
         left: 0, top: y, width: F.W, height: h, zIndex: 3,
         ...(bottom
           ? { background: BG, borderTop: `1.5px solid ${on ? AMB : 'rgba(243,238,228,.14)'}` }
-          : { background: 'rgba(8,9,15,.35)', borderBottom: `1.5px solid ${on ? EMB : 'rgba(243,238,228,.1)'}` }),
+          : { background: 'rgba(8,9,15,.35)', borderTop: `1.5px solid ${on ? EMB : 'rgba(243,238,228,.1)'}`, borderBottom: `1.5px solid ${on ? EMB : 'rgba(243,238,228,.1)'}` }),
       }}>
         {/* M37: their bar's ember wash breathes while they think */}
         {on && !bottom && <div className="wash" style={{ position: 'absolute', inset: 0, background: 'rgba(229,102,74,.12)' }} />}
       </div>
       <div data-bar={bottom ? 'me' : 'them'} className={`abs${waiting ? ' waiting' : ''}`} style={{ left: 12, top: y + (h - (ts + 4)) / 2, width: F.W - 24, height: ts + 4, display: 'flex', alignItems: 'center', gap: 8, zIndex: 4 }}>
         <span data-bartok style={{ display: 'flex' }}><Tok side={side} s={ts} ring={on ? ring : null} /></span>
-        {name && <span style={{ font: `700 ${F.c ? 15 : 17}px/1 'Work Sans'`, whiteSpace: 'nowrap' }}>{name}{away && <span style={{ fontWeight: 500, color: MUT }}> · away</span>}</span>}
+        {/* a long name gives way before the chips do (the user's call): it takes nearly all the shrinking, down to its minimum */}
+        {name && (
+          <span style={{ display: 'flex', flex: '0 1000 auto', minWidth: 48, font: `700 ${F.c ? 15 : 17}px/1.2 'Work Sans'`, whiteSpace: 'nowrap' }}>
+            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</span>
+            {away && <span style={{ flex: 'none', fontWeight: 500, color: MUT }}> · away</span>}
+          </span>
+        )}
         {on && !bottom && <span className="think on" style={{ margin: '0 2px' }} aria-label="thinking"><i /><i /><i /></span>}
-        <span ref={chipsEl} data-chips style={{ flex: 1, minWidth: 0, display: 'flex', gap: 5, overflow: 'hidden' }}>
+        <span ref={chipsEl} data-chips style={{ flex: '0 1 auto', minWidth: 0, display: 'flex', gap: 5, overflow: 'hidden' }}>
           <Chips info={info} sz={F.c ? 14 : 16} tight={F.W < 430} noChains={F.c && !!name} level={level} />
         </span>
-        <span data-coin={coinKey} style={{ display: 'flex' }}><RollCoin n={info.coins} size={30} /></span>
+        <span data-coin={coinKey} style={{ display: 'flex', flex: 'none', marginLeft: 'auto' }}><RollCoin n={info.coins} size={30} /></span>
         {right}
       </div>
     </>
@@ -299,14 +306,34 @@ export function miniPlan(F: Frame, g: TableGeom, chapter: 1 | 2 | 3) {
   return { mh, step, top: g.strB - mh - step * (nRows - 1), band: Math.floor(Math.min(step, mh)) }
 }
 
+/** A mini over part of another: its span across that mini's width, and how far down that mini it starts. */
+export interface Cover { x0: number; x1: number; y: number }
+
+/**
+ * The clip-path of a card w × h sliding behind the minis over it, `lift` px above its place: what's under their top edge
+ * is cut away. Column by column, so it stays the same shape as the mini it lands on (and the keyframes can interpolate).
+ */
+export function tuckPath(covers: Cover[], w: number, h: number, lift: number): string {
+  const cuts = [...new Set([0, w, ...covers.flatMap(c => [c.x0, c.x1])])].sort((a, b) => a - b)
+  const foot: string[] = []
+  for (let k = cuts.length - 2; k >= 0; k--) {
+    const mid = (cuts[k] + cuts[k + 1]) / 2
+    const y = Math.min(h, ...covers.filter(c => c.x0 <= mid && mid <= c.x1).map(c => c.y + lift))
+    foot.push(`${cuts[k + 1]}px ${y}px`, `${cuts[k]}px ${y}px`)
+  }
+  return `polygon(0px 0px, ${w}px 0px, ${foot.join(', ')})`
+}
+
 /** when a mini turning over is edge-on (of its 300 ms): the back gives way to the face there */
 const EDGE = 140 / 300
 const backOff = (tile: Element | null | undefined, delay: number) =>
   an(tile?.querySelector('[data-back]'), [{ opacity: 1 }, { opacity: 1, offset: EDGE }, { opacity: 0, offset: EDGE }, { opacity: 0 }], 300, delay, 'linear')
 
-export function Structure({ F, g, st, onPick, flipping, gaps, dealt, highlight }: {
+export function Structure({ F, g, st, onPick, flipping, gaps, dealt, highlight, out }: {
   F: Frame; g: TableGeom; st: LotrState; onPick?: (i: number) => void
   flipping?: Map<number, number>; gaps?: number[]; dealt?: boolean; highlight?: number | null
+  /** the mini being read, out of the tree: its place stands empty */
+  out?: number | null
 }) {
   const ch = st.chapter
   const span = AGE_SPAN[ch]
@@ -323,7 +350,7 @@ export function Structure({ F, g, st, onPick, flipping, gaps, dealt, highlight }
       const el = root.current?.querySelector(`[data-tile="${i}"]`)
       an(el, [{ transform: 'scaleX(1)', easing: EASE.in }, { transform: 'scaleX(0)', easing: EASE.settle, offset: EDGE }, { transform: 'scaleX(1)' }], 300, delay, 'linear')
       backOff(el, delay)
-      an(el, [{ boxShadow: '0 0 0 0 rgba(243,238,228,0)' }, { boxShadow: '0 0 0 3px rgba(243,238,228,.9)' }, { boxShadow: '0 0 0 0 rgba(243,238,228,0)' }], 300, delay + 300, 'linear')
+      transient(an(el, [{ boxShadow: '0 0 0 0 rgba(243,238,228,0)' }, { boxShadow: '0 0 0 3px rgba(243,238,228,.9)' }, { boxShadow: '0 0 0 0 rgba(243,238,228,0)' }], 300, delay + 300, 'linear'))
     })
   }, [flipping])
   // M31: each card deals face down from the top centre into its slot, top row first (360 settle, 40 apart); face-up ones turn over as they land (300)
@@ -357,7 +384,7 @@ export function Structure({ F, g, st, onPick, flipping, gaps, dealt, highlight }
         return (
           <i key={`${ch}-${i}`} data-tile={i} className={cls} onClick={open ? () => onPick(i) : undefined}
             role={open ? 'button' : undefined} aria-label={open ? cardTitle(card) : undefined}
-            style={{ left: p.x, top: p.y, width: g.mw, height: mh, cursor: open ? 'pointer' : undefined }}>
+            style={{ left: p.x, top: p.y, width: g.mw, height: mh, cursor: open ? 'pointer' : undefined, ...(out === i ? { visibility: 'hidden' } : {}) }}>
             {!gone && s.faceUp && <Glyph c={card} mw={g.mw} band={band} />}
             {!gone && s.faceUp && (dealt || flipping?.has(i)) && <span data-back aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: 3, background: '#3A3A44', border: '1px solid #08090F', pointerEvents: 'none' }} />}
           </i>

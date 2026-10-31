@@ -39,7 +39,7 @@ sent). Checked in a browser at all three sizes. Not yet played on two phones.
     `view` (the words), `Reads` (token formulas, the Landmarks sheet, How to play), `SheetHead`.
   - Styles: `src/design/lotr-v2.css` (round 2, under `.lotr .v2`), with `lotr.css` and `lotr-table.css` still serving
     round 1's Landmarks sheet, How to play and the views list.
-- **The motion lab:** `/#/lotr-lab` (also Home › Development tools): the real screen on a local table with a panel
+- **The motion lab:** `/#/lotr-lab` (also Home › Development tools › Motion labs): the real screen on a local table with a panel
   (`MotionLabPanel.tsx`, shared with 7 Wonders Duel's). Pick a move of Priya's or a row situation (`LOTR_MOTION`) and ▶ Run
   plays it through the rules; or any set situation (lobby, each chapter, each of C1–C8, D1–D3, E1–E5), to play by hand.
   Watch from either seat, at half speed; the other seat answers its own choices, and can keep playing. All tested.
@@ -289,8 +289,11 @@ The user's own calls, built (none of it is in design's frames):
   it was face down, straight away if it was face up already (those have no reveal event). The chapter's own deal keeps M31.
 - **"Reveals n" goes with its card:** on a card that's moving, the tab changes as it sets off and slides with it. Only a card
   that stays still keeps M48's re-count at 840.
-- **Closing a read of a covered card:** it shrinks as it flies, crossfades into the mini, and is cut down to the strip the
-  cards covering it leave, so it lands behind them with nothing to pop.
+- **Closing a read of a covered card:** its place in the tree stands empty during the read. The whole card flies up, shrinking
+  and crossfading into its mini, rests just above its place, then slides down (`tuckPath`) with what's under the minis over
+  it cut away, so it goes in behind them with nothing to pop.
+- **The enemy's bar** has its line along its top as well as its foot.
+- **A long name gives way first** (`PlayerBar`): it shortens with "…" down to a minimum, and only then do the chips collapse.
 - **The dot on a brazier both sides hold** is the other side's colour: amber on Sauron's phone, ember on the Fellowship's.
 - **The danger strip stands still** from move to move, its number rolling: it wipes in only when a new danger appears (not
   on coming back from another tab), and its band and brazier rings stay too.

@@ -1,0 +1,25 @@
+// /#/labs (Home › Development tools): one way in to every game's motion lab.
+import { LabPage, btn, small } from './LabPage'
+
+const LABS: { label: string; note: string; hash: string }[] = [
+  { label: 'Duel for Middle-earth', note: 'Pick a move, play it, watch it from either seat.', hash: '#/lotr-lab' },
+  { label: '7 Wonders Duel', note: 'Pick a move, play it, watch it from either seat.', hash: '#/duel-lab' },
+  { label: 'DC Deck-Building Game', note: 'Each situation Claude Design animated.', hash: '#/dc-lab' },
+  { label: 'DC: Justice League Dark', note: 'The same, for the second set.', hash: '#/dc-lab/jld' },
+]
+
+export default function MotionLabs() {
+  return (
+    <LabPage title="Motion labs">
+      <p style={{ ...small, margin: '0 0 12px' }}>Which game? Each runs on a pretend table, and nothing is saved.</p>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {LABS.map(l => (
+          <button key={l.hash} onClick={() => { window.location.hash = l.hash }} style={{ ...btn, padding: 12, textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <span style={{ fontSize: 15 }}>{l.label}</span>
+            <span style={{ ...small, fontWeight: 500 }}>{l.note}</span>
+          </button>
+        ))}
+      </div>
+    </LabPage>
+  )
+}

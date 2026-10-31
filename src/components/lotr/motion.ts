@@ -43,6 +43,11 @@ export function an(el: Element | null | undefined, kf: Keyframe[], dur: number, 
   })
 }
 
+/** Drops an animation once it has played, so its fill doesn't hold the element over its own style (or in its own layer). */
+export function transient(a: Animation | null) {
+  a?.finished.then(() => a.cancel()).catch(() => {})
+}
+
 /** An element's box in the root's px. */
 export function boxIn(root: HTMLElement | null, el: Element | null | undefined) {
   if (!root || !el) return null

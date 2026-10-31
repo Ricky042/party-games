@@ -18,7 +18,7 @@ type GameHook = ReturnType<typeof useGame>
 
 const SEATS = [{ id: DUEL_LAB_ME, name: 'Sam' }, { id: DUEL_LAB_THEM, name: 'Priya' }]
 
-export function DuelMotionLab({ initial, seat, guide }: { initial?: string; seat?: 'them'; guide?: ReactNode } = {}) {
+export function DuelMotionLab({ initial, seat, guide, notes }: { initial?: string; seat?: 'them'; guide?: ReactNode; notes?: ReactNode } = {}) {
   const lab = useLabTable(DUEL_LAB_ENTRIES, initial)
   const { st, setSt, stRef, round } = lab
   const [me, setMe] = useState(seat === 'them' ? DUEL_LAB_THEM : DUEL_LAB_ME)
@@ -44,7 +44,7 @@ export function DuelMotionLab({ initial, seat, guide }: { initial?: string; seat
         : st.phase === 'draft' ? <DuelDraftScreen key={key} game={game} />
         : st.phase === 'playing' ? <DuelGameScreen key={key} game={game} />
         : <DuelEndScreen key={key} game={game} />}
-      <MotionLabPanel title="7 Wonders Duel motion lab" lab={lab} entries={DUEL_LAB_ENTRIES} seats={SEATS} me={me} onSeat={setMe} auto={auto} onAuto={setAuto} guide={guide} />
+      <MotionLabPanel title="7 Wonders Duel motion lab" lab={lab} entries={DUEL_LAB_ENTRIES} seats={SEATS} me={me} onSeat={setMe} auto={auto} onAuto={setAuto} guide={guide} notes={notes} />
     </GameThemeProvider>
   )
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { findDanger, frontPlan, frontPos, miniPlan, tableGeom } from './TableV2'
+import { findDanger, frontPlan, frontPos, miniPlan, tableGeom, tuckPath } from './TableV2'
 import { LOTR_LAB_ME, LOTR_LAB_THEM, lotrSituation } from '../../screens/lotrLabScenarios'
 import type { Frame } from './frame'
 
@@ -8,6 +8,20 @@ const SIZES: Frame[] = [
   { W: 390, H: 844, st: 47, sb: 34, c: false, big: false },
   { W: 375, H: 667, st: 20, sb: 0, c: true, big: false },
 ]
+
+describe('a card sliding back behind the tree', () => {
+  const covers = [{ x0: 0, x1: 14, y: 20 }, { x0: 18, x1: 32, y: 20 }]
+  it('nothing is cut while it stands clear above its place', () => {
+    expect(tuckPath(covers, 32, 44, 24)).toBe('polygon(0px 0px, 32px 0px, 32px 44px, 18px 44px, 18px 44px, 14px 44px, 14px 44px, 0px 44px)')
+  })
+  it('once in place, only the strip above the covers shows, and the gap between them stays open', () => {
+    expect(tuckPath(covers, 32, 44, 0)).toBe('polygon(0px 0px, 32px 0px, 32px 20px, 18px 20px, 18px 44px, 14px 44px, 14px 20px, 0px 20px)')
+  })
+  it('keeps one shape, so the two can interpolate', () => {
+    const n = (s: string) => s.split(',').length
+    expect(n(tuckPath(covers, 32, 44, 24))).toBe(n(tuckPath(covers, 32, 44, 0)))
+  })
+})
 
 describe('the tree and the danger strip', () => {
   for (const F of SIZES) {

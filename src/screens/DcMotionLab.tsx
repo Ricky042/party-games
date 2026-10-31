@@ -86,6 +86,7 @@ export default function DcMotionLab() {
           background: 'rgba(246,238,219,.97)', border: '2px solid #2b2119', borderRadius: 12, boxShadow: '0 6px 24px rgba(0,0,0,.35)', padding: 10,
           display: 'flex', flexDirection: 'column', gap: 8, fontFamily: 'system-ui, sans-serif', color: '#2b2119', maxHeight: '60%', overflowY: 'auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button style={btn} onClick={() => { window.location.hash = '#/labs' }}>‹ Labs</button>
             <strong style={{ flex: 1, fontSize: 15 }}>DC motion lab · {jld ? 'Justice League Dark' : 'Base set'}</strong>
             <button style={btn} onClick={() => { window.location.hash = jld ? '#/dc-lab' : '#/dc-lab/jld'; window.location.reload() }}>{jld ? 'Base set' : 'JL Dark'}</button>
             <button style={btn} onClick={() => setOpen(false)}>Hide</button>

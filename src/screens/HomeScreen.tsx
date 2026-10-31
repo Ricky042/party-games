@@ -378,17 +378,10 @@ export function HomeScreen({ game }: { game: GameHook }) {
           </div>
           <SecondaryButton label="Open phone sizes" onClick={() => { window.location.hash = '#/devices' }} />
           <div>
-            <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>DC motion lab</h2>
-            <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>The DC Deck-Building Game on a pretend table, in each situation Claude Design animated. Nothing is saved.</p>
+            <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Motion labs</h2>
+            <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>Pick a game, then watch its moves on a pretend table. Nothing is saved.</p>
           </div>
-          <SecondaryButton label="Open the motion lab" onClick={() => { window.location.hash = '#/dc-lab' }} />
-          <SecondaryButton label="Open the Justice League Dark motion lab" onClick={() => { window.location.hash = '#/dc-lab/jld' }} />
-          <div>
-            <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Duel motion labs</h2>
-            <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>Duel for Middle-earth and 7 Wonders Duel on a pretend table: pick a move, play it, watch it from either seat. Nothing is saved.</p>
-          </div>
-          <SecondaryButton label="Open the Middle-earth motion lab" onClick={() => { window.location.hash = '#/lotr-lab' }} />
-          <SecondaryButton label="Open the 7 Wonders Duel motion lab" onClick={() => { window.location.hash = '#/duel-lab' }} />
+          <SecondaryButton label="Open the motion labs" onClick={() => { window.location.hash = '#/labs' }} />
           <div>
             <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Changes lab</h2>
             <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>Pick a commit, see what it changed and try each thing. Nothing is saved.</p>

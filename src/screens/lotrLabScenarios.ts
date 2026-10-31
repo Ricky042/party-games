@@ -113,6 +113,14 @@ export const LOTR_SITUATIONS: LotrSituation[] = [
   { id: 'dangerRaces', title: 'D1: Priya one Race from winning, Sam to play', build: () => playTo(st => samsTurn(st) && distinctRaces(st.players[LOTR_LAB_THEM]) === 5) },
   { id: 'dangerQuest', title: 'D2: the Nazgûl close on Frodo and Sam, Sam to play', build: () => playTo(st => samsTurn(st) && st.players[LOTR_LAB_THEM].quest >= 12) },
   { id: 'dangerRegions', title: 'D3: Sam one Region from all seven, Sam to play', build: () => playTo(st => samsTurn(st) && regionsHeld(st, LOTR_LAB_ME).length === 6) },
+  {
+    // the longest name Home allows, late in a game: the name gives way before the resources
+    id: 'longName', title: 'A 20-letter name, with plenty on the bar',
+    build: () => {
+      const st = playTo(s => s.chapter === 3 && samsTurn(s) && s.players[LOTR_LAB_THEM].cards.length >= 8)
+      return { ...st, players: { ...st.players, [LOTR_LAB_THEM]: { ...st.players[LOTR_LAB_THEM], name: 'Bartholomew Feathers' } } }
+    },
+  },
   { id: 'sharedRegion', title: 'A Region held by both: the dot shows the other side’s colour', build: () => playTo(st => samsTurn(st) && heldByBoth(st)) },
   { id: 'endReach', title: 'E1: Frodo and Sam reach Mount Doom', build: () => playTo(ending('quest', 'fellowship')) },
   { id: 'endCatch', title: 'E2: the Nazgûl catch them', build: () => playTo(ending('quest', 'sauron')) },

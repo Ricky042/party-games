@@ -19,7 +19,7 @@ type GameHook = ReturnType<typeof useGame>
 
 const SEATS = [{ id: LOTR_LAB_ME, name: 'Sam' }, { id: LOTR_LAB_THEM, name: 'Priya' }]
 
-export function LotrMotionLab({ initial, seat, guide }: { initial?: string; seat?: 'them'; guide?: ReactNode } = {}) {
+export function LotrMotionLab({ initial, seat, guide, notes }: { initial?: string; seat?: 'them'; guide?: ReactNode; notes?: ReactNode } = {}) {
   const lab = useLabTable(LOTR_LAB_ENTRIES, initial)
   const { st, setSt, stRef, round } = lab
   const [me, setMe] = useState(seat === 'them' ? LOTR_LAB_THEM : LOTR_LAB_ME)
@@ -43,7 +43,7 @@ export function LotrMotionLab({ initial, seat, guide }: { initial?: string; seat
   return (
     <GameThemeProvider flavor={getGame('lotr') ?? null}>
       {st.phase === 'lobby' ? <LotrLobbyScreen game={game} /> : <LotrGameScreen key={`${round}-${me}`} game={game} />}
-      <MotionLabPanel title="Middle-earth motion lab" lab={lab} entries={LOTR_LAB_ENTRIES} seats={SEATS} me={me} onSeat={setMe} auto={auto} onAuto={setAuto} guide={guide}
+      <MotionLabPanel title="Middle-earth motion lab" lab={lab} entries={LOTR_LAB_ENTRIES} seats={SEATS} me={me} onSeat={setMe} auto={auto} onAuto={setAuto} guide={guide} notes={notes}
         extra={<label><input type="checkbox" checked={slow} onChange={e => setSlow(e.target.checked)} /> Half speed</label>} />
     </GameThemeProvider>
   )

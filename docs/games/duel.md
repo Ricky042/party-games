@@ -22,7 +22,7 @@ app's lamp (`games.ts`, hue 222).
 - **Reading a Wonder:** `WonderReadPanel` (`Lift.tsx`) shows its printed cost, what it costs you now, and each effect in words. Opened by the "i" on a plaque (draft, Build a Wonder), a taken Wonder in the draft's rows, or a plaque in a city (#132).
 - **Moments and motion:** `src/screens/duelMoments.ts` (`momentsBetween`) and `duelSequence.tsx` (`sequenceBetween`) compare each state with the one before on each phone, so both players see the same thing whoever moved, and a reload replays nothing.
 - **Solo test mode:** two seats, Alice and Bob (`createDuelSoloGame`).
-- **The motion lab:** `/#/duel-lab` (also Home › Development tools): the real screens on a local table with a panel
+- **The motion lab:** `/#/duel-lab` (also Home › Development tools › Motion labs): the real screens on a local table with a panel
   (`MotionLabPanel.tsx`, shared with Middle-earth's). Pick one of Priya's moves (`DUEL_MOTION`: building, discarding, a Wonder,
   the pawn, a token, a science pair, a reveal, an Age's last card, each instant win) and ▶ Run plays it through the engine;
   or any set situation, to play by hand. Watch from either seat; the other seat answers its own choices, and can keep

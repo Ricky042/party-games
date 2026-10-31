@@ -8,7 +8,7 @@ import {
 import { ConfirmRoomExit } from '../components/shared'
 import { EMBER, Mark, RACE_MARK, REGION_MARK } from '../components/lotr/Parts'
 import { Bowl, DangerStrip, FrontCardV2, Icon, MenuDots, PlayerBar, Road, Sky, Structure, Tabs, barInfo, findDanger, frontBadge, frontPh, frontPlan, miniPlan, tableGeom } from '../components/lotr/TableV2'
-import type { Danger, Lit, Tab } from '../components/lotr/TableV2'
+import type { Cover, Danger, Lit, Tab } from '../components/lotr/TableV2'
 import { useFrame } from '../components/lotr/frame'
 import { CardFace, Count, Glyph, flameCol, sideLit } from '../components/lotr/Card'
 import { CardReadV2, MenuV2 } from '../components/lotr/ReadsV2'
@@ -21,7 +21,7 @@ import { dealDelays, dealMs, useBeatsV2 } from '../components/lotr/BeatsV2'
 import { RoadRead } from '../components/lotr/RoadV3'
 import { BeatMapV2, BeatSheetV2 } from '../components/lotr/BeatSheetV2'
 import { CatchUpV2, PopupV2 } from '../components/lotr/PopupsV2'
-import { T, an, boxIn, layoutBoxIn } from '../components/lotr/motion'
+import { T, an, boxIn, layoutBoxIn, transient } from '../components/lotr/motion'
 import type { Box } from '../components/lotr/motion'
 import type { ReadPhase } from '../components/lotr/Sheet'
 import { cardTitle } from '../components/lotr/view'
@@ -36,7 +36,7 @@ function shownFront(st: LotrState, gaps: number[]): number[] {
     .map(({ i }) => i)
 }
 
-interface ReadState { i: number | null; card: Card; from: Box | null; phase: ReadPhase; strip?: number }
+interface ReadState { i: number | null; card: Card; from: Box | null; phase: ReadPhase; covers?: Cover[] }
 
 const sheetKey = (s: Step, st: LotrState) => `${s.kind}${st.steps.length}`
 
@@ -73,7 +73,8 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   const firstTab = useRef(true)
   useEffect(() => {
     if (firstTab.current) { firstTab.current = false; return }
-    an(viewEl.current, [{ transform: 'translateY(8px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 180, 80, 'settle')
+    // dropped once played: a held animation keeps the whole table in its own layer (on a phone, its art drew shifted)
+    transient(an(viewEl.current, [{ transform: 'translateY(8px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 180, 80, 'settle'))
   }, [tab])
 
   // OP1 then CH1 when a game starts (M29, M30): no event announces it, so the screen plays it; a tap skips
@@ -142,17 +143,22 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   // where the slot rests, not where it's drawn: a card measured mid-press is 96 % of its size, and the read flew back to that
   const slotBox = (i: number) => layoutBoxIn(rootRef.current, rootRef.current?.querySelector(`[data-slot="${i}"]`) ?? rootRef.current?.querySelector(`[data-tile="${i}"]`))
   const tileBox = (i: number) => layoutBoxIn(rootRef.current, rootRef.current?.querySelector(`[data-tile="${i}"]`))
-  /** how much of a mini in the tree shows above the cards still covering it */
-  const stripOf = (i: number) => {
-    const y = tileBox(i)?.y
-    const tops = ds.layout[i].coveredBy.filter(j => !ds.layout[j].taken && !shown.gaps.includes(j)).map(j => tileBox(j)?.y ?? Infinity)
-    return y == null || !tops.length ? undefined : Math.min(...tops) - y
+  /** the minis lying over one in the tree, in its own px: any later row, not only those it's officially covered by */
+  const coversOf = (i: number): Cover[] => {
+    const a = tileBox(i)
+    if (!a) return []
+    const out: Cover[] = []
+    ds.layout.forEach((s, j) => {
+      const b = !s.taken && !shown.gaps.includes(j) && s.row > ds.layout[i].row ? tileBox(j) : null
+      if (b && b.x < a.x + a.w && a.x < b.x + b.w && b.y < a.y + a.h) out.push({ x0: Math.max(0, b.x - a.x), x1: Math.min(a.w, b.x + b.w - a.x), y: b.y - a.y })
+    })
+    return out
   }
   const openRead = (i: number | null, card: Card) => setRead({ i, card, from: i != null ? slotBox(i) : null, phase: 'open' })
   // M24: the read closes, its card flying back to its slot
   const closeRead = () => {
     // it flies back to where its slot rests now
-    setRead(r => (r ? { ...r, phase: 'closing', from: r.i != null ? slotBox(r.i) ?? r.from : r.from, strip: r.i != null && !front.includes(r.i) ? stripOf(r.i) : undefined } : r))
+    setRead(r => (r ? { ...r, phase: 'closing', from: r.i != null ? slotBox(r.i) ?? r.from : r.from, covers: r.i != null && !front.includes(r.i) ? coversOf(r.i) : undefined } : r))
     // the read's own card hands over to the row's when its flight has finished (onClosed); this is only a fallback
     window.setTimeout(() => setRead(r => (r?.phase === 'closing' ? null : r)), 2000)
   }
@@ -279,7 +285,7 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
       <Road F={F} y0={g.road} fr={Math.max(0, Math.min(14, fQuest))} gap={gap} danger={gap <= 1} onTap={() => setRoadRead(true)} />
 
       {/* any face-up card in the layout opens its read: the ones still covered can be read, not taken */}
-      {!hideLayout && <Structure F={F} g={g} st={ds} flipping={shown.flip} gaps={shown.gaps} dealt={dealing}
+      {!hideLayout && <Structure F={F} g={g} st={ds} flipping={shown.flip} gaps={shown.gaps} dealt={dealing} out={readTile ? read?.i : null}
         onPick={i => openRead(i, CARDS[ds.layout[i].cardId])} />}
 
       {danger && <DangerStrip F={F} g={g} d={danger} seen={dangerSeen} />}
@@ -353,7 +359,7 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
 
         {/* reads */}
         {!step && read && (
-          <CardReadV2 F={F} st={ds} me={me} c={read.card} from={read.from} phase={read.phase} small={readOut != null ? smallFace(read.card) : readTile ? tileFace(readTile) : undefined} strip={read.strip}
+          <CardReadV2 F={F} st={ds} me={me} c={read.card} from={read.from} phase={read.phase} small={readOut != null ? smallFace(read.card) : readTile ? tileFace(readTile) : undefined} covers={read.covers}
             canTake={read.i != null && live && liveFront.includes(read.i)} sending={sending} reveals={read.i != null ? revealsIfTaken(gs, read.i) : 0}
             onPlay={() => read.i != null && doPlay(read.i)} onDiscard={() => read.i != null && doDiscard(read.i)} onClose={closeRead}
             onClosed={() => setRead(r => (r?.phase === 'closing' ? null : r))} />

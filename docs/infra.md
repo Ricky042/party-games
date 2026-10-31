@@ -44,5 +44,6 @@ The host saves each finished game once at `stats/games/<gameId>` (`src/utils/sta
 
 `/#/changes` (also Home › Development tools; `ChangesLab.tsx`, list in `changesLabData.ts`): pick a commit, see what it changed that
 can be seen, and try each change in its game's motion lab, or all of them in order. It runs the build you're on, not the old
-commit, so a later change to the same thing shows too. Only Middle-earth and 7 Wonders Duel are wired in so far (`LabId`); another
+commit, so a later change to the same thing shows too. Each change says what was wrong, what changed and, per try, what to do and
+look for (`was`, `what`, `look`; all required). `/#/labs` lists every game's motion lab, Home's one way in to them. Only Middle-earth and 7 Wonders Duel are wired in so far (`LabId`); another
 game needs its lab to take `initial`, `seat` and `guide`. A test checks every try still opens a situation its lab has.

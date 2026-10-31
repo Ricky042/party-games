@@ -2,7 +2,7 @@
 // final_A/lotr/v2/frames-other.js and frames-table.js.
 import { useLayoutEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
-import { an } from './motion'
+import { EASE, an } from './motion'
 import type { Box } from './motion'
 import type { ReadPhase } from './Sheet'
 import type { Card, LotrState } from '../../types/lotr'
@@ -11,11 +11,13 @@ import { CardFace, Tok, chainMark } from './Card'
 import { Coin, Mark, SKILL_MARK } from './Parts'
 import { CHAIN_NAME, cardEffect, cardKind, cardTitle, costSentence } from './view'
 import { Head, Panel, ReadSheet, Rows } from './Sheet'
+import { tuckPath } from './TableV2'
+import type { Cover } from './TableV2'
 import type { Frame } from './frame'
 import { Icon } from './icons'
 
 /** R1: the card, as large as the space over its rules allows; Play and Discard when it can be taken. */
-export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, onDiscard, onClose, onClosed, from, phase = 'open', small, strip }: {
+export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, onDiscard, onClose, onClosed, from, phase = 'open', small, covers }: {
   F: Frame; st: LotrState; me: string; c: Card; canTake: boolean; reveals: number; sending?: boolean
   onPlay?: () => void; onDiscard?: () => void; onClose: () => void
   /** its flight back has finished (the table's card takes over then, not on a timer: a phone may start it late) */
@@ -24,8 +26,8 @@ export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, on
   from?: Box | null; phase?: ReadPhase
   /** the card as the table draws it, at the slot's size: on the way back the read's face gives way to it */
   small?: ReactNode
-  /** a card going back under others in the tree: how much of its slot's height shows there */
-  strip?: number
+  /** a card going back under others in the tree: the minis over its slot */
+  covers?: Cover[]
 }) {
   const card = useRef<HTMLDivElement | null>(null)
   const smallEl = useRef<HTMLDivElement | null>(null)
@@ -47,7 +49,24 @@ export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, on
     const el = card.current, to = placed.current
     if (!el || !to) return
     const flights: (Animation | null)[] = []
-    if (phase === 'closing' && from) {
+    if (phase === 'closing' && from && small && covers?.length) {
+      // Back into the tree (the user's call): the whole card flies up, shrinking to its mini (480), comes to rest just
+      // above its place, then slides down (240) with what's under the minis over it cut away: it goes in behind them
+      const se = smallEl.current
+      const lift = Math.max(0, from.h - Math.min(...covers.map(c => c.y)))
+      const at = 480 / 720
+      const origin = { transformOrigin: '0 0' }
+      const hover = `translate(${from.x - to.x}px,${from.y - lift - to.y}px) scale(${from.w / to.w},${from.h / to.h})`
+      const big = `translate(${to.x - from.x}px,${to.y - from.y}px) scale(${to.w / from.w},${to.h / from.h})`
+      flights.push(an(el, [{ transform: 'none', easing: EASE.slide, ...origin }, { transform: hover, easing: EASE.slide, offset: at, ...origin }, { transform: toSlot(to), ...origin }], 720, 60, 'linear'))
+      flights.push(an(el, [{ opacity: 1 }, { opacity: 1, offset: at * 0.55 }, { opacity: 0, offset: at * 0.85 }, { opacity: 0 }], 720, 60, 'linear'))
+      if (se) {
+        flights.push(an(se, [{ transform: big, easing: EASE.slide, ...origin }, { transform: `translateY(${-lift}px)`, easing: EASE.slide, offset: at, ...origin }, { transform: 'none', ...origin }], 720, 60, 'linear'))
+        flights.push(an(se, [{ opacity: 0 }, { opacity: 0, offset: at * 0.5 }, { opacity: 1, offset: at * 0.8 }, { opacity: 1 }], 720, 60, 'linear'))
+        const open = tuckPath(covers, from.w, from.h, lift)
+        flights.push(an(se, [{ clipPath: open }, { clipPath: open, easing: EASE.slide, offset: at }, { clipPath: tuckPath(covers, from.w, from.h, 0) }], 720, 60, 'linear'))
+      }
+    } else if (phase === 'closing' && from) {
       flights.push(an(el, [{ transform: 'none', transformOrigin: '0 0' }, { transform: toSlot(to), transformOrigin: '0 0' }], 540, 60, 'settle'))
       const se = smallEl.current
       if (se) {
@@ -55,12 +74,6 @@ export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, on
         flights.push(an(se, [{ transform: big, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], 540, 60, 'settle'))
         flights.push(an(se, [{ opacity: 0 }, { opacity: 0, offset: 0.2 }, { opacity: 1, offset: 0.55 }, { opacity: 1 }], 540, 60, 'linear'))
         flights.push(an(el, [{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0, offset: 0.6 }, { opacity: 0 }], 540, 60, 'linear'))
-        // it comes to rest behind the cards covering it: all but the strip they leave is cut away as it arrives
-        if (strip != null && strip < from.h) {
-          const cut: Keyframe[] = [{ clipPath: 'inset(0 0 0% 0)' }, { clipPath: 'inset(0 0 0% 0)', offset: 0.8 }, { clipPath: `inset(0 0 ${(1 - strip / from.h) * 100}% 0)` }]
-          an(se, cut, 540, 60, 'settle')
-          an(el, cut, 540, 60, 'settle')
-        }
       }
     } else if (phase === 'closing') flights.push(an(el, [{ opacity: 1 }, { opacity: 0 }], 200, 0, 'linear'))
     if (phase === 'closing') {

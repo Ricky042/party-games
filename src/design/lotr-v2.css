@@ -10,6 +10,8 @@
 .lotr .v2 .cd { position: absolute; border-radius: 4px; background: #E9E3D6; color: #1E1C1A; border: 1px solid #1E1C1A; box-shadow: 0 4px 0 #08090F;
   padding: 0; text-align: left; display: block; }
 .lotr .v2 .cd.sel { transform: translateY(-12px); box-shadow: 0 0 0 2.5px #FFB547, 0 0 22px rgba(255, 181, 71, .45), 0 12px 0 -2px #08090F; }
+/* the art runs a pixel past its window: a small shift in a phone's layers can't show the window's edge */
+.lotr .v2 .cd .win > .scn { left: -1px; top: -1px; width: calc(100% + 2px); height: calc(100% + 2px); }
 .lotr .v2 .cd .win { position: absolute; left: 0; right: 0; top: 0; margin: 0; border-radius: 3px 3px 0 0; overflow: hidden; background: var(--tc);
   background-image: repeating-linear-gradient(135deg, rgba(0, 0, 0, .07) 0 2px, transparent 2px 6px); }
 .lotr .v2 .cd .pl { position: absolute; left: 0; right: 0; bottom: 0; background: var(--tc);
