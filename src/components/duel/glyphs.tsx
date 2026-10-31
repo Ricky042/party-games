@@ -298,12 +298,12 @@ export function MonoEffects({ effects, size: s, color, gap = 2 }: { effects: Eff
       case 'choice': return row(e.resources.map((r, i) => <span key={r} style={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>{i > 0 && num('/', small)}{g(RESOURCES[r].d, e.resources.length > 2 ? small : s)}</span>))
       case 'points': return <Points n={e.n} size={s} color={color} ink={color} />
       case 'coins': return coin(e.n)
-      case 'coinsPer': return row(<>{coin(e.n)}{g(PER_X, small)}{per(e.per)}</>)
+      case 'coinsPer': return row(<>{coin(e.n)}{per(e.per)}</>)
       case 'shields': return e.n <= 2 ? row(Array.from({ length: e.n }, (_, i) => g(SHIELD, s, i)))
         : <span style={{ position: 'relative', width: s, height: s, display: 'inline-flex', flex: 'none' }}>{g(SHIELD)}<span style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', paddingBottom: 1 }}>{num(e.n, Math.round(s * 0.5))}</span></span>
       case 'science': return g(SCIENCE[e.symbol].d)
       case 'trade': return row(<>{e.resources.map((r, i) => <span key={r} style={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>{i > 0 && num('/', small)}{g(RESOURCES[r].d, e.resources.length > 1 ? small : s)}</span>)}{num('=', small)}{coin(1, small)}</>)
-      case 'guild': return row(<>{per(e.per)}{g(PER_X, small)}<Points n={e.points} size={s} color={color} ink={color} />{e.coins ? coin(e.coins, small) : null}</>)
+      case 'guild': return row(<>{per(e.per)}<Points n={e.points} size={s} color={color} ink={color} />{e.coins ? coin(e.coins, small) : null}</>)
       case 'playAgain': return g(PLAY_AGAIN)
       case 'destroy': return row(<>{g(CROSS, small)}{g(COLOURS[e.colour].mark)}</>)
       case 'opponentLoses': return coin(`−${e.n}`)

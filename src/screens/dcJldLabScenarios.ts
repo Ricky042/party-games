@@ -54,24 +54,24 @@ export const JLD_SCENARIOS: LabScenario[] = [
     id: 'jld-seal-lineup', title: '2 · Surge, then Seal from the Line-Up', me: 'p0',
     note: 'Soul Siphon: the top of the main deck Surges in as a sixth row; then you Seal Word of Power from the Line-Up: it flies to your seal medal on the circle, the medal pops, SEALED · WORD OF POWER drops in, and Word of Power\'s banner draws you a card.',
     build: () => { const s = table(); P(s, 'p0').hand = ['soulSiphon#60', 'punchJld#60', 'punchJld#61']; return s },
-    steps: [play('p0', 'soulSiphon#60', 400), answer('p0', ['wordOfPower#60'], 1600)],
+    steps: [play('p0', 'soulSiphon#60', 400), answer('p0', ['wordOfPower#60'], 3000)],
   },
   {
     id: 'jld-seal-hand', title: '3 · Seal from your hand', me: 'p0',
     note: 'Papa Midnite: Seal the Ankh Portal in your hand: it flies from its card to the medal, the toast says "From your hand", and (cost 4) you draw a card.',
     build: () => { const s = table(); P(s, 'p0').hand = ['papaMidnite#61', 'ankhPortal#60', 'punchJld#60']; return s },
-    steps: [play('p0', 'papaMidnite#61', 400), answer('p0', ['ankhPortal#60'], 1500)],
+    steps: [play('p0', 'papaMidnite#61', 400), answer('p0', ['ankhPortal#60'], 2600)],
   },
   {
     id: 'jld-ritual', title: '4 · Mystic Ritual: Surge', me: 'p0',
     note: 'Mystic Ritual: +2 Power on the circle, then choose Surge: the main deck\'s top card joins the Line-Up (it flips in as a row; see it on the rack).',
-    build: () => table(), steps: [play('p0', 'mysticRitual#60', 400), choose('p0', 'surge', 1400)],
+    build: () => table(), steps: [play('p0', 'mysticRitual#60', 400), choose('p0', 'surge', 2600)],
   },
   {
     id: 'jld-transform', title: '5 · Transform', me: 'p0',
     note: 'Billy Batson with a Super Power in hand: choose Transform. The takeover: TRANSFORM! slams, Billy dims and drops away, Shazam! rises with his glow, two captions; INTO YOUR HAND. Tap it to see Shazam! in your hand.',
     build: () => { const s = table(); P(s, 'p0').hand = ['billyBatsonChosen#60', 'ankhPortal#60', 'punchJld#60']; return s },
-    steps: [play('p0', 'billyBatsonChosen#60', 400), choose('p0', 'transform', 1400)],
+    steps: [play('p0', 'billyBatsonChosen#60', 400), choose('p0', 'transform', 2600)],
   },
   {
     id: 'jld-revert', title: '6 · Revert', me: 'p0',
@@ -90,7 +90,7 @@ export const JLD_SCENARIOS: LabScenario[] = [
     id: 'jld-weakness', title: '7 · Return a Weakness', me: 'p0',
     note: 'A Weakness in your hand shows ↩ DISCARD 2 TO RETURN. Playing it asks for two other cards: they fly to your discard and the Weakness goes back to its stack. Or tap the Weakness yourself, then RETURN IT.',
     build: () => { const s = table(); P(s, 'p0').hand = ['weaknessJld#60', 'punchJld#60', 'vulnerabilityJld#60', 'ankhPortal#60']; return s },
-    steps: [play('p0', 'weaknessJld#60', 600), answer('p0', ['punchJld#60', 'vulnerabilityJld#60'], 1500)],
+    steps: [play('p0', 'weaknessJld#60', 600), answer('p0', ['punchJld#60', 'vulnerabilityJld#60'], 2600)],
   },
   {
     id: 'jld-watch-transform', title: '8 · Watch someone Transform and Seal', me: 'p0',
@@ -114,7 +114,7 @@ export const JLD_SCENARIOS: LabScenario[] = [
     id: 'jld-borrow', title: '10 · Borrow a Location', me: 'p0',
     note: 'Sam has Myrra in front of him. You play Houdini Key and take control of it until the end of your turn: it shows dashed in your row, "Sam\'s · till end of turn", and Sam\'s seat is dashed.',
     build: () => { const s = table(); P(s, 'p1').locations = ['myrra#60']; P(s, 'p0').hand = ['houdiniKey#60', 'punchJld#60']; return s },
-    steps: [play('p0', 'houdiniKey#60', 400), answer('p0', ['myrra#60'], 1400)],
+    steps: [play('p0', 'houdiniKey#60', 400), answer('p0', ['myrra#60'], 2600)],
   },
 
   // ── Round 3 (final_A/dc-jld-2/README.md §5, design/JLD Motion v4.html) ──
@@ -139,24 +139,24 @@ export const JLD_SCENARIOS: LabScenario[] = [
     id: 'jld-surge-grid', title: '14 · Surge past five, on the rack', view: 'rack', me: 'p0',
     note: 'Four Mystic Rituals, each choosing Surge: the main deck pile on the LINE-UP line jolts, SURGE!, the grid re-flows round the new place (FLIP) and the card flips in with SURGED; the LINE-UP count slams. Nine places in five rows by the end.',
     build: () => { const s = table(); P(s, 'p0').hand = ['mysticRitual#60', 'mysticRitual#61', 'mysticRitual#62', 'mysticRitual#63']; return s },
-    steps: [0, 1, 2, 3].flatMap(i => [play('p0', 'mysticRitual#6' + i, i ? 900 : 400), choose('p0', 'surge', 900)]),
+    steps: [0, 1, 2, 3].flatMap(i => [play('p0', 'mysticRitual#6' + i, i ? 1500 : 400), choose('p0', 'surge', 1500)]),
   },
   {
     id: 'jld-surge-beam', title: '15 · Surge from your table', me: 'p0',
     note: 'Mystic Ritual on your table, choose Surge: a mystic beam leaves the circle\'s foot for TO THE RACK, which slams, SURGE!, and takes its "+1 LINE-UP" badge (it clears when you open the rack).',
-    build: () => table(), steps: [play('p0', 'mysticRitual#60', 400), choose('p0', 'surge', 1400)],
+    build: () => table(), steps: [play('p0', 'mysticRitual#60', 400), choose('p0', 'surge', 2600)],
   },
   {
     id: 'jld-seal-played', title: '16 · Seal from your play area', me: 'p0',
     note: 'Ember, then Seal Ember: it lifts off the circle with the mystic edge, a sigil draws round it, it folds into a glyph that spins up into your medal; motes, SEALED!, the medal swells with two rings and its fill grows, +1. A dashed outline keeps its place on the ring.',
     build: () => { const s = table(); P(s, 'p0').hand = ['ember#60', 'punchJld#60']; return s },
-    steps: [play('p0', 'ember#60', 400), choose('p0', 'yes', 1400), answer('p0', [], 1200)],
+    steps: [play('p0', 'ember#60', 400), choose('p0', 'yes', 2600), answer('p0', [], 1800)],
   },
   {
     id: 'jld-seal-deck', title: '17 · Seal the top of your deck', me: 'p0',
     note: 'Sealing Spell: your deck\'s top card shows; choose Seal: it jolts off the tiny deck pile, rises to mid-screen and turns face up, then the sigil and the glyph\'s flight into the medal.',
     build: () => { const s = table(); P(s, 'p0').hand = ['sealingSpell#60', 'punchJld#60']; return s },
-    steps: [play('p0', 'sealingSpell#60', 400), choose('p0', 'seal', 1400)],
+    steps: [play('p0', 'sealingSpell#60', 400), choose('p0', 'seal', 2600)],
   },
   {
     id: 'jld-seal-several', title: '18 · Defeat a Super-Villain; Seal two at once', view: 'rack', me: 'p0',
@@ -182,7 +182,7 @@ export const JLD_SCENARIOS: LabScenario[] = [
     id: 'jld-refill', title: '21 · End your turn: the refill and the hand-over', view: 'rack', me: 'p0',
     note: 'A Surge and a buy, then END TURN: your played cards sweep to the discard, the dashed place and the Surged one fold away as the grid re-flows back to five, new cards deal into the empty places, then the comet hands the turn to Sam.',
     build: () => { const s = table(); s.turn!.power = 6; return s },
-    steps: [play('p0', 'mysticRitual#60', 400), choose('p0', 'surge', 1000), buyLine('p0', 'blackAlice#60', 1400), end('p0', 1600)],
+    steps: [play('p0', 'mysticRitual#60', 400), choose('p0', 'surge', 1500), buyLine('p0', 'blackAlice#60', 1800), end('p0', 1800)],
   },
   {
     id: 'jld-final-count', title: '22 · The final count', me: 'p0',

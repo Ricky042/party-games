@@ -19,11 +19,11 @@ import { TYPE } from './skin'
 export const TOKEN_SIZE = 30
 export const treeWidth = (W: number) => W - 2 * (TOKEN_SIZE + 2)
 
-/** The minis of a tree in W × H: as wide as fit (42 at most), and each row's strip as tall as fits, a mini being two strips. */
+/** The minis of a tree in W × H: each row's strip as tall as fits, a mini being two strips; as wide as keeps that shape (42 at most), so a tall Age's are narrower too. */
 export function miniPlan(age: Age, W: number, H: number, gap = 3) {
   const { cols, rows } = AGE_SPAN[age]
-  const w = Math.max(18, Math.floor(Math.min((W - (cols - 1) * gap) / cols, 42)))
   const band = Math.floor(H / (rows + 1))
+  const w = Math.max(18, Math.floor(Math.min((W - (cols - 1) * gap) / cols, 42, Math.max(30, band * 2.2))))
   const h = band * 2
   return { w, h, band, width: cols * (w + gap) - gap, height: (rows - 1) * band + h }
 }
@@ -36,7 +36,7 @@ export function StructureMap({ age, slots, width, height, lifted, reveal = [], s
   slotClass?: (i: number) => string | undefined
   slotStyle?: (i: number) => CSSProperties | undefined
   label?: string
-  onPick?: (i: number, el: HTMLElement) => void
+  onPick?: (i: number) => void
   /** the slot of the card being read: its place stands empty */
   out?: number
 }) {
@@ -52,7 +52,7 @@ export function StructureMap({ age, slots, width, height, lifted, reveal = [], s
         // the outer span is placed; the MapCard inside may animate (flip, rise) via slotClass
         const open = !!onPick && s.faceUp && !s.taken && !!s.card
         return (
-          <span key={i} data-tile={i} role={open ? 'button' : undefined} aria-label={open ? `${s.card!.name}. Read it` : undefined} onClick={open ? e => onPick!(i, e.currentTarget) : undefined}
+          <span key={i} data-tile={i} role={open ? 'button' : undefined} aria-label={open ? `${s.card!.name}. Read it` : undefined} onClick={open ? () => onPick!(i) : undefined}
             style={{ position: 'absolute', left: at.left, top: at.top, width: w, height: h, zIndex: shape[i].row + 1, cursor: open ? 'pointer' : undefined, touchAction: 'manipulation', visibility: out === i ? 'hidden' : undefined, ...slotStyle?.(i) }}>
             <MapCard card={s.card} age={age} guild={s.guild} width={w} height={h} band={band} state={lifted === i ? 'up' : state} mark={lifted === i ? 'lifted' : reveal.includes(i) ? 'reveal' : undefined}
               className={slotClass?.(i)} style={{ left: 0, top: 0 }} />

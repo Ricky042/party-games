@@ -282,6 +282,8 @@ magic circle sits behind the card and comes with it. The reveal shoots a pulse a
 drawing a line. Transform and Revert shatter the old card into the medal, the circles behind the cards, +1 over the
 count (Revert: −1 as the base card leaves). A returned Weakness shatters out of where it sat in your hand.
 
+**A choice that comes with your play (2026-11-01, #213):** it's held from the very render that brings the play (`promptWaitsForPlay`), until at least 1 s has passed and every beat has ended (`motion.timeLeft`); Seal mode then turns in as the rack. The lab's answers wait as long as a player would. Still no beat of its own: taking control of a Location (`control`, situation 10), which only appears in your row.
+
 **Checked against design in a browser (2026-10-23):** the lab and `JLD Motion v4.html` shot side by side (Playwright, frames
 every 200 ms). Fixed from it: the reveal card waited ~2 s (it inherited a wrapper's `--t` delay) and arced in from
 off-screen; now its back (Justice League Dark's own: rays and a mystic ring) pops up in the middle and the whole

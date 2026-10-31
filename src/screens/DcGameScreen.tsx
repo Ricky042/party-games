@@ -23,6 +23,7 @@ import { MotionRoot, MotionMonitor, monitor, motionDebug, useDcMotion, useExit, 
 import type { DcMotionApi } from '../components/dc/motion'
 import {
   actOf, askingCardOf, attackText, defenseLine, faceOf, heroName, heroText, logLine, playerLabel, seatsOf, takeItLine,
+  promptWaitsForPlay,
 } from '../components/dc/view'
 import { dcCard } from '../data/dcCards'
 import {
@@ -87,6 +88,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   gsRef.current = gs
 
   const [view, setView] = useState<'hand' | 'rack'>(initialView)
+  const viewRef = useRef(view)
+  viewRef.current = view
   const [zoom, setZoom] = useState<{ inst: string; from: 'hand' | 'lineUp' | 'kick' | 'superVillain' | 'look'; index?: number } | null>(null)
   const [sheet, setSheet] = useState<{ kind: 'piles'; tab: string } | { kind: 'player'; pid: string } | { kind: 'zone'; tab: string } | null>(null)
   const [selected, setSelected] = useState<string[]>([])
@@ -230,8 +233,16 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     if (sealModeKey.current && sealModeKey.current !== promptKey) { sealModeKey.current = ''; if (gsRef.current?.turn?.pid === me) setView('rack') }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [promptKey])
-  // Justice League Dark: a choice that comes with your own play waits for it to land (design: the choice at +1000)
+  // Justice League Dark: a choice that comes with your own play waits for it to land (design: the choice at +1000), and
+  // for whatever else it set off. Decided while rendering, not in an effect: the commit that brings the play must draw
+  // the table, or its beats are planned on the choice's screen (the card arrives with no flight, a Surge for the rack
+  // plays over your hand).
   const [holdPrompt, setHoldPrompt] = useState('')
+  const [promptWas, setPromptWas] = useState(promptKey)
+  if (promptKey !== promptWas) {
+    setPromptWas(promptKey)
+    if (promptKey && gs?.set === 'jld' && promptWaitsForPlay(gs.log, me)) setHoldPrompt(promptKey)
+  }
   const [afterTurn, setAfterTurn] = useState(false)
   const lastPid = useRef(gs?.turn?.pid ?? '')
   const wasEnding = useRef(false)
@@ -249,16 +260,23 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   // a Seal from the Line-Up keeps you on the rack (design: the card flies into the pill on the LINE-UP line)
   const sealModeKey = useRef('')
   useEffect(() => {
-    if (!promptKey || !gs || gs.set !== 'jld') return
-    const last = gs.log[gs.log.length - 1]
-    const recent = gs.log.slice(-4)
-    if (!recent.some(e => e.kind === 'play' && e.by === me) || last?.kind === 'turn') return
-    setHoldPrompt(promptKey)
-    const t = window.setTimeout(() => setHoldPrompt(h => (h === promptKey ? '' : h)), ms(1000))
+    if (!holdPrompt) return
+    const key = holdPrompt
+    let t = 0
+    const after = (wait: number) => {
+      t = window.setTimeout(() => {
+        const left = motion.timeLeft()
+        if (left > 0) { after(left + 20); return }
+        // Seal mode is on the rack: from your hand, it turns in as the rack does
+        if (promptKey === key && viewRef.current === 'hand' && prompt?.kind === 'choose' && prompt.verb === 'SEAL' && prompt.cards.length && gsRef.current && prompt.cards.every(c => gsRef.current!.lineUp.includes(c))) motion.page(1)
+        setHoldPrompt(h => (h === key ? '' : h))
+      }, wait)
+    }
+    after(ms(1000))
     return () => clearTimeout(t)
-    // the prompt changing is what starts it
+    // the hold starting is what starts it
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [promptKey])
+  }, [holdPrompt])
   const held = !!promptKey && holdPrompt === promptKey
   useEffect(() => { if (prompt?.kind === 'defend') buzz() }, [promptKey, prompt?.kind])
 

@@ -14,6 +14,9 @@ export interface ChangeTry {
   look: string
 }
 
+/** A place to try a change in a lab with no guide of its own (the DC labs): a link, and what to do there. */
+export interface ChangeLink { label: string; href: string; look: string }
+
 export interface Change {
   title: string
   /** what was wrong before */
@@ -21,6 +24,7 @@ export interface Change {
   /** what's different now */
   what: string
   tries: ChangeTry[]
+  links?: ChangeLink[]
 }
 
 export interface CommitChanges {
@@ -33,7 +37,47 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 210, date: '2026-10-31',
+    decision: 213, date: '2026-11-01',
+    subject: 'Justice League Dark: a card that asks you something flies in first, and the choice waits until everything it set off has played. 7 Wonders Duel: narrower cards in a tall tree, no outlines for taken cards, takeable cards fly from the lineup. Lord of the Rings Duel: tighter red cards',
+    changes: [
+      {
+        title: 'Justice League Dark: a play that asks you something',
+        was: 'A card that asks a question, like Soul Siphon or Mystic Ritual, appeared on the circle with no flight. A Surge meant for the rack played over your hand, and the choice cut in after a second whatever was still playing. It all looked like one blink.',
+        what: 'The card flies onto the circle first, then what it set off plays, like the Surge’s beam to TO THE RACK. Only then does the choice come up, and the rack turns in like a page if it’s a Seal from the Line-Up.',
+        tries: [],
+        links: [{ label: 'Open Justice League Dark’s lab', href: '#/dc-lab/jld', look: 'Pick 2, Surge then Seal from the Line-Up, and Run. You should see Soul Siphon fly to the circle, the beam and SURGE! at TO THE RACK, the rack turn in, a pause, then Word of Power lifting and sealing. Also try 3, 4, 7, 15, 16 and 17: each card should fly in before anything else happens.' }],
+      },
+      {
+        title: 'Age III’s cards are narrower',
+        was: 'Age III’s rows are shorter, so its cards in the tree were wide and squat, with the Guilds’ symbols crushed to fit.',
+        what: 'A card keeps the same shape in every Age, so a tall tree’s cards are narrower. The × is gone from the Guilds’ and coin cards’ symbols, which leaves room for the rest.',
+        tries: [{ label: 'Age III', lab: 'duel', entry: 'ageIII', look: 'Hide the panel. The tree’s cards should be about the same shape as Age I’s, and the Guild’s symbols should fit without being crushed.' }],
+      },
+      {
+        title: 'Taken cards leave nothing behind',
+        was: 'Every card already taken from the tree left a faint outline.',
+        what: 'A taken card’s place is now simply empty.',
+        tries: [{ label: 'Age II, mid-Age', lab: 'duel', entry: 'ageII', look: 'Hide the panel. There should be no empty outlines in the tree, only the cards still there.' }],
+      },
+      {
+        title: 'A takeable card flies from the lineup',
+        was: 'Tapping a takeable card in the tree flew it out of the tree and back, and a yellow ring round the cards behind it showed as it returned.',
+        what: 'It now comes from its place in the lineup below and goes back there, and the tree’s yellow marks are gone before the card returns.',
+        tries: [
+          { label: 'On your turn', lab: 'duel', entry: 'ageII', look: 'Hide the panel. Tap a white-outlined card in the tree. It should rise from the lineup, not the tree. Tap Put it back: it should return to the lineup, with no yellow in the tree.' },
+          { label: 'On their turn', lab: 'duel', entry: 'ageII', seat: 'them', look: 'Hide the panel. Tap a white-outlined card in the tree. It should come from the lineup to read, leaving a gap there, and go back into that gap.' },
+        ],
+      },
+      {
+        title: 'Lord of the Rings Duel: tighter red cards',
+        was: 'A red card’s number, flag and two Regions ran from edge to edge of its strip.',
+        what: 'They sit closer together, leaving a margin each side.',
+        tries: [{ label: 'A red card', lab: 'lotr', entry: 'chapter2', look: 'Hide the panel. Find the red card in the tree: its symbols should sit together in the middle, still readable.' }],
+      },
+    ],
+  },
+  {
+    decision: 210, hash: '17609aa', date: '2026-10-31',
     subject: '7 Wonders Duel: the tree shows what each card does and every card pops out; the science tokens stand beside it; no more See all. Lord of the Rings Duel: a tab change you can see',
     changes: [
       {
@@ -51,7 +95,7 @@ export const COMMIT_CHANGES: CommitChanges[] = [
         what: 'The card you tap pops out of its place to read in full, and flies back when you put it down. If others lie over it, it slots back in behind them, as in Lord of the Rings Duel. A card you can take right now opens the usual build, discard and Wonder choices, rising from the tree.',
         tries: [
           { label: 'A card with others over it', lab: 'duel', entry: 'ageII', look: 'Hide the panel. Tap a card in the top row that has cards over it. It should grow from its own place and its slot should stand empty. Tap Put it back: it should fly above the cards in front, then slide down behind them, with their rounded corners and white outlines untouched.' },
-          { label: 'A card you can take', lab: 'duel', entry: 'ageII', look: 'Hide the panel. Tap a white-outlined card in the tree. It should rise from the tree into the build screen, and Put it back should return it there.' },
+          { label: 'A card you can take', lab: 'duel', entry: 'ageII', look: 'Hide the panel. Tap a white-outlined card in the tree. The build screen should open. (Since #213, the card rises from the lineup.)' },
         ],
       },
       {

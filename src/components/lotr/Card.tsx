@@ -164,10 +164,11 @@ export function Glyph({ c, mw, band }: { c: Card; mw: number; band: number }) {
   // a red card's strip holds its units, the flag and its two Regions (no room for the flag on the smallest minis); a
   // blue card's, one mark per ring
   const flag = mw >= 28
-  const many = c.colour === 'purple' ? 3 : c.colour === 'red' ? (flag ? 3.3 : 2.6) : c.colour === 'blue' ? Math.max(1, c.rings ?? 1) : c.colour === 'grey' && (c.choice ?? c.gives ?? []).length > 1 ? 2 : 1
+  const many = c.colour === 'purple' ? 3 : c.colour === 'red' ? (flag ? 3.6 : 2.6) : c.colour === 'blue' ? Math.max(1, c.rings ?? 1) : c.colour === 'grey' && (c.choice ?? c.gives ?? []).length > 1 ? 2 : 1
   const s = Math.max(8, Math.round(Math.min(band - 3, (mw - 4) / many, mw * 0.42)))
   const txt: CSSProperties = { display: 'flex', alignItems: 'center', font: `800 ${s}px/1 'Work Sans'` }
-  const g = c.colour === 'red' ? <span style={{ ...txt, gap: 1 }}>{c.units}{flag && <Mark name="parts/banner" size={s * 0.85} />}{(c.regions ?? []).map(r => <Mark key={r} name={REGION_MARK[r]} size={s} />)}</span>
+  const tight = { display: 'inline-flex', margin: '0 -0.75px' }
+  const g = c.colour === 'red' ? <span style={txt}>{c.units}{flag && <span style={tight}><Mark name="parts/banner" size={s * 0.85} /></span>}{(c.regions ?? []).map(r => <span key={r} style={tight}><Mark name={REGION_MARK[r]} size={s} /></span>)}</span>
     : c.colour === 'grey' ? <>{(c.choice ?? c.gives ?? []).slice(0, 2).map((k, i) => <Mark key={i} name={SKILL_MARK[k]} size={s} />)}</>
     : c.colour === 'yellow' ? <Coin n={c.gain} size={s + 1} />
     : c.colour === 'blue' ? <>{Array.from({ length: c.rings ?? 0 }, (_, i) => <Mark key={i} name="parts/ring" size={s} />)}</>

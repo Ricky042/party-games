@@ -58,6 +58,9 @@ export function useSequencer(onSkip: () => void) {
     setBusy(true)
   }, [finish])
 
+  /** how long what's playing has left (ms) */
+  const timeLeft = useCallback(() => (pending.current.length || timers.current.length ? Math.max(0, endsAt.current - Date.now()) : 0), [])
+
   useEffect(() => () => clear(), [])
-  return { play, finish, busy, locked }
+  return { play, finish, busy, locked, timeLeft }
 }

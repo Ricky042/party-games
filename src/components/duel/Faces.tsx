@@ -85,7 +85,7 @@ export function MapCard({ card, age, guild, width, height, band, state, mark, cl
   const skin = useSkin()
   const h = height
   const r = Math.max(3, Math.round(width * 0.1))
-  if (state === 'gone') return <span aria-hidden style={{ position: 'absolute', width, height: h, borderRadius: r, boxShadow: `inset 0 0 0 1px ${skin.inkSoft}33`, ...style }} />
+  if (state === 'gone') return null
   const b = BACKS[guild ? 'guild' : age]
   const a = card ? COLOURS[card.colour] : null
   const body = state === 'down' || !a

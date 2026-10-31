@@ -1,12 +1,12 @@
-// 7 Wonders Duel: a card read from the tree. It pops out of its place to the middle of the screen, and closes back
-// there; a card with others over it goes back the way Middle-earth's does (docs/decisions.md #205–209): it flies to rest
+// 7 Wonders Duel: a card read from the tree. It pops out of its place (a takeable one's in the front row) to the middle
+// of the screen, and closes back there; a card with others over it goes back the way Middle-earth's does (docs/decisions.md #205–209): it flies to rest
 // clear above them, then slides down behind a still edge along their tops.
 
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Age, Card } from '../../types/duel'
 import type { SlotView } from './view'
 import { AGE_SHAPES } from './shapes'
-import { LiftedCard, MapCard } from './Faces'
+import { FrontCard, LiftedCard, MapCard } from './Faces'
 import { Btn, useSkin } from './Scene'
 import { TYPE } from './skin'
 import { LABEL_FONT } from './glyphs'
@@ -49,7 +49,7 @@ export function TreeRead({ age, slots, i, card, line, onClosed }: { age: Age; sl
   const height = Math.round(width * LIFTED_RATIO)
   const to = { x: Math.round((P.W - width) / 2), y: Math.max(P.inset.top + 56, Math.round((P.H - height - 96) / 2)), w: width, h: height }
   const table = () => root.current?.parentElement ?? null
-  const measure = () => boxIn(table(), table()?.querySelector(`[data-tile="${i}"]`))
+  const measure = () => boxIn(table(), table()?.querySelector(slots[i].accessible ? `[data-front="${i}"]` : `[data-tile="${i}"]`))
   const origin = { transformOrigin: '0 0' }
   const small = (b: Box) => `translate(${b.x - to.x}px,${b.y - to.y}px) scale(${b.w / to.w},${b.h / to.h})`
 
@@ -104,7 +104,9 @@ export function TreeRead({ age, slots, i, card, line, onClosed }: { age: Age; sl
       {closing && from && (
         <div ref={smallWindow} style={{ position: 'absolute', left: from.x, top: from.y, width: from.w, height: from.h, pointerEvents: 'none' }}>
           <div ref={smallEl} style={{ position: 'absolute', left: 0, top: 0, width: from.w, height: from.h, opacity: 0 }}>
-            <MapCard card={card} age={age} width={plan.w} height={plan.h} band={plan.band} state={slots[i].accessible ? 'open' : 'up'} style={{ left: 0, top: 0 }} />
+            {slots[i].accessible
+              ? <FrontCard card={card} cost={slots[i].cost} width={from.w} dim cover={slots[i].cover} />
+              : <MapCard card={card} age={age} width={plan.w} height={plan.h} band={plan.band} state="up" style={{ left: 0, top: 0 }} />}
           </div>
         </div>
       )}

@@ -16,11 +16,9 @@ import {
 import { DuelMenu } from './DuelMenu'
 import { TreeRead } from '../components/duel/TreeRead'
 import { ProgressBadge } from '../components/duel/CityView'
-import { boxIn } from '../components/lotr/motion'
-import type { Box } from '../components/lotr/motion'
 import { momentsBetween } from './duelMoments'
 import type { MomentSpec } from './duelMoments'
-import { Ghost, liftFrom, liftFromBox, sequenceBetween, SEQUENCE_MS } from './duelSequence'
+import { Ghost, liftFrom, sequenceBetween, SEQUENCE_MS } from './duelSequence'
 import type { Sequence } from './duelSequence'
 
 /** A moment's whole life on screen (pg-7w-announce, 1.2 s), then the next. */
@@ -65,9 +63,8 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
   const [seq, setSeq] = useState<(Sequence & { n: number }) | null>(null)
   const [skipping, setSkipping] = useState(false)
   const [closing, setClosing] = useState(false)
-  // a card read from the tree (its Age, as a new Age reuses the slot numbers), and where a card lifted from there starts
+  // a card read from the tree (its Age, as a new Age reuses the slot numbers)
   const [treeRead, setTreeRead] = useState<{ age: Age; i: number } | null>(null)
-  const [liftBox, setLiftBox] = useState<Box | null>(null)
   // a progress token read in full, from beside the tree
   const [readToken, setReadToken] = useState<string | null>(null)
   // a Wonder read in full (from a city, or from the Build a Wonder panel)
@@ -165,12 +162,11 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
   }
 
   // ── a card or token read from beside the front row ──────────────────────────────────────────────
-  const onTree = (i: number, el: HTMLElement) => {
+  const onTree = (i: number) => {
     if (closing || lifted !== null) return
-    if (yourTurn && slots[i]?.accessible) {
-      setLiftBox(boxIn(el.closest('.pg-7w-camera')?.parentElement as HTMLElement | null, el))
-      setLifted(i); setWonderStep(false); setChosenWonder(null)
-    } else setTreeRead({ age: gs.age, i })
+    // a card you can take is the front row's: it lifts from there, as if you'd tapped it there
+    if (yourTurn && slots[i]?.accessible) { setLifted(i); setWonderStep(false); setChosenWonder(null) }
+    else setTreeRead({ age: gs.age, i })
   }
   const treeSlot = treeRead && treeRead.age === gs.age ? gs.structure[treeRead.i] : null
   const treeCard = treeRead && treeSlot && treeSlot.faceUp && !treeSlot.taken ? CARDS[treeSlot.cardId] : null
@@ -210,7 +206,7 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
       <Lifted render={(P, top, bottom, cardWidth) => <LiftView
         top={top} bottom={bottom} cardWidth={cardWidth}
         cardClass={closing ? 'pg-7w-putback' : 'pg-7w-lift'}
-        cardStyle={liftBox ? liftFromBox(P, liftBox, top, cardWidth) : liftFrom(P, slots.filter(x => x.accessible && !x.taken).map(x => x.index), lifted, top, cardWidth)}
+        cardStyle={liftFrom(P, slots.filter(x => x.accessible && !x.taken).map(x => x.index), lifted, top, cardWidth)}
         rowClass={() => 'pg-7w-row'} buttonsClass="pg-7w-buttons" closing={closing}
         card={liftedCard} cost={costViewOf(gs, myPlayerId, price)} theirName={them.name} chainCard={chainCard}
         discardCoins={discardValue(gs, myPlayerId)}
@@ -266,8 +262,8 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
         frontClass={i => (seq?.risen.includes(i) ? 'pg-7w-rise' : undefined)}
         youStatusClass={seq?.coins.you ? 'pg-7w-bump' : undefined} themStatusClass={seq?.coins.them ? 'pg-7w-bump' : undefined}
         yourTurn={yourTurn} prompt={prompt}
-        lifted={lifted ?? undefined} reveal={reveal}
-        onSlot={i => { if (closing) return; setLiftBox(null); setLifted(i); setWonderStep(false); setChosenWonder(null) }}
+        lifted={lifted ?? undefined} reveal={reveal} liftClosing={closing}
+        onSlot={i => { if (closing) return; setLifted(i); setWonderStep(false); setChosenWonder(null) }}
         camera={camera} onCity={who => setCamera(c => (c === who ? 'table' : who))}
         prevAge={ageChange?.from} backdropClass={ageChange ? 'pg-7w-age-in' : undefined} mapClass={ageChange ? () => 'pg-7w-deal' : seq ? (i => (seq.flipped.includes(i) ? 'pg-7w-flip' : undefined)) : undefined}
         yourCity={cityOf(myPlayerId, 'you')} theirCity={cityOf(themId, 'them')}

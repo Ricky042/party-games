@@ -177,6 +177,11 @@ export function playerLabel(st: DcState, pid: string): string {
 }
 
 /** One line for something that happened, for the watching screen's live line. */
+/** Justice League Dark: does a choice that's just come up wait for what you've just played to land? (Yours, and not at a turn's start.) */
+export function promptWaitsForPlay(log: { kind: string; by?: string }[], me: string): boolean {
+  return log[log.length - 1]?.kind !== 'turn' && log.slice(-4).some(e => e.kind === 'play' && e.by === me)
+}
+
 export function logLine(st: DcState, e: DcState['log'][number]): string {
   const who = st.players[e.by]?.name ?? ''
   const card = e.card ? dcCard(baseId(e.card)).name : ''

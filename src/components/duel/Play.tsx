@@ -95,9 +95,11 @@ export interface TableProps {
   yourCity?: ReactNode; theirCity?: ReactNode
   onSlot?: (i: number) => void; onCity?: (who: 'you' | 'them') => void; onMenu?: () => void
   /** tap a face-up card in the tree */
-  onTree?: (i: number, el: HTMLElement) => void
-  /** the card being read from the tree: its place stands empty */
+  onTree?: (i: number) => void
+  /** the card being read from the tree: its place (the front row's, if it's there) stands empty */
   treeOut?: number
+  /** a lifted card is going back: the tree's marks for it go first, or the dimming lifts off them */
+  liftClosing?: boolean
   /** the progress tokens still in play, beside the tree, and tapping one */
   progress?: ProgressToken[]
   onToken?: (id: string) => void
@@ -157,7 +159,7 @@ export function FrontRowTable(p: TableProps) {
           <div style={at(P.front)}><FrontLine pawn={p.pawn} tokens={p.tokens} width={P.front.w} theirName={p.them.name} pawnClass={p.pawnClass} pawnFrom={p.pawnFrom} tokenClass={p.tokenClass} compact /></div>
           {/* the tree, the progress tokens in a column each side */}
           <div style={at(P.map, { display: 'flex', justifyContent: 'center', alignItems: 'center' })}>
-            <StructureMap age={p.age} slots={p.slots} width={treeWidth(P.map.w)} height={P.map.h} lifted={p.lifted} reveal={p.reveal} slotClass={p.mapClass} onPick={p.onTree} out={p.treeOut} />
+            <StructureMap age={p.age} slots={p.slots} width={treeWidth(P.map.w)} height={P.map.h} lifted={p.liftClosing ? undefined : p.lifted} reveal={p.liftClosing ? undefined : p.reveal} slotClass={p.mapClass} onPick={p.onTree} out={p.treeOut !== undefined && p.slots[p.treeOut]?.accessible ? undefined : p.treeOut} />
             {[p.progress?.slice(0, 3), p.progress?.slice(3)].map((column, side) => (
               <div key={side} style={{ position: 'absolute', top: 0, bottom: 0, [side ? 'right' : 'left']: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 4 }}>
                 {column?.map(t => (
@@ -175,10 +177,10 @@ export function FrontRowTable(p: TableProps) {
             {open.map((s, k) => {
               const r = R.rects[k]
               if (!s.card) return null
-              const hidden = s.index === p.lifted
+              const hidden = s.index === p.lifted || s.index === p.treeOut
               // the outer div is placed; the card inside may move (rise in, lift, fly) via frontClass
               return (
-                <div key={s.index} style={{ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h, visibility: hidden ? 'hidden' : undefined, ...p.frontStyle?.(s.index) }}>
+                <div key={s.index} data-front={s.index} style={{ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h, visibility: hidden ? 'hidden' : undefined, ...p.frontStyle?.(s.index) }}>
                   <FrontCard card={s.card} cost={s.cost} width={r.w} onClick={p.onSlot && p.yourTurn ? () => p.onSlot!(s.index) : undefined} dim={!p.yourTurn} className={p.frontClass?.(s.index)}
                     cover={s.cover} />
                 </div>

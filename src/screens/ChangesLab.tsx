@@ -60,6 +60,12 @@ function Commit({ c }: { c: CommitChanges }) {
             <Said label="What changed" colour={CHANGED}>{ch.what}</Said>
             <Said label="Look for" colour={LOOK}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
+                {ch.links?.map(l => (
+                  <div key={l.label} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <button style={{ ...btn, alignSelf: 'flex-start' }} onClick={() => { window.location.hash = l.href }}>▶ {l.label}</button>
+                    <span style={small}>{l.look}</span>
+                  </div>
+                ))}
                 {ch.tries.map(t => (
                   <div key={t.label} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                     <button style={{ ...btn, alignSelf: 'flex-start' }} onClick={() => go(c.decision, indexOf(ch, t))}>▶ {t.label}</button>
