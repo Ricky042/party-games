@@ -60,6 +60,8 @@ and the screens, in the existing Newsstand layouts with a night edition. Next:
 
 ## Most recent work
 
+- **2026-10-31:** The changes lab: pick a commit, try what it changed (`/#/changes`, #203).
+
 - **2026-10-31:** Lord of the Rings Duel: every move of the other player told in the popup, its card flying on from the window; the table stands still (fixed frame, one larger row or two, no 2 × 2 → 3 × 1 → 2 × 2); rings drawn one by one; Regions on the layout's red strip (#201). Motion labs for it and 7 Wonders Duel (#202).
 
 - **2026-10-29:** Lord of the Rings Duel: each Alliance token's own picture in C4, from design's art-v4 (#199).

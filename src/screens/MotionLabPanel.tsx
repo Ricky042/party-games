@@ -29,8 +29,8 @@ export interface LabTable<S> {
   setOpen: (o: boolean) => void
 }
 
-export function useLabTable<S>(entries: LabEntry<S>[]): LabTable<S> {
-  const [id, setId] = useState(entries[0].id)
+export function useLabTable<S>(entries: LabEntry<S>[], initial?: string): LabTable<S> {
+  const [id, setId] = useState(initial ?? entries[0].id)
   const entry = entries.find(e => e.id === id) ?? entries[0]
   const [st, setSt] = useState<S>(() => entry.build())
   const [round, setRound] = useState(0)
@@ -64,11 +64,13 @@ export function useLabTable<S>(entries: LabEntry<S>[]): LabTable<S> {
 
 const btn: CSSProperties = { minHeight: 36, padding: '0 12px', borderRadius: 8, border: '1.5px solid #2b2119', background: '#f6eedb', color: '#2b2119', fontWeight: 700, fontSize: 14, cursor: 'pointer' }
 
-export function MotionLabPanel<S>({ title, lab, entries, seats, me, onSeat, auto, onAuto, extra }: {
+export function MotionLabPanel<S>({ title, lab, entries, seats, me, onSeat, auto, onAuto, extra, guide }: {
   title: string; lab: LabTable<S>; entries: LabEntry<S>[]
   seats: { id: string; name: string }[]; me: string; onSeat: (id: string) => void
   auto: boolean; onAuto: (on: boolean) => void
   extra?: ReactNode
+  /** over the panel's own controls: where you are in the changes lab, and what to look for */
+  guide?: ReactNode
 }) {
   const groups = [...new Set(entries.map(e => e.group))]
   if (!lab.open) {
@@ -84,6 +86,7 @@ export function MotionLabPanel<S>({ title, lab, entries, seats, me, onSeat, auto
     <div style={{ position: 'fixed', left: 8, right: 8, bottom: 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 8px)', zIndex: 95,
       background: 'rgba(246,238,219,.97)', border: '2px solid #2b2119', borderRadius: 12, boxShadow: '0 6px 24px rgba(0,0,0,.35)', padding: 10,
       display: 'flex', flexDirection: 'column', gap: 8, fontFamily: 'system-ui, sans-serif', color: '#2b2119', maxHeight: '60%', overflowY: 'auto' }}>
+      {guide}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <strong style={{ flex: 1, fontSize: 15 }}>{title}</strong>
         <button style={btn} onClick={() => lab.setOpen(false)}>Hide</button>

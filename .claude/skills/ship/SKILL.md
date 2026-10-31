@@ -34,6 +34,8 @@ Follow "Docs" in `CLAUDE.md`:
 - Add an entry at the end of `docs/decisions.md` with the next number: two or three lines on what changed, why,
   and any rule it leaves. Skip it for a change with no decision in it (a typo, a spacing tweak).
 - Update `HANDOFF.md` only if the current state or the next tasks changed. Remove finished items; keep it a page.
+- If there's something to see, add the commit to the changes lab (`src/screens/changesLabData.ts`), and fill in the
+  previous entry's hash if it's missing.
 - Fold any `docs/changes/issue-*.md` notes into `docs/decisions.md` and delete them.
 
 ## 4. Things to flag

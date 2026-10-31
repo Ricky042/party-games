@@ -37,7 +37,7 @@ state, deployed by Vercel from `main` (`botc-controller.vercel.app`, repo `Ricky
 | --- | --- |
 | Clocktower (Trouble Brewing, Bad Moon Rising) | `docs/games/clocktower.md` |
 | Prey | `docs/games/prey.md`, `PREY_SCRIPT_DESIGN.md` |
-| Fake Artist, What On Earth, Spyfall, Two Rooms, Harmonies, 7 Wonders Duel, DC, Lord of the Rings Duel (`lotr`) | `docs/games/<game>.md` |
+| Fake Artist, What On Earth, Spyfall, Two Rooms, Harmonies, 7 Wonders Duel, DC, Lord of the Rings Duel (`lotr`), Infamy (not built yet) | `docs/games/<game>.md` |
 | DC: Justice League Dark (the second set, planned) | `docs/games/dc-jld.md`, then `docs/games/dc.md`; cards in `docs/data/jld/` |
 | Skull | no doc; `src/utils/skullLogic.ts`, `src/screens/SkullGameScreen.tsx` |
 | Joining, rejoining, hosts, rooms closing, solo test mode, app updates | `docs/rooms.md` |
@@ -54,7 +54,9 @@ When a change lands:
 2. Add a numbered entry at the end of `docs/decisions.md`: two or three lines on what changed, why, and any rule it
    leaves. The story of the bug goes in the commit message.
 3. Update `HANDOFF.md` if the current state or the next tasks changed.
-4. Fold any `docs/changes/issue-*.md` notes (written by auto-fix PRs) into `docs/decisions.md` and delete them.
+4. If there's something to see, add the commit to the changes lab (`src/screens/changesLabData.ts`): what changed and where
+   to try it, adding a motion-lab situation if none shows it. Fill in the previous entry's hash, if missing.
+5. Fold any `docs/changes/issue-*.md` notes (written by auto-fix PRs) into `docs/decisions.md` and delete them.
 
 ## Architecture
 

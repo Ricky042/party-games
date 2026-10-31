@@ -172,6 +172,12 @@ export const LOTR_MOTION: LabEntry<LotrState>[] = [
     build: () => playTo(st => priyasMove(st) && affordableLandmark(st) != null),
     steps: [{ wait: 600, run: st => { const id = affordableLandmark(st); return id ? takeLandmark(st, LOTR_LAB_THEM, id, rngFor(st)) : null } }],
   },
+  {
+    id: 'pOpening', title: 'Priya moves during the opening', group: POPUP, note: 'A first move while the chapter opening is up: the popup waits until the opening has gone.',
+    build: () => playTo(() => true),
+    steps: [{ wait: 1200, run: st => { const i = frontOf(st).find(k => afford(st, k)); return i == null ? null : playCard(st, LOTR_LAB_THEM, i, rngFor(st)) } }],
+  },
+  move(POPUP, 'pThreeRings', 'Priya plays the 3-ring card', 'Three ring icons, on the card, in the tree and in the popup.', st => frontOf(st).find(i => CARDS[st.layout[i].cardId].rings === 3 && afford(st, i))),
   move(ROWS, 'rStay', 'Four cards, a take reveals one', 'Stays 2 × 2 throughout: the new card turns over into the open place, and the road never moves.', taking(4, 1)),
   move(ROWS, 'rShift', 'A take reveals two', 'The row grows by one: the others shift once, straight to their places in left-to-right order. (A take revealing one never reorders anything: its card always lands where the taken one was.)', revealsTwo),
   move(ROWS, 'rDown', 'Four cards, a take reveals none', 'Three are left: they become one row, larger, floating in the middle. The road stays where it is.', taking(4, 0)),

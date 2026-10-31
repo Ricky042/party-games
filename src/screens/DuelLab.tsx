@@ -1,6 +1,7 @@
 // The 7 Wonders Duel lab at /#/duel-lab: the real screens on a local table, with a panel to pick a moment, play it and
 // watch it from either seat (docs/games/duel.md). Nothing reaches Firebase.
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { normalizeDuel } from '../utils/duelLogic'
 import { GameThemeProvider } from '../design/theme'
@@ -17,10 +18,10 @@ type GameHook = ReturnType<typeof useGame>
 
 const SEATS = [{ id: DUEL_LAB_ME, name: 'Sam' }, { id: DUEL_LAB_THEM, name: 'Priya' }]
 
-export default function DuelLab() {
-  const lab = useLabTable(DUEL_LAB_ENTRIES)
+export function DuelMotionLab({ initial, seat, guide }: { initial?: string; seat?: 'them'; guide?: ReactNode } = {}) {
+  const lab = useLabTable(DUEL_LAB_ENTRIES, initial)
   const { st, setSt, stRef, round } = lab
-  const [me, setMe] = useState(DUEL_LAB_ME)
+  const [me, setMe] = useState(seat === 'them' ? DUEL_LAB_THEM : DUEL_LAB_ME)
   const [auto, setAuto] = useState(false)
   const rng = useRef(seeded(7))
   useEffect(() => {
@@ -43,7 +44,11 @@ export default function DuelLab() {
         : st.phase === 'draft' ? <DuelDraftScreen key={key} game={game} />
         : st.phase === 'playing' ? <DuelGameScreen key={key} game={game} />
         : <DuelEndScreen key={key} game={game} />}
-      <MotionLabPanel title="7 Wonders Duel motion lab" lab={lab} entries={DUEL_LAB_ENTRIES} seats={SEATS} me={me} onSeat={setMe} auto={auto} onAuto={setAuto} />
+      <MotionLabPanel title="7 Wonders Duel motion lab" lab={lab} entries={DUEL_LAB_ENTRIES} seats={SEATS} me={me} onSeat={setMe} auto={auto} onAuto={setAuto} guide={guide} />
     </GameThemeProvider>
   )
+}
+
+export default function DuelLab() {
+  return <DuelMotionLab />
 }

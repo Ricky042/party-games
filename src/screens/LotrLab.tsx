@@ -2,6 +2,7 @@
 // and watch it from either seat. /#/lotr-lab?s=<situation>&seat=you|opponent shows one situation with no panel, for the
 // browser checks against design's frames (docs/games/lotr.md).
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { normalizeLotr } from '../utils/lotrLogic'
 import { setSpeed } from '../components/lotr/motion'
@@ -18,10 +19,10 @@ type GameHook = ReturnType<typeof useGame>
 
 const SEATS = [{ id: LOTR_LAB_ME, name: 'Sam' }, { id: LOTR_LAB_THEM, name: 'Priya' }]
 
-function MotionLab() {
-  const lab = useLabTable(LOTR_LAB_ENTRIES)
+export function LotrMotionLab({ initial, seat, guide }: { initial?: string; seat?: 'them'; guide?: ReactNode } = {}) {
+  const lab = useLabTable(LOTR_LAB_ENTRIES, initial)
   const { st, setSt, stRef, round } = lab
-  const [me, setMe] = useState(LOTR_LAB_ME)
+  const [me, setMe] = useState(seat === 'them' ? LOTR_LAB_THEM : LOTR_LAB_ME)
   const [auto, setAuto] = useState(false)
   const [slow, setSlow] = useState(false)
   const rng = useRef(seeded(7))
@@ -42,7 +43,7 @@ function MotionLab() {
   return (
     <GameThemeProvider flavor={getGame('lotr') ?? null}>
       {st.phase === 'lobby' ? <LotrLobbyScreen game={game} /> : <LotrGameScreen key={`${round}-${me}`} game={game} />}
-      <MotionLabPanel title="Middle-earth motion lab" lab={lab} entries={LOTR_LAB_ENTRIES} seats={SEATS} me={me} onSeat={setMe} auto={auto} onAuto={setAuto}
+      <MotionLabPanel title="Middle-earth motion lab" lab={lab} entries={LOTR_LAB_ENTRIES} seats={SEATS} me={me} onSeat={setMe} auto={auto} onAuto={setAuto} guide={guide}
         extra={<label><input type="checkbox" checked={slow} onChange={e => setSlow(e.target.checked)} /> Half speed</label>} />
     </GameThemeProvider>
   )
@@ -51,7 +52,7 @@ function MotionLab() {
 export default function LotrLab() {
   const q = new URLSearchParams(window.location.hash.split('?')[1] ?? '')
   const s = q.get('s')
-  if (!s) return <MotionLab />
+  if (!s) return <LotrMotionLab />
   const seat = q.get('seat') === 'opponent' ? 'opponent' : 'you'
   return <LotrScreen key={`${s}-${seat}`} situation={s} seat={seat} auto={q.get('auto') === '1'} burst={Number(q.get('burst') ?? 0)} />
 }
