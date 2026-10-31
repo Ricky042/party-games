@@ -8,8 +8,9 @@ import type { Choice, LotrState, Step } from '../types/lotr'
 import { CARDS, LANDMARKS, REGIONS, adjacent } from '../data/lotrCards'
 import {
   buildInitialLotrState, buildLotrPlayer, cardPrice, choose, discardCard, isAvailable, landmarkPrice, normalizeLotr,
-  distinctRaces, opponentOf, playCard, regionsHeld, startLotr, stepRegions, takeLandmark,
+  distinctRaces, opponentOf, playCard, regionsHeld, revealsIfTaken, startLotr, stepRegions, takeLandmark,
 } from '../utils/lotrLogic'
+import type { LabEntry } from './MotionLabPanel'
 
 export const LOTR_LAB_ME = 'sam'
 export const LOTR_LAB_THEM = 'priya'
@@ -123,3 +124,70 @@ export function lotrSituation(id: string): LotrState {
   const s = LOTR_SITUATIONS.find(x => x.id === id) ?? LOTR_SITUATIONS[0]
   return s.build()
 }
+
+// ── the motion lab's moves (/#/lotr-lab): a table set up for one of Priya's moves, which Run then plays ─────────────
+const priyasMove = (st: LotrState) => st.phase === 'playing' && st.turn === LOTR_LAB_THEM && !st.steps.length && st.layout.some(s => s.taken)
+const frontOf = (st: LotrState) => st.layout.map((s, i) => ({ s, i })).filter(({ s, i }) => isAvailable(st, i) && s.faceUp)
+  .sort((a, b) => a.s.x - b.s.x || a.s.row - b.s.row).map(({ i }) => i)
+const afford = (st: LotrState, i: number) => cardPrice(st, LOTR_LAB_THEM, CARDS[st.layout[i].cardId]).total <= st.players[LOTR_LAB_THEM].coins
+const rngFor = (st: LotrState) => seeded((st.seq ?? 0) + 1)
+
+type Pick = (st: LotrState) => number | undefined
+const ofColour = (colour: string): Pick => st => frontOf(st).find(i => CARDS[st.layout[i].cardId].colour === colour && afford(st, i))
+/** a card that leaves `n` front cards in play, turning over `reveals` */
+const taking = (n: number, reveals: number): Pick => st => {
+  const front = frontOf(st)
+  return front.length === n ? front.find(i => afford(st, i) && revealsIfTaken(st, i) === reveals) : undefined
+}
+/** a take that turns two cards over, so the row grows and the others shift once */
+const revealsTwo: Pick = st => frontOf(st).find(i => afford(st, i) && revealsIfTaken(st, i) === 2)
+
+function move(group: string, id: string, title: string, note: string, pick: Pick, discard = false): LabEntry<LotrState> {
+  return {
+    id, title, note, group,
+    build: () => playTo(st => priyasMove(st) && pick(st) != null),
+    steps: [{ wait: 600, run: st => {
+      const i = pick(st)
+      if (i == null) return null
+      return discard ? discardCard(st, LOTR_LAB_THEM, i, rngFor(st)) : playCard(st, LOTR_LAB_THEM, i, rngFor(st))
+    } }],
+  }
+}
+
+const anyCard: Pick = st => frontOf(st)[0]
+const affordableLandmark = (st: LotrState) => st.landmarksOpen.find(id => landmarkPrice(st, LOTR_LAB_THEM, id).total <= st.players[LOTR_LAB_THEM].coins)
+
+const POPUP = 'The popup: Priya\'s move'
+const ROWS = 'The rows'
+export const LOTR_MOTION: LabEntry<LotrState>[] = [
+  move(POPUP, 'pGreen', 'Priya plays a green card', 'The card flies from its slot into the popup, then on to its brazier when the popup times out (or on a tap).', ofColour('green')),
+  move(POPUP, 'pBlue', 'Priya plays a blue card', 'From the popup to the Nazgûl\'s token; the road walks.', ofColour('blue')),
+  move(POPUP, 'pYellow', 'Priya plays a yellow card', 'From the popup to mid-screen, where it breaks into coins.', ofColour('yellow')),
+  move(POPUP, 'pGrey', 'Priya plays a grey card', 'From the popup into her skills on the top bar.', ofColour('grey')),
+  move(POPUP, 'pRed', 'Priya plays a red card', 'Priya picks a Region about a second later: the popup must keep its full time anyway, then the map sheet follows.', ofColour('red')),
+  move(POPUP, 'pPurple', 'Priya plays a purple card', 'Chapter III. The popup first, then her maneuvers.', ofColour('purple')),
+  move(POPUP, 'pDiscard', 'Priya discards', 'The card burns where it stands in the popup; its coins rise from the burn onto her coin.', anyCard, true),
+  {
+    id: 'pLandmark', title: 'Priya builds a Landmark', group: POPUP, note: 'The Landmark in the popup, then the map sheet.',
+    build: () => playTo(st => priyasMove(st) && affordableLandmark(st) != null),
+    steps: [{ wait: 600, run: st => { const id = affordableLandmark(st); return id ? takeLandmark(st, LOTR_LAB_THEM, id, rngFor(st)) : null } }],
+  },
+  move(ROWS, 'rStay', 'Four cards, a take reveals one', 'Stays 2 × 2 throughout: the new card turns over into the open place, and the road never moves.', taking(4, 1)),
+  move(ROWS, 'rShift', 'A take reveals two', 'The row grows by one: the others shift once, straight to their places in left-to-right order. (A take revealing one never reorders anything: its card always lands where the taken one was.)', revealsTwo),
+  move(ROWS, 'rDown', 'Four cards, a take reveals none', 'Three are left: they become one row, larger, floating in the middle. The road stays where it is.', taking(4, 0)),
+  move(ROWS, 'rThree', 'Three cards', 'One row, floating in the middle.', taking(3, 0)),
+  move(ROWS, 'rTwo', 'Two cards', 'One row of two, larger still. A face-up card the take uncovers just joins the row.', taking(2, 0)),
+  move(ROWS, 'rOne', 'One card', 'A card alone, at its largest.', taking(1, 0)),
+  move(ROWS, 'rEnd', 'The chapter\'s last card', 'The last card goes, then the next chapter opens and deals. The road stays where it is.', st => (st.layout.filter(s => !s.taken).length === 1 ? frontOf(st).find(i => afford(st, i)) : undefined)),
+  {
+    id: 'mCatchUp', title: 'Several moves land at once', group: 'Other', note: 'Catching up (M41): the summary, then Watch or Show the table.',
+    build: () => playTo(st => priyasMove(st) && st.chapter === 1 && st.layout.filter(s => s.taken).length >= 4),
+    steps: [{ wait: 800, run: st => { const r = seeded(3); let n = st; for (let k = 0; k < 5 && n.phase === 'playing'; k++) n = randomStep(n, r); return n } }],
+  },
+]
+
+/** The lab's list: the moves above, then every set situation, to play by hand. */
+export const LOTR_LAB_ENTRIES: LabEntry<LotrState>[] = [
+  ...LOTR_MOTION,
+  ...LOTR_SITUATIONS.map(s => ({ id: s.id, title: s.title, note: 'A set moment: play on from it by hand.', group: 'Set situations', build: s.build, steps: [] })),
+]

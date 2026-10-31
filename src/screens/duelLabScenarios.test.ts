@@ -1,5 +1,18 @@
 import { describe, it, expect } from 'vitest'
-import { DUEL_SITUATIONS, DUEL_LAB_ME, duelSituation } from './duelLabScenarios'
+import { DUEL_SITUATIONS, DUEL_LAB_ME, duelSituation, DUEL_MOTION } from './duelLabScenarios'
+
+describe("7 Wonders Duel's motion lab", { timeout: 120_000 }, () => {
+  it('each move builds, and its steps are legal', () => {
+    for (const e of DUEL_MOTION) {
+      let st = e.build()
+      for (const s of e.steps) {
+        const next = s.run(st)
+        expect(next, e.id).not.toBeNull()
+        st = next!
+      }
+    }
+  })
+})
 
 describe("7 Wonders Duel's set situations", () => {
   it('every situation still reaches its moment through the engine', () => {

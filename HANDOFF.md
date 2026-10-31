@@ -4,7 +4,7 @@ The short, current picture. Standing rules and the map of the other docs are in 
 in `docs/games/`; the history is in `docs/decisions.md`. Keep this file under a page: when something here is done,
 remove it rather than adding to it.
 
-Last updated 2026-10-29.
+Last updated 2026-10-31.
 
 ## The games
 
@@ -19,8 +19,8 @@ Last updated 2026-10-29.
 | Spyfall | complete, preset or player-made locations | yes |
 | Two Rooms and a Boom | basic game: deals roles and rooms, runs the clock | yes |
 | Harmonies | complete with bots and Nature's Spirits; 1–6 players (5–6 is our own variant, #127); first-game hints not built | yes |
-| 7 Wonders Duel | base game complete | yes |
-| Lord of the Rings: Duel for Middle-earth | round 2 built: every screen at three sizes, drawn art, motion M1–M46 (#190); the first playtest's fixes and calls built (#191); design's round 3 built (#195, #196); every Alliance token has its own picture (#199); six Landmark costs estimated; not yet played on two phones | yes |
+| 7 Wonders Duel | base game complete; a motion lab at `/#/duel-lab` (#202) | yes |
+| Lord of the Rings: Duel for Middle-earth | round 2 built: every screen at three sizes, drawn art, motion M1–M46 (#190); the first playtest's fixes and calls built (#191); design's round 3 built (#195, #196); every Alliance token has its own picture (#199); the popup for every move, a table that stands still, a motion lab (#201); six Landmark costs estimated; not yet played on two phones | yes |
 | DC Deck-Building Game | base set, 2–5 players, all cards automated, played on phones; the Reactions not built. Justice League Dark: rules, every card, the night edition and all its art built; not yet played on phones | yes (base set) |
 
 Home: the stack is Clocktower, Fake Artist, What On Earth, Harmonies, 7 Wonders Duel; beside it, Middle-earth and the DC Deck-Building Game (#192). Spyfall, Two Rooms and the Wingspan Pocket placeholder are on More games.
@@ -60,6 +60,8 @@ and the screens, in the existing Newsstand layouts with a night edition. Next:
 
 ## Most recent work
 
+- **2026-10-31:** Lord of the Rings Duel: every move of the other player told in the popup, its card flying on from the window; the table stands still (fixed frame, one larger row or two, no 2 × 2 → 3 × 1 → 2 × 2); rings drawn one by one; Regions on the layout's red strip (#201). Motion labs for it and 7 Wonders Duel (#202).
+
 - **2026-10-29:** Lord of the Rings Duel: each Alliance token's own picture in C4, from design's art-v4 (#199).
 
 - **2026-10-28:** Lord of the Rings Duel: design's round 3 built (the shrinking road and its bonus marks, the map with flags and pieces, the Landmarks view, the Alliance panels; #195, #196).
@@ -95,6 +97,7 @@ and the screens, in the existing Newsstand layouts with a night edition. Next:
 
 ### To build
 
+- Infamy (the user's own pirate game, 2–5 players): source transcribed, rules in `docs/games/infamy.md` (eleven calls to confirm under Open), Claude Design brief `docs/briefs/infamy.md` (not yet sent; attachments in `Claude outputs/infamy-for-design/`). While design works: the data, the map generator and the rules engine with tests (#200).
 - Wingspan Pocket (2–5 players, base game plus the advanced goals; no Automa or bots yet): card data done (`src/data/wingspanCards.ts`, from the BGG spreadsheet, kept in `docs/data/`); its Claude Design brief is `docs/briefs/wingspan.md` (not yet sent); then `docs/adding-a-game.md`. Rules: the official rulebook r14. To rule on: what `[gain_…]` means beside `[draw_…]` (3 birds), and the two "draw blind from 1 food deck" birds.
 - Prey: 19 role glyphs; the tier 1 to 3 upgrades.
 - Clocktower: a night-order view for the host; joining late as a traveller; the true answer in the end-of-game story.

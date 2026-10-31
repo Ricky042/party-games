@@ -43,7 +43,7 @@ export function Plate({ c, s }: { c: Card; s: number }) {
       if (c.choice) return <>{c.choice.map((k, i) => <span key={k} style={{ display: 'contents' }}>{i > 0 && <i className="sep" style={{ height: s * 0.7 }} />}<Mark name={SKILL_MARK[k]} size={s * 0.8} /></span>)}</>
       return <>{(c.gives ?? []).map((k, i) => <Mark key={i} name={SKILL_MARK[k]} size={s} />)}</>
     case 'yellow': return <Coin n={c.gain} size={s * 1.1} />
-    case 'blue': return (c.rings ?? 0) > 2 ? <>{c.rings}<Mark name="parts/ring" size={s} /></> : <>{Array.from({ length: c.rings ?? 0 }, (_, i) => <Mark key={i} name="parts/ring" size={s} />)}</>
+    case 'blue': return <>{Array.from({ length: c.rings ?? 0 }, (_, i) => <Mark key={i} name="parts/ring" size={s} />)}</>
     case 'green': return <Mark name={RACE_MARK[c.race ?? 'elves']} size={s * 1.05} />
     // the regions it can go to sit in the plate beside the units (the user's call, 2026-10-28): the foot is cost only
     case 'red': return <>{c.units}<Mark name="parts/banner" size={s * 0.9} />{c.regions && <>
@@ -158,16 +158,19 @@ export function FlipTab({ n }: { n: number }) {
 
 /**
  * v3 item 4 (U.glyph): a face-up mini in the layout shows its plate's mark in the strip left visible at its top, in the
- * card's ink: a skill (or two), a coin with its number, the rings, the Race, "2⚑", or the maneuvers.
+ * card's ink: a skill (or two), a coin with its number, the rings, the Race, "2⚑" and its Regions, or the maneuvers.
  */
 export function Glyph({ c, mw, band }: { c: Card; mw: number; band: number }) {
-  const many = c.colour === 'purple' ? 3 : c.colour === 'grey' && (c.choice ?? c.gives ?? []).length > 1 ? 2 : 1
+  // a red card's strip holds its units, the flag and its two Regions (no room for the flag on the smallest minis); a
+  // blue card's, one mark per ring
+  const flag = mw >= 28
+  const many = c.colour === 'purple' ? 3 : c.colour === 'red' ? (flag ? 3.3 : 2.6) : c.colour === 'blue' ? Math.max(1, c.rings ?? 1) : c.colour === 'grey' && (c.choice ?? c.gives ?? []).length > 1 ? 2 : 1
   const s = Math.max(8, Math.round(Math.min(band - 3, (mw - 4) / many, mw * 0.42)))
   const txt: CSSProperties = { display: 'flex', alignItems: 'center', font: `800 ${s}px/1 'Work Sans'` }
-  const g = c.colour === 'red' ? <span style={{ ...txt, gap: 1 }}>{c.units}<Mark name="parts/banner" size={s * 0.85} /></span>
+  const g = c.colour === 'red' ? <span style={{ ...txt, gap: 1 }}>{c.units}{flag && <Mark name="parts/banner" size={s * 0.85} />}{(c.regions ?? []).map(r => <Mark key={r} name={REGION_MARK[r]} size={s} />)}</span>
     : c.colour === 'grey' ? <>{(c.choice ?? c.gives ?? []).slice(0, 2).map((k, i) => <Mark key={i} name={SKILL_MARK[k]} size={s} />)}</>
     : c.colour === 'yellow' ? <Coin n={c.gain} size={s + 1} />
-    : c.colour === 'blue' ? <span style={txt}>{(c.rings ?? 0) > 1 ? c.rings : ''}<Mark name="parts/ring" size={s} /></span>
+    : c.colour === 'blue' ? <>{Array.from({ length: c.rings ?? 0 }, (_, i) => <Mark key={i} name="parts/ring" size={s} />)}</>
     : c.colour === 'green' ? <Mark name={RACE_MARK[c.race ?? 'elves']} size={s + 1} />
     : <>{(c.maneuvers ?? []).map((m, i) => <Mark key={i} name={MANEUVER_MARK[m]} size={s} />)}</>
   return <span aria-hidden style={{ position: 'absolute', left: 0, right: 0, top: 0, height: band, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1, color: 'var(--tk)', pointerEvents: 'none' }}>{g}</span>

@@ -1,7 +1,7 @@
 // Duel for Middle-earth, round 2: the motion played from the engine's events (final_A/lotr/v2/LOTR Motion v2.html,
 // M1–M46). Each phone queues the events it hasn't seen and plays one beat at a time, each starting on the settle of
-// the one before, in design's order: the other player's move told first (M16 her card flies out, M38's popup), the
-// take (M1/M4, M2), what the card gives (M12, M3, M9 with M10), the map in one sheet (M6, M7, M5, M8, M36), the
+// the one before, in design's order: the other player's move told first (M38's popup, every move, the card flying from
+// its slot into the window), the take (M1/M4, M2: hers flies on from the window), what the card gives (M12, M3, M9 with M10), the map in one sheet (M6, M7, M5, M8, M36), the
 // braziers (M11), choices, then the turn (M13, M15). While beats play the table shows the state as it was and each
 // beat moves it on. A reload replays nothing. Three or more of the other player's moves at once: catching up (M41).
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -48,6 +48,8 @@ export interface Shown {
   players: Record<string, PlayerView> | null
   /** taken slots, gone from the front row */
   gaps: number[]
+  /** the card in the popup's window: its slot in the row stands empty (M38) */
+  told: number | null
   /** front cards arriving now (M2, M31), with their delays */
   deal: Map<number, number>
   /** tiles turning over now (M2), with their delays */
@@ -61,9 +63,9 @@ export interface Shown {
   hideLayout: boolean
 }
 
-const EMPTY: Shown = { road: null, coins: null, lit: null, layout: null, chapter: null, players: null, gaps: [], deal: new Map(), flip: new Map(), dealTiles: false, myTurn: null, chapterOpen: null, hideLayout: false }
+const EMPTY: Shown = { road: null, coins: null, lit: null, layout: null, chapter: null, players: null, gaps: [], told: null, deal: new Map(), flip: new Map(), dealTiles: false, myTurn: null, chapterOpen: null, hideLayout: false }
 
-type Popup = { kind: 'popup'; s: MoveSummary }
+type Popup = { kind: 'popup'; s: MoveSummary; slot?: number }
 type QEvent = LotrEvent | Popup
 interface Beat { ev: QEvent; pre: LotrState; post: LotrState; card?: string }
 
@@ -103,7 +105,8 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
   roadRef.current = shown.road
   const [pieces, setPieces] = useState<Piece[]>([])
   const [busy, setBusy] = useState(false)
-  const [popup, setPopup] = useState<{ s: MoveSummary; ms: number; key: number } | null>(null)
+  const [popup, setPopup] = useState<{ s: MoveSummary; ms: number; key: number; from: Box | null; closing?: boolean } | null>(null)
+  const popupUp = useRef(false)
   const [catchUp, setCatchUp] = useState<CatchUp | null>(null)
   const [sheet, setSheet] = useState<SheetState | null>(null)
   const [mapAnim, setMapAnim] = useState<MapAnim | null>(null)
@@ -209,7 +212,7 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
       boardRef.current = { units: pre.units, fortresses: pre.fortresses }
       setBoard(boardRef.current)
     }
-    // the other player's moves: M16 lifts the card, M38's popup tells a move that did more than one thing (or anything on the map)
+    // the other player's moves: M38's popup tells every one first (the user's call), then its card flies on from the window
     const moves = movesOf(fresh)
     const theirMoves = moves.filter(m => (m[0].kind === 'take' || m[0].kind === 'landmark') && m[0].by === them)
     for (const m of moves) {
@@ -217,16 +220,14 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
       m.forEach((ev, i) => {
         if (ev.kind === 'take') card = ev.cardId
         if (ev.kind === 'landmark') card = undefined
-        // her move is told first: after her card's flight (M16), or before a Landmark (it has no card to fly)
         const tell = i === 0 && (ev.kind === 'take' || ev.kind === 'landmark') && ev.by === them ? summarize(m, gs, me) : null
-        const told = tell && (tell.weight > 1 || m.some(e => MAP_KINDS.includes(e.kind))) ? { ev: { kind: 'popup' as const, s: tell }, pre, post: gs, card } : null
-        if (told && ev.kind === 'landmark') queue.current.push(told)
+        if (tell) queue.current.push({ ev: { kind: 'popup', s: tell, ...(ev.kind === 'take' ? { slot: ev.slot } : {}) }, pre, post: gs, card })
         queue.current.push({ ev, pre, post: gs, card })
-        if (told && ev.kind === 'take') queue.current.push(told)
       })
     }
-    // a new event finishes the beat in progress at its end state (design's order note)
-    if (wasRunning) finishCurrent()
+    // a new event finishes the beat in progress at its end state (design's order note), but the popup keeps its time:
+    // the other player choosing a Region a second later mustn't take it away before it's been read
+    if (wasRunning && !popupUp.current) finishCurrent()
     // M41: two or more of their moves waiting (v3; three before): the summary first, Watch (2.5×) or Show the table
     if (hidden.current) missed.current.push(...theirMoves)
     // a batch of two or more of their moves at once is a return too (a reconnect)
@@ -258,6 +259,7 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
     running.current = true
     setBusy(true)
     if (held.current) return
+    if (popupUp.current && queue.current[0]?.ev.kind !== 'take') lowerPopup()
     if (viewRef.current === 'away' || hidden.current) { waiting.current = true; return }
     const b = queue.current[0]
     if (!b) { if (sheetRef.current) closeSheet(finish); else finish(); return }
@@ -303,6 +305,7 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
     if (cur.current) { clearTimeout(cur.current.id); cur.current = null }
     setPieces([])
     setPopup(null)
+    popupUp.current = false
     sheetRef.current = null
     setSheet(null)
     finish()
@@ -475,7 +478,7 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
     const ev = b.ev
     switch (ev.kind) {
       case 'take': return beatTake(ev, b.pre)
-      case 'popup': return beatPopup(ev.s)
+      case 'popup': return beatPopup(ev.s, ev.slot)
       case 'reveal': return beatReveal(ev.slots, b.pre)
       case 'coins': return beatCoins(ev.by, ev.amount, ev.why)
       case 'loseCoin': return beatLoseCoin(ev.victim)
@@ -519,7 +522,8 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
   function beatTake(ev: Extract<LotrEvent, { kind: 'take' }>, pre: LotrState): number {
     const c = CARDS[ev.cardId]
     const yours = ev.by === me
-    const fromRead = yours ? readBox.current : null
+    // yours flies from the read's card, hers from the popup's window; with neither, from its slot
+    const fromRead = yours ? readBox.current : box('[data-popup-card]')
     readBox.current = null
     const src = fromRead ?? box(`[data-slot="${ev.slot}"]`) ?? { x: Fref.current.W / 2 - 40, y: Fref.current.H * 0.55, w: 80, h: 120, cx: Fref.current.W / 2, cy: Fref.current.H * 0.55 + 60 }
     // M48 (with M2): the card-back mark in its "Reveals n" tab flies to each card the take turns over, growing to its
@@ -541,18 +545,19 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
       })
       at(540, () => { beatReveal(slots, pre) })
     }
-    setShown(sh => ({ ...sh, gaps: [...sh.gaps, ev.slot], coins: sh.coins ? { ...sh.coins, [ev.by]: (sh.coins[ev.by] ?? 0) - ev.paid } : null,
+    setShown(sh => ({ ...sh, told: null, gaps: [...sh.gaps, ev.slot], coins: sh.coins ? { ...sh.coins, [ev.by]: (sh.coins[ev.by] ?? 0) - ev.paid } : null,
       layout: (sh.layout ?? pre.layout).map((t, k) => (k === ev.slot ? { ...t, taken: true } : t)) }))
     const face = <CardFace c={c} x={0} y={0} w={src.w} h={src.h} wh={fromRead ? 'fit' : 'auto'} ph={fromRead ? undefined : Math.round(Math.min(src.w * 0.26, 28))} />
     // the read's card stays up until this flight takes its place
-    const takeOver = () => { const f = handoff.current; handoff.current = null; f?.() }
+    const takeOver = () => { const f = handoff.current; handoff.current = null; f?.(); lowerPopup() }
+    const z = fromRead && !yours ? 36 : 30 // over the popup, which fades under it
     if (!fromRead) takeOver()
     if (ev.what === 'discard') {
       // M47 (replaces M4): the card burns from its top edge down (clip-path, 460 in at 80), an ember line riding the
       // edge (500 in at 80), six sparks lifting off it (500 settle, 50 apart from 120); its coins rise out of the burn
       // onto your coin from 260 (M12)
       coinSrc.current = { cx: src.cx, cy: src.y + src.h * 0.45 }
-      put(760, <Fx x={src.x} y={src.y} z={30} play={el => {
+      put(760, <Fx x={src.x} y={src.y} z={z} play={el => {
         takeOver()
         an(el.firstElementChild, [{ clipPath: 'inset(0 -12px 0 -12px)', transform: 'none' }, { clipPath: 'inset(100% -12px 0 -12px)', transform: 'translateY(-10px)' }], 460, 80, 'in')
         an(el.children[1], [{ transform: 'translateY(0)', opacity: 1 }, { transform: `translateY(${src.h - 10}px)`, opacity: 1, offset: 0.9 }, { transform: `translateY(${src.h - 10}px)`, opacity: 0 }], 500, 80, 'in')
@@ -568,23 +573,23 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
     }
     const dest = destOf(c, ev.by)
     const d = dest.box ?? { cx: src.cx, cy: src.cy - 200 }
-    const lift = yours ? 0 : 260
+    const lift = yours || fromRead ? 0 : 260
     const ring = yours ? AMB : EMB
     const dx = d.cx - src.cx, dy = d.cy - src.cy
     if (c.colour === 'yellow') coinSrc.current = { cx: d.cx, cy: d.cy }
-    put(lift + 520 + 300, <Fx x={src.x} y={src.y} z={30} play={el => {
+    put(lift + 520 + 300, <Fx x={src.x} y={src.y} z={z} play={el => {
       takeOver()
-      if (!yours || !fromRead) {
+      if (!fromRead) {
         an(el, [{ transform: 'none' }, { transform: 'translateY(-14px)' }], 220, 0, 'settle')
         an(el.querySelector('.cd'), [{ boxShadow: '0 4px 0 #08090F' }, { boxShadow: `0 0 0 2.5px ${ring},0 0 22px ${ring}66` }], 220, 0, 'settle')
       }
-      const kf = arc(dx, dy - (yours && fromRead ? 0 : -14), 90, 1, c.colour === 'yellow' ? 0.6 : dest.scale)
+      const kf = arc(dx, dy - (fromRead ? 0 : -14), 90, 1, c.colour === 'yellow' ? 0.6 : dest.scale)
       kf[kf.length - 2].opacity = 1; kf[kf.length - 1].opacity = 0
-      an(el.firstElementChild, kf, 520, yours && fromRead ? 120 : lift, 'settle')
+      an(el.firstElementChild, kf, 520, fromRead ? 120 : lift, 'settle')
     }}>
       <div style={{ position: 'relative', width: src.w, height: src.h, transformOrigin: '50% 50%' }}>{face}</div>
     </Fx>)
-    const land = (yours && fromRead ? 120 : lift) + 520
+    const land = (fromRead ? 120 : lift) + 520
     // the card has landed: the token pulses (M1, 280 land), its skill joins the box (M3, the box pops 1 → 1.25 → 1)
     at(land, () => {
       updatePlayer(ev.by, p => ({ ...p, cards: [...p.cards, ev.cardId] }))
@@ -597,13 +602,22 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
   }
 
   // M38: the popup tells the other player's move (2.6 s; 1.2 s while watching); a tap closes it
-  function beatPopup(s: MoveSummary): number {
+  function beatPopup(s: MoveSummary, slot?: number): number {
     const ms = watching.current ? 1200 : 2900
-    setPopup({ s, ms, key: Date.now() })
-    at(ms + 200, () => setPopup(null))
-    return ms + 200
+    const from = slot != null ? box(`[data-slot="${slot}"]`) : null
+    popupUp.current = true
+    setPopup({ s, ms, key: Date.now(), from })
+    if (slot != null) setShown(sh => ({ ...sh, told: slot }))
+    return ms
   }
-  const closePopup = () => { setPopup(null); finishCurrent() }
+  /** The popup fades (200) under whatever comes next; a card in its window has already left for its flight. */
+  function lowerPopup() {
+    if (!popupUp.current) return
+    popupUp.current = false
+    setPopup(p => (p ? { ...p, closing: true } : p))
+    at(200, () => setPopup(p => (p?.closing ? null : p)))
+  }
+  const closePopup = () => finishCurrent()
 
   // M2: only a card nothing covers any more turns over: its back squashes (140 in), its face opens (160 settle at 140),
   // a cream ring flashes (300 linear at 300); it joins the front row

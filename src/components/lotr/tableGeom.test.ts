@@ -1,0 +1,62 @@
+import { describe, it, expect } from 'vitest'
+import { frontPlan, frontPos, tableGeom } from './TableV2'
+import type { Frame } from './frame'
+
+const SIZES: Frame[] = [
+  { W: 430, H: 932, st: 59, sb: 34, c: false, big: true },
+  { W: 390, H: 844, st: 47, sb: 34, c: false, big: false },
+  { W: 375, H: 667, st: 20, sb: 0, c: true, big: false },
+]
+
+describe('the table stands still', () => {
+  for (const F of SIZES) {
+    const at = `${F.W} x ${F.H}`
+    it(`${at}: the sky, the road and the structure don't move with the cards or the danger strip`, () => {
+      const base = tableGeom(F, 6, false)
+      for (const n of [1, 2, 3, 4, 5, 6]) for (const danger of [false, true]) {
+        const g = tableGeom(F, n, danger)
+        expect([g.sky, g.road, g.strT, g.strB, g.capY]).toEqual([base.sky, base.road, base.strT, base.strB, base.capY])
+      }
+    })
+    it(`${at}: four to six cards take two rows, three or fewer one, floating larger in the middle`, () => {
+      const two = tableGeom(F, 4, false)
+      expect(two.rows).toEqual([2, 2])
+      expect(tableGeom(F, 5, false).rows).toEqual([3, 2])
+      expect(tableGeom(F, 6, false).rows).toEqual([3, 3])
+      for (const n of [1, 2, 3]) {
+        const g = tableGeom(F, n, false)
+        expect(g.rows).toEqual([n])
+        expect(g.ch).toBeGreaterThan(two.ch)
+        const room = g.bar - 20 - tableGeom(F, 6, false).cards
+        expect(g.cards + g.ch / 2).toBeCloseTo(tableGeom(F, 6, false).cards + room / 2, -1)
+      }
+    })
+    it(`${at}: every card stays on the screen and over the bar`, () => {
+      for (const n of [1, 2, 3, 4, 5, 6]) for (const danger of [false, true]) {
+        const g = tableGeom(F, n, danger)
+        for (let k = 0; k < n; k++) {
+          const p = frontPos(F, g, k)
+          expect(p.x).toBeGreaterThanOrEqual(0)
+          expect(p.x + g.cw).toBeLessThanOrEqual(F.W)
+          expect(p.y + g.ch).toBeLessThanOrEqual(g.bar)
+          expect(p.y).toBeGreaterThan(g.strB)
+        }
+      }
+    })
+  }
+})
+
+describe('frontPlan', () => {
+  it('while the card to go still stands in the row, the row is what shows', () => {
+    expect(frontPlan([1, 2, 3, 4], [1, 5, 3, 4], true)).toEqual([1, 2, 3, 4])
+  })
+  it('once it has gone, the row holds the place of the card to come', () => {
+    expect(frontPlan([1, 3, 4], [1, 5, 3, 4], true)).toEqual([1, 5, 3, 4])
+  })
+  it('a take that reveals nothing just leaves what is left', () => {
+    expect(frontPlan([1, 3, 4], [1, 3, 4], true)).toEqual([1, 3, 4])
+  })
+  it('never plans across a chapter change, where slot numbers mean other cards', () => {
+    expect(frontPlan([], [0, 1, 2], false)).toEqual([])
+  })
+})

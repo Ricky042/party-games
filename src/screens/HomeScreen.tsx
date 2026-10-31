@@ -384,6 +384,12 @@ export function HomeScreen({ game }: { game: GameHook }) {
           <SecondaryButton label="Open the motion lab" onClick={() => { window.location.hash = '#/dc-lab' }} />
           <SecondaryButton label="Open the Justice League Dark motion lab" onClick={() => { window.location.hash = '#/dc-lab/jld' }} />
           <div>
+            <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Duel motion labs</h2>
+            <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>Duel for Middle-earth and 7 Wonders Duel on a pretend table: pick a move, play it, watch it from either seat. Nothing is saved.</p>
+          </div>
+          <SecondaryButton label="Open the Middle-earth motion lab" onClick={() => { window.location.hash = '#/lotr-lab' }} />
+          <SecondaryButton label="Open the 7 Wonders Duel motion lab" onClick={() => { window.location.hash = '#/duel-lab' }} />
+          <div>
             <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Simulate {IPHONE_14.name} size</h2>
             <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>
               {simulated()

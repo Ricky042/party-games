@@ -7,7 +7,7 @@ import {
 } from '../utils/lotrLogic'
 import { ConfirmRoomExit } from '../components/shared'
 import { EMBER, Mark, RACE_MARK, REGION_MARK } from '../components/lotr/Parts'
-import { Bowl, DangerStrip, FrontCardV2, Icon, MenuDots, PlayerBar, Road, Sky, Structure, Tabs, barInfo, findDanger, frontBadge, frontPh, tableGeom } from '../components/lotr/TableV2'
+import { Bowl, DangerStrip, FrontCardV2, Icon, MenuDots, PlayerBar, Road, Sky, Structure, Tabs, barInfo, findDanger, frontBadge, frontPh, frontPlan, tableGeom } from '../components/lotr/TableV2'
 import type { Lit, Tab } from '../components/lotr/TableV2'
 import { useFrame } from '../components/lotr/frame'
 import { CardFace, Count, flameCol, sideLit } from '../components/lotr/Card'
@@ -66,6 +66,7 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   // the round 1 sheets still in use (Landmarks, How to play, the views list) are placed on its 812 grid
   const top = (y: number) => `calc(var(--safe-top) + ${y - 47}px)`
   const rootRef = useRef<HTMLDivElement>(null)
+  const dangerBand = useRef(false)
   // M27: switching tabs, the new view fades in rising 8 px (180 settle at 80)
   const viewEl = useRef<HTMLDivElement>(null)
   const firstTab = useRef(true)
@@ -74,8 +75,14 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
     an(viewEl.current, [{ transform: 'translateY(8px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 180, 80, 'settle')
   }, [tab])
 
+  // OP1 then CH1 when a game starts (M29, M30): no event announces it, so the screen plays it; a tap skips
+  const fresh = !!gs && gs.phase === 'playing' && gs.chapter === 1 && gs.layout.every(sl => !sl.taken)
+  // `cut`: chapter I's opening follows OP1 at once, with no fade that would show the table between them
+  const [opening, setOpening] = useState<{ kind: 'op' | 'ch'; leaving?: boolean; cut?: boolean } | null>(() => (fresh ? { kind: 'op' } : null))
+
   // ── the beats ────────────────────────────────────────────────────────────────────────────────────
-  const reading = (read != null && read.phase === 'open') || !!landmarkRead || !!tokenRead || menu || rules || tabMenu || roadRead
+  // a read, a menu or the opening holds them: the other player's first move waits until the opening has gone
+  const reading = (read != null && read.phase === 'open') || !!landmarkRead || !!tokenRead || menu || rules || tabMenu || roadRead || !!opening
   const view = tab === 'map' ? 'map' : tab !== 'table' || reading ? 'away' : 'table'
   const beats = useBeatsV2({ gs, me, rootRef, view, F })
   const { shown, pieces, busy: beating } = beats
@@ -95,10 +102,6 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   const front = useMemo(() => (ds ? shownFront(ds, shown.gaps) : []), [ds, shown.gaps])
   const liveFront = useMemo(() => (gs ? shownFront(gs, []) : []), [gs])
 
-  // OP1 then CH1 when a game starts (M29, M30): no event announces it, so the screen plays it; a tap skips
-  const fresh = !!gs && gs.phase === 'playing' && gs.chapter === 1 && gs.layout.every(sl => !sl.taken)
-  // `cut`: chapter I's opening follows OP1 at once, with no fade that would show the table between them
-  const [opening, setOpening] = useState<{ kind: 'op' | 'ch'; leaving?: boolean; cut?: boolean } | null>(() => (fresh ? { kind: 'op' } : null))
   useEffect(() => {
     if (!opening) return
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -200,8 +203,11 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   const gap = shown.road ? shown.road.gap : 14 - (gs.players[sauron]?.quest ?? 0)
   // M34: danger is told once the move's beats have played, on both phones
   const danger = !ended && !beating ? findDanger(gs, me, them) : null
+  // its band stays reserved through the beats, when the strip itself steps aside, so the cards don't resize each move
+  if (!beating) dangerBand.current = !!danger
 
-  const g = tableGeom(F, Math.max(1, front.length), !!danger)
+  const plan = frontPlan(front, liveFront, ds.chapter === gs.chapter)
+  const g = tableGeom(F, Math.max(1, plan.length), dangerBand.current)
   const readOut = read?.i != null && front.includes(read.i) ? read.i : null
   // the read's card as the table draws it, for its way back (M24)
   const smallFace = (c: Card) => {
@@ -249,11 +255,12 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
       {danger && <DangerStrip F={F} g={g} d={danger} />}
 
       {/* the card being read flies out of the row, leaving its space empty (nothing slides), and flies back into it */}
-      {!shown.hideLayout && front.map((i, k) => {
+      {!shown.hideLayout && front.map(i => {
+        const k = plan.indexOf(i)
         const c = CARDS[ds.layout[i].cardId]
         const price = cardPrice(ds, me, c)
         const deal = shown.deal.get(i)
-        const out = i === readOut
+        const out = i === readOut || i === shown.told
         return (
           <FrontCardV2 key={`${ds.chapter}-${i}`} F={F} g={g} k={k} c={c} slot={i} mine={shownMyTurn && !ended}
             price={price.total} short={price.total > coinsOf(me)} chainFree={!!price.chained} flips={revealsIfTaken(ds, i)}
@@ -300,7 +307,7 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
         {beats.sheet && tab === 'table' && beats.board && <BeatSheetV2 F={F} sheet={beats.sheet} onSkip={beats.skip}>{beatMap}</BeatSheetV2>}
 
         {/* M38: the other player's move in a popup */}
-        {beats.popup && tab === 'table' && <PopupV2 key={beats.popup.key} F={F} st={gs} s={beats.popup.s} ms={beats.popup.ms} onClose={beats.closePopup} />}
+        {beats.popup && tab === 'table' && <PopupV2 key={beats.popup.key} F={F} st={gs} s={beats.popup.s} ms={beats.popup.ms} from={beats.popup.from} closing={beats.popup.closing} onClose={beats.closePopup} />}
 
         {/* M41: catching up */}
         {beats.catchUp && <CatchUpV2 F={F} st={gs} them={them} rows={beats.catchUp.rows} watchMs={beats.catchUp.watchMs} onWatch={beats.watch} onShow={beats.showTable} />}

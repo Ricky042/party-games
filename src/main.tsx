@@ -30,6 +30,8 @@ const DevicePreview = lazy(() => import('./screens/DevicePreview'))
 const DcMotionLab = lazy(() => import('./screens/DcMotionLab'))
 // The Duel for Middle-earth lab at /#/lotr-lab: one real screen in a set situation, for the checks against design.
 const LotrLab = lazy(() => import('./screens/LotrLab'))
+// The 7 Wonders Duel motion lab at /#/duel-lab.
+const DuelLab = lazy(() => import('./screens/DuelLab'))
 
 function Root() {
   const [hash, setHash] = useState(window.location.hash)
@@ -41,6 +43,7 @@ function Root() {
   if (hash.startsWith('#/devices')) return <Suspense fallback={null}><DevicePreview /></Suspense>
   if (hash.startsWith('#/dc-lab')) return <Suspense fallback={null}><DcMotionLab /></Suspense>
   if (hash.startsWith('#/lotr-lab')) return <Suspense fallback={null}><LotrLab /></Suspense>
+  if (hash.startsWith('#/duel-lab')) return <Suspense fallback={null}><DuelLab /></Suspense>
   if (DesignPreview && hash.startsWith('#/design')) return <Suspense fallback={null}><DesignPreview /></Suspense>
   return (
     <HashRouter>

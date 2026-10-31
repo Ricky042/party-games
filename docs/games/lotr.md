@@ -4,7 +4,7 @@ Repos Production, 2024 (Antoine Bauza and Bruno Cathala): 7 Wonders Duel's card 
 on top. Two players, the Fellowship and Sauron. Base game only (not the Allies expansion, not the Grond and Shire
 promo tiles). Beside Home's stack (since 2026-10-28, in Wingspan's place). Decisions: #186 to #192.
 
-**State (2026-10-28):** round 2 built from design's handoff (`design_handoff_party_games/final_A/lotr/v2/`, local,
+**State (2026-10-31):** the motion lab, every move of the other player told in the popup and a table that stands still are built (see "After round 3"). Before that (2026-10-28): round 2 built from design's handoff (`design_handoff_party_games/final_A/lotr/v2/`, local,
 "route A"): every screen redrawn at 430 × 932, 390 × 844 and 375 × 667 with drawn art on every card, Landmark, the map
 and each backdrop, and the motion M1–M46. Then the user's first playtest list (33 points): the fixes and the user's
 own calls are built (see "After round 2"), the rest is a message for design (`docs/briefs/lotr-round3.md`, not yet
@@ -39,9 +39,12 @@ sent). Checked in a browser at all three sizes. Not yet played on two phones.
     `view` (the words), `Reads` (token formulas, the Landmarks sheet, How to play), `SheetHead`.
   - Styles: `src/design/lotr-v2.css` (round 2, under `.lotr .v2`), with `lotr.css` and `lotr-table.css` still serving
     round 1's Landmarks sheet, How to play and the views list.
-- **The lab:** `/#/lotr-lab` lists the set situations (`lotrLabScenarios.ts`, each a seeded game played to its moment
-  through the rules, tested): lobby, each chapter, Priya's turn, each of C1–C8, D1–D3 (danger), each of E1–E5. Add
-  `&auto=1` to have the other seat play by itself, `&burst=N` to land N moves at once (catching up, M41).
+- **The motion lab:** `/#/lotr-lab` (also Home › Development tools): the real screen on a local table with a panel
+  (`MotionLabPanel.tsx`, shared with 7 Wonders Duel's). Pick a move of Priya's or a row situation (`LOTR_MOTION`) and ▶ Run
+  plays it through the rules; or any set situation (lobby, each chapter, each of C1–C8, D1–D3, E1–E5), to play by hand.
+  Watch from either seat, at half speed; the other seat answers its own choices, and can keep playing. All tested.
+- **One situation, no panel:** `/#/lotr-lab?s=<id>` (and `&seat=opponent`) for browser checks. Add `&auto=1` to have the
+  other seat play by itself, `&burst=N` to land N moves at once (catching up, M41).
 - **The layouts** are 7 Wonders Duel's Age I, II and III structures (`src/components/duel/shapes.ts`, shared): the
   rulebook's chapter diagrams match them slot for slot, face-up rows included.
 
@@ -255,6 +258,27 @@ kept it amber (2026-10-28), so wherever v3 says blue the app uses amber.
 - **CU1** (12c): while the app is in the background the beats wait; back in it, two or more of the other player's moves
   open the summary (one plays as PP1). A batch of two or more at once (a reconnect) does too.
 - **12a**: the danger strip stays on M34's rule (as built).
+
+## After round 3: the user's polish list (2026-10-31)
+
+The user's own calls, built (none of it is in design's frames):
+
+- **Every move of the other player opens the popup** (PP1), any colour, discards too, for its full 2.9 s: the card flies
+  from its slot into the window (as a read's does, leaving its space empty) and, when the popup times out or is tapped,
+  flies on from the window to where it goes (a discard burns where it stands in the window). This replaces M16's lift and
+  M38's "only a move that did more than one thing". A new event doesn't cut the popup short (the other player picking a
+  Region a second later), and the opening holds it. A red card's popup, its Region not chosen yet, says what's on offer.
+- **The table stands still** (`tableGeom`): the sky, road and structure always stand as for two rows of three, on every
+  turn. Four to six front cards take two rows; three or fewer float in one larger row in the middle of the same space
+  (two and one larger still). A danger strip takes its band from the cards (they shrink), not from the frame, and the band
+  stays reserved through a move's beats.
+- **No 2 × 2 → 3 × 1 → 2 × 2** (`frontPlan`): once a take has played, the rows are laid out for the move's result, so a card
+  it turns over has its place held. A take that reveals one card never reorders anything: that card always lands where
+  the taken one was. Otherwise the others slide once, straight to their new places in left-to-right order. Rows change
+  only when the result needs it (four cards, nothing revealed: three in one row).
+- **Rings are always drawn one by one,** on cards and in the layout (design wrote "3" and a ring above two).
+- **The layout's red strip** shows its Regions after "1⚑". On the smallest minis (375 × 667) there's no room for the flag too: the
+  count and Regions stay.
 
 ## Open
 

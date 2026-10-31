@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { LOTR_SITUATIONS, lotrSituation } from './lotrLabScenarios'
+import { LOTR_MOTION, LOTR_SITUATIONS, lotrSituation } from './lotrLabScenarios'
 
 // Each situation is a seeded game played to its moment; slower than a unit test.
 describe("Duel for Middle-earth's set situations", { timeout: 60_000 }, () => {
@@ -17,6 +17,16 @@ describe("Duel for Middle-earth's set situations", { timeout: 60_000 }, () => {
     }
     expect(lotrSituation('endRaces').winner?.by).toBe('races')
     expect(lotrSituation('endMost').winner?.by).toBe('regions')
+  })
+  it("each of the motion lab's moves builds, and its steps are legal", () => {
+    for (const e of LOTR_MOTION) {
+      let st = e.build()
+      for (const s of e.steps) {
+        const next = s.run(st)
+        expect(next, e.id).not.toBeNull()
+        st = next!
+      }
+    }
   })
   it('builds the same state every time', () => {
     expect(JSON.stringify(lotrSituation('chapter2'))).toBe(JSON.stringify(lotrSituation('chapter2')))

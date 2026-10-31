@@ -44,24 +44,49 @@ export function tableGeom(F: Frame, n: number, danger: boolean): TableGeom {
   const b2 = b1 + (c ? 48 : big ? 60 : 56)
   // rows 28 apart (v3, from 16), so a "Reveals n" tab clears the price badge of the card above
   const gap = 6, rg = 28
-  const capH = danger ? 40 : 0
+  const capH = 40
   const strH = c ? 76 : big ? 104 : 90
-  const need = b2 + (c ? 70 : 84) + (c ? 42 : 48) + strH + 26 + capH
-  const k = Math.max(1, n)
-  const oneW = Math.floor((W - 16 - (k - 1) * gap * 2) / k)
-  const rows = k === 1 ? [1] : oneW >= 100 ? [k] : [Math.ceil(k / 2), Math.floor(k / 2)]
-  const per = Math.max(...rows), nr = rows.length
-  const maxW = k === 1 ? (c ? 150 : 190) : Math.floor((W - 16 - (per - 1) * gap * 2) / per)
-  let ch = Math.floor(Math.min(k === 1 ? (c ? 210 : 270) : c ? 130 : 170, (cardB - need - (nr - 1) * rg) / nr))
-  const cw = Math.min(maxW, big ? 124 : 116 + (k === 1 ? 80 : 0), Math.round(ch / 1.2))
-  ch = Math.round(Math.min(ch, cw * 1.42))
-  const cards = cardB - nr * ch - (nr - 1) * rg
-  const capY = cards - capH - (c ? 8 : 4)
+  const need = b2 + (c ? 70 : 84) + (c ? 42 : 48) + strH + 26
+  /** a card for two rows in `room` px of height, `per` to the row */
+  const twoRows = (room: number, per: number) => {
+    const ch = Math.floor(Math.min(c ? 130 : 170, (room - rg) / 2))
+    const cw = Math.min(Math.floor((W - 16 - (per - 1) * gap * 2) / per), big ? 124 : 116, Math.round(ch / 1.2))
+    return { cw, ch: Math.round(Math.min(ch, cw * 1.42)) }
+  }
+  // the frame never moves (the user's call): the sky, the road and the structure always stand as for two rows of three
+  const frame = twoRows(cardB - need, 3)
+  const frameTop = cardB - 2 * frame.ch - rg
+  const capY = frameTop - (c ? 8 : 4)
   const strB = capY - 6
   const strT = strB - strH
   const sky = strT - 12
   const road = sky - (c ? 40 : 46)
-  return { bar, barH, ob: F.st + (c ? 0 : 2), obH: c ? 44 : 48, b1, b2, mw, mh, strT, strB, sky, road, capY, rows, cw, ch, cards, rg }
+  // the cards share what's left: a danger strip takes its band from them, not from the frame
+  const top = frameTop + (danger ? capH : 0)
+  const area = cardB - top
+  const k = Math.max(1, n)
+  const oneW = Math.floor((W - 16 - (k - 1) * gap * 2) / k)
+  const rows = k === 1 ? [1] : oneW >= 100 ? [k] : [Math.ceil(k / 2), Math.floor(k / 2)]
+  const base = { bar, barH, ob: F.st + (c ? 0 : 2), obH: c ? 44 : 48, b1, b2, mw, mh, strT, strB, sky, road, capY, rows, rg }
+  if (rows.length === 2) {
+    const { cw, ch } = twoRows(area, rows[0])
+    return { ...base, cw, ch, cards: cardB - 2 * ch - rg }
+  }
+  // one row: larger, floating in the middle of the two rows' space (as 7 Wonders Duel's row does)
+  const room = area - 13 // the price badge hangs under the card
+  const maxCw = k === 1 ? (c ? 150 : 190) : k === 2 ? (c ? 130 : big ? 170 : 150) : W
+  const cw = Math.min(oneW, maxCw, Math.round(room / 1.2))
+  const ch = Math.round(Math.min(room, cw * 1.42))
+  return { ...base, cw, ch, cards: Math.round(top + (area - ch) / 2) }
+}
+
+/**
+ * Which front cards the rows are laid out for, in order. Once a take has played, the row is already the move's result:
+ * the cards it will turn over keep their places open, so nothing closes up only to open again (the user's call). While
+ * a card still to go stands in the row, or the chapter is changing, the row is what shows.
+ */
+export function frontPlan(shown: number[], live: number[], sameChapter: boolean): number[] {
+  return sameChapter && shown.every(i => live.includes(i)) ? live : shown
 }
 
 /**

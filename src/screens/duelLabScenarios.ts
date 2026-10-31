@@ -8,6 +8,7 @@ import {
   buildDuelPlayer, buildInitialDuelState, buildFromDiscard, buildWonder, chooseProgress, chooseStarter, constructCard,
   destroyCard, discardCard, isAccessible, normalizeDuel, pickWonder, startDuel, wonderOpen,
 } from '../utils/duelLogic'
+import type { LabEntry } from './MotionLabPanel'
 
 export const DUEL_LAB_ME = 'sam'
 export const DUEL_LAB_THEM = 'priya'
@@ -27,7 +28,7 @@ export function duelLobby(): DuelState {
 }
 
 /** One move by whoever must move, chosen by the seeded hand (as the rules tests' whole games play). */
-function step(st: DuelState, r: () => number): DuelState {
+export function duelStep(st: DuelState, r: () => number): DuelState {
   if (st.phase === 'draft') return pickWonder(st, st.draft!.picker, st.draft!.offer[Math.floor(r() * st.draft!.offer.length)], r)!
   const pend = st.pending
   if (pend) {
@@ -53,7 +54,7 @@ export function playUntil(seed: number, stop: (st: DuelState) => boolean, startW
   for (let n = 0; n < 2000; n++) {
     if (stop(st)) return normalizeDuel(JSON.parse(JSON.stringify(st)))
     if (st.phase === 'ended') return null
-    st = step(st, r)
+    st = duelStep(st, r)
   }
   return null
 }
@@ -105,3 +106,54 @@ export function duelSituation(id: string): DuelState {
   if (!s) throw new Error(`no duel situation ${id}`)
   return s.build()
 }
+
+// ── the motion lab's moves (/#/duel-lab): a table set up for one of Priya's moves, which Run then plays ─────────────
+const priyasMove = (st: DuelState) => st.phase === 'playing' && st.turn === DUEL_LAB_THEM && !st.pending
+const frontOf = (st: DuelState) => st.structure.map((_, i) => i).filter(i => isAccessible(st, i) && st.structure[i].faceUp)
+type Move = (st: DuelState) => DuelState | null
+
+/** Priya's first front card that, built, does what `test` asks */
+const builds = (test: (next: DuelState, st: DuelState, i: number) => boolean): Move => st => {
+  for (const i of frontOf(st)) {
+    const next = constructCard(st, DUEL_LAB_THEM, i)
+    if (next && test(next, st, i)) return next
+  }
+  return null
+}
+
+function firstSeed(stop: (st: DuelState) => boolean, id: string): DuelState {
+  for (let seed = 1; seed <= 300; seed++) {
+    const st = playUntil(seed, stop)
+    if (st) return st
+  }
+  throw new Error(`duel lab ${id}: no seed reaches it`)
+}
+
+function move(id: string, title: string, note: string, mv: Move, group = 'Priya\'s moves'): LabEntry<DuelState> {
+  return { id, title, note, group, build: () => firstSeed(st => priyasMove(st) && !!mv(st), id), steps: [{ wait: 600, run: mv }] }
+}
+
+const faceUp = (st: DuelState) => st.structure.filter(s => s.faceUp && !s.taken).length
+
+export const DUEL_MOTION: LabEntry<DuelState>[] = [
+  move('mBuild', 'Priya builds a card', 'The banner names it; the card flies to her skyline and its building rises.', builds((n, st) => n.pawn === st.pawn && !n.pending)),
+  move('mDiscard', 'Priya discards', 'The card is thrown off the edge; her coins bump.', st => { const i = frontOf(st)[0]; return i == null ? null : discardCard(st, DUEL_LAB_THEM, i) }),
+  move('mWonder', 'Priya builds a Wonder', 'The card folds under her status plate; the moment follows.', st => {
+    const w = st.players[DUEL_LAB_THEM].wonders.find(x => wonderOpen(st, DUEL_LAB_THEM, x.wonderId))
+    const i = frontOf(st)[0]
+    return w && i != null ? buildWonder(st, DUEL_LAB_THEM, i, w.wonderId, seeded(3)) : null
+  }),
+  move('mPawn', 'The pawn steps', 'A red card: the pawn walks along the front line.', builds((n, st) => n.pawn !== st.pawn && n.militaryTokens.length === st.militaryTokens.length && n.phase === 'playing')),
+  move('mToken', 'A military token goes', 'The pawn reaches a token: it goes, and Sam loses the coins.', builds((n, st) => n.militaryTokens.length < st.militaryTokens.length && n.phase === 'playing')),
+  move('mPair', 'A pair of science symbols', 'The moment, then Priya takes a progress token.', builds(n => n.pending?.kind === 'progress')),
+  move('mReveal', 'A take turns a card over', 'The map\'s card flips, then it rises into the front row.', builds((n, st) => n.age === st.age && faceUp(n) >= faceUp(st))),
+  move('mAge', 'The Age\'s last card', 'The new Age\'s light fades in over the old, and its cards are dealt.', builds((n, st) => n.age !== st.age || n.pending?.kind === 'chooseStarter')),
+  move('mMilitary', 'Priya takes the capital', 'The last step, then the end screen.', builds(n => n.phase === 'ended' && n.winner?.by === 'military')),
+  move('mScience', 'Six symbols', 'The last symbol, then the end screen.', builds(n => n.phase === 'ended' && n.winner?.by === 'science')),
+]
+
+/** The lab's list: the moves above, then every set situation, to play by hand. */
+export const DUEL_LAB_ENTRIES: LabEntry<DuelState>[] = [
+  ...DUEL_MOTION,
+  ...DUEL_SITUATIONS.map(s => ({ id: s.id, title: s.title, note: s.note, group: 'Set situations', build: s.build, steps: [] })),
+]
