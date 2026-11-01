@@ -271,17 +271,22 @@ export function Bolt({ from, to, delay = 0, dur = 520, hold = 260 }: { from: { x
 }
 
 /** A card read in full going back to its place: it travels and shrinks there, turning over on the way, so the big card
- *  turns edge-on and the small one, drawn as that place draws it, turns in. `mask`: the fade its place has at the row's edge. */
+ *  turns edge-on and the small one, drawn as that place draws it, turns in. `mask`: the fade its place has at the row's edge, measured from 8 px left of the card. */
 export function TurnBackCard({ from, to, big, tile, dur, mask }: { from: Box; to: Box; big: HTMLElement; tile: HTMLElement; dur: number; mask?: string }) {
   const k = to.w / Math.max(1, from.w)
-  const half = dur / 2
+  // the turn starts at once and goes edge-on well before the halfway mark, so it reads as one move with the shrinking
+  const first = dur * 0.4, second = dur - first
+  // room round the small card for its shadow, inside the fade (a mask cuts off what's outside its box)
+  const pad = 8
   return (
     <div className={anim('arc', dur, 0, 'out')} style={{ ...place(to), zIndex: 2, willChange: 'transform, opacity', ...timing(dur, 0, { ...travelIn(from, to), '--o0': 1, '--lift': '16px' }) }}>
       <div style={{ position: 'absolute', inset: 0, perspective: 900 }}>
-        <div className={anim('flip-a', half, 0, 'in', true)} style={{ position: 'absolute', inset: 0, ...timing(half, 0) }}>
+        <div className={anim('flip-a', first, 0, 'linear', true)} style={{ position: 'absolute', inset: 0, ...timing(first, 0) }}>
           <div style={{ position: 'absolute', left: '50%', top: '50%', width: from.w, height: from.h, transform: `translate(-50%, -50%) scale(${k})` }}><Copy el={big} /></div>
         </div>
-        <div className={anim('flip-b', half, half, 'out')} style={{ position: 'absolute', inset: 0, ...(mask ? { maskImage: mask, WebkitMaskImage: mask } : {}), ...timing(half, half) }}><Copy el={tile} /></div>
+        <div className={anim('flip-b', second, first, 'out')} style={{ position: 'absolute', inset: 0, ...timing(second, first) }}>
+          <div style={{ position: 'absolute', inset: -pad, padding: pad, boxSizing: 'border-box', ...(mask ? { maskImage: mask, WebkitMaskImage: mask } : {}) }}><Copy el={tile} /></div>
+        </div>
       </div>
     </div>
   )

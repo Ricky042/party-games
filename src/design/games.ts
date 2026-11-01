@@ -184,7 +184,7 @@ export const GAMES: GameFlavor[] = [
   // ignores the lamp. Hue 222 ("lapis") keeps 25° from every game on main; Root (designed, not on main) asked for
   // 230: see the handoff's §11, Q1. The box lid is a sun rising behind a skyline (cardBacks 'horizon').
   // Fifth on Home's stack since 2026-10-17 (it was beside the stack).
-  { id: 'duel', name: '7 Wonders Duel', shortName: '7 Wonders', players: '2', shelf: 'main',
+  { id: 'duel', name: '7 Wonders Duel', shortName: '7 Wonders Duel', players: '2', shelf: 'main',
     blurb: 'Two rival cities, three Ages, one structure of cards between you.',
     hue: 222, emblem: 'duel', cardBack: 'horizon',
     lamp: {

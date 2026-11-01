@@ -863,8 +863,8 @@ export function closeSteps(root: HTMLElement, ghosts: PlanCtx['ghosts'], name: s
   let mask: string | undefined
   if (row?.style.maskImage || row?.style.getPropertyValue('-webkit-mask-image')) {
     const r = measureEl(root, row)
-    const pc = (x: number) => ((x - to.x) / to.w * 100).toFixed(1) + '%'
-    mask = `linear-gradient(90deg, #000 ${pc(r.x + r.w * 0.82)}, transparent ${pc(r.x + r.w)})`
+    const px = (x: number) => (x - to.x + 8).toFixed(1) + 'px'
+    mask = `linear-gradient(90deg, #000 ${px(r.x + r.w * 0.82)}, transparent ${px(r.x + r.w)})`
   }
   b.holdUntil(T.zoom, name)
   b.ghost(0, T.zoom + 20, <TurnBackCard from={from} to={to} big={copy} tile={tile} dur={T.zoom} mask={mask} />)

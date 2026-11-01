@@ -1197,10 +1197,10 @@ export function SpreadView(p: { title: string; piles: SpreadPile[]; start: strin
               <span style={{ fontFamily: font.display, fontSize: 40, color: color.card, WebkitTextStroke: '1.5px ' + color.ink }}>{pile.hidden}</span>
             </div>
           ) : cur ? (<>
-            {list.length > 1 ? peekCard(underNext, list[(i + 1) % list.length].card, 1) : null}
+            {list.length > 1 ? peekCard(underNext, list[(i + 1) % list.length].card, 0) : null}
             <div key={pile.id + ':' + cur.key} ref={focusEl} data-dc="spreadFocus" role="button" aria-label={'Read ' + cur.card.name} onClick={() => p.onCard(cur.key, pile.id)}
               className={moved.how === 'pile' || moved.how === 'peel' ? undefined : 'dc-anim ' + (moved.how === 'swipe' ? 'dc-fly dc-ease-out' : 'dc-rise dc-ease-snap')}
-              style={{ position: 'relative', width: Math.round(FW * fk), height: Math.round(FH * fk), flex: 'none', cursor: 'pointer', ...mo(moved.how === 'swipe'
+              style={{ position: 'relative', zIndex: 1, width: Math.round(FW * fk), height: Math.round(FH * fk), flex: 'none', cursor: 'pointer', ...mo(moved.how === 'swipe'
                 ? { '--d': '300ms', '--t': '60ms', '--dx': (moved.dir * 160) + 'px', '--r0': (moved.dir * 8) + 'deg', '--o0': 0, '--k0': 1.03 }
                 : { '--d': '380ms', '--t': moved.how === 'open' ? '400ms' : '300ms', '--y': '60px' }) }}>
               <div style={{ position: 'absolute', left: 0, top: 0, width: FW, height: FH, transform: `scale(${fk})`, transformOrigin: '0 0' }}>

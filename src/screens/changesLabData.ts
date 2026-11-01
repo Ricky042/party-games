@@ -37,7 +37,36 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 221, date: '2026-11-01',
+    decision: 222, date: '2026-11-01',
+    subject: 'Justice League Dark: Back turns sooner with its shadow, the next card under a swipe again; 7 Wonders Duel’s full name on Home',
+    changes: [
+      {
+        title: 'Back turns sooner, and its shadow stays',
+        was: 'The turn started slowly and late, and the card’s shadow appeared only as it landed, which flickered.',
+        what: 'The card starts turning as soon as you press Back and is edge-on well before halfway. It carries its shadow all the way in.',
+        tries: [
+          { label: 'Close a card', lab: 'jld', entry: 'jld-circle', look: 'Hide the panel. Tap Channel the Green, then press Back. The turn should begin at once, and the hard black shadow at the card’s lower right should be there through the second half of the turn, with no change as it lands.' },
+        ],
+      },
+      {
+        title: 'Going down the stack',
+        was: 'As you started to swipe a card away, the next card jumped up on top of it.',
+        what: 'The next card stays underneath, and the card you’re swiping stays on top until it’s gone.',
+        tries: [
+          { label: 'Swipe forward', lab: 'jld', entry: 'jld-circle', look: 'On your phone: hide the panel, tap your seat, then YOUR CARDS. Drag the big card slowly left: it stays on top, and the next card shows only where it has moved away. Press the right arrow too: same thing.' },
+        ],
+      },
+      {
+        title: '7 Wonders Duel on Home',
+        was: 'Home called the game 7 Wonders.',
+        what: 'Home now says 7 Wonders Duel.',
+        tries: [],
+        links: [{ label: 'Open Home', href: '#/', look: 'Find the game on Home’s stack: its box should read 7 Wonders Duel on one line, not cut off.' }],
+      },
+    ],
+  },
+  {
+    decision: 221, hash: '89fe5cd', date: '2026-11-01',
     subject: 'Justice League Dark: Back turns the card over, going back brings a card on top, a Seal’s draw shown, a watched Seal in the middle, END TURN straight to watching',
     changes: [
       {
