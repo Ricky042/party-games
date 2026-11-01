@@ -197,9 +197,9 @@ describe('DC motion: Justice League Dark (round 3)', () => {
     expect(p.pieces).toEqual(expect.arrayContaining(['Sfx', 'FlyingCard', 'RefillFlip']))
     expect(p.pieces.filter(x => x === 'RefillFlip')).toHaveLength(1)
   })
-  it('a Surge from your table: a beam to TO THE RACK', () => {
+  it('a Surge from your table: a bolt of lightning to TO THE RACK', () => {
     const p = plan([{ kind: 'surge', card: 'ember#0', slot: 5 }], { ...night, now: screen([['toRack', box(130, 720, 230, 52)], ['table', box(0, 150, 375, 320)]]) })
-    expect(p.pieces).toEqual(expect.arrayContaining(['ZipLine', 'Sfx']))
+    expect(p.pieces).toEqual(expect.arrayContaining(['Bolt', 'Sfx']))
   })
   it('the hand-over: a comet runs from the last player\'s pill to the next', () => {
     const p = plan([{ kind: 'turn', by: 'p1' }], { ...night, turnBefore: 'p0' })

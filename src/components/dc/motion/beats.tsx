@@ -6,9 +6,9 @@ import type { CardFaceData } from '../types'
 import type { DcMotionEntry } from './logKinds'
 import type { Box, Snapshot } from './anchors'
 import { A, centre, findEl, findPrefix, hold, kick, kickEl, release } from './anchors'
-import { powerGate } from './powerGate'
+import { powerGate, sealGate } from './powerGate'
 import type { Step } from './sequencer'
-import { Beacon, BonusTag, CardBack, Coins, Comet, Cracks, Shatter, ShowPanel, DiscFlip, FloatTag, FlyingCard, Glint, GlyphFlight, HeldCard, LineBurst, Motes, PillBody, RaysBurst, RefillFlip, RewardRead, Ring, Sfx, Sigil, Stamp, Streak, TornCard, TravelTag, TurnBanner, Veil, WhiteFlash, ZipLine, boxAt } from './pieces'
+import { Beacon, Bolt, BonusTag, CardBack, Coins, Comet, Copy, Cracks, Shatter, ShowPanel, DiscFlip, FloatTag, FlyingCard, Glint, GlyphFlight, HeldCard, LineBurst, Motes, PillBody, RaysBurst, RefillFlip, RewardRead, Ring, ScreenCopy, Sfx, Sigil, Stamp, Streak, TornCard, TravelTag, TurnBanner, Veil, WhiteFlash, ZipLine, boxAt } from './pieces'
 import { night as nightTone } from '../tokens'
 import { T, ms } from './timing'
 import { viewH, viewW } from '../../../design/simulate'
@@ -166,7 +166,6 @@ function play(b: Beat, e: DcMotionEntry) {
     b.kick(T.play + T.travel, A.burst, 'pop', 220, 'snap', { '--kp': 1.18 })
     if (c.night) {
       b.ghost(T.play + T.travel, 520, <LineBurst at={centre(burst)} n={12} r0={30} r1={90} />)
-      if (c.now.has('table')) b.kick(T.play + T.travel + 40, 'table', 'pop', 700, 'inout', { '--kp': 1.025 })
     }
   }
   if (c.night && e.by === c.me && inst.startsWith('mysticRitual')) ritualAnswers(b)
@@ -320,8 +319,16 @@ function sealBeat(b: Beat, e: DcMotionEntry, k = 0, of = 1) {
   const toName = e.by === c.me && c.now.has(A.scorePile) ? A.scorePile : A.seat(e.by)
   const to = c.now.get(toName) ?? seatOf(c, e.by)
   if (!to) return 0
-  let from = c.prev.get(A.hand(inst)) ?? findPrefix(c.prev, 'table:' + inst + '@')?.[1] ?? (slot >= 0 ? c.prev.get(A.lineUp(slot)) : undefined)
-  let t0 = k * 80
+  // Sealed from play in the same move as its play (a Revert): from where it lands on the circle, once it has landed, not
+  // from the card you opened to play it
+  const landing = e.from === 'played' && !findPrefix(c.prev, 'table:' + inst + '@') ? findPrefix(c.now, 'table:' + inst + '@')?.[1] : undefined
+  let from = landing ?? c.prev.get(A.hand(inst)) ?? findPrefix(c.prev, 'table:' + inst + '@')?.[1] ?? (slot >= 0 ? c.prev.get(A.lineUp(slot)) : undefined)
+  // from the Line-Up: the small tile itself lifts and flies, as it was drawn when you pressed SEAL
+  const tile = slot >= 0 ? c.copies?.get(A.lineUp(slot)) : undefined
+  // your score pile counts it, and SEALED shows, once it has landed
+  const mine = e.by === c.me
+  if (mine && k === 0) b.steps.push({ at: 0, now: true, run: () => sealGate.hold(of) })
+  let t0 = k * 80 + (landing ? T.play : 0)
   if (!from && (e.from === 'mainDeck' || e.from === 'deck')) {
     // off a pile: the top card rises to mid-screen (360 Out), turns face up (140 + 160), holds, then Seals
     const pileName = e.from === 'mainDeck' ? A.mainDeck : A.deck
@@ -342,7 +349,7 @@ function sealBeat(b: Beat, e: DcMotionEntry, k = 0, of = 1) {
   const variant = from && from.w > 150 && from.h < 120 ? 'row' : from && from.w > 120 ? 'tile' : 'mini'
   if (from) {
     // the lift, with the mystic edge; it folds away into the glyph at +360
-    b.ghost(t0, 360, <HeldCard card={c.face(inst)} variant={variant} box={from}>
+    b.ghost(t0, 360, <HeldCard card={c.face(inst)} variant={variant} copy={tile} box={from}>
       <div style={{ position: 'absolute', inset: -3, border: '3px solid ' + nightTone.mystic, borderRadius: 6, boxShadow: '0 0 16px rgba(143,211,208,.75)', pointerEvents: 'none' }} />
     </HeldCard>)
     // the magic circle behind the card, appearing with it (unless it already came with the card off a pile)
@@ -354,7 +361,7 @@ function sealBeat(b: Beat, e: DcMotionEntry, k = 0, of = 1) {
   const fuse = c.night && of > 1
   const core = table ? centre(table) : centre(screenMid(c, 0, 0))
   // the card folds smaller and turns as it flies (as design draws it), into the medal, or into the fusion's core
-  if (from) b.ghost(t0 + 360, 440, <FlyingCard card={c.face(inst)} variant={variant} from={from} to={boxAt(fuse ? core : m, 18, 24)} mode="out" dur={fuse ? 380 : 400} lift={50} r1={-28} ease="in" />)
+  if (from) b.ghost(t0 + 360, 440, <FlyingCard card={c.face(inst)} variant={variant} body={tile ? <Copy el={tile} /> : undefined} from={from} to={boxAt(fuse ? core : m, 18, 24)} mode="out" dur={fuse ? 380 : 400} lift={50} r0={-28} ease="in" />)
   else b.ghost(t0 + 360, 420, <GlyphFlight from={f} to={fuse ? core : m} dur={fuse ? 380 : 400} />)
   if (fuse) {
     if (k < of - 1) return t0 + 760
@@ -372,6 +379,7 @@ function sealBeat(b: Beat, e: DcMotionEntry, k = 0, of = 1) {
   // one impact for the batch, on the medal (or the seat)
   function impact(hit: number) {
   const to = dest
+  if (mine) b.at(hit - 40, () => sealGate.release(of))
   b.kick(hit - 40, toName, 'pop', 360, 'snap', { '--kp': 1.3 })
   b.ghost(hit - 40, 520, <Motes at={m} n={12} spread={Math.max(40, to.w)} />)
   b.ghost(hit - 40, 360, <Ring at={m} size={to.w * 1.6} tone="mystic" dur={320} />)
@@ -384,8 +392,8 @@ function sealBeat(b: Beat, e: DcMotionEntry, k = 0, of = 1) {
 
 /** Justice League Dark: Surge (round 3 §5). On the rack: the main deck pile (on the LINE-UP line) jolts, SURGE! in
  *  mystic ink, the other tiles knock 35 apart (the grid re-flows round the new place: planBatch's FLIP), the top card
- *  flies from the pile into the new place turning (220 In) and flips face up (160). Off the rack (your table): a mystic
- *  beam from the circle's foot to TO THE RACK, which slams and takes its "+1 LINE-UP" badge. */
+ *  flies from the pile into the new place turning (220 In) and flips face up (160). Off the rack (your table): a bolt of
+ *  lightning from the circle's foot to TO THE RACK, which slams and takes its "+1 LINE-UP" badge. */
 function surgeBeat(b: Beat, e: DcMotionEntry) {
   const c = b.c
   const row = e.slot !== undefined ? c.now.get(A.lineUp(e.slot)) : undefined
@@ -395,12 +403,14 @@ function surgeBeat(b: Beat, e: DcMotionEntry) {
     if (!btn) return 0
     const from = table ? { x: centre(table).x, y: table.y + table.h - 12 } : { x: centre(btn).x, y: btn.y - 120 }
     const end = { x: centre(btn).x, y: btn.y + 6 }
-    b.ghost(0, 520, <ZipLine from={from} to={end} dur={420} width={5} tone={nightTone.mystic} />)
-    b.ghost(380, 520, <Motes at={end} n={10} spread={34} />)
-    b.kick(420, 'toRack', 'slam', 220, 'snap', { '--k': 1.12, '--ra': '0deg', '--rb': '0deg' })
-    if (c.now.has('rackBadge')) b.kick(460, 'rackBadge', 'slam', 220, 'snap', { '--k': 1.8, '--ra': '-10deg', '--rb': '0deg' })
-    b.ghost(420, 760, <Sfx text="SURGE!" at={{ x: end.x, y: btn.y - 34 }} size={28} rb={-6} mystic out={420} />)
-    return 900
+    const strike = 520
+    b.ghost(0, strike + 500, <Bolt from={from} to={end} dur={strike} />)
+    b.ghost(strike - 20, 520, <Motes at={end} n={16} spread={60} />)
+    b.ghost(strike - 20, 480, <Ring at={end} size={150} tone="mystic" dur={440} />)
+    b.kick(strike, 'toRack', 'slam', 240, 'snap', { '--k': 1.16, '--ra': '0deg', '--rb': '0deg' })
+    if (c.now.has('rackBadge')) b.kick(strike + 40, 'rackBadge', 'slam', 220, 'snap', { '--k': 1.8, '--ra': '-10deg', '--rb': '0deg' })
+    b.ghost(strike, 760, <Sfx text="SURGE!" at={{ x: end.x, y: btn.y - 40 }} size={36} rb={-6} mystic out={420} />)
+    return strike + 620
   }
   const pile = c.now.get(A.mainDeck)
   const slot = e.slot!
@@ -806,6 +816,16 @@ function reflow(b: Beat) {
   }
 }
 
+export const screenCopy = (el: HTMLElement, how: 'leave' | 'fade' | undefined, dur: number) => <ScreenCopy el={el} how={how} dur={dur} />
+
+/** A card read in full, closed with Back: it shrinks back onto the place you opened it from. */
+export function closeSteps(root: HTMLElement, ghosts: PlanCtx['ghosts'], name: string, from: Box, to: Box, copy: HTMLElement) {
+  const b = new Beat({ root, ghosts } as PlanCtx, 0)
+  b.holdUntil(T.zoom, name)
+  b.ghost(0, T.zoom + 20, <FlyingCard body={<Copy el={copy} />} from={from} to={to} mode="out" dur={T.zoom} lift={16} ease="out" opaque />)
+  return { steps: b.steps, total: ms(T.zoom + 40) }
+}
+
 // ── the batch ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -891,9 +911,16 @@ const gapsFilled = (c: PlanCtx) => c.lineUpNow.map((x, i) => (x && !c.lineUpBefo
 
 function leaveHand(b: Beat, e: DcMotionEntry) {
   const c = b.c, inst = e.card!
-  const from = c.prev.get(A.hand(inst)) ?? c.prev.get(A.cover)
+  // a card a choice showed you in full (the top of your deck): that card, from there
+  const shown = c.prev.get('shown:' + inst)
+  const from = c.prev.get(A.hand(inst)) ?? shown ?? c.prev.get(A.cover)
   const to = e.kind === 'topdeck' ? c.now.get(A.deck) : discardOf(c, e.by)
   if (!from || !to) return 0
+  if (shown && !c.prev.get(A.hand(inst))) {
+    b.ghost(0, 560, <FlyingCard card={c.face(inst)} variant="full" from={from} to={small(to)} mode="out" dur={520} lift={50} r0={-14} />)
+    if (c.now.has(A.discard)) b.kick(520, A.discard, 'slam', 200, 'snap', { '--k': 1.4, '--ra': '0deg', '--rb': '0deg' })
+    return 720
+  }
   const chip = e.source ? c.now.get('ability:' + e.source) : undefined
   if (c.night && chip && e.by === c.me) {
     const cp = centre(chip)

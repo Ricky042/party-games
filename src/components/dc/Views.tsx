@@ -172,6 +172,8 @@ export function HandView(p: {
   handGap?: boolean; handGlow?: string
   /** Justice League Dark: your next hand shown face down (the end of your turn) */
   handBacks?: boolean
+  /** Justice League Dark: how far the hand row is swiped, kept while the row is off screen */
+  handScroll?: React.MutableRefObject<number>
   /** Justice League Dark: the discard's top card (its picture on the tiny pile), and how many cards joined the rack
    *  while you were on your table (TO THE RACK's "+n LINE-UP" badge) */
   discardTop?: CardFaceData | null; rackNew?: number
@@ -191,7 +193,7 @@ export function HandView(p: {
         : <><span data-dc="deck">Deck <RollingNumber value={p.deck} flash /></span> · <span data-dc="discard">Discard <RollingNumber value={p.discard} flash /></span></>}>
         YOUR HAND · <RollingNumber value={p.hand.length} />
       </Label>
-      {p.hand.length ? (dark ? <HandRow cards={p.hand} onCard={p.onCard} short={p.compact} gap={p.handGap} glow={p.handGlow} backs={p.handBacks} /> : <Hand fill cards={p.hand} onCardPress={p.onCard} />) : (
+      {p.hand.length ? (dark ? <HandRow cards={p.hand} onCard={p.onCard} short={p.compact} gap={p.handGap} glow={p.handGlow} backs={p.handBacks} scroll={p.handScroll} /> : <Hand fill cards={p.hand} onCardPress={p.onCard} />) : (
         <div style={{ flex: '1 1 0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 15, color: onGround.muted }}>Your hand is empty. Off to the rack.</div>
       )}
       <BottomBar>
@@ -448,7 +450,7 @@ export function ChoiceView(p: {
   // the options' buttons are sized for a card drawn in full above them
   const big = p.cards.length === 1 || (dark && !p.cards.length)
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 45 }}>
+    <div data-dc="page" style={{ position: 'fixed', inset: 0, zIndex: 45 }}>
       <DcFrame>
         {/* the header, centred: the card asking (tap to read), its name and the question */}
         {p.onLook ? <div style={{ flex: 'none', display: 'flex', margin: '-4px 0 -8px' }}><Pill onPress={p.onLook}>← Look at the table</Pill></div> : null}
@@ -474,7 +476,7 @@ export function ChoiceView(p: {
               // picture gives up height first on a short phone. Justice League Dark draws the asking card (Mystic
               // Ritual's Surge or not) the same way when the choice has no card of its own.
               <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center' }}>
-                <CardFace card={p.cards[0]?.card ?? p.source} variant="full" sfx={false} style={{ width: Math.min(viewW() - 32, 360), maxHeight: '100%', boxShadow: shadow.major }} />
+                <CardFace card={p.cards[0]?.card ?? p.source} anchor={p.cards[0] ? 'shown:' + p.cards[0].key : undefined} variant="full" sfx={false} style={{ width: Math.min(viewW() - 32, 360), maxHeight: '100%', boxShadow: shadow.major }} />
               </div>
             ) : p.cards.length ? (
               <Hand align="start" maxRow={112} cards={p.cards.map(c => ({ key: c.key, card: c.card }))} onCardPress={p.onRead} onCardRead={p.onRead} style={{ flex: 'none' }} />

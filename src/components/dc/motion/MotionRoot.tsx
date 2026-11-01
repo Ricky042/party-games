@@ -58,7 +58,7 @@ export const MotionRoot = forwardRef<MotionRootHandle, {
         {children}
         {/* Under every takeover and overlay (the attack, a reveal, a choice, an opened card, sheets: 43 and up) and above
             the screens: what happens on the table plays beneath a takeover, never over it. */}
-        <div aria-hidden style={{ position: 'absolute', inset: 0, zIndex: 42, pointerEvents: 'none', overflow: 'hidden' }}>
+        <div aria-hidden data-dc-ghosts="" style={{ position: 'absolute', inset: 0, zIndex: 42, pointerEvents: 'none', overflow: 'hidden' }}>
           {ghosts.map(g => <React.Fragment key={g.id}>{g.node}</React.Fragment>)}
         </div>
         {locked ? <div onPointerDown={onSkip} style={{ position: 'absolute', inset: 0, zIndex: 71 }} /> : null}

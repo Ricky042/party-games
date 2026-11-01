@@ -202,4 +202,10 @@ export const JLD_SCENARIOS: LabScenario[] = [
     build: () => { const s = table(); P(s, 'p0').hand = ['punchJld#60', 'channelTheGreen#60', 'ankhPortal#60', 'vulnerabilityJld#60', 'punchJld#61']; return s },
     steps: [play('p0', 'punchJld#60', 400), play('p0', 'channelTheGreen#60', 700), play('p0', 'ankhPortal#60', 700), buyLine('p0', 'papaMidnite#60', 900)],
   },
+  {
+    id: 'jld-discard-top', title: '25 · Discard the top of your deck', me: 'p0',
+    note: 'You are Madame Xanadu. Run uses her ability: the top card of your deck turns in, full size, with Discard it and Leave it. Tap Discard it: the page slides away and that card flies down to the tiny discard pile, which slams.',
+    build: () => { const s = table(); P(s, 'p0').deck = ['ankhPortal#61', 'punchJld#61', 'punchJld#62']; return s },
+    steps: [{ wait: 500, run: s => { const a = dcAbilities(s, 'p0')[0]; return a ? activateDcAbility(s, 'p0', a.key) : null } }],
+  },
 ]

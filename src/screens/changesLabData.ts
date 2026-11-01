@@ -37,7 +37,83 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 217, date: '2026-11-01',
+    decision: 218, date: '2026-11-01',
+    subject: 'Justice League Dark: ten motion fixes from the phone',
+    changes: [
+      {
+        title: 'Back from a card read in full',
+        was: 'Pressing Back cut straight to your hand, with no motion, and your place in a swiped hand row was lost.',
+        what: 'The big card shrinks back onto its place in your hand (or its tile or stack on the rack), and the hand row stays swiped where it was.',
+        tries: [],
+        links: [{ label: 'Open Justice League Dark’s lab', href: '#/dc-lab/jld', look: 'Pick 1 and hide the panel. Swipe your hand along, tap a card, then press Back. The card should shrink onto its own place, with the row where you left it.' }],
+      },
+      {
+        title: 'The stacks in Your cards',
+        was: 'The small stacks across the top had the top of their outline cut off, except the one selected. It showed in Safari.',
+        what: 'Every stack is drawn whole, selected or not.',
+        tries: [],
+        links: [{ label: 'Open Justice League Dark’s lab', href: '#/dc-lab/jld', look: 'Pick 18 and hide the panel. Tap your seat, then YOUR CARDS. Look at the top edge of the SCORE stack: its pale outline should go all the way round.' }],
+      },
+      {
+        title: 'The arrows in Your cards',
+        was: 'The arrows were drawn from the font, which chops their points, and they sat close to the screen’s edge.',
+        what: 'The arrows are drawn shapes with full points, a little further in from the edge. The circles around them were whole in both browsers tried, so check these on your phone.',
+        tries: [],
+        links: [{ label: 'Open Justice League Dark’s lab', href: '#/dc-lab/jld', look: 'In Your cards on 18, pick a pile with several cards. Look at the arrows beside the big card: full points, and the whole circle on screen.' }],
+      },
+      {
+        title: 'Discarding the top of your deck',
+        was: 'Choosing Discard it after a reveal showed nothing: the card was just gone.',
+        what: 'The revealed card flies down from where it was shown to the discard pile, which slams.',
+        tries: [],
+        links: [{ label: 'Open Justice League Dark’s lab', href: '#/dc-lab/jld', look: 'Pick 25 and press Run. When the top card shows, tap Discard it. It should fly to the tiny discard pile beside your hand’s label.' }],
+      },
+      {
+        title: 'A Surge from your table',
+        was: 'A thin line ran to TO THE RACK, quickly and easily missed.',
+        what: 'A thick forked bolt of lightning strikes down from the circle to TO THE RACK, a little slower, with a bigger SURGE! where it lands.',
+        tries: [],
+        links: [{ label: 'Open Justice League Dark’s lab', href: '#/dc-lab/jld', look: 'Pick 15 and press Run. Watch the bolt draw itself down over your hand, then the button slam and take its +1 LINE-UP badge.' }],
+      },
+      {
+        title: 'SEALED waits for the card',
+        was: 'The SEALED banner and the count on your medal changed as soon as the card set off.',
+        what: 'Both wait until the card has landed in your score pile.',
+        tries: [],
+        links: [{ label: 'Open Justice League Dark’s lab', href: '#/dc-lab/jld', look: 'Pick 2, hide the panel and play Soul Siphon yourself. Seal a card and watch: the count goes up and the banner rises only when the card arrives.' }],
+      },
+      {
+        title: 'Sealing from the Line-Up',
+        was: 'After SEAL IT, the big card was what lifted and flew, over the rack.',
+        what: 'The small tile from the Line-Up lifts and flies, as it was drawn. Tapping a tile still opens it to read first; the SEAL strip on the tile skips that.',
+        tries: [],
+        links: [{ label: 'Open Justice League Dark’s lab', href: '#/dc-lab/jld', look: 'On 2, tap a tile, then SEAL IT. You should see the rack straight away, with the small tile lifting off its place, then its magic circle and flight.' }],
+      },
+      {
+        title: 'The seal dial',
+        was: 'A tiny gap in the blue could show at the top of the dial on your hand screen. It did not show in the browsers tried, so this fixes the likely cause: check it on your phone.',
+        what: 'A full dial is now one plain colour, so nothing can show at the top.',
+        tries: [],
+        links: [{ label: 'Open Justice League Dark’s lab', href: '#/dc-lab/jld', look: 'Pick 1 and hide the panel. Look closely at the top of the round seal dial on the circle: the blue should be unbroken.' }],
+      },
+      {
+        title: 'Screens turn instead of cutting',
+        was: 'A choice (Papa Midnite, Billy Batson’s Transform), Seal mode and the Transform and Revert screens replaced the table with a jump, about a second and a half after the play.',
+        what: 'A choice comes about a second after the play and slides in as a page, then slides off when you answer. Seal mode slides in from your hand. Transform and Revert open as a circle, and a Revert waits for its card to land.',
+        tries: [],
+        links: [{ label: 'Open Justice League Dark’s lab', href: '#/dc-lab/jld', look: 'On 3 and 5, hide the panel and play the card yourself: the choice slides in from the right. Answer it on 3 and it slides off as the card flies. On 6, play Shazam!: the card lands and Seals, then REVERT opens as a circle.' }],
+      },
+      {
+        title: 'The circle holds still',
+        was: 'The whole ritual circle pulsed each time Power was added.',
+        what: 'It stays still; only the number in the middle reacts.',
+        tries: [],
+        links: [{ label: 'Open Justice League Dark’s lab', href: '#/dc-lab/jld', look: 'Pick 12 and press Run. As each +2 lands, the rings and cards should not move.' }],
+      },
+    ],
+  },
+  {
+    decision: 217, hash: 'f9b1fc1', date: '2026-11-01',
     subject: 'Harmonies: our cards drop the diamond and the row of four, with four new habitats',
     changes: [
       {

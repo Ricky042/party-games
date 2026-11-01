@@ -17,6 +17,23 @@ export const powerGate = {
   clear() { if (held) { held = 0; emit() } },
 }
 
+// A Seal of yours likewise: the card is on its way to the score pile, which counts it, and says SEALED, once it lands.
+let sealed = 0
+const sealSubs = new Set<() => void>()
+const sealEmit = () => sealSubs.forEach(f => f())
+const sealSubscribe = (f: () => void) => { sealSubs.add(f); return () => { sealSubs.delete(f) } }
+
+export const sealGate = {
+  hold(n: number) { sealed += n; sealEmit() },
+  release(n: number) { sealed = Math.max(0, sealed - n); sealEmit() },
+  clear() { if (sealed) { sealed = 0; sealEmit() } },
+}
+
+/** How many of your Seals are still in the air. */
+export function useSealsInFlight() {
+  return useSyncExternalStore(sealSubscribe, () => sealed, () => 0)
+}
+
 /** The Power to show: the real count less whatever is still travelling to it. */
 export function useShownPower(value: number) {
   const h = useSyncExternalStore(subscribe, () => held, () => 0)

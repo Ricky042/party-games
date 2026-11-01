@@ -24,6 +24,19 @@ export const A = {
   scorePile: 'scorePile',
 } as const
 
+/** A copy of something on screen, to draw in the ghost layer: no anchors (that layer is measured too), no motion classes
+ *  (they'd replay), and it keeps how far each row was swiped. */
+export function stillCopy(el: HTMLElement): HTMLElement {
+  const k = el.cloneNode(true) as HTMLElement
+  const from = [el, ...el.querySelectorAll<HTMLElement>('*')], to = [k, ...k.querySelectorAll<HTMLElement>('*')]
+  to.forEach((x, i) => {
+    x.removeAttribute('data-dc')
+    if (x.classList.length) [...x.classList].filter(c => c.startsWith('dc-')).forEach(c => x.classList.remove(c))
+    if (from[i].scrollLeft) x.setAttribute('data-scroll-x', String(from[i].scrollLeft))
+  })
+  return k
+}
+
 export const findEl = (root: HTMLElement | null, name: string) =>
   root ? root.querySelector<HTMLElement>('[data-dc="' + (typeof window.CSS?.escape === 'function' ? CSS.escape(name) : name) + '"]') : null
 
@@ -35,7 +48,10 @@ function pageBox(e: HTMLElement): Box {
 
 export function measureEl(root: HTMLElement, e: HTMLElement): Box {
   const r = pageBox(root), b = pageBox(e)
-  return { x: b.x - r.x, y: b.y - r.y, w: b.w, h: b.h }
+  let x = b.x - r.x, y = b.y - r.y
+  // where it's drawn now: a row you've swiped has moved it (offsets alone say where it would be unscrolled)
+  for (let n = e.parentElement; n && n !== root; n = n.parentElement) { x -= n.scrollLeft; y -= n.scrollTop }
+  return { x, y, w: b.w, h: b.h }
 }
 
 export function measure(root: HTMLElement | null, name: string): Box | null {

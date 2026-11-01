@@ -6,11 +6,11 @@ import type { CardFaceData } from '../types'
 import type { DcMotionEntry } from './logKinds'
 import type { MotionRootHandle } from './MotionRoot'
 import type { Box, Snapshot } from './anchors'
-import { A, findEl, kickEl, measure, snapshot, travelIn } from './anchors'
-import { planBatch } from './beats'
+import { A, findEl, kickEl, measure, snapshot, stillCopy, travelIn } from './anchors'
+import { closeSteps, planBatch, screenCopy } from './beats'
 import { useLogEvents } from './useLogEvents'
 import { useSequencer } from './sequencer'
-import { T } from './timing'
+import { T, ms } from './timing'
 import { monitor, motionDebug } from './monitor'
 
 export interface DcMotionInput {
@@ -40,6 +40,8 @@ export function useDcMotion(input: DcMotionInput) {
   const prev = useRef<Snapshot | null>(null)
   const before = useRef({ lineUp: input.lineUp, hand: input.hand, turn: input.turn })
   const pendingZoom = useRef<string | null>(null)
+  /** a card read in full just closed: where its cover was, a copy of it, and the place it goes back to */
+  const pendingClose = useRef<{ name: string; from: Box; copy: HTMLElement } | null>(null)
   /** boxes to use in place of the last snapshot's for the next beat (playing from an opened card: the cover's box,
    *  kept under the hand tile's name), with when they were kept */
   const kept = useRef<{ at: number; boxes: Map<string, Box>; copies?: Map<string, HTMLElement> } | null>(null)
@@ -76,6 +78,11 @@ export function useDcMotion(input: DcMotionInput) {
       if (pendingZoom.current && now.has(A.cover)) {
         const from = prev.current.get(pendingZoom.current), to = measure(root, A.cover)
         if (from && to) kickEl(root.querySelector<HTMLElement>('[data-dc="cover"]'), 'arc', T.zoom, 0, 'out', { ...travelIn(from, to), '--o0': 0.6, '--lift': '20px' })
+      }
+      // A card closed: it shrinks back onto the place it was opened from.
+      if (pendingClose.current) {
+        const u = pendingClose.current, to = now.get(u.name)
+        if (to) { const close = closeSteps(root, h.ghosts, u.name, u.from, to, u.copy); seq.play(close.steps, close.total, 0) }
       }
       // A takeover on screen (the reveal) holds back what follows it until it's closed: Captain Cold's freeze, a First
       // Appearance's discards and the next turn play after you've read the card, not underneath it.
@@ -117,6 +124,7 @@ export function useDcMotion(input: DcMotionInput) {
     }
     pendingPage.current = 0
     pendingZoom.current = null
+    pendingClose.current = null
     prev.current = snapshot(root)
     before.current = { lineUp: inp.lineUp, hand: inp.hand, turn: inp.turn }
     monitor.sync(performance.now() - t0)
@@ -126,20 +134,17 @@ export function useDcMotion(input: DcMotionInput) {
   syncRef.current = sync
   // Keep where `anchor` is drawn now (and, with copy, a copy of it) for the next beat, under the name `as`: what you
   // tapped is gone (or redrawn) by the time the move's beat plans.
-  const keepFrom = (anchor: string, as: string, copy = false) => {
+  // With more, it joins what was just kept (several cards tapped at once).
+  const keepFrom = (anchor: string, as: string, copy = false, more = false) => {
     const root = ref.current?.el ?? null
     const b = measure(root, anchor)
     if (!b) return
-    let copies: Map<string, HTMLElement> | undefined
+    const old = more ? kept.current : null
+    const boxes = new Map(old?.boxes), copies = new Map(old?.copies)
+    boxes.set(as, b)
     const el = copy ? findEl(root, anchor) : null
-    if (el) {
-      const k = el.cloneNode(true) as HTMLElement
-      // no anchors in the copy (the ghost layer is measured too), and no motion classes (they'd replay)
-      for (const x of [k, ...k.querySelectorAll<HTMLElement>('[data-dc]')]) x.removeAttribute('data-dc')
-      for (const x of [k, ...k.querySelectorAll<HTMLElement>('[class*="dc-"]')]) [...x.classList].filter(c => c.startsWith('dc-')).forEach(c => x.classList.remove(c))
-      copies = new Map([[as, k]])
-    }
-    kept.current = { at: Date.now(), boxes: new Map([[as, b]]), copies }
+    if (el) copies.set(as, stillCopy(el))
+    kept.current = { at: Date.now(), boxes, copies: copies.size ? copies : undefined }
   }
   const keepRef = useRef(keepFrom)
   keepRef.current = keepFrom
@@ -154,7 +159,37 @@ export function useDcMotion(input: DcMotionInput) {
     /** end whatever is playing now, at its end state: a tap that starts something new (no queue behind it) */
     finish: () => finishRef.current(),
     zoomFrom: (anchor: string) => { pendingZoom.current = anchor },
-    keepFrom: (anchor: string, as: string, copy?: boolean) => keepRef.current(anchor, as, copy),
+    keepFrom: (anchor: string, as: string, copy?: boolean, more?: boolean) => keepRef.current(anchor, as, copy, more),
+    /** call just before closing a card read in full: it shrinks back onto `anchor` */
+    closeZoom: (anchor: string) => {
+      const root = ref.current?.el ?? null
+      const from = measure(root, A.cover), el = findEl(root, A.cover)
+      if (from && el) pendingClose.current = { name: anchor, from, copy: stillCopy(el) }
+    },
+    /** a copy of the screen as it's drawn now, for the turn to the next one (read before that one commits) */
+    takeScreen: () => {
+      const root = ref.current?.el
+      if (!root?.firstElementChild || root.firstElementChild.hasAttribute('data-dc-ghosts')) return null
+      const box = document.createElement('div')
+      Object.assign(box.style, { position: 'absolute', inset: '0' })
+      for (const x of root.children) {
+        if (x.hasAttribute('data-dc-ghosts')) break
+        box.appendChild(stillCopy(x as HTMLElement))
+      }
+      return box
+    },
+    /** the screen just changed: its copy goes under the new one, which comes in ('enter' a page, 'wipe' a takeover), or
+     *  over it, going ('leave', 'fade') */
+    turnScreen: (el: HTMLElement, how: 'enter' | 'wipe' | 'leave' | 'fade') => {
+      const h = ref.current
+      if (!h?.el) return
+      const dur = how === 'wipe' ? 400 : T.page
+      const page = h.el.querySelector<HTMLElement>('[data-dc="page"]')
+      if (how === 'enter') kickEl(page, 'page-in', dur, 0, 'out', { '--x': '100%', '--ry': '-10deg', '--ox': 'left' })
+      if (how === 'wipe') kickEl(page, 'wipe', dur, 0, 'inout', { '--cx': '50%', '--cy': '46%' })
+      const id = h.ghosts.add(screenCopy(el, how === 'leave' || how === 'fade' ? how : undefined, dur))
+      window.setTimeout(() => ref.current?.ghosts.remove(id), ms(dur) + 80)
+    },
     page: (dir: 1 | -1) => { pendingPage.current = dir },
     /** how long what's playing has left (ms) */
     timeLeft: () => seqLeft.current(),

@@ -60,6 +60,7 @@ and the screens, in the existing Newsstand layouts with a night edition. Next:
 
 ## Most recent work
 
+- **2026-11-01:** Justice League Dark: ten motion fixes from the phone: screens turn instead of cutting, Back shrinks a card onto its tile, Seals fly the small tile, a bolt for Surge (#218).
 - **2026-11-01:** 7 Wonders Duel: every Wonder chosen and flying to its slot, both sets before Age I; all tokens in one panel; the opponent's skyline in colour; cities scroll during a move; long names condensed (#214). A notch for each step of the front line (#215).
 - **2026-10-31:** Lord of the Rings Duel: a covered card slots back behind the tree, the enemy bar outlined, long names give way to resources; a clearer changes lab; one button for the motion labs (#205). To confirm on a phone: the art shift after changing tabs (not reproducible off a phone).
 

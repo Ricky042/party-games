@@ -4,7 +4,7 @@
 // marked `now` (hiding what a ghost will land on) run at once either way. Steps at 0 run before the browser paints.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { monitor } from './monitor'
-import { powerGate } from './powerGate'
+import { powerGate, sealGate } from './powerGate'
 
 export interface Step { at: number; run: () => void; now?: boolean }
 
@@ -30,6 +30,7 @@ export function useSequencer(onSkip: () => void) {
     pending.current = []
     rest.forEach(runSafe)
     powerGate.clear()
+    sealGate.clear()
     skipRef.current()
     setBusy(false); setLocked(false)
   }, [])
@@ -53,6 +54,7 @@ export function useSequencer(onSkip: () => void) {
       if (Date.now() < endsAt.current - 5) return                 // a later batch is still playing
       timers.current = []; pending.current = []; setBusy(false); setLocked(false)
       powerGate.clear()
+      sealGate.clear()
     }, total + offset))
     if (lockUntil > 0) { setLocked(true); timers.current.push(window.setTimeout(() => setLocked(false), lockUntil + offset)) }
     setBusy(true)

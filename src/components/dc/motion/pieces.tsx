@@ -43,12 +43,13 @@ export function CardBack({ style }: { style?: React.CSSProperties }) {
 }
 
 /** A copy of what was on screen (taken at the tap), filling its box: the card keeps the exact look it had. */
-function Copy({ el }: { el: HTMLElement }) {
+export function Copy({ el }: { el: HTMLElement }) {
   const box = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const k = el.cloneNode(true) as HTMLElement
     Object.assign(k.style, { position: 'relative', left: '0', top: '0', margin: '0', width: '100%', height: '100%', transform: 'none', visibility: '' })
     box.current?.appendChild(k)
+    for (const x of [k, ...k.querySelectorAll<HTMLElement>('[data-scroll-x]')]) if (x.dataset.scrollX) x.scrollLeft = +x.dataset.scrollX
     return () => { k.remove() }
   }, [el])
   return <div ref={box} style={{ width: '100%', height: '100%' }} />
@@ -65,9 +66,11 @@ function Body({ card, variant, buy }: { card?: CardFaceData; variant: BodyVarian
  * (hold the real card at `to` until it lands). mode 'out': drawn at `from`, leaving for `to` and shrinking into it.
  * No `card` = a card back.
  */
-export function FlyingCard({ card, variant = 'mini', from, to, mode = 'in', dur = 420, delay = 0, r0 = 0, r1 = 0, lift = 40, ease, body, children }: {
+export function FlyingCard({ card, variant = 'mini', from, to, mode = 'in', dur = 420, delay = 0, r0 = 0, r1 = 0, lift = 40, ease, opaque, body, children }: {
   card?: CardFaceData; variant?: BodyVariant; from: Box; to: Box; mode?: 'in' | 'out'; dur?: number; delay?: number
   r0?: number; r1?: number; lift?: number; ease?: Ease
+  /** mode 'out': it stays solid all the way (the real card is under where it lands) */
+  opaque?: boolean
   /** drawn instead of the card face (the Location pill) */
   body?: React.ReactNode
   children?: React.ReactNode
@@ -76,7 +79,7 @@ export function FlyingCard({ card, variant = 'mini', from, to, mode = 'in', dur 
   const v = mode === 'in' ? travelIn(from, to) : travelOut(from, to)
   return (
     <div className={anim(mode === 'in' ? 'arc' : 'arc-out', dur, delay, ease ?? (mode === 'in' ? 'out' : 'in'), mode === 'out')}
-      style={{ ...place(at), zIndex: 2, willChange: 'transform, opacity', ...timing(dur, delay, { ...v, '--r0': r0 + 'deg', '--r1': r1 + 'deg', '--lift': px(lift) }) }}>
+      style={{ ...place(at), zIndex: 2, willChange: 'transform, opacity', ...timing(dur, delay, { ...v, '--r0': r0 + 'deg', '--r1': r1 + 'deg', '--lift': px(lift), ...(opaque ? { '--o1': 1 } : {}) }) }}>
       {body ?? <Body card={card} variant={variant} />}
       {children}
     </div>
@@ -238,6 +241,43 @@ export function ZipLine({ from, to, delay = 0, dur = 280, width = 4, tone = colo
       <path d={`M${from.x} ${from.y} Q${mx} ${my} ${to.x} ${to.y}`} pathLength={1} strokeDasharray="1" fill="none" stroke={tone} strokeWidth={width} strokeLinecap="round"
         className={anim('zip', dur, delay)} style={{ strokeDashoffset: 1, ...timing(dur, delay) }} />
     </svg>
+  )
+}
+
+/** Lightning from one point to another (a Surge off your table): a jagged bolt strikes down, flickers, and goes. */
+export function Bolt({ from, to, delay = 0, dur = 520, hold = 260 }: { from: { x: number; y: number }; to: { x: number; y: number }; delay?: number; dur?: number; hold?: number }) {
+  const swing = [0, -24, 18, -30, 26, -18, 14, 0]
+  const at = (i: number) => {
+    const f = i / (swing.length - 1)
+    return { x: from.x + (to.x - from.x) * f + swing[i], y: from.y + (to.y - from.y) * f }
+  }
+  const main = swing.map((_, i) => { const p = at(i); return (i ? 'L' : 'M') + p.x + ' ' + p.y }).join(' ')
+  // forks off the bolt's corners
+  const fork = (i: number, dx: number) => { const p = at(i), q = at(i + 1); return `M${p.x} ${p.y} L${p.x + dx} ${(p.y + q.y) / 2} L${p.x + dx * 1.5} ${q.y}` }
+  const stroke = (d: string, width: number, tone: string, t = delay) => (
+    <path d={d} pathLength={1} strokeDasharray="1" fill="none" stroke={tone} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round"
+      className={anim('zip', dur, t)} style={{ strokeDashoffset: 1, ...timing(dur, t) }} />
+  )
+  const forks = [fork(1, 34), fork(3, -40), fork(5, 36)]
+  return (
+    <div className={anim('fade-out', 220, delay + dur + hold, 'in', true)} style={{ position: 'absolute', inset: 0, zIndex: 3, ...timing(220, delay + dur + hold) }}>
+      <svg style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible' }}>
+        {forks.map((d, i) => <g key={i}>{stroke(d, 7, color.ink, delay + 120 + i * 90)}{stroke(d, 3.5, night.mystic, delay + 120 + i * 90)}</g>)}
+        {stroke(main, 26, 'rgba(143,211,208,.3)')}
+        {stroke(main, 14, color.ink)}
+        {stroke(main, 9, night.mystic)}
+        {stroke(main, 3.5, '#ffffff')}
+      </svg>
+    </div>
+  )
+}
+
+/** A copy of the screen you were on, as the next one comes in: under it (nothing to do), or sliding off it (`leave`),
+ *  or fading (`fade`). */
+export function ScreenCopy({ el, how, dur }: { el: HTMLElement; how?: 'leave' | 'fade'; dur: number }) {
+  const v = how === 'leave' ? { '--dx': '100%', '--k0': 1, '--o0': 1 } : { '--dx': '0px', '--k0': 1.04, '--o0': 0 }
+  return (
+    <div className={how ? anim('away', dur, 0, 'in', true) : undefined} style={{ position: 'absolute', inset: 0, zIndex: 1, ...timing(dur, 0, v) }}><Copy el={el} /></div>
   )
 }
 

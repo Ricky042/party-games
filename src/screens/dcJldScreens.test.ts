@@ -121,7 +121,7 @@ describe('Justice League Dark screens', () => {
     expect(night(createElement(ScorePileBody, { vp: 7, onCard: () => {}, rows: ['hecate', 'ember', 'shazamChampionOfMagic'].map(id => ({ key: id + '#0', card: faceOf(id), how: 'Defeated' })) }))).toContain('7 VP')
     expect(night(createElement(ScorePileBody, { vp: 0, onCard: () => {}, rows: [] }))).toContain('Nothing Sealed yet')
     expect(night(createElement(ZoneSheet, { seats: [], onCard: () => {}, onClose: () => {}, rows: JLD_TRANSFORMED.map(c => ({ key: c.id + '#0', card: faceOf(c.id, false), from: 'x', where: '1 left' })) }))).toContain('TRANSFORMATION ZONE')
-    expect(renderToString(createElement(SealToast, { title: 'SEALED · EMBER', line: 'From the Line-Up' }))).toContain('EMBER')
+    expect(renderToString(createElement(SealToast, { title: 'SEALED · EMBER', line: 'From the Line-Up', onDone: () => {} }))).toContain('EMBER')
     expect(renderToString(createElement(CharactersView, { seats: [], choices: [{ id: 'ragman', name: 'Ragman', text: 'x' }], selected: 'ragman', onSelect: () => {}, onKeep: () => {}, status: '' })).replace(/<!-- -->/g, '')).toContain('KEEP RAGMAN')
   })
   it('draw the rack Line-Up as a grid: a tile a card, dashed places, SEAL strips in Seal mode', () => {
