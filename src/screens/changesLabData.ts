@@ -1,9 +1,9 @@
 // The changes lab's list (/#/changes): what each commit changed that can be seen, newest first, and where to try it. A
 // new commit with something to see gets an entry here, in the same commit (CLAUDE.md, "Docs"). A commit can't name its
 // own hash, so `hash` is filled in by the next entry; the decision number is what identifies an entry.
-export type LabId = 'lotr' | 'duel'
+export type LabId = 'lotr' | 'duel' | 'jld'
 
-/** One place to try a change: a situation in a game's motion lab (lotrLabScenarios, duelLabScenarios; tested). */
+/** One place to try a change: a situation in a game's motion lab (lotrLabScenarios, duelLabScenarios, dcJldLabScenarios; tested). */
 export interface ChangeTry {
   label: string
   lab: LabId
@@ -14,7 +14,7 @@ export interface ChangeTry {
   look: string
 }
 
-/** A place to try a change in a lab with no guide of its own (the DC labs): a link, and what to do there. */
+/** A place to try a change with no situation to open in the changes lab (a page of its own, the base set's DC lab): a link, and what to do there. */
 export interface ChangeLink { label: string; href: string; look: string }
 
 export interface Change {
@@ -37,78 +37,105 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 218, date: '2026-11-01',
+    decision: 219, date: '2026-11-01',
+    subject: 'Justice League Dark: its fixes tried in the changes lab, and no debugging panel in its motion lab',
+    changes: [
+      {
+        title: 'No debugging panel',
+        was: 'The Justice League Dark lab drew a block of frame rates and timings over the top of the screen, covering the title and the seats.',
+        what: 'It’s off in that lab. Adding ?dcmotion to the address brings it back if it’s wanted later. The base set’s lab and solo test mode keep theirs.',
+        tries: [
+          { label: 'The lab’s screen', lab: 'jld', entry: 'jld-circle', look: 'Hide the panel. The top of the screen should show the seats, with no dark block of small green text over them.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 218, hash: 'b54ac6c', date: '2026-11-01',
     subject: 'Justice League Dark: ten motion fixes from the phone',
     changes: [
       {
         title: 'Back from a card read in full',
         was: 'Pressing Back cut straight to your hand, with no motion, and your place in a swiped hand row was lost.',
         what: 'The big card shrinks back onto its place in your hand (or its tile or stack on the rack), and the hand row stays swiped where it was.',
-        tries: [],
-        links: [{ label: 'Open Justice League Dark’s lab', href: '#/dc-lab/jld', look: 'Pick 1 and hide the panel. Swipe your hand along, tap a card, then press Back. The card should shrink onto its own place, with the row where you left it.' }],
+        tries: [
+          { label: 'Close a card', lab: 'jld', entry: 'jld-circle', look: 'Hide the panel. Swipe your hand along until Mystic Ritual shows, tap it, then press Back. The big card should shrink onto Mystic Ritual’s own place, and the row should still be swiped along, not back at the start.' },
+        ],
       },
       {
         title: 'The stacks in Your cards',
-        was: 'The small stacks across the top had the top of their outline cut off, except the one selected. It showed in Safari.',
+        was: 'The small stacks across the top had the top of their outline cut off, except the one selected. It showed in Safari, so check this on your phone.',
         what: 'Every stack is drawn whole, selected or not.',
-        tries: [],
-        links: [{ label: 'Open Justice League Dark’s lab', href: '#/dc-lab/jld', look: 'Pick 18 and hide the panel. Tap your seat, then YOUR CARDS. Look at the top edge of the SCORE stack: its pale outline should go all the way round.' }],
+        tries: [
+          { label: 'The stacks', lab: 'jld', entry: 'jld-circle', look: 'Hide the panel. Tap your own seat at the top left, then YOUR CARDS. Look at the SCORE stack, which isn’t selected: its pale outline should run unbroken along the top edge. Tap DECK and SCORE in turn: neither should lose its top edge.' },
+        ],
       },
       {
         title: 'The arrows in Your cards',
         was: 'The arrows were drawn from the font, which chops their points, and they sat close to the screen’s edge.',
-        what: 'The arrows are drawn shapes with full points, a little further in from the edge. The circles around them were whole in both browsers tried, so check these on your phone.',
-        tries: [],
-        links: [{ label: 'Open Justice League Dark’s lab', href: '#/dc-lab/jld', look: 'In Your cards on 18, pick a pile with several cards. Look at the arrows beside the big card: full points, and the whole circle on screen.' }],
+        what: 'The arrows are drawn shapes with full points, a little further in from the edge. The circles around them were whole in both browsers tried, so if they looked clipped on your phone, this is the one to check.',
+        tries: [
+          { label: 'The arrows', lab: 'jld', entry: 'jld-circle', look: 'Hide the panel. Tap your own seat, then YOUR CARDS. On the DECK pile, look at the round arrows beside the big card: sharp full points, and each whole circle on screen, not flattened at the sides.' },
+        ],
       },
       {
         title: 'Discarding the top of your deck',
         was: 'Choosing Discard it after a reveal showed nothing: the card was just gone.',
         what: 'The revealed card flies down from where it was shown to the discard pile, which slams.',
-        tries: [],
-        links: [{ label: 'Open Justice League Dark’s lab', href: '#/dc-lab/jld', look: 'Pick 25 and press Run. When the top card shows, tap Discard it. It should fly to the tiny discard pile beside your hand’s label.' }],
+        tries: [
+          { label: 'Discard it', lab: 'jld', entry: 'jld-discard-top', look: 'Press Run. When Ankh Portal shows in full with two buttons, tap Discard it. The page slides away to the right while that card shrinks and flies to the tiny discard pile beside YOUR HAND. The pile slams and now shows its picture.' },
+        ],
       },
       {
         title: 'A Surge from your table',
         was: 'A thin line ran to TO THE RACK, quickly and easily missed.',
         what: 'A thick forked bolt of lightning strikes down from the circle to TO THE RACK, a little slower, with a bigger SURGE! where it lands.',
-        tries: [],
-        links: [{ label: 'Open Justice League Dark’s lab', href: '#/dc-lab/jld', look: 'Pick 15 and press Run. Watch the bolt draw itself down over your hand, then the button slam and take its +1 LINE-UP badge.' }],
+        tries: [
+          { label: 'The bolt', lab: 'jld', entry: 'jld-surge-beam', look: 'Press Run. It plays Mystic Ritual and chooses Surge for you. Watch the jagged bolt draw itself down over your hand from the foot of the circle, then the button slam, SURGE!, and the +1 LINE-UP badge.' },
+        ],
       },
       {
         title: 'SEALED waits for the card',
         was: 'The SEALED banner and the count on your medal changed as soon as the card set off.',
         what: 'Both wait until the card has landed in your score pile.',
-        tries: [],
-        links: [{ label: 'Open Justice League Dark’s lab', href: '#/dc-lab/jld', look: 'Pick 2, hide the panel and play Soul Siphon yourself. Seal a card and watch: the count goes up and the banner rises only when the card arrives.' }],
+        tries: [
+          { label: 'Watch the count', lab: 'jld', entry: 'jld-seal-lineup', look: 'Press Run. Keep your eye on the 2 SEALED pill and the card: the pill should still say 2 while Word of Power flies, turn to 3 only as it arrives, and the SEALED · WORD OF POWER banner should rise only then.' },
+        ],
       },
       {
         title: 'Sealing from the Line-Up',
         was: 'After SEAL IT, the big card was what lifted and flew, over the rack.',
         what: 'The small tile from the Line-Up lifts and flies, as it was drawn. Tapping a tile still opens it to read first; the SEAL strip on the tile skips that.',
-        tries: [],
-        links: [{ label: 'Open Justice League Dark’s lab', href: '#/dc-lab/jld', look: 'On 2, tap a tile, then SEAL IT. You should see the rack straight away, with the small tile lifting off its place, then its magic circle and flight.' }],
+        tries: [
+          { label: 'SEAL IT', lab: 'jld', entry: 'jld-seal-lineup', look: 'Hide the panel. Tap Soul Siphon, then PLAY IT. When the rack turns in, tap the Word of Power tile, then SEAL IT. The rack should show at once, with the small tile lifting off its place and shrinking into the pill. No big card should fly.' },
+        ],
       },
       {
         title: 'The seal dial',
         was: 'A tiny gap in the blue could show at the top of the dial on your hand screen. It did not show in the browsers tried, so this fixes the likely cause: check it on your phone.',
         what: 'A full dial is now one plain colour, so nothing can show at the top.',
-        tries: [],
-        links: [{ label: 'Open Justice League Dark’s lab', href: '#/dc-lab/jld', look: 'Pick 1 and hide the panel. Look closely at the top of the round seal dial on the circle: the blue should be unbroken.' }],
+        tries: [
+          { label: 'The dial', lab: 'jld', entry: 'jld-circle', look: 'Hide the panel. Look closely at the top of the round seal dial on the lower right of the circle: the blue should be unbroken right up to the rim.' },
+        ],
       },
       {
         title: 'Screens turn instead of cutting',
         was: 'A choice (Papa Midnite, Billy Batson’s Transform), Seal mode and the Transform and Revert screens replaced the table with a jump, about a second and a half after the play.',
         what: 'A choice comes about a second after the play and slides in as a page, then slides off when you answer. Seal mode slides in from your hand. Transform and Revert open as a circle, and a Revert waits for its card to land.',
-        tries: [],
-        links: [{ label: 'Open Justice League Dark’s lab', href: '#/dc-lab/jld', look: 'On 3 and 5, hide the panel and play the card yourself: the choice slides in from the right. Answer it on 3 and it slides off as the card flies. On 6, play Shazam!: the card lands and Seals, then REVERT opens as a circle.' }],
+        tries: [
+          { label: 'A choice: Papa Midnite', lab: 'jld', entry: 'jld-seal-hand', look: 'Hide the panel. Tap Papa Midnite, then PLAY IT. The card lands, then about a second later the choice slides in from the right over your table. Tap Ankh Portal and press the SEAL button: the page slides off to the right as the card flies to the dial.' },
+          { label: 'Seal mode', lab: 'jld', entry: 'jld-seal-lineup', look: 'Hide the panel. Tap Soul Siphon, then PLAY IT. After the card lands and the Surge plays, the rack with its SEAL strips should slide in from the right, not jump.' },
+          { label: 'Transform', lab: 'jld', entry: 'jld-transform', look: 'Hide the panel. Tap Billy Batson, then PLAY IT. His Transform question slides in. Tap Transform: pick a card to discard if it asks, then the TRANSFORM! screen opens as a circle from the middle. Press INTO YOUR HAND: it fades away over your hand.' },
+          { label: 'Revert', lab: 'jld', entry: 'jld-revert', look: 'Hide the panel. Tap Shazam!, then PLAY IT. He should land on the circle, his Power reach the middle and he Seals into the dial, all on your table. Only then does REVERT open as a circle.' },
+        ],
       },
       {
         title: 'The circle holds still',
         was: 'The whole ritual circle pulsed each time Power was added.',
-        what: 'It stays still; only the number in the middle reacts.',
-        tries: [],
-        links: [{ label: 'Open Justice League Dark’s lab', href: '#/dc-lab/jld', look: 'Pick 12 and press Run. As each +2 lands, the rings and cards should not move.' }],
+        what: 'It stays still; only the number in the middle reacts. The soft glow behind it still breathes slowly, as it always has.',
+        tries: [
+          { label: 'Add Power', lab: 'jld', entry: 'jld-play-ring', look: 'Press Run. As each card’s +2 reaches the middle, the rings and the cards on them should not move. The number pops and rolls, and the small rays burst, and that’s all.' },
+        ],
       },
     ],
   },

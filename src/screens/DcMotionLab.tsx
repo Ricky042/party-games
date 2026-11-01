@@ -2,7 +2,9 @@
 // local table (no Firebase, no room), set up in each of the situations Claude Design animated (dcLabScenarios.ts,
 // dcJldLabScenarios.ts), to compare the live motion with its drawings. Pick a
 // situation, tap ▶: the steps play through the real engine. Everything also works by hand, from any seat.
+// Justice League Dark's lab draws no motion monitor unless asked for (?dcmotion, or localStorage.dcMotionDebug = '1').
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { DcAnswer, DcState } from '../types/dc'
 import type { useGame } from '../hooks/useGame'
 import { DcGameScreen } from './DcGameScreen'
@@ -14,11 +16,14 @@ import { applyPaths } from './labPaths'
 
 type GameHook = ReturnType<typeof useGame>
 
-export default function DcMotionLab() {
-  const jld = window.location.hash.startsWith('#/dc-lab/jld')
+export function DcMotionLabView({ jld, initial, guide, notes }: { jld: boolean; initial?: string
+  /** over the panel's own controls: where you are in the changes lab */
+  guide?: ReactNode
+  /** under Run: what to look for, with Run still in reach */
+  notes?: ReactNode }) {
   const SCENARIOS = jld ? JLD_SCENARIOS : BASE_SCENARIOS
   const LAB_SEATS = jld ? JLD_LAB_SEATS : BASE_SEATS
-  const [id, setId] = useState(SCENARIOS[0].id)
+  const [id, setId] = useState(initial ?? SCENARIOS[0].id)
   const sc = SCENARIOS.find(s => s.id === id) ?? SCENARIOS[0]
   const [st, setSt] = useState<DcState>(() => sc.build())
   const [me, setMe] = useState(sc.me)
@@ -75,31 +80,38 @@ export default function DcMotionLab() {
   }) as unknown as GameHook, [st, me])
 
   const btn: React.CSSProperties = { minHeight: 36, padding: '0 12px', borderRadius: 8, border: '1.5px solid #2b2119', background: '#f6eedb', color: '#2b2119', fontWeight: 700, fontSize: 14, cursor: 'pointer' }
+  const runRow = (
+    <div style={{ display: 'flex', gap: 8 }}>
+      <button style={{ ...btn, flex: 1, background: '#f4cd4b' }} onClick={run}>▶ Run</button>
+      <button style={btn} onClick={() => load(sc.id)}>↺ Reset</button>
+      {guide && <button style={btn} onClick={() => setOpen(false)}>Hide</button>}
+    </div>
+  )
   return (
     <div>
       {st.phase === 'ended'
         ? <DcEndScreen key={`${round}-${me}`} game={game} />
-        : <DcGameScreen key={`${round}-${me}`} game={game} lab={{ view: sc.view, reduced }} />}
+        : <DcGameScreen key={`${round}-${me}`} game={game} lab={{ view: sc.view, reduced, ...(jld ? { monitor: false as const } : {}) }} />}
 
       {open ? (
         <div style={{ position: 'fixed', left: 8, right: 8, bottom: 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 8px)', zIndex: 95,
           background: 'rgba(246,238,219,.97)', border: '2px solid #2b2119', borderRadius: 12, boxShadow: '0 6px 24px rgba(0,0,0,.35)', padding: 10,
           display: 'flex', flexDirection: 'column', gap: 8, fontFamily: 'system-ui, sans-serif', color: '#2b2119', maxHeight: '60%', overflowY: 'auto' }}>
+          {guide}
+          {guide && runRow}
+          {notes}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <button style={btn} onClick={() => { window.location.hash = '#/labs' }}>‹ Labs</button>
+            {!guide && <button style={btn} onClick={() => { window.location.hash = '#/labs' }}>‹ Labs</button>}
             <strong style={{ flex: 1, fontSize: 15 }}>DC motion lab · {jld ? 'Justice League Dark' : 'Base set'}</strong>
-            <button style={btn} onClick={() => { window.location.hash = jld ? '#/dc-lab' : '#/dc-lab/jld'; window.location.reload() }}>{jld ? 'Base set' : 'JL Dark'}</button>
-            <button style={btn} onClick={() => setOpen(false)}>Hide</button>
+            {!guide && <button style={btn} onClick={() => { window.location.hash = jld ? '#/dc-lab' : '#/dc-lab/jld'; window.location.reload() }}>{jld ? 'Base set' : 'JL Dark'}</button>}
+            {!guide && <button style={btn} onClick={() => setOpen(false)}>Hide</button>}
           </div>
           <select value={id} onChange={e => load(e.target.value)} style={{ ...btn, width: '100%' }}>
             {SCENARIOS.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
           </select>
           <div style={{ fontSize: 13, lineHeight: 1.35 }}>{sc.note}</div>
           {msg ? <div style={{ fontSize: 13, color: '#b30006', fontWeight: 700 }}>{msg}</div> : null}
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button style={{ ...btn, flex: 1, background: '#f4cd4b' }} onClick={run}>▶ Run</button>
-            <button style={btn} onClick={() => load(sc.id)}>↺ Reset</button>
-          </div>
+          {!guide && runRow}
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
             <span>Watch as</span>
             {LAB_SEATS.map(s => (
@@ -122,4 +134,8 @@ export default function DcMotionLab() {
       )}
     </div>
   )
+}
+
+export default function DcMotionLab() {
+  return <DcMotionLabView jld={window.location.hash.startsWith('#/dc-lab/jld')} />
 }

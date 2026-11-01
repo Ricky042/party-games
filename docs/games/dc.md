@@ -184,8 +184,8 @@ move. `DcGameScreen`'s `lab` prop (start on the rack, reduced motion) is only ev
 `localStorage.dcMotionDebug = '1'` (or add `?dcmotion` to the URL) and each batch logs `[dc-motion]`: every event,
 when its beat starts, how long it runs, and NO BEAT when it found nothing to show.
 
-**The motion monitor** (`motion/monitor.tsx`): a small panel at the top of the screen in solo test mode, the lab, and
-any game with `?dcmotion`. It shows frames per second and dropped frames (last 10 s), room updates and the gap between
+**The motion monitor** (`motion/monitor.tsx`): a small panel at the top of the screen in solo test mode, the base set's lab, and
+any game or lab with `?dcmotion` (Justice League Dark's lab has it off, #219). It shows frames per second and dropped frames (last 10 s), room updates and the gap between
 them, how often and how long the screen is measured, how long each move takes to write, taps refused while a move was
 writing, and how each batch of beats started (queued behind the last, or cutting it short). Under them, your last
 move timed from the tap (drawn, animated, React's redraw, the measuring) and every step of it in order

@@ -2,8 +2,9 @@ import { describe, it, expect } from 'vitest'
 import { COMMIT_CHANGES } from './changesLabData'
 import { LOTR_LAB_ENTRIES } from './lotrLabScenarios'
 import { DUEL_LAB_ENTRIES } from './duelLabScenarios'
+import { JLD_SCENARIOS } from './dcJldLabScenarios'
 
-const ENTRIES = { lotr: LOTR_LAB_ENTRIES, duel: DUEL_LAB_ENTRIES }
+const ENTRIES = { lotr: LOTR_LAB_ENTRIES, duel: DUEL_LAB_ENTRIES, jld: JLD_SCENARIOS }
 
 describe("the changes lab's list", () => {
   it('each commit has one entry, newest first', () => {

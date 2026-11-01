@@ -4,6 +4,7 @@
 import type { ReactNode } from 'react'
 import { LotrMotionLab } from './LotrLab'
 import { DuelMotionLab } from './DuelLab'
+import { DcMotionLabView } from './DcMotionLab'
 import { LabPage, INK, btn, small } from './LabPage'
 import { COMMIT_CHANGES } from './changesLabData'
 import type { Change, ChangeTry, CommitChanges } from './changesLabData'
@@ -103,6 +104,7 @@ function Trying({ c, t }: { c: CommitChanges; t: number }) {
     </div>
   )
   const key = `${c.decision}-${t}`
+  if (tryIt.lab === 'jld') return <DcMotionLabView key={key} jld initial={tryIt.entry} guide={guide} notes={notes} />
   return tryIt.lab === 'lotr'
     ? <LotrMotionLab key={key} initial={tryIt.entry} seat={tryIt.seat} guide={guide} notes={notes} />
     : <DuelMotionLab key={key} initial={tryIt.entry} seat={tryIt.seat} guide={guide} notes={notes} />
