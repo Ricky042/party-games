@@ -37,7 +37,21 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 222, date: '2026-11-01',
+    decision: 223, date: '2026-11-01',
+    subject: 'Justice League Dark: a smoother turn on Back',
+    changes: [
+      {
+        title: 'The second half of the turn',
+        was: 'After the card went edge-on, it snapped nearly flat within a few frames, so the end of the flip looked like it skipped.',
+        what: 'The second half leaves edge-on at the speed the first half arrived, then eases in to land, and the whole move takes a little longer.',
+        tries: [
+          { label: 'Close a card', lab: 'jld', entry: 'jld-circle', look: 'Hide the panel. Tap Channel the Green, then press Back. The turn should run at an even pace through edge-on and settle gently onto its place, with no jump after the halfway point.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 222, hash: '79fb964', date: '2026-11-01',
     subject: 'Justice League Dark: Back turns sooner with its shadow, the next card under a swipe again; 7 Wonders Duel’s full name on Home',
     changes: [
       {

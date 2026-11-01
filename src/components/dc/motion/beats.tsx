@@ -852,6 +852,9 @@ function reflow(b: Beat) {
 
 export const screenCopy = (el: HTMLElement, how: 'leave' | 'fade' | undefined, dur: number) => <ScreenCopy el={el} how={how} dur={dur} />
 
+/** How long a card read in full takes to go back (ms at 1×). */
+const CLOSE = 420
+
 /** A card read in full, closed with Back: it shrinks back onto the place you opened it from. */
 export function closeSteps(root: HTMLElement, ghosts: PlanCtx['ghosts'], name: string, from: Box, to: Box, copy: HTMLElement) {
   const b = new Beat({ root, ghosts } as PlanCtx, 0)
@@ -866,9 +869,9 @@ export function closeSteps(root: HTMLElement, ghosts: PlanCtx['ghosts'], name: s
     const px = (x: number) => (x - to.x + 8).toFixed(1) + 'px'
     mask = `linear-gradient(90deg, #000 ${px(r.x + r.w * 0.82)}, transparent ${px(r.x + r.w)})`
   }
-  b.holdUntil(T.zoom, name)
-  b.ghost(0, T.zoom + 20, <TurnBackCard from={from} to={to} big={copy} tile={tile} dur={T.zoom} mask={mask} />)
-  return { steps: b.steps, total: ms(T.zoom + 40) }
+  b.holdUntil(CLOSE, name)
+  b.ghost(0, CLOSE + 20, <TurnBackCard from={from} to={to} big={copy} tile={tile} dur={CLOSE} mask={mask} />)
+  return { steps: b.steps, total: ms(CLOSE + 40) }
 }
 
 // ── the batch ────────────────────────────────────────────────────────────────────────────────────────────────────
