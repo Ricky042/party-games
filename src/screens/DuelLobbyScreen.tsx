@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { ConfirmRoomExit } from '../components/shared'
 import { LobbyView, RulesPanel } from '../components/duel/Views'
-import { duelPatch, startDuel } from '../utils/duelLogic'
+import { duelPatch, shortName, startDuel } from '../utils/duelLogic'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -32,7 +32,7 @@ export function DuelLobbyScreen({ game }: { game: GameHook }) {
   return (
     <>
       <LobbyView
-        code={gs.roomCode} host={host?.name ?? ''} guest={guest?.name} isHost={duelAmHost}
+        code={gs.roomCode} host={shortName(host?.name ?? '')} guest={guest && shortName(guest.name)} isHost={duelAmHost}
         away={other?.connected === false} error={error}
         onStart={start} onRules={() => setRules(true)} onLeave={() => setConfirming(duelAmHost ? 'close' : 'leave')}
       />

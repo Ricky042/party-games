@@ -63,7 +63,7 @@
 .pg-7w-chain { animation: pg-7w-chain 900ms ease-in-out both; animation-delay: var(--pg-7w-lift) }
 
 /* 1 · the card goes: to your city (shrinking into its skyline), to the discard pile (thrown off the edge), under a Wonder */
-@keyframes pg-7w-fly { 0% { transform: none } 100% { transform: translate(var(--7w-to-x, 0), var(--7w-to-y, 320px)) scale(.16); opacity: .2 } }
+@keyframes pg-7w-fly { 0% { transform: none } 100% { transform: translate(var(--7w-to-x, 0), var(--7w-to-y, 320px)) scale(.16); opacity: 0 } }
 .pg-7w-fly { animation: pg-7w-fly var(--pg-7w-fly) var(--pg-7w-ease-throw) both }
 @keyframes pg-7w-discard { 0% { transform: none } 100% { transform: translate(var(--7w-to-x, 240px), var(--7w-to-y, 60px)) rotate(28deg) scale(.4); opacity: 0 } }
 .pg-7w-discard { animation: pg-7w-discard var(--pg-7w-fly) var(--pg-7w-ease-throw) both }

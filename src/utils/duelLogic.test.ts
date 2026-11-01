@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  buildDuelPlayer, buildInitialDuelState, startDuel, pickWonder, constructCard, discardCard, buildWonder,
+  buildDuelPlayer, buildInitialDuelState, shortName, startDuel, pickWonder, constructCard, discardCard, buildWonder,
   chooseProgress, chooseStarter, destroyCard, buildFromDiscard, cardPrice, wonderPrice, costViewOf, isAccessible,
   scoreFor, slotViews, citySummary, discardValue, wonderOpen, normalizeDuel, duelPatch, playAgain, CAPITAL,
 } from './duelLogic'
@@ -68,7 +68,7 @@ describe('the draft', () => {
     expect(st.seatOrder).toEqual(['eric', 'ana'])
     const pickers: string[] = []
     while (st.phase === 'draft') { pickers.push(st.draft!.picker); st = pickWonder(st, st.draft!.picker, st.draft!.offer[0], rng(4))! }
-    expect(pickers).toEqual(['eric', 'ana', 'ana', 'ana', 'eric', 'eric'])
+    expect(pickers).toEqual(['eric', 'ana', 'ana', 'eric', 'ana', 'eric', 'eric', 'ana'])
     expect(st.players.eric.wonders).toHaveLength(4)
     expect(st.players.ana.wonders).toHaveLength(4)
     expect(st.phase).toBe('playing')
@@ -76,6 +76,21 @@ describe('the draft', () => {
     expect(st.structure).toHaveLength(20)
     expect(st.players.eric.coins).toBe(7)
     expect(st.progressOnBoard).toHaveLength(5)
+  })
+  it('the last Wonder of a round still has to be picked', () => {
+    let st = startDuel({ ...lobby(), draftStarts: 'host' }, rng(3))!
+    for (let i = 0; i < 3; i++) st = pickWonder(st, st.draft!.picker, st.draft!.offer[0], rng(4))!
+    expect([st.draft!.round, st.draft!.offer.length, st.draft!.picker, st.players.eric.wonders.length]).toEqual([1, 1, 'eric', 1])
+    const last = st.draft!.offer[0]
+    expect(pickWonder(st, 'ana', last, rng(4))).toBeNull()
+    st = pickWonder(st, 'eric', last, rng(4))!
+    expect(st.players.eric.wonders.map(w => w.wonderId)).toContain(last)
+    expect([st.draft!.round, st.draft!.offer.length, st.draft!.picker]).toEqual([2, 4, 'ana'])
+  })
+  it('shortens a long name for the screens', () => {
+    expect(shortName('Maximiliana Fontaine')).toBe('Maximiliana')
+    expect(shortName('Wolfeschlegelstein')).toBe('Wolfeschleg…')
+    expect(shortName('  Sam ')).toBe('Sam')
   })
   it('refuses a pick out of turn', () => {
     const st = startDuel({ ...lobby(), draftStarts: 'guest' }, rng(3))!

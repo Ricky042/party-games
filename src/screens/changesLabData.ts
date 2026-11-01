@@ -37,7 +37,52 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 213, date: '2026-11-01',
+    decision: 214, date: '2026-11-01',
+    subject: '7 Wonders Duel: every Wonder is chosen and flies to its slot, both sets shown before Age I; all the tokens in one panel; the opponent’s skyline in colour; cities scroll during a move; long names condensed; the flown card gone as it lands',
+    changes: [
+      {
+        title: 'Every Wonder is chosen, and flies',
+        was: 'The last Wonder of each round was handed out without choosing, two taken together appeared at once, and the last pick jumped straight to Age I, so you first saw the other player’s full set by opening their city.',
+        what: 'Every Wonder is chosen, the last too. Each one taken, by either player, flies from the offer to its slot, one at a time. After the eighth, both sets stay on screen until you tap On to Age I.',
+        tries: [
+          { label: 'The last Wonder', lab: 'duel', entry: 'draftLast', look: 'Hide the panel. One Wonder is left: nothing should happen until you tap it and tap Take. It should fly down to your last slot, then the screen says All eight are taken and lists both sets. On to Age I goes to the table.' },
+          { label: 'Two at once', lab: 'duel', entry: 'draft', look: 'Hide the panel. Tap two Wonders, then Take. They should fly one after the other, and what’s left closes up. Tick The other seat keeps playing to watch Priya’s picks fly too.' },
+        ],
+      },
+      {
+        title: 'All the progress tokens together',
+        was: 'Tapping a token beside the tree showed only that token.',
+        what: 'It opens a panel with every token still in play, the one you tapped ringed. Tokens a player has already taken are in that player’s city.',
+        tries: [{ label: 'Tap a token', lab: 'duel', entry: 'ageII', look: 'Hide the panel. Tap any token beside the tree: all five should be listed with what they do, the tapped one ringed in yellow.' }],
+      },
+      {
+        title: 'The opponent’s skyline',
+        was: 'Their buildings were dark silhouettes with a tiny coloured window, standing in front of the sky’s little grey Wonders.',
+        what: 'Their buildings are in their cards’ colours, as yours are, and the sky’s decoration is gone from the table. Wonders they’ve built still show, dark against the sky.',
+        tries: [{ label: 'Age III', lab: 'duel', entry: 'ageIII', look: 'Hide the panel. Under the top plate: coloured buildings, nothing behind them, and only the Wonders Priya has built.' }],
+      },
+      {
+        title: 'The card that flies to your city',
+        was: 'After it landed, a faint small copy of the card stayed over the skyline for more than a second.',
+        what: 'It fades to nothing as it lands, while the little building rises.',
+        tries: [{ label: 'Priya builds', lab: 'duel', entry: 'mBuild', look: 'Run. The card should shrink into the top skyline and be gone as the building rises, with nothing left floating there.' }],
+      },
+      {
+        title: 'A city scrolls while a move plays',
+        was: 'While a move or a moment played on the table, an invisible skip layer lay over the city too, so your finger did nothing for a couple of seconds.',
+        what: 'That layer is now only on the table. A city with little in it still has nothing to scroll.',
+        tries: [{ label: 'Scroll during a move', lab: 'duel', entry: 'mDiscard', look: 'Run, then within half a second hide the panel and tap your status plate to open your city. Drag the city while Priya’s move plays: it should scroll throughout.' }],
+      },
+      {
+        title: 'Long names condensed',
+        was: 'A long player name pushed the science count off the status plate and ran across the draft’s lines. A Wonder’s slot in the draft cut its name off (“Great …”).',
+        what: 'A player shows as their first name, 12 characters at most, across the whole game. A Wonder’s slot shows its name whole, on two lines. This lab’s names are short, so a long player name needs a real room.',
+        tries: [{ label: 'The slots', lab: 'duel', entry: 'draftLast', look: 'Hide the panel. Every name in the slots should read whole, Great Lighthouse on two lines.' }],
+      },
+    ],
+  },
+  {
+    decision: 213, hash: '03889a5', date: '2026-11-01',
     subject: 'Justice League Dark: a card that asks you something flies in first, and the choice waits until everything it set off has played. 7 Wonders Duel: narrower cards in a tall tree, no outlines for taken cards, takeable cards fly from the lineup. Lord of the Rings Duel: tighter red cards',
     changes: [
       {

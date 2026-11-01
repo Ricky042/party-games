@@ -12,7 +12,7 @@ app's lamp (`games.ts`, hue 222).
 - **State:** `DuelState` in `src/types/duel.ts`, `gameType: 'duel'`; in `useGame` as `duelGameState`. Two seats at most.
 - **Data:** `src/data/duelCards.ts`: Ages I to III (23, 23, 20 cards), 7 Guilds, 12 Wonders, 10 progress tokens. Ids match the design's components.
 - **Engine:** `src/utils/duelLogic.ts`, pure; each move returns the next state or null. Tests: `duelLogic.test.ts` (including 60 random games played to the end).
-  - Setup and draft: `startDuel`, `pickWonder` (picks go A, B, B, A, then B, A, A, B; the fourth of each round is taken without choosing).
+  - Setup and draft: `startDuel`, `pickWonder` (picks go A, B, B, A, then B, A, A, B; every one chosen, the last of a round too).
   - Moves: `constructCard`, `discardCard`, `buildWonder`.
   - Choices a move can call for, held in `pending`: `chooseProgress`, `destroyCard`, `buildFromDiscard`, `chooseStarter`.
   - Prices: `priceOf`, `cardPrice`, `wonderPrice`. Scoring: `scoreFor`. For the screens: `slotViews`, `citySummary`. `playAgain` starts a new draft with the same seats.
@@ -20,7 +20,11 @@ app's lamp (`games.ts`, hue 222).
 - **Components** (`src/components/duel/`, the design's, used as given): `Scene`, `Faces`, `Pieces`, `Lift`, `Play` (`FrontRowTable`), `TreeRead`, `CityView`, `Views`.
 - **Screens:** `DuelLobbyScreen`, `DuelDraftScreen`, `DuelGameScreen`, `DuelEndScreen`, `DuelMenu`.
 - **The tree (`StructureMap`, #210):** every card in its place on the table, as Middle-earth's: each face-up mini is all its colour, with what it does in that colour's ink (`MonoEffects`) in the strip the row below leaves showing (`MapCard`, sized by `miniPlan`). Its height follows the phone's, up to what six open cards leave (`planTable`). A taken card leaves nothing. Tapping a card you can take on your turn lifts it from the front row, as if tapped there. Any other face-up card pops out to read (`TreeRead`) and goes back: a takeable one (their turn) from and to the front row, one with others over it sliding in behind them, as in Middle-earth. A mini keeps its shape across the Ages, so a tall tree's are narrower.
-- **Progress tokens:** the ones in play stand in a column each side of the tree (three left, two right); tap one to read it.
+- **Progress tokens:** the ones in play stand in a column each side of the tree (three left, two right); tapping one opens `TokensPanel`, all of them with the tapped one ringed.
+- **The draft's motion (#214):** each Wonder taken flies from the offer to its slot, one at a time on both phones (`picksBetween`, measured on the offer it left, which stays drawn until it lands). `DuelDraftThenTable` keeps a phone that watched the draft on it after the eighth pick, showing both sets until On to Age I; a phone opening the room later goes straight to the table.
+- **Names:** a player shows as `shortName` (first word, 12 characters at most) on every screen; a Wonder's draft slot shows its name whole, on two lines.
+- **Skylines:** both cities are in their cards' colours; the sky's far Wonders aren't drawn on the table when a skyline stands there (`Backdrop` `plain`), only on short phones with no skyline, the draft and the lobby.
+- **Cities:** the table's skip layers (a sequence, a moment) aren't laid over a city, so it scrolls while a move plays.
 - **Reading a Wonder:** `WonderReadPanel` (`Lift.tsx`) shows its printed cost, what it costs you now, and each effect in words. Opened by the "i" on a plaque (draft, Build a Wonder), a taken Wonder in the draft's rows, or a plaque in a city (#132).
 - **Moments and motion:** `src/screens/duelMoments.ts` (`momentsBetween`) and `duelSequence.tsx` (`sequenceBetween`) compare each state with the one before on each phone, so both players see the same thing whoever moved, and a reload replays nothing.
 - **Solo test mode:** two seats, Alice and Bob (`createDuelSoloGame`).

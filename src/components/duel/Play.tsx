@@ -150,8 +150,8 @@ export function FrontRowTable(p: TableProps) {
         {/* the world: their city above the table, yours below; the camera moves it (transform only) */}
         <div className="pg-7w-camera" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: H, transform: shift ? `translateY(${shift}px)` : undefined }}>
         <div className={p.worldClass} style={{ position: 'absolute', inset: 0 }}>
-          {p.prevAge && p.prevAge !== p.age && <Backdrop age={p.prevAge} horizon={P.horizon} />}
-          <Backdrop age={p.age} horizon={P.horizon} className={p.backdropClass} />
+          {p.prevAge && p.prevAge !== p.age && <Backdrop age={p.prevAge} horizon={P.horizon} plain={!P.short} />}
+          <Backdrop age={p.age} horizon={P.horizon} className={p.backdropClass} plain={!P.short} />
           {/* their city, far */}
           <div style={at(P.theirStatus)}><SideStatus city={p.them} side="them" onOpen={p.onCity ? () => p.onCity!('them') : undefined} turn={!p.yourTurn} className={p.themStatusClass} /></div>
           {!P.short && <div style={at(P.theirSkyline)}><Skyline cards={p.theirCards} wonders={p.theirWonders} width={P.theirSkyline.w} height={P.theirSkyline.h} age={p.age} buildingClass={p.buildingClass} label={`${p.them.name}’s city: ${p.theirCards.length} buildings`} /></div>}

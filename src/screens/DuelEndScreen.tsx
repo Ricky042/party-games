@@ -9,7 +9,7 @@ import { ProgressMini, WonderMini } from '../components/duel/glyphs'
 import { useSkin } from '../components/duel/Scene'
 import { ConfirmRoomExit } from '../components/shared'
 import { CARDS, PROGRESS, WONDERS } from '../data/duelCards'
-import { citySummary, duelPatch, opponentOf, playAgain, scoreFor, symbolsOf, wonderOpen } from '../utils/duelLogic'
+import { citySummary, duelPatch, opponentOf, playAgain, scoreFor, shortName, symbolsOf, wonderOpen } from '../utils/duelLogic'
 import { DuelMenu } from './DuelMenu'
 
 type GameHook = ReturnType<typeof useGame>
@@ -42,7 +42,7 @@ export function DuelEndScreen({ game }: { game: GameHook }) {
   const cards = (ids: string[]) => ids.map(id => CARDS[id]).filter(Boolean) as Card[]
   const host = gs.players[gs.hostId] ?? me
   const w = gs.winner
-  const winnerName = w.id === myPlayerId ? 'You' : w.id ? gs.players[w.id]?.name ?? 'They' : ''
+  const winnerName = w.id === myPlayerId ? 'You' : w.id && gs.players[w.id] ? shortName(gs.players[w.id].name) : w.id ? 'They' : ''
 
   let title = '', line = ''
   let hero: ReactNode = null
@@ -50,7 +50,7 @@ export function DuelEndScreen({ game }: { game: GameHook }) {
   if (w.by === 'military') {
     title = w.id === myPlayerId ? 'You take their capital' : `${winnerName} takes your capital`
     line = 'A military victory.'
-    hero = <MilitaryWin pawn={(myPlayerId === gs.seatOrder[0] ? 1 : -1) * gs.pawn} theirName={them.name} />
+    hero = <MilitaryWin pawn={(myPlayerId === gs.seatOrder[0] ? 1 : -1) * gs.pawn} theirName={shortName(them.name)} />
   } else if (w.by === 'science') {
     title = w.id === myPlayerId ? 'Six symbols: you win' : `${winnerName} has six symbols`
     line = 'A scientific victory.'
@@ -95,15 +95,15 @@ export function DuelEndScreen({ game }: { game: GameHook }) {
     <>
       <EndView
         age={gs.age} title={title} line={line} rows={rows} shown={rows ? shown : undefined}
-        themName={them.name} youCards={cards(me.city)} themCards={cards(them.city)}
-        isHost={duelAmHost} hostName={host.name} code={gs.roomCode}
+        themName={shortName(them.name)} youCards={cards(me.city)} themCards={cards(them.city)}
+        isHost={duelAmHost} hostName={shortName(host.name)} code={gs.roomCode}
         rowClass={() => 'pg-7w-count'} heroClass="pg-7w-win"
         onSkip={() => setShown(rowsCount)} onPlayAgain={again} onCities={() => setCity('you')}
         onLeave={() => setLeaving(true)} onMenu={() => setMenu(true)}
       >
         {hero}
       </EndView>
-      {city && <CitiesOverlay>{cityOf(city === 'you' ? myPlayerId : themId, city)}<Switch city={city} theirName={them.name} onSwitch={setCity} /></CitiesOverlay>}
+      {city && <CitiesOverlay>{cityOf(city === 'you' ? myPlayerId : themId, city)}<Switch city={city} theirName={shortName(them.name)} onSwitch={setCity} /></CitiesOverlay>}
       <DuelMenu game={game} open={menu} setOpen={setMenu} />
       {leaving && (
         <ConfirmRoomExit kind="leave" onCancel={() => setLeaving(false)}

@@ -5,7 +5,24 @@
 import type { DuelState } from '../types/duel'
 import { SCIENCE } from '../components/duel/art'
 import { WONDERS } from '../data/duelCards'
-import { CAPITAL, opponentOf, symbolsOf } from '../utils/duelLogic'
+import { CAPITAL, opponentOf, shortName, symbolsOf } from '../utils/duelLogic'
+
+/** A Wonder taken in the draft, and the offer it was taken from (the screen keeps showing that until it has landed). */
+export interface DraftPick { id: string; by: string; offer: string[]; round: 1 | 2; picksLeft: 1 | 2 }
+
+/** The Wonders one write took, in order; each phone reads them from the states, so both see every one. */
+export function picksBetween(prev: DuelState, next: DuelState): DraftPick[] {
+  if (!prev.draft) return []
+  const taken = prev.seatOrder.flatMap(by => (next.players[by]?.wonders ?? []).slice(prev.players[by]?.wonders.length ?? 0).map(w => ({ id: w.wonderId, by })))
+  let { offer, round } = prev.draft
+  const { picksLeft } = prev.draft
+  return taken.map(t => {
+    if (!offer.includes(t.id)) { offer = prev.wonderPool ?? [t.id]; round = 2 }
+    const pick = { ...t, offer, round, picksLeft }
+    offer = offer.filter(id => id !== t.id)
+    return pick
+  })
+}
 
 export interface MomentSpec {
   key: string
@@ -20,7 +37,7 @@ const AGE_NAMES = { 1: 'Age I · Dawn', 2: 'Age II · Day', 3: 'Age III · Dusk'
 export function momentsBetween(prev: DuelState, next: DuelState, me: string): MomentSpec[] {
   if (prev.phase === 'lobby' || prev.phase === 'draft' || next.phase !== 'playing' || !next.players[me]) return []
   const out: MomentSpec[] = []
-  const name = (id: string) => (id === me ? 'You' : next.players[id]?.name ?? 'They')
+  const name = (id: string) => (id === me ? 'You' : next.players[id] ? shortName(next.players[id].name) : 'They')
   const them = opponentOf(next, me)
 
   for (const id of next.seatOrder) {

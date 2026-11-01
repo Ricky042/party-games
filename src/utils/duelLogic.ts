@@ -4,7 +4,7 @@
 // (Firebase refuses it): every result goes through `tidy`.
 //
 // The rules, in brief:
-//   - The draft: four Wonders face up, picked A, B, B, A (the last one is A's without choosing); then four more,
+//   - The draft: four Wonders face up, picked A, B, B, A (each one chosen, the last too); then four more,
 //     picked B, A, A, B. A (seatOrder[0]) starts Age I.
 //   - An Age: 20 cards in its shape (components/duel/shapes.ts), even rows face up. On your turn take a card no other
 //     card covers and build it, discard it (2 coins + 1 per yellow card you have), or build a Wonder with it. A card
@@ -35,6 +35,12 @@ export const MILITARY_TOKENS: { at: number; coins: 2 | 5 }[] = [{ at: -6, coins:
 type Rng = () => number
 
 // ── a room before the game ─────────────────────────────────────────────────────────────────────────
+
+/** A player's name as the screens show it: the first word, 12 characters at most. */
+export function shortName(name: string): string {
+  const first = name.trim().split(/\s+/)[0] ?? ''
+  return first.length > 12 ? `${first.slice(0, 11)}…` : first
+}
 
 export function buildDuelPlayer(id: string, name: string, isHost: boolean): DuelPlayer {
   return { id, name, isHost, connected: true, coins: 0, city: [], wonders: [], progress: [] }
@@ -278,7 +284,7 @@ export function startDuel(st: DuelState, rng: Rng): DuelState | null {
   return tidy(s)
 }
 
-/** Picks in a draft round, in order; the fourth is taken without choosing. */
+/** Picks in a draft round, in order. */
 const draftOrder = (st: DuelState, round: 1 | 2) => {
   const [a, b] = st.seatOrder
   return round === 1 ? [a, b, b, a] : [b, a, a, b]
@@ -290,8 +296,7 @@ export function pickWonder(st: DuelState, pid: string, wonderId: string, rng: Rn
   const s = tidy(st)
   const order = draftOrder(s, d.round)
   s.players[pid].wonders.push({ wonderId })
-  let offer = d.offer.filter(w => w !== wonderId)
-  if (offer.length === 1) { s.players[order[3]].wonders.push({ wonderId: offer[0] }); offer = [] }
+  const offer = d.offer.filter(w => w !== wonderId)
   if (offer.length > 0) {
     const i = 4 - offer.length
     s.draft = { round: d.round, offer, picker: order[i], picksLeft: i < 2 && order[i] === order[i + 1] ? 2 : 1 }
@@ -589,7 +594,7 @@ export function citySummary(st: DuelState, pid: string, viewer: string): CitySum
   const shields = cardsOf(p).reduce((n, c) => n + c.effects.reduce((m, e) => m + (e.kind === 'shields' ? e.n : 0), 0), 0)
     + builtWonders(p).reduce((n, w) => n + w.effects.reduce((m, e) => m + (e.kind === 'shields' ? e.n : 0), 0), 0)
   return {
-    name: p.name, you: pid === viewer, connected: p.connected !== false, coins: p.coins,
+    name: shortName(p.name), you: pid === viewer, connected: p.connected !== false, coins: p.coins,
     produce: fixed, choices, trade, science: symbolsOf(p), shields,
     points: scoreFor(st, pid).total, colours, progress: [...p.progress],
     wonders: p.wonders.map(w => ({ id: w.wonderId, built: !!w.builtWith, ...(w.builtWith ? { builtWith: w.builtWith } : {}), ...(w.out ? { out: true } : {}) })),

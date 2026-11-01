@@ -15,8 +15,7 @@ import { HarmoniesLobbyScreen }     from './screens/HarmoniesLobbyScreen'
 import { HarmoniesGameScreen }      from './screens/HarmoniesGameScreen'
 import { HarmoniesEndScreen }       from './screens/HarmoniesEndScreen'
 import { DuelLobbyScreen }          from './screens/DuelLobbyScreen'
-import { DuelDraftScreen }          from './screens/DuelDraftScreen'
-import { DuelGameScreen }           from './screens/DuelGameScreen'
+import { DuelDraftThenTable }       from './screens/DuelDraftScreen'
 import { DuelEndScreen }            from './screens/DuelEndScreen'
 import { LotrLobbyScreen }          from './screens/LotrLobbyScreen'
 import { LotrGameScreen }           from './screens/LotrGameScreen'
@@ -227,8 +226,7 @@ function AppRoutes({ game, executing }: { game: GameHook; executing: string | nu
   if (duelGameState) {
     // keyed by myPlayerId so solo test mode's switcher gives each seat a fresh screen (no-op in real play)
     const duelScreen = duelGameState.phase === 'lobby' ? <DuelLobbyScreen game={game} />
-      : duelGameState.phase === 'draft' ? <DuelDraftScreen key={game.myPlayerId} game={game} />
-      : duelGameState.phase === 'playing' ? <DuelGameScreen key={game.myPlayerId} game={game} />
+      : duelGameState.phase === 'draft' || duelGameState.phase === 'playing' ? <DuelDraftThenTable key={game.myPlayerId} game={game} />
       : <DuelEndScreen key={game.myPlayerId} game={game} />
     return (
       <>

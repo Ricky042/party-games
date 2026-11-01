@@ -50,7 +50,7 @@ export function CityView({ city, side, cards, wonders, progress, points, onBack,
       <button type="button" className="pg-focus" onClick={onBack} aria-label={backLabel} style={{ height: 44, flex: 'none', border: 'none', background: 'transparent', color: skin.plateInkSoft, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, ...LABEL_FONT, fontSize: TYPE.small, fontWeight: 600, cursor: 'pointer', order: side === 'you' ? 0 : 2 }}>
         <Glyph d={side === 'you' ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} size={18} /> {backLabel}
       </button>
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 16px 16px', order: 1 }}>
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', touchAction: 'pan-y', padding: '0 16px 16px', order: 1 }}>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {points.map(([l, n]) => (
             <span key={l} style={{ minWidth: 64, padding: '6px 10px', borderRadius: 12, background: '#2E2523', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>

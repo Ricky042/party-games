@@ -29,7 +29,8 @@ export function duelLobby(): DuelState {
 
 /** One move by whoever must move, chosen by the seeded hand (as the rules tests' whole games play). */
 export function duelStep(st: DuelState, r: () => number): DuelState {
-  if (st.phase === 'draft') return pickWonder(st, st.draft!.picker, st.draft!.offer[Math.floor(r() * st.draft!.offer.length)], r)!
+  // the last Wonder takes no draw, so every seed reaches the moment it always did
+  if (st.phase === 'draft') return pickWonder(st, st.draft!.picker, st.draft!.offer.length === 1 ? st.draft!.offer[0] : st.draft!.offer[Math.floor(r() * st.draft!.offer.length)], r)!
   const pend = st.pending
   if (pend) {
     const o = pend.options[Math.floor(r() * pend.options.length)]
@@ -80,6 +81,8 @@ export const DUEL_SITUATIONS: DuelSituation[] = [
   { id: 'lobby', title: 'Lobby', note: 'Sam is hosting; Priya has joined.', build: duelLobby },
   { id: 'draft', title: 'The Wonder draft', note: 'Round 1: Priya has taken one Wonder; Sam picks two.',
     build: () => must(playUntil(3, st => st.phase === 'draft' && st.draft!.picker === DUEL_LAB_ME && st.draft!.round === 1 && st.draft!.offer.length === 3, 'guest'), 'draft') },
+  { id: 'draftLast', title: 'The last Wonder', note: 'Round 2: one Wonder left, and Sam still has to take it. Then both sets, before Age I.',
+    build: () => must(playUntil(3, st => st.phase === 'draft' && st.draft!.round === 2 && st.draft!.offer.length === 1, 'guest'), 'draftLast') },
   { id: 'ageI', title: 'Age I begins', note: 'The first card of the game: the bottom row open, every price at its start.',
     build: () => must(playUntil(5, st => myMove(st) && st.age === 1 && taken(st) === 0), 'ageI') },
   { id: 'ageII', title: 'Age II, mid-Age', note: 'Seven cards gone from the upside-down pyramid: the front row mixes rows, some takes reveal cards.',

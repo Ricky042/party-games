@@ -120,7 +120,7 @@ const WONDER_BASE: Record<string, number> = { piraeus: 21.5, circusMaximus: 17 }
 export interface SkylineItem{ kind: 'card'; card: Card; className?: string }
 /** A city as a skyline: one building per card, grouped by district (colour), Wonders as gold landmarks.
  *  `near`: your city in the foreground (buildings in their card colours); otherwise theirs on the far horizon
- *  (silhouettes in the haze, with a window of each card's colour). `buildingClass(i)`: motion for card i. */
+ *  (the same colours; its Wonders dark against the sky). `buildingClass(i)`: motion for card i. */
 export function Skyline({ cards, wonders = [], width, height, near, age = 1, buildingClass, label }: {
   cards: Card[]; wonders?: Wonder[]; width: number; height: number; near?: boolean; age?: Age
   buildingClass?: (cardId: string) => string | undefined
@@ -146,6 +146,8 @@ export function Skyline({ cards, wonders = [], width, height, near, age = 1, bui
   const k = total > width - 8 ? (width - 8) / total : 1
   const off = Math.round((width - total * k) / 2)
   const ink = near ? '#1A1210' : m.far
+  // Horizon draws both cities in their cards' colours, so a card's colour reads at a glance
+  const coloured = near || skin.id === 'horizon'
   return (
     <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label ?? `${cards.length} buildings and ${wonders.length} Wonders`} style={{ display: 'block', overflow: 'visible' }}>
       <g transform={`translate(${off} 0) scale(${k} 1)`}>
@@ -167,10 +169,10 @@ export function Skyline({ cards, wonders = [], width, height, near, age = 1, bui
                 ? <path d={building(c.colour, it.x, height, it.w, h) + detail(c.colour, it.x, height, it.w, h)} fill={near ? `${a.band}33` : 'none'} stroke={near ? skin.ink : skin.inkSoft} strokeWidth={1.2} />
                 : skin.id === 'carved'
                   ? <path d={building(c.colour, it.x, height, it.w, h)} fill={near ? '#B9AE97' : ink} stroke={near ? '#6E644F' : ink} strokeWidth={1} />
-                  : <path d={building(c.colour, it.x, height, it.w, h)} fill={near ? a.band : ink} stroke={near ? a.edge : ink} strokeWidth={1} />}
-              {near && skin.id === 'horizon' && <path d={detail(c.colour, it.x, height, it.w, h)} stroke={a.on} strokeOpacity={0.55} strokeWidth={1} fill="none" />}
+                  : <path d={building(c.colour, it.x, height, it.w, h)} fill={coloured ? a.band : ink} stroke={coloured ? a.edge : ink} strokeWidth={1} />}
+              {skin.id === 'horizon' && <path d={detail(c.colour, it.x, height, it.w, h)} stroke={a.on} strokeOpacity={0.55} strokeWidth={1} fill="none" />}
               {near && skin.id === 'carved' && <rect x={it.x + it.w / 2 - 3} y={height - h * 0.55} width={6} height={6} fill={a.band} stroke="#6E644F" strokeWidth={0.8} />}
-              {!near && <rect x={it.x + it.w / 2 - 1.5} y={height - h * 0.5} width={3} height={3} fill={a.band} />}
+              {!coloured && <rect x={it.x + it.w / 2 - 1.5} y={height - h * 0.5} width={3} height={3} fill={a.band} />}
             </g>
           )
         })}
@@ -193,11 +195,11 @@ export function SideStatus({ city, side, onOpen, turn, makes = true, className, 
   const made = RESOURCE_ORDER.filter(r => (city.produce[r] ?? 0) > 0)
   const body = (
     <>
-      <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+      <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, width: '100%' }}>
         <SideMark2 side={side} size={14} />
-        <span style={{ ...LABEL_FONT, fontSize: 16, lineHeight: '20px', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{side === 'you' ? 'You' : city.name}</span>
+        <span style={{ ...LABEL_FONT, fontSize: 16, lineHeight: '20px', fontWeight: 700, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{side === 'you' ? 'You' : city.name}</span>
         {!city.connected && <span style={{ ...LABEL_FONT, fontSize: TYPE.small, fontWeight: 700, padding: '0 8px', borderRadius: 999, background: skin.danger, color: '#1A0E0A', lineHeight: '20px' }}>Away</span>}
-        {turn && city.connected && <span style={{ ...LABEL_FONT, fontSize: TYPE.small, fontWeight: 700, padding: '0 8px', borderRadius: 999, lineHeight: '20px', background: side === 'you' ? skin.you.colour : skin.them.colour, color: side === 'you' ? skin.you.on : skin.them.on }}>{side === 'you' ? 'Your turn' : 'Their turn'}</span>}
+        {turn && city.connected && <span style={{ ...LABEL_FONT, fontSize: TYPE.small, fontWeight: 700, padding: '0 8px', borderRadius: 999, lineHeight: '20px', flex: 'none', whiteSpace: 'nowrap', background: side === 'you' ? skin.you.colour : skin.them.colour, color: side === 'you' ? skin.you.on : skin.them.on }}>{side === 'you' ? 'Your turn' : 'Their turn'}</span>}
         <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10, flex: 'none' }}>
           <span title={`${city.coins} coins`} style={{ display: 'flex', alignItems: 'center', gap: 4 }}><Coin size={20} /><Num>{city.coins}</Num></span>
           <span title={`${city.points} points`} style={{ display: 'flex', alignItems: 'center', gap: 2 }}><Points n="" size={22} color="#9ED08A" /><Num>{city.points}</Num></span>

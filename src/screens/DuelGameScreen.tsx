@@ -4,18 +4,17 @@ import type { useGame } from '../hooks/useGame'
 import type { Age, Card, DuelState, Wonder } from '../types/duel'
 import { FrontRowTable } from '../components/duel/Play'
 import { LiftView, WonderPlaque, WonderReadPanel } from '../components/duel/Lift'
-import { CardPickPanel, ProgressPanel, StarterPanel } from '../components/duel/Views'
+import { CardPickPanel, ProgressPanel, StarterPanel, TokensPanel } from '../components/duel/Views'
 import { Btn, Moment, Panel } from '../components/duel/Scene'
 import { useTableGeo } from '../components/duel/Play'
 import { CityView } from '../components/duel/CityView'
 import { CARDS, PROGRESS, WONDERS } from '../data/duelCards'
 import {
   buildFromDiscard, buildWonder, cardPrice, chooseProgress, chooseStarter, citySummary, constructCard, costViewOf,
-  destroyCard, discardCard, discardValue, duelPatch, opponentOf, revealsIfTaken, scoreFor, slotViews, wonderOpen, wonderPrice,
+  destroyCard, discardCard, discardValue, duelPatch, opponentOf, revealsIfTaken, scoreFor, shortName, slotViews, wonderOpen, wonderPrice,
 } from '../utils/duelLogic'
 import { DuelMenu } from './DuelMenu'
 import { TreeRead } from '../components/duel/TreeRead'
-import { ProgressBadge } from '../components/duel/CityView'
 import { momentsBetween } from './duelMoments'
 import type { MomentSpec } from './duelMoments'
 import { Ghost, liftFrom, sequenceBetween, SEQUENCE_MS } from './duelSequence'
@@ -65,7 +64,7 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
   const [closing, setClosing] = useState(false)
   // a card read from the tree (its Age, as a new Age reuses the slot numbers)
   const [treeRead, setTreeRead] = useState<{ age: Age; i: number } | null>(null)
-  // a progress token read in full, from beside the tree
+  // the progress token tapped beside the tree: the panel shows them all, this one ringed
   const [readToken, setReadToken] = useState<string | null>(null)
   // a Wonder read in full (from a city, or from the Build a Wonder panel)
   const [readWonder, setReadWonder] = useState<string | null>(null)
@@ -105,6 +104,7 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
 
   const themId = opponentOf(gs, myPlayerId)
   const me = gs.players[myPlayerId], them = gs.players[themId]
+  const theirName = shortName(them.name)
   const yourTurn = gs.turn === myPlayerId && !gs.pending
   const cards = (ids: string[]) => ids.map(id => CARDS[id]).filter(Boolean) as Card[]
   const built = (ws: typeof me.wonders) => ws.filter(w => w.builtWith).map(w => WONDERS[w.wonderId]).filter(Boolean) as Wonder[]
@@ -129,8 +129,8 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
 
   const prompt = yourTurn ? 'Your turn · choose a card'
     : gs.pending && gs.pending.for === myPlayerId ? 'Your choice'
-    : them.connected === false ? `${them.name} is away · waiting for them`
-    : `${them.name} is choosing…`
+    : them.connected === false ? `${theirName} is away · waiting for them`
+    : `${theirName} is choosing…`
 
   // ── the cities the camera moves to ───────────────────────────────────────────────────────────────
   const cityOf = (pid: string, side: 'you' | 'them') => {
@@ -155,8 +155,8 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
   if (readWonder && WONDERS[readWonder] && readOwner) {
     const w = gs.players[readOwner].wonders.find(x => x.wonderId === readWonder)!
     const open = !w.builtWith && wonderOpen(gs, readOwner, readWonder)
-    reading = <WonderReadPanel wonder={WONDERS[readWonder]} theirName={them.name}
-      state={w.builtWith ? 'built' : open ? 'open' : 'out'} owner={readOwner === myPlayerId ? 'Yours' : `${them.name}’s`}
+    reading = <WonderReadPanel wonder={WONDERS[readWonder]} theirName={theirName}
+      state={w.builtWith ? 'built' : open ? 'open' : 'out'} owner={readOwner === myPlayerId ? 'Yours' : `${theirName}’s`}
       cost={open && readOwner === myPlayerId ? costViewOf(gs, myPlayerId, wonderPrice(gs, myPlayerId, readWonder)) : null}
       onClose={() => setReadWonder(null)} />
   }
@@ -172,8 +172,6 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
   const treeCard = treeRead && treeSlot && treeSlot.faceUp && !treeSlot.taken ? CARDS[treeSlot.cardId] : null
   const treeCovering = treeSlot ? treeSlot.coveredBy.filter(j => !gs.structure[j].taken).length : 0
   const tokens = gs.progressOnBoard.map(id => PROGRESS[id]).filter(Boolean)
-  const tokenRead = readToken ? PROGRESS[readToken] : null
-  const tokenWords = tokenRead?.effects.find(e => e.kind === 'text')
 
   // ── the lifted card ─────────────────────────────────────────────────────────────────────────────
   let overlay: ReactNode = null
@@ -208,7 +206,7 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
         cardClass={closing ? 'pg-7w-putback' : 'pg-7w-lift'}
         cardStyle={liftFrom(P, slots.filter(x => x.accessible && !x.taken).map(x => x.index), lifted, top, cardWidth)}
         rowClass={() => 'pg-7w-row'} buttonsClass="pg-7w-buttons" closing={closing}
-        card={liftedCard} cost={costViewOf(gs, myPlayerId, price)} theirName={them.name} chainCard={chainCard}
+        card={liftedCard} cost={costViewOf(gs, myPlayerId, price)} theirName={theirName} chainCard={chainCard}
         discardCoins={discardValue(gs, myPlayerId)}
         anyWonder={openWonders.some(w => costViewOf(gs, myPlayerId, wonderPrice(gs, myPlayerId, w.wonderId)).kind !== 'short')}
         onBuild={() => save(constructCard(gs, myPlayerId, lifted))}
@@ -230,7 +228,7 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
         tokens={pend.options.map(id => PROGRESS[id]).filter(Boolean)} picked={picked} onPick={setPicked}
         onTake={() => picked && save(chooseProgress(gs, myPlayerId, picked))} />
     } else if (pend.kind === 'destroy') {
-      overlay = <CardPickPanel title="Discard one of theirs" line={`Choose one of ${them.name}’s cards to put on the discard pile.`}
+      overlay = <CardPickPanel title="Discard one of theirs" line={`Choose one of ${theirName}’s cards to put on the discard pile.`}
         cards={cards(pend.options)} picked={picked} onPick={setPicked} action={c => `Discard their ${c.name}`}
         onAct={() => picked && save(destroyCard(gs, myPlayerId, picked))} />
     } else if (pend.kind === 'fromDiscard') {
@@ -239,7 +237,7 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
         onAct={() => picked && save(buildFromDiscard(gs, myPlayerId, picked))} />
     } else if (pend.kind === 'chooseStarter') {
       const behind = gs.pawn !== 0
-      overlay = <StarterPanel age={(gs.age + 1) as 2 | 3} theirName={them.name}
+      overlay = <StarterPanel age={(gs.age + 1) as 2 | 3} theirName={theirName}
         reason={behind ? 'You’re behind at the front, so you choose who starts the next Age.' : 'The front is level and you took the last card, so you choose.'}
         onYou={() => save(chooseStarter(gs, myPlayerId, myPlayerId, Math.random))}
         onThem={() => save(chooseStarter(gs, myPlayerId, themId, Math.random))} />
@@ -278,30 +276,24 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
         </>}
       >
         {overlay}
-        {tokenRead && (
-          <Panel title={tokenRead.name} onClose={() => setReadToken(null)}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, paddingBottom: 8 }}>
-              <ProgressBadge token={tokenRead} size={56} />
-              <p style={{ margin: 0, fontSize: 16, lineHeight: '22px' }}>{tokenWords?.kind === 'text' ? tokenWords.text : tokenRead.short}</p>
-            </div>
-          </Panel>
-        )}
+        {readToken && tokens.length > 0 && <TokensPanel tokens={tokens} tapped={readToken} onClose={() => setReadToken(null)} />}
         {reading}
         {seq && seq.actor !== myPlayerId && (
           <div key={'b' + seq.n} className="pg-7w-banner" role="status"
             style={{ position: 'absolute', left: 16, right: 16, top: 56, zIndex: 25, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
             <span style={{ padding: '6px 14px', borderRadius: 999, background: 'rgba(33,26,25,.92)', color: '#F6EEDD', fontWeight: 700, fontSize: 16 }}>
-              {them.name} {seq.what === 'construct' ? 'builds' : seq.what === 'discard' ? 'discards' : 'builds a Wonder with'} {CARDS[seq.cardId]?.name ?? 'a card'}
+              {theirName} {seq.what === 'construct' ? 'builds' : seq.what === 'discard' ? 'discards' : 'builds a Wonder with'} {CARDS[seq.cardId]?.name ?? 'a card'}
             </span>
           </div>
         )}
-        {seq && <button type="button" aria-label="Skip" onClick={() => setSkipping(true)}
+        {/* the skip layers are the table's: over a city they'd swallow its scroll */}
+        {seq && camera === 'table' && <button type="button" aria-label="Skip" onClick={() => setSkipping(true)}
           style={{ position: 'absolute', inset: 0, zIndex: 32, background: 'transparent', border: 0, padding: 0 }} />}
         {moments.length > 0 && !seq && (
           <>
             <Moment key={moments[0].n} className="pg-7w-announce" style={{ top: '36%' }} title={moments[0].title} line={moments[0].line} tone={moments[0].tone} />
-            <button type="button" aria-label="Skip" onClick={() => setMoments([])}
-              style={{ position: 'absolute', inset: 0, zIndex: 31, background: 'transparent', border: 0, padding: 0 }} />
+            {camera === 'table' && <button type="button" aria-label="Skip" onClick={() => setMoments([])}
+              style={{ position: 'absolute', inset: 0, zIndex: 31, background: 'transparent', border: 0, padding: 0 }} />}
           </>
         )}
       </FrontRowTable>

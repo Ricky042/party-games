@@ -48,7 +48,9 @@ const FAR = ['pyramids', 'greatLighthouse', 'colossus', 'templeOfArtemis', 'maus
  * The sky and the plain. `horizon` is the y (px) where they meet. Ages cross-fade: render two Backdrops and fade
  * the new one in (pg-7w-age-in). Horizon draws the sun and the far wonders; Carved a stone wall; Plans a grid.
  */
-export function Backdrop({ age, horizon, className, style }: { age: Age; horizon: number; className?: string; style?: CSSProperties }) {
+export function Backdrop({ age, horizon, className, style, plain }: { age: Age; horizon: number; className?: string; style?: CSSProperties
+  /** no far wonders: a real city stands on this horizon */
+  plain?: boolean }) {
   const skin = useSkin()
   const m = skin.ages[age]
   const sky = `linear-gradient(180deg, ${m.sky[0]} 0%, ${m.sky[1]} 62%, ${m.sky[2]} 100%)`
@@ -82,9 +84,9 @@ export function Backdrop({ age, horizon, className, style }: { age: Age; horizon
       <div style={{ position: 'absolute', left: `calc(${m.sun.x * 100}% - ${sunR}px)`, top: horizon - sunR - m.sun.y * (horizon - 2 * sunR), width: sunR * 2, height: sunR * 2, borderRadius: '50%', background: m.sun.colour, opacity: 0.8 }} />
       </div>
       {/* the far wonders on the horizon, tiny, in the haze */}
-      <svg width="100%" height={22} style={{ position: 'absolute', left: 0, top: horizon - 21 }} viewBox="0 0 375 22" preserveAspectRatio="xMidYMax slice">
+      {!plain && <svg width="100%" height={22} style={{ position: 'absolute', left: 0, top: horizon - 21 }} viewBox="0 0 375 22" preserveAspectRatio="xMidYMax slice">
         {FAR.map((w, i) => <path key={w} d={WONDER_ART[w]} transform={`translate(${12 + i * 52} 1) scale(0.85)`} fill="none" stroke={m.far} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" opacity={0.75} />)}
-      </svg>
+      </svg>}
       <div style={{ position: 'absolute', left: 0, right: 0, top: horizon - 1, height: 2, background: m.haze, opacity: 0.55 }} />
     </div>
   )

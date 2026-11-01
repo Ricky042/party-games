@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { momentsBetween } from './duelMoments'
+import { momentsBetween, picksBetween } from './duelMoments'
 import { buildDuelPlayer, buildInitialDuelState, pickWonder, startDuel } from '../utils/duelLogic'
 import type { DuelState } from '../types/duel'
 
@@ -51,5 +51,33 @@ describe('moments', () => {
     after.turn = 'ana'
     expect(momentsBetween(before, after, 'eric')).toEqual([{ key: 'age-2', title: 'Age II · Day', line: 'Ana starts.' }])
     expect(momentsBetween(before, copy(before), 'eric')).toEqual([])
+  })
+})
+
+describe('picksBetween', () => {
+  const draft = () => {
+    const lobby = buildInitialDuelState('ROOM', 'eric', 'Eric')
+    lobby.players.ana = buildDuelPlayer('ana', 'Ana', false)
+    ;(lobby.seatOrder as string[]).push('ana')
+    return startDuel({ ...lobby, draftStarts: 'host' }, rng(3))!
+  }
+  it('names one Wonder, from the offer it left', () => {
+    const a = draft(), id = a.draft!.offer[0]
+    expect(picksBetween(a, pickWonder(a, 'eric', id, rng(2))!)).toEqual([{ id, by: 'eric', offer: a.draft!.offer, round: 1, picksLeft: 1 }])
+  })
+  it('names both of a pair, one at a time', () => {
+    const a = draft(), b = pickWonder(a, 'eric', a.draft!.offer[0], rng(2))!
+    const [x, y] = b.draft!.offer
+    const c = pickWonder(pickWonder(b, 'ana', x, rng(2))!, 'ana', y, rng(2))!
+    const picks = picksBetween(b, c)
+    expect(picks.map(p => [p.id, p.by, p.offer.length, p.picksLeft])).toEqual([[x, 'ana', 3, 2], [y, 'ana', 2, 2]])
+  })
+  it('names the last pick of the draft, when the game has already moved on', () => {
+    let st = draft()
+    while (st.draft!.round === 1 || st.draft!.offer.length > 1) st = pickWonder(st, st.draft!.picker, st.draft!.offer[0], rng(2))!
+    const end = pickWonder(st, st.draft!.picker, st.draft!.offer[0], rng(2))!
+    expect(end.phase).toBe('playing')
+    expect(picksBetween(st, end).map(p => p.id)).toEqual(st.draft!.offer)
+    expect(picksBetween(end, end)).toEqual([])
   })
 })

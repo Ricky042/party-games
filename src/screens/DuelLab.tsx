@@ -7,8 +7,7 @@ import { normalizeDuel } from '../utils/duelLogic'
 import { GameThemeProvider } from '../design/theme'
 import { getGame } from '../design/games'
 import { DuelLobbyScreen } from './DuelLobbyScreen'
-import { DuelDraftScreen } from './DuelDraftScreen'
-import { DuelGameScreen } from './DuelGameScreen'
+import { DuelDraftThenTable } from './DuelDraftScreen'
 import { DuelEndScreen } from './DuelEndScreen'
 import { DUEL_LAB_ENTRIES, DUEL_LAB_ME, DUEL_LAB_THEM, duelStep, seeded } from './duelLabScenarios'
 import { MotionLabPanel, useLabTable } from './MotionLabPanel'
@@ -41,8 +40,7 @@ export function DuelMotionLab({ initial, seat, guide, notes }: { initial?: strin
   return (
     <GameThemeProvider flavor={getGame('duel') ?? null}>
       {st.phase === 'lobby' ? <DuelLobbyScreen game={game} />
-        : st.phase === 'draft' ? <DuelDraftScreen key={key} game={game} />
-        : st.phase === 'playing' ? <DuelGameScreen key={key} game={game} />
+        : st.phase === 'draft' || st.phase === 'playing' ? <DuelDraftThenTable key={key} game={game} />
         : <DuelEndScreen key={key} game={game} />}
       <MotionLabPanel title="7 Wonders Duel motion lab" lab={lab} entries={DUEL_LAB_ENTRIES} seats={SEATS} me={me} onSeat={setMe} auto={auto} onAuto={setAuto} guide={guide} notes={notes} />
     </GameThemeProvider>

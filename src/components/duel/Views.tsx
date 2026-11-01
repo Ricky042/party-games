@@ -15,7 +15,7 @@ import { TYPE } from './skin'
 const T = (size: number, extra: CSSProperties = {}): CSSProperties => ({ ...LABEL_FONT, fontSize: size, lineHeight: `${Math.round(size * 1.3)}px`, ...extra })
 
 // ── the draft: Wonders rise on the horizon ────────────────────────────────────────────────────────
-export function DraftView({ round, pick, offer, taken = [], picked = [], yours, theirs, theirName, yourPick, picks, code, onPick, onTake, onMenu, onRead, theirAway, children }: {
+export function DraftView({ round, pick, offer, taken = [], picked = [], yours, theirs, theirName, yourPick, picks, code, onPick, onTake, onMenu, onRead, theirAway, children, flying, heading, landed, onGo, listRef }: {
   round: 1 | 2; pick: number; offer: Wonder[]; taken?: string[]; picked?: string[]
   yours: Wonder[]; theirs: Wonder[]; theirName: string; yourPick: boolean; picks: 1 | 2; code: string
   onPick?: (id: string) => void; onTake?: () => void; onMenu?: () => void; children?: ReactNode
@@ -23,6 +23,16 @@ export function DraftView({ round, pick, offer, taken = [], picked = [], yours, 
   onRead?: (id: string) => void
   /** the other player's phone is away: the waiting line says so */
   theirAway?: boolean
+  /** the Wonder in the air: its place in the offer stands empty; nothing can be chosen meanwhile */
+  flying?: string
+  /** what a Wonder in the air says in place of the prompt */
+  heading?: string
+  /** the Wonder that just reached its slot */
+  landed?: string
+  /** all eight taken: both sets are shown, and this goes on to Age I */
+  onGo?: () => void
+  /** the offer's list, for the screen to move what's left when a Wonder goes */
+  listRef?: React.Ref<HTMLDivElement>
 }) {
   const skin = useSkin()
   const horizon = 132
@@ -34,22 +44,30 @@ export function DraftView({ round, pick, offer, taken = [], picked = [], yours, 
         <Bar age={1} code={code} title="The Wonders" onMenu={onMenu} />
         <div style={{ position: 'absolute', left: 16, right: 16, top: 56, display: 'flex', flexDirection: 'column', gap: 4 }}>
           <span style={T(TYPE.small, { color: skin.inkSoft })}>{theirName} · {theirs.length} of 4</span>
-          <div style={{ display: 'flex', gap: 6 }}>{Array.from({ length: 4 }, (_, i) => <Slot key={i} w={theirs[i]} side="them" onRead={onRead} />)}</div>
+          <div style={{ display: 'flex', gap: 6 }}>{Array.from({ length: 4 }, (_, i) => <Slot key={i} w={theirs[i]} side="them" at={i} landed={landed} onRead={onRead} />)}</div>
         </div>
         <div style={{ position: 'absolute', left: 16, right: 16, top: horizon + 8, bottom: 160, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div style={{ ...skin.display, fontSize: 32, lineHeight: '36px', color: skin.ink }}>{yourPick ? (picks === 2 ? 'Choose two' : left.length === 1 ? 'The last one is yours' : 'Choose one') : `${theirName} is choosing`}</div>
-          <div style={T(TYPE.body, { color: skin.inkSoft })}>Round {round} · pick {pick + 1} of 6 · {yourPick ? (picks === 2 ? `${theirName} takes the one left.` : `then ${theirName} takes two.`) : 'You can read them while you wait.'}</div>
+          <div style={{ ...skin.display, fontSize: 32, lineHeight: '36px', color: skin.ink }}>{onGo ? 'All eight are taken' : heading ?? (yourPick ? (picks === 2 ? 'Choose two' : left.length === 1 ? 'The last one is yours' : 'Choose one') : `${theirName} is choosing`)}</div>
+          <div style={T(TYPE.body, { color: skin.inkSoft })}>{onGo ? 'Tap any Wonder to read it.' : <>Round {round} · pick {pick + 1} of 8 · {yourPick ? (picks === 2 ? `then ${theirName} takes the last.` : left.length === 1 ? (round === 1 ? 'then four more.' : 'then Age I.') : `then ${theirName} takes two.`) : 'You can read them while you wait.'}</>}</div>
           <div style={{ display: 'flex', flexDirection: 'column', marginTop: 4, flex: 1, minHeight: 0, overflowY: 'auto', padding: 4, marginLeft: -4, marginRight: -4 }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, margin: 'auto 0' }}>
-              {offer.map(w => taken.includes(w.id) ? null : <WonderPlaque key={w.id} wonder={w} selected={picked.includes(w.id)} onClick={yourPick ? () => onPick?.(w.id) : undefined} onRead={onRead && (() => onRead(w.id))} width="100%" />)}
-            </div>
+            {onGo
+              ? <div style={{ display: 'flex', flexDirection: 'column', gap: 6, margin: 'auto 0' }}>
+                  <span style={T(TYPE.small, { color: skin.inkSoft })}>{theirName}’s</span>
+                  {theirs.map(w => <WonderPlaque key={w.id} wonder={w} width="100%" compact onRead={onRead && (() => onRead(w.id))} />)}
+                  <span style={T(TYPE.small, { color: skin.inkSoft, marginTop: 6 })}>Yours</span>
+                  {yours.map(w => <WonderPlaque key={w.id} wonder={w} width="100%" compact onRead={onRead && (() => onRead(w.id))} />)}
+                </div>
+              : <div key={round} ref={listRef} className="pg-7w-panel" style={{ display: 'flex', flexDirection: 'column', gap: 8, margin: 'auto 0' }}>
+                  {offer.map(w => taken.includes(w.id) ? null : <div key={w.id} data-offer={w.id} style={{ visibility: flying === w.id ? 'hidden' : undefined }}><WonderPlaque wonder={w} selected={picked.includes(w.id)} onClick={yourPick && !heading ? () => onPick?.(w.id) : undefined} onRead={onRead && (() => onRead(w.id))} width="100%" /></div>)}
+                </div>}
           </div>
         </div>
         <div style={{ position: 'absolute', left: 16, right: 16, bottom: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <span style={T(TYPE.small, { color: skin.inkSoft })}>You · {yours.length} of 4</span>
-          <div style={{ display: 'flex', gap: 6 }}>{Array.from({ length: 4 }, (_, i) => <Slot key={i} w={yours[i]} side="you" onRead={onRead} />)}</div>
-          {yourPick
-            ? <Btn kind="primary" label={picked.length ? `Take ${picked.map(id => offer.find(w => w.id === id)?.name.replace(/^The /, '')).join(' and ')}` : picks === 2 ? 'Choose two' : 'Choose one'} disabled={picked.length !== Math.min(picks, left.length)} onClick={onTake} />
+          <div style={{ display: 'flex', gap: 6 }}>{Array.from({ length: 4 }, (_, i) => <Slot key={i} w={yours[i]} side="you" at={i} landed={landed} onRead={onRead} />)}</div>
+          {onGo ? <Btn kind="primary" label="On to Age I" onClick={onGo} />
+            : yourPick
+            ? <Btn kind="primary" label={picked.length ? `Take ${picked.map(id => offer.find(w => w.id === id)?.name.replace(/^The /, '')).join(' and ')}` : picks === 2 ? 'Choose two' : 'Choose one'} disabled={!!heading || picked.length !== Math.min(picks, left.length)} onClick={onTake} />
             : <WaitLine away={theirAway} text={theirAway ? `${theirName} is away · waiting for them` : `${theirName} is choosing ${picks === 2 ? 'two' : 'one'}…`} />}
         </div>
         {children}
@@ -57,14 +75,15 @@ export function DraftView({ round, pick, offer, taken = [], picked = [], yours, 
     </SceneRoot>
   )
 }
-function Slot({ w, side, onRead }: { w?: Wonder; side: 'you' | 'them'; onRead?: (id: string) => void }) {
+function Slot({ w, side, at, landed, onRead }: { w?: Wonder; side: 'you' | 'them'; at: number; landed?: string; onRead?: (id: string) => void }) {
   const skin = useSkin()
-  const style: CSSProperties = { flex: 1, minWidth: 0, height: 52, borderRadius: 12, border: 'none', background: w ? skin.plate : 'transparent', boxShadow: w ? `inset 0 0 0 1px ${skin.plateEdge}` : `inset 0 0 0 1.5px ${skin.inkSoft}55`, display: 'flex', alignItems: 'center', gap: 6, padding: '0 6px', overflow: 'hidden' }
-  const inner = w && <><SideMark2 side={side} size={10} /><span style={T(TYPE.small, { color: skin.plateInk, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' })}>{w.name.replace(/^The /, '')}</span></>
+  const style: CSSProperties = { position: 'relative', flex: 1, minWidth: 0, height: 52, borderRadius: 12, border: 'none', background: w ? skin.plate : 'transparent', boxShadow: w ? `inset 0 0 0 1px ${skin.plateEdge}` : `inset 0 0 0 1.5px ${skin.inkSoft}55`, display: 'flex', alignItems: 'center', padding: '0 5px', overflow: 'hidden' }
+  // the name on two lines, whole; its side's mark in the corner
+  const inner = w && <><SideMark2 side={side} size={8} style={{ position: 'absolute', top: 5, right: 5 }} /><span style={T(TYPE.small, { lineHeight: '17px', color: skin.plateInk, textAlign: 'left' })}>{w.name.replace(/^The /, '')}</span></>
   // a taken Wonder: tap it to read it
   return w && onRead
-    ? <button type="button" className="pg-focus" aria-label={`Read ${w.name}`} onClick={() => onRead(w.id)} style={{ ...style, cursor: 'pointer', touchAction: 'manipulation' }}>{inner}</button>
-    : <span style={style}>{inner}</span>
+    ? <button type="button" data-wslot={`${side}-${at}`} className={`pg-focus ${landed === w.id ? 'pg-7w-bump' : ''}`} aria-label={`Read ${w.name}`} onClick={() => onRead(w.id)} style={{ ...style, cursor: 'pointer', touchAction: 'manipulation' }}>{inner}</button>
+    : <span data-wslot={`${side}-${at}`} style={style}>{inner}</span>
 }
 
 /** The waiting line (it's someone else's move). */
@@ -78,6 +97,36 @@ export function WaitLine({ text, away }: { text: string; away?: boolean }) {
 }
 
 // ── panels a turn can open ────────────────────────────────────────────────────────────────────────
+/** A token as a row of a panel: its badge, its name, what it does. */
+function TokenRow({ token }: { token: ProgressToken }) {
+  const skin = useSkin()
+  const text = token.effects.find(e => e.kind === 'text')
+  return <>
+    <ProgressBadge token={token} size={48} />
+    <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <span style={{ ...skin.display, fontSize: 22, lineHeight: '24px' }}>{token.name}</span>
+      <span style={T(TYPE.body)}>{text && text.kind === 'text' ? text.text : token.short}</span>
+    </span>
+  </>
+}
+const tokenBox = (skin: ReturnType<typeof useSkin>, on: boolean): CSSProperties => ({ display: 'flex', alignItems: 'center', gap: 12, padding: 10, borderRadius: 16, border: 'none', textAlign: 'left', color: skin.plateInk,
+  background: on ? '#3A2E26' : '#2A211F', boxShadow: on ? `0 0 0 2.5px ${skin.you.colour}` : `inset 0 0 0 1px ${skin.plateEdge}` })
+
+/** Every progress token still in play, read together; the one you tapped is ringed. */
+export function TokensPanel({ tokens, tapped, onClose }: { tokens: ProgressToken[]; tapped?: string; onClose?: () => void }) {
+  const skin = useSkin()
+  return (
+    <Panel title="Progress tokens" onClose={onClose}>
+      <p style={T(TYPE.body, { margin: '0 0 10px', color: skin.plateInkSoft })}>Still in play. Two of the same science symbol takes one.</p>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 3 }}>
+        {tokens.map(t => (
+          <div key={t.id} ref={t.id === tapped ? el => el?.scrollIntoView({ block: 'nearest' }) : undefined} style={tokenBox(skin, t.id === tapped)}><TokenRow token={t} /></div>
+        ))}
+      </div>
+    </Panel>
+  )
+}
+
 export function ProgressPanel({ title, line, tokens, picked, onPick, onTake }: { title: string; line: string; tokens: ProgressToken[]; picked?: string; onPick?: (id: string) => void; onTake?: () => void }) {
   const skin = useSkin()
   const sel = tokens.find(t => t.id === picked)
@@ -86,16 +135,10 @@ export function ProgressPanel({ title, line, tokens, picked, onPick, onTake }: {
       <p style={T(TYPE.body, { margin: '0 0 10px', color: skin.plateInkSoft })}>{line}</p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {tokens.map(t => {
-          const text = t.effects.find(e => e.kind === 'text')
           const on = picked === t.id
           return (
-            <button key={t.id} type="button" className="pg-focus" aria-pressed={on} onClick={() => onPick?.(t.id)} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 10, borderRadius: 16, border: 'none', textAlign: 'left', cursor: 'pointer', color: skin.plateInk,
-              background: on ? '#3A2E26' : '#2A211F', boxShadow: on ? `0 0 0 2.5px ${skin.you.colour}` : `inset 0 0 0 1px ${skin.plateEdge}` }}>
-              <ProgressBadge token={t} size={48} />
-              <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <span style={{ ...skin.display, fontSize: 22, lineHeight: '24px' }}>{t.name}</span>
-                <span style={T(TYPE.body)}>{text && text.kind === 'text' ? text.text : t.short}</span>
-              </span>
+            <button key={t.id} type="button" className="pg-focus" aria-pressed={on} onClick={() => onPick?.(t.id)} style={{ ...tokenBox(skin, on), cursor: 'pointer' }}>
+              <TokenRow token={t} />
             </button>
           )
         })}
