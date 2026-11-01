@@ -249,10 +249,10 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const promptKey = prompt ? `${gs!.pending!.id}` : ''
   useEffect(() => {
     setSelected([]); setChoiceTab(''); setPeek(false)
-    // Seal mode just ended on your turn: stay on the rack
-    if (sealModeKey.current && sealModeKey.current !== promptKey) { sealModeKey.current = ''; if (gsRef.current?.turn?.pid === me) setView('rack') }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [promptKey])
+  // the last Seal mode's prompt: a Seal from the Line-Up keeps you on the rack (design: the card flies into the pill on the
+  // LINE-UP line)
+  const sealModeKey = useRef('')
   // Justice League Dark: a choice that comes with your own play waits for the card to land and its Power to reach the
   // count, not for the last spark to fade (they finish under the choice as it turns in). Decided while rendering, not in an effect: the commit that brings the play must draw
   // the table, or its beats are planned on the choice's screen (the card arrives with no flight, a Surge for the rack
@@ -261,24 +261,10 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const [promptWas, setPromptWas] = useState(promptKey)
   if (promptKey !== promptWas) {
     setPromptWas(promptKey)
+    // Seal mode just ended: the rack, decided here so that what follows (its draw) is measured on it, not on your hand
+    if (promptWas && sealModeKey.current === promptWas && gs?.turn?.pid === me) setView('rack')
     if (promptKey && gs?.set === 'jld' && promptWaitsForPlay(gs.log, me)) setHoldPrompt(promptKey)
   }
-  const [afterTurn, setAfterTurn] = useState(false)
-  const lastPid = useRef(gs?.turn?.pid ?? '')
-  const wasEnding = useRef(false)
-  useEffect(() => {
-    const pid = gs?.turn?.pid ?? ''
-    if (gs?.set === 'jld' && lastPid.current === me && pid && pid !== me && !wasEnding.current) {
-      setAfterTurn(true)
-      const t = window.setTimeout(() => setAfterTurn(false), ms(2400))
-      lastPid.current = pid
-      return () => clearTimeout(t)
-    }
-    lastPid.current = pid
-    wasEnding.current = !!(gs?.turn?.pid === me && gs?.turn?.ending && gs?.pending)
-  }, [gs, me])
-  // a Seal from the Line-Up keeps you on the rack (design: the card flies into the pill on the LINE-UP line)
-  const sealModeKey = useRef('')
   useEffect(() => {
     if (!holdPrompt) return
     const key = holdPrompt
@@ -573,14 +559,16 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   // The earlier takeovers (a reveal, an attack) have entrances of their own, and return before this.
   const sealMode = !!prompt && prompt.kind === 'choose' && prompt.verb === 'SEAL' && !!prompt.cards.length && prompt.cards.every(c => gs.lineUp.includes(c))
   if (jld) {
-    const k = tfKey && !tfHeld ? tfKey : prompt && !peek && !held ? (sealMode ? 'seal' : 'prompt:' + promptKey) : menuOpen || heroOpen || zoom || sheet ? 'other' : 'table'
+    const k = tfKey && !tfHeld ? tfKey : prompt && !peek && !held ? (sealMode ? 'seal' : 'prompt:' + promptKey) : menuOpen || heroOpen || zoom || sheet ? 'other' : myTurn && !t.ending ? 'table' : 'watch'
     screenNow.current = k
     const was = lastScreen.current
-    if (k !== was && k !== 'other' && (was !== 'other' || k !== 'table')) {
+    const plain = k === 'table' || k === 'watch'
+    if (k !== was && k !== 'other' && (was !== 'other' || !plain)) {
       const how = k.startsWith('tf:') ? 'wipe' as const
-        : k.startsWith('prompt:') || (k === 'seal' && (was !== 'table' || view === 'hand')) ? 'enter' as const
-        : k === 'table' && was.startsWith('prompt:') ? 'leave' as const
-        : k === 'table' && was.startsWith('tf:') ? 'fade' as const : null
+        // END TURN: the watching screen slides in over the rack
+        : k.startsWith('prompt:') || (k === 'seal' && (was !== 'table' || view === 'hand')) || (k === 'watch' && was === 'table') ? 'enter' as const
+        : plain && was.startsWith('prompt:') ? 'leave' as const
+        : plain && was.startsWith('tf:') ? 'fade' as const : null
       const el = how && motion.takeScreen()
       if (how && el) screenTurn.current = { el, how }
     }
@@ -652,7 +640,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       )
     }
     return (
-      <div data-dc="page" style={{ position: 'relative', zIndex: 43 }}>
+      <div data-dc="page" style={{ position: 'relative' }}>
         <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => {}} toast={toastEl}
           lineUp={{ ...lineUp(false), seal: { eligible, picked: picks.map(c => gs.lineUp.indexOf(c)), onToggle: toggle } }} bought={[]} frozen={false} banner={banner}
           onHero={() => setHeroOpen(true)} onEndTurn={() => {}} sealBar={sealBar}
@@ -825,10 +813,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
 
   // ── S2 · Your turn ── (once you've pressed END TURN, what's left of it (a Reward, the next Super-Villain's reveal and
   // attack) plays out over the watching screen, on the player who's next, not over your hand)
-  // after your turn, briefly, the same table (so the Power rolls down): cleared, your next hand face down (the sweep and
-  // the deal), then watching
-  const over = jld && afterTurn && !myTurn
-  if ((myTurn && !t.ending) || over) {
+  if (myTurn && !t.ending) {
     const waitingOn = gs.pending ? Object.keys(gs.pending.prompts).filter(id => !gs.pending!.answers[id]).map(id => gs.players[id]?.name).filter(Boolean) : []
     const note = waitingOn.length ? `Waiting for ${waitingOn.join(' and ')}…`
       : p.heroDown ? `No ${heroName(p.hero)} bonus: frozen`
@@ -844,17 +829,17 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         riddler={t.riddler ? { canPay: can && t.power >= 3 && gs.mainDeck.length > 0, onPay: () => void save(s => riddlerGain(s, me)) } : undefined}
         onEndTurn={() => {
           if (!can || busy) return
-          // Justice League Dark: the rack slides away first (your table, the page you play on, slides back in), then the
-          // turn ends over it: the played cards peel off the circle into your discard pile
-          if (jld && view === 'rack') { turnPage('hand'); window.setTimeout(() => void save(s => endTurn(s, me)), ms(T.page) + 60) }
-          else { setView('hand'); void save(s => endTurn(s, me)) }
+          // Justice League Dark: the watching screen slides in over this one ("Which screen" above)
+          if (jld) motion.finish()
+          else setView('hand')
+          void save(s => endTurn(s, me))
         }} />
     )
     const handEl = (
-      <HandView seats={seats} onSeat={onSeat} played={over ? [] : played} power={over ? 0 : t.power} note={over ? 'Your turn is over' : note} compact={compact} handBacks={over}
+      <HandView seats={seats} onSeat={onSeat} played={played} power={t.power} note={note} compact={compact}
         hand={p.hand.map(c => ({ key: c, card: jld ? { ...faceOf(c), ...footOf(gs, me, c) } : faceOf(c) }))} onCard={key => { motion.finish(); motion.zoomFrom(A.hand(key)); setZoom({ inst: key, from: 'hand' }) }}
         chipRow={myChips} toast={toastEl} medal={myMedal} handGap={sealGap} handGlow={glowKey}
-        deck={p.deck.length} discard={p.discard.length} onRack={() => (over ? setAfterTurn(false) : turnPage('rack'))}
+        deck={p.deck.length} discard={p.discard.length} onRack={() => turnPage('rack')}
         discardTop={p.discard.length ? faceOf(p.discard[p.discard.length - 1]) : null} rackNew={jld ? rackNew : 0}
         locations={locations} onLocation={openLocation} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo}
         underHero={underCards} onUnder={readUnder} handScroll={handScroll} />
@@ -867,7 +852,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           <div key="under" aria-hidden style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none' }}>{under === 'rack' ? rackEl : handEl}</div>
         ) : null}
         <div key="page" data-dc="page" style={{ position: 'relative', zIndex: 1, boxShadow: under ? '0 0 22px rgba(0,0,0,.45)' : undefined }}>
-          {view === 'rack' && !over ? rackEl : handEl}
+          {view === 'rack' ? rackEl : handEl}
         </div>
       </>
     )
@@ -896,7 +881,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       mainDeck: gs.mainDeck.length,
     }
     return (
-      <>
+      <div data-dc="page" style={{ position: 'relative' }}>
         <WatchNight seats={seats} note={next === me ? 'You’re next' : undefined} name={wp?.name ?? ''}
           // your hand is a tap on your seat pill (no bottom bar); another seat opens that player
           onSeat={id => (id === me ? setSheet({ kind: 'piles', tab: 'hand' }) : setSheet({ kind: 'player', pid: id }))}
@@ -907,7 +892,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           medal={wp ? { count: wp.scorePile.length, onOpen: () => setSheet({ kind: 'player', pid: wid }), label: 'theirs', fill: medalFill(wid) } : undefined}
           toast={toastEl} banner={banner} />
         {spellOpen ? <SpellSheet still={shownLast.current === 'zoom'} name={wp?.name ?? ''} played={shown} power={ending ? 0 : t.power} onCard={readPlayed} onClose={() => setSpellOpen(false)} /> : null}
-      </>
+      </div>
     )
   }
   return (

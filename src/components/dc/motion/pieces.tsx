@@ -270,15 +270,18 @@ export function Bolt({ from, to, delay = 0, dur = 520, hold = 260 }: { from: { x
   )
 }
 
-/** A card read in full going back to its place: it travels and shrinks there while the big card fades into the small
- *  one, drawn as that place draws it. */
-export function MorphCard({ from, to, big, tile, dur }: { from: Box; to: Box; big: HTMLElement; tile: HTMLElement; dur: number }) {
+/** A card read in full going back to its place: it travels and shrinks there, turning over on the way, so the big card
+ *  turns edge-on and the small one, drawn as that place draws it, turns in. `mask`: the fade its place has at the row's edge. */
+export function TurnBackCard({ from, to, big, tile, dur, mask }: { from: Box; to: Box; big: HTMLElement; tile: HTMLElement; dur: number; mask?: string }) {
   const k = to.w / Math.max(1, from.w)
+  const half = dur / 2
   return (
     <div className={anim('arc', dur, 0, 'out')} style={{ ...place(to), zIndex: 2, willChange: 'transform, opacity', ...timing(dur, 0, { ...travelIn(from, to), '--o0': 1, '--lift': '16px' }) }}>
-      <div className={anim('fade-in', dur * 0.45, dur * 0.2, 'out')} style={{ position: 'absolute', inset: 0, ...timing(dur * 0.45, dur * 0.2) }}><Copy el={tile} /></div>
-      <div className={anim('fade-out', dur * 0.45, dur * 0.3, 'in', true)} style={{ position: 'absolute', inset: 0, ...timing(dur * 0.45, dur * 0.3) }}>
-        <div style={{ position: 'absolute', left: '50%', top: '50%', width: from.w, height: from.h, transform: `translate(-50%, -50%) scale(${k})` }}><Copy el={big} /></div>
+      <div style={{ position: 'absolute', inset: 0, perspective: 900 }}>
+        <div className={anim('flip-a', half, 0, 'in', true)} style={{ position: 'absolute', inset: 0, ...timing(half, 0) }}>
+          <div style={{ position: 'absolute', left: '50%', top: '50%', width: from.w, height: from.h, transform: `translate(-50%, -50%) scale(${k})` }}><Copy el={big} /></div>
+        </div>
+        <div className={anim('flip-b', half, half, 'out')} style={{ position: 'absolute', inset: 0, ...(mask ? { maskImage: mask, WebkitMaskImage: mask } : {}), ...timing(half, half) }}><Copy el={tile} /></div>
       </div>
     </div>
   )

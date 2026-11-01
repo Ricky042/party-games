@@ -170,8 +170,6 @@ export function HandView(p: {
   medal?: MedalData
   /** Justice League Dark: a dashed gap where a card was just Sealed from the hand; a card just Transformed in, glowing */
   handGap?: boolean; handGlow?: string
-  /** Justice League Dark: your next hand shown face down (the end of your turn) */
-  handBacks?: boolean
   /** Justice League Dark: how far the hand row is swiped, kept while the row is off screen */
   handScroll?: React.MutableRefObject<number>
   /** Justice League Dark: the discard's top card (its picture on the tiny pile), and how many cards joined the rack
@@ -193,7 +191,7 @@ export function HandView(p: {
         : <><span data-dc="deck">Deck <RollingNumber value={p.deck} flash /></span> · <span data-dc="discard">Discard <RollingNumber value={p.discard} flash /></span></>}>
         YOUR HAND · <RollingNumber value={p.hand.length} />
       </Label>
-      {p.hand.length ? (dark ? <HandRow cards={p.hand} onCard={p.onCard} short={p.compact} gap={p.handGap} glow={p.handGlow} backs={p.handBacks} scroll={p.handScroll} /> : <Hand fill cards={p.hand} onCardPress={p.onCard} />) : (
+      {p.hand.length ? (dark ? <HandRow cards={p.hand} onCard={p.onCard} short={p.compact} gap={p.handGap} glow={p.handGlow} scroll={p.handScroll} /> : <Hand fill cards={p.hand} onCardPress={p.onCard} />) : (
         <div style={{ flex: '1 1 0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 15, color: onGround.muted }}>Your hand is empty. Off to the rack.</div>
       )}
       <BottomBar>

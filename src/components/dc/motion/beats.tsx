@@ -5,10 +5,10 @@ import React from 'react'
 import type { CardFaceData } from '../types'
 import type { DcMotionEntry } from './logKinds'
 import type { Box, Snapshot } from './anchors'
-import { A, centre, findEl, findPrefix, hold, kick, kickEl, release, stillCopy } from './anchors'
+import { A, centre, findEl, findPrefix, hold, kick, kickEl, measureEl, release, stillCopy } from './anchors'
 import { powerGate, sealGate } from './powerGate'
 import type { Step } from './sequencer'
-import { Beacon, Bolt, BonusTag, CardBack, Coins, Comet, Copy, Cracks, MorphCard, Shatter, ShowPanel, DiscFlip, FloatTag, FlyingCard, Glint, GlyphFlight, HeldCard, LineBurst, Motes, PillBody, RaysBurst, RefillFlip, RewardRead, Ring, ScreenCopy, Sfx, Sigil, Stamp, Streak, TornCard, TravelTag, TurnBanner, Veil, WhiteFlash, ZipLine, boxAt } from './pieces'
+import { Beacon, Bolt, BonusTag, CardBack, Coins, Comet, Copy, Cracks, Shatter, ShowPanel, DiscFlip, FloatTag, FlyingCard, Glint, GlyphFlight, HeldCard, LineBurst, Motes, PillBody, RaysBurst, RefillFlip, RewardRead, Ring, ScreenCopy, Sfx, Sigil, Stamp, TurnBackCard, Streak, TornCard, TravelTag, TurnBanner, Veil, WhiteFlash, ZipLine, boxAt } from './pieces'
 import { night as nightTone } from '../tokens'
 import { T, ms } from './timing'
 import { viewH, viewW } from '../../../design/simulate'
@@ -328,6 +328,7 @@ function sealBeat(b: Beat, e: DcMotionEntry, k = 0, of = 1) {
   // your score pile counts it, and SEALED shows, once it has landed
   const mine = e.by === c.me
   if (mine && k === 0) b.steps.push({ at: 0, now: true, run: () => sealGate.hold(of) })
+  if (c.night && !mine && c.now.has('ribbon')) return theirSeal(b, e, slot, to, toName, k, of)
   let t0 = k * 80 + (landing ? T.play : 0)
   if (!from && (e.from === 'mainDeck' || e.from === 'deck')) {
     // off a pile: the top card rises to mid-screen (360 Out), turns face up (140 + 160), holds, then Seals
@@ -346,8 +347,7 @@ function sealBeat(b: Beat, e: DcMotionEntry, k = 0, of = 1) {
   }
   from ??= e.by !== c.me ? undefined : c.prev.get(A.cover) ?? screenMid(c, 132, 196)
   const f = from ? centre(from) : centre(seatOf(c, e.by) ?? to)
-  // another player's Seal from the Line-Up: no copy of the tile was taken, so its nearest drawing (picture on top, name under)
-  const variant = !mine && slot >= 0 ? 'mini' : from && from.w > 150 && from.h < 120 ? 'row' : from && from.w > 120 ? 'tile' : 'mini'
+  const variant = from && from.w > 150 && from.h < 120 ? 'row' : from && from.w > 120 ? 'tile' : 'mini'
   if (from) {
     // the lift, with the mystic edge; it folds away into the glyph at +360
     b.ghost(t0, 360, <HeldCard card={c.face(inst)} variant={variant} copy={tile} box={from}>
@@ -391,6 +391,31 @@ function sealBeat(b: Beat, e: DcMotionEntry, k = 0, of = 1) {
   b.ghost(hit + 40, 900, <FloatTag text={'+' + of} at={{ x: Math.min((c.root?.offsetWidth ?? 375) - 24, to.x + to.w), y: under ? to.y + to.h + 30 : to.y + 6 }} />)
   return hit + 420
   }
+}
+
+/** Watching someone Seal, as with their plays: the card swells to the middle of your screen to be read, with its magic
+ *  circle and SEALED!, then folds up into their seat pill, which pops. Several go side by side, one SEALED! for them. */
+function theirSeal(b: Beat, e: DcMotionEntry, slot: number, seat: Box, seatName: string, k: number, of: number) {
+  const c = b.c, inst = e.card!
+  const card = c.face(inst)
+  const base = screenMid(c, 150, 222)
+  const mid = { ...base, x: base.x + (k - (of - 1) / 2) * 56 }
+  const t0 = k * 220
+  const from = (slot >= 0 ? c.prev.get(A.lineUp(slot)) : undefined) ?? findPrefix(c.prev, 'table:' + inst + '@')?.[1] ?? boxAt(centre(seat), 20, 30)
+  b.ghost(t0, 340, <FlyingCard card={card} variant="mini" from={from} to={mid} dur={320} lift={20} />)
+  b.ghost(t0 + 320, 760, <Sigil at={centre(mid)} size={260} life={740} z={1} />)
+  b.ghost(t0 + 320, 440, <HeldCard card={card} variant="mini" box={mid}>
+    <div style={{ position: 'absolute', inset: -3, border: '3px solid ' + nightTone.mystic, borderRadius: 6, boxShadow: '0 0 16px rgba(143,211,208,.75)', pointerEvents: 'none' }} />
+  </HeldCard>)
+  b.ghost(t0 + 740, 400, <FlyingCard card={card} variant="mini" from={mid} to={boxAt(centre(seat), 18, 24)} mode="out" dur={380} lift={20} r0={-28} ease="in" />)
+  const hit = t0 + 1120
+  if (k < of - 1) return hit
+  const at = centre(base)
+  b.ghost(t0 + 360, 900, <Sfx text={of > 1 ? of + ' SEALED!' : 'SEALED!'} at={{ x: at.x, y: base.y - 16 }} size={40} rb={-8} mystic out={500} />)
+  b.kick(hit - 40, seatName, 'pop', 360, 'snap', { '--kp': 1.3 })
+  b.ghost(hit - 40, 400, <Ring at={centre(seat)} size={seat.w * 1.6} tone="mystic" dur={360} />)
+  b.ghost(hit, 900, <FloatTag text={'+' + of} at={{ x: Math.min((c.root?.offsetWidth ?? 375) - 24, seat.x + seat.w), y: seat.y + seat.h + 30 }} />)
+  return hit + 400
 }
 
 /** Justice League Dark: Surge (round 3 §5). On the rack: the main deck pile (on the LINE-UP line) jolts, SURGE! in
@@ -678,9 +703,24 @@ function drawBeat(b: Beat, e: DcMotionEntry, dealt: Set<string>) {
       b.ghost(80, 900, <BonusTag text={text} at={{ x: centre(chip).x, y: chip.y + chip.h + 16 }} hold={420} size={14} />)
     } else {
       const at = besideTable(c)
+      const hand = c.now.get(A.yourHand)
       if (at) b.ghost(0, 900, <BonusTag text={text} at={{ x: at.x, y: at.y + 28 }} hold={420} size={14} />)
+      else if (hand) b.ghost(0, 900, <BonusTag text={text} at={{ x: (c.root?.offsetWidth ?? 375) / 2, y: hand.y - 26 }} hold={420} size={16} />)
     }
     t0 = 360
+  }
+  // on the rack your hand isn't drawn: the cards go into ← Hand, which says so
+  const hand = c.now.get(A.yourHand)
+  if (c.night && e.by === c.me && !c.now.has(A.deck) && hand && fresh.length) {
+    const start = c.now.get(A.scorePile) ?? screenMid(c, 28, 40)
+    fresh.forEach((k, i) => {
+      dealt.add(k)
+      b.ghost(t0 + T.dealStep * i, T.deal + 40, <FlyingCard from={boxAt(centre(start), 34, 48)} to={small(hand)} mode="out" dur={T.deal} lift={50} r0={-14} />)
+    })
+    const land = t0 + T.dealStep * (fresh.length - 1) + T.deal
+    b.kick(land, A.yourHand, 'slam', 220, 'snap', { '--k': 1.18, '--ra': '0deg', '--rb': '0deg' })
+    b.ghost(land + 20, 900, <FloatTag text={fresh.length > 1 ? '+' + fresh.length + ' CARDS' : '+1 CARD'} at={{ x: centre(hand).x, y: hand.y }} dark />)
+    return land + 300
   }
   return dealIn(b, fresh, t0, dealt)
 }
@@ -788,15 +828,6 @@ function freeze(b: Beat, thaw: boolean) {
   return (thaw ? 120 : 260) + 130 * c.seats.length + 900
 }
 
-/** Justice League Dark: END TURN (round 3 §5): TURN OVER stamps over the bar, FWOOSH! as your played cards go. */
-function turnOver(b: Beat) {
-  const c = b.c
-  const W = c.root?.offsetWidth ?? 375, H = c.root?.offsetHeight ?? 812
-  b.ghost(0, 760, <Stamp text="TURN OVER" at={{ x: W / 2, y: H - 70 }} size={26} rb={-6} />)
-  const table = c.prev.get('table') ?? c.now.get('table')
-  if (table) b.ghost(500, 900, <Sfx text="FWOOSH!" at={{ x: centre(table).x, y: table.y + 40 }} size={36} rb={-8} mystic out={500} />)
-}
-
 /** Justice League Dark's Line-Up grid re-flowing (round 3 §5, FLIP): when the rows change (a Surge, the refill), each
  *  tile glides from its old box to its new one, 250 Out. */
 function regrid(b: Beat) {
@@ -827,8 +858,16 @@ export function closeSteps(root: HTMLElement, ghosts: PlanCtx['ghosts'], name: s
   const el = findEl(root, name)
   if (!el) return { steps: [], total: 0 }
   const tile = stillCopy(el)
+  // the hand row fades at its right edge: the card has that fade as it lands there, or it pops in when the real one shows
+  const row = el.parentElement
+  let mask: string | undefined
+  if (row?.style.maskImage || row?.style.getPropertyValue('-webkit-mask-image')) {
+    const r = measureEl(root, row)
+    const pc = (x: number) => ((x - to.x) / to.w * 100).toFixed(1) + '%'
+    mask = `linear-gradient(90deg, #000 ${pc(r.x + r.w * 0.82)}, transparent ${pc(r.x + r.w)})`
+  }
   b.holdUntil(T.zoom, name)
-  b.ghost(0, T.zoom + 20, <MorphCard from={from} to={to} big={copy} tile={tile} dur={T.zoom} />)
+  b.ghost(0, T.zoom + 20, <TurnBackCard from={from} to={to} big={copy} tile={tile} dur={T.zoom} mask={mask} />)
   return { steps: b.steps, total: ms(T.zoom + 40) }
 }
 
@@ -845,6 +884,8 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
   let cursor = 0, end = 0, lockUntil = 0
   // every player's answer to one attack (BLOCKED! / OOF) plays at the same moment, not one after another
   let answersAt = -1
+  // someone else's Seals, watched, wait for what's before them and come together
+  let theirSealsAt = -1
   const shownN = new Set<number>()   // show entries already in a panel
   const dealt = new Set<string>()
   let refilled = false, swept = false
@@ -852,7 +893,9 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
   for (const e of events) {
     const big = BIG.has(e.kind)
     const answer = e.kind === 'hit' || e.kind === 'defend'
-    const start = answer && answersAt >= 0 ? answersAt : big ? end : cursor
+    const watchedSeal = e.kind === 'seal' && e.by !== c.me && !!c.night && c.now.has('ribbon')
+    if (watchedSeal && theirSealsAt < 0) theirSealsAt = end
+    const start = watchedSeal ? theirSealsAt : answer && answersAt >= 0 ? answersAt : big ? end : cursor
     if (answer && answersAt < 0) answersAt = start
     if (big || e.kind === 'turn') answersAt = -1
     const b = new Beat(c, start)
@@ -868,7 +911,7 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
       case 'defeat': len = defeat(b, e); break
       case 'reveal': len = reveal(b); break
       case 'turn': len = turn(b, e, dealt); break
-      case 'cleanup': len = sweepToDiscard(b, e.by); swept = true; if (c.night && e.by === c.me) turnOver(b); break
+      case 'cleanup': len = sweepToDiscard(b, e.by); swept = true; break
       case 'refill': {
         len = refillFlip(b, e.slots ?? gapsFilled(c)); refilled = true
         const deck = c.now.get(A.mainDeck)
@@ -893,8 +936,9 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
     end = Math.max(end, start + len)
     // a draw waits for the play that caused it to land (Kid Flash's card, then its draw); other small beats overlap
     const next = events[events.indexOf(e) + 1]
-    const step = next?.kind === 'draw' && e.kind === 'play' ? T.play : T.stagger * 2
-    cursor = big ? start + len : start + (len ? Math.min(len, step) : 0)
+    // ... and so does a draw for the Seal that set it off (Word of Power)
+    const step = next?.kind === 'draw' && e.kind === 'play' ? T.play : next?.kind === 'draw' && e.kind === 'seal' ? Math.max(0, len - 420) : T.stagger * 2
+    cursor = big || watchedSeal ? start + len : start + (len ? Math.min(len, step) : 0)
   }
   // An undo puts cards back where they were: they reappear, they aren't dealt or refilled in.
   if (events.some(e => e.kind === 'undo')) { c.handNow.forEach(k => dealt.add(k)); refilled = true }

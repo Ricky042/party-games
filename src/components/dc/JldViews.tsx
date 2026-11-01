@@ -17,7 +17,7 @@ import { PowerBurst, TypeMark } from './marks'
 import { Flourish, SealMark, TransformReadyMark } from './jldMarks'
 import { RollingNumber } from './motion/RollingNumber'
 import { useSealsInFlight } from './motion/powerGate'
-import { CardBack, Cracks, FloatTag, Motes, Sfx, Shatter, Sigil, WhiteFlash } from './motion/pieces'
+import { Cracks, FloatTag, Motes, Sfx, Shatter, Sigil, WhiteFlash } from './motion/pieces'
 import { ms, prefersReduced } from './motion/timing'
 export { SealMark }
 import { viewH, viewW } from '../../design/simulate'
@@ -253,12 +253,10 @@ export function HandCardJ({ card, onPress, short, anchor, glow, width = 166, fil
 }
 
 /** README §3 "Your hand": the cards in a row you swipe (gap 8), fading over the right 18%, with page dots. */
-export function HandRow({ cards, onCard, short, gap, glow, backs, scroll }: {
+export function HandRow({ cards, onCard, short, gap, glow, scroll }: {
   cards: { key: string; card: CardFaceData }[]; onCard: (key: string) => void; short: boolean
   /** how far it's swiped, kept while the row is off screen (back from reading a card, you're where you were) */
   scroll?: React.MutableRefObject<number>
-  /** your next hand, just dealt face down at the end of your turn (it turns up at YOUR TURN) */
-  backs?: boolean
   /** a card was just Sealed from the hand: a dashed gap where it was (README 06), for as long as the toast */
   gap?: boolean
   /** a card just Transformed into the hand: it pops in with a glow */
@@ -281,9 +279,7 @@ export function HandRow({ cards, onCard, short, gap, glow, backs, scroll }: {
         scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none',
         WebkitMaskImage: 'linear-gradient(90deg, #000 82%, transparent)', maskImage: 'linear-gradient(90deg, #000 82%, transparent)' }}>
         {gap ? <div aria-label="Sealed from your hand" style={{ flex: 'none', minWidth: 166, aspectRatio: '166 / 186', height: '100%', boxSizing: 'border-box', border: '2px dashed rgba(143,211,208,.6)', borderRadius: 6 }} /> : null}
-        {cards.map(c => backs
-          ? <div key={c.key} data-dc={'hand:' + c.key} style={{ flex: 'none', height: '100%', aspectRatio: '166 / 186', minWidth: 166 }}><CardBack style={{ borderRadius: 6, boxShadow: '3px 3px 0 #000' }} /></div>
-          : <HandCardJ key={c.key} card={c.card} anchor={'hand:' + c.key} short={short} glow={glow === c.key} fill onPress={() => onCard(c.key)} />)}
+        {cards.map(c => <HandCardJ key={c.key} card={c.card} anchor={'hand:' + c.key} short={short} glow={glow === c.key} fill onPress={() => onCard(c.key)} />)}
       </div>
       {pages > 1 ? (
         <div aria-hidden style={{ flex: 'none', display: 'flex', gap: 5, justifyContent: 'center', marginTop: -4 }}>
@@ -1036,35 +1032,48 @@ export function SpreadView(p: { title: string; piles: SpreadPile[]; start: strin
   const list = pile.cards
   const i = Math.min(at, Math.max(0, list.length - 1))
   const cur = list[i]
-  // the card before and the card after lie under this one, shown as soon as you start to swipe it (or press an arrow)
-  const underPrev = useRef<HTMLDivElement>(null), underNext = useRef<HTMLDivElement>(null)
+  // going on, the next card lies under this one, which you pull off it; going back, the card before comes in on top, from
+  // the left, with your finger. Each shows as soon as you start to swipe (or press an arrow).
+  const overPrev = useRef<HTMLDivElement>(null), underNext = useRef<HTMLDivElement>(null)
   const flying = useRef(false)
   const showUnder = (d: number, progress = 0) => {
-    for (const [u, dir] of [[underPrev.current, -1], [underNext.current, 1]] as const) {
-      if (!u) continue
-      u.style.visibility = d === dir ? 'visible' : 'hidden'
-      u.style.transform = `scale(${0.94 + 0.06 * progress})`
+    const u = underNext.current, o = overPrev.current
+    if (u) { u.style.visibility = d > 0 ? 'visible' : 'hidden'; u.style.transform = `scale(${0.94 + 0.06 * progress})` }
+    if (o) {
+      o.style.visibility = d < 0 ? 'visible' : 'hidden'
+      const off = (space.w / 2 + (FW * fk) / 2 + 16) * (1 - progress)
+      o.style.transform = `translateX(${-off}px) rotate(${-8 * (1 - progress)}deg)`
     }
   }
   const turnTo = (d: number) => { setMoved({ how: 'peel', dir: d }); setAt((i + d + list.length) % list.length) }
-  // the card on top flies off the way it was going; the one under it is then simply there
-  const flyOff = (d: number, from = 'none') => {
+  // on: the card on top flies off to the left; the one under it is then simply there
+  const flyOff = (from = 'none') => {
     const el = focusEl.current
     if (!el || list.length < 2 || flying.current) return
-    if (prefersReduced() || el.closest('[data-dc-reduced]')) { turnTo(d); return }
+    if (prefersReduced() || el.closest('[data-dc-reduced]')) { turnTo(1); return }
     flying.current = true
-    showUnder(d)
-    const under = d > 0 ? underNext.current : underPrev.current
+    const under = underNext.current
+    if (under?.style.visibility !== 'visible') showUnder(1)
     el.style.animation = 'none'
     const w = el.getBoundingClientRect().width || FW
     under?.animate([{ transform: under.style.transform }, { transform: 'scale(1)' }], { duration: ms(220), easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' })
-    const out = el.animate([{ transform: from }, { transform: `translateX(${d > 0 ? -w * 1.4 : w * 1.4}px) rotate(${d > 0 ? -14 : 14}deg)`, opacity: 0 }], { duration: ms(220), easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' })
-    void out.finished.catch(() => undefined).then(() => { flying.current = false; turnTo(d) })
+    const out = el.animate([{ transform: from }, { transform: `translateX(${-w * 1.4}px) rotate(-14deg)`, opacity: 0 }], { duration: ms(220), easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' })
+    void out.finished.catch(() => undefined).then(() => { flying.current = false; turnTo(1) })
+  }
+  // back: the card before comes down on top, from wherever your finger left it
+  const flyIn = () => {
+    const over = overPrev.current
+    if (!over || list.length < 2 || flying.current) return
+    if (prefersReduced() || over.closest('[data-dc-reduced]')) { turnTo(-1); return }
+    flying.current = true
+    if (over.style.visibility !== 'visible') showUnder(-1)
+    const land = over.animate([{ transform: over.style.transform }, { transform: 'none' }], { duration: ms(260), easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' })
+    void land.finished.catch(() => undefined).then(() => { flying.current = false; turnTo(-1) })
   }
   useLayoutEffect(() => {
-    for (const u of [underPrev.current, underNext.current]) u?.getAnimations().forEach(a => a.cancel())
+    for (const u of [overPrev.current, underNext.current]) u?.getAnimations().forEach(a => a.cancel())
     showUnder(0)
-  }, [pile.id, i])
+  }, [pile.id, i]) // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (x: SpreadPile) => {
     if (!x.cards.length && !x.hidden) {
       // an empty pile: a word, and the view stays where it is
@@ -1077,6 +1086,14 @@ export function SpreadView(p: { title: string; piles: SpreadPile[]; start: strin
     setMoved({ how: 'pile', dir: 0 }); setPileId(x.id); setAt(0)
   }
   const count = (x: SpreadPile) => x.hidden ?? x.cards.length
+  // the card under the one you swipe, or over it: the focus card's size, hidden until a swipe shows it
+  const peekCard = (ref: React.RefObject<HTMLDivElement>, card: CardFaceData, z: number) => (
+    <div ref={ref} aria-hidden style={{ position: 'absolute', zIndex: z, left: '50%', top: '50%', width: Math.round(FW * fk), height: Math.round(FH * fk), margin: `${-Math.round(FH * fk / 2)}px 0 0 ${-Math.round(FW * fk / 2)}px`, visibility: 'hidden', pointerEvents: 'none' }}>
+      <div style={{ position: 'absolute', left: 0, top: 0, width: FW, height: FH, transform: `scale(${fk})`, transformOrigin: '0 0' }}>
+        <CardFace card={card} variant="full" sfx={false} style={{ width: FW, height: FH, maxHeight: FH, boxShadow: '4px 4px 0 #000' }} />
+      </div>
+    </div>
+  )
   // SWITCH PILE: the new pile's top card rises out of its stack into the middle (360 Out), turning face up
   useLayoutEffect(() => {
     if (moved.how !== 'pile') return
@@ -1145,8 +1162,10 @@ export function SpreadView(p: { title: string; piles: SpreadPile[]; start: strin
             dragX.current = x1 - x0
             // (a finished opening keeps its end state over an inline transform: let go of it, or the card can't follow)
             el.style.animation = 'none'
-            el.style.transform = `translateX(${dragX.current}px) rotate(${Math.max(-8, Math.min(8, dragX.current / 20))}deg)`
-            showUnder(dragX.current < 0 ? 1 : -1, Math.min(1, Math.abs(dragX.current) / (el.offsetWidth || FW)))
+            const going = dragX.current < 0
+            el.style.transform = going ? `translateX(${dragX.current}px) rotate(${Math.max(-8, dragX.current / 20)}deg)` : ''
+            const w = el.offsetWidth || FW
+            showUnder(going ? 1 : -1, Math.min(1, Math.abs(dragX.current) / w * (going ? 1 : 1.3)))
           }}
           onTouchEnd={() => {
             const el = focusEl.current, dx = dragX.current
@@ -1154,12 +1173,21 @@ export function SpreadView(p: { title: string; piles: SpreadPile[]; start: strin
             if (!el) return
             const w = el.getBoundingClientRect().width || 263
             if (Math.abs(dx) > w / 3) {
-              // let go past a third: it flies out (220 In), off the card under it
-              flyOff(dx > 0 ? -1 : 1, el.style.transform)
-            } else if (dx) {
+              // let go past a third, and the move finishes
+              if (dx < 0) flyOff(el.style.transform); else flyIn()
+            } else if (dx < 0) {
               el.animate([{ transform: el.style.transform }, { transform: 'none' }], { duration: ms(200), easing: 'cubic-bezier(.2,.9,.3,1.25)' })
               el.style.transform = ''
               window.setTimeout(() => showUnder(0), ms(200))
+            } else if (dx > 0) {
+              // not far enough back: the card before goes away again
+              const over = overPrev.current, was = over?.style.transform ?? 'none'
+              showUnder(0)
+              if (over) {
+                over.style.visibility = 'visible'
+                const off = over.style.transform
+                void over.animate([{ transform: was }, { transform: off }], { duration: ms(200), easing: 'cubic-bezier(.5,0,.8,.4)' }).finished.catch(() => undefined).then(() => showUnder(0))
+              }
             }
           }}
           ref={focusBox} style={{ flex: '1 1 0', minHeight: 0, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -1169,13 +1197,7 @@ export function SpreadView(p: { title: string; piles: SpreadPile[]; start: strin
               <span style={{ fontFamily: font.display, fontSize: 40, color: color.card, WebkitTextStroke: '1.5px ' + color.ink }}>{pile.hidden}</span>
             </div>
           ) : cur ? (<>
-            {list.length > 1 ? ([[underPrev, list[(i - 1 + list.length) % list.length]], [underNext, list[(i + 1) % list.length]]] as const).map(([ref, u], n) => (
-              <div key={n} ref={ref} aria-hidden style={{ position: 'absolute', left: '50%', top: '50%', width: Math.round(FW * fk), height: Math.round(FH * fk), margin: `${-Math.round(FH * fk / 2)}px 0 0 ${-Math.round(FW * fk / 2)}px`, visibility: 'hidden', pointerEvents: 'none' }}>
-                <div style={{ position: 'absolute', left: 0, top: 0, width: FW, height: FH, transform: `scale(${fk})`, transformOrigin: '0 0' }}>
-                  <CardFace card={u.card} variant="full" sfx={false} style={{ width: FW, height: FH, maxHeight: FH, boxShadow: '4px 4px 0 #000' }} />
-                </div>
-              </div>
-            )) : null}
+            {list.length > 1 ? peekCard(underNext, list[(i + 1) % list.length].card, 1) : null}
             <div key={pile.id + ':' + cur.key} ref={focusEl} data-dc="spreadFocus" role="button" aria-label={'Read ' + cur.card.name} onClick={() => p.onCard(cur.key, pile.id)}
               className={moved.how === 'pile' || moved.how === 'peel' ? undefined : 'dc-anim ' + (moved.how === 'swipe' ? 'dc-fly dc-ease-out' : 'dc-rise dc-ease-snap')}
               style={{ position: 'relative', width: Math.round(FW * fk), height: Math.round(FH * fk), flex: 'none', cursor: 'pointer', ...mo(moved.how === 'swipe'
@@ -1185,10 +1207,11 @@ export function SpreadView(p: { title: string; piles: SpreadPile[]; start: strin
                 <CardFace card={cur.card} variant="full" sfx={false} style={{ width: FW, height: FH, maxHeight: FH, boxShadow: '4px 4px 0 #000' }} />
               </div>
             </div>
+            {list.length > 1 ? peekCard(overPrev, list[(i - 1 + list.length) % list.length].card, 3) : null}
           </>) : null}
           {list.length > 1 && !pile.hidden ? <>
-            <button onClick={() => flyOff(-1)} aria-label="Previous card" style={{ ...spreadArrow, left: 0 }}><Chevron left /></button>
-            <button onClick={() => flyOff(1)} aria-label="Next card" style={{ ...spreadArrow, right: 0 }}><Chevron /></button>
+            <button onClick={flyIn} aria-label="Previous card" style={{ ...spreadArrow, left: 0 }}><Chevron left /></button>
+            <button onClick={() => flyOff()} aria-label="Next card" style={{ ...spreadArrow, right: 0 }}><Chevron /></button>
           </> : null}
         </div>
         {!pile.hidden && list.length ? (

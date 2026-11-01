@@ -180,7 +180,7 @@ export const JLD_SCENARIOS: LabScenario[] = [
   },
   {
     id: 'jld-refill', title: '21 · End your turn: the refill and the hand-over', view: 'rack', me: 'p0',
-    note: 'A Surge and a buy, then END TURN: your played cards sweep to the discard, the dashed place and the Surged one fold away as the grid re-flows back to five, new cards deal into the empty places, then the comet hands the turn to Sam.',
+    note: 'A Surge and a buy, then END TURN: the watching screen slides in over the rack, the dashed place and the Surged one fold away as the grid re-flows back to five, new cards deal into the empty places, and the comet hands the turn to Sam.',
     build: () => { const s = table(); s.turn!.power = 6; return s },
     steps: [play('p0', 'mysticRitual#60', 400), choose('p0', 'surge', 1500), buyLine('p0', 'blackAlice#60', 1800), end('p0', 1800)],
   },
@@ -198,7 +198,7 @@ export const JLD_SCENARIOS: LabScenario[] = [
   },
   {
     id: 'jld-end-turn', title: '24 · END TURN (tap it)', view: 'rack', me: 'p0',
-    note: 'Run plays three cards and buys one; then tap END TURN yourself. TURN OVER stamps, the rack slides away and your table slides in, the played cards peel off the circle into your discard (FWOOSH!), the nodes go out, what is left in your hand follows, your next hand deals in face down, then the turn hands over to Sam.',
+    note: 'Run plays three cards and buys one; then tap END TURN yourself. The watching screen slides straight in over the rack, and the turn hands over to Sam.',
     build: () => { const s = table(); P(s, 'p0').hand = ['punchJld#60', 'channelTheGreen#60', 'ankhPortal#60', 'vulnerabilityJld#60', 'punchJld#61']; return s },
     steps: [play('p0', 'punchJld#60', 400), play('p0', 'channelTheGreen#60', 700), play('p0', 'ankhPortal#60', 700), buyLine('p0', 'papaMidnite#60', 900)],
   },
@@ -216,15 +216,21 @@ export const JLD_SCENARIOS: LabScenario[] = [
   },
   {
     id: 'jld-watch-seal', title: '27 · Watching someone Seal', me: 'p0',
-    note: 'Sam plays Papa Midnite and Seals a card from his hand, seen from your phone: his play lands on the ribbon, then a seal glyph flies to his seat pill, which pops with its rings, SEALED! and +1 just under it, and its count goes up.',
+    note: 'Sam plays Papa Midnite and Seals a card from his hand, seen from your phone: his play lands on the ribbon, then the card he Sealed swells to the middle of your screen with its magic circle and SEALED!, and folds up into his seat pill, which pops, with +1 under it.',
     build: () => { const s = table('p1'); P(s, 'p1').hand = ['papaMidnite#66', 'ankhPortal#66', 'punchJld#67']; return s },
     steps: [{ wait: 500, run: st => { const x = playCard(st, 'p1', 'papaMidnite#66'); return x ? answerDc(x, 'p1', { cards: ['ankhPortal#66'] }) ?? x : x } }],
   },
   {
     id: 'jld-watch-seal-lineup', title: '28 · Watching someone Seal from the Line-Up', me: 'p0',
-    note: 'Sam plays Soul Siphon, Surges, and Seals Word of Power from the Line-Up, seen from your phone: the small tile lifts with its magic circle and flies up to his seat pill, leaving a dashed place.',
+    note: 'Sam plays Soul Siphon, Surges, and Seals Word of Power from the Line-Up, seen from your phone: after his Surge, Word of Power swells from its place to the middle of your screen with its magic circle and SEALED!, then folds up into his seat pill. Its place is dashed.',
     build: () => { const s = table('p1'); P(s, 'p1').hand = ['soulSiphon#66', 'punchJld#67']; return s },
     steps: [{ wait: 500, run: st => { const x = playCard(st, 'p1', 'soulSiphon#66'); return x ? answerDc(x, 'p1', { cards: ['wordOfPower#60'] }) ?? x : x } }],
+  },
+  {
+    id: 'jld-seal-draw', title: '30 · A Seal that draws', me: 'p0',
+    note: 'Soul Siphon, then you Seal Word of Power from the Line-Up. When it lands, its banner draws you a card: WORD OF POWER · DRAW 1, and a card flies into ← Hand, which slams with +1 CARD.',
+    build: () => { const s = table(); P(s, 'p0').hand = ['soulSiphon#60', 'punchJld#60', 'punchJld#61']; return s },
+    steps: [play('p0', 'soulSiphon#60', 400), answer('p0', ['wordOfPower#60'], 2200)],
   },
   {
     id: 'jld-bought-six', title: '29 · A buy after a Surge', view: 'rack', me: 'p0',

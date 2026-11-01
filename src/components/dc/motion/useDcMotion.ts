@@ -187,8 +187,14 @@ export function useDcMotion(input: DcMotionInput) {
       const page = h.el.querySelector<HTMLElement>('[data-dc="page"]')
       if (how === 'enter') kickEl(page, 'page-in', dur, 0, 'out', { '--x': '100%', '--ry': '-10deg', '--ox': 'left' })
       if (how === 'wipe') kickEl(page, 'wipe', dur, 0, 'inout', { '--cx': '50%', '--cy': '46%' })
+      // over the copy of the old screen until it's done (the ghost layer, 42, is over a plain page)
+      const lift = !!page && (how === 'enter' || how === 'wipe') && !(parseInt(getComputedStyle(page).zIndex) >= 43)
+      if (lift) page.style.zIndex = '43'
       const id = h.ghosts.add(screenCopy(el, how === 'leave' || how === 'fade' ? how : undefined, dur))
-      window.setTimeout(() => ref.current?.ghosts.remove(id), ms(dur) + 80)
+      window.setTimeout(() => {
+        ref.current?.ghosts.remove(id)
+        if (lift) page.style.zIndex = ''
+      }, ms(dur) + 80)
     },
     page: (dir: 1 | -1) => { pendingPage.current = dir },
     /** how long what's playing has left (ms) */

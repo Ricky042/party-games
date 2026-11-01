@@ -248,8 +248,7 @@ the picks 3c, 1b's sheet and 2b):
   the final count (deck VP, then score pile VP, then WINNER!).
 - **At the motion page's level (2026-10-22, #180):** every beat on `JLD Motion v4.html` is built: the defeat (veil, red
   rays, the shake and cracks, KA-BOOM!, the spiral into the pill, three rings, +VP) and its Reward read out of the pill;
-  YOUR TURN (the lights come up, the circle draws itself, speed lines); END TURN (the rack slides away so the played cards
-  peel off the circle); the hand-over banner; the play's gold edge and trail and the Power's burst; buys arcing into
+  YOUR TURN (the lights come up, the circle draws itself, speed lines); the hand-over banner; the play's gold edge and trail and the Power's burst; buys arcing into
   ← Hand (+1 DISCARD); the Ritual's circle answering (OMMMM…); Seals fusing into one; the reveal's bolts to every chip
   (knock, red flash, POW!) and the level ring; the unavoidable shake and splitting shield; a paid card drawn into its
   chip (the engine marks that discard with the ability as `source`); the Weakness's splashes; TO YOUR HAND pulsing;
@@ -264,7 +263,7 @@ Transform takeover's cards and a choice's rows grow on a bigger phone.
 larger (13.5; the name 15.5); the caption and star keep to the right edge on any width. The sheet unfolds out of the
 ribbon, each card flying from its place there, and folds back into it on closing (Web Animations; a tap finishes
 them); its cards are full faces two to a row on a phone (three from 600 wide), as wide as the screen allows. Also
-built: TURN OVER and FWOOSH! when you end your turn, a paid ability's press, ring and PAID ×n, and Your cards opening
+built: a paid ability's press, ring and PAID ×n, and Your cards opening
 out of the seat you tapped. Back from reading a card, the sheet and the spread are just there (no second opening).
 Lab situation 23 is the paid ability.
 
@@ -284,9 +283,11 @@ count (Revert: −1 as the base card leaves). A returned Weakness shatters out o
 
 **A choice that comes with your play (2026-11-01, #213, #218):** it's held from the very render that brings the play (`promptWaitsForPlay`), until the card has landed and its Power reached the count (about 1 s; the last sparks finish under it, `PROMPT_TAIL`). A Revert that comes with your play waits the same way. The lab's answers wait as long as a player would. Still no beat of its own: taking control of a Location (`control`, situation 10), which only appears in your row.
 
-**Motion from the phone (2026-11-01, #218):** a choice or Seal mode slides in as a page over a copy of the screen you were on, and a choice slides off when answered; Transform and Revert open as a circle from the middle and fade away (`screenTurn` in `DcGameScreen`, read while rendering, when the old screen is still drawn; Seal mode from the rack doesn't turn). Back from a card read in full shrinks it onto its tile (`closeZoom`), and the hand row keeps its place. A Seal from the Line-Up flies the tile as drawn, its rack committed first with `flushSync`. A card a choice showed in full flies from there to the discard pile (lab situation 25). Your score pile's count, and the Sealed toast where there is one, wait for the landing (`sealGate`). A Surge from your table is a forked bolt (`Bolt`). The circle no longer pulses when Power lands.
+**Motion from the phone (2026-11-01, #218):** a choice or Seal mode slides in as a page over a copy of the screen you were on, and a choice slides off when answered; Transform and Revert open as a circle from the middle and fade away (`screenTurn` in `DcGameScreen`, read while rendering, when the old screen is still drawn; Seal mode from the rack doesn't turn). Back from a card read in full shrinks it onto its tile, turning over on the way (`closeZoom`, `TurnBackCard`), and the hand row keeps its place. A Seal from the Line-Up flies the tile as drawn, its rack committed first with `flushSync`. A card a choice showed in full flies from there to the discard pile (lab situation 25). Your score pile's count, and the Sealed toast where there is one, wait for the landing (`sealGate`). A Surge from your table is a forked bolt (`Bolt`). The circle no longer pulses when Power lands.
 
-**Again from the phone (2026-11-01, #220):** Back fades the big card into the hand's own drawing of it as it shrinks. In Your cards, the card before and after lie under the one you swipe, and it flies off them (arrows too). No Surge or Sealed banners on your own turn, and turning the page ends what's playing. A place in the Line-Up says it refills only if the refill will reach it. Lab situations 26 to 28 show Surge and Seal from another player's phone; 29 is a buy after a Surge.
+**Again from the phone (2026-11-01, #220):** In Your cards, going on you pull the top card off the next one; going back, the card before comes in on top from the left (#221; arrows too). No Surge or Sealed banners on your own turn, and turning the page ends what's playing. A place in the Line-Up says it refills only if the refill will reach it. Lab situations 26 to 28 show Surge and Seal from another player's phone; 29 is a buy after a Surge.
+
+**And again (2026-11-01, #221):** END TURN goes straight to the watching screen, which slides in over the rack; the table no longer sweeps or deals face down first, and TURN OVER and FWOOSH! are gone. A draw on the rack (a Seal's banner) shows as a pill, then a card into ← Hand with +1 CARD, after the Seal has landed. Watching someone Seal, the card swells to the middle of your screen with its circle and SEALED!, then folds up into their seat. Lab situation 30 is a Seal that draws.
 
 **Checked against design in a browser (2026-10-23):** the lab and `JLD Motion v4.html` shot side by side (Playwright, frames
 every 200 ms). Fixed from it: the reveal card waited ~2 s (it inherited a wrapper's `--t` delay) and arced in from
@@ -302,10 +303,7 @@ bigger card, the top card as each stack's cover; the sheet's order numbers sit t
 **Second browser pass (2026-10-23):** every beat compared frame by frame with design. Built in full from it: THE FINAL
 COUNT as design's takeover before the end screen (rows by seat, deck then score pile then totals, the re-order, the
 winner lit; a tap skips); a choice your own play asks for waits ~1 s so the play lands first (Mystic Ritual's
-OMMMM…); Seal mode ending keeps you on the rack; no Surge toast on the rack; END TURN keeps your table for the sweep
-(the played cards, then what's left in your hand, into the discard; the nodes out in reverse; the Power rolling to 0)
-and deals your next hand face down, then hands over to watching (an ending with a Reward or a reveal still goes
-straight to watching); the attack takeover's exit is drawn over the screen beneath (it went blank as it drained).
+OMMMM…); Seal mode ending keeps you on the rack; no Surge toast on the rack; the attack takeover's exit is drawn over the screen beneath (it went blank as it drained).
 Lab situation 24 taps END TURN for real.
 
 **Still not checked:** the look on phones, at 375 × 812 and 375 × 667; solo test mode with this set (its lobby has the

@@ -37,7 +37,54 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 220, date: '2026-11-01',
+    decision: 221, date: '2026-11-01',
+    subject: 'Justice League Dark: Back turns the card over, going back brings a card on top, a Seal’s draw shown, a watched Seal in the middle, END TURN straight to watching',
+    changes: [
+      {
+        title: 'Back turns the card over',
+        was: 'The big card faded into the small one on the way down, which looked clumsy, and the fade at the right of your hand popped on as it landed.',
+        what: 'The card turns over as it shrinks: the big card goes edge-on and the hand’s card turns in. It carries the row’s fade with it, so nothing pops when it lands.',
+        tries: [
+          { label: 'Close a card', lab: 'jld', entry: 'jld-circle', look: 'Hide the panel. Tap Channel the Green, the second card, then press Back. It should turn over once on the way down and land with its right side already fading into the row, with no change at the end.' },
+        ],
+      },
+      {
+        title: 'Going back in Your cards',
+        was: 'Swiping back showed the card before underneath, as going on does, so the pile seemed to run the wrong way.',
+        what: 'Going on, you pull the top card off the next one. Going back, the card before comes in on top from the left, following your finger. The arrows do the same.',
+        tries: [
+          { label: 'Swipe both ways', lab: 'jld', entry: 'jld-circle', look: 'On your phone: hide the panel, tap your seat, then YOUR CARDS. Press the right arrow once. Now drag the big card slowly right: it stays put, and the card before slides in over it from the left. Let go early and it slides away; past a third and it lands. Then drag left: the top card comes off the one beneath.' },
+        ],
+      },
+      {
+        title: 'A Seal that draws says so',
+        was: 'Sealing Word of Power from the Line-Up drew your card with nothing to show for it, as your hand isn’t on the rack.',
+        what: 'Once the card lands, WORD OF POWER · DRAW 1 pops up, and a card flies into ← Hand, which slams with +1 CARD. On your table the card deals into your hand as it did, after the Seal has landed.',
+        tries: [
+          { label: 'Seal Word of Power', lab: 'jld', entry: 'jld-seal-draw', look: 'Press Run. Watch for the pill above the bar, then the card back flying into ← Hand and +1 CARD. They come after SEALED!, not with it.' },
+        ],
+      },
+      {
+        title: 'Watching a Seal, in the middle',
+        was: 'Another player’s Seal happened at the very top of the screen, around their seat, where a phone’s notch can hide it.',
+        what: 'The card swells to the middle of your screen, as their plays do, with its magic circle and SEALED!, then folds up into their seat, which pops.',
+        tries: [
+          { label: 'From his hand', lab: 'jld', entry: 'jld-watch-seal', look: 'Press Run. After Papa Midnite lands on the ribbon, Ankh Portal swells to the middle with SEALED!, then folds up into Sam’s seat.' },
+          { label: 'From the Line-Up', lab: 'jld', entry: 'jld-watch-seal-lineup', look: 'Press Run. After Soul Siphon lands, Word of Power swells from its place to the middle, then folds up into Sam’s seat. Its place stays dashed.' },
+        ],
+      },
+      {
+        title: 'END TURN goes straight to watching',
+        was: 'END TURN took you back to your hand, flickered, dealt cards face down, and only then moved on.',
+        what: 'The watching screen slides straight in over the rack. The Line-Up refills and the turn hands over there.',
+        tries: [
+          { label: 'End your turn', lab: 'jld', entry: 'jld-end-turn', look: 'Press Run and wait for the buy. Then press END TURN. The next thing you should see is Sam’s watching screen sliding in from the right. Your hand should never show.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 220, hash: '698408e', date: '2026-11-01',
     subject: 'Justice League Dark: Back turns into the hand’s card, the next card under a swipe, no banners on your turn, counts on time',
     changes: [
       {
@@ -45,15 +92,15 @@ export const COMMIT_CHANGES: CommitChanges[] = [
         was: 'The big card shrank all the way down still looking big, then popped into the small hand card at the end.',
         what: 'As it travels and shrinks, the big card fades into the hand’s own drawing of that card, so it arrives already looking right.',
         tries: [
-          { label: 'Close a card', lab: 'jld', entry: 'jld-circle', look: 'Hide the panel. Tap Channel the Green, then press Back. Halfway down, the card should already be turning into the small hand card (picture on top, then name), with no pop when it lands.' },
+          { label: 'Close a card', lab: 'jld', entry: 'jld-circle', look: 'Hide the panel. Tap Channel the Green, then press Back. It should arrive looking like the small hand card, with no pop when it lands.' },
         ],
       },
       {
         title: 'The next card lies under the one you swipe',
         was: 'Swiping showed nothing behind the card until you let go, and the next card then slid in from the side. After the opening, the card might not follow your finger at all.',
-        what: 'The card follows your finger from the first touch and the next card is right there under it, growing slightly as you drag. Let go and the top card flies off it. The arrows do the same.',
+        what: 'Going on, the card follows your finger from the first touch and the next card is right there under it, growing slightly as you drag. Let go and the top card flies off it. The arrows do the same.',
         tries: [
-          { label: 'Swipe', lab: 'jld', entry: 'jld-circle', look: 'On your phone: hide the panel, tap your seat, then YOUR CARDS. Drag the big card slowly left: Punch or the next card should show beneath at once. Drag right for the one before. Let go early and it springs back; past a third and it flies off.' },
+          { label: 'Swipe', lab: 'jld', entry: 'jld-circle', look: 'On your phone: hide the panel, tap your seat, then YOUR CARDS. Drag the big card slowly left: the next card should show beneath at once. Let go early and it springs back; past a third and it flies off.' },
         ],
       },
       {
@@ -78,8 +125,8 @@ export const COMMIT_CHANGES: CommitChanges[] = [
         what: 'No banners here either, as it’s only the player’s own Transform that tells you in words. These three situations show it from your phone during Sam’s turn.',
         tries: [
           { label: 'Sam Surges', lab: 'jld', entry: 'jld-watch-surge', look: 'Press Run. His card swells to the middle and lands on the ribbon. The small main deck icon jolts, SURGE!, the grid re-flows and the new card flips in with its SURGED tag.' },
-          { label: 'Sam Seals from his hand', lab: 'jld', entry: 'jld-watch-seal', look: 'Press Run. Papa Midnite lands on the ribbon, then a seal glyph flies to his seat pill, which pops with rings, with SEALED! and +1 just under it. You don’t see the card itself, as it was in his hand, but the line beside the ribbon names it.' },
-          { label: 'Sam Seals from the Line-Up', lab: 'jld', entry: 'jld-watch-seal-lineup', look: 'Press Run. After his Surge, Word of Power lifts from its place with a magic circle and flies up to his seat pill, with SEALED! and +1 under it. Its place is dashed.' },
+          { label: 'Sam Seals from his hand', lab: 'jld', entry: 'jld-watch-seal', look: 'Press Run. Papa Midnite lands on the ribbon, then Ankh Portal swells to the middle with SEALED! and folds up into his seat pill, which pops.' },
+          { label: 'Sam Seals from the Line-Up', lab: 'jld', entry: 'jld-watch-seal-lineup', look: 'Press Run. After his Surge, Word of Power swells from its place to the middle with SEALED!, then folds up into his seat pill. Its place is dashed.' },
         ],
       },
       {
