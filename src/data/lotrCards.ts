@@ -93,13 +93,13 @@ export const CHAPTER_CARDS: Record<Chapter, Card[]> = {
 }
 
 export const LANDMARKS_LIST: Landmark[] = [
-  { id: 'baradDur', name: 'Barad-dûr', region: 'mordor', skills: S('courage', 'courage', 'courage', 'leadership', 'leadership', 'knowledge'), costConfirmed: true, effects: [{ kind: 'fromDiscard' }] },
-  { id: 'bree', name: 'Bree', region: 'arnor', units: 2, skills: S('ruse', 'strength', 'courage', 'leadership', 'knowledge'), costConfirmed: false, effects: [{ kind: 'moves', n: 2 }] },
-  { id: 'erebor', name: 'Erebor', region: 'rhovanion', skills: S('strength', 'strength', 'leadership', 'knowledge', 'knowledge'), costConfirmed: false, effects: [{ kind: 'coins', n: 5 }, { kind: 'moves', n: 1 }] },
-  { id: 'greyHavens', name: 'Grey Havens', region: 'lindon', skills: S('ruse', 'courage', 'leadership', 'knowledge', 'knowledge'), costConfirmed: false, effects: [{ kind: 'raceTokens' }] },
-  { id: 'helmsDeep', name: "Helm's Deep", region: 'rohan', units: 3, skills: S('strength', 'strength', 'courage', 'courage', 'leadership'), costConfirmed: false, effects: [] },
-  { id: 'isengard', name: 'Isengard', region: 'enedwaith', skills: S('ruse', 'ruse', 'leadership', 'knowledge', 'knowledge'), costConfirmed: false, effects: [{ kind: 'discardGrey' }, { kind: 'quest', n: 1 }] },
-  { id: 'minasTirith', name: 'Minas Tirith', region: 'gondor', units: 1, skills: S('courage', 'courage', 'leadership', 'leadership', 'knowledge'), costConfirmed: false, effects: [{ kind: 'quest', n: 2 }] },
+  { id: 'baradDur', name: 'Barad-dûr', region: 'mordor', skills: S('courage', 'courage', 'courage', 'leadership', 'leadership', 'knowledge'), effects: [{ kind: 'fromDiscard' }] },
+  { id: 'bree', name: 'Bree', region: 'arnor', units: 2, skills: S('strength', 'strength', 'strength', 'courage', 'courage', 'leadership'), effects: [{ kind: 'moves', n: 2 }] },
+  { id: 'erebor', name: 'Erebor', region: 'rhovanion', skills: S('ruse', 'strength', 'strength', 'courage', 'leadership', 'knowledge'), effects: [{ kind: 'coins', n: 5 }, { kind: 'moves', n: 1 }] },
+  { id: 'greyHavens', name: 'Grey Havens', region: 'lindon', skills: S('strength', 'strength', 'strength', 'leadership', 'leadership', 'knowledge'), effects: [{ kind: 'raceTokens' }] },
+  { id: 'helmsDeep', name: "Helm's Deep", region: 'rohan', units: 3, skills: S('ruse', 'ruse', 'ruse', 'leadership', 'leadership', 'knowledge'), effects: [] },
+  { id: 'isengard', name: 'Isengard', region: 'enedwaith', skills: S('ruse', 'ruse', 'courage', 'courage', 'courage', 'knowledge'), effects: [{ kind: 'discardGrey' }, { kind: 'quest', n: 1 }] },
+  { id: 'minasTirith', name: 'Minas Tirith', region: 'gondor', units: 1, skills: S('ruse', 'ruse', 'ruse', 'strength', 'knowledge', 'knowledge'), effects: [{ kind: 'quest', n: 2 }] },
 ]
 export const LANDMARKS: Record<string, Landmark> = Object.fromEntries(LANDMARKS_LIST.map(l => [l.id, l]))
 

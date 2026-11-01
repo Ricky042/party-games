@@ -119,7 +119,7 @@ export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, on
         const x = held ? held.x : (F.W - cw) / 2, y = held ? held.y : y0 + (avail - chh) / 2
         placed.current = { x, y, w: cw, h: chh, cx: x + cw / 2, cy: y + chh / 2 }
         return <>
-          <div ref={mountCard} data-read-card className="abs" style={{ left: x, top: y, width: cw, height: chh, ...(from ? {} : { animation: 'lotr-rise 260ms cubic-bezier(.2,.8,.2,1) both' }) }}>
+          <div ref={mountCard} data-read-card={phase === 'open' ? true : undefined} className="abs" style={{ left: x, top: y, width: cw, height: chh, ...(from ? {} : { animation: 'lotr-rise 260ms cubic-bezier(.2,.8,.2,1) both' }) }}>
             <CardFace c={c} x={0} y={0} w={cw} h={chh} wh="fit" />
           </div>
           {phase === 'closing' && from && small && (

@@ -36,7 +36,7 @@ function shownFront(st: LotrState, gaps: number[]): number[] {
     .map(({ i }) => i)
 }
 
-interface ReadState { i: number | null; card: Card; from: Box | null; phase: ReadPhase; covers?: Cover[] }
+interface ReadState { id: number; i: number | null; card: Card; from: Box | null; phase: ReadPhase; covers?: Cover[] }
 
 const sheetKey = (s: Step, st: LotrState) => `${s.kind}${st.steps.length}`
 
@@ -51,6 +51,9 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   const F = useFrame()
   const [tab, setTab] = useState<Tab>('table')
   const [read, setRead] = useState<ReadState | null>(null)
+  // reads on their way out when another card was tapped: each finishes its own flight beside the new read
+  const [flying, setFlying] = useState<ReadState[]>([])
+  const readSeq = useRef(0)
   const [landmarkRead, setLandmarkRead] = useState<string | null>(null)
   const [tokenRead, setTokenRead] = useState<{ t: TokenPower; owner: string } | null>(null)
   const [menu, setMenu] = useState(false)
@@ -125,7 +128,7 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   }, [opening])
   const skipOpening = () => setOpening(o => (!o ? o : o.kind === 'op' ? { kind: 'ch', cut: true } : { kind: 'ch', leaving: true, cut: true }))
 
-  useEffect(() => { if (step) { setTab('table'); setRead(null); setLandmarkRead(null) } }, [step?.kind, gs?.steps.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (step) { setTab('table'); setRead(null); setFlying([]); setLandmarkRead(null) } }, [step?.kind, gs?.steps.length]) // eslint-disable-line react-hooks/exhaustive-deps
   // a card being read that can no longer be taken closes its read
   useEffect(() => { if (read?.i != null && read.phase === 'open' && live && !liveFront.includes(read.i)) setRead(null) }, [liveFront]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -159,19 +162,26 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
     })
     return out
   }
-  const openRead = (i: number | null, card: Card) => setRead({ i, card, from: i != null ? slotBox(i) : null, phase: 'open' })
+  const openRead = (i: number | null, card: Card) => {
+    // a card tapped while the last one is still flying home: that one carries on, this one opens a read of its own
+    if (read && read.phase !== 'open') setFlying(f => [...f, read])
+    setRead({ id: ++readSeq.current, i, card, from: i != null ? slotBox(i) : null, phase: 'open' })
+  }
+  const dropRead = (id?: number) => { setRead(r => (r?.id === id ? null : r)); setFlying(f => f.filter(r => r.id !== id)) }
   // M24: the read closes, its card flying back to its slot
   const closeRead = () => {
     // it flies back to where its slot rests now
     setRead(r => (r ? { ...r, phase: 'closing', from: r.i != null ? slotBox(r.i) ?? r.from : r.from, covers: r.i != null && !front.includes(r.i) ? coversOf(r.i) : undefined } : r))
     // the read's own card hands over to the row's when its flight has finished (onClosed); this is only a fallback
-    window.setTimeout(() => setRead(r => (r?.phase === 'closing' ? null : r)), 2000)
+    const id = read?.id
+    window.setTimeout(() => dropRead(id), 2000)
   }
   // M1, M4: played or discarded from the read: the sheet lowers and the take flies the card from where it is; the
   // card stays up until that flight replaces it (however long the table takes to answer), or 2.5 s at most
   const leaveRead = () => {
     beats.fromRead(boxIn(rootRef.current, rootRef.current?.querySelector('[data-read-card]')))
-    const gone = () => setRead(r => (r?.phase === 'leaving' ? null : r))
+    const id = read?.id
+    const gone = () => dropRead(id)
     beats.handOff(gone)
     setRead(r => (r ? { ...r, phase: 'leaving' } : r))
     window.setTimeout(gone, 2500)
@@ -239,16 +249,15 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
 
   const plan = frontPlan(front, liveFront, ds.chapter === gs.chapter)
   const g = tableGeom(F, Math.max(1, plan.length), !!danger)
-  const readOut = read?.i != null && front.includes(read.i) ? read.i : null
+  const reads = read ? [...flying, read] : flying
+  const outOfSlot = reads.flatMap(r => (r.i != null ? [r.i] : []))
   // the read's card as the table draws it, for its way back (M24)
-  const smallFace = (c: Card) => {
+  const smallFace = (c: Card, i: number) => {
     const price = cardPrice(ds, me, c)
-    const i = readOut ?? -1
     return <CardFace c={c} x={0} y={0} w={g.cw} h={g.ch} wh="auto" ph={frontPh(g)} badge={frontBadge(c, price.total, !!price.chained)} badgeShort={price.total > coinsOf(me)}
-      dim={!(shownMyTurn && !ended)} flips={i >= 0 ? revealsIfTaken(ds, i) : 0} />
+      dim={!(shownMyTurn && !ended)} flips={revealsIfTaken(ds, i)} />
   }
   // a card going back to the tree: the mini it lands as
-  const readTile = read?.i != null && readOut == null ? read.card : null
   const tileFace = (c: Card) => {
     const m = miniPlan(F, g, ds.chapter)
     return <i className={`mi t-${c.colour}`} style={{ left: 0, top: 0, width: g.mw, height: m.mh }}><Glyph c={c} mw={g.mw} band={m.band} /></i>
@@ -290,7 +299,7 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
       <Road F={F} y0={g.road} fr={Math.max(0, Math.min(14, fQuest))} gap={gap} danger={gap <= 1} onTap={() => setRoadRead(true)} />
 
       {/* any face-up card in the layout opens its read: the ones still covered can be read, not taken */}
-      {!hideLayout && <Structure F={F} g={g} st={ds} flipping={shown.flip} gaps={shown.gaps} dealt={dealing} out={readTile ? read?.i : null}
+      {!hideLayout && <Structure F={F} g={g} st={ds} flipping={shown.flip} gaps={shown.gaps} dealt={dealing} out={outOfSlot.filter(i => !front.includes(i))}
         onPick={i => openRead(i, CARDS[ds.layout[i].cardId])} />}
 
       {danger && <DangerStrip F={F} g={g} d={danger} seen={dangerSeen} />}
@@ -301,7 +310,7 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
         const c = CARDS[ds.layout[i].cardId]
         const price = cardPrice(ds, me, c)
         const deal = deals.get(i)
-        const out = i === readOut || i === shown.told
+        const out = outOfSlot.includes(i) || i === shown.told
         const key = `${ds.chapter}-${i}`
         const joining = !dealing && frontWas.current.size > 0 && !frontWas.current.has(key)
         const from = joining ? tileBox(i) : null
@@ -363,12 +372,12 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
           : step && !ended && <ChoiceSheetV2 key={sheetKey(step, gs)} F={F} st={gs} me={me} step={step} onChoose={doChoose} />}
 
         {/* reads */}
-        {!step && read && (
-          <CardReadV2 F={F} st={ds} me={me} c={read.card} from={read.from} phase={read.phase} small={readOut != null ? smallFace(read.card) : readTile ? tileFace(readTile) : undefined} covers={read.covers}
-            canTake={read.i != null && live && liveFront.includes(read.i)} sending={sending} reveals={read.i != null ? revealsIfTaken(gs, read.i) : 0}
-            onPlay={() => read.i != null && doPlay(read.i)} onDiscard={() => read.i != null && doDiscard(read.i)} onClose={closeRead}
-            onClosed={() => setRead(r => (r?.phase === 'closing' ? null : r))} />
-        )}
+        {!step && reads.map(r => (
+          <CardReadV2 key={r.id} F={F} st={ds} me={me} c={r.card} from={r.from} phase={r.phase} small={r.i == null ? undefined : front.includes(r.i) ? smallFace(r.card, r.i) : tileFace(r.card)} covers={r.covers}
+            canTake={r.i != null && live && liveFront.includes(r.i)} sending={sending} reveals={r.i != null ? revealsIfTaken(gs, r.i) : 0}
+            onPlay={() => r.i != null && doPlay(r.i)} onDiscard={() => r.i != null && doDiscard(r.i)} onClose={closeRead}
+            onClosed={() => dropRead(r.id)} />
+        ))}
         {!step && landmarkRead && <LandmarkReadV2 F={F} st={gs} me={me} id={landmarkRead} canTake={live && !sending && gs.landmarksOpen.includes(landmarkRead)}
           onBuild={() => doBuild(landmarkRead)} onClose={() => setLandmarkRead(null)} />}
         {tokenRead && <TokenReadV2 F={F} t={tokenRead.t} owner={tokenRead.owner} onClose={() => setTokenRead(null)} />}

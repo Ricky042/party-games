@@ -91,7 +91,7 @@ export function landmarkSentences(st: LotrState, pid: string, id: string): { pla
   }
   const places = `Places a fortress in ${REGION_NAMES[lm.region]}${lm.units ? ` and ${plural(lm.units, 'unit')} there` : ''}${extra.length ? `, ${extra.join(', ')}` : ''}.`
   const skills = list(lm.skills.map(s => SKILL_NAME[s]))
-  const cost = `Costs ${skills}, plus 1 coin for each fortress you already have${lm.costConfirmed ? '' : ' (cost not yet checked against the printed tile)'}.`
+  const cost = `Costs ${skills}, plus 1 coin for each fortress you already have.`
   return { places, cost, total: p.total, short: Math.max(0, p.total - st.players[pid].coins) }
 }
 

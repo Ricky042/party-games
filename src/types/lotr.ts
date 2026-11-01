@@ -46,7 +46,6 @@ export interface Landmark {
   region: Region
   skills: Skill[]
   /** false while the cost is our estimate: only Barad-dûr's is printed anywhere public (rulebook p. 4) */
-  costConfirmed: boolean
   /** units placed with the fortress */
   units?: number
   effects: LandmarkEffect[]

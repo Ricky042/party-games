@@ -55,9 +55,9 @@ sent). Checked in a browser at all three sizes. Not yet played on two phones.
 - **The rules, the map, the Quest track, the Landmark and token effects:** the official rulebook and player aid
   (rprod.com, English, 2024).
 - **Not checked against a physical copy**: the user doesn't own one.
-- **Landmark costs are mostly ours.** Only Barad-dûr's is printed anywhere public (rulebook p. 4: three Courage, two
-  Leadership, a Knowledge). The other six are estimates of the same size (`costConfirmed: false`). Replace them if a
-  copy turns up.
+- **Landmark costs and effects:** as printed on the tiles, six skills each, read from a BoardGameGeek overview (the
+  user's upload, 2026-11-02) and the publisher's press-pack picture of the tiles, which agree on all seven (#226).
+  The effects on the tiles match what was built.
 
 ## Rules as built
 
@@ -105,7 +105,7 @@ Round 1's spec numbers its decisions by section (A to K). These answers still ho
   SVGs); the card back is drawn whole by `PrintedCardBack`, a new kind of back.
 - **C, the question on 10 and 11 px region names:** banner glyphs only on front cards (the user's call); names stay in
   the reads, the tray and the map.
-- **K:** the Landmark costs are ours except Barad-dûr's (see above); Bree places a Fortress and 2 Units in Arnor and makes
+- **K:** Bree places a Fortress and 2 Units in Arnor and makes
   2 movements, Minas Tirith a Fortress and 1 Unit in Gondor and 2 Quest steps; all 18 token texts are in
   `lotrCards.ts`; the Quest bonuses are steps 3, 6, 9, 12 from each character's start (the Nazgûl's at spaces 3 to
   12, Frodo and Sam's at 17 to 26), not every third space from the track's start.

@@ -37,7 +37,29 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 225, date: '2026-11-01',
+    decision: 226, date: '2026-11-02',
+    subject: 'Lord of the Rings: a card tapped straight after another no longer vanishes, and the Landmarks cost what the tiles print',
+    changes: [
+      {
+        title: 'Tapping between cards quickly',
+        was: 'Tap a card while the last one was still flying home and the new card vanished from the row. Its read was open but invisible, parked at the last card’s place, and the next tap brought it back.',
+        what: 'The new card opens a read of its own, and the last one finishes its flight beside it.',
+        tries: [
+          { label: 'Tap, close, tap another', lab: 'lotr', entry: 'chapter2', look: 'Press Hide. Tap a front card, tap the dark area to close it, and tap another front card at once. The second card should lift up and read as usual while the first lands back in its place. Do it fast a few times: no card should stay missing from the row.' },
+        ],
+      },
+      {
+        title: 'The printed Landmark costs',
+        was: 'Six of the seven Landmark costs were our estimates, and said so in their reads.',
+        what: 'All seven are the costs on the tiles, six skills each. Their effects were already right.',
+        tries: [
+          { label: 'A Landmark’s read', lab: 'lotr', entry: 'landmarkReady', look: 'Press Hide, open the Landmarks view and tap a Landmark. Its cost should show six skills and no longer say it hasn’t been checked.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 225, hash: 'aa6d175', date: '2026-11-01',
     subject: 'Harmonies: a motion lab, with every major moment of a game',
     changes: [
       {

@@ -5,7 +5,7 @@ import {
   missingSkills, normalizeLotr, opponentOf, playCard, playerOn, regionsHeld, startLotr, stepRegions, takeLandmark,
   unitsIn, unitsOnBoard, waitingFor, lotrPatch,
 } from './lotrLogic'
-import { CARDS, CARDS_LIST, CHAPTER_CARDS, CONNECTIONS, LANDMARKS_LIST, REGIONS, TOKENS_LIST, UNITS_EACH, adjacent } from '../data/lotrCards'
+import { CARDS, CARDS_LIST, CHAPTER_CARDS, CONNECTIONS, LANDMARKS, LANDMARKS_LIST, REGIONS, TOKENS_LIST, UNITS_EACH, adjacent } from '../data/lotrCards'
 
 function seeded(seed: number) {
   let a = seed >>> 0
@@ -108,6 +108,23 @@ describe('paying', () => {
     expect(cardPrice(st, 'sam', CARDS['c2-quest-horse'])).toMatchObject({ total: 0, chained: true })
     st.players.sam.cards = []
     expect(cardPrice(st, 'sam', CARDS['c2-quest-horse']).total).toBe(2)
+  })
+  it('the Landmarks cost what the tiles print, six skills each', () => {
+    const printed: Record<string, Record<string, number>> = {
+      baradDur: { courage: 3, leadership: 2, knowledge: 1 },
+      bree: { strength: 3, courage: 2, leadership: 1 },
+      erebor: { ruse: 1, strength: 2, courage: 1, leadership: 1, knowledge: 1 },
+      greyHavens: { strength: 3, leadership: 2, knowledge: 1 },
+      helmsDeep: { ruse: 3, leadership: 2, knowledge: 1 },
+      isengard: { ruse: 2, courage: 3, knowledge: 1 },
+      minasTirith: { ruse: 3, strength: 1, knowledge: 2 },
+    }
+    expect(Object.keys(printed).sort()).toEqual(Object.keys(LANDMARKS).sort())
+    for (const [id, want] of Object.entries(printed)) {
+      const got: Record<string, number> = {}
+      for (const s of LANDMARKS[id].skills) got[s] = (got[s] ?? 0) + 1
+      expect(got).toEqual(want)
+    }
   })
   it('a Landmark costs 1 more per Fortress already on the board', () => {
     const st = started()

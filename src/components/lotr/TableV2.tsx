@@ -317,8 +317,8 @@ const backOff = (tile: Element | null | undefined, delay: number) =>
 export function Structure({ F, g, st, onPick, flipping, gaps, dealt, highlight, out }: {
   F: Frame; g: TableGeom; st: LotrState; onPick?: (i: number) => void
   flipping?: Map<number, number>; gaps?: number[]; dealt?: boolean; highlight?: number | null
-  /** the mini being read, out of the tree: its place stands empty */
-  out?: number | null
+  /** the minis being read, or flying back from it, out of the tree: their places stand empty */
+  out?: number[]
 }) {
   const ch = st.chapter
   const span = AGE_SPAN[ch]
@@ -369,7 +369,7 @@ export function Structure({ F, g, st, onPick, flipping, gaps, dealt, highlight, 
         return (
           <i key={`${ch}-${i}`} data-tile={i} className={cls} onClick={open ? () => onPick(i) : undefined}
             role={open ? 'button' : undefined} aria-label={open ? cardTitle(card) : undefined}
-            style={{ left: p.x, top: p.y, width: g.mw, height: mh, cursor: open ? 'pointer' : undefined, ...(out === i ? { visibility: 'hidden' } : {}) }}>
+            style={{ left: p.x, top: p.y, width: g.mw, height: mh, cursor: open ? 'pointer' : undefined, ...(out?.includes(i) ? { visibility: 'hidden' } : {}) }}>
             {!gone && s.faceUp && <Glyph c={card} mw={g.mw} band={band} />}
             {!gone && s.faceUp && (dealt || flipping?.has(i)) && <span data-back aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: 3, background: '#3A3A44', border: '1px solid #08090F', pointerEvents: 'none' }} />}
           </i>
