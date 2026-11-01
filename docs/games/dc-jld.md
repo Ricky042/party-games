@@ -172,8 +172,8 @@ Built in the existing Newsstand screens and components, not as the design's new 
 - **Your cards** has a Score pile tab (VP and card types) and In play; a player's sheet shows their score pile in full
   (public, #161).
 - **Transform / Revert:** a takeover on your phone (old card dims, the new rises, two captions, INTO YOUR HAND ✓);
-  others get a toast. **Sealed:** a toast for 1.6 s ("3 SEALED" for several), and the card flies to your medal (or the
-  player's seat). Surge flips the new row in as a refill does.
+  others get a toast. **Sealed:** the card flies to your medal (or the player's seat); a toast only for a Seal of yours
+  on someone else's turn (#220). Surge flips the new row in as a refill does.
 - **A Super-Villain revealed:** level, the UNAVOIDABLE band, the Reward box, on mystic rays.
 - **The end:** each row splits Deck VP and Score pile VP, with Weaknesses at −2; a Score pile tab in a player's cards.
 
@@ -284,7 +284,9 @@ count (Revert: −1 as the base card leaves). A returned Weakness shatters out o
 
 **A choice that comes with your play (2026-11-01, #213, #218):** it's held from the very render that brings the play (`promptWaitsForPlay`), until the card has landed and its Power reached the count (about 1 s; the last sparks finish under it, `PROMPT_TAIL`). A Revert that comes with your play waits the same way. The lab's answers wait as long as a player would. Still no beat of its own: taking control of a Location (`control`, situation 10), which only appears in your row.
 
-**Motion from the phone (2026-11-01, #218):** a choice or Seal mode slides in as a page over a copy of the screen you were on, and a choice slides off when answered; Transform and Revert open as a circle from the middle and fade away (`screenTurn` in `DcGameScreen`, read while rendering, when the old screen is still drawn; Seal mode from the rack doesn't turn). Back from a card read in full shrinks it onto its tile (`closeZoom`), and the hand row keeps its place. A Seal from the Line-Up flies the tile as drawn, its rack committed first with `flushSync`. A card a choice showed in full flies from there to the discard pile (lab situation 25). The Sealed toast and your score pile's count wait for the landing (`sealGate`). A Surge from your table is a forked bolt (`Bolt`). The circle no longer pulses when Power lands.
+**Motion from the phone (2026-11-01, #218):** a choice or Seal mode slides in as a page over a copy of the screen you were on, and a choice slides off when answered; Transform and Revert open as a circle from the middle and fade away (`screenTurn` in `DcGameScreen`, read while rendering, when the old screen is still drawn; Seal mode from the rack doesn't turn). Back from a card read in full shrinks it onto its tile (`closeZoom`), and the hand row keeps its place. A Seal from the Line-Up flies the tile as drawn, its rack committed first with `flushSync`. A card a choice showed in full flies from there to the discard pile (lab situation 25). Your score pile's count, and the Sealed toast where there is one, wait for the landing (`sealGate`). A Surge from your table is a forked bolt (`Bolt`). The circle no longer pulses when Power lands.
+
+**Again from the phone (2026-11-01, #220):** Back fades the big card into the hand's own drawing of it as it shrinks. In Your cards, the card before and after lie under the one you swipe, and it flies off them (arrows too). No Surge or Sealed banners on your own turn, and turning the page ends what's playing. A place in the Line-Up says it refills only if the refill will reach it. Lab situations 26 to 28 show Surge and Seal from another player's phone; 29 is a buy after a Surge.
 
 **Checked against design in a browser (2026-10-23):** the lab and `JLD Motion v4.html` shot side by side (Playwright, frames
 every 200 ms). Fixed from it: the reveal card waited ~2 s (it inherited a wrapper's `--t` delay) and arced in from

@@ -60,6 +60,7 @@ and the screens, in the existing Newsstand layouts with a night edition. Next:
 
 ## Most recent work
 
+- **2026-11-01:** Justice League Dark, the second motion list: Back turns into the hand's card, the next card under a swipe, no banners on your own turn, Transform's counts on time (#220).
 - **2026-11-01:** Justice League Dark's fixes tried step by step in the changes lab; its motion lab has no debugging panel (`?dcmotion` brings it back, #219).
 - **2026-11-01:** Justice League Dark: ten motion fixes from the phone: screens turn instead of cutting, Back shrinks a card onto its tile, Seals fly the small tile, a bolt for Surge (#218).
 - **2026-11-01:** 7 Wonders Duel: every Wonder chosen and flying to its slot, both sets before Age I; all tokens in one panel; the opponent's skyline in colour; cities scroll during a move; long names condensed (#214). A notch for each step of the front line (#215).

@@ -5,10 +5,10 @@ import React from 'react'
 import type { CardFaceData } from '../types'
 import type { DcMotionEntry } from './logKinds'
 import type { Box, Snapshot } from './anchors'
-import { A, centre, findEl, findPrefix, hold, kick, kickEl, release } from './anchors'
+import { A, centre, findEl, findPrefix, hold, kick, kickEl, release, stillCopy } from './anchors'
 import { powerGate, sealGate } from './powerGate'
 import type { Step } from './sequencer'
-import { Beacon, Bolt, BonusTag, CardBack, Coins, Comet, Copy, Cracks, Shatter, ShowPanel, DiscFlip, FloatTag, FlyingCard, Glint, GlyphFlight, HeldCard, LineBurst, Motes, PillBody, RaysBurst, RefillFlip, RewardRead, Ring, ScreenCopy, Sfx, Sigil, Stamp, Streak, TornCard, TravelTag, TurnBanner, Veil, WhiteFlash, ZipLine, boxAt } from './pieces'
+import { Beacon, Bolt, BonusTag, CardBack, Coins, Comet, Copy, Cracks, MorphCard, Shatter, ShowPanel, DiscFlip, FloatTag, FlyingCard, Glint, GlyphFlight, HeldCard, LineBurst, Motes, PillBody, RaysBurst, RefillFlip, RewardRead, Ring, ScreenCopy, Sfx, Sigil, Stamp, Streak, TornCard, TravelTag, TurnBanner, Veil, WhiteFlash, ZipLine, boxAt } from './pieces'
 import { night as nightTone } from '../tokens'
 import { T, ms } from './timing'
 import { viewH, viewW } from '../../../design/simulate'
@@ -346,7 +346,8 @@ function sealBeat(b: Beat, e: DcMotionEntry, k = 0, of = 1) {
   }
   from ??= e.by !== c.me ? undefined : c.prev.get(A.cover) ?? screenMid(c, 132, 196)
   const f = from ? centre(from) : centre(seatOf(c, e.by) ?? to)
-  const variant = from && from.w > 150 && from.h < 120 ? 'row' : from && from.w > 120 ? 'tile' : 'mini'
+  // another player's Seal from the Line-Up: no copy of the tile was taken, so its nearest drawing (picture on top, name under)
+  const variant = !mine && slot >= 0 ? 'mini' : from && from.w > 150 && from.h < 120 ? 'row' : from && from.w > 120 ? 'tile' : 'mini'
   if (from) {
     // the lift, with the mystic edge; it folds away into the glyph at +360
     b.ghost(t0, 360, <HeldCard card={c.face(inst)} variant={variant} copy={tile} box={from}>
@@ -384,8 +385,10 @@ function sealBeat(b: Beat, e: DcMotionEntry, k = 0, of = 1) {
   b.ghost(hit - 40, 520, <Motes at={m} n={12} spread={Math.max(40, to.w)} />)
   b.ghost(hit - 40, 360, <Ring at={m} size={to.w * 1.6} tone="mystic" dur={320} />)
   b.ghost(hit + 80, 400, <Ring at={m} size={to.w * 2.2} tone="mystic" dur={360} />)
-  b.ghost(hit, 900, <Sfx text={of > 1 ? of + ' SEALED!' : 'SEALED!'} at={{ x: Math.max(80, Math.min((c.root?.offsetWidth ?? 375) - 80, m.x - 30)), y: to.y - 30 }} size={30} rb={-8} mystic out={560} />)
-  b.ghost(hit + 40, 900, <FloatTag text={'+' + of} at={{ x: to.x + to.w, y: to.y + 6 }} />)
+  // a seat pill is at the top of the screen: its words go under it, not off the screen
+  const under = to.y < 60
+  b.ghost(hit, 900, <Sfx text={of > 1 ? of + ' SEALED!' : 'SEALED!'} at={{ x: Math.max(80, Math.min((c.root?.offsetWidth ?? 375) - 80, m.x - 30)), y: under ? to.y + to.h + 26 : to.y - 30 }} size={30} rb={-8} mystic out={560} />)
+  b.ghost(hit + 40, 900, <FloatTag text={'+' + of} at={{ x: Math.min((c.root?.offsetWidth ?? 375) - 24, to.x + to.w), y: under ? to.y + to.h + 30 : to.y + 6 }} />)
   return hit + 420
   }
 }
@@ -821,8 +824,11 @@ export const screenCopy = (el: HTMLElement, how: 'leave' | 'fade' | undefined, d
 /** A card read in full, closed with Back: it shrinks back onto the place you opened it from. */
 export function closeSteps(root: HTMLElement, ghosts: PlanCtx['ghosts'], name: string, from: Box, to: Box, copy: HTMLElement) {
   const b = new Beat({ root, ghosts } as PlanCtx, 0)
+  const el = findEl(root, name)
+  if (!el) return { steps: [], total: 0 }
+  const tile = stillCopy(el)
   b.holdUntil(T.zoom, name)
-  b.ghost(0, T.zoom + 20, <FlyingCard body={<Copy el={copy} />} from={from} to={to} mode="out" dur={T.zoom} lift={16} ease="out" opaque />)
+  b.ghost(0, T.zoom + 20, <MorphCard from={from} to={to} big={copy} tile={tile} dur={T.zoom} />)
   return { steps: b.steps, total: ms(T.zoom + 40) }
 }
 

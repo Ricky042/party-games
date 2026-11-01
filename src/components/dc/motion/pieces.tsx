@@ -66,11 +66,9 @@ function Body({ card, variant, buy }: { card?: CardFaceData; variant: BodyVarian
  * (hold the real card at `to` until it lands). mode 'out': drawn at `from`, leaving for `to` and shrinking into it.
  * No `card` = a card back.
  */
-export function FlyingCard({ card, variant = 'mini', from, to, mode = 'in', dur = 420, delay = 0, r0 = 0, r1 = 0, lift = 40, ease, opaque, body, children }: {
+export function FlyingCard({ card, variant = 'mini', from, to, mode = 'in', dur = 420, delay = 0, r0 = 0, r1 = 0, lift = 40, ease, body, children }: {
   card?: CardFaceData; variant?: BodyVariant; from: Box; to: Box; mode?: 'in' | 'out'; dur?: number; delay?: number
   r0?: number; r1?: number; lift?: number; ease?: Ease
-  /** mode 'out': it stays solid all the way (the real card is under where it lands) */
-  opaque?: boolean
   /** drawn instead of the card face (the Location pill) */
   body?: React.ReactNode
   children?: React.ReactNode
@@ -79,7 +77,7 @@ export function FlyingCard({ card, variant = 'mini', from, to, mode = 'in', dur 
   const v = mode === 'in' ? travelIn(from, to) : travelOut(from, to)
   return (
     <div className={anim(mode === 'in' ? 'arc' : 'arc-out', dur, delay, ease ?? (mode === 'in' ? 'out' : 'in'), mode === 'out')}
-      style={{ ...place(at), zIndex: 2, willChange: 'transform, opacity', ...timing(dur, delay, { ...v, '--r0': r0 + 'deg', '--r1': r1 + 'deg', '--lift': px(lift), ...(opaque ? { '--o1': 1 } : {}) }) }}>
+      style={{ ...place(at), zIndex: 2, willChange: 'transform, opacity', ...timing(dur, delay, { ...v, '--r0': r0 + 'deg', '--r1': r1 + 'deg', '--lift': px(lift) }) }}>
       {body ?? <Body card={card} variant={variant} />}
       {children}
     </div>
@@ -268,6 +266,20 @@ export function Bolt({ from, to, delay = 0, dur = 520, hold = 260 }: { from: { x
         {stroke(main, 9, night.mystic)}
         {stroke(main, 3.5, '#ffffff')}
       </svg>
+    </div>
+  )
+}
+
+/** A card read in full going back to its place: it travels and shrinks there while the big card fades into the small
+ *  one, drawn as that place draws it. */
+export function MorphCard({ from, to, big, tile, dur }: { from: Box; to: Box; big: HTMLElement; tile: HTMLElement; dur: number }) {
+  const k = to.w / Math.max(1, from.w)
+  return (
+    <div className={anim('arc', dur, 0, 'out')} style={{ ...place(to), zIndex: 2, willChange: 'transform, opacity', ...timing(dur, 0, { ...travelIn(from, to), '--o0': 1, '--lift': '16px' }) }}>
+      <div className={anim('fade-in', dur * 0.45, dur * 0.2, 'out')} style={{ position: 'absolute', inset: 0, ...timing(dur * 0.45, dur * 0.2) }}><Copy el={tile} /></div>
+      <div className={anim('fade-out', dur * 0.45, dur * 0.3, 'in', true)} style={{ position: 'absolute', inset: 0, ...timing(dur * 0.45, dur * 0.3) }}>
+        <div style={{ position: 'absolute', left: '50%', top: '50%', width: from.w, height: from.h, transform: `translate(-50%, -50%) scale(${k})` }}><Copy el={big} /></div>
+      </div>
     </div>
   )
 }

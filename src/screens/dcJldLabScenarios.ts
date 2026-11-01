@@ -52,13 +52,13 @@ export const JLD_SCENARIOS: LabScenario[] = [
   },
   {
     id: 'jld-seal-lineup', title: '2 · Surge, then Seal from the Line-Up', me: 'p0',
-    note: 'Soul Siphon: the top of the main deck Surges in as a sixth row; then you Seal Word of Power from the Line-Up: it flies to your seal medal on the circle, the medal pops, SEALED · WORD OF POWER drops in, and Word of Power\'s banner draws you a card.',
+    note: 'Soul Siphon: the top of the main deck Surges in as a sixth row; then you Seal Word of Power from the Line-Up: it flies to your seal medal on the circle, the medal pops, and Word of Power\'s banner draws you a card.',
     build: () => { const s = table(); P(s, 'p0').hand = ['soulSiphon#60', 'punchJld#60', 'punchJld#61']; return s },
     steps: [play('p0', 'soulSiphon#60', 400), answer('p0', ['wordOfPower#60'], 3000)],
   },
   {
     id: 'jld-seal-hand', title: '3 · Seal from your hand', me: 'p0',
-    note: 'Papa Midnite: Seal the Ankh Portal in your hand: it flies from its card to the medal, the toast says "From your hand", and (cost 4) you draw a card.',
+    note: 'Papa Midnite: Seal the Ankh Portal in your hand: it flies from its card to the medal, and (cost 4) you draw a card.',
     build: () => { const s = table(); P(s, 'p0').hand = ['papaMidnite#61', 'ankhPortal#60', 'punchJld#60']; return s },
     steps: [play('p0', 'papaMidnite#61', 400), answer('p0', ['ankhPortal#60'], 2600)],
   },
@@ -207,5 +207,29 @@ export const JLD_SCENARIOS: LabScenario[] = [
     note: 'You are Madame Xanadu. Run uses her ability: the top card of your deck turns in, full size, with Discard it and Leave it. Tap Discard it: the page slides away and that card flies down to the tiny discard pile, which slams.',
     build: () => { const s = table(); P(s, 'p0').deck = ['ankhPortal#61', 'punchJld#61', 'punchJld#62']; return s },
     steps: [{ wait: 500, run: s => { const a = dcAbilities(s, 'p0')[0]; return a ? activateDcAbility(s, 'p0', a.key) : null } }],
+  },
+  {
+    id: 'jld-watch-surge', title: '26 · Watching someone Surge', me: 'p0',
+    note: 'Sam plays Mystic Ritual and Surges, seen from your phone: his card swells to the middle and lands on the ribbon, the main deck icon jolts, SURGE!, the grid re-flows and the new card flips in with SURGED.',
+    build: () => { const s = table('p1'); P(s, 'p1').hand = ['mysticRitual#66', 'punchJld#67']; return s },
+    steps: [{ wait: 500, run: st => { const x = playCard(st, 'p1', 'mysticRitual#66'); return x ? answerDc(x, 'p1', { cards: [], option: 'surge' }) ?? x : x } }],
+  },
+  {
+    id: 'jld-watch-seal', title: '27 · Watching someone Seal', me: 'p0',
+    note: 'Sam plays Papa Midnite and Seals a card from his hand, seen from your phone: his play lands on the ribbon, then a seal glyph flies to his seat pill, which pops with its rings, SEALED! and +1 just under it, and its count goes up.',
+    build: () => { const s = table('p1'); P(s, 'p1').hand = ['papaMidnite#66', 'ankhPortal#66', 'punchJld#67']; return s },
+    steps: [{ wait: 500, run: st => { const x = playCard(st, 'p1', 'papaMidnite#66'); return x ? answerDc(x, 'p1', { cards: ['ankhPortal#66'] }) ?? x : x } }],
+  },
+  {
+    id: 'jld-watch-seal-lineup', title: '28 · Watching someone Seal from the Line-Up', me: 'p0',
+    note: 'Sam plays Soul Siphon, Surges, and Seals Word of Power from the Line-Up, seen from your phone: the small tile lifts with its magic circle and flies up to his seat pill, leaving a dashed place.',
+    build: () => { const s = table('p1'); P(s, 'p1').hand = ['soulSiphon#66', 'punchJld#67']; return s },
+    steps: [{ wait: 500, run: st => { const x = playCard(st, 'p1', 'soulSiphon#66'); return x ? answerDc(x, 'p1', { cards: ['wordOfPower#60'] }) ?? x : x } }],
+  },
+  {
+    id: 'jld-bought-six', title: '29 · A buy after a Surge', view: 'rack', me: 'p0',
+    note: 'A Surge makes six cards, then you buy one: five are left, so the refill has nothing to add, and the dashed place says only Bought.',
+    build: () => { const s = table(); s.turn!.power = 6; return s },
+    steps: [play('p0', 'mysticRitual#60', 400), choose('p0', 'surge', 1500), buyLine('p0', 'blackAlice#60', 1800)],
   },
 ]

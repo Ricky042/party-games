@@ -25,13 +25,21 @@ export const A = {
 } as const
 
 /** A copy of something on screen, to draw in the ghost layer: no anchors (that layer is measured too), no motion classes
- *  (they'd replay), and it keeps how far each row was swiped. */
+ *  (they'd replay), each moving piece held as it stands now (a card that has faded out stays out), and each row as far
+ *  as it was swiped. */
 export function stillCopy(el: HTMLElement): HTMLElement {
   const k = el.cloneNode(true) as HTMLElement
   const from = [el, ...el.querySelectorAll<HTMLElement>('*')], to = [k, ...k.querySelectorAll<HTMLElement>('*')]
   to.forEach((x, i) => {
     x.removeAttribute('data-dc')
-    if (x.classList.length) [...x.classList].filter(c => c.startsWith('dc-')).forEach(c => x.classList.remove(c))
+    const moving = x.classList.length ? [...x.classList].filter(c => c.startsWith('dc-')) : []
+    if (moving.length) {
+      const now = getComputedStyle(from[i])
+      x.style.opacity = now.opacity
+      x.style.transform = now.transform
+      x.style.clipPath = now.clipPath
+      moving.forEach(c => x.classList.remove(c))
+    }
     if (from[i].scrollLeft) x.setAttribute('data-scroll-x', String(from[i].scrollLeft))
   })
   return k

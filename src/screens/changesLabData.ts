@@ -37,7 +37,81 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 219, date: '2026-11-01',
+    decision: 220, date: '2026-11-01',
+    subject: 'Justice League Dark: Back turns into the hand’s card, the next card under a swipe, no banners on your turn, counts on time',
+    changes: [
+      {
+        title: 'Back turns the big card into the hand’s card',
+        was: 'The big card shrank all the way down still looking big, then popped into the small hand card at the end.',
+        what: 'As it travels and shrinks, the big card fades into the hand’s own drawing of that card, so it arrives already looking right.',
+        tries: [
+          { label: 'Close a card', lab: 'jld', entry: 'jld-circle', look: 'Hide the panel. Tap Channel the Green, then press Back. Halfway down, the card should already be turning into the small hand card (picture on top, then name), with no pop when it lands.' },
+        ],
+      },
+      {
+        title: 'The next card lies under the one you swipe',
+        was: 'Swiping showed nothing behind the card until you let go, and the next card then slid in from the side. After the opening, the card might not follow your finger at all.',
+        what: 'The card follows your finger from the first touch and the next card is right there under it, growing slightly as you drag. Let go and the top card flies off it. The arrows do the same.',
+        tries: [
+          { label: 'Swipe', lab: 'jld', entry: 'jld-circle', look: 'On your phone: hide the panel, tap your seat, then YOUR CARDS. Drag the big card slowly left: Punch or the next card should show beneath at once. Drag right for the one before. Let go early and it springs back; past a third and it flies off.' },
+        ],
+      },
+      {
+        title: 'Nothing comes over from the other page',
+        was: 'A Surge’s banner, and anything else still playing, stayed on screen when you turned to the rack.',
+        what: 'Turning to the rack or back ends what was playing on the page you left.',
+        tries: [
+          { label: 'Turn during a Surge', lab: 'jld', entry: 'jld-surge-beam', look: 'Press Run. As soon as the bolt strikes, press TO THE RACK: the rack should slide in clean, with no bolt, SURGE! or banner over it.' },
+        ],
+      },
+      {
+        title: 'No banners on your own turn',
+        was: 'SURGE · LINE-UP and SEALED · NAME banners popped up over your own screen, saying what the animation had just shown.',
+        what: 'They’re gone from your own turn. SURGE! and SEALED! still stamp where the card lands, and the +1 LINE-UP badge stays on TO THE RACK.',
+        tries: [
+          { label: 'Seal and Surge', lab: 'jld', entry: 'jld-seal-lineup', look: 'Press Run. The Surge and the Seal should play with no teal banner across the screen.' },
+        ],
+      },
+      {
+        title: 'Seen from another player’s phone',
+        was: 'Nothing was wrong here: you asked to see it.',
+        what: 'No banners here either, as it’s only the player’s own Transform that tells you in words. These three situations show it from your phone during Sam’s turn.',
+        tries: [
+          { label: 'Sam Surges', lab: 'jld', entry: 'jld-watch-surge', look: 'Press Run. His card swells to the middle and lands on the ribbon. The small main deck icon jolts, SURGE!, the grid re-flows and the new card flips in with its SURGED tag.' },
+          { label: 'Sam Seals from his hand', lab: 'jld', entry: 'jld-watch-seal', look: 'Press Run. Papa Midnite lands on the ribbon, then a seal glyph flies to his seat pill, which pops with rings, with SEALED! and +1 just under it. You don’t see the card itself, as it was in his hand, but the line beside the ribbon names it.' },
+          { label: 'Sam Seals from the Line-Up', lab: 'jld', entry: 'jld-watch-seal-lineup', look: 'Press Run. After his Surge, Word of Power lifts from its place with a magic circle and flies up to his seat pill, with SEALED! and +1 under it. Its place is dashed.' },
+        ],
+      },
+      {
+        title: 'Transform and Revert count on time',
+        was: 'The medal’s number changed well after its +1 or −1 had popped up.',
+        what: 'The number rolls at the same moment as the tag.',
+        tries: [
+          { label: 'Transform', lab: 'jld', entry: 'jld-transform', look: 'Hide the panel, tap Billy Batson, PLAY IT, then Transform, and pick Ankh Portal if asked. Watch the round medal at the lower left: +1 and the number roll together.' },
+          { label: 'Revert', lab: 'jld', entry: 'jld-revert', look: 'Hide the panel, tap Shazam!, PLAY IT. On the REVERT screen, the medal goes up with +1, then down with −1, each with its tag.' },
+        ],
+      },
+      {
+        title: 'No Billy at the end',
+        was: 'Pressing the button on Transform or Revert brought the old card back for a moment as the screen faded away.',
+        what: 'The screen fades away just as it stood, with the old card still gone.',
+        tries: [
+          { label: 'Press OK', lab: 'jld', entry: 'jld-transform', look: 'Do the Transform above and wait for the button. Press INTO YOUR HAND and watch where Billy stood at the upper left: he should not reappear.' },
+        ],
+      },
+      {
+        title: 'Refills only when it will',
+        was: 'Every empty place said “refills at the end of the turn”, even with five cards left, when the refill adds nothing.',
+        what: 'A place says so only if the refill will reach it. Otherwise it says just Bought or Sealed.',
+        tries: [
+          { label: 'A buy after a Surge', lab: 'jld', entry: 'jld-bought-six', look: 'Press Run. After the buy there are five cards and one dashed place, which should say only Bought.' },
+          { label: 'A buy with no Surge', lab: 'jld', entry: 'jld-buy-grid', look: 'Press Run. After Papa Midnite is bought there are four cards, so its dashed place should still say Bought · refills at the end of the turn.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 219, hash: '19e130d', date: '2026-11-01',
     subject: 'Justice League Dark: its fixes tried in the changes lab, and no debugging panel in its motion lab',
     changes: [
       {
@@ -99,7 +173,7 @@ export const COMMIT_CHANGES: CommitChanges[] = [
         was: 'The SEALED banner and the count on your medal changed as soon as the card set off.',
         what: 'Both wait until the card has landed in your score pile.',
         tries: [
-          { label: 'Watch the count', lab: 'jld', entry: 'jld-seal-lineup', look: 'Press Run. Keep your eye on the 2 SEALED pill and the card: the pill should still say 2 while Word of Power flies, turn to 3 only as it arrives, and the SEALED · WORD OF POWER banner should rise only then.' },
+          { label: 'Watch the count', lab: 'jld', entry: 'jld-seal-lineup', look: 'Press Run. Keep your eye on the 2 SEALED pill and the card: the pill should still say 2 while Word of Power flies, and turn to 3 only as it arrives.' },
         ],
       },
       {

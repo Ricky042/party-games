@@ -43,7 +43,8 @@ export function RollingNumber({ value, step = 60, delay = 0, flash = false }: {
   useEffect(() => { if (!skips) return; timers.current.forEach(clearTimeout); timers.current = []; setPrev(null); setShown(value) }, [skips]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Counting down rolls the other way: the pair is flipped, so roll-in still rises.
-  const roll = { '--d': step * 1.6 + 'ms', ...(dir < 0 ? { scale: '1 -1' } : {}) } as React.CSSProperties
+  // (--t: 0, or it takes the delay of a wrapper's own animation, and the number comes that much late)
+  const roll = { '--d': step * 1.6 + 'ms', '--t': '0ms', ...(dir < 0 ? { scale: '1 -1' } : {}) } as React.CSSProperties
   const face = dir < 0 ? { scale: '1 -1', display: 'inline-block' } as React.CSSProperties : undefined
   return (
     // The clip box is padded (and pulled back by the same margin, so layout doesn't move): Bangers' glyphs rise above and
