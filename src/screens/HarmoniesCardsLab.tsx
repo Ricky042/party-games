@@ -1,5 +1,5 @@
 // /#/harmonies-cards (the motion labs list): our own 16 animal cards, drawn by the game's real card at each size it
-// uses, with what the ten reworked in #216 used to be. Nothing here is played or saved.
+// uses, with what the twelve reworked in #216 and #217 first were. Nothing here is played or saved.
 import { AnimalCard } from '../components/harmonies/Cards'
 import { EXTRA_ANIMAL_CARDS } from '../data/harmoniesCards'
 import { getGame } from '../design/games'
@@ -7,6 +7,7 @@ import { GameThemeProvider, useGameTheme } from '../design/theme'
 import type { AnimalCard as Card, TokenColour } from '../types/harmonies'
 import { LabPage, small } from './LabPage'
 
+const W: TokenColour[] = ['water']
 const FIELD: TokenColour[] = ['field']
 const BUSH: TokenColour[] = ['foliage']
 const TREE: TokenColour[] = ['trunk', 'foliage']
@@ -25,8 +26,10 @@ const TRIANGLE: Shape = [[0, 0], [1, 0], [0, 1]]
 const DIAMOND: Shape = [[0, 0], [0, 1], [1, 0], [-1, 1]]
 const FORK: Shape = [[0, 0], [1, 0], [0, -1], [-1, 1]]
 
-/** The ten as they were before #216, to compare. */
+/** The twelve as they first were, before #216 and #217, to compare. */
 const WAS: Record<string, { scores: number[]; shape: Shape; stacks: TokenColour[][] }> = {
+  eel: { scores: [4, 9, 15], shape: LINE4, stacks: [W, W, W, W] },
+  swan: { scores: [5, 12], shape: DIAMOND, stacks: [W, W, W, TREE] },
   lynx: { scores: [3, 7, 12], shape: PAIR, stacks: [M2, TREE] },
   ibex: { scores: [6, 13], shape: BEND, stacks: [M3, M2, M2] },
   pheasant: { scores: [5, 12], shape: FORK, stacks: [BUSH, FIELD, FIELD, TREE] },

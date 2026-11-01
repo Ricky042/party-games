@@ -1,15 +1,15 @@
 # Harmonies
 
-Decisions: #92–97, #99, #102–104, #127, #145, #216.
+Decisions: #92–97, #99, #102–104, #127, #145, #216, #217.
 
 **Five and six players (#127, #130, our own variant, not in the published game).** One to four players is exactly
 the official game: 120 tokens, the 32 animals and 10 spirits. Five players scale it × 1.25: 150 tokens
 (`FIVE_BAG_COUNTS`), 8 of our animals (40 in the deck) and 3 of our spirits (13), chosen in `FIVE_PLAYER_ANIMALS` and
 `FIVE_PLAYER_SPIRITS`. Six players scale it × 1.5: 180 tokens (`BIG_BAG_COUNTS`), all 16 of our animals (48) and all
-5 spirits (15). Our cards are in `EXTRA_ANIMAL_CARDS` and `EXTRA_SPIRIT_CARDS` (`src/data/harmoniesCards.ts`), with
-one new habitat shape: a row of four, for the Eel alone (#216). Dishes (5), the face-up row (5) and the hand limit (4)
-never change. Our animals were measured against the published ones in bot games (#216) but haven't been playtested by
-people; our spirits haven't been measured. All 16 animals can be seen at `/#/harmonies-cards`. They carry a small star at the top-right corner
+5 spirits (15). Our cards are in `EXTRA_ANIMAL_CARDS` and `EXTRA_SPIRIT_CARDS` (`src/data/harmoniesCards.ts`). Our
+animals use two or three spaces in the published shapes, each asking for something no other animal does (#217). Dishes
+(5), the face-up row (5) and the hand limit (4) never change. Our animals were measured against the published ones in
+bot games (#216, #217) but haven't been playtested by people; our spirits haven't been measured. All 16 animals can be seen at `/#/harmonies-cards`. They carry a small star at the top-right corner
 (`NewMark`, `isExtraCard`). At five or six the lobby seats sit three by two, the
 players strip drops names (initials and score only), and the end tally narrows its columns.
 

@@ -118,12 +118,21 @@ describe('Harmonies at five and six players', () => {
     for (const c of EXTRA_ANIMAL_CARDS) expect([...c.scores].sort((a, b) => a - b), c.id).toEqual(c.scores)
   })
 
-  it('keeps the row of four to the Eel, whose water a river builds anyway (#216)', () => {
-    const inARow = (c: AnimalCard) => c.pattern.length === 4 && c.pattern.every(p => p.dr === 0)
-    expect(EXTRA_ANIMAL_CARDS.filter(inARow).map(c => c.id)).toEqual(['eel'])
+  it('keeps our animals to two or three spaces (#217)', () => {
+    for (const c of EXTRA_ANIMAL_CARDS) expect(c.pattern.length, c.id).toBeLessThanOrEqual(3)
   })
 
-  it('finds every extra habitat when it is built on a board, the row of four included', () => {
+  it('asks for something no other animal asks for, with our own cards (#217)', () => {
+    const asks = (c: AnimalCard) => JSON.stringify([
+      c.pattern.map(p => [p.dq, p.dr]),
+      c.pattern.map(p => p.stack.join('+')).sort(),
+      c.pattern.find(p => p.animal)!.stack,
+    ])
+    const all = [...ANIMAL_CARDS, ...EXTRA_ANIMAL_CARDS]
+    for (const c of EXTRA_ANIMAL_CARDS) expect(all.filter(o => asks(o) === asks(c)).map(o => o.id), c.id).toEqual([c.id])
+  })
+
+  it('finds every extra habitat when it is built on a board', () => {
     for (const card of [...EXTRA_ANIMAL_CARDS, ...EXTRA_SPIRIT_CARDS.map(s => CARD_BY_ID[s.id])]) {
       for (const side of ['A', 'B'] as BoardSide[]) {
         const board = boardWithHabitat(side, card)

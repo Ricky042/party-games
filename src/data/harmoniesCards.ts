@@ -36,10 +36,6 @@ const LINE3: Shape = [[0, 0], [1, 0], [2, 0]]
 const BEND: Shape = [[0, 0], [1, 0], [-1, 1]]
 const TRIANGLE: Shape = [[0, 0], [1, 0], [0, 1]]
 const DIAMOND: Shape = [[0, 0], [0, 1], [1, 0], [-1, 1]]
-// Our own shape, for the Eel alone (decisions #127, #216): a straight row of four. It fits few places on a board, so
-// it only works for water, where a river builds it anyway and both ends take a cube.
-const LINE4: Shape = [[0, 0], [1, 0], [2, 0], [3, 0]]
-
 /** A habitat: the shape's spaces in order, each with its stack; `animal` is the index of the cube's space. */
 function habitat(shape: Shape, stacks: TokenColour[][], animal: number): PatternSpace[] {
   return shape.map(([dq, dr], i) => ({ dq, dr, stack: stacks[i], ...(i === animal ? { animal: true } : {}) }))
@@ -91,8 +87,8 @@ export const ANIMAL_CARDS: AnimalCard[] = [
   card('lizard', 'Lizard', 'paw', [5, 10, 16], habitat(LINE3, [BUILDING, FIELD, FIELD], 0)),
 ]
 
-/** Our own 16 animals, added to the deck only when five or six play (decision #127; ten reworked in #216 from bot
- *  games). Not official; not playtested by people. */
+/** Our own 16 animals, added to the deck only when five or six play (decision #127; reworked in #216 and #217 from bot
+ *  games). Two or three spaces each, in the published shapes. Not official; not playtested by people. */
 export const EXTRA_ANIMAL_CARDS: AnimalCard[] = [
   card('moose', 'Moose', 'paw', [3, 6, 10, 15], habitat(LINE2, [W, TREE], 0)),
   card('marmot', 'Marmot', 'paw', [3, 6, 10, 15], habitat(LINE2, [BUSH, M2], 0)),
@@ -105,11 +101,11 @@ export const EXTRA_ANIMAL_CARDS: AnimalCard[] = [
   card('snowLeopard', 'Snow leopard', 'paw', [4, 9, 15], habitat(LINE2, [M2, TREE], 0)),
   card('ibex', 'Ibex', 'goat', [5, 11, 18], habitat(LINE2, [M3, M1], 0)),
   card('elk', 'Elk', 'stag', [5, 11, 17], habitat(TRIANGLE, [TREE, BUSH, BUSH], 0)),
-  card('swan', 'Swan', 'heron', [5, 12], habitat(DIAMOND, [W, W, W, TREE], 0)),
-  card('eel', 'Eel', 'paw', [4, 9, 15], habitat(LINE4, [W, W, W, W], 0)),
+  card('swan', 'Swan', 'heron', [5, 10, 16], habitat(TRIANGLE, [W, TREE, BUSH], 0)),
+  card('eel', 'Eel', 'paw', [3, 6, 10, 14], habitat(LINE2, [W, M2], 0)),
   card('eagle', 'Eagle', 'paw', [5, 11, 17], habitat(LINE3, [M2, M1, FIELD], 0)),
-  card('bison', 'Bison', 'paw', [6, 14], habitat(DIAMOND, [FIELD, FIELD, FIELD, M1], 0)),
-  card('pheasant', 'Pheasant', 'paw', [6, 14], habitat(DIAMOND, [FIELD, BUSH, FIELD, BUSH], 0)),
+  card('bison', 'Bison', 'paw', [5, 10, 16], habitat(BEND, [FIELD, M1, TREE], 0)),
+  card('pheasant', 'Pheasant', 'paw', [5, 10, 16], habitat(BEND, [FIELD, BUSH, TREE], 0)),
 ]
 
 // Nature's Spirits (the variant; the host turns it on in the lobby). Each player is dealt two and keeps one; it's
@@ -182,7 +178,7 @@ export const EXTRA_SPIRIT_CARDS: SpiritCard[] = [
     pattern: habitat(DIAMOND, [TREE, M1, M1, TREE], 0) },
 ]
 
-/** Five players use part of our own cards (#130): 8 of the 16 animals (one or two of each shape) and 3 of the 5
+/** Five players use part of our own cards (#130): 8 of the 16 animals (a mix of shapes) and 3 of the 5
  *  spirits, so the deck is 40 (32 × 1.25) and the spirits 13. Six players use them all. */
 export const FIVE_PLAYER_ANIMALS = new Set(['moose', 'marmot', 'salmon', 'goose', 'redFox', 'ibex', 'eel', 'bison'])
 export const FIVE_PLAYER_SPIRITS = new Set(['spiritBear', 'spiritHeron', 'spiritFox'])

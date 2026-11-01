@@ -37,7 +37,20 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 216, date: '2026-11-01',
+    decision: 217, date: '2026-11-01',
+    subject: 'Harmonies: our cards drop the diamond and the row of four, with four new habitats',
+    changes: [
+      {
+        title: 'Two and three spaces only',
+        was: 'Swan, Bison and Pheasant were diamonds of four spaces and the Eel a row of four, which are hard to build more than once or to overlap with anything else.',
+        what: 'All four have new habitats no other card asks for. Eel: water beside a 2-high mountain. Swan: a triangle of water, tree and bush. Bison: a bend of field, 1-high mountain and tree. Pheasant: a bend of field, bush and tree. The published cards keep their diamonds.',
+        tries: [],
+        links: [{ label: 'See the cards', href: '#/harmonies-cards', look: 'Under Reworked, find Eel, Swan, Bison and Pheasant. Each should show two or three spaces, with its first version dimmed under Used to be. Eel’s four-step ladder runs past the edge of the card in the Short phones size, as other four-step cards do.' }],
+      },
+    ],
+  },
+  {
+    decision: 216, hash: 'f93877e', date: '2026-11-01',
     subject: 'Harmonies: ten of our own animal cards reworked, and the fork retired',
     changes: [
       {
