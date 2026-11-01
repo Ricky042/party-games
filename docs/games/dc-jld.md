@@ -154,8 +154,7 @@ Built in the existing Newsstand screens and components, not as the design's new 
   lines carry "✦ Transforms" and "⦿ On Seal". In the hand, a foot strip says ✦ TRANSFORM READY, or a Weakness's
   ↩ DISCARD 2 TO RETURN (NEED 2 OTHER CARDS).
 - **The hand** (`HandRow`, README §2 "Hand card"): a row you swipe of upright cards, 156 wide (picture full width with
-  the cost on its corner, the name on one line, the On Seal banner, the text, a foot line or strip), fading at the right
-  edge, with page dots; the picture is 92 high (68 on a short phone), shorter than drawn, to give the circle room.
+  the cost on its corner, the name on one line, the On Seal banner, the text, a foot line or strip), with a dot per card (no fade at the right edge, #224); the picture is 92 high (68 on a short phone), shorter than drawn, to give the circle room.
 - **The rack** (README §3): the strip, the stacks row (`StacksRow`: the Super-Villain ring with level pips and its
   cost, the Mystic Ritual pile, the Transformation Zone pile with LOOK, and, in place of the main deck, the Power to
   spend in the base set's gold star (the user's call, #168); tap the first two to read them, DEFEAT or BUY there),

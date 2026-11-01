@@ -5,7 +5,7 @@ import React from 'react'
 import type { CardFaceData } from '../types'
 import type { DcMotionEntry } from './logKinds'
 import type { Box, Snapshot } from './anchors'
-import { A, centre, findEl, findPrefix, hold, kick, kickEl, measureEl, release, stillCopy } from './anchors'
+import { A, centre, findEl, findPrefix, hold, kick, kickEl, release, stillCopy } from './anchors'
 import { powerGate, sealGate } from './powerGate'
 import type { Step } from './sequencer'
 import { Beacon, Bolt, BonusTag, CardBack, Coins, Comet, Copy, Cracks, Shatter, ShowPanel, DiscFlip, FloatTag, FlyingCard, Glint, GlyphFlight, HeldCard, LineBurst, Motes, PillBody, RaysBurst, RefillFlip, RewardRead, Ring, ScreenCopy, Sfx, Sigil, Stamp, TurnBackCard, Streak, TornCard, TravelTag, TurnBanner, Veil, WhiteFlash, ZipLine, boxAt } from './pieces'
@@ -861,16 +861,8 @@ export function closeSteps(root: HTMLElement, ghosts: PlanCtx['ghosts'], name: s
   const el = findEl(root, name)
   if (!el) return { steps: [], total: 0 }
   const tile = stillCopy(el)
-  // the hand row fades at its right edge: the card has that fade as it lands there, or it pops in when the real one shows
-  const row = el.parentElement
-  let mask: string | undefined
-  if (row?.style.maskImage || row?.style.getPropertyValue('-webkit-mask-image')) {
-    const r = measureEl(root, row)
-    const px = (x: number) => (x - to.x + 8).toFixed(1) + 'px'
-    mask = `linear-gradient(90deg, #000 ${px(r.x + r.w * 0.82)}, transparent ${px(r.x + r.w)})`
-  }
   b.holdUntil(CLOSE, name)
-  b.ghost(0, CLOSE + 20, <TurnBackCard from={from} to={to} big={copy} tile={tile} dur={CLOSE} mask={mask} />)
+  b.ghost(0, CLOSE + 20, <TurnBackCard from={from} to={to} big={copy} tile={tile} dur={CLOSE} />)
   return { steps: b.steps, total: ms(CLOSE + 40) }
 }
 

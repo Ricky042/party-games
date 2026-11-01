@@ -252,7 +252,7 @@ export function HandCardJ({ card, onPress, short, anchor, glow, width = 166, fil
   )
 }
 
-/** README §3 "Your hand": the cards in a row you swipe (gap 8), fading over the right 18%, with page dots. */
+/** README §3 "Your hand": the cards in a row you swipe (gap 8), with page dots. No fade at the right edge (the user's call, #224). */
 export function HandRow({ cards, onCard, short, gap, glow, scroll }: {
   cards: { key: string; card: CardFaceData }[]; onCard: (key: string) => void; short: boolean
   /** how far it's swiped, kept while the row is off screen (back from reading a card, you're where you were) */
@@ -263,27 +263,26 @@ export function HandRow({ cards, onCard, short, gap, glow, scroll }: {
   glow?: string
 }) {
   const [page, setPage] = useState(0)
-  // round 3 §1: cards 166 wide, gap 8, so an x step of 174
-  const pages = Math.max(1, Math.ceil((cards.length * 174 - 8) / 330))
+  // a dot per card; the lit one follows the swipe, from the first card to the last
+  const dots = cards.length
   const row = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => { if (row.current && scroll?.current) row.current.scrollLeft = scroll.current }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const onScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget
     if (scroll) scroll.current = el.scrollLeft
     const max = el.scrollWidth - el.clientWidth
-    setPage(max > 0 ? Math.round((el.scrollLeft / max) * (pages - 1)) : 0)
+    setPage(max > 0 ? Math.round((el.scrollLeft / max) * (dots - 1)) : 0)
   }
   return (
     <>
       <div ref={row} onScroll={onScroll} style={{ flex: '1 1 0', minHeight: 0, maxHeight: Math.round(viewH() * 0.3), display: 'flex', gap: 8, margin: '0 -12px 0 0', paddingRight: 40, paddingBottom: 4, overflowX: 'auto', overflowY: 'hidden',
-        scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none',
-        WebkitMaskImage: 'linear-gradient(90deg, #000 82%, transparent)', maskImage: 'linear-gradient(90deg, #000 82%, transparent)' }}>
+        scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none' }}>
         {gap ? <div aria-label="Sealed from your hand" style={{ flex: 'none', minWidth: 166, aspectRatio: '166 / 186', height: '100%', boxSizing: 'border-box', border: '2px dashed rgba(143,211,208,.6)', borderRadius: 6 }} /> : null}
         {cards.map(c => <HandCardJ key={c.key} card={c.card} anchor={'hand:' + c.key} short={short} glow={glow === c.key} fill onPress={() => onCard(c.key)} />)}
       </div>
-      {pages > 1 ? (
+      {dots > 1 ? (
         <div aria-hidden style={{ flex: 'none', display: 'flex', gap: 5, justifyContent: 'center', marginTop: -4 }}>
-          {Array.from({ length: pages }, (_, i) => <i key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i === page ? color.card : color.muted, display: 'block' }} />)}
+          {Array.from({ length: dots }, (_, i) => <i key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i === Math.min(page, dots - 1) ? color.card : color.muted, display: 'block' }} />)}
         </div>
       ) : null}
     </>

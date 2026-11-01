@@ -37,7 +37,29 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 223, date: '2026-11-01',
+    decision: 224, date: '2026-11-01',
+    subject: 'Justice League Dark: no fade at the right of your hand, and a dot for each card',
+    changes: [
+      {
+        title: 'The fade is gone',
+        was: 'Your hand row faded to dark over its right edge, which looked like a shadow on the card there and flickered as a card landed in it.',
+        what: 'The row has no fade: cards are drawn in full colour up to the screen’s edge. The cut-off card and the page dots still show that it swipes.',
+        tries: [
+          { label: 'Back to the right of the screen', lab: 'jld', entry: 'jld-circle', look: 'Hide the panel. The second card in your hand should be in full colour to the screen’s edge. Tap it, then press Back: it should land with no flicker on its right side. Each card keeps its small hard shadow.' },
+        ],
+      },
+      {
+        title: 'A dot for each card',
+        was: 'The dots under your hand counted screenfuls, so five cards showed three dots.',
+        what: 'There is one dot per card, and the lit one follows your swipe from the first card to the last.',
+        tries: [
+          { label: 'Count the dots', lab: 'jld', entry: 'jld-circle', look: 'Hide the panel. YOUR HAND says 5, and there should be 5 dots under the cards. Swipe along: the lit dot moves, reaching the last dot at the end of the row.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 223, hash: 'f06d657', date: '2026-11-01',
     subject: 'Justice League Dark: a smoother turn on Back',
     changes: [
       {
