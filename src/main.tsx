@@ -32,6 +32,8 @@ const DcMotionLab = lazy(() => import('./screens/DcMotionLab'))
 const LotrLab = lazy(() => import('./screens/LotrLab'))
 // The 7 Wonders Duel motion lab at /#/duel-lab.
 const DuelLab = lazy(() => import('./screens/DuelLab'))
+// Harmonies' own animal cards at /#/harmonies-cards.
+const HarmoniesCardsLab = lazy(() => import('./screens/HarmoniesCardsLab'))
 // /#/labs: pick a game's motion lab.
 const MotionLabs = lazy(() => import('./screens/MotionLabs'))
 // The changes lab at /#/changes: pick a commit and try what it changed.
@@ -48,6 +50,7 @@ function Root() {
   if (hash.startsWith('#/dc-lab')) return <Suspense fallback={null}><DcMotionLab /></Suspense>
   if (hash.startsWith('#/lotr-lab')) return <Suspense fallback={null}><LotrLab /></Suspense>
   if (hash.startsWith('#/duel-lab')) return <Suspense fallback={null}><DuelLab /></Suspense>
+  if (hash.startsWith('#/harmonies-cards')) return <Suspense fallback={null}><HarmoniesCardsLab /></Suspense>
   if (hash.startsWith('#/labs')) return <Suspense fallback={null}><MotionLabs /></Suspense>
   if (hash.startsWith('#/changes')) return <Suspense fallback={null}><ChangesLab /></Suspense>
   if (DesignPreview && hash.startsWith('#/design')) return <Suspense fallback={null}><DesignPreview /></Suspense>

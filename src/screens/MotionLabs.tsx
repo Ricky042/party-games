@@ -6,6 +6,7 @@ const LABS: { label: string; note: string; hash: string }[] = [
   { label: '7 Wonders Duel', note: 'Pick a move, play it, watch it from either seat.', hash: '#/duel-lab' },
   { label: 'DC Deck-Building Game', note: 'Each situation Claude Design animated.', hash: '#/dc-lab' },
   { label: 'DC: Justice League Dark', note: 'The same, for the second set.', hash: '#/dc-lab/jld' },
+  { label: 'Harmonies: our cards', note: 'Our own animal cards at every size. No moves to play.', hash: '#/harmonies-cards' },
 ]
 
 export default function MotionLabs() {

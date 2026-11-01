@@ -37,7 +37,20 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 215, date: '2026-11-01',
+    decision: 216, date: '2026-11-01',
+    subject: 'Harmonies: ten of our own animal cards reworked, and the fork retired',
+    changes: [
+      {
+        title: 'Our five and six player cards',
+        was: 'Many of our cards cost far too many tokens for what they paid. The five weakest of all 48 were ours, and the row of four and the fork fitted few places on a board.',
+        what: 'Ten cards have cheaper habitats, better ladders or both. No card uses the fork now, and only the Eel keeps the row of four. The published cards and our spirits haven’t changed.',
+        tries: [],
+        links: [{ label: 'See the cards', href: '#/harmonies-cards', look: 'Under Reworked, each card is shown large and at the sizes the game uses, with what it used to be, dimmed, last. Check every habitat is easy to read at the small sizes. Lynx and Marmot have four-step ladders, which run past the edge of the card in the Short phones size, as the published four-step cards do.' }],
+      },
+    ],
+  },
+  {
+    decision: 215, hash: 'ecfac08', date: '2026-11-01',
     subject: '7 Wonders Duel: a notch for each step of the front line',
     changes: [
       {

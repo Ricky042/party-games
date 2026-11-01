@@ -118,7 +118,12 @@ describe('Harmonies at five and six players', () => {
     for (const c of EXTRA_ANIMAL_CARDS) expect([...c.scores].sort((a, b) => a - b), c.id).toEqual(c.scores)
   })
 
-  it('finds every extra habitat when it is built on a board, the river and the fork included', () => {
+  it('keeps the row of four to the Eel, whose water a river builds anyway (#216)', () => {
+    const inARow = (c: AnimalCard) => c.pattern.length === 4 && c.pattern.every(p => p.dr === 0)
+    expect(EXTRA_ANIMAL_CARDS.filter(inARow).map(c => c.id)).toEqual(['eel'])
+  })
+
+  it('finds every extra habitat when it is built on a board, the row of four included', () => {
     for (const card of [...EXTRA_ANIMAL_CARDS, ...EXTRA_SPIRIT_CARDS.map(s => CARD_BY_ID[s.id])]) {
       for (const side of ['A', 'B'] as BoardSide[]) {
         const board = boardWithHabitat(side, card)

@@ -51,7 +51,7 @@ function Commit({ c }: { c: CommitChanges }) {
   return (
     <LabPage title={hashOf(c)} onBack={() => go()}>
       <p style={{ margin: '0 0 12px', fontWeight: 700, lineHeight: 1.3 }}>{c.subject}</p>
-      <button style={{ ...btn, width: '100%', background: '#f4cd4b', marginBottom: 14 }} onClick={() => go(c.decision, 0)}>▶ Try everything, in order</button>
+      {flat.length > 0 && <button style={{ ...btn, width: '100%', background: '#f4cd4b', marginBottom: 14 }} onClick={() => go(c.decision, 0)}>▶ Try everything, in order</button>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
         {c.changes.map(ch => (
           <section key={ch.title} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
