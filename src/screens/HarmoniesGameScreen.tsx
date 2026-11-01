@@ -88,6 +88,17 @@ export function HarmoniesGameScreen({ game }: { game: GameHook }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [botKey, runsBots])
 
+  // a token landing on your board drops into place, however it got there
+  const placedCount = st?.hand?.placed.length ?? 0
+  const placedBefore = useRef(placedCount)
+  useEffect(() => {
+    const last = st?.hand?.placed[placedCount - 1]
+    if (placedCount > placedBefore.current && st?.turn === myPlayerId && last != null && last >= 0) setLanded(last)
+    placedBefore.current = placedCount
+    // the count going up is what it answers
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [placedCount])
+
   // leaving your turn clears what you had picked
   useEffect(() => { if (!myTurn) { setSlot(null); setPlacing(null) } }, [myTurn])
 
@@ -159,7 +170,7 @@ export function HarmoniesGameScreen({ game }: { game: GameHook }) {
       return
     }
     if (chosen == null || !legal.includes(i)) return
-    if (act(s => placeToken(s, myPlayerId, chosen, i))) { setSlot(null); setLanded(i) }
+    if (act(s => placeToken(s, myPlayerId, chosen, i))) setSlot(null)
   }
 
   // ── the seats, the notice, the tray ────────────────────────────────────────────────────────────

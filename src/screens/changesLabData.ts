@@ -1,9 +1,9 @@
 // The changes lab's list (/#/changes): what each commit changed that can be seen, newest first, and where to try it. A
 // new commit with something to see gets an entry here, in the same commit (CLAUDE.md, "Docs"). A commit can't name its
 // own hash, so `hash` is filled in by the next entry; the decision number is what identifies an entry.
-export type LabId = 'lotr' | 'duel' | 'jld'
+export type LabId = 'lotr' | 'duel' | 'jld' | 'harmonies'
 
-/** One place to try a change: a situation in a game's motion lab (lotrLabScenarios, duelLabScenarios, dcJldLabScenarios; tested). */
+/** One place to try a change: a situation in a game's motion lab (lotrLabScenarios, duelLabScenarios, dcJldLabScenarios, harmoniesLabScenarios; tested). */
 export interface ChangeTry {
   label: string
   lab: LabId
@@ -37,7 +37,31 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 224, date: '2026-11-01',
+    decision: 225, date: '2026-11-01',
+    subject: 'Harmonies: a motion lab, with every major moment of a game',
+    changes: [
+      {
+        title: 'A lab for Harmonies',
+        was: 'There was no way to see a Harmonies moment without playing a game up to it.',
+        what: 'A new lab sets up each moment, from the deal to the count, on a pretend table through the real rules. It’s in Development tools › Motion labs.',
+        tries: [
+          { label: 'Taking a dish', lab: 'harmonies', entry: 'take-dish', look: 'Press Run. The dishes fold away, your board grows into their room, and the three tokens are in the tray.' },
+          { label: 'Your turn comes round', lab: 'harmonies', entry: 'your-turn', look: 'Press Run. Dela’s dish refills token by token, the row fills its gap, and “Your turn” drops in.' },
+          { label: 'The count', lab: 'harmonies', entry: 'count', look: 'Press Run. The game ends and the tally counts up, category by category.' },
+        ],
+      },
+      {
+        title: 'A token drops in, however it was placed',
+        was: 'The drop-and-settle only played on a space you tapped yourself.',
+        what: 'It plays whenever one of your tokens lands on your board, so the lab’s Run shows it too. Playing by tapping is unchanged.',
+        tries: [
+          { label: 'Placing tokens', lab: 'harmonies', entry: 'place', look: 'Press Run. Each of the three tokens should drop onto its space and settle.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 224, hash: '346852c', date: '2026-11-01',
     subject: 'Justice League Dark: no fade at the right of your hand, and a dot for each card',
     changes: [
       {

@@ -1,6 +1,6 @@
 # Harmonies
 
-Decisions: #92–97, #99, #102–104, #127, #145, #216, #217.
+Decisions: #92–97, #99, #102–104, #127, #145, #216, #217, #225.
 
 **Five and six players (#127, #130, our own variant, not in the published game).** One to four players is exactly
 the official game: 120 tokens, the 32 animals and 10 spirits. Five players scale it × 1.25: 150 tokens
@@ -33,6 +33,9 @@ A landscape-building tile game for 1 to 6 seats, any of which can be a bot (exce
 - **Who goes first is random** (#129): `startHarmonies` turns the seat order so a random player sits first, keeping
   the order round the table; turn order and the last round count from the first seat. Tests pass `first` to fix it.
 - **Solo test mode** covers Harmonies, 1 to 6 seats (#93).
+- **The motion lab** (`/#/harmonies-lab`, `HarmoniesLab.tsx`, entries in `harmoniesLabScenarios.ts`, #225): each major moment set up through the engine, from the deal to the count, from either seat. Each moment is the first one a seeded game reaches, and games already played are kept, so only the first situation of a game takes time to build.
+- **Designed but not built:** `motion-harmonies.css` holds design's tokens flying from the dish (H1), a card leaving the row (H4), a habitat's pulses (H5), a cube dropping and the score uncovering (H6) and the turn passing along the seats (H7). Nothing uses them, so those moments simply change on the screen, as the lab shows.
+- **Put it back can't happen in a real game:** a turn starts with at least 3 empty spaces (at 2 or fewer the end has already been triggered and that player gets no further turn), so all 3 tokens always fit. The notice and the button stay as a safeguard. A bag running out also never came up in 25 seeded games of three players, so the lab has neither.
 - **Small things:** if you could take an animal card and haven't, a notice says so once your tokens are down and End turn asks first (`couldTakeCard`, #145); each animal card has a strip in the colour of the token its cube goes on (`cardGround`, #103); the current player's chip keeps its score (#104); a building in a habitat takes any base (`stackMatches`, #95).
 - **To re-measure:** the Hard bot's settings (#97) were tuned under the old river rule.
 - **Seen in the design previews (2026-10-26):** a large Nature's Spirit card (240 × 336) clips a long text (the
