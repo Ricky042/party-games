@@ -224,6 +224,8 @@ export function SideStatus({ city, side, onOpen, turn, makes = true, className, 
     : <div className={className} style={box}>{body}</div>
 }
 
+const STEPS = Array.from({ length: 17 }, (_, i) => i - 8)
+
 /** The front line: your capital on the left, theirs on the right, the pawn between; the tokens still on the field.
  *  When either side is 3 or fewer from a capital, it says so in words. */
 export function FrontLine({ pawn, tokens, width, theirName, pawnClass, pawnFrom, tokenClass, compact }: {
@@ -243,7 +245,10 @@ export function FrontLine({ pawn, tokens, width, theirName, pawnClass, pawnFrom,
       <div role="img" aria-label={`Military: ${lead}.${threat ? ' ' + threat + '.' : ''}`} style={{ position: 'relative', width, height: H }}>
         {/* the field: a road between the capitals, darker towards each end */}
         <span style={{ position: 'absolute', left: cap + 4, right: cap + 4, top: H / 2 - 5, height: 10, borderRadius: 5, background: `linear-gradient(90deg, ${skin.you.deep}, #6B5A48 30%, #6B5A48 70%, ${skin.them.deep})`, boxShadow: 'inset 0 0 0 1px rgba(0,0,0,.35)' }} />
-        {[-6, -3, 0, 3, 6].map(d => <span key={d} style={{ position: 'absolute', left: x(d) - 1, top: H / 2 - 8, width: 2, height: 16, borderRadius: 1, background: d === 0 ? skin.ink : `${skin.ink}88` }} />)}
+        {/* a notch for each step; the middle and every third stand taller, as they did alone */}
+        {STEPS.map(d => d % 3 === 0
+          ? <span key={d} style={{ position: 'absolute', left: x(d) - 1, top: H / 2 - 8, width: 2, height: 16, borderRadius: 1, background: d === 0 ? skin.ink : `${skin.ink}88` }} />
+          : <span key={d} style={{ position: 'absolute', left: x(d) - 0.5, top: H / 2 - 5, width: 1, height: 10, background: `${skin.ink}66` }} />)}
         {tokens.map(t => {
           const mid = t.at + Math.sign(t.at)
           const cls = tokenClass && tokenClass.at === t.at ? tokenClass.className : undefined
@@ -253,8 +258,8 @@ export function FrontLine({ pawn, tokens, width, theirName, pawnClass, pawnFrom,
           <Glyph d="M5 19.5V10l3.5-3.5L12 10l3.5-3.5L19 10v9.5zM10 19.5v-4h4v4" size={18} color={skin.you.on} sw={2} /></span>
         <span style={{ position: 'absolute', right: 0, top: 0, width: cap, height: cap, borderRadius: '50%', background: skin.them.colour, boxShadow: `0 0 0 1.5px ${skin.them.deep}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <Glyph d="M5 19.5V10l3.5-3.5L12 10l3.5-3.5L19 10v9.5zM10 19.5v-4h4v4" size={16} color={skin.them.on} sw={2} /></span>
-        {/* the pawn: a red standard. The outer span is placed; the inner one moves */}
-        <span style={{ position: 'absolute', left: px - 11, top: -3, width: 22, height: 30, zIndex: 2 }}>
+        {/* the pawn: a red standard, its pole on the notch. The outer span is placed; the inner one moves */}
+        <span style={{ position: 'absolute', left: px - 10, top: -3, width: 22, height: 30, zIndex: 2 }}>
           <span className={pawnClass} style={{ position: 'absolute', inset: 0, ['--from' as string]: `${((pawnFrom ?? pawn) - pawn) * cell}px` } as CSSProperties}>
             <svg width={22} height={30} viewBox="0 0 22 30" aria-hidden><path d="M10 2v26" stroke="#2A1210" strokeWidth={2.4} strokeLinecap="round" /><path d="M11 3h9l-2.5 4.5L20 12h-9z" fill={MILITARY.pawn} stroke="#2A1210" strokeWidth={1.4} strokeLinejoin="round" /></svg>
           </span>

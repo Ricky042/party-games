@@ -23,6 +23,7 @@ app's lamp (`games.ts`, hue 222).
 - **Progress tokens:** the ones in play stand in a column each side of the tree (three left, two right); tapping one opens `TokensPanel`, all of them with the tapped one ringed.
 - **The draft's motion (#214):** each Wonder taken flies from the offer to its slot, one at a time on both phones (`picksBetween`, measured on the offer it left, which stays drawn until it lands). `DuelDraftThenTable` keeps a phone that watched the draft on it after the eighth pick, showing both sets until On to Age I; a phone opening the room later goes straight to the table.
 - **Names:** a player shows as `shortName` (first word, 12 characters at most) on every screen; a Wonder's draft slot shows its name whole, on two lines.
+- **The front line (#215):** a notch for each of the 17 steps, the middle and every third taller, the pawn's pole standing on the notch. A token on the road covers the notch under it.
 - **Skylines:** both cities are in their cards' colours; the sky's far Wonders aren't drawn on the table when a skyline stands there (`Backdrop` `plain`), only on short phones with no skyline, the draft and the lobby.
 - **Cities:** the table's skip layers (a sequence, a moment) aren't laid over a city, so it scrolls while a move plays.
 - **Reading a Wonder:** `WonderReadPanel` (`Lift.tsx`) shows its printed cost, what it costs you now, and each effect in words. Opened by the "i" on a plaque (draft, Build a Wonder), a taken Wonder in the draft's rows, or a plaque in a city (#132).

@@ -37,7 +37,19 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 214, date: '2026-11-01',
+    decision: 215, date: '2026-11-01',
+    subject: '7 Wonders Duel: a notch for each step of the front line',
+    changes: [
+      {
+        title: 'A notch for each step',
+        was: 'The road marked only the middle and every third step, so you had to guess how far the pawn was from a token or a capital.',
+        what: 'Every step has a notch, the middle and every third still taller, and the pawn’s pole stands on one. A token on the road covers the notch under it.',
+        tries: [{ label: 'The front line', lab: 'duel', entry: 'ageII', look: 'Hide the panel. Between the capitals: evenly spaced short notches, taller ones at every third step, and the flag’s pole exactly on a notch with nothing showing beside it.' }],
+      },
+    ],
+  },
+  {
+    decision: 214, hash: '66f5198', date: '2026-11-01',
     subject: '7 Wonders Duel: every Wonder is chosen and flies to its slot, both sets shown before Age I; all the tokens in one panel; the opponent’s skyline in colour; cities scroll during a move; long names condensed; the flown card gone as it lands',
     changes: [
       {
