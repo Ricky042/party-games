@@ -60,6 +60,7 @@ and the screens, in the existing Newsstand layouts with a night edition. Next:
 
 ## Most recent work
 
+- **2026-11-02:** Lord of the Rings: look around before making a choice (#227).
 - **2026-11-02:** Lord of the Rings: the printed Landmark costs, and a card tapped straight after another no longer vanishes (#226).
 - **2026-11-01:** Harmonies: a motion lab with every major moment of a game (`/#/harmonies-lab`, #225).
 - **2026-11-01:** Justice League Dark, the third motion list: END TURN straight to watching, Back turns the card over, a Seal's draw shown, a watched Seal mid-screen (#221).

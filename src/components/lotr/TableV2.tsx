@@ -382,21 +382,26 @@ export function Structure({ F, g, st, onPick, flipping, gaps, dealt, highlight, 
 
 // ── the tabs (U.tabs) ────────────────────────────────────────────────────────────────────────────────────────
 export type Tab = 'table' | 'map' | 'played' | 'landmarks'
-export function Tabs({ F, on, badge, onTab }: { F: Frame; on: Tab; badge: number; onTab: (t: Tab) => void }) {
+export function Tabs({ F, on, badge, onTab, onChoice }: { F: Frame; on: Tab; badge: number; onTab: (t: Tab) => void
+  /** looking around during a choice: the way back, beside the tabs so it covers nothing */
+  onChoice?: () => void
+}) {
   if (F.c) return null
+  const room = onChoice ? 116 : 0
   const items: [Tab, 'table' | 'map' | 'played' | 'lm', string][] = [['table', 'table', 'Table'], ['map', 'map', 'Map'], ['played', 'played', 'Everything played'], ['landmarks', 'lm', 'Landmarks']]
   // M27: the lit pill slides to the new tab (220 settle)
-  const cw = (F.W - 24 - 3 * 8) / 4
+  const cw = (F.W - 24 - room - 3 * 8) / 4
   const idx = Math.max(0, items.findIndex(([t]) => t === on))
   return (
-    <nav className="tabs" style={{ top: F.H - F.sb - 46 }} aria-label="Views">
+    <nav className="tabs" style={{ top: F.H - F.sb - 46, right: 12 + room }} aria-label="Views">
       <span aria-hidden className="pill" style={{ position: 'absolute', left: 0, top: 0, width: cw, height: 46, borderRadius: 12, background: 'rgba(243,238,228,.1)',
         transform: `translateX(${idx * (cw + 8)}px)`, transition: 'transform 220ms cubic-bezier(.2,.8,.2,1)', pointerEvents: 'none' }} />
       {items.map(([t, ic, label]) => (
         <button key={t} data-tab={t} className={t === on ? 'on' : undefined} aria-label={label} aria-current={t === on ? 'page' : undefined} onClick={() => onTab(t)}>
-          <Icon name={ic} />{t === 'landmarks' && badge > 0 && <em>{badge}</em>}
+          <Icon name={ic} />{t === 'landmarks' && badge > 0 && <em style={onChoice ? { right: 2 } : undefined}>{badge}</em>}
         </button>
       ))}
+      {onChoice && <button className="bt p" onClick={onChoice} style={{ position: 'absolute', left: '100%', marginLeft: 8, top: 0, width: room - 8, height: 46, flex: 'none', font: "700 14px/1 'Work Sans'", borderRadius: 12 }}>Your choice</button>}
     </nav>
   )
 }

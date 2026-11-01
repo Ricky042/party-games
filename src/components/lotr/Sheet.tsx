@@ -10,7 +10,7 @@ import { Icon } from './icons'
 export const footY = (F: Frame) => F.H - F.sb - 12 - 52
 
 export function Dim({ onClick, z = 9, closing }: { onClick?: () => void; z?: number; closing?: boolean }) {
-  return <div className="abs" onClick={onClick} style={{ left: 0, top: 0, width: '100%', height: '100%', background: 'rgba(8,9,15,.62)', zIndex: z,
+  return <div data-dim className="abs" onClick={onClick} style={{ left: 0, top: 0, width: '100%', height: '100%', background: 'rgba(8,9,15,.62)', zIndex: z,
     animation: closing ? 'lotr-fade-out 200ms linear 150ms both' : 'lotr-fade-in 200ms linear both' }} />
 }
 
@@ -18,14 +18,22 @@ export function Dim({ onClick, z = 9, closing }: { onClick?: () => void; z?: num
  * The panel from `top` to the foot of the screen, with its grab bar. M25: the dimmer fades in (200 linear), the sheet
  * rises from below (320 settle). M26 (`closing`): the sheet lowers (240 slide at 90), the dimmer clears (200 at 150).
  */
-export function Panel({ F, top, children, onDim, style, closing }: { F: Frame; top: number; children: ReactNode; onDim?: () => void; style?: CSSProperties; closing?: boolean }) {
+export function Panel({ F, top, children, onDim, style, closing, onLook }: { F: Frame; top: number; children: ReactNode; onDim?: () => void; style?: CSSProperties; closing?: boolean; onLook?: () => void }) {
   return (
     <div className="abs" style={{ left: 0, top: 0, width: F.W, height: F.H, zIndex: 10, pointerEvents: closing ? 'none' : undefined }}>
       <Dim onClick={onDim} z={0} closing={closing} />
-      <div className="abs" style={{ left: 0, top, width: F.W, height: F.H - top, background: '#1A1A1E', borderRadius: '16px 16px 0 0', boxShadow: '0 -1px 0 rgba(243,238,228,.14)',
+      <div data-lowers className="abs" style={{ left: 0, top, width: F.W, height: F.H - top, background: '#1A1A1E', borderRadius: '16px 16px 0 0', boxShadow: '0 -1px 0 rgba(243,238,228,.14)',
         animation: closing ? 'lotr-down 240ms cubic-bezier(.65,0,.35,1) 90ms both' : 'lotr-up 320ms cubic-bezier(.2,.8,.2,1) both', ...style }}>
         <div style={{ width: 36, height: 5, borderRadius: 3, background: 'rgba(243,238,228,.25)', margin: '8px auto 0' }} />
         {children}
+        {/* a choice: on the sheet's top edge, clear of the notch and of the head under it (the user's call; not one of design's frames) */}
+        {onLook && (
+          <button onClick={onLook} className="abs" style={{ left: 0, right: 0, margin: '0 auto', width: 156, top: Math.max(F.st + 2, top - 16) - top - 6, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <span className="chip" style={{ height: 32, gap: 6, font: "600 14px 'Work Sans'", boxShadow: '0 0 0 1px rgba(243,238,228,.28)' }}>
+              <span style={{ display: 'flex', transform: 'rotate(-90deg)' }}><Icon name="back" size={14} /></span>Look around
+            </span>
+          </button>
+        )}
       </div>
     </div>
   )
@@ -33,7 +41,7 @@ export function Panel({ F, top, children, onDim, style, closing }: { F: Frame; t
 
 /** The buttons, 12 above the safe bottom, 8 apart (M26: the pressed one presses, 90 settle, then they go with the sheet). */
 export function Foot({ F, children, closing }: { F: Frame; children: ReactNode; closing?: boolean }) {
-  return <div className="abs" style={{ left: 16, top: footY(F), width: F.W - 32, display: 'flex', gap: 8, zIndex: 12, pointerEvents: closing ? 'none' : undefined,
+  return <div data-lowers className="abs" style={{ left: 16, top: footY(F), width: F.W - 32, display: 'flex', gap: 8, zIndex: 12, pointerEvents: closing ? 'none' : undefined,
     animation: closing ? 'lotr-press 90ms cubic-bezier(.2,.8,.2,1) both, lotr-fade-out 200ms linear 90ms forwards' : undefined }}>{children}</div>
 }
 

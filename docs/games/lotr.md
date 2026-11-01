@@ -59,6 +59,13 @@ sent). Checked in a browser at all three sizes. Not yet played on two phones.
   user's upload, 2026-11-02) and the publisher's press-pack picture of the tiles, which agree on all seven (#226).
   The effects on the tiles match what was built.
 
+## Looking around during a choice
+
+Every choice sheet (C1–C8) has "Look around" on its top edge (#227; the user's call, not one of design's frames). The
+sheet lowers but stays mounted (`LookAway` in `ChoicesV2.tsx`), so what's selected in it is kept. Every view, read and
+sheet can be opened meanwhile, but nothing can be played. "Your choice" brings it back: beside the tabs, and in your
+bar at 375 × 667, where the views have no tabs (their back arrow returns to the table first).
+
 ## Rules as built
 
 - **Setup:** Fellowship 3 coins and 2 units in Arnor; Sauron 2 coins and 2 units in Mordor. Three Landmarks face up.

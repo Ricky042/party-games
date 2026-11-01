@@ -37,7 +37,23 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 226, date: '2026-11-02',
+    decision: 227, date: '2026-11-02',
+    subject: 'Lord of the Rings: look around before making a choice',
+    changes: [
+      {
+        title: 'Look around during a choice',
+        was: 'A choice covered the table, and there was no way to check the map, the cards played or the Landmarks before answering it.',
+        what: 'Every choice has Look around on its top edge. The choice lowers, every view works, and Your choice brings it back with what you’d selected still selected.',
+        tries: [
+          { label: 'An Alliance token', lab: 'lotr', entry: 'choiceAlliance', look: 'Press Hide. Tap the other token, then Look around. Try the tabs, and open a card: it can be read but has no Play or Discard. Press Your choice: the sheet rises with the token you picked still ringed.' },
+          { label: 'Placing units', lab: 'lotr', entry: 'choiceUnits', look: 'Press Hide. Tap a Region on the map, then Look around, then Your choice. The Region should still be chosen, and Place should still work.' },
+          { label: 'The Ents', lab: 'lotr', entry: 'choiceEnts', look: 'Press Hide. Press Look around. The bars should still show it’s your turn, not Priya’s. Press Your choice, and carry on through the three actions.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 226, hash: 'd41aca0', date: '2026-11-02',
     subject: 'Lord of the Rings: a card tapped straight after another no longer vanishes, and the Landmarks cost what the tiles print',
     changes: [
       {

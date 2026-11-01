@@ -1,6 +1,6 @@
 // Duel for Middle-earth, round 2: the choices a move can call for (frames C1–C8, C2b; final_A/lotr/v2/frames-sheets.js),
 // each a sheet over the dimmed table, answering the engine's waiting step (lotrLogic `waitingFor`) with a `Choice`.
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import type { Choice, LotrState, Maneuver, Race, Region, Step, TokenPower } from '../../types/lotr'
 import { CARDS, RACES, REGIONS, REGION_NAMES, TOKENS, adjacent } from '../../data/lotrCards'
@@ -12,7 +12,7 @@ import type { Outcome } from './MapV2'
 import { Foot, Head, Lead, Note, Panel } from './Sheet'
 import { Icon } from './icons'
 import { AllianceScene } from './art'
-import { an } from './motion'
+import { an, transient } from './motion'
 import { TokenFormula } from './Reads'
 import { RACE_NAME, cardEffect, cardTitle } from './view'
 import type { Frame } from './frame'
@@ -25,6 +25,40 @@ export interface ChoiceV2Props {
   onChoose: (c: Choice) => void
   /** M26: the sheet lowers after its choice */
   closing?: boolean
+  /** the sheet's "Look around": lowers it to see the rest of the game */
+  onLook?: () => void
+}
+
+const LookContext = createContext<(() => void) | undefined>(undefined)
+
+/**
+ * A choice lowered so its player can look around (the user's call; not one of design's frames). It stays mounted, so
+ * what's selected in it is still selected when it comes back. A rise and fall like the sheet's own (M25, M26).
+ */
+export function LookAway({ F, away, children }: { F: Frame; away: boolean; children: ReactNode }) {
+  const root = useRef<HTMLDivElement>(null)
+  const was = useRef(away)
+  const held = useRef<(Animation | null)[]>([])
+  useLayoutEffect(() => {
+    const el = root.current
+    if (!el || was.current === away) return
+    was.current = away
+    held.current.forEach(a => a?.cancel())
+    held.current = []
+    const lowers = [...el.querySelectorAll('[data-lowers]')], dims = [...el.querySelectorAll('[data-dim]')]
+    const up = { transform: 'none' }, down = { transform: `translateY(${F.H}px)` }
+    if (!away) {
+      el.style.visibility = ''
+      lowers.forEach(x => transient(an(x, [down, up], 320, 0, 'settle')))
+      dims.forEach(x => transient(an(x, [{ opacity: 0 }, { opacity: 1 }], 200, 0, 'linear')))
+      return
+    }
+    held.current = [...lowers.map(x => an(x, [up, down], 260, 0, 'slide')), ...dims.map(x => an(x, [{ opacity: 1 }, { opacity: 0 }], 200, 0, 'linear'))]
+    let still = true
+    Promise.all(held.current.map(a => a?.finished.catch(() => null))).then(() => { if (still) el.style.visibility = 'hidden' })
+    return () => { still = false }
+  }, [away]) // eslint-disable-line react-hooks/exhaustive-deps
+  return <div ref={root} style={{ display: 'contents', pointerEvents: away ? 'none' : undefined }}>{children}</div>
 }
 
 /** The card a choice came from, small (U.capCard: 32 × 44, bare). */
@@ -42,6 +76,10 @@ function source(st: LotrState): ReactNode {
 }
 
 export function ChoiceSheetV2(props: ChoiceV2Props) {
+  return <LookContext.Provider value={props.onLook}><ChoiceBody {...props} /></LookContext.Provider>
+}
+
+function ChoiceBody(props: ChoiceV2Props) {
   switch (props.step.kind) {
     case 'units': return <UnitsChoice {...props} />
     case 'move': return <MoveChoice {...props} />
@@ -68,12 +106,13 @@ function MapSheet({ F, st, me, lead, title, sub, map, icon, note, foot, closing 
   const noteY = ft - (F.c ? 58 : 72)
   const mt = top + (F.c ? 78 : 92)
   const them = opponentOf(st, me)
+  const onLook = useContext(LookContext)
   return (
     <>
-      <Panel F={F} top={top} closing={closing}>
+      <Panel F={F} top={top} closing={closing} onLook={onLook}>
         <div style={{ position: 'absolute', left: 16, right: 16, top: 22 }}><Head F={F} lead={lead} title={title} sub={sub} /></div>
       </Panel>
-      <div className={closing ? 'abs' : 'abs sheet-in'} style={{ left: 0, top: 0, zIndex: 11, ...(closing ? { animation: 'lotr-fade-out 160ms linear 90ms forwards' } : {}) }}>
+      <div data-lowers className={closing ? 'abs' : 'abs sheet-in'} style={{ left: 0, top: 0, zIndex: 11, ...(closing ? { animation: 'lotr-fade-out 160ms linear 90ms forwards' } : {}) }}>
         <MapV2 x={16} y={mt} w={F.W - 32} h={noteY - mt - 10} board={boardOf(st, me, them)} mySide={st.players[me].side ?? 'fellowship'} {...map} />
         <div className="abs" style={{ left: 16, top: noteY, width: F.W - 32 }}><Note icon={icon}>{note}</Note></div>
       </div>
@@ -84,13 +123,14 @@ function MapSheet({ F, st, me, lead, title, sub, map, icon, note, foot, closing 
 
 /** A sheet from `top` with its head 24 below (C4–C8). */
 function MidSheet({ F, top, lead, title, sub, children, foot, closing }: { closing?: boolean; F: Frame; top: number; lead: ReactNode; title: string; sub: string; children: ReactNode; foot: ReactNode }) {
+  const onLook = useContext(LookContext)
   // data-choice: M13 lowers this very sheet once its token has lifted out of it
   return (
     <div data-choice className="abs" style={{ left: 0, top: 0, width: 0, height: 0 }}>
-      <Panel F={F} top={top} closing={closing}>
+      <Panel F={F} top={top} closing={closing} onLook={onLook}>
         <div style={{ position: 'absolute', left: 16, right: 16, top: 24 }}><Head F={F} lead={lead} title={title} sub={sub} /></div>
       </Panel>
-      <div className={closing ? 'abs' : 'abs sheet-in'} style={{ left: 0, top: 0, width: F.W, zIndex: 11, ...(closing ? { animation: 'lotr-fade-out 160ms linear 90ms forwards' } : {}) }}>{children}</div>
+      <div data-lowers className={closing ? 'abs' : 'abs sheet-in'} style={{ left: 0, top: 0, width: F.W, zIndex: 11, ...(closing ? { animation: 'lotr-fade-out 160ms linear 90ms forwards' } : {}) }}>{children}</div>
       <Foot F={F} closing={closing}>{foot}</Foot>
     </div>
   )

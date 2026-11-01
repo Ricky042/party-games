@@ -12,7 +12,7 @@ import type { Cover, Danger, Lit, Tab } from '../components/lotr/TableV2'
 import { useFrame } from '../components/lotr/frame'
 import { CardFace, Count, Glyph, flameCol, sideLit } from '../components/lotr/Card'
 import { CardReadV2, MenuV2 } from '../components/lotr/ReadsV2'
-import { ChoiceSheetV2 } from '../components/lotr/ChoicesV2'
+import { ChoiceSheetV2, LookAway } from '../components/lotr/ChoicesV2'
 import { RulesSheet } from '../components/lotr/Reads'
 import { LandmarkReadV2, LandmarksView, MapTab, PlayedTab, TokenReadV2, ViewsList } from '../components/lotr/ViewsV2'
 import { EndV2 } from '../components/lotr/EndV2'
@@ -62,6 +62,8 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   const [roadRead, setRoadRead] = useState(false)
   const [confirming, setConfirming] = useState<'leave' | 'close' | null>(null)
   const [showTable, setShowTable] = useState(false)
+  // a choice lowered to look at the rest of the game; it's still waiting, with what's selected in it
+  const [looking, setLooking] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
   // a choice sheet after its choice: lowering (M26), or held up until the beat's own pieces take its place (C4 → M13)
@@ -101,8 +103,10 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
 
   const them = gs ? opponentOf(gs, me) : ''
   const live = !!gs && gs.phase === 'playing' && gs.turn === me && gs.steps.length === 0
-  const shownMyTurn = shown.myTurn ?? live
   const step = gs && !beating ? waitingFor(gs, me) : null
+  const lookingAround = looking && !!step
+  // looking around, it's still your move: the table doesn't read as the opponent's turn
+  const shownMyTurn = shown.myTurn ?? (live || lookingAround)
   // the table as the beats have it so far: the layout, the chapter, each player's cards and tokens
   const ds: LotrState | null = useMemo(() => {
     if (!gs) return gs
@@ -128,7 +132,7 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   }, [opening])
   const skipOpening = () => setOpening(o => (!o ? o : o.kind === 'op' ? { kind: 'ch', cut: true } : { kind: 'ch', leaving: true, cut: true }))
 
-  useEffect(() => { if (step) { setTab('table'); setRead(null); setFlying([]); setLandmarkRead(null) } }, [step?.kind, gs?.steps.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setLooking(false); if (step) { setTab('table'); setRead(null); setFlying([]); setLandmarkRead(null) } }, [step?.kind, gs?.steps.length]) // eslint-disable-line react-hooks/exhaustive-deps
   // a card being read that can no longer be taken closes its read
   useEffect(() => { if (read?.i != null && read.phase === 'open' && live && !liveFront.includes(read.i)) setRead(null) }, [liveFront]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -209,6 +213,7 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
     }
     void commit(choose(gs, me, c, Math.random), 'choice')
   }
+  const backToChoice = () => { setLooking(false); setTab('table'); setRead(null); setFlying([]); setLandmarkRead(null); setRoadRead(false) }
   const exitConfirm = confirming && <ConfirmRoomExit kind={confirming} onCancel={() => setConfirming(null)}
     onConfirm={async () => { const k = confirming; setConfirming(null); await (k === 'close' ? closeRoom() : leaveGame()) }} />
 
@@ -327,11 +332,12 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
 
       {/* your bar: lit amber on your turn; dimmed to 70 % while they think (M37) */}
       <PlayerBar F={F} y={g.bar} h={g.barH} ts={F.c ? 30 : 34} side={mySide} on={shownMyTurn && !ended} bottom info={myInfo} coinKey={me} waiting={theyThink}
-        right={F.c ? (
+        right={F.c ? (<>
+          {lookingAround && <button className="bt p" onClick={backToChoice} style={{ flex: 'none', height: 44, width: 72, marginLeft: 4, font: "700 14px/1 'Work Sans'" }}>Choice</button>}
           <button aria-label="Views" onClick={() => setTabMenu(true)} style={{ position: 'relative', width: 44, height: 44, borderRadius: 8, border: '1.5px solid rgba(243,238,228,.38)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginLeft: 4 }}>
             <Icon name="views" />{gs.landmarksOpen.length > 0 && <em className="vb">{gs.landmarksOpen.length}</em>}
           </button>
-        ) : undefined} />
+        </>) : undefined} />
       {ended && (
         <button className="bt p abs" style={{ left: 16, right: 16, top: g.bar - 64, zIndex: 8 }} onClick={() => setShowTable(false)}>Back to the end</button>
       )}
@@ -352,7 +358,7 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
           {tab === 'landmarks' && <LandmarksView F={F} st={gs} me={me} onClose={() => setTab('table')} onRead={id => setLandmarkRead(id)} />}
           {tab === 'played' && <PlayedTab F={F} st={ds} me={me} onClose={() => setTab('table')} onCard={c => openRead(null, c)} onToken={(t, owner) => setTokenRead({ t, owner })} onLandmark={id => setLandmarkRead(id)} />}
         </div>
-        <Tabs F={F} on={tab} badge={gs.landmarksOpen.length} onTab={setTab} />
+        <Tabs F={F} on={tab} badge={gs.landmarksOpen.length} onTab={setTab} onChoice={lookingAround ? backToChoice : undefined} />
 
         {pieces.map(p => <span key={p.id} style={{ display: 'contents' }}>{p.node}</span>)}
 
@@ -366,19 +372,21 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
         {beats.catchUp && <CatchUpV2 F={F} st={gs} them={them} rows={beats.catchUp.rows} watchMs={beats.catchUp.watchMs} onWatch={beats.watch} onShow={beats.showTable} />}
 
         {/* choices (C1–C8): only for the player whose step it is, once the beats before it have played */}
-        {leaving && !leaving.hold && <ChoiceSheetV2 key="leaving" F={F} st={leaving.st} me={me} step={leaving.step} onChoose={() => {}} closing />}
-        {leaving?.hold
-          ? <ChoiceSheetV2 key={leaving.key} F={F} st={leaving.st} me={me} step={leaving.step} onChoose={() => {}} />
-          : step && !ended && <ChoiceSheetV2 key={sheetKey(step, gs)} F={F} st={gs} me={me} step={step} onChoose={doChoose} />}
+        {leaving && !leaving.hold && <ChoiceSheetV2 key="leaving" F={F} st={leaving.st} me={me} step={leaving.step} onChoose={() => {}} onLook={() => {}} closing />}
+        <LookAway F={F} away={lookingAround}>
+          {leaving?.hold
+            ? <ChoiceSheetV2 key={leaving.key} F={F} st={leaving.st} me={me} step={leaving.step} onChoose={() => {}} onLook={() => {}} />
+            : step && !ended && <ChoiceSheetV2 key={sheetKey(step, gs)} F={F} st={gs} me={me} step={step} onChoose={doChoose} onLook={() => setLooking(true)} />}
+        </LookAway>
 
         {/* reads */}
-        {!step && reads.map(r => (
+        {(!step || lookingAround) && reads.map(r => (
           <CardReadV2 key={r.id} F={F} st={ds} me={me} c={r.card} from={r.from} phase={r.phase} small={r.i == null ? undefined : front.includes(r.i) ? smallFace(r.card, r.i) : tileFace(r.card)} covers={r.covers}
             canTake={r.i != null && live && liveFront.includes(r.i)} sending={sending} reveals={r.i != null ? revealsIfTaken(gs, r.i) : 0}
             onPlay={() => r.i != null && doPlay(r.i)} onDiscard={() => r.i != null && doDiscard(r.i)} onClose={closeRead}
             onClosed={() => dropRead(r.id)} />
         ))}
-        {!step && landmarkRead && <LandmarkReadV2 F={F} st={gs} me={me} id={landmarkRead} canTake={live && !sending && gs.landmarksOpen.includes(landmarkRead)}
+        {(!step || lookingAround) && landmarkRead && <LandmarkReadV2 F={F} st={gs} me={me} id={landmarkRead} canTake={live && !sending && gs.landmarksOpen.includes(landmarkRead)}
           onBuild={() => doBuild(landmarkRead)} onClose={() => setLandmarkRead(null)} />}
         {tokenRead && <TokenReadV2 F={F} t={tokenRead.t} owner={tokenRead.owner} onClose={() => setTokenRead(null)} />}
 
@@ -399,7 +407,7 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
           onLeave={() => { setMenu(false); setConfirming(lotrAmHost ? 'close' : 'leave') }} onClose={() => setMenu(false)} />}
         {rules && <RulesSheet top={top} onClose={() => setRules(false)} />}
         {/* RD1, M54: the road, read */}
-        {roadRead && !step && <RoadRead F={F} fr={Math.max(0, Math.min(14, gs.players[fellowship]?.quest ?? 0))} gap={14 - (gs.players[sauron]?.quest ?? 0)} onClose={() => setRoadRead(false)} />}
+        {roadRead && (!step || lookingAround) && <RoadRead F={F} fr={Math.max(0, Math.min(14, gs.players[fellowship]?.quest ?? 0))} gap={14 - (gs.players[sauron]?.quest ?? 0)} onClose={() => setRoadRead(false)} />}
         {exitConfirm}
       </div>
     </div>
