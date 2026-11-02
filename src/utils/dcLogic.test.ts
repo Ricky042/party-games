@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { DcAnswer, DcPrompt, DcState } from '../types/dc'
 import {
   answerDc, answerNext, baseId, buildDcPlayer, buildInitialDcState, buyCard, canAct, cardOf, dcPatch, defaultAnswer, endTurn, fivesOf, liveLog, normalizeDc, ownedCards, settleDc, undoTo, undoable, vpGroups, waitingOn,
-  playAll, playCard, priceOf, riddlerGain, startDc, vpOf,
+  passAway, playAll, playCard, priceOf, riddlerGain, startDc, vpOf,
 } from './dcLogic'
 import { MAIN_DECK } from '../data/dcCards'
 
@@ -262,7 +262,60 @@ describe('DC: attacks and defences', () => {
     const answered = answerDc(back, 'p1', { cards: [] })!
     expect(settleDc(answered)!.bg).toBeUndefined()
   })
+
+  it('an answer of nothing (TAKE IT, Skip) written by another phone reaches the room', () => {
+    let st = table(3, { p0: ['scarecrow#0'], p1: ['blueBeetle#0'], p2: [] })
+    st = playCard(st, 'p0', 'scarecrow#0')!
+    st = throughFirebase(st, answerDc(st, 'p1', { cards: [] })!)
+    expect(waitingOn(st)).toEqual([])
+    expect(settleDc(st)!.bg).toBeUndefined()
+  })
+
+  it('Bulletproof: skipping the destroy carries on', () => {
+    let st = table(2, { p0: ['bane#0'], p1: ['bulletproof#0', 'punch#20'] })
+    st.players.p1.discard = ['vulnerability#20']
+    st = playCard(st, 'p0', 'bane#0')!
+    st = throughFirebase(st, answerDc(st, 'p1', { cards: ['bulletproof#0'] })!)
+    st = settleDc(st)!
+    expect(st.bg!.pending!.prompts.p1.text).toMatch(/^Bulletproof/)
+    st = throughFirebase(st, answerDc(st, 'p1', { cards: [] })!)
+    st = settleDc(st)!
+    expect(st.bg).toBeUndefined()
+    expect(st.players.p1.discard).toContain('vulnerability#20')
+    expect(endTurn(st, 'p0')).not.toBeNull()
+  })
 })
+
+describe('DC: away players', () => {
+  it('the host\'s Skip answers what an away player is asked on their turn, then ends it', () => {
+    let st = table(2, { p0: ['scarecrow#0'], p1: ['blueBeetle#0'] })
+    st = playCard(st, 'p0', 'scarecrow#0')!
+    // their attack still waits on p1: nothing to pass yet
+    expect(passAway(st, 'p0')).toBeNull()
+    st = settleDc(answerDc(st, 'p1', { cards: [] })!)!
+    st = passAway(st, 'p0')!
+    expect(st.turn!.pid).toBe('p1')
+    expect(passAway(st, 'p0')).toBeNull()
+  })
+})
+
+/** A write by one phone as the others read it back: the patch applied to the room, Firebase dropping empty lists and
+ *  objects, then normalised. */
+function throughFirebase(prev: DcState, next: DcState): DcState {
+  const room = JSON.parse(JSON.stringify(prev)) as Record<string, unknown>
+  for (const [path, v] of Object.entries(dcPatch(prev, next))) {
+    const keys = path.split('/')
+    let at = room
+    for (const k of keys.slice(0, -1)) at = (at[k] ??= {}) as Record<string, unknown>
+    at[keys[keys.length - 1]] = v === null ? undefined : JSON.parse(JSON.stringify(v))
+  }
+  const prune = (x: unknown): unknown => {
+    if (!x || typeof x !== 'object') return x
+    const out = Object.entries(x).map(([k, c]) => [k, prune(c)] as const).filter(([, c]) => c !== undefined && c !== null)
+    return out.length ? Object.fromEntries(out) : undefined
+  }
+  return normalizeDc(prune(room))
+}
 
 describe('DC: cards', () => {
   it('a Location draws on the first card of its type each turn, from the next one played', () => {

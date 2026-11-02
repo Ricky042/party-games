@@ -60,6 +60,7 @@ and the screens, in the existing Newsstand layouts with a night edition. Next:
 
 ## Most recent work
 
+- **2026-11-02:** DC: an away player's turn passes only when the host presses Skip, never on the 30 s timer; an answer of nothing (Bulletproof's Skip, TAKE IT) now reaches the room from another phone (#231).
 - **2026-11-02:** DC, both sets: attacks reach everyone at once and you can play on meanwhile, Play All, a panel for what was done to you, what the last player bought, LOG on every screen, the ribbon in the base set, a long final count, S23 sizes (#228). Next on the user's list: game balance.
 - **2026-11-02:** Lord of the Rings: look around before making a choice (#227).
 - **2026-11-02:** Lord of the Rings: the printed Landmark costs, and a card tapped straight after another no longer vanishes (#226).
@@ -117,7 +118,7 @@ and the screens, in the existing Newsstand layouts with a night edition. Next:
 - Wingspan Pocket (2–5 players, base game plus the advanced goals; no Automa or bots yet): card data done (`src/data/wingspanCards.ts`, from the BGG spreadsheet, kept in `docs/data/`); its Claude Design brief is `docs/briefs/wingspan.md` (not yet sent); then `docs/adding-a-game.md`. Rules: the official rulebook r14. To rule on: what `[gain_…]` means beside `[draw_…]` (3 birds), and the two "draw blind from 1 food deck" birds.
 - Prey: 19 role glyphs; the tier 1 to 3 upgrades.
 - Clocktower: a night-order view for the host; joining late as a traveller; the true answer in the end-of-game story.
-- A game still waits on an away player's turn (only Harmonies can skip one); two phones claiming one seat at once both get it.
+- A game still waits on an away player's turn (only Harmonies and the DC game, by the host's Skip, can skip one); two phones claiming one seat at once both get it.
 - A "Reconnected" toast; sound effects.
 
 ### Clean-up

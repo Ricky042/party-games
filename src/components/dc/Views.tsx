@@ -301,7 +301,7 @@ export function RackView(p: {
 // ── S3 · Someone else's turn ────────────────────────────────────────────────────────────────────────────────────
 
 export function WatchView(p: {
-  seats: Seat[]; onSeat: (id: string) => void; note?: string; name: string; heroLine: string; away: boolean; awayLeft?: number
+  seats: Seat[]; onSeat: (id: string) => void; note?: string; name: string; heroLine: string; away: boolean
   power: number; played: TableCard[]; bought: CardFaceData | null; live: string; lineUp: LineUpProps
   youHero: string; handCount: number; onHand: () => void; onSkip?: () => void; banner?: React.ReactNode; onHero: () => void
   /** cards under your hero (Atrocitus) */
@@ -323,7 +323,7 @@ export function WatchView(p: {
       {short && !p.away ? null : <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: 54 }}>
         <div style={{ fontFamily: font.display, fontSize: 32, letterSpacing: '.04em', lineHeight: 1 }}>▶ {p.name.toUpperCase()}’S TURN{p.away ? ' · AWAY' : ''}</div>
         <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5, color: onGround.muted, lineHeight: 1.2 }}>
-          {p.away ? `${p.name}’s phone is closed. ${p.awayLeft !== undefined ? `Their turn passes in 0:${String(Math.max(0, p.awayLeft)).padStart(2, '0')}.` : ''}` : p.heroLine}
+          {p.away ? `${p.name}’s phone is closed.` : p.heroLine}
         </div>
       </div>}
       <Ribbon name={p.name} power={p.power} played={p.played} live={p.live} latest={p.latest} onRibbon={p.onRibbon} bought={p.bought} />

@@ -30,13 +30,14 @@ import {
 import type { HappenedItem, TurnRecapData } from '../components/dc/view'
 import { dcCard } from '../data/dcCards'
 import {
-  answerDc, answerForAway, attackOn, baseId, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextToPlay, playCard, promptOf, riddlerGain,
+  answerDc, answerForAway, attackOn, baseId, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextToPlay, passAway, playCard, promptOf, riddlerGain,
   settleDc, superVillainCost, trackSettler, dcAbilities, activateDcAbility, transformReady, transformSource, vpOf, waitingOn,
 } from '../utils/dcLogic'
 
 type GameHook = ReturnType<typeof useGame>
 
-/** An away player is answered for (the plainest answer), and an away player's turn passes, after this long (§11 Q18). */
+/** An away player is answered for (the plainest answer) after this long, out of their own turn (§11 Q18). Their turn
+ *  itself never passes on a timer: only the host's Skip passes it. */
 const AWAY_MS = 30_000
 /** A choice that comes with your play may turn in over the last of its beats, this long before they end (ms at 1×). */
 const PROMPT_TAIL = 440
@@ -48,8 +49,8 @@ const lastN = (st: DcState, pred: (e: DcState['log'][number]) => boolean) => [..
  * The DC Deck-Building Game (HANDOFF_DC.md S2–S7): your turn split over two screens (your hand, then the rack),
  * someone else's turn watched live, and the takeovers that come out of turn (an attack, a choice a card asks for, a
  * new Super-Villain). Moves go through the engine (utils/dcLogic.ts) and are written with dcPatch. Every phone settles
- * a prompt once everyone has answered (the engine is deterministic, so they agree). The host answers for an away
- * player after 30 s and passes an away player's turn.
+ * a prompt once everyone has answered (the engine is deterministic, so they agree). The host's phone answers for an away
+ * player after 30 s out of their turn; an away player's turn passes only when the host presses Skip.
  */
 /** The motion lab (/#/dc-lab) starts a situation on the rack, or with reduced motion; the game never passes these.
  *  `monitor: false`: no motion monitor (Claude Design's previews of the real screen). */
@@ -277,7 +278,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     if (hit > ackHit) { skipHits.current -= 1; setAckHit(hit) }
   }, [gs, me, ackHit])
 
-  // Away players: the host answers for them, and passes their turn, after AWAY_MS. Everyone counts down.
+  // Away players: the host answers for them after AWAY_MS, but never on their own turn (a phone closed for a moment lost
+  // its turn): that waits for them, or for the host's Skip. Everyone counts down.
   const awayIds = gs ? gs.seatOrder.filter(id => isAway(id)) : []
   const awayKey = awayIds.join(',')
   useEffect(() => {
@@ -291,10 +293,9 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       const st = gsRef.current
       if (!st || !dcAmHost || acting.current) return
       const due = (id: string) => Date.now() - (awaySince.current[id] ?? Date.now()) >= AWAY_MS
-      const waiting = waitingOn(st).find(id => ids.includes(id) && due(id))
-      if (waiting) { void save(s => answerForAway(s, waiting)); return }
-      const turnPid = st.turn?.pid
-      if (turnPid && ids.includes(turnPid) && due(turnPid) && canAct(st, turnPid)) void save(s => endTurn(s, turnPid))
+      const theirTurn = (id: string) => st.turn?.pid === id && !st.turn.ending
+      const waiting = waitingOn(st).find(id => ids.includes(id) && due(id) && !theirTurn(id))
+      if (waiting) void save(s => answerForAway(s, waiting))
     }, 1000)
     return () => clearInterval(iv)
     // save reads the latest state through gsRef; the interval only needs restarting when who's away changes
@@ -974,7 +975,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const live = [...gs.log].reverse().filter(e => e.n > lastN(gs, x => x.kind === 'turn') && e.kind !== 'turn').slice(0, 2).reverse().map(e => logLine(gs, e)).join(' ')
   const turnAway = isAway(wid)
   const liveLine = live || (ending ? 'Your turn is ending.' : `${wp?.name ?? ''} is choosing what to play.`)
-  const skip = !ending && dcAmHost && turnAway && canAct(gs, t.pid) ? () => void save(s => endTurn(s, t.pid)) : undefined
+  const skip = !ending && dcAmHost && turnAway && passAway(gs, t.pid) ? () => void save(s => passAway(s, t.pid)) : undefined
   // ── Justice League Dark (round 3 §3): the ribbon, the stacks as icons, the Line-Up as a grid; no bottom bar ──
   if (jld) {
     const shown = ending ? [] : played
@@ -994,7 +995,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           // your hand is a tap on your seat pill (no bottom bar); another seat opens that player
           onSeat={id => (id === me ? setSheet({ kind: 'piles', tab: 'hand' }) : setSheet({ kind: 'player', pid: id }))}
           power={ending ? 0 : t.power} played={shown} live={liveLine} latest={latest}
-          away={turnAway ? `Away · passes in 0:${String(Math.max(0, awayLeft(wid))).padStart(2, '0')}` : undefined} onSkip={skip}
+          away={turnAway ? 'Away · phone closed' : undefined} onSkip={skip}
           onRibbon={() => { motion.finish(); setSpellOpen(true) }}
           lineUp={lineUp(false)} surged={surgedCount} icons={icons}
           medal={wp ? { count: wp.scorePile.length, onOpen: () => setSheet({ kind: 'player', pid: wid }), label: 'theirs', fill: medalFill(wid) } : undefined}
@@ -1009,7 +1010,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     <WatchView seats={seats} onSeat={onSeat} note={next === me ? 'You’re next' : undefined} name={wp?.name ?? ''} onLog={() => onLog(true)}
       onRibbon={() => { motion.finish(); setSpellOpen(true) }} latest={ending ? undefined : [...played].reverse().find(c => !c.gone)?.card}
       heroLine={wp?.hero ? `${heroName(wp.hero)} · ${heroText(wp.hero)}` : ''}
-      away={turnAway} awayLeft={turnAway ? awayLeft(wid) : undefined}
+      away={turnAway}
       power={ending ? 0 : t.power} played={ending ? [] : played} bought={!ending && t.gained.length ? faceOf(t.gained[t.gained.length - 1]) : null}
       live={liveLine} lineUp={lineUp(false)}
       youHero={heroName(p.hero)} handCount={p.hand.length} onHand={() => setSheet({ kind: 'piles', tab: 'hand' })} underHero={underCards} onUnder={readUnder}

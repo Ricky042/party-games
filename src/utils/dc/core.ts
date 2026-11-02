@@ -688,7 +688,7 @@ export function endTurn(st: DcState, pid: string): DcState | null {
 export function answerDc(st: DcState, pid: string, answer: DcAnswer): DcState | null {
   const found = promptOf(st, pid)
   if (!found) return null
-  const a: DcAnswer = { cards: [...answer.cards], ...(answer.option ? { option: answer.option } : {}) }
+  const a: DcAnswer = { cards: [...answer.cards], ...(answer.option ? { option: answer.option } : answer.cards.length ? {} : { none: true as const }) }
   if (!validAnswer(found.prompt, a)) return null
   const s: DcState = clone(st)
   ;((found.onTrack ? s.bg?.pending : s.pending) as DcPending).answers[pid] = a
@@ -713,6 +713,19 @@ export function defaultAnswer(pr: DcPrompt): DcAnswer {
 export function answerForAway(st: DcState, pid: string): DcState | null {
   const found = promptOf(st, pid)
   return found ? answerDc(st, pid, defaultAnswer(found.prompt)) : null
+}
+
+/** The host's Skip for a player away on their turn: whatever they're being asked gets the plainest answer, then their
+ *  turn ends. Never on a timer. Null when there's nothing to do. */
+export function passAway(st: DcState, pid: string): DcState | null {
+  if (st.phase !== 'playing' || st.turn?.pid !== pid || st.turn.ending) return null
+  let s = st
+  for (let guard = 0; promptOf(s, pid) && guard < 20; guard++) {
+    const next = answerForAway(s, pid)
+    if (!next) break
+    s = settleDc(next) ?? next
+  }
+  return endTurn(s, pid) ?? (s === st ? null : s)
 }
 
 /** The next player a prompt is waiting on answers (`pick` says how), and the game carries on if that was the last answer,

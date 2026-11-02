@@ -116,8 +116,11 @@ drawing (`art.ts`) for a card without one. The pictures are generated locally an
   so the motion neither replays nor deals the cards back in.
 - **The menu:** tap YOU (marked ☰) in the strip: the room code, your cards, your hero, and Leave the game (the seat
   is kept, as in 7 Wonders Duel).
-- **Away players:** after 30 s the host's phone answers a prompt for them (no Defense, the fewest cards, the first
-  option) and passes their turn (End turn with nothing played). The host can pass it at once ("Skip … now").
+- **Away players:** out of their own turn, after 30 s the host's phone answers a prompt for them (no Defense, the
+  fewest cards, the first option). Their own turn never passes on a timer: the game waits, and the host can press
+  Skip (`passAway`: whatever they're being asked gets that plainest answer, then End turn with nothing more played).
+- **An answer of nothing** (TAKE IT, Skip) is stored with `none: true`: `{ cards: [] }` alone is an empty object to
+  Firebase, so another player's empty answer on the attack track was never written.
 
 ## Decisions to confirm (TODOs in the code)
 

@@ -129,6 +129,9 @@ export interface DcPrompt {
 export interface DcAnswer {
   cards: string[]
   option?: string
+  /** Set on an answer of no cards and no option, which Firebase would otherwise drop (an empty list, then an empty
+   *  object): Skip, TAKE IT. Read back as `{ cards: [] }`. */
+  none?: true
 }
 
 /** Where the engine picks up once a prompt is answered: a card's handler and the step within it. */
