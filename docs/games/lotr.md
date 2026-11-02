@@ -303,6 +303,7 @@ The user's own calls, built (none of it is in design's frames):
 - **The enemy's bar** has its line along its top as well as its foot.
 - **A long name gives way first** (`PlayerBar`): it shortens with "…" down to a minimum, and only then do the chips collapse.
 - **The dot on a brazier both sides hold** is the other side's colour: amber on Sauron's phone, ember on the Fellowship's.
+- **The other player's Alliance tokens** (#230): after the move's popup, C4 opens on this phone too, read-only ("Priya is choosing"; what they lean towards isn't shared, only the options). When they keep one, the sheet reads "Priya keeps Hobbits", the kept panel takes the ring and the others dim for PP1's 2.9 s (a kept token's own beat, `keepTell`; Continue moves on), then M13 plays from the sheet as it does on the chooser's phone. If they answered before the window could open, or you're on another tab, it shows the kept token when you're back on the table. Look around works here too; the way back reads "Their choice". This replaces M13's seals rising over the table on the other player's phone, which remain only as a fallback.
 - **The danger strip stands still** from move to move, its number rolling: it wipes in only when a new danger appears (not
   on coming back from another tab), and its band and brazier rings stay too.
 

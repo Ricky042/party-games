@@ -32,7 +32,8 @@ export function LotrMotionLab({ initial, seat, guide, notes }: { initial?: strin
     if (st.phase !== 'playing') return
     const step = st.steps[0]
     if (step ? step.by === me : !auto || st.turn === me) return
-    const t = window.setTimeout(() => setSt(randomStep(stRef.current, rng.current)), step ? 1100 : 2500)
+    // Alliance tokens: time for the popup to play out and the window to be seen while they choose
+    const t = window.setTimeout(() => setSt(randomStep(stRef.current, rng.current)), step?.kind === 'tokens' ? 7000 : step ? 1100 : 2500)
     return () => clearTimeout(t)
   }, [st, me, auto]) // eslint-disable-line react-hooks/exhaustive-deps
   const game = useMemo(() => ({

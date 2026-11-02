@@ -27,6 +27,8 @@ export interface ChoiceV2Props {
   closing?: boolean
   /** the sheet's "Look around": lowers it to see the rest of the game */
   onLook?: () => void
+  /** C4 on the other player's phone: nothing to choose; `kept` once they've chosen, a tap moving on */
+  watching?: { name: string; kept?: TokenPower; onContinue: () => void }
 }
 
 const LookContext = createContext<(() => void) | undefined>(undefined)
@@ -241,12 +243,15 @@ function RemoveChoice({ F, st, me, step, onChoose, closing }: ChoiceV2Props) {
 }
 
 // ── C4, an Alliance ──────────────────────────────────────────────────────────────────────────────────────────
-function TokenChoice({ F, step, onChoose, closing }: ChoiceV2Props) {
+function TokenChoice({ F, step, onChoose, closing, watching }: ChoiceV2Props) {
   const opts = (step as Extract<Step, { kind: 'tokens' }>).options
-  const [sel, setSel] = useState<TokenPower>(opts[0])
+  const [picked, setSel] = useState<TokenPower>(opts[0])
+  // watching, only the token they kept is ever marked: what they're leaning towards isn't shared
+  const sel = watching ? watching.kept ?? null : picked
+  const kept = watching?.kept
   const races = opts.map(t => TOKENS[t].race)
   const sameRace = new Set(races).size === 1
-  const race = TOKENS[sel].race
+  const race = TOKENS[sel ?? opts[0]].race
   const g = tokenGeom(F, opts.length)
   const root = useRef<HTMLDivElement>(null)
   // M49: the panels rise 40 px and fade in, 80 apart (360 settle at 120); each seal drops onto its picture's edge,
@@ -262,24 +267,36 @@ function TokenChoice({ F, step, onChoose, closing }: ChoiceV2Props) {
     })
     an(el.querySelector('[data-panel][aria-pressed="true"] [data-glint]'), [{ transform: 'translateX(-120%) rotate(20deg)' }, { transform: 'translateX(360%) rotate(20deg)' }], 600, 700, 'sine')
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // the other player's choice lands: the kept panel gets the ring as a tap would, and the light glints across its seal
+  const keptSeen = useRef(kept)
+  useLayoutEffect(() => {
+    if (!kept || keptSeen.current === kept) return
+    keptSeen.current = kept
+    an(root.current?.querySelector(`[data-panel="${kept}"]`), [{ transform: 'scale(1.04)' }, { transform: 'none' }], 220, 0, 'land')
+    an(root.current?.querySelector(`[data-panel="${kept}"] [data-glint]`), [{ transform: 'translateX(-120%) rotate(20deg)' }, { transform: 'translateX(360%) rotate(20deg)' }], 600, 120, 'sine')
+  }, [kept])
   // tapping the other panel moves the amber ring across: the new one grows 1.04 → 1 (220 land)
   const pickToken = (t: TokenPower) => {
-    if (t === sel) return
+    if (watching || t === sel) return
     setSel(t)
     requestAnimationFrame(() => an(root.current?.querySelector(`[data-panel="${t}"]`), [{ transform: 'scale(1.04)' }, { transform: 'none' }], 220, 0, 'land'))
   }
   return (
-    <MidSheet F={F} closing={closing} top={g.top} title="Choose an Alliance"
+    <MidSheet F={F} closing={closing} top={g.top} title={!watching ? 'Choose an Alliance' : kept ? `${watching.name} keeps ${RACE_NAME[race]}` : 'Alliance tokens'}
       lead={<span style={{ display: 'flex', gap: 3 }}>{races.map((r, k) => <span key={k} className="chip" style={{ height: 40, minWidth: 34 }}><Mark name={RACE_MARK[r]} size={18} /></span>)}</span>}
-      sub={sameRace ? `Two ${RACE_NAME[race]} tokens. Keep one; the other goes back.` : 'Three Races, one token each. Keep one.'}
-      foot={<P onClick={() => onChoose({ token: sel })}><Mark name={RACE_MARK[race]} size={20} />Keep {RACE_NAME[race]}</P>}>
+      sub={kept ? (opts.length > 2 ? 'The other two go back.' : 'The other goes back.')
+        : sameRace ? `Two ${RACE_NAME[race]} tokens. ${watching ? 'One is kept' : 'Keep one'}; the other goes back.` : `Three Races, one token each. ${watching ? 'One is kept.' : 'Keep one.'}`}
+      foot={!watching ? <P onClick={() => onChoose({ token: picked })}><Mark name={RACE_MARK[race]} size={20} />Keep {RACE_NAME[race]}</P>
+        : kept ? <button className="bt s" onClick={watching.onContinue}>Continue</button>
+        : <P disabled onClick={() => {}}>{watching.name} is choosing</P>}>
       <div ref={root} className="abs" style={{ left: 16, top: g.y, width: F.W - 32, display: 'flex', justifyContent: 'space-between' }}>
         {opts.map(t => {
           const on = sel === t
           return (
             <button key={t} data-panel={t} aria-pressed={on} onClick={() => pickToken(t)} style={{
               position: 'relative', width: g.cw, height: g.ph, borderRadius: 10, overflow: 'hidden', background: '#15151A', padding: 0,
-              boxShadow: on ? `0 0 0 2.5px ${AMB},0 0 28px rgba(255,181,71,.3)` : '0 0 0 1px rgba(243,238,228,.16)', transition: 'box-shadow 160ms linear',
+              boxShadow: on ? `0 0 0 2.5px ${AMB},0 0 28px rgba(255,181,71,.3)` : '0 0 0 1px rgba(243,238,228,.16)', transition: 'box-shadow 160ms linear, opacity 200ms linear',
+              opacity: kept && !on ? 0.45 : undefined,
             }}>
               {/* C4: the top of the panel is the token's own picture (art-v4, Nightfall) */}
               <div data-art style={{ position: 'absolute', left: 0, top: 0, width: g.cw, height: g.artH, overflow: 'hidden' }}>
@@ -292,7 +309,7 @@ function TokenChoice({ F, step, onChoose, closing }: ChoiceV2Props) {
                   <i data-glint aria-hidden style={{ position: 'absolute', left: 0, top: '-20%', width: '30%', height: '140%', background: 'linear-gradient(90deg,rgba(255,255,255,0),rgba(255,248,230,.75),rgba(255,255,255,0))', transform: 'translateX(-120%) rotate(20deg)', pointerEvents: 'none' }} />
                 </span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 4, height: 28, color: INK }}><TokenFormula t={t} /></div>
-                <span style={{ font: "500 14px/20px 'Work Sans'", color: on ? INK : MUT, textWrap: 'pretty' } as CSSProperties}>{TOKENS[t].text}</span>
+                <span style={{ font: "500 14px/20px 'Work Sans'", color: on || (watching && !kept) ? INK : MUT, textWrap: 'pretty' } as CSSProperties}>{TOKENS[t].text}</span>
               </div>
             </button>
           )

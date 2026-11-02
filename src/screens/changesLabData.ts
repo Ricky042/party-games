@@ -37,7 +37,21 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 229, date: '2026-11-02',
+    decision: 230, date: '2026-11-02',
+    subject: 'Lord of the Rings: watch the other player choose an Alliance token, and see which one they keep',
+    changes: [
+      {
+        title: 'Which token they took',
+        was: 'Two seals flashed over the table and one flew to their bar, too quickly to tell which token it was or what it did.',
+        what: 'The token window opens on your phone too while they choose. Then it says what they kept, marks that token and holds it long enough to read, before its seal flies to their bar.',
+        tries: [
+          { label: 'Priya chooses a token', lab: 'lotr', entry: 'pAlliance', look: 'Run. After the popup the window should open with Priya is choosing and every token readable. About 4 seconds later it should read Priya keeps, with one token ringed and the others dimmed, then its seal flies to Priya’s bar. Run again and tap Look around, then Their choice, to check you can leave and come back; Continue moves on early.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 229, hash: 'c205f85', date: '2026-11-02',
     subject: 'DC: the base set’s situations open in the changes lab, and its debugging panel no longer takes the ribbon’s taps',
     changes: [
       {

@@ -164,6 +164,7 @@ function move(group: string, id: string, title: string, note: string, pick: Pick
 }
 
 const anyCard: Pick = st => frontOf(st)[0]
+const givesTokens: Pick = st => frontOf(st).find(i => afford(st, i) && playCard(st, LOTR_LAB_THEM, i, rngFor(st))?.steps[0]?.kind === 'tokens')
 const affordableLandmark = (st: LotrState) => st.landmarksOpen.find(id => landmarkPrice(st, LOTR_LAB_THEM, id).total <= st.players[LOTR_LAB_THEM].coins)
 
 const POPUP = 'The popup: Priya\'s move'
@@ -192,6 +193,7 @@ export const LOTR_MOTION: LabEntry<LotrState>[] = [
     build: () => playTo(() => true),
     steps: [{ wait: 1200, run: st => { const i = frontOf(st).find(k => afford(st, k)); return i == null ? null : playCard(st, LOTR_LAB_THEM, i, rngFor(st)) } }],
   },
+  move(POPUP, 'pAlliance', 'Priya chooses an Alliance token', 'After the popup, the token window on your phone too while Priya chooses (the lab gives her about 7 seconds), then the one kept is marked and its seal flies to Priya\'s bar.', givesTokens),
   move(POPUP, 'pThreeRings', 'Priya plays the 3-ring card', 'Three ring icons, on the card, in the tree and in the popup.', st => frontOf(st).find(i => CARDS[st.layout[i].cardId].rings === 3 && afford(st, i))),
   move(ROWS, 'rStay', 'Four cards, a take reveals one', 'Stays 2 × 2 throughout: the new card turns over in the tree, then flies down into the open place. The road never moves.', taking(4, 1)),
   move(ROWS, 'rShift', 'A take reveals two', 'The row grows by one: the others shift once, straight to their places in left-to-right order. (A take revealing one never reorders anything: its card always lands where the taken one was.)', revealsTwo),

@@ -382,9 +382,10 @@ export function Structure({ F, g, st, onPick, flipping, gaps, dealt, highlight, 
 
 // ── the tabs (U.tabs) ────────────────────────────────────────────────────────────────────────────────────────
 export type Tab = 'table' | 'map' | 'played' | 'landmarks'
-export function Tabs({ F, on, badge, onTab, onChoice }: { F: Frame; on: Tab; badge: number; onTab: (t: Tab) => void
+export function Tabs({ F, on, badge, onTab, onChoice, choiceLabel = 'Your choice' }: { F: Frame; on: Tab; badge: number; onTab: (t: Tab) => void
   /** looking around during a choice: the way back, beside the tabs so it covers nothing */
   onChoice?: () => void
+  choiceLabel?: string
 }) {
   if (F.c) return null
   const room = onChoice ? 116 : 0
@@ -401,7 +402,7 @@ export function Tabs({ F, on, badge, onTab, onChoice }: { F: Frame; on: Tab; bad
           <Icon name={ic} />{t === 'landmarks' && badge > 0 && <em style={onChoice ? { right: 2 } : undefined}>{badge}</em>}
         </button>
       ))}
-      {onChoice && <button className="bt p" onClick={onChoice} style={{ position: 'absolute', left: '100%', marginLeft: 8, top: 0, width: room - 8, height: 46, flex: 'none', font: "700 14px/1 'Work Sans'", borderRadius: 12 }}>Your choice</button>}
+      {onChoice && <button className="bt p" onClick={onChoice} style={{ position: 'absolute', left: '100%', marginLeft: 8, top: 0, width: room - 8, height: 46, flex: 'none', font: "700 14px/1 'Work Sans'", borderRadius: 12 }}>{choiceLabel}</button>}
     </nav>
   )
 }

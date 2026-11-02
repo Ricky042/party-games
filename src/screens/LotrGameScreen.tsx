@@ -105,6 +105,16 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   const live = !!gs && gs.phase === 'playing' && gs.turn === me && gs.steps.length === 0
   const step = gs && !beating ? waitingFor(gs, me) : null
   const lookingAround = looking && !!step
+  // the other player's Alliance tokens, on this phone too (the user's call): the window while they choose, then what they
+  // kept. It stays up through the moment between their answer arriving and the beat that shows it.
+  const liveTokens = gs?.phase === 'playing' && !beating && gs.steps[0]?.kind === 'tokens' && gs.steps[0].by === them ? gs.steps[0] : null
+  const watchBridge = useRef<Step | null>(null)
+  if (beats.keeping || looking || !(liveTokens || beating)) watchBridge.current = null
+  else if (liveTokens) watchBridge.current = liveTokens
+  const watchStep: Step | null = beats.keeping ? { kind: 'tokens', by: beats.keeping.by, options: beats.keeping.options }
+    : tab === 'table' || looking ? liveTokens ?? watchBridge.current : null
+  const watchAway = looking && !!liveTokens && !beats.keeping
+  useEffect(() => { if (beats.keeping) setLooking(false) }, [beats.keeping])
   // looking around, it's still your move: the table doesn't read as the opponent's turn
   const shownMyTurn = shown.myTurn ?? (live || lookingAround)
   // the table as the beats have it so far: the layout, the chapter, each player's cards and tokens
@@ -333,7 +343,7 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
       {/* your bar: lit amber on your turn; dimmed to 70 % while they think (M37) */}
       <PlayerBar F={F} y={g.bar} h={g.barH} ts={F.c ? 30 : 34} side={mySide} on={shownMyTurn && !ended} bottom info={myInfo} coinKey={me} waiting={theyThink}
         right={F.c ? (<>
-          {lookingAround && <button className="bt p" onClick={backToChoice} style={{ flex: 'none', height: 44, width: 72, marginLeft: 4, font: "700 14px/1 'Work Sans'" }}>Choice</button>}
+          {(lookingAround || watchAway) && <button className="bt p" onClick={backToChoice} style={{ flex: 'none', height: 44, width: 72, marginLeft: 4, font: "700 14px/1 'Work Sans'" }}>Choice</button>}
           <button aria-label="Views" onClick={() => setTabMenu(true)} style={{ position: 'relative', width: 44, height: 44, borderRadius: 8, border: '1.5px solid rgba(243,238,228,.38)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginLeft: 4 }}>
             <Icon name="views" />{gs.landmarksOpen.length > 0 && <em className="vb">{gs.landmarksOpen.length}</em>}
           </button>
@@ -358,7 +368,7 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
           {tab === 'landmarks' && <LandmarksView F={F} st={gs} me={me} onClose={() => setTab('table')} onRead={id => setLandmarkRead(id)} />}
           {tab === 'played' && <PlayedTab F={F} st={ds} me={me} onClose={() => setTab('table')} onCard={c => openRead(null, c)} onToken={(t, owner) => setTokenRead({ t, owner })} onLandmark={id => setLandmarkRead(id)} />}
         </div>
-        <Tabs F={F} on={tab} badge={gs.landmarksOpen.length} onTab={setTab} onChoice={lookingAround ? backToChoice : undefined} />
+        <Tabs F={F} on={tab} badge={gs.landmarksOpen.length} onTab={setTab} onChoice={lookingAround || watchAway ? backToChoice : undefined} choiceLabel={watchAway ? 'Their choice' : undefined} />
 
         {pieces.map(p => <span key={p.id} style={{ display: 'contents' }}>{p.node}</span>)}
 
@@ -373,6 +383,10 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
 
         {/* choices (C1–C8): only for the player whose step it is, once the beats before it have played */}
         {leaving && !leaving.hold && <ChoiceSheetV2 key="leaving" F={F} st={leaving.st} me={me} step={leaving.step} onChoose={() => {}} onLook={() => {}} closing />}
+        {!step && !leaving && watchStep && <LookAway F={F} away={watchAway}>
+          <ChoiceSheetV2 key={`watch-${watchStep.kind === 'tokens' ? watchStep.options.join() : ''}`} F={F} st={gs} me={me} step={watchStep} onChoose={() => {}} onLook={beats.keeping ? undefined : () => setLooking(true)}
+            watching={{ name: opp?.name ?? '', ...(beats.keeping ? { kept: beats.keeping.token } : {}), onContinue: beats.closeKeep }} />
+        </LookAway>}
         <LookAway F={F} away={lookingAround}>
           {leaving?.hold
             ? <ChoiceSheetV2 key={leaving.key} F={F} st={leaving.st} me={me} step={leaving.step} onChoose={() => {}} onLook={() => {}} />

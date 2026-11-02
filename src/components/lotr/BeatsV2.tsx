@@ -66,7 +66,9 @@ export interface Shown {
 const EMPTY: Shown = { road: null, coins: null, lit: null, layout: null, chapter: null, players: null, gaps: [], told: null, deal: new Map(), flip: new Map(), dealTiles: false, myTurn: null, chapterOpen: null, hideLayout: false }
 
 type Popup = { kind: 'popup'; s: MoveSummary; slot?: number }
-type QEvent = LotrEvent | Popup
+/** the other player's kept token, shown in the Alliance window they chose it in, before M13 */
+type KeepTell = { kind: 'keepTell'; by: string; token: TokenPower; options: TokenPower[] }
+type QEvent = LotrEvent | Popup | KeepTell
 interface Beat { ev: QEvent; pre: LotrState; post: LotrState; card?: string }
 
 interface Piece { id: number; node: ReactNode }
@@ -107,6 +109,9 @@ function movesOf(evs: LotrEvent[]): LotrEvent[][] {
 
 export interface CatchUp { rows: MoveSummary[]; watchMs: number | null }
 
+/** How long the token the other player kept stays in its window, as long as PP1 has to be read; a tap moves on. */
+const KEEP_TELL = 2900
+
 /**
  * `view`: where the player is. On the table every beat plays; on the map tab map beats play in place and the others
  * wait; anywhere else (a read, Everything played, a menu) the queue waits until the player is back.
@@ -120,6 +125,8 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
   const [busy, setBusy] = useState(false)
   const [popup, setPopup] = useState<{ s: MoveSummary; ms: number; key: number; from: Box | null; closing?: boolean } | null>(null)
   const popupUp = useRef(false)
+  const [keeping, setKeeping] = useState<{ by: string; token: TokenPower; options: TokenPower[] } | null>(null)
+  const keepUp = useRef(false)
   const dealing = useRef(false)
   const [catchUp, setCatchUp] = useState<CatchUp | null>(null)
   const [sheet, setSheet] = useState<SheetState | null>(null)
@@ -236,13 +243,14 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
         if (ev.kind === 'landmark') card = undefined
         const tell = i === 0 && (ev.kind === 'take' || ev.kind === 'landmark') && ev.by === them ? summarize(m, gs, me) : null
         if (tell) queue.current.push({ ev: { kind: 'popup', s: tell, ...(ev.kind === 'take' ? { slot: ev.slot } : {}) }, pre, post: gs, card })
+        if (ev.kind === 'keep' && ev.by === them) queue.current.push({ ev: { kind: 'keepTell', by: ev.by, token: ev.token, options: ev.options }, pre, post: gs, card })
         queue.current.push({ ev, pre, post: gs, card })
       })
     }
     // a new event finishes the beat in progress at its end state (design's order note), but the popup keeps its time:
     // the other player choosing a Region a second later mustn't take it away before it's been read. Nor can a move cut a
     // chapter's opening and deal: ending that beat early would show the new table under them
-    if (wasRunning && !popupUp.current && !dealing.current) finishCurrent()
+    if (wasRunning && !popupUp.current && !keepUp.current && !dealing.current) finishCurrent()
     // M41: two or more of their moves waiting (v3; three before): the summary first, Watch (2.5×) or Show the table
     if (hidden.current) missed.current.push(...theirMoves)
     // a batch of two or more of their moves at once is a return too (a reconnect)
@@ -262,6 +270,7 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
     switch (b.ev.kind) {
       case 'take': return 900
       case 'popup': return 1200 * 2.5
+      case 'keepTell': return KEEP_TELL
       case 'quest': return walkMs((b.ev as Extract<LotrEvent, { kind: 'quest' }>).to - (b.ev as Extract<LotrEvent, { kind: 'quest' }>).from) + 180
       case 'coins': return 800
       default: return MAP_KINDS.includes(b.ev.kind) ? 1600 : 500
@@ -323,6 +332,8 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
     setPieces([])
     setPopup(null)
     popupUp.current = false
+    setKeeping(null)
+    keepUp.current = false
     sheetRef.current = null
     setSheet(null)
     finish()
@@ -501,6 +512,7 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
       case 'loseCoin': return beatLoseCoin(ev.victim)
       case 'quest': return beatQuest(ev)
       case 'bonus': return beatBonus(ev)
+      case 'keepTell': keepUp.current = true; setKeeping({ by: ev.by, token: ev.token, options: ev.options }); return KEEP_TELL
       case 'keep': return beatKeep(ev.by, ev.token, ev.options)
       case 'discardGrey': return beatGrey(ev.by, ev.cardId)
       case 'fromDiscard': return beatFromDiscard(ev.by, ev.cardId)
@@ -723,7 +735,10 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
     const cb = chips ? boxIn(root, chips) : null
     const tx = last ? last.x + last.w + 5 + 13 : cb ? cb.x + 13 : F.W / 2
     const ty = last ? last.cy : cb ? cb.cy : F.H - 40
-    const sheet = yours ? root?.querySelector('[data-choice]') : null
+    // the other player's token leaves the window it was shown in just as yours does (the user's call)
+    const told = keepUp.current
+    keepUp.current = false
+    const sheet = yours || told ? root?.querySelector('[data-choice]') : null
     const g = tokenGeom(F, options.length)
     const seal = (t: TokenPower, s: number, on: boolean) => <Seal race={t === 'hobbitsEagle' ? 'eagle' : TOKENS[t].race} s={s} on={on} label={RACE_NAME[TOKENS[t].race]} />
     const fly = (kb: Box, s: number) => put(900, <Fx x={kb.x} y={kb.y} z={95} play={el => {
@@ -739,7 +754,7 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
       const panel = sheet.firstElementChild
       an(panel?.firstElementChild, [{ opacity: 1 }, { opacity: 0 }], 300, 500, 'linear')
       ;[panel?.lastElementChild, sheet.children[1], sheet.children[2]].forEach(el => an(el, [{ transform: 'none' }, { transform: `translateY(${F.H}px)` }], 300, 500, 'slide'))
-      at(820, () => { const f = handoff.current; handoff.current = null; f?.() })
+      at(820, () => { const f = handoff.current; handoff.current = null; f?.(); if (told) setKeeping(null) })
     } else {
       const s = (F.c ? 76 : 96) * (options.length > 2 ? 0.8 : 1)
       const y = F.H * 0.4
@@ -881,5 +896,5 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
     ? { ...shown, road: roadOf(pre), coins: Object.fromEntries(pre.seatOrder.map(id => [id, pre.players[id]?.coins ?? 0])), lit: litKeys(pre), layout: pre.layout,
         chapter: pre.chapter, players: playersOf(pre), myTurn: pre.turn === me && pre.phase === 'playing' }
     : shown
-  return { shown: shownNow, pieces, busy: busy || !!pre, popup, closePopup, catchUp, watch, showTable, flush: showTable, sheet, mapAnim, mapStill, board, skip, markChoice, fromRead, skipOpening, handOff }
+  return { shown: shownNow, pieces, busy: busy || !!pre, popup, closePopup, keeping, closeKeep: finishCurrent, catchUp, watch, showTable, flush: showTable, sheet, mapAnim, mapStill, board, skip, markChoice, fromRead, skipOpening, handOff }
 }
