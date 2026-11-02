@@ -3,9 +3,10 @@ import { COMMIT_CHANGES } from './changesLabData'
 import { LOTR_LAB_ENTRIES } from './lotrLabScenarios'
 import { DUEL_LAB_ENTRIES } from './duelLabScenarios'
 import { JLD_SCENARIOS } from './dcJldLabScenarios'
+import { SCENARIOS as DC_SCENARIOS } from './dcLabScenarios'
 import { HARMONIES_LAB_ENTRIES } from './harmoniesLabScenarios'
 
-const ENTRIES = { lotr: LOTR_LAB_ENTRIES, duel: DUEL_LAB_ENTRIES, jld: JLD_SCENARIOS, harmonies: HARMONIES_LAB_ENTRIES }
+const ENTRIES = { lotr: LOTR_LAB_ENTRIES, duel: DUEL_LAB_ENTRIES, jld: JLD_SCENARIOS, dc: DC_SCENARIOS, harmonies: HARMONIES_LAB_ENTRIES }
 
 describe("the changes lab's list", () => {
   it('each commit has one entry, newest first', () => {

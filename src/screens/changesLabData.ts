@@ -1,9 +1,9 @@
 // The changes lab's list (/#/changes): what each commit changed that can be seen, newest first, and where to try it. A
 // new commit with something to see gets an entry here, in the same commit (CLAUDE.md, "Docs"). A commit can't name its
 // own hash, so `hash` is filled in by the next entry; the decision number is what identifies an entry.
-export type LabId = 'lotr' | 'duel' | 'jld' | 'harmonies'
+export type LabId = 'lotr' | 'duel' | 'jld' | 'dc' | 'harmonies'
 
-/** One place to try a change: a situation in a game's motion lab (lotrLabScenarios, duelLabScenarios, dcJldLabScenarios, harmoniesLabScenarios; tested). */
+/** One place to try a change: a situation in a game's motion lab (lotrLabScenarios, duelLabScenarios, dcJldLabScenarios, dcLabScenarios, harmoniesLabScenarios; tested). */
 export interface ChangeTry {
   label: string
   lab: LabId
@@ -37,7 +37,21 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 228, date: '2026-11-02',
+    decision: 229, date: '2026-11-02',
+    subject: 'DC: the base set’s situations open in the changes lab, and its debugging panel no longer takes the ribbon’s taps',
+    changes: [
+      {
+        title: 'The base set’s ribbon opens',
+        was: 'The changes lab only offered the ribbon in Justice League Dark, and in the base set’s lab the debugging panel sat over the top of the screen and took taps meant for the ribbon.',
+        what: 'The base set’s situations open here like any other, and its lab has no debugging panel (?dcmotion brings it back). #228’s base-set tries are all in its list now too.',
+        tries: [
+          { label: 'Open the ribbon', lab: 'dc', entry: 'ribbon', look: 'Run and wait for Sam’s four moves. Tap the dark band across the screen: it opens into the cards in full, numbered in the order played. Tap one to read it and Back: the sheet is still there. Tap WHAT THEY DID for the log, then swipe down or tap above the sheet to close it.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 228, hash: '78feb88', date: '2026-11-02',
     subject: 'DC, both sets: attacks you can play on through, Play All, what happened to you, the ribbon, the final count, S23 sizes',
     changes: [
       {
@@ -46,8 +60,8 @@ export const COMMIT_CHANGES: CommitChanges[] = [
         what: 'You keep playing and buying while they answer. END TURN says who it waits for and comes back once they have.',
         tries: [
           { label: 'Attack and carry on', lab: 'jld', entry: 'jld-attack-play-on', look: 'Run. Dreamstone and then the Punch should both land while the others are still answering. Untick Others answer and Run again, then go to the rack: END TURN should read WAITING ON 3.' },
+          { label: 'Base set: attack and carry on', lab: 'dc', entry: 'attack-play-on', look: 'Run. Bane, the Punch and the Kick should all go through while they answer.' },
         ],
-        links: [{ label: 'The same in the base set', href: '#/dc-lab', look: 'Pick 22, Attacking, and playing on, and Run. Bane, the Punch and the Kick should all go through while they answer.' }],
       },
       {
         title: 'Everyone hit, at once',
@@ -55,8 +69,8 @@ export const COMMIT_CHANGES: CommitChanges[] = [
         what: 'INCOMING! comes to you as the attack is played, with who is still deciding in the line under it. Everyone hit then makes the effect’s choice together.',
         tries: [
           { label: 'No Defense', lab: 'jld', entry: 'jld-attack-no-defense', look: 'Run. INCOMING! should come up at once, saying NO DEFENSE IN HAND, without waiting for Priya.' },
+          { label: 'Base set: no Defense', lab: 'dc', entry: 'attack-no-defense', look: 'Run. INCOMING! should come up at once. Tap TAKE IT: you should choose your card to discard straight after.' },
         ],
-        links: [{ label: 'The same in the base set', href: '#/dc-lab', look: 'Pick 23, No Defense: you hear it at once, and Run. Tap TAKE IT: you should choose your card to discard straight after.' }],
       },
       {
         title: 'Play All',
@@ -64,8 +78,8 @@ export const COMMIT_CHANGES: CommitChanges[] = [
         what: 'PLAY ALL beside the rack button plays your hand one card after another. It stops for a card that asks something and goes on after your answer.',
         tries: [
           { label: 'Play your hand', lab: 'jld', entry: 'jld-play-all', look: 'Hide the panel and tap PLAY ALL. The cards should fly one by one. Mystic Ritual asks about Surging; answer, and the rest should follow. The Weakness stays in your hand.' },
+          { label: 'Base set: play your hand', lab: 'dc', entry: 'play-all', look: 'Hide the panel and tap PLAY ALL. The Penguin asks you to discard two; answer, and the rest should play. STOP halts it.' },
         ],
-        links: [{ label: 'The same in the base set', href: '#/dc-lab', look: 'Pick 21, Play All, hide the panel and tap PLAY ALL. The Penguin asks you to discard two; answer, and the rest should play. STOP halts it.' }],
       },
       {
         title: 'What happened to you',
@@ -73,8 +87,8 @@ export const COMMIT_CHANGES: CommitChanges[] = [
         what: 'A panel lists what someone else’s card did to your cards and whose card it was, and stays until you tap OK. Cards you picked yourself aren’t on it.',
         tries: [
           { label: 'Nergal hits you', lab: 'jld', entry: 'jld-happened', look: 'Run and tap TAKE IT. Once the top card has been shown, WHAT HAPPENED TO YOU should list the Weaknesses you gained, under Sam’s Nergal.' },
+          { label: 'Base set: Poison Ivy hits you', lab: 'dc', entry: 'happened', look: 'Run and tap TAKE IT. The panel should list your discarded top card and the Weakness, under Sam’s Poison Ivy.' },
         ],
-        links: [{ label: 'The same in the base set', href: '#/dc-lab', look: 'Pick 24, What it did to you, Run and tap TAKE IT. The panel should list your discarded top card and the Weakness, under Sam’s Poison Ivy.' }],
       },
       {
         title: 'What they bought, and the log',
@@ -82,6 +96,7 @@ export const COMMIT_CHANGES: CommitChanges[] = [
         what: 'Their last turn shows over the top of the screen for a few seconds. LOG beside the seats opens everything that’s happened, turn by turn, on any screen. Tap a row to read its card.',
         tries: [
           { label: 'Sam buys two', lab: 'jld', entry: 'jld-recap', look: 'Run. When Sam’s turn ends, SAM’S LAST TURN should show the two cards with BOUGHT under them. Tap it for the log.' },
+          { label: 'Base set: Sam buys two', lab: 'dc', entry: 'recap', look: 'Run. When Sam’s turn ends, SAM’S LAST TURN should show Robin and a Kick with BOUGHT under them. Tap it for the log.' },
         ],
       },
       {
@@ -90,8 +105,8 @@ export const COMMIT_CHANGES: CommitChanges[] = [
         what: 'The base set has the ribbon: the cards, the latest in gold with what it did, what they bought, their Power. Tap it for the cards in full, and WHAT THEY DID for the log (in both sets).',
         tries: [
           { label: 'The log tab here too', lab: 'jld', entry: 'jld-watch-ribbon', look: 'Run, hide the panel and tap the ribbon, then WHAT THEY DID. You should see each thing Sam did, newest turn first.' },
+          { label: 'Base set: open the ribbon', lab: 'dc', entry: 'ribbon', look: 'Run and wait for Sam’s four moves. Tap the dark band across the screen: it opens into the cards in full. Tap WHAT THEY DID for the log; tap a card or a row to read it.' },
         ],
-        links: [{ label: 'The base set’s ribbon', href: '#/dc-lab', look: 'Pick 26, The ribbon and the log, and Run. Tap the band across the screen when it’s done, then WHAT THEY DID.' }],
       },
       {
         title: 'The final count',
@@ -99,8 +114,8 @@ export const COMMIT_CHANGES: CommitChanges[] = [
         what: 'The screen goes dark and each kind of card is counted into each row, the rows changing places as the lead changes, the Super-Villains last. Then AND THE WINNER IS…, the trembling, and the winner. A tap skips it.',
         tries: [
           { label: 'The whole count', lab: 'jld', entry: 'jld-final-count', look: 'Run and wait about 16 seconds. Tap nothing until the winner has landed.' },
+          { label: 'Base set: the whole count', lab: 'dc', entry: 'the-end', look: 'Run and wait about 16 seconds. It ends on THE END.' },
         ],
-        links: [{ label: 'The same in the base set', href: '#/dc-lab', look: 'Pick 20, The end, Run and wait. It ends on THE END.' }],
       },
       {
         title: 'Sizes on a Galaxy S23',
@@ -108,8 +123,8 @@ export const COMMIT_CHANGES: CommitChanges[] = [
         what: 'Hand cards take the height there is, watching drops the words the ribbon repeats, lists scroll inside their frame instead of being cut, and the seats and bars tighten. Checked at 360 wide and 780, 720 and 640 high.',
         tries: [
           { label: 'Five seats', lab: 'jld', entry: 'jld-five-seats', look: 'Hide the panel. Five seats and LOG should all fit, with every word on your first hand card readable.' },
+          { label: 'Base set: five seats', lab: 'dc', entry: 'five-seats', look: 'Hide the panel, then Run to see the seats on someone else’s turn: LOG should stay on the screen.' },
         ],
-        links: [{ label: 'The base set’s five seats', href: '#/dc-lab', look: 'Pick 27, Five at the table, and hide the panel. Then Run to see the seats on someone else’s turn: LOG should stay on the screen.' }],
       },
     ],
   },

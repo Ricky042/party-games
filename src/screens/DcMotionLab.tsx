@@ -2,7 +2,8 @@
 // local table (no Firebase, no room), set up in each of the situations Claude Design animated (dcLabScenarios.ts,
 // dcJldLabScenarios.ts), to compare the live motion with its drawings. Pick a
 // situation, tap ▶: the steps play through the real engine. Everything also works by hand, from any seat.
-// Justice League Dark's lab draws no motion monitor unless asked for (?dcmotion, or localStorage.dcMotionDebug = '1').
+// Neither lab draws the motion monitor unless asked for (?dcmotion, or localStorage.dcMotionDebug = '1'): it sits over the
+// top of the screen and takes the taps meant for what's under it (#219, #229).
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { DcAnswer, DcState } from '../types/dc'
@@ -91,7 +92,7 @@ export function DcMotionLabView({ jld, initial, guide, notes }: { jld: boolean; 
     <div>
       {st.phase === 'ended'
         ? <DcEndScreen key={`${round}-${me}`} game={game} />
-        : <DcGameScreen key={`${round}-${me}`} game={game} lab={{ view: sc.view, reduced, ...(jld ? { monitor: false as const } : {}) }} />}
+        : <DcGameScreen key={`${round}-${me}`} game={game} lab={{ view: sc.view, reduced, monitor: false }} />}
 
       {open ? (
         <div style={{ position: 'fixed', left: 8, right: 8, bottom: 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 8px)', zIndex: 95,
