@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DcAnswer, DcPrompt, DcState } from '../types/dc'
 import {
-  answerDc, baseId, buildDcPlayer, buildInitialDcState, buyCard, canAct, cardOf, dcPatch, defaultAnswer, endTurn, fivesOf, normalizeDc, ownedCards, undoTo, undoable,
+  answerDc, answerNext, baseId, buildDcPlayer, buildInitialDcState, buyCard, canAct, cardOf, dcPatch, defaultAnswer, endTurn, fivesOf, liveLog, normalizeDc, ownedCards, settleDc, undoTo, undoable, vpGroups, waitingOn,
   playAll, playCard, priceOf, riddlerGain, startDc, vpOf,
 } from './dcLogic'
 import { MAIN_DECK } from '../data/dcCards'
@@ -171,17 +171,18 @@ describe('DC: attacks and defences', () => {
   it('Bane: a Defense avoids it; the others choose a card to discard', () => {
     let st = table(3, { p0: ['bane#0'], p1: ['lassoOfTruth#0', 'punch#20'], p2: ['punch#21', 'kidFlash#0'] })
     st = playCard(st, 'p0', 'bane#0')!
-    expect(st.pending!.prompts.p1.kind).toBe('defend')
-    expect(st.pending!.prompts.p2).toBeUndefined()
-    expect(canAct(st, 'p0')).toBe(false)
+    expect(st.bg!.pending!.prompts.p1.kind).toBe('defend')
+    expect(st.bg!.pending!.prompts.p2).toBeUndefined()
     st = answerDc(st, 'p1', { cards: ['lassoOfTruth#0'] })!
+    st = settleDc(st)!
     expect(st.players.p1.discard).toContain('lassoOfTruth#0')
-    expect(st.pending!.prompts.p2.kind).toBe('choose')
-    expect(st.pending!.prompts.p1).toBeUndefined()
+    expect(st.bg!.pending!.prompts.p2.kind).toBe('choose')
+    expect(st.bg!.pending!.prompts.p1).toBeUndefined()
     expect(answerDc(st, 'p2', { cards: ['punch#0'] })).toBeNull()
     st = answerDc(st, 'p2', { cards: ['kidFlash#0'] })!
+    st = settleDc(st)!
     expect(st.players.p2.discard).toContain('kidFlash#0')
-    expect(st.pending).toBeUndefined()
+    expect(st.bg).toBeUndefined()
     expect(st.turn!.power).toBe(2)
   })
 
@@ -189,8 +190,10 @@ describe('DC: attacks and defences', () => {
     let st = table(3, { p0: ['scarecrow#0'], p1: ['blueBeetle#0'], p2: ['superSpeed#0'] })
     st = playCard(st, 'p0', 'scarecrow#0')!
     st = answerDc(st, 'p1', { cards: ['blueBeetle#0'] })!
-    expect(st.pending).toBeDefined()
+    expect(st.bg!.pending).toBeDefined()
+    expect(settleDc(st)).toBeNull()
     st = answerDc(st, 'p2', { cards: [] })!
+    st = settleDc(st)!
     expect(st.players.p1.hand).toContain('blueBeetle#0')
     expect(st.players.p1.discard.some(c => baseId(c) === 'weakness')).toBe(false)
     expect(st.players.p2.discard.some(c => baseId(c) === 'weakness')).toBe(true)
@@ -201,8 +204,63 @@ describe('DC: attacks and defences', () => {
     st = playCard(st, 'p0', 'scarecrow#0')!
     const a = answerDc(st, 'p1', { cards: [] })!
     const b = answerDc(st, 'p2', { cards: [] })!
-    expect(Object.keys(dcPatch(st, a))).toEqual(['pending/answers/p1'])
-    expect(Object.keys(dcPatch(st, b))).toEqual(['pending/answers/p2'])
+    expect(Object.keys(dcPatch(st, a))).toEqual(['bg/pending/answers/p1'])
+    expect(Object.keys(dcPatch(st, b))).toEqual(['bg/pending/answers/p2'])
+  })
+
+  it('the attacker keeps playing and buying while the players attacked answer; End turn waits', () => {
+    let st = table(3, { p0: ['scarecrow#0', 'superStrength#0'], p1: ['blueBeetle#0'], p2: ['superSpeed#0'] })
+    st = playCard(st, 'p0', 'scarecrow#0')!
+    expect(canAct(st, 'p0')).toBe(true)
+    expect(waitingOn(st).sort()).toEqual(['p1', 'p2'])
+    expect(endTurn(st, 'p0')).toBeNull()
+    st = playCard(st, 'p0', 'superStrength#0')!
+    expect(st.turn!.power).toBe(7)
+    // an answer written meanwhile survives the attacker's next move, and the move touches nothing of the track
+    const moved = buyCard(st, 'p0', { from: 'kick' })!
+    expect(Object.keys(dcPatch(st, moved)).filter(k => k.startsWith('bg'))).toEqual([])
+    st = moved
+    st = answerDc(st, 'p1', { cards: ['blueBeetle#0'] })!
+    expect(endTurn(st, 'p0')).toBeNull()
+    st = answerDc(st, 'p2', { cards: [] })!
+    st = settleDc(st)!
+    expect(st.bg).toBeUndefined()
+    expect(st.players.p2.discard.some(c => baseId(c) === 'weakness')).toBe(true)
+    expect(endTurn(st, 'p0')).not.toBeNull()
+  })
+
+  it('a second attack waits behind the first, in the order played', () => {
+    let st = table(2, { p0: ['scarecrow#0', 'bane#0'], p1: ['blueBeetle#0', 'punch#20'] })
+    st = playCard(st, 'p0', 'scarecrow#0')!
+    st = playCard(st, 'p0', 'bane#0')!
+    expect(st.bg!.pending!.cont.data?.cardId).toBe('scarecrow')
+    st = answerDc(st, 'p1', { cards: ['blueBeetle#0'] })!
+    st = settleDc(st)!
+    expect(st.bg!.pending!.cont.data?.cardId).toBe('bane')
+    st = answerDc(st, 'p1', { cards: ['blueBeetle#0'] })!
+    st = settleDc(st)!
+    expect(st.bg).toBeUndefined()
+  })
+
+  it('no undo across an attack that is still being answered', () => {
+    let st = table(2, { p0: ['punch#30', 'scarecrow#0', 'punch#31'], p1: ['blueBeetle#0'] })
+    const before = st
+    st = playCard(st, 'p0', 'punch#30')!
+    expect(undoable(before, st, 'p0')).toBe(true)
+    st = playCard(st, 'p0', 'scarecrow#0')!
+    const during = playCard(st, 'p0', 'punch#31')!
+    expect(undoable(st, during, 'p0')).toBe(false)
+    expect(undoTo(before, during, 'p0')).toBeNull()
+  })
+
+  it('the attack track survives Firebase dropping its empty lists', () => {
+    let st = table(2, { p0: ['scarecrow#0'], p1: ['blueBeetle#0'] })
+    st = playCard(st, 'p0', 'scarecrow#0')!
+    const back = normalizeDc(JSON.parse(JSON.stringify({ ...st, bg: { pending: st.bg!.pending } })))
+    expect(back.bg!.queue).toEqual([])
+    expect(back.bg!.pending!.answers).toEqual({})
+    const answered = answerDc(back, 'p1', { cards: [] })!
+    expect(settleDc(answered)!.bg).toBeUndefined()
   })
 })
 
@@ -290,7 +348,7 @@ describe('DC: Firebase', () => {
     }
     const back = normalizeDc(strip(JSON.parse(JSON.stringify(st))))
     expect(back.players.p2.hand).toEqual([])
-    expect(back.pending!.prompts.p1.cards).toEqual(['lassoOfTruth#0'])
+    expect(back.bg!.pending!.prompts.p1.cards).toEqual(['lassoOfTruth#0'])
     expect(answerDc(back, 'p1', { cards: [] })).not.toBeNull()
   })
 })
@@ -306,9 +364,9 @@ describe('DC: whole games', () => {
       const stack: DcState[] = []
       while (st.phase === 'playing') {
         if (++moves > 6000) throw new Error(`game ${g} did not end`)
-        if (st.pending) {
-          const pid = Object.keys(st.pending.prompts).find(id => !st.pending!.answers[id])!
-          const next = answerDc(st, pid, randomAnswer(st.pending.prompts[pid], r))
+        // an attack being answered: sometimes its target answers, sometimes the attacker plays on meanwhile
+        if (waitingOn(st).length && (!canAct(st, st.turn!.pid) || r() < 0.5)) {
+          const next = answerNext(st, pr => randomAnswer(pr, r))
           if (!next) throw new Error(`game ${g}: a random answer was refused`)
           st = next
         } else {
@@ -366,7 +424,7 @@ describe('DC: the log the motion reads', () => {
     for (let g = 0; g < 10; g++) {
       let st = startDc(lobby(3), g * 31) as DcState
       for (let i = 0; i < 400 && st.phase === 'playing'; i++) {
-        if (st.pending) { const pid = Object.keys(st.pending.prompts).find(id => !st.pending!.answers[id])!; st = answerDc(st, pid, defaultAnswer(st.pending.prompts[pid]))!; continue }
+        if (waitingOn(st).length) { st = answerNext(st, defaultAnswer)!; continue }
         const pid = st.turn!.pid
         st = (st.players[pid].hand.length ? playCard(st, pid, st.players[pid].hand[0]) : null) ?? endTurn(st, pid) ?? st
         for (const e of st.log) if (e.kind === 'reveal') expect(e.by).toBe('')
@@ -414,5 +472,37 @@ describe('DC: undo', () => {
     st = undoTo(start, st, 'p0')!
     expect(st.players.p0.hand.sort()).toEqual(['heatVision#0', 'vulnerability#0'])
     expect(st.destroyed).not.toContain('vulnerability#0')
+  })
+})
+
+describe('DC: reading the log', () => {
+  it('what an undo took back is gone from the log read, and the rest stays', () => {
+    let st = table(2, { p0: ['punch#30', 'superStrength#0'] })
+    st = playCard(st, 'p0', 'punch#30')!
+    const before = st
+    st = playCard(st, 'p0', 'superStrength#0')!
+    st = buyCard(st, 'p0', { from: 'kick' })!
+    st = undoTo(before, st, 'p0')!
+    const live = liveLog(st.log).filter(e => e.kind === 'play' || e.kind === 'buy').map(e => e.card)
+    expect(live).toEqual(['punch#30'])
+  })
+
+  it('the final count\'s groups add up to the VP, whatever the set', () => {
+    for (let g = 0; g < 6; g++) {
+      const r = lcg(g + 77)
+      let st = startDc(lobby(3), g * 13) as DcState
+      for (let i = 0; i < 800 && st.phase === 'playing'; i++) {
+        if (waitingOn(st).length) { st = answerNext(st, pr => randomAnswer(pr, r)) ?? st; continue }
+        const pid = st.turn!.pid
+        const hand = st.players[pid].hand
+        const opts = [{ from: 'superVillain' as const }, ...st.lineUp.filter(Boolean).map(inst => ({ from: 'lineUp' as const, inst }))]
+        const ok = opts.filter(b => { const c = priceOf(st, b); return c !== null && c <= st.turn!.power })
+        st = (hand.length ? playCard(st, pid, hand[0]) : ok.length ? buyCard(st, pid, ok[0]) : null) ?? endTurn(st, pid) ?? st
+      }
+      for (const pid of st.seatOrder) {
+        const sum = vpGroups(st.players[pid], false).reduce((n, x) => n + x.vp, 0)
+        expect(sum).toBe(vpOf(ownedCards(st.players[pid])))
+      }
+    }
   })
 })

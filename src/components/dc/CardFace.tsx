@@ -186,7 +186,7 @@ export function CardFace(p: CardFaceProps) {
     return (
       // On the rack a row takes its share of the screen (no cap); read-only rows keep 46-60 (two lines: name 19 + text 14
       // + padding and borders). Type and art scale with the row's height (cqh), never below the drawn sizes.
-      <div {...common} style={{ flex: '1 1 0', minHeight: readOnly ? 46 : 44, ...(readOnly ? { maxHeight: 60 } : {}), containerType: 'size', display: 'flex', alignItems: 'stretch', background: L.ground,
+      <div {...common} style={{ flex: '1 1 0', minHeight: readOnly ? 46 : 44, ...(readOnly ? { maxHeight: 84 } : {}), containerType: 'size', display: 'flex', alignItems: 'stretch', background: L.ground,
         border: '2px solid ' + L.edge, borderRadius: radius.tile, boxShadow: shadow.tile, overflow: 'hidden', opacity: p.dim || (p.need && p.need > 0 && !p.seal) ? 0.6 : 1, ...p.style }}>
         <div style={costBox('clamp(38px, 42cqh, 50px)', 'auto', 'clamp(' + size.costRow + 'px, 30cqh, 34px)', 2, L.tf)}>{card.cost}</div>
         <CardArt cardId={card.id} type={card.type} iconSize={52} fit style={{ height: '100%', aspectRatio: '1 / 1', minWidth: 66, maxWidth: '30%', flex: 'none', borderRight: '2px solid ' + L.edge }} />

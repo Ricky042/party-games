@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DcAnswer, DcPrompt, DcState } from '../../types/dc'
 import {
-  answerDc, baseId, buildDcPlayer, buildInitialDcState, buyCard, canAct, cardOf, dcAbilities, endTurn, normalizeDc,
+  answerDc, answerNext, baseId, buildDcPlayer, buildInitialDcState, buyCard, canAct, cardOf, dcAbilities, endTurn, normalizeDc, settleDc, waitingOn,
   ownedCards, playCard, priceOf, setDcOptions, startDc, undoTo, undoable, activateDcAbility,
 } from '../dcLogic'
 import { JLD_MAIN_DECK, JLD_TRANSFORMED } from '../../data/dcJldCards'
@@ -64,9 +64,8 @@ function randomAnswer(pr: DcPrompt, r: () => number): DcAnswer {
 }
 
 const answerSomeone = (st: DcState, r: () => number) => {
-  const pid = Object.keys(st.pending!.prompts).find(id => !st.pending!.answers[id])!
-  const next = answerDc(st, pid, randomAnswer(st.pending!.prompts[pid], r))
-  if (!next) throw new Error(`a random answer was refused: ${JSON.stringify(st.pending!.prompts[pid]).slice(0, 300)}`)
+  const next = answerNext(st, pr => randomAnswer(pr, r))
+  if (!next) throw new Error(`a random answer was refused: ${JSON.stringify(st.pending ?? st.bg?.pending).slice(0, 300)}`)
   return next
 }
 
@@ -162,7 +161,7 @@ describe('Justice League Dark: the rulebook examples', () => {
   it('Enchantress Transforms as a Defense and the attacker Seals the Attack card (p. 13)', () => {
     let st = table({ p0: ['dreamstone#0'], p1: ['enchantressDzamor#0'] })
     st = playCard(st, 'p0', 'dreamstone#0')!
-    st = answerDc(st, 'p1', { cards: ['enchantressDzamor#0'] })!
+    st = settleDc(answerDc(st, 'p1', { cards: ['enchantressDzamor#0'] })!)!
     expect(st.players.p1.scorePile).toContain('enchantressDzamor#0')
     expect(st.players.p1.hand.some(c => baseId(c) === 'juneMooneFreelancer')).toBe(true)
     expect(st.players.p0.scorePile).toContain('dreamstone#0')
@@ -321,7 +320,8 @@ describe('Justice League Dark: whole games', () => {
       const stack: DcState[] = []
       while (st.phase === 'playing') {
         if (++moves > 8000) throw new Error(`game ${g} did not end`)
-        if (st.pending) st = answerSomeone(st, r)
+        // an attack being answered: sometimes its target answers, sometimes the attacker plays on meanwhile
+        if (waitingOn(st).length && (!canAct(st, st.turn?.pid ?? '') || r() < 0.5)) st = answerSomeone(st, r)
         else {
           const pid = st.turn!.pid
           const p = st.players[pid]
@@ -377,14 +377,14 @@ describe('Justice League Dark: every card', () => {
         let next = playCard(st, 'p0', inst)
         if (!next) continue // e.g. a Weakness without two other cards
         st = next
-        for (let i = 0; i < 60 && st.pending; i++) st = answerSomeone(st, r)
-        expect(st.pending, `${id}: still asking`).toBeUndefined()
+        for (let i = 0; i < 60 && waitingOn(st).length; i++) st = answerSomeone(st, r)
+        expect(waitingOn(st), `${id}: still asking`).toEqual([])
         const all = allCards(st)
         expect(new Set(all).size, `${id}: a card in two places`).toBe(all.length)
         expect(all.length, `${id}: cards lost or copied`).toBe(count)
         next = endTurn(st, 'p0')
         if (next) st = next
-        for (let i = 0; i < 60 && st.pending; i++) st = answerSomeone(st, r)
+        for (let i = 0; i < 60 && waitingOn(st).length; i++) st = answerSomeone(st, r)
         expect(allCards(st).length, `${id}: after the turn`).toBe(count)
       }
     }
@@ -398,12 +398,12 @@ describe('Justice League Dark: every card', () => {
         st.turn!.power = 20
         const count = allCards(st).length
         st = buyCard(st, 'p0', { from: 'superVillain' })!
-        for (let i = 0; i < 60 && st.pending; i++) st = answerSomeone(st, r)
+        for (let i = 0; i < 60 && waitingOn(st).length; i++) st = answerSomeone(st, r)
         // the next one up is this Nemesis again, face down: its First Appearance at the end of the turn
         st.superVillains.unshift(st.players.p0.scorePile.splice(st.players.p0.scorePile.indexOf(`${nem.id}#0`), 1)[0])
         st = endTurn(st, 'p0')!
-        for (let i = 0; i < 60 && st.pending; i++) st = answerSomeone(st, r)
-        expect(st.pending, `${nem.id}: still asking`).toBeUndefined()
+        for (let i = 0; i < 60 && waitingOn(st).length; i++) st = answerSomeone(st, r)
+        expect(waitingOn(st), `${nem.id}: still asking`).toEqual([])
         const all = allCards(st)
         expect(new Set(all).size, `${nem.id}: a card in two places`).toBe(all.length)
         expect(all.length, `${nem.id}: cards lost or copied`).toBe(count)
@@ -416,3 +416,24 @@ function shuffleWith<T>(r: () => number, a: T[]): T[] {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] }
   return a
 }
+
+describe('Justice League Dark: attacks on every phone at once', () => {
+  it('two Defenses that ask something ask together, and each player carries on with their own', () => {
+    let st = started(3, 9)
+    st.players.p0.hand = ['dreamstone#0']
+    st.players.p1.hand = ['raeppasid#0']
+    st.players.p2.hand = ['khalidNassour#0']
+    st.players.p1.discard = ['ember#0']
+    st.players.p2.discard = ['nickNecro#0']
+    st = playCard(st, 'p0', 'dreamstone#0')!
+    expect(canAct(st, 'p0')).toBe(true)
+    st = answerDc(st, 'p1', { cards: ['raeppasid#0'] })!
+    st = settleDc(answerDc(st, 'p2', { cards: ['khalidNassour#0'] })!)!
+    expect(waitingOn(st).sort()).toEqual(['p1', 'p2'])
+    st = answerDc(st, 'p1', { cards: ['ember#0'] })!
+    st = settleDc(answerDc(st, 'p2', { cards: ['nickNecro#0'] })!)!
+    expect(st.players.p1.deck[st.players.p1.deck.length - 1]).toBe('ember#0')
+    expect(st.players.p2.scorePile).toContain('nickNecro#0')
+    expect(st.bg).toBeUndefined()
+  })
+})

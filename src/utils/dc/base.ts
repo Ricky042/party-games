@@ -533,7 +533,7 @@ function firstAppearance(st: DcState, cont: DcCont, answers?: Record<string, DcA
       return ask(st, id, '', each((_, p) => ({ kind: 'choose', min: 1, max: 1, cards: p.hand.filter(c => cardOf(c).cost >= 1),
         text: 'The Anti-Monitor appears: choose a card with cost 1 or more from your hand to add to the Line-Up.' })), goOn('fa2'))
     case 'antiMonitor/fa2':
-      for (const [f, a] of Object.entries(answersOf(cont, answers))) for (const c of a.cards) if (remove(P(st, f).hand, c)) st.lineUp.push(c)
+      for (const [f, a] of Object.entries(answersOf(cont, answers))) for (const c of a.cards) if (remove(P(st, f).hand, c)) { st.lineUp.push(c); log(st, 'pass', f, c) }
       return
     case 'atrocitus/fa':
       for (const f of hits) {
@@ -581,7 +581,7 @@ function firstAppearance(st: DcState, cont: DcCont, answers?: Record<string, DcA
         pool.push(...cs)
       }
       pool = shuffle(st, pool)
-      for (const [f, n] of counts) P(st, f).hand.push(...pool.splice(0, n))
+      for (const [f, n] of counts) for (const c of pool.splice(0, n)) { P(st, f).hand.push(c); log(st, 'swap', f, c) }
       return
     }
     case 'captainCold/fa':
@@ -612,6 +612,7 @@ function firstAppearance(st: DcState, cont: DcCont, answers?: Record<string, DcA
         if (!c || !remove(P(st, f).hand, c)) continue
         const to = leftOf(st, f)
         P(st, to).discard.push(c)
+        log(st, 'pass', f, c, to)
         if (cardOf(c).cost >= 1 && hits.includes(to)) gainWeakness(st, to, true)
       }
       return

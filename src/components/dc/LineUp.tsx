@@ -1,5 +1,6 @@
 import React from 'react';
 import type { CardFaceData } from './types';
+import { viewW } from '../../design/simulate';
 import { CardFace } from './CardFace';
 import { CardArt } from './CardArt';
 import { RollingNumber } from './motion/RollingNumber';
@@ -42,9 +43,9 @@ export function LineUp(p: LineUpProps) {
   const sv = p.superVillain;
   return (
     // Justice League Dark's Surges can make 6–8 rows: on a short phone they keep 44 and the list scrolls inside its frame
-    <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: space.row, ...(p.slots.length > 5 ? { overflowY: 'auto' } : {}) }}>
+    <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: space.row, overflowY: 'auto', overflowX: 'hidden', scrollbarWidth: 'none' }}>
       {p.slots.map((s, i) => s.kind === 'gap' ? (
-        <div key={'g' + i} data-dc={'lineUp:' + i} style={{ ...dashed, flex: '1 1 0', minHeight: 44, ...(p.readOnly ? { maxHeight: 60 } : {}) }}>{s.note ?? 'Refills at end of turn'}</div>
+        <div key={'g' + i} data-dc={'lineUp:' + i} style={{ ...dashed, flex: '1 1 0', minHeight: 44, ...(p.readOnly ? { maxHeight: 84 } : {}) }}>{s.note ?? 'Refills at end of turn'}</div>
       ) : (
         p.seal ? (
           <CardFace key={s.card.id + i} anchor={'lineUp:' + i} card={s.card} variant="row" onPress={() => p.onOpen?.(i)}
@@ -79,12 +80,12 @@ export function LineUp(p: LineUpProps) {
             onClick={() => (sv.card && !sv.faceDown ? p.onOpen?.('superVillain') : undefined)}
             style={{ height: 66, background: color.ink, color: color.card, border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.stack, display: 'flex', alignItems: 'stretch', overflow: 'hidden', opacity: !p.readOnly && !sv.affordable && (sv.need ?? 0) > 0 ? 0.6 : 1 }}>
             <div style={{ width: 32, flex: 'none', background: color.white, color: color.ink, borderRight: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 23 }}>{sv.faceDown || !sv.card ? '?' : sv.card.cost}</div>
-            {sv.card && !sv.faceDown ? <CardArt cardId={sv.card.id} type="villain" iconSize={58} style={{ width: 66, flex: 'none', borderRight: '2px solid ' + color.ink }} /> : <div style={{ width: 66, flex: 'none', borderRight: '2px solid ' + color.ink, backgroundImage: 'radial-gradient(circle, rgba(244,205,75,.4) 1.4px, transparent 1.8px)', backgroundSize: '6px 6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            {sv.card && !sv.faceDown ? <CardArt cardId={sv.card.id} type="villain" iconSize={58} style={{ width: viewW() < 375 ? 44 : 66, flex: 'none', borderRight: '2px solid ' + color.ink }} /> : <div style={{ width: viewW() < 375 ? 44 : 66, flex: 'none', borderRight: '2px solid ' + color.ink, backgroundImage: 'radial-gradient(circle, rgba(244,205,75,.4) 1.4px, transparent 1.8px)', backgroundSize: '6px 6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <svg viewBox="0 0 24 24" aria-hidden style={{ width: 34, height: 34 }}><path d={STAR_PATH} fill={color.gold} stroke={color.card} strokeWidth={1.2} strokeLinejoin="round" /></svg>
             </div>}
             <div style={{ flex: 1, minWidth: 0, padding: '5px 7px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 3 }}>
-              <div style={{ fontFamily: font.display, fontSize: 17, lineHeight: 1 }}>{sv.faceDown || !sv.card ? 'NEXT SUPER-VILLAIN' : sv.card.name.toUpperCase()}</div>
-              <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, lineHeight: 1.15, color: color.mutedOnInk }}>{sv.faceDown || !sv.card ? 'Face down · ' + sv.count + ' left' : (sv.card.level ? 'Level ' + sv.card.level + ' of 4 · ' : 'Super-Villain · ') + sv.card.vp + ' VP · ' + (sv.count - 1) + ' more'}</div>
+              <div style={{ fontFamily: font.display, fontSize: 17, lineHeight: 1.02, whiteSpace: viewW() < 375 && !(sv.faceDown || !sv.card) ? 'nowrap' : undefined, overflow: 'hidden', textOverflow: 'ellipsis' }}>{sv.faceDown || !sv.card ? 'NEXT SUPER-VILLAIN' : sv.card.name.toUpperCase()}</div>
+              <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, lineHeight: 1.15, color: color.mutedOnInk, overflow: 'hidden' }}>{sv.faceDown || !sv.card ? 'Face down · ' + sv.count + ' left' : (sv.card.level ? 'Level ' + sv.card.level + ' of 4 · ' : 'Super-Villain · ') + sv.card.vp + ' VP · ' + (sv.count - 1) + ' more'}</div>
             </div>
             {!p.readOnly && sv.card && !sv.faceDown ? (sv.affordable
               ? <div role="button" aria-label={'Defeat ' + sv.card.name} onClick={ev => { ev.stopPropagation(); p.onBuy?.('superVillain'); }} style={{ width: 42, flex: 'none', background: color.gold, color: color.ink, borderLeft: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 15, cursor: 'pointer', position: 'relative', overflow: 'hidden' }}>BUY<Shimmer /></div>

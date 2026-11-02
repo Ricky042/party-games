@@ -12,6 +12,7 @@ import { LineUpGrid } from './LineUp'
 import type { LineUpProps } from './LineUp'
 import { BottomBar, PrimaryButton, WaitingButton } from './BottomBar'
 import { DcFrame, RaysLayer, Shout, mo } from './Frame'
+import { useDcNight } from './night'
 import { color, font, night, radius, typeColor, typeLabel, typeTint } from './tokens'
 import { PowerBurst, TypeMark } from './marks'
 import { Flourish, SealMark, TransformReadyMark } from './jldMarks'
@@ -224,10 +225,10 @@ export function HandCardJ({ card, onPress, short, anchor, glow, width = 166, fil
   return (
     <div role={onPress ? 'button' : undefined} data-dc={anchor || undefined} onClick={onPress} aria-label={card.name + '. ' + card.text}
       className={glow ? 'dc-anim dc-slam dc-ease-snap' : undefined}
-      style={{ ...(glow ? mo({ '--d': '320ms', '--k': 1.25, '--ra': '4deg', '--rb': '0deg' }) : {}), flex: 'none', ...(fill ? { height: '100%', aspectRatio: '166 / 186', minWidth: width } : { width, height: '100%' }), scrollSnapAlign: 'start', background: tf ? night.tfCard : typeTint[card.type], color: ink, border: '2px solid ' + edge, borderRadius: 6,
+      style={{ ...(glow ? mo({ '--d': '320ms', '--k': 1.25, '--ra': '4deg', '--rb': '0deg' }) : {}), flex: 'none', ...(fill ? { height: '100%', aspectRatio: '166 / 186', minWidth: width, ...(short ? { maxWidth: 190 } : {}) } : { width, height: '100%' }), scrollSnapAlign: 'start', background: tf ? night.tfCard : typeTint[card.type], color: ink, border: '2px solid ' + edge, borderRadius: 6,
         boxShadow: glow ? '0 0 0 3px ' + night.mystic + ', 0 0 26px rgba(143,211,208,.7)' : tf ? '0 0 0 2px ' + color.ink + ', 3px 3px 0 2px #000' : '3px 3px 0 #000', display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative', cursor: onPress ? 'pointer' : undefined }}>
       {/* round 3 §1: the picture is 47% of the card's height (a little less on a short phone, for the text) */}
-      <div style={{ flex: 'none', height: picture ?? (short ? 'max(76px, 41%)' : '47%'), position: 'relative', borderBottom: '2px solid ' + edge }}>
+      <div style={{ flex: 'none', height: picture ?? (short ? 'max(76px, 36%)' : '47%'), position: 'relative', borderBottom: '2px solid ' + edge }}>
         <CardArt cardId={card.id} type={card.type} iconSize={short ? 58 : 76} dot={4} fit style={{ position: 'absolute', inset: 0 }} />
         <span style={{ position: 'absolute', left: 0, top: 0, minWidth: 26, height: 26, padding: '0 4px', boxSizing: 'border-box', background: tf ? night.mysticDeep : color.white,
           color: tf ? color.white : color.ink, border: 'solid ' + edge, borderWidth: '0 2px 2px 0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 18 }}>{card.cost}</span>
@@ -275,7 +276,8 @@ export function HandRow({ cards, onCard, short, gap, glow, scroll }: {
   }
   return (
     <>
-      <div ref={row} onScroll={onScroll} style={{ flex: '1 1 0', minHeight: 0, maxHeight: Math.round(viewH() * 0.3), display: 'flex', gap: 8, margin: '0 -12px 0 0', paddingRight: 40, paddingBottom: 4, overflowX: 'auto', overflowY: 'hidden',
+      {/* on a short phone every word on the card matters more than its shape: the row takes the height there is */}
+      <div ref={row} onScroll={onScroll} style={{ flex: '1 1 0', minHeight: 0, ...(short ? {} : { maxHeight: Math.round(viewH() * 0.3) }), display: 'flex', gap: 8, margin: '0 -12px 0 0', paddingRight: 40, paddingBottom: 4, overflowX: 'auto', overflowY: 'hidden',
         scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none' }}>
         {gap ? <div aria-label="Sealed from your hand" style={{ flex: 'none', minWidth: 166, aspectRatio: '166 / 186', height: '100%', boxSizing: 'border-box', border: '2px dashed rgba(143,211,208,.6)', borderRadius: 6 }} /> : null}
         {cards.map(c => <HandCardJ key={c.key} card={c.card} anchor={'hand:' + c.key} short={short} glow={glow === c.key} fill onPress={() => onCard(c.key)} />)}
@@ -385,7 +387,7 @@ export function StacksRow(p: {
   onOpen: (what: 'superVillain' | 'kick' | 'zone') => void
 }) {
   const label = (name: string, line: string) => (
-    <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 10.5, lineHeight: 1.15, color: color.mutedOnInk, textAlign: 'center', whiteSpace: 'nowrap', marginTop: 6, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+    <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 10.5, lineHeight: 1.15, color: color.mutedOnInk, textAlign: 'center', whiteSpace: 'nowrap', marginTop: 6, maxWidth: '100%', minHeight: 26, flex: 'none', overflow: 'hidden', textOverflow: 'ellipsis' }}>
       <b style={{ color: color.card, fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase' }}>{name}</b><br />{line}
     </span>
   )
@@ -759,30 +761,19 @@ export interface WatchIcons {
  *  overlapped, the latest framed in gold with what it did, their Power), the LINE-UP line with the stacks as icons and
  *  their seal pill, and the Line-Up as a read-only grid. Tapping the ribbon opens the sheet of everything played. */
 export function WatchNight(p: {
-  seats: Seat[]; onSeat: (id: string) => void; note?: string
+  seats: Seat[]; onSeat: (id: string) => void; note?: string; onLog?: () => void
   name: string; power: number; played: CircleCard[]; live: string; latest?: CardFaceData
   away?: string; onSkip?: () => void
-  onRibbon: () => void
+  onRibbon: () => void; bought?: CardFaceData | null
   lineUp: LineUpProps; surged: number; icons: WatchIcons
   medal?: MedalData
   toast?: React.ReactNode; banner?: React.ReactNode
 }) {
   const n = p.played.length
-  const m = Math.max(0, n - 1)
-  // Left to right: the cards, then the caption in everything that's left (it runs under the star, which hangs off the
-  // ribbon's bottom-right corner over it). The cards keep the caption at least 100 + 72.
-  // A few cards are a little bigger and spread out without overlapping; many overlap to keep the caption its room.
-  const few = n <= 4
-  const ew = few ? 60 : 52, eh = few ? 88 : 76, lw = few ? 66 : 62, lh = few ? 96 : 92
-  const STAR_COL = 72
-  const room = Math.max(40, viewW() - 12 - STAR_COL - 100 - 12 - lw - 10)
-  const step = m ? Math.min(ew + 6, room / m) : 0
-  const latestX = m ? 12 + m * step + 10 : 12
-  const captionLeft = n ? latestX + lw + 12 : 14
   const cards = p.lineUp.slots.filter(x => x.kind === 'card').length
   return (
     <DcFrame>
-      <PlayerStrip seats={p.seats} note={p.note} onSeatPress={p.onSeat} />
+      <PlayerStrip seats={p.seats} note={p.note} onSeatPress={p.onSeat} onLog={p.onLog} />
       <div style={{ flex: 'none', height: 22, marginBottom: -6, display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
         <b style={{ fontFamily: font.display, fontWeight: 400, fontSize: 16, letterSpacing: '.05em', lineHeight: 1, whiteSpace: 'nowrap' }}>▶ {p.name.toUpperCase()}’S SPELL · <RollingNumber value={n} /></b>
         {p.onSkip ? (
@@ -791,37 +782,7 @@ export function WatchNight(p: {
           <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, color: color.mutedOnInk, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.away ?? 'Tap to spread it out'}</span>
         )}
       </div>
-      {/* the ribbon: full bleed, the whole of it opens the sheet; the star overhangs its foot (outside its clip) */}
-      <div style={{ flex: 'none', position: 'relative', zIndex: 5, margin: '0 -12px 14px' }}>
-      <div role="button" data-dc="ribbon" aria-label={p.name + '’s spell: ' + n + ' played. Spread it out'} onClick={p.onRibbon}
-        style={{ position: 'relative', height: 104, boxSizing: 'border-box', background: night.band, borderTop: '2px solid ' + night.mystic, borderBottom: '2px solid ' + night.mystic, overflow: 'visible', cursor: 'pointer' }}>
-        {n === 0 ? (
-          <div style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', fontFamily: font.display, fontSize: 20, letterSpacing: '.04em', color: color.mutedOnInk }}>NOTHING PLAYED YET</div>
-        ) : p.played.map((c, i) => {
-          const last = i === n - 1
-          const w = last ? lw : ew, h = last ? lh : eh
-          return (
-            // placed and tilted on the wrapper; the motion layer animates the inner element
-            <div key={c.key} data-dc={'table:' + c.key} style={{ position: 'absolute', left: last ? latestX : 12 + i * step, top: Math.round((100 - h) / 2), zIndex: 2 + i,
-              transform: 'rotate(' + (last ? 4 : RIBBON_TILT[i % RIBBON_TILT.length]) + 'deg)' }}>
-              {c.gone
-                ? <div style={{ width: w, height: h, boxSizing: 'border-box', border: '2px dashed rgba(143,211,208,.6)', borderRadius: 4 }} />
-                : <div style={{ borderRadius: 4, boxShadow: last ? '0 0 0 3px ' + color.gold + ', 3px 3px 0 3px #000' : '2px 2px 0 #000' }}><CardFace card={c.card} variant="mini" style={{ width: w, height: h }} /></div>}
-            </div>
-          )
-        })}
-        {n ? (
-          <div style={{ position: 'absolute', left: captionLeft, right: 12, top: 6, bottom: 6, zIndex: 20, display: 'flex', flexDirection: 'column', justifyContent: 'center', minWidth: 0 }}>
-            {p.latest ? <b style={{ flex: 'none', fontFamily: font.display, fontWeight: 400, fontSize: 15.5, lineHeight: 1.1, color: color.gold, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.latest.name.toUpperCase()} ›</b> : null}
-            <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 13.5, lineHeight: 1.22, color: color.card, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' } as React.CSSProperties}>{p.live}</span>
-          </div>
-        ) : null}
-      </div>
-      {/* their Power: the star, the number alone, hanging off the ribbon's bottom-right corner */}
-      <div data-dc="burst" style={{ position: 'absolute', right: 10, bottom: -24, zIndex: 25, pointerEvents: 'none', filter: 'drop-shadow(2px 3px 0 #000)' }}>
-        <PowerBurst value={p.power} size={60} noTag />
-      </div>
-      </div>
+      <Ribbon name={p.name} power={p.power} played={p.played} live={p.live} latest={p.latest} onRibbon={p.onRibbon} bought={p.bought} />
       {/* the LINE-UP line: the stacks as icons, each opening what its stack opens; the turn player's seal pill */}
       <div style={{ marginBottom: -4, display: 'flex', flexDirection: 'column' }}>
         <LineUpLine count={cards} surged={p.surged} size={17} short>
@@ -842,6 +803,62 @@ export function WatchNight(p: {
   )
 }
 
+/** The ribbon, in both sets (the user's call for the base set): full bleed, the whole of it opens the sheet; their plays
+ *  overlapped, the latest framed in gold with what it did, then what they just bought, and the star overhanging its foot
+ *  (outside its clip). Left to right: the cards, then the caption in everything that's left (it runs under the star).
+ *  A few cards are a little bigger and spread out without overlapping; many overlap to keep the caption its room. */
+export function Ribbon(p: { name: string; power: number; played: CircleCard[]; live: string; latest?: CardFaceData; onRibbon: () => void; bought?: CardFaceData | null }) {
+  const dark = useDcNight()
+  const n = p.played.length
+  const m = Math.max(0, n - 1)
+  const few = n <= 4
+  const ew = few ? 60 : 52, eh = few ? 88 : 76, lw = few ? 66 : 62, lh = few ? 96 : 92
+  const STAR_COL = 72
+  const room = Math.max(40, viewW() - 12 - STAR_COL - 100 - 12 - lw - 10 - (p.bought ? 52 : 0))
+  const step = m ? Math.min(ew + 6, room / m) : 0
+  const latestX = m ? 12 + m * step + 10 : 12
+  const captionLeft = n ? latestX + lw + 12 : 14
+  const edge = dark ? night.mystic : color.gold
+  return (
+    <div style={{ flex: 'none', position: 'relative', zIndex: 5, margin: '0 -12px 14px' }}>
+      <div role="button" data-dc={dark ? 'ribbon' : 'table'} aria-label={p.name + ' played ' + n + '. Spread it out'} onClick={p.onRibbon}
+        style={{ position: 'relative', height: 104, boxSizing: 'border-box', background: dark ? night.band : color.ink, borderTop: '2px solid ' + edge, borderBottom: '2px solid ' + edge, overflow: 'visible', cursor: 'pointer' }}>
+        {n === 0 ? (
+          <div style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', fontFamily: font.display, fontSize: 20, letterSpacing: '.04em', color: color.mutedOnInk }}>NOTHING PLAYED YET</div>
+        ) : p.played.map((c, i) => {
+          const last = i === n - 1
+          const w = last ? lw : ew, h = last ? lh : eh
+          return (
+            // placed and tilted on the wrapper; the motion layer animates the inner element
+            <div key={c.key} data-dc={'table:' + c.key} style={{ position: 'absolute', left: last ? latestX : 12 + i * step, top: Math.round((100 - h) / 2), zIndex: 2 + i,
+              transform: 'rotate(' + (last ? 4 : RIBBON_TILT[i % RIBBON_TILT.length]) + 'deg)' }}>
+              {c.gone
+                ? <div style={{ width: w, height: h, boxSizing: 'border-box', border: '2px dashed rgba(143,211,208,.6)', borderRadius: 4 }} />
+                : <div style={{ borderRadius: 4, boxShadow: last ? '0 0 0 3px ' + color.gold + ', 3px 3px 0 3px #000' : '2px 2px 0 #000' }}><CardFace card={c.card} variant="mini" style={{ width: w, height: h }} /></div>}
+            </div>
+          )
+        })}
+        {n ? (
+          <div style={{ position: 'absolute', left: captionLeft, right: p.bought ? 12 + 56 : 12, top: 6, bottom: 6, zIndex: 20, display: 'flex', flexDirection: 'column', justifyContent: 'center', minWidth: 0 }}>
+            {p.latest ? <b style={{ flex: 'none', fontFamily: font.display, fontWeight: 400, fontSize: 15.5, lineHeight: 1.1, color: color.gold, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.latest.name.toUpperCase()} ›</b> : null}
+            <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 13.5, lineHeight: 1.22, color: color.card, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' } as React.CSSProperties}>{p.live}</span>
+          </div>
+        ) : null}
+        {p.bought ? (
+          <div style={{ position: 'absolute', right: 8, top: 2, width: 50, zIndex: 21, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
+            <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 9.5, letterSpacing: '.04em', color: color.mutedOnInk, whiteSpace: 'nowrap' }}>BOUGHT</span>
+            <CardFace card={p.bought} variant="mini" anchor="justBought" style={{ width: 44, height: 58 }} />
+          </div>
+        ) : null}
+      </div>
+      {/* their Power: the star, the number alone, hanging off the ribbon's bottom-right corner */}
+      <div data-dc="burst" style={{ position: 'absolute', right: 10, bottom: -24, zIndex: 25, pointerEvents: 'none', filter: 'drop-shadow(2px 3px 0 #000)' }}>
+        <PowerBurst value={p.power} size={60} noTag />
+      </div>
+    </div>
+  )
+}
+
 /** README round 3 §3 "The sheet (1b)": everything they've played, in order, as full faces (two to a row on a phone,
  *  three on a wide screen, as big as the width allows); tap one to read it; swipe down (or tap above it) to close.
  *  §5 "THE RIBBON · INTO THE SHEET": the ribbon flashes, the sheet unfolds out of it (320 In-out) and every card flies
@@ -849,7 +866,11 @@ export function WatchNight(p: {
  *  folds it all back into the ribbon (260 In). Reduced motion: a fade. */
 export function SpellSheet(p: { name: string; played: CircleCard[]; power: number; onCard: (key: string) => void; onClose: () => void
   /** back from reading a card: there, without unfolding again */
-  still?: boolean }) {
+  still?: boolean
+  /** the log, on a tab beside the cards: what the cards did, turn by turn */
+  log?: React.ReactNode; tab?: 'cards' | 'log'; onTab?: (tab: 'cards' | 'log') => void }) {
+  const dark = useDcNight()
+  const word = dark ? 'SPELL' : 'TURN'
   const startY = useRef<number | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
@@ -882,7 +903,7 @@ export function SpellSheet(p: { name: string; played: CircleCard[]; power: numbe
   const ribbonBoxes = () => {
     const at = new Map<string, DOMRect>()
     for (const c of p.played) { const el = document.querySelector<HTMLElement>('[data-dc="table:' + c.key + '"]'); if (el) at.set(c.key, el.getBoundingClientRect()) }
-    return { at, ribbon: document.querySelector<HTMLElement>('[data-dc="ribbon"]')?.getBoundingClientRect() }
+    return { at, ribbon: document.querySelector<HTMLElement>('[data-dc="ribbon"], [data-dc="table"]')?.getBoundingClientRect() }
   }
   const fold = (open: boolean) => {
     const el = panel.current
@@ -898,7 +919,7 @@ export function SpellSheet(p: { name: string; played: CircleCard[]; power: numbe
       const shut = `inset(${Math.max(0, ribbon.top - box.top)}px 0 ${Math.max(0, box.bottom - ribbon.bottom)}px 0 round 0px)`
       const full = 'inset(0px 0 0px 0 round 14px 14px 0 0)'
       anims.push(el.animate([{ clipPath: open ? shut : full }, { clipPath: open ? full : shut }], { duration: ms(open ? 320 : 260), delay: open ? ms(80) : ms(120), easing: open ? 'cubic-bezier(.65,0,.35,1)' : 'cubic-bezier(.5,0,.8,.4)', fill: 'both' }))
-      const rib = document.querySelector<HTMLElement>('[data-dc="ribbon"]')
+      const rib = document.querySelector<HTMLElement>('[data-dc="ribbon"], [data-dc="table"]')
       if (open && rib) rib.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.8) saturate(1.4)' }, { filter: 'brightness(1)' }], { duration: ms(240) })
     }
     el.querySelectorAll<HTMLElement>('[data-spell]').forEach((card, i) => {
@@ -932,17 +953,26 @@ export function SpellSheet(p: { name: string; played: CircleCard[]; power: numbe
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 44 }}>
       <div aria-hidden onClick={close} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.35)' }} />
-      <div ref={panel} role="dialog" aria-label={p.name + '’s spell'} onTouchStart={onStart} onTouchEnd={onEnd}
-        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 49px)', background: night.band, color: color.card,
-          borderTop: '2.5px solid ' + night.mystic, borderRadius: '14px 14px 0 0', boxShadow: '0 -6px 0 rgba(0,0,0,.35)', display: 'flex', flexDirection: 'column' }}>
+      <div ref={panel} role="dialog" aria-label={p.name + '’s ' + word.toLowerCase()} onTouchStart={onStart} onTouchEnd={onEnd}
+        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 49px)', background: dark ? night.band : color.ink, color: color.card,
+          borderTop: '2.5px solid ' + (dark ? night.mystic : color.gold), borderRadius: '14px 14px 0 0', boxShadow: '0 -6px 0 rgba(0,0,0,.35)', display: 'flex', flexDirection: 'column' }}>
         <button data-chrome onClick={close} aria-label="Close" style={{ flex: 'none', height: 22, padding: 0, background: 'transparent', border: 0, display: 'flex', justifyContent: 'center', alignItems: 'flex-start', paddingTop: 8, cursor: 'pointer' }}>
           <i style={{ width: 40, height: 5, borderRadius: 3, background: color.muted, display: 'block' }} />
         </button>
-        <div data-chrome style={{ flex: 'none', display: 'flex', alignItems: 'baseline', gap: 8, padding: '0 12px 10px' }}>
-          <span style={{ fontFamily: font.display, fontSize: 26, letterSpacing: '.04em', lineHeight: 1, whiteSpace: 'nowrap' }}>{p.name.toUpperCase()}’S SPELL</span>
+        <div data-chrome style={{ flex: 'none', display: 'flex', alignItems: 'baseline', gap: 8, padding: '0 12px 6px' }}>
+          <span style={{ fontFamily: font.display, fontSize: 26, letterSpacing: '.04em', lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name.toUpperCase()}’S {word}</span>
           <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, color: color.mutedOnInk, whiteSpace: 'nowrap' }}>{n} played · {p.power} Power left</span>
         </div>
-        <div ref={scroller} style={{ flex: '1 1 0', minHeight: 0, overflow: 'hidden', padding: '12px 20px', display: 'flex', alignItems: 'flex-start', justifyContent: 'center' }}>
+        {p.log ? (
+          <div data-chrome style={{ flex: 'none', display: 'flex', gap: 8, padding: '0 12px 6px' }}>
+            {(['cards', 'log'] as const).map(id => (
+              <button key={id} onClick={() => p.onTab?.(id)} style={{ flex: 1, height: 44, borderRadius: 6, border: '2px solid ' + color.card, background: (p.tab ?? 'cards') === id ? color.card : 'transparent', color: (p.tab ?? 'cards') === id ? color.ink : color.card,
+                fontFamily: font.display, fontSize: 17, letterSpacing: '.05em', cursor: 'pointer' }}>{id === 'cards' ? 'THE CARDS' : 'WHAT THEY DID'}</button>
+            ))}
+          </div>
+        ) : null}
+        {p.log && p.tab === 'log' ? <div data-chrome style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', padding: '0 12px 8px' }}>{p.log}</div> : null}
+        <div ref={scroller} style={{ flex: '1 1 0', minHeight: 0, overflow: 'hidden', padding: '12px 20px', display: p.log && p.tab === 'log' ? 'none' : 'flex', alignItems: 'flex-start', justifyContent: 'center' }}>
           {n === 0 ? <div style={{ padding: 24, textAlign: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 14, color: color.mutedOnInk }}>Nothing played yet.</div> : null}
           <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, ${cw}px)`, gridAutoRows: ch, gap: GAP, justifyContent: 'center', alignContent: 'start', alignSelf: 'stretch' }}>
             {p.played.map((c, i) => (
@@ -965,7 +995,7 @@ export function SpellSheet(p: { name: string; played: CircleCard[]; power: numbe
           </div>
         </div>
         <div data-chrome style={{ flex: 'none', padding: '6px 12px calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 8px)', textAlign: 'center', fontFamily: font.body, fontWeight: 600, fontSize: 12, color: '#e1d6c2' }}>
-          In the order played · tap one to read it · swipe down to close
+          {p.log && p.tab === 'log' ? 'Newest first · tap a row to read its card' : 'In the order played · tap one to read it · swipe down to close'}
         </div>
       </div>
     </div>

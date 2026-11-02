@@ -4,7 +4,7 @@ import type { DcPrompt, DcState } from '../../types/dc'
 import type { CardFaceData, HeroId } from './types'
 import type { Seat } from './PlayerStrip'
 import { SUPER_HEROES, dcCard, dcHero } from '../../data/dcCards'
-import { baseId, jldPrintedPower, lentBy, printedPower } from '../../utils/dcLogic'
+import { baseId, jldPrintedPower, lentBy, liveLog, printedPower } from '../../utils/dcLogic'
 import { JLD_CHARACTERS, JLD_MAIN_DECK, JLD_STARTERS, jldCardOrNull } from '../../data/dcJldCards'
 
 /** A card's printed text on one line. Tiles and rows drop a base-set Location's first sentence (it's the same on all
@@ -216,5 +216,111 @@ export function logLine(st: DcState, e: DcState['log'][number]): string {
     case 'return': return `${who} returned a Weakness to its stack.`
     case 'control': return `${who} took control of ${card} until the end of the turn.`
     case 'pick': return `${who} chose ${e.to ? heroName(e.to) : 'a character'}.`
+    case 'pass': return e.to ? `${who} passed ${card} to ${st.players[e.to]?.name ?? ''}.` : `${who} added ${card} to the Line-Up.`
+    case 'swap': return `${who} was dealt a card in the swap.`
   }
+}
+
+// ── Reading the log: the log sheet, the panel for what was done to you, the recap of a turn ──────────────────────
+
+export interface LogRow { n: number; card?: string; line: string }
+export interface LogTurn { n: number; title: string; rows: LogRow[] }
+
+/** Kinds that say nothing to someone reading back over the game. */
+const LOG_QUIET: ReadonlySet<DcState['log'][number]['kind']> = new Set(['turn', 'refill', 'shuffle', 'cleanup', 'undo', 'end', 'pick', 'hit'])
+
+/** One thing that happened, as the log tells it: what a card made, and what set a draw off. */
+function logRowLine(st: DcState, e: DcState['log'][number]): string {
+  const line = logLine(st, e)
+  if (e.kind === 'play' && e.power) return line.replace(/\.$/, '') + ` · +${e.power} Power.`
+  if (e.kind === 'draw' && e.source) return line.replace(/\.$/, '') + ` (${anyName(e.source)}).`
+  return line
+}
+
+/** The log by turn, newest first. What an undo took back is gone; the log holds the last 120 entries. */
+export function logTurns(st: DcState): LogTurn[] {
+  const turns: LogTurn[] = []
+  let cur: LogTurn | null = null
+  for (const e of liveLog(st.log)) {
+    if (e.kind === 'turn') {
+      const p = st.players[e.by]
+      cur = { n: e.n, title: `${(p?.name ?? '').toUpperCase()}${p?.hero ? ' · ' + heroName(p.hero).toUpperCase() : ''}`, rows: [] }
+      turns.push(cur)
+      continue
+    }
+    if (LOG_QUIET.has(e.kind) || !cur) continue
+    // a swap's card is private: its row shows no card
+    cur.rows.push({ n: e.n, line: logRowLine(st, e), ...(e.card && e.kind !== 'swap' ? { card: e.card } : {}) })
+  }
+  return turns.filter(t => t.rows.length).reverse()
+}
+
+export interface HappenedItem { n: number; card?: string; line: string; source: string }
+
+/** What was done to `me` in this entry, in words; null when it's nothing of theirs. */
+function happenedLine(st: DcState, e: DcState['log'][number], me: string): string | null {
+  const who = st.players[e.by]?.name ?? ''
+  const card = e.card ? dcCard(baseId(e.card)).name : ''
+  if (e.by === me) {
+    switch (e.kind) {
+      case 'discard': return e.from === 'deck' ? `${card}, the top of your deck, was discarded.` : e.from === 'locations' ? `${card} left play and was discarded.` : `${card} was discarded from your hand.`
+      case 'topdeck': return `${card} went on top of your deck.`
+      case 'seal': return `${card} went into your score pile.`
+      case 'destroy': return `${card} was destroyed.`
+      case 'gain': return e.to ? `${st.players[e.to]?.name ?? ''} gave you ${card}.` : e.from === 'weakness' ? 'You gained a Weakness.' : `You gained ${card}.`
+      case 'tuck': return `${card} went under your hero until Atrocitus falls.`
+      case 'untuck': return `${card} came back on top of your deck.`
+      case 'swap': return `You were dealt ${card} in the swap.`
+      case 'pass': return e.to ? `${card} went to ${st.players[e.to]?.name ?? ''}’s discard pile.` : `${card} went from your hand into the Line-Up.`
+      case 'surge': return e.from === 'discard' ? `${card} went from your discard pile into the Line-Up.` : null
+      default: return null
+    }
+  }
+  if (e.kind === 'seal' && e.to === me) return `${who} Sealed your ${card}.`
+  if (e.kind === 'destroy' && e.victim === me) return `${who} destroyed your ${card}.`
+  if ((e.kind === 'gain' || e.kind === 'buy') && e.victim === me) return `${who} took your ${card}.`
+  if (e.kind === 'control' && e.to === me) return `${who} took control of your ${card} until the end of their turn.`
+  if (e.kind === 'pass' && e.to === me) return `${who} passed you ${card}.`
+  if (e.kind === 'freeze' && st.players[me]?.heroDown) return 'Your hero was frozen.'
+  return null
+}
+
+/** What was done to `me` since log entry `from`: only what someone else's card did. Your own turn is left out (you did it),
+ *  and so are cards you picked yourself (`picks`). Each says whose card did it. */
+export function happenedTo(st: DcState, me: string, from: number, picks: ReadonlySet<string>): HappenedItem[] {
+  const out: HappenedItem[] = []
+  let turnPid = ''
+  let between = false
+  let source = ''
+  for (const e of liveLog(st.log)) {
+    if (e.kind === 'turn') { turnPid = e.by; between = false; source = ''; continue }
+    if (e.kind === 'cleanup' || (e.kind === 'reveal' && !e.by)) between = true
+    if (e.kind === 'reveal' && !e.by && e.card) source = `${dcCard(baseId(e.card)).name} appeared`
+    else if ((e.kind === 'play' || e.kind === 'attack') && e.card && e.by) source = `${st.players[e.by]?.name ?? ''}’s ${dcCard(baseId(e.card)).name}`
+    if (e.n <= from || (turnPid === me && !between)) continue
+    if (e.card && picks.has(e.card)) continue
+    const line = happenedLine(st, e, me)
+    // a swap's card, and anything of yours, you may read; so the row carries it
+    if (line) out.push({ n: e.n, line, source, ...(e.card ? { card: e.card } : {}) })
+  }
+  return out
+}
+
+export interface TurnRecapData { pid: string; name: string; cards: { inst: string; how: 'BOUGHT' | 'GAINED' | 'DEFEATED' | 'SEALED' }[] }
+
+/** What the player before the newest turn took from the table, for the players after them. Null if nothing, or it was `me`. */
+export function turnRecap(st: DcState, me: string): TurnRecapData | null {
+  const live = liveLog(st.log)
+  const starts = live.filter(e => e.kind === 'turn')
+  const last = starts[starts.length - 1], before = starts[starts.length - 2]
+  if (!last || !before || before.by === me) return null
+  const cards: TurnRecapData['cards'] = []
+  for (const e of live) {
+    if (e.n <= before.n || e.n >= last.n || e.by !== before.by || !e.card) continue
+    if (e.kind === 'defeat') cards.push({ inst: e.card, how: 'DEFEATED' })
+    else if (e.kind === 'buy' && !live.some(x => x.kind === 'defeat' && x.card === e.card)) cards.push({ inst: e.card, how: 'BOUGHT' })
+    else if (e.kind === 'gain' && e.from !== 'weakness') cards.push({ inst: e.card, how: 'GAINED' })
+    else if (e.kind === 'seal' && e.from === 'lineUp') cards.push({ inst: e.card, how: 'SEALED' })
+  }
+  return cards.length ? { pid: before.by, name: st.players[before.by]?.name ?? '', cards } : null
 }

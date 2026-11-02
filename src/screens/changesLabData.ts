@@ -37,7 +37,84 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 227, date: '2026-11-02',
+    decision: 228, date: '2026-11-02',
+    subject: 'DC, both sets: attacks you can play on through, Play All, what happened to you, the ribbon, the final count, S23 sizes',
+    changes: [
+      {
+        title: 'Play on while they answer',
+        was: 'Your attack froze your turn until every player had answered it.',
+        what: 'You keep playing and buying while they answer. END TURN says who it waits for and comes back once they have.',
+        tries: [
+          { label: 'Attack and carry on', lab: 'jld', entry: 'jld-attack-play-on', look: 'Run. Dreamstone and then the Punch should both land while the others are still answering. Untick Others answer and Run again, then go to the rack: END TURN should read WAITING ON 3.' },
+        ],
+        links: [{ label: 'The same in the base set', href: '#/dc-lab', look: 'Pick 22, Attacking, and playing on, and Run. Bane, the Punch and the Kick should all go through while they answer.' }],
+      },
+      {
+        title: 'Everyone hit, at once',
+        was: 'With no Defense you saw nothing until the players who had one had finished deciding.',
+        what: 'INCOMING! comes to you as the attack is played, with who is still deciding in the line under it. Everyone hit then makes the effect’s choice together.',
+        tries: [
+          { label: 'No Defense', lab: 'jld', entry: 'jld-attack-no-defense', look: 'Run. INCOMING! should come up at once, saying NO DEFENSE IN HAND, without waiting for Priya.' },
+        ],
+        links: [{ label: 'The same in the base set', href: '#/dc-lab', look: 'Pick 23, No Defense: you hear it at once, and Run. Tap TAKE IT: you should choose your card to discard straight after.' }],
+      },
+      {
+        title: 'Play All',
+        was: 'Every card had to be opened and played on its own.',
+        what: 'PLAY ALL beside the rack button plays your hand one card after another. It stops for a card that asks something and goes on after your answer.',
+        tries: [
+          { label: 'Play your hand', lab: 'jld', entry: 'jld-play-all', look: 'Hide the panel and tap PLAY ALL. The cards should fly one by one. Mystic Ritual asks about Surging; answer, and the rest should follow. The Weakness stays in your hand.' },
+        ],
+        links: [{ label: 'The same in the base set', href: '#/dc-lab', look: 'Pick 21, Play All, hide the panel and tap PLAY ALL. The Penguin asks you to discard two; answer, and the rest should play. STOP halts it.' }],
+      },
+      {
+        title: 'What happened to you',
+        was: 'A card discarded, destroyed or Sealed from your side could go by without you knowing.',
+        what: 'A panel lists what someone else’s card did to your cards and whose card it was, and stays until you tap OK. Cards you picked yourself aren’t on it.',
+        tries: [
+          { label: 'Nergal hits you', lab: 'jld', entry: 'jld-happened', look: 'Run and tap TAKE IT. Once the top card has been shown, WHAT HAPPENED TO YOU should list the Weaknesses you gained, under Sam’s Nergal.' },
+        ],
+        links: [{ label: 'The same in the base set', href: '#/dc-lab', look: 'Pick 24, What it did to you, Run and tap TAKE IT. The panel should list your discarded top card and the Weakness, under Sam’s Poison Ivy.' }],
+      },
+      {
+        title: 'What they bought, and the log',
+        was: 'When a turn ended, what that player bought went with it.',
+        what: 'Their last turn shows over the top of the screen for a few seconds. LOG beside the seats opens everything that’s happened, turn by turn, on any screen. Tap a row to read its card.',
+        tries: [
+          { label: 'Sam buys two', lab: 'jld', entry: 'jld-recap', look: 'Run. When Sam’s turn ends, SAM’S LAST TURN should show the two cards with BOUGHT under them. Tap it for the log.' },
+        ],
+      },
+      {
+        title: 'The ribbon in the base set',
+        was: 'Watching in the base set showed the cards on a band with one line of words, and nothing to open.',
+        what: 'The base set has the ribbon: the cards, the latest in gold with what it did, what they bought, their Power. Tap it for the cards in full, and WHAT THEY DID for the log (in both sets).',
+        tries: [
+          { label: 'The log tab here too', lab: 'jld', entry: 'jld-watch-ribbon', look: 'Run, hide the panel and tap the ribbon, then WHAT THEY DID. You should see each thing Sam did, newest turn first.' },
+        ],
+        links: [{ label: 'The base set’s ribbon', href: '#/dc-lab', look: 'Pick 26, The ribbon and the log, and Run. Tap the band across the screen when it’s done, then WHAT THEY DID.' }],
+      },
+      {
+        title: 'The final count',
+        was: 'The base set had no count at all, and Justice League Dark’s was over in under four seconds.',
+        what: 'The screen goes dark and each kind of card is counted into each row, the rows changing places as the lead changes, the Super-Villains last. Then AND THE WINNER IS…, the trembling, and the winner. A tap skips it.',
+        tries: [
+          { label: 'The whole count', lab: 'jld', entry: 'jld-final-count', look: 'Run and wait about 16 seconds. Tap nothing until the winner has landed.' },
+        ],
+        links: [{ label: 'The same in the base set', href: '#/dc-lab', look: 'Pick 20, The end, Run and wait. It ends on THE END.' }],
+      },
+      {
+        title: 'Sizes on a Galaxy S23',
+        was: 'On a 360-wide phone under 740 high, Justice League Dark’s hand cut off card text and left a strip under the bar, the base set’s watching screen pushed the Kick and Super-Villain under the bar, and seats and Seal mode’s bar were crushed.',
+        what: 'Hand cards take the height there is, watching drops the words the ribbon repeats, lists scroll inside their frame instead of being cut, and the seats and bars tighten. Checked at 360 wide and 780, 720 and 640 high.',
+        tries: [
+          { label: 'Five seats', lab: 'jld', entry: 'jld-five-seats', look: 'Hide the panel. Five seats and LOG should all fit, with every word on your first hand card readable.' },
+        ],
+        links: [{ label: 'The base set’s five seats', href: '#/dc-lab', look: 'Pick 27, Five at the table, and hide the panel. Then Run to see the seats on someone else’s turn: LOG should stay on the screen.' }],
+      },
+    ],
+  },
+  {
+    decision: 227, hash: '443f6c5', date: '2026-11-02',
     subject: 'Lord of the Rings: look around before making a choice',
     changes: [
       {

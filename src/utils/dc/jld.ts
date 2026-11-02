@@ -3,7 +3,7 @@
 // the mechanics its cards use: the score pile and Sealing, Transform and Revert, Surge, the Mystic Ritual stack,
 // returning a Weakness, control (the play zone, Ongoing cards, borrowed Locations), characters and their abilities,
 // the Nemesis stack by level with Rewards. What each card does is jldCards.ts.
-import type { DcAnswer, DcBorrowed, DcCard, DcCardType, DcCont, DcLogEntry, DcPlayer, DcState } from '../../types/dc'
+import type { DcAnswer, DcBorrowed, DcCard, DcCardType, DcCont, DcLogEntry, DcPending, DcPlayer, DcState } from '../../types/dc'
 import {
   JLD_CHARACTERS, JLD_MAIN_DECK, JLD_NEMESES, JLD_STARTERS, JLD_STARTING_DECK, JLD_TRANSFORMED, JLD_WEAKNESS, MYSTIC_RITUAL,
 } from '../../data/dcJldCards'
@@ -177,7 +177,7 @@ export function destroyCard(st: DcState, pid: string, inst: string): boolean {
   if (id === 'weaknessJld') st.weaknesses.push(inst)
   else if (id === 'mysticRitual') st.kicks.push(inst)
   else st.destroyed.push(inst)
-  log(st, 'destroy', pid, inst, undefined, { from: from.from, slot: from.slot })
+  log(st, 'destroy', pid, inst, undefined, { from: from.from, slot: from.slot, ...(from.owner && from.owner !== pid ? { victim: from.owner } : {}) })
   if (onTurn(st, pid)) bump(st, 'destroyed')
   banner(st, pid, inst, 'destroy')
   return true
@@ -217,7 +217,7 @@ export function gainTo(st: DcState, pid: string, inst: string, dest: 'discard' |
   else p.discard.push(inst)
   if (from.owner !== pid) noteGained(st, pid, inst)
   if (from.from === 'lineUp') gained(st, pid, inst, 'lineUp')
-  log(st, how, pid, inst, undefined, { from: from.from, slot: from.slot })
+  log(st, how, pid, inst, undefined, { from: from.from, slot: from.slot, ...(from.owner && from.owner !== pid ? { victim: from.owner } : {}) })
   return true
 }
 
@@ -445,7 +445,27 @@ function defended(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
   for (const f of hits) log(st, 'hit', f, attackId)
   // the attack's step once every Defense has done its part; Defenses that ask something queue before it
   andThen(st, { card: attackId, step: cont.data?.step as string, by, data: { ...(cont.data ?? {}), hits, answers: {} } })
-  for (const { pid: f, d } of [...follow].reverse()) defend(st, f, d, by, attackInst)
+  // every Defense at once: those that ask something ask together, each player carrying on with their own step
+  const asked: Record<string, DcCont> = {}
+  const prompts: DcPending['prompts'] = {}
+  for (const { pid: f, d } of [...follow].reverse()) {
+    defend(st, f, d, by, attackInst)
+    const q = st.pending
+    if (q) { Object.assign(prompts, q.prompts); asked[f] = q.cont; delete st.pending }
+  }
+  if (Object.keys(asked).length) {
+    st.promptCount += 1
+    st.pending = { id: st.promptCount, prompts, answers: {}, cont: { card: '_attack', step: 'followed', by, data: { conts: asked } } }
+  }
+}
+
+/** Each defender's own step, with their own answer. */
+function followed(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
+  const all = answersOf(cont, answers)
+  const conts = cont.data?.conts as Record<string, DcCont>
+  for (const f of Object.keys(conts).reverse()) {
+    st.queue.unshift({ k: 'cont', cont: { ...conts[f], data: { ...(conts[f].data ?? {}), answers: { [f]: all[f] ?? { cards: [] } } } } })
+  }
 }
 
 function defend(st: DcState, f: string, d: string, attacker: string, attackInst?: string) {
@@ -766,6 +786,7 @@ function jldStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) 
     return beginTurn(st, st.seatOrder[Math.floor(rand(st) * st.seatOrder.length)])
   }
   if (cont.card === '_attack' && cont.step === 'defended') return defended(st, cont, answers)
+  if (cont.card === '_attack' && cont.step === 'followed') return followed(st, cont, answers)
   if (cont.card === '_turn') return turnStep(st, cont, answers)
   if (cont.step === 'defended') return defendedStep(st, cont, answers)
   if (cont.card === '_jld') {

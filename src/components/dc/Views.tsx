@@ -24,7 +24,7 @@ import { viewH, viewW } from '../../design/simulate'
 import { RollingNumber } from './motion/RollingNumber'
 import { useShownPower } from './motion/powerGate'
 import { CardBack, Pulse, Ring, Sfx, ShieldSplit, Stamp } from './motion/pieces'
-import { CountedPile, HandRow, LineUpLine, RitualCircle, ScoreMedal, StacksRow, TinyPile } from './JldViews'
+import { CountedPile, HandRow, LineUpLine, Ribbon, RitualCircle, ScoreMedal, StacksRow, TinyPile } from './JldViews'
 import type { MedalData } from './JldViews'
 import { useDcNight } from './night'
 import { UnavoidableMark } from './jldMarks'
@@ -61,7 +61,7 @@ function TableBand({ cards, power, compact, watching, note, bought, medal }: {
   const h = watching ? 136 : compact ? 118 : 150
   const w = watching ? 58 : compact ? 58 : 70
   const ch = watching ? 92 : compact ? 84 : 104
-  const area = (watching ? 375 - 24 - 90 - 84 : 375 - 24 - 112) - w
+  const area = (watching ? viewW() - 24 - 90 - 84 : viewW() - 24 - 112) - w
   const step = cards.length > 1 ? Math.min(watching ? 40 : compact ? 38 : 46, area / (cards.length - 1)) : 0
   const burst = watching ? 78 : compact ? 84 : 98
   return (
@@ -160,6 +160,9 @@ export function HandView(p: {
   locations: CardFaceData[]; onLocation: (id: string) => void; frozen: boolean; banner?: React.ReactNode; onHero: () => void
   /** take back your last move (only when it can be) */
   onUndo?: () => void
+  /** play every card in hand, one after another; `playingAll` while that's under way (the button stops it) */
+  onPlayAll?: () => void; playingAll?: boolean
+  onLog?: () => void
   /** cards under your hero (Atrocitus) */
   underHero: HandCard[]; onUnder: (key: string) => void
   /** Justice League Dark: the chip row (abilities, score pile, Ongoing cards) in place of the Locations */
@@ -179,7 +182,7 @@ export function HandView(p: {
   const dark = useDcNight()
   return (
     <DcFrame>
-      <PlayerStrip seats={p.seats} onSeatPress={p.onSeat} onHeroPress={p.onHero} />
+      <PlayerStrip seats={p.seats} onSeatPress={p.onSeat} onHeroPress={p.onHero} onLog={p.onLog} />
       {p.frozen ? <FrostStrip /> : null}
       {p.chipRow ?? <LocationChips locations={p.locations} onOpen={p.onLocation} />}
       <UnderHero cards={p.underHero} onOpen={p.onUnder} />
@@ -191,13 +194,15 @@ export function HandView(p: {
         : <><span data-dc="deck">Deck <RollingNumber value={p.deck} flash /></span> · <span data-dc="discard">Discard <RollingNumber value={p.discard} flash /></span></>}>
         YOUR HAND · <RollingNumber value={p.hand.length} />
       </Label>
-      {p.hand.length ? (dark ? <HandRow cards={p.hand} onCard={p.onCard} short={p.compact} gap={p.handGap} glow={p.handGlow} scroll={p.handScroll} /> : <Hand fill cards={p.hand} onCardPress={p.onCard} />) : (
+      {p.hand.length ? (dark ? <HandRow cards={p.hand} onCard={p.onCard} short={p.compact || viewW() < 375} gap={p.handGap} glow={p.handGlow} scroll={p.handScroll} /> : <Hand fill cards={p.hand} onCardPress={p.onCard} />) : (
         <div style={{ flex: '1 1 0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 15, color: onGround.muted }}>Your hand is empty. Off to the rack.</div>
       )}
       <BottomBar>
-        {p.onUndo ? <SecondaryButton onPress={p.onUndo}>↶ Undo</SecondaryButton> : null}
+        {p.onUndo ? <SecondaryButton tight={!!p.onPlayAll} onPress={p.onUndo}>{p.onPlayAll ? '↶' : '↶ Undo'}</SecondaryButton> : null}
+        {p.onPlayAll ? <SecondaryButton tight onPress={p.onPlayAll}>{p.playingAll ? 'STOP' : 'PLAY ALL'}</SecondaryButton> : null}
         <div data-dc="toRack" style={{ flex: 1, minWidth: 0, display: 'flex', position: 'relative' }}>
-          <PrimaryButton onPress={p.onRack}>TO THE RACK · <ShownPower value={p.power} /> POWER →</PrimaryButton>
+          {/* with Play All beside it there's room for the Power only */}
+          <PrimaryButton onPress={p.onRack}>{p.onPlayAll || (p.onUndo && viewW() < 390) ? <>RACK · <ShownPower value={p.power} /> →</> : <>TO THE RACK · <ShownPower value={p.power} /> POWER →</>}</PrimaryButton>
           {/* round 3 §1: something joined the rack while you were here (a Surge); clears when you open the rack */}
           {p.rackNew ? (
             <span data-dc="rackBadge" style={{ position: 'absolute', right: -6, top: -10, zIndex: 2, background: night.mysticDeep, color: color.white, border: '1.5px solid ' + night.mystic, borderRadius: 4,
@@ -219,6 +224,9 @@ export function RackView(p: {
   frozen: boolean; banner?: React.ReactNode; onHero: () => void
   /** take back your last move (only when it can be) */
   onUndo?: () => void
+  /** an attack of yours is still being answered: End turn waits, saying for whom */
+  endWait?: string
+  onLog?: () => void
   /** Justice League Dark: the chip row (abilities, score pile), and a toast */
   chipRow?: React.ReactNode
   toast?: React.ReactNode
@@ -233,7 +241,7 @@ export function RackView(p: {
     const n = p.lineUp.slots.filter(x => x.kind === 'card').length
     return (
       <DcFrame>
-        <PlayerStrip seats={p.seats} onSeatPress={p.onSeat} onHeroPress={p.onHero} />
+        <PlayerStrip seats={p.seats} onSeatPress={p.onSeat} onHeroPress={p.onHero} onLog={p.onLog} />
         <StacksRow {...p.stacks} />
         {/* round 3 §2: the LINE-UP line (the Weakness and main-deck piles, your score pile) and the Line-Up as a grid */}
         <LineUpLine count={n} surged={p.surged}>
@@ -245,7 +253,7 @@ export function RackView(p: {
         {p.sealBar ? <BottomBar>{p.sealBar}</BottomBar> : <BottomBar>
           <div data-dc="yourHand" style={{ display: 'flex' }}><SecondaryButton onPress={p.onHand}>← Hand</SecondaryButton></div>
           {p.onUndo ? <SecondaryButton onPress={p.onUndo}>↶ Undo</SecondaryButton> : null}
-          <PrimaryButton onPress={p.onEndTurn}>END TURN</PrimaryButton>
+          {p.endWait ? <WaitingButton>{p.endWait}</WaitingButton> : <PrimaryButton onPress={p.onEndTurn}>END TURN</PrimaryButton>}
         </BottomBar>}
         {p.toast}
         {p.banner}
@@ -254,7 +262,7 @@ export function RackView(p: {
   }
   return (
     <DcFrame>
-      <PlayerStrip seats={p.seats} onSeatPress={p.onSeat} onHeroPress={p.onHero} />
+      <PlayerStrip seats={p.seats} onSeatPress={p.onSeat} onHeroPress={p.onHero} onLog={p.onLog} />
       {p.frozen ? <FrostStrip /> : null}
       {p.chipRow}
       <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, height: 48 }}>
@@ -282,7 +290,7 @@ export function RackView(p: {
           </div>
         </div>
         {p.onUndo ? <SecondaryButton onPress={p.onUndo}>↶ Undo</SecondaryButton> : null}
-        <PrimaryButton onPress={p.onEndTurn} width={p.onUndo ? 128 : 150}>END TURN</PrimaryButton>
+        {p.endWait ? <WaitingButton>{p.endWait}</WaitingButton> : <PrimaryButton onPress={p.onEndTurn} width={p.onUndo ? 128 : 150}>END TURN</PrimaryButton>}
       </BottomBar>
       {p.toast}
       {p.banner}
@@ -302,21 +310,25 @@ export function WatchView(p: {
   chipRow?: React.ReactNode
   toast?: React.ReactNode
   medal?: MedalData
+  /** the ribbon opens the sheet of what they've played, and the log */
+  onRibbon: () => void; latest?: CardFaceData
+  onLog?: () => void
 }) {
+  // a short phone: the seats and the ribbon say whose turn it is, so the words give their height to the rack
+  const short = viewH() < 740
   return (
     <DcFrame>
-      <PlayerStrip seats={p.seats} note={p.note} onSeatPress={p.onSeat} />
+      <PlayerStrip seats={p.seats} note={p.note} onSeatPress={p.onSeat} onLog={p.onLog} />
       {p.chipRow}
-      <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: 54 }}>
+      {short && !p.away ? null : <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: 54 }}>
         <div style={{ fontFamily: font.display, fontSize: 32, letterSpacing: '.04em', lineHeight: 1 }}>▶ {p.name.toUpperCase()}’S TURN{p.away ? ' · AWAY' : ''}</div>
         <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5, color: onGround.muted, lineHeight: 1.2 }}>
           {p.away ? `${p.name}’s phone is closed. ${p.awayLeft !== undefined ? `Their turn passes in 0:${String(Math.max(0, p.awayLeft)).padStart(2, '0')}.` : ''}` : p.heroLine}
         </div>
-      </div>
-      <TableBand cards={p.played} power={p.power} compact watching bought={p.bought} medal={p.medal} />
-      <div aria-live="polite" style={{ flex: 'none', minHeight: 34, fontFamily: font.body, fontWeight: 700, fontSize: 13.5, lineHeight: 1.25 }}>{p.live}</div>
+      </div>}
+      <Ribbon name={p.name} power={p.power} played={p.played} live={p.live} latest={p.latest} onRibbon={p.onRibbon} bought={p.bought} />
       <UnderHero cards={p.underHero} onOpen={p.onUnder} />
-      <Label note="Watching · you can’t buy now">THE RACK</Label>
+      {short ? null : <Label note="Watching · you can’t buy now">THE RACK</Label>}
       {/* TODO(DC Q12): S3 draws the three stacks as small tiles; 5c's rack has Kick and Super-Villain tiles and a
           Weakness count line. Both screens use the rack's row here. */}
       <LineUp {...p.lineUp} readOnly rowsOnly={!!p.medal} />
@@ -362,10 +374,10 @@ export function AttackView(p: {
         <div className="dc-anim dc-shake dc-ease-shake" style={{ position: 'absolute', inset: 0, ...mo({ '--d': '300ms', '--t': '360ms' }) }}>
           <DcFrame on="none">
             <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <Shout size={60} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--t': '120ms', '--k': 2.2, '--ra': '-12deg', '--rb': '-3deg' })}>INCOMING!</Shout>
+              <Shout size={p.compact ? 46 : 60} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--t': '120ms', '--k': 2.2, '--ra': '-12deg', '--rb': '-3deg' })}>INCOMING!</Shout>
               <div className="dc-anim dc-rise dc-ease-out" style={mo({ '--d': '200ms', '--t': '420ms', '--y': '-12px' })}><Caption>{p.caption}</Caption></div>
             </div>
-            <div className="dc-anim dc-rise dc-ease-out" style={{ color: color.ink, flex: 'none', display: 'flex', position: 'relative', height: 112, background: typeTint[p.attackCard.type], border: '2.5px solid ' + color.ink, borderRadius: radius.cover, boxShadow: '4px 4px 0 ' + color.ink, overflow: 'hidden', ...mo({ '--d': '240ms', '--t': '480ms' }) }}>
+            <div className="dc-anim dc-rise dc-ease-out" style={{ color: color.ink, flex: 'none', display: 'flex', position: 'relative', minHeight: p.compact ? 92 : 112, background: typeTint[p.attackCard.type], border: '2.5px solid ' + color.ink, borderRadius: radius.cover, boxShadow: '4px 4px 0 ' + color.ink, overflow: 'hidden', ...mo({ '--d': '240ms', '--t': '480ms' }) }}>
               {p.exit === 'blocked' ? (
                 <div aria-hidden style={{ position: 'absolute', right: 10, top: 6, zIndex: 2, pointerEvents: 'none' }}>
                   <Shout size={44} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '220ms', '--t': '160ms', '--k': 1.9, '--ra': '-6deg', '--rb': '10deg' })}>CLANG!</Shout>
@@ -385,9 +397,9 @@ export function AttackView(p: {
             <div style={{ flex: 'none', alignSelf: 'flex-start', background: color.ink, color: color.card, borderRadius: 20, padding: '6px 12px', fontFamily: font.display, fontSize: 16, letterSpacing: '.04em' }}>
               {p.defenses.length ? `BLOCK IT WITH A DEFENSE · ${p.defenses.length} IN HAND` : 'NO DEFENSE IN HAND'}
             </div>
-            <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 8, overflowY: 'auto', scrollbarWidth: 'none' }}>
               {p.defenses.map((d, i) => (
-                <div key={d.key} data-dc={'defense:' + d.key} className={p.exit === 'blocked' && p.blockedKey === d.key ? 'dc-anim dc-lift dc-ease-out' : 'dc-anim dc-rise dc-ease-out'} style={{ color: color.ink, flex: '1 1 0', minHeight: p.compact ? 56 : 62, maxHeight: 96, display: 'flex', background: typeTint[d.card.type], border: '2.5px solid ' + color.ink,
+                <div key={d.key} data-dc={'defense:' + d.key} className={p.exit === 'blocked' && p.blockedKey === d.key ? 'dc-anim dc-lift dc-ease-out' : 'dc-anim dc-rise dc-ease-out'} style={{ color: color.ink, flex: '1 0 auto', minHeight: p.compact ? 60 : 62, maxHeight: 96, display: 'flex', background: typeTint[d.card.type], border: '2.5px solid ' + color.ink,
                   position: 'relative', borderRadius: radius.tile, boxShadow: shadow.major, overflow: 'hidden', ...mo(p.exit === 'blocked' && p.blockedKey === d.key ? { '--d': '160ms' } : { '--d': '240ms', '--t': `${600 + 60 * i}ms` }) }}>
                   {p.exit === 'blocked' && p.blockedKey === d.key ? (
                     <div aria-hidden style={{ position: 'absolute', inset: 0, zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(246,238,219,.55)', pointerEvents: 'none' }}>

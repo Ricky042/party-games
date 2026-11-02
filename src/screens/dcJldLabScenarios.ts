@@ -186,7 +186,7 @@ export const JLD_SCENARIOS: LabScenario[] = [
   },
   {
     id: 'jld-final-count', title: '22 · The final count', me: 'p0',
-    note: 'You defeat the last Super-Villain and end your turn: THE FINAL COUNT; every row\'s deck VP counts up, then its score pile VP (the chip slams in), the totals with them; the winner\'s card lifts with WINNER! and the rest dim.',
+    note: 'You defeat the last Super-Villain and end your turn. The final count: the screen goes dark, each kind of card is counted into each row, the score pile and the Super-Villains last, the rows changing places as the lead changes; AND THE WINNER IS…, the trembling, then the winner. A tap skips it.',
     build: () => { const s = table(); s.superVillains = ['hecate#0']; s.turn!.power = 8; return s },
     steps: [{ wait: 400, run: s => buyCard(s, 'p0', { from: 'superVillain' }) }, end('p0', 1800)],
   },
@@ -237,5 +237,41 @@ export const JLD_SCENARIOS: LabScenario[] = [
     note: 'A Surge makes six cards, then you buy one: five are left, so the refill has nothing to add, and the dashed place says only Bought.',
     build: () => { const s = table(); s.turn!.power = 6; return s },
     steps: [play('p0', 'mysticRitual#60', 400), choose('p0', 'surge', 1500), buyLine('p0', 'blackAlice#60', 1800)],
+  },
+  {
+    id: 'jld-play-all', title: '31 · Play All', me: 'p0',
+    note: 'Tap PLAY ALL (beside RACK): your cards play one after another, each landing as a tap would. It stops for a card that asks something (Mystic Ritual\'s Surge) and goes on after your answer. A Weakness stays in your hand. The button says STOP while it runs.',
+    build: () => { const s = table(); P(s, 'p0').hand.push('weaknessJld#60'); return s },
+    steps: [],
+  },
+  {
+    id: 'jld-attack-play-on', title: '32 · Attacking, and playing on', me: 'p0',
+    note: 'You play Dreamstone and carry on: the Punch lands while Sam, Priya and Jo are still answering. On the rack END TURN says who it waits for, and comes back once they\'ve answered. Untick Others answer to keep them deciding. Watch as Sam to see their side.',
+    build: () => { const s = table(); P(s, 'p0').hand = ['dreamstone#60', 'punchJld#60']; for (const id of ['p1', 'p2', 'p3']) P(s, id).hand = ['defend#8' + id[1], 'punchJld#8' + id[1]]; return s },
+    steps: [play('p0', 'dreamstone#60', 400), play('p0', 'punchJld#60', 500)],
+  },
+  {
+    id: 'jld-attack-no-defense', title: '33 · No Defense: you hear it at once', me: 'p0',
+    note: 'Sam plays Dreamstone. You have no Defense and Priya does, and she\'s still deciding: INCOMING! comes to you straight away anyway, with her in the line under it.',
+    build: () => { const s = quiet(table('p1')); P(s, 'p1').hand = ['dreamstone#61']; P(s, 'p0').hand = ['punchJld#60', 'vulnerabilityJld#60']; P(s, 'p2').hand = ['defend#82', 'punchJld#82']; return s },
+    steps: [play('p1', 'dreamstone#61', 500)],
+  },
+  {
+    id: 'jld-happened', title: '34 · What it did to you', me: 'p0',
+    note: 'Sam plays Nergal: your top card turns over and you gain Weaknesses for its VP. A panel says what happened to your cards and whose card did it. It stays until you tap OK; tap a row to read the card.',
+    build: () => { const s = quiet(table('p1')); P(s, 'p1').hand = ['nergal#61']; P(s, 'p0').hand = ['punchJld#60']; P(s, 'p0').deck = ['houseOfSecrets#61', ...P(s, 'p0').deck]; return s },
+    steps: [play('p1', 'nergal#61', 500)],
+  },
+  {
+    id: 'jld-recap', title: '35 · What they bought', me: 'p0',
+    note: 'Sam buys two cards and ends the turn. It\'s your turn and everything of theirs has gone from the table, so their last turn shows over the top of the screen for a while. Tap it for the log.',
+    build: () => { const s = quiet(table('p1')); s.turn!.power = 10; return s },
+    steps: [buyLine('p1', 'blackAlice#60', 500), buyLine('p1', 'wordOfPower#60', 700), end('p1', 900)],
+  },
+  {
+    id: 'jld-five-seats', title: '36 · Five at the table', me: 'p0',
+    note: 'The seats\' row with five players: every pill sharing the width, and LOG still on the screen.',
+    build: () => { const s = table(); s.players.p4 = { ...buildDcPlayer('p4', 'Deepika', false, 4), hero: 'ragman', hand: ['punchJld#84', 'vulnerabilityJld#84'] }; s.seatOrder.push('p4'); return s },
+    steps: [end('p0', 600)],
   },
 ]

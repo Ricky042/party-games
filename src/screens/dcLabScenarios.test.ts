@@ -31,7 +31,8 @@ describe('DC motion lab situations', () => {
         if (!next) throw new Error(`${sc.id}: step ${i + 1} couldn't run`)
         st = next
       })
-      expect(st.logCount).toBeGreaterThan(2)
+      // (Play All's situations leave the tapping to you)
+      if (sc.steps.length) expect(st.logCount).toBeGreaterThan(2)
     })
   }
 })

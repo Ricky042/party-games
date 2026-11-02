@@ -4,7 +4,7 @@ The short, current picture. Standing rules and the map of the other docs are in 
 in `docs/games/`; the history is in `docs/decisions.md`. Keep this file under a page: when something here is done,
 remove it rather than adding to it.
 
-Last updated 2026-10-31.
+Last updated 2026-11-02.
 
 ## The games
 
@@ -21,7 +21,7 @@ Last updated 2026-10-31.
 | Harmonies | complete with bots and Nature's Spirits; 1–6 players (5–6 is our own variant, #127); first-game hints not built | yes |
 | 7 Wonders Duel | base game complete; a motion lab at `/#/duel-lab` (#202) | yes |
 | Lord of the Rings: Duel for Middle-earth | round 2 built: every screen at three sizes, drawn art, motion M1–M46 (#190); the first playtest's fixes and calls built (#191); design's round 3 built (#195, #196); every Alliance token has its own picture (#199); the popup for every move, a table that stands still, a motion lab (#201); six Landmark costs estimated; not yet played on two phones | yes |
-| DC Deck-Building Game | base set, 2–5 players, all cards automated, played on phones; the Reactions not built. Justice League Dark: rules, every card, the night edition and all its art built; not yet played on phones | yes (base set) |
+| DC Deck-Building Game | base set, 2–5 players, all cards automated, played on phones; the Reactions not built. Justice League Dark: rules, every card, the night edition and all its art built. Both: attacks you play on through, Play All, the news and log, the long final count (#228), not yet played on two phones | yes (base set) |
 
 Home: the stack is Clocktower, Fake Artist, What On Earth, Harmonies, 7 Wonders Duel; beside it, Middle-earth and the DC Deck-Building Game (#192). Spyfall, Two Rooms and the Wingspan Pocket placeholder are on More games.
 
@@ -60,6 +60,7 @@ and the screens, in the existing Newsstand layouts with a night edition. Next:
 
 ## Most recent work
 
+- **2026-11-02:** DC, both sets: attacks reach everyone at once and you can play on meanwhile, Play All, a panel for what was done to you, what the last player bought, LOG on every screen, the ribbon in the base set, a long final count, S23 sizes (#228). Next on the user's list: game balance.
 - **2026-11-02:** Lord of the Rings: look around before making a choice (#227).
 - **2026-11-02:** Lord of the Rings: the printed Landmark costs, and a card tapped straight after another no longer vanishes (#226).
 - **2026-11-01:** Harmonies: a motion lab with every major moment of a game (`/#/harmonies-lab`, #225).
@@ -102,6 +103,7 @@ and the screens, in the existing Newsstand layouts with a night edition. Next:
 
 ### To check or confirm
 
+- DC: play #228 on real phones, above all an attack played on through; Claude Design could review what was built without it.
 - DC: the four rules TODOs (the user has seen nothing wrong in play) and the handoff's §11 questions; Reactions (§11 Q8) approve or drop.
 
 - The `useGame` rewrite (#126) on phones: create, join from a second phone, leave and rejoin, one solo test.
@@ -124,3 +126,4 @@ and the screens, in the existing Newsstand layouts with a night edition. Next:
 - `DayScreen.tsx` has one known `exhaustive-deps` warning, left on purpose (#70).
 - `.claude/worktrees/agent-ac29905f1a453695e` is an old agent worktree with uncommitted changes to five files; delete it once the user has confirmed nothing in it is wanted. The retired branches still exist on GitHub, as do the merged `claude/issue-*` branches.
 - `Claude outputs/` and `SKILLFRONTEND.md` are untracked in the repo root.
+- The main bundle is 2.1 MB because every game is in it; the offline-cache limit was raised to 3 MiB (#228). Loading each game on demand (`lazy`) would shrink it.

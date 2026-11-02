@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import type { DcAnswer, DcPrompt, DcState } from '../types/dc'
-import { answerDc, buildDcPlayer, buildInitialDcState, buyCard, endTurn, playCard, priceOf, startDc } from '../utils/dcLogic'
+import { answerNext, buildDcPlayer, buildInitialDcState, buyCard, canAct, endTurn, playCard, priceOf, startDc, waitingOn } from '../utils/dcLogic'
 import { DcGameScreen } from './DcGameScreen'
 import { DcEndScreen } from './DcEndScreen'
 import { DcLobbyScreen } from './DcLobbyScreen'
@@ -50,9 +50,8 @@ describe('DC screens', () => {
       let moves = 0
       while (st.phase === 'playing' && moves++ < 3000) {
         if (moves % 3 === 0) for (const id of st.seatOrder) renderToString(createElement(DcGameScreen, { game: fakeGame(st, id) }))
-        if (st.pending) {
-          const pid = Object.keys(st.pending.prompts).find(id => !st.pending!.answers[id])!
-          st = answerDc(st, pid, randomAnswer(st.pending.prompts[pid], r)) ?? st
+        if (waitingOn(st).length && (!canAct(st, st.turn?.pid ?? '') || r() < 0.5)) {
+          st = answerNext(st, pr => randomAnswer(pr, r)) ?? st
           continue
         }
         const pid = st.turn!.pid

@@ -165,8 +165,50 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'the-end', title: '20 · The end', me: 'p0', view: 'rack',
-    note: 'The last Super-Villain: buy it, end your turn: THE END, rows count up lowest first, the winner slams, confetti.',
+    note: 'The last Super-Villain: buy it, end your turn. The final count: the screen goes dark, each kind of card is counted into each row, the rows change places as the lead changes, the Super-Villains last; AND THE WINNER IS…, the trembling, then the winner. A tap skips it. Then THE END.',
     build: () => { const s = power(table(), 12); s.superVillains = ['blackManta#0']; return s },
     steps: [{ wait: 500, run: s => buyCard(s, 'p0', { from: 'superVillain' }) }, end('p0', 2800)],
+  },
+  {
+    id: 'play-all', title: '21 · Play All', me: 'p0',
+    note: 'Tap PLAY ALL (beside RACK): your cards play one after another, each landing as a tap would. It stops for a card that asks something and goes on after your answer. The button says STOP while it runs.',
+    build: () => { const s = table(); P(s, 'p0').hand = ['punch#50', 'kick#50', 'kidFlash#51', 'penguin#51', 'vulnerability#50']; P(s, 'p0').deck = ['punch#52', 'superStrength#51', ...P(s, 'p0').deck]; return s },
+    steps: [],
+  },
+  {
+    id: 'attack-play-on', title: '22 · Attacking, and playing on', me: 'p0',
+    note: 'You play Bane and carry on: the Punch and the buy land while Sam, Priya and Jo are still answering. On the rack END TURN says who it waits for, and comes back once they\'ve answered. Untick Others answer to keep them deciding. Watch as Sam to see their side.',
+    build: () => { const s = power(table(), 3); P(s, 'p0').hand = ['bane#51', 'punch#50']; for (const id of ['p1', 'p2', 'p3']) P(s, id).hand = ['lassoOfTruth#5' + id[1], 'punch#6' + id[1], 'kick#6' + id[1]]; return s },
+    steps: [play('p0', 'bane#51', 400), play('p0', 'punch#50', 500), { wait: 500, run: s => buyCard(s, 'p0', { from: 'kick' }) }],
+  },
+  {
+    id: 'attack-no-defense', title: '23 · No Defense: you hear it at once', me: 'p0',
+    note: 'Sam plays Bane. You have no Defense and Priya does, and she\'s still deciding: INCOMING! comes to you straight away anyway, with her in the line under it. Everyone hit then picks their card at the same moment.',
+    build: () => { const s = table('p1'); P(s, 'p1').hand = ['bane#51']; P(s, 'p0').hand = ['punch#50', 'kick#50', 'vulnerability#50']; P(s, 'p2').hand = ['lassoOfTruth#52', 'punch#52']; return s },
+    steps: [play('p1', 'bane#51', 500)],
+  },
+  {
+    id: 'happened', title: '24 · What it did to you', me: 'p0',
+    note: 'Sam plays Poison Ivy and it costs you: after INCOMING! and the card turned over, a panel says what happened to your cards and whose card did it. It stays until you tap OK; tap a row to read the card.',
+    build: () => { const s = table('p1'); P(s, 'p1').hand = ['poisonIvy#51']; P(s, 'p0').hand = ['punch#50', 'kick#50']; P(s, 'p0').deck = ['superStrength#51', ...P(s, 'p0').deck]; P(s, 'p2').hand = ['punch#52']; P(s, 'p3').hand = ['punch#53']; return s },
+    steps: [play('p1', 'poisonIvy#51', 500)],
+  },
+  {
+    id: 'recap', title: '25 · What they bought', me: 'p0',
+    note: 'Sam buys two cards and ends the turn. It\'s your turn and everything of theirs has gone from the table, so their last turn shows over the top of the screen for a while: what they bought, what they defeated. Tap it for the log.',
+    build: () => { const s = power(table('p1'), 10); P(s, 'p1').hand = ['punch#51']; return s },
+    steps: [{ wait: 500, run: s => buyCard(s, 'p1', { from: 'lineUp', inst: 'robin#50' }) }, { wait: 700, run: s => buyCard(s, 'p1', { from: 'kick' }) }, { wait: 900, run: s => endTurn(s, 'p1') }],
+  },
+  {
+    id: 'ribbon', title: '26 · The ribbon and the log', me: 'p0',
+    note: 'Sam plays three cards and buys one. The band across the screen is now the ribbon: the cards, the latest in gold with what it did, what they bought, their Power. Tap it: the cards in full, and WHAT THEY DID for the log. LOG beside the seats opens the log from any screen.',
+    build: () => { const s = power(table('p1'), 3); P(s, 'p1').hand = ['punch#51', 'kick#51', 'kidFlash#51']; return s },
+    steps: [play('p1', 'punch#51', 500), play('p1', 'kick#51', 800), play('p1', 'kidFlash#51', 800), { wait: 800, run: s => buyCard(s, 'p1', { from: 'kick' }) }],
+  },
+  {
+    id: 'five-seats', title: '27 · Five at the table', me: 'p0',
+    note: 'The seats\' row with five players: everyone on it, and LOG still on the screen, on your turn and on someone else\'s (Watch as Sam, or Run).',
+    build: () => { const s = table(); s.players.p4 = { ...buildDcPlayer('p4', 'Deepika', false, 4), hero: 'superman', hand: ['punch#54', 'kick#54'] }; s.seatOrder.push('p4'); return s },
+    steps: [{ wait: 600, run: s => endTurn(s, 'p0') }],
   },
 ]

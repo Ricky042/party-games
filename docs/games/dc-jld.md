@@ -1,8 +1,9 @@
-# DC Deck-Building Game: Justice League Dark (planned)
+# DC Deck-Building Game: Justice League Dark
 
 The second set for the DC Deck-Building Game (`docs/games/dc.md`): Cryptozoic's 2024 standalone *Justice League
-Dark*, which players rate the best of the line. **Nothing is built yet.** This page is the plan: the rules as the
-rulebook gives them, what the base-set engine already does, what is new, and the order to build it in. Decisions: #159, #161.
+Dark*, which players rate the best of the line. **Built:** the rules, every card, the night edition and its art. This
+page holds the rules as the rulebook gives them, the rulings, what's built, and the original plan at the end. Decisions: #159, #161.
+What both sets share since #228 (attacks that let you play on, Play All, the news and the log, the final count) is in `docs/games/dc.md`.
 
 - **Card data:** `docs/data/jld/` (every card's text, the Nemeses with levels, the characters; retail, Kickstarter
   and promo; checked against the rulebook). Refetch with `node tools/dc-jld/fetch.mjs`. **In code:**
@@ -305,7 +306,11 @@ winner lit; a tap skips); a choice your own play asks for waits ~1 s so the play
 OMMMM…); Seal mode ending keeps you on the rack; no Surge toast on the rack; the attack takeover's exit is drawn over the screen beneath (it went blank as it drained).
 Lab situation 24 taps END TURN for real.
 
-**Still not checked:** the look on phones, at 375 × 812 and 375 × 667; solo test mode with this set (its lobby has the
+**The final count (#228):** the shared, longer count in `docs/games/dc.md` replaces THE FINAL COUNT described above; the score pile is counted as its own kind, just before the Weaknesses and the Super-Villains.
+
+**On a short or narrow phone (#228):** hand cards take the height there is and stop at 190 wide, with a smaller picture, so a card's words aren't cut (the row's cap of 30% of the height stays on taller phones); the seats drop ▶ and shrink their disc under 375 wide; Seal mode's bar tightens.
+
+**Still not checked:** solo test mode with this set (its lobby has the
 set choice, so it should work as is).
 
 ## What the base-set engine already has

@@ -1,17 +1,18 @@
 import { memo, Profiler, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { useGame } from '../hooks/useGame'
-import type { DcPrompt, DcState } from '../types/dc'
+import type { DcAnswer, DcPrompt, DcState } from '../types/dc'
 import type { HeroId } from '../components/dc/types'
 import type { LineUpProps } from '../components/dc/LineUp'
 import { ConfirmRoomExit } from '../components/shared'
 import { useIsAway } from '../design/roomCodeContext'
-import { viewH } from '../design/simulate'
+import { viewH, viewW } from '../design/simulate'
 import { color, font } from '../components/dc/tokens'
 import { buzz } from '../components/dc/Frame'
 import { DcNight } from '../components/dc/night'
 import { LocationChips } from '../components/dc/LocationChips'
 import { PrimaryButton, SecondaryButton, WaitingButton } from '../components/dc/BottomBar'
+import { HappenedPanel, LogRows, LogSheet, TurnRecap } from '../components/dc/NewsViews'
 import { AbilityChip, CharactersView, ScoreMedal, SealToast, SpellSheet, SpreadView, TransformView, WatchNight, ZoneSheet } from '../components/dc/JldViews'
 import type { SpreadPile } from '../components/dc/JldViews'
 import { JLD_TRANSFORMED } from '../data/dcJldCards'
@@ -23,13 +24,14 @@ import type { ChoiceCard, PileTab, TableCard } from '../components/dc/Views'
 import { MotionRoot, MotionMonitor, monitor, motionDebug, useDcMotion, useExit, EXIT, A, T, ms } from '../components/dc/motion'
 import type { DcMotionApi } from '../components/dc/motion'
 import {
-  actOf, askingCardOf, attackText, defenseLine, faceOf, heroName, heroText, logLine, playerLabel, seatsOf, takeItLine,
-  promptWaitsForPlay,
+  actOf, askingCardOf, attackText, defenseLine, faceOf, happenedTo, heroName, heroText, logLine, logTurns, playerLabel, seatsOf, takeItLine,
+  promptWaitsForPlay, turnRecap,
 } from '../components/dc/view'
+import type { HappenedItem, TurnRecapData } from '../components/dc/view'
 import { dcCard } from '../data/dcCards'
 import {
-  answerDc, answerForAway, baseId, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, playCard, riddlerGain,
-  settleDc, superVillainCost, dcAbilities, activateDcAbility, transformReady, transformSource, vpOf,
+  answerDc, answerForAway, attackOn, baseId, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextToPlay, playCard, promptOf, riddlerGain,
+  settleDc, superVillainCost, trackSettler, dcAbilities, activateDcAbility, transformReady, transformSource, vpOf, waitingOn,
 } from '../utils/dcLogic'
 
 type GameHook = ReturnType<typeof useGame>
@@ -38,6 +40,8 @@ type GameHook = ReturnType<typeof useGame>
 const AWAY_MS = 30_000
 /** A choice that comes with your play may turn in over the last of its beats, this long before they end (ms at 1×). */
 const PROMPT_TAIL = 440
+/** Play All: how long between one card and the next, so each is seen to land (ms). */
+const PLAY_ALL_GAP = 420
 const lastN = (st: DcState, pred: (e: DcState['log'][number]) => boolean) => [...st.log].reverse().find(pred)?.n ?? 0
 
 /**
@@ -67,24 +71,69 @@ export function DcGameScreen({ game, lab }: { game: GameHook; lab?: DcLabOptions
   // noted as the new room renders (before the screen's layout effect plans its beats), so the move's timeline is in order
   const seenGs = useRef(gs)
   if (watch && seenGs.current !== gs) { seenGs.current = gs; monitor.room() }
+  // the screen says when a takeover or a choice is up, so the news waits for it; and which cards you picked yourself
+  const takeover = useRef(false)
+  const picks = useRef(new Set<string>())
+  const [logOpen, setLogOpen] = useState(false)
   return (
     <DcNight.Provider value={gs?.set === 'jld'}>
       <MotionRoot {...motion.root} reduced={lab?.reduced}>
         {/* React's own timing of the screen's redraw, for the monitor (reported by development builds only) */}
         {watch ? (
           <Profiler id="dc" onRender={(_id, _phase, ms) => monitor.rendered(ms)}>
-            <DcGameBody game={game} motion={motion.api} initialView={lab?.view} />
+            <DcGameBody game={game} motion={motion.api} initialView={lab?.view} takeover={takeover} picks={picks} onLog={setLogOpen} />
           </Profiler>
-        ) : <DcGameBody game={game} motion={motion.api} initialView={lab?.view} />}
+        ) : <DcGameBody game={game} motion={motion.api} initialView={lab?.view} takeover={takeover} picks={picks} onLog={setLogOpen} />}
       </MotionRoot>
+      {gs ? <TableNews gs={gs} me={me} takeover={takeover} picks={picks} motionLeft={motion.api.timeLeft} onLog={() => setLogOpen(true)} /> : null}
+      {logOpen && gs ? <LogSheet turns={logTurns(gs)} onClose={() => setLogOpen(false)} /> : null}
       {watch ? <MotionMonitor /> : null}
     </DcNight.Provider>
   )
 }
 
+/** What the table should hear about, over whatever screen is up: what was just done to your cards (a panel you dismiss) and
+ *  what the last player took (a recap that goes by itself). Both wait for a takeover or a choice to finish, and for the
+ *  motion of the moment; both start from now on loading, so a reload replays nothing. */
+function TableNews({ gs, me, takeover, picks, motionLeft, onLog }: { gs: DcState; me: string; takeover: React.MutableRefObject<boolean>; picks: React.MutableRefObject<Set<string>>; motionLeft: () => number; onLog: () => void }) {
+  const seen = useRef(gs.logCount)
+  const lastTurn = useRef(lastN(gs, e => e.kind === 'turn'))
+  const [items, setItems] = useState<HappenedItem[]>([])
+  const [recap, setRecap] = useState<TurnRecapData | null>(null)
+  const [clear, setClear] = useState(false)
+  useEffect(() => {
+    const fresh = happenedTo(gs, me, seen.current, picks.current)
+    seen.current = gs.logCount
+    if (fresh.length) setItems(x => [...x, ...fresh])
+    const turnN = lastN(gs, e => e.kind === 'turn')
+    if (turnN > lastTurn.current) {
+      lastTurn.current = turnN
+      const r = turnRecap(gs, me)
+      setRecap(r)
+    }
+  }, [gs, me, picks])
+  // shown a moment after the last news, once nothing is taking over the screen
+  const waiting = items.length > 0 || !!recap
+  useEffect(() => {
+    if (!waiting) { setClear(false); return }
+    let since = 0
+    const iv = window.setInterval(() => {
+      // a card turned over stays up as part of the motion: the panel doesn't cover it
+      if (takeover.current || motionLeft() > 0) { since = 0; return }
+      since += 200
+      if (since >= 1000) setClear(true)
+    }, 200)
+    return () => clearInterval(iv)
+  }, [waiting, takeover, motionLeft, items.length])
+  if (!clear) return null
+  if (items.length) return <HappenedPanel items={items} onDone={() => setItems([])} />
+  return recap ? <TurnRecap key={recap.pid + lastTurn.current} recap={recap} onDone={() => setRecap(null)} onOpen={() => { setRecap(null); onLog() }} /> : null
+}
+
 /** The screen itself; DcGameScreen wraps it in the motion layer (components/dc/motion). */
 /** Memoised: it re-renders when the room (`game`) or its own state changes, not when a beat starts or ends. */
-const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand' }: { game: GameHook; motion: DcMotionApi; initialView?: 'hand' | 'rack' }) {
+const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand', takeover, picks, onLog }: { game: GameHook; motion: DcMotionApi; initialView?: 'hand' | 'rack'
+  takeover: React.MutableRefObject<boolean>; picks: React.MutableRefObject<Set<string>>; onLog: (open: boolean) => void }) {
   const { dcGameState: gs, myPlayerId: me, dcAmHost, updateRoomPaths, leaveGame } = game
   const isAway = useIsAway()
   const gsRef = useRef(gs)
@@ -108,6 +157,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const [rackNew, setRackNew] = useState(0)
   // round 3 §3: watching, the sheet of everything the turn's player has played (opened from the ribbon)
   const [spellOpen, setSpellOpen] = useState(false)
+  const [spellTab, setSpellTab] = useState<'cards' | 'log'>('cards')
   // what was on screen last commit, so a sheet or the spread coming back from reading a card doesn't open again
   const shownLast = useRef('')
   useEffect(() => { setSpellOpen(false) }, [gs?.turn?.pid])
@@ -199,6 +249,14 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     settling.current = pend.id
     void updateRoomPaths(dcPatch(gs, next))
   }, [gs, updateRoomPaths])
+  // An attack of the turn's, once it's answered: only the turn's phone carries it on (core.ts, "The attack track"), so it
+  // never crosses a move of that player's. `busy`: a write of theirs was under way when the last answer came in.
+  useEffect(() => {
+    if (!gs?.bg?.pending || gs.pending || busy || trackSettler(gs, isAway) !== me) return
+    if (settleDc(gs)) void save(s => settleDc(s))
+    // save reads the latest state through gsRef
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gs, busy, me, isAway])
 
   // Events in the log: your turn beginning, your hit skipped after a prompt.
   useEffect(() => {
@@ -233,7 +291,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       const st = gsRef.current
       if (!st || !dcAmHost || acting.current) return
       const due = (id: string) => Date.now() - (awaySince.current[id] ?? Date.now()) >= AWAY_MS
-      const waiting = st.pending ? Object.keys(st.pending.prompts).find(id => !st.pending!.answers[id] && ids.includes(id) && due(id)) : undefined
+      const waiting = waitingOn(st).find(id => ids.includes(id) && due(id))
       if (waiting) { void save(s => answerForAway(s, waiting)); return }
       const turnPid = st.turn?.pid
       if (turnPid && ids.includes(turnPid) && due(turnPid) && canAct(st, turnPid)) void save(s => endTurn(s, turnPid))
@@ -245,8 +303,14 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const awayLeft = (id: string) => Math.ceil((AWAY_MS - (Date.now() - (awaySince.current[id] ?? Date.now()))) / 1000)
 
   // The prompt waiting for you, and a fresh selection whenever it changes.
-  const prompt: DcPrompt | undefined = gs?.pending && !gs.pending.answers[me] ? gs.pending.prompts[me] : undefined
-  const promptKey = prompt ? `${gs!.pending!.id}` : ''
+  const mine = gs ? promptOf(gs, me) : null
+  const prompt: DcPrompt | undefined = mine?.prompt
+  const promptKey = mine ? `${mine.pending.id}` : ''
+  // your answer: a card you picked yourself isn't news to you
+  const answerMe = (a: DcAnswer) => {
+    a.cards.forEach(c => picks.current.add(c))
+    return save(s => answerDc(s, me, a))
+  }
   useEffect(() => {
     setSelected([]); setChoiceTab(''); setPeek(false)
   }, [promptKey])
@@ -282,6 +346,30 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [holdPrompt])
   useEffect(() => { if (prompt?.kind === 'defend') buzz() }, [promptKey, prompt?.kind])
+  // no Defense in hand: you still hear the attack as it's played, not when the others have finished deciding
+  const incoming = gs ? attackOn(gs, me) : null
+  const incomingId = incoming && incoming.by && !incoming.pending.prompts[me] ? incoming.pending.id : 0
+  const [ackAttack, setAckAttack] = useState(0)
+  useEffect(() => { if (incomingId) buzz() }, [incomingId])
+
+  // Play All: one card at a time, so each lands as a tap would; it waits through whatever a card asks, and goes on after
+  const [playingAll, setPlayingAll] = useState(false)
+  useEffect(() => {
+    if (!playingAll || !gs) return
+    const pid = me
+    const t = window.setTimeout(() => {
+      const st = gsRef.current
+      if (!st || st.turn?.pid !== pid || st.turn.ending) { setPlayingAll(false); return }
+      if (!canAct(st, pid) || acting.current) { tick(x => x + 1); return }
+      const c = nextToPlay(st, pid)
+      if (!c) { setPlayingAll(false); return }
+      motion.finish()
+      void save(s => playCard(s, pid, c))
+    }, PLAY_ALL_GAP)
+    return () => clearTimeout(t)
+    // runs again on each new room state, and on `tick` while it waits
+  })
+  useEffect(() => { setPlayingAll(false) }, [gs?.turn?.pid])
 
   const seats = useMemo(() => (gs ? seatsOf(gs, me, isAway) : []), [gs, me, isAway])
 
@@ -374,6 +462,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const t = gs.turn
   const p = gs.players[me]
   if (!p) return null
+  takeover.current = false
   const myTurn = t.pid === me
   const can = canAct(gs, me)
   const jld = gs.set === 'jld'
@@ -514,6 +603,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         : a && pr?.kind === 'defend' && a.cards.length ? '✓ Blocked' : '✓ Done'
       return { name: gs.players[id].name, status, you: id === me }
     })
+    takeover.current = true
     return (
       <RevealView card={faceOf(sv, false)} left={gs.superVillains.length} firstAppearance={attackText(baseId(sv), true)} chips={chips} compact={compact}
         reward={cardOf(sv).reward} unavoidable={!!cardOf(sv).unavoidable}
@@ -528,6 +618,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   // ── S4 · An attack: your Defense prompt, or (no Defense in hand) a hit to acknowledge ──
   // After BLOCK or TAKE IT the takeover stays drawn, with the props it had, for its exit (motion/useExit).
   if (prompt?.kind === 'defend') {
+    takeover.current = true
     const fa = prompt.by === ''
     const attackName = dcCard(prompt.cardId).name
     const attackProps: AttackProps = {
@@ -538,9 +629,20 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     }
     return (
       <AttackView {...attackProps}
-        onBlock={key => { skipHits.current = 0; attackExit.start(attackProps, 'blocked', EXIT.blocked, key); void save(s => answerDc(s, me, { cards: [key] })) }}
-        onTake={() => { skipHits.current += 1; attackExit.start(attackProps, 'taken', EXIT.taken); void save(s => answerDc(s, me, { cards: [] })) }} />
+        onBlock={key => { skipHits.current = 0; attackExit.start(attackProps, 'blocked', EXIT.blocked, key); void answerMe({ cards: [key] }) }}
+        onTake={() => { skipHits.current += 1; attackExit.start(attackProps, 'taken', EXIT.taken); void answerMe({ cards: [] }) }} />
     )
+  }
+  // No Defense, and the others are still deciding: it's on its way to you too, so you see it with them, now
+  if (incomingId && incomingId !== ackAttack && incoming) {
+    takeover.current = true
+    const name = dcCard(incoming.cardId).name
+    const props: AttackProps = {
+      compact, attackCard: faceOf(incoming.cardId, false), attackText: attackText(incoming.cardId, false),
+      caption: `${playerLabel(gs, incoming.by)} played ${name} on you.`, defenses: [], others: othersLine(gs, me, isAway, awayLeft),
+      takeIt: takeItLine(incoming.cardId, false, gs), onTake: () => {},
+    }
+    return <AttackView {...props} onTake={() => { skipHits.current += 1; attackExit.start(props, 'taken', EXIT.taken); setAckAttack(incomingId) }} />
   }
   const hit = [...gs.log].reverse().find(e => e.kind === 'hit' && e.by === me)
   if (hit && hit.n > ackHit && hit.card && !skipHits.current) {
@@ -551,6 +653,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         caption: `${playerLabel(gs, attack.by)} played ${dcCard(hit.card).name} on you.`, defenses: [], others: othersLine(gs, me, isAway, awayLeft),
         takeIt: takeItLine(hit.card, false, gs), onTake: () => {},
       }
+      takeover.current = true
       return <AttackView {...hitProps} onTake={() => { attackExit.start(hitProps, 'taken', EXIT.taken); setAckHit(hit.n) }} />
     }
   }
@@ -579,11 +682,12 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   if (tfEntry && tfEntry.n > seenTf && tfEntry.card && !tfHeld) {
     const from = faceOf(tfEntry.card, false)
     const to = tfEntry.to ? faceOf(tfEntry.to, false) : null
+    takeover.current = true
     const toHand = !!tfEntry.to && p.hand.some(c => baseId(c) === tfEntry.to)
     const tf = tfEntry.kind === 'transform'
     const where = !to ? '' : to.character ? 'in front of you for the rest of the game' : toHand ? 'into your hand' : 'into your discard pile'
     const captions = tf
-      ? [`${from.name} → Sealed in your score pile`, to ? `${to.name} → from ${fromWord(tfEntry.from).toLowerCase()}, ${where}` : 'None left to gain: you gain nothing.']
+      ? [`${from.name} → Sealed in your score pile`, to ? `${to.name} → ${fromWord(tfEntry.from).toLowerCase()}, ${where}` : 'None left to gain: you gain nothing.']
       : [`${from.name} → ${baseId(tfEntry.card) === 'darkRaven' ? 'back to the Transformation Zone' : 'Sealed in your score pile'}`, to ? `${to.name} → out of your score pile, into your discard pile` : 'It wasn’t in your score pile: nothing comes back.']
     return <TransformView sealed={p.scorePile.length} kind={tf ? 'transform' : 'revert'} from={from} to={to} captions={captions} action={toHand ? 'INTO YOUR HAND ✓' : 'OK ✓'} onDone={() => {
       setSeenTf(tfEntry.n)
@@ -594,6 +698,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
 
   // ── Justice League Dark · Seal mode (README 06): Sealing from the Line-Up is picked on the rack's rows ──
   if (jld && prompt && !peek && !held && sealMode && prompt.kind === 'choose') {
+    takeover.current = true
     sealModeKey.current = promptKey
     const eligible = prompt.cards.map(c => gs.lineUp.indexOf(c))
     const picks = selected.filter(c => prompt.cards.includes(c))
@@ -611,18 +716,18 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       motion.finish()
       flushSync(() => { setZoom(null); if (myTurn) setView('rack') })
       cards.forEach((c, i) => { const a = A.lineUp(gs.lineUp.indexOf(c)); motion.keepFrom(a, a, true, i > 0) })
-      void save(s => answerDc(s, me, { cards }))
+      void answerMe({ cards })
     }
     const sealBar = (
       <>
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: color.mutedOnInk, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{source} · SEAL {prompt.min === prompt.max ? prompt.max : 'UP TO ' + prompt.max}</div>
-          <div style={{ fontFamily: font.display, fontSize: 19, letterSpacing: '.04em', color: color.card }}>{n} / {prompt.max} PICKED</div>
+        <div style={{ flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.06em', color: color.mutedOnInk, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{source} · SEAL {prompt.min === prompt.max ? prompt.max : 'UP TO ' + prompt.max}</div>
+          <div style={{ fontFamily: font.display, fontSize: 19, letterSpacing: '.04em', color: color.card, whiteSpace: 'nowrap' }}>{n} / {prompt.max}{viewW() < 375 ? '' : ' PICKED'}</div>
         </div>
-        <SecondaryButton onPress={() => { setZoom(null); setPeek(true) }}>Look</SecondaryButton>
-        {prompt.min === 0 ? <SecondaryButton onPress={() => { setZoom(null); void save(s => answerDc(s, me, { cards: [] })) }}>Skip</SecondaryButton> : null}
-        {valid && n > 0 ? <PrimaryButton onPress={() => sealNow(picks)}>SEAL {n === 1 ? cardOf(picks[0]).name.toUpperCase() : n}</PrimaryButton>
-          : <WaitingButton>PICK A ROW</WaitingButton>}
+        <SecondaryButton tight onPress={() => { setZoom(null); setPeek(true) }}>Look</SecondaryButton>
+        {prompt.min === 0 ? <SecondaryButton tight onPress={() => { setZoom(null); void answerMe({ cards: [] }) }}>Skip</SecondaryButton> : null}
+        {valid && n > 0 ? <PrimaryButton onPress={() => sealNow(picks)}>SEAL{viewW() < 375 ? '' : ' ' + (n === 1 ? cardOf(picks[0]).name.toUpperCase() : n)}</PrimaryButton>
+          : <WaitingButton>{viewW() < 375 ? 'PICK' : 'PICK A ROW'}</WaitingButton>}
       </>
     )
     // a row tapped is read in full first, as when buying: SEAL IT from there (or pick it, when you may Seal several)
@@ -651,12 +756,13 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
 
   // ── S5 · A choice a card asks for ──
   if (prompt && !peek && !held) {
+    takeover.current = true
     const act = actOf(prompt)
     // an option about cards (a Transform, a look at a deck) shows them; a choice offers its cards
     const cards: ChoiceCard[] = (prompt.kind === 'option' ? prompt.show ?? [] : prompt.cards).map(c => ({ key: c, card: faceOf(c, prompt.kind !== 'option'), pile: pileOf(gs, me, c) }))
     const piles = [...new Set(cards.map(c => c.pile))]
     const tab = piles.includes(choiceTab) ? choiceTab : piles[0] ?? ''
-    const answer = (cardsChosen: string[], option?: string) => void save(s => answerDc(s, me, { cards: cardsChosen, ...(option ? { option } : {}) }))
+    const answer = (cardsChosen: string[], option?: string) => void answerMe({ cards: cardsChosen, ...(option ? { option } : {}) })
     const source = askingCardOf(prompt)
     const readInst = reading === 'source' ? source : reading && (prompt.cards.includes(reading) || prompt.show?.includes(reading)) ? reading : null
     return (
@@ -814,15 +920,16 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   // ── S2 · Your turn ── (once you've pressed END TURN, what's left of it (a Reward, the next Super-Villain's reveal and
   // attack) plays out over the watching screen, on the player who's next, not over your hand)
   if (myTurn && !t.ending) {
-    const waitingOn = gs.pending ? Object.keys(gs.pending.prompts).filter(id => !gs.pending!.answers[id]).map(id => gs.players[id]?.name).filter(Boolean) : []
-    const note = waitingOn.length ? `Waiting for ${waitingOn.join(' and ')}…`
+    const waitNames = waitingOn(gs).map(id => gs.players[id]?.name).filter(Boolean)
+    const note = waitNames.length ? `Waiting for ${waitNames.join(' and ')}…`
       : p.heroDown ? `No ${heroName(p.hero)} bonus: frozen`
       : t.playedIds.length ? `${heroName(p.hero)} · ${heroText(p.hero)}` : undefined
     // Undo: your last move, while it revealed nothing and touched no one else (dcLogic.ts, "Undo")
     const before = undoStack.current[undoStack.current.length - 1]
     const onUndo = before && can && !busy ? () => void save(s => undoTo(before, s, me), true) : undefined
     const rackEl = (
-      <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => turnPage('hand')} toast={toastEl}
+      <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => turnPage('hand')} toast={toastEl} onLog={() => onLog(true)}
+        endWait={gs.bg ? (waitNames.length === 1 ? `WAITING ON ${waitNames[0].toUpperCase()}` : `WAITING ON ${waitNames.length || ''}`.trim()) : undefined}
         stacks={jld ? rackStacks() : undefined}
         surged={jld ? surgedCount : undefined} medal={myMedal}
         lineUp={lineUp(true)} bought={t.gained.map(c => faceOf(c))} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo}
@@ -836,7 +943,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         }} />
     )
     const handEl = (
-      <HandView seats={seats} onSeat={onSeat} played={played} power={t.power} note={note} compact={compact}
+      <HandView seats={seats} onSeat={onSeat} played={played} power={t.power} note={note} compact={compact} onLog={() => onLog(true)}
+        playingAll={playingAll} onPlayAll={playingAll || (can && !busy && p.hand.filter(c => jld ? baseId(c) !== 'weaknessJld' : true).length >= 2) ? () => setPlayingAll(x => !x) : undefined}
         hand={p.hand.map(c => ({ key: c, card: jld ? { ...faceOf(c), ...footOf(gs, me, c) } : faceOf(c) }))} onCard={key => { motion.finish(); motion.zoomFrom(A.hand(key)); setZoom({ inst: key, from: 'hand' }) }}
         chipRow={myChips} toast={toastEl} medal={myMedal} handGap={sealGap} handGlow={glowKey}
         deck={p.deck.length} discard={p.discard.length} onRack={() => turnPage('rack')}
@@ -882,7 +990,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     }
     return (
       <div data-dc="page" style={{ position: 'relative' }}>
-        <WatchNight seats={seats} note={next === me ? 'You’re next' : undefined} name={wp?.name ?? ''}
+        <WatchNight seats={seats} note={next === me ? 'You’re next' : undefined} name={wp?.name ?? ''} onLog={() => onLog(true)} bought={!ending && t.gained.length ? faceOf(t.gained[t.gained.length - 1]) : null}
           // your hand is a tap on your seat pill (no bottom bar); another seat opens that player
           onSeat={id => (id === me ? setSheet({ kind: 'piles', tab: 'hand' }) : setSheet({ kind: 'player', pid: id }))}
           power={ending ? 0 : t.power} played={shown} live={liveLine} latest={latest}
@@ -891,12 +999,15 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           lineUp={lineUp(false)} surged={surgedCount} icons={icons}
           medal={wp ? { count: wp.scorePile.length, onOpen: () => setSheet({ kind: 'player', pid: wid }), label: 'theirs', fill: medalFill(wid) } : undefined}
           toast={toastEl} banner={banner} />
-        {spellOpen ? <SpellSheet still={shownLast.current === 'zoom'} name={wp?.name ?? ''} played={shown} power={ending ? 0 : t.power} onCard={readPlayed} onClose={() => setSpellOpen(false)} /> : null}
+        {spellOpen ? <SpellSheet still={shownLast.current === 'zoom'} name={wp?.name ?? ''} played={shown} power={ending ? 0 : t.power} onCard={readPlayed} onClose={() => setSpellOpen(false)}
+          tab={spellTab} onTab={setSpellTab} log={<LogRows turns={logTurns(gs)} onCard={inst => setZoom({ inst, from: 'look' })} />} /> : null}
       </div>
     )
   }
   return (
-    <WatchView seats={seats} onSeat={onSeat} note={next === me ? 'You’re next' : undefined} name={wp?.name ?? ''}
+    <div data-dc="page" style={{ position: 'relative' }}>
+    <WatchView seats={seats} onSeat={onSeat} note={next === me ? 'You’re next' : undefined} name={wp?.name ?? ''} onLog={() => onLog(true)}
+      onRibbon={() => { motion.finish(); setSpellOpen(true) }} latest={ending ? undefined : [...played].reverse().find(c => !c.gone)?.card}
       heroLine={wp?.hero ? `${heroName(wp.hero)} · ${heroText(wp.hero)}` : ''}
       away={turnAway} awayLeft={turnAway ? awayLeft(wid) : undefined}
       power={ending ? 0 : t.power} played={ending ? [] : played} bought={!ending && t.gained.length ? faceOf(t.gained[t.gained.length - 1]) : null}
@@ -909,6 +1020,9 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       medal={jld && wp ? { count: wp.scorePile.length, onOpen: () => setSheet({ kind: 'player', pid: wid }), label: 'theirs', fill: medalFill(wid) } : undefined}
       onSkip={skip}
       banner={banner} onHero={() => setHeroOpen(true)} />
+    {spellOpen ? <SpellSheet still={shownLast.current === 'zoom'} name={wp?.name ?? ''} played={ending ? [] : played} power={ending ? 0 : t.power} onCard={key => setZoom({ inst: key.split('@')[0], from: 'look' })} onClose={() => setSpellOpen(false)}
+      tab={spellTab} onTab={setSpellTab} log={<LogRows turns={logTurns(gs)} onCard={inst => setZoom({ inst, from: 'look' })} />} /> : null}
+    </div>
   )
 })
 
@@ -1000,7 +1114,7 @@ const typeWord = (inst: string) => {
 
 /** "Priya blocked with Lasso of Truth · Jo is deciding", for the attack screen. */
 function othersLine(st: DcState, me: string, isAway: (id: string) => boolean, awayLeft: (id: string) => number): string {
-  const pend = st.pending
+  const pend = promptOf(st, me)?.pending ?? attackOn(st, me)?.pending
   if (!pend) return ''
   const parts: string[] = []
   for (const id of Object.keys(pend.prompts)) {

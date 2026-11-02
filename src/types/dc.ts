@@ -153,6 +153,13 @@ export type DcOp =
   | { k: 'play'; pid: string; inst: string; replay?: true }
   | { k: 'after'; pid: string; draws: number; logN?: number; p0?: number; srcs?: string[] }
   | { k: 'cont'; cont: DcCont }
+  | { k: 'attack'; by: string; cardId: string; targets: string[]; step: string; data?: Record<string, unknown> }
+
+/** The attack track (core.ts): attacks played on your turn resolve here, so you can keep playing meanwhile. */
+export interface DcThread {
+  queue: DcOp[]
+  pending?: DcPending
+}
 
 /** A card borrowed for the turn: played without becoming yours. From the Line-Up (Emerald Knight) it goes back to its
  *  slot. Justice League Dark also borrows control of Locations (Houdini Key): `control`, and `owner` when it's a
@@ -226,6 +233,9 @@ export interface DcLogEntry {
      *  Reverted back into `to`; a card added to the Line-Up from the main deck; a Weakness returned to its stack;
      *  control of a Location taken for the turn; a character kept */
     | 'seal' | 'transform' | 'revert' | 'surge' | 'return' | 'control' | 'pick'
+    /** `card` given by `by` to `to`'s discard pile (The Joker), or to the Line-Up when there's no `to` (The Anti-Monitor);
+     *  `card` dealt to by in a swap (Brainiac) */
+    | 'pass' | 'swap'
   by: string
   card?: string
   /** a second player, or a detail */
@@ -235,7 +245,7 @@ export interface DcLogEntry {
     | 'scorePile' | 'transformZone'
   /** the Line-Up slot, when from is 'lineUp' */
   slot?: number
-  /** draw: how many */
+  /** draw: how many; undo: how many log entries it took back */
   count?: number
   /** refill: the slots refilled, left to right */
   slots?: number[]
@@ -247,6 +257,8 @@ export interface DcLogEntry {
   source?: string
   /** show: what came of it ("+3 Power", "Discarded · gains a Weakness") */
   note?: string
+  /** the player `card` was taken from, when it wasn't by's own (destroy, gain, control) */
+  victim?: string
 }
 
 export interface DcScore {
@@ -293,6 +305,8 @@ export interface DcState {
   turn?: DcTurn
   queue: DcOp[]
   pending?: DcPending
+  /** the attack track: an attack played this turn, still being answered */
+  bg?: DcThread
   /** counts prompts, so each has its own id */
   promptCount: number
   log: DcLogEntry[]

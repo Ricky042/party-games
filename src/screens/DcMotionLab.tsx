@@ -11,7 +11,7 @@ import { DcGameScreen } from './DcGameScreen'
 import { DcEndScreen } from './DcEndScreen'
 import { LAB_SEATS as BASE_SEATS, SCENARIOS as BASE_SCENARIOS } from './dcLabScenarios'
 import { JLD_LAB_SEATS, JLD_SCENARIOS } from './dcJldLabScenarios'
-import { answerDc, defaultAnswer, normalizeDc } from '../utils/dcLogic'
+import { answerDc, defaultAnswer, normalizeDc, promptOf, settleDc, waitingOn } from '../utils/dcLogic'
 import { applyPaths } from './labPaths'
 
 type GameHook = ReturnType<typeof useGame>
@@ -59,16 +59,16 @@ export function DcMotionLabView({ jld, initial, guide, notes }: { jld: boolean; 
 
   // The other seats answer for themselves: a Defense if they hold one (so blocks show), else the plainest answer.
   useEffect(() => {
-    const pend = st.pending
-    if (!auto || !pend) return
-    const pid = Object.keys(pend.prompts).find(p => p !== me && !pend.answers[p])
+    if (!auto) return
+    const pid = waitingOn(st).find(p => p !== me)
     if (!pid) return
     const t = window.setTimeout(() => {
-      const pr = stRef.current.pending?.prompts[pid]
-      if (!pr || stRef.current.pending?.answers[pid]) return
+      const pr = promptOf(stRef.current, pid)?.prompt
+      if (!pr) return
       const a: DcAnswer = pr.kind === 'defend' && pr.cards.length ? { cards: [pr.cards[0]] } : defaultAnswer(pr)
       const next = answerDc(stRef.current, pid, a)
-      if (next) setSt(next)
+      // the lab is every phone at once: it carries the attack track on, whoever you're watching as
+      if (next) setSt(settleDc(next) ?? next)
     }, 900)
     return () => clearTimeout(t)
   }, [st, me, auto])

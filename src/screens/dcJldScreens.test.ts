@@ -6,7 +6,7 @@ import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import type { DcAnswer, DcPrompt, DcState } from '../types/dc'
 import {
-  activateDcAbility, answerDc, buildDcPlayer, buildInitialDcState, buyCard, cardOf, dcAbilities, endTurn, playCard, priceOf, setDcOptions, startDc,
+  activateDcAbility, answerDc, answerNext, buildDcPlayer, buildInitialDcState, buyCard, canAct, cardOf, dcAbilities, endTurn, playCard, priceOf, setDcOptions, startDc, waitingOn,
 } from '../utils/dcLogic'
 import { DcGameScreen } from './DcGameScreen'
 import { DcEndScreen } from './DcEndScreen'
@@ -81,9 +81,8 @@ describe('Justice League Dark screens', () => {
       while (st.phase === 'playing' && moves++ < 4000) {
         if (moves % 3 === 0) for (const id of st.seatOrder) render(st, id)
         if (moves % 5 === 0 && st.turn) renderToString(createElement(DcGameScreen, { game: fakeGame(st, st.turn.pid), lab: { view: 'rack' } }))
-        if (st.pending) {
-          const pid = Object.keys(st.pending.prompts).find(id => !st.pending!.answers[id])!
-          st = answerDc(st, pid, randomAnswer(st.pending.prompts[pid], r)) ?? st
+        if (waitingOn(st).length && (!canAct(st, st.turn?.pid ?? '') || r() < 0.5)) {
+          st = answerNext(st, pr => randomAnswer(pr, r)) ?? st
           continue
         }
         const pid = st.turn!.pid

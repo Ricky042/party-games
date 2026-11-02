@@ -25,7 +25,7 @@ export const DC_MIN_PLAYERS = 2
 export const DC_MAX_PLAYERS = 5
 export const LINE_UP_SIZE = 5
 export const HAND_SIZE = 5
-const LOG_KEEP = 60
+const LOG_KEEP = 120
 
 /** What a set decides. The shared engine calls these; each set's module supplies them. */
 export interface DcRules {
@@ -106,7 +106,7 @@ export function heroOn(st: DcState, pid: string, hero: string): boolean {
   return !!st.turn && st.turn.pid === pid && (p.hero === hero || p.hero2 === hero) && !p.heroDown
 }
 
-export type LogExtra = Partial<Pick<DcLogEntry, 'from' | 'slot' | 'count' | 'slots' | 'power' | 'bonus' | 'source' | 'note'>>
+export type LogExtra = Partial<Pick<DcLogEntry, 'from' | 'slot' | 'count' | 'slots' | 'power' | 'bonus' | 'source' | 'note' | 'victim'>>
 /** One entry in the room's log: what the screens' live line and the motion (components/dc/motion) are drawn from. */
 export function log(st: DcState, kind: DcLogEntry['kind'], by: string, card?: string, to?: string, extra: LogExtra = {}) {
   st.logCount += 1
@@ -376,6 +376,12 @@ function validAnswer(pr: DcPrompt, a: DcAnswer): boolean {
 /** An attack on `targets`: each with a Defense may avoid it, unless it's unavoidable. Then `cardId`'s `step` runs
  *  with the players hit in `data.hits`. A First Appearance is an attack with `by` ''. */
 export function attack(st: DcState, by: string, cardId: string, targets: string[], step: string, data: Record<string, unknown> = {}) {
+  // on your turn it runs on its own track: you can keep playing while the players attacked answer
+  if (by && !threadDepth && st.turn?.pid === by && !st.turn.ending) {
+    st.bg ??= { queue: [] }
+    st.bg.queue.push({ k: 'attack', by, cardId, targets, step, data })
+    return
+  }
   if (by) log(st, 'attack', by, cardId, targets.length === 1 ? targets[0] : undefined)
   const prompts: Record<string, PromptIn> = {}
   if (!dcCard(cardId).unavoidable) {
@@ -443,6 +449,7 @@ export function endGame(st: DcState) {
   st.phase = 'ended'
   st.queue = []
   delete st.pending
+  delete st.bg
   const scores = scoresOf(st)
   const best = Math.max(...scores.map(s => s.vp))
   let top = scores.filter(s => s.vp === best)
@@ -465,6 +472,7 @@ export function run(st: DcState) {
     if (++guard > 5000) throw new Error('DC engine: the queue did not settle')
     const op = st.queue.shift() as DcOp
     if (op.k === 'play') rulesOf(st).play(st, op.pid, op.inst)
+    else if (op.k === 'attack') attack(st, op.by, op.cardId, op.targets, op.step, op.data ?? {})
     else if (op.k === 'cont') step(st, op.cont)
     else if (op.k === 'after') {
       // each Location (or Cyborg) draws its own card, so each draw says where it came from
@@ -478,6 +486,57 @@ export function run(st: DcState) {
       if (entry && t && op.p0 !== undefined && t.power > op.p0) entry.power = t.power - op.p0
     }
   }
+  // the main track is idle: an attack waiting on the other track can start
+  if (!threadDepth && !st.pending && !st.queue.length && st.phase === 'playing' && st.bg && !st.bg.pending) onThread(st, () => {})
+}
+
+// ── The attack track ────────────────────────────────────────────────────────────────────────────────────────────
+// An attack played on your turn (st.bg) has its own queue and prompts, so the attacker can carry on while the players
+// attacked answer. It runs one attack at a time, in the order played, and only moves while the main track is idle.
+// The players attacked write only their own answer; the turn's phone settles it (settleDc), so all of the room's other
+// writes during a turn come from one phone, in order. End turn waits for it.
+
+let threadDepth = 0
+
+/** Run `fn`, then the queue, with the attack track swapped in for the main one (which is idle). */
+function onThread(st: DcState, fn: () => void) {
+  const bg = st.bg
+  if (!bg) return
+  st.queue = bg.queue
+  if (bg.pending) st.pending = bg.pending
+  threadDepth += 1
+  try { fn(); run(st) } finally { threadDepth -= 1 }
+  const queue = st.queue, pending = st.pending
+  st.queue = []
+  delete st.pending
+  if (st.phase !== 'playing' || (!queue.length && !pending)) { delete st.bg; return }
+  bg.queue = queue
+  if (pending) bg.pending = pending
+  else delete bg.pending
+}
+
+/** The prompt waiting on pid (the main track's first), and the prompts it's one of. */
+export function promptOf(st: DcState, pid: string): { prompt: DcPrompt; pending: DcPending; onTrack: boolean } | null {
+  for (const [pending, onTrack] of [[st.pending, false], [st.bg?.pending, true]] as const) {
+    if (pending?.prompts[pid] && !pending.answers[pid]) return { prompt: pending.prompts[pid], pending, onTrack }
+  }
+  return null
+}
+
+/** Everyone a prompt is waiting on, on either track. */
+export function waitingOn(st: DcState): string[] {
+  const ids = [st.pending, st.bg?.pending].flatMap(q => (q ? Object.keys(q.prompts).filter(id => !q.answers[id]) : []))
+  return [...new Set(ids)]
+}
+
+/** An attack on the way that pid is a target of (either track), before it has resolved: who's still deciding it. */
+export function attackOn(st: DcState, pid: string): { pending: DcPending; cardId: string; by: string } | null {
+  for (const q of [st.pending, st.bg?.pending]) {
+    if (q?.cont.card === '_attack' && q.cont.step === 'defended' && arr<string>(q.cont.data?.targets).includes(pid)) {
+      return { pending: q, cardId: q.cont.data?.cardId as string, by: q.cont.by }
+    }
+  }
+  return null
 }
 
 function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
@@ -491,6 +550,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
 /** Whether it's `pid`'s turn and they can act (nothing waiting on an answer, the turn not ending). */
 export function canAct(st: DcState, pid: string): boolean {
   return st.phase === 'playing' && !!st.turn && st.turn.pid === pid && !st.turn.ending && !st.pending && !st.queue.length
+    && !(st.bg?.pending?.prompts[pid] && !st.bg.pending.answers[pid])
 }
 
 // ── Undo ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -509,6 +569,7 @@ const SEEN: ReadonlySet<DcLogEntry['kind']> = new Set(['draw', 'shuffle', 'attac
 /** Whether `after` (pid's move, or moves) can be taken back to `before` without taking back something already seen. */
 export function undoable(before: DcState, after: DcState, pid: string): boolean {
   if (after.phase !== 'playing' || after.turn?.pid !== pid || after.turn.ending) return false
+  if (before.bg || after.bg) return false
   if (before.seed !== after.seed || !same(before.mainDeck, after.mainDeck)) return false
   if (after.pending && Object.keys(after.pending.prompts).some(id => id !== pid)) return false
   for (const id of after.seatOrder) {
@@ -529,14 +590,14 @@ export function undoable(before: DcState, after: DcState, pid: string): boolean 
 /** Take pid's moves back to `before` (an earlier state this turn, from undoable moves): the room as it was then, the
  *  log running on with an 'undo' entry (so nothing replays or is skipped). Null when pid can't act now. */
 export function undoTo(before: DcState, now: DcState, pid: string): DcState | null {
-  if (!canAct(now, pid) || before.turn?.pid !== pid || before.phase !== 'playing') return null
+  if (!canAct(now, pid) || now.bg || before.turn?.pid !== pid || before.phase !== 'playing') return null
   const s: DcState = clone(before)
   delete s.undo
   s.log = clone(now.log)
   s.logCount = now.logCount
   s.promptCount = now.promptCount
   for (const id of s.seatOrder) if (now.players[id]) s.players[id].connected = now.players[id].connected
-  log(s, 'undo', pid)
+  log(s, 'undo', pid, undefined, undefined, { count: now.logCount - before.logCount })
   return s
 }
 
@@ -563,14 +624,18 @@ export function playCard(st: DcState, pid: string, inst: string): DcState | null
 export function playAll(st: DcState, pid: string): DcState | null {
   let s: DcState | null = canAct(st, pid) ? st : null
   if (!s || !s.players[pid].hand.length) return null
-  const playable = (q: DcState) => q.players[pid].hand.filter(c => !isWeakness(c) || q.set !== 'jld')
   let guard = 0
-  while (s && canAct(s, pid) && playable(s).length && guard++ < 40) {
-    const next: DcState | null = playCard(s, pid, playable(s)[0])
+  while (s && canAct(s, pid) && nextToPlay(s, pid) && guard++ < 40) {
+    const next: DcState | null = playCard(s, pid, nextToPlay(s, pid) as string)
     if (!next) break
     s = next
   }
   return s === st ? null : s
+}
+
+/** The card Play All plays next: the first in hand that isn't a Justice League Dark Weakness. */
+export function nextToPlay(st: DcState, pid: string): string | undefined {
+  return st.players[pid]?.hand.find(c => !isWeakness(c) || st.set !== 'jld')
 }
 
 export type DcBuy = { from: 'lineUp'; inst: string } | { from: 'kick' } | { from: 'superVillain' }
@@ -610,7 +675,7 @@ export function defeatTop(st: DcState, pid: string) {
 }
 
 export function endTurn(st: DcState, pid: string): DcState | null {
-  if (!canAct(st, pid)) return null
+  if (!canAct(st, pid) || st.bg) return null
   const s: DcState = clone(st)
   delete s.undo
   turnOf(s).ending = true
@@ -621,13 +686,14 @@ export function endTurn(st: DcState, pid: string): DcState | null {
 
 /** Answer your prompt. When it's the last answer the engine carries on. */
 export function answerDc(st: DcState, pid: string, answer: DcAnswer): DcState | null {
-  const pr = st.pending?.prompts[pid]
-  if (!st.pending || !pr || st.pending.answers[pid]) return null
+  const found = promptOf(st, pid)
+  if (!found) return null
   const a: DcAnswer = { cards: [...answer.cards], ...(answer.option ? { option: answer.option } : {}) }
-  if (!validAnswer(pr, a)) return null
+  if (!validAnswer(found.prompt, a)) return null
   const s: DcState = clone(st)
-  ;(s.pending as DcPending).answers[pid] = a
-  return settleDc(s) ?? s
+  ;((found.onTrack ? s.bg?.pending : s.pending) as DcPending).answers[pid] = a
+  // on the attack track only the turn's phone carries on (see "The attack track"): another player only writes their answer
+  return found.onTrack && pid !== s.turn?.pid ? s : settleDc(s) ?? s
 }
 
 /** The plainest answer to a prompt: no Defense, the fewest cards (the first ones), the first option. For an away
@@ -645,24 +711,99 @@ export function defaultAnswer(pr: DcPrompt): DcAnswer {
 
 /** Answer for a player who's away (the host's button). */
 export function answerForAway(st: DcState, pid: string): DcState | null {
-  const pr = st.pending?.prompts[pid]
-  if (!pr || st.pending?.answers[pid]) return null
-  return answerDc(st, pid, defaultAnswer(pr))
+  const found = promptOf(st, pid)
+  return found ? answerDc(st, pid, defaultAnswer(found.prompt)) : null
+}
+
+/** The next player a prompt is waiting on answers (`pick` says how), and the game carries on if that was the last answer,
+ *  as the phones would between them. For the tests and the motion lab, where one state stands for every phone. Null
+ *  when nobody is being asked, or the answer is refused. */
+export function answerNext(st: DcState, pick: (pr: DcPrompt, pid: string) => DcAnswer): DcState | null {
+  const pid = waitingOn(st)[0]
+  const found = pid ? promptOf(st, pid) : null
+  if (!found) return null
+  const next = answerDc(st, pid, pick(found.prompt, pid))
+  return next && (settleDc(next) ?? next)
 }
 
 /** When every prompt is answered, carry on. Null when there's nothing to do (still waiting, or nothing pending). */
 export function settleDc(st: DcState): DcState | null {
   const pend = st.pending
-  if (!pend || Object.keys(pend.prompts).some(pid => !pend.answers[pid])) return null
+  if (pend) {
+    if (Object.keys(pend.prompts).some(pid => !pend.answers[pid])) return null
+    const s: DcState = clone(st)
+    const { cont, answers } = s.pending as DcPending
+    delete s.pending
+    step(s, cont, answers)
+    run(s)
+    return s
+  }
+  const track = st.bg?.pending
+  if (!track || st.queue.length || Object.keys(track.prompts).some(pid => !track.answers[pid])) return null
   const s: DcState = clone(st)
-  const { cont, answers } = s.pending as DcPending
-  delete s.pending
-  step(s, cont, answers)
+  onThread(s, () => {
+    const { cont, answers } = s.pending as DcPending
+    delete s.pending
+    step(s, cont, answers)
+  })
   run(s)
   return s
 }
 
+/** Which phone carries the attack track on: the turn's, or if that player is away the first player who isn't. */
+export function trackSettler(st: DcState, isAway: (id: string) => boolean): string | undefined {
+  const turnPid = st.turn?.pid
+  return turnPid && !isAway(turnPid) ? turnPid : st.seatOrder.find(id => !isAway(id))
+}
+
 // ── For the screens ─────────────────────────────────────────────────────────────────────────────────────────────
+
+/** The log without what an undo took back (the undo entries too). */
+export function liveLog(entries: DcLogEntry[]): DcLogEntry[] {
+  let cut = Infinity
+  const out: DcLogEntry[] = []
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const e = entries[i]
+    if (e.n >= cut) continue
+    if (e.kind === 'undo') { cut = e.n - (e.count ?? 0); continue }
+    out.push(e)
+  }
+  return out.reverse()
+}
+
+export interface VpGroup { id: string; label: string; vp: number; cards: string[] }
+
+/** What a player's VP is made of, in the order the final count reveals it: the deck by kind, the score pile, the
+ *  Weaknesses, and the Super-Villains last. The groups' VP add up to vpOf(owned cards). */
+export function vpGroups(p: DcPlayer, night: boolean): VpGroup[] {
+  const owned = ownedCards(p)
+  const all = owned.map(baseId)
+  const worth = (inst: string): number => {
+    const id = baseId(inst), c = cardOf(inst)
+    if (c.vp !== null) return c.vp
+    if (id === 'greenArrow') return all.filter(x => dcCard(x).type === 'hero').length - 1 >= 4 ? 5 : 0
+    if (id === 'utilityBelt') return all.filter(x => dcCard(x).type === 'equipment').length - 1 >= 4 ? 5 : 0
+    if (id === 'bizarro') return 2 * all.filter(x => x === 'weakness').length
+    if (id === 'suicideSquad') return all.filter(x => x === 'suicideSquad').length
+    return 0
+  }
+  const pile = new Set(night ? p.scorePile : [])
+  const of = (id: string, label: string, is: (c: string) => boolean): VpGroup => {
+    const cards = owned.filter(is)
+    return { id, label, cards, vp: cards.reduce((n, c) => n + worth(c), 0) }
+  }
+  const sv = (c: string) => !!cardOf(c).superVillain
+  const inDeck = (c: string, ...types: DcCardType[]) => !pile.has(c) && !sv(c) && types.includes(cardOf(c).type)
+  return [
+    of('heroes', 'Heroes', c => inDeck(c, 'hero')),
+    of('villains', 'Villains', c => inDeck(c, 'villain')),
+    of('gear', 'Equipment & Super Powers', c => inDeck(c, 'equipment', 'superPower')),
+    of('rest', 'Locations & the rest', c => inDeck(c, 'location', 'starter', 'none')),
+    ...(night ? [of('pile', 'Score pile', c => pile.has(c) && !sv(c) && !isWeakness(c))] : []),
+    of('weak', 'Weaknesses', c => isWeakness(c) && !sv(c)),
+    of('sv', 'Super-Villains', sv),
+  ]
+}
 
 /** What each player owns, counted, and the VP showing (for the end screen and a look at a player). */
 export function playerSummary(st: DcState, pid: string) {
@@ -747,13 +888,14 @@ export function normalizeDc(raw: unknown): DcState {
     if (Object.keys(mem).length) turn.mem = { ...mem }
     else delete turn.mem
   }
-  const pend = g.pending
-  const pending: DcPending | undefined = pend ? {
+  const normalizePending = (pend: DcPending | undefined): DcPending | undefined => (pend ? {
     id: pend.id ?? 0,
     prompts: Object.fromEntries(Object.entries(rec(pend.prompts)).map(([k, v]) => [k, normalizePrompt(v)])),
     answers: Object.fromEntries(Object.entries(rec<DcAnswer>(pend.answers)).map(([k, a]) => [k, { cards: arr<string>(a?.cards), ...(a?.option ? { option: a.option } : {}) }])),
     cont: pend.cont,
-  } : undefined
+  } : undefined)
+  const pending = normalizePending(g.pending)
+  const trackPending = normalizePending(g.bg?.pending)
   return {
     gameType: 'dc', roomCode: g.roomCode, phase: g.phase ?? 'lobby', hostId: g.hostId, createdAt: g.createdAt ?? 0,
     players, seatOrder: arr<string>(g.seatOrder).filter(id => players[id]),
@@ -763,6 +905,7 @@ export function normalizeDc(raw: unknown): DcState {
     ...(g.set === 'jld' ? { set: 'jld' as const, length: g.length ?? 'standard', transformZone: arr<string>(g.transformZone) } : {}),
     ...(turn ? { turn } : {}),
     ...(pending ? { pending } : {}),
+    ...(g.bg ? { bg: { queue: arr<DcOp>(g.bg.queue).map(op => (op.k === 'attack' ? { ...op, targets: arr<string>(op.targets) } : op)), ...(trackPending ? { pending: trackPending } : {}) } } : {}),
     ...(g.undo && Object.keys(rec<string>(g.undo)).length ? { undo: { ...rec<string>(g.undo) } } : {}),
     ...(g.scores ? { scores: arr(g.scores) } : {}),
     ...(g.winners ? { winners: arr(g.winners) } : {}),
