@@ -25,9 +25,11 @@ export function RollingNumber({ value, step = 60, delay = 0, flash = false, once
   const skips = useSkipCount()
   const cur = useRef(value)
   cur.current = shown
+  /** a roll's timers are still pending (so `shown` may differ from `value`) */
+  const rolling = useRef(false)
 
   useEffect(() => {
-    timers.current.forEach(clearTimeout); timers.current = []
+    timers.current.forEach(clearTimeout); timers.current = []; rolling.current = false
     const from = cur.current
     if (from === value) return
     if (prefersReduced()) { setPrev(null); setShown(value); return }
@@ -37,13 +39,18 @@ export function RollingNumber({ value, step = 60, delay = 0, flash = false, once
     setDir(d)
     path.forEach((v, i) => timers.current.push(window.setTimeout(() => {
       setPrev(path[i - 1] ?? from); setShown(v)
-      if (i === path.length - 1 && flash) setFlashN(f => f + 1)
+      if (i === path.length - 1) { rolling.current = false; if (flash) setFlashN(f => f + 1) }
     }, ms(delay + step * i))))
-    return () => { timers.current.forEach(clearTimeout); timers.current = [] }
+    rolling.current = true
+    return () => { timers.current.forEach(clearTimeout); timers.current = []; rolling.current = false }
   }, [value, step, delay, flash, once])
 
   // A skip lands on the value now.
-  useEffect(() => { if (!skips) return; timers.current.forEach(clearTimeout); timers.current = []; setPrev(null); setShown(value) }, [skips]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!skips) return; timers.current.forEach(clearTimeout); timers.current = []; rolling.current = false; setPrev(null); setShown(value) }, [skips]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Whatever cleared the roll's timers (a skip, a re-render in the middle of a big jump such as a reshuffle), the number
+  // never stays on an old value once nothing is rolling it any more.
+  useEffect(() => { if (!rolling.current && cur.current !== value) { setPrev(null); setShown(value) } })
 
   // Counting down rolls the other way: the pair is flipped, so roll-in still rises.
   // (--t: 0, or it takes the delay of a wrapper's own animation, and the number comes that much late)
