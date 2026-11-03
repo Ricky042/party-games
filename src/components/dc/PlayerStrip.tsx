@@ -234,7 +234,8 @@ function DayStrip({ seats, note, onSeatPress, onHeroPress, onLog }: PlayerStripP
         <button onClick={onHeroPress} data-dc="hero" aria-label={'Your hero, ' + (you.heroName ?? '') + ': read its ability'}
           style={{ marginLeft: 'auto', minHeight: 44, margin: '-4px 0 -4px auto', padding: 0, background: 'transparent', border: 0, color: 'inherit', display: 'flex', alignItems: 'center', gap: 6, cursor: onHeroPress ? 'pointer' : undefined }}>
           {roomForName ? <div style={{ fontFamily: font.display, fontSize: 19, letterSpacing: '.04em', whiteSpace: 'nowrap' }}>{you.heroFaceDown ? 'FROZEN' : (you.heroName ?? '').toUpperCase()}</div> : null}
-          <span data-dc={'disc:' + you.id} style={{ display: 'inline-flex' }}><HeroDisc hero={you.hero} size={30} faceDown={you.heroFaceDown} /></span>
+          {/* your own emotes and bubbles come from here while it's shown (your turn), not the YOU pill (#239) */}
+          <span data-dc={'disc:' + you.id} data-talk-disc={you.id} style={{ display: 'inline-flex' }}><HeroDisc hero={you.hero} size={30} faceDown={you.heroFaceDown} /></span>
         </button>
       ) : note ? (
         <div style={{ flex: 'none', width: 'min-content', marginLeft: 'auto', fontFamily: font.body, fontWeight: 700, fontSize: 12, lineHeight: 1.1, textAlign: 'right' }}>{note}</div>

@@ -21,7 +21,37 @@
 .emo.stand .wd{animation:emWd .9s cubic-bezier(.2,.9,.3,1.25) both}
 .emo-wd-delay .emo .wd{animation-delay:var(--wd)}
 .emo.still *,.reduced .emo *{animation:none!important}.emo.still .dt,.reduced .emo .dt{opacity:1}
-@media (prefers-reduced-motion: reduce){.emo *{animation:none!important}.emo .dt{opacity:1}}
+@media (prefers-reduced-motion: reduce){.emo *,.tn *{animation:none!important}.emo .dt{opacity:1}}
+
+/* Taunts and memes (final_A/dc-chat/design/taunt-art.js, as written) */
+.tn .tw{animation:emWd .9s cubic-bezier(.2,.9,.3,1.25) both}.tn .rays{animation:tnSpin 8s linear infinite}
+@keyframes tnSpin{to{transform:rotate(360deg)}}
+.tn-lol .tbob{animation:emBob .22s ease-in-out infinite alternate}.tn-lol .tb{animation:emBob2 .22s ease-in-out infinite alternate}.tn-lol .jab{animation:tnJab .5s cubic-bezier(.2,.9,.3,1.25) infinite}.tn-lol .tear{transform-origin:41px 58px;transform-box:view-box;animation:emPulse .44s ease-in-out infinite}
+@keyframes tnJab{0%,100%{transform:translate(0,0)}30%{transform:translate(-5px,-3px)}}
+.tn-sip .mug{animation:tnSip 1.6s cubic-bezier(.2,.8,.2,1) infinite}.tn-sip .stm{animation:tnStm 1.5s ease-out infinite}
+@keyframes tnSip{0%,100%{transform:rotate(0)}35%,60%{transform:rotate(-14deg) translate(-2px,-2px)}}@keyframes tnStm{0%{transform:translateY(4px);opacity:0}30%{opacity:1}100%{transform:translateY(-10px);opacity:0}}
+.tn-popcorn .toss{animation:tnToss .7s cubic-bezier(.2,.9,.3,1.25) infinite}.tn-popcorn .fly{animation:tnFly .7s cubic-bezier(.3,1.5,.5,1) infinite}.tn-popcorn .kern>g{animation:tnHop .7s ease-in-out infinite}.tn-popcorn .kern>g:nth-child(2n){animation-delay:.2s}.tn-popcorn .kern>g:nth-child(3n){animation-delay:.4s}
+@keyframes tnToss{0%,100%{transform:rotate(0)}40%{transform:rotate(14deg) translateY(-4px)}}@keyframes tnFly{0%,30%{transform:translate(0,14px);opacity:0}45%{opacity:1}75%{transform:translate(4px,-6px);opacity:1}100%{transform:translate(6px,4px);opacity:0}}@keyframes tnHop{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.5px)}}
+.tn-zzz .nod{animation:tnNod 1.4s ease-in-out infinite alternate}.tn-zzz .z{animation:tnZ 1.35s ease-out infinite}.tn-zzz .pat{animation:tnPat .35s ease-in-out infinite alternate}
+@keyframes tnNod{from{transform:rotate(-3deg)}to{transform:rotate(6deg) translateY(2px)}}@keyframes tnZ{0%{opacity:0;transform:translate(-4px,6px)}30%{opacity:1}100%{opacity:0;transform:translate(4px,-8px)}}@keyframes tnPat{from{transform:translateY(0)}to{transform:translateY(-3px)}}
+.tn-bye .wave{animation:tnWave .26s ease-in-out infinite alternate}.tn-bye .tilt2{animation:emTilt .9s ease-in-out infinite alternate}
+@keyframes tnWave{from{transform:rotate(-16deg)}to{transform:rotate(16deg)}}
+.tn-ez .tap{animation:tnTap .5s cubic-bezier(.2,.9,.3,1.25) infinite}.tn-ez .spark{animation:emTw 1s ease-in-out infinite}
+@keyframes tnTap{0%,100%{transform:translate(0,0)}40%{transform:translate(-2px,2px)}}
+.tn-loser .lw{animation:tnWig .3s ease-in-out infinite alternate}.tn-loser .wig{animation:emTilt .6s ease-in-out infinite alternate}.tn-loser .tng{animation:tnTng .3s ease-in-out infinite alternate}
+@keyframes tnWig{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}@keyframes tnTng{from{transform:rotate(-12deg)}to{transform:rotate(12deg)}}
+.tn-cool .shd{animation:tnShd .36s cubic-bezier(.3,1.5,.5,1) .15s both}.tn-cool .gl{animation:tnGl 1.2s ease-in-out .6s infinite}
+@keyframes tnShd{from{transform:translateY(-46px);opacity:0}to{transform:none;opacity:1}}@keyframes tnGl{0%,60%,100%{opacity:0}75%{opacity:1}}
+.tn-skill .shr{animation:tnShr .9s cubic-bezier(.2,.9,.3,1.25) infinite}@keyframes tnShr{0%,100%{transform:translateY(0)}25%,55%{transform:translateY(-5px)}}
+.tn-ratio .sign{animation:tnWig .45s ease-in-out infinite alternate}
+.tn-cook .flip{animation:tnFlip .8s cubic-bezier(.3,1.5,.5,1) infinite}.tn-cook .spat{animation:tnSpat .8s ease-in-out infinite}.tn-cook .fl{animation:emFlash .2s steps(2) infinite}
+@keyframes tnFlip{0%,100%{transform:translateY(0) rotate(0)}45%{transform:translateY(-22px) rotate(180deg)}90%{transform:translateY(0) rotate(360deg)}}@keyframes tnSpat{0%,100%{transform:rotate(0)}40%{transform:rotate(-18deg)}}
+.tn-aura .au{animation:tnAu 1.2s ease-in-out infinite}.tn-aura .spk2{animation:emTw 1.2s ease-in-out infinite}@keyframes tnAu{0%,100%{opacity:.5;transform:scale(.97)}50%{opacity:1;transform:scale(1.04)}}
+.tn-sus .lean{animation:tnLean 1.6s ease-in-out infinite alternate}.tn-sus .qm{animation:emFlash .6s steps(2) infinite}@keyframes tnLean{from{transform:scale(1)}to{transform:scale(1.07) translateY(-2px)}}
+.tn-npc .idle{animation:tnIdle .6s steps(2) infinite}.tn-npc .dd{animation:emDot 1.2s steps(1) infinite}@keyframes tnIdle{0%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+.tn-w .wc{animation:emPump .6s cubic-bezier(.2,.9,.3,1.25) infinite}
+.tn-mew .sl{animation:tnSl 1s ease-in-out infinite alternate}@keyframes tnSl{from{transform:translateX(-1.5px)}to{transform:translateX(3px)}}
+.tn.still *,.reduced .tn *{animation:none!important}
 
 /* the YOU disc's rings (§1): holding fills one in 400; cooling down sweeps one away over the cooldown */
 @keyframes dcTalkHold{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}

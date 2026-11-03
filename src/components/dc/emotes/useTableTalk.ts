@@ -118,6 +118,8 @@ export function useTableTalk({ talk, me, turn, chatOnScreen, noTip }: {
 
   // ── the picker, its cooldown, the hold on YOU ──
   const [pickerOpen, setPickerOpen] = useState(false)
+  // REACT | TAUNT | MEME: the last tab used, for the game (§7b)
+  const [pickerTab, setPickerTab] = useState<'react' | 'taunt' | 'meme'>('react')
   const [pressing, setPressing] = useState(false)
   const [coolUntil, setCoolUntil] = useState(0)
   const [now, setNow] = useState(0)
@@ -186,7 +188,7 @@ export function useTableTalk({ talk, me, turn, chatOnScreen, noTip }: {
   return {
     enabled: !!talk, strip, emotes, bubbles, unread, tip,
     chat: (talk?.chat ?? []) as DcChatMsg[], sendChat,
-    picker: { open: pickerOpen, close: () => setPickerOpen(false), coolLeft, send: sendEmote },
+    picker: { open: pickerOpen, close: () => setPickerOpen(false), coolLeft, send: sendEmote, tab: pickerTab, setTab: setPickerTab },
     prefs, setPrefs, toggleMute, settings,
   }
 }

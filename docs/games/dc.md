@@ -226,17 +226,24 @@ ported as written to `components/dc/emotes/emoteArt.ts`).
 - **Emotes** (`emotes/HeroEmote.tsx`): 8 moods, all 18 heroes drawn (#238): the poses and Batman in `emotes/emoteArt.ts`,
   the other 17 as kits (colours + head and body layers) in `emotes/emoteHeroes.ts`, both ported as written from the
   handoff. The handoff names some heroes differently (`emoteHeroId`: `johnConstantineCharacter` → `constantine` and so
-  on). `standIn` (the mood's burst, the hero's card picture, the word) only for a hero not drawn. Hero name colours: `emotes/heroTalk.ts`
+  on). `standIn` (the mood's burst, the hero's card picture, the word) only for a hero not drawn.
+- **Taunts and memes** (#240, handoff §7b): 16 more per hero, 24 in all, as tiles (120 × 100) drawn with the hero's kit
+  (`emotes/tauntArt.ts`, ported as written; `emoteArt.ts` `withHero`); every hero has them, Justice League Dark's too.
+  The picker's REACT | TAUNT | MEME tabs (the last used kept for the game); one 3 s cooldown across all three. A tile
+  plays like an emote, at `tauntSize` (85% of an emote's width, at the same `EMOTE_SCALE`), back into the seat in 150.
+  The rules' mood list has all 24. Hero name colours: `emotes/heroTalk.ts`
   (13 from the handoff; Doctor Fate, Detective Chimp, Man-Bat and JLD Wonder Woman picked by its rule).
 - **The layer** (`emotes/TalkLayer.tsx`, z 62: over takeovers, the final count and scrims, under the sheets; never
-  takes a tap): placement is `emotes/place.ts` (the handoff's `place()`, tested), two rows at most. Each emote and
+  takes a tap): placement is `emotes/place.ts` (the handoff's `place()`, tested), two rows at most, at 75% of the
+  handoff's size (`EMOTE_SCALE`, the user's call, #239). Your own come from your hero's disc while the strip shows it
+  (your turn, by day), else from YOU; a strip scrolled out of view (the keyboard up) keeps the last seats seen. Each emote and
   bubble is placed as it arrives, from the seats on the strip on screen (`data-talk-strip`, `data-talk-disc`); when a
   takeover covers the strip it plays where the seats last were, without the seat rings. The end screen plays them too.
 - **The strip** (`PlayerStrip.tsx`, through `StripTalkContext`): hold YOU 400 ms for the picker (a tap still does what
   it did); the hold, open and cooldown rings; LOG's unread badge (chat only, 9+); a muted mark on a muted seat.
 - **LOG | CHAT** (`NewsViews.tsx` `LogSheet`, `emotes/ChatPane.tsx`): tabs, opening on CHAT when anything is unread;
-  by day the sheet is the card colour and the LOG rows ink (`LogRows light`). Its scrim, and the picker's, start
-  under the strip, which stays above every scrim.
+  by day the sheet is the card colour and the LOG rows ink (`LogRows light`). Its scrim starts under the strip, which
+  stays above every scrim. The picker has none (#239, the user's call: it greyed the game); a tap outside still closes it.
 - **Muting** (`useTableTalk.ts`, localStorage `pg_dc_talk`, every game): MUTE in a player's view (the night spread's
   `extra`), EMOTES and CHAT BUBBLES under TABLE TALK in the menu. The game screen reads only `TalkSettingsContext`,
   which changes with the settings, never with the cooldown's ticks.

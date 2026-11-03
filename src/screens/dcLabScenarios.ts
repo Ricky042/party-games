@@ -316,6 +316,24 @@ export const SCENARIOS: LabScenario[] = [
     steps: [say('p2', { text: 'Don’t buy that!' }), say('p3', { text: 'Sam you’ve had the Watchtower for three turns, let somebody else have a go' }, 2400)],
   },
   {
+    id: 'talk-mine', title: '28e · Your message, on your phone', me: 'p0',
+    note: 'You send “Robin is mine” (as if typed in CHAT): on your turn it pops from your hero’s disc at the right of the strip, beside LOG, not from YOU. Then Sam answers “Not today” from his disc.',
+    build: () => table(),
+    steps: [say('p0', { text: 'Robin is mine' }), say('p1', { text: 'Not today' }, 1600)],
+  },
+  {
+    id: 'talk-mine-theirs', title: '28f · Your message, on Sam’s phone', me: 'p1',
+    note: 'The same two messages as Sam’s phone sees them: yours pops from your disc on his strip (Cyborg, the gold pill whose turn it is), his own from YOU at the left, and his LOG counts yours.',
+    build: () => table(),
+    steps: [say('p0', { text: 'Robin is mine' }), say('p1', { text: 'Not today' }, 1600)],
+  },
+  {
+    id: 'talk-taunts', title: '28g · Taunts and memes', me: 'p0',
+    note: 'Sam sends LET HIM COOK, Priya RATIO, Jo POPCORN, 300 apart: rectangular tiles out of their seats, each that player’s hero. Hold YOU: the tray has REACT | TAUNT | MEME tabs, 8 in each.',
+    build: () => table(),
+    steps: [say('p1', 'cook'), say('p2', 'ratio', 300), say('p3', 'popcorn', 300)],
+  },
+  {
     id: 'talk-several', title: '28c · Several at once, five seats', me: 'p0',
     note: 'Watching Sam: Sam, Priya and Jo send emotes 300 apart and Deepika a bubble. From three at once they’re 80% the size; Priya’s slides along the first row, Jo’s drops to the second, and Deepika’s bubble steps under them.',
     build: () => fiveSeats(table('p1')),

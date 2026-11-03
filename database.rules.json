@@ -18,7 +18,7 @@
         "emotes": {
           "$playerId": {
             ".write": "newData.exists() && (!data.exists() || now >= data.child('at').val() + 3000)",
-            ".validate": "newData.hasChildren(['mood', 'at']) && newData.child('at').val() === now && newData.child('mood').isString() && newData.child('mood').val().matches(/^(laugh|angry|cry|gg|wow|think|taunt|facepalm)$/) && $playerId.length <= 64",
+            ".validate": "newData.hasChildren(['mood', 'at']) && newData.child('at').val() === now && newData.child('mood').isString() && newData.child('mood').val().matches(/^(laugh|angry|cry|gg|wow|think|taunt|facepalm|lol|sip|popcorn|zzz|bye|ez|loser|cool|skill|ratio|cook|aura|sus|npc|w|mew)$/) && $playerId.length <= 64",
             "$other": { ".validate": "$other === 'mood' || $other === 'at'" }
           }
         },

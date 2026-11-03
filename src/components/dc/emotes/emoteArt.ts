@@ -18,7 +18,7 @@ export const EMOTE_MOODS: EmoteMood[] = [
   { id: 'taunt', label: 'Taunt', word: 'COME ON!', color: '#f28ab8' },
   { id: 'facepalm', label: 'Facepalm', word: 'UGH.', color: '#b9c2cc' },
 ]
-export const MOOD = Object.fromEntries(EMOTE_MOODS.map(m => [m.id, m])) as Record<DcEmoteMood, EmoteMood>
+export const MOOD = Object.fromEntries(EMOTE_MOODS.map(m => [m.id, m])) as Partial<Record<DcEmoteMood, EmoteMood>>
 
 /** A hero's kit: colours, and the layers drawn back → neck → base → over → eyes → brows → mouth → top, then chest (or a
  *  whole body). `mask`: glowing slit eyes in `eye`; otherwise white eyes with ink pupils. */
@@ -27,6 +27,8 @@ export interface EmoteKit {
   mask?: boolean; fins?: boolean; lash?: boolean
   cowl?: string; hi?: string; skin?: string; suit?: string; cape?: string; glove?: string; gloveHi?: string; sleeve?: string; cuff?: string
   neck?: string; eye?: string; eyeBack?: string; brow?: string; lip?: string
+  /** the skin's shade (the taunts' cheeks and jaw line); a mug's band (SIP.) */
+  skinSh?: string; mugC?: string
   back?: string; base: string; over?: string; top?: string; chest?: string; body?: string
   /** the colours, as named in Hero Emotes.html */
   pal?: [string, string][]
@@ -75,7 +77,8 @@ function eyes(e: string) {
     think: `<path d="M45,51 L55,51" stroke="${L}" stroke-width="3" stroke-linecap="round"/><path d="M75,45 L65,48 L66,52 L74,50Z" fill="${f}" ${S} stroke-width="2"/>` + P([[70, 49]]),
     palm: `<path d="M45,51 L54,51" stroke="${L}" stroke-width="3" stroke-linecap="round"/>`,
   }
-  return (K.eyeBack || '') + o[e] + lash
+  // a pose can pass its own eyes (the taunts: sleepy, squinting, sliding)
+  return (K.eyeBack || '') + (o[e] ?? e) + (o[e] ? lash : '')
 }
 function brow(b: string) {
   const c = K.brow || INK
@@ -98,7 +101,7 @@ function mouth(m: string) {
     flat: `<path d="M54,78 Q60,77 67,75" fill="none" stroke="${l}" stroke-width="2.6" stroke-linecap="round"/>`,
     smug: `<path d="M50,77 Q57,80 64,77 Q68,75 71,72" fill="none" stroke="${l}" stroke-width="2.6" stroke-linecap="round"/>`,
     sigh: `<path d="M53,80 Q60,76 67,80" fill="none" stroke="${l}" stroke-width="2.6" stroke-linecap="round"/>`,
-  } as Record<string, string>)[m]
+  } as Record<string, string>)[m] ?? m
 }
 // layer order: back (hair/collar/halo behind) → neck → base (cowl or face) → over (hair, masks, beards) → eyes → brows → mouth → extras → top (hats, tiaras, fangs)
 function head(e: string, b: string | null, m: string, x = '') {
@@ -106,7 +109,8 @@ function head(e: string, b: string | null, m: string, x = '') {
 }
 const BODY = () => K.body || (lib.torso(K.cape ?? INK, K.suit ?? INK) + (K.chest || ''))
 const word = (t: string, x: number, y: number, r: number, s: number, c = '#fff') => `<g class="wd" style="transform-origin:${x}px ${y}px;transform-box:view-box"><text x="${x}" y="${y}" transform="rotate(${r} ${x} ${y})" text-anchor="middle" font-family="Bangers" font-size="${s}" letter-spacing=".5" fill="${c}" stroke="${INK}" stroke-width="4" stroke-linejoin="round" paint-order="stroke">${t}</text></g>`
-const FIG: Record<DcEmoteMood, () => string> = {
+// the 8 square emotes' figures (the taunts and memes are tauntArt.ts)
+const FIG: Record<string, () => string> = {
   laugh: () => `<g class="bd">${BODY()}</g><g class="hd" style="transform-origin:60px 90px;transform-box:view-box"><g transform="rotate(-7 60 88)">${head('shut', null, 'laugh')}</g></g>
 <path class="tk" d="M26,40 Q22,48 26,56 M20,36 Q14,48 20,60 M94,40 Q98,48 94,56 M100,36 Q106,48 100,60" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>${word('HA HA!', 88, 24, 10, 21)}`,
   angry: () => `<g class="bd">${BODY()}</g><g class="hd" style="transform-origin:60px 90px;transform-box:view-box">${head('angry', 'angry', 'grit')}</g>
@@ -130,7 +134,7 @@ ${hand(palm('crl'), 96, 100, 18, 1.05)}${word('COME ON!', 40, 22, -8, 18)}`,
 // ── Batman ──
 const B = { cowl: '#3d4760', hi: '#5d6a88', skin: '#f0c49b', skinSh: '#d39a6c', suit: '#7d8799', cape: '#262c3d', glove: '#2c3346' }
 const BATMAN: EmoteKit = {
-  name: 'Batman', set: 'base', mask: true, fins: true, cowl: B.cowl, hi: B.hi, skin: B.skin, suit: B.suit, cape: B.cape, glove: B.glove,
+  name: 'Batman', set: 'base', mask: true, fins: true, cowl: B.cowl, hi: B.hi, skin: B.skin, skinSh: B.skinSh, suit: B.suit, cape: B.cape, glove: B.glove,
   pal: [['cowl', B.cowl], ['skin', B.skin], ['suit', B.suit], ['cape', B.cape], ['glove', B.glove]],
   base: `<path d="M40,13 L46,33 Q53,30 60,30 Q67,30 74,33 L80,13 L85,40 Q89,55 84,68 L79,80 Q60,90 41,80 L36,68 Q31,55 35,40 Z" fill="${B.cowl}" ${S} stroke-width="3"/>
 <path d="M39,42 Q43,35 51,33" fill="none" stroke="${B.hi}" stroke-width="3" stroke-linecap="round"/><path d="M42,20 L44,28" stroke="${B.hi}" stroke-width="2" stroke-linecap="round"/>` + lib.lower(B.skin, B.skinSh),
@@ -151,7 +155,7 @@ export const emoteHeroId = (hero: string | undefined) => { const id = hero ? APP
 /** A hero's emote, as SVG markup, filling its box. */
 export function hero(id: string, mood: DcEmoteMood, o: { still?: boolean } = {}) {
   K = HEROES[id] || BATMAN
-  const m = MOOD[mood], idd = 'ht' + (++uid)
+  const m = MOOD[mood] ?? EMOTE_MOODS[0], idd = 'ht' + (++uid)
   return `<svg class="emo em-${mood}${o.still ? ' still' : ''}" data-hero="${HEROES[id] ? id : 'batman'}" viewBox="0 0 120 120" width="100%" height="100%" style="overflow:visible;display:block"><defs><pattern id="${idd}" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="1.05" fill="rgba(29,23,18,.16)"/></pattern></defs>
 <g class="bst" style="transform-origin:60px 60px;transform-box:view-box"><polygon points="${star(16, 58, 49, 60, 60)}" fill="${m.color}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><polygon points="${star(16, 58, 49, 60, 60)}" fill="url(#${idd})"/></g>
 ${FIG[mood]()}</svg>`
@@ -159,8 +163,19 @@ ${FIG[mood]()}</svg>`
 
 /** Stand-in, kept for any hero added later before their 8 are drawn: the same burst, their card art in a disc, the word. */
 export function standIn(art: string | undefined, mood: DcEmoteMood, o: { still?: boolean } = {}) {
-  const m = MOOD[mood], id = 'ht' + (++uid)
+  const m = MOOD[mood] ?? EMOTE_MOODS[0], id = 'ht' + (++uid)
   return `<div class="emo em-${mood} stand${o.still ? ' still' : ''}" style="position:relative;width:100%;height:100%"><svg viewBox="0 0 120 120" width="100%" height="100%" style="overflow:visible;display:block;position:absolute;inset:0"><defs><pattern id="${id}" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="1.05" fill="rgba(29,23,18,.16)"/></pattern></defs>
 <g class="bst" style="transform-origin:60px 60px;transform-box:view-box"><polygon points="${star(16, 58, 49, 60, 60)}" fill="${m.color}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><polygon points="${star(16, 58, 49, 60, 60)}" fill="url(#${id})"/></g>
 </svg><i style="position:absolute;left:20%;top:21.7%;width:60%;height:60%;border-radius:50%;background:${art ? `url(${art}) center 25%/cover` : INK};box-shadow:0 0 0 2.5px ${INK};box-sizing:border-box"></i><svg viewBox="0 0 120 120" width="100%" height="100%" style="overflow:visible;display:block;position:absolute;inset:0">${word(m.word, 60, 22, -6, 20)}</svg></div>`
+}
+
+/** The shared parts, drawn with a hero's kit (the taunts and memes, tauntArt.ts). */
+export interface EmoteParts {
+  K: EmoteKit; head: typeof head; BODY: typeof BODY; hand: typeof hand; fist: typeof fist; thumb: typeof thumb; palm: typeof palm
+  chinHand: typeof chinHand; forearm: typeof forearm; word: typeof word; S: string; INK: string; YEL: string; MOUTH: string; TEAR: string; star: typeof star
+}
+export function withHero<T>(id: string, fn: (p: EmoteParts) => T): T {
+  const prev = K
+  K = HEROES[id] || BATMAN
+  try { return fn({ K, head, BODY, hand, fist, thumb, palm, chinHand, forearm, word, S, INK, YEL, MOUTH, TEAR, star }) } finally { K = prev }
 }

@@ -37,7 +37,49 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 236, date: '2026-11-03',
+    decision: 239, date: '2026-11-03',
+    subject: 'DC: taunts and memes, 24 emotes per hero; the emote picker greys nothing, emotes are smaller, your own come from your hero’s disc',
+    changes: [
+      {
+        title: 'Taunts and memes: 24 per hero',
+        was: 'Each hero had 8 emotes.',
+        what: 'Each hero now has 24: the 8 reactions, 8 taunts (Point & laugh, Sip, Popcorn, Too slow, Bye-bye, Big brain, Loser L, Shades) and 8 memes (Skill issue, Ratio, Let him cook, +1000 aura, Sus, NPC, Big W, Mewing), drawn as that hero. The tray has REACT | TAUNT | MEME tabs and remembers the last one; one 3 s cooldown covers all three. A taunt plays out of your seat like an emote, as a small picture tile.',
+        tries: [
+          { label: 'Taunts from the table', lab: 'dc', entry: 'talk-taunts', look: 'Run. Sam (Batman) sends LET HIM COOK, Priya (Aquaman) RATIO, Jo (The Flash) POPCORN: three tiles out of their seats, each that hero.' },
+          { label: 'Your own', lab: 'dc', entry: 'talk-taunts', look: 'Hold YOU, tap TAUNT, then MEME: 8 in each, all Cyborg. Send one; close the tray and hold YOU again: it opens on the tab you used.' },
+          { label: 'At night', lab: 'jld', entry: 'jld-talk', look: 'Hold YOU: Madame Xanadu’s taunts and memes are there too.' },
+        ],
+      },
+      {
+        title: 'No grey behind the picker',
+        was: 'Holding YOU opened the picker and greyed the whole game except the seats’ row.',
+        what: 'The game stays as it is behind the tray. Tapping anywhere outside it still closes it.',
+        tries: [
+          { label: 'Hold YOU', lab: 'dc', entry: 'talk-emote', look: 'Run, then hold YOU (top left) until the tray rises: your hand above it isn’t greyed. Tap your hand: the tray closes.' },
+        ],
+      },
+      {
+        title: 'Smaller emotes',
+        was: 'An emote was a big burst, about 40% of the screen’s width, covering a lot of the table.',
+        what: 'They’re three quarters of that size.',
+        tries: [
+          { label: 'Sam laughs', lab: 'dc', entry: 'talk-emote', look: 'Run. Batman’s laugh is smaller than before and covers less of your hand’s header.' },
+          { label: 'Several at once', lab: 'dc', entry: 'talk-several', look: 'Run. Three emotes at once still fit beside each other.' },
+        ],
+      },
+      {
+        title: 'Your own messages come from you',
+        was: 'On your turn your own short message popped from YOU in the top left corner, not from your hero’s disc by LOG. A message sent with the keyboard up could land in the wrong place.',
+        what: 'While your hero’s disc is on the strip (your turn), your own bubbles and emotes come from it; otherwise from YOU. A message sent with the keyboard up comes from your seat too.',
+        tries: [
+          { label: 'On your phone', lab: 'dc', entry: 'talk-mine', look: 'Run. “Robin is mine” pops from your hero’s disc at the right, beside LOG. Then Sam’s “Not today” from his disc.' },
+          { label: 'On Sam’s phone', lab: 'dc', entry: 'talk-mine-theirs', look: 'Run. Watching as Sam: your message pops from your gold pill (whose turn it is), his from YOU at his left, and his LOG counts yours. (The lab names your seat “You”, so both say YOU; in a game it’s your name.)' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 236, hash: '38dd9bc', date: '2026-11-03',
     subject: 'DC: hero emotes for all 18 heroes and in-game chat, a chime when you’re needed, Play All smooth through a draw and its count landing with its tag, a gained card flies upright, your hand while Black Manta asks',
     changes: [
       {

@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { emoteSize, placeBubble, placeEmote } from './place'
 
 describe('DC table talk: where emotes and bubbles go', () => {
-  it('sizes an emote at min(40% of the width, 20% of the height), 80% from three at once', () => {
-    expect(emoteSize(390, 844, 1)).toBe(156)
-    expect(emoteSize(430, 932, 1)).toBe(172)
-    expect(emoteSize(375, 667, 1)).toBe(133)
-    expect(emoteSize(390, 844, 3)).toBe(125)
+  it('sizes an emote at 75% of min(40% of the width, 20% of the height), 80% of that from three at once', () => {
+    expect(emoteSize(390, 844, 1)).toBe(117)
+    expect(emoteSize(430, 932, 1)).toBe(129)
+    expect(emoteSize(375, 667, 1)).toBe(100)
+    expect(emoteSize(390, 844, 3)).toBe(94)
   })
   it('hangs an emote 16 under the strip, under its seat, kept 12 from the edges, its tail on the seat', () => {
     const e = placeEmote('p4', { cx: 370, cy: 70, r: 15 }, 156, [], 390, 88)

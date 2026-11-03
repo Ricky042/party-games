@@ -270,7 +270,10 @@ export interface DcLogEntry {
 // a message never rewrites the game's state or replays its motion. The rules (database.rules.json) stamp `at` with the
 // server's clock, hold each player to one emote per 3 s and a message to 1–200 characters.
 
-export const DC_EMOTE_MOODS = ['laugh', 'angry', 'cry', 'gg', 'wow', 'think', 'taunt', 'facepalm'] as const
+/** The 8 emotes, then the 8 taunts and 8 memes (final_A/dc-chat §7b): 24 per hero. */
+export const DC_EMOTE_MOODS = ['laugh', 'angry', 'cry', 'gg', 'wow', 'think', 'taunt', 'facepalm',
+  'lol', 'sip', 'popcorn', 'zzz', 'bye', 'ez', 'loser', 'cool',
+  'skill', 'ratio', 'cook', 'aura', 'sus', 'npc', 'w', 'mew'] as const
 export type DcEmoteMood = typeof DC_EMOTE_MOODS[number]
 /** Seconds between one player's emotes. */
 export const DC_EMOTE_COOLDOWN_MS = 3000

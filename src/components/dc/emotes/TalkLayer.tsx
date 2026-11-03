@@ -11,7 +11,8 @@ import { prefersReduced } from '../motion/timing'
 import { HeroEmote } from './HeroEmote'
 import { EMOTE_MOODS, MOOD } from './emoteArt'
 import { heroTone } from './heroTalk'
-import { emoteSize, placeBubble, placeEmote } from './place'
+import { emoteSize, placeBubble, placeEmote, tauntSize } from './place'
+import { MEMES, TAUNT, TAUNTS, isTaunt } from './tauntArt'
 import type { PlacedEmote, SeatPoint } from './place'
 import type { TableTalk } from './useTableTalk'
 
@@ -33,8 +34,9 @@ function readTable(root: HTMLElement | null, ids: string[], last: React.MutableR
   const box = root?.getBoundingClientRect() ?? { left: 0, top: 0 }
   const strip = [...document.querySelectorAll<HTMLElement>('[data-talk-strip]')]
     .find(el => !el.closest('[aria-hidden="true"]') && el.getBoundingClientRect().height > 0)
-  if (strip) {
-    const r = strip.getBoundingClientRect()
+  const r = strip?.getBoundingClientRect()
+  // a strip scrolled out of view (the keyboard up pushes the page) doesn't count: the seats are where they were last
+  if (strip && r && r.top >= -2 && r.bottom <= window.innerHeight) {
     const seats: Record<string, SeatPoint> = {}
     strip.querySelectorAll<HTMLElement>('[data-talk-disc]').forEach(el => {
       const d = el.getBoundingClientRect()
@@ -77,7 +79,8 @@ function SeatRing({ seat, tone, fadeAt, reduced }: { seat: SeatPoint; tone: stri
 }
 
 /** An emote (§2, 2.7 s): it flies from the seat at the seat's size to its place (340 Drop), the word stamps in at 360,
- *  it holds with its loop, and goes back into the seat at 2340 (280 In). Reduced: a fade in the still pose. */
+ *  it holds with its loop, and goes back into the seat at 2340 (280 In; a taunt tile 150, §7b). Reduced: a fade in the
+ *  still pose. */
 function EmoteItem({ p, seat, hero, name, mood, reduced }: { p: PlacedEmote; seat: SeatPoint; hero?: string; name: string; mood: DcEmoteMood; reduced: boolean }) {
   const el = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -88,13 +91,13 @@ function EmoteItem({ p, seat, hero, name, mood, reduced }: { p: PlacedEmote; sea
       e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, delay: 2150, fill: 'forwards' })
       return
     }
-    const dx = seat.cx - (p.left + p.size / 2), dy = seat.cy - (p.top + p.size / 2), k = (seat.r * 2) / p.size
+    const dx = seat.cx - (p.left + p.size / 2), dy = seat.cy - (p.top + p.h / 2), k = (seat.r * 2) / p.size
     const T = (x: number, y: number, s: number) => `translate(${x}px,${y}px) scale(${s})`
     e.animate([{ opacity: 0, transform: T(dx, dy, k) }, { opacity: 1, transform: T(dx, dy, k), offset: 0.2 }, { opacity: 1, transform: T(0, 0, 1) }], { duration: 340, easing: EASE.drop, fill: 'both' })
-    e.animate([{ opacity: 1, transform: T(0, 0, 1) }, { opacity: 1, transform: T(dx, dy, k), offset: 0.7 }, { opacity: 0, transform: T(dx, dy, k) }], { duration: 280, delay: 2340, easing: EASE.in, fill: 'forwards' })
+    e.animate([{ opacity: 1, transform: T(0, 0, 1) }, { opacity: 1, transform: T(dx, dy, k), offset: 0.7 }, { opacity: 0, transform: T(dx, dy, k) }], { duration: isTaunt(mood) ? 150 : 280, delay: 2340, easing: EASE.in, fill: 'forwards' })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div ref={el} style={{ position: 'absolute', left: p.left, top: p.top, width: p.size, height: p.size, zIndex: 2 + p.row }}>
+    <div ref={el} style={{ position: 'absolute', left: p.left, top: p.top, width: p.size, height: p.h, zIndex: 2 + p.row }}>
       <i aria-hidden style={{ position: 'absolute', top: -10, left: p.tail, marginLeft: -9, width: 0, height: 0, border: '9px solid transparent', borderBottom: '12px solid ' + INK, borderTop: 0 }} />
       <HeroEmote hero={hero} mood={mood} size="100%" still={reduced} wordDelay={360} />
       <span style={{ position: 'absolute', left: '50%', bottom: -6, transform: 'translateX(-50%)', background: INK, color: color.white, border: '2px solid ' + heroTone(hero, 'light'), borderRadius: 6,
@@ -171,8 +174,10 @@ export function TalkLayer({ talk, players, seatOrder, me, covered }: { talk: Tab
     table ??= readTable(root.current, seatOrder, last)
     const seat = table.seats[e.from]
     if (!seat) continue
-    const size = emoteSize(table.w, table.h, talk.emotes.length)
-    placed.current.set(e.key, { p: placeEmote(e.from, seat, size, [...placed.current.values()].map(x => x.p), table.w, table.stripBottom), seat, ring: table.live })
+    // a taunt or meme is a tile, 120 × 100 (§7b)
+    const tile = isTaunt(e.mood)
+    const size = (tile ? tauntSize : emoteSize)(table.w, table.h, talk.emotes.length)
+    placed.current.set(e.key, { p: placeEmote(e.from, seat, size, [...placed.current.values()].map(x => x.p), table.w, table.stripBottom, tile ? Math.round(size * 100 / 120) : size), seat, ring: table.live })
   }
   const liveB = new Set(talk.bubbles.map(b => b.key))
   for (const k of [...bubbleSeats.current.keys()]) if (!liveB.has(k)) bubbleSeats.current.delete(k)
@@ -192,10 +197,10 @@ export function TalkLayer({ talk, players, seatOrder, me, covered }: { talk: Tab
       {talk.emotes.map(e => {
         const x = placed.current.get(e.key)
         if (!x) return null
-        const mood = MOOD[e.mood]
+        const tone = MOOD[e.mood]?.color ?? TAUNT[e.mood]?.bg ?? BUBBLE
         return (
           <div key={e.key}>
-            {x.ring ? <SeatRing seat={x.seat} tone={mood.color} fadeAt={reduced ? 2300 : 2540} reduced={reduced} /> : null}
+            {x.ring ? <SeatRing seat={x.seat} tone={tone} fadeAt={reduced ? 2300 : 2540} reduced={reduced} /> : null}
             <EmoteItem p={x.p} seat={x.seat} hero={players[e.from]?.hero} name={(players[e.from]?.name ?? '').toUpperCase()} mood={e.mood} reduced={reduced} />
           </div>
         )
@@ -218,7 +223,28 @@ export function TalkLayer({ talk, players, seatOrder, me, covered }: { talk: Tab
 
 /** The picker (§4): a tray from the bottom with your hero's 8 in two rows of 4. A tile sends at once; the tray stays,
  *  greyed, and counts the 3 s back, then the tiles come back with a bump. Tap outside, ✕ or swipe down to close. */
-export function EmotePicker({ hero, heroName, coolLeft, onSend, onClose }: { hero?: string; heroName: string; coolLeft: number; onSend: (m: DcEmoteMood) => void; onClose: () => void }) {
+export type PickerTab = 'react' | 'taunt' | 'meme'
+const PICKER_TABS: { id: PickerTab; label: string }[] = [{ id: 'react', label: 'REACT' }, { id: 'taunt', label: 'TAUNT' }, { id: 'meme', label: 'MEME' }]
+
+/** REACT | TAUNT | MEME (§7b): the LOG | CHAT tabs' style, 36 high, Bangers 18. */
+function PickerTabs({ tab, onTab, dark }: { tab: PickerTab; onTab: (t: PickerTab) => void; dark: boolean }) {
+  return (
+    <div role="tablist" style={{ display: 'flex', height: 36, margin: '0 12px 10px', border: '2.5px solid ' + (dark ? night.mystic : INK), borderRadius: 8, overflow: 'hidden', boxSizing: 'border-box' }}>
+      {PICKER_TABS.map(t => {
+        const on = t.id === tab
+        return (
+          <button key={t.id} role="tab" aria-selected={on} onClick={() => onTab(t.id)}
+            style={{ flex: 1, border: 0, margin: 0, minHeight: 44, marginTop: -4, marginBottom: -4, cursor: 'pointer', fontFamily: font.display, fontSize: 18, letterSpacing: '.06em',
+              background: on ? (dark ? night.mysticDeep : INK) : 'transparent', color: on ? (dark ? color.white : color.gold) : 'inherit' }}>{t.label}</button>
+        )
+      })}
+    </div>
+  )
+}
+
+export function EmotePicker({ hero, heroName, coolLeft, onSend, onClose, tab, onTab }: { hero?: string; heroName: string; coolLeft: number; onSend: (m: DcEmoteMood) => void; onClose: () => void
+  /** the tab shown (the last used, for the game) */
+  tab: PickerTab; onTab: (t: PickerTab) => void }) {
   const dark = useDcNight()
   const small = viewH() < 740
   const reduced = reducedNow()
@@ -246,8 +272,8 @@ export function EmotePicker({ hero, heroName, coolLeft, onSend, onClose }: { her
   const n = Math.ceil(coolLeft / 1000)
   return (
     <>
-      {/* below the strip: the strip stays above every scrim (§8) */}
-      <div ref={scrim} aria-hidden onClick={onClose} style={{ position: 'fixed', inset: 0, top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 41px)', zIndex: 61, background: 'rgba(11,8,6,.25)' }} />
+      {/* a tap outside closes it; no grey behind it (the user's call, #239: the handoff's 25% scrim greyed the game) */}
+      <div ref={scrim} aria-hidden onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 61, background: 'transparent' }} />
       <div ref={tray} role="dialog" aria-label={heroName + ': react'}
         onPointerDown={e => { drag.current = e.clientY }} onPointerUp={e => { if (drag.current !== null && e.clientY - drag.current > 60) onClose(); drag.current = null }}
         style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 63, background: dark ? night.band : color.card, color: ink, borderTop: '2.5px solid ' + (dark ? night.mystic : INK), borderRadius: '14px 14px 0 0',
@@ -267,15 +293,17 @@ export function EmotePicker({ hero, heroName, coolLeft, onSend, onClose }: { her
           ) : null}
           <button onClick={onClose} aria-label="Close" style={{ flex: 'none', width: 44, height: 44, borderRadius: '50%', border: '2px solid currentColor', background: 'transparent', color: 'inherit', fontFamily: font.body, fontWeight: 700, fontSize: 18, cursor: 'pointer' }}>✕</button>
         </div>
+        <PickerTabs tab={tab} onTab={onTab} dark={dark} />
         <div ref={tiles} style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, padding: '0 12px' }}>
-          {EMOTE_MOODS.map(m => (
+          {(tab === 'taunt' ? TAUNTS : tab === 'meme' ? MEMES : EMOTE_MOODS).map(m => (
             <button key={m.id} data-tile aria-label={m.label} disabled={cool}
               onPointerDown={e => { if (!cool) e.currentTarget.animate([{ transform: 'scale(1)' }, { transform: 'scale(.92)' }, { transform: 'scale(1)' }], { duration: 160, easing: EASE.out }) }}
               onClick={() => onSend(m.id)}
               style={{ position: 'relative', height: small ? 84 : 96, minWidth: 0, borderRadius: 10, border: dark ? '2px solid rgba(143,211,208,.6)' : '2px solid ' + INK, background: dark ? night.ground : color.white,
                 boxShadow: dark ? 'none' : '2px 2px 0 ' + INK, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, padding: 0, color: 'inherit', cursor: cool ? 'default' : 'pointer',
                 filter: cool ? 'grayscale(1)' : undefined, opacity: cool ? 0.4 : 1, transition: 'filter 200ms, opacity 200ms' }}>
-              <HeroEmote hero={hero} mood={m.id} still size={small ? 60 : 70} />
+              {/* a taunt or meme tile is 120 × 100: as wide as the emote's pose would be tall, plus a little */}
+              <HeroEmote hero={hero} mood={m.id} still size={tab === 'react' ? (small ? 60 : 70) : (small ? 64 : 74)} />
               <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12, whiteSpace: 'nowrap' }}>{m.label.replace('Thumbs up · ', '')}</span>
             </button>
           ))}
