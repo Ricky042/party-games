@@ -812,7 +812,8 @@ export function Ribbon(p: { name: string; power: number; played: CircleCard[]; l
   const n = p.played.length
   const m = Math.max(0, n - 1)
   const few = n <= 4
-  const ew = few ? 60 : 52, eh = few ? 88 : 76, lw = few ? 66 : 62, lh = few ? 96 : 92
+  // the newest card, tilted, with its gold ring and shadow, stays inside the band's 100 (at 96 high it stuck out below)
+  const ew = few ? 60 : 52, eh = few ? 88 : 76, lw = few ? 59 : 58, lh = few ? 86 : 84
   const STAR_COL = 72
   const room = Math.max(40, viewW() - 12 - STAR_COL - 100 - 12 - lw - 10 - (p.bought ? 52 : 0))
   const step = m ? Math.min(ew + 6, room / m) : 0

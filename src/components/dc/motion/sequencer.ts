@@ -35,10 +35,11 @@ export function useSequencer(onSkip: () => void) {
     setBusy(false); setLocked(false)
   }, [])
 
-  /** total: when the last piece is gone. lockUntil: input is blocked until then (0 = never). */
-  const play = useCallback((steps: Step[], total: number, lockUntil: number) => {
+  /** total: when the last piece is gone. lockUntil: input is blocked until then (0 = never). overlap: starts now, beside
+   *  what's playing, neither cutting it short nor waiting for it (Play All's cards, one close behind another). */
+  const play = useCallback((steps: Step[], total: number, lockUntil: number, overlap = false) => {
     let offset = 0
-    if (pending.current.length || timers.current.length) {
+    if (!overlap && (pending.current.length || timers.current.length)) {
       const left = endsAt.current - Date.now()
       if (left > 0 && left <= QUEUE_MAX) { offset = left; monitor.overlap('queued', left) }
       else { if (left > 0) monitor.overlap('cut'); finish() }

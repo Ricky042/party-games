@@ -26,6 +26,9 @@ export interface SeatChoice {
 const WRITE_STUCK_MS = 4000
 /** Hidden longer than this, the connection is remade on coming back, before anything is written on it (ms). */
 const HIDDEN_RECONNECT_MS = 10_000
+/** How often an open app checks its connection still answers, and how long it waits for the answer (ms). */
+const HEARTBEAT_MS = 20_000
+const HEARTBEAT_WAIT_MS = 6000
 let lastReconnect = 0
 /** Drop Firebase's connection and make a new one: queued writes go, listeners re-attach. At most once in 3 s. */
 function reconnectFirebase() {
@@ -160,8 +163,21 @@ export function useGame() {
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('online', onOnline)
 
+    // A heartbeat, while the app is open: a phone only watching writes nothing, so a dead connection showed as the room
+    // simply stopping (it never heard its turn had come) until the app was closed and opened. A read of a path nothing
+    // listens to (so it can't be answered from the cache) that gets no answer means the connection is dead: remade.
+    const beat = window.setInterval(() => {
+      if (document.visibilityState !== 'visible' || !navigator.onLine) return
+      let answered = false
+      const late = window.setTimeout(() => { if (!answered) reconnectFirebase() }, HEARTBEAT_WAIT_MS)
+      get(ref(db, `stats/ping/${Math.random().toString(36).slice(2)}`))
+        .then(() => { answered = true; clearTimeout(late) })
+        .catch(() => { answered = true; clearTimeout(late) })
+    }, HEARTBEAT_MS)
+
     prevPhaseRef.current = gameState?.phase ?? null
     return () => {
+      clearInterval(beat)
       unsubFbConn()
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener('online', onOnline)

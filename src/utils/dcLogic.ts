@@ -4,7 +4,7 @@
 export {
   DC_MAX_PLAYERS, DC_MIN_PLAYERS, HAND_SIZE, LINE_UP_SIZE, UNDO_MAX,
   answerDc, answerForAway, baseId, buildDcPlayer, buildInitialDcState, buyCard, canAct, cardOf, dcPatch, dcToLobby,
-  answerNext, attackOn, defaultAnswer, endTurn, foesOf, liveLog, nextToPlay, normalizeDc, ownedCards, passAway, playAll, playCard, playerSummary, priceOf, promptOf, scoresOf,
+  answerNext, attackOn, defaultAnswer, endTurn, foesOf, liveLog, nextPlayAll, nextToPlay, normalizeDc, ownedCards, passAway, playAll, playCard, playerSummary, priceOf, promptOf, scoresOf,
   setDcOptions, settleDc, startDc, superVillainCost, trackSettler, undoTo, undoable, vpGroups, vpOf, waitingOn,
 } from './dc/core'
 export type { DcBuy, VpGroup } from './dc/core'

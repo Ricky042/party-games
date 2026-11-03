@@ -37,7 +37,92 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 233, date: '2026-11-03',
+    decision: 234, date: '2026-11-03',
+    subject: 'DC: Play All one card at a time again, revealed hands shown, the recap and news at once, a watched buy flies as a card, a hit that did nothing says so, an attack you closed never comes back, away players always waited for, a watching phone that lost its connection reconnects, the ribbon’s newest card inside it',
+    changes: [
+      {
+        title: 'Play All keeps your hand',
+        was: 'Since the last change Play All played your whole hand in one move: every card left your hand at once, and a card drawn on the way was dealt and played in the same breath, which looked broken.',
+        what: 'One card at a time again, each starting 0.3 s after the last while that one is still flying (not cut short), so your hand empties card by card and the Power ticks up as each lands. Cards drawn on the way are dealt in, face down then turned over, before they’re played. A card that asks something goes last. Undo takes back one card.',
+        tries: [
+          { label: 'Play All', lab: 'dc', entry: 'play-all', look: 'Tap PLAY ALL. Your hand should stay, losing one card at a time: The Watchtower, Punch, Kick, Kid Flash, Vulnerability. Then the two cards they drew are dealt in and played, and The Penguin last. The Power should tick up card by card to 10.' },
+        ],
+      },
+      {
+        title: 'It didn’t affect you',
+        was: 'An attack that hit you but had nothing to do to your cards (Bane with an empty hand) just ended, with nothing to say so.',
+        what: 'Once it’s over, WHAT HAPPENED TO YOU says “Bane didn’t affect you.” under whose card it was.',
+        tries: [
+          { label: 'Bane, your hand empty', lab: 'dc', entry: 'untouched', look: 'Run and tap TAKE IT. A moment later the panel should say SAM’S BANE, Bane didn’t affect you., with Bane’s picture. Tap OK.' },
+        ],
+      },
+      {
+        title: 'An attack you closed doesn’t come back',
+        was: 'Closing Scarecrow quickly while others were still blocking or choosing, it sometimes came up a second time.',
+        what: 'The screen counted how many hit popups to skip, and the count came apart when the other phones’ answers arrived out of step. It now remembers which attack you closed, so neither it nor its hit shows again. Not reproduced in the lab (one table can’t race): try it in a game.',
+        tries: [
+          { label: 'No Defense, Priya deciding', lab: 'dc', entry: 'attack-no-defense', look: 'Run and tap TAKE IT as soon as you can. The attack should go and not come back as Priya answers; then your choice of card to discard.' },
+        ],
+      },
+      {
+        title: 'Away players are always waited for',
+        was: 'After 30 s the host’s phone answered for an away player out of their turn (no Defense, the fewest cards, the first option), so The Joker’s pass was chosen for them.',
+        what: 'Nothing is decided for an away player any more: the game waits for them to come back. The lines that counted down now say they’re away and the game is waiting. On their own turn the host can still press Skip.',
+        tries: [
+          { label: 'No Defense, Priya deciding', lab: 'dc', entry: 'attack-no-defense', look: 'Untick Others answer and Run. Under the attack, Priya’s line should say she’s deciding, with no countdown. (Away needs two phones: in a game, close one during an attack and the others should wait with no timer.)' },
+        ],
+      },
+      {
+        title: 'A watching phone that lost its connection',
+        was: 'One player’s phone kept showing someone else’s turn while everyone else saw it was his, until he closed and reopened the app: his connection had died without the phone noticing, and as he was only watching he wrote nothing, so the last fix never fired.',
+        what: 'Every open app now checks every 20 s that the server still answers. If it doesn’t within 6 s, the phone reconnects and the room comes back up to date by itself. In every game. Nothing to see in a lab: try it on phones.',
+        tries: [
+          { label: 'Your turn begins', lab: 'dc', entry: 'your-turn', look: 'The lab has no connection to lose: this only checks the hand-over still plays as before. The real check is a game where a phone sat on the lock screen for a while comes back and catches up within about 20 s.' },
+        ],
+      },
+      {
+        title: 'Revealed hands are shown',
+        was: 'Sinestro appearing (and Deathstroke, Parallax, The Anti-Monitor) said each player revealed their hand, but nobody saw anyone’s hand; nor Darkseid’s revealed Villain, Brainiac’s card from each hand, Sinestro’s top of the main deck or Klarion’s top 3.',
+        what: 'A panel shows every revealed hand, a row per player, the cards that count ringed in gold with what they count for (Hero, Discarded) and the rest dimmed. The single cards show in the panel used for cards turned over. Every card in both sets that reveals something was checked.',
+        tries: [
+          { label: 'Sinestro appears', lab: 'dc', entry: 'sinestro-fa', look: 'Run, then tap OK on Sinestro. A panel should show SINESTRO · REVEALED with four rows (your hand, Sam’s, Priya’s, Jo’s); Robin, Green Arrow and Man of Steel ringed in gold with Hero under them, everything else dimmed.' },
+          { label: 'Parallax appears', lab: 'dc', entry: 'parallax-fa', look: 'Run, then tap OK on Parallax. PARALLAX · REVEALED should show every hand, the cards costing 2 or less ringed and marked Discarded; only after it has gone, WHAT HAPPENED TO YOU lists your discards.' },
+          { label: 'Darkseid appears', lab: 'dc', entry: 'darkseid-fa', look: 'Run, then tap OK on Darkseid. DARKSEID · REVEALED should show the Villain each of you, Sam and Jo revealed (The Penguin, The Penguin, Harley Quinn), each marked A Villain: no discard. Priya has none and discards two.' },
+          { label: 'Sam plays Brainiac', lab: 'dc', entry: 'brainiac-play', look: 'Run. BRAINIAC · REVEALED should show the card taken from each hand: your Kick and Priya’s Robin marked Played, Jo’s Watchtower marked A Location: not played. Then Sam plays Kick and Robin.' },
+          { label: 'You play Sinestro', lab: 'dc', entry: 'sinestro-play', look: 'Tap Sinestro in your hand, then PLAY. SINESTRO REVEALS should show THE MAIN DECK: Robin, marked A Hero: +3 Power, destroyed, and your Power go up by 3.' },
+          { label: 'Klarion', lab: 'jld', entry: 'jld-klarion', look: 'Run. KLARION REVEALS should show your top 3 cards (on every phone: watch as Sam to check), then your choice of one costing 3 or less to draw.' },
+        ],
+      },
+      {
+        title: 'The recap and the news come at once',
+        was: 'SAM’S LAST TURN and WHAT HAPPENED TO YOU waited for all the motion on screen to finish, then another second, so they came well after the moment.',
+        what: 'The recap shows as soon as the turn changes. The panel of what was done to you waits only for the motion that did it, 1.2 s at most, and never covers cards being shown.',
+        tries: [
+          { label: 'Sam buys two', lab: 'dc', entry: 'recap', look: 'Run. SAM’S LAST TURN should drop in the moment Sam’s turn ends, not a few seconds later.' },
+          { label: 'Bane, your hand empty', lab: 'dc', entry: 'untouched', look: 'Run and tap TAKE IT: the panel should follow within about a second.' },
+        ],
+      },
+      {
+        title: 'A watched buy flies as a card',
+        was: 'Watching someone buy from the Line-Up, the row they bought flew to their seat or the ribbon’s BOUGHT slot still as a row, squeezed flat and sideways.',
+        what: 'The row says BOUGHT! where it is, then the card itself, upright, flies from it to them.',
+        tries: [
+          { label: 'Watch someone buy', lab: 'dc', entry: 'watch-buy', look: 'Run. X-Ray Vision’s row should stamp BOUGHT!, then an upright X-Ray Vision card should fly from it into the BOUGHT slot on the ribbon, not the flat row.' },
+        ],
+      },
+      {
+        title: 'The ribbon’s newest card stays inside it',
+        was: 'Watching another player’s turn, the newest card on the ribbon (gold ring) poked out a little below the band.',
+        what: 'That card is a touch smaller (86 high, not 96), so tilted and ringed it fits inside the band.',
+        tries: [
+          { label: 'The ribbon and the log', lab: 'dc', entry: 'ribbon', look: 'Run and watch Sam play. The gold-ringed newest card should sit inside the dark band, nothing showing below its gold edge.' },
+          { label: 'Justice League Dark’s ribbon', lab: 'jld', entry: 'jld-watch-ribbon', look: 'Run. The newest card on the ribbon should sit inside the band.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 233, hash: '8ad9742', date: '2026-11-03',
     subject: 'DC: long names on the top bar are condensed to fit, LOG stays on it, a tap anywhere on the recap closes it, and the final count holds its gold chips',
     changes: [
       {

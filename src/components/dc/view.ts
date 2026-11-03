@@ -306,6 +306,32 @@ export function happenedTo(st: DcState, me: string, from: number, picks: Readonl
   return out
 }
 
+/** What came of an attack that hit `me` (its `hit` entry, `n`): 'going' while it isn't over (someone is still choosing),
+ *  'touched' if it did something to them (or they chose something for it), or, finished having done nothing to them,
+ *  who it was from, for the panel to say it didn't affect them. */
+export function untouchedBy(st: DcState, me: string, n: number): { source: string; card: string } | 'going' | 'touched' {
+  const live = liveLog(st.log)
+  const i = live.findIndex(e => e.n === n)
+  const hit = live[i]
+  if (!hit || hit.kind !== 'hit' || hit.by !== me || !hit.card) return 'touched'
+  const id = baseId(hit.card)
+  // still going: a prompt of this attack's open on either track
+  const going = (q: DcState['pending']) => !!q && (q.cont.card === id || q.cont.data?.cardId === id || (q.cont.data?.next as { card?: string } | undefined)?.card === id)
+  if (going(st.pending) || going(st.bg?.pending)) return 'going'
+  // what came of it, up to whatever comes next at the table (another attack, a card played, a buy, the turn's end)
+  let done = false
+  for (const e of live.slice(i + 1)) {
+    if (e.kind === 'attack' || e.kind === 'turn' || e.kind === 'cleanup' || e.kind === 'buy' || e.kind === 'defeat' || (e.kind === 'play' && e.by !== me) || (e.kind === 'hit' && e.by === me)) { done = true; break }
+    if (e.by === me || e.to === me || e.victim === me) return 'touched'
+    if (e.kind === 'freeze' && st.players[me]?.heroDown) return 'touched'
+  }
+  // nothing after it yet: finished only if nothing at all is waiting
+  if (!done && (st.pending || st.bg?.pending || st.queue.length)) return 'going'
+  const attack = [...live.slice(0, i)].reverse().find(e => e.kind === 'attack' && e.card && baseId(e.card) === id)
+  const name = dcCard(id).name
+  return { card: id, source: attack?.by ? `${st.players[attack.by]?.name ?? ''}’s ${name}` : `${name} appeared` }
+}
+
 export interface TurnRecapData { pid: string; name: string; cards: { inst: string; how: 'BOUGHT' | 'GAINED' | 'DEFEATED' | 'SEALED' }[] }
 
 /** What the player before the newest turn took from the table, for the players after them. Null if nothing, or it was `me`. */

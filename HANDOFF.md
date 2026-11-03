@@ -60,6 +60,7 @@ and the screens, in the existing Newsstand layouts with a night edition. Next:
 
 ## Most recent work
 
+- **2026-11-03:** DC: Play All one card at a time again (hand stays, drawn cards dealt first); a watched buy flies as an upright card; a hit that did nothing says "didn’t affect you"; an attack you closed never comes up again; away players are always waited for; a watching phone with a dead connection reconnects; the ribbon's newest card stays inside it; revealed hands are shown (Sinestro and the rest); the recap and news panel come at once (#234). The connection and double-attack fixes are untested on real phones.
 - **2026-11-03:** DC: long names on the top bar condensed to fit, and LOG no longer pushed off it; a tap anywhere on the recap closes it; the final count holds its gold chips long enough to read (#233).
 - **2026-11-03:** DC: Play All in rounds with Locations first and a question kept for last; the final count names what Bizarro and the +5 cards earned; the recap closes on a tap; an answer that didn't reach the room is sent again; a room write stuck on a dead connection reconnects (#232). The last two are untested on real phones.
 - **2026-11-02:** DC: an away player's turn passes only when the host presses Skip, never on the 30 s timer; an answer of nothing (Bulletproof's Skip, TAKE IT) now reaches the room from another phone (#231).

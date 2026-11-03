@@ -122,6 +122,59 @@ export const SCENARIOS: LabScenario[] = [
     steps: [{ wait: 500, run: s => buyCard(s, 'p0', { from: 'superVillain' }) }, end('p0', 2800)],
   },
   {
+    id: 'sinestro-fa', title: '12b · Sinestro appears: every hand revealed', me: 'p0', view: 'rack',
+    note: 'Buy Black Manta and end your turn: Sinestro appears. Tap OK on him, then a panel shows every player’s hand, a row each, the Heroes ringed in gold and the rest dimmed. Then whoever revealed Heroes discards that many.',
+    build: () => {
+      const s = power(table(), 12); s.superVillains = ['blackManta#0', 'sinestro#0']
+      P(s, 'p1').hand = ['robin#51', 'punch#61', 'punch#62', 'vulnerability#61', 'kick#61']
+      P(s, 'p2').hand = ['punch#63', 'punch#64', 'punch#65', 'vulnerability#62', 'vulnerability#63']
+      P(s, 'p3').hand = ['greenArrow#51', 'manOfSteel#51', 'punch#66', 'punch#67', 'kick#62']
+      return s
+    },
+    steps: [{ wait: 500, run: s => buyCard(s, 'p0', { from: 'superVillain' }) }, end('p0', 2800)],
+  },
+  {
+    id: 'parallax-fa', title: '12c · Parallax appears: hands revealed, the cheap ones discarded', me: 'p0', view: 'rack',
+    note: 'Buy Black Manta and end your turn: Parallax appears. Tap OK, then every hand shows, a row each, the cards costing 2 or less ringed and marked Discarded.',
+    build: () => {
+      const s = power(table(), 12); s.superVillains = ['blackManta#0', 'parallax#0']
+      P(s, 'p1').hand = ['robin#51', 'punch#61', 'kick#61']
+      P(s, 'p2').hand = ['catwoman#51', 'vulnerability#62', 'superStrength#52']
+      P(s, 'p3').hand = ['punch#66', 'greenArrow#51']
+      return s
+    },
+    steps: [{ wait: 500, run: s => buyCard(s, 'p0', { from: 'superVillain' }) }, end('p0', 2800)],
+  },
+  {
+    id: 'darkseid-fa', title: '12d · Darkseid appears: a Villain revealed', me: 'p0', view: 'rack',
+    note: 'Buy Black Manta and end your turn: Darkseid appears. Tap OK: you, Sam and Jo each reveal a Villain from your hands (a panel, marked A Villain: no discard); Priya has none and discards two.',
+    build: () => {
+      const s = power(table(), 12); s.superVillains = ['blackManta#0', 'darkseid#0']
+      P(s, 'p0').deck = ['penguin#59', ...P(s, 'p0').deck]
+      P(s, 'p1').hand = ['penguin#61', 'punch#61', 'kick#61']
+      P(s, 'p2').hand = ['punch#62', 'punch#63', 'vulnerability#62']
+      P(s, 'p3').hand = ['harleyQuinn#61', 'punch#66']
+      return s
+    },
+    steps: [{ wait: 500, run: s => buyCard(s, 'p0', { from: 'superVillain' }) }, end('p0', 2800)],
+  },
+  {
+    id: 'brainiac-play', title: '12e · Sam plays Brainiac: a card from each hand', me: 'p0',
+    note: 'Sam plays Brainiac: a random card from each other hand is shown (YOUR HAND, PRIYA’S HAND, JO’S HAND), each marked Played, or A Location: not played; then Sam plays them.',
+    build: () => {
+      const s = table('p1'); P(s, 'p1').hand = ['brainiac#51']
+      P(s, 'p0').hand = ['kick#50']; P(s, 'p2').hand = ['robin#52']; P(s, 'p3').hand = ['watchtower#53']
+      return s
+    },
+    steps: [play('p1', 'brainiac#51', 500)],
+  },
+  {
+    id: 'sinestro-play', title: '12f · You play Sinestro: the top of the main deck', me: 'p0',
+    note: 'Tap Sinestro in your hand and PLAY: THE MAIN DECK shows its top card, Robin, marked A Hero: +3 Power, destroyed.',
+    build: () => { const s = table(); P(s, 'p0').hand = ['sinestro#5', 'punch#50']; s.mainDeck = ['robin#58', ...s.mainDeck.filter(c => c !== 'robin#58')]; return s },
+    steps: [],
+  },
+  {
     id: 'reveal', title: '13 · A Super-Villain revealed', me: 'p0',
     note: 'Jo ends her turn with Darkseid waiting face down: the reveal takes over (taps are blocked while it lands; a tap skips). Then discard two cards, or reveal a Villain.',
     build: () => { const s = table('p3'); s.svFaceUp = false; s.superVillains = ['darkseid#0', 'joker#0']; return s },
@@ -196,6 +249,12 @@ export const SCENARIOS: LabScenario[] = [
     note: 'Sam plays Poison Ivy and it costs you: after INCOMING! and the card turned over, a panel says what happened to your cards and whose card did it. It stays until you tap OK; tap a row to read the card.',
     build: () => { const s = table('p1'); P(s, 'p1').hand = ['poisonIvy#51']; P(s, 'p0').hand = ['punch#50', 'kick#50']; P(s, 'p0').deck = ['superStrength#51', ...P(s, 'p0').deck]; P(s, 'p2').hand = ['punch#52']; P(s, 'p3').hand = ['punch#53']; return s },
     steps: [play('p1', 'poisonIvy#51', 500)],
+  },
+  {
+    id: 'untouched', title: '24b · It didn’t affect you', me: 'p0',
+    note: 'Sam plays Bane, but your hand is empty, so there is nothing for you to discard. After INCOMING! and TAKE IT, the panel says Bane didn’t affect you, under SAM’S BANE. Tap OK.',
+    build: () => { const s = table('p1'); P(s, 'p1').hand = ['bane#51']; P(s, 'p0').hand = []; P(s, 'p2').hand = ['punch#52']; P(s, 'p3').hand = ['punch#53']; return s },
+    steps: [play('p1', 'bane#51', 500)],
   },
   {
     id: 'recap', title: '25 · What they bought', me: 'p0',

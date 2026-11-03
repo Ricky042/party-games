@@ -5,6 +5,7 @@ import {
   passAway, playAll, playCard, priceOf, riddlerGain, startDc, vpOf,
 } from './dcLogic'
 import { MAIN_DECK } from '../data/dcCards'
+import { untouchedBy } from '../components/dc/view'
 
 function lobby(n: number): DcState {
   const st = buildInitialDcState('ROOM', 'p0', 'Ann')
@@ -573,6 +574,32 @@ describe('DC: reading the log', () => {
     // two Green Arrows and no other heroes: they earned nothing, so they aren't named
     expect(groups.find(g => g.id === 'heroes')!.paid).toEqual([])
     expect(groups.reduce((n, g) => n + g.vp, 0)).toBe(vpOf(ownedCards(p)))
+  })
+})
+
+describe('DC: an attack that did nothing to you', () => {
+  it('says so once it has finished, and not when it did something', () => {
+    // Bane: each foe discards a card from their hand. An empty hand: nothing to discard
+    let st = table(2, { p0: ['bane#0'], p1: [] })
+    st = playCard(st, 'p0', 'bane#0')!
+    st = settleDc(st) ?? st
+    const hit = st.log.find(e => e.kind === 'hit' && e.by === 'p1')!
+    expect(untouchedBy(st, 'p1', hit.n)).toEqual({ card: 'bane', source: 'Ann’s Bane' })
+    // one card: it's discarded
+    let st2 = table(2, { p0: ['bane#0'], p1: ['punch#9'] })
+    st2 = playCard(st2, 'p0', 'bane#0')!
+    st2 = settleDc(st2) ?? st2
+    const hit2 = st2.log.find(e => e.kind === 'hit' && e.by === 'p1')!
+    expect(untouchedBy(st2, 'p1', hit2.n)).toBe('touched')
+  })
+
+  it('waits while it is still going', () => {
+    // two cards: p1 is still choosing which to discard
+    let st = table(2, { p0: ['bane#0'], p1: ['punch#9', 'kick#9'] })
+    st = playCard(st, 'p0', 'bane#0')!
+    st = settleDc(st) ?? st
+    const hit = st.log.find(e => e.kind === 'hit' && e.by === 'p1')!
+    expect(untouchedBy(st, 'p1', hit.n)).toBe('going')
   })
 })
 

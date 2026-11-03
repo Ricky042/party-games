@@ -48,6 +48,8 @@ export function useDcMotion(input: DcMotionInput) {
   const pendingPage = useRef<0 | 1 | -1>(0)
   /** entries held back while a takeover is up (what follows a reveal plays once it's closed) */
   const deferred = useRef<DcMotionEntry[]>([])
+  /** the next play's batch starts beside what's playing (Play All) */
+  const overlapNext = useRef(false)
   const { markShown, shownUpTo } = useLogEvents(input.log as never)
   const seq = useSequencer(() => ref.current?.skip())
   const inRef = useRef(input)
@@ -118,8 +120,11 @@ export function useDcMotion(input: DcMotionInput) {
         if (motionDebug()) {
           console.log('[dc-motion]', plan.beats.map(x => `#${x.n} ${x.kind}${x.by ? ' by ' + x.by : ''}${x.card ? ' ' + x.card : ''} @${x.at} len ${x.len}${x.len ? '' : ' (NO BEAT)'}`).join(' | '), { steps: plan.steps.length, total: plan.total, lock: plan.lockUntil })
         }
-        // a beat with only a tap lock (the reveal: its screen animates itself) still has to start, or taps go through
-        if (plan.steps.length || plan.lockUntil > 0) seq.play(plan.steps, plan.total, plan.lockUntil)
+        // a beat with only a tap lock (the reveal: its screen animates itself) still has to start, or taps go through.
+        // Play All's next card starts beside the one before (overlapNext), if that's what this batch is.
+        const overlap = overlapNext.current && evs.some(x => x.kind === 'play')
+        if (overlap) overlapNext.current = false
+        if (plan.steps.length || plan.lockUntil > 0) seq.play(plan.steps, plan.total, plan.lockUntil, overlap)
       }
     }
     pendingPage.current = 0
@@ -197,6 +202,8 @@ export function useDcMotion(input: DcMotionInput) {
       }, ms(dur) + 80)
     },
     page: (dir: 1 | -1) => { pendingPage.current = dir },
+    /** call just before a Play All card's write: its beat starts beside the last card's, not after or over it */
+    overlapNext: () => { overlapNext.current = true },
     /** how long what's playing has left (ms) */
     timeLeft: () => seqLeft.current(),
   }), [])

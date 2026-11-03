@@ -5,7 +5,7 @@ import { KICK, MAIN_DECK, PUNCH, SUPER_HEROES, SUPER_VILLAINS, VULNERABILITY, WE
 import {
   HAND_SIZE, LINE_UP_SIZE, P, answersOf, ask, attack, baseId, canAct, cardOf, clone, copiesOf, dataList, destroy,
   discardCard, draw, drawLogged, drawRaw, endGame, everyoneFrom, foesOf, gain, gainWeakness, heroOn, isType, leftOf,
-  log, optionOf, picked, playBorrowed, rand, rec, refillLineUp, remove, show, shuffle, takeFromLineUp,
+  log, optionOf, picked, playBorrowed, rand, rec, refillLineUp, remove, revealHands, show, shuffle, takeFromLineUp,
   takeFromPlayer, topOfDeck, turnOf, beginTurn,
 } from './core'
 import type { DcRules, PromptIn } from './core'
@@ -433,6 +433,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
         if (!hand.length) continue
         const c = hand[Math.floor(rand(st) * hand.length)]
         // TODO(DC Q-brainiac): the revealed cards are played by you and stay in their owners' hands.
+        show(st, f, c, 'brainiac', isType(c, 'location') ? 'A Location: not played' : 'Played', 'hand')
         if (!isType(c, 'location')) shown.push(c)
       }
       return void st.queue.unshift({ k: 'cont', cont: { card: 'brainiac', step: 'play2', by, data: { answers: { [by]: { cards: shown } } } } })
@@ -478,6 +479,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
     case 'sinestro/play': {
       const top = st.mainDeck.shift()
       if (!top) return
+      show(st, by, top, 'sinestro', isType(top, 'hero') ? 'A Hero: +3 Power, destroyed' : 'Into the hand', 'mainDeck')
       if (isType(top, 'hero')) { power(st, 3); destroy(st, by, top, 'mainDeck') } else { p!.hand.push(top); log(st, 'gain', by, top, undefined, { from: 'mainDeck' }) }
       return
     }
@@ -530,6 +532,7 @@ function firstAppearance(st: DcState, cont: DcCont, answers?: Record<string, DcA
 
   switch (`${id}/${cont.step}`) {
     case 'antiMonitor/fa':
+      revealHands(st, hits, id, c => (cardOf(c).cost >= 1 ? 'Cost 1+' : undefined))
       return ask(st, id, '', each((_, p) => ({ kind: 'choose', min: 1, max: 1, cards: p.hand.filter(c => cardOf(c).cost >= 1),
         text: 'The Anti-Monitor appears: choose a card with cost 1 or more from your hand to add to the Line-Up.' })), goOn('fa2'))
     case 'antiMonitor/fa2':
@@ -589,6 +592,7 @@ function firstAppearance(st: DcState, cont: DcCont, answers?: Record<string, DcA
       if (hits.length) log(st, 'freeze', '')
       return
     case 'darkseid/fa':
+      for (const f of hits) { const v = P(st, f).hand.find(c => isType(c, 'villain')); if (v) show(st, f, v, id, 'A Villain: no discard', 'hand') }
       return ask(st, id, '', each((_, p) => (p.hand.some(c => isType(c, 'villain')) ? null : {
         kind: 'choose', min: 2, max: 2, cards: [...p.hand], text: 'Darkseid appears: you have no Villain to reveal. Discard two cards.' })), goOn('fa2'))
     case 'darkseid/fa2':
@@ -596,6 +600,7 @@ function firstAppearance(st: DcState, cont: DcCont, answers?: Record<string, DcA
       for (const [f, a] of Object.entries(answersOf(cont, answers))) for (const c of a.cards) discardCard(st, f, c)
       return
     case 'deathstroke/fa':
+      revealHands(st, hits, id, c => (isType(c, 'hero') ? 'Hero' : isType(c, 'superPower') ? 'Super Power' : isType(c, 'equipment') ? 'Equipment' : undefined))
       return ask(st, id, '', each((_, p) => ({ kind: 'choose', min: 1, max: 1, cards: [...p.hand, ...p.discard].filter(c => isType(c, 'hero', 'superPower', 'equipment')),
         text: 'Deathstroke appears: destroy a Hero, Super Power or Equipment in your hand or discard pile.' })), goOn('fa2'))
     case 'deathstroke/fa2':
@@ -623,12 +628,14 @@ function firstAppearance(st: DcState, cont: DcCont, answers?: Record<string, DcA
       return
     }
     case 'parallax/fa':
+      revealHands(st, hits, id, c => (cardOf(c).cost <= 2 ? 'Discarded' : undefined))
       for (const f of hits) {
         const p = P(st, f)
         for (const c of p.hand.filter(x => cardOf(x).cost <= 2)) discardCard(st, f, c)
       }
       return
     case 'sinestro/fa':
+      revealHands(st, hits, id, c => (isType(c, 'hero') ? 'Hero' : undefined))
       return ask(st, id, '', each((_, p) => {
         const n = p.hand.filter(c => isType(c, 'hero')).length
         return n ? { kind: 'choose', min: n, max: n, cards: [...p.hand], text: `Sinestro appears: you revealed ${n} Hero${n > 1 ? 'es' : ''}. Discard ${n} card${n > 1 ? 's' : ''}.` } : null

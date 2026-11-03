@@ -117,9 +117,15 @@ export function log(st: DcState, kind: DcLogEntry['kind'], by: string, card?: st
 
 // ── Piles ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** A card turned over from the top of pid's deck: every player sees it (the 'show' entry; the screens put it up). */
-export function show(st: DcState, pid: string, card: string, source: string, note?: string) {
-  log(st, 'show', pid, card, undefined, { source, note })
+/** A card every player sees (the 'show' entry; the screens put it up): turned over from the top of pid's deck, or
+ *  shown from where `from` says (a hand revealed: 'hand'; the main deck's top: 'mainDeck'). */
+export function show(st: DcState, pid: string, card: string, source: string, note?: string, from?: 'hand' | 'mainDeck') {
+  log(st, 'show', pid, card, undefined, { source, note, ...(from ? { from } : {}) })
+}
+
+/** Each of `pids` reveals their hand: every card shown, `mark` saying what a card counts for ('' or undefined: nothing). */
+export function revealHands(st: DcState, pids: string[], source: string, mark?: (card: string) => string | undefined) {
+  for (const f of pids) for (const c of st.players[f]?.hand ?? []) show(st, f, c, source, mark?.(c) || undefined, 'hand')
 }
 
 /** The top card of a player's deck, shuffling the discard pile into a new deck if the deck is empty. */
@@ -642,6 +648,20 @@ export function playAll(st: DcState, pid: string, only?: readonly string[], askA
     s = next
   }
   return s === st ? null : s
+}
+
+/** Play All's next card, of `only` if given (the screen plays one card per move, so each lands from your hand): a
+ *  Location first, then hand order, passing over a card that asks something while any card that doesn't is left.
+ *  `asks`: playing it asks you something (the screen waits for the cards before it to land). */
+export function nextPlayAll(st: DcState, pid: string, only?: readonly string[]): { card: string; asks: boolean } | null {
+  if (!canAct(st, pid)) return null
+  const later: string[] = []
+  for (let c = nextToPlay(st, pid, only); c; c = nextToPlay(st, pid, (only ?? st.players[pid].hand).filter(x => !later.includes(x)))) {
+    const next = playCard(st, pid, c)
+    if (next && canAct(next, pid)) return { card: c, asks: false }
+    later.push(c)
+  }
+  return later.length ? { card: later[0], asks: true } : null
 }
 
 /** The card Play All plays next: a Location first (it draws on the cards after it), then the first card in hand; never

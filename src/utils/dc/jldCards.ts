@@ -414,6 +414,7 @@ export function cardStep(st: DcState, cont: DcCont, answers: Answers) {
       power(st, by, 3)
       const top3 = topCards(st, by, 3)
       if (!top3.length) return
+      for (const c of top3) show(st, by, c, 'klarion')
       return choose(st, 'klarion', by, top3.filter(costAtMost(3)), 0, 1, 'DRAW', 'Klarion: the top 3 cards of your deck. Draw one with cost 3 or less; the rest go back in the order you choose.', 'drawn', { top3 })
     }
     case 'klarion/drawn': {

@@ -25,34 +25,35 @@ import { MotionRoot, MotionMonitor, monitor, motionDebug, useDcMotion, useExit, 
 import type { DcMotionApi } from '../components/dc/motion'
 import {
   actOf, askingCardOf, attackText, defenseLine, faceOf, happenedTo, heroName, heroText, logLine, logTurns, playerLabel, seatsOf, takeItLine,
-  promptWaitsForPlay, turnRecap,
+  promptWaitsForPlay, turnRecap, untouchedBy,
 } from '../components/dc/view'
 import type { HappenedItem, TurnRecapData } from '../components/dc/view'
 import { dcCard } from '../data/dcCards'
 import {
-  answerDc, answerForAway, attackOn, baseId, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextToPlay, passAway, playAll, playCard, promptOf, riddlerGain,
+  answerDc, attackOn, baseId, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
   settleDc, superVillainCost, trackSettler, dcAbilities, activateDcAbility, transformReady, transformSource, vpOf, waitingOn,
 } from '../utils/dcLogic'
 
 type GameHook = ReturnType<typeof useGame>
 
-/** An away player is answered for (the plainest answer) after this long, out of their own turn (§11 Q18). Their turn
- *  itself never passes on a timer: only the host's Skip passes it. */
-const AWAY_MS = 30_000
 /** A choice that comes with your play may turn in over the last of its beats, this long before they end (ms at 1×). */
 const PROMPT_TAIL = 440
-/** Play All: how often it looks whether the next round can go, and how much of a round's motion may be left when the
- *  next one starts (ms at 1×; it plays on after the last). */
-const PLAY_ALL_POLL = 150
-const PLAY_ALL_TAIL = 500
+/** Play All: how long after one card the next is played (its motion starts beside the last card's), and how often it
+ *  looks whether it can go (ms). */
+const PLAY_ALL_GAP = 300
+/** The panel of what was done to you waits for the motion that did it, at most this long (ms). */
+const NEWS_WAIT = 1200
+/** ... and nothing shows less than this after a takeover (or the news arriving), so what the takeover held back starts first (ms). */
+const AFTER_TAKEOVER = 250
+const PLAY_ALL_POLL = 60
 const lastN = (st: DcState, pred: (e: DcState['log'][number]) => boolean) => [...st.log].reverse().find(pred)?.n ?? 0
 
 /**
  * The DC Deck-Building Game (HANDOFF_DC.md S2–S7): your turn split over two screens (your hand, then the rack),
  * someone else's turn watched live, and the takeovers that come out of turn (an attack, a choice a card asks for, a
  * new Super-Villain). Moves go through the engine (utils/dcLogic.ts) and are written with dcPatch. Every phone settles
- * a prompt once everyone has answered (the engine is deterministic, so they agree). The host's phone answers for an away
- * player after 30 s out of their turn; an away player's turn passes only when the host presses Skip.
+ * a prompt once everyone has answered (the engine is deterministic, so they agree). An away player is never answered for
+ * on a timer: the game waits for them; on their own turn the host can press Skip.
  */
 /** The motion lab (/#/dc-lab) starts a situation on the rack, or with reduced motion; the game never passes these.
  *  `monitor: false`: no motion monitor (Claude Design's previews of the real screen). */
@@ -96,18 +97,29 @@ export function DcGameScreen({ game, lab }: { game: GameHook; lab?: DcLabOptions
 }
 
 /** What the table should hear about, over whatever screen is up: what was just done to your cards (a panel you dismiss) and
- *  what the last player took (a recap that goes by itself). Both wait for a takeover or a choice to finish, and for the
- *  motion of the moment; both start from now on loading, so a reload replays nothing. */
+ *  what the last player took (a recap that goes by itself). Neither shows over a takeover or a choice, or cards being
+ *  shown; the panel also waits, briefly, for the motion that did it (whenClear). Both start from now on loading, so a
+ *  reload replays nothing. */
 function TableNews({ gs, me, takeover, picks, motionLeft }: { gs: DcState; me: string; takeover: React.MutableRefObject<boolean>; picks: React.MutableRefObject<Set<string>>; motionLeft: () => number }) {
   const seen = useRef(gs.logCount)
   const lastTurn = useRef(lastN(gs, e => e.kind === 'turn'))
   const [items, setItems] = useState<HappenedItem[]>([])
   const [recap, setRecap] = useState<TurnRecapData | null>(null)
   const [clear, setClear] = useState(false)
+  // attacks that hit you, kept until they've finished: one that did nothing to you says so
+  const hits = useRef<number[]>([])
   useEffect(() => {
     const fresh = happenedTo(gs, me, seen.current, picks.current)
+    for (const e of gs.log) if (e.n > seen.current && e.kind === 'hit' && e.by === me) hits.current.push(e.n)
     seen.current = gs.logCount
-    if (fresh.length) setItems(x => [...x, ...fresh])
+    hits.current = hits.current.filter(n => {
+      if (!gs.log.some(e => e.n === n)) return false
+      const what = untouchedBy(gs, me, n)
+      if (typeof what === 'object') fresh.push({ n, card: what.card, line: `${dcCard(what.card).name} didn’t affect you.`, source: what.source })
+      // kept while it's still going; let go once it's done, whatever it did
+      return what === 'going'
+    })
+    if (fresh.length) setItems(x => [...x, ...fresh].sort((a, b) => a.n - b.n))
     const turnN = lastN(gs, e => e.kind === 'turn')
     if (turnN > lastTurn.current) {
       lastTurn.current = turnN
@@ -115,22 +127,32 @@ function TableNews({ gs, me, takeover, picks, motionLeft }: { gs: DcState; me: s
       setRecap(r)
     }
   }, [gs, me, picks])
-  // shown a moment after the last news, once nothing is taking over the screen
-  const waiting = items.length > 0 || !!recap
-  useEffect(() => {
-    if (!waiting) { setClear(false); return }
-    let since = 0
-    const iv = window.setInterval(() => {
-      // a card turned over stays up as part of the motion: the panel doesn't cover it
-      if (takeover.current || motionLeft() > 0) { since = 0; return }
-      since += 200
-      if (since >= 1000) setClear(true)
-    }, 200)
-    return () => clearInterval(iv)
-  }, [waiting, takeover, motionLeft, items.length])
-  if (!clear) return null
-  if (items.length) return <HappenedPanel items={items} onDone={() => setItems([])} />
-  return recap ? <TurnRecap key={recap.pid + lastTurn.current} recap={recap} onDone={() => setRecap(null)} /> : null
+  // Shown as soon as they can be (they waited for all the motion and a second more, so came late): never over a takeover
+  // or cards being shown (a show panel); the recap, along the top, doesn't wait for the motion; the panel of what was
+  // done to you waits for the motion that did it, at most NEWS_WAIT.
+  const [panelClear, setPanelClear] = useState(false)
+  const hasRecap = !!recap, hasItems = items.length > 0
+  useEffect(() => whenClear(hasRecap, setClear, takeover, motionLeft, false), [hasRecap, takeover, motionLeft])
+  // each new item waits again for the motion that brought it
+  useEffect(() => { setPanelClear(false); return whenClear(hasItems, setPanelClear, takeover, motionLeft, true) }, [hasItems, items.length, takeover, motionLeft])
+  if (hasItems) return panelClear ? <HappenedPanel items={items} onDone={() => setItems([])} /> : null
+  return recap && clear ? <TurnRecap key={recap.pid + lastTurn.current} recap={recap} onDone={() => setRecap(null)} /> : null
+}
+
+/** Sets `set` once the news can show: nothing taking over the screen, no cards being shown (a show panel), and with
+ *  `waitMotion` the motion done or NEWS_WAIT gone by. Checked now, then every 100 ms; returns the effect's cleanup. */
+function whenClear(on: boolean, set: (v: boolean) => void, takeover: React.MutableRefObject<boolean>, motionLeft: () => number, waitMotion: boolean) {
+  if (!on) { set(false); return }
+  let t0 = Date.now()
+  // a takeover closing lets what it held back start (cards shown after Parallax appears): a moment for it to begin
+  const ready = () => {
+    if (takeover.current) { t0 = Date.now(); return false }
+    const t = Date.now() - t0
+    return t >= AFTER_TAKEOVER && !document.querySelector('[data-dc-show]') && (!waitMotion || motionLeft() <= 0 || t >= NEWS_WAIT)
+  }
+  if (ready()) { set(true); return }
+  const iv = window.setInterval(() => { if (ready()) { set(true); clearInterval(iv) } }, 100)
+  return () => clearInterval(iv)
 }
 
 /** The screen itself; DcGameScreen wraps it in the motion layer (components/dc/motion). */
@@ -202,11 +224,14 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const [dealtSeen, setDealtSeen] = useState(() => !gs || gs.logCount > 1)
   const [turnBanner, setTurnBanner] = useState(0)
   const lastTurnSeen = useRef(gs ? lastN(gs, e => e.kind === 'turn' && e.by === me) : 0)
-  const skipHits = useRef(0)
+  // the attacks you've closed (their attack entries in the log): BLOCK or TAKE IT before it resolved. Its hit, when it
+  // comes, has nothing more to show you. (A count of hits to skip came apart when the others' answers arrived out of
+  // step, and the attack came up again.)
+  const closedAttacks = useRef(new Set<number>())
+  const attackN = (cardId: string, by: string) => gs ? lastN(gs, e => e.kind === 'attack' && e.card === cardId && e.by === by) : 0
   // how far your hand row is swiped (it's off screen while a card is read)
   const handScroll = useRef(0)
   const settling = useRef(0)
-  const awaySince = useRef<Record<string, number>>({})
   const acting = useRef(false)
   const [, tick] = useState(0)
 
@@ -274,36 +299,17 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       return () => clearTimeout(t)
     }
   }, [gs, me])
+  // a hit of an attack you've closed: seen
   useEffect(() => {
-    if (!gs || !skipHits.current) return
-    const hit = lastN(gs, e => e.kind === 'hit' && e.by === me)
-    if (hit > ackHit) { skipHits.current -= 1; setAckHit(hit) }
+    if (!gs) return
+    const hit = [...gs.log].reverse().find(e => e.kind === 'hit' && e.by === me)
+    if (!hit || hit.n <= ackHit || !hit.card) return
+    const n = lastN(gs, e => e.kind === 'attack' && e.n < hit.n && e.card === hit.card)
+    if (closedAttacks.current.has(n)) setAckHit(hit.n)
   }, [gs, me, ackHit])
 
-  // Away players: the host answers for them after AWAY_MS, but never on their own turn (a phone closed for a moment lost
-  // its turn): that waits for them, or for the host's Skip. Everyone counts down.
-  const awayIds = gs ? gs.seatOrder.filter(id => isAway(id)) : []
-  const awayKey = awayIds.join(',')
-  useEffect(() => {
-    const now = Date.now()
-    const ids = awayKey ? awayKey.split(',') : []
-    for (const id of ids) awaySince.current[id] ??= now
-    for (const id of Object.keys(awaySince.current)) if (!ids.includes(id)) delete awaySince.current[id]
-    if (!ids.length) return
-    const iv = setInterval(() => {
-      tick(x => x + 1)
-      const st = gsRef.current
-      if (!st || !dcAmHost || acting.current) return
-      const due = (id: string) => Date.now() - (awaySince.current[id] ?? Date.now()) >= AWAY_MS
-      const theirTurn = (id: string) => st.turn?.pid === id && !st.turn.ending
-      const waiting = waitingOn(st).find(id => ids.includes(id) && due(id) && !theirTurn(id))
-      if (waiting) void save(s => answerForAway(s, waiting))
-    }, 1000)
-    return () => clearInterval(iv)
-    // save reads the latest state through gsRef; the interval only needs restarting when who's away changes
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [awayKey, dcAmHost])
-  const awayLeft = (id: string) => Math.ceil((AWAY_MS - (Date.now() - (awaySince.current[id] ?? Date.now()))) / 1000)
+  // Away players are never answered for: whatever they're asked (a Defense, The Joker's pass, any choice) waits for
+  // them to come back. Only on their own turn can the host pass them on (Skip, passAway).
 
   // The prompt waiting for you, and a fresh selection whenever it changes. One you've answered isn't asked again: if
   // it's still open, your answer didn't reach the room (refused while another write of this phone was under way, or
@@ -372,27 +378,50 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const [ackAttack, setAckAttack] = useState(0)
   useEffect(() => { if (incomingId) buzz() }, [incomingId])
 
-  // Play All, in rounds: every card in hand at once (one write, so the motion plans them as one batch: each card flies in
-  // turn and its Power reaches the count as its tag lands). A card that asks something waits for a round of its own, so
-  // its question doesn't cover the others landing. The cards drawn on the way are the next round, once this one's motion
-  // is nearly done (the sequencer queues it on the end).
+  // Play All: one card per move, so your hand stays and each card leaves it as it's played, the next one starting
+  // PLAY_ALL_GAP after the last, beside its motion (overlapNext: neither cutting it short nor waiting for it), so each
+  // +N POWER reaches the count as it lands. A round is the hand as it was when it began: cards drawn on the way wait for
+  // the next round, once everything has landed, so they're dealt in before they're played. A Location goes first; a card
+  // that asks something goes last, alone, once the others have landed, so its question doesn't cover them.
   const [playingAll, setPlayingAll] = useState(false)
-  const playAllStarted = useRef(false)
+  const playAllRound = useRef<string[] | null>(null)
+  const playAllLast = useRef(0)
   useEffect(() => {
-    if (!playingAll || !gs) { playAllStarted.current = false; return }
+    playAllRound.current = null
+    if (!playingAll) return
     const pid = me
-    const t = window.setTimeout(() => {
+    let t = 0
+    // a timer of its own, reading the room through gsRef: waiting doesn't redraw the screen
+    const step = () => {
       const st = gsRef.current
+      const again = () => { t = window.setTimeout(step, PLAY_ALL_POLL) }
       if (!st || st.turn?.pid !== pid || st.turn.ending) { setPlayingAll(false); return }
-      if (!canAct(st, pid) || acting.current || motion.timeLeft() > ms(PLAY_ALL_TAIL)) { tick(x => x + 1); return }
-      if (!nextToPlay(st, pid)) { setPlayingAll(false); return }
-      playAllStarted.current = true
-      const hand = [...st.players[pid].hand]
-      void save(s => playAll(s, pid, hand, true))
-    }, playAllStarted.current ? PLAY_ALL_POLL : 0)
+      if (!canAct(st, pid) || acting.current) { again(); return }
+      let pick = playAllRound.current ? nextPlayAll(st, pid, playAllRound.current) : null
+      if (!pick || pick.asks) {
+        // a new round: the hand as it is now, once the last round has landed. Also when all this round has left is a card
+        // that asks something but cards drawn since don't: those go first
+        const hand = [...st.players[pid].hand]
+        const whole = nextPlayAll(st, pid, hand)
+        if (!whole) { setPlayingAll(false); return }
+        if (!pick || !whole.asks) {
+          if (playAllRound.current && motion.timeLeft() > 0) { again(); return }
+          pick = whole
+          playAllRound.current = hand
+        }
+      }
+      if (pick.asks ? motion.timeLeft() > 0 : Date.now() - playAllLast.current < PLAY_ALL_GAP) { again(); return }
+      playAllLast.current = Date.now()
+      if (!pick.asks) motion.overlapNext()
+      const card = pick.card
+      void save(s => playCard(s, pid, card))
+      again()
+    }
+    step()
     return () => clearTimeout(t)
-    // runs again on each new room state, and on `tick` while it waits
-  })
+    // save and motion read the latest state through refs; it starts and stops with the button
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playingAll, me])
   useEffect(() => { setPlayingAll(false) }, [gs?.turn?.pid])
 
   const seats = useMemo(() => (gs ? seatsOf(gs, me, isAway) : []), [gs, me, isAway])
@@ -474,7 +503,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const choosing = Object.keys(pend.prompts).filter(id => !pend.answers[id])
     const status = gs.seatOrder.filter(id => id !== me).map(id => {
       const name = gs.players[id]?.name ?? ''
-      return pend.answers[id] ? `${name} has chosen` : isAway(id) ? `${name} is away · chosen for them in ${Math.max(0, awayLeft(id))} s` : `${name} is choosing`
+      return pend.answers[id] ? `${name} has chosen` : isAway(id) ? `${name} is away · waiting for them` : `${name} is choosing`
     }).join(' · ')
     return (
       <CharactersView seats={seats} choices={choices} selected={kept ?? charPick} onSelect={setCharPick} status={status}
@@ -623,7 +652,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const chips = gs.seatOrder.map(id => {
       const pr = pend?.prompts[id]
       const a = pend?.answers[id]
-      const status = pr && !a ? (id === me ? '▶ Your call' : isAway(id) ? `Away · 0:${String(Math.max(0, awayLeft(id))).padStart(2, '0')}` : '… Choosing')
+      const status = pr && !a ? (id === me ? '▶ Your call' : isAway(id) ? 'Away · waiting' : '… Choosing')
         : a && pr?.kind === 'defend' && a.cards.length ? '✓ Blocked' : '✓ Done'
       return { name: gs.players[id].name, status, you: id === me }
     })
@@ -649,32 +678,32 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       compact, attackCard: faceOf(prompt.cardId, false), attackText: attackText(prompt.cardId, fa),
       caption: fa ? `${attackName} attacks every player.` : `${playerLabel(gs, prompt.by)} played ${attackName} on you.`,
       defenses: prompt.cards.map(c => ({ key: c, card: faceOf(c), line: defenseLine(c, attackName) })),
-      others: othersLine(gs, me, isAway, awayLeft), takeIt: takeItLine(prompt.cardId, fa, gs), onTake: () => {},
+      others: othersLine(gs, me, isAway), takeIt: takeItLine(prompt.cardId, fa, gs), onTake: () => {},
     }
     return (
       <AttackView {...attackProps}
-        onBlock={key => { skipHits.current = 0; attackExit.start(attackProps, 'blocked', EXIT.blocked, key); void answerMe({ cards: [key] }) }}
-        onTake={() => { skipHits.current += 1; attackExit.start(attackProps, 'taken', EXIT.taken); void answerMe({ cards: [] }) }} />
+        onBlock={key => { closedAttacks.current.add(attackN(prompt.cardId, prompt.by)); attackExit.start(attackProps, 'blocked', EXIT.blocked, key); void answerMe({ cards: [key] }) }}
+        onTake={() => { closedAttacks.current.add(attackN(prompt.cardId, prompt.by)); attackExit.start(attackProps, 'taken', EXIT.taken); void answerMe({ cards: [] }) }} />
     )
   }
   // No Defense, and the others are still deciding: it's on its way to you too, so you see it with them, now
-  if (incomingId && incomingId !== ackAttack && incoming) {
+  if (incomingId && incomingId !== ackAttack && incoming && !closedAttacks.current.has(attackN(incoming.cardId, incoming.by))) {
     takeover.current = true
     const name = dcCard(incoming.cardId).name
     const props: AttackProps = {
       compact, attackCard: faceOf(incoming.cardId, false), attackText: attackText(incoming.cardId, false),
-      caption: `${playerLabel(gs, incoming.by)} played ${name} on you.`, defenses: [], others: othersLine(gs, me, isAway, awayLeft),
+      caption: `${playerLabel(gs, incoming.by)} played ${name} on you.`, defenses: [], others: othersLine(gs, me, isAway),
       takeIt: takeItLine(incoming.cardId, false, gs), onTake: () => {},
     }
-    return <AttackView {...props} onTake={() => { skipHits.current += 1; attackExit.start(props, 'taken', EXIT.taken); setAckAttack(incomingId) }} />
+    return <AttackView {...props} onTake={() => { closedAttacks.current.add(attackN(incoming.cardId, incoming.by)); attackExit.start(props, 'taken', EXIT.taken); setAckAttack(incomingId) }} />
   }
   const hit = [...gs.log].reverse().find(e => e.kind === 'hit' && e.by === me)
-  if (hit && hit.n > ackHit && hit.card && !skipHits.current) {
+  if (hit && hit.n > ackHit && hit.card) {
     const attack = [...gs.log].reverse().find(e => e.kind === 'attack' && e.n < hit.n && e.card === hit.card)
-    if (attack) {
+    if (attack && !closedAttacks.current.has(attack.n)) {
       const hitProps: AttackProps = {
         compact, attackCard: faceOf(hit.card, false), attackText: attackText(hit.card, false),
-        caption: `${playerLabel(gs, attack.by)} played ${dcCard(hit.card).name} on you.`, defenses: [], others: othersLine(gs, me, isAway, awayLeft),
+        caption: `${playerLabel(gs, attack.by)} played ${dcCard(hit.card).name} on you.`, defenses: [], others: othersLine(gs, me, isAway),
         takeIt: takeItLine(hit.card, false, gs), onTake: () => {},
       }
       takeover.current = true
@@ -1137,7 +1166,7 @@ const typeWord = (inst: string) => {
 }
 
 /** "Priya blocked with Lasso of Truth · Jo is deciding", for the attack screen. */
-function othersLine(st: DcState, me: string, isAway: (id: string) => boolean, awayLeft: (id: string) => number): string {
+function othersLine(st: DcState, me: string, isAway: (id: string) => boolean): string {
   const pend = promptOf(st, me)?.pending ?? attackOn(st, me)?.pending
   if (!pend) return ''
   const parts: string[] = []
@@ -1146,7 +1175,7 @@ function othersLine(st: DcState, me: string, isAway: (id: string) => boolean, aw
     const name = st.players[id]?.name ?? ''
     const a = pend.answers[id]
     if (a) parts.push(a.cards.length && pend.prompts[id].kind === 'defend' ? `${name} blocked with ${cardOf(a.cards[0]).name}` : `${name} took it`)
-    else if (isAway(id)) parts.push(`${name} is away · they take it in ${Math.max(0, awayLeft(id))} s`)
+    else if (isAway(id)) parts.push(`${name} is away · waiting for them`)
     else parts.push(`${name} is deciding`)
   }
   return parts.join(' · ')

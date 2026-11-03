@@ -167,7 +167,7 @@ export function Sfx({ text, at, size = 44, delay = 0, rb = -8, out = 700, mystic
 export function ShowPanel({ title, cards, life }: { title: string; cards: { card: CardFaceData; owner: string; note?: string }[]; life: number }) {
   const one = cards.length === 1
   return (
-    <div style={{ position: 'absolute', left: 12, right: 12, top: '50%', transform: 'translateY(-50%)', zIndex: 8, display: 'flex', justifyContent: 'center' }}>
+    <div data-dc-show="" style={{ position: 'absolute', left: 12, right: 12, top: '50%', transform: 'translateY(-50%)', zIndex: 8, display: 'flex', justifyContent: 'center' }}>
       <div className={anim('fade-out', 260, life - 260, 'in', true)} style={{ width: '100%', maxWidth: one ? 300 : 420, ...timing(260, life - 260) }}>
         <div className={anim('rise', 260, 0, 'out')} style={{ background: color.card, border: '3px solid ' + color.ink, borderRadius: radius.cover, boxShadow: '5px 5px 0 ' + color.ink,
           padding: '8px 10px 10px', display: 'flex', flexDirection: 'column', gap: 6, ...timing(260, 0, { '--y': '24px' }) }}>
@@ -181,6 +181,39 @@ export function ShowPanel({ title, cards, life }: { title: string; cards: { card
               </div>
             ))}
           </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Hands revealed (Sinestro, Deathstroke, Parallax, The Anti-Monitor appearing; Darkseid's Villain; Brainiac's card from
+ *  each hand): the show panel with a row per player, their cards small and side by side. A card that counts for
+ *  something (a Hero for Sinestro) has a gold ring and says so; when some do, the rest are dimmed. Built from the show
+ *  panel's parts at the user's request: a whole hand doesn't fit the panel's two big cards a row. */
+export function HandShowPanel({ title, rows, life }: { title: string; rows: { owner: string; cards: { card: CardFaceData; note?: string }[] }[]; life: number }) {
+  const marked = rows.some(r => r.cards.some(c => c.note))
+  return (
+    <div data-dc-show="" style={{ position: 'absolute', left: 8, right: 8, top: '50%', transform: 'translateY(-50%)', zIndex: 8, display: 'flex', justifyContent: 'center' }}>
+      <div className={anim('fade-out', 260, life - 260, 'in', true)} style={{ width: '100%', maxWidth: 440, ...timing(260, life - 260) }}>
+        <div className={anim('rise', 260, 0, 'out')} style={{ background: color.card, border: '3px solid ' + color.ink, borderRadius: radius.cover, boxShadow: '5px 5px 0 ' + color.ink,
+          padding: '8px 10px 10px', display: 'flex', flexDirection: 'column', gap: 8, ...timing(260, 0, { '--y': '24px' }) }}>
+          <div style={{ fontFamily: font.display, fontSize: 22, letterSpacing: '.04em', lineHeight: 1, textAlign: 'center', color: color.ink }}>{title.toUpperCase()} · REVEALED</div>
+          {rows.map((r, i) => (
+            <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
+              <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11.5, letterSpacing: '.06em', color: color.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.owner.toUpperCase()}</div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, containerType: 'inline-size' }}>
+                {r.cards.map((c, k) => (
+                  <div key={k} style={{ flex: '0 0 auto', width: 'clamp(44px, calc((100cqw - 30px) / 6), 62px)', display: 'flex', flexDirection: 'column', gap: 2, opacity: marked && !c.note ? 0.5 : 1 }}>
+                    <div style={{ borderRadius: 4, boxShadow: c.note ? '0 0 0 2.5px ' + color.gold + ', 2px 2px 0 2.5px ' + color.ink : undefined }}>
+                      <CardFace card={c.card} variant="mini" style={{ width: '100%', aspectRatio: '62 / 86', height: 'auto' }} />
+                    </div>
+                    {c.note ? <div style={{ alignSelf: 'stretch', textAlign: 'center', background: color.ink, color: color.gold, fontFamily: font.body, fontWeight: 700, fontSize: 9.5, lineHeight: 1.15, padding: '1px 2px', borderRadius: 3 }}>{c.note}</div> : null}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </div>

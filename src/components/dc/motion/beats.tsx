@@ -8,7 +8,7 @@ import type { Box, Snapshot } from './anchors'
 import { A, centre, findEl, findPrefix, hold, kick, kickEl, release, stillCopy } from './anchors'
 import { powerGate, sealGate } from './powerGate'
 import type { Step } from './sequencer'
-import { Beacon, Bolt, BonusTag, CardBack, Coins, Comet, Copy, Cracks, Shatter, ShowPanel, DiscFlip, FloatTag, FlyingCard, Glint, GlyphFlight, HeldCard, LineBurst, Motes, PillBody, RaysBurst, RefillFlip, RewardRead, Ring, ScreenCopy, Sfx, Sigil, Stamp, TurnBackCard, Streak, TornCard, TravelTag, TurnBanner, Veil, WhiteFlash, ZipLine, boxAt } from './pieces'
+import { Beacon, Bolt, BonusTag, CardBack, Coins, Comet, Copy, Cracks, Shatter, ShowPanel, DiscFlip, FloatTag, FlyingCard, Glint, GlyphFlight, HandShowPanel, HeldCard, LineBurst, Motes, PillBody, RaysBurst, RefillFlip, RewardRead, Ring, ScreenCopy, Sfx, Sigil, Stamp, TurnBackCard, Streak, TornCard, TravelTag, TurnBanner, Veil, WhiteFlash, ZipLine, boxAt } from './pieces'
 import { night as nightTone } from '../tokens'
 import { T, ms } from './timing'
 import { viewH, viewW } from '../../../design/simulate'
@@ -239,7 +239,17 @@ function buy(b: Beat, e: DcMotionEntry) {
   const to = tray?.[1] ?? c.now.get(toName) ?? seatOf(c, e.by)
   const row = from.w > 150 && from.h < 120
   const leave = to ? (toName.startsWith('seat:') ? small(to) : to) : undefined
-  b.ghost(0, T.boughtAt + T.boughtOut + 40,
+  // someone else's buy from a Line-Up row (watching): the row says BOUGHT! where it is, then the card itself flies to
+  // them. The row squeezed into their seat or the ribbon's BOUGHT card flew sideways, flattened.
+  if (row && e.by !== c.me && leave) {
+    const w = Math.round(from.h * 0.74)
+    const card = { x: from.x + from.w / 2 - w / 2, y: from.y, w, h: from.h }
+    b.ghost(0, T.boughtAt + 40,
+      <HeldCard card={c.face(inst)} variant="row" copy={fromName ? c.copies?.get(fromName) : undefined} box={from}>
+        <Stamp text="BOUGHT!" at={{ x: from.w / 2, y: from.h / 2 }} size={from.h < 70 ? 20 : 26} delay={T.stampAt} />
+      </HeldCard>)
+    b.ghost(T.boughtAt, T.boughtOut + 40, <FlyingCard card={c.face(inst)} from={card} to={leave} mode="out" dur={T.boughtOut} />)
+  } else b.ghost(0, T.boughtAt + T.boughtOut + 40,
     <HeldCard card={c.face(inst)} variant={row ? 'row' : from.w > 150 ? 'tile' : 'mini'} buy={row || undefined} copy={fromName ? c.copies?.get(fromName) : undefined}
       box={from} leaveTo={leave} leaveAt={T.boughtAt} leaveDur={T.boughtOut}>
       <Stamp text="BOUGHT!" at={{ x: from.w / 2, y: from.h / 2 }} size={from.h < 70 ? 20 : 26} delay={T.stampAt} />
@@ -550,9 +560,20 @@ function showBeat(b: Beat, events: DcMotionEntry[], e: DcMotionEntry, done: Set<
   const group = (stop < 0 ? rest : rest.slice(0, stop)).filter(x => x.kind === 'show')
   group.forEach(x => done.add(x.n))
   const title = e.source ? c.face(e.source).name : 'The top card'
+  // hands revealed: a row a player, in the order shown
+  if (group.some(x => x.from === 'hand')) {
+    const owners = [...new Set(group.map(x => x.by))]
+    const rows = owners.map(o => ({
+      owner: o === c.me ? 'Your hand' : (c.nameOf?.(o) ?? 'Their') + '’s hand',
+      cards: group.filter(x => x.by === o && x.card).map(x => ({ card: c.face(x.card!), note: x.note })),
+    }))
+    const life = Math.min(7000, 3200 + 1000 * (rows.length - 1))
+    b.ghost(0, life, <HandShowPanel title={title} rows={rows} life={life} />)
+    return life
+  }
   const cards = group.filter(x => x.card).map(x => ({
     card: c.face(x.card!), note: x.note,
-    owner: x.by === c.me ? 'Your top card' : (c.nameOf?.(x.by) ?? 'Their') + '’s top card',
+    owner: x.from === 'mainDeck' ? 'The main deck' : x.by === c.me ? 'Your top card' : (c.nameOf?.(x.by) ?? 'Their') + '’s top card',
   }))
   const life = 2600 + 500 * (cards.length - 1)
   b.ghost(0, life, <ShowPanel title={title} cards={cards} life={life} />)

@@ -263,6 +263,12 @@ export const JLD_SCENARIOS: LabScenario[] = [
     steps: [play('p1', 'nergal#61', 500)],
   },
   {
+    id: 'jld-klarion', title: '34b · Klarion reveals your top 3', me: 'p0',
+    note: 'You play Klarion: KLARION REVEALS shows your top 3 cards on every phone (Sam’s too), then you pick one costing 3 or less to draw.',
+    build: () => { const s = quiet(table()); P(s, 'p0').hand = ['klarion#60', 'punchJld#60']; return s },
+    steps: [play('p0', 'klarion#60', 500)],
+  },
+  {
     id: 'jld-recap', title: '35 · What they bought', me: 'p0',
     note: 'Sam buys two cards and ends the turn. It\'s your turn and everything of theirs has gone from the table, so their last turn shows over the top of the screen for a while. Tap it to close it; LOG beside the seats has it after.',
     build: () => { const s = quiet(table('p1')); s.turn!.power = 10; return s },
