@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { ConfirmRoomExit } from '../components/shared'
 import { DcFrame, Label } from '../components/dc/Frame'
@@ -67,7 +67,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
       <div style={{ color: color.ink, flex: 'none', margin: '0 -1px', background: color.white, border: '2.5px solid ' + color.ink, boxShadow: '4px 4px 0 ' + color.ink,
         transform: 'rotate(-1deg)', padding: '10px 12px 12px', textAlign: 'center' }}>
         <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12, letterSpacing: '.12em' }}>ROOM CODE</div>
-        <div style={{ fontFamily: font.display, fontSize: 96, lineHeight: 0.95, letterSpacing: '.14em', paddingLeft: '.14em' }}>{gs.roomCode}</div>
+        <FitCode code={gs.roomCode} />
       </div>
 
       <Label note={jld ? 'Each is dealt 2 characters at Start' : 'Heroes are dealt at Start'}>AT THE TABLE · {seats.length} OF {DC_MAX_PLAYERS}</Label>
@@ -156,6 +156,33 @@ function Segments({ label, items, onPick, readOnly, height, night: dark }: {
           {it.sub ? <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 10.5, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{it.sub}</span> : null}
         </button>
       ))}
+    </div>
+  )
+}
+
+/** The room code as big as design drew it (96), smaller when it doesn't fit the box: a wide code (W, M) ran off a
+ *  375-wide phone. Measured again on a resize and once the fonts load. */
+function FitCode({ code }: { code: string }) {
+  const box = useRef<HTMLDivElement>(null)
+  const text = useRef<HTMLSpanElement>(null)
+  const [size, setSize] = useState(96)
+  useLayoutEffect(() => {
+    const fit = () => {
+      const b = box.current, t = text.current
+      if (!b || !t) return
+      // the text's width at 96, from its width at the size it has now
+      const at96 = t.getBoundingClientRect().width * 96 / parseFloat(getComputedStyle(t).fontSize)
+      setSize(Math.min(96, Math.floor(96 * b.clientWidth / at96)))
+    }
+    fit()
+    void document.fonts?.ready.then(fit)
+    window.addEventListener('resize', fit)
+    return () => window.removeEventListener('resize', fit)
+  }, [code])
+  return (
+    <div ref={box} style={{ fontFamily: font.display, fontSize: size, lineHeight: 0.95, letterSpacing: '.14em', whiteSpace: 'nowrap', minHeight: 96 * 0.95,
+      display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <span ref={text} style={{ paddingLeft: '.14em' }}>{code}</span>
     </div>
   )
 }

@@ -46,6 +46,9 @@ const NEWS_WAIT = 1200
 /** ... and nothing shows less than this after a takeover (or the news arriving), so what the takeover held back starts first (ms). */
 const AFTER_TAKEOVER = 250
 const PLAY_ALL_POLL = 60
+/** The host's Skip is offered once the turn's player has been away this long without a break (ms): a phone closed for
+ *  a moment put it under the host's thumb, and turns were skipped by a stray tap. */
+const SKIP_AFTER = 30_000
 const lastN = (st: DcState, pred: (e: DcState['log'][number]) => boolean) => [...st.log].reverse().find(pred)?.n ?? 0
 
 /**
@@ -178,6 +181,9 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const [reading, setReading] = useState<string | null>(null)
   // a choice waiting for you, stepped out of to look at your hand, the rack or your cards (a pill brings you back)
   const [peek, setPeek] = useState(false)
+  // the same for an attack's takeover with nothing to answer (on its way to you, or the hit to acknowledge): which one
+  // ('i:' pending id, 'h:' hit entry), so the pill brings you back to it and a new attack still takes over
+  const [lookAway, setLookAway] = useState('')
   // round 3 §1: cards that joined the rack (your Surges) while you were on your table; TO THE RACK's badge
   const [rackNew, setRackNew] = useState(0)
   // round 3 §3: watching, the sheet of everything the turn's player has played (opened from the ribbon)
@@ -309,7 +315,17 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   }, [gs, me, ackHit])
 
   // Away players are never answered for: whatever they're asked (a Defense, The Joker's pass, any choice) waits for
-  // them to come back. Only on their own turn can the host pass them on (Skip, passAway).
+  // them to come back. Only on their own turn can the host pass them on (Skip, passAway), once they've been away
+  // SKIP_AFTER without a break.
+  const turnPid = gs?.turn?.pid
+  const turnGone = !!turnPid && turnPid !== me && isAway(turnPid)
+  const [skipReady, setSkipReady] = useState(false)
+  useEffect(() => {
+    setSkipReady(false)
+    if (!turnGone) return
+    const t = window.setTimeout(() => setSkipReady(true), SKIP_AFTER)
+    return () => clearTimeout(t)
+  }, [turnGone, turnPid])
 
   // The prompt waiting for you, and a fresh selection whenever it changes. One you've answered isn't asked again: if
   // it's still open, your answer didn't reach the room (refused while another write of this phone was under way, or
@@ -593,8 +609,20 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   // Atrocitus: the cards under your hero, readable
   const underCards = p.underHero.map(c => ({ key: c, card: faceOf(c) }))
   const readUnder = (key: string) => setZoom({ inst: key, from: 'look' })
+  // the attack takeovers waiting for you (S4, below): on its way to you, and a hit to acknowledge
+  const incomingOpen = !!incomingId && incomingId !== ackAttack && !!incoming && !closedAttacks.current.has(attackN(incoming.cardId, incoming.by))
+  const hitOpen = (() => {
+    const hit = [...gs.log].reverse().find(e => e.kind === 'hit' && e.by === me)
+    if (!hit || hit.n <= ackHit || !hit.card) return null
+    const attack = [...gs.log].reverse().find(e => e.kind === 'attack' && e.n < hit.n && e.card === hit.card)
+    return attack && !closedAttacks.current.has(attack.n) ? { hit, attack, card: hit.card } : null
+  })()
+  const lookingFrom = prompt?.kind === 'defend' ? null
+    : incomingOpen && lookAway === 'i:' + incomingId ? incoming!.cardId
+    : hitOpen && lookAway === 'h:' + hitOpen.hit.n ? hitOpen.card : null
   const banner = (
     <>
+      {lookingFrom ? <BackToCall name={dcCard(lookingFrom).name} onPress={() => { setZoom(null); setSheet(null); setLookAway('') }} /> : null}
       {turnBanner && !jld ? <YourTurnBanner key={turnBanner} /> : null}
       {/* After BLOCK or TAKE IT the takeover plays its exit over the screen beneath (it was drawn alone, and the screen
           went blank under it as it drained) */}
@@ -670,7 +698,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
 
   // ── S4 · An attack: your Defense prompt, or (no Defense in hand) a hit to acknowledge ──
   // After BLOCK or TAKE IT the takeover stays drawn, with the props it had, for its exit (motion/useExit).
-  if (prompt?.kind === 'defend') {
+  if (prompt?.kind === 'defend' && !peek) {
     takeover.current = true
     const fa = prompt.by === ''
     const attackName = dcCard(prompt.cardId).name
@@ -681,13 +709,13 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       others: othersLine(gs, me, isAway), takeIt: takeItLine(prompt.cardId, fa, gs), onTake: () => {},
     }
     return (
-      <AttackView {...attackProps}
+      <AttackView {...attackProps} onLook={() => { setZoom(null); setPeek(true) }}
         onBlock={key => { closedAttacks.current.add(attackN(prompt.cardId, prompt.by)); attackExit.start(attackProps, 'blocked', EXIT.blocked, key); void answerMe({ cards: [key] }) }}
         onTake={() => { closedAttacks.current.add(attackN(prompt.cardId, prompt.by)); attackExit.start(attackProps, 'taken', EXIT.taken); void answerMe({ cards: [] }) }} />
     )
   }
   // No Defense, and the others are still deciding: it's on its way to you too, so you see it with them, now
-  if (incomingId && incomingId !== ackAttack && incoming && !closedAttacks.current.has(attackN(incoming.cardId, incoming.by))) {
+  if (incomingOpen && incoming && lookAway !== 'i:' + incomingId) {
     takeover.current = true
     const name = dcCard(incoming.cardId).name
     const props: AttackProps = {
@@ -695,20 +723,18 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       caption: `${playerLabel(gs, incoming.by)} played ${name} on you.`, defenses: [], others: othersLine(gs, me, isAway),
       takeIt: takeItLine(incoming.cardId, false, gs), onTake: () => {},
     }
-    return <AttackView {...props} onTake={() => { closedAttacks.current.add(attackN(incoming.cardId, incoming.by)); attackExit.start(props, 'taken', EXIT.taken); setAckAttack(incomingId) }} />
+    return <AttackView {...props} onLook={() => { setZoom(null); setLookAway('i:' + incomingId) }}
+      onTake={() => { closedAttacks.current.add(attackN(incoming.cardId, incoming.by)); attackExit.start(props, 'taken', EXIT.taken); setAckAttack(incomingId) }} />
   }
-  const hit = [...gs.log].reverse().find(e => e.kind === 'hit' && e.by === me)
-  if (hit && hit.n > ackHit && hit.card) {
-    const attack = [...gs.log].reverse().find(e => e.kind === 'attack' && e.n < hit.n && e.card === hit.card)
-    if (attack && !closedAttacks.current.has(attack.n)) {
-      const hitProps: AttackProps = {
-        compact, attackCard: faceOf(hit.card, false), attackText: attackText(hit.card, false),
-        caption: `${playerLabel(gs, attack.by)} played ${dcCard(hit.card).name} on you.`, defenses: [], others: othersLine(gs, me, isAway),
-        takeIt: takeItLine(hit.card, false, gs), onTake: () => {},
-      }
-      takeover.current = true
-      return <AttackView {...hitProps} onTake={() => { attackExit.start(hitProps, 'taken', EXIT.taken); setAckHit(hit.n) }} />
+  if (hitOpen && lookAway !== 'h:' + hitOpen.hit.n) {
+    const { hit, attack, card } = hitOpen
+    const hitProps: AttackProps = {
+      compact, attackCard: faceOf(card, false), attackText: attackText(card, false),
+      caption: `${playerLabel(gs, attack.by)} played ${dcCard(card).name} on you.`, defenses: [], others: othersLine(gs, me, isAway),
+      takeIt: takeItLine(card, false, gs), onTake: () => {},
     }
+    takeover.current = true
+    return <AttackView {...hitProps} onLook={() => { setZoom(null); setLookAway('h:' + hit.n) }} onTake={() => { attackExit.start(hitProps, 'taken', EXIT.taken); setAckHit(hit.n) }} />
   }
 
   // ── Which screen, and how you get to it (Justice League Dark): read while rendering, as the old screen is still drawn.
@@ -1027,7 +1053,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const live = [...gs.log].reverse().filter(e => e.n > lastN(gs, x => x.kind === 'turn') && e.kind !== 'turn').slice(0, 2).reverse().map(e => logLine(gs, e)).join(' ')
   const turnAway = isAway(wid)
   const liveLine = live || (ending ? 'Your turn is ending.' : `${wp?.name ?? ''} is choosing what to play.`)
-  const skip = !ending && dcAmHost && turnAway && passAway(gs, t.pid) ? () => void save(s => passAway(s, t.pid)) : undefined
+  const skip = !ending && dcAmHost && turnAway && skipReady && passAway(gs, t.pid) ? () => void save(s => passAway(s, t.pid, me)) : undefined
   // ── Justice League Dark (round 3 §3): the ribbon, the stacks as icons, the Line-Up as a grid; no bottom bar ──
   if (jld) {
     const shown = ending ? [] : played

@@ -239,6 +239,8 @@ export interface DcLogEntry {
     /** `card` given by `by` to `to`'s discard pile (The Joker), or to the Line-Up when there's no `to` (The Anti-Monitor);
      *  `card` dealt to by in a swap (Brainiac) */
     | 'pass' | 'swap'
+    /** by's turn passed on by the host (`to`) while by was away (Skip) */
+    | 'skip'
   by: string
   card?: string
   /** a second player, or a detail */

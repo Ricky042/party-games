@@ -362,6 +362,8 @@ export function AttackView(p: {
   takeIt: string; onBlock?: (key: string) => void; onTake: () => void; compact: boolean
   /** Leaving: BLOCKED (the chosen Defense lifts, CLANG!, the takeover shrinks away) or taken (it greys and drains). */
   exit?: 'blocked' | 'taken'; blockedKey?: string
+  /** step out to the table, as from a choice (← Look at the table); the pill at the bottom brings you back */
+  onLook?: () => void
 }) {
   const layer = p.exit === 'blocked' ? 'dc-anim dc-unwipe dc-ease-in dc-fwd' : p.exit === 'taken' ? 'dc-anim dc-drain dc-ease-in dc-fwd' : 'dc-anim dc-wipe dc-ease-out'
   const layerVars = p.exit === 'blocked' ? { '--d': '320ms', '--t': '700ms', '--cx': '50%', '--cy': '45%' } : p.exit === 'taken' ? { '--d': '520ms', '--t': '240ms' } : { '--d': '320ms', '--cx': '100%', '--cy': '0%' }
@@ -373,6 +375,7 @@ export function AttackView(p: {
         <RaysLayer a={color.alarm} b={color.alarmDark} />
         <div className="dc-anim dc-shake dc-ease-shake" style={{ position: 'absolute', inset: 0, ...mo({ '--d': '300ms', '--t': '360ms' }) }}>
           <DcFrame on="none">
+            {p.onLook && !p.exit ? <div style={{ flex: 'none', display: 'flex', margin: '-4px 0 -8px' }}><Pill onPress={p.onLook}>← Look at the table</Pill></div> : null}
             <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 6 }}>
               <Shout size={p.compact ? 46 : 60} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--t': '120ms', '--k': 2.2, '--ra': '-12deg', '--rb': '-3deg' })}>INCOMING!</Shout>
               <div className="dc-anim dc-rise dc-ease-out" style={mo({ '--d': '200ms', '--t': '420ms', '--y': '-12px' })}><Caption>{p.caption}</Caption></div>

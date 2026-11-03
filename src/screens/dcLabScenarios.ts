@@ -5,7 +5,7 @@
 // The table: You (Cyborg), Sam (Batman), Priya (Aquaman), Jo (The Flash). The Line-Up: The Riddler, X-Ray Vision,
 // Robin, The Watchtower, Utility Belt. The Super-Villain on top: Black Manta.
 import type { DcPlayer, DcState } from '../types/dc'
-import { answerDc, buildDcPlayer, buildInitialDcState, buyCard, endTurn, playCard, startDc } from '../utils/dcLogic'
+import { answerDc, buildDcPlayer, buildInitialDcState, buyCard, endTurn, passAway, playCard, startDc } from '../utils/dcLogic'
 
 export interface LabStep { wait: number; run: (st: DcState) => DcState | null }
 export interface LabScenario {
@@ -261,6 +261,12 @@ export const SCENARIOS: LabScenario[] = [
     note: 'Sam buys two cards and ends the turn. It\'s your turn and everything of theirs has gone from the table, so their last turn shows over the top of the screen for a while: what they bought, what they defeated. Tap it to close it; LOG beside the seats has it after.',
     build: () => { const s = power(table('p1'), 10); P(s, 'p1').hand = ['punch#51']; return s },
     steps: [{ wait: 500, run: s => buyCard(s, 'p1', { from: 'lineUp', inst: 'robin#50' }) }, { wait: 700, run: s => buyCard(s, 'p1', { from: 'kick' }) }, { wait: 900, run: s => endTurn(s, 'p1') }],
+  },
+  {
+    id: 'skipped', title: '25b · Sam skipped', me: 'p0',
+    note: 'Sam plays a card, then his phone has been closed 30 s and you (the host) press Skip: his turn ends with nothing more played. Open LOG: the line says you skipped his turn, so a turn that passed by itself can be told from one skipped.',
+    build: () => { const s = table('p1'); P(s, 'p1').hand = ['punch#51', 'kick#51']; return s },
+    steps: [play('p1', 'punch#51', 500), { wait: 900, run: s => passAway(s, 'p1', 'p0') }],
   },
   {
     id: 'ribbon', title: '26 · The ribbon and the log', me: 'p0',

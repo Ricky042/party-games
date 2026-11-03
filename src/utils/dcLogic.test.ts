@@ -294,8 +294,10 @@ describe('DC: away players', () => {
     // their attack still waits on p1: nothing to pass yet
     expect(passAway(st, 'p0')).toBeNull()
     st = settleDc(answerDc(st, 'p1', { cards: [] })!)!
-    st = passAway(st, 'p0')!
+    st = passAway(st, 'p0', 'p1')!
     expect(st.turn!.pid).toBe('p1')
+    // the log says who skipped whom, so a turn that passed by itself can be told from one skipped
+    expect(st.log.find(e => e.kind === 'skip')).toMatchObject({ by: 'p0', to: 'p1' })
     expect(passAway(st, 'p0')).toBeNull()
   })
 })

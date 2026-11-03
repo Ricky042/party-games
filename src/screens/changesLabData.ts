@@ -37,7 +37,38 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 234, date: '2026-11-03',
+    decision: 235, date: '2026-11-03',
+    subject: 'DC: the host’s Skip appears only after 30 s away, the log says who skipped whom, the lobby’s room code fits small phones, and you can look away from an attack',
+    changes: [
+      {
+        title: 'Look away from an attack',
+        was: 'An attack covered the whole screen until you blocked or took it: you couldn’t check your hand or the table first.',
+        what: 'Every attack screen (choosing a Defense, INCOMING! on its way, the hit) has ← LOOK AT THE TABLE at the top, as a choice does. The table shows underneath, with a gold ▶ BACK TO YOUR CALL · <CARD> pill to return. Looking answers nothing: the others still wait for you.',
+        tries: [
+          { label: 'Block it', lab: 'dc', entry: 'attack-block', look: 'Run. On INCOMING!, tap ← LOOK AT THE TABLE: Sam’s turn and the rack show, with ▶ BACK TO YOUR CALL · BANE above the bar. Tap it: the attack is back, BLOCK still there.' },
+          { label: 'No Defense, Priya deciding', lab: 'dc', entry: 'attack-no-defense', look: 'Untick Others answer and Run. Look at the table, then back: the same INCOMING! returns.' },
+          { label: 'A hit', lab: 'dc', entry: 'attack-take', look: 'Run. Look at the table from Scarecrow’s screen, then BACK TO YOUR CALL · SCARECROW.' },
+        ],
+      },
+      {
+        title: 'Skip waits 30 s, and is logged',
+        was: 'Players were skipped at random. The host’s Skip appeared the instant the turn’s player closed their phone, even for a second, and at night it sat on the ribbon’s “Tap to spread it out” line: a tap meant for the ribbon, or for the bottom bar as the button came in, ended their turn.',
+        what: 'Skip shows only once the player has been away 30 s without a break, so closing a phone for a moment never brings it up. A skip now goes in the log (“Ann skipped Sam’s turn (away)”): if a turn still goes missing, the log says whether Skip did it.',
+        tries: [
+          { label: 'Sam skipped', lab: 'dc', entry: 'skipped', look: 'Run. Sam plays Punch, then his turn ends and it’s Priya’s. Tap LOG: the last lines should say you skipped Sam’s turn (away). (The 30 s wait needs phones: in a game, close the turn player’s phone; the host’s Skip should come only after half a minute.)' },
+        ],
+      },
+      {
+        title: 'The lobby’s room code fits',
+        was: 'On smaller phones the big room code in the DC lobby ran off the edge of its box: six letters at full size are wider than a 375-wide phone has room for.',
+        what: 'The code is as big as it fits: full size on a big phone, a little smaller on an iPhone 14, smaller again on an SE. The box stays the same height.',
+        tries: [],
+        links: [{ label: 'A DC room', href: '/', look: 'Tap DC Deck-Building, give a name and Create room. The whole code should sit inside the white box with room each side, on any phone; wide letters (W, M) shrink it a bit more.' }],
+      },
+    ],
+  },
+  {
+    decision: 234, hash: 'b9d159d', date: '2026-11-03',
     subject: 'DC: Play All one card at a time again, revealed hands shown, the recap and news at once, a watched buy flies as a card, a hit that did nothing says so, an attack you closed never comes back, away players always waited for, a watching phone that lost its connection reconnects, the ribbon’s newest card inside it',
     changes: [
       {

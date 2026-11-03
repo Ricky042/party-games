@@ -750,16 +750,18 @@ export function answerForAway(st: DcState, pid: string): DcState | null {
 }
 
 /** The host's Skip for a player away on their turn: whatever they're being asked gets the plainest answer, then their
- *  turn ends. Never on a timer. Null when there's nothing to do. */
-export function passAway(st: DcState, pid: string): DcState | null {
+ *  turn ends. Never on a timer. Null when there's nothing to do. `host`: who pressed it, for the log (a 'skip' entry,
+ *  so a turn that passed by itself can be told from one skipped). */
+export function passAway(st: DcState, pid: string, host?: string): DcState | null {
   if (st.phase !== 'playing' || st.turn?.pid !== pid || st.turn.ending) return null
-  let s = st
+  let s: DcState = clone(st)
+  log(s, 'skip', pid, undefined, host)
   for (let guard = 0; promptOf(s, pid) && guard < 20; guard++) {
     const next = answerForAway(s, pid)
     if (!next) break
     s = settleDc(next) ?? next
   }
-  return endTurn(s, pid) ?? (s === st ? null : s)
+  return endTurn(s, pid) ?? (s.logCount === st.logCount + 1 ? null : s)
 }
 
 /** The next player a prompt is waiting on answers (`pick` says how), and the game carries on if that was the last answer,
