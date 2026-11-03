@@ -17,6 +17,8 @@ import { viewH } from '../../design/simulate'
 export interface CountRow { id: string; name: string; hero?: string; groups: VpGroup[] }
 
 const INTRO = 1700, GROUP = 1700, LAST_GROUP = 2600, WAIT = 2800, HOLD = 3200
+/** added to a kind with a gold chip (a card that cashed in), so it can be read */
+const PAID = 2200
 const THUMBS = 9
 
 export function FinalCount({ rows, winners, me, dark, tieBreak, onDone }: { rows: CountRow[]; winners: string[]; me: string; dark: boolean
@@ -29,11 +31,20 @@ export function FinalCount({ rows, winners, me, dark, tieBreak, onDone }: { rows
     return ids.filter(id => rows.some(r => r.groups.find(g => g.id === id)?.cards.length))
       .map(id => ({ id, label: rows[0].groups.find(g => g.id === id)!.label }))
   }, [rows])
-  // when each kind starts; the last, the Super-Villains, takes longest
+  // when each kind starts; the last, the Super-Villains, takes longest, and a kind with a card that cashed in (a gold
+  // chip) stays up long enough to read it
   const times = useMemo(() => {
     let at = INTRO
-    return steps.map((s, i) => { const from = at; const len = i === steps.length - 1 ? LAST_GROUP : GROUP; at += len; return { ...s, from, len } })
-  }, [steps])
+    return steps.map((s, i) => {
+      const from = at
+      const paid = rows.some(r => r.groups.find(g => g.id === s.id)?.paid.length)
+      // `beat`: the cards and the VP come in on the usual timing; the chip's extra time is a hold after them
+      const beat = i === steps.length - 1 ? LAST_GROUP : GROUP
+      const len = beat + (paid ? PAID : 0)
+      at += len
+      return { ...s, from, len, beat }
+    })
+  }, [steps, rows])
   const countEnd = times.length ? times[times.length - 1].from + times[times.length - 1].len : INTRO
   const winAt = countEnd + WAIT, endAt = winAt + HOLD
 
@@ -56,13 +67,13 @@ export function FinalCount({ rows, winners, me, dark, tieBreak, onDone }: { rows
   useEffect(() => { if (isWin) buzz([60, 40, 60, 40, 120]) }, [isWin])
 
   const part = (from: number, len: number) => Math.max(0, Math.min(1, (at - from) / len))
-  const totalOf = (r: CountRow) => times.reduce((n, x) => n + Math.round((r.groups.find(g => g.id === x.id)?.vp ?? 0) * part(x.from + x.len * 0.45, x.len * 0.35)), 0)
+  const totalOf = (r: CountRow) => times.reduce((n, x) => n + Math.round((r.groups.find(g => g.id === x.id)?.vp ?? 0) * part(x.from + x.beat * 0.45, x.beat * 0.35)), 0)
   // the running order changes only as a kind finishes counting, so rows don't jitter
-  const settledOf = (r: CountRow) => times.filter(x => at >= x.from + x.len * 0.84).reduce((n, x) => n + (r.groups.find(g => g.id === x.id)?.vp ?? 0), 0)
+  const settledOf = (r: CountRow) => times.filter(x => at >= x.from + x.beat * 0.84).reduce((n, x) => n + (r.groups.find(g => g.id === x.id)?.vp ?? 0), 0)
   const seat = useMemo(() => new Map(rows.map((r, i) => [r.id, i])), [rows])
   const order = [...rows].sort((a, b) => settledOf(b) - settledOf(a) || (isWin ? Number(winners.includes(b.id)) - Number(winners.includes(a.id)) : 0) || seat.get(a.id)! - seat.get(b.id)!)
   const topScore = Math.max(...rows.map(settledOf))
-  const counted = times.some(x => at >= x.from + x.len * 0.84)
+  const counted = times.some(x => at >= x.from + x.beat * 0.84)
 
   const current = [...times].reverse().find(x => at >= x.from && at < x.from + x.len)
   const waiting = at >= countEnd && !isWin
@@ -108,11 +119,11 @@ export function FinalCount({ rows, winners, me, dark, tieBreak, onDone }: { rows
           const cards = g?.cards ?? []
           const shown = cards.slice(0, THUMBS)
           // a card at a time into the row, over the first part of this kind's count
-          const span = current ? current.len * 0.42 : 1
+          const span = current ? current.beat * 0.42 : 1
           // (fewer cards drawn in a row that will have chips, so none go when the chips come)
           const thumbs = g?.paid.length ? shown.slice(0, Math.max(2, THUMBS - 4 * g.paid.length)) : shown
           const landed = current ? Math.ceil(part(current.from + 150, span) * thumbs.length) : 0
-          const gain = g && current && at >= current.from + current.len * 0.45 ? g.vp : null
+          const gain = g && current && at >= current.from + current.beat * 0.45 ? g.vp : null
           // the cards worth what the rest of the deck makes them, cashed in: a gold chip each, as the VP arrive
           const paid = gain !== null ? g?.paid ?? [] : []
           return (

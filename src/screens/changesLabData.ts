@@ -37,7 +37,37 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 232, date: '2026-11-03',
+    decision: 233, date: '2026-11-03',
+    subject: 'DC: long names on the top bar are condensed to fit, LOG stays on it, a tap anywhere on the recap closes it, and the final count holds its gold chips',
+    changes: [
+      {
+        title: 'Long names condensed; LOG stays on the top bar',
+        was: 'Watching, with You’re next showing, a long name on the seat whose turn it is pushed LOG off the right of the screen.',
+        what: 'A name on the top bar is condensed to the room it has: its type shrinks a little, then its letters are squeezed narrower, so CHARLOTTE shows whole even at 375 wide; only a name too long even for that is cut. The turn’s seat is the one that gives way, so You’re next and LOG always show. Justice League Dark’s seats drop the ▶ under 400 wide (the light border says whose turn it is) to leave the name the room.',
+        tries: [
+          { label: 'Jo’s turn, you’re next', lab: 'dc', entry: 'your-turn', look: 'Before Run: the top bar should read YOU, two discs, ▶ JO, You’re next, then LOG, all on the screen. Jo is short: the real check is a game with a long name (Charlotte) on a narrow phone, where it should be squeezed but whole.' },
+        ],
+      },
+      {
+        title: 'Time to read the gold chips',
+        was: 'In the final count, a +5 UTILITY BELT or +6 BIZARRO chip was up for under a second before the next kind of card was counted.',
+        what: 'A kind of card with a chip in anyone’s row stays up 2.2 s longer: the cards and the VP come in as before, then the chip holds, about 3 s in all.',
+        tries: [
+          { label: 'The end', lab: 'dc', entry: 'the-end', look: 'Run. During EQUIPMENT & SUPER POWERS and then WEAKNESSES, the gold chip in your row should stay long enough to read before the next kind is counted.' },
+        ],
+      },
+      {
+        title: 'Tap anywhere on the recap to close it',
+        was: 'On a phone, tapping SAM’S LAST TURN away from its corner could do nothing.',
+        what: 'A button covers the whole recap, so a tap anywhere on it (its title, its cards, the gaps) closes it.',
+        tries: [
+          { label: 'Sam buys two', lab: 'dc', entry: 'recap', look: 'Run. When SAM’S LAST TURN shows, tap one of its cards, not the corner: it should close.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 232, hash: '4cc03d4', date: '2026-11-03',
     subject: 'DC: Play All in rounds, Locations first; the final count names what Bizarro and the +5 cards earned; the recap closes on a tap; answers and writes that went missing',
     changes: [
       {

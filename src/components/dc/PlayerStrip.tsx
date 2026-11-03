@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import type { HeroId } from './types';
 import { HeroDisc } from './marks';
 import { color, font, night } from './tokens';
@@ -42,6 +42,41 @@ export interface PlayerStripProps {
   onLog?: () => void;
 }
 
+/** How narrow a name's letters may be squeezed (of their width). */
+const SQUEEZE = 0.6;
+
+/** A name in the seats' row, condensed to the room it's given: drawn at `size`, its type shrinks down to `min`, then
+ *  its letters are squeezed narrower (to SQUEEZE of their width); only a name too long even for that is cut. Measured
+ *  after every render, from `size` each time, so it grows back when there's room. */
+function FitName({ children, size, min, style }: { children: React.ReactNode; size: number; min: number; style: React.CSSProperties }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const text = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const fit = () => {
+      const b = box.current, t = text.current;
+      if (!b || !t) return;
+      b.style.fontSize = size + 'px';
+      t.style.transform = '';
+      // a few goes: a smaller name can change the room the row gives it
+      for (let i = 0, s = size; i < 3 && s > min && t.offsetWidth > b.clientWidth + 0.5; i++) {
+        s = Math.max(min, Math.floor((s * b.clientWidth) / t.offsetWidth * 0.98 * 10) / 10);
+        b.style.fontSize = s + 'px';
+      }
+      if (t.offsetWidth > b.clientWidth + 0.5) t.style.transform = `scaleX(${Math.max(SQUEEZE, b.clientWidth / t.offsetWidth)})`;
+    };
+    fit();
+    // measured again once the comic font is in (before it, the name is measured in the fallback font)
+    let live = true;
+    document.fonts?.ready.then(() => { if (live) fit(); });
+    return () => { live = false; };
+  });
+  return (
+    <span ref={box} style={{ ...style, display: 'block', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden' }}>
+      <span ref={text} style={{ display: 'inline-block', transformOrigin: 'left center' }}>{children}</span>
+    </span>
+  );
+}
+
 /** LOG, at the end of the seats' row: drawn 32 high, with a 44 hit area. */
 function LogButton({ onPress, dark }: { onPress: () => void; dark: boolean }) {
   return (
@@ -68,8 +103,9 @@ function NightSeats({ seats, onSeatPress, onLog }: PlayerStripProps) {
             border: '2px ' + (s.lending ? 'dashed' : 'solid') + ' ' + (s.isTurn ? color.card : 'rgba(246,238,219,.25)'), background: s.isTurn ? night.band : 'transparent' }}>
             <span data-dc={'disc:' + s.id} style={{ display: 'inline-flex', flex: 'none' }}><HeroDisc hero={s.hero} size={narrow ? 22 : 26} faceDown={s.heroFaceDown} away={s.away} /></span>
             <span style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
-              <span style={{ fontFamily: font.display, fontSize: 14, lineHeight: 1, letterSpacing: '.03em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-                color: s.isYou ? color.gold : color.card }}>{s.isTurn && !narrow ? '▶ ' : ''}{s.isYou ? 'YOU' : s.name.toUpperCase()}</span>
+              {/* the ▶ only on a wider phone: the turn's seat has its light border, and the name needs the room */}
+              <FitName size={14} min={11} style={{ fontFamily: font.display, lineHeight: 1, letterSpacing: '.03em',
+                color: s.isYou ? color.gold : color.card }}>{s.isTurn && viewW() >= 400 ? '▶ ' : ''}{s.isYou ? 'YOU' : s.name.toUpperCase()}</FitName>
               {s.sealed !== undefined ? (
                 <span style={{ display: 'flex', alignItems: 'center', gap: 2, fontFamily: font.body, fontWeight: 700, fontSize: 11, lineHeight: 1, color: night.mystic, whiteSpace: 'nowrap' }}>
                   <SealMark size={11} />{s.sealed}
@@ -114,11 +150,12 @@ function DayStrip({ seats, note, onSeatPress, onHeroPress, onLog }: PlayerStripP
           );
         }
         if (s.isTurn) {
+          // the one seat that gives way: a long name ends in … rather than pushing "You're next" and LOG off the screen
           return (
-            <div key={s.id} data-dc={'seat:' + s.id} style={hit} onClick={press} aria-label={s.name + "'s turn"}>
-              <div style={{ color: color.ink, display: 'flex', alignItems: 'center', gap: 6, background: color.gold, border: '2px ' + (s.lending ? 'dashed' : 'solid') + ' ' + color.ink, borderRadius: 20, padding: '1px 10px 1px 1px' }}>
-                <span data-dc={'disc:' + s.id} style={{ position: 'relative', display: 'inline-flex' }}><HeroDisc hero={s.hero} size={30} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}</span>
-                <div style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.04em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: seats.length >= 5 ? 50 : tight ? 74 : undefined }}>▶ {s.name.toUpperCase()}</div>
+            <div key={s.id} data-dc={'seat:' + s.id} style={{ ...hit, flex: '0 1 auto', minWidth: 0 }} onClick={press} aria-label={s.name + "'s turn"}>
+              <div style={{ minWidth: 0, color: color.ink, display: 'flex', alignItems: 'center', gap: 6, background: color.gold, border: '2px ' + (s.lending ? 'dashed' : 'solid') + ' ' + color.ink, borderRadius: 20, padding: '1px 10px 1px 1px' }}>
+                <span data-dc={'disc:' + s.id} style={{ position: 'relative', display: 'inline-flex', flex: 'none' }}><HeroDisc hero={s.hero} size={30} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}</span>
+                <FitName size={17} min={12} style={{ fontFamily: font.display, letterSpacing: '.04em' }}>▶ {s.name.toUpperCase()}</FitName>
               </div>
             </div>
           );
@@ -136,7 +173,7 @@ function DayStrip({ seats, note, onSeatPress, onHeroPress, onLog }: PlayerStripP
           <span data-dc={'disc:' + you.id} style={{ display: 'inline-flex' }}><HeroDisc hero={you.hero} size={30} faceDown={you.heroFaceDown} /></span>
         </button>
       ) : note ? (
-        <div style={{ marginLeft: 'auto', fontFamily: font.body, fontWeight: 700, fontSize: 12, lineHeight: 1.1, textAlign: 'right', maxWidth: 70 }}>{note}</div>
+        <div style={{ flex: 'none', width: 'min-content', marginLeft: 'auto', fontFamily: font.body, fontWeight: 700, fontSize: 12, lineHeight: 1.1, textAlign: 'right' }}>{note}</div>
       ) : null}
       {onLog ? <LogButton onPress={onLog} dark={false} /> : null}
     </div>
