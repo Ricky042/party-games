@@ -12,23 +12,26 @@ import { mo } from './Frame'
 import { color, font, night, radius } from './tokens'
 import { useDcNight } from './night'
 import { baseId } from '../../utils/dcLogic'
+import { LogChatTabs } from './emotes/ChatPane'
 
-const useTone = () => {
+const useTone = (light = false) => {
   const dark = useDcNight()
-  return { dark, band: dark ? night.band : color.ink, edge: dark ? night.mystic : color.gold, line: dark ? 'rgba(143,211,208,.25)' : 'rgba(246,238,219,.2)' }
+  // `light`: on the LOG | CHAT sheet by day (final_A/dc-chat §5), ink on the card colour
+  if (light && !dark) return { dark, band: color.card, edge: color.ink, line: 'rgba(43,33,25,.12)', text: color.ink, dot: color.muted }
+  return { dark, band: dark ? night.band : color.ink, edge: dark ? night.mystic : color.gold, line: dark ? 'rgba(143,211,208,.25)' : 'rgba(246,238,219,.2)', text: color.card, dot: color.mutedOnInk }
 }
 
 /** A small picture of a card, or a dot when the row has no card. */
-function RowArt({ inst }: { inst?: string }) {
-  if (!inst) return <i aria-hidden style={{ flex: 'none', width: 34, height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center', color: color.mutedOnInk, fontStyle: 'normal' }}>·</i>
+function RowArt({ inst, edge = color.card, dot = color.mutedOnInk }: { inst?: string; edge?: string; dot?: string }) {
+  if (!inst) return <i aria-hidden style={{ flex: 'none', width: 34, height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center', color: dot, fontStyle: 'normal' }}>·</i>
   const c = faceOf(inst)
-  return <CardArt cardId={c.id} type={c.type} iconSize={22} fit style={{ flex: 'none', width: 34, height: 34, border: '1.5px solid ' + color.card, borderRadius: 4, position: 'relative', overflow: 'hidden' }} />
+  return <CardArt cardId={c.id} type={c.type} iconSize={22} fit style={{ flex: 'none', width: 34, height: 34, border: '1.5px solid ' + edge, borderRadius: 4, position: 'relative', overflow: 'hidden' }} />
 }
 
 /** The log itself: newest turn first, a row per thing that happened; a row with a card opens it. */
-export function LogRows({ turns, onCard }: { turns: LogTurn[]; onCard: (inst: string) => void }) {
-  const t = useTone()
-  if (!turns.length) return <div style={{ padding: 24, textAlign: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 14, color: color.mutedOnInk }}>Nothing has happened yet.</div>
+export function LogRows({ turns, onCard, light }: { turns: LogTurn[]; onCard: (inst: string) => void; light?: boolean }) {
+  const t = useTone(light)
+  if (!turns.length) return <div style={{ padding: 24, textAlign: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 14, color: t.dot }}>Nothing has happened yet.</div>
   return (
     <>
       {turns.map(turn => (
@@ -42,8 +45,8 @@ export function LogRows({ turns, onCard }: { turns: LogTurn[]; onCard: (inst: st
             const press = r.card ? () => onCard(r.card!) : undefined
             return (
               <div key={r.n} role={press ? 'button' : undefined} onClick={press} style={{ display: 'flex', alignItems: 'center', gap: 9, minHeight: 44, padding: '4px 0', borderBottom: '1px solid ' + t.line, cursor: press ? 'pointer' : undefined }}>
-                <RowArt inst={r.card} />
-                <div style={{ flex: 1, minWidth: 0, fontFamily: font.body, fontWeight: 700, fontSize: 14, lineHeight: 1.22, color: color.card }}>{r.line}</div>
+                <RowArt inst={r.card} edge={t.text} dot={t.dot} />
+                <div style={{ flex: 1, minWidth: 0, fontFamily: font.body, fontWeight: 700, fontSize: 14, lineHeight: 1.22, color: t.text }}>{r.line}</div>
                 {press ? <span aria-hidden style={{ flex: 'none', fontFamily: font.display, fontSize: 18, color: t.edge }}>›</span> : null}
               </div>
             )
@@ -55,23 +58,40 @@ export function LogRows({ turns, onCard }: { turns: LogTurn[]; onCard: (inst: st
 }
 
 /** The log as its own sheet, from the LOG button beside the seats, on any screen. */
-export function LogSheet({ turns, onClose }: { turns: LogTurn[]; onClose: () => void }) {
-  const t = useTone()
+export function LogSheet({ turns, onClose, chat }: { turns: LogTurn[]; onClose: () => void
+  /** table talk (final_A/dc-chat §5): the sheet gains LOG | CHAT tabs, light by day, from the strip's bottom + 8 */
+  chat?: { tab: 'log' | 'chat'; onTab: (t: 'log' | 'chat') => void; unread: number; pane: React.ReactNode } }) {
+  const t = useTone(!!chat)
   const [reading, setReading] = useState<string | null>(null)
-  if (reading) return <div style={{ position: 'fixed', inset: 0, zIndex: 57 }}><CardView card={faceOf(reading, false)} where="FROM THE LOG" power={0} onBack={() => setReading(null)} /></div>
+  if (reading) return <div style={{ position: 'fixed', inset: 0, zIndex: 64 }}><CardView card={faceOf(reading, false)} where="FROM THE LOG" power={0} onBack={() => setReading(null)} /></div>
+  const ink = chat ? t.text : color.card
+  const close = <button onClick={onClose} aria-label="Close" style={{ width: 44, height: 44, flex: 'none', border: '2px solid ' + ink, borderRadius: '50%', background: 'transparent', color: ink, fontFamily: font.body, fontWeight: 700, fontSize: 20, cursor: 'pointer' }}>✕</button>
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 57 }}>
-      <div aria-hidden onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.45)' }} />
-      <div role="dialog" aria-label="What has happened" className="dc-anim dc-rise dc-ease-out"
-        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 42px)', background: t.band, color: color.card,
-          borderTop: '2.5px solid ' + t.edge, borderRadius: '14px 14px 0 0', display: 'flex', flexDirection: 'column', ...mo({ '--d': '220ms', '--y': '60px' }) }}>
-        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px 6px' }}>
-          <span style={{ flex: 1, fontFamily: font.display, fontSize: 26, letterSpacing: '.04em', lineHeight: 1 }}>WHAT HAPPENED</span>
-          <button onClick={onClose} aria-label="Close" style={{ width: 44, height: 44, flex: 'none', border: '2px solid ' + color.card, borderRadius: '50%', background: 'transparent', color: color.card, fontFamily: font.body, fontWeight: 700, fontSize: 20, cursor: 'pointer' }}>✕</button>
-        </div>
-        <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', padding: '0 12px calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 12px)' }}>
-          <LogRows turns={turns} onCard={setReading} />
-        </div>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 63 }}>
+      {/* with table talk the strip stays above the scrim, so a sender is always seen (final_A/dc-chat §8) */}
+      <div aria-hidden onClick={onClose} style={{ position: 'absolute', inset: 0, ...(chat ? { top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 41px)' } : {}), background: chat ? 'rgba(11,8,6,.35)' : 'rgba(0,0,0,.45)' }} />
+      <div role="dialog" aria-label={chat?.tab === 'chat' ? 'Chat' : 'What has happened'} className="dc-anim dc-rise dc-ease-out"
+        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + ' + (chat ? 49 : 42) + 'px)', background: t.band, color: ink,
+          borderTop: '2.5px solid ' + t.edge, borderRadius: '14px 14px 0 0', display: 'flex', flexDirection: 'column', ...(chat ? { boxShadow: '0 -6px 0 rgba(0,0,0,' + (t.dark ? '.35' : '.2') + ')' } : {}), ...mo({ '--d': '220ms', '--y': '60px' }) }}>
+        {chat ? (
+          <>
+            <i aria-hidden style={{ width: 40, height: 5, borderRadius: 3, background: t.dark ? 'rgba(246,238,219,.3)' : 'rgba(43,33,25,.35)', margin: '7px auto 0', flex: 'none' }} />
+            <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '6px 12px 8px' }}>
+              <LogChatTabs tab={chat.tab} onTab={chat.onTab} unread={chat.unread} />
+              {close}
+            </div>
+          </>
+        ) : (
+          <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px 6px' }}>
+            <span style={{ flex: 1, fontFamily: font.display, fontSize: 26, letterSpacing: '.04em', lineHeight: 1 }}>WHAT HAPPENED</span>
+            {close}
+          </div>
+        )}
+        {chat?.tab === 'chat' ? chat.pane : (
+          <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', padding: '0 12px calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 12px)' }}>
+            <LogRows turns={turns} onCard={setReading} light={!!chat} />
+          </div>
+        )}
       </div>
     </div>
   )

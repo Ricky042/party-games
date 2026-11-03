@@ -266,6 +266,25 @@ export interface DcLogEntry {
   victim?: string
 }
 
+// ── Table talk (final_A/dc-chat §8): hero emotes and chat, at `talk/{roomCode}`, beside the room rather than in it, so
+// a message never rewrites the game's state or replays its motion. The rules (database.rules.json) stamp `at` with the
+// server's clock, hold each player to one emote per 3 s and a message to 1–200 characters.
+
+export const DC_EMOTE_MOODS = ['laugh', 'angry', 'cry', 'gg', 'wow', 'think', 'taunt', 'facepalm'] as const
+export type DcEmoteMood = typeof DC_EMOTE_MOODS[number]
+/** Seconds between one player's emotes. */
+export const DC_EMOTE_COOLDOWN_MS = 3000
+/** A message's length, trimmed; up to DC_BUBBLE_MAX it also pops as a bubble over the sender's seat. */
+export const DC_CHAT_MAX = 200
+export const DC_BUBBLE_MAX = 40
+
+/** A player's latest emote (`talk/{room}/emotes/{pid}`): each new one overwrites it, nothing is kept. */
+export interface DcEmote { from: string; mood: DcEmoteMood; at: number }
+/** A message (`talk/{room}/chat/{id}`), kept for the game so CHAT is rebuilt on a reconnect. */
+export interface DcChatMsg { id: string; from: string; text: string; at: number
+  /** whose turn it was when it was sent (CHAT splits the list by turn) */
+  turn?: string }
+
 export interface DcScore {
   pid: string
   vp: number

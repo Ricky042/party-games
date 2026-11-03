@@ -364,10 +364,10 @@ export function DiscFlip({ box, hero, faceDown, delay = 0 }: { box: Box; hero?: 
 }
 
 /** The back half of a Line-Up refill: a card back on the slot turning away (the real row turns in after it). */
-export function RefillFlip({ box, delay = 0 }: { box: Box; delay?: number }) {
+export function RefillFlip({ box, delay = 0, dur = 140 }: { box: Box; delay?: number; dur?: number }) {
   return (
     <div style={{ ...place(box), perspective: 700, zIndex: 2 }}>
-      <div className={anim('flip-a', 140, delay, 'in', true)} style={{ width: '100%', height: '100%', ...timing(140, delay) }}><CardBack style={{ borderRadius: radius.tile }} /></div>
+      <div className={anim('flip-a', dur, delay, 'in', true)} style={{ width: '100%', height: '100%', ...timing(dur, delay) }}><CardBack style={{ borderRadius: radius.tile }} /></div>
     </div>
   )
 }

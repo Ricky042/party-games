@@ -4,10 +4,12 @@
 //
 // The table: You (Cyborg), Sam (Batman), Priya (Aquaman), Jo (The Flash). The Line-Up: The Riddler, X-Ray Vision,
 // Robin, The Watchtower, Utility Belt. The Super-Villain on top: Black Manta.
-import type { DcPlayer, DcState } from '../types/dc'
+import type { DcEmoteMood, DcPlayer, DcState } from '../types/dc'
+import type { LabSay } from './labTalk'
 import { answerDc, buildDcPlayer, buildInitialDcState, buyCard, endTurn, passAway, playCard, startDc } from '../utils/dcLogic'
 
-export interface LabStep { wait: number; run: (st: DcState) => DcState | null }
+/** `say`: another seat sends an emote or a message (table talk); its `run` leaves the table as it is. */
+export interface LabStep { wait: number; run: (st: DcState) => DcState | null; say?: LabSay }
 export interface LabScenario {
   id: string
   title: string
@@ -45,6 +47,10 @@ function table(turn = 'p0'): DcState {
 const P = (st: DcState, id: string): DcPlayer => st.players[id]
 const power = (st: DcState, n: number) => { st.turn!.power = n; return st }
 const play = (pid: string, inst: string, wait = 900): LabStep => ({ wait, run: s => playCard(s, pid, inst) })
+/** Another seat sends an emote or a message (table talk, final_A/dc-chat); the table stays as it is. */
+export const say = (from: string, what: DcEmoteMood | { text: string }, wait = 600): LabStep =>
+  ({ wait, run: s => s, say: typeof what === 'string' ? { from, mood: what } : { from, text: what.text } })
+const fiveSeats = (s: DcState) => { s.players.p4 = { ...buildDcPlayer('p4', 'Deepika', false, 4), hero: 'greenLantern', hand: ['punch#54', 'kick#54'] }; s.seatOrder.push('p4'); return s }
 const buyLine = (pid: string, inst: string, wait = 900): LabStep => ({ wait, run: s => buyCard(s, pid, { from: 'lineUp', inst }) })
 const answer = (pid: string, cards: string[], wait = 1400, option?: string): LabStep => ({ wait, run: s => answerDc(s, pid, { cards, ...(option ? { option } : {}) }) })
 const end = (pid: string, wait = 900): LabStep => ({ wait, run: s => endTurn(s, pid) })
@@ -120,6 +126,16 @@ export const SCENARIOS: LabScenario[] = [
     note: 'Buy Black Manta: DEFEATED!, a crack, a gold ring, KA-BOOM, it lifts into Bought, the next prints in face down. Then end turn: NEW SUPER-VILLAIN! Darkseid on every phone (BOOM, the band unrolls, the chips tick over).',
     build: () => power(table(), 12),
     steps: [{ wait: 500, run: s => buyCard(s, 'p0', { from: 'superVillain' }) }, end('p0', 2800)],
+  },
+  {
+    id: 'manta-fa', title: '12g · Black Manta appears: your hand to choose with', me: 'p0', view: 'rack',
+    note: 'Defeat Sinestro and end your turn: Black Manta appears. Your top card is discarded and costs 1 or more, so you choose: destroy it, or discard your hand. Tap ← Look at the table, then your hand (Your hand, bottom right): it shows the hand you just drew, not an empty PLAYED.',
+    build: () => {
+      const s = power(table(), 12); s.superVillains = ['sinestro#0', 'blackManta#0']
+      P(s, 'p0').deck = ['kick#70', 'kick#71', 'kick#72', 'robin#70', 'kick#73', 'kick#74', 'kick#75', 'robin#71']
+      return s
+    },
+    steps: [{ wait: 500, run: s => buyCard(s, 'p0', { from: 'superVillain' }) }, end('p0', 1800)],
   },
   {
     id: 'sinestro-fa', title: '12b · Sinestro appears: every hand revealed', me: 'p0', view: 'rack',
@@ -263,6 +279,12 @@ export const SCENARIOS: LabScenario[] = [
     steps: [{ wait: 500, run: s => buyCard(s, 'p1', { from: 'lineUp', inst: 'robin#50' }) }, { wait: 700, run: s => buyCard(s, 'p1', { from: 'kick' }) }, { wait: 900, run: s => endTurn(s, 'p1') }],
   },
   {
+    id: 'gain-watched', title: '25c · Sam gains from the Line-Up', me: 'p0',
+    note: 'Sam plays Dark Knight, which gains every Equipment in the Line-Up: Utility Belt and the Batmobile fly from their rows to his seat as cards, upright, not as the rows squeezed sideways.',
+    build: () => { const s = table('p1'); P(s, 'p1').hand = ['darkKnight#51']; s.lineUp[1] = 'batmobile#51'; return s },
+    steps: [play('p1', 'darkKnight#51', 600)],
+  },
+  {
     id: 'skipped', title: '25b · Sam skipped', me: 'p0',
     note: 'Sam plays a card, then his phone has been closed 30 s and you (the host) press Skip: his turn ends with nothing more played. Open LOG: the line says you skipped his turn, so a turn that passed by itself can be told from one skipped.',
     build: () => { const s = table('p1'); P(s, 'p1').hand = ['punch#51', 'kick#51']; return s },
@@ -279,5 +301,30 @@ export const SCENARIOS: LabScenario[] = [
     note: 'The seats\' row with five players: everyone on it, and LOG still on the screen, on your turn and on someone else\'s (Watch as Sam, or Run).',
     build: () => { const s = table(); s.players.p4 = { ...buildDcPlayer('p4', 'Deepika', false, 4), hero: 'superman', hand: ['punch#54', 'kick#54'] }; s.seatOrder.push('p4'); return s },
     steps: [{ wait: 600, run: s => endTurn(s, 'p0') }],
+  },
+  // ── Table talk (final_A/dc-chat): emotes from the other seats, bubbles, the badge; your own by holding YOU ──
+  {
+    id: 'talk-emote', title: '28 · Sam laughs', me: 'p0',
+    note: 'Sam (Batman) sends Laugh: the emote grows out of his disc on the strip, hangs under it with a tail back to it and SAM under it, and goes back in after about 2 s. His disc has a yellow ring meanwhile. Hold YOU for your own: a ring fills, then the picker rises.',
+    build: () => table(),
+    steps: [say('p1', 'laugh')],
+  },
+  {
+    id: 'talk-bubble', title: '28b · A bubble, and a long message', me: 'p0',
+    note: 'Priya sends “Don’t buy that!”: a bubble from her disc for 3 s, and LOG gets a red 1 that pops. Then Jo sends a long message: no bubble, the badge goes to 2. Tap LOG: it opens on CHAT, with both.',
+    build: () => table(),
+    steps: [say('p2', { text: 'Don’t buy that!' }), say('p3', { text: 'Sam you’ve had the Watchtower for three turns, let somebody else have a go' }, 2400)],
+  },
+  {
+    id: 'talk-several', title: '28c · Several at once, five seats', me: 'p0',
+    note: 'Watching Sam: Sam, Priya and Jo send emotes 300 apart and Deepika a bubble. From three at once they’re 80% the size; Priya’s slides along the first row, Jo’s drops to the second, and Deepika’s bubble steps under them.',
+    build: () => fiveSeats(table('p1')),
+    steps: [say('p1', 'laugh'), say('p2', 'angry', 300), say('p3', 'wow', 300), say('p4', { text: 'Good game' }, 300)],
+  },
+  {
+    id: 'talk-attack', title: '28d · Over an attack', me: 'p0',
+    note: 'Sam plays Bane on you, then taunts, and Priya says “Ouch.”: both play over the attack, from where the seats are, clear of its buttons.',
+    build: () => { const s = table('p1'); P(s, 'p1').hand = ['bane#51']; P(s, 'p0').hand = ['punch#50', 'kick#50', 'lassoOfTruth#51', 'vulnerability#50']; return s },
+    steps: [play('p1', 'bane#51', 500), say('p1', 'taunt', 1400), say('p2', { text: 'Ouch.' }, 400)],
   },
 ]

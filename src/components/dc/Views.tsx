@@ -14,6 +14,7 @@ import { Hand } from './Hand'
 import { LineUp, LineUpGrid } from './LineUp'
 import { LocationChips } from './LocationChips'
 import { PlayerStrip } from './PlayerStrip'
+import { TalkSetRow } from './emotes/ChatPane'
 import { Tabs } from './Sheet'
 import { BottomBar, PrimaryButton, SecondaryButton, TakeItButton, WaitingButton } from './BottomBar'
 import { HeroDisc, PowerBurst, TypeMark, VpMark } from './marks'
@@ -26,7 +27,7 @@ import { useShownPower } from './motion/powerGate'
 import { CardBack, Pulse, Ring, Sfx, ShieldSplit, Stamp } from './motion/pieces'
 import { CountedPile, HandRow, LineUpLine, Ribbon, RitualCircle, ScoreMedal, StacksRow, TinyPile } from './JldViews'
 import type { MedalData } from './JldViews'
-import { useDcNight } from './night'
+import { DcNight, useDcNight } from './night'
 import { UnavoidableMark } from './jldMarks'
 
 /**
@@ -128,12 +129,13 @@ export function YourTurnBanner() {
   )
 }
 
-// The Power count on the table and on the button: it rolls when a +N POWER tag lands on it, not before (powerGate).
+// The Power count on the table and on the button: it rolls when a +N POWER tag lands on it, not before (powerGate),
+// straight to the new number, so the two land together with the tag.
 function ShownPowerBurst({ value, size }: { value: number; size: number }) {
-  return <PowerBurst value={useShownPower(value)} size={size} />
+  return <PowerBurst value={useShownPower(value)} size={size} once />
 }
 function ShownPower({ value }: { value: number }) {
-  return <RollingNumber value={useShownPower(value)} />
+  return <RollingNumber value={useShownPower(value)} once />
 }
 
 /** Atrocitus took these from your hand: a line of chips (tap to read) until he's defeated and they go back on top of
@@ -563,7 +565,9 @@ export function CardView(p: {
 
 // ── The menu (behind YOU in the strip) ─────────────────────────────────────────────────────────────────────────
 
-export function MenuView(p: { roomCode: string; onCards: () => void; onHero: () => void; onLeave: () => void; onBack: () => void }) {
+export function MenuView(p: { roomCode: string; onCards: () => void; onHero: () => void; onLeave: () => void; onBack: () => void
+  /** table talk's two switches (final_A/dc-chat §6) */
+  talk?: { emotes: boolean; bubbles: boolean; onEmotes: () => void; onBubbles: () => void } }) {
   const item = (label: string, note: string, onPress: () => void, danger = false) => (
     <button onClick={onPress} style={{ minHeight: 60, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: 2, padding: '8px 14px',
       background: danger ? color.ink : color.card, color: danger ? color.card : color.ink, border: '2.5px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.major, cursor: 'pointer', textAlign: 'left' }}>
@@ -578,6 +582,13 @@ export function MenuView(p: { roomCode: string; onCards: () => void; onHero: () 
           <Pill onPress={p.onBack}>← Back</Pill>
           <div style={{ flex: 1, fontFamily: font.display, fontSize: 26, letterSpacing: '.05em' }}>MENU</div>
         </div>
+        {p.talk ? (
+          <div style={{ flex: 'none' }}>
+            <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, letterSpacing: '.1em', opacity: 0.75, paddingTop: 2 }}>TABLE TALK</div>
+            <TalkSetRow title="EMOTES" note="Other players’ emotes over their seats. You can still send yours." on={p.talk.emotes} onToggle={p.talk.onEmotes} />
+            <TalkSetRow title="CHAT BUBBLES" note="Short messages over the sender’s seat. Off: messages only land in CHAT, with the badge on LOG." on={p.talk.bubbles} onToggle={p.talk.onBubbles} top />
+          </div>
+        ) : null}
         <div style={{ color: color.ink, flex: 'none', background: color.white, border: '2.5px solid ' + color.ink, boxShadow: '4px 4px 0 ' + color.ink, transform: 'rotate(-1deg)', padding: '8px 12px 10px', textAlign: 'center' }}>
           <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12, letterSpacing: '.12em' }}>ROOM CODE</div>
           <div style={{ fontFamily: font.display, fontSize: 56, lineHeight: 1, letterSpacing: '.14em', paddingLeft: '.14em' }}>{p.roomCode}</div>
@@ -632,6 +643,8 @@ export function PlayerView(p: {
   deck: number; hand: number; discard: number; locations: CardFaceData[]; discardTop: CardFaceData | null; onCard: (id: string) => void; onBack: () => void
   /** Justice League Dark: their score pile, in full (it's public), and its VP */
   scorePile?: { cards: CardFaceData[]; vp: number }
+  /** table talk (final_A/dc-chat §6): MUTE them */
+  mute?: { on: boolean; onToggle: () => void }
 }) {
   const count = (label: string, n: number) => (
     <div style={{ flex: 1, textAlign: 'center' }}>
@@ -654,6 +667,13 @@ export function PlayerView(p: {
             </div>
             <button onClick={p.onBack} aria-label="Close" style={{ width: 44, height: 44, flex: 'none', border: '2px solid ' + color.ink, borderRadius: '50%', background: 'transparent', fontFamily: font.body, fontWeight: 700, fontSize: 20, color: color.ink }}>✕</button>
           </div>
+          {p.mute ? (
+            // the player's sheet is the card colour on both grounds
+            <DcNight.Provider value={false}><div style={{ margin: '-6px 0 -4px' }}>
+              <TalkSetRow title={'MUTE ' + p.name.toUpperCase()} note={'Hides ' + p.name + '’s emotes and chat bubbles. ' + p.name + '’s messages still land in CHAT, without the badge.'}
+                on={p.mute.on} onToggle={p.mute.onToggle} top bottom />
+            </div></DcNight.Provider>
+          ) : null}
           <div style={{ display: 'flex', border: '2px solid ' + color.ink, borderRadius: radius.tile, padding: '6px 0' }}>{count('DECK', p.deck)}{count('HAND', p.hand)}{count('DISCARD', p.discard)}</div>
           {p.locations.length ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

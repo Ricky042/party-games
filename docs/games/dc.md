@@ -116,6 +116,8 @@ drawing (`art.ts`) for a card without one. The pictures are generated locally an
   so the motion neither replays nor deals the cards back in.
 - **The menu:** tap YOU (marked ☰) in the strip: the room code, your cards, your hero, and Leave the game (the seat
   is kept, as in 7 Wonders Duel).
+- **Your cards while your turn ends** (#237): once your turn is ending (a First Appearance asks you to choose, Black
+  Manta's "discard your hand"), YOUR CARDS shows your new hand, not the empty PLAYED (`playing` in `DcGameScreen`).
 - **Away players (#234, the user's call):** never answered for on a timer, in or out of their turn: a Defense, The
   Joker's pass, any choice waits for them to come back (the lines that counted down now say they're away and the game
   is waiting). On their own turn the host can press Skip (`passAway`: whatever they're being asked gets the plainest
@@ -209,6 +211,48 @@ The engine writes what the beats read: `play` (with the `power` it made, filled 
 `draw` (`count`; not the deal at setup or the end of a turn), `shuffle`, `attack` (`to` with one victim), `defend`,
 `hit`, `cleanup`, `refill` (`slots`), `reveal` (only a Super-Villain: a player revealing a card isn't logged),
 `freeze`, `thaw`, `turn`, `end`. The log keeps the last 60.
+
+## Table talk: hero emotes and chat (#236)
+
+From Claude Design's handoff `design_handoff_party_games/final_A/dc-chat/` (README is the spec; `design/emote-art.js`
+ported as written to `components/dc/emotes/emoteArt.ts`).
+
+- **Data:** `talk/{roomCode}`, beside the room so a message never rewrites the game's state or replays its motion
+  (`hooks/talkStore.ts`, `hooks/useDcTalk.ts`, `game.dcTalk`). `emotes/{pid}` is each player's latest emote,
+  overwritten; `chat/{id}` the game's messages (`from`, `text` 1–200, `at`, `turn`), cleared when a new game starts.
+  The rules stamp `at` with the server's clock and refuse an emote within 3 s of the last. Firebase shows your own
+  write at once with a guessed stamp, then again with the server's: an emote counts only 2 s or more after that
+  player's last, so none plays twice and a refused one never plays.
+- **Emotes** (`emotes/HeroEmote.tsx`): 8 moods, all 18 heroes drawn (#238): the poses and Batman in `emotes/emoteArt.ts`,
+  the other 17 as kits (colours + head and body layers) in `emotes/emoteHeroes.ts`, both ported as written from the
+  handoff. The handoff names some heroes differently (`emoteHeroId`: `johnConstantineCharacter` → `constantine` and so
+  on). `standIn` (the mood's burst, the hero's card picture, the word) only for a hero not drawn. Hero name colours: `emotes/heroTalk.ts`
+  (13 from the handoff; Doctor Fate, Detective Chimp, Man-Bat and JLD Wonder Woman picked by its rule).
+- **The layer** (`emotes/TalkLayer.tsx`, z 62: over takeovers, the final count and scrims, under the sheets; never
+  takes a tap): placement is `emotes/place.ts` (the handoff's `place()`, tested), two rows at most. Each emote and
+  bubble is placed as it arrives, from the seats on the strip on screen (`data-talk-strip`, `data-talk-disc`); when a
+  takeover covers the strip it plays where the seats last were, without the seat rings. The end screen plays them too.
+- **The strip** (`PlayerStrip.tsx`, through `StripTalkContext`): hold YOU 400 ms for the picker (a tap still does what
+  it did); the hold, open and cooldown rings; LOG's unread badge (chat only, 9+); a muted mark on a muted seat.
+- **LOG | CHAT** (`NewsViews.tsx` `LogSheet`, `emotes/ChatPane.tsx`): tabs, opening on CHAT when anything is unread;
+  by day the sheet is the card colour and the LOG rows ink (`LogRows light`). Its scrim, and the picker's, start
+  under the strip, which stays above every scrim.
+- **Muting** (`useTableTalk.ts`, localStorage `pg_dc_talk`, every game): MUTE in a player's view (the night spread's
+  `extra`), EMOTES and CHAT BUBBLES under TABLE TALK in the menu. The game screen reads only `TalkSettingsContext`,
+  which changes with the settings, never with the cooldown's ticks.
+- **Labs:** the labs fake `dcTalk` (`screens/labTalk.ts`); a step's `say` makes another seat send. Situations 28–28d
+  (base set) and 37 (night).
+- **Over a full-screen takeover** (attack, choice, a Super-Villain revealed, the final count) no strip is drawn and
+  nothing moves: emotes and bubbles keep the seats' positions, with their name tags and no rings (design's answer, #238).
+- **The tip** "Hold your seat to react": the bubble's look, Archivo 700 14, its tail under YOU, 4 s (240 Snap in, 150
+  out), once per install; a hold on YOU dismisses it for good.
+
+## A sound when you're needed (#237)
+
+`components/dc/sound.ts`: a short chime made with the Web Audio API (no files), unlocked by the first tap (a phone
+allows sound only after one). Three rising notes when your turn begins; two higher ones when an attack is on its way
+to you or a question waits for you that you didn't cause (a Defense, a First Appearance, The Joker's pass, another
+player's card). Not for a question from your own card on your turn, nor on a reload. No switch to turn it off yet.
 
 ## Open
 

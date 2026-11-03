@@ -15,6 +15,10 @@ import { viewH, viewW } from '../../../design/simulate'
 
 export interface PlanCtx {
   root: HTMLElement | null
+  /** filled in as cards are dealt into your hand: when each turns face up, into the batch (Play All plays it then) */
+  dealtAt?: Map<string, number>
+  /** Play All's batch: cards drawn on the way are dealt in faster (QUICK_DEAL), so the hand doesn't stand still */
+  quick?: boolean
   /** anchors as drawn before this commit, and now */
   prev: Snapshot
   now: Snapshot
@@ -312,7 +316,10 @@ function gain(b: Beat, e: DcMotionEntry) {
   }
   // A card gained some other way (an effect, the Riddler): from where it was, or dropped in from above.
   const slot = e.slot ?? c.lineUpBefore.indexOf(inst)
-  const from = (slot >= 0 ? c.prev.get(A.lineUp(slot)) : undefined) ?? (e.from === 'mainDeck' ? c.now.get(A.mainDeck) : undefined) ?? { ...small(to), y: -80 }
+  const was = (slot >= 0 ? c.prev.get(A.lineUp(slot)) : undefined) ?? (e.from === 'mainDeck' ? c.now.get(A.mainDeck) : undefined) ?? { ...small(to), y: -80 }
+  // from a Line-Up row: an upright card from its middle, as a watched buy flies (the row itself flew, sideways)
+  const row = was.w > 150 && was.h < 120
+  const from = row ? { x: was.x + was.w / 2 - Math.round(was.h * 0.74) / 2, y: was.y, w: Math.round(was.h * 0.74), h: was.h } : was
   b.ghost(0, 520, <FlyingCard card={card} from={from} to={small(to)} mode="out" dur={480} />)
   if (c.isWeakness(inst)) { const s = seatOf(c, e.by); if (s) { b.kick(460, A.seat(e.by), 'knock', T.knock, 'out', { '--kx': '6px' }); b.ghost(460, 900, <FloatTag text={c.night ? "−2 VP" : "−1 VP"} at={top(s)} dark />) } }
   return 600
@@ -747,8 +754,13 @@ function drawBeat(b: Beat, e: DcMotionEntry, dealt: Set<string>) {
 }
 
 /** Your hand tiles flying in from your deck, one after another (turn start, or cards drawn). */
+/** How much faster cards drawn during Play All are dealt in (the user's call, #237). */
+const QUICK_DEAL = 0.6
+
 export function dealIn(b: Beat, keys: string[], t0: number, dealt: Set<string>) {
   const c = b.c
+  const k = c.quick ? QUICK_DEAL : 1
+  const DEAL = Math.round(T.deal * k), FLIP = Math.round(T.flip * k), STEP = Math.round(T.dealStep * k)
   const deck = c.now.get(A.deck) ?? c.now.get(A.yourHand)
   if (!deck) return 0
   let i = 0
@@ -756,16 +768,17 @@ export function dealIn(b: Beat, keys: string[], t0: number, dealt: Set<string>) 
     const name = A.hand(key), to = c.now.get(name)
     if (!to || dealt.has(key)) continue
     dealt.add(key)
-    const t = t0 + T.dealStep * i++
+    const t = t0 + STEP * i++
     const from = boxAt(centre(deck), 30, 44)
     // A card back flies from the deck to where the card will sit, turns away, and the card turns in: drawn.
     b.hide(name)
-    b.ghost(t, T.deal + 20, <FlyingCard from={from} to={to} dur={T.deal} lift={70} r0={24} />)
-    b.ghost(t + T.deal, T.flip + 20, <RefillFlip box={to} />)
-    b.at(t + T.deal + T.flip, () => { release(c.root, name); kick(c.root, name, 'flip-b', T.flip + 40, 0, 'out') })
-    b.ghost(t + T.deal + T.flip * 2 + 40, 460, <Glint box={to} />)
+    b.ghost(t, DEAL + 20, <FlyingCard from={from} to={to} dur={DEAL} lift={70} r0={24} />)
+    b.ghost(t + DEAL, FLIP + 20, <RefillFlip box={to} dur={FLIP} />)
+    b.at(t + DEAL + FLIP, () => { release(c.root, name); kick(c.root, name, 'flip-b', FLIP + 40, 0, 'out') })
+    c.dealtAt?.set(key, b.t0 + t + DEAL + FLIP * 2)
+    b.ghost(t + DEAL + FLIP * 2 + 40, 460, <Glint box={to} />)
   }
-  return i ? t0 + T.dealStep * (i - 1) + T.deal + T.flip * 2 + 260 : 0
+  return i ? t0 + STEP * (i - 1) + DEAL + FLIP * 2 + 260 : 0
 }
 
 /** Played cards (and Bought names) swept off to a discard pile at the end of a turn. */

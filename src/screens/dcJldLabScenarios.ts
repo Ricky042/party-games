@@ -6,6 +6,7 @@
 // Alice, Eight-Dimensional Map, Word of Power, House of Secrets. The Super-Villain on top: Hecate, Level 1.
 import type { DcPlayer, DcState } from '../types/dc'
 import type { LabScenario, LabStep } from './dcLabScenarios'
+import { say } from './dcLabScenarios'
 import { activateDcAbility, answerDc, buildDcPlayer, buildInitialDcState, buyCard, dcAbilities, endTurn, playCard, setDcOptions, startDc } from '../utils/dcLogic'
 
 const SEATS: [string, string, string][] = [['p0', 'You', 'madameXanaduCharacter'], ['p1', 'Sam', 'ragman'], ['p2', 'Priya', 'zatanna'], ['p3', 'Jo', 'swampThingJld']]
@@ -279,5 +280,11 @@ export const JLD_SCENARIOS: LabScenario[] = [
     note: 'The seats\' row with five players: every pill sharing the width, and LOG still on the screen.',
     build: () => { const s = table(); s.players.p4 = { ...buildDcPlayer('p4', 'Deepika', false, 4), hero: 'ragman', hand: ['punchJld#84', 'vulnerabilityJld#84'] }; s.seatOrder.push('p4'); return s },
     steps: [end('p0', 600)],
+  },
+  {
+    id: 'jld-talk', title: '37 · Table talk at night', me: 'p0',
+    note: 'Watching Sam (Ragman): he sends Shocked, then Priya “Nice!” and Sam “Too easy”, which hangs under his emote. The seats’ rings and the bubbles read on the night ground; LOG’s badge counts.',
+    build: () => table('p1'),
+    steps: [say('p1', 'wow'), say('p2', { text: 'Nice!' }, 500), say('p1', { text: 'Too easy' }, 400)],
   },
 ]

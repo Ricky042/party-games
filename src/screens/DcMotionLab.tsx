@@ -14,6 +14,7 @@ import { LAB_SEATS as BASE_SEATS, SCENARIOS as BASE_SCENARIOS } from './dcLabSce
 import { JLD_LAB_SEATS, JLD_SCENARIOS } from './dcJldLabScenarios'
 import { answerDc, defaultAnswer, normalizeDc, promptOf, settleDc, waitingOn } from '../utils/dcLogic'
 import { applyPaths } from './labPaths'
+import { useLabTalk } from './labTalk'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -35,6 +36,8 @@ export function DcMotionLabView({ jld, initial, guide, notes }: { jld: boolean; 
   const [msg, setMsg] = useState('')
   const stRef = useRef(st)
   stRef.current = st
+  // table talk on this one phone (labTalk.ts): your own emotes and messages, and the other seats' from the steps
+  const labTalk = useLabTalk(me, () => stRef.current.turn?.pid ?? '')
   const timers = useRef<number[]>([])
   const clear = () => { timers.current.forEach(clearTimeout); timers.current = [] }
   useEffect(() => clear, [])
@@ -42,7 +45,7 @@ export function DcMotionLabView({ jld, initial, guide, notes }: { jld: boolean; 
   function load(scId: string) {
     clear()
     const s = SCENARIOS.find(x => x.id === scId) ?? SCENARIOS[0]
-    setId(s.id); setSt(s.build()); setMe(s.me); setMsg(''); setRound(r => r + 1)
+    setId(s.id); setSt(s.build()); setMe(s.me); setMsg(''); setRound(r => r + 1); labTalk.reset()
   }
   function run() {
     load(sc.id)
@@ -51,6 +54,7 @@ export function DcMotionLabView({ jld, initial, guide, notes }: { jld: boolean; 
     sc.steps.forEach((step, i) => {
       t += step.wait
       timers.current.push(window.setTimeout(() => {
+        if (step.say) labTalk.inject(step.say)
         const next = step.run(stRef.current)
         if (next) setSt(next)
         else setMsg(`Step ${i + 1} couldn't run here (waiting on an answer?)`)
@@ -75,10 +79,10 @@ export function DcMotionLabView({ jld, initial, guide, notes }: { jld: boolean; 
   }, [st, me, auto])
 
   const game = useMemo(() => ({
-    dcGameState: st, myPlayerId: me, dcAmHost: me === 'p0',
+    dcGameState: st, myPlayerId: me, dcAmHost: me === 'p0', dcTalk: labTalk.talk,
     updateRoomPaths: async (paths: Record<string, unknown>) => { setSt(s => applyPaths(s, paths, normalizeDc)) },
     leaveGame: async () => { window.location.hash = '' }, closeRoom: async () => { window.location.hash = '' },
-  }) as unknown as GameHook, [st, me])
+  }) as unknown as GameHook, [st, me, labTalk.talk])
 
   const btn: React.CSSProperties = { minHeight: 36, padding: '0 12px', borderRadius: 8, border: '1.5px solid #2b2119', background: '#f6eedb', color: '#2b2119', fontWeight: 700, fontSize: 14, cursor: 'pointer' }
   const runRow = (

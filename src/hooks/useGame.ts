@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
-import { ref, onValue, set, update, get, remove, serverTimestamp, onDisconnect as fbOnDisconnect, DataSnapshot, goOffline, goOnline } from 'firebase/database'
+import { ref, onValue, set, update, get, serverTimestamp, onDisconnect as fbOnDisconnect, DataSnapshot, goOffline, goOnline } from 'firebase/database'
 import { db } from '../firebase'
 import type { BotcScript, GameState } from '../types/game'
 import { buildWOEPlayer, joinWOELate } from '../utils/woeGameLogic'
@@ -9,7 +9,8 @@ import type { Room, Seat } from '../utils/roomSeats'
 import { GAME_DEFS, NO_GAME, activeGameKey, gameKeyOf } from './gameDefs'
 import type { GameKey, GameStates } from './gameDefs'
 import { normalizeWOEGame } from './normalize'
-import { SOLO_NAMES, gamesRef, generateUniqueRoomCode, cleanupStaleRooms, sweepEmptyRooms, clearOrphanSoloRoom, loadSoloIds, clearSoloStorage, flattenForFirebase } from './roomStore'
+import { useDcTalk } from './useDcTalk'
+import { SOLO_NAMES, gamesRef, removeRoom, generateUniqueRoomCode, cleanupStaleRooms, sweepEmptyRooms, clearOrphanSoloRoom, loadSoloIds, clearSoloStorage, flattenForFirebase } from './roomStore'
 
 // One hook for every game: it follows the room in Firebase and hands each screen the state and the room actions
 // (create, join, leave, host changes). What differs per game is in gameDefs.ts; rules live in src/utils.
@@ -396,7 +397,7 @@ export function useGame() {
       leavingRef.current = true
       if (roomCode) {
         fbOnDisconnect(ref(db, `games/${roomCode}/idleAt`)).cancel()
-        await remove(gamesRef(roomCode)).catch(() => {})
+        await removeRoom(roomCode).catch(() => {})
       }
       storeSoloRoom('')
       setRoom(null)
@@ -431,7 +432,7 @@ export function useGame() {
         const remaining = currentPlayers.filter(id => id !== myPlayerId && !(activeState.players[id] as { bot?: string }).bot)
         if (remaining.length === 0) {
           closedByMeRef.current = true
-          await remove(gamesRef(roomCode))
+          await removeRoom(roomCode)
         } else {
           const newSeatOrder = (activeState.seatOrder ?? []).filter(id => id !== myPlayerId)
           const updates: Record<string, unknown> = {
@@ -450,7 +451,7 @@ export function useGame() {
         // The room closes once everyone has left; a host who leaves hands the room to the next player.
         if (emptyWithout(room, myPlayerId)) {
           closedByMeRef.current = true
-          await remove(gamesRef(roomCode))
+          await removeRoom(roomCode)
         } else {
           const updates: Record<string, unknown> = {
             [`players/${myPlayerId}/connected`]: false,
@@ -497,7 +498,7 @@ export function useGame() {
       fbOnDisconnect(ref(db, `games/${roomCode}/players/${myPlayerId}/connected`)).cancel()
     }
     fbOnDisconnect(ref(db, `games/${roomCode}/idleAt`)).cancel()
-    await remove(gamesRef(roomCode))
+    await removeRoom(roomCode)
     if (isSoloMode) storeSoloRoom('')
     clearLastRoom()
     setRoom(null)
@@ -539,6 +540,8 @@ export function useGame() {
   const duelAmHost   = duelMyPlayer?.isHost ?? false
   const dcMyPlayer = dcGameState?.players?.[myPlayerId] ?? null
   const dcAmHost   = dcMyPlayer?.isHost ?? false
+  // table talk (emotes, chat) beside the room, while a DC game is open
+  const dcTalk = useDcTalk(roomCode, myPlayerId, !!dcGameState)
   const lotrMyPlayer = lotrGameState?.players?.[myPlayerId] ?? null
   const lotrAmHost   = lotrMyPlayer?.isHost ?? false
 
@@ -559,7 +562,7 @@ export function useGame() {
     trbGameState, trbMyPlayer, trbAmHost,
     harmoniesGameState, harmoniesMyPlayer, harmoniesAmHost, createHarmoniesGame, createHarmoniesSoloGame, updateRoomPaths,
     duelGameState, duelMyPlayer, duelAmHost, createDuelGame, createDuelSoloGame,
-    dcGameState, dcMyPlayer, dcAmHost, createDcGame, createDcSoloGame,
+    dcGameState, dcMyPlayer, dcAmHost, dcTalk, createDcGame, createDcSoloGame,
     lotrGameState, lotrMyPlayer, lotrAmHost, createLotrGame, createLotrSoloGame,
   }
 }

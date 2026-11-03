@@ -1032,7 +1032,9 @@ export function SpreadView(p: { title: string; piles: SpreadPile[]; start: strin
   /** back from reading a card: no opening */
   still?: boolean
   /** under the title: another player's character */
-  sub?: string }) {
+  sub?: string
+  /** under that: table talk's MUTE row (final_A/dc-chat §6) */
+  extra?: React.ReactNode }) {
   const first = p.piles.find(x => x.id === p.start && (x.cards.length || x.hidden)) ?? p.piles.find(x => x.cards.length || x.hidden) ?? p.piles[0]
   const [pileId, setPileId] = useState(first.id)
   const [at, setAt] = useState(0)
@@ -1153,6 +1155,7 @@ export function SpreadView(p: { title: string; piles: SpreadPile[]; start: strin
           <button onClick={p.onClose} aria-label="Close" style={spreadRound}>✕</button>
         </div>
         {p.sub ? <div style={{ flex: 'none', marginTop: -8, fontFamily: font.body, fontWeight: 600, fontSize: 12, color: color.mutedOnInk, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.sub}</div> : null}
+        {p.extra ? <div style={{ flex: 'none' }}>{p.extra}</div> : null}
         {/* the pile row: five or six stacks, spaced between */}
         <div style={{ flex: 'none', height: 122, display: 'flex', justifyContent: p.piles.length < 5 ? 'flex-start' : 'space-between', gap: p.piles.length < 5 ? 12 : 0, alignItems: 'flex-start', padding: '14px 4px 0', boxSizing: 'border-box', overflow: 'visible' }}>
           {p.piles.map((x, k) => {

@@ -50,6 +50,8 @@ export function useDcMotion(input: DcMotionInput) {
   const deferred = useRef<DcMotionEntry[]>([])
   /** the next play's batch starts beside what's playing (Play All) */
   const overlapNext = useRef(false)
+  // when each card dealt into your hand turns face up (Play All plays a drawn card then, not after the whole deal)
+  const readyAt = useRef(new Map<string, number>())
   const { markShown, shownUpTo } = useLogEvents(input.log as never)
   const seq = useSequencer(() => ref.current?.skip())
   const inRef = useRef(input)
@@ -110,8 +112,12 @@ export function useDcMotion(input: DcMotionInput) {
           copies = kept.current.copies
           kept.current = null
         }
+        const dealtAt = new Map<string, number>()
+        // Play All's next card starts beside the one before (overlapNext), if that's what this batch is
+        const overlap = overlapNext.current && evs.some(x => x.kind === 'play')
+        if (overlap) overlapNext.current = false
         const plan = planBatch(evs, {
-          root, prev: prevBoxes, now, me: inp.me, seats: inp.seats, face: inp.face, isWeakness: inp.isWeakness,
+          root, dealtAt, quick: overlap, prev: prevBoxes, now, me: inp.me, seats: inp.seats, face: inp.face, isWeakness: inp.isWeakness,
           lineUpBefore: before.current.lineUp, lineUpNow: inp.lineUp, handBefore: before.current.hand, handNow: inp.hand,
           turnBefore: before.current.turn, ghosts: h.ghosts, heroName: inp.heroName, heroOf: inp.heroOf, nameOf: inp.nameOf, copies, night: inp.night,
         })
@@ -121,9 +127,12 @@ export function useDcMotion(input: DcMotionInput) {
           console.log('[dc-motion]', plan.beats.map(x => `#${x.n} ${x.kind}${x.by ? ' by ' + x.by : ''}${x.card ? ' ' + x.card : ''} @${x.at} len ${x.len}${x.len ? '' : ' (NO BEAT)'}`).join(' | '), { steps: plan.steps.length, total: plan.total, lock: plan.lockUntil })
         }
         // a beat with only a tap lock (the reveal: its screen animates itself) still has to start, or taps go through.
-        // Play All's next card starts beside the one before (overlapNext), if that's what this batch is.
-        const overlap = overlapNext.current && evs.some(x => x.kind === 'play')
-        if (overlap) overlapNext.current = false
+        if (dealtAt.size) {
+          // a batch queues behind the one playing when that has little left (sequencer.ts, QUEUE_MAX)
+          const left = seq.timeLeft()
+          const off = overlap || left > 1600 ? 0 : left
+          dealtAt.forEach((at, key) => readyAt.current.set(key, Date.now() + off + ms(at)))
+        }
         if (plan.steps.length || plan.lockUntil > 0) seq.play(plan.steps, plan.total, plan.lockUntil, overlap)
       }
     }
@@ -206,6 +215,8 @@ export function useDcMotion(input: DcMotionInput) {
     overlapNext: () => { overlapNext.current = true },
     /** how long what's playing has left (ms) */
     timeLeft: () => seqLeft.current(),
+    /** a card just dealt into your hand isn't face up yet (a skip lands everything at once) */
+    dealing: (key: string) => { const at = readyAt.current.get(key); return !!at && at > Date.now() && seqLeft.current() > 0 },
   }), [])
 
   return {

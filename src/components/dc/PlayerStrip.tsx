@@ -1,10 +1,46 @@
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import type { HeroId } from './types';
 import { HeroDisc } from './marks';
 import { color, font, night } from './tokens';
 import { useDcNight } from './night';
 import { SealMark } from './jldMarks';
 import { viewW } from '../../design/simulate';
+import { useStripTalk } from './emotes/useTableTalk';
+import { DC_EMOTE_COOLDOWN_MS } from '../../types/dc';
+
+// ── Table talk on the strip (final_A/dc-chat §1) ──
+
+/** A muted player's mark on their disc: a slashed speech balloon. */
+function MuteMark() {
+  return (
+    <i aria-label="muted" style={{ position: 'absolute', right: -5, bottom: -5, width: 17, height: 17, borderRadius: '50%', background: color.ink, border: '1.5px solid ' + color.card, boxSizing: 'border-box',
+      display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2 }}>
+      <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden><path d="M2,2.5 H10 V8 H6 L3.5,10 V8 H2Z" fill="none" stroke={color.card} strokeWidth="1.4" strokeLinejoin="round" /><path d="M1,11 L11,1" stroke={color.card} strokeWidth="1.5" strokeLinecap="round" /></svg>
+    </i>
+  );
+}
+
+/** The ring on your disc: filling as you hold (400 linear), sweeping the cooldown away. */
+function YouRing({ state, disc, coolLeft, dark }: { state: string; disc: number; coolLeft: number; dark: boolean }) {
+  if (state !== 'press' && state !== 'cool') return null;
+  const s = disc + 8, r = s / 2 - 2, c = dark ? night.mystic : color.gold;
+  const ring = { fill: 'none', pathLength: 100, strokeDasharray: '100 100', transform: 'rotate(-90 ' + s / 2 + ' ' + s / 2 + ')' };
+  return (
+    <svg aria-hidden width={s} height={s} viewBox={'0 0 ' + s + ' ' + s} style={{ position: 'absolute', left: -4, top: -4, pointerEvents: 'none', overflow: 'visible' }}>
+      {state === 'press' ? (
+        <circle cx={s / 2} cy={s / 2} r={r} {...ring} stroke={c} strokeWidth={3.5} strokeLinecap="round" style={{ animation: 'dcTalkHold 400ms linear forwards' }} />
+      ) : (
+        <>
+          <circle cx={s / 2} cy={s / 2} r={r} fill="none" stroke="rgba(246,238,219,.25)" strokeWidth={2.5} />
+          <circle cx={s / 2} cy={s / 2} r={r} {...ring} stroke={c} strokeWidth={2.5}
+            style={{ animation: 'dcTalkCool ' + DC_EMOTE_COOLDOWN_MS + 'ms linear forwards', animationDelay: -(DC_EMOTE_COOLDOWN_MS - coolLeft) + 'ms' }} />
+        </>
+      )}
+    </svg>
+  );
+}
+
+const noCallout = { userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' } as React.CSSProperties;
 
 export interface Seat {
   id: string;
@@ -79,11 +115,27 @@ function FitName({ children, size, min, style }: { children: React.ReactNode; si
 
 /** LOG, at the end of the seats' row: drawn 32 high, with a 44 hit area. */
 function LogButton({ onPress, dark }: { onPress: () => void; dark: boolean }) {
+  // the unread chat count (final_A/dc-chat §1): it pops, and LOG knocks, as each message raises it
+  const talk = useStripTalk();
+  const badge = talk?.badge ?? 0, kick = talk?.kick ?? 0;
+  const box = useRef<HTMLSpanElement>(null);
+  const dot = useRef<HTMLSpanElement>(null);
+  const kicked = useRef(kick);
+  useEffect(() => {
+    if (kick === kicked.current) return;
+    kicked.current = kick;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    dot.current?.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.3)', offset: 0.6 }, { transform: 'scale(1)' }], { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1.25)' });
+    box.current?.animate([{ translate: '0 0' }, { translate: '3px 0', offset: 0.25 }, { translate: '-2px 0', offset: 0.6 }, { translate: '0 0' }], { duration: 300, delay: 60, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }, [kick]);
   return (
-    <button onClick={onPress} aria-label="What has happened: open the log" data-dc="logButton"
+    <button onClick={onPress} aria-label={'What has happened: open the log' + (badge ? ', ' + badge + ' unread messages' : '')} data-dc="logButton"
       style={{ flex: 'none', minHeight: 44, margin: '-4px 0', padding: 0, background: 'transparent', border: 0, display: 'flex', alignItems: 'center', cursor: 'pointer' }}>
-      <span style={{ height: 30, padding: '0 5px', display: 'flex', alignItems: 'center', borderRadius: 6, border: '2px solid ' + (dark ? night.mystic : color.ink), color: dark ? night.mystic : color.ink,
-        fontFamily: font.display, fontSize: 13.5, letterSpacing: '.03em' }}>LOG</span>
+      <span ref={box} style={{ position: 'relative', height: 30, padding: '0 5px', display: 'flex', alignItems: 'center', borderRadius: 6, border: '2px solid ' + (dark ? night.mystic : color.ink), color: dark ? night.mystic : color.ink,
+        fontFamily: font.display, fontSize: 13.5, letterSpacing: '.03em' }}>LOG
+        {badge > 0 ? <span ref={dot} aria-hidden style={{ position: 'absolute', right: -8, top: -8, minWidth: 20, height: 20, padding: '0 5px', boxSizing: 'border-box', borderRadius: 10,
+          background: color.alarm, color: color.white, border: '2px solid ' + (dark ? night.band : color.card), fontFamily: font.display, fontSize: 13, lineHeight: '16px', letterSpacing: '.02em', textAlign: 'center', zIndex: 2 }}>{badge > 9 ? '9+' : badge}</span> : null}
+      </span>
     </button>
   );
 }
@@ -93,15 +145,21 @@ function LogButton({ onPress, dark }: { onPress: () => void; dark: boolean }) {
  *  score-pile count; whose turn has a light border on the night band; your name is gold; a lender's seat is dashed. */
 function NightSeats({ seats, onSeatPress, onLog }: PlayerStripProps) {
   const narrow = viewW() < 375;
+  const talk = useStripTalk();
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 4, flex: 'none', minHeight: 36 }}>
-      {seats.map(s => (
-        <div key={s.id} data-dc={'seat:' + s.id} role={onSeatPress ? 'button' : undefined} onClick={onSeatPress ? () => onSeatPress(s.id) : undefined}
-          aria-label={(s.isYou ? 'You' : s.name) + (s.isTurn ? ', whose turn it is' : '') + (s.sealed !== undefined ? ', ' + s.sealed + ' Sealed' : '') + (s.isYou ? ': menu' : '')}
-          style={{ flex: '1 1 0', minWidth: 0, minHeight: 44, display: 'flex', alignItems: 'center', margin: '-4px 0', cursor: onSeatPress ? 'pointer' : undefined }}>
-          <div style={{ flex: 1, minWidth: 0, height: 36, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: narrow ? 3 : 5, padding: narrow ? '0 4px 0 2px' : '0 6px 0 3px', borderRadius: 18, overflow: 'hidden',
+    <div data-talk-strip style={{ display: 'flex', alignItems: 'center', gap: 4, flex: 'none', minHeight: 36 }}>
+      {seats.map(s => {
+        const hold = s.isYou && onSeatPress && talk ? talk.hold : undefined;
+        return (
+        <div key={s.id} data-dc={'seat:' + s.id} role={onSeatPress ? 'button' : undefined} onClick={onSeatPress ? () => onSeatPress(s.id) : undefined} {...hold}
+          aria-label={(s.isYou ? 'You' : s.name) + (s.isTurn ? ', whose turn it is' : '') + (s.sealed !== undefined ? ', ' + s.sealed + ' Sealed' : '') + (s.isYou ? ': menu' + (hold ? '; hold to react' : '') : '')}
+          style={{ flex: '1 1 0', minWidth: 0, minHeight: 44, display: 'flex', alignItems: 'center', margin: '-4px 0', cursor: onSeatPress ? 'pointer' : undefined, ...(hold ? noCallout : {}) }}>
+          <div style={{ flex: 1, minWidth: 0, height: 36, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: narrow ? 3 : 5, padding: narrow ? '0 4px 0 2px' : '0 6px 0 3px', borderRadius: 18,
+            overflow: hold && talk?.you ? 'visible' : 'hidden', boxShadow: hold && talk?.you === 'open' ? '0 0 0 3px ' + night.mystic : undefined,
             border: '2px ' + (s.lending ? 'dashed' : 'solid') + ' ' + (s.isTurn ? color.card : 'rgba(246,238,219,.25)'), background: s.isTurn ? night.band : 'transparent' }}>
-            <span data-dc={'disc:' + s.id} style={{ display: 'inline-flex', flex: 'none' }}><HeroDisc hero={s.hero} size={narrow ? 22 : 26} faceDown={s.heroFaceDown} away={s.away} /></span>
+            <span data-dc={'disc:' + s.id} data-talk-disc={s.id} style={{ position: 'relative', display: 'inline-flex', flex: 'none' }}><HeroDisc hero={s.hero} size={narrow ? 22 : 26} faceDown={s.heroFaceDown} away={s.away} />
+              {hold && talk ? <YouRing state={talk.you} disc={narrow ? 22 : 26} coolLeft={talk.coolLeft} dark /> : null}
+              {!s.isYou && talk?.muted.has(s.id) ? <MuteMark /> : null}</span>
             <span style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
               {/* the ▶ only on a wider phone: the turn's seat has its light border, and the name needs the room */}
               <FitName size={14} min={11} style={{ fontFamily: font.display, lineHeight: 1, letterSpacing: '.03em',
@@ -114,7 +172,8 @@ function NightSeats({ seats, onSeatPress, onLog }: PlayerStripProps) {
             </span>
           </div>
         </div>
-      ))}
+        );
+      })}
       {onLog ? <LogButton onPress={onLog} dark /> : null}
     </div>
   );
@@ -126,6 +185,7 @@ export function PlayerStrip(props: PlayerStripProps) {
 }
 
 function DayStrip({ seats, note, onSeatPress, onHeroPress, onLog }: PlayerStripProps) {
+  const talk = useStripTalk();
   const you = seats.find(s => s.isYou);
   const yourTurn = !!you?.isTurn;
   // on a narrow phone with a full table, your hero's name gives way to its disc
@@ -133,15 +193,19 @@ function DayStrip({ seats, note, onSeatPress, onHeroPress, onLog }: PlayerStripP
   // five players, or a narrow phone: every seat a little smaller, so LOG stays on the screen
   const tight = seats.length >= 5 || viewW() < 375;
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: tight ? 5 : 8, flex: 'none', minHeight: 36, minWidth: 0 }}>
+    <div data-talk-strip style={{ display: 'flex', alignItems: 'center', gap: tight ? 5 : 8, flex: 'none', minHeight: 36, minWidth: 0 }}>
       {seats.map(s => {
         const press = onSeatPress ? () => onSeatPress(s.id) : undefined;
         const hit: React.CSSProperties = { minHeight: 44, display: 'flex', alignItems: 'center', margin: '-4px 0', cursor: press ? 'pointer' : undefined };
         if (s.isYou) {
+          // hold for the emote picker (final_A/dc-chat §1); a tap still opens the menu
+          const hold = press && talk ? talk.hold : undefined;
           return (
-            <div key={s.id} data-dc={'seat:' + s.id} style={hit} onClick={press} aria-label={'You' + (s.isTurn ? ', your turn' : '') + ': menu'}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 7, background: color.ink, color: color.card, borderRadius: 20, padding: '3px 12px 3px 3px', border: s.lending ? '2px dashed ' + night.mystic : undefined }}>
-                <div style={{ position: 'relative', width: 30, height: 30, borderRadius: '50%', background: color.gold, color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 18 }}>{s.initial}{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}</div>
+            <div key={s.id} data-dc={'seat:' + s.id} style={{ ...hit, ...(hold ? noCallout : {}) }} onClick={press} {...hold} aria-label={'You' + (s.isTurn ? ', your turn' : '') + ': menu' + (hold ? '; hold to react' : '')}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7, background: color.ink, color: color.card, borderRadius: 20, padding: '3px 12px 3px 3px', border: s.lending ? '2px dashed ' + night.mystic : undefined,
+                boxShadow: hold && talk?.you === 'open' ? '0 0 0 3px ' + color.gold + ', 0 0 0 5px ' + color.ink : undefined }}>
+                <div data-talk-disc={s.id} style={{ position: 'relative', width: 30, height: 30, borderRadius: '50%', background: color.gold, color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 18 }}>{s.initial}{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}
+                  {hold && talk ? <YouRing state={talk.you} disc={30} coolLeft={talk.coolLeft} dark={false} /> : null}</div>
                 <div style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.04em' }}>{s.isTurn ? '▶ YOU' : 'YOU'}</div>
                 {/* the menu (room code, your cards, your hero, leave) is behind YOU */}
                 {tight && seats.length >= 5 ? null : <div aria-hidden style={{ fontSize: 14, lineHeight: 1, opacity: 0.85 }}>☰</div>}
@@ -154,7 +218,7 @@ function DayStrip({ seats, note, onSeatPress, onHeroPress, onLog }: PlayerStripP
           return (
             <div key={s.id} data-dc={'seat:' + s.id} style={{ ...hit, flex: '0 1 auto', minWidth: 0 }} onClick={press} aria-label={s.name + "'s turn"}>
               <div style={{ minWidth: 0, color: color.ink, display: 'flex', alignItems: 'center', gap: 6, background: color.gold, border: '2px ' + (s.lending ? 'dashed' : 'solid') + ' ' + color.ink, borderRadius: 20, padding: '1px 10px 1px 1px' }}>
-                <span data-dc={'disc:' + s.id} style={{ position: 'relative', display: 'inline-flex', flex: 'none' }}><HeroDisc hero={s.hero} size={30} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}</span>
+                <span data-dc={'disc:' + s.id} data-talk-disc={s.id} style={{ position: 'relative', display: 'inline-flex', flex: 'none' }}><HeroDisc hero={s.hero} size={30} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{talk?.muted.has(s.id) ? <MuteMark /> : null}</span>
                 <FitName size={17} min={12} style={{ fontFamily: font.display, letterSpacing: '.04em' }}>▶ {s.name.toUpperCase()}</FitName>
               </div>
             </div>
@@ -162,7 +226,7 @@ function DayStrip({ seats, note, onSeatPress, onHeroPress, onLog }: PlayerStripP
         }
         return (
           <div key={s.id} data-dc={'seat:' + s.id} style={{ ...hit, width: seats.length >= 5 ? 32 : 44, justifyContent: 'center', margin: seats.length >= 5 ? '-4px 0' : '-4px -5px' }} onClick={press} aria-label={s.name + (s.heroName ? ', ' + s.heroName : '') + (s.away ? ', away' : '')}>
-            <span data-dc={'disc:' + s.id} style={{ position: 'relative', display: 'inline-flex', borderRadius: '50%', outline: s.lending ? '2px dashed ' + night.mystic : undefined, outlineOffset: 1 }}><HeroDisc hero={s.hero} size={seats.length >= 5 ? 30 : 34} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}</span>
+            <span data-dc={'disc:' + s.id} style={{ position: 'relative', display: 'inline-flex', borderRadius: '50%', outline: s.lending ? '2px dashed ' + night.mystic : undefined, outlineOffset: 1 }} data-talk-disc={s.id}><HeroDisc hero={s.hero} size={seats.length >= 5 ? 30 : 34} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{talk?.muted.has(s.id) ? <MuteMark /> : null}</span>
           </div>
         );
       })}

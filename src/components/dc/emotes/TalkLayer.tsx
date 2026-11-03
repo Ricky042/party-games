@@ -1,0 +1,286 @@
+// Table talk over the game (final_A/dc-chat §2–4): the layer that plays emotes and bubbles from their seats on the
+// strip, and the emote picker, a tray from the bottom. The layer sits above takeovers and scrims and below the sheets,
+// and never takes a tap. Where things go is place.ts; the beats are the handoff's, played with the Web Animations API.
+import { useLayoutEffect, useRef, useState } from 'react'
+import type { DcEmoteMood } from '../../../types/dc'
+import { DC_EMOTE_COOLDOWN_MS } from '../../../types/dc'
+import { color, font, night } from '../tokens'
+import { useDcNight } from '../night'
+import { viewH, viewW } from '../../../design/simulate'
+import { prefersReduced } from '../motion/timing'
+import { HeroEmote } from './HeroEmote'
+import { EMOTE_MOODS, MOOD } from './emoteArt'
+import { heroTone } from './heroTalk'
+import { emoteSize, placeBubble, placeEmote } from './place'
+import type { PlacedEmote, SeatPoint } from './place'
+import type { TableTalk } from './useTableTalk'
+
+
+const EASE = { snap: 'cubic-bezier(.2,.9,.3,1.25)', drop: 'cubic-bezier(.3,1.5,.5,1)', out: 'cubic-bezier(.2,.8,.2,1)', in: 'cubic-bezier(.5,0,.8,.4)' }
+const BUBBLE = '#fffaf0'
+/** Reduced motion: the phone's setting, or the motion lab's box (it marks the screen) */
+const reducedNow = () => prefersReduced() || !!document.querySelector('[data-dc-reduced]')
+const INK = color.ink
+
+type Players = Record<string, { name: string; hero?: string }>
+/** `live`: read from a strip on screen now (a takeover covering it leaves the last ones seen, and no rings) */
+interface Table { w: number; h: number; stripBottom: number; seats: Record<string, SeatPoint>; live: boolean }
+
+/** Where the strip and its seats are, from the strip on screen (not one under a page turning, or in a sheet); the last
+ *  ones seen when no strip is up (a takeover covers it), or spread along the top on a screen that has none. */
+function readTable(root: HTMLElement | null, ids: string[], last: React.MutableRefObject<Table | null>): Table {
+  const w = viewW(), h = viewH()
+  const box = root?.getBoundingClientRect() ?? { left: 0, top: 0 }
+  const strip = [...document.querySelectorAll<HTMLElement>('[data-talk-strip]')]
+    .find(el => !el.closest('[aria-hidden="true"]') && el.getBoundingClientRect().height > 0)
+  if (strip) {
+    const r = strip.getBoundingClientRect()
+    const seats: Record<string, SeatPoint> = {}
+    strip.querySelectorAll<HTMLElement>('[data-talk-disc]').forEach(el => {
+      const d = el.getBoundingClientRect()
+      seats[el.dataset.talkDisc ?? ''] = { cx: d.left - box.left + d.width / 2, cy: d.top - box.top + d.height / 2, r: Math.max(d.width, d.height) / 2 }
+    })
+    last.current = { w, h, stripBottom: r.bottom - box.top, seats, live: true }
+    return last.current
+  }
+  if (last.current) return { ...last.current, live: false }
+  const top = safeTop() + 5
+  return { w, h, stripBottom: top + 36, live: false, seats: Object.fromEntries(ids.map((id, i) => [id, { cx: 12 + (i + 0.5) * (w - 24) / ids.length, cy: top + 18, r: 15 }])) }
+}
+let safeTopPx: number | null = null
+function safeTop() {
+  if (safeTopPx !== null) return safeTopPx
+  const probe = document.createElement('div')
+  probe.style.cssText = 'position:fixed;top:0;height:var(--pg-safe-top, env(safe-area-inset-top, 0px));visibility:hidden'
+  document.body.appendChild(probe)
+  safeTopPx = probe.getBoundingClientRect().height
+  probe.remove()
+  return safeTopPx
+}
+
+/** The seat's ring while its emote or bubble is up: pops (200 Snap), fades at the end (160). */
+function SeatRing({ seat, tone, fadeAt, reduced }: { seat: SeatPoint; tone: string; fadeAt: number; reduced: boolean }) {
+  const el = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const e = el.current
+    if (!e) return
+    if (reduced) {
+      e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, fill: 'both' })
+      e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, delay: fadeAt, fill: 'forwards' })
+      return
+    }
+    e.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1.15)', offset: 0.6 }, { opacity: 1, transform: 'scale(1)' }], { duration: 200, easing: EASE.snap, fill: 'both' })
+    e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, delay: fadeAt, fill: 'forwards' })
+  }, [fadeAt, reduced])
+  const r = seat.r + 5
+  return <i ref={el} aria-hidden style={{ position: 'absolute', left: seat.cx - r, top: seat.cy - r, width: r * 2, height: r * 2, borderRadius: '50%', zIndex: 1, boxShadow: `0 0 0 3px ${tone}, 0 0 0 5px ${INK}` }} />
+}
+
+/** An emote (§2, 2.7 s): it flies from the seat at the seat's size to its place (340 Drop), the word stamps in at 360,
+ *  it holds with its loop, and goes back into the seat at 2340 (280 In). Reduced: a fade in the still pose. */
+function EmoteItem({ p, seat, hero, name, mood, reduced }: { p: PlacedEmote; seat: SeatPoint; hero?: string; name: string; mood: DcEmoteMood; reduced: boolean }) {
+  const el = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const e = el.current
+    if (!e) return
+    if (reduced) {
+      e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, fill: 'both' })
+      e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, delay: 2150, fill: 'forwards' })
+      return
+    }
+    const dx = seat.cx - (p.left + p.size / 2), dy = seat.cy - (p.top + p.size / 2), k = (seat.r * 2) / p.size
+    const T = (x: number, y: number, s: number) => `translate(${x}px,${y}px) scale(${s})`
+    e.animate([{ opacity: 0, transform: T(dx, dy, k) }, { opacity: 1, transform: T(dx, dy, k), offset: 0.2 }, { opacity: 1, transform: T(0, 0, 1) }], { duration: 340, easing: EASE.drop, fill: 'both' })
+    e.animate([{ opacity: 1, transform: T(0, 0, 1) }, { opacity: 1, transform: T(dx, dy, k), offset: 0.7 }, { opacity: 0, transform: T(dx, dy, k) }], { duration: 280, delay: 2340, easing: EASE.in, fill: 'forwards' })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div ref={el} style={{ position: 'absolute', left: p.left, top: p.top, width: p.size, height: p.size, zIndex: 2 + p.row }}>
+      <i aria-hidden style={{ position: 'absolute', top: -10, left: p.tail, marginLeft: -9, width: 0, height: 0, border: '9px solid transparent', borderBottom: '12px solid ' + INK, borderTop: 0 }} />
+      <HeroEmote hero={hero} mood={mood} size="100%" still={reduced} wordDelay={360} />
+      <span style={{ position: 'absolute', left: '50%', bottom: -6, transform: 'translateX(-50%)', background: INK, color: color.white, border: '2px solid ' + heroTone(hero, 'light'), borderRadius: 6,
+        padding: '2px 7px 0', fontFamily: font.display, fontSize: 14, letterSpacing: '.05em', whiteSpace: 'nowrap', boxShadow: '2px 2px 0 #000' }}>{name}</span>
+    </div>
+  )
+}
+
+/** A bubble (§3, 3.4 s): it pops from its tail tip (240 Snap), holds, and shrinks back to it at 3240 (180 In). */
+function BubbleItem({ from, seat, text, hero, name, emotes, table, reduced }: { from: string; seat: SeatPoint; text: string; hero?: string; name: string
+  emotes: () => PlacedEmote[]; table: Table; reduced: boolean }) {
+  const el = useRef<HTMLDivElement>(null)
+  const tail = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const e = el.current
+    if (!e) return
+    const b = placeBubble(from, seat, e.offsetWidth, emotes(), table.w, table.stripBottom)
+    e.style.left = b.left + 'px'; e.style.top = b.top + 'px'; e.style.visibility = 'visible'
+    if (tail.current) tail.current.style.left = b.tail + 'px'
+    e.style.transformOrigin = `${b.tail}px -10px`
+    if (reduced) {
+      e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, fill: 'both' })
+      e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, delay: 3120, fill: 'forwards' })
+      return
+    }
+    e.animate([{ opacity: 0, transform: 'scale(.2)' }, { opacity: 1, transform: 'scale(1.06)', offset: 0.65 }, { opacity: 1, transform: 'scale(1)' }], { duration: 240, easing: EASE.snap, fill: 'both' })
+    e.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.2)' }], { duration: 180, delay: 3240, easing: EASE.in, fill: 'forwards' })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div ref={el} style={{ position: 'absolute', left: 0, top: 0, visibility: 'hidden', zIndex: 5, maxWidth: 212, background: BUBBLE, border: '2.5px solid ' + INK, borderRadius: 14, boxShadow: '3px 3px 0 #000',
+      padding: '6px 11px 7px', boxSizing: 'border-box', color: INK }}>
+      <i ref={tail} aria-hidden style={{ position: 'absolute', top: -12, marginLeft: -8, width: 0, height: 0, border: '8px solid transparent', borderBottom: '12px solid ' + INK, borderTop: 0 }}>
+        <i style={{ position: 'absolute', left: -5, top: 4.5, width: 0, height: 0, border: '5px solid transparent', borderBottom: '8px solid ' + BUBBLE, borderTop: 0 }} />
+      </i>
+      <small style={{ display: 'block', fontFamily: font.display, fontSize: 13, lineHeight: 1, letterSpacing: '.06em', marginBottom: 2, color: heroTone(hero, 'dark') }}>{name}</small>
+      <p style={{ margin: 0, fontFamily: font.body, fontWeight: 700, fontSize: 15.5, lineHeight: 1.2, textWrap: 'pretty' } as React.CSSProperties}>{text}</p>
+    </div>
+  )
+}
+
+/** The one-time tip (§1): the bubble's look, its tail under YOU, for 4 s (240 Snap in, 150 out). */
+function TalkTip({ at, reduced }: { at: SeatPoint; reduced: boolean }) {
+  const el = useRef<HTMLDivElement>(null)
+  const left = Math.max(12, at.cx - 24)
+  useLayoutEffect(() => {
+    const e = el.current
+    if (!e) return
+    e.style.transformOrigin = (at.cx - left) + 'px -10px'
+    if (reduced) e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, fill: 'both' })
+    else e.animate([{ opacity: 0, transform: 'scale(.2)' }, { opacity: 1, transform: 'scale(1.06)', offset: 0.65 }, { opacity: 1, transform: 'scale(1)' }], { duration: 240, easing: EASE.snap, fill: 'both' })
+    e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, delay: 3850, fill: 'forwards' })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div ref={el} style={{ position: 'absolute', left, top: at.cy + at.r + 18, zIndex: 5, background: BUBBLE, border: '2.5px solid ' + INK, borderRadius: 14, boxShadow: '3px 3px 0 #000',
+      padding: '6px 11px 7px', color: INK, fontFamily: font.body, fontWeight: 700, fontSize: 14, lineHeight: 1.2, whiteSpace: 'nowrap' }}>
+      <i aria-hidden style={{ position: 'absolute', top: -12, left: at.cx - left, marginLeft: -8, width: 0, height: 0, border: '8px solid transparent', borderBottom: '12px solid ' + INK, borderTop: 0 }} />
+      Hold your seat to react
+    </div>
+  )
+}
+
+export function TalkLayer({ talk, players, seatOrder, me, covered }: { talk: TableTalk; players: Players; seatOrder: string[]; me: string; covered: boolean }) {
+  const root = useRef<HTMLDivElement>(null)
+  const last = useRef<Table | null>(null)
+  const placed = useRef(new Map<string, { p: PlacedEmote; seat: SeatPoint; ring: boolean }>())
+  const bubbleSeats = useRef(new Map<string, { seat: SeatPoint; table: Table }>())
+  const reduced = reducedNow()
+  // forget what's gone; place what's new, among what's still up (worked out as it arrives, then kept)
+  const live = new Set(talk.emotes.map(e => e.key))
+  for (const k of [...placed.current.keys()]) if (!live.has(k)) placed.current.delete(k)
+  let table: Table | null = null
+  for (const e of talk.emotes) {
+    if (placed.current.has(e.key)) continue
+    table ??= readTable(root.current, seatOrder, last)
+    const seat = table.seats[e.from]
+    if (!seat) continue
+    const size = emoteSize(table.w, table.h, talk.emotes.length)
+    placed.current.set(e.key, { p: placeEmote(e.from, seat, size, [...placed.current.values()].map(x => x.p), table.w, table.stripBottom), seat, ring: table.live })
+  }
+  const liveB = new Set(talk.bubbles.map(b => b.key))
+  for (const k of [...bubbleSeats.current.keys()]) if (!liveB.has(k)) bubbleSeats.current.delete(k)
+  for (const b of talk.bubbles) {
+    if (bubbleSeats.current.has(b.key)) continue
+    table ??= readTable(root.current, seatOrder, last)
+    const seat = table.seats[b.from]
+    if (seat) bubbleSeats.current.set(b.key, { seat, table })
+  }
+  const nameOf = (id: string) => (id === me ? 'YOU' : (players[id]?.name ?? '').toUpperCase())
+  const emoteFrom = new Set(talk.emotes.map(e => e.from))
+  // the tip, once, under YOU
+  const [tipAt, setTipAt] = useState<SeatPoint | null>(null)
+  useLayoutEffect(() => { if (talk.tip) setTipAt(readTable(root.current, seatOrder, last).seats[me] ?? null) }, [talk.tip]) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div ref={root} aria-live="polite" style={{ position: 'fixed', inset: 0, zIndex: 62, pointerEvents: 'none', overflow: 'hidden', visibility: covered ? 'hidden' : undefined }}>
+      {talk.emotes.map(e => {
+        const x = placed.current.get(e.key)
+        if (!x) return null
+        const mood = MOOD[e.mood]
+        return (
+          <div key={e.key}>
+            {x.ring ? <SeatRing seat={x.seat} tone={mood.color} fadeAt={reduced ? 2300 : 2540} reduced={reduced} /> : null}
+            <EmoteItem p={x.p} seat={x.seat} hero={players[e.from]?.hero} name={(players[e.from]?.name ?? '').toUpperCase()} mood={e.mood} reduced={reduced} />
+          </div>
+        )
+      })}
+      {talk.bubbles.map(b => {
+        const x = bubbleSeats.current.get(b.key)
+        if (!x) return null
+        return (
+          <div key={b.key}>
+            {emoteFrom.has(b.from) || !x.table.live ? null : <SeatRing seat={x.seat} tone={BUBBLE} fadeAt={reduced ? 3120 : 3260} reduced={reduced} />}
+            <BubbleItem from={b.from} seat={x.seat} text={b.text} hero={players[b.from]?.hero} name={nameOf(b.from)} reduced={reduced}
+              emotes={() => [...placed.current.values()].map(v => v.p)} table={x.table} />
+          </div>
+        )
+      })}
+      {talk.tip && tipAt ? <TalkTip at={tipAt} reduced={reduced} /> : null}
+    </div>
+  )
+}
+
+/** The picker (§4): a tray from the bottom with your hero's 8 in two rows of 4. A tile sends at once; the tray stays,
+ *  greyed, and counts the 3 s back, then the tiles come back with a bump. Tap outside, ✕ or swipe down to close. */
+export function EmotePicker({ hero, heroName, coolLeft, onSend, onClose }: { hero?: string; heroName: string; coolLeft: number; onSend: (m: DcEmoteMood) => void; onClose: () => void }) {
+  const dark = useDcNight()
+  const small = viewH() < 740
+  const reduced = reducedNow()
+  const tray = useRef<HTMLDivElement>(null)
+  const scrim = useRef<HTMLDivElement>(null)
+  const tiles = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (reduced) {
+      scrim.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, fill: 'both' })
+      tray.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, fill: 'both' })
+      return
+    }
+    scrim.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, fill: 'both' })
+    tray.current?.animate([{ transform: 'translateY(100%)' }, { transform: 'translateY(0)' }], { duration: 280, easing: EASE.out, fill: 'both' })
+  }, [reduced])
+  const cool = coolLeft > 0
+  const wasCool = useRef(cool)
+  useLayoutEffect(() => {
+    if (wasCool.current && !cool && !reduced) tiles.current?.querySelectorAll<HTMLElement>('[data-tile]').forEach(t => t.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.04)', offset: 0.5 }, { transform: 'scale(1)' }], { duration: 240, easing: EASE.snap }))
+    wasCool.current = cool
+  }, [cool, reduced])
+  // swipe down to close
+  const drag = useRef<number | null>(null)
+  const ink = dark ? color.card : INK
+  const n = Math.ceil(coolLeft / 1000)
+  return (
+    <>
+      {/* below the strip: the strip stays above every scrim (§8) */}
+      <div ref={scrim} aria-hidden onClick={onClose} style={{ position: 'fixed', inset: 0, top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 41px)', zIndex: 61, background: 'rgba(11,8,6,.25)' }} />
+      <div ref={tray} role="dialog" aria-label={heroName + ': react'}
+        onPointerDown={e => { drag.current = e.clientY }} onPointerUp={e => { if (drag.current !== null && e.clientY - drag.current > 60) onClose(); drag.current = null }}
+        style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 63, background: dark ? night.band : color.card, color: ink, borderTop: '2.5px solid ' + (dark ? night.mystic : INK), borderRadius: '14px 14px 0 0',
+          boxShadow: '0 -6px 0 rgba(0,0,0,' + (dark ? '.35' : '.2') + ')', display: 'flex', flexDirection: 'column', paddingBottom: 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 12px)', touchAction: 'none' }}>
+        <i aria-hidden style={{ width: 40, height: 5, borderRadius: 3, background: dark ? 'rgba(246,238,219,.3)' : 'rgba(43,33,25,.35)', margin: '7px auto 0', flex: 'none' }} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 12px 10px' }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontFamily: font.display, fontSize: 23, letterSpacing: '.04em', lineHeight: 1.1 }}>{heroName.toUpperCase()} · REACT</div>
+            <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5, opacity: 0.8 }}>{cool ? 'Sent. One emote every 3 seconds.' : 'Everyone sees it over your seat.'}</div>
+          </div>
+          {cool ? (
+            <svg width="44" height="44" viewBox="0 0 44 44" aria-label={n + ' seconds'}>
+              <circle cx="22" cy="22" r="19" fill="none" stroke={dark ? 'rgba(246,238,219,.2)' : 'rgba(43,33,25,.18)'} strokeWidth="4" />
+              <circle cx="22" cy="22" r="19" fill="none" stroke={dark ? night.mystic : INK} strokeWidth="4" pathLength={100} strokeDasharray={`${(coolLeft / DC_EMOTE_COOLDOWN_MS) * 100} 100`} transform="rotate(-90 22 22)" strokeLinecap="round" />
+              <text x="22" y="29" textAnchor="middle" fontFamily="Bangers" fontSize="21" fill="currentColor">{n}</text>
+            </svg>
+          ) : null}
+          <button onClick={onClose} aria-label="Close" style={{ flex: 'none', width: 44, height: 44, borderRadius: '50%', border: '2px solid currentColor', background: 'transparent', color: 'inherit', fontFamily: font.body, fontWeight: 700, fontSize: 18, cursor: 'pointer' }}>✕</button>
+        </div>
+        <div ref={tiles} style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, padding: '0 12px' }}>
+          {EMOTE_MOODS.map(m => (
+            <button key={m.id} data-tile aria-label={m.label} disabled={cool}
+              onPointerDown={e => { if (!cool) e.currentTarget.animate([{ transform: 'scale(1)' }, { transform: 'scale(.92)' }, { transform: 'scale(1)' }], { duration: 160, easing: EASE.out }) }}
+              onClick={() => onSend(m.id)}
+              style={{ position: 'relative', height: small ? 84 : 96, minWidth: 0, borderRadius: 10, border: dark ? '2px solid rgba(143,211,208,.6)' : '2px solid ' + INK, background: dark ? night.ground : color.white,
+                boxShadow: dark ? 'none' : '2px 2px 0 ' + INK, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, padding: 0, color: 'inherit', cursor: cool ? 'default' : 'pointer',
+                filter: cool ? 'grayscale(1)' : undefined, opacity: cool ? 0.4 : 1, transition: 'filter 200ms, opacity 200ms' }}>
+              <HeroEmote hero={hero} mood={m.id} still size={small ? 60 : 70} />
+              <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12, whiteSpace: 'nowrap' }}>{m.label.replace('Thumbs up · ', '')}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </>
+  )
+}

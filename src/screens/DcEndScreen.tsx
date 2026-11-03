@@ -13,6 +13,8 @@ import { LineBurst, Stamp } from '../components/dc/motion/pieces'
 import { FinalCount } from '../components/dc/FinalCount'
 import { ms } from '../components/dc/motion/timing'
 import type { PileTab } from '../components/dc/Views'
+import { useTableTalk } from '../components/dc/emotes/useTableTalk'
+import { TalkLayer } from '../components/dc/emotes/TalkLayer'
 import { baseId, cardOf, dcPatch, dcToLobby, fivesOf, ownedCards, startDc, vpGroups } from '../utils/dcLogic'
 
 type GameHook = ReturnType<typeof useGame>
@@ -27,6 +29,8 @@ const CONFETTI = ['#1c7abb', '#da4339', '#f4cd4b', '#8c3287']
 export function DcEndScreen({ game }: { game: GameHook }) {
   const { dcGameState: gs, myPlayerId: me, dcAmHost, updateRoomPaths, leaveGame, closeRoom } = game
   const [confirming, setConfirming] = useState<'leave' | 'close' | null>(null)
+  // table talk plays on here too, over the final count (final_A/dc-chat §2): received only, the strip isn't drawn
+  const talk = useTableTalk({ talk: game.dcTalk, me, turn: '', chatOnScreen: false, noTip: true })
   const [shown, setShown] = useState(0)
   // Justice League Dark's final count (round 3 §5): deck VP from +700, score pile VP from +1250, the winner at +2200
   const [elapsed, setElapsed] = useState(0)
@@ -96,6 +100,8 @@ export function DcEndScreen({ game }: { game: GameHook }) {
   async function again() {
     if (!gs) return
     const next = startDc(dcToLobby(gs))
+    // a new game starts with an empty CHAT
+    if (next) void game.dcTalk?.clearChat().catch(() => {})
     if (next) await updateRoomPaths(dcPatch(gs, next))
   }
 
@@ -276,6 +282,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
       <FinalCount dark={jld} winners={winners} me={me} tieBreak={tieBreak} onDone={() => setCountDone(true)}
         rows={gs.seatOrder.filter(id => gs.players[id]).map(id => ({ id, name: gs.players[id].name, hero: gs.players[id].hero, groups: vpGroups(gs.players[id], jld) }))} />
     ) : null}
+    {talk.enabled ? <TalkLayer talk={talk} players={Object.fromEntries(gs.seatOrder.map(id => [id, { name: gs.players[id]?.name ?? '', hero: gs.players[id]?.hero || undefined }]))} seatOrder={gs.seatOrder} me={me} covered={false} /> : null}
     </DcNight.Provider>
   )
 }

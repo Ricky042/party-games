@@ -45,6 +45,8 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
     const next = startDc(gs)
     if (!next) { setError(`Two to ${DC_MAX_PLAYERS} players are needed to start.`); return }
     setError(undefined)
+    // a new game starts with an empty CHAT (the last game's messages were kept for it)
+    void game.dcTalk?.clearChat().catch(() => {})
     try { await updateRoomPaths(dcPatch(gs, next)) } catch { setError('Couldn’t start the game. Check your connection and try again.') }
   }
 

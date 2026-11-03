@@ -1,0 +1,28 @@
+/* Hero emotes' loops (final_A/dc-chat/design/emote-art.js, as written). `.still`, an ancestor's `.reduced` or reduced
+   motion stop them. */
+.emo .wd{animation:emWd .9s cubic-bezier(.2,.9,.3,1.25) both}
+@keyframes emWd{0%{transform:scale(0) rotate(-14deg)}60%{transform:scale(1.18) rotate(3deg)}100%{transform:scale(1)}}
+.em-laugh .hd{animation:emBob .22s ease-in-out infinite alternate}.em-laugh .bd{animation:emBob2 .22s ease-in-out infinite alternate}.em-laugh .tk{animation:emFlash .44s steps(2) infinite}
+@keyframes emBob{from{transform:translateY(1px) rotate(-1deg)}to{transform:translateY(-4px) rotate(2deg)}}@keyframes emBob2{from{transform:translateY(0)}to{transform:translateY(-1.5px)}}@keyframes emFlash{50%{opacity:.15}}
+.em-angry .shk{animation:emShk .13s linear infinite alternate}.em-angry .hd{animation:emTrem .07s linear infinite alternate}.em-angry .vein{animation:emPulse .5s cubic-bezier(.2,.9,.3,1.25) infinite}
+@keyframes emShk{from{transform:rotate(-13deg) translateY(2px)}to{transform:rotate(11deg) translateY(-3px)}}@keyframes emTrem{from{transform:translateX(-.8px)}to{transform:translateX(.8px)}}@keyframes emPulse{0%,100%{transform:scale(.85)}40%{transform:scale(1.2)}}
+.em-cry .drop{animation:emDrop .7s cubic-bezier(.5,0,.8,.4) infinite}.em-cry .heave{animation:emHeave .5s ease-in-out infinite alternate}
+@keyframes emDrop{0%{transform:translateY(0);opacity:1}100%{transform:translateY(30px);opacity:0}}@keyframes emHeave{from{transform:translateY(0)}to{transform:translateY(-2.5px)}}
+.em-gg .pump{animation:emPump 1s cubic-bezier(.2,.9,.3,1.25) infinite}.em-gg .spk{animation:emTw 1s ease-in-out infinite}
+@keyframes emPump{0%,55%,100%{transform:translateY(0)}15%{transform:translateY(-7px) rotate(-6deg)}35%{transform:translateY(-4px)}}@keyframes emTw{0%,100%{transform:scale(.4) rotate(0)}30%{transform:scale(1.25) rotate(45deg)}60%{transform:scale(.9) rotate(90deg)}}
+.em-wow .jump{animation:emJump .9s cubic-bezier(.3,1.5,.5,1) infinite}.em-wow .eyes{transform-origin:60px 49px;transform-box:view-box;animation:emPop .9s cubic-bezier(.2,.9,.3,1.25) infinite}.em-wow .shock{animation:emFlash .3s steps(2) infinite}.em-wow .om{transform-origin:60px 78px;transform-box:view-box;animation:emPop .9s ease-out infinite}
+@keyframes emJump{0%,100%{transform:translateY(0)}20%{transform:translateY(-7px)}45%{transform:translateY(0)}}@keyframes emPop{0%,100%{transform:scale(1)}20%{transform:scale(1.22)}}
+.em-think .tilt{animation:emTilt 1.6s ease-in-out infinite alternate}.em-think .dt{animation:emDot 1.2s steps(1) infinite}.em-think .d2{animation-delay:.2s}.em-think .d3{animation-delay:.4s}
+@keyframes emTilt{from{transform:rotate(-2deg)}to{transform:rotate(3deg)}}@keyframes emDot{0%{opacity:0}25%,100%{opacity:1}}
+.em-taunt .crl{transform-origin:inherit;animation:emCurl .45s ease-in-out infinite alternate}.em-taunt .f1{animation-delay:.04s}.em-taunt .f2{animation-delay:.08s}.em-taunt .f3{animation-delay:.12s}.em-taunt .brow{animation:emBrow .9s ease-in-out infinite}.em-taunt .tilt2{animation:emTilt .9s ease-in-out infinite alternate}
+@keyframes emCurl{from{transform:scaleY(1)}to{transform:scaleY(.32)}}@keyframes emBrow{0%,100%{transform:translateY(0)}30%{transform:translateY(-3px)}}
+.em-facepalm .slap{animation:emSlap .32s cubic-bezier(.2,.9,.3,1.25) both}.em-facepalm .droop{animation:emDroop 1.4s ease-in-out .3s infinite alternate}.em-facepalm .sweat{animation:emSweat 1.4s ease-in .3s infinite}
+@keyframes emSlap{from{transform:translate(14px,16px) rotate(8deg);opacity:0}to{transform:none;opacity:1}}@keyframes emDroop{from{transform:translateY(0) rotate(0)}to{transform:translateY(2.5px) rotate(4deg)}}@keyframes emSweat{0%{transform:translateY(-4px);opacity:0}20%{opacity:1}100%{transform:translateY(16px);opacity:0}}
+.emo.stand .wd{animation:emWd .9s cubic-bezier(.2,.9,.3,1.25) both}
+.emo-wd-delay .emo .wd{animation-delay:var(--wd)}
+.emo.still *,.reduced .emo *{animation:none!important}.emo.still .dt,.reduced .emo .dt{opacity:1}
+@media (prefers-reduced-motion: reduce){.emo *{animation:none!important}.emo .dt{opacity:1}}
+
+/* the YOU disc's rings (§1): holding fills one in 400; cooling down sweeps one away over the cooldown */
+@keyframes dcTalkHold{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+@keyframes dcTalkCool{from{stroke-dashoffset:0}to{stroke-dashoffset:100}}

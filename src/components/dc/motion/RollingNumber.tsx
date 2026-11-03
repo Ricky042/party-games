@@ -5,8 +5,11 @@ import { useEffect, useRef, useState } from 'react'
 import { useSkipCount } from './MotionRoot'
 import { ms, prefersReduced } from './timing'
 
-export function RollingNumber({ value, step = 60, delay = 0, flash = false }: {
+export function RollingNumber({ value, step = 60, delay = 0, flash = false, once = false }: {
   value: number
+  /** one roll straight to the new value, however far (the Power count: it lands with the tag that brought it, and a +5
+   *  counting up one by one finished after the tag had landed) */
+  once?: boolean
   /** ms per step at 1× */
   step?: number
   /** wait before rolling (the burst rolls when the played card lands: 480) */
@@ -30,14 +33,14 @@ export function RollingNumber({ value, step = 60, delay = 0, flash = false }: {
     if (prefersReduced()) { setPrev(null); setShown(value); return }
     const d = value > from ? 1 : -1
     const n = Math.abs(value - from)
-    const path = n <= 8 ? Array.from({ length: n }, (_, i) => from + d * (i + 1)) : [from + d, value]
+    const path = once ? [value] : n <= 8 ? Array.from({ length: n }, (_, i) => from + d * (i + 1)) : [from + d, value]
     setDir(d)
     path.forEach((v, i) => timers.current.push(window.setTimeout(() => {
       setPrev(path[i - 1] ?? from); setShown(v)
       if (i === path.length - 1 && flash) setFlashN(f => f + 1)
     }, ms(delay + step * i))))
     return () => { timers.current.forEach(clearTimeout); timers.current = [] }
-  }, [value, step, delay, flash])
+  }, [value, step, delay, flash, once])
 
   // A skip lands on the value now.
   useEffect(() => { if (!skips) return; timers.current.forEach(clearTimeout); timers.current = []; setPrev(null); setShown(value) }, [skips]) // eslint-disable-line react-hooks/exhaustive-deps

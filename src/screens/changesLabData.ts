@@ -37,7 +37,91 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 235, date: '2026-11-03',
+    decision: 236, date: '2026-11-03',
+    subject: 'DC: hero emotes for all 18 heroes and in-game chat, a chime when you’re needed, Play All smooth through a draw and its count landing with its tag, a gained card flies upright, your hand while Black Manta asks',
+    changes: [
+      {
+        title: 'Every hero’s own emotes',
+        was: 'Only Batman’s 8 were drawn; every other hero showed design’s stand-in (the burst, their picture, the word).',
+        what: 'Design drew all 18 heroes, base set and Justice League Dark: each has their own face, hair, costume and hands in the same 8 poses.',
+        tries: [
+          { label: 'Several at once', lab: 'dc', entry: 'talk-several', look: 'Run. Sam is Batman, Priya Aquaman, Jo The Flash, Deepika’s bubble Green Lantern’s colour: each emote is that hero.' },
+          { label: 'At night', lab: 'jld', entry: 'jld-talk', look: 'Run. Sam plays Ragman: his WOW! is Ragman, hood, wraps and patches.' },
+          { label: 'Your own', lab: 'jld', entry: 'jld-talk', look: 'Hold YOU (Madame Xanadu): the tray shows her 8.' },
+        ],
+      },
+      {
+        title: 'A chime when you’re needed',
+        was: 'Nothing told you when it was your go, unless you were looking.',
+        what: 'Three rising notes when your turn begins; two higher ones when an attack is coming to you or a question is waiting for you that you didn’t cause. Not for a question from a card you just played. Your phone plays sound only after you’ve tapped once, and not on silent.',
+        tries: [
+          { label: 'Your turn begins', lab: 'dc', entry: 'your-turn', look: 'Turn the sound up. Run: as Jo’s turn ends and yours begins, three rising notes.' },
+          { label: 'An attack', lab: 'dc', entry: 'attack-block', look: 'Run: as Bane’s INCOMING! comes up, two quick high notes.' },
+        ],
+      },
+      {
+        title: 'Play All through a draw',
+        was: 'When Play All drew cards (Kid Flash, The Watchtower), the hand stood still for about two seconds while everything else finished, then the new cards came in slowly one by one.',
+        what: 'Drawn cards are dealt in faster during Play All, and each is played as soon as it’s face up, while the next is still being dealt. The pause after a draw is about half what it was. A card that asks something still waits until every card has landed.',
+        tries: [
+          { label: 'Play All', lab: 'dc', entry: 'play-all', look: 'Tap PLAY ALL. After Kid Flash, two cards fly in from your deck and flip; the first is played as soon as it’s face up, with no long stop. The Penguin still goes last.' },
+        ],
+      },
+      {
+        title: 'Your hand while Black Manta asks',
+        was: 'Defeating the Super-Villain before Black Manta: as your turn ended, Manta asked you to destroy your discarded card or discard your hand, and looking at your cards showed PLAYED (empty), your deck and discard, not your hand.',
+        what: 'While your turn is ending, YOUR CARDS shows your new hand.',
+        tries: [
+          { label: 'Black Manta appears', lab: 'dc', entry: 'manta-fa', look: 'Run, tap YOUR CALL, then ← Look at the table and Your hand (bottom right): HAND shows the 5 cards you drew, so you can see what DISCARD YOUR HAND would cost.' },
+        ],
+      },
+      {
+        title: 'Hero emotes',
+        was: 'There was no way to react at the table.',
+        what: 'Hold YOU on the seats’ row: a ring fills, then a tray of your hero’s 8 emotes rises. Tap one and it pops out of your seat on every phone for about 2 s, with your name under it and a ring on your seat; then the tray greys and counts 3 s back. Batman’s 8 are drawn, and for now every hero uses them until design draws the rest. Emotes play over everything, an attack and the final count included, and never take a tap.',
+        tries: [
+          { label: 'Sam laughs', lab: 'dc', entry: 'talk-emote', look: 'Run. Batman’s laugh grows out of Sam’s disc, hangs under it with SAM under it and a yellow ring on his disc, then goes back in. Then hold YOU (top left): a gold ring fills, the tray rises; tap GG. It plays from your seat, and the tray greys and counts 3, 2, 1.' },
+          { label: 'Several at once', lab: 'dc', entry: 'talk-several', look: 'Run. Three emotes 300 apart, smaller than one alone: Priya’s beside Sam’s, Jo’s a row lower, and Deepika’s bubble under them. Each points back at its seat.' },
+          { label: 'Over an attack', lab: 'dc', entry: 'talk-attack', look: 'Run. Sam’s Bane takes over your screen, then his COME ON! and Priya’s “Ouch.” play over it, clear of BLOCK and TAKE IT.' },
+          { label: 'At night', lab: 'jld', entry: 'jld-talk', look: 'Run. Sam (Ragman) sends WOW!, then Priya and Sam bubbles; Sam’s hangs under his emote.' },
+        ],
+      },
+      {
+        title: 'Chat in the LOG sheet',
+        was: 'No chat.',
+        what: 'LOG opens a sheet with LOG | CHAT tabs. CHAT has the messages (yours on the right in gold), split by turn, nine quick phrases that send at once, and a box. A message of 40 characters or fewer also pops as a bubble over the sender’s seat for 3 s; every other phone’s LOG gets a red count. The sheet opens on CHAT when something’s unread.',
+        tries: [
+          { label: 'A bubble and a long message', lab: 'dc', entry: 'talk-bubble', look: 'Run. Priya’s “Don’t buy that!” pops from her disc and LOG shows a red 1 that pops; Jo’s long message makes it 2, with no bubble. Tap LOG: it opens on CHAT with both. Tap a phrase, or type and SEND: yours sit on the right.' },
+        ],
+      },
+      {
+        title: 'Muting',
+        was: 'Nothing to mute.',
+        what: 'Tap a player’s seat: MUTE <NAME> at the top hides their emotes and bubbles (their messages still land in CHAT, without the badge), and their disc gets a slashed balloon. The menu (tap YOU) has TABLE TALK: Emotes and Chat bubbles for everyone. Saved on this phone, for every game.',
+        tries: [
+          { label: 'Mute Priya', lab: 'dc', entry: 'talk-bubble', look: 'Before Run, tap Priya’s disc and switch MUTE PRIYA on; close. Run: no bubble from Priya and no badge for her; Jo’s long message makes the badge 1. Switch it off again afterwards.' },
+        ],
+      },
+      {
+        title: 'The Play All count lands with its tag',
+        was: 'During Play All, a card worth several Power (+5) made the count, and TO THE RACK’s number, count up one at a time after its tag had already landed, so the button lagged behind.',
+        what: 'The count and the button roll straight to the new number as the tag lands.',
+        tries: [
+          { label: 'Play All', lab: 'dc', entry: 'play-all', look: 'Tap PLAY ALL. As each +N POWER tag reaches the star, the star and RACK · N → change together, in one roll; a +5 goes straight to its total.' },
+        ],
+      },
+      {
+        title: 'A gained card flies upright',
+        was: 'A card gained rather than bought (Dark Knight, Cheetah, Princess Diana) flew from its Line-Up row as the row itself, squeezed sideways.',
+        what: 'It flies as a card, upright, from the middle of its row, as a watched buy does.',
+        tries: [
+          { label: 'Sam plays Dark Knight', lab: 'dc', entry: 'gain-watched', look: 'Run. Utility Belt and the Batmobile leave their rows as upright cards and fly to Sam’s seat.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 235, hash: 'f0ae7ee', date: '2026-11-03',
     subject: 'DC: the host’s Skip appears only after 30 s away, the log says who skipped whom, the lobby’s room code fits small phones, and you can look away from an attack',
     changes: [
       {
