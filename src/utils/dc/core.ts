@@ -548,6 +548,9 @@ export function attackOn(st: DcState, pid: string): { pending: DcPending; cardId
 function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
   if (cont.card === '_turn' && cont.step === 'next') {
     if (st.phase !== 'playing') return
+    // The turn already moved on from the player who ended it (a second phone settling the same answered prompt, or a
+    // continuation replayed): advancing again would skip the next player.
+    if (st.turn && st.turn.pid !== cont.by) return
     return beginTurn(st, foesOf(st, cont.by)[0] ?? cont.by)
   }
   rulesOf(st).step(st, cont, answers)
