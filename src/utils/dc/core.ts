@@ -619,23 +619,37 @@ export function playCard(st: DcState, pid: string, inst: string): DcState | null
   return s
 }
 
-/** Play every card in hand, one after another, stopping at the first that asks something. A Weakness is left in
- *  hand in Justice League Dark, where playing it is a choice (returning it). */
-export function playAll(st: DcState, pid: string): DcState | null {
+/** Play every card in hand (or only those of `only` still there), one after another, stopping at the first that asks
+ *  something. `askAlone`: a card that asks something waits until no other card is left, and is then played on its own
+ *  (the screen's Play All plays it once the others have landed, so its question doesn't cover them). A Weakness is left in hand
+ *  in Justice League Dark, where playing it is a choice (returning it). */
+export function playAll(st: DcState, pid: string, only?: readonly string[], askAlone = false): DcState | null {
   let s: DcState | null = canAct(st, pid) ? st : null
   if (!s || !s.players[pid].hand.length) return null
+  const later = new Set<string>()
+  const pick = (x: DcState) => nextToPlay(x, pid, (only ?? x.players[pid].hand).filter(c => !later.has(c)))
   let guard = 0
-  while (s && canAct(s, pid) && nextToPlay(s, pid) && guard++ < 40) {
-    const next: DcState | null = playCard(s, pid, nextToPlay(s, pid) as string)
+  for (let c = pick(s); s && c && canAct(s, pid) && guard++ < 40; c = pick(s)) {
+    const next: DcState | null = playCard(s, pid, c)
     if (!next) break
+    if (askAlone && !canAct(next, pid)) {
+      // the others first; with none left, it goes on its own (now, if nothing has been played yet)
+      later.add(c)
+      if (pick(s)) continue
+      if (s === st) s = next
+      break
+    }
     s = next
   }
   return s === st ? null : s
 }
 
-/** The card Play All plays next: the first in hand that isn't a Justice League Dark Weakness. */
-export function nextToPlay(st: DcState, pid: string): string | undefined {
-  return st.players[pid]?.hand.find(c => !isWeakness(c) || st.set !== 'jld')
+/** The card Play All plays next: a Location first (it draws on the cards after it), then the first card in hand; never
+ *  a Justice League Dark Weakness, nor a card the set won't let you play now. */
+export function nextToPlay(st: DcState, pid: string, only?: readonly string[]): string | undefined {
+  const can = rulesOf(st).canPlay
+  const cards = (st.players[pid]?.hand ?? []).filter(c => (!isWeakness(c) || st.set !== 'jld') && (!only || only.includes(c)) && (!can || can(st, pid, c)))
+  return cards.find(c => cardOf(c).type === 'location') ?? cards[0]
 }
 
 export type DcBuy = { from: 'lineUp'; inst: string } | { from: 'kick' } | { from: 'superVillain' }
@@ -784,10 +798,13 @@ export function liveLog(entries: DcLogEntry[]): DcLogEntry[] {
   return out.reverse()
 }
 
-export interface VpGroup { id: string; label: string; vp: number; cards: string[] }
+/** `paid`: what the cards worth whatever the rest of the deck makes them (Green Arrow, Utility Belt, Suicide Squad,
+ *  Bizarro) earned in this group, one line a card, so the count can say so. */
+export interface VpGroup { id: string; label: string; vp: number; cards: string[]; paid: { card: string; vp: number; why: string }[] }
 
 /** What a player's VP is made of, in the order the final count reveals it: the deck by kind, the score pile, the
- *  Weaknesses, and the Super-Villains last. The groups' VP add up to vpOf(owned cards). */
+ *  Weaknesses, and the Super-Villains last. The groups' VP add up to vpOf(owned cards). Bizarro's are counted with the
+ *  Weaknesses, which make them. */
 export function vpGroups(p: DcPlayer, night: boolean): VpGroup[] {
   const owned = ownedCards(p)
   const all = owned.map(baseId)
@@ -800,20 +817,41 @@ export function vpGroups(p: DcPlayer, night: boolean): VpGroup[] {
     if (id === 'suicideSquad') return all.filter(x => x === 'suicideSquad').length
     return 0
   }
+  const why = (inst: string): string => {
+    const id = baseId(inst)
+    if (id === 'greenArrow') return `${all.filter(x => dcCard(x).type === 'hero').length - 1} other heroes`
+    if (id === 'utilityBelt') return `${all.filter(x => dcCard(x).type === 'equipment').length - 1} other Equipment`
+    if (id === 'bizarro') return `+2 for each Weakness`
+    return `${all.filter(x => x === 'suicideSquad').length} Suicide Squads`
+  }
+  const varies = (inst: string) => cardOf(inst).vp === null && worth(inst) > 0
+  const bizarros = owned.filter(c => baseId(c) === 'bizarro' && worth(c) > 0)
   const pile = new Set(night ? p.scorePile : [])
   const of = (id: string, label: string, is: (c: string) => boolean): VpGroup => {
     const cards = owned.filter(is)
-    return { id, label, cards, vp: cards.reduce((n, c) => n + worth(c), 0) }
+    // Bizarro's VP go with the Weaknesses (below)
+    const counted = cards.filter(c => baseId(c) !== 'bizarro')
+    // copies of one card share a line
+    const paid: VpGroup['paid'] = []
+    for (const c of counted.filter(varies)) {
+      const same = paid.find(x => baseId(x.card) === baseId(c))
+      if (same) same.vp += worth(c)
+      else paid.push({ card: c, vp: worth(c), why: why(c) })
+    }
+    return { id, label, cards, paid, vp: counted.reduce((n, c) => n + worth(c), 0) }
   }
   const sv = (c: string) => !!cardOf(c).superVillain
   const inDeck = (c: string, ...types: DcCardType[]) => !pile.has(c) && !sv(c) && types.includes(cardOf(c).type)
+  const weak = of('weak', 'Weaknesses', c => isWeakness(c) && !sv(c))
+  if (bizarros.length) weak.paid.push({ card: bizarros[0], vp: bizarros.reduce((n, b) => n + worth(b), 0), why: why(bizarros[0]) })
+  weak.vp += bizarros.reduce((n, b) => n + worth(b), 0)
   return [
     of('heroes', 'Heroes', c => inDeck(c, 'hero')),
     of('villains', 'Villains', c => inDeck(c, 'villain')),
     of('gear', 'Equipment & Super Powers', c => inDeck(c, 'equipment', 'superPower')),
     of('rest', 'Locations & the rest', c => inDeck(c, 'location', 'starter', 'none')),
     ...(night ? [of('pile', 'Score pile', c => pile.has(c) && !sv(c) && !isWeakness(c))] : []),
-    of('weak', 'Weaknesses', c => isWeakness(c) && !sv(c)),
+    weak,
     of('sv', 'Super-Villains', sv),
   ]
 }

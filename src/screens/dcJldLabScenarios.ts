@@ -264,7 +264,7 @@ export const JLD_SCENARIOS: LabScenario[] = [
   },
   {
     id: 'jld-recap', title: '35 · What they bought', me: 'p0',
-    note: 'Sam buys two cards and ends the turn. It\'s your turn and everything of theirs has gone from the table, so their last turn shows over the top of the screen for a while. Tap it for the log.',
+    note: 'Sam buys two cards and ends the turn. It\'s your turn and everything of theirs has gone from the table, so their last turn shows over the top of the screen for a while. Tap it to close it; LOG beside the seats has it after.',
     build: () => { const s = quiet(table('p1')); s.turn!.power = 10; return s },
     steps: [buyLine('p1', 'blackAlice#60', 500), buyLine('p1', 'wordOfPower#60', 700), end('p1', 900)],
   },

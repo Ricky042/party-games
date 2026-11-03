@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
-import { ref, onValue, set, update, get, remove, serverTimestamp, onDisconnect as fbOnDisconnect, DataSnapshot } from 'firebase/database'
+import { ref, onValue, set, update, get, remove, serverTimestamp, onDisconnect as fbOnDisconnect, DataSnapshot, goOffline, goOnline } from 'firebase/database'
 import { db } from '../firebase'
 import type { BotcScript, GameState } from '../types/game'
 import { buildWOEPlayer, joinWOELate } from '../utils/woeGameLogic'
@@ -20,6 +20,19 @@ export interface SeatChoice {
   name: string
   seats: Seat[]
   canJoinLate: boolean
+}
+
+/** How long a room write may go unanswered by the server before the connection is taken as dead (ms). */
+const WRITE_STUCK_MS = 4000
+/** Hidden longer than this, the connection is remade on coming back, before anything is written on it (ms). */
+const HIDDEN_RECONNECT_MS = 10_000
+let lastReconnect = 0
+/** Drop Firebase's connection and make a new one: queued writes go, listeners re-attach. At most once in 3 s. */
+function reconnectFirebase() {
+  if (Date.now() - lastReconnect < 3000) return
+  lastReconnect = Date.now()
+  goOffline(db)
+  goOnline(db)
 }
 
 export function useGame() {
@@ -135,7 +148,14 @@ export function useGame() {
     })
 
     // Belt-and-suspenders: also catch page visibility and network events
-    const onVisible = () => { if (document.visibilityState === 'visible') reestablishPresence() }
+    // back after a while away (the lock screen, another app): the old connection is often dead without the SDK knowing
+    let hiddenAt = 0
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') { hiddenAt = Date.now(); return }
+      if (hiddenAt && Date.now() - hiddenAt > HIDDEN_RECONNECT_MS) reconnectFirebase()
+      hiddenAt = 0
+      reestablishPresence()
+    }
     const onOnline  = () => reestablishPresence()
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('online', onOnline)
@@ -443,7 +463,12 @@ export function useGame() {
   // ── Path update, as given (Harmonies: harmoniesPatch already names whole keys to replace or delete) ──
   const updateRoomPaths = useCallback(async (paths: Record<string, unknown>) => {
     if (!roomCode || Object.keys(paths).length === 0) return
-    await update(gamesRef(roomCode), paths)
+    const sent = update(gamesRef(roomCode), paths)
+    // A write the server hasn't taken after a few seconds is sitting on a dead connection (a phone back from the lock
+    // screen often has one the SDK still thinks is open): this phone already shows it, nobody else gets it. Reconnecting
+    // sends what was queued.
+    const watchdog = window.setTimeout(reconnectFirebase, WRITE_STUCK_MS)
+    try { await sent } finally { clearTimeout(watchdog) }
   }, [roomCode])
 
   // ── Close room (host only) ────────────────────────────────────────────────────

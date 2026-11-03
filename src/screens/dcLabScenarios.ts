@@ -165,14 +165,18 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'the-end', title: '20 · The end', me: 'p0', view: 'rack',
-    note: 'The last Super-Villain: buy it, end your turn. The final count: the screen goes dark, each kind of card is counted into each row, the rows change places as the lead changes, the Super-Villains last; AND THE WINNER IS…, the trembling, then the winner. A tap skips it. Then THE END.',
-    build: () => { const s = power(table(), 12); s.superVillains = ['blackManta#0']; return s },
+    note: 'The last Super-Villain: buy it, end your turn. The final count: the screen goes dark, each kind of card is counted into each row, the rows change places as the lead changes, the Super-Villains last; AND THE WINNER IS…, the trembling, then the winner. A tap skips it. Then THE END. You own a Utility Belt with four other Equipment (a gold +5 UTILITY BELT chip as Equipment is counted) and Bizarro with three Weaknesses (+6 BIZARRO, +2 for each Weakness, in the Weaknesses).',
+    build: () => {
+      const s = power(table(), 12); s.superVillains = ['blackManta#0']
+      P(s, 'p0').discard.push('utilityBelt#51', 'lassoOfTruth#51', 'nthMetal#51', 'powerRing#51', 'aquamansTrident#51', 'bizarro#51', 'weakness#51', 'weakness#52', 'weakness#53')
+      return s
+    },
     steps: [{ wait: 500, run: s => buyCard(s, 'p0', { from: 'superVillain' }) }, end('p0', 2800)],
   },
   {
     id: 'play-all', title: '21 · Play All', me: 'p0',
-    note: 'Tap PLAY ALL (beside RACK): your cards play one after another, each landing as a tap would. It stops for a card that asks something and goes on after your answer. The button says STOP while it runs.',
-    build: () => { const s = table(); P(s, 'p0').hand = ['punch#50', 'kick#50', 'kidFlash#51', 'penguin#51', 'vulnerability#50']; P(s, 'p0').deck = ['punch#52', 'superStrength#51', ...P(s, 'p0').deck]; return s },
+    note: 'Tap PLAY ALL (beside RACK): The Watchtower first, though it\'s last in your hand, then the rest close behind each other, each +N POWER reaching the count as it lands. It stops for The Penguin\'s question and goes on after your answer; the cards drawn on the way play next. The button says STOP while it runs.',
+    build: () => { const s = table(); P(s, 'p0').hand = ['punch#50', 'kick#50', 'kidFlash#51', 'penguin#51', 'vulnerability#50', 'watchtower#51']; P(s, 'p0').deck = ['punch#52', 'superStrength#51', ...P(s, 'p0').deck]; return s },
     steps: [],
   },
   {
@@ -195,7 +199,7 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'recap', title: '25 · What they bought', me: 'p0',
-    note: 'Sam buys two cards and ends the turn. It\'s your turn and everything of theirs has gone from the table, so their last turn shows over the top of the screen for a while: what they bought, what they defeated. Tap it for the log.',
+    note: 'Sam buys two cards and ends the turn. It\'s your turn and everything of theirs has gone from the table, so their last turn shows over the top of the screen for a while: what they bought, what they defeated. Tap it to close it; LOG beside the seats has it after.',
     build: () => { const s = power(table('p1'), 10); P(s, 'p1').hand = ['punch#51']; return s },
     steps: [{ wait: 500, run: s => buyCard(s, 'p1', { from: 'lineUp', inst: 'robin#50' }) }, { wait: 700, run: s => buyCard(s, 'p1', { from: 'kick' }) }, { wait: 900, run: s => endTurn(s, 'p1') }],
   },

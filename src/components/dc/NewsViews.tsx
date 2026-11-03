@@ -33,7 +33,9 @@ export function LogRows({ turns, onCard }: { turns: LogTurn[]; onCard: (inst: st
     <>
       {turns.map(turn => (
         <div key={turn.n} style={{ display: 'flex', flexDirection: 'column' }}>
-          <div style={{ position: 'sticky', top: 0, zIndex: 1, background: t.band, padding: '8px 0 4px', borderBottom: '1.5px solid ' + t.edge, fontFamily: font.display, fontSize: 18, letterSpacing: '.04em', color: t.edge, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {/* a pixel above the top, and its shadow above that: a phone's rounding left a hairline over it where the rows
+              scrolling under showed through */}
+          <div style={{ position: 'sticky', top: -1, zIndex: 1, background: t.band, boxShadow: '0 -6px 0 ' + t.band, padding: '9px 0 4px', borderBottom: '1.5px solid ' + t.edge, fontFamily: font.display, fontSize: 18, letterSpacing: '.04em', color: t.edge, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             ▶ {turn.title}
           </div>
           {turn.rows.map(r => {
@@ -106,8 +108,8 @@ export function HappenedPanel({ items, onDone }: { items: HappenedItem[]; onDone
 }
 
 /** Handing over: what the last player bought and defeated, so it isn't lost when their turn is swept away. Over the
- *  top of the screen for a while (a tap opens the log); the log keeps it after. */
-export function TurnRecap({ recap, onDone, onOpen, ms = 7000 }: { recap: TurnRecapData; onDone: () => void; onOpen: () => void; ms?: number }) {
+ *  top of the screen for a while (a tap closes it); the log keeps it after. */
+export function TurnRecap({ recap, onDone, ms = 7000 }: { recap: TurnRecapData; onDone: () => void; ms?: number }) {
   const t = useTone()
   useEffect(() => {
     const id = window.setTimeout(onDone, ms)
@@ -117,12 +119,12 @@ export function TurnRecap({ recap, onDone, onOpen, ms = 7000 }: { recap: TurnRec
   }, [])
   const shown = recap.cards.slice(0, 5)
   return (
-    <div role="status" onClick={onOpen} className="dc-anim dc-rise dc-ease-out"
+    <div role="status" onClick={onDone}className="dc-anim dc-rise dc-ease-out"
       style={{ position: 'fixed', left: 8, right: 8, top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 48px)', zIndex: 42, display: 'flex', flexDirection: 'column', gap: 6, padding: '7px 9px 9px', background: t.band, color: color.card,
         border: '2.5px solid ' + t.edge, borderRadius: 8, boxShadow: '3px 3px 0 #000', cursor: 'pointer', ...mo({ '--d': '240ms', '--y': '-24px' }) }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
         <span style={{ flex: 1, minWidth: 0, fontFamily: font.display, fontSize: 18, letterSpacing: '.04em', lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: t.edge }}>{recap.name.toUpperCase()}’S LAST TURN</span>
-        <span style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 11.5, color: color.mutedOnInk }}>Tap for the log</span>
+        <span style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 11.5, color: color.mutedOnInk }}>Tap to close</span>
       </div>
       <div style={{ display: 'flex', gap: 6, overflow: 'hidden' }}>
         {shown.map(c => (

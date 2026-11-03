@@ -558,4 +558,42 @@ describe('DC: reading the log', () => {
       }
     }
   })
+
+  it('the final count says what Bizarro, Green Arrow and Suicide Squad earned, Bizarro with the Weaknesses', () => {
+    const st = table(2, {})
+    const p = st.players.p0
+    p.deck = ['bizarro#0', 'weakness#0', 'weakness#1', 'weakness#2', 'suicideSquad#0', 'suicideSquad#1', 'greenArrow#0', 'greenArrow#1']
+    p.hand = []; p.discard = []; p.locations = []
+    const groups = vpGroups(p, false)
+    const weak = groups.find(g => g.id === 'weak')!
+    expect(weak.paid).toEqual([{ card: 'bizarro#0', vp: 6, why: '+2 for each Weakness' }])
+    expect(weak.vp).toBe(3)
+    expect(groups.find(g => g.id === 'sv')!.vp).toBe(0)
+    expect(groups.find(g => g.id === 'villains')!.paid).toEqual([{ card: 'suicideSquad#0', vp: 4, why: '2 Suicide Squads' }])
+    // two Green Arrows and no other heroes: they earned nothing, so they aren't named
+    expect(groups.find(g => g.id === 'heroes')!.paid).toEqual([])
+    expect(groups.reduce((n, g) => n + g.vp, 0)).toBe(vpOf(ownedCards(p)))
+  })
+})
+
+describe('DC: Play All', () => {
+  it('plays a Location first, and only the cards it was given', () => {
+    const loc = MAIN_DECK.find(c => c.type === 'location')!.id
+    const st = table(2, { p0: ['punch#0', 'punch#1', `${loc}#0`, 'vulnerability#0'] })
+    const after = playAll(st, 'p0', ['punch#0', `${loc}#0`])!
+    const plays = after.log.filter(e => e.kind === 'play').map(e => e.card)
+    expect(plays.slice(0, 2)).toEqual([`${loc}#0`, 'punch#0'])
+    expect(after.players.p0.hand).toEqual(expect.arrayContaining(['punch#1', 'vulnerability#0']))
+  })
+
+  it('asked to, leaves a card that asks something for a round of its own', () => {
+    const st = table(2, { p0: ['penguin#0', 'punch#0', 'punch#1'] })
+    // what The Penguin draws, so that which two to discard is a real question
+    st.players.p0.deck = ['kick#0', 'superStrength#0', ...st.players.p0.deck]
+    const first = playAll(st, 'p0', undefined, true)!
+    expect(first.log.filter(e => e.kind === 'play').map(e => e.card)).toEqual(['punch#0', 'punch#1'])
+    expect(canAct(first, 'p0')).toBe(true)
+    const second = playAll(first, 'p0', undefined, true)!
+    expect(second.log.filter(e => e.kind === 'play').map(e => e.card)).toEqual(['punch#0', 'punch#1', 'penguin#0'])
+  })
 })

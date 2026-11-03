@@ -60,6 +60,7 @@ and the screens, in the existing Newsstand layouts with a night edition. Next:
 
 ## Most recent work
 
+- **2026-11-03:** DC: Play All in rounds with Locations first and a question kept for last; the final count names what Bizarro and the +5 cards earned; the recap closes on a tap; an answer that didn't reach the room is sent again; a room write stuck on a dead connection reconnects (#232). The last two are untested on real phones.
 - **2026-11-02:** DC: an away player's turn passes only when the host presses Skip, never on the 30 s timer; an answer of nothing (Bulletproof's Skip, TAKE IT) now reaches the room from another phone (#231).
 - **2026-11-02:** DC, both sets: attacks reach everyone at once and you can play on meanwhile, Play All, a panel for what was done to you, what the last player bought, LOG on every screen, the ribbon in the base set, a long final count, S23 sizes (#228). Next on the user's list: game balance.
 - **2026-11-02:** Lord of the Rings: look around before making a choice (#227).

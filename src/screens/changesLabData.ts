@@ -37,7 +37,62 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 230, date: '2026-11-02',
+    decision: 232, date: '2026-11-03',
+    subject: 'DC: Play All in rounds, Locations first; the final count names what Bizarro and the +5 cards earned; the recap closes on a tap; answers and writes that went missing',
+    changes: [
+      {
+        title: 'Play All, faster and in time',
+        was: 'One card every 420 ms after each write came back, cutting the last card’s flight and Power tag short, so the count jumped. Locations went wherever they were in your hand, and a card that asked something covered the cards still landing.',
+        what: 'Every card in hand goes in one move, close behind each other, each +N POWER reaching the count as it lands. A Location goes first, so it draws on the rest. A card that asks something waits until it’s the only one left. The cards drawn on the way are the next round. Undo now takes back a whole round.',
+        tries: [
+          { label: 'Play All', lab: 'dc', entry: 'play-all', look: 'Tap PLAY ALL. The Watchtower should play first, though it’s last in your hand, then Punch, Kick, Kid Flash and Vulnerability close behind, the Power ticking 1, 2, 3, 4 as each tag lands. The two cards drawn (Punch, Super Strength) play next, and only then The Penguin and its question.' },
+        ],
+      },
+      {
+        title: 'What Bizarro and the +5 cards earned',
+        was: 'The final count added a Utility Belt’s or Green Arrow’s 5 VP, or Bizarro’s 2 per Weakness, into the total with nothing to say so, and Bizarro’s VP came with the Super-Villains.',
+        what: 'As each kind is counted, a card that cashed in gets a gold chip in its row: its picture, +5 UTILITY BELT and why (4 other Equipment). Bizarro’s VP now come with the Weaknesses: +6 BIZARRO, +2 for each Weakness, so that row reads +3 rather than −3.',
+        tries: [
+          { label: 'The end', lab: 'dc', entry: 'the-end', look: 'Run and watch your row. During EQUIPMENT & SUPER POWERS a gold +5 UTILITY BELT chip should slam in beside the cards, and during WEAKNESSES a +6 BIZARRO chip, with the row’s gain reading +3.' },
+        ],
+      },
+      {
+        title: 'The recap closes on a tap',
+        was: 'SAM’S LAST TURN said Tap for the log, and a tap opened the log.',
+        what: 'It says Tap to close, and a tap closes it. LOG beside the seats still opens the log.',
+        tries: [
+          { label: 'Sam buys two', lab: 'dc', entry: 'recap', look: 'Run. When SAM’S LAST TURN shows, its corner should say Tap to close; tap it and it goes, with no log opening.' },
+        ],
+      },
+      {
+        title: 'The attack doesn’t come back after TAKE IT',
+        was: 'Sometimes, after TAKE IT, the attack came up again as the other players answered: your answer hadn’t reached the room (refused while another write of your phone was under way, or lost on the way).',
+        what: 'A question you’ve answered is never shown again. If it’s still open afterwards, your phone sends the answer again by itself (three tries, then it asks you again). Not reproduced here: this checks the usual path still works; the real test is a game on phones.',
+        tries: [
+          { label: 'No Defense, Priya deciding', lab: 'dc', entry: 'attack-no-defense', look: 'Run. INCOMING! comes to you at once; tap TAKE IT. As Priya answers and the attack lands, the attack should not come up again: you go straight on to your choice of card.' },
+          { label: 'Scarecrow, TAKE IT', lab: 'dc', entry: 'attack-take', look: 'Run and tap TAKE IT: UGH, a Weakness into your discard, and the attack shown only once.' },
+        ],
+      },
+      {
+        title: 'END TURN reaches the other phones',
+        was: 'Sometimes END TURN passed the turn on your phone but no one else’s. Most likely the phone’s connection to Firebase had died without anyone noticing (often after the lock screen): Firebase shows your own move at once and holds it until it can send.',
+        what: 'If a move isn’t taken by the server within 4 s, or you come back to the app after 10 s away, the phone reconnects and the held move goes through, in every game. Seats may flicker to away for that moment. Nothing to see in a lab: try it on phones, locking one for a while mid-game and then playing on.',
+        tries: [
+          { label: 'End your turn', lab: 'dc', entry: 'end-turn', look: 'The lab is local, with no connection to lose: this only checks END TURN still hands over as before (your cards swept, the Line-Up refilled, Sam’s turn). The real check is two phones, one locked for a minute before its END TURN.' },
+        ],
+      },
+      {
+        title: 'No gap between the log’s turn titles',
+        was: 'Scrolling the log on a phone, a thin gap showed above the turn title stuck at the top, with the white text of the rows scrolling through it.',
+        what: 'The stuck title now covers a few pixels above itself, which closes the hairline a phone’s rounding left. The lab’s log is too short to scroll: check it in a real game with a few turns logged.',
+        tries: [
+          { label: 'The ribbon and the log', lab: 'dc', entry: 'ribbon', look: 'Run, then tap LOG beside the seats. The turn title should sit flush at the top of the list; with enough turns to scroll, no rows should show above it.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 230, hash: '6f0d682', date: '2026-11-02',
     subject: 'Lord of the Rings: watch the other player choose an Alliance token, and see which one they keep',
     changes: [
       {
@@ -109,8 +164,8 @@ export const COMMIT_CHANGES: CommitChanges[] = [
         was: 'When a turn ended, what that player bought went with it.',
         what: 'Their last turn shows over the top of the screen for a few seconds. LOG beside the seats opens everything that’s happened, turn by turn, on any screen. Tap a row to read its card.',
         tries: [
-          { label: 'Sam buys two', lab: 'jld', entry: 'jld-recap', look: 'Run. When Sam’s turn ends, SAM’S LAST TURN should show the two cards with BOUGHT under them. Tap it for the log.' },
-          { label: 'Base set: Sam buys two', lab: 'dc', entry: 'recap', look: 'Run. When Sam’s turn ends, SAM’S LAST TURN should show Robin and a Kick with BOUGHT under them. Tap it for the log.' },
+          { label: 'Sam buys two', lab: 'jld', entry: 'jld-recap', look: 'Run. When Sam’s turn ends, SAM’S LAST TURN should show the two cards with BOUGHT under them. Tap it to close it.' },
+          { label: 'Base set: Sam buys two', lab: 'dc', entry: 'recap', look: 'Run. When Sam’s turn ends, SAM’S LAST TURN should show Robin and a Kick with BOUGHT under them. Tap it to close it.' },
         ],
       },
       {

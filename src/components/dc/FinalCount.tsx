@@ -109,8 +109,12 @@ export function FinalCount({ rows, winners, me, dark, tieBreak, onDone }: { rows
           const shown = cards.slice(0, THUMBS)
           // a card at a time into the row, over the first part of this kind's count
           const span = current ? current.len * 0.42 : 1
-          const landed = current ? Math.ceil(part(current.from + 150, span) * shown.length) : 0
+          // (fewer cards drawn in a row that will have chips, so none go when the chips come)
+          const thumbs = g?.paid.length ? shown.slice(0, Math.max(2, THUMBS - 4 * g.paid.length)) : shown
+          const landed = current ? Math.ceil(part(current.from + 150, span) * thumbs.length) : 0
           const gain = g && current && at >= current.from + current.len * 0.45 ? g.vp : null
+          // the cards worth what the rest of the deck makes them, cashed in: a gold chip each, as the VP arrive
+          const paid = gain !== null ? g?.paid ?? [] : []
           return (
             <div key={r.id} style={{ position: 'absolute', left: 0, right: 0, top: pos * (H + GAP), height: H, transition: 'top 420ms cubic-bezier(.65,0,.35,1)', zIndex: win ? 3 : 1 }}>
               <div className="dc-anim dc-rise dc-ease-out" style={{ height: '100%', ...mo({ '--d': '280ms', '--t': (500 + 90 * i) + 'ms', '--y': '30px' }) }}>
@@ -122,6 +126,10 @@ export function FinalCount({ rows, winners, me, dark, tieBreak, onDone }: { rows
                     <span style={{ flex: 1, minWidth: 0, fontFamily: font.display, fontSize: 21, letterSpacing: '.03em', lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: win ? color.gold : color.card }}>
                       {lead ? '★ ' : ''}{r.id === me ? 'YOU' : r.name.toUpperCase()}
                     </span>
+                    {/* no room for the cards on a short row: the chips' words go here */}
+                    {H < 62 && !isWin ? paid.map(x => (
+                      <span key={x.card} className="dc-anim dc-slam dc-ease-snap" style={{ flex: 'none', fontFamily: font.display, fontSize: 15, letterSpacing: '.03em', color: color.gold, ...mo({ '--d': '220ms', '--k': 2.2 }) }}>+{x.vp} {cardOf(x.card).name.toUpperCase()}</span>
+                    )) : null}
                     {gain !== null && gain !== 0 ? (
                       <span key={current!.id} className="dc-anim dc-slam dc-ease-snap" style={{ flex: 'none', fontFamily: font.display, fontSize: 20, color: gain < 0 ? '#ff7a6b' : edge, ...mo({ '--d': '200ms', '--k': 2 }) }}>{gain > 0 ? '+' : '−'}{Math.abs(gain)}</span>
                     ) : null}
@@ -130,7 +138,7 @@ export function FinalCount({ rows, winners, me, dark, tieBreak, onDone }: { rows
                   {/* the cards being counted, one by one; room for them only if the row is tall enough */}
                   {H >= 62 && !isWin ? (
                     <div key={current?.id ?? 'none'} style={{ display: 'flex', alignItems: 'center', gap: 3, height: Math.min(26, H - 40), minWidth: 0 }}>
-                      {shown.slice(0, landed).map(c => {
+                      {thumbs.slice(0, landed).map(c => {
                         const face = cardOf(c)
                         return (
                           <span key={c} className="dc-anim dc-slam dc-ease-snap" style={{ flex: 'none', width: 22, height: '100%', position: 'relative', overflow: 'hidden', borderRadius: 3, border: '1px solid ' + color.card, background: typeTint[face.type], ...mo({ '--d': '140ms', '--k': 1.8, '--ra': '0deg' }) }}>
@@ -138,7 +146,20 @@ export function FinalCount({ rows, winners, me, dark, tieBreak, onDone }: { rows
                           </span>
                         )
                       })}
-                      {cards.length > THUMBS && landed === shown.length ? <span style={{ fontFamily: font.display, fontSize: 14, color: color.mutedOnInk }}>+{cards.length - THUMBS}</span> : null}
+                      {cards.length > thumbs.length && landed >= thumbs.length ? <span style={{ flex: 'none', fontFamily: font.display, fontSize: 14, color: color.mutedOnInk }}>+{cards.length - thumbs.length}</span> : null}
+                      {paid.map(x => {
+                        const face = cardOf(x.card)
+                        return (
+                          <span key={x.card} className="dc-anim dc-slam dc-ease-snap" style={{ flex: '0 1 auto', minWidth: 0, height: '100%', display: 'flex', alignItems: 'center', gap: 4, padding: '0 6px 0 0', boxSizing: 'border-box', borderRadius: 4,
+                            border: '1.5px solid ' + color.gold, background: '#3a2c15', boxShadow: '0 0 10px rgba(244,205,75,.45)', overflow: 'hidden', ...mo({ '--d': '220ms', '--k': 2.2, '--ra': '-4deg', '--rb': '0deg' }) }}>
+                            <span style={{ flex: 'none', width: 22, height: '100%', position: 'relative', overflow: 'hidden', background: typeTint[face.type] }}>
+                              <CardArt cardId={baseId(x.card)} type={face.type} iconSize={14} fit style={{ position: 'absolute', inset: 0 }} />
+                            </span>
+                            <span style={{ flex: 'none', fontFamily: font.display, fontSize: 15, letterSpacing: '.03em', lineHeight: 1, color: color.gold, whiteSpace: 'nowrap' }}>+{x.vp} {face.name.toUpperCase()}</span>
+                            <span style={{ flex: '0 1 auto', minWidth: 0, fontFamily: font.body, fontWeight: 600, fontSize: 10.5, color: color.card, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.why}</span>
+                          </span>
+                        )
+                      })}
                       {current && !cards.length ? <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 11.5, color: color.mutedOnInk }}>None</span> : null}
                     </div>
                   ) : null}

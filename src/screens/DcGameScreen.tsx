@@ -30,7 +30,7 @@ import {
 import type { HappenedItem, TurnRecapData } from '../components/dc/view'
 import { dcCard } from '../data/dcCards'
 import {
-  answerDc, answerForAway, attackOn, baseId, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextToPlay, passAway, playCard, promptOf, riddlerGain,
+  answerDc, answerForAway, attackOn, baseId, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextToPlay, passAway, playAll, playCard, promptOf, riddlerGain,
   settleDc, superVillainCost, trackSettler, dcAbilities, activateDcAbility, transformReady, transformSource, vpOf, waitingOn,
 } from '../utils/dcLogic'
 
@@ -41,8 +41,10 @@ type GameHook = ReturnType<typeof useGame>
 const AWAY_MS = 30_000
 /** A choice that comes with your play may turn in over the last of its beats, this long before they end (ms at 1×). */
 const PROMPT_TAIL = 440
-/** Play All: how long between one card and the next, so each is seen to land (ms). */
-const PLAY_ALL_GAP = 420
+/** Play All: how often it looks whether the next round can go, and how much of a round's motion may be left when the
+ *  next one starts (ms at 1×; it plays on after the last). */
+const PLAY_ALL_POLL = 150
+const PLAY_ALL_TAIL = 500
 const lastN = (st: DcState, pred: (e: DcState['log'][number]) => boolean) => [...st.log].reverse().find(pred)?.n ?? 0
 
 /**
@@ -86,7 +88,7 @@ export function DcGameScreen({ game, lab }: { game: GameHook; lab?: DcLabOptions
           </Profiler>
         ) : <DcGameBody game={game} motion={motion.api} initialView={lab?.view} takeover={takeover} picks={picks} onLog={setLogOpen} />}
       </MotionRoot>
-      {gs ? <TableNews gs={gs} me={me} takeover={takeover} picks={picks} motionLeft={motion.api.timeLeft} onLog={() => setLogOpen(true)} /> : null}
+      {gs ? <TableNews gs={gs} me={me} takeover={takeover} picks={picks} motionLeft={motion.api.timeLeft} /> : null}
       {logOpen && gs ? <LogSheet turns={logTurns(gs)} onClose={() => setLogOpen(false)} /> : null}
       {watch ? <MotionMonitor /> : null}
     </DcNight.Provider>
@@ -96,7 +98,7 @@ export function DcGameScreen({ game, lab }: { game: GameHook; lab?: DcLabOptions
 /** What the table should hear about, over whatever screen is up: what was just done to your cards (a panel you dismiss) and
  *  what the last player took (a recap that goes by itself). Both wait for a takeover or a choice to finish, and for the
  *  motion of the moment; both start from now on loading, so a reload replays nothing. */
-function TableNews({ gs, me, takeover, picks, motionLeft, onLog }: { gs: DcState; me: string; takeover: React.MutableRefObject<boolean>; picks: React.MutableRefObject<Set<string>>; motionLeft: () => number; onLog: () => void }) {
+function TableNews({ gs, me, takeover, picks, motionLeft }: { gs: DcState; me: string; takeover: React.MutableRefObject<boolean>; picks: React.MutableRefObject<Set<string>>; motionLeft: () => number }) {
   const seen = useRef(gs.logCount)
   const lastTurn = useRef(lastN(gs, e => e.kind === 'turn'))
   const [items, setItems] = useState<HappenedItem[]>([])
@@ -128,7 +130,7 @@ function TableNews({ gs, me, takeover, picks, motionLeft, onLog }: { gs: DcState
   }, [waiting, takeover, motionLeft, items.length])
   if (!clear) return null
   if (items.length) return <HappenedPanel items={items} onDone={() => setItems([])} />
-  return recap ? <TurnRecap key={recap.pid + lastTurn.current} recap={recap} onDone={() => setRecap(null)} onOpen={() => { setRecap(null); onLog() }} /> : null
+  return recap ? <TurnRecap key={recap.pid + lastTurn.current} recap={recap} onDone={() => setRecap(null)} /> : null
 }
 
 /** The screen itself; DcGameScreen wraps it in the motion layer (components/dc/motion). */
@@ -303,15 +305,32 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   }, [awayKey, dcAmHost])
   const awayLeft = (id: string) => Math.ceil((AWAY_MS - (Date.now() - (awaySince.current[id] ?? Date.now()))) / 1000)
 
-  // The prompt waiting for you, and a fresh selection whenever it changes.
-  const mine = gs ? promptOf(gs, me) : null
+  // The prompt waiting for you, and a fresh selection whenever it changes. One you've answered isn't asked again: if
+  // it's still open, your answer didn't reach the room (refused while another write of this phone was under way, or
+  // lost), and it goes again by itself (below). The attack takeover came back after TAKE IT, as the others answered.
+  const sent = useRef<{ id: number; a: DcAnswer; tries: number } | null>(null)
+  const asked = gs ? promptOf(gs, me) : null
+  const mine = asked && sent.current?.id !== asked.pending.id ? asked : null
   const prompt: DcPrompt | undefined = mine?.prompt
   const promptKey = mine ? `${mine.pending.id}` : ''
   // your answer: a card you picked yourself isn't news to you
   const answerMe = (a: DcAnswer) => {
     a.cards.forEach(c => picks.current.add(c))
+    if (mine) sent.current = { id: mine.pending.id, a, tries: 0 }
     return save(s => answerDc(s, me, a))
   }
+  useEffect(() => {
+    const s = sent.current
+    if (!s || !gs || busy) return
+    const open = promptOf(gs, me)
+    if (!open || open.pending.id !== s.id) return
+    // three goes, then it's asked again
+    if (s.tries >= 3) { sent.current = null; tick(x => x + 1); return }
+    s.tries += 1
+    void save(st => answerDc(st, me, s.a))
+    // save reads the latest state through gsRef
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gs, busy, me])
   useEffect(() => {
     setSelected([]); setChoiceTab(''); setPeek(false)
   }, [promptKey])
@@ -353,20 +372,24 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const [ackAttack, setAckAttack] = useState(0)
   useEffect(() => { if (incomingId) buzz() }, [incomingId])
 
-  // Play All: one card at a time, so each lands as a tap would; it waits through whatever a card asks, and goes on after
+  // Play All, in rounds: every card in hand at once (one write, so the motion plans them as one batch: each card flies in
+  // turn and its Power reaches the count as its tag lands). A card that asks something waits for a round of its own, so
+  // its question doesn't cover the others landing. The cards drawn on the way are the next round, once this one's motion
+  // is nearly done (the sequencer queues it on the end).
   const [playingAll, setPlayingAll] = useState(false)
+  const playAllStarted = useRef(false)
   useEffect(() => {
-    if (!playingAll || !gs) return
+    if (!playingAll || !gs) { playAllStarted.current = false; return }
     const pid = me
     const t = window.setTimeout(() => {
       const st = gsRef.current
       if (!st || st.turn?.pid !== pid || st.turn.ending) { setPlayingAll(false); return }
-      if (!canAct(st, pid) || acting.current) { tick(x => x + 1); return }
-      const c = nextToPlay(st, pid)
-      if (!c) { setPlayingAll(false); return }
-      motion.finish()
-      void save(s => playCard(s, pid, c))
-    }, PLAY_ALL_GAP)
+      if (!canAct(st, pid) || acting.current || motion.timeLeft() > ms(PLAY_ALL_TAIL)) { tick(x => x + 1); return }
+      if (!nextToPlay(st, pid)) { setPlayingAll(false); return }
+      playAllStarted.current = true
+      const hand = [...st.players[pid].hand]
+      void save(s => playAll(s, pid, hand, true))
+    }, playAllStarted.current ? PLAY_ALL_POLL : 0)
     return () => clearTimeout(t)
     // runs again on each new room state, and on `tick` while it waits
   })
