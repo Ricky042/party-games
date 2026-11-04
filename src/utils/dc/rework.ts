@@ -70,6 +70,14 @@ export function pipsPlayed(st: DcState): Set<RwSource> {
   return out
 }
 
+/** The cards a player's deck is made of: everything owned, the cards played this turn too, but not the
+ *  Super-Villains beside them (trophies, never in the deck). */
+function deckCards(st: DcState, pid: string): string[] {
+  const p = P(st, pid)
+  const played = st.turn?.pid === pid ? st.turn.played : []
+  return [...ownedCards(p).filter(c => !p.scorePile.includes(c)), ...played]
+}
+
 function count(st: DcState, pid: string, what: RwCount, src: string): number {
   const t = turnOf(st)
   const p = P(st, pid)
@@ -80,7 +88,7 @@ function count(st: DcState, pid: string, what: RwCount, src: string): number {
     case 'trainingPlayed': return uniq(others).filter(isTraining).length
     case 'trainingCounters': return uniq(t.playedInsts).reduce((n, c) => n + countersOn(p, c), 0)
     case 'metaPlayed': return uniq(others).filter(isMeta).length
-    case 'weaknessesOwned': return ownedCards(p).filter(c => cardOf(c).type === 'weakness').length
+    case 'weaknessesOwned': return deckCards(st, pid).filter(c => cardOf(c).type === 'weakness').length
     case 'deployedAndMods': {
       const deployed = p.locations.filter(c => rw(c)?.deploy).length
       const mods = inPlay(st, pid).filter(c => cardOf(c).type === 'equipment').reduce((n, c) => n + modsOn(p, c).length, 0)
@@ -483,7 +491,7 @@ function runFx(st: DcState, by: string, src: string, idx: number, fx: RwFx[]) {
         if (count(st, by, 'weaknessesOwned', src) >= 2) return runFx(st, by, src, idx, [...f.then, ...rest])
         continue
       case 'destroy': {
-        if (ownedCards(p).length <= 10) continue
+        if (deckCards(st, by).length <= 10) continue
         const cards = f.from === 'discard' ? [...p.discard] : [...p.hand, ...p.discard]
         if (!cards.length) continue
         return ask(st, baseId(src), by, { [by]: {

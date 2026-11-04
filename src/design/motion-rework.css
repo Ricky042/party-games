@@ -94,6 +94,10 @@
 .rw-cell{container-type:size}
 .rw-cell .rw-cell-text{display:none}
 @container (min-height:70px){.rw-cell .rw-cell-text{display:-webkit-box}}
+/* the Pack's picture tiles: the text's first line only when the tile is 84 high or more, so a short one keeps its picture */
+.rw-tile{container-type:size}
+.rw-tile .rw-tile-text{display:none}
+@container (min-height:84px){.rw-tile .rw-tile-text{display:block}}
 
 /* A long press (your seat's hold for the emotes, holding a card) never selects the page or opens the copy callout;
    the chat box still takes text. */

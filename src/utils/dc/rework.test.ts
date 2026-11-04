@@ -215,6 +215,17 @@ describe('Rework: Transform', () => {
     expect(ownedCards(st.players.p0)).not.toContain('rwBruceWayne#0')
   })
 
+  it('Batman asks to destroy when the deck, counting the cards played this turn, is over 10', () => {
+    let st = started(2)
+    st.turn!.pid = 'p0'; st.queue = []
+    st.players.p0.hand.push('rwBruceWayne#0', 'kick#0', 'kick#1')
+    st = play(st, 'kick#0'); st = play(st, 'kick#1'); st = play(st, 'rwBruceWayne#0')
+    st = answer(st, { cards: [], option: 'transform' })
+    st = play(st, 'rwBatman#0')
+    expect(st.turn!.power).toBe(3)
+    expect(promptOf(st, 'p0')!.prompt.verb).toBe('DESTROY')
+  })
+
   it('without the Power, or choosing to, it\'s played as usual', () => {
     let st = table(2, ['rwBruceWayne#0'])
     st = play(st, 'rwBruceWayne#0')

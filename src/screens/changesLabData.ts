@@ -37,7 +37,28 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 255, date: '2026-11-04',
+    decision: 256, date: '2026-11-04',
+    subject: 'The Rework: Batman destroys again, the Pack as picture tiles, a steady ↻ SEE',
+    changes: [
+      {
+        title: 'The Pack as picture tiles',
+        was: 'The Pack was rows (up to 6) or small cells with a sliver of picture and a BUY tab.',
+        what: 'Justice League Dark\u2019s tiles in the Rework\u2019s frame: the picture fills each, the price on its corner, the name and the first line. Tap to read and buy; what you can\u2019t afford is greyed out.',
+        tries: [
+          { label: 'A Pack of 8', lab: 'rework', entry: 'pips', look: 'Hide the panel: two columns of tiles, Bruce Wayne\u2019s price struck on his corner after Run.' },
+          { label: 'A Pack of 12', lab: 'rework', entry: 'pack12', look: 'Hide the panel: six rows on a short phone, each tile still with its picture.' },
+        ],
+      },
+      {
+        title: 'Batman\u2019s destroy, and ↻ SEE',
+        was: 'Batman gave his Power and draw but never asked to destroy; ↻ SEE jumped as the card turned, under a transform hint.',
+        what: 'The 10-card floor counts the cards played this turn, so Batman asks. In your hand on your turn, no hint: ↻ SEE stays put on both faces.',
+        tries: [{ label: 'Bruce Wayne read in full', lab: 'rework', entry: 'transform', look: 'Before Run, hide the panel and tap Bruce Wayne: ↻ SEE BATMAN and ↻ SEE BRUCE WAYNE at the same height.' }],
+      },
+    ],
+  },
+  {
+    decision: 255, hash: '1ab446d', date: '2026-11-04',
     subject: 'The Rework after playing it: Super-Villains as trophies, Transform as you play, no clearing, the base game\u2019s type colours, a bigger zoomed card',
     changes: [
       {

@@ -87,7 +87,8 @@ Each changes the spec's rules; the sections below are updated to match.
 - **The end:** at once when the last Super-Villain is defeated; at the end of the turn the main deck can't deal a full
   Pack. VP: printed VP of the face showing, Double Life's game-end VP, Super-Villains, −1 per Weakness; ties to the most
   Super-Villains, then shared. The end screen and the final count break each total down (`vpGroups`).
-- **Deck control:** no trade-in; a destroy never takes a player below 10 owned cards.
+- **Deck control:** no trade-in; a destroy never takes a player below 10 cards in their deck (the cards played this turn
+  count; the Super-Villains beside them don't, #256).
 
 ## Rulings added (where the spec is silent; each can change)
 
@@ -217,9 +218,11 @@ League Dark are untouched.
   tossed, the wheel, the burst, the note line); the start of your turn (06): the Rituals done, then upkeep on one screen
   (KEEP / LET GO rows and the discards; the engine's two questions are answered from it in turn); a card read in full
   (10, 13).
-- **The Pack** (11–12, 07): rows up to 6, two columns of cells from 8 (their text only when a cell is 70 high); the gaps
-  name the buyer; the stacks row with Hush's lock; the clear banner and its confirm sheet. 12 cards fit 375 × 667
-  without scrolling (a toast floats over the cells there).
+- **The Pack** (11–12, 07; #256 the user's call): two columns of Justice League Dark's picture tiles at any size, in the
+  Rework's frame: the picture fills the tile, the price box on its corner (struck printed price, pips), the name, and the
+  text's first line when the tile is 84 high. Tapping reads it in full, where BUY is; on your turn a card you can't
+  afford is greyed out. Design's rows and cells (`RwRow`, `RwCell`) stay in `/#/rework-cards` only. The gaps name the
+  buyer; the stacks row with Hush's lock. 12 cards fit 375 × 667 without scrolling (a toast floats over the tiles).
 - **Transform** (#255): played from the hand with its cost made, the card call TRANSFORM? (play it, or pay to flip it into
   your hand), then Justice League Dark's transform takeover (INTO YOUR HAND). A card read in full has ↻ SEE (the other
   face) to turn it over and back. Design's flip screen (15) and the ↻ tab on the table are gone with the old rule.

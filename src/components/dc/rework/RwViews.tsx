@@ -14,7 +14,7 @@ import { useStripTalk } from '../emotes/useTableTalk'
 import { viewH, viewW } from '../../../design/simulate'
 import { rw, disp, num, body, rwGround } from './theme'
 import { Burst, Coin, Mark, SeatDisc, SUB, Wheel, seatColour } from './parts'
-import { KickTile, RwCell, RwChip, RwCover, RwGap, RwMini, RwRow, RwTile, SvTile } from './cards'
+import { KickTile, RwChip, RwCover, RwGap, RwMini, RwPackTile, RwTile, SvTile } from './cards'
 import type { PackAct } from './cards'
 
 export const isShort = () => viewH() < 740
@@ -280,16 +280,15 @@ export interface RwPackProps {
   clear?: React.ReactNode; toast?: React.ReactNode; banner?: React.ReactNode; title?: React.ReactNode; over?: React.ReactNode
 }
 
-/** The Pack grid: up to 6 cards a column of rows; 8–12 two columns of cells, rows sharing the height. Never scrolls. */
+/** The Pack grid: two columns of Justice League Dark's picture tiles at any size (the user's call, 2026-11-04), rows
+ *  sharing the height. Never scrolls. */
 export function PackGrid({ slots, onOpen, watch, over, onInk }: { slots: RwSlot[]; onOpen?: (slot: number) => void; watch?: boolean; over?: React.ReactNode; onInk?: boolean }) {
   const n = slots.length
-  const cells = n >= 8
   return (
-    <div style={{ flex: '1 1 0', minHeight: 0, display: 'grid', gap: 6, gridTemplateColumns: cells ? 'minmax(0,1fr) minmax(0,1fr)' : 'minmax(0,1fr)',
-      gridTemplateRows: `repeat(${cells ? Math.ceil(n / 2) : n}, minmax(${cells ? 44 : 52}px, ${cells ? '1fr' : '96px'}))`, alignContent: 'start', position: 'relative' }}>
+    <div style={{ flex: '1 1 0', minHeight: 0, display: 'grid', gap: 6, gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)',
+      gridTemplateRows: `repeat(${Math.max(1, Math.ceil(n / 2))}, minmax(40px, 1fr))`, position: 'relative' }}>
       {slots.map((s, i) => s.kind === 'card' ? (
-        cells ? <RwCell key={i} dc={'lineUp:' + i} card={s.card} act={watch ? { ...s.act, watch: true } : s.act} onClick={onOpen ? () => onOpen(i) : undefined} />
-          : <RwRow key={i} dc={'lineUp:' + i} card={s.card} act={watch ? { ...s.act, watch: true } : s.act} onClick={onOpen ? () => onOpen(i) : undefined} />
+        <RwPackTile key={i} dc={'lineUp:' + i} card={s.card} act={watch ? { ...s.act, watch: true } : s.act} onClick={onOpen ? () => onOpen(i) : undefined} />
       ) : s.kind === 'gap' ? <RwGap key={i} dc={'lineUp:' + i} title={s.title} line={s.line} onInk={onInk} />
         : <div key={i} data-dc={'lineUp:' + i} style={{ border: '2px solid ' + rw.ink, borderRadius: 6, background: rw.cobaltDeep, backgroundImage: 'repeating-linear-gradient(45deg, rgba(201,205,224,.16) 0 1.5px, transparent 1.5px 6px)', boxShadow: '2px 2px 0 ' + rw.ink, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <Wheel lit={['street', 'science', 'cosmic', 'magic', 'metahuman']} size={30} />

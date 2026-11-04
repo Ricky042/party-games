@@ -43,12 +43,12 @@ export function frameBg(src: Src[]): string {
 const srcName = (src: Src[]) => src.map(s => SRC[s].name).join(' / ')
 
 /** The art slot: the card's picture, or rays in its source with the subtype mark (the fallback until pictures are picked). */
-export function Art({ card, sil = 28, style, big }: { card: CardFaceData; sil?: number; style?: React.CSSProperties; big?: boolean }) {
+export function Art({ card, sil = 28, style, big, focus }: { card: CardFaceData; sil?: number; style?: React.CSSProperties; big?: boolean; focus?: string }) {
   const d = data(card)
   const a1 = SRC[d.src[0]].c, a2 = d.src.length > 1 ? SRC[d.src[1]].c : SRC[d.src[0]].c2
   return (
     <div style={{ position: 'relative', overflow: 'hidden', background: a1, ...style }}>
-      {d.art ? <img src={`${import.meta.env.BASE_URL}dc-art/${card.id}${big ? '-1024' : ''}.webp`} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} /> : (
+      {d.art ? <img src={`${import.meta.env.BASE_URL}dc-art/${card.id}${big ? '-1024' : ''}.webp`} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: focus }} /> : (
         <>
           <div style={{ position: 'absolute', inset: '-40%', background: `repeating-conic-gradient(from -4deg, ${a1} 0deg 8deg, ${a2} 8deg 16deg)` }} />
           <div style={{ position: 'absolute', inset: 0, backgroundImage: 'radial-gradient(circle, rgba(26,27,43,.3) 1.2px, transparent 1.5px)', backgroundSize: '4px 4px',
@@ -196,6 +196,31 @@ export function RwRow({ card, act, dc, onClick, style }: { card: CardFaceData; a
           </div>
         </div>
         <BuyTab act={act} wide />
+      </div>
+    </Frame>
+  )
+}
+
+/** A Pack tile, Justice League Dark's line-up tile in the Rework's frame (the user's call, 2026-11-04): the picture fills
+ *  it, the price box on its corner (struck printed price, pips under), the name and the text's first line. Tapping reads
+ *  it in full (BUY is there); on your turn a card you can't afford is greyed out. */
+export function RwPackTile({ card, act, dc, onClick }: { card: CardFaceData; act: PackAct; dc?: string; onClick?: () => void }) {
+  const grey = !act.can && !act.watch
+  const d = data(card)
+  const first = card.text.split('\n')[0] ?? ''
+  return (
+    <Frame card={card} dc={dc} onClick={onClick} label={card.name + ', cost ' + (d.price?.now ?? card.cost) + (act.can && !act.watch ? ', you can afford it' : '')} pad={2}
+      style={{ minHeight: 0, height: '100%', opacity: grey ? 0.5 : 1, filter: grey ? 'grayscale(.85)' : undefined }}>
+      <div className="rw-tile" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+        <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', borderBottom: '2px solid ' + rw.ink }}>
+          <Art card={card} sil={24} focus="center 30%" style={{ position: 'absolute', inset: 0 }} />
+          <div style={{ position: 'absolute', left: 0, top: 0, display: 'flex', height: 22, borderBottom: '2px solid ' + rw.ink, zIndex: 1 }}>
+            <CostBox card={card} w={d.price && d.price.now < d.price.printed ? 40 : 24} size={17} />
+            {d.pips?.n ? <span style={{ display: 'flex', alignItems: 'center', padding: '0 3px', background: rw.white, borderRight: '2px solid ' + rw.ink }}><Pips pips={d.pips} size={10} lit={d.lit} /></span> : null}
+          </div>
+        </div>
+        <div style={{ flex: 'none', padding: '3px 6px 2px', ...disp(15, { lineHeight: 1.05 }), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.name}</div>
+        <div className="rw-tile-text" style={{ flex: 'none', padding: '0 6px 4px', marginTop: -1, ...body(10.5, 600, { lineHeight: 1.2 }), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{first}</div>
       </div>
     </Frame>
   )

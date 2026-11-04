@@ -1036,7 +1036,9 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         : isKick ? `Kick · ${gs.kicks.length} left` : isSv ? `Super-Villain · ${gs.superVillains.length} left` : ''
       const tf = cardOf(c).rw?.transform
       const tfNow = inHand ? transformCost(gs, me, c) : null
-      const hint = inHand && tf ? (tfNow !== null && tfNow <= t.power ? `Play it and you can transform it for ${tfNow}: ${dcCard(tf.to).name} goes into your hand.` : `With ${tfNow ?? tf.cost} Power made, playing it lets you transform it instead.`) : ''
+      // on your own turn the card call asks as you play it, so no hint (the user's call); off it, the same line on both
+      // faces, so ↻ SEE stays put as the card turns
+      const hint = inHand && tf && !mineNow ? (tfNow !== null && tfNow <= t.power ? `Play it and you can transform it for ${tfNow}: ${dcCard(tf.to).name} goes into your hand.` : `With ${tfNow ?? tf.cost} Power made, playing it lets you transform it instead.`) : ''
       // its other face, to look at: a front's back, a back's front
       const otherId = tf ? tf.to : cardOf(c).rw?.front
       const otherInst = otherId ? `${otherId}#${c.split('#')[1]}` : null
@@ -1054,7 +1056,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       const waiting = isSv && locked && mineNow ? <WaitingButton><span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Mark k="lock" size={16} col={color.card} />Play a flipped card first</span></WaitingButton>
         : (inLine || isSv || isKick) && mineNow && !affordable ? <WaitingButton>+{price - t.power} more Power</WaitingButton> : undefined
       return (
-        <RwReadView card={rwOther && otherInst ? rwFace(gs, me, otherInst, false) : card} where={where} power={mineNow ? t.power : undefined} hint={rwOther ? '' : hint} bands={rwOther ? undefined : bands} action={action} waiting={waiting}
+        <RwReadView card={rwOther && otherInst ? rwFace(gs, me, otherInst, false) : card} where={where} power={mineNow ? t.power : undefined} hint={hint} bands={rwOther ? undefined : bands} action={action} waiting={waiting}
           other={otherInst ? { label: rwOther ? `↻ See ${cardOf(c).name}` : `↻ See ${dcCard(otherId!).name}`, onPress: () => setRwOther(x => !x) } : undefined}
           back={{ label: inHand ? 'Hand' : inLine || isKick || isSv ? (short ? 'Pack' : 'The Pack') : 'Back', onPress: () => setZoom(null) }}
           priceLine={parts && parts.parts.length ? <PriceLine printed={parts.printed} now={parts.now} parts={parts.parts} /> : undefined} />

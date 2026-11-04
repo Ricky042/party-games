@@ -32,6 +32,8 @@ export function rwMoment(st: DcState, me: string, fresh: Entry[]): { mark: MarkI
       case 'mod':
         return { mark: 'mod', title: `Mod · ${nm(e.card)}`, line: `Attached to ${nm(e.to)} for good: it works each time ${nm(e.to)} is played.` }
       case 'counter':
+        // your own: the badge's chevrons and +1 COUNTER on the card say it (the user's call), no toast over your rack
+        if (e.by === me) continue
         return { mark: 'training', title: `Training · ${nm(e.card)}`, line: (e.count ?? 0) >= 3 ? 'At 3: the most it can hold. Kept all game.' : `${e.count ?? 1} counter${(e.count ?? 1) > 1 ? 's' : ''} · kept all game.` }
       case 'mutate':
         if (e.note === 'both') return { mark: 'mutate', title: `Mutate · both!`, line: `${nm(e.card)}: another Metahuman card was played, so A, then B.` }
