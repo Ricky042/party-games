@@ -35,13 +35,17 @@ export function Hand({ cards, align = 'end', maxRow = 118, fill = false, fit, on
   if (fit) {
     const rows = Math.ceil(cards.length / 2);
     return (
-      <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: space.grid,
-        gridTemplateRows: 'repeat(' + rows + ', minmax(58px, ' + fit + 'px))', alignContent: 'center', ...style }}>
-        {cards.map((c, i) => (
-          <CardFace key={c.key} anchor={'hand:' + c.key} card={c.card} variant="tile" highlight={c.highlight} selectable={c.selectable} selected={c.selected} stamp={c.stamp}
-            style={i === cards.length - 1 && cards.length % 2 ? { gridColumn: '1 / -1', justifySelf: 'center', width: 'calc(50% - ' + space.grid / 2 + 'px)' } : undefined}
-            onPress={onCardPress ? () => onCardPress(c.key) : undefined} onRead={onCardRead ? () => onCardRead(c.key) : undefined} />
-        ))}
+      // The scroller is a flex column and the grid centres itself with auto margins: unlike `align-content: center`,
+      // a grid taller than a short phone then starts at the top and scrolls, instead of losing its first rows above the screen.
+      <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', ...style }}>
+        <div style={{ flex: 'none', margin: 'auto 0', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: space.grid,
+          gridTemplateRows: 'repeat(' + rows + ', minmax(58px, ' + fit + 'px))' }}>
+          {cards.map((c, i) => (
+            <CardFace key={c.key} anchor={'hand:' + c.key} card={c.card} variant="tile" highlight={c.highlight} selectable={c.selectable} selected={c.selected} stamp={c.stamp}
+              style={i === cards.length - 1 && cards.length % 2 ? { gridColumn: '1 / -1', justifySelf: 'center', width: 'calc(50% - ' + space.grid / 2 + 'px)' } : undefined}
+              onPress={onCardPress ? () => onCardPress(c.key) : undefined} onRead={onCardRead ? () => onCardRead(c.key) : undefined} />
+          ))}
+        </div>
       </div>
     );
   }
