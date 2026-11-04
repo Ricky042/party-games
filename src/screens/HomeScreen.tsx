@@ -395,6 +395,11 @@ export function HomeScreen({ game }: { game: GameHook }) {
           </div>
           <SecondaryButton label="Open the motion labs" onClick={() => { window.location.hash = '#/labs' }} />
           <div>
+            <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Tutorials</h2>
+            <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>Learn a game on its real screens, against a pretend opponent. Nothing is saved to a room.</p>
+          </div>
+          <SecondaryButton icon="book" label="Open the tutorials" onClick={() => { window.location.hash = '#/tutorials' }} />
+          <div>
             <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Changes lab</h2>
             <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>Pick a commit, see what it changed and try each thing. Nothing is saved.</p>
           </div>

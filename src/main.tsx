@@ -39,6 +39,9 @@ const HarmoniesLab = lazy(() => import('./screens/HarmoniesLab'))
 const HarmoniesCardsLab = lazy(() => import('./screens/HarmoniesCardsLab'))
 // /#/labs: pick a game's motion lab.
 const MotionLabs = lazy(() => import('./screens/MotionLabs'))
+// /#/tutorials: every game's Learn to play; /#/tutorials/lotr: Duel for Middle-earth's.
+const Tutorials = lazy(() => import('./screens/Tutorials'))
+const LotrTutorial = lazy(() => import('./screens/LotrTutorial'))
 // The changes lab at /#/changes: pick a commit and try what it changed.
 const ChangesLab = lazy(() => import('./screens/ChangesLab'))
 
@@ -58,6 +61,8 @@ function Root() {
   if (hash.startsWith('#/harmonies-cards')) return <Suspense fallback={null}><HarmoniesCardsLab /></Suspense>
   if (hash.startsWith('#/labs')) return <Suspense fallback={null}><MotionLabs /></Suspense>
   if (hash.startsWith('#/changes')) return <Suspense fallback={null}><ChangesLab /></Suspense>
+  if (hash.startsWith('#/tutorials/lotr')) return <Suspense fallback={null}><LotrTutorial /></Suspense>
+  if (hash.startsWith('#/tutorials')) return <Suspense fallback={null}><Tutorials /></Suspense>
   if (DesignPreview && hash.startsWith('#/design')) return <Suspense fallback={null}><DesignPreview /></Suspense>
   return (
     <HashRouter>

@@ -107,7 +107,7 @@ export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, on
       body={<Rows rows={rows} enter />}
       foot={canTake ? <>
         <button className="bt s" style={{ flex: '0 0 140px' }} disabled={sending} onClick={onDiscard}>Discard <Coin n={`+${discardValue(st, me)}`} size={22} /></button>
-        <button className="bt p" disabled={sending || short > 0} onClick={onPlay}>
+        <button className="bt p" data-play disabled={sending || short > 0} onClick={onPlay}>
           {short > 0 ? `Short by ${short}` : price.total === 0 ? 'Play · free' : `Play · ${price.total} coin${price.total === 1 ? '' : 's'}`}
         </button>
       </> : undefined}

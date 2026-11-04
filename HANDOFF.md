@@ -68,6 +68,7 @@ Built 2026-11-04 from the user's build spec (`docs/data/rework/build-spec.pdf`);
 
 ## Most recent work
 
+- **2026-11-05:** Tutorials: Development tools › Tutorials lists every game; Duel for Middle-earth's is built (21 steps on the real screens, a scripted Priya, four guided moves, then play on), its guide drawn without design at the user's ask (#257). Next: try it on a phone, then Clocktower's shared flow with Trouble Brewing (`docs/tutorials.md`).
 - **2026-11-04:** The Rework, second round: Batman's destroy fixed (the 10-card floor missed the cards played), the Pack as JLD's picture tiles, ↻ SEE steady, no Training toast on your own turn (#256).
 - **2026-11-04:** The Rework after playing it: Super-Villains as trophies with a reward, Transform chosen as you play the card (into your hand), no clearing the Pack, Accelerate unlimited; the base game's type colours, a bigger zoomed card, ↻ SEE, JLD's transform takeover, undo on the Pack (#255).
 - **2026-11-04:** The Rework's motion in full (every row of design's timing tables) and its art: the user's picks for all 158 cards (#253, #254).

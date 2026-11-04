@@ -37,7 +37,23 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 256, date: '2026-11-04',
+    decision: 257, date: '2026-11-05',
+    subject: 'Tutorials: Development tools lists every game, Duel for Middle-earth’s built',
+    changes: [
+      {
+        title: 'Learn Duel for Middle-earth',
+        was: 'No game had a tutorial: only rules sheets, in a different shape in each game.',
+        what: 'A guided chapter I on the real screens against a scripted Priya: 21 steps, the table dimmed round what each one points at, four moves of yours (only the lit card or button works), then Play on. It remembers where you left it.',
+        tries: [],
+        links: [
+          { label: 'The tutorial', href: '#/tutorials/lotr', look: 'Next through the sky (Races, Regions, the Quest), watch Priya’s first move, then play the lit cards. Tap outside the lit spot: the panel shakes and nothing happens. Exit at any step, open it again from the list: it carries on there.' },
+          { label: 'The list', href: '#/tutorials', look: 'Every game, Middle-earth first with where you left it; Start it over clears it.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 256, hash: '0259a46', date: '2026-11-04',
     subject: 'The Rework: Batman destroys again, the Pack as picture tiles, a steady ↻ SEE',
     changes: [
       {

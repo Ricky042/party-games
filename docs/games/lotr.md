@@ -307,6 +307,12 @@ The user's own calls, built (none of it is in design's frames):
 - **The danger strip stands still** from move to move, its number rolling: it wipes in only when a new danger appears (not
   on coming back from another tab), and its band and brazier rings stay too.
 
+## The tutorial
+
+`/#/tutorials/lotr` (Development tools › Tutorials): chapter I with a rigged front row, 21 steps, four guided moves, then
+the chapter to play on (#257). The screen's only parts for it: `onSettled` on `LotrGameScreen`, and `data-play` on R1's
+Play button. Read `docs/tutorials.md`.
+
 ## Open
 
 - **Card art round 4:** art-v4 also holds six sample styles for brighter card art (`LOTR Art v4.html`); once the user

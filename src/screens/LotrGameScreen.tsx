@@ -46,7 +46,7 @@ const sheetKey = (s: Step, st: LotrState) => `${s.kind}${st.steps.length}`
  * chapter's layout and its front cards between. Tap a card to read it, and play or discard it there. Every move plays
  * as design's beats (components/lotr/BeatsV2.tsx).
  */
-export function LotrGameScreen({ game }: { game: GameHook }) {
+export function LotrGameScreen({ game, onSettled }: { game: GameHook; onSettled?: (settled: boolean) => void }) {
   const { lotrGameState: gs, myPlayerId: me, lotrAmHost, updateRoomPaths, leaveGame, closeRoom } = game
   const F = useFrame()
   const [tab, setTab] = useState<Tab>('table')
@@ -145,6 +145,9 @@ export function LotrGameScreen({ game }: { game: GameHook }) {
   useEffect(() => { setLooking(false); if (step) { setTab('table'); setRead(null); setFlying([]); setLandmarkRead(null) } }, [step?.kind, gs?.steps.length]) // eslint-disable-line react-hooks/exhaustive-deps
   // a card being read that can no longer be taken closes its read
   useEffect(() => { if (read?.i != null && read.phase === 'open' && live && !liveFront.includes(read.i)) setRead(null) }, [liveFront]) // eslint-disable-line react-hooks/exhaustive-deps
+  // the tutorial (/#/tutorials/lotr) waits for this: nothing playing, no opening, no deal, no sheet lowering
+  const settled = !beating && !opening && !firstDeal && !leaving
+  useEffect(() => { onSettled?.(settled) }, [settled]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!gs || !ds || !gs.players[me]) return null
   const mine = ds.players[me]
