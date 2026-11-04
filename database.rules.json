@@ -32,6 +32,14 @@
         }
       }
     },
+    "openRooms": {
+      ".read": true,
+      "$roomCode": {
+        ".write": true,
+        ".validate": "$roomCode.matches(/^[A-HJ-NP-Z2-9]{6}$/) && newData.hasChildren(['game', 'host', 'players', 'at']) && newData.child('game').isString() && newData.child('game').val().length <= 32 && newData.child('host').isString() && newData.child('host').val().length <= 40 && newData.child('players').isNumber() && newData.child('at').isNumber() && (!newData.child('max').exists() || newData.child('max').isNumber()) && (!newData.child('script').exists() || (newData.child('script').isString() && newData.child('script').val().length <= 32))",
+        "$other": { ".validate": "$other === 'game' || $other === 'script' || $other === 'host' || $other === 'players' || $other === 'max' || $other === 'at'" }
+      }
+    },
     "issues": {
       ".read": true,
       ".write": true,

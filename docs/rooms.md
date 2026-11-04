@@ -18,6 +18,13 @@ Shared by all seven games; the pure parts are in `src/utils/roomSeats.ts` (teste
 - **Away players are dimmed during a game.** `App` fills `AwayContext` (`src/design/roomCodeContext.ts`) with the ids and names of away seats; the shared `Token` dims itself to 0.45 and reads out "away" by name (names are unique in a room), which covers Clocktower, Skull, Spyfall and the Fake Artist result. Lists that don't use `Token` call `useIsAway()` themselves (What On Earth's standings and turn list, Fake Artist's turn chips). Harmonies already marked away seats; Two Rooms shows no player list. The context is empty in lobbies, which dim away seats themselves.
 - **Not done:** a game still waits on an away player's turn (only Harmonies can skip one); two phones that claim the same seat at once both become that player.
 
+## Open rooms (temporary, #251)
+
+- **Listing.** In every game's lobby the host has a **List** pill in the top bar (`OpenRoomSwitch` in `App.tsx`: one part over all lobbies, left of the lobby's icons, at the right edge in DC's). It writes `open: <time>` on the room (`setRoomOpen`).
+- **The index.** While the room is open, in its lobby and not solo, the host's phone keeps `openRooms/<code>`: game, Clocktower script, host's name, players, most players, when opened (`openRoomEntry` in `utils/openRooms.ts`, written by `useGame` through `hooks/openRoomsStore.ts`). Firebase removes it when the host's phone drops (onDisconnect) and it's written again on reconnect. It goes when the game starts, the pill is turned off, or the room is deleted (`removeRoom`, both sweeps).
+- **Home.** The line under the code reads "Your host can read it out, or see open rooms (N)". The link opens `OpenRoomsView`: newest first, full rooms left out (`listOpenRooms`). A tap fills in the code on the usual Join screen, so names, seats and errors work as before.
+- Built without design at the user's ask, until Claude Design's round (brief written 2026-11-04): its answer replaces the pill, the link and the list. Like rooms, anyone can read and write the list until there are logins.
+
 ## Solo test mode
 
 Home → Development tools → Solo test mode: one phone plays every seat. Available for Clocktower, What On Earth,

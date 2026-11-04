@@ -60,6 +60,7 @@ and the screens, in the existing Newsstand layouts with a night edition. Next:
 
 ## Most recent work
 
+- **2026-11-04:** Open rooms, temporary until design answers: a host lists the lobby with the List pill, Home's "see open rooms" shows the list, and a tap joins (#251). Needs `firebase deploy --only database`. Next: design's answer, then the backend and logins.
 - **2026-11-03:** DC: Play All one card at a time again (hand stays, drawn cards dealt first); a watched buy flies as an upright card; a hit that did nothing says "didn’t affect you"; an attack you closed never comes up again; away players are always waited for; a watching phone with a dead connection reconnects; the ribbon's newest card stays inside it; revealed hands are shown (Sinestro and the rest); the recap and news panel come at once (#234). The connection and double-attack fixes are untested on real phones.
 - **2026-11-03:** DC: the host's Skip appears only after 30 s away and is logged, for players skipped at random; the lobby's room code fits small phones; you can look away from an attack to the table and back (#235). Next: in-game chat and emotes, waiting on Claude Design.
 - **2026-11-03:** DC: hero emotes and in-game chat from design's handoff (`final_A/dc-chat`): Batman drawn, every other hero on the stand-in; the Play All count lands with its tag; a gained card flies upright (#236). Next: try table talk on phones.

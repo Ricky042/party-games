@@ -25,6 +25,8 @@ export interface Room {
   idleAt?: number | null
   solo?: boolean
   createdAt?: number
+  /** when the host listed the lobby in Open rooms (absent when not listed) */
+  open?: number | null
 }
 
 /** A phone has to be away this long before others are offered the host's seat. */

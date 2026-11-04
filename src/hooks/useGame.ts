@@ -10,6 +10,8 @@ import { GAME_DEFS, NO_GAME, activeGameKey, gameKeyOf } from './gameDefs'
 import type { GameKey, GameStates } from './gameDefs'
 import { normalizeWOEGame } from './normalize'
 import { useDcTalk } from './useDcTalk'
+import { publishOpenRoom, unpublishOpenRoom } from './openRoomsStore'
+import { openRoomEntry } from '../utils/openRooms'
 import { SOLO_NAMES, gamesRef, removeRoom, generateUniqueRoomCode, cleanupStaleRooms, sweepEmptyRooms, clearOrphanSoloRoom, loadSoloIds, clearSoloStorage, flattenForFirebase } from './roomStore'
 
 // One hook for every game: it follows the room in Firebase and hands each screen the state and the room actions
@@ -516,6 +518,31 @@ export function useGame() {
     await set(gamesRef(roomCode), state)
   }, [roomCode])
 
+  // ── Open rooms (temporary): the host keeps the lobby's entry in the list while it's open ────────────────
+  // Written again whenever the host's connection comes back, since Firebase removes it when the host drops.
+  const openKey = room && roomCode ? gameKeyOf(room) : null
+  const openEntry = room && openKey && room.players?.[myPlayerId]?.isHost && !isSoloMode
+    ? openRoomEntry(room as Room & { script?: string }, openKey, GAME_DEFS[openKey].maxPlayers)
+    : null
+  const openEntryJson = openEntry ? JSON.stringify(openEntry) : ''
+  const listedRef = useRef('')
+  useEffect(() => {
+    if (!roomCode) return
+    if (!openEntryJson) {
+      if (listedRef.current === roomCode) { unpublishOpenRoom(roomCode); listedRef.current = '' }
+      return
+    }
+    const entry = JSON.parse(openEntryJson)
+    listedRef.current = roomCode
+    return onValue(ref(db, '.info/connected'), snap => { if (snap.val() === true) publishOpenRoom(roomCode, entry) })
+  }, [roomCode, openEntryJson])
+
+  /** The host lists the lobby in Open rooms, or takes it off. */
+  const setRoomOpen = useCallback(async (open: boolean) => {
+    if (!roomCode) return
+    await update(gamesRef(roomCode), { open: open ? Date.now() : null })
+  }, [roomCode])
+
   // ── Partial update ────────────────────────────────────────────────────────────
   const updateGame = useCallback(async (updates: Partial<GameState>) => {
     if (!roomCode) return
@@ -552,7 +579,7 @@ export function useGame() {
     setError, setRoomClosed,
     createGame, createSoloGame, createFAGame, createSkullGame, createWOEGame, createWOESoloGame,
     createSpyfallGame, createSpyfallSoloGame, createTRBGame, createTRBSoloGame, joinGame, leaveGame, closeRoom,
-    room, seatChoice, dismissSeatChoice: () => setSeatChoice(null), claimSeat, joinLate, takeOverHost,
+    room, setRoomOpen, seatChoice, dismissSeatChoice: () => setSeatChoice(null), claimSeat, joinLate, takeOverHost,
     rejoinOffer, dismissRejoinOffer: () => { clearLastRoom(); setRejoinOffer(null) },
     setGame, updateGame, updateRoom, switchSoloPlayer,
     faGameState, faMyPlayer, faAmHost,

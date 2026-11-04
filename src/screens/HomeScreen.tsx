@@ -9,7 +9,7 @@ import { IssuesPanel } from '../components/IssuesPanel'
 import { PokerScreen } from './PokerScreen'
 import type { BotcScript } from '../types/game'
 import { C, T, chalkA, inkA, typeFor, TABLETOP, BONE_EDGE } from '../design/tokens'
-import { GAMES, getGame } from '../design/games'
+import { GAMES, getGame, flavorForBotc } from '../design/games'
 import type { GameFlavor } from '../design/games'
 import { GameThemeProvider, useGameTheme } from '../design/theme'
 import { Icon } from '../design/icons'
@@ -21,10 +21,13 @@ import {
   TabletopScene, MoreGamesScene, PlaceCard, HangingLamp, PrintedCardBack, Sheet,
 } from '../design/components'
 import { StatsView } from '../components/botc/Stats'
+import { useOpenRooms } from '../hooks/openRoomsStore'
+import { openedAgo } from '../utils/openRooms'
+import type { ListedRoom } from '../utils/openRooms'
 
 type GameHook = ReturnType<typeof useGame>
 type GameType = 'botc' | 'fakeArtist' | 'skull' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies' | 'duel' | 'dc' | 'lotr'
-type View = 'home' | 'create' | 'join' | 'devtools' | 'moreGames'
+type View = 'home' | 'create' | 'join' | 'devtools' | 'moreGames' | 'openRooms'
 
 /** Prey is a Clocktower script, not its own game type. */
 function launchFor(flavor: GameFlavor): { gameType: GameType; script?: BotcScript } {
@@ -181,6 +184,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
   const [soloGame, setSoloGame]   = useState<(typeof SOLO_GAMES)[number]['id']>('botc')
   const [soloCount, setSoloCount] = useState(5)
   const [showStats, setShowStats] = useState(false)
+  const openRooms = useOpenRooms()
   const [busy, setBusy]           = useState(false)
   const [nameErr, setNameErr]     = useState<string | null>(null)
   const [codeErr, setCodeErr]     = useState<string | null>(null)
@@ -347,6 +351,11 @@ export function HomeScreen({ game }: { game: GameHook }) {
     )
   }
 
+  // ── Open rooms (temporary, before design's round): lobbies their hosts listed ──
+  if (view === 'openRooms') {
+    return <OpenRoomsView rooms={openRooms} onBack={() => go('home')} onPick={code => { setJoinCode(code); go('join') }} />
+  }
+
   // ── More games (menu list with a player-count filter) ─────────────────────────
   if (view === 'moreGames') {
     return <MoreGamesView onBack={() => go('home')} onPick={pick} />
@@ -426,6 +435,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
       onCode={v => { setHomeCode(v); setHomeCodeErr(null); setCheckingCode(false); latestHomeCode.current = v }}
       onCodeComplete={checkHomeCode}
       onPick={pick} onMore={() => go('moreGames')} onDevtools={() => go('devtools')}
+      openCount={openRooms.length} onOpenRooms={() => go('openRooms')}
     />
   )
 }
@@ -510,12 +520,13 @@ function HomeCodeError({ message }: { message: string }) {
   )
 }
 
-function HomeView({ rawErr, onDismissErr, rejoin, rejoining, onRejoin, onDismissRejoin, homeCode, homeCodeErr, checkingCode, onCode, onCodeComplete, onPick, onMore, onDevtools }: {
+function HomeView({ rawErr, onDismissErr, rejoin, rejoining, onRejoin, onDismissRejoin, homeCode, homeCodeErr, checkingCode, onCode, onCodeComplete, onPick, onMore, onDevtools, openCount, onOpenRooms }: {
   rawErr: string | null; onDismissErr: () => void
   rejoin: { code: string; name: string } | null; rejoining: boolean; onRejoin: () => void; onDismissRejoin: () => void
   homeCode: string; homeCodeErr: string | null; checkingCode: boolean
   onCode: (v: string) => void; onCodeComplete: (v: string) => void
   onPick: (g: GameFlavor) => void; onMore: () => void; onDevtools: () => void
+  openCount: number; onOpenRooms: () => void
 }) {
   const { w, h, safeTop, safeBottom, Probe } = useViewport()
   // Compact scene below 700 px of free height (hv4-geometry §2).
@@ -541,7 +552,13 @@ function HomeView({ rawErr, onDismissErr, rejoin, rejoining, onRejoin, onDismiss
             ? <HomeCodeError message={homeCodeErr} />
             : checkingCode
               ? <p role="status" style={{ ...T.small, color: C.smoke, margin: 0 }}>Checking the code…</p>
-              : <p style={{ ...T.small, color: C.smoke, margin: 0 }}>Your host can read it out.</p>,
+              : <p style={{ ...T.small, color: C.smoke, margin: 0 }}>
+                  Your host can read it out, or{' '}
+                  {/* temporary, before design's round */}
+                  <button type="button" className="pg-focus" onClick={onOpenRooms} style={{ ...T.small, color: C.chalk, textDecoration: 'underline', padding: 0, background: 'none', touchAction: 'manipulation' }}>
+                    see open rooms{openCount ? ` (${openCount})` : ''}
+                  </button>
+                </p>,
         }}
         onPick={onPick} onSeeAll={onMore} onMore={onMore} onDevtools={onDevtools}
         entrance={entrance} onEntranceDone={markLit}
@@ -626,5 +643,39 @@ function MoreGamesView({ onBack, onPick }: { onBack: () => void; onPick: (g: Gam
         empty={<p style={{ ...T.small, color: C.smoke, margin: 0 }}>No games here fit that many players. Try another number.</p>}
       />
     </Screen>
+  )
+}
+
+// ── Open rooms (temporary, before design's round) ──────────────────────────
+// Lobbies whose host turned on "Open room". A tap fills in the code on the usual Join screen.
+
+function OpenRoomsView({ rooms, onBack, onPick }: { rooms: ListedRoom[]; onBack: () => void; onPick: (code: string) => void }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 30_000); return () => window.clearInterval(t) }, [])
+  return (
+    <HubFrame header={<BackHeader onBack={onBack} title="Open rooms" />} background={TABLETOP.wall}>
+      <p style={{ ...T.small, color: C.smoke, margin: '4px 0 12px' }}>Lobbies whose host listed them. Tap one to join.</p>
+      {rooms.length === 0 && (
+        <p role="status" style={{ ...T.body, color: C.chalk, margin: '24px 0 0', textAlign: 'center' }}>No open rooms right now. A host can list theirs from the lobby.</p>
+      )}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {rooms.map(r => {
+          const flavor = r.game === 'botc' ? flavorForBotc(r.script) : getGame(r.game)
+          return (
+            <button key={r.code} type="button" className="pg-focus" onClick={() => onPick(r.code)}
+              style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 10, background: TABLETOP.ticket, boxShadow: '0 6px 8px rgba(10,8,6,.45)', textAlign: 'left', touchAction: 'manipulation' }}>
+              <span aria-hidden style={{ width: 12, height: 12, borderRadius: 6, flex: 'none', background: flavor?.lamp.accent ?? C.smoke }} />
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ ...T.label, color: C.chalk, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{flavor?.name ?? r.game}</span>
+                <span style={{ ...T.small, color: C.smoke, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {r.host} · {r.players}{r.max ? ` / ${r.max}` : ''} joined · {openedAgo(r.at, now)}
+                </span>
+              </span>
+              <span style={{ ...T.tally, fontSize: 14, color: C.smoke, flex: 'none' }}>{r.code}</span>
+            </button>
+          )
+        })}
+      </div>
+    </HubFrame>
   )
 }

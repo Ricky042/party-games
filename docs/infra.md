@@ -5,7 +5,7 @@ Decisions: #60, #63–72, #88, #91, #100, #101, #242, #243.
 ## Firebase Realtime Database
 
 - Project `clocktower-host` (`firebase.json`, `.firebaserc`). `.env` holds the keys locally and is never committed.
-- **Rules:** `database.rules.json`, deny by default. Blocks: `games/$roomCode` (code must match `/^[A-HJ-NP-Z2-9]{6}$/`, data must have `roomCode` and `phase`; `createdAt` and `idleAt` indexed), `issues` (shape-checked, text 1 to 1000 characters), `rateLimits` (counters), `stats` (write-once per game), `talk/$roomCode` (DC table talk, #236: `emotes/$pid` mood one of 8, `at` the server's clock, refused within 3 s of the last; `chat/$id` write-once, text 1–200, `at` the server's clock; the whole room's talk can only be deleted).
+- **Rules:** `database.rules.json`, deny by default. Blocks: `games/$roomCode` (code must match `/^[A-HJ-NP-Z2-9]{6}$/`, data must have `roomCode` and `phase`; `createdAt` and `idleAt` indexed), `issues` (shape-checked, text 1 to 1000 characters), `rateLimits` (counters), `openRooms/$roomCode` (the lobby list, #251: shape-checked, only its six fields), `stats` (write-once per game), `talk/$roomCode` (DC table talk, #236: `emotes/$pid` mood one of 8, `at` the server's clock, refused within 3 s of the last; `chat/$id` write-once, text 1–200, `at` the server's clock; the whole room's talk can only be deleted).
 - **Deploy rules by hand:** `firebase deploy --only database`. Vercel doesn't. `firebase login`, `vercel login` and `gh auth login` are interactive, so the user runs them.
 - There is no auth: the room code is the access control. Anyone with the database URL could write a fake issue or stats record.
 

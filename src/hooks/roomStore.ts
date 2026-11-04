@@ -13,7 +13,7 @@ export function gamesRef(roomCode: string) {
 
 /** Delete a room and its table talk (`talk/{code}`, kept beside it) in one write. */
 export function removeRoom(roomCode: string): Promise<void> {
-  return update(ref(db), { [`games/${roomCode}`]: null, [`talk/${roomCode}`]: null })
+  return update(ref(db), { [`games/${roomCode}`]: null, [`talk/${roomCode}`]: null, [`openRooms/${roomCode}`]: null })
 }
 
 // generateRoomCode() has no collision check of its own — with 33^6 ≈ 1.3B possible codes a
@@ -37,7 +37,7 @@ export async function cleanupStaleRooms() {
     const snap   = await get(staleQ)
     if (snap.exists()) {
       const deletions: Record<string, null> = {}
-      snap.forEach(child => { if (shouldCloseRoom(child.val() as Room, now)) { deletions[`games/${child.key}`] = null; deletions[`talk/${child.key}`] = null } })
+      snap.forEach(child => { if (shouldCloseRoom(child.val() as Room, now)) { deletions[`games/${child.key}`] = null; deletions[`talk/${child.key}`] = null; deletions[`openRooms/${child.key}`] = null } })
       if (Object.keys(deletions).length) await update(ref(db), deletions)
     }
   } catch { /* non-critical */ }
@@ -54,7 +54,7 @@ export async function sweepEmptyRooms() {
     const snap  = await get(idleQ)
     if (!snap.exists()) return
     const deletions: Record<string, null> = {}
-    snap.forEach(child => { if (shouldCloseRoom(child.val() as Room, now)) { deletions[`games/${child.key}`] = null; deletions[`talk/${child.key}`] = null } })
+    snap.forEach(child => { if (shouldCloseRoom(child.val() as Room, now)) { deletions[`games/${child.key}`] = null; deletions[`talk/${child.key}`] = null; deletions[`openRooms/${child.key}`] = null } })
     if (Object.keys(deletions).length) await update(ref(db), deletions)
   } catch { /* non-critical */ }
 }

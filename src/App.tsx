@@ -32,7 +32,7 @@ import { TwoRoomsPlayScreen }       from './screens/TwoRoomsPlayScreen'
 import { SoloSwitcher }             from './components/SoloSwitcher'
 import { Screen, ErrorState }       from './design/components'
 import { C, T }                     from './design/tokens'
-import { GameThemeProvider }        from './design/theme'
+import { GameThemeProvider, useGameTheme } from './design/theme'
 import type { ThemeSkyPhase }       from './design/theme'
 import { ExecutionMoment }          from './components/botc/Execution'
 import { getGame, flavorForBotc }   from './design/games'
@@ -130,6 +130,7 @@ export default function App() {
         <AwayContext.Provider value={away}>
           <AppRoutes game={game} executing={executing} />
           <HostAwayBar game={game} />
+          <OpenRoomSwitch game={game} />
           <UpdateNotice />
         </AwayContext.Provider>
       </RoomCodeContext.Provider>
@@ -163,6 +164,23 @@ function HostAwayBar({ game }: { game: GameHook }) {
       <div style={{ ...T.small, color: C.chalk, flex: 1, minWidth: 0 }}>{host.name} (the host) is away.</div>
       <PrimaryButton compact label="Take over as host" onClick={takeOverHost} style={{ width: 'auto', minWidth: 0, flex: 'none', padding: '0 14px' }} />
     </div>
+  )
+}
+
+// Temporary, before design's round: the host lists the lobby in Home's Open rooms. One pill over every game's lobby.
+function OpenRoomSwitch({ game }: { game: GameHook }) {
+  const { room, myPlayerId, isSoloMode, setRoomOpen } = game
+  const { lamp } = useGameTheme()
+  if (!room || room.phase !== 'lobby' || isSoloMode || !room.players?.[myPlayerId]?.isHost) return null
+  const on = !!room.open
+  // In the top bar, left of the lobby's icons; the DC lobby has none on the right (its Leave is at the bottom).
+  const right = room.gameType === 'dc' || room.gameType === 'dcRework' ? 12 : 96
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label="List this room in Open rooms" className="pg-focus" onClick={() => setRoomOpen(!on)}
+      style={{ position: 'fixed', top: 'calc(10px + var(--pg-safe-top, env(safe-area-inset-top, 0px)))', right, zIndex: 40, height: 28, padding: '0 10px', borderRadius: 14, background: lamp.raised, boxShadow: '0 6px 8px rgba(10,8,6,.45)', display: 'flex', alignItems: 'center', gap: 8, ...T.small, color: C.chalk, touchAction: 'manipulation' }}>
+      <span aria-hidden style={{ width: 10, height: 10, borderRadius: 5, background: on ? lamp.accent : 'transparent', border: `1.5px solid ${on ? lamp.accent : C.smoke}`, boxSizing: 'border-box' }} />
+      {on ? 'Listed' : 'List'}
+    </button>
   )
 }
 
