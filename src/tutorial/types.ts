@@ -27,6 +27,12 @@ export interface TutorialStep<S> {
   done?: (st: S) => boolean
   /** a move step's hint under the text, in place of a Next button */
   hint?: string
+  /** a move on the screen only (opening a view): done once this selector is on screen */
+  until?: string
+  /** a new table as the step begins (the next part of a tutorial, another set) */
+  table?: () => S
+  /** where the panel sits when it points at nothing (the default: the foot), e.g. clear of an end screen's words */
+  place?: 'top' | 'bottom'
 }
 
 export interface TutorialDef<S> {
@@ -34,4 +40,10 @@ export interface TutorialDef<S> {
   title: string
   steps: TutorialStep<S>[]
   start: () => S
+  /** a write that's the screen tidying up, not a move (the DC screen settling a question everyone has answered): kept
+   *  at any step, never turned away */
+  passes?: (prev: S, next: S) => boolean
+  /** something of the screen's own that the player taps away (a recap, a takeover's OK): while it's on screen the guide
+   *  waits, and lets every tap through */
+  hold?: string
 }

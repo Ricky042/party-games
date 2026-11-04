@@ -309,9 +309,11 @@ The user's own calls, built (none of it is in design's frames):
 
 ## The tutorial
 
-`/#/tutorials/lotr` (Development tools › Tutorials): chapter I with a rigged front row, 21 steps, four guided moves, then
-the chapter to play on (#257). The screen's only parts for it: `onSettled` on `LotrGameScreen`, and `data-play` on R1's
-Play button. Read `docs/tutorials.md`.
+Development tools › Tutorials, in two parts: `/#/tutorials/lotr`, chapter I with a rigged front row, four guided moves,
+then the chapter to play on (#257); `/#/tutorials/lotr/2`, chapters II and III (chains, an Alliance, a Landmark, a purple
+card, the danger strip, a win by all seven Regions, #262). The screen's parts for it: `onSettled` on `LotrGameScreen`,
+`data-play` on R1's Play button, `data-build` on the Landmark read's Build, `data-view` on the 375 views list. Read
+`docs/tutorials.md`.
 
 ## Open
 

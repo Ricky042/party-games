@@ -40,10 +40,16 @@ export function useTutorial<S>({ def, bot, freeBot, myMove }: {
     const saved = loadProgress<S>(def.game)
     return saved && !saved.done && saved.step < def.steps.length ? saved : { step: 0, st: def.start() }
   })
-  const [k, setK] = useState(init.step)
+  const [k, setKRaw] = useState(init.step)
+  // the step and free play through refs too: a screen may still hold an earlier render's write (the DC screen's Play All
+  // runs on across renders), and it must be judged against the step as it is now
+  const kRef = useRef(k)
+  const setK = (n: number) => { kRef.current = n; setKRaw(n) }
   const [st, setStRaw] = useState<S>(init.st)
   const [round, setRound] = useState(0)
-  const [freePlay, setFreePlay] = useState(false)
+  const [freePlay, setFreePlayRaw] = useState(false)
+  const freeRef = useRef(freePlay)
+  const setFreePlay = (on: boolean) => { freeRef.current = on; setFreePlayRaw(on) }
   const [nudges, setNudges] = useState(0)
   const [settled, setSettled] = useState(false)
   // a change not yet seen to start playing: the guide waits (at most 900 ms, for a change with no beats)
@@ -57,8 +63,34 @@ export function useTutorial<S>({ def, bot, freeBot, myMove }: {
     const t = window.setTimeout(() => setFresh(false), 900)
     return () => clearTimeout(t)
   }, [fresh, settled])
-  const quiet = settled && !fresh
+  const [held, setHeld] = useState(false)
+  useEffect(() => {
+    const sel = def.hold
+    if (!sel) return
+    const t = window.setInterval(() => setHeld(!!document.querySelector(sel)), 250)
+    return () => clearInterval(t)
+  }, [def.hold])
+  const quiet = settled && !fresh && !held
   const step = def.steps[Math.min(k, def.steps.length - 1)]
+
+  // on to the next step; one with a table of its own starts on it, the screen remounted
+  const advance = () => {
+    const from = kRef.current
+    const to = def.steps[from + 1]
+    if (to?.table) {
+      const s = to.table()
+      stRef.current = s
+      setStRaw(s); setFresh(false); setSettled(false); setRound(r => r + 1)
+    }
+    setK(from + 1)
+  }
+  // a move on the screen alone (opening a view) is done once what it opens is there
+  useEffect(() => {
+    if (freePlay || step.go !== 'move' || !step.until) return
+    const sel = step.until
+    const t = window.setInterval(() => { if (document.querySelector(sel)) advance() }, 200)
+    return () => clearInterval(t)
+  }, [k, freePlay]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // each step is saved with the table as it begins
   useEffect(() => { saveProgress(def.game, { step: k, st: stRef.current }) }, [k]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -74,7 +106,7 @@ export function useTutorial<S>({ def, bot, freeBot, myMove }: {
       const t = window.setTimeout(() => setSt(n), moved ? 1100 : 2200)
       return () => clearTimeout(t)
     }
-    if (moved && quiet && myMove(st)) setK(x => x + 1)
+    if (moved && quiet && myMove(st)) advance()
   }, [st, k, settled, quiet, freePlay]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -87,11 +119,13 @@ export function useTutorial<S>({ def, bot, freeBot, myMove }: {
 
   const nudge = useCallback(() => setNudges(n => n + 1), [])
   const apply = (next: S) => {
-    if (freePlay) { setSt(next); return }
+    if (freeRef.current) { setSt(next); return }
     const prev = stRef.current
-    if (step.go !== 'move' || (step.accept && !step.accept(prev, next))) { nudge(); return }
+    const now = def.steps[kRef.current]
+    const tidy = !!def.passes?.(prev, next)
+    if (!tidy && (now.go !== 'move' || (now.accept && !now.accept(prev, next)))) { nudge(); return }
     setSt(next)
-    if (step.done?.(next)) setK(x => x + 1)
+    if (now.go === 'move' && now.done?.(next)) advance()
   }
   const restart = () => {
     clearProgress(def.game)
@@ -105,15 +139,15 @@ export function useTutorial<S>({ def, bot, freeBot, myMove }: {
   }
   // Back only between steps that read the same table: nothing to undo
   const prev = def.steps[k - 1]
-  const back = !freePlay && step.go === 'next' && prev?.go === 'next' ? () => setK(x => x - 1) : null
+  const back = !freePlay && step.go === 'next' && prev?.go === 'next' && !step.table ? () => setK(kRef.current - 1) : null
   const showGuide = !freePlay && quiet && (step.go !== 'watch' || st === watchFrom.current)
 
   return {
     st, stRef, k, round, showGuide, freePlay, nudges, apply, back, restart, playOn, nudge,
     onSettled: setSettled,
     next: () => {
-      if (k + 1 >= def.steps.length) { saveProgress(def.game, { step: k, st: stRef.current, done: true }); return }
-      setK(x => x + 1)
+      if (kRef.current + 1 >= def.steps.length) { saveProgress(def.game, { step: kRef.current, st: stRef.current, done: true }); return }
+      advance()
     },
   }
 }

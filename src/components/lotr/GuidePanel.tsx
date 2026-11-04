@@ -6,7 +6,8 @@ import type { CSSProperties } from 'react'
 import type { Frame } from './frame'
 import { AMB, BG, INK, MUT } from './Card'
 
-export interface GuideEnd { onPlayOn: () => void; onRestart: () => void; onDone: () => void }
+/** `onPlayOn`: left out once the game is over */
+export interface GuideEnd { onPlayOn?: () => void; onRestart: () => void; onDone: () => void }
 
 export function GuidePanel({ F, place, k, n, title, text, hint, onNext, onBack, onExit, end, nudges, slim }: {
   F: Frame
@@ -77,7 +78,7 @@ export function GuidePanel({ F, place, k, n, title, text, hint, onNext, onBack, 
       )}
       {end && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 14 }}>
-          <button className="bt p" style={{ ...btn, flex: 'none' }} onClick={end.onPlayOn}>Play on</button>
+          {end.onPlayOn && <button className="bt p" style={{ ...btn, flex: 'none' }} onClick={end.onPlayOn}>Play on</button>}
           <div style={{ display: 'flex', gap: 10 }}>
             <button className="bt s" style={btn} onClick={end.onRestart}>Start again</button>
             <button className="bt s" style={btn} onClick={end.onDone}>Done</button>

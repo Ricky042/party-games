@@ -61,6 +61,14 @@ appear as text only; no characters, logos or published art.
 - **The final count (#228, both sets):** `components/dc/FinalCount.tsx`, about 12 to 16 s before the end screen, on every phone: each kind of card counted in turn (`vpGroups`, the Super-Villains last), the cards landing in each row, the rows changing places as the lead changes, AND THE WINNER IS… trembling, then the winner. A tap skips it; reduced motion goes straight to the end screen. It replaces design's 3.6 s count. A card worth what the rest of the deck makes it (Green Arrow, Utility Belt, Suicide Squad, Bizarro) gets a gold chip in its row as its kind is counted, with what it earned and why (`VpGroup.paid`, #232); Bizarro's VP are counted with the Weaknesses, which make them. A kind with a chip stays up `PAID` (2.2 s) longer, the cards and VP on the usual timing and the chip held after (#233).
 - **Short and narrow phones (#228):** checked at the Galaxy S23's 360 wide, at 780, 720 and 640 high. `compact` is still `viewH() < 740`. Watching on a short phone drops the header and label, since the seats and ribbon say whose turn it is; the Line-Up scrolls inside its frame rather than running under the bar; INCOMING! and the attack card are smaller and the Defenses scroll. With five players or under 375 wide the seats shrink, so LOG stays on screen; the seat whose turn it is is the one that gives way to You’re next and LOG. Names on the top bar are condensed to fit (`FitName`: the type shrinks to a floor, then the letters squeeze to 60% of their width; only then cut), in both sets; the night seats show ▶ only from 400 wide (#233).
 
+## The tutorial
+
+Development tools › Tutorials, in two parts against a scripted Priya: `/#/tutorials/dc`, the base set's play, then
+Justice League Dark's differences on a table of its own (#261); `/#/tutorials/dc/2`, later in a game: a Location,
+destroying, two Super-Villains defeated with a First Appearance between, the end and the final count, then Ongoing, a Seal
+from the Line-Up, Revert, a Weakness sent back and a Nemesis's Reward (#262). Read `docs/tutorials.md`. What it added to these screens: `onSettled` on
+`DcGameScreen`, and `data-dc` hooks on PLAY ALL, END TURN, the cover's action and the recap.
+
 ## Card art
 
 Each card and hero can have a picture, `public/dc-art/<id>.webp` (512 × 512, about 68 KB) and `<id>-1024.webp` (about

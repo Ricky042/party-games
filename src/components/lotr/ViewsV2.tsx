@@ -251,7 +251,7 @@ export function ViewsList({ F, st, me, onPick, onClose }: { F: Frame; st: LotrSt
   const held = REGIONS.filter(r => isPresent(st, me, r)).length, heldThem = REGIONS.filter(r => isPresent(st, them, r)).length
   const prices = st.landmarksOpen.map(id => landmarkPrice(st, me, id).total)
   const row = (t: 'map' | 'played' | 'landmarks', icon: ReactNode, title: string, sub: string, right: ReactNode) => (
-    <button key={t} className="opt" onClick={() => onPick(t)}>
+    <button key={t} data-view={t} className="opt" onClick={() => onPick(t)}>
       <span style={{ width: 28, display: 'flex', justifyContent: 'center', color: INK }}>{icon}</span>
       <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>{title}<small>{sub}</small></div>
       <span style={{ display: 'flex', gap: 4, alignItems: 'center' }}>{right}</span>
@@ -293,7 +293,7 @@ export function LandmarkReadV2({ F, st, me, id, canTake, onBuild, onClose }: { F
       body={<Rows rows={rows} />}
       foot={canTake ? <>
         <button className="bt s" style={{ flex: '0 0 128px' }} aria-label="Back" onClick={onClose}><Icon name="back" /></button>
-        <button className="bt p" disabled={s.short > 0} onClick={onBuild}>{s.short ? `Short by ${s.short}` : s.total ? `Build · ${plural(s.total, 'coin')}` : 'Build · free'}</button>
+        <button className="bt p" data-build disabled={s.short > 0} onClick={onBuild}>{s.short ? `Short by ${s.short}` : s.total ? `Build · ${plural(s.total, 'coin')}` : 'Build · free'}</button>
       </> : undefined}
       above={(y0, avail) => {
         const band = F.c ? 34 : 40, cost = F.c ? 40 : 48, unitsH = F.c ? 0 : 34, h = avail, ah = h - band - cost - unitsH - 6

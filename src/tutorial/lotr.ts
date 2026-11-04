@@ -13,13 +13,14 @@ export const TUT_THEM = 'priya'
 
 /** The front row, left to right: Priya's two, then yours in the order you play them. */
 const FRONT = ['c1-units-helmet', 'c1-coins-c', 'c1-units-sword', 'c1-leadership', 'c1-hobbits', 'c1-quest-horse']
-const YOURS = ['c1-units-sword', 'c1-leadership', 'c1-hobbits', 'c1-quest-horse']
+// part two's too (lotr2.ts): Priya never takes a card the tutorial will ask you to play
+const YOURS = ['c1-units-sword', 'c1-leadership', 'c1-hobbits', 'c1-quest-horse', 'c2-units-axe', 'c2-hobbits', 'c3-maneuver-gate', 'c3-units-dragon']
 /** Priya's picks while they're there; after them, whatever she can take that isn't one of yours */
 const HERS = ['c1-coins-c', 'c1-units-helmet']
 
 const rngOf = (st: LotrState) => seeded((st.seq ?? 0) + 11)
 /** the name Home remembers, for the opening's "· you" */
-const storedName = () => { try { return getStoredName().trim() || 'You' } catch { return 'You' } }
+export const storedName = () => { try { return getStoredName().trim() || 'You' } catch { return 'You' } }
 
 /** Chapter I dealt from seed 1, then the six cards above put in the front row (swapped with wherever they were). */
 export function lotrTutorialStart(name: string): LotrState {

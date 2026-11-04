@@ -4,6 +4,7 @@ The second set for the DC Deck-Building Game (`docs/games/dc.md`): Cryptozoic's 
 Dark*, which players rate the best of the line. **Built:** the rules, every card, the night edition and its art. This
 page holds the rules as the rulebook gives them, the rulings, what's built, and the original plan at the end. Decisions: #159, #161.
 What both sets share since #228 (attacks that let you play on, Play All, the news and the log, the final count) is in `docs/games/dc.md`.
+The tutorial (`/#/tutorials/dc` and `/dc/2`, `docs/tutorials.md`) teaches this set after the base set's in each part, on a night table of its own (#261, #262).
 
 - **Card data:** `docs/data/jld/` (every card's text, the Nemeses with levels, the characters; retail, Kickstarter
   and promo; checked against the rulebook). Refetch with `node tools/dc-jld/fetch.mjs`. **In code:**

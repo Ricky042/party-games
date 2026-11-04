@@ -142,7 +142,7 @@ export function TurnRecap({ recap, onDone, ms = 7000 }: { recap: TurnRecapData; 
   }, [])
   const shown = recap.cards.slice(0, 5)
   return (
-    <div role="status" className="dc-anim dc-rise dc-ease-out"
+    <div role="status" data-dc="recap" className="dc-anim dc-rise dc-ease-out"
       style={{ position: 'fixed', left: 8, right: 8, top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 48px)', zIndex: 42, display: 'flex', flexDirection: 'column', gap: 6, padding: '7px 9px 9px', background: t.band, color: color.card,
         border: '2.5px solid ' + t.edge, borderRadius: 8, boxShadow: '3px 3px 0 #000', cursor: 'pointer', ...mo({ '--d': '240ms', '--y': '-24px' }) }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>

@@ -9,13 +9,18 @@ export interface Rect { x: number; y: number; w: number; h: number }
 
 export interface Found { rect: Rect; aim: Aim }
 
-/** The first aim with something on screen: the box round all of it, in `root`'s px, and that aim's words. */
+/** The first aim with something on screen: the box round all of it, in `root`'s px, and that aim's words. A single
+ *  element off the side of a row that scrolls (Justice League Dark's hand) is scrolled into view. */
 export function findAim(root: HTMLElement, aims: Aim[]): Found | null {
   const o = root.getBoundingClientRect()
   for (const a of aims) {
     const els = a.sel.flatMap(s => [...root.querySelectorAll<HTMLElement>(s)])
       .filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden' })
     if (!els.length) continue
+    if (els.length === 1) {
+      const r = els[0].getBoundingClientRect()
+      if (r.left < o.left || r.right > o.right) els[0].scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })
+    }
     const rs = els.map(el => el.getBoundingClientRect())
     const x0 = Math.min(...rs.map(r => r.left)), y0 = Math.min(...rs.map(r => r.top))
     const x1 = Math.max(...rs.map(r => r.right)), y1 = Math.max(...rs.map(r => r.bottom))
@@ -31,7 +36,7 @@ const reduce = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').m
  * `mode`: `block` turns every tap away (read, then Next); `hole` lets the aim alone be tapped; `open` lets everything
  * through (a choice sheet is up and it's the move).
  */
-export function Guide({ root, aims, mode, ring, veil = 'rgba(8,9,15,.62)', onBlocked, panel, aimKey }: {
+export function Guide({ root, aims, mode, ring, veil = 'rgba(8,9,15,.62)', onBlocked, panel, aimKey, rest }: {
   root: HTMLElement | null
   aims: Aim[] | null
   mode: 'block' | 'hole' | 'open'
@@ -42,6 +47,8 @@ export function Guide({ root, aims, mode, ring, veil = 'rgba(8,9,15,.62)', onBlo
   panel: (place: 'top' | 'bottom', aim: Aim | undefined) => ReactNode
   /** changes when the step does: the ring plays its entrance again */
   aimKey: string
+  /** where the panel sits with nothing to point at, if not the usual */
+  rest?: 'top' | 'bottom'
 }) {
   const [found, setFound] = useState<Found | null>(null)
   const [H, setH] = useState(0)
@@ -67,7 +74,7 @@ export function Guide({ root, aims, mode, ring, veil = 'rgba(8,9,15,.62)', onBlo
   const hole = r ? { x: r.x - PAD, y: r.y - PAD, w: r.w + PAD * 2, h: r.h + PAD * 2 } : null
   // the panel goes on the other half from what it points at; with nothing to point at, at the foot (a choice sheet:
   // at the top, clear of it)
-  const place: 'top' | 'bottom' = hole ? (hole.y + hole.h / 2 > H / 2 ? 'top' : 'bottom') : mode === 'open' ? 'top' : 'bottom'
+  const place: 'top' | 'bottom' = hole ? (hole.y + hole.h / 2 > H / 2 ? 'top' : 'bottom') : rest ?? (mode === 'open' ? 'top' : 'bottom')
   const guard = (style: CSSProperties, k: string) => (
     <div key={k} onClick={onBlocked} style={{ position: 'absolute', pointerEvents: 'auto', ...style }} />
   )

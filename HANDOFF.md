@@ -69,6 +69,7 @@ Built 2026-11-04 from the user's build spec (`docs/data/rework/build-spec.pdf`);
 ## Most recent work
 
 - **2026-11-05:** Open rooms built from Claude Design's round: the pill on Home's place card, the list as tickets (live, a left room says why), Join filled from a ticket, and the List switch and Listed chip in all eleven lobbies (#260, replacing #251). Next: try it with two real phones, then the backend and logins.
+- **2026-11-05:** Full tutorials: Middle-earth and DC each have a part two that plays to the end (Middle-earth's chapters II and III; DC's later game in both sets, the final count included) (#262). Before that, the DC tutorial's part one (#261). Next: try all four parts on a phone.
 - **2026-11-05:** Tutorials: Development tools › Tutorials lists every game; Duel for Middle-earth's is built (21 steps on the real screens, a scripted Priya, four guided moves, then play on), its guide drawn without design at the user's ask (#257). Next: try it on a phone, then Clocktower's shared flow with Trouble Brewing (`docs/tutorials.md`).
 - **2026-11-04:** The Rework, second round: Batman's destroy fixed (the 10-card floor missed the cards played), the Pack as JLD's picture tiles, ↻ SEE steady, no Training toast on your own turn (#256).
 - **2026-11-04:** The Rework after playing it: Super-Villains as trophies with a reward, Transform chosen as you play the card (into your hand), no clearing the Pack, Accelerate unlimited; the base game's type colours, a bigger zoomed card, ↻ SEE, JLD's transform takeover, undo on the Pack (#255).

@@ -13,20 +13,24 @@ export function BottomBar({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function PrimaryButton({ children, onPress, width }: { children: React.ReactNode; onPress?: () => void; width?: number }) {
+export function PrimaryButton({ children, onPress, width, anchor }: { children: React.ReactNode; onPress?: () => void; width?: number
+  /** data-dc name, for the tutorial's guide (END TURN) */
+  anchor?: string }) {
   return (
-    <button onClick={onPress} style={{ flex: width ? 'none' : 1, minWidth: 0, whiteSpace: 'nowrap', padding: '0 6px', width, height: 52, border: '2.5px solid ' + color.card, background: color.gold, borderRadius: radius.button,
+    <button onClick={onPress} data-dc={anchor} style={{ flex: width ? 'none' : 1, minWidth: 0, whiteSpace: 'nowrap', padding: '0 6px', width, height: 52, border: '2.5px solid ' + color.card, background: color.gold, borderRadius: radius.button,
       fontFamily: font.display, fontSize: 23, letterSpacing: '.05em', color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer',
       position: 'relative', overflow: 'hidden' }}>{children}<Shimmer /></button>
   );
 }
 
-export function SecondaryButton({ children, onPress, tight }: { children: React.ReactNode; onPress?: () => void
+export function SecondaryButton({ children, onPress, tight, anchor }: { children: React.ReactNode; onPress?: () => void
+  /** data-dc name, for the tutorial's guide (PLAY ALL) */
+  anchor?: string
   /** several buttons in one bar, on a narrow phone */
   tight?: boolean }) {
   const dark = useDcNight();
   return (
-    <button onClick={onPress} style={{ height: 52, padding: tight ? '0 10px' : '0 18px', flex: 'none', whiteSpace: 'nowrap', border: '2.5px solid ' + color.card, background: 'transparent', borderRadius: radius.button,
+    <button onClick={onPress} data-dc={anchor} style={{ height: 52, padding: tight ? '0 10px' : '0 18px', flex: 'none', whiteSpace: 'nowrap', border: '2.5px solid ' + color.card, background: 'transparent', borderRadius: radius.button,
       color: color.card, cursor: 'pointer', ...(dark ? { fontFamily: font.display, fontWeight: 400, fontSize: 20, letterSpacing: '.05em', textTransform: 'uppercase' } : { fontFamily: font.body, fontWeight: 700, fontSize: 16 }) }}>{children}</button>
   );
 }

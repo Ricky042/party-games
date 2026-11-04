@@ -81,7 +81,9 @@ const lastN = (st: DcState, pred: (e: DcState['log'][number]) => boolean) => [..
  *  `monitor: false`: no motion monitor (Claude Design's previews of the real screen). */
 export interface DcLabOptions { view?: 'hand' | 'rack'; reduced?: boolean; monitor?: false }
 
-export function DcGameScreen({ game, lab }: { game: GameHook; lab?: DcLabOptions }) {
+export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: DcLabOptions
+  /** the tutorial (/#/tutorials/dc) waits for this: no beat playing */
+  onSettled?: (settled: boolean) => void }) {
   const { dcGameState: gs, myPlayerId: me } = game
   const motion = useDcMotion({
     log: gs?.log, me, seats: gs?.seatOrder ?? [],
@@ -113,6 +115,7 @@ export function DcGameScreen({ game, lab }: { game: GameHook; lab?: DcLabOptions
   const rwTalk = gs?.set === 'rework'
   const players = useMemo(() => Object.fromEntries((gs?.seatOrder ?? []).map((id, i) => [id, { name: gs?.players[id]?.name ?? '', hero: rwTalk ? rwSeatHero(i) : gs?.players[id]?.hero || undefined }])), [gs?.seatOrder, gs?.players, rwTalk])
   const myHero = rwTalk ? rwSeatHero(Math.max(0, gs?.seatOrder.indexOf(me) ?? 0)) : gs?.players[me]?.hero || undefined
+  useEffect(() => { onSettled?.(!motion.busy) }, [motion.busy]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <RwTheme on={gs?.set === 'rework'}>
     <DcNight.Provider value={gs?.set === 'jld'}>

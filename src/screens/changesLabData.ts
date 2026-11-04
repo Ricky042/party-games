@@ -37,7 +37,36 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 260, date: '2026-11-05',
+    decision: 262, date: '2026-11-05',
+    subject: 'Tutorials: the DC game in two parts, and Middle-earth’s part two, each played to the end',
+    changes: [
+      {
+        title: 'Learn the DC Deck-Building Game',
+        was: 'Tutorials had only Duel for Middle-earth; the DC game, either set, had none.',
+        what: 'One tutorial in two parts on the real screens: the base set (play, Play All, buy, the Kick stack, END TURN, Priya’s Bane blocked with Lasso of Truth, the shuffle), then a night table for Justice League Dark (Mystic Ritual and Surge, Sealed Defense’s Transform, the score pile). The guide is a Newsstand paper card, dark in the night edition.',
+        tries: [],
+        links: [
+          { label: 'The tutorial', href: '#/tutorials/dc', look: 'Follow it through: tap only what’s lit. When Priya plays Bane, block with the Lasso. After her turn, the recap shows first and the guide waits until it’s gone. In the second part, Transform Sealed Defense and tap the takeover’s INTO YOUR HAND: the guide waits for it too.' },
+        ],
+      },
+      {
+        title: 'Middle-earth: chapters II and III',
+        was: 'The tutorial stopped in chapter I: chains, Alliances, Landmarks, purple cards and the danger strip were only described.',
+        what: 'Part two plays them: a red card free by the sword chain, a second Hobbits card free by the pot and its Alliance tokens, Minas Tirith built, then chapter III one Region short with the strip up, a purple card, and the red card that takes Rhovanion and wins.',
+        tries: [],
+        links: [{ label: 'Part two', href: '#/tutorials/lotr/2', look: 'Follow it to the win. At the Landmark step the guide lights the Landmarks tab, then Minas Tirith, then Build; at 375 × 667 the views button and its list first.' }],
+      },
+      {
+        title: 'DC: going further, both sets',
+        was: 'Part one taught a turn; Locations, destroying, Super-Villains, First Appearances, the end and Justice League Dark’s Ongoing, Seal, Revert, Weaknesses and Nemeses were only mentioned or missing.',
+        what: 'Part two plays them, later in a game: the Watchtower, Heat Vision destroying a Vulnerability, Ra’s al Ghul and then Lex Luthor defeated (his First Appearance in between), the game ending and the final count; then Myrra, a Line-Up Seal, Shazam! Reverting, a Weakness sent back and Hecate’s Reward.',
+        tries: [],
+        links: [{ label: 'Part two', href: '#/tutorials/dc/2', look: 'When Lex Luthor appears, the guide steps aside: tap OK, and it explains. After Lex falls, END TURN ends the game; the final count plays, then the guide comes back over the end screen.' }],
+      },
+    ],
+  },
+  {
+    decision: 260, hash: 'fb186c4', date: '2026-11-05',
     subject: 'Open rooms, as design drew it: the pill on Home, the room tickets, and the List switch in every lobby',
     changes: [
       {

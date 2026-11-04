@@ -201,7 +201,7 @@ export function HandView(p: {
       )}
       <BottomBar>
         {p.onUndo ? <SecondaryButton tight={!!p.onPlayAll} onPress={p.onUndo}>{p.onPlayAll ? '↶' : '↶ Undo'}</SecondaryButton> : null}
-        {p.onPlayAll ? <SecondaryButton tight onPress={p.onPlayAll}>{p.playingAll ? 'STOP' : 'PLAY ALL'}</SecondaryButton> : null}
+        {p.onPlayAll ? <SecondaryButton tight anchor="playAll" onPress={p.onPlayAll}>{p.playingAll ? 'STOP' : 'PLAY ALL'}</SecondaryButton> : null}
         <div data-dc="toRack" style={{ flex: 1, minWidth: 0, display: 'flex', position: 'relative' }}>
           {/* with Play All beside it there's room for the Power only */}
           <PrimaryButton onPress={p.onRack}>{p.onPlayAll || (p.onUndo && viewW() < 390) ? <>RACK · <ShownPower value={p.power} /> →</> : <>TO THE RACK · <ShownPower value={p.power} /> POWER →</>}</PrimaryButton>
@@ -255,7 +255,7 @@ export function RackView(p: {
         {p.sealBar ? <BottomBar>{p.sealBar}</BottomBar> : <BottomBar>
           <div data-dc="yourHand" style={{ display: 'flex' }}><SecondaryButton onPress={p.onHand}>← Hand</SecondaryButton></div>
           {p.onUndo ? <SecondaryButton onPress={p.onUndo}>↶ Undo</SecondaryButton> : null}
-          {p.endWait ? <WaitingButton>{p.endWait}</WaitingButton> : <PrimaryButton onPress={p.onEndTurn}>END TURN</PrimaryButton>}
+          {p.endWait ? <WaitingButton>{p.endWait}</WaitingButton> : <PrimaryButton anchor="endTurn" onPress={p.onEndTurn}>END TURN</PrimaryButton>}
         </BottomBar>}
         {p.toast}
         {p.banner}
@@ -292,7 +292,7 @@ export function RackView(p: {
           </div>
         </div>
         {p.onUndo ? <SecondaryButton onPress={p.onUndo}>↶ Undo</SecondaryButton> : null}
-        {p.endWait ? <WaitingButton>{p.endWait}</WaitingButton> : <PrimaryButton onPress={p.onEndTurn} width={p.onUndo ? 128 : 150}>END TURN</PrimaryButton>}
+        {p.endWait ? <WaitingButton>{p.endWait}</WaitingButton> : <PrimaryButton anchor="endTurn" onPress={p.onEndTurn} width={p.onUndo ? 128 : 150}>END TURN</PrimaryButton>}
       </BottomBar>
       {p.toast}
       {p.banner}
@@ -557,7 +557,7 @@ export function CardView(p: {
         </div>
         <BottomBar>
           <SecondaryButton onPress={p.onBack}>Back</SecondaryButton>
-          {p.action ? <div className="dc-anim dc-rise dc-ease-out" style={{ flex: 1, display: 'flex', ...mo({ '--d': '200ms', '--t': '300ms' }) }}><PrimaryButton onPress={p.action.onPress}>{p.action.label}</PrimaryButton></div> : null}
+          {p.action ? <div data-dc="action" className="dc-anim dc-rise dc-ease-out" style={{ flex: 1, display: 'flex', ...mo({ '--d': '200ms', '--t': '300ms' }) }}><PrimaryButton onPress={p.action.onPress}>{p.action.label}</PrimaryButton></div> : null}
         </BottomBar>
       </DcFrame>
     </div>
