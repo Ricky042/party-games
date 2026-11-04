@@ -119,6 +119,7 @@ and the screens, in the existing Newsstand layouts with a night edition. Next:
 - 7 Wonders Duel: four rules decisions and most card data against the rulebook (`docs/games/duel.md`, "Open"); away and reconnect on two real phones.
 - Harmonies: re-measure the Hard bot since the river rule changed (#99).
 - The app's self-update (#100) can't be tested locally; watch it on the next deploy.
+- Issues no longer fix themselves: approve one in the app (Development tools › Issues › Approve fix, needs `ISSUE_APPROVE_PASSWORD` set on Vercel), with the `approved` label or with a `/fix` comment (#242). Held dependency majors (Firebase 13, React 19, Vite 8, Tailwind 4, TypeScript 7, ESLint 10, react-router 7) each need their own branch and testing (#243).
 
 ### To build
 

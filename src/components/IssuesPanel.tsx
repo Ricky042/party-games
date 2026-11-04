@@ -1,18 +1,42 @@
 import { useRef, useState } from 'react'
-import { useIssues } from '../hooks/useIssues'
+import { useIssues, type ApproveResult } from '../hooks/useIssues'
 import { C, T, RADIUS, chalkA } from '../design/tokens'
 import { useGameTheme } from '../design/theme'
 import { SecondaryButton } from '../design/components'
 
 const CONFIRM_TIMEOUT_MS = 3000
 
+const APPROVE_NOTE: Record<Exclude<ApproveResult, 'approved'>, string> = {
+  wrongPassword: 'Wrong password.',
+  failed: "Couldn't reach GitHub. Try again.",
+}
+
 export function IssuesPanel() {
-  const { issues, addIssue, resolveIssue } = useIssues()
+  const { issues, approved, addIssue, resolveIssue, approveIssue, hasApproveKey } = useIssues()
   const { lamp } = useGameTheme()
   const [text, setText] = useState('')
   const [focused, setFocused] = useState(false)
   const [confirmingId, setConfirmingId] = useState<string | null>(null)
   const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Approving a fix: the issue whose password field is open, the one being sent, and what went wrong
+  const [askingId, setAskingId] = useState<string | null>(null)
+  const [password, setPassword] = useState('')
+  const [sendingId, setSendingId] = useState<string | null>(null)
+  const [note, setNote] = useState<{ id: string; text: string } | null>(null)
+
+  async function approve(id: string, number: number, pw?: string) {
+    setSendingId(id); setNote(null)
+    const result = await approveIssue(number, pw)
+    setSendingId(null)
+    if (result === 'approved') { setAskingId(null); setPassword(''); return }
+    if (result === 'wrongPassword') setAskingId(id)
+    setNote({ id, text: APPROVE_NOTE[result] })
+  }
+
+  function handleApproveClick(id: string, number: number) {
+    if (hasApproveKey) approve(id, number)
+    else { setAskingId(askingId === id ? null : id); setNote(null) }
+  }
 
   function submitIssue() {
     if (!text.trim()) return
@@ -59,28 +83,72 @@ export function IssuesPanel() {
         )}
         {issues.map(issue => {
           const confirming = confirmingId === issue.id
+          const number = issue.githubIssueNumber
+          const isApproved = number !== undefined && approved.has(number)
+          const sending = sendingId === issue.id
+          const asking = askingId === issue.id && !isApproved
           return (
-            <div key={issue.id} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '10px 0', borderBottom: `1px solid ${chalkA(0.08)}` }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <p style={{ ...T.small, color: C.chalk, margin: 0, overflowWrap: 'anywhere' }}>{issue.text}</p>
-                {issue.githubIssueUrl && (
-                  <a href={issue.githubIssueUrl} target="_blank" rel="noreferrer" className="pg-focus"
-                    style={{ ...T.small, color: C.smoke, textDecoration: 'underline', textUnderlineOffset: 3 }}>
-                    View on GitHub
-                  </a>
+            <div key={issue.id} style={{ padding: '10px 0', borderBottom: `1px solid ${chalkA(0.08)}` }}>
+              <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <p style={{ ...T.small, color: C.chalk, margin: 0, overflowWrap: 'anywhere' }}>{issue.text}</p>
+                  {issue.githubIssueUrl && (
+                    <a href={issue.githubIssueUrl} target="_blank" rel="noreferrer" className="pg-focus"
+                      style={{ ...T.small, color: C.smoke, textDecoration: 'underline', textUnderlineOffset: 3 }}>
+                      View on GitHub
+                    </a>
+                  )}
+                  {isApproved && <p style={{ ...T.small, color: C.smoke, margin: 0 }}>Approved: Claude is on it.</p>}
+                </div>
+                {number !== undefined && !isApproved && (
+                  <button
+                    type="button"
+                    className="pg-focus"
+                    disabled={sending}
+                    onClick={() => handleApproveClick(issue.id, number)}
+                    style={{
+                      ...T.small, fontWeight: 560, minHeight: 44, marginTop: -12, padding: '0 4px', background: 'transparent',
+                      color: C.smoke, whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {sending ? 'Approving…' : 'Approve fix'}
+                  </button>
                 )}
+                <button
+                  type="button"
+                  className="pg-focus"
+                  onClick={() => handleResolveClick(issue.id)}
+                  style={{
+                    ...T.small, fontWeight: 560, minHeight: 44, marginTop: -12, padding: '0 4px', background: 'transparent',
+                    color: confirming ? C.evil : C.smoke, whiteSpace: 'nowrap',
+                  }}
+                >
+                  {confirming ? 'Tap again to resolve' : 'Resolve'}
+                </button>
               </div>
-              <button
-                type="button"
-                className="pg-focus"
-                onClick={() => handleResolveClick(issue.id)}
-                style={{
-                  ...T.small, fontWeight: 560, minHeight: 44, marginTop: -12, padding: '0 4px', background: 'transparent',
-                  color: confirming ? C.evil : C.smoke, whiteSpace: 'nowrap',
-                }}
-              >
-                {confirming ? 'Tap again to resolve' : 'Resolve'}
-              </button>
+              {asking && number !== undefined && (
+                <form
+                  onSubmit={e => { e.preventDefault(); if (password) approve(issue.id, number, password) }}
+                  style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 }}
+                >
+                  <input
+                    type="password"
+                    className="pg-input"
+                    aria-label="Approval password"
+                    placeholder="Approval password"
+                    autoComplete="current-password"
+                    autoFocus
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
+                    style={{
+                      ...T.body, color: C.chalk, minHeight: 44, padding: '0 14px', boxSizing: 'border-box',
+                      borderRadius: RADIUS.input, background: lamp.raised, outline: 'none', border: `1.5px solid ${chalkA(0.18)}`,
+                    }}
+                  />
+                  <SecondaryButton label={sending ? 'Approving…' : 'Approve fix'} type="submit" disabled={!password || sending} />
+                </form>
+              )}
+              {note?.id === issue.id && <p style={{ ...T.small, color: C.evil, margin: '6px 0 0' }}>{note.text}</p>}
             </div>
           )
         })}

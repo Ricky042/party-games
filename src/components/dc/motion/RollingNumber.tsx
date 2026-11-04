@@ -50,7 +50,7 @@ export function RollingNumber({ value, step = 60, delay = 0, flash = false, once
 
   // Whatever cleared the roll's timers (a skip, a re-render in the middle of a big jump such as a reshuffle), the number
   // never stays on an old value once nothing is rolling it any more.
-  useEffect(() => { if (!rolling.current && cur.current !== value) { setPrev(null); setShown(value) } })
+  useEffect(() => { if (!rolling.current && shown !== value) { setPrev(null); setShown(value) } }, [value, shown])
 
   // Counting down rolls the other way: the pair is flipped, so roll-in still rises.
   // (--t: 0, or it takes the delay of a wrapper's own animation, and the number comes that much late)

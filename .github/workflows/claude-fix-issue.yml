@@ -1,8 +1,13 @@
 name: Claude Auto-Fix Issue
 
+# Anyone can file an issue (the in-app tracker does), but Claude only starts on it once the repo owner approves it:
+# the `approved` label, or a comment starting `/fix`. Nobody else's label or comment starts a run. The app's
+# Approve fix button adds the label through api/approve-github-issue.js, with the owner's token and a password.
 on:
   issues:
-    types: [opened]
+    types: [opened, labeled]
+  issue_comment:
+    types: [created]
 
 permissions:
   contents: write
@@ -11,7 +16,28 @@ permissions:
   id-token: write
 
 jobs:
+  await-approval:
+    if: github.event_name == 'issues' && github.event.action == 'opened'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Say it's waiting
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue comment ${{ github.event.issue.number }} --repo ${{ github.repository }} --body \
+            "Waiting for approval. ${{ github.repository_owner }}: tap Approve fix in the app (Development tools › Issues), add the \`approved\` label or comment \`/fix\` to have Claude work on it."
+
   fix-issue:
+    if: >-
+      github.event.sender.login == github.repository_owner &&
+      github.event.issue.state == 'open' &&
+      (
+        (github.event_name == 'issues' && github.event.action == 'labeled' && github.event.label.name == 'approved') ||
+        (github.event_name == 'issue_comment' && !github.event.issue.pull_request && startsWith(github.event.comment.body, '/fix'))
+      )
+    # one run per issue at a time (approving twice queues the second instead of racing it)
+    concurrency:
+      group: fix-issue-${{ github.event.issue.number }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -32,6 +58,7 @@ jobs:
             ISSUE NUMBER: ${{ github.event.issue.number }}
             TITLE: ${{ github.event.issue.title }}
             BODY: ${{ github.event.issue.body }}
+            OWNER'S NOTE (from the /fix comment that approved this, if any): ${{ github.event.comment.body }}
 
             This was reported via the in-app bug tracker of a React + TypeScript + Vite +
             Firebase Realtime Database party-games PWA (Blood on the Clocktower and several

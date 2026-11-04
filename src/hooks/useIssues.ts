@@ -11,8 +11,15 @@ export interface Issue {
   githubIssueNumber?: number
 }
 
+export type ApproveResult = 'approved' | 'wrongPassword' | 'failed'
+
+// The owner's approval password, kept on this phone after it once worked so the next approval is one tap
+const APPROVE_KEY = 'pg_issue_approve_key'
+
 export function useIssues() {
   const [issues, setIssues] = useState<Issue[]>([])
+  /** GitHub issue numbers approved for a Claude fix (read from GitHub's `approved` label, not stored in Firebase) */
+  const [approved, setApproved] = useState<Set<number>>(new Set())
 
   useEffect(() => {
     const r = ref(db, 'issues')
@@ -24,9 +31,29 @@ export function useIssues() {
         .filter(i => !i.resolved)
         .sort((a, b) => a.createdAt - b.createdAt)
       setIssues(list)
-      syncClosedGithubIssues(list)
+      syncGithubIssues(list, setApproved)
     })
   }, [])
+
+  // The GitHub issue gets the `approved` label, which starts the Claude fix workflow
+  async function approveIssue(number: number, password?: string): Promise<ApproveResult> {
+    const key = password ?? savedApproveKey()
+    if (!key) return 'wrongPassword'
+    try {
+      const res = await fetch('/api/approve-github-issue', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ number, password: key }),
+      })
+      if (res.status === 401) { forgetApproveKey(); return 'wrongPassword' }
+      if (!res.ok) return 'failed'
+      try { localStorage.setItem(APPROVE_KEY, key) } catch { /* private mode: asked again next time */ }
+      setApproved(prev => new Set(prev).add(number))
+      return 'approved'
+    } catch {
+      return 'failed'
+    }
+  }
 
   function addIssue(text: string) {
     const trimmed = text.trim()
@@ -43,25 +70,37 @@ export function useIssues() {
     update(ref(db, `issues/${id}`), { resolved: true })
   }
 
-  return { issues, addIssue, resolveIssue }
+  return { issues, approved, addIssue, resolveIssue, approveIssue, hasApproveKey: !!savedApproveKey() }
+}
+
+function savedApproveKey(): string | null {
+  try { return localStorage.getItem(APPROVE_KEY) } catch { return null }
+}
+
+function forgetApproveKey() {
+  try { localStorage.removeItem(APPROVE_KEY) } catch { /* nothing kept */ }
 }
 
 // A fix PR closes its linked GitHub issue on merge ("Closes #N"), but that never
 // touches the Firebase-backed in-app list. Resolve the in-app issue once its linked
-// GitHub issue is closed. The repo is private, so the browser can't read issue state
-// from GitHub itself: /api/github-issue-states asks with the server's token.
-function syncClosedGithubIssues(list: Issue[]) {
+// GitHub issue is closed, and note which open ones are approved for a fix. The repo is
+// private, so the browser can't read issue state from GitHub itself:
+// /api/github-issue-states asks with the server's token.
+function syncGithubIssues(list: Issue[], setApproved: (s: Set<number>) => void) {
   const linked = list.filter(i => i.githubIssueNumber)
   if (linked.length === 0) return
   const numbers = linked.map(i => i.githubIssueNumber).join(',')
   fetch(`/api/github-issue-states?numbers=${numbers}`)
     .then(res => (res.ok ? res.json() : null))
-    .then((data: { states?: Record<string, 'open' | 'closed'> } | null) => {
+    .then((data: { states?: Record<string, 'open' | 'closed' | 'approved'> } | null) => {
+      if (!data?.states) return
+      const approved = new Set<number>()
       for (const i of linked) {
-        if (data?.states?.[String(i.githubIssueNumber)] === 'closed') {
-          update(ref(db, `issues/${i.id}`), { resolved: true })
-        }
+        const state = data.states[String(i.githubIssueNumber)]
+        if (state === 'closed') update(ref(db, `issues/${i.id}`), { resolved: true })
+        else if (state === 'approved') approved.add(i.githubIssueNumber!)
       }
+      setApproved(approved)
     })
     .catch(() => {})
 }

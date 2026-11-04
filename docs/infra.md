@@ -1,6 +1,6 @@
 # Infrastructure: Firebase, deploys, CI, the issue pipeline, stats
 
-Decisions: #60, #63–72, #88, #91, #100, #101.
+Decisions: #60, #63–72, #88, #91, #100, #101, #242, #243.
 
 ## Firebase Realtime Database
 
@@ -22,12 +22,14 @@ Decisions: #60, #63–72, #88, #91, #100, #101.
 - **ESLint** is pinned to 9.x and `eslint-plugin-react-hooks` to 5.2.0 on purpose: 7.x's React Compiler rules flag this codebase's ordinary timer effects. `no-empty` allows empty `catch`.
 - **Dependabot** opens weekly PRs (`.github/dependabot.yml`). The `react-router-dom` 7 PR is held: it's a major bump and only `HashRouter` is used.
 - After any dependency change, a clean `rm -rf node_modules && npm ci` must pass locally. `npm install` passing proves nothing, and this Windows npm has written wrong `extraneous: true` flags into the lockfile before (#71).
+- `npm update` (and Dependabot) also drop vitest's nested `vitest/node_modules/esbuild` 0.28 entries from the lockfile, so CI's `npm ci` fails with "Missing: esbuild@0.28.2" (#243). That's why most Dependabot PRs fail `build`. To take a patch bump, run `npm update <pkg>`, then copy only the changed `packages` entries onto the old lockfile and check `npm ci` and `npm ls` are clean.
 
 ## Issue → GitHub → auto-fix PR
 
 1. Development tools → Issues (`src/hooks/useIssues.ts`, `components/IssuesPanel.tsx`) saves to `issues/` in Firebase and posts to `api/create-github-issue.js`.
 2. That Vercel function creates a GitHub issue with `GITHUB_ISSUES_TOKEN`. Guards: 8 characters minimum, 5 an hour per IP, 30 a day in all.
-3. `.github/workflows/claude-fix-issue.yml` runs Claude on each new issue (`CLAUDE_CODE_OAUTH_TOKEN_2`, the owner's subscription) and opens a PR on `claude/issue-<N>`. Nothing merges by itself.
+3. `.github/workflows/claude-fix-issue.yml` does **not** start on a new issue: it comments "Waiting for approval" and stops. Claude (`CLAUDE_CODE_OAUTH_TOKEN_2`, the owner's subscription) only runs once the repo owner adds the `approved` label or comments `/fix` on the issue (anything after `/fix` is passed to Claude as a note); a label or comment from anyone else is ignored (#242). It opens a PR on `claude/issue-<N>`. Nothing merges by itself.
+   - **From the app:** each linked issue in Development tools › Issues has **Approve fix**. It posts to `api/approve-github-issue.js`, which checks the password against the Vercel env var `ISSUE_APPROVE_PASSWORD` (10 wrong tries an hour per IP, counted at `rateLimits/approveFails`) and adds the label with `GITHUB_ISSUES_TOKEN`, the owner's own token, so GitHub sees the owner approving. The phone keeps the password (`pg_issue_approve_key`) once it has worked, and forgets it on a wrong one. "Approved" in the list is read back from the label by `api/github-issue-states` (`open` / `approved` / `closed`), not stored in Firebase.
 4. Each PR writes `docs/changes/issue-<N>.md` instead of touching shared docs. Fold those into `docs/decisions.md` when working locally and delete them.
 5. `api/github-issue-states` tells the app which issues are closed, so they leave the in-app list (the repo is private, so the browser can't ask GitHub itself).
 

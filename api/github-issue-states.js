@@ -1,4 +1,4 @@
-// Vercel serverless function: tells the app which of its linked GitHub issues are closed.
+// Vercel serverless function: tells the app which of its linked GitHub issues are closed, or approved for a fix.
 // The repo is private, so the browser can't read issue state from api.github.com itself (it gets a 404);
 // this asks GitHub with the same server-side token create-github-issue.js uses. Plain JS for the same
 // reason as that file (kept out of src/ and its strict tsc build).
@@ -39,7 +39,10 @@ export default async function handler(req, res) {
           'X-GitHub-Api-Version': '2022-11-28',
         },
       })
-      if (ghRes.ok) states[n] = (await ghRes.json()).state === 'closed' ? 'closed' : 'open'
+      if (!ghRes.ok) return
+      const issue = await ghRes.json()
+      // approved: open and labelled for the Claude fix (approve-github-issue.js)
+      states[n] = issue.state === 'closed' ? 'closed' : issue.labels?.some(l => l.name === 'approved') ? 'approved' : 'open'
     } catch {
       // unknown: leave it out, the app tries again next time
     }
