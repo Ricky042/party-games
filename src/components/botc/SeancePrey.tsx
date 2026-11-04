@@ -7,6 +7,7 @@ import { C, T, chalkA, inkA, CLOCKTOWER, DISPLAY } from '../../design/tokens'
 import { useGameTheme } from '../../design/theme'
 import { Icon } from '../../design/icons'
 import { Screen, TopStrip, IconButton, ActionTray, PrimaryButton, WaitingTray, RoomCode } from '../../design/components'
+import { ListingRow } from '../openRooms/Listing'
 import type { BotcScript } from '../../types/game'
 import { SeatRing, circleSeats, useArrivalLine, useCompactLobby } from './SeatRing'
 import type { SquareSeat } from './SeatRing'
@@ -328,6 +329,7 @@ export function PreySeanceLobby(p: SeanceLobbyProps) {
           </div>
         )}
       />
+      {!p.still && <ListingRow style={{ padding: '0 16px', flex: 'none' }} />}
       {!p.still && (
         <ActionTray safeBottom>
           {p.error && !errorUp && (

@@ -8,8 +8,13 @@ import { Icon } from '../components/lotr/icons'
 import { useFrame } from '../components/lotr/frame'
 import { LobbyTitle, LobbyWorld, Seat, WinChips, lobbyGeom } from '../components/lotr/OpeningsV2'
 import { lotrPatch, startLotr } from '../utils/lotrLogic'
+import { ListedChip, ListingRow, useListing } from '../components/openRooms/Listing'
+import type { ListingSkin } from '../components/openRooms/Listing'
 
 type GameHook = ReturnType<typeof useGame>
+
+/** Open rooms in the lobby's own face. */
+const LOTR_LISTING: ListingSkin = { font: "'Work Sans', system-ui, sans-serif", ink: '#F3EEE4' }
 
 const other = (s: Side): Side => (s === 'fellowship' ? 'sauron' : 'fellowship')
 const SIDE_NAME: Record<Side, string> = { fellowship: 'The Fellowship', sauron: 'Sauron' }
@@ -21,6 +26,7 @@ const SIDE_NAME: Record<Side, string> = { fellowship: 'The Fellowship', sauron: 
 export function LotrLobbyScreen({ game }: { game: GameHook }) {
   const { lotrGameState: gs, lotrAmHost, myPlayerId, updateRoomPaths, leaveGame, closeRoom } = game
   const F = useFrame()
+  const listing = useListing()
   const [confirming, setConfirming] = useState<'leave' | 'close' | null>(null)
   const [error, setError] = useState<string | undefined>()
   if (!gs) return null
@@ -46,6 +52,8 @@ export function LotrLobbyScreen({ game }: { game: GameHook }) {
 
   const code = gs.roomCode.length === 6 ? `${gs.roomCode.slice(0, 3)} ${gs.roomCode.slice(3)}` : gs.roomCode
   const { cy, by } = lobbyGeom(F)
+  // Open rooms: the listing row (64) sits above Sides, the first of the settings; the win chips keep clear of it
+  const rowH = listing && (listing.isHost || listing.state !== 'off') ? 64 : 0
   const y = by - 70
   const role = (p: LotrPlayer) => {
     const s = sideOf(p)
@@ -64,6 +72,8 @@ export function LotrLobbyScreen({ game }: { game: GameHook }) {
         <button className="abs" aria-label={lotrAmHost ? 'Close the room' : 'Leave the room'} onClick={() => setConfirming(lotrAmHost ? 'close' : 'leave')}
           style={{ left: 6, top: F.st + 2, width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#F3EEE4', zIndex: 5 }}><Icon name="x" size={20} /></button>
         <LobbyTitle F={F} />
+        {/* Open rooms: the Listed chip in the top bar, clear of the close icon */}
+        <div className="abs" style={{ right: 16, top: F.st + 12, zIndex: 5 }}><ListedChip skin={LOTR_LISTING} /></div>
         <div className="abs" style={{ left: 0, top: cy, width: F.W, textAlign: 'center' }}>
           <div style={{ font: "500 14px/20px 'Work Sans'", color: MUT }}>Room code</div>
           <div style={{ font: `600 ${F.c ? 44 : 54}px/1.15 'Work Sans'`, letterSpacing: '.04em' }}>{code}</div>
@@ -75,7 +85,8 @@ export function LotrLobbyScreen({ game }: { game: GameHook }) {
           ? <Seat F={F} left={false} side={sideOf(guest) ?? 'none'} lit={lit(guest)} name={nameOf(guest)} role={role(guest)} />
           : <Seat F={F} left={false} side="none" lit="" name="Waiting for a player" role="Not joined yet" faded />}
 
-        <WinChips F={F} y={y} />
+        <WinChips F={F} y={y - rowH} />
+        {rowH > 0 && <ListingRow skin={LOTR_LISTING} style={{ position: 'absolute', left: 16, top: y - 30 - rowH, width: F.W - 32 }} />}
         <div className="abs fl" style={{ left: 16, top: y - 26 }}>Sides</div>
         <div className="abs" style={{ left: 16, top: y, width: F.W - 32, display: 'flex', gap: 8 }}>
           <div role="radiogroup" aria-label="Sides" style={{ flex: 1, display: 'flex', height: 48, borderRadius: 6, border: '1.5px solid rgba(243,238,228,.38)', padding: 3, gap: 3, font: "600 14px 'Work Sans'" }}>

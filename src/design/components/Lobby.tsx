@@ -11,6 +11,7 @@ import { IconButton, PrimaryButton } from './Buttons'
 import { ActionTray, WaitingTray } from './ActionTray'
 import { RoomCode } from './RoomCode'
 import { Token, OpenSeat } from './Token'
+import { ListingRow } from '../../components/openRooms/Listing'
 
 const Divider = ({ top = 16 }: { top?: number }) => (
   <div style={{ margin: `${top}px 16px 0`, height: 1, background: chalkA(0.1), flex: 'none' }} />
@@ -96,6 +97,8 @@ export function LobbyLayout({
           </div>
         </>
       )}
+      {/* Open rooms: the listing switch (host) or the read-only listed row, first above the settings */}
+      <ListingRow style={{ padding: '0 16px', flex: 'none' }} />
       {strip && <div data-part="strip" style={{ padding: '10px 16px 0', flex: 'none' }}>{strip}</div>}
       <ActionTray safeBottom>
         {error && (

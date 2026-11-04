@@ -9,7 +9,7 @@ import { IssuesPanel } from '../components/IssuesPanel'
 import { PokerScreen } from './PokerScreen'
 import type { BotcScript } from '../types/game'
 import { C, T, chalkA, inkA, typeFor, TABLETOP, BONE_EDGE } from '../design/tokens'
-import { GAMES, getGame, flavorForBotc } from '../design/games'
+import { GAMES, getGame } from '../design/games'
 import type { GameFlavor } from '../design/games'
 import { GameThemeProvider, useGameTheme } from '../design/theme'
 import { Icon } from '../design/icons'
@@ -22,8 +22,9 @@ import {
 } from '../design/components'
 import { StatsView } from '../components/botc/Stats'
 import { useOpenRooms } from '../hooks/openRoomsStore'
-import { openedAgo } from '../utils/openRooms'
+import { seatsText } from '../utils/openRooms'
 import type { ListedRoom } from '../utils/openRooms'
+import { OpenRoomsLink, OpenRoomsView, flavorOf, scriptOf } from '../components/openRooms/Rooms'
 
 type GameHook = ReturnType<typeof useGame>
 type GameType = 'botc' | 'fakeArtist' | 'skull' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies' | 'duel' | 'dc' | 'lotr' | 'dcRework'
@@ -186,6 +187,10 @@ export function HomeScreen({ game }: { game: GameHook }) {
   const [soloCount, setSoloCount] = useState(5)
   const [showStats, setShowStats] = useState(false)
   const openRooms = useOpenRooms()
+  // Join reached from an open room's ticket: the room is named on the place card and its code arrives filled
+  const [joinFrom, setJoinFrom]   = useState<ListedRoom | null>(null)
+  // Open rooms' "Enter a room code": Home with the first code box focused
+  const [focusCode, setFocusCode] = useState(false)
   const [busy, setBusy]           = useState(false)
   const [nameErr, setNameErr]     = useState<string | null>(null)
   const [codeErr, setCodeErr]     = useState<string | null>(null)
@@ -213,7 +218,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
     try { exists = await roomExists(code) } catch { /* let joinGame handle it */ }
     if (latestHomeCode.current !== code) return // the code was edited while we were checking
     setCheckingCode(false)
-    if (exists) { setJoinCode(code); go('join') }
+    if (exists) { setJoinCode(code); setJoinFrom(null); go('join') }
     else setHomeCodeErr(joinErrorCopy('Game not found', code))
   }
 
@@ -313,9 +318,11 @@ export function HomeScreen({ game }: { game: GameHook }) {
     )
   }
 
-  // ── Join room (reached by typing a full code on Home) ─────────────────────────
+  // ── Join room (reached by typing a full code on Home, or from an open room's ticket) ─────────
   if (view === 'join') {
     const codeMessage = codeErr ?? serverCodeErr
+    const from = joinFrom && joinFrom.code === joinCode ? joinFrom : null
+    const fromFlavor = from ? flavorOf(from) : undefined
     return (
       <HubFrame
         header={<div style={{ position: 'relative' }}><HangingLamp y={30} style={{ right: 14 }} /><BackHeader onBack={() => go('home')} /></div>}
@@ -325,12 +332,22 @@ export function HomeScreen({ game }: { game: GameHook }) {
         <h1 style={{ ...T.title, color: C.chalk, margin: '5px 0 0', position: 'relative' }}>Join room</h1>
         <PlaceCard style={{ marginTop: 16, marginLeft: -4, marginRight: -4, width: 'auto' }}>
           <div style={{ padding: `12px ${TICKET_PART.padX}px` }}>
-            <div style={{ ...T.label, color: C.chalk, marginBottom: 8 }}>Room code</div>
+            {from
+              ? <h2 style={{ ...T.heading, color: C.chalk, margin: '0 0 10px' }}>{from.host}’s room</h2>
+              : <div style={{ ...T.label, color: C.chalk, marginBottom: 8 }}>Room code</div>}
             <CodeEntry
               value={joinCode}
               onChange={v => { setJoinCode(v); if (codeErr || serverCodeErr) clearErrors() }}
-              error={!!codeMessage}
+              error={!!codeMessage} cascade={!!from}
             />
+            {from && !codeMessage && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 10, ...T.small, color: C.smoke }}>
+                {fromFlavor && <Icon name={fromFlavor.emblem} size={16} color={fromFlavor.lamp.accent} style={{ flex: 'none' }} />}
+                <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {[fromFlavor?.shortName ?? from.game, scriptOf(from), seatsText(from.players, from.max)].filter(Boolean).join(' · ')}
+                </span>
+              </div>
+            )}
             {codeMessage && <CodeError message={codeMessage} />}
           </div>
         </PlaceCard>
@@ -354,9 +371,13 @@ export function HomeScreen({ game }: { game: GameHook }) {
     )
   }
 
-  // ── Open rooms (temporary, before design's round): lobbies their hosts listed ──
+  // ── Open rooms: lobbies their hosts listed (components/openRooms) ──────────────
   if (view === 'openRooms') {
-    return <OpenRoomsView rooms={openRooms} onBack={() => go('home')} onPick={code => { setJoinCode(code); go('join') }} />
+    return (
+      <OpenRoomsView rooms={openRooms} width={Math.min(viewW(), 480)} onBack={() => go('home')}
+        onPick={r => { setJoinCode(r.code); setJoinFrom(r); go('join') }}
+        onEnterCode={() => { setFocusCode(true); go('home') }} />
+    )
   }
 
   // ── More games (menu list with a player-count filter) ─────────────────────────
@@ -443,7 +464,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
       onCode={v => { setHomeCode(v); setHomeCodeErr(null); setCheckingCode(false); latestHomeCode.current = v }}
       onCodeComplete={checkHomeCode}
       onPick={pick} onMore={() => go('moreGames')} onDevtools={() => go('devtools')}
-      openCount={openRooms.length} onOpenRooms={() => go('openRooms')}
+      openRooms={openRooms} onOpenRooms={() => { setFocusCode(false); go('openRooms') }} focusCode={focusCode}
     />
   )
 }
@@ -528,13 +549,15 @@ function HomeCodeError({ message }: { message: string }) {
   )
 }
 
-function HomeView({ rawErr, onDismissErr, rejoin, rejoining, onRejoin, onDismissRejoin, homeCode, homeCodeErr, checkingCode, onCode, onCodeComplete, onPick, onMore, onDevtools, openCount, onOpenRooms }: {
+function HomeView({ rawErr, onDismissErr, rejoin, rejoining, onRejoin, onDismissRejoin, homeCode, homeCodeErr, checkingCode, onCode, onCodeComplete, onPick, onMore, onDevtools, openRooms, onOpenRooms, focusCode }: {
   rawErr: string | null; onDismissErr: () => void
   rejoin: { code: string; name: string } | null; rejoining: boolean; onRejoin: () => void; onDismissRejoin: () => void
   homeCode: string; homeCodeErr: string | null; checkingCode: boolean
   onCode: (v: string) => void; onCodeComplete: (v: string) => void
   onPick: (g: GameFlavor) => void; onMore: () => void; onDevtools: () => void
-  openCount: number; onOpenRooms: () => void
+  openRooms: ListedRoom[]; onOpenRooms: () => void
+  /** back from Open rooms' "Enter a room code": the first box focused */
+  focusCode: boolean
 }) {
   const { w, h, safeTop, safeBottom, Probe } = useViewport()
   // Compact scene below 700 px of free height (hv4-geometry §2).
@@ -555,18 +578,12 @@ function HomeView({ rawErr, onDismissErr, rejoin, rejoining, onRejoin, onDismiss
         placeCard={{
           heading: <h2 style={{ ...T.heading, color: C.chalk, margin: 0 }}>Got a room code?</h2>,
           code: <CodeEntry value={homeCode} onChange={onCode} onComplete={onCodeComplete} error={!!homeCodeErr}
-                  boxWidth={codeBoxWidth(w)} boxHeight={58} autoFocus={autoFocus} />,
+                  boxWidth={codeBoxWidth(w)} boxHeight={58} autoFocus={autoFocus || focusCode} />,
           helper: homeCodeErr
             ? <HomeCodeError message={homeCodeErr} />
             : checkingCode
               ? <p role="status" style={{ ...T.small, color: C.smoke, margin: 0 }}>Checking the code…</p>
-              : <p style={{ ...T.small, color: C.smoke, margin: 0 }}>
-                  Your host can read it out, or{' '}
-                  {/* temporary, before design's round */}
-                  <button type="button" className="pg-focus" onClick={onOpenRooms} style={{ ...T.small, color: C.chalk, textDecoration: 'underline', padding: 0, background: 'none', touchAction: 'manipulation' }}>
-                    see open rooms{openCount ? ` (${openCount})` : ''}
-                  </button>
-                </p>,
+              : <OpenRoomsLink rooms={openRooms} onOpen={onOpenRooms} />,
         }}
         onPick={onPick} onSeeAll={onMore} onMore={onMore} onDevtools={onDevtools}
         entrance={entrance} onEntranceDone={markLit}
@@ -654,36 +671,3 @@ function MoreGamesView({ onBack, onPick }: { onBack: () => void; onPick: (g: Gam
   )
 }
 
-// ── Open rooms (temporary, before design's round) ──────────────────────────
-// Lobbies whose host turned on "Open room". A tap fills in the code on the usual Join screen.
-
-function OpenRoomsView({ rooms, onBack, onPick }: { rooms: ListedRoom[]; onBack: () => void; onPick: (code: string) => void }) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 30_000); return () => window.clearInterval(t) }, [])
-  return (
-    <HubFrame header={<BackHeader onBack={onBack} title="Open rooms" />} background={TABLETOP.wall}>
-      <p style={{ ...T.small, color: C.smoke, margin: '4px 0 12px' }}>Lobbies whose host listed them. Tap one to join.</p>
-      {rooms.length === 0 && (
-        <p role="status" style={{ ...T.body, color: C.chalk, margin: '24px 0 0', textAlign: 'center' }}>No open rooms right now. A host can list theirs from the lobby.</p>
-      )}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {rooms.map(r => {
-          const flavor = r.game === 'botc' ? flavorForBotc(r.script) : getGame(r.game)
-          return (
-            <button key={r.code} type="button" className="pg-focus" onClick={() => onPick(r.code)}
-              style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 10, background: TABLETOP.ticket, boxShadow: '0 6px 8px rgba(10,8,6,.45)', textAlign: 'left', touchAction: 'manipulation' }}>
-              <span aria-hidden style={{ width: 12, height: 12, borderRadius: 6, flex: 'none', background: flavor?.lamp.accent ?? C.smoke }} />
-              <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ ...T.label, color: C.chalk, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{flavor?.name ?? r.game}</span>
-                <span style={{ ...T.small, color: C.smoke, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {r.host} · {r.players}{r.max ? ` / ${r.max}` : ''} joined · {openedAgo(r.at, now)}
-                </span>
-              </span>
-              <span style={{ ...T.tally, fontSize: 14, color: C.smoke, flex: 'none' }}>{r.code}</span>
-            </button>
-          )
-        })}
-      </div>
-    </HubFrame>
-  )
-}

@@ -37,7 +37,27 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 257, date: '2026-11-05',
+    decision: 260, date: '2026-11-05',
+    subject: 'Open rooms, as design drew it: the pill on Home, the room tickets, and the List switch in every lobby',
+    changes: [
+      {
+        title: 'Listing a lobby',
+        was: 'The host had a small List pill floating over the lobby’s top bar, and nobody else could tell the room was listed.',
+        what: 'The host’s “List in Open rooms” switch is the first row above the lobby’s settings, with a line on what it does; once on, everyone sees a Listed chip after the lobby’s name and the other players a read-only row. A full room says “Full · not listed” and comes back by itself when a seat frees; the switch is off again after the game starts.',
+        tries: [],
+        links: [{ label: 'Home', href: '#/', look: 'Make a room (any game) and turn the switch on: the knob slides and the Listed chip comes in after “Lobby”. Join from a second phone: it sees the chip and “Sam listed this room”. In 7 Wonders Duel, DC, The Rework and Middle-earth the parts are in the game’s own face.' }],
+      },
+      {
+        title: 'Finding and joining an open room',
+        was: 'Home’s line said “or see open rooms (1)” as an underlined link, and the list was plain rows with the room code.',
+        what: 'The place card’s helper line ends in a pill with the newest three hosts and “N open”. The list is tickets in the place card’s shape, the game’s colour on the stub; a room that starts, fills or is unlisted turns dark, says why and folds away. A tap opens Join with the room named and its code arriving left to right. With none open, an empty dashed ticket and “Enter a room code”.',
+        tries: [],
+        links: [{ label: 'Home', href: '#/', look: 'With a room listed on another phone, tap the pill, then the ticket: Join shows “Sam’s room” and the code fills in. Unlist it while the list is open on the other phone: the ticket says “No longer listed”, holds, then collapses to none open.' }],
+      },
+    ],
+  },
+  {
+    decision: 257, hash: 'e00c62f', date: '2026-11-05',
     subject: 'Tutorials: Development tools lists every game, Duel for Middle-earth’s built',
     changes: [
       {

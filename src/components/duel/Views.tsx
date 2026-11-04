@@ -11,6 +11,7 @@ import { FrontCard } from './Faces'
 import { FrontLine, Skyline } from './Pieces'
 import { ProgressBadge } from './CityView'
 import { TYPE } from './skin'
+import { ListedChip, ListingRow, useListing } from '../openRooms/Listing'
 
 const T = (size: number, extra: CSSProperties = {}): CSSProperties => ({ ...LABEL_FONT, fontSize: size, lineHeight: `${Math.round(size * 1.3)}px`, ...extra })
 
@@ -296,12 +297,18 @@ export function LobbyView({ code, host, guest, isHost, away, error, onStart, onR
   const skin = useSkin()
   const me = isHost ? host : guest ?? ''
   const other = isHost ? guest : host
+  // Open rooms: the listing row sits above the button (64), so your city moves up by it
+  const listing = useListing()
+  const rowUp = listing && (listing.isHost || listing.state !== 'off') ? 64 : 0
+  const listingSkin = { font: LABEL_FONT.fontFamily, surface: skin.plate, under: skin.plateEdge, ink: skin.plateInk }
   return (
     <SceneRoot>
       <div style={{ position: 'absolute', inset: 0, top: 'var(--pg-safe-top, env(safe-area-inset-top, 0px))', bottom: 'var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px))' }}>
         <Backdrop age={1} horizon={300} />
-        <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 48, display: 'flex', alignItems: 'center', padding: '0 6px 0 16px' }}>
-          <span style={{ ...skin.display, fontSize: 24, color: skin.ink, flex: 1 }}>7 Wonders Duel</span>
+        <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 48, display: 'flex', alignItems: 'center', gap: 8, padding: '0 6px 0 16px' }}>
+          <span style={{ ...skin.display, fontSize: 24, color: skin.ink, flex: 'none' }}>7 Wonders Duel</span>
+          <ListedChip skin={listingSkin} />
+          <span style={{ flex: 1 }} />
           <IconButton2 d={ICON.rules} label="How to play" onClick={onRules} />
           <IconButton2 d={ICON.leave} label={isHost ? 'Close the room' : 'Leave the room'} onClick={onLeave} />
         </div>
@@ -317,11 +324,12 @@ export function LobbyView({ code, host, guest, isHost, away, error, onStart, onR
           <Skyline cards={other ? DEMO_CITY : []} width={200} height={34} age={1} />
         </div>
         {/* yours in the foreground */}
-        <div style={{ position: 'absolute', left: 16, right: 16, bottom: 150, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+        <div style={{ position: 'absolute', left: 16, right: 16, bottom: 150 + rowUp, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
           <Skyline cards={DEMO_CITY} width={260} height={56} near age={1} />
           <span style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 12px', borderRadius: 999, background: skin.plate, ...T(TYPE.body, { color: skin.plateInk, fontWeight: 700 }) }}><SideMark2 side="you" size={12} />{me} (you){isHost ? ' · host' : ''}</span>
         </div>
         <div style={{ position: 'absolute', left: 16, right: 16, bottom: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <ListingRow skin={listingSkin} />
           {error && <div role="alert" style={T(TYPE.body, { color: skin.danger, textAlign: 'center' })}>{error}</div>}
           {isHost ? <Btn kind="primary" label={other ? 'Raise the Wonders' : 'Waiting for a player'} sub={other ? 'Start the draft' : undefined} disabled={!other} onClick={onStart} /> : <WaitLine text={`Waiting for ${host} to start`} />}
         </div>

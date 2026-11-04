@@ -32,7 +32,7 @@ import { TwoRoomsPlayScreen }       from './screens/TwoRoomsPlayScreen'
 import { SoloSwitcher }             from './components/SoloSwitcher'
 import { Screen, ErrorState }       from './design/components'
 import { C, T }                     from './design/tokens'
-import { GameThemeProvider, useGameTheme } from './design/theme'
+import { GameThemeProvider }        from './design/theme'
 import type { ThemeSkyPhase }       from './design/theme'
 import { ExecutionMoment }          from './components/botc/Execution'
 import { getGame, flavorForBotc }   from './design/games'
@@ -41,6 +41,11 @@ import { RoomCodeContext, AwayContext } from './design/roomCodeContext'
 import { hostOf, awaySeats, HOST_AWAY_MS } from './utils/roomSeats'
 import { PrimaryButton }            from './design/components'
 import { UpdateNotice }             from './appUpdate'
+import { ListingContext }           from './components/openRooms/Listing'
+import type { Listing }             from './components/openRooms/Listing'
+import { useOnline }                from './hooks/openRoomsStore'
+import { listingMax, listingState } from './utils/openRooms'
+import { GAME_DEFS, gameKeyOf }     from './hooks/gameDefs'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -125,13 +130,15 @@ export default function App() {
   const inGame = !!game.room && game.room.phase !== 'lobby' && !game.isSoloMode
   const awayKey = inGame ? awaySeats(game.room!).flatMap(s => [s.id, s.name]).join('\n') : ''
   const away = useMemo(() => new Set(awayKey ? awayKey.split('\n') : []), [awayKey])
+  const listing = useListingState(game)
   return (
     <GameThemeProvider flavor={flavor} lightsDown={lightsDown} skyPhase={skyPhase}>
       <RoomCodeContext.Provider value={stripCode}>
         <AwayContext.Provider value={away}>
-          <AppRoutes game={game} executing={executing} />
+          <ListingContext.Provider value={listing}>
+            <AppRoutes game={game} executing={executing} />
+          </ListingContext.Provider>
           <HostAwayBar game={game} />
-          <OpenRoomSwitch game={game} />
           <UpdateNotice />
         </AwayContext.Provider>
       </RoomCodeContext.Provider>
@@ -168,21 +175,19 @@ function HostAwayBar({ game }: { game: GameHook }) {
   )
 }
 
-// Temporary, before design's round: the host lists the lobby in Home's Open rooms. One pill over every game's lobby.
-function OpenRoomSwitch({ game }: { game: GameHook }) {
+/** Open rooms in a lobby: the listing's state for the host's switch and everyone's Listed chip (components/openRooms). */
+function useListingState(game: GameHook): Listing | null {
   const { room, myPlayerId, isSoloMode, setRoomOpen } = game
-  const { lamp } = useGameTheme()
-  if (!room || room.phase !== 'lobby' || isSoloMode || !room.players?.[myPlayerId]?.isHost) return null
-  const on = !!room.open
-  // In the top bar, left of the lobby's icons; the DC lobby has none on the right (its Leave is at the bottom).
-  const right = room.gameType === 'dc' || room.gameType === 'dcRework' ? 12 : 96
-  return (
-    <button type="button" role="switch" aria-checked={on} aria-label="List this room in Open rooms" className="pg-focus" onClick={() => setRoomOpen(!on)}
-      style={{ position: 'fixed', top: 'calc(10px + var(--pg-safe-top, env(safe-area-inset-top, 0px)))', right, zIndex: 40, height: 28, padding: '0 10px', borderRadius: 14, background: lamp.raised, boxShadow: '0 6px 8px rgba(10,8,6,.45)', display: 'flex', alignItems: 'center', gap: 8, ...T.small, color: C.chalk, touchAction: 'manipulation' }}>
-      <span aria-hidden style={{ width: 10, height: 10, borderRadius: 5, background: on ? lamp.accent : 'transparent', border: `1.5px solid ${on ? lamp.accent : C.smoke}`, boxSizing: 'border-box' }} />
-      {on ? 'Listed' : 'List'}
-    </button>
-  )
+  const online = useOnline()
+  return useMemo(() => {
+    if (!room || room.phase !== 'lobby' || isSoloMode || !room.players?.[myPlayerId]) return null
+    const host = hostOf(room)
+    const isHost = host?.id === myPlayerId
+    const key = gameKeyOf(room)
+    const max = listingMax(key, GAME_DEFS[key].maxPlayers)
+    const state = listingState(room, max, isHost ? online : host?.connected !== false)
+    return { state, isHost, hostName: host?.name ?? '', toggle: () => { setRoomOpen(!room.open).catch(() => {}) } }
+  }, [room, myPlayerId, isSoloMode, setRoomOpen, online])
 }
 
 function AppRoutes({ game, executing }: { game: GameHook; executing: string | null }) {

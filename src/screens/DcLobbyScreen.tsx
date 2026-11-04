@@ -10,8 +10,14 @@ import { DC_MIN_PLAYERS, dcMaxPlayers, dcPatch, nemesisCounts, setDcOptions, sta
 import { RwTheme } from '../components/dc/rework/theme'
 import { RwLobbyView } from '../components/dc/rework/RwLobby'
 import { useIsAway } from '../design/roomCodeContext'
+import { ListedChip, ListingRow } from '../components/openRooms/Listing'
+import type { ListingSkin } from '../components/openRooms/Listing'
 
 type GameHook = ReturnType<typeof useGame>
+
+/** Open rooms in the comic's paper and ink (the chip on white; the row on the page, or on the night edition's ground). */
+const DC_LISTING: ListingSkin = { font: font.body, surface: color.white, under: color.ink, ink: color.ink, accent: color.ink }
+const DC_LISTING_NIGHT: ListingSkin = { font: font.body, surface: color.white, under: '#000', ink: color.card, accent: night.mystic }
 
 /**
  * The DC Deck-Building Game's lobby (HANDOFF_DC.md S1): the masthead, the room code to read out, the seats, and Start
@@ -85,7 +91,9 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
           <div style={{ fontFamily: font.display, fontSize: 18 }}>2–{max}</div>
           <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.06em' }}>{rework ? 'PLAYERS' : 'HEROES'}</div>
         </div>
-        <div style={{ fontFamily: font.display, fontSize: 30, letterSpacing: '.04em', lineHeight: 1 }}>{rework ? 'THE REWORK' : 'DC DECK-BUILDING'}</div>
+        <div style={{ fontFamily: font.display, fontSize: 30, letterSpacing: '.04em', lineHeight: 1, whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{rework ? 'THE REWORK' : 'DC DECK-BUILDING'}</div>
+        {/* Open rooms: the Listed chip after the lobby's name */}
+        <ListedChip skin={DC_LISTING} />
       </div>
 
       {/* The room code */}
@@ -133,6 +141,8 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
         ))}
       </div>
 
+      {/* Open rooms: the listing switch (host) or the read-only listed row, first above the settings */}
+      <ListingRow skin={jld ? DC_LISTING_NIGHT : DC_LISTING} style={{ flex: 'none', minHeight: 56 }} />
       {/* The set, and Justice League Dark's length: the host's to choose */}
       {/* the Rework is a game of its own (gameType 'dcRework'): no set to choose */}
       {rework ? null : <Segments label="Choose the set" readOnly={!dcAmHost} height={44} night={jld}

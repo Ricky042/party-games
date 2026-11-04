@@ -11,7 +11,7 @@ import type { GameKey, GameStates } from './gameDefs'
 import { normalizeWOEGame } from './normalize'
 import { useDcTalk } from './useDcTalk'
 import { publishOpenRoom, unpublishOpenRoom } from './openRoomsStore'
-import { openRoomEntry } from '../utils/openRooms'
+import { listingMax, openRoomEntry } from '../utils/openRooms'
 import { SOLO_NAMES, gamesRef, removeRoom, generateUniqueRoomCode, cleanupStaleRooms, sweepEmptyRooms, clearOrphanSoloRoom, loadSoloIds, clearSoloStorage, flattenForFirebase } from './roomStore'
 
 // One hook for every game: it follows the room in Firebase and hands each screen the state and the room actions
@@ -520,11 +520,12 @@ export function useGame() {
     await set(gamesRef(roomCode), state)
   }, [roomCode])
 
-  // ── Open rooms (temporary): the host keeps the lobby's entry in the list while it's open ────────────────
+  // ── Open rooms: the host keeps the lobby's entry in the list while it's listed ─────────────────────────
   // Written again whenever the host's connection comes back, since Firebase removes it when the host drops.
   const openKey = room && roomCode ? gameKeyOf(room) : null
-  const openEntry = room && openKey && room.players?.[myPlayerId]?.isHost && !isSoloMode
-    ? openRoomEntry(room as Room & { script?: string }, openKey, GAME_DEFS[openKey].maxPlayers)
+  const amRoomHost = !!room?.players?.[myPlayerId]?.isHost && !isSoloMode
+  const openEntry = room && openKey && amRoomHost
+    ? openRoomEntry(room as Room & { script?: string }, openKey, listingMax(openKey, GAME_DEFS[openKey].maxPlayers))
     : null
   const openEntryJson = openEntry ? JSON.stringify(openEntry) : ''
   const listedRef = useRef('')
@@ -538,6 +539,12 @@ export function useGame() {
     listedRef.current = roomCode
     return onValue(ref(db, '.info/connected'), snap => { if (snap.val() === true) publishOpenRoom(roomCode, entry) })
   }, [roomCode, openEntryJson])
+
+  // Listing ends when the game starts: the switch is off again for the next lobby.
+  const staleListing = amRoomHost && !!room?.open && room.phase !== 'lobby'
+  useEffect(() => {
+    if (staleListing && roomCode) update(gamesRef(roomCode), { open: null }).catch(() => {})
+  }, [staleListing, roomCode])
 
   /** The host lists the lobby in Open rooms, or takes it off. */
   const setRoomOpen = useCallback(async (open: boolean) => {

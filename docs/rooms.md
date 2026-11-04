@@ -18,12 +18,35 @@ Shared by all seven games; the pure parts are in `src/utils/roomSeats.ts` (teste
 - **Away players are dimmed during a game.** `App` fills `AwayContext` (`src/design/roomCodeContext.ts`) with the ids and names of away seats; the shared `Token` dims itself to 0.45 and reads out "away" by name (names are unique in a room), which covers Clocktower, Skull, Spyfall and the Fake Artist result. Lists that don't use `Token` call `useIsAway()` themselves (What On Earth's standings and turn list, Fake Artist's turn chips). Harmonies already marked away seats; Two Rooms shows no player list. The context is empty in lobbies, which dim away seats themselves.
 - **Not done:** a game still waits on an away player's turn (only Harmonies can skip one); two phones that claim the same seat at once both become that player.
 
-## Open rooms (temporary, #251)
+## Open rooms (#251, #260)
 
-- **Listing.** In every game's lobby the host has a **List** pill in the top bar (`OpenRoomSwitch` in `App.tsx`: one part over all lobbies, left of the lobby's icons, at the right edge in DC's). It writes `open: <time>` on the room (`setRoomOpen`).
-- **The index.** While the room is open, in its lobby and not solo, the host's phone keeps `openRooms/<code>`: game, Clocktower script, host's name, players, most players, when opened (`openRoomEntry` in `utils/openRooms.ts`, written by `useGame` through `hooks/openRoomsStore.ts`). Firebase removes it when the host's phone drops (onDisconnect) and it's written again on reconnect. It goes when the game starts, the pill is turned off, or the room is deleted (`removeRoom`, both sweeps).
-- **Home.** The line under the code reads "Your host can read it out, or see open rooms (N)". The link opens `OpenRoomsView`: newest first, full rooms left out (`listOpenRooms`). A tap fills in the code on the usual Join screen, so names, seats and errors work as before.
-- Built without design at the user's ask, until Claude Design's round (brief written 2026-11-04): its answer replaces the pill, the link and the list. Like rooms, anyone can read and write the list until there are logins.
+Built from design's round (`design_handoff_party_games/final_A/open-rooms/`: `SPEC.md`, `Open Rooms v2.html` for
+Home, the list and Join, `Open Rooms.html` §3–4 for the lobby).
+
+- **Listing.** The host's switch, "List in Open rooms", is the first row above each lobby's settings (`ListingRow` in
+  `components/openRooms/Listing.tsx`); everyone sees a **Listed** chip after the lobby's name in its top strip
+  (`ListedChip`), and the other players a read-only row while it's listed. Off by default. The switch writes
+  `open: <time>` on the room (`setRoomOpen`); when the game starts the host's phone clears it, so the next lobby starts
+  unlisted. App provides the state through `ListingContext` (`useListingState`): `off`, `on`, `full` (every seat taken)
+  or `offline` (the host's phone, or for players the host's seat, is disconnected). Full and offline keep the switch on
+  and come back by themselves. At 375 × 667 the sub-line shows only for full and offline.
+- **Where it sits.** `LobbyLayout` (Fake Artist, Skull, What On Earth, Spyfall, Two Rooms, Harmonies) and TopStrip carry
+  both parts, as does Clocktower's séance (and Prey's). DC, The Rework, 7 Wonders Duel and Middle-earth place them
+  themselves, in their own face (`ListingSkin`). Design's rule puts the chip after the room code in the top strip; no
+  lobby's strip shows the code, so it follows the lobby's name there.
+- **The index.** While the room is listed, in its lobby and not solo, the host's phone keeps `openRooms/<code>`: game,
+  Clocktower script, host's name, players, most players (`listingMax`: the join limit, Clocktower 15), when listed
+  (`openRoomEntry`, written by `useGame` through `hooks/openRoomsStore.ts`). Firebase removes it when the host's phone
+  drops and it's written again on reconnect. A full room's entry stays, marked `full` by `listOpenRooms`; the list
+  hides it (`joinable`).
+- **Home.** The place card's helper line ends in the Open rooms pill: the newest three hosts' tokens, "N open" (or
+  "Open rooms"), a chevron. It opens `OpenRoomsView` (`components/openRooms/Rooms.tsx`): tickets, newest first, live;
+  times refresh every 30 s. A room that leaves shows why ("Just filled · leaving the list", "Just started", "No longer
+  listed": a gone room's phase is read once to tell), holds 1.2 s and collapses. A tap reads the room's phase, listing
+  and seats first (`whyDead`); a dead one is marked the same way with a toast, and Join never opens. Otherwise Join
+  opens with the code arriving filled and the room named on the place card. None open: an empty dashed ticket and
+  "Enter a room code", back to Home with the first box focused.
+- Motion is `design/motion-openrooms.css`. Like rooms, anyone can read and write the list until there are logins.
 
 ## Solo test mode
 

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { C, T, RADIUS, chalkA } from '../tokens'
 import { useGameTheme } from '../theme'
 import { sanitizeCode } from '../utils'
@@ -10,7 +11,7 @@ import { sanitizeCode } from '../utils'
  * anything outside the room-code alphabet (so 0 O 1 I never get in).
  */
 export function CodeEntry({
-  value, onChange, onComplete, error, compact, autoFocus, label = 'Room code', boxWidth, boxHeight,
+  value, onChange, onComplete, error, compact, autoFocus, label = 'Room code', boxWidth, boxHeight, cascade,
 }: {
   value: string
   onChange: (code: string) => void
@@ -23,6 +24,8 @@ export function CodeEntry({
   boxWidth?: number
   /** Home (HV4 place card): 58 */
   boxHeight?: number
+  /** Open rooms: a code filled from a ticket arrives left to right, 40 ms apart (motion-openrooms.css) */
+  cascade?: boolean
 }) {
   const { lamp } = useGameTheme()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -49,7 +52,7 @@ export function CodeEntry({
             display: 'flex', alignItems: 'center', justifyContent: 'center', marginLeft: i === 3 ? 14 : 0, flex: 'none',
           }}>
             {ch ? (
-              <span style={{ ...T.code, fontSize: charSize, lineHeight: `${charSize + 4}px`, letterSpacing: 0, color: C.chalk }}>{ch}</span>
+              <span className={cascade ? 'pg-or-char' : undefined} style={{ '--pg-i': i, ...T.code, fontSize: charSize, lineHeight: `${charSize + 4}px`, letterSpacing: 0, color: C.chalk } as CSSProperties}>{ch}</span>
             ) : isActive ? (
               <span style={{ width: 2, height: compact ? 22 : 28, background: C.chalk }} />
             ) : (

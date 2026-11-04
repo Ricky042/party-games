@@ -1,0 +1,57 @@
+/* motion-openrooms.css — Open rooms (design_handoff_party_games/final_A/open-rooms, SPEC "Motion"). Import after motion.css.
+   Transforms and opacity only, except the list's space opening for a new ticket (its own row's height). */
+
+/* Lobby: the Listed chip comes in (260 ms, fade + slide from −6 px) and goes out the reverse (180 ms). */
+.pg-listed-chip-in { animation: pg-listed-chip-in 260ms var(--pg-ease-out) both; }
+.pg-listed-chip-out { animation: pg-listed-chip-out 180ms var(--pg-ease-out) both; }
+@keyframes pg-listed-chip-in { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+@keyframes pg-listed-chip-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(-6px); } }
+/* While listed, the icon's outer arcs breathe 1 → .5 → 1 over 2.4 s. */
+.pg-listed-idle { animation: pg-listed-idle 2400ms ease-in-out infinite; }
+@keyframes pg-listed-idle { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+/* The switch's knob: 180 ms. */
+.pg-listing-knob { transition: left 180ms var(--pg-ease-out), background-color 180ms var(--pg-ease-out); }
+.pg-listing-switch { transition: background-color 180ms var(--pg-ease-out), box-shadow 180ms var(--pg-ease-out); }
+
+/* Home: the pill's count — the old number slides up 8 px and fades, the new one slides in from below (260 ms). */
+.pg-or-count-in { animation: pg-or-count-in 260ms var(--pg-ease-out) both; }
+.pg-or-count-out { animation: pg-or-count-out 260ms var(--pg-ease-out) both; }
+@keyframes pg-or-count-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes pg-or-count-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-8px); } }
+/* The newest host's token scales .6 → 1 at the left while the others shift right 14 px (260 ms). */
+.pg-or-token-new { animation: pg-or-token-new 260ms var(--pg-ease-out) both; }
+.pg-or-token-shift { animation: pg-or-token-shift 260ms var(--pg-ease-out) both; }
+@keyframes pg-or-token-new { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+@keyframes pg-or-token-shift { from { transform: translateX(-14px); } to { transform: none; } }
+
+/* Open rooms: a ticket pressed (90 ms, .98). */
+.pg-or-ticket { transition: transform 90ms var(--pg-ease-out); }
+.pg-or-ticket:active { transform: scale(.98); }
+/* A new room: the list's space opens 0 → 90 px in 260 ms, then the ticket fades in and drops 6 px → 0 in 180 ms. */
+.pg-or-arrive { animation: pg-or-open 260ms var(--pg-ease-inout) both; overflow: hidden; }
+.pg-or-arrive > * { animation: pg-or-drop 180ms var(--pg-ease-out) 260ms both; }
+@keyframes pg-or-open { from { height: 0; margin-top: -10px; } to { height: 80px; margin-top: 0; } } /* 80 ticket + the list's 10 gap = 90 */
+@keyframes pg-or-drop { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+/* A room leaving: its colours change (180 ms), it holds 1.2 s, then collapses in 260 ms. */
+.pg-or-leaving svg path, .pg-or-leaving svg rect, .pg-or-leaving svg line { transition: fill 180ms var(--pg-ease-out), stroke 180ms var(--pg-ease-out); }
+.pg-or-collapse { animation: pg-or-collapse 260ms var(--pg-ease-inout) both; overflow: hidden; }
+@keyframes pg-or-collapse { from { height: 80px; opacity: 1; } to { height: 0; margin-top: -10px; opacity: 0; } }
+/* Empty ↔ list: 180 ms crossfade. */
+.pg-or-fade { animation: pg-or-fade 180ms var(--pg-ease-out) both; }
+@keyframes pg-or-fade { from { opacity: 0; } to { opacity: 1; } }
+/* Join from a ticket: the six characters appear left to right, 40 ms apart, each a 120 ms fade. */
+.pg-or-char { animation: pg-or-fade 120ms var(--pg-ease-out) calc(var(--pg-i, 0) * 40ms) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pg-listed-chip-in, .pg-or-count-in, .pg-or-token-new, .pg-or-fade { animation: pg-or-fade 120ms linear both; }
+  .pg-listed-chip-out, .pg-or-count-out { animation: pg-or-fade-out 120ms linear both; }
+  .pg-listed-idle, .pg-or-token-shift { animation: none; }
+  .pg-listing-knob, .pg-listing-switch { transition: none; }
+  .pg-or-ticket, .pg-or-ticket:active { transition: none; transform: none; }
+  .pg-or-arrive { animation: pg-or-fade 120ms linear both; }
+  .pg-or-arrive > * { animation: none; }
+  .pg-or-leaving svg path, .pg-or-leaving svg rect, .pg-or-leaving svg line { transition: none; }
+  .pg-or-collapse { animation: pg-or-fade-out 120ms linear both; }
+  .pg-or-char { animation: pg-or-fade 120ms linear both; }
+}
+@keyframes pg-or-fade-out { from { opacity: 1; } to { opacity: 0; } }

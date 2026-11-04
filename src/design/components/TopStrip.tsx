@@ -4,6 +4,7 @@ import { Icon } from '../icons'
 import { useGameTheme } from '../theme'
 import { formatClock } from '../utils'
 import { useStripRoomCode } from '../roomCodeContext'
+import { ListedChip } from '../../components/openRooms/Listing'
 
 export interface StripClock {
   secondsLeft: number
@@ -36,9 +37,12 @@ export function TopStrip({
         <span style={{ ...T.label, fontSize: 15, fontWeight: 620, color: C.chalk, lineHeight: '20px', whiteSpace: 'nowrap' }}>
           {shortName}
         </span>
-        <span style={{ ...T.label, fontSize: 15, fontWeight: 450, color: C.smoke, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <span style={{ ...T.label, fontSize: 15, fontWeight: 450, color: C.smoke, flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {phase}
         </span>
+        {/* Open rooms: in a listed lobby, the Listed chip follows the phase (nothing outside a lobby) */}
+        <ListedChip />
+        <span style={{ flex: 1 }} />
         {roomCode && (
           <span aria-label={'Room code ' + roomCode.split('').join(' ')} style={{ ...T.tally, fontSize: 12, lineHeight: '16px', fontWeight: 600, letterSpacing: '0.08em', color: C.smoke, padding: '2px 6px', borderRadius: 6, border: '1px solid ' + chalkA(0.22), flex: 'none' }}>
             {roomCode}

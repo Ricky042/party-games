@@ -68,12 +68,12 @@ Built 2026-11-04 from the user's build spec (`docs/data/rework/build-spec.pdf`);
 
 ## Most recent work
 
+- **2026-11-05:** Open rooms built from Claude Design's round: the pill on Home's place card, the list as tickets (live, a left room says why), Join filled from a ticket, and the List switch and Listed chip in all eleven lobbies (#260, replacing #251). Next: try it with two real phones, then the backend and logins.
 - **2026-11-05:** Tutorials: Development tools › Tutorials lists every game; Duel for Middle-earth's is built (21 steps on the real screens, a scripted Priya, four guided moves, then play on), its guide drawn without design at the user's ask (#257). Next: try it on a phone, then Clocktower's shared flow with Trouble Brewing (`docs/tutorials.md`).
 - **2026-11-04:** The Rework, second round: Batman's destroy fixed (the 10-card floor missed the cards played), the Pack as JLD's picture tiles, ↻ SEE steady, no Training toast on your own turn (#256).
 - **2026-11-04:** The Rework after playing it: Super-Villains as trophies with a reward, Transform chosen as you play the card (into your hand), no clearing the Pack, Accelerate unlimited; the base game's type colours, a bigger zoomed card, ↻ SEE, JLD's transform takeover, undo on the Pack (#255).
 - **2026-11-04:** The Rework's motion in full (every row of design's timing tables) and its art: the user's picks for all 158 cards (#253, #254).
 - **2026-11-04:** The Rework in its own look, Direct Edition, built in full from Claude Design's handoff: card faces with sources, pips and the price now, the wheel, the draft, the Pack at 4–12, Transform from the table, the card call, the beats, the end, a masked rookie per seat (#252). Every card at `/#/rework-cards`.
-- **2026-11-04:** Open rooms, temporary until design answers: a host lists the lobby with the List pill, Home's "see open rooms" shows the list, and a tap joins (#251). Needs `firebase deploy --only database`. Next: design's answer, then the backend and logins.
 - **2026-11-04:** The Rework, a game of its own on More games (the user's DC redesign): the Backstory draft, the Pack, pips, all 15 keywords, Transform, 158 cards, 14 Super-Villains, six seats, a motion lab at `/#/dc-lab/rework` (#241).
 
 - **2026-11-03:** DC: Play All one card at a time again (hand stays, drawn cards dealt first); a watched buy flies as an upright card; a hit that did nothing says "didn’t affect you"; an attack you closed never comes up again; away players are always waited for; a watching phone with a dead connection reconnects; the ribbon's newest card stays inside it; revealed hands are shown (Sinestro and the rest); the recap and news panel come at once (#234). The connection and double-attack fixes are untested on real phones.
