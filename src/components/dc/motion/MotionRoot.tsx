@@ -65,7 +65,7 @@ export const MotionRoot = forwardRef<MotionRootHandle, {
           onSkip()
           // A mouse press that lands here and is released over what the skip uncovered (a button) never becomes a click:
           // the press and the release have different targets. Click that button for it, as a touch tap already does.
-          if (e.pointerType !== 'mouse') return
+          if (e.pointerType !== 'mouse' || e.button !== 0) return
           window.addEventListener('pointerup', up => {
             const t = document.elementFromPoint(up.clientX, up.clientY)
             const b = t?.closest('button, [role="button"]')
