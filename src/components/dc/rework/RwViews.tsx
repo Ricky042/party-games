@@ -2,7 +2,7 @@
 // your hand (08–09), the Pack (11–12, 07), a card read in full (10, 13, 21), watching (18), the toast and the clear
 // confirm. Each screen is one flex column from the safe top to the bar; the block marked flex gives way. The motion
 // layer's anchors (data-dc) are the DC game's own names, so its beats land on these screens unchanged.
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type React from 'react'
 import type { CardFaceData } from '../types'
 import type { RwSource } from '../../../types/dc'
@@ -158,9 +158,23 @@ export function RwLabel({ children, note, onInk }: { children: React.ReactNode; 
 
 /** A toast: ink, gold border, the mark, a title and a line. Holds 2.4 s or until a tap. */
 export function RwToast({ mark = 'transform', title, line, onDone }: { mark?: Parameters<typeof Mark>[0]['k']; title: string; line: string; onDone?: () => void }) {
-  useEffect(() => { if (!onDone) return; const t = window.setTimeout(onDone, 2400); return () => clearTimeout(t) }, [onDone])
+  const [leaving, setLeaving] = useState(false)
+  const done = useLatest(onDone)
+  const box = useRef<HTMLDivElement>(null)
+  // holds 2.4 s or a tap, then leaves: it fades as its room folds away (260 In), so what's under it slides up
+  useEffect(() => { const t = window.setTimeout(() => setLeaving(true), 2400); return () => clearTimeout(t) }, [])
+  useEffect(() => {
+    if (!leaving) return
+    const el = box.current
+    const reduced = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || !!el?.closest('[data-dc-reduced]')
+    const dur = reduced ? 150 : 260
+    if (el) el.animate(reduced ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1, height: el.offsetHeight + 'px', marginBottom: '0px' }, { opacity: 0, height: '0px', marginBottom: '-10px', paddingTop: '0px', paddingBottom: '0px', borderWidth: '0px' }],
+      { duration: dur * 1.25, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' })
+    const t = window.setTimeout(() => done.current?.(), dur * 1.25)
+    return () => clearTimeout(t)
+  }, [leaving, done])
   return (
-    <div role="status" onClick={onDone} className="dc-anim rw-rise dc-ease-out" style={{ flex: 'none', ...{ '--d': '240ms' } as React.CSSProperties, background: rw.ink, color: rw.card, border: '2px solid ' + rw.gold, borderRadius: 6,
+    <div ref={box} role="status" onClick={() => setLeaving(true)} className={leaving ? undefined : 'dc-anim rw-rise dc-ease-out'} style={{ flex: 'none', overflow: 'hidden', boxSizing: 'border-box', ...{ '--d': '240ms' } as React.CSSProperties, background: rw.ink, color: rw.card, border: '2px solid ' + rw.gold, borderRadius: 6,
       padding: '8px 10px', boxShadow: '3px 3px 0 rgba(0,0,0,.35)', display: 'flex', gap: 9, alignItems: 'center', cursor: onDone ? 'pointer' : undefined }}>
       <Mark k={mark} size={28} col={rw.gold} sw={2.4} />
       <div style={{ minWidth: 0 }}>
@@ -209,7 +223,7 @@ export function ClearSheet({ names, deal, onClear, onKeep }: { names: string[]; 
 export interface RwHandProps {
   seats: RwSeat[]; onSeat: (id: string) => void; onLog: () => void
   chips: RwChipData[]; onChip: (key: string) => void
-  table: RwTableCard[]; lit: RwSource[]; power: number; note: string; onTable: (key: string) => void; onFlip: (key: string) => void
+  table: RwTableCard[]; lit: RwSource[]; power: number; note: string; onTable: (key: string) => void
   hand: { key: string; card: CardFaceData }[]; onCard: (key: string) => void
   deck: number; discard: number
   onUndo?: () => void; onPlayAll?: () => void; playingAll?: boolean; onPack: () => void
@@ -225,7 +239,7 @@ export function RwHandView(p: RwHandProps) {
       <RwStrip seats={p.seats} onSeat={p.onSeat} onLog={p.onLog} />
       <RwChips chips={p.chips} onOpen={p.onChip} />
       {p.clear}
-      <RwBand cards={p.table} lit={p.lit} power={p.power} note={p.note} onCard={p.onTable} onFlip={p.onFlip} />
+      <RwBand cards={p.table} lit={p.lit} power={p.power} note={p.note} onCard={p.onTable} />
       {p.toast}
       <RwLabel note={<><span data-dc="deck">Deck <RollingNumber value={p.deck} flash /></span> · <span data-dc="discard">Discard <RollingNumber value={p.discard} flash /></span></>}>
         Your hand · <RollingNumber value={p.hand.length} />
@@ -325,9 +339,11 @@ export function RwPackView(p: RwPackProps) {
 }
 
 /** The Pack's bar: BOUGHT · names, END TURN 150. */
-export function PackBar({ bought, onEnd, wait }: { bought: string; onEnd?: () => void; wait?: string }) {
+export function PackBar({ bought, onEnd, wait, onUndo, onHand, handCount }: { bought: string; onEnd?: () => void; wait?: string; onUndo?: () => void; onHand?: () => void; handCount?: number }) {
   return (
     <>
+      {onUndo ? <SecondaryButton tight onPress={onUndo}>↶</SecondaryButton> : null}
+      {onHand ? <div data-dc="yourHand" style={{ display: 'flex' }}><SecondaryButton tight onPress={onHand}>← Hand {handCount ?? ''}</SecondaryButton></div> : null}
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 3, color: rw.card }}>
         <small style={{ ...body(11, 700, { lineHeight: 1 }), letterSpacing: '.08em', color: rw.mutedOnInk }}>BOUGHT</small>
         <span style={{ ...body(14, 600, { lineHeight: 1.2 }), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{bought}</span>
@@ -365,12 +381,15 @@ export function CoverBand({ tone, title, children, lock }: { tone: 'alarm' | 'in
   )
 }
 
-export function RwReadView({ card, back, where, power, hint, priceLine, action, waiting, bands }: {
+export function RwReadView({ card, back, where, power, hint, priceLine, action, waiting, bands, other }: {
   card: CardFaceData; back: { label: string; onPress: () => void }; where: string; power?: number; hint?: string; priceLine?: React.ReactNode
   action?: { label: string; onPress: () => void } | null; waiting?: React.ReactNode; bands?: React.ReactNode
+  /** a two-faced card: turn it over to read the other face, and back */
+  other?: { label: string; onPress: () => void }
 }) {
   const short = isShort()
-  const w = short ? 262 : viewW() >= 430 ? 330 : 304
+  // as wide as the phone allows (a short phone gives the art less height, not the card less width)
+  const w = Math.min(440, viewW() - (short ? 48 : 32))
   return (
     <DcFrame on="ink">
       <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 8, color: rw.card }}>
@@ -382,9 +401,12 @@ export function RwReadView({ card, back, where, power, hint, priceLine, action, 
       </div>
       <div style={{ flex: '1 1 0', display: 'flex', justifyContent: 'center', alignItems: 'flex-start', minHeight: 0 }}>
         <div data-dc="cover" className="dc-anim dc-fly dc-ease-out" style={{ display: 'flex', maxHeight: '100%', ...{ '--d': '280ms', '--k0': 0.5, '--o0': 0 } as React.CSSProperties }}>
-          <RwCover card={card} width={w} bands={bands} />
+          <RwCover key={card.id} card={card} width={w} bands={bands} artMax={w} style={{ animation: other ? 'rwTurnB 260ms cubic-bezier(.2,.8,.2,1) both' : undefined }} />
         </div>
       </div>
+      {other ? (
+        <button onClick={other.onPress} style={{ flex: 'none', alignSelf: 'center', minHeight: 44, padding: '0 16px', border: '2.5px solid ' + rw.card, borderRadius: 22, background: 'transparent', color: rw.card, ...disp(16), cursor: 'pointer' }}>{other.label}</button>
+      ) : null}
       {priceLine}
       {hint ? <div style={{ flex: 'none', color: rw.mutedOnInk, ...body(12.5, 600, { lineHeight: 1.3 }), textAlign: 'center', whiteSpace: 'pre-line' }}>{hint}</div> : null}
       <BottomBar>

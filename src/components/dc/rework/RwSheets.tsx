@@ -185,7 +185,7 @@ export function RwMenuView({ seats, onSeat, onLog, roomCode, backstories, onCard
 // ── 34 · Keywords ──
 
 export const RW_KEYWORDS: { mark: MarkId | 'sub'; name: string; line: string }[] = [
-  { mark: 'transform', name: 'Transform X', line: 'Pay X while it’s in play: it flips for good. The back works from its next play.' },
+  { mark: 'transform', name: 'Transform X', line: 'Play it with X Power made: flip it for good, into your hand, instead of playing it.' },
   { mark: 'rally', name: 'Rally type', line: 'A bonus if you’ve already played a card of that type this turn.' },
   { mark: 'duo', name: 'Duo name', line: 'A bonus if that card (either face) is in play.' },
   { mark: 'attack', name: 'Attack', line: 'Hits each foe. Each may discard one Defend card to ignore it.' },
@@ -198,7 +198,7 @@ export const RW_KEYWORDS: { mark: MarkId | 'sub'; name: string; line: string }[]
   { mark: 'conquer', name: 'Conquer', line: 'A bonus when you defeat a Super-Villain this turn.' },
   { mark: 'corrupt', name: 'Corrupt', line: 'Take a Weakness for a bonus.' },
   { mark: 'ritual', name: 'Ritual', line: 'Set aside; works at the start of your next turn.' },
-  { mark: 'accelerate', name: 'Accelerate', line: 'Also play the top card of your deck (3 a turn).' },
+  { mark: 'accelerate', name: 'Accelerate', line: 'Also play the top card of your deck.' },
   { mark: 'mutate', name: 'Mutate', line: 'Choose one of two; both with another Metahuman played.' },
 ]
 

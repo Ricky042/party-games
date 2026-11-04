@@ -68,6 +68,7 @@ Built 2026-11-04 from the user's build spec (`docs/data/rework/build-spec.pdf`);
 
 ## Most recent work
 
+- **2026-11-04:** The Rework after playing it: Super-Villains as trophies with a reward, Transform chosen as you play the card (into your hand), no clearing the Pack, Accelerate unlimited; the base game's type colours, a bigger zoomed card, ↻ SEE, JLD's transform takeover, undo on the Pack (#255).
 - **2026-11-04:** The Rework's motion in full (every row of design's timing tables) and its art: the user's picks for all 158 cards (#253, #254).
 - **2026-11-04:** The Rework in its own look, Direct Edition, built in full from Claude Design's handoff: card faces with sources, pips and the price now, the wheel, the draft, the Pack at 4–12, Transform from the table, the card call, the beats, the end, a masked rookie per seat (#252). Every card at `/#/rework-cards`.
 - **2026-11-04:** Open rooms, temporary until design answers: a host lists the lobby with the List pill, Home's "see open rooms" shows the list, and a tap joins (#251). Needs `firebase deploy --only database`. Next: design's answer, then the backend and logins.

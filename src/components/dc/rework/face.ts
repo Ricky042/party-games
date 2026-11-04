@@ -26,15 +26,15 @@ export function rwStatic(c: DcCard): RwFaceData {
   if (r?.rarity === 'backstory') out.backstory = true
   if (r?.deploy) out.kept = 'deploy'
   else if (r?.ritual) out.kept = 'ritual'
-  if (c.id.startsWith('rw') && ART_IMAGES.has(c.id)) out.art = true
+  if (ART_IMAGES.has(c.id)) out.art = true
   return out
 }
 
 const RAMPAGE = /"op":"rampage","x":(\d+)/
 
-/** A face as `pid` has it now: counters and Mods on the card; for the turn's player's cards in play, the ↻ tab and
- *  the Rampage meter. `place`: 'pack' adds the price now; 'play' (in play this turn) adds the tab and the meter. */
-export function rwLive(st: DcState, pid: string, inst: string, face: CardFaceData, place?: 'pack' | 'play'): CardFaceData {
+/** A face as `pid` has it now: counters and Mods on the card. `place`: 'pack' adds the price now; 'play' (in play this
+ *  turn) the Rampage meter; 'hand' the ↻ tab of a Transform card that can flip as it's played (its cost made). */
+export function rwLive(st: DcState, pid: string, inst: string, face: CardFaceData, place?: 'pack' | 'play' | 'hand'): CardFaceData {
   const c = cardOf(inst)
   const data: RwFaceData = { ...(face.rw ?? rwStatic(c)) }
   const p = st.players[pid]
@@ -51,9 +51,11 @@ export function rwLive(st: DcState, pid: string, inst: string, face: CardFaceDat
     const played = pipsPlayed(st)
     if (c.rw?.pips && rwPipSources(c).some(s => played.has(s))) data.lit = true
   }
-  if (place === 'play' && t && t.pid === pid) {
+  if (place === 'hand' && t && t.pid === pid) {
     const cost = transformCost(st, pid, inst)
     if (cost !== null) data.flip = { cost, ready: cost <= t.power }
+  }
+  if (place === 'play' && t && t.pid === pid) {
     const m = RAMPAGE.exec(JSON.stringify(c.rw?.fx ?? []))
     if (m) data.rampage = { x: Number(m[1]), now: powerMade(st) }
   }

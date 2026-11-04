@@ -604,7 +604,9 @@ export function CharactersView(p: {
  *  (Transform) or plain (Revert). Waits for the button. Reduced motion: motion-dc.css drops the travel. */
 export function TransformView(p: { kind: 'transform' | 'revert'; from: CardFaceData; to: CardFaceData | null; captions: string[]; action: string; onDone: () => void
   /** your score pile's count, under the seal mark */
-  sealed?: number }) {
+  sealed?: number
+  /** the Rework: no score pile, so no seal medal */
+  medal?: false }) {
   const tf = p.kind === 'transform'
   const short = viewH() < 740
   // round 3 §5: the medal's count rolls as the old card goes in (Transform 7 → 8 at +1500); a Revert takes the card in
@@ -679,7 +681,7 @@ export function TransformView(p: { kind: 'transform' | 'revert'; from: CardFaceD
             <div style={{ position: 'absolute', right: 10, top: '35%', width: 180, fontFamily: font.display, fontSize: 22, lineHeight: 1.1, color: night.mystic, textAlign: 'center' }}>NOTHING TO GAIN: NONE LEFT</div>
           )}
           {/* the seal medal, hot: the old card drops into it (Transform), the base card rises out of it (Revert) */}
-          <div aria-hidden style={{ position: 'absolute', left: 24, bottom: 4, zIndex: 3 }}>
+          <div aria-hidden style={{ position: 'absolute', left: 24, bottom: 4, zIndex: 3, ...(p.medal === false ? { display: 'none' } : {}) }}>
             <div className="dc-anim dc-pop dc-ease-snap" style={{ width: 64, height: 64, borderRadius: '50%', background: night.mysticDeep, border: '2.5px solid ' + night.mystic,
               boxShadow: '0 0 0 6px rgba(143,211,208,.25), 0 0 0 12px rgba(143,211,208,.1), 3px 3px 0 #000', display: 'flex', alignItems: 'center', justifyContent: 'center',
               flexDirection: 'column', ...mo({ '--d': '360ms', '--t': tf ? '1500ms' : '1180ms', '--kp': 1.25 }) }}>

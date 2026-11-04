@@ -84,9 +84,10 @@ export function word(at: At, text: string, o: { size?: number; delay?: number; h
   } as Partial<CSSStyleDeclaration>)
   const delay = o.delay ?? 0, hold = o.hold ?? 900
   anim(el, o.float ? 'float' : 'slam', o.float ? 600 : 220, delay, o.float ? 'out' : 'snap')
-  place(at, el, delay + (o.float ? 600 : 220) + (o.float ? 0 : hold) + (o.sink ? 200 : 0), { dy: o.dy, dx: o.dx })
-  // it sinks away at the end of its hold (NEW PACK!)
-  if (o.sink) window.setTimeout(() => anim(el, 'fade-out', 200, 0, 'in', {}, 'rw-out'), (delay + 220 + hold) * PACE)
+  const out = o.sink ? 200 : 150
+  place(at, el, delay + (o.float ? 600 : 220 + hold + out), { dy: o.dy, dx: o.dx })
+  // at the end of its hold it fades away (NEW PACK! sinks, 200); a floating word has faded already
+  if (!o.float) window.setTimeout(() => { anim(el, 'fade-out', out, 0, 'in', {}, 'rw-out'); el.style.animationFillMode = 'forwards' }, (delay + 220 + hold) * PACE)
 }
 
 /** A bonus tag ("+1 · DRAW 1") flying from `from` to `to` (rwTag), 320 Out. */

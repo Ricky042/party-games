@@ -4,6 +4,7 @@
 import type React from 'react'
 import type { RwSource, RwSubtype } from '../../../types/dc'
 import { rw, disp, num, body } from './theme'
+import { typeColor } from '../tokens'
 
 export type Src = RwSource | 'colourless'
 export type Sub = RwSubtype | 'starter' | 'weakness'
@@ -22,13 +23,13 @@ export const WHEEL: RwSource[] = ['street', 'science', 'cosmic', 'magic', 'metah
 
 /** Subtypes keep the DC game's shapes; their colour is in the mark and the art's silhouette (call 4). */
 export const SUB: Record<Sub, { n: string; c: string; d: string }> = {
-  hero: { n: 'Hero', c: '#1c7abb', d: 'M12 1.5L21 4.5V11C21 16.8 17.2 20.6 12 22.5C6.8 20.6 3 16.8 3 11V4.5Z' },
-  villain: { n: 'Villain', c: '#8c3287', d: 'M12 .6L13.66 5.82L17.7 2.13L16.53 7.47L21.87 6.3L18.18 10.34L23.4 12L18.18 13.66L21.87 17.7L16.53 16.53L17.7 21.87L13.66 18.18L12 23.4L10.34 18.18L6.3 21.87L7.47 16.53L2.13 17.7L5.82 13.66L.6 12L5.82 10.34L2.13 6.3L7.47 7.47L6.3 2.13L10.34 5.82Z' },
-  superPower: { n: 'Super Power', c: '#da4339', d: 'M12 1.5L22.5 12L12 22.5L1.5 12Z' },
-  equipment: { n: 'Equipment', c: '#daa932', d: 'M12 1.5L21.1 6.75V17.25L12 22.5L2.9 17.25V6.75Z' },
-  location: { n: 'Location', c: '#33854a', d: 'M12 2L22 10V22H2V10Z' },
-  starter: { n: 'Starter', c: '#c5bdb0', d: 'M12 2.5A9.5 9.5 0 1 1 11.99 2.5Z' },
-  weakness: { n: 'Weakness', c: '#aba397', d: 'M2 3.5H22L12 21.5Z' },
+  hero: { n: 'Hero', c: typeColor.hero, d: 'M12 1.5L21 4.5V11C21 16.8 17.2 20.6 12 22.5C6.8 20.6 3 16.8 3 11V4.5Z' },
+  villain: { n: 'Villain', c: typeColor.villain, d: 'M12 .6L13.66 5.82L17.7 2.13L16.53 7.47L21.87 6.3L18.18 10.34L23.4 12L18.18 13.66L21.87 17.7L16.53 16.53L17.7 21.87L13.66 18.18L12 23.4L10.34 18.18L6.3 21.87L7.47 16.53L2.13 17.7L5.82 13.66L.6 12L5.82 10.34L2.13 6.3L7.47 7.47L6.3 2.13L10.34 5.82Z' },
+  superPower: { n: 'Super Power', c: typeColor.superPower, d: 'M12 1.5L22.5 12L12 22.5L1.5 12Z' },
+  equipment: { n: 'Equipment', c: typeColor.equipment, d: 'M12 1.5L21.1 6.75V17.25L12 22.5L2.9 17.25V6.75Z' },
+  location: { n: 'Location', c: typeColor.location, d: 'M12 2L22 10V22H2V10Z' },
+  starter: { n: 'Starter', c: typeColor.starter, d: 'M12 2.5A9.5 9.5 0 1 1 11.99 2.5Z' },
+  weakness: { n: 'Weakness', c: typeColor.weakness, d: 'M2 3.5H22L12 21.5Z' },
 }
 const VPD = 'M12 2.3L14.59 9.24L21.99 9.56L16.18 14.16L18.17 21.29L12 17.2L5.83 21.29L7.82 14.16L2.01 9.56L9.41 9.24Z'
 

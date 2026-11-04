@@ -7,6 +7,7 @@
 import type React from 'react'
 import type { CardFaceData, RwFaceData } from '../types'
 import { rw, disp, num, body, chipTint } from './theme'
+import { typeTint } from '../tokens'
 import { SRC, SUB, Coin, Glyph, Mark, Pips, SubMark, VpMark, TrainBadge, FlipTab, FlipTag, ModTab, PowerTag } from './parts'
 import type { Src } from './parts'
 
@@ -62,14 +63,14 @@ export function Art({ card, sil = 28, style, big }: { card: CardFaceData; sil?: 
 }
 
 /** The type line: subtype mark + word · source glyph(s) (+ word) · VP. */
-export function TypeLine({ card, z = 12, srcWord = true, vp = true, extra, style }: { card: CardFaceData; z?: number; srcWord?: boolean; vp?: boolean; extra?: React.ReactNode; style?: React.CSSProperties }) {
+export function TypeLine({ card, z = 12, srcWord = true, subWord = true, vp = true, extra, style }: { card: CardFaceData; z?: number; srcWord?: boolean; subWord?: boolean; vp?: boolean; extra?: React.ReactNode; style?: React.CSSProperties }) {
   const d = data(card)
   const flipped = !!d.back
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 4, ...body(11, 600, { lineHeight: 1 }), color: flipped ? rw.chrome : rw.muted, whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden', ...style }}>
-      <SubMark sub={d.sub} size={z} /><span>{SUB[d.sub].n}</span>
+      <SubMark sub={d.sub} size={z} />{subWord ? <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{SUB[d.sub].n}</span> : null}
       <span>·</span>{d.src.map(s => <Glyph key={s} s={s} size={z} />)}{srcWord ? <span>{srcName(d.src)}</span> : null}
-      {vp && card.vp !== '' && card.vp !== undefined ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>· <VpMark size={z - 1} />{card.vp}</span> : null}
+      {vp && card.vp !== '' && card.vp !== undefined ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, flex: 'none' }}>· <VpMark size={z - 1} />{card.vp}</span> : null}
       {extra}
     </div>
   )
@@ -86,7 +87,7 @@ function Frame({ card, children, style, pad = 3, border = 2, radius = 6, shadow 
     <div data-dc={dc} onClick={onClick} role={onClick ? 'button' : undefined} aria-label={label}
       style={{ position: 'relative', boxSizing: 'border-box', border: border + 'px solid ' + rw.ink, borderRadius: radius, background: frameBg(d.src), padding: pad, boxShadow: shadow, cursor: onClick ? 'pointer' : undefined, ...style }}>
       <div style={{ position: 'relative', height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', overflow: 'hidden', borderRadius: Math.max(2, radius - 3),
-        border: (border > 2 ? 2 : 1.5) + 'px solid ' + rw.ink, background: d.back ? rw.flip : rw.card, color: d.back ? rw.card : rw.ink }}>
+        border: (border > 2 ? 2 : 1.5) + 'px solid ' + rw.ink, background: d.back ? rw.flip : typeTint[d.sub], color: d.back ? rw.card : rw.ink }}>
         {children}
       </div>
       {over}
@@ -101,9 +102,9 @@ function CostBox({ card, w, size, h, column, pips, pipSize, children }: { card: 
   const lower = !!pr && pr.now < pr.printed
   const shown = pr ? pr.now : card.superVillain || card.cost !== undefined ? card.cost : '–'
   return (
-    <div style={{ flex: 'none', width: w, height: h, position: 'relative', boxSizing: 'border-box', background: d.back ? rw.chrome : rw.white, color: rw.ink, borderRight: '2px solid ' + rw.ink,
+    <div style={{ flex: 'none', width: w, height: h, position: 'relative', boxSizing: 'border-box', background: d.back ? rw.chrome : lower ? rw.gold : rw.white, color: rw.ink, borderRight: '2px solid ' + rw.ink,
       display: 'flex', flexDirection: column ? 'column' : 'row', alignItems: 'center', justifyContent: 'center', gap: column ? 3 : 0 }}>
-      {lower ? <s data-rw="struck" style={{ position: 'absolute', top: 1, right: 2, ...num(Math.max(10, Math.round(size * 0.42)), { fontWeight: 700 }), textDecorationThickness: 1.5 }}>{pr!.printed}</s> : null}
+      {lower ? <s data-rw="struck" style={{ ...num(Math.max(13, Math.round(size * 0.62)), { fontWeight: 800 }), color: rw.stamp, textDecorationThickness: 2.5, textDecorationColor: rw.stamp, lineHeight: 0.9 }}>{pr!.printed}</s> : null}
       <span style={num(size)}>{d.backstory && !card.cost ? '–' : shown}</span>
       {pips ? <Pips pips={d.pips} size={pipSize} lit={d.lit} /> : null}
       {children}
@@ -118,7 +119,8 @@ export function RwTile({ card, short, dc, onClick, style, dim }: { card: CardFac
   const d = data(card)
   return (
     <Frame card={card} dc={dc} onClick={onClick} label={card.name} style={{ height: '100%', minHeight: 58, opacity: dim ? 0.6 : 1, ...style }}
-      over={<>{d.counters ? <TrainBadge n={d.counters} /> : null}{d.mods?.length ? <ModTab names={d.mods.map(m => m.name)} style={{ bottom: -12 }} /> : null}</>}>
+      over={<>{d.counters ? <TrainBadge n={d.counters} /> : null}{d.mods?.length ? <ModTab names={d.mods.map(m => m.name)} style={{ bottom: -12 }} /> : null}
+        {d.flip ? <FlipTab cost={d.flip.cost} ready={d.flip.ready} style={{ top: 4, bottom: 'auto', right: -6 }} /> : null}</>}>
       <div style={{ display: 'flex', alignItems: 'stretch', height: 28, flex: 'none', borderBottom: '2px solid ' + rw.ink }}>
         <CostBox card={card} w={28} size={20} />
         {d.pips?.n ? <span style={{ display: 'flex', alignItems: 'center', padding: '0 3px 0 4px', borderRight: '1.5px solid rgba(26,27,43,.25)' }}><Pips pips={d.pips} size={13} lit={d.lit} /></span> : null}
@@ -166,7 +168,7 @@ export function RwCell({ card, act, dc, onClick, style }: { card: CardFaceData; 
           <Art card={card} sil={18} style={{ flex: 'none', width: 'clamp(26px, 19cqw, 64px)', borderRight: '2px solid ' + rw.ink }} />
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 3, padding: '3px 5px' }}>
             <div style={{ ...disp(16), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.name}</div>
-            <TypeLine card={card} z={11} srcWord={false} />
+            <TypeLine card={card} z={11} srcWord={false} subWord={false} />
             <div className="rw-cell-text" style={{ ...body(12, 700, { lineHeight: 1.18 }), overflow: 'hidden', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2 } as React.CSSProperties}>
               <Rules text={card.text} style={{ fontSize: 12, lineHeight: 1.18 }} />
             </div>
@@ -266,12 +268,13 @@ export function RwCover({ card, width = 300, dc, style, bands, sfx, artMax = 300
   return (
     <Frame card={card} dc={dc} pad={4} border={3} radius={8} shadow="6px 6px 0 #000" style={{ width, maxWidth: '100%', maxHeight: '100%', display: 'flex', flexDirection: 'column', ...style }}>
       <div style={{ display: 'flex', alignItems: 'stretch', height: hh, flex: 'none', borderBottom: '2px solid ' + rw.ink }}>
-        <div style={{ flex: 'none', width: hh, position: 'relative', background: d.back ? rw.chrome : rw.white, color: rw.ink, borderRight: '2px solid ' + rw.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-          {pr && pr.now < pr.printed ? <s style={{ ...num(13, { fontWeight: 700 }), position: 'absolute', top: 2, right: 3 }}>{pr.printed}</s> : null}
+        <div style={{ flex: 'none', width: hh, position: 'relative', background: d.back ? rw.chrome : pr && pr.now < pr.printed ? rw.gold : rw.white, color: rw.ink, borderRight: '2px solid ' + rw.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+          {pr && pr.now < pr.printed ? <s data-rw="struck" style={{ ...num(small ? 14 : 18, { fontWeight: 800 }), color: rw.stamp, textDecorationThickness: 2.5, textDecorationColor: rw.stamp, lineHeight: 0.9 }}>{pr.printed}</s> : null}
           <span style={num(small ? 24 : 31)}>{d.backstory && !card.cost ? '–' : pr ? pr.now : card.cost}</span>
         </div>
         {d.pips?.n ? <span style={{ display: 'flex', alignItems: 'center', padding: small ? '0 4px' : '0 6px', gap: 3 }}><Pips pips={d.pips} size={small ? 14 : 20} lit={d.lit} /></span> : null}
-        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 5, padding: small ? '0 5px' : '0 8px', ...body(small ? 10.5 : 12, 700, { lineHeight: 1 }), minWidth: 0, overflow: 'hidden' }}>
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 5, padding: small ? '0 5px' : '0 8px', ...body(small ? 10.5 : 12.5, 700, { lineHeight: 1 }), minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap' }}>
+          <SubMark sub={d.sub} size={small ? 12 : 16} />{small ? null : <span>{SUB[d.sub].n}</span>}<span>·</span>
           {d.src.map(s => <Glyph key={s} s={s} size={small ? 12 : 16} />)}{small ? null : <span>{srcName(d.src)}</span>}
         </div>
       </div>
@@ -280,12 +283,11 @@ export function RwCover({ card, width = 300, dc, style, bands, sfx, artMax = 300
           <Mark k="transform" size={13} col={rw.chrome} sw={2.6} />FLIPPED · FROM {d.back.toUpperCase()}
         </div>
       ) : null}
-      <div style={{ position: 'relative', flex: '1 1 auto', minHeight: 60, maxHeight: artMax, aspectRatio: '1 / 1', borderBottom: '2px solid ' + rw.ink, overflow: 'hidden', ...(d.back ? { marginTop: 6, borderTop: '2px solid ' + rw.ink } : {}) }}>
+      <div style={{ position: 'relative', alignSelf: 'stretch', width: '100%', flex: '1 1 auto', minHeight: 60, maxHeight: artMax, aspectRatio: '1 / 1', borderBottom: '2px solid ' + rw.ink, overflow: 'hidden', ...(d.back ? { marginTop: 6, borderTop: '2px solid ' + rw.ink } : {}) }}>
         <Art card={card} sil={64} big style={{ position: 'absolute', inset: 0 }} />
         {sfx ? <span style={{ position: 'absolute', left: 10, top: 10, zIndex: 2, fontFamily: "'Bangers', system-ui", fontSize: 30, color: rw.gold, WebkitTextStroke: '1.5px ' + rw.ink, textShadow: '3px 3px 0 ' + rw.ink, transform: 'rotate(-8deg)', paintOrder: 'stroke fill' }}>{sfx}</span> : null}
       </div>
       <div style={{ flex: 'none', ...disp(small ? 22 : 32, { lineHeight: 0.95 }), padding: small ? '6px 8px 2px' : '8px 10px 2px' }}>{card.name}</div>
-      <TypeLine card={card} z={14} vp={false} style={{ padding: '0 10px 4px', fontSize: 12, flex: 'none' }} />
       <div style={{ flex: 'none', padding: small ? '2px 8px 6px' : '4px 10px 10px' }}><Rules text={card.text} style={{ fontSize: small ? 12.5 : 16, lineHeight: 1.25 }} /></div>
       {bands}
       {(d.mods ?? []).map(m => (

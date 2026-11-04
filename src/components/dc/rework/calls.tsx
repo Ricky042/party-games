@@ -39,8 +39,9 @@ export function buildCall(st: DcState, me: string, pr: DcPrompt, selected: strin
       const then = opts.find(o => o.id === 'yes')?.label.replace(/^Gain a Weakness: /, '') ?? ''
       const rest = fxLabel((cardOf(src).rw?.fx ?? []).filter(f => f.op !== 'corrupt'))
       const weak = st.players[me] ? [...st.players[me].hand, ...st.players[me].deck, ...st.players[me].discard].filter(c => cardOf(c).type === 'weakness').length : 0
+      const all = [rest, then].filter(Boolean).join(', ')
       const choices: CallChoice[] = [
-        { key: 'yes', title: 'Corrupt', art: <CorruptArt what={shortFx(then).toUpperCase()} />, line: `A Weakness to your discard pile (−1 VP at the end), then ${then.toLowerCase()}.` },
+        { key: 'yes', title: 'Corrupt', art: <CorruptArt what={shortFx(then).toUpperCase()} />, big: shortFx(all).toUpperCase(), line: `A Weakness to your discard pile (−1 VP at the end), then ${then.toLowerCase()}.` },
         { key: 'no', title: 'Stay clean', big: rest ? shortFx(rest) : '—', line: rest ? `Just the ${rest}. No Weakness.` : 'No Weakness.' },
       ]
       return { ...base, word: 'CORRUPT?', question: 'Take a Weakness for the power?', choices, min: 1, max: 1,
@@ -53,6 +54,20 @@ export function buildCall(st: DcState, me: string, pr: DcPrompt, selected: strin
       choices.push({ key: 'both', title: 'Both!', line: 'Play another Metahuman card first to take A, then B.', off: true, offLine: 'Both needs another Metahuman card played this turn.', wide: true })
       return { ...base, word: 'MUTATE!', choices, min: 1, max: 1, stage: <MutateStage source={source} />,
         confirmLabel: selected[0] ? `TAKE ${selected[0].toUpperCase()} · ${shortFx(opts.find(o => o.id === selected[0])?.label ?? '').toUpperCase()}` : null }
+    }
+    // Transform, chosen as the card is played (rework.ts askTransform): play it, or pay to flip it into your hand
+    if (opts.some(o => o.id === 'transform') && src) {
+      const backId = cardOf(src).rw?.transform?.to ?? ''
+      const cost = Number(/Transform for (\d+)/.exec(opts.find(o => o.id === 'transform')!.label)?.[1] ?? 0)
+      const now = fxLabel(cardOf(src).rw?.fx ?? [])
+      const later = fxLabel(dcCard(backId).rw?.fx ?? [])
+      const choices: CallChoice[] = [
+        { key: 'play', title: 'Play it', big: now ? shortFx(now).toUpperCase() : '—', line: `${cardOf(src).name}’s effect, now.` },
+        { key: 'transform', title: `Transform · ${cost}`, art: <RwMini card={rwFace(st, me, `${backId}#${src.split('#')[1]}`)} w={52} h={76} />,
+          line: `Pay ${cost}: ${dcCard(backId).name} goes into your hand. Play it for ${later ? later.toLowerCase().replace(/^\+/, '+') : 'its effect'}.` },
+      ]
+      return { ...base, word: 'TRANSFORM?', choices, min: 1, max: 1,
+        confirmLabel: selected[0] === 'transform' ? `TRANSFORM · PAY ${cost}` : selected[0] === 'play' ? `PLAY ${cardOf(src).name.toUpperCase()}` : null }
     }
     // Shazam!: flip back for a bonus, or keep it
     if (opts.some(o => o.label.startsWith('Flip back:'))) {

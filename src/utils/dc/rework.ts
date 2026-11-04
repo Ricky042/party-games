@@ -17,7 +17,7 @@ import {
 } from '../../data/dcRwCards'
 import {
   HAND_SIZE, P, answersOf, arr, ask, attack, baseId, beginTurn, canAct, cardOf, clone, copiesOf, dataList, destroy,
-  discardCard, drawLogged, drawRaw, endGame, everyoneFrom, foesOf, gain, gainWeakness, log, optionOf, ownedCards, picked,
+  discardCard, drawLogged, drawRaw, endGame, everyoneFrom, foesOf, gainWeakness, log, optionOf, ownedCards, picked,
   rand, remove, run, show, shuffle, takeFromPlayer, topOfDeck, turnOf,
 } from './core'
 import type { DcBuy, DcRules, PromptIn } from './core'
@@ -312,10 +312,12 @@ function flipBack(st: DcState, pid: string, inst: string): string {
   return next
 }
 
-/** The cost to transform this card now (Alfred's discount taken off), or null if it can't be transformed now. */
+/** The cost to transform this card now (Alfred's discount taken off), or null if it can't be: a Transform card played
+ *  from your hand on your turn (the user's call, 2026-11-04: you choose as you play it, with the Power already made). */
 export function transformCost(st: DcState, pid: string, inst: string): number | null {
   const t = rw(inst)?.transform
-  if (!t || !onTurn(st, pid) || !inPlay(st, pid).includes(inst) || mem(st, `tf_${frontInst(inst)}`)) return null
+  const where = [...P(st, pid).hand, ...(st.turn?.pid === pid ? turnOf(st).played : [])]
+  if (!t || !onTurn(st, pid) || !where.includes(inst) || mem(st, `tf_${frontInst(inst)}`)) return null
   return Math.max(0, t.cost - mem(st, 'tfDisc'))
 }
 
@@ -332,9 +334,9 @@ function doTransform(st: DcState, pid: string, inst: string, free: boolean) {
   if (t.weakness) gainWeakness(st, pid)
 }
 
-/** Pay a card's Transform cost to flip it. */
+/** Pay a card's Transform cost to flip it: a card in your hand flips there; its back goes on being in your hand. */
 export function transformCard(st: DcState, pid: string, inst: string): DcState | null {
-  if (!canAct(st, pid)) return null
+  if (!canAct(st, pid) || !P(st, pid).hand.includes(inst)) return null
   const cost = transformCost(st, pid, inst)
   if (cost === null || cost > turnOf(st).power) return null
   const s: DcState = clone(st)
@@ -343,22 +345,30 @@ export function transformCard(st: DcState, pid: string, inst: string): DcState |
   return s
 }
 
+/** A Transform card played from the hand, with its cost already made: play it, or pay to flip it into your hand (its
+ *  back is played from there later). Asked before anything of the card happens. */
+function askTransform(st: DcState, pid: string, inst: string): boolean {
+  const cost = transformCost(st, pid, inst)
+  const t = st.turn
+  if (cost === null || !t || cost > t.power || mem(st, `auto_${inst}`)) return false
+  const c = cardOf(inst), back = dcCard(rw(inst)!.transform!.to)
+  ask(st, baseId(inst), pid, { [pid]: {
+    kind: 'option', min: 1, max: 1, cards: [], show: [inst],
+    options: [{ id: 'play', label: `Play ${c.name}` }, { id: 'transform', label: `Transform for ${cost}: ${back.name} into your hand` }],
+    text: `${c.name} · Transform ${cost}: play it, or pay ${cost} Power to flip it into ${back.name}, into your hand.`,
+  } }, { card: '_rw', step: 'tfChoice', by: pid, data: { src: inst } })
+  return true
+}
+
 // ── Abilities on the screen: Transform each card in play, clear the Pack ────────────────────────────────────────
 
 export interface RwAbility { key: string; source: string; label: string; ready: boolean; paid?: true }
 
+/** None now: Transform is chosen as a card is played (askTransform), and clearing the Pack is off (the user's call,
+ *  2026-11-04: play until it's empty). The Pack's clear (clearPack) stays in the engine, unoffered. */
 export function rwAbilities(st: DcState, pid: string): RwAbility[] {
-  if (st.set !== 'rework' || !st.turn || st.turn.pid !== pid) return []
-  const out: RwAbility[] = []
-  const can = canAct(st, pid)
-  for (const inst of inPlay(st, pid)) {
-    const cost = transformCost(st, pid, inst)
-    if (cost === null) continue
-    const to = dcCard(rw(inst)!.transform!.to).name
-    out.push({ key: `tf:${inst}`, source: inst, label: `Transform into ${to} · ${cost} Power`, ready: can && cost <= turnOf(st).power })
-  }
-  if (canClearPack(st, pid)) out.push({ key: 'clearPack', source: '', label: 'Clear the Pack: deal a new one', ready: true })
-  return out
+  void st; void pid
+  return []
 }
 
 export function activateRwAbility(st: DcState, pid: string, key: string): DcState | null {
@@ -390,6 +400,11 @@ function locationTriggers(st: DcState, pid: string, inst: string): string[] {
 /** A card is played (from hand, the top of the deck by Accelerate, or a Deployed card kept): note its pips, set off
  *  Locations, then run its effect and any Mods attached to it. */
 function play(st: DcState, pid: string, inst: string) {
+  if (askTransform(st, pid, inst)) return
+  playNow(st, pid, inst)
+}
+
+function playNow(st: DcState, pid: string, inst: string) {
   const t = turnOf(st)
   const p = P(st, pid)
   const c = cardOf(inst)
@@ -493,11 +508,11 @@ function runFx(st: DcState, by: string, src: string, idx: number, fx: RwFx[]) {
       }
       case 'tfDiscount': setMem(st, 'tfDisc', mem(st, 'tfDisc') + f.n); continue
       case 'freeTransform': {
-        const cards = inPlay(st, by).filter(c => c !== src && transformCost(st, by, c) !== null)
+        const cards = p.hand.filter(c => transformCost(st, by, c) !== null)
         if (!cards.length) continue
         return ask(st, baseId(src), by, { [by]: {
           kind: 'choose', min: 0, max: 1, cards, verb: 'TRANSFORM',
-          text: `${cardOf(src).name}: transform a card you have in play without paying its Transform cost.`,
+          text: `${cardOf(src).name}: transform a card in your hand without paying its Transform cost.`,
         } }, goOn('freeTf'))
       }
       case 'twoFace': {
@@ -529,7 +544,7 @@ function runFx(st: DcState, by: string, src: string, idx: number, fx: RwFx[]) {
         power(st, by, countersOn(p, src))
         continue
       case 'accelerate': {
-        if (!t || t.pid !== by || mem(st, 'accel') >= 3) continue
+        if (!t || t.pid !== by) continue
         setMem(st, 'accel', mem(st, 'accel') + 1)
         const top = topOfDeck(st, by)
         log(st, 'accelerate', by, top ?? undefined, undefined, { count: mem(st, 'accel') })
@@ -537,6 +552,7 @@ function runFx(st: DcState, by: string, src: string, idx: number, fx: RwFx[]) {
         p.deck.shift()
         if (cardOf(top).type === 'location') p.locations.push(top)
         else t.played.push(top)
+        setMem(st, `auto_${top}`, 1)
         st.queue.unshift({ k: 'play', pid: by, inst: top }, { k: 'cont', cont: fxCont(by, src, rest, idx) })
         return
       }
@@ -833,7 +849,7 @@ function upkeep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
   }
   // upkeepPaid: discard, then each card kept works again this turn (it's played, without moving)
   for (const c of picked(cont, answers, pid)) discardCard(st, pid, c)
-  for (const c of [...dataList(cont, 'keep')].reverse()) if (p.locations.includes(c)) st.queue.unshift({ k: 'play', pid, inst: c })
+  for (const c of [...dataList(cont, 'keep')].reverse()) if (p.locations.includes(c)) { setMem(st, `auto_${c}`, 1); st.queue.unshift({ k: 'play', pid, inst: c }) }
 }
 
 function endTurnStep(st: DcState): DcCont {
@@ -868,7 +884,8 @@ function cleanUp(st: DcState) {
 /** The top Super-Villain is defeated: into the discard pile (a card of the deck from now on), Conquer bonuses, and the
  *  game ends at once if it was the last. */
 function defeated(st: DcState, pid: string, sv: string) {
-  gain(st, pid, sv, 'silent')
+  // a trophy, never in the deck (the user's call, 2026-11-04): its VP count at the end, its text is a one-time reward
+  P(st, pid).scorePile.push(sv)
   log(st, 'defeat', pid, sv, undefined, { from: 'superVillain' })
   const t = turnOf(st)
   const later = arr<{ src: string; fx: RwFx[] }>(t.later)
@@ -878,6 +895,8 @@ function defeated(st: DcState, pid: string, sv: string) {
   }
   for (const l of later) log(st, 'conquer', pid, l.src, undefined, { note: fxLabel(arr<RwFx>(l.fx)) })
   st.queue.unshift(...later.map(l => ({ k: 'cont' as const, cont: fxCont(pid, l.src, arr<RwFx>(l.fx), 0) })))
+  // the reward, now, before any Conquer bonus waiting
+  st.queue.unshift({ k: 'cont', cont: fxCont(pid, sv, fxOf(sv), turnOf(st).playedInsts.length) })
 }
 
 // ── Steps ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -889,6 +908,16 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
       case 'draft2': return drafted(st, cont, answers, 2)
       case 'fx': return runFx(st, cont.by, cont.data?.src as string, (cont.data?.idx as number) ?? 0, arr<RwFx>(cont.data?.fx))
       case 'attach': case 'attached': return attachStep(st, cont, answers)
+      case 'tfChoice': {
+        const src = cont.data?.src as string
+        const by = cont.by
+        if (optionOf(cont, answers, by) === 'transform' && transformCost(st, by, src) !== null && remove(turnOf(st).played, src)) {
+          P(st, by).hand.push(src)
+          doTransform(st, by, src, false)
+          return
+        }
+        return playNow(st, by, src)
+      }
       case 'ritual': {
         const src = cont.data?.src as string
         const p = P(st, cont.by)

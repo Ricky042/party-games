@@ -37,7 +37,34 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 254, date: '2026-11-04',
+    decision: 255, date: '2026-11-04',
+    subject: 'The Rework after playing it: Super-Villains as trophies, Transform as you play, no clearing, the base game\u2019s type colours, a bigger zoomed card',
+    changes: [
+      {
+        title: 'Transform as you play the card',
+        was: 'You played the card (and kept its Power), then tapped it on the table to flip it.',
+        what: 'Playing a Transform card with its cost already made asks TRANSFORM?: play it, or pay to flip it, and its back goes into your hand (the front does nothing). Justice League Dark’s takeover shows the flip. A card in hand that can flip now has a ↻ tab.',
+        tries: [{ label: 'Bruce Wayne', lab: 'rework', entry: 'transform', look: 'Run: two Kicks, then Bruce Wayne asks TRANSFORM?; transform: the flip, INTO YOUR HAND, Batman in your hand and 0 Power left.' }],
+      },
+      {
+        title: 'Super-Villains are trophies',
+        was: 'A defeated Super-Villain went into your deck and kept helping you.',
+        what: 'It goes beside you (your cards’ S-V tab) and never into the deck: its text is a one-time reward, its VP count at the end.',
+        tries: [{ label: 'Defeat Ra’s al Ghul', lab: 'rework', entry: 'villain', look: 'Run: Ra’s al Ghul’s reward (+3 Power, draw 1) and Kilowog’s Conquer; your cards (YOU › Your cards) show him under S-V, not in your discard.' }],
+      },
+      {
+        title: 'The cards: type colours, the zoomed card, the price',
+        was: 'Every face was card-coloured; the zoomed card left a white strip beside its art; a lower price was a small grey strike.',
+        what: 'Each face is tinted by its type as in the base game, its frame still its source. Read in full, the card is wider, the art fills it, the type and source sit top right, and ↻ SEE turns it over. A lower price shows the old one struck in red on a gold box.',
+        tries: [
+          { label: 'Bruce Wayne read in full', lab: 'rework', entry: 'transform', look: 'Before Run, hide the panel and tap Bruce Wayne: the art fills the card; ↻ SEE BATMAN turns it over, ↻ SEE BRUCE WAYNE back.' },
+          { label: 'A lower price', lab: 'rework', entry: 'pips', look: 'Run: Bruce Wayne’s box turns gold, 5 under a red struck 6.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 254, hash: '6ba98a4', date: '2026-11-04',
     subject: 'The Rework: its motion in full, as design timed it, and the art picked for every card',
     changes: [
       {
@@ -53,7 +80,6 @@ export const COMMIT_CHANGES: CommitChanges[] = [
         what: 'A flip turns the card in with a cobalt flash; a new Pack is dealt face down from the deck and flips card by card; clearing sweeps the cards away first; Accelerate draws speed lines; Rampage fills its meter and shakes the burst; bonus tags fly to the Power; the draft’s pass slides your two cards to your left; a card call dips the panel you tap and drops the panels before the answer goes.',
         tries: [
           { label: 'The flip', lab: 'rework', entry: 'transform', look: 'Run: Bruce Wayne turns over to Batman with a cobalt flash, then FLIPPED!.' },
-          { label: 'Clear, then a new Pack', lab: 'rework', entry: 'stall', look: 'Hide the panel, go to the Pack, CLEAR, CLEAR & DEAL 8: the cards sweep to the main deck, then NEW PACK! and eight cards dealt face down and flipped one by one.' },
           { label: 'Corrupt, confirmed', lab: 'rework', entry: 'corrupt', look: 'Run, tap CORRUPT (it dips, the tick stamps), CORRUPT · DRAW 2: the panels fall away and the rays drain before it resolves.' },
           { label: 'Accelerate', lab: 'rework', entry: 'accelerate', look: 'Run: speed lines from your deck count, each card zooms onto the table, ZOOM!.' },
         ],
@@ -138,7 +164,6 @@ export const COMMIT_CHANGES: CommitChanges[] = [
         what: 'The Pack is 2 cards a player and never refills until it’s empty; then a new one is dealt at the end of the turn. At the start of your turn, with half or less left, you may clear it.',
         tries: [
           { label: 'Bought out', lab: 'rework', entry: 'pack', look: 'Run. The two cards go, leaving dashed gaps; END TURN deals 8 new ones.' },
-          { label: 'Clear the Pack', lab: 'rework', entry: 'stall', look: 'Before Run, the ink banner offers CLEAR (and a confirm). Run: 8 new cards.' },
         ],
       },
     ],

@@ -55,7 +55,8 @@ function rwFaceOf(c: ReturnType<typeof dcCard>): CardFaceData {
   const pw = r.fx.length === 1 && r.fx[0].op === 'power' ? r.fx[0].n : undefined
   // (a Super-Villain's First Appearance is drawn in its own band on the reveal, and noted under it read in full)
   return {
-    id: c.id, name: c.name, type: c.type, cost: c.cost, vp: c.vp ?? '*', text: c.text, rw: rwStatic(c),
+    // a back shows its front's cost (the same card, turned over)
+    id: c.id, name: c.name, type: c.type, cost: r.front ? dcCard(r.front).cost : c.cost, vp: c.vp ?? '*', text: c.text, rw: rwStatic(c),
     ...(c.superVillain ? { superVillain: true } : {}),
     ...(pw !== undefined ? { power: pw } : {}),
     ...(r.front ? { transformed: true, from: dcCard(r.front).name } : {}),
@@ -65,7 +66,7 @@ function rwFaceOf(c: ReturnType<typeof dcCard>): CardFaceData {
 
 /** A Rework face as pid has it: Training counters and Mods on the card (both stay all game); 'pack' adds the price
  *  now, 'play' the ↻ tab and the Rampage meter (rework/face.ts). The stack cards (Punch, Kick, …) are Colourless. */
-export function rwFace(st: DcState, pid: string, inst: string, short = true, place?: 'pack' | 'play'): CardFaceData {
+export function rwFace(st: DcState, pid: string, inst: string, short = true, place?: 'pack' | 'play' | 'hand'): CardFaceData {
   const face = faceOf(inst, short)
   if (st.set !== 'rework') return face
   return rwLive(st, pid, inst, face.rw ? face : { ...face, rw: rwStatic(dcCard(baseId(inst))) }, place)

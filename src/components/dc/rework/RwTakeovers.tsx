@@ -48,7 +48,7 @@ export function Panel({ children, on, off, tilt = -1.5, onClick, style, label, d
         cursor: onClick && !off ? 'pointer' : undefined, ...mo({ '--r': tilt + 'deg', '--d': '260ms', '--t': delay + 'ms' }), ...style }}>
       <div aria-hidden style={{ position: 'absolute', right: 0, bottom: 0, width: '60%', height: '60%', backgroundImage: 'radial-gradient(circle, rgba(26,27,43,.16) 1.2px, transparent 1.5px)', backgroundSize: '5px 5px',
         WebkitMaskImage: 'linear-gradient(315deg, #000, transparent 70%)', maskImage: 'linear-gradient(315deg, #000, transparent 70%)', pointerEvents: 'none' }} />
-      {on ? <span className="dc-anim rw-pop dc-ease-snap" style={{ ...mo({ '--d': '160ms' }), position: 'absolute', top: -3, right: -3, zIndex: 3, width: 30, height: 30, boxSizing: 'border-box', border: '3px solid ' + rw.ink, background: rw.ink, color: rw.gold, display: 'flex', alignItems: 'center', justifyContent: 'center', ...num(18) }}>✓</span> : null}
+      {on ? <span className="dc-anim rw-pop dc-ease-snap" style={{ ...mo({ '--d': '160ms', '--t': '0ms' }), position: 'absolute', top: -3, right: -3, zIndex: 3, width: 30, height: 30, boxSizing: 'border-box', border: '3px solid ' + rw.ink, background: rw.ink, color: rw.gold, display: 'flex', alignItems: 'center', justifyContent: 'center', ...num(18) }}>✓</span> : null}
       {children}
     </div>
   )
@@ -124,7 +124,7 @@ export function RwCardCall(p: CardCallProps) {
           <CaptionBox glyph={p.source?.rw?.src[0]}>{p.caption}</CaptionBox>
         </div>
         {p.stage ?? (p.source ? (
-          <div style={{ position: 'relative', zIndex: 2, flex: cards ? 'none' : '0 1 auto', maxHeight: cards ? undefined : '42%', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+          <div style={{ position: 'relative', zIndex: 2, flex: cards ? 'none' : '0 1 auto', maxHeight: cards ? undefined : short ? '34%' : '42%', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
             <div className="dc-anim rw-rise dc-ease-out" onClick={p.onRead ? () => p.onRead!('source') : undefined} style={{ transform: 'rotate(-3deg)', ...mo({ '--d': '360ms', '--t': '160ms' }), cursor: p.onRead ? 'pointer' : undefined, maxHeight: cards ? (short ? 150 : 210) : '100%', display: 'flex' }}>
               <RwCover card={p.source} width={coverW} artMax={cards ? 70 : 150} style={{ maxHeight: cards ? (short ? 150 : 210) : '100%' }} />
             </div>
@@ -143,7 +143,7 @@ export function RwCardCall(p: CardCallProps) {
                 <div key={c.key} data-dc={'hand:' + c.key} className="dc-anim rw-panel dc-ease-snap" style={{ position: 'relative', ...mo({ '--r': tilt + 'deg', '--d': '260ms', '--t': 420 + i * 70 + 'ms' }), minHeight: 58 }}>
                   <RwTile card={c.card} onClick={c.off ? undefined : () => { const el = document.querySelector<HTMLElement>(`[data-dc="hand:${c.key}"]`); if (el) pressed(el); p.onToggle(c.key) }} dim={c.off}
                     style={on ? { boxShadow: `0 0 0 3px ${rw.gold}, 2px 2px 0 3px ${rw.ink}` } : undefined} />
-                  {on ? <span className="dc-anim rw-pop dc-ease-snap" style={{ position: 'absolute', top: -8, right: -8, zIndex: 5, ...mo({ '--d': '160ms' }) }}><Tick /></span> : null}
+                  {on ? <span className="dc-anim rw-pop dc-ease-snap" style={{ position: 'absolute', top: -8, right: -8, zIndex: 5, ...mo({ '--d': '160ms', '--t': '0ms' }) }}><Tick /></span> : null}
                   {p.onRead ? (
                     <button onClick={() => p.onRead!(c.key)} aria-label={'Read ' + c.card.name} style={{ position: 'absolute', right: 0, bottom: 0, zIndex: 4, width: 44, height: 44, background: 'transparent', border: 0, display: 'flex', alignItems: 'flex-end', justifyContent: 'flex-end', padding: 4, cursor: 'pointer' }}>
                       <span style={{ ...disp(10), background: rw.card, color: rw.ink, border: '1.5px solid ' + rw.ink, borderRadius: 3, padding: '2px 3px' }}>READ</span>
@@ -159,8 +159,9 @@ export function RwCardCall(p: CardCallProps) {
                   return (
                     <div style={{ position: 'relative', zIndex: 1, flex: 1, minHeight: 0, display: 'flex', flexDirection: col ? 'column' : 'row', alignItems: col ? 'stretch' : 'center', gap: col ? 4 : 10, padding: col ? '8px 10px' : '8px 12px' }}>
                       {c.title ? <div style={{ flex: 'none', ...disp(col ? 22 : 20, { lineHeight: 0.95 }) }}>{c.title}</div> : null}
-                      {c.art ? <div style={{ flex: col ? '1 1 0' : 'none', minHeight: 0, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{c.art}</div> : null}
-                      {c.big ? <div style={{ flex: col ? '1 1 0' : 'none', minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: col ? 'center' : 'flex-start', ...disp(col ? 34 : 22, { lineHeight: 0.95 }), fontStyle: 'normal', textAlign: col ? 'center' : 'left' }}>{c.big}</div> : null}
+                      {c.art ? <div style={{ flex: col && !c.big ? '1 1 0' : 'none', minHeight: 0, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{c.art}</div> : null}
+                      {/* with art above it, the big line is a line of its own, not a share of the room */}
+                      {c.big ? <div style={{ flex: col && !c.art ? '1 1 0' : 'none', minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: col ? 'center' : 'flex-start', ...disp(col ? (c.art ? (short ? 20 : 26) : 34) : 22, { lineHeight: 0.95 }), fontStyle: 'normal', textAlign: col ? 'center' : 'left', whiteSpace: 'nowrap' }}>{c.big}</div> : null}
                       {c.line || c.offLine ? <div style={{ flex: col ? 'none' : '1 1 0', minWidth: 0, ...body(12.5, 700, { lineHeight: 1.25 }) }}>{c.off ? c.offLine ?? c.line : c.line}</div> : null}
                     </div>
                   )
@@ -247,9 +248,9 @@ export function MimicStrip({ x, cards, selected, onPick }: { x: number; cards: {
 export function CorruptArt({ what }: { what: string }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-      <span style={{ display: 'inline-flex', transform: 'rotate(-6deg)' }}><RwMini card={{ id: 'weakness', name: 'Weakness', type: 'weakness', cost: 0, vp: -1, text: '', rw: { src: ['colourless'], sub: 'weakness' } }} w={44} h={64} /></span>
+      <span style={{ display: 'inline-flex', transform: 'rotate(-6deg)' }}><RwMini card={{ id: 'weakness', name: 'Weakness', type: 'weakness', cost: 0, vp: -1, text: '', rw: { src: ['colourless'], sub: 'weakness', art: true } }} w={40} h={58} /></span>
       <span style={disp(20)}>→</span>
-      <Burst n={<span style={{ ...shout(15, { color: rw.ink, WebkitTextStroke: '0', textShadow: 'none' }), display: 'block', textAlign: 'center', lineHeight: 0.9 }}>{what}</span>} size={64} label="" />
+      <Burst n={<span style={{ ...shout(what.length > 6 ? 12 : 14, { color: rw.ink, WebkitTextStroke: '0', textShadow: 'none' }), display: 'block', textAlign: 'center', lineHeight: 0.9, whiteSpace: 'pre-line', maxWidth: 46 }}>{what.replace(' ', '\n')}</span>} size={72} label="" />
     </div>
   )
 }
@@ -406,7 +407,7 @@ export function RwFlipView({ front, back, cost, power, discount, onBack, onFlip 
 
 // ── 06 · The start of your turn: Rituals resolved, then upkeep ──
 
-export function RwStartView({ seats, onSeat, onLog, rituals, deployed, keep, onKeep, hand, discards, onDiscard, need, onConfirm, locked }: {
+export function RwStartView({ seats, onSeat, onLog, rituals, deployed, keep, onKeep, hand, discards, onDiscard, need, onConfirm, locked, onLook }: {
   seats: RwSeat[]; onSeat: (id: string) => void; onLog: () => void
   rituals: { name: string; line: string }[]
   deployed: { key: string; card: CardFaceData }[]; keep: string[]; onKeep: (key: string, on: boolean) => void
@@ -414,6 +415,8 @@ export function RwStartView({ seats, onSeat, onLog, rituals, deployed, keep, onK
   need: number; onConfirm: () => void
   /** the keeps are decided (the engine's second step): the rows can't change */
   locked?: boolean
+  /** step out to look at the table (the pill brings you back), as for any choice */
+  onLook?: () => void
 }) {
   const short = isShort()
   const ready = discards.length === need
@@ -459,6 +462,7 @@ export function RwStartView({ seats, onSeat, onLog, rituals, deployed, keep, onK
         })}
       </div>
       <BottomBar>
+        {onLook ? <SecondaryButton tight onPress={onLook}>Look</SecondaryButton> : null}
         {ready ? <PrimaryButton onPress={onConfirm}><span style={{ ...disp(viewW() < 390 ? 20 : 23), overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span></PrimaryButton>
           : <WaitingButton><span style={body(15, 700)}>Pick {need - discards.length} to discard</span></WaitingButton>}
       </BottomBar>

@@ -94,3 +94,8 @@
 .rw-cell{container-type:size}
 .rw-cell .rw-cell-text{display:none}
 @container (min-height:70px){.rw-cell .rw-cell-text{display:-webkit-box}}
+
+/* A long press (your seat's hold for the emotes, holding a card) never selects the page or opens the copy callout;
+   the chat box still takes text. */
+[data-rw-theme] *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+[data-rw-theme] input,[data-rw-theme] textarea,[data-rw-theme] [contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}

@@ -6,7 +6,7 @@
 // The table: You, Sam, Priya, Jo. Instance ids from #50 up are the lab's own.
 import type { DcState } from '../types/dc'
 import type { LabScenario, LabStep } from './dcLabScenarios'
-import { activateDcAbility, answerDc, answerNext, buildDcPlayer, buildInitialReworkState, buyCard, endTurn, playCard, startDc } from '../utils/dcLogic'
+import { answerDc, answerNext, buildDcPlayer, buildInitialReworkState, buyCard, endTurn, playCard, startDc } from '../utils/dcLogic'
 
 const SEATS: [string, string][] = [['p0', 'You'], ['p1', 'Sam'], ['p2', 'Priya'], ['p3', 'Jo']]
 export const RW_LAB_SEATS = SEATS.map(([id, name]) => ({ id, name }))
@@ -35,7 +35,6 @@ function table(turn = 'p0', draft = false): DcState {
 }
 const play = (pid: string, inst: string, wait = 900): LabStep => ({ wait, run: s => playCard(s, pid, inst) })
 const answer = (pid: string, cards: string[], wait = 1400, option?: string): LabStep => ({ wait, run: s => answerDc(s, pid, { cards, ...(option ? { option } : {}) }) })
-const ability = (pid: string, key: string, wait = 1100): LabStep => ({ wait, run: s => activateDcAbility(s, pid, key) })
 const end = (pid: string, wait = 900): LabStep => ({ wait, run: s => endTurn(s, pid) })
 const hand = (st: DcState, pid: string, cards: string[]) => { st.players[pid].hand = cards; return st }
 
@@ -52,9 +51,9 @@ export const RW_SCENARIOS: LabScenario[] = [
   },
   {
     id: 'transform', title: '3 · Transform: Bruce Wayne becomes Batman', me: 'p0',
-    note: 'Bruce Wayne, two Kicks: 5 Power. The chip row offers "Transform into Batman · 4 Power"; USE it: he flips on the table (Batman from the next time he\'s played) and the Power drops to 1.',
+    note: 'Two Kicks make 4 Power; then Bruce Wayne: TRANSFORM? Play him, or pay 4 to flip him. Transform: the flip plays out and Batman goes into your hand (INTO YOUR HAND), to be played for his own effect.',
     build: () => hand(table(), 'p0', ['rwBruceWayne#51', 'kick#50', 'kick#51', 'punch#50', 'vulnerability#50']),
-    steps: [play('p0', 'rwBruceWayne#51', 400), play('p0', 'kick#50', 900), play('p0', 'kick#51', 900), ability('p0', 'tf:rwBruceWayne#51', 1300)],
+    steps: [play('p0', 'kick#50', 400), play('p0', 'kick#51', 900), play('p0', 'rwBruceWayne#51', 900), answer('p0', [], 1600, 'transform')],
   },
   {
     id: 'accelerate', title: '4 · Accelerate: The Speed Force plays the deck', me: 'p0',
@@ -110,12 +109,6 @@ export const RW_SCENARIOS: LabScenario[] = [
     steps: [play('p0', 'rwNightwing#50', 600)],
   },
   {
-    id: 'stall', title: '11 · The stall valve: clear the Pack', me: 'p0',
-    note: 'At the start of your turn, with half the Pack or less left, the chip row offers "Clear the Pack": the leftovers go under the main deck and a new Pack is dealt.',
-    build: () => { const s = table(); s.lineUp = ['rwSteel#50', '', '', '', 'rwSinestro#50', '', '', 'rwBruceWayne#50']; return s },
-    steps: [ability('p0', 'clearPack', 900)],
-  },
-  {
     id: 'villain', title: '12 · Defeat a Super-Villain; Conquer; the next one appears', me: 'p0', view: 'rack',
     note: 'Kilowog (Conquer: draw 2), then defeat Ra\'s al Ghul for 8: Conquer draws 2. END TURN: Metallo appears and every player gains a Weakness (Defend could stop it).',
     build: () => { const s = hand(table(), 'p0', ['rwKilowog#50', 'punch#50']); s.turn!.power = 8; return s },
@@ -135,7 +128,7 @@ export const RW_SCENARIOS: LabScenario[] = [
   },
   {
     id: 'hush', title: '16 · Hush: locked, then unlocked by a flip', me: 'p0', view: 'rack',
-    note: 'Hush on top with nothing flipped in play: the tile says NEEDS A FLIPPED CARD IN PLAY (tap it for the reason, naming Bruce Wayne). Back on the hand, play Bruce Wayne and the Kicks, flip him: the lock opens (UNLOCKED!).',
+    note: 'Hush on top with nothing flipped in play: the tile says NEEDS A FLIPPED CARD IN PLAY (tap it for the reason, naming Bruce Wayne). On the hand, play the Kicks, then Bruce Wayne and transform him; play Batman from your hand: the lock opens (UNLOCKED!).',
     build: () => {
       const s = hand(table(), 'p0', ['rwBruceWayne#51', 'kick#50', 'kick#51', 'kick#52', 'punch#50'])
       s.superVillains = ['rwHush#0', ...s.superVillains.filter(x => x !== 'rwHush#0')]

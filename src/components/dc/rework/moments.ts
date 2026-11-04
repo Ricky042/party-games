@@ -16,16 +16,15 @@ export function rwMoment(st: DcState, me: string, fresh: Entry[]): { mark: MarkI
       case 'transform': {
         const to = e.to ? dcCard(e.to) : null
         if (!to) continue
-        return e.by === me
-          ? { mark: 'transform', title: `${nm(e.card)} → ${to.name}`, line: `For good. ${to.name} works from your next play: ${to.text.replace(/\n/g, ' ')}` }
-          : { mark: 'transform', title: `${who} flipped ${nm(e.card)}`, line: `${nm(e.card)} → ${to.name}, for good.` }
+        if (e.by === me) continue
+        return { mark: 'transform', title: `${who} flipped ${nm(e.card)}`, line: `${nm(e.card)} → ${to.name}, for good, into their hand.` }
       }
       case 'revert': {
         const to = e.to ? dcCard(e.to).name : ''
         return { mark: 'flipback', title: e.by === me ? `${nm(e.card)} flipped back` : `${who}’s ${nm(e.card)} flipped back`, line: `${nm(e.card)} turns back into ${to}. It can flip again later.` }
       }
       case 'accelerate':
-        return { mark: 'accelerate', title: `Accelerate · ${e.count ?? 1} of 3`, line: e.card ? `${nm(e.card)} came off ${e.by === me ? 'your' : who + '’s'} deck and was played.` : 'The deck was empty: nothing to play.' }
+        return { mark: 'accelerate', title: `Accelerate · ${e.count ?? 1} this turn`, line: e.card ? `${nm(e.card)} came off ${e.by === me ? 'your' : who + '’s'} deck and was played.` : 'The deck was empty: nothing to play.' }
       case 'rampage':
         return { mark: 'rampage', title: `Rampage ${e.count ?? ''} · ${nm(e.card)}`, line: `${e.by === me ? 'You’ve' : who + ' has'} made ${e.count ?? ''} Power this turn: ${e.note ?? 'the bonus'}.` }
       case 'conquer':

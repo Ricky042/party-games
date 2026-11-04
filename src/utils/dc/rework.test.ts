@@ -3,7 +3,7 @@ import type { DcAnswer, DcPrompt, DcState } from '../../types/dc'
 import {
   answerDc, answerNext, baseId, buildDcPlayer, buildInitialReworkState, buyCard, canAct, cardOf, dcPatch, endTurn, normalizeDc,
   ownedCards, playCard, priceOf, promptOf, scoresOf, setDcOptions, settleDc, startDc, undoTo, undoable, vpGroups, vpOf, waitingOn,
-  dcAbilities, activateDcAbility, clearPack, countersOn, modsOn, packPrice, transformCard, transformCost,
+  dcAbilities, activateDcAbility, clearPack, countersOn, modsOn, packPrice, transformCost,
 } from '../dcLogic'
 import { RW_BACKSTORIES, RW_MAIN_DECK, RW_SUPER_VILLAINS, rwVillainCount } from '../../data/dcRwCards'
 
@@ -193,36 +193,53 @@ describe('Rework: pips and prices', () => {
 })
 
 describe('Rework: Transform', () => {
-  it('pay X while it\'s in play to flip it; the back applies the next time it\'s played; once a turn; it stays flipped', () => {
+  it('played from the hand with its cost made: play it, or pay to flip it into your hand; the back is played later', () => {
     let st = table(2, ['rwBruceWayne#0', 'kick#0', 'kick#1'])
-    st = play(st, 'rwBruceWayne#0')
     st = play(st, 'kick#0'); st = play(st, 'kick#1')
-    expect(st.turn!.power).toBe(5)
+    expect(st.turn!.power).toBe(4)
     expect(transformCost(st, 'p0', 'rwBruceWayne#0')).toBe(4)
-    st = transformCard(st, 'p0', 'rwBruceWayne#0')!
-    expect(st.turn!.played).toContain('rwBatman#0')
-    expect(st.turn!.power).toBe(1)
-    // once a turn: flipping it back by some effect wouldn't let it transform again (and it can't twice anyway)
+    st = play(st, 'rwBruceWayne#0')
+    // asked before anything of the card happens: no +1 Power, no draw
+    expect(promptOf(st, 'p0')!.prompt.options!.map(o => o.id)).toEqual(['play', 'transform'])
+    st = answer(st, { cards: [], option: 'transform' })
+    expect(st.players.p0.hand).toContain('rwBatman#0')
+    expect(st.turn!.played).not.toContain('rwBatman#0')
+    expect(st.turn!.power).toBe(0)
+    // once a turn
     expect(transformCost(st, 'p0', 'rwBatman#0')).toBeNull()
+    // the back from the hand: its own text
+    st = play(st, 'rwBatman#0'); if (promptOf(st, 'p0')) st = answer(st, { cards: [] })
+    expect(st.turn!.power).toBe(3)
     st = endTurn(st, 'p0')!
     expect(ownedCards(st.players.p0)).toContain('rwBatman#0')
     expect(ownedCards(st.players.p0)).not.toContain('rwBruceWayne#0')
   })
 
+  it('without the Power, or choosing to, it\'s played as usual', () => {
+    let st = table(2, ['rwBruceWayne#0'])
+    st = play(st, 'rwBruceWayne#0')
+    expect(promptOf(st, 'p0')).toBeNull()
+    expect(st.turn!.played).toContain('rwBruceWayne#0')
+    let st2 = table(2, ['rwBruceWayne#1'], { power: 4 })
+    st2 = play(st2, 'rwBruceWayne#1')
+    st2 = answer(st2, { cards: [], option: 'play' })
+    expect(st2.turn!.played).toContain('rwBruceWayne#1')
+    expect(st2.turn!.power).toBe(5)
+  })
+
   it('Alfred: the next transform costs 2 less; Kirk Langstrom gains a Weakness as he flips; Quick Change is free', () => {
     let st = table(2, ['rwAlfredPennyworth#0', 'rwKirkLangstrom#0', 'rwQuickChange#0', 'rwLatentPower#0'])
     st = play(st, 'rwAlfredPennyworth#0')
-    st = play(st, 'rwLatentPower#0')
     expect(transformCost(st, 'p0', 'rwLatentPower#0')).toBe(1)
     st.turn!.power = 1
-    st = transformCard(st, 'p0', 'rwLatentPower#0')!
-    expect(st.turn!.played).toContain('rwAwakenedPower#0')
-    st = play(st, 'rwKirkLangstrom#0')
-    expect(transformCost(st, 'p0', 'rwKirkLangstrom#0')).toBe(1)
+    st = play(st, 'rwLatentPower#0')
+    st = answer(st, { cards: [], option: 'transform' })
+    expect(st.players.p0.hand).toContain('rwAwakenedPower#0')
+    expect(st.turn!.power).toBe(0)
     const weak = st.weaknesses.length
     st = play(st, 'rwQuickChange#0')
     st = answer(st, { cards: ['rwKirkLangstrom#0'] })
-    expect(st.turn!.played).toContain('rwManBat#0')
+    expect(st.players.p0.hand).toContain('rwManBat#0')
     expect(st.weaknesses.length).toBe(weak - 1)
   })
 
@@ -291,14 +308,12 @@ describe('Rework: keywords', () => {
     expect(st2.turn!.power).toBe(3)
   })
 
-  it('Accelerate also plays the top card of the deck (it counts as played); at most 3 a turn', () => {
+  it('Accelerate also plays the top card of the deck (it counts as played), with no limit', () => {
     let st = table(2, ['rwSpeedForce#0'], { deck: ['rwKidFlash#0', 'rwReverseFlash#0', 'kick#0', 'kick#1'] })
     st = play(st, 'rwSpeedForce#0')
-    expect(st.turn!.played).toEqual(expect.arrayContaining(['rwSpeedForce#0', 'rwKidFlash#0', 'rwReverseFlash#0']))
-    // Speed Force 2, Kid Flash 1, Reverse-Flash: three triggers in all; the kick under them stays on the deck
-    expect(st.turn!.mem?.accel).toBe(3)
-    expect(st.players.p0.deck[0]).toBe('kick#1')
-    expect(st.turn!.played).toContain('kick#0')
+    // Speed Force's first plays Kid Flash, whose plays Reverse-Flash, whose plays a Kick; Speed Force's second, the other
+    expect(st.turn!.played).toEqual(expect.arrayContaining(['rwSpeedForce#0', 'rwKidFlash#0', 'rwReverseFlash#0', 'kick#0', 'kick#1']))
+    expect(st.turn!.mem?.accel).toBe(4)
   })
 
   it('Mimic resolves a Pack card\'s text without gaining it', () => {
@@ -321,10 +336,12 @@ describe('Rework: keywords', () => {
     st = play(st, 'rwKilowog#0')
     const hand = st.players.p0.hand.length
     st = buyCard(st, 'p0', { from: 'superVillain' })!
-    expect(st.players.p0.discard).toContain('rwRasAlGhul#0')
-    expect(st.players.p0.hand.length).toBe(hand + 1)
-    // 6 + Hal 5 + Kilowog 1 = 12, less 8 for Ra's al Ghul, then Conquer's +2
-    expect(st.turn!.power).toBe(6)
+    // a trophy, never in the deck; its reward (+3 Power, draw 1) and then Conquer's (+2, draw 1)
+    expect(st.players.p0.scorePile).toContain('rwRasAlGhul#0')
+    expect(st.players.p0.discard).not.toContain('rwRasAlGhul#0')
+    expect(st.players.p0.hand.length).toBe(hand + 2)
+    // 6 + Hal 5 + Kilowog 1 = 12, less 8 for Ra's al Ghul, then the reward's +3 and Conquer's +2
+    expect(st.turn!.power).toBe(9)
   })
 
   it('Corrupt: gain a Weakness for the bonus, or not; Mutate gives both with another Metahuman card played', () => {
@@ -423,13 +440,12 @@ describe('Rework: the Pack and the end', () => {
     expect(st.lineUp.filter(Boolean)).toHaveLength(4)
   })
 
-  it('the stall valve: at the start of your turn, a Pack at half its size or less may be cleared and dealt again', () => {
+  it('the stall valve is off: never offered (the engine’s clear still works where it’s allowed)', () => {
     let st = table(2, [], { power: 40 })
-    expect(dcAbilities(st, 'p0').some(a => a.key === 'clearPack')).toBe(false)
     st.lineUp = [st.lineUp[0], '', '', st.lineUp[3]]
-    expect(dcAbilities(st, 'p0').some(a => a.key === 'clearPack')).toBe(true)
+    expect(dcAbilities(st, 'p0').some(a => a.key === 'clearPack')).toBe(false)
     const deck = st.mainDeck.length
-    st = activateDcAbility(st, 'p0', 'clearPack')!
+    st = clearPack(st, 'p0')!
     expect(st.lineUp.filter(Boolean)).toHaveLength(4)
     expect(st.mainDeck.length).toBe(deck - 4 + 2)
     expect(clearPack(st, 'p0')).toBeNull()

@@ -36,16 +36,16 @@ import type { RwSource } from '../types/dc'
 import { RwTheme } from '../components/dc/rework/theme'
 import { Mark, SeatDisc } from '../components/dc/rework/parts'
 import type { MarkId } from '../components/dc/rework/parts'
-import { ClearBanner, ClearSheet, CoverBand, PackBar, PriceLine, RwHandView, RwPackView, RwReadView, RwToast, RwWatchView, litNote } from '../components/dc/rework/RwViews'
+import { CoverBand, PackBar, PriceLine, RwHandView, RwPackView, RwReadView, RwToast, RwWatchView, litNote } from '../components/dc/rework/RwViews'
 import type { RwChipData, RwSeat, RwSlot, RwTableCard } from '../components/dc/rework/RwViews'
-import { RwAttackView, RwCardCall, RwDraftView, RwFlipView, RwRevealView, RwStartView } from '../components/dc/rework/RwTakeovers'
+import { RwAttackView, RwCardCall, RwDraftView, RwRevealView, RwStartView } from '../components/dc/rework/RwTakeovers'
 import type { RwAttackProps } from '../components/dc/rework/RwTakeovers'
 import { RwBackstoriesView, RwKeywordsView, RwMenuView, RwPilesView, RwPlayerView } from '../components/dc/rework/RwSheets'
 import { buildCall } from '../components/dc/rework/calls'
 import { rwMoment } from '../components/dc/rework/moments'
-import { keepCopies, playClearSweep, playDealt, playPassOut, playRwBeats, playUnlocked } from '../components/dc/rework/beats'
+import { keepCopies, playDealt, playPassOut, playRwBeats, playUnlocked } from '../components/dc/rework/beats'
 import { rwSeatHero } from '../components/dc/emotes/rwEmotes'
-import { canClearPack, countersOn, frontInst, fxLabel, isTransformed, modsOn, packPriceParts, svLocked, svPriceParts, transformCost, transformDiscount } from '../utils/dc/rework'
+import { countersOn, frontInst, fxLabel, isTransformed, modsOn, packPriceParts, svLocked, svPriceParts, transformCost } from '../utils/dc/rework'
 import { dcCard } from '../data/dcCards'
 import {
   answerDc, attackOn, baseId, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
@@ -566,8 +566,9 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
 
   // ── The Rework (design_handoff_rework): its own screens' state ──
   // a card in play being flipped (the flip screen, 15); the clear confirm (07b); the menu's own sheets
-  const [rwFlip, setRwFlip] = useState<string | null>(null)
-  const [rwClear, setRwClear] = useState(false)
+  // a card read in full: its other face, turned over to look at (README §2.5)
+  const [rwOther, setRwOther] = useState(false)
+  useEffect(() => { setRwOther(false) }, [zoom?.inst])
   const [rwSheet, setRwSheet] = useState<'keywords' | 'backstories' | null>(null)
   // upkeep (06) is one screen for the engine's two questions: which to keep, then what to discard for them
   const [rwKeep, setRwKeep] = useState<string[] | null>(null)
@@ -925,6 +926,17 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       return <RwAttackView {...props} onLook={() => { setZoom(null); setLookAway('h:' + hit.n) }} onTake={() => { rwAttackExit.start(props, 'taken', EXIT.taken); setAckHit(hit.n) }} />
     }
 
+    // ── Transform (the user's call, 2026-11-04): chosen as the card is played; Justice League Dark's takeover shows it
+    // turning into its back, which goes into your hand ──
+    const rwTf = [...gs.log].reverse().find(e => e.kind === 'transform' && e.by === me)
+    if (rwTf && rwTf.n > seenTf && rwTf.card && rwTf.to) {
+      takeover.current = true
+      const n = rwTf.card.split('#')[1]
+      const from = rwFace(gs, me, `${baseId(rwTf.card)}#${n}`, false), to = rwFace(gs, me, `${rwTf.to}#${n}`, false)
+      return <TransformView kind="transform" medal={false} from={from} to={to} action="INTO YOUR HAND ✓" onDone={() => setSeenTf(rwTf.n)}
+        captions={[`${from.name} → flipped for good`, `${to.name} → into your hand: play it for its own effect`]} />
+    }
+
     // ── 06 · The start of your turn: Rituals resolved, then upkeep (the engine's two questions on one screen) ──
     if (prompt && !peek && prompt.cardId === '_upkeep') {
       takeover.current = true
@@ -942,7 +954,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         void answerMe({ cards: pay })
       }
       return (
-        <RwStartView seats={rwSeats} onSeat={onSeatRw} onLog={openLog} rituals={rituals} locked={second}
+        <RwStartView seats={rwSeats} onSeat={onSeatRw} onLog={openLog} rituals={rituals} locked={second} onLook={() => { setZoom(null); setPeek(true) }}
           deployed={deployed.map(c => ({ key: c, card: rwFace(gs, me, c) }))} keep={keep}
           onKeep={(key, on) => setRwKeep(on ? [...new Set([...keep, key])].slice(0, p.hand.length) : keep.filter(k => k !== key))}
           hand={p.hand.map(c => ({ key: c, card: rwFace(gs, me, c) }))} discards={rwDiscards.filter(d => p.hand.includes(d)).slice(0, need)}
@@ -1003,17 +1015,6 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       )
     }
 
-    // ── 15 · The flip screen, from a card's ↻ tab ──
-    const flipCost = rwFlip ? transformCost(gs, me, rwFlip) : null
-    if (rwFlip && flipCost !== null && myTurn) {
-      const backId = cardOf(rwFlip).rw?.transform?.to ?? ''
-      const disc = transformDiscount(gs)
-      const inst = rwFlip
-      return <RwFlipView front={rwFace(gs, me, inst, false)} back={rwFace(gs, me, backId + '#' + inst.split('#')[1], false)} cost={flipCost} power={t.power}
-        discount={disc ? `ALFRED −${Math.min(disc, cardOf(inst).rw?.transform?.cost ?? 0)}` : undefined}
-        onBack={() => setRwFlip(null)} onFlip={can && !busy ? () => { motion.finish(); setRwFlip(null); void save(s => activateDcAbility(s, me, 'tf:' + inst)) } : undefined} />
-    }
-
     // ── 10, 13, 21 · A card read in full ──
     if (zoom) {
       const c = zoom.inst
@@ -1034,22 +1035,27 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       const where = inHand ? `${p.hand.indexOf(c) + 1} of ${p.hand.length}` : inLine ? `Pack · ${(zoom.index ?? gs.lineUp.indexOf(c)) + 1} of ${gs.lineUp.length}`
         : isKick ? `Kick · ${gs.kicks.length} left` : isSv ? `Super-Villain · ${gs.superVillains.length} left` : ''
       const tf = cardOf(c).rw?.transform
-      const hint = inHand && tf ? `Play it, then tap it on the table to flip it for ${tf.cost} Power.` : ''
+      const tfNow = inHand ? transformCost(gs, me, c) : null
+      const hint = inHand && tf ? (tfNow !== null && tfNow <= t.power ? `Play it and you can transform it for ${tfNow}: ${dcCard(tf.to).name} goes into your hand.` : `With ${tfNow ?? tf.cost} Power made, playing it lets you transform it instead.`) : ''
+      // its other face, to look at: a front's back, a back's front
+      const otherId = tf ? tf.to : cardOf(c).rw?.front
+      const otherInst = otherId ? `${otherId}#${c.split('#')[1]}` : null
       const parts = inLine ? packPriceParts(gs, c) : isSv ? { printed: cardOf(c).cost, now: price, parts: svPriceParts(gs) } : null
-      const flipNow = isSv && locked ? [...t.played, ...p.locations].find(x => transformCost(gs, t.pid, x) !== null) : undefined
+      const flipNow = isSv && locked ? (p.hand.find(isTransformed) ?? p.hand.find(x => transformCost(gs, me, x) !== null)) : undefined
       const bands = isSv ? (
         <>
           {cardOf(c).firstAppearance ? <CoverBand tone="alarm" title="First Appearance · already happened">{cardOf(c).firstAppearance}</CoverBand> : null}
           {cardOf(c).rw?.needsTransformed ? (
-            <CoverBand tone="ink" lock>{locked ? `Not yet: you have no transformed card in play.${flipNow ? ` ${cardOf(flipNow).name} is in play: flip ${cardOf(flipNow).name.split(' ')[0]} (↻${transformCost(gs, t.pid, flipNow)}) and ${cardOf(c).name} can be defeated.` : ''}` : `To defeat ${cardOf(c).name} you must have a transformed card in play.`}</CoverBand>
+            <CoverBand tone="ink" lock>{locked ? `Not yet: you have no transformed card in play.${flipNow ? (isTransformed(flipNow) ? ` ${cardOf(flipNow).name} is in your hand: play it and ${cardOf(c).name} can be defeated.` : ` ${cardOf(flipNow).name} in your hand can transform as you play it (↻${transformCost(gs, me, flipNow)}).`) : ''}` : `To defeat ${cardOf(c).name} you must have a transformed card in play.`}</CoverBand>
           ) : null}
         </>
       ) : undefined
       const short = viewW() < 375
-      const waiting = isSv && locked && mineNow ? <WaitingButton><span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Mark k="lock" size={16} col={color.card} />Flip a card in play first</span></WaitingButton>
+      const waiting = isSv && locked && mineNow ? <WaitingButton><span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Mark k="lock" size={16} col={color.card} />Play a flipped card first</span></WaitingButton>
         : (inLine || isSv || isKick) && mineNow && !affordable ? <WaitingButton>+{price - t.power} more Power</WaitingButton> : undefined
       return (
-        <RwReadView card={card} where={where} power={mineNow ? t.power : undefined} hint={hint} bands={bands} action={action} waiting={waiting}
+        <RwReadView card={rwOther && otherInst ? rwFace(gs, me, otherInst, false) : card} where={where} power={mineNow ? t.power : undefined} hint={rwOther ? '' : hint} bands={rwOther ? undefined : bands} action={action} waiting={waiting}
+          other={otherInst ? { label: rwOther ? `↻ See ${cardOf(c).name}` : `↻ See ${dcCard(otherId!).name}`, onPress: () => setRwOther(x => !x) } : undefined}
           back={{ label: inHand ? 'Hand' : inLine || isKick || isSv ? (short ? 'Pack' : 'The Pack') : 'Back', onPress: () => setZoom(null) }}
           priceLine={parts && parts.parts.length ? <PriceLine printed={parts.printed} now={parts.now} parts={parts.parts} /> : undefined} />
       )
@@ -1061,6 +1067,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       const inPlay = [...(myTurn ? t.played : []), ...p.locations, ...(p.aside ?? [])]
       const tabs = [
         { id: 'hand', label: 'Hand', cards: mk(p.hand) },
+        ...(p.scorePile.length ? [{ id: 'villains', label: 'S-V', cards: mk(p.scorePile), note: 'Super-Villains you defeated: trophies, never in your deck. Their VP count at the end.' }] : []),
         { id: 'deck', label: 'Deck', cards: mk([...p.deck].sort((a, b) => cardOf(a).name.localeCompare(cardOf(b).name))), note: 'In no order: the deck’s order is hidden.' },
         { id: 'discard', label: 'Discard', cards: mk([...p.discard].reverse()), note: p.discard.length ? 'Newest first. Others see only the top card.' : undefined },
         { id: 'inPlay', label: 'In play', cards: mk(inPlay) },
@@ -1079,22 +1086,9 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       return <RwPlayerView seats={rwSeats} onSeat={onSeatRw} onLog={openLog} seat={seatNo(pid)} name={q.name} line={`Seat ${seatNo(pid) + 1} · up after ${nameOf(prev)}`}
         counts={{ hand: q.hand.length, deck: q.deck.length, discard: q.discard.length }} chips={chipsOf(pid)} onChip={rwLook}
         flipped={owned.filter(isTransformed).length} counters={[...new Set(owned)].reduce((n, c) => n + countersOn(q, c), 0)}
-        villains={owned.filter(c => cardOf(c).superVillain).map(c => ({ key: c, card: rwFace(gs, pid, c) }))} discardTop={top ? cardOf(top).name : undefined}
+        villains={q.scorePile.map(c => ({ key: c, card: rwFace(gs, pid, c) }))} discardTop={top ? cardOf(top).name : undefined}
         onCard={rwLook} onClose={() => setSheet(null)} mute={muteRow(pid)} />
     }
-
-    // the clear offer and its confirm (07, 07b): your phone only, from the start of your turn until you play or buy
-    const clearable = myTurn && !t.ending && canClearPack(gs, me)
-    const clear = clearable ? <ClearBanner left={gs.lineUp.filter(Boolean).length} size={gs.lineUp.length} onClear={() => setRwClear(true)} /> : null
-    const clearSheet = clearable && rwClear ? (
-      <ClearSheet names={gs.lineUp.filter(Boolean).map(c => cardOf(c).name)} deal={gs.lineUp.length} onKeep={() => setRwClear(false)}
-        onClear={() => {
-          setRwClear(false); motion.finish()
-          // M7: the cards left sweep to the main deck's bottom on this phone, then the write (and M6 on every phone)
-          const t = playClearSweep()
-          window.setTimeout(() => void save(s => activateDcAbility(s, me, 'clearPack')), ms(t))
-        }} />
-    ) : null
 
     // ── 08–09 · Your hand and 11–12 · the Pack ──
     if (myTurn && !t.ending) {
@@ -1105,25 +1099,25 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       const flipped = tableCards.find(x => x.card.rw?.back && gs.log.some(e => e.n > turnStart && e.kind === 'transform' && e.by === me && e.card && x.key.startsWith(baseId(e.to ?? '') + '#')))
       const note = waitNames.length ? `Waiting for ${waitNames.join(' and ')}…` : flipped && rwToast?.mark === 'transform' ? rwToast.title.replace(' → ', ' is ') + ' now' : litNote(lit)
       const packEl = (
-        <RwPackView seats={rwSeats} onSeat={onSeatRw} onLog={openLog} handCount={p.hand.length} onHand={() => turnPage('hand')} lit={lit} power={t.power}
+        <RwPackView seats={rwSeats} onSeat={onSeatRw} onLog={openLog} handCount={p.hand.length} lit={lit} power={t.power}
           slots={slots(true)} packSize={gs.lineUp.length} onOpen={i => { const c = gs.lineUp[i]; if (!c) return; motion.finish(); motion.zoomFrom(A.lineUp(i)); setZoom({ inst: c, from: 'lineUp', index: i }) }}
-          {...stacks(true)} countLine={countLine} clear={clear} toast={toastEl} banner={rwBanner}
+          {...stacks(true)} countLine={countLine} toast={toastEl} banner={rwBanner}
           bar={<PackBar bought={t.gained.length ? t.gained.map(c => cardOf(c).name).join(', ') : 'Nothing yet'} wait={gs.bg && waitNames.length ? `WAITING ON ${waitNames[0].toUpperCase()}` : undefined}
+            onUndo={onUndo} handCount={p.hand.length} onHand={() => turnPage('hand')}
             onEnd={() => { if (!can || busy) return; setView('hand'); void save(s => endTurn(s, me)) }} />} />
       )
       const handEl = (
         <RwHandView seats={rwSeats} onSeat={onSeatRw} onLog={openLog} chips={chipsOf(me)} onChip={rwLook} table={tableCards} lit={lit} power={t.power} note={note}
-          onTable={readKey} onFlip={key => { motion.finish(); setRwFlip(key.split('@')[0]) }}
-          hand={p.hand.map(c => ({ key: c, card: rwFace(gs, me, c) }))} onCard={key => { motion.finish(); motion.zoomFrom(A.hand(key)); setZoom({ inst: key, from: 'hand' }) }}
+          onTable={readKey}
+          hand={p.hand.map(c => ({ key: c, card: rwFace(gs, me, c, true, 'hand') }))} onCard={key => { motion.finish(); motion.zoomFrom(A.hand(key)); setZoom({ inst: key, from: 'hand' }) }}
           deck={p.deck.length} discard={p.discard.length} onUndo={onUndo} playingAll={playingAll}
           onPlayAll={playingAll || (can && !busy && p.hand.length >= 2) ? () => setPlayingAll(x => !x) : undefined}
-          onPack={() => turnPage('rack')} toast={toastEl} banner={rwBanner} clear={clear} />
+          onPack={() => turnPage('rack')} toast={toastEl} banner={rwBanner} />
       )
       return (
         <>
           {under && under !== view ? <div key="under" aria-hidden style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none' }}>{under === 'rack' ? packEl : handEl}</div> : null}
           <div key="page" data-dc="page" style={{ position: 'relative', zIndex: 1, boxShadow: under ? '0 0 22px rgba(0,0,0,.45)' : undefined }}>{view === 'rack' ? packEl : handEl}</div>
-          {clearSheet}
         </>
       )
     }

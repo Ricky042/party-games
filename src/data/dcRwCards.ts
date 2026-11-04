@@ -165,7 +165,7 @@ export const RW_METAHUMAN: DcCard[] = [
 export const RW_COLOURLESS: DcCard[] = [
   // spec
   card('rwSecretIdentity', 'Secret Identity', 'superPower', 'colourless', 3, 0, 1, C, '+1 Power, plus +1 Power for each transformed card you have in play.', [pw(1), { op: 'per', count: 'transformedInPlay', n: 1 }]),
-  card('rwQuickChange', 'Quick Change', 'superPower', 'colourless', 5, 0, 1, U, 'Transform a card you have in play without paying its Transform cost.', [{ op: 'freeTransform' }]),
+  card('rwQuickChange', 'Quick Change', 'superPower', 'colourless', 5, 0, 1, U, 'Transform a card in your hand without paying its Transform cost.', [{ op: 'freeTransform' }]),
   card('rwUtilityCostume', 'Utility Costume', 'equipment', 'colourless', 5, 0, 1, C, '+2 Power.\nCosts 1 less for each transformed card you have in play (max 2 less).', [pw(2)], { costLess: 'transformedInPlay2' }),
   card('rwDoubleLife', 'Double Life', 'superPower', 'colourless', 4, 0, null, U, '+2 Power.\nGame end: 1 VP for each transformed card you own (max 5).', [pw(2)], { gameEnd: 'transformedOwned5' }),
   // new
@@ -246,24 +246,26 @@ export const RW_BACKSTORIES: DcCard[] = [
 ]
 
 // ── Super-Villains: the timer and the big prizes. Ra's al Ghul starts on top; the rest are drawn at random ──────
+// A Super-Villain is a trophy (the user's call, 2026-11-04): defeated, it goes beside you, never into your deck; its VP
+// count at the end and its text is a one-time reward, there and then.
 const sv = (id: string, name: string, source: RwSource, cost: number, text: string, fx: RwFx[], fa: RwInfo['fa'] | undefined, faText: string | undefined, more: More = {}) =>
-  card(id, name, 'villain', source, cost, 0, Math.floor(cost / 2), 'superVillain', text, fx,
+  card(id, name, 'villain', source, cost, 0, Math.floor(cost / 2), 'superVillain', 'Reward: ' + text, fx,
     { ...more, ...(fa ? { fa } : {}), superVillain: true, ...(faText ? { firstAppearance: faText } : {}) })
 export const RW_STARTER_VILLAIN = 'rwRasAlGhul'
 export const RW_SUPER_VILLAINS: DcCard[] = [
-  sv('rwRasAlGhul', 'Ra\'s al Ghul', 'street', 8, '+3 Power.\nTraining.', [pw(3), TRAINING], undefined, undefined, { keywords: ['Training'] }),
+  sv('rwRasAlGhul', 'Ra\'s al Ghul', 'street', 8, '+3 Power. Draw 1.', [pw(3), dr(1)], undefined, undefined),
   sv('rwHush', 'Hush', 'street', 9, '+3 Power. Draw 1.\nTo defeat Hush, you must have a transformed card in play.', [pw(3), dr(1)],
     [{ op: 'flipBack' }], 'Each player flips back a transformed card they own.', { needsTransformed: true }),
   sv('rwDeathstroke', 'Deathstroke', 'street', 10, '+4 Power.\nMimic 6.', [pw(4), mimic(6)], [{ op: 'discard', n: 2 }], 'Each player discards 2 cards.', { keywords: ['Mimic 6'] }),
   sv('rwMisterFreeze', 'Mister Freeze', 'science', 9, '+3 Power.\nRally Equipment: +2 Power.', [pw(3), rally('equipment', pw(2))], [{ op: 'discard', n: 1 }], 'Each player discards a card.', { keywords: ['Rally Equipment'] }),
-  sv('rwMetallo', 'Metallo', 'science', 9, 'Deploy.\n+3 Power.', [pw(3)], [{ op: 'weakness' }], 'Each player gains a Weakness.', { keywords: ['Deploy'], deploy: true }),
+  sv('rwMetallo', 'Metallo', 'science', 9, '+3 Power. Draw 1.', [pw(3), dr(1)], [{ op: 'weakness' }], 'Each player gains a Weakness.'),
   sv('rwAmazo', 'Amazo', 'science', 11, '+4 Power.\nDraw 1 for each Equipment you\'ve played this turn (max 2).', [pw(4), { op: 'per', count: 'equipmentPlayed', n: 1, max: 2, draw: true }],
     [{ op: 'loseCounter' }], 'Each player loses a Training counter. A player with none discards a card.'),
   sv('rwDespero', 'Despero', 'cosmic', 10, '+4 Power.\nRampage 12: Draw 2.', [pw(4), rampage(12, dr(2))], [{ op: 'downTo', n: 3 }], 'Each player discards down to 3 cards.', { keywords: ['Rampage 12'] }),
   sv('rwParallax', 'Parallax', 'cosmic', 12, '+5 Power.\nConquer: Draw 2.', [pw(5), conquer(dr(2))], [{ op: 'weakness' }, { op: 'discard', n: 1 }], 'Each player gains a Weakness and discards a card.', { keywords: ['Conquer'] }),
   sv('rwAntiMonitor', 'The Anti-Monitor', 'cosmic', 13, '+6 Power.\nRampage 12: Draw 1.', [pw(6), rampage(12, dr(1))], [{ op: 'flipBackAll' }], 'Each player flips back every transformed card they own.', { keywords: ['Rampage 12'] }),
   sv('rwMorgaineLeFey', 'Morgaine le Fey', 'magic', 9, '+3 Power.\nCorrupt: Draw 2.', [pw(3), corrupt(dr(2))], [{ op: 'discard2OrWeakness' }], 'Each player chooses: discard 2 cards, or gain a Weakness.', { keywords: ['Corrupt'] }),
-  sv('rwMordru', 'Mordru', 'magic', 10, '+3 Power.\nRitual: +3 Power. Draw 1.', [pw(3)], [{ op: 'mill', n: 2 }], 'Each player discards the top 2 cards of their deck.', { keywords: ['Ritual'], ritual: [pw(3), dr(1)] }),
+  sv('rwMordru', 'Mordru', 'magic', 10, '+5 Power. Draw 1.', [pw(5), dr(1)], [{ op: 'mill', n: 2 }], 'Each player discards the top 2 cards of their deck.'),
   sv('rwNeron', 'Neron', 'magic', 11, '+4 Power.\nCorrupt: +3 Power.', [pw(4), corrupt(pw(3))], [{ op: 'weaknessTop' }], 'Each player puts a Weakness on top of their deck.', { keywords: ['Corrupt'] }),
   sv('rwClayface', 'Clayface', 'metahuman', 9, 'Mutate: +5 Power, or draw 3.', [mutate([pw(5)], [dr(3)])], [{ op: 'discardRandom' }], 'Each player discards a card at random.', { keywords: ['Mutate'] }),
   sv('rwZoom', 'Zoom', 'metahuman', 10, '+3 Power.\nAccelerate. Accelerate.', [pw(3), ACCEL, ACCEL], [{ op: 'topdeck', n: 2 }], 'Each player puts 2 cards from their hand on top of their deck.', { keywords: ['Accelerate'] }),

@@ -44,6 +44,22 @@ and log, the final count) is in `docs/games/dc.md`.
   Mimic, a Mod, a Ritual, Deploy and upkeep, Attack and Defend, the Pack bought out, the stall valve, a Super-Villain
   defeated with Conquer.
 
+## The user's changes after playing it (2026-11-04, #255)
+
+Each changes the spec's rules; the sections below are updated to match.
+
+- **Super-Villains are trophies.** Defeated, one goes beside you (`scorePile`), never into your deck: its VP count at
+  the end and its text is a one-time **reward**, resolved there and then (the card says "Reward: …"). First Appearances
+  still attack. Three Super-Villains whose keyword needs the card in a deck got a reward that works once: Ra's al Ghul
+  (Training → "+3 Power. Draw 1."), Metallo (Deploy → "+3 Power. Draw 1."), Mordru (Ritual → "+5 Power. Draw 1.").
+- **Transform is chosen as you play the card from your hand.** With its cost already made (Alfred's discount counted),
+  playing a Transform card asks: play it, or pay X to flip it, and its back goes into your hand (the front's effect
+  doesn't happen). The back is played from your hand later for its own effect. Justice League Dark's transform
+  takeover shows it. A card in hand that can transform now has a ↻ tab with its cost. Quick Change transforms a card in
+  your hand for free. Once per card per turn, as before.
+- **No clearing the Pack:** it's played until empty, then dealt again (the engine's clear stays, unoffered).
+- **Accelerate has no limit.**
+
 ## The rules as built (the spec's sections 2–9)
 
 - **Setup:** random turn order. The Backstory draft: three each; keep 1, pass 2 to the player on your left, keep 1 of
@@ -182,7 +198,8 @@ League Dark are untouched.
   Edition's tones. The display face there is `RW Display` (Barlow Condensed 800 italic, served from `public/fonts/`
   under its own name, so pieces that ask for weight 400 still draw it). Safe areas: 28 at the top and a 74 bar on a
   phone with no notch or home indicator (§1.4).
-- **Card faces** (`rework/cards.tsx`, §2): the source frame (bridges split on the diagonal), pip coins against the cost
+- **Card faces** (`rework/cards.tsx`, §2; #255: the face's ground is its type's tint and the marks the type colours, as in
+  the base game; read in full, the subtype and source sit top right and the art fills the width): the source frame (bridges split on the diagonal), pip coins against the cost
   box, the hybrid pip, Billy Batson's Magic pips, the subtype mark and word, VP; tile, Pack cell, Pack row, mini, full
   cover, chip and the draft card; a back face as the variant cover (ink inside the same frame, chrome cost box, the
   FLIPPED tag; it shows its front's cost); the ↻ tab (gold when you can pay, dashed when not), Training chevrons, the
@@ -203,8 +220,9 @@ League Dark are untouched.
 - **The Pack** (11–12, 07): rows up to 6, two columns of cells from 8 (their text only when a cell is 70 high); the gaps
   name the buyer; the stacks row with Hush's lock; the clear banner and its confirm sheet. 12 cards fit 375 × 667
   without scrolling (a toast floats over the cells there).
-- **Transform** (15–16): tap a card on the table with a ↻ tab: the flip screen (the front, the cost, the back; Alfred's
-  discount on the button), then the back on the table, FLIPPED! and a toast. Undo still takes a flip back.
+- **Transform** (#255): played from the hand with its cost made, the card call TRANSFORM? (play it, or pay to flip it into
+  your hand), then Justice League Dark's transform takeover (INTO YOUR HAND). A card read in full has ↻ SEE (the other
+  face) to turn it over and back. Design's flip screen (15) and the ↻ tab on the table are gone with the old rule.
 - **Watching** (18): ▶ NAME’S TURN, the counts, their minis, wheel and burst, the Pack at their prices.
 - **Attacks and Super-Villains** (19–21): INCOMING! on alarm rays with DEFEND rows; NEW SUPER-VILLAIN! with the First
   Appearance band and Hush's requirement; Hush read in full while locked names the card in play that could flip.
@@ -239,10 +257,9 @@ League Dark are untouched.
   (the README's `flipBack` and `packDeal`). The engine's rules didn't change.
 - **Checked** in a browser at 430 × 932, 390 × 844 and 375 × 667 against `design/Rework Screens.html`, in the motion
   lab's situations (17 now: Corrupt, Mutate, Hush and a 12-card Pack added). Not yet played on phones.
-- **Where it differs from the README:** the subtype colours are the design's (`rw-parts.js`: villains purple, Super
-  Powers red, Equipment amber, Locations green), though §1.2 calls them the DC game's `typeColor`, which the user changed
-  in #168 (villains red, Super Powers orange, Locations pink, Equipment grey). One line in `rework/parts.tsx` (`SUB`)
-  if the DC game's are wanted.
+- **Where it differs from the README (the user's calls, #255):** the type colours are the base game's (`typeColor`,
+  `typeTint`), the card's ground its type's tint; a lower price is struck in red, bigger, on a gold box; the Pack's way
+  back to the hand is on the bottom bar with undo; the Pack's cells drop the subtype's word (the mark stays).
 
 ## Card art
 
