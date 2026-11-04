@@ -224,6 +224,8 @@ export const PATTERNS: Record<PrintedBackId, PatternDef> = {
   // Duel for Middle-earth (final_A/lotr): design drew a whole back (svg/card/back.svg, PrintedCardBack draws it); this
   // pattern is only the fallback: two stars on a 14 px tile
   nightfall: { kind: 'tile', w: 14, h: 14, layers: [{ d: dot(3, 4, 0.8) + dot(10, 10, 0.6), ink: 'accent' }] },
+  // The Rework (design_handoff_rework/README.md §9): a 45° line screen
+  rework: { kind: 'tile', w: 8, h: 8, layers: [{ d: 'M-1 1L1 -1M0 8L8 0M7 9L9 7', ink: 'accent', sw: 1.1, alpha: 1.1 }] },
   newsstand: { kind: 'tile', w: 8, h: 8, layers: [{ d: 'M0.75 2a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0M4.75 6a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0', ink: 'accent' }] },
 
   // Fallback backs for the five extra games (HV3's patterns, now printed)
@@ -248,6 +250,7 @@ export const EMBLEM_PATHS: Record<EmblemId, string> = {
   harmonies: 'M13.9 12.6L11.65 16.5L7.15 16.5L4.9 12.6L7.15 8.7L11.65 8.7zM20.65 16.5L18.4 20.39L13.9 20.39L11.65 16.5L13.9 12.6L18.4 12.6zM20.65 8.7L18.4 12.6L13.9 12.6L11.65 8.7L13.9 4.81L18.4 4.81z',
   duel: 'M2.5 20.5h19M3.5 5.5h6M4.2 5.5v1.6h4.6V5.5M5.3 7.1v11.4M7.7 7.1v11.4M3.8 18.5h5.4M12 18.5L16.75 6l4.75 12.5M14.3 12.4h4.9M13.1 15.5h7.3',
   wingspan: 'M3.5 20.5l4-4M19.5 4.5C11 4.5 7.5 9.5 7.5 16.5c7 0 12-3.5 12-12zM7.5 16.5l8-8M10.2 13.8h3.6M12.4 11.6h3.4',
+  dcRework: 'M6.5 3h11v12.5L13 20.5H6.5ZM17.5 15.5H13v5M8.3 9.4c1.5-1.1 2.8-1 3.7-.1.9-.9 2.2-1 3.7.1-.2 1.9-1.3 2.9-2.5 2.9-.6 0-1-.3-1.2-.8-.2.5-.6.8-1.2.8-1.2 0-2.3-1-2.5-2.9Z',
   lotr: 'M2.5 20.5L9 10.5l3 4 4-6 5.5 12zM16 1.8c1.8 1.8 2.8 3.3 2.8 4.8a2.8 2.8 0 0 1-5.6 0c0-1.2.9-2.1 1.4-2.8 0 .9.5 1.4.9 1.4 0-1.4-.5-2.3.5-3.4z',
   dc: 'M9 5.6L3.6 6.8L6.6 20.6L9 20.1M9 3.5h10.5v17H9zM14.25 7.70L15.05 10.61L17.97 9.85L15.85 12.00L17.97 14.15L15.05 13.39L14.25 16.30L13.45 13.39L10.53 14.15L12.65 12.00L10.53 9.85L13.45 10.61Z',
 }
@@ -255,7 +258,7 @@ export const EMBLEM_PATHS: Record<EmblemId, string> = {
 /** The emblem each of the seven backs carries in its corner index. */
 export const BACK_EMBLEM: Record<CardBackId, EmblemId> = {
   lattice: 'clocktower', grid: 'neuromod', dots: 'brush', rays: 'saucer', pinstripe: 'pin', chevron: 'doors', rings: 'skull', meadow: 'harmonies', horizon: 'duel',
-  flock: 'wingspan', newsstand: 'dc', nightfall: 'lotr',
+  flock: 'wingspan', newsstand: 'dc', nightfall: 'lotr', rework: 'dcRework',
 }
 
 /** Extra games: which fallback back and emblem (24-grid path) each uses. */
@@ -448,6 +451,15 @@ export const MEDALLIONS: Record<CardBackId, MedallionDef> & { fallback: Medallio
       { d: 'M14.25 7.70L15.05 10.61L17.97 9.85L15.85 12.00L17.97 14.15L15.05 13.39L14.25 16.30L13.45 13.39L10.53 14.15L12.65 12.00L10.53 9.85L13.45 10.61Z', fill: 'foil', t: [22, 22, 2.33] },
     ],
   },
+  // The Rework (README §9): the emblem's card filled deep with a foil outline, the mask filled foil
+  rework: {
+    layers: [
+      disc(),
+      ring(0.5),
+      { d: 'M6.5 3h11v12.5L13 20.5H6.5ZM17.5 15.5H13v5', ink: 'foil', fill: 'deep', sw: 2, t: [22, 22, 2.33] },
+      { d: 'M8.3 9.4c1.5-1.1 2.8-1 3.7-.1.9-.9 2.2-1 3.7.1-.2 1.9-1.3 2.9-2.5 2.9-.6 0-1-.3-1.2-.8-.2.5-.6.8-1.2.8-1.2 0-2.3-1-2.5-2.9Z', fill: 'foil', t: [22, 22, 2.33] },
+    ],
+  },
   // Duel for Middle-earth: the plain medallion with its emblem (the drawn back replaces it where it's shown whole)
   nightfall: { layers: [disc(), ring(0.5), { d: EMBLEM_PATHS.lotr, ink: 'foil', sw: 2.6, t: [26, 26, 2] }] },
   // Extra games: HV3's plain medallion, the game's emblem at the hub (PrintedCardBack's `emblem` prop)
@@ -474,7 +486,7 @@ export type BorderKind =
   | 'plain'      // extra games: rim (+ rule) only
 export const BORDERS: Record<PrintedBackId, BorderKind> = {
   lattice: 'numerals', grid: 'reticle', dots: 'dotted', rays: 'stars', pinstripe: 'hairline', chevron: 'fuse', rings: 'groove', meadow: 'leaves', horizon: 'keys',
-  flock: 'plain', newsstand: 'dotted', nightfall: 'plain',
+  flock: 'plain', newsstand: 'dotted', nightfall: 'plain', rework: 'dotted',
   rules: 'plain', hatch: 'plain', dotgrid: 'plain', stripes: 'plain', fineRings: 'plain',
 }
 /** Aura: drawn between pattern and medallion at print/deck. */
@@ -512,6 +524,8 @@ export function cardBackBackground(id: CardBackId, lamp: Pick<Lamp, 'accent' | '
       return `radial-gradient(ellipse 3px 1.5px,${A} 90%,transparent) 0 0/14px 12px,radial-gradient(ellipse 3px 1.5px,${A} 90%,transparent) 7px 6px/14px 12px,${D}`
     case 'newsstand':
       return `radial-gradient(circle 1.25px at 2px 2px,${A} 90%,transparent) 0 0/8px 8px,radial-gradient(circle 1.25px at 6px 6px,${A} 90%,transparent) 0 0/8px 8px,${D}`
+    case 'rework':
+      return `repeating-linear-gradient(45deg,${hexA(lamp.accent, Math.min(1, alpha * 1.1))} 0 1.1px,transparent 1.1px 5.66px),${D}`
     case 'nightfall':
       return `linear-gradient(#0E1222 0 34%,#161B31 34% 54%,#232842 54% 70%,#3A3350 70% 84%,#55405A 84%),${D}`
     case 'horizon':

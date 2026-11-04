@@ -32,6 +32,8 @@ const DcMotionLab = lazy(() => import('./screens/DcMotionLab'))
 const LotrLab = lazy(() => import('./screens/LotrLab'))
 // The 7 Wonders Duel motion lab at /#/duel-lab.
 const DuelLab = lazy(() => import('./screens/DuelLab'))
+// The Rework's cards at /#/rework-cards (design_handoff_rework step 2).
+const RwCardsLab = lazy(() => import('./screens/RwCardsLab'))
 // Harmonies' own animal cards at /#/harmonies-cards.
 const HarmoniesLab = lazy(() => import('./screens/HarmoniesLab'))
 const HarmoniesCardsLab = lazy(() => import('./screens/HarmoniesCardsLab'))
@@ -52,6 +54,7 @@ function Root() {
   if (hash.startsWith('#/lotr-lab')) return <Suspense fallback={null}><LotrLab /></Suspense>
   if (hash.startsWith('#/duel-lab')) return <Suspense fallback={null}><DuelLab /></Suspense>
   if (hash.startsWith('#/harmonies-lab')) return <Suspense fallback={null}><HarmoniesLab /></Suspense>
+  if (hash.startsWith('#/rework-cards')) return <Suspense fallback={null}><RwCardsLab /></Suspense>
   if (hash.startsWith('#/harmonies-cards')) return <Suspense fallback={null}><HarmoniesCardsLab /></Suspense>
   if (hash.startsWith('#/labs')) return <Suspense fallback={null}><MotionLabs /></Suspense>
   if (hash.startsWith('#/changes')) return <Suspense fallback={null}><ChangesLab /></Suspense>

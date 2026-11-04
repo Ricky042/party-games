@@ -343,7 +343,8 @@ export function WatchView(p: {
       ) : <BottomBar>
         <button onClick={p.onHero} aria-label="Your hero: read its ability"
           style={{ flex: 1, minWidth: 0, minHeight: 44, padding: 0, background: 'transparent', border: 0, textAlign: 'left', cursor: 'pointer' }}>
-          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: color.mutedOnInk }}>UP NEXT · TAP FOR YOUR HERO</div>
+          {/* the Rework has no heroes */}
+          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: color.mutedOnInk }}>{p.youHero ? 'UP NEXT · TAP FOR YOUR HERO' : 'UP NEXT'}</div>
           <div style={{ fontFamily: font.display, fontSize: 19, letterSpacing: '.04em', color: color.card }}>YOU{p.youHero ? ' · ' + p.youHero.toUpperCase() : ''}</div>
         </button>
         {p.onSkip ? <SecondaryButton onPress={p.onSkip}>Skip {p.name} now</SecondaryButton> : null}

@@ -1,4 +1,5 @@
-// The DC motion lab, at /#/dc-lab (the base set) and /#/dc-lab/jld (Justice League Dark): the real game screen on a
+// The DC motion lab, at /#/dc-lab (the base set), /#/dc-lab/jld (Justice League Dark) and /#/dc-lab/rework (the Rework):
+// the real game screen on a
 // local table (no Firebase, no room), set up in each of the situations Claude Design animated (dcLabScenarios.ts,
 // dcJldLabScenarios.ts), to compare the live motion with its drawings. Pick a
 // situation, tap ▶: the steps play through the real engine. Everything also works by hand, from any seat.
@@ -12,19 +13,20 @@ import { DcGameScreen } from './DcGameScreen'
 import { DcEndScreen } from './DcEndScreen'
 import { LAB_SEATS as BASE_SEATS, SCENARIOS as BASE_SCENARIOS } from './dcLabScenarios'
 import { JLD_LAB_SEATS, JLD_SCENARIOS } from './dcJldLabScenarios'
+import { RW_LAB_SEATS, RW_SCENARIOS } from './dcReworkLabScenarios'
 import { answerDc, defaultAnswer, normalizeDc, promptOf, settleDc, waitingOn } from '../utils/dcLogic'
 import { applyPaths } from './labPaths'
 import { useLabTalk } from './labTalk'
 
 type GameHook = ReturnType<typeof useGame>
 
-export function DcMotionLabView({ jld, initial, guide, notes }: { jld: boolean; initial?: string
+export function DcMotionLabView({ jld, rework, initial, guide, notes }: { jld: boolean; rework?: boolean; initial?: string
   /** over the panel's own controls: where you are in the changes lab */
   guide?: ReactNode
   /** under Run: what to look for, with Run still in reach */
   notes?: ReactNode }) {
-  const SCENARIOS = jld ? JLD_SCENARIOS : BASE_SCENARIOS
-  const LAB_SEATS = jld ? JLD_LAB_SEATS : BASE_SEATS
+  const SCENARIOS = rework ? RW_SCENARIOS : jld ? JLD_SCENARIOS : BASE_SCENARIOS
+  const LAB_SEATS = rework ? RW_LAB_SEATS : jld ? JLD_LAB_SEATS : BASE_SEATS
   const [id, setId] = useState(initial ?? SCENARIOS[0].id)
   const sc = SCENARIOS.find(s => s.id === id) ?? SCENARIOS[0]
   const [st, setSt] = useState<DcState>(() => sc.build())
@@ -107,8 +109,8 @@ export function DcMotionLabView({ jld, initial, guide, notes }: { jld: boolean; 
           {notes}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             {!guide && <button style={btn} onClick={() => { window.location.hash = '#/labs' }}>‹ Labs</button>}
-            <strong style={{ flex: 1, fontSize: 15 }}>DC motion lab · {jld ? 'Justice League Dark' : 'Base set'}</strong>
-            {!guide && <button style={btn} onClick={() => { window.location.hash = jld ? '#/dc-lab' : '#/dc-lab/jld'; window.location.reload() }}>{jld ? 'Base set' : 'JL Dark'}</button>}
+            <strong style={{ flex: 1, fontSize: 15 }}>DC motion lab · {rework ? 'Rework' : jld ? 'Justice League Dark' : 'Base set'}</strong>
+            {!guide && <button style={btn} onClick={() => { window.location.hash = rework ? '#/dc-lab' : jld ? '#/dc-lab/rework' : '#/dc-lab/jld'; window.location.reload() }}>{rework ? 'Base set' : jld ? 'Rework' : 'JL Dark'}</button>}
             {!guide && <button style={btn} onClick={() => setOpen(false)}>Hide</button>}
           </div>
           <select value={id} onChange={e => load(e.target.value)} style={{ ...btn, width: '100%' }}>
@@ -142,5 +144,5 @@ export function DcMotionLabView({ jld, initial, guide, notes }: { jld: boolean; 
 }
 
 export default function DcMotionLab() {
-  return <DcMotionLabView jld={window.location.hash.startsWith('#/dc-lab/jld')} />
+  return <DcMotionLabView jld={window.location.hash.startsWith('#/dc-lab/jld')} rework={window.location.hash.startsWith('#/dc-lab/rework')} />
 }

@@ -6,7 +6,8 @@ until a direction is chosen; the later stages are at the end.
 
 The card list in Message 1 is a sample, enough to draw with. The full list comes from the BoardGameGeek set list and
 is checked against the user's box before the build; it doesn't change the design.
-
+Stage 6: each new drawing as an SVG on its own (the six type marks, the power the VP marks the home emblem and its small version, the card back. svg only no screens
+)
 ---
 
 ## Message 1: the brief

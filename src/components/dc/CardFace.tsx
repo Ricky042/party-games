@@ -5,6 +5,7 @@ import { TypeMark } from './marks';
 import { CardArt } from './CardArt';
 import { Flourish, LevelBadgeMark, TransformReadyMark } from './jldMarks';
 import { useDcNight } from './night';
+import { RwFace } from './rework/cards';
 
 /** Justice League Dark (README §1): card names are always one line, from the drawn size down to a floor, then an
  *  ellipsis. Bangers is about .45em a letter; `width` is the room the name has. */
@@ -62,8 +63,8 @@ function look(card: CardFaceData) {
   return { tf, ground: tf ? night.tfCard : typeTint[card.type], ink: tf ? color.card : color.ink, edge: tf ? night.mystic : color.ink, meta: tf ? night.mystic : color.muted };
 }
 
-/** Tags on a Justice League Dark card's type line. */
-const tagsOf = (card: CardFaceData) => (card.transforms ? ' · ✦ Transforms' : '') + (card.banner ? ' · ⦿ On Seal' : '');
+/** Tags on a Justice League Dark card's type line; the Rework's source, pips, counters and Mods. */
+const tagsOf = (card: CardFaceData) => (card.transforms ? ' · ✦ Transforms' : '') + (card.banner ? ' · ⦿ On Seal' : '') + (card.tags ? ' · ' + card.tags : '');
 
 /** The strip across the foot of a tile: ready to Transform (mystic), or a Weakness you can return. */
 function FootStrip({ foot }: { foot: NonNullable<CardFaceData['foot']> }) {
@@ -147,6 +148,15 @@ export function CardFace(p: CardFaceProps) {
   const label = card.name + ', ' + typeLabel[card.type] + ', cost ' + card.cost + '. ' + card.text;
   const common = { role: p.onPress ? 'button' : undefined, 'aria-label': label, 'aria-pressed': p.selectable ? !!p.selected : undefined, onClick: p.onPress, 'data-dc': p.anchor } as const;
 
+  // the Rework: Direct Edition at every size (rework/cards.tsx)
+  if (card.rw) {
+    return (
+      <div {...common} style={{ position: 'relative', ...p.style }}>
+        <RwFace card={card} variant={variant} style={{ width: '100%', height: '100%' }} />
+      </div>
+    );
+  }
+
   const L = look(card);
   if (variant === 'tile') {
     return (
@@ -197,7 +207,7 @@ export function CardFace(p: CardFaceProps) {
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, minWidth: 0 }}>
               <div style={{ flex: 1, minWidth: 0, fontFamily: font.display, fontSize: 'clamp(' + size.rowName + 'px, 24cqh, 27px)', lineHeight: 1, letterSpacing: '.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.name}</div>
               <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 3, fontFamily: font.body, fontWeight: 600, fontSize: size.meta, lineHeight: 1, color: L.meta }}>
-                <TypeMark type={card.type} />{card.vp} VP
+                <TypeMark type={card.type} />{card.vp} VP{card.tags ? ' · ' + card.tags : ''}
               </div>
             </div>
           ) : <div style={{ fontFamily: font.display, fontSize: 'clamp(' + size.rowName + 'px, 24cqh, 27px)', lineHeight: 1, letterSpacing: '.02em', ...(dark ? { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } : {}) }}>{card.name}</div>}

@@ -6,7 +6,10 @@ import { BottomBar, PrimaryButton, SecondaryButton, WaitingButton } from '../com
 import { color, font, night, onGround, shadow } from '../components/dc/tokens'
 import { DcNight } from '../components/dc/night'
 import type { DcLength, DcSet } from '../types/dc'
-import { DC_MAX_PLAYERS, DC_MIN_PLAYERS, dcPatch, nemesisCounts, setDcOptions, startDc } from '../utils/dcLogic'
+import { DC_MIN_PLAYERS, dcMaxPlayers, dcPatch, nemesisCounts, setDcOptions, startDc } from '../utils/dcLogic'
+import { RwTheme } from '../components/dc/rework/theme'
+import { RwLobbyView } from '../components/dc/rework/RwLobby'
+import { useIsAway } from '../design/roomCodeContext'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -20,10 +23,14 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
   const { dcGameState: gs, dcAmHost, myPlayerId, updateRoomPaths, leaveGame, closeRoom } = game
   const [confirming, setConfirming] = useState<'leave' | 'close' | null>(null)
   const [error, setError] = useState<string | undefined>()
+  const isAway = useIsAway()
   if (!gs) return null
   const seats = gs.seatOrder.filter(id => gs.players[id])
-  const open = Math.max(0, DC_MAX_PLAYERS - seats.length)
   const jld = gs.set === 'jld'
+  const rework = gs.set === 'rework'
+  // the Rework seats six; the base set and Justice League Dark five
+  const max = dcMaxPlayers(gs.set)
+  const open = Math.max(0, max - seats.length)
 
   async function choose(set: DcSet, length?: DcLength) {
     if (!gs || !dcAmHost) return
@@ -43,11 +50,27 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
   async function start() {
     if (!gs) return
     const next = startDc(gs)
-    if (!next) { setError(`Two to ${DC_MAX_PLAYERS} players are needed to start.`); return }
+    if (!next) { setError(`Two to ${max} players are needed to start${seats.length > max ? ' this set' : ''}.`); return }
     setError(undefined)
     // a new game starts with an empty CHAT (the last game's messages were kept for it)
     void game.dcTalk?.clearChat().catch(() => {})
     try { await updateRoomPaths(dcPatch(gs, next)) } catch { setError('Couldn’t start the game. Check your connection and try again.') }
+  }
+
+  // the Rework: its own lobby in Direct Edition (design_handoff_rework 01–02)
+  if (rework) {
+    const hostId = seats.find(id => gs.players[id].isHost) ?? seats[0]
+    return (
+      <RwTheme>
+        <RwLobbyView code={gs.roomCode} max={max} host={dcAmHost} hostName={gs.players[hostId]?.name ?? 'the host'} error={error}
+          seats={seats.map(id => ({ id, name: gs.players[id].name, you: id === myPlayerId, host: !!gs.players[id].isHost, away: isAway(id) }))}
+          onLeave={() => setConfirming(dcAmHost ? 'close' : 'leave')} onStart={start} />
+        {confirming && (
+          <ConfirmRoomExit kind={confirming} onCancel={() => setConfirming(null)}
+            onConfirm={async () => { const k = confirming; setConfirming(null); await (k === 'close' ? closeRoom() : leaveGame()) }} />
+        )}
+      </RwTheme>
+    )
   }
 
   return (
@@ -59,10 +82,10 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
         ...(jld ? { margin: 'calc(-5px - var(--pg-safe-top, env(safe-area-inset-top, 0px))) -12px 0', padding: 'calc(5px + var(--pg-safe-top, env(safe-area-inset-top, 0px))) 12px 8px',
           background: night.band, borderBottom: '2px solid ' + night.mystic, color: color.card } : {}) }}>
         <div style={{ color: color.ink, flex: 'none', background: color.white, border: '2px solid ' + color.ink, padding: '3px 6px', textAlign: 'center', lineHeight: 1 }}>
-          <div style={{ fontFamily: font.display, fontSize: 18 }}>2–5</div>
-          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.06em' }}>HEROES</div>
+          <div style={{ fontFamily: font.display, fontSize: 18 }}>2–{max}</div>
+          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.06em' }}>{rework ? 'PLAYERS' : 'HEROES'}</div>
         </div>
-        <div style={{ fontFamily: font.display, fontSize: 30, letterSpacing: '.04em', lineHeight: 1 }}>DC DECK-BUILDING</div>
+        <div style={{ fontFamily: font.display, fontSize: 30, letterSpacing: '.04em', lineHeight: 1 }}>{rework ? 'THE REWORK' : 'DC DECK-BUILDING'}</div>
       </div>
 
       {/* The room code */}
@@ -72,7 +95,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
         <FitCode code={gs.roomCode} />
       </div>
 
-      <Label note={jld ? 'Each is dealt 2 characters at Start' : 'Heroes are dealt at Start'}>AT THE TABLE · {seats.length} OF {DC_MAX_PLAYERS}</Label>
+      <Label note={jld ? 'Each is dealt 2 characters at Start' : rework ? 'Each drafts 2 Backstories at Start' : 'Heroes are dealt at Start'}>AT THE TABLE · {seats.length} OF {max}</Label>
 
       {/* Seats (flex) */}
       <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 6, overflowY: 'auto' }}>
@@ -111,15 +134,16 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
       </div>
 
       {/* The set, and Justice League Dark's length: the host's to choose */}
-      <Segments label="Choose the set" readOnly={!dcAmHost} height={44} night={jld}
+      {/* the Rework is a game of its own (gameType 'dcRework'): no set to choose */}
+      {rework ? null : <Segments label="Choose the set" readOnly={!dcAmHost} height={44} night={jld}
         items={[{ id: 'base', label: 'BASE SET', on: !jld }, { id: 'jld', label: 'JUSTICE LEAGUE DARK', on: jld }]}
-        onPick={id => void choose(id as DcSet)} />
+        onPick={id => void choose(id as DcSet)} />}
       {jld ? (
         <Segments label="Game length" readOnly={!dcAmHost} height={52} night
           items={lengths.map(([id, label, sub]) => ({ id, label, sub, on: (gs.length ?? 'standard') === id }))}
           onPick={id => void choose('jld', id as DcLength)} />
       ) : null}
-      {!dcAmHost ? <div style={{ flex: 'none', marginTop: -4, fontFamily: font.body, fontWeight: 600, fontSize: 12, color: onGround.muted }}>The host picks the set</div> : null}
+      {!dcAmHost && !rework ? <div style={{ flex: 'none', marginTop: -4, fontFamily: font.body, fontWeight: 600, fontSize: 12, color: onGround.muted }}>The host picks the set</div> : null}
 
       {error ? <div role="alert" style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 13, color: color.stamp }}>{error}</div> : null}
 

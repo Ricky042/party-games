@@ -29,7 +29,9 @@ function RowArt({ inst, edge = color.card, dot = color.mutedOnInk }: { inst?: st
 }
 
 /** The log itself: newest turn first, a row per thing that happened; a row with a card opens it. */
-export function LogRows({ turns, onCard, light }: { turns: LogTurn[]; onCard: (inst: string) => void; light?: boolean }) {
+export function LogRows({ turns, onCard, light, disc }: { turns: LogTurn[]; onCard: (inst: string) => void; light?: boolean
+  /** the Rework: the player's seat disc beside each row, in place of the card's picture */
+  disc?: (pid: string) => React.ReactNode }) {
   const t = useTone(light)
   if (!turns.length) return <div style={{ padding: 24, textAlign: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 14, color: t.dot }}>Nothing has happened yet.</div>
   return (
@@ -45,7 +47,7 @@ export function LogRows({ turns, onCard, light }: { turns: LogTurn[]; onCard: (i
             const press = r.card ? () => onCard(r.card!) : undefined
             return (
               <div key={r.n} role={press ? 'button' : undefined} onClick={press} style={{ display: 'flex', alignItems: 'center', gap: 9, minHeight: 44, padding: '4px 0', borderBottom: '1px solid ' + t.line, cursor: press ? 'pointer' : undefined }}>
-                <RowArt inst={r.card} edge={t.text} dot={t.dot} />
+                {disc && r.by ? <span style={{ flex: 'none', width: 34, display: 'flex', justifyContent: 'center' }}>{disc(r.by)}</span> : <RowArt inst={r.card} edge={t.text} dot={t.dot} />}
                 <div style={{ flex: 1, minWidth: 0, fontFamily: font.body, fontWeight: 700, fontSize: 14, lineHeight: 1.22, color: t.text }}>{r.line}</div>
                 {press ? <span aria-hidden style={{ flex: 'none', fontFamily: font.display, fontSize: 18, color: t.edge }}>›</span> : null}
               </div>
@@ -58,7 +60,8 @@ export function LogRows({ turns, onCard, light }: { turns: LogTurn[]; onCard: (i
 }
 
 /** The log as its own sheet, from the LOG button beside the seats, on any screen. */
-export function LogSheet({ turns, onClose, chat }: { turns: LogTurn[]; onClose: () => void
+export function LogSheet({ turns, onClose, chat, disc }: { turns: LogTurn[]; onClose: () => void
+  disc?: (pid: string) => React.ReactNode
   /** table talk (final_A/dc-chat §5): the sheet gains LOG | CHAT tabs, light by day, from the strip's bottom + 8 */
   chat?: { tab: 'log' | 'chat'; onTab: (t: 'log' | 'chat') => void; unread: number; pane: React.ReactNode } }) {
   const t = useTone(!!chat)
@@ -89,7 +92,7 @@ export function LogSheet({ turns, onClose, chat }: { turns: LogTurn[]; onClose: 
         )}
         {chat?.tab === 'chat' ? chat.pane : (
           <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', padding: '0 12px calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 12px)' }}>
-            <LogRows turns={turns} onCard={setReading} light={!!chat} />
+            <LogRows turns={turns} onCard={setReading} light={!!chat} disc={disc} />
           </div>
         )}
       </div>

@@ -16,6 +16,13 @@ import type { PileTab } from '../components/dc/Views'
 import { useTableTalk } from '../components/dc/emotes/useTableTalk'
 import { TalkLayer } from '../components/dc/emotes/TalkLayer'
 import { baseId, cardOf, dcPatch, dcToLobby, fivesOf, ownedCards, startDc, vpGroups } from '../utils/dcLogic'
+import { isTransformed, rwWorth } from '../utils/dc/rework'
+import { rwFace } from '../components/dc/view'
+import { RwTheme } from '../components/dc/rework/theme'
+import { RwBreakdown, RwEndView } from '../components/dc/rework/RwEnd'
+import type { EndGroup, EndRow } from '../components/dc/rework/RwEnd'
+import { RwReadView } from '../components/dc/rework/RwViews'
+import { rwSeatHero } from '../components/dc/emotes/rwEmotes'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -81,7 +88,9 @@ export function DcEndScreen({ game }: { game: GameHook }) {
   const tieBreak = tied > winners.length ? (jld ? 'Tied on VP: settled by Super-Villains, then cards' : 'Tied on VP: settled by Super-Villains') : undefined
   const winnerNames = winners.map(id => (id === me ? 'YOU' : gs.players[id]?.name.toUpperCase() ?? ''))
   const winnerScore = scores.find(s => s.pid === winners[0])
-  const why = gs.superVillains.length === 0 ? (jld ? ['THE LAST', 'VILLAIN', 'FELL'] : ['ALL 8', 'VILLAINS', 'DOWN']) : ['THE RACK', 'RAN', 'DRY']
+  // the Rework's stack is 6, 8 or 10 by player count; its main deck runs out dealing a Pack
+  const rwVillains = gs.seatOrder.length <= 2 ? 6 : gs.seatOrder.length <= 4 ? 8 : 10
+  const why = gs.superVillains.length === 0 ? (jld ? ['THE LAST', 'VILLAIN', 'FELL'] : ['ALL ' + (gs.set === 'rework' ? rwVillains : 8), 'VILLAINS', 'DOWN']) : gs.set === 'rework' ? ['THE PACK', 'RAN', 'DRY'] : ['THE RACK', 'RAN', 'DRY']
   /** Justice League Dark: VP split into deck and score pile, and the Weaknesses' cost */
   const splitLine = (pid: string) => {
     const sc = scores.find(x => x.pid === pid)
@@ -105,6 +114,66 @@ export function DcEndScreen({ game }: { game: GameHook }) {
     if (next) await updateRoomPaths(dcPatch(gs, next))
   }
 
+  // ── The Rework (design_handoff_rework 28, 29, 29b): its own end in Direct Edition ──
+  if (gs.set === 'rework') {
+    const seatOf = (pid: string) => Math.max(0, gs.seatOrder.indexOf(pid))
+    const rows: EndRow[] = ranked.map(sc => {
+      const q = gs.players[sc.pid]
+      const owned = q ? ownedCards(q) : []
+      const ids = owned.map(baseId)
+      const doubleLife = owned.filter(c => baseId(c) === 'rwDoubleLife').reduce(n => n + rwWorth('rwDoubleLife', ids), 0)
+      const twin = ranked.find(x => x.pid !== sc.pid && x.vp === sc.vp)
+      const tie = twin ? `ties ${twin.pid === me ? 'You' : gs.players[twin.pid]?.name ?? ''} · ${sc.superVillains > twin.superVillains ? 'more' : sc.superVillains < twin.superVillains ? 'fewer' : 'as many'} Super-Villains` : undefined
+      return { pid: sc.pid, name: q?.name ?? '', seat: seatOf(sc.pid), you: sc.pid === me, rank: rankOf(sc.pid), vp: sc.vp, win: winners.includes(sc.pid),
+        cards: owned.length, faceUp: owned.filter(isTransformed).length, svVp: owned.filter(c => cardOf(c).superVillain).reduce((n, c) => n + (cardOf(c).vp ?? 0), 0),
+        doubleLife, weak: owned.filter(c => cardOf(c).type === 'weakness').length, ...(tie ? { tie } : {}) }
+    })
+    const w0 = winners[0] ? gs.players[winners[0]] : null
+    const winner = w0 ? {
+      seat: seatOf(winners[0]), initial: w0.name[0]?.toUpperCase() ?? '?',
+      title: winners.length > 1 ? `${winnerNames.join(' & ')} share it!` : winnerNames[0] === 'YOU' ? 'You win!' : `${w0.name} wins!`,
+      line: `${winnerScore?.vp ?? 0} VP · ${winnerScore?.superVillains ?? 0} Super-Villain${winnerScore?.superVillains === 1 ? '' : 's'}${tieBreak ? ' · ' + tieBreak.toLowerCase() : ''}`,
+    } : null
+    const seatsRw = gs.seatOrder.filter(id => gs.players[id]).map(id => ({ id, name: gs.players[id].name, seat: seatOf(id), isYou: id === me }))
+    const breakdown = viewing && gs.players[viewing] ? (() => {
+      const q = gs.players[viewing]
+      const groups: EndGroup[] = vpGroups(q, false, true).filter(g => g.cards.length).map(g => {
+        const flipped = g.cards.filter(isTransformed).map(c => cardOf(c).name)
+        const dl = g.paid.find(x => baseId(x.card) === 'rwDoubleLife')
+        return { id: g.id, label: g.label, vp: g.vp, cards: g.cards.map(c => ({ key: c, card: rwFace(gs, viewing, c) })),
+          ...(g.id === 'backstories' ? { note: 'always 0' } : flipped.length ? { note: `${[...new Set(flipped)].join(', ')} face up` } : {}),
+          ...(dl ? { chip: `Double Life · ${dl.why.replace(/ \(max 5\)/, '').replace('transformed cards', 'flipped')} · +${dl.vp}` } : {}) }
+      })
+      return (
+        <>
+          <RwBreakdown seats={seatsRw} title={`${viewing === me ? 'Your' : q.name + '’s'} ${rows.find(r => r.pid === viewing)?.vp ?? 0} VP`} seat={seatOf(viewing)} initial={q.name[0]?.toUpperCase() ?? '?'} you={viewing === me}
+            groups={groups} onCard={setReading} onClose={() => setViewing(null)} />
+          {reading ? (
+            <div style={{ position: 'fixed', inset: 0, zIndex: 49 }}>
+              <RwReadView card={rwFace(gs, viewing, reading, false)} back={{ label: 'Cards', onPress: () => setReading(null) }} where={(viewing === me ? 'Your' : q.name + '’s') + ' cards'} />
+            </div>
+          ) : null}
+        </>
+      )
+    })() : null
+    return (
+      <RwTheme>
+        <RwEndView why={gs.superVillains.length === 0 ? 'LAST SUPER-VILLAIN DOWN' : 'THE MAIN DECK RAN OUT'} winner={winner} rows={rows} host={dcAmHost}
+          onRow={pid => setViewing(pid)} onLeave={() => setConfirming(dcAmHost ? 'close' : 'leave')} onAgain={again} />
+        {breakdown}
+        {confirming && (
+          <ConfirmRoomExit kind={confirming} onCancel={() => setConfirming(null)}
+            onConfirm={async () => { const k = confirming; setConfirming(null); await (k === 'close' ? closeRoom() : leaveGame()) }} />
+        )}
+        {!countDone && !reducedMotion ? (
+          <FinalCount dark={false} winners={winners} me={me} tieBreak={tieBreak} onDone={() => setCountDone(true)}
+            rows={gs.seatOrder.filter(id => gs.players[id]).map(id => ({ id, name: gs.players[id].name, seat: seatOf(id), groups: vpGroups(gs.players[id], false, true) }))} />
+        ) : null}
+        {talk.enabled ? <TalkLayer talk={talk} players={Object.fromEntries(gs.seatOrder.map(id => [id, { name: gs.players[id]?.name ?? '', hero: rwSeatHero(seatOf(id)) }]))} seatOrder={gs.seatOrder} me={me} covered={false} /> : null}
+      </RwTheme>
+    )
+  }
+
   return (
     <DcNight.Provider value={jld}>
     <DcFrame>
@@ -122,7 +191,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
                 {!lit ? 'THE FINAL COUNT' : winnerNames.length > 1 ? 'A TIE' : winnerNames[0] === 'YOU' ? 'YOU WIN' : `${winnerNames[0]} WINS`}
               </Shout>
               <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 14 }}>
-                {winners.length === 1 ? heroName(gs.players[winners[0]]?.hero ?? '') + ' · ' + (winnerScore?.vp ?? 0) + ' VP' : winnerNames.join(' & ') + ' · ' + (winnerScore?.vp ?? 0) + ' VP each'}
+                {winners.length === 1 ? [heroName(gs.players[winners[0]]?.hero ?? ''), (winnerScore?.vp ?? 0) + ' VP'].filter(Boolean).join(' · ') : winnerNames.join(' & ') + ' · ' + (winnerScore?.vp ?? 0) + ' VP each'}
               </div>
             </div>
           </div>
@@ -186,7 +255,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
             {winnerNames.length > 1 ? `${winnerNames.join(' & ')} SHARE IT!` : winnerNames[0] === 'YOU' ? 'YOU WIN!' : `${winnerNames[0]} WINS!`}
           </div>
           <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 14 }}>
-            {winners.length === 1 ? heroName(gs.players[winners[0]]?.hero ?? '') + ' · ' : ''}{winnerScore?.vp ?? 0} VP
+            {winners.length === 1 && gs.players[winners[0]]?.hero ? heroName(gs.players[winners[0]]?.hero ?? '') + ' · ' : ''}{winnerScore?.vp ?? 0} VP
           </div>
         </div>
       </div>

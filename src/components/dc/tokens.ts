@@ -1,18 +1,21 @@
 // Newsstand tokens. Hex values are sRGB conversions of the OKLCH originals (in comments).
 import type { CardType } from './types';
 
+// The ink, paper, card and muted tones are custom properties with Newsstand's value as the fallback: the Rework's Direct
+// Edition (rework/theme.tsx) sets them for its own screens, so the shared pieces (the frame, bars, sheets, the log, the
+// takeovers, the motion layer) take its tones; nothing sets them for the base set or Justice League Dark.
 export const color = {
-  ink: '#2b2119',
-  newsprint: '#eee0c4', // oklch(.91 .04 84)
-  card: '#f6eedb',
+  ink: 'var(--dc-ink, #2b2119)',
+  newsprint: 'var(--dc-newsprint, #eee0c4)', // oklch(.91 .04 84)
+  card: 'var(--dc-card, #f6eedb)',
   white: '#ffffff',
   gold: '#f4cd4b', // oklch(.86 .15 92)
   alarm: '#d02d27', // oklch(.56 .2 28)
   alarmDark: '#c51f1c', // oklch(.53 .2 28)
   stamp: '#b30006', // oklch(.48 .2 28)
   villainBanner: '#8c3287', // oklch(.48 .16 330)
-  muted: '#5a4a3a',
-  mutedOnInk: '#e1d6c2', // oklch(.88 .03 84)
+  muted: 'var(--dc-muted, #5a4a3a)',
+  mutedOnInk: 'var(--dc-muted-on-ink, #e1d6c2)', // oklch(.88 .03 84)
   misregCyan: 'rgba(59,172,218,.7)',
   misregMagenta: 'rgba(222,65,129,.55)',
 } as const;
@@ -48,8 +51,11 @@ export const typeLabel: Record<CardType, string> = {
 };
 
 export const font = {
-  display: "'Bangers', system-ui, sans-serif",
+  /** names, labels, buttons, numbers: Bangers; the Rework's Direct Edition sets its own face (Barlow Condensed 800 italic) */
+  display: "var(--dc-display, 'Bangers'), system-ui, sans-serif",
   body: "'Archivo Narrow', system-ui, sans-serif",
+  /** sound words and takeover shouts (INCOMING!, THE END): Bangers in every edition */
+  shout: "'Bangers', system-ui, sans-serif",
 } as const;
 
 export const size = {
@@ -77,8 +83,8 @@ export const misregShadow = '-2px 0 0 ' + color.misregCyan + ', 2px 1px 0 ' + co
 
 /** Screen grounds. */
 export const ground = {
-  newsprint: { background: color.newsprint, backgroundImage: 'radial-gradient(rgba(43,33,25,.07) 1px, transparent 1.3px)', backgroundSize: '4px 4px' },
-  ink: { background: color.ink, backgroundImage: 'radial-gradient(rgba(246,238,219,.07) 1.2px, transparent 1.5px)', backgroundSize: '5px 5px' },
+  newsprint: { background: color.newsprint, backgroundImage: 'var(--dc-paper-screen, radial-gradient(rgba(43,33,25,.07) 1px, transparent 1.3px))', backgroundSize: 'var(--dc-paper-size, 4px 4px)' },
+  ink: { background: color.ink, backgroundImage: 'var(--dc-ink-screen, radial-gradient(rgba(246,238,219,.07) 1.2px, transparent 1.5px))', backgroundSize: 'var(--dc-ink-size, 5px 5px)' },
 } as const;
 
 /** Conic rays in two shades, alternating 8 deg wedges. */

@@ -1,0 +1,4383 @@
+{
+  "note": "Generated from src/data/dcRwCards.ts by tools/dc-rework/export.ts; never edit by hand. Punch, Vulnerability, Kick and Weakness are the base set's.",
+  "counts": {
+    "mainDeckDesigns": 107,
+    "mainDeckCards": 251,
+    "backstories": 18,
+    "superVillains": 14,
+    "backs": 19
+  },
+  "mainDeck": [
+    {
+      "id": "rwAlfredPennyworth",
+      "name": "Alfred Pennyworth",
+      "source": "Street",
+      "subtype": "Hero",
+      "cost": 3,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [],
+      "text": "Draw 1.\nThe next card you transform this turn costs 2 less to transform.",
+      "effect": {
+        "fx": [
+          {
+            "op": "draw",
+            "n": 1
+          },
+          {
+            "op": "tfDiscount",
+            "n": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwCommissionerGordon",
+      "name": "Commissioner Gordon",
+      "source": "Street",
+      "subtype": "Hero",
+      "cost": 4,
+      "pips": 0,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [],
+      "text": "+2 Power.\nYou may destroy a card in your discard pile.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          },
+          {
+            "op": "destroy",
+            "from": "discard"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwRiddler",
+      "name": "The Riddler",
+      "source": "Street",
+      "subtype": "Villain",
+      "cost": 5,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Attack"
+      ],
+      "text": "+2 Power.\nAttack: Each foe chooses a transformed card in their discard pile and flips it back.",
+      "attack": "Each foe chooses a transformed card in their discard pile and flips it back.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          },
+          {
+            "op": "attack",
+            "hit": "flipBackDiscard"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwHarveyDent",
+      "name": "Harvey Dent",
+      "backName": "Two-Face",
+      "source": "Street",
+      "subtype": "Hero",
+      "cost": 5,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [
+        "Transform 3"
+      ],
+      "text": "+2 Power.\nTransform 3.",
+      "back": {
+        "id": "rwTwoFace",
+        "name": "Two-Face",
+        "subtype": "Villain",
+        "source": "Street",
+        "vp": 1,
+        "keywords": [],
+        "text": "Reveal the top card of your deck: if it costs 4 or more, +5 Power; otherwise +2 Power and flip this back."
+      },
+      "transformCost": 3,
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwBruceWayne",
+      "name": "Bruce Wayne",
+      "backName": "Batman",
+      "source": "Street",
+      "subtype": "Hero",
+      "cost": 6,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [
+        "Transform 4"
+      ],
+      "text": "+1 Power. Draw 1.\nTransform 4.",
+      "back": {
+        "id": "rwBatman",
+        "name": "Batman",
+        "subtype": "Hero",
+        "source": "Street",
+        "vp": 1,
+        "keywords": [],
+        "text": "+3 Power. Draw 1.\nYou may destroy a card in your hand or discard pile."
+      },
+      "transformCost": 4,
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "draw",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwBillyBatson",
+      "name": "Billy Batson",
+      "backName": "Shazam!",
+      "source": "Street",
+      "subtype": "Hero",
+      "cost": 8,
+      "pips": 2,
+      "pipSource": "Magic",
+      "vp": 2,
+      "rarity": "Rare",
+      "copies": 1,
+      "keywords": [
+        "Transform 4"
+      ],
+      "text": "Draw 2.\nTransform 4.",
+      "back": {
+        "id": "rwShazam",
+        "name": "Shazam!",
+        "subtype": "Hero",
+        "source": "Magic",
+        "vp": 2,
+        "keywords": [],
+        "text": "+5 Power.\nYou may flip this back; if you do, draw 2."
+      },
+      "transformCost": 4,
+      "effect": {
+        "fx": [
+          {
+            "op": "draw",
+            "n": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwWayneManor",
+      "name": "Wayne Manor",
+      "source": "Street",
+      "subtype": "Location",
+      "cost": 8,
+      "pips": 2,
+      "vp": 2,
+      "rarity": "Rare",
+      "copies": 1,
+      "keywords": [],
+      "text": "Ongoing: The first time you play a transformed card each turn, draw 1.",
+      "effect": {
+        "fx": [],
+        "ongoing": {
+          "first": {
+            "transformed": true
+          },
+          "fx": [
+            {
+              "op": "draw",
+              "n": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "rwNightwing",
+      "name": "Nightwing",
+      "source": "Street",
+      "subtype": "Hero",
+      "cost": 3,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Training",
+        "Rally Hero"
+      ],
+      "text": "Training.\nRally Hero: Draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "training"
+          },
+          {
+            "op": "rally",
+            "sub": "hero",
+            "then": [
+              {
+                "op": "draw",
+                "n": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwBlackCanary",
+      "name": "Black Canary",
+      "source": "Street",
+      "subtype": "Hero",
+      "cost": 3,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Training",
+        "Defend"
+      ],
+      "text": "Training.\nDefend: Draw 1.",
+      "defend": "Draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "training"
+          }
+        ],
+        "defend": [
+          {
+            "op": "draw",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwRobin",
+      "name": "Robin",
+      "source": "Street",
+      "subtype": "Hero",
+      "cost": 2,
+      "pips": 0,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Mimic 3"
+      ],
+      "text": "Mimic 3.",
+      "effect": {
+        "fx": [
+          {
+            "op": "mimic",
+            "x": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwLadyShiva",
+      "name": "Lady Shiva",
+      "source": "Street",
+      "subtype": "Villain",
+      "cost": 3,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [],
+      "text": "+1 Power.\n+1 Power for each other Training card you've played this turn.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "per",
+            "count": "trainingPlayed",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwBatarang",
+      "name": "Batarang",
+      "source": "Street",
+      "subtype": "Equipment",
+      "cost": 2,
+      "pips": 0,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Rally Equipment"
+      ],
+      "text": "+1 Power.\nRally Equipment: +1 Power.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "rally",
+            "sub": "equipment",
+            "then": [
+              {
+                "op": "power",
+                "n": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwTheQuestion",
+      "name": "The Question",
+      "source": "Street",
+      "subtype": "Hero",
+      "cost": 4,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Mimic 4"
+      ],
+      "text": "Mimic 4.",
+      "effect": {
+        "fx": [
+          {
+            "op": "mimic",
+            "x": 4
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwBronzeTiger",
+      "name": "Bronze Tiger",
+      "source": "Street",
+      "subtype": "Villain",
+      "cost": 5,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [],
+      "text": "+2 Power.\n+1 Power for each Training counter on cards you've played this turn (max 3).",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          },
+          {
+            "op": "per",
+            "count": "trainingCounters",
+            "n": 1,
+            "max": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwPenguin",
+      "name": "The Penguin",
+      "source": "Street",
+      "subtype": "Villain",
+      "cost": 5,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [
+        "Rally Villain"
+      ],
+      "text": "+2 Power.\nRally Villain: Draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          },
+          {
+            "op": "rally",
+            "sub": "villain",
+            "then": [
+              {
+                "op": "draw",
+                "n": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwRichardDragon",
+      "name": "Richard Dragon",
+      "source": "Street",
+      "subtype": "Hero",
+      "cost": 5,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [],
+      "text": "+2 Power.\nAdd a +1 counter to each other Training card you've played this turn.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          },
+          {
+            "op": "counterUp"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwJoker",
+      "name": "The Joker",
+      "source": "Street",
+      "subtype": "Villain",
+      "cost": 7,
+      "pips": 2,
+      "vp": 2,
+      "rarity": "Rare",
+      "copies": 1,
+      "keywords": [
+        "Attack"
+      ],
+      "text": "+3 Power.\nAttack: Each foe gains a Weakness.",
+      "attack": "Each foe gains a Weakness.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 3
+          },
+          {
+            "op": "attack",
+            "hit": "weakness"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwPrototypeArmour",
+      "name": "Prototype Armour",
+      "backName": "Battle Suit",
+      "source": "Science",
+      "subtype": "Equipment",
+      "cost": 3,
+      "pips": 0,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Transform 3"
+      ],
+      "text": "Draw 1.\nTransform 3.",
+      "back": {
+        "id": "rwBattleSuit",
+        "name": "Battle Suit",
+        "subtype": "Equipment",
+        "source": "Science",
+        "vp": 1,
+        "keywords": [],
+        "text": "+2 Power. Draw 1."
+      },
+      "transformCost": 3,
+      "effect": {
+        "fx": [
+          {
+            "op": "draw",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwKirkLangstrom",
+      "name": "Kirk Langstrom",
+      "backName": "Man-Bat",
+      "source": "Science",
+      "subtype": "Villain",
+      "cost": 4,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Transform 1"
+      ],
+      "text": "+1 Power.\nTransform 1. When you flip this, you also gain a Weakness.",
+      "back": {
+        "id": "rwManBat",
+        "name": "Man-Bat",
+        "subtype": "Villain",
+        "source": "Science",
+        "vp": 1,
+        "keywords": [],
+        "text": "+3 Power."
+      },
+      "transformCost": 1,
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwGrapplingGun",
+      "name": "Grappling Gun",
+      "source": "Science",
+      "subtype": "Equipment",
+      "cost": 3,
+      "pips": 0,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [],
+      "text": "+1 Power. Draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "draw",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwSurveillanceDrone",
+      "name": "Surveillance Drone",
+      "source": "Science",
+      "subtype": "Equipment",
+      "cost": 3,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Deploy",
+        "Rally Equipment"
+      ],
+      "text": "Deploy.\n+1 Power.\nRally Equipment: +1 Power.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "rally",
+            "sub": "equipment",
+            "then": [
+              {
+                "op": "power",
+                "n": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwTargetingScope",
+      "name": "Targeting Scope",
+      "source": "Science",
+      "subtype": "Equipment",
+      "cost": 2,
+      "pips": 0,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Mod"
+      ],
+      "text": "Mod.\n+1 Power.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwBlueBeetle",
+      "name": "Blue Beetle",
+      "source": "Science",
+      "subtype": "Hero",
+      "cost": 3,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Defend"
+      ],
+      "text": "+2 Power.\nDefend: Draw 1.",
+      "defend": "Draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          }
+        ],
+        "defend": [
+          {
+            "op": "draw",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwCaptainCold",
+      "name": "Captain Cold",
+      "source": "Science",
+      "subtype": "Villain",
+      "cost": 3,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Rally Equipment"
+      ],
+      "text": "+1 Power.\nRally Equipment: +2 Power.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "rally",
+            "sub": "equipment",
+            "then": [
+              {
+                "op": "power",
+                "n": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwBrainiac",
+      "name": "Brainiac",
+      "source": "Science",
+      "subtype": "Villain",
+      "cost": 5,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Attack"
+      ],
+      "text": "+2 Power.\nAttack: Each foe reveals the top card of their deck and discards it if it costs 1 or more.",
+      "attack": "Each foe reveals the top card of their deck and discards it if it costs 1 or more.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          },
+          {
+            "op": "attack",
+            "hit": "millCost1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwPlasmaCoil",
+      "name": "Plasma Coil",
+      "source": "Science",
+      "subtype": "Equipment",
+      "cost": 4,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Mod"
+      ],
+      "text": "Mod.\n+2 Power.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwStarLabs",
+      "name": "S.T.A.R. Labs",
+      "source": "Science",
+      "subtype": "Location",
+      "cost": 5,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [],
+      "text": "Ongoing: The first time you play an Equipment each turn, draw 1.",
+      "effect": {
+        "fx": [],
+        "ongoing": {
+          "first": {
+            "sub": "equipment"
+          },
+          "fx": [
+            {
+              "op": "draw",
+              "n": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "rwMrTerrific",
+      "name": "Mister Terrific",
+      "source": "Science",
+      "subtype": "Hero",
+      "cost": 5,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [],
+      "text": "+2 Power.\n+1 Power for each Deployed card and Mod you have in play (max 3).",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          },
+          {
+            "op": "per",
+            "count": "deployedAndMods",
+            "n": 1,
+            "max": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwVictorStone",
+      "name": "Victor Stone",
+      "backName": "Cyborg",
+      "source": "Science",
+      "subtype": "Hero",
+      "cost": 5,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [
+        "Transform 3"
+      ],
+      "text": "+1 Power. Draw 1.\nTransform 3.",
+      "back": {
+        "id": "rwCyborg",
+        "name": "Cyborg",
+        "subtype": "Hero",
+        "source": "Science",
+        "vp": 1,
+        "keywords": [
+          "Rally Equipment"
+        ],
+        "text": "+3 Power.\nRally Equipment: Draw 1."
+      },
+      "transformCost": 3,
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "draw",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwSteel",
+      "name": "Steel",
+      "source": "Science",
+      "subtype": "Hero",
+      "cost": 5,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [
+        "Defend"
+      ],
+      "text": "+3 Power.\nDefend: Draw 2.",
+      "defend": "Draw 2.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 3
+          }
+        ],
+        "defend": [
+          {
+            "op": "draw",
+            "n": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwNaniteUpgrade",
+      "name": "Nanite Upgrade",
+      "source": "Science",
+      "subtype": "Equipment",
+      "cost": 6,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [
+        "Mod"
+      ],
+      "text": "Mod.\n+1 Power. Draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "draw",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwLexLuthor",
+      "name": "Lex Luthor",
+      "source": "Science",
+      "subtype": "Villain",
+      "cost": 8,
+      "pips": 2,
+      "vp": 2,
+      "rarity": "Rare",
+      "copies": 1,
+      "keywords": [],
+      "text": "+4 Power.\nDraw 1 for each Deployed card and Mod you have in play (max 2).",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 4
+          },
+          {
+            "op": "per",
+            "count": "deployedAndMods",
+            "n": 1,
+            "max": 2,
+            "draw": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwLexcorpWarsuit",
+      "name": "LexCorp Warsuit",
+      "source": "Science",
+      "subtype": "Equipment",
+      "cost": 7,
+      "pips": 2,
+      "vp": 2,
+      "rarity": "Rare",
+      "copies": 1,
+      "keywords": [
+        "Deploy"
+      ],
+      "text": "Deploy.\n+3 Power.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwDoctorSivana",
+      "name": "Doctor Sivana",
+      "source": "Science",
+      "subtype": "Villain",
+      "cost": 7,
+      "pips": 2,
+      "vp": 2,
+      "rarity": "Rare",
+      "copies": 1,
+      "keywords": [],
+      "text": "+4 Power. Draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 4
+          },
+          {
+            "op": "draw",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwClarkKent",
+      "name": "Clark Kent",
+      "backName": "Superman",
+      "source": "Cosmic",
+      "subtype": "Hero",
+      "cost": 9,
+      "pips": 2,
+      "vp": 2,
+      "rarity": "Rare",
+      "copies": 1,
+      "keywords": [
+        "Transform 4"
+      ],
+      "text": "+1 Power. Draw 1.\nTransform 4.",
+      "back": {
+        "id": "rwSuperman",
+        "name": "Superman",
+        "subtype": "Hero",
+        "source": "Cosmic",
+        "vp": 2,
+        "keywords": [
+          "Attack"
+        ],
+        "text": "+5 Power.\nAttack: Each foe discards a card."
+      },
+      "transformCost": 4,
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "draw",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwPowerRing",
+      "name": "Power Ring",
+      "source": "Cosmic",
+      "subtype": "Equipment",
+      "cost": 3,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Rampage 6"
+      ],
+      "text": "+2 Power.\nRampage 6: +1 Power.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          },
+          {
+            "op": "rampage",
+            "x": 6,
+            "then": [
+              {
+                "op": "power",
+                "n": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwKilowog",
+      "name": "Kilowog",
+      "source": "Cosmic",
+      "subtype": "Hero",
+      "cost": 3,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Conquer"
+      ],
+      "text": "+1 Power.\nConquer: +2 Power. Draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "conquer",
+            "then": [
+              {
+                "op": "power",
+                "n": 2
+              },
+              {
+                "op": "draw",
+                "n": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwGuyGardner",
+      "name": "Guy Gardner",
+      "source": "Cosmic",
+      "subtype": "Hero",
+      "cost": 2,
+      "pips": 0,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Rampage 5"
+      ],
+      "text": "+1 Power.\nRampage 5: +2 Power.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "rampage",
+            "x": 5,
+            "then": [
+              {
+                "op": "power",
+                "n": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwHawkgirl",
+      "name": "Hawkgirl",
+      "source": "Cosmic",
+      "subtype": "Hero",
+      "cost": 3,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [],
+      "text": "+2 Power.\nThe top Super-Villain costs 1 less this turn.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          },
+          {
+            "op": "svLess",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwZetaBeam",
+      "name": "Zeta Beam",
+      "source": "Cosmic",
+      "subtype": "Super Power",
+      "cost": 3,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Defend"
+      ],
+      "text": "+2 Power.\nDefend: Draw 1.",
+      "defend": "Draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          }
+        ],
+        "defend": [
+          {
+            "op": "draw",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwParademon",
+      "name": "Parademon",
+      "source": "Cosmic",
+      "subtype": "Villain",
+      "cost": 2,
+      "pips": 0,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Rally Villain"
+      ],
+      "text": "+1 Power.\nRally Villain: +1 Power.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "rally",
+            "sub": "villain",
+            "then": [
+              {
+                "op": "power",
+                "n": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwJohnJones",
+      "name": "John Jones",
+      "backName": "Martian Manhunter",
+      "source": "Cosmic",
+      "subtype": "Hero",
+      "cost": 4,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Transform 3"
+      ],
+      "text": "+1 Power. Draw 1.\nTransform 3.",
+      "back": {
+        "id": "rwMartianManhunter",
+        "name": "Martian Manhunter",
+        "subtype": "Hero",
+        "source": "Cosmic",
+        "vp": 1,
+        "keywords": [
+          "Defend"
+        ],
+        "text": "+3 Power.\nDefend: Draw 2."
+      },
+      "transformCost": 3,
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "draw",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwSinestro",
+      "name": "Sinestro",
+      "source": "Cosmic",
+      "subtype": "Villain",
+      "cost": 5,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Attack"
+      ],
+      "text": "+2 Power.\nAttack: Each foe discards a card.",
+      "attack": "Each foe discards a card.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          },
+          {
+            "op": "attack",
+            "hit": "discard"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwOrion",
+      "name": "Orion",
+      "source": "Cosmic",
+      "subtype": "Hero",
+      "cost": 5,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Defend"
+      ],
+      "text": "+3 Power.\nDefend: Draw 1.",
+      "defend": "Draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 3
+          }
+        ],
+        "defend": [
+          {
+            "op": "draw",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwFortressOfSolitude",
+      "name": "Fortress of Solitude",
+      "source": "Cosmic",
+      "subtype": "Location",
+      "cost": 5,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [],
+      "text": "Ongoing: Super-Villains cost you 1 less.",
+      "effect": {
+        "fx": [],
+        "ongoing": {
+          "svLess": 1
+        }
+      }
+    },
+    {
+      "id": "rwHalJordan",
+      "name": "Hal Jordan",
+      "source": "Cosmic",
+      "subtype": "Hero",
+      "cost": 5,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [
+        "Rampage 8"
+      ],
+      "text": "+2 Power.\nRampage 8: +3 Power.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          },
+          {
+            "op": "rampage",
+            "x": 8,
+            "then": [
+              {
+                "op": "power",
+                "n": 3
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwMongul",
+      "name": "Mongul",
+      "source": "Cosmic",
+      "subtype": "Villain",
+      "cost": 4,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [
+        "Conquer"
+      ],
+      "text": "+2 Power.\nConquer: +3 Power.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          },
+          {
+            "op": "conquer",
+            "then": [
+              {
+                "op": "power",
+                "n": 3
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwBigBarda",
+      "name": "Big Barda",
+      "source": "Cosmic",
+      "subtype": "Hero",
+      "cost": 4,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [
+        "Rampage 6"
+      ],
+      "text": "+2 Power.\nRampage 6: Draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          },
+          {
+            "op": "rampage",
+            "x": 6,
+            "then": [
+              {
+                "op": "draw",
+                "n": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwMotherBox",
+      "name": "Mother Box",
+      "source": "Cosmic",
+      "subtype": "Equipment",
+      "cost": 6,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [],
+      "text": "+3 Power. Draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 3
+          },
+          {
+            "op": "draw",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwDarkseid",
+      "name": "Darkseid",
+      "source": "Cosmic",
+      "subtype": "Villain",
+      "cost": 8,
+      "pips": 2,
+      "vp": 2,
+      "rarity": "Rare",
+      "copies": 1,
+      "keywords": [
+        "Conquer",
+        "Attack"
+      ],
+      "text": "+4 Power.\nConquer: Attack: Each foe gains a Weakness.",
+      "attack": "Each foe gains a Weakness.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 4
+          },
+          {
+            "op": "conquer",
+            "then": [
+              {
+                "op": "attack",
+                "hit": "weakness"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwDoomsday",
+      "name": "Doomsday",
+      "source": "Cosmic",
+      "subtype": "Villain",
+      "cost": 7,
+      "pips": 2,
+      "vp": 2,
+      "rarity": "Rare",
+      "copies": 1,
+      "keywords": [
+        "Rampage 10"
+      ],
+      "text": "+4 Power.\nRampage 10: +3 Power.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 4
+          },
+          {
+            "op": "rampage",
+            "x": 10,
+            "then": [
+              {
+                "op": "power",
+                "n": 3
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwZatanna",
+      "name": "Zatanna",
+      "source": "Magic",
+      "subtype": "Hero",
+      "cost": 3,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Ritual"
+      ],
+      "text": "Ritual: +1 Power. Draw 1.",
+      "effect": {
+        "fx": [],
+        "ritual": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "draw",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwFelixFaust",
+      "name": "Felix Faust",
+      "source": "Magic",
+      "subtype": "Villain",
+      "cost": 2,
+      "pips": 0,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Corrupt"
+      ],
+      "text": "+1 Power.\nCorrupt: +2 Power.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "corrupt",
+            "then": [
+              {
+                "op": "power",
+                "n": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwMysticBolt",
+      "name": "Mystic Bolt",
+      "source": "Magic",
+      "subtype": "Super Power",
+      "cost": 3,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Ritual"
+      ],
+      "text": "Ritual: +3 Power.",
+      "effect": {
+        "fx": [],
+        "ritual": [
+          {
+            "op": "power",
+            "n": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwBlueDevil",
+      "name": "Blue Devil",
+      "source": "Magic",
+      "subtype": "Hero",
+      "cost": 3,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [],
+      "text": "+1 Power.\n+1 Power for each Weakness you own (max 3).",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "per",
+            "count": "weaknessesOwned",
+            "n": 1,
+            "max": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwMadameXanadu",
+      "name": "Madame Xanadu",
+      "source": "Magic",
+      "subtype": "Hero",
+      "cost": 2,
+      "pips": 0,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [],
+      "text": "Look at the top card of your deck. You may discard it.\nDraw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "peek"
+          },
+          {
+            "op": "draw",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwHexWard",
+      "name": "Hex Ward",
+      "source": "Magic",
+      "subtype": "Super Power",
+      "cost": 2,
+      "pips": 0,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Defend"
+      ],
+      "text": "+1 Power.\nDefend: Draw 1.",
+      "defend": "Draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          }
+        ],
+        "defend": [
+          {
+            "op": "draw",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwJasonBlood",
+      "name": "Jason Blood",
+      "backName": "Etrigan the Demon",
+      "source": "Magic",
+      "subtype": "Hero",
+      "cost": 4,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Transform 3"
+      ],
+      "text": "+2 Power.\nTransform 3.",
+      "back": {
+        "id": "rwEtrigan",
+        "name": "Etrigan the Demon",
+        "subtype": "Villain",
+        "source": "Magic",
+        "vp": 1,
+        "keywords": [
+          "Corrupt"
+        ],
+        "text": "+4 Power.\nCorrupt: Draw 1."
+      },
+      "transformCost": 3,
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwCirce",
+      "name": "Circe",
+      "source": "Magic",
+      "subtype": "Villain",
+      "cost": 5,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Attack"
+      ],
+      "text": "+2 Power.\nAttack: Each foe gains a Weakness.",
+      "attack": "Each foe gains a Weakness.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          },
+          {
+            "op": "attack",
+            "hit": "weakness"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwDeadman",
+      "name": "Deadman",
+      "source": "Magic",
+      "subtype": "Hero",
+      "cost": 4,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Ritual"
+      ],
+      "text": "+1 Power.\nRitual: +1 Power. Draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          }
+        ],
+        "ritual": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "draw",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwHouseOfMystery",
+      "name": "House of Mystery",
+      "source": "Magic",
+      "subtype": "Location",
+      "cost": 5,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [],
+      "text": "Ongoing: The first time you play a Ritual or Corrupt card each turn, +2 Power.",
+      "effect": {
+        "fx": [],
+        "ongoing": {
+          "first": {
+            "keyword": [
+              "ritual",
+              "corrupt"
+            ]
+          },
+          "fx": [
+            {
+              "op": "power",
+              "n": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "rwJohnConstantine",
+      "name": "John Constantine",
+      "source": "Magic",
+      "subtype": "Hero",
+      "cost": 5,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [
+        "Corrupt"
+      ],
+      "text": "+2 Power.\nCorrupt: Draw 2.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          },
+          {
+            "op": "corrupt",
+            "then": [
+              {
+                "op": "draw",
+                "n": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwRaven",
+      "name": "Raven",
+      "source": "Magic",
+      "subtype": "Hero",
+      "cost": 4,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [],
+      "text": "+2 Power.\nIf you own 2 or more Weaknesses, +1 Power and draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          },
+          {
+            "op": "ifWeak2",
+            "then": [
+              {
+                "op": "power",
+                "n": 1
+              },
+              {
+                "op": "draw",
+                "n": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwKentNelson",
+      "name": "Kent Nelson",
+      "backName": "Doctor Fate",
+      "source": "Magic",
+      "subtype": "Hero",
+      "cost": 5,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [
+        "Transform 4"
+      ],
+      "text": "+1 Power. Draw 1.\nTransform 4.",
+      "back": {
+        "id": "rwDoctorFate",
+        "name": "Doctor Fate",
+        "subtype": "Hero",
+        "source": "Magic",
+        "vp": 1,
+        "keywords": [
+          "Ritual"
+        ],
+        "text": "+4 Power.\nRitual: Draw 2."
+      },
+      "transformCost": 4,
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "draw",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwZatara",
+      "name": "Zatara",
+      "source": "Magic",
+      "subtype": "Hero",
+      "cost": 6,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [
+        "Ritual"
+      ],
+      "text": "Ritual: +3 Power. Draw 2.",
+      "effect": {
+        "fx": [],
+        "ritual": [
+          {
+            "op": "power",
+            "n": 3
+          },
+          {
+            "op": "draw",
+            "n": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwSpectre",
+      "name": "The Spectre",
+      "source": "Magic",
+      "subtype": "Hero",
+      "cost": 8,
+      "pips": 2,
+      "vp": 2,
+      "rarity": "Rare",
+      "copies": 1,
+      "keywords": [
+        "Attack"
+      ],
+      "text": "+5 Power.\nAttack: Each foe gains a Weakness.",
+      "attack": "Each foe gains a Weakness.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 5
+          },
+          {
+            "op": "attack",
+            "hit": "weakness"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwTrigon",
+      "name": "Trigon",
+      "source": "Magic",
+      "subtype": "Villain",
+      "cost": 7,
+      "pips": 2,
+      "vp": 2,
+      "rarity": "Rare",
+      "copies": 1,
+      "keywords": [
+        "Corrupt"
+      ],
+      "text": "+3 Power.\nCorrupt: +3 Power. Draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 3
+          },
+          {
+            "op": "corrupt",
+            "then": [
+              {
+                "op": "power",
+                "n": 3
+              },
+              {
+                "op": "draw",
+                "n": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwHelmetOfFate",
+      "name": "Helmet of Fate",
+      "source": "Magic",
+      "subtype": "Equipment",
+      "cost": 7,
+      "pips": 2,
+      "vp": 2,
+      "rarity": "Rare",
+      "copies": 1,
+      "keywords": [
+        "Ritual"
+      ],
+      "text": "+4 Power.\nRitual: Draw 2.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 4
+          }
+        ],
+        "ritual": [
+          {
+            "op": "draw",
+            "n": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwLatentPower",
+      "name": "Latent Power",
+      "backName": "Awakened Power",
+      "source": "Metahuman",
+      "subtype": "Super Power",
+      "cost": 2,
+      "pips": 0,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Transform 3"
+      ],
+      "text": "+1 Power.\nTransform 3.",
+      "back": {
+        "id": "rwAwakenedPower",
+        "name": "Awakened Power",
+        "subtype": "Super Power",
+        "source": "Metahuman",
+        "vp": 1,
+        "keywords": [],
+        "text": "+3 Power."
+      },
+      "transformCost": 3,
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwKidFlash",
+      "name": "Kid Flash",
+      "source": "Metahuman",
+      "subtype": "Hero",
+      "cost": 3,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Accelerate"
+      ],
+      "text": "Accelerate.",
+      "effect": {
+        "fx": [
+          {
+            "op": "accelerate"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwSuperSpeed",
+      "name": "Super Speed",
+      "source": "Metahuman",
+      "subtype": "Super Power",
+      "cost": 3,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Mutate"
+      ],
+      "text": "Mutate: +2 Power, or draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "mutate",
+            "a": [
+              {
+                "op": "power",
+                "n": 2
+              }
+            ],
+            "b": [
+              {
+                "op": "draw",
+                "n": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwImpulse",
+      "name": "Impulse",
+      "source": "Metahuman",
+      "subtype": "Hero",
+      "cost": 2,
+      "pips": 0,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [],
+      "text": "+1 Power.\n+1 Power for each other Metahuman card you've played this turn (max 3).",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "per",
+            "count": "metaPlayed",
+            "n": 1,
+            "max": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwKillerCroc",
+      "name": "Killer Croc",
+      "source": "Metahuman",
+      "subtype": "Villain",
+      "cost": 3,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Defend"
+      ],
+      "text": "+2 Power.\nDefend: Draw 1.",
+      "defend": "Draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          }
+        ],
+        "defend": [
+          {
+            "op": "draw",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwPlasticMan",
+      "name": "Plastic Man",
+      "source": "Metahuman",
+      "subtype": "Hero",
+      "cost": 2,
+      "pips": 0,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Rally Hero"
+      ],
+      "text": "+1 Power.\nRally Hero: +1 Power.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "rally",
+            "sub": "hero",
+            "then": [
+              {
+                "op": "power",
+                "n": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwGorillaGrodd",
+      "name": "Gorilla Grodd",
+      "source": "Metahuman",
+      "subtype": "Villain",
+      "cost": 5,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Attack"
+      ],
+      "text": "+2 Power.\nAttack: Each foe puts a card from their hand on top of their deck.",
+      "attack": "Each foe puts a card from their hand on top of their deck.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          },
+          {
+            "op": "attack",
+            "hit": "topdeck"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwReverseFlash",
+      "name": "Reverse-Flash",
+      "source": "Metahuman",
+      "subtype": "Villain",
+      "cost": 4,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Accelerate"
+      ],
+      "text": "Accelerate.\n+1 Power.",
+      "effect": {
+        "fx": [
+          {
+            "op": "accelerate"
+          },
+          {
+            "op": "power",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwStarfire",
+      "name": "Starfire",
+      "source": "Metahuman",
+      "subtype": "Hero",
+      "cost": 4,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Mutate"
+      ],
+      "text": "Mutate: +3 Power, or +1 Power and draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "mutate",
+            "a": [
+              {
+                "op": "power",
+                "n": 3
+              }
+            ],
+            "b": [
+              {
+                "op": "power",
+                "n": 1
+              },
+              {
+                "op": "draw",
+                "n": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwTheFlash",
+      "name": "The Flash",
+      "source": "Metahuman",
+      "subtype": "Hero",
+      "cost": 5,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [
+        "Accelerate",
+        "Mutate"
+      ],
+      "text": "Accelerate.\nMutate: +2 Power, or draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "accelerate"
+          },
+          {
+            "op": "mutate",
+            "a": [
+              {
+                "op": "power",
+                "n": 2
+              }
+            ],
+            "b": [
+              {
+                "op": "draw",
+                "n": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwJeffersonPierce",
+      "name": "Jefferson Pierce",
+      "backName": "Black Lightning",
+      "source": "Metahuman",
+      "subtype": "Hero",
+      "cost": 4,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [
+        "Transform 3"
+      ],
+      "text": "+1 Power. Draw 1.\nTransform 3.",
+      "back": {
+        "id": "rwBlackLightning",
+        "name": "Black Lightning",
+        "subtype": "Hero",
+        "source": "Metahuman",
+        "vp": 1,
+        "keywords": [
+          "Accelerate"
+        ],
+        "text": "+3 Power.\nAccelerate."
+      },
+      "transformCost": 3,
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "draw",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwBeastBoy",
+      "name": "Beast Boy",
+      "source": "Metahuman",
+      "subtype": "Hero",
+      "cost": 5,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [],
+      "text": "+2 Power.\n+1 Power for each other Metahuman card you've played this turn (max 3).",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          },
+          {
+            "op": "per",
+            "count": "metaPlayed",
+            "n": 1,
+            "max": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwCheetah",
+      "name": "Cheetah",
+      "source": "Metahuman",
+      "subtype": "Villain",
+      "cost": 4,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [
+        "Attack"
+      ],
+      "text": "+2 Power.\nAttack: Each foe discards a card.",
+      "attack": "Each foe discards a card.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          },
+          {
+            "op": "attack",
+            "hit": "discard"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwGorillaCity",
+      "name": "Gorilla City",
+      "source": "Metahuman",
+      "subtype": "Location",
+      "cost": 6,
+      "pips": 1,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [],
+      "text": "Ongoing: The first time you play a card with Accelerate each turn, draw 1.",
+      "effect": {
+        "fx": [],
+        "ongoing": {
+          "first": {
+            "keyword": [
+              "accelerate"
+            ]
+          },
+          "fx": [
+            {
+              "op": "draw",
+              "n": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "rwSpeedForce",
+      "name": "The Speed Force",
+      "source": "Metahuman",
+      "subtype": "Super Power",
+      "cost": 7,
+      "pips": 2,
+      "vp": 2,
+      "rarity": "Rare",
+      "copies": 1,
+      "keywords": [
+        "Accelerate"
+      ],
+      "text": "Accelerate. Accelerate.\n+2 Power.",
+      "effect": {
+        "fx": [
+          {
+            "op": "accelerate"
+          },
+          {
+            "op": "accelerate"
+          },
+          {
+            "op": "power",
+            "n": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwMetamorpho",
+      "name": "Metamorpho",
+      "source": "Metahuman",
+      "subtype": "Hero",
+      "cost": 7,
+      "pips": 2,
+      "vp": 2,
+      "rarity": "Rare",
+      "copies": 1,
+      "keywords": [
+        "Mutate"
+      ],
+      "text": "Mutate: +4 Power, or draw 2.",
+      "effect": {
+        "fx": [
+          {
+            "op": "mutate",
+            "a": [
+              {
+                "op": "power",
+                "n": 4
+              }
+            ],
+            "b": [
+              {
+                "op": "draw",
+                "n": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwCaptainAtom",
+      "name": "Captain Atom",
+      "source": "Metahuman",
+      "subtype": "Hero",
+      "cost": 8,
+      "pips": 2,
+      "vp": 2,
+      "rarity": "Rare",
+      "copies": 1,
+      "keywords": [
+        "Defend"
+      ],
+      "text": "+5 Power.\nDefend: Draw 2.",
+      "defend": "Draw 2.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 5
+          }
+        ],
+        "defend": [
+          {
+            "op": "draw",
+            "n": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwSecretIdentity",
+      "name": "Secret Identity",
+      "source": "Colourless",
+      "subtype": "Super Power",
+      "cost": 3,
+      "pips": 0,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [],
+      "text": "+1 Power, plus +1 Power for each transformed card you have in play.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "per",
+            "count": "transformedInPlay",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwQuickChange",
+      "name": "Quick Change",
+      "source": "Colourless",
+      "subtype": "Super Power",
+      "cost": 5,
+      "pips": 0,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [],
+      "text": "Transform a card you have in play without paying its Transform cost.",
+      "effect": {
+        "fx": [
+          {
+            "op": "freeTransform"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwUtilityCostume",
+      "name": "Utility Costume",
+      "source": "Colourless",
+      "subtype": "Equipment",
+      "cost": 5,
+      "pips": 0,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [],
+      "text": "+2 Power.\nCosts 1 less for each transformed card you have in play (max 2 less).",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwDoubleLife",
+      "name": "Double Life",
+      "source": "Colourless",
+      "subtype": "Super Power",
+      "cost": 4,
+      "pips": 0,
+      "vp": "1 VP for each transformed card you own (max 5)",
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [],
+      "text": "+2 Power.\nGame end: 1 VP for each transformed card you own (max 5).",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwDominoMask",
+      "name": "Domino Mask",
+      "backName": "Full Cowl",
+      "source": "Colourless",
+      "subtype": "Equipment",
+      "cost": 2,
+      "pips": 0,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Transform 2"
+      ],
+      "text": "+1 Power.\nTransform 2.",
+      "back": {
+        "id": "rwFullCowl",
+        "name": "Full Cowl",
+        "subtype": "Equipment",
+        "source": "Colourless",
+        "vp": 1,
+        "keywords": [],
+        "text": "+2 Power. Draw 1."
+      },
+      "transformCost": 2,
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwTeamUp",
+      "name": "Team-Up",
+      "source": "Colourless",
+      "subtype": "Super Power",
+      "cost": 3,
+      "pips": 0,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Rally Hero"
+      ],
+      "text": "+1 Power.\nRally Hero: +1 Power. Draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "rally",
+            "sub": "hero",
+            "then": [
+              {
+                "op": "power",
+                "n": 1
+              },
+              {
+                "op": "draw",
+                "n": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwLoisLane",
+      "name": "Lois Lane",
+      "source": "Colourless",
+      "subtype": "Hero",
+      "cost": 3,
+      "pips": 0,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Duo Clark Kent"
+      ],
+      "text": "+2 Power.\nDuo Clark Kent: Draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          },
+          {
+            "op": "duo",
+            "name": "Clark Kent",
+            "then": [
+              {
+                "op": "draw",
+                "n": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwJimmyOlsen",
+      "name": "Jimmy Olsen",
+      "source": "Colourless",
+      "subtype": "Hero",
+      "cost": 2,
+      "pips": 0,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Duo Lois Lane"
+      ],
+      "text": "+1 Power.\nDuo Lois Lane: +2 Power.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "duo",
+            "name": "Lois Lane",
+            "then": [
+              {
+                "op": "power",
+                "n": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwAmbush",
+      "name": "Ambush",
+      "source": "Colourless",
+      "subtype": "Super Power",
+      "cost": 4,
+      "pips": 0,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Attack"
+      ],
+      "text": "+2 Power.\nAttack: Each foe discards a card.",
+      "attack": "Each foe discards a card.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          },
+          {
+            "op": "attack",
+            "hit": "discard"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwBulletproofVest",
+      "name": "Bulletproof Vest",
+      "source": "Colourless",
+      "subtype": "Equipment",
+      "cost": 3,
+      "pips": 0,
+      "vp": 1,
+      "rarity": "Common",
+      "copies": 3,
+      "keywords": [
+        "Defend"
+      ],
+      "text": "+2 Power.\nDefend: Draw 1.",
+      "defend": "Draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          }
+        ],
+        "defend": [
+          {
+            "op": "draw",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwWatchtower",
+      "name": "The Watchtower",
+      "source": "Colourless",
+      "subtype": "Location",
+      "cost": 6,
+      "pips": 0,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [],
+      "text": "Ongoing: The first time you play a Hero each turn, draw 1.",
+      "effect": {
+        "fx": [],
+        "ongoing": {
+          "first": {
+            "sub": "hero"
+          },
+          "fx": [
+            {
+              "op": "draw",
+              "n": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "rwJusticeLeague",
+      "name": "Justice League",
+      "source": "Colourless",
+      "subtype": "Super Power",
+      "cost": 7,
+      "pips": 0,
+      "vp": 2,
+      "rarity": "Rare",
+      "copies": 1,
+      "keywords": [],
+      "text": "+2 Power.\n+1 Power for each different source you've played this turn (max 5).",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          },
+          {
+            "op": "per",
+            "count": "sourcesPlayed",
+            "n": 1,
+            "max": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwOracle",
+      "name": "Oracle",
+      "source": [
+        "Street",
+        "Science"
+      ],
+      "subtype": "Hero",
+      "cost": 4,
+      "pips": 1,
+      "hybridPip": true,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [
+        "Training",
+        "Rally Equipment"
+      ],
+      "text": "Training.\nRally Equipment: Draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "training"
+          },
+          {
+            "op": "rally",
+            "sub": "equipment",
+            "then": [
+              {
+                "op": "draw",
+                "n": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwBatmobile",
+      "name": "The Batmobile",
+      "source": [
+        "Street",
+        "Science"
+      ],
+      "subtype": "Equipment",
+      "cost": 5,
+      "pips": 1,
+      "hybridPip": true,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [
+        "Deploy"
+      ],
+      "text": "Deploy.\n+2 Power.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwBoosterGold",
+      "name": "Booster Gold",
+      "source": [
+        "Science",
+        "Cosmic"
+      ],
+      "subtype": "Hero",
+      "cost": 4,
+      "pips": 1,
+      "hybridPip": true,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [
+        "Rampage 7"
+      ],
+      "text": "+1 Power. Draw 1.\nRampage 7: +2 Power.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "draw",
+            "n": 1
+          },
+          {
+            "op": "rampage",
+            "x": 7,
+            "then": [
+              {
+                "op": "power",
+                "n": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwMobiusChair",
+      "name": "Mobius Chair",
+      "source": [
+        "Science",
+        "Cosmic"
+      ],
+      "subtype": "Equipment",
+      "cost": 5,
+      "pips": 1,
+      "hybridPip": true,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [
+        "Mod",
+        "Rampage 8"
+      ],
+      "text": "Mod.\n+1 Power.\nRampage 8: +2 Power.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "rampage",
+            "x": 8,
+            "then": [
+              {
+                "op": "power",
+                "n": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwHawkman",
+      "name": "Hawkman",
+      "source": [
+        "Cosmic",
+        "Magic"
+      ],
+      "subtype": "Hero",
+      "cost": 5,
+      "pips": 1,
+      "hybridPip": true,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [
+        "Conquer"
+      ],
+      "text": "+2 Power.\nConquer: Draw 2.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          },
+          {
+            "op": "conquer",
+            "then": [
+              {
+                "op": "draw",
+                "n": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwEclipso",
+      "name": "Eclipso",
+      "source": [
+        "Cosmic",
+        "Magic"
+      ],
+      "subtype": "Villain",
+      "cost": 5,
+      "pips": 1,
+      "hybridPip": true,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [
+        "Corrupt"
+      ],
+      "text": "+2 Power.\nCorrupt: +3 Power.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          },
+          {
+            "op": "corrupt",
+            "then": [
+              {
+                "op": "power",
+                "n": 3
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwSwampThing",
+      "name": "Swamp Thing",
+      "source": [
+        "Magic",
+        "Metahuman"
+      ],
+      "subtype": "Hero",
+      "cost": 4,
+      "pips": 1,
+      "hybridPip": true,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [
+        "Mutate"
+      ],
+      "text": "+1 Power.\nMutate: +2 Power, or draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "mutate",
+            "a": [
+              {
+                "op": "power",
+                "n": 2
+              }
+            ],
+            "b": [
+              {
+                "op": "draw",
+                "n": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwBlackAdam",
+      "name": "Black Adam",
+      "source": [
+        "Magic",
+        "Metahuman"
+      ],
+      "subtype": "Villain",
+      "cost": 6,
+      "pips": 1,
+      "hybridPip": true,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [
+        "Corrupt"
+      ],
+      "text": "+3 Power.\nCorrupt: +2 Power. Draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 3
+          },
+          {
+            "op": "corrupt",
+            "then": [
+              {
+                "op": "power",
+                "n": 2
+              },
+              {
+                "op": "draw",
+                "n": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwBane",
+      "name": "Bane",
+      "source": [
+        "Metahuman",
+        "Street"
+      ],
+      "subtype": "Villain",
+      "cost": 5,
+      "pips": 1,
+      "hybridPip": true,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [
+        "Training"
+      ],
+      "text": "+2 Power.\nTraining.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 2
+          },
+          {
+            "op": "training"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwHarleyQuinn",
+      "name": "Harley Quinn",
+      "source": [
+        "Metahuman",
+        "Street"
+      ],
+      "subtype": "Villain",
+      "cost": 4,
+      "pips": 1,
+      "hybridPip": true,
+      "vp": 1,
+      "rarity": "Uncommon",
+      "copies": 2,
+      "keywords": [
+        "Accelerate",
+        "Rally Villain"
+      ],
+      "text": "Accelerate.\nRally Villain: +2 Power.",
+      "effect": {
+        "fx": [
+          {
+            "op": "accelerate"
+          },
+          {
+            "op": "rally",
+            "sub": "villain",
+            "then": [
+              {
+                "op": "power",
+                "n": 2
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "backstories": [
+    {
+      "id": "rwOrdinaryCitizen",
+      "name": "Ordinary Citizen",
+      "backName": "Masked Vigilante",
+      "source": "Colourless",
+      "subtype": "Hero",
+      "cost": null,
+      "pips": 0,
+      "vp": 0,
+      "rarity": "Backstory",
+      "copies": 1,
+      "keywords": [
+        "Transform 3"
+      ],
+      "text": "+1 Power.\nTransform 3.",
+      "back": {
+        "id": "rwMaskedVigilante",
+        "name": "Masked Vigilante",
+        "subtype": "Hero",
+        "source": "Colourless",
+        "vp": 0,
+        "keywords": [],
+        "text": "+2 Power."
+      },
+      "transformCost": 3,
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwSidekick",
+      "name": "Sidekick",
+      "source": "Colourless",
+      "subtype": "Hero",
+      "cost": null,
+      "pips": 0,
+      "vp": 0,
+      "rarity": "Backstory",
+      "copies": 1,
+      "keywords": [
+        "Defend"
+      ],
+      "text": "+1 Power.\nDefend: Draw 1.",
+      "defend": "Draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          }
+        ],
+        "defend": [
+          {
+            "op": "draw",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwDailyPlanetReporter",
+      "name": "Daily Planet Reporter",
+      "source": "Colourless",
+      "subtype": "Hero",
+      "cost": null,
+      "pips": 0,
+      "vp": 0,
+      "rarity": "Backstory",
+      "copies": 1,
+      "keywords": [],
+      "text": "Look at the top card of your deck. You may discard it.\n+1 Power.",
+      "effect": {
+        "fx": [
+          {
+            "op": "peek"
+          },
+          {
+            "op": "power",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwMartialArtsStudent",
+      "name": "Martial Arts Student",
+      "source": "Street",
+      "subtype": "Hero",
+      "cost": null,
+      "pips": 0,
+      "vp": 0,
+      "rarity": "Backstory",
+      "copies": 1,
+      "keywords": [
+        "Training"
+      ],
+      "text": "Training.",
+      "effect": {
+        "fx": [
+          {
+            "op": "training"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwStreetSmarts",
+      "name": "Street Smarts",
+      "source": "Street",
+      "subtype": "Super Power",
+      "cost": null,
+      "pips": 0,
+      "vp": 0,
+      "rarity": "Backstory",
+      "copies": 1,
+      "keywords": [
+        "Rally Hero"
+      ],
+      "text": "+1 Power.\nRally Hero: +1 Power.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "rally",
+            "sub": "hero",
+            "then": [
+              {
+                "op": "power",
+                "n": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwCircusAcrobat",
+      "name": "Circus Acrobat",
+      "backName": "Masked Acrobat",
+      "source": "Street",
+      "subtype": "Hero",
+      "cost": null,
+      "pips": 0,
+      "vp": 0,
+      "rarity": "Backstory",
+      "copies": 1,
+      "keywords": [
+        "Transform 3"
+      ],
+      "text": "+1 Power.\nTransform 3.",
+      "back": {
+        "id": "rwMaskedAcrobat",
+        "name": "Masked Acrobat",
+        "subtype": "Hero",
+        "source": "Street",
+        "vp": 0,
+        "keywords": [],
+        "text": "+2 Power. Draw 1."
+      },
+      "transformCost": 3,
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwLabAssistant",
+      "name": "Lab Assistant",
+      "source": "Science",
+      "subtype": "Hero",
+      "cost": null,
+      "pips": 0,
+      "vp": 0,
+      "rarity": "Backstory",
+      "copies": 1,
+      "keywords": [
+        "Rally Equipment"
+      ],
+      "text": "+1 Power.\nRally Equipment: Draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "rally",
+            "sub": "equipment",
+            "then": [
+              {
+                "op": "draw",
+                "n": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwSpareParts",
+      "name": "Spare Parts",
+      "source": "Science",
+      "subtype": "Equipment",
+      "cost": null,
+      "pips": 0,
+      "vp": 0,
+      "rarity": "Backstory",
+      "copies": 1,
+      "keywords": [
+        "Mod"
+      ],
+      "text": "Mod.\n+1 Power.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwTinkeredGauntlet",
+      "name": "Tinkered Gauntlet",
+      "backName": "Powered Gauntlet",
+      "source": "Science",
+      "subtype": "Equipment",
+      "cost": null,
+      "pips": 0,
+      "vp": 0,
+      "rarity": "Backstory",
+      "copies": 1,
+      "keywords": [
+        "Transform 3"
+      ],
+      "text": "+1 Power.\nTransform 3.",
+      "back": {
+        "id": "rwPoweredGauntlet",
+        "name": "Powered Gauntlet",
+        "subtype": "Equipment",
+        "source": "Science",
+        "vp": 0,
+        "keywords": [
+          "Rally Equipment"
+        ],
+        "text": "+2 Power.\nRally Equipment: +1 Power."
+      },
+      "transformCost": 3,
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwRocketSurvivor",
+      "name": "Rocket Survivor",
+      "source": "Cosmic",
+      "subtype": "Hero",
+      "cost": null,
+      "pips": 0,
+      "vp": 0,
+      "rarity": "Backstory",
+      "copies": 1,
+      "keywords": [
+        "Rampage 6"
+      ],
+      "text": "+1 Power.\nRampage 6: +1 Power.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "rampage",
+            "x": 6,
+            "then": [
+              {
+                "op": "power",
+                "n": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwLanternRecruit",
+      "name": "Lantern Recruit",
+      "source": "Cosmic",
+      "subtype": "Hero",
+      "cost": null,
+      "pips": 0,
+      "vp": 0,
+      "rarity": "Backstory",
+      "copies": 1,
+      "keywords": [
+        "Conquer"
+      ],
+      "text": "+1 Power.\nConquer: Draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "conquer",
+            "then": [
+              {
+                "op": "draw",
+                "n": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwCosmicExposure",
+      "name": "Cosmic Exposure",
+      "backName": "Cosmic Awakening",
+      "source": "Cosmic",
+      "subtype": "Super Power",
+      "cost": null,
+      "pips": 0,
+      "vp": 0,
+      "rarity": "Backstory",
+      "copies": 1,
+      "keywords": [
+        "Transform 4"
+      ],
+      "text": "+1 Power.\nTransform 4.",
+      "back": {
+        "id": "rwCosmicAwakening",
+        "name": "Cosmic Awakening",
+        "subtype": "Super Power",
+        "source": "Cosmic",
+        "vp": 0,
+        "keywords": [
+          "Rampage 8"
+        ],
+        "text": "+3 Power.\nRampage 8: Draw 1."
+      },
+      "transformCost": 4,
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwApprenticeMage",
+      "name": "Apprentice Mage",
+      "source": "Magic",
+      "subtype": "Hero",
+      "cost": null,
+      "pips": 0,
+      "vp": 0,
+      "rarity": "Backstory",
+      "copies": 1,
+      "keywords": [
+        "Ritual"
+      ],
+      "text": "Ritual: +2 Power.",
+      "effect": {
+        "fx": [],
+        "ritual": [
+          {
+            "op": "power",
+            "n": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwCursedHeirloom",
+      "name": "Cursed Heirloom",
+      "source": "Magic",
+      "subtype": "Equipment",
+      "cost": null,
+      "pips": 0,
+      "vp": 0,
+      "rarity": "Backstory",
+      "copies": 1,
+      "keywords": [
+        "Corrupt"
+      ],
+      "text": "+1 Power.\nCorrupt: +2 Power.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          },
+          {
+            "op": "corrupt",
+            "then": [
+              {
+                "op": "power",
+                "n": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwBloodlinePact",
+      "name": "Bloodline Pact",
+      "backName": "Pact Fulfilled",
+      "source": "Magic",
+      "subtype": "Super Power",
+      "cost": null,
+      "pips": 0,
+      "vp": 0,
+      "rarity": "Backstory",
+      "copies": 1,
+      "keywords": [
+        "Transform 2"
+      ],
+      "text": "+1 Power.\nTransform 2. When you flip this, you also gain a Weakness.",
+      "back": {
+        "id": "rwPactFulfilled",
+        "name": "Pact Fulfilled",
+        "subtype": "Super Power",
+        "source": "Magic",
+        "vp": 0,
+        "keywords": [],
+        "text": "+3 Power."
+      },
+      "transformCost": 2,
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwLabAccident",
+      "name": "Lab Accident",
+      "source": "Metahuman",
+      "subtype": "Super Power",
+      "cost": null,
+      "pips": 0,
+      "vp": 0,
+      "rarity": "Backstory",
+      "copies": 1,
+      "keywords": [
+        "Mutate"
+      ],
+      "text": "Mutate: +1 Power, or draw 1.",
+      "effect": {
+        "fx": [
+          {
+            "op": "mutate",
+            "a": [
+              {
+                "op": "power",
+                "n": 1
+              }
+            ],
+            "b": [
+              {
+                "op": "draw",
+                "n": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwSpeedsterSpark",
+      "name": "Speedster Spark",
+      "source": "Metahuman",
+      "subtype": "Super Power",
+      "cost": null,
+      "pips": 0,
+      "vp": 0,
+      "rarity": "Backstory",
+      "copies": 1,
+      "keywords": [
+        "Accelerate"
+      ],
+      "text": "Accelerate.",
+      "effect": {
+        "fx": [
+          {
+            "op": "accelerate"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwGeneBombSurvivor",
+      "name": "Gene Bomb Survivor",
+      "backName": "Gene Active",
+      "source": "Metahuman",
+      "subtype": "Hero",
+      "cost": null,
+      "pips": 0,
+      "vp": 0,
+      "rarity": "Backstory",
+      "copies": 1,
+      "keywords": [
+        "Transform 3"
+      ],
+      "text": "+1 Power.\nTransform 3.",
+      "back": {
+        "id": "rwGeneActive",
+        "name": "Gene Active",
+        "subtype": "Super Power",
+        "source": "Metahuman",
+        "vp": 0,
+        "keywords": [
+          "Mutate"
+        ],
+        "text": "Mutate: +2 Power, or draw 1."
+      },
+      "transformCost": 3,
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 1
+          }
+        ]
+      }
+    }
+  ],
+  "superVillains": [
+    {
+      "id": "rwRasAlGhul",
+      "name": "Ra's al Ghul",
+      "source": "Street",
+      "subtype": "Villain",
+      "cost": 8,
+      "pips": 0,
+      "vp": 4,
+      "rarity": "Super-Villain",
+      "copies": 1,
+      "keywords": [
+        "Training"
+      ],
+      "text": "+3 Power.\nTraining.",
+      "firstAppearance": null,
+      "starter": true,
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 3
+          },
+          {
+            "op": "training"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwHush",
+      "name": "Hush",
+      "source": "Street",
+      "subtype": "Villain",
+      "cost": 9,
+      "pips": 0,
+      "vp": 4,
+      "rarity": "Super-Villain",
+      "copies": 1,
+      "keywords": [],
+      "text": "+3 Power. Draw 1.\nTo defeat Hush, you must have a transformed card in play.",
+      "firstAppearance": "Each player flips back a transformed card they own.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 3
+          },
+          {
+            "op": "draw",
+            "n": 1
+          }
+        ],
+        "fa": [
+          {
+            "op": "flipBack"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwDeathstroke",
+      "name": "Deathstroke",
+      "source": "Street",
+      "subtype": "Villain",
+      "cost": 10,
+      "pips": 0,
+      "vp": 5,
+      "rarity": "Super-Villain",
+      "copies": 1,
+      "keywords": [
+        "Mimic 6"
+      ],
+      "text": "+4 Power.\nMimic 6.",
+      "firstAppearance": "Each player discards 2 cards.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 4
+          },
+          {
+            "op": "mimic",
+            "x": 6
+          }
+        ],
+        "fa": [
+          {
+            "op": "discard",
+            "n": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwMisterFreeze",
+      "name": "Mister Freeze",
+      "source": "Science",
+      "subtype": "Villain",
+      "cost": 9,
+      "pips": 0,
+      "vp": 4,
+      "rarity": "Super-Villain",
+      "copies": 1,
+      "keywords": [
+        "Rally Equipment"
+      ],
+      "text": "+3 Power.\nRally Equipment: +2 Power.",
+      "firstAppearance": "Each player discards a card.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 3
+          },
+          {
+            "op": "rally",
+            "sub": "equipment",
+            "then": [
+              {
+                "op": "power",
+                "n": 2
+              }
+            ]
+          }
+        ],
+        "fa": [
+          {
+            "op": "discard",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwMetallo",
+      "name": "Metallo",
+      "source": "Science",
+      "subtype": "Villain",
+      "cost": 9,
+      "pips": 0,
+      "vp": 4,
+      "rarity": "Super-Villain",
+      "copies": 1,
+      "keywords": [
+        "Deploy"
+      ],
+      "text": "Deploy.\n+3 Power.",
+      "firstAppearance": "Each player gains a Weakness.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 3
+          }
+        ],
+        "fa": [
+          {
+            "op": "weakness"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwAmazo",
+      "name": "Amazo",
+      "source": "Science",
+      "subtype": "Villain",
+      "cost": 11,
+      "pips": 0,
+      "vp": 5,
+      "rarity": "Super-Villain",
+      "copies": 1,
+      "keywords": [],
+      "text": "+4 Power.\nDraw 1 for each Equipment you've played this turn (max 2).",
+      "firstAppearance": "Each player loses a Training counter. A player with none discards a card.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 4
+          },
+          {
+            "op": "per",
+            "count": "equipmentPlayed",
+            "n": 1,
+            "max": 2,
+            "draw": true
+          }
+        ],
+        "fa": [
+          {
+            "op": "loseCounter"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwDespero",
+      "name": "Despero",
+      "source": "Cosmic",
+      "subtype": "Villain",
+      "cost": 10,
+      "pips": 0,
+      "vp": 5,
+      "rarity": "Super-Villain",
+      "copies": 1,
+      "keywords": [
+        "Rampage 12"
+      ],
+      "text": "+4 Power.\nRampage 12: Draw 2.",
+      "firstAppearance": "Each player discards down to 3 cards.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 4
+          },
+          {
+            "op": "rampage",
+            "x": 12,
+            "then": [
+              {
+                "op": "draw",
+                "n": 2
+              }
+            ]
+          }
+        ],
+        "fa": [
+          {
+            "op": "downTo",
+            "n": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwParallax",
+      "name": "Parallax",
+      "source": "Cosmic",
+      "subtype": "Villain",
+      "cost": 12,
+      "pips": 0,
+      "vp": 6,
+      "rarity": "Super-Villain",
+      "copies": 1,
+      "keywords": [
+        "Conquer"
+      ],
+      "text": "+5 Power.\nConquer: Draw 2.",
+      "firstAppearance": "Each player gains a Weakness and discards a card.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 5
+          },
+          {
+            "op": "conquer",
+            "then": [
+              {
+                "op": "draw",
+                "n": 2
+              }
+            ]
+          }
+        ],
+        "fa": [
+          {
+            "op": "weakness"
+          },
+          {
+            "op": "discard",
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwAntiMonitor",
+      "name": "The Anti-Monitor",
+      "source": "Cosmic",
+      "subtype": "Villain",
+      "cost": 13,
+      "pips": 0,
+      "vp": 6,
+      "rarity": "Super-Villain",
+      "copies": 1,
+      "keywords": [
+        "Rampage 12"
+      ],
+      "text": "+6 Power.\nRampage 12: Draw 1.",
+      "firstAppearance": "Each player flips back every transformed card they own.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 6
+          },
+          {
+            "op": "rampage",
+            "x": 12,
+            "then": [
+              {
+                "op": "draw",
+                "n": 1
+              }
+            ]
+          }
+        ],
+        "fa": [
+          {
+            "op": "flipBackAll"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwMorgaineLeFey",
+      "name": "Morgaine le Fey",
+      "source": "Magic",
+      "subtype": "Villain",
+      "cost": 9,
+      "pips": 0,
+      "vp": 4,
+      "rarity": "Super-Villain",
+      "copies": 1,
+      "keywords": [
+        "Corrupt"
+      ],
+      "text": "+3 Power.\nCorrupt: Draw 2.",
+      "firstAppearance": "Each player chooses: discard 2 cards, or gain a Weakness.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 3
+          },
+          {
+            "op": "corrupt",
+            "then": [
+              {
+                "op": "draw",
+                "n": 2
+              }
+            ]
+          }
+        ],
+        "fa": [
+          {
+            "op": "discard2OrWeakness"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwMordru",
+      "name": "Mordru",
+      "source": "Magic",
+      "subtype": "Villain",
+      "cost": 10,
+      "pips": 0,
+      "vp": 5,
+      "rarity": "Super-Villain",
+      "copies": 1,
+      "keywords": [
+        "Ritual"
+      ],
+      "text": "+3 Power.\nRitual: +3 Power. Draw 1.",
+      "firstAppearance": "Each player discards the top 2 cards of their deck.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 3
+          }
+        ],
+        "ritual": [
+          {
+            "op": "power",
+            "n": 3
+          },
+          {
+            "op": "draw",
+            "n": 1
+          }
+        ],
+        "fa": [
+          {
+            "op": "mill",
+            "n": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwNeron",
+      "name": "Neron",
+      "source": "Magic",
+      "subtype": "Villain",
+      "cost": 11,
+      "pips": 0,
+      "vp": 5,
+      "rarity": "Super-Villain",
+      "copies": 1,
+      "keywords": [
+        "Corrupt"
+      ],
+      "text": "+4 Power.\nCorrupt: +3 Power.",
+      "firstAppearance": "Each player puts a Weakness on top of their deck.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 4
+          },
+          {
+            "op": "corrupt",
+            "then": [
+              {
+                "op": "power",
+                "n": 3
+              }
+            ]
+          }
+        ],
+        "fa": [
+          {
+            "op": "weaknessTop"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwClayface",
+      "name": "Clayface",
+      "source": "Metahuman",
+      "subtype": "Villain",
+      "cost": 9,
+      "pips": 0,
+      "vp": 4,
+      "rarity": "Super-Villain",
+      "copies": 1,
+      "keywords": [
+        "Mutate"
+      ],
+      "text": "Mutate: +5 Power, or draw 3.",
+      "firstAppearance": "Each player discards a card at random.",
+      "effect": {
+        "fx": [
+          {
+            "op": "mutate",
+            "a": [
+              {
+                "op": "power",
+                "n": 5
+              }
+            ],
+            "b": [
+              {
+                "op": "draw",
+                "n": 3
+              }
+            ]
+          }
+        ],
+        "fa": [
+          {
+            "op": "discardRandom"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rwZoom",
+      "name": "Zoom",
+      "source": "Metahuman",
+      "subtype": "Villain",
+      "cost": 10,
+      "pips": 0,
+      "vp": 5,
+      "rarity": "Super-Villain",
+      "copies": 1,
+      "keywords": [
+        "Accelerate"
+      ],
+      "text": "+3 Power.\nAccelerate. Accelerate.",
+      "firstAppearance": "Each player puts 2 cards from their hand on top of their deck.",
+      "effect": {
+        "fx": [
+          {
+            "op": "power",
+            "n": 3
+          },
+          {
+            "op": "accelerate"
+          },
+          {
+            "op": "accelerate"
+          }
+        ],
+        "fa": [
+          {
+            "op": "topdeck",
+            "n": 2
+          }
+        ]
+      }
+    }
+  ],
+  "stacks": [
+    {
+      "id": "punch",
+      "name": "Punch",
+      "source": "Colourless",
+      "rarity": "Starter",
+      "copies": "6 per player",
+      "text": "+1 Power.",
+      "vp": 0
+    },
+    {
+      "id": "vulnerability",
+      "name": "Vulnerability",
+      "source": "Colourless",
+      "rarity": "Starter",
+      "copies": "2 per player",
+      "text": "No effect.",
+      "vp": 0
+    },
+    {
+      "id": "kick",
+      "name": "Kick",
+      "source": "Colourless",
+      "rarity": "Stack",
+      "copies": 16,
+      "cost": 3,
+      "text": "+2 Power.",
+      "vp": 1
+    },
+    {
+      "id": "weakness",
+      "name": "Weakness",
+      "source": "Colourless",
+      "rarity": "Stack",
+      "copies": 20,
+      "text": "No effect.",
+      "vp": -1
+    }
+  ]
+}

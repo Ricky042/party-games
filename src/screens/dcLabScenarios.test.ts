@@ -4,8 +4,9 @@ import { describe, expect, it } from 'vitest'
 import type { DcState } from '../types/dc'
 import { SCENARIOS as BASE } from './dcLabScenarios'
 import { JLD_SCENARIOS } from './dcJldLabScenarios'
+import { RW_SCENARIOS } from './dcReworkLabScenarios'
 
-const SCENARIOS = [...BASE, ...JLD_SCENARIOS]
+const SCENARIOS = [...BASE, ...JLD_SCENARIOS, ...RW_SCENARIOS]
 import { answerDc, defaultAnswer } from '../utils/dcLogic'
 
 function othersAnswer(st: DcState, me: string): DcState {
@@ -25,7 +26,8 @@ describe('DC motion lab situations', () => {
     it(sc.title, () => {
       let st = sc.build()
       expect(st.phase).toBe('playing')
-      expect(st.logCount).toBeGreaterThan(1)
+      // (the Rework's draft starts before the first turn, with nothing logged yet)
+      if (sc.steps.length) expect(st.logCount).toBeGreaterThan(1)
       sc.steps.forEach((step, i) => {
         const next = step.run(othersAnswer(st, sc.me))
         if (!next) throw new Error(`${sc.id}: step ${i + 1} couldn't run`)

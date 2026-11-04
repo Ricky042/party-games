@@ -57,6 +57,9 @@ export interface AbilityChipData { key: string; label: string; ready: boolean; p
 /** Your character's (or a Location's) ability you use: mystic USE while you can, dashed when you can't yet. */
 export function AbilityChip({ a, onUse }: { a: AbilityChipData; onUse: (key: string) => void }) {
   const chip = useRef<HTMLSpanElement>(null)
+  // by day (the Rework's Transform and Clear the Pack): ink on the newsprint, a gold USE like BUY
+  const dark = useDcNight()
+  const accent = dark ? night.mystic : color.ink
   const [paid, setPaid] = useState(0)
   const use = () => {
     const el = chip.current
@@ -72,14 +75,14 @@ export function AbilityChip({ a, onUse }: { a: AbilityChipData; onUse: (key: str
       style={{ flex: 'none', minHeight: 44, padding: 0, background: 'transparent', border: 0, display: 'flex', alignItems: 'center', cursor: a.ready ? 'pointer' : undefined, position: 'relative' }}>
       {paid ? <span key={paid} aria-hidden className="dc-anim dc-slam dc-ease-snap" style={{ position: 'absolute', right: -4, top: -2, zIndex: 3, background: color.card, color: color.stamp, border: '2px solid ' + color.stamp,
         fontFamily: font.display, fontSize: 12, letterSpacing: '.06em', padding: '1px 5px 0', transform: 'rotate(-8deg)', pointerEvents: 'none', ...mo({ '--d': '200ms', '--t': '520ms', '--k': 2 }) }}>PAID ×{paid}</span> : null}
-      <span ref={chip} style={{ display: 'flex', alignItems: 'center', gap: 6, maxWidth: 230, minHeight: 34, padding: '2px 4px 2px 9px', borderRadius: 17, border: '2px ' + (a.ready ? 'solid' : 'dashed') + ' ' + night.mystic,
-        background: 'transparent', color: color.card, opacity: a.ready ? 1 : 0.65 }}>
+      <span ref={chip} style={{ display: 'flex', alignItems: 'center', gap: 6, maxWidth: 230, minHeight: 34, padding: '2px 4px 2px 9px', borderRadius: 17, border: '2px ' + (a.ready ? 'solid' : 'dashed') + ' ' + accent,
+        background: dark ? 'transparent' : color.card, color: dark ? color.card : color.ink, opacity: a.ready ? 1 : 0.65 }}>
         <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11.5, lineHeight: 1.1, textAlign: 'left' }}>
           {a.paid ? <span style={{ display: 'block', fontSize: 9.5, letterSpacing: '.07em', color: night.mystic }}>PAY · ANY NUMBER OF TIMES</span> : null}
           {a.label}
         </span>
-        <span style={{ flex: 'none', height: 26, padding: '0 9px', borderRadius: 13, background: a.ready ? night.mystic : 'transparent', color: a.ready ? color.ink : night.mystic,
-          border: a.ready ? 0 : '1.5px dashed ' + night.mystic, display: 'flex', alignItems: 'center', fontFamily: font.display, fontSize: 14, letterSpacing: '.05em' }}>USE</span>
+        <span style={{ flex: 'none', height: 26, padding: '0 9px', borderRadius: 13, background: a.ready ? (dark ? night.mystic : color.gold) : 'transparent', color: a.ready ? color.ink : accent,
+          border: a.ready ? (dark ? 0 : '1.5px solid ' + color.ink) : '1.5px dashed ' + accent, display: 'flex', alignItems: 'center', fontFamily: font.display, fontSize: 14, letterSpacing: '.05em' }}>USE</span>
       </span>
     </button>
   )

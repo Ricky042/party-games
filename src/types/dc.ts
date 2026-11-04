@@ -6,8 +6,9 @@
  *  nor has Justice League Dark's Mystic Ritual ('none'). */
 export type DcCardType = 'hero' | 'villain' | 'superPower' | 'equipment' | 'location' | 'starter' | 'weakness' | 'none'
 
-/** Which set a room plays. Absent in the state: the base set. */
-export type DcSet = 'base' | 'jld'
+/** Which set a room plays. Absent in the state: the base set. 'rework' is the user's own redesign (2–6 players, the
+ *  Pack, power sources and pips, Backstories, keywords): docs/games/dc-rework.md. */
+export type DcSet = 'base' | 'jld' | 'rework'
 /** Justice League Dark's game length: the Nemesis stack's size (rulebook p. 12). */
 export type DcLength = 'standard' | 'short' | 'extended'
 export type JldEdition = 'retail' | 'kickstarter' | 'promo'
@@ -47,6 +48,133 @@ export interface DcCard {
   reward?: string
   /** a First Appearance no Defense can stop */
   unavoidable?: true
+
+  /** the Rework set's card: its source, pips, keywords and what it does, as data (src/data/dcRwCards.ts) */
+  rw?: RwInfo
+}
+
+// ── The Rework set (docs/games/dc-rework.md) ────────────────────────────────────────────────────────────────────
+// Every card's effect is data: a list of steps (RwFx) the engine (src/utils/dc/rework.ts) runs in order. The printed
+// text is written beside it by hand; dcRwCards.test.ts checks the two agree on the keywords.
+
+export type RwSource = 'street' | 'science' | 'cosmic' | 'magic' | 'metahuman'
+export type RwSubtype = 'hero' | 'villain' | 'equipment' | 'superPower' | 'location'
+export type RwRarity = 'common' | 'uncommon' | 'rare' | 'backstory' | 'superVillain' | 'starter' | 'stack'
+
+/** What a "+1 Power for each …" counts. */
+export type RwCount =
+  /** transformed cards you have in play (played this turn, or staying in play) */
+  | 'transformedInPlay'
+  /** other Training cards you've played this turn */
+  | 'trainingPlayed'
+  /** Training counters on the cards you've played this turn */
+  | 'trainingCounters'
+  /** other Metahuman cards you've played this turn */
+  | 'metaPlayed'
+  | 'weaknessesOwned'
+  /** Deployed cards, and Mods attached to Equipment, you have in play */
+  | 'deployedAndMods'
+  /** Equipment you've played this turn, this card included */
+  | 'equipmentPlayed'
+  /** the different sources you've played this turn */
+  | 'sourcesPlayed'
+
+/** What an Attack does to each foe it hits. */
+export type RwHit =
+  | 'discard'          // discards a card
+  | 'weakness'         // gains a Weakness
+  | 'flipBackDiscard'  // flips back a transformed card in their discard pile (their choice)
+  | 'topdeck'          // puts a card from their hand on top of their deck
+  | 'millCost1'        // reveals their top card and discards it if it costs 1 or more
+
+/** One step of a card's effect. */
+export type RwFx =
+  | { op: 'power'; n: number }
+  | { op: 'draw'; n: number }
+  /** +n Power (or a draw) for each of `count`, at most `max` */
+  | { op: 'per'; count: RwCount; n: number; max?: number; draw?: true }
+  | { op: 'rally'; sub: RwSubtype; then: RwFx[] }
+  | { op: 'rampage'; x: number; then: RwFx[] }
+  | { op: 'conquer'; then: RwFx[] }
+  | { op: 'corrupt'; then: RwFx[] }
+  | { op: 'mutate'; a: RwFx[]; b: RwFx[] }
+  | { op: 'duo'; name: string; then: RwFx[] }
+  /** if you own 2 or more Weaknesses */
+  | { op: 'ifWeak2'; then: RwFx[] }
+  /** you may destroy a card from there (never below 10 owned cards) */
+  | { op: 'destroy'; from: 'discard' | 'handOrDiscard' }
+  | { op: 'attack'; hit: RwHit }
+  /** look at the top card of your deck; you may discard it */
+  | { op: 'peek' }
+  /** the next card you transform this turn costs n less to transform */
+  | { op: 'tfDiscount'; n: number }
+  /** transform a card you have in play without paying its Transform cost */
+  | { op: 'freeTransform' }
+  /** Two-Face: reveal your top card: cost 4+ → +5 Power; otherwise +2 Power and flip this back */
+  | { op: 'twoFace' }
+  /** you may flip this back; if you do, `then` */
+  | { op: 'mayFlipBack'; then: RwFx[] }
+  /** the top Super-Villain costs n less this turn */
+  | { op: 'svLess'; n: number }
+  /** add a +1 counter to each other Training card you've played this turn */
+  | { op: 'counterUp' }
+  /** keywords that are steps of the played text, in the order printed */
+  | { op: 'training' }
+  | { op: 'accelerate' }
+  | { op: 'mimic'; x: number }
+
+/** A First Appearance's effect on each player it hits. */
+export type RwFa =
+  | { op: 'discard'; n: number }
+  | { op: 'discardRandom' }
+  | { op: 'downTo'; n: number }
+  | { op: 'weakness' }
+  | { op: 'weaknessTop' }
+  | { op: 'flipBack' }
+  | { op: 'flipBackAll' }
+  /** lose a Training counter; with none, discard a card */
+  | { op: 'loseCounter' }
+  /** the top n cards of the deck into the discard pile */
+  | { op: 'mill'; n: number }
+  /** n cards from the hand on top of the deck */
+  | { op: 'topdeck'; n: number }
+  /** choose: discard 2 cards, or gain a Weakness */
+  | { op: 'discard2OrWeakness' }
+
+export interface RwInfo {
+  /** two for a bridge card, which has one hybrid pip matched by either and gives a pip of both when played */
+  source: RwSource | 'colourless' | [RwSource, RwSource]
+  /** pips beside the cost, 0–2 (a bridge's one hybrid pip counts 1) */
+  pips: number
+  /** the pips' source when it isn't the card's own (Billy Batson: Street front, Magic pips) */
+  pipSource?: RwSource
+  rarity: RwRarity
+  /** as shown on the card, with values: "Transform 3", "Rally Equipment", "Rampage 6" */
+  keywords: string[]
+  /** the played effect */
+  fx: RwFx[]
+  /** Ritual: set aside when played; this resolves at the start of your next turn, then it's discarded */
+  ritual?: RwFx[]
+  /** Deploy: stays in play; upkeep each turn (discard a card from hand, or it goes to the discard pile) */
+  deploy?: true
+  /** Mod: attaches to an Equipment you have in play, which gains this card's text */
+  mod?: true
+  /** Defend: discard it from your hand to ignore an Attack, then this */
+  defend?: RwFx[]
+  /** Transform X: pay `cost` Power while it's in play to flip it to `to` (the back's card id) */
+  transform?: { cost: number; to: string; weakness?: true }
+  /** on a back: the front's card id */
+  front?: string
+  /** a Location's Ongoing: the first time each turn you play a card that matches, `fx`; or a standing discount */
+  ongoing?: { first?: { transformed?: true; sub?: RwSubtype; keyword?: ('ritual' | 'corrupt' | 'accelerate')[] }; fx?: RwFx[]; svLess?: number }
+  /** a printed price rule: Utility Costume costs 1 less for each transformed card in play (max 2) */
+  costLess?: 'transformedInPlay2'
+  /** game-end VP: Double Life, 1 for each transformed card you own (max 5) */
+  gameEnd?: 'transformedOwned5'
+  /** a Super-Villain's First Appearance, on every player (none for the starter) */
+  fa?: RwFa[]
+  /** a Super-Villain that can only be defeated with a transformed card in play */
+  needsTransformed?: true
 }
 
 /** A Justice League Dark card: every one says which edition it's from. */
@@ -96,6 +224,14 @@ export interface DcPlayer {
   sealedFrom?: Record<string, string>
   /** turned face down by Captain Cold's First Appearance until he is defeated: the hero's ability is off */
   heroDown?: true
+
+  // The Rework set
+  /** Ritual cards set aside, resolved at the start of the player's next turn */
+  aside?: string[]
+  /** Mods attached to an Equipment, keyed by the Equipment's instance with '#' written '_'; they travel with it */
+  mods?: Record<string, string[]>
+  /** Training counters (1–3), keyed by the card's front instance with '#' written '_'; they stay all game */
+  counters?: Record<string, number>
 }
 
 /** Something a card asks one player to decide. The screens show it only to that player. */
@@ -219,8 +355,11 @@ export interface DcTurn {
   defeated: boolean
   /** End turn has been pressed: the clean-up, refill and any First Appearance are under way */
   ending: boolean
-  /** Justice League Dark's memory of the turn, by name: counts and once-per-turn uses (`seals`, `once:myrra#0`…) */
+  /** Justice League Dark's memory of the turn, by name: counts and once-per-turn uses (`seals`, `once:myrra#0`…);
+   *  the Rework set's too (pips played, Power generated, transforms used) */
   mem?: Record<string, number>
+  /** the Rework set: Conquer bonuses waiting for a Super-Villain to be defeated this turn */
+  later?: { src: string; fx: RwFx[] }[]
 }
 
 /** One thing that happened, for the other players' view and for motion (§6 of the handoff). */
@@ -241,6 +380,10 @@ export interface DcLogEntry {
     | 'pass' | 'swap'
     /** by's turn passed on by the host (`to`) while by was away (Skip) */
     | 'skip'
+    /** the Rework (design_handoff_rework/README.md §7): a Mod attached (card on to), a Training counter (count now), a
+     *  Ritual set aside, Accelerate (count of 3, card played), Mimic (to copied), Rampage (count = X reached, note the
+     *  bonus), Conquer, Corrupt and Mutate (note: both), the Pack cleared, the draft's pass (a new Pack dealt is 'refill') */
+    | 'mod' | 'counter' | 'ritual' | 'accelerate' | 'mimic' | 'rampage' | 'conquer' | 'corrupt' | 'mutate' | 'packClear' | 'draftPass'
   by: string
   card?: string
   /** a second player, or a detail */
@@ -300,7 +443,8 @@ export interface DcScore {
 }
 
 export interface DcState {
-  gameType: 'dc'
+  /** 'dcRework': the Rework, a game of its own on More games, played by this engine with set 'rework' */
+  gameType: 'dc' | 'dcRework'
   roomCode: string
   phase: DcPhase
   hostId: string
@@ -309,7 +453,7 @@ export interface DcState {
   seatOrder: string[]
 
   /** the set played (the host's choice in the lobby); absent: the base set */
-  set?: 'jld'
+  set?: 'jld' | 'rework'
   /** Justice League Dark's length */
   length?: DcLength
 

@@ -1,6 +1,6 @@
 # DC Comics Deck-Building Game
 
-The base set (Cryptozoic), 2–5 players, no bots. Built from `design_handoff_party_games/final_A/dc/HANDOFF_DC.md`
+The base set (Cryptozoic), 2–5 players, no bots. A second set, Justice League Dark, plays in the same screens (`docs/games/dc-jld.md`). The Rework (`docs/games/dc-rework.md`) is a game of its own run by this engine and, for now, these screens. Built from `design_handoff_party_games/final_A/dc/HANDOFF_DC.md`
 (the "Newsstand" direction; brief in `docs/briefs/dc.md`). Decision: #135.
 
 **It has its own look, not Direction A:** newsprint, ink, Bangers and Archivo Narrow, its own motion

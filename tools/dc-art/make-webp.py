@@ -3,6 +3,8 @@
 # Run with ComfyUI's own Python (it has Pillow):
 #   A:\ComfyUI\python_embeded\python.exe tools\dc-art\make-webp.py              variant 1 of every card
 #   A:\ComfyUI\python_embeded\python.exe tools\dc-art\make-webp.py riddler=2     riddler_00002_.png for the Riddler
+# A card with no pick and no picture yet is written from its first version; pass every set's picks to rebuild:
+#   make-webp.py $(cat tools/dc-art/picks.txt) $(cat tools/dc-art/picks-jld.txt) $(cat tools/dc-art/picks-rw.txt)
 import glob, json, os, re, sys
 from PIL import Image
 
@@ -12,7 +14,7 @@ DEST = os.path.join(ROOT, 'public', 'dc-art')
 SIZE = 512
 
 ids, aliases = [], {}
-for name in ('prompts.json', 'prompts-jld.json'):
+for name in ('prompts.json', 'prompts-jld.json', 'prompts-rw.json'):
     with open(os.path.join(ROOT, 'tools', 'dc-art', name), encoding='utf-8') as f:
         sheet = json.load(f)
     ids += [k.replace('hero:', '') for k in sheet['cards']]

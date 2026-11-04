@@ -2,7 +2,7 @@
 
 A mobile-first PWA that runs party and board games, one phone per player: Blood on the Clocktower (Trouble Brewing,
 Bad Moon Rising, Prey), A Fake Artist Goes to New York, Skull, What On Earth, Spyfall, Two Rooms and a Boom,
-Harmonies, 7 Wonders Duel, the DC Deck-Building Game and Lord of the Rings: Duel for Middle-earth. React 18 + TypeScript + Vite, Tailwind for layout, Firebase Realtime Database for
+Harmonies, 7 Wonders Duel, the DC Deck-Building Game, the Rework (the user's own redesign of it) and Lord of the Rings: Duel for Middle-earth. React 18 + TypeScript + Vite, Tailwind for layout, Firebase Realtime Database for
 state, deployed by Vercel from `main` (`botc-controller.vercel.app`, repo `Ricky042/botc-controller`).
 
 ## Working rules
@@ -38,7 +38,8 @@ state, deployed by Vercel from `main` (`botc-controller.vercel.app`, repo `Ricky
 | Clocktower (Trouble Brewing, Bad Moon Rising) | `docs/games/clocktower.md` |
 | Prey | `docs/games/prey.md`, `PREY_SCRIPT_DESIGN.md` |
 | Fake Artist, What On Earth, Spyfall, Two Rooms, Harmonies, 7 Wonders Duel, DC, Lord of the Rings Duel (`lotr`), Infamy (not built yet) | `docs/games/<game>.md` |
-| DC: Justice League Dark (the second set, planned) | `docs/games/dc-jld.md`, then `docs/games/dc.md`; cards in `docs/data/jld/` |
+| DC: Justice League Dark (the second set) | `docs/games/dc-jld.md`, then `docs/games/dc.md`; cards in `docs/data/jld/` |
+| The Rework (`dcRework`: the user's own DC redesign, a game of its own on the DC engine) | `docs/games/dc-rework.md`, then `docs/games/dc.md`; cards in `docs/data/rework/` |
 | Skull | no doc; `src/utils/skullLogic.ts`, `src/screens/SkullGameScreen.tsx` |
 | Joining, rejoining, hosts, rooms closing, solo test mode, app updates | `docs/rooms.md` |
 | Anything visual, Home, lobbies, safe areas, phone sizes | `docs/design-system.md` |

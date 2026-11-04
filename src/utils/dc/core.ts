@@ -20,9 +20,12 @@ import type {
 import { dcCard } from '../../data/dcCards'
 import { BASE_RULES } from './base'
 import { JLD_RULES } from './jld'
+import { REWORK_RULES, RW_MAX_PLAYERS, rwWorth } from './rework'
 
 export const DC_MIN_PLAYERS = 2
+/** The DC game seats five; the Rework (a game of its own, gameType 'dcRework') six. */
 export const DC_MAX_PLAYERS = 5
+export const dcMaxPlayers = (set?: DcSet) => (set === 'rework' ? RW_MAX_PLAYERS : 5)
 export const LINE_UP_SIZE = 5
 export const HAND_SIZE = 5
 const LOG_KEEP = 120
@@ -48,13 +51,17 @@ export interface DcRules {
   drew?(st: DcState, pid: string, n: number): void
   /** Whether a card in hand can be played now (Justice League Dark's Weakness needs two other cards to pay with). */
   canPlay?(st: DcState, pid: string, inst: string): boolean
+  /** A turn has begun (st.turn is new): what the set does first (the Rework's Rituals and upkeep). */
+  began?(st: DcState, pid: string): void
+  /** What a buy costs now, or null if it can't be bought, when the set prices its own way (the Rework's pips). */
+  price?(st: DcState, b: DcBuy): number | null
   /** Ties at the end: after VP and Super-Villains, more cards owned wins. */
   tieOnCards: boolean
   /** Cards that look at a deck when played, so they can't be undone. */
   peeks: ReadonlySet<string>
 }
 
-export const rulesOf = (st: DcState): DcRules => (st.set === 'jld' ? JLD_RULES : BASE_RULES)
+export const rulesOf = (st: DcState): DcRules => (st.set === 'jld' ? JLD_RULES : st.set === 'rework' ? REWORK_RULES : BASE_RULES)
 
 // ── Small helpers ───────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -263,7 +270,7 @@ export const copiesOf = (card: DcCard, from = 0, count = card.copies) => Array.f
 export function startDc(st: DcState, seed: number = Math.floor(Math.random() * 2 ** 31)): DcState | null {
   if (st.phase === 'playing') return null
   const ids = st.seatOrder.filter(id => st.players[id])
-  if (ids.length < DC_MIN_PLAYERS || ids.length > DC_MAX_PLAYERS) return null
+  if (ids.length < DC_MIN_PLAYERS || ids.length > dcMaxPlayers(st.set)) return null
   const s: DcState = clone(st)
   s.seed = seed | 0
   ids.forEach((id, i) => {
@@ -292,13 +299,16 @@ export function startDc(st: DcState, seed: number = Math.floor(Math.random() * 2
 export function setDcOptions(st: DcState, set: DcSet, length?: DcLength): DcState | null {
   if (st.phase !== 'lobby') return null
   const s: DcState = clone(st)
-  if (set === 'jld') { s.set = 'jld'; s.length = length ?? s.length ?? 'standard' } else { delete s.set; delete s.length }
+  if (set === 'jld') { s.set = 'jld'; s.length = length ?? s.length ?? 'standard' }
+  else if (set === 'rework') { s.set = 'rework'; delete s.length }
+  else { delete s.set; delete s.length }
   return s
 }
 
 /** Back to the lobby with the same seats and set (Play again). */
 export function dcToLobby(st: DcState): DcState {
   const s: DcState = buildInitialDcState(st.roomCode, st.hostId, '')
+  s.gameType = st.gameType
   s.createdAt = st.createdAt
   s.players = Object.fromEntries(st.seatOrder.filter(id => st.players[id]).map((id, i) => {
     const p = st.players[id]
@@ -317,6 +327,7 @@ export function beginTurn(st: DcState, pid: string) {
     lanternDone: false, cyborgPower: false, cyborgDraw: false, defeated: false, ending: false,
   }
   log(st, 'turn', pid)
+  rulesOf(st).began?.(st, pid)
 }
 
 // ── Prompts ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -409,9 +420,11 @@ export const playBorrowed = (st: DcState, pid: string, inst: string) => st.queue
 
 // ── Scoring ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Every card a player owns: deck, hand, discard pile, cards in play that stay, and the score pile. */
+/** Every card a player owns: deck, hand, discard pile, cards in play that stay, and the score pile; in the Rework, the
+ *  Rituals set aside and the Mods attached to Equipment. */
 export function ownedCards(p: DcPlayer): string[] {
-  return [...p.deck, ...p.hand, ...p.discard, ...p.locations, ...p.underHero, ...p.scorePile]
+  return [...p.deck, ...p.hand, ...p.discard, ...p.locations, ...p.underHero, ...p.scorePile, ...arr<string>(p.aside),
+    ...Object.values(p.mods ?? {}).flatMap(m => arr<string>(m))]
 }
 
 export function vpOf(cards: string[]): number {
@@ -421,7 +434,8 @@ export function vpOf(cards: string[]): number {
   for (const id of ids) {
     const c = dcCard(id)
     if (c.vp !== null) { vp += c.vp; continue }
-    if (id === 'greenArrow') vp += count(x => x.type === 'hero') - 1 >= 4 ? 5 : 0
+    if (c.rw) vp += rwWorth(id, ids)
+    else if (id === 'greenArrow') vp += count(x => x.type === 'hero') - 1 >= 4 ? 5 : 0
     else if (id === 'utilityBelt') vp += count(x => x.type === 'equipment') - 1 >= 4 ? 5 : 0
     else if (id === 'bizarro') vp += 2 * ids.filter(x => x === 'weakness').length
     else if (id === 'suicideSquad') vp += ids.filter(x => x === 'suicideSquad').length
@@ -678,12 +692,16 @@ export function nextToPlay(st: DcState, pid: string, only?: readonly string[]): 
 export type DcBuy = { from: 'lineUp'; inst: string } | { from: 'kick' } | { from: 'superVillain' }
 
 export function superVillainCost(st: DcState): number | null {
+  const rules = rulesOf(st)
+  if (rules.price) return rules.price(st, { from: 'superVillain' })
   const top = st.superVillains[0]
   if (!top || !st.svFaceUp) return null
   return Math.max(0, cardOf(top).cost - (st.turn?.svDiscount ?? 0))
 }
 
 export function priceOf(st: DcState, b: DcBuy): number | null {
+  const rules = rulesOf(st)
+  if (rules.price) return rules.price(st, b)
   if (b.from === 'kick') return st.kicks.length ? cardOf(st.kicks[st.kicks.length - 1]).cost : null
   if (b.from === 'superVillain') return superVillainCost(st)
   return st.lineUp.includes(b.inst) && b.inst ? cardOf(b.inst).cost : null
@@ -830,12 +848,13 @@ export interface VpGroup { id: string; label: string; vp: number; cards: string[
 /** What a player's VP is made of, in the order the final count reveals it: the deck by kind, the score pile, the
  *  Weaknesses, and the Super-Villains last. The groups' VP add up to vpOf(owned cards). Bizarro's are counted with the
  *  Weaknesses, which make them. */
-export function vpGroups(p: DcPlayer, night: boolean): VpGroup[] {
+export function vpGroups(p: DcPlayer, night: boolean, rework = false): VpGroup[] {
   const owned = ownedCards(p)
   const all = owned.map(baseId)
   const worth = (inst: string): number => {
     const id = baseId(inst), c = cardOf(inst)
     if (c.vp !== null) return c.vp
+    if (c.rw) return rwWorth(id, all)
     if (id === 'greenArrow') return all.filter(x => dcCard(x).type === 'hero').length - 1 >= 4 ? 5 : 0
     if (id === 'utilityBelt') return all.filter(x => dcCard(x).type === 'equipment').length - 1 >= 4 ? 5 : 0
     if (id === 'bizarro') return 2 * all.filter(x => x === 'weakness').length
@@ -844,6 +863,7 @@ export function vpGroups(p: DcPlayer, night: boolean): VpGroup[] {
   }
   const why = (inst: string): string => {
     const id = baseId(inst)
+    if (id === 'rwDoubleLife') return `${all.filter(x => !!dcCard(x).rw?.front).length} transformed cards (max 5)`
     if (id === 'greenArrow') return `${all.filter(x => dcCard(x).type === 'hero').length - 1} other heroes`
     if (id === 'utilityBelt') return `${all.filter(x => dcCard(x).type === 'equipment').length - 1} other Equipment`
     if (id === 'bizarro') return `+2 for each Weakness`
@@ -870,6 +890,21 @@ export function vpGroups(p: DcPlayer, night: boolean): VpGroup[] {
   const weak = of('weak', 'Weaknesses', c => isWeakness(c) && !sv(c))
   if (bizarros.length) weak.paid.push({ card: bizarros[0], vp: bizarros.reduce((n, b) => n + worth(b), 0), why: why(bizarros[0]) })
   weak.vp += bizarros.reduce((n, b) => n + worth(b), 0)
+  // the Rework (design_handoff_rework 28–29b): by subtype, the Backstories apart (always 0); the starters count nothing
+  if (rework) {
+    const story = (c: string) => dcCard(baseId(c)).rw?.rarity === 'backstory' || !!dcCard(baseId(c)).rw?.front && dcCard(dcCard(baseId(c)).rw!.front!).rw?.rarity === 'backstory'
+    const kind = (c: string, t: DcCardType) => !sv(c) && !story(c) && cardOf(c).type === t
+    return [
+      of('heroes', 'Heroes', c => kind(c, 'hero')),
+      of('villains', 'Villains', c => kind(c, 'villain')),
+      of('equipment', 'Equipment', c => kind(c, 'equipment')),
+      of('superPowers', 'Super Powers', c => kind(c, 'superPower')),
+      of('locations', 'Locations', c => kind(c, 'location')),
+      of('backstories', 'Backstories', story),
+      weak,
+      of('sv', 'Super-Villains', sv),
+    ]
+  }
   return [
     of('heroes', 'Heroes', c => inDeck(c, 'hero')),
     of('villains', 'Villains', c => inDeck(c, 'villain')),
@@ -949,6 +984,11 @@ export function normalizeDc(raw: unknown): DcState {
       ...(p.hero2 ? { hero2: p.hero2 } : {}),
       ...(p.dealt ? { dealt: arr<string>(p.dealt) } : {}),
       ...(p.sealedFrom && Object.keys(rec(p.sealedFrom)).length ? { sealedFrom: { ...rec<string>(p.sealedFrom) } } : {}),
+      ...(g.set === 'rework' || g.gameType === 'dcRework' ? {
+        aside: arr<string>(p.aside),
+        mods: Object.fromEntries(Object.entries(rec<unknown>(p.mods)).map(([key, m]) => [key, arr<string>(m)] as const).filter(([, m]) => m.length)),
+        counters: { ...rec<number>(p.counters) },
+      } : {}),
     }
   }
   const t = g.turn
@@ -960,6 +1000,9 @@ export function normalizeDc(raw: unknown): DcState {
     lanternDone: !!t.lanternDone, cyborgPower: !!t.cyborgPower, cyborgDraw: !!t.cyborgDraw, defeated: !!t.defeated, ending: !!t.ending,
   } : undefined
   if (turn) {
+    const later = arr<{ src: string; fx: unknown }>(t?.later).map(l => ({ src: l.src, fx: arr(l.fx) }))
+    if (later.length) turn.later = later as DcTurn['later']
+    else delete turn.later
     const mem = rec<number>(t?.mem)
     if (Object.keys(mem).length) turn.mem = { ...mem }
     else delete turn.mem
@@ -973,12 +1016,16 @@ export function normalizeDc(raw: unknown): DcState {
   const pending = normalizePending(g.pending)
   const trackPending = normalizePending(g.bg?.pending)
   return {
-    gameType: 'dc', roomCode: g.roomCode, phase: g.phase ?? 'lobby', hostId: g.hostId, createdAt: g.createdAt ?? 0,
+    gameType: g.gameType === 'dcRework' ? 'dcRework' : 'dc', roomCode: g.roomCode, phase: g.phase ?? 'lobby', hostId: g.hostId, createdAt: g.createdAt ?? 0,
     players, seatOrder: arr<string>(g.seatOrder).filter(id => players[id]),
-    seed: g.seed ?? 1, mainDeck: arr(g.mainDeck), lineUp: slots(g.lineUp, g.phase === 'lobby' ? 0 : LINE_UP_SIZE), kicks: arr(g.kicks),
+    seed: g.seed ?? 1, mainDeck: arr(g.mainDeck),
+    // the Rework's Pack is 2 cards a player
+    lineUp: slots(g.lineUp, g.phase === 'lobby' ? 0 : g.set === 'rework' || g.gameType === 'dcRework' ? 2 * arr(g.seatOrder).length : LINE_UP_SIZE), kicks: arr(g.kicks),
     weaknesses: arr(g.weaknesses), superVillains: arr(g.superVillains), svFaceUp: g.svFaceUp !== false, destroyed: arr(g.destroyed),
     queue: arr(g.queue), promptCount: g.promptCount ?? 0, log: arr(g.log), logCount: g.logCount ?? 0,
     ...(g.set === 'jld' ? { set: 'jld' as const, length: g.length ?? 'standard', transformZone: arr<string>(g.transformZone) } : {}),
+    // the Rework's rooms always play its set
+    ...(g.set === 'rework' || g.gameType === 'dcRework' ? { set: 'rework' as const } : {}),
     ...(turn ? { turn } : {}),
     ...(pending ? { pending } : {}),
     ...(g.bg ? { bg: { queue: arr<DcOp>(g.bg.queue).map(op => (op.k === 'attack' ? { ...op, targets: arr<string>(op.targets) } : op)), ...(trackPending ? { pending: trackPending } : {}) } } : {}),
@@ -986,4 +1033,16 @@ export function normalizeDc(raw: unknown): DcState {
     ...(g.scores ? { scores: arr(g.scores) } : {}),
     ...(g.winners ? { winners: arr(g.winners) } : {}),
   }
+}
+
+// ── The Rework: a game of its own (gameType 'dcRework'), played by this engine with its set fixed ────────────────
+
+/** A new Rework room in its lobby. */
+export function buildInitialReworkState(roomCode: string, hostId: string, hostName: string): DcState {
+  return { ...buildInitialDcState(roomCode, hostId, hostName), gameType: 'dcRework', set: 'rework' }
+}
+
+/** A Rework room as Firebase returns it. */
+export function normalizeRework(raw: unknown): DcState {
+  return { ...normalizeDc(raw), gameType: 'dcRework', set: 'rework' }
 }

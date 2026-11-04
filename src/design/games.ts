@@ -4,8 +4,8 @@
 import { YOU_GOLD, YOU_HIGHLIGHTER } from './tokens'
 import type { Lamp } from './tokens'
 
-export type EmblemId = 'clocktower' | 'neuromod' | 'brush' | 'saucer' | 'pin' | 'doors' | 'skull' | 'harmonies' | 'duel' | 'wingspan' | 'dc' | 'lotr'
-export type CardBackId = 'lattice' | 'grid' | 'dots' | 'rays' | 'pinstripe' | 'chevron' | 'rings' | 'meadow' | 'horizon' | 'flock' | 'newsstand' | 'nightfall'
+export type EmblemId = 'clocktower' | 'neuromod' | 'brush' | 'saucer' | 'pin' | 'doors' | 'skull' | 'harmonies' | 'duel' | 'wingspan' | 'dc' | 'lotr' | 'dcRework'
+export type CardBackId = 'lattice' | 'grid' | 'dots' | 'rays' | 'pinstripe' | 'chevron' | 'rings' | 'meadow' | 'horizon' | 'flock' | 'newsstand' | 'nightfall' | 'rework'
 export type MotifId = 'clockHand' | 'neuromodHex' | 'brokenStroke' | 'saucer' | 'redaction' | 'door' | 'coaster'
 export type TeamId = 'red' | 'blue' | 'green' | 'grey'
 
@@ -267,6 +267,28 @@ export const GAMES: GameFlavor[] = [
       foil: '#FED8CA',        // card-back second ink (non-text on deep, 6.22)
       wood: '#75412F',        // = deep: token / chip lower edge
       ...YOU_HIGHLIGHTER,       // you #F6DC2E on table 9.69 · pool 8.24
+      display: 'bodoni',
+    } },
+
+  // The Rework (design_handoff_rework/README.md §9): this entry only themes the shared screens (Home box, Create room);
+  // the game plays in its own look, Direct Edition. Hue 275 (cobalt) sits 20° from Fake Artist (255) and Clocktower (295),
+  // the gap DC (40) already keeps from Two Rooms (60). The README names it "The Rework" (call 23).
+  { id: 'dcRework', name: 'The Rework', shortName: 'The Rework', players: '2–6', shelf: 'more', moreOnly: true,
+    blurb: 'Draft a past, build a deck, flip into a hero. Beat the Super-Villains.',
+    hue: 275, emblem: 'dcRework', cardBack: 'rework',
+    lamp: {
+      accent: '#B3C0FE',      // on table 7.54 · night 10.35 · hud 8.88 · raised 6.29
+      table: '#292E47',       // Chalk 11.69 · Smoke 5.78 · you 9.64 · evil 4.91 · good 6.67
+      raised: '#343A57',      // Chalk 9.76 · Smoke 4.82 · you 8.04 · evil 4.10 · good 5.56
+      pool: '#343956',        // Chalk 9.88 · Smoke 4.88 · you 8.14 · evil 4.15 · good 5.63
+      night: '#111423',       // Chalk 16.05 · Smoke 7.93 · you 13.23 · evil 6.75
+      nightRaised: '#1C1F32',
+      nightPool: '#1C2038',
+      hud: '#1E2237',         // Chalk 13.76 · Smoke 6.80 · you 11.35 · evil 5.78
+      deep: '#454D7C',        // card-back ground · Chalk 7.07 · foil 6.16
+      foil: '#D9E0FF',
+      wood: '#454D7C',
+      ...YOU_HIGHLIGHTER,
       display: 'bodoni',
     } },
 ]

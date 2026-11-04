@@ -46,8 +46,9 @@ type GameHook = ReturnType<typeof useGame>
 
 /** Which game's lamp lights the current room (House when there's no room). */
 function themeFor(game: GameHook, executing: boolean): { flavor: GameFlavor | null; lightsDown: boolean; skyPhase?: ThemeSkyPhase } {
-  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, duelGameState, dcGameState, lotrGameState } = game
+  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, duelGameState, dcGameState, lotrGameState, reworkGameState } = game
   if (lotrGameState)    return { flavor: getGame('lotr')!, lightsDown: false }
+  if (reworkGameState)  return { flavor: getGame('dcRework')!, lightsDown: false }
   if (dcGameState)      return { flavor: getGame('dc')!, lightsDown: false }
   if (duelGameState)    return { flavor: getGame('duel')!, lightsDown: false }
   if (harmoniesGameState) return { flavor: getGame('harmonies')!, lightsDown: false }
@@ -185,13 +186,13 @@ function OpenRoomSwitch({ game }: { game: GameHook }) {
 }
 
 function AppRoutes({ game, executing }: { game: GameHook; executing: string | null }) {
-  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, duelGameState, dcGameState, lotrGameState, loading, error, roomClosed, setRoomClosed } = game
+  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, duelGameState, dcGameState, lotrGameState, reworkGameState, loading, error, roomClosed, setRoomClosed } = game
 
   // Solo test mode's switcher floats over the game and takes no space (SoloStrip), so every screen keeps the size it
   // has in real play. (Screens still read --pg-solo-top, which is now never set: 0.)
   const soloOffset = {} as React.CSSProperties
 
-  const inRoom = !!(gameState || faGameState || skullGameState || woeGameState || spyfallGameState || trbGameState || harmoniesGameState || duelGameState || dcGameState || lotrGameState)
+  const inRoom = !!(gameState || faGameState || skullGameState || woeGameState || spyfallGameState || trbGameState || harmoniesGameState || duelGameState || dcGameState || lotrGameState || reworkGameState)
   useBackGuard(inRoom)
 
   // While a join or create is in flight there's no room code yet, so Home stays mounted and
@@ -223,6 +224,20 @@ function AppRoutes({ game, executing }: { game: GameHook; executing: string | nu
       <>
         <SoloSwitcher game={game} />
         <div style={soloOffset}>{dcScreen}</div>
+      </>
+    )
+  }
+
+  // ── The Rework routing: its own game, played by the DC screens (they read dcGameState) ──────────────────────
+  if (reworkGameState) {
+    const rwGame = { ...game, dcGameState: reworkGameState, dcMyPlayer: game.reworkMyPlayer, dcAmHost: game.reworkAmHost }
+    const rwScreen = reworkGameState.phase === 'lobby' ? <DcLobbyScreen game={rwGame} />
+      : reworkGameState.phase === 'playing' ? <DcGameScreen key={game.myPlayerId} game={rwGame} />
+      : <DcEndScreen key={game.myPlayerId} game={rwGame} />
+    return (
+      <>
+        <SoloSwitcher game={game} />
+        <div style={soloOffset}>{rwScreen}</div>
       </>
     )
   }

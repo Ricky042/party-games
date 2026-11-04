@@ -4,6 +4,7 @@
 
 import type { DcCard, DcCardType, DcSuperHero } from '../types/dc'
 import { JLD_CHARACTERS, jldCardOrNull } from './dcJldCards'
+import { rwCardOrNull } from './dcRwCards'
 
 const c = (id: string, name: string, type: DcCardType, cost: number, vp: number | null, copies: number, text: string,
   flags: { defense?: true; attack?: true } = {}): DcCard => ({ id, name, type, cost, vp, copies, text, ...flags })
@@ -100,9 +101,9 @@ export const WEAKNESS = c('weakness', 'Weakness', 'weakness', 0, -1, 20, 'Weakne
 
 const BY_ID = new Map<string, DcCard>([...MAIN_DECK, ...SUPER_VILLAINS, PUNCH, VULNERABILITY, KICK, WEAKNESS].map(card => [card.id, card]))
 
-/** Any card of either set, by id: Justice League Dark's ids never repeat the base set's (dcJldCards.ts). */
+/** Any card of any set, by id: Justice League Dark's ids never repeat the base set's (dcJldCards.ts), and the Rework's\n *  all start with w (dcRwCards.ts). */
 export function dcCard(id: string): DcCard {
-  const card = BY_ID.get(id) ?? jldCardOrNull(id)
+  const card = BY_ID.get(id) ?? jldCardOrNull(id) ?? rwCardOrNull(id)
   if (!card) throw new Error('Unknown DC card: ' + id)
   return card
 }

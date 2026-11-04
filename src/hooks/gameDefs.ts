@@ -17,7 +17,7 @@ import { buildSpyfallPlayer, buildInitialSpyfallState } from '../utils/spyfallLo
 import { buildTRBPlayer, buildInitialTRBState } from '../utils/twoRoomsLogic'
 import { buildHarmoniesPlayer, buildInitialHarmoniesState, normalizeHarmonies, HARMONIES_MAX_PLAYERS } from '../utils/harmoniesLogic'
 import { buildDuelPlayer, buildInitialDuelState, normalizeDuel, DUEL_PLAYERS } from '../utils/duelLogic'
-import { buildDcPlayer, buildInitialDcState, normalizeDc, DC_MAX_PLAYERS } from '../utils/dcLogic'
+import { buildDcPlayer, buildInitialDcState, buildInitialReworkState, normalizeDc, normalizeRework, DC_MAX_PLAYERS, RW_MAX_PLAYERS } from '../utils/dcLogic'
 import { buildLotrPlayer, buildInitialLotrState, normalizeLotr, LOTR_PLAYERS } from '../utils/lotrLogic'
 import { normalize, normalizeFAGame, normalizeSkullGame, normalizeWOEGame, normalizeSpyfallGame, normalizeTRBGame } from './normalize'
 
@@ -32,6 +32,8 @@ export interface GameStates {
   harmonies: HarmoniesState | null
   duel: DuelState | null
   dc: DcState | null
+  /** the Rework: its own game, played by the DC engine (set 'rework') */
+  dcRework: DcState | null
   lotr: LotrState | null
 }
 
@@ -39,7 +41,7 @@ export interface GameStates {
 export type GameKey = keyof GameStates
 
 export const NO_GAME: GameStates = {
-  botc: null, fakeArtist: null, skull: null, whatOnEarth: null, spyfall: null, twoRooms: null, harmonies: null, duel: null, dc: null, lotr: null,
+  botc: null, fakeArtist: null, skull: null, whatOnEarth: null, spyfall: null, twoRooms: null, harmonies: null, duel: null, dc: null, dcRework: null, lotr: null,
 }
 
 interface GameDef<K extends GameKey> {
@@ -126,6 +128,10 @@ export const GAME_DEFS: { [K in GameKey]: GameDef<K> } = {
   dc: {
     normalize: normalizeDc, initial: buildInitialDcState, player: buildDcPlayer, hostIdOnRoom: true,
     maxPlayers: DC_MAX_PLAYERS, fullMessage: 'This table is full: the DC Deck-Building Game seats five.',
+  },
+  dcRework: {
+    normalize: normalizeRework, initial: buildInitialReworkState, player: buildDcPlayer, hostIdOnRoom: true,
+    maxPlayers: RW_MAX_PLAYERS, fullMessage: 'This table is full: the Rework seats six.',
   },
   lotr: {
     normalize: normalizeLotr, initial: buildInitialLotrState, player: buildLotrPlayer, hostIdOnRoom: true,

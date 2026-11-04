@@ -31,8 +31,47 @@ export interface CardFaceData {
   character?: boolean;
   /** added to the Line-Up by a Surge this turn: the row says SURGED */
   surged?: boolean;
+  /** the Rework: the source and pips, Training counters and Mods, in words on the type line (a stand-in until design
+   *  draws them: docs/briefs/dc-rework.md) */
+  tags?: string;
   /** a strip across the foot of a tile in the hand: ready to Transform, or a Weakness you can return */
   foot?: { text: string; tone: 'mystic' | 'muted' };
+  /** the Rework: drawn in Direct Edition (components/dc/rework/cards.tsx) at every size, CardFace included */
+  rw?: RwFaceData;
+}
+
+export type RwSrc = 'street' | 'science' | 'cosmic' | 'magic' | 'metahuman' | 'colourless';
+
+/** What a Rework face draws beyond the DC face (design_handoff_rework/README.md §2). */
+export interface RwFaceData {
+  /** its source, or a bridge's two (the frame is split on the diagonal, the first top-left) */
+  src: RwSrc[];
+  /** the subtype mark: Hero, Villain, Equipment, Super Power, Location, Starter, Weakness */
+  sub: 'hero' | 'villain' | 'equipment' | 'superPower' | 'location' | 'starter' | 'weakness';
+  /** 0–2 pips: n coins of `src` (Billy Batson's are Magic on a Street card), or a bridge's hybrid pip */
+  pips?: { n: number; src: Exclude<RwSrc, 'colourless'>; hybrid?: [Exclude<RwSrc, 'colourless'>, Exclude<RwSrc, 'colourless'>] };
+  /** a back face: the name of the front it flipped from */
+  back?: string;
+  /** a front with a Transform: its cost and the back's name */
+  tf?: { cost: number; to: string };
+  backstory?: boolean;
+  /** a picture picked for the card (public/dc-art/<id>.webp); without one, rays in the source and the subtype mark */
+  art?: boolean;
+  // ── state, when the face is drawn for a player or a turn ──
+  /** Training counters (1–3), kept all game */
+  counters?: number;
+  /** Mods attached (an Equipment) */
+  mods?: { name: string; text: string }[];
+  /** the price now in the Pack for the turn's player, and its discounts */
+  price?: { now: number; printed: number; parts: { n: number; label: string; source?: RwSrc }[] };
+  /** its pips lower the price now (ringed gold) */
+  lit?: boolean;
+  /** in play and not flipped this turn: the ↻ tab (ready = can pay now) */
+  flip?: { cost: number; ready: boolean };
+  /** Rampage X in play: the meter */
+  rampage?: { x: number; now: number };
+  /** Deployed (stays in play) or a Ritual set aside: the chip's kind */
+  kept?: 'deploy' | 'ritual';
 }
 
 export interface ArtLayer { d: string; fill: string; stroke?: string; strokeWidth?: number }

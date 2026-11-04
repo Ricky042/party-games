@@ -19,7 +19,8 @@ React, TypeScript, and Firebase Realtime Database; deployed on Vercel.
 - **Two Rooms and a Boom**
 - **Harmonies**
 - **7 Wonders Duel**
-- **DC Comics Deck-Building Game** (base set)
+- **DC Comics Deck-Building Game** (base set and Justice League Dark)
+- **The Rework** (the owner's own redesign of the DC game, 2–6 players)
 - **The Lord of the Rings: Duel for Middle-earth**
 
 ## Tech stack
