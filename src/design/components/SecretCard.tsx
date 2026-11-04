@@ -42,6 +42,8 @@ export function useHoldToSee(onFirstSeen?: () => void) {
       if (e.button !== 0) return
       clearTap()
       downAt.current = Date.now()
+      // The held card lifts and tilts away from the pointer; capture keeps pointerleave from hiding it mid-hold
+      try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* not capturable */ }
       show()
     },
     onPointerUp: () => {
