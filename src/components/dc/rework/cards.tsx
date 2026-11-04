@@ -47,7 +47,7 @@ export function Art({ card, sil = 28, style, big }: { card: CardFaceData; sil?: 
   const a1 = SRC[d.src[0]].c, a2 = d.src.length > 1 ? SRC[d.src[1]].c : SRC[d.src[0]].c2
   return (
     <div style={{ position: 'relative', overflow: 'hidden', background: a1, ...style }}>
-      {d.art ? <img src={`/dc-art/${card.id}${big ? '-1024' : ''}.webp`} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} /> : (
+      {d.art ? <img src={`${import.meta.env.BASE_URL}dc-art/${card.id}${big ? '-1024' : ''}.webp`} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} /> : (
         <>
           <div style={{ position: 'absolute', inset: '-40%', background: `repeating-conic-gradient(from -4deg, ${a1} 0deg 8deg, ${a2} 8deg 16deg)` }} />
           <div style={{ position: 'absolute', inset: 0, backgroundImage: 'radial-gradient(circle, rgba(26,27,43,.3) 1.2px, transparent 1.5px)', backgroundSize: '4px 4px',
@@ -103,7 +103,7 @@ function CostBox({ card, w, size, h, column, pips, pipSize, children }: { card: 
   return (
     <div style={{ flex: 'none', width: w, height: h, position: 'relative', boxSizing: 'border-box', background: d.back ? rw.chrome : rw.white, color: rw.ink, borderRight: '2px solid ' + rw.ink,
       display: 'flex', flexDirection: column ? 'column' : 'row', alignItems: 'center', justifyContent: 'center', gap: column ? 3 : 0 }}>
-      {lower ? <s style={{ position: 'absolute', top: 1, right: 2, ...num(Math.max(10, Math.round(size * 0.42)), { fontWeight: 700 }), textDecorationThickness: 1.5 }}>{pr!.printed}</s> : null}
+      {lower ? <s data-rw="struck" style={{ position: 'absolute', top: 1, right: 2, ...num(Math.max(10, Math.round(size * 0.42)), { fontWeight: 700 }), textDecorationThickness: 1.5 }}>{pr!.printed}</s> : null}
       <span style={num(size)}>{d.backstory && !card.cost ? '–' : shown}</span>
       {pips ? <Pips pips={d.pips} size={pipSize} lit={d.lit} /> : null}
       {children}
@@ -234,7 +234,7 @@ export function RwMini({ card, w = 64, h = 94, power, dc, onClick, style, onFlip
         <Pips pips={d.pips} size={10} lit={d.lit} />
         <span style={{ marginLeft: 'auto', display: 'flex' }}>{d.src.map(s => <Glyph key={s} s={s} size={10} />)}</span>
       </div>
-      <Art card={card} sil={Math.round(w * 0.31)} style={{ flex: 1, minHeight: 0 }} />
+      <Art card={card} sil={typeof w === 'number' && !Number.isNaN(w) ? Math.round(w * 0.31) : 20} style={{ flex: 1, minHeight: 0 }} />
       <div style={{ flex: 'none', ...disp(11), padding: 3, borderTop: '1.5px solid ' + rw.ink, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.name}</div>
     </Frame>
   )
@@ -244,9 +244,9 @@ export function RwMini({ card, w = 64, h = 94, power, dc, onClick, style, onFlip
 export function RampageMeter({ x, now }: { x: number; now: number }) {
   const done = now >= x
   return (
-    <span style={{ position: 'absolute', left: 2, right: 2, bottom: -13, height: 11, zIndex: 3, boxSizing: 'border-box', border: '1.5px solid ' + rw.ink, borderRadius: 3, background: done ? rw.gold : rw.card, overflow: 'hidden',
+    <span data-rw="meter" style={{ position: 'absolute', left: 2, right: 2, bottom: -13, height: 11, zIndex: 3, boxSizing: 'border-box', border: '1.5px solid ' + rw.ink, borderRadius: 3, background: done ? rw.gold : rw.card, overflow: 'hidden',
       ...body(7.5, 700, { lineHeight: '8px' }), color: rw.ink, textAlign: 'center', whiteSpace: 'nowrap' }}>
-      {!done ? <span style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${Math.min(100, (now / x) * 100)}%`, background: 'rgba(244,205,75,.55)' }} /> : null}
+      {!done ? <span data-rw="meterFill" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${Math.min(100, (now / x) * 100)}%`, background: 'rgba(244,205,75,.55)', transformOrigin: 'left center' }} /> : null}
       <span style={{ position: 'relative' }}>RAMPAGE {x} · {done ? '✓' : `${now}/${x}`}</span>
     </span>
   )
@@ -326,7 +326,7 @@ export function RwChip({ card, kind, sub, onClick, dc, tail, style }: { card: Ca
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
         <b style={{ ...disp(14), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.name}</b>
         <small style={{ display: 'flex', alignItems: 'center', gap: 3, ...body(10.5, 600, { lineHeight: 1 }), color: rw.muted, whiteSpace: 'nowrap' }}>
-          {kind === 'loc' ? <SubMark sub="location" size={12} /> : <Mark k={kind === 'dep' ? 'deploy' : 'ritual'} size={12} />}{line}
+          {kind === 'loc' ? <SubMark sub="location" size={12} /> : <span data-rw={kind === 'rit' ? 'hourglass' : undefined} style={{ display: 'inline-flex' }}><Mark k={kind === 'dep' ? 'deploy' : 'ritual'} size={12} /></span>}{line}
         </small>
       </div>
       {tail}

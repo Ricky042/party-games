@@ -227,7 +227,7 @@ export function TrainBadge({ n, scale = 1, style }: { n: number; scale?: number;
   if (!n) return null
   const h = 6 + n * 5
   return (
-    <span aria-label={`${n} Training counter${n > 1 ? 's' : ''}`} style={{ position: 'absolute', left: -7, top: 19, zIndex: 4, display: 'flex', alignItems: 'center', gap: 1, padding: '2px 4px 2px 3px', background: '#fff',
+    <span data-rw="trn" aria-label={`${n} Training counter${n > 1 ? 's' : ''}`} style={{ position: 'absolute', left: -7, top: 19, zIndex: 4, display: 'flex', alignItems: 'center', gap: 1, padding: '2px 4px 2px 3px', background: '#fff',
       border: '2px solid ' + rw.ink, borderRadius: 4, boxShadow: '1px 1px 0 ' + rw.ink, ...(scale !== 1 ? { transform: `scale(${scale})`, transformOrigin: 'left top' } : {}), ...style }}>
       <svg viewBox={`0 0 16 ${h}`} width={12} height={h * 0.75} aria-hidden style={svgStyle}>
         {Array.from({ length: n }, (_, i) => <path key={i} d={`M2.5 ${7 + i * 5}l5.5-3.6 5.5 3.6`} fill="none" stroke={rw.ink} strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />)}
@@ -261,7 +261,7 @@ export function FlipTag({ big }: { big?: boolean }) {
 export function ModTab({ names, style }: { names: string[]; style?: React.CSSProperties }) {
   if (!names.length) return null
   return (
-    <span style={{ position: 'absolute', left: 4, right: 4, bottom: -11, height: 13, zIndex: 2, background: SRC.science.c, border: '1.5px solid ' + rw.ink, borderTop: 'none', borderRadius: '0 0 4px 4px',
+    <span data-rw="modTab" style={{ position: 'absolute', left: 4, right: 4, bottom: -11, height: 13, zIndex: 2, background: SRC.science.c, border: '1.5px solid ' + rw.ink, borderTop: 'none', borderRadius: '0 0 4px 4px',
       ...body(8.5, 700, { lineHeight: '11px' }), color: rw.ink, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', ...style }}>
       {names.length > 1 ? `+${names.length} MODS` : '+ ' + names[0].toUpperCase()}
     </span>

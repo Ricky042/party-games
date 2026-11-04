@@ -37,7 +37,31 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 252, date: '2026-11-04',
+    decision: 254, date: '2026-11-04',
+    subject: 'The Rework: its motion in full, as design timed it, and the art picked for every card',
+    changes: [
+      {
+        title: 'Every card has its picture',
+        was: 'The Rework’s cards showed rays in their source with the subtype mark.',
+        what: 'The art you picked, for all 158 cards (main deck, backs, Backstories, Super-Villains), in every card’s square art slot at every size.',
+        tries: [{ label: 'Your hand', lab: 'rework', entry: 'pips', look: 'Nightwing, Black Canary and the Pack’s cards show their pictures; read one in full for the big one.' }],
+        links: [{ label: 'Every card', href: '#/rework-cards', look: 'Each tab (main deck, backs, Backstories, Super-Villains) shows the picked picture at tile, cell and mini.' }],
+      },
+      {
+        title: 'The beats, every step',
+        was: 'Each moment had its word (FLIPPED!, ZOOM!…) but not the rest of design’s timing table.',
+        what: 'A flip turns the card in with a cobalt flash; a new Pack is dealt face down from the deck and flips card by card; clearing sweeps the cards away first; Accelerate draws speed lines; Rampage fills its meter and shakes the burst; bonus tags fly to the Power; the draft’s pass slides your two cards to your left; a card call dips the panel you tap and drops the panels before the answer goes.',
+        tries: [
+          { label: 'The flip', lab: 'rework', entry: 'transform', look: 'Run: Bruce Wayne turns over to Batman with a cobalt flash, then FLIPPED!.' },
+          { label: 'Clear, then a new Pack', lab: 'rework', entry: 'stall', look: 'Hide the panel, go to the Pack, CLEAR, CLEAR & DEAL 8: the cards sweep to the main deck, then NEW PACK! and eight cards dealt face down and flipped one by one.' },
+          { label: 'Corrupt, confirmed', lab: 'rework', entry: 'corrupt', look: 'Run, tap CORRUPT (it dips, the tick stamps), CORRUPT · DRAW 2: the panels fall away and the rays drain before it resolves.' },
+          { label: 'Accelerate', lab: 'rework', entry: 'accelerate', look: 'Run: speed lines from your deck count, each card zooms onto the table, ZOOM!.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 252, hash: 'ffd4156', date: '2026-11-04',
     subject: 'The Rework, the user’s own DC redesign, a game of its own on More games (#241), in its own look, Direct Edition, from Claude Design’s handoff (#252)',
     changes: [
       {

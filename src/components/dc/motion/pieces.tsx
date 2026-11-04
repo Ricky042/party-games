@@ -1,6 +1,8 @@
 // The travelling pieces: drawn in MotionRoot's ghost layer, placed by measured boxes (anchors.ts), moved by the
 // motion-dc.css classes. Plain props only. Each one plays once from the moment it mounts.
 import React, { useLayoutEffect, useRef } from 'react'
+import { useDcDirect } from '../rework/theme'
+import { RwCardBack } from '../rework/parts'
 import type { CardFaceData } from '../types'
 import type { Box, Ease, Vars } from './anchors'
 import { centre, cssVars, px, travelIn, travelOut } from './anchors'
@@ -25,6 +27,9 @@ export const STAR_PATH = 'M12.00 2.30L14.59 9.24L21.99 9.56L16.18 14.16L18.17 21
 /** The card back: ink with gold halftone and a gold star, as the face-down Super-Villain on the rack. */
 export function CardBack({ style }: { style?: React.CSSProperties }) {
   const dark = useDcNight()
+  // the Rework: its own back (design_handoff_rework svg/card-back.svg)
+  const direct = useDcDirect()
+  if (direct) return <RwCardBack style={{ width: '100%', height: '100%', boxSizing: 'border-box', ...style }} />
   if (dark) return (
     <div style={{ width: '100%', height: '100%', boxSizing: 'border-box', border: '2px solid ' + color.ink, borderRadius: radius.mini, boxShadow: '2px 3px 0 rgba(0,0,0,.35)',
       background: 'repeating-conic-gradient(#2b2119 0 8deg, #3d3127 8deg 16deg)', display: 'flex', alignItems: 'center', justifyContent: 'center', ...style }}>

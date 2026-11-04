@@ -10,6 +10,7 @@
 //   node tools/dc-art/generate.mjs --set rw --one --skip-done
 //        --one: each variant its own 1-image job (two 1024 images at once can stall the 3080's 10 GB on the decode);
 //        --skip-done: leave out cards that already have their variants in ComfyUI's output folder (COMFY_OUT)
+// A sheet's "negatives" adds to its negative prompt for one card (keeping a grappling gun from drawing a pistol).
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
 
 const HOST = process.env.COMFY ?? 'http://127.0.0.1:8188'
@@ -45,7 +46,7 @@ function workflow(id, scene, seed, sheet, batch = variants) {
     4: { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: CHECKPOINT } },
     5: { class_type: 'EmptyLatentImage', inputs: { width: 1024, height: 1024, batch_size: batch } },
     6: { class_type: 'CLIPTextEncode', inputs: { text: `${scene}, ${sheet.style}`, clip: ['4', 1] } },
-    7: { class_type: 'CLIPTextEncode', inputs: { text: sheet.negative, clip: ['4', 1] } },
+    7: { class_type: 'CLIPTextEncode', inputs: { text: [sheet.negative, sheet.negatives?.[id]].filter(Boolean).join(', '), clip: ['4', 1] } },
     3: {
       class_type: 'KSampler',
       inputs: { seed, steps: 30, cfg: 7, sampler_name: 'dpmpp_2m', scheduler: 'karras', denoise: 1, model: ['4', 0], positive: ['6', 0], negative: ['7', 0], latent_image: ['5', 0] },

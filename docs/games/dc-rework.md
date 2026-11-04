@@ -211,12 +211,22 @@ League Dark are untouched.
 - **The card call** (17, 22–24): every choice a card asks for is a takeover in that card's source colours
   (`rework/calls.tsx` maps each prompt): Corrupt's two panels, Mutate's A and B with BOTH dashed, Mimic's ghost and
   the Pack strip, flip back in chrome on ink, and the option prompts, "attach to", discards, destroy and Quick Change.
-- **Moments** (§7): toasts for flips, flip backs, Accelerate, Rampage, Conquer, Mod, Training, Corrupt and Mutate
-  (`rework/moments.ts`), and beats over the motion layer (`rework/beats.ts`, with the keyframes ported as written
-  into `src/design/motion-rework.css`): a lit coin, FLIPPED!, FLIPPED BACK, the gap after a buy, NEW PACK! with the
-  cells dealt in, a Ritual's chip, CLICK!, +1 COUNTER, ZOOM!, COPY!, RAMPAGE! with the burst shaking, CONQUER!, BOTH!,
-  the draft's pass, DEALT! as the first turn starts, Hush UNLOCKED!. The card call wipes in (M19). Reduced motion:
-  each one a 150 fade; words still show.
+- **Moments** (§7, #254): toasts for flips, flip backs, Accelerate, Rampage, Conquer, Mod, Training, Corrupt and Mutate
+  (`rework/moments.ts`), and every beat at the rows of its timing table in `design/Rework Motion.html` (`rework/beats.ts`,
+  keyframes ported as written into `src/design/motion-rework.css`), over the DC motion layer (which still flies the cards):
+  M1 rays, DEALT! and the hand fanned in 50 apart; M2 the coin's ring, the note line, the struck costs, the pips' rings 40
+  apart; M3 the card turning in on its back, a cobalt flash, FLIPPED! and 30 ms of haptic; M4 the front turning in with an
+  ink puff and FLIPPED BACK; M5 the gap fading in; M6 NEW PACK!, each card dealt face down from the deck counter in reading
+  order and flipped in two halves, NEW PACK! sinking; M7 the cards left swept to the main deck before the write (your
+  phone), the gaps faded, then M6; M8 the chip pulsing and its hourglass turning, RITUAL! and the bonus tag; M9 a kept
+  Deployed card dropping onto the table, 120 apart; M10 the tuck, CLICK!, the tab sliding out; M11 the chevrons popping,
+  +1 COUNTER floating off; M12 speed lines, the card zooming in, ZOOM!; M13 the Pack card's gold flash and its dashed copy
+  flying to the Mimic card, COPY!; M14 the meter filling, RAMPAGE!, the burst shaking, the tag; M15 the shackle swinging
+  open, the gold flash, UNLOCKED!, and after KA-BOOM each CONQUER! 120 apart with its tag; M16 the bonus tag after the DC
+  Weakness beat; M17 BOTH! and the two tags; M18 the two you didn't keep sliding to your left neighbour's seat, the two
+  from your right in at 360, the names at 600; M19 the wipe, the keyword, the card rising, the panels 70 apart, a press
+  dips the panel and stamps the tick, confirm drops the panels and drains the rays before the answer goes. Reduced
+  motion: each one a 150 fade, decoration dropped, words still show.
 - **The end** (28, 29, 29b): the final count by subtype with the Backstories apart; THE END, the winner on gold rays,
   a row each with the breakdown chips (cards, ↻ face up, Super-Villains, Double Life, Weaknesses) and the tie line; a
   row opened shows every card by kind.
@@ -236,17 +246,18 @@ League Dark are untouched.
 
 ## Card art
 
-Two pictures for each of the 158 Rework cards (main deck, backs, Backstories, Super-Villains), generated with ComfyUI
-and SDXL as the other sets' (`docs/games/dc.md`, "Card art"): `node tools/dc-art/generate.mjs --set rw --one
---skip-done` (`--one` makes each picture its own job: two 1024 pictures at once stalled the 3080 on the decode).
-**Not chosen yet:** the user picks one of each on `Claude outputs/dc-rework-art/index.html` (local, built by `tools/dc-art/picker.py`; Copy picks gives the line for make-webp.py), then `make-webp.py` writes them into `public/dc-art/` and
-`artImages.ts`, and the picks go in `tools/dc-art/picks-rw.txt`. Until then the cards show the design's drawings.
+Picked by the user (2026-11-04) from the generated pictures (two per card, more for some), in `tools/dc-art/picks-rw.txt`;
+`make-webp.py` wrote `public/dc-art/<id>.webp` (512) and `-1024.webp` for all 158, and `artImages.ts` lists them, so
+every Rework card shows its picture in the art slot (the rays-and-mark drawing is only the fallback now). Pictures were
+generated with ComfyUI and SDXL as the other sets' (`docs/games/dc.md`, "Card art"): `node tools/dc-art/generate.mjs
+--set rw --one --skip-done`. To change one: generate more, then rerun `make-webp.py` with every set's picks
+(`$(cat tools/dc-art/picks.txt) $(cat tools/dc-art/picks-jld.txt) $(cat tools/dc-art/picks-rw.txt)`), or the other sets'
+cards go back to their first versions.
 
 ## Open
 
 - **Design's open questions** (README §13): a gold corner on a cell its pips make affordable; seat colours chosen
   rather than by seat number. Both drawn as the README has them for now.
-- **Art picks** (see above).
 - **Play it on phones,** above all with 5–6 players (the seats strip and a 10–12 card Pack on a 375-wide phone).
 - **The spec's playtest watch-list** (see "Numbers changed").
 - Bots: none (the DC game has none).

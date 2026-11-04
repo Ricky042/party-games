@@ -28,7 +28,7 @@ export function buildCall(st: DcState, me: string, pr: DcPrompt, selected: strin
   const fa = pr.by === '' && !!asking && !!cardOf(asking + '#0').superVillain
   const caption = asking ? `${dcCard(asking).name.toUpperCase()} · ${fa ? 'FIRST APPEARANCE' : pr.by === me ? 'YOUR CARD' : nameOf(st, pr.by, me) + (cardOf(asking + '#0').attack ? ' ATTACK' : ' CARD')}` : 'YOUR TURN'
   const tile = (c: string): CallChoice => ({ key: c, card: rwFace(st, me, c) })
-  const pick1 = selected[0] ? cardOf(selected[0]).name.toUpperCase() : ''
+  const pick1 = pr.kind === 'choose' && selected[0] ? cardOf(selected[0]).name.toUpperCase() : ''
   const base = { caption, source, tone, min: pr.min, max: pr.max }
 
   // ── options ──

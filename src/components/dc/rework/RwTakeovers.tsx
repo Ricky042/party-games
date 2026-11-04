@@ -2,7 +2,9 @@
 // asks: Corrupt, Mutate, Mimic, flip back, options, "attach to", discards; 17, 22–24, M19), the attack with its DEFEND
 // rows (19), a Super-Villain revealed with its First Appearance and Hush's requirement (20), the flip screen (15), the
 // start of your turn (06: Rituals, then upkeep) and the Backstory draft (03–05).
+import { useState } from 'react'
 import type React from 'react'
+import { PACE } from '../motion/timing'
 import type { CardFaceData } from '../types'
 import { DcFrame } from '../Frame'
 import { BottomBar, PrimaryButton, SecondaryButton, WaitingButton } from '../BottomBar'
@@ -40,19 +42,25 @@ export function CaptionBox({ children, glyph, style }: { children: React.ReactNo
  *  unavailable: dashed. */
 export function Panel({ children, on, off, tilt = -1.5, onClick, style, label, delay = 0 }: { children: React.ReactNode; on?: boolean; off?: boolean; tilt?: number; onClick?: () => void; style?: React.CSSProperties; label?: string; delay?: number }) {
   return (
-    <div role={onClick ? 'button' : undefined} aria-pressed={onClick ? !!on : undefined} aria-label={label} onClick={off ? undefined : onClick}
+    <div role={onClick ? 'button' : undefined} aria-pressed={onClick ? !!on : undefined} aria-label={label} onClick={off ? undefined : e => { pressed(e.currentTarget); onClick?.() }}
       className="dc-anim rw-panel dc-ease-snap" style={{ position: 'relative', boxSizing: 'border-box', background: off ? 'rgba(248,245,236,.75)' : on ? rw.gold : rw.card, color: rw.ink,
         border: '3px ' + (off ? 'dashed' : 'solid') + ' ' + rw.ink, borderRadius: 4, boxShadow: off ? 'none' : '4px 4px 0 ' + rw.ink, display: 'flex', flexDirection: 'column', overflow: 'hidden', minHeight: 44,
         cursor: onClick && !off ? 'pointer' : undefined, ...mo({ '--r': tilt + 'deg', '--d': '260ms', '--t': delay + 'ms' }), ...style }}>
       <div aria-hidden style={{ position: 'absolute', right: 0, bottom: 0, width: '60%', height: '60%', backgroundImage: 'radial-gradient(circle, rgba(26,27,43,.16) 1.2px, transparent 1.5px)', backgroundSize: '5px 5px',
         WebkitMaskImage: 'linear-gradient(315deg, #000, transparent 70%)', maskImage: 'linear-gradient(315deg, #000, transparent 70%)', pointerEvents: 'none' }} />
-      {on ? <span style={{ position: 'absolute', top: -3, right: -3, zIndex: 3, width: 30, height: 30, boxSizing: 'border-box', border: '3px solid ' + rw.ink, background: rw.ink, color: rw.gold, display: 'flex', alignItems: 'center', justifyContent: 'center', ...num(18) }}>✓</span> : null}
+      {on ? <span className="dc-anim rw-pop dc-ease-snap" style={{ ...mo({ '--d': '160ms' }), position: 'absolute', top: -3, right: -3, zIndex: 3, width: 30, height: 30, boxSizing: 'border-box', border: '3px solid ' + rw.ink, background: rw.ink, color: rw.gold, display: 'flex', alignItems: 'center', justifyContent: 'center', ...num(18) }}>✓</span> : null}
       {children}
     </div>
   )
 }
 
 // ── The card call (17, 22–24) ──
+
+/** M19's press: the panel or tile dips to .97 and back (90 Out); nothing under reduced motion. */
+function pressed(el: HTMLElement) {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || el.closest('[data-dc-reduced]')) return
+  el.animate([{ scale: '1' }, { scale: '.97' }, { scale: '1' }], { duration: 90 * PACE, easing: 'cubic-bezier(.2,.8,.2,1)' })
+}
 
 export interface CallChoice {
   key: string
@@ -93,6 +101,14 @@ export interface CardCallProps {
 
 export function RwCardCall(p: CardCallProps) {
   const short = isShort()
+  const [leaving, setLeaving] = useState(false)
+  const reducedNow = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || !!document.querySelector('[data-dc-reduced]')
+  const confirm = () => {
+    if (leaving) return
+    setLeaving(true)
+    window.setTimeout(p.onConfirm, (reducedNow() ? 150 : 400) * PACE)
+  }
+  const away = leaving ? { className: 'dc-anim rw-fade-out dc-ease-in rw-out', style: mo({ '--d': '240ms' }) } : null
   const a = p.tone === 'flip' ? rw.ink : SRC[p.tone].c2, b = p.tone === 'flip' ? '#3a3d55' : SRC[p.tone].c
   const cards = p.choices.some(c => c.card)
   const n = p.choices.length
@@ -102,20 +118,20 @@ export function RwCardCall(p: CardCallProps) {
   return (
     <div data-dc="takeover" role="dialog" aria-label={p.word + ' · ' + p.caption} style={{ position: 'fixed', inset: 0, zIndex: 48 }}>
       <DcFrame on="none" className="dc-anim rw-call-in dc-ease-out" style={{ ...rwGround.ink, color: rw.card, ...mo({ '--d': '320ms' }) }}>
-        <CallRays a={a} b={b} />
+        <div className={leaving ? 'dc-anim rw-fade-out dc-ease-in rw-out' : undefined} style={{ position: 'absolute', inset: 0, ...(leaving ? mo({ '--d': '280ms', '--t': '120ms' }) : {}), animationFillMode: 'forwards' }}><CallRays a={a} b={b} /></div>
         <div style={{ position: 'relative', zIndex: 2, flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 8 }}>
           <div className="dc-anim rw-slam dc-ease-snap" style={{ ...shout(short ? 44 : viewW() >= 430 ? 60 : 54), transform: 'rotate(-4deg)', transformOrigin: 'left center', ...mo({ '--d': '240ms', '--t': '120ms' }) }}>{p.word}</div>
           <CaptionBox glyph={p.source?.rw?.src[0]}>{p.caption}</CaptionBox>
         </div>
         {p.stage ?? (p.source ? (
           <div style={{ position: 'relative', zIndex: 2, flex: cards ? 'none' : '0 1 auto', maxHeight: cards ? undefined : '42%', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-            <div className="dc-anim rw-rise dc-ease-out" onClick={p.onRead ? () => p.onRead!('source') : undefined} style={{ transform: 'rotate(-3deg)', ...mo({ '--d': '360ms', '--t': '200ms' }), cursor: p.onRead ? 'pointer' : undefined, maxHeight: cards ? (short ? 150 : 210) : '100%', display: 'flex' }}>
+            <div className="dc-anim rw-rise dc-ease-out" onClick={p.onRead ? () => p.onRead!('source') : undefined} style={{ transform: 'rotate(-3deg)', ...mo({ '--d': '360ms', '--t': '160ms' }), cursor: p.onRead ? 'pointer' : undefined, maxHeight: cards ? (short ? 150 : 210) : '100%', display: 'flex' }}>
               <RwCover card={p.source} width={coverW} artMax={cards ? 70 : 150} style={{ maxHeight: cards ? (short ? 150 : 210) : '100%' }} />
             </div>
           </div>
         ) : null)}
         {p.question ? <div style={{ position: 'relative', zIndex: 2, flex: 'none', textAlign: 'center', ...disp(short ? 19 : 22), color: rw.card, textShadow: '2px 2px 0 ' + rw.ink }}>{p.question}</div> : null}
-        <div style={{ position: 'relative', zIndex: 2, flex: '1 1 0', minHeight: pair ? 130 : 0, display: 'grid', gap: 10,
+        <div className={away?.className} style={{ ...away?.style, animationFillMode: 'forwards', position: 'relative', zIndex: 2, flex: '1 1 0', minHeight: pair ? 130 : 0, display: 'grid', gap: 10,
           gridTemplateColumns: cards || pair ? 'minmax(0,1fr) minmax(0,1fr)' : 'minmax(0,1fr)',
           gridAutoRows: cards ? 'minmax(58px, 112px)' : pair ? 'minmax(56px, 1fr)' : 'minmax(56px, auto)', ...(pair && n === 3 ? { gridTemplateRows: 'minmax(90px, 1fr) auto' } : {}),
           alignContent: cards ? 'end' : 'stretch', paddingRight: 4 }}>
@@ -124,10 +140,10 @@ export function RwCardCall(p: CardCallProps) {
             const tilt = i % 2 ? 1.5 : -1.5
             if (c.card) {
               return (
-                <div key={c.key} data-dc={'hand:' + c.key} className="dc-anim rw-panel dc-ease-snap" style={{ position: 'relative', ...mo({ '--r': tilt + 'deg', '--d': '260ms', '--t': 380 + i * 70 + 'ms' }), minHeight: 58 }}>
-                  <RwTile card={c.card} onClick={c.off ? undefined : () => p.onToggle(c.key)} dim={c.off}
+                <div key={c.key} data-dc={'hand:' + c.key} className="dc-anim rw-panel dc-ease-snap" style={{ position: 'relative', ...mo({ '--r': tilt + 'deg', '--d': '260ms', '--t': 420 + i * 70 + 'ms' }), minHeight: 58 }}>
+                  <RwTile card={c.card} onClick={c.off ? undefined : () => { const el = document.querySelector<HTMLElement>(`[data-dc="hand:${c.key}"]`); if (el) pressed(el); p.onToggle(c.key) }} dim={c.off}
                     style={on ? { boxShadow: `0 0 0 3px ${rw.gold}, 2px 2px 0 3px ${rw.ink}` } : undefined} />
-                  {on ? <span style={{ position: 'absolute', top: -8, right: -8, zIndex: 5 }}><Tick /></span> : null}
+                  {on ? <span className="dc-anim rw-pop dc-ease-snap" style={{ position: 'absolute', top: -8, right: -8, zIndex: 5, ...mo({ '--d': '160ms' }) }}><Tick /></span> : null}
                   {p.onRead ? (
                     <button onClick={() => p.onRead!(c.key)} aria-label={'Read ' + c.card.name} style={{ position: 'absolute', right: 0, bottom: 0, zIndex: 4, width: 44, height: 44, background: 'transparent', border: 0, display: 'flex', alignItems: 'flex-end', justifyContent: 'flex-end', padding: 4, cursor: 'pointer' }}>
                       <span style={{ ...disp(10), background: rw.card, color: rw.ink, border: '1.5px solid ' + rw.ink, borderRadius: 3, padding: '2px 3px' }}>READ</span>
@@ -137,7 +153,7 @@ export function RwCardCall(p: CardCallProps) {
               )
             }
             return (
-              <Panel key={c.key} on={on} off={c.off} tilt={c.wide ? 0 : tilt} delay={380 + i * 70} onClick={() => p.onToggle(c.key)} label={c.title ?? c.big} style={c.wide ? { gridColumn: '1 / -1' } : undefined}>
+              <Panel key={c.key} on={on} off={c.off} tilt={c.wide ? 0 : tilt} delay={420 + i * 70} onClick={() => p.onToggle(c.key)} label={c.title ?? c.big} style={c.wide ? { gridColumn: '1 / -1' } : undefined}>
                 {(() => {
                   const col = pair && !c.wide
                   return (
@@ -159,7 +175,7 @@ export function RwCardCall(p: CardCallProps) {
           <BottomBar>
             {p.onLook ? <SecondaryButton tight onPress={p.onLook}>Look</SecondaryButton> : null}
             {p.onSkip ? <SecondaryButton tight onPress={p.onSkip.onPress}>{p.onSkip.label}</SecondaryButton> : null}
-            {p.confirmLabel ? <PrimaryButton onPress={p.onConfirm}><span style={{ ...disp(viewW() < 390 ? 20 : 23), overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.confirmLabel}</span></PrimaryButton>
+            {p.confirmLabel ? <PrimaryButton onPress={confirm}><span style={{ ...disp(viewW() < 390 ? 20 : 23), overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.confirmLabel}</span></PrimaryButton>
               : <WaitingButton><span style={body(15, 700)}>{p.max > 1 ? `Pick ${p.min === p.max ? p.max : 'up to ' + p.max}` : 'Pick one'}</span></WaitingButton>}
           </BottomBar>
         </div>
@@ -473,11 +489,11 @@ export function RwDraftView({ seats, step, line, cards, selected, onSelect, onRe
           <div style={{ display: 'flex', gap: 6 }}>{[1, 2].map(i => <div key={i} style={{ flex: 1, height: 8, boxSizing: 'border-box', border: '1.5px solid ' + rw.ink, borderRadius: 4, background: i <= step ? rw.ink : 'transparent' }} />)}</div>
         </div>
       )}
-      <div style={{ flex: 'none', ...body(step === 'done' ? 13.5 : short ? 14 : 15, step === 'done' ? 600 : 700, { lineHeight: 1.3 }) }}>{line}</div>
+      <div className={step === 2 ? 'dc-anim rw-fade dc-ease-out' : undefined} style={{ flex: 'none', ...body(step === 'done' ? 13.5 : short ? 14 : 15, step === 'done' ? 600 : 700, { lineHeight: 1.3 }), ...(step === 2 ? mo({ '--d': '150ms', '--t': '600ms' }) : {}) }}>{line}</div>
       <div style={{ flex: '1 1 0', minHeight: 0, display: 'grid', gridTemplateColumns: `repeat(${three ? 3 : 2}, minmax(0,1fr))`, gap: three ? 8 : 10, padding: '4px 2px 6px', alignItems: 'center' }}>
         {cards.map((c, i) => (
           <div key={c.key} data-dc={'hand:' + c.key} className={step === 2 ? 'dc-anim rw-pass-in dc-ease-out' : 'dc-anim rw-fade dc-ease-out'}
-            style={{ minHeight: 0, maxHeight: '100%', display: 'flex', ...mo({ '--d': step === 2 ? '420ms' : '200ms', '--t': i * 90 + 'ms' }) }}>
+            style={{ minHeight: 0, maxHeight: '100%', display: 'flex', ...mo({ '--d': step === 2 ? '320ms' : '200ms', '--t': step === 2 ? '360ms' : i * 90 + 'ms' }) }}>
             <RwDraftCard card={c.card} on={c.key === selected} onClick={onSelect ? () => onSelect(c.key) : undefined} onRead={onRead ? () => onRead(c.key) : undefined}
               nameSize={three ? (short ? 14 : 16) : short ? 17 : 20} rulesSize={three ? (short ? 11.5 : 12.5) : 12.5} style={{ width: '100%', minWidth: 0 }} />
           </div>

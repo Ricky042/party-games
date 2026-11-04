@@ -118,7 +118,7 @@ export function RwBand({ cards, lit, power, note, watching, onCard, onFlip, over
       </div>
       <Wheel lit={lit} size={wheel} />
       <div data-dc="burst"><ShownBurst value={power} size={burst} /></div>
-      <div style={{ position: 'absolute', left: 12, right: 12, bottom: 4, ...body(11.5, 600, { lineHeight: 1.2 }), color: rw.mutedOnInk, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{note}</div>
+      <div data-rw="note" style={{ position: 'absolute', left: 12, right: 12, bottom: 4, ...body(11.5, 600, { lineHeight: 1.2 }), color: rw.mutedOnInk, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{note}</div>
       {over}
     </div>
   )

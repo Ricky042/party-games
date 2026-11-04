@@ -43,7 +43,7 @@ import type { RwAttackProps } from '../components/dc/rework/RwTakeovers'
 import { RwBackstoriesView, RwKeywordsView, RwMenuView, RwPilesView, RwPlayerView } from '../components/dc/rework/RwSheets'
 import { buildCall } from '../components/dc/rework/calls'
 import { rwMoment } from '../components/dc/rework/moments'
-import { playDealt, playRwBeats, playUnlocked } from '../components/dc/rework/beats'
+import { keepCopies, playClearSweep, playDealt, playPassOut, playRwBeats, playUnlocked } from '../components/dc/rework/beats'
 import { rwSeatHero } from '../components/dc/emotes/rwEmotes'
 import { canClearPack, countersOn, frontInst, fxLabel, isTransformed, modsOn, packPriceParts, svLocked, svPriceParts, transformCost, transformDiscount } from '../utils/dc/rework'
 import { dcCard } from '../data/dcCards'
@@ -606,6 +606,16 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     if (rwLock.current && !lockedNow && top === rwLock.current) playUnlocked()
     rwLock.current = lockedNow
   }, [gs, me])
+  // M18 · the draft's pass: copies of the two you didn't keep, taken while they're drawn, slide off to your left
+  const rwPass = useRef<{ step: string; copies: ReturnType<typeof keepCopies> }>({ step: '', copies: [] })
+  useLayoutEffect(() => {
+    if (!gs || gs.set !== 'rework' || gs.turn) return
+    const pend = gs.pending
+    const step = pend?.cont.card === '_rw' ? pend.cont.step : ''
+    if (rwPass.current.step === 'draft1' && step === 'draft2') playPassOut(rwPass.current.copies, foesOf(gs, me)[0] ?? '')
+    const kept = pend?.answers[me]?.cards[0]
+    rwPass.current = { step, copies: step === 'draft1' && kept ? keepCopies([...document.querySelectorAll<HTMLElement>('[data-dc^="hand:"]')].filter(el => el.dataset.dc !== 'hand:' + kept)) : rwPass.current.copies }
+  }, [gs, me])
 
   // ── Justice League Dark · 02 · Characters dealt: everyone keeps one before the first turn ──
   if (gs && gs.set === 'jld' && !gs.turn) {
@@ -960,7 +970,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
               <RwReadView card={rwFace(gs, me, readInst, false)} back={{ label: 'Back', onPress: () => setReading(null) }} where={reading === 'source' ? 'The card asking' : 'A card you can pick'} />
             </div>
           ) : null}
-          <RwCardCall {...call} selected={selected} onRead={setReading} onLook={() => { setReading(null); setPeek(true) }}
+          <RwCardCall key={promptKey} {...call} selected={selected} onRead={setReading} onLook={() => { setReading(null); setPeek(true) }}
             onToggle={key => {
               motion.finish()
               if (prompt.kind === 'option') { setSelected([key]); return }
@@ -1078,7 +1088,12 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const clear = clearable ? <ClearBanner left={gs.lineUp.filter(Boolean).length} size={gs.lineUp.length} onClear={() => setRwClear(true)} /> : null
     const clearSheet = clearable && rwClear ? (
       <ClearSheet names={gs.lineUp.filter(Boolean).map(c => cardOf(c).name)} deal={gs.lineUp.length} onKeep={() => setRwClear(false)}
-        onClear={() => { setRwClear(false); motion.finish(); void save(s => activateDcAbility(s, me, 'clearPack')) }} />
+        onClear={() => {
+          setRwClear(false); motion.finish()
+          // M7: the cards left sweep to the main deck's bottom on this phone, then the write (and M6 on every phone)
+          const t = playClearSweep()
+          window.setTimeout(() => void save(s => activateDcAbility(s, me, 'clearPack')), ms(t))
+        }} />
     ) : null
 
     // ── 08–09 · Your hand and 11–12 · the Pack ──

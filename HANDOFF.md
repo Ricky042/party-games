@@ -22,7 +22,7 @@ Last updated 2026-11-04.
 | 7 Wonders Duel | base game complete; a motion lab at `/#/duel-lab` (#202) | yes |
 | Lord of the Rings: Duel for Middle-earth | round 2 built: every screen at three sizes, drawn art, motion M1–M46 (#190); the first playtest's fixes and calls built (#191); design's round 3 built (#195, #196); every Alliance token has its own picture (#199); the popup for every move, a table that stands still, a motion lab (#201); six Landmark costs estimated; not yet played on two phones | yes |
 | DC Deck-Building Game | base set, 2–5 players, all cards automated, played on phones; the Reactions not built. Justice League Dark: rules, every card, the night edition and all its art built. Both: attacks you play on through, Play All, the news and log, the long final count (#228), not yet played on two phones. | yes (base set) |
-| The Rework (the user's own DC redesign, More games) | every rule and card built and tested, on the DC engine, in its own look (Direct Edition, Claude Design's handoff); art generated, not yet picked (#241, #252) | yes |
+| The Rework (the user's own DC redesign, More games) | every rule and card built and tested, on the DC engine, in its own look (Direct Edition, Claude Design's handoff), its motion in full, its art picked (#241, #252, #253, #254) | yes |
 
 Home: the stack is Clocktower, Fake Artist, What On Earth, Harmonies, 7 Wonders Duel; beside it, Middle-earth and the DC Deck-Building Game (#192). Spyfall, Two Rooms, the Rework and the Wingspan Pocket placeholder are on More games.
 
@@ -64,11 +64,11 @@ and the screens, in the existing Newsstand layouts with a night edition. Next:
 Built 2026-11-04 from the user's build spec (`docs/data/rework/build-spec.pdf`); read `docs/games/dc-rework.md`. Next:
 
 - **Play it on phones** in its new look (Direct Edition, #252): 2 players and 5–6, the 375-wide phone above all.
-- **Pick the art:** two pictures per card, 158 cards, on the picking page the user was given; then `make-webp.py` with the picks.
 - **Confirm the rulings** the spec left open (`dc-rework.md`, "Rulings added", 16 of them) and play it on phones, 5–6 players above all.
 
 ## Most recent work
 
+- **2026-11-04:** The Rework's motion in full (every row of design's timing tables) and its art: the user's picks for all 158 cards (#253, #254).
 - **2026-11-04:** The Rework in its own look, Direct Edition, built in full from Claude Design's handoff: card faces with sources, pips and the price now, the wheel, the draft, the Pack at 4–12, Transform from the table, the card call, the beats, the end, a masked rookie per seat (#252). Every card at `/#/rework-cards`.
 - **2026-11-04:** Open rooms, temporary until design answers: a host lists the lobby with the List pill, Home's "see open rooms" shows the list, and a tap joins (#251). Needs `firebase deploy --only database`. Next: design's answer, then the backend and logins.
 - **2026-11-04:** The Rework, a game of its own on More games (the user's DC redesign): the Backstory draft, the Pack, pips, all 15 keywords, Transform, 158 cards, 14 Super-Villains, six seats, a motion lab at `/#/dc-lab/rework` (#241).
