@@ -6,7 +6,7 @@
 // Robin, The Watchtower, Utility Belt. The Super-Villain on top: Black Manta.
 import type { DcEmoteMood, DcPlayer, DcState } from '../types/dc'
 import type { LabSay } from './labTalk'
-import { answerDc, buildDcPlayer, buildInitialDcState, buyCard, endTurn, passAway, playCard, startDc } from '../utils/dcLogic'
+import { activateDcAbility, answerDc, buildDcPlayer, buildInitialDcState, buyCard, endTurn, passAway, playCard, setDcBaseOptions, startDc } from '../utils/dcLogic'
 
 /** `say`: another seat sends an emote or a message (table talk); its `run` leaves the table as it is. */
 export interface LabStep { wait: number; run: (st: DcState) => DcState | null; say?: LabSay }
@@ -345,4 +345,42 @@ export const SCENARIOS: LabScenario[] = [
     build: () => { const s = table('p1'); P(s, 'p1').hand = ['bane#51']; P(s, 'p0').hand = ['punch#50', 'kick#50', 'lassoOfTruth#51', 'vulnerability#50']; return s },
     steps: [play('p1', 'bane#51', 500), say('p1', 'taunt', 1400), say('p2', { text: 'Ouch.' }, 400)],
   },
+
+  // ── Blackest Night (docs/games/dc-blackest-night.md): the draft, and the keywords ──
+  {
+    id: 'bn-draft', title: '40 · Blackest Night: the hero draft', me: 'p0',
+    note: 'Nine heroes face up; the pick order across the top says where each will play (the first to pick plays last). The others pick for themselves; on your pick, tap a hero to read it, then PICK. Then HEROES DRAFTED!',
+    build: () => {
+      const lobby = buildInitialDcState('LAB', 'p0', 'You')
+      for (const [id, name] of SEATS.slice(1)) {
+        lobby.players[id] = buildDcPlayer(id, name, false, lobby.seatOrder.length)
+        lobby.seatOrder.push(id)
+      }
+      return startDc(setDcBaseOptions(lobby, { bn: true }) as DcState, 4242) as DcState
+    },
+    steps: [],
+  },
+  {
+    id: 'bn-madness', title: '41 · Madness: discard it and it\'s played', me: 'p0',
+    note: 'Size-Changing Belt asks for a card to discard: pick The Mad Hatter, and it goes to the discard pile and straight onto the table (+2), the Belt +2: 4 Power.',
+    build: () => { const s = bnTable(); P(s, 'p0').hand = ['bnSizeChangingBelt#50', 'bnMadHatter#50', 'punch#50', 'vulnerability#50']; return s },
+    steps: [play('p0', 'bnSizeChangingBelt#50', 400), answer('p0', ['bnMadHatter#50'])],
+  },
+  {
+    id: 'bn-cycle-flashback', title: '42 · Cycling and Flashback (Hawkman)', me: 'p0',
+    note: 'Kick for 2; CYCLING 1 on Black Canary\'s chip discards her and draws; FLASHBACK 1 plays Gentleman Ghost from the discard pile (+2) and destroys him, which pays Hawkman +1. Or tap the chips yourself.',
+    build: () => { const s = bnTable(); P(s, 'p0').hero = 'hawkman'; P(s, 'p0').hand = ['kick#50', 'bnBlackCanary#50', 'punch#50']; P(s, 'p0').discard = ['bnGentlemanGhost#50']; return s },
+    steps: [play('p0', 'kick#50', 400), { wait: 1200, run: s => activateDcAbility(s, 'p0', 'cycle:bnBlackCanary#50') }, { wait: 1400, run: s => activateDcAbility(s, 'p0', 'flashback:bnGentlemanGhost#50') }],
+  },
+  {
+    id: 'bn-madness-back', title: '43 · Madness on a foe\'s turn', me: 'p0',
+    note: 'Sam plays The Ventriloquist: choose The Mad Hatter to discard, and it comes straight back into your hand.',
+    build: () => { const s = bnTable('p1'); P(s, 'p1').hand = ['bnVentriloquist#51']; P(s, 'p0').hand = ['bnMadHatter#50', 'punch#50', 'vulnerability#50']; return s },
+    steps: [play('p1', 'bnVentriloquist#51', 500)],
+  },
 ]
+
+/** The lab's table with Blackest Night shuffled in. */
+function bnTable(turn = 'p0'): DcState {
+  return { ...table(turn), bn: true }
+}

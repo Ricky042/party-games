@@ -21,7 +21,7 @@ Last updated 2026-11-04.
 | Harmonies | complete with bots and Nature's Spirits; 1–6 players (5–6 is our own variant, #127); first-game hints not built | yes |
 | 7 Wonders Duel | base game complete; a motion lab at `/#/duel-lab` (#202) | yes |
 | Lord of the Rings: Duel for Middle-earth | round 2 built: every screen at three sizes, drawn art, motion M1–M46 (#190); the first playtest's fixes and calls built (#191); design's round 3 built (#195, #196); every Alliance token has its own picture (#199); the popup for every move, a table that stands still, a motion lab (#201); six Landmark costs estimated; not yet played on two phones | yes |
-| DC Deck-Building Game | base set, 2–5 players, all cards automated, played on phones; the Reactions not built. Justice League Dark: rules, every card, the night edition and all its art built. Both: attacks you play on through, Play All, the news and log, the long final count (#228), not yet played on two phones. | yes (base set) |
+| DC Deck-Building Game | base set, 2–5 players, all cards automated, played on phones; the Reactions not built. Justice League Dark: rules, every card, the night edition and all its art built. Blackest Night, our own expansion (discard and destroy, Firestorm and Hawkman, the hero draft): built and tested, not yet played on phones, 21 cards without pictures (#264). Both: attacks you play on through, Play All, the news and log, the long final count (#228), not yet played on two phones. | yes (base set) |
 | The Rework (the user's own DC redesign, More games) | every rule and card built and tested, on the DC engine, in its own look (Direct Edition, Claude Design's handoff), its motion in full, its art picked (#241, #252, #253, #254) | yes |
 
 Home: the stack is Clocktower, Fake Artist, What On Earth, Harmonies, 7 Wonders Duel; beside it, Middle-earth and the DC Deck-Building Game (#192). Spyfall, Two Rooms, the Rework and the Wingspan Pocket placeholder are on More games.
@@ -70,6 +70,7 @@ Built 2026-11-04 from the user's build spec (`docs/data/rework/build-spec.pdf`);
 
 - **2026-11-05:** Development tools shows everyone the tutorials and Report an issue, at the top; the rest only on a phone with the approval password, which Owner's tools at the foot of the page checks (#263).
 - **2026-11-05:** Open rooms built from Claude Design's round: the pill on Home's place card, the list as tickets (live, a left room says why), Join filled from a ticket, and the List switch and Listed chip in all eleven lobbies (#260, replacing #251). Next: try it with two real phones, then the backend and logins.
+- **2026-11-05:** DC: Blackest Night, our own expansion for the base set: 46 cards, 3 Super-Villains, Firestorm and Hawkman, Madness, Cycling, Flashback and Morbid, and the hero draft (the first to pick plays last), in the lobby as two rows; our own layout, no design round (#264). Next: play it on phones; pictures for 21 cards and Firestorm.
 - **2026-11-05:** Full tutorials: Middle-earth and DC each have a part two that plays to the end (Middle-earth's chapters II and III; DC's later game in both sets, the final count included) (#262). Before that, the DC tutorial's part one (#261). Next: try all four parts on a phone.
 - **2026-11-05:** Tutorials: Development tools › Tutorials lists every game; Duel for Middle-earth's is built (21 steps on the real screens, a scripted Priya, four guided moves, then play on), its guide drawn without design at the user's ask (#257). Next: try it on a phone, then Clocktower's shared flow with Trouble Brewing (`docs/tutorials.md`).
 - **2026-11-04:** The Rework, second round: Batman's destroy fixed (the 10-card floor missed the cards played), the Pack as JLD's picture tiles, ↻ SEE steady, no Training toast on your own turn (#256).
@@ -130,6 +131,7 @@ Built 2026-11-04 from the user's build spec (`docs/data/rework/build-spec.pdf`);
 
 ### To check or confirm
 
+- DC: Blackest Night on phones: the draft, the chips, balance (Firestorm, Hawkman, Meltdown, Mongul) (#264).
 - DC: play #228 on real phones, above all an attack played on through; Claude Design could review what was built without it.
 - DC: the four rules TODOs (the user has seen nothing wrong in play) and the handoff's §11 questions; Reactions (§11 Q8) approve or drop.
 

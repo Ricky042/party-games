@@ -19,7 +19,7 @@ import type { SpreadPile } from '../components/dc/JldViews'
 import { JLD_TRANSFORMED } from '../data/dcJldCards'
 import type { CharacterChoice } from '../components/dc/JldViews'
 import {
-  AttackView, CardView, ChoiceView, HandView, HeroView, MenuView, HeroesDealtView, PilesView, PlayerView, RackView, RevealView, WatchView, YourTurnBanner,
+  AttackView, CardView, ChoiceView, DraftView, HandView, HeroView, MenuView, HeroesDealtView, PilesView, PlayerView, RackView, RevealView, WatchView, YourTurnBanner,
 } from '../components/dc/Views'
 import type { ChoiceCard, PileTab, TableCard } from '../components/dc/Views'
 import { MotionRoot, MotionMonitor, monitor, motionDebug, useDcMotion, useExit, EXIT, A, T, ms } from '../components/dc/motion'
@@ -50,7 +50,7 @@ import { dcCard } from '../data/dcCards'
 import {
   answerDc, attackOn, baseId, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
   settleDc, superVillainCost, trackSettler, dcAbilities, activateDcAbility, transformReady, transformSource, vpOf, waitingOn,
-  pipsPlayed, priceOf,
+  pipsPlayed, priceOf, draftOf, draftPool,
 } from '../utils/dcLogic'
 
 type GameHook = ReturnType<typeof useGame>
@@ -689,6 +689,27 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       </>
     )
   }
+  // ── The hero draft (Blackest Night, or the base set with the draft on): one pick at a time; the first to pick plays last ──
+  if (gs && !gs.set && !gs.turn) {
+    const d = draftOf(gs)
+    if (!d) return null
+    const n = d.order.length
+    const nth = (k: number) => ['1ST', '2ND', '3RD', '4TH', '5TH'][k - 1] ?? k + 'TH'
+    const mine = gs.pending?.prompts[me]
+    const myPick = !!mine && !gs.pending?.answers[me]
+    const at = d.order.indexOf(me)
+    const order = d.order.map((id, i) => ({ id, name: gs.players[id]?.name ?? '', picking: id === d.picking, you: id === me, plays: nth(n - i),
+      ...(gs.players[id]?.hero ? { hero: heroName(gs.players[id].hero) } : {}) }))
+    const takenBy: Record<string, string> = Object.fromEntries(gs.seatOrder.filter(id => gs.players[id].hero).map(id => [gs.players[id].hero, id === me ? 'You' : gs.players[id].name]))
+    const heroes = draftPool(gs).map(id => ({ id, name: heroName(id), text: heroText(id), ...(takenBy[id] ? { takenBy: takenBy[id] } : {}) }))
+    const note = at < 0 ? 'The first to pick plays last.' : `The first to pick plays last. You pick ${nth(at + 1).toLowerCase()} and play ${nth(n - at).toLowerCase()}.`
+    const picker = d.picking ? (gs.players[d.picking]?.name ?? '').toUpperCase() : ''
+    return (
+      <DraftView seats={seats} order={order} heroes={heroes} selected={charPick} onSelect={setCharPick} myPick={myPick} note={note}
+        waiting={d.picking && isAway(d.picking) ? `${picker} IS AWAY · WAITING` : `${picker} IS PICKING`}
+        onPick={() => { const h = charPick; if (h && !takenBy[h]) { setCharPick(null); void save(s => answerDc(s, me, { cards: [], option: h })) } }} />
+    )
+  }
   if (!gs || !gs.turn) return null
   const t = gs.turn
   const p = gs.players[me]
@@ -1170,6 +1191,10 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     <LocationChips locations={[...p.locations.map(l => face(me, l)), ...(p.aside ?? []).map(a => ({ ...faceOf(a), name: faceOf(a).name + ' · Ritual' }))]}
       onOpen={id => { const inst = [...p.locations, ...(p.aside ?? [])].find(l => baseId(l) === id); if (inst) setZoom({ inst, from: 'look' }) }} label={['IN FRONT', 'OF YOU']}
       before={myTurn ? dcAbilities(gs, me).map(a => <AbilityChip key={a.key} a={a} onUse={key => { motion.finish(); void save(s => activateDcAbility(s, me, key)) }} />) : null} />
+  ) : gs.bn ? (
+    // Blackest Night: Cycling and Flashback as abilities, before the Locations
+    <LocationChips locations={locations} onOpen={openLocation}
+      before={myTurn ? dcAbilities(gs, me).map(a => <AbilityChip key={a.key} a={a} onUse={key => { motion.finish(); void save(s => activateDcAbility(s, me, key)) }} />) : null} />
   ) : undefined
   const medalFill = (pid: string) => {
     const top = Math.max(0, ...gs.seatOrder.map(id => vpOf(gs.players[id].scorePile)))
@@ -1188,7 +1213,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   // ── 1c · Heroes dealt, once, at the start ──
   if (!dealtSeen && p.hero) {
     return (
-      <HeroesDealtView hero={p.hero as HeroId} heroName={heroName(p.hero)} ability={heroText(p.hero)}
+      <HeroesDealtView hero={p.hero as HeroId} heroName={heroName(p.hero)} ability={heroText(p.hero)} {...(gs.bn || gs.draft ? { title: 'HEROES DRAFTED!' } : {})}
         others={gs.seatOrder.filter(id => id !== me).map(id => `${gs.players[id].name.toUpperCase()} · ${heroName(gs.players[id].hero).toUpperCase()}`)}
         onGo={() => setDealtSeen(true)} />
     )

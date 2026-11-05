@@ -1,6 +1,6 @@
 import type { CardArtData, CardType, HeroId } from './types';
 import { typeMarkPath, burstPath, heroArt } from './art';
-import { ART_IMAGES } from './artImages';
+import { artFile } from './artAliases';
 import { RollingNumber } from './motion/RollingNumber';
 import { color, font, typeColor } from './tokens';
 
@@ -48,7 +48,7 @@ export function ArtShapes({ art, size }: { art: CardArtData; size: number | stri
 /** A hero as a disc: rays + emblem-free motif. faceDown shows the card back (Captain Cold, proposed). */
 export function HeroDisc({ hero, size = 34, faceDown = false, away = false }: { hero?: HeroId; size?: number; faceDown?: boolean; away?: boolean }) {
   const art = hero ? heroArt[hero] : undefined;
-  const img = hero && !faceDown && ART_IMAGES.has(hero) ? import.meta.env.BASE_URL + 'dc-art/' + hero + '.webp' : undefined;
+  const img = hero && !faceDown && artFile(hero) ? import.meta.env.BASE_URL + 'dc-art/' + artFile(hero) + '.webp' : undefined;
   if (img) {
     return (
       <div style={{ width: size, height: size, flex: 'none', borderRadius: '50%', border: '2px ' + (away ? 'dashed' : 'solid') + ' ' + color.ink, overflow: 'hidden', boxSizing: 'border-box', background: color.ink }}>

@@ -1,6 +1,6 @@
 # DC Comics Deck-Building Game
 
-The base set (Cryptozoic), 2–5 players, no bots. A second set, Justice League Dark, plays in the same screens (`docs/games/dc-jld.md`). The Rework (`docs/games/dc-rework.md`) is a game of its own run by this engine and, for now, these screens. Built from `design_handoff_party_games/final_A/dc/HANDOFF_DC.md`
+The base set (Cryptozoic), 2–5 players, no bots. Our own expansion for it, Blackest Night (discard and destroy, two heroes, and the hero draft), is a lobby option (`docs/games/dc-blackest-night.md`). A second set, Justice League Dark, plays in the same screens (`docs/games/dc-jld.md`). The Rework (`docs/games/dc-rework.md`) is a game of its own run by this engine and, for now, these screens. Built from `design_handoff_party_games/final_A/dc/HANDOFF_DC.md`
 (the "Newsstand" direction; brief in `docs/briefs/dc.md`). Decision: #135.
 
 **It has its own look, not Direction A:** newsprint, ink, Bangers and Archivo Narrow, its own motion
@@ -100,7 +100,9 @@ drawing (`art.ts`) for a card without one. The pictures are generated locally an
 ## Rules as built
 
 - **Setup:** heroes dealt at random; 7 Punches and 3 Vulnerabilities each, five drawn; Ra's al Ghul face up on top
-  of seven random Super-Villains; five cards in the Line-Up. The Flash goes first, otherwise a random player.
+  of seven random Super-Villains; five cards in the Line-Up. The Flash goes first, otherwise a random player. With the
+  hero draft (the lobby's HERO DRAFT, or Blackest Night) the heroes are picked instead and the first to pick plays last
+  (`docs/games/dc-blackest-night.md`).
 - **A turn:** play cards in any order, buy with the Power they make (Line-Up, Kicks, the top Super-Villain), End
   turn. Bought and gained cards go to the discard pile. The Line-Up refills only at the end of a turn. A discard pile
   is shuffled into a new deck only when a card must come from an empty deck.

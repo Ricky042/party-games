@@ -284,6 +284,19 @@ export function logLine(st: DcState, e: DcState['log'][number]): string {
     case 'mutate': return e.note === 'both' ? `${card} · Mutate: both.` : `${card} · Mutate: ${e.note ?? 'one'}.`
     case 'packClear': return `${who} cleared the Pack: ${e.count ?? 0} to the bottom of the main deck.`
     case 'draftPass': return 'The Backstories were passed on.'
+    // the graveyard set
+    case 'madness': return `${who} discarded ${card}: Madness, played.`
+    case 'madnessBack': return `${card} (Madness) went back into ${who}'s hand.`
+    case 'replay': return `${who} played ${card} from their discard pile.`
+    case 'salvage': return `${who} salvaged ${card}: ${e.count ?? 0} scrapped.`
+    case 'cycle': return `${who} cycled ${card}.`
+    case 'take': return `${who} took ${card} from their discard pile.`
+    case 'flashback': return `${card} was destroyed (Flashback).`
+    case 'rebirth': return `${card} was destroyed: ${e.to ? anyName(e.to) : 'its back'} reborn into ${who}'s hand.`
+    case 'offering': return `${who} offered ${e.to ? anyName(e.to) : 'a card'} to ${card}.`
+    case 'morbid': return `${card} · Morbid.`
+    case 'delirium': return `${card} · Delirium.`
+    case 'ongoing': return `${card} went off.`
   }
 }
 

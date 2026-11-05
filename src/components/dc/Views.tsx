@@ -881,12 +881,12 @@ export function HeroView(p: { hero: HeroId; heroName: string; ability: string; f
   )
 }
 
-export function HeroesDealtView(p: { hero: HeroId; heroName: string; ability: string; others: string[]; onGo: () => void }) {
+export function HeroesDealtView(p: { hero: HeroId; heroName: string; ability: string; others: string[]; onGo: () => void; title?: string }) {
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 49, overflow: 'hidden', background: color.ink }}>
       <RaysLayer a={color.ink} b="#3a2d22" />
       <DcFrame on="none" style={{ color: color.card }}>
-        <Shout size={46} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--t': '420ms' })}>HEROES DEALT!</Shout>
+        <Shout size={46} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--t': '420ms' })}>{p.title ?? 'HEROES DEALT!'}</Shout>
         <div style={{ flex: 'none', fontFamily: font.display, fontSize: 20, letterSpacing: '.06em' }}>YOU ARE</div>
         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center', perspective: 800 }}>
           <HeroCover hero={p.hero} heroName={p.heroName} ability={p.ability} width={coverWidth(330, 130)} className="dc-anim dc-flip-b dc-ease-out" style={mo({ '--d': '240ms', '--t': '240ms' })} />
@@ -908,3 +908,74 @@ export function HeroesDealtView(p: { hero: HeroId; heroName: string; ability: st
   )
 }
 
+
+// ── The hero draft (Blackest Night, or the base set with the draft on; not from a design round) ─────────────────
+
+export interface DraftHero { id: string; name: string; text: string; takenBy?: string }
+export interface DraftPlace { id: string; name: string; hero?: string; picking: boolean; you: boolean; plays: string }
+
+/** Every hero face up in a grid; the pick order across the top, each place saying where its player will play (the
+ *  first to pick plays last). On your pick, tap a hero to read it and PICK; otherwise tap to read, and wait. */
+export function DraftView(p: {
+  seats: Seat[]; order: DraftPlace[]; heroes: DraftHero[]; selected: string | null; onSelect: (id: string) => void
+  myPick: boolean; onPick: () => void; note: string; waiting: string
+}) {
+  const short = viewH() < 740
+  const sel = p.heroes.find(h => h.id === p.selected) ?? null
+  const rows = Math.ceil(p.heroes.length / 3)
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 49, overflow: 'hidden', background: color.ink }}>
+      <RaysLayer a={color.ink} b="#3a2d22" spin={false} />
+      <DcFrame on="none" style={{ color: color.card }}>
+        <PlayerStrip seats={p.seats} />
+        <div style={{ flex: 'none' }}>
+          <Shout size={short ? 26 : 32} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--t': '120ms' })}>HERO DRAFT</Shout>
+          <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5, lineHeight: 1.25, color: color.mutedOnInk, marginTop: 3 }}>{p.note}</div>
+        </div>
+        {/* the pick order, and where each will play */}
+        <div role="list" aria-label="Pick order" style={{ flex: 'none', display: 'flex', gap: 5 }}>
+          {p.order.map((o, i) => (
+            <div role="listitem" key={o.id} style={{ flex: '1 1 0', minWidth: 0, padding: '4px 5px 5px', borderRadius: 5, textAlign: 'center',
+              background: o.picking ? color.gold : color.card, color: color.ink, border: '2px solid ' + color.ink, boxShadow: o.you ? '0 0 0 2px ' + color.gold : 'none' }}>
+              <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 9.5, letterSpacing: '.06em', whiteSpace: 'nowrap' }}>PICK {i + 1}</div>
+              <div style={{ fontFamily: font.display, fontSize: 15, lineHeight: 1, letterSpacing: '.03em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{o.you ? 'YOU' : o.name.toUpperCase()}</div>
+              <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, lineHeight: 1.1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: o.hero ? color.ink : color.muted }}>
+                {o.hero ?? (o.picking ? 'picking…' : '—')}
+              </div>
+              <div style={{ marginTop: 2, fontFamily: font.body, fontWeight: 700, fontSize: 9.5, letterSpacing: '.06em', whiteSpace: 'nowrap', color: o.picking ? color.ink : color.muted }}>PLAYS {o.plays}</div>
+            </div>
+          ))}
+        </div>
+        {/* every hero */}
+        <div style={{ flex: '1 1 0', minHeight: 0, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gridTemplateRows: `repeat(${rows}, 1fr)`, gap: short ? 6 : 8 }}>
+          {p.heroes.map(h => {
+            const on = p.selected === h.id
+            return (
+              <button key={h.id} onClick={() => p.onSelect(h.id)} aria-pressed={on} aria-label={h.name + (h.takenBy ? ', taken by ' + h.takenBy : '') + '. ' + h.text}
+                style={{ position: 'relative', minHeight: 0, padding: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', cursor: 'pointer', textAlign: 'left',
+                  background: color.card, color: color.ink, border: (on ? 3 : 2) + 'px solid ' + (on ? color.gold : color.ink), borderRadius: 6,
+                  boxShadow: on ? '0 0 0 2px ' + color.ink + ', 3px 3px 0 #000' : '3px 3px 0 #000', opacity: h.takenBy && !on ? 0.4 : 1 }}>
+                <CardArt cardId={h.id} type="hero" iconSize={56} dot={4} art={heroArt[h.id as HeroId]} fit style={{ flex: '1 1 0', minHeight: 0, borderBottom: '2px solid ' + color.ink }} />
+                <div style={{ flex: 'none', padding: '3px 5px 4px', fontFamily: font.display, fontSize: 14.5, lineHeight: 1, letterSpacing: '.03em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{h.name.toUpperCase()}</div>
+                {h.takenBy ? <div style={{ position: 'absolute', left: 4, top: 4, maxWidth: 'calc(100% - 8px)', background: color.ink, color: color.card, padding: '2px 5px', borderRadius: 3,
+                  fontFamily: font.body, fontWeight: 700, fontSize: 10, letterSpacing: '.05em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{h.takenBy.toUpperCase()}</div> : null}
+              </button>
+            )
+          })}
+        </div>
+        {/* the hero you're reading */}
+        <div aria-live="polite" style={{ flex: 'none', minHeight: short ? 54 : 66, background: color.card, color: color.ink, border: '2px solid ' + color.ink, borderRadius: 6, padding: '6px 9px' }}>
+          {sel ? <>
+            <div style={{ fontFamily: font.display, fontSize: 19, lineHeight: 1, letterSpacing: '.03em' }}>{sel.name.toUpperCase()}{sel.takenBy ? <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, letterSpacing: '.05em', color: color.muted }}> · {sel.takenBy.toUpperCase()}’S</span> : null}</div>
+            <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: short ? 12.5 : 13.5, lineHeight: 1.25 }}>{sel.text}</div>
+          </> : <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, color: color.muted }}>Tap a hero to read what it does.</div>}
+        </div>
+        <BottomBar>
+          {p.myPick
+            ? (sel && !sel.takenBy ? <PrimaryButton onPress={p.onPick}>PICK {sel.name.toUpperCase()}</PrimaryButton> : <WaitingButton>YOUR PICK · TAP A HERO</WaitingButton>)
+            : <WaitingButton>{p.waiting}</WaitingButton>}
+        </BottomBar>
+      </DcFrame>
+    </div>
+  )
+}

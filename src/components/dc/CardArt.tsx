@@ -1,12 +1,12 @@
 import React from 'react';
 import type { CardArtData, CardType } from './types';
 import { cardArt, typeMarkPath } from './art';
-import { ART_IMAGES } from './artImages';
+import { artFile } from './artAliases';
 
 /** A card's or hero's generated picture (tools/dc-art), or undefined while it has only its drawing. `hiRes`: the
  *  1024 px one, for art shown large (a card read in full, a reveal); the 512 px one is for everything smaller. */
 export const artImageUrl = (id: string, hiRes = false): string | undefined =>
-  (ART_IMAGES.has(id) ? import.meta.env.BASE_URL + 'dc-art/' + id + (hiRes ? '-1024' : '') + '.webp' : undefined);
+  (artFile(id) ? import.meta.env.BASE_URL + 'dc-art/' + artFile(id) + (hiRes ? '-1024' : '') + '.webp' : undefined);
 import { color, font, typeColor, rays, halftone } from './tokens';
 import { ArtShapes, TypeMark } from './marks';
 

@@ -49,6 +49,10 @@ export interface DcRules {
   gained?(st: DcState, pid: string, inst: string, from?: string): void
   /** A card told `pid` to draw `n` (after the draw): hero abilities that add to it. */
   drew?(st: DcState, pid: string, n: number): void
+  /** `pid` discarded `inst` from their hand (it's on their discard pile): Blackest Night's Madness and its counts. */
+  discarded?(st: DcState, pid: string, inst: string): void
+  /** `pid` destroyed a card (it's on the destroyed pile): Blackest Night's Hawkman, Morbid, The Lazarus Pit. */
+  destroyedBy?(st: DcState, pid: string): void
   /** Whether a card in hand can be played now (Justice League Dark's Weakness needs two other cards to pay with). */
   canPlay?(st: DcState, pid: string, inst: string): boolean
   /** A turn has begun (st.turn is new): what the set does first (the Rework's Rituals and upkeep). */
@@ -214,6 +218,7 @@ export function takeFromPlayer(p: DcPlayer, inst: string): 'hand' | 'discard' | 
 export function destroy(st: DcState, pid: string, inst: string, from?: DcLogEntry['from'], slot?: number) {
   st.destroyed.push(inst)
   log(st, 'destroy', pid, inst, undefined, { from, slot })
+  rulesOf(st).destroyedBy?.(st, pid)
 }
 
 /** A card from a hand (or the top of a deck) into its owner's discard pile, logged. */
@@ -222,6 +227,7 @@ export function discardCard(st: DcState, pid: string, inst: string, from: 'hand'
   if (!remove(from === 'hand' ? p.hand : p.deck, inst)) return
   p.discard.push(inst)
   log(st, 'discard', pid, inst, undefined, from === 'deck' ? { from } : {})
+  if (from === 'hand') rulesOf(st).discarded?.(st, pid, inst)
 }
 
 export function takeFromLineUp(st: DcState, inst: string): number {
@@ -302,6 +308,21 @@ export function setDcOptions(st: DcState, set: DcSet, length?: DcLength): DcStat
   if (set === 'jld') { s.set = 'jld'; s.length = length ?? s.length ?? 'standard' }
   else if (set === 'rework') { s.set = 'rework'; delete s.length }
   else { delete s.set; delete s.length }
+  if (set !== 'base') { delete s.bn; delete s.draft }
+  return s
+}
+
+/** The base set's own options (the host's choice): Blackest Night shuffled in (which always drafts), and the hero
+ *  draft. Null outside the base set's lobby. */
+export function setDcBaseOptions(st: DcState, o: { bn?: boolean; draft?: boolean }): DcState | null {
+  if (st.phase !== 'lobby' || st.set) return null
+  const s: DcState = clone(st)
+  const bn = o.bn ?? !!s.bn
+  const draft = o.draft ?? !!s.draft
+  if (bn) s.bn = true
+  else delete s.bn
+  if (draft) s.draft = true
+  else delete s.draft
   return s
 }
 
@@ -317,6 +338,8 @@ export function dcToLobby(st: DcState): DcState {
   s.seatOrder = Object.keys(s.players)
   if (st.set) s.set = st.set
   if (st.length) s.length = st.length
+  if (st.bn) s.bn = true
+  if (st.draft) s.draft = true
   return s
 }
 
@@ -1024,6 +1047,9 @@ export function normalizeDc(raw: unknown): DcState {
     weaknesses: arr(g.weaknesses), superVillains: arr(g.superVillains), svFaceUp: g.svFaceUp !== false, destroyed: arr(g.destroyed),
     queue: arr(g.queue), promptCount: g.promptCount ?? 0, log: arr(g.log), logCount: g.logCount ?? 0,
     ...(g.set === 'jld' ? { set: 'jld' as const, length: g.length ?? 'standard', transformZone: arr<string>(g.transformZone) } : {}),
+    // the base set's options: Blackest Night, the hero draft
+    ...(!g.set && g.gameType !== 'dcRework' && g.bn ? { bn: true as const } : {}),
+    ...(!g.set && g.gameType !== 'dcRework' && g.draft ? { draft: true as const } : {}),
     // the Rework's rooms always play its set
     ...(g.set === 'rework' || g.gameType === 'dcRework' ? { set: 'rework' as const } : {}),
     ...(turn ? { turn } : {}),

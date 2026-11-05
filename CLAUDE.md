@@ -39,6 +39,7 @@ state, deployed by Vercel from `main` (`botc-controller.vercel.app`, repo `Ricky
 | Prey | `docs/games/prey.md`, `PREY_SCRIPT_DESIGN.md` |
 | Fake Artist, What On Earth, Spyfall, Two Rooms, Harmonies, 7 Wonders Duel, DC, Lord of the Rings Duel (`lotr`), Infamy (not built yet) | `docs/games/<game>.md` |
 | DC: Justice League Dark (the second set) | `docs/games/dc-jld.md`, then `docs/games/dc.md`; cards in `docs/data/jld/` |
+| DC: Blackest Night (our own expansion for the base set) and the hero draft | `docs/games/dc-blackest-night.md`, then `docs/games/dc.md` |
 | The Rework (`dcRework`: the user's own DC redesign, a game of its own on the DC engine) | `docs/games/dc-rework.md`, then `docs/games/dc.md`; cards in `docs/data/rework/` |
 | Skull | no doc; `src/utils/skullLogic.ts`, `src/screens/SkullGameScreen.tsx` |
 | Joining, rejoining, hosts, rooms closing, solo test mode, app updates | `docs/rooms.md` |

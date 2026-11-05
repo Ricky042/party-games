@@ -2,7 +2,7 @@
 // on the card colour, and a light one (names at night, and the name tag under an emote) on the night band. The handoff
 // gives 13; Doctor Fate, Detective Chimp, Man-Bat and Justice League Dark's Wonder Woman were picked the same way, and
 // design confirmed them (#238).
-import { ART_IMAGES } from '../artImages'
+import { artFile } from '../artAliases'
 import { RW_TALK_COLORS } from './rwEmotes'
 
 const COLORS: Record<string, [dark: string, light: string]> = {
@@ -37,5 +37,5 @@ export function heroTone(hero: string | undefined, which: 'dark' | 'light'): str
 
 /** The hero's card picture (the disc's), for the stand-in emote. */
 export function heroArtUrl(hero: string | undefined): string | undefined {
-  return hero && ART_IMAGES.has(hero) ? import.meta.env.BASE_URL + 'dc-art/' + hero + '.webp' : undefined
+  return hero && artFile(hero) ? import.meta.env.BASE_URL + 'dc-art/' + artFile(hero) + '.webp' : undefined
 }

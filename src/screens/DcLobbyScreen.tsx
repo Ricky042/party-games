@@ -6,7 +6,7 @@ import { BottomBar, PrimaryButton, SecondaryButton, WaitingButton } from '../com
 import { color, font, night, onGround, shadow } from '../components/dc/tokens'
 import { DcNight } from '../components/dc/night'
 import type { DcLength, DcSet } from '../types/dc'
-import { DC_MIN_PLAYERS, dcMaxPlayers, dcPatch, nemesisCounts, setDcOptions, startDc } from '../utils/dcLogic'
+import { DC_MIN_PLAYERS, dcMaxPlayers, dcPatch, nemesisCounts, setDcBaseOptions, setDcOptions, startDc } from '../utils/dcLogic'
 import { RwTheme } from '../components/dc/rework/theme'
 import { RwLobbyView } from '../components/dc/rework/RwLobby'
 import { useIsAway } from '../design/roomCodeContext'
@@ -43,6 +43,13 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
     const next = setDcOptions(gs, set, length)
     if (next) await updateRoomPaths(dcPatch(gs, next))
   }
+  // the base set's: Blackest Night shuffled in (always drafted), and the hero draft
+  async function chooseBase(o: { bn?: boolean; draft?: boolean }) {
+    if (!gs || !dcAmHost) return
+    const next = setDcBaseOptions(gs, o)
+    if (next) await updateRoomPaths(dcPatch(gs, next))
+  }
+  const drafting = !!(gs.bn || gs.draft)
   const lengths: [DcLength, string, string][] = (() => {
     const total = (l: DcLength) => nemesisCounts(l, Math.max(2, seats.length)).reduce((a, b) => a + b, 0)
     const five = seats.length >= 5 ? ' · one fewer L3' : ''
@@ -103,7 +110,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
         <FitCode code={gs.roomCode} />
       </div>
 
-      <Label note={jld ? 'Each is dealt 2 characters at Start' : rework ? 'Each drafts 2 Backstories at Start' : 'Heroes are dealt at Start'}>AT THE TABLE · {seats.length} OF {max}</Label>
+      <Label note={jld ? 'Each is dealt 2 characters at Start' : rework ? 'Each drafts 2 Backstories at Start' : drafting ? 'Heroes are drafted at Start' : 'Heroes are dealt at Start'}>AT THE TABLE · {seats.length} OF {max}</Label>
 
       {/* Seats (flex) */}
       <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 6, overflowY: 'auto' }}>
@@ -153,6 +160,15 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
           items={lengths.map(([id, label, sub]) => ({ id, label, sub, on: (gs.length ?? 'standard') === id }))}
           onPick={id => void choose('jld', id as DcLength)} />
       ) : null}
+      {/* the base set: Blackest Night, and how heroes are given out (the expansion always drafts) */}
+      {!jld && !rework ? <>
+        <Segments label="Expansion" readOnly={!dcAmHost} height={44} night={false}
+          items={[{ id: 'off', label: 'NO EXPANSION', on: !gs.bn }, { id: 'bn', label: 'BLACKEST NIGHT', sub: '+46 cards · 2 heroes', on: !!gs.bn }]}
+          onPick={id => void chooseBase({ bn: id === 'bn' })} />
+        <Segments label="Heroes" readOnly={!dcAmHost || !!gs.bn} height={44} night={false}
+          items={[{ id: 'dealt', label: 'HEROES DEALT', on: !drafting }, { id: 'draft', label: 'HERO DRAFT', sub: 'first pick plays last', on: drafting }]}
+          onPick={id => void chooseBase({ draft: id === 'draft' })} />
+      </> : null}
       {!dcAmHost && !rework ? <div style={{ flex: 'none', marginTop: -4, fontFamily: font.body, fontWeight: 600, fontSize: 12, color: onGround.muted }}>The host picks the set</div> : null}
 
       {error ? <div role="alert" style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 13, color: color.stamp }}>{error}</div> : null}

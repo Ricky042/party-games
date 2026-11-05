@@ -5,26 +5,28 @@
 import type { DcState } from '../types/dc'
 import { activateDcAbility as activateJld, dcAbilities as jldAbilities } from './dc/jld'
 import { activateRwAbility, rwAbilities } from './dc/rework'
+import { activateBnAbility, bnAbilities } from './dc/bn'
 
 export {
   DC_MAX_PLAYERS, DC_MIN_PLAYERS, HAND_SIZE, LINE_UP_SIZE, UNDO_MAX, dcMaxPlayers,
   answerDc, answerForAway, baseId, buildDcPlayer, buildInitialDcState, buyCard, canAct, cardOf, dcPatch, dcToLobby,
   answerNext, attackOn, defaultAnswer, endTurn, foesOf, liveLog, nextPlayAll, nextToPlay, normalizeDc, ownedCards, passAway, playAll, playCard, playerSummary, priceOf, promptOf, scoresOf,
   buildInitialReworkState, normalizeRework,
-  setDcOptions, settleDc, startDc, superVillainCost, trackSettler, undoTo, undoable, vpGroups, vpOf, waitingOn,
+  setDcBaseOptions, setDcOptions, settleDc, startDc, superVillainCost, trackSettler, undoTo, undoable, vpGroups, vpOf, waitingOn,
 } from './dc/core'
 export type { DcBuy, VpGroup } from './dc/core'
 export { SUPER_VILLAINS_IN_GAME, fivesOf, printedPower, riddlerGain } from './dc/base'
 export { characterName, lentBy, nemesisCounts, transformReady, transformSource, transforms } from './dc/jld'
 export type { DcAbility } from './dc/jld'
 export { jldPrintedPower } from './dc/jldCards'
+export { byMadness, draftOf, draftPool, morbid } from './dc/bn'
 export {
   RW_MAX_PLAYERS, RW_MIN_PLAYERS, canClearPack, clearPack, countersOn, frontInst, isTransformed, modsOn, packPrice,
   packSize, pipsPlayed, sourceLine, transformCard, transformCost,
 } from './dc/rework'
 
 /** The abilities pid can use now: Justice League Dark's characters and Locations, the Rework's Transforms and its
- *  clearing of the Pack. */
-export const dcAbilities = (st: DcState, pid: string) => (st.set === 'rework' ? rwAbilities(st, pid) : jldAbilities(st, pid))
+ *  clearing of the Pack, Blackest Night's Cycling and Flashback. */
+export const dcAbilities = (st: DcState, pid: string) => (st.set === 'rework' ? rwAbilities(st, pid) : st.bn ? bnAbilities(st, pid) : jldAbilities(st, pid))
 export const activateDcAbility = (st: DcState, pid: string, key: string) =>
-  (st.set === 'rework' ? activateRwAbility(st, pid, key) : activateJld(st, pid, key))
+  (st.set === 'rework' ? activateRwAbility(st, pid, key) : st.bn ? activateBnAbility(st, pid, key) : activateJld(st, pid, key))

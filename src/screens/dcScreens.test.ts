@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import type { DcAnswer, DcPrompt, DcState } from '../types/dc'
-import { answerNext, buildDcPlayer, buildInitialDcState, buyCard, canAct, endTurn, playCard, priceOf, startDc, waitingOn } from '../utils/dcLogic'
+import {
+  activateDcAbility, answerNext, buildDcPlayer, buildInitialDcState, buyCard, canAct, dcAbilities, endTurn, playCard, priceOf, setDcBaseOptions, startDc, waitingOn,
+} from '../utils/dcLogic'
 import { DcGameScreen } from './DcGameScreen'
 import { DcEndScreen } from './DcEndScreen'
 import { DcLobbyScreen } from './DcLobbyScreen'
@@ -58,6 +60,43 @@ describe('DC screens', () => {
         const p = st.players[pid]
         let next: DcState | null = null
         if (p.hand.length && r() < 0.75) next = playCard(st, pid, p.hand[Math.floor(r() * p.hand.length)])
+        else {
+          const opts = [{ from: 'superVillain' as const }, { from: 'kick' as const }, ...st.lineUp.filter(Boolean).map(inst => ({ from: 'lineUp' as const, inst }))]
+          const ok = opts.filter(b => { const c = priceOf(st, b); return c !== null && c <= st.turn!.power })
+          if (ok.length && r() < 0.8) next = buyCard(st, pid, ok[Math.floor(r() * ok.length)])
+        }
+        st = next ?? endTurn(st, pid) ?? st
+      }
+      expect(st.phase).toBe('ended')
+      for (const id of st.seatOrder) expect(renderToString(createElement(DcEndScreen, { game: fakeGame(st, id) }))).toContain('THE END')
+    }
+  }, 120_000)
+})
+
+describe('DC screens: Blackest Night', () => {
+  it('render its lobby, the draft from every seat, and every step of random games with Cycling and Flashback', () => {
+    const bnLobby = (n: number) => setDcBaseOptions(lobby(n), { bn: true }) as DcState
+    const html = renderToString(createElement(DcLobbyScreen, { game: fakeGame(bnLobby(3), 'p0') }))
+    expect(html).toContain('BLACKEST NIGHT')
+    expect(html).toContain('Heroes are drafted at Start')
+    for (let g = 0; g < 4; g++) {
+      const r = lcg(g + 31)
+      const n = 2 + (g % 4)
+      let st = startDc(bnLobby(n), g * 7919) as DcState
+      for (const id of st.seatOrder) expect(renderToString(createElement(DcGameScreen, { game: fakeGame(st, id) }))).toContain('HERO DRAFT')
+      let moves = 0
+      while (st.phase === 'playing' && moves++ < 3000) {
+        if (moves % 3 === 0 || !st.turn) for (const id of st.seatOrder) renderToString(createElement(DcGameScreen, { game: fakeGame(st, id) }))
+        if (waitingOn(st).length && (!canAct(st, st.turn?.pid ?? '') || r() < 0.5)) {
+          st = answerNext(st, pr => randomAnswer(pr, r)) ?? st
+          continue
+        }
+        const pid = st.turn!.pid
+        const p = st.players[pid]
+        let next: DcState | null = null
+        const abilities = dcAbilities(st, pid).filter(a => a.ready)
+        if (abilities.length && r() < 0.15) next = activateDcAbility(st, pid, abilities[0].key)
+        else if (p.hand.length && r() < 0.75) next = playCard(st, pid, p.hand[Math.floor(r() * p.hand.length)])
         else {
           const opts = [{ from: 'superVillain' as const }, { from: 'kick' as const }, ...st.lineUp.filter(Boolean).map(inst => ({ from: 'lineUp' as const, inst }))]
           const ok = opts.filter(b => { const c = priceOf(st, b); return c !== null && c <= st.turn!.power })

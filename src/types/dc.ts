@@ -51,6 +51,14 @@ export interface DcCard {
 
   /** the Rework set's card: its source, pips, keywords and what it does, as data (src/data/dcRwCards.ts) */
   rw?: RwInfo
+
+  // Blackest Night, the base set's expansion (docs/games/dc-blackest-night.md)
+  /** Madness: discarded from your hand on your turn, it's played; on a foe's turn it goes back to your hand */
+  madness?: true
+  /** Cycling N: pay N Power and discard it from your hand to draw a card */
+  cycling?: number
+  /** Flashback N: pay N Power to play it from your discard pile, then it's destroyed */
+  flashback?: number
 }
 
 // ── The Rework set (docs/games/dc-rework.md) ────────────────────────────────────────────────────────────────────
@@ -384,6 +392,11 @@ export interface DcLogEntry {
      *  Ritual set aside, Accelerate (count of 3, card played), Mimic (to copied), Rampage (count = X reached, note the
      *  bonus), Conquer, Corrupt and Mutate (note: both), the Pack cleared, the draft's pass (a new Pack dealt is 'refill') */
     | 'mod' | 'counter' | 'ritual' | 'accelerate' | 'mimic' | 'rampage' | 'conquer' | 'corrupt' | 'mutate' | 'packClear' | 'draftPass'
+    /** the graveyard set: a card played by Madness (or sent back to the hand by it, on a foe's turn), played from the
+     *  discard pile, Salvaged, Cycled, taken from the discard pile into the hand, destroyed by its own Flashback, a
+     *  Rebirth (card's back  into the hand), an Offering ( the card destroyed), Morbid and Delirium going off,
+     *  a Location's Ongoing */
+    | 'madness' | 'madnessBack' | 'replay' | 'salvage' | 'cycle' | 'take' | 'flashback' | 'rebirth' | 'offering' | 'morbid' | 'delirium' | 'ongoing'
   by: string
   card?: string
   /** a second player, or a detail */
@@ -456,6 +469,10 @@ export interface DcState {
   set?: 'jld' | 'rework'
   /** Justice League Dark's length */
   length?: DcLength
+  /** the base set with its expansion Blackest Night shuffled in (always with the hero draft) */
+  bn?: true
+  /** the base set: heroes drafted before the first turn instead of dealt (the first to pick plays last) */
+  draft?: true
 
   /** the engine's random number state: every phone resolving the same state gets the same result */
   seed: number

@@ -2,7 +2,7 @@
 /** 'none': Justice League Dark's Mystic Ritual, which has no card type. */
 export type CardType = 'hero' | 'villain' | 'superPower' | 'equipment' | 'location' | 'starter' | 'weakness' | 'none';
 
-export type HeroId = 'aquaman' | 'batman' | 'cyborg' | 'flash' | 'greenLantern' | 'superman' | 'wonderWoman';
+export type HeroId = 'aquaman' | 'batman' | 'cyborg' | 'flash' | 'greenLantern' | 'superman' | 'wonderWoman' | 'firestorm' | 'hawkman';
 
 /** What a face needs. ids are camelCase from the card name without "The" (rasAlGhul, utilityBelt). */
 export interface CardFaceData {

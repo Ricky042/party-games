@@ -37,7 +37,36 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 263, date: '2026-11-05',
+    decision: 264, date: '2026-11-05',
+    subject: 'Blackest Night: our own expansion for the base set (discard and destroy), two heroes and a hero draft',
+    changes: [
+      {
+        title: 'The hero draft',
+        was: 'The base set dealt each player a hero at random, and The Flash went first.',
+        what: 'With Blackest Night, or HERO DRAFT in the base set’s lobby, every hero is laid out face up and each picks one in turn. The order across the top says where each will play: the first to pick plays last. Then HEROES DRAFTED!',
+        tries: [{ label: 'Your pick', lab: 'dc', entry: 'bn-draft', look: 'Hide the panel: Jo, Priya and Sam pick for themselves, each tile dimming with their name. Tap a hero to read it under the grid, then PICK it: HEROES DRAFTED! with your hero.' }],
+      },
+      {
+        title: 'Madness, Cycling and Flashback',
+        was: 'The base set had nothing to do with a card you discarded but leave it there.',
+        what: 'A Madness card discarded on your turn is played straight away; on a foe’s turn it goes back into your hand. Cycling and Flashback are chips over the table: Cycling discards the card from your hand and draws; Flashback plays it from your discard pile, then destroys it. Dashed until you have the Power.',
+        tries: [
+          { label: 'Madness', lab: 'dc', entry: 'bn-madness', look: 'Run: the Belt asks for a card, The Mad Hatter is discarded and lands on the table: 4 Power.' },
+          { label: 'Cycling and Flashback', lab: 'dc', entry: 'bn-cycle-flashback', look: 'Before Run, the two chips are dashed (0 Power). Run: Kick, then Cycling 1 on Black Canary, then Flashback 1 on Gentleman Ghost: 3 Power, Hawkman’s +1 for the destroy counted.' },
+          { label: 'Madness against an attack', lab: 'dc', entry: 'bn-madness-back', look: 'Run: Sam’s Ventriloquist makes you discard; pick The Mad Hatter and it comes back into your hand.' },
+        ],
+      },
+      {
+        title: 'Blackest Night in the lobby',
+        was: 'The base set had no options.',
+        what: 'Two rows under the set: NO EXPANSION | BLACKEST NIGHT, and HEROES DEALT | HERO DRAFT (always the draft with Blackest Night). 46 cards go into the main deck; Black Hand, Mongul and Nekron are always among the Super-Villains.',
+        tries: [],
+        links: [{ label: 'Solo test mode', href: '/', look: 'Development tools › Solo test mode, DC Deck-Building: pick BLACKEST NIGHT and START. The draft comes first.' }],
+      },
+    ],
+  },
+  {
+    decision: 263, hash: 'beac559', date: '2026-11-05',
     subject: 'Development tools: the tutorials and Report an issue for everyone, the rest behind the approval password',
     changes: [
       {
