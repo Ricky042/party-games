@@ -55,7 +55,7 @@ function useExit(show: boolean, ms: number): { mounted: boolean; leaving: boolea
   return { mounted: show || mounted, leaving: !show && mounted }
 }
 
-const CHIP_TEXT: Record<ListingState, string> = { off: '', on: 'Listed', full: 'Full · not listed', offline: 'Offline · not listed' }
+export const CHIP_TEXT: Record<ListingState, string> = { off: '', on: 'Listed', full: 'Full · not listed', offline: 'Offline · not listed' }
 
 /** The Listed chip: 24 high, after the lobby's name in its top strip, for everyone in the room while it's listed. */
 export function ListedChip({ skin }: { skin?: ListingSkin }) {

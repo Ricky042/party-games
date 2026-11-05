@@ -1,69 +1,103 @@
-// Blackest Night: our own expansion for the base set (docs/games/dc-blackest-night.md), about discarding and destroying.
-// 46 main-deck cards shuffled into the base set's, 3 Super-Villains added to its stack, 2 heroes. Effects are code
-// (src/utils/dc/bn.ts), keyed by id; every id starts with `bn` (the heroes excepted) so none repeats another set's.
-// The keywords are flags on the card (madness, cycling, flashback); the text says the same, with its reminder.
+// Blackest Night: our own expansion for the base set (docs/games/dc-blackest-night.md), a graveyard set. 50 main-deck
+// cards (46 different) shuffled into the base set's, 4 Super-Villains added to its stack, 4 heroes for the draft, and
+// the Black Lantern backs of five Hero cards. Effects are code (src/utils/dc/bn.ts), keyed by id; every id starts with
+// `bn` (the heroes excepted) so none repeats another set's. Rise is a flag on the card (`rise`); a double-sided card
+// names its other side (`blBack` on the front, `blFront` on the back). The text says the same, with its reminder.
 
 import type { DcCard, DcCardType, DcSuperHero } from '../types/dc'
 
-type Keys = { defense?: true; attack?: true; madness?: true; cycling?: number; flashback?: number }
+type Keys = { defense?: true; attack?: true; rise?: true; blBack?: string }
 const c = (id: string, name: string, type: DcCardType, cost: number, vp: number, copies: number, text: string, keys: Keys = {}): DcCard =>
   ({ id, name, type, cost, vp, copies, text, ...keys })
-const sv = (id: string, name: string, cost: number, vp: number, text: string, firstAppearance: string): DcCard =>
-  ({ id, name, type: 'villain', cost, vp, copies: 1, text, superVillain: true, firstAppearance })
+const sv = (id: string, name: string, cost: number, vp: number, text: string, firstAppearance: string, keys: Keys = {}): DcCard =>
+  ({ id, name, type: 'villain', cost, vp, copies: 1, text, superVillain: true, firstAppearance, ...keys })
 
-const MADNESS = 'Madness (Discarded from your hand on your turn: play it. On a foe\'s turn: back to your hand.)'
-const cycling = (n: number) => `Cycling ${n} (Pay ${n} Power, discard this: draw a card.)`
-const flashback = (n: number) => `Flashback ${n} (Pay ${n} Power: play this from your discard pile, then destroy it.)`
+const RISE = 'Rise.'
+const surveil = (n: number) => `Surveil ${n}.`
 const STAYS = 'When you play this card, leave it in front of you for the rest of the game.'
 
-/** The 46-card main deck: 24 cards, with their copies. */
+/** The 50-card main deck: 46 cards, with their copies. */
 export const BN_MAIN_DECK: DcCard[] = [
-  // Heroes
-  c('bnTheAtom', 'The Atom', 'hero', 3, 1, 3, 'Draw two cards, then discard a card.'),
-  c('bnBlackCanary', 'Black Canary', 'hero', 3, 1, 3, '+2 Power\n' + cycling(1), { cycling: 1 }),
-  c('bnNightwing', 'Nightwing', 'hero', 4, 1, 2, '+1 Power\nDiscard up to two cards, then draw that many cards.'),
-  c('bnDoctorMidNite', 'Doctor Mid-Nite', 'hero', 4, 1, 2, '+2 Power\nMorbid — If you destroyed a card this turn, draw a card.'),
-  c('bnRedTornado', 'Red Tornado', 'hero', 5, 1, 1, 'Draw two cards.\n' + flashback(3), { flashback: 3 }),
-  c('bnMetamorpho', 'Metamorpho', 'hero', 6, 2, 1, 'You may destroy a card in your hand. If you do, +3 Power and draw a card.\nOtherwise, +1 Power.'),
-  // Villains
-  c('bnMadHatter', 'The Mad Hatter', 'villain', 2, 1, 3, '+2 Power\n' + MADNESS, { madness: true }),
-  c('bnFirefly', 'Firefly', 'villain', 3, 1, 3, '+1 Power\nYou may destroy a card in your hand or discard pile.'),
-  c('bnVentriloquist', 'The Ventriloquist', 'villain', 3, 1, 2, '+1 Power\nAttack: Each foe chooses and discards a card.\n' + MADNESS, { attack: true, madness: true }),
-  c('bnGentlemanGhost', 'Gentleman Ghost', 'villain', 4, 1, 2, '+2 Power\n' + flashback(1), { flashback: 1 }),
-  c('bnKillerCroc', 'Killer Croc', 'villain', 4, 1, 2, '+2 Power\nIf you played this card by Madness, +2 more Power.\n' + MADNESS, { madness: true }),
-  c('bnPsychoPirate', 'Psycho-Pirate', 'villain', 5, 1, 2, '+2 Power, and +1 Power for each card you\'ve discarded from your hand this turn.'),
-  c('bnCyborgSuperman', 'Cyborg Superman', 'villain', 7, 2, 1, '+2 Power\nYou may destroy up to two cards in your hand. Draw a card for each card destroyed this way.'),
-  // Super Powers
-  c('bnBerserk', 'Berserk', 'superPower', 3, 1, 2, '+2 Power\nIf you played this card by Madness, draw a card.\n' + MADNESS, { madness: true }),
-  c('bnTransmutation', 'Transmutation', 'superPower', 4, 1, 2, 'You may destroy a card in your hand. If you do, draw two cards.\nOtherwise, +2 Power.'),
-  c('bnRegeneration', 'Regeneration', 'superPower', 5, 1, 2, '+2 Power\nMorbid — If you destroyed a card this turn, put a card from your discard pile into your hand.'),
-  c('bnMeltdown', 'Meltdown', 'superPower', 7, 2, 1, 'Discard your hand. +2 Power for each card discarded this way.'),
-  // Equipment
-  c('bnBatarang', 'Batarang', 'equipment', 2, 1, 2, '+1 Power\n' + cycling(1), { cycling: 1 }),
-  c('bnSizeChangingBelt', 'Size-Changing Belt', 'equipment', 2, 1, 2, 'You may discard a card. If you do, +2 Power.\nOtherwise, +1 Power.'),
-  c('bnBlackLanternRing', 'Black Lantern Ring', 'equipment', 3, 1, 3, 'Draw a card.\n' + flashback(1), { flashback: 1 }),
-  c('bnSmokePellets', 'Smoke Pellets', 'equipment', 3, 1, 2, '+1 Power\nDefense: You may discard this card to avoid an Attack. If you do, draw a card.\n' + flashback(1), { defense: true, flashback: 1 }),
-  c('bnNthMetalMace', 'Nth Metal Mace', 'equipment', 5, 1, 1, '+2 Power\nYou may destroy a card in your hand or discard pile. If you do, draw a card.'),
-  // Locations
-  c('bnLazarusPit', 'The Lazarus Pit', 'location', 5, 1, 1, STAYS + '\nOngoing: The first time you destroy a card on each of your turns, draw a card.'),
-  c('bnBelleReve', 'Belle Reve', 'location', 5, 1, 1, STAYS + '\nOngoing: The first time you discard a card from your hand on each of your turns, draw a card.'),
+  // Fill the graveyard
+  c('bnSoulSight', 'Soul Sight', 'superPower', 2, 1, 1, '+1 Power\n' + surveil(2)),
+  c('bnCaptainBoomerang', 'Captain Boomerang', 'villain', 3, 1, 1, '+2 Power\n' + surveil(1)),
+  c('bnShade', 'The Shade', 'villain', 3, 1, 1, 'Draw a card, then surveil 1.'),
+  c('bnResurrectionMan', 'Resurrection Man', 'hero', 3, 1, 2, 'Draw two cards, then discard a card.'),
+  c('bnIndigoStaff', 'Indigo Staff', 'equipment', 3, 1, 1, surveil(2) + '\nYou may put a card from your discard pile on top of your deck.'),
+  c('bnNecroticSurge', 'Necrotic Surge', 'superPower', 3, 1, 1, '+1 Power\nPut the top three cards of your deck into your discard pile. Put one of them into your hand.'),
+  c('bnBlackLanternCorps', 'Black Lantern Corps', 'villain', 4, 1, 1, '+1 Power\nAttack: Each foe discards a card. You may put one of the discarded cards into your discard pile.', { attack: true }),
+  c('bnIndigo1', 'Indigo-1', 'hero', 4, 1, 1, 'Surveil 2. Then draw two cards.'),
+  c('bnReverseFlash', 'Reverse-Flash', 'villain', 5, 1, 1, '+2 Power\n' + surveil(3)),
+  c('bnGanthet', 'Ganthet', 'hero', 5, 1, 1, 'Surveil 3. +1 Power for each card you put into your discard pile this way.'),
+  // Come back from it
+  c('bnGentlemanGhost', 'Gentleman Ghost', 'villain', 2, 1, 1, '+1 Power\n' + RISE, { rise: true }),
+  c('bnUndyingWill', 'Undying Will', 'superPower', 2, 1, 1, 'Draw a card.\n' + RISE, { rise: true }),
+  c('bnBlackLanternRing', 'Black Lantern Ring', 'equipment', 2, 1, 2, '+1 Power\nPut the top card of your deck into your discard pile.\n' + RISE, { rise: true }),
+  c('bnJade', 'Jade', 'hero', 3, 1, 1, '+1 Power\n' + surveil(1) + '\n' + RISE, { rise: true }),
+  c('bnJasonTodd', 'Jason Todd', 'hero', 3, 1, 1, '+1 Power\nPut a card from your discard pile into your hand.'),
+  c('bnKidEternity', 'Kid Eternity', 'hero', 3, 1, 1, 'Play a Hero from any player\'s Crypt. Then return it to that Crypt.'),
+  c('bnSolomonGrundy', 'Solomon Grundy', 'villain', 4, 1, 2, '+2 Power\nPut the top two cards of your deck into your discard pile.\n' + RISE, { rise: true }),
+  c('bnPossession', 'Possession', 'superPower', 4, 1, 1, 'Play a card costing 4 or less from your discard pile. Then put it on the bottom of your deck.'),
+  c('bnSuperboy', 'Superboy', 'hero', 5, 1, 1, '+2 Power\n' + surveil(2) + '\n' + RISE, { rise: true }),
+  c('bnPhantomStranger', 'Phantom Stranger', 'hero', 5, 1, 1, 'You may play a card costing 4 or less from your discard pile. Then destroy it.\nDraw a card.'),
+  c('bnLarfleeze', 'Larfleeze', 'villain', 5, 1, 1, '+1 Power\nPut up to two cards from your discard pile into your hand.'),
+  c('bnBookOfTheBlack', 'Book of the Black', 'equipment', 5, 1, 1, 'Play a non-Location card from any player\'s Crypt. Then return it to that Crypt.'),
+  c('bnLazarusPit', 'The Lazarus Pit', 'location', 5, 1, 1, STAYS + '\nOngoing: The first time you play a card from your discard pile during each of your turns, +2 Power.'),
+  // Benefit from it
+  c('bnGreenArrow', 'Green Arrow', 'hero', 3, 1, 1, '+1 Power\nThreshold — Put a card from your discard pile into your hand.'),
+  c('bnSaintWalker', 'Saint Walker', 'hero', 3, 1, 1, '+1 Power\n' + surveil(1) + '\nThreshold — Draw a card.'),
+  c('bnHectorHammond', 'Hector Hammond', 'villain', 4, 1, 1, '+2 Power\nThreshold — Attack: Each foe discards a card.', { attack: true }),
+  c('bnLifeDrain', 'Life Drain', 'superPower', 4, 1, 1, '+1 Power\nThreshold — +3 more Power.'),
+  c('bnBlueLanternRing', 'Blue Lantern Ring', 'equipment', 4, 1, 1, '+2 Power\nThreshold — Draw a card.'),
+  c('bnResurrection', 'Resurrection', 'superPower', 5, 1, 1, '+1 Power for each card with Rise in your discard pile (up to +4).'),
+  c('bnCyborgSuperman', 'Cyborg Superman', 'villain', 6, 2, 1, '+3 Power\nThreshold — Draw two cards.'),
+  c('bnNecromancy', 'Necromancy', 'superPower', 6, 2, 1, '+2 Power\nThreshold — Play up to two cards costing 3 or less from your discard pile. Then destroy them.'),
+  c('bnSpectre', 'The Spectre', 'hero', 7, 2, 1, '+3 Power\nThreshold — +2 more Power, and you may destroy a card in your hand.'),
+  c('bnScytheOfNekron', 'Scythe of Nekron', 'equipment', 7, 2, 1, '+2 Power, and +1 Power for each card in your Crypt (up to +4).'),
+  c('bnSector666', 'Sector 666', 'location', 6, 1, 1, STAYS + '\nOngoing: Your Threshold needs only 5 cards in your discard pile.'),
+  // Want to be there
+  c('bnBlackMask', 'Black Mask', 'villain', 2, 1, 1, '+1 Power\nWhen you discard this from your hand, +2 Power.'),
+  c('bnSpectralChill', 'Spectral Chill', 'superPower', 2, 1, 1, '+1 Power\nWhen you discard this from your hand, draw a card.'),
+  c('bnScarecrow', 'Scarecrow', 'villain', 3, 1, 1, '+2 Power\nWhen you discard this from your hand, each foe discards a card.'),
+  c('bnGraveChill', 'Grave Chill', 'superPower', 3, 1, 1, '+2 Power\nDefense: You may discard this card to avoid an Attack. If you do, surveil 2.', { defense: true }),
+  c('bnWhiteLanternRing', 'White Lantern Ring', 'equipment', 3, 1, 1, '+1 Power\nDefense: You may discard this card to avoid an Attack. If you do, put a card from your discard pile into your hand.', { defense: true }),
+  c('bnBlackPowerBattery', 'Black Power Battery', 'equipment', 3, 1, 2, '+1 Power\nYou may destroy a card in your hand or discard pile. If you do, draw a card.'),
+  c('bnBlueBeetle', 'Blue Beetle', 'hero', 3, 1, 1, '+2 Power', { blBack: 'bnBlBlueBeetle' }),
+  c('bnElongatedMan', 'Elongated Man', 'hero', 3, 1, 1, '+1 Power\n' + surveil(1), { blBack: 'bnBlElongatedMan' }),
+  c('bnHawk', 'Hawk', 'hero', 4, 1, 1, '+2 Power\nYou may destroy a card in your hand.', { blBack: 'bnBlHawk' }),
+  c('bnFirestorm', 'Firestorm', 'hero', 4, 1, 1, '+1 Power\nPut the top two cards of your deck into your discard pile.', { blBack: 'bnBlFirestorm' }),
+  c('bnMartianManhunter', 'Martian Manhunter', 'hero', 5, 1, 1, '+2 Power and draw a card.\n' + RISE, { rise: true, blBack: 'bnBlMartianManhunter' }),
+  c('bnCoastCity', 'Coast City', 'location', 5, 1, 1, STAYS + '\nOngoing: The first time you surveil during each of your turns, draw a card.'),
 ]
 
-/** Added to the base set's eleven under Ra's al Ghul; all three are in every Blackest Night game. */
+/** The Black Lantern sides: never in a deck on their own, only a front flipped (when it's destroyed). */
+export const BN_BACKS: DcCard[] = [
+  { ...c('bnBlBlueBeetle', 'Black Lantern Blue Beetle', 'villain', 3, 1, 0, '+2 Power\nPut a card from your discard pile into your hand.'), blFront: 'bnBlueBeetle' },
+  { ...c('bnBlElongatedMan', 'Black Lantern Elongated Man', 'villain', 3, 1, 0, '+2 Power\nThreshold — Draw a card.'), blFront: 'bnElongatedMan' },
+  { ...c('bnBlHawk', 'Black Lantern Hawk', 'villain', 4, 1, 0, '+3 Power\nAttack: Each foe gains a Weakness.', { attack: true }), blFront: 'bnHawk' },
+  { ...c('bnBlFirestorm', 'Black Lantern Firestorm', 'villain', 4, 1, 0, '+2 Power\nYou may destroy a card in your hand or discard pile.'), blFront: 'bnFirestorm' },
+  { ...c('bnBlMartianManhunter', 'Black Lantern Martian Manhunter', 'villain', 5, 1, 0, '+3 Power\nAttack: Each foe discards a card.', { attack: true }), blFront: 'bnMartianManhunter' },
+]
+
+/** Under Ra's al Ghul with three of the base set's; all four are in every Blackest Night game. */
 export const BN_SUPER_VILLAINS: DcCard[] = [
-  sv('bnBlackHand', 'Black Hand', 9, 5, '+2 Power\nYou may destroy up to two cards in your hand and/or discard pile.\nMorbid — If you destroyed a card this turn, +3 Power.',
-    'Each player destroys a card with cost 1 or more in their hand or discard pile.'),
-  sv('bnMongul', 'Mongul', 10, 5, '+1 Power\nDiscard any number of cards. +2 Power for each card discarded this way.',
-    'Each player discards two cards.'),
-  sv('bnNekron', 'Nekron', 12, 6, 'Choose up to two non-Location cards in the destroyed pile. Play them, then return them to the destroyed pile.',
-    'Each player reveals their hand and destroys the card with the highest cost in it.'),
+  sv('bnBlackHand', 'Black Hand', 9, 5, '+2 Power\nYou may play a card from your discard pile. Then destroy it.',
+    'Each player puts the top three cards of their deck into their discard pile.'),
+  sv('bnScar', 'Scar', 10, 5, 'Surveil 4. +1 Power for each card you put into your discard pile this way.\nThreshold — +2 more Power.',
+    'Each player destroys a card in their hand.'),
+  sv('bnBlSuperman', 'Black Lantern Superman', 11, 6, '+4 Power\n' + RISE,
+    'Each player discards two cards.', { rise: true }),
+  sv('bnNekron', 'Nekron', 12, 6, 'Play up to two non-Location cards from any players\' Crypts. Then return them.',
+    'Each player destroys the card with the highest cost in their hand.'),
 ]
 
 export const BN_HEROES: DcSuperHero[] = [
-  { id: 'firestorm', name: 'Firestorm', text: '+1 Power for each card with cost 1 or more you discard from your hand during your turn.' },
-  { id: 'hawkman', name: 'Hawkman', text: '+1 Power for each card you destroy during your turn.' },
+  { id: 'bnAtom', name: 'The Atom', text: '+1 Power for each card you put into your discard pile by surveilling during your turn.' },
+  { id: 'bnHawkman', name: 'Hawkman', text: '+1 Power for each card you play from your discard pile during your turn.' },
+  { id: 'bnMera', name: 'Mera', text: 'The first time you play a card during each of your turns while your discard pile has 7 or more cards, +2 Power.' },
+  { id: 'bnDeadman', name: 'Deadman', text: 'The first time a card you own is destroyed during each of your turns, draw a card.' },
 ]
 
-const BY_ID = new Map<string, DcCard>([...BN_MAIN_DECK, ...BN_SUPER_VILLAINS].map(card => [card.id, card]))
+const BY_ID = new Map<string, DcCard>([...BN_MAIN_DECK, ...BN_BACKS, ...BN_SUPER_VILLAINS].map(card => [card.id, card]))
 
 export const bnCardOrNull = (id: string): DcCard | undefined => BY_ID.get(id)

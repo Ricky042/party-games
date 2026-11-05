@@ -61,7 +61,7 @@ describe('Justice League Dark screens', () => {
       expect(html).toContain('JUSTICE LEAGUE DARK')
       expect(html).toContain('EXTENDED')
     }
-    expect(renderToString(createElement(DcLobbyScreen, { game: fakeGame(st, 'p1') }))).toContain('The host picks the set')
+    expect(renderToString(createElement(DcLobbyScreen, { game: fakeGame(st, 'p1') }))).toContain('THE HOST STARTS')
   })
 
   it('render the characters dealt, before and after keeping one', () => {

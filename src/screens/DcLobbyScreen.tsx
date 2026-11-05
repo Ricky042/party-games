@@ -10,14 +10,11 @@ import { DC_MIN_PLAYERS, dcMaxPlayers, dcPatch, nemesisCounts, setDcBaseOptions,
 import { RwTheme } from '../components/dc/rework/theme'
 import { RwLobbyView } from '../components/dc/rework/RwLobby'
 import { useIsAway } from '../design/roomCodeContext'
-import { ListedChip, ListingRow } from '../components/openRooms/Listing'
-import type { ListingSkin } from '../components/openRooms/Listing'
+import { CHIP_TEXT, useListing } from '../components/openRooms/Listing'
+import { LanternRingMark } from '../components/dc/bnMarks'
+import { viewH } from '../design/simulate'
 
 type GameHook = ReturnType<typeof useGame>
-
-/** Open rooms in the comic's paper and ink (the chip on white; the row on the page, or on the night edition's ground). */
-const DC_LISTING: ListingSkin = { font: font.body, surface: color.white, under: color.ink, ink: color.ink, accent: color.ink }
-const DC_LISTING_NIGHT: ListingSkin = { font: font.body, surface: color.white, under: '#000', ink: color.card, accent: night.mystic }
 
 /**
  * The DC Deck-Building Game's lobby (HANDOFF_DC.md S1): the masthead, the room code to read out, the seats, and Start
@@ -30,6 +27,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
   const [confirming, setConfirming] = useState<'leave' | 'close' | null>(null)
   const [error, setError] = useState<string | undefined>()
   const isAway = useIsAway()
+  const listing = useListing()
   if (!gs) return null
   const seats = gs.seatOrder.filter(id => gs.players[id])
   const jld = gs.set === 'jld'
@@ -49,7 +47,6 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
     const next = setDcBaseOptions(gs, o)
     if (next) await updateRoomPaths(dcPatch(gs, next))
   }
-  const drafting = !!(gs.bn || gs.draft)
   const lengths: [DcLength, string, string][] = (() => {
     const total = (l: DcLength) => nemesisCounts(l, Math.max(2, seats.length)).reduce((a, b) => a + b, 0)
     const five = seats.length >= 5 ? ' · one fewer L3' : ''
@@ -86,90 +83,104 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
     )
   }
 
+  // design_handoff_blackest_night S1 (frames 1a–1d): the game switch, the add-on shelf (base game), JLD's length, the
+  // HERO DRAFT and OPEN ROOM switches, then the seats in two columns
+  const tight = viewH() < 700
+  const draftOn = !!gs.draft && !jld
+  const added = gs.bn ? 1 : 0
   return (
     <DcNight.Provider value={jld}>
     <DcFrame>
-      {/* Masthead: the price box and the title */}
-      {/* the night edition: a full-bleed band from the top of the screen, with a mystic rule under it (README 01) */}
-      <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, height: 43,
+      {/* Masthead: the price box and the title; JLD's night band carries its name under the title */}
+      <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, minHeight: 43,
         ...(jld ? { margin: 'calc(-5px - var(--pg-safe-top, env(safe-area-inset-top, 0px))) -12px 0', padding: 'calc(5px + var(--pg-safe-top, env(safe-area-inset-top, 0px))) 12px 8px',
           background: night.band, borderBottom: '2px solid ' + night.mystic, color: color.card } : {}) }}>
         <div style={{ color: color.ink, flex: 'none', background: color.white, border: '2px solid ' + color.ink, padding: '3px 6px', textAlign: 'center', lineHeight: 1 }}>
           <div style={{ fontFamily: font.display, fontSize: 18 }}>2–{max}</div>
-          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.06em' }}>{rework ? 'PLAYERS' : 'HEROES'}</div>
+          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.06em' }}>HEROES</div>
         </div>
-        <div style={{ fontFamily: font.display, fontSize: 30, letterSpacing: '.04em', lineHeight: 1, whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{rework ? 'THE REWORK' : 'DC DECK-BUILDING'}</div>
-        {/* Open rooms: the Listed chip after the lobby's name */}
-        <ListedChip skin={DC_LISTING} />
+        <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <div style={{ fontFamily: font.display, fontSize: 30, letterSpacing: '.04em', lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>DC DECK-BUILDING</div>
+          {jld ? <div style={{ fontFamily: font.display, fontSize: 15, letterSpacing: '.05em', lineHeight: 1, color: night.mystic }}>JUSTICE LEAGUE DARK</div> : null}
+        </div>
       </div>
 
-      {/* The room code */}
+      {/* The room code, LISTED beside it while the room is in Open rooms (our codes are six letters, design drew four:
+          the chip sits after the code, not over it). At 667 the label goes on the same line. */}
       <div style={{ color: color.ink, flex: 'none', margin: '0 -1px', background: color.white, border: '2.5px solid ' + color.ink, boxShadow: '4px 4px 0 ' + color.ink,
-        transform: 'rotate(-1deg)', padding: '10px 12px 12px', textAlign: 'center' }}>
-        <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12, letterSpacing: '.12em' }}>ROOM CODE</div>
-        <FitCode code={gs.roomCode} />
+        transform: 'rotate(-1deg)', padding: tight ? '6px 10px' : '8px 10px', display: 'flex', flexDirection: tight ? 'row' : 'column', alignItems: tight ? 'center' : 'stretch', gap: tight ? 10 : 2 }}>
+        <div style={{ flex: 'none', textAlign: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 12, letterSpacing: '.12em' }}>ROOM CODE</div>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'flex-end', gap: 8 }}>
+          <div style={{ flex: 1, minWidth: 0 }}><FitCode code={gs.roomCode} max={tight ? 48 : 64} /></div>
+          <DcListedChip />
+        </div>
       </div>
 
-      <Label note={jld ? 'Each is dealt 2 characters at Start' : rework ? 'Each drafts 2 Backstories at Start' : drafting ? 'Heroes are drafted at Start' : 'Heroes are dealt at Start'}>AT THE TABLE · {seats.length} OF {max}</Label>
+      {/* The game: two games, the base game or Justice League Dark */}
+      <GameSwitch jld={jld} readOnly={!dcAmHost} onPick={set => void choose(set)} />
 
-      {/* Seats (flex) */}
-      <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 6, overflowY: 'auto' }}>
+      {jld ? (
+        <>
+          <Label note="Kickstarter cards always in">LENGTH</Label>
+          <Segments label="Game length" readOnly={!dcAmHost} height={52} night
+            items={lengths.map(([id, label, sub]) => ({ id, label, sub, on: (gs.length ?? 'standard') === id }))}
+            onPick={id => void choose('jld', id as DcLength)} />
+          <div style={{ flex: 'none', border: '2px dashed ' + color.mutedOnInk, borderRadius: 6, padding: '8px 10px', fontFamily: font.body, fontWeight: 600, fontSize: 12.5, lineHeight: 1.3, color: color.mutedOnInk }}>
+            Expansions add to the base game. Switch to BASE GAME to add Blackest Night.
+          </div>
+        </>
+      ) : (
+        <>
+          <Label note={dcAmHost ? `Tap any number · ${added} added` : 'The host adds sets'}>ADD TO THE BASE GAME</Label>
+          <div style={{ flex: 'none', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <AddOn name="BLACKEST NIGHT" line="The dead rise. Your discard pile is a second hand." added={!!gs.bn} tight={tight} readOnly={!dcAmHost}
+              onToggle={() => void chooseBase({ bn: !gs.bn })} />
+            <AddOn name="TASK FORCE X" line="Everyone is expendable." soon tight={tight} />
+            <AddOn name="LEGION OF DOOM" line="The Hall of Doom votes." soon tight={tight} />
+            <AddOn name="APOKOLIPS" line="Darkseid’s law binds everyone." soon tight={tight} />
+          </div>
+        </>
+      )}
+
+      {/* HERO DRAFT (not with Justice League Dark, the user's call) and OPEN ROOM */}
+      <div style={{ flex: 'none', display: 'flex', gap: 8 }}>
+        {jld ? null : <LobbySwitch name="HERO DRAFT" line="Players + 1 heroes, pick in turn" on={draftOn} readOnly={!dcAmHost} night={false} onToggle={() => void chooseBase({ draft: !gs.draft })} />}
+        <OpenRoomSwitch night={jld} />
+      </div>
+
+      <Label onInk={jld} note={jld ? 'Each is dealt 2 characters at Start' : draftOn ? 'Heroes are drafted at Start' : 'Heroes are dealt at Start'}>AT THE TABLE · {seats.length} OF {max}</Label>
+
+      {/* Seats (flex), two columns, then the open seat */}
+      <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'grid', gridTemplateColumns: '1fr 1fr', gridAutoRows: tight ? 40 : 44, gap: 8, alignContent: 'start' }}>
         {seats.map(id => {
           const p = gs.players[id]
           const you = id === myPlayerId
           const away = p.connected === false
           return (
-            <div key={id} style={{ flex: '1 1 0', minHeight: 44, maxHeight: 62, display: 'flex', alignItems: 'center', gap: 10, padding: '0 10px',
+            <div key={id} style={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: tight ? 5 : 8, padding: tight ? '0 5px' : '0 8px',
               background: color.card, color: color.ink, border: '2px ' + (away ? 'dashed' : 'solid') + ' ' + color.ink, borderRadius: 5, boxShadow: away ? 'none' : shadow.tile }}>
-              <div style={{ width: 34, height: 34, flex: 'none', borderRadius: '50%', background: you ? color.gold : color.ink, color: you ? color.ink : color.card,
-                border: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 19 }}>
+              <div style={{ width: tight ? 24 : 28, height: tight ? 24 : 28, flex: 'none', borderRadius: '50%', background: you ? color.gold : color.ink, color: you ? color.ink : color.card,
+                border: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 16 }}>
                 {(p.name.trim()[0] ?? '?').toUpperCase()}
               </div>
-              <div style={{ flex: 1, minWidth: 0, fontFamily: font.display, fontSize: 21, letterSpacing: '.03em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {p.name.toUpperCase()}
+              <div style={{ flex: 1, minWidth: '2.6em', fontFamily: font.display, fontSize: tight ? 17 : 19, letterSpacing: '.03em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {you ? 'YOU' : p.name.toUpperCase()}
               </div>
-              {you || p.isHost ? (
-                <div style={{ flex: 'none', background: color.ink, color: color.card, fontFamily: font.body, fontWeight: 700, fontSize: 11, letterSpacing: '.06em', padding: '3px 6px' }}>
-                  {[you ? 'YOU' : '', p.isHost ? 'HOST' : ''].filter(Boolean).join(' · ')}
+              {p.isHost || p.viaList || away ? (
+                <div style={{ flex: 'none', border: '1.5px solid ' + color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 9, letterSpacing: '.03em', padding: '2px 3px', whiteSpace: 'nowrap' }}>
+                  {away ? 'AWAY' : p.isHost ? 'HOST' : 'VIA OPEN ROOMS'}
                 </div>
               ) : null}
-              <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 12.5, color: away ? color.ink : color.muted }}>
-                {away ? 'AWAY' : '✓ Here'}
-              </div>
             </div>
           )
         })}
-        {Array.from({ length: open }, (_, i) => (
-          <div key={'open' + i} style={{ flex: '1 1 0', minHeight: 44, maxHeight: 62, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '0 12px',
-            border: '2px dashed ' + onGround.dash, borderRadius: 5, color: onGround.muted }}>
-            <div style={{ fontFamily: font.display, fontSize: 18, letterSpacing: '.04em' }}>SEAT OPEN</div>
-            {i === 0 ? <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5 }}>Share the code to fill it</div> : null}
+        {open > 0 ? (
+          <div style={{ minWidth: 0, display: 'flex', alignItems: 'center', padding: '0 10px', border: '2px dashed ' + (jld ? color.mutedOnInk : onGround.dash), borderRadius: 5,
+            color: jld ? color.mutedOnInk : onGround.muted, fontFamily: font.body, fontWeight: 600, fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            Seat {seats.length + 1} is open{listing?.state === 'on' ? ' · listed' : ''}
           </div>
-        ))}
+        ) : null}
       </div>
-
-      {/* Open rooms: the listing switch (host) or the read-only listed row, first above the settings */}
-      <ListingRow skin={jld ? DC_LISTING_NIGHT : DC_LISTING} style={{ flex: 'none', minHeight: 56 }} />
-      {/* The set, and Justice League Dark's length: the host's to choose */}
-      {/* the Rework is a game of its own (gameType 'dcRework'): no set to choose */}
-      {rework ? null : <Segments label="Choose the set" readOnly={!dcAmHost} height={44} night={jld}
-        items={[{ id: 'base', label: 'BASE SET', on: !jld }, { id: 'jld', label: 'JUSTICE LEAGUE DARK', on: jld }]}
-        onPick={id => void choose(id as DcSet)} />}
-      {jld ? (
-        <Segments label="Game length" readOnly={!dcAmHost} height={52} night
-          items={lengths.map(([id, label, sub]) => ({ id, label, sub, on: (gs.length ?? 'standard') === id }))}
-          onPick={id => void choose('jld', id as DcLength)} />
-      ) : null}
-      {/* the base set: Blackest Night, and how heroes are given out (the expansion always drafts) */}
-      {!jld && !rework ? <>
-        <Segments label="Expansion" readOnly={!dcAmHost} height={44} night={false}
-          items={[{ id: 'off', label: 'NO EXPANSION', on: !gs.bn }, { id: 'bn', label: 'BLACKEST NIGHT', sub: '+46 cards · 2 heroes', on: !!gs.bn }]}
-          onPick={id => void chooseBase({ bn: id === 'bn' })} />
-        <Segments label="Heroes" readOnly={!dcAmHost || !!gs.bn} height={44} night={false}
-          items={[{ id: 'dealt', label: 'HEROES DEALT', on: !drafting }, { id: 'draft', label: 'HERO DRAFT', sub: 'first pick plays last', on: drafting }]}
-          onPick={id => void chooseBase({ draft: id === 'draft' })} />
-      </> : null}
-      {!dcAmHost && !rework ? <div style={{ flex: 'none', marginTop: -4, fontFamily: font.body, fontWeight: 600, fontSize: 12, color: onGround.muted }}>The host picks the set</div> : null}
 
       {error ? <div role="alert" style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 13, color: color.stamp }}>{error}</div> : null}
 
@@ -190,6 +201,91 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
     </DcNight.Provider>
   )
 }
+
+/** BASE GAME / JUSTICE LEAGUE DARK (44, two halves): the chosen half ink (JLD: mystic) with a tick. */
+function GameSwitch({ jld, readOnly, onPick }: { jld: boolean; readOnly: boolean; onPick: (set: DcSet) => void }) {
+  const half = (on: boolean, mystic: boolean): React.CSSProperties => ({
+    flex: 1, minWidth: 0, border: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '0 6px', whiteSpace: 'nowrap', overflow: 'hidden',
+    fontFamily: font.display, fontSize: 19, letterSpacing: '.04em', cursor: readOnly ? 'default' : 'pointer',
+    background: on ? (mystic ? night.mysticDeep : color.ink) : color.card, color: on ? color.card : color.ink,
+  })
+  return (
+    <div role="radiogroup" aria-label="The game" style={{ flex: 'none', height: 44, display: 'flex', border: '2.5px solid ' + color.ink, borderRadius: 6, boxShadow: '3px 3px 0 ' + (jld ? '#000' : color.ink), overflow: 'hidden' }}>
+      <button role="radio" aria-checked={!jld} disabled={readOnly} onClick={readOnly || !jld ? undefined : () => onPick('base')} style={half(!jld, false)}>{!jld ? '✓ ' : ''}BASE GAME</button>
+      <button role="radio" aria-checked={jld} disabled={readOnly} onClick={readOnly || jld ? undefined : () => onPick('jld')} style={{ ...half(jld, true), borderLeft: '2px solid ' + color.ink }}>{jld ? '✓ ' : ''}JUSTICE LEAGUE DARK</button>
+    </div>
+  )
+}
+
+/** One tile of the add-on shelf: added (ink border and header, gold ✓), not added (+), or coming soon (dashed). */
+function AddOn({ name, line, added, soon, tight, readOnly, onToggle }: {
+  name: string; line: string; added?: boolean; soon?: boolean; tight: boolean; readOnly?: boolean; onToggle?: () => void
+}) {
+  const tap = !soon && !readOnly && onToggle
+  return (
+    <button type="button" aria-pressed={soon ? undefined : !!added} disabled={!tap} onClick={tap ? onToggle : undefined}
+      style={{ minWidth: 0, padding: 0, textAlign: 'left', display: 'flex', flexDirection: 'column', background: color.card, color: color.ink, borderRadius: 5, overflow: 'hidden',
+        border: (added ? 3 : 2) + 'px ' + (soon ? 'dashed' : 'solid') + ' ' + color.ink, boxShadow: soon ? 'none' : shadow.tile, cursor: tap ? 'pointer' : 'default' }}>
+      <div style={{ flex: 'none', alignSelf: 'stretch', height: 34, display: 'flex', alignItems: 'center', gap: 4, padding: '0 5px 0 7px', background: added ? color.ink : 'transparent', color: added ? color.card : color.ink,
+        borderBottom: (soon ? '2px dashed ' : '2px solid ') + color.ink }}>
+        {added ? <LanternRingMark size={14} /> : null}
+        <span style={{ flex: 1, minWidth: 0, fontFamily: font.display, fontSize: 17, letterSpacing: '.03em', lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</span>
+        {soon ? null : (
+          <span aria-hidden style={{ width: 24, height: 24, flex: 'none', borderRadius: '50%', border: '2px solid ' + color.ink, background: added ? color.gold : color.white, color: color.ink,
+            display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 15 }}>{added ? '✓' : '+'}</span>
+        )}
+      </div>
+      <div style={{ alignSelf: 'stretch', padding: '6px 8px 7px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {tight ? null : <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, lineHeight: 1.25, color: soon ? color.muted : color.ink }}>{line}</span>}
+        <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: tight ? 9.5 : 10.5, letterSpacing: tight ? '.03em' : '.07em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {soon ? 'COMING SOON' : added ? 'ADDED · 50 CARDS · 4 HEROES' : '50 CARDS · 4 HEROES'}
+        </span>
+      </div>
+    </button>
+  )
+}
+
+/** A lobby switch (52): name, a line, and the switch 46 × 28 (off: white track, knob left; on: gold, ink knob right,
+ *  ON). Guests see it at 55%, not tappable. */
+function LobbySwitch({ name, line, on, readOnly, night: dark, onToggle }: { name: string; line: string; on: boolean; readOnly: boolean; night: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} disabled={readOnly} onClick={readOnly ? undefined : onToggle}
+      style={{ flex: 1, minWidth: 0, height: 52, display: 'flex', alignItems: 'center', gap: 6, padding: '0 8px', textAlign: 'left', background: color.card, color: color.ink,
+        border: '2px solid ' + color.ink, borderRadius: 5, boxShadow: dark ? '2px 2px 0 #000' : shadow.tile, opacity: readOnly ? 0.55 : 1, cursor: readOnly ? 'default' : 'pointer' }}>
+      <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <span style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.03em', lineHeight: 1, whiteSpace: 'nowrap' }}>{name}</span>
+        <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 11, lineHeight: 1.15 }}>{line}</span>
+      </span>
+      <span aria-hidden style={{ position: 'relative', width: 46, height: 28, flex: 'none', borderRadius: 14, border: '2px solid ' + color.ink, background: on ? color.gold : color.white, boxSizing: 'border-box' }}>
+        {on ? <span style={{ position: 'absolute', left: 5, top: 5, fontFamily: font.body, fontWeight: 700, fontSize: 9.5, lineHeight: 1 }}>ON</span> : null}
+        <span style={{ position: 'absolute', top: 2, left: on ? 20 : 2, width: 20, height: 20, borderRadius: '50%', background: on ? color.ink : color.card, border: '2px solid ' + color.ink, boxSizing: 'border-box' }} />
+      </span>
+    </button>
+  )
+}
+
+/** OPEN ROOM: the Open rooms listing as a lobby switch (the host's; read-only for everyone else). */
+function OpenRoomSwitch({ night: dark }: { night: boolean }) {
+  const listing = useListing()
+  if (!listing) return null
+  const on = listing.state !== 'off'
+  const line = listing.state === 'on' ? 'Listed · anyone can join' : listing.state === 'off' ? 'Not listed' : CHIP_TEXT[listing.state]
+  return <LobbySwitch name="OPEN ROOM" line={line} on={on} readOnly={!listing.isHost} night={dark} onToggle={listing.toggle} />
+}
+
+/** LISTED (24, ink, gold dot) in the room code box's corner, on every phone while the room is listed. */
+function DcListedChip() {
+  const listing = useListing()
+  if (!listing || listing.state === 'off') return null
+  return (
+    <span role="status" style={{ marginBottom: 6, display: 'inline-flex', alignItems: 'center', gap: 5, height: 24, padding: '0 9px 0 6px',
+      borderRadius: 12, background: color.ink, color: color.card, fontFamily: font.body, fontWeight: 700, fontSize: 11, letterSpacing: '.06em', whiteSpace: 'nowrap', flex: 'none' }}>
+      <span aria-hidden style={{ width: 10, height: 10, borderRadius: '50%', background: listing.state === 'on' ? color.gold : color.muted, border: '1.5px solid ' + color.card }} />
+      {CHIP_TEXT[listing.state].toUpperCase()}
+    </span>
+  )
+}
+
 
 /** A segmented control: one bordered strip, the chosen segment filled (gold for the base set, mystic for the night
  *  edition). Read-only for guests. */
@@ -214,25 +310,25 @@ function Segments({ label, items, onPick, readOnly, height, night: dark }: {
 
 /** The room code as big as design drew it (96), smaller when it doesn't fit the box: a wide code (W, M) ran off a
  *  375-wide phone. Measured again on a resize and once the fonts load. */
-function FitCode({ code }: { code: string }) {
+function FitCode({ code, max: big = 96 }: { code: string; max?: number }) {
   const box = useRef<HTMLDivElement>(null)
   const text = useRef<HTMLSpanElement>(null)
-  const [size, setSize] = useState(96)
+  const [size, setSize] = useState(big)
   useLayoutEffect(() => {
     const fit = () => {
       const b = box.current, t = text.current
       if (!b || !t) return
       // the text's width at 96, from its width at the size it has now
       const at96 = t.getBoundingClientRect().width * 96 / parseFloat(getComputedStyle(t).fontSize)
-      setSize(Math.min(96, Math.floor(96 * b.clientWidth / at96)))
+      setSize(Math.min(big, Math.floor(96 * b.clientWidth / at96)))
     }
     fit()
     void document.fonts?.ready.then(fit)
     window.addEventListener('resize', fit)
     return () => window.removeEventListener('resize', fit)
-  }, [code])
+  }, [code, big])
   return (
-    <div ref={box} style={{ fontFamily: font.display, fontSize: size, lineHeight: 0.95, letterSpacing: '.14em', whiteSpace: 'nowrap', minHeight: 96 * 0.95,
+    <div ref={box} style={{ fontFamily: font.display, fontSize: size, lineHeight: 0.95, letterSpacing: '.14em', whiteSpace: 'nowrap', minHeight: big * 0.95,
       display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <span ref={text} style={{ paddingLeft: '.14em' }}>{code}</span>
     </div>

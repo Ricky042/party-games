@@ -38,6 +38,9 @@ import { Mark, SeatDisc } from '../components/dc/rework/parts'
 import type { MarkId } from '../components/dc/rework/parts'
 import { CoverBand, PackBar, PriceLine, RwHandView, RwPackView, RwReadView, RwToast, RwWatchView, litNote } from '../components/dc/rework/RwViews'
 import type { RwChipData, RwSeat, RwSlot, RwTableCard } from '../components/dc/rework/RwViews'
+import { BlackLanternView, CryptPickerView, DiscardSheet, PileRail, RisePayView, RoseBand, SurveilView } from '../components/dc/BnViews'
+import { CryptMark } from '../components/dc/bnMarks'
+import { VpMark } from '../components/dc/marks'
 import { RwAttackView, RwCardCall, RwDraftView, RwRevealView, RwStartView } from '../components/dc/rework/RwTakeovers'
 import type { RwAttackProps } from '../components/dc/rework/RwTakeovers'
 import { RwBackstoriesView, RwKeywordsView, RwMenuView, RwPilesView, RwPlayerView } from '../components/dc/rework/RwSheets'
@@ -50,7 +53,7 @@ import { dcCard } from '../data/dcCards'
 import {
   answerDc, attackOn, baseId, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
   settleDc, superVillainCost, trackSettler, dcAbilities, activateDcAbility, transformReady, transformSource, vpOf, waitingOn,
-  pipsPlayed, priceOf, draftOf, draftPool,
+  pipsPlayed, priceOf, draftOf, draftPool, threshold, thresholdLine,
 } from '../utils/dcLogic'
 
 type GameHook = ReturnType<typeof useGame>
@@ -93,6 +96,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
     heroOf: pid => gs?.players[pid]?.hero ?? '',
     nameOf: pid => gs?.players[pid]?.name ?? '',
     night: gs?.set === 'jld',
+    cryptOf: inst => (gs?.bn ? Object.keys(gs.players).find(pid => (gs.players[pid].crypt ?? []).includes(inst)) : undefined),
   })
   // The motion monitor (components/dc/motion/monitor.tsx): in solo test mode, the lab, or with ?dcmotion
   const [watch] = useState(() => (!!lab && lab.monitor !== false) || game.isSoloMode || motionDebug())
@@ -128,9 +132,12 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
             <DcGameBody game={game} motion={motion.api} initialView={lab?.view} takeover={takeover} picks={picks} onLog={openLog} onCovered={setCovered} />
           </Profiler>
         ) : <DcGameBody game={game} motion={motion.api} initialView={lab?.view} takeover={takeover} picks={picks} onLog={openLog} onCovered={setCovered} />}
+        {/* Blackest Night's flips: inside the motion root, whose animations they use */}
+        {gs?.bn ? <BnFlips gs={gs} me={me} /> : null}
       </MotionRoot>
       {gs ? <TableNews gs={gs} me={me} takeover={takeover} picks={picks} motionLeft={motion.api.timeLeft} /> : null}
-      {gs && talk.enabled ? <TalkLayer talk={talk} players={players} seatOrder={gs.seatOrder} me={me} covered={covered} /> : null}
+      {/* not over the hero draft: it has no seats for the bubbles and the tip to point at */}
+      {gs && gs.turn && talk.enabled ? <TalkLayer talk={talk} players={players} seatOrder={gs.seatOrder} me={me} covered={covered} /> : null}
       {talk.enabled && talk.picker.open ? <EmotePicker hero={myHero} heroName={rwTalk ? 'Your rookie' : heroName(myHero ?? '')} coolLeft={talk.picker.coolLeft} onSend={talk.picker.send} onClose={talk.picker.close}
         tab={talk.picker.tab} onTab={talk.picker.setTab} /> : null}
       {logOpen && gs ? <LogSheet turns={logTurns(gs)} onClose={() => setLogOpen(false)}
@@ -219,6 +226,11 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   viewRef.current = view
   const [zoom, setZoom] = useState<{ inst: string; from: 'hand' | 'lineUp' | 'kick' | 'superVillain' | 'look'; index?: number } | null>(null)
   const [sheet, setSheet] = useState<{ kind: 'piles'; tab: string } | { kind: 'player'; pid: string } | { kind: 'zone'; tab: string } | null>(null)
+  // Blackest Night: the discard pile opened over the hand (3b), and Rise's pay step (3c)
+  const [pileOpen, setPileOpen] = useState(false)
+  const [risePay, setRisePay] = useState<{ inst: string; sel: string | null } | null>(null)
+  // Surveil (4a): this question's cards back on top, in order, and those moved into the pile
+  const [surv, setSurv] = useState<{ id: number; top: string[]; binned: string[] } | null>(null)
   const [selected, setSelected] = useState<string[]>([])
   const [choiceTab, setChoiceTab] = useState('')
   const [leaving, setLeaving] = useState(false)
@@ -621,6 +633,20 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     rwPass.current = { step, copies: step === 'draft1' && kept ? keepCopies([...document.querySelectorAll<HTMLElement>('[data-dc^="hand:"]')].filter(el => el.dataset.dc !== 'hand:' + kept)) : rwPass.current.copies }
   }, [gs, me])
 
+  // Blackest Night (SPEC §5, Threshold on): when yours comes on, each Threshold tag in your hand turns gold, 60 apart,
+  // once the gauge has flooded; `thFlash` holds while that plays
+  const thOn = !!gs?.bn && !!gs.turn && threshold(gs, me)
+  const thWas = useRef(thOn)
+  const [thFlash, setThFlash] = useState(false)
+  useEffect(() => {
+    const was = thWas.current
+    thWas.current = thOn
+    if (!thOn || was) return
+    setThFlash(true)
+    const id = window.setTimeout(() => setThFlash(false), 1600)
+    return () => window.clearTimeout(id)
+  }, [thOn])
+
   // ── Justice League Dark · 02 · Characters dealt: everyone keeps one before the first turn ──
   if (gs && gs.set === 'jld' && !gs.turn) {
     const pend = gs.pending
@@ -698,16 +724,22 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const mine = gs.pending?.prompts[me]
     const myPick = !!mine && !gs.pending?.answers[me]
     const at = d.order.indexOf(me)
-    const order = d.order.map((id, i) => ({ id, name: gs.players[id]?.name ?? '', picking: id === d.picking, you: id === me, plays: nth(n - i),
-      ...(gs.players[id]?.hero ? { hero: heroName(gs.players[id].hero) } : {}) }))
+    const p0 = gs.players[me]
+    const order = d.order.map((id, i) => ({ id, name: gs.players[id]?.name ?? '', picking: id === d.picking, you: id === me, plays: nth(n - i), last: i === n - 1,
+      ...(gs.players[id]?.hero ? { hero: heroName(gs.players[id].hero), heroId: gs.players[id].hero } : {}) }))
     const takenBy: Record<string, string> = Object.fromEntries(gs.seatOrder.filter(id => gs.players[id].hero).map(id => [gs.players[id].hero, id === me ? 'You' : gs.players[id].name]))
-    const heroes = draftPool(gs).map(id => ({ id, name: heroName(id), text: heroText(id), ...(takenBy[id] ? { takenBy: takenBy[id] } : {}) }))
-    const note = at < 0 ? 'The first to pick plays last.' : `The first to pick plays last. You pick ${nth(at + 1).toLowerCase()} and play ${nth(n - at).toLowerCase()}.`
-    const picker = d.picking ? (gs.players[d.picking]?.name ?? '').toUpperCase() : ''
+    const pool = draftPool(gs)
+    const heroes = pool.map(id => ({ id, name: heroName(id), text: heroText(id), ...(id.startsWith('bn') ? { bn: true } : {}), ...(takenBy[id] ? { takenBy: takenBy[id] } : {}) }))
+    const note = `${pool.length} heroes for ${n} players · one goes back in the box`
+    const picker = d.picking ? (gs.players[d.picking]?.name ?? '') : ''
+    const mineHero = p0?.hero ? heroName(p0.hero) : ''
+    // the cover always shows a hero: the one tapped, else your own, else the first still on the rack
+    const shownHero = charPick || p0?.hero || heroes.find(h => !h.takenBy)?.id || null
     return (
-      <DraftView seats={seats} order={order} heroes={heroes} selected={charPick} onSelect={setCharPick} myPick={myPick} note={note}
-        waiting={d.picking && isAway(d.picking) ? `${picker} IS AWAY · WAITING` : `${picker} IS PICKING`}
-        onPick={() => { const h = charPick; if (h && !takenBy[h]) { setCharPick(null); void save(s => answerDc(s, me, { cards: [], option: h })) } }} />
+      <DraftView seats={seats} order={order} heroes={heroes} selected={shownHero} onSelect={setCharPick} myPick={myPick} note={note}
+        youPlay={at < 0 ? undefined : nth(n - at)}
+        waiting={d.picking && isAway(d.picking) ? `${picker} is away · waiting` : `${picker} is picking${mineHero ? ' · you have ' + mineHero : ''}`}
+        onPick={() => { const h = charPick || shownHero; if (h && !takenBy[h]) { setCharPick(null); void save(s => answerDc(s, me, { cards: [], option: h })) } }} />
     )
   }
   if (!gs || !gs.turn) return null
@@ -725,6 +757,10 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const pips = rework ? [...pipsPlayed(gs)].map(s => s[0].toUpperCase() + s.slice(1)) : []
   /** a card's face as its owner has it: the Rework's counters and Mods on it */
   const face = (owner: string, inst: string) => (rework ? rwFace(gs, owner, inst) : faceOf(inst))
+  /** your own hand's tiles: Blackest Night's Threshold tags go gold while yours is on, and show your line when it isn't 7 */
+  const thTagged = thFlash ? p.hand.filter(c => /Threshold —/.test(cardOf(c).text)) : []
+  const myHandFace = (inst: string) => (gs.bn ? { ...face(me, inst), threshold: { on: threshold(gs, me), line: thresholdLine(gs, me),
+    ...(thTagged.includes(inst) ? { flash: 600 + 60 * thTagged.indexOf(inst) } : {}) } } : face(me, inst))
 
   // ── Pieces every view uses ──
   const played: TableCard[] = t.playedInsts.filter(inst => cardOf(inst).type !== 'location' && !cardOf(inst).ongoing
@@ -1191,10 +1227,6 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     <LocationChips locations={[...p.locations.map(l => face(me, l)), ...(p.aside ?? []).map(a => ({ ...faceOf(a), name: faceOf(a).name + ' · Ritual' }))]}
       onOpen={id => { const inst = [...p.locations, ...(p.aside ?? [])].find(l => baseId(l) === id); if (inst) setZoom({ inst, from: 'look' }) }} label={['IN FRONT', 'OF YOU']}
       before={myTurn ? dcAbilities(gs, me).map(a => <AbilityChip key={a.key} a={a} onUse={key => { motion.finish(); void save(s => activateDcAbility(s, me, key)) }} />) : null} />
-  ) : gs.bn ? (
-    // Blackest Night: Cycling and Flashback as abilities, before the Locations
-    <LocationChips locations={locations} onOpen={openLocation}
-      before={myTurn ? dcAbilities(gs, me).map(a => <AbilityChip key={a.key} a={a} onUse={key => { motion.finish(); void save(s => activateDcAbility(s, me, key)) }} />) : null} />
   ) : undefined
   const medalFill = (pid: string) => {
     const top = Math.max(0, ...gs.seatOrder.map(id => vpOf(gs.players[id].scorePile)))
@@ -1213,7 +1245,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   // ── 1c · Heroes dealt, once, at the start ──
   if (!dealtSeen && p.hero) {
     return (
-      <HeroesDealtView hero={p.hero as HeroId} heroName={heroName(p.hero)} ability={heroText(p.hero)} {...(gs.bn || gs.draft ? { title: 'HEROES DRAFTED!' } : {})}
+      <HeroesDealtView hero={p.hero as HeroId} heroName={heroName(p.hero)} ability={heroText(p.hero)}
+        {...(gs.draft ? { title: 'HEROES DRAFTED!', plays: playsNth(gs, me) } : {})}
         others={gs.seatOrder.filter(id => id !== me).map(id => `${gs.players[id].name.toUpperCase()} · ${heroName(gs.players[id].hero).toUpperCase()}`)}
         onGo={() => setDealtSeen(true)} />
     )
@@ -1380,6 +1413,61 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     )
   }
 
+  // ── S5 · Surveil (Blackest Night, frames 4a, 4b): one screen for both of the engine's questions ──
+  const survQ = mine && mine.pending.cont.card === '_bn' && mine.pending.cont.step === 'surveil' ? mine.pending : null
+  if (prompt && survQ && !peek && !held) {
+    takeover.current = true
+    const st0 = surv && surv.id === survQ.id ? surv : { id: survQ.id, top: [...prompt.cards], binned: [] as string[] }
+    const src = (survQ.cont.data?.src as string) ?? askingCardOf(prompt)
+    const payers = [...(['bnGanthet', 'bnScar'].includes(baseId(src)) ? [cardOf(src).name] : []), ...(gs.players[me]?.hero === 'bnAtom' && gs.turn?.pid === me ? ['The Atom'] : [])]
+    const move = (k: string) => setSurv(st0.top.includes(k) ? { ...st0, top: st0.top.filter(x => x !== k), binned: [...st0.binned, k] } : { ...st0, binned: st0.binned.filter(x => x !== k), top: [...st0.top, k] })
+    const swap = (i: number, j: number) => { const top = [...st0.top]; [top[i], top[j]] = [top[j], top[i]]; setSurv({ ...st0, top }) }
+    const readInst = reading === 'source' ? src : reading && prompt.cards.includes(reading) ? reading : null
+    return (
+      <>
+      {readInst ? (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 48 }}>
+          <CardView card={faceOf(readInst, false)} power={t?.power ?? 0} onBack={() => setReading(null)} where={reading === 'source' ? 'THE CARD ASKING' : 'THE TOP OF YOUR DECK'} />
+        </div>
+      ) : null}
+      <SurveilView source={faceOf(src, false)} n={prompt.cards.length} cards={prompt.cards.map(c => ({ key: c, card: faceOf(c) }))} top={st0.top} binned={st0.binned}
+        pile={p.discard.length} line={thresholdLine(gs, me)} per={payers.length} payLabel={payers.join(' + ').toUpperCase() || undefined}
+        onMove={move} onSwap={swap} onRead={setReading}
+        onDone={() => {
+          const order = st0.top, out = st0.binned
+          setSurv(null)
+          // the pile's question, then (when two or more go back) the order's, in one write
+          void save(s => {
+            const a = answerDc(s, me, { cards: out })
+            if (!a) return null
+            const q = a.pending?.prompts[me]
+            return q && !a.pending?.answers[me] && a.pending?.cont.card === '_bn' && a.pending.cont.step === 'surveilled' ? answerDc(a, me, { cards: order }) ?? a : a
+          })
+        }} />
+      </>
+    )
+  }
+
+  // ── S5 · Choosing from Crypts (Blackest Night, frames 5a, 5b): Kid Eternity, Book of the Black, Nekron ──
+  const cryptQ = mine && ['bnKidEternity', 'bnBookOfTheBlack', 'bnNekron'].includes(mine.pending.cont.card) && mine.pending.cont.step === 'play2' ? mine.pending : null
+  if (prompt && cryptQ && !peek && !held) {
+    takeover.current = true
+    const kid = cryptQ.cont.card === 'bnKidEternity'
+    const src = askingCardOf(prompt)
+    // yours first, then round the table
+    const order = [me, ...gs.seatOrder.filter(id => id !== me)]
+    const stones = order.map(id => ({ id, name: gs.players[id]?.name ?? '', you: id === me, cards: (gs.players[id]?.crypt ?? []).map(c => ({ key: c, card: faceOf(c) })) }))
+    const toggle = (key: string) => setSelected(s => (s.includes(key) ? s.filter(k => k !== key) : prompt.max === 1 ? [key] : s.length >= prompt.max ? s : [...s, key]))
+    if (reading === 'source') {
+      return <div style={{ position: 'fixed', inset: 0, zIndex: 48 }}><CardView card={faceOf(src, false)} power={t?.power ?? 0} onBack={() => setReading(null)} where="THE CARD ASKING" /></div>
+    }
+    return (
+      <CryptPickerView source={faceOf(src, false)} max={prompt.max} stones={stones} can={key => prompt.cards.includes(key)}
+        rule={kid ? 'Heroes only' : 'Not a Location'} why={kid ? 'NOT A HERO' : 'LOCATION'} waiting={kid ? 'Pick a Hero to play' : 'Pick a card to play'}
+        selected={selected} onToggle={toggle} onRead={() => setReading('source')} onPlay={() => void answerMe({ cards: selected })} />
+    )
+  }
+
   // ── S5 · A choice a card asks for ──
   if (prompt && !peek && !held) {
     takeover.current = true
@@ -1504,6 +1592,16 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       { id: 'discard', label: 'Discard', cards: group(p.discard), note: p.discard.length ? `Top card: ${cardOf(p.discard[p.discard.length - 1]).name}. Others see only that one.` : undefined },
       { id: 'deck', label: 'Deck', cards: group(p.deck), note: 'Your deck, in no order: what’s left to draw before the next shuffle.' },
       ...(p.underHero.length ? [{ id: 'under', label: 'Under hero', cards: group(p.underHero), note: 'Atrocitus put these under your hero. They go back on top of your deck when he’s defeated.' }] : []),
+      // Blackest Night (frame 8a): your Crypt, as it died, and its VP
+      ...(gs.bn ? [{ id: 'crypt', label: 'Crypt', cards: group(p.crypt ?? []),
+        note: 'A Weakness you destroy goes back to its stack, not here. Kid Eternity, Book of the Black and Nekron can play from any player’s Crypt.',
+        caption: (
+          <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', background: color.white, border: '2px solid ' + color.ink, boxShadow: '3px 3px 0 ' + color.ink }}>
+            <CryptMark size={24} />
+            <span style={{ flex: 1, fontFamily: font.body, fontWeight: 700, fontSize: 13, lineHeight: 1.25 }}>{(p.crypt ?? []).length ? 'Face up in front of you. These still count at the end.' : 'Nothing in your Crypt yet.'}</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.display, fontSize: 24 }}><VpMark size={20} />{vpOf(p.crypt ?? [])}</span>
+          </div>
+        ) }] : []),
     ]
     return (
       <>
@@ -1541,7 +1639,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       <PlayerView seats={seats} name={q.name} hero={(q.hero || undefined) as HeroId | undefined} heroName={heroName(q.hero)} ability={heroText(q.hero)} frozen={!!q.heroDown}
         deck={q.deck.length} hand={q.hand.length} discard={q.discard.length} locations={q.locations.map(l => faceOf(l))} discardTop={top ? faceOf(top) : null}
         scorePile={jld ? { cards: q.scorePile.map(c => faceOf(c)), vp: vpOf(q.scorePile) } : undefined}
-        onCard={id => { const inst = [...q.locations, ...q.discard, ...q.scorePile].find(c => baseId(c) === id); if (inst) setZoom({ inst, from: 'look' }) }}
+        {...(gs.bn ? { bn: { crypt: (q.crypt ?? []).map(c => faceOf(c)), line: thresholdLine(gs, sheet.pid) } } : {})}
+        onCard={id => { const inst = [...q.locations, ...q.discard, ...q.scorePile, ...(q.crypt ?? [])].find(c => baseId(c) === id); if (inst) setZoom({ inst, from: 'look' }) }}
         onBack={() => setSheet(null)} mute={muteRow(sheet.pid)} />
     )
   }
@@ -1572,15 +1671,27 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           void save(s => endTurn(s, me))
         }} />
     )
+    // Blackest Night: Rise's pay step (3c), from the discard pile's RISE
+    if (risePay && gs.bn) {
+      const src = faceOf(risePay.inst, false)
+      return (
+        <RisePayView source={src} does={riseDoes(risePay.inst)} pile={p.discard.length} selected={risePay.sel}
+          hand={p.hand.map(c => ({ key: c, card: myHandFace(c) }))} onToggle={key => setRisePay(r => (r ? { ...r, sel: r.sel === key ? null : key } : r))}
+          onRead={key => setZoom({ inst: key, from: 'look' })} onBack={() => setRisePay(null)}
+          onPay={() => { const r = risePay; if (!r?.sel) return; setRisePay(null); setPileOpen(false); motion.finish(); void save(s => activateDcAbility(s, me, 'rise:' + r.inst + '|' + r.sel)) }} />
+      )
+    }
     const handEl = (
       <HandView seats={seats} onSeat={onSeat} played={played} power={t.power} note={note} compact={compact} onLog={() => onLog(true)}
         playingAll={playingAll} onPlayAll={playingAll || (can && !busy && p.hand.filter(c => jld ? baseId(c) !== 'weaknessJld' : true).length >= 2) ? () => setPlayingAll(x => !x) : undefined}
-        hand={p.hand.map(c => ({ key: c, card: jld ? { ...faceOf(c), ...footOf(gs, me, c) } : face(me, c) }))} onCard={key => { motion.finish(); motion.zoomFrom(A.hand(key)); setZoom({ inst: key, from: 'hand' }) }}
+        hand={p.hand.map(c => ({ key: c, card: jld ? { ...faceOf(c), ...footOf(gs, me, c) } : myHandFace(c) }))} onCard={key => { motion.finish(); motion.zoomFrom(A.hand(key)); setZoom({ inst: key, from: 'hand' }) }}
         chipRow={myChips} toast={toastEl} medal={myMedal} handGap={sealGap} handGlow={glowKey}
         deck={p.deck.length} discard={p.discard.length} onRack={() => turnPage('rack')}
         discardTop={p.discard.length ? faceOf(p.discard[p.discard.length - 1]) : null} rackNew={jld ? rackNew : 0}
         locations={locations} onLocation={openLocation} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo}
-        underHero={underCards} onUnder={readUnder} handScroll={handScroll} />
+        underHero={underCards} onUnder={readUnder} handScroll={handScroll}
+        pileRail={gs.bn ? <PileRail discard={p.discard.length} line={thresholdLine(gs, me)} rise={p.discard.filter(c => cardOf(c).rise).length} crypt={(p.crypt ?? []).length}
+          onPile={() => setPileOpen(true)} onCrypt={() => setSheet({ kind: 'piles', tab: 'crypt' })} /> : undefined} />
     )
     // The page you're turning to slides over the one you're leaving, which stays drawn underneath (taps off) until it's
     // covered. The wrapper is always there, so ending the slide doesn't remount the page.
@@ -1592,6 +1703,10 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         <div key="page" data-dc="page" style={{ position: 'relative', zIndex: 1, boxShadow: under ? '0 0 22px rgba(0,0,0,.45)' : undefined }}>
           {view === 'rack' ? rackEl : handEl}
         </div>
+        {pileOpen && gs.bn ? (
+          <DiscardSheet cards={[...p.discard].map(c => ({ key: c, card: faceOf(c) }))} line={thresholdLine(gs, me)} mine canRise={myTurn && can} handCount={p.hand.length}
+            onRise={key => setRisePay({ inst: key, sel: null })} onRead={key => setZoom({ inst: key, from: 'look' })} onClose={() => setPileOpen(false)} onUndo={onUndo} />
+        ) : null}
       </>
     )
   }
@@ -1756,4 +1871,46 @@ function othersLine(st: DcState, me: string, isAway: (id: string) => boolean): s
     else parts.push(`${name} is deciding`)
   }
   return parts.join(' · ')
+}
+
+/** Where pid plays in the first round (1ST…), counted round the table from the first turn's player: the draft's order. */
+function playsNth(st: DcState, pid: string): string | undefined {
+  const first = st.turn?.pid
+  if (!first) return undefined
+  const seats = st.seatOrder
+  const k = (seats.indexOf(pid) - seats.indexOf(first) + seats.length) % seats.length
+  return ['1ST', '2ND', '3RD', '4TH', '5TH'][k]
+}
+
+/** What a Rise card will do, for Rise's pay step (3c): its effect from the pile, then where it goes. */
+function riseDoes(inst: string): string {
+  const c = cardOf(inst)
+  const fx = c.text.split('\n').filter(l => !/^Rise\.$/.test(l)).map(l => l.replace(/\.$/, '')).join(', ')
+  const then = c.blBack ? 'it flips to its Black Lantern side, into your hand' : 'it goes to your Crypt'
+  return `Plays from your discard pile: ${fx.charAt(0).toLowerCase() + fx.slice(1)}. Then ${then}.`
+}
+
+/** Blackest Night's flips (frames 6a, 6b): each new `rebirth` in the log, one at a time: its owner gets the takeover,
+ *  everyone else the band. A flip from before this phone joined isn't replayed. */
+function BnFlips({ gs, me }: { gs: DcState; me: string }) {
+  const seen = useRef(gs.log.reduce((m, e) => Math.max(m, e.n), 0))
+  const [flip, setFlip] = useState<DcState['log'][number] | null>(null)
+  useEffect(() => {
+    if (flip) return
+    const next = gs.log.find(e => e.kind === 'rebirth' && e.n > seen.current)
+    if (next) { seen.current = next.n; setFlip(next) }
+  }, [gs.log, flip])
+  if (!flip?.card || !flip.to) return null
+  const front = faceOf(flip.card, false)
+  const back = faceOf(flip.to + '#' + flip.card.split('#')[1], false)
+  const owner = gs.players[flip.by]?.name ?? ''
+  if (flip.by === me) {
+    return <BlackLanternView key={flip.n} front={front} back={back} onDone={() => setFlip(null)}
+      caption={`Your ${front.name} was destroyed. It comes back to your hand as its other side.`} />
+  }
+  // what destroyed it: the last card its owner played before it fell (itself, after a Rise)
+  const cause = [...gs.log].reverse().find(e => e.n < flip.n && (e.kind === 'play' || e.kind === 'replay') && e.card)
+  const how = !cause?.card ? 'Destroyed' : cause.card === flip.card ? 'Destroyed as it rose' : `Destroyed by ${gs.players[cause.by]?.name ?? ''}’s ${cardOf(cause.card).name}`
+  return <RoseBand key={flip.n} back={back} onDone={() => setFlip(null)}
+    title={`${owner.toUpperCase()}’S ${front.name.toUpperCase()} ROSE`} line={`${how}. Back in ${owner}’s hand as ${back.name}.`} />
 }

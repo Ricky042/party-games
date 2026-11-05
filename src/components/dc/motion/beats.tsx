@@ -10,6 +10,7 @@ import { powerGate, sealGate } from './powerGate'
 import type { Step } from './sequencer'
 import { Beacon, Bolt, BonusTag, CardBack, Coins, Comet, Copy, Cracks, Shatter, ShowPanel, DiscFlip, FloatTag, FlyingCard, Glint, GlyphFlight, HandShowPanel, HeldCard, LineBurst, Motes, PillBody, RaysBurst, RefillFlip, RewardRead, Ring, ScreenCopy, Sfx, Sigil, Stamp, TurnBackCard, Streak, TornCard, TravelTag, TurnBanner, Veil, WhiteFlash, ZipLine, boxAt } from './pieces'
 import { night as nightTone } from '../tokens'
+import { whenDiscarded } from '../BnViews'
 import { T, ms } from './timing'
 import { viewH, viewW } from '../../../design/simulate'
 
@@ -43,6 +44,8 @@ export interface PlanCtx {
   copies?: Map<string, HTMLElement>
   /** Justice League Dark: the mystic beats (round 3 §5) */
   night?: boolean
+  /** Blackest Night: whose Crypt a card is in, if it's in one (a card played from a Crypt goes back there) */
+  cryptOf?: (inst: string) => string | undefined
 }
 export interface Plan {
   steps: Step[]; total: number; lockUntil: number
@@ -509,6 +512,16 @@ function destroy(b: Beat, e: DcMotionEntry) {
   const c = b.c, inst = e.card!
   const slot = c.lineUpBefore.indexOf(inst)
   const from = c.prev.get(A.hand(inst)) ?? findPrefix(c.prev, 'table:' + inst + '@')?.[1] ?? c.prev.get(A.cover) ?? (slot >= 0 ? c.prev.get(A.lineUp(slot)) : undefined)
+  // Blackest Night (SPEC §5, To the Crypt): your own card turns grey and drops into your Crypt count; the shared
+  // destroyed pile (the Line-Up's, the main deck's) keeps the tear
+  const crypt = c.now.get('crypt')
+  if (crypt && from && e.by === c.me && e.from !== 'lineUp' && e.from !== 'mainDeck') {
+    const variant = from.w > 150 && from.h < 120 ? 'row' : from.w > 120 ? 'tile' : 'mini'
+    b.ghost(0, 600, <div className="dc-anim dc-desat dc-ease-linear" style={{ position: 'absolute', inset: 0, ['--d' as string]: '200ms' }}>
+      <FlyingCard card={c.face(inst)} variant={variant} from={from} to={boxAt(centre(crypt), from.w * 0.3, from.h * 0.3)} mode="in" dur={380} delay={200} r1={-10} lift={10} ease="in" /></div>)
+    b.kick(580, 'crypt', 'pop', 160, 'snap')
+    return 740
+  }
   if (!from) {
     const s = seatOf(c, e.by); if (!s) return 0
     b.ghost(0, 900, <Sfx text="RRRIP!" at={top(s)} size={26} />)
@@ -930,7 +943,7 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
     const b = new Beat(c, start)
     let len = 0
     switch (e.kind) {
-      case 'play': len = play(b, e); break
+      case 'play': len = play(b, e); len = cryptReturn(b, e, len); break
       case 'buy': len = events.some(x => x.kind === 'defeat' && x.card === e.card) ? 0 : buy(b, e); break
       case 'gain': len = gain(b, e); break
       case 'destroy': len = destroy(b, e); break
@@ -954,6 +967,7 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
       case 'tuck': case 'untuck': len = tuck(b, e); break
       case 'show': len = showBeat(b, events, e, shownN); break
       case 'discard': case 'topdeck': len = leaveHand(b, e); break
+      case 'replay': len = riseBeat(b, e); break
       case 'seal': { const all = events.filter(x => x.kind === 'seal' && x.by === e.by); len = sealBeat(b, e, all.indexOf(e), all.length); break }
       case 'surge': len = surgeBeat(b, e); break
       case 'return': len = returnBeat(b, e); break
@@ -988,6 +1002,29 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
 
 const gapsFilled = (c: PlanCtx) => c.lineUpNow.map((x, i) => (x && !c.lineUpBefore[i] && c.lineUpBefore.length ? i : -1)).filter(i => i >= 0)
 
+/** Blackest Night (SPEC §5, Rise): a card played from the discard pile slams RISE! on the table with a lantern ring. */
+function cryptReturn(b: Beat, e: DcMotionEntry, after: number) {
+  const c = b.c, inst = e.card!
+  const owner = c.cryptOf?.(inst)
+  if (!owner) return after
+  const card = findPrefix(c.now, 'table:' + inst + '@')?.[1]
+  const stone = owner === c.me ? c.now.get('crypt') : seatOf(c, owner)
+  if (!card || !stone) return after
+  // Blackest Night (SPEC §5, Crypt picker: return): when it has resolved, it drops back into its stone with a squash
+  b.ghost(after, 560, <FlyingCard card={c.face(inst)} variant="mini" from={card} to={boxAt(centre(stone), card.w * 0.3, card.h * 0.3)} mode="in" dur={520} lift={30} r1={-6} ease="out" />)
+  b.kick(after + 520, owner === c.me ? 'crypt' : A.seat(owner), 'squash', 140, 'snap')
+  return after + 660
+}
+
+function riseBeat(b: Beat, e: DcMotionEntry) {
+  const c = b.c
+  const card = e.card ? findPrefix(c.now, 'table:' + e.card + '@')?.[1] : undefined
+  if (!card) return 0
+  b.ghost(0, 700, <Ring at={centre(card)} size={card.w * 1.6} tone="mystic" dur={480} />)
+  b.ghost(120, 900, <Sfx text="RISE!" at={top(card)} size={34} rb={-8} />)
+  return 700
+}
+
 function leaveHand(b: Beat, e: DcMotionEntry) {
   const c = b.c, inst = e.card!
   // a card a choice showed you in full (the top of your deck): that card, from there
@@ -1011,5 +1048,8 @@ function leaveHand(b: Beat, e: DcMotionEntry) {
     return 760
   }
   b.ghost(0, 460, <FlyingCard card={c.face(inst)} from={from} to={small(to)} mode="out" dur={420} />)
+  // Blackest Night (SPEC §5, When discarded fires): its effect in a gold tag over the pile
+  const wd = e.kind === 'discard' && e.by === c.me ? whenDiscarded(inst.split('#')[0]) : undefined
+  if (wd) { b.ghost(300, 900, <FloatTag text={wd} at={top(to)} />); return 820 }
   return 460
 }

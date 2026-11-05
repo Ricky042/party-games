@@ -1,6 +1,6 @@
 # DC Comics Deck-Building Game
 
-The base set (Cryptozoic), 2–5 players, no bots. Our own expansion for it, Blackest Night (discard and destroy, two heroes, and the hero draft), is a lobby option (`docs/games/dc-blackest-night.md`). A second set, Justice League Dark, plays in the same screens (`docs/games/dc-jld.md`). The Rework (`docs/games/dc-rework.md`) is a game of its own run by this engine and, for now, these screens. Built from `design_handoff_party_games/final_A/dc/HANDOFF_DC.md`
+The base set (Cryptozoic), 2–5 players, no bots. Our own expansion for it, Blackest Night (a graveyard set: Rise, Surveil, Threshold, the Crypt), is added on the lobby's shelf (`docs/games/dc-blackest-night.md`); the lobby picks BASE GAME or JUSTICE LEAGUE DARK, and HERO DRAFT is a switch for the base game. A second set, Justice League Dark, plays in the same screens (`docs/games/dc-jld.md`). The Rework (`docs/games/dc-rework.md`) is a game of its own run by this engine and, for now, these screens. Built from `design_handoff_party_games/final_A/dc/HANDOFF_DC.md`
 (the "Newsstand" direction; brief in `docs/briefs/dc.md`). Decision: #135.
 
 **It has its own look, not Direction A:** newsprint, ink, Bangers and Archivo Narrow, its own motion
@@ -96,13 +96,18 @@ drawing (`art.ts`) for a card without one. The pictures are generated locally an
   both versions and stores choices for Claude to read (an artifact; 16 cards needed a second round: name the object
   close up, describe a shape the model mistakes, give figures their skin and hair). SDXL at two 1024 versions fills
   the RTX 3080's 10 GB: if a run stalls on its last step, restart ComfyUI.
+- **Blackest Night** (#265): `tools/dc-art/prompts-bn.json`, the base set's own style line (it's an expansion for the
+  base set), 59 pictures: the cards, the five Black Lantern backs (the same figure as the front, dead: grey skin, black
+  and violet), the heroes, the Super-Villains. Picks in `tools/dc-art/picks-bn.txt` (6 needed a second round). Make
+  only this set's with `make-webp.py --set=bn $(cat tools/dc-art/picks-bn.txt)`: `--set` leaves the other sets'
+  pictures alone. Its hero ids start with `bn` because `deadman` and `mera` are already cards.
 
 ## Rules as built
 
 - **Setup:** heroes dealt at random; 7 Punches and 3 Vulnerabilities each, five drawn; Ra's al Ghul face up on top
   of seven random Super-Villains; five cards in the Line-Up. The Flash goes first, otherwise a random player. With the
-  hero draft (the lobby's HERO DRAFT, or Blackest Night) the heroes are picked instead and the first to pick plays last
-  (`docs/games/dc-blackest-night.md`).
+  hero draft (the lobby's HERO DRAFT, on by default once Blackest Night is added) players + 1 heroes are drawn and
+  picked in turn, the first to pick plays last, and the one left goes back in the box (`docs/games/dc-blackest-night.md`).
 - **A turn:** play cards in any order, buy with the Power they make (Line-Up, Kicks, the top Super-Villain), End
   turn. Bought and gained cards go to the discard pile. The Line-Up refills only at the end of a turn. A discard pile
   is shuffled into a new deck only when a card must come from an empty deck.

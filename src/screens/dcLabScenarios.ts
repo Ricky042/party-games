@@ -6,7 +6,7 @@
 // Robin, The Watchtower, Utility Belt. The Super-Villain on top: Black Manta.
 import type { DcEmoteMood, DcPlayer, DcState } from '../types/dc'
 import type { LabSay } from './labTalk'
-import { activateDcAbility, answerDc, buildDcPlayer, buildInitialDcState, buyCard, endTurn, passAway, playCard, setDcBaseOptions, startDc } from '../utils/dcLogic'
+import { activateDcAbility, answerDc, buildDcPlayer, buildInitialDcState, buyCard, endTurn, passAway, playCard, scoresOf, setDcBaseOptions, setDcOptions, startDc } from '../utils/dcLogic'
 
 /** `say`: another seat sends an emote or a message (table talk); its `run` leaves the table as it is. */
 export interface LabStep { wait: number; run: (st: DcState) => DcState | null; say?: LabSay }
@@ -18,6 +18,8 @@ export interface LabScenario {
   /** whose phone the lab shows */
   me: string
   view?: 'hand' | 'rack'
+  /** a lobby: the room's Open rooms listing (the lab has no Firebase, so this stands in for it) */
+  listing?: 'on' | 'off'
   build: () => DcState
   steps: LabStep[]
 }
@@ -346,10 +348,114 @@ export const SCENARIOS: LabScenario[] = [
     steps: [play('p1', 'bane#51', 500), say('p1', 'taunt', 1400), say('p2', { text: 'Ouch.' }, 400)],
   },
 
-  // ── Blackest Night (docs/games/dc-blackest-night.md): the draft, and the keywords ──
+  // ── Blackest Night (docs/games/dc-blackest-night.md): the hand's pile rail ──
+  {
+    id: 'bn-hand', title: '47 · Your hand: the pile rail', me: 'p0',
+    note: 'Frame 3a: the discard gauge (6 of 7, 1 MORE FOR THRESHOLD, RISE 2) and CRYPT 3 under the table; every seat\'s Crypt count. Tap the gauge: the pile opens, Rise cards first (3b); RISE on Jade, pick Black Mask to pay (3c, its gold strip), PAY.',
+    build: () => {
+      const s = bnTable()
+      P(s, 'p0').hand = ['bnBlackMask#50', 'bnLifeDrain#50', 'bnSoulSight#50', 'bnHawk#50', 'punch#50']
+      P(s, 'p0').discard = ['punch#60', 'vulnerability#60', 'bnResurrectionMan#60', 'bnBlackPowerBattery#60', 'bnJade#60', 'bnSolomonGrundy#60']
+      P(s, 'p0').crypt = ['punch#61', 'vulnerability#61', 'bnGentlemanGhost#61']
+      P(s, 'p1').crypt = ['punch#62', 'punch#63', 'punch#64']
+      P(s, 'p2').crypt = ['punch#65']
+      return s
+    },
+    steps: [],
+  },
+  {
+    id: 'bn-hand-on', title: '48 · Your hand: Threshold on (Mera)', me: 'p0',
+    note: 'Frame 3d: 8 in the pile, the gauge gold with THRESHOLD ON and +1 past the line; the Threshold tags in your hand gold with a tick.',
+    build: () => {
+      const s = bnTable()
+      P(s, 'p0').hero = 'bnMera'
+      P(s, 'p0').hand = ['bnLifeDrain#50', 'bnSpectre#50', 'bnGreenArrow#50', 'bnSpectralChill#50', 'punch#50']
+      P(s, 'p0').discard = ['punch#60', 'punch#61', 'vulnerability#60', 'bnJade#60', 'bnSolomonGrundy#60', 'bnGentlemanGhost#60', 'punch#62', 'kick#60']
+      P(s, 'p0').crypt = ['punch#63', 'punch#64', 'punch#65', 'punch#66']
+      return s
+    },
+    steps: [],
+  },
+  {
+    id: 'bn-hand-666', title: '49 · Your hand: Sector 666', me: 'p0',
+    note: 'Frame 3e: Sector 666 in front of you moves the line to 5: five pips, the line labelled 5, the tags read THRESHOLD 5.',
+    build: () => {
+      const s = bnTable()
+      P(s, 'p0').locations = ['bnSector666#50']
+      P(s, 'p0').hand = ['bnLifeDrain#50', 'bnBlueLanternRing#50', 'bnSaintWalker#50', 'punch#50', 'punch#51']
+      P(s, 'p0').discard = ['punch#60', 'punch#61', 'vulnerability#60', 'bnJade#60']
+      return s
+    },
+    steps: [],
+  },
+  {
+    id: 'bn-surveil-screen', title: '50 · Surveil 3 (Ganthet)', me: 'p0',
+    note: 'Frame 4a: Run, and Ganthet deals the top three out, numbered. Tap one to drop it into the tray (the payoff counts up, +1 each); tap it in the tray to put it back; ◀ ▶ swap the order; DONE.',
+    build: () => {
+      const s = bnTable()
+      P(s, 'p0').hand = ['bnGanthet#50', 'punch#50']
+      P(s, 'p0').deck = ['bnSpectre#60', 'bnLifeDrain#60', 'vulnerability#60', 'punch#60', 'punch#61']
+      P(s, 'p0').discard = ['punch#70', 'punch#71', 'punch#72', 'vulnerability#70', 'kick#70', 'punch#73']
+      return s
+    },
+    steps: [play('p0', 'bnGanthet#50', 300)],
+  },
+  {
+    id: 'bn-crypts-book', title: '51 · Book of the Black: play from any Crypt', me: 'p0',
+    note: 'Frame 5a: Run. The yard of headstones, yours first; Locations say LOCATION across them; Jo\'s is empty. Tap Superboy in Sam\'s Crypt: it lifts on a violet beam. PLAY.',
+    build: () => cryptTable('bnBookOfTheBlack#50'), steps: [play('p0', 'bnBookOfTheBlack#50', 300)],
+  },
+  {
+    id: 'bn-crypts-kid', title: '52 · Kid Eternity: Heroes only', me: 'p0',
+    note: 'Frame 5b: everything but a Hero says NOT A HERO; the bar waits, dashed, until you pick one.',
+    build: () => cryptTable('bnKidEternity#50'), steps: [play('p0', 'bnKidEternity#50', 300)],
+  },
+  {
+    id: 'bn-end', title: '53 · The end: the Crypt in the VP', me: 'p0',
+    note: 'Frame 9: a CRYPT column (ink, +N) beside DECK; VP is deck + Crypt, then Weaknesses; the footnote says a destroyed Weakness went back to its stack.',
+    build: () => {
+      const s = bnTable()
+      P(s, 'p0').crypt = ['bnSpectre#60', 'bnCyborgSuperman#60', 'bnLifeDrain#60']
+      P(s, 'p1').crypt = ['bnScytheOfNekron#61', 'bnNecromancy#61', 'bnJade#61', 'bnSuperboy#61', 'superStrength#61']
+      P(s, 'p2').crypt = ['bnGentlemanGhost#62']
+      P(s, 'p2').discard.push('weakness#62')
+      P(s, 'p1').discard.push('bnBlackHand#0')
+      s.superVillains = s.superVillains.filter(c => c !== 'bnBlackHand#0')
+      s.phase = 'ended'
+      delete s.turn
+      s.scores = scoresOf(s)
+      const best = Math.max(...s.scores.map(x => x.vp))
+      s.winners = s.scores.filter(x => x.vp === best).map(x => x.pid)
+      return s
+    },
+    steps: [],
+  },
+  {
+    id: 'bn-rose', title: '54 · A Black Lantern flip on someone else\'s turn', me: 'p0',
+    note: 'Frame 6b: Run. Sam\'s Black Power Battery destroys his Hawk: a lantern band drops under the strip, SAM\'S HAWK ROSE, and slides back up.',
+    build: () => { const s = bnTable('p1'); P(s, 'p1').hand = ['bnBlackPowerBattery#51', 'bnHawk#51', 'punch#51']; return s },
+    // one step: between steps the lab answers for the other seats, and Sam's answer is the point
+    steps: [{ wait: 600, run: s => { const a = playCard(s, 'p1', 'bnBlackPowerBattery#51'); return a && answerDc(a, 'p1', { cards: ['bnHawk#51'] }) } }],
+  },
+  // ── Blackest Night (docs/games/dc-blackest-night.md): the lobby, the draft, and the keywords ──
+  {
+    id: 'bn-lobby', title: '44 · Lobby: the base game with Blackest Night', me: 'p0', listing: 'on',
+    note: 'Frame 1a: BASE GAME chosen, Blackest Night added (tap it to take it out, tap again to add), HERO DRAFT and OPEN ROOM on, LISTED in the code box, Kit came via Open rooms.',
+    build: () => lobbyOf({ bn: true }), steps: [],
+  },
+  {
+    id: 'bn-lobby-jld', title: '45 · Lobby: Justice League Dark', me: 'p0',
+    note: 'Frame 1b, without HERO DRAFT (the user\'s call): the night lobby, LENGTH in place of the shelf, a dashed line about expansions, OPEN ROOM off.',
+    build: () => lobbyOf({ jld: true }), steps: [],
+  },
+  {
+    id: 'bn-lobby-guest', title: '46 · Lobby: a guest', me: 'p1', listing: 'on',
+    note: 'Frame 1c: read-only. No + to tap, the switches faded, “The host adds sets”, the bar waits for the host.',
+    build: () => lobbyOf({ bn: true }), steps: [],
+  },
   {
     id: 'bn-draft', title: '40 · Blackest Night: the hero draft', me: 'p0',
-    note: 'Nine heroes face up; the pick order across the top says where each will play (the first to pick plays last). The others pick for themselves; on your pick, tap a hero to read it, then PICK. Then HEROES DRAFTED!',
+    note: 'Players + 1 heroes deal onto the rack (one goes back in the box); the pick order across the top says where each will play (the first to pick plays last). The others pick for themselves; on your pick, tap a hero to read it, then PICK. Then HEROES DRAFTED!',
     build: () => {
       const lobby = buildInitialDcState('LAB', 'p0', 'You')
       for (const [id, name] of SEATS.slice(1)) {
@@ -361,26 +467,58 @@ export const SCENARIOS: LabScenario[] = [
     steps: [],
   },
   {
-    id: 'bn-madness', title: '41 · Madness: discard it and it\'s played', me: 'p0',
-    note: 'Size-Changing Belt asks for a card to discard: pick The Mad Hatter, and it goes to the discard pile and straight onto the table (+2), the Belt +2: 4 Power.',
-    build: () => { const s = bnTable(); P(s, 'p0').hand = ['bnSizeChangingBelt#50', 'bnMadHatter#50', 'punch#50', 'vulnerability#50']; return s },
-    steps: [play('p0', 'bnSizeChangingBelt#50', 400), answer('p0', ['bnMadHatter#50'])],
+    id: 'bn-rise', title: '41 · Rise, and a Black Lantern back (Hawkman)', me: 'p0',
+    note: 'Martian Manhunter is in your discard pile. RISE on his chip: discard the Punch, he\'s played from the pile (+2 and a card, Hawkman +1), then destroyed: a fallen hero, he flips and comes back to your hand as Black Lantern Martian Manhunter.',
+    build: () => { const s = bnTable(); P(s, 'p0').hero = 'bnHawkman'; P(s, 'p0').hand = ['punch#50', 'kick#50']; P(s, 'p0').discard = ['bnMartianManhunter#50']; return s },
+    steps: [{ wait: 1200, run: s => activateDcAbility(s, 'p0', 'rise:bnMartianManhunter#50') }, answer('p0', ['punch#50'])],
   },
   {
-    id: 'bn-cycle-flashback', title: '42 · Cycling and Flashback (Hawkman)', me: 'p0',
-    note: 'Kick for 2; CYCLING 1 on Black Canary\'s chip discards her and draws; FLASHBACK 1 plays Gentleman Ghost from the discard pile (+2) and destroys him, which pays Hawkman +1. Or tap the chips yourself.',
-    build: () => { const s = bnTable(); P(s, 'p0').hero = 'hawkman'; P(s, 'p0').hand = ['kick#50', 'bnBlackCanary#50', 'punch#50']; P(s, 'p0').discard = ['bnGentlemanGhost#50']; return s },
-    steps: [play('p0', 'kick#50', 400), { wait: 1200, run: s => activateDcAbility(s, 'p0', 'cycle:bnBlackCanary#50') }, { wait: 1400, run: s => activateDcAbility(s, 'p0', 'flashback:bnGentlemanGhost#50') }],
+    id: 'bn-surveil', title: '42 · Surveil, then Threshold', me: 'p0',
+    note: 'Ganthet surveils 3: put all three into the pile (+3), which takes it to 8. Then Cyborg Superman is past the Threshold line: +3 and two cards.',
+    build: () => {
+      const s = bnTable()
+      P(s, 'p0').hand = ['bnGanthet#50', 'bnCyborgSuperman#50']
+      P(s, 'p0').deck = ['vulnerability#60', 'vulnerability#61', 'punch#60', 'kick#60', 'punch#61', 'punch#62']
+      P(s, 'p0').discard = ['punch#70', 'punch#71', 'punch#72', 'vulnerability#70', 'punch#73']
+      return s
+    },
+    steps: [play('p0', 'bnGanthet#50', 400), answer('p0', ['vulnerability#60', 'vulnerability#61', 'punch#60']), play('p0', 'bnCyborgSuperman#50', 1400)],
   },
   {
-    id: 'bn-madness-back', title: '43 · Madness on a foe\'s turn', me: 'p0',
-    note: 'Sam plays The Ventriloquist: choose The Mad Hatter to discard, and it comes straight back into your hand.',
-    build: () => { const s = bnTable('p1'); P(s, 'p1').hand = ['bnVentriloquist#51']; P(s, 'p0').hand = ['bnMadHatter#50', 'punch#50', 'vulnerability#50']; return s },
-    steps: [play('p1', 'bnVentriloquist#51', 500)],
+    id: 'bn-crypt', title: '43 · The Crypt (Deadman)', me: 'p0',
+    note: 'Black Power Battery destroys Super Strength from your hand: it goes to your Crypt and keeps its VP, and Deadman draws a card. Then Hawk destroys Blue Beetle, who flips to his Black Lantern side.',
+    build: () => { const s = bnTable(); P(s, 'p0').hero = 'bnDeadman'; P(s, 'p0').hand = ['bnBlackPowerBattery#50', 'superStrength#50', 'bnHawk#50', 'bnBlueBeetle#50', 'punch#50']; return s },
+    steps: [play('p0', 'bnBlackPowerBattery#50', 400), answer('p0', ['superStrength#50']), play('p0', 'bnHawk#50', 1400), answer('p0', ['bnBlueBeetle#50'])],
   },
 ]
 
-/** The lab's table with Blackest Night shuffled in. */
+/** Frames 5a, 5b: Crypts round the table (one empty), and the card that plays from them in your hand. */
+function cryptTable(card: string): DcState {
+  const s = bnTable()
+  P(s, 'p0').hand = [card, 'punch#50']
+  P(s, 'p0').crypt = ['bnGentlemanGhost#60', 'bnBlFirestorm#60', 'bnCoastCity#60']
+  P(s, 'p1').crypt = ['bnLazarusPit#61', 'bnSuperboy#61', 'bnBlHawk#61']
+  P(s, 'p2').crypt = ['bnBlackMask#62', 'bnJade#62']
+  P(s, 'p3').crypt = []
+  return s
+}
+
+/** A lobby of four, Kit joined from Open rooms, with these options (frames 1a–1c). */
+function lobbyOf(o: { bn?: boolean; draft?: boolean; jld?: boolean }): DcState {
+  let s = buildInitialDcState('KQZD42', 'p0', 'You')
+  for (const [id, name] of [['p1', 'Sam'], ['p2', 'Jo'], ['p3', 'Kit']] as const) {
+    s.players[id] = buildDcPlayer(id, name, false, s.seatOrder.length)
+    s.seatOrder.push(id)
+  }
+  s.players.p3.viaList = true
+  if (o.jld) s = setDcOptions(s, 'jld') as DcState
+  else s = setDcBaseOptions(s, { bn: o.bn, draft: o.draft }) as DcState
+  return s
+}
+
+/** The lab's table with Blackest Night shuffled in: everyone has a Crypt. */
 function bnTable(turn = 'p0'): DcState {
-  return { ...table(turn), bn: true }
+  const s: DcState = { ...table(turn), bn: true }
+  for (const id of s.seatOrder) P(s, id).crypt = []
+  return s
 }

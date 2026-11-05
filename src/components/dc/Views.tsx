@@ -2,13 +2,17 @@
 // S2 hand and rack, S3 watching, S4 attack, S5 choice, S6 card / piles / player, S7 Super-Villain revealed, 1c heroes
 // dealt. Motion classes (motion-dc.css) are applied here on mount; the screen remounts a view (by key) to replay one.
 import type React from 'react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { IN, OUT, play } from './bnMotion'
 import { measureEl } from './motion/anchors'
 import type { CardFaceData, HeroId } from './types'
 import type { Seat } from './PlayerStrip'
 import type { HandCard } from './Hand'
 import type { LineUpProps } from './LineUp'
 import { CardFace } from './CardFace'
+import { faceOf } from './view'
+import { CryptMark, LanternRingMark } from './bnMarks'
+import { Pips } from './BnViews'
 import { CardArt } from './CardArt'
 import { Hand } from './Hand'
 import { LineUp, LineUpGrid } from './LineUp'
@@ -180,6 +184,8 @@ export function HandView(p: {
   /** Justice League Dark: the discard's top card (its picture on the tiny pile), and how many cards joined the rack
    *  while you were on your table (TO THE RACK's "+n LINE-UP" badge) */
   discardTop?: CardFaceData | null; rackNew?: number
+  /** Blackest Night: the pile rail under the table (the discard gauge and the Crypt count); the label then counts the deck only */
+  pileRail?: React.ReactNode
 }) {
   const dark = useDcNight()
   return (
@@ -189,8 +195,9 @@ export function HandView(p: {
       {p.chipRow ?? <LocationChips locations={p.locations} onOpen={p.onLocation} />}
       <UnderHero cards={p.underHero} onOpen={p.onUnder} />
       <TableBand cards={p.played} power={p.power} compact={p.compact} note={p.note} medal={p.medal} />
+      {p.pileRail}
       {/* TODO(DC Q13): 5c reads "YOUR HAND · 7 CARDS", the spec "YOUR HAND · 7". Using the spec. */}
-      <Label note={dark
+      <Label note={p.pileRail ? <span data-dc="deck">Deck <RollingNumber value={p.deck} flash /> · tap a card to play it</span> : dark
         // round 3 §1: tiny piles before the counts, a back and the discard's top picture; they are the deck and discard anchors
         ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>Swipe · <TinyPile anchor="deck" back />Deck <RollingNumber value={p.deck} flash /> · <TinyPile anchor="discard" face={p.discardTop ?? undefined} empty={!p.discard} />Discard <RollingNumber value={p.discard} flash /></span>
         : <><span data-dc="deck">Deck <RollingNumber value={p.deck} flash /></span> · <span data-dc="discard">Discard <RollingNumber value={p.discard} flash /></span></>}>
@@ -538,10 +545,34 @@ export function ChoiceView(p: {
 
 // ── S6a · A card read in full ───────────────────────────────────────────────────────────────────────────────────
 
+/** Blackest Night's side switch under a two-sided card read in full (SPEC §2): FRONT · NAME / BLACK LANTERN. */
+export function SideSwitch(p: { frontName: string; frontType: CardFaceData['type']; showingBack: boolean; onPick: (back: boolean) => void }) {
+  const half = (back: boolean): React.CSSProperties => {
+    const on = p.showingBack === back
+    return {
+      flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: 'pointer', border: 0, padding: '0 6px',
+      fontFamily: font.display, fontSize: 18, letterSpacing: '.04em', whiteSpace: 'nowrap', overflow: 'hidden',
+      background: back ? (on ? color.lantern : color.ink) : color.card, color: back ? color.white : color.ink,
+      boxShadow: on ? 'inset 0 0 0 3px ' + (back ? color.lanternLight : color.ink) : undefined,
+    }
+  }
+  return (
+    <div role="group" aria-label="Which side" style={{ flex: 'none', height: 48, display: 'flex', border: '2.5px solid ' + color.card, borderRadius: radius.tile, overflow: 'hidden', boxShadow: shadow.major }}>
+      <button aria-pressed={!p.showingBack} onClick={() => p.onPick(false)} style={half(false)}><TypeMark type={p.frontType} size={14} />FRONT · {p.frontName.toUpperCase()}</button>
+      <button aria-pressed={p.showingBack} onClick={() => p.onPick(true)} style={half(true)}><LanternRingMark size={16} />BLACK LANTERN</button>
+    </div>
+  )
+}
+
 export function CardView(p: {
   card: CardFaceData; where: string; power: number; onBack: () => void
   action?: { label: string; onPress: () => void } | null; footer?: React.ReactNode
 }) {
+  // a two-sided card can be turned over any time: the side asked for, or the other one
+  const [turned, setTurned] = useState(false)
+  const shown = turned && p.card.bl ? faceOf(p.card.bl.other, false) : p.card
+  const backShown = shown.bl?.side === 'back'
+  const front = p.card.bl ? (p.card.bl.side === 'front' ? p.card : faceOf(p.card.bl.other, false)) : null
   return (
     <div className="dc-anim dc-fade-in dc-ease-out" style={{ position: 'fixed', inset: 0, zIndex: 44, ...mo({ '--d': '220ms' }) }}>
       <DcFrame on="ink">
@@ -551,13 +582,20 @@ export function CardView(p: {
           <PowerBurst value={p.power} size={64} />
         </div>
         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-          <div data-dc="cover" className="dc-anim dc-fly dc-ease-out" style={{ display: 'flex', ...mo({ '--d': '280ms', '--k0': 0.5, '--o0': 0 }) }}>
-            <CardFace card={p.card} variant="full" footer={p.footer} style={{ width: coverWidth(214), boxShadow: shadow.coverOnDark, maxHeight: '100%' }} />
+          {/* full height, so the cover's max-height has something to measure: a tall card gives up picture first */}
+          <div data-dc="cover" className="dc-anim dc-fly dc-ease-out" style={{ display: 'flex', alignItems: 'center', height: '100%', ...mo({ '--d': '280ms', '--k0': 0.5, '--o0': 0 }) }}>
+            <CardFace key={shown.id} card={shown} variant="full" footer={turned ? undefined : p.footer} style={{ width: coverWidth(214), boxShadow: shadow.coverOnDark, maxHeight: '100%' }} />
           </div>
         </div>
+        {front ? <SideSwitch frontName={front.name} frontType={front.type} showingBack={backShown} onPick={b => setTurned(b !== (p.card.bl!.side === 'back'))} /> : null}
         <BottomBar>
           <SecondaryButton onPress={p.onBack}>Back</SecondaryButton>
-          {p.action ? <div data-dc="action" className="dc-anim dc-rise dc-ease-out" style={{ flex: 1, display: 'flex', ...mo({ '--d': '200ms', '--t': '300ms' }) }}><PrimaryButton onPress={p.action.onPress}>{p.action.label}</PrimaryButton></div> : null}
+          {turned
+            // frame 7c: a cream bar button turns it back
+            ? <button onClick={() => setTurned(false)} style={{ flex: 1, minWidth: 0, height: 52, whiteSpace: 'nowrap', border: '2.5px solid ' + color.card, background: color.card, borderRadius: radius.button,
+                fontFamily: font.display, fontSize: 22, letterSpacing: '.05em', color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer' }}>
+                ↻ SEE THE {p.card.bl!.side === 'back' ? 'BLACK LANTERN' : 'FRONT'}</button>
+            : p.action ? <div data-dc="action" className="dc-anim dc-rise dc-ease-out" style={{ flex: 1, display: 'flex', ...mo({ '--d': '200ms', '--t': '300ms' }) }}><PrimaryButton onPress={p.action.onPress}>{p.action.label}</PrimaryButton></div> : null}
         </BottomBar>
       </DcFrame>
     </div>
@@ -608,6 +646,8 @@ export function MenuView(p: { roomCode: string; onCards: () => void; onHero: () 
 // ── S6b · Your piles; S6c · a player ────────────────────────────────────────────────────────────────────────────
 
 export interface PileTab { id: string; label: string; cards: { key: string; card: CardFaceData; count: number }[]; note?: string
+  /** a line over the grid (Blackest Night's Crypt: what it is, and its VP) */
+  caption?: React.ReactNode
   /** drawn instead of the grid (Justice League Dark's score pile, README 07) */
   body?: React.ReactNode }
 
@@ -620,6 +660,7 @@ export function PilesView(p: { title: string; tabs: PileTab[]; tab: string; onTa
           <div style={{ flex: 1, fontFamily: font.display, fontSize: 28, letterSpacing: '.04em' }}>{p.title}</div>
         </div>
         <Tabs tabs={p.tabs.map(x => ({ id: x.id, label: x.label, count: x.cards.reduce((n, c) => n + c.count, 0) }))} active={t.id} onTab={p.onTab} />
+        {t.caption}
         {t.body ?? <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gridAutoRows: 150, gap: 8, alignContent: 'start', padding: '2px 4px 4px 0' }}>
           {t.cards.map(c => (
             <div key={c.key} onClick={() => p.onCard?.(c.key)} style={{ display: 'flex', justifyContent: 'center' }}>
@@ -646,7 +687,10 @@ export function PlayerView(p: {
   scorePile?: { cards: CardFaceData[]; vp: number }
   /** table talk (final_A/dc-chat §6): MUTE them */
   mute?: { on: boolean; onToggle: () => void }
+  /** Blackest Night (frame 8b): their Crypt (public, its VP not shown) and their Threshold line; the sheet turns to tabs */
+  bn?: { crypt: CardFaceData[]; line: number }
 }) {
+  const [tab, setTab] = useState<'locations' | 'discard' | 'crypt'>('crypt')
   const count = (label: string, n: number) => (
     <div style={{ flex: 1, textAlign: 'center' }}>
       <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, letterSpacing: '.08em', color: color.muted }}>{label}</div>
@@ -675,6 +719,39 @@ export function PlayerView(p: {
                 on={p.mute.on} onToggle={p.mute.onToggle} top bottom />
             </div></DcNight.Provider>
           ) : null}
+          {p.bn ? (() => {
+            // Blackest Night: HAND / DECK / DISCARD (gold while their Threshold is on) / CRYPT, the pips, then tabs
+            const on = p.discard >= p.bn.line
+            const cell = (label: string, n: number, gold = false) => (
+              <div style={{ flex: 1, textAlign: 'center', padding: '6px 0', background: gold ? color.gold : 'transparent' }}>
+                <div style={{ fontFamily: font.display, fontSize: 30, lineHeight: 1 }}>{n}</div>
+                <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, letterSpacing: '.08em', color: color.muted }}>{label}</div>
+              </div>
+            )
+            const shown = tab === 'locations' ? p.locations : tab === 'discard' ? (p.discardTop ? [p.discardTop] : []) : p.bn.crypt
+            return (
+              <>
+                <div style={{ display: 'flex', border: '2px solid ' + color.ink, borderRadius: radius.tile, overflow: 'hidden' }}>{cell('HAND', p.hand)}{cell('DECK', p.deck)}{cell('DISCARD', p.discard, on)}{cell('CRYPT', p.bn.crypt.length)}</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontFamily: font.body, fontWeight: 600, fontSize: 12.5 }}>
+                  <Pips n={p.discard} line={p.bn.line} small />
+                  <span>{on ? `${p.name}’s Threshold is on` : `${p.bn.line - p.discard} more for ${p.name}’s Threshold`}</span>
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  {([['locations', `LOCATIONS ${p.locations.length}`], ['discard', 'DISCARD TOP'], ['crypt', `CRYPT ${p.bn.crypt.length}`]] as const).map(([id, label]) => (
+                    <button key={id} onClick={() => setTab(id)} aria-pressed={tab === id} style={{ flex: 1, height: 40, border: '2px solid ' + color.ink, borderRadius: radius.tile,
+                      background: tab === id ? color.ink : color.card, color: tab === id ? color.card : color.ink, fontFamily: font.display, fontSize: 16, letterSpacing: '.04em', cursor: 'pointer',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>{id === 'crypt' ? <CryptMark size={12} /> : null}{label}</button>
+                  ))}
+                </div>
+                {shown.length ? (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gridAutoRows: 150, gap: 8 }}>
+                    {shown.map((c, i) => <CardFace key={c.id + i} card={c} variant="mini" onPress={() => p.onCard(c.id)} style={{ width: '100%', height: 146 }} />)}
+                  </div>
+                ) : <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, color: color.muted }}>{tab === 'crypt' ? 'Nothing in their Crypt yet.' : 'Empty.'}</div>}
+                <div style={{ marginTop: 'auto', fontFamily: font.body, fontWeight: 600, fontSize: 12.5, color: color.muted }}>A Crypt is face up for everyone. Its VP is counted at the end, like the rest of {p.name}’s cards.</div>
+              </>
+            )
+          })() : <>
           <div style={{ display: 'flex', border: '2px solid ' + color.ink, borderRadius: radius.tile, padding: '6px 0' }}>{count('DECK', p.deck)}{count('HAND', p.hand)}{count('DISCARD', p.discard)}</div>
           {p.locations.length ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -698,6 +775,7 @@ export function PlayerView(p: {
             </div>
           ) : null}
           <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5, color: color.muted }}>{p.scorePile ? 'The VP in their deck stay hidden until the end.' : 'Victory Points stay hidden until the end.'}</div>
+          </>}
         </div>
         <BottomBar><PrimaryButton onPress={p.onBack}>BACK</PrimaryButton></BottomBar>
       </DcFrame>
@@ -881,7 +959,9 @@ export function HeroView(p: { hero: HeroId; heroName: string; ability: string; f
   )
 }
 
-export function HeroesDealtView(p: { hero: HeroId; heroName: string; ability: string; others: string[]; onGo: () => void; title?: string }) {
+export function HeroesDealtView(p: { hero: HeroId; heroName: string; ability: string; others: string[]; onGo: () => void; title?: string
+  /** after a draft: where you play ("You play 2nd") */
+  plays?: string }) {
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 49, overflow: 'hidden', background: color.ink }}>
       <RaysLayer a={color.ink} b="#3a2d22" />
@@ -891,6 +971,7 @@ export function HeroesDealtView(p: { hero: HeroId; heroName: string; ability: st
         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center', perspective: 800 }}>
           <HeroCover hero={p.hero} heroName={p.heroName} ability={p.ability} width={coverWidth(330, 130)} className="dc-anim dc-flip-b dc-ease-out" style={mo({ '--d': '240ms', '--t': '240ms' })} />
         </div>
+        {p.plays ? <div style={{ flex: 'none', textAlign: 'center', fontFamily: font.display, fontSize: 20, letterSpacing: '.05em', color: color.gold }}>YOU PLAY {p.plays}</div> : null}
         {p.others.length ? (
           <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 5 }}>
             <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, letterSpacing: '.1em', color: color.mutedOnInk }}>ALSO AT THE TABLE</div>
@@ -909,70 +990,164 @@ export function HeroesDealtView(p: { hero: HeroId; heroName: string; ability: st
 }
 
 
-// ── The hero draft (Blackest Night, or the base set with the draft on; not from a design round) ─────────────────
+// ── The hero draft (design_handoff_blackest_night 2a–2c): players + 1 heroes on a rack, one big readable cover, the
+// pick order as comic panels on the Heroes dealt rays; the first to pick plays last ────────────────────────────────
 
-export interface DraftHero { id: string; name: string; text: string; takenBy?: string }
-export interface DraftPlace { id: string; name: string; hero?: string; picking: boolean; you: boolean; plays: string }
+export interface DraftHero { id: string; name: string; text: string; takenBy?: string; bn?: boolean }
+export interface DraftPlace { id: string; name: string; hero?: string; heroId?: string; picking: boolean; you: boolean; plays: string; last?: boolean }
 
-/** Every hero face up in a grid; the pick order across the top, each place saying where its player will play (the
- *  first to pick plays last). On your pick, tap a hero to read it and PICK; otherwise tap to read, and wait. */
+/** One panel of the pick order: skewed −7°, a number disc, the name, their hero or "Picking…", PLAYS nTH. Picking: gold,
+ *  lifted and a little larger. Done: grey-cream. */
+function PickPanel({ n, place }: { n: number; place: DraftPlace }) {
+  const done = !!place.hero
+  const now = place.picking
+  return (
+    <div role="listitem" style={{ flex: '1 1 0', minWidth: 0, position: 'relative', transform: `skewX(-7deg)${now ? ' translateY(-4px) scale(1.06)' : ''}`, zIndex: now ? 2 : 1,
+      background: now ? color.gold : done ? '#d9ccb2' : color.card, color: color.ink, border: '2px solid ' + color.ink, boxShadow: '3px 3px 0 #000',
+      display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: '4px 2px 5px' }}>
+      <span style={{ position: 'absolute', top: -10, left: 6, width: 24, height: 24, borderRadius: '50%', background: color.ink, color: color.card, border: '2px solid ' + color.card,
+        display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 15, lineHeight: 1, transform: 'skewX(7deg)' }}>{n}</span>
+      <span style={{ transform: 'skewX(7deg)', marginTop: 4, fontFamily: font.display, fontSize: 18, letterSpacing: '.03em', lineHeight: 1, whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        {now ? '▶ ' : ''}{place.you ? 'YOU' : place.name.toUpperCase()}
+      </span>
+      <span style={{ transform: 'skewX(7deg)', height: 24, display: 'flex', alignItems: 'center', gap: 3, fontFamily: font.body, fontWeight: 600, fontSize: 11, color: color.muted, whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden' }}>
+        {done ? <><HeroDisc hero={place.heroId as HeroId} size={20} /><span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{place.hero}</span></> : now ? 'Picking…' : place.last ? 'Last pick' : 'Waiting'}
+      </span>
+      <span style={{ transform: 'skewX(7deg)', fontFamily: font.display, fontSize: 12.5, background: color.ink, color: color.card, padding: '2px 5px 1px', letterSpacing: '.04em', whiteSpace: 'nowrap' }}>PLAYS {place.plays}</span>
+    </div>
+  )
+}
+
+/** A hero on the rack (64 × 96): art and name, the ring on an expansion's hero; chosen: lifted with a gold ring; taken:
+ *  greyed with the picker's name stamped. */
+function RackHero({ h, on, tilt, onPress, stamp }: { h: DraftHero; on: boolean; tilt: number; onPress: () => void; stamp?: boolean }) {
+  return (
+    <button type="button" data-rack={h.id} onClick={onPress} aria-pressed={on} aria-label={h.name + (h.takenBy ? ', taken by ' + h.takenBy : '') + '. ' + h.text}
+      style={{ width: 64, height: 96, flex: 'none', padding: 0, position: 'relative', display: 'flex', flexDirection: 'column', textAlign: 'left', cursor: 'pointer',
+        background: color.card, color: color.ink, border: (on ? 3 : 2) + 'px solid ' + color.ink, borderRadius: 4,
+        boxShadow: on ? '0 0 0 3px ' + color.gold + ', 3px 3px 0 3px #000' : '2px 2px 0 #000', transform: on ? 'translateY(-12px)' : `rotate(${tilt}deg)`,
+        transition: 'transform 160ms cubic-bezier(.2,.9,.3,1.25)', filter: h.takenBy && !on ? 'grayscale(.85) brightness(.75)' : undefined }}>
+      {h.bn ? <span style={{ position: 'absolute', top: 3, left: 3, zIndex: 2, background: color.white, border: '1.5px solid ' + color.ink, borderRadius: 2, padding: 1, display: 'flex' }}><LanternRingMark size={10} /></span> : null}
+      <div style={{ position: 'relative', alignSelf: 'stretch', flex: 1, minHeight: 0, borderBottom: '2px solid ' + color.ink, overflow: 'hidden' }}>
+        <CardArt cardId={h.id} type="hero" iconSize={30} dot={3} art={heroArt[h.id as HeroId]} fit style={{ position: 'absolute', inset: 0 }} />
+      </div>
+      <div style={{ alignSelf: 'stretch', minHeight: 26, display: 'flex', alignItems: 'center', padding: '3px 3px 4px', fontFamily: font.display, fontSize: 11.5, lineHeight: 0.95, letterSpacing: '.02em' }}>{h.name.toUpperCase()}</div>
+      {h.takenBy ? (
+        <span className={stamp ? 'dc-anim dc-slam dc-ease-snap' : undefined} style={{ ['--d' as string]: '200ms', ['--k' as string]: 1.8, ['--ra' as string]: '-24deg', ['--rb' as string]: '-14deg', position: 'absolute', top: '34%', left: '50%', transform: 'translate(-50%,-50%) rotate(-14deg)', fontFamily: font.display, fontSize: 15, color: color.stamp,
+          border: '2.5px solid currentColor', padding: '2px 4px 0', background: 'rgba(246,238,219,.95)', whiteSpace: 'nowrap', zIndex: 3, maxWidth: 80, overflow: 'hidden', textOverflow: 'ellipsis' }}>{h.takenBy.toUpperCase()}</span>
+      ) : null}
+    </button>
+  )
+}
+
+/** The hero you're reading, full size: header (HERO, its set), art (flex), name, ability (never cut). */
+function DraftCover({ h, width }: { h: DraftHero; width: number }) {
+  return (
+    <div style={{ width, maxWidth: '100%', height: '100%', background: color.card, color: color.ink, border: '3px solid ' + color.ink, borderRadius: 8, boxShadow: '6px 6px 0 #000',
+      display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <div style={{ flex: 'none', height: 40, display: 'flex', alignItems: 'center', gap: 8, borderBottom: '3px solid ' + color.ink, padding: '0 10px', fontFamily: font.body, fontWeight: 700, fontSize: 13, color: color.muted }}>
+        <TypeMark type="hero" size={20} /><span>HERO</span>
+        <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, letterSpacing: '.08em' }}>{h.bn ? <><LanternRingMark size={12} />BLACKEST NIGHT</> : 'BASE SET'}</span>
+      </div>
+      <div style={{ position: 'relative', flex: '1 1 0', minHeight: 40, borderBottom: '3px solid ' + color.ink, overflow: 'hidden' }}>
+        <CardArt cardId={h.id} type="hero" iconSize={90} dot={5} art={heroArt[h.id as HeroId]} showSfx fit style={{ position: 'absolute', inset: 0 }} />
+      </div>
+      <div style={{ flex: 'none', fontFamily: font.display, fontSize: 36, letterSpacing: '.02em', lineHeight: 0.95, padding: '9px 12px 4px' }}>{h.name.toUpperCase()}</div>
+      <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 16, lineHeight: 1.35, padding: '0 12px 12px' }}>{h.text}</div>
+    </div>
+  )
+}
+
 export function DraftView(p: {
   seats: Seat[]; order: DraftPlace[]; heroes: DraftHero[]; selected: string | null; onSelect: (id: string) => void
-  myPick: boolean; onPick: () => void; note: string; waiting: string
+  myPick: boolean; onPick: () => void; note: string; waiting: string; youPlay?: string
 }) {
-  const short = viewH() < 740
+  const tight = viewH() < 740
   const sel = p.heroes.find(h => h.id === p.selected) ?? null
-  const rows = Math.ceil(p.heroes.length / 3)
+  const tilts = [-5, 3, -2, 4, -3, 2]
+  // SPEC §5. The deal: the rack's heroes fly in from the right turning face up (320 Out, 90 apart), then the picking
+  // panel pops. A tap: the cover grows out of the tapped hero (320 Out, after its 160 lift). PICK: PICKED! slams, the
+  // cover shrinks into your panel (360 In), then the pick is sent; the rack stamps it and the next panel lifts.
+  const dealEnd = 320 + 90 * p.heroes.length
+  const takenAtStart = useRef(new Set(p.heroes.filter(h => h.takenBy).map(h => h.id)))
+  const [fresh, setFresh] = useState(true)
+  useEffect(() => { const id = window.setTimeout(() => setFresh(false), dealEnd + 300); return () => window.clearTimeout(id) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const cover = useRef<HTMLDivElement>(null)
+  const tapped = useRef(false)
+  const [picking, setPicking] = useState(false)
+  useLayoutEffect(() => {
+    if (!tapped.current || !cover.current || !sel) return
+    tapped.current = false
+    const from = document.querySelector(`[data-rack="${sel.id}"]`)?.getBoundingClientRect()
+    const to = cover.current.getBoundingClientRect()
+    if (!from || !to.width) return
+    const dx = from.left + from.width / 2 - (to.left + to.width / 2), dy = from.top + from.height / 2 - (to.top + to.height / 2)
+    play(cover.current, [{ translate: `${dx}px ${dy}px`, scale: String(from.width / to.width), opacity: 0.6 }, { translate: '0px 0px', scale: '1', opacity: 1 }], { d: 320, t: 160, ease: OUT, fade: 'in' })
+  }, [sel?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const select = (id: string) => { if (picking) return; if (id !== p.selected) tapped.current = true; p.onSelect(id) }
+  const pick = () => {
+    if (picking) return
+    setPicking(true)
+    const el = cover.current, panel = document.querySelector('[data-panel="you"]')?.getBoundingClientRect()
+    if (el && panel) {
+      const r = el.getBoundingClientRect()
+      const dx = panel.left + panel.width / 2 - (r.left + r.width / 2), dy = panel.top + panel.height / 2 - (r.top + r.height / 2)
+      const a = play(el, [{ translate: '0px 0px', scale: '1', opacity: 1 }, { translate: `${dx}px ${dy}px`, scale: String(Math.max(0.08, panel.width / r.width)), opacity: 0.4 }], { d: 360, t: 200, ease: IN, fade: 'out' })
+      if (a) a.effect?.updateTiming({ fill: 'forwards' })
+      // the cover that follows is the hero you now have: it comes back in place
+      window.setTimeout(() => { a?.cancel(); play(el, [{ opacity: 0 }, { opacity: 1 }], { d: 220, fade: 'in' }) }, 600)
+    }
+    window.setTimeout(() => { setPicking(false); p.onPick() }, 580)
+  }
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 49, overflow: 'hidden', background: color.ink }}>
-      <RaysLayer a={color.ink} b="#3a2d22" spin={false} />
-      <DcFrame on="none" style={{ color: color.card }}>
-        <PlayerStrip seats={p.seats} />
-        <div style={{ flex: 'none' }}>
-          <Shout size={short ? 26 : 32} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--t': '120ms' })}>HERO DRAFT</Shout>
-          <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5, lineHeight: 1.25, color: color.mutedOnInk, marginTop: 3 }}>{p.note}</div>
+      <RaysLayer a={color.ink} b="#3d3127" spin={false} />
+      <div aria-hidden style={{ position: 'absolute', inset: 0, background: 'radial-gradient(circle at 50% 45%, rgba(244,205,75,.22), transparent 62%)', pointerEvents: 'none' }} />
+      <DcFrame on="none" style={{ color: color.card, gap: tight ? 8 : 12 }}>
+        <div style={{ flex: 'none', textAlign: 'center' }}>
+          <Shout size={tight ? 34 : 44} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--t': '120ms' })}>HERO DRAFT!</Shout>
+          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 13, marginTop: tight ? 2 : 6 }}>{p.note}</div>
         </div>
-        {/* the pick order, and where each will play */}
-        <div role="list" aria-label="Pick order" style={{ flex: 'none', display: 'flex', gap: 5 }}>
+        {/* the pick order as comic panels: who picks when, and when they'll play */}
+        <div role="list" aria-label="Pick order" style={{ flex: 'none', display: 'flex', gap: 4, alignItems: 'stretch', marginTop: 8 }}>
           {p.order.map((o, i) => (
-            <div role="listitem" key={o.id} style={{ flex: '1 1 0', minWidth: 0, padding: '4px 5px 5px', borderRadius: 5, textAlign: 'center',
-              background: o.picking ? color.gold : color.card, color: color.ink, border: '2px solid ' + color.ink, boxShadow: o.you ? '0 0 0 2px ' + color.gold : 'none' }}>
-              <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 9.5, letterSpacing: '.06em', whiteSpace: 'nowrap' }}>PICK {i + 1}</div>
-              <div style={{ fontFamily: font.display, fontSize: 15, lineHeight: 1, letterSpacing: '.03em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{o.you ? 'YOU' : o.name.toUpperCase()}</div>
-              <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, lineHeight: 1.1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: o.hero ? color.ink : color.muted }}>
-                {o.hero ?? (o.picking ? 'picking…' : '—')}
-              </div>
-              <div style={{ marginTop: 2, fontFamily: font.body, fontWeight: 700, fontSize: 9.5, letterSpacing: '.06em', whiteSpace: 'nowrap', color: o.picking ? color.ink : color.muted }}>PLAYS {o.plays}</div>
+            <div key={o.id + ':' + o.picking} data-panel={o.you ? 'you' : undefined} className={o.picking ? 'dc-anim dc-pop dc-ease-snap' : undefined}
+              style={{ flex: '1 1 0', minWidth: 0, display: 'flex', position: 'relative', zIndex: o.picking ? 2 : 1, ['--d' as string]: '200ms', ['--t' as string]: (fresh ? dealEnd : 0) + 'ms', ['--kp' as string]: 1.1 } as React.CSSProperties}>
+              <PickPanel n={i + 1} place={o} />
             </div>
           ))}
         </div>
-        {/* every hero */}
-        <div style={{ flex: '1 1 0', minHeight: 0, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gridTemplateRows: `repeat(${rows}, 1fr)`, gap: short ? 6 : 8 }}>
-          {p.heroes.map(h => {
-            const on = p.selected === h.id
-            return (
-              <button key={h.id} onClick={() => p.onSelect(h.id)} aria-pressed={on} aria-label={h.name + (h.takenBy ? ', taken by ' + h.takenBy : '') + '. ' + h.text}
-                style={{ position: 'relative', minHeight: 0, padding: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', cursor: 'pointer', textAlign: 'left',
-                  background: color.card, color: color.ink, border: (on ? 3 : 2) + 'px solid ' + (on ? color.gold : color.ink), borderRadius: 6,
-                  boxShadow: on ? '0 0 0 2px ' + color.ink + ', 3px 3px 0 #000' : '3px 3px 0 #000', opacity: h.takenBy && !on ? 0.4 : 1 }}>
-                <CardArt cardId={h.id} type="hero" iconSize={56} dot={4} art={heroArt[h.id as HeroId]} fit style={{ flex: '1 1 0', minHeight: 0, borderBottom: '2px solid ' + color.ink }} />
-                <div style={{ flex: 'none', padding: '3px 5px 4px', fontFamily: font.display, fontSize: 14.5, lineHeight: 1, letterSpacing: '.03em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{h.name.toUpperCase()}</div>
-                {h.takenBy ? <div style={{ position: 'absolute', left: 4, top: 4, maxWidth: 'calc(100% - 8px)', background: color.ink, color: color.card, padding: '2px 5px', borderRadius: 3,
-                  fontFamily: font.body, fontWeight: 700, fontSize: 10, letterSpacing: '.05em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{h.takenBy.toUpperCase()}</div> : null}
-              </button>
-            )
-          })}
+        {/* the hero you're reading (flex: gives way first, its art before its words) */}
+        <div aria-live="polite" style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center' }}>
+          {sel ? <div key={sel.id} ref={cover} style={{ position: 'relative', display: 'flex', maxWidth: '100%', height: '100%' }}>
+            <DraftCover h={sel} width={tight ? 260 : 300} />
+            {picking ? <div style={{ position: 'absolute', left: 0, right: 0, top: '34%', textAlign: 'center', zIndex: 3 }}>
+              <Shout size={tight ? 46 : 58} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '200ms', '--k': 2.2, '--ra': '-10deg', '--rb': '-6deg' })}>PICKED!</Shout></div> : null}
+          </div> : null}
         </div>
-        {/* the hero you're reading */}
-        <div aria-live="polite" style={{ flex: 'none', minHeight: short ? 54 : 66, background: color.card, color: color.ink, border: '2px solid ' + color.ink, borderRadius: 6, padding: '6px 9px' }}>
-          {sel ? <>
-            <div style={{ fontFamily: font.display, fontSize: 19, lineHeight: 1, letterSpacing: '.03em' }}>{sel.name.toUpperCase()}{sel.takenBy ? <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, letterSpacing: '.05em', color: color.muted }}> · {sel.takenBy.toUpperCase()}’S</span> : null}</div>
-            <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: short ? 12.5 : 13.5, lineHeight: 1.25 }}>{sel.text}</div>
-          </> : <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, color: color.muted }}>Tap a hero to read what it does.</div>}
+        {/* the rack: players + 1 heroes hung on a line */}
+        <div style={{ flex: 'none', position: 'relative', display: 'flex', justifyContent: 'center', gap: 8, paddingTop: 6, perspective: 700 }}>
+          <div aria-hidden style={{ position: 'absolute', left: -12, right: -12, top: '48%', height: 3, background: '#5a4a3a', boxShadow: '0 2px 0 #000' }} />
+          {p.heroes.map((h, i) => (
+            <div key={h.id} className="dc-anim dc-fly dc-ease-out" style={mo({ '--d': '320ms', '--t': `${90 * i}ms`, '--dx': `${Math.round(viewW() * 0.8)}px`, '--o0': 0, '--r0': '12deg' })}>
+              <div className="dc-anim dc-flip-b dc-ease-out" style={mo({ '--d': '320ms', '--t': `${90 * i}ms` })}>
+                <RackHero h={h} on={p.selected === h.id} tilt={tilts[i % tilts.length]} onPress={() => select(h.id)} stamp={!takenAtStart.current.has(h.id)} />
+              </div>
+            </div>
+          ))}
+        </div>
+        <div style={{ flex: 'none', textAlign: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 12, color: color.mutedOnInk, marginTop: -4 }}>
+          {p.myPick ? 'Tap a hero to read it · first to pick plays last' : `Tap any hero to read it · ${p.waiting}`}
         </div>
         <BottomBar>
+          {p.youPlay ? (
+            <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.05em', color: color.mutedOnInk }}>YOU PLAY</span>
+              <span style={{ fontFamily: font.display, fontSize: 22, lineHeight: 1 }}>{p.youPlay}</span>
+            </div>
+          ) : null}
           {p.myPick
-            ? (sel && !sel.takenBy ? <PrimaryButton onPress={p.onPick}>PICK {sel.name.toUpperCase()}</PrimaryButton> : <WaitingButton>YOUR PICK · TAP A HERO</WaitingButton>)
+            ? (sel && !sel.takenBy ? <PrimaryButton onPress={pick}>PICK {sel.name.toUpperCase()}</PrimaryButton> : <WaitingButton>TAP A HERO TO PICK</WaitingButton>)
             : <WaitingButton>{p.waiting}</WaitingButton>}
         </BottomBar>
       </DcFrame>

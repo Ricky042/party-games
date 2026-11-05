@@ -1,169 +1,147 @@
 # DC Deck-Building Game: Blackest Night (our own expansion)
 
-An expansion for the base set (`docs/games/dc.md`), our own design (2026-11-05, the user's ask): 46 main-deck cards
-shuffled into the base set's 114, 3 Super-Villains added to the Super-Villain stack, 2 new heroes, and a hero draft
-at the start of the game. 51 cards in all. It's about **discarding and destroying**, using four Magic: the Gathering
-keywords and plain base-set wording for everything else. It's meant to feel like more base set; later it can grow
-into its own game. The Rework (`docs/games/dc-rework.md`) uses the same four keywords with the same rules. Decision: #264.
+An expansion for the base set (`docs/games/dc.md`), our own design, standalone: 50 main-deck cards shuffled into the
+base set's, 4 Super-Villains, 4 heroes for a hero draft. It's a **graveyard** set: the discard pile is a second hand,
+and destroyed cards are kept. It is the first of four planned expansions (Task Force X, Legion of Doom, Apokolips: one
+archetype each), which the host adds in the lobby; each is standalone for now. Decisions: #264 (the first version),
+#265 (this redesign), #266 (design's screens).
 
-**Built** (2026-11-05): every card, both heroes, the draft, the lobby options, tests and lab situations. "Blackest Night" is
-a working name (the Black Lanterns raising the dead suits Flashback and Morbid). The draft screen and the lobby rows are
-our own layout, not Claude Design's (the user's call: "no design, just build"; it may be redone later).
-
-## The four keywords
-
-Printed on each card with a short reminder in brackets, short enough for a hand tile. About half the cards carry one.
-
-| Keyword | Rule | Cards |
-| --- | --- | --- |
-| **Madness** | When you discard this card from your hand on your turn, play it. If you discard it on a foe's turn, put it back into your hand. | 4 (9 copies) |
-| **Cycling N** | On your turn, you may pay N Power and discard this card from your hand to draw a card. | 2 (5 copies) |
-| **Flashback N** | On your turn, you may pay N Power to play this card from your discard pile. Then destroy it. | 4 (8 copies) |
-| **Morbid** | Morbid — If you've destroyed a card this turn, … | 3 (6 copies) |
-
-Rulings (as built, `bn.test.ts` checks each):
-
-- **"Discard" means from your hand** in this set's text: Cycling, Madness and the counts ("each card you've discarded
-  this turn"). A card discarded from the top of a deck (Poison Ivy, Black Manta) is not. The end of turn putting your
-  hand away is not a discard; Batmobile's "discard your hand" is.
-- **A card played by Madness counts as played** (Batman's Equipment, the Locations, Green Lantern's different names).
-  Between turns (a First Appearance) counts as a foe's turn.
-- **Flashback's destroy counts as you destroying a card** (Hawkman, Morbid, The Lazarus Pit). The Power it made stays.
-- **Cycling is a card telling you to draw**, so The Flash's extra card applies.
-
-## The heroes
-
-Both one line, like Batman and Superman: each pays off what the set does, and the cards supply the means.
-
-- **Firestorm:** "+1 Power for each card with cost 1 or more you discard from your hand during your turn."
-- **Hawkman:** "+1 Power for each card you destroy during your turn."
-
-Firestorm counts only cards with cost 1 or more, so throwing away Vulnerabilities pays nothing; Hawkman counts any
-card, because destroying a Punch costs you that card for good.
-
-## The hero draft
-
-Before the first turn, every hero (the base set's 7 and these 2) is laid out face up. The players pick one each, in a
-random order. **The first to pick plays last**: turn order is the pick order reversed, so the last to pick goes first.
-
-## The cards
-
-46 copies of 24 cards. Costs and VP follow the base set (2–5 cost: 1 VP; 6–7: 2 VP).
-
-### Heroes (12)
-
-| Card | Cost | VP | × | Text |
-| --- | --- | --- | --- | --- |
-| The Atom | 3 | 1 | 3 | Draw two cards, then discard a card. |
-| Black Canary | 3 | 1 | 3 | +2 Power. Cycling 1. |
-| Nightwing | 4 | 1 | 2 | +1 Power. Discard up to two cards, then draw that many cards. |
-| Doctor Mid-Nite | 4 | 1 | 2 | +2 Power. Morbid — Draw a card. |
-| Red Tornado | 5 | 1 | 1 | Draw two cards. Flashback 3. |
-| Metamorpho | 6 | 2 | 1 | You may destroy a card in your hand. If you do, +3 Power and draw a card. Otherwise, +1 Power. |
-
-### Villains (15)
-
-| Card | Cost | VP | × | Text |
-| --- | --- | --- | --- | --- |
-| The Mad Hatter | 2 | 1 | 3 | +2 Power. Madness. |
-| Firefly | 3 | 1 | 3 | +1 Power. You may destroy a card in your hand or discard pile. |
-| The Ventriloquist | 3 | 1 | 2 | +1 Power. Attack: Each foe chooses and discards a card. Madness. |
-| Gentleman Ghost | 4 | 1 | 2 | +2 Power. Flashback 1. |
-| Killer Croc | 4 | 1 | 2 | +2 Power. Madness — If you played this by Madness, +2 more Power. |
-| Psycho-Pirate | 5 | 1 | 2 | +2 Power, and +1 Power for each card you've discarded this turn. |
-| Cyborg Superman | 7 | 2 | 1 | +2 Power. You may destroy up to two cards in your hand. Draw a card for each card destroyed this way. |
-
-### Super Powers (7)
-
-| Card | Cost | VP | × | Text |
-| --- | --- | --- | --- | --- |
-| Berserk | 3 | 1 | 2 | +2 Power. Madness — If you played this by Madness, draw a card. |
-| Transmutation | 4 | 1 | 2 | You may destroy a card in your hand. If you do, draw two cards. Otherwise, +2 Power. |
-| Regeneration | 5 | 1 | 2 | +2 Power. Morbid — Put a card from your discard pile into your hand. |
-| Meltdown | 7 | 2 | 1 | Discard your hand. +2 Power for each card discarded this way. |
-
-### Equipment (10)
-
-| Card | Cost | VP | × | Text |
-| --- | --- | --- | --- | --- |
-| Batarang | 2 | 1 | 2 | +1 Power. Cycling 1. |
-| Size-Changing Belt | 2 | 1 | 2 | You may discard a card. If you do, +2 Power. Otherwise, +1 Power. |
-| Black Lantern Ring | 3 | 1 | 3 | Draw a card. Flashback 1. |
-| Smoke Pellets | 3 | 1 | 2 | +1 Power. Defense: You may discard this card to avoid an Attack. If you do, draw a card. Flashback 1. |
-| Nth Metal Mace | 5 | 1 | 1 | +2 Power. You may destroy a card in your hand or discard pile. If you do, draw a card. |
-
-### Locations (2)
-
-Each: "When you play this card, leave it in front of you for the rest of the game."
-
-| Card | Cost | VP | Ongoing |
-| --- | --- | --- | --- |
-| The Lazarus Pit | 5 | 1 | The first time you destroy a card on each of your turns, draw a card. |
-| Belle Reve | 5 | 1 | The first time you discard a card from your hand on each of your turns, draw a card. |
-
-### Super-Villains (3)
-
-Added to the base set's 11 (Ra's al Ghul still on top).
-
-| Card | Cost | VP | Text | First Appearance — Attack |
-| --- | --- | --- | --- | --- |
-| Black Hand | 9 | 5 | +2 Power. You may destroy up to two cards in your hand and/or discard pile. Morbid — +3 Power. | Each player destroys a card with cost 1 or more in their hand or discard pile. |
-| Mongul | 10 | 5 | +1 Power. Discard any number of cards. +2 Power for each card discarded this way. | Each player discards two cards. |
-| Nekron | 12 | 6 | Choose up to two non-Location cards in the destroyed pile. Play them, then return them to the destroyed pile. | Each player reveals their hand and destroys the card with the highest cost in it (their choice between ties). |
-
-## How it fits the base set
-
-- The base set already destroys (King of Atlantis, Lobo, Heat Vision, Nth Metal, Bulletproof, Darkseid, Atrocitus)
-  and discards (The Penguin, Batmobile, Bane, Black Manta), so those cards become better here rather than new.
-- Batmobile ("discard your hand and draw five") plays every Madness card in the hand; Meltdown and Mongul do the same.
-- Discard attacks (Bane, The Ventriloquist, Mongul) do nothing to a Madness card, which goes back to the hand.
-- Flashback cards do something twice and then destroy themselves, which pays Hawkman, Morbid and The Lazarus Pit.
-- It has one new Defense (Smoke Pellets) and one new Attack (The Ventriloquist): it's about your own deck, not your foes'.
-
-## Decided (2026-11-05)
-
-The four open choices took the recommended answers (the user: "just build"):
-
-1. **The Flash** goes first only when heroes are dealt. In a draft the picks decide the order, and he keeps his extra card.
-2. **The draft** is always on with the expansion; the base set alone has a switch (HEROES DEALT | HERO DRAFT).
-3. **The Super-Villains:** Black Hand, Mongul and Nekron are always in, shuffled with four of the base set's eleven,
-   under Ra's al Ghul (8 in all, as before).
-4. **The name** stays Blackest Night for now.
+**State (2026-11-05):** redesigned with the user over one session (the pitch page is the artifact "Blackest Night"),
+replacing the first version (#264, built and pushed the same day: Madness, Cycling, Flashback, Morbid, Firestorm and
+Hawkman, 46 cards). **Built:** every card, back, hero and Super-Villain in the engine (`src/data/dcBnCards.ts`,
+`src/utils/dc/bn.ts`, tested), all 59 pictures (picked by the user), and **design's screens and motion** (2026-11-06,
+the handoff `design_handoff_blackest_night`, SPEC.md + CLAUDE_CODE_PROMPT.md, all 12 steps; see Screens below).
+Threshold's line (7) and the lack of a deck floor are to be tuned in play.
 
 ## As built
 
-- **Cards:** `src/data/dcBnCards.ts` (ids start with `bn`; the heroes are `firestorm` and `hawkman`). Keywords are
-  flags on the card (`madness`, `cycling`, `flashback`); `bn.test.ts` checks they match the printed text.
-  `dcCard` and `dcHero` find them.
-- **State:** `bn: true` and `draft: true` on a base-set room (`setDcBaseOptions`, the host's; cleared by choosing
-  another set; kept by Play again; rebuilt by `normalizeDc`). The turn's memory is `turn.mem`: `disc`, `destroyed`,
-  `mad_<inst>`, `pit`, `belle`.
-- **Engine:** `src/utils/dc/bn.ts`, called by the base set's rules (`base.ts`): each card's steps (`bnStep`; the plain
-  ones are in the base set's table through `BN_SIMPLE`), its First Appearances, the draft (`startDraft`, the `_draft`
-  prompt one player at a time), and Cycling and Flashback as abilities (`bnAbilities`, `activateBnAbility`, behind
-  `dcAbilities`). Two hooks were added to `DcRules` in `core.ts`: `discarded` (a card discarded from a hand, from
-  `discardCard`) and `destroyedBy` (from `destroy`), which set off Madness, Firestorm, Hawkman, Morbid's memory,
-  Psycho-Pirate's count, The Lazarus Pit and Belle Reve. A Location's draw is queued (an `after` op), never drawn in
-  the middle of a step. Smoke Pellets is a Defense like Lasso of Truth.
-- **The draft:** a random player will go first; the picks run the other way round the table, so the last to pick
-  starts and the first to pick plays last. Seats don't move.
-- **Screens:** the lobby's two rows (`DcLobbyScreen`); `DraftView` (`components/dc/Views.tsx`): the pick order across
-  the top (each place: PICK n, the name, the hero picked or "picking…", PLAYS nth), every hero as a tile (taken ones
-  dimmed with the picker's name), the tapped hero's ability under the grid, and PICK <HERO> on your pick. Then the
-  usual hero cover, titled HEROES DRAFTED!. Cycling and Flashback are `AbilityChip`s in the hand's chip row before the
-  Locations, dashed while you can't pay.
-- **Pictures:** the Rework's, where the character is the same (`components/dc/artAliases.ts`: Black Canary, Nightwing,
-  Metamorpho, Killer Croc, Mongul, Batarang, Hawkman). The other 21 cards and Firestorm keep the drawn fallback until
-  pictures are generated (`tools/dc-art/`, `docs/games/dc.md` "Card art").
-- **Tests:** `src/utils/dc/bn.test.ts` (the counts, the deal, the draft's order, each keyword and ruling, the heroes, the
-  Locations, 60 random games with Cycling and Flashback, checking no card is lost or copied);
-  `dcScreens.test.ts` renders the lobby, the draft from every seat and random games.
-- **Motion lab** (`/#/dc-lab`, base set): 40 the draft, 41 Madness, 42 Cycling and Flashback with Hawkman, 43 Madness on
-  a foe's turn.
+- **Cards:** `src/data/dcBnCards.ts`: `BN_MAIN_DECK` (46, 50 copies), `BN_BACKS` (the five Black Lantern sides,
+  `blFront`; a front names its back in `blBack`), `BN_SUPER_VILLAINS`, `BN_HEROES` (`bnAtom`, `bnHawkman`, `bnMera`,
+  `bnDeadman`: `deadman` and `mera` are already cards). Rise is the `rise` flag.
+- **The Crypt:** `crypt` on each player in a Blackest Night game (`normalizeDc` keeps it; `ownedCards` counts it, so
+  it scores). `destroy()` in `core.ts` asks the set's `buried` hook where a destroyed card goes (`bnBuried`: the
+  owner's Crypt, a Weakness to its stack, a Black Lantern front renamed to its back, `<backId>#<n>`, into the hand,
+  logged `rebirth`); the Line-Up's and the main deck's cards still go to `st.destroyed`.
+- **Engine:** `src/utils/dc/bn.ts`. Surveil is a two-step choice (into the pile; then the order of the rest, first
+  picked on top) that carries on at the card's next step with `binned`. Rise is an ability (`rise:<inst>`) asking
+  for the card to discard, then the card is played from the pile and destroyed when its effect is done (`_bn/destroy`;
+  Possession's goes to the bottom, `_bn/bottom`). Grave Chill and White Lantern Ring hand their defenders here from
+  base.ts's defences (`_bn/defend`). The turn's memory (`turn.mem`): `pile`, `mera`, `deadman`, `pit`, `coast`.
+- **Tests:** `src/utils/dc/bn.test.ts` (the counts, the deal, the Crypt and its save, the backs, Rise, Surveil,
+  Threshold, the discard cards, the heroes, Crypt plays, a Defense, 60 random games checking no card is lost or
+  copied). **Motion lab** (`/#/dc-lab?s=<id>`, `&shot` hides the panel): 40 the draft, 41 Rise and the owner's
+  Black Lantern flip, 42 Surveil then Threshold, 43 the Crypt, 44–46 the lobby (host, JLD, guest), 47–49 the hand's
+  pile rail (off, on, Sector 666), 50 Surveil's screen, 51–52 the Crypt picker, 53 the end, 54 a flip on someone
+  else's turn. **Cards lab:** `/#/bn-cards` (colours, marks, every size, both Black Lantern sides).
 
-## Not done
+## Screens (design's handoff, 2026-11-06)
 
-- Pictures for 21 cards and Firestorm.
-- Played on phones: only seen in a headless browser (the lab, at 375 × 667, 390 × 844, 430 × 932).
-- No motion of its own: a card played by Madness or Flashback flies as any play does; Cycling is a discard and a draw.
-- Balance is untested in play: Firestorm, Hawkman, Meltdown and Mongul are the cards to watch.
+- **Parts:** `tokens.ts` (`lantern`, `lanternLight`, `lanternDeep`), `bnMarks.tsx` (Rise, Surveil, Crypt, two sides,
+  the ring, When discarded, the discard pile), keyword tags in card text (`keywordTags` in `CardFace.tsx`: RISE,
+  THRESHOLD, gold ✓ THRESHOLD only in your own hand while on, WHEN DISCARDED, Surveil in words), reminders on full
+  covers, Black Lantern sides at every size with a side switch in the card view.
+- **Lobby** (`DcLobbyScreen.tsx`): BASE GAME | JUSTICE LEAGUE DARK; expansions add to the base game on a shelf;
+  HERO DRAFT and OPEN ROOM switches (no HERO DRAFT with JLD, the user's call); seats tagged HOST, VIA OPEN ROOMS,
+  AWAY (`viaList` is set on a player who joined from the list). Adding Blackest Night turns the draft on; it can be
+  turned off (heroes then dealt, the expansion's four among them).
+- **Draft** (`DraftView`): players + 1 heroes (random from the base set's seven and every added expansion's), pick
+  panels, one big cover, the rack; the last hero goes back in the box; then Heroes dealt with YOU PLAY nTH.
+- **Game** (`BnViews.tsx`): the pile rail under the hand (the discard gauge: pips against the line, THRESHOLD ON in
+  gold, RISE N; the Crypt count), the discard pile sheet (Rise cards first, RISE on each), paying for Rise, Surveil
+  (a numbered row and the discard tray), the Crypt picker (headstones), the Black Lantern takeover (owner) and band
+  (everyone else, `BnFlips` in `DcGameScreen`), the Crypt tab in Your cards and the player sheet, Crypt counts on
+  the seats, and the end's DECK / CRYPT / WEAK / VILL. / VP columns.
+- **Motion** (SPEC §5): `bnMotion.ts` (FLIP and Web Animations on `translate`/`scale`, reduced motion a 150 ms fade),
+  `dc-flood`, `dc-ebb`, `dc-beam` in `motion-dc.css`; beats for To the Crypt, Rise, When discarded, a Crypt card
+  dropping back (`cryptReturn`, from `cryptOf`); the gauge, hand tags, Surveil, Crypt picker and draft animate in
+  their own views.
+
+## The shape: four roles
+
+Every card does one of the four things a graveyard deck needs (many touch two):
+
+| Role | Cards | How |
+| --- | --- | --- |
+| Fill the graveyard | 10, and Coast City | Surveil, putting your top cards in the pile, discarding, an Attack that steals a discard |
+| Come back from it | 12, and The Lazarus Pit | Rise, taking cards back to hand, playing from your pile or any Crypt |
+| Benefit from it | 10, and Sector 666 | Threshold, and counts of your pile, your Rise cards or your Crypt |
+| Want to be there | 11 | Black Lantern backs, "when you discard this", two Defenses, ways to destroy on purpose |
+
+## Two table rules (only in games with Blackest Night)
+
+- **The Crypt.** A card a player owns that's destroyed goes face up in front of them, their Crypt, and **still counts
+  for their VP**. A destroyed Weakness goes back to the Weakness stack (its −1 goes with it). Cards nobody owns (from
+  the Line-Up or the main deck) go to the shared destroyed pile, as in the base set. Some cards play from **any**
+  player's Crypt. No deck floor for now (the user will see in play).
+- **Black Lantern backs.** Five Hero cards have a second side, a Villain. When the front is destroyed it flips to the
+  Black Lantern side and goes into its owner's hand, not the Crypt. When the Black Lantern side is destroyed it goes
+  to the Crypt as normal. It is a kind of card, not a keyword.
+
+## Keywords
+
+| Keyword | Rule |
+| --- | --- |
+| **Surveil N** | Look at the top N cards of your deck. Put any of them into your discard pile and the rest back on top in any order. |
+| **Threshold —** | If your discard pile has 7 or more cards, the card also does this (Sector 666: 5, for its owner). |
+| **Rise** | On your turn, you may discard a card from your hand to play this from your discard pile. Then destroy it. |
+
+Rulings:
+
+- **Threshold** is checked when that line of the card resolves, so cards put in the pile earlier in the same card
+  count. Cards played this turn are not in the pile (they go there at the end of the turn).
+- **Rise** is a choice on your turn, like playing a card: pick the Rise card in your discard pile, then the card to
+  discard from your hand. The discard is a discard from your hand ("when you discard this" goes off). The risen card is
+  destroyed once its effect is done: to your Crypt, or flipped if it's a Black Lantern front. A card played from the
+  pile counts as played (Batman, Green Lantern, the Locations).
+- **"Play from your discard pile"** (Hawkman, Deadman, The Lazarus Pit) counts Rise, Phantom Stranger, Possession,
+  Necromancy, Black Hand; not cards played from a Crypt.
+- **"When you discard this from your hand"** goes off on any turn, from any discard from the hand (a card's choice, an
+  Attack, a First Appearance, paying for Rise). Power made on a foe's turn is lost. The end of a turn putting a hand
+  away is not a discard.
+- **Playing from a Crypt** (Kid Eternity, Book of the Black, Nekron): the card is played, then goes back to that Crypt.
+  Its owner keeps its VP.
+
+## The draft
+
+With the expansion the heroes are drafted by default: players + 1 drawn at random from the base set's seven and the
+four below, face up, one pick each in turn; the one left goes back in the box; **the first to pick plays last**. The
+Flash keeps his extra card but doesn't go first. HERO DRAFT is a lobby switch for the base game, with or without
+expansions.
+
+| Hero | Role | Ability |
+| --- | --- | --- |
+| The Atom | Fill | +1 Power for each card you put into your discard pile by surveilling during your turn. |
+| Hawkman | Come back | +1 Power for each card you play from your discard pile during your turn. |
+| Mera | Benefit | The first time you play a card during each of your turns while your discard pile has 7 or more cards, +2 Power. |
+| Deadman | Want to be there | The first time a card you own is destroyed during each of your turns, draw a card. |
+
+## Super-Villains
+
+All four go under Ra's al Ghul with three of the base set's (eight in all). Black Lantern Superman keeps his VP when he
+rises (the Crypt rule).
+
+| Super-Villain | Cost | VP | Text | First Appearance |
+| --- | --- | --- | --- | --- |
+| Black Hand | 9 | 5 | +2 Power. You may play a card from your discard pile. Then destroy it. | Each player puts the top three cards of their deck into their discard pile. |
+| Scar | 10 | 5 | Surveil 4. +1 Power for each card you put into your discard pile this way. Threshold — +2 more Power. | Each player destroys a card in their hand. |
+| Black Lantern Superman | 11 | 6 | +4 Power. Rise. | Each player discards two cards. |
+| Nekron | 12 | 6 | Play up to two non-Location cards from any players' Crypts. Then return them. | Each player destroys the card with the highest cost in their hand. |
+
+## The cards
+
+50 copies of 46 cards (Resurrection Man, Black Lantern Ring, Solomon Grundy and Black Power Battery have two). The
+full list with text is in `docs/briefs/dc-blackest-night.md` until the data file (`src/data/dcBnCards.ts`) is rebuilt;
+then that file is the source. By type: 17 Heroes (5 with Black Lantern backs), 11 Villains, 9 Super Powers, 10
+Equipment, 3 Locations. Costs 2–7, VP 1 (2 from cost 6).
+
+## Decided (2026-11-05)
+
+- One archetype per expansion, one main mechanic, 50 cards, many different cards and few copies of each (the user).
+- Keywords: Rise, Surveil, Threshold (the user's pick from a longer list); Black Lantern backs for "want to be there".
+- Destroyed cards keep their VP (the Crypt; the user's idea); Weaknesses go back to their stack.
+- No deck floor; Threshold at 7; both to be tested in play.
+- Attacks put pressure on without fighting the theme.
+- Destroyed Line-Up cards stay in the shared destroyed pile.
+- Draft heroes may be villains (for the later expansions).
+- Art: all new, in the base set's style; the user decides from versions side by side.
+- Order of work: design and art first, the engine meanwhile; then Task Force X, Legion of Doom, Apokolips.

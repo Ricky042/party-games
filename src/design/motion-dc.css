@@ -437,3 +437,19 @@
 .dc-burst-line { animation-name: dc-burst-line; transform-origin: 0 50%; }
 @media (prefers-reduced-motion: reduce) { .dc-burst-line { animation:none;opacity:0; } }
 [data-dc-reduced] .dc-burst-line { animation:none;opacity:0; }
+
+/* Blackest Night (design_handoff_blackest_night SPEC §5). flood — Gold floods in left to right (Threshold on). ebb —
+   Drains right to left (Threshold off). beam — Grows up from the ground (the Crypt picker's violet beam).
+   Reduced: flood and beam fade in, ebb fades out. */
+@keyframes dc-flood { from { clip-path:inset(0 100% 0 0) } to { clip-path:inset(0 0 0 0) } }
+.dc-flood { animation-name: dc-flood; }
+@media (prefers-reduced-motion: reduce) { .dc-flood { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:var(--t,0ms);animation-timing-function:linear; } }
+[data-dc-reduced] .dc-flood { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:calc(var(--t,0ms) * var(--dc-speed));animation-timing-function:linear; }
+@keyframes dc-ebb { from { clip-path:inset(0 0 0 0) } to { clip-path:inset(0 100% 0 0) } }
+.dc-ebb { animation-name: dc-ebb; }
+@media (prefers-reduced-motion: reduce) { .dc-ebb { animation-name:dc-rm-out;animation-duration:150ms;animation-delay:var(--t,0ms);animation-timing-function:linear; } }
+[data-dc-reduced] .dc-ebb { animation-name:dc-rm-out;animation-duration:150ms;animation-delay:calc(var(--t,0ms) * var(--dc-speed));animation-timing-function:linear; }
+@keyframes dc-beam { from { transform:scaleY(0) } to { transform:scaleY(1) } }
+.dc-beam { animation-name: dc-beam; transform-origin: 50% 100%; }
+@media (prefers-reduced-motion: reduce) { .dc-beam { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:var(--t,0ms);animation-timing-function:linear; } }
+[data-dc-reduced] .dc-beam { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:calc(var(--t,0ms) * var(--dc-speed));animation-timing-function:linear; }

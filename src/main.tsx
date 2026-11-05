@@ -34,6 +34,8 @@ const LotrLab = lazy(() => import('./screens/LotrLab'))
 const DuelLab = lazy(() => import('./screens/DuelLab'))
 // The Rework's cards at /#/rework-cards (design_handoff_rework step 2).
 const RwCardsLab = lazy(() => import('./screens/RwCardsLab'))
+// Blackest Night's parts at /#/bn-cards (design_handoff_blackest_night steps 1 to 3).
+const BnCardsLab = lazy(() => import('./screens/BnCardsLab'))
 // Harmonies' own animal cards at /#/harmonies-cards.
 const HarmoniesLab = lazy(() => import('./screens/HarmoniesLab'))
 const HarmoniesCardsLab = lazy(() => import('./screens/HarmoniesCardsLab'))
@@ -59,6 +61,7 @@ function Root() {
   if (hash.startsWith('#/duel-lab')) return <Suspense fallback={null}><DuelLab /></Suspense>
   if (hash.startsWith('#/harmonies-lab')) return <Suspense fallback={null}><HarmoniesLab /></Suspense>
   if (hash.startsWith('#/rework-cards')) return <Suspense fallback={null}><RwCardsLab /></Suspense>
+  if (hash.startsWith('#/bn-cards')) return <Suspense fallback={null}><BnCardsLab /></Suspense>
   if (hash.startsWith('#/harmonies-cards')) return <Suspense fallback={null}><HarmoniesCardsLab /></Suspense>
   if (hash.startsWith('#/labs')) return <Suspense fallback={null}><MotionLabs /></Suspense>
   if (hash.startsWith('#/changes')) return <Suspense fallback={null}><ChangesLab /></Suspense>

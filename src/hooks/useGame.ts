@@ -296,7 +296,8 @@ export function useGame() {
   }, [])
 
   // ── Join an existing game ────────────────────────────────────────────────────
-  const joinGame = useCallback(async (code: string, playerName: string): Promise<boolean> => {
+  /** `viaList`: joined from an Open rooms ticket (the DC lobby tags that seat VIA OPEN ROOMS). */
+  const joinGame = useCallback(async (code: string, playerName: string, viaList = false): Promise<boolean> => {
     setLoading(true)
     try {
       const snap = await get(gamesRef(code))
@@ -342,7 +343,7 @@ export function useGame() {
       const def = GAME_DEFS[gameKeyOf(state)]
       if (def.maxPlayers && existingCount >= def.maxPlayers) { setError(def.fullMessage ?? 'This table is full.'); setLoading(false); return false }
       await update(gamesRef(code), {
-        [`players/${connectionOwnerId}`]: def.player(connectionOwnerId, playerName, false, existingCount),
+        [`players/${connectionOwnerId}`]: { ...def.player(connectionOwnerId, playerName, false, existingCount), ...(viaList ? { viaList: true } : {}) },
         seatOrder: [...(state.seatOrder ?? []), connectionOwnerId],
       })
 

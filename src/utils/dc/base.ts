@@ -9,8 +9,8 @@ import {
   takeFromPlayer, topOfDeck, turnOf, beginTurn,
 } from './core'
 import type { DcRules, PromptIn } from './core'
-import { BN_MAIN_DECK, BN_SUPER_VILLAINS } from '../../data/dcBnCards'
-import { BN_SIMPLE, bnDestroyed, bnDiscarded, bnStep, startDraft } from './bn'
+import { BN_HEROES, BN_MAIN_DECK, BN_SUPER_VILLAINS } from '../../data/dcBnCards'
+import { BN_DEFENSES, BN_SIMPLE, bnBuried, bnDestroyed, bnDiscarded, bnPlayed, bnStep, startDraft } from './bn'
 
 /** Ra's al Ghul and seven others */
 export const SUPER_VILLAINS_IN_GAME = 8
@@ -19,16 +19,18 @@ export const SUPER_VILLAINS_IN_GAME = 8
 
 /** Deal a new game: heroes at random, starting decks of 7 Punches and 3 Vulnerabilities, the main deck, the Line-Up
  *  and the Super-Villain stack with Ra's al Ghul face up on top. The Flash goes first; otherwise a random player.
- *  Blackest Night (docs/games/dc-blackest-night.md) shuffles its cards into the main deck and puts its three
- *  Super-Villains in with four of the base set's; with it, or with the draft on, the heroes are drafted instead of
- *  dealt (bn.ts), and the draft decides who goes first. */
+ *  Blackest Night (docs/games/dc-blackest-night.md) shuffles its cards into the main deck, puts its four
+ *  Super-Villains in with three of the base set's, adds its heroes and gives each player a Crypt. With the draft on
+ *  (HERO DRAFT in the lobby) the heroes are drafted instead of dealt (bn.ts), and the draft decides who goes first. */
 function setup(s: DcState) {
   const ids = s.seatOrder
-  const drafting = !!(s.bn || s.draft)
-  const heroes = shuffle(s, SUPER_HEROES.map(h => h.id))
+  const drafting = !!s.draft
+  // dealt: from the base set's seven and the added expansion's heroes (the base set alone deals as it always has)
+  const heroes = shuffle(s, [...SUPER_HEROES, ...(s.bn ? BN_HEROES : [])].map(h => h.id))
   ids.forEach((id, i) => {
     const p = s.players[id]
     p.hero = drafting ? '' : heroes[i]
+    if (s.bn) p.crypt = []
     p.deck = shuffle(s, [...copiesOf(PUNCH, i * 7, 7), ...copiesOf(VULNERABILITY, i * 3, 3)])
     drawRaw(s, id, HAND_SIZE)
   })
@@ -36,7 +38,7 @@ function setup(s: DcState) {
   s.kicks = copiesOf(KICK)
   s.weaknesses = copiesOf(WEAKNESS)
   const others = shuffle(s, SUPER_VILLAINS.filter(c => c.id !== 'rasAlGhul').map(c => `${c.id}#0`))
-  // Blackest Night's three always, with four of the base set's (shuffled again only then, so a base-set deal is as it was)
+  // Blackest Night's four always, with three of the base set's (shuffled again only then, so a base-set deal is as it was)
   const bnSv = BN_SUPER_VILLAINS.map(c => `${c.id}#0`)
   s.superVillains = ['rasAlGhul#0', ...(s.bn ? shuffle(s, [...others.slice(0, SUPER_VILLAINS_IN_GAME - 1 - bnSv.length), ...bnSv]) : others.slice(0, SUPER_VILLAINS_IN_GAME - 1))]
   refillLineUp(s)
@@ -86,6 +88,7 @@ function play(st: DcState, pid: string, inst: string) {
     if (c.type === 'equipment' && !t.cyborgDraw) { t.cyborgDraw = true; srcs.push('cyborg') }
   }
   if ((c.type === 'superPower' || c.type === 'equipment') && t.highTechOwed) { hiTechAdd = 2 * t.highTechOwed; t.power += hiTechAdd; t.highTechOwed = 0 }
+  bnPlayed(st, pid)
 
   t.playedIds.push(c.id)
   t.playedInsts.push(inst)
@@ -502,6 +505,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
       const targets = dataList(cont, 'targets')
       const bullet: string[] = []
       const hits: string[] = []
+      const more: [string, string][] = []
       for (const f of targets) {
         const d = all[f]?.cards[0]
         if (!d) { hits.push(f); continue }
@@ -511,11 +515,14 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
         if (id === 'blueBeetle') continue
         if (remove(q.hand, d)) q.discard.push(d)
         if (id === 'superSpeed' || id === 'capeAndCowl') drawLogged(st, f, 2, d)
-        else if (id === 'lassoOfTruth' || id === 'bnSmokePellets') drawLogged(st, f, 1, d)
+        else if (id === 'lassoOfTruth') drawLogged(st, f, 1, d)
         else if (id === 'bulletproof') { drawLogged(st, f, 1, d); bullet.push(f) }
+        else if (BN_DEFENSES.has(id)) more.push([f, d])
       }
       for (const f of hits) log(st, 'hit', f, (cont.data?.cardId as string) ?? '')
       const next: DcCont = { card: cont.data?.cardId as string, step: cont.data?.step as string, by, data: { ...(cont.data ?? {}), hits, answers: {} } }
+      // Blackest Night's Defenses that surveil or take a card back, one defender after another, before the hit
+      if (more.length) return void st.queue.unshift({ k: 'cont', cont: { card: '_bn', step: 'defend', by, data: { list: more, i: 0, after: next } } })
       if (!bullet.length) return void st.queue.unshift({ k: 'cont', cont: next })
       return ask(st, 'bulletproof', by, Object.fromEntries(bullet.map(f => [f, {
         kind: 'choose' as const, min: 0, max: 1, cards: [...P(st, f).discard], text: 'Bulletproof: you may destroy a card in your discard pile.',
@@ -772,7 +779,7 @@ export function fivesOf(cards: string[]): { id: string; copies: number; others: 
 }
 
 export const BASE_RULES: DcRules = {
-  setup, play, step, defeated, drew, endTurn: endTurnStep, discarded: bnDiscarded, destroyedBy: bnDestroyed,
+  setup, play, step, defeated, drew, endTurn: endTurnStep, discarded: bnDiscarded, buried: bnBuried, destroyedBy: bnDestroyed,
   defenses: (st, pid) => P(st, pid).hand.filter(c => cardOf(c).defense),
   tieOnCards: false,
   peeks: new Set(['nthMetal', 'powerRing', 'xRayVision', 'twoFace']),

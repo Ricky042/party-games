@@ -11,6 +11,8 @@ import type { DcAnswer, DcState } from '../types/dc'
 import type { useGame } from '../hooks/useGame'
 import { DcGameScreen } from './DcGameScreen'
 import { DcEndScreen } from './DcEndScreen'
+import { DcLobbyScreen } from './DcLobbyScreen'
+import { ListingContext } from '../components/openRooms/Listing'
 import { LAB_SEATS as BASE_SEATS, SCENARIOS as BASE_SCENARIOS } from './dcLabScenarios'
 import { JLD_LAB_SEATS, JLD_SCENARIOS } from './dcJldLabScenarios'
 import { RW_LAB_SEATS, RW_SCENARIOS } from './dcReworkLabScenarios'
@@ -20,11 +22,13 @@ import { useLabTalk } from './labTalk'
 
 type GameHook = ReturnType<typeof useGame>
 
-export function DcMotionLabView({ jld, rework, initial, guide, notes }: { jld: boolean; rework?: boolean; initial?: string
+export function DcMotionLabView({ jld, rework, initial, guide, notes, shot }: { jld: boolean; rework?: boolean; initial?: string
   /** over the panel's own controls: where you are in the changes lab */
   guide?: ReactNode
   /** under Run: what to look for, with Run still in reach */
-  notes?: ReactNode }) {
+  notes?: ReactNode
+  /** start with the panel hidden (screenshots) */
+  shot?: boolean }) {
   const SCENARIOS = rework ? RW_SCENARIOS : jld ? JLD_SCENARIOS : BASE_SCENARIOS
   const LAB_SEATS = rework ? RW_LAB_SEATS : jld ? JLD_LAB_SEATS : BASE_SEATS
   const [id, setId] = useState(initial ?? SCENARIOS[0].id)
@@ -33,8 +37,9 @@ export function DcMotionLabView({ jld, rework, initial, guide, notes }: { jld: b
   const [me, setMe] = useState(sc.me)
   const [reduced, setReduced] = useState(false)
   const [auto, setAuto] = useState(true)
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(!shot)
   const [round, setRound] = useState(0)
+  const [listed, setListed] = useState<'on' | 'off'>(sc.listing ?? 'off')
   const [msg, setMsg] = useState('')
   const stRef = useRef(st)
   stRef.current = st
@@ -47,7 +52,7 @@ export function DcMotionLabView({ jld, rework, initial, guide, notes }: { jld: b
   function load(scId: string) {
     clear()
     const s = SCENARIOS.find(x => x.id === scId) ?? SCENARIOS[0]
-    setId(s.id); setSt(s.build()); setMe(s.me); setMsg(''); setRound(r => r + 1); labTalk.reset()
+    setId(s.id); setSt(s.build()); setMe(s.me); setMsg(''); setRound(r => r + 1); labTalk.reset(); setListed(s.listing ?? 'off')
   }
   function run() {
     load(sc.id)
@@ -96,7 +101,12 @@ export function DcMotionLabView({ jld, rework, initial, guide, notes }: { jld: b
   )
   return (
     <div>
-      {st.phase === 'ended'
+      {st.phase === 'lobby'
+        // a lobby: Open rooms stands in from the situation (the host's switch flips it here, as the real one would)
+        ? <ListingContext.Provider value={{ state: listed, isHost: me === 'p0', hostName: 'You', toggle: () => setListed(l => (l === 'on' ? 'off' : 'on')) }}>
+            <DcLobbyScreen key={`${round}-${me}`} game={game} />
+          </ListingContext.Provider>
+        : st.phase === 'ended'
         ? <DcEndScreen key={`${round}-${me}`} game={game} />
         : <DcGameScreen key={`${round}-${me}`} game={game} lab={{ view: sc.view, reduced, monitor: false }} />}
 
@@ -143,6 +153,9 @@ export function DcMotionLabView({ jld, rework, initial, guide, notes }: { jld: b
   )
 }
 
+/** /#/dc-lab?s=<situation> opens that situation; &shot starts with the panel hidden (for screenshots). */
 export default function DcMotionLab() {
-  return <DcMotionLabView jld={window.location.hash.startsWith('#/dc-lab/jld')} rework={window.location.hash.startsWith('#/dc-lab/rework')} />
+  const q = new URLSearchParams(window.location.hash.split('?')[1] ?? '')
+  return <DcMotionLabView jld={window.location.hash.startsWith('#/dc-lab/jld')} rework={window.location.hash.startsWith('#/dc-lab/rework')}
+    initial={q.get('s') ?? undefined} shot={q.has('shot')} />
 }

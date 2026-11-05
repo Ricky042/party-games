@@ -2,7 +2,7 @@
 /** 'none': Justice League Dark's Mystic Ritual, which has no card type. */
 export type CardType = 'hero' | 'villain' | 'superPower' | 'equipment' | 'location' | 'starter' | 'weakness' | 'none';
 
-export type HeroId = 'aquaman' | 'batman' | 'cyborg' | 'flash' | 'greenLantern' | 'superman' | 'wonderWoman' | 'firestorm' | 'hawkman';
+export type HeroId = 'aquaman' | 'batman' | 'cyborg' | 'flash' | 'greenLantern' | 'superman' | 'wonderWoman' | 'bnAtom' | 'bnHawkman' | 'bnMera' | 'bnDeadman';
 
 /** What a face needs. ids are camelCase from the card name without "The" (rasAlGhul, utilityBelt). */
 export interface CardFaceData {
@@ -35,9 +35,15 @@ export interface CardFaceData {
    *  draws them: docs/briefs/dc-rework.md) */
   tags?: string;
   /** a strip across the foot of a tile in the hand: ready to Transform, or a Weakness you can return */
-  foot?: { text: string; tone: 'mystic' | 'muted' };
+  foot?: { text: string; tone: 'mystic' | 'muted' | 'gold' };
   /** the Rework: drawn in Direct Edition (components/dc/rework/cards.tsx) at every size, CardFace included */
   rw?: RwFaceData;
+  /** Blackest Night: its owner's Threshold line when it isn't 7 (THRESHOLD 5), and on (gold, ✓) on your own hand's
+   *  tiles while your Threshold is on */
+  threshold?: { line?: number; on?: boolean; /** it has just come on: the tag turns gold after this many ms (SPEC §5) */ flash?: number };
+  /** Blackest Night: one of a two-sided card's sides (a fallen hero's front, or its Black Lantern side), the other
+   *  side's id and name */
+  bl?: { side: 'front' | 'back'; other: string; otherName: string };
 }
 
 export type RwSrc = 'street' | 'science' | 'cosmic' | 'magic' | 'metahuman' | 'colourless';

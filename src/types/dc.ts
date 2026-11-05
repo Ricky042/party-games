@@ -53,12 +53,12 @@ export interface DcCard {
   rw?: RwInfo
 
   // Blackest Night, the base set's expansion (docs/games/dc-blackest-night.md)
-  /** Madness: discarded from your hand on your turn, it's played; on a foe's turn it goes back to your hand */
-  madness?: true
-  /** Cycling N: pay N Power and discard it from your hand to draw a card */
-  cycling?: number
-  /** Flashback N: pay N Power to play it from your discard pile, then it's destroyed */
-  flashback?: number
+  /** Rise: on your turn, discard a card from your hand to play it from your discard pile; then it's destroyed */
+  rise?: true
+  /** a Hero card's Black Lantern side (a card id): when this is destroyed it flips to that side, into its owner's hand */
+  blBack?: string
+  /** on a Black Lantern side: the front's card id */
+  blFront?: string
 }
 
 // ── The Rework set (docs/games/dc-rework.md) ────────────────────────────────────────────────────────────────────
@@ -230,6 +230,10 @@ export interface DcPlayer {
   /** Justice League Dark: how each card in the score pile got there (where it was Sealed from, or 'defeated'), keyed
    *  by instance with '#' written '_' (Firebase keys can't hold '#'); for the score pile's rows */
   sealedFrom?: Record<string, string>
+  /** Blackest Night: the player's destroyed cards, face up in front of them. Owned, so they count at the end */
+  crypt?: string[]
+  /** joined from Open rooms (the lobby's VIA OPEN ROOMS seat tag) */
+  viaList?: true
   /** turned face down by Captain Cold's First Appearance until he is defeated: the hero's ability is off */
   heroDown?: true
 
@@ -396,7 +400,7 @@ export interface DcLogEntry {
      *  discard pile, Salvaged, Cycled, taken from the discard pile into the hand, destroyed by its own Flashback, a
      *  Rebirth (card's back  into the hand), an Offering ( the card destroyed), Morbid and Delirium going off,
      *  a Location's Ongoing */
-    | 'madness' | 'madnessBack' | 'replay' | 'salvage' | 'cycle' | 'take' | 'flashback' | 'rebirth' | 'offering' | 'morbid' | 'delirium' | 'ongoing'
+    | 'madness' | 'madnessBack' | 'replay' | 'salvage' | 'cycle' | 'take' | 'flashback' | 'rebirth' | 'offering' | 'morbid' | 'delirium' | 'ongoing' | 'surveil'
   by: string
   card?: string
   /** a second player, or a detail */
@@ -469,7 +473,8 @@ export interface DcState {
   set?: 'jld' | 'rework'
   /** Justice League Dark's length */
   length?: DcLength
-  /** the base set with its expansion Blackest Night shuffled in (always with the hero draft) */
+  /** the base set with its expansion Blackest Night shuffled in (always with the hero draft): its Crypts, Black
+   *  Lantern backs and keywords */
   bn?: true
   /** the base set: heroes drafted before the first turn instead of dealt (the first to pick plays last) */
   draft?: true

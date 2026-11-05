@@ -268,7 +268,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
     setBusy(true)
     storeName(clean)
     try {
-      const ok = await game.joinGame(joinCode, clean)
+      const ok = await game.joinGame(joinCode, clean, !!joinFrom && joinFrom.code === joinCode)
       if (!ok) setBusy(false)
     } catch (e) {
       setCodeErr((e as Error).message)

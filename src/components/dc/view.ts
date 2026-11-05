@@ -46,6 +46,9 @@ export function faceOf(instOrId: string, short = true): CardFaceData {
     ...(c.afterBanner ? { banner: c.afterBanner } : {}),
     ...(c.level ? { level: c.level } : {}),
     ...(c.transformsInto ? { transforms: true } : {}),
+    // Blackest Night's two-sided cards: either side names the other
+    ...(c.blBack ? { bl: { side: 'front' as const, other: c.blBack, otherName: dcCard(c.blBack).name } } : {}),
+    ...(c.blFront ? { bl: { side: 'back' as const, other: c.blFront, otherName: dcCard(c.blFront).name } } : {}),
   }
 }
 
@@ -98,6 +101,8 @@ export function seatsOf(st: DcState, me: string, isAway: (id: string) => boolean
       ...(p.hero ? { hero: p.hero as HeroId, heroName: heroName(p.hero) } : {}),
       isYou: id === me, isTurn: st.turn?.pid === id, away: isAway(id), heroFaceDown: !!p.heroDown,
       ...(st.set === 'jld' ? { sealed: p.scorePile.length, ...(lentBy(st, id).length ? { lending: true } : {}) } : {}),
+      // Blackest Night: every seat shows its Crypt
+      ...(st.bn ? { crypt: (p.crypt ?? []).length } : {}),
     }
   })
 }
@@ -297,6 +302,7 @@ export function logLine(st: DcState, e: DcState['log'][number]): string {
     case 'morbid': return `${card} · Morbid.`
     case 'delirium': return `${card} · Delirium.`
     case 'ongoing': return `${card} went off.`
+    case 'surveil': return `${who} surveilled with ${card}: ${e.count ?? 0} into the discard pile.`
   }
 }
 

@@ -16,6 +16,11 @@ export const color = {
   villainBanner: '#8c3287', // oklch(.48 .16 330)
   muted: 'var(--dc-muted, #5a4a3a)',
   mutedOnInk: 'var(--dc-muted-on-ink, #e1d6c2)', // oklch(.88 .03 84)
+  // Blackest Night (design_handoff_blackest_night SPEC §1): Rise, the Black Lantern side and its moments. Light is for
+  // ink grounds only; deep is decoration (the flip's second ray shade, a Black Lantern side's fallback picture).
+  lantern: '#5d3fa8',
+  lanternLight: '#b9a6f0',
+  lanternDeep: '#3a2a5e',
   misregCyan: 'rgba(59,172,218,.7)',
   misregMagenta: 'rgba(222,65,129,.55)',
 } as const;

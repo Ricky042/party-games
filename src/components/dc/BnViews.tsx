@@ -1,0 +1,540 @@
+// Blackest Night's parts on the game's screens (design_handoff_blackest_night SPEC §2–3, frames 3a–3e): the pile rail
+// under the table (the discard gauge against the Threshold line, the Crypt count), the discard pile opened as a sheet
+// with its Rise cards first, and the pay step for Rise.
+import type React from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { OUT, SNAP, play, useFlip } from './bnMotion'
+import type { CardFaceData } from './types'
+import type { HandCard } from './Hand'
+import { CardFace, CardText } from './CardFace'
+import { CardArt } from './CardArt'
+import { Hand } from './Hand'
+import { BottomBar, PrimaryButton, SecondaryButton, WaitingButton } from './BottomBar'
+import { DcFrame, RaysLayer, Shout } from './Frame'
+import { CryptMark, DiscardPileMark, RiseMark, SurveilMark, TwoSidesMark } from './bnMarks'
+import { PowerBurst, TypeMark } from './marks'
+import { color, font, radius } from './tokens'
+import { viewH, viewW } from '../../design/simulate'
+
+/** The pips against the line: one 9 × 16 pip per card up to the line, filled per card; the line (2 ink, labelled);
+ *  +N past it. */
+export function Pips({ n, line, small, live, t = 0 }: { n: number; line: number; small?: boolean
+  /** animate changes (SPEC §5): a pip that fills pops (1.35, 160 Snap); emptied ones empty right to left, 40 apart */
+  live?: boolean; t?: number }) {
+  const w = small ? 7 : 9
+  const h = small ? 12 : 16
+  const box = useRef<HTMLSpanElement>(null)
+  const was = useRef(n)
+  useLayoutEffect(() => {
+    const from = was.current
+    was.current = n
+    const pips = box.current ? [...box.current.querySelectorAll<HTMLElement>('[data-pip]')] : []
+    if (!live || from === n || !pips.length) return
+    if (n > from) {
+      for (let i = from; i < Math.min(n, line); i++) {
+        play(pips[i], [{ scale: '1' }, { scale: '1.35' }, { scale: '1' }], { d: 160, t: t + (i - from) * 60, ease: SNAP })
+        play(pips[i], [{ background: color.white }, { background: color.white, offset: 0.01 }, { background: color.ink }], { d: 1, t: t + (i - from) * 60, fade: 'in' })
+      }
+    } else {
+      for (let i = Math.min(from, line) - 1, k = 0; i >= n; i--, k++) play(pips[i], [{ background: color.ink }, { background: color.ink }], { d: 1, t: t + k * 40 })
+    }
+  }, [n, line, live, t])
+  return (
+    <span ref={box} aria-label={`${n} of ${line} for Threshold`} style={{ display: 'inline-flex', alignItems: 'flex-end', gap: 2, flex: 'none' }}>
+      {Array.from({ length: line }, (_, i) => (
+        <span key={i} data-pip style={{ width: w, height: h, boxSizing: 'border-box', border: '1.5px solid ' + color.ink, borderRadius: 1.5, background: i < n ? color.ink : color.white }} />
+      ))}
+      <span style={{ position: 'relative', width: 2, height: h + 4, background: color.ink, marginLeft: 2 }}>
+        <span style={{ position: 'absolute', top: 1, left: 4, fontFamily: font.body, fontWeight: 700, fontSize: 9.5, lineHeight: 1 }}>{line}</span>
+      </span>
+      {n > line ? <span style={{ fontFamily: font.display, fontSize: 14, lineHeight: 1, marginLeft: 3 }}>+{n - line}</span> : null}
+    </span>
+  )
+}
+
+/** The words beside the pips: n MORE FOR THRESHOLD, or THRESHOLD ON. */
+const status = (n: number, line: number) => (n >= line ? ['THRESHOLD', 'ON'] : [`${line - n} MORE FOR`, 'THRESHOLD'])
+
+/** The pile rail (46): the discard gauge (tap: the discard pile) and the Crypt count (tap: Your cards › Crypt). */
+export function PileRail(p: { discard: number; line: number; rise: number; crypt: number; onPile: () => void; onCrypt: () => void }) {
+  const on = p.discard >= p.line
+  const [a, b] = status(p.discard, p.line)
+  const box: React.CSSProperties = { height: 46, display: 'flex', alignItems: 'center', gap: 6, padding: '0 7px', border: '2px solid ' + color.ink, borderRadius: 5,
+    boxShadow: '2px 2px 0 ' + color.ink, color: color.ink, cursor: 'pointer', textAlign: 'left', minWidth: 0 }
+  // a narrow or short phone: smaller pips, so the words beside them keep their room
+  const tight = viewH() < 700 || viewW() < 420
+  // Threshold on (SPEC §5): the line's pip pops, gold floods left to right, THRESHOLD ON slams. Off: the pips empty
+  // right to left, then the gold drains the same way. `flip` counts the changes, so each one replays.
+  const was = useRef({ on, n: p.discard })
+  const [flip, setFlip] = useState<{ on: boolean; k: number; drain: number } | null>(null)
+  useLayoutEffect(() => {
+    const w = was.current
+    was.current = { on, n: p.discard }
+    if (w.on !== on) setFlip(f => ({ on, k: (f?.k ?? 0) + 1, drain: Math.min(w.n, p.line) * 40 }))
+  }, [on, p.discard, p.line])
+  const gold = on || flip?.on === false
+  return (
+    <div style={{ flex: 'none', display: 'flex', gap: 8 }}>
+      <button type="button" onClick={p.onPile} data-dc="discard" aria-label={`Your discard pile, ${p.discard} cards. ${a} ${b}.${p.rise ? ` ${p.rise} can Rise.` : ''}`}
+        style={{ ...box, flex: 1, background: color.card, position: 'relative', isolation: 'isolate', overflow: 'hidden' }}>
+        {gold ? <span key={flip?.k ?? 0} aria-hidden className={flip ? `dc-anim ${flip.on ? 'dc-flood dc-ease-out' : 'dc-ebb dc-ease-in dc-fwd'}` : undefined}
+          onAnimationEnd={() => { if (flip && !flip.on) setFlip(null) }}
+          style={{ position: 'absolute', inset: 0, zIndex: -1, background: color.gold,
+            ['--d' as string]: flip?.on ? '280ms' : '240ms', ['--t' as string]: flip?.on ? '160ms' : flip?.drain + 'ms' } as React.CSSProperties} /> : null}
+        <DiscardPileMark size={20} />
+        <span style={{ display: 'flex', flexDirection: 'column', flex: 'none' }}>
+          <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 9.5, letterSpacing: '.08em', lineHeight: 1 }}>DISCARD</span>
+          <span style={{ fontFamily: font.display, fontSize: 24, lineHeight: 1 }}>{p.discard}</span>
+        </span>
+        <Pips n={p.discard} line={p.line} small={tight} live />
+        <span key={on && flip?.on ? 'on' + flip.k : 'still'} className={on && flip?.on ? 'dc-anim dc-slam dc-ease-snap' : undefined}
+          style={{ ['--d' as string]: '180ms', ['--t' as string]: '440ms', ['--k' as string]: 1.6, flex: 1, minWidth: 0, fontFamily: font.body, fontWeight: 700, fontSize: 9.5, lineHeight: 1.1, letterSpacing: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginLeft: 4 }}>{a}<br />{b}</span>
+        {p.rise ? (
+          <span style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, background: color.lantern, color: color.white, border: '1.5px solid ' + color.ink, borderRadius: 12,
+            padding: '2px 6px', fontFamily: font.display, fontSize: 16, lineHeight: 1 }}><RiseMark size={11} />{p.rise}</span>
+        ) : null}
+      </button>
+      <button type="button" onClick={p.onCrypt} data-dc="crypt" aria-label={`Your Crypt, ${p.crypt} cards`} style={{ ...box, flex: 'none', background: color.card }}>
+        <CryptMark size={22} />
+        <span style={{ display: 'flex', flexDirection: 'column' }}>
+          <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 9.5, letterSpacing: '.08em', lineHeight: 1 }}>CRYPT</span>
+          <span style={{ fontFamily: font.display, fontSize: 24, lineHeight: 1 }}>{p.crypt}</span>
+        </span>
+      </button>
+    </div>
+  )
+}
+
+export interface PileCard { key: string; card: CardFaceData }
+
+/** The discard pile opened over the hand (frame 3b): its Rise cards first, each with RISE (your turn only), then the
+ *  rest, top card last. */
+export function DiscardSheet(p: {
+  cards: PileCard[]; line: number; mine: boolean; canRise: boolean; handCount: number
+  onRise: (key: string) => void; onRead: (key: string) => void; onClose: () => void; onUndo?: () => void
+}) {
+  const rise = p.cards.filter(c => /\bRise\./.test(c.card.text) && c.card.id.startsWith('bn'))
+  const rest = p.cards.filter(c => !rise.includes(c))
+  const n = p.cards.length
+  const on = n >= p.line
+  const label = (t: string, note?: string, lantern?: boolean) => (
+    <div style={{ flex: 'none', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontFamily: font.display, fontSize: 17, letterSpacing: '.04em', color: lantern ? color.lantern : color.ink }}>
+        {lantern ? <RiseMark size={14} color={color.lantern} /> : null}{t}</span>
+      {note ? <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 11.5, color: color.muted, textAlign: 'right' }}>{note}</span> : null}
+    </div>
+  )
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 46 }}>
+      <div onClick={p.onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(43,33,25,.55)' }} />
+      <div className="dc-anim dc-rise dc-ease-out" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: Math.min(262, Math.round(viewH() * 0.3)), display: 'flex', flexDirection: 'column' }}>
+        <DcFrame on="none" style={{ height: '100%', background: color.card, borderTop: '2.5px solid ' + color.ink, borderRadius: radius.sheet + 'px ' + radius.sheet + 'px 0 0', paddingTop: 14 }}>
+          <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 8, minHeight: 30 }}>
+            <DiscardPileMark size={22} />
+            <div style={{ flex: 1, fontFamily: font.display, fontSize: 26, letterSpacing: '.03em', lineHeight: 1 }}>{p.mine ? 'YOUR DISCARD PILE' : 'THE DISCARD PILE'} · {n}</div>
+            <button onClick={p.onClose} aria-label="Close" style={{ width: 44, height: 44, flex: 'none', border: 0, background: 'transparent', fontFamily: font.body, fontWeight: 700, fontSize: 22, color: color.ink, cursor: 'pointer' }}>✕</button>
+          </div>
+          <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, fontFamily: font.body, fontWeight: 700, fontSize: 12.5 }}>
+            <Pips n={n} line={p.line} />
+            <span>{on ? 'Threshold is on' : `${p.line - n} more card${p.line - n === 1 ? '' : 's'} for Threshold`}</span>
+          </div>
+          <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {rise.length ? <>
+              {label(`CAN RISE · ${rise.length}`, 'Costs a card from your hand, not Power', true)}
+              {rise.map(c => (
+                <div key={c.key} style={{ height: 64, flex: 'none', display: 'flex' }}>
+                  <CardFace card={c.card} variant="row" onPress={() => p.onRead(c.key)} style={{ flex: 1 }}
+                    {...(p.canRise ? { rise: { ready: p.handCount > 0, onPress: () => p.onRise(c.key) } } : {})} />
+                </div>
+              ))}
+            </> : null}
+            {label(`THE REST · ${rest.length}`, 'Top card last · tap to read')}
+            {rest.length ? (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {rest.map(c => <CardFace key={c.key} card={c.card} variant="mini" riseBand={false} onPress={() => p.onRead(c.key)} style={{ width: 80, height: 96, cursor: 'pointer' }} />)}
+              </div>
+            ) : <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, color: color.muted }}>{n ? 'Nothing else.' : 'Nothing in it yet.'}</div>}
+          </div>
+          <BottomBar>
+            {p.onUndo ? <SecondaryButton onPress={p.onUndo}>↶</SecondaryButton> : null}
+            <button onClick={p.onClose} style={{ flex: 1, minWidth: 0, height: 52, border: '2.5px solid ' + color.card, background: color.card, borderRadius: radius.button,
+              fontFamily: font.display, fontSize: 22, letterSpacing: '.05em', color: color.ink, cursor: 'pointer' }}>BACK TO YOUR HAND</button>
+          </BottomBar>
+        </DcFrame>
+      </div>
+    </div>
+  )
+}
+
+/** What a When-discarded card does when it's discarded, for its gold strip. */
+export const whenDiscarded = (id: string): string | undefined =>
+  ({ bnBlackMask: '+2 POWER', bnSpectralChill: 'DRAW 1', bnScarecrow: 'EACH FOE DISCARDS' } as Record<string, string>)[id]
+
+/** Paying for Rise (frame 3c, the S5 choice layout): the Rise card and what it will do, the price and what it does to
+ *  the pile, then your hand to pick the card that pays. A When-discarded card shows its effect in gold first. */
+export function RisePayView(p: {
+  source: CardFaceData; does: string; pile: number; hand: HandCard[]; selected: string | null
+  onToggle: (key: string) => void; onPay: () => void; onBack: () => void; onRead: (key: string) => void
+}) {
+  const tight = viewH() < 740
+  const cards = p.hand.map(h => {
+    const sel = p.selected === h.key
+    const wd = sel ? whenDiscarded(h.card.id) : undefined
+    return { ...h, selectable: true, selected: sel, stamp: 'DISCARD', card: wd ? { ...h.card, foot: { text: 'WHEN DISCARDED · ' + wd, tone: 'gold' as const } } : h.card }
+  })
+  const name = p.source.name.toUpperCase()
+  return (
+    <div data-dc="page" style={{ position: 'fixed', inset: 0, zIndex: 47 }}>
+      <DcFrame>
+        <div style={{ flex: 'none', display: 'flex', gap: 10, alignItems: 'center', minHeight: 58 }}>
+          <CardArt cardId={p.source.id} type={p.source.type} iconSize={50} style={{ width: 58, height: 58, flex: 'none', border: '2px solid ' + color.ink, borderRadius: radius.tile }} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, background: color.lantern, color: color.white, borderRadius: 3, padding: '2px 5px 2px 3px', fontFamily: font.body, fontWeight: 700, fontSize: 11, letterSpacing: '.05em' }}><RiseMark size={10} />RISE</span>
+              <span style={{ fontFamily: font.display, fontSize: 24, letterSpacing: '.03em', lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</span>
+            </div>
+            <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5, lineHeight: 1.25, marginTop: 3 }}>{p.does}</div>
+          </div>
+        </div>
+        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 12, minHeight: 55, margin: '0 -12px', padding: '6px 12px', background: color.ink, color: color.card }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontFamily: font.display, fontSize: 22, letterSpacing: '.05em', lineHeight: 1 }}>DISCARD 1 TO PAY</div>
+            <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, lineHeight: 1.2, marginTop: 2 }}>Pile stays at {p.pile}: {p.source.name} leaves, this card goes in</div>
+          </div>
+          <div style={{ fontFamily: font.display, fontSize: 26, color: color.gold }}>{p.selected ? 1 : 0} / 1</div>
+        </div>
+        <Hand fit={tight ? 150 : Math.round(Math.max(190, viewH() * 0.26))} cards={cards} onCardPress={p.onToggle} onCardRead={p.onRead} />
+        <BottomBar>
+          <SecondaryButton onPress={p.onBack}>Back</SecondaryButton>
+          {p.selected ? <PrimaryButton onPress={p.onPay}>PAY · RISE {name}</PrimaryButton> : <WaitingButton>PICK A CARD TO DISCARD</WaitingButton>}
+        </BottomBar>
+      </DcFrame>
+    </div>
+  )
+}
+
+/** One card of Surveil's row (frame 4a): a small cover (cost, mark, art, name, text in 3 lines), its order disc
+ *  (1 = top), and ◀ ▶ under it. Tap it to drop it into the pile. */
+function SurveilCard(p: { card: CardFaceData; n: number; h: number; left: boolean; right: boolean; arrows: boolean; onTap: () => void; onLeft: () => void; onRight: () => void
+  /** SPEC §5: opening, its place in the deal (it comes off the deck turning face up, its disc pops); leaving, its
+   *  place in the slide back into the deck */
+  deal?: number; leave?: number }) {
+  const arrow = (on: boolean, earlier: boolean, go: () => void) => (
+    <button type="button" disabled={!on} onClick={go} aria-label={earlier ? 'Move earlier' : 'Move later'} style={{ flex: 1, height: 44, border: '2px solid ' + (on ? color.ink : '#b9ad9a'), borderRadius: 5, background: color.card,
+      color: on ? color.ink : '#b9ad9a', boxShadow: on ? '2px 2px 0 ' + color.ink : 'none', fontFamily: font.body, fontWeight: 700, fontSize: 17, cursor: on ? 'pointer' : 'default' }}>{earlier ? '◀' : '▶'}</button>
+  )
+  const deal = p.deal !== undefined
+  const motion = p.leave !== undefined
+    ? { className: 'dc-anim dc-sink dc-ease-in', style: { ['--d' as string]: '300ms', ['--t' as string]: p.leave * 80 + 'ms', ['--y' as string]: '-90px' } }
+    : deal ? { className: 'dc-anim dc-flip-b dc-ease-out', style: { ['--d' as string]: '360ms', ['--t' as string]: p.deal! * 110 + 'ms' } } : { className: undefined, style: {} }
+  return (
+    <div className={motion.className} style={{ position: 'relative', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6, ...motion.style } as React.CSSProperties}>
+      {/* the order disc pops as it's dealt, and again when its number changes */}
+      <span key={p.n} aria-hidden className="dc-anim dc-pop dc-ease-snap" style={{ position: 'absolute', top: -12, left: -8, zIndex: 4, width: 38, height: 38, borderRadius: '50%', background: color.gold, border: '2.5px solid ' + color.ink,
+        boxShadow: '2px 2px 0 ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 24, lineHeight: 1, color: color.ink,
+        ['--d' as string]: '160ms', ['--t' as string]: (deal ? 360 + p.deal! * 110 + p.deal! * 60 : 300) + 'ms', ['--kp' as string]: 1.3 } as React.CSSProperties}>{p.n}</span>
+      <button type="button" onClick={p.onTap} aria-label={`${p.card.name}, ${p.n === 1 ? 'top of your deck' : 'number ' + p.n}: tap to put it into your discard pile`}
+        style={{ height: p.h, padding: 0, display: 'flex', flexDirection: 'column', textAlign: 'left', background: color.card, color: color.ink, border: '2.5px solid ' + color.ink, borderRadius: radius.tile,
+          boxShadow: '4px 4px 0 #000', overflow: 'hidden', cursor: 'pointer' }}>
+        <div style={{ alignSelf: 'stretch', flex: 'none', height: 30, display: 'flex', alignItems: 'stretch', borderBottom: '2.5px solid ' + color.ink }}>
+          <div style={{ width: 30, background: color.white, borderRight: '2.5px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 20 }}>{p.card.cost}</div>
+          <div style={{ marginLeft: 'auto', paddingRight: 6, display: 'flex', alignItems: 'center' }}><TypeMark type={p.card.type} size={16} /></div>
+        </div>
+        <div style={{ position: 'relative', alignSelf: 'stretch', flex: '1 1 0', minHeight: 0, borderBottom: '2.5px solid ' + color.ink, overflow: 'hidden' }}>
+          <CardArt cardId={p.card.id} type={p.card.type} iconSize={40} dot={3} fit style={{ position: 'absolute', inset: 0 }} />
+        </div>
+        <div style={{ alignSelf: 'stretch', flex: 'none', padding: '6px 8px 2px', fontFamily: font.display, fontSize: 17, lineHeight: 1, letterSpacing: '.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.card.name.toUpperCase()}</div>
+        <div style={{ alignSelf: 'stretch', flex: 'none', padding: '0 8px 8px', fontFamily: font.body, fontWeight: 700, fontSize: 12, lineHeight: 1.28, maxHeight: 12 * 1.28 * 3 + 8, overflow: 'hidden' }}>
+          <CardText text={p.card.text} gap="0" />
+        </div>
+      </button>
+      {p.arrows ? <div style={{ display: 'flex', gap: 4 }}>{arrow(p.left, true, p.onLeft)}{arrow(p.right, false, p.onRight)}</div> : null}
+    </div>
+  )
+}
+
+/** Surveil (frames 4a, 4b): the top cards dealt out in a numbered row (1 = top), the ink tray below is your discard
+ *  pile; tap a card to move it between them, ◀ ▶ to set the order. The payoff (Ganthet, Scar, The Atom) counts up. */
+export function SurveilView(p: {
+  source: CardFaceData; n: number; cards: PileCard[]; top: string[]; binned: string[]
+  pile: number; line: number; per: number; payLabel?: string
+  onMove: (key: string) => void; onSwap: (i: number, j: number) => void; onDone: () => void; onRead: (key: string) => void
+}) {
+  const tight = viewH() < 740
+  const cardH = tight ? 150 : 226
+  const byKey = (k: string) => p.cards.find(c => c.key === k)!.card
+  const cols = Math.max(3, p.n)
+  const pay = p.per * p.binned.length
+  const after = p.pile + p.binned.length
+  const crosses = p.pile < p.line && after >= p.line
+  // SPEC §5: the deal plays once on opening; a move arcs (420, in and out) and lands with a squash, a reorder arcs
+  // over (380 Out); DONE slides the top cards into the deck and drops the tray's into the pile, then answers
+  const [dealing, setDealing] = useState(true)
+  const [leaving, setLeaving] = useState(false)
+  const lastMove = useRef<'move' | 'swap'>('move')
+  const page = useRef<HTMLDivElement>(null)
+  useEffect(() => { const id = window.setTimeout(() => setDealing(false), 360 + 110 * p.n + 200); return () => window.clearTimeout(id) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useFlip(page, () => (lastMove.current === 'swap' ? { d: 380, ease: OUT, lift: 46 } : { d: 420, ease: 'ease-in-out', lift: 70, squash: true }))
+  const move = (k: string) => { if (leaving) return; lastMove.current = 'move'; p.onMove(k) }
+  const swap = (i: number, j: number) => { if (leaving) return; lastMove.current = 'swap'; p.onSwap(i, j) }
+  const done = () => {
+    if (leaving) return
+    setLeaving(true)
+    window.setTimeout(p.onDone, 300 + 80 * Math.max(0, p.top.length - 1) + 60)
+  }
+  return (
+    <div ref={page} data-dc="page" style={{ position: 'fixed', inset: 0, zIndex: 45 }}>
+      <DcFrame>
+        <div style={{ flex: 'none', display: 'flex', gap: 10, alignItems: 'center', minHeight: 58 }}>
+          <button type="button" onClick={() => p.onRead('source')} aria-label={'Read ' + p.source.name} style={{ padding: 0, border: 0, background: 'none', flex: 'none', cursor: 'pointer' }}>
+            <CardArt cardId={p.source.id} type={p.source.type} iconSize={50} style={{ width: 58, height: 58, border: '2px solid ' + color.ink, borderRadius: radius.tile }} />
+          </button>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontFamily: font.display, fontSize: 24, letterSpacing: '.03em', lineHeight: 1 }}>{p.source.name.toUpperCase()}</div>
+            <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12.5, lineHeight: 1.25, marginTop: 3 }}><CardText text={p.source.text.split('\n').join(' ')} gap="0" /></div>
+          </div>
+        </div>
+        {/* the eye band: SURVEIL N, the hint, the payoff */}
+        <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', height: 56, display: 'flex', alignItems: 'center', gap: 10, background: color.ink, color: color.card, borderRadius: 6, padding: '6px 12px 6px 8px' }}>
+          <RaysLayer a={color.ink} b="#3d3127" spin={false} style={{ opacity: 0.5 }} />
+          <span style={{ position: 'relative', display: 'flex' }}><SurveilMark size={38} /></span>
+          <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
+            <Shout size={30}>SURVEIL {p.n}</Shout>
+            <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 11.5, color: color.mutedOnInk, marginTop: 2 }}>{p.n > 1 ? 'Tap a card to move it · ◀ ▶ sets the order' : 'Tap the card to move it'}</div>
+          </div>
+          {p.per ? <span key={pay} className={dealing ? undefined : 'dc-anim dc-pop dc-ease-snap'} style={{ position: 'relative', ['--d' as string]: '200ms', ['--t' as string]: '560ms', ['--kp' as string]: 1.2 } as React.CSSProperties}>
+            <PowerBurst value={'+' + pay} size={52} noTag once /></span> : null}
+        </div>
+        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: font.display, fontSize: 18, letterSpacing: '.04em' }}><DiscardPileMark size={18} />BACK ON TOP · {p.top.length}</span>
+          <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, color: color.muted }}>1 is the top of your deck</span>
+        </div>
+        <div style={{ flex: 'none', display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: 12, paddingTop: 8 }}>
+          {p.top.map((k, i) => (
+            <div key={k} data-flip={k} style={{ minWidth: 0, position: 'relative', zIndex: 2, perspective: 700 }}>
+              <SurveilCard card={byKey(k)} n={i + 1} h={cardH} arrows={p.n > 1} left={i > 0} right={i < p.top.length - 1}
+                {...(dealing ? { deal: i } : {})} {...(leaving ? { leave: i } : {})}
+                onTap={() => move(k)} onLeft={() => swap(i, i - 1)} onRight={() => swap(i, i + 1)} />
+            </div>
+          ))}
+          {Array.from({ length: cols - p.top.length }, (_, i) => (
+            <div key={'slot' + i} style={{ height: cardH, border: '2.5px dashed ' + color.muted, borderRadius: 8, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4,
+              fontFamily: font.body, fontWeight: 700, fontSize: 11.5, lineHeight: 1.25, color: color.muted, textAlign: 'center', padding: 6 }}>
+              {p.binned.length ? <><RiseMark size={20} color={color.muted} />Tap a card in the pile to put it back on top</> : null}
+            </div>
+          ))}
+        </div>
+        {/* the tray: your discard pile, full bleed, with its lip */}
+        <div style={{ flex: '1 1 0', minHeight: 110, margin: '0 -12px', position: 'relative', overflowX: 'clip', overflowY: 'visible', background: color.ink, color: color.card, borderRadius: '8px 8px 0 0',
+          padding: '10px 12px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: font.display, fontSize: 18, letterSpacing: '.04em', color: color.gold }}><TrayMark />INTO YOUR DISCARD PILE · {p.binned.length}</span>
+            {p.payLabel ? <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12, color: color.gold, whiteSpace: 'nowrap' }}>+{pay} POWER · {p.payLabel}</span> : null}
+          </div>
+          <div style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', gap: 16 }}>
+            {p.binned.map((k, i) => (
+              <div key={k} data-flip={k} style={{ position: 'relative', zIndex: 2, flex: 'none', transform: `rotate(${i % 2 ? 4 : -6}deg)` }}>
+                <div className={leaving ? 'dc-anim dc-sink dc-ease-in' : undefined} style={{ ['--d' as string]: '300ms', ['--y' as string]: '70px' } as React.CSSProperties}>
+                <CardFace card={byKey(k)} variant="mini" riseBand={false} onPress={() => move(k)} style={{ width: 74, height: 108, cursor: 'pointer' }} />
+                </div>
+                {p.per ? <span style={{ position: 'absolute', right: -2, top: 22, background: color.gold, color: color.ink, border: '2px solid ' + color.ink, fontFamily: font.display, fontSize: 15, padding: '2px 5px 1px' }}>+{p.per}</span> : null}
+              </div>
+            ))}
+            {p.binned.length < p.n ? <div aria-hidden style={{ width: 74, height: 108, flex: 'none', border: '2px dashed #5a4a3a', borderRadius: 4, transform: 'rotate(4deg)' }} /> : null}
+            <div style={{ marginLeft: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, fontFamily: font.body, fontWeight: 700, fontSize: 12, lineHeight: 1.25, textAlign: 'right' }}>
+              <span style={{ background: color.card, padding: '4px 6px 2px', borderRadius: 4 }}><Pips n={after} line={p.line} small live t={560} /></span>
+              Pile after: {after}
+              {crosses ? <span style={{ color: color.gold }}>Threshold switches on</span> : null}
+            </div>
+          </div>
+          <div aria-hidden style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 8, background: 'repeating-linear-gradient(90deg,#3d3127 0 10px,#2b2119 10px 20px)' }} />
+        </div>
+        <BottomBar>
+          <PrimaryButton onPress={done}>DONE · {p.top.length} ON TOP, {p.binned.length} DISCARDED</PrimaryButton>
+        </BottomBar>
+      </DcFrame>
+    </div>
+  )
+}
+
+/** The When-discarded mark drawn in gold on ink, for the tray's label. */
+function TrayMark() {
+  return (
+    <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={color.gold} strokeWidth={2.3} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="7" y="2" width="10" height="11" rx="1.5" fill={color.ink} />
+      <path d="M12 13v5M9 15.5l3 3 3-3M3.5 21.5h17" />
+    </svg>
+  )
+}
+
+export interface CryptStone { id: string; name: string; you: boolean; cards: PileCard[] }
+
+/** Choosing from Crypts (frames 5a, 5b): a night yard of headstones, one per player, yours first and outlined
+ *  heavier, each Crypt fanned inside its stone. A card that can't be chosen says why across it; the chosen one lifts
+ *  out of its stone on a violet beam with a gold ring. */
+export function CryptPickerView(p: {
+  source: CardFaceData; rule: string; max: number; stones: CryptStone[]; can: (key: string) => boolean; why: string
+  selected: string[]; onToggle: (key: string) => void; onPlay: () => void; onRead: () => void; waiting: string
+}) {
+  const tight = viewH() < 740
+  const cols = p.stones.length > 4 ? 3 : 2
+  const small = tight || cols > 2
+  const mw = small ? 50 : 70
+  const mh = small ? 72 : 102
+  const chosen = p.stones.flatMap(s => s.cards.filter(c => p.selected.includes(c.key)).map(c => ({ c, s })))
+  const go = chosen.length === 1
+    ? `PLAY ${chosen[0].c.card.name.toUpperCase()} · ${chosen[0].s.you ? 'YOUR' : chosen[0].s.name.toUpperCase() + '’S'} CRYPT`
+    : `PLAY ${chosen.length} CARDS`
+  // SPEC §5: PLAY sends the chosen cards up to your table (420 In), then answers
+  const [leaving, setLeaving] = useState(false)
+  const playNow = () => {
+    if (leaving) return
+    setLeaving(true)
+    window.setTimeout(p.onPlay, 440)
+  }
+  return (
+    <div data-dc="page" style={{ position: 'fixed', inset: 0, zIndex: 45, overflow: 'hidden', background: color.ink }}>
+      <RaysLayer a={color.ink} b="#2f2433" spin={false} />
+      <div aria-hidden style={{ position: 'absolute', left: '50%', top: '58%', width: 520, height: 520, margin: '-260px 0 0 -260px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(185,166,240,.42), transparent 62%)', pointerEvents: 'none' }} />
+      <DcFrame on="none" style={{ color: color.card }}>
+        <div style={{ flex: 'none', display: 'flex', gap: 10, alignItems: 'center', minHeight: 58 }}>
+          <button type="button" onClick={p.onRead} aria-label={'Read ' + p.source.name} style={{ padding: 0, border: 0, background: 'none', flex: 'none', cursor: 'pointer' }}>
+            <CardArt cardId={p.source.id} type={p.source.type} iconSize={50} style={{ width: 58, height: 58, border: '2px solid ' + color.card, borderRadius: radius.tile }} />
+          </button>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontFamily: font.display, fontSize: 24, letterSpacing: '.03em', lineHeight: 1 }}>{p.source.name.toUpperCase()}</div>
+            <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12.5, lineHeight: 1.25, marginTop: 3 }}>{p.source.text.split('\n').join(' ')}</div>
+          </div>
+        </div>
+        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', borderRadius: 6, background: color.card, color: color.ink, border: '2px solid ' + color.ink, boxShadow: '3px 3px 0 #000' }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontFamily: font.display, fontSize: 22, letterSpacing: '.04em', lineHeight: 1 }}>{p.max > 1 ? `PLAY UP TO ${p.max} FROM ANY CRYPT` : 'PLAY 1 FROM ANY CRYPT'}</div>
+            <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, lineHeight: 1.25, color: color.muted }}>{p.rule} · {p.max > 1 ? 'they go' : 'it goes'} back to {p.max > 1 ? 'their Crypts' : 'its Crypt'} after</div>
+          </div>
+          <span style={{ marginLeft: 'auto', fontFamily: font.display, fontSize: 26 }}>{p.selected.length} / {p.max}</span>
+        </div>
+        {/* the yard (flex): headstones on the ground */}
+        <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridAutoRows: '1fr', gap: '12px 10px', paddingBottom: 14 }}>
+          {p.stones.map((s, si) => {
+            const empty = !s.cards.length
+            const rot = (i: number, n: number) => (n <= 1 ? 0 : -7 + (14 * i) / (n - 1))
+            const lit = s.cards.some(c => p.selected.includes(c.key))
+            return (
+              <div key={s.id} className="dc-anim dc-rise dc-ease-out" style={{ ['--d' as string]: '320ms', ['--t' as string]: si * 90 + 'ms', ['--y' as string]: '70px', position: 'relative', minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '12px 6px 8px',
+                background: empty ? 'transparent' : color.card, color: empty ? color.mutedOnInk : color.ink, border: (s.you ? 3 : 2.5) + 'px ' + (empty ? 'dashed' : 'solid') + ' ' + (empty ? color.mutedOnInk : color.ink),
+                borderRadius: '70px 70px 6px 6px / 46px 46px 6px 6px', boxShadow: empty ? 'none' : '4px 4px 0 #000' }}>
+                {lit ? <div aria-hidden className="dc-anim dc-beam dc-ease-out" style={{ ['--d' as string]: '300ms', position: 'absolute', left: '50%', bottom: 20, width: 90, marginLeft: -45, height: 220, background: 'linear-gradient(to top, rgba(185,166,240,.55), rgba(185,166,240,0))',
+                  clipPath: 'polygon(30% 100%, 70% 100%, 100% 0, 0 0)', pointerEvents: 'none', zIndex: 1 }} /> : null}
+                <CryptMark size={18} fill={empty ? 'transparent' : '#c5bdb0'} />
+                <div style={{ fontFamily: font.display, fontSize: 22, letterSpacing: '.04em', lineHeight: 1 }}>{s.you ? 'YOU' : s.name.toUpperCase()}</div>
+                <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: empty ? color.mutedOnInk : color.muted }}>{empty ? 'EMPTY' : `CRYPT · ${s.cards.length}`}{s.you ? ' · YOU' : ''}</div>
+                <div style={{ flex: 1, minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'flex-end', paddingTop: 8, zIndex: 2 }}>
+                  {empty ? <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, lineHeight: 1.3, textAlign: 'center', padding: '0 8px 10px' }}>Nothing here yet</span>
+                    : s.cards.map((c, i) => {
+                      const ok = p.can(c.key)
+                      const on = p.selected.includes(c.key)
+                      return (
+                        <div key={c.key} role={ok ? 'button' : undefined} aria-pressed={ok ? on : undefined} aria-label={c.card.name + (ok ? '' : ': ' + p.why)} onClick={ok ? () => p.onToggle(c.key) : undefined}
+                          style={{ position: 'relative', margin: '0 -7px', transform: on ? 'translateY(-22px)' : `rotate(${rot(i, s.cards.length)}deg) translateY(${i === 1 && s.cards.length === 3 ? -4 : 0}px)`,
+                            transition: 'transform 240ms cubic-bezier(.2,.9,.3,1.25), opacity 150ms linear', zIndex: on ? 3 : ok ? 2 : 1, cursor: ok ? 'pointer' : 'default',
+                            opacity: !ok ? 0.45 : !on && chosen.length ? 0.6 : 1, borderRadius: radius.mini }}>
+                          {/* fans in as the yard opens; leaves upward on PLAY */}
+                          <div className={on && leaving ? 'dc-anim dc-sink dc-ease-in' : 'dc-anim dc-fly dc-ease-snap'} style={{ position: 'relative', borderRadius: radius.mini,
+                            boxShadow: on ? '0 0 0 3px ' + color.gold + ', 0 0 24px ' + color.lanternLight : undefined,
+                            ...(on && leaving ? { ['--d' as string]: '420ms', ['--y' as string]: '-' + Math.round(viewH() * 0.6) + 'px' }
+                              : { ['--d' as string]: '160ms', ['--t' as string]: 320 + si * 90 + i * 40 + 'ms', ['--k0' as string]: 0.6, ['--o0' as string]: 0, ['--r1' as string]: '0deg' }) } as React.CSSProperties}>
+                          <CardFace card={c.card} variant="mini" riseBand={false} style={{ width: mw, height: mh }} />
+                          {on ? <span aria-hidden style={{ position: 'absolute', top: -8, right: -8, width: 22, height: 22, borderRadius: '50%', background: color.gold, border: '2px solid ' + color.ink,
+                            display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 13, color: color.ink }}>✓</span> : null}
+                          {ok ? null : <span style={{ position: 'absolute', left: -2, right: -2, top: '34%', background: color.card, border: '2px solid ' + color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 10.5,
+                            textAlign: 'center', padding: '2px 0', letterSpacing: '.03em', color: color.ink, zIndex: 3 }}>{p.why}</span>}
+                          </div>
+                        </div>
+                      )
+                    })}
+                </div>
+              </div>
+            )
+          })}
+          <div aria-hidden style={{ position: 'absolute', left: -12, right: -12, bottom: -6, height: 10, background: 'radial-gradient(rgba(246,238,219,.18) 1px, transparent 1.4px) 0 0/5px 5px, #1b140f', borderTop: '2px solid #000' }} />
+        </div>
+        <BottomBar>
+          {chosen.length ? <PrimaryButton onPress={playNow}>{go}</PrimaryButton> : <WaitingButton>{p.waiting}</WaitingButton>}
+        </BottomBar>
+      </DcFrame>
+    </div>
+  )
+}
+
+/** The Black Lantern flip on the owner's phone (frame 6a, SPEC §5): a takeover on black-and-violet rays; the front
+ *  turns over to its Black Lantern side, BLACK LANTERN! slams, the two tags say what it was and where it's gone. Closes
+ *  itself after 3.4 s; TO YOUR HAND closes it at once. */
+export function BlackLanternView(p: { front: CardFaceData; back: CardFaceData; caption: string; onDone: () => void }) {
+  useEffect(() => { const t = window.setTimeout(p.onDone, 3400); return () => window.clearTimeout(t) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const w = Math.min(290, viewW() - 64)
+  const pill = (bg: string, fg: string): React.CSSProperties => ({ display: 'inline-flex', alignItems: 'center', gap: 5, height: 30, padding: '0 12px', borderRadius: 15,
+    background: bg, color: fg, border: '2px solid ' + color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 12.5, whiteSpace: 'nowrap' })
+  return (
+    <div role="dialog" aria-label={'Black Lantern: ' + p.back.name} style={{ position: 'fixed', inset: 0, zIndex: 60, overflow: 'hidden', background: color.ink }}>
+      <div className="dc-anim dc-fade-in dc-ease-out" style={{ position: 'absolute', inset: 0, ['--d' as string]: '380ms', ['--t' as string]: '160ms' }}>
+        <RaysLayer a={color.ink} b={color.lanternDeep} spin={false} />
+      </div>
+      <DcFrame on="none" style={{ color: color.card }}>
+        <div style={{ flex: 'none', textAlign: 'center' }}>
+          <Shout size={54} className="dc-anim dc-slam dc-ease-snap" style={{ ['--d' as string]: '220ms', ['--t' as string]: '980ms', ['--k' as string]: 2.2 } as React.CSSProperties}>BLACK LANTERN!</Shout>
+        </div>
+        <div className="dc-anim dc-rise dc-ease-out" style={{ flex: 'none', background: color.card, color: color.ink, padding: '8px 12px', textAlign: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 13.5, lineHeight: 1.3,
+          ['--d' as string]: '200ms', ['--t' as string]: '1100ms' } as React.CSSProperties}>{p.caption}</div>
+        {/* the cover turns: the front out, the Black Lantern side in */}
+        <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', display: 'flex', justifyContent: 'center', alignItems: 'center', perspective: 900 }}>
+          <div className="dc-anim dc-flip-a dc-ease-in dc-fwd" style={{ position: 'absolute', display: 'flex', maxHeight: '100%', ['--d' as string]: '200ms', ['--t' as string]: '560ms' } as React.CSSProperties}>
+            <CardFace card={p.front} variant="full" sfx={false} style={{ width: w, maxHeight: '100%', boxShadow: '6px 6px 0 #000' }} />
+          </div>
+          <div className="dc-anim dc-flip-b dc-ease-out" style={{ position: 'relative', display: 'flex', maxHeight: '100%', height: '100%', alignItems: 'center', ['--d' as string]: '220ms', ['--t' as string]: '760ms',
+            filter: 'drop-shadow(0 0 18px ' + color.lanternLight + ')' } as React.CSSProperties}>
+            <CardFace card={p.back} variant="full" sfx={false} style={{ width: w, maxHeight: '100%', boxShadow: '6px 6px 0 #000', transform: 'rotate(-2deg)' }} />
+          </div>
+        </div>
+        <div style={{ flex: 'none', display: 'flex', justifyContent: 'center', gap: 8 }}>
+          <span className="dc-anim dc-rise dc-ease-out" style={{ ...pill(color.card, color.ink), ['--d' as string]: '200ms', ['--t' as string]: '1160ms' } as React.CSSProperties}>
+            <TypeMark type={p.front.type} size={13} />WAS · {p.front.name}, {p.front.type === 'hero' ? 'Hero' : 'Villain'}</span>
+          <span className="dc-anim dc-rise dc-ease-out" style={{ ...pill(color.lantern, color.white), ['--d' as string]: '200ms', ['--t' as string]: '1220ms' } as React.CSSProperties}>
+            <TwoSidesMark size={13} color={color.white} />NOW · in your hand</span>
+        </div>
+        <BottomBar><PrimaryButton onPress={p.onDone}>TO YOUR HAND</PrimaryButton></BottomBar>
+      </DcFrame>
+    </div>
+  )
+}
+
+/** The flip on every other phone (frame 6b): a lantern band drops under the strip with the Black Lantern side, whose
+ *  card it was, what destroyed it and where it is now; holds and slides back up (SPEC §5, ≈ 3.1 s). */
+export function RoseBand(p: { back: CardFaceData; title: string; line: string; onDone: () => void }) {
+  const el = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const e = el.current
+    const reduced = !!e?.closest('[data-dc-reduced]') || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    // drops −30 → 0 (240 Out, at 300), holds 2.4 s, slides up (200 In); reduced: fades in and out
+    if (e) {
+      e.animate(reduced ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: 'translateY(-30px)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+        { duration: reduced ? 150 : 240, delay: 300, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' })
+      e.animate(reduced ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: 'none' }, { transform: 'translateY(-110%)' }],
+        { duration: reduced ? 150 : 200, delay: 2940, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' })
+    }
+    const t = window.setTimeout(p.onDone, 3150)
+    return () => window.clearTimeout(t)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div ref={el} role="status" style={{ position: 'fixed', left: 0, right: 0, top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 50px)', zIndex: 58,
+      display: 'flex', alignItems: 'center', gap: 10, padding: '8px max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px))', background: color.lantern, color: color.white,
+      borderTop: '2.5px solid ' + color.ink, borderBottom: '2.5px solid ' + color.ink }}>
+      <div className="dc-anim dc-flip-b dc-ease-out" style={{ flex: 'none', ['--d' as string]: '280ms', ['--t' as string]: '420ms' } as React.CSSProperties}>
+        <CardFace card={p.back} variant="mini" riseBand={false} style={{ width: 48, height: 68 }} />
+      </div>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontFamily: font.display, fontSize: 22, letterSpacing: '.04em', lineHeight: 1 }}>{p.title}</div>
+        <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12.5, lineHeight: 1.25, marginTop: 2 }}>{p.line}</div>
+      </div>
+    </div>
+  )
+}

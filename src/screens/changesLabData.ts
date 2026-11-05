@@ -37,7 +37,81 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 264, date: '2026-11-05',
+    decision: 266, date: '2026-11-06',
+    subject: 'Blackest Night redone as a graveyard set (#265), with design’s screens and motion',
+    changes: [
+      {
+        title: 'The lobby',
+        was: 'The base set’s lobby had two rows for Blackest Night and a Dealt | Draft switch; JLD was a set picked in the same rows.',
+        what: 'BASE GAME or JUSTICE LEAGUE DARK; expansions are added to the base game on a shelf; HERO DRAFT and OPEN ROOM are switches (no HERO DRAFT with JLD). Seats say HOST, VIA OPEN ROOMS or AWAY.',
+        tries: [
+          { label: 'Host', lab: 'dc', entry: 'bn-lobby', look: 'The shelf with Blackest Night added (✓), the three coming-soon tiles, HERO DRAFT on, the seats in two columns.' },
+          { label: 'Justice League Dark', lab: 'dc', entry: 'bn-lobby-jld', look: 'LENGTH instead of the shelf, and no HERO DRAFT switch.' },
+          { label: 'A guest', lab: 'dc', entry: 'bn-lobby-guest', look: 'The same lobby read-only, at 55%: “The host adds sets”, THE HOST STARTS.' },
+        ],
+      },
+      {
+        title: 'The hero draft',
+        was: 'Every hero was laid out in a grid, and the deal had no motion.',
+        what: 'Players + 1 heroes deal onto a rack (one goes back in the box), pick panels across the top, one big cover. A tap grows the cover out of the hero; PICK slams PICKED!, the cover shrinks into your panel, the hero is stamped and the next panel lifts.',
+        tries: [{ label: 'Your pick', lab: 'dc', entry: 'bn-draft', look: 'The five heroes fly in from the right turning face up; tap Aquaman (the cover grows from his card), then PICK: PICKED!, YOU stamped on him, Jo’s panel lifts.' }],
+      },
+      {
+        title: 'The discard pile, Threshold and Rise',
+        was: 'Rise was a chip over the table and Threshold showed nowhere.',
+        what: 'A rail under the hand: the discard gauge (pips against the line, THRESHOLD ON in gold, RISE N) and the Crypt count. Tap the gauge for the pile with RISE on each Rise card. When Threshold comes on, the gold floods the gauge and each Threshold tag in your hand turns gold in turn.',
+        tries: [
+          { label: 'Threshold off, then on', lab: 'dc', entry: 'bn-surveil', look: 'Run: Ganthet fills the pile past 7: the gauge’s seventh pip pops, gold floods left to right, THRESHOLD ON slams, the hand’s tags turn gold.' },
+          { label: 'Rise', lab: 'dc', entry: 'bn-rise', look: 'Run: pay for Rise with a card, RISE! rings on the table, then Martian Manhunter is destroyed and you get the BLACK LANTERN! takeover.' },
+        ],
+      },
+      {
+        title: 'Surveil',
+        was: 'Surveil was two plain choices from a list.',
+        what: 'The top cards deal out numbered (1 is the top); tap one to arc it into the ink tray (your discard pile), tap it again to bring it back, ◀ ▶ to set the order; the payoff and the pips count up. DONE slides the rest into the deck.',
+        tries: [{ label: 'Surveil 3', lab: 'dc', entry: 'bn-surveil-screen', look: 'Run: three cards turn up; tap The Spectre: it arcs into the tray, lands tilted, +1, Threshold switches on.' }],
+      },
+      {
+        title: 'Playing from a Crypt',
+        was: 'A plain list of cards.',
+        what: 'A yard of headstones, one per player, each Crypt fanned in its stone. The chosen card lifts on a violet beam; PLAY sends it up to your table, and it drops back into its stone when it has resolved.',
+        tries: [
+          { label: 'Book of the Black', lab: 'dc', entry: 'bn-crypts-book', look: 'Run: the stones rise and fan in; tap Black Lantern Firestorm: the beam grows, the rest dim; PLAY.' },
+          { label: 'Kid Eternity', lab: 'dc', entry: 'bn-crypts-kid', look: 'Only Heroes can be picked; the rest say why across them.' },
+        ],
+      },
+      {
+        title: 'The Black Lantern flip, the Crypt and the end',
+        was: 'A flip and the Crypt showed only in the log and the score.',
+        what: 'Your own flip is a takeover (the card turns to its Black Lantern side); anyone else’s is a lantern band under the strip. Seats show Crypt counts, Your cards has a Crypt tab, and the end adds CRYPT to the count.',
+        tries: [
+          { label: 'Someone else’s flip', lab: 'dc', entry: 'bn-rose', look: 'Run: Sam’s Hawk is destroyed: the band drops, SAM’S HAWK ROSE, and slides back up.' },
+          { label: 'The end', lab: 'dc', entry: 'bn-end', look: 'DECK / CRYPT / WEAK / VILL. / VP, the Crypt’s VP in its own chip.' },
+        ],
+      },
+      // #265, in the same commit: the graveyard set's rules
+      {
+        title: 'Rise, and a Black Lantern back',
+        was: 'Blackest Night’s first version had Madness, Cycling and Flashback, two paid with Power.',
+        what: 'A Rise card in your discard pile can be played from it: discard a card from your hand to pay, then it’s destroyed. Five Hero cards are fallen heroes: destroyed, they flip to their Black Lantern side and come back to your hand.',
+        tries: [{ label: 'Rise', lab: 'dc', entry: 'bn-rise', look: 'Run: RISE on Martian Manhunter (from the discard pile), discard the Punch: +2 and a card, Hawkman +1, then he comes back to your hand as Black Lantern Martian Manhunter.' }],
+      },
+      {
+        title: 'Surveil and Threshold',
+        was: 'Nothing cared how full your discard pile was.',
+        what: 'Surveil looks at the top cards of your deck and puts any of them into your discard pile. Threshold cards do more once the pile holds 7 cards.',
+        tries: [{ label: 'Surveil, then Threshold', lab: 'dc', entry: 'bn-surveil', look: 'Run: Ganthet puts three cards in the pile (+3), then Cyborg Superman, past the line, draws two.' }],
+      },
+      {
+        title: 'The Crypt',
+        was: 'A destroyed card was gone, with its VP.',
+        what: 'With Blackest Night a card you destroy goes to your Crypt and still scores; a Weakness goes back to its stack. Deadman draws on the first one each turn.',
+        tries: [{ label: 'The Crypt', lab: 'dc', entry: 'bn-crypt', look: 'Run: the Battery destroys Super Strength (to the Crypt, Deadman draws), then Hawk destroys Blue Beetle, who flips.' }],
+      },
+    ],
+  },
+  {
+    decision: 264, hash: '22f904e', date: '2026-11-05',
     subject: 'Blackest Night: our own expansion for the base set (discard and destroy), two heroes and a hero draft',
     changes: [
       {
@@ -50,11 +124,9 @@ export const COMMIT_CHANGES: CommitChanges[] = [
         title: 'Madness, Cycling and Flashback',
         was: 'The base set had nothing to do with a card you discarded but leave it there.',
         what: 'A Madness card discarded on your turn is played straight away; on a foe’s turn it goes back into your hand. Cycling and Flashback are chips over the table: Cycling discards the card from your hand and draws; Flashback plays it from your discard pile, then destroys it. Dashed until you have the Power.',
-        tries: [
-          { label: 'Madness', lab: 'dc', entry: 'bn-madness', look: 'Run: the Belt asks for a card, The Mad Hatter is discarded and lands on the table: 4 Power.' },
-          { label: 'Cycling and Flashback', lab: 'dc', entry: 'bn-cycle-flashback', look: 'Before Run, the two chips are dashed (0 Power). Run: Kick, then Cycling 1 on Black Canary, then Flashback 1 on Gentleman Ghost: 3 Power, Hawkman’s +1 for the destroy counted.' },
-          { label: 'Madness against an attack', lab: 'dc', entry: 'bn-madness-back', look: 'Run: Sam’s Ventriloquist makes you discard; pick The Mad Hatter and it comes back into your hand.' },
-        ],
+        // replaced the same day by the redesign (#265): its lab situations are gone
+        tries: [],
+        links: [{ label: 'Solo test mode', href: '/', look: 'Replaced the same day by #265 (Rise, Surveil, Threshold): see that entry.' }],
       },
       {
         title: 'Blackest Night in the lobby',

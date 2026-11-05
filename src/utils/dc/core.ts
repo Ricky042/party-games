@@ -51,8 +51,11 @@ export interface DcRules {
   drew?(st: DcState, pid: string, n: number): void
   /** `pid` discarded `inst` from their hand (it's on their discard pile): Blackest Night's Madness and its counts. */
   discarded?(st: DcState, pid: string, inst: string): void
-  /** `pid` destroyed a card (it's on the destroyed pile): Blackest Night's Hawkman, Morbid, The Lazarus Pit. */
-  destroyedBy?(st: DcState, pid: string): void
+  /** Where a destroyed card goes when the set says (Blackest Night: its owner's Crypt, a Weakness back to its stack,
+   *  a Black Lantern front flipped into the hand); true if it put it there, else it goes to the destroyed pile. */
+  buried?(st: DcState, pid: string, inst: string, from?: DcLogEntry['from']): boolean
+  /** `pid` destroyed `inst` (it's gone where it goes): Blackest Night's Deadman. */
+  destroyedBy?(st: DcState, pid: string, inst: string, from?: DcLogEntry['from']): void
   /** Whether a card in hand can be played now (Justice League Dark's Weakness needs two other cards to pay with). */
   canPlay?(st: DcState, pid: string, inst: string): boolean
   /** A turn has begun (st.turn is new): what the set does first (the Rework's Rituals and upkeep). */
@@ -216,9 +219,9 @@ export function takeFromPlayer(p: DcPlayer, inst: string): 'hand' | 'discard' | 
 }
 
 export function destroy(st: DcState, pid: string, inst: string, from?: DcLogEntry['from'], slot?: number) {
-  st.destroyed.push(inst)
   log(st, 'destroy', pid, inst, undefined, { from, slot })
-  rulesOf(st).destroyedBy?.(st, pid)
+  if (!rulesOf(st).buried?.(st, pid, inst, from)) st.destroyed.push(inst)
+  rulesOf(st).destroyedBy?.(st, pid, inst, from)
 }
 
 /** A card from a hand (or the top of a deck) into its owner's discard pile, logged. */
@@ -318,7 +321,8 @@ export function setDcBaseOptions(st: DcState, o: { bn?: boolean; draft?: boolean
   if (st.phase !== 'lobby' || st.set) return null
   const s: DcState = clone(st)
   const bn = o.bn ?? !!s.bn
-  const draft = o.draft ?? !!s.draft
+  // adding an expansion turns the draft on (its heroes are made to be drafted); the host can turn it off again
+  const draft = o.draft ?? (o.bn && !s.bn ? true : !!s.draft)
   if (bn) s.bn = true
   else delete s.bn
   if (draft) s.draft = true
@@ -446,7 +450,7 @@ export const playBorrowed = (st: DcState, pid: string, inst: string) => st.queue
 /** Every card a player owns: deck, hand, discard pile, cards in play that stay, and the score pile; in the Rework, the
  *  Rituals set aside and the Mods attached to Equipment. */
 export function ownedCards(p: DcPlayer): string[] {
-  return [...p.deck, ...p.hand, ...p.discard, ...p.locations, ...p.underHero, ...p.scorePile, ...arr<string>(p.aside),
+  return [...p.deck, ...p.hand, ...p.discard, ...p.locations, ...p.underHero, ...p.scorePile, ...arr<string>(p.crypt), ...arr<string>(p.aside),
     ...Object.values(p.mods ?? {}).flatMap(m => arr<string>(m))]
 }
 
@@ -1003,6 +1007,8 @@ export function normalizeDc(raw: unknown): DcState {
       id, name: p.name ?? '', isHost: !!p.isHost, connected: p.connected !== false, seatIndex: p.seatIndex ?? 0, hero: p.hero ?? '',
       deck: arr(p.deck), hand: arr(p.hand), discard: arr(p.discard), locations: arr(p.locations), underHero: arr(p.underHero),
       scorePile: arr(p.scorePile),
+      ...(!g.set && g.bn ? { crypt: arr<string>(p.crypt) } : {}),
+      ...(p.viaList ? { viaList: true as const } : {}),
       ...(p.heroDown ? { heroDown: true as const } : {}),
       ...(p.hero2 ? { hero2: p.hero2 } : {}),
       ...(p.dealt ? { dealt: arr<string>(p.dealt) } : {}),
