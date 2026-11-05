@@ -68,6 +68,7 @@ Built 2026-11-04 from the user's build spec (`docs/data/rework/build-spec.pdf`);
 
 ## Most recent work
 
+- **2026-11-05:** Development tools shows everyone the tutorials and Report an issue, at the top; the rest only on a phone with the approval password, which Owner's tools at the foot of the page checks (#263).
 - **2026-11-05:** Open rooms built from Claude Design's round: the pill on Home's place card, the list as tickets (live, a left room says why), Join filled from a ticket, and the List switch and Listed chip in all eleven lobbies (#260, replacing #251). Next: try it with two real phones, then the backend and logins.
 - **2026-11-05:** Full tutorials: Middle-earth and DC each have a part two that plays to the end (Middle-earth's chapters II and III; DC's later game in both sets, the final count included) (#262). Before that, the DC tutorial's part one (#261). Next: try all four parts on a phone.
 - **2026-11-05:** Tutorials: Development tools › Tutorials lists every game; Duel for Middle-earth's is built (21 steps on the real screens, a scripted Priya, four guided moves, then play on), its guide drawn without design at the user's ask (#257). Next: try it on a phone, then Clocktower's shared flow with Trouble Brewing (`docs/tutorials.md`).

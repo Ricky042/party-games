@@ -30,6 +30,10 @@ Decisions: #60, #63–72, #88, #91, #100, #101, #242, #243.
 2. That Vercel function creates a GitHub issue with `GITHUB_ISSUES_TOKEN`. Guards: 8 characters minimum, 5 an hour per IP, 30 a day in all.
 3. `.github/workflows/claude-fix-issue.yml` does **not** start on a new issue: it comments "Waiting for approval" and stops. Claude (`CLAUDE_CODE_OAUTH_TOKEN_2`, the owner's subscription) only runs once the repo owner adds the `approved` label or comments `/fix` on the issue (anything after `/fix` is passed to Claude as a note); a label or comment from anyone else is ignored (#242). It opens a PR on `claude/issue-<N>`. Nothing merges by itself.
    - **From the app:** each linked issue in Development tools › Issues has **Approve fix**. It posts to `api/approve-github-issue.js`, which checks the password against the Vercel env var `ISSUE_APPROVE_PASSWORD` (10 wrong tries an hour per IP, counted at `rateLimits/approveFails`) and adds the label with `GITHUB_ISSUES_TOKEN`, the owner's own token, so GitHub sees the owner approving. The phone keeps the password (`pg_issue_approve_key`) once it has worked, and forgets it on a wrong one. "Approved" in the list is read back from the label by `api/github-issue-states` (`open` / `approved` / `closed`), not stored in Firebase.
+   - **Development tools** shows everyone only the tutorials and Report an issue (#263); the rest (solo test mode, phone
+     sizes, the labs, the changes lab, the size switch, stats, the build) shows on a phone that has the password kept,
+     from approving an issue with it or from **Owner's tools** at the foot of the page, which posts `{ check: true }` to
+     the same endpoint (the password checked alone, same limit). "Hide the owner's tools" forgets it (`useApproveKey`).
 4. Each PR writes `docs/changes/issue-<N>.md` instead of touching shared docs. Fold those into `docs/decisions.md` when working locally and delete them.
 5. `api/github-issue-states` tells the app which issues are closed, so they leave the in-app list (the repo is private, so the browser can't ask GitHub itself).
 

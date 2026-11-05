@@ -156,3 +156,49 @@ export function IssuesPanel() {
     </div>
   )
 }
+
+/**
+ * Development tools' owner tools stay hidden until this phone has the approval password: given here (checked by the
+ * server alone) or by approving an issue with it. `onLock` forgets it again.
+ */
+export function OwnerUnlock({ unlocked, onUnlock, onLock }: {
+  unlocked: boolean
+  onUnlock: (password: string) => Promise<'ok' | 'wrongPassword' | 'failed'>
+  onLock: () => void
+}) {
+  const { lamp } = useGameTheme()
+  const [password, setPassword] = useState('')
+  const [sending, setSending] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+  if (unlocked) return <SecondaryButton label="Hide the owner’s tools on this phone" onClick={onLock} />
+  async function submit() {
+    setSending(true); setNote(null)
+    const r = await onUnlock(password)
+    setSending(false)
+    if (r === 'ok') { setPassword(''); return }
+    setNote(r === 'wrongPassword' ? APPROVE_NOTE.wrongPassword : "Couldn't check it. Try again.")
+  }
+  return (
+    <form onSubmit={e => { e.preventDefault(); if (password && !sending) void submit() }} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div>
+        <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Owner’s tools</h2>
+        <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>Solo test mode, the labs and the rest show on a phone with the approval password.</p>
+      </div>
+      <input
+        type="password"
+        className="pg-input"
+        aria-label="Approval password"
+        placeholder="Approval password"
+        autoComplete="current-password"
+        value={password}
+        onChange={e => setPassword(e.target.value)}
+        style={{
+          ...T.body, color: C.chalk, minHeight: 44, padding: '0 14px', boxSizing: 'border-box',
+          borderRadius: RADIUS.input, background: lamp.raised, outline: 'none', border: `1.5px solid ${chalkA(0.18)}`,
+        }}
+      />
+      <SecondaryButton label={sending ? 'Checking…' : 'Show the owner’s tools'} type="submit" disabled={!password || sending} />
+      {note && <p style={{ ...T.small, color: C.evil, margin: 0 }}>{note}</p>}
+    </form>
+  )
+}

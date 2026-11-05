@@ -47,7 +47,7 @@ export function useIssues() {
       })
       if (res.status === 401) { forgetApproveKey(); return 'wrongPassword' }
       if (!res.ok) return 'failed'
-      try { localStorage.setItem(APPROVE_KEY, key) } catch { /* private mode: asked again next time */ }
+      keepApproveKey(key)
       setApproved(prev => new Set(prev).add(number))
       return 'approved'
     } catch {
@@ -77,8 +77,40 @@ function savedApproveKey(): string | null {
   try { return localStorage.getItem(APPROVE_KEY) } catch { return null }
 }
 
+// Development tools shows the owner's tools to a phone with the password kept: it hears it coming and going
+const KEY_EVENT = 'pg-approve-key'
+
+function keepApproveKey(key: string) {
+  try { localStorage.setItem(APPROVE_KEY, key) } catch { /* private mode: asked again next time */ }
+  window.dispatchEvent(new Event(KEY_EVENT))
+}
+
 function forgetApproveKey() {
   try { localStorage.removeItem(APPROVE_KEY) } catch { /* nothing kept */ }
+  window.dispatchEvent(new Event(KEY_EVENT))
+}
+
+/** Whether this phone has the owner's approval password (kept since it last worked), and the ways to give or drop it. */
+export function useApproveKey() {
+  const [has, setHas] = useState(() => !!savedApproveKey())
+  useEffect(() => {
+    const on = () => setHas(!!savedApproveKey())
+    window.addEventListener(KEY_EVENT, on)
+    return () => window.removeEventListener(KEY_EVENT, on)
+  }, [])
+  /** checked by the server on its own (no issue needed), and kept if right */
+  async function unlock(password: string): Promise<'ok' | 'wrongPassword' | 'failed'> {
+    try {
+      const res = await fetch('/api/approve-github-issue', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ check: true, password }),
+      })
+      if (res.status === 401) return 'wrongPassword'
+      if (!res.ok) return 'failed'
+      keepApproveKey(password)
+      return 'ok'
+    } catch { return 'failed' }
+  }
+  return { has, unlock, lock: forgetApproveKey }
 }
 
 // A fix PR closes its linked GitHub issue on merge ("Closes #N"), but that never

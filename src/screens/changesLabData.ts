@@ -37,7 +37,20 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 262, date: '2026-11-05',
+    decision: 263, date: '2026-11-05',
+    subject: 'Development tools: the tutorials and Report an issue for everyone, the rest behind the approval password',
+    changes: [
+      {
+        title: 'Development tools, for everyone and for the owner',
+        was: 'Anyone opening Development tools saw every tool: solo test mode, the labs, the size switch and the rest, with the tutorials and Report an issue in among them.',
+        what: 'The tutorials and Report an issue come first, and they’re all anyone sees. The rest shows on a phone with the approval password: give it in Owner’s tools at the foot of the page, or approve an issue with it. “Hide the owner’s tools” forgets it.',
+        tries: [],
+        links: [{ label: 'Home', href: '/', look: 'Tap Development tools: Tutorials, Report an issue, then Owner’s tools. Enter the approval password and the rest appears (the check needs the live site, not the local dev server).' }],
+      },
+    ],
+  },
+  {
+    decision: 262, hash: 'faf2a92', date: '2026-11-05',
     subject: 'Tutorials: the DC game in two parts, and Middle-earth’s part two, each played to the end',
     changes: [
       {

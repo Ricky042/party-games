@@ -50,7 +50,7 @@ Home, the list and Join, `Open Rooms.html` §3–4 for the lobby).
 
 ## Solo test mode
 
-Home → Development tools → Solo test mode: one phone plays every seat. Available for Clocktower, What On Earth,
+Home → Development tools → Solo test mode (shown only on a phone with the approval password, #263): one phone plays every seat. Available for Clocktower, What On Earth,
 Spyfall, Two Rooms, Harmonies and 7 Wonders Duel (`create…SoloGame` in `useGame.ts`); not Fake Artist or Skull.
 
 - N fake players are made in one room; `soloPlayerIds` and `activeSoloPlayerId` (sessionStorage, keys still named `botc_solo_*`) say whose view is showing, and `switchSoloPlayer(id)` changes `myPlayerId` without leaving.

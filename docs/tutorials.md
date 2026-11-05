@@ -9,7 +9,7 @@ nominations and votes, the end), with Trouble Brewing as the example.
 
 ## Where it is
 
-- **Home › Development tools › Tutorials** (for now), which opens `/#/tutorials`: every game, the built ones first, each with
+- **Home › Development tools › Tutorials** (for now, the page's first item, shown to everyone), which opens `/#/tutorials`: every game, the built ones first, each with
   part listed under it with where it was left ("Left at step 6 of 21", "Done") and Start it over. It's a dev page
   (`LabPage`), not a designed screen. A Home or lobby entry point waits for design.
 - **Middle-earth:** `/#/tutorials/lotr` (part one, `lotr.ts`) and `/#/tutorials/lotr/2` (part two, `lotr2.ts`).

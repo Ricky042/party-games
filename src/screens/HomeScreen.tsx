@@ -5,7 +5,8 @@ import { storeName, sanitizeName, getStoredName } from '../utils/roomCode'
 import { roomExists } from '../utils/roomLookup'
 import { setSimulated, simulated, viewH, viewW, IPHONE_14 } from '../design/simulate'
 import type { SeatChoice } from '../hooks/useGame'
-import { IssuesPanel } from '../components/IssuesPanel'
+import { IssuesPanel, OwnerUnlock } from '../components/IssuesPanel'
+import { useApproveKey } from '../hooks/useIssues'
 import { PokerScreen } from './PokerScreen'
 import type { BotcScript } from '../types/game'
 import { C, T, chalkA, inkA, typeFor, TABLETOP, BONE_EDGE } from '../design/tokens'
@@ -186,6 +187,8 @@ export function HomeScreen({ game }: { game: GameHook }) {
   const [soloGame, setSoloGame]   = useState<(typeof SOLO_GAMES)[number]['id']>('botc')
   const [soloCount, setSoloCount] = useState(5)
   const [showStats, setShowStats] = useState(false)
+  // Development tools: the tutorials and Report an issue for everyone, the rest only on a phone with the approval password
+  const owner = useApproveKey()
   const openRooms = useOpenRooms()
   // Join reached from an open room's ticket: the room is named on the place card and its code arrives filled
   const [joinFrom, setJoinFrom]   = useState<ListedRoom | null>(null)
@@ -392,64 +395,71 @@ export function HomeScreen({ game }: { game: GameHook }) {
       <HubFrame header={<BackHeader onBack={() => go('home')} title="Development tools" />}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingTop: 4 }}>
           <div>
-            <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Solo test mode</h2>
-            <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>Play every seat yourself. A strip at the top switches between players.</p>
-          </div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {SOLO_GAMES.map(g => (
-              <Chip key={g.id} label={getGame(g.id)!.shortName} on={soloGame === g.id}
-                onClick={() => { setSoloGame(g.id); setSoloCount(g.min) }} />
-            ))}
-          </div>
-          <Stepper label="Players" value={soloCount} onChange={setSoloCount} min={solo.min} max={solo.max} />
-          {codeErr && <CodeError message={codeErr} />}
-          <SecondaryButton icon="flask" label={busy ? 'Starting…' : 'Start solo test'} onClick={handleSolo} disabled={busy} />
-          <div style={{ height: 1, background: chalkA(0.1), flex: 'none' }} />
-          <div>
-            <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Phone sizes</h2>
-            <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>The app on several phones side by side, notch and all. Best on a computer.</p>
-          </div>
-          <SecondaryButton label="Open phone sizes" onClick={() => { window.location.hash = '#/devices' }} />
-          <div>
-            <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Motion labs</h2>
-            <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>Pick a game, then watch its moves on a pretend table. Nothing is saved.</p>
-          </div>
-          <SecondaryButton label="Open the motion labs" onClick={() => { window.location.hash = '#/labs' }} />
-          <div>
             <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Tutorials</h2>
             <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>Learn a game on its real screens, against a pretend opponent. Nothing is saved to a room.</p>
           </div>
           <SecondaryButton icon="book" label="Open the tutorials" onClick={() => { window.location.hash = '#/tutorials' }} />
-          <div>
-            <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Changes lab</h2>
-            <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>Pick a commit, see what it changed and try each thing. Nothing is saved.</p>
-          </div>
-          <SecondaryButton label="Open the changes lab" onClick={() => { window.location.hash = '#/changes' }} />
-          <div>
-            <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Simulate {IPHONE_14.name} size</h2>
-            <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>
-              {simulated()
-                ? `On: the app is running at ${IPHONE_14.w} × ${IPHONE_14.h} with an ${IPHONE_14.name}'s notch and home bar. It stays on until you turn it off.`
-                : `Run this phone at an ${IPHONE_14.name}'s size (${IPHONE_14.w} × ${IPHONE_14.h}), notch and home bar included, then play as normal. Stays on until you turn it off.`}
-            </p>
-          </div>
-          <SecondaryButton label={simulated() ? `Turn off: back to this phone's size` : `Turn on: ${IPHONE_14.name} size`} onClick={() => setSimulated(!simulated())} />
-          <div style={{ height: 1, background: chalkA(0.1), flex: 'none' }} />
-          <div>
-            <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Clocktower stats</h2>
-            <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>Win rates by team, character and player, from every finished game.</p>
-          </div>
-          <SecondaryButton label="Show the stats" onClick={() => setShowStats(true)} />
-          {showStats && (
-            <Sheet title="Clocktower stats" onClose={() => setShowStats(false)}>
-              <StatsView />
-            </Sheet>
-          )}
           <div style={{ height: 1, background: chalkA(0.1), flex: 'none' }} />
           <IssuesPanel />
-          <div style={{ ...T.tally, fontSize: 12, lineHeight: '16px', fontWeight: 400, color: chalkA(0.4) }}>
-            Build {__BUILD_HASH__}, {__BUILD_DATE__}
-          </div>
+          <div style={{ height: 1, background: chalkA(0.1), flex: 'none' }} />
+          {owner.has && (
+            <>
+              <div>
+                <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Solo test mode</h2>
+                <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>Play every seat yourself. A strip at the top switches between players.</p>
+              </div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {SOLO_GAMES.map(g => (
+                  <Chip key={g.id} label={getGame(g.id)!.shortName} on={soloGame === g.id}
+                    onClick={() => { setSoloGame(g.id); setSoloCount(g.min) }} />
+                ))}
+              </div>
+              <Stepper label="Players" value={soloCount} onChange={setSoloCount} min={solo.min} max={solo.max} />
+              {codeErr && <CodeError message={codeErr} />}
+              <SecondaryButton icon="flask" label={busy ? 'Starting…' : 'Start solo test'} onClick={handleSolo} disabled={busy} />
+              <div style={{ height: 1, background: chalkA(0.1), flex: 'none' }} />
+              <div>
+                <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Phone sizes</h2>
+                <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>The app on several phones side by side, notch and all. Best on a computer.</p>
+              </div>
+              <SecondaryButton label="Open phone sizes" onClick={() => { window.location.hash = '#/devices' }} />
+              <div>
+                <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Motion labs</h2>
+                <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>Pick a game, then watch its moves on a pretend table. Nothing is saved.</p>
+              </div>
+              <SecondaryButton label="Open the motion labs" onClick={() => { window.location.hash = '#/labs' }} />
+              <div>
+                <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Changes lab</h2>
+                <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>Pick a commit, see what it changed and try each thing. Nothing is saved.</p>
+              </div>
+              <SecondaryButton label="Open the changes lab" onClick={() => { window.location.hash = '#/changes' }} />
+              <div>
+                <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Simulate {IPHONE_14.name} size</h2>
+                <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>
+                  {simulated()
+                    ? `On: the app is running at ${IPHONE_14.w} × ${IPHONE_14.h} with an ${IPHONE_14.name}'s notch and home bar. It stays on until you turn it off.`
+                    : `Run this phone at an ${IPHONE_14.name}'s size (${IPHONE_14.w} × ${IPHONE_14.h}), notch and home bar included, then play as normal. Stays on until you turn it off.`}
+                </p>
+              </div>
+              <SecondaryButton label={simulated() ? `Turn off: back to this phone's size` : `Turn on: ${IPHONE_14.name} size`} onClick={() => setSimulated(!simulated())} />
+              <div style={{ height: 1, background: chalkA(0.1), flex: 'none' }} />
+              <div>
+                <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Clocktower stats</h2>
+                <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>Win rates by team, character and player, from every finished game.</p>
+              </div>
+              <SecondaryButton label="Show the stats" onClick={() => setShowStats(true)} />
+              {showStats && (
+                <Sheet title="Clocktower stats" onClose={() => setShowStats(false)}>
+                  <StatsView />
+                </Sheet>
+              )}
+              <div style={{ height: 1, background: chalkA(0.1), flex: 'none' }} />
+              <div style={{ ...T.tally, fontSize: 12, lineHeight: '16px', fontWeight: 400, color: chalkA(0.4) }}>
+                Build {__BUILD_HASH__}, {__BUILD_DATE__}
+              </div>
+            </>
+          )}
+          <OwnerUnlock unlocked={owner.has} onUnlock={owner.unlock} onLock={owner.lock} />
         </div>
       </HubFrame>
     )

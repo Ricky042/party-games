@@ -1,7 +1,8 @@
 // Vercel serverless function: the owner approves an issue from the app, which starts the Claude fix.
 // .github/workflows/claude-fix-issue.yml only runs when the repo owner labels an issue `approved`; this adds that
 // label with GITHUB_ISSUES_TOKEN (the owner's token, so GitHub sees the owner doing it), but only for a caller who
-// knows ISSUE_APPROVE_PASSWORD. Plain JS for the same reason as create-github-issue.js.
+// knows ISSUE_APPROVE_PASSWORD. Plain JS for the same reason as create-github-issue.js. `check: true` with no number
+// only checks the password (Development tools shows its owner's tools to a phone that has it), under the same limit.
 
 import { timingSafeEqual } from 'node:crypto'
 
@@ -34,9 +35,9 @@ export default async function handler(req, res) {
     return
   }
 
-  const { number, password } = req.body ?? {}
+  const { number, password, check } = req.body ?? {}
   const n = Number.parseInt(number, 10)
-  if (!Number.isInteger(n) || n <= 0 || typeof password !== 'string' || !password) {
+  if ((!check && (!Number.isInteger(n) || n <= 0)) || typeof password !== 'string' || !password) {
     res.status(400).json({ error: 'Missing number or password' })
     return
   }
@@ -65,6 +66,10 @@ export default async function handler(req, res) {
       }).catch(() => {})
     }
     res.status(401).json({ error: 'Wrong password' })
+    return
+  }
+  if (check) {
+    res.status(200).json({ ok: true })
     return
   }
 
