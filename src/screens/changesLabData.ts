@@ -37,7 +37,26 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 271, date: '2026-11-06',
+    decision: 272, date: '2026-11-06',
+    subject: 'Blackest Night: Nightwing and Black Canary, two heroes for the base set revised',
+    changes: [
+      {
+        title: 'Nightwing: +1 for each Hero',
+        was: 'With the base set revised, Heroes were a lane of their own (Catwoman, Blue Beetle, The Watchtower), but no hero you could play as cared about them.',
+        what: 'Nightwing, dealt or drafted only when the base set is played revised: +1 Power for each Hero you play during your turn. Batman\'s ability, for Heroes. His picture is the Rework\'s Nightwing for now.',
+        tries: [{ label: 'Nightwing', lab: 'dc', entry: 'bn-nightwing', look: 'Two Catwomen (+2 and +3), Kid Flash, a Punch: each Hero shows Nightwing\'s +1 beside its own Power. 9 Power at the end.' }],
+        links: [{ label: 'The full set', href: '#/bn-set', look: 'Super Heroes: Nightwing and Black Canary, NEW · BLACKEST NIGHT.' }],
+      },
+      {
+        title: 'Black Canary: +2 for each Attack',
+        was: 'No hero cared about Attacks.',
+        what: 'Black Canary, dealt or drafted only when the base set is played revised: +2 Power for each card with an Attack you play during your turn, and the first one each turn draws a card. Her picture is the Rework\'s Black Canary for now.',
+        tries: [{ label: 'Black Canary', lab: 'dc', entry: 'bn-black-canary', look: 'Scarecrow: +2 and Black Canary\'s +2, and a Kick is drawn. Harley Quinn: +1, +2 after another Villain, and +2 more, with no second card. 9 Power; each foe gains a Weakness.' }],
+      },
+    ],
+  },
+  {
+    decision: 271, hash: 'fc7f7e4', date: '2026-11-06',
     subject: 'Blackest Night: the full set list, every card revised, new or as printed',
     changes: [
       {

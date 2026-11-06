@@ -4,7 +4,7 @@ An expansion for the base set (`docs/games/dc.md`), our own design, standalone: 
 base set's, 4 Super-Villains, 4 heroes for a hero draft. It's a **graveyard** set: the discard pile is a second hand,
 and destroyed cards are kept. It is the first of four planned expansions (Task Force X, Legion of Doom, Apokolips: one
 archetype each), which the host adds in the lobby; each is standalone for now. Decisions: #264 (the first version),
-#265 (this redesign), #266 (design's screens), #267 (after the user tried it), #269 (Rise step by step), #270 (the base set, revised, and PRINTED).
+#265 (this redesign), #266 (design's screens), #267 (after the user tried it), #269 (Rise step by step), #270 (the base set, revised, and PRINTED), #272 (Nightwing and Black Canary).
 
 **State (2026-11-05):** redesigned with the user over one session (the pitch page is the artifact "Blackest Night"),
 replacing the first version (#264, built and pushed the same day: Madness, Cycling, Flashback, Morbid, Firestorm and
@@ -84,7 +84,7 @@ Every card does one of the four things a graveyard deck needs (many touch two):
 - **Black Lantern backs.** Five Hero cards have a second side, a Villain. When the front is destroyed it flips to the
   Black Lantern side and goes into its owner's hand, not the Crypt. When the Black Lantern side is destroyed it goes
   to the Crypt as normal. It is a kind of card, not a keyword.
-- **The base set, revised** (#270): half the base set plays differently; below.
+- **The base set, revised** (#270): half the base set plays differently, and two heroes join (#272); below.
 
 ## The base set, revised (#270, 2026-11-06)
 
@@ -175,12 +175,20 @@ four below, face up, one pick each in turn; the one left goes back in the box; *
 Flash keeps his extra card but doesn't go first. HERO DRAFT is a lobby switch for the base game, with or without
 expansions.
 
+**Nightwing and Black Canary (#272, 2026-11-06)** join the heroes, dealt or drafted, only while the base set is played
+revised (not PRINTED; `heroesIn` in `dcCards.ts`, the list `BN_REVISED_HEROES`): they are the two lanes no base hero
+had, Heroes (Batman's ability, for Heroes) and Attacks. Their pictures are the Rework's Nightwing and Black Canary
+(`artAliases.ts`) until design draws their own. A card with an Attack counts for Black Canary whether or not anyone
+avoids it.
+
 | Hero | Role | Ability |
 | --- | --- | --- |
 | The Atom | Fill | +1 Power for each card you put into your discard pile by surveilling during your turn. |
 | Hawkman | Come back | +1 Power for each card you play from your discard pile during your turn. |
 | Star Sapphire | Benefit | The first time you play a card during each of your turns while your discard pile has 7 or more cards, +2 Power. |
 | The Black Racer | Want to be there | The first time a card you own is destroyed during each of your turns, draw a card. |
+| Nightwing | Heroes (revised only, #272) | +1 Power for each Hero you play during your turn. |
+| Black Canary | Attacks (revised only, #272) | +2 Power for each card with an Attack you play during your turn. The first time you do each turn, draw a card. |
 
 ## Super-Villains
 

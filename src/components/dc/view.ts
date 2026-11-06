@@ -8,6 +8,7 @@ import { baseId, frontInst, jldPrintedPower, lentBy, liveLog, printedPower } fro
 import { JLD_CHARACTERS, JLD_MAIN_DECK, JLD_STARTERS, jldCardOrNull } from '../../data/dcJldCards'
 import { rwLive, rwStatic } from './rework/face'
 import { revisedCard, revisedView, revisionOf } from '../../data/dcBnRevised'
+import { BN_HEROES, BN_REVISED_HEROES } from '../../data/dcBnCards'
 
 /** A card as the game on screen has it: in a Blackest Night game, half the base set is revised (data/dcBnRevised.ts). */
 const shownCard = (id: string) => (revisedView() ? revisedCard(dcCard(id)) : dcCard(id))
@@ -94,7 +95,7 @@ function baseVersionName(id: string): string | undefined {
 
 export const heroName = (id: string) => (id ? dcHero(id).name : '')
 
-const HERO_IDS = new Set([...SUPER_HEROES, ...JLD_CHARACTERS].map(h => h.id))
+const HERO_IDS = new Set([...SUPER_HEROES, ...BN_HEROES, ...BN_REVISED_HEROES, ...JLD_CHARACTERS].map(h => h.id))
 /** The name of a card, a hero or a character (a log entry's source can be any of them). */
 export const anyName = (id: string) => { const b = baseId(id); return HERO_IDS.has(b) && !jldCardOrNull(b) ? dcHero(b).name : dcCard(b).name }
 export const heroText = (id: string) => (id ? dcHero(id).text.replace(/^You go first\.\n/, '') : '')

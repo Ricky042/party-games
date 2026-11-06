@@ -8,9 +8,8 @@
 // What it remembers of a turn is in `turn.mem` (keys with '#' written '_' for Firebase): `pile` (cards played from the
 // discard pile), `mera`, `deadman`, `pit`, `coast` (each once a turn), `lasso` (the revised Lasso of Truth's uses).
 import type { DcAnswer, DcCont, DcLogEntry, DcOp, DcState } from '../../types/dc'
-import { BN_HEROES } from '../../data/dcBnCards'
 import { BN_REVISED, revisedIn } from '../../data/dcBnRevised'
-import { SUPER_HEROES } from '../../data/dcCards'
+import { dcHero, heroesIn } from '../../data/dcCards'
 import {
   P, answersOf, ask, attack, baseId, beginTurn, canAct, cardOf, clone, dataList, destroy, discardCard, draw, everyoneFrom,
   foesOf, gainWeakness, heroOn, isType, log, optionOf, picked, playBorrowed, rand, remove, revealHands, run, shuffle, takeFromPlayer,
@@ -153,7 +152,7 @@ export function activateBnAbility(st: DcState, pid: string, key: string): DcStat
 // ── The hero draft ──────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Every hero the draft could lay out: the base set's, and Blackest Night's with the expansion. */
-const allHeroes = (st: DcState) => [...SUPER_HEROES, ...(st.bn ? BN_HEROES : [])].map(h => h.id)
+const allHeroes = (st: DcState) => heroesIn(st).map(h => h.id)
 
 /** The heroes on the rack (design_handoff_blackest_night §4): players + 1, drawn at random at the deal; the one left
  *  goes back in the box. */
@@ -176,7 +175,7 @@ function askDraft(st: DcState, order: string[], i: number, pool: string[]) {
   const plays = order.length - i
   ask(st, '_draft', '', { [order[i]]: {
     kind: 'option', min: 1, max: 1, cards: [],
-    options: left.map(h => ({ id: h, label: SUPER_HEROES.concat(BN_HEROES).find(x => x.id === h)?.name ?? h })),
+    options: left.map(h => ({ id: h, label: dcHero(h).name })),
     text: `Pick your hero. You'll play ${plays === 1 ? 'first' : plays === order.length ? 'last' : `${ordinal(plays)} of ${order.length}`}.`,
   } }, { card: '_draft', step: 'pick', by: '', data: { order, i, pool } })
 }

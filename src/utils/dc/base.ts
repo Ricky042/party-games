@@ -1,7 +1,7 @@
 // DC Deck-Building Game, the base set: what its cards and heroes do, its deal, the end of its turn. The engine both
 // sets share is core.ts; this module only supplies the base set's DcRules.
 import type { DcAnswer, DcCardType, DcCont, DcOp, DcPlayer, DcState } from '../../types/dc'
-import { KICK, MAIN_DECK, PUNCH, SUPER_HEROES, SUPER_VILLAINS, VULNERABILITY, WEAKNESS, dcCard } from '../../data/dcCards'
+import { KICK, MAIN_DECK, PUNCH, SUPER_VILLAINS, VULNERABILITY, WEAKNESS, dcCard, heroesIn } from '../../data/dcCards'
 import {
   HAND_SIZE, LINE_UP_SIZE, P, answersOf, ask, attack, baseId, canAct, cardOf, clone, copiesOf, dataList, destroy,
   discardCard, draw, drawLogged, drawRaw, endGame, everyoneFrom, foesOf, gain, gainWeakness, heroOn, isType, leftOf,
@@ -9,8 +9,8 @@ import {
   takeFromPlayer, topOfDeck, turnOf, beginTurn,
 } from './core'
 import type { DcRules, PromptIn } from './core'
-import { BN_HEROES, BN_MAIN_DECK, BN_SUPER_VILLAINS } from '../../data/dcBnCards'
-import { BN_DEFENSES, BN_SIMPLE, bnBuried, bnDestroyed, bnDiscarded, bnPlayed, bnStep, startDraft } from './bn'
+import { BN_MAIN_DECK, BN_SUPER_VILLAINS } from '../../data/dcBnCards'
+import { BN_DEFENSES, BN_SIMPLE, bnBump, bnBuried, bnDestroyed, bnDiscarded, bnMem, bnPlayed, bnStep, startDraft } from './bn'
 import { revisedPlayed, revisedPrice, revisedStep } from './bnRevised'
 import type { DcBuy } from './core'
 
@@ -28,7 +28,7 @@ function setup(s: DcState) {
   const ids = s.seatOrder
   const drafting = !!s.draft
   // dealt: from the base set's seven and the added expansion's heroes (the base set alone deals as it always has)
-  const heroes = shuffle(s, [...SUPER_HEROES, ...(s.bn ? BN_HEROES : [])].map(h => h.id))
+  const heroes = shuffle(s, heroesIn(s).map(h => h.id))
   ids.forEach((id, i) => {
     const p = s.players[id]
     p.hero = drafting ? '' : heroes[i]
@@ -85,6 +85,12 @@ function play(st: DcState, pid: string, inst: string) {
   let hiTechAdd = 0
   if (heroOn(st, pid, 'superman') && c.type === 'superPower' && !spBefore.includes(c.id)) t.power += 1
   if (heroOn(st, pid, 'batman') && c.type === 'equipment') t.power += 1
+  // Blackest Night, revised (#272): Nightwing is Batman for Heroes; Black Canary, +2 an Attack, and the first draws
+  if (heroOn(st, pid, 'bnNightwing') && c.type === 'hero') t.power += 1
+  if (heroOn(st, pid, 'bnBlackCanary') && c.attack) {
+    t.power += 2
+    if (!bnMem(st, 'canary')) { bnBump(st, 'canary'); srcs.push('bnBlackCanary') }
+  }
   if (heroOn(st, pid, 'cyborg')) {
     if (c.type === 'superPower' && !t.cyborgPower) { t.cyborgPower = true; t.power += 1 }
     if (c.type === 'equipment' && !t.cyborgDraw) { t.cyborgDraw = true; srcs.push('cyborg') }

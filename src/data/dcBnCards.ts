@@ -98,6 +98,13 @@ export const BN_HEROES: DcSuperHero[] = [
   { id: 'bnBlackRacer', name: 'The Black Racer', text: 'The first time a card you own is destroyed during each of your turns, draw a card.' },
 ]
 
+/** Two more heroes for a Blackest Night game that plays the base set revised (#272), for the lanes no base hero had:
+ *  Heroes (Batman's ability, for Heroes) and Attacks. Not in a PRINTED game. */
+export const BN_REVISED_HEROES: DcSuperHero[] = [
+  { id: 'bnNightwing', name: 'Nightwing', text: '+1 Power for each Hero you play during your turn.' },
+  { id: 'bnBlackCanary', name: 'Black Canary', text: '+2 Power for each card with an Attack you play during your turn.\nThe first time you do each turn, draw a card.' },
+]
+
 const BY_ID = new Map<string, DcCard>([...BN_MAIN_DECK, ...BN_BACKS, ...BN_SUPER_VILLAINS].map(card => [card.id, card]))
 
 export const bnCardOrNull = (id: string): DcCard | undefined => BY_ID.get(id)

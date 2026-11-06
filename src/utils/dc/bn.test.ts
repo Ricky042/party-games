@@ -4,7 +4,7 @@ import {
   activateDcAbility, answerDc, answerNext, buildDcPlayer, buildInitialDcState, buyCard, canAct, dcAbilities, dcPatch, endTurn, normalizeDc,
   draftOf, draftPool, ownedCards, playCard, priceOf, scoresOf, setDcBaseOptions, setDcOptions, startDc, undoTo, undoable, waitingOn,
 } from '../dcLogic'
-import { MAIN_DECK, SUPER_HEROES, dcCard } from '../../data/dcCards'
+import { MAIN_DECK, dcCard, heroesIn } from '../../data/dcCards'
 import { BN_BACKS, BN_HEROES, BN_MAIN_DECK, BN_SUPER_VILLAINS } from '../../data/dcBnCards'
 
 function lobby(n: number, o: { bn?: boolean; draft?: boolean } = { bn: true }): DcState {
@@ -96,7 +96,7 @@ describe('Blackest Night: the deal and the draft', () => {
     let st = startDc(lobby(3), 11) as DcState
     const pool = draftPool(st)
     expect(pool).toHaveLength(4)
-    for (const h of pool) expect([...SUPER_HEROES, ...BN_HEROES].some(x => x.id === h)).toBe(true)
+    for (const h of pool) expect(heroesIn(st).some(x => x.id === h)).toBe(true)
     const order = draftOf(st)!.order
     st = drafted(st)
     expect(st.turn!.pid).toBe(order[order.length - 1])

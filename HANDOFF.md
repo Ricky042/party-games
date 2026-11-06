@@ -68,6 +68,7 @@ Built 2026-11-04 from the user's build spec (`docs/data/rework/build-spec.pdf`);
 
 ## Most recent work
 
+- **2026-11-06:** DC: two heroes for Blackest Night with the base set revised: Nightwing (+1 for each Hero) and Black Canary (+2 for each Attack, the first draws), lab situations 57–58 (#272).
 - **2026-11-06:** DC: Blackest Night's full set list at `/#/bn-set` (from the changes lab): every card revised, new or as printed (#271).
 - **2026-11-06:** DC: Blackest Night games revise half the base set (26 cards, three First Appearances) so a card that fits your hero's lane beats the biggest card; J'onn nerfed, Doomsday Rises, Locations +2 on the third; every discard an attack forces is random; our own REVISED mark; the lobby picks REVISED or PRINTED base cards (#270). Next: play it on phones and tune.
 - **2026-11-06:** DC: Blackest Night: Rise shown step by step (pile, hand, table, Crypt), Surveil's flight into the pile redone, Book of the Black's Crypt cards bigger on short phones (#269).
@@ -137,7 +138,7 @@ Built 2026-11-04 from the user's build spec (`docs/data/rework/build-spec.pdf`);
 
 ### To check or confirm
 
-- DC: Blackest Night on phones: Threshold at 7, no deck floor, Black Lantern Max Lord's Rise (#265); the screens' motion (#266); the revised base set's balance and the REVISED mark (#270).
+- DC: Blackest Night on phones: Threshold at 7, no deck floor, Black Lantern Max Lord's Rise (#265); the screens' motion (#266); the revised base set's balance and the REVISED mark (#270); Nightwing's and Black Canary's numbers, and their own pictures from design (#272).
 - DC: play #228 on real phones, above all an attack played on through; Claude Design could review what was built without it.
 - DC: the four rules TODOs (the user has seen nothing wrong in play) and the handoff's §11 questions; Reactions (§11 Q8) approve or drop.
 

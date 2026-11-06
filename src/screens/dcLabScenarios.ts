@@ -514,6 +514,29 @@ export const SCENARIOS: LabScenario[] = [
     },
     steps: [play('p0', 'bane#50', 600)],
   },
+  {
+    id: 'bn-nightwing', title: '57 · Nightwing: +1 for each Hero', me: 'p0',
+    note: 'A hero for the base set revised (#272), drafted only then: Nightwing is Batman for Heroes. Catwoman +2 and Nightwing +1; the second Catwoman +3 and +1; Kid Flash draws, and +1; the Punch 1 and nothing more. 9 Power.',
+    build: () => {
+      const s = bnTable()
+      P(s, 'p0').hero = 'bnNightwing'
+      P(s, 'p0').hand = ['catwoman#50', 'catwoman#51', 'kidFlash#50', 'punch#50']
+      return s
+    },
+    steps: [play('p0', 'catwoman#50', 600), play('p0', 'catwoman#51'), play('p0', 'kidFlash#50'), play('p0', 'punch#50')],
+  },
+  {
+    id: 'bn-black-canary', title: '58 · Black Canary: +2 an Attack', me: 'p0',
+    note: 'A hero for the base set revised (#272), drafted only then. Scarecrow +2 and Black Canary +2, and her first Attack this turn draws a card; Harley Quinn +1, +2 after another Villain, and +2 more from Black Canary (no second card). Each foe gains a Weakness.',
+    build: () => {
+      const s = bnTable()
+      P(s, 'p0').hero = 'bnBlackCanary'
+      P(s, 'p0').hand = ['scarecrow#50', 'harleyQuinn#50', 'punch#50']
+      P(s, 'p0').deck = ['kick#60', ...P(s, 'p0').deck]
+      return s
+    },
+    steps: [play('p0', 'scarecrow#50', 600), play('p0', 'harleyQuinn#50', 1400)],
+  },
 ]
 
 /** Frames 5a, 5b: Crypts round the table (one empty), and the card that plays from them in your hand. */

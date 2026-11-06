@@ -8,7 +8,7 @@ import { color, font, typeColor, typeLabel, typeTint } from '../components/dc/to
 import { CardView } from '../components/dc/Views'
 import { faceOf } from '../components/dc/view'
 import { KICK, MAIN_DECK, PUNCH, SUPER_HEROES, SUPER_VILLAINS, VULNERABILITY, WEAKNESS } from '../data/dcCards'
-import { BN_BACKS, BN_HEROES, BN_MAIN_DECK, BN_SUPER_VILLAINS } from '../data/dcBnCards'
+import { BN_BACKS, BN_HEROES, BN_MAIN_DECK, BN_REVISED_HEROES, BN_SUPER_VILLAINS } from '../data/dcBnCards'
 import { BN_REVISED, revisedCard, setRevisedView } from '../data/dcBnRevised'
 import type { DcCard, DcCardType, DcSuperHero } from '../types/dc'
 
@@ -57,8 +57,8 @@ const SECTIONS: Section[] = [
     entries: [...SUPER_VILLAINS.map(c => cardEntry(c, false)), ...BN_SUPER_VILLAINS.map(c => cardEntry(c, true))].sort(byCost) },
   { key: 'backs', title: 'Black Lantern sides', note: 'The backs of five Blackest Night Heroes: a front turns over when it\'s destroyed',
     entries: BN_BACKS.map(c => cardEntry(c, true)).sort(byCost) },
-  { key: 'heroes', title: 'Super Heroes', note: 'Dealt or drafted',
-    entries: [...SUPER_HEROES.map(h => heroEntry(h, false)), ...BN_HEROES.map(h => heroEntry(h, true))] },
+  { key: 'heroes', title: 'Super Heroes', note: 'Dealt or drafted (Nightwing and Black Canary only with the base set revised)',
+    entries: [...SUPER_HEROES.map(h => heroEntry(h, false)), ...BN_HEROES.map(h => heroEntry(h, true)), ...BN_REVISED_HEROES.map(h => heroEntry(h, true))] },
   { key: 'stacks', title: 'Starters and stacks', note: 'Each player\'s 7 Punches and 3 Vulnerabilities; the Kick and Weakness stacks',
     entries: [PUNCH, VULNERABILITY, KICK, WEAKNESS].map(c => cardEntry(c, false)) },
 ]

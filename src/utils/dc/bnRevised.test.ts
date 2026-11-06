@@ -4,7 +4,7 @@ import {
   activateDcAbility, answerDc, buildDcPlayer, buildInitialDcState, dcAbilities, dcToLobby, endTurn, normalizeDc, playCard, priceOf,
   setDcBaseOptions, setDcOptions, startDc,
 } from '../dcLogic'
-import { MAIN_DECK, SUPER_VILLAINS, dcCard } from '../../data/dcCards'
+import { MAIN_DECK, SUPER_VILLAINS, dcCard, dcHero, heroesIn } from '../../data/dcCards'
 import { BN_REVISED, revisedCard } from '../../data/dcBnRevised'
 
 function lobby(n: number, bn: boolean): DcState {
@@ -203,5 +203,34 @@ describe('The base set, revised: no choosing what you lose', () => {
     st = endTurn(st, 'p0')!
     expect(st.pending).toBeFalsy()
     expect(st.players.p1.hand).toHaveLength(1)
+  })
+})
+
+describe('The base set, revised: Nightwing and Black Canary (#272)', () => {
+  it('join the heroes only when the base set is played revised', () => {
+    const ids = (st: DcState) => heroesIn(st).map(h => h.id)
+    expect(ids(lobby(2, true))).toEqual(expect.arrayContaining(['bnNightwing', 'bnBlackCanary']))
+    expect(ids(setDcBaseOptions(lobby(2, true), { printed: true })!)).not.toContain('bnNightwing')
+    expect(ids(lobby(2, false))).not.toContain('bnBlackCanary')
+    expect(dcHero('bnBlackCanary').name).toBe('Black Canary')
+  })
+  it('Nightwing: +1 Power for each Hero played', () => {
+    const st = table({ p0: ['catwoman#0', 'catwoman#1', 'punch#0'] })
+    st.players.p0.hero = 'bnNightwing'
+    // Catwoman 2, then 2 + 1 (another Hero), Punch 1; and Nightwing's +1 for each Catwoman
+    expect(play(st, 'catwoman#0', 'catwoman#1', 'punch#0').turn!.power).toBe(2 + 3 + 1 + 2)
+  })
+  it('Black Canary: +2 Power for each Attack played, and the first draws a card', () => {
+    const st = table({ p0: ['scarecrow#0', 'scarecrow#1', 'punch#0'] })
+    st.players.p0.hero = 'bnBlackCanary'
+    const after = play(st, 'scarecrow#0', 'scarecrow#1', 'punch#0')
+    expect(after.turn!.power).toBe(2 + 2 + 2 + 2 + 1)
+    expect(after.players.p0.hand).toHaveLength(1)
+    expect(after.players.p1.discard.filter(c => c.startsWith('weakness'))).toHaveLength(2)
+  })
+  it('do nothing on a foe\'s turn', () => {
+    const st = table({ p0: ['catwoman#0'] })
+    st.players.p1.hero = 'bnNightwing'
+    expect(play(st, 'catwoman#0').turn!.power).toBe(2)
   })
 })

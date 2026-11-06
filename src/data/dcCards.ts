@@ -5,7 +5,8 @@
 import type { DcCard, DcCardType, DcSuperHero } from '../types/dc'
 import { JLD_CHARACTERS, jldCardOrNull } from './dcJldCards'
 import { rwCardOrNull } from './dcRwCards'
-import { BN_HEROES, bnCardOrNull } from './dcBnCards'
+import { BN_HEROES, BN_REVISED_HEROES, bnCardOrNull } from './dcBnCards'
+import { revisedIn } from './dcBnRevised'
 
 const c = (id: string, name: string, type: DcCardType, cost: number, vp: number | null, copies: number, text: string,
   flags: { defense?: true; attack?: true } = {}): DcCard => ({ id, name, type, cost, vp, copies, text, ...flags })
@@ -112,7 +113,12 @@ export function dcCard(id: string): DcCard {
 
 /** A base-set or Blackest Night hero, or a Justice League Dark character, by id. */
 export function dcHero(id: string): DcSuperHero {
-  const hero = SUPER_HEROES.find(x => x.id === id) ?? BN_HEROES.find(x => x.id === id) ?? JLD_CHARACTERS.find(x => x.id === id)
+  const hero = [...SUPER_HEROES, ...BN_HEROES, ...BN_REVISED_HEROES].find(x => x.id === id) ?? JLD_CHARACTERS.find(x => x.id === id)
   if (!hero) throw new Error('Unknown DC hero: ' + id)
   return hero
 }
+
+/** The heroes a base-set game deals or drafts from: the base set's seven; Blackest Night's four with the expansion;
+ *  Nightwing and Black Canary too when it plays the base set revised (#272). */
+export const heroesIn = (st: { bn?: true; bnPrinted?: true }): DcSuperHero[] =>
+  [...SUPER_HEROES, ...(st.bn ? BN_HEROES : []), ...(revisedIn(st) ? BN_REVISED_HEROES : [])]
