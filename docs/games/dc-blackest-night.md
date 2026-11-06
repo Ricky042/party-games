@@ -55,6 +55,9 @@ Threshold's line (7) and the lack of a deck floor are to be tuned in play.
   on the Crypt picker and any choice your own card asks on your turn (never after Surveil); the Crypt picker's cards
   fill each stone in rows (no fan); the flip stays until TO YOUR HAND (design had it close itself); the side switch
   names the front alone.
+- **Rise, Surveil, Crypts** (#269): Rise plays out pile → over the hand → table → Crypt (a choice it asks waits for
+  it), leaving a dashed place on the table; Surveil's move into the pile flies the big card shrinking; the Crypt picker
+  stacks its stones one to a row (the yard scrolls) when side by side would make cards under 92 px.
 - **Motion** (SPEC §5): `bnMotion.ts` (FLIP and Web Animations on `translate`/`scale`, reduced motion a 150 ms fade),
   `dc-flood`, `dc-ebb`, `dc-beam` in `motion-dc.css`; beats for To the Crypt, Rise, When discarded, a Crypt card
   dropping back (`cryptReturn`, from `cryptOf`); the gauge, hand tags, Surveil, Crypt picker and draft animate in

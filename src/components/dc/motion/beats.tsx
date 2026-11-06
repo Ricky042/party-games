@@ -9,7 +9,7 @@ import { A, centre, findEl, findPrefix, hold, kick, kickEl, release, stillCopy }
 import { powerGate, sealGate } from './powerGate'
 import type { Step } from './sequencer'
 import { Beacon, Bolt, BonusTag, CardBack, Coins, Comet, Copy, Cracks, Shatter, ShowPanel, DiscFlip, FloatTag, FlyingCard, Glint, GlyphFlight, HandShowPanel, HeldCard, LineBurst, Motes, PillBody, RaysBurst, RefillFlip, RewardRead, Ring, ScreenCopy, Sfx, Sigil, Stamp, TurnBackCard, Streak, TornCard, TravelTag, TurnBanner, Veil, WhiteFlash, ZipLine, boxAt } from './pieces'
-import { night as nightTone } from '../tokens'
+import { color as tokenColor, night as nightTone } from '../tokens'
 import { whenDiscarded } from '../BnViews'
 import { T, ms } from './timing'
 import { viewH, viewW } from '../../../design/simulate'
@@ -137,7 +137,7 @@ function playLocation(b: Beat, inst: string, from: Box, chipName: string, chip: 
   return settleAt + settle + 460
 }
 
-function play(b: Beat, e: DcMotionEntry) {
+function play(b: Beat, e: DcMotionEntry, risen?: { at: Box; hold: number }) {
   const c = b.c, inst = e.card!
   const hit = findPrefix(c.now, 'table:' + inst + '@')
   const loc = c.now.get(A.location(inst.split('#')[0]))
@@ -149,8 +149,11 @@ function play(b: Beat, e: DcMotionEntry) {
   const seatTo = e.by !== c.me ? seatOf(c, e.by) : undefined
   const name = hit?.[0], to = hit?.[1] ?? loc ?? (seatTo ? small(seatTo) : undefined)
   if (!to) return 0
-  const from = c.prev.get(A.hand(inst)) ?? c.prev.get(A.cover) ?? (e.by !== c.me ? seatOf(c, e.by) : undefined)
+  const from = risen?.at ?? c.prev.get(A.hand(inst)) ?? c.prev.get(A.cover) ?? (e.by !== c.me ? seatOf(c, e.by) : undefined)
   const r1 = rotOf(findEl(c.root, name ?? ''))
+  // Blackest Night: a risen card destroyed in the same move has a dashed place on the table by now; it sits there,
+  // in full, until it goes to the Crypt
+  if (risen?.hold) b.ghost(T.play, risen.hold, <HeldCard card={c.face(inst)} box={to} />)
   const target = name ?? A.location(inst.split('#')[0])
   if (c.night && e.by !== c.me && name && c.now.has('ribbon')) return theirPlay(b, e, name, to)
   if (from) {
@@ -508,10 +511,10 @@ function returnBeat(b: Beat, e: DcMotionEntry) {
   return btn ? 1460 : 900
 }
 
-function destroy(b: Beat, e: DcMotionEntry) {
+function destroy(b: Beat, e: DcMotionEntry, risen = false) {
   const c = b.c, inst = e.card!
   const slot = c.lineUpBefore.indexOf(inst)
-  const from = c.prev.get(A.hand(inst)) ?? findPrefix(c.prev, 'table:' + inst + '@')?.[1] ?? c.prev.get(A.cover) ?? (slot >= 0 ? c.prev.get(A.lineUp(slot)) : undefined)
+  const from = (risen ? findPrefix(c.now, 'table:' + inst + '@')?.[1] : undefined) ?? c.prev.get(A.hand(inst)) ?? findPrefix(c.prev, 'table:' + inst + '@')?.[1] ?? c.prev.get(A.cover) ?? (slot >= 0 ? c.prev.get(A.lineUp(slot)) : undefined)
   // Blackest Night (SPEC §5, To the Crypt): your own card turns grey and drops into your Crypt count; the shared
   // destroyed pile (the Line-Up's, the main deck's) keeps the tear
   const crypt = c.now.get('crypt')
@@ -928,6 +931,8 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
   let answersAt = -1
   // someone else's Seals, watched, wait for what's before them and come together
   let theirSealsAt = -1
+  // Blackest Night's Rise: the hand slot a risen card came back to, and when it landed on the table
+  const risenAt = new Map<string, Box>(), risenLanded = new Map<string, number>()
   const shownN = new Set<number>()   // show entries already in a panel
   const dealt = new Set<string>()
   let refilled = false, swept = false
@@ -937,16 +942,24 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
     const answer = e.kind === 'hit' || e.kind === 'defend'
     const watchedSeal = e.kind === 'seal' && e.by !== c.me && !!c.night && c.now.has('ribbon')
     if (watchedSeal && theirSealsAt < 0) theirSealsAt = end
-    const start = watchedSeal ? theirSealsAt : answer && answersAt >= 0 ? answersAt : big ? end : cursor
+    const start0 = watchedSeal ? theirSealsAt : answer && answersAt >= 0 ? answersAt : big ? end : cursor
+    // a risen card is destroyed after its effect: once it has sat on the table a moment
+    const start = e.kind === 'destroy' && risenLanded.has(e.card ?? '') ? Math.max(start0, risenLanded.get(e.card!)! + RISEN_SITS) : start0
     if (answer && answersAt < 0) answersAt = start
     if (big || e.kind === 'turn') answersAt = -1
     const b = new Beat(c, start)
     let len = 0
     switch (e.kind) {
-      case 'play': len = play(b, e); len = cryptReturn(b, e, len); break
+      case 'play': {
+        const at = risenAt.get(e.card ?? '')
+        const dies = !!at && events.some(x => x.kind === 'destroy' && x.card === e.card && x.n > e.n)
+        len = play(b, e, at ? { at, hold: dies ? RISEN_SITS + 20 : 0 } : undefined)
+        if (at) risenLanded.set(e.card!, start + T.play)
+        len = cryptReturn(b, e, len); break
+      }
       case 'buy': len = events.some(x => x.kind === 'defeat' && x.card === e.card) ? 0 : buy(b, e); break
       case 'gain': len = gain(b, e); break
-      case 'destroy': len = destroy(b, e); break
+      case 'destroy': len = destroy(b, e, risenLanded.has(e.card ?? '')); break
       case 'attack': len = attack(b, e); break
       case 'defend': len = defend(b, e); break
       case 'hit': len = hitBeat(b, e); break
@@ -967,7 +980,7 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
       case 'tuck': case 'untuck': len = tuck(b, e); break
       case 'show': len = showBeat(b, events, e, shownN); break
       case 'discard': case 'topdeck': len = leaveHand(b, e); break
-      case 'replay': len = riseBeat(b, e); break
+      case 'replay': len = riseBeat(b, e, risenAt); break
       case 'seal': { const all = events.filter(x => x.kind === 'seal' && x.by === e.by); len = sealBeat(b, e, all.indexOf(e), all.length); break }
       case 'surge': len = surgeBeat(b, e); break
       case 'return': len = returnBeat(b, e); break
@@ -980,7 +993,10 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
     // a draw waits for the play that caused it to land (Kid Flash's card, then its draw); other small beats overlap
     const next = events[events.indexOf(e) + 1]
     // ... and so does a draw for the Seal that set it off (Word of Power)
-    const step = next?.kind === 'draw' && e.kind === 'play' ? T.play : next?.kind === 'draw' && e.kind === 'seal' ? Math.max(0, len - 420) : T.stagger * 2
+    // ... and Rise goes one step at a time: the paying card lands in the pile, the risen card comes back to the hand,
+    // then it's played
+    const step = next?.kind === 'draw' && e.kind === 'play' ? T.play : next?.kind === 'draw' && e.kind === 'seal' ? Math.max(0, len - 420)
+      : e.kind === 'replay' || (e.kind === 'discard' && next?.kind === 'replay') ? len : T.stagger * 2
     cursor = big || watchedSeal ? start + len : start + (len ? Math.min(len, step) : 0)
   }
   // An undo puts cards back where they were: they reappear, they aren't dealt or refilled in.
@@ -1016,9 +1032,39 @@ function cryptReturn(b: Beat, e: DcMotionEntry, after: number) {
   return after + 660
 }
 
-function riseBeat(b: Beat, e: DcMotionEntry) {
-  const c = b.c
-  const card = e.card ? findPrefix(c.now, 'table:' + e.card + '@')?.[1] : undefined
+/** Over the middle of your hand as it is now, a tile's size and a little more: where a card back in your hand waits
+ *  before it's played (the hand's own tiles have closed up by then). */
+function overHand(c: PlanCtx): Box | undefined {
+  let l = Infinity, t = Infinity, r = -Infinity, btm = -Infinity, w = 0, h = 0
+  c.now.forEach((b, n) => {
+    if (!n.startsWith('hand:')) return
+    l = Math.min(l, b.x); t = Math.min(t, b.y); r = Math.max(r, b.x + b.w); btm = Math.max(btm, b.y + b.h); w = b.w; h = b.h
+  })
+  if (!w) return undefined
+  return boxAt({ x: (l + r) / 2, y: (t + btm) / 2 }, w * 1.12, h * 1.12)
+}
+
+/** How long a risen card sits on the table, its effect done, before it goes to the Crypt. */
+const RISEN_SITS = 520
+
+/** Blackest Night (Rise, the user's ask #269): on your phone the card rises out of your discard pile with RISE!,
+ *  comes back to your hand (over its middle) and waits there a moment; the play beat then plays it from
+ *  there and the destroy beat takes it to your Crypt. Someone else's, or with no pile on screen: RISE! on the table. */
+function riseBeat(b: Beat, e: DcMotionEntry, risenAt: Map<string, Box>) {
+  const c = b.c, inst = e.card
+  const pile = c.prev.get(A.discard) ?? c.now.get(A.discard)
+  const slot = overHand(c)
+  if (inst && e.by === c.me && pile && slot) {
+    const variant = slot.w > 120 ? 'tile' : 'mini'
+    const glow = <div style={{ position: 'absolute', inset: -3, border: '3px solid ' + tokenColor.lanternLight, borderRadius: 6, boxShadow: '0 0 16px ' + tokenColor.lanternLight, pointerEvents: 'none' }} />
+    b.ghost(0, 700, <Ring at={centre(pile)} size={90} tone="mystic" dur={480} />)
+    b.ghost(60, 900, <Sfx text="RISE!" at={top(pile)} size={34} rb={-8} />)
+    b.ghost(140, 480, <FlyingCard card={c.face(inst)} variant={variant} from={small(pile)} to={slot} mode="in" dur={460} lift={50} r0={-10} ease="out">{glow}</FlyingCard>)
+    b.ghost(600, 400, <HeldCard card={c.face(inst)} variant={variant} box={slot} squash>{glow}</HeldCard>)
+    risenAt.set(inst, slot)
+    return 980
+  }
+  const card = inst ? findPrefix(c.now, 'table:' + inst + '@')?.[1] : undefined
   if (!card) return 0
   b.ghost(0, 700, <Ring at={centre(card)} size={card.w * 1.6} tone="mystic" dur={480} />)
   b.ghost(120, 900, <Sfx text="RISE!" at={top(card)} size={34} rb={-8} />)

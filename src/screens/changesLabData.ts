@@ -37,7 +37,34 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 267, date: '2026-11-06',
+    decision: 269, date: '2026-11-06',
+    subject: 'Blackest Night: Rise shown step by step, Surveil’s flight into the pile, bigger cards from any Crypt',
+    changes: [
+      {
+        title: 'Rise, step by step',
+        was: 'Paying for a Rise sent the card straight to the table with RISE!, and nothing showed it being destroyed; a risen card that asks (Jade’s Surveil) opened its choice at once, over all of it.',
+        what: 'The card rises out of your discard pile with RISE!, comes back over your hand and waits a moment, is played onto the table, sits there, then goes grey into your Crypt and leaves a dashed place on the table. A choice it asks waits until it has been played.',
+        tries: [
+          { label: 'Rise', lab: 'dc', entry: 'bn-hand', look: 'Tap DISCARD, RISE on Vandal Savage, pick Black Mask, PAY: watch the pile, your hand, the table, then the Crypt count go up.' },
+          { label: 'Rise that asks', lab: 'dc', entry: 'bn-hand', look: 'The same with Jade: her Surveil screen opens only after she lands on the table.' },
+        ],
+      },
+      {
+        title: 'Surveil: into the pile',
+        was: 'A card tapped from the row into the discard tray was drawn as the small tray card blown up to the big size (its tilt and type with it), then shrunk: it looked wrong. The way back up was fine.',
+        what: 'The big card it was flies down, shrinking into the tray, and the small card shows as it lands.',
+        tries: [{ label: 'Surveil 3', lab: 'dc', entry: 'bn-surveil-screen', look: 'Run, then tap Life Drain: the big card shrinks into the pile. Tap it in the pile: it grows back into the row, as before.' }],
+      },
+      {
+        title: 'Bigger cards from any Crypt',
+        was: 'Book of the Black’s four Crypts sat two by two, so on a short phone each card was about 45 px wide.',
+        what: 'When two side by side would make the cards smaller than about 92 px, the stones go one to a row, full width, three cards across (up to 124 px), and the yard scrolls.',
+        tries: [{ label: 'Book of the Black', lab: 'dc', entry: 'bn-crypts-book', look: 'Run: each Crypt across the screen with big cards; scroll to Priya’s and pick Jade. At 375 × 667 too.' }],
+      },
+    ],
+  },
+  {
+    decision: 267, hash: 'aecba71', date: '2026-11-06',
     subject: 'Blackest Night after the user tried it: new names, reading and backing out of choices, Surveil and Crypt fixes',
     changes: [
       {

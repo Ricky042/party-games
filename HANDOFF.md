@@ -68,6 +68,7 @@ Built 2026-11-04 from the user's build spec (`docs/data/rework/build-spec.pdf`);
 
 ## Most recent work
 
+- **2026-11-06:** DC: Blackest Night: Rise shown step by step (pile, hand, table, Crypt), Surveil's flight into the pile redone, Book of the Black's Crypt cards bigger on short phones (#269).
 - **2026-11-06:** DC: Blackest Night after the user tried it: eleven names that repeated the base set or JLD replaced (new pictures), READ, Look at the table and ↶ Undo on Surveil, the Crypt picker and choices, bigger Crypt cards, the flip waits for its button (#267). Waiting on design: a calmer lobby, back to hand and what you bought on the rack's bar, emotes for the four new heroes.
 - **2026-11-06:** DC: Blackest Night's screens and motion from design's handoff, all 12 steps: lobby (base game or JLD, expansions shelf, HERO DRAFT and OPEN ROOM switches), the players + 1 draft, the pile rail, Rise, Surveil, the Crypt picker, the Black Lantern flip, the Crypt tab, the end (#266). Next: play it on phones.
 - **2026-11-05:** Development tools shows everyone the tutorials and Report an issue, at the top; the rest only on a phone with the approval password, which Owner's tools at the foot of the page checks (#263).

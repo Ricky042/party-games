@@ -396,28 +396,43 @@ export function CryptPickerView(p: {
   // the cards fill their stone (the user: "take up more of the crypt"): sized from the room a stone's fan has, measured
   const yard = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState({ w: 0, h: 0 })
+  const [ground, setGround] = useState({ w: 0, h: 0 })
   useLayoutEffect(() => {
-    const el = yard.current?.querySelector<HTMLElement>('[data-fan]')
-    if (!el) return
-    const measure = () => setRoom(r => (r.w === el.clientWidth && r.h === el.clientHeight ? r : { w: el.clientWidth, h: el.clientHeight }))
+    const y = yard.current
+    const el = y?.querySelector<HTMLElement>('[data-fan]')
+    if (!y || !el) return
+    const measure = () => {
+      setRoom(r => (r.w === el.clientWidth && r.h === el.clientHeight ? r : { w: el.clientWidth, h: el.clientHeight }))
+      setGround(r => (r.w === y.clientWidth && r.h === y.clientHeight ? r : { w: y.clientWidth, h: y.clientHeight }))
+    }
     measure()
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null
-    ro?.observe(el)
+    ro?.observe(el); ro?.observe(y)
     return () => ro?.disconnect()
   }, [])
   // each Crypt's cards side by side in rows, as big as its stone allows (no overlap, so every card and its READ
   // shows): the columns that give the biggest card win
   const GAP = 8
-  const layout = (n: number) => {
-    const W = room.w - 8, H = room.h - 16
+  const fit = (n: number, W: number, H: number) => {
     let best = { c: 1, w: 70 }
-    if (!room.w) return best
+    if (W <= 0) return best
     for (let c = 1; c <= Math.max(1, n); c++) {
       const r = Math.ceil(n / c)
       const w = Math.floor(Math.min((W - (c - 1) * GAP) / c, ((H - (r - 1) * GAP) / r) * 0.69))
       if (c === 1 || w > best.w) best = { c, w }
     }
     return { c: best.c, w: Math.max(40, best.w) }
+  }
+  // Too small side by side (a short phone, Book of the Black's four Crypts: the user, #269): one stone to a row, full
+  // width, three cards across, and the yard scrolls. Decided from the yard's own size (the stones' size follows it).
+  const MIN = 92
+  const stoneRows = Math.ceil(p.stones.length / cols)
+  const most = Math.max(1, ...p.stones.map(s => s.cards.length))
+  const sideBySide = fit(most, (ground.w - (cols - 1) * 10) / cols - 22, (ground.h - 14 - (stoneRows - 1) * 12) / stoneRows - 100)
+  const stacked = ground.w > 0 && sideBySide.w < MIN
+  const layout = (n: number) => {
+    if (stacked) { const c = Math.min(Math.max(1, n), 3); return { c, w: Math.min(124, Math.floor((ground.w - 22 - (c - 1) * GAP) / c)) } }
+    return room.w ? fit(n, room.w - 8, room.h - 16) : { c: 1, w: 70 }
   }
   const chosen = p.stones.flatMap(s => s.cards.filter(c => p.selected.includes(c.key)).map(c => ({ c, s })))
   const go = chosen.length === 1
@@ -453,7 +468,8 @@ export function CryptPickerView(p: {
           <span style={{ marginLeft: 'auto', fontFamily: font.display, fontSize: 26 }}>{p.selected.length} / {p.max}</span>
         </div>
         {/* the yard (flex): headstones on the ground */}
-        <div ref={yard} style={{ flex: '1 1 0', minHeight: 0, position: 'relative', display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridAutoRows: '1fr', gap: '12px 10px', paddingBottom: 14 }}>
+        <div ref={yard} style={{ flex: '1 1 0', minHeight: 0, position: 'relative', display: 'grid', gridTemplateColumns: stacked ? 'minmax(0, 1fr)' : `repeat(${cols}, minmax(0, 1fr))`,
+          gridAutoRows: stacked ? 'auto' : '1fr', gap: '12px 10px', paddingBottom: 14, ...(stacked ? { overflowY: 'auto', overscrollBehavior: 'contain', margin: '0 -4px', padding: '6px 4px 14px' } : {}) }}>
           {p.stones.map((s, si) => {
             const empty = !s.cards.length
             const rot = (i: number, n: number) => (n <= 1 ? 0 : [-4, 3, -2, 4, -3, 2][i % 6])
@@ -462,7 +478,7 @@ export function CryptPickerView(p: {
             const small = mw < 80
             const lit = s.cards.some(c => p.selected.includes(c.key))
             return (
-              <div key={s.id} className="dc-anim dc-rise dc-ease-out" style={{ ['--d' as string]: '320ms', ['--t' as string]: si * 90 + 'ms', ['--y' as string]: '70px', position: 'relative', minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '12px 6px 8px',
+              <div key={s.id} className="dc-anim dc-rise dc-ease-out" style={{ ['--d' as string]: '320ms', ['--t' as string]: si * 90 + 'ms', ['--y' as string]: '70px', position: 'relative', minHeight: stacked ? 'auto' : 0, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '12px 6px 8px',
                 background: empty ? 'transparent' : color.card, color: empty ? color.mutedOnInk : color.ink, border: (s.you ? 3 : 2.5) + 'px ' + (empty ? 'dashed' : 'solid') + ' ' + (empty ? color.mutedOnInk : color.ink),
                 borderRadius: '70px 70px 6px 6px / 46px 46px 6px 6px', boxShadow: empty ? 'none' : '4px 4px 0 #000' }}>
                 {lit ? <div aria-hidden className="dc-anim dc-beam dc-ease-out" style={{ ['--d' as string]: '300ms', position: 'absolute', left: '50%', bottom: 20, width: 90, marginLeft: -45, height: 220, background: 'linear-gradient(to top, rgba(185,166,240,.55), rgba(185,166,240,0))',
@@ -470,7 +486,7 @@ export function CryptPickerView(p: {
                 <CryptMark size={18} fill={empty ? 'transparent' : '#c5bdb0'} />
                 <div style={{ fontFamily: font.display, fontSize: 22, letterSpacing: '.04em', lineHeight: 1 }}>{s.you ? 'YOU' : s.name.toUpperCase()}</div>
                 <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: empty ? color.mutedOnInk : color.muted }}>{empty ? 'EMPTY' : `CRYPT · ${s.cards.length}`}{s.you ? ' · YOU' : ''}</div>
-                <div data-fan style={{ alignSelf: 'stretch', flex: 1, minHeight: 0, display: empty ? 'flex' : 'grid', gridTemplateColumns: `repeat(${per}, ${mw}px)`, gap: GAP,
+                <div data-fan style={{ alignSelf: 'stretch', flex: stacked ? 'none' : 1, minHeight: 0, display: empty ? 'flex' : 'grid', gridTemplateColumns: `repeat(${per}, ${mw}px)`, gap: GAP,
                   justifyContent: 'center', alignContent: 'end', alignItems: 'flex-end', paddingTop: 8, zIndex: 2 }}>
                   {empty ? <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, lineHeight: 1.3, textAlign: 'center', padding: '0 8px 10px' }}>Nothing here yet</span>
                     : s.cards.map((c, i) => {

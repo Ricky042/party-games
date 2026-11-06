@@ -439,7 +439,9 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     setPromptWas(promptKey)
     // Seal mode just ended: the rack, decided here so that what follows (its draw) is measured on it, not on your hand
     if (promptWas && sealModeKey.current === promptWas && gs?.turn?.pid === me) setView('rack')
-    if (promptKey && gs?.set === 'jld' && promptWaitsForPlay(gs.log, me)) setHoldPrompt(promptKey)
+    // ... and Blackest Night's, after a Rise: the card comes back to the hand and is played before it asks (#269)
+    const risen = !!gs?.bn && gs.log.slice(-4).some(e => e.kind === 'replay' && e.by === me)
+    if (promptKey && (gs?.set === 'jld' || risen) && promptWaitsForPlay(gs!.log, me)) setHoldPrompt(promptKey)
   }
   useEffect(() => {
     if (!holdPrompt) return
@@ -771,6 +773,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     && (!rework || t.played.includes(inst))).filter((inst, i, all) => !rework || all.indexOf(inst) === i).map((inst, i) => ({
     key: inst + '@' + i, card: face(t.pid, inst),
     ...(jld && !t.played.includes(inst) && !t.borrowed.some(b => b.inst === inst) && (gs.players[t.pid]?.scorePile.includes(inst) || gs.destroyed.includes(inst)) ? { gone: true } : {}),
+    // Blackest Night: a card that went to a Crypt from the table (risen, then destroyed; played from a Crypt and back)
+    ...(gs.bn && !t.played.includes(inst) && Object.values(gs.players).some(pl => pl.crypt?.includes(inst)) ? { gone: true } : {}),
   }))
   // Justice League Dark's rack: the stacks row (also under Seal mode), and how far Surges have grown the Line-Up
   const rackStacks = () => ({

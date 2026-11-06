@@ -46,18 +46,23 @@ export interface FlipStyle { d: number; ease: string; lift: number; squash?: boo
  *  new, the key is the same. */
 export function useFlip(ref: React.RefObject<HTMLElement | null>, how: (key: string, el: HTMLElement) => FlipStyle | null) {
   const last = useRef(new Map<string, DOMRect>())
+  // a still copy of each card as it was drawn, for a card that shrinks on its way (below)
+  const shots = useRef(new Map<string, HTMLElement>())
   useLayoutEffect(() => {
     const root = ref.current
     if (!root) return
     const els = [...root.querySelectorAll<HTMLElement>('[data-flip]')]
     const now = new Map<string, DOMRect>()
+    const nowShots = new Map<string, HTMLElement>()
     for (const el of els) {
       const key = el.dataset.flip!
       // where it stands when still: a move still playing is ended first
       el.getAnimations().forEach(a => { if (a instanceof CSSAnimation) return; a.finish() })
       const r = el.getBoundingClientRect()
       const pr = last.current.get(key)
+      const shot = shots.current.get(key)
       now.set(key, r)
+      nowShots.set(key, el.cloneNode(true) as HTMLElement)
       if (!pr) continue
       // centre to centre, and from its old size: a card moving between a big row and a small pile starts as the card
       // it was (not a small card at the big one's corner) and grows or shrinks on the way
@@ -69,7 +74,13 @@ export function useFlip(ref: React.RefObject<HTMLElement | null>, how: (key: str
       const k = speedAt(el)
       const sx = r.width ? pr.width / r.width : 1, sy = r.height ? pr.height / r.height : 1
       const resized = Math.abs(sx - 1) > 0.08 || Math.abs(sy - 1) > 0.08
-      if (resized) {
+      if (resized && r.width < pr.width && shot) {
+        // a big card going into a small place (Surveil: the row into the pile): the big card it was flies there and
+        // shrinks, and the small one shows as it lands. (Blowing the small one up to the big size, its tilt and type
+        // with it, looked wrong; the user, #269.)
+        shrinkInto(root, shot, pr, r, s, k)
+        el.animate([{ opacity: 0 }, { opacity: 0, offset: 0.8 }, { opacity: 1 }], { duration: s.d * k })
+      } else if (resized) {
         const arc = arcFrom(dx, dy, s.lift)
         const mid = `${(sx + 1) / 2} ${(sy + 1) / 2}`
         el.animate([{ ...arc[0], scale: `${sx} ${sy}` }, { ...arc[1], scale: mid }, { ...arc[2], scale: '1' }], { duration: s.d * k, easing: s.ease, fill: 'backwards' })
@@ -80,5 +91,28 @@ export function useFlip(ref: React.RefObject<HTMLElement | null>, how: (key: str
       if (s.squash) el.animate([{ scale: '1.07 .9' }, { scale: '1' }], { duration: 140 * k, delay: s.d * k, easing: SNAP })
     }
     last.current = now
+    shots.current = nowShots
   })
+}
+
+/** Fly a still copy of a card from its old box (from) to the new one (to), shrinking, then take it away. */
+function shrinkInto(root: HTMLElement, shot: HTMLElement, from: DOMRect, to: DOMRect, s: FlipStyle, k: number) {
+  const host = root.getBoundingClientRect()
+  Object.assign(shot.style, { position: 'absolute', left: from.left - host.left + root.scrollLeft + 'px', top: from.top - host.top + root.scrollTop + 'px',
+    width: from.width + 'px', height: from.height + 'px', margin: '0', zIndex: '80', pointerEvents: 'none', transformOrigin: 'center' })
+  shot.removeAttribute('data-flip')
+  // the card alone: not the order arrows under it
+  shot.querySelectorAll('[aria-label="Move earlier"]').forEach(b => b.parentElement?.remove())
+  shot.setAttribute('aria-hidden', 'true')
+  root.appendChild(shot)
+  const dx = to.left + to.width / 2 - (from.left + from.width / 2), dy = to.top + to.height / 2 - (from.top + from.height / 2)
+  const sw = to.width / from.width, sh = to.height / from.height, sc = `${sw} ${sh}`
+  const a = shot.animate([
+    { translate: '0px 0px', scale: '1', opacity: 1 },
+    { translate: `${dx / 2}px ${dy / 2 - s.lift}px`, scale: `${(1 + sw) / 2} ${(1 + sh) / 2}`, opacity: 1, offset: 0.5 },
+    { translate: `${dx}px ${dy}px`, scale: sc, opacity: 1, offset: 0.85 },
+    { translate: `${dx}px ${dy}px`, scale: sc, opacity: 0 },
+  ], { duration: s.d * k, easing: s.ease, fill: 'forwards' })
+  const done = () => shot.remove()
+  a.onfinish = done; a.oncancel = done
 }

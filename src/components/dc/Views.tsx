@@ -46,7 +46,7 @@ export function coverWidth(reserved: number, words = 170): number {
 // ── Shared pieces ───────────────────────────────────────────────────────────────────────────────────────────────
 
 export interface TableCard { key: string; card: CardFaceData; powerTag?: number; fresh?: boolean
-  /** Justice League Dark: it left play (Sealed, destroyed): a dashed slot on the circle */
+  /** it left play: a dashed slot (Justice League Dark: Sealed, destroyed, on the circle; Blackest Night: to a Crypt) */
   gone?: boolean }
 
 /** How far each played card is turned and dropped, by its place on the table. */
@@ -82,9 +82,12 @@ function TableBand({ cards, power, compact, watching, note, bought, medal }: {
         <div key={c.key} data-dc={'table:' + c.key}
           style={{ position: 'absolute', left: 12 + i * step, top: (h - ch) / 2 - (note ? 8 : 0) + TOSS_Y[i % TOSS_Y.length], zIndex: i,
             transform: `rotate(${TOSS_ANGLE[i % TOSS_ANGLE.length]}deg)` }}>
-          <div>
-            <CardFace card={c.card} variant="mini" powerTag={c.powerTag} style={{ width: w, height: ch }} />
-          </div>
+          {c.gone
+            // it left the table (Blackest Night: to a Crypt): a dashed place, as on Justice League Dark's circle
+            ? <div aria-label={c.card.name + ', gone to the Crypt'} style={{ width: w, height: ch, boxSizing: 'border-box', border: '2px dashed rgba(246,238,219,.45)', borderRadius: 4 }} />
+            : <div>
+              <CardFace card={c.card} variant="mini" powerTag={c.powerTag} style={{ width: w, height: ch }} />
+            </div>}
         </div>
       ))}
       {watching && bought ? (
