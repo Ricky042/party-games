@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { DcAnswer, DcPrompt, DcState } from '../../types/dc'
 import {
   activateDcAbility, answerDc, answerNext, buildDcPlayer, buildInitialDcState, buyCard, canAct, dcAbilities, dcPatch, endTurn, normalizeDc,
-  draftOf, draftPool, ownedCards, playCard, priceOf, scoresOf, setDcBaseOptions, setDcOptions, startDc, waitingOn,
+  draftOf, draftPool, ownedCards, playCard, priceOf, scoresOf, setDcBaseOptions, setDcOptions, startDc, undoTo, undoable, waitingOn,
 } from '../dcLogic'
 import { MAIN_DECK, SUPER_HEROES, dcCard } from '../../data/dcCards'
 import { BN_BACKS, BN_HEROES, BN_MAIN_DECK, BN_SUPER_VILLAINS } from '../../data/dcBnCards'
@@ -65,7 +65,7 @@ describe('Blackest Night: the cards', () => {
     expect(BN_MAIN_DECK.reduce((n, c) => n + c.copies, 0)).toBe(50)
     expect(BN_BACKS).toHaveLength(5)
     expect(BN_SUPER_VILLAINS).toHaveLength(4)
-    expect(BN_HEROES.map(h => h.id)).toEqual(['bnAtom', 'bnHawkman', 'bnMera', 'bnDeadman'])
+    expect(BN_HEROES.map(h => h.id)).toEqual(['bnAtom', 'bnHawkman', 'bnStarSapphire', 'bnBlackRacer'])
     for (const c of [...BN_MAIN_DECK, ...BN_BACKS, ...BN_SUPER_VILLAINS]) expect(c.id.startsWith('bn')).toBe(true)
     const base = new Set(MAIN_DECK.map(c => c.id))
     for (const c of BN_MAIN_DECK) expect(base.has(c.id)).toBe(false)
@@ -201,6 +201,26 @@ describe('Blackest Night: the keywords', () => {
     expect(st.players.p0.deck).toEqual(['kick#10', 'punch#10', 'punch#11'])
     expect(st.turn!.power).toBe(2)
   })
+  it('Undo: a card that only asks can be taken back; Surveil, which looked at the deck, cannot', () => {
+    const st = table(2, { p0: ['bnJasonTodd#0', 'bnSoulSight#0'] })
+    st.players.p0.discard = ['punch#20', 'kick#20']
+    st.players.p0.deck = ['vulnerability#10', 'punch#10', 'kick#10']
+    const asked = playCard(st, 'p0', 'bnJasonTodd#0')!
+    expect(asked.pending?.prompts.p0).toBeTruthy()
+    expect(undoable(st, asked, 'p0')).toBe(true)
+    // backing out of the question takes the card back to the hand, the question gone
+    const undone = undoTo(st, asked, 'p0')!
+    expect(undone.pending).toBeFalsy()
+    expect(undone.players.p0.hand).toEqual(['bnJasonTodd#0', 'bnSoulSight#0'])
+    expect(undoTo(st, asked, 'p1')).toBeNull()
+    const looked = playCard(st, 'p0', 'bnSoulSight#0')!
+    expect(looked.pending?.prompts.p0).toBeTruthy()
+    expect(undoable(st, looked, 'p0')).toBe(false)
+    // nothing put in the pile, all back in the same order: still seen
+    const back = answer(answer(looked, 'p0', { cards: [] }), 'p0', { cards: ['vulnerability#10', 'punch#10'] })
+    expect(back.players.p0.deck).toEqual(st.players.p0.deck)
+    expect(undoable(st, back, 'p0')).toBe(false)
+  })
   it('Threshold: Life Drain is +1, or +4 with 7 cards in the discard pile (5 with Sector 666)', () => {
     const st = table(2, { p0: ['bnLifeDrain#0'] })
     st.players.p0.discard = seven('a').slice(0, 6)
@@ -221,26 +241,26 @@ describe('Blackest Night: the cards that want to be there, and the heroes', () =
     st = answer(st, 'p0', { cards: ['bnBlackMask#0'] })
     expect(st.turn!.power).toBe(2)
   })
-  it('Mera: +2 the first card played while the pile holds 7, once a turn', () => {
-    let st = table(2, { p0: ['punch#0', 'punch#1'] }, { p0: 'bnMera' })
+  it('Star Sapphire: +2 the first card played while the pile holds 7, once a turn', () => {
+    let st = table(2, { p0: ['punch#0', 'punch#1'] }, { p0: 'bnStarSapphire' })
     st.players.p0.discard = seven('a')
     st = playCard(st, 'p0', 'punch#0')!
     st = playCard(st, 'p0', 'punch#1')!
     expect(st.turn!.power).toBe(1 + 2 + 1)
   })
-  it('Deadman draws the first time a card he owns is destroyed on his turn', () => {
-    let st = table(2, { p0: ['bnHawk#0', 'punch#0'] }, { p0: 'bnDeadman' })
+  it('The Black Racer draws the first time a card its player owns is destroyed on their turn', () => {
+    let st = table(2, { p0: ['bnHawk#0', 'punch#0'] }, { p0: 'bnBlackRacer' })
     st = playCard(st, 'p0', 'bnHawk#0')!
     st = answer(st, 'p0', { cards: ['punch#0'] })
     expect(st.players.p0.hand).toHaveLength(1)
   })
   it('Kid Eternity plays a Hero from a foe\'s Crypt, which stays there', () => {
     let st = table(2, { p0: ['bnKidEternity#0'] })
-    st.players.p1.crypt = ['bnBlueBeetle#9']
+    st.players.p1.crypt = ['bnDove#9']
     st = playCard(st, 'p0', 'bnKidEternity#0')!
-    st = answer(st, 'p0', { cards: ['bnBlueBeetle#9'] })
+    st = answer(st, 'p0', { cards: ['bnDove#9'] })
     expect(st.turn!.power).toBe(2)
-    expect(st.players.p1.crypt).toEqual(['bnBlueBeetle#9'])
+    expect(st.players.p1.crypt).toEqual(['bnDove#9'])
   })
   it('Grave Chill avoids an Attack and surveils 2', () => {
     let st = table(2, { p0: ['bane#0'], p1: ['bnGraveChill#0'] })

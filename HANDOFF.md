@@ -68,6 +68,7 @@ Built 2026-11-04 from the user's build spec (`docs/data/rework/build-spec.pdf`);
 
 ## Most recent work
 
+- **2026-11-06:** DC: Blackest Night after the user tried it: eleven names that repeated the base set or JLD replaced (new pictures), READ, Look at the table and ↶ Undo on Surveil, the Crypt picker and choices, bigger Crypt cards, the flip waits for its button (#267). Waiting on design: a calmer lobby, back to hand and what you bought on the rack's bar, emotes for the four new heroes.
 - **2026-11-06:** DC: Blackest Night's screens and motion from design's handoff, all 12 steps: lobby (base game or JLD, expansions shelf, HERO DRAFT and OPEN ROOM switches), the players + 1 draft, the pile rail, Rise, Surveil, the Crypt picker, the Black Lantern flip, the Crypt tab, the end (#266). Next: play it on phones.
 - **2026-11-05:** Development tools shows everyone the tutorials and Report an issue, at the top; the rest only on a phone with the approval password, which Owner's tools at the foot of the page checks (#263).
 - **2026-11-05:** Open rooms built from Claude Design's round: the pill on Home's place card, the list as tickets (live, a left room says why), Join filled from a ticket, and the List switch and Listed chip in all eleven lobbies (#260, replacing #251). Next: try it with two real phones, then the backend and logins.
@@ -133,7 +134,7 @@ Built 2026-11-04 from the user's build spec (`docs/data/rework/build-spec.pdf`);
 
 ### To check or confirm
 
-- DC: Blackest Night on phones: Threshold at 7, no deck floor, Black Lantern Superman's Rise (#265); the screens' motion (#266).
+- DC: Blackest Night on phones: Threshold at 7, no deck floor, Black Lantern Max Lord's Rise (#265); the screens' motion (#266).
 - DC: play #228 on real phones, above all an attack played on through; Claude Design could review what was built without it.
 - DC: the four rules TODOs (the user has seen nothing wrong in play) and the handoff's §11 questions; Reactions (§11 Q8) approve or drop.
 

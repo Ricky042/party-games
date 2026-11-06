@@ -74,14 +74,14 @@ export default function BnCardsLab() {
 
       <div style={H}>Rows</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 380 }}>
-        {(['bnElongatedMan', 'bnBlElongatedMan', 'bnSuperboy', 'bnScarecrow'] as const).map((id, i) => (
+        {(['bnElongatedMan', 'bnBlElongatedMan', 'bnSuperboy', 'bnCountVertigo'] as const).map((id, i) => (
           <div key={id} style={{ height: 66, display: 'flex' }}><CardFace card={f(id)} variant="row" buy={i !== 1} need={i === 1 ? 2 : undefined} /></div>
         ))}
       </div>
 
       <div style={H}>Minis · Rise band, Black Lantern side</div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        {(['bnJade', 'bnSolomonGrundy', 'bnHawk', 'bnBlHawk', 'bnBlSuperman']).map(id => <CardFace key={id} card={f(id)} variant="mini" />)}
+        {(['bnJade', 'bnVandalSavage', 'bnHawk', 'bnBlHawk', 'bnBlMaxLord']).map(id => <CardFace key={id} card={f(id)} variant="mini" />)}
         <CardFace card={f('bnJade')} variant="mini" riseBand={false} />
       </div>
 

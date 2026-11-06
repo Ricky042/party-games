@@ -16,8 +16,8 @@ Threshold's line (7) and the lack of a deck floor are to be tuned in play.
 ## As built
 
 - **Cards:** `src/data/dcBnCards.ts`: `BN_MAIN_DECK` (46, 50 copies), `BN_BACKS` (the five Black Lantern sides,
-  `blFront`; a front names its back in `blBack`), `BN_SUPER_VILLAINS`, `BN_HEROES` (`bnAtom`, `bnHawkman`, `bnMera`,
-  `bnDeadman`: `deadman` and `mera` are already cards). Rise is the `rise` flag.
+  `blFront`; a front names its back in `blBack`), `BN_SUPER_VILLAINS`, `BN_HEROES` (`bnAtom`, `bnHawkman`, `bnStarSapphire`,
+  `bnBlackRacer`). No name repeats a card or hero of the base set or Justice League Dark, the sets it is played with (#267; the Rework, a game of its own, still shares many). Rise is the `rise` flag.
 - **The Crypt:** `crypt` on each player in a Blackest Night game (`normalizeDc` keeps it; `ownedCards` counts it, so
   it scores). `destroy()` in `core.ts` asks the set's `buried` hook where a destroyed card goes (`bnBuried`: the
   owner's Crypt, a Weakness to its stack, a Black Lantern front renamed to its back, `<backId>#<n>`, into the hand,
@@ -25,8 +25,8 @@ Threshold's line (7) and the lack of a deck floor are to be tuned in play.
 - **Engine:** `src/utils/dc/bn.ts`. Surveil is a two-step choice (into the pile; then the order of the rest, first
   picked on top) that carries on at the card's next step with `binned`. Rise is an ability (`rise:<inst>`) asking
   for the card to discard, then the card is played from the pile and destroyed when its effect is done (`_bn/destroy`;
-  Possession's goes to the bottom, `_bn/bottom`). Grave Chill and White Lantern Ring hand their defenders here from
-  base.ts's defences (`_bn/defend`). The turn's memory (`turn.mem`): `pile`, `mera`, `deadman`, `pit`, `coast`.
+  Restless Spirit's goes to the bottom, `_bn/bottom`). Grave Chill and White Lantern Ring hand their defenders here from
+  base.ts's defences (`_bn/defend`). The turn's memory (`turn.mem`): `pile`, `mera` (Star Sapphire), `deadman` (The Black Racer), `pit`, `coast`, `seen` (a Surveil looked at the deck: no undo back past it).
 - **Tests:** `src/utils/dc/bn.test.ts` (the counts, the deal, the Crypt and its save, the backs, Rise, Surveil,
   Threshold, the discard cards, the heroes, Crypt plays, a Defense, 60 random games checking no card is lost or
   copied). **Motion lab** (`/#/dc-lab?s=<id>`, `&shot` hides the panel): 40 the draft, 41 Rise and the owner's
@@ -51,6 +51,10 @@ Threshold's line (7) and the lack of a deck floor are to be tuned in play.
   (a numbered row and the discard tray), the Crypt picker (headstones), the Black Lantern takeover (owner) and band
   (everyone else, `BnFlips` in `DcGameScreen`), the Crypt tab in Your cards and the player sheet, Crypt counts on
   the seats, and the end's DECK / CRYPT / WEAK / VILL. / VP columns.
+- **After the user tried it** (#267): READ on Surveil's and the Crypt picker's cards, ← Look at the table on both, ↶ Undo
+  on the Crypt picker and any choice your own card asks on your turn (never after Surveil); the Crypt picker's cards
+  fill each stone in rows (no fan); the flip stays until TO YOUR HAND (design had it close itself); the side switch
+  names the front alone.
 - **Motion** (SPEC §5): `bnMotion.ts` (FLIP and Web Animations on `translate`/`scale`, reduced motion a 150 ms fade),
   `dc-flood`, `dc-ebb`, `dc-beam` in `motion-dc.css`; beats for To the Crypt, Rise, When discarded, a Crypt card
   dropping back (`cryptReturn`, from `cryptOf`); the gauge, hand tags, Surveil, Crypt picker and draft animate in
@@ -93,7 +97,7 @@ Rulings:
   discard from your hand. The discard is a discard from your hand ("when you discard this" goes off). The risen card is
   destroyed once its effect is done: to your Crypt, or flipped if it's a Black Lantern front. A card played from the
   pile counts as played (Batman, Green Lantern, the Locations).
-- **"Play from your discard pile"** (Hawkman, Deadman, The Lazarus Pit) counts Rise, Phantom Stranger, Possession,
+- **"Play from your discard pile"** (Hawkman, The Black Racer, The Lazarus Pit) counts Rise, Phantom Stranger, Restless Spirit,
   Necromancy, Black Hand; not cards played from a Crypt.
 - **"When you discard this from your hand"** goes off on any turn, from any discard from the hand (a card's choice, an
   Attack, a First Appearance, paying for Rise). Power made on a foe's turn is lost. The end of a turn putting a hand
@@ -112,24 +116,24 @@ expansions.
 | --- | --- | --- |
 | The Atom | Fill | +1 Power for each card you put into your discard pile by surveilling during your turn. |
 | Hawkman | Come back | +1 Power for each card you play from your discard pile during your turn. |
-| Mera | Benefit | The first time you play a card during each of your turns while your discard pile has 7 or more cards, +2 Power. |
-| Deadman | Want to be there | The first time a card you own is destroyed during each of your turns, draw a card. |
+| Star Sapphire | Benefit | The first time you play a card during each of your turns while your discard pile has 7 or more cards, +2 Power. |
+| The Black Racer | Want to be there | The first time a card you own is destroyed during each of your turns, draw a card. |
 
 ## Super-Villains
 
-All four go under Ra's al Ghul with three of the base set's (eight in all). Black Lantern Superman keeps his VP when he
+All four go under Ra's al Ghul with three of the base set's (eight in all). Black Lantern Max Lord keeps his VP when he
 rises (the Crypt rule).
 
 | Super-Villain | Cost | VP | Text | First Appearance |
 | --- | --- | --- | --- | --- |
 | Black Hand | 9 | 5 | +2 Power. You may play a card from your discard pile. Then destroy it. | Each player puts the top three cards of their deck into their discard pile. |
 | Scar | 10 | 5 | Surveil 4. +1 Power for each card you put into your discard pile this way. Threshold — +2 more Power. | Each player destroys a card in their hand. |
-| Black Lantern Superman | 11 | 6 | +4 Power. Rise. | Each player discards two cards. |
+| Black Lantern Max Lord | 11 | 6 | +4 Power. Rise. | Each player discards two cards. |
 | Nekron | 12 | 6 | Play up to two non-Location cards from any players' Crypts. Then return them. | Each player destroys the card with the highest cost in their hand. |
 
 ## The cards
 
-50 copies of 46 cards (Resurrection Man, Black Lantern Ring, Solomon Grundy and Black Power Battery have two). The
+50 copies of 46 cards (Resurrection Man, Black Lantern Ring, Vandal Savage and Black Power Battery have two). The
 full list with text is in `docs/briefs/dc-blackest-night.md` until the data file (`src/data/dcBnCards.ts`) is rebuilt;
 then that file is the source. By type: 17 Heroes (5 with Black Lantern backs), 11 Villains, 9 Super Powers, 10
 Equipment, 3 Locations. Costs 2–7, VP 1 (2 from cost 6).

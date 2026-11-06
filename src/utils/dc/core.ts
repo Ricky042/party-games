@@ -621,6 +621,8 @@ export function undoable(before: DcState, after: DcState, pid: string): boolean 
   if (after.phase !== 'playing' || after.turn?.pid !== pid || after.turn.ending) return false
   if (before.bg || after.bg) return false
   if (before.seed !== after.seed || !same(before.mainDeck, after.mainDeck)) return false
+  // a look at a deck a set counts in the turn's memory (Blackest Night's Surveil leaves the deck as it was)
+  if ((after.turn.mem?.seen ?? 0) !== (before.turn?.mem?.seen ?? 0)) return false
   if (after.pending && Object.keys(after.pending.prompts).some(id => id !== pid)) return false
   for (const id of after.seatOrder) {
     const a = before.players[id], b = after.players[id]
@@ -638,9 +640,12 @@ export function undoable(before: DcState, after: DcState, pid: string): boolean 
 }
 
 /** Take pid's moves back to `before` (an earlier state this turn, from undoable moves): the room as it was then, the
- *  log running on with an 'undo' entry (so nothing replays or is skipped). Null when pid can't act now. */
+ *  log running on with an 'undo' entry (so nothing replays or is skipped). Null when pid can't act now, unless the
+ *  only question open is one of their own cards' to them (backing out of it takes the card back). */
 export function undoTo(before: DcState, now: DcState, pid: string): DcState | null {
-  if (!canAct(now, pid) || now.bg || before.turn?.pid !== pid || before.phase !== 'playing') return null
+  const asking = !!now.pending && now.phase === 'playing' && now.turn?.pid === pid && !now.turn.ending
+    && Object.keys(now.pending.prompts).every(id => id === pid) && !now.pending.answers[pid]
+  if (!(canAct(now, pid) || asking) || now.bg || before.turn?.pid !== pid || before.phase !== 'playing') return null
   const s: DcState = clone(before)
   delete s.undo
   s.log = clone(now.log)

@@ -1413,6 +1413,13 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     )
   }
 
+  // Backing out of your own card's question (the user's ask): undo to before the card was played, while that's still
+  // all takeable back (nothing drawn or looked at: core.ts, undoable). Surveil looks at the deck, so never there.
+  const undoAsk = (() => {
+    const before = undoStack.current[undoStack.current.length - 1]
+    return before && !busy && gs.turn?.pid === me && prompt ? () => { setSelected([]); setReading(null); void save(s => undoTo(before, s, me), true) } : undefined
+  })()
+
   // ── S5 · Surveil (Blackest Night, frames 4a, 4b): one screen for both of the engine's questions ──
   const survQ = mine && mine.pending.cont.card === '_bn' && mine.pending.cont.step === 'surveil' ? mine.pending : null
   if (prompt && survQ && !peek && !held) {
@@ -1432,7 +1439,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       ) : null}
       <SurveilView source={faceOf(src, false)} n={prompt.cards.length} cards={prompt.cards.map(c => ({ key: c, card: faceOf(c) }))} top={st0.top} binned={st0.binned}
         pile={p.discard.length} line={thresholdLine(gs, me)} per={payers.length} payLabel={payers.join(' + ').toUpperCase() || undefined}
-        onMove={move} onSwap={swap} onRead={setReading}
+        onMove={move} onSwap={swap} onRead={setReading} onLook={() => { setReading(null); setPeek(true) }}
         onDone={() => {
           const order = st0.top, out = st0.binned
           setSurv(null)
@@ -1458,11 +1465,14 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const order = [me, ...gs.seatOrder.filter(id => id !== me)]
     const stones = order.map(id => ({ id, name: gs.players[id]?.name ?? '', you: id === me, cards: (gs.players[id]?.crypt ?? []).map(c => ({ key: c, card: faceOf(c) })) }))
     const toggle = (key: string) => setSelected(s => (s.includes(key) ? s.filter(k => k !== key) : prompt.max === 1 ? [key] : s.length >= prompt.max ? s : [...s, key]))
-    if (reading === 'source') {
-      return <div style={{ position: 'fixed', inset: 0, zIndex: 48 }}><CardView card={faceOf(src, false)} power={t?.power ?? 0} onBack={() => setReading(null)} where="THE CARD ASKING" /></div>
+    // READ: the card asking, or a card in any Crypt, in full; Back returns to the yard with your pick kept
+    const readStone = reading && reading !== 'source' ? stones.find(st => st.cards.some(c => c.key === reading)) : undefined
+    if (reading === 'source' || readStone) {
+      const where = reading === 'source' ? 'THE CARD ASKING' : readStone!.you ? 'YOUR CRYPT' : readStone!.name.toUpperCase() + '’S CRYPT'
+      return <div style={{ position: 'fixed', inset: 0, zIndex: 48 }}><CardView card={faceOf(reading === 'source' ? src : reading!, false)} power={t?.power ?? 0} onBack={() => setReading(null)} where={where} /></div>
     }
     return (
-      <CryptPickerView source={faceOf(src, false)} max={prompt.max} stones={stones} can={key => prompt.cards.includes(key)}
+      <CryptPickerView onReadCard={setReading} onLook={() => { setReading(null); setPeek(true) }} onUndo={undoAsk} source={faceOf(src, false)} max={prompt.max} stones={stones} can={key => prompt.cards.includes(key)}
         rule={kid ? 'Heroes only' : 'Not a Location'} why={kid ? 'NOT A HERO' : 'LOCATION'} waiting={kid ? 'Pick a Hero to play' : 'Pick a card to play'}
         selected={selected} onToggle={toggle} onRead={() => setReading('source')} onPlay={() => void answerMe({ cards: selected })} />
     )
@@ -1488,7 +1498,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
             where={reading === 'source' ? 'THE CARD ASKING' : (cards.find(c => c.key === readInst)?.pile ?? '').toUpperCase()} />
         </div>
       ) : null}
-      <ChoiceView compact={compact} onRead={setReading} onLook={() => { setReading(null); setPeek(true) }} source={faceOf(askingCardOf(prompt), false)} ask={prompt.text} verb={act.verb} stamp={act.stamp}
+      <ChoiceView compact={compact} onRead={setReading} onLook={() => { setReading(null); setPeek(true) }} onUndo={undoAsk} source={faceOf(askingCardOf(prompt), false)} ask={prompt.text} verb={act.verb} stamp={act.stamp}
         min={prompt.min} max={prompt.max} counts={prompt.counts} cards={cards} selected={selected} tab={tab} onTab={setChoiceTab}
         onToggle={key => motion.finish() ?? setSelected(s => s.includes(key) ? s.filter(k => k !== key) : s.length >= (prompt.counts ? Math.max(...prompt.counts) : prompt.max) ? (prompt.max === 1 ? [key] : s) : [...s, key])}
         onConfirm={() => answer(selected)}

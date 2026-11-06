@@ -37,7 +37,47 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 266, date: '2026-11-06',
+    decision: 267, date: '2026-11-06',
+    subject: 'Blackest Night after the user tried it: new names, reading and backing out of choices, Surveil and Crypt fixes',
+    changes: [
+      {
+        title: 'Names and pictures',
+        was: 'Eleven Blackest Night cards and heroes shared a name with the base set or Justice League Dark (Solomon Grundy, Green Arrow, Scarecrow, Blue Beetle, Mera, Deadman, Possession…).',
+        what: 'New characters with new pictures: Shadow Thief, Vandal Savage, Restless Spirit, Arsenal, Lyssa Drak, Count Vertigo, Dove (and Black Lantern Dove), Black Lantern Max Lord, and the heroes Star Sapphire and The Black Racer.',
+        tries: [{ label: 'The Crypt', lab: 'dc', entry: 'bn-crypt', look: 'Run: The Black Racer draws as Super Strength goes to the Crypt; Hawk destroys Dove, who flips to Black Lantern Dove.' }],
+        links: [{ label: 'Every card', href: '#/bn-cards', look: 'The new names and pictures among the rest; a Black Lantern side’s foot names its front without “FRONT”.' }],
+      },
+      {
+        title: 'Surveil',
+        was: 'A card couldn’t be read (tapping moved it), a cream strip sat between the tray and DONE, a card moved into the pile appeared small at the big card’s corner, and there was no way to look away.',
+        what: 'READ on each card, the tray meets the bar, a move starts as the big card and shrinks into the pile (and grows back), and ← Look at the table.',
+        tries: [{ label: 'Surveil 3', lab: 'dc', entry: 'bn-surveil-screen', look: 'Run: READ on each card opens it; tap The Spectre: it flies from its place, shrinking into the pile; no strip above DONE.' }],
+      },
+      {
+        title: 'The Crypt picker',
+        was: 'The cards were small, fanned at the bottom of each stone, and couldn’t be read; there was no way to look away or back out.',
+        what: 'Each Crypt’s cards fill its stone in rows, each with READ; ← Look at the table and ↶ Undo (the card goes back to your hand).',
+        tries: [{ label: 'Book of the Black', lab: 'dc', entry: 'bn-crypts-book', look: 'Run: bigger cards with READ; tap Gentleman Ghost’s READ. Without Run: play Book of the Black from your hand, then ↶ Undo puts it back.' }],
+      },
+      {
+        title: 'Undo from a choice',
+        was: 'Once a card asked you something, the only way out was to answer.',
+        what: '↶ Undo on any choice a card of yours asks you on your turn, while nothing new has been seen; Surveil (it looked at your deck) can’t be undone.',
+        tries: [{ label: 'Book of the Black', lab: 'dc', entry: 'bn-crypts-book', look: 'Tap Book of the Black in your hand, PLAY IT, then ↶ Undo at the top right.' }],
+      },
+      {
+        title: 'The Black Lantern flip and the draft',
+        was: 'The flip closed itself after 3.4 s; in the draft a tapped hero’s cover waited 160 ms and grew over 320 ms; the side switch read “FRONT · FIRESTORM”.',
+        what: 'The flip waits for TO YOUR HAND; the cover grows at once (220 ms) with its picture loaded while the rack deals; the switch names the front alone.',
+        tries: [
+          { label: 'The flip', lab: 'dc', entry: 'bn-rise', look: 'Run: the takeover stays until TO YOUR HAND.' },
+          { label: 'The draft', lab: 'dc', entry: 'bn-draft', look: 'Tap a hero on the rack: its cover is there at once.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 266, hash: 'cce9efc', date: '2026-11-06',
     subject: 'Blackest Night redone as a graveyard set (#265), with design’s screens and motion',
     changes: [
       {

@@ -3,7 +3,7 @@
 //   the Crypt (a player's destroyed cards stay theirs and score; a Weakness goes back to its stack), Black Lantern
 //   backs (a front destroyed flips into its owner's hand), Surveil, Threshold, Rise (an ability on the screen: discard
 //   a card from your hand to play a Rise card from your discard pile, then it's destroyed), "when you discard this",
-//   the heroes (The Atom, Hawkman, Mera, Deadman), the Locations, each card's effect, its First Appearances and the
+//   the heroes (The Atom, Hawkman, Star Sapphire, The Black Racer), the Locations, each card's effect, its First Appearances and the
 //   hero draft (the first to pick plays last).
 // What it remembers of a turn is in `turn.mem` (keys with '#' written '_' for Firebase): `pile` (cards played from the
 // discard pile), `mera`, `deadman`, `pit`, `coast` (each once a turn).
@@ -62,10 +62,10 @@ export function bnBuried(st: DcState, pid: string, inst: string, from?: DcLogEnt
   return true
 }
 
-/** Deadman: the first time a card pid owns is destroyed on their turn, a card. */
+/** The Black Racer: the first time a card pid owns is destroyed on their turn, a card. */
 export function bnDestroyed(st: DcState, pid: string, inst: string, from?: DcLogEntry['from']) {
   if (!st.bn || !pid || from === 'lineUp' || from === 'mainDeck' || !ownTurn(st, pid)) return
-  if (heroOn(st, pid, 'bnDeadman') && first(st, 'deadman')) drawAfter(st, pid, inst)
+  if (heroOn(st, pid, 'bnBlackRacer') && first(st, 'deadman')) drawAfter(st, pid, inst)
 }
 
 /** pid discarded `inst` from their hand (on any turn): the cards that want to be discarded. */
@@ -74,16 +74,16 @@ export function bnDiscarded(st: DcState, pid: string, inst: string) {
   const id = baseId(inst)
   if (id === 'bnBlackMask') gain(st, pid, 2)
   else if (id === 'bnSpectralChill') drawAfter(st, pid, inst)
-  else if (id === 'bnScarecrow' && foesOf(st, pid).length) st.queue.unshift({ k: 'cont', cont: { card: 'bnScarecrow', step: 'fear', by: pid, data: { hits: foesOf(st, pid) } } })
+  else if (id === 'bnCountVertigo' && foesOf(st, pid).length) st.queue.unshift({ k: 'cont', cont: { card: 'bnCountVertigo', step: 'fear', by: pid, data: { hits: foesOf(st, pid) } } })
 }
 
-/** A card is played (base.ts's play, before its effect): Mera. */
+/** A card is played (base.ts's play, before its effect): Star Sapphire. */
 export function bnPlayed(st: DcState, pid: string) {
   if (!st.bn || !ownTurn(st, pid)) return
-  if (heroOn(st, pid, 'bnMera') && threshold(st, pid) && first(st, 'mera')) turnOf(st).power += 2
+  if (heroOn(st, pid, 'bnStarSapphire') && threshold(st, pid) && first(st, 'mera')) turnOf(st).power += 2
 }
 
-/** Play a card from pid's discard pile; afterwards it's destroyed, or goes to the bottom of the deck (Possession).
+/** Play a card from pid's discard pile; afterwards it's destroyed, or goes to the bottom of the deck (Restless Spirit).
  *  Hawkman and The Lazarus Pit count it. The ops to queue, in order. */
 function fromPile(st: DcState, pid: string, inst: string, after: 'destroy' | 'bottom'): DcOp[] {
   if (!remove(P(st, pid).discard, inst)) return []
@@ -102,6 +102,8 @@ function fromPile(st: DcState, pid: string, inst: string, after: 'destroy' | 'bo
  *  order to choose); then `then` carries on, told how many went (`binned`). */
 function surveil(st: DcState, pid: string, n: number, src: string, then?: DcCont) {
   const top = topCards(st, pid, n)
+  // a look at your deck: the turn can't be undone back past it (core.ts, undoable)
+  if (top.length && st.turn?.pid === pid) bump(st, 'seen')
   if (!top.length) { if (then) st.queue.unshift({ k: 'cont', cont: { ...then, data: { ...(then.data ?? {}), binned: 0 } } }); return }
   ask(st, src, pid, { [pid]: {
     kind: 'choose', min: 0, max: top.length, cards: top, verb: 'DISCARD',
@@ -187,8 +189,8 @@ export function draftOf(st: DcState): { order: string[]; picking: string | null 
 /** The cards whose effect is only Power or a draw: the base set's table takes them. */
 export const BN_SIMPLE: Record<string, { power?: number; draw?: number }> = {
   bnGentlemanGhost: { power: 1 }, bnUndyingWill: { draw: 1 }, bnBlackMask: { power: 1 }, bnSpectralChill: { power: 1 },
-  bnScarecrow: { power: 2 }, bnGraveChill: { power: 2 }, bnWhiteLanternRing: { power: 1 }, bnBlueBeetle: { power: 2 },
-  bnMartianManhunter: { power: 2, draw: 1 }, bnBlSuperman: { power: 4 },
+  bnCountVertigo: { power: 2 }, bnGraveChill: { power: 2 }, bnWhiteLanternRing: { power: 1 }, bnDove: { power: 2 },
+  bnMartianManhunter: { power: 2, draw: 1 }, bnBlMaxLord: { power: 4 },
   bnLazarusPit: {}, bnCoastCity: {}, bnSector666: {},
 }
 
@@ -314,7 +316,7 @@ export function bnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAns
     // ── Fill the graveyard ──
     case 'bnSoulSight/play': power(1); surveilThen(2); return true
     case 'bnCaptainBoomerang/play': power(2); surveilThen(1); return true
-    case 'bnShade/play': draw(st, by, 1, inst); surveilThen(1); return true
+    case 'bnShadowThief/play': draw(st, by, 1, inst); surveilThen(1); return true
     case 'bnReverseFlash/play': power(2); surveilThen(3); return true
     case 'bnResurrectionMan/play':
       draw(st, by, 2, inst)
@@ -359,7 +361,7 @@ export function bnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAns
 
     // ── Come back from it ──
     case 'bnBlackLanternRing/play': power(1); mill(by, 1); return true
-    case 'bnSolomonGrundy/play': power(2); mill(by, 2); return true
+    case 'bnVandalSavage/play': power(2); mill(by, 2); return true
     case 'bnJade/play': power(1); surveilThen(1); return true
     case 'bnSuperboy/play': power(2); surveilThen(2); return true
     case 'bnJasonTodd/play':
@@ -368,8 +370,8 @@ export function bnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAns
       return true
     case 'bnJasonTodd/take':
     case 'bnLarfleeze/take':
-    case 'bnGreenArrow/take':
-    case 'bnBlBlueBeetle/take':
+    case 'bnArsenal/take':
+    case 'bnBlDove/take':
       toHand(picked(cont, answers, by))
       return true
     case 'bnLarfleeze/play':
@@ -391,10 +393,10 @@ export function bnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAns
     case 'bnNekron/play2':
       for (const c of [...picked(cont, answers, by)].reverse()) playBorrowed(st, by, c)
       return true
-    case 'bnPossession/play':
-      choose(mine('discard').filter(c => cardOf(c).cost <= 4), 0, 1, 'Possession: play a card costing 4 or less from your discard pile. It goes to the bottom of your deck.', 'replay', 'PLAY')
+    case 'bnRestlessSpirit/play':
+      choose(mine('discard').filter(c => cardOf(c).cost <= 4), 0, 1, 'Restless Spirit: play a card costing 4 or less from your discard pile. It goes to the bottom of your deck.', 'replay', 'PLAY')
       return true
-    case 'bnPossession/replay': {
+    case 'bnRestlessSpirit/replay': {
       const c = picked(cont, answers, by)[0]
       if (c) st.queue.unshift(...fromPile(st, by, c, 'bottom'))
       return true
@@ -421,9 +423,9 @@ export function bnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAns
     }
 
     // ── Benefit from it ──
-    case 'bnGreenArrow/play':
+    case 'bnArsenal/play':
       power(1)
-      if (th) choose(mine('discard'), 1, 1, 'Green Arrow (Threshold): put a card from your discard pile into your hand.', 'take', 'TAKE')
+      if (th) choose(mine('discard'), 1, 1, 'Arsenal (Threshold): put a card from your discard pile into your hand.', 'take', 'TAKE')
       return true
     case 'bnSaintWalker/play': power(1); surveilThen(1, 'th'); return true
     case 'bnSaintWalker/th': if (th) draw(st, by, 1, inst); return true
@@ -433,18 +435,18 @@ export function bnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAns
       return true
     case 'bnHectorHammond/hit':
     case 'bnBlMartianManhunter/hit':
-    case 'bnScarecrow/fear':
+    case 'bnCountVertigo/fear':
       discardOne(`${cardOf(cont.card).name}: discard a card.`)
       return true
     case 'bnHectorHammond/discarded':
     case 'bnBlMartianManhunter/discarded':
-    case 'bnScarecrow/discarded':
+    case 'bnCountVertigo/discarded':
       for (const [f, a] of Object.entries(answersOf(cont, answers))) discardPicked(f, a.cards)
       return true
     case 'bnLifeDrain/play': power(th ? 4 : 1); return true
     case 'bnBlueLanternRing/play': power(2); if (th) draw(st, by, 1, inst); return true
     case 'bnResurrection/play': power(Math.min(4, mine('discard').filter(c => cardOf(c).rise).length)); return true
-    case 'bnCyborgSuperman/play': power(3); if (th) draw(st, by, 2, inst); return true
+    case 'bnLyssaDrak/play': power(3); if (th) draw(st, by, 2, inst); return true
     case 'bnNecromancy/play':
       power(2)
       if (th) choose(mine('discard').filter(c => cardOf(c).cost <= 3), 0, 2, 'Necromancy (Threshold): play up to two cards costing 3 or less from your discard pile. Then they\'re destroyed.', 'replay', 'PLAY')
@@ -477,9 +479,9 @@ export function bnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAns
       destroyPicked(by, picked(cont, answers, by))
       return true
     // the Black Lantern sides
-    case 'bnBlBlueBeetle/play':
+    case 'bnBlDove/play':
       power(2)
-      choose(mine('discard'), 1, 1, 'Black Lantern Blue Beetle: put a card from your discard pile into your hand.', 'take', 'TAKE')
+      choose(mine('discard'), 1, 1, 'Black Lantern Dove: put a card from your discard pile into your hand.', 'take', 'TAKE')
       return true
     case 'bnBlElongatedMan/play': power(2); if (th) draw(st, by, 1, inst); return true
     case 'bnBlHawk/play': power(3); attack(st, by, 'bnBlHawk', foesOf(st, by), 'hit'); return true
@@ -498,10 +500,10 @@ export function bnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAns
     case 'bnScar/fa2':
       for (const [f, a] of Object.entries(answersOf(cont, answers))) for (const c of a.cards) if (remove(P(st, f).hand, c)) destroy(st, f, c, 'hand')
       return true
-    case 'bnBlSuperman/fa':
-      ask(st, 'bnBlSuperman', '', each(f => (P(st, f).hand.length ? { kind: 'choose', min: Math.min(2, P(st, f).hand.length), max: Math.min(2, P(st, f).hand.length), cards: [...P(st, f).hand], text: 'Black Lantern Superman appears: discard two cards.', verb: 'DISCARD' } : null)), goOn('fa2'))
+    case 'bnBlMaxLord/fa':
+      ask(st, 'bnBlMaxLord', '', each(f => (P(st, f).hand.length ? { kind: 'choose', min: Math.min(2, P(st, f).hand.length), max: Math.min(2, P(st, f).hand.length), cards: [...P(st, f).hand], text: 'Black Lantern Max Lord appears: discard two cards.', verb: 'DISCARD' } : null)), goOn('fa2'))
       return true
-    case 'bnBlSuperman/fa2':
+    case 'bnBlMaxLord/fa2':
       for (const [f, a] of Object.entries(answersOf(cont, answers))) discardPicked(f, a.cards)
       return true
     case 'bnNekron/fa': {

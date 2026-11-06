@@ -6,14 +6,15 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { OUT, SNAP, play, useFlip } from './bnMotion'
 import type { CardFaceData } from './types'
 import type { HandCard } from './Hand'
-import { CardFace, CardText } from './CardFace'
+import { CardFace, CardText, ReadButton } from './CardFace'
 import { CardArt } from './CardArt'
 import { Hand } from './Hand'
 import { BottomBar, PrimaryButton, SecondaryButton, WaitingButton } from './BottomBar'
 import { DcFrame, RaysLayer, Shout } from './Frame'
+import { ChoicePills } from './Views'
 import { CryptMark, DiscardPileMark, RiseMark, SurveilMark, TwoSidesMark } from './bnMarks'
 import { PowerBurst, TypeMark } from './marks'
-import { color, font, radius } from './tokens'
+import { color, font, radius, space } from './tokens'
 import { viewH, viewW } from '../../design/simulate'
 
 /** The pips against the line: one 9 × 16 pip per card up to the line, filled per card; the line (2 ink, labelled);
@@ -168,7 +169,7 @@ export function DiscardSheet(p: {
 
 /** What a When-discarded card does when it's discarded, for its gold strip. */
 export const whenDiscarded = (id: string): string | undefined =>
-  ({ bnBlackMask: '+2 POWER', bnSpectralChill: 'DRAW 1', bnScarecrow: 'EACH FOE DISCARDS' } as Record<string, string>)[id]
+  ({ bnBlackMask: '+2 POWER', bnSpectralChill: 'DRAW 1', bnCountVertigo: 'EACH FOE DISCARDS' } as Record<string, string>)[id]
 
 /** Paying for Rise (frame 3c, the S5 choice layout): the Rise card and what it will do, the price and what it does to
  *  the pile, then your hand to pick the card that pays. A When-discarded card shows its effect in gold first. */
@@ -216,6 +217,8 @@ export function RisePayView(p: {
 /** One card of Surveil's row (frame 4a): a small cover (cost, mark, art, name, text in 3 lines), its order disc
  *  (1 = top), and ◀ ▶ under it. Tap it to drop it into the pile. */
 function SurveilCard(p: { card: CardFaceData; n: number; h: number; left: boolean; right: boolean; arrows: boolean; onTap: () => void; onLeft: () => void; onRight: () => void
+  /** READ in the corner: the card in full, without moving it */
+  onRead: () => void
   /** SPEC §5: opening, its place in the deal (it comes off the deck turning face up, its disc pops); leaving, its
    *  place in the slide back into the deck */
   deal?: number; leave?: number }) {
@@ -248,6 +251,10 @@ function SurveilCard(p: { card: CardFaceData; n: number; h: number; left: boolea
           <CardText text={p.card.text} gap="0" />
         </div>
       </button>
+      {/* READ over the card's corner (tapping the card moves it, so reading is its own button, as in any choice) */}
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: p.h, borderRadius: radius.tile, overflow: 'hidden', pointerEvents: 'none', zIndex: 3 }}>
+        <div style={{ pointerEvents: 'auto' }}><ReadButton name={p.card.name} onRead={p.onRead} small={p.h < 200} /></div>
+      </div>
       {p.arrows ? <div style={{ display: 'flex', gap: 4 }}>{arrow(p.left, true, p.onLeft)}{arrow(p.right, false, p.onRight)}</div> : null}
     </div>
   )
@@ -259,6 +266,8 @@ export function SurveilView(p: {
   source: CardFaceData; n: number; cards: PileCard[]; top: string[]; binned: string[]
   pile: number; line: number; per: number; payLabel?: string
   onMove: (key: string) => void; onSwap: (i: number, j: number) => void; onDone: () => void; onRead: (key: string) => void
+  /** step out to the table, as from any choice; the pill at the bottom brings you back with your moves kept */
+  onLook?: () => void
 }) {
   const tight = viewH() < 740
   const cardH = tight ? 150 : 226
@@ -285,6 +294,7 @@ export function SurveilView(p: {
   return (
     <div ref={page} data-dc="page" style={{ position: 'fixed', inset: 0, zIndex: 45 }}>
       <DcFrame>
+        {leaving ? null : <ChoicePills onLook={p.onLook} />}
         <div style={{ flex: 'none', display: 'flex', gap: 10, alignItems: 'center', minHeight: 58 }}>
           <button type="button" onClick={() => p.onRead('source')} aria-label={'Read ' + p.source.name} style={{ padding: 0, border: 0, background: 'none', flex: 'none', cursor: 'pointer' }}>
             <CardArt cardId={p.source.id} type={p.source.type} iconSize={50} style={{ width: 58, height: 58, border: '2px solid ' + color.ink, borderRadius: radius.tile }} />
@@ -314,7 +324,7 @@ export function SurveilView(p: {
             <div key={k} data-flip={k} style={{ minWidth: 0, position: 'relative', zIndex: 2, perspective: 700 }}>
               <SurveilCard card={byKey(k)} n={i + 1} h={cardH} arrows={p.n > 1} left={i > 0} right={i < p.top.length - 1}
                 {...(dealing ? { deal: i } : {})} {...(leaving ? { leave: i } : {})}
-                onTap={() => move(k)} onLeft={() => swap(i, i - 1)} onRight={() => swap(i, i + 1)} />
+                onTap={() => move(k)} onRead={() => p.onRead(k)} onLeft={() => swap(i, i - 1)} onRight={() => swap(i, i + 1)} />
             </div>
           ))}
           {Array.from({ length: cols - p.top.length }, (_, i) => (
@@ -325,7 +335,7 @@ export function SurveilView(p: {
           ))}
         </div>
         {/* the tray: your discard pile, full bleed, with its lip */}
-        <div style={{ flex: '1 1 0', minHeight: 110, margin: '0 -12px', position: 'relative', overflowX: 'clip', overflowY: 'visible', background: color.ink, color: color.card, borderRadius: '8px 8px 0 0',
+        <div style={{ flex: '1 1 0', minHeight: 110, margin: `0 -12px -${space.block}px`, position: 'relative', overflowX: 'clip', overflowY: 'visible', background: color.ink, color: color.card, borderRadius: '8px 8px 0 0',
           padding: '10px 12px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: font.display, fontSize: 18, letterSpacing: '.04em', color: color.gold }}><TrayMark />INTO YOUR DISCARD PILE · {p.binned.length}</span>
@@ -375,12 +385,40 @@ export interface CryptStone { id: string; name: string; you: boolean; cards: Pil
 export function CryptPickerView(p: {
   source: CardFaceData; rule: string; max: number; stones: CryptStone[]; can: (key: string) => boolean; why: string
   selected: string[]; onToggle: (key: string) => void; onPlay: () => void; onRead: () => void; waiting: string
+  /** READ on each card: that card in full (the card asking is onRead) */
+  onReadCard: (key: string) => void
+  /** step out to the table, as from any choice */
+  onLook?: () => void
+  /** take back the card that asks */
+  onUndo?: () => void
 }) {
-  const tight = viewH() < 740
   const cols = p.stones.length > 4 ? 3 : 2
-  const small = tight || cols > 2
-  const mw = small ? 50 : 70
-  const mh = small ? 72 : 102
+  // the cards fill their stone (the user: "take up more of the crypt"): sized from the room a stone's fan has, measured
+  const yard = useRef<HTMLDivElement>(null)
+  const [room, setRoom] = useState({ w: 0, h: 0 })
+  useLayoutEffect(() => {
+    const el = yard.current?.querySelector<HTMLElement>('[data-fan]')
+    if (!el) return
+    const measure = () => setRoom(r => (r.w === el.clientWidth && r.h === el.clientHeight ? r : { w: el.clientWidth, h: el.clientHeight }))
+    measure()
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null
+    ro?.observe(el)
+    return () => ro?.disconnect()
+  }, [])
+  // each Crypt's cards side by side in rows, as big as its stone allows (no overlap, so every card and its READ
+  // shows): the columns that give the biggest card win
+  const GAP = 8
+  const layout = (n: number) => {
+    const W = room.w - 8, H = room.h - 16
+    let best = { c: 1, w: 70 }
+    if (!room.w) return best
+    for (let c = 1; c <= Math.max(1, n); c++) {
+      const r = Math.ceil(n / c)
+      const w = Math.floor(Math.min((W - (c - 1) * GAP) / c, ((H - (r - 1) * GAP) / r) * 0.69))
+      if (c === 1 || w > best.w) best = { c, w }
+    }
+    return { c: best.c, w: Math.max(40, best.w) }
+  }
   const chosen = p.stones.flatMap(s => s.cards.filter(c => p.selected.includes(c.key)).map(c => ({ c, s })))
   const go = chosen.length === 1
     ? `PLAY ${chosen[0].c.card.name.toUpperCase()} · ${chosen[0].s.you ? 'YOUR' : chosen[0].s.name.toUpperCase() + '’S'} CRYPT`
@@ -397,6 +435,7 @@ export function CryptPickerView(p: {
       <RaysLayer a={color.ink} b="#2f2433" spin={false} />
       <div aria-hidden style={{ position: 'absolute', left: '50%', top: '58%', width: 520, height: 520, margin: '-260px 0 0 -260px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(185,166,240,.42), transparent 62%)', pointerEvents: 'none' }} />
       <DcFrame on="none" style={{ color: color.card }}>
+        {leaving ? null : <ChoicePills dark onLook={p.onLook} onUndo={p.onUndo} />}
         <div style={{ flex: 'none', display: 'flex', gap: 10, alignItems: 'center', minHeight: 58 }}>
           <button type="button" onClick={p.onRead} aria-label={'Read ' + p.source.name} style={{ padding: 0, border: 0, background: 'none', flex: 'none', cursor: 'pointer' }}>
             <CardArt cardId={p.source.id} type={p.source.type} iconSize={50} style={{ width: 58, height: 58, border: '2px solid ' + color.card, borderRadius: radius.tile }} />
@@ -414,10 +453,13 @@ export function CryptPickerView(p: {
           <span style={{ marginLeft: 'auto', fontFamily: font.display, fontSize: 26 }}>{p.selected.length} / {p.max}</span>
         </div>
         {/* the yard (flex): headstones on the ground */}
-        <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridAutoRows: '1fr', gap: '12px 10px', paddingBottom: 14 }}>
+        <div ref={yard} style={{ flex: '1 1 0', minHeight: 0, position: 'relative', display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridAutoRows: '1fr', gap: '12px 10px', paddingBottom: 14 }}>
           {p.stones.map((s, si) => {
             const empty = !s.cards.length
-            const rot = (i: number, n: number) => (n <= 1 ? 0 : -7 + (14 * i) / (n - 1))
+            const rot = (i: number, n: number) => (n <= 1 ? 0 : [-4, 3, -2, 4, -3, 2][i % 6])
+            const { c: per, w: mw } = layout(s.cards.length)
+            const mh = Math.round(mw / 0.69)
+            const small = mw < 80
             const lit = s.cards.some(c => p.selected.includes(c.key))
             return (
               <div key={s.id} className="dc-anim dc-rise dc-ease-out" style={{ ['--d' as string]: '320ms', ['--t' as string]: si * 90 + 'ms', ['--y' as string]: '70px', position: 'relative', minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '12px 6px 8px',
@@ -428,15 +470,16 @@ export function CryptPickerView(p: {
                 <CryptMark size={18} fill={empty ? 'transparent' : '#c5bdb0'} />
                 <div style={{ fontFamily: font.display, fontSize: 22, letterSpacing: '.04em', lineHeight: 1 }}>{s.you ? 'YOU' : s.name.toUpperCase()}</div>
                 <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: empty ? color.mutedOnInk : color.muted }}>{empty ? 'EMPTY' : `CRYPT · ${s.cards.length}`}{s.you ? ' · YOU' : ''}</div>
-                <div style={{ flex: 1, minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'flex-end', paddingTop: 8, zIndex: 2 }}>
+                <div data-fan style={{ alignSelf: 'stretch', flex: 1, minHeight: 0, display: empty ? 'flex' : 'grid', gridTemplateColumns: `repeat(${per}, ${mw}px)`, gap: GAP,
+                  justifyContent: 'center', alignContent: 'end', alignItems: 'flex-end', paddingTop: 8, zIndex: 2 }}>
                   {empty ? <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, lineHeight: 1.3, textAlign: 'center', padding: '0 8px 10px' }}>Nothing here yet</span>
                     : s.cards.map((c, i) => {
                       const ok = p.can(c.key)
                       const on = p.selected.includes(c.key)
                       return (
                         <div key={c.key} role={ok ? 'button' : undefined} aria-pressed={ok ? on : undefined} aria-label={c.card.name + (ok ? '' : ': ' + p.why)} onClick={ok ? () => p.onToggle(c.key) : undefined}
-                          style={{ position: 'relative', margin: '0 -7px', transform: on ? 'translateY(-22px)' : `rotate(${rot(i, s.cards.length)}deg) translateY(${i === 1 && s.cards.length === 3 ? -4 : 0}px)`,
-                            transition: 'transform 240ms cubic-bezier(.2,.9,.3,1.25), opacity 150ms linear', zIndex: on ? 3 : ok ? 2 : 1, cursor: ok ? 'pointer' : 'default',
+                          style={{ position: 'relative', transform: on ? 'translateY(-12px)' : `rotate(${rot(i, s.cards.length)}deg)`,
+                            transition: 'transform 240ms cubic-bezier(.2,.9,.3,1.25), opacity 150ms linear', zIndex: on ? 3 : 1, cursor: ok ? 'pointer' : 'default',
                             opacity: !ok ? 0.45 : !on && chosen.length ? 0.6 : 1, borderRadius: radius.mini }}>
                           {/* fans in as the yard opens; leaves upward on PLAY */}
                           <div className={on && leaving ? 'dc-anim dc-sink dc-ease-in' : 'dc-anim dc-fly dc-ease-snap'} style={{ position: 'relative', borderRadius: radius.mini,
@@ -444,6 +487,7 @@ export function CryptPickerView(p: {
                             ...(on && leaving ? { ['--d' as string]: '420ms', ['--y' as string]: '-' + Math.round(viewH() * 0.6) + 'px' }
                               : { ['--d' as string]: '160ms', ['--t' as string]: 320 + si * 90 + i * 40 + 'ms', ['--k0' as string]: 0.6, ['--o0' as string]: 0, ['--r1' as string]: '0deg' }) } as React.CSSProperties}>
                           <CardFace card={c.card} variant="mini" riseBand={false} style={{ width: mw, height: mh }} />
+                          {leaving ? null : <ReadButton name={c.card.name} onRead={() => p.onReadCard(c.key)} small={small} />}
                           {on ? <span aria-hidden style={{ position: 'absolute', top: -8, right: -8, width: 22, height: 22, borderRadius: '50%', background: color.gold, border: '2px solid ' + color.ink,
                             display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 13, color: color.ink }}>✓</span> : null}
                           {ok ? null : <span style={{ position: 'absolute', left: -2, right: -2, top: '34%', background: color.card, border: '2px solid ' + color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 10.5,
@@ -467,10 +511,9 @@ export function CryptPickerView(p: {
 }
 
 /** The Black Lantern flip on the owner's phone (frame 6a, SPEC §5): a takeover on black-and-violet rays; the front
- *  turns over to its Black Lantern side, BLACK LANTERN! slams, the two tags say what it was and where it's gone. Closes
- *  itself after 3.4 s; TO YOUR HAND closes it at once. */
+ *  turns over to its Black Lantern side, BLACK LANTERN! slams, the two tags say what it was and where it's gone. It
+ *  stays until TO YOUR HAND is pressed (the user's call: design had it close itself after 3.4 s). */
 export function BlackLanternView(p: { front: CardFaceData; back: CardFaceData; caption: string; onDone: () => void }) {
-  useEffect(() => { const t = window.setTimeout(p.onDone, 3400); return () => window.clearTimeout(t) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const w = Math.min(290, viewW() - 64)
   const pill = (bg: string, fg: string): React.CSSProperties => ({ display: 'inline-flex', alignItems: 'center', gap: 5, height: 30, padding: '0 12px', borderRadius: 15,
     background: bg, color: fg, border: '2px solid ' + color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 12.5, whiteSpace: 'nowrap' })

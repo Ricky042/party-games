@@ -13,7 +13,7 @@ import { CardFace } from './CardFace'
 import { faceOf } from './view'
 import { CryptMark, LanternRingMark } from './bnMarks'
 import { Pips } from './BnViews'
-import { CardArt } from './CardArt'
+import { CardArt, artImageUrl } from './CardArt'
 import { Hand } from './Hand'
 import { LineUp, LineUpGrid } from './LineUp'
 import { LocationChips } from './LocationChips'
@@ -450,6 +450,17 @@ export function AttackView(p: {
 
 export interface ChoiceCard { key: string; card: CardFaceData; pile: string }
 
+/** The pills over a choice: ← Look at the table (step out, a pill brings you back) and ↶ Undo (take the card back). */
+export function ChoicePills({ onLook, onUndo, dark }: { onLook?: () => void; onUndo?: () => void; dark?: boolean }) {
+  if (!onLook && !onUndo) return null
+  return (
+    <div style={{ flex: 'none', display: 'flex', justifyContent: 'space-between', gap: 8, margin: '-4px 0 -8px' }}>
+      {onLook ? <Pill dark={dark} onPress={onLook}>← Look at the table</Pill> : <span />}
+      {onUndo ? <Pill dark={dark} onPress={onUndo}>↶ Undo</Pill> : null}
+    </div>
+  )
+}
+
 export function ChoiceView(p: {
   source: CardFaceData; ask: string; verb: string; stamp: string; min: number; max: number; counts?: number[]
   cards: ChoiceCard[]; selected: string[]; onToggle: (key: string) => void; onConfirm: () => void; onSkip?: () => void
@@ -458,6 +469,8 @@ export function ChoiceView(p: {
   onRead?: (key: string) => void
   /** step out to look at your hand, the rack, your cards; a pill there brings you back */
   onLook?: () => void
+  /** take back the card that asks (it goes back to your hand), while nothing new has been seen (core.ts, undoable) */
+  onUndo?: () => void
 }) {
   const piles = [...new Set(p.cards.map(c => c.pile))]
   const shown = piles.length > 1 ? p.cards.filter(c => c.pile === p.tab) : p.cards
@@ -476,7 +489,7 @@ export function ChoiceView(p: {
     <div data-dc="page" style={{ position: 'fixed', inset: 0, zIndex: 45 }}>
       <DcFrame>
         {/* the header, centred: the card asking (tap to read), its name and the question */}
-        {p.onLook ? <div style={{ flex: 'none', display: 'flex', margin: '-4px 0 -8px' }}><Pill onPress={p.onLook}>← Look at the table</Pill></div> : null}
+        <ChoicePills onLook={p.onLook} onUndo={p.onUndo} />
         <div style={{ flex: 'none', display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'center', minHeight: 58 }}>
           {/* the card asking: tap it to read it */}
           <div role={p.onRead ? 'button' : undefined} aria-label={p.onRead ? 'Read ' + p.source.name : undefined} onClick={p.onRead ? () => p.onRead!('source') : undefined}
@@ -545,7 +558,7 @@ export function ChoiceView(p: {
 
 // ── S6a · A card read in full ───────────────────────────────────────────────────────────────────────────────────
 
-/** Blackest Night's side switch under a two-sided card read in full (SPEC §2): FRONT · NAME / BLACK LANTERN. */
+/** Blackest Night's side switch under a two-sided card read in full (SPEC §2): the front's name / BLACK LANTERN (no "FRONT ·": too long, the user's call). */
 export function SideSwitch(p: { frontName: string; frontType: CardFaceData['type']; showingBack: boolean; onPick: (back: boolean) => void }) {
   const half = (back: boolean): React.CSSProperties => {
     const on = p.showingBack === back
@@ -558,7 +571,7 @@ export function SideSwitch(p: { frontName: string; frontType: CardFaceData['type
   }
   return (
     <div role="group" aria-label="Which side" style={{ flex: 'none', height: 48, display: 'flex', border: '2.5px solid ' + color.card, borderRadius: radius.tile, overflow: 'hidden', boxShadow: shadow.major }}>
-      <button aria-pressed={!p.showingBack} onClick={() => p.onPick(false)} style={half(false)}><TypeMark type={p.frontType} size={14} />FRONT · {p.frontName.toUpperCase()}</button>
+      <button aria-pressed={!p.showingBack} onClick={() => p.onPick(false)} style={half(false)}><TypeMark type={p.frontType} size={14} />{p.frontName.toUpperCase()}</button>
       <button aria-pressed={p.showingBack} onClick={() => p.onPick(true)} style={half(true)}><LanternRingMark size={16} />BLACK LANTERN</button>
     </div>
   )
@@ -1066,12 +1079,15 @@ export function DraftView(p: {
   const sel = p.heroes.find(h => h.id === p.selected) ?? null
   const tilts = [-5, 3, -2, 4, -3, 2]
   // SPEC §5. The deal: the rack's heroes fly in from the right turning face up (320 Out, 90 apart), then the picking
-  // panel pops. A tap: the cover grows out of the tapped hero (320 Out, after its 160 lift). PICK: PICKED! slams, the
+  // panel pops. A tap: the cover grows out of the tapped hero at once (220 Out: design's 160 lift and 320 grow felt
+  // slow to the user), its big picture loaded while the rack deals. PICK: PICKED! slams, the
   // cover shrinks into your panel (360 In), then the pick is sent; the rack stamps it and the next panel lifts.
   const dealEnd = 320 + 90 * p.heroes.length
   const takenAtStart = useRef(new Set(p.heroes.filter(h => h.takenBy).map(h => h.id)))
   const [fresh, setFresh] = useState(true)
   useEffect(() => { const id = window.setTimeout(() => setFresh(false), dealEnd + 300); return () => window.clearTimeout(id) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // every hero's big picture, fetched now, so a tapped one shows at once
+  useEffect(() => { p.heroes.forEach(h => { const u = artImageUrl(h.id, true); if (u) new Image().src = u }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const cover = useRef<HTMLDivElement>(null)
   const tapped = useRef(false)
   const [picking, setPicking] = useState(false)
@@ -1082,7 +1098,7 @@ export function DraftView(p: {
     const to = cover.current.getBoundingClientRect()
     if (!from || !to.width) return
     const dx = from.left + from.width / 2 - (to.left + to.width / 2), dy = from.top + from.height / 2 - (to.top + to.height / 2)
-    play(cover.current, [{ translate: `${dx}px ${dy}px`, scale: String(from.width / to.width), opacity: 0.6 }, { translate: '0px 0px', scale: '1', opacity: 1 }], { d: 320, t: 160, ease: OUT, fade: 'in' })
+    play(cover.current, [{ translate: `${dx}px ${dy}px`, scale: String(from.width / to.width), opacity: 0.6 }, { translate: '0px 0px', scale: '1', opacity: 1 }], { d: 220, ease: OUT, fade: 'in' })
   }, [sel?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const select = (id: string) => { if (picking) return; if (id !== p.selected) tapped.current = true; p.onSelect(id) }
   const pick = () => {

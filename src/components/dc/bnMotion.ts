@@ -59,14 +59,24 @@ export function useFlip(ref: React.RefObject<HTMLElement | null>, how: (key: str
       const pr = last.current.get(key)
       now.set(key, r)
       if (!pr) continue
-      const dx = pr.left - r.left, dy = pr.top - r.top
+      // centre to centre, and from its old size: a card moving between a big row and a small pile starts as the card
+      // it was (not a small card at the big one's corner) and grows or shrinks on the way
+      const dx = pr.left + pr.width / 2 - (r.left + r.width / 2), dy = pr.top + pr.height / 2 - (r.top + r.height / 2)
       if (Math.abs(dx) < 2 && Math.abs(dy) < 2) continue
       const s = how(key, el)
       if (!s) continue
       if (reducedAt(el)) { play(el, [], { d: 150, fade: 'in' }); continue }
       const k = speedAt(el)
-      el.animate([{ scale: '1' }, { scale: '1.06' }], { duration: 100 * k, easing: OUT })
-      el.animate(arcFrom(dx, dy, s.lift), { duration: s.d * k, easing: s.ease, fill: 'backwards' })
+      const sx = r.width ? pr.width / r.width : 1, sy = r.height ? pr.height / r.height : 1
+      const resized = Math.abs(sx - 1) > 0.08 || Math.abs(sy - 1) > 0.08
+      if (resized) {
+        const arc = arcFrom(dx, dy, s.lift)
+        const mid = `${(sx + 1) / 2} ${(sy + 1) / 2}`
+        el.animate([{ ...arc[0], scale: `${sx} ${sy}` }, { ...arc[1], scale: mid }, { ...arc[2], scale: '1' }], { duration: s.d * k, easing: s.ease, fill: 'backwards' })
+      } else {
+        el.animate([{ scale: '1' }, { scale: '1.06' }], { duration: 100 * k, easing: OUT })
+        el.animate(arcFrom(dx, dy, s.lift), { duration: s.d * k, easing: s.ease, fill: 'backwards' })
+      }
       if (s.squash) el.animate([{ scale: '1.07 .9' }, { scale: '1' }], { duration: 140 * k, delay: s.d * k, easing: SNAP })
     }
     last.current = now

@@ -355,7 +355,7 @@ export const SCENARIOS: LabScenario[] = [
     build: () => {
       const s = bnTable()
       P(s, 'p0').hand = ['bnBlackMask#50', 'bnLifeDrain#50', 'bnSoulSight#50', 'bnHawk#50', 'punch#50']
-      P(s, 'p0').discard = ['punch#60', 'vulnerability#60', 'bnResurrectionMan#60', 'bnBlackPowerBattery#60', 'bnJade#60', 'bnSolomonGrundy#60']
+      P(s, 'p0').discard = ['punch#60', 'vulnerability#60', 'bnResurrectionMan#60', 'bnBlackPowerBattery#60', 'bnJade#60', 'bnVandalSavage#60']
       P(s, 'p0').crypt = ['punch#61', 'vulnerability#61', 'bnGentlemanGhost#61']
       P(s, 'p1').crypt = ['punch#62', 'punch#63', 'punch#64']
       P(s, 'p2').crypt = ['punch#65']
@@ -364,13 +364,13 @@ export const SCENARIOS: LabScenario[] = [
     steps: [],
   },
   {
-    id: 'bn-hand-on', title: '48 · Your hand: Threshold on (Mera)', me: 'p0',
+    id: 'bn-hand-on', title: '48 · Your hand: Threshold on (Star Sapphire)', me: 'p0',
     note: 'Frame 3d: 8 in the pile, the gauge gold with THRESHOLD ON and +1 past the line; the Threshold tags in your hand gold with a tick.',
     build: () => {
       const s = bnTable()
-      P(s, 'p0').hero = 'bnMera'
-      P(s, 'p0').hand = ['bnLifeDrain#50', 'bnSpectre#50', 'bnGreenArrow#50', 'bnSpectralChill#50', 'punch#50']
-      P(s, 'p0').discard = ['punch#60', 'punch#61', 'vulnerability#60', 'bnJade#60', 'bnSolomonGrundy#60', 'bnGentlemanGhost#60', 'punch#62', 'kick#60']
+      P(s, 'p0').hero = 'bnStarSapphire'
+      P(s, 'p0').hand = ['bnLifeDrain#50', 'bnSpectre#50', 'bnArsenal#50', 'bnSpectralChill#50', 'punch#50']
+      P(s, 'p0').discard = ['punch#60', 'punch#61', 'vulnerability#60', 'bnJade#60', 'bnVandalSavage#60', 'bnGentlemanGhost#60', 'punch#62', 'kick#60']
       P(s, 'p0').crypt = ['punch#63', 'punch#64', 'punch#65', 'punch#66']
       return s
     },
@@ -415,7 +415,7 @@ export const SCENARIOS: LabScenario[] = [
     note: 'Frame 9: a CRYPT column (ink, +N) beside DECK; VP is deck + Crypt, then Weaknesses; the footnote says a destroyed Weakness went back to its stack.',
     build: () => {
       const s = bnTable()
-      P(s, 'p0').crypt = ['bnSpectre#60', 'bnCyborgSuperman#60', 'bnLifeDrain#60']
+      P(s, 'p0').crypt = ['bnSpectre#60', 'bnLyssaDrak#60', 'bnLifeDrain#60']
       P(s, 'p1').crypt = ['bnScytheOfNekron#61', 'bnNecromancy#61', 'bnJade#61', 'bnSuperboy#61', 'superStrength#61']
       P(s, 'p2').crypt = ['bnGentlemanGhost#62']
       P(s, 'p2').discard.push('weakness#62')
@@ -474,21 +474,21 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'bn-surveil', title: '42 · Surveil, then Threshold', me: 'p0',
-    note: 'Ganthet surveils 3: put all three into the pile (+3), which takes it to 8. Then Cyborg Superman is past the Threshold line: +3 and two cards.',
+    note: 'Ganthet surveils 3: put all three into the pile (+3), which takes it to 8. Then Lyssa Drak is past the Threshold line: +3 and two cards.',
     build: () => {
       const s = bnTable()
-      P(s, 'p0').hand = ['bnGanthet#50', 'bnCyborgSuperman#50']
+      P(s, 'p0').hand = ['bnGanthet#50', 'bnLyssaDrak#50']
       P(s, 'p0').deck = ['vulnerability#60', 'vulnerability#61', 'punch#60', 'kick#60', 'punch#61', 'punch#62']
       P(s, 'p0').discard = ['punch#70', 'punch#71', 'punch#72', 'vulnerability#70', 'punch#73']
       return s
     },
-    steps: [play('p0', 'bnGanthet#50', 400), answer('p0', ['vulnerability#60', 'vulnerability#61', 'punch#60']), play('p0', 'bnCyborgSuperman#50', 1400)],
+    steps: [play('p0', 'bnGanthet#50', 400), answer('p0', ['vulnerability#60', 'vulnerability#61', 'punch#60']), play('p0', 'bnLyssaDrak#50', 1400)],
   },
   {
-    id: 'bn-crypt', title: '43 · The Crypt (Deadman)', me: 'p0',
-    note: 'Black Power Battery destroys Super Strength from your hand: it goes to your Crypt and keeps its VP, and Deadman draws a card. Then Hawk destroys Blue Beetle, who flips to his Black Lantern side.',
-    build: () => { const s = bnTable(); P(s, 'p0').hero = 'bnDeadman'; P(s, 'p0').hand = ['bnBlackPowerBattery#50', 'superStrength#50', 'bnHawk#50', 'bnBlueBeetle#50', 'punch#50']; return s },
-    steps: [play('p0', 'bnBlackPowerBattery#50', 400), answer('p0', ['superStrength#50']), play('p0', 'bnHawk#50', 1400), answer('p0', ['bnBlueBeetle#50'])],
+    id: 'bn-crypt', title: '43 · The Crypt (The Black Racer)', me: 'p0',
+    note: 'Black Power Battery destroys Super Strength from your hand: it goes to your Crypt and keeps its VP, and The Black Racer draws a card. Then Hawk destroys Dove, who flips to his Black Lantern side.',
+    build: () => { const s = bnTable(); P(s, 'p0').hero = 'bnBlackRacer'; P(s, 'p0').hand = ['bnBlackPowerBattery#50', 'superStrength#50', 'bnHawk#50', 'bnDove#50', 'punch#50']; return s },
+    steps: [play('p0', 'bnBlackPowerBattery#50', 400), answer('p0', ['superStrength#50']), play('p0', 'bnHawk#50', 1400), answer('p0', ['bnDove#50'])],
   },
 ]
 

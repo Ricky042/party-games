@@ -127,11 +127,11 @@ function Tick({ on }: { on: boolean }) {
 }
 
 /** READ, in a tile's corner: opens the card in full without picking it. */
-function ReadButton({ name, onRead }: { name: string; onRead: () => void }) {
+export function ReadButton({ name, onRead, small }: { name: string; onRead: () => void; small?: boolean }) {
   return (
     <div role="button" aria-label={'Read ' + name} onClick={ev => { ev.stopPropagation(); onRead(); }}
-      style={{ position: 'absolute', right: 0, bottom: 0, zIndex: 2, minWidth: 48, height: 30, padding: '0 8px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: color.ink, color: color.card, borderTopLeftRadius: radius.tile, fontFamily: font.display, fontSize: 15, letterSpacing: '.05em', cursor: 'pointer' }}>READ</div>
+      style={{ position: 'absolute', right: 0, bottom: 0, zIndex: 2, minWidth: small ? 36 : 48, height: small ? 24 : 30, padding: small ? '0 5px' : '0 8px', display: 'flex', alignItems: 'center', justifyContent: 'center',
+        background: color.ink, color: color.card, borderTopLeftRadius: radius.tile, fontFamily: font.display, fontSize: small ? 13 : 15, letterSpacing: '.05em', cursor: 'pointer' }}>READ</div>
   );
 }
 
@@ -396,8 +396,9 @@ export function CardFace(p: CardFaceProps) {
         <div style={{ flex: 'none', height: 30, marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 6, padding: '0 10px', borderTop: '3px solid ' + L.edge,
           background: back ? color.card : color.ink, color: back ? color.ink : color.card, fontFamily: font.body, fontWeight: 700, fontSize: 11.5, letterSpacing: '.07em', whiteSpace: 'nowrap' }}>
           <TwoSidesMark size={14} color={back ? color.ink : color.card} />
-          <span>{back ? 'FRONT' : 'BLACK LANTERN BACK'}</span>
-          <span style={{ marginLeft: 'auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', color: back ? color.lantern : color.lanternLight }}>{card.bl.otherName.toUpperCase()} ›</span>
+          {/* a Black Lantern side names its front alone ("FRONT" was too long, the user's call) */}
+          {back ? null : <span>BLACK LANTERN BACK</span>}
+          <span style={{ marginLeft: back ? 0 : 'auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', color: back ? color.lantern : color.lanternLight }}>{card.bl.otherName.toUpperCase()} ›</span>
         </div>
       ) : null}
     </div>

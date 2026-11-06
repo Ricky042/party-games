@@ -100,7 +100,7 @@ drawing (`art.ts`) for a card without one. The pictures are generated locally an
   base set), 59 pictures: the cards, the five Black Lantern backs (the same figure as the front, dead: grey skin, black
   and violet), the heroes, the Super-Villains. Picks in `tools/dc-art/picks-bn.txt` (6 needed a second round). Make
   only this set's with `make-webp.py --set=bn $(cat tools/dc-art/picks-bn.txt)`: `--set` leaves the other sets'
-  pictures alone. Its hero ids start with `bn` because `deadman` and `mera` are already cards.
+  pictures alone. Its ids all start with `bn`, so none repeats another set's (the pictures share one folder).
 
 ## Rules as built
 
