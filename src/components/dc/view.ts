@@ -312,6 +312,13 @@ export function logLine(st: DcState, e: DcState['log'][number]): string {
     case 'delirium': return `${card} · Delirium.`
     case 'ongoing': return `${card} went off.`
     case 'surveil': return `${who} surveilled with ${card}: ${e.count ?? 0} into the discard pile.`
+    // DC Origins
+    case 'join': return `${card} joined ${who}'s Team.`
+    case 'leave': return `${card} left ${who}'s Team (${e.to === 'hand' ? 'back to the hand' : e.to === 'destroyed' ? 'destroyed' : 'discarded'}).`
+    case 'attach': return `${who} attached ${card} to ${e.to && e.to !== 'hero' ? anyName(e.to) : 'their Super Hero'}.`
+    case 'move': return `${who} moved ${card} to ${e.to && e.to !== 'hero' ? anyName(e.to) : 'their Super Hero'}.`
+    case 'charge': return (e.count ?? 0) >= 0 ? `${who}: +${e.count ?? 0} Charge${card ? ' on ' + card : ''}.` : `${who} spent ${-(e.count ?? 0)} Charge${card ? ' from ' + card : ''}.`
+    case 'origin': return `${who} transformed an Unknown Origin: ${e.to ? anyName(e.to) : 'an Origin'}.`
   }
 }
 

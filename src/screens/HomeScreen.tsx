@@ -28,7 +28,7 @@ import type { ListedRoom } from '../utils/openRooms'
 import { OpenRoomsLink, OpenRoomsView, flavorOf, scriptOf } from '../components/openRooms/Rooms'
 
 type GameHook = ReturnType<typeof useGame>
-type GameType = 'botc' | 'fakeArtist' | 'skull' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies' | 'duel' | 'dc' | 'lotr' | 'dcRework'
+type GameType = 'botc' | 'fakeArtist' | 'skull' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies' | 'duel' | 'dc' | 'lotr' | 'dcRework' | 'dcOrigins'
 type View = 'home' | 'create' | 'join' | 'devtools' | 'moreGames' | 'openRooms'
 
 /** Prey is a Clocktower script, not its own game type. */
@@ -38,7 +38,7 @@ function launchFor(flavor: GameFlavor): { gameType: GameType; script?: BotcScrip
 }
 
 // Solo test mode supports these eight (Fake Artist and Skull have no solo entry point).
-const SOLO_GAMES: { id: 'botc' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies' | 'duel' | 'dc' | 'lotr' | 'dcRework'; min: number; max: number }[] = [
+const SOLO_GAMES: { id: 'botc' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies' | 'duel' | 'dc' | 'lotr' | 'dcRework' | 'dcOrigins'; min: number; max: number }[] = [
   { id: 'botc', min: 5, max: 15 },
   { id: 'whatOnEarth', min: 4, max: 10 },
   { id: 'spyfall', min: 3, max: 10 },
@@ -46,12 +46,13 @@ const SOLO_GAMES: { id: 'botc' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmo
   { id: 'harmonies', min: 1, max: 6 },
   { id: 'duel', min: 2, max: 2 },
   { id: 'dc', min: 2, max: 5 },
-  { id: 'dcRework', min: 2, max: 6 },
+  { id: 'dcOrigins', min: 2, max: 5 },
   { id: 'lotr', min: 2, max: 2 },
 ]
 
-const MAIN_GAMES = GAMES.filter(g => g.shelf === 'main')
-const MORE_GAMES = GAMES.filter(g => g.shelf === 'more')
+// a game set aside (hidden) is on neither shelf, nor in solo test mode
+const MAIN_GAMES = GAMES.filter(g => g.shelf === 'main' && !g.hidden)
+const MORE_GAMES = GAMES.filter(g => g.shelf === 'more' && !g.hidden)
 /** Home's table row: the 'more' games not marked moreOnly (Prey is on the More games screen only). */
 const HOME_EXTRAS = MORE_GAMES.filter(g => !g.moreOnly)
 
@@ -252,6 +253,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
       else if (gameType === 'duel') await game.createDuelGame(clean)
       else if (gameType === 'dc') await game.createDcGame(clean)
     else if (gameType === 'dcRework') await game.createReworkGame(clean)
+      else if (gameType === 'dcOrigins') await game.createOriginsGame(clean)
       else if (gameType === 'lotr') await game.createLotrGame(clean)
       else await game.createGame(clean, script)
     } catch (e) {
@@ -297,6 +299,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
       else if (soloGame === 'duel') await game.createDuelSoloGame()
       else if (soloGame === 'dc') await game.createDcSoloGame(soloCount)
     else if (soloGame === 'dcRework') await game.createReworkSoloGame(soloCount)
+      else if (soloGame === 'dcOrigins') await game.createOriginsSoloGame(soloCount)
       else if (soloGame === 'lotr') await game.createLotrSoloGame()
       else await game.createSoloGame(soloCount)
     } catch (e) {

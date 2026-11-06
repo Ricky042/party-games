@@ -22,9 +22,10 @@ Last updated 2026-11-04.
 | 7 Wonders Duel | base game complete; a motion lab at `/#/duel-lab` (#202) | yes |
 | Lord of the Rings: Duel for Middle-earth | round 2 built: every screen at three sizes, drawn art, motion M1–M46 (#190); the first playtest's fixes and calls built (#191); design's round 3 built (#195, #196); every Alliance token has its own picture (#199); the popup for every move, a table that stands still, a motion lab (#201); six Landmark costs estimated; not yet played on two phones | yes |
 | DC Deck-Building Game | base set, 2–5 players, all cards automated, played on phones; the Reactions not built. Justice League Dark: rules, every card, the night edition and all its art built. Blackest Night, our own graveyard expansion (Rise, Surveil, Threshold, the Crypt, Black Lantern backs, four draft heroes): engine, tests, all 59 pictures, and design's screens and motion built (#265, #266). Both: attacks you play on through, Play All, the news and log, the long final count (#228), not yet played on two phones. | yes (base set) |
+| DC Origins (the DC game rebuilt around engines, More games) | engine, all 180 cards, tests and a lab situation (62) built on the DC engine; plays on the DC screens until Claude Design's handoff (#274) | yes |
 | The Rework (the user's own DC redesign, More games) | every rule and card built and tested, on the DC engine, in its own look (Direct Edition, Claude Design's handoff), its motion in full, its art picked (#241, #252, #253, #254) | yes |
 
-Home: the stack is Clocktower, Fake Artist, What On Earth, Harmonies, 7 Wonders Duel; beside it, Middle-earth and the DC Deck-Building Game (#192). Spyfall, Two Rooms, the Rework and the Wingspan Pocket placeholder are on More games.
+Home: the stack is Clocktower, Fake Artist, What On Earth, Harmonies, 7 Wonders Duel; beside it, Middle-earth and the DC Deck-Building Game (#192). Spyfall, Two Rooms, DC Origins and the Wingspan Pocket placeholder are on More games; the Rework is set aside (#275).
 
 ## Now: design and code in step, then 7 Wonders Duel and Lord of the Rings Duel
 
@@ -59,7 +60,17 @@ and the screens, in the existing Newsstand layouts with a night edition. Next:
 - **Maybe later:** the separate Justice League Dark Expansion (Circe and the villain characters, Super Hero Nemeses,
   Cursed Weaknesses, the 2-v-2 Team variant); not started.
 
-## The Rework (the user's own DC redesign)
+## DC Origins (the DC game rebuilt around engines)
+
+Built 2026-11-06 (#274); read `docs/games/dc-origins.md`. Next:
+
+- **Claude Design's handoff:** the brief is `docs/briefs/dc-origins.md` (sent with `Claude outputs/dc-origins-for-design/`). Then build its screens, its Home box and its own lamp, emblem and card back.
+- **Play it on phones** on the DC screens meanwhile (solo test mode works), and confirm the rulings in `dc-origins.md`.
+
+## The Rework (the user's own DC redesign): set aside
+
+Hidden from Home, More games and solo test mode (#275) until the user picks it up again. An unfinished rewrite of its card pool is kept in `Claude outputs/rework-wip-2026-11-06/`. When it's picked up:
+
 
 Built 2026-11-04 from the user's build spec (`docs/data/rework/build-spec.pdf`); read `docs/games/dc-rework.md`. Next:
 
@@ -68,6 +79,8 @@ Built 2026-11-04 from the user's build spec (`docs/data/rework/build-spec.pdf`);
 
 ## Most recent work
 
+- **2026-11-06:** The Rework set aside: off Home and solo test mode (#275).
+- **2026-11-06:** DC Origins, a new game on the DC engine: the Team, Attach, Charge and Corrupt, ten archetypes, Unknown Origins, four stacks, trophies, 180 cards, tested in 24 random games; on the DC screens until design's handoff, lab situation 62 (#274).
 - **2026-11-06:** DC: The Flash and Green Lantern revised for Blackest Night games (+1 for each card that draws; +1 for each name past the third), Kid Flash and Super Speed as their speed lane; lab situations 59–61 and the patch's card list at `/#/bn-set?patch=273` (#273).
 - **2026-11-06:** DC: two heroes for Blackest Night with the base set revised: Nightwing (+1 for each Hero) and Black Canary (+2 for each Attack, the first draws), lab situations 57–58 (#272).
 - **2026-11-06:** DC: Blackest Night's full set list at `/#/bn-set` (from the changes lab): every card revised, new or as printed (#271).

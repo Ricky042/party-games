@@ -1,5 +1,9 @@
 # The Rework (DC Rework)
 
+**Set aside (2026-11-06, #275):** hidden from Home, More games and solo test mode (`hidden` in `src/design/games.ts`)
+until the user picks it up again. An unfinished, never-committed rewrite of its card pool is kept in
+`Claude outputs/rework-wip-2026-11-06/` (`rework-wip.patch` and the files as they were).
+
 The user's own redesign of the DC game, built from their spec "Build Spec — DC Deck-Building Rework" (2026-11-04,
 kept as `docs/data/rework/build-spec.pdf`). 2–6 players. **Built:** every rule in the spec's sections 2–9, the whole
 card pool, the engine with tests, its own look from Claude Design (Direct Edition, below), a motion lab, and two

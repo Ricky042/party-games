@@ -37,7 +37,19 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 273, date: '2026-11-06',
+    decision: 274, date: '2026-11-06',
+    subject: 'DC Origins: a new game on the DC engine, built around engines',
+    changes: [
+      {
+        title: 'DC Origins: a turn',
+        was: 'There was no DC Origins: in the DC game a deck is a hand that\'s good or bad, with nothing to build on the table.',
+        what: 'A new game on More games. Allies join a Team that stays in front of you, Equipment is attached, Charge banks between turns, Corrupt takes Weaknesses for a bonus; two Unknown Origins become the four Origins. On the DC screens until the design handoff: the Team and attached Equipment sit with the Locations, and the first chip reads Charge, Team and attached.',
+        tries: [{ label: 'A turn with a Team', lab: 'dc', entry: 'or-turn', look: 'Press Run. Kid Flash is played and joins your Team (Catwoman +1, Nightwing draws), the Batarang is attached to your Super Hero, Flight adds Charge, Freeze Breath is Charged for +3: 6 Power. Your Locations row shows Catwoman, Mera, the Power Cell, Kid Flash and the Batarang.' }],
+      },
+    ],
+  },
+  {
+    decision: 273, hash: 'ba870e8', date: '2026-11-06',
     subject: 'Blackest Night: The Flash and Green Lantern revised, with a speed lane',
     changes: [
       {

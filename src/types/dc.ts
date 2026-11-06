@@ -8,7 +8,7 @@ export type DcCardType = 'hero' | 'villain' | 'superPower' | 'equipment' | 'loca
 
 /** Which set a room plays. Absent in the state: the base set. 'rework' is the user's own redesign (2–6 players, the
  *  Pack, power sources and pips, Backstories, keywords): docs/games/dc-rework.md. */
-export type DcSet = 'base' | 'jld' | 'rework'
+export type DcSet = 'base' | 'jld' | 'rework' | 'origins'
 /** Justice League Dark's game length: the Nemesis stack's size (rulebook p. 12). */
 export type DcLength = 'standard' | 'short' | 'extended'
 export type JldEdition = 'retail' | 'kickstarter' | 'promo'
@@ -51,6 +51,8 @@ export interface DcCard {
 
   /** the Rework set's card: its source, pips, keywords and what it does, as data (src/data/dcRwCards.ts) */
   rw?: RwInfo
+  /** DC Origins' card: its archetype, role and keywords (src/data/dcOriginsCards.ts) */
+  or?: import('../data/dcOriginsCards').OrInfo
 
   // Blackest Night, the base set's expansion (docs/games/dc-blackest-night.md)
   /** Rise: on your turn, discard a card from your hand to play it from your discard pile; then it's destroyed */
@@ -244,6 +246,21 @@ export interface DcPlayer {
   mods?: Record<string, string[]>
   /** Training counters (1–3), keyed by the card's front instance with '#' written '_'; they stay all game */
   counters?: Record<string, number>
+
+  // DC Origins (docs/games/dc-origins.md). Allies on the Team, attached Equipment and Stays cards are all in
+  // `locations` (in front of the player); these say which is which.
+  /** the Team: Ally instances, in the order they joined */
+  team?: string[]
+  /** attached Equipment: who carries it ('hero' or an Ally's instance), keyed by the Equipment's instance with '#' written '_' */
+  holds?: Record<string, string>
+  /** Charge on the Super Hero (the bank) */
+  charge?: number
+  /** Charge on a card (an Equipment or an Ally), keyed by its instance with '#' written '_' */
+  chargeOn?: Record<string, number>
+  /** Weaknesses under a card (an Ally, or the Cursed Blade), keyed by its instance with '#' written '_' */
+  under?: Record<string, string[]>
+  /** Weaknesses this player destroyed (Black Canary's scoring line) */
+  wkDestroyed?: number
 }
 
 /** Something a card asks one player to decide. The screens show it only to that player. */
@@ -401,6 +418,9 @@ export interface DcLogEntry {
      *  Rebirth (card's back  into the hand), an Offering ( the card destroyed), Morbid and Delirium going off,
      *  a Location's Ongoing */
     | 'madness' | 'madnessBack' | 'replay' | 'salvage' | 'cycle' | 'take' | 'flashback' | 'rebirth' | 'offering' | 'morbid' | 'delirium' | 'ongoing' | 'surveil'
+    /** DC Origins: an Ally joins the Team or leaves it (to: 'hand', 'discard', 'destroyed'); an Equipment attached or
+     *  moved (to: its holder); Charge gained or spent (count); an Unknown Origin transformed (to: the Origin's id) */
+    | 'join' | 'leave' | 'attach' | 'move' | 'charge' | 'origin'
   by: string
   card?: string
   /** a second player, or a detail */
@@ -461,7 +481,7 @@ export interface DcScore {
 
 export interface DcState {
   /** 'dcRework': the Rework, a game of its own on More games, played by this engine with set 'rework' */
-  gameType: 'dc' | 'dcRework'
+  gameType: 'dc' | 'dcRework' | 'dcOrigins'
   roomCode: string
   phase: DcPhase
   hostId: string
@@ -470,7 +490,7 @@ export interface DcState {
   seatOrder: string[]
 
   /** the set played (the host's choice in the lobby); absent: the base set */
-  set?: 'jld' | 'rework'
+  set?: 'jld' | 'rework' | 'origins'
   /** Justice League Dark's length */
   length?: DcLength
   /** the base set with its expansion Blackest Night shuffled in (always with the hero draft): its Crypts, Black
@@ -482,6 +502,10 @@ export interface DcState {
   /** the engine's random number state: every phone resolving the same state gets the same result */
   seed: number
   mainDeck: string[]
+  /** DC Origins: the three stacks beside the Kick stack (Sidekick, Henchman, Gadget), by card id; top is the last entry */
+  stacks?: Record<string, string[]>
+  /** DC Origins: the Origins an Unknown Origin can become, by card id */
+  originPiles?: Record<string, string[]>
   /** Justice League Dark's Transformation Zone: the Transformed cards, never bought, only gained by Transforming */
   transformZone?: string[]
   /** five slots ('' empty until the end of the turn); The Anti-Monitor's First Appearance can add more */

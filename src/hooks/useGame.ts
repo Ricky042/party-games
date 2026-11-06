@@ -46,7 +46,7 @@ export function useGame() {
   const [states, setStates] = useState<GameStates>(NO_GAME)
   const {
     botc: gameState, fakeArtist: faGameState, skull: skullGameState, whatOnEarth: woeGameState,
-    spyfall: spyfallGameState, twoRooms: trbGameState, harmonies: harmoniesGameState, duel: duelGameState, dc: dcGameState, dcRework: reworkGameState, lotr: lotrGameState,
+    spyfall: spyfallGameState, twoRooms: trbGameState, harmonies: harmoniesGameState, duel: duelGameState, dc: dcGameState, dcRework: reworkGameState, dcOrigins: originsGameState, lotr: lotrGameState,
   } = states
   // The room as stored, for what every game shares (seats, host, who's connected): see utils/roomSeats.ts
   const [room, setRoom]               = useState<Room | null>(null)
@@ -277,6 +277,7 @@ export function useGame() {
   const createDuelGame      = useCallback((hostName: string) => createRoom('duel', hostName), [createRoom])
   const createDcGame        = useCallback((hostName: string) => createRoom('dc', hostName), [createRoom])
   const createReworkGame    = useCallback((hostName: string) => createRoom('dcRework', hostName), [createRoom])
+  const createOriginsGame   = useCallback((hostName: string) => createRoom('dcOrigins', hostName), [createRoom])
   const createLotrGame      = useCallback((hostName: string) => createRoom('lotr', hostName), [createRoom])
 
   const createSoloGame          = useCallback((playerCount: number) => createSoloRoom('botc', playerCount), [createSoloRoom])
@@ -287,6 +288,7 @@ export function useGame() {
   const createDuelSoloGame      = useCallback(() => createSoloRoom('duel', 2), [createSoloRoom])
   const createDcSoloGame        = useCallback((playerCount: number) => createSoloRoom('dc', playerCount), [createSoloRoom])
   const createReworkSoloGame    = useCallback((playerCount: number) => createSoloRoom('dcRework', playerCount), [createSoloRoom])
+  const createOriginsSoloGame   = useCallback((playerCount: number) => createSoloRoom('dcOrigins', playerCount), [createSoloRoom])
   const createLotrSoloGame      = useCallback(() => createSoloRoom('lotr', 2), [createSoloRoom])
 
   // ── Switch active solo player ─────────────────────────────────────────────────
@@ -579,8 +581,10 @@ export function useGame() {
   const dcAmHost   = dcMyPlayer?.isHost ?? false
   const reworkMyPlayer = reworkGameState?.players?.[myPlayerId] ?? null
   const reworkAmHost   = reworkMyPlayer?.isHost ?? false
+  const originsMyPlayer = originsGameState?.players?.[myPlayerId] ?? null
+  const originsAmHost   = originsMyPlayer?.isHost ?? false
   // table talk (emotes, chat) beside the room, while a DC game is open
-  const dcTalk = useDcTalk(roomCode, myPlayerId, !!(dcGameState || reworkGameState))
+  const dcTalk = useDcTalk(roomCode, myPlayerId, !!(dcGameState || reworkGameState || originsGameState))
   const lotrMyPlayer = lotrGameState?.players?.[myPlayerId] ?? null
   const lotrAmHost   = lotrMyPlayer?.isHost ?? false
 
@@ -603,6 +607,7 @@ export function useGame() {
     duelGameState, duelMyPlayer, duelAmHost, createDuelGame, createDuelSoloGame,
     dcGameState, dcMyPlayer, dcAmHost, dcTalk, createDcGame, createDcSoloGame,
     reworkGameState, reworkMyPlayer, reworkAmHost, createReworkGame, createReworkSoloGame,
+    originsGameState, originsMyPlayer, originsAmHost, createOriginsGame, createOriginsSoloGame,
     lotrGameState, lotrMyPlayer, lotrAmHost, createLotrGame, createLotrSoloGame,
   }
 }

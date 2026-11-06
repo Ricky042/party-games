@@ -21,6 +21,7 @@ import { dcCard } from '../../data/dcCards'
 import { BASE_RULES } from './base'
 import { JLD_RULES } from './jld'
 import { REWORK_RULES, RW_MAX_PLAYERS, rwWorth } from './rework'
+import { ORIGINS_RULES, orScores, orVp } from './origins'
 
 export const DC_MIN_PLAYERS = 2
 /** The DC game seats five; the Rework (a game of its own, gameType 'dcRework') six. */
@@ -69,7 +70,8 @@ export interface DcRules {
   peeks: ReadonlySet<string>
 }
 
-export const rulesOf = (st: DcState): DcRules => (st.set === 'jld' ? JLD_RULES : st.set === 'rework' ? REWORK_RULES : BASE_RULES)
+export const rulesOf = (st: DcState): DcRules =>
+  (st.set === 'jld' ? JLD_RULES : st.set === 'rework' ? REWORK_RULES : st.set === 'origins' ? ORIGINS_RULES : BASE_RULES)
 
 // ── Small helpers ───────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -307,7 +309,8 @@ export function startDc(st: DcState, seed: number = Math.floor(Math.random() * 2
 
 /** The lobby's set and length (the host's choice). */
 export function setDcOptions(st: DcState, set: DcSet, length?: DcLength): DcState | null {
-  if (st.phase !== 'lobby') return null
+  // the Rework and DC Origins are games of their own: their set is fixed
+  if (st.phase !== 'lobby' || st.gameType === 'dcOrigins' || set === 'origins') return null
   const s: DcState = clone(st)
   if (set === 'jld') { s.set = 'jld'; s.length = length ?? s.length ?? 'standard' }
   else if (set === 'rework') { s.set = 'rework'; delete s.length }
@@ -457,7 +460,7 @@ export const playBorrowed = (st: DcState, pid: string, inst: string) => st.queue
  *  Rituals set aside and the Mods attached to Equipment. */
 export function ownedCards(p: DcPlayer): string[] {
   return [...p.deck, ...p.hand, ...p.discard, ...p.locations, ...p.underHero, ...p.scorePile, ...arr<string>(p.crypt), ...arr<string>(p.aside),
-    ...Object.values(p.mods ?? {}).flatMap(m => arr<string>(m))]
+    ...Object.values(p.mods ?? {}).flatMap(m => arr<string>(m)), ...Object.values(p.under ?? {}).flatMap(m => arr<string>(m))]
 }
 
 export function vpOf(cards: string[]): number {
@@ -479,6 +482,7 @@ export function vpOf(cards: string[]): number {
 const isWeakness = (inst: string) => cardOf(inst).type === 'weakness'
 
 export function scoresOf(st: DcState): DcScore[] {
+  if (st.set === 'origins') return orScores(st)
   return st.seatOrder.map(pid => {
     const p = P(st, pid)
     const cards = ownedCards(p)
@@ -959,7 +963,7 @@ export function playerSummary(st: DcState, pid: string) {
   const p = P(st, pid)
   return {
     deck: p.deck.length, hand: p.hand.length, discard: p.discard.length, discardTop: p.discard[p.discard.length - 1] ?? '',
-    scorePile: p.scorePile.length, vp: vpOf(ownedCards(p)),
+    scorePile: p.scorePile.length, vp: st.set === 'origins' ? orVp(p) : vpOf(ownedCards(p)),
   }
 }
 
@@ -1029,6 +1033,11 @@ export function normalizeDc(raw: unknown): DcState {
         mods: Object.fromEntries(Object.entries(rec<unknown>(p.mods)).map(([key, m]) => [key, arr<string>(m)] as const).filter(([, m]) => m.length)),
         counters: { ...rec<number>(p.counters) },
       } : {}),
+      ...(isOrigins(g) ? {
+        team: arr<string>(p.team), holds: { ...rec<string>(p.holds) }, charge: p.charge ?? 0, chargeOn: { ...rec<number>(p.chargeOn) },
+        under: Object.fromEntries(Object.entries(rec<unknown>(p.under)).map(([key, m]) => [key, arr<string>(m)] as const).filter(([, m]) => m.length)),
+        wkDestroyed: p.wkDestroyed ?? 0,
+      } : {}),
     }
   }
   const t = g.turn
@@ -1056,7 +1065,7 @@ export function normalizeDc(raw: unknown): DcState {
   const pending = normalizePending(g.pending)
   const trackPending = normalizePending(g.bg?.pending)
   return {
-    gameType: g.gameType === 'dcRework' ? 'dcRework' : 'dc', roomCode: g.roomCode, phase: g.phase ?? 'lobby', hostId: g.hostId, createdAt: g.createdAt ?? 0,
+    gameType: g.gameType === 'dcRework' ? 'dcRework' : g.gameType === 'dcOrigins' ? 'dcOrigins' : 'dc', roomCode: g.roomCode, phase: g.phase ?? 'lobby', hostId: g.hostId, createdAt: g.createdAt ?? 0,
     players, seatOrder: arr<string>(g.seatOrder).filter(id => players[id]),
     seed: g.seed ?? 1, mainDeck: arr(g.mainDeck),
     // the Rework's Pack is 2 cards a player
@@ -1065,9 +1074,15 @@ export function normalizeDc(raw: unknown): DcState {
     queue: arr(g.queue), promptCount: g.promptCount ?? 0, log: arr(g.log), logCount: g.logCount ?? 0,
     ...(g.set === 'jld' ? { set: 'jld' as const, length: g.length ?? 'standard', transformZone: arr<string>(g.transformZone) } : {}),
     // the base set's options: Blackest Night (its base set revised, or as printed), the hero draft
-    ...(!g.set && g.gameType !== 'dcRework' && g.bn ? { bn: true as const } : {}),
-    ...(!g.set && g.gameType !== 'dcRework' && g.bnPrinted ? { bnPrinted: true as const } : {}),
-    ...(!g.set && g.gameType !== 'dcRework' && g.draft ? { draft: true as const } : {}),
+    ...(!g.set && g.gameType !== 'dcRework' && g.gameType !== 'dcOrigins' && g.bn ? { bn: true as const } : {}),
+    ...(!g.set && g.gameType !== 'dcRework' && g.gameType !== 'dcOrigins' && g.bnPrinted ? { bnPrinted: true as const } : {}),
+    ...(!g.set && g.gameType !== 'dcRework' && g.gameType !== 'dcOrigins' && g.draft ? { draft: true as const } : {}),
+    // DC Origins' rooms always play its set: the stacks and the Origins
+    ...(isOrigins(g) ? {
+      set: 'origins' as const,
+      stacks: Object.fromEntries(Object.entries(rec<unknown>(g.stacks)).map(([key, m]) => [key, arr<string>(m)])),
+      originPiles: Object.fromEntries(Object.entries(rec<unknown>(g.originPiles)).map(([key, m]) => [key, arr<string>(m)])),
+    } : {}),
     // the Rework's rooms always play its set
     ...(g.set === 'rework' || g.gameType === 'dcRework' ? { set: 'rework' as const } : {}),
     ...(turn ? { turn } : {}),
@@ -1089,4 +1104,18 @@ export function buildInitialReworkState(roomCode: string, hostId: string, hostNa
 /** A Rework room as Firebase returns it. */
 export function normalizeRework(raw: unknown): DcState {
   return { ...normalizeDc(raw), gameType: 'dcRework', set: 'rework' }
+}
+
+// ── DC Origins: a game of its own (gameType 'dcOrigins'), played by this engine with its set fixed ─────────────
+
+const isOrigins = (g: DcState) => g.set === 'origins' || g.gameType === 'dcOrigins'
+
+/** A new DC Origins room in its lobby. */
+export function buildInitialOriginsState(roomCode: string, hostId: string, hostName: string): DcState {
+  return { ...buildInitialDcState(roomCode, hostId, hostName), gameType: 'dcOrigins', set: 'origins' }
+}
+
+/** A DC Origins room as Firebase returns it. */
+export function normalizeOrigins(raw: unknown): DcState {
+  return { ...normalizeDc({ ...(raw as object), gameType: 'dcOrigins', set: 'origins' }), gameType: 'dcOrigins', set: 'origins' }
 }

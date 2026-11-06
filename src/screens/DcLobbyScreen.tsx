@@ -32,6 +32,8 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
   const seats = gs.seatOrder.filter(id => gs.players[id])
   const jld = gs.set === 'jld'
   const rework = gs.set === 'rework'
+  // DC Origins: a game of its own with no set to pick, its heroes always drafted; in the DC lobby until design's own
+  const origins = gs.set === 'origins'
   // the Rework seats six; the base set and Justice League Dark five
   const max = dcMaxPlayers(gs.set)
   const open = Math.max(0, max - seats.length)
@@ -102,6 +104,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
         <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
           <div style={{ fontFamily: font.display, fontSize: 30, letterSpacing: '.04em', lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>DC DECK-BUILDING</div>
           {jld ? <div style={{ fontFamily: font.display, fontSize: 15, letterSpacing: '.05em', lineHeight: 1, color: night.mystic }}>JUSTICE LEAGUE DARK</div> : null}
+          {origins ? <div style={{ fontFamily: font.display, fontSize: 15, letterSpacing: '.05em', lineHeight: 1 }}>ORIGINS</div> : null}
         </div>
       </div>
 
@@ -117,9 +120,9 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
       </div>
 
       {/* The game: two games, the base game or Justice League Dark */}
-      <GameSwitch jld={jld} readOnly={!dcAmHost} onPick={set => void choose(set)} />
+      {origins ? null : <GameSwitch jld={jld} readOnly={!dcAmHost} onPick={set => void choose(set)} />}
 
-      {jld ? (
+      {origins ? null : jld ? (
         <>
           <Label note="Kickstarter cards always in">LENGTH</Label>
           <Segments label="Game length" readOnly={!dcAmHost} height={52} night
@@ -145,11 +148,11 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
 
       {/* HERO DRAFT (not with Justice League Dark, the user's call) and OPEN ROOM */}
       <div style={{ flex: 'none', display: 'flex', gap: 8 }}>
-        {jld ? null : <LobbySwitch name="HERO DRAFT" line="Players + 1 heroes, pick in turn" on={draftOn} readOnly={!dcAmHost} night={false} onToggle={() => void chooseBase({ draft: !gs.draft })} />}
+        {jld || origins ? null : <LobbySwitch name="HERO DRAFT" line="Players + 1 heroes, pick in turn" on={draftOn} readOnly={!dcAmHost} night={false} onToggle={() => void chooseBase({ draft: !gs.draft })} />}
         <OpenRoomSwitch night={jld} />
       </div>
 
-      <Label onInk={jld} note={jld ? 'Each is dealt 2 characters at Start' : draftOn ? 'Heroes are drafted at Start' : 'Heroes are dealt at Start'}>AT THE TABLE · {seats.length} OF {max}</Label>
+      <Label onInk={jld} note={jld ? 'Each is dealt 2 characters at Start' : draftOn || origins ? 'Heroes are drafted at Start' : 'Heroes are dealt at Start'}>AT THE TABLE · {seats.length} OF {max}</Label>
 
       {/* Seats (flex), two columns, then the open seat */}
       <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'grid', gridTemplateColumns: '1fr 1fr', gridAutoRows: tight ? 40 : 44, gap: 8, alignContent: 'start' }}>

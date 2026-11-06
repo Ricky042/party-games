@@ -26,6 +26,7 @@ export interface GameFlavor {
   shelf: 'main' | 'more'       // Home: in the fan vs More games
   moreOnly?: true              // a 'more' game that's left off Home's table row: only on the More games screen
   comingSoon?: true            // a placeholder box: on Home, but Create room says it's coming and makes no room
+  hidden?: true                // set aside for now: off Home, More games and solo test mode (its rooms still open)
 }
 
 export const GAMES: GameFlavor[] = [
@@ -273,7 +274,8 @@ export const GAMES: GameFlavor[] = [
   // The Rework (design_handoff_rework/README.md §9): this entry only themes the shared screens (Home box, Create room);
   // the game plays in its own look, Direct Edition. Hue 275 (cobalt) sits 20° from Fake Artist (255) and Clocktower (295),
   // the gap DC (40) already keeps from Two Rooms (60). The README names it "The Rework" (call 23).
-  { id: 'dcRework', name: 'The Rework', shortName: 'The Rework', players: '2–6', shelf: 'more', moreOnly: true,
+  // Set aside (the user's call, 2026-11-06, #275): hidden from Home, More games and solo test mode until it's picked up again.
+  { id: 'dcRework', name: 'The Rework', shortName: 'The Rework', players: '2–6', shelf: 'more', moreOnly: true, hidden: true,
     blurb: 'Draft a past, build a deck, flip into a hero. Beat the Super-Villains.',
     hue: 275, emblem: 'dcRework', cardBack: 'rework',
     lamp: {
@@ -288,6 +290,19 @@ export const GAMES: GameFlavor[] = [
       deep: '#454D7C',        // card-back ground · Chalk 7.07 · foil 6.16
       foil: '#D9E0FF',
       wood: '#454D7C',
+      ...YOU_HIGHLIGHTER,
+      display: 'bodoni',
+    } },
+
+  // DC Origins (docs/games/dc-origins.md): a game of its own on the DC engine. Until Claude Design's handoff gives it a
+  // lamp, emblem and card back of its own (docs/briefs/dc-origins.md), it borrows the DC game's, as the Rework did; the
+  // hue test allows the pairing.
+  { id: 'dcOrigins', name: 'DC Origins', shortName: 'DC Origins', players: '2–5', shelf: 'more', moreOnly: true,
+    blurb: 'Pick your origin, build an engine on the table. Beat the Super-Villains.',
+    hue: 40, emblem: 'dc', cardBack: 'newsstand',
+    lamp: {
+      accent: '#FFAD91', table: '#44281E', raised: '#533328', pool: '#523227', night: '#21100B', nightRaised: '#2F1B13',
+      nightPool: '#351A11', hud: '#341D14', deep: '#75412F', foil: '#FED8CA', wood: '#75412F',
       ...YOU_HIGHLIGHTER,
       display: 'bodoni',
     } },

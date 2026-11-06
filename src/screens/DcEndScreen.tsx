@@ -15,7 +15,7 @@ import { ms } from '../components/dc/motion/timing'
 import type { PileTab } from '../components/dc/Views'
 import { useTableTalk } from '../components/dc/emotes/useTableTalk'
 import { TalkLayer } from '../components/dc/emotes/TalkLayer'
-import { baseId, cardOf, dcPatch, dcToLobby, fivesOf, ownedCards, startDc, vpGroups, vpOf } from '../utils/dcLogic'
+import { baseId, cardOf, dcPatch, dcToLobby, fivesOf, orVpGroups, ownedCards, startDc, vpGroups, vpOf } from '../utils/dcLogic'
 import { CryptMark } from '../components/dc/bnMarks'
 import { isTransformed, rwWorth } from '../utils/dc/rework'
 import { rwFace } from '../components/dc/view'
@@ -372,7 +372,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
     </DcFrame>
     {!countDone && !reducedMotion ? (
       <FinalCount dark={jld} winners={winners} me={me} tieBreak={tieBreak} onDone={() => setCountDone(true)}
-        rows={gs.seatOrder.filter(id => gs.players[id]).map(id => ({ id, name: gs.players[id].name, hero: gs.players[id].hero, groups: vpGroups(gs.players[id], jld) }))} />
+        rows={gs.seatOrder.filter(id => gs.players[id]).map(id => ({ id, name: gs.players[id].name, hero: gs.players[id].hero, groups: gs.set === 'origins' ? orVpGroups(gs.players[id]) : vpGroups(gs.players[id], jld) }))} />
     ) : null}
     {talk.enabled ? <TalkLayer talk={talk} players={Object.fromEntries(gs.seatOrder.map(id => [id, { name: gs.players[id]?.name ?? '', hero: gs.players[id]?.hero || undefined }]))} seatOrder={gs.seatOrder} me={me} covered={false} /> : null}
     </DcNight.Provider>

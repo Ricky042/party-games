@@ -1,0 +1,2340 @@
+{
+  "mainDeck": [
+    {
+      "id": "orKidFlash",
+      "name": "Kid Flash",
+      "type": "hero",
+      "cost": 2,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "The Team",
+      "role": "maker",
+      "keywords": [
+        "Ally"
+      ],
+      "text": "Draw a card.\nAlly — The first time each turn you play another Hero, draw a card."
+    },
+    {
+      "id": "orCatwoman",
+      "name": "Catwoman",
+      "type": "hero",
+      "cost": 2,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "The Team",
+      "role": "maker",
+      "keywords": [
+        "Ally"
+      ],
+      "text": "+2 Power.\nAlly — Whenever another Ally joins your Team, +1 Power."
+    },
+    {
+      "id": "orBeastBoy",
+      "name": "Beast Boy",
+      "type": "hero",
+      "cost": 2,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "The Team",
+      "role": "maker",
+      "keywords": [
+        "Ally"
+      ],
+      "text": "+1 Power.\nAlly — Once per turn, discard a card: +2 Power."
+    },
+    {
+      "id": "orMera",
+      "name": "Mera",
+      "type": "hero",
+      "cost": 3,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "The Team",
+      "role": "maker",
+      "keywords": [
+        "Ally"
+      ],
+      "text": "+2 Power.\nAlly — At the start of your turn, if your Team is full, +2 Power."
+    },
+    {
+      "id": "orStarfire",
+      "name": "Starfire",
+      "type": "hero",
+      "cost": 3,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "The Team",
+      "role": "maker",
+      "keywords": [
+        "Ally"
+      ],
+      "text": "+1 Power.\nAlly — At the start of your turn, +1 Power for each other Ally on your Team."
+    },
+    {
+      "id": "orRaven",
+      "name": "Raven",
+      "type": "hero",
+      "cost": 3,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "The Team",
+      "role": "maker",
+      "keywords": [
+        "Ally"
+      ],
+      "text": "Draw a card.\nAlly — The first time each turn an Ally leaves your Team, +2 Power."
+    },
+    {
+      "id": "orHuntress",
+      "name": "Huntress",
+      "type": "hero",
+      "cost": 3,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "The Team",
+      "role": "outlet",
+      "keywords": [
+        "Ally"
+      ],
+      "text": "+1 Power. Put an Ally from your discard pile into your hand."
+    },
+    {
+      "id": "orZatanna",
+      "name": "Zatanna Zatara",
+      "type": "hero",
+      "cost": 4,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "The Team",
+      "role": "outlet",
+      "keywords": [
+        "Ally"
+      ],
+      "text": "+2 Power.\nAlly — Once per turn, return another Ally to your hand."
+    },
+    {
+      "id": "orSwampThing",
+      "name": "Swamp Thing",
+      "type": "hero",
+      "cost": 4,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "The Team",
+      "role": "outlet",
+      "keywords": [],
+      "text": "Return any number of Allies to your hand: +2 Power for each."
+    },
+    {
+      "id": "orKingOfAtlantis",
+      "name": "King of Atlantis",
+      "type": "hero",
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "The Team",
+      "role": "outlet",
+      "keywords": [
+        "Ally"
+      ],
+      "text": "+1 Power.\nAlly — Once per turn, destroy a card from your discard pile: +1 Power."
+    },
+    {
+      "id": "orAtom",
+      "name": "The Atom",
+      "type": "hero",
+      "cost": 4,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "The Team",
+      "role": "payoff",
+      "keywords": [
+        "Ally"
+      ],
+      "text": "+1 Power.\nAlly — The first time each turn you return an Ally to your hand, draw a card."
+    },
+    {
+      "id": "orBlueBeetle",
+      "name": "Blue Beetle",
+      "type": "hero",
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "The Team",
+      "role": "payoff",
+      "keywords": [
+        "Ally"
+      ],
+      "text": "+2 Power.\nAlly — Whenever an Ally leaves your Team, draw a card (up to 2 a turn).\nDefense: You may reveal this card from your hand to avoid an Attack. (It stays in your hand.)",
+      "defense": true
+    },
+    {
+      "id": "orDonnaTroy",
+      "name": "Donna Troy",
+      "type": "hero",
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "The Team",
+      "role": "payoff",
+      "keywords": [
+        "Ally"
+      ],
+      "text": "+2 Power.\nAlly — Your Team has one more slot."
+    },
+    {
+      "id": "orHawkgirl",
+      "name": "Hawkgirl",
+      "type": "hero",
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "The Team",
+      "role": "payoff",
+      "keywords": [
+        "Ally"
+      ],
+      "text": "+1 Power, and +1 Power for each Ally on your Team."
+    },
+    {
+      "id": "orJonnJonnz",
+      "name": "J'onn J'onnz",
+      "type": "hero",
+      "cost": 6,
+      "vp": 2,
+      "copies": 1,
+      "archetype": "The Team",
+      "role": "payoff",
+      "keywords": [
+        "Ally"
+      ],
+      "text": "Ally. When J'onn joins your Team, the play text of each other Ally on it happens again."
+    },
+    {
+      "id": "orBlackLightning",
+      "name": "Black Lightning",
+      "type": "hero",
+      "cost": 6,
+      "vp": 2,
+      "copies": 1,
+      "archetype": "The Team",
+      "role": "finisher",
+      "keywords": [
+        "Ally"
+      ],
+      "text": "+2 Power, and +3 Power for each Ally that joined your Team this turn (up to +6)."
+    },
+    {
+      "id": "orPowerGirl",
+      "name": "Power Girl",
+      "type": "hero",
+      "cost": 7,
+      "vp": 2,
+      "copies": 1,
+      "archetype": "The Team",
+      "role": "finisher",
+      "keywords": [
+        "Ally"
+      ],
+      "text": "+2 Power, and +2 Power for each Ally on your Team (up to +8)."
+    },
+    {
+      "id": "orGreenArrow",
+      "name": "Green Arrow",
+      "type": "hero",
+      "cost": 5,
+      "vp": null,
+      "copies": 1,
+      "archetype": "The Team",
+      "role": "vp",
+      "keywords": [
+        "Ally"
+      ],
+      "text": "+2 Power.\nAlly.\nAt the end of the game: 1 VP for each Ally on your Team, and 1 VP for every 3 Heroes you own (up to 5 VP)."
+    },
+    {
+      "id": "orWatchtower",
+      "name": "The Watchtower",
+      "type": "location",
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "The Team",
+      "role": "fixture",
+      "keywords": [
+        "Stays"
+      ],
+      "text": "Stays.\nYour Team has one more slot."
+    },
+    {
+      "id": "orBatarang",
+      "name": "Batarang",
+      "type": "equipment",
+      "cost": 2,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Gear",
+      "role": "maker",
+      "keywords": [
+        "Attach"
+      ],
+      "text": "+1 Power.\nAttach. Equipped — At the start of your turn, +1 Power."
+    },
+    {
+      "id": "orLassoOfTruth",
+      "name": "Lasso of Truth",
+      "type": "equipment",
+      "cost": 2,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Gear",
+      "role": "maker",
+      "keywords": [
+        "Attach"
+      ],
+      "text": "+1 Power.\nAttach. Equipped — Defense: you may discard a card from your hand to avoid an Attack.",
+      "defense": true
+    },
+    {
+      "id": "orSmokePellets",
+      "name": "Smoke Pellets",
+      "type": "equipment",
+      "cost": 2,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Gear",
+      "role": "maker",
+      "keywords": [
+        "Attach"
+      ],
+      "text": "Draw a card, then discard a card.\nAttach. Equipped — At the start of your turn, you may discard a card: draw a card."
+    },
+    {
+      "id": "orNthMetal",
+      "name": "Nth Metal",
+      "type": "equipment",
+      "cost": 3,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Gear",
+      "role": "maker",
+      "keywords": [
+        "Attach"
+      ],
+      "text": "+1 Power. Look at the top card of your deck; you may destroy it.\nAttach. Equipped — At the start of your turn, look at the top card of your deck; you may discard it."
+    },
+    {
+      "id": "orTrident",
+      "name": "Aquaman's Trident",
+      "type": "equipment",
+      "cost": 3,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Gear",
+      "role": "maker",
+      "keywords": [
+        "Attach"
+      ],
+      "text": "+2 Power.\nAttach. Equipped — Once per turn, a card you buy may go on top of your deck."
+    },
+    {
+      "id": "orGrapplingGun",
+      "name": "Grappling Gun",
+      "type": "equipment",
+      "cost": 3,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Gear",
+      "role": "maker",
+      "keywords": [
+        "Attach"
+      ],
+      "text": "Draw a card.\nAttach. Equipped — Once per turn, discard a card: draw a card."
+    },
+    {
+      "id": "orBatmobile",
+      "name": "Batmobile",
+      "type": "equipment",
+      "cost": 2,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Gear",
+      "role": "outlet",
+      "keywords": [],
+      "text": "+1 Power. Return an attached Equipment to your hand."
+    },
+    {
+      "id": "orSpareParts",
+      "name": "Spare Parts",
+      "type": "equipment",
+      "cost": 3,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Gear",
+      "role": "outlet",
+      "keywords": [],
+      "text": "+1 Power. Put an Equipment from your discard pile into your hand."
+    },
+    {
+      "id": "orExplosiveGel",
+      "name": "Explosive Gel",
+      "type": "equipment",
+      "cost": 3,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Gear",
+      "role": "outlet",
+      "keywords": [],
+      "text": "Discard any number of your attached Equipment: +3 Power for each."
+    },
+    {
+      "id": "orBolas",
+      "name": "Bolas",
+      "type": "equipment",
+      "cost": 3,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Gear",
+      "role": "outlet",
+      "keywords": [],
+      "text": "+2 Power.\nAttack: Each foe with two or more attached Equipment discards one of them.",
+      "attack": true
+    },
+    {
+      "id": "orCapeAndCowl",
+      "name": "The Cape and Cowl",
+      "type": "equipment",
+      "cost": 4,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Gear",
+      "role": "payoff",
+      "keywords": [
+        "Attach"
+      ],
+      "text": "+2 Power.\nAttach. Equipped — Whenever you attach another Equipment, draw a card (up to 2 a turn).\nDefense: You may discard this card from your hand to avoid an Attack. If you do, draw two cards.",
+      "defense": true
+    },
+    {
+      "id": "orGreenArrowsBow",
+      "name": "Green Arrow's Bow",
+      "type": "equipment",
+      "cost": 4,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Gear",
+      "role": "payoff",
+      "keywords": [
+        "Attach"
+      ],
+      "text": "+2 Power.\nAttach. Equipped — Super-Villains cost you 1 less for each attached Equipment."
+    },
+    {
+      "id": "orFlightRing",
+      "name": "Legion Flight Ring",
+      "type": "equipment",
+      "cost": 4,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Gear",
+      "role": "payoff",
+      "keywords": [
+        "Attach"
+      ],
+      "text": "+1 Power.\nAttach. Equipped — The first time each turn you play an Equipment, +2 Power."
+    },
+    {
+      "id": "orSteelsHammer",
+      "name": "Steel's Hammer",
+      "type": "equipment",
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Gear",
+      "role": "payoff",
+      "keywords": [
+        "Attach"
+      ],
+      "text": "Attach. Equipped — At the start of your turn, +1 Power for each other attached Equipment."
+    },
+    {
+      "id": "orScarabArmor",
+      "name": "Scarab Armor",
+      "type": "equipment",
+      "cost": 6,
+      "vp": 2,
+      "copies": 1,
+      "archetype": "Gear",
+      "role": "payoff",
+      "keywords": [
+        "Attach"
+      ],
+      "text": "+2 Power.\nAttach. Equipped — Its holder carries one more Equipment. At the start of your turn, if you have four or more attached Equipment, draw a card."
+    },
+    {
+      "id": "orBatwing",
+      "name": "Batwing",
+      "type": "equipment",
+      "cost": 7,
+      "vp": 2,
+      "copies": 1,
+      "archetype": "Gear",
+      "role": "finisher",
+      "keywords": [],
+      "text": "+2 Power, and +2 Power for each attached Equipment (up to +8)."
+    },
+    {
+      "id": "orOmacSatellite",
+      "name": "OMAC Satellite",
+      "type": "equipment",
+      "cost": 6,
+      "vp": 2,
+      "copies": 1,
+      "archetype": "Gear",
+      "role": "finisher",
+      "keywords": [],
+      "text": "The Equipped ability of each of your attached Equipment happens now."
+    },
+    {
+      "id": "orUtilityBelt",
+      "name": "Utility Belt",
+      "type": "equipment",
+      "cost": 5,
+      "vp": null,
+      "copies": 1,
+      "archetype": "Gear",
+      "role": "vp",
+      "keywords": [
+        "Attach"
+      ],
+      "text": "Attach. Equipped — Its holder carries two more Equipment.\nAt the end of the game: 1 VP for each different Equipment you own (up to 5 VP)."
+    },
+    {
+      "id": "orBatcave",
+      "name": "The Batcave",
+      "type": "location",
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Gear",
+      "role": "fixture",
+      "keywords": [
+        "Stays"
+      ],
+      "text": "Stays.\nYour Super Hero carries one more Equipment. The first time each turn you attach an Equipment, +1 Power."
+    },
+    {
+      "id": "orFlight",
+      "name": "Flight",
+      "type": "superPower",
+      "cost": 2,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Powers",
+      "role": "maker",
+      "keywords": [
+        "Charge"
+      ],
+      "text": "+1 Power, +1 Charge."
+    },
+    {
+      "id": "orSolarEnergy",
+      "name": "Solar Energy",
+      "type": "superPower",
+      "cost": 2,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Powers",
+      "role": "maker",
+      "keywords": [
+        "Charge"
+      ],
+      "text": "+2 Charge."
+    },
+    {
+      "id": "orHealingFactor",
+      "name": "Healing Factor",
+      "type": "superPower",
+      "cost": 2,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Powers",
+      "role": "maker",
+      "keywords": [
+        "Charge"
+      ],
+      "text": "+1 Charge. Spend 1 Charge: destroy a card from your discard pile."
+    },
+    {
+      "id": "orSuperSpeed",
+      "name": "Super Speed",
+      "type": "superPower",
+      "cost": 3,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Powers",
+      "role": "maker",
+      "keywords": [
+        "Charge"
+      ],
+      "text": "Draw a card, +1 Charge.\nDefense: You may discard this card from your hand to avoid an Attack. If you do, draw two cards.",
+      "defense": true
+    },
+    {
+      "id": "orSuperBreath",
+      "name": "Super Breath",
+      "type": "superPower",
+      "cost": 3,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Powers",
+      "role": "maker",
+      "keywords": [
+        "Charge"
+      ],
+      "text": "+1 Charge. Spend 1 Charge: draw a card."
+    },
+    {
+      "id": "orTelepathy",
+      "name": "Telepathy",
+      "type": "superPower",
+      "cost": 3,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Powers",
+      "role": "maker",
+      "keywords": [
+        "Charge"
+      ],
+      "text": "+1 Charge.\nCharged — Look at the top two cards of your deck. Put one into your hand and the other into your discard pile."
+    },
+    {
+      "id": "orXRayVision",
+      "name": "X-Ray Vision",
+      "type": "superPower",
+      "cost": 3,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Powers",
+      "role": "outlet",
+      "keywords": [
+        "Charge"
+      ],
+      "text": "Spend 1 Charge: each foe reveals the top card of their deck. Play one of them (not a Location), then return it."
+    },
+    {
+      "id": "orSuperHearing",
+      "name": "Super Hearing",
+      "type": "superPower",
+      "cost": 3,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Powers",
+      "role": "outlet",
+      "keywords": [
+        "Charge"
+      ],
+      "text": "+1 Charge. Spend 1 Charge: look at the top three cards of your deck and put them back in any order."
+    },
+    {
+      "id": "orShapeshift",
+      "name": "Shapeshift",
+      "type": "superPower",
+      "cost": 4,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Powers",
+      "role": "outlet",
+      "keywords": [
+        "Charge"
+      ],
+      "text": "Spend 2 Charge: the play text of a card in the Line-Up (not a Location) happens for you."
+    },
+    {
+      "id": "orHeatVision",
+      "name": "Heat Vision",
+      "type": "superPower",
+      "cost": 6,
+      "vp": 2,
+      "copies": 1,
+      "archetype": "Powers",
+      "role": "outlet",
+      "keywords": [
+        "Charge"
+      ],
+      "text": "+2 Power. Spend 1 Charge for each: destroy up to two cards from your hand or discard pile."
+    },
+    {
+      "id": "orFreezeBreath",
+      "name": "Freeze Breath",
+      "type": "superPower",
+      "cost": 4,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Powers",
+      "role": "payoff",
+      "keywords": [
+        "Charge"
+      ],
+      "text": "+1 Charge.\nCharged — +3 Power."
+    },
+    {
+      "id": "orBulletproof",
+      "name": "Bulletproof",
+      "type": "superPower",
+      "cost": 4,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Powers",
+      "role": "payoff",
+      "keywords": [
+        "Charge"
+      ],
+      "text": "+2 Power.\nDefense: You may spend 2 Charge to avoid an Attack. (This card stays in your hand.)",
+      "defense": true
+    },
+    {
+      "id": "orElectricBlast",
+      "name": "Electric Blast",
+      "type": "superPower",
+      "cost": 4,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Powers",
+      "role": "payoff",
+      "keywords": [
+        "Charge"
+      ],
+      "text": "+2 Power.\nCharged — Draw a card."
+    },
+    {
+      "id": "orMagnetism",
+      "name": "Magnetism",
+      "type": "superPower",
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Powers",
+      "role": "payoff",
+      "keywords": [
+        "Charge"
+      ],
+      "text": "+1 Power for each Charge you have (up to +5)."
+    },
+    {
+      "id": "orPhasing",
+      "name": "Phasing",
+      "type": "superPower",
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Powers",
+      "role": "payoff",
+      "keywords": [
+        "Charge"
+      ],
+      "text": "+2 Power.\nCharged — You may put this card on top of your deck at the end of the turn."
+    },
+    {
+      "id": "orSuperStrength",
+      "name": "Super Strength",
+      "type": "superPower",
+      "cost": 7,
+      "vp": 2,
+      "copies": 1,
+      "archetype": "Powers",
+      "role": "finisher",
+      "keywords": [
+        "Charge"
+      ],
+      "text": "+2 Power. Spend up to 3 Charge: +2 Power for each."
+    },
+    {
+      "id": "orSolarFlare",
+      "name": "Solar Flare",
+      "type": "superPower",
+      "cost": 8,
+      "vp": 3,
+      "copies": 1,
+      "archetype": "Powers",
+      "role": "finisher",
+      "keywords": [
+        "Charge"
+      ],
+      "text": "Spend all your Charge: +2 Power for each (up to +10)."
+    },
+    {
+      "id": "orInvulnerability",
+      "name": "Invulnerability",
+      "type": "superPower",
+      "cost": 5,
+      "vp": null,
+      "copies": 1,
+      "archetype": "Powers",
+      "role": "vp",
+      "keywords": [
+        "Charge"
+      ],
+      "text": "+1 Charge.\nCharged — +2 Power.\nAt the end of the game: 1 VP for each different Super Power you own (up to 5 VP)."
+    },
+    {
+      "id": "orFortress",
+      "name": "Fortress of Solitude",
+      "type": "location",
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Powers",
+      "role": "fixture",
+      "keywords": [
+        "Charge",
+        "Stays"
+      ],
+      "text": "Stays.\nAt the start of your turn, +1 Charge."
+    },
+    {
+      "id": "orHarleyQuinn",
+      "name": "Harley Quinn",
+      "type": "villain",
+      "cost": 2,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Corruption",
+      "role": "maker",
+      "keywords": [
+        "Corrupt"
+      ],
+      "text": "+1 Power.\nCorrupt — +2 more Power."
+    },
+    {
+      "id": "orTwoFace",
+      "name": "Two-Face",
+      "type": "villain",
+      "cost": 2,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Corruption",
+      "role": "maker",
+      "keywords": [
+        "Corrupt"
+      ],
+      "text": "+1 Power.\nCorrupt — Draw two cards."
+    },
+    {
+      "id": "orVentriloquist",
+      "name": "The Ventriloquist",
+      "type": "villain",
+      "cost": 2,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Corruption",
+      "role": "maker",
+      "keywords": [
+        "Corrupt"
+      ],
+      "text": "+1 Power.\nCorrupt — +1 more Power, and draw a card."
+    },
+    {
+      "id": "orMadHatter",
+      "name": "Mad Hatter",
+      "type": "villain",
+      "cost": 3,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Corruption",
+      "role": "maker",
+      "keywords": [
+        "Corrupt"
+      ],
+      "text": "+1 Power.\nCorrupt — Each foe discards a card at random."
+    },
+    {
+      "id": "orRiddler",
+      "name": "The Riddler",
+      "type": "villain",
+      "cost": 3,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Corruption",
+      "role": "maker",
+      "keywords": [
+        "Corrupt"
+      ],
+      "text": "+1 Power.\nCorrupt — Gain a card costing 4 or less from the Line-Up."
+    },
+    {
+      "id": "orPoisonIvy",
+      "name": "Poison Ivy",
+      "type": "villain",
+      "cost": 3,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Corruption",
+      "role": "maker",
+      "keywords": [],
+      "text": "+2 Power. You may put a Weakness from your hand on top of a foe's deck."
+    },
+    {
+      "id": "orPenguin",
+      "name": "The Penguin",
+      "type": "villain",
+      "cost": 3,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Corruption",
+      "role": "outlet",
+      "keywords": [],
+      "text": "Draw two cards, then discard two cards. +1 Power for each Weakness discarded this way."
+    },
+    {
+      "id": "orHugoStrange",
+      "name": "Hugo Strange",
+      "type": "villain",
+      "cost": 3,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Corruption",
+      "role": "outlet",
+      "keywords": [],
+      "text": "Discard any number of Weaknesses from your hand: draw that many cards, and +1 Power for each."
+    },
+    {
+      "id": "orMrFreeze",
+      "name": "Mr. Freeze",
+      "type": "villain",
+      "cost": 4,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Corruption",
+      "role": "outlet",
+      "keywords": [],
+      "text": "+2 Power. You may put a Weakness from your hand or discard pile into a foe's discard pile."
+    },
+    {
+      "id": "orTalia",
+      "name": "Talia al Ghul",
+      "type": "villain",
+      "cost": 4,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Corruption",
+      "role": "outlet",
+      "keywords": [],
+      "text": "Destroy a Weakness from your discard pile: draw two cards."
+    },
+    {
+      "id": "orClayface",
+      "name": "Clayface",
+      "type": "villain",
+      "cost": 4,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Corruption",
+      "role": "payoff",
+      "keywords": [],
+      "text": "This turn, you may play Weaknesses: each gives +2 Power."
+    },
+    {
+      "id": "orCheetah",
+      "name": "Cheetah",
+      "type": "villain",
+      "cost": 4,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Corruption",
+      "role": "payoff",
+      "keywords": [
+        "Corrupt"
+      ],
+      "text": "+2 Power.\nCorrupt — Gain a Villain costing 5 or less from the Line-Up."
+    },
+    {
+      "id": "orScarecrow",
+      "name": "Scarecrow",
+      "type": "villain",
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Corruption",
+      "role": "payoff",
+      "keywords": [
+        "Corrupt"
+      ],
+      "text": "+2 Power.\nAttack: Each foe gains a Weakness.\nCorrupt — Each foe gains one more.",
+      "attack": true
+    },
+    {
+      "id": "orGorillaGrodd",
+      "name": "Gorilla Grodd",
+      "type": "villain",
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Corruption",
+      "role": "payoff",
+      "keywords": [],
+      "text": "+2 Power, and +1 Power for each Weakness in your discard pile (up to +4)."
+    },
+    {
+      "id": "orKillerCroc",
+      "name": "Killer Croc",
+      "type": "villain",
+      "cost": 6,
+      "vp": 2,
+      "copies": 1,
+      "archetype": "Corruption",
+      "role": "payoff",
+      "keywords": [
+        "Corrupt"
+      ],
+      "text": "+2 Power.\nCorrupt — +4 more Power."
+    },
+    {
+      "id": "orBane",
+      "name": "Bane",
+      "type": "villain",
+      "cost": 6,
+      "vp": 2,
+      "copies": 1,
+      "archetype": "Corruption",
+      "role": "finisher",
+      "keywords": [],
+      "text": "+2 Power, and +2 Power for each Weakness you gained this turn (up to +6)."
+    },
+    {
+      "id": "orLobo",
+      "name": "Lobo",
+      "type": "villain",
+      "cost": 7,
+      "vp": 2,
+      "copies": 1,
+      "archetype": "Corruption",
+      "role": "finisher",
+      "keywords": [],
+      "text": "Destroy up to two Weaknesses from your hand or discard pile: +3 Power for each."
+    },
+    {
+      "id": "orBizarro",
+      "name": "Bizarro",
+      "type": "villain",
+      "cost": 7,
+      "vp": null,
+      "copies": 1,
+      "archetype": "Corruption",
+      "role": "vp",
+      "keywords": [],
+      "text": "+2 Power.\nAt the end of the game: 2 VP for each Weakness you own (up to 10 VP)."
+    },
+    {
+      "id": "orArkham",
+      "name": "Arkham Asylum",
+      "type": "location",
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Corruption",
+      "role": "fixture",
+      "keywords": [
+        "Stays"
+      ],
+      "text": "Stays.\nOnce per turn, destroy a Weakness from your hand: draw two cards."
+    },
+    {
+      "id": "orRobin",
+      "name": "Robin",
+      "type": "hero",
+      "cost": 3,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Bat-Family",
+      "role": "maker",
+      "keywords": [
+        "Ally"
+      ],
+      "text": "Draw a card.\nAlly — Robin carries two Equipment. Once per turn, move an Equipment to Robin from another holder."
+    },
+    {
+      "id": "orEscrimaSticks",
+      "name": "Escrima Sticks",
+      "type": "equipment",
+      "cost": 2,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Bat-Family",
+      "role": "maker",
+      "keywords": [
+        "Attach"
+      ],
+      "text": "+1 Power.\nAttach. Equipped — Whenever this moves, +2 Power."
+    },
+    {
+      "id": "orAlfred",
+      "name": "Alfred Pennyworth",
+      "type": "hero",
+      "cost": 3,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Bat-Family",
+      "role": "payoff",
+      "keywords": [
+        "Ally"
+      ],
+      "text": "+1 Power.\nAlly — Whenever an Equipment moves, +1 Power (up to 3 a turn)."
+    },
+    {
+      "id": "orBatSignal",
+      "name": "The Bat-Signal",
+      "type": "equipment",
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Bat-Family",
+      "role": "payoff",
+      "keywords": [
+        "Attach"
+      ],
+      "text": "+2 Power. Put a Hero from your discard pile into your hand.\nAttach. Equipped — When its holder leaves your Team, move this to another holder instead of the discard pile."
+    },
+    {
+      "id": "orLuciusFox",
+      "name": "Lucius Fox",
+      "type": "hero",
+      "cost": 4,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Bat-Family",
+      "role": "outlet",
+      "keywords": [
+        "Ally"
+      ],
+      "text": "+1 Power.\nAlly — Once per turn, move any number of Equipment between your holders."
+    },
+    {
+      "id": "orBatsuit",
+      "name": "The Batsuit",
+      "type": [
+        "hero",
+        "equipment"
+      ],
+      "cost": 4,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Bat-Family",
+      "role": "payoff",
+      "keywords": [
+        "Ally",
+        "Attach"
+      ],
+      "text": "+2 Power.\nAlly or Attach (choose one).\nAlly — Carries two Equipment.\nEquipped — At the start of your turn, +1 Power for each Ally on your Team."
+    },
+    {
+      "id": "orSignal",
+      "name": "Signal",
+      "type": [
+        "hero",
+        "equipment"
+      ],
+      "cost": 3,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Bat-Family",
+      "role": "payoff",
+      "keywords": [
+        "Ally",
+        "Attach"
+      ],
+      "text": "Draw a card.\nAlly or Attach (choose one).\nAlly — The first time each turn an Equipment moves, draw a card.\nEquipped — Whenever this moves, draw a card."
+    },
+    {
+      "id": "orWayneManor",
+      "name": "Wayne Manor",
+      "type": "location",
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Bat-Family",
+      "role": "fixture",
+      "keywords": [
+        "Stays"
+      ],
+      "text": "Stays.\nOnce per turn, move an Equipment to another holder."
+    },
+    {
+      "id": "orPowerCell",
+      "name": "Power Cell",
+      "type": "equipment",
+      "cost": 2,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Tech",
+      "role": "maker",
+      "keywords": [
+        "Attach",
+        "Charge"
+      ],
+      "text": "+1 Power.\nAttach. Equipped — At the start of your turn, put 1 Charge on this."
+    },
+    {
+      "id": "orEnergyAbsorption",
+      "name": "Energy Absorption",
+      "type": "superPower",
+      "cost": 2,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Tech",
+      "role": "maker",
+      "keywords": [
+        "Charge"
+      ],
+      "text": "+1 Charge. You may move up to 2 Charge from your Super Hero onto an attached Equipment."
+    },
+    {
+      "id": "orBattleSuit",
+      "name": "Battle Suit",
+      "type": "equipment",
+      "cost": 6,
+      "vp": 2,
+      "copies": 1,
+      "archetype": "Tech",
+      "role": "payoff",
+      "keywords": [
+        "Attach",
+        "Charge"
+      ],
+      "text": "+2 Power.\nAttach. Equipped — Once per turn, spend 2 Charge from an Equipment: the Equipped ability of another attached Equipment happens again."
+    },
+    {
+      "id": "orOverclock",
+      "name": "Overclock",
+      "type": "superPower",
+      "cost": 4,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Tech",
+      "role": "payoff",
+      "keywords": [
+        "Charge"
+      ],
+      "text": "Move up to 3 Charge from your Super Hero onto an attached Equipment, and put 1 more on it."
+    },
+    {
+      "id": "orDischarge",
+      "name": "Discharge",
+      "type": "superPower",
+      "cost": 3,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Tech",
+      "role": "outlet",
+      "keywords": [
+        "Charge"
+      ],
+      "text": "Remove all the Charge from one of your Equipment: +2 Power for each."
+    },
+    {
+      "id": "orPowerRing",
+      "name": "Power Ring",
+      "type": [
+        "equipment",
+        "superPower"
+      ],
+      "cost": 3,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Tech",
+      "role": "payoff",
+      "keywords": [
+        "Attach",
+        "Charge"
+      ],
+      "text": "+1 Charge.\nAttach. Equipped — Once per turn, spend 1 Charge from this: +2 Power."
+    },
+    {
+      "id": "orFirestormMatrix",
+      "name": "Firestorm Matrix",
+      "type": [
+        "superPower",
+        "equipment"
+      ],
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Tech",
+      "role": "payoff",
+      "keywords": [
+        "Attach",
+        "Charge"
+      ],
+      "text": "+2 Charge.\nAttach. Equipped — You may hold 2 more Charge, and Charge on your Equipment counts as yours for Charged."
+    },
+    {
+      "id": "orStarLabs",
+      "name": "S.T.A.R. Labs",
+      "type": "location",
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Tech",
+      "role": "fixture",
+      "keywords": [
+        "Charge",
+        "Stays"
+      ],
+      "text": "Stays.\nAt the start of your turn, put 1 Charge on each of up to two attached Equipment."
+    },
+    {
+      "id": "orSuperboy",
+      "name": "Superboy",
+      "type": "hero",
+      "cost": 3,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Super Team",
+      "role": "maker",
+      "keywords": [
+        "Ally",
+        "Charge"
+      ],
+      "text": "+1 Power.\nAlly — At the start of your turn, put 1 Charge on another Ally."
+    },
+    {
+      "id": "orSunDip",
+      "name": "Sun Dip",
+      "type": "superPower",
+      "cost": 2,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Super Team",
+      "role": "maker",
+      "keywords": [
+        "Ally",
+        "Charge"
+      ],
+      "text": "Put 2 Charge on an Ally or your Super Hero."
+    },
+    {
+      "id": "orKrypto",
+      "name": "Krypto",
+      "type": "hero",
+      "cost": 2,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Super Team",
+      "role": "payoff",
+      "keywords": [
+        "Ally",
+        "Charge"
+      ],
+      "text": "+1 Power.\nAlly — Whenever another Ally gets Charge, +1 Power (up to 2 a turn)."
+    },
+    {
+      "id": "orSupergirl",
+      "name": "Supergirl",
+      "type": "hero",
+      "cost": 4,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Super Team",
+      "role": "payoff",
+      "keywords": [
+        "Ally",
+        "Charge"
+      ],
+      "text": "Put 2 Charge on an Ally.\nAlly — When Supergirl returns to your hand, +2 Power for each Charge on her."
+    },
+    {
+      "id": "orSharedStrength",
+      "name": "Shared Strength",
+      "type": "superPower",
+      "cost": 3,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Super Team",
+      "role": "outlet",
+      "keywords": [
+        "Ally",
+        "Charge"
+      ],
+      "text": "Move any Charge between your Super Hero and your Allies. +1 Power for each Ally with Charge on it."
+    },
+    {
+      "id": "orMonEl",
+      "name": "Mon-El",
+      "type": [
+        "hero",
+        "superPower"
+      ],
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Super Team",
+      "role": "payoff",
+      "keywords": [
+        "Ally",
+        "Charge"
+      ],
+      "text": "+1 Charge.\nAlly — At the start of your turn, +1 Power for each Ally with Charge on it."
+    },
+    {
+      "id": "orShazam",
+      "name": "Shazam!",
+      "type": [
+        "hero",
+        "superPower"
+      ],
+      "cost": 6,
+      "vp": 2,
+      "copies": 1,
+      "archetype": "Super Team",
+      "role": "finisher",
+      "keywords": [
+        "Ally",
+        "Charge"
+      ],
+      "text": "+2 Power.\nAlly. When Shazam! joins your Team, put 3 Charge on him.\nAlly — Once per turn, spend 1 Charge from him: +2 Power."
+    },
+    {
+      "id": "orHallOfJustice",
+      "name": "Hall of Justice",
+      "type": "location",
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Super Team",
+      "role": "fixture",
+      "keywords": [
+        "Ally",
+        "Charge",
+        "Stays"
+      ],
+      "text": "Stays.\nThe first time each turn an Ally with Charge on it returns to your hand, draw a card."
+    },
+    {
+      "id": "orParasite",
+      "name": "Parasite",
+      "type": "villain",
+      "cost": 2,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Monsters",
+      "role": "maker",
+      "keywords": [
+        "Charge",
+        "Corrupt"
+      ],
+      "text": "+1 Charge.\nCorrupt — +2 more Charge."
+    },
+    {
+      "id": "orUnstableMutation",
+      "name": "Unstable Mutation",
+      "type": "superPower",
+      "cost": 2,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Monsters",
+      "role": "maker",
+      "keywords": [
+        "Charge",
+        "Corrupt"
+      ],
+      "text": "+1 Charge.\nCorrupt — +1 Power for each Charge you have (up to +4)."
+    },
+    {
+      "id": "orSolomonGrundy",
+      "name": "Solomon Grundy",
+      "type": "villain",
+      "cost": 6,
+      "vp": 2,
+      "copies": 1,
+      "archetype": "Monsters",
+      "role": "payoff",
+      "keywords": [
+        "Charge"
+      ],
+      "text": "+2 Power, and +1 Power for each Weakness you own (up to +4).\nCharged — Destroy a Weakness from your discard pile."
+    },
+    {
+      "id": "orDoomsday",
+      "name": "Doomsday",
+      "type": "villain",
+      "cost": 6,
+      "vp": 2,
+      "copies": 1,
+      "archetype": "Monsters",
+      "role": "payoff",
+      "keywords": [
+        "Charge"
+      ],
+      "text": "+2 Power. Destroy up to two Weaknesses from your hand: +2 Charge for each."
+    },
+    {
+      "id": "orBerserk",
+      "name": "Berserk",
+      "type": "superPower",
+      "cost": 4,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Monsters",
+      "role": "outlet",
+      "keywords": [
+        "Charge",
+        "Corrupt"
+      ],
+      "text": "Spend 3 Charge: for the rest of this turn, you Corrupt without gaining a Weakness."
+    },
+    {
+      "id": "orManBat",
+      "name": "Man-Bat",
+      "type": [
+        "villain",
+        "superPower"
+      ],
+      "cost": 4,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Monsters",
+      "role": "payoff",
+      "keywords": [
+        "Charge",
+        "Corrupt"
+      ],
+      "text": "Corrupt — +3 Charge.\nCharged — +2 Power."
+    },
+    {
+      "id": "orMetallo",
+      "name": "Metallo",
+      "type": [
+        "villain",
+        "superPower"
+      ],
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Monsters",
+      "role": "payoff",
+      "keywords": [
+        "Charge"
+      ],
+      "text": "+2 Power. Spend 2 Charge: destroy a Weakness from your hand or discard pile, and draw a card."
+    },
+    {
+      "id": "orCadmus",
+      "name": "Project Cadmus",
+      "type": "location",
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Monsters",
+      "role": "fixture",
+      "keywords": [
+        "Charge",
+        "Stays"
+      ],
+      "text": "Stays.\nThe first time each turn you gain a Weakness, +2 Charge."
+    },
+    {
+      "id": "orKillerFrost",
+      "name": "Killer Frost",
+      "type": "villain",
+      "cost": 3,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Redemption",
+      "role": "maker",
+      "keywords": [
+        "Ally"
+      ],
+      "text": "+1 Power.\nAlly — At the start of your turn, +1 Power for each Weakness under your Allies (up to +3)."
+    },
+    {
+      "id": "orKatana",
+      "name": "Katana",
+      "type": "hero",
+      "cost": 2,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Redemption",
+      "role": "maker",
+      "keywords": [
+        "Ally",
+        "Corrupt"
+      ],
+      "text": "+1 Power.\nAlly — Once per turn, Corrupt: +2 Power, and put that Weakness under an Ally."
+    },
+    {
+      "id": "orDeadshot",
+      "name": "Deadshot",
+      "type": "villain",
+      "cost": 4,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Redemption",
+      "role": "payoff",
+      "keywords": [
+        "Ally"
+      ],
+      "text": "+2 Power.\nAlly. When Deadshot joins your Team, put a Weakness from your hand or discard pile under him."
+    },
+    {
+      "id": "orCaptainBoomerang",
+      "name": "Captain Boomerang",
+      "type": "villain",
+      "cost": 3,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Redemption",
+      "role": "payoff",
+      "keywords": [
+        "Ally"
+      ],
+      "text": "+1 Power.\nAlly — Whenever an Ally with a Weakness under it leaves your Team, +3 Power."
+    },
+    {
+      "id": "orJasonTodd",
+      "name": "Jason Todd",
+      "type": "hero",
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Redemption",
+      "role": "outlet",
+      "keywords": [
+        "Ally"
+      ],
+      "text": "Return an Ally to your hand. Destroy the Weaknesses under it: +2 Power and draw a card for each."
+    },
+    {
+      "id": "orRedHood",
+      "name": "Red Hood",
+      "type": [
+        "hero",
+        "villain"
+      ],
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Redemption",
+      "role": "payoff",
+      "keywords": [
+        "Ally",
+        "Corrupt"
+      ],
+      "text": "+2 Power.\nCorrupt — +2 more Power.\nAlly — Weaknesses you gain may go under one of your Allies instead of your discard pile."
+    },
+    {
+      "id": "orEnchantress",
+      "name": "Enchantress",
+      "type": [
+        "villain",
+        "hero"
+      ],
+      "cost": 4,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Redemption",
+      "role": "payoff",
+      "keywords": [
+        "Ally"
+      ],
+      "text": "Ally. When Enchantress joins your Team, put up to two Weaknesses from your discard pile under her.\nAlly — Once per turn, +1 Power for each Weakness under her."
+    },
+    {
+      "id": "orBelleReve",
+      "name": "Belle Reve",
+      "type": "location",
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Redemption",
+      "role": "fixture",
+      "keywords": [
+        "Stays"
+      ],
+      "text": "Stays.\nYour Team has one more slot, for a Villain only."
+    },
+    {
+      "id": "orStolenTech",
+      "name": "Stolen Tech",
+      "type": "equipment",
+      "cost": 2,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Black Market",
+      "role": "maker",
+      "keywords": [
+        "Attach"
+      ],
+      "text": "+1 Power.\nAttach. Equipped — The first time each turn you gain a Weakness, +1 Power."
+    },
+    {
+      "id": "orTobiasWhale",
+      "name": "Tobias Whale",
+      "type": "villain",
+      "cost": 2,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Black Market",
+      "role": "maker",
+      "keywords": [
+        "Corrupt"
+      ],
+      "text": "+1 Power.\nCorrupt — The next Equipment you buy this turn costs 2 less."
+    },
+    {
+      "id": "orCursedBlade",
+      "name": "Cursed Blade",
+      "type": "equipment",
+      "cost": 4,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Black Market",
+      "role": "payoff",
+      "keywords": [
+        "Attach"
+      ],
+      "text": "+2 Power.\nAttach, and put a Weakness from your hand under it. Equipped — At the start of your turn, +1 Power for each Weakness under it."
+    },
+    {
+      "id": "orBlackMask",
+      "name": "Black Mask",
+      "type": "villain",
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Black Market",
+      "role": "payoff",
+      "keywords": [
+        "Corrupt"
+      ],
+      "text": "+2 Power.\nCorrupt — Gain an Equipment costing 4 or less from the Line-Up."
+    },
+    {
+      "id": "orIntergang",
+      "name": "Intergang",
+      "type": "villain",
+      "cost": 3,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Black Market",
+      "role": "outlet",
+      "keywords": [],
+      "text": "Discard one of your attached Equipment: gain a card from the Line-Up costing up to 2 more than it."
+    },
+    {
+      "id": "orPenguinsUmbrella",
+      "name": "Penguin's Umbrella",
+      "type": [
+        "equipment",
+        "villain"
+      ],
+      "cost": 3,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Black Market",
+      "role": "payoff",
+      "keywords": [
+        "Attach",
+        "Corrupt"
+      ],
+      "text": "+1 Power.\nAttach. Equipped — Once per turn, Corrupt: an Equipment costs you 2 less this turn."
+    },
+    {
+      "id": "orCursedGauntlet",
+      "name": "Cursed Gauntlet",
+      "type": [
+        "equipment",
+        "villain"
+      ],
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Black Market",
+      "role": "payoff",
+      "keywords": [
+        "Attach",
+        "Corrupt"
+      ],
+      "text": "Attach. Equipped — Its holder carries one more Equipment. Whenever you attach an Equipment, you may Corrupt: +2 Power."
+    },
+    {
+      "id": "orIcebergLounge",
+      "name": "Iceberg Lounge",
+      "type": "location",
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Black Market",
+      "role": "fixture",
+      "keywords": [
+        "Stays"
+      ],
+      "text": "Stays.\nThe first time each turn you gain a card without buying it, +2 Power."
+    },
+    {
+      "id": "orFastestManAlive",
+      "name": "The Fastest Man Alive",
+      "type": "hero",
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Any deck",
+      "role": "utility",
+      "keywords": [],
+      "text": "Draw two cards."
+    },
+    {
+      "id": "orDoctorFate",
+      "name": "Doctor Fate",
+      "type": "hero",
+      "cost": 6,
+      "vp": 2,
+      "copies": 1,
+      "archetype": "Any deck",
+      "role": "utility",
+      "keywords": [],
+      "text": "+1 Power. Draw two cards."
+    },
+    {
+      "id": "orEmeraldKnight",
+      "name": "Emerald Knight",
+      "type": "hero",
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Any deck",
+      "role": "utility",
+      "keywords": [],
+      "text": "Play a card from the Line-Up (not a Location), then return it."
+    },
+    {
+      "id": "orConstantine",
+      "name": "John Constantine",
+      "type": "hero",
+      "cost": 4,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Any deck",
+      "role": "utility",
+      "keywords": [],
+      "text": "Look at the top three cards of your deck. Put one into your hand and the rest into your discard pile."
+    },
+    {
+      "id": "orBoosterGold",
+      "name": "Booster Gold",
+      "type": "hero",
+      "cost": 3,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Any deck",
+      "role": "utility",
+      "keywords": [],
+      "text": "+1 Power. Gain a card costing 2 or less from the Line-Up."
+    },
+    {
+      "id": "orMetamorpho",
+      "name": "Metamorpho",
+      "type": "hero",
+      "cost": 4,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Any deck",
+      "role": "utility",
+      "keywords": [],
+      "text": "+2 Power. Metamorpho counts as every card type this turn."
+    },
+    {
+      "id": "orSpectre",
+      "name": "The Spectre",
+      "type": "hero",
+      "cost": 7,
+      "vp": 2,
+      "copies": 1,
+      "archetype": "Any deck",
+      "role": "utility",
+      "keywords": [],
+      "text": "+2 Power. Destroy up to two cards from your hand or discard pile."
+    },
+    {
+      "id": "orOceanMaster",
+      "name": "Ocean Master",
+      "type": "villain",
+      "cost": 3,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Any deck",
+      "role": "utility",
+      "keywords": [
+        "Ally"
+      ],
+      "text": "+2 Power.\nAttack: Each foe returns an Ally from their Team to their hand.",
+      "attack": true
+    },
+    {
+      "id": "orMirrorMaster",
+      "name": "Mirror Master",
+      "type": "villain",
+      "cost": 4,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Any deck",
+      "role": "utility",
+      "keywords": [],
+      "text": "+1 Power.\nAttack: Each foe discards one of their attached Equipment.",
+      "attack": true
+    },
+    {
+      "id": "orEtrigan",
+      "name": "Etrigan",
+      "type": "villain",
+      "cost": 5,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Any deck",
+      "role": "utility",
+      "keywords": [],
+      "text": "+2 Power. You may destroy a card from your hand. If you do, draw two cards."
+    },
+    {
+      "id": "orKryptonite",
+      "name": "Kryptonite",
+      "type": "equipment",
+      "cost": 4,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Any deck",
+      "role": "utility",
+      "keywords": [],
+      "text": "+2 Power.\nAttack: Each foe discards a card at random.",
+      "attack": true
+    },
+    {
+      "id": "orTeleporter",
+      "name": "Teleporter",
+      "type": "equipment",
+      "cost": 3,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Any deck",
+      "role": "utility",
+      "keywords": [],
+      "text": "+1 Power.\nDefense: You may discard this card from your hand to avoid an Attack. If you do, draw two cards.",
+      "defense": true
+    },
+    {
+      "id": "orHoloMap",
+      "name": "Holographic Map",
+      "type": "equipment",
+      "cost": 2,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Any deck",
+      "role": "utility",
+      "keywords": [],
+      "text": "Draw a card."
+    },
+    {
+      "id": "orEnergyDrain",
+      "name": "Energy Drain",
+      "type": "superPower",
+      "cost": 4,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Any deck",
+      "role": "utility",
+      "keywords": [
+        "Charge"
+      ],
+      "text": "+2 Power.\nAttack: Each foe loses 2 Charge.",
+      "attack": true
+    },
+    {
+      "id": "orForceField",
+      "name": "Force Field",
+      "type": "superPower",
+      "cost": 3,
+      "vp": 1,
+      "copies": 2,
+      "archetype": "Any deck",
+      "role": "utility",
+      "keywords": [],
+      "text": "+1 Power.\nDefense: You may discard this card from your hand to avoid an Attack. If you do, draw a card.",
+      "defense": true
+    },
+    {
+      "id": "orTeleportation",
+      "name": "Teleportation",
+      "type": "superPower",
+      "cost": 4,
+      "vp": 1,
+      "copies": 1,
+      "archetype": "Any deck",
+      "role": "utility",
+      "keywords": [],
+      "text": "Draw a card. Put a card from your hand on top of your deck."
+    }
+  ],
+  "mainDeckCards": 180,
+  "unknownOrigin": {
+    "id": "orUnknownOrigin",
+    "name": "Unknown Origin",
+    "type": "starter",
+    "cost": 0,
+    "vp": 0,
+    "copies": 2,
+    "archetype": "Any deck",
+    "role": "utility",
+    "keywords": [
+      "Transform"
+    ],
+    "text": "+1 Power.\nTransform: You may pay 3 Power instead. If you do, put any Origin into your hand, and remove this card from the game."
+  },
+  "origins": [
+    {
+      "id": "orTeenTitan",
+      "name": "Teen Titan",
+      "type": "hero",
+      "cost": 0,
+      "vp": 1,
+      "copies": 0,
+      "archetype": "The Team",
+      "role": "fixture",
+      "keywords": [
+        "Ally",
+        "Origin"
+      ],
+      "text": "+1 Power.\nAlly — Your Team has one more slot. The first time each turn another Ally joins your Team, +1 Power."
+    },
+    {
+      "id": "orWayneTech",
+      "name": "Wayne Tech Prototype",
+      "type": "equipment",
+      "cost": 0,
+      "vp": 1,
+      "copies": 0,
+      "archetype": "Gear",
+      "role": "fixture",
+      "keywords": [
+        "Attach",
+        "Origin"
+      ],
+      "text": "Draw a card.\nAttach. Equipped — Its holder carries one more Equipment. At the start of your turn, +1 Power."
+    },
+    {
+      "id": "orBirthright",
+      "name": "Kryptonian Birthright",
+      "type": "superPower",
+      "cost": 0,
+      "vp": 1,
+      "copies": 0,
+      "archetype": "Powers",
+      "role": "fixture",
+      "keywords": [
+        "Charge",
+        "Stays",
+        "Origin"
+      ],
+      "text": "Stays.\n+2 Charge. You may hold 2 more Charge. At the start of your turn, +1 Charge."
+    },
+    {
+      "id": "orChemicalBath",
+      "name": "Chemical Bath",
+      "type": "villain",
+      "cost": 0,
+      "vp": 1,
+      "copies": 0,
+      "archetype": "Corruption",
+      "role": "fixture",
+      "keywords": [
+        "Stays",
+        "Origin"
+      ],
+      "text": "Stays.\n+2 Power. The first time each turn you gain a Weakness, draw a card."
+    }
+  ],
+  "stacks": [
+    {
+      "id": "orSidekick",
+      "name": "Sidekick",
+      "type": "hero",
+      "cost": 3,
+      "vp": 1,
+      "copies": 8,
+      "archetype": "The Team",
+      "role": "maker",
+      "keywords": [
+        "Ally"
+      ],
+      "text": "+1 Power.\nAlly."
+    },
+    {
+      "id": "orHenchman",
+      "name": "Henchman",
+      "type": "villain",
+      "cost": 3,
+      "vp": 1,
+      "copies": 8,
+      "archetype": "Corruption",
+      "role": "maker",
+      "keywords": [
+        "Corrupt"
+      ],
+      "text": "+1 Power.\nCorrupt — +2 more Power."
+    },
+    {
+      "id": "orKick",
+      "name": "Kick",
+      "type": "superPower",
+      "cost": 3,
+      "vp": 1,
+      "copies": 8,
+      "archetype": "Powers",
+      "role": "maker",
+      "keywords": [
+        "Charge"
+      ],
+      "text": "+1 Power, +1 Charge."
+    },
+    {
+      "id": "orGadget",
+      "name": "Gadget",
+      "type": "equipment",
+      "cost": 3,
+      "vp": 1,
+      "copies": 8,
+      "archetype": "Gear",
+      "role": "maker",
+      "keywords": [
+        "Attach"
+      ],
+      "text": "+1 Power.\nAttach."
+    }
+  ],
+  "superVillains": [
+    {
+      "id": "orRasAlGhul",
+      "name": "Ra's al Ghul",
+      "type": "villain",
+      "cost": 8,
+      "vp": 4,
+      "copies": 1,
+      "archetype": "Any deck",
+      "role": "finisher",
+      "keywords": [],
+      "text": "Reward: Draw two cards."
+    },
+    {
+      "id": "orBlackManta",
+      "name": "Black Manta",
+      "type": "villain",
+      "cost": 9,
+      "vp": 5,
+      "copies": 1,
+      "archetype": "Any deck",
+      "role": "finisher",
+      "keywords": [],
+      "text": "Reward: Gain a card costing 5 or less from the Line-Up.",
+      "firstAppearance": "Each player discards the top two cards of their deck."
+    },
+    {
+      "id": "orCaptainCold",
+      "name": "Captain Cold",
+      "type": "villain",
+      "cost": 9,
+      "vp": 5,
+      "copies": 1,
+      "archetype": "Any deck",
+      "role": "finisher",
+      "keywords": [],
+      "text": "Reward: +2 Charge, and draw a card.",
+      "firstAppearance": "Each player's Super Hero is turned face down until Captain Cold is defeated: its ability is off."
+    },
+    {
+      "id": "orLexLuthor",
+      "name": "Lex Luthor",
+      "type": "villain",
+      "cost": 10,
+      "vp": 5,
+      "copies": 1,
+      "archetype": "Any deck",
+      "role": "finisher",
+      "keywords": [],
+      "text": "Reward: Gain an Equipment costing 6 or less from the Line-Up.",
+      "firstAppearance": "Each player discards one of their attached Equipment."
+    },
+    {
+      "id": "orJoker",
+      "name": "The Joker",
+      "type": "villain",
+      "cost": 10,
+      "vp": 5,
+      "copies": 1,
+      "archetype": "Any deck",
+      "role": "finisher",
+      "keywords": [],
+      "text": "Reward: Each foe gains a Weakness.",
+      "firstAppearance": "Each player gains a Weakness."
+    },
+    {
+      "id": "orDeathstroke",
+      "name": "Deathstroke",
+      "type": "villain",
+      "cost": 10,
+      "vp": 5,
+      "copies": 1,
+      "archetype": "Any deck",
+      "role": "finisher",
+      "keywords": [],
+      "text": "Reward: Gain a Hero or a Villain costing 6 or less from the Line-Up.",
+      "firstAppearance": "Each player discards an Ally from their Team."
+    },
+    {
+      "id": "orAtrocitus",
+      "name": "Atrocitus",
+      "type": "villain",
+      "cost": 10,
+      "vp": 5,
+      "copies": 1,
+      "archetype": "Any deck",
+      "role": "finisher",
+      "keywords": [],
+      "text": "Reward: Destroy up to two Weaknesses you own.",
+      "firstAppearance": "Each player puts a card from their hand at random under their Super Hero. When Atrocitus is defeated, each goes back on top of its owner's deck."
+    },
+    {
+      "id": "orSinestro",
+      "name": "Sinestro",
+      "type": "villain",
+      "cost": 11,
+      "vp": 6,
+      "copies": 1,
+      "archetype": "Any deck",
+      "role": "finisher",
+      "keywords": [],
+      "text": "Reward: +3 Charge.",
+      "firstAppearance": "Each player loses 3 Charge. A player who had none discards a card at random."
+    },
+    {
+      "id": "orBrainiac",
+      "name": "Brainiac",
+      "type": "villain",
+      "cost": 11,
+      "vp": 6,
+      "copies": 1,
+      "archetype": "Any deck",
+      "role": "finisher",
+      "keywords": [],
+      "text": "Reward: Draw three cards.",
+      "firstAppearance": "Each player discards one of their attached Equipment at random, and loses 1 Charge."
+    },
+    {
+      "id": "orDarkseid",
+      "name": "Darkseid",
+      "type": "villain",
+      "cost": 12,
+      "vp": 6,
+      "copies": 1,
+      "archetype": "Any deck",
+      "role": "finisher",
+      "keywords": [],
+      "text": "Reward: Destroy up to two cards from your hand or discard pile.",
+      "firstAppearance": "Each player returns an Ally from their Team to their hand, and loses 2 Charge."
+    },
+    {
+      "id": "orParallax",
+      "name": "Parallax",
+      "type": "villain",
+      "cost": 12,
+      "vp": 6,
+      "copies": 1,
+      "archetype": "Any deck",
+      "role": "finisher",
+      "keywords": [],
+      "text": "Reward: +2 Charge, and draw a card.",
+      "firstAppearance": "Each player reveals their hand and discards every card costing 2 or less."
+    },
+    {
+      "id": "orAntiMonitor",
+      "name": "The Anti-Monitor",
+      "type": "villain",
+      "cost": 12,
+      "vp": 6,
+      "copies": 1,
+      "archetype": "Any deck",
+      "role": "finisher",
+      "keywords": [],
+      "text": "Reward: Put every card in the Line-Up on the bottom of the main deck, and deal a new Line-Up.",
+      "firstAppearance": "Each player chooses one: return an Ally to their hand, discard an attached Equipment, or lose 3 Charge."
+    }
+  ],
+  "heroes": [
+    {
+      "id": "orNightwing",
+      "name": "Nightwing",
+      "archetype": "The Team",
+      "ability": "The first time each turn an Ally joins your Team, draw a card.",
+      "scoring": "At the end of the game: 1 VP for each Ally on your Team, and 1 VP for every 4 Heroes you own (up to 5 VP)."
+    },
+    {
+      "id": "orCyborg",
+      "name": "Cyborg",
+      "archetype": "Gear",
+      "ability": "At the start of your turn, +1 Power for each attached Equipment (up to +3).",
+      "scoring": "At the end of the game: 1 VP for every 2 Equipment you own (up to 5 VP)."
+    },
+    {
+      "id": "orFlash",
+      "name": "The Flash",
+      "archetype": "Powers",
+      "ability": "You may hold 2 more Charge. The first time each turn you spend Charge, draw a card.",
+      "scoring": "At the end of the game: 1 VP for every 2 Charge you have (up to 5 VP)."
+    },
+    {
+      "id": "orBlackCanary",
+      "name": "Black Canary",
+      "archetype": "Corruption",
+      "ability": "Whenever a foe gains a Weakness during your turn, +1 Power (up to +3 a turn).",
+      "scoring": "At the end of the game: 1 VP for every 2 Weaknesses you destroyed during the game (up to 5 VP)."
+    },
+    {
+      "id": "orBatman",
+      "name": "Batman",
+      "archetype": "Bat-Family",
+      "ability": "Your Allies each carry one more Equipment.",
+      "scoring": "At the end of the game: 1 VP for each Ally carrying an Equipment (up to 5 VP)."
+    },
+    {
+      "id": "orGreenLantern",
+      "name": "Green Lantern",
+      "archetype": "Tech",
+      "ability": "At the start of your turn, put 1 Charge on one of your attached Equipment.",
+      "scoring": "At the end of the game: 1 VP for every 2 Charge on your Equipment (up to 5 VP)."
+    },
+    {
+      "id": "orSuperman",
+      "name": "Superman",
+      "archetype": "Super Team",
+      "ability": "Whenever an Ally joins your Team, put 1 Charge on it.",
+      "scoring": "At the end of the game: 1 VP for each Ally with Charge on it (up to 5 VP)."
+    },
+    {
+      "id": "orBlackAdam",
+      "name": "Black Adam",
+      "archetype": "Monsters",
+      "ability": "Whenever you gain a Weakness, +1 Charge.",
+      "scoring": "At the end of the game: 1 VP for every 2 Weaknesses you own (up to 5 VP)."
+    },
+    {
+      "id": "orWonderWoman",
+      "name": "Wonder Woman",
+      "archetype": "Redemption",
+      "ability": "Villains you play may join your Team as Allies.",
+      "scoring": "At the end of the game: 2 VP for each Villain on your Team (up to 5 VP)."
+    },
+    {
+      "id": "orAquaman",
+      "name": "Aquaman",
+      "archetype": "Black Market",
+      "ability": "Once per turn, Corrupt: an Equipment costs you 2 less this turn.",
+      "scoring": "At the end of the game: 1 VP for every 2 Equipment costing 4 or more you own (up to 5 VP)."
+    }
+  ]
+}
