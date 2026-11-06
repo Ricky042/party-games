@@ -33,11 +33,11 @@ const answer = (st: DcState, pid: string, a: Partial<DcAnswer>) => answerDc(st, 
 const play = (st: DcState, ...cards: string[]) => cards.reduce((s, c) => playCard(s, 'p0', c)!, st)
 
 describe('The base set, revised: the cards', () => {
-  it('26 of the 52 main-deck cards and 3 Super-Villains, each a real base card; Rise matches the text', () => {
+  it('28 of the 52 main-deck cards and 3 Super-Villains, each a real base card; Rise matches the text', () => {
     const main = new Set(MAIN_DECK.map(c => c.id))
     const sv = new Set(SUPER_VILLAINS.map(c => c.id))
     const ids = Object.keys(BN_REVISED)
-    expect(ids.filter(id => main.has(id))).toHaveLength(26)
+    expect(ids.filter(id => main.has(id))).toHaveLength(28)
     expect(ids.filter(id => sv.has(id))).toEqual(['darkseid', 'sinestro', 'blackManta'])
     for (const id of ids) {
       expect(main.has(id) || sv.has(id)).toBe(true)
@@ -232,5 +232,51 @@ describe('The base set, revised: Nightwing and Black Canary (#272)', () => {
     const st = table({ p0: ['catwoman#0'] })
     st.players.p1.hero = 'bnNightwing'
     expect(play(st, 'catwoman#0').turn!.power).toBe(2)
+  })
+})
+
+describe('The base set, revised: The Flash, Green Lantern and the speed lane (#273)', () => {
+  it('Kid Flash draws a card, and +1 Power after two other cards', () => {
+    const alone = play(table({ p0: ['kidFlash#0'] }), 'kidFlash#0')
+    expect(alone.turn!.power).toBe(0)
+    expect(alone.players.p0.hand).toHaveLength(1)
+    expect(play(table({ p0: ['punch#0', 'punch#1', 'kidFlash#0'] }), 'punch#0', 'punch#1', 'kidFlash#0').turn!.power).toBe(1 + 1 + 1)
+  })
+  it('Super Speed draws a card and is +1 Power', () => {
+    const st = play(table({ p0: ['superSpeed#0'] }), 'superSpeed#0')
+    expect(st.turn!.power).toBe(1)
+    expect(st.players.p0.hand).toHaveLength(1)
+  })
+  it('The Flash: +1 Power for each card that draws, and his extra card the first time', () => {
+    const st = table({ p0: ['punch#0', 'kidFlash#0', 'superSpeed#0', 'kidFlash#1'] })
+    st.players.p0.hero = 'flash'
+    const after = play(st, 'punch#0', 'kidFlash#0', 'superSpeed#0', 'kidFlash#1')
+    // Punch 1; Kid Flash 0 +1; Super Speed 1 +1; Kid Flash 1 (two other cards before it) +1
+    expect(after.turn!.power).toBe(1 + 1 + 2 + 2)
+    // four cards drawn by the cards, one more by The Flash
+    expect(after.players.p0.hand).toHaveLength(4)
+  })
+  it('The Flash: a card that doesn\'t draw adds nothing; a Threshold draw counts only when it draws', () => {
+    const st = table({ p0: ['bnSaintWalker#0', 'kick#0'] })
+    st.players.p0.hero = 'flash'
+    // Saint Walker below Threshold: +1, Surveil 1, no draw
+    const a = answerDc(play(st, 'bnSaintWalker#0'), 'p0', { cards: [] }) as DcState
+    expect(play(a, 'kick#0').turn!.power).toBe(1 + 2)
+  })
+  it('Green Lantern: +3 at the third name, +1 for each new name after it; a repeated name adds nothing', () => {
+    const st = table({ p0: ['kidFlash#0', 'kick#0', 'superSpeed#0', 'catwoman#0', 'kick#1'] })
+    st.players.p0.hero = 'greenLantern'
+    // Kid Flash 0, Kick 2, Super Speed 1 (+3), Catwoman 3 (+1), Kick 2 (a name already played)
+    expect(play(st, 'kidFlash#0', 'kick#0', 'superSpeed#0', 'catwoman#0', 'kick#1').turn!.power).toBe(0 + 2 + 1 + 3 + 3 + 1 + 2)
+  })
+  it('as printed (the base game, or PRINTED): The Flash makes no Power, Green Lantern stops at +3', () => {
+    for (const printed of [false, true]) {
+      const flash: DcState = printed ? { ...table({ p0: ['kidFlash#0', 'kidFlash#1'] }), bnPrinted: true } : table({ p0: ['kidFlash#0', 'kidFlash#1'] }, false)
+      flash.players.p0.hero = 'flash'
+      expect(play(flash, 'kidFlash#0', 'kidFlash#1').turn!.power).toBe(0)
+    }
+    const gl = table({ p0: ['kidFlash#0', 'kick#0', 'superSpeed#0', 'catwoman#0'] }, false)
+    gl.players.p0.hero = 'greenLantern'
+    expect(play(gl, 'kidFlash#0', 'kick#0', 'superSpeed#0', 'catwoman#0').turn!.power).toBe(0 + 2 + 0 + 3 + 2)
   })
 })

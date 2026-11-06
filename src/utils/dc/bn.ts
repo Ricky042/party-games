@@ -169,6 +169,13 @@ export function startDraft(s: DcState) {
   askDraft(s, everyoneFrom(s, firstUp).reverse(), 0, pool)
 }
 
+/** A draft with this rack and pick order, from its first pick (the motion lab's situations). */
+export function draftWith(s: DcState, order: string[], pool: string[]): DcState {
+  delete s.pending
+  askDraft(s, order, 0, pool)
+  return s
+}
+
 function askDraft(st: DcState, order: string[], i: number, pool: string[]) {
   const taken = new Set(st.seatOrder.map(id => P(st, id).hero).filter(Boolean))
   const left = pool.filter(h => !taken.has(h))

@@ -4,7 +4,7 @@ An expansion for the base set (`docs/games/dc.md`), our own design, standalone: 
 base set's, 4 Super-Villains, 4 heroes for a hero draft. It's a **graveyard** set: the discard pile is a second hand,
 and destroyed cards are kept. It is the first of four planned expansions (Task Force X, Legion of Doom, Apokolips: one
 archetype each), which the host adds in the lobby; each is standalone for now. Decisions: #264 (the first version),
-#265 (this redesign), #266 (design's screens), #267 (after the user tried it), #269 (Rise step by step), #270 (the base set, revised, and PRINTED), #272 (Nightwing and Black Canary).
+#265 (this redesign), #266 (design's screens), #267 (after the user tried it), #269 (Rise step by step), #270 (the base set, revised, and PRINTED), #272 (Nightwing and Black Canary), #273 (The Flash, Green Lantern and the speed lane).
 
 **State (2026-11-05):** redesigned with the user over one session (the pitch page is the artifact "Blackest Night"),
 replacing the first version (#264, built and pushed the same day: Madness, Cycling, Flashback, Morbid, Firestorm and
@@ -12,7 +12,7 @@ Hawkman, 46 cards). **Built:** every card, back, hero and Super-Villain in the e
 `src/utils/dc/bn.ts`, tested), all 59 pictures (picked by the user), and **design's screens and motion** (2026-11-06,
 the handoff `design_handoff_blackest_night`, SPEC.md + CLAUDE_CODE_PROMPT.md, all 12 steps; see Screens below).
 Threshold's line (7) and the lack of a deck floor are to be tuned in play. **2026-11-06:** half the base set revised
-for Blackest Night games, with its own REVISED mark (#270, below).
+for Blackest Night games, with its own REVISED mark (#270, below); The Flash and Green Lantern revised with a speed lane (#273).
 
 ## As built
 
@@ -33,7 +33,8 @@ for Blackest Night games, with its own REVISED mark (#270, below).
   copied). **Motion lab** (`/#/dc-lab?s=<id>`, `&shot` hides the panel): 40 the draft, 41 Rise and the owner's
   Black Lantern flip, 42 Surveil then Threshold, 43 the Crypt, 44–46 the lobby (host, JLD, guest), 47–49 the hand's
   pile rail (off, on, Sector 666), 50 Surveil's screen, 51–52 the Crypt picker, 53 the end, 54 a flip on someone
-  else's turn. **Cards lab:** `/#/bn-cards` (colours, marks, every size, both Black Lantern sides).
+  else's turn, 55–58 the revised base set and its two heroes, 59 the draft with The Flash and Green Lantern revised, 60 The
+  Flash, 61 Green Lantern. **Cards lab:** `/#/bn-cards` (colours, marks, every size, both Black Lantern sides).
 
 ## Screens (design's handoff, 2026-11-06)
 
@@ -135,6 +136,8 @@ within itself (and meet the graveyard a little), and no attack lets its target c
 | Equipment | The Batcave | First Equipment: draw. **The third: +2 Power.** |
 | Many cards | Power Ring (3) | +2 Power, +2 more after two other cards with different names costing 1 or more (Green Lantern's three). |
 | Many cards | The Fastest Man Alive (5) | Draw two cards; a third after three other cards. |
+| Speed (#273) | Kid Flash (2) | Draw a card. **+1 Power after two other cards.** |
+| Speed (#273) | Super Speed (3) | Draw a card, **+1 Power**. Defense as printed. |
 | Many cards | Titans Tower | First card costing 2 or 3: draw. **The third: +2 Power.** |
 | Top of deck | Zatanna Zatara (4) | +2 Power (was +1). Up to two cards from your pile on **top** of your deck (was the bottom). |
 | Top of deck | X-Ray Vision (3) | You **and** each foe reveal the top card; play one, it goes back on its owner's deck. |
@@ -143,6 +146,23 @@ within itself (and meet the graveyard a little), and no attack lets its target c
 | Graveyard | Solomon Grundy (6) | +3 Power. **Threshold — +2 more.** Top of the deck when bought, as printed. |
 | Discards | Bane (4) | +2 Power. Each foe discards **a random** card. |
 | First Appearances | Darkseid · Sinestro · Black Manta | Two random cards unless a Villain is shown · a random card per Hero · the top card, if it costs 1+, is destroyed. |
+
+## The Flash and Green Lantern, revised (#273, 2026-11-06)
+
+The two base heroes the revision left behind (the user found them underpowered). They share a **speed lane**: cheap
+cards that replace themselves (Kid Flash and Super Speed above, The Fastest Man Alive, Titans Tower). Only when the
+base set is played revised; their faces read the new text then (`BN_REVISED_HERO_TEXT` in `dcBnRevised.ts`,
+`heroText` in `view.ts`), and the set list marks them REVISED. `BN_PATCHES` lists what a patch changed, for the
+changes lab's card list (`/#/bn-set?patch=273`). Super Powers were left as they are (the Kick stack keeps them common).
+
+| Hero | Revised |
+| --- | --- |
+| The Flash | **+1 Power for each card you play during your turn that tells you to draw.** The first time a card tells you to draw each turn, draw an additional card (as printed). Goes first when heroes are dealt. |
+| Green Lantern | Three or more cards with different names costing 1 or more: +3 Power, **and +1 more for each such card beyond the third.** |
+
+Rulings: a card counts for The Flash once a turn, and only when it does draw (a Threshold draw below the line doesn't);
+a Location's draw, a Defense's and the end of the turn's don't count. Green Lantern's +1 comes as each new name is
+played; a name already played adds nothing.
 
 ## Keywords
 

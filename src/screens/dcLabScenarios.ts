@@ -6,7 +6,7 @@
 // Robin, The Watchtower, Utility Belt. The Super-Villain on top: Black Manta.
 import type { DcEmoteMood, DcPlayer, DcState } from '../types/dc'
 import type { LabSay } from './labTalk'
-import { activateDcAbility, answerDc, buildDcPlayer, buildInitialDcState, buyCard, endTurn, passAway, playCard, scoresOf, setDcBaseOptions, setDcOptions, startDc } from '../utils/dcLogic'
+import { activateDcAbility, answerDc, buildDcPlayer, buildInitialDcState, buyCard, draftWith, endTurn, passAway, playCard, scoresOf, setDcBaseOptions, setDcOptions, startDc } from '../utils/dcLogic'
 
 /** `say`: another seat sends an emote or a message (table talk); its `run` leaves the table as it is. */
 export interface LabStep { wait: number; run: (st: DcState) => DcState | null; say?: LabSay }
@@ -536,6 +536,42 @@ export const SCENARIOS: LabScenario[] = [
       return s
     },
     steps: [play('p0', 'scarecrow#50', 600), play('p0', 'harleyQuinn#50', 1400)],
+  },
+  {
+    id: 'bn-draft-speed', title: '59 · The draft: The Flash and Green Lantern, revised', me: 'p0',
+    note: 'The base set revised (#273): The Flash and Green Lantern on the rack with Nightwing, Black Canary and Star Sapphire. Your pick first (you\'ll play last): tap each hero to read the ability, then PICK. The others pick for themselves.',
+    build: () => {
+      const lobby = buildInitialDcState('LAB', 'p0', 'You')
+      for (const [id, name] of SEATS.slice(1)) {
+        lobby.players[id] = buildDcPlayer(id, name, false, lobby.seatOrder.length)
+        lobby.seatOrder.push(id)
+      }
+      const s = startDc(setDcBaseOptions(lobby, { bn: true }) as DcState, 4242) as DcState
+      return draftWith(s, [...s.seatOrder], ['flash', 'greenLantern', 'bnNightwing', 'bnBlackCanary', 'bnStarSapphire'])
+    },
+    steps: [],
+  },
+  {
+    id: 'bn-flash', title: '60 · The Flash, revised: +1 for each card that draws', me: 'p0',
+    note: 'The speed lane (#273). Punch 1. Kid Flash draws, The Flash draws one more (his first each turn) and +1. Super Speed draws, +1, and The Flash\'s +1. The second Kid Flash draws, +1 after two other cards, and The Flash\'s +1. 6 Power.',
+    build: () => {
+      const s = bnTable()
+      P(s, 'p0').hero = 'flash'
+      P(s, 'p0').hand = ['punch#50', 'kidFlash#50', 'superSpeed#50', 'kidFlash#51']
+      return s
+    },
+    steps: [play('p0', 'punch#50', 600), play('p0', 'kidFlash#50'), play('p0', 'superSpeed#50'), play('p0', 'kidFlash#51')],
+  },
+  {
+    id: 'bn-green-lantern', title: '61 · Green Lantern, revised: +1 past the third', me: 'p0',
+    note: 'The speed lane (#273). Kid Flash draws; a Kick +2; Super Speed draws and +1, the third name: Green Lantern\'s +3; Catwoman +3 (after a Hero), the fourth name: +1 more. 10 Power.',
+    build: () => {
+      const s = bnTable()
+      P(s, 'p0').hero = 'greenLantern'
+      P(s, 'p0').hand = ['kidFlash#50', 'kick#50', 'superSpeed#50', 'catwoman#50']
+      return s
+    },
+    steps: [play('p0', 'kidFlash#50', 600), play('p0', 'kick#50'), play('p0', 'superSpeed#50'), play('p0', 'catwoman#50')],
   },
 ]
 

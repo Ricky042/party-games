@@ -9,7 +9,7 @@ import { CardView } from '../components/dc/Views'
 import { faceOf } from '../components/dc/view'
 import { KICK, MAIN_DECK, PUNCH, SUPER_HEROES, SUPER_VILLAINS, VULNERABILITY, WEAKNESS } from '../data/dcCards'
 import { BN_BACKS, BN_HEROES, BN_MAIN_DECK, BN_REVISED_HEROES, BN_SUPER_VILLAINS } from '../data/dcBnCards'
-import { BN_REVISED, revisedCard, setRevisedView } from '../data/dcBnRevised'
+import { BN_PATCHES, BN_REVISED, BN_REVISED_HERO_TEXT, revisedCard, setRevisedView } from '../data/dcBnRevised'
 import type { DcCard, DcCardType, DcSuperHero } from '../types/dc'
 
 type Status = 'revised' | 'new' | 'printed'
@@ -43,7 +43,10 @@ const cardEntry = (c: DcCard, isNew: boolean): Entry => {
     card: true,
   }
 }
-const heroEntry = (h: DcSuperHero, isNew: boolean): Entry => ({ id: h.id, name: h.name, type: 'superHero', text: h.text, status: isNew ? 'new' : 'printed', card: false })
+const heroEntry = (h: DcSuperHero, isNew: boolean): Entry => {
+  const r = BN_REVISED_HERO_TEXT[h.id]
+  return { id: h.id, name: h.name, type: 'superHero', text: r ?? h.text, status: isNew ? 'new' : r ? 'revised' : 'printed', ...(r ? { printed: { text: h.text } } : {}), card: false }
+}
 const byCost = (a: Entry, b: Entry) => (a.cost ?? 0) - (b.cost ?? 0) || a.name.localeCompare(b.name)
 
 const MAIN = [...MAIN_DECK.map(c => cardEntry(c, false)), ...BN_MAIN_DECK.map(c => cardEntry(c, true))]
@@ -137,6 +140,9 @@ function CardRow({ e, onRead }: { e: Entry; onRead: (id: string) => void }) {
   )
 }
 
+/** /#/bn-set?patch=N: only the cards and heroes patch N changed (the changes lab's card list, data/dcBnRevised.ts). */
+const patchOf = (): number => Number(new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('patch')) || 0
+
 export default function BnSetList() {
   // a Blackest Night table with the base set revised: reading a card in full shows its revised face
   setRevisedView(true)
@@ -146,8 +152,10 @@ export default function BnSetList() {
     const card = faceOf(reading + '#0', false)
     return <CardView card={card} where="THE FULL SET · READ IN FULL" power={0} onBack={() => setReading(null)} />
   }
+  const patch = patchOf()
+  const inPatch = BN_PATCHES[patch] ? new Set(BN_PATCHES[patch]) : null
   const tally = (s: Status) => ALL.filter(e => e.status === s)
-  const shown = SECTIONS.map(s => ({ ...s, entries: s.entries.filter(e => filter === 'all' || e.status === filter) })).filter(s => s.entries.length)
+  const shown = SECTIONS.map(s => ({ ...s, entries: s.entries.filter(e => (inPatch ? inPatch.has(e.id) : filter === 'all' || e.status === filter)) })).filter(s => s.entries.length)
   const jump = (key: string) => document.getElementById('bn-set-' + key)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   return (
     <div style={{ height: 'var(--pg-app-h, 100%)', overflowY: 'auto', background: color.newsprint, color: color.ink, fontFamily: font.body, boxSizing: 'border-box',
@@ -155,11 +163,14 @@ export default function BnSetList() {
       <div style={{ maxWidth: 1100, margin: '0 auto' }}>
         <button onClick={() => { if (window.history.length > 1) window.history.back(); else window.location.hash = '#/changes' }}
           style={{ minHeight: 40, padding: '0 12px', borderRadius: 6, border: `2px solid ${color.ink}`, background: color.card, color: color.ink, fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>‹ Back</button>
-        <div style={{ fontFamily: font.shout, fontSize: 38, lineHeight: 1, marginTop: 12 }}>Blackest Night · the full set</div>
+        <div style={{ fontFamily: font.shout, fontSize: 38, lineHeight: 1, marginTop: 12 }}>{inPatch ? `Blackest Night · patch #${patch}` : 'Blackest Night · the full set'}</div>
         <div style={{ fontSize: 14, fontWeight: 500, marginTop: 4, lineHeight: 1.35 }}>
-          Every card in a Blackest Night game with the base set REVISED (the lobby's default). Tap a card to read it in full.
+          {inPatch
+            ? <>Every card and hero this patch changed, each with what it said before. <a href="#/bn-set" style={{ color: color.lantern, fontWeight: 700 }}>The full set</a></>
+            : 'Every card in a Blackest Night game with the base set REVISED (the lobby\'s default). Tap a card to read it in full.'}
         </div>
 
+        {!inPatch && <>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 14 }}>
           {(['revised', 'new', 'printed'] as Status[]).map(s => {
             const es = tally(s)
@@ -192,13 +203,14 @@ export default function BnSetList() {
             </button>
           ))}
         </div>
+        </>}
 
         {shown.map(s => (
           <section key={s.key} id={'bn-set-' + s.key} style={{ marginTop: 22, scrollMarginTop: 12 }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', borderBottom: `3px solid ${color.ink}`, paddingBottom: 4, marginBottom: 10 }}>
               <div style={{ fontFamily: font.shout, fontSize: 28, lineHeight: 1 }}>{s.title}</div>
               <div style={{ fontSize: 12.5, fontWeight: 700, color: color.muted, flex: 1, minWidth: 160 }}>
-                {s.note} · {s.entries.length} {s.key === 'heroes' ? 'heroes' : 'cards'}{s.key !== 'heroes' && s.key !== 'sv' && s.key !== 'backs' ? `, ${copiesOf(s.entries)} in the box` : ''}
+                {s.note} · {s.entries.length} {s.key === 'heroes' ? (s.entries.length === 1 ? 'hero' : 'heroes') : s.entries.length === 1 ? 'card' : 'cards'}{s.key !== 'heroes' && s.key !== 'sv' && s.key !== 'backs' ? `, ${copiesOf(s.entries)} in the box` : ''}
               </div>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))', gap: 10 }}>

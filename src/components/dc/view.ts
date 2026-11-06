@@ -7,7 +7,7 @@ import { SUPER_HEROES, dcCard, dcHero } from '../../data/dcCards'
 import { baseId, frontInst, jldPrintedPower, lentBy, liveLog, printedPower } from '../../utils/dcLogic'
 import { JLD_CHARACTERS, JLD_MAIN_DECK, JLD_STARTERS, jldCardOrNull } from '../../data/dcJldCards'
 import { rwLive, rwStatic } from './rework/face'
-import { revisedCard, revisedView, revisionOf } from '../../data/dcBnRevised'
+import { BN_REVISED_HERO_TEXT, revisedCard, revisedView, revisionOf } from '../../data/dcBnRevised'
 import { BN_HEROES, BN_REVISED_HEROES } from '../../data/dcBnCards'
 
 /** A card as the game on screen has it: in a Blackest Night game, half the base set is revised (data/dcBnRevised.ts). */
@@ -98,7 +98,8 @@ export const heroName = (id: string) => (id ? dcHero(id).name : '')
 const HERO_IDS = new Set([...SUPER_HEROES, ...BN_HEROES, ...BN_REVISED_HEROES, ...JLD_CHARACTERS].map(h => h.id))
 /** The name of a card, a hero or a character (a log entry's source can be any of them). */
 export const anyName = (id: string) => { const b = baseId(id); return HERO_IDS.has(b) && !jldCardOrNull(b) ? dcHero(b).name : dcCard(b).name }
-export const heroText = (id: string) => (id ? dcHero(id).text.replace(/^You go first\.\n/, '') : '')
+/** A hero's ability as the game on screen has it: The Flash and Green Lantern are revised in a Blackest Night game (#273). */
+export const heroText = (id: string) => (id ? ((revisedView() && BN_REVISED_HERO_TEXT[id]) || dcHero(id).text).replace(/^You go first\.\n/, '') : '')
 
 /** The seats for the player strip, from `me`'s point of view. */
 export function seatsOf(st: DcState, me: string, isAway: (id: string) => boolean): Seat[] {

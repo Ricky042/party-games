@@ -12,6 +12,7 @@ import type { DcRules, PromptIn } from './core'
 import { BN_MAIN_DECK, BN_SUPER_VILLAINS } from '../../data/dcBnCards'
 import { BN_DEFENSES, BN_SIMPLE, bnBump, bnBuried, bnDestroyed, bnDiscarded, bnMem, bnPlayed, bnStep, startDraft } from './bn'
 import { revisedPlayed, revisedPrice, revisedStep } from './bnRevised'
+import { revisedIn } from '../../data/dcBnRevised'
 import type { DcBuy } from './core'
 
 /** Ra's al Ghul and seven others */
@@ -104,9 +105,11 @@ function play(st: DcState, pid: string, inst: string) {
   if (c.cost === 2 || c.cost === 3) t.played23 = true
   // Blackest Night's revised Locations: the third of their kind, +2 Power
   revisedPlayed(st, pid, inst)
-  if (heroOn(st, pid, 'greenLantern') && !t.lanternDone) {
+  if (heroOn(st, pid, 'greenLantern')) {
     const names = new Set(t.playedIds.filter(id => dcCard(id).cost >= 1))
-    if (names.size >= 3) { t.lanternDone = true; t.power += 3 }
+    if (!t.lanternDone) { if (names.size >= 3) { t.lanternDone = true; t.power += 3 } }
+    // revised (#273): +1 for each new name past the third
+    else if (revisedIn(st) && c.cost >= 1 && t.playedIds.indexOf(c.id) === t.playedIds.length - 1) t.power += 1
   }
   // what the hero's ability added (High-Tech Hero's +2s are that card's Power, not the hero's)
   log(st, 'play', pid, inst, undefined, { bonus: t.power - heroP0 - hiTechAdd || undefined })
@@ -752,12 +755,18 @@ function defeated(s: DcState, pid: string, sv: string) {
 }
 
 /** The Flash: the first time a card tells you to draw each turn, one more, owed until the card has resolved
- *  (rulebook FAQ: Penguin). */
-function drew(st: DcState, pid: string, n: number) {
+ *  (rulebook FAQ: Penguin). Revised (#273): +1 Power for each card played this turn that has you draw, once a card
+ *  (a Location's draw, a Defense's and the end of the turn's don't count). */
+function drew(st: DcState, pid: string, n: number, source?: string) {
   const t = st.turn
-  if (t && n > 0 && heroOn(st, pid, 'flash') && !t.flashUsed) {
+  if (!t || n <= 0 || !heroOn(st, pid, 'flash')) return
+  if (!t.flashUsed) {
     t.flashUsed = true
     t.flashOwed = true
+  }
+  if (revisedIn(st) && source && t.playedInsts.includes(source) && !isType(source, 'location') && !bnMem(st, 'flash:' + source)) {
+    bnBump(st, 'flash:' + source)
+    t.power += 1
   }
 }
 

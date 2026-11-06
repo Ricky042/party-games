@@ -37,7 +37,29 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 272, date: '2026-11-06',
+    decision: 273, date: '2026-11-06',
+    subject: 'Blackest Night: The Flash and Green Lantern revised, with a speed lane',
+    changes: [
+      {
+        title: 'The draft: The Flash and Green Lantern, revised',
+        was: 'With the base set revised, every lane got cards that pay off but The Flash and Green Lantern: The Flash\'s only perk in a draft was one extra card a turn, and Green Lantern\'s flat +3 fell behind the heroes whose bonus grows.',
+        what: 'Only when the base set is played revised. The Flash: +1 Power for each card you play that tells you to draw, and his extra card as before. Green Lantern: +3 at the third card with a different name costing 1 or more, and +1 more for each new name after it.',
+        tries: [{ label: 'The draft', lab: 'dc', entry: 'bn-draft-speed', look: 'Your pick first: The Flash, Green Lantern, Nightwing, Black Canary and Star Sapphire on the rack. Tap The Flash and Green Lantern to read their new abilities, then PICK one.' }],
+        links: [{ label: 'The cards this patch changed', href: '#/bn-set?patch=273', look: 'Kid Flash and Super Speed under Heroes and Super Powers, The Flash and Green Lantern under Super Heroes, each REVISED with what it printed under it.' }],
+      },
+      {
+        title: 'The speed lane: Kid Flash and Super Speed',
+        was: 'Kid Flash and Super Speed only drew a card: nothing for The Flash or Green Lantern to build towards.',
+        what: 'Kid Flash: draw a card, and +1 Power after two other cards. Super Speed: draw a card and +1 Power (its Defense as printed). Cheap cards that replace themselves, for both heroes.',
+        tries: [
+          { label: 'The Flash', lab: 'dc', entry: 'bn-flash', look: 'Punch 1; Kid Flash draws two (one is The Flash\'s) and +1; Super Speed +1 and +1; the second Kid Flash +1 and +1. 6 Power.' },
+          { label: 'Green Lantern', lab: 'dc', entry: 'bn-green-lantern', look: 'Kid Flash, a Kick +2, Super Speed +1 and Green Lantern\'s +3, Catwoman +3 and +1 more. 10 Power.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 272, hash: '5cb93cd', date: '2026-11-06',
     subject: 'Blackest Night: Nightwing and Black Canary, two heroes for the base set revised',
     changes: [
       {

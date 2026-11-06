@@ -27,6 +27,8 @@ export const BN_REVISED: Record<string, BnRevision> = {
   blueBeetle: { text: '+3 Power\nIf you\'ve already played another Hero this turn, draw a card.\nDefense: You may reveal this card from your hand to avoid an Attack. (It stays in your hand.)' },
   jonnJonnz: { text: '+1 Power\nIf you\'ve already played two other Heroes this turn, play the top card of the Super-Villain stack, then return it to the top of the stack.\n(The First Appearance -- Attack does not happen.)' },
   fastestManAlive: { text: 'Draw two cards.\nIf you\'ve already played three other cards this turn, draw a card.' },
+  // the speed lane (#273): cheap cards that replace themselves, for The Flash and Green Lantern
+  kidFlash: { text: 'Draw a card.\nIf you\'ve already played two other cards this turn, +1 Power.' },
   mera: { text: 'If your discard pile is empty, +4 Power.\nThreshold — +3 Power.\nOtherwise, +2 Power.' },
   supergirl: { text: '+1 Power\nYou may put a Kick card from the Kick stack into your hand.', power: 1 },
   zatannaZatara: { text: '+2 Power\nYou may put up to two cards from your discard pile on top of your deck.', power: 2 },
@@ -41,6 +43,7 @@ export const BN_REVISED: Record<string, BnRevision> = {
   // ── Super Powers ──
   heatVision: { text: '+3 Power. If you\'ve already played two other different Super Powers this turn, +2 more Power.\nYou may destroy a card in your hand or discard pile.' },
   superStrength: { text: '+3 Power. If you\'ve already played another Super Power this turn, +3 more Power.' },
+  superSpeed: { text: 'Draw a card.\n+1 Power\nDefense: You may discard this card to avoid an Attack. If you do, draw two cards.', power: 1 },
   xRayVision: { text: 'You and each foe reveal the top card of your decks. You may play one of the non-Location cards revealed this way this turn, then return it to the top of its owner\'s deck.' },
   // ── Equipment ──
   batSignal: { text: '+2 Power\nPut a Hero from your discard pile into your hand.', power: 2 },
@@ -57,6 +60,18 @@ export const BN_REVISED: Record<string, BnRevision> = {
   darkseid: { text: 'You may destroy two cards in your hand. If you do, +5 Power. Otherwise +3 Power.', firstAppearance: 'Each player discards two random cards unless he reveals a Villain from his hand.' },
   sinestro: { text: 'Reveal the top card of the main deck. If it\'s a Hero, +3 Power and then destroy it.\nOtherwise, put it into your hand.', firstAppearance: 'Each player reveals his hand and discards a random card for each Hero he revealed this way.' },
   blackManta: { text: '+3 Power and draw a card.', firstAppearance: 'Each player discards the top card of his deck. If you discarded a card with cost 1 or more, destroy it.' },
+}
+
+/** Two of the base set's heroes, revised the same way (#273): The Flash and Green Lantern, the two left behind. Their
+ *  effects are in utils/dc/base.ts (drew, play). "You go first." stays: it holds when heroes are dealt. */
+export const BN_REVISED_HERO_TEXT: Record<string, string> = {
+  flash: 'You go first.\n+1 Power for each card you play during your turn that tells you to draw.\nThe first time a card tells you to draw one or more cards during each of your turns, draw an additional card.',
+  greenLantern: 'If you play three or more cards with different names and cost 1 or more during your turn, +3 Power, and +1 more Power for each such card beyond the third.',
+}
+
+/** What each patch to the revised set changed, by hero or card id: the changes lab's card list (/#/bn-set?patch=N). */
+export const BN_PATCHES: Record<number, string[]> = {
+  273: ['flash', 'greenLantern', 'kidFlash', 'superSpeed'],
 }
 
 /** Whether a game plays the base set revised: Blackest Night is in, and the host didn't pick PRINTED (#270). */

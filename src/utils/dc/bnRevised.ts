@@ -63,6 +63,12 @@ export function revisedStep(st: DcState, cont: DcCont, answers?: Record<string, 
       if (!playing) return false
       draw(st, by, already(st, 'fastestManAlive', () => true).length >= 3 ? 3 : 2, inst)
       return true
+    // the speed lane (#273)
+    case 'kidFlash/play':
+      if (!playing) return false
+      draw(st, by, 1, inst)
+      if (already(st, 'kidFlash', () => true).length >= 2) power(1)
+      return true
     case 'mera/play':
       if (!playing) return false
       power(!p!.discard.length ? 4 : threshold(st, by) ? 3 : 2)
@@ -125,6 +131,11 @@ export function revisedStep(st: DcState, cont: DcCont, answers?: Record<string, 
       return true
 
     // ── Super Powers ──
+    case 'superSpeed/play':
+      if (!playing) return false
+      draw(st, by, 1, inst)
+      power(1)
+      return true
     case 'heatVision/play':
       if (!playing) return false
       power(3 + (new Set(already(st, 'heatVision', id => ofType('superPower')(id) && id !== 'heatVision')).size >= 2 ? 2 : 0))

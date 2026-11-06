@@ -47,8 +47,9 @@ export interface DcRules {
   defeated(st: DcState, pid: string, sv: string): void
   /** A card was bought or gained into pid's discard pile, from `from`. */
   gained?(st: DcState, pid: string, inst: string, from?: string): void
-  /** A card told `pid` to draw `n` (after the draw): hero abilities that add to it. */
-  drew?(st: DcState, pid: string, n: number): void
+  /** A card told `pid` to draw `n` (after the draw): hero abilities that add to it. `source` is what drew (a card's
+   *  instance, a Location, a hero). */
+  drew?(st: DcState, pid: string, n: number, source?: string): void
   /** `pid` discarded `inst` from their hand (it's on their discard pile): Blackest Night's Madness and its counts. */
   discarded?(st: DcState, pid: string, inst: string): void
   /** Where a destroyed card goes when the set says (Blackest Night: its owner's Crypt, a Weakness back to its stack,
@@ -186,7 +187,7 @@ export function drawLogged(st: DcState, pid: string, n: number, source?: string)
 /** A card telling `pid` to draw; then the set's hero abilities that add to it (The Flash). */
 export function draw(st: DcState, pid: string, n: number, source?: string) {
   drawLogged(st, pid, n, source)
-  rulesOf(st).drew?.(st, pid, n)
+  rulesOf(st).drew?.(st, pid, n, source)
 }
 
 export function gain(st: DcState, pid: string, inst: string, how: 'buy' | 'gain' | 'silent' = 'gain', where: LogExtra = {}) {
