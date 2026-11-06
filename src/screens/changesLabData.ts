@@ -37,7 +37,20 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 270, date: '2026-11-06',
+    decision: 271, date: '2026-11-06',
+    subject: 'Blackest Night: the full set list, every card revised, new or as printed',
+    changes: [
+      {
+        title: 'The full set list',
+        was: 'The revised cards could be seen only one by one on the parts page, and nothing listed the whole set a Blackest Night game plays.',
+        what: 'A page with every card in a Blackest Night game: the main deck by type (the base set and Blackest Night together, by cost), the Super-Villains, the Black Lantern sides, the Super Heroes and the starters and stacks. Each card is marked REVISED, NEW · BLACKEST NIGHT or AS PRINTED; a revised card shows what the base set printed under its new text. Tap the tallies or the chips to see only one kind.',
+        tries: [],
+        links: [{ label: 'The full set', href: '#/bn-set', look: 'At the top: 29 REVISED, the NEW and AS PRINTED tallies (tap one to filter). Scroll the types; tap a revised card to read it in full, then REVISED | PRINTED under it.' }],
+      },
+    ],
+  },
+  {
+    decision: 270, hash: '01604c1', date: '2026-11-06',
     subject: 'Blackest Night: half the base set revised, with a REVISED mark and a PRINTED option; no attack lets you choose your discard',
     changes: [
       {

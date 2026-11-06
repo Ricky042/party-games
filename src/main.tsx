@@ -36,6 +36,8 @@ const DuelLab = lazy(() => import('./screens/DuelLab'))
 const RwCardsLab = lazy(() => import('./screens/RwCardsLab'))
 // Blackest Night's parts at /#/bn-cards (design_handoff_blackest_night steps 1 to 3).
 const BnCardsLab = lazy(() => import('./screens/BnCardsLab'))
+// Every card a Blackest Night game plays, revised, new or as printed, at /#/bn-set (#271).
+const BnSetList = lazy(() => import('./screens/BnSetList'))
 // Harmonies' own animal cards at /#/harmonies-cards.
 const HarmoniesLab = lazy(() => import('./screens/HarmoniesLab'))
 const HarmoniesCardsLab = lazy(() => import('./screens/HarmoniesCardsLab'))
@@ -61,6 +63,7 @@ function Root() {
   if (hash.startsWith('#/duel-lab')) return <Suspense fallback={null}><DuelLab /></Suspense>
   if (hash.startsWith('#/harmonies-lab')) return <Suspense fallback={null}><HarmoniesLab /></Suspense>
   if (hash.startsWith('#/rework-cards')) return <Suspense fallback={null}><RwCardsLab /></Suspense>
+  if (hash.startsWith('#/bn-set')) return <Suspense fallback={null}><BnSetList /></Suspense>
   if (hash.startsWith('#/bn-cards')) return <Suspense fallback={null}><BnCardsLab /></Suspense>
   if (hash.startsWith('#/harmonies-cards')) return <Suspense fallback={null}><HarmoniesCardsLab /></Suspense>
   if (hash.startsWith('#/labs')) return <Suspense fallback={null}><MotionLabs /></Suspense>

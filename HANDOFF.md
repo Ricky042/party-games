@@ -68,6 +68,7 @@ Built 2026-11-04 from the user's build spec (`docs/data/rework/build-spec.pdf`);
 
 ## Most recent work
 
+- **2026-11-06:** DC: Blackest Night's full set list at `/#/bn-set` (from the changes lab): every card revised, new or as printed (#271).
 - **2026-11-06:** DC: Blackest Night games revise half the base set (26 cards, three First Appearances) so a card that fits your hero's lane beats the biggest card; J'onn nerfed, Doomsday Rises, Locations +2 on the third; every discard an attack forces is random; our own REVISED mark; the lobby picks REVISED or PRINTED base cards (#270). Next: play it on phones and tune.
 - **2026-11-06:** DC: Blackest Night: Rise shown step by step (pile, hand, table, Crypt), Surveil's flight into the pile redone, Book of the Black's Crypt cards bigger on short phones (#269).
 - **2026-11-06:** DC: Blackest Night after the user tried it: eleven names that repeated the base set or JLD replaced (new pictures), READ, Look at the table and ↶ Undo on Surveil, the Crypt picker and choices, bigger Crypt cards, the flip waits for its button (#267). Waiting on design: a calmer lobby, back to hand and what you bought on the rack's bar, emotes for the four new heroes.

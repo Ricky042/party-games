@@ -99,7 +99,9 @@ within itself (and meet the graveyard a little), and no attack lets its target c
 - **Where:** the text in `src/data/dcBnRevised.ts` (`BN_REVISED`), the effects in `src/utils/dc/bnRevised.ts`
   (`revisedStep`, asked before the printed card; `revisedPlayed` for the Locations; `revisedPrice` for Lasso of Truth),
   tests in `bnRevised.test.ts`. Faces read the revision while `setRevisedView` is on (DcGameScreen and DcEndScreen set
-  it from `revisedIn`; the cards lab at `/#/bn-cards` shows all of them).
+  it from `revisedIn`; the cards lab at `/#/bn-cards` shows all of them). **The full set list** at `/#/bn-set` (linked from
+  the changes lab, #271) lists every card a Blackest Night game plays, by type, each marked REVISED, NEW or AS PRINTED,
+  with a revised card's printed text under its new one; it reads the data files, so it stays true by itself.
 - **The mark (the user asked us to make it, no design round):** a lantern-violet corner folded down at the top right of
   the text on tiles, rows and minis; a tilted REVISED sticker in Bangers across the foot of a full cover's picture;
   REVISED | PRINTED under a revised card read in full (the side switch's look). Blackest Night's own cards never carry
