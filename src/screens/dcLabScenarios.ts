@@ -490,6 +490,30 @@ export const SCENARIOS: LabScenario[] = [
     build: () => { const s = bnTable(); P(s, 'p0').hero = 'bnBlackRacer'; P(s, 'p0').hand = ['bnBlackPowerBattery#50', 'superStrength#50', 'bnHawk#50', 'bnDove#50', 'punch#50']; return s },
     steps: [play('p0', 'bnBlackPowerBattery#50', 400), answer('p0', ['superStrength#50']), play('p0', 'bnHawk#50', 1400), answer('p0', ['bnDove#50'])],
   },
+  {
+    id: 'bn-revised', title: '55 · The base set, revised (Heroes lane)', me: 'p0',
+    note: 'Blackest Night revises half the base set (#270): the violet corner on each revised card, REVISED on a card read in full with REVISED | PRINTED under it. The Watchtower is out: two Catwomen (+2, then +3), the first draws; J\'onn J\'onnz is the third Hero (+1, The Watchtower +2) and, after two other Heroes, plays Ra\'s al Ghul (+3). Doomsday waits in the pile with RISE.',
+    build: () => {
+      const s = bnTable()
+      P(s, 'p0').hero = 'aquaman'
+      P(s, 'p0').hand = ['catwoman#50', 'catwoman#51', 'jonnJonnz#50', 'superStrength#50', 'lassoOfTruth#50']
+      P(s, 'p0').locations = ['watchtower#50']
+      P(s, 'p0').discard = ['doomsday#50', 'punch#60']
+      return s
+    },
+    steps: [play('p0', 'catwoman#50', 600), play('p0', 'catwoman#51'), play('p0', 'jonnJonnz#50', 1200)],
+  },
+  {
+    id: 'bn-bane', title: '56 · Bane, revised: a random discard', me: 'p1',
+    note: 'Blackest Night\'s rule for discards (#270): Bane is +2 and each foe discards a random card. On Sam\'s phone: the attack comes, TAKE IT, and a random card goes to the pile, with nothing to choose (Black Mask, if it\'s the one, gives nothing: it\'s not Sam\'s turn).',
+    build: () => {
+      const s = bnTable()
+      P(s, 'p0').hand = ['bane#50']
+      P(s, 'p1').hand = ['bnBlackMask#51', 'kick#51', 'punch#51', 'vulnerability#51']
+      return s
+    },
+    steps: [play('p0', 'bane#50', 600)],
+  },
 ]
 
 /** Frames 5a, 5b: Crypts round the table (one empty), and the card that plays from them in your hand. */

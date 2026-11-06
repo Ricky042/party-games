@@ -23,6 +23,7 @@ import { RwTheme } from '../components/dc/rework/theme'
 import { RwBreakdown, RwEndView } from '../components/dc/rework/RwEnd'
 import type { EndGroup, EndRow } from '../components/dc/rework/RwEnd'
 import { RwReadView } from '../components/dc/rework/RwViews'
+import { revisedIn, setRevisedView } from '../data/dcBnRevised'
 import { rwSeatHero } from '../components/dc/emotes/rwEmotes'
 
 type GameHook = ReturnType<typeof useGame>
@@ -36,6 +37,8 @@ const CONFETTI = ['#1c7abb', '#da4339', '#f4cd4b', '#8c3287']
  */
 export function DcEndScreen({ game }: { game: GameHook }) {
   const { dcGameState: gs, myPlayerId: me, dcAmHost, updateRoomPaths, leaveGame, closeRoom } = game
+  // the faces read the revised base set in a Blackest Night game (data/dcBnRevised.ts)
+  setRevisedView(revisedIn(gs))
   const [confirming, setConfirming] = useState<'leave' | 'close' | null>(null)
   // table talk plays on here too, over the final count (final_A/dc-chat §2): received only, the strip isn't drawn
   const talk = useTableTalk({ talk: game.dcTalk, me, turn: '', chatOnScreen: false, noTip: true })

@@ -19,7 +19,27 @@ function Sides({ card, ink }: { card: CardFaceData; ink: string }) {
   return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, flex: 'none' }}><TwoSidesMark size={11} color={ink} />{card.bl.side === 'back' ? 'BL side' : '2 sides'}</span>;
 }
 
-const hasRise = (card: CardFaceData) => card.id.startsWith('bn') && /\bRise\./.test(card.text);
+const hasRise = (card: CardFaceData) => (card.id.startsWith('bn') || !!card.revised?.rise) && /\bRise\./.test(card.text);
+
+/** Blackest Night's revised base set (our own mark, the user's ask, #270): a lantern-violet corner folded down at the
+ *  top right of the text, an ink crease, no words (tiles, rows, minis). */
+export function RevisedFold({ size = 13 }: { size?: number }) {
+  return (
+    <svg aria-hidden width={size} height={size} viewBox="0 0 14 14" style={{ position: 'absolute', top: 0, right: 0, zIndex: 1, pointerEvents: 'none' }}>
+      <path d="M0 0H14V14Z" fill={color.lantern} />
+      <path d="M0 0L14 14" stroke={color.ink} strokeWidth={1.6} />
+    </svg>
+  );
+}
+
+/** The full cover's REVISED sticker: lantern violet, Bangers, an ink border and shadow, tilted, across the picture's
+ *  foot at the right (#270). */
+export function RevisedSticker() {
+  return (
+    <div aria-hidden style={{ position: 'absolute', right: 10, top: -15, zIndex: 1, transform: 'rotate(-4deg)', background: color.lantern, color: color.white,
+      border: '1.5px solid ' + color.ink, boxShadow: '2px 2px 0 ' + color.ink, padding: '3px 8px 1px', fontFamily: font.display, fontSize: 15, letterSpacing: '.07em', lineHeight: 1, pointerEvents: 'none' }}>REVISED</div>
+  );
+}
 
 /** Justice League Dark (README §1): card names are always one line, from the drawn size down to a floor, then an
  *  ellipsis. Bangers is about .45em a letter; `width` is the room the name has. */
@@ -195,7 +215,7 @@ function keywordTags(line: string, th?: CardFaceData['threshold']): React.ReactN
 /** The full cover's reminders (Blackest Night only, never on tiles, rows or minis): a dashed rule, then one line per
  *  keyword the card has. */
 function Reminders({ card }: { card: CardFaceData }) {
-  if (!card.id.startsWith('bn')) return null
+  if (!card.id.startsWith('bn') && !card.revised) return null
   const t = card.text
   const lines: [string, string][] = []
   if (/[Ss]urveil/.test(t)) lines.push(['Surveil N:', 'look at the top N cards of your deck. Put any into your discard pile, the rest back on top in any order.'])
@@ -250,7 +270,8 @@ export function CardFace(p: CardFaceProps) {
             {back ? <Keyline /> : null}
             {dark ? <div style={{ ...costBox(26, 26, 18, 2, L.tf), position: 'absolute', left: 0, top: 0, borderBottom: '2px solid ' + L.edge }}>{card.cost}</div> : null}
           </div>
-          <div style={{ flex: 1, minWidth: 0, padding: '5px 7px', display: 'flex', flexDirection: 'column', gap: 3, overflow: 'hidden' }}>
+          <div style={{ position: 'relative', flex: 1, minWidth: 0, padding: '5px 7px', display: 'flex', flexDirection: 'column', gap: 3, overflow: 'hidden' }}>
+            {card.revised ? <RevisedFold /> : null}
             <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 'clamp(' + size.rulesTile + 'px, 9cqh, 19px)', lineHeight: 1.15, color: L.ink, minHeight: 0, overflow: 'hidden' }}><CardText text={card.text} gap="0.35em" threshold={card.threshold} /></div>
             <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.body, fontWeight: 600, fontSize: 'clamp(' + size.meta + 'px, 7cqh, 14px)', lineHeight: 1, color: L.meta, whiteSpace: 'nowrap', overflow: 'hidden' }}>
               <TypeMark type={card.type} />
@@ -281,7 +302,8 @@ export function CardFace(p: CardFaceProps) {
           <CardArt cardId={card.id} type={card.type} iconSize={52} fit style={{ position: 'absolute', inset: 0 }} />
           {back ? <Keyline /> : null}
         </div>
-        <div style={{ flex: 1, minWidth: 0, padding: readOnly ? '3px 8px' : '4px 8px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 3, overflow: 'hidden', color: back ? color.card : L.ink }}>
+        <div style={{ position: 'relative', flex: 1, minWidth: 0, padding: readOnly ? '3px 8px' : '4px 8px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 3, overflow: 'hidden', color: back ? color.card : L.ink }}>
+          {card.revised ? <RevisedFold /> : null}
           {readOnly ? (
             // Read-only rows (watching another turn) are 42-60 high: three lines were cut off at the bottom, so the type
             // and VP sit beside the name and the ability has the second line.
@@ -341,6 +363,7 @@ export function CardFace(p: CardFaceProps) {
         <div style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex' }}>
           <CardArt cardId={card.id} type={card.type} iconSize={56} dot={5} style={{ flex: 1, minHeight: 0 }} />
           {back ? <Keyline /> : null}
+          {card.revised ? <RevisedFold size={11} /> : null}
         </div>
         {hasRise(card) && p.riseBand !== false ? (
           <div style={{ flex: 'none', height: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 3, background: color.lantern, color: color.white, borderTop: '2px solid ' + L.edge,
@@ -377,7 +400,8 @@ export function CardFace(p: CardFaceProps) {
           <div style={{ fontFamily: font.display, fontSize: card.name.length > 18 ? 28 : size.fullName, lineHeight: 0.9, letterSpacing: '.03em', color: color.card }}>{card.name}</div>
         </div>
       ) : null}
-      <div style={{ flex: 'none', padding: '8px 11px 10px', display: 'flex', flexDirection: 'column', gap: 5, color: L.ink }}>
+      <div style={{ position: 'relative', flex: 'none', padding: '8px 11px 10px', display: 'flex', flexDirection: 'column', gap: 5, color: L.ink }}>
+        {card.revised ? <RevisedSticker /> : null}
         {back ? null : <div style={{ fontFamily: font.display, fontSize: card.name.length > 18 ? 28 : size.fullName, lineHeight: 0.9, letterSpacing: '.03em', ...(dark ? oneLine(card.name, '280px', 30, 16) : {}) }}>{card.name}</div>}
         {card.banner ? <Banner text={card.banner} /> : null}
         <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: fullTextSize(card.text), lineHeight: 1.2, ...(L.tf ? { background: night.tfBox, border: '1.5px solid ' + night.mystic, borderRadius: 4, padding: '8px 10px 9px' } : {}) }}><CardText text={card.text} threshold={card.threshold} /></div>

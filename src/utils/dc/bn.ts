@@ -6,9 +6,10 @@
 //   the heroes (The Atom, Hawkman, Star Sapphire, The Black Racer), the Locations, each card's effect, its First Appearances and the
 //   hero draft (the first to pick plays last).
 // What it remembers of a turn is in `turn.mem` (keys with '#' written '_' for Firebase): `pile` (cards played from the
-// discard pile), `mera`, `deadman`, `pit`, `coast` (each once a turn).
+// discard pile), `mera`, `deadman`, `pit`, `coast` (each once a turn), `lasso` (the revised Lasso of Truth's uses).
 import type { DcAnswer, DcCont, DcLogEntry, DcOp, DcState } from '../../types/dc'
 import { BN_HEROES } from '../../data/dcBnCards'
+import { BN_REVISED, revisedIn } from '../../data/dcBnRevised'
 import { SUPER_HEROES } from '../../data/dcCards'
 import {
   P, answersOf, ask, attack, baseId, beginTurn, canAct, cardOf, clone, dataList, destroy, discardCard, draw, everyoneFrom,
@@ -22,6 +23,9 @@ import type { DcAbility } from './jld'
 
 const memKey = (k: string) => k.replace(/#/g, '_')
 const mem = (st: DcState, k: string) => st.turn?.mem?.[memKey(k)] ?? 0
+/** The turn's memory, for the revised base set (bnRevised.ts). */
+export const bnMem = mem
+export function bnBump(st: DcState, k: string) { bump(st, k) }
 function bump(st: DcState, k: string) {
   const t = turnOf(st)
   t.mem = { ...(t.mem ?? {}), [memKey(k)]: mem(st, k) + 1 }
@@ -39,6 +43,9 @@ const drawAfter = (st: DcState, pid: string, src: string) => st.queue.unshift({ 
 /** The Threshold line: 7 cards in the discard pile, 5 with Sector 666. */
 export const thresholdLine = (st: DcState, pid: string) => (locationOf(st, pid, 'bnSector666') ? 5 : 7)
 export const threshold = (st: DcState, pid: string) => P(st, pid).discard.length >= thresholdLine(st, pid)
+
+/** Rise on a card in this game: Blackest Night's own, and Doomsday revised (data/dcBnRevised.ts). */
+export const hasRise = (st: DcState, inst: string) => !!cardOf(inst).rise || (revisedIn(st) && !!BN_REVISED[baseId(inst)]?.rise)
 
 /** Every card in every player's Crypt. */
 export const crypts = (st: DcState) => st.seatOrder.flatMap(id => P(st, id).crypt ?? [])
@@ -117,7 +124,7 @@ function surveil(st: DcState, pid: string, n: number, src: string, then?: DcCont
 export function bnAbilities(st: DcState, pid: string): DcAbility[] {
   if (!st.bn || !canAct(st, pid)) return []
   const p = P(st, pid)
-  return [...new Set(p.discard)].filter(c => cardOf(c).rise)
+  return [...new Set(p.discard)].filter(c => hasRise(st, c))
     .map(c => ({ key: `rise:${c}`, source: c, label: `Rise: discard a card to play ${cardOf(c).name}`, ready: p.hand.length > 0 }))
 }
 
@@ -225,8 +232,14 @@ export function bnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAns
   const hits = dataList(cont, 'hits')
   const each = (fn: (f: string) => PromptIn | null) => Object.fromEntries(hits.map(f => [f, fn(f)]).filter((x): x is [string, PromptIn] => !!x[1]))
   const goOn = (step: string) => ({ card: cont.card, step, by, data: { hits } })
-  const discardOne = (text: string) => ask(st, cont.card, by,
-    each(f => (P(st, f).hand.length ? { kind: 'choose', min: 1, max: 1, cards: [...P(st, f).hand], text, verb: 'DISCARD' } : null)), goOn('discarded'))
+  /** n random cards from pid's hand, discarded */
+  const discardRandom = (pid: string, n: number) => {
+    for (let i = 0; i < n; i++) {
+      const hand = P(st, pid).hand
+      if (!hand.length) return
+      discardCard(st, pid, hand[Math.floor(rand(st) * hand.length)])
+    }
+  }
   const mine = (from: 'hand' | 'discard' | 'both') => (p ? (from === 'hand' ? [...p.hand] : from === 'discard' ? [...p.discard] : [...p.hand, ...p.discard]) : [])
   const th = by ? threshold(st, by) : false
   const binned = (cont.data?.binned as number) ?? 0
@@ -433,19 +446,15 @@ export function bnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAns
       power(2)
       if (th) attack(st, by, 'bnHectorHammond', foesOf(st, by), 'hit')
       return true
+    // a random card: no attack lets its target choose what to throw away (the rule for discards, #270)
     case 'bnHectorHammond/hit':
     case 'bnBlMartianManhunter/hit':
     case 'bnCountVertigo/fear':
-      discardOne(`${cardOf(cont.card).name}: discard a card.`)
-      return true
-    case 'bnHectorHammond/discarded':
-    case 'bnBlMartianManhunter/discarded':
-    case 'bnCountVertigo/discarded':
-      for (const [f, a] of Object.entries(answersOf(cont, answers))) discardPicked(f, a.cards)
+      for (const f of hits) discardRandom(f, 1)
       return true
     case 'bnLifeDrain/play': power(th ? 4 : 1); return true
     case 'bnBlueLanternRing/play': power(2); if (th) draw(st, by, 1, inst); return true
-    case 'bnResurrection/play': power(Math.min(4, mine('discard').filter(c => cardOf(c).rise).length)); return true
+    case 'bnResurrection/play': power(Math.min(4, mine('discard').filter(c => hasRise(st, c)).length)); return true
     case 'bnLyssaDrak/play': power(3); if (th) draw(st, by, 2, inst); return true
     case 'bnNecromancy/play':
       power(2)
@@ -501,10 +510,7 @@ export function bnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAns
       for (const [f, a] of Object.entries(answersOf(cont, answers))) for (const c of a.cards) if (remove(P(st, f).hand, c)) destroy(st, f, c, 'hand')
       return true
     case 'bnBlMaxLord/fa':
-      ask(st, 'bnBlMaxLord', '', each(f => (P(st, f).hand.length ? { kind: 'choose', min: Math.min(2, P(st, f).hand.length), max: Math.min(2, P(st, f).hand.length), cards: [...P(st, f).hand], text: 'Black Lantern Max Lord appears: discard two cards.', verb: 'DISCARD' } : null)), goOn('fa2'))
-      return true
-    case 'bnBlMaxLord/fa2':
-      for (const [f, a] of Object.entries(answersOf(cont, answers))) discardPicked(f, a.cards)
+      for (const f of hits) discardRandom(f, 2)
       return true
     case 'bnNekron/fa': {
       const topOf = (f: string) => { const hand = P(st, f).hand; const most = Math.max(...hand.map(c => cardOf(c).cost)); return hand.filter(c => cardOf(c).cost === most) }

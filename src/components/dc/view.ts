@@ -7,12 +7,16 @@ import { SUPER_HEROES, dcCard, dcHero } from '../../data/dcCards'
 import { baseId, frontInst, jldPrintedPower, lentBy, liveLog, printedPower } from '../../utils/dcLogic'
 import { JLD_CHARACTERS, JLD_MAIN_DECK, JLD_STARTERS, jldCardOrNull } from '../../data/dcJldCards'
 import { rwLive, rwStatic } from './rework/face'
+import { revisedCard, revisedView, revisionOf } from '../../data/dcBnRevised'
+
+/** A card as the game on screen has it: in a Blackest Night game, half the base set is revised (data/dcBnRevised.ts). */
+const shownCard = (id: string) => (revisedView() ? revisedCard(dcCard(id)) : dcCard(id))
 
 /** A card's printed text on one line. Tiles and rows drop a base-set Location's first sentence (it's the same on all
  *  five); Justice League Dark's cards drop the blue banner (shown on its own) and the starter-deck notes, and short
  *  faces drop "Ongoing:" and a Nemesis's First Appearance (it has happened by the time anyone reads it in a pile). */
-export function textOf(id: string, short = false): string {
-  const c = dcCard(id)
+export function textOf(id: string, short = false, printed = false): string {
+  const c = printed ? dcCard(id) : shownCard(id)
   let lines = c.text.split('\n')
   if (short && c.type === 'location' && !c.edition) lines = lines.filter(l => l.startsWith('Ongoing')).map(l => l.replace(/^Ongoing: /, ''))
   if (c.edition) {
@@ -36,10 +40,13 @@ export function faceOf(instOrId: string, short = true): CardFaceData {
   }
   const c = dcCard(id)
   if (c.rw) return rwFaceOf(c)
-  const pw = c.edition ? jldPrintedPower(c.id) : printedPower(c.id)
+  // Blackest Night's revised base set: its text, its own +N, and the printed text for the card view's switch
+  const rev = revisedView() ? revisionOf(c.id) : undefined
+  const pw = rev ? rev.power : c.edition ? jldPrintedPower(c.id) : printedPower(c.id)
   const from = c.transformed ? baseVersionName(c.id) : undefined
   return {
     id: c.id, name: c.name, type: c.type, cost: c.cost, vp: c.vp ?? '*', text: textOf(c.id, short),
+    ...(rev ? { revised: { printed: textOf(c.id, short, true), ...(rev.rise ? { rise: true } : {}) } } : {}),
     ...(c.superVillain ? { superVillain: true } : {}),
     ...(pw !== undefined ? { power: pw } : {}),
     ...(c.transformed ? { transformed: true, ...(from ? { from } : {}) } : {}),
@@ -221,7 +228,7 @@ const RW_FA_WORD: Record<RwFa['op'], (f: RwFa) => string> = {
 
 /** The attack's words: a card's "Attack:" line, or a Super-Villain's First Appearance. */
 export function attackText(cardId: string, fa: boolean): string {
-  const c = dcCard(cardId)
+  const c = shownCard(cardId)
   if (fa) return (c.firstAppearance ?? '').replace(/\bhis\b/g, 'their').replace(/\bhe\b/g, 'they')
   const line = c.text.split('\n').find(l => l.startsWith('Attack:')) ?? c.text
   return line.replace(/^Attack: /, '').replace(/\bhis\b/g, 'their')

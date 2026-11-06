@@ -42,7 +42,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
     if (next) await updateRoomPaths(dcPatch(gs, next))
   }
   // the base set's: Blackest Night shuffled in (always drafted), and the hero draft
-  async function chooseBase(o: { bn?: boolean; draft?: boolean }) {
+  async function chooseBase(o: { bn?: boolean; draft?: boolean; printed?: boolean }) {
     if (!gs || !dcAmHost) return
     const next = setDcBaseOptions(gs, o)
     if (next) await updateRoomPaths(dcPatch(gs, next))
@@ -134,7 +134,8 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
           <Label note={dcAmHost ? `Tap any number · ${added} added` : 'The host adds sets'}>ADD TO THE BASE GAME</Label>
           <div style={{ flex: 'none', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             <AddOn name="BLACKEST NIGHT" line="The dead rise. Your discard pile is a second hand." added={!!gs.bn} tight={tight} readOnly={!dcAmHost}
-              onToggle={() => void chooseBase({ bn: !gs.bn })} />
+              onToggle={() => void chooseBase({ bn: !gs.bn })}
+              extra={gs.bn ? <BaseCards tight={tight} printed={!!gs.bnPrinted} readOnly={!dcAmHost} onPick={printed => void chooseBase({ printed })} /> : undefined} />
             <AddOn name="TASK FORCE X" line="Everyone is expendable." soon tight={tight} />
             <AddOn name="LEGION OF DOOM" line="The Hall of Doom votes." soon tight={tight} />
             <AddOn name="APOKOLIPS" line="Darkseid’s law binds everyone." soon tight={tight} />
@@ -218,14 +219,39 @@ function GameSwitch({ jld, readOnly, onPick }: { jld: boolean; readOnly: boolean
 }
 
 /** One tile of the add-on shelf: added (ink border and header, gold ✓), not added (+), or coming soon (dashed). */
-function AddOn({ name, line, added, soon, tight, readOnly, onToggle }: {
+/** Blackest Night's base cards, under its entry while it's added (#270, the user's ask, drawn without a design round):
+ *  REVISED (lantern, the revised base set) | PRINTED (ink, as printed), the read view's REVISED | PRINTED in small. */
+function BaseCards({ tight, printed, readOnly, onPick }: { tight: boolean; printed: boolean; readOnly: boolean; onPick: (printed: boolean) => void }) {
+  const half = (p: boolean): React.CSSProperties => {
+    const on = printed === p
+    return {
+      flex: 1, minWidth: 0, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 3, border: 0, padding: '0 4px',
+      fontFamily: font.display, fontSize: 14, letterSpacing: '.04em', lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden',
+      background: on ? (p ? color.ink : color.lantern) : color.white, color: on ? color.white : color.ink, cursor: readOnly ? 'default' : 'pointer',
+    }
+  }
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 3, padding: '0 8px 8px' }}>
+      {tight ? null : <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10, letterSpacing: '.07em', color: color.muted }}>BASE SET CARDS</span>}
+      <div role="radiogroup" aria-label="Base set cards" style={{ display: 'flex', border: '2px solid ' + color.ink, borderRadius: 4, overflow: 'hidden', opacity: readOnly ? 0.7 : 1 }}>
+        <button type="button" role="radio" aria-checked={!printed} disabled={readOnly} onClick={() => onPick(false)} style={{ ...half(false), borderRight: '2px solid ' + color.ink }}>REVISED</button>
+        <button type="button" role="radio" aria-checked={printed} disabled={readOnly} onClick={() => onPick(true)} style={half(true)}>PRINTED</button>
+      </div>
+    </div>
+  )
+}
+
+function AddOn({ name, line, added, soon, tight, readOnly, onToggle, extra }: {
   name: string; line: string; added?: boolean; soon?: boolean; tight: boolean; readOnly?: boolean; onToggle?: () => void
+  /** under the entry, inside its box (Blackest Night's REVISED | PRINTED) */
+  extra?: React.ReactNode
 }) {
   const tap = !soon && !readOnly && onToggle
   return (
+    <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', background: color.card, borderRadius: 5, overflow: 'hidden',
+      border: (added ? 3 : 2) + 'px ' + (soon ? 'dashed' : 'solid') + ' ' + color.ink, boxShadow: soon ? 'none' : shadow.tile }}>
     <button type="button" aria-pressed={soon ? undefined : !!added} disabled={!tap} onClick={tap ? onToggle : undefined}
-      style={{ minWidth: 0, padding: 0, textAlign: 'left', display: 'flex', flexDirection: 'column', background: color.card, color: color.ink, borderRadius: 5, overflow: 'hidden',
-        border: (added ? 3 : 2) + 'px ' + (soon ? 'dashed' : 'solid') + ' ' + color.ink, boxShadow: soon ? 'none' : shadow.tile, cursor: tap ? 'pointer' : 'default' }}>
+      style={{ minWidth: 0, padding: 0, textAlign: 'left', display: 'flex', flexDirection: 'column', background: 'transparent', color: color.ink, border: 0, cursor: tap ? 'pointer' : 'default' }}>
       <div style={{ flex: 'none', alignSelf: 'stretch', height: 34, display: 'flex', alignItems: 'center', gap: 4, padding: '0 5px 0 7px', background: added ? color.ink : 'transparent', color: added ? color.card : color.ink,
         borderBottom: (soon ? '2px dashed ' : '2px solid ') + color.ink }}>
         {added ? <LanternRingMark size={14} /> : null}
@@ -242,6 +268,8 @@ function AddOn({ name, line, added, soon, tight, readOnly, onToggle }: {
         </span>
       </div>
     </button>
+    {extra}
+    </div>
   )
 }
 

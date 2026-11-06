@@ -1,6 +1,6 @@
 # DC Comics Deck-Building Game
 
-The base set (Cryptozoic), 2–5 players, no bots. Our own expansion for it, Blackest Night (a graveyard set: Rise, Surveil, Threshold, the Crypt), is added on the lobby's shelf (`docs/games/dc-blackest-night.md`); the lobby picks BASE GAME or JUSTICE LEAGUE DARK, and HERO DRAFT is a switch for the base game. A second set, Justice League Dark, plays in the same screens (`docs/games/dc-jld.md`). The Rework (`docs/games/dc-rework.md`) is a game of its own run by this engine and, for now, these screens. Built from `design_handoff_party_games/final_A/dc/HANDOFF_DC.md`
+The base set (Cryptozoic), 2–5 players, no bots. Our own expansion for it, Blackest Night (a graveyard set: Rise, Surveil, Threshold, the Crypt), is added on the lobby's shelf (`docs/games/dc-blackest-night.md`; with it, half the base set's cards play revised, #270); the lobby picks BASE GAME or JUSTICE LEAGUE DARK, and HERO DRAFT is a switch for the base game. A second set, Justice League Dark, plays in the same screens (`docs/games/dc-jld.md`). The Rework (`docs/games/dc-rework.md`) is a game of its own run by this engine and, for now, these screens. Built from `design_handoff_party_games/final_A/dc/HANDOFF_DC.md`
 (the "Newsstand" direction; brief in `docs/briefs/dc.md`). Decision: #135.
 
 **It has its own look, not Direction A:** newsprint, ink, Bangers and Archivo Narrow, its own motion

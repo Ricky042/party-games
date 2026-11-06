@@ -53,8 +53,9 @@ import { dcCard } from '../data/dcCards'
 import {
   answerDc, attackOn, baseId, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
   settleDc, superVillainCost, trackSettler, dcAbilities, activateDcAbility, transformReady, transformSource, vpOf, waitingOn,
-  pipsPlayed, priceOf, draftOf, draftPool, threshold, thresholdLine,
+  pipsPlayed, priceOf, draftOf, draftPool, hasRise, threshold, thresholdLine,
 } from '../utils/dcLogic'
+import { revisedIn, setRevisedView } from '../data/dcBnRevised'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -88,6 +89,8 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
   /** the tutorial (/#/tutorials/dc) waits for this: no beat playing */
   onSettled?: (settled: boolean) => void }) {
   const { dcGameState: gs, myPlayerId: me } = game
+  // the faces read the revised base set in a Blackest Night game (data/dcBnRevised.ts), before anything is drawn
+  setRevisedView(revisedIn(gs))
   const motion = useDcMotion({
     log: gs?.log, me, seats: gs?.seatOrder ?? [],
     face: inst => (gs?.set === 'rework' ? rwFace(gs, gs.turn?.pid ?? me, inst) : faceOf(inst)), isWeakness: inst => baseId(inst).startsWith('weakness'),
@@ -801,8 +804,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const top = gs.superVillains[0]
     return {
       slots: gs.lineUp.map((c, i) => {
-        if (rework && c) {
-          // the Rework: the price after pips and discounts, on the card's cost box
+        if ((rework || gs.bn) && c) {
+          // the Rework: the price after pips and discounts, on the card's cost box (Blackest Night: Lasso of Truth's)
           const price = priceOf(gs, { from: 'lineUp', inst: c }) ?? cardOf(c).cost
           return { kind: 'card' as const, card: { ...faceOf(c), cost: price }, affordable: mine && price <= t.power, need: price - t.power }
         }
@@ -1538,7 +1541,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const c = zoom.inst
     const inHand = zoom.from === 'hand' && p.hand.includes(c)
     const inLine = zoom.from === 'lineUp' && gs.lineUp.includes(c)
-    const cost = rework && inLine ? priceOf(gs, { from: 'lineUp', inst: c }) ?? cardOf(c).cost : cardOf(c).cost
+    const cost = (rework || gs.bn) && inLine ? priceOf(gs, { from: 'lineUp', inst: c }) ?? cardOf(c).cost : cardOf(c).cost
     const isKick = zoom.from === 'kick'
     const isSv = zoom.from === 'superVillain' && gs.superVillains[0] === c && gs.svFaceUp
     const price = isSv ? superVillainCost(gs) ?? cost : cost
@@ -1704,7 +1707,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         discardTop={p.discard.length ? faceOf(p.discard[p.discard.length - 1]) : null} rackNew={jld ? rackNew : 0}
         locations={locations} onLocation={openLocation} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo}
         underHero={underCards} onUnder={readUnder} handScroll={handScroll}
-        pileRail={gs.bn ? <PileRail discard={p.discard.length} line={thresholdLine(gs, me)} rise={p.discard.filter(c => cardOf(c).rise).length} crypt={(p.crypt ?? []).length}
+        pileRail={gs.bn ? <PileRail discard={p.discard.length} line={thresholdLine(gs, me)} rise={p.discard.filter(c => hasRise(gs, c)).length} crypt={(p.crypt ?? []).length}
           onPile={() => setPileOpen(true)} onCrypt={() => setSheet({ kind: 'piles', tab: 'crypt' })} /> : undefined} />
     )
     // The page you're turning to slides over the one you're leaving, which stays drawn underneath (taps off) until it's

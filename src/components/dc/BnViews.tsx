@@ -114,7 +114,7 @@ export function DiscardSheet(p: {
   cards: PileCard[]; line: number; mine: boolean; canRise: boolean; handCount: number
   onRise: (key: string) => void; onRead: (key: string) => void; onClose: () => void; onUndo?: () => void
 }) {
-  const rise = p.cards.filter(c => /\bRise\./.test(c.card.text) && c.card.id.startsWith('bn'))
+  const rise = p.cards.filter(c => /\bRise\./.test(c.card.text) && (c.card.id.startsWith('bn') || !!c.card.revised?.rise))
   const rest = p.cards.filter(c => !rise.includes(c))
   const n = p.cards.length
   const on = n >= p.line

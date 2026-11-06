@@ -492,6 +492,9 @@ export interface DcState {
   /** top is index 0 */
   superVillains: string[]
   /** whether the top Super-Villain is face up (it's flipped at the end of the turn it's defeated in) */
+  /** with Blackest Night: the base set's cards as printed, not revised (data/dcBnRevised.ts; the lobby's REVISED |
+   *  PRINTED on the Blackest Night entry, #270) */
+  bnPrinted?: true
   svFaceUp: boolean
   destroyed: string[]
 

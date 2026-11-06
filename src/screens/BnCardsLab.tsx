@@ -1,6 +1,7 @@
 // Blackest Night's parts at /#/bn-cards: the check for design_handoff_blackest_night's steps 1 to 3 (CLAUDE_CODE_PROMPT).
 // The three new colours and the seven marks at 12, 16 and 24 px; keyword tags at every size (frames 7a, 7d); the Black
-// Lantern sides and two-sided cards (7b, 7c), with READ IN FULL opening the real read view and its side switch.
+// Lantern sides and two-sided cards (7b, 7c), with READ IN FULL opening the real read view and its side switch. Then the
+// base set as Blackest Night games revise it (#270): every revised card, the REVISED marks, and REVISED | PRINTED.
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { color } from '../components/dc/tokens'
@@ -9,6 +10,9 @@ import { CardFace } from '../components/dc/CardFace'
 import { CardView } from '../components/dc/Views'
 import { faceOf } from '../components/dc/view'
 import type { CardFaceData } from '../components/dc/types'
+import { BN_REVISED, setRevisedView } from '../data/dcBnRevised'
+
+const REVISED_IDS = Object.keys(BN_REVISED)
 
 const f = (id: string, extra: Partial<CardFaceData> = {}): CardFaceData => ({ ...faceOf(id + '#0'), ...extra })
 const full = (id: string): CardFaceData => faceOf(id + '#0', false)
@@ -29,6 +33,8 @@ function Row({ name, mark, ground }: { name: string; mark: (size: number) => Rea
 }
 
 export default function BnCardsLab() {
+  // the lab is a Blackest Night table: the base set's cards show revised (data/dcBnRevised.ts)
+  setRevisedView(true)
   const [reading, setReading] = useState<string | null>(null)
   if (reading) return <CardView card={full(reading)} where="THE LAB · READ IN FULL" power={0} onBack={() => setReading(null)} action={{ label: 'Buy for ' + full(reading).cost, onPress: () => setReading(null) }} />
   const tile = (card: CardFaceData) => <div style={{ width: 180, height: 118, display: 'flex' }}><CardFace card={card} variant="tile" style={{ flex: 1 }} /></div>
@@ -88,6 +94,25 @@ export default function BnCardsLab() {
       <div style={H}>Full covers · tap to read</div>
       <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'flex-start' }}>
         {(['bnSuperboy', 'bnHawk', 'bnBlHawk', 'bnScytheOfNekron']).map(id => (
+          <CardFace key={id} card={full(id)} variant="full" onPress={() => setReading(id)} style={{ width: 300 }} />
+        ))}
+      </div>
+
+      <div style={H}>The base set, revised · all {REVISED_IDS.length}</div>
+      <div style={{ fontSize: 14, fontWeight: 500, marginBottom: 8 }}>The violet corner on tiles, rows and minis; REVISED on a full cover; read one in full for REVISED | PRINTED.</div>
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        {REVISED_IDS.map(id => <div key={id} onClick={() => setReading(id)} style={{ cursor: 'pointer' }}>{tile(f(id))}</div>)}
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 380, marginTop: 14 }}>
+        {(['superStrength', 'cheetah', 'watchtower'] as const).map(id => (
+          <div key={id} style={{ height: 66, display: 'flex' }}><CardFace card={f(id)} variant="row" buy /></div>
+        ))}
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
+        {(['doomsday', 'catwoman', 'jonnJonnz', 'kidFlash']).map(id => <CardFace key={id} card={f(id)} variant="mini" />)}
+      </div>
+      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'flex-start', marginTop: 14 }}>
+        {(['doomsday', 'jonnJonnz', 'mera']).map(id => (
           <CardFace key={id} card={full(id)} variant="full" onPress={() => setReading(id)} style={{ width: 300 }} />
         ))}
       </div>

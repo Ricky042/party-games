@@ -4,14 +4,15 @@ An expansion for the base set (`docs/games/dc.md`), our own design, standalone: 
 base set's, 4 Super-Villains, 4 heroes for a hero draft. It's a **graveyard** set: the discard pile is a second hand,
 and destroyed cards are kept. It is the first of four planned expansions (Task Force X, Legion of Doom, Apokolips: one
 archetype each), which the host adds in the lobby; each is standalone for now. Decisions: #264 (the first version),
-#265 (this redesign), #266 (design's screens).
+#265 (this redesign), #266 (design's screens), #267 (after the user tried it), #269 (Rise step by step), #270 (the base set, revised, and PRINTED).
 
 **State (2026-11-05):** redesigned with the user over one session (the pitch page is the artifact "Blackest Night"),
 replacing the first version (#264, built and pushed the same day: Madness, Cycling, Flashback, Morbid, Firestorm and
 Hawkman, 46 cards). **Built:** every card, back, hero and Super-Villain in the engine (`src/data/dcBnCards.ts`,
 `src/utils/dc/bn.ts`, tested), all 59 pictures (picked by the user), and **design's screens and motion** (2026-11-06,
 the handoff `design_handoff_blackest_night`, SPEC.md + CLAUDE_CODE_PROMPT.md, all 12 steps; see Screens below).
-Threshold's line (7) and the lack of a deck floor are to be tuned in play.
+Threshold's line (7) and the lack of a deck floor are to be tuned in play. **2026-11-06:** half the base set revised
+for Blackest Night games, with its own REVISED mark (#270, below).
 
 ## As built
 
@@ -83,6 +84,63 @@ Every card does one of the four things a graveyard deck needs (many touch two):
 - **Black Lantern backs.** Five Hero cards have a second side, a Villain. When the front is destroyed it flips to the
   Black Lantern side and goes into its owner's hand, not the Crypt. When the Black Lantern side is destroyed it goes
   to the Crypt as normal. It is a kind of card, not a keyword.
+- **The base set, revised** (#270): half the base set plays differently; below.
+
+## The base set, revised (#270, 2026-11-06)
+
+Only in Blackest Night games, unless the host picks PRINTED; the base game, its tutorial and Justice League Dark play every card as printed. The
+user's aims: a card that fits your hero's lane should beat the most expensive card, the set should hang together
+within itself (and meet the graveyard a little), and no attack lets its target choose what to throw away.
+
+- **REVISED or PRINTED:** with Blackest Night added, the lobby's entry for it has BASE SET CARDS · REVISED | PRINTED
+  (the host's; REVISED by default; drawn without a design round at the user's ask). PRINTED (`bnPrinted`) plays the
+  base set as printed with the expansion; Blackest Night's own cards (their random discards too) are the same either
+  way. `revisedIn(st)` is the one check.
+- **Where:** the text in `src/data/dcBnRevised.ts` (`BN_REVISED`), the effects in `src/utils/dc/bnRevised.ts`
+  (`revisedStep`, asked before the printed card; `revisedPlayed` for the Locations; `revisedPrice` for Lasso of Truth),
+  tests in `bnRevised.test.ts`. Faces read the revision while `setRevisedView` is on (DcGameScreen and DcEndScreen set
+  it from `revisedIn`; the cards lab at `/#/bn-cards` shows all of them).
+- **The mark (the user asked us to make it, no design round):** a lantern-violet corner folded down at the top right of
+  the text on tiles, rows and minis; a tilted REVISED sticker in Bangers across the foot of a full cover's picture;
+  REVISED | PRINTED under a revised card read in full (the side switch's look). Blackest Night's own cards never carry
+  it.
+- **Ruling:** "already played … this turn" counts the cards played before this one resolves.
+- **Discards:** any attack or First Appearance whose target chose the card discards at random instead (Bane, Darkseid,
+  Sinestro; and the expansion's Hector Hammond, Black Lantern Martian Manhunter, Count Vertigo, Black Lantern Max Lord).
+  Black Manta's choice ("destroy it, or discard your hand") is gone: a graveyard player always discarded. Black
+  Lantern Corps keeps its choice (the attacker takes one). Random, top-of-deck and forced discards stay.
+- **As printed, on purpose:** Nth Metal and Batmobile (the user's call), the starters, the cards that already reward a
+  lane, and the destroy cards (the Crypt makes them thin a deck without losing VP).
+
+| Lane | Card | Revised |
+| --- | --- | --- |
+| Heroes | Catwoman (2) | +2 Power. If you've already played another Hero this turn, +1 more. |
+| Heroes | Blue Beetle (6) | +3 Power. If you've already played another Hero this turn, draw a card. Defense as printed. |
+| Heroes | J'onn J'onnz (6) | +1 Power. If you've already played two other Heroes this turn, play the top Super-Villain, then return it. (The nerf.) |
+| Heroes | The Bat-Signal (5) | +2 Power (was +1). A Hero from your discard pile into your hand. |
+| Heroes | The Watchtower | First Hero each turn: draw a card. **The third: +2 Power.** |
+| Villains | Cheetah (2) | Gain a card costing 3 or less, or a Villain costing 5 or less, from the Line-Up (was any card costing 4 or less). |
+| Villains | Harley Quinn (2) | +1 Power, +2 more after another Villain. Attack as printed. |
+| Villains | Gorilla Grodd (5) | +2 Power, +1 for each other Villain already played (up to +3). |
+| Villains | Doomsday (6) | +3 Power. **Rise.** |
+| Villains | Lasso of Truth (2) | +1 Power. Villains in the Line-Up cost you 1 less this turn. Defense as printed. |
+| Villains | Arkham Asylum | First Villain: draw. **The third: +2 Power.** |
+| Super Powers | Supergirl (4) | +1 Power. A Kick into your hand. |
+| Super Powers | Super Strength (7) | +3 Power. +3 more after another Super Power (a Kick counts). |
+| Super Powers | Heat Vision (6) | +3 Power, +2 more after two other different Super Powers. Destroy as printed. |
+| Super Powers | Fortress of Solitude | First Super Power: draw. **The third: +2 Power.** |
+| Equipment | The Cape and Cowl (4) | +2 Power. Draw a card after another Equipment. Defense as printed. |
+| Equipment | The Batcave | First Equipment: draw. **The third: +2 Power.** |
+| Many cards | Power Ring (3) | +2 Power, +2 more after two other cards with different names costing 1 or more (Green Lantern's three). |
+| Many cards | The Fastest Man Alive (5) | Draw two cards; a third after three other cards. |
+| Many cards | Titans Tower | First card costing 2 or 3: draw. **The third: +2 Power.** |
+| Top of deck | Zatanna Zatara (4) | +2 Power (was +1). Up to two cards from your pile on **top** of your deck (was the bottom). |
+| Top of deck | X-Ray Vision (3) | You **and** each foe reveal the top card; play one, it goes back on its owner's deck. |
+| Locations | Poison Ivy (3) | +1 Power, +2 more if you control a Location. Attack as printed. |
+| Graveyard | Mera (3) | Empty pile +4; **Threshold +3**; otherwise +2. |
+| Graveyard | Solomon Grundy (6) | +3 Power. **Threshold — +2 more.** Top of the deck when bought, as printed. |
+| Discards | Bane (4) | +2 Power. Each foe discards **a random** card. |
+| First Appearances | Darkseid · Sinestro · Black Manta | Two random cards unless a Villain is shown · a random card per Hero · the top card, if it costs 1+, is destroyed. |
 
 ## Keywords
 
@@ -131,7 +189,7 @@ rises (the Crypt rule).
 | --- | --- | --- | --- | --- |
 | Black Hand | 9 | 5 | +2 Power. You may play a card from your discard pile. Then destroy it. | Each player puts the top three cards of their deck into their discard pile. |
 | Scar | 10 | 5 | Surveil 4. +1 Power for each card you put into your discard pile this way. Threshold — +2 more Power. | Each player destroys a card in their hand. |
-| Black Lantern Max Lord | 11 | 6 | +4 Power. Rise. | Each player discards two cards. |
+| Black Lantern Max Lord | 11 | 6 | +4 Power. Rise. | Each player discards two random cards. |
 | Nekron | 12 | 6 | Play up to two non-Location cards from any players' Crypts. Then return them. | Each player destroys the card with the highest cost in their hand. |
 
 ## The cards

@@ -37,7 +37,38 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 269, date: '2026-11-06',
+    decision: 270, date: '2026-11-06',
+    subject: 'Blackest Night: half the base set revised, with a REVISED mark and a PRINTED option; no attack lets you choose your discard',
+    changes: [
+      {
+        title: 'REVISED or PRINTED in the lobby',
+        was: 'Blackest Night came with one base set.',
+        what: 'With Blackest Night added, its entry on the lobby shelf has BASE SET CARDS · REVISED | PRINTED (the host taps; REVISED by default). PRINTED plays the base set as printed beside the expansion; no REVISED marks then.',
+        tries: [{ label: 'Lobby', lab: 'dc', entry: 'bn-lobby', look: 'Under BLACKEST NIGHT: REVISED (violet) | PRINTED. Tap PRINTED: it turns ink; tap REVISED to go back.' }],
+      },
+      {
+        title: 'The base set, revised',
+        was: 'In a Blackest Night game the base set played as printed: the biggest card was nearly always the best buy (Super Strength +5, Doomsday +4), J\'onn J\'onnz copied any Super-Villain for 6, and little rewarded buying for your hero.',
+        what: '26 of its 52 cards play differently in Blackest Night games only: each lane (Heroes, Villains, Super Powers, Equipment, many cheap cards, top of the deck, the graveyard) has a cheap card and a payoff; the five Locations add +2 Power on the third of their kind; Doomsday Rises; J\'onn needs two other Heroes.',
+        tries: [{ label: 'Heroes lane', lab: 'dc', entry: 'bn-revised', look: 'Run: the Watchtower draws on the first Catwoman; the second is +3; J\'onn J\'onnz is +1, the Watchtower +2, and he plays Ra\'s al Ghul (+3). Doomsday sits in the pile with RISE.' }],
+        links: [{ label: 'Every revised card', href: '#/bn-cards', look: 'At the foot: all 29, each with the violet corner; tap one to read it, then REVISED | PRINTED under it.' }],
+      },
+      {
+        title: 'The REVISED mark',
+        was: 'Nothing told a player a card no longer said what the base set printed.',
+        what: 'A lantern-violet corner folded down at the top right of the text on tiles, rows and minis; a tilted REVISED sticker across the foot of a full cover\'s picture; REVISED | PRINTED under a revised card read in full.',
+        tries: [{ label: 'Heroes lane', lab: 'dc', entry: 'bn-revised', look: 'Before Run: the violet corner on every card in your hand and on The Watchtower; tap Catwoman to read her: REVISED on the picture, REVISED | PRINTED below (PRINTED shows "+2 Power" alone).' }],
+      },
+      {
+        title: 'Discards are random',
+        was: 'Bane, Darkseid, Sinestro, Hector Hammond, Black Lantern Martian Manhunter, Count Vertigo and Black Lantern Max Lord let the player hit choose what to discard: in a graveyard set, the card they wanted in the pile.',
+        what: 'Each now discards a random card, with nothing to choose; Black Manta\'s First Appearance destroys the top card if it costs 1 or more (no "discard your hand" instead).',
+        tries: [{ label: 'Bane', lab: 'dc', entry: 'bn-bane', look: 'Run, on Sam’s phone (the player hit): Bane\'s attack comes, TAKE IT, and a random card leaves the hand for the pile: there is nothing to choose.' }],
+      },
+    ],
+  },
+  {
+    decision: 269, hash: 'ce152ec', date: '2026-11-06',
     subject: 'Blackest Night: Rise shown step by step, Surveil’s flight into the pile, bigger cards from any Crypt',
     changes: [
       {

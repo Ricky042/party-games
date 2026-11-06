@@ -11,6 +11,8 @@ import {
 import type { DcRules, PromptIn } from './core'
 import { BN_HEROES, BN_MAIN_DECK, BN_SUPER_VILLAINS } from '../../data/dcBnCards'
 import { BN_DEFENSES, BN_SIMPLE, bnBuried, bnDestroyed, bnDiscarded, bnPlayed, bnStep, startDraft } from './bn'
+import { revisedPlayed, revisedPrice, revisedStep } from './bnRevised'
+import type { DcBuy } from './core'
 
 /** Ra's al Ghul and seven others */
 export const SUPER_VILLAINS_IN_GAME = 8
@@ -94,6 +96,8 @@ function play(st: DcState, pid: string, inst: string) {
   t.playedInsts.push(inst)
   if (!t.types.includes(c.type)) t.types.push(c.type)
   if (c.cost === 2 || c.cost === 3) t.played23 = true
+  // Blackest Night's revised Locations: the third of their kind, +2 Power
+  revisedPlayed(st, pid, inst)
   if (heroOn(st, pid, 'greenLantern') && !t.lanternDone) {
     const names = new Set(t.playedIds.filter(id => dcCard(id).cost >= 1))
     if (names.size >= 3) { t.lanternDone = true; t.power += 3 }
@@ -128,6 +132,8 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
   const p = by ? P(st, by) : undefined
   const key = `${cont.card}/${cont.step}`
 
+  // a Blackest Night game plays half the base set revised (bnRevised.ts); the rest as printed
+  if (revisedStep(st, cont, answers)) return
   if (cont.step === 'play' && SIMPLE[cont.card]) {
     const s = SIMPLE[cont.card]
     if (s.power) power(st, s.power)
@@ -778,9 +784,22 @@ export function fivesOf(cards: string[]): { id: string; copies: number; others: 
   })
 }
 
+/** What a buy costs: as printed (core.ts's own sums), but for the revised Lasso of Truth in a Blackest Night game. */
+function price(st: DcState, b: DcBuy): number | null {
+  const lasso = revisedPrice(st, b)
+  if (lasso !== null) return lasso
+  if (b.from === 'kick') return st.kicks.length ? cardOf(st.kicks[st.kicks.length - 1]).cost : null
+  if (b.from === 'superVillain') {
+    const top = st.superVillains[0]
+    return top && st.svFaceUp ? Math.max(0, cardOf(top).cost - (st.turn?.svDiscount ?? 0)) : null
+  }
+  return st.lineUp.includes(b.inst) && b.inst ? cardOf(b.inst).cost : null
+}
+
 export const BASE_RULES: DcRules = {
   setup, play, step, defeated, drew, endTurn: endTurnStep, discarded: bnDiscarded, buried: bnBuried, destroyedBy: bnDestroyed,
   defenses: (st, pid) => P(st, pid).hand.filter(c => cardOf(c).defense),
+  price,
   tieOnCards: false,
   peeks: new Set(['nthMetal', 'powerRing', 'xRayVision', 'twoFace']),
 }

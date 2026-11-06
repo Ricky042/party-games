@@ -46,7 +46,7 @@ export const BN_MAIN_DECK: DcCard[] = [
   // Benefit from it
   c('bnArsenal', 'Arsenal', 'hero', 3, 1, 1, '+1 Power\nThreshold — Put a card from your discard pile into your hand.'),
   c('bnSaintWalker', 'Saint Walker', 'hero', 3, 1, 1, '+1 Power\n' + surveil(1) + '\nThreshold — Draw a card.'),
-  c('bnHectorHammond', 'Hector Hammond', 'villain', 4, 1, 1, '+2 Power\nThreshold — Attack: Each foe discards a card.', { attack: true }),
+  c('bnHectorHammond', 'Hector Hammond', 'villain', 4, 1, 1, '+2 Power\nThreshold — Attack: Each foe discards a random card.', { attack: true }),
   c('bnLifeDrain', 'Life Drain', 'superPower', 4, 1, 1, '+1 Power\nThreshold — +3 more Power.'),
   c('bnBlueLanternRing', 'Blue Lantern Ring', 'equipment', 4, 1, 1, '+2 Power\nThreshold — Draw a card.'),
   c('bnResurrection', 'Resurrection', 'superPower', 5, 1, 1, '+1 Power for each card with Rise in your discard pile (up to +4).'),
@@ -58,7 +58,7 @@ export const BN_MAIN_DECK: DcCard[] = [
   // Want to be there
   c('bnBlackMask', 'Black Mask', 'villain', 2, 1, 1, '+1 Power\nWhen you discard this from your hand, +2 Power.'),
   c('bnSpectralChill', 'Spectral Chill', 'superPower', 2, 1, 1, '+1 Power\nWhen you discard this from your hand, draw a card.'),
-  c('bnCountVertigo', 'Count Vertigo', 'villain', 3, 1, 1, '+2 Power\nWhen you discard this from your hand, each foe discards a card.'),
+  c('bnCountVertigo', 'Count Vertigo', 'villain', 3, 1, 1, '+2 Power\nWhen you discard this from your hand, each foe discards a random card.'),
   c('bnGraveChill', 'Grave Chill', 'superPower', 3, 1, 1, '+2 Power\nDefense: You may discard this card to avoid an Attack. If you do, surveil 2.', { defense: true }),
   c('bnWhiteLanternRing', 'White Lantern Ring', 'equipment', 3, 1, 1, '+1 Power\nDefense: You may discard this card to avoid an Attack. If you do, put a card from your discard pile into your hand.', { defense: true }),
   c('bnBlackPowerBattery', 'Black Power Battery', 'equipment', 3, 1, 2, '+1 Power\nYou may destroy a card in your hand or discard pile. If you do, draw a card.'),
@@ -76,7 +76,7 @@ export const BN_BACKS: DcCard[] = [
   { ...c('bnBlElongatedMan', 'Black Lantern Elongated Man', 'villain', 3, 1, 0, '+2 Power\nThreshold — Draw a card.'), blFront: 'bnElongatedMan' },
   { ...c('bnBlHawk', 'Black Lantern Hawk', 'villain', 4, 1, 0, '+3 Power\nAttack: Each foe gains a Weakness.', { attack: true }), blFront: 'bnHawk' },
   { ...c('bnBlFirestorm', 'Black Lantern Firestorm', 'villain', 4, 1, 0, '+2 Power\nYou may destroy a card in your hand or discard pile.'), blFront: 'bnFirestorm' },
-  { ...c('bnBlMartianManhunter', 'Black Lantern Martian Manhunter', 'villain', 5, 1, 0, '+3 Power\nAttack: Each foe discards a card.', { attack: true }), blFront: 'bnMartianManhunter' },
+  { ...c('bnBlMartianManhunter', 'Black Lantern Martian Manhunter', 'villain', 5, 1, 0, '+3 Power\nAttack: Each foe discards a random card.', { attack: true }), blFront: 'bnMartianManhunter' },
 ]
 
 /** Under Ra's al Ghul with three of the base set's; all four are in every Blackest Night game. */
@@ -86,7 +86,7 @@ export const BN_SUPER_VILLAINS: DcCard[] = [
   sv('bnScar', 'Scar', 10, 5, 'Surveil 4. +1 Power for each card you put into your discard pile this way.\nThreshold — +2 more Power.',
     'Each player destroys a card in their hand.'),
   sv('bnBlMaxLord', 'Black Lantern Max Lord', 11, 6, '+4 Power\n' + RISE,
-    'Each player discards two cards.', { rise: true }),
+    'Each player discards two random cards.', { rise: true }),
   sv('bnNekron', 'Nekron', 12, 6, 'Play up to two non-Location cards from any players\' Crypts. Then return them.',
     'Each player destroys the card with the highest cost in their hand.'),
 ]

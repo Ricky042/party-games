@@ -311,13 +311,13 @@ export function setDcOptions(st: DcState, set: DcSet, length?: DcLength): DcStat
   if (set === 'jld') { s.set = 'jld'; s.length = length ?? s.length ?? 'standard' }
   else if (set === 'rework') { s.set = 'rework'; delete s.length }
   else { delete s.set; delete s.length }
-  if (set !== 'base') { delete s.bn; delete s.draft }
+  if (set !== 'base') { delete s.bn; delete s.draft; delete s.bnPrinted }
   return s
 }
 
 /** The base set's own options (the host's choice): Blackest Night shuffled in (which always drafts), and the hero
  *  draft. Null outside the base set's lobby. */
-export function setDcBaseOptions(st: DcState, o: { bn?: boolean; draft?: boolean }): DcState | null {
+export function setDcBaseOptions(st: DcState, o: { bn?: boolean; draft?: boolean; printed?: boolean }): DcState | null {
   if (st.phase !== 'lobby' || st.set) return null
   const s: DcState = clone(st)
   const bn = o.bn ?? !!s.bn
@@ -325,6 +325,10 @@ export function setDcBaseOptions(st: DcState, o: { bn?: boolean; draft?: boolean
   const draft = o.draft ?? (o.bn && !s.bn ? true : !!s.draft)
   if (bn) s.bn = true
   else delete s.bn
+  // with Blackest Night: the base set revised (the default) or as printed; kept while the expansion is out
+  const printed = o.printed ?? !!s.bnPrinted
+  if (printed) s.bnPrinted = true
+  else delete s.bnPrinted
   if (draft) s.draft = true
   else delete s.draft
   return s
@@ -343,6 +347,7 @@ export function dcToLobby(st: DcState): DcState {
   if (st.set) s.set = st.set
   if (st.length) s.length = st.length
   if (st.bn) s.bn = true
+  if (st.bnPrinted) s.bnPrinted = true
   if (st.draft) s.draft = true
   return s
 }
@@ -1058,8 +1063,9 @@ export function normalizeDc(raw: unknown): DcState {
     weaknesses: arr(g.weaknesses), superVillains: arr(g.superVillains), svFaceUp: g.svFaceUp !== false, destroyed: arr(g.destroyed),
     queue: arr(g.queue), promptCount: g.promptCount ?? 0, log: arr(g.log), logCount: g.logCount ?? 0,
     ...(g.set === 'jld' ? { set: 'jld' as const, length: g.length ?? 'standard', transformZone: arr<string>(g.transformZone) } : {}),
-    // the base set's options: Blackest Night, the hero draft
+    // the base set's options: Blackest Night (its base set revised, or as printed), the hero draft
     ...(!g.set && g.gameType !== 'dcRework' && g.bn ? { bn: true as const } : {}),
+    ...(!g.set && g.gameType !== 'dcRework' && g.bnPrinted ? { bnPrinted: true as const } : {}),
     ...(!g.set && g.gameType !== 'dcRework' && g.draft ? { draft: true as const } : {}),
     // the Rework's rooms always play its set
     ...(g.set === 'rework' || g.gameType === 'dcRework' ? { set: 'rework' as const } : {}),

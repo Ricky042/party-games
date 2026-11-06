@@ -580,13 +580,36 @@ export function SideSwitch(p: { frontName: string; frontType: CardFaceData['type
   )
 }
 
+/** Blackest Night's revised base set: REVISED | PRINTED under a revised card read in full, the side switch's look
+ *  (lantern for the revision, cream for the card as printed) (#270). */
+export function RevisedSwitch(p: { printed: boolean; onPick: (printed: boolean) => void }) {
+  const half = (printed: boolean): React.CSSProperties => {
+    const on = p.printed === printed
+    return {
+      flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: 'pointer', border: 0, padding: '0 6px',
+      fontFamily: font.display, fontSize: 18, letterSpacing: '.04em', whiteSpace: 'nowrap', overflow: 'hidden',
+      background: printed ? color.card : on ? color.lantern : color.ink, color: printed ? color.ink : color.white,
+      boxShadow: on ? 'inset 0 0 0 3px ' + (printed ? color.ink : color.lanternLight) : undefined,
+    }
+  }
+  return (
+    <div role="group" aria-label="Revised or as printed" style={{ flex: 'none', height: 48, display: 'flex', border: '2.5px solid ' + color.card, borderRadius: radius.tile, overflow: 'hidden', boxShadow: shadow.major }}>
+      <button aria-pressed={!p.printed} onClick={() => p.onPick(false)} style={half(false)}><LanternRingMark size={16} />REVISED</button>
+      <button aria-pressed={p.printed} onClick={() => p.onPick(true)} style={half(true)}>PRINTED</button>
+    </div>
+  )
+}
+
 export function CardView(p: {
   card: CardFaceData; where: string; power: number; onBack: () => void
   action?: { label: string; onPress: () => void } | null; footer?: React.ReactNode
 }) {
   // a two-sided card can be turned over any time: the side asked for, or the other one
   const [turned, setTurned] = useState(false)
-  const shown = turned && p.card.bl ? faceOf(p.card.bl.other, false) : p.card
+  // a revised card (Blackest Night) can be read as printed
+  const [printed, setPrinted] = useState(false)
+  const shown = turned && p.card.bl ? faceOf(p.card.bl.other, false)
+    : printed && p.card.revised ? { ...p.card, text: p.card.revised.printed, revised: undefined } : p.card
   const backShown = shown.bl?.side === 'back'
   const front = p.card.bl ? (p.card.bl.side === 'front' ? p.card : faceOf(p.card.bl.other, false)) : null
   return (
@@ -600,10 +623,11 @@ export function CardView(p: {
         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
           {/* full height, so the cover's max-height has something to measure: a tall card gives up picture first */}
           <div data-dc="cover" className="dc-anim dc-fly dc-ease-out" style={{ display: 'flex', alignItems: 'center', height: '100%', ...mo({ '--d': '280ms', '--k0': 0.5, '--o0': 0 }) }}>
-            <CardFace key={shown.id} card={shown} variant="full" footer={turned ? undefined : p.footer} style={{ width: coverWidth(214), boxShadow: shadow.coverOnDark, maxHeight: '100%' }} />
+            <CardFace key={shown.id + (printed ? ':printed' : '')} card={shown} variant="full" footer={turned ? undefined : p.footer} style={{ width: coverWidth(214), boxShadow: shadow.coverOnDark, maxHeight: '100%' }} />
           </div>
         </div>
         {front ? <SideSwitch frontName={front.name} frontType={front.type} showingBack={backShown} onPick={b => setTurned(b !== (p.card.bl!.side === 'back'))} /> : null}
+        {p.card.revised ? <RevisedSwitch printed={printed} onPick={setPrinted} /> : null}
         <BottomBar>
           <SecondaryButton onPress={p.onBack}>Back</SecondaryButton>
           {turned

@@ -44,6 +44,9 @@ export interface CardFaceData {
   /** Blackest Night: one of a two-sided card's sides (a fallen hero's front, or its Black Lantern side), the other
    *  side's id and name */
   bl?: { side: 'front' | 'back'; other: string; otherName: string };
+  /** Blackest Night's revised base set: this card's text isn't as printed (the REVISED mark); `printed` is the
+   *  printed text, for the card view's REVISED | PRINTED switch; `rise` when the revision gave it Rise */
+  revised?: { printed: string; rise?: boolean };
 }
 
 export type RwSrc = 'street' | 'science' | 'cosmic' | 'magic' | 'metahuman' | 'colourless';
