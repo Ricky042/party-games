@@ -8,14 +8,18 @@ https://claude.ai/artifact/V5siyXXurQRdNV4PjHZkJk (built by `node tools/wol/buil
 
 ## The set
 
-- **Main deck:** 106 designs, 135 cards (`WL_MAIN_DECK`). Starters, Kicks and Weaknesses are the base set's.
+- **Main deck:** 113 designs, 149 cards (`WL_MAIN_DECK`). Starters, Kicks and Weaknesses are the base set's.
 - **Super-Villains:** eight. Black Hand starts face up on top; the other seven are shuffled under him. Each First
   Appearance hits every player.
 - **Heroes:** twelve, two for each main Corps; drafted (players + 1 on the rack) or dealt.
-- **Black Lantern sides:** five Red heroes (Dove, Elongated Man, Hawk, Firestorm, Martian Manhunter) flip into their
+- **Black Lantern sides:** eight heroes (seven Red: Ice, Blue Beetle, Dove, Elongated Man, Hawk, Firestorm, Martian
+  Manhunter; one White: Superman of Earth-2) flip into their
   owner's hand as their Black Lantern side when destroyed. A card that brings one back from the Crypt brings the hero.
 - **The Crypt:** each player's destroyed cards stay theirs, face up, and score. A Weakness destroyed goes back to its
   stack. Cards destroyed from the Line-Up or the main deck go to the destroyed pile.
+- **The line-up moves on (#281):** at the end of a turn in which no card left the Line-Up (none bought, gained or
+  destroyed from it), the card that has been there longest goes to the bottom of the main deck before the refill, so at
+  least one new card comes in every turn. Not when the main deck is empty. `st.wlOrder` keeps the Line-Up oldest first.
 
 Three macro decks, each from an enabler colour into a payoff colour; three general colours:
 
@@ -35,10 +39,12 @@ Spectre and The Anti-Monitor destroy any in play.
 
 ## Keywords
 
-- **Madness —** when this is discarded from your hand during your turn, this happens. Not from the deck.
+- **Madness —** when this is discarded from your hand during your turn, this happens. Not from the deck. Yellow's,
+  and Dark Summons in Black (Rise's discard sets it off), 10 cards.
 - **Rise.** On your turn, discard a card from your hand to play this from your discard pile; then it's destroyed.
   Gentleman Ghost rises with no discard; Black Central Battery gives Rise to the cards in your pile costing 3 or less.
-- **Fallen —** when this card is destroyed, this happens. On any turn; Power counts only on your own.
+- **Fallen —** when this card is destroyed, this happens. On any turn; Power counts only on your own. Red's, and two
+  White cards (Martyr's Light: back from the Crypt), 9 cards.
 - **Reborn —** when this card comes back from your Crypt (to your hand or the top of your deck), this happens.
 - **Surveil N.** Blackest Night's.
 - **Tide N —** if N or more cards went from your deck into your discard pile this turn, this also happens.
@@ -64,7 +70,8 @@ Precognition.
   `defend` (a Defense once used), `on` (an Ongoing card's or Location's passive), `pile` (while in the discard pile),
   `use` (an ability), `fa` (a First Appearance), `vp`. The text says the same; a test checks the keywords match.
 - Rules: `src/utils/dc/wol.ts`, the interpreter (`runOps`, `runFoe`), the passives (`fire`), the hooks base.ts calls
-  (`wolDiscarded`, `wolBuried`, `wolDestroyed`, `wolPlayed`, `wolBegan`, `wolLingers`), the deal (`wolSetup`), the
+  (`wolDiscarded`, `wolBuried`, `wolDestroyed`, `wolPlayed`, `wolBegan`, `wolLingers`), the line-up moving on
+  (`wolSweep`, `wolLineUpOrder`, called from base.ts's end of turn), the deal (`wolSetup`), the
   abilities and the VP. `st.wol` marks the game. Linger is core's `lingers` rule at each reshuffle. Rise, Threshold
   and Surveil are Blackest Night's, taught War of Light's rules (bn.ts).
 - Tests: `src/utils/dc/wol.test.ts`, every keyword and frame, and 60 random full games with no card lost or copied.
@@ -78,7 +85,8 @@ Precognition.
 Built on Blackest Night's parts: the Crypt, the pile rail, Rise, the in-play row's buttons, the draft rack, the card
 call, the reminders on the full cover. Stand-ins until design answers `docs/briefs/wl-design.md`: the four new keywords
 are set as an ability's word; the Threshold gauge shows "n/line" past ten pips; the draft rack labels its heroes WAR OF
-LIGHT in text; covers carry no set label; no Corps colour on cards; the 12 heroes have no art or emotes yet.
+LIGHT in text; covers carry no set label; no Corps colour on cards; the 12 heroes have no art or emotes yet; the card
+ leaving the Line-Up as it moves on has no beat of its own (the log says it; the refill brings the new one in).
 
 ## Open
 

@@ -28,8 +28,8 @@ from one Corps into another:
   the pile when it's shuffled);
 - Orange (avarice), Indigo (compassion) and Green (will) are general colours.
 
-**Real content:** the full set is at https://claude.ai/artifact/V5siyXXurQRdNV4PjHZkJk (106 designs, 135 cards, 8
-Super-Villains, 12 heroes, 5 Black Lantern sides), with every card's text. The keyword rules:
+**Real content:** the full set is at https://claude.ai/artifact/V5siyXXurQRdNV4PjHZkJk (113 designs, 149 cards, 8
+Super-Villains, 12 heroes, 8 Black Lantern sides), with every card's text. The keyword rules:
 - Madness — when this is discarded from your hand during your turn, this happens. (Blackest Night's tag; from the
   hand only now.)
 - Rise. (Blackest Night's tag and beat.)
@@ -64,7 +64,8 @@ phone; the app's type, colours and existing parts; the DC game's comic look as i
    effect); Reborn (a card coming back from the Crypt to the hand or the top of the deck); a Black Lantern side
    coming back from the Crypt as its hero (the flip, reversed); an Attack destroying a foe's Ongoing card or Location
    (out of their in-play row into their Crypt) or putting it on top of their deck; Linger cards staying at a shuffle;
-   Tide met.
+   Tide met; **the line-up moving on**: at the end of a turn in which no card left the Line-Up, its oldest card goes to
+   the bottom of the main deck and a new one comes in. Should the Line-Up mark the card that goes next?
 8. **The 12 heroes' art and emote kits** (as round C did for Blackest Night): Sinestro, Psycho-Pirate, Black Hand,
    Hawkman, The Black Racer, Mera (Red Lantern), Kyle Rayner (White Lantern), The Entity's Champion, The Atom, Aquaman,
    Star Sapphire, Wonder Woman (Star Sapphire). Card pictures are made locally (two per card, the user picks).

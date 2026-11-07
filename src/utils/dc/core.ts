@@ -1101,7 +1101,7 @@ export function normalizeDc(raw: unknown): DcState {
     ...(g.set === 'jld' ? { set: 'jld' as const, length: g.length ?? 'standard', transformZone: arr<string>(g.transformZone) } : {}),
     // the base set's options: Blackest Night (its base set revised, or as printed), the hero draft
     ...(!g.set && g.gameType !== 'dcRework' && g.gameType !== 'dcOrigins' && g.bn ? { bn: true as const } : {}),
-    ...(!g.set && g.gameType !== 'dcRework' && g.gameType !== 'dcOrigins' && g.wol && !g.bn ? { wol: true as const } : {}),
+    ...(!g.set && g.gameType !== 'dcRework' && g.gameType !== 'dcOrigins' && g.wol && !g.bn ? { wol: true as const, wlOrder: arr<string>(g.wlOrder) } : {}),
     ...(!g.set && g.gameType !== 'dcRework' && g.gameType !== 'dcOrigins' && g.bnPrinted ? { bnPrinted: true as const } : {}),
     ...(!g.set && g.gameType !== 'dcRework' && g.gameType !== 'dcOrigins' && g.draft ? { draft: true as const } : {}),
     // DC Origins' rooms always play its set: the stacks and the Origins

@@ -423,6 +423,8 @@ export interface DcLogEntry {
     /** DC Origins: an Ally joins the Team or leaves it (to: 'hand', 'discard', 'destroyed'); an Equipment attached or
      *  moved (to: its holder); Charge gained or spent (count); an Unknown Origin transformed (to: the Origin's id) */
     | 'join' | 'leave' | 'attach' | 'move' | 'charge' | 'origin'
+    /** War of Light: `card` left the Line-Up for the bottom of the main deck (`slot`), nothing having left it that turn */
+    | 'sweep'
   by: string
   card?: string
   /** a second player, or a detail */
@@ -502,6 +504,8 @@ export interface DcState {
    *  main deck (the lobby's next expansion slot); its Crypts, keywords and heroes (data/dcWolCards.ts, utils/dc/wol.ts).
    *  Never with bn. */
   wol?: true
+  /** War of Light: the Line-Up's cards in the order they came in, oldest first (the line-up moves on, wol.ts wolSweep) */
+  wlOrder?: string[]
   /** the base set: heroes drafted before the first turn instead of dealt (the first to pick plays last) */
   draft?: true
 

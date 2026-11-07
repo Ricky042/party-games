@@ -64,12 +64,13 @@ function randomAnswer(pr: DcPrompt, r: () => number): DcAnswer {
 }
 
 describe('War of Light: the cards', () => {
-  it('ids start with wl and never repeat; 8 Super-Villains, 12 heroes, 5 Black Lantern backs naming their fronts', () => {
+  it('ids start with wl and never repeat; 8 Super-Villains, 12 heroes, 8 Black Lantern backs naming their fronts', () => {
     const all = [...WL_MAIN_DECK, ...WL_BACKS, ...WL_SUPER_VILLAINS]
     expect(new Set(all.map(c => c.id)).size).toBe(all.length)
     for (const c of all) expect(c.id.startsWith('wl')).toBe(true)
     expect(WL_SUPER_VILLAINS).toHaveLength(8)
     expect(WL_HEROES).toHaveLength(12)
+    expect(WL_BACKS).toHaveLength(8)
     for (const b of WL_BACKS) expect(dcCard(b.blFront!).blBack).toBe(b.id)
     expect(WL_MAIN_DECK.reduce((n, c) => n + c.copies, 0)).toBeLessThanOrEqual(200)
   })
@@ -251,6 +252,40 @@ describe('War of Light: Ongoing cards, Attacks, Defenses, Super-Villains', () =>
     st = answerNext(st, () => ({ cards: ['wlRedOath#0'] }))!
     expect(st.players.p1.crypt).toEqual(['wlRedOath#0'])
     expect(st.players.p1.hand).toHaveLength(2)
+  })
+  it('the line-up moves on: nothing taken, the oldest card goes to the bottom of the main deck and a new one comes in', () => {
+    let st = table(2, {})
+    const [oldest, ...rest] = st.wlOrder!
+    const top = st.mainDeck[0]
+    st = endTurn(st, 'p0')!
+    expect(st.lineUp).not.toContain(oldest)
+    expect(st.lineUp).toContain(top)
+    expect(st.mainDeck[st.mainDeck.length - 1]).toBe(oldest)
+    expect(st.wlOrder).toEqual([...rest, top])
+    expect(st.log.some(e => e.kind === 'sweep' && e.card === oldest)).toBe(true)
+  })
+  it('the line-up moves on only when nothing left it: a card bought, the rest stay', () => {
+    let st = table(2, {})
+    const bought = st.lineUp[2]
+    const stay = st.lineUp.filter(c => c !== bought)
+    st.turn!.power = 20
+    st = buyCard(st, 'p0', { from: 'lineUp', inst: bought })!
+    st = endTurn(st, 'p0')!
+    for (const c of stay) expect(st.lineUp).toContain(c)
+    expect(st.log.some(e => e.kind === 'sweep')).toBe(false)
+    expect(st.wlOrder!.slice(0, 4)).toEqual(stay)
+  })
+  it('the line-up moves on through a save and a reload', () => {
+    const st = table(2, {})
+    expect(normalizeDc(JSON.parse(JSON.stringify(st)))!.wlOrder).toEqual(st.wlOrder)
+  })
+  it('Fallen on a White card: Martyr\'s Light destroyed brings a card back from the Crypt', () => {
+    let st = table(2, { p0: ['wlBloodRage#0', 'wlMartyrsLight#0'] })
+    st.players.p0.crypt = ['wlJasonTodd#0']
+    st = playCard(st, 'p0', 'wlBloodRage#0')!
+    st = answer(st, 'p0', { cards: ['wlMartyrsLight#0'] })
+    for (let i = 0; i < 3 && st.pending?.prompts.p0; i++) st = answer(st, 'p0', { cards: ['wlJasonTodd#0'] })
+    expect(st.players.p0.hand).toContain('wlJasonTodd#0')
   })
   it('a First Appearance: Agent Orange gives everyone a Weakness', () => {
     let st = table(2, {})

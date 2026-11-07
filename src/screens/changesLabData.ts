@@ -37,7 +37,26 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 280, date: '2026-11-08',
+    decision: 281, date: '2026-11-08',
+    subject: 'DC: War of Light\'s line-up moves on; more Madness, Fallen and Black Lanterns',
+    changes: [
+      {
+        title: 'The line-up moves on',
+        was: 'A Line-Up nobody bought from sat unchanged, so few of the deck\'s cards were seen in a game and finding your own Corps was down to luck.',
+        what: 'At the end of a turn in which no card left the Line-Up, the card that has been there longest goes to the bottom of the main deck and a new one comes in.',
+        tries: [{ label: 'Nothing bought', lab: 'dc', entry: 'wl-sweep', look: 'You end your turn without buying: Scarecrow leaves the Line-Up and Kryb comes in its slot. The log says Scarecrow went to the bottom of the main deck.' }],
+      },
+      {
+        title: 'More Madness, Fallen and Black Lanterns',
+        was: 'Madness was on 6 cards and Fallen on 4 of the 135: about two of each seen in a game, and Rage Eternal could never reach its 5 VP.',
+        what: 'Madness on 10 cards (Dark Summons in Black), Fallen on 9 (Skallox, a second Bleez, Martyr\'s Light in White), three more Black Lanterns (Ice, Blue Beetle, Superman of Earth-2) and Kryb, one more way to discard in Yellow. 149 cards.',
+        tries: [{ label: 'The lobby', lab: 'dc', entry: 'wl-lobby', look: 'The War of Light tile says 149 CARDS · 12 HEROES.' }],
+        links: [{ label: 'The whole set', href: 'https://claude.ai/artifact/V5siyXXurQRdNV4PjHZkJk', look: 'Saturation (after Balance): each keyword, want and effect by colour; tap a row for its cards.' }],
+      },
+    ],
+  },
+  {
+    decision: 280, hash: '28da56f', date: '2026-11-08',
     subject: 'DC: War of Light, a set of its own in the next expansion slot',
     changes: [
       {

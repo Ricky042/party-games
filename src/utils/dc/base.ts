@@ -13,7 +13,7 @@ import { BN_MAIN_DECK, BN_SUPER_VILLAINS } from '../../data/dcBnCards'
 import { BN_DEFENSES, BN_SIMPLE, bnBegan, bnBump, bnBuried, bnDestroyed, bnDiscarded, bnMem, bnPlayed, bnStays, bnStep, startDraft } from './bn'
 import { revisedPlayed, revisedPrice, revisedStep } from './bnRevised'
 import { revisedIn } from '../../data/dcBnRevised'
-import { wolBegan, wolBuried, wolDefends, wolDestroyed, wolDiscarded, wolLingers, wolPlayed, wolSetup, wolStep } from './wol'
+import { wolBegan, wolBuried, wolDefends, wolDestroyed, wolDiscarded, wolLingers, wolPlayed, wolSetup, wolStep, wolSweep, wolLineUpOrder } from './wol'
 import { wlInfo } from '../../data/dcWolCards'
 import type { DcBuy } from './core'
 
@@ -739,7 +739,9 @@ function turnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
       t.played = []
       p.deck.push(...ras)
       drawRaw(st, pid, HAND_SIZE + t.villains * (heroOn(st, pid, 'wonderWoman') ? 1 : 0))
+      wolSweep(st)
       if (!refillLineUp(st)) return endGame(st)
+      wolLineUpOrder(st)
       if (!st.svFaceUp) {
         const top = st.superVillains[0]
         if (!top) return endGame(st)

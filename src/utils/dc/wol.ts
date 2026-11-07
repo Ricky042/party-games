@@ -15,7 +15,7 @@ import { WL_HEROES, WL_MAIN_DECK, WL_SUPER_VILLAINS, wlCardOrNull } from '../../
 import { KICK, PUNCH, VULNERABILITY, WEAKNESS, dcCard, dcHero } from '../../data/dcCards'
 import {
   HAND_SIZE, P, answersOf, arr, ask, attack, baseId, beginTurn, canAct, cardOf, clone, copiesOf, dataList, destroy,
-  discardCard, draw, drawRaw, foesOf, gain as gainCard, gainWeakness, log, picked, rand, rec, refillLineUp,
+  LINE_UP_SIZE, discardCard, draw, drawRaw, foesOf, gain as gainCard, gainWeakness, log, picked, rand, rec, refillLineUp,
   remove, run, show, shuffle, staysInPlay, takeFromLineUp, takeFromPlayer, topCards, topOfDeck, turnOf,
 } from './core'
 import type { PromptIn } from './core'
@@ -410,10 +410,33 @@ export function wolSetup(s: DcState) {
   const [top, ...others] = WL_SUPER_VILLAINS
   s.superVillains = [`${top.id}#0`, ...shuffle(s, others.map(c => `${c.id}#0`))]
   refillLineUp(s)
+  wolLineUpOrder(s)
   s.log = []
   s.logCount = 0
   if (drafting) return startDraft(s)
   beginTurn(s, ids[Math.floor(rand(s) * ids.length)])
+}
+
+// ── The line-up moves on ────────────────────────────────────────────────────────────────────────────────────
+
+/** The end of a turn, before the refill: when nothing left the Line-Up this turn (no gap), the card that has been
+ *  there longest goes to the bottom of the main deck, so at least one new card comes in every turn. */
+export function wolSweep(st: DcState) {
+  if (!st.wol || !st.mainDeck.length) return
+  const live = st.lineUp.slice(0, LINE_UP_SIZE)
+  if (live.length < LINE_UP_SIZE || live.some(c => !c)) return
+  const old = (st.wlOrder ?? []).find(c => live.includes(c)) ?? live[0]
+  const slot = takeFromLineUp(st, old)
+  st.mainDeck.push(old)
+  log(st, 'sweep', '', old, undefined, { slot })
+}
+
+/** After a refill: the Line-Up's cards oldest first, new ones at the end. */
+export function wolLineUpOrder(st: DcState) {
+  if (!st.wol) return
+  const now = st.lineUp.filter(Boolean)
+  const kept = (st.wlOrder ?? []).filter(c => now.includes(c))
+  st.wlOrder = [...kept, ...now.filter(c => !kept.includes(c))]
 }
 
 // ── Rise and the Ongoing abilities, used from the screen ────────────────────────────────────────────────────────

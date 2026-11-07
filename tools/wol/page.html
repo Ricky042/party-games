@@ -91,6 +91,12 @@ input[type="search"] { flex: 1 1 200px }
 .group { display: flex; flex-direction: column; gap: 10px }
 .group h3 { display: flex; align-items: center; gap: 10px }
 .group h3 small { font-family: var(--body); font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--muted) }
+#sat td { cursor: pointer }
+#sat tbody tr:hover td, #sat tbody tr:focus-visible td { background: var(--chip) }
+#sat tr.head td { cursor: default; background: transparent; font-family: var(--display); font-weight: 800; font-size: 16px; text-transform: uppercase; letter-spacing: .04em; padding-top: 16px }
+#sat td.zero { color: var(--rule) }
+#sat td.sum { font-weight: 700 }
+#sat th .ring { vertical-align: -2px }
 ol.decisions { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; max-width: 76ch }
 ol.decisions li { padding-left: 4px }
 .empty { color: var(--muted); font-style: italic }
@@ -119,7 +125,7 @@ ol.decisions li { padding-left: 4px }
       <div class="macro">
         <div class="label">The Crypt deck</div>
         <div class="pair"><span class="ring lg" style="--c:var(--red)"></span>Red <span class="arrow">→</span> <span class="ring lg" style="--c:var(--white)"></span>White</div>
-        <div class="side"><div class="who">Red Lanterns · rage</div><p>Destroy your own cards for value. <span class="kw">Fallen</span> goes off when a card is destroyed, and five Red heroes flip into Black Lanterns when they fall.</p></div>
+        <div class="side"><div class="who">Red Lanterns · rage</div><p>Destroy your own cards for value. <span class="kw">Fallen</span> goes off when a card is destroyed, and eight heroes flip into Black Lanterns when they fall.</p></div>
         <div class="side"><div class="who">The White Lantern · life</div><p>Bring cards back from your Crypt. <span class="kw">Reborn</span> goes off when they return, and a Black Lantern comes back as its hero.</p></div>
       </div>
       <div class="macro">
@@ -149,6 +155,13 @@ ol.decisions li { padding-left: 4px }
     <p class="note">The Attacks that take apart an engine: Atrocitus, Purify and The Predator destroy an Ongoing card or Location a foe has in play; Warth's Staff puts one back on top of its owner's deck; The Spectre and The Anti-Monitor destroy any in play.</p>
   </section>
 
+  <section id="saturation">
+    <h2>Saturation</h2>
+    <p>How much of the set does each thing, and how much wants it done: copies in the main deck by colour, then the heroes and Super-Villains. Read from each card's rules, not its words; a card counts once in a row however often it does the thing. Tap a row to see its cards.</p>
+    <div class="scroll"><table id="sat"></table></div>
+    <p class="note">“Wants” rows are payoffs (the card is better when this happens); “Does” rows are what a card makes happen. Rise counts as both discarding from your hand (its cost) and playing from your pile.</p>
+  </section>
+
   <section>
     <h2>Heroes</h2>
     <p>Two for each main Corps. Drafted (players + 1 on the rack) or dealt.</p>
@@ -163,7 +176,7 @@ ol.decisions li { padding-left: 4px }
 
   <section>
     <h2>Black Lantern sides</h2>
-    <p>Never in a deck. When one of these five Red heroes is destroyed, it flips into its owner's hand as its Black Lantern side. A White card that brings it back from the Crypt brings back the hero.</p>
+    <p>Never in a deck. When one of these eight heroes (seven Red, one White) is destroyed, it flips into its owner's hand as its Black Lantern side. A White card that brings it back from the Crypt brings back the hero.</p>
     <div class="grid" id="backs"></div>
   </section>
 
@@ -176,6 +189,7 @@ ol.decisions li { padding-left: 4px }
         <select id="type" aria-label="Type"><option value="">Every type</option><option value="hero">Hero</option><option value="villain">Villain</option><option value="superPower">Super Power</option><option value="equipment">Equipment</option><option value="location">Location</option></select>
         <select id="kw" aria-label="Keyword"><option value="">Any keyword</option></select>
         <select id="frame" aria-label="Frame"><option value="">Any frame</option><option value="ongoing">Ongoing or Location</option><option value="attack">Attack</option><option value="defense">Defense</option><option value="endVp">VP at the end</option><option value="enabler">Enabler</option><option value="payoff">Payoff</option></select>
+        <select id="theme" aria-label="Effect"><option value="">Any effect</option></select>
         <select id="sort" aria-label="Sort"><option value="colour">By colour</option><option value="cost">By cost</option><option value="name">By name</option></select>
         <span class="count" id="count"></span>
       </div>
@@ -196,6 +210,8 @@ ol.decisions li { padding-left: 4px }
       <li><b>Fallen goes off on any turn</b> (an Attack that destroys your card sets it off), but Power only counts on your own turn. The same for Reborn.</li>
       <li><b>"Card types played"</b> counts Heroes, Villains, Super Powers, Equipment and Locations, not starters.</li>
       <li><b>Attacks on an engine</b> pick one card among all the players hit, not one each.</li>
+      <li><b>The line-up moves on.</b> At the end of a turn in which no card left the Line-Up, the card that has been there longest goes to the bottom of the main deck and a new one comes in, so you see more of the deck and it’s less down to luck.</li>
+      <li><b>More Madness and Fallen.</b> Madness 6 → 10 cards (one in Black: Dark Summons), Fallen 4 → 9 (two in White: Martyr’s Light); three more Black Lanterns (Ice, Blue Beetle, Superman of Earth-2); Kryb, one more way to discard in Yellow.</li>
     </ol>
   </section>
 </main>
@@ -250,6 +266,33 @@ for (const c of ORDER) {
 }
 bal.append(body)
 
+// saturation
+const sat = document.getElementById('sat')
+const themeSel = document.getElementById('theme')
+sat.append(el('thead', {}, el('tr', {}, [el('th', { scope: 'col', text: 'Effect' }),
+  ...ORDER.map(c => el('th', { scope: 'col', title: cname(c), 'aria-label': cname(c) }, ring(c))),
+  el('th', { scope: 'col', text: 'Copies' }), el('th', { scope: 'col', text: 'Designs' }), el('th', { scope: 'col', text: 'Heroes' }), el('th', { scope: 'col', text: 'Villains' })])))
+const sbody = el('tbody')
+const ncols = ORDER.length + 5
+for (const [group, rows] of DATA.themes) {
+  sbody.append(el('tr', { class: 'head' }, el('td', { colspan: String(ncols), text: group })))
+  const og = el('optgroup', { label: group })
+  for (const [id, label] of rows) {
+    og.append(el('option', { value: id, text: label }))
+    const has = x => x.themes.includes(id)
+    const cs = DATA.cards.filter(has)
+    const cells = [...ORDER.map(c => cs.filter(x => x.colour === c).reduce((t, x) => t + x.copies, 0)),
+      cs.reduce((t, x) => t + x.copies, 0), cs.length, DATA.heroes.filter(has).length, DATA.villains.filter(has).length]
+    const tr = el('tr', { tabindex: '0' }, [el('td', { text: label }), ...cells.map((v, i) => el('td', { class: (v ? '' : 'zero') + (i === ORDER.length ? ' sum' : ''), text: v ? String(v) : '·' }))])
+    const go = () => { themeSel.value = id; render(); document.getElementById('every').scrollIntoView({ behavior: 'smooth' }) }
+    tr.addEventListener('click', go)
+    tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go() } })
+    sbody.append(tr)
+  }
+  themeSel.append(og)
+}
+sat.append(sbody)
+
 // a card
 function item(c, o = {}) {
   const tags = []
@@ -287,7 +330,7 @@ chips.append(allChip)
 const colourChips = ORDER.map(c => { const b = el('button', { class: 'chip', type: 'button', 'aria-pressed': 'false', 'data-c': c }, [ring(c), cname(c)]); chips.append(b); return b })
 allChip.addEventListener('click', () => { on.clear(); render() })
 for (const b of colourChips) b.addEventListener('click', () => { const c = b.dataset.c; on.has(c) ? on.delete(c) : on.add(c); render() })
-for (const id of ['q', 'type', 'kw', 'frame', 'sort']) document.getElementById(id).addEventListener('input', render)
+for (const id of ['q', 'type', 'kw', 'frame', 'theme', 'sort']) document.getElementById(id).addEventListener('input', render)
 
 function render() {
   allChip.setAttribute('aria-pressed', String(!on.size))
@@ -297,7 +340,8 @@ function render() {
   const kw = document.getElementById('kw').value
   const frame = document.getElementById('frame').value
   const sort = document.getElementById('sort').value
-  let list = DATA.cards.filter(c => (!on.size || on.has(c.colour)) && (!type || c.type === type) && (!kw || c.keywords.includes(kw))
+  const theme = document.getElementById('theme').value
+  let list = DATA.cards.filter(c => (!on.size || on.has(c.colour)) && (!type || c.type === type) && (!kw || c.keywords.includes(kw)) && (!theme || c.themes.includes(theme))
     && (!frame || (frame === 'enabler' || frame === 'payoff' ? c.role.includes(frame) : c[frame]))
     && (!q || (c.name + ' ' + c.text).toLowerCase().includes(q)))
   const box = document.getElementById('cards')

@@ -25,7 +25,7 @@ Keep going until only art approval and new screens (design) are left; commit loc
 
 ## Phases (log each as it's done)
 
-1. [x] Card list: `src/data/dcWolCards.ts`: 106 designs (135 cards), 8 Super-Villains, 12 heroes, 5 Black Lantern
+1. [x] Card list: `src/data/dcWolCards.ts`: 106 designs (135 cards; 113 and 149 since #281), 8 Super-Villains, 12 heroes, 5 Black Lantern (8 since #281)
    sides; every effect as data. Balance per colour checked with `node tools/wol/count.mjs`.
 2. [x] The artifact: https://claude.ai/artifact/V5siyXXurQRdNV4PjHZkJk, built by `node tools/wol/build.mjs`.
 3. [~] Pictures: `tools/dc-art/prompts-wl.json` (131 prompts), two of each generated on ComfyUI; the user picks from the

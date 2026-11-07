@@ -709,6 +709,18 @@ export const SCENARIOS: LabScenario[] = [
       play('p0', 'wlAtrocitus#50', 2200),
     ],
   },
+  {
+    id: 'wl-sweep', title: '72 · War of Light: the line-up moves on', me: 'p0',
+    note: '#281. You buy nothing and end your turn: Scarecrow, the card that has sat longest in the Line-Up, goes to the bottom of the main deck and a new card comes in its place. (Buy a card first and nothing goes: only a Line-Up nothing left moves on.)',
+    build: () => {
+      const s = wlTable()
+      s.wlOrder = [...s.lineUp]
+      s.mainDeck = ['wlKryb#50', 'wlSkallox#50', ...s.mainDeck]
+      P(s, 'p0').hand = ['punch#80', 'punch#81']
+      return s
+    },
+    steps: [play('p0', 'punch#80', 600), end('p0', 1400)],
+  },
 ]
 
 /** DC Origins' table (docs/games/dc-origins.md): You (Nightwing) with Catwoman and Mera on the Team, a Power Cell on

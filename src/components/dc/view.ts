@@ -280,6 +280,7 @@ export function logLine(st: DcState, e: DcState['log'][number]): string {
     case 'transform': return st.set === 'rework' ? `${who} transformed ${card} into ${e.to ? anyName(e.to) : ''}.` : `${who} Transformed ${card} into ${e.to ? anyName(e.to) : 'nothing'}.`
     case 'revert': return st.set === 'rework' ? `${who}'s ${card} flipped back to ${e.to ? anyName(e.to) : ''}.` : `${who}'s ${card} Reverted${e.to ? ' into ' + anyName(e.to) : ''}.`
     case 'surge': return `${card} Surged into the Line-Up.`
+    case 'sweep': return `${card} left the Line-Up for the bottom of the main deck.`
     case 'return': return `${who} returned a Weakness to its stack.`
     case 'control': return `${who} took control of ${card} until the end of the turn.`
     case 'pick': return `${who} chose ${e.to ? heroName(e.to) : 'a character'}.`
