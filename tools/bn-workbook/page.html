@@ -1,0 +1,557 @@
+<title>Blackest Night Workbook</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Archivo+Narrow:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: the DC game's newsprint and ink, a sticky tab strip, then one working view at a time (decks, graveyard, cards, log). */
+:root {
+  --paper: #eee0c4; --sheet: #f6eedb; --ink: #2b2119; --muted: #5a4a3a; --rule: #cdbb98; --on-ink: #f6eedb;
+  --lantern: #5d3fa8; --lantern-soft: #e4dbf7; --gold: #f4cd4b; --enable: #2f7d6d; --payoff: #5d3fa8;
+  --good: #2f7d4a; --warn: #b8741a; --bad: #c0392b;
+  --hero: #1c7abb; --villain: #cf2e2e; --superPower: #ea8a1f; --equipment: #7d7f84; --location: #d6559a; --starter: #9b8b6e;
+  --display: 'Bangers', 'Impact', system-ui, sans-serif; --body: 'Archivo Narrow', 'Arial Narrow', system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #1d1712; --sheet: #2a221b; --ink: #f1e6cf; --muted: #c2b298; --rule: #4a3d31; --on-ink: #1d1712; --lantern: #b9a6f0; --lantern-soft: #3b3055;
+  --enable: #5fc2ad; --payoff: #b9a6f0; --good: #6fcf8f; --warn: #f0b354; --bad: #ef7a6c;
+  --hero: #5aa9e0; --villain: #ef6a5f; --superPower: #f0a24a; --equipment: #a9abb0; --location: #ec7fb7; --starter: #b7a585; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --paper: #1d1712; --sheet: #2a221b; --ink: #f1e6cf; --muted: #c2b298; --rule: #4a3d31; --on-ink: #1d1712; --lantern: #b9a6f0; --lantern-soft: #3b3055;
+  --enable: #5fc2ad; --payoff: #b9a6f0; --good: #6fcf8f; --warn: #f0b354; --bad: #ef7a6c;
+  --hero: #5aa9e0; --villain: #ef6a5f; --superPower: #f0a24a; --equipment: #a9abb0; --location: #ec7fb7; --starter: #b7a585; color-scheme: dark }
+body { background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.4;
+  background-image: radial-gradient(color-mix(in srgb, var(--ink) 7%, transparent) 1px, transparent 1.3px); background-size: 4px 4px; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--paper) }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 20px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 22px }
+h1, h2, h3, h4 { font-family: var(--display); font-weight: 400; letter-spacing: .03em; margin: 0; text-wrap: balance; line-height: 1 }
+h1 { font-size: clamp(42px, 9vw, 78px) }
+h2 { font-size: 32px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap }
+h2 small, h3 small { font-family: var(--body); font-size: 14px; font-weight: 600; letter-spacing: 0; color: var(--muted) }
+h3 { font-size: 26px }
+h4 { font-size: 18px; letter-spacing: .05em }
+.mast { display: flex; flex-direction: column; gap: 8px }
+.kick { font-weight: 700; letter-spacing: .12em; font-size: 12px; color: var(--lantern) }
+.mast p, .note { margin: 0; max-width: 72ch; font-weight: 500 }
+.note { color: var(--muted) }
+.tabs { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 6; background: var(--paper); display: flex; gap: 6px; flex-wrap: wrap; padding: 10px 0; border-bottom: 3px solid var(--ink) }
+.tab { font: 400 20px var(--display); letter-spacing: .05em; padding: 6px 14px 4px; border: 2px solid var(--ink); background: var(--sheet); color: var(--ink); text-decoration: none; border-radius: 4px }
+.tab[aria-current="page"] { background: var(--ink); color: var(--on-ink) }
+.tab:focus-visible, .chip:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid var(--lantern); outline-offset: 2px }
+.view { display: flex; flex-direction: column; gap: 26px }
+.panel { display: flex; flex-direction: column; gap: 12px; min-width: 0 }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px }
+.stat { background: var(--sheet); border: 2px solid var(--ink); padding: 10px 12px; box-shadow: 3px 3px 0 var(--ink) }
+.stat b { display: block; font-family: var(--display); font-size: 36px; font-weight: 400; line-height: 1; font-variant-numeric: tabular-nums }
+.stat span { font-size: 13px; font-weight: 600; color: var(--muted) }
+.box { background: var(--sheet); border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink) }
+.scroll { overflow-x: auto; -webkit-overflow-scrolling: touch }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; background: var(--sheet); border: 2px solid var(--ink) }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--rule); vertical-align: top }
+th { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; background: var(--ink); color: var(--on-ink); white-space: nowrap }
+td.n { text-align: right; white-space: nowrap }
+td.names { color: var(--muted); font-size: 13.5px; min-width: 240px }
+.pill { display: inline-flex; align-items: center; gap: 5px; font: 700 11px var(--body); letter-spacing: .08em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; border: 1.5px solid currentColor; white-space: nowrap }
+.pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor }
+.v-supported { color: var(--good) } .v-thin { color: var(--warn) } .v-missing { color: var(--bad) } .v-flavour { color: var(--muted) }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; font-weight: 600 }
+.legend span { display: inline-flex; align-items: center; gap: 6px }
+.sw { width: 12px; height: 12px; border: 1.5px solid var(--ink); display: inline-block; vertical-align: -1px; flex: none }
+svg text { fill: var(--ink); font-family: var(--body) }
+svg .muted { fill: var(--muted) }
+.arch { padding: 14px; display: flex; flex-direction: column; gap: 12px; scroll-margin-top: 76px }
+.arch-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap }
+.arch-nums { display: flex; flex-wrap: wrap; gap: 8px 18px; font-weight: 700; font-size: 14px }
+.arch-nums b { font-family: var(--display); font-weight: 400; font-size: 24px; letter-spacing: .02em }
+.arch-nums .e b { color: var(--enable) } .arch-nums .p b { color: var(--payoff) }
+.heroes { display: flex; flex-wrap: wrap; gap: 8px }
+.heroline { display: flex; gap: 10px; align-items: center; background: var(--paper); border: 1.5px solid var(--ink); padding: 6px 10px 6px 6px; border-radius: 40px; max-width: 100% }
+.heroline img, .heroline .noart { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; border: 2px solid var(--ink); flex: none; background: var(--starter) }
+.heroline div { min-width: 0; font-size: 13.5px; font-weight: 500 }
+.heroline b { font-family: var(--display); font-weight: 400; font-size: 18px; letter-spacing: .03em; display: block; line-height: 1 }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 6px }
+.mini { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 8px; align-items: center; background: var(--paper); border: 1.5px solid var(--ink); border-left-width: 5px; padding: 3px 8px 3px 3px; cursor: pointer; text-align: left; font: inherit; color: inherit }
+.mini img, .mini .noart { width: 46px; height: 46px; object-fit: cover; display: block; background: var(--starter) }
+.mini .t { min-width: 0 }
+.mini .nm { font-family: var(--display); font-size: 16px; letter-spacing: .03em; line-height: 1; display: block; overflow-wrap: anywhere }
+.mini .sub { font-size: 11.5px; font-weight: 700; color: var(--muted); letter-spacing: .03em }
+.src { display: inline-block; line-height: 1.35; font-size: 9.5px; font-weight: 700; letter-spacing: .07em; padding: 0 4px; border-radius: 2px; margin-left: 3px; vertical-align: 1px }
+.src.bn { background: var(--lantern); color: var(--on-ink) } .src.revised { background: var(--lantern-soft); color: var(--ink) } .src.printed { border: 1px solid var(--muted); color: var(--muted) }
+.opts { display: flex; flex-direction: column; gap: 8px }
+.opt { border: 2px dashed var(--ink); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; background: var(--paper) }
+.opt-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap }
+.kind { font: 700 10.5px var(--body); letter-spacing: .08em; text-transform: uppercase; padding: 2px 6px; background: var(--ink); color: var(--on-ink); border-radius: 3px }
+.opt .chips { display: flex; flex-wrap: wrap; gap: 4px }
+.cchip { display: inline-flex; align-items: center; gap: 5px; border: 1.5px solid var(--ink); padding: 1px 7px 1px 1px; border-radius: 30px; font-size: 12.5px; font-weight: 700; background: var(--sheet); cursor: pointer; font-family: inherit; color: inherit }
+.cchip img, .cchip .noart { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; background: var(--starter) }
+details { border-top: 1px dashed var(--rule); padding-top: 8px }
+summary { cursor: pointer; font-weight: 700; font-size: 14px }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 62px); z-index: 5; background: var(--paper); padding: 8px 0; border-bottom: 2px solid var(--ink) }
+.chip { font: 700 13px var(--body); letter-spacing: .04em; padding: 6px 11px; border: 2px solid var(--ink); background: var(--sheet); color: var(--ink); cursor: pointer; border-radius: 999px }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--on-ink) }
+input[type=search] { font: 600 15px var(--body); padding: 7px 10px; border: 2px solid var(--ink); background: var(--sheet); color: var(--ink); min-width: 0; flex: 1 1 200px }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px }
+.card { background: var(--sheet); border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); display: flex; flex-direction: column; scroll-margin-top: 140px }
+.card .art { position: relative; aspect-ratio: 16 / 10; border-bottom: 2px solid var(--ink); overflow: hidden; background: var(--starter) }
+.card .art img { width: 100%; height: 100%; object-fit: cover; display: block }
+.card .cost { position: absolute; left: 0; top: 0; width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; font-family: var(--display); font-size: 26px; color: #fff; border-right: 2px solid var(--ink); border-bottom: 2px solid var(--ink); text-shadow: 1px 1px 0 rgba(0,0,0,.4) }
+.card .body { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 5px; min-width: 0 }
+.top { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap }
+.name { font-family: var(--display); font-size: 23px; letter-spacing: .03em; line-height: 1 }
+.meta { font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .04em }
+.text { white-space: pre-line; font-weight: 500; overflow-wrap: anywhere }
+.printed { white-space: pre-line; font-size: 13px; color: var(--muted); border-top: 1px dashed var(--rule); padding-top: 5px }
+.printed b { letter-spacing: .06em; font-size: 11px }
+.tags { display: flex; flex-wrap: wrap; gap: 4px }
+.tag { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; padding: 2px 6px; border: 1.5px solid var(--ink); border-radius: 3px; text-transform: uppercase }
+.tag.new { background: var(--lantern); color: var(--on-ink); border-color: var(--lantern) }
+.tag.revised { background: var(--lantern-soft) }
+.tag.rise { background: var(--gold); color: #2b2119; border-color: #2b2119 }
+.tag.role, .tag.arch { border-style: dashed }
+.tag.rt { text-decoration: none; color: var(--ink) }
+.rt-payoff { background: var(--payoff); color: var(--on-ink) !important; border-color: var(--payoff) }
+.rt-enabler { background: var(--enable); color: var(--on-ink) !important; border-color: var(--enable) }
+.rt-hero { background: var(--gold); color: #2b2119 !important; border-color: #2b2119 }
+.rt-partly { border-color: var(--warn); border-style: dashed }
+.rt-villain { border-color: var(--villain) }
+.rt-related { border-style: dotted; color: var(--muted) !important }
+.rt-none { color: var(--bad); border-color: var(--bad) }
+.tag.kw { background: var(--ink); color: var(--on-ink) }
+.tag[class*="kind-"] { background: var(--gold); color: #2b2119; border-color: #2b2119 }
+.cchip.prop { border-style: dashed; text-decoration: none; color: var(--ink) }
+.deckpick { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 13px; letter-spacing: .06em; text-transform: uppercase }
+.deckpick select { font: 700 15px var(--body); padding: 7px 8px; border: 2px solid var(--ink); background: var(--sheet); color: var(--ink); max-width: 62vw }
+.bar { height: 10px; background: var(--lantern); border-radius: 2px; min-width: 2px }
+tr.low td:first-child { box-shadow: inset 5px 0 0 var(--bad) }
+.curve { display: grid; gap: 6px; align-items: end; height: 190px; padding: 10px 12px 0 }
+.col { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; gap: 3px; font-size: 12px; font-weight: 700; text-align: center; min-width: 0 }
+.col .stack { display: flex; flex-direction: column-reverse; width: 100% }
+.col .stack i { display: block; width: 100%; box-sizing: border-box; border: 1px solid var(--ink) }
+.col .lbl { padding: 4px 0 6px; border-top: 2px solid var(--ink); font-family: var(--display); font-size: 16px; font-weight: 400 }
+.log { display: flex; flex-direction: column; gap: 10px }
+.log article { padding: 10px 12px; display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 4px 12px }
+.log .num { font-family: var(--display); font-size: 30px; line-height: 1; color: var(--lantern) }
+.log .date { font-size: 12px; font-weight: 700; color: var(--muted) }
+a { color: var(--lantern); text-underline-offset: 2px }
+svg a text { fill: var(--ink) }
+@media (max-width: 700px) { .controls { position: static } }
+@media (max-width: 520px) { .log article { grid-template-columns: 1fr } .tab { font-size: 17px; padding: 5px 10px 3px } }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important } }
+</style>
+
+<div class="wrap">
+  <header class="mast">
+    <span class="kick" id="kick">DC DECK-BUILDING GAME · OUR OWN EXPANSION</span>
+    <h1>Blackest Night Workbook</h1>
+    <p>Where Blackest Night stands, and where it could go. It covers every deck the set supports that isn't built on a card type, with the cards that make it work and the cards that pay it off. It also has the graveyard theme counted, and every card in a Blackest Night game with the base set revised, with its picture. We update it with each patch.</p>
+  </header>
+  <nav class="tabs" aria-label="Views">
+    <a class="tab" href="#decks">Decks</a>
+    <a class="tab" href="#graveyard">Graveyard</a>
+    <a class="tab" href="#cards">Every card</a>
+    <a class="tab" href="#proposals">Proposals</a>
+    <a class="tab" href="#log">Log</a>
+  </nav>
+  <main id="view" class="view"></main>
+</div>
+
+<script>
+const D = __DATA__;
+const TYPE = { hero: 'Hero', villain: 'Villain', superPower: 'Super Power', equipment: 'Equipment', location: 'Location', starter: 'Starter', weakness: 'Weakness', superHero: 'Super Hero' };
+const TYPES = ['hero', 'villain', 'superPower', 'equipment', 'location'];
+const VERDICT = { supported: 'Supported', thin: 'Thin', missing: 'Missing', flavour: 'Flavour' };
+const SEEN = 70;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+const copies = cs => cs.reduce((n, c) => n + (c.copies || 0), 0);
+const main = D.main, total = copies(main);
+const byId = new Map([...D.main, ...D.backs, ...D.sv, ...D.stacks].map(c => [c.id, c]));
+const heroById = new Map(D.heroes.map(h => [h.id, h]));
+const perGame = n => n / total * SEEN;
+const fmt = n => n.toFixed(1);
+const img = (c, cls) => c && c.art ? `<img src="art/${c.art}.webp" alt="" loading="lazy"${cls ? ` class="${cls}"` : ''}>` : '<span class="noart"></span>';
+const srcTag = c => c.set === 'bn' ? '<span class="src bn">BN</span>' : c.status === 'revised' ? '<span class="src revised">REV</span>' : c.status === 'printed' ? '<span class="src printed">PRINTED</span>' : '';
+document.getElementById('kick').textContent = `DC DECK-BUILDING GAME · OUR OWN EXPANSION · ${D.log[0] ? 'AS OF #' + D.log[0].n + ', ' : ''}BUILT ${D.built}`;
+
+// ── Proposals (proposals.json): what the decks would look like with them, and each card ──
+const P = D.proposals || { cards: [], heroes: [], keywords: [] };
+const propById = new Map(P.cards.map(p => [p.id, p]));
+const propHeroById = new Map(P.heroes.map(p => [p.id, p]));
+const main2 = [...main.map(c => propById.has(c.id) ? { ...c, text: propById.get(c.id).text, copies: propById.get(c.id).copies } : c),
+  ...P.cards.filter(p => p.kind === 'new').map(p => ({ ...p, set: 'bn', status: 'proposed', vp: p.cost >= 6 ? 2 : 1 }))];
+const total2 = copies(main2);
+const byId2 = new Map(main2.map(c => [c.id, c]));
+const propRoles = (deck, role) => [...P.cards, ...P.heroes].filter(p => p.decks.some(([d, r]) => d === deck && r === role)).map(p => p.id);
+const typedOut = () => false;
+const pg2 = ids => copies([...new Set(ids)].map(id => byId2.get(id)).filter(Boolean)) / total2 * SEEN;
+
+// each archetype's numbers: copies of its main-deck enablers and payoffs, per game, and if its options were taken.
+// enablerTypes adds every main-deck card of that type (the typal decks) as an enabler.
+const TIERS = [['main', 'Main decks', 'The set is built around these: each should end up fully supported, with a main hero and a hero that partly helps.'], ['shared', 'Shared', 'A payoff layer every graveyard deck uses.'], ['secondary', 'Secondary decks', 'Supported enough to play, not the focus.'], ['flavour', 'Flavour', 'Themes, not decks.']];
+const TARGET = (D.target && D.target.payoffsPerGame) || 6;
+const tierOrder = Object.fromEntries(TIERS.map((t, i) => [t[0], i]));
+const A = D.archetypes.map(a => {
+  const inDeck = ids => [...new Set(ids)].map(id => byId.get(id)).filter(c => c && main.includes(c));
+  const typed = main.filter(c => (a.enablerTypes || []).includes(c.type)).map(c => c.id);
+  const typed2 = main2.filter(c => (a.enablerTypes || []).includes(c.type)).map(c => c.id);
+  const enIds = [...new Set([...(a.enablers || []), ...typed])];
+  const en = inDeck(enIds), pay = inDeck(a.payoffs);
+  a = { ...a, touch: a.touch || [], typed, enIds };
+  const enN = copies(en), payN = copies(pay);
+  return { ...a, en, pay, enN, payN, enPG: perGame(enN), payPG: perGame(payN),
+    enPG2: pg2([...enIds, ...typed2, ...propRoles(a.id, 'enabler')].filter(id => !typedOut(id))), payPG2: pg2([...a.payoffs, ...propRoles(a.id, 'payoff')]),
+    heroes2: propRoles(a.id, 'hero').filter(id => !a.heroes.includes(id)), touch2: propRoles(a.id, 'partly').filter(id => !a.touch.includes(id)) };
+}).sort((p, q) => tierOrder[p.tier] - tierOrder[q.tier]);
+
+// every card's roles across the decks: { deck, role } with role hero | partly | payoff | enabler | villain | related
+const ROLE = { hero: 'Main hero', partly: 'Partly helps', payoff: 'Payoff', enabler: 'Enabler', villain: 'Super-Villain', related: 'Related' };
+const rolesOf = new Map();
+const addRole = (id, a, role) => { if (!rolesOf.has(id)) rolesOf.set(id, []); const l = rolesOf.get(id); if (!l.some(r => r.a === a && r.role === role)) l.push({ a, role }) };
+for (const a of A) {
+  a.heroes.forEach(id => addRole(id, a, 'hero')); a.touch.forEach(id => addRole(id, a, 'partly'));
+  a.payoffs.forEach(id => addRole(id, a, 'payoff')); a.enIds.forEach(id => addRole(id, a, 'enabler'));
+  a.superVillains.forEach(id => addRole(id, a, 'villain')); a.related.forEach(id => addRole(id, a, 'related'));
+}
+const roleTag = r => `<a class="tag rt rt-${r.role}" href="#deck-${r.a.id}">${esc(r.a.short)} · ${ROLE[r.role]}</a>`;
+
+// ── Decks ──
+function decksView() {
+  const mainDecks = A.filter(a => a.tier === 'main');
+  const full = mainDecks.filter(a => perGame(a.payN) >= TARGET && a.heroes.length && a.touch.length).length;
+  const heroGaps = mainDecks.reduce((n, a) => n + (a.heroes.length ? 0 : 1) + (a.touch.length ? 0 : 1), 0);
+  const payGaps = mainDecks.filter(a => perGame(a.payN) < TARGET).length;
+  return `
+  <section class="stats">
+    <div class="stat"><b>${mainDecks.length}</b><span>main decks the set is built around</span></div>
+    <div class="stat"><b style="color:var(--good)">${full}</b><span>fully supported (payoffs and both heroes)</span></div>
+    <div class="stat"><b style="color:var(--warn)">${payGaps}</b><span>under ${TARGET} payoffs a game</span></div>
+    <div class="stat"><b style="color:var(--bad)">${heroGaps}</b><span>hero places still to fill</span></div>
+  </section>
+  <section class="panel">
+    <h2>The target <small>agreed 7 Nov 2026</small></h2>
+    <p class="note" style="color:var(--ink)">Every main deck fully supported: about ${TARGET} payoff copies seen a game, enough enablers, a <b>main hero</b> built around it and a hero that <b>partly helps</b>. Base and revised cards can be reworked to fit, and the set can grow past 50 cards.</p>
+  </section>
+  <section class="panel">
+    <h2>Heroes per deck</h2>
+    <div class="scroll">${heroMatrix()}</div>
+  </section>
+  <section class="panel">
+    <h2>Support map <small>copies seen per game, out of about ${SEEN} main-deck cards through the Line-Up</small></h2>
+    <p class="note">Enablers make the deck happen; payoffs reward it. The red line is the payoff target. Dashed bars show where a deck would be with every proposal on the Proposals tab. Super-Villains aren't in the main deck, so they're left out of the counts. A typal deck's enablers are every card of its type.</p>
+    <div class="legend"><span><i class="sw" style="background:var(--enable)"></i>Enablers per game</span><span><i class="sw" style="background:var(--payoff)"></i>Payoffs per game</span><span><i class="sw" style="background:var(--bad)"></i>Payoff target (${TARGET})</span><span><i class="sw" style="background:transparent;border-style:dashed"></i>With the proposals</span></div>
+    <div class="box scroll">${supportChart()}</div>
+  </section>
+  <section class="panel">
+    <h2>Where the cards come from <small>enabler and payoff copies, by set</small></h2>
+    <div class="legend"><span><i class="sw" style="background:var(--lantern)"></i>Blackest Night</span><span><i class="sw" style="background:var(--lantern-soft)"></i>Base set, revised</span><span><i class="sw" style="background:var(--rule)"></i>Base set, as printed</span></div>
+    <div class="box scroll">${sourceChart()}</div>
+  </section>
+  ${TIERS.map(([t, title, note]) => { const as = A.filter(a => a.tier === t); return as.length ? `<section class="panel"><h2>${title} <small>${note}</small></h2>${as.map(archCard).join('')}</section>` : '' }).join('')}
+  <section class="panel">
+    <h2>Base cards we could rework <small>as printed today, and where they'd help</small></h2>
+    <p class="note">The ${main.filter(c => c.status === 'printed').length} base-set cards still played as printed. Those an option names are listed first. Revised cards can be changed again too. Nothing here is decided: we talk each one through first.</p>
+    <div class="scroll">${reworkTable()}</div>
+  </section>`;
+}
+
+function heroMatrix() {
+  const chipOf = id => { const h = heroById.get(id); return h ? `<button type="button" class="cchip" data-card="${esc(id)}">${img(h)}${esc(h.name)}</button>` : '' };
+  const propChip = id => { const h = propHeroById.get(id); return h ? `<a class="cchip prop" href="#proposals" title="${esc(h.text)}">${img(heroById.get(id))}${esc(h.name)} · proposed</a>` : '' };
+  const cell = (ids, need, prop = []) => [ids.map(chipOf).join(' '), prop.map(propChip).join(' ')].filter(Boolean).join(' ') || (need ? '<span class="pill v-missing">Needed</span>' : '<span class="note">–</span>');
+  return `<table><thead><tr><th>Deck</th><th>Tier</th><th>Main hero</th><th>Partly helps</th><th>Payoffs a game</th><th>With proposals</th></tr></thead><tbody>${A.filter(a => a.tier !== 'flavour').map(a => {
+    const need = a.tier === 'main';
+    const pg = perGame(a.payN);
+    return `<tr><td style="min-width:150px"><a href="#deck-${a.id}"><b>${esc(a.name)}</b></a></td><td>${esc(a.tier)}</td><td style="min-width:150px">${cell(a.heroes, need || a.tier === 'shared', a.heroes2)}</td><td style="min-width:150px">${cell(a.touch, need, a.touch2)}</td>
+      <td class="n" style="color:var(--${pg >= TARGET ? 'good' : need ? 'bad' : 'muted'});font-weight:700">${fmt(pg)}${need && pg < TARGET ? ' / ' + TARGET : ''}</td><td class="n" style="color:var(--${a.payPG2 >= TARGET ? 'good' : need ? 'bad' : 'muted'});font-weight:700">${fmt(a.payPG2)}</td></tr>`;
+  }).join('')}</tbody></table>`;
+}
+
+function supportChart() {
+  const rows = A.filter(a => a.tier !== 'flavour');
+  const rowH = 46, left = 210, right = 120, width = 900;
+  const max = Math.ceil(Math.max(TARGET, ...rows.map(a => Math.max(a.payPG, a.payPG2, a.enablerTypes ? 0 : Math.max(a.enPG, a.enPG2)))) / 5) * 5;
+  const w = width - left - right, x = v => left + v / max * w;
+  const h = rows.length * rowH + 34;
+  const ticks = Array.from({ length: max / 5 + 1 }, (_, i) => i * 5);
+  let s = `<svg viewBox="0 0 ${width} ${h}" width="100%" style="min-width:640px;display:block" role="img" aria-label="Enablers and payoffs per game for each deck, against the payoff target">`;
+  s += ticks.map(t => `<line x1="${x(t)}" x2="${x(t)}" y1="8" y2="${h - 22}" stroke="var(--rule)" stroke-width="1"/><text x="${x(t)}" y="${h - 6}" font-size="12" text-anchor="middle" class="muted">${t}</text>`).join('');
+  rows.forEach((a, i) => {
+    const y = 10 + i * rowH;
+    const bar = (v, vIf, yy, col) => `${vIf > v + 0.05 ? `<rect x="${left}" y="${yy}" width="${x(vIf) - left}" height="13" fill="none" stroke="${col}" stroke-dasharray="4 3" stroke-width="1.5"/>` : ''}<rect x="${left}" y="${yy}" width="${Math.max(1.5, x(v) - left)}" height="13" fill="${col}"/><text x="${x(Math.max(v, vIf)) + 6}" y="${yy + 11}" font-size="12" font-weight="700">${fmt(v)}${vIf > v + 0.05 ? ' → ' + fmt(vIf) : ''}</text>`;
+    s += `<a href="#deck-${a.id}"><text x="0" y="${y + 15}" font-size="16" font-weight="700">${esc(a.name)}</text></a>`;
+    s += `<text x="0" y="${y + 32}" font-size="11.5" font-weight="700" fill="var(--${a.verdict === 'supported' ? 'good' : a.verdict === 'thin' ? 'warn' : a.verdict === 'missing' ? 'bad' : 'muted'})">${a.tier.toUpperCase()} · ${VERDICT[a.verdict].toUpperCase()}</text>`;
+    s += (a.enablerTypes ? `<text x="${left}" y="${y + 14}" font-size="12" font-weight="700" class="muted">Enablers: every ${esc(a.enablerTypes.map(t => TYPE[t]).join(' / '))} card</text>` : bar(a.enPG, a.enPG2, y + 3, 'var(--enable)')) + bar(a.payPG, a.payPG2, y + 20, 'var(--payoff)');
+    if (a.tier === 'main') s += `<line x1="${x(TARGET)}" x2="${x(TARGET)}" y1="${y + 17}" y2="${y + 36}" stroke="var(--bad)" stroke-width="2.5"/>`;
+    s += `<line x1="0" x2="${width}" y1="${y + rowH - 4}" y2="${y + rowH - 4}" stroke="var(--rule)" stroke-width=".6"/>`;
+  });
+  return s + '</svg>';
+}
+
+function sourceChart() {
+  const rows = A.filter(a => a.tier !== 'flavour');
+  const rowH = 30, left = 210, width = 900;
+  const parts = a => { const cs = [...new Set([...a.en, ...a.pay])]; return [['bn', 'var(--lantern)'], ['revised', 'var(--lantern-soft)'], ['printed', 'var(--rule)']].map(([k, col]) => [copies(cs.filter(c => (k === 'bn' ? c.set === 'bn' : c.status === k))), col]) };
+  const max = Math.max(...rows.map(a => parts(a).reduce((n, p) => n + p[0], 0)));
+  const w = width - left - 40, h = rows.length * rowH + 8;
+  let s = `<svg viewBox="0 0 ${width} ${h}" width="100%" style="min-width:600px;display:block" role="img" aria-label="Enabler and payoff copies of each deck by set">`;
+  rows.forEach((a, i) => {
+    const y = 6 + i * rowH; let xx = left;
+    s += `<text x="0" y="${y + 15}" font-size="14" font-weight="700">${esc(a.name)}</text>`;
+    let tot = 0;
+    for (const [n, col] of parts(a)) { if (!n) continue; const ww = n / max * w; s += `<rect x="${xx}" y="${y + 3}" width="${ww}" height="16" fill="${col}" stroke="var(--ink)" stroke-width="1"/>`; if (ww > 18) s += `<text x="${xx + ww / 2}" y="${y + 15}" font-size="11" text-anchor="middle" font-weight="700" fill="${col === 'var(--lantern)' ? 'var(--on-ink)' : 'var(--ink)'}">${n}</text>`; xx += ww; tot += n }
+    s += `<text x="${xx + 6}" y="${y + 15}" font-size="12" font-weight="700" class="muted">${tot}</text>`;
+  });
+  return s + '</svg>';
+}
+
+const mini = (id, note) => {
+  const c = byId.get(id), h = heroById.get(id); const x = c || h;
+  if (!x) return '';
+  const col = c ? `var(--${c.type === 'weakness' ? 'starter' : c.type})` : 'var(--starter)';
+  const sub = c ? `${c.cost} · ${TYPE[c.type] || c.type}${c.copies > 1 ? ' · ×' + c.copies : ''}${c.superVillain ? ' · SV' : ''}` : 'Super Hero';
+  return `<button type="button" class="mini" style="border-left-color:${col}" data-card="${esc(id)}" title="${esc(x.text)}">${img(x)}<span class="t"><span class="nm">${esc(x.name)}</span><span class="sub">${esc(sub)}${c ? srcTag(c) : ''}${note ? ' · ' + esc(note) : ''}</span></span></button>`;
+};
+const cchip = id => { const x = byId.get(id) || heroById.get(id); return x ? `<button type="button" class="cchip" data-card="${esc(id)}">${img(x)}${esc(x.name)}</button>` : '' };
+
+function archCard(a) {
+  const heroes = a.heroes.map(id => heroById.get(id)).filter(Boolean), touch = a.touch.map(id => heroById.get(id)).filter(Boolean);
+  const need = a.tier === 'main';
+  const heroLine = h => `<div class="heroline">${img(h)}<div><b>${esc(h.name)}</b>${esc(h.text)}</div></div>`;
+  const explicit = [...new Set(a.enablers || [])], typedOnly = a.typed.filter(id => !explicit.includes(id));
+  return `<article class="box arch" id="deck-${a.id}">
+    <div class="arch-head"><h3>${esc(a.name)}</h3><span class="pill v-${a.verdict}">${VERDICT[a.verdict]}</span><span class="kind">${esc(a.tier)}</span><a class="note" href="#cards-${a.id}" style="font-weight:700">See its full cards →</a></div>
+    <p class="note" style="color:var(--ink);font-weight:600">${esc(a.wants)}</p>
+    <div class="arch-nums">
+      <span class="e"><b>${a.enN}</b> enabler copies · ${fmt(perGame(a.enN))} a game</span>
+      <span class="p"><b>${a.payN}</b> payoff copies · ${fmt(perGame(a.payN))} a game${need && perGame(a.payN) < TARGET ? ` <span style="color:var(--bad)">(target ${TARGET})</span>` : ''}</span>
+    </div>
+    <h4>Main hero</h4>${heroes.length ? `<div class="heroes">${heroes.map(heroLine).join('')}</div>` : `<p class="note"><span class="pill v-missing">${need ? 'Needed' : 'None'}</span></p>`}
+    ${need || touch.length ? `<h4>Partly helps</h4>${touch.length ? `<div class="heroes">${touch.map(heroLine).join('')}</div>` : '<p class="note"><span class="pill v-missing">Needed</span></p>'}` : ''}
+    <p class="note">${esc(a.why)}</p>
+    <h4>Payoffs</h4>${a.payoffs.length ? `<div class="grid">${[...new Set(a.payoffs)].map(id => mini(id)).join('')}</div>` : '<p class="note">None in the main deck.</p>'}
+    <h4>Enablers</h4>${explicit.length ? `<div class="grid">${explicit.map(id => mini(id)).join('')}</div>` : ''}
+    ${typedOnly.length ? `<details><summary>Every other ${esc((a.enablerTypes || []).map(t => TYPE[t]).join(' / '))} card · ${typedOnly.length}</summary><div class="grid" style="margin-top:8px">${typedOnly.map(id => mini(id)).join('')}</div></details>` : ''}
+    ${a.superVillains.length ? `<h4>Super-Villains</h4><div class="grid">${a.superVillains.map(id => mini(id)).join('')}</div>` : ''}
+    ${a.related.length ? `<details><summary>${esc(a.relatedLabel)} · ${a.related.length}</summary><div class="grid" style="margin-top:8px">${a.related.map(id => mini(id)).join('')}</div></details>` : ''}
+    ${a.options.length ? `<h4>Where we could go</h4><div class="opts">${a.options.map(o => `<div class="opt"><div class="opt-head"><span class="kind">${esc(o.kind)}</span><b>${esc(o.title)}</b></div><div>${esc(o.detail)}</div>${o.cards.length ? `<div class="chips">${o.cards.map(cchip).join('')}</div>` : ''}</div>`).join('')}</div>` : ''}
+  </article>`;
+}
+
+function reworkTable() {
+  const printed = main.filter(c => c.status === 'printed');
+  const named = id => A.filter(a => a.options.some(o => o.cards.includes(id)));
+  const inArch = id => A.filter(a => a.tier !== 'flavour' && ((a.enablers || []).includes(id) || a.payoffs.includes(id)));
+  const rows = printed.map(c => ({ c, opt: named(c.id), arch: inArch(c.id) })).sort((p, q) => q.opt.length - p.opt.length || q.arch.length - p.arch.length || p.c.cost - q.c.cost);
+  return `<table><thead><tr><th>Card</th><th>Text as printed</th><th>An option names it</th><th>In these decks</th></tr></thead><tbody>${rows.map(r => `<tr>
+    <td style="min-width:200px">${mini(r.c.id)}</td><td style="min-width:240px;white-space:pre-line">${esc(r.c.text)}</td>
+    <td style="min-width:140px">${r.opt.map(a => `<a href="#deck-${a.id}">${esc(a.short)}</a>`).join(', ') || '<span class="note">–</span>'}</td>
+    <td style="min-width:140px">${r.arch.map(a => esc(a.short)).join(', ') || '<span class="note">typal or none</span>'}</td></tr>`).join('')}</tbody></table>`;
+}
+
+// ── Graveyard ──
+const R = [
+  ['Rise: plays itself from your pile', c => c.rise],
+  ['Plays another card from your pile', c => /play (a|up to two) .*?from your discard pile/i.test(c.text) && !/Ongoing/.test(c.text)],
+  ['Pays off playing from your pile', c => /Ongoing: The first time you play a card from your discard pile/i.test(c.text)],
+  ['Pile card back to your hand or deck top', c => /from your discard pile (into|on top)|your discard pile into your hand|your discard pile on top/i.test(c.text)],
+  ['Surveil: fills the pile from the deck', c => /surveil/i.test(c.text)],
+  ['Mills its own deck into the pile', c => /of your deck into your discard pile/i.test(c.text)],
+  ['Discards from your own hand by choice', c => /then discard a card|discard two cards from your hand|discard your hand/i.test(c.text)],
+  ['Defense: discard it to avoid an Attack', c => /Defense: You may discard this/i.test(c.text)],
+  ['Wants to be discarded ("when you discard this")', c => /When you discard this/i.test(c.text)],
+  ['Threshold: 7+ cards in your pile', c => /Threshold/.test(c.text)],
+  ['Counts your pile or Crypt', c => /discard pile is empty|card in your Crypt/i.test(c.text)],
+  ['Destroys your own cards', c => /destroy (a|two|up to two)? ?cards? in your (hand|discard pile)|in your hand (or|and\/or) discard pile|top card of your deck.*destroy|destroy a card in your discard pile/i.test(c.text)],
+  ['Black Lantern front: wants to be destroyed', c => !!c.blBack],
+  ['Plays from a Crypt', c => /from (any player's|your|any players') Crypt/i.test(c.text)],
+  ['Attack that makes foes discard', c => c.attack && /discard/i.test(c.text)],
+];
+function graveyardView() {
+  const rows = R.map(([label, f]) => { const hit = main.filter(f); return { label, hit, n: copies(hit) } });
+  const max = Math.max(...rows.map(r => r.n));
+  const named = cs => cs.map(c => esc(c.name) + (c.copies > 1 ? ' ×' + c.copies : '')).join(', ');
+  const ROLES = ['Fill the graveyard', 'Come back from it', 'Benefit from it', 'Want to be there'];
+  const typeRow = (label, cs, sw) => { const by = f => copies(cs.filter(f)); return `<tr><td>${sw ? `<span class="sw" style="background:var(--${sw})"></span> ` : ''}<b>${label}</b></td><td class="n">${by(c => c.set === 'base')}</td><td class="n">${by(c => c.set === 'bn')}</td><td class="n"><b>${copies(cs)}</b></td><td class="n">${cs.filter(c => c.status === 'revised').length}</td><td class="n">${cs.filter(c => c.status === 'new').length}</td><td class="n">${cs.filter(c => c.status === 'printed').length}</td></tr>` };
+  const costs = [...new Set(main.map(c => c.cost))].sort((a, b) => a - b);
+  const cmax = Math.max(...costs.map(k => copies(main.filter(c => c.cost === k))));
+  return `
+  <section class="stats">
+    <div class="stat"><b>${total}</b><span>main-deck copies (${copies(main.filter(c => c.set === 'base'))} base, ${copies(main.filter(c => c.set === 'bn'))} Blackest Night)</span></div>
+    <div class="stat"><b>${main.length}</b><span>different main-deck cards</span></div>
+    <div class="stat"><b>${main.filter(c => c.status === 'revised').length}</b><span>base cards revised</span></div>
+    <div class="stat"><b>${main.filter(c => c.status === 'new').length}</b><span>new Blackest Night cards</span></div>
+    <div class="stat"><b>${main.filter(c => c.status === 'printed').length}</b><span>base cards as printed</span></div>
+  </section>
+  <section class="panel">
+    <h2>The graveyard, counted <small>copies in the ${total}-card main deck</small></h2>
+    <p class="note">Each row counts the copies whose text does that job; a card can sit in more than one. "Per game" is how many you'd expect to see in a game where about ${SEEN} main-deck cards pass through the Line-Up, shared by the whole table. Rows marked in red come up fewer than 3 times a game.</p>
+    <div class="scroll"><table><thead><tr><th>What the card does</th><th>Copies</th><th>Of deck</th><th>Per game</th><th style="width:22%"></th><th>Cards</th></tr></thead><tbody>${rows.map(r => `<tr class="${perGame(r.n) < 3 ? 'low' : ''}"><td style="min-width:170px"><b>${esc(r.label)}</b></td><td class="n">${r.n}</td><td class="n">${(r.n / total * 100).toFixed(1)}%</td><td class="n">${fmt(perGame(r.n))}</td><td style="min-width:90px"><div class="bar" style="width:${(r.n / max * 100).toFixed(1)}%"></div></td><td class="names">${named(r.hit)}</td></tr>`).join('')}</tbody></table></div>
+  </section>
+  <section class="panel">
+    <h2>Blackest Night's four roles <small>the set's own ${main.filter(c => c.set === 'bn').length} designs</small></h2>
+    <div class="scroll"><table><thead><tr><th>Role</th><th>Designs</th><th>Copies</th><th>Cards</th></tr></thead><tbody>${ROLES.map(r => { const cs = main.filter(c => c.role === r); return `<tr><td style="min-width:150px"><b>${r}</b></td><td class="n">${cs.length}</td><td class="n">${copies(cs)}</td><td class="names">${named(cs)}</td></tr>` }).join('')}</tbody></table></div>
+  </section>
+  <section class="panel">
+    <h2>Main deck by type <small>copies</small></h2>
+    <div class="scroll"><table><thead><tr><th>Type</th><th>Base set</th><th>Blackest Night</th><th>Total</th><th>Revised</th><th>New</th><th>As printed</th></tr></thead><tbody>${TYPES.map(t => typeRow(TYPE[t], main.filter(c => c.type === t), t)).join('')}${typeRow('All', main)}</tbody></table></div>
+    <p class="note">Revised, New and As printed count different cards, not copies.</p>
+  </section>
+  <section class="panel">
+    <h2>Cost curve <small>copies at each cost, by type</small></h2>
+    <div class="box curve" style="grid-template-columns:repeat(${costs.length}, minmax(0, 1fr))" role="img" aria-label="Copies of main-deck cards at each cost, by type">${costs.map(k => { const cs = main.filter(c => c.cost === k); return `<div class="col"><span>${copies(cs)}</span><div class="stack">${TYPES.map(t => { const n = copies(cs.filter(c => c.type === t)); return n ? `<i title="${TYPE[t]}: ${n}" style="height:${(n / cmax * 130).toFixed(1)}px;background:var(--${t})"></i>` : '' }).join('')}</div><span class="lbl">${k}</span></div>` }).join('')}</div>
+    <div class="legend">${TYPES.map(t => `<span><i class="sw" style="background:var(--${t})"></i>${TYPE[t]}</span>`).join('')}<span class="note">The numbers under the bars are costs</span></div>
+  </section>`;
+}
+
+// ── Every card ──
+const GROUPS = [['main', 'Main deck', () => main], ['sv', 'Super-Villains', () => D.sv], ['backs', 'Black Lantern sides', () => D.backs], ['heroes', 'Super Heroes', () => D.heroes], ['stacks', 'Starters and stacks', () => D.stacks]];
+const STATUS = [['all', 'All'], ['new', 'New'], ['revised', 'Revised'], ['printed', 'As printed']];
+const ROLE_ORDER = ['hero', 'partly', 'payoff', 'enabler', 'villain', 'related'];
+const ROLE_GROUP = { hero: 'Main hero', partly: 'Partly helps', payoff: 'Payoffs', enabler: 'Enablers', villain: 'Super-Villains', related: 'Related' };
+const ui = { status: 'all', group: 'all', q: '', deck: 'all', role: 'all' };
+const anyCard = id => byId.get(id) || heroById.get(id);
+const isHeroCard = c => heroById.has(c.id) && !byId.has(c.id);
+function cardHtml(c, focus) {
+  const isHero = isHeroCard(c);
+  const t = isHero || c.type === 'weakness' ? 'starter' : c.type;
+  const st = c.status === 'new' ? '<span class="tag new">New</span>' : c.status === 'revised' ? '<span class="tag revised">Revised</span>' : '';
+  const meta = isHero ? (c.set === 'bnRevised' ? 'SUPER HERO · ONLY WITH THE BASE SET REVISED' : c.set === 'bn' ? 'SUPER HERO · BLACKEST NIGHT' : 'SUPER HERO · BASE SET')
+    : (TYPE[c.type] || c.type).toUpperCase() + (c.superVillain ? ' · SUPER-VILLAIN' : '') + ' · ' + c.vp + ' VP' + (c.copies > 1 ? ' · ×' + c.copies : '');
+  const back = c.blBack ? byId.get(c.blBack) : null, front = c.blFront ? byId.get(c.blFront) : null;
+  // the deck being looked at first, then the rest; a typal deck's "any card of the type" enabler only when looking at it
+  const roles = (rolesOf.get(c.id) || []).filter(r => r.a.tier !== 'flavour' || r.a.id === focus)
+    .filter(r => !(r.role === 'enabler' && r.a.typed.includes(c.id) && !(r.a.enablers || []).includes(c.id) && r.a.id !== focus))
+    .sort((p, q) => (q.a.id === focus) - (p.a.id === focus) || tierOrder[p.a.tier] - tierOrder[q.a.tier] || ROLE_ORDER.indexOf(p.role) - ROLE_ORDER.indexOf(q.role));
+  return `<article class="card" id="card-${c.id}"><div class="art">${img(c)}<span class="cost" style="background:var(--${t})">${isHero ? '★' : c.cost}</span></div><div class="body">
+    <div class="top"><span class="name">${esc(c.name)}</span><span class="meta">${meta}</span></div>
+    <div class="tags">${st}${c.rise ? '<span class="tag rise">Rise</span>' : ''}${c.attack ? '<span class="tag">Attack</span>' : ''}${c.defense ? '<span class="tag">Defense</span>' : ''}${back ? `<span class="tag">Back: ${esc(back.name)}</span>` : ''}${front ? `<span class="tag">Front: ${esc(front.name)}</span>` : ''}</div>
+    ${roles.length ? `<div class="tags">${roles.map(roleTag).join('')}</div>` : (c.superVillain || isHero || c.type === 'starter' || c.type === 'weakness' ? '' : '<div class="tags"><span class="tag rt-none">In no deck</span></div>')}
+    <div class="text">${esc(c.text)}</div>
+    ${c.firstAppearance ? `<div class="text"><b>First Appearance:</b> ${esc(c.firstAppearance)}</div>` : ''}
+    ${c.printed ? `<div class="printed"><b>AS PRINTED</b>\n${esc(c.printed)}</div>` : ''}
+    ${c.printedFa ? `<div class="printed"><b>FIRST APPEARANCE AS PRINTED</b>\n${esc(c.printedFa)}</div>` : ''}
+  </div></article>`;
+}
+function cardsView() {
+  const opt = (v, l) => `<option value="${v}"${ui.deck === v ? ' selected' : ''}>${esc(l)}</option>`;
+  return `<div class="controls" role="toolbar" aria-label="Filter cards">
+    <label class="deckpick"><span>Deck</span><select id="deck">${opt('all', 'Every deck')}${opt('none', 'In no deck (main-deck cards)')}${TIERS.map(([t, title]) => { const as = A.filter(a => a.tier === t); return as.length ? `<optgroup label="${esc(title)}">${as.map(a => opt(a.id, a.name)).join('')}</optgroup>` : '' }).join('')}</select></label>
+    <input type="search" id="q" placeholder="Search names and text" aria-label="Search names and text" value="${esc(ui.q)}">
+    <div id="roleChips" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${STATUS.map(([id, l]) => `<button type="button" class="chip" data-status="${id}" aria-pressed="${ui.status === id}">${l}</button>`).join('')}</div>
+    <div id="groupChips" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+    <span class="note" id="count" style="font-weight:700;font-size:13px"></span></div>
+  <div id="list" style="display:flex;flex-direction:column;gap:24px"></div>`;
+}
+function renderList() {
+  const needle = ui.q.trim().toLowerCase();
+  const pass = c => (ui.status === 'all' || c.status === ui.status) && (!needle || (c.name + ' ' + c.text + ' ' + (c.firstAppearance || '')).toLowerCase().includes(needle));
+  const sorted = list => list.slice().sort((a, b) => isHeroCard(a) ? 0 : (TYPES.indexOf(a.type) - TYPES.indexOf(b.type)) || (a.cost - b.cost) || a.name.localeCompare(b.name));
+  const section = (label, list, focus) => list.length ? `<div class="panel"><h3>${label} · ${list.length}</h3><div class="cards">${list.map(c => cardHtml(c, focus)).join('')}</div></div>` : '';
+  const deck = A.find(a => a.id === ui.deck);
+  document.getElementById('roleChips').innerHTML = deck ? [['all', 'All roles'], ...ROLE_ORDER.map(r => [r, ROLE_GROUP[r]])].map(([id, l]) => `<button type="button" class="chip" data-role="${id}" aria-pressed="${ui.role === id}">${l}</button>`).join('') : '';
+  document.getElementById('groupChips').innerHTML = ui.deck === 'all' ? [['all', 'Everything'], ...GROUPS.map(g => [g[0], g[1]])].map(([id, l]) => `<button type="button" class="chip" data-group="${id}" aria-pressed="${ui.group === id}">${l}</button>`).join('') : '';
+  let shown = 0, html = '';
+  if (deck) {
+    const ids = { hero: deck.heroes, partly: deck.touch, payoff: deck.payoffs, enabler: deck.enIds, villain: deck.superVillains, related: deck.related };
+    html = `<div class="box arch" style="gap:6px"><div class="arch-head"><h3>${esc(deck.name)}</h3><span class="pill v-${deck.verdict}">${VERDICT[deck.verdict]}</span><span class="kind">${esc(deck.tier)}</span><a class="note" href="#deck-${deck.id}" style="font-weight:700">Its analysis →</a></div><p class="note" style="color:var(--ink)">${esc(deck.wants)}</p>
+      <div class="arch-nums"><span class="p"><b>${deck.payN}</b> payoff copies · ${fmt(perGame(deck.payN))} a game</span><span class="e"><b>${deck.enN}</b> enabler copies · ${fmt(perGame(deck.enN))} a game</span></div></div>`;
+    html += ROLE_ORDER.filter(r => ui.role === 'all' || ui.role === r).map(r => {
+      const list = sorted([...new Set(ids[r] || [])].map(anyCard).filter(Boolean).filter(pass));
+      shown += list.length;
+      const empty = (r === 'hero' || r === 'partly') && deck.tier === 'main' && !(ids[r] || []).length;
+      return empty ? `<div class="panel"><h3>${ROLE_GROUP[r]}</h3><p class="note"><span class="pill v-missing">Needed</span></p></div>` : section(ROLE_GROUP[r], list, deck.id);
+    }).join('');
+  } else if (ui.deck === 'none') {
+    const list = sorted(main.filter(c => !(rolesOf.get(c.id) || []).some(r => r.a.tier !== 'flavour')).filter(pass));
+    shown = list.length;
+    html = `<p class="note">Main-deck cards no main, shared or secondary deck uses yet: the first places to look when a deck needs a card.</p>` + section('In no deck', list);
+  } else {
+    html = GROUPS.filter(g => ui.group === 'all' || g[0] === ui.group).map(([, label, get]) => { const list = sorted(get().filter(pass)); shown += list.length; return section(label, list) }).join('');
+  }
+  document.getElementById('list').innerHTML = shown || deck ? html : '<p class="note">No card matches. Clear the search or pick All.</p>';
+  document.getElementById('count').textContent = shown + ' shown';
+}
+
+// ── Proposals ──
+const KIND = { new: 'New', rework: 'Rework' };
+function propCard(p, isHero) {
+  const now = isHero ? heroById.get(p.id) : byId.get(p.id);
+  const t = isHero ? 'starter' : p.type;
+  const roles = p.decks.map(([d, r]) => { const a = A.find(x => x.id === d); return a ? `<a class="tag rt rt-${r === 'partly' ? 'partly' : r}" href="#deck-${a.id}">${esc(a.short)} · ${ROLE[r]}</a>` : '' }).join('');
+  const meta = isHero ? 'SUPER HERO' : `${(TYPE[p.type] || p.type).toUpperCase()}${p.copies > 1 ? ' · ×' + p.copies : ''}${now && now.copies !== p.copies ? ` (now ×${now.copies})` : ''}`;
+  return `<article class="card"><div class="art">${now && now.art ? img(now) : `<span class="noart" style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-family:var(--display);font-size:28px;letter-spacing:.06em;color:var(--on-ink);background:var(--${t})">NEW · NO PICTURE YET</span>`}<span class="cost" style="background:var(--${t})">${isHero ? '★' : p.cost}</span></div><div class="body">
+    <div class="top"><span class="name">${esc(p.name)}</span><span class="meta">${meta}</span></div>
+    <div class="tags"><span class="tag ${p.kind === 'new' ? 'new' : 'revised'}">${KIND[p.kind]}${p.round ? ' · round ' + p.round : ''}</span>${/\bRise\./.test(p.text) ? '<span class="tag rise">Rise</span>' : ''}${/Madness —/.test(p.text) ? '<span class="tag kw">Madness</span>' : ''}${/Haunt —/.test(p.text) ? '<span class="tag kw">Haunt</span>' : ''}${p.kindOf ? '<span class="tag kind-' + p.kindOf + '">Ongoing · ' + esc(p.kindOf) + '</span>' : ''}</div>
+    <div class="tags">${roles}</div>
+    <div class="text">${esc(p.text)}</div>
+    ${p.note ? `<div class="note" style="font-size:13px">${esc(p.note)}</div>` : ''}
+    ${now ? `<div class="printed"><b>NOW</b>\n${esc(now.text)}</div>` : ''}
+  </div></article>`;
+}
+function baseTable() {
+  const keep = (P.base && P.base.keep) || {};
+  const rows = main.filter(c => c.set === 'base').map(c => {
+    const pr = propById.get(c.id);
+    const lanes = pr ? [...new Set(pr.decks.map(([d]) => d))] : keep[c.id] ? [keep[c.id][0]] : [];
+    return { c, pr, lanes, why: pr ? (pr.note || '') : keep[c.id] ? keep[c.id][1] : '' };
+  }).sort((x, y) => (x.pr ? x.pr.round : 9) - (y.pr ? y.pr.round : 9) || A.findIndex(a => a.id === x.lanes[0]) - A.findIndex(a => a.id === y.lanes[0]) || x.c.cost - y.c.cost);
+  const deckName = id => { const a = A.find(x => x.id === id); return a ? `<a href="#deck-${a.id}">${esc(a.short)}</a>` : esc(id) };
+  return `<table><thead><tr><th>Card</th><th>Lane</th><th>Proposed</th><th>Why</th></tr></thead><tbody>${rows.map(r => `<tr>
+    <td style="min-width:200px">${mini(r.c.id)}</td><td style="min-width:110px">${r.lanes.map(deckName).join(', ') || '<span class="pill v-missing">None</span>'}</td>
+    <td style="min-width:110px">${r.pr ? `<span class="tag revised">Rework · round ${r.pr.round}</span>` : '<span class="tag">Keep</span>'}</td>
+    <td style="min-width:240px;font-size:13.5px">${esc(r.why)}</td></tr>`).join('')}</tbody></table>`;
+}
+
+function proposalsView() {
+  const mainDecks = A.filter(a => a.tier === 'main');
+  const order = A.map(a => a.id);
+  const first = p => p.decks.map(([d]) => d).sort((x, y) => order.indexOf(x) - order.indexOf(y))[0];
+  const newN = P.cards.filter(p => p.kind === 'new'), reN = P.cards.filter(p => p.kind === 'rework');
+  return `
+  <section class="mast" style="gap:6px"><h2>Proposals <small>${esc(P.round || '')}</small></h2>
+    <p class="note">Nothing here is built. Keep, cut or change each one, then we build what's kept. ${newN.length} new cards (${copies(newN)} copies) and ${reN.length} reworks; with all of them the main deck goes from ${total} to ${total2} copies.</p></section>
+  <section class="stats">
+    ${mainDecks.map(a => `<div class="stat"><b style="color:var(--${a.payPG2 >= TARGET ? 'good' : 'bad'})">${fmt(a.payPG)} → ${fmt(a.payPG2)}</b><span>${esc(a.name)} payoffs a game (target ${TARGET})</span></div>`).join('')}
+  </section>
+  <section class="panel"><h2>Keywords</h2><div class="cards">${P.keywords.map(k => `<article class="box" style="padding:12px;display:flex;flex-direction:column;gap:6px"><h3>${esc(k.name)}</h3><div class="text">${esc(k.rule)}</div><div class="printed"><b>REPLACES</b>\n${esc(k.replaces)}</div></article>`).join('')}</div></section>
+  <section class="panel"><h2>The base set, card by card <small>every card's lane, and whether it stays or is reworked</small></h2><p class="note">Most of the base set goes towards Blackest Night's decks; the cards that stay are mostly the typal payoffs from #270 and the speed lane. Typal decks don't need enablers: every card of the type already is one.</p><div class="scroll">${baseTable()}</div></section>
+  <section class="panel"><h2>Heroes</h2><div class="cards">${P.heroes.map(h => propCard(h, true)).join('')}</div></section>
+  ${A.filter(a => P.cards.some(p => first(p) === a.id)).map(a => { const ps = P.cards.filter(p => first(p) === a.id).sort((x, y) => x.cost - y.cost); return `<section class="panel"><h2>${esc(a.name)} <small>${ps.length} cards · payoffs a game ${fmt(a.payPG)} → ${fmt(a.payPG2)}</small></h2><div class="cards">${ps.map(p => propCard(p)).join('')}</div></section>` }).join('')}`;
+}
+
+// ── Log ──
+function logView() {
+  return `<section class="panel"><h2>Log <small>each patch to Blackest Night and the revised base set, newest first</small></h2><div class="log">${D.log.map(e => `<article class="box"><div><div class="num">#${e.n}</div><div class="date">${esc(e.date)}</div></div><div style="display:flex;flex-direction:column;gap:6px;min-width:0"><h3 style="font-size:22px">${esc(e.title)}</h3><div>${esc(e.what)}</div>${e.cards.length ? `<div class="opt" style="border:0;padding:0;background:none"><div class="chips" style="display:flex;flex-wrap:wrap;gap:4px">${e.cards.map(cchip).join('')}</div></div>` : ''}</div></article>`).join('')}</div></section>`;
+}
+
+// ── routing: #decks #graveyard #cards #log, #deck-<id> (its analysis), #cards-<id> (its cards), #card-<id> ──
+const VIEWS = { decks: decksView, graveyard: graveyardView, cards: cardsView, proposals: proposalsView, log: logView };
+let current = '';
+function route() {
+  const h = location.hash.slice(1);
+  const name = VIEWS[h] ? h : h.startsWith('deck-') ? 'decks' : h.startsWith('card-') || h.startsWith('cards-') ? 'cards' : 'decks';
+  if (h.startsWith('cards-')) { ui.deck = h.slice(6); ui.role = 'all'; ui.group = 'all'; current = '' }
+  if (h.startsWith('card-')) { ui.deck = 'all'; ui.group = 'all'; ui.status = 'all'; ui.q = ''; current = '' }
+  if (name !== current) {
+    current = name;
+    document.getElementById('view').innerHTML = VIEWS[name]();
+    if (name === 'cards') renderList();
+    document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-current', t.getAttribute('href') === '#' + name ? 'page' : 'false'));
+  }
+  const el = (h.startsWith('deck-') || h.startsWith('card-')) && document.getElementById(h);
+  if (el) el.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-card]');
+  if (b) { location.hash = 'card-' + b.dataset.card; return }
+  const c = e.target.closest('button.chip'); if (!c) return;
+  if (c.dataset.status) ui.status = c.dataset.status;
+  if (c.dataset.group) ui.group = c.dataset.group;
+  if (c.dataset.role) ui.role = c.dataset.role;
+  document.querySelectorAll('.chip[data-status]').forEach(x => x.setAttribute('aria-pressed', x.dataset.status === ui.status));
+  renderList();
+});
+document.addEventListener('change', e => { if (e.target.id === 'deck') { ui.deck = e.target.value; ui.role = 'all'; renderList() } });
+document.addEventListener('input', e => { if (e.target.id === 'q') { ui.q = e.target.value; renderList() } });
+window.addEventListener('hashchange', route);
+route();
+</script>

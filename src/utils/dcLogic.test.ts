@@ -5,7 +5,7 @@ import {
   passAway, playAll, playCard, priceOf, riddlerGain, startDc, vpOf,
 } from './dcLogic'
 import { MAIN_DECK } from '../data/dcCards'
-import { untouchedBy } from '../components/dc/view'
+import { happenedTo, untouchedBy } from '../components/dc/view'
 
 function lobby(n: number): DcState {
   const st = buildInitialDcState('ROOM', 'p0', 'Ann')
@@ -119,6 +119,25 @@ describe('DC: a turn', () => {
     st = endTurn(st, 'p0')!
     expect(st.svFaceUp).toBe(true)
     expect(st.players.p1.discard.filter(c => baseId(c) === 'weakness').length).toBeGreaterThanOrEqual(1)
+  })
+
+  it('Brainiac appears: each swapped card is logged with whose it was, and the news says so even for your own picks', () => {
+    let st = table(2, { p0: ['superStrength#0', 'superStrength#1'] })
+    st = playAll(st, 'p0')!
+    st = buyCard(st, 'p0', { from: 'superVillain' })!
+    st.superVillains[0] = 'brainiac#0'
+    st.players.p0.hand = []
+    st = endTurn(st, 'p0')!
+    const hands = { p0: [...st.players.p0.hand], p1: [...st.players.p1.hand] }
+    const put = { p0: hands.p0.slice(0, 2), p1: hands.p1.slice(0, 2) }
+    const from = st.logCount
+    st = answerDc(st, 'p0', { cards: put.p0 })!
+    st = answerDc(st, 'p1', { cards: put.p1 })!
+    const swaps = st.log.filter(x => x.kind === 'swap')
+    expect(swaps).toHaveLength(4)
+    for (const x of swaps) expect(put[x.victim as 'p0' | 'p1']).toContain(x.card)
+    const news = happenedTo(st, 'p0', from, new Set(put.p0))
+    expect(news.filter(x => /swap/.test(x.line)).length).toBeGreaterThanOrEqual(2)
   })
 
   it('Atrocitus appears: a random card from each hand goes under the hero (logged); defeated, back on top of the deck', () => {

@@ -411,6 +411,20 @@ export const SCENARIOS: LabScenario[] = [
     build: () => cryptTable('bnKidEternity#50'), steps: [play('p0', 'bnKidEternity#50', 300)],
   },
   {
+    id: 'bn-crypts-long', title: '65 · Nekron: four long Crypts on one screen', me: 'p0',
+    note: 'Fix #277: every Crypt fits on one screen with no scrolling, sideways or down, however long (yours 9 cards, Sam 7, Jo 5, Kit 3); the cards shrink to fit. Only below 60 px wide would the yard scroll, down only, each Crypt whole.',
+    build: () => {
+      const s = cryptTable('bnNekron#50')
+      const ids = ['bnGentlemanGhost', 'bnBlFirestorm', 'bnJade', 'bnBlackMask', 'bnSuperboy', 'bnVandalSavage', 'bnLifeDrain', 'bnSoulSight', 'bnHawk']
+      P(s, 'p0').crypt = ids.map(id => id + '#60')
+      P(s, 'p1').crypt = ids.slice(0, 7).map(id => id + '#61')
+      P(s, 'p2').crypt = ids.slice(2, 7).map(id => id + '#62')
+      P(s, 'p3').crypt = ids.slice(4, 7).map(id => id + '#63')
+      return s
+    },
+    steps: [play('p0', 'bnNekron#50', 300)],
+  },
+  {
     id: 'bn-end', title: '53 · The end: the Crypt in the VP', me: 'p0',
     note: 'Frame 9: a CRYPT column (ink, +N) beside DECK; VP is deck + Crypt, then Weaknesses; the footnote says a destroyed Weakness went back to its stack.',
     build: () => {
@@ -468,9 +482,9 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'bn-rise', title: '41 · Rise, and a Black Lantern back (Hawkman)', me: 'p0',
-    note: 'Martian Manhunter is in your discard pile. RISE on his chip: discard the Punch, he\'s played from the pile (+2 and a card, Hawkman +1 and a card), then you pick DESTROY: IT FLIPS (or the bottom of your deck), and he\'s destroyed: a fallen hero, he flips and comes back to your hand as Black Lantern Martian Manhunter.',
+    note: 'Martian Manhunter is in your discard pile. RISE on his chip: discard the Punch, he\'s played from the pile (+2 and a card, Hawkman +1 and a card), then destroyed: a fallen hero, he flips and comes back to your hand as Black Lantern Martian Manhunter.',
     build: () => { const s = bnTable(); P(s, 'p0').hero = 'bnHawkman'; P(s, 'p0').hand = ['punch#50', 'kick#50']; P(s, 'p0').discard = ['bnMartianManhunter#50']; return s },
-    steps: [{ wait: 1200, run: s => activateDcAbility(s, 'p0', 'rise:bnMartianManhunter#50') }, answer('p0', ['punch#50']), answer('p0', [], 2200, 'destroy')],
+    steps: [{ wait: 1200, run: s => activateDcAbility(s, 'p0', 'rise:bnMartianManhunter#50') }, answer('p0', ['punch#50'])],
   },
   {
     id: 'bn-surveil', title: '42 · Surveil, then Threshold', me: 'p0',
@@ -584,8 +598,8 @@ export const SCENARIOS: LabScenario[] = [
     ],
   },
   {
-    id: 'bn-rise-276', title: '63 · Rise to the deck or the Crypt, Gentleman Ghost, Resurrection (Hawkman)', me: 'p0',
-    note: 'Patch #276. Gentleman Ghost rises with no discard (+2, Hawkman +1 and a card); pick BOTTOM OF YOUR DECK and he comes round again. Vandal Savage rises for the Punch (+2, Hawkman +1, no second card); pick DESTROY: TO YOUR CRYPT. Resurrection +2 plays the Black Lantern Ring from your Crypt (+1); it stays there. 9 Power.',
+    id: 'bn-rise-276', title: '63 · Rise, Haunt, Resurrection (Hawkman)', me: 'p0',
+    note: 'Gentleman Ghost rises with no discard (+2, Hawkman +1 and a card) and goes to your Crypt, where he haunts you (#279). Vandal Savage rises for the Punch (+2, Hawkman +1, and the Ghost\'s Haunt +1). Resurrection +2 plays the Black Lantern Ring from your Crypt (+1); it stays there. 10 Power.',
     build: () => {
       const s = bnTable()
       P(s, 'p0').hero = 'bnHawkman'
@@ -595,8 +609,8 @@ export const SCENARIOS: LabScenario[] = [
       return s
     },
     steps: [
-      { wait: 1200, run: s => activateDcAbility(s, 'p0', 'rise:bnGentlemanGhost#50') }, answer('p0', [], 2200, 'bottom'),
-      { wait: 1200, run: s => activateDcAbility(s, 'p0', 'rise:bnVandalSavage#50') }, answer('p0', ['punch#50']), answer('p0', [], 2200, 'destroy'),
+      { wait: 1200, run: s => activateDcAbility(s, 'p0', 'rise:bnGentlemanGhost#50') },
+      { wait: 2200, run: s => activateDcAbility(s, 'p0', 'rise:bnVandalSavage#50') }, answer('p0', ['punch#50']),
       play('p0', 'bnResurrection#50', 1400), answer('p0', ['bnBlackLanternRing#50']),
     ],
   },
@@ -610,6 +624,35 @@ export const SCENARIOS: LabScenario[] = [
       return s
     },
     steps: [play('p0', 'capeAndCowl#50', 600), play('p0', 'kick#50', 1400)],
+  },
+  {
+    id: 'bn-madness', title: '66 · Madness and an Ongoing outlet (Psycho-Pirate)', me: 'p0',
+    note: '#279. Victor Zsasz stays in front of you; his button beside your Locations discards a card for +1. Discard Black Mask: its Madness +3, Psycho-Pirate +1. Discard Spectral Chill: its Madness draws two, Psycho-Pirate +1. 7 Power.',
+    build: () => {
+      const s = bnTable()
+      P(s, 'p0').hero = 'bnPsychoPirate'
+      P(s, 'p0').hand = ['bnZsasz#50', 'bnBlackMask#50', 'bnSpectralChill#50', 'punch#50']
+      return s
+    },
+    steps: [
+      play('p0', 'bnZsasz#50', 600),
+      { wait: 1400, run: s => activateDcAbility(s, 'p0', 'use:bnZsasz#50') }, answer('p0', ['bnBlackMask#50']),
+      { wait: 1600, run: s => activateDcAbility(s, 'p0', 'use:bnZsasz#50') }, answer('p0', ['bnSpectralChill#50']),
+    ],
+  },
+  {
+    id: 'bn-haunt', title: '67 · Haunts from the Crypt, Surveil into Madness (Tomar-Re, The Creeper)', me: 'p0',
+    note: '#279. Jade and Vandal Savage are in your Crypt; Tomar-Re and Coast City in front of you. Soul Sight surveils 3 (Jade\'s Haunt adds 1): bin Mad Hatter. Tomar-Re counts it as discarded from your hand (The Creeper +1 and a card), its Madness plays your next card, and Coast City draws. Then Black Mask: Vandal Savage\'s Haunt +1 for your first Villain.',
+    build: () => {
+      const s = bnTable()
+      P(s, 'p0').hero = 'bnCreeper'
+      P(s, 'p0').hand = ['bnSoulSight#50', 'bnBlackMask#50']
+      P(s, 'p0').crypt = ['bnJade#50', 'bnVandalSavage#50']
+      P(s, 'p0').locations = ['bnTomarRe#50', 'bnCoastCity#50']
+      P(s, 'p0').deck = ['bnMadHatter#50', 'punch#60', 'kick#60', 'punch#61', 'punch#62', ...P(s, 'p0').deck]
+      return s
+    },
+    steps: [play('p0', 'bnSoulSight#50', 600), answer('p0', ['bnMadHatter#50']), answer('p0', ['punch#60', 'kick#60'], 1600), play('p0', 'bnBlackMask#50', 1600)],
   },
 ]
 

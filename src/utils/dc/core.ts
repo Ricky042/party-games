@@ -52,7 +52,8 @@ export interface DcRules {
    *  instance, a Location, a hero). */
   drew?(st: DcState, pid: string, n: number, source?: string): void
   /** `pid` discarded `inst` from their hand (it's on their discard pile): Blackest Night's Madness and its counts. */
-  discarded?(st: DcState, pid: string, inst: string): void
+  /** a card went from a hand, or the top of a deck, into its owner's discard pile (Blackest Night's Madness, #279) */
+  discarded?(st: DcState, pid: string, inst: string, from: 'hand' | 'deck'): void
   /** Where a destroyed card goes when the set says (Blackest Night: its owner's Crypt, a Weakness back to its stack,
    *  a Black Lantern front flipped into the hand); true if it put it there, else it goes to the destroyed pile. */
   buried?(st: DcState, pid: string, inst: string, from?: DcLogEntry['from']): boolean
@@ -62,6 +63,8 @@ export interface DcRules {
   canPlay?(st: DcState, pid: string, inst: string): boolean
   /** A turn has begun (st.turn is new): what the set does first (the Rework's Rituals and upkeep). */
   began?(st: DcState, pid: string): void
+  /** a card that stays in play only in this game (Blackest Night's revised Utility Belt, #279) */
+  staysInPlay?(st: DcState, inst: string): boolean
   /** What a buy costs now, or null if it can't be bought, when the set prices its own way (the Rework's pips). */
   price?(st: DcState, b: DcBuy): number | null
   /** Ties at the end: after VP and Super-Villains, more cards owned wins. */
@@ -233,7 +236,7 @@ export function discardCard(st: DcState, pid: string, inst: string, from: 'hand'
   if (!remove(from === 'hand' ? p.hand : p.deck, inst)) return
   p.discard.push(inst)
   log(st, 'discard', pid, inst, undefined, from === 'deck' ? { from } : {})
-  if (from === 'hand') rulesOf(st).discarded?.(st, pid, inst)
+  rulesOf(st).discarded?.(st, pid, inst, from)
 }
 
 export function takeFromLineUp(st: DcState, inst: string): number {
@@ -669,7 +672,7 @@ export function undoTo(before: DcState, now: DcState, pid: string): DcState | nu
 // ── Moves ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Whether a card stays in front of its player once played: a Location, or any Ongoing card. */
-export const staysInPlay = (inst: string) => { const c = cardOf(inst); return c.type === 'location' || !!c.ongoing }
+export const staysInPlay = (inst: string, st?: DcState) => { const c = cardOf(inst); return c.type === 'location' || !!c.ongoing || (!!st && !!rulesOf(st).staysInPlay?.(st, inst)) }
 
 export function playCard(st: DcState, pid: string, inst: string): DcState | null {
   if (!canAct(st, pid) || !st.players[pid].hand.includes(inst)) return null
@@ -677,7 +680,7 @@ export function playCard(st: DcState, pid: string, inst: string): DcState | null
   const s: DcState = clone(st)
   const p = P(s, pid)
   remove(p.hand, inst)
-  if (staysInPlay(inst)) p.locations.push(inst)
+  if (staysInPlay(inst, s)) p.locations.push(inst)
   else turnOf(s).played.push(inst)
   rulesOf(s).play(s, pid, inst)
   run(s)

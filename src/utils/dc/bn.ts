@@ -1,20 +1,24 @@
 // DC Deck-Building Game: Blackest Night, our own expansion for the base set (docs/games/dc-blackest-night.md), a
-// graveyard set. It plays by the base set's rules (base.ts), which call in here for what the expansion adds:
+// graveyard set built around its decks (#279). It plays by the base set's rules (base.ts), which call in here for what
+// the expansion adds:
 //   the Crypt (a player's destroyed cards stay theirs and score; a Weakness goes back to its stack), Black Lantern
 //   backs (a front destroyed flips into its owner's hand), Surveil, Threshold, Rise (an ability on the screen: discard
-//   a card from your hand to play a Rise card from your discard pile, then it's destroyed or put on the bottom of the
-//   deck, its player's pick, #276), "when you discard this",
-//   the heroes (The Atom, Hawkman, Star Sapphire, The Black Racer), the Locations, each card's effect, its First Appearances and the
-//   hero draft (the first to pick plays last).
-// What it remembers of a turn is in `turn.mem` (keys with '#' written '_' for Firebase): `pile` (cards played from the
-// discard pile), `mera`, `deadman`, `hawk`, `pit`, `coast` (each once a turn), `lasso` (the revised Lasso of Truth's uses).
+//   a card from your hand to play a Rise card from your discard pile, then it's destroyed), Madness (an effect when the
+//   card is discarded from your hand or the top of your deck on your turn), Haunt (an effect while the card is in your
+//   Crypt), Ongoing cards of every type and their abilities (buttons on the screen), the heroes, each card's effect, its
+//   First Appearances and the hero draft (the first to pick plays last).
+// What it remembers of a turn is in `turn.mem` (keys with '#' written '_' for Firebase): counts this turn of `pile`
+// (cards played from the discard pile), `rose`, `surv` (times surveilled), `survN` (cards surveilled into the pile),
+// `dHand` and `dDeck` (cards discarded from the hand and the top of the deck), `dAny`, `dest` (your cards destroyed),
+// `mad` (Madness gone off), `freeRise`; once-a-turn marks (`mera`, `deadman`, `hawk`, `pit:<inst>`, `coast:<inst>`,
+// `h:<inst>` for a Haunt, `u:<inst>` for an Ongoing ability…), `lasso` (the revised Lasso of Truth's uses).
 import type { DcAnswer, DcCont, DcLogEntry, DcOp, DcState } from '../../types/dc'
 import { BN_REVISED, revisedIn } from '../../data/dcBnRevised'
 import { dcHero, heroesIn } from '../../data/dcCards'
 import {
   P, answersOf, ask, attack, baseId, beginTurn, canAct, cardOf, clone, dataList, destroy, discardCard, draw, everyoneFrom,
-  foesOf, gainWeakness, heroOn, isType, log, optionOf, picked, playBorrowed, rand, remove, revealHands, run, shuffle, takeFromPlayer,
-  topCards, turnOf,
+  foesOf, gain as gainCard, gainWeakness, heroOn, isType, log, optionOf, picked, playBorrowed, rand, remove, revealHands, run, shuffle,
+  staysInPlay, takeFromLineUp, takeFromPlayer, topCards, turnOf,
 } from './core'
 import type { PromptIn } from './core'
 import type { DcAbility } from './jld'
@@ -26,9 +30,9 @@ const mem = (st: DcState, k: string) => st.turn?.mem?.[memKey(k)] ?? 0
 /** The turn's memory, for the revised base set (bnRevised.ts). */
 export const bnMem = mem
 export function bnBump(st: DcState, k: string) { bump(st, k) }
-function bump(st: DcState, k: string) {
+function bump(st: DcState, k: string, n = 1) {
   const t = turnOf(st)
-  t.mem = { ...(t.mem ?? {}), [memKey(k)]: mem(st, k) + 1 }
+  t.mem = { ...(t.mem ?? {}), [memKey(k)]: mem(st, k) + n }
 }
 /** Once a turn: true the first time. */
 const first = (st: DcState, k: string) => { if (mem(st, k)) return false; bump(st, k); return true }
@@ -36,6 +40,10 @@ const first = (st: DcState, k: string) => { if (mem(st, k)) return false; bump(s
 /** It's pid's turn and it isn't ending: "during your turn" (a First Appearance comes as the turn ends: a foe's turn). */
 const ownTurn = (st: DcState, pid: string) => !!st.turn && st.turn.pid === pid && !st.turn.ending
 const locationOf = (st: DcState, pid: string, id: string) => P(st, pid).locations.find(l => baseId(l) === id)
+/** Every copy of `id` pid has in play, in their Crypt (a Haunt), or in their discard pile. */
+const inPlay = (st: DcState, pid: string, id: string) => P(st, pid).locations.filter(l => baseId(l) === id)
+const inCrypt = (st: DcState, pid: string, id: string) => (P(st, pid).crypt ?? []).filter(c => baseId(c) === id)
+const inPile = (st: DcState, pid: string, id: string) => P(st, pid).discard.filter(c => baseId(c) === id)
 const gain = (st: DcState, pid: string, n: number) => { if (n && ownTurn(st, pid)) turnOf(st).power += n }
 /** A draw queued after the step under way, so no step draws into a hand it's still going through. */
 const drawAfter = (st: DcState, pid: string, src: string) => st.queue.unshift({ k: 'after', pid, draws: 1, srcs: [src] })
@@ -44,8 +52,15 @@ const drawAfter = (st: DcState, pid: string, src: string) => st.queue.unshift({ 
 export const thresholdLine = (st: DcState, pid: string) => (locationOf(st, pid, 'bnSector666') ? 5 : 7)
 export const threshold = (st: DcState, pid: string) => P(st, pid).discard.length >= thresholdLine(st, pid)
 
-/** Rise on a card in this game: Blackest Night's own, and Doomsday revised (data/dcBnRevised.ts). */
-export const hasRise = (st: DcState, inst: string) => !!cardOf(inst).rise || (revisedIn(st) && !!BN_REVISED[baseId(inst)]?.rise)
+/** Rise on a card in this game: Blackest Night's own, the revised base set's (Doomsday, Solomon Grundy, Swamp Thing),
+ *  and, while pid has Central Power Battery in play, every card in their discard pile costing 3 or less (#279). */
+export const hasRise = (st: DcState, inst: string, pid?: string) => !!cardOf(inst).rise || (revisedIn(st) && !!BN_REVISED[baseId(inst)]?.rise)
+  || (!!pid && !!st.bn && !!locationOf(st, pid, 'bnCentralBattery') && P(st, pid).discard.includes(inst) && cardOf(inst).cost <= 3)
+
+/** Madness (#279): Blackest Night's own, and the revised base set's Arkham inmates. */
+const MADNESS = new Set(['bnBlackMask', 'bnSpectralChill', 'bnCountVertigo', 'bnMadHatter'])
+const MADNESS_REVISED = new Set(['harleyQuinn', 'scarecrow', 'riddler'])
+export const hasMadness = (st: DcState, inst: string) => MADNESS.has(baseId(inst)) || (revisedIn(st) && MADNESS_REVISED.has(baseId(inst)))
 
 /** Every card in every player's Crypt. */
 export const crypts = (st: DcState) => st.seatOrder.flatMap(id => P(st, id).crypt ?? [])
@@ -69,36 +84,101 @@ export function bnBuried(st: DcState, pid: string, inst: string, from?: DcLogEnt
   return true
 }
 
-/** The Black Racer: +1 Power each time a card pid owns is destroyed on their turn, and the first time, a card (#276). */
+/** A card pid owns was destroyed on their turn: The Black Racer, Nightshade, and the Haunts that count it. */
 export function bnDestroyed(st: DcState, pid: string, inst: string, from?: DcLogEntry['from']) {
   if (!st.bn || !pid || from === 'lineUp' || from === 'mainDeck' || !ownTurn(st, pid)) return
-  if (!heroOn(st, pid, 'bnBlackRacer')) return
-  gain(st, pid, 1)
-  if (first(st, 'deadman')) drawAfter(st, pid, inst)
+  bump(st, 'dest')
+  if (heroOn(st, pid, 'bnBlackRacer')) {
+    gain(st, pid, 1)
+    if (first(st, 'deadman')) drawAfter(st, pid, inst)
+  }
+  if (heroOn(st, pid, 'bnNightshade') && first(st, 'shadeD')) gain(st, pid, 1)
+  // a Haunt doesn't count its own arrival in the Crypt
+  if (revisedIn(st)) for (const d of inCrypt(st, pid, 'doomsday')) if (d !== inst && first(st, 'h:' + d)) { gain(st, pid, 2); log(st, 'ongoing', pid, d) }
+  for (const l of inCrypt(st, pid, 'bnLostSoul')) if (l !== inst && first(st, 'h:' + l)) { gain(st, pid, 1); log(st, 'ongoing', pid, l) }
 }
 
-/** Gentleman Ghost rises without a discard (#276). */
+/** Gentleman Ghost rises without a discard (#276), and every card does while The Rising Dead's turn lasts (#279). */
 const FREE_RISE = new Set(['bnGentlemanGhost'])
-export const risesFree = (inst: string) => FREE_RISE.has(baseId(inst))
+export const risesFree = (inst: string, st?: DcState) => FREE_RISE.has(baseId(inst)) || (!!st && mem(st, 'freeRise') > 0)
 
-/** pid discarded `inst` from their hand (on any turn): the cards that want to be discarded. */
-export function bnDiscarded(st: DcState, pid: string, inst: string) {
-  if (!st.bn) return
-  const id = baseId(inst)
-  if (id === 'bnBlackMask') gain(st, pid, 2)
-  else if (id === 'bnSpectralChill') drawAfter(st, pid, inst)
-  else if (id === 'bnCountVertigo' && foesOf(st, pid).length) st.queue.unshift({ k: 'cont', cont: { card: 'bnCountVertigo', step: 'fear', by: pid, data: { hits: foesOf(st, pid) } } })
+/** A card pid discarded from their hand on their turn (and, with Tomar-Re, one they surveilled away): The Creeper,
+ *  Arkham Files. */
+function handDiscard(st: DcState, pid: string, inst: string) {
+  bump(st, 'dHand')
+  if (heroOn(st, pid, 'bnCreeper')) {
+    gain(st, pid, 1)
+    if (first(st, 'creeper')) drawAfter(st, pid, 'bnCreeper')
+  }
+  const files = locationOf(st, pid, 'bnArkhamFiles')
+  if (files && first(st, 'files')) {
+    const type = cardOf(inst).type
+    log(st, 'ongoing', pid, files)
+    if (type === 'hero') gain(st, pid, 1)
+    else if (type === 'villain') gain(st, pid, 2)
+    else if (type === 'superPower') drawAfter(st, pid, files)
+    else if (type === 'equipment') st.queue.unshift({ k: 'cont', cont: { card: '_bn', step: 'surveilFor', by: pid, data: { src: files, n: 2 } } })
+  }
 }
 
-/** A card is played (base.ts's play, before its effect): Star Sapphire. */
-export function bnPlayed(st: DcState, pid: string) {
+/** A card went into pid's discard pile from their hand or the top of their deck (core.ts's discardCard). On their own
+ *  turn it counts, and a card with Madness goes off. */
+export function bnDiscarded(st: DcState, pid: string, inst: string, from: 'hand' | 'deck') {
   if (!st.bn || !ownTurn(st, pid)) return
-  if (heroOn(st, pid, 'bnStarSapphire') && threshold(st, pid) && first(st, 'mera')) turnOf(st).power += 2
+  bump(st, 'dAny')
+  if (from === 'hand') handDiscard(st, pid, inst)
+  else bump(st, 'dDeck')
+  if (!hasMadness(st, inst)) return
+  bump(st, 'mad')
+  log(st, 'madness', pid, inst)
+  if (heroOn(st, pid, 'bnPsychoPirate')) gain(st, pid, 1)
+  const arkham = revisedIn(st) ? locationOf(st, pid, 'arkhamAsylum') : undefined
+  if (arkham) { gain(st, pid, 1); log(st, 'ongoing', pid, arkham) }
+  st.queue.unshift({ k: 'cont', cont: { card: baseId(inst), step: 'madness', by: pid, data: { inst } } })
 }
 
-/** Play a card from pid's discard pile; afterwards it's destroyed, goes to the bottom of the deck (Restless Spirit),
- *  or, risen, its player picks which (`rose`, #276). Hawkman and The Lazarus Pit count it. The ops to queue, in order. */
-function fromPile(st: DcState, pid: string, inst: string, after: 'destroy' | 'bottom' | 'rose'): DcOp[] {
+/** A card is played (base.ts's play, before its effect and before it's noted): Star Sapphire, the Haunts that count
+ *  Heroes and Villains, Solar Absorption's Kicks, Steel's third Hero. */
+export function bnPlayed(st: DcState, pid: string, inst: string) {
+  if (!st.bn || !ownTurn(st, pid)) return
+  const t = turnOf(st)
+  const c = cardOf(inst)
+  if (heroOn(st, pid, 'bnStarSapphire') && threshold(st, pid) && first(st, 'mera')) t.power += 2
+  if (c.type === 'villain') for (const v of inCrypt(st, pid, 'bnVandalSavage')) if (v !== inst && first(st, 'h:' + v)) { gain(st, pid, 1); log(st, 'ongoing', pid, v) }
+  if (c.type === 'hero') for (const s of inCrypt(st, pid, 'bnSuperboy')) if (s !== inst && first(st, 'h:' + s)) { gain(st, pid, 1); log(st, 'ongoing', pid, s) }
+  if (c.id === 'kick') gain(st, pid, inPlay(st, pid, 'bnSolarAbsorption').length)
+  const steel = locationOf(st, pid, 'bnSteel')
+  if (steel && c.type === 'hero' && t.playedIds.filter(id => cardOf(id).type === 'hero').length === 2 && P(st, pid).discard.some(x => isType(x, 'hero'))) {
+    log(st, 'ongoing', pid, steel)
+    st.queue.push({ k: 'cont', cont: { card: 'bnSteel', step: 'fetch', by: pid } })
+  }
+}
+
+/** The start of pid's turn (core.ts's beginTurn): Ryut, Black Lantern Ring's Haunt, Killer Croc, Clock Tower. */
+export function bnBegan(st: DcState, pid: string) {
+  if (!st.bn || !st.players[pid]) return
+  const crypt = (P(st, pid).crypt ?? []).length
+  for (const r of inPlay(st, pid, 'bnRyut')) if (crypt >= 3) { gain(st, pid, Math.floor(crypt / 3)); log(st, 'ongoing', pid, r) }
+  for (const ring of inCrypt(st, pid, 'bnBlackLanternRing')) {
+    const top = topCards(st, pid, 1)[0]
+    if (top) { log(st, 'ongoing', pid, ring); discardCard(st, pid, top, 'deck') }
+  }
+  for (const croc of inPlay(st, pid, 'bnKillerCroc')) {
+    const hand = P(st, pid).hand
+    log(st, 'ongoing', pid, croc)
+    if (hand.length) discardCard(st, pid, hand[Math.floor(rand(st) * hand.length)])
+    draw(st, pid, 2, croc)
+  }
+  for (const tower of inPlay(st, pid, 'bnClockTower')) st.queue.push({ k: 'cont', cont: { card: '_bn', step: 'surveilFor', by: pid, data: { src: tower, n: 2 } } })
+}
+
+/** A card that stays in play only in this game: the revised Utility Belt (#279). */
+export const bnStays = (st: DcState, inst: string) => revisedIn(st) && !!BN_REVISED[baseId(inst)]?.ongoing
+
+/** Play a card from pid's discard pile; afterwards it's destroyed, goes to the bottom of the deck (Restless Spirit,
+ *  Utility Belt), or stays played (`keep`: Starro). Hawkman, Nightshade, Gentleman Ghost's Haunt and The Lazarus Pit
+ *  count it. The ops to queue, in order. */
+function fromPile(st: DcState, pid: string, inst: string, after: 'destroy' | 'bottom' | 'keep'): DcOp[] {
   if (!remove(P(st, pid).discard, inst)) return []
   turnOf(st).played.push(inst)
   log(st, 'replay', pid, inst)
@@ -107,62 +187,146 @@ function fromPile(st: DcState, pid: string, inst: string, after: 'destroy' | 'bo
     gain(st, pid, 1)
     if (ownTurn(st, pid) && first(st, 'hawk')) drawAfter(st, pid, inst)
   }
-  const pit = locationOf(st, pid, 'bnLazarusPit')
-  if (pit && first(st, 'pit')) { gain(st, pid, 2); log(st, 'ongoing', pid, pit) }
-  return [{ k: 'play', pid, inst }, { k: 'cont', cont: { card: '_bn', step: after, by: pid, data: { inst } } }]
+  if (heroOn(st, pid, 'bnNightshade') && first(st, 'shadeP')) gain(st, pid, 2)
+  for (const g of inCrypt(st, pid, 'bnGentlemanGhost')) if (first(st, 'h:' + g)) { gain(st, pid, 1); log(st, 'ongoing', pid, g) }
+  for (const pit of inPlay(st, pid, 'bnLazarusPit')) if (first(st, 'pit:' + pit)) { gain(st, pid, 2); log(st, 'ongoing', pid, pit) }
+  return [{ k: 'play', pid, inst }, ...(after === 'keep' ? [] : [{ k: 'cont' as const, cont: { card: '_bn', step: after, by: pid, data: { inst } } }])]
 }
+/** For the revised base set (bnRevised.ts): play a card from the pile. */
+export const bnFromPile = fromPile
+
+/** A Rise card rises (its cost paid): Undying Will's Haunt, Black Lantern Emblem in the pile, then it's played and
+ *  destroyed. */
+function rise(st: DcState, pid: string, inst: string): DcOp[] {
+  bump(st, 'rose')
+  for (const u of inCrypt(st, pid, 'bnUndyingWill')) if (first(st, 'h:' + u)) { log(st, 'ongoing', pid, u); drawAfter(st, pid, u) }
+  for (const e of inPile(st, pid, 'bnBlEmblem')) if (e !== inst && first(st, 'h:' + e)) { gain(st, pid, 2); log(st, 'ongoing', pid, e) }
+  return fromPile(st, pid, inst, 'destroy')
+}
+
+/** The top card of pid's deck, played (Mad Hatter's Madness, the revised X-Ray Vision). */
+function playTop(st: DcState, pid: string) {
+  const c = topCards(st, pid, 1)[0]
+  if (!c || !remove(P(st, pid).deck, c)) return
+  if (staysInPlay(c, st)) P(st, pid).locations.push(c)
+  else turnOf(st).played.push(c)
+  st.queue.unshift({ k: 'play', pid, inst: c })
+}
+export const bnPlayTop = playTop
 
 // ── Surveil ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Surveil n for pid: pick which of the top n go to the discard pile, then the order of the rest (when there's an
- *  order to choose); then `then` carries on, told how many went (`binned`). */
+ *  order to choose); then `then` carries on, told how many went (`binned`) and which (`cards`). Jade's Haunt adds 1
+ *  the first time on your turn. */
 function surveil(st: DcState, pid: string, n: number, src: string, then?: DcCont) {
+  if (ownTurn(st, pid) && inCrypt(st, pid, 'bnJade').length && first(st, 'h:jade')) n += 1
   const top = topCards(st, pid, n)
   // a look at your deck: the turn can't be undone back past it (core.ts, undoable)
   if (top.length && st.turn?.pid === pid) bump(st, 'seen')
-  if (!top.length) { if (then) st.queue.unshift({ k: 'cont', cont: { ...then, data: { ...(then.data ?? {}), binned: 0 } } }); return }
+  if (!top.length) { if (then) st.queue.unshift({ k: 'cont', cont: { ...then, data: { ...(then.data ?? {}), binned: 0, cards: [] } } }); return }
   ask(st, src, pid, { [pid]: {
     kind: 'choose', min: 0, max: top.length, cards: top, verb: 'DISCARD',
     text: `${cardOf(src).name}: surveil ${n}. Put any of these into your discard pile; the rest go back on top.`,
   } }, { card: '_bn', step: 'surveil', by: pid, data: { src, top, ...(then ? { then } : {}) } })
 }
+/** For the revised base set (bnRevised.ts): surveil, then carry on at `then` with `binned` and `cards`. */
+export const bnSurveil = surveil
 
-// ── Rise, used from the screen ──────────────────────────────────────────────────────────────────────────────────
+// ── Rise, The Unburied, and the Ongoing cards' abilities, used from the screen ─────────────────────────────────
 
-/** What pid can do now besides playing and buying: Rise the Rise cards in their discard pile. */
+/** An Ongoing card's ability: its label, and whether pid can use it now. */
+function ongoingAbility(st: DcState, pid: string, inst: string): DcAbility | null {
+  const p = P(st, pid)
+  const id = baseId(inst)
+  const used = mem(st, 'u:' + inst) > 0
+  const key = `use:${inst}`
+  const hasType = (type: string) => p.hand.some(c => cardOf(c).type === type)
+  switch (id) {
+    case 'bnZsasz': return { key, source: inst, label: 'Victor Zsasz: discard a card, +1 Power', paid: true, ready: p.hand.length > 0 }
+    case 'bnPrecognition': return { key, source: inst, label: 'Precognition: a card on top of your deck, surveil 2', ready: !used && p.hand.length > 0 }
+    case 'bnBlackMarket': return { key, source: inst, label: 'Black Market: draw two, discard two', ready: !used }
+    case 'bnMadLove': return { key, source: inst, label: 'Mad Love: discard a card for one of another type from your pile', ready: !used && p.hand.length > 0 && p.discard.length > 0 }
+    case 'bnRisingDead': return { key, source: inst, label: 'The Rising Dead: destroy it, rise without discarding this turn', ready: true }
+    case 'bnEclipso': return { key, source: inst, label: 'Eclipso: destroy a card in your hand, +2 Power', ready: !used && p.hand.length > 0 }
+    case 'bnBlackLanternBattery': return { key, source: inst, label: 'Black Lantern Battery: destroy it, destroy up to three and draw', ready: true }
+    case 'bnKobra': return { key, source: inst, label: 'Kobra: destroy two cards in your pile, +2 Power', ready: !used && p.discard.length >= 2 }
+    case 'bnMountJustice': return { key, source: inst, label: 'Mount Justice: discard a Hero, draw a card', ready: !used && hasType('hero') }
+    case 'bnIcebergLounge': return { key, source: inst, label: 'Iceberg Lounge: discard a Villain, gain a Villain', ready: !used && hasType('villain') && st.lineUp.some(c => c && isType(c, 'villain') && cardOf(c).cost <= 4) }
+    case 'utilityBelt': return revisedIn(st) ? { key, source: inst, label: 'Utility Belt: play an Equipment from your pile', ready: !used && p.discard.some(c => isType(c, 'equipment')) } : null
+  }
+  return null
+}
+
+/** What pid can do now besides playing and buying: Rise the Rise cards in their discard pile, bring back The
+ *  Unburied, and use their Ongoing cards. */
 export function bnAbilities(st: DcState, pid: string): DcAbility[] {
   if (!st.bn || !canAct(st, pid)) return []
   const p = P(st, pid)
-  return [...new Set(p.discard)].filter(c => hasRise(st, c))
-    .map(c => risesFree(c)
+  const rises: DcAbility[] = [...new Set(p.discard)].filter(c => hasRise(st, c, pid))
+    .map(c => risesFree(c, st)
       ? { key: `rise:${c}`, source: c, label: `Rise: play ${cardOf(c).name}`, ready: true }
       : { key: `rise:${c}`, source: c, label: `Rise: discard a card to play ${cardOf(c).name}`, ready: p.hand.length > 0 })
+  const dredges: DcAbility[] = [...new Set(inPile(st, pid, 'bnUnburied'))]
+    .map(c => ({ key: `dredge:${c}`, source: c, label: 'The Unburied: discard a card, back to your hand, surveil 2', ready: p.hand.length > 0 && !mem(st, 'u:' + c) }))
+  const ongoing = p.locations.map(l => ongoingAbility(st, pid, l)).filter((a): a is DcAbility => !!a)
+  return [...rises, ...dredges, ...ongoing]
 }
 
 /** `rise:<inst>` asks which card pays; `rise:<inst>|<pay>` (the screen's pay step, design 3c) pays with that card at
- *  once, so backing out of the pay step never leaves a question open. A card that rises free (Gentleman Ghost) is
- *  played at once. */
+ *  once, so backing out of the pay step never leaves a question open. A card that rises free is played at once.
+ *  `dredge:<inst>` (The Unburied) and `use:<inst>` (an Ongoing card) ask what they need. */
 export function activateBnAbility(st: DcState, pid: string, key: string): DcState | null {
   const [base, pay] = key.split('|')
   const a = bnAbilities(st, pid).find(x => x.key === base)
-  if (!a || !a.ready || !base.startsWith('rise:')) return null
+  if (!a || !a.ready) return null
   const s: DcState = clone(st)
-  if (risesFree(a.source)) {
-    s.queue.unshift(...fromPile(s, pid, a.source, 'rose'))
+  const p = P(s, pid)
+  const id = baseId(a.source)
+  const choose = (cards: string[], min: number, max: number, text: string, step: string, verb?: string) =>
+    ask(s, id, pid, { [pid]: { kind: 'choose', min: Math.min(min, cards.length), max: Math.min(max, cards.length), cards, text, ...(verb ? { verb } : {}) } }, { card: '_bn', step, by: pid, data: { inst: a.source } })
+  if (base.startsWith('rise:')) {
+    if (risesFree(a.source, s)) s.queue.unshift(...rise(s, pid, a.source))
+    else if (pay) {
+      if (!p.hand.includes(pay)) return null
+      discardCard(s, pid, pay)
+      s.queue.unshift(...rise(s, pid, a.source))
+    } else choose([...p.hand], 1, 1, `Rise: discard a card from your hand to play ${cardOf(a.source).name} from your discard pile.`, 'rise', 'DISCARD')
     run(s)
     return s
   }
-  if (pay) {
-    if (!P(s, pid).hand.includes(pay)) return null
-    discardCard(s, pid, pay)
-    s.queue.unshift(...fromPile(s, pid, a.source, 'rose'))
+  bump(s, 'u:' + a.source)
+  if (base.startsWith('dredge:')) {
+    choose([...p.hand], 1, 1, 'The Unburied: discard a card to put The Unburied into your hand, then surveil 2.', 'dredge', 'DISCARD')
     run(s)
     return s
   }
-  ask(s, baseId(a.source), pid, { [pid]: {
-    kind: 'choose', min: 1, max: 1, cards: [...P(s, pid).hand], verb: 'DISCARD',
-    text: `Rise: discard a card from your hand to play ${cardOf(a.source).name} from your discard pile.`,
-  } }, { card: '_bn', step: 'rise', by: pid, data: { inst: a.source } })
+  switch (id) {
+    case 'bnZsasz': choose([...p.hand], 1, 1, 'Victor Zsasz: discard a card for +1 Power.', 'zsasz', 'DISCARD'); break
+    case 'bnPrecognition': choose([...p.hand], 1, 1, 'Precognition: put a card from your hand on top of your deck, then surveil 2.', 'precog', 'ON TOP'); break
+    case 'bnBlackMarket':
+      log(s, 'ongoing', pid, a.source)
+      draw(s, pid, 2, a.source)
+      choose([...p.hand], 2, 2, 'Black Market: discard two cards.', 'discard2', 'DISCARD')
+      break
+    case 'bnMadLove': choose([...p.hand], 1, 1, 'Mad Love: discard a card; then put a card of a different type from your discard pile into your hand.', 'madLove', 'DISCARD'); break
+    case 'bnRisingDead':
+      if (!remove(p.locations, a.source)) return null
+      destroy(s, pid, a.source, 'locations')
+      bump(s, 'freeRise')
+      break
+    case 'bnEclipso': choose([...p.hand], 1, 1, 'Eclipso: destroy a card in your hand for +2 Power.', 'eclipso', 'DESTROY'); break
+    case 'bnBlackLanternBattery':
+      if (!remove(p.locations, a.source)) return null
+      destroy(s, pid, a.source, 'locations')
+      choose([...p.hand, ...p.discard], 0, 3, 'Black Lantern Battery: destroy up to three cards in your hand and/or discard pile, then draw that many.', 'battery', 'DESTROY')
+      break
+    case 'bnKobra': choose([...p.discard], 2, 2, 'Kobra: destroy two cards in your discard pile for +2 Power.', 'kobra', 'DESTROY'); break
+    case 'bnMountJustice': choose(p.hand.filter(c => isType(c, 'hero')), 1, 1, 'Mount Justice: discard a Hero to draw a card.', 'mountJustice', 'DISCARD'); break
+    case 'bnIcebergLounge': choose(p.hand.filter(c => isType(c, 'villain')), 1, 1, 'Iceberg Lounge: discard a Villain; then gain a Villain costing 4 or less from the Line-Up.', 'iceberg', 'DISCARD'); break
+    case 'utilityBelt': choose(p.discard.filter(c => isType(c, 'equipment')), 1, 1, 'Utility Belt: play an Equipment from your discard pile. Then it goes to the bottom of your deck.', 'belt', 'PLAY'); break
+    default: return null
+  }
   run(s)
   return s
 }
@@ -217,12 +381,15 @@ export function draftOf(st: DcState): { order: string[]; picking: string | null 
 
 // ── Each card's effect ──────────────────────────────────────────────────────────────────────────────────────────
 
-/** The cards whose effect is only Power or a draw: the base set's table takes them. */
+/** The cards whose effect is only Power or a draw: the base set's table takes them. Ongoing cards that only stay (their
+ *  effects are elsewhere) are here with nothing. */
 export const BN_SIMPLE: Record<string, { power?: number; draw?: number }> = {
   bnGentlemanGhost: { power: 2 }, bnUndyingWill: { draw: 1 }, bnBlackMask: { power: 1 }, bnSpectralChill: { power: 1 },
   bnCountVertigo: { power: 2 }, bnGraveChill: { power: 2 }, bnWhiteLanternRing: { power: 1 }, bnDove: { power: 2 },
   bnMartianManhunter: { power: 2, draw: 1 }, bnBlMaxLord: { power: 4 },
-  bnLazarusPit: {}, bnCoastCity: {}, bnSector666: {},
+  bnLazarusPit: {}, bnCoastCity: {}, bnSector666: {}, bnPrecognition: {}, bnTomarRe: {}, bnBlackMarket: {}, bnClockTower: {},
+  bnKillerCroc: {}, bnMadLove: {}, bnCentralBattery: {}, bnRisingDead: {}, bnArkhamFiles: {}, bnZsasz: {}, bnKobra: {},
+  bnEclipso: {}, bnRyut: {}, bnBlackLanternBattery: {}, bnSolarAbsorption: {}, bnSteel: {}, bnMountJustice: {}, bnIcebergLounge: {},
 }
 
 /** The Defenses that do more than the base set's when used: base.ts hands them here after an attack's defences. */
@@ -237,10 +404,10 @@ export function bnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAns
   const inst = cont.data?.inst as string | undefined
   const power = (n: number) => { if (st.turn && n) st.turn.power += n }
   const next = (step: string, data: Record<string, unknown> = {}): DcCont => ({ card: cont.card, step, by, data: { inst, ...data } })
-  /** ask the player whose card it is to pick from `cards`, then carry on at `step` */
-  const choose = (cards: string[], min: number, max: number, text: string, step: string, verb: string) => {
+  /** ask the player whose card it is to pick from `cards`, then carry on at `step` (asked as `asker`, the card shown) */
+  const choose = (cards: string[], min: number, max: number, text: string, step: string, verb: string, asker = cont.card) => {
     if (!cards.length) return
-    ask(st, cont.card, by, { [by]: { kind: 'choose', min: Math.min(min, cards.length), max: Math.min(max, cards.length), cards, text, verb } }, next(step))
+    ask(st, asker, by, { [by]: { kind: 'choose', min: Math.min(min, cards.length), max: Math.min(max, cards.length), cards, text, verb } }, next(step))
   }
   const surveilThen = (n: number, step?: string) => surveil(st, by, n, cont.card, step ? next(step) : undefined)
   /** the top n cards of pid's deck into their discard pile */
@@ -267,6 +434,10 @@ export function bnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAns
   const mine = (from: 'hand' | 'discard' | 'both') => (p ? (from === 'hand' ? [...p.hand] : from === 'discard' ? [...p.discard] : [...p.hand, ...p.discard]) : [])
   const th = by ? threshold(st, by) : false
   const binned = (cont.data?.binned as number) ?? 0
+  /** the card resolving, and how many others of `type` were played before it this turn ("already played another") */
+  const another = (type: string) => { const ids = [...(st.turn?.playedIds ?? [])]; const i = ids.lastIndexOf(cont.card); if (i >= 0) ids.splice(i, 1); return ids.some(id => cardOf(id).type === type) }
+  /** the card an ability belongs to, shown on its question */
+  const owner = inst ? baseId(inst) : cont.card
 
   switch (key) {
     // ── the draft ──
@@ -291,13 +462,19 @@ export function bnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAns
       const src = cont.data?.src as string
       const out = picked(cont, answers, by).filter(c => top.includes(c))
       for (const c of out) discardCard(st, by, c, 'deck')
+      if (ownTurn(st, by)) {
+        bump(st, 'surv')
+        if (out.length) bump(st, 'survN', out.length)
+        // Tomar-Re: what you surveil away counts as discarded from your hand
+        if (locationOf(st, by, 'bnTomarRe')) for (const c of out) handDiscard(st, by, c)
+        for (const coast of inPlay(st, by, 'bnCoastCity')) if (first(st, 'coast:' + coast)) { log(st, 'ongoing', by, coast); drawAfter(st, by, coast) }
+        if (revisedIn(st) && heroOn(st, by, 'aquaman') && first(st, 'aqua')) gain(st, by, 2)
+      }
       if (heroOn(st, by, 'bnAtom')) gain(st, by, out.length)
-      const coast = locationOf(st, by, 'bnCoastCity')
-      if (coast && ownTurn(st, by) && first(st, 'coast')) { log(st, 'ongoing', by, coast); drawAfter(st, by, coast) }
       log(st, 'surveil', by, src, undefined, { count: out.length })
       const rest = top.filter(c => !out.includes(c))
       const then = cont.data?.then as DcCont | undefined
-      const done = { card: '_bn', step: 'surveilled', by, data: { ...(then ? { then } : {}), binned: out.length } }
+      const done = { card: '_bn', step: 'surveilled', by, data: { ...(then ? { then } : {}), binned: out.length, cards: out } }
       if (rest.length < 2) return void st.queue.unshift({ k: 'cont', cont: done }), true
       ask(st, src, by, { [by]: { kind: 'choose', min: rest.length, max: rest.length, cards: rest, ordered: true, verb: 'ON TOP',
         text: `${cardOf(src).name}: put these back on top of your deck. The first you pick ends up on top.` } },
@@ -312,38 +489,98 @@ export function bnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAns
         p.deck = [...keep, ...p.deck.filter(c => !rest.includes(c))]
       }
       const then = cont.data?.then as DcCont | undefined
-      if (then) st.queue.unshift({ k: 'cont', cont: { ...then, data: { ...(then.data ?? {}), binned } } })
+      if (then) st.queue.unshift({ k: 'cont', cont: { ...then, data: { ...(then.data ?? {}), binned, cards: dataList(cont, 'cards') } } })
       return true
     }
+    // a surveil an Ongoing card or a Haunt asks for (Clock Tower, Arkham Files)
+    case '_bn/surveilFor': surveil(st, by, (cont.data?.n as number) ?? 2, cont.data?.src as string); return true
 
     // ── Rise, and what follows a card played from the pile ──
     case '_bn/rise': {
       const c = picked(cont, answers, by)[0]
       if (!c || !inst || !p?.discard.includes(inst)) return true
       discardCard(st, by, c)
-      st.queue.unshift(...fromPile(st, by, inst, 'rose'))
+      st.queue.unshift(...rise(st, by, inst))
       return true
     }
-    // a risen card, its effect done: destroyed, or to the bottom of the deck, its player's pick (#276)
-    case '_bn/rose': {
-      if (!inst || !st.turn?.played.includes(inst)) return true
-      const flips = !!cardOf(inst).blBack
-      ask(st, baseId(inst), by, { [by]: {
-        kind: 'option', min: 1, max: 1, cards: [], show: [inst],
-        text: `${cardOf(inst).name} rose. Destroy it${flips ? ' (it flips to its Black Lantern side, into your hand)' : ' (to your Crypt)'}, or put it on the bottom of your deck?`,
-        options: [{ id: 'destroy', label: flips ? 'Destroy: it flips' : 'Destroy: to your Crypt' }, { id: 'bottom', label: 'Bottom of your deck' }],
-      } }, next('risen'))
-      return true
-    }
-    case '_bn/risen':
-      st.queue.unshift({ k: 'cont', cont: { card: '_bn', step: optionOf(cont, answers, by) === 'bottom' ? 'bottom' : 'destroy', by, data: { inst } } })
-      return true
     case '_bn/destroy':
       if (st.turn && inst && remove(st.turn.played, inst)) destroy(st, by, inst, 'played')
       return true
     case '_bn/bottom':
       if (st.turn && inst && p && remove(st.turn.played, inst)) p.deck.push(inst)
       return true
+
+    // ── The Unburied, and the Ongoing cards' abilities (activateBnAbility asked what they need) ──
+    case '_bn/dredge': {
+      const c = picked(cont, answers, by)[0]
+      if (!c || !inst || !p?.discard.includes(inst)) return true
+      discardCard(st, by, c)
+      if (remove(p.discard, inst)) { p.hand.push(inst); log(st, 'take', by, inst) }
+      surveil(st, by, 2, inst)
+      return true
+    }
+    case '_bn/zsasz':
+      for (const c of picked(cont, answers, by)) if (p?.hand.includes(c)) { discardCard(st, by, c); gain(st, by, 1) }
+      return true
+    case '_bn/precog': {
+      const c = picked(cont, answers, by)[0]
+      if (c && p && remove(p.hand, c)) { p.deck.unshift(c); log(st, 'topdeck', by, c, undefined, { from: 'hand' }) }
+      surveil(st, by, 2, inst ?? 'bnPrecognition')
+      return true
+    }
+    case '_bn/discard2': discardPicked(by, picked(cont, answers, by)); return true
+    case '_bn/madLove': {
+      const c = picked(cont, answers, by)[0]
+      if (!c || !p?.hand.includes(c)) return true
+      const type = cardOf(c).type
+      discardCard(st, by, c)
+      choose(p.discard.filter(x => x !== c && cardOf(x).type !== type), 1, 1, 'Mad Love: put a card of a different type from your discard pile into your hand.', 'madLove2', 'TAKE', owner)
+      return true
+    }
+    case '_bn/madLove2': toHand(picked(cont, answers, by)); return true
+    case '_bn/eclipso':
+      if (destroyPicked(by, picked(cont, answers, by).filter(c => p?.hand.includes(c)))) gain(st, by, 2)
+      return true
+    case '_bn/battery': {
+      const n = destroyPicked(by, picked(cont, answers, by))
+      if (n) draw(st, by, n, inst)
+      return true
+    }
+    case '_bn/kobra': {
+      const cs = picked(cont, answers, by).filter(c => p?.discard.includes(c))
+      if (cs.length === 2) { destroyPicked(by, cs); gain(st, by, 2) }
+      return true
+    }
+    case '_bn/mountJustice': {
+      const c = picked(cont, answers, by)[0]
+      if (c && p?.hand.includes(c)) { discardCard(st, by, c); draw(st, by, 1, inst) }
+      return true
+    }
+    case '_bn/iceberg': {
+      const c = picked(cont, answers, by)[0]
+      if (!c || !p?.hand.includes(c)) return true
+      discardCard(st, by, c)
+      choose(st.lineUp.filter(x => x && isType(x, 'villain') && cardOf(x).cost <= 4), 1, 1, 'Iceberg Lounge: gain a Villain costing 4 or less from the Line-Up.', 'iceberg2', 'GAIN', owner)
+      return true
+    }
+    case '_bn/iceberg2':
+      for (const c of picked(cont, answers, by)) { const slot = takeFromLineUp(st, c); if (slot >= 0) gainCard(st, by, c, 'gain', { from: 'lineUp', slot }) }
+      return true
+    case '_bn/belt': {
+      const c = picked(cont, answers, by)[0]
+      if (c) st.queue.unshift(...fromPile(st, by, c, 'bottom'))
+      return true
+    }
+    case 'bnSteel/fetch':
+      choose(mine('discard').filter(c => isType(c, 'hero')), 1, 1, 'Steel: your third Hero this turn. Put a Hero from your discard pile into your hand.', 'take', 'TAKE')
+      return true
+    case 'bnSteel/take': toHand(picked(cont, answers, by)); return true
+
+    // ── Madness: a card discarded from your hand or the top of your deck on your turn ──
+    case 'bnBlackMask/madness': power(3); return true
+    case 'bnSpectralChill/madness': draw(st, by, 2, inst); return true
+    case 'bnCountVertigo/madness': for (const f of foesOf(st, by)) discardRandom(f, 1); return true
+    case 'bnMadHatter/madness': playTop(st, by); return true
 
     // ── Defenses that do more (from base.ts's defences, one defender after another) ──
     case '_bn/defend': {
@@ -488,9 +725,28 @@ export function bnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAns
     // a random card: no attack lets its target choose what to throw away (the rule for discards, #270)
     case 'bnHectorHammond/hit':
     case 'bnBlMartianManhunter/hit':
-    case 'bnCountVertigo/fear':
       for (const f of hits) discardRandom(f, 1)
       return true
+    // ── #279: payoffs that check what happened this turn, and an enabler ──
+    // #279 balance: six cheap cards also pay off a card-type deck
+    case 'bnUnburied/play': power(1 + (another('hero') ? 1 : 0)); return true
+    case 'bnMadHatter/play': power(1 + (another('villain') ? 1 : 0)); return true
+    case 'bnLostSoul/play': power(1 + (another('villain') ? 1 : 0)); return true
+    case 'bnBlEmblem/play': power(1 + (another('equipment') ? 1 : 0)); return true
+    case 'bnJericho/play':
+      power(1 + (another('hero') ? 1 : 0))
+      draw(st, by, 1, inst)
+      choose(mine('hand'), 1, 1, 'Jericho: discard a card.', 'discard', 'DISCARD')
+      return true
+    case 'bnJericho/discard': discardPicked(by, picked(cont, answers, by)); return true
+    case 'bnKyleRayner/play':
+      power(1)
+      if (mem(st, 'surv')) { power(2); draw(st, by, 1, inst) }
+      return true
+    case 'bnTalia/play': power(1 + (mem(st, 'pile') ? 3 : 0)); return true
+    case 'bnGravedigger/play': power(1 + (mem(st, 'dest') ? 3 : 0)); return true
+    case 'bnHush/play': power(Math.min(4, mem(st, 'dAny'))); return true
+    case 'bnBrotherBlood/play': power(1 + Math.min(5, new Set(mine('discard').map(c => cardOf(c).type).filter(t => ['hero', 'villain', 'superPower', 'equipment', 'location'].includes(t))).size)); return true
     case 'bnLifeDrain/play': power(th ? 4 : 1); return true
     case 'bnBlueLanternRing/play': power(2); if (th) draw(st, by, 1, inst); return true
     // #276: was +1 for each Rise card in the pile, which rising emptied; now the payoff for having risen them
@@ -513,7 +769,7 @@ export function bnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAns
 
     // ── Want to be there ──
     case 'bnBlackPowerBattery/play':
-      power(1)
+      power(1 + (another('equipment') ? 1 : 0))
       choose(mine('both'), 0, 1, 'Black Power Battery: you may destroy a card in your hand or discard pile, and draw a card.', 'destroy', 'DESTROY')
       return true
     case 'bnBlackPowerBattery/destroy':

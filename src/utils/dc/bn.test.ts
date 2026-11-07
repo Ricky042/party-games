@@ -28,8 +28,8 @@ function table(n: number, hands: Record<string, string[]>, heroes: Record<string
   const st = drafted(startDc(lobby(n), seed) as DcState)
   st.turn!.pid = 'p0'
   for (const pid of st.seatOrder) { st.players[pid].discard = []; st.players[pid].hand = hands[pid] ?? [] }
-  // Aquaman's ability adds nothing while playing, so the counts below are the cards' own
-  for (const pid of st.seatOrder) st.players[pid].hero = heroes[pid] ?? 'aquaman'
+  // Wonder Woman's ability adds nothing while playing (Aquaman's surveils now do, #279), so the counts below are the cards' own
+  for (const pid of st.seatOrder) st.players[pid].hero = heroes[pid] ?? 'wonderWoman'
   return st
 }
 
@@ -60,18 +60,21 @@ function randomAnswer(pr: DcPrompt, r: () => number): DcAnswer {
 }
 
 describe('Blackest Night: the cards', () => {
-  it('50 main-deck cards of 46, 5 Black Lantern backs, 4 Super-Villains, 4 heroes, every id its own', () => {
-    expect(BN_MAIN_DECK).toHaveLength(46)
-    expect(BN_MAIN_DECK.reduce((n, c) => n + c.copies, 0)).toBe(50)
+  it('the main deck, 5 Black Lantern backs, 4 Super-Villains, 7 heroes, every id its own (#279)', () => {
+    expect(BN_MAIN_DECK.length).toBeGreaterThan(46)
+    expect(new Set(BN_MAIN_DECK.map(c => c.id)).size).toBe(BN_MAIN_DECK.length)
     expect(BN_BACKS).toHaveLength(5)
     expect(BN_SUPER_VILLAINS).toHaveLength(4)
-    expect(BN_HEROES.map(h => h.id)).toEqual(['bnAtom', 'bnHawkman', 'bnStarSapphire', 'bnBlackRacer'])
+    expect(BN_HEROES.map(h => h.id)).toEqual(['bnAtom', 'bnHawkman', 'bnStarSapphire', 'bnBlackRacer', 'bnCreeper', 'bnPsychoPirate', 'bnNightshade'])
     for (const c of [...BN_MAIN_DECK, ...BN_BACKS, ...BN_SUPER_VILLAINS]) expect(c.id.startsWith('bn')).toBe(true)
     const base = new Set(MAIN_DECK.map(c => c.id))
     for (const c of BN_MAIN_DECK) expect(base.has(c.id)).toBe(false)
+    // an Ongoing card says it stays
+    for (const c of BN_MAIN_DECK.filter(x => x.ongoing)) expect(c.text).toMatch(/leave it in front of you/)
   })
   it('the Rise flag matches the text, and every Black Lantern front and back name each other', () => {
-    for (const c of [...BN_MAIN_DECK, ...BN_SUPER_VILLAINS]) expect(!!c.rise).toBe(/\bRise\./.test(c.text))
+    // "Rise." opening a line or after a sentence; Central Power Battery's "have Rise." grants it, it doesn't have it
+    for (const c of [...BN_MAIN_DECK, ...BN_SUPER_VILLAINS]) expect(!!c.rise).toBe(/(^|\n|\. )Rise\./.test(c.text))
     const fronts = BN_MAIN_DECK.filter(c => c.blBack)
     expect(fronts).toHaveLength(5)
     for (const f of fronts) {
@@ -157,57 +160,62 @@ describe('Blackest Night: the Crypt and the Black Lantern backs', () => {
 })
 
 describe('Blackest Night: the keywords', () => {
-  it('Rise: discard a card to play it from the discard pile; destroyed, it ends in the Crypt; Hawkman and the Pit count it', () => {
+  it('Rise: discard a card to play it from the discard pile; it ends in the Crypt; Hawkman and the Pit count it', () => {
     let st = table(2, { p0: ['punch#0', 'kick#1'] }, { p0: 'bnHawkman' })
     st.players.p0.discard = ['bnVandalSavage#0']
     st.players.p0.deck = ['punch#10', 'punch#11', 'punch#12']
     st.players.p0.locations = ['bnLazarusPit#0']
-    const rise = dcAbilities(st, 'p0').find(a => a.key === 'rise:bnVandalSavage#0')
-    expect(rise?.ready).toBe(true)
+    expect(dcAbilities(st, 'p0').find(a => a.key === 'rise:bnVandalSavage#0')?.ready).toBe(true)
     st = activateDcAbility(st, 'p0', 'rise:bnVandalSavage#0')!
     st = answer(st, 'p0', { cards: ['punch#0'] })
-    // Vandal Savage +2, Hawkman +1 (and his card), the Pit +2
+    // Vandal Savage +2, Hawkman +1 (and his card), the Pit +2; no question after: a risen card is destroyed (#279)
     expect(st.turn!.power).toBe(2 + 1 + 2)
-    expect(st.pending?.prompts.p0?.options?.map(o => o.id)).toEqual(['destroy', 'bottom'])
-    st = answer(st, 'p0', { option: 'destroy' })
+    expect(st.pending).toBeFalsy()
     expect(st.players.p0.crypt).toEqual(['bnVandalSavage#0'])
     expect(st.players.p0.discard).toEqual(['punch#0', 'punch#10', 'punch#11'])
     expect(st.players.p0.hand).toEqual(['kick#1', 'punch#12'])
   })
-  it('Rise: or the risen card goes to the bottom of the deck, to rise again', () => {
-    let st = table(2, { p0: ['punch#0'] })
-    st.players.p0.discard = ['bnSuperboy#0']
-    st.players.p0.deck = []
-    st = activateDcAbility(st, 'p0', 'rise:bnSuperboy#0')!
+  it('Central Power Battery: a card costing 3 or less in your pile has Rise (#279)', () => {
+    let st = table(2, { p0: ['punch#0', 'kick#1'] })
+    st.players.p0.discard = ['bnTalia#0', 'bnHush#0']
+    expect(dcAbilities(st, 'p0').some(a => a.key.startsWith('rise:'))).toBe(false)
+    st.players.p0.locations = ['bnCentralBattery#0']
+    const keys = dcAbilities(st, 'p0').filter(a => a.key.startsWith('rise:')).map(a => a.key)
+    expect(keys).toEqual(['rise:bnTalia#0'])
+    st = activateDcAbility(st, 'p0', 'rise:bnTalia#0')!
     st = answer(st, 'p0', { cards: ['punch#0'] })
-    st = answer(st, 'p0', { option: 'bottom' })
-    expect(st.players.p0.deck).toEqual(['bnSuperboy#0'])
-    expect(st.players.p0.crypt).toEqual([])
-    expect(st.turn!.played).toEqual([])
+    // Talia played from the pile: her own condition holds, +1 +3
+    expect(st.turn!.power).toBe(4)
+    expect(st.players.p0.crypt).toEqual(['bnTalia#0'])
   })
-  it('Rise needs a card in hand to discard; Gentleman Ghost rises free', () => {
+  it('Rise needs a card in hand to discard; Gentleman Ghost rises free, and so does everything after The Rising Dead', () => {
     let st = table(2, { p0: [] }, { p0: 'bnHawkman' })
     st.players.p0.discard = ['bnVandalSavage#0', 'bnGentlemanGhost#0']
-    st.players.p0.deck = ['punch#10']
+    st.players.p0.deck = ['punch#10', 'punch#11', 'punch#12']
     const ab = dcAbilities(st, 'p0')
     expect(ab.find(a => a.source === 'bnVandalSavage#0')!.ready).toBe(false)
     expect(ab.find(a => a.source === 'bnGentlemanGhost#0')!.ready).toBe(true)
     st = activateDcAbility(st, 'p0', 'rise:bnGentlemanGhost#0')!
-    st = answer(st, 'p0', { option: 'destroy' })
     expect(st.turn!.power).toBe(2 + 1)
     expect(st.players.p0.hand).toEqual(['punch#10'])
     expect(st.players.p0.crypt).toEqual(['bnGentlemanGhost#0'])
+    st.players.p0.hand = []
+    st.players.p0.locations = ['bnRisingDead#0']
+    st = activateDcAbility(st, 'p0', 'use:bnRisingDead#0')!
+    expect(st.players.p0.crypt).toContain('bnRisingDead#0')
+    expect(dcAbilities(st, 'p0').find(a => a.source === 'bnVandalSavage#0')!.ready).toBe(true)
+    st = activateDcAbility(st, 'p0', 'rise:bnVandalSavage#0')!
+    expect(st.players.p0.crypt).toContain('bnVandalSavage#0')
   })
-  it('Hawkman draws only for the first card played from the pile each turn', () => {
+  it('Hawkman draws only for the first card played from the pile each turn; Gentleman Ghost haunts the next', () => {
     let st = table(2, { p0: ['punch#0', 'punch#1'] }, { p0: 'bnHawkman' })
     st.players.p0.discard = ['bnGentlemanGhost#0', 'bnBlackLanternRing#0']
     st.players.p0.deck = ['kick#10', 'kick#11', 'kick#12']
-    st = answer(activateDcAbility(st, 'p0', 'rise:bnGentlemanGhost#0')!, 'p0', { option: 'bottom' })
+    st = activateDcAbility(st, 'p0', 'rise:bnGentlemanGhost#0')!
     st = activateDcAbility(st, 'p0', 'rise:bnBlackLanternRing#0')!
     st = answer(st, 'p0', { cards: ['punch#0'] })
-    st = answer(st, 'p0', { option: 'destroy' })
-    // Ghost 2 + 1, the Ring 1 + 1; one card drawn
-    expect(st.turn!.power).toBe(5)
+    // Ghost 2 + 1; the Ring 1 + 1, and the Ghost now in the Crypt haunts it: +1. One card drawn.
+    expect(st.turn!.power).toBe(2 + 1 + 1 + 1 + 1)
     expect(st.players.p0.hand).toEqual(['punch#1', 'kick#10'])
   })
   it('Martian Manhunter rises, is destroyed, and comes back to the hand as a Black Lantern', () => {
@@ -215,8 +223,6 @@ describe('Blackest Night: the keywords', () => {
     st.players.p0.discard = ['bnMartianManhunter#0']
     st = activateDcAbility(st, 'p0', 'rise:bnMartianManhunter#0')!
     st = answer(st, 'p0', { cards: ['punch#0'] })
-    expect(st.pending?.prompts.p0?.options?.[0].label).toBe('Destroy: it flips')
-    st = answer(st, 'p0', { option: 'destroy' })
     expect(st.players.p0.hand).toContain('bnBlMartianManhunter#0')
     expect(st.players.p0.crypt).toEqual([])
   })
@@ -283,12 +289,92 @@ describe('Blackest Night: the keywords', () => {
 })
 
 describe('Blackest Night: the cards that want to be there, and the heroes', () => {
-  it('Black Mask discarded on your turn is +2 Power; Spectral Chill draws', () => {
-    let st = table(2, { p0: ['bnResurrectionMan#0', 'bnBlackMask#0'] })
-    st.players.p0.deck = ['punch#10', 'bnSpectralChill#0', 'punch#11', 'punch#12']
+  it('Madness: discarded from the hand or surveilled off the deck on your turn, it goes off (#279)', () => {
+    let st = table(2, { p0: ['bnResurrectionMan#0', 'bnBlackMask#0'] }, { p0: 'bnPsychoPirate' })
+    st.players.p0.deck = ['punch#10', 'punch#11', 'bnSpectralChill#0', 'kick#10', 'kick#11', 'kick#12']
     st = playCard(st, 'p0', 'bnResurrectionMan#0')!
     st = answer(st, 'p0', { cards: ['bnBlackMask#0'] })
-    expect(st.turn!.power).toBe(2)
+    // Black Mask's Madness +3, Psycho-Pirate +1
+    expect(st.turn!.power).toBe(3 + 1)
+    st.players.p0.hand = ['bnSoulSight#0']
+    st = playCard(st, 'p0', 'bnSoulSight#0')!
+    st = answer(st, 'p0', { cards: ['bnSpectralChill#0'] })
+    // Soul Sight +1; Spectral Chill surveilled away: its Madness draws two, Psycho-Pirate +1
+    expect(st.turn!.power).toBe(4 + 1 + 1)
+    expect(st.players.p0.hand.length).toBe(2)
+  })
+  it('Madness on a foe\'s turn does nothing', () => {
+    let st = table(2, { p0: ['bane#0'], p1: ['bnBlackMask#0'] })
+    st = playCard(st, 'p0', 'bane#0')!
+    if (st.pending) st = answerNext(st, () => ({ cards: [] }))!
+    expect(st.players.p1.discard).toEqual(['bnBlackMask#0'])
+    expect(st.log.some(e => e.kind === 'madness')).toBe(false)
+  })
+  it('Haunt: a Black Lantern Ring in your Crypt mills a card at the start of your turn; Vandal Savage pays your first Villain', () => {
+    let st = table(2, { p0: ['bnBlackMask#0'] })
+    st.players.p0.crypt = ['bnVandalSavage#0']
+    st = playCard(st, 'p0', 'bnBlackMask#0')!
+    expect(st.turn!.power).toBe(1 + 1)
+    const s2 = table(2, {})
+    s2.players.p1.crypt = ['bnBlackLanternRing#0']
+    s2.players.p1.deck = ['punch#30', 'kick#30', 'kick#31', 'kick#32', 'kick#33', 'kick#34']
+    const after = endTurn(s2, 'p0')!
+    expect(after.turn!.pid).toBe('p1')
+    expect(after.players.p1.discard).toContain('punch#30')
+  })
+  it('Ongoing: Victor Zsasz stays, and discards a card for +1 Power as often as you like; Eclipso once a turn', () => {
+    let st = table(2, { p0: ['bnZsasz#0', 'bnEclipso#0', 'punch#0', 'punch#1', 'vulnerability#0', 'kick#5'] })
+    st = playCard(st, 'p0', 'bnZsasz#0')!
+    st = playCard(st, 'p0', 'bnEclipso#0')!
+    expect(st.players.p0.locations).toEqual(['bnZsasz#0', 'bnEclipso#0'])
+    st = activateDcAbility(st, 'p0', 'use:bnZsasz#0')!
+    st = answer(st, 'p0', { cards: ['punch#0'] })
+    st = activateDcAbility(st, 'p0', 'use:bnZsasz#0')!
+    st = answer(st, 'p0', { cards: ['punch#1'] })
+    st = activateDcAbility(st, 'p0', 'use:bnEclipso#0')!
+    st = answer(st, 'p0', { cards: ['vulnerability#0'] })
+    expect(st.turn!.power).toBe(1 + 1 + 2)
+    expect(st.players.p0.crypt).toEqual(['vulnerability#0'])
+    expect(dcAbilities(st, 'p0').find(a => a.key === 'use:bnEclipso#0')?.ready).toBe(false)
+  })
+  it('the "this turn" payoffs: Kyle Rayner after a surveil, Talia after a pile play, Gravedigger after a destroy, Hush per discard', () => {
+    let st = table(2, { p0: ['bnKyleRayner#0', 'bnSoulSight#0'] })
+    st.players.p0.deck = ['punch#10', 'punch#11', 'punch#12']
+    expect(playCard(st, 'p0', 'bnKyleRayner#0')!.turn!.power).toBe(1)
+    st = playCard(st, 'p0', 'bnSoulSight#0')!
+    st = answer(st, 'p0', { cards: ['punch#10'] })
+    st = playCard(st, 'p0', 'bnKyleRayner#0')!
+    expect(st.turn!.power).toBe(1 + 1 + 2)
+    st = table(2, { p0: ['bnHawk#0', 'bnGravedigger#0', 'punch#0'] })
+    st = playCard(st, 'p0', 'bnHawk#0')!
+    st = answer(st, 'p0', { cards: ['punch#0'] })
+    st = playCard(st, 'p0', 'bnGravedigger#0')!
+    expect(st.turn!.power).toBe(2 + 4)
+    st = table(2, { p0: ['bnJericho#0', 'bnHush#0', 'punch#0'] })
+    st.players.p0.deck = ['punch#10', 'punch#11']
+    st = playCard(st, 'p0', 'bnJericho#0')!
+    st = answer(st, 'p0', { cards: ['punch#0'] })
+    st = playCard(st, 'p0', 'bnHush#0')!
+    expect(st.turn!.power).toBe(1 + 1)
+  })
+  it('Tomar-Re: surveilled cards count as discarded from your hand (The Creeper is paid)', () => {
+    let st = table(2, { p0: ['bnSoulSight#0'] }, { p0: 'bnCreeper' })
+    st.players.p0.locations = ['bnTomarRe#0']
+    st.players.p0.deck = ['punch#10', 'punch#11', 'kick#10', 'kick#11']
+    st = playCard(st, 'p0', 'bnSoulSight#0')!
+    st = answer(st, 'p0', { cards: ['punch#10', 'punch#11'] })
+    // Soul Sight +1, The Creeper +1 for each, and his first draws
+    expect(st.turn!.power).toBe(1 + 2)
+    expect(st.players.p0.hand).toHaveLength(1)
+  })
+  it('The Unburied comes back from the pile for a discard, and surveils 2', () => {
+    let st = table(2, { p0: ['punch#0', 'kick#5'] })
+    st.players.p0.discard = ['bnUnburied#0']
+    st.players.p0.deck = ['kick#10', 'kick#11', 'kick#12']
+    st = activateDcAbility(st, 'p0', 'dredge:bnUnburied#0')!
+    st = answer(st, 'p0', { cards: ['punch#0'] })
+    expect(st.players.p0.hand).toEqual(['kick#5', 'bnUnburied#0'])
+    expect(st.pending?.prompts.p0?.cards).toEqual(['kick#10', 'kick#11'])
   })
   it('Star Sapphire: +2 the first card played while the pile holds 7, once a turn', () => {
     let st = table(2, { p0: ['punch#0', 'punch#1'] }, { p0: 'bnStarSapphire' })
@@ -329,7 +415,7 @@ describe('Blackest Night: the cards that want to be there, and the heroes', () =
 
 describe('Blackest Night: whole games', () => {
   it('random games always end, and no card is ever lost or copied (Rise used too)', () => {
-    const cardCount = (n: number) => MAIN_DECK.reduce((t, c) => t + c.copies, 0) + 50 + 16 + 20 + 8 + n * 10
+    const cardCount = (n: number) => MAIN_DECK.reduce((t, c) => t + c.copies, 0) + BN_MAIN_DECK.reduce((t, c) => t + c.copies, 0) + 16 + 20 + 8 + n * 10
     for (let g = 0; g < 60; g++) {
       const r = lcg(g + 101)
       const n = 2 + (g % 4)

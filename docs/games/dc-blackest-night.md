@@ -4,7 +4,7 @@ An expansion for the base set (`docs/games/dc.md`), our own design, standalone: 
 base set's, 4 Super-Villains, 4 heroes for a hero draft. It's a **graveyard** set: the discard pile is a second hand,
 and destroyed cards are kept. It is the first of four planned expansions (Task Force X, Legion of Doom, Apokolips: one
 archetype each), which the host adds in the lobby; each is standalone for now. Decisions: #264 (the first version),
-#265 (this redesign), #266 (design's screens), #267 (after the user tried it), #269 (Rise step by step), #270 (the base set, revised, and PRINTED), #272 (Nightwing and Black Canary), #273 (The Flash, Green Lantern and the speed lane), #276 (Rise to the deck or the Crypt, and five cards and heroes).
+#265 (this redesign), #266 (design's screens), #267 (after the user tried it), #269 (Rise step by step), #270 (the base set, revised, and PRINTED), #272 (Nightwing and Black Canary), #273 (The Flash, Green Lantern and the speed lane), #276 (Rise to the deck or the Crypt, and five cards and heroes), #279 (the set built around its decks: Madness, Haunt, Ongoing cards of every type, three heroes, every base card in a lane).
 
 **State (2026-11-05):** redesigned with the user over one session (the pitch page is the artifact "Blackest Night"),
 replacing the first version (#264, built and pushed the same day: Madness, Cycling, Flashback, Morbid, Firestorm and
@@ -34,13 +34,14 @@ for Blackest Night games, with its own REVISED mark (#270, below); The Flash and
   Black Lantern flip, 42 Surveil then Threshold, 43 the Crypt, 44–46 the lobby (host, JLD, guest), 47–49 the hand's
   pile rail (off, on, Sector 666), 50 Surveil's screen, 51–52 the Crypt picker, 53 the end, 54 a flip on someone
   else's turn, 55–58 the revised base set and its two heroes, 59 the draft with The Flash and Green Lantern revised, 60 The
-  Flash, 61 Green Lantern, 63 patch #276 (Gentleman Ghost to the deck, Vandal Savage to the Crypt, Resurrection), 64 Cyborg revised. **Cards lab:** `/#/bn-cards` (colours, marks, every size, both Black Lantern sides).
+  Flash, 61 Green Lantern, 63 patch #276 (Gentleman Ghost to the deck, Vandal Savage to the Crypt, Resurrection), 64 Cyborg revised, 65 four long Crypts on one screen. **Cards lab:** `/#/bn-cards` (colours, marks, every size, both Black Lantern sides).
 
 ## Screens (design's handoff, 2026-11-06)
 
 - **Parts:** `tokens.ts` (`lantern`, `lanternLight`, `lanternDeep`), `bnMarks.tsx` (Rise, Surveil, Crypt, two sides,
   the ring, When discarded, the discard pile), keyword tags in card text (`keywordTags` in `CardFace.tsx`: RISE,
-  THRESHOLD, gold ✓ THRESHOLD only in your own hand while on, WHEN DISCARDED, Surveil in words), reminders on full
+  THRESHOLD, gold ✓ THRESHOLD only in your own hand while on, WHEN DISCARDED, Surveil in words; each tag centred on the
+  line and Surveil's words on its baseline, #278), reminders on full
   covers, Black Lantern sides at every size with a side switch in the card view.
 - **Lobby** (`DcLobbyScreen.tsx`): BASE GAME | JUSTICE LEAGUE DARK; expansions add to the base game on a shelf;
   HERO DRAFT and OPEN ROOM switches (no HERO DRAFT with JLD, the user's call); seats tagged HOST, VIA OPEN ROOMS,
@@ -57,6 +58,9 @@ for Blackest Night games, with its own REVISED mark (#270, below); The Flash and
   on the Crypt picker and any choice your own card asks on your turn (never after Surveil); the Crypt picker's cards
   fill each stone in rows (no fan); the flip stays until TO YOUR HAND (design had it close itself); the side switch
   names the front alone.
+- **The Crypt picker on one screen** (#277, the user: no sideways scrolling, no Crypt cut in half): the number of stones
+  across that gives the biggest cards wins; short of room, each stone's heading goes on one line (YOU · CRYPT 3); only
+  below 46 px cards does the yard scroll, down only, a stone snapping to the top. Resurrection shows your stone alone.
 - **Rise, Surveil, Crypts** (#269): Rise plays out pile → over the hand → table → Crypt (a choice it asks waits for
   it), leaving a dashed place on the table; Surveil's move into the pile flies the big card shrinking; the Crypt picker
   stacks its stones one to a row (the yard scrolls) when side by side would make cards under 92 px.
@@ -164,6 +168,48 @@ Rulings: a card counts for The Flash once a turn, and only when it does draw (a 
 a Location's draw, a Defense's and the end of the turn's don't count. Green Lantern's +1 comes as each new name is
 played; a name already played adds nothing.
 
+## The workbook (#278)
+
+The artifact "Blackest Night Workbook" (https://claude.ai/artifact/8bkpwpWdZXYVxhRterauNw) is where the set's design
+is kept with the user: the non-typal decks (each with its heroes, enablers, payoffs, a verdict and options), the
+graveyard counted, every card with its picture, and a log of patches. `tools/bn-workbook/`: `archetypes.json` (the
+decks, our opinions, edited as we decide), `log.json` (an entry per patch), `proposals.json` (cards and rules proposed, not built: the Proposals tab, and the
+support map's dashed bars; the build checks a new name repeats no card in the sets played together), `page.html`, and `build.mjs`, which reads
+the cards from `src/` through Vite (`node tools/bn-workbook/build.mjs` writes `out/`, ignored by git). **With each
+Blackest Night patch:** add to `log.json`, update `archetypes.json` if a deck changed, rebuild, and republish the
+artifact to the same link with `out/index.html` and every `out/art/*.webp` (root `tools/bn-workbook/out`).
+
+## #279: the set built around its decks (2026-11-07)
+
+Built from the workbook's three rounds of proposals, trimmed for balance (ten cut, in `tools/bn-workbook/proposals.json`),
+to meet "The target" below: every main deck has about 6 payoffs a game or more (Heroes 5.7), a main hero, and most a
+hero that partly helps. The workbook has every card's role in each deck.
+
+- **Madness** replaces "when you discard this": Black Mask, Spectral Chill, Count Vertigo, the new Mad Hatter, and the
+  revised Harley Quinn, Scarecrow and The Riddler (the Arkham inmates). The Madness effect is a little stronger than
+  playing the card.
+- **Rise** is always destroyed again (#276's bottom-of-the-deck choice is gone), and every Rise card **Haunts** from
+  your Crypt. Central Power Battery gives cards in your pile costing 3 or less Rise; The Rising Dead makes a turn of
+  free rises.
+- **Ongoing cards of every type** stay in front of you (an `ongoing` card in `locations`): engines (Killer Croc, Clock
+  Tower, Tomar-Re, Ryut, Arkham Files, Solar Absorption, Steel), outlets and sacrifices (Victor Zsasz, Precognition,
+  Black Market, Mad Love, Eclipso, Kobra, The Rising Dead, Black Lantern Battery, Mount Justice, Iceberg Lounge, the
+  revised Utility Belt). Their abilities, and The Unburied's from the pile, are buttons in the row beside your
+  Locations (the Rework's ability chips, by day: `bnUses` in `DcGameScreen`); no design round, the chips exist.
+- **"This turn" payoffs** in the revised wording: Kyle Rayner (surveilled), Talia al Ghul (played from the pile),
+  Gravedigger (a card of yours destroyed), Hush (cards discarded), Brother Blood (card types in your pile); and six
+  cheap cards that also pay a card-type deck (Jericho, The Unburied, Mad Hatter, Lost Soul, Black Lantern Emblem, Black
+  Power Battery).
+- **Heroes:** The Creeper (Discard), Psycho-Pirate (Madness), Nightshade (Rise and Destroy); Aquaman revised (+2 the
+  first time you surveil each turn).
+- **The base set:** 24 more cards reworked (`BN_REVISED`, `BN_PATCHES[279]`), so every base card serves a deck; Batmobile
+  and Bizarro stay as printed. The set list at `/#/bn-set?patch=279` shows each with its printed text.
+- **Engine:** `bn.ts`'s hooks `bnDiscarded` (now for discards from the top of the deck too: core's `discarded` gets
+  `from`), `bnDestroyed`, `bnPlayed`, `bnBegan` (the start of the turn) and `bnStays`; the turn's counts in `turn.mem`
+  (`surv`, `dHand`, `dAny`, `dest`, `pile`, `rose`, `mad`…). A Haunt never counts its own arrival in the Crypt or
+  its own play from there.
+- **Motion lab:** 66 (Madness and Victor Zsasz's button), 67 (Haunts, Surveil into Madness with Tomar-Re).
+
 ## Patch #276 (2026-11-07, after play)
 
 The user's list after playing: Cyborg too strong, Gentleman Ghost useless, Hawkman and The Black Racer weak,
@@ -173,7 +219,7 @@ REVISED and PRINTED games alike; Cyborg only revised.
 
 | Card or hero | Now | Was |
 | --- | --- | --- |
-| Rise (the keyword) | ... then destroy it, **or put it on the bottom of your deck** | then destroy it |
+| Rise (the keyword) | ... then destroy it, **or put it on the bottom of your deck** (undone in #279) | then destroy it |
 | Gentleman Ghost (2) | +2 Power. Rise. **Needs no discard to rise.** | +1 Power. Rise. |
 | Resurrection (5) | +2 Power. You may play a card with Rise **from your Crypt**, then return it there. | +1 for each Rise card in your pile (up to +4) |
 | Hawkman | +1 for each card played from your pile; **the first each turn draws** | +1 each |
@@ -189,22 +235,25 @@ Crypt doesn't count for Hawkman. Cyborg's card comes when the second lane is pla
 | --- | --- |
 | **Surveil N** | Look at the top N cards of your deck. Put any of them into your discard pile and the rest back on top in any order. |
 | **Threshold —** | If your discard pile has 7 or more cards, the card also does this (Sector 666: 5, for its owner). |
-| **Rise** | On your turn, you may discard a card from your hand to play this from your discard pile. Then destroy it, or put it on the bottom of your deck (#276). |
+| **Rise** | On your turn, you may discard a card from your hand to play this from your discard pile. Then destroy it. |
+| **Madness —** | When this card is discarded from your hand or from the top of your deck during your turn, this happens (#279). |
+| **Haunt —** | While this card is in your Crypt, you have this (#279). |
+| **Ongoing** | Any type of card: "When you play this card, leave it in front of you for the rest of the game." Its abilities are used on your turn (#279). |
 
 Rulings:
 
 - **Threshold** is checked when that line of the card resolves, so cards put in the pile earlier in the same card
   count. Cards played this turn are not in the pile (they go there at the end of the turn).
 - **Rise** is a choice on your turn, like playing a card: pick the Rise card in your discard pile, then the card to
-  discard from your hand. The discard is a discard from your hand ("when you discard this" goes off). The risen card is
-  destroyed once its effect is done, or goes to the bottom of your deck: its player picks (an option, after any
-  choice its effect asks; #276). Destroyed, it goes to your Crypt, or flips if it's a Black Lantern front. Gentleman
-  Ghost rises with no discard. A card played from the pile counts as played (Batman, Green Lantern, the Locations).
+  discard from your hand. The discard is a discard from your hand (Madness goes off). The risen card is destroyed once
+  its effect is done: to your Crypt, where it may Haunt, or it flips if it's a Black Lantern front. Gentleman Ghost
+  rises with no discard. A card played from the pile counts as played (Batman, Green Lantern, the Locations).
 - **"Play from your discard pile"** (Hawkman, The Black Racer, The Lazarus Pit) counts Rise, Phantom Stranger, Restless Spirit,
   Necromancy, Black Hand; not cards played from a Crypt.
-- **"When you discard this from your hand"** goes off on any turn, from any discard from the hand (a card's choice, an
-  Attack, a First Appearance, paying for Rise). Power made on a foe's turn is lost. The end of a turn putting a hand
-  away is not a discard.
+- **Madness** goes off only on your own turn, from any discard from your hand (a card's choice, paying for Rise, an
+  outlet) or from the top of your deck (Surveil, self-mill, Two-Face, Nth Metal). A foe's Attack never sets yours off.
+  The end of a turn putting a hand away is not a discard.
+- **Haunt** "the first time … each turn" is per copy; a Haunt doesn't count its own arrival in the Crypt.
 - **Playing from a Crypt** (Kid Eternity, Book of the Black, Nekron): the card is played, then goes back to that Crypt.
   Its owner keeps its VP.
 
@@ -229,6 +278,9 @@ avoids it.
 | The Black Racer | Want to be there | +1 Power for each card you own that is destroyed during your turn. The first time one is each turn, draw a card (#276). |
 | Nightwing | Heroes (revised only, #272) | +1 Power for each Hero you play during your turn. |
 | Black Canary | Attacks (revised only, #272) | +2 Power for each card with an Attack you play during your turn. The first time you do each turn, draw a card. |
+| The Creeper | Discard (#279) | +1 Power for each card you discard from your hand during your turn. The first time you do each turn, draw a card. |
+| Psycho-Pirate | Discard, Surveil (#279) | Each time a card's Madness goes off during your turn, +1 Power. |
+| Nightshade | Rise, Destroy (#279) | The first time you play a card from your discard pile each turn, +2 Power. The first time a card of yours is destroyed each turn, +1 Power. |
 
 ## Super-Villains
 
@@ -244,10 +296,17 @@ rises (the Crypt rule).
 
 ## The cards
 
-50 copies of 46 cards (Resurrection Man, Black Lantern Ring, Vandal Savage and Black Power Battery have two). The
-full list with text is in `docs/briefs/dc-blackest-night.md` until the data file (`src/data/dcBnCards.ts`) is rebuilt;
-then that file is the source. By type: 17 Heroes (5 with Black Lantern backs), 11 Villains, 9 Super Powers, 10
-Equipment, 3 Locations. Costs 2–7, VP 1 (2 from cost 6).
+Since #279, 74 cards, 94 copies, in `src/data/dcBnCards.ts` (the source; the workbook and `/#/bn-set` read it). With the
+base set revised, the main deck is 208 copies.
+
+## The target (2026-11-07, the user)
+
+The set is built to fully support eight **main decks**: Super Powers, Equipment, Heroes, Villains, Surveil, Rise and
+the graveyard (Rise plays from the pile; back-to-hand cards are its enablers), Destroy and Black Lantern, and Discard
+(madness). **Threshold** is the shared payoff layer every graveyard deck uses. Draw (The Flash), many names (Green
+Lantern), Attacks (Black Canary) and the top of the deck (Aquaman) are **secondary**. Fully supported: about 6 payoff
+copies seen a game, enough enablers, a main hero and a hero that partly helps. Base and revised cards may be reworked
+to fit, and the set may grow past 50 cards. The decks, their cards and the gaps are in the workbook (above).
 
 ## Decided (2026-11-05)
 

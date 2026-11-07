@@ -1,0 +1,788 @@
+{
+  "_about": "Blackest Night's decks, as agreed with the user on 2026-11-07: every main deck fully supported, with a main hero and a hero that partly helps it, and about 6 payoff copies a game. Tiers: main (the set is built around these), shared (a payoff layer every graveyard deck uses), secondary (supported, not the focus), flavour. Base and revised cards may be reworked to fit (the user's call). enablerTypes adds every main-deck card of that type as an enabler. Verdicts and options are our opinions, kept up to date; build.mjs counts the copies.",
+  "target": {
+    "payoffsPerGame": 6,
+    "heroes": "a main hero, and one that partly helps"
+  },
+  "archetypes": [
+    {
+      "id": "superPowers",
+      "tier": "main",
+      "name": "Super Powers",
+      "short": "Super Powers",
+      "wants": "Play many Super Powers, ideally different ones.",
+      "heroes": [
+        "superman"
+      ],
+      "touch": [
+        "cyborg"
+      ],
+      "enablerTypes": [
+        "superPower"
+      ],
+      "enablers": [
+        "supergirl"
+      ],
+      "payoffs": [
+        "superStrength",
+        "heatVision",
+        "fortressOfSolitude",
+        "manOfSteel",
+        "highTechHero",
+        "xRayVision",
+        "bulletproof",
+        "bnSolarAbsorption"
+      ],
+      "related": [],
+      "relatedLabel": "",
+      "superVillains": [],
+      "verdict": "supported",
+      "why": "The Kick stack keeps Super Powers common, and the revision gave the lane its payoffs (Super Strength, Heat Vision, Fortress of Solitude). Superman is the main hero; Cyborg partly helps.",
+      "options": []
+    },
+    {
+      "id": "equipment",
+      "tier": "main",
+      "name": "Equipment",
+      "short": "Equipment",
+      "wants": "Play Equipment every turn.",
+      "heroes": [
+        "batman"
+      ],
+      "touch": [
+        "cyborg"
+      ],
+      "enablerTypes": [
+        "equipment"
+      ],
+      "enablers": [
+        "robin",
+        "darkKnight"
+      ],
+      "payoffs": [
+        "capeAndCowl",
+        "batcave",
+        "utilityBelt",
+        "highTechHero",
+        "darkKnight",
+        "aquamansTrident",
+        "bnBlEmblem",
+        "bnBlackPowerBattery"
+      ],
+      "related": [],
+      "relatedLabel": "",
+      "superVillains": [],
+      "verdict": "supported",
+      "why": "Batman's +1 per Equipment, The Cape and Cowl and The Batcave reward it; Robin and Dark Knight find more. Blackest Night adds 10 Equipment copies.",
+      "options": []
+    },
+    {
+      "id": "heroes",
+      "tier": "main",
+      "name": "Heroes",
+      "short": "Heroes",
+      "wants": "Play several Heroes in one turn.",
+      "heroes": [
+        "bnNightwing"
+      ],
+      "touch": [],
+      "enablerTypes": [
+        "hero"
+      ],
+      "enablers": [
+        "batSignal"
+      ],
+      "payoffs": [
+        "catwoman",
+        "blueBeetle",
+        "jonnJonnz",
+        "watchtower",
+        "greenArrow",
+        "bnKidEternity",
+        "bnSuperboy",
+        "bnSteel",
+        "bnMountJustice",
+        "bnJericho",
+        "bnUnburied"
+      ],
+      "related": [],
+      "relatedLabel": "",
+      "superVillains": [],
+      "verdict": "thin",
+      "why": "Payoffs are there (Catwoman, Blue Beetle, J'onn J'onnz, The Watchtower), but only Nightwing builds around it, and no hero partly helps.",
+      "options": [
+        {
+          "title": "A hero that partly helps",
+          "detail": "A base hero revised to care about Heroes as a second thing, or a new one. Wonder Woman is the Villains hero, so this would be someone else.",
+          "cards": [],
+          "kind": "hero"
+        }
+      ]
+    },
+    {
+      "id": "villains",
+      "tier": "main",
+      "name": "Villains",
+      "short": "Villains",
+      "wants": "Play and gain Villains.",
+      "heroes": [
+        "wonderWoman"
+      ],
+      "touch": [],
+      "enablerTypes": [
+        "villain"
+      ],
+      "enablers": [
+        "cheetah",
+        "princessDianaOfThemyscira",
+        "lassoOfTruth",
+        "scarecrow",
+        "riddler",
+        "bnMadHatter"
+      ],
+      "payoffs": [
+        "gorillaGrodd",
+        "harleyQuinn",
+        "arkhamAsylum",
+        "suicideSquad",
+        "bnVandalSavage",
+        "bnIcebergLounge",
+        "bnMadHatter",
+        "bnLostSoul"
+      ],
+      "related": [],
+      "relatedLabel": "",
+      "superVillains": [],
+      "verdict": "thin",
+      "why": "Wonder Woman draws for Villains bought or gained, but doesn't reward playing them. Grodd, Harley and Arkham Asylum do. No hero partly helps.",
+      "options": [
+        {
+          "title": "Wonder Woman revised",
+          "detail": "Make her reward playing Villains as well as buying them, so she is fully the main hero.",
+          "cards": [
+            "wonderWoman"
+          ],
+          "kind": "rework"
+        },
+        {
+          "title": "A hero that partly helps",
+          "detail": "A graveyard hero whose Villains matter too: most of Blackest Night's Black Lantern sides are Villains.",
+          "cards": [],
+          "kind": "hero"
+        }
+      ]
+    },
+    {
+      "id": "mill",
+      "tier": "main",
+      "name": "Surveil",
+      "short": "Surveil",
+      "wants": "Look at the top of your deck and bin what you don't want, often.",
+      "heroes": [
+        "bnAtom"
+      ],
+      "touch": [
+        "bnPsychoPirate",
+        "aquaman"
+      ],
+      "enablers": [
+        "bnSoulSight",
+        "bnCaptainBoomerang",
+        "bnShadowThief",
+        "bnIndigoStaff",
+        "bnIndigo1",
+        "bnReverseFlash",
+        "bnJade",
+        "bnSuperboy",
+        "bnSaintWalker",
+        "bnGraveChill",
+        "bnElongatedMan",
+        "bnGanthet",
+        "bnCoastCity",
+        "emeraldKnight",
+        "poisonIvy",
+        "xRayVision",
+        "aquamansTrident",
+        "bnPrecognition",
+        "bnClockTower",
+        "bnUnburied"
+      ],
+      "payoffs": [
+        "bnGanthet",
+        "bnCoastCity",
+        "bnBlackMask",
+        "bnSpectralChill",
+        "bnCountVertigo",
+        "harleyQuinn",
+        "scarecrow",
+        "riddler",
+        "bnMadHatter",
+        "bnHush",
+        "bnKyleRayner",
+        "twoFace",
+        "emeraldKnight",
+        "starro",
+        "bnTomarRe",
+        "bnBrotherBlood"
+      ],
+      "related": [
+        "bnNecroticSurge",
+        "bnBlackLanternRing",
+        "bnVandalSavage",
+        "bnFirestorm",
+        "twoFace"
+      ],
+      "relatedLabel": "Self-mill: into the pile without looking",
+      "superVillains": [
+        "bnScar"
+      ],
+      "verdict": "supported",
+      "why": "Built in #279: Kyle Rayner, Brother Blood and Two-Face pay for surveilling; Tomar-Re turns every surveil into a discard; Madness cards are payoffs for it; Aquaman partly helps.",
+      "options": [
+        {
+          "title": "Payoffs that count surveilled cards",
+          "detail": "Cards in Ganthet's shape at other costs: +1 Power or a card for each card you surveil this turn.",
+          "cards": [
+            "bnGanthet"
+          ],
+          "kind": "new"
+        },
+        {
+          "title": "Top of the deck as Surveil's second payoff",
+          "detail": "Surveil leaves the top card set, so Two-Face's guess, Nth Metal's look and X-Ray Vision become certain. Two-Face could say \"If you surveilled this turn, draw the top card instead\".",
+          "cards": [
+            "twoFace",
+            "nthMetal",
+            "xRayVision"
+          ],
+          "kind": "rework"
+        },
+        {
+          "title": "Aquaman partly helps",
+          "detail": "Aquaman revised to care about the top of his deck, which ties him to Surveil.",
+          "cards": [
+            "aquaman"
+          ],
+          "kind": "rework"
+        }
+      ]
+    },
+    {
+      "id": "recursion",
+      "tier": "main",
+      "name": "Rise and the graveyard",
+      "short": "Rise",
+      "wants": "Play cards from your discard pile (Rise and the cards that play from it), and take cards back to your hand.",
+      "heroes": [
+        "bnHawkman"
+      ],
+      "touch": [
+        "bnNightshade"
+      ],
+      "enablers": [
+        "bnJasonTodd",
+        "bnLarfleeze",
+        "bnArsenal",
+        "robin",
+        "batSignal",
+        "manOfSteel",
+        "bnWhiteLanternRing",
+        "zatannaZatara",
+        "bnIndigoStaff",
+        "bnRestlessSpirit",
+        "bnPhantomStranger",
+        "bnNecromancy",
+        "clayface",
+        "emeraldKnight",
+        "bnCentralBattery",
+        "utilityBelt",
+        "bnSteel",
+        "bnMadLove",
+        "bnUnburied"
+      ],
+      "payoffs": [
+        "bnGentlemanGhost",
+        "bnUndyingWill",
+        "bnBlackLanternRing",
+        "bnJade",
+        "bnVandalSavage",
+        "bnSuperboy",
+        "bnMartianManhunter",
+        "doomsday",
+        "bnLazarusPit",
+        "bnResurrection",
+        "bnTalia",
+        "swampThing",
+        "solomonGrundy",
+        "bnCentralBattery",
+        "bnRisingDead",
+        "bnBlEmblem"
+      ],
+      "related": [],
+      "relatedLabel": "",
+      "superVillains": [
+        "bnBlackHand",
+        "bnBlMaxLord"
+      ],
+      "verdict": "supported",
+      "why": "Built in #279: every Rise card Haunts once destroyed, Talia pays for a pile play, Central Power Battery gives cheap cards Rise, The Unburied keeps coming back; Nightshade partly helps.",
+      "options": [
+        {
+          "title": "Base cards that play from the pile",
+          "detail": "Clayface could replay a card from your discard pile; Robin and The Bat-Signal could play the card they fetch.",
+          "cards": [
+            "clayface",
+            "robin",
+            "batSignal"
+          ],
+          "kind": "rework"
+        }
+      ]
+    },
+    {
+      "id": "crypt",
+      "tier": "main",
+      "name": "Destroy and Black Lantern",
+      "short": "Destroy",
+      "wants": "Destroy your own cards on purpose: they keep their VP in your Crypt, and Black Lantern fronts come back stronger.",
+      "heroes": [
+        "bnBlackRacer"
+      ],
+      "touch": [
+        "bnNightshade"
+      ],
+      "enablers": [
+        "bnBlackPowerBattery",
+        "bnHawk",
+        "bnSpectre",
+        "heatVision",
+        "nthMetal",
+        "lobo",
+        "kingOfAtlantis",
+        "bulletproof",
+        "bnPhantomStranger",
+        "bnNecromancy",
+        "clayface",
+        "emeraldKnight",
+        "bnRisingDead",
+        "bnEclipso",
+        "bnBlackLanternBattery",
+        "bnKobra"
+      ],
+      "payoffs": [
+        "bnScytheOfNekron",
+        "bnDove",
+        "bnElongatedMan",
+        "bnHawk",
+        "bnFirestorm",
+        "bnMartianManhunter",
+        "bnKidEternity",
+        "bnBookOfTheBlack",
+        "bnResurrection",
+        "bnGentlemanGhost",
+        "bnUndyingWill",
+        "bnBlackLanternRing",
+        "bnJade",
+        "bnVandalSavage",
+        "bnSuperboy",
+        "doomsday",
+        "bnGravedigger",
+        "lobo",
+        "bnLostSoul",
+        "kingOfAtlantis",
+        "bizarro",
+        "bnEclipso",
+        "bnRyut",
+        "bnBlackLanternBattery",
+        "bnKobra"
+      ],
+      "related": [
+        "bnGentlemanGhost",
+        "bnUndyingWill",
+        "bnBlackLanternRing",
+        "bnJade",
+        "bnVandalSavage",
+        "bnSuperboy",
+        "doomsday"
+      ],
+      "relatedLabel": "Rise cards you may destroy after they rise",
+      "superVillains": [
+        "bnNekron",
+        "bnScar",
+        "darkseid",
+        "atrocitus"
+      ],
+      "verdict": "supported",
+      "why": "Built in #279: Gravedigger, Lost Soul, Ryut, Kobra and Eclipso make destroying your own cards pay; Nightshade partly helps.",
+      "options": [
+        {
+          "title": "A cheap Crypt payoff",
+          "detail": "Scythe of Nekron costs 7; a 3-cost card that grows with your Crypt would start the deck earlier.",
+          "cards": [
+            "bnScytheOfNekron"
+          ],
+          "kind": "new"
+        }
+      ]
+    },
+    {
+      "id": "discard",
+      "tier": "main",
+      "name": "Discard (madness)",
+      "short": "Discard",
+      "wants": "Throw cards from your hand into the pile on purpose, and get paid for it.",
+      "heroes": [
+        "bnCreeper"
+      ],
+      "touch": [
+        "bnPsychoPirate"
+      ],
+      "enablers": [
+        "bnResurrectionMan",
+        "penguin",
+        "batmobile",
+        "bulletproof",
+        "superSpeed",
+        "capeAndCowl",
+        "lassoOfTruth",
+        "bnGraveChill",
+        "bnWhiteLanternRing",
+        "bnGentlemanGhost",
+        "bnUndyingWill",
+        "bnBlackLanternRing",
+        "bnJade",
+        "bnVandalSavage",
+        "bnSuperboy",
+        "bnMartianManhunter",
+        "doomsday",
+        "bnJericho",
+        "twoFace",
+        "greenArrowsBow",
+        "nthMetal",
+        "bnZsasz",
+        "bnKillerCroc",
+        "bnTomarRe",
+        "bnPrecognition",
+        "bnMountJustice",
+        "bnIcebergLounge",
+        "bnMadLove",
+        "bnBlackMarket"
+      ],
+      "payoffs": [
+        "bnBlackMask",
+        "bnSpectralChill",
+        "bnCountVertigo",
+        "harleyQuinn",
+        "scarecrow",
+        "riddler",
+        "bnMadHatter",
+        "penguin",
+        "bnHush",
+        "bane",
+        "arkhamAsylum",
+        "bnZsasz",
+        "bnArkhamFiles"
+      ],
+      "related": [],
+      "relatedLabel": "",
+      "superVillains": [],
+      "verdict": "supported",
+      "why": "Built in #279: Madness on Blackest Night's own cards and the Arkham inmates, Victor Zsasz and Mad Love as outlets, Hush and Arkham Files as payoffs, The Creeper and Psycho-Pirate as heroes. Surveil sets Madness off too.",
+      "options": [
+        {
+          "title": "Base cards that discard",
+          "detail": "Penguin (draw two, discard two) is the natural enabler; Batmobile stays as printed (your call, #270).",
+          "cards": [
+            "penguin",
+            "batmobile"
+          ],
+          "kind": "rework"
+        }
+      ]
+    },
+    {
+      "id": "threshold",
+      "tier": "shared",
+      "name": "Threshold",
+      "short": "Threshold",
+      "wants": "Keep 7 or more cards in your discard pile. Every graveyard deck gets there, so Threshold cards fit them all.",
+      "heroes": [
+        "bnStarSapphire"
+      ],
+      "touch": [
+        "bnAtom"
+      ],
+      "enablers": [
+        "bnSoulSight",
+        "bnCaptainBoomerang",
+        "bnShadowThief",
+        "bnIndigoStaff",
+        "bnIndigo1",
+        "bnReverseFlash",
+        "bnGanthet",
+        "bnNecroticSurge",
+        "bnBlackLanternRing",
+        "bnVandalSavage",
+        "bnFirestorm",
+        "bnResurrectionMan",
+        "penguin",
+        "bnSector666"
+      ],
+      "payoffs": [
+        "mera",
+        "solomonGrundy",
+        "bnArsenal",
+        "bnSaintWalker",
+        "bnHectorHammond",
+        "bnLifeDrain",
+        "bnBlueLanternRing",
+        "bnLyssaDrak",
+        "bnNecromancy",
+        "bnSpectre",
+        "bnSector666",
+        "bnBrotherBlood"
+      ],
+      "related": [],
+      "relatedLabel": "",
+      "superVillains": [
+        "bnScar"
+      ],
+      "verdict": "supported",
+      "why": "The shared payoff layer: 13 copies pay off, and every turn's cleanup fills the pile anyway. Star Sapphire builds around a big pile.",
+      "options": [
+        {
+          "title": "Tune the line",
+          "detail": "Threshold at 7 is still to be tested in play.",
+          "cards": [],
+          "kind": "rule"
+        }
+      ]
+    },
+    {
+      "id": "draw",
+      "tier": "secondary",
+      "name": "Draw and speed",
+      "short": "Draw",
+      "wants": "Play cards that replace themselves.",
+      "heroes": [
+        "flash"
+      ],
+      "touch": [],
+      "enablers": [
+        "kidFlash",
+        "superSpeed",
+        "fastestManAlive",
+        "penguin",
+        "bnShadowThief",
+        "bnIndigo1",
+        "bnResurrectionMan",
+        "bnUndyingWill",
+        "bnMartianManhunter",
+        "bnLyssaDrak",
+        "bnBlueLanternRing",
+        "bnSaintWalker",
+        "bnSpectralChill",
+        "bnPhantomStranger",
+        "bnBlackPowerBattery",
+        "capeAndCowl",
+        "blueBeetle",
+        "batmobile",
+        "bnKillerCroc",
+        "bnBlackMarket"
+      ],
+      "payoffs": [
+        "fastestManAlive",
+        "kidFlash",
+        "titansTower"
+      ],
+      "related": [],
+      "relatedLabel": "",
+      "superVillains": [
+        "lexLuthor",
+        "blackManta"
+      ],
+      "verdict": "supported",
+      "why": "The speed lane (#273) and Blackest Night's many draws give The Flash plenty.",
+      "options": []
+    },
+    {
+      "id": "wide",
+      "tier": "secondary",
+      "name": "Many different cards",
+      "short": "Go wide",
+      "wants": "Play many cards and many different names in one turn.",
+      "heroes": [
+        "greenLantern"
+      ],
+      "touch": [],
+      "enablers": [
+        "kidFlash",
+        "superSpeed",
+        "catwoman",
+        "lassoOfTruth",
+        "cheetah",
+        "harleyQuinn",
+        "bnGentlemanGhost",
+        "bnUndyingWill",
+        "bnBlackLanternRing",
+        "bnBlackMask",
+        "bnSpectralChill",
+        "bnSoulSight"
+      ],
+      "payoffs": [
+        "powerRing",
+        "titansTower",
+        "fastestManAlive",
+        "kidFlash"
+      ],
+      "related": [],
+      "relatedLabel": "",
+      "superVillains": [],
+      "verdict": "supported",
+      "why": "Single copies make different names easy; Power Ring is the dedicated payoff.",
+      "options": []
+    },
+    {
+      "id": "attacks",
+      "tier": "secondary",
+      "name": "Attacks",
+      "short": "Attacks",
+      "wants": "Play Attacks every turn.",
+      "heroes": [
+        "bnBlackCanary"
+      ],
+      "touch": [],
+      "enablers": [
+        "bane",
+        "harleyQuinn",
+        "poisonIvy",
+        "scarecrow",
+        "starro",
+        "bnBlackLanternCorps",
+        "bnHectorHammond"
+      ],
+      "payoffs": [],
+      "related": [
+        "bnHawk",
+        "bnMartianManhunter"
+      ],
+      "relatedLabel": "Black Lantern fronts whose backs attack",
+      "superVillains": [],
+      "verdict": "thin",
+      "why": "Black Canary is the only payoff. Discard attacks also feed your foes' \"when you discard this\" cards.",
+      "options": []
+    },
+    {
+      "id": "topdeck",
+      "tier": "secondary",
+      "name": "Top of the deck",
+      "short": "Top deck",
+      "wants": "Know or set the top of your deck, then use it.",
+      "heroes": [
+        "aquaman"
+      ],
+      "touch": [],
+      "enablers": [
+        "zatannaZatara",
+        "aquamansTrident",
+        "solomonGrundy",
+        "bnIndigoStaff",
+        "bnSoulSight",
+        "bnReverseFlash",
+        "bnGanthet"
+      ],
+      "payoffs": [
+        "twoFace",
+        "nthMetal",
+        "xRayVision"
+      ],
+      "related": [],
+      "relatedLabel": "",
+      "superVillains": [],
+      "verdict": "thin",
+      "why": "Every Surveil sets your top card, so this could become Surveil's second payoff (see Surveil's options).",
+      "options": []
+    },
+    {
+      "id": "locations",
+      "tier": "flavour",
+      "name": "Locations",
+      "short": "Locations",
+      "wants": "Get Locations out and build on them.",
+      "heroes": [],
+      "touch": [],
+      "enablers": [
+        "arkhamAsylum",
+        "batcave",
+        "fortressOfSolitude",
+        "titansTower",
+        "watchtower",
+        "bnLazarusPit",
+        "bnCoastCity",
+        "bnSector666"
+      ],
+      "payoffs": [
+        "swampThing",
+        "poisonIvy"
+      ],
+      "related": [],
+      "relatedLabel": "",
+      "superVillains": [],
+      "verdict": "flavour",
+      "why": "A bonus in every deck rather than a deck: 8 Locations, one copy each.",
+      "options": []
+    },
+    {
+      "id": "borrowed",
+      "tier": "flavour",
+      "name": "Borrowed cards",
+      "short": "Borrowed",
+      "wants": "Play cards you don't own.",
+      "heroes": [],
+      "touch": [],
+      "enablers": [
+        "emeraldKnight",
+        "clayface",
+        "xRayVision",
+        "starro",
+        "bnKidEternity",
+        "bnBookOfTheBlack"
+      ],
+      "payoffs": [],
+      "related": [
+        "jonnJonnz"
+      ],
+      "relatedLabel": "Plays the top Super-Villain",
+      "superVillains": [
+        "bnNekron"
+      ],
+      "verdict": "flavour",
+      "why": "Good in any deck that has them.",
+      "options": []
+    },
+    {
+      "id": "weakness",
+      "tier": "flavour",
+      "name": "Weaknesses",
+      "short": "Weakness",
+      "wants": "Hand out Weaknesses.",
+      "heroes": [],
+      "touch": [],
+      "enablers": [
+        "scarecrow",
+        "poisonIvy"
+      ],
+      "payoffs": [
+        "bizarro"
+      ],
+      "related": [],
+      "relatedLabel": "",
+      "superVillains": [
+        "lexLuthor"
+      ],
+      "verdict": "flavour",
+      "why": "Bizarro is the one payoff; the Crypt sends destroyed Weaknesses back to their stack.",
+      "options": []
+    }
+  ]
+}

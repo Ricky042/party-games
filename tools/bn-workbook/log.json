@@ -1,0 +1,88 @@
+{
+  "_about": "The workbook's history: each change to Blackest Night or the revised base set, newest first. Add an entry with each patch (decision number, date, what changed, the card ids it touched).",
+  "entries": [
+    {
+      "n": 279,
+      "date": "2026-11-07",
+      "title": "The set built around its decks: Madness, Haunt, Ongoing cards of every type",
+      "what": "Madness replaces \"when you discard this\"; Rise is always destroyed and every Rise card Haunts from the Crypt; any type of card can be Ongoing, with outlets and sacrifices as buttons. 28 new cards, 3 new heroes (The Creeper, Psycho-Pirate, Nightshade), 24 base cards reworked so every base card has a lane, Aquaman revised. Cut for balance: ten plain or overlapping proposals.",
+      "cards": [
+        "bnCreeper",
+        "bnPsychoPirate",
+        "bnNightshade",
+        "aquaman",
+        "bnZsasz",
+        "bnTomarRe",
+        "bnCentralBattery",
+        "bnUnburied",
+        "bnBrotherBlood",
+        "harleyQuinn",
+        "twoFace",
+        "emeraldKnight"
+      ]
+    },
+    {
+      "n": 278,
+      "date": "2026-11-07",
+      "title": "The workbook, Brainiac's swap news, the Crypt picker, keyword tags, the emote hold, the reveal on a PC",
+      "what": "This page became the set's workbook. The target, agreed with the user: eight main decks (Super Powers, Equipment, Heroes, Villains, Surveil, Rise and the graveyard, Destroy and Black Lantern, Discard), Threshold as the shared payoff layer, four secondary decks; each main deck fully supported with about 6 payoffs a game, a main hero and one that partly helps. Base and revised cards may be reworked, and the set may grow past 50. Every card is tagged with its role in each deck.",
+      "cards": []
+    },
+    {
+      "n": 277,
+      "date": "2026-11-07",
+      "title": "Brainiac's swap news, the Crypt picker on one screen",
+      "what": "No card changes.",
+      "cards": []
+    },
+    {
+      "n": 276,
+      "date": "2026-11-07",
+      "title": "Rise to the deck or the Crypt; five cards and heroes",
+      "what": "Rise ends with your pick: destroy it or put it on the bottom of your deck. Gentleman Ghost +2 and rises free; Resurrection plays a Rise card from your Crypt; Hawkman draws the first time; The Black Racer +1 for each card destroyed; Cyborg (revised) draws only with both a Super Power and an Equipment.",
+      "cards": [
+        "bnGentlemanGhost",
+        "bnResurrection",
+        "bnHawkman",
+        "bnBlackRacer",
+        "cyborg"
+      ]
+    },
+    {
+      "n": 273,
+      "date": "2026-11-06",
+      "title": "The Flash and Green Lantern revised, the speed lane",
+      "what": "The Flash +1 for each card that draws; Green Lantern +1 for each new name past the third; Kid Flash and Super Speed get Power.",
+      "cards": [
+        "flash",
+        "greenLantern",
+        "kidFlash",
+        "superSpeed"
+      ]
+    },
+    {
+      "n": 272,
+      "date": "2026-11-06",
+      "title": "Nightwing and Black Canary",
+      "what": "Two heroes for the lanes no base hero had: Heroes and Attacks.",
+      "cards": [
+        "bnNightwing",
+        "bnBlackCanary"
+      ]
+    },
+    {
+      "n": 270,
+      "date": "2026-11-06",
+      "title": "Half the base set revised",
+      "what": "26 cards and three First Appearances revised so a card that fits your hero's lane beats the biggest card; random discards; the PRINTED option.",
+      "cards": []
+    },
+    {
+      "n": 265,
+      "date": "2026-11-05",
+      "title": "Blackest Night redone as a graveyard set",
+      "what": "Rise, Surveil, Threshold, the Crypt and Black Lantern backs; 50 cards; four heroes, one per role.",
+      "cards": []
+    }
+  ]
+}

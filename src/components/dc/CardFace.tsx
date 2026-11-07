@@ -6,7 +6,7 @@ import { CardArt } from './CardArt';
 import { Flourish, LevelBadgeMark, TransformReadyMark } from './jldMarks';
 import { useDcNight } from './night';
 import { RwFace } from './rework/cards';
-import { LanternRingMark, RiseMark, SurveilMark, TwoSidesMark, WhenDiscardedMark } from './bnMarks';
+import { CryptMark, LanternRingMark, RiseMark, SurveilMark, TwoSidesMark, WhenDiscardedMark } from './bnMarks';
 
 /** Blackest Night's Black Lantern side: the 2 px lantern keyline inside its picture (SPEC §2). */
 function Keyline() {
@@ -184,11 +184,12 @@ export function CardText({ text, gap = '0.45em', style, threshold }: { text: str
  *  Threshold — an ink tag (gold with a tick while on, on your own hand; with the line when it isn't 7), Surveil N bold
  *  with the eye, "When you discard this from your hand," a white tag. An ability's word after one ("Threshold —
  *  Attack:") is set off as at a line's start. */
-const BN_TOKEN = /(When you discard this from your hand,|Threshold —|\bRise\.|[Ss]urveil \d\.?|\b(?:Attack|Defense|Ongoing):)/
+const BN_TOKEN = /(When you discard this from your hand,|Threshold —|Madness —|Haunt —|\bRise\.|[Ss]urveil \d\.?|\b(?:Attack|Defense|Ongoing):)/
 function keywordTags(line: string, th?: CardFaceData['threshold']): React.ReactNode {
   if (!BN_TOKEN.test(line)) return line
   const tag = (bg: string, fg: string, extra: React.CSSProperties = {}): React.CSSProperties => ({
-    display: 'inline-flex', alignItems: 'center', gap: 3, verticalAlign: -1, fontFamily: font.body, fontWeight: 700, fontSize: '.82em', lineHeight: 1,
+    // centred on the line's capitals, whatever the tag starts with (an icon used to set its baseline, #277)
+    display: 'inline-flex', alignItems: 'center', gap: 3, verticalAlign: 'middle', position: 'relative', top: '-0.08em', fontFamily: font.body, fontWeight: 700, fontSize: '.82em', lineHeight: 1,
     letterSpacing: '.05em', padding: '2px 5px 2px 3px', borderRadius: 3, whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', boxSizing: 'border-box', background: bg, color: fg, ...extra,
   })
   return line.split(BN_TOKEN).map((part, i) => {
@@ -206,8 +207,12 @@ function keywordTags(line: string, th?: CardFaceData['threshold']): React.ReactN
       }
       return <span key={i} style={on ? tag(color.gold, color.ink, { boxShadow: 'inset 0 0 0 1.5px ' + color.ink }) : tag(color.ink, color.card)}><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{on ? '✓ ' : ''}THRESHOLD{n}</span></span>
     }
+    // #279: Madness takes When discarded's tag (it replaces it); Haunt is an ink tag with the Crypt's mark
+    if (part === 'Madness —') return <span key={i} style={tag(color.white, color.ink, { boxShadow: 'inset 0 0 0 1.5px ' + color.ink })}><WhenDiscardedMark size={11} /><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>MADNESS</span></span>
+    if (part === 'Haunt —') return <span key={i} style={tag(color.ink, color.card)}><CryptMark size={11} /><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>HAUNT</span></span>
     if (part === 'Rise.') return <span key={i} style={tag(color.lantern, color.white)}><RiseMark size={10} />RISE</span>
-    if (/urveil \d/.test(part)) return <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 2, fontWeight: 700, whiteSpace: 'nowrap' }}><SurveilMark size={12} />{part}</span>
+    // the words on the line's baseline, the eye centred beside them (inline-flex set the line by the icon, #277)
+    if (/urveil \d/.test(part)) return <span key={i} style={{ fontWeight: 700, whiteSpace: 'nowrap' }}><span style={{ display: 'inline-flex', verticalAlign: 'middle', position: 'relative', top: '-0.08em', marginRight: 2 }}><SurveilMark size={12} /></span>{part}</span>
     return <span key={i} style={{ fontFamily: font.display, fontWeight: 400, letterSpacing: '.04em' }}>{part}</span>
   })
 }
@@ -220,7 +225,9 @@ function Reminders({ card }: { card: CardFaceData }) {
   const lines: [string, string][] = []
   if (/[Ss]urveil/.test(t)) lines.push(['Surveil N:', 'look at the top N cards of your deck. Put any into your discard pile, the rest back on top in any order.'])
   if (/Threshold/.test(t)) lines.push(['Threshold:', `if your discard pile has ${card.threshold?.line ?? 7} or more cards, this also happens.`])
-  if (/\bRise\./.test(t)) lines.push(['Rise:', 'on your turn, discard a card from your hand to play this from your discard pile. Then destroy it, or put it on the bottom of your deck.'])
+  if (/\bRise\./.test(t)) lines.push(['Rise:', 'on your turn, discard a card from your hand to play this from your discard pile. Then destroy it.'])
+  if (/Madness —/.test(t)) lines.push(['Madness:', 'when this is discarded from your hand or the top of your deck during your turn, this happens.'])
+  if (/Haunt —/.test(t)) lines.push(['Haunt:', 'while this is in your Crypt, you have this.'])
   if (/Crypt/.test(t)) lines.push(['Crypt:', 'the face-up cards each player has lost. They still count for VP.'])
   if (!lines.length) return null
   return (

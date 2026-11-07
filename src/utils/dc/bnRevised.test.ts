@@ -23,7 +23,7 @@ function table(hands: Record<string, string[]>, bn = true): DcState {
   for (const pid of st.seatOrder) {
     st.players[pid].discard = []
     st.players[pid].hand = hands[pid] ?? []
-    st.players[pid].hero = 'aquaman'
+    st.players[pid].hero = 'wonderWoman'
     st.players[pid].deck = Array.from({ length: 10 }, (_, i) => `punch#${pid}${i}`)
   }
   return st
@@ -37,16 +37,16 @@ describe('The base set, revised: the cards', () => {
     const main = new Set(MAIN_DECK.map(c => c.id))
     const sv = new Set(SUPER_VILLAINS.map(c => c.id))
     const ids = Object.keys(BN_REVISED)
-    expect(ids.filter(id => main.has(id))).toHaveLength(28)
+    // #279: every base card in one of the set's decks; 45 of the 52 revised
+    expect(ids.filter(id => main.has(id))).toHaveLength(45)
     expect(ids.filter(id => sv.has(id))).toEqual(['darkseid', 'sinestro', 'blackManta'])
     for (const id of ids) {
       expect(main.has(id) || sv.has(id)).toBe(true)
       const c = revisedCard(dcCard(id))
-      expect(!!c.rise).toBe(/\bRise\./.test(c.text))
+      expect(!!c.rise).toBe(/(^|\n|\. )Rise\./.test(c.text))
       if (BN_REVISED[id].firstAppearance) expect(sv.has(id)).toBe(true)
     }
-    // Nth Metal and Batmobile stay as printed (the user's call)
-    expect(BN_REVISED.nthMetal).toBeUndefined()
+    // Batmobile stays as printed (the user's call, #270); Nth Metal gained "or discard it" in #279
     expect(BN_REVISED.batmobile).toBeUndefined()
   })
 })
@@ -65,7 +65,7 @@ describe('The base set, revised: REVISED | PRINTED in the lobby (#270)', () => {
       const lob = setDcBaseOptions(lobby(2, true), { printed: true }) as DcState
       const st = startDc(lob, 7) as DcState
       st.turn!.pid = 'p0'
-      for (const pid of st.seatOrder) { st.players[pid].discard = []; st.players[pid].hand = hands[pid] ?? []; st.players[pid].hero = 'aquaman' }
+      for (const pid of st.seatOrder) { st.players[pid].discard = []; st.players[pid].hand = hands[pid] ?? []; st.players[pid].hero = 'wonderWoman' }
       return st
     }
     expect(play(printed({ p0: ['catwoman#0', 'catwoman#1'] }), 'catwoman#0', 'catwoman#1').turn!.power).toBe(4)
@@ -138,14 +138,38 @@ describe('The base set, revised: the lanes', () => {
 })
 
 describe('The base set, revised: the graveyard', () => {
-  it('Doomsday is +3 and Rises: discard a card to play him from the pile, then he goes to the Crypt (or the bottom of the deck)', () => {
+  it('Doomsday is +3 and Rises: discard a card to play him from the pile, then he goes to the Crypt', () => {
     let st = table({ p0: ['punch#x'] })
     st.players.p0.discard = ['doomsday#0']
     expect(dcAbilities(st, 'p0').map(a => a.key)).toContain('rise:doomsday#0')
     st = activateDcAbility(st, 'p0', 'rise:doomsday#0|punch#x')!
     expect(st.turn!.power).toBe(3)
-    expect(st.pending?.prompts.p0?.options?.map(o => o.id)).toEqual(['destroy', 'bottom'])
-    expect(answer(st, 'p0', { option: 'destroy' }).players.p0.crypt).toContain('doomsday#0')
+    expect(st.players.p0.crypt).toContain('doomsday#0')
+  })
+  it('#279: Harley Quinn\'s Madness gains a Villain; The Penguin pays for each Madness card he discards', () => {
+    let st = table({ p0: ['penguin#0', 'harleyQuinn#0', 'bnBlackMask#0'] })
+    st.lineUp[0] = 'cheetah#0'
+    st = play(st, 'penguin#0')
+    st = answer(st, 'p0', { cards: ['harleyQuinn#0', 'bnBlackMask#0'] })
+    // Penguin +1 +1; Black Mask's Madness +3; Harley's asks for the Line-Up's Villain
+    st = answer(st, 'p0', { cards: ['cheetah#0'] })
+    expect(st.turn!.power).toBe(2 + 3)
+    expect(st.players.p0.discard).toContain('cheetah#0')
+  })
+  it('#279: Two-Face draws the top card after a surveil; Nth Metal can discard the top card; Utility Belt stays', () => {
+    let st = table({ p0: ['bnSoulSight#0', 'twoFace#0'] })
+    st = play(st, 'bnSoulSight#0')
+    st = answer(st, 'p0', { cards: [] })
+    if (st.pending) st = answer(st, 'p0', { cards: st.pending.prompts.p0?.cards ?? [] })
+    const top = st.players.p0.deck[0]
+    st = play(st, 'twoFace#0')
+    expect(st.players.p0.hand).toContain(top)
+    let n = play(table({ p0: ['nthMetal#0'] }), 'nthMetal#0')
+    const t2 = n.players.p0.deck[0]
+    n = answer(n, 'p0', { option: 'discard' })
+    expect(n.players.p0.discard).toEqual([t2])
+    const belt = play(table({ p0: ['utilityBelt#0'] }), 'utilityBelt#0')
+    expect(belt.players.p0.locations).toEqual(['utilityBelt#0'])
   })
   it('Mera: +4 with an empty pile, +3 at Threshold, +2 otherwise', () => {
     expect(play(table({ p0: ['mera#0'] }), 'mera#0').turn!.power).toBe(4)
@@ -165,9 +189,17 @@ describe('The base set, revised: the graveyard', () => {
     expect(st.players.p0.deck.slice(0, 2)).toEqual(['kick#2', 'kick#1'])
     expect(st.players.p0.discard).toEqual(['punch#z'])
   })
-  it('X-Ray Vision can play your own top card', () => {
-    const st = play(table({ p0: ['xRayVision#0'] }), 'xRayVision#0')
-    expect(st.pending!.prompts.p0.cards).toContain(st.players.p0.deck[0])
+  it('X-Ray Vision (#279): surveil 2; after another Super Power, you may play the top card of your deck', () => {
+    const alone = play(table({ p0: ['xRayVision#0'] }), 'xRayVision#0')
+    expect(alone.pending!.prompts.p0.verb).toBe('DISCARD')
+    let st = play(table({ p0: ['kick#0', 'xRayVision#0'] }), 'kick#0', 'xRayVision#0')
+    st = answer(st, 'p0', { cards: [] })
+    const top = st.players.p0.deck[0]
+    expect(st.pending!.prompts.p0.options!.map(o => o.id)).toEqual(['play', 'leave'])
+    st = answer(st, 'p0', { option: 'play' })
+    // the Kick +2, and the top card (a Punch) +1
+    expect(st.turn!.played).toContain(top)
+    expect(st.turn!.power).toBe(2 + 1)
   })
 })
 

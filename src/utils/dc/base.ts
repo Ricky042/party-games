@@ -10,7 +10,7 @@ import {
 } from './core'
 import type { DcRules, PromptIn } from './core'
 import { BN_MAIN_DECK, BN_SUPER_VILLAINS } from '../../data/dcBnCards'
-import { BN_DEFENSES, BN_SIMPLE, bnBump, bnBuried, bnDestroyed, bnDiscarded, bnMem, bnPlayed, bnStep, startDraft } from './bn'
+import { BN_DEFENSES, BN_SIMPLE, bnBegan, bnBump, bnBuried, bnDestroyed, bnDiscarded, bnMem, bnPlayed, bnStays, bnStep, startDraft } from './bn'
 import { revisedPlayed, revisedPrice, revisedStep } from './bnRevised'
 import { revisedIn } from '../../data/dcBnRevised'
 import type { DcBuy } from './core'
@@ -101,7 +101,7 @@ function play(st: DcState, pid: string, inst: string) {
     if (drawsNow && !t.cyborgDraw) { t.cyborgDraw = true; srcs.push('cyborg') }
   }
   if ((c.type === 'superPower' || c.type === 'equipment') && t.highTechOwed) { hiTechAdd = 2 * t.highTechOwed; t.power += hiTechAdd; t.highTechOwed = 0 }
-  bnPlayed(st, pid)
+  bnPlayed(st, pid, inst)
 
   t.playedIds.push(c.id)
   t.playedInsts.push(inst)
@@ -616,13 +616,16 @@ function firstAppearance(st: DcState, cont: DcCont, answers?: Record<string, DcA
       const all = answersOf(cont, answers)
       const counts: [string, number][] = []
       let pool: string[] = []
+      // whose each card was, so the news can say what came back and what went where (the user couldn't tell, #277)
+      const owner: Record<string, string> = {}
       for (const f of hits) {
         const cs = (all[f]?.cards ?? []).filter(c => remove(P(st, f).hand, c))
         counts.push([f, cs.length])
         pool.push(...cs)
+        for (const c of cs) owner[c] = f
       }
       pool = shuffle(st, pool)
-      for (const [f, n] of counts) for (const c of pool.splice(0, n)) { P(st, f).hand.push(c); log(st, 'swap', f, c) }
+      for (const [f, n] of counts) for (const c of pool.splice(0, n)) { P(st, f).hand.push(c); log(st, 'swap', f, c, undefined, { victim: owner[c] }) }
       return
     }
     case 'captainCold/fa':
@@ -816,7 +819,7 @@ function price(st: DcState, b: DcBuy): number | null {
 }
 
 export const BASE_RULES: DcRules = {
-  setup, play, step, defeated, drew, endTurn: endTurnStep, discarded: bnDiscarded, buried: bnBuried, destroyedBy: bnDestroyed,
+  setup, play, step, defeated, drew, endTurn: endTurnStep, discarded: bnDiscarded, buried: bnBuried, destroyedBy: bnDestroyed, began: bnBegan, staysInPlay: bnStays,
   defenses: (st, pid) => P(st, pid).hand.filter(c => cardOf(c).defense),
   price,
   tieOnCards: false,

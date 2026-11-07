@@ -1,0 +1,420 @@
+{
+  "_about": "Proposed cards and rules, not built: the user picks what to keep (2026-11-07). kind: new (a card or hero that doesn't exist), rework (an existing card's new text; of = its id). decks: [deck id, role] with role payoff | enabler | hero | partly. The workbook's Proposals tab shows each one, and the support map what the decks would look like with all of them.",
+  "round": "Rounds 1–3 were built in #279 (trimmed: the cut cards are kept below in the file). The next proposals go here.",
+  "keywords": [
+    {
+      "name": "Madness",
+      "rule": "Madness — effect. When this card is discarded from your hand or from the top of your deck during your turn, the effect happens. It's a little stronger than what the card does when played.",
+      "replaces": "\"When you discard this from your hand\" (Black Mask, Spectral Chill, Count Vertigo)"
+    },
+    {
+      "name": "Rise",
+      "rule": "On your turn, you may discard a card from your hand to play this from your discard pile. Then destroy it.",
+      "replaces": "#276's \"or put it on the bottom of your deck\": dropped, because a destroyed Rise card now Haunts"
+    },
+    {
+      "name": "Haunt",
+      "rule": "Haunt — effect. While this card is in your Crypt, you have the effect. A card has three lives: played from your hand, risen from your pile, then haunting you from your Crypt.",
+      "replaces": "nothing (new); the Crypt screen needs to show Haunts, which needs a round with Claude Design"
+    },
+    {
+      "name": "Ongoing",
+      "rule": "Any type of card can stay: \"When you play this card, leave it in front of you for the rest of the game. Ongoing: …\". It counts as its type when played, leaves your deck, and if destroyed goes to your Crypt (and may Haunt). Kinds: outlets (\"Discard a card: +1 Power\"), engines (go off by themselves), rule-benders (\"Cards in your discard pile costing 3 or less have Rise\") and sacrifices (\"Destroy this card: …\"). Some cards also work while they sit in your discard pile (\"While this is in your discard pile, …\"), which makes keeping them there a choice against Rise.",
+      "replaces": "nothing: Locations already stay; this opens it to every type. Outlets and sacrifices are buttons on the card in play, which needs a round with Claude Design"
+    }
+  ],
+  "heroes": [],
+  "cards": [],
+  "base": {
+    "_about": "Every base-set main-deck card: the deck it serves, and why it stays as it is. Cards reworked in a round are listed in cards[] instead.",
+    "keep": {
+      "blueBeetle": [
+        "heroes",
+        "A Heroes payoff since #270."
+      ],
+      "catwoman": [
+        "heroes",
+        "The Heroes deck's cheap payoff."
+      ],
+      "jonnJonnz": [
+        "heroes",
+        "The Heroes deck's big payoff."
+      ],
+      "batSignal": [
+        "heroes",
+        "Heroes payoff and a back-to-hand card for Rise."
+      ],
+      "robin": [
+        "equipment",
+        "Equipment back to hand: Equipment and Rise."
+      ],
+      "fastestManAlive": [
+        "draw",
+        "The speed lane."
+      ],
+      "kidFlash": [
+        "draw",
+        "The speed lane."
+      ],
+      "superSpeed": [
+        "draw",
+        "The speed lane, and a Defense that discards."
+      ],
+      "highTechHero": [
+        "superPowers",
+        "Pays off Super Powers or Equipment."
+      ],
+      "manOfSteel": [
+        "superPowers",
+        "Super Powers back to hand: Super Powers and Rise."
+      ],
+      "supergirl": [
+        "superPowers",
+        "Finds a Kick."
+      ],
+      "heatVision": [
+        "superPowers",
+        "Super Powers payoff that destroys."
+      ],
+      "superStrength": [
+        "superPowers",
+        "The Super Powers deck's big payoff."
+      ],
+      "fortressOfSolitude": [
+        "superPowers",
+        "Super Powers Location."
+      ],
+      "capeAndCowl": [
+        "equipment",
+        "Equipment payoff, a Defense that discards."
+      ],
+      "batcave": [
+        "equipment",
+        "Equipment Location."
+      ],
+      "batmobile": [
+        "discard",
+        "Discards your hand: now a big Madness enabler, as printed (your call, #270)."
+      ],
+      "powerRing": [
+        "wide",
+        "Green Lantern's payoff."
+      ],
+      "titansTower": [
+        "wide",
+        "Cheap cards Location."
+      ],
+      "mera": [
+        "threshold",
+        "Empty pile or Threshold."
+      ],
+      "zatannaZatara": [
+        "recursion",
+        "Pile to the top of your deck."
+      ],
+      "cheetah": [
+        "villains",
+        "Gains Villains."
+      ],
+      "gorillaGrodd": [
+        "villains",
+        "Villains payoff."
+      ],
+      "lassoOfTruth": [
+        "villains",
+        "Villains discount, a Defense that discards."
+      ],
+      "princessDianaOfThemyscira": [
+        "villains",
+        "Gains Villains."
+      ],
+      "suicideSquad": [
+        "villains",
+        "Kept for Task Force X, the next expansion."
+      ],
+      "watchtower": [
+        "heroes",
+        "Heroes Location."
+      ]
+    }
+  },
+  "cutCards": [
+    {
+      "id": "bnMindShriek",
+      "kind": "new",
+      "name": "Mind Shriek",
+      "type": "superPower",
+      "cost": 4,
+      "copies": 1,
+      "text": "+2 Power\nMadness — +2 Power and draw a card.",
+      "decks": [
+        [
+          "discard",
+          "payoff"
+        ],
+        [
+          "mill",
+          "payoff"
+        ]
+      ],
+      "round": 1,
+      "why": "A plain Madness card; the others do it better."
+    },
+    {
+      "id": "bnMentalCollapse",
+      "kind": "new",
+      "name": "Mental Collapse",
+      "type": "superPower",
+      "cost": 4,
+      "copies": 1,
+      "text": "If a card has been discarded from your hand this turn, draw two cards. Otherwise, draw a card.",
+      "decks": [
+        [
+          "discard",
+          "payoff"
+        ]
+      ],
+      "round": 1,
+      "why": "Plain; Hush and Arkham Files pay the deck better."
+    },
+    {
+      "id": "bnMotherBox",
+      "kind": "new",
+      "name": "Mother Box",
+      "type": "equipment",
+      "cost": 4,
+      "copies": 1,
+      "text": "+2 Power\nIf you've surveilled this turn, +2 more Power.",
+      "decks": [
+        [
+          "mill",
+          "payoff"
+        ],
+        [
+          "equipment",
+          "enabler"
+        ]
+      ],
+      "round": 1,
+      "why": "Plain stats."
+    },
+    {
+      "id": "bnMindProbe",
+      "kind": "new",
+      "name": "Mind Probe",
+      "type": "superPower",
+      "cost": 3,
+      "copies": 1,
+      "text": "Surveil 2. Then you may play the top card of your deck.",
+      "decks": [
+        [
+          "mill",
+          "enabler"
+        ],
+        [
+          "mill",
+          "payoff"
+        ],
+        [
+          "topdeck",
+          "payoff"
+        ]
+      ],
+      "round": 1,
+      "why": "X-Ray Vision (round 2) does the same."
+    },
+    {
+      "id": "bnSecondLife",
+      "kind": "new",
+      "name": "Second Life",
+      "type": "superPower",
+      "cost": 4,
+      "copies": 1,
+      "text": "If you've played a card from your discard pile this turn, draw two cards. Otherwise, draw a card.",
+      "decks": [
+        [
+          "recursion",
+          "payoff"
+        ]
+      ],
+      "round": 1,
+      "why": "Plain."
+    },
+    {
+      "id": "bnSoulLantern",
+      "kind": "new",
+      "name": "Soul Lantern",
+      "type": "equipment",
+      "cost": 4,
+      "copies": 1,
+      "text": "+1 Power\nPut a card from your discard pile into your hand. If you've already played a card from your discard pile this turn, +2 more Power.",
+      "decks": [
+        [
+          "recursion",
+          "enabler"
+        ],
+        [
+          "recursion",
+          "payoff"
+        ]
+      ],
+      "round": 1,
+      "why": "Overlapped Talia and Jason Todd."
+    },
+    {
+      "id": "bnCryptKey",
+      "kind": "new",
+      "name": "Crypt Key",
+      "type": "equipment",
+      "cost": 3,
+      "copies": 1,
+      "text": "+1 Power, and +1 Power for each card in your Crypt (up to +3).",
+      "decks": [
+        [
+          "crypt",
+          "payoff"
+        ]
+      ],
+      "round": 1,
+      "why": "Ryut and Scythe of Nekron cover it."
+    },
+    {
+      "id": "bnOracle",
+      "kind": "new",
+      "name": "Oracle",
+      "type": "hero",
+      "cost": 5,
+      "copies": 1,
+      "text": "Draw a card for each card you've put into your discard pile by surveilling this turn (up to 3).",
+      "decks": [
+        [
+          "mill",
+          "payoff"
+        ]
+      ],
+      "round": 1,
+      "why": "Surveil already overshoots."
+    },
+    {
+      "id": "bnLanternOath",
+      "kind": "new",
+      "name": "Lantern Oath",
+      "type": "hero",
+      "cost": 3,
+      "copies": 2,
+      "kindOf": "outlet",
+      "text": "When you play this card, leave it in front of you for the rest of the game.\nOngoing: Put a card from your discard pile on the bottom of your deck: +1 Power. Once each turn.",
+      "decks": [
+        [
+          "recursion",
+          "enabler"
+        ]
+      ],
+      "note": "Keeps your best cards cycling instead of waiting for a reshuffle.",
+      "round": 3,
+      "why": "Weak."
+    },
+    {
+      "id": "bnBrotherEye",
+      "kind": "new",
+      "name": "Brother Eye",
+      "type": "equipment",
+      "cost": 6,
+      "copies": 1,
+      "kindOf": "outlet",
+      "text": "When you play this card, leave it in front of you for the rest of the game.\nOngoing: Each foe plays with the top card of their deck face up. Once each turn, you may play a non-Location card from the top of a foe's deck; then it goes into their discard pile.",
+      "decks": [
+        [
+          "mill",
+          "payoff"
+        ],
+        [
+          "borrowed",
+          "enabler"
+        ],
+        [
+          "topdeck",
+          "payoff"
+        ]
+      ],
+      "note": "Surveil for your foes' decks: the satellite sees everything.",
+      "round": 3,
+      "why": "Needs foes' top cards shown on screen, a design round."
+    }
+  ],
+  "built": {
+    "n": 279,
+    "cards": [
+      "bnBlackMask",
+      "bnSpectralChill",
+      "bnCountVertigo",
+      "harleyQuinn",
+      "scarecrow",
+      "riddler",
+      "bnMadHatter",
+      "penguin",
+      "bnHush",
+      "bnJericho",
+      "bnKyleRayner",
+      "twoFace",
+      "bnGentlemanGhost",
+      "bnUndyingWill",
+      "bnBlackLanternRing",
+      "bnJade",
+      "bnVandalSavage",
+      "bnSuperboy",
+      "doomsday",
+      "bnTalia",
+      "clayface",
+      "bnGravedigger",
+      "lobo",
+      "bnLostSoul",
+      "darkKnight",
+      "emeraldKnight",
+      "kingOfAtlantis",
+      "swampThing",
+      "bane",
+      "poisonIvy",
+      "solomonGrundy",
+      "starro",
+      "xRayVision",
+      "aquamansTrident",
+      "greenArrowsBow",
+      "nthMetal",
+      "bulletproof",
+      "greenArrow",
+      "bizarro",
+      "arkhamAsylum",
+      "bnZsasz",
+      "bnKillerCroc",
+      "bnTomarRe",
+      "bnPrecognition",
+      "bnClockTower",
+      "bnCoastCity",
+      "bnCentralBattery",
+      "bnRisingDead",
+      "bnLazarusPit",
+      "bnEclipso",
+      "bnRyut",
+      "bnBlackLanternBattery",
+      "bnSolarAbsorption",
+      "utilityBelt",
+      "bnSteel",
+      "bnMountJustice",
+      "bnIcebergLounge",
+      "bnMadLove",
+      "bnBlackMarket",
+      "bnArkhamFiles",
+      "bnUnburied",
+      "bnBrotherBlood",
+      "bnBlEmblem",
+      "bnKobra"
+    ],
+    "heroes": [
+      "bnCreeper",
+      "bnPsychoPirate",
+      "bnNightshade",
+      "aquaman"
+    ]
+  }
+}

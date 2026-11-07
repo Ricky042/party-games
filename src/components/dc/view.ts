@@ -371,7 +371,8 @@ function happenedLine(st: DcState, e: DcState['log'][number], me: string): strin
       case 'gain': return e.to ? `${st.players[e.to]?.name ?? ''} gave you ${card}.` : e.from === 'weakness' ? 'You gained a Weakness.' : `You gained ${card}.`
       case 'tuck': return `${card} went under your hero until Atrocitus falls.`
       case 'untuck': return `${card} came back on top of your deck.`
-      case 'swap': return `You were dealt ${card} in the swap.`
+      // Brainiac (#277): say whose card it was, so a card back in your own hand reads as luck, not as nothing happening
+      case 'swap': return !e.victim ? `You were dealt ${card} in the swap.` : e.victim === me ? `Your own ${card} came back to you in the swap.` : `You were dealt ${st.players[e.victim]?.name ?? ''}’s ${card} in the swap.`
       case 'pass': return e.to ? `${card} went to ${st.players[e.to]?.name ?? ''}’s discard pile.` : `${card} went from your hand into the Line-Up.`
       case 'surge': return e.from === 'discard' ? `${card} went from your discard pile into the Line-Up.` : null
       default: return null
@@ -379,6 +380,7 @@ function happenedLine(st: DcState, e: DcState['log'][number], me: string): strin
   }
   if (e.kind === 'seal' && e.to === me) return `${who} Sealed your ${card}.`
   if (e.kind === 'destroy' && e.victim === me) return `${who} destroyed your ${card}.`
+  if (e.kind === 'swap' && e.victim === me) return `Your ${card} went to ${who} in the swap.`
   if ((e.kind === 'gain' || e.kind === 'buy') && e.victim === me) return `${who} took your ${card}.`
   if (e.kind === 'control' && e.to === me) return `${who} took control of your ${card} until the end of their turn.`
   if (e.kind === 'pass' && e.to === me) return `${who} passed you ${card}.`
@@ -399,7 +401,8 @@ export function happenedTo(st: DcState, me: string, from: number, picks: Readonl
     if (e.kind === 'reveal' && !e.by && e.card) source = `${dcCard(baseId(e.card)).name} appeared`
     else if ((e.kind === 'play' || e.kind === 'attack') && e.card && e.by) source = `${st.players[e.by]?.name ?? ''}’s ${dcCard(baseId(e.card)).name}`
     if (e.n <= from || (turnPid === me && !between)) continue
-    if (e.card && picks.has(e.card)) continue
+    // ... except Brainiac's swap: you picked the cards you put in, and what came of them is the news (#277)
+    if (e.card && picks.has(e.card) && e.kind !== 'swap') continue
     const line = happenedLine(st, e, me)
     // a swap's card, and anything of yours, you may read; so the row carries it
     if (line) out.push({ n: e.n, line, source, ...(e.card ? { card: e.card } : {}) })

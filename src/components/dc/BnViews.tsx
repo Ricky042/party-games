@@ -13,6 +13,7 @@ import { BottomBar, PrimaryButton, SecondaryButton, WaitingButton } from './Bott
 import { DcFrame, RaysLayer, Shout } from './Frame'
 import { ChoicePills } from './Views'
 import { CryptMark, DiscardPileMark, RiseMark, SurveilMark, TwoSidesMark } from './bnMarks'
+import { revisedView } from '../../data/dcBnRevised'
 import { PowerBurst, TypeMark } from './marks'
 import { color, font, radius, space } from './tokens'
 import { viewH, viewW } from '../../design/simulate'
@@ -114,9 +115,11 @@ export function DiscardSheet(p: {
   cards: PileCard[]; line: number; mine: boolean; canRise: boolean; handCount: number
   /** a card that rises without a discard (Gentleman Ghost, #276) */
   free?: (key: string) => boolean
+  /** a card that can rise (its own Rise, or Central Power Battery's, #279); by default, the card's text */
+  rises?: (key: string) => boolean
   onRise: (key: string) => void; onRead: (key: string) => void; onClose: () => void; onUndo?: () => void
 }) {
-  const rise = p.cards.filter(c => /\bRise\./.test(c.card.text) && (c.card.id.startsWith('bn') || !!c.card.revised?.rise))
+  const rise = p.cards.filter(c => (p.rises ? p.rises(c.key) : /\bRise\./.test(c.card.text) && (c.card.id.startsWith('bn') || !!c.card.revised?.rise)))
   const rest = p.cards.filter(c => !rise.includes(c))
   const n = p.cards.length
   const on = n >= p.line
@@ -169,9 +172,10 @@ export function DiscardSheet(p: {
   )
 }
 
-/** What a When-discarded card does when it's discarded, for its gold strip. */
-export const whenDiscarded = (id: string): string | undefined =>
-  ({ bnBlackMask: '+2 POWER', bnSpectralChill: 'DRAW 1', bnCountVertigo: 'EACH FOE DISCARDS' } as Record<string, string>)[id]
+/** A Madness card's effect, for its gold tag (#279; the base set's Arkham inmates only while the game plays it revised). */
+export const whenDiscarded = (id: string): string | undefined => (!id.startsWith('bn') && !revisedView() ? undefined
+  : ({ bnBlackMask: '+3 POWER', bnSpectralChill: 'DRAW 2', bnCountVertigo: 'EACH FOE DISCARDS', bnMadHatter: 'PLAY YOUR TOP CARD', harleyQuinn: 'GAIN A VILLAIN',
+    scarecrow: '+2 · EACH FOE A WEAKNESS', riddler: 'GAIN THE MAIN DECK\'S TOP' } as Record<string, string>)[id])
 
 /** Paying for Rise (frame 3c, the S5 choice layout): the Rise card and what it will do, the price and what it does to
  *  the pile, then your hand to pick the card that pays. A When-discarded card shows its effect in gold first. */
@@ -183,7 +187,7 @@ export function RisePayView(p: {
   const cards = p.hand.map(h => {
     const sel = p.selected === h.key
     const wd = sel ? whenDiscarded(h.card.id) : undefined
-    return { ...h, selectable: true, selected: sel, stamp: 'DISCARD', card: wd ? { ...h.card, foot: { text: 'WHEN DISCARDED · ' + wd, tone: 'gold' as const } } : h.card }
+    return { ...h, selectable: true, selected: sel, stamp: 'DISCARD', card: wd ? { ...h.card, foot: { text: 'MADNESS · ' + wd, tone: 'gold' as const } } : h.card }
   })
   const name = p.source.name.toUpperCase()
   return (
@@ -394,7 +398,6 @@ export function CryptPickerView(p: {
   /** take back the card that asks */
   onUndo?: () => void
 }) {
-  const cols = p.stones.length > 4 ? 3 : 2
   // the cards fill their stone (the user: "take up more of the crypt"): sized from the room a stone's fan has, measured
   const yard = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState({ w: 0, h: 0 })
@@ -423,17 +426,30 @@ export function CryptPickerView(p: {
       const w = Math.floor(Math.min((W - (c - 1) * GAP) / c, ((H - (r - 1) * GAP) / r) * 0.69))
       if (c === 1 || w > best.w) best = { c, w }
     }
-    return { c: best.c, w: Math.max(40, best.w) }
+    return { c: best.c, w: Math.max(20, best.w) }
   }
-  // Too small side by side (a short phone, Book of the Black's four Crypts: the user, #269): one stone to a row, full
-  // width, three cards across, and the yard scrolls. Decided from the yard's own size (the stones' size follows it).
-  const MIN = 92
-  const stoneRows = Math.ceil(p.stones.length / cols)
-  const most = Math.max(1, ...p.stones.map(s => s.cards.length))
-  const sideBySide = fit(most, (ground.w - (cols - 1) * 10) / cols - 22, (ground.h - 14 - (stoneRows - 1) * 12) / stoneRows - 100)
-  const stacked = ground.w > 0 && sideBySide.w < MIN
+  // Every Crypt on one screen (the user, #277: no scrolling, and never sideways): the number of stones across that
+  // gives the biggest cards wins, every stone the same size. Only when cards would be under MIN does the yard scroll,
+  // down only, each stone whole and its cards small (STACK wide) so a long Crypt stays short.
+  // Tight, a stone's heading goes on one line (name and count), which leaves its cards about 40 px more; still too
+  // small, the yard scrolls and snaps a stone to the top, so a Crypt is never cut in half where you stop.
+  const MIN = 60, MIN_TIGHT = 46, STACK = 72, HEAD = 86, HEAD_TIGHT = 44, PAD = 22
+  const S = Math.max(1, p.stones.length)
+  const across = (cols: number, head: number) => {
+    const rows = Math.ceil(S / cols)
+    const sw = (ground.w - (cols - 1) * 10) / cols - PAD
+    const sh = (ground.h - 14 - (rows - 1) * 12) / rows - head
+    return Math.min(...p.stones.map(st => fit(Math.max(1, st.cards.length), sw - 8, sh).w))
+  }
+  const options = Array.from({ length: Math.min(3, S) }, (_, i) => i + 1)
+  const bestCols = (head: number) => options.reduce((a, b) => (across(b, head) > across(a, head) ? b : a))
+  const measured = ground.w > 0
+  const roomy = !measured || across(bestCols(HEAD), HEAD) >= MIN
+  const tight = !roomy
+  const cols = !measured ? Math.min(2, S) : bestCols(roomy ? HEAD : HEAD_TIGHT)
+  const stacked = measured && tight && across(cols, HEAD_TIGHT) < MIN_TIGHT
   const layout = (n: number) => {
-    if (stacked) { const c = Math.min(Math.max(1, n), 3); return { c, w: Math.min(124, Math.floor((ground.w - 22 - (c - 1) * GAP) / c)) } }
+    if (stacked) { const c = Math.max(1, Math.min(n, Math.floor((ground.w - PAD + GAP) / (STACK + GAP)))); return { c, w: STACK } }
     return room.w ? fit(n, room.w - 8, room.h - 16) : { c: 1, w: 70 }
   }
   const chosen = p.stones.flatMap(s => s.cards.filter(c => p.selected.includes(c.key)).map(c => ({ c, s })))
@@ -471,7 +487,7 @@ export function CryptPickerView(p: {
         </div>
         {/* the yard (flex): headstones on the ground */}
         <div ref={yard} style={{ flex: '1 1 0', minHeight: 0, position: 'relative', display: 'grid', gridTemplateColumns: stacked ? 'minmax(0, 1fr)' : `repeat(${cols}, minmax(0, 1fr))`,
-          gridAutoRows: stacked ? 'auto' : '1fr', gap: '12px 10px', paddingBottom: 14, ...(stacked ? { overflowY: 'auto', overscrollBehavior: 'contain', margin: '0 -4px', padding: '6px 4px 14px' } : {}) }}>
+          gridAutoRows: stacked ? 'auto' : '1fr', gap: '12px 10px', paddingBottom: 14, overflowX: 'clip', ...(stacked ? { overflowY: 'auto', overscrollBehavior: 'contain', touchAction: 'pan-y', scrollSnapType: 'y proximity', margin: '0 -4px', padding: '6px 4px 14px' } : {}) }}>
           {p.stones.map((s, si) => {
             const empty = !s.cards.length
             const rot = (i: number, n: number) => (n <= 1 ? 0 : [-4, 3, -2, 4, -3, 2][i % 6])
@@ -480,14 +496,22 @@ export function CryptPickerView(p: {
             const small = mw < 80
             const lit = s.cards.some(c => p.selected.includes(c.key))
             return (
-              <div key={s.id} className="dc-anim dc-rise dc-ease-out" style={{ ['--d' as string]: '320ms', ['--t' as string]: si * 90 + 'ms', ['--y' as string]: '70px', position: 'relative', minHeight: stacked ? 'auto' : 0, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '12px 6px 8px',
+              <div key={s.id} className="dc-anim dc-rise dc-ease-out" style={{ ['--d' as string]: '320ms', ['--t' as string]: si * 90 + 'ms', ['--y' as string]: '70px', position: 'relative', minHeight: stacked ? 'auto' : 0, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: tight ? '6px 6px 8px' : '12px 6px 8px', scrollSnapAlign: 'start',
                 background: empty ? 'transparent' : color.card, color: empty ? color.mutedOnInk : color.ink, border: (s.you ? 3 : 2.5) + 'px ' + (empty ? 'dashed' : 'solid') + ' ' + (empty ? color.mutedOnInk : color.ink),
-                borderRadius: '70px 70px 6px 6px / 46px 46px 6px 6px', boxShadow: empty ? 'none' : '4px 4px 0 #000' }}>
+                borderRadius: tight ? '40px 40px 6px 6px / 22px 22px 6px 6px' : '70px 70px 6px 6px / 46px 46px 6px 6px', boxShadow: empty ? 'none' : '4px 4px 0 #000' }}>
                 {lit ? <div aria-hidden className="dc-anim dc-beam dc-ease-out" style={{ ['--d' as string]: '300ms', position: 'absolute', left: '50%', bottom: 20, width: 90, marginLeft: -45, height: 220, background: 'linear-gradient(to top, rgba(185,166,240,.55), rgba(185,166,240,0))',
                   clipPath: 'polygon(30% 100%, 70% 100%, 100% 0, 0 0)', pointerEvents: 'none', zIndex: 1 }} /> : null}
+                {tight ? (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, lineHeight: 1 }}>
+                    <CryptMark size={14} fill={empty ? 'transparent' : '#c5bdb0'} />
+                    <span style={{ fontFamily: font.display, fontSize: 18, letterSpacing: '.04em' }}>{s.you ? 'YOU' : s.name.toUpperCase()}</span>
+                    <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: empty ? color.mutedOnInk : color.muted }}>· {empty ? 'EMPTY' : `CRYPT ${s.cards.length}`}</span>
+                  </div>
+                ) : <>
                 <CryptMark size={18} fill={empty ? 'transparent' : '#c5bdb0'} />
                 <div style={{ fontFamily: font.display, fontSize: 22, letterSpacing: '.04em', lineHeight: 1 }}>{s.you ? 'YOU' : s.name.toUpperCase()}</div>
                 <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: empty ? color.mutedOnInk : color.muted }}>{empty ? 'EMPTY' : `CRYPT · ${s.cards.length}`}{s.you ? ' · YOU' : ''}</div>
+                </>}
                 <div data-fan style={{ alignSelf: 'stretch', flex: stacked ? 'none' : 1, minHeight: 0, display: empty ? 'flex' : 'grid', gridTemplateColumns: `repeat(${per}, ${mw}px)`, gap: GAP,
                   justifyContent: 'center', alignContent: 'end', alignItems: 'flex-end', paddingTop: 8, zIndex: 2 }}>
                   {empty ? <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, lineHeight: 1.3, textAlign: 'center', padding: '0 8px 10px' }}>Nothing here yet</span>

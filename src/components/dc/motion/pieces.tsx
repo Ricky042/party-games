@@ -256,7 +256,8 @@ export function Ring({ at, size, delay = 0, tone = 'gold', dur = 480 }: { at: { 
     : tone === 'gold' ? 'radial-gradient(circle, ' + color.gold + ' 2px, transparent 2.6px) 0 0 / 8px 8px'
     : tone === 'ink' ? 'radial-gradient(circle, ' + color.ink + ' 0 40%, transparent 41%)' : 'radial-gradient(circle, rgba(111,101,90,.75) 0 45%, transparent 46%)'
   return (
-    <div className={anim('ring', dur, delay, 'out', true)} style={{ ...place(boxAt(at, size, size)), borderRadius: '50%', background: bg, opacity: 0, zIndex: 1,
+    // never takes a tap: on a wide screen the reveal's ring (1.1 × the width) lay over its OK button (#277)
+    <div aria-hidden className={anim('ring', dur, delay, 'out', true)} style={{ ...place(boxAt(at, size, size)), borderRadius: '50%', background: bg, opacity: 0, zIndex: 1, pointerEvents: 'none',
       ...(tone === 'gold' ? { WebkitMaskImage: 'radial-gradient(circle, transparent 38%, #000 40%, #000 68%, transparent 70%)', maskImage: 'radial-gradient(circle, transparent 38%, #000 40%, #000 68%, transparent 70%)' } : {}),
       ...timing(dur, delay, { '--kr': 1.8 }) }} />
   )

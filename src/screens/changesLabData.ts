@@ -37,7 +37,62 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 276, date: '2026-11-07',
+    decision: 279, date: '2026-11-07',
+    subject: 'DC: Blackest Night built around its decks; Brainiac, the Crypt picker, keyword tags, the emote hold, the reveal on a PC',
+    changes: [
+      {
+        title: 'Madness, and an Ongoing card\'s button',
+        was: 'Black Mask, Spectral Chill and Count Vertigo did a little when discarded; nothing stayed in play but Locations; the Discard deck had no hero.',
+        what: 'Madness: a card discarded from your hand or the top of your deck on your turn does its Madness effect. Any card can be Ongoing and stay in front of you; its ability is a button in the row beside your Locations. New heroes The Creeper, Psycho-Pirate and Nightshade.',
+        tries: [{ label: 'Madness and Victor Zsasz', lab: 'dc', entry: 'bn-madness', look: 'Play Victor Zsasz: he stays, and a button appears in the row at the top. Use it to discard Black Mask (+1, Madness +3, Psycho-Pirate +1), then Spectral Chill (+1, two cards, +1). 7 Power.' }],
+      },
+      {
+        title: 'Haunts, and Surveil into Madness',
+        was: 'A risen card was spent; Surveil only filled the pile.',
+        what: 'A Rise card in your Crypt Haunts you. Surveil discards from the top of your deck, so it sets Madness off, and Tomar-Re makes it count as discarding from your hand.',
+        tries: [{ label: 'Haunts', lab: 'dc', entry: 'bn-haunt', look: 'Soul Sight surveils 3 (Jade\'s Haunt adds one). Bin Mad Hatter: The Creeper +1 and a card, Mad Hatter plays your next card, Coast City draws. Then Black Mask: Vandal Savage\'s Haunt +1.' },
+          { label: 'Rise and Haunt', lab: 'dc', entry: 'bn-rise-276', look: 'Gentleman Ghost rises free and goes to your Crypt; Vandal Savage rises and the Ghost\'s Haunt adds +1. 10 Power.' }],
+        links: [{ label: 'Every card #279 changed', href: '#/bn-set?patch=279', look: 'The base set\'s reworked cards with their printed text, and Blackest Night\'s changed ones.' }],
+      },
+      {
+        title: 'The Crypt picker on one screen',
+        was: 'With several Crypts on a phone the yard went one Crypt to a row and scrolled, could be dragged sideways, and stopped with a Crypt cut in half.',
+        what: 'Every Crypt fits on one screen: the cards shrink to fit and, short of room, each Crypt\'s heading goes on one line. Only very long Crypts on a small phone still scroll, down only, a Crypt snapping whole to the top.',
+        tries: [
+          { label: 'Four long Crypts', lab: 'dc', entry: 'bn-crypts-long', look: 'Play Nekron. Your 9, Sam\'s 7, Jo\'s 5 and Kit\'s 3 cards all on one screen on a big phone; try to drag the yard sideways: it doesn\'t move.' },
+          { label: 'Book of the Black', lab: 'dc', entry: 'bn-crypts-book', look: 'Play Book of the Black. Four Crypts two by two on one screen, even on a short phone; each heading is one line when room is short.' },
+        ],
+      },
+      {
+        title: 'Brainiac\'s swap',
+        was: 'After Brainiac appeared you couldn\'t tell whether the swap had worked: a card dealt back to its own owner said nothing at all.',
+        what: 'WHAT HAPPENED TO YOU lists every card of the swap: your own that came back, what you were dealt and whose it was, and who got yours.',
+        tries: [],
+        links: [{ label: 'Play it', href: '#/', look: 'In a base set game, buy a Super-Villain until Brainiac appears and pick your two cards: the panel says what came back and from whom.' }],
+      },
+      {
+        title: 'Keyword tags on their line',
+        was: 'On the rack and in the hand, "Surveil 1." sat higher than "+1 Power" beside it, and the Threshold and Rise boxes sat off the middle of the line.',
+        what: 'Every keyword tag is centred on its line, and Surveil\'s words sit on the same baseline as the rest of the text.',
+        tries: [],
+        links: [{ label: 'The cards lab', href: '#/bn-cards', look: 'Rows: Elongated Man\'s "+1 Power · Surveil 1." on one line; Superboy\'s RISE box centred. Tiles: the THRESHOLD boxes centred on Life Drain.' }],
+      },
+      {
+        title: 'Hold YOU for emotes',
+        was: 'The emote picker shut as soon as you let go of YOU, unless you held so long the phone started selecting text.',
+        what: 'Letting go leaves the picker open; a tap outside it still closes it.',
+        tries: [{ label: 'Any DC game', lab: 'dc', entry: 'bn-rise-276', look: 'Hold YOU until the ring fills, then let go: the picker stays. Tap outside it: it closes.' }],
+      },
+      {
+        title: 'A new Super-Villain on a PC',
+        was: 'On a computer the OK (or YOUR CALL) under a new Super-Villain did nothing.',
+        what: 'It works at any screen size.',
+        tries: [{ label: 'A Super-Villain revealed', lab: 'dc', entry: 'reveal', look: 'On a computer, Run, then click the button at the bottom.' }],
+      },
+    ],
+  },
+  {
+    decision: 276, hash: 'a2eeec4', date: '2026-11-07',
     subject: 'DC: Blackest Night patch #276: Rise to the deck or the Crypt, five cards and heroes',
     changes: [
       {

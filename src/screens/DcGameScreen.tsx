@@ -1230,7 +1230,11 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       </>} />
   )
   // the Rework: Locations and Deployed cards in front of you, Rituals set aside, and Transform / Clear the Pack as abilities
-  const myChips = jld ? chipsOf(false) : rework ? (
+  const bnUses = gs.bn && myTurn ? dcAbilities(gs, me).filter(a => !a.key.startsWith('rise:')) : []
+  const myChips = jld ? chipsOf(false) : gs.bn && bnUses.length ? (
+    <LocationChips locations={locations} onOpen={openLocation} label={['IN FRONT', 'OF YOU']}
+      before={bnUses.map(a => <AbilityChip key={a.key} a={a} onUse={key => { motion.finish(); void save(s => activateDcAbility(s, me, key)) }} />)} />
+  ) : rework ? (
     <LocationChips locations={[...p.locations.map(l => face(me, l)), ...(p.aside ?? []).map(a => ({ ...faceOf(a), name: faceOf(a).name + ' · Ritual' }))]}
       onOpen={id => { const inst = [...p.locations, ...(p.aside ?? [])].find(l => baseId(l) === id); if (inst) setZoom({ inst, from: 'look' }) }} label={['IN FRONT', 'OF YOU']}
       before={myTurn ? dcAbilities(gs, me).map(a => <AbilityChip key={a.key} a={a} onUse={key => { motion.finish(); void save(s => activateDcAbility(s, me, key)) }} />) : null} />
@@ -1710,7 +1714,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         discardTop={p.discard.length ? faceOf(p.discard[p.discard.length - 1]) : null} rackNew={jld ? rackNew : 0}
         locations={locations} onLocation={openLocation} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo}
         underHero={underCards} onUnder={readUnder} handScroll={handScroll}
-        pileRail={gs.bn ? <PileRail discard={p.discard.length} line={thresholdLine(gs, me)} rise={p.discard.filter(c => hasRise(gs, c)).length} crypt={(p.crypt ?? []).length}
+        pileRail={gs.bn ? <PileRail discard={p.discard.length} line={thresholdLine(gs, me)} rise={p.discard.filter(c => hasRise(gs, c, me)).length} crypt={(p.crypt ?? []).length}
           onPile={() => setPileOpen(true)} onCrypt={() => setSheet({ kind: 'piles', tab: 'crypt' })} /> : undefined} />
     )
     // The page you're turning to slides over the one you're leaving, which stays drawn underneath (taps off) until it's
@@ -1724,10 +1728,10 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           {view === 'rack' ? rackEl : handEl}
         </div>
         {pileOpen && gs.bn ? (
-          <DiscardSheet cards={[...p.discard].map(c => ({ key: c, card: faceOf(c) }))} line={thresholdLine(gs, me)} mine canRise={myTurn && can} handCount={p.hand.length} free={risesFree}
+          <DiscardSheet cards={[...p.discard].map(c => ({ key: c, card: faceOf(c) }))} line={thresholdLine(gs, me)} mine canRise={myTurn && can} handCount={p.hand.length} free={key => risesFree(key, gs)} rises={key => hasRise(gs, key, me)}
             onRise={key => {
               // Gentleman Ghost needs no discard (#276): no pay step, it rises at once
-              if (risesFree(key)) { setPileOpen(false); motion.finish(); void save(s => activateDcAbility(s, me, 'rise:' + key)); return }
+              if (risesFree(key, gs)) { setPileOpen(false); motion.finish(); void save(s => activateDcAbility(s, me, 'rise:' + key)); return }
               setRisePay({ inst: key, sel: null })
             }} onRead={key => setZoom({ inst: key, from: 'look' })} onClose={() => setPileOpen(false)} onUndo={onUndo} />
         ) : null}
@@ -1911,7 +1915,7 @@ function riseDoes(inst: string): string {
   const c = cardOf(inst)
   const fx = c.text.split('\n').filter(l => !/^Rise\./.test(l)).map(l => l.replace(/\.$/, '')).join(', ')
   const dies = c.blBack ? 'destroy it (it flips to its Black Lantern side, into your hand)' : 'destroy it (to your Crypt)'
-  return `Plays from your discard pile: ${fx.charAt(0).toLowerCase() + fx.slice(1)}. Then ${dies}, or put it on the bottom of your deck.`
+  return `Plays from your discard pile: ${fx.charAt(0).toLowerCase() + fx.slice(1)}. Then ${dies}.`
 }
 
 /** Blackest Night's flips (frames 6a, 6b): each new `rebirth` in the log, one at a time: its owner gets the takeover,

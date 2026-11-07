@@ -53,3 +53,6 @@ design-system/dist/
 
 # DC art: the comparison sheet from tools/dc-art/contact-sheet.py
 tools/dc-art/sheet.jpg
+
+# the Blackest Night workbook build (tools/bn-workbook/build.mjs)
+tools/bn-workbook/out/

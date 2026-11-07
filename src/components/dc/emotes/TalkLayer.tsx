@@ -250,6 +250,7 @@ export function EmotePicker({ hero, heroName, coolLeft, onSend, onClose, tab, on
   const reduced = reducedNow()
   const tray = useRef<HTMLDivElement>(null)
   const scrim = useRef<HTMLDivElement>(null)
+  const outside = useRef(false)
   const tiles = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     if (reduced) {
@@ -273,7 +274,9 @@ export function EmotePicker({ hero, heroName, coolLeft, onSend, onClose, tab, on
   return (
     <>
       {/* a tap outside closes it; no grey behind it (the user's call, #239: the handoff's 25% scrim greyed the game) */}
-      <div ref={scrim} aria-hidden onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 61, background: 'transparent' }} />
+      {/* only a tap that starts here: letting go of the hold that opened the picker sends a click here too, which shut
+          it at once unless the phone had begun selecting text (#277) */}
+      <div ref={scrim} aria-hidden onPointerDown={() => { outside.current = true }} onClick={() => { if (outside.current) onClose(); outside.current = false }} style={{ position: 'fixed', inset: 0, zIndex: 61, background: 'transparent' }} />
       <div ref={tray} role="dialog" aria-label={heroName + ': react'}
         onPointerDown={e => { drag.current = e.clientY }} onPointerUp={e => { if (drag.current !== null && e.clientY - drag.current > 60) onClose(); drag.current = null }}
         style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 63, background: dark ? night.band : color.card, color: ink, borderTop: '2.5px solid ' + (dark ? night.mystic : INK), borderRadius: '14px 14px 0 0',
