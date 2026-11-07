@@ -68,7 +68,11 @@ phone; the app's type, colours and existing parts; the DC game's comic look as i
 8. **The 12 heroes' art and emote kits** (as round C did for Blackest Night): Sinestro, Psycho-Pirate, Black Hand,
    Hawkman, The Black Racer, Mera (Red Lantern), Kyle Rayner (White Lantern), The Entity's Champion, The Atom, Aquaman,
    Star Sapphire, Wonder Woman (Star Sapphire). Card pictures are made locally (two per card, the user picks).
-9. Anything in Blackest Night's frames that reads wrong once every card has a Corps colour (the Crypt's ink, the
+9. **An Ongoing card in the hand.** Its tile spends its lines on "When you play this card, leave it in front of you
+   for the rest of the game." and hides the Ongoing effect (Book of Parallax, Blood Altar, Scythe of Nekron). The same
+   is true of Blackest Night's Ongoing cards. How does a tile say "stays in play" in a mark, and give its lines to the
+   effect?
+10. Anything in Blackest Night's frames that reads wrong once every card has a Corps colour (the Crypt's ink, the
    night ground).
 
 Out of scope: the base game, Blackest Night, the other sets, the round 10 day screens.

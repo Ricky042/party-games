@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { WL_HEROES, WL_MAIN_DECK } from '../data/dcWolCards'
 import type { useGame } from '../hooks/useGame'
 import { ConfirmRoomExit } from '../components/shared'
 import { DcFrame, Label } from '../components/dc/Frame'
@@ -140,7 +141,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
               onToggle={() => void chooseBase({ bn: !gs.bn })}
               extra={gs.bn ? <BaseCards tight={tight} printed={!!gs.bnPrinted} readOnly={!dcAmHost} onPick={printed => void chooseBase({ printed })} /> : undefined} />
             {/* War of Light, in the slot Task Force X was kept for: played alone, so it and Blackest Night take each other out */}
-            <AddOn name="WAR OF LIGHT" line="Every Corps at war. Played on its own." added={!!gs.wol} tight={tight} readOnly={!dcAmHost}
+            <AddOn name="WAR OF LIGHT" line="Every Corps at war. Played on its own." stats={WL_STATS} added={!!gs.wol} tight={tight} readOnly={!dcAmHost}
               onToggle={() => void chooseBase({ wol: !gs.wol })} />
             <AddOn name="LEGION OF DOOM" line="The Hall of Doom votes." soon tight={tight} />
             <AddOn name="APOKOLIPS" line="Darkseid’s law binds everyone." soon tight={tight} />
@@ -246,8 +247,12 @@ function BaseCards({ tight, printed, readOnly, onPick }: { tight: boolean; print
   )
 }
 
-function AddOn({ name, line, added, soon, tight, readOnly, onToggle, extra }: {
-  name: string; line: string; added?: boolean; soon?: boolean; tight: boolean; readOnly?: boolean; onToggle?: () => void
+/** War of Light's size on its tile: the main deck's cards and the heroes */
+const WL_STATS = `${WL_MAIN_DECK.reduce((n, c) => n + c.copies, 0)} CARDS · ${WL_HEROES.length} HEROES`
+
+function AddOn({ name, line, stats = '50 CARDS · 4 HEROES', added, soon, tight, readOnly, onToggle, extra }: {
+  /** the set's size, under its line */
+  name: string; line: string; stats?: string; added?: boolean; soon?: boolean; tight: boolean; readOnly?: boolean; onToggle?: () => void
   /** under the entry, inside its box (Blackest Night's REVISED | PRINTED) */
   extra?: React.ReactNode
 }) {
@@ -269,7 +274,7 @@ function AddOn({ name, line, added, soon, tight, readOnly, onToggle, extra }: {
       <div style={{ alignSelf: 'stretch', padding: '6px 8px 7px', display: 'flex', flexDirection: 'column', gap: 6 }}>
         {tight ? null : <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, lineHeight: 1.25, color: soon ? color.muted : color.ink }}>{line}</span>}
         <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: tight ? 9.5 : 10.5, letterSpacing: tight ? '.03em' : '.07em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {soon ? 'COMING SOON' : added ? 'ADDED · 50 CARDS · 4 HEROES' : '50 CARDS · 4 HEROES'}
+          {soon ? 'COMING SOON' : added ? 'ADDED · ' + stats : stats}
         </span>
       </div>
     </button>
