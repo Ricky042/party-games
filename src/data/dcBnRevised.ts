@@ -62,16 +62,19 @@ export const BN_REVISED: Record<string, BnRevision> = {
   blackManta: { text: '+3 Power and draw a card.', firstAppearance: 'Each player discards the top card of his deck. If you discarded a card with cost 1 or more, destroy it.' },
 }
 
-/** Two of the base set's heroes, revised the same way (#273): The Flash and Green Lantern, the two left behind. Their
- *  effects are in utils/dc/base.ts (drew, play). "You go first." stays: it holds when heroes are dealt. */
+/** Three of the base set's heroes, revised the same way: The Flash and Green Lantern, the two left behind (#273), and
+ *  Cyborg, nerfed (#276). Their effects are in utils/dc/base.ts (drew, play). "You go first." stays: it holds when heroes are dealt. */
 export const BN_REVISED_HERO_TEXT: Record<string, string> = {
   flash: 'You go first.\n+1 Power for each card you play during your turn that tells you to draw.\nThe first time a card tells you to draw one or more cards during each of your turns, draw an additional card.',
+  // #276: the card only when both lanes are played (the draw came almost every turn)
+  cyborg: 'If you play one or more Super Powers during your turn, +1 Power.\nIf you play one or more Super Powers and one or more Equipment during your turn, draw a card.',
   greenLantern: 'If you play three or more cards with different names and cost 1 or more during your turn, +3 Power, and +1 more Power for each such card beyond the third.',
 }
 
 /** What each patch to the revised set changed, by hero or card id: the changes lab's card list (/#/bn-set?patch=N). */
 export const BN_PATCHES: Record<number, string[]> = {
   273: ['flash', 'greenLantern', 'kidFlash', 'superSpeed'],
+  276: ['cyborg', 'bnGentlemanGhost', 'bnResurrection', 'bnHawkman', 'bnBlackRacer'],
 }
 
 /** Whether a game plays the base set revised: Blackest Night is in, and the host didn't pick PRINTED (#270). */

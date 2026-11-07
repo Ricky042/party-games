@@ -468,9 +468,9 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'bn-rise', title: '41 · Rise, and a Black Lantern back (Hawkman)', me: 'p0',
-    note: 'Martian Manhunter is in your discard pile. RISE on his chip: discard the Punch, he\'s played from the pile (+2 and a card, Hawkman +1), then destroyed: a fallen hero, he flips and comes back to your hand as Black Lantern Martian Manhunter.',
+    note: 'Martian Manhunter is in your discard pile. RISE on his chip: discard the Punch, he\'s played from the pile (+2 and a card, Hawkman +1 and a card), then you pick DESTROY: IT FLIPS (or the bottom of your deck), and he\'s destroyed: a fallen hero, he flips and comes back to your hand as Black Lantern Martian Manhunter.',
     build: () => { const s = bnTable(); P(s, 'p0').hero = 'bnHawkman'; P(s, 'p0').hand = ['punch#50', 'kick#50']; P(s, 'p0').discard = ['bnMartianManhunter#50']; return s },
-    steps: [{ wait: 1200, run: s => activateDcAbility(s, 'p0', 'rise:bnMartianManhunter#50') }, answer('p0', ['punch#50'])],
+    steps: [{ wait: 1200, run: s => activateDcAbility(s, 'p0', 'rise:bnMartianManhunter#50') }, answer('p0', ['punch#50']), answer('p0', [], 2200, 'destroy')],
   },
   {
     id: 'bn-surveil', title: '42 · Surveil, then Threshold', me: 'p0',
@@ -486,7 +486,7 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'bn-crypt', title: '43 · The Crypt (The Black Racer)', me: 'p0',
-    note: 'Black Power Battery destroys Super Strength from your hand: it goes to your Crypt and keeps its VP, and The Black Racer draws a card. Then Hawk destroys Dove, who flips to his Black Lantern side.',
+    note: 'Black Power Battery destroys Super Strength from your hand: it goes to your Crypt and keeps its VP, and The Black Racer is +1 and draws a card. Then Hawk destroys Dove, who flips to his Black Lantern side: The Black Racer +1 more (#276).',
     build: () => { const s = bnTable(); P(s, 'p0').hero = 'bnBlackRacer'; P(s, 'p0').hand = ['bnBlackPowerBattery#50', 'superStrength#50', 'bnHawk#50', 'bnDove#50', 'punch#50']; return s },
     steps: [play('p0', 'bnBlackPowerBattery#50', 400), answer('p0', ['superStrength#50']), play('p0', 'bnHawk#50', 1400), answer('p0', ['bnDove#50'])],
   },
@@ -582,6 +582,34 @@ export const SCENARIOS: LabScenario[] = [
       play('p0', 'orBatarang#50'), answer('p0', [], 1200, 'attach:hero'),
       play('p0', 'orFlight#50'), play('p0', 'orFreezeBreath#50'),
     ],
+  },
+  {
+    id: 'bn-rise-276', title: '63 · Rise to the deck or the Crypt, Gentleman Ghost, Resurrection (Hawkman)', me: 'p0',
+    note: 'Patch #276. Gentleman Ghost rises with no discard (+2, Hawkman +1 and a card); pick BOTTOM OF YOUR DECK and he comes round again. Vandal Savage rises for the Punch (+2, Hawkman +1, no second card); pick DESTROY: TO YOUR CRYPT. Resurrection +2 plays the Black Lantern Ring from your Crypt (+1); it stays there. 9 Power.',
+    build: () => {
+      const s = bnTable()
+      P(s, 'p0').hero = 'bnHawkman'
+      P(s, 'p0').hand = ['punch#50', 'bnResurrection#50']
+      P(s, 'p0').discard = ['bnGentlemanGhost#50', 'bnVandalSavage#50']
+      P(s, 'p0').crypt = ['bnBlackLanternRing#50']
+      return s
+    },
+    steps: [
+      { wait: 1200, run: s => activateDcAbility(s, 'p0', 'rise:bnGentlemanGhost#50') }, answer('p0', [], 2200, 'bottom'),
+      { wait: 1200, run: s => activateDcAbility(s, 'p0', 'rise:bnVandalSavage#50') }, answer('p0', ['punch#50']), answer('p0', [], 2200, 'destroy'),
+      play('p0', 'bnResurrection#50', 1400), answer('p0', ['bnBlackLanternRing#50']),
+    ],
+  },
+  {
+    id: 'bn-cyborg', title: '64 · Cyborg, revised: the card needs both lanes', me: 'p0',
+    note: 'Patch #276. The Cape and Cowl +2 and no card yet: Cyborg draws only once a Super Power and an Equipment are both played. The Kick +2, Cyborg +1, and now the card.',
+    build: () => {
+      const s = bnTable()
+      P(s, 'p0').hero = 'cyborg'
+      P(s, 'p0').hand = ['capeAndCowl#50', 'kick#50']
+      return s
+    },
+    steps: [play('p0', 'capeAndCowl#50', 600), play('p0', 'kick#50', 1400)],
   },
 ]
 

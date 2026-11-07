@@ -53,7 +53,7 @@ import { dcCard } from '../data/dcCards'
 import {
   answerDc, attackOn, baseId, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
   settleDc, superVillainCost, trackSettler, dcAbilities, activateDcAbility, transformReady, transformSource, vpOf, waitingOn,
-  pipsPlayed, priceOf, draftOf, draftPool, hasRise, threshold, thresholdLine,
+  pipsPlayed, priceOf, draftOf, draftPool, hasRise, risesFree, threshold, thresholdLine,
 } from '../utils/dcLogic'
 import { revisedIn, setRevisedView } from '../data/dcBnRevised'
 
@@ -1462,14 +1462,16 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     )
   }
 
-  // ── S5 · Choosing from Crypts (Blackest Night, frames 5a, 5b): Kid Eternity, Book of the Black, Nekron ──
-  const cryptQ = mine && ['bnKidEternity', 'bnBookOfTheBlack', 'bnNekron'].includes(mine.pending.cont.card) && mine.pending.cont.step === 'play2' ? mine.pending : null
+  // ── S5 · Choosing from Crypts (Blackest Night, frames 5a, 5b): Kid Eternity, Book of the Black, Nekron; Resurrection
+  // (#276) plays a Rise card from your own Crypt, so it shows yours alone ──
+  const cryptQ = mine && ['bnKidEternity', 'bnBookOfTheBlack', 'bnNekron', 'bnResurrection'].includes(mine.pending.cont.card) && mine.pending.cont.step === 'play2' ? mine.pending : null
   if (prompt && cryptQ && !peek && !held) {
     takeover.current = true
     const kid = cryptQ.cont.card === 'bnKidEternity'
+    const res = cryptQ.cont.card === 'bnResurrection'
     const src = askingCardOf(prompt)
     // yours first, then round the table
-    const order = [me, ...gs.seatOrder.filter(id => id !== me)]
+    const order = res ? [me] : [me, ...gs.seatOrder.filter(id => id !== me)]
     const stones = order.map(id => ({ id, name: gs.players[id]?.name ?? '', you: id === me, cards: (gs.players[id]?.crypt ?? []).map(c => ({ key: c, card: faceOf(c) })) }))
     const toggle = (key: string) => setSelected(s => (s.includes(key) ? s.filter(k => k !== key) : prompt.max === 1 ? [key] : s.length >= prompt.max ? s : [...s, key]))
     // READ: the card asking, or a card in any Crypt, in full; Back returns to the yard with your pick kept
@@ -1480,7 +1482,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     }
     return (
       <CryptPickerView onReadCard={setReading} onLook={() => { setReading(null); setPeek(true) }} onUndo={undoAsk} source={faceOf(src, false)} max={prompt.max} stones={stones} can={key => prompt.cards.includes(key)}
-        rule={kid ? 'Heroes only' : 'Not a Location'} why={kid ? 'NOT A HERO' : 'LOCATION'} waiting={kid ? 'Pick a Hero to play' : 'Pick a card to play'}
+        rule={kid ? 'Heroes only' : res ? 'Rise cards only' : 'Not a Location'} why={kid ? 'NOT A HERO' : res ? 'NO RISE' : 'LOCATION'}
+        waiting={kid ? 'Pick a Hero to play' : res ? 'Pick a Rise card to play' : 'Pick a card to play'}
         selected={selected} onToggle={toggle} onRead={() => setReading('source')} onPlay={() => void answerMe({ cards: selected })} />
     )
   }
@@ -1721,8 +1724,12 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           {view === 'rack' ? rackEl : handEl}
         </div>
         {pileOpen && gs.bn ? (
-          <DiscardSheet cards={[...p.discard].map(c => ({ key: c, card: faceOf(c) }))} line={thresholdLine(gs, me)} mine canRise={myTurn && can} handCount={p.hand.length}
-            onRise={key => setRisePay({ inst: key, sel: null })} onRead={key => setZoom({ inst: key, from: 'look' })} onClose={() => setPileOpen(false)} onUndo={onUndo} />
+          <DiscardSheet cards={[...p.discard].map(c => ({ key: c, card: faceOf(c) }))} line={thresholdLine(gs, me)} mine canRise={myTurn && can} handCount={p.hand.length} free={risesFree}
+            onRise={key => {
+              // Gentleman Ghost needs no discard (#276): no pay step, it rises at once
+              if (risesFree(key)) { setPileOpen(false); motion.finish(); void save(s => activateDcAbility(s, me, 'rise:' + key)); return }
+              setRisePay({ inst: key, sel: null })
+            }} onRead={key => setZoom({ inst: key, from: 'look' })} onClose={() => setPileOpen(false)} onUndo={onUndo} />
         ) : null}
       </>
     )
@@ -1902,9 +1909,9 @@ function playsNth(st: DcState, pid: string): string | undefined {
 /** What a Rise card will do, for Rise's pay step (3c): its effect from the pile, then where it goes. */
 function riseDoes(inst: string): string {
   const c = cardOf(inst)
-  const fx = c.text.split('\n').filter(l => !/^Rise\.$/.test(l)).map(l => l.replace(/\.$/, '')).join(', ')
-  const then = c.blBack ? 'it flips to its Black Lantern side, into your hand' : 'it goes to your Crypt'
-  return `Plays from your discard pile: ${fx.charAt(0).toLowerCase() + fx.slice(1)}. Then ${then}.`
+  const fx = c.text.split('\n').filter(l => !/^Rise\./.test(l)).map(l => l.replace(/\.$/, '')).join(', ')
+  const dies = c.blBack ? 'destroy it (it flips to its Black Lantern side, into your hand)' : 'destroy it (to your Crypt)'
+  return `Plays from your discard pile: ${fx.charAt(0).toLowerCase() + fx.slice(1)}. Then ${dies}, or put it on the bottom of your deck.`
 }
 
 /** Blackest Night's flips (frames 6a, 6b): each new `rebirth` in the log, one at a time: its owner gets the takeover,

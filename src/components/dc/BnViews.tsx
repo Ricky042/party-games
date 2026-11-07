@@ -112,6 +112,8 @@ export interface PileCard { key: string; card: CardFaceData }
  *  rest, top card last. */
 export function DiscardSheet(p: {
   cards: PileCard[]; line: number; mine: boolean; canRise: boolean; handCount: number
+  /** a card that rises without a discard (Gentleman Ghost, #276) */
+  free?: (key: string) => boolean
   onRise: (key: string) => void; onRead: (key: string) => void; onClose: () => void; onUndo?: () => void
 }) {
   const rise = p.cards.filter(c => /\bRise\./.test(c.card.text) && (c.card.id.startsWith('bn') || !!c.card.revised?.rise))
@@ -145,7 +147,7 @@ export function DiscardSheet(p: {
               {rise.map(c => (
                 <div key={c.key} style={{ height: 64, flex: 'none', display: 'flex' }}>
                   <CardFace card={c.card} variant="row" onPress={() => p.onRead(c.key)} style={{ flex: 1 }}
-                    {...(p.canRise ? { rise: { ready: p.handCount > 0, onPress: () => p.onRise(c.key) } } : {})} />
+                    {...(p.canRise ? { rise: { ready: p.handCount > 0 || !!p.free?.(c.key), onPress: () => p.onRise(c.key) } } : {})} />
                 </div>
               ))}
             </> : null}

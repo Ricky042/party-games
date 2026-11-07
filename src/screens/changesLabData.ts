@@ -37,7 +37,29 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 274, date: '2026-11-06',
+    decision: 276, date: '2026-11-07',
+    subject: 'DC: Blackest Night patch #276: Rise to the deck or the Crypt, five cards and heroes',
+    changes: [
+      {
+        title: 'Rise, Gentleman Ghost, Resurrection and Hawkman',
+        was: 'A Rise card was destroyed after one use; Gentleman Ghost gave back +1 for the card you paid; Resurrection counted Rise cards in your pile, which rising empties; Hawkman made +1 a card and paid a card for each Rise.',
+        what: 'After a card rises you pick: destroy it (the Crypt, or its Black Lantern flip) or the bottom of your deck. Gentleman Ghost is +2 and rises with no discard. Resurrection is +2 and plays a Rise card from your own Crypt, which stays there. Hawkman draws the first time each turn.',
+        tries: [{ label: 'Rise, Ghost, Resurrection', lab: 'dc', entry: 'bn-rise-276', look: 'Gentleman Ghost rises with no pay step (+2, Hawkman +1 and a card); pick BOTTOM OF YOUR DECK. Vandal Savage rises for the Punch; pick DESTROY: TO YOUR CRYPT. Resurrection shows only your Crypt and plays the Black Lantern Ring. 9 Power.' }],
+        links: [{ label: 'The cards this patch changed', href: '#/bn-set?patch=276', look: 'Gentleman Ghost, Resurrection, Cyborg, Hawkman and The Black Racer with their new text.' }],
+      },
+      {
+        title: 'The Black Racer and Cyborg',
+        was: 'The Black Racer only drew once a turn; Cyborg drew a card for any Equipment, almost every turn.',
+        what: 'The Black Racer is +1 for each card of yours destroyed on your turn, and the first still draws. Cyborg (base set revised only) draws only once he has played both a Super Power and an Equipment.',
+        tries: [
+          { label: 'The Black Racer', lab: 'dc', entry: 'bn-crypt', look: 'The Battery destroys Super Strength: +1 and a card. Hawk destroys Dove, who flips: +1 more.' },
+          { label: 'Cyborg', lab: 'dc', entry: 'bn-cyborg', look: 'The Cape and Cowl: +2, no card. The Kick: +2, Cyborg +1, and now the card.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 274, hash: '33802b7', date: '2026-11-06',
     subject: 'DC Origins: a new game on the DC engine, built around engines',
     changes: [
       {

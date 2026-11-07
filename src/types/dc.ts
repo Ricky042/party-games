@@ -55,7 +55,7 @@ export interface DcCard {
   or?: import('../data/dcOriginsCards').OrInfo
 
   // Blackest Night, the base set's expansion (docs/games/dc-blackest-night.md)
-  /** Rise: on your turn, discard a card from your hand to play it from your discard pile; then it's destroyed */
+  /** Rise: on your turn, discard a card from your hand to play it from your discard pile; then it's destroyed or put on the bottom of the deck (#276) */
   rise?: true
   /** a Hero card's Black Lantern side (a card id): when this is destroyed it flips to that side, into its owner's hand */
   blBack?: string

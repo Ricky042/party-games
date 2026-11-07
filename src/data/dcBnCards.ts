@@ -30,7 +30,7 @@ export const BN_MAIN_DECK: DcCard[] = [
   c('bnReverseFlash', 'Reverse-Flash', 'villain', 5, 1, 1, '+2 Power\n' + surveil(3)),
   c('bnGanthet', 'Ganthet', 'hero', 5, 1, 1, 'Surveil 3. +1 Power for each card you put into your discard pile this way.'),
   // Come back from it
-  c('bnGentlemanGhost', 'Gentleman Ghost', 'villain', 2, 1, 1, '+1 Power\n' + RISE, { rise: true }),
+  c('bnGentlemanGhost', 'Gentleman Ghost', 'villain', 2, 1, 1, '+2 Power\n' + RISE + ' Gentleman Ghost needs no discard to rise.', { rise: true }),
   c('bnUndyingWill', 'Undying Will', 'superPower', 2, 1, 1, 'Draw a card.\n' + RISE, { rise: true }),
   c('bnBlackLanternRing', 'Black Lantern Ring', 'equipment', 2, 1, 2, '+1 Power\nPut the top card of your deck into your discard pile.\n' + RISE, { rise: true }),
   c('bnJade', 'Jade', 'hero', 3, 1, 1, '+1 Power\n' + surveil(1) + '\n' + RISE, { rise: true }),
@@ -49,7 +49,7 @@ export const BN_MAIN_DECK: DcCard[] = [
   c('bnHectorHammond', 'Hector Hammond', 'villain', 4, 1, 1, '+2 Power\nThreshold — Attack: Each foe discards a random card.', { attack: true }),
   c('bnLifeDrain', 'Life Drain', 'superPower', 4, 1, 1, '+1 Power\nThreshold — +3 more Power.'),
   c('bnBlueLanternRing', 'Blue Lantern Ring', 'equipment', 4, 1, 1, '+2 Power\nThreshold — Draw a card.'),
-  c('bnResurrection', 'Resurrection', 'superPower', 5, 1, 1, '+1 Power for each card with Rise in your discard pile (up to +4).'),
+  c('bnResurrection', 'Resurrection', 'superPower', 5, 1, 1, '+2 Power\nYou may play a card with Rise from your Crypt. Then return it to your Crypt.'),
   c('bnLyssaDrak', 'Lyssa Drak', 'villain', 6, 2, 1, '+3 Power\nThreshold — Draw two cards.'),
   c('bnNecromancy', 'Necromancy', 'superPower', 6, 2, 1, '+2 Power\nThreshold — Play up to two cards costing 3 or less from your discard pile. Then destroy them.'),
   c('bnSpectre', 'The Spectre', 'hero', 7, 2, 1, '+3 Power\nThreshold — +2 more Power, and you may destroy a card in your hand.'),
@@ -93,9 +93,9 @@ export const BN_SUPER_VILLAINS: DcCard[] = [
 
 export const BN_HEROES: DcSuperHero[] = [
   { id: 'bnAtom', name: 'The Atom', text: '+1 Power for each card you put into your discard pile by surveilling during your turn.' },
-  { id: 'bnHawkman', name: 'Hawkman', text: '+1 Power for each card you play from your discard pile during your turn.' },
+  { id: 'bnHawkman', name: 'Hawkman', text: '+1 Power for each card you play from your discard pile during your turn.\nThe first time you do each turn, draw a card.' },
   { id: 'bnStarSapphire', name: 'Star Sapphire', text: 'The first time you play a card during each of your turns while your discard pile has 7 or more cards, +2 Power.' },
-  { id: 'bnBlackRacer', name: 'The Black Racer', text: 'The first time a card you own is destroyed during each of your turns, draw a card.' },
+  { id: 'bnBlackRacer', name: 'The Black Racer', text: '+1 Power for each card you own that is destroyed during your turn.\nThe first time one is each turn, draw a card.' },
 ]
 
 /** Two more heroes for a Blackest Night game that plays the base set revised (#272), for the lanes no base hero had:

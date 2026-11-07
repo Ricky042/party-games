@@ -4,7 +4,7 @@ An expansion for the base set (`docs/games/dc.md`), our own design, standalone: 
 base set's, 4 Super-Villains, 4 heroes for a hero draft. It's a **graveyard** set: the discard pile is a second hand,
 and destroyed cards are kept. It is the first of four planned expansions (Task Force X, Legion of Doom, Apokolips: one
 archetype each), which the host adds in the lobby; each is standalone for now. Decisions: #264 (the first version),
-#265 (this redesign), #266 (design's screens), #267 (after the user tried it), #269 (Rise step by step), #270 (the base set, revised, and PRINTED), #272 (Nightwing and Black Canary), #273 (The Flash, Green Lantern and the speed lane).
+#265 (this redesign), #266 (design's screens), #267 (after the user tried it), #269 (Rise step by step), #270 (the base set, revised, and PRINTED), #272 (Nightwing and Black Canary), #273 (The Flash, Green Lantern and the speed lane), #276 (Rise to the deck or the Crypt, and five cards and heroes).
 
 **State (2026-11-05):** redesigned with the user over one session (the pitch page is the artifact "Blackest Night"),
 replacing the first version (#264, built and pushed the same day: Madness, Cycling, Flashback, Morbid, Firestorm and
@@ -12,7 +12,7 @@ Hawkman, 46 cards). **Built:** every card, back, hero and Super-Villain in the e
 `src/utils/dc/bn.ts`, tested), all 59 pictures (picked by the user), and **design's screens and motion** (2026-11-06,
 the handoff `design_handoff_blackest_night`, SPEC.md + CLAUDE_CODE_PROMPT.md, all 12 steps; see Screens below).
 Threshold's line (7) and the lack of a deck floor are to be tuned in play. **2026-11-06:** half the base set revised
-for Blackest Night games, with its own REVISED mark (#270, below); The Flash and Green Lantern revised with a speed lane (#273).
+for Blackest Night games, with its own REVISED mark (#270, below); The Flash and Green Lantern revised with a speed lane (#273). **2026-11-07:** patch #276 (below): Rise ends in the Crypt or the bottom of the deck, your pick; Gentleman Ghost, Resurrection, Hawkman and The Black Racer buffed; Cyborg nerfed (revised only).
 
 ## As built
 
@@ -34,7 +34,7 @@ for Blackest Night games, with its own REVISED mark (#270, below); The Flash and
   Black Lantern flip, 42 Surveil then Threshold, 43 the Crypt, 44–46 the lobby (host, JLD, guest), 47–49 the hand's
   pile rail (off, on, Sector 666), 50 Surveil's screen, 51–52 the Crypt picker, 53 the end, 54 a flip on someone
   else's turn, 55–58 the revised base set and its two heroes, 59 the draft with The Flash and Green Lantern revised, 60 The
-  Flash, 61 Green Lantern. **Cards lab:** `/#/bn-cards` (colours, marks, every size, both Black Lantern sides).
+  Flash, 61 Green Lantern, 63 patch #276 (Gentleman Ghost to the deck, Vandal Savage to the Crypt, Resurrection), 64 Cyborg revised. **Cards lab:** `/#/bn-cards` (colours, marks, every size, both Black Lantern sides).
 
 ## Screens (design's handoff, 2026-11-06)
 
@@ -164,13 +164,32 @@ Rulings: a card counts for The Flash once a turn, and only when it does draw (a 
 a Location's draw, a Defense's and the end of the turn's don't count. Green Lantern's +1 comes as each new name is
 played; a name already played adds nothing.
 
+## Patch #276 (2026-11-07, after play)
+
+The user's list after playing: Cyborg too strong, Gentleman Ghost useless, Hawkman and The Black Racer weak,
+Resurrection fighting its own lane (it counted Rise cards in the pile, which rising empties), and Rise cards feeling
+spent after one use. `BN_PATCHES[276]`; the set list at `/#/bn-set?patch=276`. Blackest Night's own cards change in
+REVISED and PRINTED games alike; Cyborg only revised.
+
+| Card or hero | Now | Was |
+| --- | --- | --- |
+| Rise (the keyword) | ... then destroy it, **or put it on the bottom of your deck** | then destroy it |
+| Gentleman Ghost (2) | +2 Power. Rise. **Needs no discard to rise.** | +1 Power. Rise. |
+| Resurrection (5) | +2 Power. You may play a card with Rise **from your Crypt**, then return it there. | +1 for each Rise card in your pile (up to +4) |
+| Hawkman | +1 for each card played from your pile; **the first each turn draws** | +1 each |
+| The Black Racer | **+1 for each card you own destroyed on your turn**; the first draws | the first draws |
+| Cyborg (revised only) | Super Power: +1. **A Super Power and an Equipment** both played: draw a card. | an Equipment: draw |
+
+Rulings: Resurrection's picker shows only your own Crypt (`bnResurrection` in the Crypt picker); a card played from a
+Crypt doesn't count for Hawkman. Cyborg's card comes when the second lane is played, either order.
+
 ## Keywords
 
 | Keyword | Rule |
 | --- | --- |
 | **Surveil N** | Look at the top N cards of your deck. Put any of them into your discard pile and the rest back on top in any order. |
 | **Threshold —** | If your discard pile has 7 or more cards, the card also does this (Sector 666: 5, for its owner). |
-| **Rise** | On your turn, you may discard a card from your hand to play this from your discard pile. Then destroy it. |
+| **Rise** | On your turn, you may discard a card from your hand to play this from your discard pile. Then destroy it, or put it on the bottom of your deck (#276). |
 
 Rulings:
 
@@ -178,8 +197,9 @@ Rulings:
   count. Cards played this turn are not in the pile (they go there at the end of the turn).
 - **Rise** is a choice on your turn, like playing a card: pick the Rise card in your discard pile, then the card to
   discard from your hand. The discard is a discard from your hand ("when you discard this" goes off). The risen card is
-  destroyed once its effect is done: to your Crypt, or flipped if it's a Black Lantern front. A card played from the
-  pile counts as played (Batman, Green Lantern, the Locations).
+  destroyed once its effect is done, or goes to the bottom of your deck: its player picks (an option, after any
+  choice its effect asks; #276). Destroyed, it goes to your Crypt, or flips if it's a Black Lantern front. Gentleman
+  Ghost rises with no discard. A card played from the pile counts as played (Batman, Green Lantern, the Locations).
 - **"Play from your discard pile"** (Hawkman, The Black Racer, The Lazarus Pit) counts Rise, Phantom Stranger, Restless Spirit,
   Necromancy, Black Hand; not cards played from a Crypt.
 - **"When you discard this from your hand"** goes off on any turn, from any discard from the hand (a card's choice, an
@@ -204,9 +224,9 @@ avoids it.
 | Hero | Role | Ability |
 | --- | --- | --- |
 | The Atom | Fill | +1 Power for each card you put into your discard pile by surveilling during your turn. |
-| Hawkman | Come back | +1 Power for each card you play from your discard pile during your turn. |
+| Hawkman | Come back | +1 Power for each card you play from your discard pile during your turn. The first time you do each turn, draw a card (#276). |
 | Star Sapphire | Benefit | The first time you play a card during each of your turns while your discard pile has 7 or more cards, +2 Power. |
-| The Black Racer | Want to be there | The first time a card you own is destroyed during each of your turns, draw a card. |
+| The Black Racer | Want to be there | +1 Power for each card you own that is destroyed during your turn. The first time one is each turn, draw a card (#276). |
 | Nightwing | Heroes (revised only, #272) | +1 Power for each Hero you play during your turn. |
 | Black Canary | Attacks (revised only, #272) | +2 Power for each card with an Attack you play during your turn. The first time you do each turn, draw a card. |
 

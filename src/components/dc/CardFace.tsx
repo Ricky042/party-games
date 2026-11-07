@@ -220,7 +220,7 @@ function Reminders({ card }: { card: CardFaceData }) {
   const lines: [string, string][] = []
   if (/[Ss]urveil/.test(t)) lines.push(['Surveil N:', 'look at the top N cards of your deck. Put any into your discard pile, the rest back on top in any order.'])
   if (/Threshold/.test(t)) lines.push(['Threshold:', `if your discard pile has ${card.threshold?.line ?? 7} or more cards, this also happens.`])
-  if (/\bRise\./.test(t)) lines.push(['Rise:', 'on your turn, discard a card from your hand to play this from your discard pile. Then destroy it.'])
+  if (/\bRise\./.test(t)) lines.push(['Rise:', 'on your turn, discard a card from your hand to play this from your discard pile. Then destroy it, or put it on the bottom of your deck.'])
   if (/Crypt/.test(t)) lines.push(['Crypt:', 'the face-up cards each player has lost. They still count for VP.'])
   if (!lines.length) return null
   return (

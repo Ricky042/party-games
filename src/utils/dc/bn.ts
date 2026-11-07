@@ -2,11 +2,12 @@
 // graveyard set. It plays by the base set's rules (base.ts), which call in here for what the expansion adds:
 //   the Crypt (a player's destroyed cards stay theirs and score; a Weakness goes back to its stack), Black Lantern
 //   backs (a front destroyed flips into its owner's hand), Surveil, Threshold, Rise (an ability on the screen: discard
-//   a card from your hand to play a Rise card from your discard pile, then it's destroyed), "when you discard this",
+//   a card from your hand to play a Rise card from your discard pile, then it's destroyed or put on the bottom of the
+//   deck, its player's pick, #276), "when you discard this",
 //   the heroes (The Atom, Hawkman, Star Sapphire, The Black Racer), the Locations, each card's effect, its First Appearances and the
 //   hero draft (the first to pick plays last).
 // What it remembers of a turn is in `turn.mem` (keys with '#' written '_' for Firebase): `pile` (cards played from the
-// discard pile), `mera`, `deadman`, `pit`, `coast` (each once a turn), `lasso` (the revised Lasso of Truth's uses).
+// discard pile), `mera`, `deadman`, `hawk`, `pit`, `coast` (each once a turn), `lasso` (the revised Lasso of Truth's uses).
 import type { DcAnswer, DcCont, DcLogEntry, DcOp, DcState } from '../../types/dc'
 import { BN_REVISED, revisedIn } from '../../data/dcBnRevised'
 import { dcHero, heroesIn } from '../../data/dcCards'
@@ -68,11 +69,17 @@ export function bnBuried(st: DcState, pid: string, inst: string, from?: DcLogEnt
   return true
 }
 
-/** The Black Racer: the first time a card pid owns is destroyed on their turn, a card. */
+/** The Black Racer: +1 Power each time a card pid owns is destroyed on their turn, and the first time, a card (#276). */
 export function bnDestroyed(st: DcState, pid: string, inst: string, from?: DcLogEntry['from']) {
   if (!st.bn || !pid || from === 'lineUp' || from === 'mainDeck' || !ownTurn(st, pid)) return
-  if (heroOn(st, pid, 'bnBlackRacer') && first(st, 'deadman')) drawAfter(st, pid, inst)
+  if (!heroOn(st, pid, 'bnBlackRacer')) return
+  gain(st, pid, 1)
+  if (first(st, 'deadman')) drawAfter(st, pid, inst)
 }
+
+/** Gentleman Ghost rises without a discard (#276). */
+const FREE_RISE = new Set(['bnGentlemanGhost'])
+export const risesFree = (inst: string) => FREE_RISE.has(baseId(inst))
 
 /** pid discarded `inst` from their hand (on any turn): the cards that want to be discarded. */
 export function bnDiscarded(st: DcState, pid: string, inst: string) {
@@ -89,14 +96,17 @@ export function bnPlayed(st: DcState, pid: string) {
   if (heroOn(st, pid, 'bnStarSapphire') && threshold(st, pid) && first(st, 'mera')) turnOf(st).power += 2
 }
 
-/** Play a card from pid's discard pile; afterwards it's destroyed, or goes to the bottom of the deck (Restless Spirit).
- *  Hawkman and The Lazarus Pit count it. The ops to queue, in order. */
-function fromPile(st: DcState, pid: string, inst: string, after: 'destroy' | 'bottom'): DcOp[] {
+/** Play a card from pid's discard pile; afterwards it's destroyed, goes to the bottom of the deck (Restless Spirit),
+ *  or, risen, its player picks which (`rose`, #276). Hawkman and The Lazarus Pit count it. The ops to queue, in order. */
+function fromPile(st: DcState, pid: string, inst: string, after: 'destroy' | 'bottom' | 'rose'): DcOp[] {
   if (!remove(P(st, pid).discard, inst)) return []
   turnOf(st).played.push(inst)
   log(st, 'replay', pid, inst)
   bump(st, 'pile')
-  if (heroOn(st, pid, 'bnHawkman')) gain(st, pid, 1)
+  if (heroOn(st, pid, 'bnHawkman')) {
+    gain(st, pid, 1)
+    if (ownTurn(st, pid) && first(st, 'hawk')) drawAfter(st, pid, inst)
+  }
   const pit = locationOf(st, pid, 'bnLazarusPit')
   if (pit && first(st, 'pit')) { gain(st, pid, 2); log(st, 'ongoing', pid, pit) }
   return [{ k: 'play', pid, inst }, { k: 'cont', cont: { card: '_bn', step: after, by: pid, data: { inst } } }]
@@ -124,20 +134,28 @@ export function bnAbilities(st: DcState, pid: string): DcAbility[] {
   if (!st.bn || !canAct(st, pid)) return []
   const p = P(st, pid)
   return [...new Set(p.discard)].filter(c => hasRise(st, c))
-    .map(c => ({ key: `rise:${c}`, source: c, label: `Rise: discard a card to play ${cardOf(c).name}`, ready: p.hand.length > 0 }))
+    .map(c => risesFree(c)
+      ? { key: `rise:${c}`, source: c, label: `Rise: play ${cardOf(c).name}`, ready: true }
+      : { key: `rise:${c}`, source: c, label: `Rise: discard a card to play ${cardOf(c).name}`, ready: p.hand.length > 0 })
 }
 
 /** `rise:<inst>` asks which card pays; `rise:<inst>|<pay>` (the screen's pay step, design 3c) pays with that card at
- *  once, so backing out of the pay step never leaves a question open. */
+ *  once, so backing out of the pay step never leaves a question open. A card that rises free (Gentleman Ghost) is
+ *  played at once. */
 export function activateBnAbility(st: DcState, pid: string, key: string): DcState | null {
   const [base, pay] = key.split('|')
   const a = bnAbilities(st, pid).find(x => x.key === base)
   if (!a || !a.ready || !base.startsWith('rise:')) return null
   const s: DcState = clone(st)
+  if (risesFree(a.source)) {
+    s.queue.unshift(...fromPile(s, pid, a.source, 'rose'))
+    run(s)
+    return s
+  }
   if (pay) {
     if (!P(s, pid).hand.includes(pay)) return null
     discardCard(s, pid, pay)
-    s.queue.unshift(...fromPile(s, pid, a.source, 'destroy'))
+    s.queue.unshift(...fromPile(s, pid, a.source, 'rose'))
     run(s)
     return s
   }
@@ -201,7 +219,7 @@ export function draftOf(st: DcState): { order: string[]; picking: string | null 
 
 /** The cards whose effect is only Power or a draw: the base set's table takes them. */
 export const BN_SIMPLE: Record<string, { power?: number; draw?: number }> = {
-  bnGentlemanGhost: { power: 1 }, bnUndyingWill: { draw: 1 }, bnBlackMask: { power: 1 }, bnSpectralChill: { power: 1 },
+  bnGentlemanGhost: { power: 2 }, bnUndyingWill: { draw: 1 }, bnBlackMask: { power: 1 }, bnSpectralChill: { power: 1 },
   bnCountVertigo: { power: 2 }, bnGraveChill: { power: 2 }, bnWhiteLanternRing: { power: 1 }, bnDove: { power: 2 },
   bnMartianManhunter: { power: 2, draw: 1 }, bnBlMaxLord: { power: 4 },
   bnLazarusPit: {}, bnCoastCity: {}, bnSector666: {},
@@ -303,9 +321,23 @@ export function bnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAns
       const c = picked(cont, answers, by)[0]
       if (!c || !inst || !p?.discard.includes(inst)) return true
       discardCard(st, by, c)
-      st.queue.unshift(...fromPile(st, by, inst, 'destroy'))
+      st.queue.unshift(...fromPile(st, by, inst, 'rose'))
       return true
     }
+    // a risen card, its effect done: destroyed, or to the bottom of the deck, its player's pick (#276)
+    case '_bn/rose': {
+      if (!inst || !st.turn?.played.includes(inst)) return true
+      const flips = !!cardOf(inst).blBack
+      ask(st, baseId(inst), by, { [by]: {
+        kind: 'option', min: 1, max: 1, cards: [], show: [inst],
+        text: `${cardOf(inst).name} rose. Destroy it${flips ? ' (it flips to its Black Lantern side, into your hand)' : ' (to your Crypt)'}, or put it on the bottom of your deck?`,
+        options: [{ id: 'destroy', label: flips ? 'Destroy: it flips' : 'Destroy: to your Crypt' }, { id: 'bottom', label: 'Bottom of your deck' }],
+      } }, next('risen'))
+      return true
+    }
+    case '_bn/risen':
+      st.queue.unshift({ k: 'cont', cont: { card: '_bn', step: optionOf(cont, answers, by) === 'bottom' ? 'bottom' : 'destroy', by, data: { inst } } })
+      return true
     case '_bn/destroy':
       if (st.turn && inst && remove(st.turn.played, inst)) destroy(st, by, inst, 'played')
       return true
@@ -408,6 +440,7 @@ export function bnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAns
         'Nekron: play up to two cards from any players\' Crypts. They go back there.', 'play2', 'PLAY')
       return true
     case 'bnKidEternity/play2':
+    case 'bnResurrection/play2':
     case 'bnBookOfTheBlack/play2':
     case 'bnNekron/play2':
       for (const c of [...picked(cont, answers, by)].reverse()) playBorrowed(st, by, c)
@@ -460,7 +493,11 @@ export function bnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAns
       return true
     case 'bnLifeDrain/play': power(th ? 4 : 1); return true
     case 'bnBlueLanternRing/play': power(2); if (th) draw(st, by, 1, inst); return true
-    case 'bnResurrection/play': power(Math.min(4, mine('discard').filter(c => hasRise(st, c)).length)); return true
+    // #276: was +1 for each Rise card in the pile, which rising emptied; now the payoff for having risen them
+    case 'bnResurrection/play':
+      power(2)
+      choose((p?.crypt ?? []).filter(c => hasRise(st, c)), 0, 1, 'Resurrection: you may play a card with Rise from your Crypt. It goes back there.', 'play2', 'PLAY')
+      return true
     case 'bnLyssaDrak/play': power(3); if (th) draw(st, by, 2, inst); return true
     case 'bnNecromancy/play':
       power(2)

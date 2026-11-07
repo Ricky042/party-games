@@ -94,7 +94,11 @@ function play(st: DcState, pid: string, inst: string) {
   }
   if (heroOn(st, pid, 'cyborg')) {
     if (c.type === 'superPower' && !t.cyborgPower) { t.cyborgPower = true; t.power += 1 }
-    if (c.type === 'equipment' && !t.cyborgDraw) { t.cyborgDraw = true; srcs.push('cyborg') }
+    // Blackest Night, revised (#276): the card only once both a Super Power and an Equipment are played
+    const drawsNow = revisedIn(st)
+      ? t.cyborgPower && (c.type === 'equipment' || t.playedIds.some(id => dcCard(id).type === 'equipment'))
+      : c.type === 'equipment'
+    if (drawsNow && !t.cyborgDraw) { t.cyborgDraw = true; srcs.push('cyborg') }
   }
   if ((c.type === 'superPower' || c.type === 'equipment') && t.highTechOwed) { hiTechAdd = 2 * t.highTechOwed; t.power += hiTechAdd; t.highTechOwed = 0 }
   bnPlayed(st, pid)

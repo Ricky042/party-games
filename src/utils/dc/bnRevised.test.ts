@@ -138,13 +138,14 @@ describe('The base set, revised: the lanes', () => {
 })
 
 describe('The base set, revised: the graveyard', () => {
-  it('Doomsday is +3 and Rises: discard a card to play him from the pile, then he goes to the Crypt', () => {
+  it('Doomsday is +3 and Rises: discard a card to play him from the pile, then he goes to the Crypt (or the bottom of the deck)', () => {
     let st = table({ p0: ['punch#x'] })
     st.players.p0.discard = ['doomsday#0']
     expect(dcAbilities(st, 'p0').map(a => a.key)).toContain('rise:doomsday#0')
     st = activateDcAbility(st, 'p0', 'rise:doomsday#0|punch#x')!
     expect(st.turn!.power).toBe(3)
-    expect(st.players.p0.crypt).toContain('doomsday#0')
+    expect(st.pending?.prompts.p0?.options?.map(o => o.id)).toEqual(['destroy', 'bottom'])
+    expect(answer(st, 'p0', { option: 'destroy' }).players.p0.crypt).toContain('doomsday#0')
   })
   it('Mera: +4 with an empty pile, +3 at Threshold, +2 otherwise', () => {
     expect(play(table({ p0: ['mera#0'] }), 'mera#0').turn!.power).toBe(4)
@@ -268,6 +269,27 @@ describe('The base set, revised: The Flash, Green Lantern and the speed lane (#2
     st.players.p0.hero = 'greenLantern'
     // Kid Flash 0, Kick 2, Super Speed 1 (+3), Catwoman 3 (+1), Kick 2 (a name already played)
     expect(play(st, 'kidFlash#0', 'kick#0', 'superSpeed#0', 'catwoman#0', 'kick#1').turn!.power).toBe(0 + 2 + 1 + 3 + 3 + 1 + 2)
+  })
+  it('Cyborg (#276): an Equipment draws only once a Super Power is played too, in either order; as printed, alone', () => {
+    // an Equipment alone: no card
+    const eq = table({ p0: ['capeAndCowl#0'] })
+    eq.players.p0.hero = 'cyborg'
+    expect(play(eq, 'capeAndCowl#0').players.p0.hand).toHaveLength(0)
+    // Equipment, then a Kick: +1, and the card comes with the Kick
+    const both = table({ p0: ['capeAndCowl#0', 'kick#0'] })
+    both.players.p0.hero = 'cyborg'
+    const a = play(both, 'capeAndCowl#0', 'kick#0')
+    expect(a.turn!.power).toBe(2 + 2 + 1)
+    expect(a.players.p0.hand).toHaveLength(1)
+    // Kick, then Equipment: the same
+    const b = play({ ...both, players: { ...both.players } }, 'kick#0', 'capeAndCowl#0')
+    expect(b.players.p0.hand).toHaveLength(1)
+    // as printed, the Equipment alone draws
+    for (const printed of [false, true]) {
+      const st: DcState = printed ? { ...table({ p0: ['capeAndCowl#0'] }), bnPrinted: true } : table({ p0: ['capeAndCowl#0'] }, false)
+      st.players.p0.hero = 'cyborg'
+      expect(play(st, 'capeAndCowl#0').players.p0.hand).toHaveLength(1)
+    }
   })
   it('as printed (the base game, or PRINTED): The Flash makes no Power, Green Lantern stops at +3', () => {
     for (const printed of [false, true]) {
