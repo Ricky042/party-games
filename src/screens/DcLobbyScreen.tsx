@@ -44,7 +44,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
     if (next) await updateRoomPaths(dcPatch(gs, next))
   }
   // the base set's: Blackest Night shuffled in (always drafted), and the hero draft
-  async function chooseBase(o: { bn?: boolean; draft?: boolean; printed?: boolean }) {
+  async function chooseBase(o: { bn?: boolean; wol?: boolean; draft?: boolean; printed?: boolean }) {
     if (!gs || !dcAmHost) return
     const next = setDcBaseOptions(gs, o)
     if (next) await updateRoomPaths(dcPatch(gs, next))
@@ -89,7 +89,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
   // HERO DRAFT and OPEN ROOM switches, then the seats in two columns
   const tight = viewH() < 700
   const draftOn = !!gs.draft && !jld
-  const added = gs.bn ? 1 : 0
+  const added = (gs.bn ? 1 : 0) + (gs.wol ? 1 : 0)
   return (
     <DcNight.Provider value={jld}>
     <DcFrame>
@@ -139,7 +139,9 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
             <AddOn name="BLACKEST NIGHT" line="The dead rise. Your discard pile is a second hand." added={!!gs.bn} tight={tight} readOnly={!dcAmHost}
               onToggle={() => void chooseBase({ bn: !gs.bn })}
               extra={gs.bn ? <BaseCards tight={tight} printed={!!gs.bnPrinted} readOnly={!dcAmHost} onPick={printed => void chooseBase({ printed })} /> : undefined} />
-            <AddOn name="TASK FORCE X" line="Everyone is expendable." soon tight={tight} />
+            {/* War of Light, in the slot Task Force X was kept for: played alone, so it and Blackest Night take each other out */}
+            <AddOn name="WAR OF LIGHT" line="Every Corps at war. Played on its own." added={!!gs.wol} tight={tight} readOnly={!dcAmHost}
+              onToggle={() => void chooseBase({ wol: !gs.wol })} />
             <AddOn name="LEGION OF DOOM" line="The Hall of Doom votes." soon tight={tight} />
             <AddOn name="APOKOLIPS" line="Darkseid’s law binds everyone." soon tight={tight} />
           </div>

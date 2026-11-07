@@ -13,6 +13,8 @@ import { BN_MAIN_DECK, BN_SUPER_VILLAINS } from '../../data/dcBnCards'
 import { BN_DEFENSES, BN_SIMPLE, bnBegan, bnBump, bnBuried, bnDestroyed, bnDiscarded, bnMem, bnPlayed, bnStays, bnStep, startDraft } from './bn'
 import { revisedPlayed, revisedPrice, revisedStep } from './bnRevised'
 import { revisedIn } from '../../data/dcBnRevised'
+import { wolBegan, wolBuried, wolDefends, wolDestroyed, wolDiscarded, wolLingers, wolPlayed, wolSetup, wolStep } from './wol'
+import { wlInfo } from '../../data/dcWolCards'
 import type { DcBuy } from './core'
 
 /** Ra's al Ghul and seven others */
@@ -26,6 +28,8 @@ export const SUPER_VILLAINS_IN_GAME = 8
  *  Super-Villains in with three of the base set's, adds its heroes and gives each player a Crypt. With the draft on
  *  (HERO DRAFT in the lobby) the heroes are drafted instead of dealt (bn.ts), and the draft decides who goes first. */
 function setup(s: DcState) {
+  // War of Light is a set of its own: its own main deck, Super-Villains and heroes (wol.ts)
+  if (s.wol) return wolSetup(s)
   const ids = s.seatOrder
   const drafting = !!s.draft
   // dealt: from the base set's seven and the added expansion's heroes (the base set alone deals as it always has)
@@ -102,6 +106,7 @@ function play(st: DcState, pid: string, inst: string) {
   }
   if ((c.type === 'superPower' || c.type === 'equipment') && t.highTechOwed) { hiTechAdd = 2 * t.highTechOwed; t.power += hiTechAdd; t.highTechOwed = 0 }
   bnPlayed(st, pid, inst)
+  wolPlayed(st, pid, inst)
 
   t.playedIds.push(c.id)
   t.playedInsts.push(inst)
@@ -145,6 +150,8 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
   const p = by ? P(st, by) : undefined
   const key = `${cont.card}/${cont.step}`
 
+  // War of Light's cards, its First Appearances and its Attacks' hits (wol.ts)
+  if (st.wol && wolStep(st, cont, answers)) return
   // a Blackest Night game plays half the base set revised (bnRevised.ts); the rest as printed
   if (revisedStep(st, cont, answers)) return
   if (cont.step === 'play' && SIMPLE[cont.card]) {
@@ -536,11 +543,12 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
         if (id === 'superSpeed' || id === 'capeAndCowl') drawLogged(st, f, 2, d)
         else if (id === 'lassoOfTruth') drawLogged(st, f, 1, d)
         else if (id === 'bulletproof') { drawLogged(st, f, 1, d); bullet.push(f) }
-        else if (BN_DEFENSES.has(id)) more.push([f, d])
+        else if (BN_DEFENSES.has(id) || wlInfo(id)?.defend) more.push([f, d])
       }
       for (const f of hits) log(st, 'hit', f, (cont.data?.cardId as string) ?? '')
       const next: DcCont = { card: cont.data?.cardId as string, step: cont.data?.step as string, by, data: { ...(cont.data ?? {}), hits, answers: {} } }
       // Blackest Night's Defenses that surveil or take a card back, one defender after another, before the hit
+      if (more.length && st.wol) return wolDefends(st, more, next)
       if (more.length) return void st.queue.unshift({ k: 'cont', cont: { card: '_bn', step: 'defend', by, data: { list: more, i: 0, after: next } } })
       if (!bullet.length) return void st.queue.unshift({ k: 'cont', cont: next })
       return ask(st, 'bulletproof', by, Object.fromEntries(bullet.map(f => [f, {
@@ -819,7 +827,13 @@ function price(st: DcState, b: DcBuy): number | null {
 }
 
 export const BASE_RULES: DcRules = {
-  setup, play, step, defeated, drew, endTurn: endTurnStep, discarded: bnDiscarded, buried: bnBuried, destroyedBy: bnDestroyed, began: bnBegan, staysInPlay: bnStays,
+  setup, play, step, defeated, drew, endTurn: endTurnStep, staysInPlay: bnStays,
+  // Blackest Night's, or War of Light's (each checks its own flag)
+  discarded: (st, pid, inst, from) => { bnDiscarded(st, pid, inst, from); wolDiscarded(st, pid, inst, from) },
+  buried: (st, pid, inst, from) => bnBuried(st, pid, inst, from) || wolBuried(st, pid, inst, from),
+  destroyedBy: (st, pid, inst, from) => { bnDestroyed(st, pid, inst, from); wolDestroyed(st, pid, inst, from) },
+  began: (st, pid) => { bnBegan(st, pid); wolBegan(st, pid) },
+  lingers: wolLingers,
   defenses: (st, pid) => P(st, pid).hand.filter(c => cardOf(c).defense),
   price,
   tieOnCards: false,

@@ -25,8 +25,8 @@ describe('DC motion lab situations', () => {
   for (const sc of SCENARIOS) {
     it(sc.title, () => {
       let st = sc.build()
-      // (Blackest Night's lobby and end situations show those screens)
-      expect(st.phase).toBe(/^bn-lobby/.test(sc.id) ? 'lobby' : sc.id === 'bn-end' ? 'ended' : 'playing')
+      // (Blackest Night's and War of Light's lobby, and the end situation, show those screens)
+      expect(st.phase).toBe(/^(bn|wl)-lobby/.test(sc.id) ? 'lobby' : sc.id === 'bn-end' ? 'ended' : 'playing')
       // (the Rework's draft starts before the first turn, with nothing logged yet)
       if (sc.steps.length) expect(st.logCount).toBeGreaterThan(1)
       sc.steps.forEach((step, i) => {

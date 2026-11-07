@@ -99,7 +99,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
     heroOf: pid => gs?.players[pid]?.hero ?? '',
     nameOf: pid => gs?.players[pid]?.name ?? '',
     night: gs?.set === 'jld',
-    cryptOf: inst => (gs?.bn ? Object.keys(gs.players).find(pid => (gs.players[pid].crypt ?? []).includes(inst)) : undefined),
+    cryptOf: inst => ((gs?.bn || gs?.wol) ? Object.keys(gs.players).find(pid => (gs.players[pid].crypt ?? []).includes(inst)) : undefined),
   })
   // The motion monitor (components/dc/motion/monitor.tsx): in solo test mode, the lab, or with ?dcmotion
   const [watch] = useState(() => (!!lab && lab.monitor !== false) || game.isSoloMode || motionDebug())
@@ -136,7 +136,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
           </Profiler>
         ) : <DcGameBody game={game} motion={motion.api} initialView={lab?.view} takeover={takeover} picks={picks} onLog={openLog} onCovered={setCovered} />}
         {/* Blackest Night's flips: inside the motion root, whose animations they use */}
-        {gs?.bn ? <BnFlips gs={gs} me={me} /> : null}
+        {(gs?.bn || gs?.wol) ? <BnFlips gs={gs} me={me} /> : null}
       </MotionRoot>
       {gs ? <TableNews gs={gs} me={me} takeover={takeover} picks={picks} motionLeft={motion.api.timeLeft} /> : null}
       {/* not over the hero draft: it has no seats for the bubbles and the tip to point at */}
@@ -443,7 +443,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     // Seal mode just ended: the rack, decided here so that what follows (its draw) is measured on it, not on your hand
     if (promptWas && sealModeKey.current === promptWas && gs?.turn?.pid === me) setView('rack')
     // ... and Blackest Night's, after a Rise: the card comes back to the hand and is played before it asks (#269)
-    const risen = !!gs?.bn && gs.log.slice(-4).some(e => e.kind === 'replay' && e.by === me)
+    const risen = !!(gs?.bn || gs?.wol) && gs.log.slice(-4).some(e => e.kind === 'replay' && e.by === me)
     if (promptKey && (gs?.set === 'jld' || risen) && promptWaitsForPlay(gs!.log, me)) setHoldPrompt(promptKey)
   }
   useEffect(() => {
@@ -640,7 +640,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
 
   // Blackest Night (SPEC §5, Threshold on): when yours comes on, each Threshold tag in your hand turns gold, 60 apart,
   // once the gauge has flooded; `thFlash` holds while that plays
-  const thOn = !!gs?.bn && !!gs.turn && threshold(gs, me)
+  const thOn = !!(gs?.bn || gs?.wol) && !!gs.turn && threshold(gs, me)
   const thWas = useRef(thOn)
   const [thFlash, setThFlash] = useState(false)
   useEffect(() => {
@@ -734,7 +734,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       ...(gs.players[id]?.hero ? { hero: heroName(gs.players[id].hero), heroId: gs.players[id].hero } : {}) }))
     const takenBy: Record<string, string> = Object.fromEntries(gs.seatOrder.filter(id => gs.players[id].hero).map(id => [gs.players[id].hero, id === me ? 'You' : gs.players[id].name]))
     const pool = draftPool(gs)
-    const heroes = pool.map(id => ({ id, name: heroName(id), text: heroText(id), ...(id.startsWith('bn') ? { bn: true } : {}), ...(takenBy[id] ? { takenBy: takenBy[id] } : {}) }))
+    const heroes = pool.map(id => ({ id, name: heroName(id), text: heroText(id), ...(id.startsWith('bn') ? { bn: true } : {}), ...(id.startsWith('wl') ? { wl: true } : {}), ...(takenBy[id] ? { takenBy: takenBy[id] } : {}) }))
     const note = `${pool.length} heroes for ${n} players · one goes back in the box`
     const picker = d.picking ? (gs.players[d.picking]?.name ?? '') : ''
     const mineHero = p0?.hero ? heroName(p0.hero) : ''
@@ -764,7 +764,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const face = (owner: string, inst: string) => (rework ? rwFace(gs, owner, inst) : faceOf(inst))
   /** your own hand's tiles: Blackest Night's Threshold tags go gold while yours is on, and show your line when it isn't 7 */
   const thTagged = thFlash ? p.hand.filter(c => /Threshold —/.test(cardOf(c).text)) : []
-  const myHandFace = (inst: string) => (gs.bn ? { ...face(me, inst), threshold: { on: threshold(gs, me), line: thresholdLine(gs, me),
+  const myHandFace = (inst: string) => ((gs.bn || gs.wol) ? { ...face(me, inst), threshold: { on: threshold(gs, me), line: gs.wol ? 7 : thresholdLine(gs, me),
     ...(thTagged.includes(inst) ? { flash: 600 + 60 * thTagged.indexOf(inst) } : {}) } } : face(me, inst))
 
   // ── Pieces every view uses ──
@@ -777,7 +777,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     key: inst + '@' + i, card: face(t.pid, inst),
     ...(jld && !t.played.includes(inst) && !t.borrowed.some(b => b.inst === inst) && (gs.players[t.pid]?.scorePile.includes(inst) || gs.destroyed.includes(inst)) ? { gone: true } : {}),
     // Blackest Night: a card that went to a Crypt from the table (risen, then destroyed; played from a Crypt and back)
-    ...(gs.bn && !t.played.includes(inst) && Object.values(gs.players).some(pl => pl.crypt?.includes(inst)) ? { gone: true } : {}),
+    ...((gs.bn || gs.wol) && !t.played.includes(inst) && Object.values(gs.players).some(pl => pl.crypt?.includes(inst)) ? { gone: true } : {}),
   }))
   // Justice League Dark's rack: the stacks row (also under Seal mode), and how far Surges have grown the Line-Up
   const rackStacks = () => ({
@@ -804,7 +804,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const top = gs.superVillains[0]
     return {
       slots: gs.lineUp.map((c, i) => {
-        if ((rework || gs.bn) && c) {
+        if ((rework || (gs.bn || gs.wol)) && c) {
           // the Rework: the price after pips and discounts, on the card's cost box (Blackest Night: Lasso of Truth's)
           const price = priceOf(gs, { from: 'lineUp', inst: c }) ?? cardOf(c).cost
           return { kind: 'card' as const, card: { ...faceOf(c), cost: price }, affordable: mine && price <= t.power, need: price - t.power }
@@ -1230,8 +1230,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       </>} />
   )
   // the Rework: Locations and Deployed cards in front of you, Rituals set aside, and Transform / Clear the Pack as abilities
-  const bnUses = gs.bn && myTurn ? dcAbilities(gs, me).filter(a => !a.key.startsWith('rise:')) : []
-  const myChips = jld ? chipsOf(false) : gs.bn && bnUses.length ? (
+  const bnUses = (gs.bn || gs.wol) && myTurn ? dcAbilities(gs, me).filter(a => !a.key.startsWith('rise:')) : []
+  const myChips = jld ? chipsOf(false) : (gs.bn || gs.wol) && bnUses.length ? (
     <LocationChips locations={locations} onOpen={openLocation} label={['IN FRONT', 'OF YOU']}
       before={bnUses.map(a => <AbilityChip key={a.key} a={a} onUse={key => { motion.finish(); void save(s => activateDcAbility(s, me, key)) }} />)} />
   ) : rework ? (
@@ -1548,7 +1548,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const c = zoom.inst
     const inHand = zoom.from === 'hand' && p.hand.includes(c)
     const inLine = zoom.from === 'lineUp' && gs.lineUp.includes(c)
-    const cost = (rework || gs.bn) && inLine ? priceOf(gs, { from: 'lineUp', inst: c }) ?? cardOf(c).cost : cardOf(c).cost
+    const cost = (rework || (gs.bn || gs.wol)) && inLine ? priceOf(gs, { from: 'lineUp', inst: c }) ?? cardOf(c).cost : cardOf(c).cost
     const isKick = zoom.from === 'kick'
     const isSv = zoom.from === 'superVillain' && gs.superVillains[0] === c && gs.svFaceUp
     const price = isSv ? superVillainCost(gs) ?? cost : cost
@@ -1617,7 +1617,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       { id: 'deck', label: 'Deck', cards: group(p.deck), note: 'Your deck, in no order: what’s left to draw before the next shuffle.' },
       ...(p.underHero.length ? [{ id: 'under', label: 'Under hero', cards: group(p.underHero), note: 'Atrocitus put these under your hero. They go back on top of your deck when he’s defeated.' }] : []),
       // Blackest Night (frame 8a): your Crypt, as it died, and its VP
-      ...(gs.bn ? [{ id: 'crypt', label: 'Crypt', cards: group(p.crypt ?? []),
+      ...((gs.bn || gs.wol) ? [{ id: 'crypt', label: 'Crypt', cards: group(p.crypt ?? []),
         note: 'A Weakness you destroy goes back to its stack, not here. Kid Eternity, Book of the Black and Nekron can play from any player’s Crypt.',
         caption: (
           <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', background: color.white, border: '2px solid ' + color.ink, boxShadow: '3px 3px 0 ' + color.ink }}>
@@ -1663,7 +1663,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       <PlayerView seats={seats} name={q.name} hero={(q.hero || undefined) as HeroId | undefined} heroName={heroName(q.hero)} ability={heroText(q.hero)} frozen={!!q.heroDown}
         deck={q.deck.length} hand={q.hand.length} discard={q.discard.length} locations={q.locations.map(l => faceOf(l))} discardTop={top ? faceOf(top) : null}
         scorePile={jld ? { cards: q.scorePile.map(c => faceOf(c)), vp: vpOf(q.scorePile) } : undefined}
-        {...(gs.bn ? { bn: { crypt: (q.crypt ?? []).map(c => faceOf(c)), line: thresholdLine(gs, sheet.pid) } } : {})}
+        {...((gs.bn || gs.wol) ? { bn: { crypt: (q.crypt ?? []).map(c => faceOf(c)), line: thresholdLine(gs, sheet.pid) } } : {})}
         onCard={id => { const inst = [...q.locations, ...q.discard, ...q.scorePile, ...(q.crypt ?? [])].find(c => baseId(c) === id); if (inst) setZoom({ inst, from: 'look' }) }}
         onBack={() => setSheet(null)} mute={muteRow(sheet.pid)} />
     )
@@ -1696,7 +1696,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         }} />
     )
     // Blackest Night: Rise's pay step (3c), from the discard pile's RISE
-    if (risePay && gs.bn) {
+    if (risePay && (gs.bn || gs.wol)) {
       const src = faceOf(risePay.inst, false)
       return (
         <RisePayView source={src} does={riseDoes(risePay.inst)} pile={p.discard.length} selected={risePay.sel}
@@ -1714,7 +1714,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         discardTop={p.discard.length ? faceOf(p.discard[p.discard.length - 1]) : null} rackNew={jld ? rackNew : 0}
         locations={locations} onLocation={openLocation} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo}
         underHero={underCards} onUnder={readUnder} handScroll={handScroll}
-        pileRail={gs.bn ? <PileRail discard={p.discard.length} line={thresholdLine(gs, me)} rise={p.discard.filter(c => hasRise(gs, c, me)).length} crypt={(p.crypt ?? []).length}
+        pileRail={(gs.bn || gs.wol) ? <PileRail discard={p.discard.length} line={thresholdLine(gs, me)} rise={p.discard.filter(c => hasRise(gs, c, me)).length} crypt={(p.crypt ?? []).length}
           onPile={() => setPileOpen(true)} onCrypt={() => setSheet({ kind: 'piles', tab: 'crypt' })} /> : undefined} />
     )
     // The page you're turning to slides over the one you're leaving, which stays drawn underneath (taps off) until it's
@@ -1727,7 +1727,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         <div key="page" data-dc="page" style={{ position: 'relative', zIndex: 1, boxShadow: under ? '0 0 22px rgba(0,0,0,.45)' : undefined }}>
           {view === 'rack' ? rackEl : handEl}
         </div>
-        {pileOpen && gs.bn ? (
+        {pileOpen && (gs.bn || gs.wol) ? (
           <DiscardSheet cards={[...p.discard].map(c => ({ key: c, card: faceOf(c) }))} line={thresholdLine(gs, me)} mine canRise={myTurn && can} handCount={p.hand.length} free={key => risesFree(key, gs)} rises={key => hasRise(gs, key, me)}
             onRise={key => {
               // Gentleman Ghost needs no discard (#276): no pay step, it rises at once

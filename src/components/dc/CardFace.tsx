@@ -19,7 +19,7 @@ function Sides({ card, ink }: { card: CardFaceData; ink: string }) {
   return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, flex: 'none' }}><TwoSidesMark size={11} color={ink} />{card.bl.side === 'back' ? 'BL side' : '2 sides'}</span>;
 }
 
-const hasRise = (card: CardFaceData) => (card.id.startsWith('bn') || !!card.revised?.rise) && /\bRise\./.test(card.text);
+const hasRise = (card: CardFaceData) => (card.id.startsWith('bn') || card.id.startsWith('wl') || !!card.revised?.rise) && /\bRise\./.test(card.text);
 
 /** Blackest Night's revised base set (our own mark, the user's ask, #270): a lantern-violet corner folded down at the
  *  top right of the text, an ink crease, no words (tiles, rows, minis). */
@@ -184,7 +184,9 @@ export function CardText({ text, gap = '0.45em', style, threshold }: { text: str
  *  Threshold — an ink tag (gold with a tick while on, on your own hand; with the line when it isn't 7), Surveil N bold
  *  with the eye, "When you discard this from your hand," a white tag. An ability's word after one ("Threshold —
  *  Attack:") is set off as at a line's start. */
-const BN_TOKEN = /(When you discard this from your hand,|Threshold —|Madness —|Haunt —|\bRise\.|[Ss]urveil \d\.?|\b(?:Attack|Defense|Ongoing):)/
+// War of Light's own keywords (Fallen —, Reborn —, Tide N —, Linger.) are set as an ability's word until design draws
+// their tags (docs/briefs/wl-design.md)
+const BN_TOKEN = /(When you discard this from your hand,|Threshold —|Madness —|Haunt —|\bRise\.|[Ss]urveil \d\.?|\b(?:Attack|Defense|Ongoing):|Fallen —|Reborn —|Tide \d —|\bLinger\.)/
 function keywordTags(line: string, th?: CardFaceData['threshold']): React.ReactNode {
   if (!BN_TOKEN.test(line)) return line
   const tag = (bg: string, fg: string, extra: React.CSSProperties = {}): React.CSSProperties => ({
@@ -220,13 +222,18 @@ function keywordTags(line: string, th?: CardFaceData['threshold']): React.ReactN
 /** The full cover's reminders (Blackest Night only, never on tiles, rows or minis): a dashed rule, then one line per
  *  keyword the card has. */
 function Reminders({ card }: { card: CardFaceData }) {
-  if (!card.id.startsWith('bn') && !card.revised) return null
+  const wl = card.id.startsWith('wl')
+  if (!card.id.startsWith('bn') && !card.revised && !wl) return null
   const t = card.text
   const lines: [string, string][] = []
   if (/[Ss]urveil/.test(t)) lines.push(['Surveil N:', 'look at the top N cards of your deck. Put any into your discard pile, the rest back on top in any order.'])
-  if (/Threshold/.test(t)) lines.push(['Threshold:', `if your discard pile has ${card.threshold?.line ?? 7} or more cards, this also happens.`])
+  if (/Threshold/.test(t)) lines.push(['Threshold:', wl ? 'if your discard pile has more cards than your deck, this also happens.' : `if your discard pile has ${card.threshold?.line ?? 7} or more cards, this also happens.`])
   if (/\bRise\./.test(t)) lines.push(['Rise:', 'on your turn, discard a card from your hand to play this from your discard pile. Then destroy it.'])
-  if (/Madness —/.test(t)) lines.push(['Madness:', 'when this is discarded from your hand or the top of your deck during your turn, this happens.'])
+  if (/Madness —/.test(t)) lines.push(['Madness:', wl ? 'when this is discarded from your hand during your turn, this happens.' : 'when this is discarded from your hand or the top of your deck during your turn, this happens.'])
+  if (/Fallen —/.test(t)) lines.push(['Fallen:', 'when this card is destroyed, this happens.'])
+  if (/Reborn —/.test(t)) lines.push(['Reborn:', 'when this card comes back from your Crypt, this happens.'])
+  if (/Tide \d —/.test(t)) lines.push(['Tide N:', 'if N or more cards went from your deck into your discard pile this turn, this also happens.'])
+  if (/\bLinger\./.test(t)) lines.push(['Linger:', 'when your discard pile is shuffled into a new deck, this card stays in your discard pile.'])
   if (/Haunt —/.test(t)) lines.push(['Haunt:', 'while this is in your Crypt, you have this.'])
   if (/Crypt/.test(t)) lines.push(['Crypt:', 'the face-up cards each player has lost. They still count for VP.'])
   if (!lines.length) return null

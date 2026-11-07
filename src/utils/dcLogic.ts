@@ -7,6 +7,7 @@ import { activateDcAbility as activateJld, dcAbilities as jldAbilities } from '.
 import { activateRwAbility, rwAbilities } from './dc/rework'
 import { activateBnAbility, bnAbilities } from './dc/bn'
 import { activateOrAbility, orAbilities } from './dc/origins'
+import { activateWolAbility, wolAbilities } from './dc/wol'
 
 export {
   DC_MAX_PLAYERS, DC_MIN_PLAYERS, HAND_SIZE, LINE_UP_SIZE, UNDO_MAX, dcMaxPlayers,
@@ -33,6 +34,6 @@ export type { OrAction } from './dc/origins'
 
 /** The abilities pid can use now: Justice League Dark's characters and Locations, the Rework's Transforms and its
  *  clearing of the Pack, Blackest Night's Cycling and Flashback. */
-export const dcAbilities = (st: DcState, pid: string) => (st.set === 'origins' ? orAbilities(st, pid) : st.set === 'rework' ? rwAbilities(st, pid) : st.bn ? bnAbilities(st, pid) : jldAbilities(st, pid))
+export const dcAbilities = (st: DcState, pid: string) => (st.set === 'origins' ? orAbilities(st, pid) : st.set === 'rework' ? rwAbilities(st, pid) : st.wol ? wolAbilities(st, pid) : st.bn ? bnAbilities(st, pid) : jldAbilities(st, pid))
 export const activateDcAbility = (st: DcState, pid: string, key: string) =>
-  (st.set === 'origins' ? activateOrAbility(st, pid, key) : st.set === 'rework' ? activateRwAbility(st, pid, key) : st.bn ? activateBnAbility(st, pid, key) : activateJld(st, pid, key))
+  (st.set === 'origins' ? activateOrAbility(st, pid, key) : st.set === 'rework' ? activateRwAbility(st, pid, key) : st.wol ? activateWolAbility(st, pid, key) : st.bn ? activateBnAbility(st, pid, key) : activateJld(st, pid, key))

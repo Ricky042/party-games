@@ -96,7 +96,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
   const rwVillains = gs.seatOrder.length <= 2 ? 6 : gs.seatOrder.length <= 4 ? 8 : 10
   const why = gs.superVillains.length === 0 ? (jld ? ['THE LAST', 'VILLAIN', 'FELL'] : ['ALL ' + (gs.set === 'rework' ? rwVillains : 8), 'VILLAINS', 'DOWN']) : gs.set === 'rework' ? ['THE PACK', 'RAN', 'DRY'] : ['THE RACK', 'RAN', 'DRY']
   // Blackest Night's columns (frame 9): # · PLAYER · DECK · CRYPT · WEAK · VILL. · VP
-  const cols = gs.bn ? '22px 1fr 40px 46px 46px 40px 46px' : '22px 1fr 44px 58px 50px'
+  const cols = (gs.bn || gs.wol) ? '22px 1fr 40px 46px 46px 40px 46px' : '22px 1fr 44px 58px 50px'
   /** Justice League Dark: VP split into deck and score pile, and the Weaknesses' cost */
   const splitLine = (pid: string) => {
     const sc = scores.find(x => x.pid === pid)
@@ -262,14 +262,14 @@ export function DcEndScreen({ game }: { game: GameHook }) {
           </div>
           <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 14 }}>
             {winners.length === 1 && gs.players[winners[0]]?.hero ? heroName(gs.players[winners[0]]?.hero ?? '') + ' · ' : ''}{winnerScore?.vp ?? 0} VP
-            {gs.bn && winners.length === 1 ? ` · ${(gs.players[winners[0]]?.crypt ?? []).length} in the Crypt` : ''}
+            {(gs.bn || gs.wol) && winners.length === 1 ? ` · ${(gs.players[winners[0]]?.crypt ?? []).length} in the Crypt` : ''}
           </div>
         </div>
       </div>
 
       {/* Blackest Night (frame 9): the Crypt counts beside the deck; VP = deck + Crypt, then Weaknesses */}
       <div style={{ flex: 'none', display: 'grid', gridTemplateColumns: cols, gap: 4, padding: '0 8px', fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: onGround.muted }}>
-        {gs.bn
+        {(gs.bn || gs.wol)
           ? <><div>#</div><div>PLAYER</div><div>DECK</div><div style={{ display: 'flex', alignItems: 'center', gap: 2 }}><CryptMark size={11} />CRYPT</div><div>WEAK</div><div>VILL.</div><div>VP</div></>
           : <><div>#</div><div>PLAYER</div><div>VP</div><div>VILLAINS</div><div>WEAK</div></>}
       </div>
@@ -285,17 +285,17 @@ export function DcEndScreen({ game }: { game: GameHook }) {
               ...mo({ '--d': '200ms', '--t': `${300 * i}ms` }) }}>
               <div style={{ fontFamily: font.display, fontSize: 20 }}>{rankOf(s.pid)}</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                <HeroDisc hero={(p?.hero || undefined) as HeroId | undefined} size={gs.bn ? 26 : 30} />
+                <HeroDisc hero={(p?.hero || undefined) as HeroId | undefined} size={(gs.bn || gs.wol) ? 26 : 30} />
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontFamily: font.display, fontSize: 18, letterSpacing: '.03em', lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {gs.bn && s.pid === me ? 'YOU' : (p?.name ?? '').toUpperCase()}{s.pid === me && !gs.bn ? <span style={{ marginLeft: 5, background: color.ink, color: color.card, fontFamily: font.body, fontSize: 10.5, padding: '1px 4px' }}>YOU</span> : null}
+                    {(gs.bn || gs.wol) && s.pid === me ? 'YOU' : (p?.name ?? '').toUpperCase()}{s.pid === me && !(gs.bn || gs.wol) ? <span style={{ marginLeft: 5, background: color.ink, color: color.card, fontFamily: font.body, fontSize: 10.5, padding: '1px 4px' }}>YOU</span> : null}
                   </div>
                   <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 11, color: color.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {jld ? splitLine(s.pid) : [heroName(p?.hero ?? ''), fivesLine(s.pid), 'tap for cards'].filter(Boolean).join(' · ')}
                   </div>
                 </div>
               </div>
-              {gs.bn ? (() => {
+              {(gs.bn || gs.wol) ? (() => {
                 const crypt = vpOf(p?.crypt ?? [])
                 const weak = -s.weaknesses
                 return <>
@@ -317,7 +317,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
       <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 600, fontSize: 12, color: onGround.muted, lineHeight: 1.3 }}>
         {jld
           ? 'VP counts every card in each deck and score pile, Weaknesses −2 each. Ties: more Super-Villains, then more cards in the deck. Tap a player to see their cards.'
-          : gs.bn ? 'Crypt cards count like the rest of your cards. Weaknesses −1 each. A destroyed Weakness went back to its stack and isn’t counted.'
+          : (gs.bn || gs.wol) ? 'Crypt cards count like the rest of your cards. Weaknesses −1 each. A destroyed Weakness went back to its stack and isn’t counted.'
           : 'VP counts every card in each deck, Weaknesses −1 each. A tie goes to whoever defeated more Super-Villains. Tap a player to see their cards.'}
       </div>
 

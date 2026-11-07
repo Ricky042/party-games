@@ -1033,7 +1033,7 @@ export function HeroesDealtView(p: { hero: HeroId; heroName: string; ability: st
 // ── The hero draft (design_handoff_blackest_night 2a–2c): players + 1 heroes on a rack, one big readable cover, the
 // pick order as comic panels on the Heroes dealt rays; the first to pick plays last ────────────────────────────────
 
-export interface DraftHero { id: string; name: string; text: string; takenBy?: string; bn?: boolean }
+export interface DraftHero { id: string; name: string; text: string; takenBy?: string; bn?: boolean; wl?: boolean }
 export interface DraftPlace { id: string; name: string; hero?: string; heroId?: string; picking: boolean; you: boolean; plays: string; last?: boolean }
 
 /** One panel of the pick order: skewed −7°, a number disc, the name, their hero or "Picking…", PLAYS nTH. Picking: gold,
@@ -1087,7 +1087,7 @@ function DraftCover({ h, width }: { h: DraftHero; width: number }) {
       display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
       <div style={{ flex: 'none', height: 40, display: 'flex', alignItems: 'center', gap: 8, borderBottom: '3px solid ' + color.ink, padding: '0 10px', fontFamily: font.body, fontWeight: 700, fontSize: 13, color: color.muted }}>
         <TypeMark type="hero" size={20} /><span>HERO</span>
-        <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, letterSpacing: '.08em' }}>{h.bn ? <><LanternRingMark size={12} />BLACKEST NIGHT</> : 'BASE SET'}</span>
+        <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, letterSpacing: '.08em' }}>{h.bn ? <><LanternRingMark size={12} />BLACKEST NIGHT</> : h.wl ? 'WAR OF LIGHT' : 'BASE SET'}</span>
       </div>
       <div style={{ position: 'relative', flex: '1 1 0', minHeight: 40, borderBottom: '3px solid ' + color.ink, overflow: 'hidden' }}>
         <CardArt cardId={h.id} type="hero" iconSize={90} dot={5} art={heroArt[h.id as HeroId]} showSfx fit style={{ position: 'absolute', inset: 0 }} />

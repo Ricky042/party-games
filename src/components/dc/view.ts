@@ -111,7 +111,7 @@ export function seatsOf(st: DcState, me: string, isAway: (id: string) => boolean
       isYou: id === me, isTurn: st.turn?.pid === id, away: isAway(id), heroFaceDown: !!p.heroDown,
       ...(st.set === 'jld' ? { sealed: p.scorePile.length, ...(lentBy(st, id).length ? { lending: true } : {}) } : {}),
       // Blackest Night: every seat shows its Crypt
-      ...(st.bn ? { crypt: (p.crypt ?? []).length } : {}),
+      ...((st.bn || st.wol) ? { crypt: (p.crypt ?? []).length } : {}),
     }
   })
 }

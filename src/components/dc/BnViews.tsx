@@ -41,6 +41,11 @@ export function Pips({ n, line, small, live, t = 0 }: { n: number; line: number;
       for (let i = Math.min(from, line) - 1, k = 0; i >= n; i--, k++) play(pips[i], [{ background: color.ink }, { background: color.ink }], { d: 1, t: t + k * 40 })
     }
   }, [n, line, live, t])
+  // War of Light's line is the deck's size plus one (it can be 25 and more): until design draws its gauge, past ten
+  // pips only the count shows (docs/briefs/wl-design.md)
+  if (line > 10) {
+    return <span aria-label={`${n} of ${line} for Threshold`} style={{ fontFamily: font.display, fontSize: small ? 14 : 17, lineHeight: 1, flex: 'none' }}>{n}/{line}</span>
+  }
   return (
     <span ref={box} aria-label={`${n} of ${line} for Threshold`} style={{ display: 'inline-flex', alignItems: 'flex-end', gap: 2, flex: 'none' }}>
       {Array.from({ length: line }, (_, i) => (
@@ -119,7 +124,7 @@ export function DiscardSheet(p: {
   rises?: (key: string) => boolean
   onRise: (key: string) => void; onRead: (key: string) => void; onClose: () => void; onUndo?: () => void
 }) {
-  const rise = p.cards.filter(c => (p.rises ? p.rises(c.key) : /\bRise\./.test(c.card.text) && (c.card.id.startsWith('bn') || !!c.card.revised?.rise)))
+  const rise = p.cards.filter(c => (p.rises ? p.rises(c.key) : /\bRise\./.test(c.card.text) && (c.card.id.startsWith('bn') || c.card.id.startsWith('wl') || !!c.card.revised?.rise)))
   const rest = p.cards.filter(c => !rise.includes(c))
   const n = p.cards.length
   const on = n >= p.line

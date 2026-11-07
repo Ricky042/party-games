@@ -5,6 +5,7 @@
 // The table: You (Cyborg), Sam (Batman), Priya (Aquaman), Jo (The Flash). The Line-Up: The Riddler, X-Ray Vision,
 // Robin, The Watchtower, Utility Belt. The Super-Villain on top: Black Manta.
 import type { DcEmoteMood, DcPlayer, DcState } from '../types/dc'
+import { WL_MAIN_DECK } from '../data/dcWolCards'
 import type { LabSay } from './labTalk'
 import { activateDcAbility, answerDc, buildDcPlayer, buildInitialDcState, buildInitialOriginsState, buyCard, draftWith, endTurn, passAway, playCard, scoresOf, setDcBaseOptions, setDcOptions, startDc } from '../utils/dcLogic'
 
@@ -654,6 +655,60 @@ export const SCENARIOS: LabScenario[] = [
     },
     steps: [play('p0', 'bnSoulSight#50', 600), answer('p0', ['bnMadHatter#50']), answer('p0', ['punch#60', 'kick#60'], 1600), play('p0', 'bnBlackMask#50', 1600)],
   },
+  // ── War of Light (docs/games/dc-war-of-light.md): a set of its own, on the existing screens before design ──
+  {
+    id: 'wl-lobby', title: '68 · War of Light: the lobby', me: 'p0', listing: 'on',
+    note: 'War of Light in the slot Task Force X was kept for. Tap it: Blackest Night goes out (they are one or the other; War of Light is played on its own) and HERO DRAFT comes on.',
+    build: () => lobbyOf({ wol: true }), steps: [],
+  },
+  {
+    id: 'wl-draft', title: '69 · War of Light: the hero draft', me: 'p0',
+    note: 'Its twelve heroes, two for each main Corps; players + 1 on the rack. The rack\'s set label says WAR OF LIGHT (text only: its mark is for design).',
+    build: () => {
+      const lobby = buildInitialDcState('LAB', 'p0', 'You')
+      for (const [id, name] of SEATS.slice(1)) {
+        lobby.players[id] = buildDcPlayer(id, name, false, lobby.seatOrder.length)
+        lobby.seatOrder.push(id)
+      }
+      return startDc(setDcBaseOptions(lobby, { wol: true }) as DcState, 4242) as DcState
+    },
+    steps: [],
+  },
+  {
+    id: 'wl-pile', title: '70 · War of Light: the pile deck (Madness into Rise)', me: 'p0',
+    note: 'Yellow into Black, with Sinestro. Book of Parallax stays in front of you: discard Fear Gas to it (+1, Madness +3, Sinestro +1). Then RISE Undying Will from the pile, paying with Despotellis (its Madness: +2 and a card; Sinestro +1): Undying Will draws, and is destroyed into your Crypt. Then Talia: +1, +3 for the card played from the pile.',
+    build: () => {
+      const s = wlTable()
+      P(s, 'p0').hero = 'wlhSinestro'
+      P(s, 'p0').hand = ['wlBookOfParallax#50', 'wlFearGas#50', 'wlDespotellis#50', 'wlTalia#50']
+      P(s, 'p0').discard = ['wlUndyingWill#50', 'punch#70']
+      return s
+    },
+    steps: [
+      play('p0', 'wlBookOfParallax#50', 600),
+      { wait: 1400, run: s => activateDcAbility(s, 'p0', 'use:wlBookOfParallax#50') }, answer('p0', ['wlFearGas#50']),
+      { wait: 1800, run: s => activateDcAbility(s, 'p0', 'rise:wlUndyingWill#50|wlDespotellis#50') },
+      play('p0', 'wlTalia#50', 1800),
+    ],
+  },
+  {
+    id: 'wl-crypt', title: '71 · War of Light: the Crypt deck (Fallen into Reborn), and an Attack on an Ongoing card', me: 'p0',
+    note: 'Red into White, with Kyle Rayner. Blood Rage destroys Dex-Starr from your hand: +1, +2, and Fallen +3; it goes to your Crypt. White Light brings Jason Todd back from the Crypt: Reborn draws two, Kyle +1 and a card. Then Atrocitus: Sam\'s Qward is destroyed into Sam\'s Crypt.',
+    build: () => {
+      const s = wlTable()
+      P(s, 'p0').hero = 'wlhKyle'
+      P(s, 'p0').hand = ['wlBloodRage#50', 'wlDexStarr#50', 'wlWhiteLight#50', 'wlAtrocitus#50']
+      P(s, 'p0').crypt = ['wlJasonTodd#50']
+      P(s, 'p1').locations = ['wlQward#51']
+      return s
+    },
+    steps: [
+      play('p0', 'wlBloodRage#50', 600), answer('p0', ['wlDexStarr#50']),
+      play('p0', 'wlWhiteLight#50', 1800), answer('p0', ['wlJasonTodd#50']),
+      // Sam's one Ongoing card is taken without asking
+      play('p0', 'wlAtrocitus#50', 2200),
+    ],
+  },
 ]
 
 /** DC Origins' table (docs/games/dc-origins.md): You (Nightwing) with Catwoman and Mera on the Team, a Power Cell on
@@ -697,7 +752,7 @@ function cryptTable(card: string): DcState {
 }
 
 /** A lobby of four, Kit joined from Open rooms, with these options (frames 1a–1c). */
-function lobbyOf(o: { bn?: boolean; draft?: boolean; jld?: boolean }): DcState {
+function lobbyOf(o: { bn?: boolean; wol?: boolean; draft?: boolean; jld?: boolean }): DcState {
   let s = buildInitialDcState('KQZD42', 'p0', 'You')
   for (const [id, name] of [['p1', 'Sam'], ['p2', 'Jo'], ['p3', 'Kit']] as const) {
     s.players[id] = buildDcPlayer(id, name, false, s.seatOrder.length)
@@ -705,7 +760,19 @@ function lobbyOf(o: { bn?: boolean; draft?: boolean; jld?: boolean }): DcState {
   }
   s.players.p3.viaList = true
   if (o.jld) s = setDcOptions(s, 'jld') as DcState
-  else s = setDcBaseOptions(s, { bn: o.bn, draft: o.draft }) as DcState
+  else s = setDcBaseOptions(s, { bn: o.bn, wol: o.wol, draft: o.draft }) as DcState
+  return s
+}
+
+/** The lab's table playing War of Light: its cards in the Line-Up and the Super-Villain stack, a Crypt each, its
+ *  heroes (Sinestro, Black Hand, Mera, Star Sapphire). */
+function wlTable(turn = 'p0'): DcState {
+  const s: DcState = { ...table(turn), wol: true }
+  const heroes = ['wlhSinestro', 'wlhBlackHand', 'wlhMera', 'wlhStarSapphire']
+  s.seatOrder.forEach((id, i) => { P(s, id).crypt = []; P(s, id).hero = heroes[i] })
+  s.lineUp = ['wlScarecrow#50', 'wlSaintWalker#50', 'wlRedRing#50', 'wlLazarusPit#50', 'wlCarol#50']
+  s.superVillains = ['wlSvBlackHand#0', 'wlSvSinestro#0', 'wlSvKrona#0', 'wlSvNekron#0']
+  s.mainDeck = WL_MAIN_DECK.flatMap(c => Array.from({ length: c.copies }, (_, i) => `${c.id}#${i}`))
   return s
 }
 

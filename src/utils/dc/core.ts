@@ -22,6 +22,7 @@ import { BASE_RULES } from './base'
 import { JLD_RULES } from './jld'
 import { REWORK_RULES, RW_MAX_PLAYERS, rwWorth } from './rework'
 import { ORIGINS_RULES, orScores, orVp } from './origins'
+import { wlWhy, wlWorth } from './wol'
 
 export const DC_MIN_PLAYERS = 2
 /** The DC game seats five; the Rework (a game of its own, gameType 'dcRework') six. */
@@ -63,6 +64,8 @@ export interface DcRules {
   canPlay?(st: DcState, pid: string, inst: string): boolean
   /** A turn has begun (st.turn is new): what the set does first (the Rework's Rituals and upkeep). */
   began?(st: DcState, pid: string): void
+  /** a card that stays in the discard pile when it's shuffled into a new deck (War of Light's Linger) */
+  lingers?(st: DcState, pid: string, inst: string): boolean
   /** a card that stays in play only in this game (Blackest Night's revised Utility Belt, #279) */
   staysInPlay?(st: DcState, inst: string): boolean
   /** What a buy costs now, or null if it can't be bought, when the set prices its own way (the Rework's pips). */
@@ -152,11 +155,22 @@ export function revealHands(st: DcState, pids: string[], source: string, mark?: 
 export function topOfDeck(st: DcState, pid: string): string | null {
   const p = P(st, pid)
   if (!p.deck.length && p.discard.length) {
-    p.deck = shuffle(st, p.discard)
-    p.discard = []
+    const [go, keep] = reshuffled(st, pid)
+    p.deck = shuffle(st, go)
+    p.discard = keep
     log(st, 'shuffle', pid)
   }
   return p.deck[0] ?? null
+}
+
+/** The discard pile split for a reshuffle: what goes into the deck, and what lingers (War of Light). When nothing but
+ *  Linger cards is there, they all go: a pile that lingered whole would leave nothing to draw. */
+function reshuffled(st: DcState, pid: string): [string[], string[]] {
+  const p = P(st, pid)
+  const lingers = rulesOf(st).lingers
+  const keep = lingers ? p.discard.filter(c => lingers(st, pid, c)) : []
+  const go = p.discard.filter(c => !keep.includes(c))
+  return go.length ? [go, keep] : [[...p.discard], []]
 }
 
 /** The top n cards of a player's deck (fewer if there aren't n), shuffling the discard pile in when the deck runs out
@@ -164,8 +178,9 @@ export function topOfDeck(st: DcState, pid: string): string | null {
 export function topCards(st: DcState, pid: string, n: number): string[] {
   const p = P(st, pid)
   if (p.deck.length < n && p.discard.length) {
-    p.deck.push(...shuffle(st, p.discard))
-    p.discard = []
+    const [go, keep] = reshuffled(st, pid)
+    p.deck.push(...shuffle(st, go))
+    p.discard = keep
     log(st, 'shuffle', pid)
   }
   return p.deck.slice(0, n)
@@ -318,20 +333,24 @@ export function setDcOptions(st: DcState, set: DcSet, length?: DcLength): DcStat
   if (set === 'jld') { s.set = 'jld'; s.length = length ?? s.length ?? 'standard' }
   else if (set === 'rework') { s.set = 'rework'; delete s.length }
   else { delete s.set; delete s.length }
-  if (set !== 'base') { delete s.bn; delete s.draft; delete s.bnPrinted }
+  if (set !== 'base') { delete s.bn; delete s.wol; delete s.draft; delete s.bnPrinted }
   return s
 }
 
 /** The base set's own options (the host's choice): Blackest Night shuffled in (which always drafts), and the hero
  *  draft. Null outside the base set's lobby. */
-export function setDcBaseOptions(st: DcState, o: { bn?: boolean; draft?: boolean; printed?: boolean }): DcState | null {
+export function setDcBaseOptions(st: DcState, o: { bn?: boolean; wol?: boolean; draft?: boolean; printed?: boolean }): DcState | null {
   if (st.phase !== 'lobby' || st.set) return null
   const s: DcState = clone(st)
-  const bn = o.bn ?? !!s.bn
+  // War of Light is played alone, so it and Blackest Night are one or the other: adding one takes the other out
+  const wol = o.wol ?? (o.bn ? false : !!s.wol)
+  const bn = o.bn ?? (o.wol ? false : !!s.bn)
   // adding an expansion turns the draft on (its heroes are made to be drafted); the host can turn it off again
-  const draft = o.draft ?? (o.bn && !s.bn ? true : !!s.draft)
+  const draft = o.draft ?? ((o.bn && !s.bn) || (o.wol && !s.wol) ? true : !!s.draft)
   if (bn) s.bn = true
   else delete s.bn
+  if (wol) s.wol = true
+  else delete s.wol
   // with Blackest Night: the base set revised (the default) or as printed; kept while the expansion is out
   const printed = o.printed ?? !!s.bnPrinted
   if (printed) s.bnPrinted = true
@@ -354,6 +373,7 @@ export function dcToLobby(st: DcState): DcState {
   if (st.set) s.set = st.set
   if (st.length) s.length = st.length
   if (st.bn) s.bn = true
+  if (st.wol) s.wol = true
   if (st.bnPrinted) s.bnPrinted = true
   if (st.draft) s.draft = true
   return s
@@ -474,6 +494,7 @@ export function vpOf(cards: string[]): number {
     const c = dcCard(id)
     if (c.vp !== null) { vp += c.vp; continue }
     if (c.rw) vp += rwWorth(id, ids)
+    else if (c.wl) vp += wlWorth(id, ids)
     else if (id === 'greenArrow') vp += count(x => x.type === 'hero') - 1 >= 4 ? 5 : 0
     else if (id === 'utilityBelt') vp += count(x => x.type === 'equipment') - 1 >= 4 ? 5 : 0
     else if (id === 'bizarro') vp += 2 * ids.filter(x => x === 'weakness').length
@@ -900,6 +921,7 @@ export function vpGroups(p: DcPlayer, night: boolean, rework = false): VpGroup[]
     const id = baseId(inst), c = cardOf(inst)
     if (c.vp !== null) return c.vp
     if (c.rw) return rwWorth(id, all)
+    if (c.wl) return wlWorth(id, all)
     if (id === 'greenArrow') return all.filter(x => dcCard(x).type === 'hero').length - 1 >= 4 ? 5 : 0
     if (id === 'utilityBelt') return all.filter(x => dcCard(x).type === 'equipment').length - 1 >= 4 ? 5 : 0
     if (id === 'bizarro') return 2 * all.filter(x => x === 'weakness').length
@@ -908,6 +930,7 @@ export function vpGroups(p: DcPlayer, night: boolean, rework = false): VpGroup[]
   }
   const why = (inst: string): string => {
     const id = baseId(inst)
+    if (cardOf(inst).wl) return wlWhy(id, all)
     if (id === 'rwDoubleLife') return `${all.filter(x => !!dcCard(x).rw?.front).length} transformed cards (max 5)`
     if (id === 'greenArrow') return `${all.filter(x => dcCard(x).type === 'hero').length - 1} other heroes`
     if (id === 'utilityBelt') return `${all.filter(x => dcCard(x).type === 'equipment').length - 1} other Equipment`
@@ -1025,7 +1048,7 @@ export function normalizeDc(raw: unknown): DcState {
       id, name: p.name ?? '', isHost: !!p.isHost, connected: p.connected !== false, seatIndex: p.seatIndex ?? 0, hero: p.hero ?? '',
       deck: arr(p.deck), hand: arr(p.hand), discard: arr(p.discard), locations: arr(p.locations), underHero: arr(p.underHero),
       scorePile: arr(p.scorePile),
-      ...(!g.set && g.bn ? { crypt: arr<string>(p.crypt) } : {}),
+      ...(!g.set && (g.bn || g.wol) ? { crypt: arr<string>(p.crypt) } : {}),
       ...(p.viaList ? { viaList: true as const } : {}),
       ...(p.heroDown ? { heroDown: true as const } : {}),
       ...(p.hero2 ? { hero2: p.hero2 } : {}),
@@ -1078,6 +1101,7 @@ export function normalizeDc(raw: unknown): DcState {
     ...(g.set === 'jld' ? { set: 'jld' as const, length: g.length ?? 'standard', transformZone: arr<string>(g.transformZone) } : {}),
     // the base set's options: Blackest Night (its base set revised, or as printed), the hero draft
     ...(!g.set && g.gameType !== 'dcRework' && g.gameType !== 'dcOrigins' && g.bn ? { bn: true as const } : {}),
+    ...(!g.set && g.gameType !== 'dcRework' && g.gameType !== 'dcOrigins' && g.wol && !g.bn ? { wol: true as const } : {}),
     ...(!g.set && g.gameType !== 'dcRework' && g.gameType !== 'dcOrigins' && g.bnPrinted ? { bnPrinted: true as const } : {}),
     ...(!g.set && g.gameType !== 'dcRework' && g.gameType !== 'dcOrigins' && g.draft ? { draft: true as const } : {}),
     // DC Origins' rooms always play its set: the stacks and the Origins

@@ -1,0 +1,661 @@
+// DC Deck-Building Game: War of Light (docs/games/dc-war-of-light.md), a set of its own played on the base set's rules
+// (base.ts) in place of its main deck. Every card's effect is data (`wl` on the card, data/dcWolCards.ts); this module
+// runs it:
+//   the effect interpreter (runOps: Power, draws, Surveil, discards, destroys, taking from the pile or the Crypt,
+//   playing from them, gaining, Attacks), the foes' side of an Attack and of a First Appearance (runFoe), the keywords
+//   (Madness: discarded from your hand on your turn; Fallen: when it's destroyed; Reborn: when it comes back from your
+//   Crypt; Rise; Tide N: N cards went from your deck to your discard pile this turn; Threshold: more cards in your
+//   discard pile than in your deck; Linger: stays in the pile when it's shuffled), the passives of Ongoing cards,
+//   Locations, heroes and cards in the pile (fire), the Ongoing abilities used from the screen, the deal and the VP.
+// What it remembers of a turn is in `turn.mem` (bn.ts's): the counts named by WlMem, `t:<source>:<i>` for a passive's
+// uses, `u:<inst>` for an ability used, `seen` for a look at the deck.
+import type { DcAnswer, DcCont, DcLogEntry, DcOp, DcState } from '../../types/dc'
+import type { WlCond, WlCount, WlFoeOp, WlInfo, WlOp, WlUse, WlVp, WlWhen } from '../../data/dcWolCards'
+import { WL_HEROES, WL_MAIN_DECK, WL_SUPER_VILLAINS, wlCardOrNull } from '../../data/dcWolCards'
+import { KICK, PUNCH, VULNERABILITY, WEAKNESS, dcCard, dcHero } from '../../data/dcCards'
+import {
+  HAND_SIZE, P, answersOf, arr, ask, attack, baseId, beginTurn, canAct, cardOf, clone, copiesOf, dataList, destroy,
+  discardCard, draw, drawRaw, foesOf, gain as gainCard, gainWeakness, log, picked, rand, rec, refillLineUp,
+  remove, run, show, shuffle, staysInPlay, takeFromLineUp, takeFromPlayer, topCards, topOfDeck, turnOf,
+} from './core'
+import type { PromptIn } from './core'
+import { bnBump, bnMem, bnSurveil, hasRise, risesFree, startDraft, threshold } from './bn'
+import type { DcAbility } from './jld'
+
+type Ctx = { last?: number; lastCost?: number }
+
+// ── Small helpers ───────────────────────────────────────────────────────────────────────────────────────────────
+
+const mem = bnMem
+const bump = (st: DcState, k: string) => bnBump(st, k)
+const ownTurn = (st: DcState, pid: string) => !!pid && !!st.turn && st.turn.pid === pid && !st.turn.ending
+const info = (inst: string): WlInfo | undefined => (inst ? wlCardOrNull(baseId(inst))?.wl : undefined)
+/** Power counts only on your own turn (a Fallen or Reborn going off on a foe's turn gives none). */
+const gainPower = (st: DcState, pid: string, n: number) => { if (n > 0 && ownTurn(st, pid)) turnOf(st).power += n }
+const isHero = (src: string) => WL_HEROES.some(h => h.id === src)
+const nameOf = (src: string) => (isHero(src) ? dcHero(src).name : cardOf(src).name)
+/** The card a question shows: the card itself, or none (a hero's passive). */
+const asker = (src: string) => (!src || isHero(src) ? '_wl' : baseId(src))
+/** The card types that count for "card types played" (not the starters, not a Weakness). */
+const typed = (type: string) => type !== 'starter' && type !== 'weakness'
+const typesPlayed = (st: DcState) => (st.turn?.types ?? []).filter(typed)
+const random = <T,>(st: DcState, list: T[]): T | undefined => (list.length ? list[Math.floor(rand(st) * list.length)] : undefined)
+const plural = (n: number, one: string, many = one + 's') => (n === 1 ? `a ${one}` : `${n} ${many}`)
+
+/** Ops run after the step under way (a passive, Madness, Fallen, Reborn): never in the middle of another card's step,
+ *  which may be about to ask something itself. */
+function later(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {}) {
+  if (ops.length) st.queue.unshift({ k: 'cont', cont: { card: '_wl', step: 'ops', by: pid, data: { src, ops, ctx } } })
+}
+
+// ── What a card counts and checks ───────────────────────────────────────────────────────────────────────────────
+
+/** Linger: a card that stays in the discard pile when it's shuffled into a new deck; with Zamaron in play, every card
+ *  of yours costing 1 or 2. */
+export const wolLingers = (st: DcState, pid: string, inst: string) => !!st.wol
+  && (!!info(inst)?.linger || (P(st, pid).locations.some(l => baseId(l) === 'wlZamaron') && [1, 2].includes(cardOf(inst).cost)))
+
+function count(st: DcState, pid: string, c: WlCount, ctx: Ctx): number {
+  const p = P(st, pid)
+  switch (c.of) {
+    case 'pileType': return p.discard.filter(x => cardOf(x).type === c.type).length
+    case 'pileTypes': return new Set(p.discard.map(x => cardOf(x).type).filter(typed)).size
+    case 'crypt': return (p.crypt ?? []).length
+    case 'mem': return mem(st, c.key)
+    case 'last': return ctx.last ?? 0
+    case 'lastCost': return ctx.lastCost ?? 0
+    case 'playedTypes': return typesPlayed(st).length
+    case 'lingerInPile': return p.discard.filter(x => wolLingers(st, pid, x)).length
+    case 'foes': return foesOf(st, pid).length
+  }
+}
+
+function holds(st: DcState, pid: string, src: string, c: WlCond): boolean {
+  if ('tide' in c) return mem(st, 'milled') >= c.tide
+  if ('threshold' in c) return threshold(st, pid)
+  if ('mem' in c) return mem(st, c.mem) >= (c.min ?? 1)
+  if ('handEmpty' in c) return !P(st, pid).hand.length
+  if ('played' in c) {
+    // "already played another": what was played before, less this card
+    const ids = [...(st.turn?.playedIds ?? [])]
+    const i = ids.lastIndexOf(baseId(src))
+    if (i >= 0) ids.splice(i, 1)
+    return ids.filter(id => dcCard(id).type === c.played).length >= (c.min ?? 1)
+  }
+  if ('playedTypes' in c) return typesPlayed(st).length >= c.playedTypes
+  if ('cryptMin' in c) return (P(st, pid).crypt ?? []).length >= c.cryptMin
+  return false
+}
+
+/** The cards an op may play: from the pile, your Crypt or anyone's, never a card that stays in play (its effect is
+ *  being in play) nor the card playing it. */
+function playable(st: DcState, pid: string, src: string, op: Extract<WlOp, { k: 'play' }>): string[] {
+  const p = P(st, pid)
+  const pool = op.from === 'pile' ? p.discard : op.from === 'crypt' ? (p.crypt ?? []) : st.seatOrder.flatMap(id => P(st, id).crypt ?? [])
+  return [...new Set(pool)].filter(c => c !== src && !staysInPlay(c, st) && cardOf(c).type !== 'weakness'
+    && (op.costMax === undefined || cardOf(c).cost <= op.costMax) && (!op.type || cardOf(c).type === op.type))
+}
+
+// ── The passives: Ongoing cards, Locations, heroes and cards in the pile ────────────────────────────────────────
+
+/** Something happened on pid's turn: every passive listening for it goes off (each its `limit` times a turn, once by
+ *  default), after the step under way. `n` is the count a `min` checks; `type` the card type a `type` checks. */
+function fire(st: DcState, pid: string, when: WlWhen, o: { n?: number; type?: string } = {}) {
+  if (!st.wol || !ownTurn(st, pid)) return
+  const p = P(st, pid)
+  const hero = !p.heroDown ? WL_HEROES.find(h => h.id === p.hero) : undefined
+  const sources: [string, NonNullable<WlInfo['on']>][] = [
+    ...(hero ? [[hero.id, hero.wl.on] as [string, NonNullable<WlInfo['on']>]] : []),
+    ...p.locations.flatMap(l => (info(l)?.on ? [[l, info(l)!.on!] as [string, NonNullable<WlInfo['on']>]] : [])),
+    ...p.discard.flatMap(c => (info(c)?.pile ? [[c, info(c)!.pile!] as [string, NonNullable<WlInfo['on']>]] : [])),
+  ]
+  for (const [src, triggers] of sources) {
+    triggers.forEach((tr, i) => {
+      if (tr.when !== when || (tr.type && tr.type !== o.type) || (tr.min && (o.n ?? 0) < tr.min)) return
+      const key = `t:${src}:${i}`
+      if (mem(st, key) >= (tr.limit ?? 1)) return
+      bump(st, key)
+      if (!isHero(src)) log(st, 'ongoing', pid, src)
+      later(st, pid, src, tr.ops)
+    })
+  }
+}
+
+// ── The effect interpreter ──────────────────────────────────────────────────────────────────────────────────────
+
+/** Run a card's ops for pid, in order. An op that asks something stops here and carries on with the rest once it's
+ *  answered (wolStep). `src` is the card (an instance), or a hero's id for its passive. */
+function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {}) {
+  if (!pid || !st.players[pid]) return
+  const p = P(st, pid)
+  const nm = nameOf(src)
+  for (let i = 0; i < ops.length; i++) {
+    const op = ops[i]
+    const rest = ops.slice(i + 1)
+    const cont = (step: string, data: Record<string, unknown> = {}): DcCont => ({ card: '_wl', step, by: pid, data: { src, ops: rest, ctx, ...data } })
+    const choose = (cards: string[], min: number, max: number, text: string, step: string, verb: string, data: Record<string, unknown> = {}) =>
+      ask(st, asker(src), pid, { [pid]: { kind: 'choose', min: Math.min(min, cards.length), max: Math.min(max, cards.length), cards, text, verb } }, cont(step, data))
+    switch (op.k) {
+      case 'power': gainPower(st, pid, (op.n ?? 0) + (op.per ? Math.min(op.max ?? 99, count(st, pid, op.per, ctx)) : 0)); break
+      case 'draw': draw(st, pid, op.n, src); break
+      case 'surveil': bnSurveil(st, pid, op.n, baseId(src), cont('surveilled')); return
+      case 'mill': {
+        const top = topCards(st, pid, op.n)
+        if (top.length && st.turn?.pid === pid) bump(st, 'seen')
+        for (const c of top) discardCard(st, pid, c, 'deck')
+        ctx = { ...ctx, last: top.length }
+        break
+      }
+      case 'discard':
+        if (!p.hand.length) break
+        choose([...p.hand], op.may ? 0 : op.n, op.n, `${nm}: ${op.may ? 'you may discard' : 'discard'} ${plural(op.n, 'card')}.`, 'discarded', 'DISCARD', { op })
+        return
+      case 'destroy': {
+        const cards = op.from === 'hand' ? [...p.hand] : op.from === 'pile' ? [...p.discard] : [...p.hand, ...p.discard]
+        if (!cards.length) break
+        const where = op.from === 'hand' ? 'your hand' : op.from === 'pile' ? 'your discard pile' : 'your hand or discard pile'
+        choose(cards, op.may ? 0 : op.n, op.n, `${nm}: ${op.may ? 'you may destroy' : 'destroy'} ${op.n === 1 ? 'a card' : `up to ${op.n} cards`} in ${where}.`, 'destroyed', 'DESTROY', { op })
+        return
+      }
+      case 'take': {
+        const pool = (op.from === 'pile' ? p.discard : (p.crypt ?? [])).filter(c => !op.type || cardOf(c).type === op.type)
+        if (!pool.length) break
+        const what = op.n === 1 ? 'a card' : `up to ${op.n} cards`
+        const from = op.from === 'pile' ? 'your discard pile' : 'your Crypt'
+        choose([...pool], op.may ? 0 : 1, op.n, `${nm}: ${op.may ? 'you may put' : 'put'} ${what} from ${from} ${op.to === 'hand' ? 'into your hand' : 'on top of your deck'}.`, 'took', op.to === 'hand' ? 'TAKE' : 'ON TOP', { op })
+        return
+      }
+      case 'play': {
+        const pool = playable(st, pid, src, op)
+        if (!pool.length) break
+        const from = op.from === 'pile' ? 'your discard pile' : op.from === 'crypt' ? 'your Crypt' : 'any player\'s Crypt'
+        const then = op.after === 'destroy' ? 'Then it\'s destroyed.' : op.after === 'bottom' ? 'Then it goes to the bottom of your deck.' : 'It goes back there.'
+        const costs = op.costMax === undefined ? '' : ` costing ${op.costMax} or less`
+        choose(pool, op.may ? 0 : 1, op.n, `${nm}: ${op.may ? 'you may play' : 'play'} ${op.n === 1 ? 'a card' : `up to ${op.n} cards`}${costs} from ${from}. ${then}`, 'played', 'PLAY', { op })
+        return
+      }
+      case 'gain': {
+        const pool = st.lineUp.filter(c => c && cardOf(c).cost <= op.costMax && (!op.type || cardOf(c).type === op.type))
+        if (!pool.length) break
+        choose(pool, 1, 1, `${nm}: gain a card costing ${op.costMax} or less from the Line-Up.`, 'gained', 'GAIN', { op })
+        return
+      }
+      case 'attack': attack(st, pid, baseId(src), foesOf(st, pid), 'wlHit', { wlSrc: src, wlFoe: op.foe }); break
+      case 'eachFoe': runFoe(st, pid, src, foesOf(st, pid), arr<WlFoeOp>(op.foe), cont('ops')); return
+      case 'if': return runOps(st, pid, src, [...arr<WlOp>(holds(st, pid, src, op.c) ? op.then : op.else), ...rest], ctx)
+      case 'toTop':
+        if (!p.hand.length) break
+        choose([...p.hand], op.n, op.n, `${nm}: put ${plural(op.n, 'card')} from your hand on top of your deck.`, 'topped', 'ON TOP')
+        return
+      case 'svDiscount': if (ownTurn(st, pid)) turnOf(st).svDiscount += op.n; break
+      case 'destroyInPlay': {
+        const pool = st.seatOrder.flatMap(id => P(st, id).locations)
+        if (!pool.length) break
+        choose(pool, 1, 1, `${nm}: destroy an Ongoing card or a Location in play.`, 'unmade', 'DESTROY')
+        return
+      }
+      case 'kick': {
+        const k = st.kicks.pop()
+        if (k) { p.hand.push(k); log(st, 'gain', pid, k, undefined, { from: 'kick' }) }
+        break
+      }
+      case 'destroySelf': if (remove(p.discard, src)) destroy(st, pid, src, 'discard'); break
+    }
+  }
+}
+
+/** The foes' side of an Attack (the players hit) or of a First Appearance (everyone, `by` ''); then `after`. */
+function runFoe(st: DcState, by: string, src: string, hits: string[], ops: WlFoeOp[], after?: DcCont) {
+  const id = baseId(src)
+  const nm = cardOf(src).name
+  const discardRandom = (f: string, n: number) => { for (let i = 0; i < n; i++) { const c = random(st, P(st, f).hand); if (c) discardCard(st, f, c) } }
+  for (let i = 0; i < ops.length; i++) {
+    const op = ops[i]
+    const goOn = (sub: string): DcCont => ({ card: '_wl', step: 'foe', by, data: { src, hits, foe: ops.slice(i + 1), sub, ...(after ? { after } : {}) } })
+    const askBy = (cards: string[], min: number, text: string, sub: string, verb: string) =>
+      ask(st, id, by, { [by]: { kind: 'choose', min: Math.min(min, cards.length), max: Math.min(1, cards.length), cards, text, verb } }, goOn(sub))
+    switch (op.k) {
+      case 'discardRandom': for (const f of hits) discardRandom(f, op.n); break
+      case 'mill': for (const f of hits) for (const c of topCards(st, f, op.n)) discardCard(st, f, c, 'deck'); break
+      case 'weakness': for (const f of hits) gainWeakness(st, f); break
+      case 'destroyRandomHand':
+        for (const f of hits) { const c = random(st, P(st, f).hand); if (c && remove(P(st, f).hand, c)) destroy(st, f, c, 'hand') }
+        break
+      case 'destroyRandomOngoing':
+        for (const f of hits) {
+          const c = random(st, P(st, f).locations)
+          if (c && remove(P(st, f).locations, c)) destroy(st, f, c, 'locations')
+          else discardRandom(f, 1)
+        }
+        break
+      case 'weaknessPerOngoing': for (const f of hits) for (let n = P(st, f).locations.length; n > 0; n--) gainWeakness(st, f); break
+      case 'destroyTopIfCost':
+        for (const f of hits) {
+          const top = topOfDeck(st, f)
+          if (!top) continue
+          const costs = cardOf(top).cost >= 1
+          show(st, f, top, id, costs ? 'Discarded · destroyed' : 'Discarded · costs 0, kept')
+          discardCard(st, f, top, 'deck')
+          if (costs && remove(P(st, f).discard, top)) destroy(st, f, top, 'discard')
+        }
+        break
+      case 'destroyOngoing':
+      case 'bounceOngoing': {
+        const pool = hits.flatMap(f => P(st, f).locations)
+        if (!pool.length || !by) break
+        askBy(pool, 1, op.k === 'destroyOngoing' ? `${nm}: destroy an Ongoing card or a Location a foe has in play.` : `${nm}: put an Ongoing card or a Location a foe has in play on top of its owner's deck.`,
+          op.k, op.k === 'destroyOngoing' ? 'DESTROY' : 'ON TOP')
+        return
+      }
+      case 'stealDiscard': {
+        const out: string[] = []
+        for (const f of hits) { const c = random(st, P(st, f).hand); if (c) { discardCard(st, f, c); out.push(c) } }
+        if (!out.length || !by) break
+        askBy(out, 0, `${nm}: you may put one of the discarded cards into your discard pile.`, 'steal', 'TAKE')
+        return
+      }
+      case 'playTop': {
+        const out: string[] = []
+        for (const f of hits) {
+          const top = topOfDeck(st, f)
+          if (!top) continue
+          show(st, f, top, id, 'Discarded')
+          discardCard(st, f, top, 'deck')
+          if (!staysInPlay(top, st) && cardOf(top).type !== 'weakness') out.push(top)
+        }
+        if (!out.length || !by) break
+        askBy(out, 0, `${nm}: you may play one of the discarded cards.`, 'playTop', 'PLAY')
+        return
+      }
+      case 'topdeckStarter': {
+        const prompts: Record<string, PromptIn> = {}
+        for (const f of hits) {
+          const cards = P(st, f).discard.filter(c => ['punch', 'vulnerability'].includes(baseId(c)))
+          if (cards.length) prompts[f] = { kind: 'choose', min: 1, max: 1, cards, verb: 'ON TOP', text: `${nm}: put a Punch or a Vulnerability from your discard pile on top of your deck.` }
+        }
+        if (!Object.keys(prompts).length) break
+        ask(st, id, by, prompts, goOn('topdeck'))
+        return
+      }
+      case 'destroyHighest': {
+        const prompts: Record<string, PromptIn> = {}
+        for (const f of hits) {
+          const hand = P(st, f).hand
+          if (!hand.length) continue
+          const most = Math.max(...hand.map(c => cardOf(c).cost))
+          prompts[f] = { kind: 'choose', min: 1, max: 1, cards: hand.filter(c => cardOf(c).cost === most), verb: 'DESTROY', text: `${nm} appears: destroy the card with the highest cost in your hand.` }
+        }
+        if (!Object.keys(prompts).length) break
+        ask(st, id, by, prompts, goOn('highest'))
+        return
+      }
+    }
+  }
+  if (after) st.queue.unshift({ k: 'cont', cont: after })
+}
+
+// ── Keywords and moves between piles ────────────────────────────────────────────────────────────────────────────
+
+/** Back from pid's Crypt: a Black Lantern side comes back as its Hero side, then its Reborn goes off. */
+function fromCrypt(st: DcState, pid: string, inst: string): string | null {
+  const p = P(st, pid)
+  if (!remove(p.crypt ?? [], inst)) return null
+  const front = cardOf(inst).blFront
+  const back = front ? `${front}#${inst.split('#')[1]}` : inst
+  if (front) log(st, 'rebirth', pid, inst, front)
+  if (ownTurn(st, pid)) bump(st, 'reborn')
+  fire(st, pid, 'reborn')
+  later(st, pid, back, arr<WlOp>(info(back)?.reborn))
+  return back
+}
+
+/** Play a card from pid's discard pile; afterwards it's destroyed or goes to the bottom of the deck. The ops to queue. */
+function fromPile(st: DcState, pid: string, inst: string, after: 'destroy' | 'bottom'): DcOp[] {
+  if (!remove(P(st, pid).discard, inst)) return []
+  turnOf(st).played.push(inst)
+  log(st, 'replay', pid, inst)
+  bump(st, 'pilePlay')
+  fire(st, pid, 'pilePlay')
+  return [{ k: 'play', pid, inst }, { k: 'cont', cont: { card: '_bn', step: after, by: pid, data: { inst } } }]
+}
+
+/** A Rise card rises (its cost paid): played from the pile, then destroyed. */
+function rise(st: DcState, pid: string, inst: string): DcOp[] {
+  bump(st, 'rose')
+  fire(st, pid, 'rise')
+  return fromPile(st, pid, inst, 'destroy')
+}
+
+// ── The hooks base.ts calls ─────────────────────────────────────────────────────────────────────────────────────
+
+/** A card went into pid's discard pile from their hand or the top of their deck. On their own turn: from the deck it
+ *  counts for Tide; from the hand it counts, and a card with Madness goes off. */
+export function wolDiscarded(st: DcState, pid: string, inst: string, from: 'hand' | 'deck') {
+  if (!st.wol || !ownTurn(st, pid)) return
+  if (from === 'deck') { bump(st, 'milled'); fire(st, pid, 'mill', { n: mem(st, 'milled') }); return }
+  bump(st, 'discHand')
+  fire(st, pid, 'discard', { type: cardOf(inst).type })
+  const madness = arr<WlOp>(info(inst)?.madness)
+  if (!madness.length) return
+  bump(st, 'madness')
+  log(st, 'madness', pid, inst)
+  fire(st, pid, 'madness')
+  later(st, pid, inst, madness)
+}
+
+/** Where pid's destroyed card goes: their Crypt; a Black Lantern front flips into their hand as its Black Lantern side;
+ *  a Weakness goes back to its stack. The Line-Up's and the main deck's go to the destroyed pile. */
+export function wolBuried(st: DcState, pid: string, inst: string, from?: DcLogEntry['from']): boolean {
+  if (!st.wol || !pid || from === 'lineUp' || from === 'mainDeck') return false
+  const c = cardOf(inst)
+  if (c.type === 'weakness') { st.weaknesses.push(inst); return true }
+  const p = P(st, pid)
+  if (c.blBack) {
+    p.hand.push(`${c.blBack}#${inst.split('#')[1]}`)
+    log(st, 'rebirth', pid, inst, c.blBack)
+    return true
+  }
+  p.crypt = [...(p.crypt ?? []), inst]
+  return true
+}
+
+/** pid's card was destroyed: it counts on their turn, and its Fallen goes off (on any turn). */
+export function wolDestroyed(st: DcState, pid: string, inst: string, from?: DcLogEntry['from']) {
+  if (!st.wol || !pid || from === 'lineUp' || from === 'mainDeck') return
+  if (ownTurn(st, pid)) { bump(st, 'destroyed'); fire(st, pid, 'destroyed') }
+  later(st, pid, inst, arr<WlOp>(info(inst)?.fallen))
+}
+
+/** A card is played (base.ts's play, before it's noted): the first card, the card types. */
+export function wolPlayed(st: DcState, pid: string, inst: string) {
+  if (!st.wol || !ownTurn(st, pid)) return
+  const t = turnOf(st)
+  const type = cardOf(inst).type
+  if (!t.playedIds.length) fire(st, pid, 'firstPlay')
+  fire(st, pid, 'play', { type })
+  if (type === 'hero') fire(st, pid, 'playHero')
+  if (type === 'villain') fire(st, pid, 'playVillain')
+  if (typed(type) && !t.types.includes(type) && typesPlayed(st).length === 2) fire(st, pid, 'typesPlayed3')
+}
+
+/** The start of pid's turn. */
+export function wolBegan(st: DcState, pid: string) {
+  if (st.wol && st.players[pid]) fire(st, pid, 'turnStart')
+}
+
+/** The Defenses that do something once used: queued, one defender after another, before the hit (base.ts). */
+export function wolDefends(st: DcState, list: [string, string][], after: DcCont) {
+  st.queue.unshift(...list.map(([f, d]): DcOp => ({ k: 'cont', cont: { card: '_wl', step: 'ops', by: f, data: { src: d, ops: arr<WlOp>(info(d)?.defend), ctx: {} } } })), { k: 'cont', cont: after })
+}
+
+// ── The deal ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Deal a War of Light game: the base set's starters, Kicks and Weaknesses; War of Light's main deck alone; its eight
+ *  Super-Villains with Black Hand face up on top; its twelve heroes, drafted (players + 1 on the rack) or dealt; a Crypt
+ *  each. */
+export function wolSetup(s: DcState) {
+  const ids = s.seatOrder
+  const drafting = !!s.draft
+  const heroes = shuffle(s, WL_HEROES.map(h => h.id))
+  ids.forEach((id, i) => {
+    const p = s.players[id]
+    p.hero = drafting ? '' : heroes[i]
+    p.crypt = []
+    p.deck = shuffle(s, [...copiesOf(PUNCH, i * 7, 7), ...copiesOf(VULNERABILITY, i * 3, 3)])
+    drawRaw(s, id, HAND_SIZE)
+  })
+  s.mainDeck = shuffle(s, WL_MAIN_DECK.flatMap(c => copiesOf(c)))
+  s.kicks = copiesOf(KICK)
+  s.weaknesses = copiesOf(WEAKNESS)
+  const [top, ...others] = WL_SUPER_VILLAINS
+  s.superVillains = [`${top.id}#0`, ...shuffle(s, others.map(c => `${c.id}#0`))]
+  refillLineUp(s)
+  s.log = []
+  s.logCount = 0
+  if (drafting) return startDraft(s)
+  beginTurn(s, ids[Math.floor(rand(s) * ids.length)])
+}
+
+// ── Rise and the Ongoing abilities, used from the screen ────────────────────────────────────────────────────────
+
+function payable(st: DcState, pid: string, u: WlUse, src: string): boolean {
+  const p = P(st, pid)
+  switch (u.cost.k) {
+    case 'discard': { const type = u.cost.type; return p.hand.some(c => !type || cardOf(c).type === type) }
+    case 'destroyHand':
+    case 'topFromHand': return p.hand.length > 0
+    case 'destroyPile': return p.discard.length >= u.cost.n
+    case 'self': return true
+    case 'none': {
+      const first = u.ops[0]
+      return first?.k === 'play' ? playable(st, pid, src, first).length > 0 : true
+    }
+  }
+}
+
+/** What pid can do now besides playing and buying: Rise the Rise cards in their discard pile, and use their Ongoing
+ *  cards' abilities. */
+export function wolAbilities(st: DcState, pid: string): DcAbility[] {
+  if (!st.wol || !canAct(st, pid)) return []
+  const p = P(st, pid)
+  const rises: DcAbility[] = [...new Set(p.discard)].filter(c => hasRise(st, c, pid))
+    .map(c => (risesFree(c, st)
+      ? { key: `rise:${c}`, source: c, label: `Rise: play ${cardOf(c).name}`, ready: true }
+      : { key: `rise:${c}`, source: c, label: `Rise: discard a card to play ${cardOf(c).name}`, ready: p.hand.length > 0 }))
+  const uses: DcAbility[] = p.locations.flatMap(l => {
+    const u = info(l)?.use
+    if (!u) return []
+    const used = mem(st, 'u:' + l) > 0
+    return [{ key: `use:${l}`, source: l, label: u.label, ready: (!!u.any || !used) && payable(st, pid, u, l), ...(u.any ? { paid: true as const } : {}) }]
+  })
+  return [...rises, ...uses]
+}
+
+/** `rise:<inst>` asks which card pays; `rise:<inst>|<pay>` pays with that card at once (the screen's pay step). A card
+ *  that rises free is played at once. `use:<inst>` pays the ability's cost (asking what with), then runs it. */
+export function activateWolAbility(st: DcState, pid: string, key: string): DcState | null {
+  const [base, pay] = key.split('|')
+  const a = wolAbilities(st, pid).find(x => x.key === base)
+  if (!a || !a.ready) return null
+  const s: DcState = clone(st)
+  const p = P(s, pid)
+  const choose = (cards: string[], n: number, text: string, step: string, verb: string, data: Record<string, unknown>) =>
+    ask(s, baseId(a.source), pid, { [pid]: { kind: 'choose', min: Math.min(n, cards.length), max: Math.min(n, cards.length), cards, text, verb } }, { card: '_wl', step, by: pid, data })
+  if (base.startsWith('rise:')) {
+    if (risesFree(a.source, s)) s.queue.unshift(...rise(s, pid, a.source))
+    else if (pay) {
+      if (!p.hand.includes(pay)) return null
+      discardCard(s, pid, pay)
+      s.queue.unshift(...rise(s, pid, a.source))
+    } else choose([...p.hand], 1, `Rise: discard a card from your hand to play ${cardOf(a.source).name} from your discard pile.`, 'rise', 'DISCARD', { inst: a.source })
+    run(s)
+    return s
+  }
+  const u = info(a.source)?.use
+  if (!u) return null
+  if (!u.any) bump(s, 'u:' + a.source)
+  log(s, 'ongoing', pid, a.source)
+  const data = { src: a.source, ops: u.ops, ctx: {}, cost: u.cost.k }
+  const nm = cardOf(a.source).name
+  switch (u.cost.k) {
+    case 'discard': { const type = u.cost.type; choose(p.hand.filter(c => !type || cardOf(c).type === type), 1, `${nm}: discard a card.`, 'use', 'DISCARD', data); break }
+    case 'destroyHand': choose([...p.hand], 1, `${nm}: destroy a card in your hand.`, 'use', 'DESTROY', data); break
+    case 'destroyPile': choose([...p.discard], u.cost.n, `${nm}: destroy ${plural(u.cost.n, 'card')} in your discard pile.`, 'use', 'DESTROY', data); break
+    case 'topFromHand': choose([...p.hand], 1, `${nm}: put a card from your hand on top of your deck.`, 'use', 'ON TOP', data); break
+    case 'self':
+      if (!remove(p.locations, a.source)) return null
+      destroy(s, pid, a.source, 'locations')
+      runOps(s, pid, a.source, u.ops)
+      break
+    case 'none': runOps(s, pid, a.source, u.ops); break
+  }
+  run(s)
+  return s
+}
+
+// ── Steps ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** A War of Light card's effect, an Attack's hit, a First Appearance, or a step the interpreter asked for. False: not
+ *  this module's. */
+export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>): boolean {
+  const by = cont.by
+  const d = cont.data ?? {}
+  const card = wlCardOrNull(cont.card)
+  if (card && cont.step === 'play') { runOps(st, by, (d.inst as string) ?? `${card.id}#0`, arr<WlOp>(card.wl?.fx)); return true }
+  if (card && cont.step === 'fa') { runFoe(st, '', `${card.id}#0`, dataList(cont, 'hits'), arr<WlFoeOp>(card.wl?.fa)); return true }
+  if (cont.step === 'wlHit') { runFoe(st, by, d.wlSrc as string, dataList(cont, 'hits'), arr<WlFoeOp>(d.wlFoe)); return true }
+  if (cont.card !== '_wl') return false
+
+  const src = (d.src as string) ?? ''
+  const ops = arr<WlOp>(d.ops)
+  const ctx = rec<number>(d.ctx) as Ctx
+  const op = d.op as WlOp | undefined
+  const p = by ? P(st, by) : undefined
+  const got = by ? picked(cont, answers, by) : []
+  const goOn = (c: Ctx = ctx, more: WlOp[] = []) => runOps(st, by, src, [...more, ...ops], c)
+
+  switch (cont.step) {
+    case 'ops': goOn(); return true
+    case 'surveilled': fire(st, by, 'surveil'); goOn({ ...ctx, last: (d.binned as number) ?? 0 }); return true
+    case 'discarded': {
+      const cs = got.filter(c => p?.hand.includes(c))
+      for (const c of cs) discardCard(st, by, c)
+      goOn({ ...ctx, last: cs.length }, cs.length && op?.k === 'discard' ? arr<WlOp>(op.then) : [])
+      return true
+    }
+    case 'destroyed': {
+      let n = 0, cost = 0
+      for (const c of got) {
+        const from = p ? takeFromPlayer(p, c) : null
+        if (!from) continue
+        if (!n) cost = cardOf(c).cost
+        destroy(st, by, c, from)
+        n += 1
+      }
+      goOn({ ...ctx, last: n, lastCost: cost }, n && op?.k === 'destroy' ? arr<WlOp>(op.then) : [])
+      return true
+    }
+    case 'took': {
+      if (!p || op?.k !== 'take') return true
+      for (const c of got) {
+        const moved = op.from === 'pile' ? (remove(p.discard, c) ? c : null) : fromCrypt(st, by, c)
+        if (!moved) continue
+        if (op.to === 'hand') p.hand.push(moved)
+        else p.deck.unshift(moved)
+        log(st, 'take', by, moved)
+      }
+      goOn()
+      return true
+    }
+    case 'played': {
+      if (!p || op?.k !== 'play') return true
+      const plays: DcOp[] = got.flatMap(c => (op.after === 'return' ? [{ k: 'play' as const, pid: by, inst: c, replay: true }] : fromPile(st, by, c, op.after)))
+      st.queue.unshift(...plays, { k: 'cont', cont: { card: '_wl', step: 'ops', by, data: { src, ops, ctx } } })
+      return true
+    }
+    case 'gained': {
+      for (const c of got) {
+        const slot = takeFromLineUp(st, c)
+        if (slot < 0) continue
+        gainCard(st, by, c, 'gain', { from: 'lineUp', slot })
+        if (op?.k === 'gain' && op.to === 'hand' && p && remove(p.discard, c)) p.hand.push(c)
+      }
+      goOn()
+      return true
+    }
+    case 'topped':
+      for (const c of got) if (p && remove(p.hand, c)) { p.deck.unshift(c); log(st, 'topdeck', by, c, undefined, { from: 'hand' }) }
+      goOn()
+      return true
+    case 'unmade':
+      for (const c of got) {
+        const owner = st.seatOrder.find(id => P(st, id).locations.includes(c))
+        if (owner && remove(P(st, owner).locations, c)) destroy(st, owner, c, 'locations')
+      }
+      goOn()
+      return true
+    case 'use': {
+      if (!p) return true
+      let n = 0, cost = 0
+      for (const c of got) {
+        if (d.cost === 'discard' && p.hand.includes(c)) discardCard(st, by, c)
+        else if (d.cost === 'topFromHand' && remove(p.hand, c)) { p.deck.unshift(c); log(st, 'topdeck', by, c, undefined, { from: 'hand' }) }
+        else if ((d.cost === 'destroyHand' && remove(p.hand, c)) || (d.cost === 'destroyPile' && remove(p.discard, c))) {
+          if (!n) cost = cardOf(c).cost
+          destroy(st, by, c, d.cost === 'destroyHand' ? 'hand' : 'discard')
+        } else continue
+        n += 1
+      }
+      // a cost not paid (nothing picked) does nothing
+      if (n) goOn({ ...ctx, last: n, lastCost: cost })
+      return true
+    }
+    case 'rise': {
+      const c = got[0]
+      const inst = d.inst as string | undefined
+      if (!c || !inst || !p?.discard.includes(inst) || !p.hand.includes(c)) return true
+      discardCard(st, by, c)
+      st.queue.unshift(...rise(st, by, inst))
+      return true
+    }
+    case 'foe': {
+      const hits = dataList(cont, 'hits')
+      const rest = arr<WlFoeOp>(d.foe)
+      const after = d.after as DcCont | undefined
+      const all = answersOf(cont, answers)
+      const owner = (c: string, pile: 'locations' | 'discard') => hits.find(f => P(st, f)[pile].includes(c))
+      const plays: DcOp[] = []
+      switch (d.sub) {
+        case 'destroyOngoing':
+          for (const c of got) { const f = owner(c, 'locations'); if (f && remove(P(st, f).locations, c)) destroy(st, f, c, 'locations') }
+          break
+        case 'bounceOngoing':
+          for (const c of got) { const f = owner(c, 'locations'); if (f && remove(P(st, f).locations, c)) { P(st, f).deck.unshift(c); log(st, 'topdeck', f, c) } }
+          break
+        case 'steal':
+          for (const c of got) { const f = owner(c, 'discard'); if (f && p && remove(P(st, f).discard, c)) { p.discard.push(c); log(st, 'take', by, c, f) } }
+          break
+        case 'playTop':
+          for (const c of got) plays.push({ k: 'play', pid: by, inst: c, replay: true })
+          break
+        case 'topdeck':
+          for (const [f, a] of Object.entries(all)) for (const c of a.cards) if (remove(P(st, f).discard, c)) { P(st, f).deck.unshift(c); log(st, 'topdeck', f, c, undefined, { from: 'discard' }) }
+          break
+        case 'highest':
+          for (const [f, a] of Object.entries(all)) for (const c of a.cards) if (remove(P(st, f).hand, c)) destroy(st, f, c, 'hand')
+          break
+      }
+      runFoe(st, by, src, hits, rest, after)
+      if (plays.length) st.queue.unshift(...plays)
+      return true
+    }
+  }
+  return true
+}
+
+// ── VP ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const HAS: Record<WlVp, (id: string) => boolean> = {
+  madness: id => !!dcCard(id).wl?.madness,
+  rise: id => !!dcCard(id).rise,
+  fallen: id => !!dcCard(id).wl?.fallen,
+  reborn: id => !!dcCard(id).wl?.reborn,
+  tide: id => JSON.stringify(dcCard(id).wl?.fx ?? []).includes('"tide"'),
+  linger: id => !!dcCard(id).wl?.linger,
+  locations: id => dcCard(id).type === 'location',
+  types: () => false,
+}
+const WORD: Record<WlVp, string> = {
+  madness: 'with Madness', rise: 'with Rise', fallen: 'with Fallen', reborn: 'with Reborn', tide: 'with Tide', linger: 'with Linger',
+  locations: 'Locations', types: '',
+}
+
+/** A War of Light card worth VP at the end of the game: 1 for each card you own with its keyword (up to 5). */
+export function wlWorth(id: string, ids: string[]): number {
+  const v = wlCardOrNull(id)?.wl?.vp
+  return v ? Math.min(5, ids.filter(HAS[v]).length) : 0
+}
+export function wlWhy(id: string, ids: string[]): string {
+  const v = wlCardOrNull(id)?.wl?.vp
+  return v ? `${ids.filter(HAS[v]).length} ${v === 'locations' ? 'Locations' : `cards ${WORD[v]}`} (max 5)` : ''
+}

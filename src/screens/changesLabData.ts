@@ -37,7 +37,35 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 279, date: '2026-11-07',
+    decision: 280, date: '2026-11-08',
+    subject: 'DC: War of Light, a set of its own in the next expansion slot',
+    changes: [
+      {
+        title: 'War of Light in the lobby',
+        was: 'The shelf\'s third tile was Task Force X, marked soon.',
+        what: 'War of Light: the Lantern Corps at war, a whole set of its own (135 cards, 8 Super-Villains, 12 heroes) played in place of the base set\'s main deck. It and Blackest Night take each other out; adding it turns HERO DRAFT on.',
+        tries: [
+          { label: 'The lobby', lab: 'dc', entry: 'wl-lobby', look: 'WAR OF LIGHT is added. Tap BLACKEST NIGHT: War of Light goes out. Tap War of Light again: Blackest Night goes out.' },
+          { label: 'The draft', lab: 'dc', entry: 'wl-draft', look: 'Players + 1 of its twelve heroes on the rack, each labelled WAR OF LIGHT (text only until design draws its mark).' },
+        ],
+        links: [{ label: 'The whole set', href: 'https://claude.ai/artifact/V5siyXXurQRdNV4PjHZkJk', look: 'The three decks, the keywords, the balance by Corps, and every card with filters.' }],
+      },
+      {
+        title: 'The pile deck: Madness into Rise',
+        was: 'New.',
+        what: 'Yellow discards from the hand (Madness goes off); Black plays from the discard pile (Rise costs a discard, so it sets Madness off too).',
+        tries: [{ label: 'Madness into Rise', lab: 'dc', entry: 'wl-pile', look: 'Book of Parallax stays; its button discards Fear Gas: 5 Power. Rise Undying Will paying with Despotellis: 8 Power and two cards; Undying Will goes to your Crypt. Talia: 12.' }],
+      },
+      {
+        title: 'The Crypt deck: Fallen into Reborn, and an Attack on an engine',
+        was: 'New.',
+        what: 'Red destroys its own cards for value (Fallen goes off); White brings them back from the Crypt (Reborn goes off). Some Attacks destroy a foe\'s Ongoing card or Location.',
+        tries: [{ label: 'Fallen and Reborn', lab: 'dc', entry: 'wl-crypt', look: 'Blood Rage destroys Dex-Starr: 6 Power, Dex-Starr in your Crypt. White Light: pick Jason Todd: two cards from Reborn, Kyle +1 and a card. Atrocitus: Sam\'s Qward goes to Sam\'s Crypt. 11 Power.' }],
+      },
+    ],
+  },
+  {
+    decision: 279, hash: '3943759', date: '2026-11-07',
     subject: 'DC: Blackest Night built around its decks; Brainiac, the Crypt picker, keyword tags, the emote hold, the reveal on a PC',
     changes: [
       {

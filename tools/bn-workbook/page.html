@@ -135,6 +135,24 @@ a { color: var(--lantern); text-underline-offset: 2px }
 svg a text { fill: var(--ink) }
 @media (max-width: 700px) { .controls { position: static } }
 @media (max-width: 520px) { .log article { grid-template-columns: 1fr } .tab { font-size: 17px; padding: 5px 10px 3px } }
+.rv-strip { border-top: 2px solid var(--ink); margin-top: 4px; padding-top: 8px; display: flex; flex-direction: column; gap: 7px }
+.rv-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap }
+.rv-label { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted) }
+.rv-chips { display: flex; flex-wrap: wrap; gap: 4px }
+.rv-chips .chip { padding: 4px 9px; font-size: 12px }
+.rv-deck.rv-role-enabler { background: var(--enable); border-color: var(--enable); color: var(--on-ink) }
+.rv-deck.rv-role-payoff { background: var(--payoff); border-color: var(--payoff); color: var(--on-ink) }
+.rv-deck.rv-role-both { background: linear-gradient(90deg, var(--enable) 50%, var(--payoff) 50%); border-color: var(--ink); color: var(--on-ink) }
+.rv-deck.rv-role-fits { background: var(--ink); color: var(--on-ink) }
+.rv-call.rv-keep[aria-pressed="true"] { background: var(--good); border-color: var(--good) }
+.rv-call.rv-change[aria-pressed="true"] { background: var(--warn); border-color: var(--warn) }
+.rv-call.rv-cut[aria-pressed="true"] { background: var(--bad); border-color: var(--bad) }
+.rv-stars { display: flex; gap: 2px }
+.rv-star { font-size: 24px; line-height: 1; min-width: 34px; min-height: 34px; border: 0; background: none; color: var(--rule); cursor: pointer; padding: 0 }
+.rv-star[aria-pressed="true"] { color: var(--gold); text-shadow: 0 0 0 var(--ink), 1px 1px 0 var(--ink) }
+.rv-star:focus-visible, .rv-tags:focus-visible, .rv-notes:focus-visible { outline: 3px solid var(--lantern); outline-offset: 2px }
+.rv-tags, .rv-notes { font: 500 14px var(--body); padding: 6px 8px; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); width: 100%; box-sizing: border-box; resize: vertical }
+.rv-controls label.deckpick select { max-width: 46vw }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important } }
 </style>
 
@@ -146,6 +164,7 @@ svg a text { fill: var(--ink) }
   </header>
   <nav class="tabs" aria-label="Views">
     <a class="tab" href="#decks">Decks</a>
+    <a class="tab" href="#review">Review</a>
     <a class="tab" href="#graveyard">Graveyard</a>
     <a class="tab" href="#cards">Every card</a>
     <a class="tab" href="#proposals">Proposals</a>
@@ -523,8 +542,197 @@ function logView() {
   return `<section class="panel"><h2>Log <small>each patch to Blackest Night and the revised base set, newest first</small></h2><div class="log">${D.log.map(e => `<article class="box"><div><div class="num">#${e.n}</div><div class="date">${esc(e.date)}</div></div><div style="display:flex;flex-direction:column;gap:6px;min-width:0"><h3 style="font-size:22px">${esc(e.title)}</h3><div>${esc(e.what)}</div>${e.cards.length ? `<div class="opt" style="border:0;padding:0;background:none"><div class="chips" style="display:flex;flex-wrap:wrap;gap:4px">${e.cards.map(cchip).join('')}</div></div>` : ''}</div></article>`).join('')}</div></section>`;
 }
 
+// ── Review: every card in the set, with your own decks, rating, call, tags and notes, saved in the artifact's db
+// (collection `reviews`, one document per card id; Claude reads them back with ArtifactData) ──
+const REVIEW_KW = [['Rise', c => c.rise || /(^|\n|\. )Rise\./.test(c.text)], ['Madness', c => /Madness —/.test(c.text)], ['Haunt', c => /Haunt —/.test(c.text)],
+  ['Ongoing', c => /leave it in front of you/.test(c.text)], ['Surveil', c => /[Ss]urveil \d/.test(c.text)], ['Threshold', c => /Threshold/.test(c.text)],
+  ['Attack', c => c.attack || /Attack:/.test(c.text)], ['Defense', c => c.defense], ['Crypt', c => /Crypt/.test(c.text)], ['Black Lantern', c => !!c.blBack || !!c.blFront]]
+const CALLS = [['keep', 'Keep'], ['change', 'Change'], ['cut', 'Cut']]
+const REVIEW_DECKS = A.filter(a => a.tier !== 'flavour')
+const reviewCards = [
+  ...main.map(c => ({ ...c, group: 'Main deck' })),
+  ...D.sv.map(c => ({ ...c, group: 'Super-Villain' })),
+  ...D.backs.map(c => ({ ...c, group: 'Black Lantern side' })),
+  ...D.heroes.map(h => ({ ...h, type: 'superHero', cost: 0, group: 'Super Hero' })),
+]
+const reviews = new Map()     // card id -> review body, as stored
+const rv = { q: '', kw: 'all', deck: 'all', myDeck: 'all', myRole: 'any', call: 'all', rating: 'all', group: 'all', status: 'all', sort: 'type' }
+let reviewDb = null, reviewState = 'loading', reviewTimer = 0, unsubReviews = null
+const writes = new Map()     // card id -> the write under way (one at a time per document)
+const blankReview = () => ({ decks: [], roles: {}, rating: 0, call: '', notes: '', tags: [] })
+/** a review as stored; `roles` is { deckId: 'enabler' | 'payoff' | 'both' } (a deck tagged before roles existed counts as tagged, no role) */
+const reviewOf = id => { const r = { ...blankReview(), ...(reviews.get(id) || {}) }; r.roles = { ...(r.roles || {}) }; for (const d of r.decks) if (!r.roles[d]) r.roles[d] = 'fits'; return r }
+const ROLE_CYCLE = ['', 'enabler', 'payoff', 'both']
+const ROLE_SHORT = { fits: '', enabler: 'Enabler', payoff: 'Payoff', both: 'Enabler + payoff' }
+const hasRole = (r, deck, want) => { const v = r.roles[deck]; return !!v && (want === 'any' || v === want || v === 'both' || (want === 'fits' && v === 'fits')) }
+function startReviews() {
+  if (unsubReviews || !window.claude?.use) { if (!window.claude?.use) { reviewState = 'none'; paintReviewNote() } return }
+  reviewTimer = window.setTimeout(() => { if (reviewState === 'loading') { reviewState = 'slow'; paintReviewNote() } }, 10000)
+  window.claude.use('db').then(db => {
+    if (!db) { reviewState = 'none'; paintReviewNote(); return }
+    reviewDb = db
+    unsubReviews = db.collection('reviews').onSnapshot(snap => {
+      for (const ch of snap.docChanges()) {
+        if (ch.type === 'removed') reviews.delete(ch.doc.id); else reviews.set(ch.doc.id, ch.doc.data())
+        if (current === 'review') repaintStrip(ch.doc.id)
+      }
+      if (!snap.metadata.fromCache) { clearTimeout(reviewTimer); reviewState = 'ready' }
+      paintReviewNote(); if (current === 'review') paintReviewCount()
+    }, () => { clearTimeout(reviewTimer); reviewState = 'error'; paintReviewNote() })
+  })
+}
+function saveReview(id, patch) {
+  const body = { ...reviewOf(id), ...patch, updatedAt: Date.now() }
+  reviews.set(id, body)
+  if (!reviewDb) return
+  const prev = writes.get(id) || Promise.resolve()
+  const next = prev.then(() => reviewDb.collection('reviews').doc(id).set(body)).catch(() => { reviewState = 'error'; paintReviewNote() })
+  writes.set(id, next)
+}
+function paintReviewNote() {
+  const el = document.getElementById('reviewNote'); if (!el) return
+  el.textContent = reviewState === 'ready' ? 'Saved to this page as you go. Claude can read your reviews back.'
+    : reviewState === 'loading' ? 'Loading your reviews…'
+    : reviewState === 'slow' ? 'Your saved reviews can\'t be reached yet; what you change now may not save.'
+    : reviewState === 'error' ? 'Your reviews couldn\'t be saved. Reload the page to try again.'
+    : 'Reviews save only when this page is opened in claude.ai, signed in.'
+  el.style.color = reviewState === 'ready' ? 'var(--muted)' : 'var(--bad)'
+}
+const kwOf = c => REVIEW_KW.filter(([, f]) => f(c)).map(([k]) => k)
+function reviewView() {
+  startReviews()
+  const sel = (id, label, opts, val) => `<label class="deckpick"><span>${label}</span><select id="${id}">${opts.map(([v, l]) => `<option value="${esc(v)}"${val === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`
+  const deckOpts = [['all', 'Any'], ...REVIEW_DECKS.map(a => [a.id, a.name])]
+  return `<section class="panel">
+    <h2>Review <small>the whole set as built: tag each card's decks, rate it, make a call, write notes</small></h2>
+    <p class="note" id="reviewNote"></p>
+    <div class="stats" id="reviewCount"></div>
+  </section>
+  <div class="controls rv-controls" role="toolbar" aria-label="Find and sort cards">
+    <input type="search" id="rvq" placeholder="Search names, text, your notes and tags" aria-label="Search" value="${esc(rv.q)}">
+    ${sel('rvKw', 'Keyword', [['all', 'Any'], ...REVIEW_KW.map(([k]) => [k, k])], rv.kw)}
+    ${sel('rvMyDeck', 'Your decks', [['all', 'Any'], ['none', 'Not tagged'], ...REVIEW_DECKS.map(a => [a.id, a.name])], rv.myDeck)}
+    ${sel('rvMyRole', 'As', [['any', 'Any role'], ['enabler', 'Enabler'], ['payoff', 'Payoff']], rv.myRole)}
+    ${sel('rvDeck', 'Workbook deck', deckOpts, rv.deck)}
+    ${sel('rvCall', 'Call', [['all', 'Any'], ['none', 'Not called'], ...CALLS], rv.call)}
+    ${sel('rvRating', 'Rating', [['all', 'Any'], ['0', 'Not rated'], ['5', '★5'], ['4', '★4 and up'], ['3', '★3 and up'], ['low', '★1–2']], rv.rating)}
+    ${sel('rvGroup', 'Kind', [['all', 'Any'], ['Main deck', 'Main deck'], ['Super-Villain', 'Super-Villains'], ['Black Lantern side', 'Black Lantern sides'], ['Super Hero', 'Super Heroes']], rv.group)}
+    ${sel('rvStatus', 'Set', [['all', 'Any'], ['new', 'New'], ['revised', 'Revised'], ['printed', 'As printed']], rv.status)}
+    ${sel('rvSort', 'Sort', [['type', 'Type, then cost'], ['cost', 'Cost'], ['name', 'Name'], ['rating', 'Your rating'], ['myDeck', 'Your first deck'], ['call', 'Your call'], ['recent', 'Recently reviewed']], rv.sort)}
+    <span class="note" id="rvShown" style="font-weight:700;font-size:13px"></span>
+  </div>
+  <div class="cards rv-cards" id="rvList"></div>`
+}
+function paintReviewCount() {
+  const el = document.getElementById('reviewCount'); if (!el) return
+  const all = reviewCards.length
+  const done = reviewCards.filter(c => { const r = reviewOf(c.id); return r.rating || r.call || r.decks.length || r.notes }).length
+  const n = k => reviewCards.filter(c => reviewOf(c.id).call === k).length
+  el.innerHTML = `<div class="stat"><b>${done} / ${all}</b><span>cards reviewed</span></div><div class="stat"><b style="color:var(--good)">${n('keep')}</b><span>keep</span></div><div class="stat"><b style="color:var(--warn)">${n('change')}</b><span>change</span></div><div class="stat"><b style="color:var(--bad)">${n('cut')}</b><span>cut</span></div>`
+}
+function reviewList() {
+  const needle = rv.q.trim().toLowerCase()
+  const order = A.map(a => a.id)
+  let list = reviewCards.filter(c => {
+    const r = reviewOf(c.id)
+    if (needle && !(c.name + ' ' + c.text + ' ' + (c.firstAppearance || '') + ' ' + r.notes + ' ' + r.tags.join(' ') + ' ' + kwOf(c).join(' ')).toLowerCase().includes(needle)) return false
+    if (rv.kw !== 'all' && !kwOf(c).includes(rv.kw)) return false
+    const tagged = Object.keys(r.roles)
+    if (rv.myDeck === 'none' ? tagged.length : rv.myDeck !== 'all' && !hasRole(r, rv.myDeck, rv.myRole)) return false
+    if (rv.myDeck === 'all' && rv.myRole !== 'any' && !tagged.some(d => hasRole(r, d, rv.myRole))) return false
+    if (rv.deck !== 'all' && !(rolesOf.get(c.id) || []).some(x => x.a.id === rv.deck)) return false
+    if (rv.call === 'none' ? r.call : rv.call !== 'all' && r.call !== rv.call) return false
+    if (rv.rating === '0' && r.rating) return false
+    if (rv.rating === 'low' && !(r.rating >= 1 && r.rating <= 2)) return false
+    if (['3', '4', '5'].includes(rv.rating) && r.rating < Number(rv.rating)) return false
+    if (rv.group !== 'all' && c.group !== rv.group) return false
+    if (rv.status !== 'all' && c.status !== rv.status) return false
+    return true
+  })
+  const ty = c => c.group === 'Super Hero' ? 9 : c.group === 'Super-Villain' ? 8 : c.group === 'Black Lantern side' ? 7 : Math.max(0, TYPES.indexOf(c.type))
+  const by = {
+    type: (a, b) => ty(a) - ty(b) || a.cost - b.cost || a.name.localeCompare(b.name),
+    cost: (a, b) => a.cost - b.cost || a.name.localeCompare(b.name),
+    name: (a, b) => a.name.localeCompare(b.name),
+    rating: (a, b) => reviewOf(b.id).rating - reviewOf(a.id).rating || a.name.localeCompare(b.name),
+    myDeck: (a, b) => { const x = reviewOf(a.id).decks.map(d => order.indexOf(d)), y = reviewOf(b.id).decks.map(d => order.indexOf(d)); return (x.length ? Math.min(...x) : 99) - (y.length ? Math.min(...y) : 99) || a.name.localeCompare(b.name) },
+    call: (a, b) => ['keep', 'change', 'cut', ''].indexOf(reviewOf(a.id).call) - ['keep', 'change', 'cut', ''].indexOf(reviewOf(b.id).call) || a.name.localeCompare(b.name),
+    recent: (a, b) => (reviewOf(b.id).updatedAt || 0) - (reviewOf(a.id).updatedAt || 0) || a.name.localeCompare(b.name),
+  }
+  list = list.slice().sort(by[rv.sort] || by.type)
+  document.getElementById('rvList').innerHTML = list.map(reviewCardHtml).join('') || '<p class="note">No card matches. Clear the search or a filter.</p>'
+  document.getElementById('rvShown').textContent = list.length + ' shown'
+  paintReviewCount(); paintReviewNote()
+}
+function stripHtml(id) {
+  const r = reviewOf(id)
+  return `<div class="rv-row"><span class="rv-label">Decks <span style="text-transform:none;letter-spacing:0;font-weight:600">· tap: enabler → payoff → both → off</span></span></div>
+    <div class="rv-chips">${REVIEW_DECKS.map(a => { const v = r.roles[a.id] || ''; return `<button type="button" class="chip rv-deck rv-role-${v || 'off'}" data-rv="deck" data-id="${esc(id)}" data-v="${a.id}" aria-pressed="${!!v}" aria-label="${esc(a.name)}${v ? ': ' + (ROLE_SHORT[v] || 'fits') : ''}">${esc(a.short)}${ROLE_SHORT[v] ? ' · ' + ROLE_SHORT[v] : ''}</button>` }).join('')}</div>
+    <div class="rv-row"><span class="rv-label">Rating</span><div class="rv-stars" role="radiogroup" aria-label="Rating">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="rv-star" data-rv="rating" data-id="${esc(id)}" data-v="${n}" aria-label="${n} of 5" aria-pressed="${r.rating >= n}">★</button>`).join('')}</div>
+      <span class="rv-label" style="margin-left:auto">Call</span><div class="rv-chips">${CALLS.map(([v, l]) => `<button type="button" class="chip rv-call rv-${v}" data-rv="call" data-id="${esc(id)}" data-v="${v}" aria-pressed="${r.call === v}">${l}</button>`).join('')}</div></div>
+    <input class="rv-tags" data-rv="tags" data-id="${esc(id)}" placeholder="Your tags, comma separated" aria-label="Your tags for this card" value="${esc(r.tags.join(', '))}">
+    <textarea class="rv-notes" data-rv="notes" data-id="${esc(id)}" rows="2" placeholder="Notes" aria-label="Notes on this card">${esc(r.notes)}</textarea>`
+}
+function reviewCardHtml(c) {
+  const isHero = c.group === 'Super Hero'
+  const t = isHero || c.type === 'weakness' ? 'starter' : c.type
+  const st = c.status === 'new' ? '<span class="tag new">New</span>' : c.status === 'revised' ? '<span class="tag revised">Revised</span>' : ''
+  const meta = isHero ? 'SUPER HERO' : (TYPE[c.type] || c.type).toUpperCase() + (c.superVillain ? ' · SUPER-VILLAIN' : '') + ' · ' + c.vp + ' VP' + (c.copies > 1 ? ' · ×' + c.copies : '')
+  const roles = (rolesOf.get(c.id) || []).filter(r => r.a.tier !== 'flavour' && !(r.role === 'enabler' && r.a.typed.includes(c.id) && !(r.a.enablers || []).includes(c.id)))
+  return `<article class="card rv-card" id="rv-${esc(c.id)}"><div class="art">${img(c)}<span class="cost" style="background:var(--${t})">${isHero ? '★' : c.cost}</span></div><div class="body">
+    <div class="top"><span class="name">${esc(c.name)}</span><span class="meta">${meta}</span></div>
+    <div class="tags">${st}${kwOf(c).map(k => `<span class="tag kw">${k}</span>`).join('')}</div>
+    <div class="text">${esc(c.text)}</div>
+    ${c.firstAppearance ? `<div class="text"><b>First Appearance:</b> ${esc(c.firstAppearance)}</div>` : ''}
+    ${roles.length ? `<div class="tags"><span class="rv-label">Workbook</span>${roles.map(roleTag).join('')}</div>` : ''}
+    <div class="rv-strip" data-strip="${esc(c.id)}">${stripHtml(c.id)}</div>
+  </div></article>`
+}
+/** Redraw a card's review strip; only a text box being typed in holds it back (a tapped button doesn't). */
+function repaintStrip(id) {
+  const el = document.querySelector(`[data-strip="${CSS.escape(id)}"]`)
+  if (!el) return
+  const typing = el.contains(document.activeElement) && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName)
+  if (typing) return
+  el.innerHTML = stripHtml(id)
+}
+// typing: a pause of 700 ms saves notes and tags; leaving the box saves at once
+const typing = new Map()
+function saveField(el) {
+  const id = el.dataset.id
+  clearTimeout(typing.get(id + el.dataset.rv))
+  const v = el.value
+  if (el.dataset.rv === 'notes' && v !== reviewOf(id).notes) saveReview(id, { notes: v })
+  if (el.dataset.rv === 'tags') { const tags = v.split(',').map(x => x.trim()).filter(Boolean); if (tags.join(',') !== reviewOf(id).tags.join(',')) saveReview(id, { tags }) }
+}
+document.addEventListener('input', e => {
+  const el = e.target
+  if (el.dataset && (el.dataset.rv === 'notes' || el.dataset.rv === 'tags')) { clearTimeout(typing.get(el.dataset.id + el.dataset.rv)); typing.set(el.dataset.id + el.dataset.rv, window.setTimeout(() => saveField(el), 700)); return }
+  if (el.id === 'rvq') { rv.q = el.value; reviewList() }
+})
+document.addEventListener('focusout', e => { const el = e.target; if (el.dataset && (el.dataset.rv === 'notes' || el.dataset.rv === 'tags')) saveField(el) })
+document.addEventListener('change', e => {
+  const map = { rvKw: 'kw', rvMyDeck: 'myDeck', rvMyRole: 'myRole', rvDeck: 'deck', rvCall: 'call', rvRating: 'rating', rvGroup: 'group', rvStatus: 'status', rvSort: 'sort' }
+  if (map[e.target.id]) { rv[map[e.target.id]] = e.target.value; reviewList() }
+})
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-rv]'); if (!b || b.tagName === 'TEXTAREA' || b.tagName === 'INPUT') return
+  const id = b.dataset.id, r = reviewOf(id)
+  if (b.dataset.rv === 'deck') {
+    const d = b.dataset.v, now = r.roles[d] === 'fits' ? '' : (r.roles[d] || '')
+    const nextRole = ROLE_CYCLE[(ROLE_CYCLE.indexOf(now) + 1) % ROLE_CYCLE.length]
+    const roles = { ...r.roles }
+    if (nextRole) roles[d] = nextRole; else delete roles[d]
+    for (const k of Object.keys(roles)) if (roles[k] === 'fits') roles[k] = 'enabler'
+    saveReview(id, { roles, decks: Object.keys(roles) })
+  }
+  if (b.dataset.rv === 'rating') { const n = Number(b.dataset.v); saveReview(id, { rating: r.rating === n ? 0 : n }) }
+  if (b.dataset.rv === 'call') saveReview(id, { call: r.call === b.dataset.v ? '' : b.dataset.v })
+  repaintStrip(id); paintReviewCount()
+}, true)
+
 // ── routing: #decks #graveyard #cards #log, #deck-<id> (its analysis), #cards-<id> (its cards), #card-<id> ──
-const VIEWS = { decks: decksView, graveyard: graveyardView, cards: cardsView, proposals: proposalsView, log: logView };
+const VIEWS = { decks: decksView, review: reviewView, graveyard: graveyardView, cards: cardsView, proposals: proposalsView, log: logView };
 let current = '';
 function route() {
   const h = location.hash.slice(1);
@@ -535,6 +743,7 @@ function route() {
     current = name;
     document.getElementById('view').innerHTML = VIEWS[name]();
     if (name === 'cards') renderList();
+    if (name === 'review') reviewList();
     document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-current', t.getAttribute('href') === '#' + name ? 'page' : 'false'));
   }
   const el = (h.startsWith('deck-') || h.startsWith('card-')) && document.getElementById(h);
@@ -543,7 +752,7 @@ function route() {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-card]');
   if (b) { location.hash = 'card-' + b.dataset.card; return }
-  const c = e.target.closest('button.chip'); if (!c) return;
+  const c = e.target.closest('button.chip'); if (!c || c.dataset.rv) return;
   if (c.dataset.status) ui.status = c.dataset.status;
   if (c.dataset.group) ui.group = c.dataset.group;
   if (c.dataset.role) ui.role = c.dataset.role;

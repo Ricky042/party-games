@@ -79,6 +79,7 @@ Built 2026-11-04 from the user's build spec (`docs/data/rework/build-spec.pdf`);
 
 ## Most recent work
 
+- **2026-11-08:** DC: War of Light, a set of its own in the lobby's next expansion slot (#280): the Lantern Corps, three macro decks, eight keywords, 135 cards, 8 Super-Villains, 12 heroes; engine and 60 random games tested; lab situations 68–71; the set at https://claude.ai/artifact/V5siyXXurQRdNV4PjHZkJk. Next: pick its pictures (two of each in ComfyUI's output, `tools/dc-art/sheet.jpg`), send `docs/briefs/wl-design.md` to Claude Design, play it on phones.
 - **2026-11-06:** The Rework set aside: off Home and solo test mode (#275).
 - **2026-11-06:** DC Origins, a new game on the DC engine: the Team, Attach, Charge and Corrupt, ten archetypes, Unknown Origins, four stacks, trophies, 180 cards, tested in 24 random games; on the DC screens until design's handoff, lab situation 62 (#274).
 - **2026-11-06:** DC: The Flash and Green Lantern revised for Blackest Night games (+1 for each card that draws; +1 for each name past the third), Kid Flash and Super Speed as their speed lane; lab situations 59–61 and the patch's card list at `/#/bn-set?patch=273` (#273).

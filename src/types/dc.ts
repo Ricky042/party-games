@@ -51,6 +51,8 @@ export interface DcCard {
 
   /** the Rework set's card: its source, pips, keywords and what it does, as data (src/data/dcRwCards.ts) */
   rw?: RwInfo
+  /** War of Light's card: its colour and every effect, as data (src/data/dcWolCards.ts) */
+  wl?: import('../data/dcWolCards').WlInfo
   /** DC Origins' card: its archetype, role and keywords (src/data/dcOriginsCards.ts) */
   or?: import('../data/dcOriginsCards').OrInfo
 
@@ -496,6 +498,10 @@ export interface DcState {
   /** the base set with its expansion Blackest Night shuffled in (always with the hero draft): its Crypts, Black
    *  Lantern backs and keywords */
   bn?: true
+  /** War of Light (docs/games/dc-war-of-light.md): a set of its own played on the base set's rules in place of its
+   *  main deck (the lobby's next expansion slot); its Crypts, keywords and heroes (data/dcWolCards.ts, utils/dc/wol.ts).
+   *  Never with bn. */
+  wol?: true
   /** the base set: heroes drafted before the first turn instead of dealt (the first to pick plays last) */
   draft?: true
 

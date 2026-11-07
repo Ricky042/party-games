@@ -40,6 +40,7 @@ state, deployed by Vercel from `main` (`botc-controller.vercel.app`, repo `Ricky
 | Fake Artist, What On Earth, Spyfall, Two Rooms, Harmonies, 7 Wonders Duel, DC, Lord of the Rings Duel (`lotr`), Infamy (not built yet) | `docs/games/<game>.md` |
 | DC: Justice League Dark (the second set) | `docs/games/dc-jld.md`, then `docs/games/dc.md`; cards in `docs/data/jld/` |
 | DC: Blackest Night (our own expansion for the base set) and the hero draft | `docs/games/dc-blackest-night.md`, then `docs/games/dc.md` |
+| DC: War of Light (`wol`: our own set of its own, the Lantern Corps, in the next expansion slot) | `docs/games/dc-war-of-light.md`, then `docs/games/dc-blackest-night.md`; cards in `src/data/dcWolCards.ts` |
 | The Rework (`dcRework`: the user's own DC redesign, a game of its own on the DC engine) | `docs/games/dc-rework.md`, then `docs/games/dc.md`; cards in `docs/data/rework/` |
 | DC Origins (`dcOrigins`: the DC game rebuilt around engines, a game of its own on the DC engine) | `docs/games/dc-origins.md`, then `docs/games/dc.md`; cards in `docs/data/origins/` |
 | Skull | no doc; `src/utils/skullLogic.ts`, `src/screens/SkullGameScreen.tsx` |

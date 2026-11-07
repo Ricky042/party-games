@@ -8,6 +8,7 @@ import { rwCardOrNull } from './dcRwCards'
 import { BN_HEROES, BN_REVISED_HEROES, bnCardOrNull } from './dcBnCards'
 import { OR_HEROES, orCardOrNull } from './dcOriginsCards'
 import { revisedIn } from './dcBnRevised'
+import { WL_HEROES, wlCardOrNull } from './dcWolCards'
 
 const c = (id: string, name: string, type: DcCardType, cost: number, vp: number | null, copies: number, text: string,
   flags: { defense?: true; attack?: true } = {}): DcCard => ({ id, name, type, cost, vp, copies, text, ...flags })
@@ -107,19 +108,19 @@ const BY_ID = new Map<string, DcCard>([...MAIN_DECK, ...SUPER_VILLAINS, PUNCH, V
 /** Any card of any set, by id: Justice League Dark's ids never repeat the base set's (dcJldCards.ts), the Rework's
  *  all start with rw (dcRwCards.ts), and Blackest Night's with bn (dcBnCards.ts), DC Origins' with or (dcOriginsCards.ts). */
 export function dcCard(id: string): DcCard {
-  const card = BY_ID.get(id) ?? jldCardOrNull(id) ?? rwCardOrNull(id) ?? bnCardOrNull(id) ?? orCardOrNull(id)
+  const card = BY_ID.get(id) ?? jldCardOrNull(id) ?? rwCardOrNull(id) ?? bnCardOrNull(id) ?? orCardOrNull(id) ?? wlCardOrNull(id)
   if (!card) throw new Error('Unknown DC card: ' + id)
   return card
 }
 
 /** A base-set or Blackest Night hero, or a Justice League Dark character, by id. */
 export function dcHero(id: string): DcSuperHero {
-  const hero = [...SUPER_HEROES, ...BN_HEROES, ...BN_REVISED_HEROES, ...OR_HEROES].find(x => x.id === id) ?? JLD_CHARACTERS.find(x => x.id === id)
+  const hero = [...SUPER_HEROES, ...BN_HEROES, ...BN_REVISED_HEROES, ...OR_HEROES, ...WL_HEROES].find(x => x.id === id) ?? JLD_CHARACTERS.find(x => x.id === id)
   if (!hero) throw new Error('Unknown DC hero: ' + id)
   return hero
 }
 
 /** The heroes a base-set game deals or drafts from: the base set's seven; Blackest Night's four with the expansion;
- *  Nightwing and Black Canary too when it plays the base set revised (#272). */
-export const heroesIn = (st: { bn?: true; bnPrinted?: true }): DcSuperHero[] =>
+ *  Nightwing and Black Canary too when it plays the base set revised (#272). War of Light, its own twelve. */
+export const heroesIn = (st: { bn?: true; bnPrinted?: true; wol?: true }): DcSuperHero[] => st.wol ? WL_HEROES :
   [...SUPER_HEROES, ...(st.bn ? BN_HEROES : []), ...(revisedIn(st) ? BN_REVISED_HEROES : [])]
