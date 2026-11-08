@@ -4,10 +4,14 @@ import { artFile } from './artAliases';
 import { RollingNumber } from './motion/RollingNumber';
 import { color, font, typeColor } from './tokens';
 
-export function TypeMark({ type, size = 12, outline = 2.4 }: { type: CardType; size?: number; outline?: number }) {
+/** A card type's mark. `missing`: the same shape as a dashed outline (War of Light's Delirium gauge, a type not in the
+ *  pile: README_ROUND_W.md W6). */
+export function TypeMark({ type, size = 12, outline = 2.4, missing = false }: { type: CardType; size?: number; outline?: number; missing?: boolean }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" style={{ flex: 'none' }} aria-hidden>
-      <path d={typeMarkPath[type]} fill={typeColor[type]} stroke={color.ink} strokeWidth={outline} strokeLinejoin="round" />
+      {missing
+        ? <path d={typeMarkPath[type]} fill="none" stroke="#9c8f7c" strokeWidth={2} strokeDasharray="3 2.4" strokeLinejoin="round" />
+        : <path d={typeMarkPath[type]} fill={typeColor[type]} stroke={color.ink} strokeWidth={outline} strokeLinejoin="round" />}
     </svg>
   );
 }

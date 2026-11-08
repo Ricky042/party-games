@@ -20,6 +20,8 @@ export const color = {
   // ink grounds only; deep is decoration (the flip's second ray shade, a Black Lantern side's fallback picture).
   lantern: '#5d3fa8',
   lanternLight: '#b9a6f0',
+  // Madness's tag (final_A/dc-pass, Round B 14)
+  madness: '#a8173c',
   lanternDeep: '#3a2a5e',
   misregCyan: 'rgba(59,172,218,.7)',
   misregMagenta: 'rgba(222,65,129,.55)',

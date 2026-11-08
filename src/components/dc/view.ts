@@ -9,6 +9,22 @@ import { JLD_CHARACTERS, JLD_MAIN_DECK, JLD_STARTERS, jldCardOrNull } from '../.
 import { rwLive, rwStatic } from './rework/face'
 import { BN_REVISED_HERO_TEXT, revisedCard, revisedView, revisionOf } from '../../data/dcBnRevised'
 import { BN_HEROES, BN_REVISED_HEROES } from '../../data/dcBnCards'
+import { wlCardOrNull } from '../../data/dcWolCards'
+
+// The screens draw one game at a time and say whether it's a War of Light game (DcGameScreen, DcEndScreen), as they do
+// for Blackest Night's revised cards: there, a card with no Corps (Punch, Vulnerability, Weakness) is the plain cream
+// card (README_ROUND_W.md W1). The engine never reads this.
+let wolShown = false
+export const setWolView = (on: boolean) => { wolShown = on }
+export const wolView = () => wolShown
+
+/** A card's Corps on its face: a War of Light card's own (the Lantern Charge has none), or none for a starter or a
+ *  Weakness in a War of Light game. */
+function corpsOf(c: ReturnType<typeof dcCard>): CardFaceData['corps'] {
+  const wl = wlCardOrNull(c.id)
+  if (wl?.wl) return c.id === 'wlCharge' ? 'none' : wl.wl.colour
+  return wolShown && (c.type === 'starter' || c.type === 'weakness') ? 'none' : undefined
+}
 
 /** A card as the game on screen has it: in a Blackest Night game, half the base set is revised (data/dcBnRevised.ts). */
 const shownCard = (id: string) => (revisedView() ? revisedCard(dcCard(id)) : dcCard(id))
@@ -45,6 +61,7 @@ export function faceOf(instOrId: string, short = true): CardFaceData {
   const rev = revisedView() ? revisionOf(c.id) : undefined
   const pw = rev ? rev.power : c.edition ? jldPrintedPower(c.id) : printedPower(c.id)
   const from = c.transformed ? baseVersionName(c.id) : undefined
+  const corps = corpsOf(c)
   return {
     id: c.id, name: c.name, type: c.type, cost: c.cost, vp: c.vp ?? '*', text: textOf(c.id, short),
     ...(rev ? { revised: { printed: textOf(c.id, short, true), ...(rev.rise ? { rise: true } : {}) } } : {}),
@@ -57,6 +74,8 @@ export function faceOf(instOrId: string, short = true): CardFaceData {
     // Blackest Night's two-sided cards: either side names the other
     ...(c.blBack ? { bl: { side: 'front' as const, other: c.blBack, otherName: dcCard(c.blBack).name } } : {}),
     ...(c.blFront ? { bl: { side: 'back' as const, other: c.blFront, otherName: dcCard(c.blFront).name } } : {}),
+    ...(corps ? { corps } : {}),
+    ...(c.id.startsWith('wlc') ? { commander: true } : {}),
   }
 }
 

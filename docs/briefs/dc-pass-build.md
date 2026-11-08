@@ -1,0 +1,46 @@
+# DC pass: building rounds A, B and W (build log, 2026-11-08)
+
+Design's handoff: `design_handoff_party_games/final_A/dc-pass/` (git-ignored; from the user's `Party Games.zip` of
+2026-11-08 13:41). Read `HANDOFF_DC_PASS.md` (rounds A and B), `README_ROUND_W.md` (War of Light), `MOTION_ROUNDS_AB.md`
+and `MOTION_ROUND_W.md`. Canvases: `design/DC Pass Round A.html`, `… Round B.html`, `… Round W.html`; the motion lab is
+`motion-lab/index.html` (Round W group W1–W11). Card data for W: `war-of-light-cards.json`.
+
+The user: "get to it"; the session may switch accounts when usage runs out, so **this file is the state**: tick each
+step as it lands (with its commit), and note anything left or asked.
+
+## Decisions already made
+
+- **Corps colour: option A** (the user, 2026-11-08): the name bar is the Corps shade, the text box a 13% tint of the
+  card type. Option B is not built.
+- Open items from rounds A/B: the chat stays the existing one (design's lab chat was a stand-in; "the real chat will be
+  its own pass", the user's answer to design); The Unburied leaves TAP (W13); Round B frames 11a–c are superseded by the
+  five-step Rise in `MOTION_ROUNDS_AB.md` §11.
+- Commander art and emote kits are not in this round (design: next round).
+
+## Phases (each a commit; lab situations for what can be seen; shot at 390 × 844, 430 × 932, 375 × 667)
+
+1. [x] **W cards** (#285): Corps option A on tile / mini / row / cover / thumb / choice card, the Corps named in the foot,
+   no-Corps cards cream; keyword tags FALLEN, REBORN, TIDE N, DELIRIUM, STAYS (also Blackest Night's Ongoing cards),
+   met = gold ✓; reminders on the cover; the set mark (`wolMk`) and WAR OF LIGHT set line.
+2. [x] **W gauges** (#285): the Delirium gauge (seven type marks) on the pile rail with RISE N ›; the pile sheet (types line,
+   WORKS FROM HERE, CAN RISE, the rest by type); the Tide chip under the Power burst.
+3. [ ] **B16 TAP / ON pill bars** (option E) replacing the in-play chips and ability chips; the pill note and USE tray;
+   LOG on the seat strip. **W3–W4 commanders:** the commander's place at the head of the bars, its feet, WAITING,
+   +2 badge, the call note and tray, crowns on foes' tokens.
+4. [ ] **B10 lobby:** players first, THE GAME card, the setup sheet (War of Light in Task Force X's slot, greying
+   Blackest Night), the REVISED | PRINTED switch.
+5. [ ] **Round A, screens 1–9:** news sheet, Not a scratch, recap, log (one sheet with chat), cards shown, choices,
+   option questions, Play all / Undo / Look at the table, playing on while an attack is answered.
+6. [ ] **Round B, 11–15 and 17:** five-step Rise, Crypt shelves on a small phone, the draft rack's clips, Madness,
+   Haunt, The Unburied from the pile sheet.
+7. [ ] **W5 knocked out / W8 Line-Up:** the attacker's sheet (commander first), the victim's news line, NEXT OUT and
+   NEW on the Line-Up; the Lantern Charge tile (W8).
+8. [ ] **Motion:** every beat in both motion specs, in `components/dc/motion/`, with a lab situation each.
+
+## Log
+
+- 2026-11-08: handoff unpacked; plan written; option A chosen.
+- 2026-11-08: phases 1 and 2 built (#285); lab situations 74 (the tags) and 75 (the gauge and pile sheet).
+- **To ask the user:** design's frames draw a hand tile at Blackest Night's fixed size (text 12.5, a 54 picture); ours
+  grows with the phone (the user's rule), so long text is cut on a six-card hand, worst at 375 × 667. Keep ours, or
+  match design's size?

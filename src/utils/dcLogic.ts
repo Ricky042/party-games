@@ -22,7 +22,7 @@ export { characterName, lentBy, nemesisCounts, transformReady, transformSource, 
 export type { DcAbility } from './dc/jld'
 export { jldPrintedPower } from './dc/jldCards'
 export { crypts, draftOf, draftPool, draftWith, hasRise, risesFree, threshold, thresholdLine } from './dc/bn'
-export { wolPileTypes } from './dc/wol'
+export { wolPileTypeList, wolPileTypes, wolTideCount, wolWorksFromPile } from './dc/wol'
 export {
   RW_MAX_PLAYERS, RW_MIN_PLAYERS, canClearPack, clearPack, countersOn, frontInst, isTransformed, modsOn, packPrice,
   packSize, pipsPlayed, sourceLine, transformCard, transformCost,

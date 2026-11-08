@@ -12,6 +12,8 @@ import type { LineUpProps } from './LineUp'
 import { CardFace } from './CardFace'
 import { faceOf } from './view'
 import { CryptMark, LanternRingMark } from './bnMarks'
+import { TideMark } from './wlMarks'
+import { WL_TAG } from './wlLook'
 import { Pips } from './BnViews'
 import { CardArt, artImageUrl } from './CardArt'
 import { Hand } from './Hand'
@@ -55,9 +57,11 @@ const TOSS_Y = [2, -5, 4, -2, 6, -6, 1, 5, -4, 3, -1, 4]
 
 /** The ink band with the cards played this turn and the Power burst (S2, S3). Justice League Dark draws the ritual
  *  circle instead (final_A/dc-jld/README.md §2), small when watching or on a short phone. */
-function TableBand({ cards, power, compact, watching, note, bought, medal }: {
+function TableBand({ cards, power, compact, watching, note, bought, medal, tide }: {
   cards: TableCard[]; power: number; compact: boolean; watching?: boolean; note?: string; bought?: CardFaceData | null
   medal?: MedalData
+  /** War of Light: Tide's count, only you, on your turn (README_ROUND_W.md W7); gold when a Tide in your hand is met */
+  tide?: { n: number; on: boolean }
 }) {
   const dark = useDcNight()
   if (dark) {
@@ -96,12 +100,26 @@ function TableBand({ cards, power, compact, watching, note, bought, medal }: {
           <CardFace card={bought} variant="mini" anchor="justBought" style={{ width: 58, height: 92 }} />
         </div>
       ) : null}
-      <div data-dc="burst" style={{ position: 'absolute', right: 14, top: watching ? 29 : compact ? 17 : 26 }}>
+      {/* with Tide's chip under it (War of Light, W7) the burst sits higher, so the chip clears its POWER tag */}
+      <div data-dc="burst" style={{ position: 'absolute', right: 14, top: watching ? 29 : compact ? (tide ? 6 : 17) : tide ? 12 : 26 }}>
         <ShownPowerBurst value={power} size={burst} />
       </div>
       {note ? (
-        <div style={{ position: 'absolute', left: 12, right: 12, bottom: 5, fontFamily: font.body, fontWeight: 600, fontSize: 11.5, color: color.mutedOnInk, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{note}</div>
+        <div style={{ position: 'absolute', left: 12, right: tide ? 132 : 12, bottom: 5, fontFamily: font.body, fontWeight: 600, fontSize: 11.5, color: color.mutedOnInk, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{note}</div>
       ) : null}
+      {tide ? <TideChip n={tide.n} on={tide.on} /> : null}
+    </div>
+  )
+}
+
+/** Tide's chip under the Power burst (W7): two waves, the count, INTO YOUR PILE / THIS TURN; tide blue, gold when met. */
+function TideChip({ n, on }: { n: number; on: boolean }) {
+  return (
+    <div data-dc="tide" aria-label={`${n} into your pile this turn`} style={{ position: 'absolute', right: 10, bottom: 8, height: 26, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '0 7px 0 5px', boxSizing: 'border-box',
+      background: on ? color.gold : WL_TAG.tide, color: on ? color.ink : color.white, border: '2px solid #000', borderRadius: 13, zIndex: 3 }}>
+      <TideMark size={14} color={on ? color.ink : color.white} />
+      <b style={{ fontFamily: font.display, fontWeight: 400, fontSize: 18, lineHeight: 1 }}>{n}</b>
+      <small style={{ fontFamily: font.body, fontWeight: 700, fontSize: 9.5, lineHeight: 1, letterSpacing: '.02em' }}>INTO YOUR PILE<br />THIS TURN</small>
     </div>
   )
 }
@@ -165,6 +183,8 @@ function UnderHero({ cards, onOpen }: { cards: HandCard[]; onOpen: (key: string)
 
 export function HandView(p: {
   seats: Seat[]; onSeat: (id: string) => void; played: TableCard[]; power: number; note?: string; compact: boolean
+  /** War of Light: Tide's chip on the table (W7) */
+  tide?: { n: number; on: boolean }
   hand: HandCard[]; onCard: (key: string) => void; deck: number; discard: number; onRack: () => void
   locations: CardFaceData[]; onLocation: (id: string) => void; frozen: boolean; banner?: React.ReactNode; onHero: () => void
   /** take back your last move (only when it can be) */
@@ -197,7 +217,7 @@ export function HandView(p: {
       {p.frozen ? <FrostStrip /> : null}
       {p.chipRow ?? <LocationChips locations={p.locations} onOpen={p.onLocation} />}
       <UnderHero cards={p.underHero} onOpen={p.onUnder} />
-      <TableBand cards={p.played} power={p.power} compact={p.compact} note={p.note} medal={p.medal} />
+      <TableBand cards={p.played} power={p.power} compact={p.compact} note={p.note} medal={p.medal} tide={p.tide} />
       {p.pileRail}
       {/* TODO(DC Q13): 5c reads "YOUR HAND · 7 CARDS", the spec "YOUR HAND · 7". Using the spec. */}
       <Label note={p.pileRail ? <span data-dc="deck">Deck <RollingNumber value={p.deck} flash /> · tap a card to play it</span> : dark

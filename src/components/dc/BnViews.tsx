@@ -4,7 +4,7 @@
 import type React from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { OUT, SNAP, play, useFlip } from './bnMotion'
-import type { CardFaceData } from './types'
+import type { CardFaceData, CardType } from './types'
 import type { HandCard } from './Hand'
 import { CardFace, CardText, ReadButton } from './CardFace'
 import { CardArt } from './CardArt'
@@ -15,7 +15,7 @@ import { ChoicePills } from './Views'
 import { CryptMark, DiscardPileMark, RiseMark, SurveilMark, TwoSidesMark } from './bnMarks'
 import { revisedView } from '../../data/dcBnRevised'
 import { PowerBurst, TypeMark } from './marks'
-import { color, font, radius, space } from './tokens'
+import { color, font, radius, space, typeLabel } from './tokens'
 import { viewH, viewW } from '../../design/simulate'
 
 /** The pips against the line: one 9 × 16 pip per card up to the line, filled per card; the line (2 ink, labelled);
@@ -59,16 +59,31 @@ export function Pips({ n, line, small, live, t = 0 }: { n: number; line: number;
   )
 }
 
-/** The words beside the pips: n MORE FOR THRESHOLD, or THRESHOLD ON (War of Light: n MORE TYPES FOR DELIRIUM). */
-const status = (n: number, line: number, word = 'THRESHOLD', unit = '') => (n >= line ? [word, 'ON'] : [`${line - n} MORE ${unit}FOR`, word])
+/** The words beside the pips: n MORE FOR THRESHOLD, or THRESHOLD ON. */
+const status = (n: number, line: number) => (n >= line ? ['THRESHOLD', 'ON'] : [`${line - n} MORE FOR`, 'THRESHOLD'])
+
+/** The seven card types, in the Delirium gauge's order (README_ROUND_W.md W6). */
+export const PILE_TYPES: CardType[] = ['hero', 'villain', 'superPower', 'equipment', 'location', 'starter', 'weakness']
+/** Delirium's words: n MORE FOR DELIRIUM, or ✓ DELIRIUM ON · N TYPES. */
+export const deliriumWords = (k: number) => (k >= 4 ? `✓ DELIRIUM ON · ${k} TYPES` : `${4 - k} MORE FOR DELIRIUM`)
+
+/** War of Light's RISE N › badge on the discard gauge (W6, as Round B's): violet, opening the pile; RISE 0 dashed. */
+function RiseBadge({ n }: { n: number }) {
+  return (
+    <span style={{ marginLeft: 'auto', flex: 'none', height: 30, display: 'inline-flex', alignItems: 'center', gap: 3, padding: '0 7px', borderRadius: 15, fontFamily: font.display, fontSize: 14, letterSpacing: '.04em', whiteSpace: 'nowrap',
+      ...(n ? { background: color.lantern, color: color.white, border: '2px solid ' + color.ink, boxShadow: '2px 2px 0 ' + color.ink } : { background: 'transparent', color: color.muted, border: '2px dashed ' + color.ink }) }}>
+      <RiseMark size={12} color={n ? color.white : color.muted} />{n ? `RISE ${n} ›` : 'RISE 0'}</span>
+  )
+}
 
 /** The pile rail (46): the discard gauge (tap: the discard pile) and the Crypt count (tap: Your cards › Crypt).
- *  `gauge`: what the pips count instead of the cards (War of Light's Delirium: card types in the pile, a stand-in on
- *  Threshold's gauge until design answers docs/briefs/wl-design.md). */
-export function PileRail(props: { discard: number; line: number; rise: number; crypt: number; onPile: () => void; onCrypt: () => void; gauge?: { n: number; line: number; word: string; unit: string } }) {
-  const p = { ...props, discard: props.gauge?.n ?? props.discard, line: props.gauge?.line ?? props.line, cards: props.discard }
+ *  `delirium`: War of Light's gauge in Threshold's place: the seven card types, filled for each type in your pile,
+ *  with its words above them and RISE N › beside them (README_ROUND_W.md W6). */
+export function PileRail(props: { discard: number; line: number; rise: number; crypt: number; onPile: () => void; onCrypt: () => void; delirium?: CardType[] }) {
+  const types = props.delirium
+  const p = { ...props, ...(types ? { discard: types.length, line: 4 } : {}), cards: props.discard }
   const on = p.discard >= p.line
-  const [a, b] = status(p.discard, p.line, props.gauge?.word, props.gauge?.unit)
+  const [a, b] = types ? [deliriumWords(types.length), ''] : status(p.discard, p.line)
   const box: React.CSSProperties = { height: 46, display: 'flex', alignItems: 'center', gap: 6, padding: '0 7px', border: '2px solid ' + color.ink, borderRadius: 5,
     boxShadow: '2px 2px 0 ' + color.ink, color: color.ink, cursor: 'pointer', textAlign: 'left', minWidth: 0 }
   // a narrow or short phone: smaller pips, so the words beside them keep their room
@@ -91,15 +106,25 @@ export function PileRail(props: { discard: number; line: number; rise: number; c
           onAnimationEnd={() => { if (flip && !flip.on) setFlip(null) }}
           style={{ position: 'absolute', inset: 0, zIndex: -1, background: color.gold,
             ['--d' as string]: flip?.on ? '280ms' : '240ms', ['--t' as string]: flip?.on ? '160ms' : flip?.drain + 'ms' } as React.CSSProperties} /> : null}
-        <DiscardPileMark size={20} />
+        {types ? null : <DiscardPileMark size={20} />}
         <span style={{ display: 'flex', flexDirection: 'column', flex: 'none' }}>
           <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 9.5, letterSpacing: '.08em', lineHeight: 1 }}>DISCARD</span>
           <span style={{ fontFamily: font.display, fontSize: 24, lineHeight: 1 }}>{p.cards}</span>
         </span>
-        <Pips n={p.discard} line={p.line} small={tight} live />
+        {types ? (
+          <>
+            <span style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
+              <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, lineHeight: 1, letterSpacing: '.03em', whiteSpace: 'nowrap' }}>{a}</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                {PILE_TYPES.map(t => <span key={t} data-dc={'type:' + t} style={{ display: 'inline-flex' }}><TypeMark type={t} size={13} missing={!types.includes(t)} /></span>)}
+              </span>
+            </span>
+            <RiseBadge n={p.rise} />
+          </>
+        ) : <Pips n={p.discard} line={p.line} small={tight} live />}
         <span key={on && flip?.on ? 'on' + flip.k : 'still'} className={on && flip?.on ? 'dc-anim dc-slam dc-ease-snap' : undefined}
-          style={{ ['--d' as string]: '180ms', ['--t' as string]: '440ms', ['--k' as string]: 1.6, flex: 1, minWidth: 0, fontFamily: font.body, fontWeight: 700, fontSize: 9.5, lineHeight: 1.1, letterSpacing: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginLeft: 4 }}>{a}<br />{b}</span>
-        {p.rise ? (
+          style={{ ['--d' as string]: '180ms', ['--t' as string]: '440ms', ['--k' as string]: 1.6, flex: 1, minWidth: 0, fontFamily: font.body, fontWeight: 700, fontSize: 9.5, lineHeight: 1.1, letterSpacing: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginLeft: 4, ...(types ? { display: 'none' } : {}) }}>{a}<br />{b}</span>
+        {p.rise && !types ? (
           <span style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, background: color.lantern, color: color.white, border: '1.5px solid ' + color.ink, borderRadius: 12,
             padding: '2px 6px', fontFamily: font.display, fontSize: 16, lineHeight: 1 }}><RiseMark size={11} />{p.rise}</span>
         ) : null}
@@ -121,8 +146,11 @@ export interface PileCard { key: string; card: CardFaceData }
  *  rest, top card last. */
 export function DiscardSheet(p: {
   cards: PileCard[]; line: number; mine: boolean; canRise: boolean; handCount: number
-  /** War of Light: the card types in the pile, counted toward Delirium (4) in Threshold's place */
-  delirium?: number
+  /** War of Light (README_ROUND_W.md W6c): the card types in the pile, counted toward Delirium in Threshold's place;
+   *  then the cards that work from the pile (WORKS FROM HERE), CAN RISE, and the rest grouped by type */
+  types?: CardType[]
+  /** War of Light: a card that's always on while it's in your pile (Sapphire Crystal) */
+  works?: (key: string) => boolean
   /** a card that rises without a discard (Gentleman Ghost, #276) */
   free?: (key: string) => boolean
   /** a card that can rise (its own Rise, or Central Power Battery's, #279); by default, the card's text */
@@ -130,10 +158,13 @@ export function DiscardSheet(p: {
   onRise: (key: string) => void; onRead: (key: string) => void; onClose: () => void; onUndo?: () => void
 }) {
   const rise = p.cards.filter(c => (p.rises ? p.rises(c.key) : /\bRise\./.test(c.card.text) && (c.card.id.startsWith('bn') || c.card.id.startsWith('wl') || !!c.card.revised?.rise)))
-  const rest = p.cards.filter(c => !rise.includes(c))
-  const n = p.delirium ?? p.cards.length
-  const line = p.delirium === undefined ? p.line : 4
+  const works = p.types && p.works ? p.cards.filter(c => !rise.includes(c) && p.works!(c.key)) : []
+  const rest = p.cards.filter(c => !rise.includes(c) && !works.includes(c))
+  const n = p.cards.length
+  const line = p.line
   const on = n >= line
+  const k = p.types?.length ?? 0
+  const rowH = p.types ? 58 : 64
   const label = (t: string, note?: string, lantern?: boolean) => (
     <div style={{ flex: 'none', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontFamily: font.display, fontSize: 17, letterSpacing: '.04em', color: lantern ? color.lantern : color.ink }}>
@@ -151,23 +182,50 @@ export function DiscardSheet(p: {
             <div style={{ flex: 1, fontFamily: font.display, fontSize: 26, letterSpacing: '.03em', lineHeight: 1 }}>{p.mine ? 'YOUR DISCARD PILE' : 'THE DISCARD PILE'} · {n}</div>
             <button onClick={p.onClose} aria-label="Close" style={{ width: 44, height: 44, flex: 'none', border: 0, background: 'transparent', fontFamily: font.body, fontWeight: 700, fontSize: 22, color: color.ink, cursor: 'pointer' }}>✕</button>
           </div>
-          <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, fontFamily: font.body, fontWeight: 700, fontSize: 12.5 }}>
-            <Pips n={n} line={line} />
-            <span>{p.delirium !== undefined ? (on ? 'Delirium is on' : `${line - n} more card type${line - n === 1 ? '' : 's'} for Delirium`)
-              : on ? 'Threshold is on' : `${line - n} more card${line - n === 1 ? '' : 's'} for Threshold`}</span>
-          </div>
+          {p.types ? (
+            // War of Light: the seven card types, filled for each in the pile, and how far Delirium is
+            <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 8, fontFamily: font.body, fontWeight: 700, fontSize: 12 }}>
+              <span style={{ display: 'flex', gap: 3 }}>{PILE_TYPES.map(t => <TypeMark key={t} type={t} size={17} missing={!p.types!.includes(t)} />)}</span>
+              <span>{k >= 4 ? `✓ Delirium on · ${k} types` : `${k} of 4 types · ${4 - k} more for Delirium`}</span>
+            </div>
+          ) : (
+            <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, fontFamily: font.body, fontWeight: 700, fontSize: 12.5 }}>
+              <Pips n={n} line={line} />
+              <span>{on ? 'Threshold is on' : `${line - n} more card${line - n === 1 ? '' : 's'} for Threshold`}</span>
+            </div>
+          )}
           <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {works.length ? <>
+              {label(`WORKS FROM HERE · ${works.length}`, 'Always on while it’s in your pile')}
+              {works.map(c => (
+                <div key={c.key} style={{ height: rowH, flex: 'none', display: 'flex' }}>
+                  <CardFace card={c.card} variant="row" onPress={() => p.onRead(c.key)} style={{ flex: 1 }} onStrip />
+                </div>
+              ))}
+            </> : null}
             {rise.length ? <>
-              {label(`CAN RISE · ${rise.length}`, 'Costs a card from your hand, not Power', true)}
+              {label(`CAN RISE · ${rise.length}`, p.types ? 'Discard a card from your hand to play it' : 'Costs a card from your hand, not Power', !p.types)}
               {rise.map(c => (
-                <div key={c.key} style={{ height: 64, flex: 'none', display: 'flex' }}>
+                <div key={c.key} style={{ height: rowH, flex: 'none', display: 'flex' }}>
                   <CardFace card={c.card} variant="row" onPress={() => p.onRead(c.key)} style={{ flex: 1 }}
                     {...(p.canRise ? { rise: { ready: p.handCount > 0 || !!p.free?.(c.key), onPress: () => p.onRise(c.key) } } : {})} />
                 </div>
               ))}
             </> : null}
-            {label(`THE REST · ${rest.length}`, 'Top card last · tap to read')}
-            {rest.length ? (
+            {label(p.types ? `THE REST, BY TYPE · ${rest.length}` : `THE REST · ${rest.length}`, p.types ? 'Top card last' : 'Top card last · tap to read')}
+            {p.types && rest.length ? PILE_TYPES.filter(t => rest.some(c => c.card.type === t)).map(t => {
+              const cs = rest.filter(c => c.card.type === t)
+              // each type its own line: its mark and count, then its cards (W6c)
+              return (
+                <div key={t} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ width: 96, flex: 'none', display: 'flex', alignItems: 'center', gap: 5, fontFamily: font.display, fontSize: 15, letterSpacing: '.04em' }}>
+                    <TypeMark type={t} size={14} />{typeLabel[t].toUpperCase()} · {cs.length}</span>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, minWidth: 0 }}>
+                    {cs.map(c => <CardFace key={c.key} card={c.card} variant="mini" riseBand={false} nameSize={9} onPress={() => p.onRead(c.key)} style={{ width: 50, height: 66, cursor: 'pointer' }} />)}
+                  </div>
+                </div>
+              )
+            }) : rest.length ? (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 {rest.map(c => <CardFace key={c.key} card={c.card} variant="mini" riseBand={false} onPress={() => p.onRead(c.key)} style={{ width: 80, height: 96, cursor: 'pointer' }} />)}
               </div>

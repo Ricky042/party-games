@@ -73,3 +73,25 @@ export function DiscardPileMark({ size = 20 }: { size?: number }) {
     </svg>
   )
 }
+
+/** Madness (final_A/dc-pass, Round B 14): a mask cracked down the middle. */
+export function MadnessMark({ size = 12, color: c = color.white }: MarkProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={2.1} strokeLinejoin="round" strokeLinecap="round" aria-hidden style={{ flex: 'none' }}>
+      <path d="M2.5 8.5c0-1.8 2-3 4.5-3 2 0 3.4.9 5 .9s3-.9 5-.9c2.5 0 4.5 1.2 4.5 3 0 4.3-2.6 8-5.6 8-1.8 0-2.6-1.6-3.9-1.6s-2.1 1.6-3.9 1.6c-3 0-5.6-3.7-5.6-8z" />
+      <path d="M6 10.4l2.4-.9 1.4 1.4M18 10.4l-2.4-.9-1.4 1.4" />
+      <path d="M12.6 3l-1.4 3.4 1.8 2-1.6 2.6 1.2 3" />
+    </svg>
+  )
+}
+
+/** Haunt (final_A/dc-pass, Round B 15): a ghost shaped like the Crypt's headstone. */
+export function HauntMark({ size = 14, fill = '#f6eedb' }: { size?: number; fill?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden style={{ flex: 'none' }}>
+      <path d="M5 21.5V10a7 7 0 0 1 14 0v11.5l-2.3-2-2.3 2-2.4-2-2.3 2-2.4-2z" fill={fill} stroke={color.ink} strokeWidth={2.1} strokeLinejoin="round" />
+      <circle cx="9.6" cy="10.6" r="1.5" fill={color.ink} />
+      <circle cx="14.4" cy="10.6" r="1.5" fill={color.ink} />
+    </svg>
+  )
+}

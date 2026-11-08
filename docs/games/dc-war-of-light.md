@@ -124,13 +124,20 @@ It's never a card of the deck: it scores nothing and doesn't count as destroyed 
 
 ## Screens: what's built and what waits on design
 
-Built on Blackest Night's parts: the Crypt, the pile rail, Rise, the in-play row's buttons, the draft rack, the card
-call, the reminders on the full cover. Stand-ins until design answers `docs/briefs/wl-design.md`: the new keywords and
-"Commander:" are set as an ability's word; the pile rail's gauge counts card types toward Delirium on Threshold's pips
-("n MORE TYPES FOR DELIRIUM"), and the pile sheet says the same; calling a commander is an ability chip in the in-play
-row ("Call Sinestro: 6 Power") and the called commander sits in that row as a card; the Kick tile says LANTERN CHARGE;
-the draft rack labels its heroes WAR OF LIGHT in text; covers carry no set label; no Corps colour on cards; the
-commanders have no art or emotes yet; the card leaving the Line-Up as it moves on has no beat of its own.
+Design answered with round W (`design_handoff_party_games/final_A/dc-pass/README_ROUND_W.md`, `MOTION_ROUND_W.md`),
+built in phases logged in `docs/briefs/dc-pass-build.md`. Built so far (#285):
+- **The Corps on cards, option A** (`components/dc/wlLook.ts`): the name bar is the Corps shade, the ground a 13% tint of
+  the card type, the Corps named in the foot (the full name on the cover); a card with no Corps in a War of Light game
+  (Punch, Vulnerability, Weakness, the Lantern Charge) is plain cream (`setWolView`, view.ts).
+- **The tags** (`wlMarks.tsx`): FALLEN, REBORN, TIDE N, DELIRIUM and STAYS (which replaces the stays-in-play sentence on
+  War of Light's and Blackest Night's cards); Tide and Delirium gold with ✓ when met on your hand; Round B's Madness
+  (crimson, a mask) and Haunt (lantern-light, a ghost) tags; the reminders; WAR OF LIGHT's set line on the cover.
+- **The Delirium gauge** on the pile rail: the seven type marks (dashed when missing), its words, RISE N ›; **the pile
+  sheet**: the types, WORKS FROM HERE, CAN RISE, the rest by type; **Tide's chip** under the Power burst.
+
+Still stand-ins until their phase: calling a commander is an ability chip in the in-play row and the called commander
+sits in that row as a card; the Kick tile is the Kick's with LANTERN CHARGE; the draft rack labels its heroes WAR OF
+LIGHT in text; the commanders have no art or emotes yet (design's next round); the line-up moving on has no beat.
 
 ## Open
 

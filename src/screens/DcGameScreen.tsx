@@ -29,7 +29,7 @@ import { EmotePicker, TalkLayer } from '../components/dc/emotes/TalkLayer'
 import { ChatPane, TalkSetRow } from '../components/dc/emotes/ChatPane'
 import {
   actOf, askingCardOf, attackText, defenseLine, faceOf, happenedTo, heroName, heroText, logLine, logTurns, playerLabel, seatsOf, takeItLine,
-  promptWaitsForPlay, rwFace, turnRecap, untouchedBy,
+  promptWaitsForPlay, rwFace, setWolView, turnRecap, untouchedBy,
 } from '../components/dc/view'
 import type { HappenedItem, TurnRecapData } from '../components/dc/view'
 import type { RwSource } from '../types/dc'
@@ -53,7 +53,7 @@ import { dcCard } from '../data/dcCards'
 import {
   answerDc, attackOn, baseId, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
   settleDc, superVillainCost, trackSettler, dcAbilities, activateDcAbility, transformReady, transformSource, vpOf, waitingOn,
-  pipsPlayed, priceOf, draftOf, draftPool, hasRise, risesFree, threshold, thresholdLine, wolPileTypes,
+  pipsPlayed, priceOf, draftOf, draftPool, hasRise, risesFree, threshold, thresholdLine, wolPileTypeList, wolTideCount, wolWorksFromPile,
 } from '../utils/dcLogic'
 import { revisedIn, setRevisedView } from '../data/dcBnRevised'
 
@@ -91,6 +91,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
   const { dcGameState: gs, myPlayerId: me } = game
   // the faces read the revised base set in a Blackest Night game (data/dcBnRevised.ts), before anything is drawn
   setRevisedView(revisedIn(gs))
+  setWolView(!!gs?.wol)
   const motion = useDcMotion({
     log: gs?.log, me, seats: gs?.seatOrder ?? [],
     face: inst => (gs?.set === 'rework' ? rwFace(gs, gs.turn?.pid ?? me, inst) : faceOf(inst)), isWeakness: inst => baseId(inst).startsWith('weakness'),
@@ -765,7 +766,13 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   /** your own hand's tiles: Blackest Night's Threshold tags go gold while yours is on, and show your line when it isn't 7 */
   const thTagged = thFlash ? p.hand.filter(c => /Threshold —/.test(cardOf(c).text)) : []
   const myHandFace = (inst: string) => ((gs.bn || gs.wol) ? { ...face(me, inst), threshold: { on: threshold(gs, me), line: gs.wol ? 7 : thresholdLine(gs, me),
-    ...(thTagged.includes(inst) ? { flash: 600 + 60 * thTagged.indexOf(inst) } : {}) } } : face(me, inst))
+    ...(thTagged.includes(inst) ? { flash: 600 + 60 * thTagged.indexOf(inst) } : {}) },
+    // War of Light: Tide and Delirium met on your own hand during your turn (README_ROUND_W.md W2)
+    ...(gs.wol && myTurn ? { wlMet: { tide: wolTideCount(gs), delirium: wolPileTypeList(gs, me).length >= 4 } } : {}) } : face(me, inst))
+
+  // War of Light: Tide's chip on the table, only you, on your turn; gold when a Tide in your hand is met (W7)
+  const tideN = gs.wol && myTurn ? wolTideCount(gs) : 0
+  const tideChip = gs.wol && myTurn ? { n: tideN, on: p.hand.some(c => { const m = /Tide (\d) —/.exec(cardOf(c).text); return !!m && tideN >= Number(m[1]) }) } : null
 
   // ── Pieces every view uses ──
   const played: TableCard[] = t.playedInsts.filter(inst => cardOf(inst).type !== 'location' && !cardOf(inst).ongoing
@@ -1708,6 +1715,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     }
     const handEl = (
       <HandView seats={seats} onSeat={onSeat} played={played} power={t.power} note={note} compact={compact} onLog={() => onLog(true)}
+        {...(tideChip ? { tide: tideChip } : {})}
         playingAll={playingAll} onPlayAll={playingAll || (can && !busy && p.hand.filter(c => jld ? baseId(c) !== 'weaknessJld' : true).length >= 2) ? () => setPlayingAll(x => !x) : undefined}
         hand={p.hand.map(c => ({ key: c, card: jld ? { ...faceOf(c), ...footOf(gs, me, c) } : myHandFace(c) }))} onCard={key => { motion.finish(); motion.zoomFrom(A.hand(key)); setZoom({ inst: key, from: 'hand' }) }}
         chipRow={myChips} toast={toastEl} medal={myMedal} handGap={sealGap} handGlow={glowKey}
@@ -1716,7 +1724,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         locations={locations} onLocation={openLocation} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo}
         underHero={underCards} onUnder={readUnder} handScroll={handScroll}
         pileRail={(gs.bn || gs.wol) ? <PileRail discard={p.discard.length} line={thresholdLine(gs, me)} rise={p.discard.filter(c => hasRise(gs, c, me)).length} crypt={(p.crypt ?? []).length}
-          {...(gs.wol ? { gauge: { n: wolPileTypes(gs, me), line: 4, word: 'DELIRIUM', unit: 'TYPES ' } } : {})}
+          {...(gs.wol ? { delirium: wolPileTypeList(gs, me) } : {})}
           onPile={() => setPileOpen(true)} onCrypt={() => setSheet({ kind: 'piles', tab: 'crypt' })} /> : undefined} />
     )
     // The page you're turning to slides over the one you're leaving, which stays drawn underneath (taps off) until it's
@@ -1730,7 +1738,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           {view === 'rack' ? rackEl : handEl}
         </div>
         {pileOpen && (gs.bn || gs.wol) ? (
-          <DiscardSheet cards={[...p.discard].map(c => ({ key: c, card: faceOf(c) }))} line={thresholdLine(gs, me)} {...(gs.wol ? { delirium: wolPileTypes(gs, me) } : {})} mine canRise={myTurn && can} handCount={p.hand.length} free={key => risesFree(key, gs)} rises={key => hasRise(gs, key, me)}
+          <DiscardSheet cards={[...p.discard].map(c => ({ key: c, card: faceOf(c) }))} line={thresholdLine(gs, me)} {...(gs.wol ? { types: wolPileTypeList(gs, me), works: wolWorksFromPile } : {})} mine canRise={myTurn && can} handCount={p.hand.length} free={key => risesFree(key, gs)} rises={key => hasRise(gs, key, me)}
             onRise={key => {
               // Gentleman Ghost needs no discard (#276): no pay step, it rises at once
               if (risesFree(key, gs)) { setPileOpen(false); motion.finish(); void save(s => activateDcAbility(s, me, 'rise:' + key)); return }

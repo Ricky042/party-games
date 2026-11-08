@@ -722,6 +722,29 @@ export const SCENARIOS: LabScenario[] = [
     steps: [play('p0', 'punch#80', 600), end('p0', 1400)],
   },
   {
+    id: 'wl-tags', title: '74 · War of Light: the Corps on cards and the new tags', me: 'p0',
+    note: 'Design round W, W1–W2 (option A): each card\'s name bar is its Corps, the text box the type\'s tint, the Corps named in the foot. Dex-Starr\'s FALLEN, Jason Todd\'s REBORN, Hope Flare\'s TIDE 3 (gold ✓: three cards have gone into your pile this turn) and Star Sapphire Ring\'s DELIRIUM (not yet: two types in your pile). Book of Parallax\'s STAYS. The Punches are the plain cream card (no Corps).',
+    build: () => {
+      const s = wlTable()
+      P(s, 'p0').hand = ['wlDexStarr#50', 'wlJasonTodd#50', 'wlHopeFlare#50', 'wlSapphireRing#50', 'wlBookOfParallax#50', 'punch#80']
+      P(s, 'p0').discard = ['punch#81', 'wlKryb#50']
+      s.turn!.mem = { milled: 3 }
+      return s
+    },
+    steps: [],
+  },
+  {
+    id: 'wl-pilesheet', title: '75 · War of Light: the Delirium gauge and the pile sheet', me: 'p0',
+    note: 'Design round W, W6: the pile rail\'s gauge shows the seven card types, filled for each type in your pile (here Hero, Equipment, Starter: 1 MORE FOR DELIRIUM), with RISE 1 › beside them. Tap the gauge: the pile sheet shows the types again, then WORKS FROM HERE (Sapphire Crystal, always on in your pile), CAN RISE (Deadman), and the rest by type.',
+    build: () => {
+      const s = wlTable()
+      P(s, 'p0').hand = ['wlLoveConquers#50', 'wlSapphireRing#50', 'punch#80', 'vulnerability#80']
+      P(s, 'p0').discard = ['punch#81', 'vulnerability#81', 'wlCarol#50', 'wlCrystal#50', 'wlDeadman#50']
+      return s
+    },
+    steps: [],
+  },
+  {
     id: 'wl-commander', title: '73 · War of Light: calling a commander', me: 'p0',
     note: '#283. Psycho-Pirate is your commander, waiting beside you. Three Punches make 3 Power; CALL PSYCHO-PIRATE (an ability chip in the row in front of you) spends all 3 and puts him into play. Kryb draws Despotellis and discards it (the only card in hand): its Madness gives +2 and a card, and Psycho-Pirate draws a card for a Villain discarded.',
     build: () => {

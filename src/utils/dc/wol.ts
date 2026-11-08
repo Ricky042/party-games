@@ -55,8 +55,14 @@ function later(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {}
 const pileTypes = (st: DcState, pid: string) => new Set(P(st, pid).discard.map(x => cardOf(x).type)).size
 /** Delirium on the pile rail: pid's card types in the pile. */
 export const wolPileTypes = (st: DcState, pid: string) => pileTypes(st, pid)
+/** A card that's always on while it's in your discard pile (Sapphire Crystal): the pile sheet's WORKS FROM HERE (W6c). */
+export const wolWorksFromPile = (inst: string) => !!info(inst)?.pile
+/** The card types in pid's discard pile, for the Delirium gauge's marks (README_ROUND_W.md W6). */
+export const wolPileTypeList = (st: DcState, pid: string) => [...new Set(P(st, pid).discard.map(x => cardOf(x).type))]
 /** Tide's count: cards that went from the deck or the hand into the discard pile this turn. */
 const tide = (st: DcState) => mem(st, 'milled') + mem(st, 'discHand')
+/** Tide's count on the screen: this turn's, for the player whose turn it is (README_ROUND_W.md W7). */
+export const wolTideCount = (st: DcState) => (st.wol && st.turn ? tide(st) : 0)
 /** A commander's card (in its owner's in-play row while called). */
 const isCommander = (inst: string) => !!wlCommander(baseId(inst))
 /** pid's commander card, called or not: one instance, named for its owner. */

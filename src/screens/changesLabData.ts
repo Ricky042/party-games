@@ -37,7 +37,28 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 284, date: '2026-11-08',
+    decision: 285, date: '2026-11-08',
+    subject: 'DC pass, round W: the Corps on cards, the new tags, the Delirium gauge and Tide\'s chip',
+    changes: [
+      {
+        title: 'The Corps on War of Light\'s cards, and the new tags',
+        was: 'War of Light\'s cards looked like any other card, and Fallen, Reborn, Tide and Delirium were plain bold words.',
+        what: 'Each card\'s name bar is its Corps colour, its text box the light tint of its type, and its foot names the Corps. FALLEN, REBORN, TIDE N, DELIRIUM and STAYS are tags; Tide and Delirium turn gold with ✓ when met. Madness and Haunt have Round B\'s new tags. A Punch in a War of Light game is plain cream.',
+        tries: [{ label: 'The tags', lab: 'dc', entry: 'wl-tags', look: 'Dex-Starr\'s bar is red, Jason Todd\'s white, Hope Flare\'s blue, Star Sapphire Ring\'s violet; each foot names its Corps. Hope Flare\'s TIDE 3 is gold with ✓, Book of Parallax opens with STAYS, the Punch is cream.' }],
+      },
+      {
+        title: 'The Delirium gauge, the pile sheet and Tide\'s chip',
+        was: 'The pile rail counted card types on Threshold\'s pips, and there was no Tide count.',
+        what: 'The pile rail shows the seven card types, filled for each type in your pile, with RISE N ›. The pile sheet lists WORKS FROM HERE, CAN RISE and the rest by type. A blue Tide chip under the Power says how many cards went into your pile this turn, gold when a Tide in your hand is met.',
+        tries: [
+          { label: 'The gauge and pile', lab: 'dc', entry: 'wl-pilesheet', look: 'The rail: 1 MORE FOR DELIRIUM, Hero, Equipment and Starter filled, RISE 1 ›. Tap it: the pile sheet with the types, Sapphire Crystal under WORKS FROM HERE, Deadman under CAN RISE, and Carol Ferris, Punch and Vulnerability by type.' },
+          { label: 'Tide\'s chip', lab: 'dc', entry: 'wl-tags', look: 'Under the Power burst: a gold chip, 3 INTO YOUR PILE THIS TURN.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 284, hash: 'c3b3350', date: '2026-11-08',
     subject: 'DC: War of Light\'s pictures, picked',
     changes: [
       {
