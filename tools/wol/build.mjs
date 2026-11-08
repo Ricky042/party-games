@@ -11,6 +11,7 @@ const s = await createServer({ root: 'A:/BloodOnTheClocktower', configFile: fals
 const { WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_HEROES, WL_BACKS, WL_COLOURS, WL_COMMANDERS, WL_CHARGE, WL_SV_IN_GAME } = await s.ssrLoadModule('/src/data/dcWolCards.ts')
 // each card's picture (the app's own, public/dc-art/<file>.webp), published beside the page as art/<file>.webp
 const { artFile } = await s.ssrLoadModule('/src/components/dc/artAliases.ts')
+const { REWORK_PRINCIPLES, REWORK_BLACK, REWORK_BLACK_COMMANDERS } = await import('./rework-black.mjs')
 const arts = new Set()
 const art = id => { const a = artFile(id); if (a) arts.add(a); return a ?? '' }
 await s.close()
@@ -111,6 +112,12 @@ const data = {
   heroes: WL_HEROES.map(h => { const c = WL_COMMANDERS.find(x => x.id === h.cmd); return { art: art(h.id) || art(h.cmd), id: h.id, name: h.name, text: c.text.split('\n').slice(1).join('\n'), cost: c.cost, colour: h.wl.colour, role: c.wl.role ?? [], active: !!c.wl.use, themes: themesOf(c) } }),
   charge: card(WL_CHARGE),
   svInGame: WL_SV_IN_GAME,
+  // the Rework tab: a proposal per colour (Black first), each card's text now beside what it would be
+  rework: {
+    colour: 'black', principles: REWORK_PRINCIPLES,
+    cards: REWORK_BLACK.map(r => { const c = WL_MAIN_DECK.find(x => x.id === r.id); return { ...r, name: c.name, type: c.type, copies: c.copies, was: c.text, wasCost: c.cost, art: art(r.id) } }),
+    commanders: REWORK_BLACK_COMMANDERS.map(r => { const h = WL_HEROES.find(x => x.id === r.id); const c = WL_COMMANDERS.find(x => x.id === h.cmd); return { ...r, name: h.name, was: c.text.split('\n').slice(1).join('\n'), wasCost: c.cost, art: art(h.id) || art(h.cmd) } }),
+  },
   themes: THEMES,
 }
 const page = readFileSync(new URL('./page.html', import.meta.url), 'utf8').replace('__DATA__', JSON.stringify(data).replace(/</g, '\\u003c'))

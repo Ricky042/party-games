@@ -117,10 +117,28 @@ input[type="search"] { flex: 1 1 200px }
 ol.decisions { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; max-width: 76ch }
 ol.decisions li { padding-left: 4px }
 .empty { color: var(--muted); font-style: italic }
+.tabs { display: flex; gap: 6px; position: sticky; top: env(safe-area-inset-top, 0px); z-index: 6; background: var(--bg); padding-block: 8px; border-bottom: 1px solid var(--rule) }
+.tabs button { font: inherit; font-family: var(--display); font-weight: 800; font-size: 18px; text-transform: uppercase; letter-spacing: .04em; padding: 8px 16px; min-height: 44px; border-radius: 6px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); cursor: pointer }
+.tabs button[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink) }
+.tabpane { display: flex; flex-direction: column; gap: 44px }
+.tabpane[hidden] { display: none !important }
+.was { font-size: 13px; color: var(--muted); white-space: pre-line; text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent) }
+.now { font-size: 14px; white-space: pre-line; font-weight: 600 }
+.why { font-size: 13px; color: var(--muted); font-style: italic }
+.lbl { font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted) }
+.role { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 6px; border-radius: 3px; border: 1px solid var(--rule) }
+.role.floor { color: var(--blue); border-color: var(--blue) } .role.both { color: var(--green); border-color: var(--green) } .role.payoff { color: var(--orange); border-color: var(--orange) } .role.engine { color: var(--violet); border-color: var(--violet) }
+.unchanged { font-size: 11px; font-weight: 700; color: var(--muted) }
+.principles { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; max-width: 76ch }
 @media (prefers-reduced-motion: no-preference) { button.chip { transition: background .12s, color .12s } }
 </style>
 
 <main>
+  <nav class="tabs" role="tablist" aria-label="Pages">
+    <button type="button" role="tab" id="tabBtnSet" aria-selected="true" aria-controls="tabSet">The set</button>
+    <button type="button" role="tab" id="tabBtnRework" aria-selected="false" aria-controls="tabRework">Rework · Black</button>
+  </nav>
+  <div id="tabSet" class="tabpane" role="tabpanel" aria-labelledby="tabBtnSet">
   <header style="display:flex;flex-direction:column;gap:14px">
     <div class="label">DC Deck-Building · a set of its own</div>
     <h1>War of Light</h1>
@@ -242,6 +260,18 @@ ol.decisions li { padding-left: 4px }
       <li><b>Unique cards.</b> Keywords grow with new single designs, never more copies; the main deck is 200 cards, the six main colours about 30 each.</li>
     </ol>
   </section>
+  </div>
+  <div id="tabRework" class="tabpane" role="tabpanel" aria-labelledby="tabBtnRework" hidden>
+    <header style="display:flex;flex-direction:column;gap:14px">
+      <div class="label">A proposal, not in the game yet</div>
+      <h1>Rework · Black</h1>
+      <p class="lede">The first colour reworked to make synergy a reward, not a requirement: every card is worth playing on its own, Black fills its own discard pile, and the big turns are still there. Mark each card Buff, Leave or Nerf, or write what you’d change.</p>
+      <div class="stats" id="rwStats"></div>
+    </header>
+    <section><h2>The aims</h2><ol class="principles" id="rwPrinciples"></ol></section>
+    <section><h2>Commanders</h2><p>One simple, one engine: the draft lets each player choose how much to plan.</p><div class="grid" id="rwCommanders"></div></section>
+    <section><h2>Every Black card</h2><p>Struck through: what it does now. Below: what it would do, and why.</p><div class="grid" id="rwCards"></div></section>
+  </div>
 </main>
 
 <script>
@@ -460,4 +490,36 @@ function render() {
   }
 }
 render()
+
+// the Rework tab
+function rwItem(r, kind) {
+  const same = r.text === r.was && r.cost === r.wasCost
+  return el('article', { class: 'item' }, [
+    r.art ? el('div', { class: 'pic' }, el('img', { src: 'art/' + r.art + '.webp', alt: '', loading: 'lazy', decoding: 'async' })) : null,
+    el('div', { class: 'top' }, [el('div', { class: 'name', text: r.name }), el('div', { class: 'cost', text: String(r.cost) })]),
+    el('div', { class: 'meta' }, [ring(DATA.rework.colour), el('span', { text: (TYPE[r.type] ?? 'Commander') + (r.copies > 1 ? ' · ×' + r.copies : '') }),
+      el('span', { class: 'role ' + (r.role ?? r.kind), text: r.role ?? r.kind }), same ? el('span', { class: 'unchanged', text: 'unchanged' }) : null]),
+    same ? null : el('div', {}, [el('div', { class: 'lbl', text: 'Now' + (r.wasCost !== r.cost ? ' · cost ' + r.wasCost : '') }), el('div', { class: 'was', text: r.was })]),
+    el('div', {}, [el('div', { class: 'lbl', text: same ? 'Stays' : 'Rework' }), el('div', { class: 'now', text: r.text })]),
+    el('div', { class: 'why', text: r.why }),
+    verdictBox({ id: 'rw:' + r.id, name: 'Rework · ' + r.name }, kind),
+  ])
+}
+{
+  const R = DATA.rework
+  document.getElementById('rwPrinciples').append(...R.principles.map(([h, t]) => el('li', {}, [el('b', { text: h + '. ' }), t])))
+  document.getElementById('rwCommanders').append(...R.commanders.map(r => rwItem(r, 'rework commander')))
+  document.getElementById('rwCards').append(...[...R.cards].sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name)).map(r => rwItem(r, 'rework card')))
+  const changed = R.cards.filter(r => r.text !== r.was).length
+  const count = k => R.cards.filter(r => r.role === k).length
+  document.getElementById('rwStats').append(...[[R.cards.length, 'Black designs'], [changed, 'changed'], [count('floor'), 'fine alone'], [count('both'), 'enable and pay off'], [count('payoff'), 'payoffs'], [count('engine'), 'engines']].map(([n, w]) => el('span', {}, [el('b', { text: String(n) }), ' ' + w])))
+}
+// the tabs (remembered on this device only)
+const tabs = [['tabBtnSet', 'tabSet'], ['tabBtnRework', 'tabRework']]
+function showTab(id) {
+  for (const [b, p] of tabs) { document.getElementById(b).setAttribute('aria-selected', String(p === id)); document.getElementById(p).hidden = p !== id }
+  try { localStorage.setItem('wolTab', id) } catch { /* private window */ }
+}
+for (const [b, p] of tabs) document.getElementById(b).addEventListener('click', () => { showTab(p); window.scrollTo(0, 0) })
+try { const t = localStorage.getItem('wolTab'); if (t === 'tabRework') showTab(t) } catch { /* private window */ }
 </script>
