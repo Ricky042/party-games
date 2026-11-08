@@ -4,13 +4,13 @@ import type { DcPrompt, DcState, RwFa } from '../../types/dc'
 import type { CardFaceData, HeroId } from './types'
 import type { Seat } from './PlayerStrip'
 import { SUPER_HEROES, dcCard, dcHero } from '../../data/dcCards'
-import { baseId, frontInst, jldPrintedPower, lentBy, liveLog, printedPower, wolCommanderInst } from '../../utils/dcLogic'
+import { baseId, frontInst, jldPrintedPower, lentBy, liveLog, printedPower, wolCallCost, wolCommanderInst } from '../../utils/dcLogic'
 import { CORPS_HEX } from './wlLook'
 import { JLD_CHARACTERS, JLD_MAIN_DECK, JLD_STARTERS, jldCardOrNull } from '../../data/dcJldCards'
 import { rwLive, rwStatic } from './rework/face'
 import { BN_REVISED_HERO_TEXT, revisedCard, revisedView, revisionOf } from '../../data/dcBnRevised'
 import { BN_HEROES, BN_REVISED_HEROES } from '../../data/dcBnCards'
-import { wlCardOrNull } from '../../data/dcWolCards'
+import { wlCardOrNull, wlCommander } from '../../data/dcWolCards'
 
 // The screens draw one game at a time and say whether it's a War of Light game (DcGameScreen, DcEndScreen), as they do
 // for Blackest Night's revised cards: there, a card with no Corps (Punch, Vulnerability, Weakness) is the plain cream
@@ -433,7 +433,8 @@ export interface HappenedItem {
 function happenedTag(e: DcState['log'][number], me: string): ResultTag {
   switch (e.kind) {
     case 'discard': return ['▼ DISCARDED', 'loss']
-    case 'destroy': return ['✕ DESTROYED', 'loss']
+    // War of Light W5b: a commander isn't destroyed, it's knocked out (back beside you, calling it costs 2 more)
+    case 'destroy': return e.card && wlCommander(baseId(e.card)) ? ['◀ KNOCKED OUT', 'loss'] : ['✕ DESTROYED', 'loss']
     case 'gain': return e.from === 'weakness' ? ['▼ WEAKNESS', 'loss'] : ['▲ GAINED', 'gain']
     case 'buy': return ['✕ TAKEN', 'loss']
     case 'topdeck': case 'untuck': return ['■ ON TOP', 'n']
@@ -495,8 +496,11 @@ export function happenedTo(st: DcState, me: string, from: number, picks: Readonl
     if (e.n <= from || (turnPid === me && !between)) continue
     // ... except Brainiac's swap: you picked the cards you put in, and what came of them is the news (#277)
     if (e.card && picks.has(e.card) && e.kind !== 'swap') continue
-    const line = happenedLine(st, e, me)
+    let line = happenedLine(st, e, me)
     // a swap's card, and anything of yours, you may read; so the row carries it
+    // W5b: a knocked-out commander says its new price (it was cost - 2 before, it's cost now)
+    const ko = e.kind === 'destroy' && e.by === me && e.card && wlCommander(baseId(e.card)) ? wolCallCost(st, me) : null
+    if (ko !== null && e.card) line = `Your ${dcCard(baseId(e.card)).name} was knocked out. Calling it now costs ${ko} (${ko - 2} + 2).`
     if (line) out.push({ n: e.n, line, source, tag: happenedTag(e, me), ...(e.card ? { card: e.card } : {}), ...(by ? { by } : {}), ...(srcCard ? { srcCard } : {}), ...(turnPid ? { turn: st.players[turnPid]?.name ?? '' } : {}) })
   }
   return out

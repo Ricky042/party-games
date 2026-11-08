@@ -6,6 +6,10 @@ in the slot kept for Task Force X; it and Blackest Night grey each other out, an
 COMMANDER DRAFT, and WAR OF LIGHT on THE GAME card: W9, #287). Its full card list, with the colours, keywords, balance, saturation and commanders, is the artifact
 https://claude.ai/artifact/V5siyXXurQRdNV4PjHZkJk (built by `node tools/wol/build.mjs`, republished with each change).
 
+## The pass's W5 and W8 (#297)
+
+An Attack that destroys a foe's Ongoing card or Location (or puts one on top of their deck) opens the knock-out sheet (`KnockSheet.tsx`): a tab a foe, their commander first (KNOCK OUT), then their Ongoing cards and Locations, the price calling it would cost after; pick, then the bar says it. The foe's news says ◀ KNOCKED OUT, stamped, with the new price. The Line-Up's oldest card hangs a dashed NEXT OUT tab (from `wlOrder`), a line over the rows says what goes if nothing leaves, and the last refill's cards say NEW. The Lantern Charge's line is +2 Power · Surveil 1 · N left.
+
 ## The set (#283)
 
 - **Main deck:** 200 cards, 171 designs (`WL_MAIN_DECK`): the six main colours about 30 each, the general colours 23.

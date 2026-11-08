@@ -9,7 +9,9 @@ import { color, font, night, onGround, radius, shadow, space, typeTint } from '.
 import { SealMark } from './jldMarks';
 
 export type LineUpSlot =
-  | { kind: 'card'; card: CardFaceData; affordable?: boolean; need?: number }
+  | { kind: 'card'; card: CardFaceData; affordable?: boolean; need?: number
+      /** War of Light (W8): the card that has been there longest (NEXT OUT, dashed) or just came in (NEW) */
+      tab?: 'NEXT OUT' | 'NEW' }
   | { kind: 'gap'; note?: string };
 
 export interface StackInfo { count: number; cost?: number; affordable?: boolean; need?: number }
@@ -31,6 +33,8 @@ export interface LineUpProps {
   seal?: { eligible: number[]; picked: number[]; onToggle: (slot: number) => void };
   weaknessCount: number;
   mainDeckCount: number;
+  /** War of Light (W8): a line over the rows saying what happens if nothing leaves the Line-Up this turn */
+  note?: string;
   /** Tapping a card (a row, the Kick or the Super-Villain) reads it in full; only its BUY strip buys. */
   onOpen?: (target: number | 'kick' | 'superVillain') => void;
   onBuy?: (target: number | 'kick' | 'superVillain') => void;
@@ -44,6 +48,7 @@ export function LineUp(p: LineUpProps) {
   return (
     // Justice League Dark's Surges can make 6–8 rows: on a short phone they keep 44 and the list scrolls inside its frame
     <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: space.row, overflowY: 'auto', overflowX: 'hidden', scrollbarWidth: 'none' }}>
+      {p.note ? <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 600, fontSize: 11.5, lineHeight: 1.25, color: onGround.muted }}>{p.note}</div> : null}
       {p.slots.map((s, i) => s.kind === 'gap' ? (
         <div key={'g' + i} data-dc={'lineUp:' + i} style={{ ...dashed, flex: '1 1 0', minHeight: 44, ...(p.readOnly ? { maxHeight: 84 } : {}) }}>{s.note ?? 'Refills at end of turn'}</div>
       ) : (
@@ -51,6 +56,16 @@ export function LineUp(p: LineUpProps) {
           <CardFace key={s.card.id + i} anchor={'lineUp:' + i} card={s.card} variant="row" onPress={() => p.onOpen?.(i)}
             {...(p.seal.eligible.includes(i) ? { seal: { on: p.seal.picked.includes(i), onPress: () => p.seal!.onToggle(i) } } : { dim: true, need: 0, buy: false })} />
         ) : (
+        s.tab ? (
+          // W8: a tab hanging from the row's top edge (18 tall, 10.5 px 700): NEXT OUT dashed, NEW gold
+          <div key={s.card.id + i} style={{ flex: '1 1 0', minHeight: 44, position: 'relative', display: 'flex', marginTop: 8 }}>
+            <span style={{ position: 'absolute', right: 70, top: -10, zIndex: 3, height: 18, display: 'inline-flex', alignItems: 'center', padding: '0 7px', borderRadius: 3, fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.06em', whiteSpace: 'nowrap',
+              ...(s.tab === 'NEW' ? { background: color.gold, color: color.ink, border: '2px solid ' + color.ink } : { background: color.card, color: color.ink, border: '2px dashed ' + color.ink }) }}>{s.tab === 'NEXT OUT' ? 'NEXT OUT ↓' : 'NEW'}</span>
+            <CardFace anchor={'lineUp:' + i} card={s.card} variant="row" style={{ flex: 1 }}
+              buy={p.readOnly ? undefined : !!s.affordable} need={p.readOnly || s.affordable ? undefined : s.need}
+              onPress={() => p.onOpen?.(i)} onBuy={!p.readOnly && s.affordable && p.onBuy ? () => p.onBuy!(i) : undefined} />
+          </div>
+        ) :
         <CardFace key={s.card.id + i} anchor={'lineUp:' + i} card={s.card} variant="row"
           buy={p.readOnly ? undefined : !!s.affordable} need={p.readOnly || s.affordable ? undefined : s.need}
           onPress={() => p.onOpen?.(i)} onBuy={!p.readOnly && s.affordable && p.onBuy ? () => p.onBuy!(i) : undefined} />
@@ -69,7 +84,7 @@ export function LineUp(p: LineUpProps) {
             </div>
             <div style={{ flex: 1, display: 'flex' }}>
               <CardArt cardId={p.kickCard?.id ?? 'kick'} type="superPower" iconSize={36} style={{ width: 40, flex: 'none', borderRight: '2px solid ' + color.ink }} />
-              <div style={{ flex: 1, padding: '4px 6px', fontFamily: font.body, fontWeight: 700, fontSize: 11.5, lineHeight: 1.2 }}>{p.kickCard?.text ?? '+2 Power'}<br /><RollingNumber value={p.kick.count} /> left</div>
+              <div style={{ flex: 1, padding: '4px 6px', fontFamily: font.body, fontWeight: 700, fontSize: 11.5, lineHeight: 1.2 }}>{p.kickCard?.text ?? '+2 Power'}{p.kickCard?.text.includes('·') ? ' · ' : <br />}<RollingNumber value={p.kick.count} /> left</div>
             </div>
           </div>
         ) : (

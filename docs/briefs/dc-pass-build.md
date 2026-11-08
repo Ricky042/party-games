@@ -33,7 +33,7 @@ step as it lands (with its commit), and note anything left or asked.
    option questions, Play all / Undo / Look at the table, playing on while an attack is answered.
 6. [x] **Round B, 11–15 and 17** (#296; lab situations and shots to come in their own commit, the user's ask): five-step Rise, Crypt shelves on a small phone, the draft rack's clips, Madness,
    Haunt, The Unburied from the pile sheet.
-7. [ ] **W5 knocked out / W8 Line-Up:** the attacker's sheet (commander first), the victim's news line, NEXT OUT and
+7. [x] **W5 knocked out / W8 Line-Up** (#297; lab situations later): the attacker's sheet (commander first), the victim's news line, NEXT OUT and
    NEW on the Line-Up; the Lantern Charge tile (W8).
 8. [ ] **Motion:** every beat in both motion specs, in `components/dc/motion/`, with a lab situation each.
 
@@ -67,6 +67,7 @@ step as it lands (with its commit), and note anything left or asked.
 - 2026-11-08: Round A finished (#294): 7a, 6d, 9c; every Round A screen shot at 390 and 430 (the user's sizes) and fixed to fill 430. Lab 15d is 6d. Ours: 9c's band is held 2.5 s, since the engine carries on at the last answer.
 - 2026-11-08 (#295): the user's answers: cards shown go by themselves (they're news, not questions); the hand tiles keep growing with the phone (ours).
 - 2026-11-08: Round B built (#296), lab situations and screenshots deferred to one later commit (the user's ask). Not seen yet: Haunts sheet, UNBURIED ›, TAKE ›, PAY FOR RISE banner, the risen note. The commander draft (W9c) is the same rack. Ours: the Haunts badge opens the list; the Crypt tab is unchanged (15d's Haunts-first is still to do).
+- 2026-11-08: W5 and W8 built (#297). Ours: the knock-out sheet picks then confirms in the bar; NEW is whatever the last refill brought in.
 - **To ask the user:** design's frames draw a hand tile at Blackest Night's fixed size (text 12.5, a 54 picture); ours
   grows with the phone (the user's rule), so long text is cut on a six-card hand, worst at 375 × 667. Keep ours, or
   match design's size?

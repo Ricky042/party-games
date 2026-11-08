@@ -14,6 +14,8 @@ import { DcNight } from '../components/dc/night'
 import { LocationChips } from '../components/dc/LocationChips'
 import { PrimaryButton, SecondaryButton, WaitingButton } from '../components/dc/BottomBar'
 import { AnswerBand, AttackAnswers, Thumb } from '../components/dc/RoundA'
+import { KnockSheet } from '../components/dc/KnockSheet'
+import type { KnockFoe } from '../components/dc/KnockSheet'
 import type { AnswerRow } from '../components/dc/RoundA'
 import type { ResultTag } from '../components/dc/view'
 import { LogRows, LogSheet, NewsSheet, NotAScratch, ShownScreen, TurnRecap } from '../components/dc/NewsViews'
@@ -60,7 +62,7 @@ import { rwSeatHero } from '../components/dc/emotes/rwEmotes'
 import { countersOn, frontInst, fxLabel, isTransformed, modsOn, packPriceParts, svLocked, svPriceParts, transformCost } from '../utils/dc/rework'
 import { dcCard } from '../data/dcCards'
 import {
-  answerDc, attackOn, baseId, hauntWent, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
+  answerDc, attackOn, baseId, hauntWent, wolCallCost, wolCommanderInst, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
   settleDc, superVillainCost, trackSettler, dcAbilities, activateDcAbility, transformReady, transformSource, vpOf, waitingOn,
   pipsPlayed, priceOf, draftOf, draftPool, hasRise, risesFree, threshold, thresholdLine, wolPileTypeList, wolTideCount, wolWorksFromPile,
 } from '../utils/dcLogic'
@@ -895,12 +897,20 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const lineUp = (mine: boolean): LineUpProps => {
     const svCost = superVillainCost(gs)
     const top = gs.superVillains[0]
+    const live = gs.lineUp.filter(Boolean)
+    const wlNextOut = gs.wol && live.length >= 5 ? (gs.wlOrder ?? []).find(c => live.includes(c)) ?? null : null
+    const lastRefill = gs.wol ? [...gs.log].reverse().find(e => e.kind === 'refill') : undefined
+    const wlNew = new Set<string>(lastRefill?.slots ? lastRefill.slots.map(i => gs.lineUp[i]).filter((c): c is string => !!c && c !== wlNextOut) : [])
+    const leftThisTurn = gs.log.some(e => e.n > lastN(gs, x => x.kind === 'turn') && (e.from === 'lineUp'))
     return {
+      ...(wlNextOut ? { note: leftThisTurn ? 'A card has left the Line-Up this turn: nothing else moves on' : `If no card leaves the Line-Up this turn, ${cardOf(wlNextOut).name} goes to the bottom of the main deck` } : {}),
       slots: gs.lineUp.map((c, i) => {
         if ((rework || (gs.bn || gs.wol)) && c) {
           // the Rework: the price after pips and discounts, on the card's cost box (Blackest Night: Lasso of Truth's)
           const price = priceOf(gs, { from: 'lineUp', inst: c }) ?? cardOf(c).cost
-          return { kind: 'card' as const, card: { ...faceOf(c), cost: price }, affordable: mine && price <= t.power, need: price - t.power }
+          // War of Light (W8): the oldest card is NEXT OUT; the cards the last refill brought in are NEW
+          const tab = !gs.wol ? undefined : wlNextOut === c ? 'NEXT OUT' as const : wlNew.has(c) ? 'NEW' as const : undefined
+          return { kind: 'card' as const, card: { ...faceOf(c), cost: price }, affordable: mine && price <= t.power, need: price - t.power, ...(tab ? { tab } : {}) }
         }
         if (c) return { kind: 'card' as const, card: surgedNow.has(c) ? { ...faceOf(c), surged: true } : faceOf(c), affordable: mine && cardOf(c).cost <= t.power, need: cardOf(c).cost - t.power }
         if (rework) return { kind: 'gap' as const, note: gs.mainDeck.length ? 'Bought · a new Pack is dealt once this one is empty' : 'Main deck is empty' }
@@ -1600,6 +1610,23 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const answer = (cardsChosen: string[], option?: string) => void answerMe({ cards: cardsChosen, ...(option ? { option } : {}) })
     const source = askingCardOf(prompt)
     const readInst = reading === 'source' ? source : reading && (prompt.cards.includes(reading) || prompt.show?.includes(reading)) ? reading : null
+    // War of Light W5a: an Attack that destroys (or tops) a foe's Ongoing card or Location: the knock-out sheet
+    const owners = prompt.kind === 'choose' && gs.wol && (prompt.verb === 'DESTROY' || prompt.verb === 'ON TOP')
+      ? prompt.cards.map(c => gs.seatOrder.find(pid => pid !== me && gs.players[pid].locations.includes(c))) : []
+    if (owners.length && owners.every(Boolean)) {
+      const foes: KnockFoe[] = gs.seatOrder.filter(pid => owners.includes(pid)).map(pid => {
+        const mine = prompt.cards.filter((_, i) => owners[i] === pid)
+        const cmd = mine.find(c => c === wolCommanderInst(gs, pid))
+        const cost = wolCallCost(gs, pid)
+        return { pid, name: gs.players[pid].name, ...(cmd ? { commander: { key: cmd, card: faceOf(cmd), cost: cost ?? cardOf(cmd).cost } } : {}), cards: mine.filter(c => c !== cmd).map(c => ({ key: c, card: faceOf(c) })) }
+      })
+      return (
+        <>
+          {readInst ? <CardView card={faceOf(readInst, false)} where="IN PLAY" power={0} onBack={() => setReading(null)} /> : null}
+          <KnockSheet title={dcCard(baseId(source)).name} rule={prompt.text.replace(/^[^:]+:\s*/, '')} foes={foes} onTop={prompt.verb === 'ON TOP'} onPick={key => answer([key])} onRead={setReading} />
+        </>
+      )
+    }
     return (
       <>
       {readInst ? (
