@@ -9,6 +9,10 @@ import { dirname } from 'node:path'
 const out = process.argv[2] ?? 'A:/claude-work/wol-artifact/war-of-light.html'
 const s = await createServer({ root: 'A:/BloodOnTheClocktower', configFile: false, logLevel: 'error', server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } })
 const { WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_HEROES, WL_BACKS, WL_COLOURS, WL_COMMANDERS, WL_CHARGE, WL_SV_IN_GAME } = await s.ssrLoadModule('/src/data/dcWolCards.ts')
+// each card's picture (the app's own, public/dc-art/<file>.webp), published beside the page as art/<file>.webp
+const { artFile } = await s.ssrLoadModule('/src/components/dc/artAliases.ts')
+const arts = new Set()
+const art = id => { const a = artFile(id); if (a) arts.add(a); return a ?? '' }
 await s.close()
 
 function keywords(c) {
@@ -97,14 +101,14 @@ function themesOf(c) {
 const card = c => ({
   id: c.id, name: c.name, type: c.type, cost: c.cost, vp: c.vp, copies: c.copies, text: c.text, colour: c.wl?.colour,
   attack: !!c.attack, defense: !!c.defense, ongoing: !!c.ongoing || c.type === 'location', role: c.wl?.role ?? [], keywords: keywords(c),
-  fa: c.firstAppearance || '', themes: themesOf(c), blFront: c.blFront || '', blBack: c.blBack || '', endVp: c.vp === null,
+  fa: c.firstAppearance || '', themes: themesOf(c), blFront: c.blFront || '', blBack: c.blBack || '', endVp: c.vp === null, art: art(c.id),
 })
 const data = {
   colours: WL_COLOURS,
   cards: WL_MAIN_DECK.map(card),
   backs: WL_BACKS.map(card),
   villains: WL_SUPER_VILLAINS.map(card),
-  heroes: WL_HEROES.map(h => { const c = WL_COMMANDERS.find(x => x.id === h.cmd); return { id: h.id, name: h.name, text: c.text.split('\n').slice(1).join('\n'), cost: c.cost, colour: h.wl.colour, role: c.wl.role ?? [], active: !!c.wl.use, themes: themesOf(c) } }),
+  heroes: WL_HEROES.map(h => { const c = WL_COMMANDERS.find(x => x.id === h.cmd); return { art: art(h.id) || art(h.cmd), id: h.id, name: h.name, text: c.text.split('\n').slice(1).join('\n'), cost: c.cost, colour: h.wl.colour, role: c.wl.role ?? [], active: !!c.wl.use, themes: themesOf(c) } }),
   charge: card(WL_CHARGE),
   svInGame: WL_SV_IN_GAME,
   themes: THEMES,
@@ -112,4 +116,6 @@ const data = {
 const page = readFileSync(new URL('./page.html', import.meta.url), 'utf8').replace('__DATA__', JSON.stringify(data).replace(/</g, '\\u003c'))
 mkdirSync(dirname(out), { recursive: true })
 writeFileSync(out, page)
+// the pictures to publish with it: { "art/<file>.webp": "public/dc-art/<file>.webp" }
+writeFileSync(dirname(out) + '/art-files.json', JSON.stringify(Object.fromEntries([...arts].sort().map(a => ['art/' + a + '.webp', 'public/dc-art/' + a + '.webp'])), null, 1))
 console.log('wrote', out, (page.length / 1024).toFixed(0) + ' KB', data.cards.length, 'designs')

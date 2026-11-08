@@ -75,6 +75,23 @@ td .who { display: inline-flex; align-items: center; gap: 8px; font-weight: 600 
 .item .text { font-size: 14px; white-space: pre-line }
 .item .fa { font-size: 13px; color: var(--muted); border-top: 1px dashed var(--rule); padding-top: 6px }
 .item .fa b { color: var(--ink) }
+.item .pic { margin: -12px -14px 4px; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 6px 6px 0 0; background: var(--chip) }
+.item .pic img { width: 100%; height: 100%; object-fit: cover; display: block }
+.verdict { display: flex; flex-direction: column; gap: 6px; border-top: 1px dashed var(--rule); padding-top: 8px; margin-top: 2px }
+.vrow { display: flex; gap: 6px }
+.vbtn { flex: 1; font: inherit; font-size: 13px; font-weight: 700; min-height: 36px; border-radius: 6px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); cursor: pointer }
+.vbtn.buff[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff }
+.vbtn.leave[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg) }
+.vbtn.nerf[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff }
+.verdict textarea { font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); resize: vertical; min-height: 34px; width: 100% }
+.item:has(.verdict[data-verdict="buff"]) { box-shadow: inset 4px 0 0 var(--green) }
+.item:has(.verdict[data-verdict="nerf"]) { box-shadow: inset 4px 0 0 var(--red) }
+.item:has(.verdict[data-verdict="leave"]) { box-shadow: inset 4px 0 0 var(--muted) }
+#reviewList { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; max-width: 76ch }
+#reviewList div { font-size: 14px; color: var(--muted) }
+.vtag { font-size: 11px; font-weight: 700; letter-spacing: .08em; margin-left: 6px }
+.vtag.buff { color: var(--green) } .vtag.nerf { color: var(--red) } .vtag.leave { color: var(--muted) }
+.btn { font: inherit; font-size: 14px; font-weight: 700; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--ink); background: var(--ink); color: var(--bg); cursor: pointer; align-self: flex-start }
 .tags { display: flex; flex-wrap: wrap; gap: 4px }
 .tag { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 6px; border-radius: 3px; background: var(--chip); color: var(--ink) }
 .tag.role { background: transparent; border: 1px solid var(--rule); color: var(--muted) }
@@ -164,7 +181,7 @@ ol.decisions li { padding-left: 4px }
 
   <section>
     <h2>Commanders</h2>
-    <p>Each hero is a commander, two for each main colour, drafted (players + 1 on the rack) or dealt. It waits beside you and does nothing until you call it into play for its cost in Power; then it stays in front of you like an Ongoing card. An Attack that destroys an Ongoing card can knock it out instead: it goes back beside you, and calling it again costs 2 more. Some are active (a button, once a turn), some passive; some enable their deck, some pay it off, some both.</p>
+    <p>Each hero is a commander, two for each main colour, drafted (players + 1 on the rack) or dealt. It waits beside you and does nothing until you call it into play for its cost in Power; then it stays in front of you like an Ongoing card. An Attack that destroys an Ongoing card can knock it out instead: it goes back beside you, and calling it again costs 1 more. Some are active (a button, once a turn), some passive; some enable their deck, some pay it off, some both.</p>
     <div class="grid" id="heroes"></div>
   </section>
 
@@ -190,6 +207,7 @@ ol.decisions li { padding-left: 4px }
         <select id="kw" aria-label="Keyword"><option value="">Any keyword</option></select>
         <select id="frame" aria-label="Frame"><option value="">Any frame</option><option value="ongoing">Ongoing or Location</option><option value="attack">Attack</option><option value="defense">Defense</option><option value="endVp">VP at the end</option><option value="enabler">Enabler</option><option value="payoff">Payoff</option></select>
         <select id="theme" aria-label="Effect"><option value="">Any effect</option></select>
+        <select id="verdictSel" aria-label="Verdict"><option value="">Any verdict</option><option value="buff">Buff</option><option value="leave">Leave</option><option value="nerf">Nerf</option><option value="none">Not reviewed</option></select>
         <select id="sort" aria-label="Sort"><option value="colour">By colour</option><option value="cost">By cost</option><option value="name">By name</option></select>
         <span class="count" id="count"></span>
       </div>
@@ -197,20 +215,30 @@ ol.decisions li { padding-left: 4px }
     <div id="cards" style="display:flex;flex-direction:column;gap:22px"></div>
   </section>
 
+  <section id="review">
+    <h2>Your review</h2>
+    <p>Mark each card and commander Buff, Leave or Nerf, and write any adjustment or suggested change under it. Everything is kept here for you and for Claude to read back.</p>
+    <div class="stats"><span id="reviewCounts"></span></div>
+    <button type="button" class="btn" id="copyReview">Copy as text</button>
+    <p class="note" id="reviewNote" role="status"></p>
+    <ol id="reviewList"></ol>
+  </section>
+
   <section>
     <h2>Decisions to review</h2>
     <ol class="decisions">
       <li><b>The name.</b> War of Light is a working name; the set sits in the lobby's next expansion slot, where Task Force X was kept.</li>
       <li><b>Played on its own.</b> Its main deck replaces the base set's, so it and Blackest Night are one or the other in the lobby; adding either turns the hero draft on.</li>
-      <li><b>Commanders.</b> A hero does nothing until called (no small ability while it waits: it would be too strong). Knocked out, it costs 2 more each time; Volthoom's First Appearance adds 2 for everyone.</li>
+      <li><b>Commanders.</b> A hero does nothing until called (no small ability while it waits: it would be too strong). Knocked out, it costs 1 more each time (was 2, after the first playtest); Volthoom's First Appearance adds 2 for everyone.</li>
       <li><b>Seven keywords.</b> Linger and Threshold were cut; Violet is Delirium, Blue is Tide, Surveil is everyone's. "Discarded two or more this turn" is plain wording, not a keyword.</li>
       <li><b>Tide</b> counts cards that went into your discard pile from your deck or your hand this turn (not cards played or bought), so Yellow's discarding feeds Blue.</li>
       <li><b>Delirium</b> counts every card type in your pile, starters and Weaknesses too (for now).</li>
       <li><b>Madness from the hand only,</b> on your own turn. Cards surveiled or milled off the deck don't set it off; they count for Tide.</li>
       <li><b>Fallen goes off on any turn</b> (an Attack that destroys your card sets it off), but Power only counts on your own turn. The same for Reborn.</li>
       <li><b>"Card types played"</b> counts Heroes, Villains, Super Powers, Equipment and Locations, not starters.</li>
-      <li><b>Attacks on an engine</b> pick one card among all the players hit, not one each; a commander can be the one.</li>
-      <li><b>The line-up moves on.</b> At the end of a turn in which no card left the Line-Up, the card that has been there longest goes to the bottom of the main deck and a new one comes in.</li>
+      <li><b>Attacks on an engine</b> are aimed: the attacker picks one card in play first, and only its owner is attacked (and can block); a commander can be the one.</li>
+      <li><b>The line-up moves on.</b> At the end of every turn, whatever was bought, the card that has been there longest goes to the bottom of the main deck and a new one comes in (after the first playtest: expensive cards sat there all game).</li>
+      <li><b>“May”.</b> Destroying a card of yours and bringing one back from your Crypt are optional unless a card's destroy is an exact cost.</li>
       <li><b>Unique cards.</b> Keywords grow with new single designs, never more copies; the main deck is 200 cards, the six main colours about 30 each.</li>
     </ol>
   </section>
@@ -292,6 +320,73 @@ for (const [group, rows] of DATA.themes) {
 }
 sat.append(sbody)
 
+
+// ── Review (the user, 2026-11-08): BUFF / LEAVE / NERF on each card and commander, an adjustment note and a suggested
+// change, kept in the artifact's database (collection "verdicts", a document a card id) so Claude can read them back.
+const VERDICTS = {}
+let db = null
+const verdictBoxes = new Map()
+function paint(id) {
+  const v = VERDICTS[id] ?? {}
+  for (const box of verdictBoxes.get(id) ?? []) {
+    for (const b of box.querySelectorAll('button[data-v]')) b.setAttribute('aria-pressed', String(v.verdict === b.dataset.v))
+    for (const t of box.querySelectorAll('textarea')) if (document.activeElement !== t) t.value = v[t.dataset.f] ?? ''
+    box.dataset.verdict = v.verdict ?? ''
+  }
+  renderReview()
+}
+async function saveVerdict(id, name, kind, patch) {
+  VERDICTS[id] = { ...(VERDICTS[id] ?? {}), ...patch, name, kind, at: Date.now() }
+  paint(id)
+  if (!db) return
+  try { await db.collection('verdicts').doc(id).set(VERDICTS[id]) } catch (e) { reviewNote.textContent = 'Couldn’t save just now (' + (e?.code ?? 'error') + '). Your last change is shown but not kept.' }
+}
+function verdictBox(c, kind) {
+  const id = c.id
+  const box = el('div', { class: 'verdict' }, [
+    el('div', { class: 'vrow', role: 'group', 'aria-label': 'Verdict for ' + c.name }, [['buff', '▲ Buff'], ['leave', '■ Leave'], ['nerf', '▼ Nerf']].map(([v, t]) => {
+      const b = el('button', { type: 'button', class: 'vbtn ' + v, 'data-v': v, 'aria-pressed': 'false', text: t })
+      b.addEventListener('click', () => saveVerdict(id, c.name, kind, { verdict: VERDICTS[id]?.verdict === v ? '' : v }))
+      return b
+    })),
+    ...[['note', 'Adjustment or note'], ['suggestion', 'Suggested change to the card']].map(([f, ph]) => {
+      const t = el('textarea', { rows: '1', 'data-f': f, placeholder: ph, 'aria-label': ph + ' for ' + c.name })
+      t.addEventListener('change', () => saveVerdict(id, c.name, kind, { [f]: t.value.trim() }))
+      return t
+    }),
+  ])
+  if (!verdictBoxes.has(id)) verdictBoxes.set(id, [])
+  verdictBoxes.get(id).push(box)
+  queueMicrotask(() => paint(id))
+  return box
+}
+const reviewNote = document.getElementById('reviewNote')
+function renderReview() {
+  const box = document.getElementById('reviewList')
+  if (!box) return
+  const all = Object.entries(VERDICTS).filter(([, v]) => v.verdict || v.note || v.suggestion)
+  const n = k => all.filter(([, v]) => v.verdict === k).length
+  document.getElementById('reviewCounts').textContent = `▲ ${n('buff')} buff · ■ ${n('leave')} leave · ▼ ${n('nerf')} nerf · ${all.filter(([, v]) => v.note || v.suggestion).length} with notes`
+  box.replaceChildren(...(all.length ? all.sort((a, b) => (a[1].kind + a[1].name).localeCompare(b[1].kind + b[1].name)).map(([id, v]) =>
+    el('li', {}, [el('b', { text: v.name ?? id }), el('span', { class: 'vtag ' + (v.verdict ?? ''), text: v.verdict ? ' ' + v.verdict.toUpperCase() : '' }),
+      v.note ? el('div', { text: 'Note: ' + v.note }) : null, v.suggestion ? el('div', { text: 'Suggest: ' + v.suggestion }) : null])) : [el('li', { class: 'empty', text: 'Nothing reviewed yet. Tap Buff, Leave or Nerf on any card.' })]))
+}
+document.getElementById('copyReview')?.addEventListener('click', async () => {
+  const lines = Object.values(VERDICTS).filter(v => v.verdict || v.note || v.suggestion)
+    .map(v => `${v.name}${v.verdict ? ' — ' + v.verdict.toUpperCase() : ''}${v.note ? '\n  note: ' + v.note : ''}${v.suggestion ? '\n  suggest: ' + v.suggestion : ''}`)
+  try { await navigator.clipboard.writeText(lines.join('\n') || 'Nothing reviewed yet.'); reviewNote.textContent = 'Copied.' } catch { reviewNote.textContent = 'Couldn’t copy: select the list instead.' }
+})
+;(async () => {
+  const d = await (window.claude?.use?.('db') ?? Promise.resolve(null))
+  if (!d) { reviewNote.textContent = 'Saving isn’t available here (sign in on claude.ai to keep your verdicts).'; return }
+  db = d
+  d.collection('verdicts').onSnapshot(snap => {
+    for (const doc of snap.docs) VERDICTS[doc.id] = doc.data() ?? {}
+    for (const id of verdictBoxes.keys()) paint(id)
+    renderReview()
+  }, e => { reviewNote.textContent = 'Lost the connection to your verdicts (' + (e?.code ?? 'error') + '): reload to try again.' })
+})()
+
 // a card
 function item(c, o = {}) {
   const tags = []
@@ -305,12 +400,14 @@ function item(c, o = {}) {
   if (c.copies > 1) meta.push(el('span', { text: '· ×' + c.copies }))
   if (!o.hero && c.vp !== undefined && c.vp !== null) meta.push(el('span', { text: '· ' + c.vp + ' VP' }))
   return el('article', { class: 'item' }, [
+    c.art ? el('div', { class: 'pic' }, el('img', { src: 'art/' + c.art + '.webp', alt: '', loading: 'lazy', decoding: 'async' })) : null,
     el('div', { class: 'top' }, [el('div', { class: 'name', text: c.name }), el('div', { class: 'cost', text: String(c.cost), 'aria-label': (o.hero ? 'Call for ' : 'Cost ') + c.cost })]),
     el('div', { class: 'meta' }, meta),
     el('div', { class: 'text', text: c.text }),
     tags.length || c.role?.length ? el('div', { class: 'tags' }, [...tags.map(t => el('span', { class: 'tag', text: t })), ...(c.role ?? []).map(r => el('span', { class: 'tag role', text: r }))]) : null,
     c.fa ? el('div', { class: 'fa' }, [el('b', { text: 'First Appearance: ' }), c.fa]) : null,
     c.blFront ? el('div', { class: 'fa' }, [el('b', { text: 'Front: ' }), DATA.cards.find(x => x.id === c.blFront)?.name ?? c.blFront]) : null,
+    c.id ? verdictBox(c, o.hero ? 'commander' : c.fa ? 'super-villain' : 'card') : null,
   ])
 }
 const heroes = document.getElementById('heroes')
@@ -330,7 +427,7 @@ chips.append(allChip)
 const colourChips = ORDER.map(c => { const b = el('button', { class: 'chip', type: 'button', 'aria-pressed': 'false', 'data-c': c }, [ring(c), cname(c)]); chips.append(b); return b })
 allChip.addEventListener('click', () => { on.clear(); render() })
 for (const b of colourChips) b.addEventListener('click', () => { const c = b.dataset.c; on.has(c) ? on.delete(c) : on.add(c); render() })
-for (const id of ['q', 'type', 'kw', 'frame', 'theme', 'sort']) document.getElementById(id).addEventListener('input', render)
+for (const id of ['q', 'type', 'kw', 'frame', 'theme', 'sort', 'verdictSel']) document.getElementById(id).addEventListener('input', render)
 
 function render() {
   allChip.setAttribute('aria-pressed', String(!on.size))
@@ -341,9 +438,11 @@ function render() {
   const frame = document.getElementById('frame').value
   const sort = document.getElementById('sort').value
   const theme = document.getElementById('theme').value
+  const vsel = document.getElementById('verdictSel').value
   let list = DATA.cards.filter(c => (!on.size || on.has(c.colour)) && (!type || c.type === type) && (!kw || c.keywords.includes(kw)) && (!theme || c.themes.includes(theme))
     && (!frame || (frame === 'enabler' || frame === 'payoff' ? c.role.includes(frame) : c[frame]))
-    && (!q || (c.name + ' ' + c.text).toLowerCase().includes(q)))
+    && (!q || (c.name + ' ' + c.text).toLowerCase().includes(q))
+    && (!vsel || (vsel === 'none' ? !VERDICTS[c.id]?.verdict : VERDICTS[c.id]?.verdict === vsel)))
   const box = document.getElementById('cards')
   box.replaceChildren()
   document.getElementById('count').textContent = list.length + ' of ' + DATA.cards.length + ' designs'

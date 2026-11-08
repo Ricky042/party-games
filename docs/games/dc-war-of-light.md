@@ -8,6 +8,8 @@ https://claude.ai/artifact/V5siyXXurQRdNV4PjHZkJk (built by `node tools/wol/buil
 
 ## After the first playtest (#302, 2026-11-08)
 
+The set's artifact (https://claude.ai/artifact/V5siyXXurQRdNV4PjHZkJk, built by tools/wol/build.mjs) shows each card's picture (the app's art, published beside it as art/<file>.webp) and takes a verdict on every card and commander: Buff, Leave or Nerf, a note and a suggested change, kept in the artifact's database (collection `verdicts`, a document a card id), which Claude reads back.
+
 The oldest Line-Up card goes to the bottom of the main deck at the end of every turn, whatever was bought (it used to go only when nothing left; expensive cards sat there all game). No NEW tag. A knock-out adds +1 to calling that commander again (`KO_TAX`, was +2). Destroying a card of yours and bringing one back from your Crypt (or playing one from a Crypt) are "may" unless a card's destroy is an exact cost: the card text is rewritten to say so (`mayText` in dcWolCards.ts). Tapping a player shows their Delirium (the types in their pile), not Threshold.
 
 Batch 2 (#303): an Attack on one foe's Ongoing card or Location (Atrocitus, Warth's Staff…) is aimed first: the attacker picks the card, then only its owner is attacked (and can block); nothing in play, nobody is attacked. Each Corps colours the whole card (its text box too, 28% of the Corps colour; the row ground 45%), not just its bar: a change from design's option A, the user's ask.
