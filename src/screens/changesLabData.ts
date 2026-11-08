@@ -37,7 +37,22 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 283, date: '2026-11-08',
+    decision: 284, date: '2026-11-08',
+    subject: 'DC: War of Light\'s pictures, picked',
+    changes: [
+      {
+        title: 'War of Light\'s cards have their pictures',
+        was: 'Every War of Light card showed its type\'s drawing.',
+        what: '179 cards and heroes show the picture you picked; each commander shows its hero\'s. The 24 marked for a redo keep their drawing until a new picture is picked.',
+        tries: [
+          { label: 'The pile deck', lab: 'dc', entry: 'wl-pile', look: 'Book of Parallax, Fear Gas, Despotellis, Talia and Undying Will show their pictures.' },
+          { label: 'A commander', lab: 'dc', entry: 'wl-commander', look: 'Psycho-Pirate, called into the row in front of you, shows his hero picture; Kryb and Despotellis theirs.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 283, hash: '56c7325', date: '2026-11-08',
     subject: 'DC: War of Light rebuilt around commanders, Tide and Delirium; 200 cards',
     changes: [
       {

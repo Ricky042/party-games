@@ -5,7 +5,7 @@
 #   A:\ComfyUI\python_embeded\python.exe tools\dc-art\make-webp.py riddler=2     riddler_00002_.png for the Riddler
 # A card with no pick and no picture yet is written from its first version; pass every set's picks to rebuild:
 #   make-webp.py $(cat tools/dc-art/picks.txt) $(cat tools/dc-art/picks-jld.txt) $(cat tools/dc-art/picks-rw.txt) $(cat tools/dc-art/picks-bn.txt)
-#   make-webp.py --set=bn $(cat tools/dc-art/picks-bn.txt)    only one set's cards (base, jld, rw or bn); the others are left alone
+#   make-webp.py --set=bn $(cat tools/dc-art/picks-bn.txt)    only one set's cards (base, jld, rw, bn or wl); the others are left alone
 import glob, json, os, re, sys
 from PIL import Image
 
@@ -14,7 +14,7 @@ OUT_DIR = os.environ.get('COMFY_OUT', r'A:\ComfyUI\ComfyUI\output\dc')
 DEST = os.path.join(ROOT, 'public', 'dc-art')
 SIZE = 512
 
-SHEETS = {'base': 'prompts.json', 'jld': 'prompts-jld.json', 'rw': 'prompts-rw.json', 'bn': 'prompts-bn.json'}
+SHEETS = {'base': 'prompts.json', 'jld': 'prompts-jld.json', 'rw': 'prompts-rw.json', 'bn': 'prompts-bn.json', 'wl': 'prompts-wl.json'}
 only_set = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--set=')), None)
 ids, aliases = [], {}
 for key, name in SHEETS.items():
