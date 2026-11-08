@@ -7,7 +7,7 @@ import type { LineUpProps } from '../components/dc/LineUp'
 import { ConfirmRoomExit } from '../components/shared'
 import { useIsAway } from '../design/roomCodeContext'
 import { viewH, viewW } from '../design/simulate'
-import { color, font } from '../components/dc/tokens'
+import { color, font, typeLabel } from '../components/dc/tokens'
 import { buzz } from '../components/dc/Frame'
 import { armSound, chime } from '../components/dc/sound'
 import { DcNight } from '../components/dc/night'
@@ -40,7 +40,12 @@ import { CoverBand, PackBar, PriceLine, RwHandView, RwPackView, RwReadView, RwTo
 import type { RwChipData, RwSeat, RwSlot, RwTableCard } from '../components/dc/rework/RwViews'
 import { BlackLanternView, CryptPickerView, DiscardSheet, PileRail, RisePayView, RoseBand, SurveilView } from '../components/dc/BnViews'
 import { CryptMark } from '../components/dc/bnMarks'
-import { VpMark } from '../components/dc/marks'
+import { TypeMark, VpMark } from '../components/dc/marks'
+import { HowTag, PillBars, PillNote } from '../components/dc/PillBars'
+import { barsOf } from '../components/dc/barsData'
+import { CMD_SHORT, CMD_WORDS } from '../components/dc/pills'
+import { CORPS } from '../components/dc/wlLook'
+import { CommanderMark } from '../components/dc/wlMarks'
 import { RwAttackView, RwCardCall, RwDraftView, RwRevealView, RwStartView } from '../components/dc/rework/RwTakeovers'
 import type { RwAttackProps } from '../components/dc/rework/RwTakeovers'
 import { RwBackstoriesView, RwKeywordsView, RwMenuView, RwPilesView, RwPlayerView } from '../components/dc/rework/RwSheets'
@@ -229,6 +234,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const viewRef = useRef(view)
   viewRef.current = view
   const [zoom, setZoom] = useState<{ inst: string; from: 'hand' | 'lineUp' | 'kick' | 'superVillain' | 'look'; index?: number } | null>(null)
+  // a pill in the TAP or ON bar (or War of Light's commander) tapped: its note is open (Round B 16p, W4a)
+  const [pillSel, setPillSel] = useState<{ kind: 'tap' | 'on' | 'cmd'; key: string } | null>(null)
   const [sheet, setSheet] = useState<{ kind: 'piles'; tab: string } | { kind: 'player'; pid: string } | { kind: 'zone'; tab: string } | null>(null)
   // Blackest Night: the discard pile opened over the hand (3b), and Rise's pay step (3c)
   const [pileOpen, setPileOpen] = useState(false)
@@ -1713,9 +1720,63 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           onPay={() => { const r = risePay; if (!r?.sel) return; setRisePay(null); setPileOpen(false); motion.finish(); void save(s => activateDcAbility(s, me, 'rise:' + r.inst + '|' + r.sel)) }} />
       )
     }
+    // ── The TAP and ON bars (final_A/dc-pass, Round B 16) and War of Light's commander (W3–W4): base game, Blackest
+    // Night and War of Light (Justice League Dark and the Rework keep their own rows) ──
+    const barData = !jld && !rework ? barsOf(gs, me, myTurn && can && !busy, t.power) : null
+    const pressIt = (key: string) => { setPillSel(null); motion.finish(); void save(s => activateDcAbility(s, me, key)) }
+    const readIt = (inst: string) => { setPillSel(null); setZoom({ inst, from: 'look' }) }
+    const noteText = (text: string) => text.split('\n').filter(l => !/^Commander:/.test(l) && !/leave it in front of you for the rest of the game/.test(l)).map(l => l.replace(/^Ongoing:\s*/, '')).join(' ')
+    // the tray's USE: the name, and its payoff (after the colon) when the two fit on the button (16p: USE ECLIPSO · +2)
+    const pressLabel = (name: string, fx: string) => { const pay = fx.split(':').pop()!.trim().toUpperCase(); const full = 'USE ' + name + (pay ? ' · ' + pay : ''); return full.length <= 20 ? full : 'USE ' + name }
+    let pillNote: React.ReactNode = null
+    let pillTray: React.ReactNode = undefined
+    const notNow = <SecondaryButton onPress={() => setPillSel(null)}>Not now</SecondaryButton>
+    if (barData && pillSel?.kind === 'tap') {
+      const x = barData.tap.find(q => q.key === pillSel.key)
+      if (x) {
+        const c = cardOf(x.inst)
+        pillNote = <PillNote anchor={'tap:' + x.key} head={x.name} sub={<><TypeMark type={c.type} size={11} />{typeLabel[c.type]} · {x.kind === 'pile' ? 'in your discard pile' : 'Ongoing'}</>}
+          tag={<HowTag kind={x.kind} />} text={noteText(faceOf(x.inst, false).text)} hint={x.kind === 'used' ? 'Used this turn · or read the card' : 'Use it from the tray · or read the card'} onClose={() => setPillSel(null)} />
+        pillTray = <>{notNow}{x.kind !== 'used' && x.ready
+          ? <PrimaryButton onPress={() => pressIt(x.ability)}>{pressLabel(x.name, x.fx)}</PrimaryButton>
+          : <PrimaryButton onPress={() => readIt(x.inst)}>READ THE CARD</PrimaryButton>}</>
+      }
+    } else if (barData && pillSel?.kind === 'on') {
+      const x = barData.on.find(q => q.key === pillSel.key)
+      if (x) {
+        const c = cardOf(x.inst)
+        pillNote = <PillNote anchor={'on:' + x.key} head={x.name} sub={<><TypeMark type={c.type} size={11} />{typeLabel[c.type]} · {x.icon === 'haunt' ? 'Haunt, in your Crypt' : x.icon === 'pile' ? 'in your discard pile' : c.type === 'location' ? 'Location' : 'Ongoing'}</>}
+          text={noteText(faceOf(x.inst, false).text)} onClose={() => setPillSel(null)} />
+        pillTray = <>{notNow}<PrimaryButton onPress={() => readIt(x.inst)}>READ THE CARD</PrimaryButton></>
+      }
+    } else if (barData?.cmd && pillSel?.kind === 'cmd') {
+      const m = barData.cmd
+      const id = m.cardId
+      const [obj, subj] = CMD_WORDS[id] ?? ['it', 'it']
+      const active = m.state === 'once' || m.state === 'used' || !!cardOf(m.inst).wl?.use
+      const corps = CORPS[m.corps].name
+      const name = cardOf(m.inst).name
+      pillNote = <PillNote anchor="cmd" mark={<CommanderMark size={18} />} head={name.toUpperCase()} sub={<>{corps} · commander</>}
+        text={noteText(faceOf(m.inst, false).text)}
+        hint={`Call ${obj} for ${m.cost} Power and ${subj} stays in front of you, ${active ? 'with this button once a turn' : 'always on'}. Knocked out, ${subj} comes back here and costs 2 more each time.`}
+        onClose={() => setPillSel(null)} />
+      const short = CMD_SHORT[id] ?? [name.toUpperCase(), '']
+      pillTray = <>{notNow}{m.state === 'wait'
+        ? (m.can ? <PrimaryButton onPress={() => pressIt('call:' + m.inst)}>CALL {obj.toUpperCase()} · {m.cost} POWER</PrimaryButton> : <WaitingButton>{m.need} more Power to call</WaitingButton>)
+        : m.state === 'once' && myTurn ? <PrimaryButton onPress={() => pressIt('use:' + m.inst)}>{pressLabel(short[0], short[1])}</PrimaryButton>
+          : <PrimaryButton onPress={() => readIt(m.inst)}>READ THE CARD</PrimaryButton>}</>
+    }
+    const barsEl = barData ? (
+      <PillBars tap={barData.tap} on={barData.on} cmd={barData.cmd} sel={pillSel ? (pillSel.kind === 'cmd' ? 'cmd' : pillSel.kind + ':' + pillSel.key) : null}
+        onTap={x => setPillSel({ kind: 'tap', key: x.key })} onOn={x => setPillSel({ kind: 'on', key: x.key })}
+        // waiting and short of Power, the commander has nothing to tap until its foot is gold (W3b)
+        onCmd={() => { if (barData.cmd && (barData.cmd.state !== 'wait' || barData.cmd.can)) setPillSel({ kind: 'cmd', key: 'cmd' }) }} />
+    ) : undefined
     const handEl = (
       <HandView seats={seats} onSeat={onSeat} played={played} power={t.power} note={note} compact={compact} onLog={() => onLog(true)}
         {...(tideChip ? { tide: tideChip } : {})}
+        {...(barData ? { bars: barsEl ?? null } : {})}
+        {...(pillTray ? { tray: pillTray } : {})}
         playingAll={playingAll} onPlayAll={playingAll || (can && !busy && p.hand.filter(c => jld ? baseId(c) !== 'weaknessJld' : true).length >= 2) ? () => setPlayingAll(x => !x) : undefined}
         hand={p.hand.map(c => ({ key: c, card: jld ? { ...faceOf(c), ...footOf(gs, me, c) } : myHandFace(c) }))} onCard={key => { motion.finish(); motion.zoomFrom(A.hand(key)); setZoom({ inst: key, from: 'hand' }) }}
         chipRow={myChips} toast={toastEl} medal={myMedal} handGap={sealGap} handGlow={glowKey}
@@ -1727,6 +1788,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           {...(gs.wol ? { delirium: wolPileTypeList(gs, me) } : {})}
           onPile={() => setPileOpen(true)} onCrypt={() => setSheet({ kind: 'piles', tab: 'crypt' })} /> : undefined} />
     )
+    const handWithNote = pillNote ? <>{handEl}{pillNote}</> : handEl
     // The page you're turning to slides over the one you're leaving, which stays drawn underneath (taps off) until it's
     // covered. The wrapper is always there, so ending the slide doesn't remount the page.
     return (
@@ -1735,7 +1797,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           <div key="under" aria-hidden style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none' }}>{under === 'rack' ? rackEl : handEl}</div>
         ) : null}
         <div key="page" data-dc="page" style={{ position: 'relative', zIndex: 1, boxShadow: under ? '0 0 22px rgba(0,0,0,.45)' : undefined }}>
-          {view === 'rack' ? rackEl : handEl}
+          {view === 'rack' ? rackEl : handWithNote}
         </div>
         {pileOpen && (gs.bn || gs.wol) ? (
           <DiscardSheet cards={[...p.discard].map(c => ({ key: c, card: faceOf(c) }))} line={thresholdLine(gs, me)} {...(gs.wol ? { types: wolPileTypeList(gs, me), works: wolWorksFromPile } : {})} mine canRise={myTurn && can} handCount={p.hand.length} free={key => risesFree(key, gs)} rises={key => hasRise(gs, key, me)}

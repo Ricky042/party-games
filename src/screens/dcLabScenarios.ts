@@ -745,6 +745,37 @@ export const SCENARIOS: LabScenario[] = [
     steps: [],
   },
   {
+    id: 'wl-bars', title: '76 · War of Light: the TAP and ON bars and your commander', me: 'p0',
+    note: 'Round B 16 and round W, W3–W4. Under the table: your commander Star Sapphire waiting (CALL 4, gold: your 4 Power covers it), then TAP (Book of Parallax ANY, Blood Altar 1×) and ON (Qward, Odym, and Sapphire Crystal from your pile). Tap a pill: its note, and the tray says USE …. Tap Star Sapphire: her note and CALL HER · 4 POWER. Sam\'s Sinestro is in play (a filled crown on his token), Jo\'s Black Hand waits (a dashed crown).',
+    build: () => {
+      const s = wlTable()
+      P(s, 'p0').hero = 'wlhStarSapphire'
+      P(s, 'p1').hero = 'wlhSinestro'
+      P(s, 'p1').locations = ['wlcSinestro#p1']
+      P(s, 'p2').hero = 'wlhBlackHand'
+      P(s, 'p3').hero = 'wlhKyle'
+      P(s, 'p3').locations = ['wlcKyle#p3']
+      P(s, 'p0').locations = ['wlBookOfParallax#50', 'wlBloodAltar#50', 'wlQward#50', 'wlOdym#50']
+      P(s, 'p0').discard = ['wlCrystal#50', 'punch#81', 'wlCarol#50']
+      P(s, 'p0').hand = ['wlCarol#51', 'wlSapphireRing#50', 'punch#80', 'vulnerability#80']
+      s.turn!.power = 4
+      return s
+    },
+    steps: [],
+  },
+  {
+    id: 'bn-bars', title: '77 · Blackest Night: the TAP and ON bars', me: 'p0',
+    note: 'Round B 16 (option E). TAP: Victor Zsasz (ANY), Eclipso (1×), The Rising Dead (✕ destroy). ON: The Watchtower and Tomar-Re, then the Haunts in your Crypt in violet (Gentleman Ghost, Vandal Savage). Tap a pill for its note; the tray says USE ….',
+    build: () => {
+      const s = bnTable()
+      P(s, 'p0').locations = ['bnZsasz#50', 'bnEclipso#50', 'bnRisingDead#50', 'watchtower#50', 'bnTomarRe#50']
+      P(s, 'p0').crypt = ['bnGentlemanGhost#50', 'bnVandalSavage#50']
+      P(s, 'p0').hand = ['bnBlackMask#50', 'kick#50', 'punch#80', 'vulnerability#80']
+      return s
+    },
+    steps: [],
+  },
+  {
     id: 'wl-commander', title: '73 · War of Light: calling a commander', me: 'p0',
     note: '#283. Psycho-Pirate is your commander, waiting beside you. Three Punches make 3 Power; CALL PSYCHO-PIRATE (an ability chip in the row in front of you) spends all 3 and puts him into play. Kryb draws Despotellis and discards it (the only card in hand): its Madness gives +2 and a card, and Psycho-Pirate draws a card for a Villain discarded.',
     build: () => {

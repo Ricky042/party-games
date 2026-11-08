@@ -242,6 +242,8 @@ export interface DcPlayer {
   heroDown?: true
   /** War of Light: what calling this player's commander costs over its printed cost (2 for each time it was knocked out; Volthoom) */
   cmdTax?: number
+  /** War of Light: how many times this player's commander has been knocked out (its +2 badge, W3) */
+  cmdKo?: number
 
   // The Rework set
   /** Ritual cards set aside, resolved at the start of the player's next turn */

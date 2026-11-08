@@ -14,6 +14,10 @@ the handoff `design_handoff_blackest_night`, SPEC.md + CLAUDE_CODE_PROMPT.md, al
 Threshold's line (7) and the lack of a deck floor are to be tuned in play. **2026-11-06:** half the base set revised
 for Blackest Night games, with its own REVISED mark (#270, below); The Flash and Green Lantern revised with a speed lane (#273). **2026-11-07:** patch #276 (below): Rise ends in the Crypt or the bottom of the deck, your pick; Gentleman Ghost, Resurrection, Hawkman and The Black Racer buffed; Cyborg nerfed (revised only).
 
+> **Round B 16 (#286):** Ongoing cards and Locations sit in two pill bars under the table (`components/dc/PillBars.tsx`):
+> TAP for what has a button (ANY, 1×, ✕, PILE, USED ✓), ON for what just works and the Haunts in your Crypt; a pill
+> tapped opens its note and the tray says USE …. The rest of the DC pass is logged in `docs/briefs/dc-pass-build.md`.
+
 ## As built
 
 - **Cards:** `src/data/dcBnCards.ts`: `BN_MAIN_DECK` (46, 50 copies), `BN_BACKS` (the five Black Lantern sides,

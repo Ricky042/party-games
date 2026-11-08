@@ -24,7 +24,7 @@ step as it lands (with its commit), and note anything left or asked.
    met = gold ✓; reminders on the cover; the set mark (`wolMk`) and WAR OF LIGHT set line.
 2. [x] **W gauges** (#285): the Delirium gauge (seven type marks) on the pile rail with RISE N ›; the pile sheet (types line,
    WORKS FROM HERE, CAN RISE, the rest by type); the Tide chip under the Power burst.
-3. [ ] **B16 TAP / ON pill bars** (option E) replacing the in-play chips and ability chips; the pill note and USE tray;
+3. [x] **B16 TAP / ON pill bars** (#286) (option E) replacing the in-play chips and ability chips; the pill note and USE tray;
    LOG on the seat strip. **W3–W4 commanders:** the commander's place at the head of the bars, its feet, WAITING,
    +2 badge, the call note and tray, crowns on foes' tokens.
 4. [ ] **B10 lobby:** players first, THE GAME card, the setup sheet (War of Light in Task Force X's slot, greying
@@ -41,6 +41,11 @@ step as it lands (with its commit), and note anything left or asked.
 
 - 2026-11-08: handoff unpacked; plan written; option A chosen.
 - 2026-11-08: phases 1 and 2 built (#285); lab situations 74 (the tags) and 75 (the gauge and pile sheet).
+- 2026-11-08: phase 3 built (#286): the bars for the base game, Blackest Night and War of Light (Justice League Dark
+  and the Rework keep their rows); the commander's place, note and tray; crowns on tokens. Lab 76 (War of Light) and 77
+  (Blackest Night). The pills' short words are `components/dc/pills.ts` (design's where its frames had them). The
+  Unburied keeps a PILE pill until phase 6 moves it to the pile sheet (W13). An ON pill's note offers READ THE CARD in
+  the tray (design drew only a TAP pill's note).
 - **To ask the user:** design's frames draw a hand tile at Blackest Night's fixed size (text 12.5, a 54 picture); ours
   grows with the phone (the user's rule), so long text is cut on a six-card hand, worst at 375 × 667. Keep ours, or
   match design's size?

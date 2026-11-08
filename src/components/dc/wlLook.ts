@@ -57,3 +57,10 @@ export function corpsLook(card: CardFaceData): CorpsLook | null {
 
 /** The new keyword tags' grounds (W2): Fallen's mark, Tide, Delirium, Stays. */
 export const WL_TAG = { fallen: '#ff7062', tide: '#1f6fc0', delirium: '#7a2463', stays: '#5a4a3a' }
+
+/** Each Corps' strong colour (the commander's header and the crowns on seat tokens, W3) and whether ink reads on it. */
+export const CORPS_HEX: Record<WlCorps, { hex: string; light: boolean }> = {
+  yellow: { hex: '#e8b416', light: true }, black: { hex: '#141010', light: false }, red: { hex: '#c8141e', light: false },
+  white: { hex: '#ffffff', light: true }, blue: { hex: '#2a7fd4', light: true }, violet: { hex: '#c2389b', light: false },
+  orange: { hex: '#ee7b1c', light: true }, indigo: { hex: '#3b3a96', light: false }, green: { hex: '#2e9e48', light: true },
+}

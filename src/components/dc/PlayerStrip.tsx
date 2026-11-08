@@ -1,4 +1,5 @@
 import { CryptMark } from './bnMarks';
+import { CommanderMark } from './wlMarks';
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import type { HeroId } from './types';
 import { HeroDisc } from './marks';
@@ -60,6 +61,18 @@ export interface Seat {
   lending?: boolean;
   /** Blackest Night: how many cards are in their Crypt (every seat shows it) */
   crypt?: number;
+  /** War of Light: their commander's crown on their token (W3), filled in its Corps colour in play, dashed waiting */
+  cmd?: { hex: string; light: boolean; inPlay: boolean; name: string };
+}
+
+/** War of Light: a foe's commander as a 17 crown badge on the token's lower right (W3). */
+function CmdCrown({ c }: { c: NonNullable<Seat['cmd']> }) {
+  return (
+    <span data-dc="cmdb" aria-label={c.name + (c.inPlay ? ' in play' : ' waiting')} style={{ position: 'absolute', right: -5, bottom: -5, width: 17, height: 17, borderRadius: '50%', boxSizing: 'border-box',
+      display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2, background: c.inPlay ? c.hex : color.card, border: '1.5px ' + (c.inPlay ? 'solid' : 'dashed') + ' ' + color.ink }}>
+      <CommanderMark size={10} fill={c.inPlay ? color.white : 'transparent'} />
+    </span>
+  );
 }
 
 /** The score-pile count on a seat: the seal mark and the number, mystic. */
@@ -215,7 +228,7 @@ function DayStrip({ seats, note, onSeatPress, onHeroPress, onLog }: PlayerStripP
             <div key={s.id} data-dc={'seat:' + s.id} style={{ ...hit, ...(hold ? noCallout : {}) }} onClick={press} {...hold} aria-label={'You' + (s.isTurn ? ', your turn' : '') + ': menu' + (hold ? '; hold to react' : '')}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, background: color.ink, color: color.card, borderRadius: 20, padding: '3px 12px 3px 3px', border: s.lending ? '2px dashed ' + night.mystic : undefined,
                 boxShadow: hold && talk?.you === 'open' ? '0 0 0 3px ' + color.gold + ', 0 0 0 5px ' + color.ink : undefined }}>
-                <div data-talk-disc={s.id} style={{ position: 'relative', width: 30, height: 30, borderRadius: '50%', background: color.gold, color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 18 }}>{s.initial}{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}
+                <div data-talk-disc={s.id} style={{ position: 'relative', width: 30, height: 30, borderRadius: '50%', background: color.gold, color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 18 }}>{s.initial}{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{s.cmd && !s.isYou ? <CmdCrown c={s.cmd} /> : null}
                   {hold && talk ? <YouRing state={talk.you} disc={30} coolLeft={talk.coolLeft} dark={false} /> : null}</div>
                 <div style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.04em' }}>{s.isTurn ? '▶ YOU' : 'YOU'}</div>
                 {/* the menu (room code, your cards, your hero, leave) is behind YOU */}
@@ -229,7 +242,7 @@ function DayStrip({ seats, note, onSeatPress, onHeroPress, onLog }: PlayerStripP
           return (
             <div key={s.id} data-dc={'seat:' + s.id} style={{ ...hit, flex: '0 1 auto', minWidth: 0 }} onClick={press} aria-label={s.name + "'s turn"}>
               <div style={{ minWidth: 0, color: color.ink, display: 'flex', alignItems: 'center', gap: 6, background: color.gold, border: '2px ' + (s.lending ? 'dashed' : 'solid') + ' ' + color.ink, borderRadius: 20, padding: '1px 10px 1px 1px' }}>
-                <span data-dc={'disc:' + s.id} data-talk-disc={s.id} style={{ position: 'relative', display: 'inline-flex', flex: 'none' }}><HeroDisc hero={s.hero} size={30} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{talk?.muted.has(s.id) ? <MuteMark /> : null}</span>
+                <span data-dc={'disc:' + s.id} data-talk-disc={s.id} style={{ position: 'relative', display: 'inline-flex', flex: 'none' }}><HeroDisc hero={s.hero} size={30} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{s.cmd && !s.isYou ? <CmdCrown c={s.cmd} /> : null}{talk?.muted.has(s.id) ? <MuteMark /> : null}</span>
                 <FitName size={17} min={12} style={{ fontFamily: font.display, letterSpacing: '.04em' }}>▶ {s.name.toUpperCase()}</FitName>
               </div>
             </div>
@@ -237,7 +250,7 @@ function DayStrip({ seats, note, onSeatPress, onHeroPress, onLog }: PlayerStripP
         }
         return (
           <div key={s.id} data-dc={'seat:' + s.id} style={{ ...hit, width: seats.length >= 5 ? 32 : 44, justifyContent: 'center', margin: seats.length >= 5 ? '-4px 0' : '-4px -5px' }} onClick={press} aria-label={s.name + (s.heroName ? ', ' + s.heroName : '') + (s.away ? ', away' : '')}>
-            <span data-dc={'disc:' + s.id} style={{ position: 'relative', display: 'inline-flex', borderRadius: '50%', outline: s.lending ? '2px dashed ' + night.mystic : undefined, outlineOffset: 1 }} data-talk-disc={s.id}><HeroDisc hero={s.hero} size={seats.length >= 5 ? 30 : 34} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{talk?.muted.has(s.id) ? <MuteMark /> : null}</span>
+            <span data-dc={'disc:' + s.id} style={{ position: 'relative', display: 'inline-flex', borderRadius: '50%', outline: s.lending ? '2px dashed ' + night.mystic : undefined, outlineOffset: 1 }} data-talk-disc={s.id}><HeroDisc hero={s.hero} size={seats.length >= 5 ? 30 : 34} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{s.cmd && !s.isYou ? <CmdCrown c={s.cmd} /> : null}{talk?.muted.has(s.id) ? <MuteMark /> : null}</span>
           </div>
         );
       })}

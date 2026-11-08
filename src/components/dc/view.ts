@@ -4,7 +4,8 @@ import type { DcPrompt, DcState, RwFa } from '../../types/dc'
 import type { CardFaceData, HeroId } from './types'
 import type { Seat } from './PlayerStrip'
 import { SUPER_HEROES, dcCard, dcHero } from '../../data/dcCards'
-import { baseId, frontInst, jldPrintedPower, lentBy, liveLog, printedPower } from '../../utils/dcLogic'
+import { baseId, frontInst, jldPrintedPower, lentBy, liveLog, printedPower, wolCommanderInst } from '../../utils/dcLogic'
+import { CORPS_HEX } from './wlLook'
 import { JLD_CHARACTERS, JLD_MAIN_DECK, JLD_STARTERS, jldCardOrNull } from '../../data/dcJldCards'
 import { rwLive, rwStatic } from './rework/face'
 import { BN_REVISED_HERO_TEXT, revisedCard, revisedView, revisionOf } from '../../data/dcBnRevised'
@@ -131,6 +132,8 @@ export function seatsOf(st: DcState, me: string, isAway: (id: string) => boolean
       ...(st.set === 'jld' ? { sealed: p.scorePile.length, ...(lentBy(st, id).length ? { lending: true } : {}) } : {}),
       // Blackest Night: every seat shows its Crypt
       ...((st.bn || st.wol) ? { crypt: (p.crypt ?? []).length } : {}),
+      // War of Light: their commander's crown (W3)
+      ...(st.wol ? crownOf(st, id) : {}),
     }
   })
 }
@@ -473,4 +476,13 @@ export function turnRecap(st: DcState, me: string): TurnRecapData | null {
     else if (e.kind === 'seal' && e.from === 'lineUp') cards.push({ inst: e.card, how: 'SEALED' })
   }
   return cards.length ? { pid: before.by, name: st.players[before.by]?.name ?? '', cards } : null
+}
+
+/** War of Light: a player's commander for the crown on their token (W3): its Corps colour, in play or waiting. */
+function crownOf(st: DcState, pid: string): { cmd?: Seat['cmd'] } {
+  const inst = wolCommanderInst(st, pid)
+  const c = inst ? wlCardOrNull(baseId(inst)) : undefined
+  if (!inst || !c?.wl) return {}
+  const hx = CORPS_HEX[c.wl.colour]
+  return { cmd: { hex: hx.hex, light: hx.light, inPlay: st.players[pid].locations.includes(inst), name: c.name } }
 }

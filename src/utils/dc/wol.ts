@@ -70,6 +70,8 @@ const commanderOf = (st: DcState, pid: string): string | undefined => {
   const h = WL_HEROES.find(x => x.id === P(st, pid).hero)
   return h ? `${h.cmd}#${pid}` : undefined
 }
+/** pid's commander card (its instance, named for its owner), for the screen. */
+export const wolCommanderInst = (st: DcState, pid: string) => commanderOf(st, pid)
 /** What calling pid's commander costs now: its cost, 2 more for each time it's been knocked out (and Volthoom). */
 export const wolCallCost = (st: DcState, pid: string): number | null => {
   const c = commanderOf(st, pid)
@@ -389,7 +391,7 @@ export function wolBuried(st: DcState, pid: string, inst: string, from?: DcLogEn
   if (c.type === 'weakness') { st.weaknesses.push(inst); return true }
   const p = P(st, pid)
   // a commander is knocked out: back beside its player, calling it costs 2 more
-  if (isCommander(inst)) { p.cmdTax = (p.cmdTax ?? 0) + 2; return true }
+  if (isCommander(inst)) { p.cmdTax = (p.cmdTax ?? 0) + 2; p.cmdKo = (p.cmdKo ?? 0) + 1; return true }
   if (c.blBack) {
     p.hand.push(`${c.blBack}#${inst.split('#')[1]}`)
     log(st, 'rebirth', pid, inst, c.blBack)

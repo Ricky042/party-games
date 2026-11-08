@@ -29,6 +29,8 @@ const memKey = (k: string) => k.replace(/#/g, '_')
 const mem = (st: DcState, k: string) => st.turn?.mem?.[memKey(k)] ?? 0
 /** The turn's memory, for the revised base set (bnRevised.ts). */
 export const bnMem = mem
+/** An Ongoing card's once-a-turn ability already used this turn (the TAP pill's USED ✓). */
+export const abilityUsed = (st: DcState, inst: string) => mem(st, 'u:' + inst) > 0
 export function bnBump(st: DcState, k: string) { bump(st, k) }
 function bump(st: DcState, k: string, n = 1) {
   const t = turnOf(st)

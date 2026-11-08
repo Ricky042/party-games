@@ -1038,6 +1038,7 @@ export function normalizeDc(raw: unknown): DcState {
       ...(p.viaList ? { viaList: true as const } : {}),
       ...(p.heroDown ? { heroDown: true as const } : {}),
       ...(p.cmdTax ? { cmdTax: p.cmdTax } : {}),
+      ...(p.cmdKo ? { cmdKo: p.cmdKo } : {}),
       ...(p.hero2 ? { hero2: p.hero2 } : {}),
       ...(p.dealt ? { dealt: arr<string>(p.dealt) } : {}),
       ...(p.sealedFrom && Object.keys(rec(p.sealedFrom)).length ? { sealedFrom: { ...rec<string>(p.sealedFrom) } } : {}),

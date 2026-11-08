@@ -209,15 +209,21 @@ export function HandView(p: {
   discardTop?: CardFaceData | null; rackNew?: number
   /** Blackest Night: the pile rail under the table (the discard gauge and the Crypt count); the label then counts the deck only */
   pileRail?: React.ReactNode
+  /** The TAP and ON pill bars under the table (final_A/dc-pass, Round B 16), in place of the Location chips; War of
+   *  Light's commander at their head (W3) */
+  bars?: React.ReactNode
+  /** A pill's note is open: the tray says what to do with it (USE …, CALL …) instead of Play All and the rack */
+  tray?: React.ReactNode
 }) {
   const dark = useDcNight()
   return (
     <DcFrame>
       <PlayerStrip seats={p.seats} onSeatPress={p.onSeat} onHeroPress={p.onHero} onLog={p.onLog} />
       {p.frozen ? <FrostStrip /> : null}
-      {p.chipRow ?? <LocationChips locations={p.locations} onOpen={p.onLocation} />}
+      {p.bars !== undefined ? null : p.chipRow ?? <LocationChips locations={p.locations} onOpen={p.onLocation} />}
       <UnderHero cards={p.underHero} onOpen={p.onUnder} />
       <TableBand cards={p.played} power={p.power} compact={p.compact} note={p.note} medal={p.medal} tide={p.tide} />
+      {p.bars}
       {p.pileRail}
       {/* TODO(DC Q13): 5c reads "YOUR HAND · 7 CARDS", the spec "YOUR HAND · 7". Using the spec. */}
       <Label note={p.pileRail ? <span data-dc="deck">Deck <RollingNumber value={p.deck} flash /> · tap a card to play it</span> : dark
@@ -229,7 +235,7 @@ export function HandView(p: {
       {p.hand.length ? (dark ? <HandRow cards={p.hand} onCard={p.onCard} short={p.compact || viewW() < 375} gap={p.handGap} glow={p.handGlow} scroll={p.handScroll} /> : <Hand fill cards={p.hand} onCardPress={p.onCard} />) : (
         <div style={{ flex: '1 1 0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 15, color: onGround.muted }}>Your hand is empty. Off to the rack.</div>
       )}
-      <BottomBar>
+      {p.tray ? <BottomBar>{p.tray}</BottomBar> : <BottomBar>
         {p.onUndo ? <SecondaryButton tight={!!p.onPlayAll} onPress={p.onUndo}>{p.onPlayAll ? '↶' : '↶ Undo'}</SecondaryButton> : null}
         {p.onPlayAll ? <SecondaryButton tight anchor="playAll" onPress={p.onPlayAll}>{p.playingAll ? 'STOP' : 'PLAY ALL'}</SecondaryButton> : null}
         <div data-dc="toRack" style={{ flex: 1, minWidth: 0, display: 'flex', position: 'relative' }}>
@@ -241,7 +247,7 @@ export function HandView(p: {
               padding: '2px 6px 1px', fontFamily: font.display, fontSize: 13, letterSpacing: '.04em', whiteSpace: 'nowrap', boxShadow: '2px 2px 0 #000', pointerEvents: 'none' }}>+{p.rackNew} LINE-UP</span>
           ) : null}
         </div>
-      </BottomBar>
+      </BottomBar>}
       {p.toast}
       {p.banner}
     </DcFrame>

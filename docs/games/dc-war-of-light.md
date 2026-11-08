@@ -134,9 +134,13 @@ built in phases logged in `docs/briefs/dc-pass-build.md`. Built so far (#285):
   (crimson, a mask) and Haunt (lantern-light, a ghost) tags; the reminders; WAR OF LIGHT's set line on the cover.
 - **The Delirium gauge** on the pile rail: the seven type marks (dashed when missing), its words, RISE N ›; **the pile
   sheet**: the types, WORKS FROM HERE, CAN RISE, the rest by type; **Tide's chip** under the Power burst.
+- **The commander's place** (#286, `PillBars.tsx`, `barsData.ts`) at the head of Round B's TAP and ON bars: the Corps
+  header, the picture (the hero's), WAITING or n MORE, the +2 badge per knock-out (`cmdKo`), and its foot (CALL N gold
+  or ink, 1× · USE, ON, USED ✓); tapping it opens its note, and the tray says CALL HER · 4 POWER or USE …; waiting and
+  short of Power it can't be tapped. Foes' commanders are crowns on their seat tokens, filled in play, dashed waiting.
+  Sapphire Crystal in your pile is an ON pill.
 
-Still stand-ins until their phase: calling a commander is an ability chip in the in-play row and the called commander
-sits in that row as a card; the Kick tile is the Kick's with LANTERN CHARGE; the draft rack labels its heroes WAR OF
+Still stand-ins until their phase: the Kick tile is the Kick's with LANTERN CHARGE; the draft rack labels its heroes WAR OF
 LIGHT in text; the commanders have no art or emotes yet (design's next round); the line-up moving on has no beat.
 
 ## Open

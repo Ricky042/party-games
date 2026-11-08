@@ -37,7 +37,28 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 285, date: '2026-11-08',
+    decision: 286, date: '2026-11-08',
+    subject: 'DC pass: the TAP and ON pill bars, and War of Light\'s commander place',
+    changes: [
+      {
+        title: 'The TAP and ON pill bars',
+        was: 'Ongoing cards and Locations were chips in a row under the seats, with their buttons as chips beside them.',
+        what: 'Two thin bars under the table. TAP holds what you press (ANY, 1× striped, ✕ destroy, PILE, USED ✓); ON holds what just works and the Haunts in your Crypt. Tap a pill: its note with the full text, and the tray says USE ….',
+        tries: [{ label: 'Blackest Night', lab: 'dc', entry: 'bn-bars', look: 'TAP: Zsasz ANY, Eclipso 1×, The Rising Dead ✕. ON: The Watchtower, Tomar-Re, then Gentleman Ghost and Vandal Savage in violet. Tap Eclipso: the note hangs from it with 1× A TURN, the hand dims, the tray says Not now | USE ECLIPSO · +2 POWER.' }],
+      },
+      {
+        title: 'War of Light: your commander\'s place, and foes\' crowns',
+        was: 'Calling a commander was an ability chip; a called commander sat in the row as a card.',
+        what: 'Your commander has its own place at the head of the bars: its Corps header and picture, WAITING, the foot CALL N (gold when you can pay), then 1× · USE or ON in play. Tap it: its note and CALL HER · 4 POWER. Each foe\'s commander is a crown on their token, filled in play, dashed waiting.',
+        tries: [
+          { label: 'The bars and commander', lab: 'dc', entry: 'wl-bars', look: 'Star Sapphire waits, CALL 4 in gold. Tap her: the note and CALL HER · 4 POWER; press it, and she\'s in play with 1× · USE. Sam\'s token has a yellow crown, Jo\'s a dashed one, Kit\'s a white one.' },
+          { label: 'Calling one', lab: 'dc', entry: 'wl-commander', look: 'After the run, Psycho-Pirate sits at the head of the bars with ON in his foot.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 285, hash: '52970ce', date: '2026-11-08',
     subject: 'DC pass, round W: the Corps on cards, the new tags, the Delirium gauge and Tide\'s chip',
     changes: [
       {
