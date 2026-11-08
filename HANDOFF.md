@@ -79,6 +79,7 @@ Built 2026-11-04 from the user's build spec (`docs/data/rework/build-spec.pdf`);
 
 ## Most recent work
 
+- **2026-11-08:** DC: War of Light rebuilt (#283): commanders, Tide counting discards, Violet's Delirium (Linger and Threshold cut), 200 cards, ten Super-Villains, the Lantern Charge; lab 73 calls a commander; the design brief rewritten (13 questions). Next: the user plays it to tune commander costs; pick the new pictures; send the brief.
 - **2026-11-08:** DC: War of Light: unique cards instead of copies, a Black Lantern front in every colour, 121 designs and 150 cards (#282). Next: pick the new cards' pictures with the rest.
 - **2026-11-08:** DC: War of Light's line-up moves on when nothing left it; Madness on 10 cards, Fallen on 9, eight Black Lanterns, 149 cards (#281); lab situation 72; the artifact's new Saturation table. Next: pick the new cards' pictures with the rest.
 - **2026-11-08:** DC: War of Light, a set of its own in the lobby's next expansion slot (#280): the Lantern Corps, three macro decks, eight keywords, 135 cards, 8 Super-Villains, 12 heroes; engine and 60 random games tested; lab situations 68–71; the set at https://claude.ai/artifact/V5siyXXurQRdNV4PjHZkJk. Next: pick its pictures (two of each in ComfyUI's output, `tools/dc-art/sheet.jpg`), send `docs/briefs/wl-design.md` to Claude Design, play it on phones.

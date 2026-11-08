@@ -64,8 +64,6 @@ export interface DcRules {
   canPlay?(st: DcState, pid: string, inst: string): boolean
   /** A turn has begun (st.turn is new): what the set does first (the Rework's Rituals and upkeep). */
   began?(st: DcState, pid: string): void
-  /** a card that stays in the discard pile when it's shuffled into a new deck (War of Light's Linger) */
-  lingers?(st: DcState, pid: string, inst: string): boolean
   /** a card that stays in play only in this game (Blackest Night's revised Utility Belt, #279) */
   staysInPlay?(st: DcState, inst: string): boolean
   /** What a buy costs now, or null if it can't be bought, when the set prices its own way (the Rework's pips). */
@@ -155,22 +153,11 @@ export function revealHands(st: DcState, pids: string[], source: string, mark?: 
 export function topOfDeck(st: DcState, pid: string): string | null {
   const p = P(st, pid)
   if (!p.deck.length && p.discard.length) {
-    const [go, keep] = reshuffled(st, pid)
-    p.deck = shuffle(st, go)
-    p.discard = keep
+    p.deck = shuffle(st, p.discard)
+    p.discard = []
     log(st, 'shuffle', pid)
   }
   return p.deck[0] ?? null
-}
-
-/** The discard pile split for a reshuffle: what goes into the deck, and what lingers (War of Light). When nothing but
- *  Linger cards is there, they all go: a pile that lingered whole would leave nothing to draw. */
-function reshuffled(st: DcState, pid: string): [string[], string[]] {
-  const p = P(st, pid)
-  const lingers = rulesOf(st).lingers
-  const keep = lingers ? p.discard.filter(c => lingers(st, pid, c)) : []
-  const go = p.discard.filter(c => !keep.includes(c))
-  return go.length ? [go, keep] : [[...p.discard], []]
 }
 
 /** The top n cards of a player's deck (fewer if there aren't n), shuffling the discard pile in when the deck runs out
@@ -178,9 +165,8 @@ function reshuffled(st: DcState, pid: string): [string[], string[]] {
 export function topCards(st: DcState, pid: string, n: number): string[] {
   const p = P(st, pid)
   if (p.deck.length < n && p.discard.length) {
-    const [go, keep] = reshuffled(st, pid)
-    p.deck.push(...shuffle(st, go))
-    p.discard = keep
+    p.deck.push(...shuffle(st, p.discard))
+    p.discard = []
     log(st, 'shuffle', pid)
   }
   return p.deck.slice(0, n)
@@ -1051,6 +1037,7 @@ export function normalizeDc(raw: unknown): DcState {
       ...(!g.set && (g.bn || g.wol) ? { crypt: arr<string>(p.crypt) } : {}),
       ...(p.viaList ? { viaList: true as const } : {}),
       ...(p.heroDown ? { heroDown: true as const } : {}),
+      ...(p.cmdTax ? { cmdTax: p.cmdTax } : {}),
       ...(p.hero2 ? { hero2: p.hero2 } : {}),
       ...(p.dealt ? { dealt: arr<string>(p.dealt) } : {}),
       ...(p.sealedFrom && Object.keys(rec(p.sealedFrom)).length ? { sealedFrom: { ...rec<string>(p.sealedFrom) } } : {}),

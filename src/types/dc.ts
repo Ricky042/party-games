@@ -240,6 +240,8 @@ export interface DcPlayer {
   viaList?: true
   /** turned face down by Captain Cold's First Appearance until he is defeated: the hero's ability is off */
   heroDown?: true
+  /** War of Light: what calling this player's commander costs over its printed cost (2 for each time it was knocked out; Volthoom) */
+  cmdTax?: number
 
   // The Rework set
   /** Ritual cards set aside, resolved at the start of the player's next turn */

@@ -676,7 +676,7 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'wl-pile', title: '70 · War of Light: the pile deck (Madness into Rise)', me: 'p0',
-    note: 'Yellow into Black, with Sinestro. Book of Parallax stays in front of you: discard Fear Gas to it (+1, Madness +3, Sinestro +1). Then RISE Undying Will from the pile, paying with Despotellis (its Madness: +2 and a card; Sinestro +1): Undying Will draws, and is destroyed into your Crypt. Then Talia: +1, +3 for the card played from the pile.',
+    note: 'Yellow into Black. Book of Parallax stays in front of you: discard Fear Gas to it (+1, Madness +3: 4). Then RISE Undying Will from the pile, paying with Despotellis (its Madness: +2 and a card: 6): Undying Will draws, and is destroyed into your Crypt. Then Talia: +1, +3 for the card played from the pile: 10. (Sinestro, your commander, waits beside you: not called.)',
     build: () => {
       const s = wlTable()
       P(s, 'p0').hero = 'wlhSinestro'
@@ -693,7 +693,7 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'wl-crypt', title: '71 · War of Light: the Crypt deck (Fallen into Reborn), and an Attack on an Ongoing card', me: 'p0',
-    note: 'Red into White, with Kyle Rayner. Blood Rage destroys Dex-Starr from your hand: +1, +2, and Fallen +3; it goes to your Crypt. White Light brings Jason Todd back from the Crypt: Reborn draws two, Kyle +1 and a card. Then Atrocitus: Sam\'s Qward is destroyed into Sam\'s Crypt.',
+    note: 'Red into White. Blood Rage destroys Dex-Starr from your hand: +1, +2, and Fallen +3 (6); it goes to your Crypt. White Light brings Jason Todd back from the Crypt: +1, and Reborn draws two. Then Atrocitus: +3 (10), and Sam\'s Qward is destroyed into Sam\'s Crypt. (Kyle Rayner, your commander, waits beside you: not called.)',
     build: () => {
       const s = wlTable()
       P(s, 'p0').hero = 'wlhKyle'
@@ -720,6 +720,23 @@ export const SCENARIOS: LabScenario[] = [
       return s
     },
     steps: [play('p0', 'punch#80', 600), end('p0', 1400)],
+  },
+  {
+    id: 'wl-commander', title: '73 · War of Light: calling a commander', me: 'p0',
+    note: '#283. Psycho-Pirate is your commander, waiting beside you. Three Punches make 3 Power; CALL PSYCHO-PIRATE (an ability chip in the row in front of you) spends all 3 and puts him into play. Kryb draws Despotellis and discards it (the only card in hand): its Madness gives +2 and a card, and Psycho-Pirate draws a card for a Villain discarded.',
+    build: () => {
+      const s = wlTable()
+      P(s, 'p0').hero = 'wlhPsychoPirate'
+      P(s, 'p0').hand = ['punch#80', 'punch#81', 'punch#82', 'wlKryb#50']
+      P(s, 'p0').deck = ['wlDespotellis#50', 'punch#83', 'punch#84', ...P(s, 'p0').deck]
+      return s
+    },
+    steps: [
+      play('p0', 'punch#80', 500), play('p0', 'punch#81', 700), play('p0', 'punch#82', 700),
+      { wait: 1200, run: s => activateDcAbility(s, 'p0', 'call:wlcPsychoPirate#p0') },
+      // Kryb's discard: Despotellis is the only card in hand, so it goes without asking
+      play('p0', 'wlKryb#50', 1400),
+    ],
   },
 ]
 
@@ -783,7 +800,7 @@ function wlTable(turn = 'p0'): DcState {
   const heroes = ['wlhSinestro', 'wlhBlackHand', 'wlhMera', 'wlhStarSapphire']
   s.seatOrder.forEach((id, i) => { P(s, id).crypt = []; P(s, id).hero = heroes[i] })
   s.lineUp = ['wlScarecrow#50', 'wlSaintWalker#50', 'wlRedRing#50', 'wlLazarusPit#50', 'wlCarol#50']
-  s.superVillains = ['wlSvBlackHand#0', 'wlSvSinestro#0', 'wlSvKrona#0', 'wlSvNekron#0']
+  s.superVillains = ['wlSvNekron#0', 'wlSvParallax#0', 'wlSvKrona#0', 'wlSvRelic#0']
   s.mainDeck = WL_MAIN_DECK.flatMap(c => Array.from({ length: c.copies }, (_, i) => `${c.id}#${i}`))
   return s
 }

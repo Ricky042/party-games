@@ -37,7 +37,26 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 282, date: '2026-11-08',
+    decision: 283, date: '2026-11-08',
+    subject: 'DC: War of Light rebuilt around commanders, Tide and Delirium; 200 cards',
+    changes: [
+      {
+        title: 'Commanders',
+        was: 'Each War of Light hero had a small passive ability from the first turn.',
+        what: 'Each hero is a commander: it waits beside you doing nothing until you call it into play for its cost in Power, then stays in front of you like an Ongoing card. An Attack that destroys an Ongoing card can knock it out; calling it again costs 2 more.',
+        tries: [{ label: 'Calling a commander', lab: 'dc', entry: 'wl-commander', look: 'Three Punches make 3 Power; CALL PSYCHO-PIRATE (a chip in the row in front of you) spends them and puts him in the row. Kryb draws Despotellis and discards it: Madness +2 and a card, and Psycho-Pirate draws a card for a Villain discarded.' }],
+      },
+      {
+        title: 'Delirium, Tide, 200 cards',
+        was: 'Violet was Threshold and Linger; Tide counted only cards milled; 150 cards, eight Super-Villains, the base set\'s Kick.',
+        what: 'Violet is Delirium (four card types in your pile) and the pile rail counts types for it; Tide counts discards from your hand too; Surveil is in every colour; 200 cards (the six main colours about 30 each); ten Super-Villains, Nekron on top, eight a game; the Lantern Charge (+2 Power, Surveil 1) in the Kick\'s place.',
+        tries: [{ label: 'The pile rail', lab: 'dc', entry: 'wl-commander', look: 'The rail says 3 MORE TYPES FOR DELIRIUM, its pips counting card types; the Kick tile says LANTERN CHARGE.' }],
+        links: [{ label: 'The whole set', href: 'https://claude.ai/artifact/V5siyXXurQRdNV4PjHZkJk', look: 'The colours, the seven keywords, the commanders with their costs, ten Super-Villains, and all 200 cards.' }],
+      },
+    ],
+  },
+  {
+    decision: 282, hash: '6aaa308', date: '2026-11-08',
     subject: 'DC: War of Light: unique cards, not copies; a Black Lantern in every colour',
     changes: [
       {

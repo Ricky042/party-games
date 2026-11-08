@@ -13,7 +13,7 @@ import { BN_MAIN_DECK, BN_SUPER_VILLAINS } from '../../data/dcBnCards'
 import { BN_DEFENSES, BN_SIMPLE, bnBegan, bnBump, bnBuried, bnDestroyed, bnDiscarded, bnMem, bnPlayed, bnStays, bnStep, startDraft } from './bn'
 import { revisedPlayed, revisedPrice, revisedStep } from './bnRevised'
 import { revisedIn } from '../../data/dcBnRevised'
-import { wolBegan, wolBuried, wolDefends, wolDestroyed, wolDiscarded, wolLingers, wolPlayed, wolSetup, wolStep, wolSweep, wolLineUpOrder } from './wol'
+import { wolBegan, wolBuried, wolDefends, wolDestroyed, wolDiscarded, wolPlayed, wolSetup, wolStep, wolSweep, wolLineUpOrder } from './wol'
 import { wlInfo } from '../../data/dcWolCards'
 import type { DcBuy } from './core'
 
@@ -835,7 +835,6 @@ export const BASE_RULES: DcRules = {
   buried: (st, pid, inst, from) => bnBuried(st, pid, inst, from) || wolBuried(st, pid, inst, from),
   destroyedBy: (st, pid, inst, from) => { bnDestroyed(st, pid, inst, from); wolDestroyed(st, pid, inst, from) },
   began: (st, pid) => { bnBegan(st, pid); wolBegan(st, pid) },
-  lingers: wolLingers,
   defenses: (st, pid) => P(st, pid).hand.filter(c => cardOf(c).defense),
   price,
   tieOnCards: false,

@@ -101,9 +101,12 @@ export function bnDestroyed(st: DcState, pid: string, inst: string, from?: DcLog
   for (const l of inCrypt(st, pid, 'bnLostSoul')) if (l !== inst && first(st, 'h:' + l)) { gain(st, pid, 1); log(st, 'ongoing', pid, l) }
 }
 
+/** War of Light's Hawkman, a commander in play: the first card risen each turn needs no discard (#283). */
+export const hawkmanFree = (st?: DcState) => !!st?.wol && !!st.turn && !!st.players[st.turn.pid]
+  && P(st, st.turn.pid).locations.some(l => baseId(l) === 'wlcHawkman') && !mem(st, 'hawkRise')
 /** Gentleman Ghost rises without a discard (#276), and every card does while The Rising Dead's turn lasts (#279). */
 const FREE_RISE = new Set(['bnGentlemanGhost'])
-export const risesFree = (inst: string, st?: DcState) => FREE_RISE.has(baseId(inst)) || !!cardOf(inst).wl?.riseFree || (!!st && mem(st, 'freeRise') > 0)
+export const risesFree = (inst: string, st?: DcState) => FREE_RISE.has(baseId(inst)) || !!cardOf(inst).wl?.riseFree || (!!st && mem(st, 'freeRise') > 0) || hawkmanFree(st)
 
 /** A card pid discarded from their hand on their turn (and, with Tomar-Re, one they surveilled away): The Creeper,
  *  Arkham Files. */
@@ -488,7 +491,9 @@ export function bnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAns
       const rest = dataList(cont, 'rest')
       if (rest.length && p) {
         const order = picked(cont, answers, by).filter(c => rest.includes(c))
-        const keep = order.length === rest.length ? order : rest
+        // only what's still in the deck goes back on top: a card that left it meanwhile (milled by an Attack while the
+        // answer was awaited) isn't put back, or it would be in two places
+        const keep = (order.length === rest.length ? order : rest).filter(c => p.deck.includes(c))
         p.deck = [...keep, ...p.deck.filter(c => !rest.includes(c))]
       }
       const then = cont.data?.then as DcCont | undefined

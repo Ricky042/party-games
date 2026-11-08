@@ -8,7 +8,7 @@ import { dirname } from 'node:path'
 
 const out = process.argv[2] ?? 'A:/claude-work/wol-artifact/war-of-light.html'
 const s = await createServer({ root: 'A:/BloodOnTheClocktower', configFile: false, logLevel: 'error', server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } })
-const { WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_HEROES, WL_BACKS, WL_COLOURS } = await s.ssrLoadModule('/src/data/dcWolCards.ts')
+const { WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_HEROES, WL_BACKS, WL_COLOURS, WL_COMMANDERS, WL_CHARGE, WL_SV_IN_GAME } = await s.ssrLoadModule('/src/data/dcWolCards.ts')
 await s.close()
 
 function keywords(c) {
@@ -19,21 +19,20 @@ function keywords(c) {
   if (w.fallen) k.push('Fallen')
   if (w.reborn) k.push('Reborn')
   if (/Tide \d/.test(c.text)) k.push('Tide')
-  if (/Threshold/.test(c.text)) k.push('Threshold')
+  if (/Delirium/.test(c.text)) k.push('Delirium')
   if (/[Ss]urveil/.test(c.text)) k.push('Surveil')
-  if (w.linger) k.push('Linger')
   return k
 }
 // What each card does and wants, read from its rules data (not its text), for the saturation table. Each id is a row.
 const THEMES = [
-  ['Keywords', [['k:Madness', 'Madness'], ['k:Rise', 'Rise'], ['k:Fallen', 'Fallen'], ['k:Reborn', 'Reborn'], ['k:Surveil', 'Surveil'], ['k:Tide', 'Tide'], ['k:Threshold', 'Threshold'], ['k:Linger', 'Linger']]],
+  ['Keywords', [['k:Madness', 'Madness'], ['k:Rise', 'Rise'], ['k:Fallen', 'Fallen'], ['k:Reborn', 'Reborn'], ['k:Surveil', 'Surveil'], ['k:Tide', 'Tide'], ['k:Delirium', 'Delirium']]],
   ['Wants', [
     ['w:discarded', 'Wants to be discarded (Madness)'], ['w:discarding', 'Pays off discarding from your hand'],
     ['w:destroyed', 'Wants to be destroyed (Fallen, Black Lantern fronts)'], ['w:destroying', 'Pays off destroying your cards'],
     ['w:pilePlay', 'Pays off playing from your pile'], ['w:returned', 'Wants to come back from the Crypt (Reborn)'],
-    ['w:crypt', 'Pays off a full Crypt or cards coming back'], ['w:milled', 'Pays off moving deck to pile (Tide and the like)'],
-    ['w:pile', 'Pays off a big pile (Threshold, cards in the pile)'], ['w:types', 'Pays off card types (typal)'],
-    ['w:handEmpty', 'Pays off an empty hand'],
+    ['w:crypt', 'Pays off a full Crypt or cards coming back'], ['w:milled', 'Pays off cards into your pile this turn (Tide)'],
+    ['w:pile', 'Pays off what\u2019s in your pile (Delirium, card types)'], ['w:types', 'Pays off card types (typal)'],
+    ['w:handEmpty', 'Pays off an empty hand'], ['w:two', 'Pays off discarding two or more'],
   ]],
   ['Does', [
     ['d:power', 'Gives Power'], ['d:draw', 'Draws cards'], ['d:discard', 'Discards from your hand (Rise’s cost too)'],
@@ -54,11 +53,11 @@ const FOE = { discardRandom: 'f:discard', mill: 'f:mill', weakness: 'f:weakness'
 const SELF = { power: 'd:power', draw: 'd:draw', discard: 'd:discard', mill: 'd:mill', surveil: 'd:surveil', destroy: 'd:destroy', destroySelf: 'd:destroy', gain: 'd:gain', kick: 'd:gain',
   toTop: 'd:toTop', svDiscount: 'd:discount', destroyInPlay: 'f:ongoing' }
 const MEM = { madness: 'w:discarding', discHand: 'w:discarding', pilePlay: 'w:pilePlay', rose: 'w:pilePlay', destroyed: 'w:destroying', reborn: 'w:crypt', milled: 'w:milled' }
-const COND = c => c.tide ? 'w:milled' : c.threshold ? 'w:pile' : c.handEmpty ? 'w:handEmpty' : c.played || c.playedTypes ? 'w:types' : c.cryptMin ? 'w:crypt' : c.mem ? MEM[c.mem] : null
-const COUNT = p => !p ? null : p.of === 'mem' ? MEM[p.key] : p.of === 'crypt' ? 'w:crypt' : p.of === 'playedTypes' ? 'w:types' : ['pileType', 'pileTypes', 'lingerInPile'].includes(p.of) ? 'w:pile' : null
+const COND = c => c.tide ? 'w:milled' : c.delirium ? 'w:pile' : c.mem === 'discHand' && c.min >= 2 ? 'w:two' : c.handEmpty ? 'w:handEmpty' : c.played || c.playedTypes ? 'w:types' : c.cryptMin ? 'w:crypt' : c.mem ? MEM[c.mem] : null
+const COUNT = p => !p ? null : p.of === 'mem' ? MEM[p.key] : p.of === 'crypt' ? 'w:crypt' : p.of === 'playedTypes' ? 'w:types' : p.of === 'tide' ? 'w:milled' : ['pileType', 'pileTypes'].includes(p.of) ? 'w:pile' : null
 const WHEN = { discard: 'w:discarding', madness: 'w:discarding', destroyed: 'w:destroying', reborn: 'w:crypt', mill: 'w:milled', surveil: 'w:milled', pilePlay: 'w:pilePlay', rise: 'w:pilePlay',
   typesPlayed3: 'w:types', playHero: 'w:types', playVillain: 'w:types' }
-const VPW = { madness: 'w:discarding', rise: 'w:pilePlay', fallen: 'w:destroying', reborn: 'w:crypt', tide: 'w:milled', linger: 'w:pile', locations: 'w:types', types: 'w:types' }
+const VPW = { madness: 'w:discarding', rise: 'w:pilePlay', fallen: 'w:destroying', reborn: 'w:crypt', tide: 'w:milled', delirium: 'w:pile', locations: 'w:types', types: 'w:types' }
 function themesOf(c) {
   const t = new Set()
   const add = x => { if (x) t.add(x) }
@@ -105,7 +104,9 @@ const data = {
   cards: WL_MAIN_DECK.map(card),
   backs: WL_BACKS.map(card),
   villains: WL_SUPER_VILLAINS.map(card),
-  heroes: WL_HEROES.map(h => ({ id: h.id, name: h.name, text: h.text, colour: h.wl.colour, themes: themesOf(h) })),
+  heroes: WL_HEROES.map(h => { const c = WL_COMMANDERS.find(x => x.id === h.cmd); return { id: h.id, name: h.name, text: c.text.split('\n').slice(1).join('\n'), cost: c.cost, colour: h.wl.colour, role: c.wl.role ?? [], active: !!c.wl.use, themes: themesOf(c) } }),
+  charge: card(WL_CHARGE),
+  svInGame: WL_SV_IN_GAME,
   themes: THEMES,
 }
 const page = readFileSync(new URL('./page.html', import.meta.url), 'utf8').replace('__DATA__', JSON.stringify(data).replace(/</g, '\\u003c'))

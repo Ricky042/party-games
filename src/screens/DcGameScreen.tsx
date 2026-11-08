@@ -53,7 +53,7 @@ import { dcCard } from '../data/dcCards'
 import {
   answerDc, attackOn, baseId, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
   settleDc, superVillainCost, trackSettler, dcAbilities, activateDcAbility, transformReady, transformSource, vpOf, waitingOn,
-  pipsPlayed, priceOf, draftOf, draftPool, hasRise, risesFree, threshold, thresholdLine,
+  pipsPlayed, priceOf, draftOf, draftPool, hasRise, risesFree, threshold, thresholdLine, wolPileTypes,
 } from '../utils/dcLogic'
 import { revisedIn, setRevisedView } from '../data/dcBnRevised'
 
@@ -823,6 +823,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         affordable: mine && svCost !== null && svCost <= t.power, need: (svCost ?? 0) - t.power,
       } : null,
       weaknessCount: gs.weaknesses.length, mainDeckCount: gs.mainDeck.length,
+      ...(gs.wol ? { kickCard: { id: 'wlCharge', name: 'Lantern Charge', text: '+2 Power · Surveil 1', empty: 'No Lantern Charges left' } } : {}),
       ...(jld ? {
         kickCard: { id: 'mysticRitual', name: 'Mystic Ritual', text: '+2 Power · Surge', empty: 'No Mystic Rituals left' },
         zone: { count: gs.transformZone?.length ?? 0, onOpen: () => setSheet({ kind: 'zone', tab: 'zone' }) },
@@ -1448,7 +1449,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           <CardView card={faceOf(readInst, false)} power={t?.power ?? 0} onBack={() => setReading(null)} where={reading === 'source' ? 'THE CARD ASKING' : 'THE TOP OF YOUR DECK'} />
         </div>
       ) : null}
-      <SurveilView source={faceOf(src, false)} n={prompt.cards.length} cards={prompt.cards.map(c => ({ key: c, card: faceOf(c) }))} top={st0.top} binned={st0.binned}
+      <SurveilView {...(gs.wol ? { noGauge: true } : {})} source={faceOf(src, false)} n={prompt.cards.length} cards={prompt.cards.map(c => ({ key: c, card: faceOf(c) }))} top={st0.top} binned={st0.binned}
         pile={p.discard.length} line={thresholdLine(gs, me)} per={payers.length} payLabel={payers.join(' + ').toUpperCase() || undefined}
         onMove={move} onSwap={swap} onRead={setReading} onLook={() => { setReading(null); setPeek(true) }}
         onDone={() => {
@@ -1564,7 +1565,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       : null
     const where = inHand ? `YOUR HAND · ${p.hand.indexOf(c) + 1} OF ${p.hand.length}`
       : inLine ? `LINE-UP · ${(zoom.index ?? gs.lineUp.indexOf(c)) + 1} OF ${gs.lineUp.length}`
-      : isKick ? `${jld ? 'MYSTIC RITUAL' : 'KICK'} · ${gs.kicks.length} LEFT`
+      : isKick ? `${jld ? 'MYSTIC RITUAL' : gs.wol ? 'LANTERN CHARGE' : 'KICK'} · ${gs.kicks.length} LEFT`
       : isSv ? `SUPER-VILLAIN · ${gs.superVillains.length} LEFT` : typeWord(c)
     const fa = isSv ? cardOf(c).firstAppearance : undefined
     const note = jld ? zoomNote(gs, me, c, isSv) : fa ? `First Appearance (already happened): ${attackText(baseId(c), true)}` : ''
@@ -1715,6 +1716,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         locations={locations} onLocation={openLocation} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo}
         underHero={underCards} onUnder={readUnder} handScroll={handScroll}
         pileRail={(gs.bn || gs.wol) ? <PileRail discard={p.discard.length} line={thresholdLine(gs, me)} rise={p.discard.filter(c => hasRise(gs, c, me)).length} crypt={(p.crypt ?? []).length}
+          {...(gs.wol ? { gauge: { n: wolPileTypes(gs, me), line: 4, word: 'DELIRIUM', unit: 'TYPES ' } } : {})}
           onPile={() => setPileOpen(true)} onCrypt={() => setSheet({ kind: 'piles', tab: 'crypt' })} /> : undefined} />
     )
     // The page you're turning to slides over the one you're leaving, which stays drawn underneath (taps off) until it's
@@ -1728,7 +1730,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           {view === 'rack' ? rackEl : handEl}
         </div>
         {pileOpen && (gs.bn || gs.wol) ? (
-          <DiscardSheet cards={[...p.discard].map(c => ({ key: c, card: faceOf(c) }))} line={thresholdLine(gs, me)} mine canRise={myTurn && can} handCount={p.hand.length} free={key => risesFree(key, gs)} rises={key => hasRise(gs, key, me)}
+          <DiscardSheet cards={[...p.discard].map(c => ({ key: c, card: faceOf(c) }))} line={thresholdLine(gs, me)} {...(gs.wol ? { delirium: wolPileTypes(gs, me) } : {})} mine canRise={myTurn && can} handCount={p.hand.length} free={key => risesFree(key, gs)} rises={key => hasRise(gs, key, me)}
             onRise={key => {
               // Gentleman Ghost needs no discard (#276): no pay step, it rises at once
               if (risesFree(key, gs)) { setPileOpen(false); motion.finish(); void save(s => activateDcAbility(s, me, 'rise:' + key)); return }

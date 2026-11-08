@@ -59,13 +59,16 @@ export function Pips({ n, line, small, live, t = 0 }: { n: number; line: number;
   )
 }
 
-/** The words beside the pips: n MORE FOR THRESHOLD, or THRESHOLD ON. */
-const status = (n: number, line: number) => (n >= line ? ['THRESHOLD', 'ON'] : [`${line - n} MORE FOR`, 'THRESHOLD'])
+/** The words beside the pips: n MORE FOR THRESHOLD, or THRESHOLD ON (War of Light: n MORE TYPES FOR DELIRIUM). */
+const status = (n: number, line: number, word = 'THRESHOLD', unit = '') => (n >= line ? [word, 'ON'] : [`${line - n} MORE ${unit}FOR`, word])
 
-/** The pile rail (46): the discard gauge (tap: the discard pile) and the Crypt count (tap: Your cards › Crypt). */
-export function PileRail(p: { discard: number; line: number; rise: number; crypt: number; onPile: () => void; onCrypt: () => void }) {
+/** The pile rail (46): the discard gauge (tap: the discard pile) and the Crypt count (tap: Your cards › Crypt).
+ *  `gauge`: what the pips count instead of the cards (War of Light's Delirium: card types in the pile, a stand-in on
+ *  Threshold's gauge until design answers docs/briefs/wl-design.md). */
+export function PileRail(props: { discard: number; line: number; rise: number; crypt: number; onPile: () => void; onCrypt: () => void; gauge?: { n: number; line: number; word: string; unit: string } }) {
+  const p = { ...props, discard: props.gauge?.n ?? props.discard, line: props.gauge?.line ?? props.line, cards: props.discard }
   const on = p.discard >= p.line
-  const [a, b] = status(p.discard, p.line)
+  const [a, b] = status(p.discard, p.line, props.gauge?.word, props.gauge?.unit)
   const box: React.CSSProperties = { height: 46, display: 'flex', alignItems: 'center', gap: 6, padding: '0 7px', border: '2px solid ' + color.ink, borderRadius: 5,
     boxShadow: '2px 2px 0 ' + color.ink, color: color.ink, cursor: 'pointer', textAlign: 'left', minWidth: 0 }
   // a narrow or short phone: smaller pips, so the words beside them keep their room
@@ -82,7 +85,7 @@ export function PileRail(p: { discard: number; line: number; rise: number; crypt
   const gold = on || flip?.on === false
   return (
     <div style={{ flex: 'none', display: 'flex', gap: 8 }}>
-      <button type="button" onClick={p.onPile} data-dc="discard" aria-label={`Your discard pile, ${p.discard} cards. ${a} ${b}.${p.rise ? ` ${p.rise} can Rise.` : ''}`}
+      <button type="button" onClick={p.onPile} data-dc="discard" aria-label={`Your discard pile, ${p.cards} cards. ${a} ${b}.${p.rise ? ` ${p.rise} can Rise.` : ''}`}
         style={{ ...box, flex: 1, background: color.card, position: 'relative', isolation: 'isolate', overflow: 'hidden' }}>
         {gold ? <span key={flip?.k ?? 0} aria-hidden className={flip ? `dc-anim ${flip.on ? 'dc-flood dc-ease-out' : 'dc-ebb dc-ease-in dc-fwd'}` : undefined}
           onAnimationEnd={() => { if (flip && !flip.on) setFlip(null) }}
@@ -91,7 +94,7 @@ export function PileRail(p: { discard: number; line: number; rise: number; crypt
         <DiscardPileMark size={20} />
         <span style={{ display: 'flex', flexDirection: 'column', flex: 'none' }}>
           <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 9.5, letterSpacing: '.08em', lineHeight: 1 }}>DISCARD</span>
-          <span style={{ fontFamily: font.display, fontSize: 24, lineHeight: 1 }}>{p.discard}</span>
+          <span style={{ fontFamily: font.display, fontSize: 24, lineHeight: 1 }}>{p.cards}</span>
         </span>
         <Pips n={p.discard} line={p.line} small={tight} live />
         <span key={on && flip?.on ? 'on' + flip.k : 'still'} className={on && flip?.on ? 'dc-anim dc-slam dc-ease-snap' : undefined}
@@ -118,6 +121,8 @@ export interface PileCard { key: string; card: CardFaceData }
  *  rest, top card last. */
 export function DiscardSheet(p: {
   cards: PileCard[]; line: number; mine: boolean; canRise: boolean; handCount: number
+  /** War of Light: the card types in the pile, counted toward Delirium (4) in Threshold's place */
+  delirium?: number
   /** a card that rises without a discard (Gentleman Ghost, #276) */
   free?: (key: string) => boolean
   /** a card that can rise (its own Rise, or Central Power Battery's, #279); by default, the card's text */
@@ -126,8 +131,9 @@ export function DiscardSheet(p: {
 }) {
   const rise = p.cards.filter(c => (p.rises ? p.rises(c.key) : /\bRise\./.test(c.card.text) && (c.card.id.startsWith('bn') || c.card.id.startsWith('wl') || !!c.card.revised?.rise)))
   const rest = p.cards.filter(c => !rise.includes(c))
-  const n = p.cards.length
-  const on = n >= p.line
+  const n = p.delirium ?? p.cards.length
+  const line = p.delirium === undefined ? p.line : 4
+  const on = n >= line
   const label = (t: string, note?: string, lantern?: boolean) => (
     <div style={{ flex: 'none', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontFamily: font.display, fontSize: 17, letterSpacing: '.04em', color: lantern ? color.lantern : color.ink }}>
@@ -146,8 +152,9 @@ export function DiscardSheet(p: {
             <button onClick={p.onClose} aria-label="Close" style={{ width: 44, height: 44, flex: 'none', border: 0, background: 'transparent', fontFamily: font.body, fontWeight: 700, fontSize: 22, color: color.ink, cursor: 'pointer' }}>✕</button>
           </div>
           <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, fontFamily: font.body, fontWeight: 700, fontSize: 12.5 }}>
-            <Pips n={n} line={p.line} />
-            <span>{on ? 'Threshold is on' : `${p.line - n} more card${p.line - n === 1 ? '' : 's'} for Threshold`}</span>
+            <Pips n={n} line={line} />
+            <span>{p.delirium !== undefined ? (on ? 'Delirium is on' : `${line - n} more card type${line - n === 1 ? '' : 's'} for Delirium`)
+              : on ? 'Threshold is on' : `${line - n} more card${line - n === 1 ? '' : 's'} for Threshold`}</span>
           </div>
           <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
             {rise.length ? <>
@@ -276,6 +283,8 @@ function SurveilCard(p: { card: CardFaceData; n: number; h: number; left: boolea
 export function SurveilView(p: {
   source: CardFaceData; n: number; cards: PileCard[]; top: string[]; binned: string[]
   pile: number; line: number; per: number; payLabel?: string
+  /** no Threshold in this game (War of Light): no gauge beside the pile's count */
+  noGauge?: boolean
   onMove: (key: string) => void; onSwap: (i: number, j: number) => void; onDone: () => void; onRead: (key: string) => void
   /** step out to the table, as from any choice; the pill at the bottom brings you back with your moves kept */
   onLook?: () => void
@@ -286,7 +295,7 @@ export function SurveilView(p: {
   const cols = Math.max(3, p.n)
   const pay = p.per * p.binned.length
   const after = p.pile + p.binned.length
-  const crosses = p.pile < p.line && after >= p.line
+  const crosses = !p.noGauge && p.pile < p.line && after >= p.line
   // SPEC §5: the deal plays once on opening; a move arcs (420, in and out) and lands with a squash, a reorder arcs
   // over (380 Out); DONE slides the top cards into the deck and drops the tray's into the pile, then answers
   const [dealing, setDealing] = useState(true)
@@ -363,7 +372,7 @@ export function SurveilView(p: {
             ))}
             {p.binned.length < p.n ? <div aria-hidden style={{ width: 74, height: 108, flex: 'none', border: '2px dashed #5a4a3a', borderRadius: 4, transform: 'rotate(4deg)' }} /> : null}
             <div style={{ marginLeft: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, fontFamily: font.body, fontWeight: 700, fontSize: 12, lineHeight: 1.25, textAlign: 'right' }}>
-              <span style={{ background: color.card, padding: '4px 6px 2px', borderRadius: 4 }}><Pips n={after} line={p.line} small live t={560} /></span>
+              {p.noGauge ? null : <span style={{ background: color.card, padding: '4px 6px 2px', borderRadius: 4 }}><Pips n={after} line={p.line} small live t={560} /></span>}
               Pile after: {after}
               {crosses ? <span style={{ color: color.gold }}>Threshold switches on</span> : null}
             </div>

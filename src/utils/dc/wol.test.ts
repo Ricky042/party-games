@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import type { DcAnswer, DcPrompt, DcState } from '../../types/dc'
 import {
   activateDcAbility, answerDc, answerNext, buildDcPlayer, buildInitialDcState, buyCard, canAct, dcAbilities, endTurn, normalizeDc,
-  ownedCards, playCard, priceOf, scoresOf, setDcBaseOptions, setDcOptions, startDc, threshold, waitingOn,
+  ownedCards, playCard, priceOf, scoresOf, setDcBaseOptions, setDcOptions, startDc, waitingOn,
 } from '../dcLogic'
 import { dcCard, heroesIn } from '../../data/dcCards'
-import { WL_BACKS, WL_HEROES, WL_MAIN_DECK, WL_SUPER_VILLAINS } from '../../data/dcWolCards'
+import { WL_BACKS, WL_COMMANDERS, WL_HEROES, WL_MAIN_DECK, WL_SUPER_VILLAINS } from '../../data/dcWolCards'
 
 function lobby(n: number, o: { wol?: boolean; bn?: boolean; draft?: boolean } = { wol: true }): DcState {
   const st = buildInitialDcState('ROOM', 'p0', 'Ann')
@@ -45,7 +45,8 @@ function allCards(st: DcState): string[] {
   const out = [...st.mainDeck, ...st.lineUp.filter(Boolean), ...st.kicks, ...st.weaknesses, ...st.superVillains, ...st.destroyed]
   for (const id of st.seatOrder) out.push(...ownedCards(st.players[id]))
   if (st.turn) out.push(...st.turn.played, ...st.turn.borrowed.map(b => b.inst))
-  return out
+  // a commander's card is beside its player, not one of the cards
+  return out.filter(c => !c.startsWith('wlc'))
 }
 
 function lcg(seed: number) {
@@ -64,16 +65,17 @@ function randomAnswer(pr: DcPrompt, r: () => number): DcAnswer {
 }
 
 describe('War of Light: the cards', () => {
-  it('ids start with wl and never repeat; 8 Super-Villains, 12 heroes, 9 Black Lantern backs (one front in each colour) naming their fronts', () => {
-    const all = [...WL_MAIN_DECK, ...WL_BACKS, ...WL_SUPER_VILLAINS]
+  it('ids start with wl and never repeat; 200 cards, 10 Super-Villains, 12 heroes each a commander, 9 Black Lantern backs (one front in each colour)', () => {
+    const all = [...WL_MAIN_DECK, ...WL_BACKS, ...WL_SUPER_VILLAINS, ...WL_COMMANDERS]
     expect(new Set(all.map(c => c.id)).size).toBe(all.length)
     for (const c of all) expect(c.id.startsWith('wl')).toBe(true)
-    expect(WL_SUPER_VILLAINS).toHaveLength(8)
+    expect(WL_SUPER_VILLAINS).toHaveLength(10)
     expect(WL_HEROES).toHaveLength(12)
+    for (const h of WL_HEROES) expect(WL_COMMANDERS.some(c => c.id === h.cmd)).toBe(true)
     expect(WL_BACKS).toHaveLength(9)
     expect(new Set(WL_BACKS.map(b => dcCard(b.blFront!).wl!.colour)).size).toBe(9)
     for (const b of WL_BACKS) expect(dcCard(b.blFront!).blBack).toBe(b.id)
-    expect(WL_MAIN_DECK.reduce((n, c) => n + c.copies, 0)).toBeLessThanOrEqual(200)
+    expect(WL_MAIN_DECK.reduce((n, c) => n + c.copies, 0)).toBe(200)
   })
   it('every card that stays says so, and every keyword in the data is in the text', () => {
     for (const c of WL_MAIN_DECK) {
@@ -81,7 +83,7 @@ describe('War of Light: the cards', () => {
       if (c.wl?.madness) expect(c.text).toMatch(/Madness —/)
       if (c.wl?.fallen) expect(c.text).toMatch(/Fallen —/)
       if (c.wl?.reborn) expect(c.text).toMatch(/Reborn —/)
-      if (c.wl?.linger) expect(c.text).toMatch(/Linger\./)
+      if (JSON.stringify(c.wl).includes('"delirium"')) expect(c.text).toMatch(/Delirium/)
       if (c.rise) expect(c.text).toMatch(/Rise\./)
       if (c.defense) expect(c.text).toMatch(/Defense:/)
       if (c.attack) expect(c.text).toMatch(/Attack:/)
@@ -102,9 +104,10 @@ describe('War of Light: the lobby and the deal', () => {
     expect(st.bn).toBeUndefined()
     expect(setDcOptions(st, 'jld')!.wol).toBeUndefined()
   })
-  it('the deal: its main deck alone, Black Hand on top of its eight Super-Villains, its heroes drafted, a Crypt each', () => {
+  it('the deal: its main deck alone, Nekron on top of eight Super-Villains, Lantern Charges for Kicks, its heroes drafted, a Crypt each', () => {
     const st = drafted(startDc(lobby(3), 11) as DcState)
-    expect(st.superVillains[0]).toBe('wlSvBlackHand#0')
+    expect(st.superVillains[0]).toBe('wlSvNekron#0')
+    expect(st.kicks.every(k => k.startsWith('wlCharge#'))).toBe(true)
     expect(st.superVillains).toHaveLength(8)
     for (const c of [...st.mainDeck, ...st.lineUp]) expect(c.startsWith('wl')).toBe(true)
     const heroes = new Set(WL_HEROES.map(h => h.id))
@@ -121,23 +124,22 @@ describe('War of Light: the lobby and the deal', () => {
 })
 
 describe('War of Light: the keywords', () => {
-  it('Madness: discarded from your hand on your turn, Fear Gas gives +3; the Yellow Battery and Psycho-Pirate are paid', () => {
+  it('Madness: discarded from your hand on your turn, Fear Gas gives +3; the Yellow Battery and Psycho-Pirate in play are paid', () => {
     let st = table(2, { p0: ['wlScarecrow#0', 'wlFearGas#0'] }, { p0: 'wlhPsychoPirate' })
-    st.players.p0.locations = ['wlYellowBattery#0']
+    st.players.p0.locations = ['wlYellowBattery#0', 'wlcPsychoPirate#p0']
     st = playCard(st, 'p0', 'wlScarecrow#0')!
     st = answer(st, 'p0', { cards: ['wlFearGas#0', st.players.p0.hand.find(c => c !== 'wlFearGas#0')!] })
-    // Scarecrow 0, Fear Gas's Madness 3, the Battery 1, Psycho-Pirate 1 and a card
-    expect(power(st)).toBe(5)
-    // one left of Scarecrow's two, and Psycho-Pirate's
-    expect(st.players.p0.hand).toHaveLength(2)
+    // Fear Gas's Madness 3, the Battery 1, Psycho-Pirate 1 for each card (a Super Power, a Punch)
+    expect(power(st)).toBe(6)
+    expect(st.players.p0.hand).toHaveLength(1)
   })
   it('Madness: a card surveiled off the deck does not go off (from the hand only)', () => {
     let st = table(2, { p0: ['wlBlueRing#0'] })
     st.players.p0.deck = ['wlFearGas#0', 'punch#a', 'punch#b']
     st = playCard(st, 'p0', 'wlBlueRing#0')!
     st = answer(st, 'p0', { cards: ['wlFearGas#0', 'punch#a'] })
-    // Tide 2: +2; no Madness
-    expect(power(st)).toBe(2)
+    // two cards moved: Tide 3 not met; no Madness
+    expect(power(st)).toBe(0)
     expect(st.players.p0.discard).toContain('wlFearGas#0')
   })
   it('Fallen: Blood Rage destroys Dex-Starr from the hand: +1, +2 for the destroy, +3 for Dex-Starr; it goes to the Crypt', () => {
@@ -158,13 +160,13 @@ describe('War of Light: the keywords', () => {
     expect(st.players.p0.hand).toEqual(['wlFirestorm#0'])
     expect(st.players.p0.crypt).toEqual([])
   })
-  it('Reborn: Jason Todd back from the Crypt draws two; Kyle Rayner is paid and draws once', () => {
-    let st = table(2, { p0: ['wlWhiteLight#0'] }, { p0: 'wlhKyle' })
+  it('Reborn: Jason Todd back from the Crypt draws two; The Life Entity draws once', () => {
+    let st = table(2, { p0: ['wlWhiteLight#0'] })
+    st.players.p0.locations = ['wlLifeEntity#0']
     st.players.p0.crypt = ['wlJasonTodd#0']
     st = playCard(st, 'p0', 'wlWhiteLight#0')!
-    // White Light 1, Kyle 1
-    expect(power(st)).toBe(2)
-    // Jason Todd, two from Reborn, one from Kyle
+    expect(power(st)).toBe(1)
+    // Jason Todd, two from Reborn, one from The Life Entity
     expect(st.players.p0.hand).toHaveLength(4)
   })
   it('Rise: discard a card to play it from the pile; then it is destroyed into the Crypt', () => {
@@ -184,37 +186,21 @@ describe('War of Light: the keywords', () => {
     st = playCard(st, 'p0', 'wlTalia#0')!
     expect(power(st)).toBe(2 + 4)
   })
-  it('Tide: Saint Walker mills two; Tide 3 is met with one more, The Atom is paid for each', () => {
-    let st = table(2, { p0: ['wlHopeFlare#0', 'wlSaintWalker#0'] }, { p0: 'wlhAtom' })
-    st = playCard(st, 'p0', 'wlHopeFlare#0')!
-    st = playCard(st, 'p0', 'wlSaintWalker#0')!
-    // Hope Flare 1, Saint Walker 1, the Atom 3; Tide 3 draws (Hope Flare's Tide 2 wasn't met when it was played)
-    expect(power(st)).toBe(5)
-    expect(st.players.p0.hand).toHaveLength(1)
+  it('Tide: a card discarded from the hand counts with the cards milled; Kryb discards one, Rising Hope mills two, Tide 3 +3', () => {
+    let st = table(2, { p0: ['wlKryb#0', 'wlRisingHope#0'] })
+    st = playCard(st, 'p0', 'wlKryb#0')!
+    st = answer(st, 'p0', { cards: [st.players.p0.hand.find(c => c !== 'wlRisingHope#0')!] })
+    st = playCard(st, 'p0', 'wlRisingHope#0')!
+    expect(power(st)).toBe(3)
   })
-  it('Threshold: more cards in the pile than in the deck; Love\'s Embrace +4 then, +1 otherwise', () => {
-    let st = table(2, { p0: ['wlEmbrace#0'] })
-    st.players.p0.discard = Array.from({ length: 6 }, (_, i) => `punch#t${i}`)
-    st.players.p0.deck = ['punch#d0', 'punch#d1', 'punch#d2', 'punch#d3', 'punch#d4']
-    expect(threshold(st, 'p0')).toBe(true)
+  it('Delirium: four card types in the pile (starters and Weaknesses count); Love\'s Embrace +4 then, +1 otherwise', () => {
+    let st = table(2, { p0: ['wlEmbrace#0', 'wlEmbrace#1'] })
+    st.players.p0.discard = ['punch#t0', 'wlKryb#0', 'wlFearGas#0']
     st = playCard(st, 'p0', 'wlEmbrace#0')!
-    expect(power(st)).toBe(4)
-  })
-  it('Linger: a Linger card stays in the pile when it is shuffled into a new deck', () => {
-    let st = table(2, { p0: ['wlCarol#0'] })
-    st.players.p0.deck = []
-    st.players.p0.discard = ['wlSapphireRing#0', 'punch#l0', 'punch#l1']
-    st = playCard(st, 'p0', 'wlCarol#0')!
-    // Carol draws with Threshold (3 > 0): the shuffle leaves the Ring behind
-    expect(st.players.p0.discard).toEqual(['wlSapphireRing#0'])
-    expect(st.players.p0.hand).toHaveLength(1)
-  })
-  it('Linger: a pile of nothing but Linger cards is shuffled whole (or there would be nothing to draw)', () => {
-    let st = table(2, { p0: ['wlCarol#0'] })
-    st.players.p0.deck = []
-    st.players.p0.discard = ['wlSapphireRing#0', 'wlSapphireRing#1']
-    st = playCard(st, 'p0', 'wlCarol#0')!
-    expect(st.players.p0.hand).toHaveLength(1)
+    expect(power(st)).toBe(1)
+    st.players.p0.discard.push('weakness#t0')
+    st = playCard(st, 'p0', 'wlEmbrace#1')!
+    expect(power(st)).toBe(1 + 4)
   })
 })
 

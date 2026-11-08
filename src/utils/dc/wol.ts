@@ -4,22 +4,23 @@
 //   the effect interpreter (runOps: Power, draws, Surveil, discards, destroys, taking from the pile or the Crypt,
 //   playing from them, gaining, Attacks), the foes' side of an Attack and of a First Appearance (runFoe), the keywords
 //   (Madness: discarded from your hand on your turn; Fallen: when it's destroyed; Reborn: when it comes back from your
-//   Crypt; Rise; Tide N: N cards went from your deck to your discard pile this turn; Threshold: more cards in your
-//   discard pile than in your deck; Linger: stays in the pile when it's shuffled), the passives of Ongoing cards,
-//   Locations, heroes and cards in the pile (fire), the Ongoing abilities used from the screen, the deal and the VP.
+//   Crypt; Rise; Tide N: N cards went from your deck or your hand into your discard pile this turn; Delirium: four or
+//   more card types in your discard pile), the passives of Ongoing cards, Locations, commanders and cards in the pile
+//   (fire), the commanders (called for Power, knocked out by Attacks on Ongoing cards), the abilities used from the
+//   screen, the line-up moving on, the deal and the VP.
 // What it remembers of a turn is in `turn.mem` (bn.ts's): the counts named by WlMem, `t:<source>:<i>` for a passive's
 // uses, `u:<inst>` for an ability used, `seen` for a look at the deck.
 import type { DcAnswer, DcCont, DcLogEntry, DcOp, DcState } from '../../types/dc'
 import type { WlCond, WlCount, WlFoeOp, WlInfo, WlOp, WlUse, WlVp, WlWhen } from '../../data/dcWolCards'
-import { WL_HEROES, WL_MAIN_DECK, WL_SUPER_VILLAINS, wlCardOrNull } from '../../data/dcWolCards'
-import { KICK, PUNCH, VULNERABILITY, WEAKNESS, dcCard, dcHero } from '../../data/dcCards'
+import { WL_CHARGE, WL_HEROES, WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_SV_IN_GAME, wlCardOrNull, wlCommander } from '../../data/dcWolCards'
+import { PUNCH, VULNERABILITY, WEAKNESS, dcCard, dcHero } from '../../data/dcCards'
 import {
   HAND_SIZE, P, answersOf, arr, ask, attack, baseId, beginTurn, canAct, cardOf, clone, copiesOf, dataList, destroy,
   LINE_UP_SIZE, discardCard, draw, drawRaw, foesOf, gain as gainCard, gainWeakness, log, picked, rand, rec, refillLineUp,
   remove, run, show, shuffle, staysInPlay, takeFromLineUp, takeFromPlayer, topCards, topOfDeck, turnOf,
 } from './core'
 import type { PromptIn } from './core'
-import { bnBump, bnMem, bnSurveil, hasRise, risesFree, startDraft, threshold } from './bn'
+import { bnBump, bnMem, bnSurveil, hasRise, hawkmanFree, risesFree, startDraft } from './bn'
 import type { DcAbility } from './jld'
 
 type Ctx = { last?: number; lastCost?: number }
@@ -50,29 +51,44 @@ function later(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {}
 
 // ── What a card counts and checks ───────────────────────────────────────────────────────────────────────────────
 
-/** Linger: a card that stays in the discard pile when it's shuffled into a new deck; with Zamaron in play, every card
- *  of yours costing 1 or 2. */
-export const wolLingers = (st: DcState, pid: string, inst: string) => !!st.wol
-  && (!!info(inst)?.linger || (P(st, pid).locations.some(l => baseId(l) === 'wlZamaron') && [1, 2].includes(cardOf(inst).cost)))
-
+/** Delirium's count: the card types in pid's discard pile, starters and Weaknesses too. */
+const pileTypes = (st: DcState, pid: string) => new Set(P(st, pid).discard.map(x => cardOf(x).type)).size
+/** Delirium on the pile rail: pid's card types in the pile. */
+export const wolPileTypes = (st: DcState, pid: string) => pileTypes(st, pid)
+/** Tide's count: cards that went from the deck or the hand into the discard pile this turn. */
+const tide = (st: DcState) => mem(st, 'milled') + mem(st, 'discHand')
+/** A commander's card (in its owner's in-play row while called). */
+const isCommander = (inst: string) => !!wlCommander(baseId(inst))
+/** pid's commander card, called or not: one instance, named for its owner. */
+const commanderOf = (st: DcState, pid: string): string | undefined => {
+  const h = WL_HEROES.find(x => x.id === P(st, pid).hero)
+  return h ? `${h.cmd}#${pid}` : undefined
+}
+/** What calling pid's commander costs now: its cost, 2 more for each time it's been knocked out (and Volthoom). */
+export const wolCallCost = (st: DcState, pid: string): number | null => {
+  const c = commanderOf(st, pid)
+  return c ? cardOf(c).cost + (P(st, pid).cmdTax ?? 0) : null
+}
+/** pid's commander is in play with this id. */
+export const wolCommanding = (st: DcState, pid: string, id: string) => !!st.wol && !!pid && !!st.players[pid] && P(st, pid).locations.some(l => baseId(l) === id)
 function count(st: DcState, pid: string, c: WlCount, ctx: Ctx): number {
   const p = P(st, pid)
   switch (c.of) {
     case 'pileType': return p.discard.filter(x => cardOf(x).type === c.type).length
-    case 'pileTypes': return new Set(p.discard.map(x => cardOf(x).type).filter(typed)).size
+    case 'pileTypes': return pileTypes(st, pid)
     case 'crypt': return (p.crypt ?? []).length
     case 'mem': return mem(st, c.key)
     case 'last': return ctx.last ?? 0
     case 'lastCost': return ctx.lastCost ?? 0
     case 'playedTypes': return typesPlayed(st).length
-    case 'lingerInPile': return p.discard.filter(x => wolLingers(st, pid, x)).length
+    case 'tide': return tide(st)
     case 'foes': return foesOf(st, pid).length
   }
 }
 
 function holds(st: DcState, pid: string, src: string, c: WlCond): boolean {
-  if ('tide' in c) return mem(st, 'milled') >= c.tide
-  if ('threshold' in c) return threshold(st, pid)
+  if ('tide' in c) return tide(st) >= c.tide
+  if ('delirium' in c) return pileTypes(st, pid) >= 4
   if ('mem' in c) return mem(st, c.mem) >= (c.min ?? 1)
   if ('handEmpty' in c) return !P(st, pid).hand.length
   if ('played' in c) {
@@ -93,7 +109,8 @@ function playable(st: DcState, pid: string, src: string, op: Extract<WlOp, { k: 
   const p = P(st, pid)
   const pool = op.from === 'pile' ? p.discard : op.from === 'crypt' ? (p.crypt ?? []) : st.seatOrder.flatMap(id => P(st, id).crypt ?? [])
   return [...new Set(pool)].filter(c => c !== src && !staysInPlay(c, st) && cardOf(c).type !== 'weakness'
-    && (op.costMax === undefined || cardOf(c).cost <= op.costMax) && (!op.type || cardOf(c).type === op.type))
+    && (op.costMax === undefined || cardOf(c).cost <= op.costMax) && (!op.type || cardOf(c).type === op.type)
+    && (!op.newType || !mem(st, 'bh:' + cardOf(c).type)))
 }
 
 // ── The passives: Ongoing cards, Locations, heroes and cards in the pile ────────────────────────────────────────
@@ -103,16 +120,14 @@ function playable(st: DcState, pid: string, src: string, op: Extract<WlOp, { k: 
 function fire(st: DcState, pid: string, when: WlWhen, o: { n?: number; type?: string } = {}) {
   if (!st.wol || !ownTurn(st, pid)) return
   const p = P(st, pid)
-  const hero = !p.heroDown ? WL_HEROES.find(h => h.id === p.hero) : undefined
   const sources: [string, NonNullable<WlInfo['on']>][] = [
-    ...(hero ? [[hero.id, hero.wl.on] as [string, NonNullable<WlInfo['on']>]] : []),
     ...p.locations.flatMap(l => (info(l)?.on ? [[l, info(l)!.on!] as [string, NonNullable<WlInfo['on']>]] : [])),
     ...p.discard.flatMap(c => (info(c)?.pile ? [[c, info(c)!.pile!] as [string, NonNullable<WlInfo['on']>]] : [])),
   ]
   for (const [src, triggers] of sources) {
     triggers.forEach((tr, i) => {
-      if (tr.when !== when || (tr.type && tr.type !== o.type) || (tr.min && (o.n ?? 0) < tr.min)) return
-      const key = `t:${src}:${i}`
+      if (tr.when !== when || (tr.type && tr.type !== o.type) || (tr.notType && tr.notType.includes(o.type as never)) || (tr.min && (o.n ?? 0) < tr.min)) return
+      const key = tr.key ? `t:${src}:${tr.key}` : `t:${src}:${i}`
       if (mem(st, key) >= (tr.limit ?? 1)) return
       bump(st, key)
       if (!isHero(src)) log(st, 'ongoing', pid, src)
@@ -137,7 +152,7 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
       ask(st, asker(src), pid, { [pid]: { kind: 'choose', min: Math.min(min, cards.length), max: Math.min(max, cards.length), cards, text, verb } }, cont(step, data))
     switch (op.k) {
       case 'power': gainPower(st, pid, (op.n ?? 0) + (op.per ? Math.min(op.max ?? 99, count(st, pid, op.per, ctx)) : 0)); break
-      case 'draw': draw(st, pid, op.n, src); break
+      case 'draw': { const n = op.n + (op.per ? count(st, pid, op.per, ctx) : 0); if (n > 0) draw(st, pid, n, src); break }
       case 'surveil': bnSurveil(st, pid, op.n, baseId(src), cont('surveilled')); return
       case 'mill': {
         const top = topCards(st, pid, op.n)
@@ -169,15 +184,16 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
         const pool = playable(st, pid, src, op)
         if (!pool.length) break
         const from = op.from === 'pile' ? 'your discard pile' : op.from === 'crypt' ? 'your Crypt' : 'any player\'s Crypt'
-        const then = op.after === 'destroy' ? 'Then it\'s destroyed.' : op.after === 'bottom' ? 'Then it goes to the bottom of your deck.' : 'It goes back there.'
+        const then = op.after === 'destroy' ? 'Then it\'s destroyed.' : op.after === 'bottom' ? 'Then it goes to the bottom of your deck.' : op.after === 'pile' ? 'Afterwards it goes into your discard pile.' : 'It goes back there.'
         const costs = op.costMax === undefined ? '' : ` costing ${op.costMax} or less`
         choose(pool, op.may ? 0 : 1, op.n, `${nm}: ${op.may ? 'you may play' : 'play'} ${op.n === 1 ? 'a card' : `up to ${op.n} cards`}${costs} from ${from}. ${then}`, 'played', 'PLAY', { op })
         return
       }
       case 'gain': {
-        const pool = st.lineUp.filter(c => c && cardOf(c).cost <= op.costMax && (!op.type || cardOf(c).type === op.type))
+        const most = op.plusLast !== undefined ? (ctx.lastCost ?? 0) + op.plusLast : op.costMax
+        const pool = st.lineUp.filter(c => c && cardOf(c).cost <= most && (!op.type || cardOf(c).type === op.type))
         if (!pool.length) break
-        choose(pool, 1, 1, `${nm}: gain a card costing ${op.costMax} or less from the Line-Up.`, 'gained', 'GAIN', { op })
+        choose(pool, 1, 1, `${nm}: gain a card costing ${most} or less from the Line-Up.`, 'gained', 'GAIN', { op })
         return
       }
       case 'attack': attack(st, pid, baseId(src), foesOf(st, pid), 'wlHit', { wlSrc: src, wlFoe: op.foe }); break
@@ -229,6 +245,10 @@ function runFoe(st: DcState, by: string, src: string, hits: string[], ops: WlFoe
         }
         break
       case 'weaknessPerOngoing': for (const f of hits) for (let n = P(st, f).locations.length; n > 0; n--) gainWeakness(st, f); break
+      case 'knockOut':
+        for (const f of hits) for (const c of P(st, f).locations.filter(isCommander)) if (remove(P(st, f).locations, c)) destroy(st, f, c, 'locations')
+        break
+      case 'taxUp': for (const f of hits) P(st, f).cmdTax = (P(st, f).cmdTax ?? 0) + 2; break
       case 'destroyTopIfCost':
         for (const f of hits) {
           const top = topOfDeck(st, f)
@@ -319,6 +339,16 @@ function fromPile(st: DcState, pid: string, inst: string, after: 'destroy' | 'bo
   return [{ k: 'play', pid, inst }, { k: 'cont', cont: { card: '_bn', step: after, by: pid, data: { inst } } }]
 }
 
+/** Play a card from pid's own Crypt (Kyle Rayner): it comes back (its Reborn goes off), is played, and goes into the
+ *  discard pile with the rest at the end of the turn. */
+function fromCryptPlay(st: DcState, pid: string, inst: string): DcOp[] {
+  const back = fromCrypt(st, pid, inst)
+  if (!back) return []
+  turnOf(st).played.push(back)
+  log(st, 'replay', pid, back)
+  return [{ k: 'play', pid, inst: back }]
+}
+
 /** A Rise card rises (its cost paid): played from the pile, then destroyed. */
 function rise(st: DcState, pid: string, inst: string): DcOp[] {
   bump(st, 'rose')
@@ -341,6 +371,8 @@ export function wolDiscarded(st: DcState, pid: string, inst: string, from: 'hand
   log(st, 'madness', pid, inst)
   fire(st, pid, 'madness')
   later(st, pid, inst, madness)
+  // Sinestro: it happens twice
+  if (P(st, pid).locations.some(l => info(l)?.double === 'madness')) later(st, pid, inst, madness)
 }
 
 /** Where pid's destroyed card goes: their Crypt; a Black Lantern front flips into their hand as its Black Lantern side;
@@ -350,6 +382,8 @@ export function wolBuried(st: DcState, pid: string, inst: string, from?: DcLogEn
   const c = cardOf(inst)
   if (c.type === 'weakness') { st.weaknesses.push(inst); return true }
   const p = P(st, pid)
+  // a commander is knocked out: back beside its player, calling it costs 2 more
+  if (isCommander(inst)) { p.cmdTax = (p.cmdTax ?? 0) + 2; return true }
   if (c.blBack) {
     p.hand.push(`${c.blBack}#${inst.split('#')[1]}`)
     log(st, 'rebirth', pid, inst, c.blBack)
@@ -361,7 +395,7 @@ export function wolBuried(st: DcState, pid: string, inst: string, from?: DcLogEn
 
 /** pid's card was destroyed: it counts on their turn, and its Fallen goes off (on any turn). */
 export function wolDestroyed(st: DcState, pid: string, inst: string, from?: DcLogEntry['from']) {
-  if (!st.wol || !pid || from === 'lineUp' || from === 'mainDeck') return
+  if (!st.wol || !pid || from === 'lineUp' || from === 'mainDeck' || isCommander(inst)) return
   if (ownTurn(st, pid)) { bump(st, 'destroyed'); fire(st, pid, 'destroyed') }
   later(st, pid, inst, arr<WlOp>(info(inst)?.fallen))
 }
@@ -390,9 +424,9 @@ export function wolDefends(st: DcState, list: [string, string][], after: DcCont)
 
 // ── The deal ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Deal a War of Light game: the base set's starters, Kicks and Weaknesses; War of Light's main deck alone; its eight
- *  Super-Villains with Black Hand face up on top; its twelve heroes, drafted (players + 1 on the rack) or dealt; a Crypt
- *  each. */
+/** Deal a War of Light game: the base set's starters and Weaknesses, the Lantern Charges in the Kicks' place; War of
+ *  Light's main deck alone; Nekron face up on top of seven of the other nine Super-Villains; its twelve heroes, drafted
+ *  (players + 1 on the rack) or dealt, each a commander waiting to be called; a Crypt each. */
 export function wolSetup(s: DcState) {
   const ids = s.seatOrder
   const drafting = !!s.draft
@@ -405,10 +439,10 @@ export function wolSetup(s: DcState) {
     drawRaw(s, id, HAND_SIZE)
   })
   s.mainDeck = shuffle(s, WL_MAIN_DECK.flatMap(c => copiesOf(c)))
-  s.kicks = copiesOf(KICK)
+  s.kicks = copiesOf(WL_CHARGE)
   s.weaknesses = copiesOf(WEAKNESS)
   const [top, ...others] = WL_SUPER_VILLAINS
-  s.superVillains = [`${top.id}#0`, ...shuffle(s, others.map(c => `${c.id}#0`))]
+  s.superVillains = [`${top.id}#0`, ...shuffle(s, others.map(c => `${c.id}#0`)).slice(0, WL_SV_IN_GAME - 1)]
   refillLineUp(s)
   wolLineUpOrder(s)
   s.log = []
@@ -471,7 +505,12 @@ export function wolAbilities(st: DcState, pid: string): DcAbility[] {
     const used = mem(st, 'u:' + l) > 0
     return [{ key: `use:${l}`, source: l, label: u.label, ready: (!!u.any || !used) && payable(st, pid, u, l), ...(u.any ? { paid: true as const } : {}) }]
   })
-  return [...rises, ...uses]
+  // the commander, waiting beside you: call it into play for its cost
+  const cmd = commanderOf(st, pid)
+  const cost = wolCallCost(st, pid)
+  const calls: DcAbility[] = cmd && cost !== null && !p.locations.includes(cmd)
+    ? [{ key: `call:${cmd}`, source: cmd, label: `Call ${cardOf(cmd).name}: ${cost} Power`, ready: turnOf(st).power >= cost }] : []
+  return [...calls, ...rises, ...uses]
 }
 
 /** `rise:<inst>` asks which card pays; `rise:<inst>|<pay>` pays with that card at once (the screen's pay step). A card
@@ -484,8 +523,20 @@ export function activateWolAbility(st: DcState, pid: string, key: string): DcSta
   const p = P(s, pid)
   const choose = (cards: string[], n: number, text: string, step: string, verb: string, data: Record<string, unknown>) =>
     ask(s, baseId(a.source), pid, { [pid]: { kind: 'choose', min: Math.min(n, cards.length), max: Math.min(n, cards.length), cards, text, verb } }, { card: '_wl', step, by: pid, data })
+  if (base.startsWith('call:')) {
+    const cost = wolCallCost(s, pid)
+    if (cost === null || turnOf(s).power < cost || p.locations.includes(a.source)) return null
+    turnOf(s).power -= cost
+    p.locations.push(a.source)
+    log(s, 'play', pid, a.source)
+    run(s)
+    return s
+  }
   if (base.startsWith('rise:')) {
-    if (risesFree(a.source, s)) s.queue.unshift(...rise(s, pid, a.source))
+    // Hawkman's free rise is used up (a card that rises free by itself doesn't use it)
+    const hawk = hawkmanFree(s) && !cardOf(a.source).wl?.riseFree && !mem(s, 'freeRise')
+    if (hawk) bump(s, 'hawkRise')
+    if (hawk || risesFree(a.source, s)) s.queue.unshift(...rise(s, pid, a.source))
     else if (pay) {
       if (!p.hand.includes(pay)) return null
       discardCard(s, pid, pay)
@@ -572,7 +623,10 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
     }
     case 'played': {
       if (!p || op?.k !== 'play') return true
-      const plays: DcOp[] = got.flatMap(c => (op.after === 'return' ? [{ k: 'play' as const, pid: by, inst: c, replay: true }] : fromPile(st, by, c, op.after)))
+      if (op.newType) for (const c of got) bump(st, 'bh:' + cardOf(c).type)
+      const plays: DcOp[] = got.flatMap(c => (op.after === 'return' ? [{ k: 'play' as const, pid: by, inst: c, replay: true }]
+        : op.from === 'crypt' ? fromCryptPlay(st, by, c)
+        : op.after === 'pile' ? [] : fromPile(st, by, c, op.after)))
       st.queue.unshift(...plays, { k: 'cont', cont: { card: '_wl', step: 'ops', by, data: { src, ops, ctx } } })
       return true
     }
@@ -633,7 +687,13 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
           for (const c of got) { const f = owner(c, 'locations'); if (f && remove(P(st, f).locations, c)) destroy(st, f, c, 'locations') }
           break
         case 'bounceOngoing':
-          for (const c of got) { const f = owner(c, 'locations'); if (f && remove(P(st, f).locations, c)) { P(st, f).deck.unshift(c); log(st, 'topdeck', f, c) } }
+          // a commander isn't a card of the deck: put back, it's knocked out
+          for (const c of got) {
+            const f = owner(c, 'locations')
+            if (!f || !remove(P(st, f).locations, c)) continue
+            if (isCommander(c)) destroy(st, f, c, 'locations')
+            else { P(st, f).deck.unshift(c); log(st, 'topdeck', f, c) }
+          }
           break
         case 'steal':
           for (const c of got) { const f = owner(c, 'discard'); if (f && p && remove(P(st, f).discard, c)) { p.discard.push(c); log(st, 'take', by, c, f) } }
@@ -664,12 +724,12 @@ const HAS: Record<WlVp, (id: string) => boolean> = {
   fallen: id => !!dcCard(id).wl?.fallen,
   reborn: id => !!dcCard(id).wl?.reborn,
   tide: id => JSON.stringify(dcCard(id).wl?.fx ?? []).includes('"tide"'),
-  linger: id => !!dcCard(id).wl?.linger,
+  delirium: id => JSON.stringify(dcCard(id).wl ?? {}).includes('"delirium"'),
   locations: id => dcCard(id).type === 'location',
   types: () => false,
 }
 const WORD: Record<WlVp, string> = {
-  madness: 'with Madness', rise: 'with Rise', fallen: 'with Fallen', reborn: 'with Reborn', tide: 'with Tide', linger: 'with Linger',
+  madness: 'with Madness', rise: 'with Rise', fallen: 'with Fallen', reborn: 'with Reborn', tide: 'with Tide', delirium: 'with Delirium',
   locations: 'Locations', types: '',
 }
 

@@ -184,9 +184,9 @@ export function CardText({ text, gap = '0.45em', style, threshold }: { text: str
  *  Threshold — an ink tag (gold with a tick while on, on your own hand; with the line when it isn't 7), Surveil N bold
  *  with the eye, "When you discard this from your hand," a white tag. An ability's word after one ("Threshold —
  *  Attack:") is set off as at a line's start. */
-// War of Light's own keywords (Fallen —, Reborn —, Tide N —, Linger.) are set as an ability's word until design draws
-// their tags (docs/briefs/wl-design.md)
-const BN_TOKEN = /(When you discard this from your hand,|Threshold —|Madness —|Haunt —|\bRise\.|[Ss]urveil \d\.?|\b(?:Attack|Defense|Ongoing):|Fallen —|Reborn —|Tide \d —|\bLinger\.)/
+// War of Light's own keywords (Fallen —, Reborn —, Tide N —, Delirium —, Commander:) are set as an ability's word until
+// design draws their tags (docs/briefs/wl-design.md)
+const BN_TOKEN = /(When you discard this from your hand,|Threshold —|Madness —|Haunt —|\bRise\.|[Ss]urveil \d\.?|\b(?:Attack|Defense|Ongoing):|Fallen —|Reborn —|Tide \d —|Delirium —|\bCommander:)/
 function keywordTags(line: string, th?: CardFaceData['threshold']): React.ReactNode {
   if (!BN_TOKEN.test(line)) return line
   const tag = (bg: string, fg: string, extra: React.CSSProperties = {}): React.CSSProperties => ({
@@ -232,8 +232,9 @@ function Reminders({ card }: { card: CardFaceData }) {
   if (/Madness —/.test(t)) lines.push(['Madness:', wl ? 'when this is discarded from your hand during your turn, this happens.' : 'when this is discarded from your hand or the top of your deck during your turn, this happens.'])
   if (/Fallen —/.test(t)) lines.push(['Fallen:', 'when this card is destroyed, this happens.'])
   if (/Reborn —/.test(t)) lines.push(['Reborn:', 'when this card comes back from your Crypt, this happens.'])
-  if (/Tide \d —/.test(t)) lines.push(['Tide N:', 'if N or more cards went from your deck into your discard pile this turn, this also happens.'])
-  if (/\bLinger\./.test(t)) lines.push(['Linger:', 'when your discard pile is shuffled into a new deck, this card stays in your discard pile.'])
+  if (/Tide \d —/.test(t)) lines.push(['Tide N:', 'if N or more cards went from your deck or your hand into your discard pile this turn, this also happens.'])
+  if (/Delirium —/.test(t)) lines.push(['Delirium:', 'if your discard pile has cards of four or more types (starters and Weaknesses count), this also happens.'])
+  if (/\bCommander:/.test(t)) lines.push(['Commander:', 'your hero waits beside you until you call it into play. An Attack that destroys an Ongoing card can knock it out; then calling it again costs 2 more.'])
   if (/Haunt —/.test(t)) lines.push(['Haunt:', 'while this is in your Crypt, you have this.'])
   if (/Crypt/.test(t)) lines.push(['Crypt:', 'the face-up cards each player has lost. They still count for VP.'])
   if (!lines.length) return null
