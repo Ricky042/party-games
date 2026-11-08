@@ -79,6 +79,7 @@ Built 2026-11-04 from the user's build spec (`docs/data/rework/build-spec.pdf`);
 
 ## Most recent work
 
+- **2026-11-08:** Cards shown go by themselves (#295); hand tiles keep growing.
 - **2026-11-08:** DC pass Round A finished (#294): Two-Face's coins, put in order, everyone answered; every screen checked at 390 and 430.
 - **2026-11-08:** DC pass phase 5, Round A 8–9 (#293): Play all / Undo / back to the question, and your Attack's answers. Round A done but 7a, 6d, 9c.
 - **2026-11-08:** DC pass phase 5, Round A 6–7 (#292): choices are the drop zone, options are answer rows.

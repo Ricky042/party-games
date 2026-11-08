@@ -407,6 +407,17 @@ export function ShownScreen({ source, sourceBy, firstAppearance, cards, me, name
   choice?: string; onDone: () => void
 }) {
   const [top, setTop] = useState<number | null>(null)
+  // the user's call (2026-11-08): it's news, not a question, so it never holds play up: it goes by itself (a gold line
+  // drains), and a tap anywhere closes it; only a hand shown before your choice waits for you
+  const hold = !!choice
+  const life = cards.some(c => c.from === 'hand') ? 6000 : 3500
+  useEffect(() => {
+    if (hold) return
+    const t = window.setTimeout(onDone, life)
+    return () => clearTimeout(t)
+    // the moment it shows starts the clock
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hold])
   useLayoutEffect(() => {
     const el = document.querySelector('[data-dc="logButton"]')
     // no LOG to measure (a screen over the strip): the strip's own height
@@ -420,9 +431,10 @@ export function ShownScreen({ source, sourceBy, firstAppearance, cards, me, name
   const whose = (pid: string) => (pid === me ? 'your' : nameOf(pid) + '’s')
   const srcName = firstAppearance ? src.name + '’s First Appearance' : sourceBy ? (sourceBy === me ? 'Your ' : nameOf(sourceBy) + '’s ') + src.name : src.name
   const hands = cards.some(c => c.from === 'hand')
-  const button = <BottomBar><PrimaryButton onPress={onDone}>{choice ? choice + ' →' : 'OK'}</PrimaryButton></BottomBar>
+  const button = <BottomBar><PrimaryButton onPress={onDone}>{choice ? choice + ' →' : 'OK · CARRY ON'}</PrimaryButton></BottomBar>
   const frame = (body: React.ReactNode) => (
-    <div role="alertdialog" aria-label={hands ? 'Hands shown' : 'Top card'} data-dc-show="" style={{ position: 'fixed', left: 0, right: 0, top: topAt, bottom: 0, zIndex: 60 }}>
+    <div role="alertdialog" aria-label={hands ? 'Hands shown' : 'Top card'} data-dc-show="" onClick={hold ? undefined : onDone} style={{ position: 'fixed', left: 0, right: 0, top: topAt, bottom: 0, zIndex: 60, cursor: hold ? undefined : 'pointer' }}>
+      {hold ? null : <div className="dc-anim dc-drain-x dc-ease-linear" style={{ position: 'absolute', left: 0, top: 0, zIndex: 3, width: '100%', height: 4, background: color.gold, ...mo({ '--d': life + 'ms' }) }} />}
       <DcFrame style={{ height: '100%', paddingTop: top < 0 ? 'var(--pg-safe-top, env(safe-area-inset-top, 0px))' : 0, gap: tight ? 8 : 10 }}>{body}{button}</DcFrame>
     </div>
   )

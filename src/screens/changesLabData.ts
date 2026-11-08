@@ -37,7 +37,19 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 294, date: '2026-11-08',
+    decision: 295, date: '2026-11-08',
+    subject: 'DC: cards shown go by themselves',
+    changes: [
+      {
+        title: 'Cards shown',
+        was: 'TOP CARD! and HANDS SHOWN! waited for OK on every phone.',
+        what: 'They go by themselves after a few seconds (a gold line drains) and close on any tap.',
+        tries: [{ label: 'Power Ring', lab: 'dc', entry: 'top-card', look: 'TOP CARD! goes after 3.5 s without a tap.' }],
+      },
+    ],
+  },
+  {
+    decision: 294, hash: '0ec7280', date: '2026-11-08',
     subject: 'DC pass, Round A finished, and checked at 430',
     changes: [
       {

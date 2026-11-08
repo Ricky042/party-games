@@ -65,7 +65,7 @@ step as it lands (with its commit), and note anything left or asked.
 - 2026-11-08: phase 5, screens 6–7 (#292): restyled ChoiceView in place. Not built yet: Two-Face's split coin screen (7a, needs your deck's costs), the put-in-order layout (6d), 6c's two sections (piles stay tabs). The zone has no question words, as design says.
 - 2026-11-08: phase 5, screens 8–9 (#293). Ours: the answers panel shows only over a hand of four or fewer (design: the space above a short hand); 9c (everyone answered) rarely shows, since the engine carries on at the last answer.
 - 2026-11-08: Round A finished (#294): 7a, 6d, 9c; every Round A screen shot at 390 and 430 (the user's sizes) and fixed to fill 430. Lab 15d is 6d. Ours: 9c's band is held 2.5 s, since the engine carries on at the last answer.
-- **To ask the user:** TOP CARD! waits for OK on every phone (as drawn); with Power Ring that's a tap each time.
+- 2026-11-08 (#295): the user's answers: cards shown go by themselves (they're news, not questions); the hand tiles keep growing with the phone (ours).
 - **To ask the user:** design's frames draw a hand tile at Blackest Night's fixed size (text 12.5, a 54 picture); ours
   grows with the phone (the user's rule), so long text is cut on a six-card hand, worst at 375 × 667. Keep ours, or
   match design's size?
