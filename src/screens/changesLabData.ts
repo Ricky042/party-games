@@ -37,6 +37,88 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
+    decision: 300, date: '2026-11-08',
+    subject: 'The whole DC pass, in one place (Rounds A, B, W and the motion)',
+    changes: [
+      {
+        title: 'Round W · cards, gauges, bars, commanders',
+        was: 'War of Light cards were plain, and Ongoing cards sat in a row of chips.',
+        what: 'Each card coloured by its Corps with the new tags; the Delirium gauge, the pile sheet and Tide’s chip; the TAP and ON pill bars; your commander’s place, its call note and the crowns on foes’ tokens.',
+        tries: [
+          { label: 'Tags', lab: 'dc', entry: 'wl-tags', look: 'Corps colours, FALLEN, REBORN, TIDE N (gold ✓ when met), DELIRIUM, STAYS.' },
+          { label: 'Gauge', lab: 'dc', entry: 'wl-pilesheet', look: 'The type marks on the gauge; tap it: WORKS FROM HERE, CAN RISE, THE REST BY TYPE.' },
+          { label: 'Bars', lab: 'dc', entry: 'wl-bars', look: 'TAP and ON pills; the commander’s place at their head; tap a pill for its note.' },
+          { label: 'Blackest Night bars', lab: 'dc', entry: 'bn-bars', look: 'TAP and ON in Blackest Night.' },
+        ],
+      },
+      {
+        title: 'Lobby',
+        was: 'A shelf of set tiles and switches.',
+        what: 'Players first, one big seat each; THE GAME card; CHANGE › opens the setup sheet.',
+        tries: [
+          { label: 'Blackest Night', lab: 'dc', entry: 'bn-lobby', look: 'Seats, THE GAME, CHANGE ›.' },
+          { label: 'War of Light', lab: 'dc', entry: 'wl-lobby', look: 'WAR OF LIGHT with its mark, COMMANDER DRAFT.' },
+          { label: 'A guest', lab: 'dc', entry: 'bn-lobby-guest', look: 'Read-only, Waiting for the host to start.' },
+        ],
+      },
+      {
+        title: 'Round A · news, recap, log, cards shown',
+        was: 'Plain panels and a dark log.',
+        what: 'YOU WERE HIT! under the seats; NOT A SCRATCH!; the recap sheet from the bar; THE LOG with numbered turns; TOP CARD! and HANDS SHOWN!, which go by themselves.',
+        tries: [
+          { label: 'Hit', lab: 'dc', entry: 'happened', look: 'YOU WERE HIT!, result tags, OK · GOT IT.' },
+          { label: 'Blocked', lab: 'dc', entry: 'attack-block', look: 'Tap BLOCK: NOT A SCRATCH!, ✓ AVOIDED, YOUR DEFENSE.' },
+          { label: 'Untouched', lab: 'dc', entry: 'untouched', look: 'TAKE IT with an empty hand: NOT A SCRATCH!.' },
+          { label: 'Recap', lab: 'dc', entry: 'recap-full', look: 'SAM’S LAST TURN, four cards, 11 POWER; tap a card to read it.' },
+          { label: 'Log', lab: 'dc', entry: 'log-sheet', look: 'Tap LOG: TURN 8 gold, NOW; news lines with tags.' },
+          { label: 'Top card', lab: 'dc', entry: 'top-card', look: 'TOP CARD!, goes after 3.5 s.' },
+          { label: 'Hands', lab: 'dc', entry: 'sinestro-fa', look: 'OK on Sinestro, then HANDS SHOWN!.' },
+        ],
+      },
+      {
+        title: 'Round A · choices, the bar, attacks answered',
+        was: 'A header and CHOOSE band; buttons that acted at once.',
+        what: 'The drop zone (torn red to destroy, numbered to put in order); answer rows; Two-Face’s coins; PLAY ALL · N, Undo naming its card, BACK TO THE QUESTION; your Attack’s answers on the hand and rack.',
+        tries: [
+          { label: 'Discard', lab: 'dc', entry: 'choice-discard', look: 'Tap two: they land in the zone, IN THE PILE ↑.' },
+          { label: 'Destroy', lab: 'dc', entry: 'choice-destroy', look: 'Red torn zone, RRRIP!, TORN ↑.' },
+          { label: 'In order', lab: 'dc', entry: 'choice-order', look: 'Numbered places, 1 is drawn first.' },
+          { label: 'Two-Face', lab: 'dc', entry: 'choice-option', look: 'The coins; tap EVEN: CALL EVEN.' },
+          { label: 'Play all', lab: 'dc', entry: 'play', look: 'PLAY ALL · N, skips cards that ask.' },
+          { label: 'Answered', lab: 'dc', entry: 'watch-attack', look: 'YOUR BANE · 1 OF 2 ANSWERED; the rack’s chips band.' },
+        ],
+      },
+      {
+        title: 'Round B · Rise, Crypts, draft, Madness, Haunt, The Unburied',
+        was: 'Rise cut between screens, the yard on a short phone was cramped, The Unburied was a TAP pill.',
+        what: 'PAY FOR RISE, the card big in the middle, RISEN note; Crypt shelves under 700 tall; the draft rack’s clips; Madness tags in a discard choice; the Haunts badge and list; UNBURIED › and TAKE ›.',
+        tries: [
+          { label: 'Rise', lab: 'dc', entry: 'bn-rise', look: 'The violet banner, then the card rises big with RISE! and lands.' },
+          { label: 'Crypts', lab: 'dc', entry: 'bn-crypts-long', look: 'At 375 × 667: shelves; taller: the yard.' },
+          { label: 'Draft', lab: 'dc', entry: 'bn-draft', look: 'Clips on a rail, a shelf under.' },
+          { label: 'Madness choice', lab: 'dc', entry: 'bn-madness-choice', look: 'The key line; tap Black Mask: MADNESS · +3 POWER.' },
+          { label: 'Madness', lab: 'dc', entry: 'bn-madness', look: 'MADNESS! over the pile, the tag to the burst.' },
+          { label: 'Haunts', lab: 'dc', entry: 'bn-haunts', look: '2 HAUNTS; Vandal Savage lit first in ON; tap the badge: the list.' },
+          { label: 'Haunt off', lab: 'dc', entry: 'bn-haunt', look: 'A Haunt going off: the ring on the Crypt, +1.' },
+          { label: 'Unburied', lab: 'dc', entry: 'bn-unburied', look: 'UNBURIED › on the gauge; the pile: TAKE ›.' },
+        ],
+      },
+      {
+        title: 'Round W · knocked out, the Line-Up, the motion',
+        was: 'No sheet for knock-outs; no NEXT OUT; no big beats for War of Light.',
+        what: 'The knock-out sheet and KNOCKED OUT! news; NEXT OUT, NEW and the Lantern Charge line; CALLED!, FALLEN!, the Line-Up moving on.',
+        tries: [
+          { label: 'Knock out', lab: 'dc', entry: 'wl-knock', look: 'Atrocitus: a tab a foe, the commander first, KNOCK OUT.' },
+          { label: 'Knocked out', lab: 'dc', entry: 'wl-knocked', look: 'TAKE IT: KNOCKED OUT!, then the news with the new price.' },
+          { label: 'Line-Up', lab: 'dc', entry: 'wl-lineup', look: 'NEXT OUT ↓, NEW, the Lantern Charge tile.' },
+          { label: 'Moves on', lab: 'dc', entry: 'wl-sweep', look: 'End the turn: the oldest card flies to the deck.' },
+          { label: 'Called', lab: 'dc', entry: 'wl-commander', look: 'CALLED!: big in the middle, back to its place.' },
+          { label: 'Fallen', lab: 'dc', entry: 'wl-crypt', look: 'FALLEN! over the Crypt, the tag to the burst.' },
+        ],
+      },
+    ],
+  },
+  {
     decision: 295, hash: '8686328', date: '2026-11-08',
     subject: 'DC: cards shown go by themselves',
     changes: [

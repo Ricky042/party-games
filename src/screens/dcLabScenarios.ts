@@ -5,7 +5,7 @@
 // The table: You (Cyborg), Sam (Batman), Priya (Aquaman), Jo (The Flash). The Line-Up: The Riddler, X-Ray Vision,
 // Robin, The Watchtower, Utility Belt. The Super-Villain on top: Black Manta.
 import type { DcEmoteMood, DcPlayer, DcState } from '../types/dc'
-import { WL_MAIN_DECK } from '../data/dcWolCards'
+import { WL_HEROES, WL_MAIN_DECK } from '../data/dcWolCards'
 import type { LabSay } from './labTalk'
 import { activateDcAbility, answerDc, buildDcPlayer, buildInitialDcState, buildInitialOriginsState, buyCard, draftWith, endTurn, passAway, playCard, scoresOf, setDcBaseOptions, setDcOptions, startDc } from '../utils/dcLogic'
 
@@ -867,6 +867,64 @@ export const SCENARIOS: LabScenario[] = [
     },
     steps: [],
   },
+  // ── The DC pass (final_A/dc-pass): the screens built without a situation of their own ──
+  {
+    id: 'wl-knock', title: '78 · War of Light: the knock-out sheet (W5a)', me: 'p0',
+    note: 'You play Atrocitus. The others take it, then the knock-out sheet slides up: a tab a foe (SAM · 2, PRIYA · 1), Sam’s commander first (KNOCK OUT, red), then his Ongoing cards and Locations, and what calling his commander would cost after. Tap KNOCK OUT: it goes gold, the bar says KNOCK OUT … Tap it: KNOCKED OUT!',
+    build: () => {
+      const s = wlTable()
+      P(s, 'p0').hand = ['wlAtrocitus#50', 'punch#80']
+      P(s, 'p1').locations = [cmdOf(s, 'p1'), 'wlQward#51']
+      P(s, 'p2').locations = ['wlLazarusPit#52']
+      return s
+    },
+    steps: [play('p0', 'wlAtrocitus#50', 600)],
+  },
+  {
+    id: 'wl-knocked', title: '79 · War of Light: your commander knocked out (W5b)', me: 'p0',
+    note: 'Your commander is in play. Sam plays Atrocitus: TAKE IT, Sam knocks your commander out (KNOCKED OUT! over the screen, CALL +2 on its place), then the news: ◀ KNOCKED OUT, stamped, with the new price.',
+    build: () => {
+      const s = wlTable('p1')
+      P(s, 'p1').hand = ['wlAtrocitus#51']
+      P(s, 'p0').locations = [cmdOf(s, 'p0')]
+      P(s, 'p2').hand = ['punch#52']; P(s, 'p3').hand = ['punch#53']
+      return s
+    },
+    steps: [play('p1', 'wlAtrocitus#51', 600)],
+  },
+  {
+    id: 'wl-lineup', title: '80 · War of Light: NEXT OUT, NEW and the Lantern Charge (W8)', me: 'p0', view: 'rack',
+    note: 'The rack: Scarecrow, there longest, hangs a dashed NEXT OUT ↓ tab and the line over the rows says it goes if nothing leaves; Carol, just dealt, says NEW. The Lantern Charge tile reads +2 Power · Surveil 1 · N left. Buy a card: the line says nothing else moves on.',
+    build: () => {
+      const s = wlTable()
+      s.wlOrder = [...s.lineUp]
+      s.logCount += 1; s.log.push({ n: s.logCount, kind: 'refill', by: '', slots: [4] })
+      return power(s, 6)
+    },
+    steps: [],
+  },
+  {
+    id: 'bn-unburied', title: '81 · The Unburied, from your discard pile (Round B 17)', me: 'p0',
+    note: 'The Unburied is in your discard pile: a gold UNBURIED › on the discard gauge, nothing in TAP. Tap the gauge: the pile sheet, WORKS FROM HERE first, with TAKE › · pay 1 card. Tap TAKE ›: pick a card to discard, The Unburied comes to your hand and you surveil 2.',
+    build: () => {
+      const s = bnTable()
+      P(s, 'p0').discard = ['bnUnburied#50', 'punch#70', 'kick#70']
+      P(s, 'p0').hand = ['punch#50', 'kick#50', 'vulnerability#50']
+      return s
+    },
+    steps: [],
+  },
+  {
+    id: 'bn-haunts', title: '82 · Your Haunts: the badge, the list, one going off (Round B 15)', me: 'p0',
+    note: 'Vandal Savage and Gentleman Ghost are in your Crypt: the Crypt count says 2 HAUNTS. Play Black Mask (a Villain): Vandal Savage’s Haunt goes off (a ring on the Crypt, HAUNT · VANDAL SAVAGE, +1 to the burst) and its ON pill lights up at the front, ✓ went off. Tap 2 HAUNTS: YOUR HAUNTS, Vandal Savage WENT OFF ✓, Gentleman Ghost READY, then the rest of your Crypt.',
+    build: () => {
+      const s = bnTable()
+      P(s, 'p0').crypt = ['bnVandalSavage#50', 'bnGentlemanGhost#50', 'kick#71']
+      P(s, 'p0').hand = ['bnBlackMask#50', 'punch#50', 'kick#50']
+      return s
+    },
+    steps: [play('p0', 'bnBlackMask#50', 800)],
+  },
   {
     id: 'wl-commander', title: '73 · War of Light: calling a commander', me: 'p0',
     note: '#283. Psycho-Pirate is your commander, waiting beside you. Three Punches make 3 Power; CALL PSYCHO-PIRATE (an ability chip in the row in front of you) spends all 3 and puts him into play. Kryb draws Despotellis and discards it (the only card in hand): its Madness gives +2 and a card, and Psycho-Pirate draws a card for a Villain discarded.',
@@ -950,6 +1008,9 @@ function wlTable(turn = 'p0'): DcState {
   s.mainDeck = WL_MAIN_DECK.flatMap(c => Array.from({ length: c.copies }, (_, i) => `${c.id}#${i}`))
   return s
 }
+
+/** pid's War of Light commander (its instance is named for its owner, wol.ts commanderOf). */
+function cmdOf(s: DcState, pid: string): string { return WL_HEROES.find(h => h.id === P(s, pid).hero)!.cmd + '#' + pid }
 
 /** The lab's table with Blackest Night shuffled in: everyone has a Crypt. */
 function bnTable(turn = 'p0'): DcState {

@@ -1623,7 +1623,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       return (
         <>
           {readInst ? <CardView card={faceOf(readInst, false)} where="IN PLAY" power={0} onBack={() => setReading(null)} /> : null}
-          <KnockSheet title={dcCard(baseId(source)).name} rule={prompt.text.replace(/^[^:]+:\s*/, '')} foes={foes} onTop={prompt.verb === 'ON TOP'} onPick={key => answer([key])} onRead={setReading} />
+          <KnockSheet title={dcCard(baseId(source)).name} rule={prompt.text.replace(/^[^:]+:\s*/, '').replace(/^./, ch => ch.toUpperCase())} foes={foes} onTop={prompt.verb === 'ON TOP'} onPick={key => answer([key])} onRead={setReading} />
         </>
       )
     }

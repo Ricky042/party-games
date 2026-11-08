@@ -84,7 +84,7 @@ export function LineUp(p: LineUpProps) {
             </div>
             <div style={{ flex: 1, display: 'flex' }}>
               <CardArt cardId={p.kickCard?.id ?? 'kick'} type="superPower" iconSize={36} style={{ width: 40, flex: 'none', borderRight: '2px solid ' + color.ink }} />
-              <div style={{ flex: 1, padding: '4px 6px', fontFamily: font.body, fontWeight: 700, fontSize: 11.5, lineHeight: 1.2 }}>{p.kickCard?.text ?? '+2 Power'}{p.kickCard?.text.includes('·') ? ' · ' : <br />}<RollingNumber value={p.kick.count} /> left</div>
+              <div style={{ flex: 1, minWidth: 0, padding: '3px 5px', fontFamily: font.body, fontWeight: 700, fontSize: p.kickCard?.text.includes('·') ? 10.5 : 11.5, lineHeight: p.kickCard?.text.includes('·') ? 1.12 : 1.2 }}>{p.kickCard?.text ?? '+2 Power'}{p.kickCard?.text.includes('·') ? ' · ' : <br />}<RollingNumber value={p.kick.count} /> left</div>
             </div>
           </div>
         ) : (

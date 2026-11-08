@@ -127,7 +127,7 @@ export function PileRail(props: { discard: number; line: number; rise: number; c
           </>
         ) : <Pips n={p.discard} line={p.line} small={tight} live />}
         <span key={on && flip?.on ? 'on' + flip.k : 'still'} className={on && flip?.on ? 'dc-anim dc-slam dc-ease-snap' : undefined}
-          style={{ ['--d' as string]: '180ms', ['--t' as string]: '440ms', ['--k' as string]: 1.6, flex: 1, minWidth: 0, fontFamily: font.body, fontWeight: 700, fontSize: 9.5, lineHeight: 1.1, letterSpacing: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginLeft: 4, ...(types ? { display: 'none' } : {}) }}>{a}<br />{b}</span>
+          style={{ ['--d' as string]: '180ms', ['--t' as string]: '440ms', ['--k' as string]: 1.6, flex: 1, minWidth: 0, ...(p.unburied ? { visibility: 'hidden' as const } : {}), fontFamily: font.body, fontWeight: 700, fontSize: 9.5, lineHeight: 1.1, letterSpacing: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginLeft: 4, ...(types ? { display: 'none' } : {}) }}>{a}<br />{b}</span>
         {p.rise && !types ? (
           <span style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, background: color.lantern, color: color.white, border: '1.5px solid ' + color.ink, borderRadius: 12,
             padding: '2px 6px', fontFamily: font.display, fontSize: 16, lineHeight: 1 }}><RiseMark size={11} />{p.rise}</span>

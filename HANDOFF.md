@@ -79,6 +79,7 @@ Built 2026-11-04 from the user's build spec (`docs/data/rework/build-spec.pdf`);
 
 ## Most recent work
 
+- **2026-11-08:** The DC pass in one changes-lab entry (#300), with lab situations for the knock-out sheet, NEXT OUT, The Unburied and the Haunts. Next: 15d; play it on phones.
 - **2026-11-08:** DC pass motion, second batch (#299): lit Haunts first in ON, pops on pills, crowns, badge and Tide tags, Madness's bounce. Next: the lab-situations commit.
 - **2026-11-08:** DC pass motion, first batch (#298): Rise, Madness, Haunt, Fallen, Line-Up moving on, knocked out, called.
 - **2026-11-08:** DC pass War of Light W5, W8 (#297): the knock-out sheet and news, NEXT OUT and NEW, the Lantern Charge line.
