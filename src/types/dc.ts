@@ -547,6 +547,8 @@ export interface DcState {
   promptCount: number
   log: DcLogEntry[]
   logCount: number
+  /** turns begun so far (the log's TURN 8, Round A 4); rooms from before it count from their first new turn */
+  turnCount?: number
   /** Old rooms only: undo snapshots once kept in the room. Undo now lives on the acting phone (DcGameScreen); a room
    *  still carrying these drops them on its next move. */
   undo?: Record<string, string>

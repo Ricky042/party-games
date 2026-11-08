@@ -79,6 +79,7 @@ Built 2026-11-04 from the user's build spec (`docs/data/rework/build-spec.pdf`);
 
 ## Most recent work
 
+- **2026-11-08:** DC pass phase 5, Round A 4 (#290): the log is design's sheet, turns numbered; the chat keeps its tabs in it.
 - **2026-11-08:** DC pass phase 5, Round A 3 (#289): the recap is a sheet from the bar, with the turn's Power.
 - **2026-11-08:** DC pass phase 5, Round A 1–2 (#288): the news sheet and NOT A SCRATCH!.
 - **2026-11-08:** DC pass phase 4 (#287): the base game's lobby, players first, with THE GAME card and the setup sheet.

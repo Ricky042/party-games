@@ -37,7 +37,21 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 289, date: '2026-11-08',
+    decision: 290, date: '2026-11-08',
+    subject: 'DC pass, Round A: the log is design\'s sheet',
+    changes: [
+      {
+        title: 'The log',
+        was: 'WHAT HAPPENED: a dark sheet of plain sentences under each turn\'s name.',
+        what: 'THE LOG hangs from under the seats: each turn a heading with its number and Power (the turn on in gold), a small line per thing with its card, whose card did it to whom, and a tag. BACK TO THE TABLE closes it.',
+        tries: [
+          { label: 'Three turns', lab: 'dc', entry: 'log-sheet', look: 'Tap LOG: PRIYA · TURN 8 gold (NOW · 3 POWER), SAM · TURN 7 with SAM’S BANE → YOU ▼ DISCARDED, BLACK MANTA ★ DEFEATED; tap a line to read its card.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 289, hash: '1d6a0ac', date: '2026-11-08',
     subject: 'DC pass, Round A: the recap is a sheet from the bar',
     changes: [
       {

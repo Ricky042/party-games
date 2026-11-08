@@ -347,8 +347,34 @@ export function logLine(st: DcState, e: DcState['log'][number]): string {
 
 // ── Reading the log: the log sheet, the panel for what was done to you, the recap of a turn ──────────────────────
 
-export interface LogRow { n: number; card?: string; line: string; by?: string }
-export interface LogTurn { n: number; title: string; rows: LogRow[] }
+export interface LogRow { n: number; card?: string; line: string; by?: string
+  /** Round A 4: the small news line's source words, sentence and result tag; whose disc goes beside the source */
+  src?: string; text?: string; tag?: ResultTag; srcBy?: string
+}
+export interface LogTurn {
+  n: number; title: string; rows: LogRow[]
+  /** Round A 4's heading: whose turn, its number (when the room counted it), the Power made (NOW · for the turn on) */
+  pid?: string; no?: number; power?: number; now?: boolean
+}
+
+/** The small news line's parts for a log row (Round A 4): what the turn's player did (PLAYED, BOUGHT…) or what their
+ *  card did to someone (SAM’S BANE → YOU, with Sam's disc), the sentence, the result tag. */
+function logNews(st: DcState, e: DcState['log'][number], turnPid: string, source: string, me: string): Pick<LogRow, 'src' | 'text' | 'tag' | 'srcBy'> {
+  const name = e.card ? anyName(e.card) : ''
+  if (e.by === turnPid) {
+    if (e.kind === 'play') {
+      // no Power: what it does instead, its first sentence (Bane · Attack: Each foe chooses and discards a card)
+      const first = e.card ? (dcCard(baseId(e.card)).text ?? '').split(/\n|(?<=\.)\s/)[0].replace(/\.$/, '') : ''
+      return { src: 'PLAYED', text: e.power ? `${name} · +${e.power} Power` : first && first.length <= 70 ? `${name} · ${first}` : name, tag: ['▶ PLAYED', 'n'] }
+    }
+    if (e.kind === 'buy' && e.card) return { src: 'BOUGHT', text: `${name} · ${dcCard(baseId(e.card)).cost} Power`, tag: ['▲ BOUGHT', 'gain'] }
+    if (e.kind === 'defeat' && e.card) { const vp = dcCard(baseId(e.card)).vp; return { src: 'DEFEATED', text: vp ? `${name} · ${vp} VP` : name, tag: ['★ DEFEATED', 'gain'] } }
+    if (e.kind === 'gain' && e.from !== 'weakness') return { src: 'GAINED', text: name, tag: ['▲ GAINED', 'gain'] }
+    return { src: source ? source.toUpperCase() : 'THEIR TURN', text: logRowLine(st, e) }
+  }
+  const who = e.by === me ? 'YOU' : (st.players[e.by]?.name ?? '').toUpperCase()
+  return { src: source ? `${source.toUpperCase()} → ${who}` : who, text: logRowLine(st, e), tag: happenedTag(e, me), ...(source ? { srcBy: turnPid } : {}) }
+}
 
 /** Kinds that say nothing to someone reading back over the game. */
 const LOG_QUIET: ReadonlySet<DcState['log'][number]['kind']> = new Set(['turn', 'refill', 'shuffle', 'cleanup', 'undo', 'end', 'pick', 'hit'])
@@ -362,21 +388,33 @@ function logRowLine(st: DcState, e: DcState['log'][number]): string {
 }
 
 /** The log by turn, newest first. What an undo took back is gone; the log holds the last 120 entries. */
-export function logTurns(st: DcState): LogTurn[] {
+export function logTurns(st: DcState, me = ''): LogTurn[] {
   const turns: LogTurn[] = []
   let cur: LogTurn | null = null
+  // the card of the turn's player that's doing things now (SAM’S BANE), for what it does to others
+  let source = ''
   for (const e of liveLog(st.log)) {
     if (e.kind === 'turn') {
       const p = st.players[e.by]
-      cur = { n: e.n, title: `${(p?.name ?? '').toUpperCase()}${p?.hero ? ' · ' + heroName(p.hero).toUpperCase() : ''}`, rows: [] }
+      cur = { n: e.n, title: `${(me && e.by === me ? 'YOU' : p?.name ?? '').toUpperCase()}${p?.hero ? ' · ' + heroName(p.hero).toUpperCase() : ''}`, rows: [], pid: e.by, ...(e.count ? { no: e.count } : {}) }
       turns.push(cur)
+      source = ''
       continue
     }
+    if (cur && e.kind === 'cleanup' && e.by === cur.pid && typeof e.power === 'number') cur.power = e.power
     if (LOG_QUIET.has(e.kind) || !cur) continue
+    // the attack says itself on the PLAYED line (Round A 4); keep only what it did
+    if (e.kind === 'attack') continue
+    if (e.kind === 'play' && e.by === cur.pid && e.card) source = `${st.players[e.by]?.name ?? ''}’s ${anyName(e.card)}`
     // a swap's card is private: its row shows no card
-    cur.rows.push({ n: e.n, line: logRowLine(st, e), ...(e.by ? { by: e.by } : {}), ...(e.card && e.kind !== 'swap' ? { card: e.card } : {}) })
+    cur.rows.push({ n: e.n, line: logRowLine(st, e), ...(e.by ? { by: e.by } : {}), ...(e.card && e.kind !== 'swap' ? { card: e.card } : {}), ...logNews(st, e, cur.pid ?? '', source, me) })
   }
-  return turns.filter(t => t.rows.length).reverse()
+  // the turn on: NOW, and the Power made so far
+  const last = turns[turns.length - 1]
+  if (last && st.turn && st.turn.pid === last.pid && !last.power) { last.now = true; last.power = st.turn.power + (st.turn.spent ?? 0) }
+  // newest first, the turns and what happened in each
+  for (const t of turns) t.rows.reverse()
+  return turns.filter(t => t.rows.length || t.now).reverse()
 }
 
 /** A news line's result tag (final_A/dc-pass, Round A 1): a word with an arrow, never colour alone. */

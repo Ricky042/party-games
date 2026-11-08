@@ -373,7 +373,8 @@ export function beginTurn(st: DcState, pid: string) {
     flashUsed: false, flashOwed: false, svDiscount: 0, topDeck: 0, highTechOwed: 0, darkKnightOwed: 0, riddler: false,
     lanternDone: false, cyborgPower: false, cyborgDraw: false, defeated: false, ending: false,
   }
-  log(st, 'turn', pid)
+  st.turnCount = (st.turnCount ?? 0) + 1
+  log(st, 'turn', pid, undefined, undefined, { count: st.turnCount })
   rulesOf(st).began?.(st, pid)
 }
 
@@ -1086,7 +1087,7 @@ export function normalizeDc(raw: unknown): DcState {
     // the Rework's Pack is 2 cards a player
     lineUp: slots(g.lineUp, g.phase === 'lobby' ? 0 : g.set === 'rework' || g.gameType === 'dcRework' ? 2 * arr(g.seatOrder).length : LINE_UP_SIZE), kicks: arr(g.kicks),
     weaknesses: arr(g.weaknesses), superVillains: arr(g.superVillains), svFaceUp: g.svFaceUp !== false, destroyed: arr(g.destroyed),
-    queue: arr(g.queue), promptCount: g.promptCount ?? 0, log: arr(g.log), logCount: g.logCount ?? 0,
+    queue: arr(g.queue), promptCount: g.promptCount ?? 0, log: arr(g.log), logCount: g.logCount ?? 0, ...(g.turnCount ? { turnCount: g.turnCount } : {}),
     ...(g.set === 'jld' ? { set: 'jld' as const, length: g.length ?? 'standard', transformZone: arr<string>(g.transformZone) } : {}),
     // the base set's options: Blackest Night (its base set revised, or as printed), the hero draft
     ...(!g.set && g.gameType !== 'dcRework' && g.gameType !== 'dcOrigins' && g.bn ? { bn: true as const } : {}),

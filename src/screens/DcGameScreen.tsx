@@ -149,7 +149,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
       {gs && gs.turn && talk.enabled ? <TalkLayer talk={talk} players={players} seatOrder={gs.seatOrder} me={me} covered={covered} /> : null}
       {talk.enabled && talk.picker.open ? <EmotePicker hero={myHero} heroName={rwTalk ? 'Your rookie' : heroName(myHero ?? '')} coolLeft={talk.picker.coolLeft} onSend={talk.picker.send} onClose={talk.picker.close}
         tab={talk.picker.tab} onTab={talk.picker.setTab} /> : null}
-      {logOpen && gs ? <LogSheet turns={logTurns(gs)} onClose={() => setLogOpen(false)}
+      {logOpen && gs ? <LogSheet turns={logTurns(gs, me)} onClose={() => setLogOpen(false)} heroOf={pid => gs.players[pid]?.hero || undefined}
         disc={rwTalk ? pid => <SeatDisc seat={Math.max(0, gs.seatOrder.indexOf(pid))} initial={(gs.players[pid]?.name ?? '?')[0].toUpperCase()} size={24} /> : undefined}
         chat={talk.enabled ? { tab: logTab, onTab: setLogTab, unread: talk.unread, pane: <ChatPane msgs={talk.chat} me={me} players={players} onSend={t => { void talk.sendChat(t) }} /> } : undefined} /> : null}
       {watch ? <MotionMonitor /> : null}

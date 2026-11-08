@@ -57,6 +57,10 @@ step as it lands (with its commit), and note anything left or asked.
   (every place Power is paid) keeps `turn.spent`, and the cleanup entry logs left + spent. Lab 25d writes a full turn
   into the log (the real one stops at Darkseid's First Appearance and Poison Ivy's show panel). Ours: more than four
   cards scroll sideways; fewer than four sit left, not spread.
+- 2026-11-08: phase 5, screen 4 (#290): the log. Open item 1 (the chat) settled as the real chat: LOG | CHAT tabs in
+  the one sheet's head (design's lab chat was a stand-in). New engine data: `turnCount`, logged on each turn entry's
+  `count` (rooms from before count from their next turn; their old turns have no number). Lab 25e writes design's
+  three turns into the log. Ours: a PLAYED line with no Power gives the card's first sentence.
 - **To ask the user:** design's frames draw a hand tile at Blackest Night's fixed size (text 12.5, a 54 picture); ours
   grows with the phone (the user's rule), so long text is cut on a six-card hand, worst at 375 × 667. Keep ours, or
   match design's size?

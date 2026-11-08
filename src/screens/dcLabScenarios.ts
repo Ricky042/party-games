@@ -302,6 +302,36 @@ export const SCENARIOS: LabScenario[] = [
     } }],
   },
   {
+    id: 'log-sheet', title: '25e · The log', me: 'p0',
+    note: 'Three turns are written into the log (yours: Green Arrow bought; Sam’s: Bane, which made you discard Kick, Poison Ivy’s Weakness to Jo, Robin and Kick bought, Black Manta defeated; Priya’s, going on). Tap LOG beside the seats: THE LOG hangs from under the seats, each turn a heading (disc, TURN N, its Power; Priya’s gold, NOW), a small news line per thing with its tag. Tap a line to read its card; BACK TO THE TABLE closes it.',
+    build: () => table('p2'),
+    steps: [{ wait: 400, run: st => {
+      const s = structuredClone(st)
+      s.log = []; s.logCount = 0
+      const add = (e: Omit<DcState['log'][number], 'n'>) => { s.logCount += 1; s.log.push({ n: s.logCount, ...e }) }
+      add({ kind: 'turn', by: 'p0', count: 6 })
+      add({ kind: 'buy', by: 'p0', card: 'greenArrow#50', from: 'lineUp', slot: 1 })
+      add({ kind: 'cleanup', by: 'p0', power: 6 })
+      add({ kind: 'turn', by: 'p1', count: 7 })
+      add({ kind: 'play', by: 'p1', card: 'bane#51', power: 2 })
+      add({ kind: 'attack', by: 'p1', card: 'bane' })
+      add({ kind: 'discard', by: 'p0', card: 'kick#50', from: 'hand' })
+      add({ kind: 'play', by: 'p1', card: 'poisonIvy#51', power: 1 })
+      add({ kind: 'attack', by: 'p1', card: 'poisonIvy' })
+      add({ kind: 'gain', by: 'p3', card: 'weakness#6', from: 'weakness' })
+      add({ kind: 'buy', by: 'p1', card: 'robin#50', from: 'lineUp', slot: 2 })
+      add({ kind: 'buy', by: 'p1', card: 'kick#15', from: 'kick' })
+      add({ kind: 'defeat', by: 'p1', card: 'blackManta#0' })
+      add({ kind: 'cleanup', by: 'p1', power: 11 })
+      add({ kind: 'turn', by: 'p2', count: 8 })
+      add({ kind: 'play', by: 'p2', card: 'punch#52', power: 1 })
+      add({ kind: 'play', by: 'p2', card: 'kick#52', power: 2 })
+      s.turnCount = 8
+      s.turn = { ...(s.turn as NonNullable<DcState['turn']>), pid: 'p2', power: 3, spent: 0 }
+      return s
+    } }],
+  },
+  {
     id: 'gain-watched', title: '25c · Sam gains from the Line-Up', me: 'p0',
     note: 'Sam plays Dark Knight, which gains every Equipment in the Line-Up: Utility Belt and the Batmobile fly from their rows to his seat as cards, upright, not as the rows squeezed sideways.',
     build: () => { const s = table('p1'); P(s, 'p1').hand = ['darkKnight#51']; s.lineUp[1] = 'batmobile#51'; return s },

@@ -34,11 +34,14 @@ function RowArt({ inst, edge = color.card, dot = color.mutedOnInk }: { inst?: st
 }
 
 /** The log itself: newest turn first, a row per thing that happened; a row with a card opens it. */
-export function LogRows({ turns, onCard, light, disc }: { turns: LogTurn[]; onCard: (inst: string) => void; light?: boolean
+export function LogRows({ turns, onCard, light, disc, heroOf }: { turns: LogTurn[]; onCard: (inst: string) => void; light?: boolean
   /** the Rework: the player's seat disc beside each row, in place of the card's picture */
-  disc?: (pid: string) => React.ReactNode }) {
+  disc?: (pid: string) => React.ReactNode
+  /** a player's hero, for the discs on design's lines (Round A 4) */
+  heroOf?: (pid: string) => string | undefined }) {
   const t = useTone(light)
   if (!turns.length) return <div style={{ padding: 24, textAlign: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 14, color: t.dot }}>Nothing has happened yet.</div>
+  if (!disc && heroOf) return <NewsLogRows turns={turns} onCard={onCard} heroOf={heroOf} />
   return (
     <>
       {turns.map(turn => (
@@ -64,14 +67,80 @@ export function LogRows({ turns, onCard, light, disc }: { turns: LogTurn[]; onCa
   )
 }
 
-/** The log as its own sheet, from the LOG button beside the seats, on any screen. */
-export function LogSheet({ turns, onClose, chat, disc }: { turns: LogTurn[]; onClose: () => void
+/** The log as design draws it (final_A/dc-pass, Round A 4): each turn a heading (their disc, name, TURN N, the Power
+ *  made; the turn on is gold, NOW), then the small news line per thing: a 34 × 48 card, what (PLAYED, BOUGHT, or
+ *  SAM’S BANE → YOU with Sam's disc), the sentence, the result tag. A row with a card opens it. */
+function NewsLogRows({ turns, onCard, heroOf }: { turns: LogTurn[]; onCard: (inst: string) => void; heroOf: (pid: string) => string | undefined }) {
+  return (
+    <>
+      {turns.map(turn => {
+        const hero = turn.pid ? heroOf(turn.pid) : undefined
+        const who = turn.title.split(' · ')[0]
+        return (
+          <div key={turn.n} style={{ display: 'flex', flexDirection: 'column' }}>
+            <div style={{ position: 'sticky', top: -1, zIndex: 1, display: 'flex', alignItems: 'center', gap: 7, height: 32, marginTop: 4, flex: 'none',
+              ...(turn.now ? { background: color.gold, margin: '4px -10px 0', padding: '0 10px', borderTop: '2px solid ' + color.ink, borderBottom: '2px solid ' + color.ink } : { background: color.card }) }}>
+              {hero ? <span style={{ display: 'inline-flex', flex: 'none' }}><HeroDisc hero={hero as HeroId} size={24} /></span> : null}
+              <span style={{ fontFamily: font.display, fontSize: 18, letterSpacing: '.03em', lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: color.ink }}>{who}{turn.no ? ' · TURN ' + turn.no : ''}</span>
+              {turn.power !== undefined ? <span style={{ marginLeft: 'auto', flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 11.5, whiteSpace: 'nowrap', color: turn.now ? color.ink : color.muted }}>{turn.now ? 'NOW · ' : ''}{turn.power} POWER</span> : null}
+            </div>
+            {turn.rows.map(r => {
+              const by = r.srcBy ? heroOf(r.srcBy) : undefined
+              return (
+                <NewsLine key={r.n} small card={r.card ? faceOf(baseId(r.card)) : undefined} {...(by ? { hero: by } : {})} source={r.src ?? ''} text={r.text ?? r.line}
+                  {...(r.tag ? { tag: r.tag } : {})} {...(r.card ? { onPress: () => onCard(r.card!) } : {})} />
+              )
+            })}
+          </div>
+        )
+      })}
+    </>
+  )
+}
+
+/** The log as its own sheet, from the LOG button beside the seats, on any screen. With heroOf, design's (Round A 4):
+ *  a cream sheet from under the seats, THE LOG · Newest first · ×, the lines, BACK TO THE TABLE in the bar; table
+ *  talk keeps its LOG | CHAT tabs in the sheet's head (final_A/dc-chat: the log and the chat are one sheet). */
+export function LogSheet({ turns, onClose, chat, disc, heroOf }: { turns: LogTurn[]; onClose: () => void
   disc?: (pid: string) => React.ReactNode
+  heroOf?: (pid: string) => string | undefined
   /** table talk (final_A/dc-chat §5): the sheet gains LOG | CHAT tabs, light by day, from the strip's bottom + 8 */
   chat?: { tab: 'log' | 'chat'; onTab: (t: 'log' | 'chat') => void; unread: number; pane: React.ReactNode } }) {
   const t = useTone(!!chat)
   const [reading, setReading] = useState<string | null>(null)
+  const [top, setTop] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const el = document.querySelector('[data-dc="logButton"]')
+    setTop(el ? Math.round(el.getBoundingClientRect().bottom + 4) : 0)
+  }, [])
   if (reading) return <div style={{ position: 'fixed', inset: 0, zIndex: 64 }}><CardView card={faceOf(reading, false)} where="FROM THE LOG" power={0} onBack={() => setReading(null)} /></div>
+  if (heroOf && !disc) {
+    if (top === null) return null
+    const x = <button onClick={onClose} aria-label="Close" style={{ width: 44, height: 44, flex: 'none', border: 0, background: 'transparent', color: color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 24, cursor: 'pointer' }}>×</button>
+    return (
+      <div style={{ position: 'fixed', inset: 0, zIndex: 63 }}>
+        <div aria-hidden onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(43,33,25,.72)' }} />
+        <div role="dialog" aria-label={chat?.tab === 'chat' ? 'Chat' : 'The log'} className="dc-anim dc-rise dc-ease-out"
+          style={{ position: 'absolute', left: 0, right: 0, top, bottom: 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 76px)', background: color.card, color: color.ink,
+            border: '2.5px solid ' + color.ink, borderBottom: 0, borderRadius: '12px 12px 0 0', boxShadow: '0 -3px 0 ' + color.ink, padding: '6px 10px 0', display: 'flex', flexDirection: 'column', overflow: 'hidden', ...mo({ '--d': '220ms', '--y': '-24px' }) }}>
+          <div style={{ flex: 'none', height: 44, display: 'flex', alignItems: 'center', gap: 8 }}>
+            {chat ? <div style={{ flex: 1, minWidth: 0 }}><LogChatTabs tab={chat.tab} onTab={chat.onTab} unread={chat.unread} /></div> : <span style={{ fontFamily: font.display, fontSize: 24, letterSpacing: '.04em', lineHeight: 1 }}>THE LOG</span>}
+            {chat?.tab !== 'chat' ? <span style={{ marginLeft: chat ? 0 : 'auto', flex: 'none', fontFamily: font.body, fontWeight: 600, fontSize: 12, color: color.muted, whiteSpace: 'nowrap' }}>Newest first</span> : null}
+            {x}
+          </div>
+          {chat?.tab === 'chat' ? chat.pane : (
+            <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative' }}>
+              <div style={{ height: '100%', overflowY: 'auto', paddingBottom: 24 }}>
+                <LogRows turns={turns} onCard={setReading} light heroOf={heroOf} />
+              </div>
+              <div aria-hidden style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 40, background: 'linear-gradient(to top, ' + color.card + ', rgba(246,238,219,0))', pointerEvents: 'none' }} />
+            </div>
+          )}
+        </div>
+        <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 1, padding: '0 12px' }}><BottomBar><PrimaryButton onPress={onClose}>BACK TO THE TABLE</PrimaryButton></BottomBar></div>
+      </div>
+    )
+  }
   const ink = chat ? t.text : color.card
   const close = <button onClick={onClose} aria-label="Close" style={{ width: 44, height: 44, flex: 'none', border: '2px solid ' + ink, borderRadius: '50%', background: 'transparent', color: ink, fontFamily: font.body, fontWeight: 700, fontSize: 20, cursor: 'pointer' }}>✕</button>
   return (
