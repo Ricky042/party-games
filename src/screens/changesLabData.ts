@@ -37,7 +37,20 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 281, date: '2026-11-08',
+    decision: 282, date: '2026-11-08',
+    subject: 'DC: War of Light: unique cards, not copies; a Black Lantern in every colour',
+    changes: [
+      {
+        title: 'Unique cards, and Black Lanterns in every colour',
+        was: 'The extra Madness and Fallen came as more copies (a third Fear Gas, a second Bleez), and every Black Lantern front but one was Red.',
+        what: 'Eight new single cards carry Madness (11 cards) and Fallen (9) instead; the nine Black Lantern fronts are one per colour, each with its colour\'s kind of effect. 150 cards, 121 designs.',
+        tries: [{ label: 'The lobby', lab: 'dc', entry: 'wl-lobby', look: 'The War of Light tile says 150 CARDS · 12 HEROES.' }],
+        links: [{ label: 'The whole set', href: 'https://claude.ai/artifact/V5siyXXurQRdNV4PjHZkJk', look: 'Black Lantern sides: nine, one front per colour. Every card: filter Madness or Fallen to see the new cards.' }],
+      },
+    ],
+  },
+  {
+    decision: 281, hash: '01b6f31', date: '2026-11-08',
     subject: 'DC: War of Light\'s line-up moves on; more Madness, Fallen and Black Lanterns',
     changes: [
       {

@@ -8,12 +8,12 @@ https://claude.ai/artifact/V5siyXXurQRdNV4PjHZkJk (built by `node tools/wol/buil
 
 ## The set
 
-- **Main deck:** 113 designs, 149 cards (`WL_MAIN_DECK`). Starters, Kicks and Weaknesses are the base set's.
+- **Main deck:** 121 designs, 150 cards; most cards are single, none added since #282 has more than one copy (`WL_MAIN_DECK`). Starters, Kicks and Weaknesses are the base set's.
 - **Super-Villains:** eight. Black Hand starts face up on top; the other seven are shuffled under him. Each First
   Appearance hits every player.
 - **Heroes:** twelve, two for each main Corps; drafted (players + 1 on the rack) or dealt.
-- **Black Lantern sides:** eight heroes (seven Red: Ice, Blue Beetle, Dove, Elongated Man, Hawk, Firestorm, Martian
-  Manhunter; one White: Superman of Earth-2) flip into their
+- **Black Lantern sides:** nine heroes, one in each colour (#282: Firestorm Yellow, Martian Manhunter Black, Hawk Red,
+  Superman of Earth-2 White, Elongated Man Blue, Dove Violet, Blue Beetle Orange, Ice Indigo, Jade Green) flip into their
   owner's hand as their Black Lantern side when destroyed. A card that brings one back from the Crypt brings the hero.
 - **The Crypt:** each player's destroyed cards stay theirs, face up, and score. A Weakness destroyed goes back to its
   stack. Cards destroyed from the Line-Up or the main deck go to the destroyed pile.
@@ -40,11 +40,11 @@ Spectre and The Anti-Monitor destroy any in play.
 ## Keywords
 
 - **Madness —** when this is discarded from your hand during your turn, this happens. Not from the deck. Yellow's,
-  and Dark Summons in Black (Rise's discard sets it off), 10 cards.
+  Dark Summons and Scar in Black (Rise's discard sets them off), Firestorm, 11 cards.
 - **Rise.** On your turn, discard a card from your hand to play this from your discard pile; then it's destroyed.
   Gentleman Ghost rises with no discard; Black Central Battery gives Rise to the cards in your pile costing 3 or less.
-- **Fallen —** when this card is destroyed, this happens. On any turn; Power counts only on your own. Red's, and two
-  White cards (Martyr's Light: back from the Crypt), 9 cards.
+- **Fallen —** when this card is destroyed, this happens. On any turn; Power counts only on your own. Red's, Martyr's
+  Light in White (back from the Crypt) and Fatal Devotion in Violet (fills the pile), 9 cards.
 - **Reborn —** when this card comes back from your Crypt (to your hand or the top of your deck), this happens.
 - **Surveil N.** Blackest Night's.
 - **Tide N —** if N or more cards went from your deck into your discard pile this turn, this also happens.

@@ -64,13 +64,14 @@ function randomAnswer(pr: DcPrompt, r: () => number): DcAnswer {
 }
 
 describe('War of Light: the cards', () => {
-  it('ids start with wl and never repeat; 8 Super-Villains, 12 heroes, 8 Black Lantern backs naming their fronts', () => {
+  it('ids start with wl and never repeat; 8 Super-Villains, 12 heroes, 9 Black Lantern backs (one front in each colour) naming their fronts', () => {
     const all = [...WL_MAIN_DECK, ...WL_BACKS, ...WL_SUPER_VILLAINS]
     expect(new Set(all.map(c => c.id)).size).toBe(all.length)
     for (const c of all) expect(c.id.startsWith('wl')).toBe(true)
     expect(WL_SUPER_VILLAINS).toHaveLength(8)
     expect(WL_HEROES).toHaveLength(12)
-    expect(WL_BACKS).toHaveLength(8)
+    expect(WL_BACKS).toHaveLength(9)
+    expect(new Set(WL_BACKS.map(b => dcCard(b.blFront!).wl!.colour)).size).toBe(9)
     for (const b of WL_BACKS) expect(dcCard(b.blFront!).blBack).toBe(b.id)
     expect(WL_MAIN_DECK.reduce((n, c) => n + c.copies, 0)).toBeLessThanOrEqual(200)
   })

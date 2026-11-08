@@ -28,8 +28,8 @@ from one Corps into another:
   the pile when it's shuffled);
 - Orange (avarice), Indigo (compassion) and Green (will) are general colours.
 
-**Real content:** the full set is at https://claude.ai/artifact/V5siyXXurQRdNV4PjHZkJk (113 designs, 149 cards, 8
-Super-Villains, 12 heroes, 8 Black Lantern sides), with every card's text. The keyword rules:
+**Real content:** the full set is at https://claude.ai/artifact/V5siyXXurQRdNV4PjHZkJk (121 designs, 150 cards, 8
+Super-Villains, 12 heroes, 9 Black Lantern sides, one front in each colour), with every card's text. The keyword rules:
 - Madness — when this is discarded from your hand during your turn, this happens. (Blackest Night's tag; from the
   hand only now.)
 - Rise. (Blackest Night's tag and beat.)
