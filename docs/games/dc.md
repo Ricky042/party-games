@@ -153,6 +153,8 @@ drawing (`art.ts`) for a card without one. The pictures are generated locally an
 
 ## Motion
 
+**The pass's beats (#298, MOTION_ROUNDS_AB.md and MOTION_ROUND_W.md):** Rise now rises big into the middle on a violet beam with RISE!, holds about a second, then lands on its table slot (1900 ms; the next beats wait). `madness` entries slam MADNESS! over the pile (×2 for a second) and fly the card's tag to the burst. `ongoing` entries from your Crypt: a Haunt rings the Crypt count, floats HAUNT · name and a +1 to the burst; a Fallen card slams FALLEN! over the Crypt with its ink tag. `sweep` flies the oldest Line-Up card to the main deck. A commander destroyed is KNOCKED OUT! with CALL +2 on its place; a commander played is CALLED! (dim, big in the middle, back into its place; a pop on the crown elsewhere). The Tide chip pops on each change and a Delirium type mark pops as it fills.
+
 From Claude Design's second round, `final_A/dc-motion/HANDOFF_DC_MOTION.md` (the event table, the order beats play
 in, what to check). `src/components/dc/motion/` is the layer: `useDcMotion` (in `DcGameScreen`, wrapping `DcGameBody`
 in `MotionRoot`) measures every element marked `data-dc` after each render, reads the log entries this phone hasn't

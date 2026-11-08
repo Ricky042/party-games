@@ -120,7 +120,7 @@ export function PileRail(props: { discard: number; line: number; rise: number; c
             <span style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
               <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, lineHeight: 1, letterSpacing: '.03em', whiteSpace: 'nowrap' }}>{a}</span>
               <span style={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                {PILE_TYPES.map(t => <span key={t} data-dc={'type:' + t} style={{ display: 'inline-flex' }}><TypeMark type={t} size={13} missing={!types.includes(t)} /></span>)}
+                {PILE_TYPES.map(t => <span key={t + (types.includes(t) ? '+' : '-')} data-dc={'type:' + t} className={types.includes(t) ? 'dc-anim dc-pop dc-ease-snap' : undefined} style={{ display: 'inline-flex', ['--d' as string]: '160ms' } as React.CSSProperties}><TypeMark type={t} size={13} missing={!types.includes(t)} /></span>)}
               </span>
             </span>
             <RiseBadge n={p.rise} />

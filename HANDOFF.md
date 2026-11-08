@@ -79,6 +79,7 @@ Built 2026-11-04 from the user's build spec (`docs/data/rework/build-spec.pdf`);
 
 ## Most recent work
 
+- **2026-11-08:** DC pass motion, first batch (#298): Rise, Madness, Haunt, Fallen, Line-Up moving on, knocked out, called.
 - **2026-11-08:** DC pass War of Light W5, W8 (#297): the knock-out sheet and news, NEXT OUT and NEW, the Lantern Charge line.
 - **2026-11-08:** DC pass Round B built (#296): Rise, Crypt shelves, the draft rack, Madness, Haunts, The Unburied. Lab situations and shots in a later commit.
 - **2026-11-08:** Cards shown go by themselves (#295); hand tiles keep growing.

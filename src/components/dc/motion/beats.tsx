@@ -13,6 +13,7 @@ import { color as tokenColor, night as nightTone } from '../tokens'
 import { whenDiscarded } from '../BnViews'
 import { T, ms } from './timing'
 import { viewH, viewW } from '../../../design/simulate'
+import { wlCommander } from '../../../data/dcWolCards'
 
 export interface PlanCtx {
   root: HTMLElement | null
@@ -930,6 +931,8 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
     let len = 0
     switch (e.kind) {
       case 'play': {
+        // W6: a commander called: big, CALLED!, then back into its place
+        if (e.card && wlCommander(e.card.split('#')[0])) { len = calledBeat(b, e); break }
         const at = risenAt.get(e.card ?? '')
         const dies = !!at && events.some(x => x.kind === 'destroy' && x.card === e.card && x.n > e.n)
         len = play(b, e, at ? { at, hold: dies ? RISEN_SITS + 20 : 0 } : undefined)
@@ -938,7 +941,7 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
       }
       case 'buy': len = events.some(x => x.kind === 'defeat' && x.card === e.card) ? 0 : buy(b, e); break
       case 'gain': len = gain(b, e); break
-      case 'destroy': len = destroy(b, e, risenLanded.has(e.card ?? '')); break
+      case 'destroy': len = e.card && wlCommander(e.card.split('#')[0]) ? knockedOut(b, e) : destroy(b, e, risenLanded.has(e.card ?? '')); break
       case 'attack': len = attack(b, e); break
       case 'defend': len = defend(b, e); break
       case 'hit': len = hitBeat(b, e); break
@@ -960,6 +963,9 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
       case 'show': len = showBeat(b, events, e, shownN); break
       case 'discard': case 'topdeck': len = leaveHand(b, e); break
       case 'replay': len = riseBeat(b, e, risenAt); break
+      case 'madness': len = madnessBeat(b, e, events.filter(x => x.kind === 'madness' && x.n < e.n).length); break
+      case 'ongoing': len = hauntBeat(b, e); break
+      case 'sweep': len = sweepBeat(b, e); break
       case 'seal': { const all = events.filter(x => x.kind === 'seal' && x.by === e.by); len = sealBeat(b, e, all.indexOf(e), all.length); break }
       case 'surge': len = surgeBeat(b, e); break
       case 'return': len = returnBeat(b, e); break
@@ -1036,12 +1042,18 @@ function riseBeat(b: Beat, e: DcMotionEntry, risenAt: Map<string, Box>) {
   if (inst && e.by === c.me && pile && slot) {
     const variant = slot.w > 120 ? 'tile' : 'mini'
     const glow = <div style={{ position: 'absolute', inset: -3, border: '3px solid ' + tokenColor.lanternLight, borderRadius: 6, boxShadow: '0 0 16px ' + tokenColor.lanternLight, pointerEvents: 'none' }} />
+    // MOTION_ROUNDS_AB 11, steps 3–4: the beam, the card big in the middle with RISE! (held ~1 s to read), then the slot
+    const w = Math.min(240, viewW() * 0.6), mid = boxAt({ x: viewW() / 2, y: viewH() * 0.42 }, w, Math.round(w * 1.4))
+    b.ghost(0, 1300, <div className="dc-anim dc-fade-in" style={{ position: 'absolute', inset: 0, background: 'rgba(43,33,25,.45)', ['--d' as string]: '200ms' }} />)
+    b.ghost(0, 1300, <div className="dc-anim dc-unroll dc-ease-out" style={{ position: 'absolute', left: centre(pile).x - 45, width: 90, top: mid.y, height: pile.y - mid.y + pile.h / 2, transformOrigin: 'bottom', background: 'linear-gradient(to top, ' + tokenColor.lanternLight + ', transparent)', opacity: 0.7, ['--d' as string]: '300ms' }} />)
     b.ghost(0, 700, <Ring at={centre(pile)} size={90} tone="mystic" dur={480} />)
-    b.ghost(60, 900, <Sfx text="RISE!" at={top(pile)} size={34} rb={-8} />)
-    b.ghost(140, 480, <FlyingCard card={c.face(inst)} variant={variant} from={small(pile)} to={slot} mode="in" dur={460} lift={50} r0={-10} ease="out">{glow}</FlyingCard>)
-    b.ghost(600, 400, <HeldCard card={c.face(inst)} variant={variant} box={slot} squash>{glow}</HeldCard>)
+    b.ghost(120, 540, <FlyingCard card={c.face(inst)} variant="full" from={small(pile)} to={mid} mode="in" dur={520} lift={30} r0={-8} ease="out">{glow}</FlyingCard>)
+    b.ghost(640, 680, <HeldCard card={c.face(inst)} variant="full" box={mid}>{glow}</HeldCard>)
+    b.ghost(600, 900, <Sfx text="RISE!" at={{ x: mid.x + mid.w, y: mid.y + 30 }} size={46} rb={-8} />)
+    b.ghost(1300, 460, <FlyingCard card={c.face(inst)} variant={variant} from={mid} to={slot} mode="in" dur={440} lift={0} ease="in" />)
+    b.ghost(1740, 300, <HeldCard card={c.face(inst)} variant={variant} box={slot} squash>{glow}</HeldCard>)
     risenAt.set(inst, slot)
-    return 980
+    return 1900
   }
   const card = inst ? findPrefix(c.now, 'table:' + inst + '@')?.[1] : undefined
   if (!card) return 0
@@ -1077,4 +1089,87 @@ function leaveHand(b: Beat, e: DcMotionEntry) {
   const wd = e.kind === 'discard' && e.by === c.me ? whenDiscarded(inst.split('#')[0]) : undefined
   if (wd) { b.ghost(300, 900, <FloatTag text={wd} at={top(to)} />); return 820 }
   return 460
+}
+
+// ── The pass's beats (final_A/dc-pass MOTION_ROUNDS_AB.md 11, 14, 15; MOTION_ROUND_W.md W7, W11) ──
+
+/** 14 · Madness: once the card has landed in your pile, MADNESS! slams over it and a red tag (the card and what it
+ *  gives) flies from the pile to the burst. Two in a row: the second pops ×2 rather than a second word. */
+function madnessBeat(b: Beat, e: DcMotionEntry, nth: number) {
+  const c = b.c
+  const pile = c.now.get(A.discard)
+  if (!pile || !e.card) return 0
+  const at = 420 + nth * 560
+  b.kick(at, A.discard, 'pop', 200, 'snap')
+  b.ghost(at + 60, 900, <Sfx text={nth ? 'MADNESS! ×2' : 'MADNESS!'} at={top(pile)} size={nth ? 30 : 38} rb={-8} />)
+  const burst = c.now.get(A.burst)
+  if (burst && e.by === c.me) {
+    b.ghost(at + 300, 520, <TravelTag text={c.face(e.card).name.toUpperCase() + ' · MADNESS'} from={centre(pile)} to={centre(burst)} dur={320} />)
+    b.kick(at + 620, A.burst, 'pop', 200, 'snap')
+  }
+  return at + 820
+}
+
+/** 15 · A Haunt goes off: a lantern ring round your Crypt count and the Haunt rising off it, then its +N tag to the
+ *  burst; a card in play going off (an Ongoing Location) pops where it is. */
+function hauntBeat(b: Beat, e: DcMotionEntry) {
+  const c = b.c
+  if (!e.card || e.by !== c.me) return 0
+  const crypt = c.now.get('crypt')
+  const text = c.face(e.card).text ?? ''
+  // W1 · Fallen: the card is in your Crypt; FALLEN! over it and its ink tag to the burst
+  if (crypt && /Fallen —/.test(text)) {
+    b.ghost(160, 520, <Ring at={centre(crypt)} size={crypt.w * 1.1} tone="gold" dur={520} />)
+    b.ghost(680, 900, <Sfx text="FALLEN!" at={top(crypt)} size={38} rb={-8} />)
+    const burst = c.now.get(A.burst)
+    if (burst) b.ghost(880, 420, <TravelTag text={c.face(e.card).name.toUpperCase()} from={centre(crypt)} to={centre(burst)} dur={320} dark />)
+    return 1200
+  }
+  const haunt = /Haunt —/.test(text)
+  if (!crypt || !haunt) return 0
+  b.ghost(0, 520, <Ring at={centre(crypt)} size={crypt.w * 1.1} tone="mystic" dur={400} />)
+  b.ghost(0, 700, <FloatTag text={'HAUNT · ' + c.face(e.card).name.toUpperCase()} at={top(crypt)} />)
+  b.kick(0, 'crypt', 'pop', 200, 'snap')
+  const burst = c.now.get(A.burst)
+  if (burst) b.ghost(360, 420, <TravelTag text="+1" from={centre(crypt)} to={centre(burst)} dur={320} />)
+  return 700
+}
+
+/** W11 · The Line-Up moves on: the oldest card leaves toward the main deck; the refill prints the new one in. */
+function sweepBeat(b: Beat, e: DcMotionEntry) {
+  const c = b.c
+  if (!e.card || e.slot === undefined) return 0
+  const from = c.prev.get(A.lineUp(e.slot))
+  const to = c.now.get(A.mainDeck) ?? c.now.get(A.kick)
+  if (!from) return 0
+  if (to) b.ghost(0, 520, <FlyingCard card={c.face(e.card)} variant={from.w > 150 ? 'row' : 'mini'} from={from} to={small(to)} mode="out" dur={480} lift={20} />)
+  b.ghost(0, 900, <FloatTag text="NEXT OUT" at={top(from)} dark />)
+  return 520
+}
+
+/** W7 · Your commander is knocked out: KNOCKED OUT! over the screen and the +2 on its place. */
+function knockedOut(b: Beat, e: DcMotionEntry) {
+  const c = b.c
+  const mid = { x: viewW() / 2, y: viewH() * 0.4 }
+  b.ghost(0, 1100, <Sfx text="KNOCKED OUT!" at={mid} size={48} rb={-8} out={900} />)
+  const place = c.now.get('cmd')
+  if (place) b.ghost(400, 900, <FloatTag text="CALL +2" at={top(place)} />)
+  return e.by === c.me ? 1100 : 600
+}
+
+/** W6 · Calling your commander: dim, it grows out of its place to the middle, CALLED!, holds, then back to its place.
+ *  Other phones: their crown pops. */
+function calledBeat(b: Beat, e: DcMotionEntry) {
+  const c = b.c
+  if (!e.card) return 0
+  if (e.by !== c.me) { b.kick(0, A.seat(e.by), 'pop', 160, 'snap'); return 300 }
+  const place = c.now.get('cmd') ?? c.prev.get('cmd')
+  const w = Math.min(230, viewW() * 0.58), mid = boxAt({ x: viewW() / 2, y: viewH() * 0.42 }, w, Math.round(w * 1.4))
+  b.ghost(0, 1560, <div className="dc-anim dc-fade-in" style={{ position: 'absolute', inset: 0, background: 'rgba(43,33,25,.5)', ['--d' as string]: '200ms' }} />)
+  if (place) b.ghost(90, 440, <FlyingCard card={c.face(e.card)} variant="full" from={place} to={mid} mode="in" dur={420} lift={20} ease="out" />)
+  b.ghost(510, 690, <HeldCard card={c.face(e.card)} variant="full" box={mid} />)
+  b.ghost(300, 1000, <Sfx text="CALLED!" at={{ x: mid.x + mid.w * 0.8, y: mid.y + 20 }} size={46} rb={-8} />)
+  if (place) b.ghost(1200, 380, <FlyingCard card={c.face(e.card)} variant="full" from={mid} to={place} mode="out" dur={360} lift={0} />)
+  if (place) b.kick(1560, 'cmd', 'squash', 200, 'snap')
+  return 1760
 }

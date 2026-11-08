@@ -116,7 +116,7 @@ function TableBand({ cards, power, compact, watching, note, bought, medal, tide 
 /** Tide's chip under the Power burst (W7): two waves, the count, INTO YOUR PILE / THIS TURN; tide blue, gold when met. */
 function TideChip({ n, on }: { n: number; on: boolean }) {
   return (
-    <div data-dc="tide" aria-label={`${n} into your pile this turn`} style={{ position: 'absolute', right: 10, bottom: 8, height: 26, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '0 7px 0 5px', boxSizing: 'border-box',
+    <div key={n + (on ? 'on' : '')} className={n ? 'dc-anim dc-pop dc-ease-snap' : undefined} data-dc="tide" aria-label={`${n} into your pile this turn`} style={{ ['--d' as string]: '200ms', position: 'absolute', right: 10, bottom: 8, height: 26, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '0 7px 0 5px', boxSizing: 'border-box',
       background: on ? color.gold : WL_TAG.tide, color: on ? color.ink : color.white, border: '2px solid #000', borderRadius: 13, zIndex: 3 }}>
       <TideMark size={14} color={on ? color.ink : color.white} />
       <b style={{ fontFamily: font.display, fontWeight: 400, fontSize: 18, lineHeight: 1 }}>{n}</b>
