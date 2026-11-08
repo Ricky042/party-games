@@ -37,7 +37,23 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 286, date: '2026-11-08',
+    decision: 287, date: '2026-11-08',
+    subject: 'DC pass: the base game\'s lobby, players first, and the setup sheet',
+    changes: [
+      {
+        title: 'The lobby, players first',
+        was: 'The lobby was a shelf of set tiles and switches with small seats in two columns.',
+        what: 'One big seat per player with a coloured disc and status, the open seat dashed, the room code beside the title. Every setting is folded into THE GAME, an ink card with a tag per choice; the host\'s CHANGE › opens the setup sheet with the game, the cards and the table\'s switches.',
+        tries: [
+          { label: 'War of Light', lab: 'dc', entry: 'wl-lobby', look: 'THE GAME: WAR OF LIGHT (its mark), COMMANDER DRAFT, OPEN ROOM. CHANGE ›: Blackest Night greyed (Can’t be played with War of Light), War of Light ticked; DONE closes it.' },
+          { label: 'Blackest Night', lab: 'dc', entry: 'bn-lobby', look: 'THE GAME: BASE GAME, + BLACKEST NIGHT, REVISED CARDS, HERO DRAFT, OPEN ROOM. CHANGE ›: BASE SET CARDS with REVISED | PRINTED indented under Blackest Night.' },
+          { label: 'A guest', lab: 'dc', entry: 'bn-lobby-guest', look: 'THE GAME says The host sets this; the tray says Waiting for the host to start.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 286, hash: '78b6b7c', date: '2026-11-08',
     subject: 'DC pass: the TAP and ON pill bars, and War of Light\'s commander place',
     changes: [
       {

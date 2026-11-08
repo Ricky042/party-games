@@ -1,9 +1,9 @@
 # DC Deck-Building: War of Light
 
 Our own set for the DC Deck-Building Game (#280): the Lantern Corps at war. It is a set of its own, played on the base
-set's rules (`docs/games/dc.md`) in place of the base set's main deck. In the lobby it is the third tile on the base
-game's shelf, in the slot kept for Task Force X; it and Blackest Night take each other out, and adding it turns HERO
-DRAFT on. Its full card list, with the colours, keywords, balance, saturation and commanders, is the artifact
+set's rules (`docs/games/dc.md`) in place of the base set's main deck. In the lobby's setup sheet it is ticked under THE CARDS,
+in the slot kept for Task Force X; it and Blackest Night grey each other out, and adding it turns the draft on (shown as
+COMMANDER DRAFT, and WAR OF LIGHT on THE GAME card: W9, #287). Its full card list, with the colours, keywords, balance, saturation and commanders, is the artifact
 https://claude.ai/artifact/V5siyXXurQRdNV4PjHZkJk (built by `node tools/wol/build.mjs`, republished with each change).
 
 ## The set (#283)

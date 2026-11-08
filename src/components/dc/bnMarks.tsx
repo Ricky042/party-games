@@ -95,3 +95,13 @@ export function HauntMark({ size = 14, fill = '#f6eedb' }: { size?: number; fill
     </svg>
   )
 }
+
+/** The REVISED mark (final_A/dc-pass, Round B 10): a violet disc with a white R. */
+export function RevisedMark({ size = 12 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden style={{ flex: 'none' }}>
+      <circle cx="12" cy="12" r="10" fill={color.lantern} stroke={color.ink} strokeWidth={2} />
+      <path d="M9 17.5v-11h3.4a3.1 3.1 0 0 1 0 6.2H9m3.6 0 3.2 4.8" fill="none" stroke={color.white} strokeWidth={2.3} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}

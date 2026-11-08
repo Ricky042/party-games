@@ -14,6 +14,8 @@ import { useIsAway } from '../design/roomCodeContext'
 import { CHIP_TEXT, useListing } from '../components/openRooms/Listing'
 import { LanternRingMark } from '../components/dc/bnMarks'
 import { viewH } from '../design/simulate'
+import { PlayersFirstLobby, SetupSheet } from '../components/dc/DcLobbyPass'
+import { BN_REVISED } from '../data/dcBnRevised'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -27,6 +29,8 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
   const { dcGameState: gs, dcAmHost, myPlayerId, updateRoomPaths, leaveGame, closeRoom } = game
   const [confirming, setConfirming] = useState<'leave' | 'close' | null>(null)
   const [error, setError] = useState<string | undefined>()
+  // the setup sheet (Round B 10a2), the host's
+  const [setupOpen, setSetupOpen] = useState(false)
   const isAway = useIsAway()
   const listing = useListing()
   if (!gs) return null
@@ -83,6 +87,40 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
             onConfirm={async () => { const k = confirming; setConfirming(null); await (k === 'close' ? closeRoom() : leaveGame()) }} />
         )}
       </RwTheme>
+    )
+  }
+
+  // The base game (Blackest Night, War of Light): players first, THE GAME card and the setup sheet (final_A/dc-pass,
+  // Round B 10a–10b2, Round W W9a–b). Justice League Dark and Origins keep the lobby below.
+  if (!jld && !origins) {
+    const listed = listing?.state === 'on'
+    const g = { bn: !!gs.bn, wol: !!gs.wol, printed: !!gs.bnPrinted, draft: !!gs.draft, listed: !!listing && listing.state !== 'off' }
+    const openLine = !listing ? '' : listing.state === 'on' ? 'Listed · anyone can join' : listing.state === 'off' ? 'Not listed' : CHIP_TEXT[listing.state]
+    return (
+      <DcFrame>
+        <PlayersFirstLobby code={gs.roomCode} max={max} g={g} host={dcAmHost} listed={listed} onChange={() => setSetupOpen(true)}
+          seats={seats.map(id => ({ id, name: gs.players[id].name, you: id === myPlayerId, host: !!gs.players[id].isHost, via: !!gs.players[id].viaList, away: gs.players[id].connected === false }))} />
+        {error ? <div role="alert" style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 13, color: color.stamp }}>{error}</div> : null}
+        {setupOpen && dcAmHost ? (
+          <SetupSheet g={g} jld={false} revisedCount={Object.keys(BN_REVISED).length} wlStats={WL_SET_STATS} openLine={openLine} onClose={() => setSetupOpen(false)}
+            onGame={toJld => { if (toJld) { setSetupOpen(false); void choose('jld') } }}
+            onBn={() => void chooseBase({ bn: !gs.bn })} onWol={() => void chooseBase({ wol: !gs.wol })}
+            onPrinted={printed => void chooseBase({ printed })} onDraft={() => void chooseBase({ draft: !gs.draft })}
+            {...(listing?.isHost ? { onListed: listing.toggle } : {})} />
+        ) : null}
+        <BottomBar>
+          {setupOpen && dcAmHost ? <PrimaryButton onPress={() => setSetupOpen(false)}>DONE</PrimaryButton> : <>
+            <SecondaryButton onPress={() => setConfirming(dcAmHost ? 'close' : 'leave')}>Leave</SecondaryButton>
+            {dcAmHost
+              ? (seats.length >= DC_MIN_PLAYERS ? <PrimaryButton onPress={start}>START · {seats.length} PLAYERS</PrimaryButton> : <WaitingButton>WAITING FOR PLAYERS</WaitingButton>)
+              : <button disabled style={{ flex: 1, minWidth: 0, height: 52, border: '2.5px dashed ' + color.mutedOnInk, background: 'transparent', borderRadius: 6, fontFamily: font.body, fontWeight: 700, fontSize: 15, color: color.mutedOnInk, whiteSpace: 'nowrap' }}>Waiting for the host to start</button>}
+          </>}
+        </BottomBar>
+        {confirming && (
+          <ConfirmRoomExit kind={confirming} onCancel={() => setConfirming(null)}
+            onConfirm={async () => { const k = confirming; setConfirming(null); await (k === 'close' ? closeRoom() : leaveGame()) }} />
+        )}
+      </DcFrame>
     )
   }
 
@@ -249,6 +287,8 @@ function BaseCards({ tight, printed, readOnly, onPick }: { tight: boolean; print
 
 /** War of Light's size on its tile: the main deck's cards and the heroes */
 const WL_STATS = `${WL_MAIN_DECK.reduce((n, c) => n + c.copies, 0)} CARDS · ${WL_HEROES.length} HEROES`
+/** The same in the setup sheet's line (W9b): 200 cards · 12 commanders */
+const WL_SET_STATS = `${WL_MAIN_DECK.reduce((n, c) => n + c.copies, 0)} cards · ${WL_HEROES.length} commanders`
 
 function AddOn({ name, line, stats = '50 CARDS · 4 HEROES', added, soon, tight, readOnly, onToggle, extra }: {
   /** the set's size, under its line */

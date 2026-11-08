@@ -27,7 +27,7 @@ step as it lands (with its commit), and note anything left or asked.
 3. [x] **B16 TAP / ON pill bars** (#286) (option E) replacing the in-play chips and ability chips; the pill note and USE tray;
    LOG on the seat strip. **W3–W4 commanders:** the commander's place at the head of the bars, its feet, WAITING,
    +2 badge, the call note and tray, crowns on foes' tokens.
-4. [ ] **B10 lobby:** players first, THE GAME card, the setup sheet (War of Light in Task Force X's slot, greying
+4. [x] **B10 lobby** (#287): players first, THE GAME card, the setup sheet (War of Light in Task Force X's slot, greying
    Blackest Night), the REVISED | PRINTED switch.
 5. [ ] **Round A, screens 1–9:** news sheet, Not a scratch, recap, log (one sheet with chat), cards shown, choices,
    option questions, Play all / Undo / Look at the table, playing on while an attack is answered.
@@ -46,6 +46,9 @@ step as it lands (with its commit), and note anything left or asked.
   (Blackest Night). The pills' short words are `components/dc/pills.ts` (design's where its frames had them). The
   Unburied keeps a PILE pill until phase 6 moves it to the pile sheet (W13). An ON pill's note offers READ THE CARD in
   the tray (design drew only a TAP pill's note).
+- 2026-11-08: phase 4 built (#287): `components/dc/DcLobbyPass.tsx`, the base game's lobby only (Justice League
+  Dark and Origins keep theirs: design drew the base game's). The fifth seat's colour is ours (design drew four). The
+  revised mark and reading a revised card (10c–10e) were already built with Blackest Night; not redone here.
 - **To ask the user:** design's frames draw a hand tile at Blackest Night's fixed size (text 12.5, a 54 picture); ours
   grows with the phone (the user's rule), so long text is cut on a six-card hand, worst at 375 × 667. Keep ours, or
   match design's size?

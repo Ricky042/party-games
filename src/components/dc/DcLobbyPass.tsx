@@ -1,0 +1,190 @@
+// The base game's lobby, players first (final_A/dc-pass, Round B 10a–10b2; Round W W9a–b): one big seat for each
+// player and the open seat dashed, the room code beside the title, and every setting folded into one ink card, THE
+// GAME, a tag per choice and CHANGE › for the host (guests read it). CHANGE › opens the setup sheet: the game, the
+// cards (Blackest Night with its BASE SET CARDS under it, War of Light, coming soon), and the table's switches.
+import type React from 'react'
+import { color, font, onGround } from './tokens'
+import { viewH } from '../../design/simulate'
+import { LanternRingMark, RevisedMark } from './bnMarks'
+import { WolSetMark } from './wlMarks'
+
+/** Seat colours, in seat order (design's four; the fifth ours). */
+const SEAT_COLOURS = ['#3b8fd0', '#8c3287', '#d9a521', '#2f8a55', '#c8141e']
+
+export interface LobbySeat { id: string; name: string; you: boolean; host: boolean; via: boolean; away: boolean }
+
+/** One player's seat (70, 58–86 as the phone allows): their disc, name and status, YOU on yours. */
+function Seat({ s, i, tight }: { s: LobbySeat; i: number; tight: boolean }) {
+  const status = s.away ? 'Away' : s.host ? (s.you ? 'Host · you' : 'Host') : s.you ? 'You' : s.via ? 'Joined from Open Rooms' : 'Ready'
+  const disc = tight ? 40 : 48
+  return (
+    <div style={{ flex: '1 1 0', minHeight: 58, maxHeight: 86, display: 'flex', alignItems: 'center', gap: 12, padding: '0 12px 0 10px', minWidth: 0, boxSizing: 'border-box',
+      background: color.card, color: color.ink, border: (s.you ? 3 : 2) + 'px ' + (s.away ? 'dashed' : 'solid') + ' ' + color.ink, borderRadius: 6, boxShadow: s.away ? 'none' : '3px 3px 0 ' + color.ink }}>
+      <span style={{ width: disc, height: disc, borderRadius: '50%', flex: 'none', background: SEAT_COLOURS[i % SEAT_COLOURS.length], border: '2.5px solid ' + color.ink, boxSizing: 'border-box',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: tight ? 20 : 24, color: color.white, WebkitTextStroke: '1px ' + color.ink,
+        boxShadow: s.you ? '0 0 0 3px ' + color.gold + ', 0 0 0 5px ' + color.ink : '0 2px 0 ' + color.ink }}>{(s.name.trim()[0] ?? '?').toUpperCase()}</span>
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <div style={{ fontFamily: font.display, fontSize: tight ? 24 : 30, lineHeight: 0.95, letterSpacing: '.03em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.you ? 'YOU' : s.name.toUpperCase()}</div>
+        <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5, color: color.muted, marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{status}</div>
+      </div>
+      {s.you ? <span style={{ flex: 'none', marginLeft: 'auto', fontFamily: font.body, fontWeight: 700, fontSize: 10.5, border: '1.5px solid ' + color.ink, borderRadius: 3, padding: '1px 5px', background: color.gold }}>YOU</span> : null}
+    </div>
+  )
+}
+
+/** The open seat: dashed, a dashed disc with +, how to join. */
+function OpenSeat({ n, code, tight }: { n: number; code: string; tight: boolean }) {
+  const disc = tight ? 40 : 48
+  return (
+    <div style={{ flex: '1 1 0', minHeight: 58, maxHeight: 86, display: 'flex', alignItems: 'center', gap: 12, padding: '0 12px 0 10px', minWidth: 0, boxSizing: 'border-box',
+      border: '2px dashed ' + color.ink, borderRadius: 6, color: color.ink }}>
+      <span style={{ width: disc, height: disc, borderRadius: '50%', flex: 'none', border: '2.5px dashed ' + color.ink, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 22 }}>+</span>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontFamily: font.display, fontSize: tight ? 22 : 30, lineHeight: 0.95, letterSpacing: '.03em', color: color.muted, whiteSpace: 'nowrap' }}>SEAT {n} IS OPEN</div>
+        <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5, color: color.muted, marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Join with {code} · or from Open Rooms</div>
+      </div>
+    </div>
+  )
+}
+
+/** A tag on THE GAME card. */
+function Tag({ children, look = 'plain' }: { children: React.ReactNode; look?: 'plain' | 'bn' | 'rv' | 'wl' }) {
+  const s: Record<string, React.CSSProperties> = {
+    plain: { borderColor: color.mutedOnInk, color: color.card },
+    bn: { background: color.lanternLight, color: color.ink, borderColor: color.lanternLight },
+    rv: { borderColor: color.lanternLight, color: '#e6deff' },
+    wl: { background: color.card, color: color.ink, borderColor: color.card },
+  }
+  return <span style={{ height: 24, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '0 8px', boxSizing: 'border-box', border: '1.5px solid', borderRadius: 12, fontFamily: font.body, fontWeight: 700, fontSize: 11.5, letterSpacing: '.04em', whiteSpace: 'nowrap', ...s[look] }}>{children}</span>
+}
+
+export interface GameChoices { bn: boolean; wol: boolean; printed: boolean; draft: boolean; listed: boolean }
+
+/** THE GAME: one ink card, a tag per choice, CHANGE › for the host, "The host sets this" for a guest. */
+function GameCard({ g, host, onChange }: { g: GameChoices; host: boolean; onChange: () => void }) {
+  return (
+    <div style={{ flex: 'none', background: color.ink, color: color.card, borderRadius: 6, boxShadow: '3px 3px 0 #000', padding: '8px 10px 10px', display: 'flex', flexDirection: 'column', gap: 7 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 36 }}>
+        <span style={{ fontFamily: font.display, fontSize: 20, letterSpacing: '.04em' }}>THE GAME</span>
+        {host
+          ? <button type="button" onClick={onChange} style={{ height: 36, padding: '0 11px', border: '2px solid ' + color.ink, borderRadius: 20, background: color.card, color: color.ink, fontFamily: font.display, fontSize: 17, letterSpacing: '.03em', boxShadow: '2px 2px 0 #000', cursor: 'pointer' }}>CHANGE ›</button>
+          : <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, color: color.mutedOnInk }}>The host sets this</span>}
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+        {g.wol ? <Tag look="wl"><WolSetMark size={13} />WAR OF LIGHT</Tag> : <Tag>BASE GAME</Tag>}
+        {g.bn ? <Tag look="bn"><LanternRingMark size={13} />+ BLACKEST NIGHT</Tag> : null}
+        {g.bn ? (g.printed ? <Tag>PRINTED CARDS</Tag> : <Tag look="rv"><RevisedMark size={13} />REVISED CARDS</Tag>) : null}
+        {g.draft ? <Tag>{g.wol ? 'COMMANDER DRAFT' : 'HERO DRAFT'}</Tag> : null}
+        {g.listed ? <Tag><i style={{ width: 7, height: 7, borderRadius: '50%', background: color.gold, display: 'block' }} />OPEN ROOM</Tag> : null}
+      </div>
+    </div>
+  )
+}
+
+/** The lobby, players first: the title and the room code, AT THE TABLE, the seats, THE GAME. */
+export function PlayersFirstLobby({ code, seats, max, g, host, listed, onChange }: {
+  code: string; seats: LobbySeat[]; max: number; g: GameChoices; host: boolean; listed: boolean; onChange: () => void
+}) {
+  const tight = viewH() < 700
+  const open = seats.length < max
+  const who = g.wol ? 'Commanders' : 'Heroes'
+  return (
+    <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: tight ? 8 : 12 }}>
+      <div style={{ flex: 'none', height: tight ? 40 : 48, display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ flex: 1, fontFamily: font.display, fontSize: tight ? 24 : 28, lineHeight: 0.9, letterSpacing: '.03em', color: color.ink }}>DC DECK-<br />BUILDING</div>
+        <div style={{ height: tight ? 40 : 48, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: color.white, color: color.ink, border: '2.5px solid ' + color.ink, boxShadow: '3px 3px 0 ' + color.ink,
+          transform: 'rotate(-2deg)', padding: '0 12px', lineHeight: 1, boxSizing: 'border-box' }}>
+          <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10, letterSpacing: '.08em', color: color.muted }}>{listed ? 'ROOM · LISTED' : 'ROOM'}</span>
+          <b style={{ fontFamily: font.display, fontWeight: 400, fontSize: tight ? 24 : 30, letterSpacing: '.12em' }}>{code}</b>
+        </div>
+      </div>
+      <div style={{ flex: 'none', height: 22, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, color: color.ink }}>
+        <span style={{ fontFamily: font.display, fontSize: 22, letterSpacing: '.04em', whiteSpace: 'nowrap' }}>AT THE TABLE · {seats.length} OF {max}</span>
+        <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, color: onGround.muted, whiteSpace: 'nowrap' }}>{`${who} are ${g.draft ? 'drafted' : 'dealt'} at Start`}</span>
+      </div>
+      <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: tight ? 6 : 8, overflowY: 'auto', padding: '0 3px 3px 0' }}>
+        {seats.map((s, i) => <Seat key={s.id} s={s} i={i} tight={tight} />)}
+        {open ? <OpenSeat n={seats.length + 1} code={code} tight={tight} /> : null}
+      </div>
+      <GameCard g={g} host={host} onChange={onChange} />
+    </div>
+  )
+}
+
+/** A row of the setup sheet's list: its name (and mark), a line under it, its control on the right. */
+function Row({ name, line, right, sub, soon, off, onPress }: {
+  name: React.ReactNode; line?: string; right: React.ReactNode; sub?: boolean; soon?: boolean; off?: boolean; onPress?: () => void
+}) {
+  return (
+    <div role={onPress ? 'button' : undefined} onClick={off ? undefined : onPress} style={{ minHeight: soon ? 40 : 54, display: 'flex', alignItems: 'center', gap: 10, padding: sub ? '6px 10px 6px 28px' : '6px 10px',
+      borderTop: '1.5px solid rgba(43,33,25,.18)', opacity: off ? 0.55 : 1, cursor: onPress && !off ? 'pointer' : 'default',
+      ...(sub ? { background: 'linear-gradient(90deg, ' + color.lanternLight + ' 0 4px, transparent 4px)' } : {}) }}>
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <div style={{ fontFamily: font.display, fontSize: soon ? 14 : 18, letterSpacing: '.03em', lineHeight: 1, display: 'flex', alignItems: 'center', gap: 5, ...(soon ? { color: color.muted } : {}) }}>{name}</div>
+        {line ? <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, color: color.muted, marginTop: 3 }}>{line}</div> : null}
+      </div>
+      {right}
+    </div>
+  )
+}
+
+const Check = ({ on }: { on: boolean }) => (
+  <span aria-hidden style={{ width: 30, height: 30, boxSizing: 'border-box', border: '2.5px solid ' + color.ink, borderRadius: 6, background: on ? color.gold : color.white, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 17, flex: 'none' }}>{on ? '✓' : ''}</span>
+)
+const Switch = ({ on }: { on: boolean }) => (
+  <span aria-hidden style={{ position: 'relative', width: 46, height: 28, flex: 'none', marginLeft: 'auto', borderRadius: 14, border: '2px solid ' + color.ink, background: on ? color.gold : color.white, boxSizing: 'border-box' }}>
+    {on ? <span style={{ position: 'absolute', left: 5, top: 6, fontFamily: font.body, fontWeight: 700, fontSize: 10.5, lineHeight: 1 }}>ON</span> : null}
+    <span style={{ position: 'absolute', top: 2, left: on ? 20 : 2, width: 20, height: 20, borderRadius: '50%', background: on ? color.ink : color.card, border: '2px solid ' + color.ink, boxSizing: 'border-box' }} />
+  </span>
+)
+const Header = ({ children }: { children: React.ReactNode }) => (
+  <div style={{ padding: '8px 10px 4px', background: color.card, fontFamily: font.body, fontWeight: 700, fontSize: 11, letterSpacing: '.08em', color: color.muted }}>{children}</div>
+)
+
+/** The setup sheet (10a2, W9b): every switch as a settings list, DONE in the tray (the screen's). */
+export function SetupSheet({ g, jld, revisedCount, wlStats, openLine, onClose, onGame, onBn, onWol, onPrinted, onDraft, onListed }: {
+  g: GameChoices; jld: boolean; revisedCount: number; wlStats: string; openLine: string; onClose: () => void
+  onGame: (jld: boolean) => void; onBn: () => void; onWol: () => void; onPrinted: (printed: boolean) => void; onDraft: () => void; onListed?: () => void
+}) {
+  const tight = viewH() < 700
+  const seg = (on: boolean): React.CSSProperties => ({ flex: 1, minWidth: 0, border: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 19, letterSpacing: '.04em',
+    background: on ? color.ink : color.card, color: on ? color.card : color.ink, cursor: on ? 'default' : 'pointer', whiteSpace: 'nowrap' })
+  const half = (on: boolean, printed: boolean): React.CSSProperties => ({ display: 'flex', alignItems: 'center', gap: 4, padding: '0 9px', border: 0, fontFamily: font.display, fontSize: 14, letterSpacing: '.03em',
+    background: on ? (printed ? color.ink : color.lantern) : 'transparent', color: on ? color.white : color.muted, cursor: on ? 'default' : 'pointer' })
+  return (
+    <div style={{ position: 'fixed', left: 0, right: 0, top: 0, bottom: 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 68px)', zIndex: 40 }}>
+      {/* the dimming stops above the tray, where DONE stays live */}
+      <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(43,33,25,.55)' }} />
+      <div className="dc-anim dc-rise dc-ease-out" style={{ position: 'absolute', left: 0, right: 0, top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + ' + (tight ? 40 : 96) + 'px)',
+        bottom: 0, background: color.card, border: '2.5px solid ' + color.ink, borderBottom: 0, borderRadius: '12px 12px 0 0', boxShadow: '0 -3px 0 ' + color.ink,
+        padding: '12px 12px 10px', display: 'flex', flexDirection: 'column', gap: tight ? 6 : 10, overflowY: 'auto', color: color.ink }}>
+        <div style={{ flex: 'none', height: 30, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <span style={{ fontFamily: font.display, fontSize: 24, letterSpacing: '.04em' }}>SET UP THE GAME</span>
+          <button type="button" onClick={onClose} aria-label="Close" style={{ width: 44, height: 44, margin: '-7px -6px -7px 0', border: 0, background: 'transparent', fontFamily: font.body, fontWeight: 700, fontSize: 22, color: color.ink, cursor: 'pointer' }}>×</button>
+        </div>
+        <div role="radiogroup" aria-label="The game" style={{ flex: 'none', height: 44, display: 'flex', border: '2.5px solid ' + color.ink, borderRadius: 6, overflow: 'hidden', boxShadow: '3px 3px 0 ' + color.ink }}>
+          <button type="button" role="radio" aria-checked={!jld} onClick={jld ? () => onGame(false) : undefined} style={seg(!jld)}>{!jld ? '✓ ' : ''}BASE GAME</button>
+          <button type="button" role="radio" aria-checked={jld} onClick={jld ? undefined : () => onGame(true)} style={{ ...seg(jld), borderLeft: '2px solid ' + color.ink }}>{jld ? '✓ ' : ''}JUSTICE LEAGUE DARK</button>
+        </div>
+        <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', border: '2px solid ' + color.ink, borderRadius: 6, background: color.white, overflow: 'hidden' }}>
+          <Header>THE CARDS</Header>
+          <Row name={<><LanternRingMark size={15} />BLACKEST NIGHT</>} line={g.wol ? 'Can’t be played with War of Light' : 'The dead rise · 50 cards · 4 heroes'}
+            right={<Check on={g.bn} />} off={g.wol} onPress={onBn} />
+          {g.bn ? (
+            <Row sub name="BASE SET CARDS" line={`${revisedCount} base cards fixed for Blackest Night`} right={
+              <div role="radiogroup" aria-label="Base set cards" style={{ display: 'flex', border: '2px solid ' + color.ink, borderRadius: 6, overflow: 'hidden', flex: 'none', height: 36 }}>
+                <button type="button" role="radio" aria-checked={!g.printed} onClick={() => onPrinted(false)} style={half(!g.printed, false)}><RevisedMark size={12} />REVISED</button>
+                <button type="button" role="radio" aria-checked={g.printed} onClick={() => onPrinted(true)} style={{ ...half(g.printed, true), borderLeft: '2px solid ' + color.ink }}>PRINTED</button>
+              </div>} />
+          ) : null}
+          <Row name={<><WolSetMark size={15} />WAR OF LIGHT</>} line={g.bn ? 'Can’t be played with Blackest Night' : 'Every Corps at war. Played on its own · ' + wlStats}
+            right={<Check on={g.wol} />} off={g.bn} onPress={onWol} />
+          <Row soon name="LEGION OF DOOM · APOKOLIPS" right={<span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, color: color.muted, whiteSpace: 'nowrap' }}>Coming soon</span>} />
+          <Header>THE TABLE</Header>
+          <Row name={g.wol ? 'COMMANDER DRAFT' : 'HERO DRAFT'} line={g.wol ? 'Players + 1 commanders, pick in turn' : 'Players + 1 heroes, pick in turn'} right={<Switch on={g.draft} />} onPress={onDraft} />
+          <Row name="OPEN ROOM" line={openLine} right={<Switch on={g.listed} />} {...(onListed ? { onPress: onListed } : {})} />
+        </div>
+      </div>
+    </div>
+  )
+}
