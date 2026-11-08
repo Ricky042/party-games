@@ -264,11 +264,12 @@ ol.decisions li { padding-left: 4px }
   <div id="tabRework" class="tabpane" role="tabpanel" aria-labelledby="tabBtnRework" hidden>
     <header style="display:flex;flex-direction:column;gap:14px">
       <div class="label">A proposal, not in the game yet</div>
-      <h1>Rework · Black</h1>
-      <p class="lede">The first colour reworked to make synergy a reward, not a requirement: every card is worth playing on its own, Black fills its own discard pile, and the big turns are still there. Mark each card Buff, Leave or Nerf, or write what you’d change.</p>
+      <h1 id="rwTitle">Rework · Black</h1>
+      <p class="lede" id="rwLede"></p>
+      <p class="note">Mark each card Buff, Leave or Nerf, or write what you’d change.</p>
       <div class="stats" id="rwStats"></div>
     </header>
-    <section><h2>The aims</h2><ol class="principles" id="rwPrinciples"></ol></section>
+    <section><h2>The rule, and how it works</h2><ol class="principles" id="rwPrinciples"></ol></section>
     <section><h2>Commanders</h2><p>One simple, one engine: the draft lets each player choose how much to plan.</p><div class="grid" id="rwCommanders"></div></section>
     <section><h2>Every Black card</h2><p>Struck through: what it does now. Below: what it would do, and why.</p><div class="grid" id="rwCards"></div></section>
   </div>
@@ -507,12 +508,14 @@ function rwItem(r, kind) {
 }
 {
   const R = DATA.rework
+  document.getElementById('rwTitle').textContent = 'Black · ' + R.title
+  document.getElementById('rwLede').textContent = R.lede
   document.getElementById('rwPrinciples').append(...R.principles.map(([h, t]) => el('li', {}, [el('b', { text: h + '. ' }), t])))
   document.getElementById('rwCommanders').append(...R.commanders.map(r => rwItem(r, 'rework commander')))
   document.getElementById('rwCards').append(...[...R.cards].sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name)).map(r => rwItem(r, 'rework card')))
   const changed = R.cards.filter(r => r.text !== r.was).length
   const count = k => R.cards.filter(r => r.role === k).length
-  document.getElementById('rwStats').append(...[[R.cards.length, 'Black designs'], [changed, 'changed'], [count('floor'), 'fine alone'], [count('both'), 'enable and pay off'], [count('payoff'), 'payoffs'], [count('engine'), 'engines']].map(([n, w]) => el('span', {}, [el('b', { text: String(n) }), ' ' + w])))
+  document.getElementById('rwStats').append(...[[R.cards.length, 'Black designs'], [changed, 'changed'], [count('floor'), 'fine alone'], [count('both'), 'enable and pay off'], [count('payoff'), 'payoffs'], [count('engine'), 'engines'], [R.cards.filter(r => /Undying.$/.test(r.text)).length, 'with Undying']].map(([n, w]) => el('span', {}, [el('b', { text: String(n) }), ' ' + w])))
 }
 // the tabs (remembered on this device only)
 const tabs = [['tabBtnSet', 'tabSet'], ['tabBtnRework', 'tabRework']]
