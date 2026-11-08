@@ -37,7 +37,28 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 291, date: '2026-11-08',
+    decision: 292, date: '2026-11-08',
+    subject: 'DC pass, Round A: choices and option questions',
+    changes: [
+      {
+        title: 'A choice a card asks',
+        was: 'The card and its question on top, a CHOOSE band, the cards two across with rings.',
+        what: 'A drop zone across the top: picked cards land in it with ↩ BACK, the count, the asking card on the corner; red and torn for destroying. The cards sit three across and a picked one leaves a ghost.',
+        tries: [
+          { label: 'Discard', lab: 'dc', entry: 'choice-discard', look: 'Tap two cards: they land in the zone, IN THE PILE ↑ where they were, the bar says DISCARD … + ….' },
+          { label: 'Destroy', lab: 'dc', entry: 'choice-destroy', look: 'Red torn zone; Vulnerability lands with RRRIP!, TORN ↑; Destroy none beside the bar.' },
+        ],
+      },
+      {
+        title: 'An option question',
+        was: 'Big buttons that answered as soon as you touched one.',
+        what: 'An ink band with the asking card on the corner, the answers as rows; pick one (gold, ✓), then the bar says it.',
+        tries: [{ label: 'Two-Face', lab: 'dc', entry: 'choice-option', look: 'EVEN and ODD as rows; tap EVEN, the bar says EVEN.' }],
+      },
+    ],
+  },
+  {
+    decision: 291, hash: 'ceaeee7', date: '2026-11-08',
     subject: 'DC pass, Round A: cards shown to everyone',
     changes: [
       {

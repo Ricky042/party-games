@@ -22,6 +22,7 @@ import { LocationChips } from './LocationChips'
 import { PlayerStrip } from './PlayerStrip'
 import { TalkSetRow } from './emotes/ChatPane'
 import { Tabs } from './Sheet'
+import { DropZone, PickGrid, zoneWords } from './ChoiceZone'
 import { BottomBar, PrimaryButton, SecondaryButton, TakeItButton, WaitingButton } from './BottomBar'
 import { HeroDisc, PowerBurst, TypeMark, VpMark } from './marks'
 import { heroArt } from './art'
@@ -490,6 +491,24 @@ export function ChoicePills({ onLook, onUndo, dark }: { onLook?: () => void; onU
   )
 }
 
+/** An answer to an option question (Round A 7b): a radio, the word, what it does, a mark (■ ▼ ✕); gold when picked. */
+function OptionRow({ label, on, compact, onPress }: { label: string; on: boolean; compact: boolean; onPress: () => void }) {
+  const l = label.toLowerCase()
+  const what = /destroy/.test(l) ? 'Out of the game for good' : /discard/.test(l) ? 'Into your discard pile' : /top|leave/.test(l) ? 'You draw it next' : /hand|draw/.test(l) ? 'Into your hand' : ''
+  const mark = /destroy/.test(l) ? '✕' : /discard/.test(l) ? '▼' : /top|leave/.test(l) ? '■' : ''
+  return (
+    <button onClick={onPress} aria-pressed={on} style={{ minHeight: compact ? 56 : 64, display: 'flex', alignItems: 'center', gap: 12, padding: '6px 14px 6px 12px', textAlign: 'left', cursor: 'pointer',
+      background: on ? color.gold : color.card, color: color.ink, border: '2.5px solid ' + color.ink, borderRadius: radius.tile, boxShadow: '3px 3px 0 ' + color.ink }}>
+      <span style={{ width: 26, height: 26, flex: 'none', borderRadius: '50%', border: '2.5px solid ' + color.ink, background: on ? color.ink : color.white, color: color.gold, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 15 }}>{on ? '✓' : ''}</span>
+      <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <span style={{ fontFamily: font.display, fontSize: label.length > 26 ? 18 : 22, letterSpacing: '.03em', lineHeight: 1 }}>{label.toUpperCase()}</span>
+        {what ? <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12 }}>{what}</span> : null}
+      </span>
+      {mark ? <span aria-hidden style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 22 }}>{mark}</span> : null}
+    </button>
+  )
+}
+
 export function ChoiceView(p: {
   source: CardFaceData; ask: string; verb: string; stamp: string; min: number; max: number; counts?: number[]
   cards: ChoiceCard[]; selected: string[]; onToggle: (key: string) => void; onConfirm: () => void; onSkip?: () => void
@@ -506,77 +525,76 @@ export function ChoiceView(p: {
   const n = p.selected.length
   const valid = p.counts ? p.counts.includes(n) : n >= p.min && n <= p.max
   const limit = p.counts ? Math.max(...p.counts) : p.max
-  const countWord = p.min === p.max && !p.counts ? `CHOOSE ${p.max}` : `CHOOSE UP TO ${limit}`
   const names = p.cards.filter(c => p.selected.includes(c.key)).map(c => c.card.name.toUpperCase())
   const go = n === 1 ? `${p.verb} ${names[0]}` : n === 0 ? `${p.verb} NOTHING` : `${p.verb} ${n} CARDS`
   const need = p.counts ? p.counts.find(x => x > n) ?? limit : Math.max(p.min, 1)
-  const waiting = need === 1 ? `PICK A CARD TO ${p.verb}` : `PICK ${need} CARDS TO ${p.verb}`
+  // design counts down once you've started (Round A 6a: Pick 1 more card to discard)
+  const more = need - n
+  const waiting = n > 0 && more > 0 ? `Pick ${more} more card${more > 1 ? 's' : ''} to ${p.verb.toLowerCase()}`
+    : need === 1 ? `PICK A CARD TO ${p.verb}` : `PICK ${need} CARDS TO ${p.verb}`
   const dark = useDcNight()
   // the options' buttons are sized for a card drawn in full above them
-  const big = p.cards.length === 1 || (dark && !p.cards.length)
+  // an option is picked, then said (Round A 7: the answers are rows, the bar says it)
+  const [chosen, setChosen] = useState<string | null>(null)
+  useEffect(() => setChosen(null), [p.ask, p.source.id])
+  const picked = p.options?.find(o => o.id === chosen)
+  const it = p.cards.length === 1 ? p.cards[0].card.name : ''
+  void dark
   return (
     <div data-dc="page" style={{ position: 'fixed', inset: 0, zIndex: 45 }}>
       <DcFrame>
         {/* the header, centred: the card asking (tap to read), its name and the question */}
         <ChoicePills onLook={p.onLook} onUndo={p.onUndo} />
-        <div style={{ flex: 'none', display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'center', minHeight: 58 }}>
-          {/* the card asking: tap it to read it */}
-          <div role={p.onRead ? 'button' : undefined} aria-label={p.onRead ? 'Read ' + p.source.name : undefined} onClick={p.onRead ? () => p.onRead!('source') : undefined}
-            style={{ position: 'relative', flex: 'none', cursor: p.onRead ? 'pointer' : undefined }}>
-            <CardArt cardId={p.source.id} type={p.source.type} iconSize={50} style={{ width: 58, height: 58, border: '2px solid ' + color.ink, borderRadius: radius.tile }} />
-            {p.onRead ? <div aria-hidden style={{ position: 'absolute', left: 0, right: 0, bottom: 0, background: color.ink, color: color.card, fontFamily: font.display, fontSize: 12, letterSpacing: '.05em', textAlign: 'center', borderRadius: '0 0 ' + radius.tile + 'px ' + radius.tile + 'px', lineHeight: '15px' }}>READ</div> : null}
-          </div>
-          <div style={{ flex: '0 1 auto', minWidth: 0, textAlign: 'center' }}>
-            <div style={{ fontFamily: font.display, fontSize: 24, letterSpacing: '.03em', lineHeight: 1 }}>{p.source.name.toUpperCase()}</div>
-            {/* an options pick asks in the middle of the screen instead */}
-            {p.options ? null : <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 13.5, lineHeight: 1.2 }}>{p.ask}</div>}
-          </div>
-        </div>
+        {/* a pick of cards has design's drop zone (Round A 6, ChoiceZone.tsx); a pick of options its ink band and answers (7b) */}
         {p.options ? (
-          // A pick between options (Two-Face's odd or even, Black Manta's destroy or discard): big, in the middle of the
-          // screen, with the question above them, not small under the header.
-          <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 12 }}>
-            {p.cards.length === 1 || (dark && !p.cards.length) ? (
-              // one card (a Transform, a look at a deck): drawn in full, so every word can be read without READ; the
-              // picture gives up height first on a short phone. Justice League Dark draws the asking card (Mystic
-              // Ritual's Surge or not) the same way when the choice has no card of its own.
-              <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center' }}>
-                <CardFace card={p.cards[0]?.card ?? p.source} anchor={p.cards[0] ? 'shown:' + p.cards[0].key : undefined} variant="full" sfx={false} style={{ width: Math.min(viewW() - 32, 360), maxHeight: '100%', boxShadow: shadow.major }} />
+          <>
+            <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', overflow: 'hidden', margin: '0 -12px', background: color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 12 }}>
+              <RaysLayer a="#2b2119" b="#3a2e24" />
+              {/* the card that asked, on the corner: tap to read */}
+              <div role={p.onRead ? 'button' : undefined} aria-label={'Read ' + p.source.name} onClick={p.onRead ? () => p.onRead!('source') : undefined}
+                style={{ position: 'absolute', right: 14, top: 12, zIndex: 2, transform: 'rotate(4deg)', cursor: p.onRead ? 'pointer' : undefined }}>
+                <CardFace card={p.source} variant="mini" riseBand={false} nameSize={12.5} style={{ width: 70, height: 98, boxShadow: '3px 3px 0 #000' }} />
+                {p.onRead ? <span style={{ position: 'absolute', left: '50%', bottom: -8, transform: 'translateX(-50%)', height: 24, padding: '0 8px', borderRadius: 12, border: '2px solid ' + color.ink, background: color.ink, color: color.card, display: 'flex', alignItems: 'center', fontFamily: font.display, fontSize: 12, letterSpacing: '.04em', whiteSpace: 'nowrap' }}>TAP TO READ</span> : null}
               </div>
-            ) : p.cards.length ? (
-              <Hand align="start" maxRow={112} cards={p.cards.map(c => ({ key: c.key, card: c.card }))} onCardPress={p.onRead} onCardRead={p.onRead} style={{ flex: 'none' }} />
-            ) : null}
-            <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 17, lineHeight: 1.3, textAlign: 'center', padding: '0 6px' }}>{p.ask}</div>
-            {p.options.map((o, i) => (
-              <button key={o.id} onClick={() => p.onOption?.(o.id)} className="dc-anim dc-rise dc-ease-out"
-                style={{ minHeight: big ? 58 : 84, background: color.card, border: '3px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.major,
-                  fontFamily: font.display, fontSize: o.label.length > 30 || big ? 22 : 30, letterSpacing: '.04em', lineHeight: 1.05, color: color.ink, textAlign: 'center', padding: '10px 14px', cursor: 'pointer',
-                  ...mo({ '--d': '220ms', '--t': `${80 * i}ms` }) }}>{o.label.toUpperCase()}</button>
-            ))}
-          </div>
+              {p.cards.length === 1 ? (
+                <>
+                  <span style={{ position: 'relative', fontFamily: font.body, fontWeight: 700, fontSize: 11.5, letterSpacing: '.06em', color: color.mutedOnInk }}>{p.cards[0].pile ? p.cards[0].pile.toUpperCase() : 'THE CARD'}</span>
+                  <div style={{ position: 'relative', flex: '0 1 auto', minHeight: 0, display: 'flex', justifyContent: 'center', transform: 'rotate(-3deg)' }}>
+                    <CardFace card={p.cards[0].card} anchor={'shown:' + p.cards[0].key} variant="full" sfx={false} style={{ width: p.compact ? 150 : 180, maxHeight: '100%', boxShadow: '5px 5px 0 #000' }} />
+                  </div>
+                </>
+              ) : p.cards.length ? (
+                <Hand align="start" maxRow={112} cards={p.cards.map(c => ({ key: c.key, card: c.card }))} onCardPress={p.onRead} onCardRead={p.onRead} style={{ flex: 'none', position: 'relative', alignSelf: 'stretch' }} />
+              ) : null}
+              {/* with no card to show, the question says what's asked */}
+              {p.cards.length !== 1 ? <div style={{ position: 'relative', fontFamily: font.body, fontWeight: 700, fontSize: 16, lineHeight: 1.3, textAlign: 'center', color: color.card, padding: '0 86px 0 6px' }}>{p.ask}</div> : null}
+            </div>
+            <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {p.options.map(o => <OptionRow key={o.id} label={o.label} on={chosen === o.id} compact={p.compact} onPress={() => setChosen(o.id)} />)}
+            </div>
+          </>
         ) : (
           <>
-            <div style={{ flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16, height: 55, margin: '0 -12px', padding: '0 12px', background: color.ink, color: color.card }}>
-              <div style={{ fontFamily: font.display, fontSize: 22, letterSpacing: '.05em' }}>{countWord}</div>
-              <div style={{ fontFamily: font.display, fontSize: 26 }}>{n} / {limit}</div>
-            </div>
+            <DropZone source={p.source} verb={p.verb} words={zoneWords(p.verb, limit, !!p.onSkip || p.min === 0)} limit={limit} destroy={/^DESTROY/i.test(p.verb)}
+              picked={p.cards.filter(c => p.selected.includes(c.key)).map(c => ({ key: c.key, card: c.card }))} onBack={p.onToggle} {...(p.onRead ? { onReadSource: () => p.onRead!('source') } : {})} />
             {piles.length > 1 ? (
               <Tabs tabs={piles.map(pl => ({ id: pl, label: pl, count: p.cards.filter(c => c.pile === pl).length }))} active={p.tab} onTab={p.onTab} />
             ) : null}
             {shown.length ? (
-              <Hand fit={p.compact ? 150 : Math.round(Math.max(190, viewH() * 0.26))} cards={shown.map(c => ({ key: c.key, card: c.card, selectable: true, selected: p.selected.includes(c.key), stamp: p.stamp }))}
-                onCardPress={p.onToggle} onCardRead={p.onRead} />
+              <PickGrid cards={shown.map(c => ({ key: c.key, card: c.card }))} selected={p.selected} ghost={/^DESTROY/i.test(p.verb) ? 'TORN ↑' : 'IN THE PILE ↑'} onToggle={p.onToggle} {...(p.onRead ? { onRead: p.onRead } : {})} />
             ) : (
               <div style={{ flex: '1 1 0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 15, color: onGround.muted }}>Nothing here.</div>
             )}
           </>
         )}
-        {p.options && !p.onSkip ? (
-          // an options pick has nothing for the bar: no bar, the card and the buttons take the screen, on the dotted ground
-          <div style={{ flex: 'none', height: 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 6px)' }} />
-        ) : (
+        {p.options ? (
           <BottomBar>
             {p.onSkip ? <SecondaryButton onPress={p.onSkip}>Skip</SecondaryButton> : null}
+            {picked ? <PrimaryButton onPress={() => p.onOption?.(picked.id)}>{(it && /\bit\b/i.test(picked.label) ? picked.label.replace(/\bit\b/i, it) : picked.label).toUpperCase()}</PrimaryButton> : <WaitingButton>PICK ONE</WaitingButton>}
+          </BottomBar>
+        ) : (
+          <BottomBar>
+            {p.onSkip ? <SecondaryButton onPress={p.onSkip}>{p.options ? 'Skip' : p.verb.charAt(0) + p.verb.slice(1).toLowerCase() + ' none'}</SecondaryButton> : null}
             {p.options ? null : valid && (n > 0 || !p.onSkip) ? <PrimaryButton onPress={p.onConfirm}>{go}</PrimaryButton> : <WaitingButton>{waiting}</WaitingButton>}
           </BottomBar>
         )}

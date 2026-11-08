@@ -218,6 +218,24 @@ export const SCENARIOS: LabScenario[] = [
     steps: [play('p0', 'penguin#51', 400), answer('p0', ['vulnerability#50', 'punch#50'], 1800)],
   },
   {
+    id: 'choice-discard', title: '15b · The Penguin asks: you pick (Round A 6a)', me: 'p0',
+    note: 'The Penguin draws two, then asks: the drop zone across the top (INTO YOUR DISCARD PILE, 0 OF 2, two dashed places, The Penguin on the corner, TAP TO READ), your hand three across. Tap a card: it lands in the zone with ↩ BACK and leaves IN THE PILE ↑; two picked, the bar says DISCARD … + ….',
+    build: () => { const s = table(); P(s, 'p0').hand = ['penguin#51', 'punch#50', 'kick#50', 'vulnerability#50', 'kidFlash#50', 'watchtower#50']; return s },
+    steps: [play('p0', 'penguin#51', 400)],
+  },
+  {
+    id: 'choice-destroy', title: '14b · Heat Vision asks: destroy (Round A 6c)', me: 'p0',
+    note: 'Heat Vision asks: the zone is red and torn, DESTROY UP TO 1 · GONE FOR GOOD. Tap Vulnerability: it lands torn with RRRIP!, its place says TORN ↑; Destroy none sits beside the bar.',
+    build: () => { const s = table(); P(s, 'p0').hand = ['heatVision#51', 'punch#50', 'kick#50', 'vulnerability#50', 'kidFlash#50']; return s },
+    steps: [play('p0', 'heatVision#51', 400)],
+  },
+  {
+    id: 'choice-option', title: '15c · Two-Face asks: even or odd (Round A 7)', me: 'p0',
+    note: 'Two-Face asks even or odd: the ink band with Two-Face on the corner and the question, then the answers as rows. Tap one: it turns gold with ✓, the bar says it (CALL EVEN in design’s 7a, which draws Two-Face’s own split screen: not built yet).',
+    build: () => { const s = table(); P(s, 'p0').hand = ['twoFace#51', 'punch#50', 'kick#50']; return s },
+    steps: [play('p0', 'twoFace#51', 400)],
+  },
+  {
     id: 'shuffle', title: '16 · Shuffle (deck empty mid-draw)', me: 'p0',
     note: 'Your deck is empty: Kid Flash makes you draw, the discard pile flies to the deck, SHUFFLE!, the card deals in.',
     build: () => { const s = table(); const p = P(s, 'p0'); p.discard = [...p.deck, 'punch#60', 'punch#61', 'robin#60', 'kick#60']; p.deck = []; return s },
