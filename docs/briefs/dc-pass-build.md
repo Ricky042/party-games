@@ -35,7 +35,7 @@ step as it lands (with its commit), and note anything left or asked.
    Haunt, The Unburied from the pile sheet.
 7. [x] **W5 knocked out / W8 Line-Up** (#297; lab situations later): the attacker's sheet (commander first), the victim's news line, NEXT OUT and
    NEW on the Line-Up; the Lantern Charge tile (W8).
-8. [~] **Motion** (#298, the log-driven beats; see the log for what's left): every beat in both motion specs, in `components/dc/motion/`, with a lab situation each.
+8. [x] **Motion** (#298, #299; Reborn and Black Lantern sides keep their earlier beats): every beat in both motion specs, in `components/dc/motion/`, with a lab situation each.
 
 ## Log
 
@@ -69,6 +69,7 @@ step as it lands (with its commit), and note anything left or asked.
 - 2026-11-08: Round B built (#296), lab situations and screenshots deferred to one later commit (the user's ask). Not seen yet: Haunts sheet, UNBURIED ›, TAKE ›, PAY FOR RISE banner, the risen note. The commander draft (W9c) is the same rack. Ours: the Haunts badge opens the list; the Crypt tab is unchanged (15d's Haunts-first is still to do).
 - 2026-11-08: W5 and W8 built (#297). Ours: the knock-out sheet picks then confirms in the bar; NEW is whatever the last refill brought in.
 - 2026-11-08: motion, first batch (#298): Rise (steps 3–4), Madness, Haunt, Fallen, the Line-Up moving on, knocked out, called. Not yet: the Madness card's bounce and waiting for Surveil, the Haunt pill jumping to the front of ON, Rise step 5's badge and pill print, the draft rack's lift, the pill bars' own motion (16), Tide met's tag sheen, the foe's crown crossfade (W8), Reborn and Black Lantern sides (BnFlips has its own), and a lab situation for each (the user's later commit).
+- 2026-11-08: motion, second batch (#299): the list left by #298, apart from Reborn and the Black Lantern sides (BnFlips' own beats stay). Next: the lab-situations commit (the user's ask), then 15d.
 - **To ask the user:** design's frames draw a hand tile at Blackest Night's fixed size (text 12.5, a 54 picture); ours
   grows with the phone (the user's rule), so long text is cut on a six-card hand, worst at 375 × 667. Keep ours, or
   match design's size?

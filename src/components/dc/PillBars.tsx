@@ -29,8 +29,8 @@ const PILL_BG: Record<TapKind, string> = { any: color.gold, once: ONCE, destroy:
 function TapPill({ p, sel, onPress }: { p: TapPillData; sel: boolean; onPress: () => void }) {
   const used = p.kind === 'used', red = p.kind === 'destroy'
   return (
-    <button type="button" data-dc={'tap:' + p.key} onClick={onPress} aria-label={`${p.name}: ${p.fx}. ${HOW[p.kind]}`}
-      style={{ flex: 'none', height: 32, display: 'inline-flex', alignItems: 'center', gap: 6, padding: used ? '0 4px 0 11px' : '0 4px 0 11px', background: PILL_BG[p.kind],
+    <button type="button" data-dc={'tap:' + p.key} onClick={onPress} aria-label={`${p.name}: ${p.fx}. ${HOW[p.kind]}`} className={p.ready && !used ? 'dc-anim dc-pop dc-ease-snap' : undefined}
+      style={{ ['--d' as string]: '200ms', flex: 'none', height: 32, display: 'inline-flex', alignItems: 'center', gap: 6, padding: used ? '0 4px 0 11px' : '0 4px 0 11px', background: PILL_BG[p.kind],
         border: '2px ' + (used ? 'dashed' : 'solid') + ' ' + color.ink, borderRadius: 16, boxShadow: used ? 'none' : sel ? '0 0 0 3px ' + color.ink + ', 3px 3px 0 #000' : '2px 2px 0 ' + color.ink,
         transform: sel ? 'translateY(-1px)' : undefined, whiteSpace: 'nowrap', color: used ? color.muted : red ? color.white : color.ink, cursor: 'pointer' }}>
       <b style={{ fontFamily: font.display, fontWeight: 400, fontSize: 14, letterSpacing: '.03em' }}>{p.name}</b>
@@ -45,8 +45,8 @@ function TapPill({ p, sel, onPress }: { p: TapPillData; sel: boolean; onPress: (
 function OnPill({ p, sel, onPress }: { p: OnPillData; sel: boolean; onPress: () => void }) {
   const lit = p.kind === 'lit'
   return (
-    <button type="button" data-dc={'on:' + p.key} onClick={onPress} aria-label={`${p.name}: ${p.fx}`}
-      style={{ flex: 'none', height: 24, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '0 9px 0 6px', boxSizing: 'border-box', whiteSpace: 'nowrap', color: color.ink, cursor: 'pointer',
+    <button type="button" data-dc={'on:' + p.key} onClick={onPress} aria-label={`${p.name}: ${p.fx}`} className={lit ? 'dc-anim dc-pop dc-ease-snap' : undefined}
+      style={{ ['--d' as string]: '260ms', ['--kp' as string]: 1.1, flex: 'none', height: 24, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '0 9px 0 6px', boxSizing: 'border-box', whiteSpace: 'nowrap', color: color.ink, cursor: 'pointer',
         background: lit ? color.lanternLight : p.kind === 'haunt' ? '#e7e0f7' : color.card, border: (lit ? 2 : 1.5) + 'px solid ' + color.ink, borderRadius: 12,
         boxShadow: lit ? '0 0 0 3px rgba(185,166,240,.45)' : sel ? '0 0 0 2px ' + color.ink : 'none', fontFamily: font.body, fontWeight: lit ? 700 : 600, fontSize: 11.5 }}>
       {p.icon === 'haunt' ? <HauntMark size={12} fill={lit ? color.card : color.lanternLight} /> : p.icon === 'pile' ? <DiscardPileMark size={13} /> : <TypeMark type={p.type} size={10} outline={2} />}
@@ -117,11 +117,11 @@ export function PillBars({ tap, on, cmd, sel, onTap, onOn, onCmd, barsRef }: {
       {/* an empty bar goes (a lone TAP 0 says nothing), unless the commander's place needs both beside it */}
       {!tap.length && !cmd ? null : <div style={{ display: 'flex', alignItems: 'center', gap: 6, height: 34 }}>
         <BarLabel tap n={tap.length} />
-        <Pills>{tap.map(p => <TapPill key={p.key} p={p} sel={sel === 'tap:' + p.key} onPress={() => onTap(p)} />)}</Pills>
+        <Pills>{tap.map(p => <TapPill key={p.key + ':' + p.kind + (p.ready ? '+' : '')} p={p} sel={sel === 'tap:' + p.key} onPress={() => onTap(p)} />)}</Pills>
       </div>}
       {!on.length && !cmd ? null : <div style={{ display: 'flex', alignItems: 'center', gap: 6, height: 26 }}>
         <BarLabel tap={false} n={on.length} />
-        <Pills>{on.map(p => <OnPill key={p.key} p={p} sel={sel === 'on:' + p.key} onPress={() => onOn(p)} />)}</Pills>
+        <Pills>{on.map(p => <OnPill key={p.key + ':' + p.kind} p={p} sel={sel === 'on:' + p.key} onPress={() => onOn(p)} />)}</Pills>
       </div>}
     </div>
   )

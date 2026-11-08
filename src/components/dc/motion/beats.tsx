@@ -963,7 +963,7 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
       case 'show': len = showBeat(b, events, e, shownN); break
       case 'discard': case 'topdeck': len = leaveHand(b, e); break
       case 'replay': len = riseBeat(b, e, risenAt); break
-      case 'madness': len = madnessBeat(b, e, events.filter(x => x.kind === 'madness' && x.n < e.n).length); break
+      case 'madness': len = madnessBeat(b, e, events.filter(x => x.kind === 'madness' && x.n < e.n).length, events.some(x => x.kind === 'surveil' && x.by === e.by) ? 600 : 0); break
       case 'ongoing': len = hauntBeat(b, e); break
       case 'sweep': len = sweepBeat(b, e); break
       case 'seal': { const all = events.filter(x => x.kind === 'seal' && x.by === e.by); len = sealBeat(b, e, all.indexOf(e), all.length); break }
@@ -1095,12 +1095,14 @@ function leaveHand(b: Beat, e: DcMotionEntry) {
 
 /** 14 · Madness: once the card has landed in your pile, MADNESS! slams over it and a red tag (the card and what it
  *  gives) flies from the pile to the burst. Two in a row: the second pops ×2 rather than a second word. */
-function madnessBeat(b: Beat, e: DcMotionEntry, nth: number) {
+function madnessBeat(b: Beat, e: DcMotionEntry, nth: number, wait = 0) {
   const c = b.c
   const pile = c.now.get(A.discard)
   if (!pile || !e.card) return 0
-  const at = 420 + nth * 560
+  const at = 420 + wait + nth * 560
   b.kick(at, A.discard, 'pop', 200, 'snap')
+  // the card bounces back out of the pile and drops in
+  b.kick(at + 60, A.discard, 'jolt', 200, 'snap', { '--y': '-10px' })
   b.ghost(at + 60, 900, <Sfx text={nth ? 'MADNESS! ×2' : 'MADNESS!'} at={top(pile)} size={nth ? 30 : 38} rb={-8} />)
   const burst = c.now.get(A.burst)
   if (burst && e.by === c.me) {

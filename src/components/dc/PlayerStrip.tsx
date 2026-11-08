@@ -68,7 +68,7 @@ export interface Seat {
 /** War of Light: a foe's commander as a 17 crown badge on the token's lower right (W3). */
 function CmdCrown({ c }: { c: NonNullable<Seat['cmd']> }) {
   return (
-    <span data-dc="cmdb" aria-label={c.name + (c.inPlay ? ' in play' : ' waiting')} style={{ position: 'absolute', right: -5, bottom: -5, width: 17, height: 17, borderRadius: '50%', boxSizing: 'border-box',
+    <span key={c.inPlay ? 'in' : 'wait'} className="dc-anim dc-pop dc-ease-snap" data-dc="cmdb" aria-label={c.name + (c.inPlay ? ' in play' : ' waiting')} style={{ ['--d' as string]: '160ms', position: 'absolute', right: -5, bottom: -5, width: 17, height: 17, borderRadius: '50%', boxSizing: 'border-box',
       display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2, background: c.inPlay ? c.hex : color.card, border: '1.5px ' + (c.inPlay ? 'solid' : 'dashed') + ' ' + color.ink }}>
       <CommanderMark size={10} fill={c.inPlay ? color.white : 'transparent'} />
     </span>

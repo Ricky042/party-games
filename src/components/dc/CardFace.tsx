@@ -241,7 +241,7 @@ function keywordTags(line: string, th?: CardFaceData['threshold'], met?: CardFac
     if (/^Tide \d —$/.test(part)) {
       const n = Number(part.slice(5, 6))
       const on = !!met && met.tide >= n
-      return <span key={i} style={on ? gold : tag(WL_TAG.tide, color.white)}>{on ? '✓ ' : ''}<TideMark size={11} color={on ? color.ink : color.white} />{word('TIDE ' + n)}</span>
+      return <span key={i + (on ? 'met' : '')} className={on ? 'dc-anim dc-pop dc-ease-snap' : undefined} style={on ? { ...gold, ['--d' as string]: '160ms' } as React.CSSProperties : tag(WL_TAG.tide, color.white)}>{on ? '✓ ' : ''}<TideMark size={11} color={on ? color.ink : color.white} />{word('TIDE ' + n)}</span>
     }
     if (part === 'Delirium —') {
       const on = !!met?.delirium
