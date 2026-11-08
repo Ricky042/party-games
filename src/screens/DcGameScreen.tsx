@@ -13,6 +13,9 @@ import { armSound, chime } from '../components/dc/sound'
 import { DcNight } from '../components/dc/night'
 import { LocationChips } from '../components/dc/LocationChips'
 import { PrimaryButton, SecondaryButton, WaitingButton } from '../components/dc/BottomBar'
+import { AnswerBand, AttackAnswers, Thumb } from '../components/dc/RoundA'
+import type { AnswerRow } from '../components/dc/RoundA'
+import type { ResultTag } from '../components/dc/view'
 import { LogRows, LogSheet, NewsSheet, NotAScratch, ShownScreen, TurnRecap } from '../components/dc/NewsViews'
 import type { ShownCard } from '../components/dc/NewsViews'
 import { AbilityChip, CharactersView, ScoreMedal, SealToast, SpellSheet, SpreadView, TransformView, WatchNight, ZoneSheet } from '../components/dc/JldViews'
@@ -943,7 +946,9 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       {/* After BLOCK or TAKE IT the takeover plays its exit over the screen beneath (it was drawn alone, and the screen
           went blank under it as it drained) */}
       {attackExit.exiting ? <AttackView {...attackExit.exiting.props} exit={attackExit.exiting.kind} blockedKey={attackExit.exiting.detail} /> : null}
-      {peek && prompt ? <BackToCall name={faceOf(askingCardOf(prompt)).name} onPress={() => { setZoom(null); setSheet(null); setPeek(false) }} /> : null}
+      {peek && prompt ? <BackToCall name={faceOf(askingCardOf(prompt)).name} card={askingCardOf(prompt)}
+        line={[faceOf(askingCardOf(prompt)).name, prompt.kind === 'choose' && prompt.verb ? prompt.verb.toLowerCase() + ' ' + prompt.max : '', prompt.kind === 'choose' ? selected.length + ' picked' : ''].filter(Boolean).join(' · ')}
+        onPress={() => { setZoom(null); setSheet(null); setPeek(false) }} /> : null}
     </>
   )
   // ── The Rework: every screen in Direct Edition (design_handoff_rework/README.md) ──
@@ -1756,9 +1761,29 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     // Undo: your last move, while it revealed nothing and touched no one else (dcLogic.ts, "Undo")
     const before = undoStack.current[undoStack.current.length - 1]
     const onUndo = before && can && !busy ? () => void save(s => undoTo(before, s, me), true) : undefined
+    // Round A 9: your Attack on the track, being answered: each foe's answer so far, or still choosing
+    const atkWait = (() => {
+      // your Attack's defences (_attack), or what it then asks of the foes (Bane's discard): asked of others, by you
+      const q = [gs.bg?.pending, gs.pending].find(x => x && x.cont.by === me && Object.keys(x.prompts).length && !x.prompts[me])
+      if (!q) return null
+      const card = baseId(String(q.cont.card === '_attack' ? q.cont.data?.cardId ?? '' : q.cont.card))
+      if (!card || card.startsWith('_') || !dcCard(card)) return null
+      const targets = Array.isArray(q.cont.data?.targets) ? q.cont.data.targets as string[] : Object.keys(q.prompts)
+      const rows: AnswerRow[] = targets.filter(pid => q.prompts[pid]).map(pid => {
+        const pr = q.prompts[pid], a = q.answers[pid]
+        const base = { pid, name: gs.players[pid]?.name ?? '', ...(gs.players[pid]?.hero ? { hero: gs.players[pid].hero as string } : {}) }
+        if (!a) return { ...base, choosing: true, text: pr?.kind === 'defend' ? 'Is deciding: block it or take it.' : 'Is choosing.' }
+        const c = a.cards?.[0]
+        const disc = pr?.verb === 'DISCARD' || /discard/i.test(pr?.text ?? '')
+        if (pr?.kind === 'defend') return c ? { ...base, card: faceOf(c), text: 'Blocked it with ' + cardOf(c).name + '.', tag: ['✓ BLOCKED', 'ok'] as ResultTag } : { ...base, text: 'Takes it.', tag: ['▶ TAKES IT', 'n'] as ResultTag }
+        return { ...base, ...(c ? { card: faceOf(c) } : {}), text: c ? (disc ? 'Discarded' : pr?.verb ? pr.verb.charAt(0) + pr.verb.slice(1).toLowerCase() : 'Chose') + ' ' + cardOf(c).name + '.' : 'Answered.', ...(disc && c ? { tag: ['▼ DISCARDED', 'loss'] as ResultTag } : {}) }
+      })
+      return rows.length ? { card, name: dcCard(card).name, rows } : null
+    })()
     const rackEl = (
       <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => turnPage('hand')} toast={toastEl} onLog={() => onLog(true)}
-        endWait={gs.bg ? (waitNames.length === 1 ? `WAITING ON ${waitNames[0].toUpperCase()}` : `WAITING ON ${waitNames.length || ''}`.trim()) : undefined}
+        endWait={gs.bg ? (atkWait ? `End turn waits for ${atkWait.rows.filter(r => r.choosing).map(r => r.name).join(' and ')} to answer ${atkWait.name}` : waitNames.length === 1 ? `WAITING ON ${waitNames[0].toUpperCase()}` : `WAITING ON ${waitNames.length || ''}`.trim()) : undefined}
+        {...(atkWait ? { answerBand: <AnswerBand attack={faceOf(atkWait.card + '#0')} rows={atkWait.rows} /> } : {})}
         stacks={jld ? rackStacks() : undefined}
         surged={jld ? surgedCount : undefined} medal={myMedal}
         lineUp={lineUp(true)} bought={t.gained.map(c => faceOf(c))} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo}
@@ -1833,6 +1858,12 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         // waiting and short of Power, the commander has nothing to tap until its foot is gold (W3b)
         onCmd={() => { if (barData.cmd && (barData.cmd.state !== 'wait' || barData.cmd.can)) setPillSel({ kind: 'cmd', key: 'cmd' }) }} />
     ) : undefined
+    // Round A 8: how many cards Play all would play before one asks (it skips those)
+    let playAllN = 0
+    if (can && !busy && !playingAll && p.hand.length >= 2) {
+      let st2: DcState = gs
+      for (let i = 0; i < 8; i++) { const r = nextPlayAll(st2, me); if (!r || r.asks) break; const nx = playCard(st2, me, r.card); if (!nx) break; st2 = nx; if (p.hand.includes(r.card)) playAllN++ }
+    }
     const handEl = (
       <HandView seats={seats} onSeat={onSeat} played={played} power={t.power} note={note} compact={compact} onLog={() => onLog(true)}
         {...(tideChip ? { tide: tideChip } : {})}
@@ -1844,6 +1875,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         deck={p.deck.length} discard={p.discard.length} onRack={() => turnPage('rack')}
         discardTop={p.discard.length ? faceOf(p.discard[p.discard.length - 1]) : null} rackNew={jld ? rackNew : 0}
         locations={locations} onLocation={openLocation} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo}
+        {...(onUndo && t.played.length ? { undoName: cardOf(t.played[t.played.length - 1]).name } : {})} {...(playAllN ? { playAllN } : {})}
+        {...(atkWait && p.hand.length <= 4 ? { answers: <AttackAnswers attack={atkWait.name} rows={atkWait.rows} /> } : {})}
         underHero={underCards} onUnder={readUnder} handScroll={handScroll}
         pileRail={(gs.bn || gs.wol) ? <PileRail discard={p.discard.length} line={thresholdLine(gs, me)} rise={p.discard.filter(c => hasRise(gs, c, me)).length} crypt={(p.crypt ?? []).length}
           {...(gs.wol ? { delirium: wolPileTypeList(gs, me) } : {})}
@@ -1933,7 +1966,21 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
 })
 
 /** Stepped out of a choice: a gold pill above the bar, back to it. */
-function BackToCall({ name, onPress }: { name: string; onPress: () => void }) {
+function BackToCall({ name, onPress, card, line }: { name: string; onPress: () => void
+  /** Round A 8c: the asking card's thumb and where you are (The Penguin · discard 2 · 1 picked): design's gold bar over the tray */
+  card?: string; line?: string }) {
+  if (card) return (
+    <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 46, padding: '8px 12px calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 8px)', background: color.ink, borderTop: '3px solid ' + color.gold }}>
+      <button onClick={onPress} className="dc-anim dc-rise dc-ease-out" style={{ width: '100%', minHeight: 56, display: 'flex', alignItems: 'center', gap: 10, padding: '4px 12px 4px 6px', textAlign: 'left',
+        background: color.gold, color: color.ink, border: '2.5px solid ' + color.ink, borderRadius: 8, boxShadow: '3px 3px 0 #000', cursor: 'pointer' }}>
+        <Thumb card={faceOf(card)} w={32} h={44} />
+        <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <span style={{ fontFamily: font.display, fontSize: 21, letterSpacing: '.04em', lineHeight: 1 }}>BACK TO THE QUESTION</span>
+          {line ? <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{line}</span> : null}
+        </span>
+      </button>
+    </div>
+  )
   return (
     // placed by the wrapper; the button rises (an animated element never carries its own transform)
     <div style={{ position: 'fixed', left: 12, right: 12, bottom: 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 82px)', zIndex: 46, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>

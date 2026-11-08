@@ -79,6 +79,7 @@ Built 2026-11-04 from the user's build spec (`docs/data/rework/build-spec.pdf`);
 
 ## Most recent work
 
+- **2026-11-08:** DC pass phase 5, Round A 8–9 (#293): Play all / Undo / back to the question, and your Attack's answers. Round A done but 7a, 6d, 9c.
 - **2026-11-08:** DC pass phase 5, Round A 6–7 (#292): choices are the drop zone, options are answer rows.
 - **2026-11-08:** DC pass phase 5, Round A 5 (#291): HANDS SHOWN! and TOP CARD! screens until OK.
 - **2026-11-08:** DC pass phase 5, Round A 4 (#290): the log is design's sheet, turns numbered; the chat keeps its tabs in it.

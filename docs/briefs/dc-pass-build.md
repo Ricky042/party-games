@@ -29,7 +29,7 @@ step as it lands (with its commit), and note anything left or asked.
    +2 badge, the call note and tray, crowns on foes' tokens.
 4. [x] **B10 lobby** (#287): players first, THE GAME card, the setup sheet (War of Light in Task Force X's slot, greying
    Blackest Night), the REVISED | PRINTED switch.
-5. [ ] **Round A, screens 1–9:** news sheet, Not a scratch, recap, log (one sheet with chat), cards shown, choices,
+5. [x] **Round A, screens 1–9** (#288–#293; still to build: 7a Two-Face's coins, 6d put in order, 9c): news sheet, Not a scratch, recap, log (one sheet with chat), cards shown, choices,
    option questions, Play all / Undo / Look at the table, playing on while an attack is answered.
 6. [ ] **Round B, 11–15 and 17:** five-step Rise, Crypt shelves on a small phone, the draft rack's clips, Madness,
    Haunt, The Unburied from the pile sheet.
@@ -63,6 +63,7 @@ step as it lands (with its commit), and note anything left or asked.
   three turns into the log. Ours: a PLAYED line with no Power gives the card's first sentence.
 - 2026-11-08: phase 5, screen 5 (#291): the shown screen. Ours: several top cards at once (X-Ray Vision) side by side, smaller, a line each; the group tags for Deathstroke and The Anti-Monitor say how many count. The motion's show panels are gone. From here: batches (6–9 in one commit), one shot size.
 - 2026-11-08: phase 5, screens 6–7 (#292): restyled ChoiceView in place. Not built yet: Two-Face's split coin screen (7a, needs your deck's costs), the put-in-order layout (6d), 6c's two sections (piles stay tabs). The zone has no question words, as design says.
+- 2026-11-08: phase 5, screens 8–9 (#293). Ours: the answers panel shows only over a hand of four or fewer (design: the space above a short hand); 9c (everyone answered) rarely shows, since the engine carries on at the last answer.
 - **To ask the user:** TOP CARD! waits for OK on every phone (as drawn); with Power Ring that's a tap each time.
 - **To ask the user:** design's frames draw a hand tile at Blackest Night's fixed size (text 12.5, a 54 picture); ours
   grows with the phone (the user's rule), so long text is cut on a six-card hand, worst at 375 × 667. Keep ours, or

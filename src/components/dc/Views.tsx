@@ -190,6 +190,10 @@ export function HandView(p: {
   locations: CardFaceData[]; onLocation: (id: string) => void; frozen: boolean; banner?: React.ReactNode; onHero: () => void
   /** take back your last move (only when it can be) */
   onUndo?: () => void
+  /** Round A 8: the card Undo takes back (named under ↶), and how many Play all will play (it skips cards that ask) */
+  undoName?: string; playAllN?: number
+  /** Round A 9a: your Attack being answered, over a short hand */
+  answers?: React.ReactNode
   /** play every card in hand, one after another; `playingAll` while that's under way (the button stops it) */
   onPlayAll?: () => void; playingAll?: boolean
   onLog?: () => void
@@ -226,6 +230,7 @@ export function HandView(p: {
       <TableBand cards={p.played} power={p.power} compact={p.compact} note={p.note} medal={p.medal} tide={p.tide} />
       {p.bars}
       {p.pileRail}
+      {p.answers}
       {/* TODO(DC Q13): 5c reads "YOUR HAND · 7 CARDS", the spec "YOUR HAND · 7". Using the spec. */}
       <Label note={p.pileRail ? <span data-dc="deck">Deck <RollingNumber value={p.deck} flash /> · tap a card to play it</span> : dark
         // round 3 §1: tiny piles before the counts, a back and the discard's top picture; they are the deck and discard anchors
@@ -237,8 +242,8 @@ export function HandView(p: {
         <div style={{ flex: '1 1 0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 15, color: onGround.muted }}>Your hand is empty. Off to the rack.</div>
       )}
       {p.tray ? <BottomBar>{p.tray}</BottomBar> : <BottomBar>
-        {p.onUndo ? <SecondaryButton tight={!!p.onPlayAll} onPress={p.onUndo}>{p.onPlayAll ? '↶' : '↶ Undo'}</SecondaryButton> : null}
-        {p.onPlayAll ? <SecondaryButton tight anchor="playAll" onPress={p.onPlayAll}>{p.playingAll ? 'STOP' : 'PLAY ALL'}</SecondaryButton> : null}
+        {p.onUndo ? <SecondaryButton tight={!!p.onPlayAll} onPress={p.onUndo}>{p.undoName ? <BarStack top={p.onPlayAll ? '↶' : '↶ UNDO'} sub={p.undoName} /> : p.onPlayAll ? '↶' : '↶ Undo'}</SecondaryButton> : null}
+        {p.onPlayAll ? <SecondaryButton tight anchor="playAll" onPress={p.onPlayAll}>{p.playingAll ? 'STOP' : p.playAllN ? <BarStack top={'PLAY ALL · ' + p.playAllN} sub="skips cards that ask" display /> : 'PLAY ALL'}</SecondaryButton> : null}
         <div data-dc="toRack" style={{ flex: 1, minWidth: 0, display: 'flex', position: 'relative' }}>
           {/* with Play All beside it there's room for the Power only */}
           <PrimaryButton onPress={p.onRack}>{p.onPlayAll || (p.onUndo && viewW() < 390) ? <>RACK · <ShownPower value={p.power} /> →</> : <>TO THE RACK · <ShownPower value={p.power} /> POWER →</>}</PrimaryButton>
@@ -255,6 +260,16 @@ export function HandView(p: {
   )
 }
 
+/** A bar button's two lines (Round A 8): the word, and what it does under it. */
+function BarStack({ top, sub, display }: { top: string; sub: string; display?: boolean }) {
+  return (
+    <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1, gap: 3, maxWidth: 120 }}>
+      <span style={{ fontFamily: display ? font.display : font.body, fontWeight: 700, fontSize: display ? 19 : 18, letterSpacing: display ? '.03em' : 0, whiteSpace: 'nowrap' }}>{top}</span>
+      <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 10, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{sub}</span>
+    </span>
+  )
+}
+
 // ── S2 · Your turn: the rack ────────────────────────────────────────────────────────────────────────────────────
 
 export function RackView(p: {
@@ -265,6 +280,8 @@ export function RackView(p: {
   onUndo?: () => void
   /** an attack of yours is still being answered: End turn waits, saying for whom */
   endWait?: string
+  /** Round A 9b: who has answered your Attack, a band under the seats */
+  answerBand?: React.ReactNode
   onLog?: () => void
   /** Justice League Dark: the chip row (abilities, score pile), and a toast */
   chipRow?: React.ReactNode
@@ -281,6 +298,7 @@ export function RackView(p: {
     return (
       <DcFrame>
         <PlayerStrip seats={p.seats} onSeatPress={p.onSeat} onHeroPress={p.onHero} onLog={p.onLog} />
+      {p.answerBand}
         <StacksRow {...p.stacks} />
         {/* round 3 §2: the LINE-UP line (the Weakness and main-deck piles, your score pile) and the Line-Up as a grid */}
         <LineUpLine count={n} surged={p.surged}>

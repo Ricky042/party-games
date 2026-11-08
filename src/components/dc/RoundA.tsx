@@ -72,3 +72,49 @@ export function SectionLabel({ children, note, light }: { children: React.ReactN
     </div>
   )
 }
+
+/** One foe's answer to your Attack (Round A 9): their card and what they did, or still choosing. */
+export interface AnswerRow { pid: string; name: string; hero?: string; card?: CardFaceData; text: string; tag?: ResultTag; choosing?: boolean }
+
+/** Your Attack being answered, on your hand (9a): YOUR BANE · 2 OF 3 ANSWERED, Keep playing, a news line a foe
+ *  (… CHOOSING dashed while they decide). */
+export function AttackAnswers({ attack, rows }: { attack: string; rows: AnswerRow[] }) {
+  const done = rows.filter(r => !r.choosing).length
+  return (
+    <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 4, padding: '6px 8px 8px', background: color.card, border: '2px solid ' + color.ink, borderRadius: 6, boxShadow: '2px 2px 0 ' + color.ink, color: color.ink }}>
+      <SectionLabel note="Keep playing">YOUR {attack.toUpperCase()} · {done} OF {rows.length} ANSWERED</SectionLabel>
+      {rows.map(r => r.choosing ? (
+        <div key={r.pid} style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr) auto', gap: 8, alignItems: 'center', padding: '5px 2px 5px 0' }}>
+          <div style={{ width: 34, height: 48, borderRadius: 4, border: '2px solid ' + color.ink, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#2b2119', color: color.gold, fontFamily: font.display, fontSize: 20 }}>?</div>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontFamily: font.display, fontSize: 13, color: color.muted }}>{r.hero ? <HeroDisc hero={r.hero as HeroId} size={16} /> : null}{r.name.toUpperCase()}</div>
+            <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 13, marginTop: 2 }}>{r.text}</div>
+          </div>
+          <span style={{ height: 22, display: 'inline-flex', alignItems: 'center', padding: '0 6px', border: '2px dashed ' + color.ink, borderRadius: 3, fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.05em' }}>… CHOOSING</span>
+        </div>
+      ) : <NewsLine key={r.pid} small {...(r.card ? { card: r.card } : {})} {...(r.hero ? { hero: r.hero } : {})} source={r.name} text={r.text} {...(r.tag ? { tag: r.tag } : {})} />)}
+    </div>
+  )
+}
+
+/** Your Attack being answered, on the rack (9b): a band under the seats, the Attack's thumb, BANE · WAITING ON JO, a
+ *  chip a foe (✓ when done, dashed … while choosing). */
+export function AnswerBand({ attack, rows }: { attack: CardFaceData; rows: AnswerRow[] }) {
+  const waiting = rows.filter(r => r.choosing).map(r => r.name)
+  return (
+    <div style={{ flex: 'none', margin: '0 -12px', padding: '8px 12px', background: color.ink, color: color.card, display: 'flex', alignItems: 'center', gap: 10 }}>
+      <Thumb card={attack} w={36} h={50} />
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11.5, letterSpacing: '.06em' }}>{attack.name.toUpperCase()} · {waiting.length ? 'WAITING ON ' + waiting.join(' AND ').toUpperCase() : 'EVERYONE HAS ANSWERED'}</span>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {rows.map(r => (
+            <span key={r.pid} style={{ height: 26, display: 'inline-flex', alignItems: 'center', gap: 5, padding: '0 8px 0 3px', borderRadius: 13, fontFamily: font.body, fontWeight: 700, fontSize: 11.5, whiteSpace: 'nowrap',
+              ...(r.choosing ? { border: '2px dashed ' + color.card, color: color.card } : { border: '2px solid ' + color.ink, background: color.card, color: color.ink }) }}>
+              {r.hero ? <HeroDisc hero={r.hero as HeroId} size={18} /> : null}{r.name.toUpperCase()} {r.choosing ? '…' : '✓'}
+            </span>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}

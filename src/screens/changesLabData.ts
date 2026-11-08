@@ -37,7 +37,25 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 292, date: '2026-11-08',
+    decision: 293, date: '2026-11-08',
+    subject: 'DC pass, Round A: the bar, and your Attack being answered',
+    changes: [
+      {
+        title: 'Play all, Undo, back to the question',
+        was: 'PLAY ALL and ↶ said nothing more; BACK TO YOUR CALL was a small pill.',
+        what: 'PLAY ALL · N (skips cards that ask), ↶ with the card it takes back, and a gold BACK TO THE QUESTION bar with the asking card and where you are.',
+        tries: [{ label: 'Play all', lab: 'dc', entry: 'play', look: 'After Super Strength: PLAY ALL · 4, skips cards that ask.' }],
+      },
+      {
+        title: 'Your Attack being answered',
+        was: 'Waiting for … in the band.',
+        what: 'Over a short hand, YOUR BANE · N OF M ANSWERED with each foe’s answer or … CHOOSING; on the rack a band of chips; END TURN says who it waits for.',
+        tries: [{ label: 'Bane', lab: 'dc', entry: 'watch-attack', look: 'As Sam: Jo discarded (▼ DISCARDED), you … CHOOSING; go to the rack: the chips band.' }],
+      },
+    ],
+  },
+  {
+    decision: 292, hash: '9cdab89', date: '2026-11-08',
     subject: 'DC pass, Round A: choices and option questions',
     changes: [
       {
