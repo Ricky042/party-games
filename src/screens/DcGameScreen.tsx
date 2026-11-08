@@ -42,7 +42,7 @@ import { Mark, SeatDisc } from '../components/dc/rework/parts'
 import type { MarkId } from '../components/dc/rework/parts'
 import { CoverBand, PackBar, PriceLine, RwHandView, RwPackView, RwReadView, RwToast, RwWatchView, litNote } from '../components/dc/rework/RwViews'
 import type { RwChipData, RwSeat, RwSlot, RwTableCard } from '../components/dc/rework/RwViews'
-import { BlackLanternView, CryptPickerView, DiscardSheet, PileRail, RisePayView, RoseBand, SurveilView } from '../components/dc/BnViews'
+import { BlackLanternView, CryptPickerView, DiscardSheet, HauntsSheet, PileRail, RisePayView, RoseBand, SurveilView } from '../components/dc/BnViews'
 import { CryptMark } from '../components/dc/bnMarks'
 import { TypeMark, VpMark } from '../components/dc/marks'
 import { HowTag, PillBars, PillNote } from '../components/dc/PillBars'
@@ -60,7 +60,7 @@ import { rwSeatHero } from '../components/dc/emotes/rwEmotes'
 import { countersOn, frontInst, fxLabel, isTransformed, modsOn, packPriceParts, svLocked, svPriceParts, transformCost } from '../utils/dc/rework'
 import { dcCard } from '../data/dcCards'
 import {
-  answerDc, attackOn, baseId, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
+  answerDc, attackOn, baseId, hauntWent, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
   settleDc, superVillainCost, trackSettler, dcAbilities, activateDcAbility, transformReady, transformSource, vpOf, waitingOn,
   pipsPlayed, priceOf, draftOf, draftPool, hasRise, risesFree, threshold, thresholdLine, wolPileTypeList, wolTideCount, wolWorksFromPile,
 } from '../utils/dcLogic'
@@ -302,6 +302,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const [sheet, setSheet] = useState<{ kind: 'piles'; tab: string } | { kind: 'player'; pid: string } | { kind: 'zone'; tab: string } | null>(null)
   // Blackest Night: the discard pile opened over the hand (3b), and Rise's pay step (3c)
   const [pileOpen, setPileOpen] = useState(false)
+  // Round B 15b: the list of your Haunts, from the Crypt's badge
+  const [hauntsOpen, setHauntsOpen] = useState(false)
   const [risePay, setRisePay] = useState<{ inst: string; sel: string | null } | null>(null)
   // Surveil (4a): this question's cards back on top, in order, and those moved into the pile
   const [surv, setSurv] = useState<{ id: number; top: string[]; binned: string[] } | null>(null)
@@ -1769,7 +1771,10 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   // attack) plays out over the watching screen, on the player who's next, not over your hand)
   if (myTurn && !t.ending) {
     const waitNames = waitingOn(gs).map(id => gs.players[id]?.name).filter(Boolean)
+    // Round B 11: a card that rose this turn says where it goes next, on the table note
+    const risen = gs.bn ? [...gs.log].reverse().find(e => e.n > lastN(gs, x => x.kind === 'turn') && e.by === me && e.kind === 'replay' && e.card && t.played.includes(e.card)) : undefined
     const note = waitNames.length ? `Waiting for ${waitNames.join(' and ')}…`
+      : risen?.card ? `${cardOf(risen.card).name} rose · after it resolves, it goes into your Crypt`
       : rework ? (pips.length ? `Pips this turn: ${pips.join(', ')} · cards of these sources cost less` : 'Each card you play gives its source’s pip: cards of that source cost less')
       : p.heroDown ? `No ${heroName(p.hero)} bonus: frozen`
       : t.playedIds.length ? `${heroName(p.hero)} · ${heroText(p.hero)}` : undefined
@@ -1897,6 +1902,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         underHero={underCards} onUnder={readUnder} handScroll={handScroll}
         pileRail={(gs.bn || gs.wol) ? <PileRail discard={p.discard.length} line={thresholdLine(gs, me)} rise={p.discard.filter(c => hasRise(gs, c, me)).length} crypt={(p.crypt ?? []).length}
           {...(gs.wol ? { delirium: wolPileTypeList(gs, me) } : {})}
+          unburied={gs.bn ? p.discard.some(c => baseId(c) === 'bnUnburied') : false}
+          haunts={gs.bn ? (p.crypt ?? []).filter(c => /Haunt —/.test(cardOf(c).text)).length : 0} onHaunts={() => setHauntsOpen(true)}
           onPile={() => setPileOpen(true)} onCrypt={() => setSheet({ kind: 'piles', tab: 'crypt' })} /> : undefined} />
     )
     const handWithNote = pillNote ? <>{handEl}{pillNote}</> : handEl
@@ -1911,12 +1918,18 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           {view === 'rack' ? rackEl : handWithNote}
         </div>
         {pileOpen && (gs.bn || gs.wol) ? (
-          <DiscardSheet cards={[...p.discard].map(c => ({ key: c, card: faceOf(c) }))} line={thresholdLine(gs, me)} {...(gs.wol ? { types: wolPileTypeList(gs, me), works: wolWorksFromPile } : {})} mine canRise={myTurn && can} handCount={p.hand.length} free={key => risesFree(key, gs)} rises={key => hasRise(gs, key, me)}
+          <DiscardSheet takes={Object.fromEntries((myTurn && can ? dcAbilities(gs, me) : []).filter(a => a.key.startsWith('dredge:')).map(a => [a.source, { ready: a.ready, onPress: () => { setPileOpen(false); motion.finish(); void save(s => activateDcAbility(s, me, a.key)) } }]))}
+            cards={[...p.discard].map(c => ({ key: c, card: faceOf(c) }))} line={thresholdLine(gs, me)} {...(gs.wol ? { types: wolPileTypeList(gs, me), works: wolWorksFromPile } : {})} mine canRise={myTurn && can} handCount={p.hand.length} free={key => risesFree(key, gs)} rises={key => hasRise(gs, key, me)}
             onRise={key => {
               // Gentleman Ghost needs no discard (#276): no pay step, it rises at once
               if (risesFree(key, gs)) { setPileOpen(false); motion.finish(); void save(s => activateDcAbility(s, me, 'rise:' + key)); return }
               setRisePay({ inst: key, sel: null })
             }} onRead={key => setZoom({ inst: key, from: 'look' })} onClose={() => setPileOpen(false)} onUndo={onUndo} />
+        ) : null}
+        {hauntsOpen && gs.bn ? (
+          <HauntsSheet myTurn={myTurn} onRead={key => setZoom({ inst: key, from: 'look' })} onClose={() => setHauntsOpen(false)}
+            haunts={(p.crypt ?? []).filter(c => /Haunt —/.test(cardOf(c).text)).map(c => ({ key: c, card: faceOf(c), went: hauntWent(gs, c) }))}
+            rest={(p.crypt ?? []).filter(c => !/Haunt —/.test(cardOf(c).text)).map(c => ({ key: c, card: faceOf(c) }))} />
         ) : null}
       </>
     )

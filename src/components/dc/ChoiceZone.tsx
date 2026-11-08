@@ -8,7 +8,25 @@ import { CardArt } from './CardArt'
 import { CardFace } from './CardFace'
 import { RaysLayer } from './Frame'
 import { color, font, radius, typeColor } from './tokens'
+import { MadnessMark } from './bnMarks'
 import { viewH } from '../../design/simulate'
+
+/** A card's Madness payoff from its text ("Madness — Draw two cards."), short: DRAW 2, +3 POWER. */
+export function madnessOf(card: CardFaceData): string | null {
+  const m = /Madness\s*[—-]\s*([^\n]+)/.exec(card.text ?? '')
+  if (!m) return null
+  const t = m[1].replace(/\.$/, '')
+  const pw = /^\+(\d+) Power$/i.exec(t)
+  if (pw) return '+' + pw[1] + ' POWER'
+  const dr = /^Draw (a|one|two|three|\d) cards?$/i.exec(t)
+  if (dr) return 'DRAW ' + (({ a: 1, one: 1, two: 2, three: 3 } as Record<string, number | undefined>)[dr[1].toLowerCase()] ?? dr[1])
+  return t.length <= 18 ? t.toUpperCase() : 'MADNESS'
+}
+
+/** Round A/B 14b: the red Madness tag, what you get */
+function MadnessTag({ text }: { text: string }) {
+  return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 22, padding: '0 7px', background: color.madness, color: color.white, border: '2px solid ' + color.ink, borderRadius: 3, fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.05em', whiteSpace: 'nowrap' }}><MadnessMark size={12} />MADNESS{text === 'MADNESS' ? '' : ' · ' + text}</span>
+}
 
 const TORN = 'polygon(0 0,100% 0,100% 92%,94% 100%,88% 93%,81% 100%,74% 92%,67% 100%,60% 93%,53% 100%,46% 92%,39% 100%,32% 93%,25% 100%,18% 92%,11% 100%,5% 93%,0 100%)'
 
@@ -58,6 +76,8 @@ export function DropZone({ source, verb, words, picked, limit, onBack, onReadSou
         <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12, lineHeight: 1.25, letterSpacing: '.04em', color: destroy ? color.card : color.mutedOnInk }}>{words}</span>
         <span style={{ fontFamily: font.display, fontSize: tight ? 26 : 30, lineHeight: 1, letterSpacing: '.03em', color: color.gold }}>{picked.length} OF {limit}</span>
         {ordered ? <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, color: color.mutedOnInk }}>1 is drawn first</span> : null}
+        {/* 14b: discarding a Madness card says what you get */}
+        {!destroy ? picked.map(c => madnessOf(c.card)).filter((x): x is string => !!x).map((m, i) => <span key={i} style={{ marginTop: 2 }}><MadnessTag text={m} /></span>) : null}
         <span className="sr-only">{verb}</span>
       </div>
       <div role={onReadSource ? 'button' : undefined} aria-label={'Read ' + source.name} onClick={onReadSource}
@@ -81,7 +101,7 @@ function PickTile({ card, compact, anchor, onPress, onRead }: { card: CardFaceDa
         <span style={{ flex: 1, minWidth: 0, fontFamily: font.display, fontSize: compact ? 12 : 14, letterSpacing: '.02em', lineHeight: 0.9, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{card.name.toUpperCase()}</span>
       </div>
       <CardArt cardId={card.id} type={card.type} iconSize={34} style={{ flex: '1 1 0', minHeight: 24, borderBottom: compact ? 0 : '2px solid ' + color.ink }} />
-      {compact ? null : <div style={{ flex: 'none', maxHeight: 68, overflow: 'hidden', padding: '4px 5px 30px', fontFamily: font.body, fontWeight: 700, fontSize: 11.5, lineHeight: 1.25 }}>{card.text || '(No effect)'}</div>}
+      {compact ? null : <div style={{ flex: 'none', maxHeight: 68, overflow: 'hidden', padding: '4px 5px 30px', fontFamily: font.body, fontWeight: 700, fontSize: 11.5, lineHeight: 1.25 }}>{card.text ? card.text.replace(/\n/g, ' ').split(/Madness\s*[—-]\s*/).flatMap((part, i, all) => i === 0 ? [<span key={i}>{part} </span>] : [<span key={'m' + i} style={{ display: 'inline-flex', verticalAlign: 'middle', padding: '1px 3px', marginRight: 3, background: color.madness, borderRadius: 2 }}><MadnessMark size={10} /></span>, <span key={i}>{part}{i < all.length - 1 ? ' ' : ''}</span>]) : '(No effect)'}</div>}
       {onRead ? <button onClick={e => { e.stopPropagation(); onRead() }} style={{ position: 'absolute', right: -2, bottom: -2, width: compact ? 44 : 48, height: compact ? 26 : 28, zIndex: 3, border: 0, borderRadius: '6px 0 4px 0', background: color.ink, color: color.card, fontFamily: font.display, fontSize: compact ? 13 : 14, letterSpacing: '.04em', cursor: 'pointer' }}>READ</button> : null}
     </div>
   )

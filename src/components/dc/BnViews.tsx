@@ -12,7 +12,7 @@ import { Hand } from './Hand'
 import { BottomBar, PrimaryButton, SecondaryButton, WaitingButton } from './BottomBar'
 import { DcFrame, RaysLayer, Shout } from './Frame'
 import { ChoicePills } from './Views'
-import { CryptMark, DiscardPileMark, RiseMark, SurveilMark, TwoSidesMark } from './bnMarks'
+import { CryptMark, DiscardPileMark, HauntMark, RiseMark, SurveilMark, TwoSidesMark } from './bnMarks'
 import { revisedView } from '../../data/dcBnRevised'
 import { PowerBurst, TypeMark } from './marks'
 import { color, font, radius, space, typeLabel } from './tokens'
@@ -79,7 +79,11 @@ function RiseBadge({ n }: { n: number }) {
 /** The pile rail (46): the discard gauge (tap: the discard pile) and the Crypt count (tap: Your cards › Crypt).
  *  `delirium`: War of Light's gauge in Threshold's place: the seven card types, filled for each type in your pile,
  *  with its words above them and RISE N › beside them (README_ROUND_W.md W6). */
-export function PileRail(props: { discard: number; line: number; rise: number; crypt: number; onPile: () => void; onCrypt: () => void; delirium?: CardType[] }) {
+export function PileRail(props: { discard: number; line: number; rise: number; crypt: number; onPile: () => void; onCrypt: () => void; delirium?: CardType[]
+  /** Round B 17a: The Unburied in your pile: a gold UNBURIED › on the gauge (it opens the pile, where TAKE › is) */
+  unburied?: boolean
+  /** Round B 15a: the Haunts in your Crypt: a ghost badge, N HAUNTS, which opens their list */
+  haunts?: number; onHaunts?: () => void }) {
   const types = props.delirium
   const p = { ...props, ...(types ? { discard: types.length, line: 4 } : {}), cards: props.discard }
   const on = p.discard >= p.line
@@ -128,13 +132,15 @@ export function PileRail(props: { discard: number; line: number; rise: number; c
           <span style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, background: color.lantern, color: color.white, border: '1.5px solid ' + color.ink, borderRadius: 12,
             padding: '2px 6px', fontFamily: font.display, fontSize: 16, lineHeight: 1 }}><RiseMark size={11} />{p.rise}</span>
         ) : null}
+        {p.unburied ? <span style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', height: 30, padding: '0 8px', background: color.gold, color: color.ink, border: '2px solid ' + color.ink, borderRadius: 5, boxShadow: '2px 2px 0 ' + color.ink, fontFamily: font.display, fontSize: 14, letterSpacing: '.03em', whiteSpace: 'nowrap' }}>UNBURIED ›</span> : null}
       </button>
-      <button type="button" onClick={p.onCrypt} data-dc="crypt" aria-label={`Your Crypt, ${p.crypt} cards`} style={{ ...box, flex: 'none', background: color.card }}>
+      <button type="button" onClick={p.haunts && p.onHaunts ? p.onHaunts : p.onCrypt} data-dc="crypt" aria-label={`Your Crypt, ${p.crypt} cards${p.haunts ? `, ${p.haunts} Haunts` : ''}`} style={{ ...box, flex: 'none', background: color.card }}>
         <CryptMark size={22} />
         <span style={{ display: 'flex', flexDirection: 'column' }}>
           <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 9.5, letterSpacing: '.08em', lineHeight: 1 }}>CRYPT</span>
           <span style={{ fontFamily: font.display, fontSize: 24, lineHeight: 1 }}>{p.crypt}</span>
         </span>
+        {p.haunts ? <span data-dc="haunts" style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, height: 26, padding: '0 8px', background: color.lanternLight, color: color.ink, border: '2px solid ' + color.lantern, borderRadius: 13, fontFamily: font.display, fontSize: 14, letterSpacing: '.03em', whiteSpace: 'nowrap' }}><HauntMark size={13} />{p.haunts} HAUNT{p.haunts > 1 ? 'S' : ''}</span> : null}
       </button>
     </div>
   )
@@ -151,6 +157,8 @@ export function DiscardSheet(p: {
   types?: CardType[]
   /** War of Light: a card that's always on while it's in your pile (Sapphire Crystal) */
   works?: (key: string) => boolean
+  /** Round B 17b: a card that works from the pile with a button (The Unburied): TAKE › · pay 1 card */
+  takes?: Record<string, { ready: boolean; onPress: () => void }>
   /** a card that rises without a discard (Gentleman Ghost, #276) */
   free?: (key: string) => boolean
   /** a card that can rise (its own Rise, or Central Power Battery's, #279); by default, the card's text */
@@ -158,7 +166,7 @@ export function DiscardSheet(p: {
   onRise: (key: string) => void; onRead: (key: string) => void; onClose: () => void; onUndo?: () => void
 }) {
   const rise = p.cards.filter(c => (p.rises ? p.rises(c.key) : /\bRise\./.test(c.card.text) && (c.card.id.startsWith('bn') || c.card.id.startsWith('wl') || !!c.card.revised?.rise)))
-  const works = p.types && p.works ? p.cards.filter(c => !rise.includes(c) && p.works!(c.key)) : []
+  const works = p.cards.filter(c => !rise.includes(c) && ((p.types && p.works?.(c.key)) || !!p.takes?.[c.key]))
   const rest = p.cards.filter(c => !rise.includes(c) && !works.includes(c))
   const n = p.cards.length
   const line = p.line
@@ -196,12 +204,20 @@ export function DiscardSheet(p: {
           )}
           <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
             {works.length ? <>
-              {label(`WORKS FROM HERE · ${works.length}`, 'Always on while it’s in your pile')}
-              {works.map(c => (
-                <div key={c.key} style={{ height: rowH, flex: 'none', display: 'flex' }}>
-                  <CardFace card={c.card} variant="row" onPress={() => p.onRead(c.key)} style={{ flex: 1 }} onStrip />
-                </div>
-              ))}
+              {label(`WORKS FROM HERE · ${works.length}`, works.some(c => p.takes?.[c.key]) ? 'Discard a card: to your hand, surveil 2' : 'Always on while it’s in your pile')}
+              {works.map(c => {
+                const t = p.takes?.[c.key]
+                return (
+                  <div key={c.key} style={{ height: rowH, flex: 'none', display: 'flex' }}>
+                    <CardFace card={c.card} variant="row" onPress={() => p.onRead(c.key)} style={{ flex: 1, ...(t ? { borderTopRightRadius: 0, borderBottomRightRadius: 0 } : {}) }} onStrip={!t} />
+                    {t ? <button onClick={t.ready ? t.onPress : undefined} disabled={!t.ready} style={{ width: 62, flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, cursor: t.ready ? 'pointer' : 'default',
+                      background: t.ready ? color.gold : '#ddd2bb', color: color.ink, border: '2px solid ' + color.ink, borderLeft: '2px dashed ' + color.ink, borderRadius: '0 6px 6px 0', boxShadow: '2px 2px 0 ' + color.ink, opacity: t.ready ? 1 : 0.6 }}>
+                      <span style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.03em', lineHeight: 1 }}>TAKE ›</span>
+                      <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 9.5 }}>{t.ready ? 'pay 1 card' : 'used'}</span>
+                    </button> : null}
+                  </div>
+                )
+              })}
             </> : null}
             {rise.length ? <>
               {label(`CAN RISE · ${rise.length}`, p.types ? 'Discard a card from your hand to play it' : 'Costs a card from your hand, not Power', !p.types)}
@@ -273,9 +289,10 @@ export function RisePayView(p: {
             <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5, lineHeight: 1.25, marginTop: 3 }}>{p.does}</div>
           </div>
         </div>
-        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 12, minHeight: 55, margin: '0 -12px', padding: '6px 12px', background: color.ink, color: color.card }}>
+        {/* Round B 11 step 2: a violet banner, PAY FOR RISE */}
+        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 12, minHeight: 55, margin: '0 -12px', padding: '6px 12px', background: color.lantern, color: color.white, borderTop: '2px solid ' + color.ink, borderBottom: '2px solid ' + color.ink }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontFamily: font.display, fontSize: 22, letterSpacing: '.05em', lineHeight: 1 }}>DISCARD 1 TO PAY</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: font.display, fontSize: 22, letterSpacing: '.05em', lineHeight: 1 }}><RiseMark size={16} color={color.white} />PAY FOR RISE · DISCARD 1</div>
             <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, lineHeight: 1.2, marginTop: 2 }}>Pile stays at {p.pile}: {p.source.name} leaves, this card goes in</div>
           </div>
           <div style={{ fontFamily: font.display, fontSize: 26, color: color.gold }}>{p.selected ? 1 : 0} / 1</div>
@@ -525,9 +542,11 @@ export function CryptPickerView(p: {
     return room.w ? fit(n, room.w - 8, room.h - 16) : { c: 1, w: 70 }
   }
   const chosen = p.stones.flatMap(s => s.cards.filter(c => p.selected.includes(c.key)).map(c => ({ c, s })))
+  // design 12: on a short phone the yard becomes shelves
+  const shelves = viewH() < 700
   const go = chosen.length === 1
     ? `PLAY ${chosen[0].c.card.name.toUpperCase()} · ${chosen[0].s.you ? 'YOUR' : chosen[0].s.name.toUpperCase() + '’S'} CRYPT`
-    : `PLAY ${chosen.length} CARDS`
+    : chosen.length === 2 && (chosen[0].c.card.name + chosen[1].c.card.name).length <= 22 ? `PLAY ${chosen[0].c.card.name.toUpperCase()} + ${chosen[1].c.card.name.toUpperCase()}` : `PLAY ${chosen.length} CARDS`
   // SPEC §5: PLAY sends the chosen cards up to your table (420 In), then answers
   const [leaving, setLeaving] = useState(false)
   const playNow = () => {
@@ -541,24 +560,48 @@ export function CryptPickerView(p: {
       <div aria-hidden style={{ position: 'absolute', left: '50%', top: '58%', width: 520, height: 520, margin: '-260px 0 0 -260px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(185,166,240,.42), transparent 62%)', pointerEvents: 'none' }} />
       <DcFrame on="none" style={{ color: color.card }}>
         {leaving ? null : <ChoicePills dark onLook={p.onLook} onUndo={p.onUndo} />}
-        <div style={{ flex: 'none', display: 'flex', gap: 10, alignItems: 'center', minHeight: 58 }}>
-          <button type="button" onClick={p.onRead} aria-label={'Read ' + p.source.name} style={{ padding: 0, border: 0, background: 'none', flex: 'none', cursor: 'pointer' }}>
-            <CardArt cardId={p.source.id} type={p.source.type} iconSize={50} style={{ width: 58, height: 58, border: '2px solid ' + color.card, borderRadius: radius.tile }} />
+        {/* Round A's choice banner (design 12): what to do, the count, the rule; the card that asks on the corner */}
+        <div style={{ flex: 'none', position: 'relative', display: 'flex', flexDirection: 'column', gap: 3, padding: '10px 96px 10px 0', minHeight: shelves ? 84 : 100, justifyContent: 'center' }}>
+          <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12, letterSpacing: '.05em' }}>{p.max > 1 ? `PLAY UP TO ${p.max} FROM ANY CRYPT` : 'PLAY 1 FROM ANY CRYPT'}</span>
+          <span style={{ fontFamily: font.display, fontSize: shelves ? 28 : 34, lineHeight: 1, letterSpacing: '.03em', color: color.gold }}>{p.selected.length} OF {p.max}</span>
+          <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 11.5, color: color.mutedOnInk }}>{p.rule} · {p.max > 1 ? 'they go' : 'it goes'} back after</span>
+          <button type="button" onClick={p.onRead} aria-label={'Read ' + p.source.name} style={{ position: 'absolute', right: 2, top: 4, padding: 0, border: 0, background: 'none', cursor: 'pointer', transform: 'rotate(4deg)' }}>
+            <CardFace card={p.source} variant="mini" riseBand={false} nameSize={12.5} style={{ width: shelves ? 62 : 72, height: shelves ? 80 : 94, boxShadow: '3px 3px 0 #000' }} />
           </button>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontFamily: font.display, fontSize: 24, letterSpacing: '.03em', lineHeight: 1 }}>{p.source.name.toUpperCase()}</div>
-            <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12.5, lineHeight: 1.25, marginTop: 3 }}>{p.source.text.split('\n').join(' ')}</div>
-          </div>
         </div>
-        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', borderRadius: 6, background: color.card, color: color.ink, border: '2px solid ' + color.ink, boxShadow: '3px 3px 0 #000' }}>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontFamily: font.display, fontSize: 22, letterSpacing: '.04em', lineHeight: 1 }}>{p.max > 1 ? `PLAY UP TO ${p.max} FROM ANY CRYPT` : 'PLAY 1 FROM ANY CRYPT'}</div>
-            <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, lineHeight: 1.25, color: color.muted }}>{p.rule} · {p.max > 1 ? 'they go' : 'it goes'} back to {p.max > 1 ? 'their Crypts' : 'its Crypt'} after</div>
+        {shelves ? (
+          // a short phone (design 12): a shelf a Crypt, the headstone cap on the left, its cards in a row
+          <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 8 }}>
+            {p.stones.map(st => {
+              const empty = !st.cards.length
+              const cw = p.stones.length >= 5 ? 40 : 46, ch = Math.round(cw * 1.42)
+              return (
+                <div key={st.id} style={{ flex: 'none', display: 'flex', minHeight: p.stones.length >= 5 ? 70 : 82, borderRadius: 8, overflow: 'hidden',
+                  ...(empty ? { border: '2px dashed ' + color.mutedOnInk, color: color.mutedOnInk } : { background: color.card, color: color.ink, border: (st.you ? 3 : 2) + 'px solid ' + color.ink, boxShadow: '3px 3px 0 #000' }) }}>
+                  <div style={{ flex: 'none', width: 64, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, borderRight: '2px ' + (empty ? 'dashed ' + color.mutedOnInk : 'solid ' + color.ink),
+                    background: empty ? 'transparent' : '#e3d6bb', borderRadius: '28px 0 0 0' }}>
+                    {empty ? null : <CryptMark size={13} fill="#c5bdb0" />}
+                    <span style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.03em', lineHeight: 1 }}>{st.you ? 'YOU' : st.name.toUpperCase()}</span>
+                    <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 9.5, letterSpacing: '.06em' }}>{empty ? 'EMPTY' : 'CRYPT · ' + st.cards.length}</span>
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', gap: 6, padding: 6 }}>
+                    {empty ? <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12 }}>Nothing here yet</span> : st.cards.map(c => {
+                      const ok = p.can(c.key), on = p.selected.includes(c.key)
+                      return (
+                        <div key={c.key} role={ok ? 'button' : undefined} aria-pressed={ok ? on : undefined} aria-label={c.card.name + (ok ? '' : ': ' + p.why)} onClick={ok ? () => p.onToggle(c.key) : undefined}
+                          style={{ position: 'relative', flex: 'none', cursor: ok ? 'pointer' : 'default', opacity: ok ? 1 : 0.45, borderRadius: radius.mini, boxShadow: on ? '0 0 0 3px ' + color.gold : undefined, transform: on ? 'translateY(-3px)' : undefined }}>
+                          <CardFace card={c.card} variant="mini" riseBand={false} nameSize={8} style={{ width: cw, height: ch }} />
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )
+            })}
           </div>
-          <span style={{ marginLeft: 'auto', fontFamily: font.display, fontSize: 26 }}>{p.selected.length} / {p.max}</span>
-        </div>
+        ) : null}
         {/* the yard (flex): headstones on the ground */}
-        <div ref={yard} style={{ flex: '1 1 0', minHeight: 0, position: 'relative', display: 'grid', gridTemplateColumns: stacked ? 'minmax(0, 1fr)' : `repeat(${cols}, minmax(0, 1fr))`,
+        <div ref={yard} style={{ flex: '1 1 0', minHeight: 0, position: 'relative', display: shelves ? 'none' : 'grid', gridTemplateColumns: stacked ? 'minmax(0, 1fr)' : `repeat(${cols}, minmax(0, 1fr))`,
           gridAutoRows: stacked ? 'auto' : '1fr', gap: '12px 10px', paddingBottom: 14, overflowX: 'clip', ...(stacked ? { overflowY: 'auto', overscrollBehavior: 'contain', touchAction: 'pan-y', scrollSnapType: 'y proximity', margin: '0 -4px', padding: '6px 4px 14px' } : {}) }}>
           {p.stones.map((s, si) => {
             const empty = !s.cards.length
@@ -691,6 +734,48 @@ export function RoseBand(p: { back: CardFaceData; title: string; line: string; o
       <div style={{ minWidth: 0 }}>
         <div style={{ fontFamily: font.display, fontSize: 22, letterSpacing: '.04em', lineHeight: 1 }}>{p.title}</div>
         <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12.5, lineHeight: 1.25, marginTop: 2 }}>{p.line}</div>
+      </div>
+    </div>
+  )
+}
+
+/** Your Haunts (Round B 15b), from the Crypt count's badge: each Haunt with its state (READY this turn, WENT OFF ✓, or
+ *  waiting for your turn), then the rest of your Crypt. */
+export function HauntsSheet(p: { haunts: { key: string; card: CardFaceData; went: boolean }[]; rest: PileCard[]; myTurn: boolean; onRead: (key: string) => void; onClose: () => void }) {
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 46 }}>
+      <div onClick={p.onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(43,33,25,.55)' }} />
+      <div className="dc-anim dc-rise dc-ease-out" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: Math.min(262, Math.round(viewH() * 0.3)), display: 'flex', flexDirection: 'column' }}>
+        <DcFrame on="none" style={{ height: '100%', background: color.card, borderTop: '2.5px solid ' + color.ink, borderRadius: radius.sheet + 'px ' + radius.sheet + 'px 0 0', paddingTop: 14 }}>
+          <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 8, minHeight: 30 }}>
+            <HauntMark size={20} fill={color.lanternLight} />
+            <div style={{ flex: 1, fontFamily: font.display, fontSize: 26, letterSpacing: '.03em', lineHeight: 1 }}>YOUR HAUNTS · {p.haunts.length}</div>
+            <button onClick={p.onClose} aria-label="Close" style={{ width: 44, height: 44, flex: 'none', border: 0, background: 'transparent', fontFamily: font.body, fontWeight: 700, fontSize: 22, color: color.ink, cursor: 'pointer' }}>✕</button>
+          </div>
+          <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 600, fontSize: 12.5, color: color.muted }}>While these are in your Crypt you have their Haunt. They never leave it.</div>
+          <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {p.haunts.map(h => (
+              <div key={h.key} style={{ height: 64, flex: 'none', display: 'flex' }}>
+                <CardFace card={h.card} variant="row" onPress={() => p.onRead(h.key)} style={{ flex: 1, borderTopRightRadius: 0, borderBottomRightRadius: 0 }} />
+                <div style={{ width: 62, flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, border: '2px solid ' + color.ink, borderLeft: '2px dashed ' + color.ink, borderRadius: '0 6px 6px 0', boxShadow: '2px 2px 0 ' + color.ink,
+                  background: h.went ? '#ddd2bb' : p.myTurn ? color.lanternLight : color.card, color: color.ink }}>
+                  <span style={{ fontFamily: font.display, fontSize: 15, letterSpacing: '.03em', lineHeight: 1, textAlign: 'center' }}>{h.went ? 'WENT OFF ✓' : 'READY'}</span>
+                  <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 9.5 }}>{h.went ? '' : p.myTurn ? 'this turn' : 'your turn'}</span>
+                </div>
+              </div>
+            ))}
+            <div style={{ flex: 'none', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginTop: 4 }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontFamily: font.display, fontSize: 17, letterSpacing: '.04em' }}><CryptMark size={14} />THE REST OF YOUR CRYPT · {p.rest.length}</span>
+              <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 11.5, color: color.muted }}>No Haunt</span>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {p.rest.map(c => <CardFace key={c.key} card={c.card} variant="mini" riseBand={false} onPress={() => p.onRead(c.key)} style={{ width: 64, height: 88, cursor: 'pointer' }} />)}
+            </div>
+          </div>
+          <BottomBar>
+            <button onClick={p.onClose} style={{ flex: 1, minWidth: 0, height: 52, border: '2.5px solid ' + color.card, background: color.card, borderRadius: radius.button, fontFamily: font.display, fontSize: 22, letterSpacing: '.05em', color: color.ink, cursor: 'pointer' }}>BACK TO YOUR HAND</button>
+          </BottomBar>
+        </DcFrame>
       </div>
     </div>
   )

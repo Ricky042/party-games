@@ -42,11 +42,7 @@ export function barsOf(gs: DcState, me: string, myTurn: boolean, power: number):
       tap.push({ key: inst, inst, name, fx, kind: used ? 'used' : kind, ability: a?.key ?? 'use:' + inst, ready: !!a?.ready })
     } else on.push({ key: inst, inst, name, fx, icon: 'type', type: c.type, kind: 'plain' })
   }
-  // Blackest Night: The Unburied works from your pile (a PILE pill until Round B 17 moves it to the pile sheet)
-  for (const a of abilities.filter(x => x.key.startsWith('dredge:'))) {
-    const [name, fx] = pillWords('bnUnburied', 'The Unburied')
-    tap.push({ key: a.key, inst: a.source, name, fx, kind: 'pile', ability: a.key, ready: a.ready })
-  }
+  // Blackest Night: The Unburied works from your pile: its button is on the discard gauge and in the pile sheet (Round B 17)
   // Blackest Night: the Haunts in your Crypt
   if (gs.bn) for (const inst of p.crypt ?? []) {
     const c = cardOf(inst)

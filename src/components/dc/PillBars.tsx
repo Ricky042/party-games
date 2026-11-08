@@ -114,14 +114,15 @@ export function PillBars({ tap, on, cmd, sel, onTap, onOn, onCmd, barsRef }: {
   if (!tap.length && !on.length && !cmd) return null
   const bars = (
     <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, height: 34 }}>
+      {/* an empty bar goes (a lone TAP 0 says nothing), unless the commander's place needs both beside it */}
+      {!tap.length && !cmd ? null : <div style={{ display: 'flex', alignItems: 'center', gap: 6, height: 34 }}>
         <BarLabel tap n={tap.length} />
         <Pills>{tap.map(p => <TapPill key={p.key} p={p} sel={sel === 'tap:' + p.key} onPress={() => onTap(p)} />)}</Pills>
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, height: 26 }}>
+      </div>}
+      {!on.length && !cmd ? null : <div style={{ display: 'flex', alignItems: 'center', gap: 6, height: 26 }}>
         <BarLabel tap={false} n={on.length} />
         <Pills>{on.map(p => <OnPill key={p.key} p={p} sel={sel === 'on:' + p.key} onPress={() => onOn(p)} />)}</Pills>
-      </div>
+      </div>}
     </div>
   )
   return (

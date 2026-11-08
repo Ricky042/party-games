@@ -713,6 +713,12 @@ export const SCENARIOS: LabScenario[] = [
     steps: [play('p0', 'capeAndCowl#50', 600), play('p0', 'kick#50', 1400)],
   },
   {
+    id: 'bn-madness-choice', title: '66b · A choice with Madness cards in it (Round B 14b)', me: 'p0',
+    note: 'The Penguin asks you to discard two: the key line says the red mark does something when discarded. Tap Black Mask: it lands in the zone and the zone says MADNESS · +3 POWER.',
+    build: () => { const s = bnTable(); P(s, 'p0').hero = 'bnPsychoPirate'; P(s, 'p0').hand = ['penguin#51', 'bnBlackMask#50', 'bnSpectralChill#50', 'punch#50', 'kick#50']; return s },
+    steps: [play('p0', 'penguin#51', 400)],
+  },
+  {
     id: 'bn-madness', title: '66 · Madness and an Ongoing outlet (Psycho-Pirate)', me: 'p0',
     note: '#279. Victor Zsasz stays in front of you; his button beside your Locations discards a card for +1. Discard Black Mask: its Madness +3, Psycho-Pirate +1. Discard Spectral Chill: its Madness draws two, Psycho-Pirate +1. 7 Power.',
     build: () => {

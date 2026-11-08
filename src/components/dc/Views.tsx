@@ -11,7 +11,7 @@ import type { HandCard } from './Hand'
 import type { LineUpProps } from './LineUp'
 import { CardFace } from './CardFace'
 import { faceOf } from './view'
-import { CryptMark, LanternRingMark } from './bnMarks'
+import { CryptMark, LanternRingMark, MadnessMark } from './bnMarks'
 import { TideMark } from './wlMarks'
 import { WL_TAG } from './wlLook'
 import { Pips } from './BnViews'
@@ -22,7 +22,7 @@ import { LocationChips } from './LocationChips'
 import { PlayerStrip } from './PlayerStrip'
 import { TalkSetRow } from './emotes/ChatPane'
 import { Tabs } from './Sheet'
-import { DropZone, PickGrid, TwoFaceCoins, zoneWords } from './ChoiceZone'
+import { DropZone, PickGrid, TwoFaceCoins, madnessOf, zoneWords } from './ChoiceZone'
 import { BottomBar, PrimaryButton, SecondaryButton, TakeItButton, WaitingButton } from './BottomBar'
 import { HeroDisc, PowerBurst, TypeMark, VpMark } from './marks'
 import { heroArt } from './art'
@@ -613,6 +613,13 @@ export function ChoiceView(p: {
             {piles.length > 1 ? (
               <Tabs tabs={piles.map(pl => ({ id: pl, label: pl, count: p.cards.filter(c => c.pile === pl).length }))} active={p.tab} onTab={p.onTab} />
             ) : null}
+            {/* 14b: a key line when a card here does something when discarded */}
+            {/^DISCARD/i.test(p.verb) && shown.some(c => madnessOf(c.card)) ? (
+              <div style={{ flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontFamily: font.body, fontWeight: 600, fontSize: 12, color: onGround.muted }}>
+                <span style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.04em', color: color.ink }}>YOUR HAND · {shown.length}</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><span style={{ display: 'inline-flex', padding: '1px 3px', background: color.madness, borderRadius: 2 }}><MadnessMark size={11} /></span>= does something when discarded</span>
+              </div>
+            ) : null}
             {shown.length ? (
               <PickGrid cards={shown.map(c => ({ key: c.key, card: c.card }))} selected={p.selected} ghost={/^DESTROY/i.test(p.verb) ? 'TORN ↑' : 'IN THE PILE ↑'} onToggle={p.onToggle} {...(p.onRead ? { onRead: p.onRead } : {})} />
             ) : (
@@ -1137,10 +1144,10 @@ function PickPanel({ n, place }: { n: number; place: DraftPlace }) {
 
 /** A hero on the rack (64 × 96): art and name, the ring on an expansion's hero; chosen: lifted with a gold ring; taken:
  *  greyed with the picker's name stamped. */
-function RackHero({ h, on, tilt, onPress, stamp }: { h: DraftHero; on: boolean; tilt: number; onPress: () => void; stamp?: boolean }) {
+function RackHero({ h, on, tilt, onPress, stamp, w = 64 }: { h: DraftHero; on: boolean; tilt: number; onPress: () => void; stamp?: boolean; w?: number }) {
   return (
     <button type="button" data-rack={h.id} onClick={onPress} aria-pressed={on} aria-label={h.name + (h.takenBy ? ', taken by ' + h.takenBy : '') + '. ' + h.text}
-      style={{ width: 64, height: 96, flex: 'none', padding: 0, position: 'relative', display: 'flex', flexDirection: 'column', textAlign: 'left', cursor: 'pointer',
+      style={{ width: w, height: Math.round(w * 1.5), flex: 'none', padding: 0, position: 'relative', display: 'flex', flexDirection: 'column', textAlign: 'left', cursor: 'pointer',
         background: color.card, color: color.ink, border: (on ? 3 : 2) + 'px solid ' + color.ink, borderRadius: 4,
         boxShadow: on ? '0 0 0 3px ' + color.gold + ', 3px 3px 0 3px #000' : '2px 2px 0 #000', transform: on ? 'translateY(-12px)' : `rotate(${tilt}deg)`,
         transition: 'transform 160ms cubic-bezier(.2,.9,.3,1.25)', filter: h.takenBy && !on ? 'grayscale(.85) brightness(.75)' : undefined }}>
@@ -1245,13 +1252,17 @@ export function DraftView(p: {
               <Shout size={tight ? 46 : 58} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '200ms', '--k': 2.2, '--ra': '-10deg', '--rb': '-6deg' })}>PICKED!</Shout></div> : null}
           </div> : null}
         </div>
-        {/* the rack: players + 1 heroes hung on a line */}
-        <div style={{ flex: 'none', position: 'relative', display: 'flex', justifyContent: 'center', gap: 8, paddingTop: 6, perspective: 700 }}>
-          <div aria-hidden style={{ position: 'absolute', left: -12, right: -12, top: '48%', height: 3, background: '#5a4a3a', boxShadow: '0 2px 0 #000' }} />
+        {/* the rack (design 13): a rail with a clip per card and a shelf under it; the cards share the width evenly, so six
+            never run off the side, and the one you're reading lifts off its clip */}
+        <div style={{ flex: 'none', position: 'relative', display: 'flex', justifyContent: 'center', gap: 6, padding: '14px 0 10px', perspective: 700, margin: '0 -4px' }}>
+          <div aria-hidden style={{ position: 'absolute', left: -12, right: -12, top: 6, height: 5, background: '#7a6a58', borderTop: '1.5px solid #a89880', boxShadow: '0 2px 0 #000' }} />
+          <div aria-hidden style={{ position: 'absolute', left: -12, right: -12, bottom: 0, height: 6, background: '#1b140f', borderTop: '2px solid #000' }} />
           {p.heroes.map((h, i) => (
-            <div key={h.id} className="dc-anim dc-fly dc-ease-out" style={mo({ '--d': '320ms', '--t': `${90 * i}ms`, '--dx': `${Math.round(viewW() * 0.8)}px`, '--o0': 0, '--r0': '12deg' })}>
+            <div key={h.id} className="dc-anim dc-fly dc-ease-out" style={{ position: 'relative', ...mo({ '--d': '320ms', '--t': `${90 * i}ms`, '--dx': `${Math.round(viewW() * 0.8)}px`, '--o0': 0, '--r0': '12deg' }) }}>
+              {p.selected === h.id ? null : <span aria-hidden style={{ position: 'absolute', left: '50%', top: -10, zIndex: 4, width: 14, height: 12, marginLeft: -7, background: '#c9bba3', border: '2px solid ' + color.ink, borderRadius: 2 }} />}
               <div className="dc-anim dc-flip-b dc-ease-out" style={mo({ '--d': '320ms', '--t': `${90 * i}ms` })}>
-                <RackHero h={h} on={p.selected === h.id} tilt={tilts[i % tilts.length]} onPress={() => select(h.id)} stamp={!takenAtStart.current.has(h.id)} />
+                <RackHero h={h} on={p.selected === h.id} tilt={tilts[i % tilts.length]} onPress={() => select(h.id)} stamp={!takenAtStart.current.has(h.id)}
+                  w={Math.min(72, Math.floor((viewW() - 16 - 6 * (p.heroes.length - 1)) / p.heroes.length))} />
               </div>
             </div>
           ))}

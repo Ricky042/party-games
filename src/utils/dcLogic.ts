@@ -21,7 +21,7 @@ export { SUPER_VILLAINS_IN_GAME, fivesOf, printedPower, riddlerGain } from './dc
 export { characterName, lentBy, nemesisCounts, transformReady, transformSource, transforms } from './dc/jld'
 export type { DcAbility } from './dc/jld'
 export { jldPrintedPower } from './dc/jldCards'
-export { abilityUsed, crypts, draftOf, draftPool, draftWith, hasRise, risesFree, threshold, thresholdLine } from './dc/bn'
+export { abilityUsed, hauntWent, crypts, draftOf, draftPool, draftWith, hasRise, risesFree, threshold, thresholdLine } from './dc/bn'
 export { wolCallCost, wolCommanderInst, wolPileTypeList, wolPileTypes, wolTideCount, wolWorksFromPile } from './dc/wol'
 export {
   RW_MAX_PLAYERS, RW_MIN_PLAYERS, canClearPack, clearPack, countersOn, frontInst, isTransformed, modsOn, packPrice,

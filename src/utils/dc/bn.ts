@@ -29,6 +29,8 @@ const memKey = (k: string) => k.replace(/#/g, '_')
 const mem = (st: DcState, k: string) => st.turn?.mem?.[memKey(k)] ?? 0
 /** The turn's memory, for the revised base set (bnRevised.ts). */
 export const bnMem = mem
+/** A Haunt in pid's Crypt has gone off this turn (Round B 15b: WENT OFF ✓). */
+export const hauntWent = (st: DcState, inst: string) => mem(st, 'h:' + inst) > 0
 /** An Ongoing card's once-a-turn ability already used this turn (the TAP pill's USED ✓). */
 export const abilityUsed = (st: DcState, inst: string) => mem(st, 'u:' + inst) > 0
 export function bnBump(st: DcState, k: string) { bump(st, k) }
