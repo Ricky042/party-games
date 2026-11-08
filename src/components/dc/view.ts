@@ -4,7 +4,7 @@ import type { DcPrompt, DcState, RwFa } from '../../types/dc'
 import type { CardFaceData, HeroId } from './types'
 import type { Seat } from './PlayerStrip'
 import { SUPER_HEROES, dcCard, dcHero } from '../../data/dcCards'
-import { baseId, frontInst, jldPrintedPower, lentBy, liveLog, printedPower, wolCallCost, wolCommanderInst } from '../../utils/dcLogic'
+import { baseId, frontInst, jldPrintedPower, lentBy, liveLog, printedPower, KO_TAX, wolCallCost, wolCommanderInst } from '../../utils/dcLogic'
 import { CORPS_HEX } from './wlLook'
 import { JLD_CHARACTERS, JLD_MAIN_DECK, JLD_STARTERS, jldCardOrNull } from '../../data/dcJldCards'
 import { rwLive, rwStatic } from './rework/face'
@@ -500,7 +500,7 @@ export function happenedTo(st: DcState, me: string, from: number, picks: Readonl
     // a swap's card, and anything of yours, you may read; so the row carries it
     // W5b: a knocked-out commander says its new price (it was cost - 2 before, it's cost now)
     const ko = e.kind === 'destroy' && e.by === me && e.card && wlCommander(baseId(e.card)) ? wolCallCost(st, me) : null
-    if (ko !== null && e.card) line = `Your ${dcCard(baseId(e.card)).name} was knocked out. Calling it now costs ${ko} (${ko - 2} + 2).`
+    if (ko !== null && e.card) line = `Your ${dcCard(baseId(e.card)).name} was knocked out. Calling it now costs ${ko} (${ko - KO_TAX} + ${KO_TAX}).`
     if (line) out.push({ n: e.n, line, source, tag: happenedTag(e, me), ...(e.card ? { card: e.card } : {}), ...(by ? { by } : {}), ...(srcCard ? { srcCard } : {}), ...(turnPid ? { turn: st.players[turnPid]?.name ?? '' } : {}) })
   }
   return out

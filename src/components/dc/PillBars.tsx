@@ -98,7 +98,7 @@ export function CommanderPlace({ c, sel, onPress }: { c: CmdPlaceData; sel: bool
         <CardArt cardId={c.cardId} type="hero" iconSize={20} dot={3} fit style={{ position: 'absolute', inset: 0 }} />
       </span>
       {wait ? <span style={{ position: 'absolute', left: 3, top: 18, zIndex: 2, height: 15, padding: '0 4px', background: color.ink, color: color.card, borderRadius: 3, fontFamily: font.body, fontWeight: 700, fontSize: 9, lineHeight: '15px', letterSpacing: '.04em' }}>{c.can ? 'WAITING' : c.need + ' MORE'}</span> : null}
-      {c.ko ? <span style={{ position: 'absolute', right: 2, top: 17, zIndex: 2, height: 17, padding: '0 4px', boxSizing: 'border-box', background: '#d02d27', color: color.white, border: '1.5px solid ' + color.ink, borderRadius: 9, fontFamily: font.body, fontWeight: 700, fontSize: 10.5, lineHeight: '14px' }}>+{c.ko * 2}</span> : null}
+      {c.ko ? <span style={{ position: 'absolute', right: 2, top: 17, zIndex: 2, height: 17, padding: '0 4px', boxSizing: 'border-box', background: '#d02d27', color: color.white, border: '1.5px solid ' + color.ink, borderRadius: 9, fontFamily: font.body, fontWeight: 700, fontSize: 10.5, lineHeight: '14px' }}>+{c.ko}</span> : null}
       <span style={foot}>{wait ? `CALL ${c.cost}` : c.state === 'once' ? '1× · USE' : c.state === 'on' ? 'ON' : 'USED ✓'}</span>
     </div>
   )

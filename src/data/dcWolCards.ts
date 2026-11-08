@@ -115,8 +115,14 @@ export interface WlInfo {
 export interface WlHero extends DcSuperHero { wl: { colour: WlColour; on: WlTrigger[] }; cmd: string }
 
 type Opt = { attack?: true; defense?: true; ongoing?: true; blBack?: string; vp?: number | null }
+/** Destroying a card of yours and bringing one back from your Crypt are "may" (the user, 2026-11-08): the text says so
+ *  (wol.ts runs them as optional unless the destroy is an exact cost). */
+const mayText = (t: string) => t
+  .replace(/(^|\n|\. |— )Destroy (a card|up to)/g, (_, a, b) => a + (a === '— ' ? 'you may destroy ' : 'You may destroy ') + b)
+  .replace(/(^|\n|\. |— )Put (a card|up to \w+ cards) from your Crypt/g, (_, a, b) => a + (a === '— ' ? 'you may put ' : 'You may put ') + b + ' from your Crypt')
+  .replace(/Then put a card from your Crypt/g, 'Then you may put a card from your Crypt')
 const card = (id: string, name: string, type: DcCardType, cost: number, copies: number, text: string, wl: WlInfo, o: Opt = {}): DcCard => ({
-  id, name, type, cost, vp: o.vp === undefined ? (cost >= 6 ? 2 : 1) : o.vp, copies, text,
+  id, name, type, cost, vp: o.vp === undefined ? (cost >= 6 ? 2 : 1) : o.vp, copies, text: mayText(text),
   ...(o.attack ? { attack: true as const } : {}), ...(o.defense ? { defense: true as const } : {}), ...(o.ongoing ? { ongoing: true as const } : {}),
   ...(o.blBack ? { blBack: o.blBack } : {}), ...(wl.rise ? { rise: true as const } : {}), wl,
 })

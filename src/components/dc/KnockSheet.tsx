@@ -9,6 +9,7 @@ import { BottomBar, PrimaryButton, WaitingButton } from './BottomBar'
 import { CommanderMark } from './wlMarks'
 import { color, font, radius } from './tokens'
 import { viewH } from '../../design/simulate'
+import { KO_TAX } from '../../utils/dcLogic'
 
 export interface KnockFoe {
   pid: string; name: string
@@ -70,7 +71,7 @@ export function KnockSheet({ title, rule, foes, onTop, onPick, onRead }: {
           </> : null}
           {foe && !foe.commander && !foe.cards.length ? <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, color: color.muted }}>Nothing in play.</div> : null}
           {foe?.commander && !onTop ? <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 600, fontSize: 12, color: color.muted, marginTop: 4 }}>
-            Calling {foe.commander.card.name} again would cost {foe.name} {foe.commander.cost + 2} ({foe.commander.cost} + 2)</div> : null}
+            Calling {foe.commander.card.name} again would cost {foe.name} {foe.commander.cost + KO_TAX} ({foe.commander.cost} + {KO_TAX})</div> : null}
         </div>
         <BottomBar>
           {picked ? <PrimaryButton onPress={() => onPick(picked.key)}>{verb(picked.cmd)} {picked.card.name.toUpperCase()}</PrimaryButton> : <WaitingButton>PICK A CARD</WaitingButton>}

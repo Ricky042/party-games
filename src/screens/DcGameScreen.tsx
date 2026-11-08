@@ -581,23 +581,12 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       const again = () => { t = window.setTimeout(step, PLAY_ALL_POLL) }
       if (!st || st.turn?.pid !== pid || st.turn.ending) { setPlayingAll(false); return }
       if (!canAct(st, pid) || acting.current) { again(); return }
-      let pick = playAllRound.current ? nextPlayAll(st, pid, playAllRound.current) : null
-      if (!pick || pick.asks) {
-        // a new round: the hand as it is now, once the last round has landed. Also when all this round has left is a card
-        // that asks something but cards drawn since don't: those go first
-        const all = st.players[pid].hand
-        const hand = all.filter(k => !motion.dealing(k))
-        const dealing = hand.length < all.length
-        const whole = nextPlayAll(st, pid, hand)
-        if (!whole) { if (dealing) again(); else setPlayingAll(false); return }
-        // a card that asks waits for the cards still being dealt, which go before it
-        if (whole.asks && dealing) { again(); return }
-        if (!pick || !whole.asks) {
-          pick = whole
-          playAllRound.current = hand
-        }
-      }
-      if (pick.asks ? motion.timeLeft() > 0 : Date.now() - playAllLast.current < PLAY_ALL_GAP) { again(); return }
+      // Only the cards in your hand when you pressed it (the user, 2026-11-08): a card drawn since is never played, and
+      // it stops when what's left of those asks something (it skips cards that ask) or none are left
+      if (!playAllRound.current) playAllRound.current = st.players[pid].hand.filter(k => !motion.dealing(k))
+      const pick = nextPlayAll(st, pid, playAllRound.current.filter(k => st.players[pid].hand.includes(k)))
+      if (!pick || pick.asks) { setPlayingAll(false); return }
+      if (Date.now() - playAllLast.current < PLAY_ALL_GAP) { again(); return }
       playAllLast.current = Date.now()
       if (!pick.asks) motion.overlapNext()
       const card = pick.card
@@ -899,18 +888,15 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const svCost = superVillainCost(gs)
     const top = gs.superVillains[0]
     const live = gs.lineUp.filter(Boolean)
-    const wlNextOut = gs.wol && live.length >= 5 ? (gs.wlOrder ?? []).find(c => live.includes(c)) ?? null : null
-    const lastRefill = gs.wol ? [...gs.log].reverse().find(e => e.kind === 'refill') : undefined
-    const wlNew = new Set<string>(lastRefill?.slots ? lastRefill.slots.map(i => gs.lineUp[i]).filter((c): c is string => !!c && c !== wlNextOut) : [])
-    const leftThisTurn = gs.log.some(e => e.n > lastN(gs, x => x.kind === 'turn') && (e.from === 'lineUp'))
+    const wlNextOut = gs.wol && live.length ? (gs.wlOrder ?? []).find(c => live.includes(c)) ?? null : null
     return {
-      ...(wlNextOut ? { note: leftThisTurn ? 'A card has left the Line-Up this turn: nothing else moves on' : `If no card leaves the Line-Up this turn, ${cardOf(wlNextOut).name} goes to the bottom of the main deck` } : {}),
+      ...(wlNextOut ? { note: `At the end of this turn ${cardOf(wlNextOut).name} goes to the bottom of the main deck` } : {}),
       slots: gs.lineUp.map((c, i) => {
         if ((rework || (gs.bn || gs.wol)) && c) {
           // the Rework: the price after pips and discounts, on the card's cost box (Blackest Night: Lasso of Truth's)
           const price = priceOf(gs, { from: 'lineUp', inst: c }) ?? cardOf(c).cost
           // War of Light (W8): the oldest card is NEXT OUT; the cards the last refill brought in are NEW
-          const tab = !gs.wol ? undefined : wlNextOut === c ? 'NEXT OUT' as const : wlNew.has(c) ? 'NEW' as const : undefined
+          const tab = gs.wol && wlNextOut === c ? 'NEXT OUT' as const : undefined
           return { kind: 'card' as const, card: { ...faceOf(c), cost: price }, affordable: mine && price <= t.power, need: price - t.power, ...(tab ? { tab } : {}) }
         }
         if (c) return { kind: 'card' as const, card: surgedNow.has(c) ? { ...faceOf(c), surged: true } : faceOf(c), affordable: mine && cardOf(c).cost <= t.power, need: cardOf(c).cost - t.power }
@@ -1634,7 +1620,13 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         // READ: the card in full over the choice; Back returns to it with your picks kept
         <div style={{ position: 'fixed', inset: 0, zIndex: 48 }}>
           <CardView card={faceOf(readInst, false)} power={t?.power ?? 0} onBack={() => setReading(null)}
-            where={reading === 'source' ? 'THE CARD ASKING' : (cards.find(c => c.key === readInst)?.pile ?? '').toUpperCase()} />
+            where={reading === 'source' ? 'THE CARD ASKING' : (cards.find(c => c.key === readInst)?.pile ?? '').toUpperCase()}
+            // a Super-Villain asking on its First Appearance (Krona): read that, not just its card text (the user, 2026-11-08)
+            {...(reading === 'source' && prompt.by === '' && cardOf(readInst).firstAppearance ? { footer: (
+              <div style={{ padding: '8px 10px', borderTop: '2px solid ' + color.ink, background: color.alarm, color: color.white, fontFamily: font.body, fontWeight: 700, fontSize: 13.5, lineHeight: 1.3 }}>
+                <b style={{ fontFamily: font.display, fontWeight: 400, fontSize: 16, letterSpacing: '.04em' }}>FIRST APPEARANCE · </b>{cardOf(readInst).firstAppearance}
+              </div>
+            ) } : {})} />
         </div>
       ) : null}
       <ChoiceView compact={compact} onRead={setReading} onLook={() => { setReading(null); setPeek(true) }} onUndo={undoAsk} source={faceOf(askingCardOf(prompt), false)} ask={prompt.text} verb={act.verb} stamp={act.stamp}
@@ -1811,7 +1803,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       <PlayerView seats={seats} name={q.name} hero={(q.hero || undefined) as HeroId | undefined} heroName={heroName(q.hero)} ability={heroText(q.hero)} frozen={!!q.heroDown}
         deck={q.deck.length} hand={q.hand.length} discard={q.discard.length} locations={q.locations.map(l => faceOf(l))} discardTop={top ? faceOf(top) : null}
         scorePile={jld ? { cards: q.scorePile.map(c => faceOf(c)), vp: vpOf(q.scorePile) } : undefined}
-        {...((gs.bn || gs.wol) ? { bn: { crypt: (q.crypt ?? []).map(c => faceOf(c)), line: thresholdLine(gs, sheet.pid) } } : {})}
+        {...((gs.bn || gs.wol) ? { bn: { crypt: (q.crypt ?? []).map(c => faceOf(c)), line: thresholdLine(gs, sheet.pid), ...(gs.wol ? { types: wolPileTypeList(gs, sheet.pid) } : {}) } } : {})}
         onCard={id => { const inst = [...q.locations, ...q.discard, ...q.scorePile, ...(q.crypt ?? [])].find(c => baseId(c) === id); if (inst) setZoom({ inst, from: 'look' }) }}
         onBack={() => setSheet(null)} mute={muteRow(sheet.pid)} />
     )

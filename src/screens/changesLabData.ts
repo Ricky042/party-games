@@ -37,6 +37,27 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
+    decision: 302, date: '2026-11-08',
+    subject: 'Playtest fixes, batch 1',
+    changes: [
+      {
+        title: 'War of Light rules',
+        was: 'NEXT OUT moved only when nothing was bought; knock-outs cost +2; destroying and Crypt cards were must.',
+        what: 'The oldest card goes every turn; no NEW tag; a knock-out is +1; destroy and bring-back are "you may".',
+        tries: [
+          { label: 'Line-Up', lab: 'dc', entry: 'wl-lineup', look: 'At the end of this turn Scarecrow goes…; no NEW.' },
+          { label: 'Knock out', lab: 'dc', entry: 'wl-knock', look: 'Would cost Sam 8 (7 + 1).' },
+        ],
+      },
+      {
+        title: 'Play all',
+        was: 'It started new rounds with cards drawn on the way.',
+        what: 'Only the hand you pressed it with; it stops at a card that asks.',
+        tries: [{ label: 'Play all', lab: 'dc', entry: 'play', look: 'PLAY ALL: Kid Flash’s drawn card stays in your hand.' }],
+      },
+    ],
+  },
+  {
     decision: 300, date: '2026-11-08',
     subject: 'The whole DC pass, in one place (Rounds A, B, W and the motion)',
     changes: [

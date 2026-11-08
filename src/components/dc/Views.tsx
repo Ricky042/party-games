@@ -5,7 +5,7 @@ import type React from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { IN, OUT, play } from './bnMotion'
 import { measureEl } from './motion/anchors'
-import type { CardFaceData, HeroId } from './types'
+import type { CardFaceData, CardType, HeroId } from './types'
 import type { Seat } from './PlayerStrip'
 import type { HandCard } from './Hand'
 import type { LineUpProps } from './LineUp'
@@ -14,7 +14,7 @@ import { faceOf } from './view'
 import { CryptMark, LanternRingMark, MadnessMark } from './bnMarks'
 import { TideMark } from './wlMarks'
 import { WL_TAG } from './wlLook'
-import { Pips } from './BnViews'
+import { PILE_TYPES, Pips } from './BnViews'
 import { CardArt, artImageUrl } from './CardArt'
 import { Hand } from './Hand'
 import { LineUp, LineUpGrid } from './LineUp'
@@ -812,7 +812,9 @@ export function PlayerView(p: {
   /** table talk (final_A/dc-chat §6): MUTE them */
   mute?: { on: boolean; onToggle: () => void }
   /** Blackest Night (frame 8b): their Crypt (public, its VP not shown) and their Threshold line; the sheet turns to tabs */
-  bn?: { crypt: CardFaceData[]; line: number }
+  bn?: { crypt: CardFaceData[]; line: number
+    /** War of Light: the card types in their pile, for Delirium in Threshold's place */
+    types?: CardType[] }
 }) {
   const [tab, setTab] = useState<'locations' | 'discard' | 'crypt'>('crypt')
   const count = (label: string, n: number) => (
@@ -856,10 +858,18 @@ export function PlayerView(p: {
             return (
               <>
                 <div style={{ display: 'flex', border: '2px solid ' + color.ink, borderRadius: radius.tile, overflow: 'hidden' }}>{cell('HAND', p.hand)}{cell('DECK', p.deck)}{cell('DISCARD', p.discard, on)}{cell('CRYPT', p.bn.crypt.length)}</div>
+                {p.bn.types ? (
+                  // War of Light: Delirium, not Threshold (the user, 2026-11-08)
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontFamily: font.body, fontWeight: 600, fontSize: 12.5 }}>
+                    <span style={{ display: 'flex', gap: 2 }}>{PILE_TYPES.map(t => <TypeMark key={t} type={t} size={14} missing={!p.bn!.types!.includes(t)} />)}</span>
+                    <span>{p.bn.types.length >= 4 ? `${p.name}’s Delirium is on` : `${4 - p.bn.types.length} more type${4 - p.bn.types.length === 1 ? '' : 's'} for ${p.name}’s Delirium`}</span>
+                  </div>
+                ) : (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontFamily: font.body, fontWeight: 600, fontSize: 12.5 }}>
                   <Pips n={p.discard} line={p.bn.line} small />
                   <span>{on ? `${p.name}’s Threshold is on` : `${p.bn.line - p.discard} more for ${p.name}’s Threshold`}</span>
                 </div>
+                )}
                 <div style={{ display: 'flex', gap: 8 }}>
                   {([['locations', `LOCATIONS ${p.locations.length}`], ['discard', 'DISCARD TOP'], ['crypt', `CRYPT ${p.bn.crypt.length}`]] as const).map(([id, label]) => (
                     <button key={id} onClick={() => setTab(id)} aria-pressed={tab === id} style={{ flex: 1, height: 40, border: '2px solid ' + color.ink, borderRadius: radius.tile,
@@ -1131,7 +1141,7 @@ function PickPanel({ n, place }: { n: number; place: DraftPlace }) {
       display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: '4px 2px 5px' }}>
       <span style={{ position: 'absolute', top: -10, left: 6, width: 24, height: 24, borderRadius: '50%', background: color.ink, color: color.card, border: '2px solid ' + color.card,
         display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 15, lineHeight: 1, transform: 'skewX(7deg)' }}>{n}</span>
-      <span style={{ transform: 'skewX(7deg)', marginTop: 4, fontFamily: font.display, fontSize: 18, letterSpacing: '.03em', lineHeight: 1, whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+      <span style={{ transform: 'skewX(7deg)', marginTop: 4, fontFamily: font.display, fontSize: 18, letterSpacing: '.03em', lineHeight: 1, whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', padding: '0 3px', boxSizing: 'border-box' }}>
         {now ? '▶ ' : ''}{place.you ? 'YOU' : place.name.toUpperCase()}
       </span>
       <span style={{ transform: 'skewX(7deg)', height: 24, display: 'flex', alignItems: 'center', gap: 3, fontFamily: font.body, fontWeight: 600, fontSize: 11, color: color.muted, whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden' }}>

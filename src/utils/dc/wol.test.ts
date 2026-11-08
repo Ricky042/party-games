@@ -157,6 +157,8 @@ describe('War of Light: the keywords', () => {
     st.players.p0.hand = ['wlWhiteLight#0']
     st.players.p0.crypt = ['wlBlFirestorm#0']
     st = playCard(st, 'p0', 'wlWhiteLight#0')!
+    // bringing a card back is "may" (2026-11-08): it asks
+    st = answer(st, 'p0', { cards: ['wlBlFirestorm#0'] })
     expect(st.players.p0.hand).toEqual(['wlFirestorm#0'])
     expect(st.players.p0.crypt).toEqual([])
   })
@@ -165,6 +167,7 @@ describe('War of Light: the keywords', () => {
     st.players.p0.locations = ['wlLifeEntity#0']
     st.players.p0.crypt = ['wlJasonTodd#0']
     st = playCard(st, 'p0', 'wlWhiteLight#0')!
+    st = answer(st, 'p0', { cards: ['wlJasonTodd#0'] })
     expect(power(st)).toBe(1)
     // Jason Todd, two from Reborn, one from The Life Entity
     expect(st.players.p0.hand).toHaveLength(4)
@@ -251,16 +254,17 @@ describe('War of Light: Ongoing cards, Attacks, Defenses, Super-Villains', () =>
     expect(st.wlOrder).toEqual([...rest, top])
     expect(st.log.some(e => e.kind === 'sweep' && e.card === oldest)).toBe(true)
   })
-  it('the line-up moves on only when nothing left it: a card bought, the rest stay', () => {
+  it('the line-up moves on every turn, whatever was bought (2026-11-08): the oldest of the rest goes too', () => {
     let st = table(2, {})
     const bought = st.lineUp[2]
-    const stay = st.lineUp.filter(c => c !== bought)
+    const oldest = st.wlOrder!.find(c => c !== bought)!
+    const stay = st.lineUp.filter(c => c !== bought && c !== oldest)
     st.turn!.power = 20
     st = buyCard(st, 'p0', { from: 'lineUp', inst: bought })!
     st = endTurn(st, 'p0')!
     for (const c of stay) expect(st.lineUp).toContain(c)
-    expect(st.log.some(e => e.kind === 'sweep')).toBe(false)
-    expect(st.wlOrder!.slice(0, 4)).toEqual(stay)
+    expect(st.lineUp).not.toContain(oldest)
+    expect(st.log.some(e => e.kind === 'sweep' && e.card === oldest)).toBe(true)
   })
   it('the line-up moves on through a save and a reload', () => {
     const st = table(2, {})

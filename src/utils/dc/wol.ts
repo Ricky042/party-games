@@ -65,6 +65,8 @@ const tide = (st: DcState) => mem(st, 'milled') + mem(st, 'discHand')
 /** Tide's count on the screen: this turn's, for the player whose turn it is (README_ROUND_W.md W7). */
 export const wolTideCount = (st: DcState) => (st.wol && st.turn ? tide(st) : 0)
 /** A commander's card (in its owner's in-play row while called). */
+/** What a knock-out adds to calling a commander again (the user, 2026-11-08: +1, was +2). */
+export const KO_TAX = 1
 const isCommander = (inst: string) => !!wlCommander(baseId(inst))
 /** pid's commander card, called or not: one instance, named for its owner. */
 const commanderOf = (st: DcState, pid: string): string | undefined => {
@@ -178,7 +180,9 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
         const cards = op.from === 'hand' ? [...p.hand] : op.from === 'pile' ? [...p.discard] : [...p.hand, ...p.discard]
         if (!cards.length) break
         const where = op.from === 'hand' ? 'your hand' : op.from === 'pile' ? 'your discard pile' : 'your hand or discard pile'
-        choose(cards, op.may ? 0 : op.n, op.n, `${nm}: ${op.may ? 'you may destroy' : 'destroy'} ${op.n === 1 ? 'a card' : `up to ${op.n} cards`} in ${where}.`, 'destroyed', 'DESTROY', { op })
+        // "may" unless it's an exact cost (the user, 2026-11-08)
+        const may = op.may || !op.exact
+        choose(cards, may ? 0 : op.n, op.n, `${nm}: ${may ? 'you may destroy' : 'destroy'} ${op.n === 1 ? 'a card' : `up to ${op.n} cards`} in ${where}.`, 'destroyed', 'DESTROY', { op })
         return
       }
       case 'take': {
@@ -186,7 +190,8 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
         if (!pool.length) break
         const what = op.n === 1 ? 'a card' : `up to ${op.n} cards`
         const from = op.from === 'pile' ? 'your discard pile' : 'your Crypt'
-        choose([...pool], op.may ? 0 : 1, op.n, `${nm}: ${op.may ? 'you may put' : 'put'} ${what} from ${from} ${op.to === 'hand' ? 'into your hand' : 'on top of your deck'}.`, 'took', op.to === 'hand' ? 'TAKE' : 'ON TOP', { op })
+        const may = op.may || op.from === 'crypt'
+        choose([...pool], may ? 0 : 1, op.n, `${nm}: ${may ? 'you may put' : 'put'} ${what} from ${from} ${op.to === 'hand' ? 'into your hand' : 'on top of your deck'}.`, 'took', op.to === 'hand' ? 'TAKE' : 'ON TOP', { op })
         return
       }
       case 'play': {
@@ -195,7 +200,8 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
         const from = op.from === 'pile' ? 'your discard pile' : op.from === 'crypt' ? 'your Crypt' : 'any player\'s Crypt'
         const then = op.after === 'destroy' ? 'Then it\'s destroyed.' : op.after === 'bottom' ? 'Then it goes to the bottom of your deck.' : op.after === 'pile' ? 'Afterwards it goes into your discard pile.' : 'It goes back there.'
         const costs = op.costMax === undefined ? '' : ` costing ${op.costMax} or less`
-        choose(pool, op.may ? 0 : 1, op.n, `${nm}: ${op.may ? 'you may play' : 'play'} ${op.n === 1 ? 'a card' : `up to ${op.n} cards`}${costs} from ${from}. ${then}`, 'played', 'PLAY', { op })
+        const may = op.may || op.from !== 'pile'
+        choose(pool, may ? 0 : 1, op.n, `${nm}: ${may ? 'you may play' : 'play'} ${op.n === 1 ? 'a card' : `up to ${op.n} cards`}${costs} from ${from}. ${then}`, 'played', 'PLAY', { op })
         return
       }
       case 'gain': {
@@ -392,7 +398,7 @@ export function wolBuried(st: DcState, pid: string, inst: string, from?: DcLogEn
   if (c.type === 'weakness') { st.weaknesses.push(inst); return true }
   const p = P(st, pid)
   // a commander is knocked out: back beside its player, calling it costs 2 more
-  if (isCommander(inst)) { p.cmdTax = (p.cmdTax ?? 0) + 2; p.cmdKo = (p.cmdKo ?? 0) + 1; return true }
+  if (isCommander(inst)) { p.cmdTax = (p.cmdTax ?? 0) + KO_TAX; p.cmdKo = (p.cmdKo ?? 0) + 1; return true }
   if (c.blBack) {
     p.hand.push(`${c.blBack}#${inst.split('#')[1]}`)
     log(st, 'rebirth', pid, inst, c.blBack)
@@ -465,12 +471,12 @@ export function wolSetup(s: DcState) {
 
 // ── The line-up moves on ────────────────────────────────────────────────────────────────────────────────────
 
-/** The end of a turn, before the refill: when nothing left the Line-Up this turn (no gap), the card that has been
- *  there longest goes to the bottom of the main deck, so at least one new card comes in every turn. */
+/** The end of a turn, before the refill: the card that has been in the Line-Up longest goes to the bottom of the main
+ *  deck, every turn, whatever was bought (the user, 2026-11-08: expensive cards sat there all game). */
 export function wolSweep(st: DcState) {
   if (!st.wol || !st.mainDeck.length) return
-  const live = st.lineUp.slice(0, LINE_UP_SIZE)
-  if (live.length < LINE_UP_SIZE || live.some(c => !c)) return
+  const live = st.lineUp.slice(0, LINE_UP_SIZE).filter((c): c is string => !!c)
+  if (!live.length) return
   const old = (st.wlOrder ?? []).find(c => live.includes(c)) ?? live[0]
   const slot = takeFromLineUp(st, old)
   st.mainDeck.push(old)

@@ -122,7 +122,7 @@ export function LogSheet({ turns, onClose, chat, disc, heroOf }: { turns: LogTur
       <div style={{ position: 'fixed', inset: 0, zIndex: 63 }}>
         <div aria-hidden onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(43,33,25,.72)' }} />
         <div role="dialog" aria-label={chat?.tab === 'chat' ? 'Chat' : 'The log'} className="dc-anim dc-rise dc-ease-out"
-          style={{ position: 'absolute', left: 0, right: 0, top, bottom: 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 76px)', background: color.card, color: color.ink,
+          style={{ position: 'absolute', left: 0, right: 0, top, bottom: chat?.tab === 'chat' ? 0 : 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 76px)', background: color.card, color: color.ink,
             border: '2.5px solid ' + color.ink, borderBottom: 0, borderRadius: '12px 12px 0 0', boxShadow: '0 -3px 0 ' + color.ink, padding: '6px 10px 0', display: 'flex', flexDirection: 'column', overflow: 'hidden', ...mo({ '--d': '220ms', '--y': '-24px' }) }}>
           <div style={{ flex: 'none', height: 44, display: 'flex', alignItems: 'center', gap: 8 }}>
             {chat ? <div style={{ flex: 1, minWidth: 0 }}><LogChatTabs tab={chat.tab} onTab={chat.onTab} unread={chat.unread} /></div> : <span style={{ fontFamily: font.display, fontSize: 24, letterSpacing: '.04em', lineHeight: 1 }}>THE LOG</span>}
@@ -131,14 +131,14 @@ export function LogSheet({ turns, onClose, chat, disc, heroOf }: { turns: LogTur
           </div>
           {chat?.tab === 'chat' ? chat.pane : (
             <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative' }}>
-              <div style={{ height: '100%', overflowY: 'auto', paddingBottom: 24 }}>
+              <div style={{ height: '100%', overflowY: 'auto', overflowX: 'hidden', overscrollBehaviorX: 'none', touchAction: 'pan-y', margin: '0 -10px', padding: '0 10px 24px' }}>
                 <LogRows turns={turns} onCard={setReading} light heroOf={heroOf} />
               </div>
               <div aria-hidden style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 40, background: 'linear-gradient(to top, ' + color.card + ', rgba(246,238,219,0))', pointerEvents: 'none' }} />
             </div>
           )}
         </div>
-        <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 1, padding: '0 12px' }}><BottomBar><PrimaryButton onPress={onClose}>BACK TO THE TABLE</PrimaryButton></BottomBar></div>
+        {chat?.tab === 'chat' ? null : <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 1, padding: '0 12px' }}><BottomBar><PrimaryButton onPress={onClose}>BACK TO THE TABLE</PrimaryButton></BottomBar></div>}
       </div>
     )
   }

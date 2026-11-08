@@ -1157,7 +1157,7 @@ function knockedOut(b: Beat, e: DcMotionEntry) {
   const mid = { x: viewW() / 2, y: viewH() * 0.4 }
   b.ghost(0, 1100, <Sfx text="KNOCKED OUT!" at={mid} size={48} rb={-8} out={900} />)
   const place = c.now.get('cmd')
-  if (place) b.ghost(400, 900, <FloatTag text="CALL +2" at={top(place)} />)
+  if (place) b.ghost(400, 900, <FloatTag text="CALL +1" at={top(place)} />)
   return e.by === c.me ? 1100 : 600
 }
 
