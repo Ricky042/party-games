@@ -79,6 +79,7 @@ Built 2026-11-04 from the user's build spec (`docs/data/rework/build-spec.pdf`);
 
 ## Most recent work
 
+- **2026-11-08:** DC pass phase 5, Round A 1–2 (#288): the news sheet and NOT A SCRATCH!.
 - **2026-11-08:** DC pass phase 4 (#287): the base game's lobby, players first, with THE GAME card and the setup sheet.
 - **2026-11-08:** DC pass phase 3 (#286): the TAP and ON pill bars (base, Blackest Night, War of Light), War of Light's commander place, call note and crowns.
 - **2026-11-08:** DC pass, round W, phases 1–2 (#285): the Corps on War of Light's cards, the new tags, the Delirium gauge, the pile sheet, Tide's chip; the pass's plan in `docs/briefs/dc-pass-build.md`.

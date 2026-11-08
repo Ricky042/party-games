@@ -13,7 +13,7 @@ import { armSound, chime } from '../components/dc/sound'
 import { DcNight } from '../components/dc/night'
 import { LocationChips } from '../components/dc/LocationChips'
 import { PrimaryButton, SecondaryButton, WaitingButton } from '../components/dc/BottomBar'
-import { HappenedPanel, LogRows, LogSheet, TurnRecap } from '../components/dc/NewsViews'
+import { LogRows, LogSheet, NewsSheet, NotAScratch, TurnRecap } from '../components/dc/NewsViews'
 import { AbilityChip, CharactersView, ScoreMedal, SealToast, SpellSheet, SpreadView, TransformView, WatchNight, ZoneSheet } from '../components/dc/JldViews'
 import type { SpreadPile } from '../components/dc/JldViews'
 import { JLD_TRANSFORMED } from '../data/dcJldCards'
@@ -175,11 +175,18 @@ function TableNews({ gs, me, takeover, picks, motionLeft }: { gs: DcState; me: s
   useEffect(() => {
     const fresh = happenedTo(gs, me, seen.current, picks.current)
     for (const e of gs.log) if (e.n > seen.current && e.kind === 'hit' && e.by === me) hits.current.push(e.n)
+    // a Defense of yours stopped an Attack: NOT A SCRATCH! (Round A 2), the Attack and the Defense
+    for (const e of gs.log) {
+      if (e.n <= seen.current || e.kind !== 'defend' || e.by !== me || !e.card || !e.to) continue
+      const atk = [...gs.log].reverse().find(x => x.n < e.n && x.kind === 'attack' && x.card && baseId(x.card) === baseId(e.to!))
+      const name = dcCard(baseId(e.to)).name
+      fresh.push({ n: e.n, card: e.card, line: `You avoided ${name}.`, source: atk?.by ? `${gs.players[atk.by]?.name ?? ''}’s ${name}` : name, ...(atk?.by ? { by: atk.by } : {}), scratch: { attack: e.to, defense: e.card } })
+    }
     seen.current = gs.logCount
     hits.current = hits.current.filter(n => {
       if (!gs.log.some(e => e.n === n)) return false
       const what = untouchedBy(gs, me, n)
-      if (typeof what === 'object') fresh.push({ n, card: what.card, line: `${dcCard(what.card).name} didn’t affect you.`, source: what.source })
+      if (typeof what === 'object') fresh.push({ n, card: what.card, line: `${dcCard(what.card).name} didn’t affect you.`, source: what.source, scratch: { attack: what.card } })
       // kept while it's still going; let go once it's done, whatever it did
       return what === 'going'
     })
@@ -199,7 +206,13 @@ function TableNews({ gs, me, takeover, picks, motionLeft }: { gs: DcState; me: s
   useEffect(() => whenClear(hasRecap, setClear, takeover, motionLeft, false), [hasRecap, takeover, motionLeft])
   // each new item waits again for the motion that brought it
   useEffect(() => { setPanelClear(false); return whenClear(hasItems, setPanelClear, takeover, motionLeft, true) }, [hasItems, items.length, takeover, motionLeft])
-  if (hasItems) return panelClear ? <HappenedPanel items={items} onDone={() => setItems([])} /> : null
+  // what happened to you (final_A/dc-pass, Round A 1): the news sheet under the seats
+  const mine = gs.players[me]
+  // an Attack that didn't affect you comes first, on its own screen (Round A 2)
+  const sc = items.find(x => x.scratch)
+  if (hasItems && sc) return panelClear ? <NotAScratch item={sc} me={me} heroOf={pid => gs.players[pid]?.hero || undefined} onDone={() => setItems(x => x.filter(y => y !== sc))} /> : null
+  if (hasItems) return panelClear ? <NewsSheet items={items} heroOf={pid => gs.players[pid]?.hero || undefined} onDone={() => setItems([])}
+    counts={{ hand: mine?.hand.length ?? 0, deck: mine?.deck.length ?? 0, discard: mine?.discard.length ?? 0 }} /> : null
   return recap && clear ? <TurnRecap key={recap.pid + lastTurn.current} recap={recap} onDone={() => setRecap(null)} /> : null
 }
 

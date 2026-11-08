@@ -379,7 +379,36 @@ export function logTurns(st: DcState): LogTurn[] {
   return turns.filter(t => t.rows.length).reverse()
 }
 
-export interface HappenedItem { n: number; card?: string; line: string; source: string }
+/** A news line's result tag (final_A/dc-pass, Round A 1): a word with an arrow, never colour alone. */
+export type ResultTag = [string, 'loss' | 'gain' | 'n' | 'ok']
+export interface HappenedItem {
+  n: number; card?: string; line: string; source: string
+  /** the result tag, its word and its look */
+  tag?: ResultTag
+  /** whose card did it (their disc beside the source), the card that did it (the header's thumb), whose turn it was */
+  by?: string; srcCard?: string; turn?: string
+  /** an Attack that didn't affect you (Round A 2): the Attack, and the Defense you stopped it with */
+  scratch?: { attack: string; defense?: string }
+}
+
+/** The result tag for a log entry done to you (design's words: DISCARDED, WEAKNESS, SWAPPED, TO HAND…). */
+function happenedTag(e: DcState['log'][number], me: string): ResultTag {
+  switch (e.kind) {
+    case 'discard': return ['▼ DISCARDED', 'loss']
+    case 'destroy': return ['✕ DESTROYED', 'loss']
+    case 'gain': return e.from === 'weakness' ? ['▼ WEAKNESS', 'loss'] : ['▲ GAINED', 'gain']
+    case 'buy': return ['✕ TAKEN', 'loss']
+    case 'topdeck': case 'untuck': return ['■ ON TOP', 'n']
+    case 'tuck': return ['■ UNDER HERO', 'n']
+    case 'seal': return ['⦿ SEALED', 'loss']
+    case 'swap': return e.victim === me ? ['⇄ SWAPPED', 'n'] : e.by === me ? ['▲ TO HAND', 'gain'] : ['⇄ SWAPPED', 'n']
+    case 'pass': return e.to === me ? ['▲ GAINED', 'gain'] : ['▶ PASSED', 'n']
+    case 'control': return ['⇄ TAKEN FOR A TURN', 'n']
+    case 'freeze': return ['❄ FROZEN', 'n']
+    case 'surge': return ['▶ TO THE LINE-UP', 'n']
+    default: return ['■ CHANGED', 'n']
+  }
+}
 
 /** What was done to `me` in this entry, in words; null when it's nothing of theirs. */
 function happenedLine(st: DcState, e: DcState['log'][number], me: string): string | null {
@@ -418,17 +447,19 @@ export function happenedTo(st: DcState, me: string, from: number, picks: Readonl
   let turnPid = ''
   let between = false
   let source = ''
+  let by = ''
+  let srcCard = ''
   for (const e of liveLog(st.log)) {
-    if (e.kind === 'turn') { turnPid = e.by; between = false; source = ''; continue }
+    if (e.kind === 'turn') { turnPid = e.by; between = false; source = ''; by = ''; srcCard = ''; continue }
     if (e.kind === 'cleanup' || (e.kind === 'reveal' && !e.by)) between = true
-    if (e.kind === 'reveal' && !e.by && e.card) source = `${dcCard(baseId(e.card)).name} appeared`
-    else if ((e.kind === 'play' || e.kind === 'attack') && e.card && e.by) source = `${st.players[e.by]?.name ?? ''}’s ${dcCard(baseId(e.card)).name}`
+    if (e.kind === 'reveal' && !e.by && e.card) { source = `${dcCard(baseId(e.card)).name} appeared`; by = ''; srcCard = e.card }
+    else if ((e.kind === 'play' || e.kind === 'attack') && e.card && e.by) { source = `${st.players[e.by]?.name ?? ''}’s ${dcCard(baseId(e.card)).name}`; by = e.by; srcCard = e.card }
     if (e.n <= from || (turnPid === me && !between)) continue
     // ... except Brainiac's swap: you picked the cards you put in, and what came of them is the news (#277)
     if (e.card && picks.has(e.card) && e.kind !== 'swap') continue
     const line = happenedLine(st, e, me)
     // a swap's card, and anything of yours, you may read; so the row carries it
-    if (line) out.push({ n: e.n, line, source, ...(e.card ? { card: e.card } : {}) })
+    if (line) out.push({ n: e.n, line, source, tag: happenedTag(e, me), ...(e.card ? { card: e.card } : {}), ...(by ? { by } : {}), ...(srcCard ? { srcCard } : {}), ...(turnPid ? { turn: st.players[turnPid]?.name ?? '' } : {}) })
   }
   return out
 }

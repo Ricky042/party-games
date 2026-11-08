@@ -37,7 +37,30 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 287, date: '2026-11-08',
+    decision: 288, date: '2026-11-08',
+    subject: 'DC pass, Round A: the news sheet and Not a scratch',
+    changes: [
+      {
+        title: 'What happened to you',
+        was: 'A plain panel listed what someone else\'s card did to your cards.',
+        what: 'Design\'s news sheet under the seats: a red header with the card that did it, each line with whose card it was and a result tag (a word with an arrow), the counts, OK · GOT IT.',
+        tries: [
+          { label: 'Poison Ivy', lab: 'dc', entry: 'happened', look: 'YOU WERE HIT! with Poison Ivy in the header, WHAT HAPPENED TO YOU, the Weakness stamped, Hand · Deck · Discard chips.' },
+        ],
+      },
+      {
+        title: 'Not a scratch',
+        was: 'An attack you blocked said nothing; one that missed you said so in a line.',
+        what: 'Its own screen: NOT A SCRATCH! on ink rays, the attack stamped ✓ AVOIDED beside your Defense (YOUR DEFENSE), and why.',
+        tries: [
+          { label: 'Blocked', lab: 'dc', entry: 'attack-block', look: 'Tap BLOCK on the Lasso: after the takeover, Bane stamped ✓ AVOIDED, the Lasso tagged YOUR DEFENSE, two WHY lines (one on a short phone).' },
+          { label: 'Untouched', lab: 'dc', entry: 'untouched', look: 'TAKE IT with an empty hand: Bane alone, stamped ✓ AVOIDED.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 287, hash: 'ade6e42', date: '2026-11-08',
     subject: 'DC pass: the base game\'s lobby, players first, and the setup sheet',
     changes: [
       {

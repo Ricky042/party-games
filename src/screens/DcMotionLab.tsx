@@ -73,7 +73,12 @@ export function DcMotionLabView({ jld, rework, initial, guide, notes, shot }: { 
   useEffect(() => {
     if (!auto) return
     const pid = waitingOn(st).find(p => p !== me)
-    if (!pid) return
+    // everyone has answered (you last): the turn's phone would carry the attack on, and the lab is every phone
+    if (!pid) {
+      if (waitingOn(st).length || !settleDc(st)) return
+      const t = window.setTimeout(() => { const next = settleDc(stRef.current); if (next) setSt(next) }, 300)
+      return () => clearTimeout(t)
+    }
     const t = window.setTimeout(() => {
       const pr = promptOf(stRef.current, pid)?.prompt
       if (!pr) return

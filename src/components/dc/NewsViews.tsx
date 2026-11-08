@@ -1,15 +1,18 @@
 // What happened at the table, for both sets: the log (read from the seats' row, the ribbon's sheet), the panel that tells
 // a player what was done to them, and the recap of what the last player bought. Not from a design round: built from the
 // Newsstand's parts at the user's request; the words come from view.ts.
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import type { HappenedItem, LogTurn, TurnRecapData } from './view'
 import { faceOf } from './view'
 import { CardArt } from './CardArt'
 import { CardFace } from './CardFace'
 import { CardView } from './Views'
-import { PrimaryButton } from './BottomBar'
-import { mo } from './Frame'
-import { color, font, night, radius } from './tokens'
+import { BottomBar, PrimaryButton } from './BottomBar'
+import { NewsLine, SectionLabel, Stamp, StatChip, Thumb } from './RoundA'
+import { DiscardPileMark } from './bnMarks'
+import { viewH } from '../../design/simulate'
+import { DcFrame, RaysLayer, Shout, mo } from './Frame'
+import { color, font, night } from './tokens'
 import { useDcNight } from './night'
 import { baseId } from '../../utils/dcLogic'
 import { LogChatTabs } from './emotes/ChatPane'
@@ -100,32 +103,121 @@ export function LogSheet({ turns, onClose, chat, disc }: { turns: LogTurn[]; onC
   )
 }
 
-/** Something was done to your cards while you weren't choosing: what, and whose card did it. Stays until you tap OK. */
-export function HappenedPanel({ items, onDone }: { items: HappenedItem[]; onDone: () => void }) {
-  const t = useTone()
+/** What happened to you (final_A/dc-pass, Round A 1): under the seat strip, a red-rays header that names who hit you
+ *  (YOU WERE HIT!, their card), then one news line per thing (the card, whose card, the sentence, the result), your
+ *  counts under the list, OK · GOT IT. One line: the card it happened to fills the space, stamped. */
+export function NewsSheet({ items, heroOf, counts, onDone }: {
+  items: HappenedItem[]; heroOf: (pid: string) => string | undefined; counts: { hand: number; deck: number; discard: number }; onDone: () => void
+}) {
   const [reading, setReading] = useState<string | null>(null)
-  const sources = [...new Set(items.map(x => x.source))]
+  const [top, setTop] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const el = document.querySelector('[data-dc="logButton"]')
+    setTop(el ? Math.round(el.getBoundingClientRect().bottom + 4) : 0)
+  }, [])
   if (reading) return <div style={{ position: 'fixed', inset: 0, zIndex: 58 }}><CardView card={faceOf(reading, false)} where="WHAT HAPPENED TO YOU" power={0} onBack={() => setReading(null)} /></div>
+  if (top === null) return null
+  const tight = viewH() < 700, tall = viewH() >= 900
+  const sources = [...new Set(items.map(x => x.source).filter(Boolean))]
+  const first = items.find(x => x.srcCard)
+  const one = items.length === 1 ? items[0] : null
+  const weak = items.filter(x => x.tag?.[0] === '▼ WEAKNESS').length
+  const words = (list: string[]) => list.map((s, i) => <span key={s}>{i ? (i === list.length - 1 ? ' and ' : ', ') : ''}<b style={{ color: color.gold }}>{s}</b></span>)
   return (
-    <div role="alertdialog" aria-label="What happened to you" style={{ position: 'fixed', inset: 0, zIndex: 58, display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '12px', boxSizing: 'border-box', background: 'rgba(0,0,0,.55)' }}>
-      <div className="dc-anim dc-slam dc-ease-snap" style={{ display: 'flex', flexDirection: 'column', maxHeight: '100%', background: t.band, color: color.card, border: '3px solid ' + t.edge, borderRadius: radius.cover, boxShadow: '4px 4px 0 #000', overflow: 'hidden',
-        ...mo({ '--d': '220ms', '--k': 1.2, '--ra': '-2deg', '--rb': '0deg' }) }}>
-        <div style={{ flex: 'none', padding: '12px 14px 6px', fontFamily: font.display, fontSize: 27, letterSpacing: '.04em', lineHeight: 1, color: color.gold }}>WHAT HAPPENED TO YOU</div>
-        <div style={{ flex: '0 1 auto', minHeight: 0, overflowY: 'auto', padding: '0 14px 8px' }}>
-          {sources.map(src => (
-            <div key={src}>
-              {src ? <div style={{ padding: '6px 0 2px', fontFamily: font.body, fontWeight: 700, fontSize: 12.5, letterSpacing: '.06em', color: color.mutedOnInk }}>{src.toUpperCase()}</div> : null}
-              {items.filter(x => x.source === src).map(x => (
-                <div key={x.n} role={x.card ? 'button' : undefined} onClick={x.card ? () => setReading(x.card!) : undefined} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 48, padding: '4px 0', cursor: x.card ? 'pointer' : undefined }}>
-                  <RowArt inst={x.card} />
-                  <div style={{ flex: 1, minWidth: 0, fontFamily: font.body, fontWeight: 700, fontSize: 15, lineHeight: 1.22 }}>{x.line}</div>
-                </div>
-              ))}
+    <div role="alertdialog" aria-label="What happened to you" style={{ position: 'fixed', left: 0, right: 0, top, bottom: 0, zIndex: 58 }}>
+      <DcFrame style={{ height: '100%', paddingTop: 0, gap: tight ? 8 : 12 }}>
+        <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', margin: '0 -12px', minHeight: tight ? 112 : tall ? 150 : 136, display: 'flex', alignItems: 'center', gap: 14, padding: '10px 14px', background: color.ink, color: color.card }}>
+          <RaysLayer a="#d02d27" b="#b8231e" />
+          {first?.srcCard ? <div style={{ position: 'relative', flex: 'none' }}><Thumb card={faceOf(first.srcCard)} w={tight ? 62 : tall ? 82 : 72} h={tight ? 88 : tall ? 116 : 102} style={{ transform: 'rotate(-5deg)', boxShadow: '4px 4px 0 #000' }} /></div> : null}
+          <div style={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <Shout size={tight ? 38 : tall ? 52 : 46}>YOU WERE HIT!</Shout>
+            <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 14, lineHeight: 1.3, color: color.card }}>
+              {one ? <>{words([one.source || 'Their card'])}{one.turn ? ` · while it was ${one.turn}’s turn` : ''}</> : <>{words(sources)} · {items.length} things happened to your cards</>}
             </div>
-          ))}
+          </div>
         </div>
-        <div style={{ flex: 'none', padding: '8px 12px 12px' }}><div style={{ display: 'flex' }}><PrimaryButton onPress={onDone}>OK</PrimaryButton></div></div>
+        <SectionLabel note="Oldest first · also in the log">WHAT HAPPENED TO YOU · {items.length}</SectionLabel>
+        <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: tight ? 6 : 8, overflowY: 'auto' }}>
+          {items.map(x => (
+            <NewsLine key={x.n} {...(x.card ? { card: faceOf(x.card) } : {})} {...(x.by && heroOf(x.by) ? { hero: heroOf(x.by)! } : {})} source={x.source || 'Their card'} text={x.line}
+              {...(x.tag ? { tag: x.tag } : {})} {...(x.card ? { onPress: () => setReading(x.card!) } : {})} />
+          ))}
+          {/* one line: the card it happened to fills the space, stamped with what happened (1c) */}
+          {one?.card && one.tag ? (
+            <div style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+              <div style={{ position: 'relative', transform: 'rotate(-4deg)' }}>
+                <CardFace card={faceOf(one.card)} variant="mini" riseBand={false} nameSize={15} style={{ width: 108, height: 146, boxShadow: '3px 3px 0 #000' }} />
+                <Stamp>{one.tag[0].replace(/^[^A-Z]+/, '')}!</Stamp>
+              </div>
+            </div>
+          ) : null}
+        </div>
+        <div style={{ flex: 'none', height: tight ? 52 : 62, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <StatChip icon={<DiscardPileMark size={16} />}>Hand {counts.hand}</StatChip>
+          <StatChip>Deck {counts.deck}</StatChip>
+          <StatChip>Discard {counts.discard}</StatChip>
+          {weak ? <StatChip loss>▼ Weakness {weak}</StatChip> : null}
+        </div>
+        <BottomBar><PrimaryButton onPress={onDone}>OK · GOT IT</PrimaryButton></BottomBar>
+      </DcFrame>
+    </div>
+  )
+}
+
+/** A card at a small cover's size (146 × 204): the full cover scaled down, so its text reads as on the frames. */
+function SmallCover({ card, w = 146, h = 204, style, children }: { card: string; w?: number; h?: number; style?: React.CSSProperties; children?: React.ReactNode }) {
+  const k = w / 300
+  return (
+    <div style={{ position: 'relative', width: w, height: h, flex: 'none', ...style }}>
+      <div style={{ width: w, height: h, overflow: 'hidden', borderRadius: 6, boxShadow: '4px 4px 0 #000' }}>
+        <div style={{ width: 300, transform: `scale(${k})`, transformOrigin: '0 0' }}><CardFace card={faceOf(card, false)} variant="full" sfx={false} /></div>
       </div>
+      {children}
+    </div>
+  )
+}
+
+/** It didn't affect you (final_A/dc-pass, Round A 2): ink rays, NOT A SCRATCH!, the Attack stamped ✓ AVOIDED and the
+ *  Defense that stopped it, big; then WHY, a line each. With no Defense, the Attack and one line (we don't know which
+ *  card's cost decided it, so 2b's COST 0 card isn't drawn). */
+export function NotAScratch({ item, heroOf, me, onDone }: { item: HappenedItem; heroOf: (pid: string) => string | undefined; me: string; onDone: () => void }) {
+  const [top, setTop] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const el = document.querySelector('[data-dc="logButton"]')
+    setTop(el ? Math.round(el.getBoundingClientRect().bottom + 4) : 0)
+  }, [])
+  if (top === null || !item.scratch) return null
+  const tight = viewH() < 700
+  const cw = tight ? 120 : 146, ch = tight ? 172 : 204
+  const { attack, defense } = item.scratch
+  const attacker = item.by
+  return (
+    <div role="alertdialog" aria-label="Not a scratch" style={{ position: 'fixed', left: 0, right: 0, top, bottom: 0, zIndex: 58 }}>
+      <DcFrame style={{ height: '100%', paddingTop: 0, gap: tight ? 8 : 12 }}>
+        <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', overflow: 'hidden', margin: '0 -12px', background: color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: tight ? 8 : 14, padding: 12 }}>
+          <RaysLayer a="#2b2119" b="#3a2e24" />
+          <div style={{ position: 'relative', textAlign: 'center' }}>
+            <Shout size={tight ? 40 : 50} style={{ color: '#9fd0f5' }}>NOT A SCRATCH!</Shout>
+            <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 14, color: color.card, marginTop: 4 }}><b style={{ color: color.gold }}>{item.source}</b> didn’t affect you</div>
+          </div>
+          <div style={{ position: 'relative', display: 'flex', gap: 14, alignItems: 'flex-end', marginTop: defense ? 12 : 0 }}>
+            <SmallCover card={attack} w={cw} h={ch} style={{ transform: 'rotate(-6deg)' }}>
+              <Stamp ok style={{ top: '44%', fontSize: 26 }}>✓ AVOIDED</Stamp>
+            </SmallCover>
+            {defense ? (
+              <SmallCover card={defense} w={cw} h={ch} style={{ transform: 'rotate(5deg) translateY(-8px)' }}>
+                <span style={{ position: 'absolute', top: -12, right: -10, zIndex: 2, background: color.gold, border: '2px solid ' + color.ink, fontFamily: font.display, fontSize: 14, padding: '1px 4px', lineHeight: 1, color: color.ink }}>YOUR DEFENSE</span>
+              </SmallCover>
+            ) : null}
+          </div>
+        </div>
+        <SectionLabel note="Nothing in your cards changed">WHY</SectionLabel>
+        <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {defense ? <NewsLine card={faceOf(defense)} {...(heroOf(me) ? { hero: heroOf(me)! } : {})} source={'Your ' + faceOf(defense).name} text="You discarded it to avoid the Attack." tag={['✓ NO EFFECT', 'ok']} /> : null}
+          {!tight || !defense ? <NewsLine card={faceOf(attack)} {...(attacker && heroOf(attacker) ? { hero: heroOf(attacker)! } : {})} source={item.source} text={defense ? 'It didn’t reach your cards.' : 'It changed nothing in your cards.'} tag={['✓ AVOIDED', 'ok']} /> : null}
+        </div>
+        <BottomBar><PrimaryButton onPress={onDone}>OK</PrimaryButton></BottomBar>
+      </DcFrame>
     </div>
   )
 }

@@ -49,6 +49,10 @@ step as it lands (with its commit), and note anything left or asked.
 - 2026-11-08: phase 4 built (#287): `components/dc/DcLobbyPass.tsx`, the base game's lobby only (Justice League
   Dark and Origins keep theirs: design drew the base game's). The fifth seat's colour is ours (design drew four). The
   revised mark and reading a revised card (10c–10e) were already built with Blackest Night; not redone here.
+- 2026-11-08: phase 5, screens 1–2 (#288): the news sheet and NOT A SCRATCH! (`NewsViews.tsx`, shared parts in
+  `RoundA.tsx`). Ours: result-tag words for log kinds design didn't list (`happenedTag`); with no Defense (untouched)
+  the screen shows the attack alone, since nothing names what spared you. The motion lab now carries an attack on when
+  you answer last (it waited for the turn's phone, which the lab isn't).
 - **To ask the user:** design's frames draw a hand tile at Blackest Night's fixed size (text 12.5, a 54 picture); ours
   grows with the phone (the user's rule), so long text is cut on a six-card hand, worst at 375 × 667. Keep ours, or
   match design's size?

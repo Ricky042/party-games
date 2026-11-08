@@ -108,7 +108,7 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'attack-block', title: '9 · Attacked: block it', me: 'p0',
-    note: 'Sam plays Bane: the red takeover wipes in, INCOMING!, the shake. Tap BLOCK on the Lasso of Truth: the row lifts, BLOCKED!, CLANG!, the takeover shrinks away, a card deals in. (Or TAKE IT: grey, OOF, it drains down, then pick a card to discard.)',
+    note: 'Sam plays Bane: the red takeover wipes in, INCOMING!, the shake. Tap BLOCK on the Lasso of Truth: the row lifts, BLOCKED!, CLANG!, the takeover shrinks away, a card deals in, then NOT A SCRATCH!: Bane stamped ✓ AVOIDED beside your Lasso tagged YOUR DEFENSE, two WHY lines. (Or TAKE IT: grey, OOF, it drains down, then pick a card to discard.)',
     build: () => { const s = table('p1'); P(s, 'p1').hand = ['bane#51']; P(s, 'p0').hand = ['punch#50', 'kick#50', 'lassoOfTruth#51', 'superSpeed#51', 'vulnerability#50']; return s },
     steps: [play('p1', 'bane#51', 500)],
   },
@@ -265,13 +265,13 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'happened', title: '24 · What it did to you', me: 'p0',
-    note: 'Sam plays Poison Ivy and it costs you: after INCOMING! and the card turned over, a panel says what happened to your cards and whose card did it. It stays until you tap OK; tap a row to read the card.',
+    note: 'Sam plays Poison Ivy and it costs you: after INCOMING! and the card turned over, the news sheet hangs under the seats: YOU WERE HIT! with Poison Ivy in the red header, WHAT HAPPENED TO YOU with a result tag (▲ GAINED, a Weakness), the counts, OK · GOT IT.',
     build: () => { const s = table('p1'); P(s, 'p1').hand = ['poisonIvy#51']; P(s, 'p0').hand = ['punch#50', 'kick#50']; P(s, 'p0').deck = ['superStrength#51', ...P(s, 'p0').deck]; P(s, 'p2').hand = ['punch#52']; P(s, 'p3').hand = ['punch#53']; return s },
     steps: [play('p1', 'poisonIvy#51', 500)],
   },
   {
     id: 'untouched', title: '24b · It didn’t affect you', me: 'p0',
-    note: 'Sam plays Bane, but your hand is empty, so there is nothing for you to discard. After INCOMING! and TAKE IT, the panel says Bane didn’t affect you, under SAM’S BANE. Tap OK.',
+    note: 'Sam plays Bane, but your hand is empty, so there is nothing for you to discard. After INCOMING! and TAKE IT: NOT A SCRATCH!, Bane stamped ✓ AVOIDED, one WHY line. Tap OK.',
     build: () => { const s = table('p1'); P(s, 'p1').hand = ['bane#51']; P(s, 'p0').hand = []; P(s, 'p2').hand = ['punch#52']; P(s, 'p3').hand = ['punch#53']; return s },
     steps: [play('p1', 'bane#51', 500)],
   },
