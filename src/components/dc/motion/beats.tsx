@@ -8,7 +8,7 @@ import type { Box, Snapshot } from './anchors'
 import { A, centre, findEl, findPrefix, hold, kick, kickEl, release, stillCopy } from './anchors'
 import { powerGate, sealGate } from './powerGate'
 import type { Step } from './sequencer'
-import { Beacon, Bolt, BonusTag, CardBack, Coins, Comet, Copy, Cracks, Shatter, ShowPanel, DiscFlip, FloatTag, FlyingCard, Glint, GlyphFlight, HandShowPanel, HeldCard, LineBurst, Motes, PillBody, RaysBurst, RefillFlip, RewardRead, Ring, ScreenCopy, Sfx, Sigil, Stamp, TurnBackCard, Streak, TornCard, TravelTag, TurnBanner, Veil, WhiteFlash, ZipLine, boxAt } from './pieces'
+import { Beacon, Bolt, BonusTag, CardBack, Coins, Comet, Copy, Cracks, Shatter, DiscFlip, FloatTag, FlyingCard, Glint, GlyphFlight, HeldCard, LineBurst, Motes, PillBody, RaysBurst, RefillFlip, RewardRead, Ring, ScreenCopy, Sfx, Sigil, Stamp, TurnBackCard, Streak, TornCard, TravelTag, TurnBanner, Veil, WhiteFlash, ZipLine, boxAt } from './pieces'
 import { color as tokenColor, night as nightTone } from '../tokens'
 import { whenDiscarded } from '../BnViews'
 import { T, ms } from './timing'
@@ -572,35 +572,14 @@ function hitBeat(b: Beat, e: DcMotionEntry) {
   return 600
 }
 
-/** Cards turned over from decks: one panel for each thing that turned them (X-Ray Vision's cards side by side), in
- *  the middle of every screen, then gone. */
-function showBeat(b: Beat, events: DcMotionEntry[], e: DcMotionEntry, done: Set<number>) {
+/** Cards turned over from decks or shown from hands: the shown screen puts them up until OK (Round A 5, TableShown in
+ *  DcGameScreen), so the motion only takes the run of them as one, and holds nothing for it. */
+function showBeat(_b: Beat, events: DcMotionEntry[], e: DcMotionEntry, done: Set<number>) {
   if (done.has(e.n) || !e.card) return 0
-  const c = b.c
-  // this source's cards, up to a card shown by something else
   const rest = events.slice(events.indexOf(e))
   const stop = rest.findIndex(x => x.kind === 'show' && x.source !== e.source)
-  const group = (stop < 0 ? rest : rest.slice(0, stop)).filter(x => x.kind === 'show')
-  group.forEach(x => done.add(x.n))
-  const title = e.source ? c.face(e.source).name : 'The top card'
-  // hands revealed: a row a player, in the order shown
-  if (group.some(x => x.from === 'hand')) {
-    const owners = [...new Set(group.map(x => x.by))]
-    const rows = owners.map(o => ({
-      owner: o === c.me ? 'Your hand' : (c.nameOf?.(o) ?? 'Their') + '’s hand',
-      cards: group.filter(x => x.by === o && x.card).map(x => ({ card: c.face(x.card!), note: x.note })),
-    }))
-    const life = Math.min(7000, 3200 + 1000 * (rows.length - 1))
-    b.ghost(0, life, <HandShowPanel title={title} rows={rows} life={life} />)
-    return life
-  }
-  const cards = group.filter(x => x.card).map(x => ({
-    card: c.face(x.card!), note: x.note,
-    owner: x.from === 'mainDeck' ? 'The main deck' : x.by === c.me ? 'Your top card' : (c.nameOf?.(x.by) ?? 'Their') + '’s top card',
-  }))
-  const life = 2600 + 500 * (cards.length - 1)
-  b.ghost(0, life, <ShowPanel title={title} cards={cards} life={life} />)
-  return life
+  ;(stop < 0 ? rest : rest.slice(0, stop)).filter(x => x.kind === 'show').forEach(x => done.add(x.n))
+  return 0
 }
 
 /** Atrocitus: your card flies from your hand under your hero (tuck), or from your hero onto your deck when he's

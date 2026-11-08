@@ -13,7 +13,8 @@ import { armSound, chime } from '../components/dc/sound'
 import { DcNight } from '../components/dc/night'
 import { LocationChips } from '../components/dc/LocationChips'
 import { PrimaryButton, SecondaryButton, WaitingButton } from '../components/dc/BottomBar'
-import { LogRows, LogSheet, NewsSheet, NotAScratch, TurnRecap } from '../components/dc/NewsViews'
+import { LogRows, LogSheet, NewsSheet, NotAScratch, ShownScreen, TurnRecap } from '../components/dc/NewsViews'
+import type { ShownCard } from '../components/dc/NewsViews'
 import { AbilityChip, CharactersView, ScoreMedal, SealToast, SpellSheet, SpreadView, TransformView, WatchNight, ZoneSheet } from '../components/dc/JldViews'
 import type { SpreadPile } from '../components/dc/JldViews'
 import { JLD_TRANSFORMED } from '../data/dcJldCards'
@@ -145,6 +146,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
         {(gs?.bn || gs?.wol) ? <BnFlips gs={gs} me={me} /> : null}
       </MotionRoot>
       {gs ? <TableNews gs={gs} me={me} takeover={takeover} picks={picks} motionLeft={motion.api.timeLeft} /> : null}
+      {gs ? <TableShown gs={gs} me={me} /> : null}
       {/* not over the hero draft: it has no seats for the bubbles and the tip to point at */}
       {gs && gs.turn && talk.enabled ? <TalkLayer talk={talk} players={players} seatOrder={gs.seatOrder} me={me} covered={covered} /> : null}
       {talk.enabled && talk.picker.open ? <EmotePicker hero={myHero} heroName={rwTalk ? 'Your rookie' : heroName(myHero ?? '')} coolLeft={talk.picker.coolLeft} onSend={talk.picker.send} onClose={talk.picker.close}
@@ -158,6 +160,51 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
     </DcNight.Provider>
     </RwTheme>
   )
+}
+
+/** Cards shown to everyone (final_A/dc-pass, Round A 5): each run of 'show' entries from one card is a screen, queued,
+ *  until OK. It doesn't wait for a takeover: a hand shown comes before the choice it leads to, which is a takeover. It
+ *  starts from now on loading, so a reload replays nothing. */
+function TableShown({ gs, me }: { gs: DcState; me: string }) {
+  const seen = useRef(gs.logCount)
+  const [queue, setQueue] = useState<{ source: string; sourceBy?: string; fa: boolean; cards: ShownCard[] }[]>([])
+  useEffect(() => {
+    const fresh = gs.log.filter(e => e.n > seen.current)
+    seen.current = gs.logCount
+    const groups: { source: string; sourceBy?: string; fa: boolean; cards: ShownCard[] }[] = []
+    let last: (typeof groups)[number] | undefined
+    for (const e of fresh) {
+      if (e.kind !== 'show' || !e.card) { if (e.kind !== 'show') last = undefined; continue }
+      const source = e.source ?? ''
+      if (!last || last.source !== source) {
+        // whose card it was: the latest play of it, or a Super-Villain appearing (its First Appearance)
+        const played = [...gs.log].reverse().find(x => x.n < e.n && (x.kind === 'play' || x.kind === 'attack') && x.card && baseId(x.card) === baseId(source))
+        const fa = !played && !!dcCard(baseId(source)).superVillain
+        last = { source, ...(played?.by ? { sourceBy: played.by } : {}), fa, cards: [] }
+        groups.push(last)
+      }
+      last.cards.push({ n: e.n, card: e.card, by: e.by, ...(e.note ? { note: e.note } : {}), ...(e.from ? { from: e.from } : {}) })
+    }
+    if (groups.length) setQueue(q => [...q, ...groups])
+  }, [gs])
+  // a Super-Villain's reveal is read first (its First Appearance shows the hands after it)
+  const [revealUp, setRevealUp] = useState(false)
+  useEffect(() => {
+    if (!queue.length) return
+    const check = () => setRevealUp(!!document.querySelector('[data-dc-reveal]'))
+    check()
+    const iv = window.setInterval(check, 150)
+    return () => clearInterval(iv)
+  }, [queue.length])
+  const cur = queue[0]
+  if (!cur || revealUp) return null
+  // your choice that follows (a hand shown, then you pick): the bar says so
+  const pr = promptOf(gs, me)?.prompt
+  const choice = cur.cards.some(c => c.from === 'hand') && pr && pr.kind !== 'defend'
+    ? /discard/i.test(pr.text ?? '') ? 'CHOOSE YOUR DISCARD' : /destroy/i.test(pr.text ?? '') ? 'CHOOSE WHAT TO DESTROY' : 'YOUR CHOICE'
+    : undefined
+  return <ShownScreen key={cur.cards[0].n} source={cur.source} {...(cur.sourceBy ? { sourceBy: cur.sourceBy } : {})} firstAppearance={cur.fa} cards={cur.cards} me={me}
+    nameOf={pid => gs.players[pid]?.name ?? ''} heroOf={pid => gs.players[pid]?.hero || undefined} {...(choice ? { choice } : {})} onDone={() => setQueue(q => q.slice(1))} />
 }
 
 /** What the table should hear about, over whatever screen is up: what was just done to your cards (a panel you dismiss) and
@@ -985,8 +1032,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         return { seat: seatNo(id), initial: (gs.players[id]?.name ?? '?')[0].toUpperCase(), you: id === me, status: (id === me ? '' : gs.players[id].name + ' ') + status }
       })
       const ask = prompt?.verb === 'FLIP BACK' ? 'CHOOSE ONE TO FLIP BACK' : prompt?.verb === 'DISCARD' ? `CHOOSE ${prompt.max} TO DISCARD` : prompt?.kind === 'defend' ? 'DEFEND OR TAKE IT' : prompt ? 'YOUR CALL' : 'OK'
-      return <RwRevealView card={rwFace(gs, me, sv, false)} left={gs.superVillains.length} firstAppearance={cardOf(sv).firstAppearance ?? (attackText(baseId(sv), true) || undefined)}
-        needsFlip={!!cardOf(sv).rw?.needsTransformed} chips={chips} action={ask} onAction={() => setSeenReveal(reveal.n)} />
+      return <div data-dc-reveal="" style={{ display: 'contents' }}><RwRevealView card={rwFace(gs, me, sv, false)} left={gs.superVillains.length} firstAppearance={cardOf(sv).firstAppearance ?? (attackText(baseId(sv), true) || undefined)}
+        needsFlip={!!cardOf(sv).rw?.needsTransformed} chips={chips} action={ask} onAction={() => setSeenReveal(reveal.n)} /></div>
     }
 
     // ── 19 · An attack: your Defend prompt, or (no Defend in hand) a hit to see ──
@@ -1304,14 +1351,15 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       return { name: gs.players[id].name, status, you: id === me }
     })
     takeover.current = true
+    // data-dc-reveal: the shown screen (Round A 5) waits for it, so a First Appearance's hands come after its card
     return (
-      <RevealView card={faceOf(sv, false)} left={gs.superVillains.length} firstAppearance={attackText(baseId(sv), true)} chips={chips} compact={compact}
+      <div data-dc-reveal="" style={{ display: 'contents' }}><RevealView card={faceOf(sv, false)} left={gs.superVillains.length} firstAppearance={attackText(baseId(sv), true)} chips={chips} compact={compact}
         reward={cardOf(sv).reward} unavoidable={!!cardOf(sv).unavoidable}
         track={jld ? (() => {
           const defeated = gs.seatOrder.reduce((n, id) => n + gs.players[id].scorePile.filter(c => cardOf(c).superVillain).length, 0)
           return { defeated, total: defeated + gs.superVillains.length }
         })() : undefined}
-        action={prompt ? 'YOUR CALL' : 'OK'} onAction={() => setSeenReveal(reveal.n)} />
+        action={prompt ? 'YOUR CALL' : 'OK'} onAction={() => setSeenReveal(reveal.n)} /></div>
     )
   }
 

@@ -12,11 +12,12 @@ import { NewsLine, ResultTagView, SectionLabel, Stamp, StatChip, Thumb } from '.
 import { HeroDisc, PowerBurst } from './marks'
 import type { HeroId } from './types'
 import { DiscardPileMark } from './bnMarks'
-import { viewH } from '../../design/simulate'
+import { viewH, viewW } from '../../design/simulate'
 import { DcFrame, RaysLayer, Shout, mo } from './Frame'
 import { color, font, night } from './tokens'
 import { useDcNight } from './night'
 import { baseId } from '../../utils/dcLogic'
+import { dcCard } from '../../data/dcCards'
 import { LogChatTabs } from './emotes/ChatPane'
 
 const useTone = (light = false) => {
@@ -367,5 +368,137 @@ export function TurnRecap({ recap, hero, onDone, ms = 7000 }: { recap: TurnRecap
         </div>
       ) : null}
     </>
+  )
+}
+
+/** One card shown to everyone, as the shown screen needs it (a 'show' log entry). */
+export interface ShownCard { n: number; card: string; by: string; note?: string; from?: string }
+
+/** A group's result on the hands-shown screen (5a): the cards that count for the card's rule. Sinestro and Parallax:
+ *  discard that many; Nekron: destroy one; any other: how many count; none: no effect. */
+function handsTag(source: string, marked: number, mark: string): ResultTag {
+  if (!marked) return ['✓ NO EFFECT', 'ok']
+  if (source === 'sinestro' || source === 'parallax') return ['▼ DISCARD ' + marked, 'loss']
+  if (source === 'bnNekron') return ['▼ DESTROY 1', 'loss']
+  return ['■ ' + marked + ' ' + mark.toUpperCase(), 'n']
+}
+
+/** A top card's result tag (5b), read from the engine's note: +N POWER, DISCARDED, WEAKNESS, DRAWN. */
+function topTag(note?: string): ResultTag | undefined {
+  if (!note) return undefined
+  const pw = note.match(/\+(\d+) Power/)
+  if (/gains? (a |\d )?Weakness/.test(note)) return ['▼ WEAKNESS', 'loss']
+  if (pw) return ['+' + pw[1] + ' POWER', 'gain']
+  if (/drawn|Into the hand/i.test(note)) return ['▲ DRAWN', 'gain']
+  if (/destroyed/i.test(note)) return ['✕ DESTROYED', 'loss']
+  if (/discarded/i.test(note)) return ['▼ DISCARDED', 'loss']
+  return undefined
+}
+
+/** Cards shown to everyone (final_A/dc-pass, Round A 5), on every phone, under the seats until OK. A hand shown (5a):
+ *  HANDS SHOWN! with the card that asked, then a group a player (yours first), the cards that count ringed gold with a
+ *  ✓ strip, the group's result tag; the bar goes on to your choice when there is one. A top card (5b): TOP CARD! on ink
+ *  rays, the card big, and the news line saying what came of it. More than one top card (X-Ray Vision) sit side by
+ *  side, smaller, a line each (ours: design drew one). */
+export function ShownScreen({ source, sourceBy, firstAppearance, cards, me, nameOf, heroOf, choice, onDone }: {
+  source: string; sourceBy?: string; firstAppearance?: boolean; cards: ShownCard[]; me: string
+  nameOf: (pid: string) => string; heroOf: (pid: string) => string | undefined
+  /** your choice that comes next (the bar's words), if any */
+  choice?: string; onDone: () => void
+}) {
+  const [top, setTop] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const el = document.querySelector('[data-dc="logButton"]')
+    // no LOG to measure (a screen over the strip): the strip's own height
+    setTop(el ? Math.round(el.getBoundingClientRect().bottom + 4) : -1)
+  }, [])
+  if (top === null) return null
+  const topAt = top < 0 ? 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 53px)' : top
+  const tight = viewH() < 700
+  const src = faceOf(source)
+  const whose = (pid: string) => (pid === me ? 'your' : nameOf(pid) + '’s')
+  const srcName = firstAppearance ? src.name + '’s First Appearance' : sourceBy ? (sourceBy === me ? 'Your ' : nameOf(sourceBy) + '’s ') + src.name : src.name
+  const hands = cards.some(c => c.from === 'hand')
+  const button = <BottomBar><PrimaryButton onPress={onDone}>{choice ? choice + ' →' : 'OK'}</PrimaryButton></BottomBar>
+  const frame = (body: React.ReactNode) => (
+    <div role="alertdialog" aria-label={hands ? 'Hands shown' : 'Top card'} data-dc-show="" style={{ position: 'fixed', left: 0, right: 0, top: topAt, bottom: 0, zIndex: 60 }}>
+      <DcFrame style={{ height: '100%', paddingTop: 0, gap: tight ? 8 : 10 }}>{body}{button}</DcFrame>
+    </div>
+  )
+  if (hands) {
+    const owners = [...new Set(cards.map(c => c.by))].sort((a, b) => (a === me ? -1 : b === me ? 1 : 0))
+    const w = tight ? 52 : 56, h = tight ? 74 : 78
+    const rule = firstAppearance ? (dcCard(baseId(source)).firstAppearance ?? '') : ''
+    return frame(
+      <>
+        <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', margin: '0 -12px', minHeight: tight ? 92 : 112, background: color.ink, color: color.card, padding: 12, display: 'flex', gap: 12, alignItems: 'center' }}>
+          <RaysLayer a="#2b2119" b="#3a2e24" />
+          <Thumb card={src} w={tight ? 52 : 62} h={tight ? 74 : 88} style={{ position: 'relative', transform: 'rotate(-5deg)', boxShadow: '4px 4px 0 #000' }} />
+          <div style={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <Shout size={tight ? 36 : 44}>HANDS SHOWN!</Shout>
+            <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 14, lineHeight: 1.3, color: color.card }}><b style={{ color: color.gold }}>{srcName}</b>{rule ? ' · ' + rule.replace(/^./, c => c.toLowerCase()).replace(/\.$/, '') : ''}</div>
+          </div>
+        </div>
+        <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: tight ? 8 : 10 }}>
+          {owners.map(o => {
+            const mine = cards.filter(c => c.by === o)
+            const marked = mine.filter(c => c.note)
+            const hero = heroOf(o)
+            return (
+              <div key={o} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  {hero ? <span style={{ display: 'inline-flex', flex: 'none' }}><HeroDisc hero={hero as HeroId} size={24} /></span> : null}
+                  <span style={{ fontFamily: font.display, fontSize: 20, letterSpacing: '.03em', lineHeight: 1 }}>{o === me ? 'YOU' : nameOf(o).toUpperCase()}</span>
+                  {o === me ? <span style={{ marginLeft: 4, height: 18, display: 'inline-flex', alignItems: 'center', padding: '0 5px', border: '1.5px solid ' + color.ink, borderRadius: 3, fontFamily: font.body, fontWeight: 700, fontSize: 10, letterSpacing: '.05em' }}>YOU</span> : null}
+                  <span style={{ marginLeft: 'auto' }}><ResultTagView tag={handsTag(baseId(source), marked.length, marked[0]?.note ?? '')} /></span>
+                </div>
+                <div style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
+                  {mine.map(c => (
+                    <div key={c.n} style={{ position: 'relative', flex: 'none', borderRadius: 4, boxShadow: c.note ? '0 0 0 2.5px ' + color.gold : undefined }}>
+                      <Thumb card={faceOf(baseId(c.card))} w={w} h={h} />
+                      {c.note ? <span style={{ position: 'absolute', left: -2, right: -2, bottom: -2, height: 20, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '0 0 4px 4px', border: '2px solid ' + color.ink, background: color.gold, color: color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 10, letterSpacing: '.05em', whiteSpace: 'nowrap', overflow: 'hidden' }}>✓ {c.note.toUpperCase()}</span> : null}
+                    </div>
+                  ))}
+                </div>
+                {o === me && choice ? <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, color: color.muted }}>You pick which, next</div> : null}
+              </div>
+            )
+          })}
+        </div>
+      </>,
+    )
+  }
+  // a top card (or a few: X-Ray Vision), big on ink rays
+  const owners = [...new Set(cards.map(c => c.by))]
+  const deck = cards[0]?.from === 'mainDeck' ? 'the main deck' : owners.length === 1 ? whose(owners[0]) + ' deck' : 'each foe’s deck'
+  const n = cards.length
+  const cw = n === 1 ? (tight ? 170 : 200) : Math.min(tight ? 120 : 140, Math.floor((viewW() - 24 - 12 * (n - 1)) / n))
+  const ch = Math.round(cw * 1.45)
+  return frame(
+    <>
+      <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', overflow: 'hidden', margin: '0 -12px', background: color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 12 }}>
+        <RaysLayer a="#2b2119" b="#3a2e24" />
+        <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, textAlign: 'center' }}>
+          <Shout size={tight ? 38 : 44}>{n > 1 ? 'TOP CARDS!' : 'TOP CARD!'}</Shout>
+          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 14, color: color.card }}>{srcName} turned over the top of {deck}</div>
+        </div>
+        <div style={{ position: 'relative', display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+          {cards.map((c, i) => (
+            <div key={c.n} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+              {n > 1 ? <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11.5, letterSpacing: '.05em', color: color.mutedOnInk }}>{c.by === me ? 'YOURS' : nameOf(c.by).toUpperCase() + '’S'}</span> : null}
+              <SmallCover card={baseId(c.card)} w={cw} h={ch} style={{ transform: 'rotate(' + (n === 1 ? -2 : i % 2 ? 2 : -2) + 'deg)' }} />
+            </div>
+          ))}
+        </div>
+      </div>
+      <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 6, maxHeight: tight ? 150 : 200, overflowY: 'auto' }}>
+        {cards.filter(c => c.note).map(c => {
+          const hero = sourceBy ? heroOf(sourceBy) : undefined
+          const tag = topTag(c.note)
+          return <NewsLine key={c.n} card={src} {...(hero ? { hero } : {})} source={srcName} text={(n > 1 ? (c.by === me ? 'Yours: ' : nameOf(c.by) + '’s: ') : '') + faceOf(baseId(c.card)).name + ' · ' + c.note}
+            {...(tag ? { tag } : {})} />
+        })}
+      </div>
+    </>,
   )
 }

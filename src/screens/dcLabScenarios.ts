@@ -142,7 +142,7 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'sinestro-fa', title: '12b · Sinestro appears: every hand revealed', me: 'p0', view: 'rack',
-    note: 'Buy Black Manta and end your turn: Sinestro appears. Tap OK on him, then a panel shows every player’s hand, a row each, the Heroes ringed in gold and the rest dimmed. Then whoever revealed Heroes discards that many.',
+    note: 'Buy Black Manta and end your turn: Sinestro appears. Tap OK on him: HANDS SHOWN! (Round A 5a), yours first, the Heroes ringed gold with ✓ HERO, each group’s tag (▼ DISCARD 1, ✓ NO EFFECT). OK; whoever revealed Heroes discards that many.',
     build: () => {
       const s = power(table(), 12); s.superVillains = ['blackManta#0', 'sinestro#0']
       P(s, 'p1').hand = ['robin#51', 'punch#61', 'punch#62', 'vulnerability#61', 'kick#61']
@@ -151,6 +151,12 @@ export const SCENARIOS: LabScenario[] = [
       return s
     },
     steps: [{ wait: 500, run: s => buyCard(s, 'p0', { from: 'superVillain' }) }, end('p0', 2800)],
+  },
+  {
+    id: 'top-card', title: '12h · Sam’s Power Ring turns over his top card', me: 'p0',
+    note: 'Sam plays Power Ring: TOP CARD! on ink rays on every phone (Round A 5b), his Kick big, and the news line: Costs 1 or more: +3 Power, +3 POWER. OK.',
+    build: () => { const s = table('p1'); P(s, 'p1').hand = ['powerRing#51']; P(s, 'p1').deck = ['kick#70', ...P(s, 'p1').deck]; return s },
+    steps: [play('p1', 'powerRing#51', 500)],
   },
   {
     id: 'parallax-fa', title: '12c · Parallax appears: hands revealed, the cheap ones discarded', me: 'p0', view: 'rack',

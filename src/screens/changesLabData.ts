@@ -37,7 +37,22 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 290, date: '2026-11-08',
+    decision: 291, date: '2026-11-08',
+    subject: 'DC pass, Round A: cards shown to everyone',
+    changes: [
+      {
+        title: 'Cards shown',
+        was: 'A panel in the middle of the screen for a few seconds.',
+        what: 'A screen under the seats until OK: HANDS SHOWN! (a group a player, the cards that count ringed gold, a tag each) or TOP CARD! (the card big, what came of it).',
+        tries: [
+          { label: 'Top card', lab: 'dc', entry: 'top-card', look: 'Sam’s Power Ring: TOP CARD!, Kick big, +3 POWER on the line. OK.' },
+          { label: 'Hands', lab: 'dc', entry: 'sinestro-fa', look: 'OK on Sinestro, then HANDS SHOWN!: Sam ▼ DISCARD 1, Jo ▼ DISCARD 2, Heroes ringed with ✓ HERO.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 290, hash: 'b89d22e', date: '2026-11-08',
     subject: 'DC pass, Round A: the log is design\'s sheet',
     changes: [
       {

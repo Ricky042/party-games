@@ -61,6 +61,8 @@ step as it lands (with its commit), and note anything left or asked.
   the one sheet's head (design's lab chat was a stand-in). New engine data: `turnCount`, logged on each turn entry's
   `count` (rooms from before count from their next turn; their old turns have no number). Lab 25e writes design's
   three turns into the log. Ours: a PLAYED line with no Power gives the card's first sentence.
+- 2026-11-08: phase 5, screen 5 (#291): the shown screen. Ours: several top cards at once (X-Ray Vision) side by side, smaller, a line each; the group tags for Deathstroke and The Anti-Monitor say how many count. The motion's show panels are gone. From here: batches (6–9 in one commit), one shot size.
+- **To ask the user:** TOP CARD! waits for OK on every phone (as drawn); with Power Ring that's a tap each time.
 - **To ask the user:** design's frames draw a hand tile at Blackest Night's fixed size (text 12.5, a 54 picture); ours
   grows with the phone (the user's rule), so long text is cut on a six-card hand, worst at 375 × 667. Keep ours, or
   match design's size?
