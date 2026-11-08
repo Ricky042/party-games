@@ -406,7 +406,10 @@ export function wolBuried(st: DcState, pid: string, inst: string, from?: DcLogEn
 export function wolDestroyed(st: DcState, pid: string, inst: string, from?: DcLogEntry['from']) {
   if (!st.wol || !pid || from === 'lineUp' || from === 'mainDeck' || isCommander(inst)) return
   if (ownTurn(st, pid)) { bump(st, 'destroyed'); fire(st, pid, 'destroyed') }
-  later(st, pid, inst, arr<WlOp>(info(inst)?.fallen))
+  const fallen = arr<WlOp>(info(inst)?.fallen)
+  // the log says it went off (the motion's FALLEN!, MOTION_ROUND_W W1)
+  if (fallen.length) log(st, 'ongoing', pid, inst)
+  later(st, pid, inst, fallen)
 }
 
 /** A card is played (base.ts's play, before it's noted): the first card, the card types. */
@@ -625,7 +628,7 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
         if (!moved) continue
         if (op.to === 'hand') p.hand.push(moved)
         else p.deck.unshift(moved)
-        log(st, 'take', by, moved)
+        log(st, 'take', by, moved, undefined, { from: op.from === 'pile' ? 'discard' : 'crypt' })
       }
       goOn()
       return true

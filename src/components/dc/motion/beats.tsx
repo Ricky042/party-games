@@ -966,6 +966,8 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
       case 'madness': len = madnessBeat(b, e, events.filter(x => x.kind === 'madness' && x.n < e.n).length, events.some(x => x.kind === 'surveil' && x.by === e.by) ? 600 : 0); break
       case 'ongoing': len = hauntBeat(b, e); break
       case 'sweep': len = sweepBeat(b, e); break
+      case 'take': len = e.from === 'crypt' ? rebornBeat(b, e) : 0; break
+      case 'rebirth': len = e.card && c.face(e.card).bl?.side === 'back' ? restoredBeat(b, e) : 0; break
       case 'seal': { const all = events.filter(x => x.kind === 'seal' && x.by === e.by); len = sealBeat(b, e, all.indexOf(e), all.length); break }
       case 'surge': len = surgeBeat(b, e); break
       case 'return': len = returnBeat(b, e); break
@@ -1174,4 +1176,41 @@ function calledBeat(b: Beat, e: DcMotionEntry) {
   if (place) b.ghost(1200, 380, <FlyingCard card={c.face(e.card)} variant="full" from={mid} to={place} mode="out" dur={360} lift={0} />)
   if (place) b.kick(1560, 'cmd', 'squash', 200, 'snap')
   return 1760
+}
+
+/** W2 · Reborn: a white ring round your Crypt count, the card rising out of it to your hand (or deck); REBORN! when it
+ *  has Reborn, its white tag to the burst. */
+function rebornBeat(b: Beat, e: DcMotionEntry) {
+  const c = b.c
+  if (!e.card || e.by !== c.me) return 0
+  const crypt = c.now.get('crypt')
+  if (!crypt) return 0
+  b.ghost(0, 460, <Ring at={centre(crypt)} size={crypt.w * 1.15} tone="puff" dur={400} />)
+  const to = c.now.get(A.hand(e.card)) ?? c.now.get(A.deck)
+  if (to) b.ghost(120, 520, <FlyingCard card={c.face(e.card)} variant={to.w > 120 ? 'tile' : 'mini'} from={small(crypt)} to={to} mode="in" dur={480} lift={90} ease="out" />)
+  if (/Reborn —/.test(c.face(e.card).text ?? '')) {
+    b.ghost(260, 900, <Sfx text="REBORN!" at={top(crypt)} size={36} rb={-8} />)
+    const burst = c.now.get(A.burst)
+    if (burst) b.ghost(720, 420, <TravelTag text={c.face(e.card).name.toUpperCase()} from={centre(crypt)} to={centre(burst)} dur={320} />)
+    return 1040
+  }
+  return 640
+}
+
+/** W3 · A Black Lantern side comes back as its hero: dark side up to the middle, the quick turn (260) to the hero,
+ *  RESTORED!, then into its hand tile. */
+function restoredBeat(b: Beat, e: DcMotionEntry) {
+  const c = b.c
+  if (!e.card || !e.to || e.by !== c.me) return 0
+  const hero = e.to + '#' + e.card.split('#')[1]
+  const crypt = c.now.get('crypt') ?? c.prev.get('crypt')
+  const w = Math.min(230, viewW() * 0.58), mid = boxAt({ x: viewW() / 2, y: viewH() * 0.42 }, w, Math.round(w * 1.4))
+  b.ghost(0, 1300, <div className="dc-anim dc-fade-in" style={{ position: 'absolute', inset: 0, background: 'rgba(43,33,25,.45)', ['--d' as string]: '200ms' }} />)
+  if (crypt) b.ghost(0, 440, <FlyingCard card={c.face(e.card)} variant="full" from={small(crypt)} to={mid} mode="in" dur={420} lift={30} ease="out" />)
+  b.ghost(420, 260, <div className="dc-anim dc-flip-a dc-ease-in" style={{ position: 'absolute', left: mid.x, top: mid.y, width: mid.w, ['--d' as string]: '120ms' }}><HeldCard card={c.face(e.card)} variant="full" box={{ x: 0, y: 0, w: mid.w, h: mid.h }} /></div>)
+  b.ghost(560, 760, <div className="dc-anim dc-flip-b dc-ease-out" style={{ position: 'absolute', left: mid.x, top: mid.y, width: mid.w, boxShadow: '0 0 28px #fff', borderRadius: 8, ['--d' as string]: '140ms' }}><HeldCard card={c.face(hero)} variant="full" box={{ x: 0, y: 0, w: mid.w, h: mid.h }} /></div>)
+  b.ghost(700, 900, <Sfx text="RESTORED!" at={{ x: mid.x + mid.w * 0.8, y: mid.y + 20 }} size={42} rb={-8} />)
+  const to = c.now.get(A.hand(hero))
+  if (to) b.ghost(1300, 500, <FlyingCard card={c.face(hero)} variant="full" from={mid} to={to} mode="in" dur={480} lift={20} />)
+  return 1800
 }

@@ -45,7 +45,8 @@ import type { MarkId } from '../components/dc/rework/parts'
 import { CoverBand, PackBar, PriceLine, RwHandView, RwPackView, RwReadView, RwToast, RwWatchView, litNote } from '../components/dc/rework/RwViews'
 import type { RwChipData, RwSeat, RwSlot, RwTableCard } from '../components/dc/rework/RwViews'
 import { BlackLanternView, CryptPickerView, DiscardSheet, HauntsSheet, PileRail, RisePayView, RoseBand, SurveilView } from '../components/dc/BnViews'
-import { CryptMark } from '../components/dc/bnMarks'
+import { CryptMark, HauntMark } from '../components/dc/bnMarks'
+import { CardFace } from '../components/dc/CardFace'
 import { TypeMark, VpMark } from '../components/dc/marks'
 import { HowTag, PillBars, PillNote } from '../components/dc/PillBars'
 import { barsOf } from '../components/dc/barsData'
@@ -1750,7 +1751,29 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
             <span style={{ flex: 1, fontFamily: font.body, fontWeight: 700, fontSize: 13, lineHeight: 1.25 }}>{(p.crypt ?? []).length ? 'Face up in front of you. These still count at the end.' : 'Nothing in your Crypt yet.'}</span>
             <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.display, fontSize: 24 }}><VpMark size={20} />{vpOf(p.crypt ?? [])}</span>
           </div>
-        ) }] : []),
+        ),
+        // Round B 15d: the Haunts first, under their own heading, each with a HAUNT band and a lantern-light ring
+        ...(() => {
+          const crypt = p.crypt ?? []
+          const haunts = crypt.filter(c => /Haunt —/.test(cardOf(c).text))
+          if (!haunts.length) return {}
+          const rest = crypt.filter(c => !haunts.includes(c))
+          const head = (t: string, mark: React.ReactNode) => <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 6, fontFamily: font.display, fontSize: 18, letterSpacing: '.04em', color: color.ink }}>{mark}{t}</div>
+          const mini = (c: string, haunt: boolean) => (
+            <div key={c} role="button" onClick={() => setZoom({ inst: c, from: 'look' })} style={{ position: 'relative', cursor: 'pointer', borderRadius: 5, boxShadow: haunt ? '0 0 0 3px ' + color.lanternLight : undefined }}>
+              <CardFace card={faceOf(c)} variant="mini" riseBand={false} style={{ width: '100%', aspectRatio: '0.72', height: 'auto' }} />
+              {haunt ? <span style={{ position: 'absolute', left: 2, right: 2, bottom: 26, height: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 3, background: color.lanternLight, border: '1.5px solid ' + color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 10, letterSpacing: '.06em' }}><HauntMark size={10} />HAUNT</span> : null}
+            </div>
+          )
+          const grid = (list: string[], haunt: boolean) => <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>{list.map(c => mini(c, haunt))}</div>
+          return { body: (
+            <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 8 }}>
+              {head('HAUNTS · ON WHILE HERE · ' + haunts.length, <HauntMark size={16} fill={color.lanternLight} />)}
+              {grid(haunts, true)}
+              {rest.length ? <>{head('THE REST · ' + rest.length, <CryptMark size={16} />)}{grid(rest, false)}</> : null}
+            </div>
+          ) }
+        })() }] : []),
     ]
     return (
       <>
@@ -2162,7 +2185,8 @@ function BnFlips({ gs, me }: { gs: DcState; me: string }) {
   const [flip, setFlip] = useState<DcState['log'][number] | null>(null)
   useEffect(() => {
     if (flip) return
-    const next = gs.log.find(e => e.kind === 'rebirth' && e.n > seen.current)
+    // a Black Lantern side coming back as its hero is the motion's quick turn (RESTORED!, MOTION_ROUND_W W3), not this takeover
+    const next = gs.log.find(e => e.kind === 'rebirth' && e.n > seen.current && !(e.card && cardOf(e.card).blFront))
     if (next) { seen.current = next.n; setFlip(next) }
   }, [gs.log, flip])
   if (!flip?.card || !flip.to) return null

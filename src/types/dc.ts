@@ -436,7 +436,7 @@ export interface DcLogEntry {
   /** a second player, or a detail */
   to?: string
   /** where `card` came from (buy, gain, destroy, discard, topdeck) */
-  from?: 'hand' | 'deck' | 'discard' | 'played' | 'lineUp' | 'kick' | 'superVillain' | 'weakness' | 'mainDeck' | 'destroyed' | 'locations'
+  from?: 'hand' | 'deck' | 'discard' | 'played' | 'lineUp' | 'kick' | 'superVillain' | 'weakness' | 'mainDeck' | 'destroyed' | 'locations' | 'crypt'
     | 'scorePile' | 'transformZone'
   /** the Line-Up slot, when from is 'lineUp' */
   slot?: number
