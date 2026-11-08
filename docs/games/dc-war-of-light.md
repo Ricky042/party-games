@@ -120,8 +120,8 @@ It's never a card of the deck: it scores nothing and doesn't count as destroyed 
 - Pictures: `tools/dc-art/prompts-wl.json` (a 1980s cosmic comic style, each Corps in its own light), two of each on
   ComfyUI (`node tools/dc-art/generate.mjs --set wl --variants 2 --one --skip-done`); the user picks. Picks in
   `tools/dc-art/picks-wl.txt`, made with `make-webp.py --set=wl $(cat tools/dc-art/picks-wl.txt)` (#284); a commander
-  reuses its hero's picture (the sheet's `aliases`). Waiting on a redo (#284): The Atom, Aquaman and 22 cards (new
-  prompts, versions 3 and 4); until picked they keep their drawing.
+  reuses its hero's picture (the sheet's `aliases`). Waiting on a redo (#284): The Atom, Dex-Starr and
+  Larfleeze's Hoard, on a third try (versions 5 and 6); until picked they keep their drawing.
 
 ## Screens: what's built and what waits on design
 
@@ -135,5 +135,5 @@ commanders have no art or emotes yet; the card leaving the Line-Up as it moves o
 
 ## Open
 
-- Design's round (`docs/briefs/wl-design.md`, answering design's first questions); the 24 redrawn pictures picked.
+- Design's round (`docs/briefs/wl-design.md`, answering design's first questions); the last three redrawn pictures picked.
 - Play it on phones; the balance by play (commander costs first).
