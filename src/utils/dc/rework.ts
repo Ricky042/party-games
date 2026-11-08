@@ -19,6 +19,7 @@ import {
   HAND_SIZE, P, answersOf, arr, ask, attack, baseId, beginTurn, canAct, cardOf, clone, copiesOf, dataList, destroy,
   discardCard, drawLogged, drawRaw, endGame, everyoneFrom, foesOf, gainWeakness, log, optionOf, ownedCards, picked,
   rand, remove, run, show, shuffle, takeFromPlayer, topOfDeck, turnOf,
+  spend,
 } from './core'
 import type { DcBuy, DcRules, PromptIn } from './core'
 
@@ -333,7 +334,7 @@ function doTransform(st: DcState, pid: string, inst: string, free: boolean) {
   const t = rw(inst)?.transform
   if (!t) return
   if (!free) {
-    turnOf(st).power -= Math.max(0, t.cost - mem(st, 'tfDisc'))
+    spend(st, Math.max(0, t.cost - mem(st, 'tfDisc')))
     setMem(st, 'tfDisc', 0)
   }
   setMem(st, `tf_${frontInst(inst)}`, 1)

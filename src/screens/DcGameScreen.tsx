@@ -213,7 +213,7 @@ function TableNews({ gs, me, takeover, picks, motionLeft }: { gs: DcState; me: s
   if (hasItems && sc) return panelClear ? <NotAScratch item={sc} me={me} heroOf={pid => gs.players[pid]?.hero || undefined} onDone={() => setItems(x => x.filter(y => y !== sc))} /> : null
   if (hasItems) return panelClear ? <NewsSheet items={items} heroOf={pid => gs.players[pid]?.hero || undefined} onDone={() => setItems([])}
     counts={{ hand: mine?.hand.length ?? 0, deck: mine?.deck.length ?? 0, discard: mine?.discard.length ?? 0 }} /> : null
-  return recap && clear ? <TurnRecap key={recap.pid + lastTurn.current} recap={recap} onDone={() => setRecap(null)} /> : null
+  return recap && clear ? <TurnRecap key={recap.pid + lastTurn.current} recap={recap} hero={gs.players[recap.pid]?.hero || undefined} onDone={() => setRecap(null)} /> : null
 }
 
 /** Sets `set` once the news can show: nothing taking over the screen, no cards being shown (a show panel), and with

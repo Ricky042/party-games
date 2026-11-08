@@ -112,6 +112,8 @@ export function shuffle<T>(st: DcState, items: T[]): T[] {
 
 export const P = (st: DcState, pid: string): DcPlayer => st.players[pid]
 export const turnOf = (st: DcState): DcTurn => st.turn as DcTurn
+/** Power spent this turn: off what's left, and onto the turn's spent (the recap's total, Round A 3). */
+export function spend(st: DcState, n: number) { const t = turnOf(st); t.power -= n; t.spent = (t.spent ?? 0) + n }
 /** The other players, starting on the left of `pid`. */
 export function foesOf(st: DcState, pid: string): string[] {
   const i = st.seatOrder.indexOf(pid)
@@ -764,8 +766,7 @@ export function buyCard(st: DcState, pid: string, b: DcBuy): DcState | null {
   const price = priceOf(st, b)
   if (price === null || price > turnOf(st).power) return null
   const s: DcState = clone(st)
-  const t = turnOf(s)
-  t.power -= price
+  spend(s, price)
   if (b.from === 'kick') gain(s, pid, s.kicks.pop() as string, 'buy', { from: 'kick' })
   else if (b.from === 'lineUp') { const slot = takeFromLineUp(s, b.inst); gain(s, pid, b.inst, 'buy', { from: 'lineUp', slot }) }
   else defeatTop(s, pid)

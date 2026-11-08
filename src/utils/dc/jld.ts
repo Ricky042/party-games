@@ -12,6 +12,7 @@ import {
   HAND_SIZE, LINE_UP_SIZE, P, answersOf, ask, attack, baseId, beginTurn, canAct, cardOf, clone, copiesOf, dataList,
   defeatTop, draw, drawLogged, drawRaw, endGame, everyoneFrom, foesOf, log, noteGained, optionOf, picked, rand, remove,
   run, shuffle, staysInPlay, turnOf,
+  spend,
 } from './core'
 import type { DcRules, LogExtra, PromptIn } from './core'
 import { cardStep, firstAppearanceStep, rewardStep } from './jldCards'
@@ -654,7 +655,7 @@ export function activateDcAbility(st: DcState, pid: string, key: string): DcStat
       if (bottom) { p.hand.push(bottom); log(s, 'draw', pid, undefined, undefined, { count: 1, source: key }) }
       break
     }
-    case 'houseOfMystery': turnOf(s).power -= 3; seal(s, pid, s.mainDeck[0]); break
+    case 'houseOfMystery': spend(s, 3); seal(s, pid, s.mainDeck[0]); break
     case 'limboTown': andThen(s, step('limboTown', 'look', pid)); break
     case 'nandaParbat': andThen(s, step('nandaParbat', 'look', pid)); break
     case 'towerOfFate':

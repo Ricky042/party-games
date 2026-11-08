@@ -1,14 +1,16 @@
 // What happened at the table, for both sets: the log (read from the seats' row, the ribbon's sheet), the panel that tells
 // a player what was done to them, and the recap of what the last player bought. Not from a design round: built from the
 // Newsstand's parts at the user's request; the words come from view.ts.
-import { useEffect, useLayoutEffect, useState } from 'react'
-import type { HappenedItem, LogTurn, TurnRecapData } from './view'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { HappenedItem, LogTurn, ResultTag, TurnRecapData } from './view'
 import { faceOf } from './view'
 import { CardArt } from './CardArt'
 import { CardFace } from './CardFace'
 import { CardView } from './Views'
 import { BottomBar, PrimaryButton } from './BottomBar'
-import { NewsLine, SectionLabel, Stamp, StatChip, Thumb } from './RoundA'
+import { NewsLine, ResultTagView, SectionLabel, Stamp, StatChip, Thumb } from './RoundA'
+import { HeroDisc, PowerBurst } from './marks'
+import type { HeroId } from './types'
 import { DiscardPileMark } from './bnMarks'
 import { viewH } from '../../design/simulate'
 import { DcFrame, RaysLayer, Shout, mo } from './Frame'
@@ -164,13 +166,17 @@ export function NewsSheet({ items, heroOf, counts, onDone }: {
   )
 }
 
-/** A card at a small cover's size (146 × 204): the full cover scaled down, so its text reads as on the frames. */
-function SmallCover({ card, w = 146, h = 204, style, children }: { card: string; w?: number; h?: number; style?: React.CSSProperties; children?: React.ReactNode }) {
+/** A card at a small cover's size (146 × 204): the full cover scaled down, so its text reads as on the frames. With
+ *  `whole`, as tall as the card is at that width (a card being read shows all its text), h the least. */
+function SmallCover({ card, w = 146, h = 204, whole, style, children }: { card: string; w?: number; h?: number; whole?: boolean; style?: React.CSSProperties; children?: React.ReactNode }) {
   const k = w / 300
+  const inner = useRef<HTMLDivElement>(null)
+  const [tall, setTall] = useState(h)
+  useLayoutEffect(() => { if (whole && inner.current) setTall(Math.max(h, Math.ceil(inner.current.offsetHeight * k))) }, [whole, h, k, card])
   return (
-    <div style={{ position: 'relative', width: w, height: h, flex: 'none', ...style }}>
-      <div style={{ width: w, height: h, overflow: 'hidden', borderRadius: 6, boxShadow: '4px 4px 0 #000' }}>
-        <div style={{ width: 300, transform: `scale(${k})`, transformOrigin: '0 0' }}><CardFace card={faceOf(card, false)} variant="full" sfx={false} /></div>
+    <div style={{ position: 'relative', width: w, height: tall, flex: 'none', ...style }}>
+      <div style={{ width: w, height: tall, overflow: 'hidden', borderRadius: 6, boxShadow: '4px 4px 0 #000' }}>
+        <div ref={inner} style={{ width: 300, transform: `scale(${k})`, transformOrigin: '0 0' }}><CardFace card={faceOf(card, false)} variant="full" sfx={false} /></div>
       </div>
       {children}
     </div>
@@ -222,36 +228,75 @@ export function NotAScratch({ item, heroOf, me, onDone }: { item: HappenedItem; 
   )
 }
 
-/** Handing over: what the last player bought and defeated, so it isn't lost when their turn is swept away. Over the
- *  top of the screen for a while (a tap closes it); the log keeps it after. */
-export function TurnRecap({ recap, onDone, ms = 7000 }: { recap: TurnRecapData; onDone: () => void; ms?: number }) {
+/** Handing over (final_A/dc-pass, Round A 3): the last player's turn in a sheet that flies up from the bar, over the
+ *  rack, never over the seats. Their cards stood up with a result tag each, the Power they made, a sentence; a gold
+ *  line along the top drains over 7 s (once), then it drops by itself. Tap a card to read it (the clock pauses while
+ *  you do), anywhere above the sheet to close it. More cards than fit scroll sideways (design drew four). */
+export function TurnRecap({ recap, hero, onDone, ms = 7000 }: { recap: TurnRecapData; hero?: string; onDone: () => void; ms?: number }) {
   const t = useTone()
+  const [reading, setReading] = useState<string | null>(null)
+  // the clock: ms from when it shows, paused while a card is read (a timer, not the line's animation, which a
+  // motion skip can finish early)
+  const left = useRef(ms + 320)
   useEffect(() => {
-    const id = window.setTimeout(onDone, ms)
-    return () => clearTimeout(id)
-    // the moment it shows starts the clock
+    if (reading) return
+    const t0 = performance.now()
+    const id = window.setTimeout(onDone, left.current)
+    return () => { clearTimeout(id); left.current = Math.max(0, left.current - (performance.now() - t0)) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-  const shown = recap.cards.slice(0, 5)
+  }, [reading])
+  const tight = viewH() < 700
+  const w = tight ? 60 : 74, h = tight ? 86 : 106
+  const tag = (how: TurnRecapData['cards'][number]['how']): ResultTag =>
+    how === 'DEFEATED' ? ['★ DEFEATED', 'gain'] : how === 'SEALED' ? ['⦿ SEALED', 'n'] : ['▲ ' + how, 'gain']
+  const cells: { inst: string; tag: ResultTag }[] = [
+    ...recap.cards.map(c => ({ inst: c.inst, tag: tag(c.how) })),
+    ...(recap.weakness ? [{ inst: recap.weakness, tag: ['▼ GAVE ' + recap.gave.length, 'loss'] as ResultTag }] : []),
+  ]
+  const safeTop = 'var(--pg-safe-top, env(safe-area-inset-top, 0px))'
   return (
-    <div role="status" data-dc="recap" className="dc-anim dc-rise dc-ease-out"
-      style={{ position: 'fixed', left: 8, right: 8, top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 48px)', zIndex: 42, display: 'flex', flexDirection: 'column', gap: 6, padding: '7px 9px 9px', background: t.band, color: color.card,
-        border: '2.5px solid ' + t.edge, borderRadius: 8, boxShadow: '3px 3px 0 #000', cursor: 'pointer', ...mo({ '--d': '240ms', '--y': '-24px' }) }}>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-        <span style={{ flex: 1, minWidth: 0, fontFamily: font.display, fontSize: 18, letterSpacing: '.04em', lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: t.edge }}>{recap.name.toUpperCase()}’S LAST TURN</span>
-        <span style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 11.5, color: color.mutedOnInk }}>Tap to close</span>
+    <>
+      {/* above the sheet: a tap closes it, or puts a card being read back */}
+      <div onClick={() => (reading ? setReading(null) : onDone())} aria-hidden
+        style={{ position: 'fixed', inset: 0, zIndex: 42, background: reading ? 'rgba(43,33,25,.72)' : 'rgba(43,33,25,.38)', transition: 'background 200ms' }} />
+      <div role="status" data-dc="recap" className="dc-anim dc-rise dc-ease-out"
+        style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 43, display: 'flex', flexDirection: 'column', gap: 10, overflow: 'hidden',
+          padding: tight ? '14px 12px calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 14px)' : '14px 12px calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 18px)',
+          background: t.band, color: color.card, borderTop: '3px solid ' + color.gold, borderRadius: '18px 18px 0 0', boxShadow: '0 -4px 0 #000', ...mo({ '--d': '320ms', '--y': '100%' }) }}>
+        {/* the gold line: drains once over 7 s, paused while a card is read; its end drops the sheet */}
+        <div className="dc-anim dc-drain-x dc-ease-linear" aria-hidden
+          style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: 4, background: color.gold, animationPlayState: reading ? 'paused' : 'running', ...mo({ '--d': ms + 'ms', '--t': '320ms' }) }} />
+        <div aria-hidden style={{ position: 'absolute', top: 6, left: '50%', width: 44, height: 5, marginLeft: -22, borderRadius: 3, background: '#5a4a3a' }} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {hero ? <span style={{ display: 'inline-flex', flex: 'none' }}><HeroDisc hero={hero as HeroId} size={26} /></span> : null}
+          <span style={{ flex: 1, minWidth: 0, fontFamily: font.display, fontSize: 24, letterSpacing: '.03em', lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: color.gold }}>{recap.name.toUpperCase()}’S LAST TURN</span>
+          {recap.power !== undefined ? (
+            <span style={{ flex: 'none', height: 28, display: 'inline-flex', alignItems: 'center', gap: 6, padding: '0 10px', boxSizing: 'border-box', borderRadius: 16, border: '2px solid ' + color.ink, background: color.card, color: color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 12, whiteSpace: 'nowrap' }}>
+              <PowerBurst value="" size={20} noTag />{recap.power} POWER
+            </span>
+          ) : null}
+        </div>
+        <div style={{ display: 'flex', gap: tight ? 8 : 10, justifyContent: cells.length >= 4 ? 'space-between' : 'flex-start', overflowX: 'auto', scrollbarWidth: 'none' }}>
+          {cells.map(c => (
+            <div key={c.inst} role="button" aria-label={'Read ' + faceOf(baseId(c.inst)).name} onClick={() => setReading(c.inst)}
+              style={{ flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, cursor: 'pointer', opacity: reading === c.inst ? 0.35 : 1 }}>
+              <Thumb card={faceOf(baseId(c.inst))} w={w} h={h} />
+              <ResultTagView tag={c.tag} />
+            </div>
+          ))}
+        </div>
+        <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 13, lineHeight: 1.3 }}>{recap.line}</div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: font.body, fontWeight: 600, fontSize: 11.5, color: color.mutedOnInk }}>
+          <span>Tap a card to read it</span><span>Tap above to close ↓</span>
+        </div>
       </div>
-      <div style={{ display: 'flex', gap: 6, overflow: 'hidden' }}>
-        {shown.map(c => (
-          <div key={c.inst} style={{ flex: '0 1 62px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <CardFace card={faceOf(baseId(c.inst))} variant="mini" style={{ width: '100%', height: 78 }} />
-            <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.04em', textAlign: 'center', whiteSpace: 'nowrap', color: c.how === 'DEFEATED' ? color.gold : color.card }}>{c.how}</span>
-          </div>
-        ))}
-        {recap.cards.length > shown.length ? <div style={{ alignSelf: 'center', fontFamily: font.display, fontSize: 20 }}>+{recap.cards.length - shown.length}</div> : null}
-      </div>
-      {/* a tap anywhere on it closes it: a button over the whole of it, since a phone can let a tap on its cards go by */}
-      <button onClick={onDone} aria-label="Close" style={{ position: 'absolute', inset: 0, zIndex: 1, margin: 0, padding: 0, border: 0, background: 'transparent', cursor: 'pointer' }} />
-    </div>
+      {reading ? (
+        <div onClick={() => setReading(null)} className="dc-anim dc-fade-in" role="dialog" aria-label={faceOf(baseId(reading)).name}
+          style={{ position: 'fixed', left: '50%', top: 'calc(' + safeTop + (tight ? ' + 10px)' : ' + 24px)'), zIndex: 44, transform: 'translateX(-50%) rotate(-2deg)', cursor: 'pointer', ...mo({ '--d': '300ms' }) }}>
+          <SmallCover card={baseId(reading)} w={tight ? 210 : 250} h={tight ? 300 : 370} whole />
+          <span style={{ position: 'absolute', right: -8, top: -14, zIndex: 2, height: 36, display: 'inline-flex', alignItems: 'center', padding: '0 12px', borderRadius: 18, border: '2px solid ' + color.ink, background: color.card, color: color.ink, boxShadow: '2px 2px 0 ' + color.ink, fontFamily: font.display, fontSize: 17, letterSpacing: '.04em', whiteSpace: 'nowrap' }}>× CLOSE</span>
+        </div>
+      ) : null}
+    </>
   )
 }

@@ -7,6 +7,7 @@ import {
   discardCard, draw, drawLogged, drawRaw, endGame, everyoneFrom, foesOf, gain, gainWeakness, heroOn, isType, leftOf,
   log, optionOf, picked, playBorrowed, rand, rec, refillLineUp, remove, revealHands, show, shuffle, takeFromLineUp,
   takeFromPlayer, topOfDeck, turnOf, beginTurn,
+  spend,
 } from './core'
 import type { DcRules, PromptIn } from './core'
 import { BN_MAIN_DECK, BN_SUPER_VILLAINS } from '../../data/dcBnCards'
@@ -732,7 +733,8 @@ function turnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
         else st.lineUp.push(b.inst)
       }
       t.borrowed = []
-      log(st, 'cleanup', pid)
+      // the Power made this turn, for the recap (Round A 3): what's left and what was spent
+      log(st, 'cleanup', pid, undefined, undefined, { power: t.power + (t.spent ?? 0) })
       const ras = t.played.filter(c => baseId(c) === 'rasAlGhul')
       p.discard.push(...t.played.filter(c => !ras.includes(c)), ...p.hand)
       p.hand = []
@@ -797,7 +799,7 @@ function endTurnStep(st: DcState): DcCont {
 export function riddlerGain(st: DcState, pid: string): DcState | null {
   if (!canAct(st, pid) || !st.turn?.riddler || st.turn.power < 3 || !st.mainDeck.length) return null
   const s: DcState = clone(st)
-  turnOf(s).power -= 3
+  spend(s, 3)
   gain(s, pid, s.mainDeck.shift() as string, 'gain', { from: 'mainDeck' })
   return s
 }

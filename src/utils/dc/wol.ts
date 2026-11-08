@@ -18,6 +18,7 @@ import {
   HAND_SIZE, P, answersOf, arr, ask, attack, baseId, beginTurn, canAct, cardOf, clone, copiesOf, dataList, destroy,
   LINE_UP_SIZE, discardCard, draw, drawRaw, foesOf, gain as gainCard, gainWeakness, log, picked, rand, rec, refillLineUp,
   remove, run, show, shuffle, staysInPlay, takeFromLineUp, takeFromPlayer, topCards, topOfDeck, turnOf,
+  spend,
 } from './core'
 import type { PromptIn } from './core'
 import { bnBump, bnMem, bnSurveil, hasRise, hawkmanFree, risesFree, startDraft } from './bn'
@@ -534,7 +535,7 @@ export function activateWolAbility(st: DcState, pid: string, key: string): DcSta
   if (base.startsWith('call:')) {
     const cost = wolCallCost(s, pid)
     if (cost === null || turnOf(s).power < cost || p.locations.includes(a.source)) return null
-    turnOf(s).power -= cost
+    spend(s, cost)
     p.locations.push(a.source)
     log(s, 'play', pid, a.source)
     run(s)

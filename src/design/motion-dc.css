@@ -453,3 +453,11 @@
 .dc-beam { animation-name: dc-beam; transform-origin: 50% 100%; }
 @media (prefers-reduced-motion: reduce) { .dc-beam { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:var(--t,0ms);animation-timing-function:linear; } }
 [data-dc-reduced] .dc-beam { animation-name:dc-rm-in;animation-duration:150ms;animation-delay:calc(var(--t,0ms) * var(--dc-speed));animation-timing-function:linear; }
+
+/* drain-x — A timer line empties to the left (the recap's gold line, Round A 3). Reduced: the line stays, the time
+   still counts (dc-hold keeps the animation's length, so its end still fires). */
+@keyframes dc-drain-x { from { transform:scaleX(1) } to { transform:scaleX(0) } }
+@keyframes dc-hold { from { opacity:1 } to { opacity:1 } }
+.dc-drain-x { animation-name: dc-drain-x; transform-origin: left center; }
+@media (prefers-reduced-motion: reduce) { .dc-drain-x { animation-name: dc-hold; } }
+[data-dc-reduced] .dc-drain-x { animation-name: dc-hold; }

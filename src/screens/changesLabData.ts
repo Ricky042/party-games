@@ -37,7 +37,22 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 288, date: '2026-11-08',
+    decision: 289, date: '2026-11-08',
+    subject: 'DC pass, Round A: the recap is a sheet from the bar',
+    changes: [
+      {
+        title: 'Their last turn',
+        was: 'A small band over the seats listed what they bought, and closed on any tap.',
+        what: 'A sheet that flies up from the bar: their cards with a tag each, the Power they made, a sentence, a gold line draining over 7 s. Tap a card to read it (the clock waits); tap above to close.',
+        tries: [
+          { label: 'In full', lab: 'dc', entry: 'recap-full', look: 'Robin, Kick, Black Manta (★ DEFEATED), a Weakness (▼ GAVE 2), 11 POWER; tap Robin: the whole card, × CLOSE; the line stops draining.' },
+          { label: 'Two buys', lab: 'dc', entry: 'recap', look: 'Two cards sit left, 10 POWER; it drops by itself after 7 s.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 288, hash: '52946c9', date: '2026-11-08',
     subject: 'DC pass, Round A: the news sheet and Not a scratch',
     changes: [
       {

@@ -490,7 +490,18 @@ export function untouchedBy(st: DcState, me: string, n: number): { source: strin
   return { card: id, source: attack?.by ? `${st.players[attack.by]?.name ?? ''}’s ${name}` : `${name} appeared` }
 }
 
-export interface TurnRecapData { pid: string; name: string; cards: { inst: string; how: 'BOUGHT' | 'GAINED' | 'DEFEATED' | 'SEALED' }[] }
+export interface TurnRecapData {
+  pid: string; name: string; cards: { inst: string; how: 'BOUGHT' | 'GAINED' | 'DEFEATED' | 'SEALED' }[]
+  /** the Power they made that turn (the cleanup's total), when known */
+  power?: number
+  /** the Weaknesses their cards gave: one of them (for its picture) and who gained them, in seat order */
+  weakness?: string; gave: string[]
+  /** the sentence under the cards: Bought Robin and Kick · defeated Black Manta (+4 VP) · Priya and Jo each gained a Weakness */
+  line: string
+}
+
+/** "A", "A and B", "A, B and C" */
+const andList = (xs: string[]) => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]
 
 /** What the player before the newest turn took from the table, for the players after them. Null if nothing, or it was `me`. */
 export function turnRecap(st: DcState, me: string): TurnRecapData | null {
@@ -499,14 +510,32 @@ export function turnRecap(st: DcState, me: string): TurnRecapData | null {
   const last = starts[starts.length - 1], before = starts[starts.length - 2]
   if (!last || !before || before.by === me) return null
   const cards: TurnRecapData['cards'] = []
+  const gaveTo = new Set<string>()
+  let weakness: string | undefined, power: number | undefined
   for (const e of live) {
-    if (e.n <= before.n || e.n >= last.n || e.by !== before.by || !e.card) continue
+    if (e.n <= before.n || e.n >= last.n) continue
+    if (e.kind === 'cleanup' && e.by === before.by && typeof e.power === 'number') power = e.power
+    // a Weakness a foe gained on their turn: their cards gave it (Poison Ivy, Black Manta's First Appearance…)
+    if (e.kind === 'gain' && e.from === 'weakness' && e.by !== before.by && e.card) { gaveTo.add(e.by); weakness ??= e.card; continue }
+    if (e.by !== before.by || !e.card) continue
     if (e.kind === 'defeat') cards.push({ inst: e.card, how: 'DEFEATED' })
     else if (e.kind === 'buy' && !live.some(x => x.kind === 'defeat' && x.card === e.card)) cards.push({ inst: e.card, how: 'BOUGHT' })
     else if (e.kind === 'gain' && e.from !== 'weakness') cards.push({ inst: e.card, how: 'GAINED' })
     else if (e.kind === 'seal' && e.from === 'lineUp') cards.push({ inst: e.card, how: 'SEALED' })
   }
-  return cards.length ? { pid: before.by, name: st.players[before.by]?.name ?? '', cards } : null
+  const gave = st.seatOrder.filter(pid => gaveTo.has(pid))
+  if (!cards.length && !gave.length) return null
+  const named = (how: TurnRecapData['cards'][number]['how']) => cards.filter(c => c.how === how).map(c => dcCard(baseId(c.inst)).name)
+  const who = gave.map(pid => (pid === me ? 'you' : st.players[pid]?.name ?? ''))
+  const parts = [
+    named('BOUGHT').length ? 'bought ' + andList(named('BOUGHT')) : '',
+    named('GAINED').length ? 'gained ' + andList(named('GAINED')) : '',
+    ...cards.filter(c => c.how === 'DEFEATED').map(c => { const d = dcCard(baseId(c.inst)); return `defeated ${d.name}${d.vp ? ` (+${d.vp} VP)` : ''}` }),
+    named('SEALED').length ? 'Sealed ' + andList(named('SEALED')) : '',
+    who.length ? `${andList(who)} ${who.length > 1 ? 'each gained' : 'gained'} a Weakness` : '',
+  ].filter(Boolean)
+  const line = parts.join(' · ').replace(/^./, c => c.toUpperCase())
+  return { pid: before.by, name: st.players[before.by]?.name ?? '', cards, gave, line, ...(weakness ? { weakness } : {}), ...(power !== undefined ? { power } : {}) }
 }
 
 /** War of Light: a player's commander for the crown on their token (W3): its Corps colour, in play or waiting. */

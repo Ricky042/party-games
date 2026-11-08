@@ -354,6 +354,8 @@ export interface DcTurn {
   pid: string
   /** Power left to spend */
   power: number
+  /** Power spent this turn (core.ts spend), for the recap's total */
+  spent?: number
   /** the player's own cards played this turn (Locations go straight to `locations`) */
   played: string[]
   /** every card played this turn, borrowed and replayed ones too, in order (by card id): for "first", "other", Clayface */

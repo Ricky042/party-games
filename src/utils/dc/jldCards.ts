@@ -6,6 +6,7 @@ import { dcCard, dcHero } from '../../data/dcCards'
 import {
   P, answersOf, ask, attack, baseId, cardOf, dataList, draw, drawLogged, foesOf, log, optionOf, picked, playBorrowed,
   rand, remove, show, shuffle, topCards, turnOf,
+  spend,
 } from './core'
 import type { PromptIn } from './core'
 import {
@@ -184,7 +185,7 @@ function transformChosen(st: DcState, cont: DcCont, answers: Answers) {
   const inst = cont.data?.inst as string
   const tf = TRANSFORM[cont.card]
   if (optionOf(cont, answers, by) !== 'transform') return tf.else?.(st, by, inst)
-  if (cont.card === 'sealedDefense') { turnOf(st).power -= 3; return transform(st, by, inst, 'defend') }
+  if (cont.card === 'sealedDefense') { spend(st, 3); return transform(st, by, inst, 'defend') }
   const pay = tf.pay?.(st, by, inst)
   if (!pay) return transform(st, by, inst, tf.into([]), tf.dest)
   ask(st, cont.card, by, { [by]: { kind: 'choose', min: pay.n, max: pay.n, cards: pay.cards, text: pay.text,

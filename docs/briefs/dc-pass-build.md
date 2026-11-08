@@ -53,6 +53,10 @@ step as it lands (with its commit), and note anything left or asked.
   `RoundA.tsx`). Ours: result-tag words for log kinds design didn't list (`happenedTag`); with no Defense (untouched)
   the screen shows the attack alone, since nothing names what spared you. The motion lab now carries an attack on when
   you answer last (it waited for the turn's phone, which the lab isn't).
+- 2026-11-08: phase 5, screen 3 (#289): the recap sheet. The turn's Power is new engine data: `spend()` in core.ts
+  (every place Power is paid) keeps `turn.spent`, and the cleanup entry logs left + spent. Lab 25d writes a full turn
+  into the log (the real one stops at Darkseid's First Appearance and Poison Ivy's show panel). Ours: more than four
+  cards scroll sideways; fewer than four sit left, not spread.
 - **To ask the user:** design's frames draw a hand tile at Blackest Night's fixed size (text 12.5, a 54 picture); ours
   grows with the phone (the user's rule), so long text is cut on a six-card hand, worst at 375 × 667. Keep ours, or
   match design's size?

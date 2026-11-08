@@ -22,6 +22,7 @@ import {
   HAND_SIZE, P, answersOf, ask, attack, baseId, beginTurn, canAct, cardOf, clone, copiesOf, dataList, destroy,
   discardCard, draw, drawRaw, endGame, everyoneFrom, foesOf, gain, log, optionOf, ownedCards, picked, playBorrowed,
   rand, refillLineUp, remove, run, show, shuffle, takeFromLineUp, takeFromPlayer, topCards, turnOf,
+  spend,
 } from './core'
 import type { DcBuy, DcRules, PromptIn } from './core'
 
@@ -923,7 +924,7 @@ function orStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
       const pile = id ? st.originPiles?.[id] : undefined
       const o = pile?.pop()
       if (!o) { power(st, by, 1); return goOn() }
-      turnOf(st).power -= 3
+      spend(st, 3)
       remove(turnOf(st).played, src)
       st.destroyed.push(src)
       p!.hand.push(o)
@@ -1012,7 +1013,7 @@ export function activateOrAbility(st: DcState, pid: string, key: string): DcStat
     const pile = st.stacks?.[id]
     if (!pile?.length || turnOf(st).power < 3) return null
     const s: DcState = clone(st)
-    turnOf(s).power -= 3
+    spend(s, 3)
     gain(s, pid, s.stacks![id].pop() as string, 'buy', { from: 'kick' })
     run(s)
     return s

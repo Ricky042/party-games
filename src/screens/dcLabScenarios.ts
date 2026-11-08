@@ -277,9 +277,29 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'recap', title: '25 · What they bought', me: 'p0',
-    note: 'Sam buys two cards and ends the turn. It\'s your turn and everything of theirs has gone from the table, so their last turn shows over the top of the screen for a while: what they bought, what they defeated. Tap it to close it; LOG beside the seats has it after.',
+    note: 'Sam buys two cards and ends the turn. It\'s your turn and everything of theirs has gone from the table, so SAM’S LAST TURN flies up from the bar: Robin and Kick ▲ BOUGHT, 10 POWER, the gold line draining. It drops by itself after 7 s; tap above it to close it sooner. LOG beside the seats has it after.',
     build: () => { const s = power(table('p1'), 10); P(s, 'p1').hand = ['punch#51']; return s },
     steps: [{ wait: 500, run: s => buyCard(s, 'p1', { from: 'lineUp', inst: 'robin#50' }) }, { wait: 700, run: s => buyCard(s, 'p1', { from: 'kick' }) }, { wait: 900, run: s => endTurn(s, 'p1') }],
+  },
+  {
+    id: 'recap-full', title: '25d · Their last turn, in full', me: 'p0',
+    note: 'Sam’s turn (Poison Ivy gave Priya and Jo a Weakness each; Robin and Kick bought; Black Manta defeated; 11 Power) is written into the log and the turn passes to Priya, without the takeovers on the way. SAM’S LAST TURN flies up from the bar: four cards with their tags (▼ GAVE 2 on the Weakness), 11 POWER, the sentence; the gold line drains over 7 s. Tap a card to read it (the clock waits), above the sheet to close it.',
+    build: () => table('p1'),
+    steps: [{ wait: 600, run: st => {
+      const s = structuredClone(st)
+      const add = (e: Omit<DcState['log'][number], 'n'>) => { s.logCount += 1; s.log.push({ n: s.logCount, ...e }) }
+      add({ kind: 'play', by: 'p1', card: 'poisonIvy#51', power: 1 })
+      add({ kind: 'gain', by: 'p2', card: 'weakness#5', from: 'weakness' })
+      add({ kind: 'gain', by: 'p3', card: 'weakness#6', from: 'weakness' })
+      add({ kind: 'buy', by: 'p1', card: 'robin#50', from: 'lineUp', slot: 2 })
+      add({ kind: 'buy', by: 'p1', card: 'kick#15', from: 'kick' })
+      add({ kind: 'buy', by: 'p1', card: 'blackManta#0', from: 'superVillain' })
+      add({ kind: 'defeat', by: 'p1', card: 'blackManta#0' })
+      add({ kind: 'cleanup', by: 'p1', power: 11 })
+      add({ kind: 'turn', by: 'p2' })
+      s.turn = { ...(s.turn as NonNullable<DcState['turn']>), pid: 'p2', power: 0 }
+      return s
+    } }],
   },
   {
     id: 'gain-watched', title: '25c · Sam gains from the Line-Up', me: 'p0',
