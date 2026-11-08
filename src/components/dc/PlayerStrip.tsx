@@ -208,12 +208,8 @@ export function PlayerStrip(props: PlayerStripProps) {
   return dark ? <NightSeats {...props} /> : <DayStrip {...props} />;
 }
 
-function DayStrip({ seats, note, onSeatPress, onHeroPress, onLog }: PlayerStripProps) {
+function DayStrip({ seats, note, onSeatPress, onLog }: PlayerStripProps) {
   const talk = useStripTalk();
-  const you = seats.find(s => s.isYou);
-  const yourTurn = !!you?.isTurn;
-  // on a narrow phone with a full table, your hero's name gives way to its disc
-  const roomForName = viewW() - 24 - (98 + 44 * (seats.length - 1) + (onLog ? 52 : 0) + 8 * seats.length) >= 110;
   // five players, or a narrow phone: every seat a little smaller, so LOG stays on the screen
   const tight = seats.length >= 5 || viewW() < 375;
   return (
@@ -228,7 +224,7 @@ function DayStrip({ seats, note, onSeatPress, onHeroPress, onLog }: PlayerStripP
             <div key={s.id} data-dc={'seat:' + s.id} style={{ ...hit, ...(hold ? noCallout : {}) }} onClick={press} {...hold} aria-label={'You' + (s.isTurn ? ', your turn' : '') + ': menu' + (hold ? '; hold to react' : '')}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, background: color.ink, color: color.card, borderRadius: 20, padding: '3px 12px 3px 3px', border: s.lending ? '2px dashed ' + night.mystic : undefined,
                 boxShadow: hold && talk?.you === 'open' ? '0 0 0 3px ' + color.gold + ', 0 0 0 5px ' + color.ink : undefined }}>
-                <div data-talk-disc={s.id} style={{ position: 'relative', width: 30, height: 30, borderRadius: '50%', background: color.gold, color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 18 }}>{s.initial}{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{s.cmd && !s.isYou ? <CmdCrown c={s.cmd} /> : null}
+                <div data-dc={'disc:' + s.id} data-talk-disc={s.id} style={{ position: 'relative', width: 30, height: 30, borderRadius: '50%', background: color.gold, color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 18 }}>{s.hero ? <HeroDisc hero={s.hero} size={30} faceDown={s.heroFaceDown} /> : s.initial}{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{s.cmd ? <CmdCrown c={s.cmd} /> : null}
                   {hold && talk ? <YouRing state={talk.you} disc={30} coolLeft={talk.coolLeft} dark={false} /> : null}</div>
                 <div style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.04em' }}>{s.isTurn ? '▶ YOU' : 'YOU'}</div>
                 {/* the menu (room code, your cards, your hero, leave) is behind YOU */}
@@ -254,14 +250,7 @@ function DayStrip({ seats, note, onSeatPress, onHeroPress, onLog }: PlayerStripP
           </div>
         );
       })}
-      {yourTurn && you ? (
-        <button onClick={onHeroPress} data-dc="hero" aria-label={'Your hero, ' + (you.heroName ?? '') + ': read its ability'}
-          style={{ marginLeft: 'auto', minHeight: 44, margin: '-4px 0 -4px auto', padding: 0, background: 'transparent', border: 0, color: 'inherit', display: 'flex', alignItems: 'center', gap: 6, cursor: onHeroPress ? 'pointer' : undefined }}>
-          {roomForName ? <div style={{ fontFamily: font.display, fontSize: 19, letterSpacing: '.04em', whiteSpace: 'nowrap' }}>{you.heroFaceDown ? 'FROZEN' : (you.heroName ?? '').toUpperCase()}</div> : null}
-          {/* your own emotes and bubbles come from here while it's shown (your turn), not the YOU pill (#239) */}
-          <span data-dc={'disc:' + you.id} data-talk-disc={you.id} style={{ display: 'inline-flex' }}><HeroDisc hero={you.hero} size={30} faceDown={you.heroFaceDown} /></span>
-        </button>
-      ) : note ? (
+      {note ? (
         <div style={{ flex: 'none', width: 'min-content', marginLeft: 'auto', fontFamily: font.body, fontWeight: 700, fontSize: 12, lineHeight: 1.1, textAlign: 'right' }}>{note}</div>
       ) : null}
       {onLog ? <LogButton onPress={onLog} dark={false} /> : null}

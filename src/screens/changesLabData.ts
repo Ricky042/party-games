@@ -37,7 +37,28 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 302, date: '2026-11-08',
+    decision: 303, date: '2026-11-08',
+    subject: 'Playtest fixes, batch 2',
+    changes: [
+      {
+        title: 'The strip, vote kick, In play',
+        was: 'Your hero’s name appeared at the right only on your turn; the host could Skip; your Ongoing cards were hidden off-turn.',
+        what: 'The same strip every turn with your hero in the YOU pill; tap a player: VOTE TO KICK; Your cards › IN PLAY.',
+        tries: [{ label: 'Commander', lab: 'dc', entry: 'wl-commander', look: 'Your hero in the YOU pill; tap Sam: VOTE TO KICK SAM · 0 of 2.' }],
+      },
+      {
+        title: 'Aimed Attacks, Corps colours',
+        was: 'Atrocitus put every foe through INCOMING!; cards were cream with a coloured bar.',
+        what: 'Pick the card first, then only its owner is attacked; each card takes its Corps colour.',
+        tries: [
+          { label: 'Knock out', lab: 'dc', entry: 'wl-knock', look: 'The sheet comes before anyone is attacked.' },
+          { label: 'Colours', lab: 'dc', entry: 'wl-tags', look: 'Yellow cards yellow, red red.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 302, hash: 'f61657d', date: '2026-11-08',
     subject: 'Playtest fixes, batch 1',
     changes: [
       {
@@ -58,7 +79,7 @@ export const COMMIT_CHANGES: CommitChanges[] = [
     ],
   },
   {
-    decision: 300, date: '2026-11-08',
+    decision: 300, hash: '6266be3', date: '2026-11-08',
     subject: 'The whole DC pass, in one place (Rounds A, B, W and the motion)',
     changes: [
       {

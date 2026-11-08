@@ -417,6 +417,8 @@ export interface DcLogEntry {
     | 'pass' | 'swap'
     /** by's turn passed on by the host (`to`) while by was away (Skip) */
     | 'skip'
+    /** by was voted out of the game (vote kick) */
+    | 'kick'
     /** the Rework (design_handoff_rework/README.md §7): a Mod attached (card on to), a Training counter (count now), a
      *  Ritual set aside, Accelerate (count of 3, card played), Mimic (to copied), Rampage (count = X reached, note the
      *  bonus), Conquer, Corrupt and Mutate (note: both), the Pack cleared, the draft's pass (a new Pack dealt is 'refill') */
@@ -549,6 +551,10 @@ export interface DcState {
   logCount: number
   /** turns begun so far (the log's TURN 8, Round A 4); rooms from before it count from their first new turn */
   turnCount?: number
+  /** Vote kick (the user, 2026-11-08): who has voted to kick whom (target: voters), and who is out; a kicked player's
+   *  turns pass and their prompts are answered by the host's phone, as an away player's would */
+  kickVotes?: Record<string, string[]>
+  kicked?: string[]
   /** Old rooms only: undo snapshots once kept in the room. Undo now lives on the acting phone (DcGameScreen); a room
    *  still carrying these drops them on its next move. */
   undo?: Record<string, string>

@@ -79,6 +79,7 @@ Built 2026-11-04 from the user's build spec (`docs/data/rework/build-spec.pdf`);
 
 ## Most recent work
 
+- **2026-11-08:** Playtest fixes, batch 2 (#303): the strip, vote kick, aimed Attacks, In play tab, the news sheet's top, Zox, Corps colours.
 - **2026-11-08:** Playtest fixes, batch 1 (#302): the Line-Up moves every turn, tax +1, "may" destroys, Play all, Delirium on the player sheet, Krona's First Appearance readable, chat, log, draft names.
 - **2026-11-08:** The DC pass is finished (#301): 15d, Reborn and RESTORED!, Fallen logged. Next: play it on phones.
 - **2026-11-08:** The DC pass in one changes-lab entry (#300), with lab situations for the knock-out sheet, NEXT OUT, The Unburied and the Haunts. Next: 15d; play it on phones.

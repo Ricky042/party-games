@@ -211,7 +211,19 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
         choose(pool, 1, 1, `${nm}: gain a card costing ${most} or less from the Line-Up.`, 'gained', 'GAIN', { op })
         return
       }
-      case 'attack': attack(st, pid, baseId(src), foesOf(st, pid), 'wlHit', { wlSrc: src, wlFoe: op.foe }); break
+      case 'attack': {
+        const foe = arr<WlFoeOp>(op.foe)
+        const aimed = foe.length === 1 && (foe[0].k === 'destroyOngoing' || foe[0].k === 'bounceOngoing') ? foe[0].k : null
+        if (aimed) {
+          // pick the card first; only its owner is attacked (and can defend). Nothing in play: nobody is attacked
+          const pool = foesOf(st, pid).flatMap(f => P(st, f).locations)
+          if (!pool.length) break
+          choose(pool, 1, 1, aimed === 'destroyOngoing' ? `${nm}: pick the Ongoing card or Location to destroy. Only its owner is attacked.` : `${nm}: pick the Ongoing card or Location to put on top of its owner's deck. Only its owner is attacked.`,
+            'aim', aimed === 'destroyOngoing' ? 'DESTROY' : 'ON TOP', { foe })
+          return
+        }
+        attack(st, pid, baseId(src), foesOf(st, pid), 'wlHit', { wlSrc: src, wlFoe: op.foe }); break
+      }
       case 'eachFoe': runFoe(st, pid, src, foesOf(st, pid), arr<WlFoeOp>(op.foe), cont('ops')); return
       case 'if': return runOps(st, pid, src, [...arr<WlOp>(holds(st, pid, src, op.c) ? op.then : op.else), ...rest], ctx)
       case 'toTop':
@@ -595,7 +607,20 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
   const card = wlCardOrNull(cont.card)
   if (card && cont.step === 'play') { runOps(st, by, (d.inst as string) ?? `${card.id}#0`, arr<WlOp>(card.wl?.fx)); return true }
   if (card && cont.step === 'fa') { runFoe(st, '', `${card.id}#0`, dataList(cont, 'hits'), arr<WlFoeOp>(card.wl?.fa)); return true }
-  if (cont.step === 'wlHit') { runFoe(st, by, d.wlSrc as string, dataList(cont, 'hits'), arr<WlFoeOp>(d.wlFoe)); return true }
+  if (cont.step === 'wlHit') {
+    // an aimed Attack (above): the card picked goes, if its owner didn't block
+    const aim = d.aim as string | undefined
+    const k = arr<WlFoeOp>(d.wlFoe)[0]?.k
+    if (aim) {
+      const f = dataList(cont, 'hits').find(id => P(st, id).locations.includes(aim))
+      if (f && remove(P(st, f).locations, aim)) {
+        if (k === 'bounceOngoing' && !isCommander(aim)) { P(st, f).deck.unshift(aim); log(st, 'topdeck', f, aim) }
+        else destroy(st, f, aim, 'locations')
+      }
+      return true
+    }
+    runFoe(st, by, d.wlSrc as string, dataList(cont, 'hits'), arr<WlFoeOp>(d.wlFoe)); return true
+  }
   if (cont.card !== '_wl') return false
 
   const src = (d.src as string) ?? ''
@@ -608,6 +633,12 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
 
   switch (cont.step) {
     case 'ops': goOn(); return true
+    case 'aim': {
+      const c = got[0]
+      const owner = c ? st.seatOrder.find(id => id !== by && P(st, id).locations.includes(c)) : undefined
+      if (c && owner) attack(st, by, baseId(src), [owner], 'wlHit', { wlSrc: src, wlFoe: d.foe, aim: c })
+      goOn(); return true
+    }
     case 'surveilled': fire(st, by, 'surveil'); goOn({ ...ctx, last: (d.binned as number) ?? 0 }); return true
     case 'discarded': {
       const cs = got.filter(c => p?.hand.includes(c))

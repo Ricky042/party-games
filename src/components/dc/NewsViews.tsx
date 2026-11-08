@@ -13,7 +13,7 @@ import { HeroDisc, PowerBurst } from './marks'
 import type { HeroId } from './types'
 import { DiscardPileMark } from './bnMarks'
 import { viewH, viewW } from '../../design/simulate'
-import { DcFrame, RaysLayer, Shout, mo } from './Frame'
+import { DcFrame, Pill, RaysLayer, Shout, mo } from './Frame'
 import { color, font, night } from './tokens'
 import { useDcNight } from './night'
 import { baseId } from '../../utils/dcLogic'
@@ -183,11 +183,13 @@ export function NewsSheet({ items, heroOf, counts, onDone }: {
 }) {
   const [reading, setReading] = useState<string | null>(null)
   const [top, setTop] = useState<number | null>(null)
+  const [away, setAway] = useState(false)
   useLayoutEffect(() => {
     const el = document.querySelector('[data-dc="logButton"]')
-    setTop(el ? Math.round(el.getBoundingClientRect().bottom + 4) : 0)
-  }, [])
+    setTop(el ? Math.round(el.getBoundingClientRect().bottom + 4) : -1)
+  }, [away])
   if (reading) return <div style={{ position: 'fixed', inset: 0, zIndex: 58 }}><CardView card={faceOf(reading, false)} where="WHAT HAPPENED TO YOU" power={0} onBack={() => setReading(null)} /></div>
+  if (away) return <BackPill label="▶ WHAT HAPPENED TO YOU" onPress={() => setAway(false)} />
   if (top === null) return null
   const tight = viewH() < 700, tall = viewH() >= 900
   const sources = [...new Set(items.map(x => x.source).filter(Boolean))]
@@ -196,8 +198,9 @@ export function NewsSheet({ items, heroOf, counts, onDone }: {
   const weak = items.filter(x => x.tag?.[0] === '▼ WEAKNESS').length
   const words = (list: string[]) => list.map((s, i) => <span key={s}>{i ? (i === list.length - 1 ? ' and ' : ', ') : ''}<b style={{ color: color.gold }}>{s}</b></span>)
   return (
-    <div role="alertdialog" aria-label="What happened to you" style={{ position: 'fixed', left: 0, right: 0, top, bottom: 0, zIndex: 58 }}>
-      <DcFrame style={{ height: '100%', paddingTop: 0, gap: tight ? 8 : 12 }}>
+    <div role="alertdialog" aria-label="What happened to you" style={{ position: 'fixed', left: 0, right: 0, top: Math.max(0, top), bottom: 0, zIndex: 58 }}>
+      <DcFrame style={{ height: '100%', paddingTop: top < 0 ? 'var(--pg-safe-top, env(safe-area-inset-top, 0px))' : 0, gap: tight ? 8 : 12 }}>
+        <div style={{ flex: 'none', display: 'flex', margin: top < 0 ? '8px 0 0' : '6px 0 -4px' }}><Pill onPress={() => setAway(true)}>← Look at the table</Pill></div>
         <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', margin: '0 -12px', minHeight: tight ? 112 : tall ? 150 : 136, display: 'flex', alignItems: 'center', gap: 14, padding: '10px 14px', background: color.ink, color: color.card }}>
           <RaysLayer a="#d02d27" b="#b8231e" />
           {first?.srcCard ? <div style={{ position: 'relative', flex: 'none' }}><Thumb card={faceOf(first.srcCard)} w={tight ? 62 : tall ? 82 : 72} h={tight ? 88 : tall ? 116 : 102} style={{ transform: 'rotate(-5deg)', boxShadow: '4px 4px 0 #000' }} /></div> : null}
@@ -260,7 +263,7 @@ export function NotAScratch({ item, heroOf, me, onDone }: { item: HappenedItem; 
   const [top, setTop] = useState<number | null>(null)
   useLayoutEffect(() => {
     const el = document.querySelector('[data-dc="logButton"]')
-    setTop(el ? Math.round(el.getBoundingClientRect().bottom + 4) : 0)
+    setTop(el ? Math.round(el.getBoundingClientRect().bottom + 4) : -1)
   }, [])
   if (top === null || !item.scratch) return null
   const tight = viewH() < 700
@@ -268,8 +271,8 @@ export function NotAScratch({ item, heroOf, me, onDone }: { item: HappenedItem; 
   const { attack, defense } = item.scratch
   const attacker = item.by
   return (
-    <div role="alertdialog" aria-label="Not a scratch" style={{ position: 'fixed', left: 0, right: 0, top, bottom: 0, zIndex: 58 }}>
-      <DcFrame style={{ height: '100%', paddingTop: 0, gap: tight ? 8 : 12 }}>
+    <div role="alertdialog" aria-label="Not a scratch" style={{ position: 'fixed', left: 0, right: 0, top: Math.max(0, top), bottom: 0, zIndex: 58 }}>
+      <DcFrame style={{ height: '100%', paddingTop: top < 0 ? 'var(--pg-safe-top, env(safe-area-inset-top, 0px))' : 0, gap: tight ? 8 : 12 }}>
         <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', overflow: 'hidden', margin: '0 -12px', background: color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: tight ? 8 : 14, padding: 12 }}>
           <RaysLayer a="#2b2119" b="#3a2e24" />
           <div style={{ position: 'relative', textAlign: 'center' }}>
@@ -515,5 +518,15 @@ export function ShownScreen({ source, sourceBy, firstAppearance, cards, me, name
         })}
       </div>
     </>,
+  )
+}
+
+/** A pill over the table that brings a news sheet back after ← Look at the table. */
+function BackPill({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <div style={{ position: 'fixed', left: 12, right: 12, bottom: 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 82px)', zIndex: 58, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
+      <button onClick={onPress} className="dc-anim dc-rise dc-ease-out" style={{ pointerEvents: 'auto', minHeight: 44, padding: '0 16px', background: color.alarm, color: color.white, border: '2.5px solid ' + color.ink, borderRadius: 24,
+        boxShadow: '3px 3px 0 #000', fontFamily: font.display, fontSize: 18, letterSpacing: '.04em', whiteSpace: 'nowrap', cursor: 'pointer' }}>{label}</button>
+    </div>
   )
 }

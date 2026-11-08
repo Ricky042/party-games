@@ -811,6 +811,8 @@ export function PlayerView(p: {
   scorePile?: { cards: CardFaceData[]; vp: number }
   /** table talk (final_A/dc-chat §6): MUTE them */
   mute?: { on: boolean; onToggle: () => void }
+  /** vote kick (the user, 2026-11-08): your vote, the votes so far and how many it needs */
+  kick?: { mine: boolean; votes: number; need: number; out: boolean; onToggle: () => void }
   /** Blackest Night (frame 8b): their Crypt (public, its VP not shown) and their Threshold line; the sheet turns to tabs */
   bn?: { crypt: CardFaceData[]; line: number
     /** War of Light: the card types in their pile, for Delirium in Threshold's place */
@@ -844,6 +846,14 @@ export function PlayerView(p: {
               <TalkSetRow title={'MUTE ' + p.name.toUpperCase()} note={'Hides ' + p.name + '’s emotes and chat bubbles. ' + p.name + '’s messages still land in CHAT, without the badge.'}
                 on={p.mute.on} onToggle={p.mute.onToggle} top bottom />
             </div></DcNight.Provider>
+          ) : null}
+          {p.kick ? (
+            p.kick.out ? <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 13, color: color.alarm }}>{p.name} was voted out: their turns pass.</div> : (
+            <button onClick={p.kick.onToggle} style={{ flex: 'none', minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '0 12px', cursor: 'pointer',
+              background: p.kick.mine ? color.alarm : color.card, color: p.kick.mine ? color.white : color.ink, border: '2px solid ' + color.ink, borderRadius: radius.tile, fontFamily: font.display, fontSize: 17, letterSpacing: '.04em' }}>
+              <span>{p.kick.mine ? '✓ YOU VOTED TO KICK' : 'VOTE TO KICK ' + p.name.toUpperCase()}</span>
+              <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12.5 }}>{p.kick.votes} of {p.kick.need}</span>
+            </button>)
           ) : null}
           {p.bn ? (() => {
             // Blackest Night: HAND / DECK / DISCARD (gold while their Threshold is on) / CRYPT, the pips, then tabs

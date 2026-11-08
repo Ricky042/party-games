@@ -10,6 +10,8 @@ https://claude.ai/artifact/V5siyXXurQRdNV4PjHZkJk (built by `node tools/wol/buil
 
 The oldest Line-Up card goes to the bottom of the main deck at the end of every turn, whatever was bought (it used to go only when nothing left; expensive cards sat there all game). No NEW tag. A knock-out adds +1 to calling that commander again (`KO_TAX`, was +2). Destroying a card of yours and bringing one back from your Crypt (or playing one from a Crypt) are "may" unless a card's destroy is an exact cost: the card text is rewritten to say so (`mayText` in dcWolCards.ts). Tapping a player shows their Delirium (the types in their pile), not Threshold.
 
+Batch 2 (#303): an Attack on one foe's Ongoing card or Location (Atrocitus, Warth's Staff…) is aimed first: the attacker picks the card, then only its owner is attacked (and can block); nothing in play, nobody is attacked. Each Corps colours the whole card (its text box too, 28% of the Corps colour; the row ground 45%), not just its bar: a change from design's option A, the user's ask.
+
 ## The pass's W5 and W8 (#297)
 
 An Attack that destroys a foe's Ongoing card or Location (or puts one on top of their deck) opens the knock-out sheet (`KnockSheet.tsx`): a tab a foe, their commander first (KNOCK OUT), then their Ongoing cards and Locations, the price calling it would cost after; pick, then the bar says it. The foe's news says ◀ KNOCKED OUT, stamped, with the new price. The Line-Up's oldest card hangs a dashed NEXT OUT tab (from `wlOrder`), a line over the rows says what goes if nothing leaves, and the last refill's cards say NEW. The Lantern Charge's line is +2 Power · Surveil 1 · N left.

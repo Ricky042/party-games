@@ -870,7 +870,7 @@ export const SCENARIOS: LabScenario[] = [
   // ── The DC pass (final_A/dc-pass): the screens built without a situation of their own ──
   {
     id: 'wl-knock', title: '78 · War of Light: the knock-out sheet (W5a)', me: 'p0',
-    note: 'You play Atrocitus. The others take it, then the knock-out sheet slides up: a tab a foe (SAM · 2, PRIYA · 1), Sam’s commander first (KNOCK OUT, red), then his Ongoing cards and Locations, and what calling his commander would cost after. Tap KNOCK OUT: it goes gold, the bar says KNOCK OUT … Tap it: KNOCKED OUT!',
+    note: 'You play Atrocitus: the knock-out sheet slides up first, before anyone is attacked: a tab a foe (SAM · 2, PRIYA · 1), Sam’s commander first (KNOCK OUT, red), then his Ongoing cards and Locations, and what calling his commander would cost after. Tap KNOCK OUT: it goes gold, the bar says KNOCK OUT … Tap it: only Sam is attacked (he can block), then KNOCKED OUT!',
     build: () => {
       const s = wlTable()
       P(s, 'p0').hand = ['wlAtrocitus#50', 'punch#80']

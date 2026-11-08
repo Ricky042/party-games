@@ -331,3 +331,18 @@ describe('War of Light: whole games', () => {
     }
   }, 240_000)
 })
+
+describe('Vote kick (2026-11-08)', () => {
+  it('a majority of the others puts a player out; a vote can be taken back; the host passes their turn', async () => {
+    const { voteKick, kickNeed, passAway } = await import('../dcLogic')
+    let st = table(2, {})
+    expect(kickNeed(st, 'p0')).toBe(1)
+    expect(voteKick(st, 'p0', 'p0')).toBeNull()
+    const once = voteKick(st, 'p1', 'p0')!
+    expect(once.kicked).toEqual(['p0'])
+    expect(once.log.some(e => e.kind === 'kick' && e.by === 'p0')).toBe(true)
+    // the kicked player's turn passes
+    st = passAway(once, 'p0', 'p1')!
+    expect(st.turn?.pid).toBe('p1')
+  })
+})

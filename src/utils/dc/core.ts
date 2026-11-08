@@ -839,6 +839,27 @@ export function passAway(st: DcState, pid: string, host?: string): DcState | nul
   return endTurn(s, pid) ?? (s.logCount === st.logCount + 1 ? null : s)
 }
 
+/** Vote kick (the user, 2026-11-08): voter's vote to kick target, or taking it back. A majority of the other players
+ *  still in (not the target, not anyone kicked) puts target out: their turns pass and the host answers for them. */
+export function voteKick(st: DcState, voter: string, target: string): DcState | null {
+  if (st.phase !== 'playing' || voter === target || !st.players[target] || (st.kicked ?? []).includes(target) || (st.kicked ?? []).includes(voter)) return null
+  const s: DcState = clone(st)
+  const votes = new Set(s.kickVotes?.[target] ?? [])
+  if (votes.has(voter)) votes.delete(voter); else votes.add(voter)
+  s.kickVotes = { ...(s.kickVotes ?? {}), [target]: [...votes] }
+  if (votes.size >= kickNeed(s, target)) {
+    s.kicked = [...(s.kicked ?? []), target]
+    delete s.kickVotes[target]
+    log(s, 'kick', target)
+  }
+  return s
+}
+/** Votes needed to kick target: more than half the other players still in. */
+export function kickNeed(st: DcState, target: string): number {
+  const voters = st.seatOrder.filter(id => id !== target && !(st.kicked ?? []).includes(id)).length
+  return Math.floor(voters / 2) + 1
+}
+
 /** The next player a prompt is waiting on answers (`pick` says how), and the game carries on if that was the last answer,
  *  as the phones would between them. For the tests and the motion lab, where one state stands for every phone. Null
  *  when nobody is being asked, or the answer is refused. */
@@ -1087,7 +1108,8 @@ export function normalizeDc(raw: unknown): DcState {
     // the Rework's Pack is 2 cards a player
     lineUp: slots(g.lineUp, g.phase === 'lobby' ? 0 : g.set === 'rework' || g.gameType === 'dcRework' ? 2 * arr(g.seatOrder).length : LINE_UP_SIZE), kicks: arr(g.kicks),
     weaknesses: arr(g.weaknesses), superVillains: arr(g.superVillains), svFaceUp: g.svFaceUp !== false, destroyed: arr(g.destroyed),
-    queue: arr(g.queue), promptCount: g.promptCount ?? 0, log: arr(g.log), logCount: g.logCount ?? 0, ...(g.turnCount ? { turnCount: g.turnCount } : {}),
+    queue: arr(g.queue), promptCount: g.promptCount ?? 0, log: arr(g.log), logCount: g.logCount ?? 0,
+    ...(g.kicked ? { kicked: arr<string>(g.kicked) } : {}), ...(g.kickVotes ? { kickVotes: Object.fromEntries(Object.entries(rec<unknown>(g.kickVotes)).map(([k, v]) => [k, arr<string>(v)])) } : {}), ...(g.turnCount ? { turnCount: g.turnCount } : {}),
     ...(g.set === 'jld' ? { set: 'jld' as const, length: g.length ?? 'standard', transformZone: arr<string>(g.transformZone) } : {}),
     // the base set's options: Blackest Night (its base set revised, or as printed), the hero draft
     ...(!g.set && g.gameType !== 'dcRework' && g.gameType !== 'dcOrigins' && g.bn ? { bn: true as const } : {}),

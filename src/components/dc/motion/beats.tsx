@@ -592,7 +592,7 @@ function tuck(b: Beat, e: DcMotionEntry) {
     b.ghost(0, 1000, <FloatTag text={out ? 'CARD BACK ON DECK' : 'CARD UNDER HERO'} at={top(s)} dark />)
     return 700
   }
-  const hero = c.now.get('hero') ?? c.prev.get('hero')
+  const hero = c.now.get('disc:' + c.me) ?? c.prev.get('disc:' + c.me) ?? c.now.get('hero')
   const from = out ? hero : c.prev.get(A.hand(inst)) ?? c.prev.get(A.yourHand)
   const to = out ? c.now.get(A.deck) ?? c.now.get(A.yourHand) : hero
   if (!from || !to) return 0

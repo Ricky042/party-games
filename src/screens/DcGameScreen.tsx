@@ -63,7 +63,7 @@ import { rwSeatHero } from '../components/dc/emotes/rwEmotes'
 import { countersOn, frontInst, fxLabel, isTransformed, modsOn, packPriceParts, svLocked, svPriceParts, transformCost } from '../utils/dc/rework'
 import { dcCard } from '../data/dcCards'
 import {
-  answerDc, attackOn, baseId, hauntWent, wolCallCost, wolCommanderInst, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
+  answerDc, answerForAway, kickNeed, voteKick, attackOn, baseId, hauntWent, wolCallCost, wolCommanderInst, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
   settleDc, superVillainCost, trackSettler, dcAbilities, activateDcAbility, transformReady, transformSource, vpOf, waitingOn,
   pipsPlayed, priceOf, draftOf, draftPool, hasRise, risesFree, threshold, thresholdLine, wolPileTypeList, wolTideCount, wolWorksFromPile,
 } from '../utils/dcLogic'
@@ -81,9 +81,6 @@ const NEWS_WAIT = 1200
 /** ... and nothing shows less than this after a takeover (or the news arriving), so what the takeover held back starts first (ms). */
 const AFTER_TAKEOVER = 250
 const PLAY_ALL_POLL = 60
-/** The host's Skip is offered once the turn's player has been away this long without a break (ms): a phone closed for
- *  a moment put it under the host's thumb, and turns were skipped by a stray tap. */
-const SKIP_AFTER = 30_000
 const lastN = (st: DcState, pred: (e: DcState['log'][number]) => boolean) => [...st.log].reverse().find(pred)?.n ?? 0
 
 /**
@@ -152,7 +149,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
         {(gs?.bn || gs?.wol) ? <BnFlips gs={gs} me={me} /> : null}
       </MotionRoot>
       {gs ? <TableNews gs={gs} me={me} takeover={takeover} picks={picks} motionLeft={motion.api.timeLeft} /> : null}
-      {gs ? <TableShown gs={gs} me={me} /> : null}
+      {gs ? <TableShown gs={gs} me={me} takeover={takeover} motionLeft={motion.api.timeLeft} /> : null}
       {/* not over the hero draft: it has no seats for the bubbles and the tip to point at */}
       {gs && gs.turn && talk.enabled ? <TalkLayer talk={talk} players={players} seatOrder={gs.seatOrder} me={me} covered={covered} /> : null}
       {talk.enabled && talk.picker.open ? <EmotePicker hero={myHero} heroName={rwTalk ? 'Your rookie' : heroName(myHero ?? '')} coolLeft={talk.picker.coolLeft} onSend={talk.picker.send} onClose={talk.picker.close}
@@ -171,7 +168,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
 /** Cards shown to everyone (final_A/dc-pass, Round A 5): each run of 'show' entries from one card is a screen, queued,
  *  until OK. It doesn't wait for a takeover: a hand shown comes before the choice it leads to, which is a takeover. It
  *  starts from now on loading, so a reload replays nothing. */
-function TableShown({ gs, me }: { gs: DcState; me: string }) {
+function TableShown({ gs, me, takeover, motionLeft }: { gs: DcState; me: string; takeover: React.MutableRefObject<boolean>; motionLeft: () => number }) {
   const seen = useRef(gs.logCount)
   const [queue, setQueue] = useState<{ source: string; sourceBy?: string; fa: boolean; cards: ShownCard[] }[]>([])
   useEffect(() => {
@@ -180,9 +177,10 @@ function TableShown({ gs, me }: { gs: DcState; me: string }) {
     const groups: { source: string; sourceBy?: string; fa: boolean; cards: ShownCard[] }[] = []
     let last: (typeof groups)[number] | undefined
     for (const e of fresh) {
-      if (e.kind !== 'show' || !e.card) { if (e.kind !== 'show') last = undefined; continue }
+      if (e.kind !== 'show' || !e.card) continue
       const source = e.source ?? ''
-      if (!last || last.source !== source) {
+      last = groups.find(g => g.source === source)
+      if (!last) {
         // whose card it was: the latest play of it, or a Super-Villain appearing (its First Appearance)
         const played = [...gs.log].reverse().find(x => x.n < e.n && (x.kind === 'play' || x.kind === 'attack') && x.card && baseId(x.card) === baseId(source))
         const fa = !played && !!dcCard(baseId(source)).superVillain
@@ -195,13 +193,16 @@ function TableShown({ gs, me }: { gs: DcState; me: string }) {
   }, [gs])
   // a Super-Villain's reveal is read first (its First Appearance shows the hands after it)
   const [revealUp, setRevealUp] = useState(false)
+  // top cards also wait for an attack's takeover and its motion, so the attack is seen first (Zilius Zox, the user
+  // 2026-11-08); a hand shown comes before the choice it leads to, which is a takeover, so it doesn't wait for one
+  const handsFirst = !!queue[0]?.cards.some(c => c.from === 'hand')
   useEffect(() => {
     if (!queue.length) return
-    const check = () => setRevealUp(!!document.querySelector('[data-dc-reveal]'))
+    const check = () => setRevealUp(!!document.querySelector('[data-dc-reveal]') || (!handsFirst && (takeover.current || motionLeft() > 0)))
     check()
     const iv = window.setInterval(check, 150)
     return () => clearInterval(iv)
-  }, [queue.length])
+  }, [queue.length, handsFirst, takeover, motionLeft])
   const cur = queue[0]
   if (!cur || revealUp) return null
   // your choice that follows (a hand shown, then you pick): the bar says so
@@ -416,6 +417,16 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     try { await updateRoomPaths(patch) } finally { acting.current = false; setBusy(false); monitor.write(performance.now() - t0) }
   }
 
+  // Vote kick: the host's phone answers a kicked player's prompts and passes their turns, as an away player's
+  useEffect(() => {
+    const out = gs?.kicked ?? []
+    if (!gs || !dcAmHost || !out.length || busy) return
+    const pid = waitingOn(gs).find(id => out.includes(id))
+    if (pid) { void save(s => { const n = answerForAway(s, pid); return n ? settleDc(n) ?? n : null }); return }
+    if (gs.turn && out.includes(gs.turn.pid) && !gs.turn.ending) void save(s => passAway(s, s.turn!.pid, me))
+    // save reads the latest state through gsRef
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gs, dcAmHost, busy])
   // Every phone carries on once the last answer is in (whoever answered last may have been on another phone).
   useEffect(() => {
     const pend = gs?.pending
@@ -457,18 +468,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     if (closedAttacks.current.has(n)) setAckHit(hit.n)
   }, [gs, me, ackHit])
 
-  // Away players are never answered for: whatever they're asked (a Defense, The Joker's pass, any choice) waits for
-  // them to come back. Only on their own turn can the host pass them on (Skip, passAway), once they've been away
-  // SKIP_AFTER without a break.
-  const turnPid = gs?.turn?.pid
-  const turnGone = !!turnPid && turnPid !== me && isAway(turnPid)
-  const [skipReady, setSkipReady] = useState(false)
-  useEffect(() => {
-    setSkipReady(false)
-    if (!turnGone) return
-    const t = window.setTimeout(() => setSkipReady(true), SKIP_AFTER)
-    return () => clearTimeout(t)
-  }, [turnGone, turnPid])
+  // Away players are never answered for: whatever they're asked waits for them to come back, unless they're voted out
+  // (vote kick, the user 2026-11-08, in place of the host's Skip).
 
   // The prompt waiting for you, and a fresh selection whenever it changes. One you've answered isn't asked again: if
   // it's still open, your answer didn't reach the room (refused while another write of this phone was under way, or
@@ -862,7 +863,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     key: inst + '@' + i, card: face(t.pid, inst),
     ...(jld && !t.played.includes(inst) && !t.borrowed.some(b => b.inst === inst) && (gs.players[t.pid]?.scorePile.includes(inst) || gs.destroyed.includes(inst)) ? { gone: true } : {}),
     // Blackest Night: a card that went to a Crypt from the table (risen, then destroyed; played from a Crypt and back)
-    ...((gs.bn || gs.wol) && !t.played.includes(inst) && Object.values(gs.players).some(pl => pl.crypt?.includes(inst)) ? { gone: true } : {}),
+    ...((gs.bn || gs.wol) && !t.played.includes(inst) && Object.values(gs.players).some(pl => pl.crypt?.includes(inst)) ? { gone: true, goneWord: 'Into the Crypt' } : {}),
   }))
   // Justice League Dark's rack: the stacks row (also under Seal mode), and how far Surges have grown the Line-Up
   const rackStacks = () => ({
@@ -1291,7 +1292,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const next = foesOf(gs, wid)[0]
     const live = [...gs.log].reverse().filter(e => e.n > turnStart && e.kind !== 'turn').slice(0, 2).reverse().map(e => logLine(gs, e)).join(' ')
     const turnAway = isAway(wid)
-    const skipNow = !ending && dcAmHost && turnAway && skipReady && passAway(gs, t.pid) ? () => void save(s => passAway(s, t.pid, me)) : undefined
+    // no host Skip any more: a vote kick puts a player out (the user, 2026-11-08)
+    const skipNow: (() => void) | undefined = undefined
     const watchTable = ending ? [] : tableOf(t.pid)
     return (
       <div data-dc="page" style={{ position: 'relative' }}>
@@ -1733,6 +1735,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       ...(playing ? [{ id: 'played', label: 'Played', cards: group(t.played) }] : [{ id: 'hand', label: 'Hand', cards: group(p.hand) }]),
       { id: 'discard', label: 'Discard', cards: group(p.discard), note: p.discard.length ? `Top card: ${cardOf(p.discard[p.discard.length - 1]).name}. Others see only that one.` : undefined },
       { id: 'deck', label: 'Deck', cards: group(p.deck), note: 'Your deck, in no order: what’s left to draw before the next shuffle.' },
+      // your Ongoing cards, Locations and commander in play, on any turn (the user, 2026-11-08: off-turn there was no way to see them)
+      ...(p.locations.length ? [{ id: 'inplay', label: 'In play', cards: group(p.locations), note: 'In front of you: they work on every turn their text says. Tap one to read it.' }] : []),
       ...(p.underHero.length ? [{ id: 'under', label: 'Under hero', cards: group(p.underHero), note: 'Atrocitus put these under your hero. They go back on top of your deck when he’s defeated.' }] : []),
       // Blackest Night (frame 8a): your Crypt, as it died, and its VP
       ...((gs.bn || gs.wol) ? [{ id: 'crypt', label: 'Crypt', cards: group(p.crypt ?? []),
@@ -1805,7 +1809,9 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         scorePile={jld ? { cards: q.scorePile.map(c => faceOf(c)), vp: vpOf(q.scorePile) } : undefined}
         {...((gs.bn || gs.wol) ? { bn: { crypt: (q.crypt ?? []).map(c => faceOf(c)), line: thresholdLine(gs, sheet.pid), ...(gs.wol ? { types: wolPileTypeList(gs, sheet.pid) } : {}) } } : {})}
         onCard={id => { const inst = [...q.locations, ...q.discard, ...q.scorePile, ...(q.crypt ?? [])].find(c => baseId(c) === id); if (inst) setZoom({ inst, from: 'look' }) }}
-        onBack={() => setSheet(null)} mute={muteRow(sheet.pid)} />
+        onBack={() => setSheet(null)} mute={muteRow(sheet.pid)}
+        {...(sheet.pid !== me && gs.phase === 'playing' ? { kick: { mine: (gs.kickVotes?.[sheet.pid] ?? []).includes(me), votes: (gs.kickVotes?.[sheet.pid] ?? []).length, need: kickNeed(gs, sheet.pid), out: (gs.kicked ?? []).includes(sheet.pid),
+          onToggle: () => void save(s => voteKick(s, me, sheet.pid)) } } : {})} />
     )
   }
 
@@ -1985,7 +1991,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const live = [...gs.log].reverse().filter(e => e.n > lastN(gs, x => x.kind === 'turn') && e.kind !== 'turn').slice(0, 2).reverse().map(e => logLine(gs, e)).join(' ')
   const turnAway = isAway(wid)
   const liveLine = live || (ending ? 'Your turn is ending.' : `${wp?.name ?? ''} is choosing what to play.`)
-  const skip = !ending && dcAmHost && turnAway && skipReady && passAway(gs, t.pid) ? () => void save(s => passAway(s, t.pid, me)) : undefined
+  const skip: (() => void) | undefined = undefined
   // ── Justice League Dark (round 3 §3): the ribbon, the stacks as icons, the Line-Up as a grid; no bottom bar ──
   if (jld) {
     const shown = ending ? [] : played

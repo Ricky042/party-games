@@ -103,7 +103,9 @@ export function MedalFill({ f }: { f: number }) {
 
 // ── The ritual circle (replaces the table band) ─────────────────────────────────────────────────────────────────
 
-export interface CircleCard { key: string; card: CardFaceData; powerTag?: number; gone?: boolean }
+export interface CircleCard { key: string; card: CardFaceData; powerTag?: number; gone?: boolean
+  /** where a gone card went, in words (Justice League Dark: Sealed; Blackest Night, War of Light: into the Crypt) */
+  goneWord?: string }
 
 /** Where played cards sit on the ring, by place (degrees, 0 = right, clockwise): first the design's three (upper left,
  *  lower left, upper right), then round the ring, keeping clear of the seal medal (lower right). */
@@ -174,7 +176,7 @@ export function RitualCircle({ cards, power, powerN = 0, small, note, medal, bou
             left: `calc(50% + ${Math.round(Math.cos(a) * R - w / 2)}px)`, top: Math.round(h / 2 + Math.sin(a) * Ry - ch / 2),
             transform: `rotate(${RING_TILT[i % RING_TILT.length]}deg)` }}>
             {c.gone
-              ? <div aria-label={c.card.name + ', Sealed from here'} style={{ width: w, height: ch, boxSizing: 'border-box', border: '2px dashed rgba(143,211,208,.6)', borderRadius: 4 }} />
+              ? <div aria-label={c.card.name + ', ' + (c.goneWord ?? 'Sealed') + ' from here'} style={{ width: w, height: ch, boxSizing: 'border-box', border: '2px dashed rgba(143,211,208,.6)', borderRadius: 4 }} />
               : <div><CardFace card={c.card} variant="mini" powerTag={c.powerTag} style={{ width: w, height: ch }} /></div>}
           </div>
         )
@@ -985,7 +987,7 @@ export function SpellSheet(p: { name: string; played: CircleCard[]; power: numbe
               <div key={c.key} data-spell={c.key} role="button" aria-label={(i + 1) + ': ' + c.card.name + '. Read it'} onClick={c.gone ? undefined : () => p.onCard(c.key)}
                 style={{ position: 'relative', width: cw, height: ch, transformOrigin: '0 0', cursor: c.gone ? undefined : 'pointer' }}>
                 {c.gone
-                  ? <div style={{ width: '100%', height: '100%', boxSizing: 'border-box', border: '2px dashed rgba(143,211,208,.6)', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 6, fontFamily: font.body, fontWeight: 600, fontSize: Math.max(10, 12.5 * k), color: night.mystic }}>{c.card.name}<br />Sealed</div>
+                  ? <div style={{ width: '100%', height: '100%', boxSizing: 'border-box', border: '2px dashed rgba(143,211,208,.6)', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 6, fontFamily: font.body, fontWeight: 600, fontSize: Math.max(10, 12.5 * k), color: night.mystic }}>{c.card.name}<br />{c.goneWord ?? 'Sealed'}</div>
                   : (
                     // drawn at 166 × 186 and scaled, so every card has the same layout and its text grows with it
                     <div style={{ position: 'absolute', left: 0, top: 0, width: baseW, height: baseH, transform: `scale(${k})`, transformOrigin: '0 0', borderRadius: 6,

@@ -308,6 +308,7 @@ export function logLine(st: DcState, e: DcState['log'][number]): string {
     case 'pick': return `${who} chose ${e.to ? heroName(e.to) : 'a character'}.`
     case 'pass': return e.to ? `${who} passed ${card} to ${st.players[e.to]?.name ?? ''}.` : `${who} added ${card} to the Line-Up.`
     case 'swap': return `${who} was dealt a card in the swap.`
+    case 'kick': return `${who} was voted out. Their turns pass.`
     case 'skip': return `${st.players[e.to ?? '']?.name ?? 'The host'} skipped ${who}'s turn (away).`
     // the Rework (README §7)
     case 'mod': return `${who} attached ${card} to ${e.to ? anyName(e.to) : 'an Equipment'}.`
