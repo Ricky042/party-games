@@ -236,6 +236,18 @@ export const SCENARIOS: LabScenario[] = [
     steps: [play('p0', 'twoFace#51', 400)],
   },
   {
+    id: 'choice-order', title: '15d · Put in order (Round A 6d)', me: 'p0',
+    note: 'Three cards go back on top of your deck in an order you choose: BACK ON TOP OF YOUR DECK, 0 OF 3, 1 is drawn first. Tap them in order: each lands numbered (1, 2, 3) and leaves its ghost; ↩ BACK takes one off.',
+    build: () => {
+      const s = table(); P(s, 'p0').hand = ['punch#50', 'kick#50']
+      s.promptCount = 1
+      s.pending = { id: 1, answers: {}, cont: { card: '_lab', step: 'order', by: 'p0' },
+        prompts: { p0: { kind: 'choose', cardId: 'nthMetal', by: 'p0', text: 'Put these back on top of your deck. The first you pick ends up on top.', cards: ['kick#71', 'punch#71', 'kidFlash#71'], min: 3, max: 3, ordered: true, verb: 'ON TOP' } } }
+      return s
+    },
+    steps: [],
+  },
+  {
     id: 'shuffle', title: '16 · Shuffle (deck empty mid-draw)', me: 'p0',
     note: 'Your deck is empty: Kid Flash makes you draw, the discard pile flies to the deck, SHUFFLE!, the card deals in.',
     build: () => { const s = table(); const p = P(s, 'p0'); p.discard = [...p.deck, 'punch#60', 'punch#61', 'robin#60', 'kick#60']; p.deck = []; return s },

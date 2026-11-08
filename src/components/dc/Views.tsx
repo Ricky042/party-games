@@ -22,7 +22,7 @@ import { LocationChips } from './LocationChips'
 import { PlayerStrip } from './PlayerStrip'
 import { TalkSetRow } from './emotes/ChatPane'
 import { Tabs } from './Sheet'
-import { DropZone, PickGrid, zoneWords } from './ChoiceZone'
+import { DropZone, PickGrid, TwoFaceCoins, zoneWords } from './ChoiceZone'
 import { BottomBar, PrimaryButton, SecondaryButton, TakeItButton, WaitingButton } from './BottomBar'
 import { HeroDisc, PowerBurst, TypeMark, VpMark } from './marks'
 import { heroArt } from './art'
@@ -298,7 +298,6 @@ export function RackView(p: {
     return (
       <DcFrame>
         <PlayerStrip seats={p.seats} onSeatPress={p.onSeat} onHeroPress={p.onHero} onLog={p.onLog} />
-      {p.answerBand}
         <StacksRow {...p.stacks} />
         {/* round 3 §2: the LINE-UP line (the Weakness and main-deck piles, your score pile) and the Line-Up as a grid */}
         <LineUpLine count={n} surged={p.surged}>
@@ -310,7 +309,7 @@ export function RackView(p: {
         {p.sealBar ? <BottomBar>{p.sealBar}</BottomBar> : <BottomBar>
           <div data-dc="yourHand" style={{ display: 'flex' }}><SecondaryButton onPress={p.onHand}>← Hand</SecondaryButton></div>
           {p.onUndo ? <SecondaryButton onPress={p.onUndo}>↶ Undo</SecondaryButton> : null}
-          {p.endWait ? <WaitingButton>{p.endWait}</WaitingButton> : <PrimaryButton anchor="endTurn" onPress={p.onEndTurn}>END TURN</PrimaryButton>}
+          {p.endWait ? <WaitingButton><span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 14, letterSpacing: 0, lineHeight: 1.2, whiteSpace: 'normal', textTransform: 'none' }}>{p.endWait}</span></WaitingButton> : <PrimaryButton anchor="endTurn" onPress={p.onEndTurn}>END TURN</PrimaryButton>}
         </BottomBar>}
         {p.toast}
         {p.banner}
@@ -320,6 +319,7 @@ export function RackView(p: {
   return (
     <DcFrame>
       <PlayerStrip seats={p.seats} onSeatPress={p.onSeat} onHeroPress={p.onHero} onLog={p.onLog} />
+      {p.answerBand}
       {p.frozen ? <FrostStrip /> : null}
       {p.chipRow}
       <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, height: 48 }}>
@@ -347,7 +347,7 @@ export function RackView(p: {
           </div>
         </div>
         {p.onUndo ? <SecondaryButton onPress={p.onUndo}>↶ Undo</SecondaryButton> : null}
-        {p.endWait ? <WaitingButton>{p.endWait}</WaitingButton> : <PrimaryButton anchor="endTurn" onPress={p.onEndTurn} width={p.onUndo ? 128 : 150}>END TURN</PrimaryButton>}
+        {p.endWait ? <WaitingButton><span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 14, letterSpacing: 0, lineHeight: 1.2, whiteSpace: 'normal', textTransform: 'none' }}>{p.endWait}</span></WaitingButton> : <PrimaryButton anchor="endTurn" onPress={p.onEndTurn} width={p.onUndo ? 128 : 150}>END TURN</PrimaryButton>}
       </BottomBar>
       {p.toast}
       {p.banner}
@@ -537,6 +537,10 @@ export function ChoiceView(p: {
   onLook?: () => void
   /** take back the card that asks (it goes back to your hand), while nothing new has been seen (core.ts, undoable) */
   onUndo?: () => void
+  /** 6d: the order matters (the first picked is drawn first) */
+  ordered?: boolean
+  /** 7a: your deck's costs, for Two-Face's call */
+  deckCosts?: number[]
 }) {
   const piles = [...new Set(p.cards.map(c => c.pile))]
   const shown = piles.length > 1 ? p.cards.filter(c => c.pile === p.tab) : p.cards
@@ -544,11 +548,13 @@ export function ChoiceView(p: {
   const valid = p.counts ? p.counts.includes(n) : n >= p.min && n <= p.max
   const limit = p.counts ? Math.max(...p.counts) : p.max
   const names = p.cards.filter(c => p.selected.includes(c.key)).map(c => c.card.name.toUpperCase())
-  const go = n === 1 ? `${p.verb} ${names[0]}` : n === 0 ? `${p.verb} NOTHING` : `${p.verb} ${n} CARDS`
+  // design names them (DISCARD KICK + PUNCH) when two fit
+  const go = n === 1 ? `${p.verb} ${names[0]}` : n === 0 ? `${p.verb} NOTHING` : n === 2 && (names[0] + names[1]).length <= 22 ? `${p.verb} ${names[0]} + ${names[1]}` : `${p.verb} ${n} CARDS`
   const need = p.counts ? p.counts.find(x => x > n) ?? limit : Math.max(p.min, 1)
   // design counts down once you've started (Round A 6a: Pick 1 more card to discard)
   const more = need - n
-  const waiting = n > 0 && more > 0 ? `Pick ${more} more card${more > 1 ? 's' : ''} to ${p.verb.toLowerCase()}`
+  const doing = p.ordered ? 'place' : p.verb.toLowerCase()
+  const waiting = n > 0 && more > 0 ? `Pick ${more} more card${more > 1 ? 's' : ''} to ${doing}`
     : need === 1 ? `PICK A CARD TO ${p.verb}` : `PICK ${need} CARDS TO ${p.verb}`
   const dark = useDcNight()
   // the options' buttons are sized for a card drawn in full above them
@@ -557,6 +563,7 @@ export function ChoiceView(p: {
   useEffect(() => setChosen(null), [p.ask, p.source.id])
   const picked = p.options?.find(o => o.id === chosen)
   const it = p.cards.length === 1 ? p.cards[0].card.name : ''
+  const twoFace = p.source.id === 'twoFace' && !!p.options?.some(o => o.id === 'even')
   void dark
   return (
     <div data-dc="page" style={{ position: 'fixed', inset: 0, zIndex: 45 }}>
@@ -564,7 +571,15 @@ export function ChoiceView(p: {
         {/* the header, centred: the card asking (tap to read), its name and the question */}
         <ChoicePills onLook={p.onLook} onUndo={p.onUndo} />
         {/* a pick of cards has design's drop zone (Round A 6, ChoiceZone.tsx); a pick of options its ink band and answers (7b) */}
-        {p.options ? (
+        {p.options && twoFace ? (
+          <>
+            <div style={{ flex: 'none', margin: '0 -12px', padding: '10px 14px', background: color.card, borderBottom: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <span style={{ fontFamily: font.display, fontSize: p.compact ? 24 : 28, letterSpacing: '.03em', lineHeight: 1 }}>TWO-FACE · EVEN OR ODD?</span>
+              <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.3 }}>Call it, then the top card of your deck is turned over. If its cost matches your call, you draw it. If not, it’s discarded.</span>
+            </div>
+            <TwoFaceCoins source={p.source} call={chosen} onCall={setChosen} deckCosts={p.deckCosts ?? []} {...(p.onRead ? { onReadSource: () => p.onRead!('source') } : {})} />
+          </>
+        ) : p.options ? (
           <>
             <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', overflow: 'hidden', margin: '0 -12px', background: color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 12 }}>
               <RaysLayer a="#2b2119" b="#3a2e24" />
@@ -593,7 +608,7 @@ export function ChoiceView(p: {
           </>
         ) : (
           <>
-            <DropZone source={p.source} verb={p.verb} words={zoneWords(p.verb, limit, !!p.onSkip || p.min === 0)} limit={limit} destroy={/^DESTROY/i.test(p.verb)}
+            <DropZone source={p.source} verb={p.verb} words={p.ordered ? 'BACK ON TOP OF YOUR DECK' : zoneWords(p.verb, limit, !!p.onSkip || p.min === 0)} limit={limit} destroy={/^DESTROY/i.test(p.verb)} ordered={!!p.ordered}
               picked={p.cards.filter(c => p.selected.includes(c.key)).map(c => ({ key: c.key, card: c.card }))} onBack={p.onToggle} {...(p.onRead ? { onReadSource: () => p.onRead!('source') } : {})} />
             {piles.length > 1 ? (
               <Tabs tabs={piles.map(pl => ({ id: pl, label: pl, count: p.cards.filter(c => c.pile === pl).length }))} active={p.tab} onTab={p.onTab} />
@@ -608,7 +623,7 @@ export function ChoiceView(p: {
         {p.options ? (
           <BottomBar>
             {p.onSkip ? <SecondaryButton onPress={p.onSkip}>Skip</SecondaryButton> : null}
-            {picked ? <PrimaryButton onPress={() => p.onOption?.(picked.id)}>{(it && /\bit\b/i.test(picked.label) ? picked.label.replace(/\bit\b/i, it) : picked.label).toUpperCase()}</PrimaryButton> : <WaitingButton>PICK ONE</WaitingButton>}
+            {picked ? <PrimaryButton onPress={() => p.onOption?.(picked.id)}>{twoFace ? 'CALL ' + picked.label.toUpperCase() : (it && /\bit\b/i.test(picked.label) ? picked.label.replace(/\bit\b/i, it) : picked.label).toUpperCase()}</PrimaryButton> : <WaitingButton>{twoFace ? 'TAP A COIN TO CALL IT' : 'PICK ONE'}</WaitingButton>}
           </BottomBar>
         ) : (
           <BottomBar>

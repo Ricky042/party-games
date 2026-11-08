@@ -413,7 +413,8 @@ export function ShownScreen({ source, sourceBy, firstAppearance, cards, me, name
     setTop(el ? Math.round(el.getBoundingClientRect().bottom + 4) : -1)
   }, [])
   if (top === null) return null
-  const topAt = top < 0 ? 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 53px)' : top
+  // no strip to hang from (a takeover is up under it): the whole screen, below the safe area
+  const topAt = top < 0 ? 0 : top
   const tight = viewH() < 700
   const src = faceOf(source)
   const whose = (pid: string) => (pid === me ? 'your' : nameOf(pid) + '’s')
@@ -422,12 +423,13 @@ export function ShownScreen({ source, sourceBy, firstAppearance, cards, me, name
   const button = <BottomBar><PrimaryButton onPress={onDone}>{choice ? choice + ' →' : 'OK'}</PrimaryButton></BottomBar>
   const frame = (body: React.ReactNode) => (
     <div role="alertdialog" aria-label={hands ? 'Hands shown' : 'Top card'} data-dc-show="" style={{ position: 'fixed', left: 0, right: 0, top: topAt, bottom: 0, zIndex: 60 }}>
-      <DcFrame style={{ height: '100%', paddingTop: 0, gap: tight ? 8 : 10 }}>{body}{button}</DcFrame>
+      <DcFrame style={{ height: '100%', paddingTop: top < 0 ? 'var(--pg-safe-top, env(safe-area-inset-top, 0px))' : 0, gap: tight ? 8 : 10 }}>{body}{button}</DcFrame>
     </div>
   )
   if (hands) {
     const owners = [...new Set(cards.map(c => c.by))].sort((a, b) => (a === me ? -1 : b === me ? 1 : 0))
-    const w = tight ? 52 : 56, h = tight ? 74 : 78
+    // five across, growing with the phone (design: 56 × 78 at 390, 52 × 74 at 375)
+    const w = Math.max(52, Math.min(84, Math.floor((viewW() - 24 - 4 * 6) / 5) - 10)), h = Math.round(w * 1.4)
     const rule = firstAppearance ? (dcCard(baseId(source)).firstAppearance ?? '') : ''
     return frame(
       <>
@@ -472,7 +474,8 @@ export function ShownScreen({ source, sourceBy, firstAppearance, cards, me, name
   const owners = [...new Set(cards.map(c => c.by))]
   const deck = cards[0]?.from === 'mainDeck' ? 'the main deck' : owners.length === 1 ? whose(owners[0]) + ' deck' : 'each foe’s deck'
   const n = cards.length
-  const cw = n === 1 ? (tight ? 170 : 200) : Math.min(tight ? 120 : 140, Math.floor((viewW() - 24 - 12 * (n - 1)) / n))
+  // design: 200 wide at 390; grows with the phone, smaller on a short one
+  const cw = n === 1 ? (tight ? 170 : Math.min(260, Math.round(viewW() * 0.52), Math.round((viewH() - 420) / 1.45))) : Math.min(tight ? 120 : 160, Math.floor((viewW() - 24 - 12 * (n - 1)) / n))
   const ch = Math.round(cw * 1.45)
   return frame(
     <>

@@ -22,22 +22,27 @@ export function zoneWords(verb: string, limit: number, may: boolean): string {
   return v
 }
 
-export function DropZone({ source, verb, words, picked, limit, onBack, onReadSource, destroy }: {
+export function DropZone({ source, verb, words, picked, limit, onBack, onReadSource, destroy, ordered }: {
   source: CardFaceData; verb: string; words: string; picked: { key: string; card: CardFaceData }[]; limit: number
   onBack: (key: string) => void; onReadSource?: () => void; destroy: boolean
+  /** 6d: put in order: each placed card numbered (1 is drawn first) */
+  ordered?: boolean
 }) {
   const tight = viewH() < 700
   const w = tight ? 70 : 84, h = tight ? 100 : 118
-  const empty = Math.max(0, Math.min(limit, 3) - picked.length)
+  // two places at most (design 6a, 6d): the cards placed last and the next empty one
+  const shown = picked.slice(picked.length < limit ? -1 : -2)
+  const empty = Math.max(0, Math.min(limit, 2) - shown.length)
   const mini = (card: CardFaceData, st?: React.CSSProperties) => <CardFace card={card} variant="mini" riseBand={false} nameSize={12.5} style={{ width: w, height: h, boxShadow: '3px 3px 0 #000', ...st }} />
   return (
     <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', margin: '0 -12px', padding: destroy ? '12px 12px 20px' : '12px 12px 16px', display: 'flex', alignItems: 'center', gap: 12,
       background: destroy ? color.alarm : color.ink, color: color.card, ...(destroy ? { clipPath: TORN } : {}) }}>
       <RaysLayer a={destroy ? '#c51f1c' : '#2b2119'} b={destroy ? '#d8392f' : '#3a2e24'} />
       <div style={{ position: 'relative', display: 'flex', gap: 6, flex: 'none' }}>
-        {picked.slice(-3).map((c, i) => (
+        {shown.map((c, i) => (
           <div key={c.key} style={{ position: 'relative', transform: `rotate(${[-4, 3, -2][i]}deg)` }}>
             {mini(c.card)}
+            {ordered ? <span style={{ position: 'absolute', left: -8, top: -8, zIndex: 3, width: 26, height: 26, borderRadius: '50%', border: '2px solid ' + color.ink, background: color.gold, color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 16 }}>{picked.length - shown.length + i + 1}</span> : null}
             {destroy ? <span aria-hidden style={{ position: 'absolute', left: '50%', top: '42%', transform: 'translate(-50%,-50%) rotate(-12deg)', fontFamily: font.display, fontSize: 24, color: color.gold, WebkitTextStroke: '1.5px ' + color.ink, letterSpacing: '.03em', whiteSpace: 'nowrap' }}>RRRIP!</span> : null}
             <button onClick={() => onBack(c.key)} style={{ position: 'absolute', left: '50%', bottom: -8, transform: 'translateX(-50%)', height: 26, padding: '0 9px', borderRadius: 13, border: '2px solid ' + color.ink, background: color.card, color: color.ink, fontFamily: font.display, fontSize: 13, letterSpacing: '.04em', whiteSpace: 'nowrap', cursor: 'pointer' }}>↩ BACK</button>
           </div>
@@ -45,13 +50,14 @@ export function DropZone({ source, verb, words, picked, limit, onBack, onReadSou
         {Array.from({ length: empty }, (_, i) => (
           <div key={'e' + i} style={{ width: w, height: h, flex: 'none', border: '2.5px dashed ' + color.mutedOnInk, borderRadius: 6, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, color: color.mutedOnInk, fontFamily: font.body, fontWeight: 700, fontSize: 12, lineHeight: 1.25, textAlign: 'center', padding: 4, boxSizing: 'border-box' }}>
             <span style={{ width: 28, height: 28, borderRadius: '50%', border: '2px dashed currentColor', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 17 }}>{picked.length + i + 1}</span>
-            {i === 0 ? 'Tap a card in your hand' : null}
+            {i === 0 ? (ordered ? 'Under it' : 'Tap a card in your hand') : null}
           </div>
         ))}
       </div>
       <div style={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
         <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12, lineHeight: 1.25, letterSpacing: '.04em', color: destroy ? color.card : color.mutedOnInk }}>{words}</span>
         <span style={{ fontFamily: font.display, fontSize: tight ? 26 : 30, lineHeight: 1, letterSpacing: '.03em', color: color.gold }}>{picked.length} OF {limit}</span>
+        {ordered ? <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, color: color.mutedOnInk }}>1 is drawn first</span> : null}
         <span className="sr-only">{verb}</span>
       </div>
       <div role={onReadSource ? 'button' : undefined} aria-label={'Read ' + source.name} onClick={onReadSource}
@@ -83,6 +89,47 @@ function PickTile({ card, compact, anchor, onPress, onRead }: { card: CardFaceDa
 
 /** The cards to pick from: three across with their text up to six, three across compact up to nine, four across
  *  after; a picked card leaves its ghost. */
+/** Two-Face (Round A 7a): the screen split into his two sides, paper and ink, a coin each (the costs it means under it),
+ *  the card on the seam (tap to read), and what's in your deck. The called coin turns gold with ✓. */
+export function TwoFaceCoins({ source, call, onCall, deckCosts, onReadSource }: {
+  source: CardFaceData; call: string | null; onCall: (id: 'even' | 'odd') => void; deckCosts: number[]; onReadSource?: () => void
+}) {
+  const tight = viewH() < 700
+  const cs = tight ? 112 : 132
+  const by = new Map<number, number>()
+  for (const c of deckCosts) by.set(c, (by.get(c) ?? 0) + 1)
+  const deckLine = 'Your deck: ' + deckCosts.length + ' card' + (deckCosts.length === 1 ? '' : 's') + [...by.entries()].sort((a, b) => a[0] - b[0]).map(([c, n]) => ' · ' + n + ' cost ' + c).join('')
+  const coin = (id: 'even' | 'odd', digits: number[], dark: boolean) => {
+    const on = call === id
+    return (
+      <div role="button" aria-pressed={on} onClick={() => onCall(id)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: '16px 8px 48px', cursor: 'pointer', color: dark ? color.card : color.ink }}>
+        <div style={{ position: 'relative', width: cs, height: cs, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'transform 160ms',
+          ...(on ? { background: color.gold, color: color.ink, border: '3px solid ' + color.ink, transform: 'translateY(-6px) scale(1.04)', boxShadow: '0 0 0 4px ' + color.ink + ', 0 10px 0 4px #000' }
+            : dark ? { background: '#3a2e24', border: '3px solid ' + color.card, boxShadow: '0 6px 0 #1b140f, 4px 10px 0 #000' } : { background: color.card, border: '3px solid ' + color.ink, boxShadow: '0 6px 0 ' + color.ink + ', 4px 10px 0 #000' }) }}>
+          <span aria-hidden style={{ position: 'absolute', inset: 8, borderRadius: '50%', border: '2px dashed currentColor', opacity: 0.45 }} />
+          {on ? <span style={{ position: 'absolute', top: 4, right: 4, width: 32, height: 32, borderRadius: '50%', background: color.ink, color: color.gold, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 17 }}>✓</span> : null}
+          <span style={{ position: 'relative', fontFamily: font.display, fontSize: tight ? 38 : 46, letterSpacing: '.03em', lineHeight: 1 }}>{id.toUpperCase()}</span>
+        </div>
+        <div style={{ display: 'flex', gap: 3 }}>{digits.map(d => <span key={d} style={{ width: 24, height: 26, display: 'flex', alignItems: 'center', justifyContent: 'center', background: color.white, color: color.ink, border: '2px solid ' + color.ink, fontFamily: font.display, fontSize: 17 }}>{d}</span>)}</div>
+        <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12 }}>{on ? 'Your call' : 'Tap to call it'}</span>
+      </div>
+    )
+  }
+  return (
+    <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', margin: '0 -12px', display: 'grid', gridTemplateColumns: '1fr 1fr', overflow: 'hidden', borderTop: '3px solid ' + color.ink,
+      background: 'linear-gradient(100deg, #efe0bf 0 50%, ' + color.ink + ' 50% 100%)' }}>
+      {coin('even', [0, 2, 4, 6, 8], false)}
+      {coin('odd', [1, 3, 5, 7, 9], true)}
+      <div role={onReadSource ? 'button' : undefined} aria-label={'Read ' + source.name} onClick={onReadSource}
+        style={{ position: 'absolute', left: '50%', top: 14, transform: 'translateX(-50%) rotate(-4deg)', zIndex: 2, cursor: onReadSource ? 'pointer' : undefined }}>
+        <CardFace card={source} variant="mini" riseBand={false} nameSize={12.5} style={{ width: tight ? 62 : 74, height: tight ? 88 : 104, boxShadow: '3px 3px 0 #000' }} />
+        {onReadSource ? <span style={{ position: 'absolute', left: '50%', bottom: -8, transform: 'translateX(-50%)', height: 24, padding: '0 8px', borderRadius: 12, border: '2px solid ' + color.ink, background: color.card, color: color.ink, display: 'flex', alignItems: 'center', fontFamily: font.display, fontSize: 12, letterSpacing: '.04em', whiteSpace: 'nowrap' }}>TAP TO READ</span> : null}
+      </div>
+      <div style={{ position: 'absolute', left: '50%', bottom: 12, transform: 'translateX(-50%)', background: color.card, color: color.ink, border: '2px solid ' + color.ink, borderRadius: 14, padding: '4px 12px', whiteSpace: 'nowrap', boxShadow: '2px 2px 0 #000', fontFamily: font.body, fontWeight: 700, fontSize: 12.5 }}>{deckLine}</div>
+    </div>
+  )
+}
+
 export function PickGrid({ cards, selected, ghost, onToggle, onRead }: {
   cards: { key: string; card: CardFaceData }[]; selected: string[]; ghost: string; onToggle: (key: string) => void; onRead?: (key: string) => void
 }) {
@@ -90,12 +137,17 @@ export function PickGrid({ cards, selected, ghost, onToggle, onRead }: {
   const cols = n >= 10 ? 4 : 3
   const compact = n > 6
   const tight = viewH() < 700
-  const rowMin = compact ? (tight ? 100 : 118) : tight ? 150 : 200
+  const rowMin = compact ? (tight ? 100 : 118) : tight ? 150 : 170
+  // the rows share the height (they grow on a tall phone), at most this tall each
+  const rowMax = compact ? 200 : 290
+  const rows = Math.ceil(n / cols)
   return (
-    <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridAutoRows: `minmax(${rowMin}px, ${Math.round(rowMin * 1.15)}px)`, gap: 8, alignContent: 'start', padding: '2px 2px 6px' }}>
+    <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ flex: 'none', height: `min(100%, ${rows * rowMax + (rows - 1) * 8 + 8}px)`, display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(${rowMin}px, 1fr))`, gap: 8, padding: '2px 2px 6px' }}>
       {cards.map(c => selected.includes(c.key)
         ? <div key={c.key} style={{ border: '2.5px dashed #b9ad9a', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 12, color: color.muted, cursor: 'pointer' }} onClick={() => onToggle(c.key)}>{ghost}</div>
         : <PickTile key={c.key} anchor={'hand:' + c.key} card={c.card} compact={compact} onPress={() => onToggle(c.key)} {...(onRead ? { onRead: () => onRead(c.key) } : {})} />)}
+    </div>
     </div>
   )
 }

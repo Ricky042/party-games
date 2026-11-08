@@ -508,6 +508,20 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   // the table, or its beats are planned on the choice's screen (the card arrives with no flight, a Surge for the rack
   // plays over your hand).
   const [holdPrompt, setHoldPrompt] = useState('')
+  // Round A 9c: your Attack's answers, once everyone has answered: the band stays, all ✓, for a moment (the engine
+  // carries on at the last answer, so the wait itself is gone)
+  const lastAtk = useRef<{ card: string; name: string; rows: AnswerRow[] } | null>(null)
+  const [answered, setAnswered] = useState<{ card: string; name: string; rows: AnswerRow[] } | null>(null)
+  useEffect(() => {
+    const was = lastAtk.current
+    if (!was || !gs) return
+    const still = [gs.bg?.pending, gs.pending].some(x => x && x.cont.by === me && Object.keys(x.prompts).length && !x.prompts[me])
+    if (still) return
+    lastAtk.current = null
+    setAnswered({ ...was, rows: was.rows.map(r => (r.choosing ? { ...r, choosing: false, text: 'Answered.' } : r)) })
+    const t = window.setTimeout(() => setAnswered(null), 2500)
+    return () => clearTimeout(t)
+  }, [gs, me])
   const [promptWas, setPromptWas] = useState(promptKey)
   if (promptKey !== promptWas) {
     setPromptWas(promptKey)
@@ -1598,7 +1612,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         onToggle={key => motion.finish() ?? setSelected(s => s.includes(key) ? s.filter(k => k !== key) : s.length >= (prompt.counts ? Math.max(...prompt.counts) : prompt.max) ? (prompt.max === 1 ? [key] : s) : [...s, key])}
         onConfirm={() => answer(selected)}
         onSkip={prompt.kind === 'choose' && (prompt.min === 0 || prompt.counts?.includes(0)) ? () => answer([]) : undefined}
-        options={prompt.kind === 'option' ? prompt.options : undefined} onOption={id => answer([], id)} />
+        options={prompt.kind === 'option' ? prompt.options : undefined} onOption={id => answer([], id)}
+        ordered={prompt.kind === 'choose' && !!prompt.ordered} deckCosts={gs.players[me].deck.map(c => cardOf(c).cost)} />
       </>
     )
   }
@@ -1780,10 +1795,12 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       })
       return rows.length ? { card, name: dcCard(card).name, rows } : null
     })()
+    if (atkWait) lastAtk.current = atkWait
+    const atkBand = atkWait ?? answered
     const rackEl = (
       <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => turnPage('hand')} toast={toastEl} onLog={() => onLog(true)}
-        endWait={gs.bg ? (atkWait ? `End turn waits for ${atkWait.rows.filter(r => r.choosing).map(r => r.name).join(' and ')} to answer ${atkWait.name}` : waitNames.length === 1 ? `WAITING ON ${waitNames[0].toUpperCase()}` : `WAITING ON ${waitNames.length || ''}`.trim()) : undefined}
-        {...(atkWait ? { answerBand: <AnswerBand attack={faceOf(atkWait.card + '#0')} rows={atkWait.rows} /> } : {})}
+        endWait={gs.bg ? (atkWait ? `End turn waits for ${atkWait.rows.filter(r => r.choosing).map(r => r.name).join(' and ')}` : waitNames.length === 1 ? `WAITING ON ${waitNames[0].toUpperCase()}` : `WAITING ON ${waitNames.length || ''}`.trim()) : undefined}
+        {...(atkBand ? { answerBand: <AnswerBand attack={faceOf(atkBand.card + '#0')} rows={atkBand.rows} /> } : {})}
         stacks={jld ? rackStacks() : undefined}
         surged={jld ? surgedCount : undefined} medal={myMedal}
         lineUp={lineUp(true)} bought={t.gained.map(c => faceOf(c))} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo}

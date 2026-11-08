@@ -37,7 +37,31 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 293, date: '2026-11-08',
+    decision: 294, date: '2026-11-08',
+    subject: 'DC pass, Round A finished, and checked at 430',
+    changes: [
+      {
+        title: 'Two-Face',
+        was: 'Even and odd as two rows.',
+        what: 'His split screen: paper and ink, a coin each with the costs it means, the card on the seam, what is in your deck; the called coin turns gold, CALL EVEN.',
+        tries: [{ label: 'Two-Face', lab: 'dc', entry: 'choice-option', look: 'Tap EVEN: gold with ✓, the bar says CALL EVEN.' }],
+      },
+      {
+        title: 'Put in order',
+        was: 'The order was the order you happened to tap, with nothing to say so.',
+        what: 'BACK ON TOP OF YOUR DECK, 1 is drawn first; each placed card numbered.',
+        tries: [{ label: 'Three cards', lab: 'dc', entry: 'choice-order', look: 'Tap Kick: it lands numbered 1, the next place says 2 Under it.' }],
+      },
+      {
+        title: 'On a big phone',
+        was: 'Hands shown, the top card and the choice grid stayed their 390 size at 430.',
+        what: 'They grow with the phone.',
+        tries: [{ label: 'Hands shown', lab: 'dc', entry: 'sinestro-fa', look: 'At 430 the cards fill the width.' }],
+      },
+    ],
+  },
+  {
+    decision: 293, hash: '290aa3c', date: '2026-11-08',
     subject: 'DC pass, Round A: the bar, and your Attack being answered',
     changes: [
       {
