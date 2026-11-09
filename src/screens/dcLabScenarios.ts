@@ -375,7 +375,7 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'skipped', title: '25b · Sam skipped', me: 'p0',
-    note: 'Sam plays a card, then his phone has been closed 30 s and you (the host) press Skip: his turn ends with nothing more played. Open LOG: the line says you skipped his turn, so a turn that passed by itself can be told from one skipped.',
+    note: 'Sam plays a card, then he is voted out and your phone (the host’s) passes his turn: it ends with nothing more played. Open LOG: the line says you skipped his turn, so a turn that passed by itself can be told from one skipped.',
     build: () => { const s = table('p1'); P(s, 'p1').hand = ['punch#51', 'kick#51']; return s },
     steps: [play('p1', 'punch#51', 500), { wait: 900, run: s => passAway(s, 'p1', 'p0') }],
   },
@@ -803,7 +803,7 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'wl-sweep', title: '72 · War of Light: the line-up moves on', me: 'p0',
-    note: '#281. You buy nothing and end your turn: Scarecrow, the card that has sat longest in the Line-Up, goes to the bottom of the main deck and a new card comes in its place. (Buy a card first and nothing goes: only a Line-Up nothing left moves on.)',
+    note: '#281. You buy nothing and end your turn: Scarecrow, the card that has sat longest in the Line-Up, goes to the bottom of the main deck and a new card comes in its place. (Since the playtest it goes at the end of every turn, whatever was bought.)',
     build: () => {
       const s = wlTable()
       s.wlOrder = [...s.lineUp]
@@ -815,7 +815,7 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'wl-tags', title: '74 · War of Light: the Corps on cards and the new tags', me: 'p0',
-    note: 'Design round W, W1–W2 (option A): each card\'s name bar is its Corps, the text box the type\'s tint, the Corps named in the foot. Dex-Starr\'s FALLEN, Jason Todd\'s REBORN, Hope Flare\'s TIDE 3 (gold ✓: three cards have gone into your pile this turn) and Star Sapphire Ring\'s DELIRIUM (not yet: two types in your pile). Book of Parallax\'s STAYS. The Punches are the plain cream card (no Corps).',
+    note: 'Design round W, W1–W2 (option A): each card\'s name bar is its Corps, the text box a tint of the Corps too (it was the type\'s), the Corps named in the foot. Dex-Starr\'s FALLEN, Jason Todd\'s REBORN, Hope Flare\'s TIDE 3 (gold ✓: three cards have gone into your pile this turn) and Star Sapphire Ring\'s DELIRIUM (not yet: two types in your pile). Book of Parallax\'s STAYS. The Punches are the plain cream card (no Corps).',
     build: () => {
       const s = wlTable()
       P(s, 'p0').hand = ['wlDexStarr#50', 'wlJasonTodd#50', 'wlHopeFlare#50', 'wlSapphireRing#50', 'wlBookOfParallax#50', 'punch#80']
@@ -844,6 +844,8 @@ export const SCENARIOS: LabScenario[] = [
       P(s, 'p0').hero = 'wlhStarSapphire'
       P(s, 'p1').hero = 'wlhSinestro'
       P(s, 'p1').locations = ['wlcSinestro#p1']
+      // three types in Sam's pile: tap him for 1 more type for Sam's Delirium
+      P(s, 'p1').discard = ['punch#91', 'wlCarol#91', 'wlKryb#91']
       P(s, 'p2').hero = 'wlhBlackHand'
       P(s, 'p3').hero = 'wlhKyle'
       P(s, 'p3').locations = ['wlcKyle#p3']
@@ -882,7 +884,7 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'wl-knocked', title: '79 · War of Light: your commander knocked out (W5b)', me: 'p0',
-    note: 'Your commander is in play. Sam plays Atrocitus: TAKE IT, Sam knocks your commander out (KNOCKED OUT! over the screen, CALL +2 on its place), then the news: ◀ KNOCKED OUT, stamped, with the new price.',
+    note: 'Your commander is in play. Sam plays Atrocitus: TAKE IT, Sam knocks your commander out (KNOCKED OUT! over the screen, CALL +1 on its place), then the news: ◀ KNOCKED OUT, stamped, with the new price.',
     build: () => {
       const s = wlTable('p1')
       P(s, 'p1').hand = ['wlAtrocitus#51']
@@ -893,8 +895,8 @@ export const SCENARIOS: LabScenario[] = [
     steps: [play('p1', 'wlAtrocitus#51', 600)],
   },
   {
-    id: 'wl-lineup', title: '80 · War of Light: NEXT OUT, NEW and the Lantern Charge (W8)', me: 'p0', view: 'rack',
-    note: 'The rack: Scarecrow, there longest, hangs a dashed NEXT OUT ↓ tab and the line over the rows says it goes if nothing leaves; Carol, just dealt, says NEW. The Lantern Charge tile reads +2 Power · Surveil 1 · N left. Buy a card: the line says nothing else moves on.',
+    id: 'wl-lineup', title: '80 · War of Light: NEXT OUT and the Lantern Charge (W8)', me: 'p0', view: 'rack',
+    note: 'The rack: Scarecrow, there longest, hangs a dashed NEXT OUT ↓ tab and the line over the rows says At the end of this turn Scarecrow goes to the bottom of the main deck, bought or not. No card says NEW (gone since the playtest). The Lantern Charge tile reads +2 Power · Surveil 1 · N left.',
     build: () => {
       const s = wlTable()
       s.wlOrder = [...s.lineUp]
@@ -940,6 +942,48 @@ export const SCENARIOS: LabScenario[] = [
       { wait: 1200, run: s => activateDcAbility(s, 'p0', 'call:wlcPsychoPirate#p0') },
       // Kryb's discard: Despotellis is the only card in hand, so it goes without asking
       play('p0', 'wlKryb#50', 1400),
+    ],
+  },
+  // ── Playtest fixes (2026-11-08): the changes with no situation of their own ──
+  {
+    id: 'wl-zox', title: '83 · War of Light: Zilius Zox turns over every top card', me: 'p0',
+    note: 'Sam plays Zilius Zox. INCOMING! comes first; tap TAKE IT: then TOP CARDS!, all on one screen (it goes by itself after 3.5 s): Priya’s Punch (costs 0, kept), Jo’s Kryb and your Carol (destroyed). Then YOU WERE HIT!.',
+    build: () => {
+      const s = wlTable('p1')
+      P(s, 'p1').hand = ['wlZox#51']
+      P(s, 'p0').hand = ['punch#50', 'kick#50']
+      P(s, 'p0').deck = ['wlCarol#60', ...P(s, 'p0').deck]
+      P(s, 'p2').hand = ['punch#52']; P(s, 'p2').deck = ['punch#62', ...P(s, 'p2').deck]
+      P(s, 'p3').hand = ['punch#53']; P(s, 'p3').deck = ['wlKryb#63', ...P(s, 'p3').deck]
+      return s
+    },
+    steps: [play('p1', 'wlZox#51', 600)],
+  },
+  {
+    id: 'wl-krona', title: '84 · War of Light: Krona appears, and Sam reads what he asks', me: 'p1',
+    note: 'On Sam’s phone. Jo ends her turn with Krona face down: he’s revealed, and his First Appearance asks Sam to destroy his highest card (Carol and Red Lantern Ring tie). Tap YOUR CALL, then the card asking (top left): Krona in full, with a red FIRST APPEARANCE line under him saying what he does now. Back returns to the choice.',
+    build: () => {
+      const s = wlTable('p3')
+      s.svFaceUp = false
+      s.superVillains = ['wlSvKrona#0', 'wlSvNekron#0', 'wlSvParallax#0']
+      P(s, 'p1').hand = ['wlCarol#61', 'wlRedRing#61', 'punch#51']
+      return s
+    },
+    steps: [end('p3', 500)],
+  },
+  {
+    id: 'wl-into-crypt', title: '85 · War of Light: a card gone into the Crypt, on their turn sheet', me: 'p0',
+    note: 'Sam rises Undying Will from his discard pile (paying with Despotellis): it draws, then is destroyed into his Crypt. Tap the ribbon: on the turn sheet its place is dashed and says Undying Will, Into the Crypt (it said Sealed before).',
+    build: () => {
+      const s = wlTable('p1')
+      P(s, 'p1').hero = 'wlhSinestro'
+      P(s, 'p1').hand = ['wlDespotellis#51', 'punch#51']
+      P(s, 'p1').discard = ['wlUndyingWill#51', 'punch#71']
+      return s
+    },
+    steps: [
+      play('p1', 'punch#51', 500),
+      { wait: 1200, run: s => activateDcAbility(s, 'p1', 'rise:wlUndyingWill#51|wlDespotellis#51') },
     ],
   },
 ]

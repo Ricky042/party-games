@@ -37,7 +37,7 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 303, date: '2026-11-08',
+    decision: 303, hash: '886b69f', date: '2026-11-08',
     subject: 'Playtest fixes, batch 2',
     changes: [
       {
@@ -52,7 +52,28 @@ export const COMMIT_CHANGES: CommitChanges[] = [
         what: 'Pick the card first, then only its owner is attacked; each card takes its Corps colour.',
         tries: [
           { label: 'Knock out', lab: 'dc', entry: 'wl-knock', look: 'The sheet comes before anyone is attacked.' },
-          { label: 'Colours', lab: 'dc', entry: 'wl-tags', look: 'Yellow cards yellow, red red.' },
+          { label: 'Colours', lab: 'dc', entry: 'wl-tags', look: 'The whole card takes its Corps: yellow cards yellow, red red, the text box too.' },
+        ],
+      },
+      {
+        title: 'Your cards › In play',
+        was: 'Off your turn there was no way to see your Ongoing cards, Locations or commander.',
+        what: 'Your cards has an IN PLAY tab on any turn.',
+        tries: [{ label: 'In play', lab: 'dc', entry: 'wl-bars', look: 'Tap YOU › Your cards: IN PLAY lists Book of Parallax, Blood Altar, Qward, Odym.' }],
+      },
+      {
+        title: 'YOU WERE HIT!',
+        was: 'With nothing above it the sheet ran under the phone’s top, and it covered the table until OK.',
+        what: 'It clears the top; ← Look at the table puts it away, and a red ▶ WHAT HAPPENED TO YOU pill brings it back.',
+        tries: [{ label: 'Hit', lab: 'dc', entry: 'happened', look: 'TAKE IT; once TOP CARDS! goes, tap ← Look at the table: the table, with the red pill over it; tap the pill: the sheet again.' }],
+      },
+      {
+        title: 'Zilius Zox, Into the Crypt',
+        was: 'Zox’s top cards came one screen per player, over the attack; a card gone into a Crypt said Sealed.',
+        what: 'All the top cards on one screen, after the attack; the turn sheet says Into the Crypt.',
+        tries: [
+          { label: 'Zilius Zox', lab: 'dc', entry: 'wl-zox', look: 'INCOMING! first; TAKE IT: one TOP CARDS! screen with Priya’s Punch, Jo’s Kryb and your Carol.' },
+          { label: 'Into the Crypt', lab: 'dc', entry: 'wl-into-crypt', look: 'Tap the ribbon: Undying Will’s dashed place says Into the Crypt.' },
         ],
       },
     ],
@@ -75,6 +96,37 @@ export const COMMIT_CHANGES: CommitChanges[] = [
         was: 'It started new rounds with cards drawn on the way.',
         what: 'Only the hand you pressed it with; it stops at a card that asks.',
         tries: [{ label: 'Play all', lab: 'dc', entry: 'play', look: 'PLAY ALL: Kid Flash’s drawn card stays in your hand.' }],
+      },
+      {
+        title: '"You may" on the cards, +1 on the commander',
+        was: 'Destroy and bring-back cards read as musts; a knocked-out commander showed +2.',
+        what: 'The text says You may destroy / You may put; the place and KNOCKED OUT! say +1.',
+        tries: [
+          { label: 'Cards', lab: 'dc', entry: 'wl-crypt', look: 'Read Blood Rage: You may destroy…; White Light: You may put a card from your Crypt….' },
+          { label: 'Knocked out', lab: 'dc', entry: 'wl-knocked', look: 'TAKE IT: CALL +1 over your commander’s place, +1 on it after.' },
+        ],
+      },
+      {
+        title: 'A player’s sheet: Delirium',
+        was: 'Tapping a player in War of Light showed Blackest Night’s Threshold pips.',
+        what: 'The seven type marks, and how many more types for their Delirium.',
+        tries: [{ label: 'Delirium', lab: 'dc', entry: 'wl-bars', look: 'Tap Sam: three type marks filled, 1 more type for Sam’s Delirium.' }],
+      },
+      {
+        title: 'Krona’s First Appearance, read',
+        was: 'Reading the card asking showed only Krona’s card text, not what he asks now.',
+        what: 'A red FIRST APPEARANCE line under the card.',
+        tries: [{ label: 'Krona', lab: 'dc', entry: 'wl-krona', look: 'On Sam’s phone: YOUR CALL, then tap Krona at the top: FIRST APPEARANCE · Each player destroys… in red under him.' }],
+      },
+      {
+        title: 'Chat, the log, the draft',
+        was: 'The chat’s box sat above the table’s bar; the log dragged sideways and clipped its sides; draft names lost their last letter.',
+        what: 'The box at the foot of the screen; the log scrolls only up and down; names whole.',
+        tries: [
+          { label: 'Chat', lab: 'dc', entry: 'talk-bubble', look: 'Tap LOG (it opens on CHAT): the message box at the very foot, no BACK TO THE TABLE under it.' },
+          { label: 'Log', lab: 'dc', entry: 'log-sheet', look: 'Tap LOG and drag sideways: it doesn’t move; the tags at the edges aren’t cut.' },
+          { label: 'Draft', lab: 'dc', entry: 'wl-draft', look: 'The pick panels: each name whole, its last letter not cut by the slant.' },
+        ],
       },
     ],
   },
