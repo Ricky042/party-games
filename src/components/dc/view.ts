@@ -11,6 +11,7 @@ import { rwLive, rwStatic } from './rework/face'
 import { BN_REVISED_HERO_TEXT, revisedCard, revisedView, revisionOf } from '../../data/dcBnRevised'
 import { BN_HEROES, BN_REVISED_HEROES } from '../../data/dcBnCards'
 import { wlCardOrNull, wlCommander } from '../../data/dcWolCards'
+import type { WlFoeOp } from '../../data/dcWolCards'
 
 // The screens draw one game at a time and say whether it's a War of Light game (DcGameScreen, DcEndScreen), as they do
 // for Blackest Night's revised cards: there, a card with no Corps (Punch, Vulnerability, Weakness) is the plain cream
@@ -210,6 +211,11 @@ export function takeItLine(cardId: string, fa: boolean, st: DcState): string {
     const hit = JSON.stringify(rw.fx).match(/"hit":"(\w+)"/)?.[1] ?? ''
     return RW_HIT_WORD[hit] ?? ''
   }
+  const wl = wlCardOrNull(cardId)?.wl
+  if (wl) {
+    const ops: WlFoeOp[] = fa ? (wl.fa ?? []) : JSON.parse(JSON.stringify(wl.fx ?? []).match(/"k":"attack","foe":(\[.*?\])\}/)?.[1] ?? '[]')
+    return ops.map(o => WL_HIT_WORD[o.k]?.(o) ?? '').filter(Boolean).join(' + ')
+  }
   if (fa) {
     switch (cardId) {
       case 'antiMonitor': return 'GIVE A CARD TO THE LINE-UP'
@@ -236,6 +242,14 @@ export function takeItLine(cardId: string, fa: boolean, st: DcState): string {
     case 'starro': return 'DISCARD YOUR TOP CARD'
   }
   return ''
+}
+
+/** War of Light: what taking a hit costs, for TAKE IT. */
+const WL_HIT_WORD: Partial<Record<WlFoeOp['k'], (o: WlFoeOp) => string>> = {
+  weakness: () => 'GAIN A WEAKNESS', topdeckHand: () => 'A CARD BACK ON YOUR DECK', topdeckStarter: () => 'A STARTER ON YOUR DECK',
+  mill: o => (o.k === 'mill' ? `LOSE YOUR TOP ${o.n}` : ''), playTop: () => 'DISCARD YOUR TOP CARD', destroyTopIfCost: () => 'DISCARD YOUR TOP CARD',
+  discardRandom: o => (o.k === 'discardRandom' && o.n > 1 ? `DISCARD ${o.n} AT RANDOM` : 'DISCARD AT RANDOM'), destroyRandomHand: () => 'LOSE A RANDOM CARD',
+  destroyRandomOngoing: () => 'LOSE A CARD IN PLAY', destroyHighest: () => 'LOSE YOUR PRICIEST CARD',
 }
 
 /** The Rework: what taking a hit costs, for TAKE IT. */
@@ -302,7 +316,7 @@ export function logLine(st: DcState, e: DcState['log'][number]): string {
     case 'transform': return st.set === 'rework' ? `${who} transformed ${card} into ${e.to ? anyName(e.to) : ''}.` : `${who} Transformed ${card} into ${e.to ? anyName(e.to) : 'nothing'}.`
     case 'revert': return st.set === 'rework' ? `${who}'s ${card} flipped back to ${e.to ? anyName(e.to) : ''}.` : `${who}'s ${card} Reverted${e.to ? ' into ' + anyName(e.to) : ''}.`
     case 'surge': return `${card} Surged into the Line-Up.`
-    case 'sweep': return `${card} left the Line-Up for the bottom of the main deck.`
+    case 'sweep': return e.by ? `${who} cycled ${card} to the bottom of the main deck.` : `${card} left the Line-Up for the bottom of the main deck.`
     case 'return': return `${who} returned a Weakness to its stack.`
     case 'control': return `${who} took control of ${card} until the end of the turn.`
     case 'pick': return `${who} chose ${e.to ? heroName(e.to) : 'a character'}.`

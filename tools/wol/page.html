@@ -120,6 +120,7 @@ ol.decisions li { padding-left: 4px }
 .tabs { display: flex; gap: 6px; position: sticky; top: env(safe-area-inset-top, 0px); z-index: 6; background: var(--bg); padding-block: 8px; border-bottom: 1px solid var(--rule) }
 .tabs button { font: inherit; font-family: var(--display); font-weight: 800; font-size: 18px; text-transform: uppercase; letter-spacing: .04em; padding: 8px 16px; min-height: 44px; border-radius: 6px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); cursor: pointer }
 .tabs button[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink) }
+.tabs[hidden] { display: none }
 .tabpane { display: flex; flex-direction: column; gap: 44px }
 .tabpane[hidden] { display: none !important }
 .was { font-size: 13px; color: var(--muted); white-space: pre-line; text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent) }
@@ -147,15 +148,17 @@ ol.decisions li { padding-left: 4px }
     <div class="stats" id="stats"></div>
   </header>
 
+  <section id="patch"></section>
+
   <section>
     <h2>The colours</h2>
-    <p>Each main colour has its keyword and about 30 cards. No colour is tied to another, but some flow together: Yellow's discarding sets off Madness and feeds Black's Rise, Blue's Tide and Violet's Delirium; Red destroys what White brings back; Blue and Violet both fill the pile. Surveil is in every colour.</p>
+    <p>Each main colour has its keyword and about 30 cards. No colour is tied to another, but some flow together: Yellow's discarding (and Blue's and Violet's milling) sets off Madness and feeds Blue's Tide and Violet's Delirium; Black plays back what lands in the pile; Red destroys what White brings back; Blue and Violet both fill the pile. Surveil is in every colour.</p>
     <div class="macros">
       <div class="macro">
         <div class="pair"><span class="ring lg" style="--c:var(--yellow)"></span>Yellow · fear</div>
         <div class="side"><div class="who">The Sinestro Corps</div><p>Discard from your hand on purpose. Cards with <span class="kw">Madness</span> go off when they are, and Yellow is full of ways to discard and rewards for discarding two or more.</p></div>
         <div class="pair"><span class="ring lg" style="--c:var(--black)"></span>Black · death</div>
-        <div class="side"><div class="who">The Black Lanterns</div><p>Play cards back out of your discard pile. <span class="kw">Rise</span> costs a discard from your hand, which sets Madness off.</p></div>
+        <div class="side"><div class="who">The Black Lanterns</div><p>Play cards back out of your discard pile. Once each turn, a card with <span class="kw">Undying</span> plays from your pile as if it were in your hand, and comes back next turn.</p></div>
       </div>
       <div class="macro">
         <div class="pair"><span class="ring lg" style="--c:var(--red)"></span>Red · rage</div>
@@ -170,11 +173,6 @@ ol.decisions li { padding-left: 4px }
         <div class="side"><div class="who">The Star Sapphires</div><p>Discard and mill in bulk. <span class="kw">Delirium</span> is on while your discard pile holds four or more card types (starters and Weaknesses count).</p></div>
       </div>
     </div>
-    <div class="general">
-      <div><span class="ring lg" style="--c:var(--orange)"></span><div><b>Orange · avarice</b><p>Larfleeze's lot: take and gain more, make Super-Villains cheaper.</p></div></div>
-      <div><span class="ring lg" style="--c:var(--indigo)"></span><div><b>Indigo · compassion</b><p>The Indigo Tribe: borrow cards from anyone's Crypt and play them.</p></div></div>
-      <div><span class="ring lg" style="--c:var(--green)"></span><div><b>Green · will</b><p>The Green Lanterns: small rewards for playing several card types in a turn.</p></div></div>
-    </div>
   </section>
 
   <section>
@@ -185,16 +183,16 @@ ol.decisions li { padding-left: 4px }
 
   <section>
     <h2>Balance</h2>
-    <p>Every main colour has a Location, two Attacks, a Defense, its Ongoing cards and a card worth VP at the end of the game. Enablers and payoffs count copies; a card can be both.</p>
+    <p>Every main colour has a Location, Attacks, two Defenses, its Ongoing cards and a card worth VP at the end of the game. Enablers and payoffs count copies; a card can be both.</p>
     <div class="scroll"><table id="balance"></table></div>
-    <p class="note">The Attacks that take apart an engine, and knock out a commander: Bedovian, Death's Embrace, Atrocitus, Purify, Jealousy and The Predator destroy an Ongoing card or Location a foe has in play; Warth's Staff puts one back on top of its owner's deck (a commander is knocked out); The Spectre, Relic and The Anti-Monitor destroy any in play; Superboy-Prime's Attack and First Appearance destroy one at random; Relic's First Appearance knocks out every commander.</p>
+    <p class="note">No Attack in the main deck makes a foe discard at random or takes apart their engine any more (the second playtest): Attacks give a Weakness, put a card from the hand back on top of the deck, put a starter on top, or turn over the top card. What still destroys an Ongoing card, a Location or a commander: Relic and The Anti-Monitor, and Superboy-Prime at random; Relic's First Appearance knocks out every commander.</p>
   </section>
 
   <section id="saturation">
     <h2>Saturation</h2>
     <p>How much of the set does each thing, and how much wants it done: copies in the main deck by colour, then the heroes and Super-Villains. Read from each card's rules, not its words; a card counts once in a row however often it does the thing. Tap a row to see its cards.</p>
     <div class="scroll"><table id="sat"></table></div>
-    <p class="note">“Wants” rows are payoffs (the card is better when this happens); “Does” rows are what a card makes happen. Rise counts as both discarding from your hand (its cost) and playing from your pile.</p>
+    <p class="note">“Wants” rows are payoffs (the card is better when this happens); “Does” rows are what a card makes happen.</p>
   </section>
 
   <section>
@@ -254,8 +252,8 @@ ol.decisions li { padding-left: 4px }
       <li><b>Madness from the hand only,</b> on your own turn. Cards surveiled or milled off the deck don't set it off; they count for Tide.</li>
       <li><b>Fallen goes off on any turn</b> (an Attack that destroys your card sets it off), but Power only counts on your own turn. The same for Reborn.</li>
       <li><b>"Card types played"</b> counts Heroes, Villains, Super Powers, Equipment and Locations, not starters.</li>
-      <li><b>Attacks on an engine</b> are aimed: the attacker picks one card in play first, and only its owner is attacked (and can block); a commander can be the one.</li>
       <li><b>The line-up moves on.</b> At the end of every turn, whatever was bought, the card that has been there longest goes to the bottom of the main deck and a new one comes in (after the first playtest: expensive cards sat there all game).</li>
+      <li><b>Cycle the Line-Up.</b> Once each turn, pay 1 Power: every card in the Line-Up goes to the bottom of the main deck and five new ones come in (the second playtest: to see more cards a game).</li>
       <li><b>“May”.</b> Destroying a card of yours and bringing one back from your Crypt are optional unless a card's destroy is an exact cost.</li>
       <li><b>Unique cards.</b> Keywords grow with new single designs, never more copies; the main deck is 200 cards, the six main colours about 30 each.</li>
     </ol>
@@ -277,11 +275,12 @@ ol.decisions li { padding-left: 4px }
 
 <script>
 const DATA = __DATA__
-const ORDER = ['yellow', 'black', 'red', 'white', 'blue', 'violet', 'orange', 'indigo', 'green']
+// the six colours of the main deck (the general cards were cut, #307)
+const ORDER = ['yellow', 'black', 'red', 'white', 'blue', 'violet']
 const TYPE = { hero: 'Hero', villain: 'Villain', superPower: 'Super Power', equipment: 'Equipment', location: 'Location' }
 const GLOSS = [
-  ['Madness', 'When this is discarded from your hand during your turn, its effect happens.', 'Yellow'],
-  ['Rise', 'On your turn, discard a card from your hand to play this from your discard pile. Then it’s destroyed.', 'Black'],
+  ['Madness', 'When this is discarded from your hand or the top of your deck during your turn, its effect happens.', 'Yellow'],
+  ['Undying', 'Once each turn, you may play one card with Undying from your discard pile, as if it were in your hand.', 'Black'],
   ['Fallen', 'When this card is destroyed, its effect happens.', 'Red'],
   ['Reborn', 'When this card comes back from your Crypt (into your hand or onto your deck), its effect happens.', 'White'],
   ['Tide N', 'If N or more cards went from your deck or your hand into your discard pile this turn, this also happens.', 'Blue'],
@@ -296,6 +295,16 @@ const el = (tag, attrs = {}, kids = []) => {
 }
 const ring = (c, lg) => el('span', { class: 'ring' + (lg ? ' lg' : ''), style: `--c:var(--${c})`, 'aria-hidden': 'true' })
 const cname = c => DATA.colours[c]?.name ?? c
+
+// the latest patch: what changed since the last playtest
+{
+  const box = document.getElementById('patch')
+  const pt = DATA.patch
+  if (pt) {
+    box.append(el('h2', { text: 'This patch' }), el('p', { class: 'note', text: pt.date + ' · ' + pt.title }))
+    box.append(el('ul', { class: 'principles' }, pt.notes.map(([b, t]) => el('li', {}, [el('b', { text: b + ' ' }), t]))))
+  }
+}
 
 // header
 const spectrum = document.getElementById('spectrum')
@@ -450,7 +459,7 @@ for (const b of DATA.backs) backs.append(item(b))
 
 // every card
 const kwSel = document.getElementById('kw')
-for (const k of ['Madness', 'Rise', 'Fallen', 'Reborn', 'Surveil', 'Tide', 'Delirium']) kwSel.append(el('option', { value: k, text: k }))
+for (const k of ['Madness', 'Undying', 'Fallen', 'Reborn', 'Surveil', 'Tide', 'Delirium']) kwSel.append(el('option', { value: k, text: k }))
 const on = new Set()
 const chips = document.getElementById('colourChips')
 const allChip = el('button', { class: 'chip', type: 'button', 'aria-pressed': 'true', text: 'Every colour' })
@@ -506,7 +515,7 @@ function rwItem(r, kind) {
     verdictBox({ id: 'rw:' + r.id, name: 'Rework · ' + r.name }, kind),
   ])
 }
-{
+if (DATA.rework) {
   const R = DATA.rework
   document.getElementById('rwTitle').textContent = 'Black · ' + R.title
   document.getElementById('rwLede').textContent = R.lede
@@ -524,5 +533,7 @@ function showTab(id) {
   try { localStorage.setItem('wolTab', id) } catch { /* private window */ }
 }
 for (const [b, p] of tabs) document.getElementById(b).addEventListener('click', () => { showTab(p); window.scrollTo(0, 0) })
-try { const t = localStorage.getItem('wolTab'); if (t === 'tabRework') showTab(t) } catch { /* private window */ }
+// no proposal now: no tabs at all
+if (!DATA.rework) document.querySelector('.tabs').hidden = true
+else try { const t = localStorage.getItem('wolTab'); if (t === 'tabRework') showTab(t) } catch { /* private window */ }
 </script>

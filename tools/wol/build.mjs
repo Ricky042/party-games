@@ -11,7 +11,6 @@ const s = await createServer({ root: 'A:/BloodOnTheClocktower', configFile: fals
 const { WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_HEROES, WL_BACKS, WL_COLOURS, WL_COMMANDERS, WL_CHARGE, WL_SV_IN_GAME } = await s.ssrLoadModule('/src/data/dcWolCards.ts')
 // each card's picture (the app's own, public/dc-art/<file>.webp), published beside the page as art/<file>.webp
 const { artFile } = await s.ssrLoadModule('/src/components/dc/artAliases.ts')
-const { REWORK_TITLE, REWORK_LEDE, REWORK_PRINCIPLES, REWORK_BLACK, REWORK_BLACK_COMMANDERS } = await import('./rework-black.mjs')
 const arts = new Set()
 const art = id => { const a = artFile(id); if (a) arts.add(a); return a ?? '' }
 await s.close()
@@ -20,7 +19,7 @@ function keywords(c) {
   const k = []
   const w = c.wl ?? {}
   if (w.madness) k.push('Madness')
-  if (c.rise) k.push('Rise')
+  if (w.undying) k.push('Undying')
   if (w.fallen) k.push('Fallen')
   if (w.reborn) k.push('Reborn')
   if (/Tide \d/.test(c.text)) k.push('Tide')
@@ -30,7 +29,7 @@ function keywords(c) {
 }
 // What each card does and wants, read from its rules data (not its text), for the saturation table. Each id is a row.
 const THEMES = [
-  ['Keywords', [['k:Madness', 'Madness'], ['k:Rise', 'Rise'], ['k:Fallen', 'Fallen'], ['k:Reborn', 'Reborn'], ['k:Surveil', 'Surveil'], ['k:Tide', 'Tide'], ['k:Delirium', 'Delirium']]],
+  ['Keywords', [['k:Madness', 'Madness'], ['k:Undying', 'Undying'], ['k:Fallen', 'Fallen'], ['k:Reborn', 'Reborn'], ['k:Surveil', 'Surveil'], ['k:Tide', 'Tide'], ['k:Delirium', 'Delirium']]],
   ['Wants', [
     ['w:discarded', 'Wants to be discarded (Madness)'], ['w:discarding', 'Pays off discarding from your hand'],
     ['w:destroyed', 'Wants to be destroyed (Fallen, Black Lantern fronts)'], ['w:destroying', 'Pays off destroying your cards'],
@@ -40,9 +39,9 @@ const THEMES = [
     ['w:handEmpty', 'Pays off an empty hand'], ['w:two', 'Pays off discarding two or more'],
   ]],
   ['Does', [
-    ['d:power', 'Gives Power'], ['d:draw', 'Draws cards'], ['d:discard', 'Discards from your hand (Rise’s cost too)'],
+    ['d:power', 'Gives Power'], ['d:draw', 'Draws cards'], ['d:discard', 'Discards from your hand'],
     ['d:mill', 'Mills your deck into your pile'], ['d:surveil', 'Surveils'], ['d:destroy', 'Destroys your own cards'],
-    ['d:pilePlay', 'Plays cards from your pile (Rise too)'], ['d:takePile', 'Takes cards back from your pile'],
+    ['d:pilePlay', 'Plays cards from your pile (Undying too)'], ['d:takePile', 'Takes cards back from your pile'],
     ['d:fromCrypt', 'Brings cards back from a Crypt'], ['d:gain', 'Gains cards or Kicks'], ['d:toTop', 'Puts cards on top of your deck'],
     ['d:discount', 'Makes Super-Villains cheaper'],
   ]],
@@ -57,12 +56,12 @@ const FOE = { discardRandom: 'f:discard', mill: 'f:mill', weakness: 'f:weakness'
   destroyHighest: 'f:destroy', destroyOngoing: 'f:ongoing', destroyRandomOngoing: 'f:ongoing', bounceOngoing: 'f:ongoing', stealDiscard: 'f:steal', playTop: 'f:steal', topdeckStarter: 'f:starter' }
 const SELF = { power: 'd:power', draw: 'd:draw', discard: 'd:discard', mill: 'd:mill', surveil: 'd:surveil', destroy: 'd:destroy', destroySelf: 'd:destroy', gain: 'd:gain', kick: 'd:gain',
   toTop: 'd:toTop', svDiscount: 'd:discount', destroyInPlay: 'f:ongoing' }
-const MEM = { madness: 'w:discarding', discHand: 'w:discarding', pilePlay: 'w:pilePlay', rose: 'w:pilePlay', destroyed: 'w:destroying', reborn: 'w:crypt', milled: 'w:milled' }
+const MEM = { madness: 'w:discarding', discHand: 'w:discarding', pilePlay: 'w:pilePlay', undying: 'w:pilePlay', destroyed: 'w:destroying', reborn: 'w:crypt', milled: 'w:milled' }
 const COND = c => c.tide ? 'w:milled' : c.delirium ? 'w:pile' : c.mem === 'discHand' && c.min >= 2 ? 'w:two' : c.handEmpty ? 'w:handEmpty' : c.played || c.playedTypes ? 'w:types' : c.cryptMin ? 'w:crypt' : c.mem ? MEM[c.mem] : null
 const COUNT = p => !p ? null : p.of === 'mem' ? MEM[p.key] : p.of === 'crypt' ? 'w:crypt' : p.of === 'playedTypes' ? 'w:types' : p.of === 'tide' ? 'w:milled' : ['pileType', 'pileTypes'].includes(p.of) ? 'w:pile' : null
-const WHEN = { discard: 'w:discarding', madness: 'w:discarding', destroyed: 'w:destroying', reborn: 'w:crypt', mill: 'w:milled', surveil: 'w:milled', pilePlay: 'w:pilePlay', rise: 'w:pilePlay',
+const WHEN = { discard: 'w:discarding', madness: 'w:discarding', destroyed: 'w:destroying', reborn: 'w:crypt', mill: 'w:milled', surveil: 'w:milled', pilePlay: 'w:pilePlay',
   typesPlayed3: 'w:types', playHero: 'w:types', playVillain: 'w:types' }
-const VPW = { madness: 'w:discarding', rise: 'w:pilePlay', fallen: 'w:destroying', reborn: 'w:crypt', tide: 'w:milled', delirium: 'w:pile', locations: 'w:types', types: 'w:types' }
+const VPW = { madness: 'w:discarding', undying: 'w:pilePlay', fallen: 'w:destroying', reborn: 'w:crypt', tide: 'w:milled', delirium: 'w:pile', locations: 'w:types', types: 'w:types' }
 function themesOf(c) {
   const t = new Set()
   const add = x => { if (x) t.add(x) }
@@ -90,7 +89,7 @@ function themesOf(c) {
   if (w.fallen || c.blBack) add('w:destroyed')
   if (w.reborn) add('w:returned')
   if (w.vp) add(VPW[w.vp])
-  if (c.rise) { add('d:pilePlay'); if (!w.riseFree) add('d:discard') }
+  if (w.undying || w.undyingPlus || w.undyingGrant) add('d:pilePlay')
   for (const k of keywords(c)) add('k:' + k)
   if (c.attack) add('t:attack')
   if (c.defense) add('t:defense')
@@ -112,13 +111,24 @@ const data = {
   heroes: WL_HEROES.map(h => { const c = WL_COMMANDERS.find(x => x.id === h.cmd); return { art: art(h.id) || art(h.cmd), id: h.id, name: h.name, text: c.text.split('\n').slice(1).join('\n'), cost: c.cost, colour: h.wl.colour, role: c.wl.role ?? [], active: !!c.wl.use, themes: themesOf(c) } }),
   charge: card(WL_CHARGE),
   svInGame: WL_SV_IN_GAME,
-  // the Rework tab: a proposal per colour (Black first), each card's text now beside what it would be
-  rework: {
-    colour: 'black', title: REWORK_TITLE, lede: REWORK_LEDE, principles: REWORK_PRINCIPLES,
-    cards: REWORK_BLACK.map(r => { const c = WL_MAIN_DECK.find(x => x.id === r.id); return { ...r, name: c.name, type: c.type, copies: c.copies, was: c.text, wasCost: c.cost, art: art(r.id) } }),
-    commanders: REWORK_BLACK_COMMANDERS.map(r => { const h = WL_HEROES.find(x => x.id === r.id); const c = WL_COMMANDERS.find(x => x.id === h.cmd); return { ...r, name: h.name, was: c.text.split('\n').slice(1).join('\n'), wasCost: c.cost, art: art(h.id) || art(h.cmd) } }),
-  },
+  // the Rework tab: a proposal per colour, each card's text now beside what it would be. Black's went into the game
+  // (#306), so there's none now (null hides the tab)
+  rework: null,
   themes: THEMES,
+  // the latest patch, at the top of the set (replace it with each patch; the history is in docs/decisions.md)
+  patch: {
+    date: '2026-11-10', title: 'after the second playtest',
+    notes: [
+      ['Undying replaces Rise.', 'Black is the Rework tab’s “your pile is your hand”, now in the game: once each turn you may play one card with Undying from your discard pile, free, as if it were in your hand. It stays played and goes back to the pile at the end of your turn, ready again. Kid Eternity and Scythe of Nekron give a second; Necromancy and Black Hand no limit. Death’s Embrace and Black Lantern Corps keep the gentler Attacks below.'],
+      ['No general cards.', 'Orange, Indigo and Green are gone from the main deck (17 designs, 23 cards, with Blue Beetle’s, Ice’s and Jade’s Black Lantern sides): 177 cards, the six colours only. Their Super-Villains stay.'],
+      ['Madness off the deck.', 'Madness now also goes off when the card is milled or surveiled off the top of your deck, the same effect. Only on your own turn: a foe’s Attack that mills you gives you nothing.'],
+      ['Cycle the Line-Up.', 'Once each turn, pay 1 Power: the whole Line-Up goes to the bottom of the main deck and five new cards come in.'],
+      ['No more random discards or engine breaking.', 'Every main-deck Attack that made foes discard at random, stole a card, or destroyed or bounced an Ongoing card or Location now gives a Weakness, puts a card from the hand back on top of the deck (the foe picks), or puts a starter on top: Arkillo, Terror Wave, Bedovian, Mongul, Death’s Embrace, Black Lantern Corps, Razer, Atrocitus, Purify, Maxwell Lord, Warth’s Staff, Captain Cold, Fatality, Jealousy, The Predator, and the Black Lantern Superman and Martian Manhunter. The Super-Villains are unchanged.'],
+      ['Mongul.', 'An empty hand no longer gives +2 (it was always on): +3 Power, each foe gains a Weakness, +1 more if you’ve discarded two or more.'],
+      ['More Defenses.', 'Seven more Defense cards in the six colours, so there are 13: Romat-Ru, Undying Will (two), Laira, Osiris, Trickster and Sapphire Gaze.'],
+      ['Fixed.', 'An Attack that turns over your top card no longer flips between TOP CARD! and what happened to you.'],
+    ],
+  },
 }
 const page = readFileSync(new URL('./page.html', import.meta.url), 'utf8').replace('__DATA__', JSON.stringify(data).replace(/</g, '\\u003c'))
 mkdirSync(dirname(out), { recursive: true })

@@ -767,29 +767,29 @@ export const SCENARIOS: LabScenario[] = [
     steps: [],
   },
   {
-    id: 'wl-pile', title: '70 · War of Light: the pile deck (Madness into Rise)', me: 'p0',
-    note: 'Yellow into Black. Book of Parallax stays in front of you: discard Fear Gas to it (+1, Madness +3: 4). Then RISE Undying Will from the pile, paying with Despotellis (its Madness: +2 and a card: 6): Undying Will draws, and is destroyed into your Crypt. Then Talia: +1, +3 for the card played from the pile: 10. (Sinestro, your commander, waits beside you: not called.)',
+    id: 'wl-pile', title: '70 · War of Light: the pile deck (Madness into Undying)', me: 'p0',
+    note: 'Yellow into Black. Book of Parallax stays in front of you: discard Fear Gas to it (+1, Madness +3: 4). Then Scar from your discard pile with Undying (+3: 7): UNDYING!, and it stays on the table with your other played cards. Then Talia: +2, +2 for the card played from the pile: 11. Open the pile: UNDYING · 1, played this turn. (Sinestro, your commander, waits beside you: not called.)',
     build: () => {
       const s = wlTable()
       P(s, 'p0').hero = 'wlhSinestro'
-      P(s, 'p0').hand = ['wlBookOfParallax#50', 'wlFearGas#50', 'wlDespotellis#50', 'wlTalia#50']
-      P(s, 'p0').discard = ['wlUndyingWill#50', 'punch#70']
+      P(s, 'p0').hand = ['wlBookOfParallax#50', 'wlFearGas#50', 'wlTalia#50']
+      P(s, 'p0').discard = ['wlScar#50', 'wlBlackRing#50', 'punch#70']
       return s
     },
     steps: [
       play('p0', 'wlBookOfParallax#50', 600),
       { wait: 1400, run: s => activateDcAbility(s, 'p0', 'use:wlBookOfParallax#50') }, answer('p0', ['wlFearGas#50']),
-      { wait: 1800, run: s => activateDcAbility(s, 'p0', 'rise:wlUndyingWill#50|wlDespotellis#50') },
-      play('p0', 'wlTalia#50', 1800),
+      { wait: 1800, run: s => activateDcAbility(s, 'p0', 'undying:wlScar#50') },
+      play('p0', 'wlTalia#50', 2000),
     ],
   },
   {
     id: 'wl-crypt', title: '71 · War of Light: the Crypt deck (Fallen into Reborn), and an Attack on an Ongoing card', me: 'p0',
-    note: 'Red into White. Blood Rage destroys Dex-Starr from your hand: +1, +2, and Fallen +3 (6); it goes to your Crypt. White Light brings Jason Todd back from the Crypt: +1, and Reborn draws two. Then Atrocitus: +3 (10), and Sam\'s Qward is destroyed into Sam\'s Crypt. (Kyle Rayner, your commander, waits beside you: not called.)',
+    note: 'Red into White. Blood Rage destroys Dex-Starr from your hand: +1, +2, and Fallen +3 (6); it goes to your Crypt. White Light brings Jason Todd back from the Crypt: +1, and Reborn draws two. Then Relic: +3 (10), and Sam\'s Qward (the only card in play) is destroyed into Sam\'s Crypt. (Kyle Rayner, your commander, waits beside you: not called.)',
     build: () => {
       const s = wlTable()
       P(s, 'p0').hero = 'wlhKyle'
-      P(s, 'p0').hand = ['wlBloodRage#50', 'wlDexStarr#50', 'wlWhiteLight#50', 'wlAtrocitus#50']
+      P(s, 'p0').hand = ['wlBloodRage#50', 'wlDexStarr#50', 'wlWhiteLight#50', 'wlSvRelic#50']
       P(s, 'p0').crypt = ['wlJasonTodd#50']
       P(s, 'p1').locations = ['wlQward#51']
       return s
@@ -798,7 +798,7 @@ export const SCENARIOS: LabScenario[] = [
       play('p0', 'wlBloodRage#50', 600), answer('p0', ['wlDexStarr#50']),
       play('p0', 'wlWhiteLight#50', 1800), answer('p0', ['wlJasonTodd#50']),
       // Sam's one Ongoing card is taken without asking
-      play('p0', 'wlAtrocitus#50', 2200),
+      play('p0', 'wlSvRelic#50', 2200),
     ],
   },
   {
@@ -872,27 +872,27 @@ export const SCENARIOS: LabScenario[] = [
   // ── The DC pass (final_A/dc-pass): the screens built without a situation of their own ──
   {
     id: 'wl-knock', title: '78 · War of Light: the knock-out sheet (W5a)', me: 'p0',
-    note: 'You play Atrocitus: the knock-out sheet slides up first, before anyone is attacked: a tab a foe (SAM · 2, PRIYA · 1), Sam’s commander first (KNOCK OUT, red), then his Ongoing cards and Locations, and what calling his commander would cost after. Tap KNOCK OUT: it goes gold, the bar says KNOCK OUT … Tap it: only Sam is attacked (he can block), then KNOCKED OUT!',
+    note: 'You play Relic (since the second playtest no main-deck Attack knocks a commander out): the knock-out sheet slides up: a tab a foe (SAM · 2, PRIYA · 1), Sam’s commander first (KNOCK OUT, red), then his Ongoing cards and Locations, and what calling his commander would cost after. Tap KNOCK OUT: it goes gold, the bar says KNOCK OUT … Tap it: KNOCKED OUT!',
     build: () => {
       const s = wlTable()
-      P(s, 'p0').hand = ['wlAtrocitus#50', 'punch#80']
+      P(s, 'p0').hand = ['wlSvRelic#50', 'punch#80']
       P(s, 'p1').locations = [cmdOf(s, 'p1'), 'wlQward#51']
       P(s, 'p2').locations = ['wlLazarusPit#52']
       return s
     },
-    steps: [play('p0', 'wlAtrocitus#50', 600)],
+    steps: [play('p0', 'wlSvRelic#50', 600)],
   },
   {
     id: 'wl-knocked', title: '79 · War of Light: your commander knocked out (W5b)', me: 'p0',
-    note: 'Your commander is in play. Sam plays Atrocitus: TAKE IT, Sam knocks your commander out (KNOCKED OUT! over the screen, CALL +1 on its place), then the news: ◀ KNOCKED OUT, stamped, with the new price.',
+    note: 'Your commander is in play. Sam plays Relic and knocks your commander out (KNOCKED OUT! over the screen, CALL +1 on its place), then the news: ◀ KNOCKED OUT, stamped, with the new price.',
     build: () => {
       const s = wlTable('p1')
-      P(s, 'p1').hand = ['wlAtrocitus#51']
+      P(s, 'p1').hand = ['wlSvRelic#51']
       P(s, 'p0').locations = [cmdOf(s, 'p0')]
       P(s, 'p2').hand = ['punch#52']; P(s, 'p3').hand = ['punch#53']
       return s
     },
-    steps: [play('p1', 'wlAtrocitus#51', 600)],
+    steps: [play('p1', 'wlSvRelic#51', 600)],
   },
   {
     id: 'wl-lineup', title: '80 · War of Light: NEXT OUT and the Lantern Charge (W8)', me: 'p0', view: 'rack',
@@ -972,19 +972,43 @@ export const SCENARIOS: LabScenario[] = [
     steps: [end('p3', 500)],
   },
   {
-    id: 'wl-into-crypt', title: '85 · War of Light: a card gone into the Crypt, on their turn sheet', me: 'p0',
-    note: 'Sam rises Undying Will from his discard pile (paying with Despotellis): it draws, then is destroyed into his Crypt. Tap the ribbon: on the turn sheet its place is dashed and says Undying Will, Into the Crypt (it said Sealed before).',
+    id: 'wl-into-crypt', title: '85 · War of Light: a foe plays a card from their pile (Undying)', me: 'p0',
+    note: 'Sam plays Scar from his discard pile with Undying: UNDYING! over it on the table, and the news says he played it from his discard pile. Tap the ribbon: Scar is on his turn sheet with his other played cards. (Before #306 this showed a risen card going into the Crypt; nothing in War of Light does that now.)',
     build: () => {
       const s = wlTable('p1')
       P(s, 'p1').hero = 'wlhSinestro'
-      P(s, 'p1').hand = ['wlDespotellis#51', 'punch#51']
-      P(s, 'p1').discard = ['wlUndyingWill#51', 'punch#71']
+      P(s, 'p1').hand = ['punch#51']
+      P(s, 'p1').discard = ['wlScar#51', 'punch#71']
       return s
     },
     steps: [
       play('p1', 'punch#51', 500),
-      { wait: 1200, run: s => activateDcAbility(s, 'p1', 'rise:wlUndyingWill#51|wlDespotellis#51') },
+      { wait: 1200, run: s => activateDcAbility(s, 'p1', 'undying:wlScar#51') },
     ],
+  },
+  {
+    id: 'wl-topdeck', title: '86 · War of Light: an Attack that puts a card back on your deck, and a new Defense', me: 'p0',
+    note: 'Sam plays Warth’s Staff. INCOMING!: TAKE IT says A CARD BACK ON YOUR DECK, and Trickster (a Defense since the second playtest) can block it. TAKE IT: pick a card from your hand to put on top of your deck; then the news.',
+    build: () => {
+      const s = wlTable('p1')
+      P(s, 'p1').hand = ['wlWarthStaff#51']
+      P(s, 'p0').hand = ['punch#50', 'wlTrickster#50', 'wlCarol#50']
+      P(s, 'p2').hand = ['punch#52']; P(s, 'p3').hand = ['punch#53']
+      return s
+    },
+    steps: [play('p1', 'wlWarthStaff#51', 600)],
+  },
+  {
+    id: 'wl-mill-madness', title: '87 · War of Light: Madness off the top of your deck, and Undying', me: 'p0',
+    note: 'Solomon Grundy (+2) puts the top two cards of your deck into your discard pile: Fear Gas and Despotellis, and both Madness go off (+3, then +2 and a card: 7). Then open the pile: UNDYING · 2 (Black Lantern Ring, Scar), PLAY on each; play Scar (+3: 10). Then the pile says played this turn, and the PLAY buttons are dashed: used.',
+    build: () => {
+      const s = wlTable()
+      P(s, 'p0').hand = ['wlGrundy#50', 'punch#50']
+      P(s, 'p0').deck = ['wlFearGas#50', 'wlDespotellis#50', 'punch#60', 'punch#61', 'vulnerability#60']
+      P(s, 'p0').discard = ['wlBlackRing#50', 'wlScar#50', 'punch#70']
+      return s
+    },
+    steps: [play('p0', 'wlGrundy#50', 600)],
   },
 ]
 

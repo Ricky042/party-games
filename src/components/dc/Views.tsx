@@ -275,6 +275,8 @@ function BarStack({ top, sub, display }: { top: string; sub: string; display?: b
 export function RackView(p: {
   seats: Seat[]; onSeat: (id: string) => void; handCount: number; power: number; onHand: () => void
   lineUp: LineUpProps; bought: CardFaceData[]; onEndTurn: () => void; riddler?: { canPay: boolean; onPay: () => void }
+  /** War of Light: once a turn, pay to send the whole Line-Up to the bottom of the main deck and refill it */
+  cycle?: { canPay: boolean; used: boolean; cost: number; onPay: () => void }
   frozen: boolean; banner?: React.ReactNode; onHero: () => void
   /** take back your last move (only when it can be) */
   onUndo?: () => void
@@ -333,6 +335,14 @@ export function RackView(p: {
             border: '2px ' + (p.riddler.canPay ? 'solid' : 'dashed') + ' ' + color.ink, borderRadius: radius.tile, fontFamily: font.body, fontWeight: 700, fontSize: 13.5, color: color.ink, textAlign: 'left' }}>
           <TypeMark type="villain" size={16} />
           The Riddler: pay 3 Power for the top card of the main deck{p.riddler.canPay ? '' : ' (needs 3 Power)'}
+        </button>
+      ) : null}
+      {p.cycle ? (
+        <button onClick={p.cycle.canPay ? p.cycle.onPay : undefined} disabled={!p.cycle.canPay} data-dc="cycle"
+          style={{ flex: 'none', minHeight: 44, display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px', background: p.cycle.canPay ? color.gold : 'transparent',
+            border: '2px ' + (p.cycle.canPay ? 'solid' : 'dashed') + ' ' + color.ink, borderRadius: radius.tile, fontFamily: font.body, fontWeight: 700, fontSize: 13.5, color: color.ink, textAlign: 'left' }}>
+          <span style={{ fontFamily: font.display, fontSize: 18, lineHeight: 1 }}>↻</span>
+          {p.cycle.used ? 'Line-Up cycled this turn ✓' : `Cycle the Line-Up: pay ${p.cycle.cost} Power, all five to the bottom of the main deck, five new${p.cycle.canPay ? '' : ` (needs ${p.cycle.cost} Power)`}`}
         </button>
       ) : null}
       <LineUp {...p.lineUp} />

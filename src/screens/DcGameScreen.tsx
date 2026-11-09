@@ -65,7 +65,7 @@ import { dcCard } from '../data/dcCards'
 import {
   answerDc, answerForAway, kickNeed, voteKick, attackOn, baseId, hauntWent, wolCallCost, wolCommanderInst, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
   settleDc, superVillainCost, trackSettler, dcAbilities, activateDcAbility, transformReady, transformSource, vpOf, waitingOn,
-  pipsPlayed, priceOf, draftOf, draftPool, hasRise, risesFree, threshold, thresholdLine, wolPileTypeList, wolTideCount, wolWorksFromPile,
+  pipsPlayed, priceOf, draftOf, draftPool, hasRise, risesFree, threshold, thresholdLine, wolPileTypeList, wolTideCount, wolWorksFromPile, wolCanCycle, wolCycle, WL_CYCLE_COST, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft,
 } from '../utils/dcLogic'
 import { revisedIn, setRevisedView } from '../data/dcBnRevised'
 
@@ -204,7 +204,15 @@ function TableShown({ gs, me, takeover, motionLeft }: { gs: DcState; me: string;
     return () => clearInterval(iv)
   }, [queue.length, handsFirst, takeover, motionLeft])
   const cur = queue[0]
-  if (!cur || revealUp) return null
+  // once a screen is up it stays until it's done: a motion or takeover starting under it used to hide it, show the news
+  // sheet in the gap and bring it back with a new clock, flipping between the two (the user's playtest, 2026-11-10)
+  const curKey = cur?.cards[0]?.n ?? -1
+  const [upKey, setUpKey] = useState(-1)
+  const up = !!cur && (upKey === curKey || !revealUp)
+  useEffect(() => { if (up && upKey !== curKey) setUpKey(curKey) }, [up, upKey, curKey])
+  if (!cur) return null
+  // waiting to show: the news waits too (whenClear), so the top card comes before what it did to you
+  if (!up) return <div data-dc-show-wait="" hidden />
   // your choice that follows (a hand shown, then you pick): the bar says so
   const pr = promptOf(gs, me)?.prompt
   const choice = cur.cards.some(c => c.from === 'hand') && pr && pr.kind !== 'defend'
@@ -279,7 +287,7 @@ function whenClear(on: boolean, set: (v: boolean) => void, takeover: React.Mutab
   const ready = () => {
     if (takeover.current) { t0 = Date.now(); return false }
     const t = Date.now() - t0
-    return t >= AFTER_TAKEOVER && !document.querySelector('[data-dc-show]') && (!waitMotion || motionLeft() <= 0 || t >= NEWS_WAIT)
+    return t >= AFTER_TAKEOVER && !document.querySelector('[data-dc-show], [data-dc-show-wait]') && (!waitMotion || motionLeft() <= 0 || t >= NEWS_WAIT)
   }
   if (ready()) { set(true); return }
   const iv = window.setInterval(() => { if (ready()) { set(true); clearInterval(iv) } }, 100)
@@ -1325,7 +1333,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       </>} />
   )
   // the Rework: Locations and Deployed cards in front of you, Rituals set aside, and Transform / Clear the Pack as abilities
-  const bnUses = (gs.bn || gs.wol) && myTurn ? dcAbilities(gs, me).filter(a => !a.key.startsWith('rise:')) : []
+  const bnUses = (gs.bn || gs.wol) && myTurn ? dcAbilities(gs, me).filter(a => !a.key.startsWith('rise:') && !a.key.startsWith('undying:')) : []
   const myChips = jld ? chipsOf(false) : (gs.bn || gs.wol) && bnUses.length ? (
     <LocationChips locations={locations} onOpen={openLocation} label={['IN FRONT', 'OF YOU']}
       before={bnUses.map(a => <AbilityChip key={a.key} a={a} onUse={key => { motion.finish(); void save(s => activateDcAbility(s, me, key)) }} />)} />
@@ -1858,6 +1866,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         surged={jld ? surgedCount : undefined} medal={myMedal}
         lineUp={lineUp(true)} bought={t.gained.map(c => faceOf(c))} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo}
         riddler={t.riddler ? { canPay: can && t.power >= 3 && gs.mainDeck.length > 0, onPay: () => void save(s => riddlerGain(s, me)) } : undefined}
+        cycle={gs.wol ? { canPay: wolCanCycle(gs, me), used: !!t.mem?.cycled, cost: WL_CYCLE_COST, onPay: () => void save(s => wolCycle(s, me)) } : undefined}
         onEndTurn={() => {
           if (!can || busy) return
           // Justice League Dark: the watching screen slides in over this one ("Which screen" above)
@@ -1948,8 +1957,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         {...(onUndo && t.played.length ? { undoName: cardOf(t.played[t.played.length - 1]).name } : {})} {...(playAllN ? { playAllN } : {})}
         {...(atkWait && p.hand.length <= 4 ? { answers: <AttackAnswers attack={atkWait.name} rows={atkWait.rows} /> } : {})}
         underHero={underCards} onUnder={readUnder} handScroll={handScroll}
-        pileRail={(gs.bn || gs.wol) ? <PileRail discard={p.discard.length} line={thresholdLine(gs, me)} rise={p.discard.filter(c => hasRise(gs, c, me)).length} crypt={(p.crypt ?? []).length}
-          {...(gs.wol ? { delirium: wolPileTypeList(gs, me) } : {})}
+        pileRail={(gs.bn || gs.wol) ? <PileRail discard={p.discard.length} line={thresholdLine(gs, me)} rise={gs.wol ? wolUndyingCards(gs, me).length : p.discard.filter(c => hasRise(gs, c, me)).length} crypt={(p.crypt ?? []).length}
+          {...(gs.wol ? { delirium: wolPileTypeList(gs, me), riseWord: 'UNDYING' } : {})}
           unburied={gs.bn ? p.discard.some(c => baseId(c) === 'bnUnburied') : false}
           haunts={gs.bn ? (p.crypt ?? []).filter(c => /Haunt —/.test(cardOf(c).text)).length : 0} onHaunts={() => setHauntsOpen(true)}
           onPile={() => setPileOpen(true)} onCrypt={() => setSheet({ kind: 'piles', tab: 'crypt' })} /> : undefined} />
@@ -1967,8 +1976,10 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         </div>
         {pileOpen && (gs.bn || gs.wol) ? (
           <DiscardSheet takes={Object.fromEntries((myTurn && can ? dcAbilities(gs, me) : []).filter(a => a.key.startsWith('dredge:')).map(a => [a.source, { ready: a.ready, onPress: () => { setPileOpen(false); motion.finish(); void save(s => activateDcAbility(s, me, a.key)) } }]))}
-            cards={[...p.discard].map(c => ({ key: c, card: faceOf(c) }))} line={thresholdLine(gs, me)} {...(gs.wol ? { types: wolPileTypeList(gs, me), works: wolWorksFromPile } : {})} mine canRise={myTurn && can} handCount={p.hand.length} free={key => risesFree(key, gs)} rises={key => hasRise(gs, key, me)}
+            cards={[...p.discard].map(c => ({ key: c, card: faceOf(c) }))} line={thresholdLine(gs, me)} {...(gs.wol ? { types: wolPileTypeList(gs, me), works: wolWorksFromPile, undying: { left: wolUndyingLeft(gs, me) } } : {})} mine canRise={myTurn && can} handCount={p.hand.length} free={key => risesFree(key, gs)} rises={key => (gs.wol ? wolUndyingPlayable(gs, key, me) : hasRise(gs, key, me))}
             onRise={key => {
+              // War of Light's Undying (#306): free, played at once
+              if (gs.wol) { setPileOpen(false); motion.finish(); void save(s => activateDcAbility(s, me, 'undying:' + key)); return }
               // Gentleman Ghost needs no discard (#276): no pay step, it rises at once
               if (risesFree(key, gs)) { setPileOpen(false); motion.finish(); void save(s => activateDcAbility(s, me, 'rise:' + key)); return }
               setRisePay({ inst: key, sel: null })

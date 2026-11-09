@@ -4,15 +4,37 @@ Our own set for the DC Deck-Building Game (#280): the Lantern Corps at war. It i
 set's rules (`docs/games/dc.md`) in place of the base set's main deck. In the lobby's setup sheet it is ticked under THE CARDS,
 in the slot kept for Task Force X; it and Blackest Night grey each other out, and adding it turns the draft on (shown as
 COMMANDER DRAFT, and WAR OF LIGHT on THE GAME card: W9, #287). Its full card list, with the colours, keywords, balance, saturation and commanders, is the artifact
-https://claude.ai/artifact/V5siyXXurQRdNV4PjHZkJk (built by `node tools/wol/build.mjs`, republished with each change).
+https://claude.ai/artifact/3sARj9cqDHgmgw53kNXPvG (built by `node tools/wol/build.mjs`, republished with each change).
 
 ## After the first playtest (#302, 2026-11-08)
 
-The set's artifact (https://claude.ai/artifact/V5siyXXurQRdNV4PjHZkJk, built by tools/wol/build.mjs) shows each card's picture (the app's art, published beside it as art/<file>.webp) and takes a verdict on every card and commander: Buff, Leave or Nerf, a note and a suggested change, kept in the artifact's database (collection `verdicts`, a document a card id), which Claude reads back.
+The set's artifact (https://claude.ai/artifact/3sARj9cqDHgmgw53kNXPvG, built by tools/wol/build.mjs) shows each card's picture (the app's art, published beside it as art/<file>.webp) and takes a verdict on every card and commander: Buff, Leave or Nerf, a note and a suggested change, kept in the artifact's database (collection `verdicts`, a document a card id), which Claude reads back.
 
 The oldest Line-Up card goes to the bottom of the main deck at the end of every turn, whatever was bought (it used to go only when nothing left; expensive cards sat there all game). No NEW tag. A knock-out adds +1 to calling that commander again (`KO_TAX`, was +2). Destroying a card of yours and bringing one back from your Crypt (or playing one from a Crypt) are "may" unless a card's destroy is an exact cost: the card text is rewritten to say so (`mayText` in dcWolCards.ts). Tapping a player shows their Delirium (the types in their pile), not Threshold.
 
 Batch 2 (#303): an Attack on one foe's Ongoing card or Location (Atrocitus, Warth's Staff…) is aimed first: the attacker picks the card, then only its owner is attacked (and can block); nothing in play, nobody is attacked. Each Corps colours the whole card (its text box too, 28% of the Corps colour; the row ground 45%), not just its bar: a change from design's option A, the user's ask.
+
+## After the second playtest (#305, #306, 2026-11-10)
+
+**Undying in Rise's place** (#306, the Rework tab's "your pile is your hand", now the game): once each turn you may
+play one card with Undying from your discard pile, free, as if it were in your hand (`undying:<inst>`, `fromPile(..., 'stay')`);
+it stays played and goes to the pile at the end of the turn, so it's ready again. `wolUndyingLeft`: one, +1 for Kid
+Eternity (this turn) and Scythe of Nekron (in play), no limit after Necromancy or with Black Hand. Black Central Battery
+gives it to pile cards costing 3 or less (`undyingGrant`). Every Black card is the Rework tab's design, except Death's
+Embrace (+3, a Weakness) and Black Lantern Corps (as #305), whose Rework Attacks broke engines or discarded at random.
+The screens reuse Rise's: the lantern tag and band say UNDYING, the rail UNDYING N ›, the pile sheet UNDYING · N with a
+free PLAY (dashed, used, once spent), UNDYING! as it comes out (no design asked: the user's call to test it).
+**Madness** now goes off from the top of your deck too (milled, surveiled), the same effect, on your own turn only.
+
+
+**Cycle the Line-Up** (`wolCycle`, the user's own call, not design's): once each turn, for 1 Power (`WL_CYCLE_COST`), a
+bar on the rack sends every Line-Up card to the bottom of the main deck, oldest first (logged as `sweep` with the
+player, CYCLED on each), and refills five. Not undoable (the main deck changed). The Attack changes are under "The
+colours"; Mongul's empty-hand +2 (always on) became +1 for two discards, and Glomulus no longer steals (+1 Power, a
+starter on each foe's deck). TAKE IT says what a War of Light hit costs (`WL_HIT_WORD`, view.ts). TOP CARD! no longer
+hides when a motion starts under it (it flipped with the news sheet): once up it stays, and the news and recap wait
+for a queued one (`data-dc-show-wait`). The set's artifact is now https://claude.ai/artifact/3sARj9cqDHgmgw53kNXPvG
+(the old one, V5siyXXurQRdNV4PjHZkJk, no longer opens from this account; its verdicts stayed there), with a "This patch" section (`patch` in tools/wol/build.mjs).
 
 ## The pass's W5 and W8 (#297)
 
@@ -20,15 +42,17 @@ An Attack that destroys a foe's Ongoing card or Location (or puts one on top of 
 
 ## The set (#283)
 
-- **Main deck:** 200 cards, 171 designs (`WL_MAIN_DECK`): the six main colours about 30 each, the general colours 23.
+- **Main deck:** 177 cards, 154 designs (`WL_MAIN_DECK`): the six main colours, about 30 each. The general colours
+  (Orange, Indigo, Green: 17 designs, 23 cards) were cut (#307, the user); Orange, Indigo and Green Super-Villains stay.
   New designs are single cards; keywords grow with new designs, never more copies (#282).
 - **Commanders:** the twelve heroes, two for each main colour, drafted (players + 1 on the rack) or dealt. See below.
 - **Super-Villains:** ten. Nekron starts face up on top; seven of the other nine are shuffled under him
   (`WL_SV_IN_GAME`, 8 a game). Each First Appearance hits every player.
 - **Lantern Charge** (`WL_CHARGE`): War of Light's Kick, sixteen, cost 3: +2 Power, Surveil 1. Cards that gave a Kick
   give a Lantern Charge.
-- **Black Lantern sides:** nine heroes, one in each colour (#282: Firestorm Yellow, Martian Manhunter Black, Hawk Red,
-  Superman of Earth-2 White, Elongated Man Blue, Dove Violet, Blue Beetle Orange, Ice Indigo, Jade Green) flip into their
+- **Black Lantern sides:** six heroes, one in each main colour (#282: Firestorm Yellow, Martian Manhunter Black, Hawk
+  Red, Superman of Earth-2 White, Elongated Man Blue, Dove Violet; Blue Beetle, Ice and Jade went with the general
+  cards, #307) flip into their
   owner's hand as their Black Lantern side when destroyed. A card that brings one back from the Crypt brings the hero.
 - **The Crypt:** each player's destroyed cards stay theirs, face up, and score. A Weakness destroyed goes back to its
   stack. Cards destroyed from the Line-Up or the main deck go to the destroyed pile.
@@ -44,28 +68,32 @@ colour just flow together a little bit better than others"):
 | Colour | Corps | Does | Keyword |
 | --- | --- | --- | --- |
 | Yellow | Sinestro Corps (fear) | discard from your hand; rewards for discarding two or more | **Madness** |
-| Black | Black Lanterns (death) | play from your discard pile | **Rise** |
+| Black | Black Lanterns (death) | play from your discard pile | **Undying** |
 | Red | Red Lanterns (rage) | destroy your own cards for value | **Fallen** |
 | White | the White Lantern (life) | bring cards back from your Crypt | **Reborn** |
 | Blue | Blue Lanterns (hope) | cards into your discard pile this turn; mill everyone | **Tide N** |
 | Violet | Star Sapphires (love) | discard and mill in bulk | **Delirium** |
 
-Yellow's discards set off Madness, pay for Rise, and count for Tide and Delirium; Red destroys what White brings back;
-Blue and Violet both fill the pile, which Black plays from. **Surveil** is in every colour. Orange (avarice: gains,
-Super-Villain discounts), Indigo (compassion: play cards from anyone's Crypt) and Green (will: small rewards for playing
-several card types) are general.
+Yellow's discards set off Madness and count for Tide and Delirium; Red destroys what White brings back;
+Blue and Violet both fill the pile, which Black plays from. **Surveil** is in every colour. There are no general cards (#307).
 
-Every main colour has a Location, Attacks, a Defense, Ongoing cards and a card worth VP at the end of the game (1 VP
-for each card you own with its keyword, up to 5). Attacks that take apart an engine (and knock out a commander):
-Bedovian, Death's Embrace, Atrocitus, Purify, Jealousy and The Predator destroy an Ongoing card or Location a foe has in
-play; Warth's Staff puts one on top of its owner's deck (a commander is knocked out instead); The Spectre, Relic and
-The Anti-Monitor destroy any in play; Superboy-Prime destroys one at random.
+Every main colour has a Location, Attacks, two Defenses, Ongoing cards and a card worth VP at the end of the game (1 VP
+for each card you own with its keyword, up to 5). Since the second playtest (#305) no main-deck Attack makes a foe
+discard at random, steals a card, or destroys or bounces an Ongoing card or Location: Attacks give a Weakness
+(`weakness`), make each foe put a card of their choice from their hand on top of their deck (`topdeckHand`), put a
+starter from their pile on top (`topdeckStarter`), or turn over their top card. What still takes apart an engine (and
+knocks out a commander): Relic and The Anti-Monitor destroy any in play; Superboy-Prime
+destroys one at random; Relic's First Appearance knocks out every commander. The Super-Villains' First Appearances are
+unchanged (random discards among them). Thirteen Defenses: the six first ones, Romat-Ru, Undying Will (two), Laira,
+Osiris, Trickster and Sapphire Gaze (Green Lantern Ring and Indigo Tribe Staff went with the general cards, #307).
 
 ## Keywords
 
-- **Madness —** when this is discarded from your hand during your turn, this happens. Not from the deck.
-- **Rise.** On your turn, discard a card from your hand to play this from your discard pile; then it's destroyed.
-  Gentleman Ghost rises with no discard; Black Central Battery gives Rise to the cards in your pile costing 3 or less.
+- **Madness —** when this is discarded from your hand or the top of your deck during your turn, this happens (#306:
+  the deck too, the same effect). Never on a foe's turn.
+- **Undying.** Once each turn, you may play one card with Undying from your discard pile, as if it were in your hand
+  (#306, in Rise's place). It stays played; nothing is destroyed. Black Central Battery gives Undying to the cards in
+  your pile costing 3 or less.
 - **Fallen —** when this card is destroyed, this happens. On any turn; Power counts only on your own.
 - **Reborn —** when this card comes back from your Crypt (to your hand or the top of your deck), this happens.
 - **Surveil N.** Blackest Night's.
@@ -76,7 +104,7 @@ The Anti-Monitor destroy any in play; Superboy-Prime destroys one at random.
 - "Discarded two or more cards from your hand this turn" is plain wording on cards, not a keyword.
 
 Linger and Threshold were cut (#283). Ongoing is a frame, not a keyword: the card stays in front of you. Some have a
-button (an ability) in the in-play row: Book of Parallax (discard a card: +1, any number of times), Scythe of Nekron,
+button (an ability) in the in-play row: Book of Parallax (discard a card: +1, any number of times),
 Blood Altar, White Power Battery, Precognition, Zamaron, and the active commanders.
 
 ## Commanders (#283)
@@ -92,8 +120,8 @@ It's never a card of the deck: it scores nothing and doesn't count as destroyed 
 | --- | --- | --- | --- | --- |
 | Yellow | Psycho-Pirate | 3 | passive, both | each card you discard from your hand: a Hero +2, a Villain draws, any other +1 (three a turn) |
 | Yellow | Sinestro | 6 | passive, payoff | each Madness goes off twice |
-| Black | Hawkman | 4 | active, enabler | once a turn, rise a card without discarding |
-| Black | Black Hand | 7 | active, payoff | each turn, play one card of each type from your pile; then destroy them |
+| Black | Hawkman | 4 | passive, payoff | the first card played from your pile each turn: +2 Power (#306) |
+| Black | Black Hand | 7 | passive, payoff | play any number of Undying cards from your pile each turn (#306) |
 | Red | Mera, Red Lantern | 5 | active, both | once a turn: destroy a card in hand, gain one costing up to 2 more |
 | Red | The Black Racer | 6 | passive, payoff | each of your cards destroyed on your turn draws a card (three a turn) |
 | White | The Entity's Champion | 4 | active, enabler | once a turn: destroy a card in hand, one back from your Crypt |
@@ -107,8 +135,8 @@ It's never a card of the deck: it scores nothing and doesn't count as destroyed 
 
 - "Card types played" counts Heroes, Villains, Super Powers, Equipment and Locations, not starters or Weaknesses.
 - An Attack that destroys or bounces an Ongoing card picks one card among all the players hit, not one each.
-- Larfleeze and Agent Orange's gains are compulsory when the Line-Up has a card that fits (always a gain); so is Mera's.
-- A card played from a Crypt (Munk, Indigo-1, Nekron) is borrowed: it stays in that Crypt. Kyle Rayner's comes back
+- Agent Orange's gains are compulsory when the Line-Up has a card that fits (always a gain); so is Mera's.
+- A card played from a Crypt (Nekron) is borrowed: it stays in that Crypt. Kyle Rayner's comes back
   (its Reborn goes off) and is discarded with the turn's cards. Cards that stay in play (Locations, Ongoing cards) are
   never played from a pile or a Crypt.
 - Surveil puts back on top only cards still in the deck (#283: an Attack milling them while the answer was awaited left
@@ -123,16 +151,17 @@ It's never a card of the deck: it scores nothing and doesn't count as destroyed 
 - Rules: `src/utils/dc/wol.ts`, the interpreter (`runOps`, `runFoe`), the passives (`fire`), the commanders
   (`wolCallCost`, the `call:` ability, knocked out in `wolBuried`), the hooks base.ts calls (`wolDiscarded`,
   `wolBuried`, `wolDestroyed`, `wolPlayed`, `wolBegan`), the line-up moving on (`wolSweep`, `wolLineUpOrder`), the deal
-  (`wolSetup`), the abilities and the VP. `st.wol` marks the game. Rise and Surveil are Blackest Night's (bn.ts;
-  Hawkman's free rise is `hawkmanFree` there).
+  (`wolSetup`), the abilities (Undying: `wolUndyingLeft`, `wolUndyingCards`) and the VP. `st.wol` marks the game.
+  Surveil is Blackest Night's (bn.ts).
 - Tests: `src/utils/dc/wol.test.ts`, the keywords and frames, and 60 random full games with no card lost or copied.
   Balance is tuned by the user's own games (#283: no new tests asked for).
-- Lab situations 68–73 (`/#/dc-lab`): the lobby, the draft, Madness into Rise, Fallen into Reborn with an Attack on an
+- Lab situations 68–73 (`/#/dc-lab`): the lobby, the draft, Madness into Undying, Fallen into Reborn with an Attack on an
   Ongoing card, the line-up moving on, calling a commander.
 - Pictures: `tools/dc-art/prompts-wl.json` (a 1980s cosmic comic style, each Corps in its own light), two of each on
   ComfyUI (`node tools/dc-art/generate.mjs --set wl --variants 2 --one --skip-done`); the user picks. Picks in
   `tools/dc-art/picks-wl.txt`, made with `make-webp.py --set=wl $(cat tools/dc-art/picks-wl.txt)` (#284); a commander
-  reuses its hero's picture (the sheet's `aliases`). All 203 picked (#284).
+  reuses its hero's picture (the sheet's `aliases`). All 203 picked (#284). Glomulus's picture had orange bands baked
+  in top and bottom: trimmed by hand (#305), so rebuilding the picks needs it trimmed again.
 
 ## Screens: what's built and what waits on design
 

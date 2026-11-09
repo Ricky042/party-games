@@ -68,11 +68,11 @@ export const PILE_TYPES: CardType[] = ['hero', 'villain', 'superPower', 'equipme
 export const deliriumWords = (k: number) => (k >= 4 ? `✓ DELIRIUM ON · ${k} TYPES` : `${4 - k} MORE FOR DELIRIUM`)
 
 /** War of Light's RISE N › badge on the discard gauge (W6, as Round B's): violet, opening the pile; RISE 0 dashed. */
-function RiseBadge({ n }: { n: number }) {
+function RiseBadge({ n, word = 'RISE' }: { n: number; word?: string }) {
   return (
     <span style={{ marginLeft: 'auto', flex: 'none', height: 30, display: 'inline-flex', alignItems: 'center', gap: 3, padding: '0 7px', borderRadius: 15, fontFamily: font.display, fontSize: 14, letterSpacing: '.04em', whiteSpace: 'nowrap',
       ...(n ? { background: color.lantern, color: color.white, border: '2px solid ' + color.ink, boxShadow: '2px 2px 0 ' + color.ink } : { background: 'transparent', color: color.muted, border: '2px dashed ' + color.ink }) }}>
-      <RiseMark size={12} color={n ? color.white : color.muted} />{n ? `RISE ${n} ›` : 'RISE 0'}</span>
+      <RiseMark size={12} color={n ? color.white : color.muted} />{n ? `${word} ${n} ›` : `${word} 0`}</span>
   )
 }
 
@@ -80,6 +80,8 @@ function RiseBadge({ n }: { n: number }) {
  *  `delirium`: War of Light's gauge in Threshold's place: the seven card types, filled for each type in your pile,
  *  with its words above them and RISE N › beside them (README_ROUND_W.md W6). */
 export function PileRail(props: { discard: number; line: number; rise: number; crypt: number; onPile: () => void; onCrypt: () => void; delirium?: CardType[]
+  /** War of Light (#306): the badge's word, UNDYING in Rise's place */
+  riseWord?: string
   /** Round B 17a: The Unburied in your pile: a gold UNBURIED › on the gauge (it opens the pile, where TAKE › is) */
   unburied?: boolean
   /** Round B 15a: the Haunts in your Crypt: a ghost badge, N HAUNTS, which opens their list */
@@ -123,7 +125,7 @@ export function PileRail(props: { discard: number; line: number; rise: number; c
                 {PILE_TYPES.map(t => <span key={t + (types.includes(t) ? '+' : '-')} data-dc={'type:' + t} className={types.includes(t) ? 'dc-anim dc-pop dc-ease-snap' : undefined} style={{ display: 'inline-flex', ['--d' as string]: '160ms' } as React.CSSProperties}><TypeMark type={t} size={13} missing={!types.includes(t)} /></span>)}
               </span>
             </span>
-            <RiseBadge n={p.rise} />
+            <RiseBadge n={p.rise} {...(p.riseWord ? { word: p.riseWord } : {})} />
           </>
         ) : <Pips n={p.discard} line={p.line} small={tight} live />}
         <span key={on && flip?.on ? 'on' + flip.k : 'still'} className={on && flip?.on ? 'dc-anim dc-slam dc-ease-snap' : undefined}
@@ -163,6 +165,8 @@ export function DiscardSheet(p: {
   free?: (key: string) => boolean
   /** a card that can rise (its own Rise, or Central Power Battery's, #279); by default, the card's text */
   rises?: (key: string) => boolean
+  /** War of Light (#306): the cards are Undying, not Rise: free to play, `left` more this turn */
+  undying?: { left: number }
   onRise: (key: string) => void; onRead: (key: string) => void; onClose: () => void; onUndo?: () => void
 }) {
   const rise = p.cards.filter(c => (p.rises ? p.rises(c.key) : /\bRise\./.test(c.card.text) && (c.card.id.startsWith('bn') || c.card.id.startsWith('wl') || !!c.card.revised?.rise)))
@@ -219,7 +223,15 @@ export function DiscardSheet(p: {
                 )
               })}
             </> : null}
-            {rise.length ? <>
+            {rise.length && p.undying ? <>
+              {label(`UNDYING · ${rise.length}`, p.undying.left === Infinity ? 'Play any of them this turn' : p.undying.left > 0 ? `Play ${p.undying.left === 1 ? 'one' : p.undying.left} this turn, as if from your hand` : 'Played this turn · again next turn')}
+              {rise.map(c => (
+                <div key={c.key} style={{ height: rowH, flex: 'none', display: 'flex' }}>
+                  <CardFace card={c.card} variant="row" onPress={() => p.onRead(c.key)} style={{ flex: 1 }}
+                    {...(p.canRise ? { rise: { ready: p.undying!.left > 0, onPress: () => p.onRise(c.key), word: 'PLAY', note: 'free', off: 'used' } } : {})} />
+                </div>
+              ))}
+            </> : rise.length ? <>
               {label(`CAN RISE · ${rise.length}`, p.types ? 'Discard a card from your hand to play it' : 'Costs a card from your hand, not Power', !p.types)}
               {rise.map(c => (
                 <div key={c.key} style={{ height: rowH, flex: 'none', display: 'flex' }}>

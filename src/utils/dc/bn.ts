@@ -62,7 +62,6 @@ export const threshold = (st: DcState, pid: string) => P(st, pid).discard.length
  *  of Light, Black Central Battery does the same. */
 export const hasRise = (st: DcState, inst: string, pid?: string) => !!cardOf(inst).rise || (revisedIn(st) && !!BN_REVISED[baseId(inst)]?.rise)
   || (!!pid && !!st.bn && !!locationOf(st, pid, 'bnCentralBattery') && P(st, pid).discard.includes(inst) && cardOf(inst).cost <= 3)
-  || (!!pid && !!st.wol && !!locationOf(st, pid, 'wlBlackBattery') && P(st, pid).discard.includes(inst) && cardOf(inst).cost <= 3)
 
 /** Madness (#279): Blackest Night's own, and the revised base set's Arkham inmates. */
 const MADNESS = new Set(['bnBlackMask', 'bnSpectralChill', 'bnCountVertigo', 'bnMadHatter'])
@@ -105,12 +104,9 @@ export function bnDestroyed(st: DcState, pid: string, inst: string, from?: DcLog
   for (const l of inCrypt(st, pid, 'bnLostSoul')) if (l !== inst && first(st, 'h:' + l)) { gain(st, pid, 1); log(st, 'ongoing', pid, l) }
 }
 
-/** War of Light's Hawkman, a commander in play: the first card risen each turn needs no discard (#283). */
-export const hawkmanFree = (st?: DcState) => !!st?.wol && !!st.turn && !!st.players[st.turn.pid]
-  && P(st, st.turn.pid).locations.some(l => baseId(l) === 'wlcHawkman') && !mem(st, 'hawkRise')
 /** Gentleman Ghost rises without a discard (#276), and every card does while The Rising Dead's turn lasts (#279). */
 const FREE_RISE = new Set(['bnGentlemanGhost'])
-export const risesFree = (inst: string, st?: DcState) => FREE_RISE.has(baseId(inst)) || !!cardOf(inst).wl?.riseFree || (!!st && mem(st, 'freeRise') > 0) || hawkmanFree(st)
+export const risesFree = (inst: string, st?: DcState) => FREE_RISE.has(baseId(inst)) || (!!st && mem(st, 'freeRise') > 0)
 
 /** A card pid discarded from their hand on their turn (and, with Tomar-Re, one they surveilled away): The Creeper,
  *  Arkham Files. */

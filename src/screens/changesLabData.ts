@@ -37,6 +37,48 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
+    decision: 306, date: '2026-11-10', subject: 'War of Light, second playtest: Undying, Madness off the deck, cycle the Line-Up, gentler Attacks, more Defenses, TOP CARD! steady (#305, #306)',
+    changes: [
+      {
+        title: 'Undying',
+        was: 'Black’s Rise cost a card from your hand to play a card from your pile, and then the card was destroyed: paying twice for one card.',
+        what: 'Black is the Rework tab’s “your pile is your hand”: once each turn you may play one card with Undying from your discard pile, free, as if it were in your hand. It stays played and goes back to the pile at the end of the turn, ready again. Kid Eternity and Scythe of Nekron give a second, Necromancy and Black Hand no limit; Hawkman pays +2 for the first, The Lazarus Pit +1 for each.',
+        tries: [
+          { label: 'Madness into Undying', lab: 'dc', entry: 'wl-pile', look: 'Scar comes out of your pile with UNDYING! and stays on the table; Talia then gives 4. Open the pile: UNDYING · 1, played this turn.' },
+          { label: 'A foe’s Undying', lab: 'dc', entry: 'wl-into-crypt', look: 'Sam plays Scar from his pile: UNDYING! on the table, and the news says so.' },
+        ],
+      },
+      {
+        title: 'Madness off the top of your deck',
+        was: 'Madness went off only when the card was discarded from your hand; milled or surveiled away, it did nothing.',
+        what: 'On your own turn it goes off from your deck too, the same effect. Never on a foe’s turn: their Attacks that mill you give you nothing.',
+        tries: [{ label: 'Grundy mills two Madness cards', lab: 'dc', entry: 'wl-mill-madness', look: 'Grundy mills Fear Gas and Despotellis: both Madness go off (7 Power and a card). Then the pile: UNDYING · 2, PLAY on each.' }],
+      },
+      // #305, the same commit
+      {
+        title: 'Cycle the Line-Up',
+        was: 'The Line-Up moved on by one card a turn; you saw few cards a game.',
+        what: 'On the rack, once each turn: ↻ Cycle the Line-Up for 1 Power. All five go to the bottom of the main deck (CYCLED on each), five new come in; then it says cycled this turn ✓.',
+        tries: [{ label: 'Rack', lab: 'dc', entry: 'wl-lineup', look: 'The gold ↻ Cycle the Line-Up bar over the rows; tap it: five fly to the main deck, five new, 5 Power left, the bar says cycled ✓.' }],
+      },
+      {
+        title: 'TOP CARD! stays until it’s done',
+        was: 'An Attack turning over your top card flipped between TOP CARD! and the news of what happened to you, again and again.',
+        what: 'Once TOP CARDS! is up it stays (3.5 s or a tap); the news waits for it.',
+        tries: [{ label: 'Zilius Zox', lab: 'dc', entry: 'wl-zox', look: 'TAKE IT: TOP CARDS! once, steady; then YOU WERE HIT!.' }],
+      },
+      {
+        title: 'Gentler Attacks, more Defenses',
+        was: 'Most Attacks made you discard at random or destroyed your Ongoing cards; six Defenses in 200 cards.',
+        what: 'Those Attacks now give a Weakness, put a card from your hand back on top of your deck (you pick), or put a starter on top. Sixteen Defenses. TAKE IT says what the hit costs.',
+        tries: [
+          { label: 'Warth’s Staff', lab: 'dc', entry: 'wl-topdeck', look: 'INCOMING!: Trickster offered as a Defense, TAKE IT · A CARD BACK ON YOUR DECK; take it and pick a card.' },
+          { label: 'Knock out', lab: 'dc', entry: 'wl-knock', look: 'Now from The Spectre: the knock-out sheet as before.' },
+        ],
+      },
+    ],
+  },
+  {
     decision: 303, hash: '886b69f', date: '2026-11-08',
     subject: 'Playtest fixes, batch 2',
     changes: [

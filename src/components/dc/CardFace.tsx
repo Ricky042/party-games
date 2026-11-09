@@ -22,6 +22,8 @@ function Sides({ card, ink }: { card: CardFaceData; ink: string }) {
 }
 
 const hasRise = (card: CardFaceData) => (card.id.startsWith('bn') || card.id.startsWith('wl') || !!card.revised?.rise) && /\bRise\./.test(card.text);
+/** War of Light's Undying (#306, in Rise's place): it takes Rise's lantern tag and band, with its own word. */
+const hasUndying = (card: CardFaceData) => card.id.startsWith('wl') && /\bUndying\.$/.test(card.text);
 
 /** Blackest Night's revised base set (our own mark, the user's ask, #270): a lantern-violet corner folded down at the
  *  top right of the text, an ink crease, no words (tiles, rows, minis). */
@@ -89,7 +91,7 @@ export interface CardFaceProps {
   /** Mini: Blackest Night's RISE band above the name on a Rise card (default); off in the Crypt pickers. */
   riseBand?: boolean;
   /** Row: Blackest Night's RISE button (54, lantern, "pay 1 card"); dashed when there's no card to pay with. */
-  rise?: { ready: boolean; onPress: () => void };
+  rise?: { ready: boolean; onPress: () => void; word?: string; note?: string; off?: string };
   /** Row, War of Light's pile sheet: an ON strip (always on while it's in your pile, also an ON pill: W6c). */
   onStrip?: boolean;
   /** Mini: the name's size, for a mini smaller than 70 wide (the pile sheet's 50, W6c). */
@@ -205,7 +207,7 @@ export const withStays = (text: string) => text
  *  Attack:") is set off as at a line's start. */
 // War of Light's tags (README_ROUND_W.md W2): FALLEN, REBORN, TIDE N, DELIRIUM and STAYS, each a mark and a word; Tide
 // and Delirium turn gold with ✓ when met on your own hand.
-const BN_TOKEN = /(When you discard this from your hand,|Threshold —|Madness —|Haunt —|\bRise\.|[Ss]urveil \d\.?|\b(?:Attack|Defense|Ongoing):|Fallen —|Reborn —|Tide \d —|Delirium —|§ST§)/
+const BN_TOKEN = /(When you discard this from your hand,|Threshold —|Madness —|Haunt —|\bRise\.|\bUndying\.$|[Ss]urveil \d\.?|\b(?:Attack|Defense|Ongoing):|Fallen —|Reborn —|Tide \d —|Delirium —|§ST§)/
 function keywordTags(line: string, th?: CardFaceData['threshold'], met?: CardFaceData['wlMet']): React.ReactNode {
   if (!BN_TOKEN.test(line)) return line
   const tag = (bg: string, fg: string, extra: React.CSSProperties = {}): React.CSSProperties => ({
@@ -233,6 +235,7 @@ function keywordTags(line: string, th?: CardFaceData['threshold'], met?: CardFac
     if (part === 'Madness —') return <span key={i} style={tag(color.madness, color.white)}><MadnessMark size={11} /><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>MADNESS</span></span>
     if (part === 'Haunt —') return <span key={i} style={tag(color.lanternLight, color.ink, { boxShadow: 'inset 0 0 0 1.5px ' + color.ink })}><HauntMark size={11} /><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>HAUNT</span></span>
     if (part === 'Rise.') return <span key={i} style={tag(color.lantern, color.white)}><RiseMark size={10} />RISE</span>
+    if (part === 'Undying.') return <span key={i} style={tag(color.lantern, color.white)}><RiseMark size={10} />UNDYING</span>
     const word = (w: string) => <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{w}</span>
     const gold = tag(color.gold, color.ink, { boxShadow: 'inset 0 0 0 1.5px ' + color.ink })
     if (part === 'Fallen —') return <span key={i} style={tag(color.ink, color.white)}><FallenMark size={11} />{word('FALLEN')}</span>
@@ -263,7 +266,8 @@ function Reminders({ card }: { card: CardFaceData }) {
   if (/[Ss]urveil/.test(t)) lines.push(['Surveil N:', 'look at the top N cards of your deck. Put any into your discard pile, the rest back on top in any order.'])
   if (/Threshold/.test(t)) lines.push(['Threshold:', wl ? 'if your discard pile has more cards than your deck, this also happens.' : `if your discard pile has ${card.threshold?.line ?? 7} or more cards, this also happens.`])
   if (/\bRise\./.test(t)) lines.push(['Rise:', 'on your turn, discard a card from your hand to play this from your discard pile. Then destroy it.'])
-  if (/Madness —/.test(t)) lines.push(['Madness:', wl ? 'when this is discarded from your hand during your turn, this happens.' : 'when this is discarded from your hand or the top of your deck during your turn, this happens.'])
+  if (/\bUndying\.$/.test(t)) lines.push(['Undying:', 'once each turn, you may play one card with Undying from your discard pile, as if it were in your hand.'])
+  if (/Madness —/.test(t)) lines.push(['Madness:', 'when this is discarded from your hand or the top of your deck during your turn, this happens.'])
   if (/Fallen —/.test(t)) lines.push(['Fallen:', 'when this card is destroyed, this happens.'])
   if (/Reborn —/.test(t)) lines.push(['Reborn:', 'when this card comes back from your Crypt, this happens.'])
   if (/Tide \d —/.test(t)) lines.push(['Tide N:', 'if N or more cards went from your deck or your hand into your discard pile this turn, this also happens.'])
@@ -397,8 +401,8 @@ export function CardFace(p: CardFaceProps) {
               borderLeft: '2px ' + (p.rise.ready ? 'solid' : 'dashed') + ' ' + color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1,
               cursor: p.rise.ready ? 'pointer' : 'default', textAlign: 'center' }}>
             <RiseMark size={13} color={p.rise.ready ? color.white : color.ink} />
-            <span style={{ fontFamily: font.display, fontSize: 18, letterSpacing: '.04em', lineHeight: 1 }}>RISE</span>
-            <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 9, lineHeight: 1.05 }}>{p.rise.ready ? 'pay 1 card' : 'No card to pay with'}</span>
+            <span style={{ fontFamily: font.display, fontSize: 18, letterSpacing: '.04em', lineHeight: 1 }}>{p.rise.word ?? 'RISE'}</span>
+            <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 9, lineHeight: 1.05 }}>{p.rise.ready ? (p.rise.note ?? 'pay 1 card') : (p.rise.off ?? 'No card to pay with')}</span>
           </div>
         ) : p.seal ? (
           <div role="button" aria-label={(p.seal.on ? 'Picked to Seal: ' : 'Seal ') + card.name} aria-pressed={p.seal.on} onClick={ev => { ev.stopPropagation(); p.seal!.onPress(); }}
@@ -431,9 +435,9 @@ export function CardFace(p: CardFaceProps) {
           {back ? <Keyline /> : null}
           {card.revised ? <RevisedFold size={11} /> : null}
         </div>
-        {hasRise(card) && p.riseBand !== false ? (
+        {(hasRise(card) || hasUndying(card)) && p.riseBand !== false ? (
           <div style={{ flex: 'none', height: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 3, background: color.lantern, color: color.white, borderTop: '2px solid ' + L.edge,
-            fontFamily: font.body, fontWeight: 700, fontSize: 10, letterSpacing: '.06em' }}><RiseMark size={9} />RISE</div>
+            fontFamily: font.body, fontWeight: 700, fontSize: 10, letterSpacing: '.06em' }}><RiseMark size={9} />{hasUndying(card) ? 'UNDYING' : 'RISE'}</div>
         ) : null}
         <div style={{ flex: 'none', borderTop: '2px solid ' + L.edge, padding: '3px 4px', fontFamily: font.display, fontSize: p.nameSize ?? size.miniName, lineHeight: 0.98, color: back ? color.card : L.ink, ...(back ? { background: color.ink } : co ? { background: co.ground } : {}), ...(dark ? oneLine(card.name, '62px', size.miniName, 9) : {}) }}>{card.name}</div>
         {p.powerTag !== undefined ? <div style={{ color: color.ink, position: 'absolute', right: -2, top: 22, background: color.gold, border: '2px solid ' + color.ink, fontFamily: font.display, fontSize: 15, padding: '2px 5px 1px' }}>+{p.powerTag}</div> : null}

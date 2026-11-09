@@ -1039,6 +1039,8 @@ const RISEN_SITS = 520
  *  there and the destroy beat takes it to your Crypt. Someone else's, or with no pile on screen: RISE! on the table. */
 function riseBeat(b: Beat, e: DcMotionEntry, risenAt: Map<string, Box>) {
   const c = b.c, inst = e.card
+  // War of Light (#306): an Undying card says so; any other card played from a pile still RISE!
+  const word = inst && /\bUndying\.$/.test(c.face(inst).text) ? 'UNDYING!' : 'RISE!'
   const pile = c.prev.get(A.discard) ?? c.now.get(A.discard)
   const slot = overHand(c)
   if (inst && e.by === c.me && pile && slot) {
@@ -1051,7 +1053,7 @@ function riseBeat(b: Beat, e: DcMotionEntry, risenAt: Map<string, Box>) {
     b.ghost(0, 700, <Ring at={centre(pile)} size={90} tone="mystic" dur={480} />)
     b.ghost(120, 540, <FlyingCard card={c.face(inst)} variant="full" from={small(pile)} to={mid} mode="in" dur={520} lift={30} r0={-8} ease="out">{glow}</FlyingCard>)
     b.ghost(640, 680, <HeldCard card={c.face(inst)} variant="full" box={mid}>{glow}</HeldCard>)
-    b.ghost(600, 900, <Sfx text="RISE!" at={{ x: mid.x + mid.w, y: mid.y + 30 }} size={46} rb={-8} />)
+    b.ghost(600, 900, <Sfx text={word} at={{ x: mid.x + mid.w, y: mid.y + 30 }} size={46} rb={-8} />)
     b.ghost(1300, 460, <FlyingCard card={c.face(inst)} variant={variant} from={mid} to={slot} mode="in" dur={440} lift={0} ease="in" />)
     b.ghost(1740, 300, <HeldCard card={c.face(inst)} variant={variant} box={slot} squash>{glow}</HeldCard>)
     risenAt.set(inst, slot)
@@ -1060,7 +1062,7 @@ function riseBeat(b: Beat, e: DcMotionEntry, risenAt: Map<string, Box>) {
   const card = inst ? findPrefix(c.now, 'table:' + inst + '@')?.[1] : undefined
   if (!card) return 0
   b.ghost(0, 700, <Ring at={centre(card)} size={card.w * 1.6} tone="mystic" dur={480} />)
-  b.ghost(120, 900, <Sfx text="RISE!" at={top(card)} size={34} rb={-8} />)
+  b.ghost(120, 900, <Sfx text={word} at={top(card)} size={34} rb={-8} />)
   return 700
 }
 
@@ -1147,7 +1149,7 @@ function sweepBeat(b: Beat, e: DcMotionEntry) {
   const to = c.now.get(A.mainDeck) ?? c.now.get(A.kick)
   if (!from) return 0
   if (to) b.ghost(0, 520, <FlyingCard card={c.face(e.card)} variant={from.w > 150 ? 'row' : 'mini'} from={from} to={small(to)} mode="out" dur={480} lift={20} />)
-  b.ghost(0, 900, <FloatTag text="NEXT OUT" at={top(from)} dark />)
+  b.ghost(0, 900, <FloatTag text={e.by ? "CYCLED" : "NEXT OUT"} at={top(from)} dark />)
   return 520
 }
 

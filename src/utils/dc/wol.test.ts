@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { DcAnswer, DcPrompt, DcState } from '../../types/dc'
 import {
   activateDcAbility, answerDc, answerNext, buildDcPlayer, buildInitialDcState, buyCard, canAct, dcAbilities, endTurn, normalizeDc,
-  ownedCards, playCard, priceOf, scoresOf, setDcBaseOptions, setDcOptions, startDc, waitingOn,
+  ownedCards, playCard, priceOf, scoresOf, setDcBaseOptions, setDcOptions, startDc, waitingOn, wolCycle,
 } from '../dcLogic'
 import { dcCard, heroesIn } from '../../data/dcCards'
 import { WL_BACKS, WL_COMMANDERS, WL_HEROES, WL_MAIN_DECK, WL_SUPER_VILLAINS } from '../../data/dcWolCards'
@@ -65,17 +65,18 @@ function randomAnswer(pr: DcPrompt, r: () => number): DcAnswer {
 }
 
 describe('War of Light: the cards', () => {
-  it('ids start with wl and never repeat; 200 cards, 10 Super-Villains, 12 heroes each a commander, 9 Black Lantern backs (one front in each colour)', () => {
+  it('ids start with wl and never repeat; 177 cards (no general cards, #307), 10 Super-Villains, 12 heroes each a commander, 6 Black Lantern backs (one front in each main colour)', () => {
     const all = [...WL_MAIN_DECK, ...WL_BACKS, ...WL_SUPER_VILLAINS, ...WL_COMMANDERS]
     expect(new Set(all.map(c => c.id)).size).toBe(all.length)
     for (const c of all) expect(c.id.startsWith('wl')).toBe(true)
     expect(WL_SUPER_VILLAINS).toHaveLength(10)
     expect(WL_HEROES).toHaveLength(12)
     for (const h of WL_HEROES) expect(WL_COMMANDERS.some(c => c.id === h.cmd)).toBe(true)
-    expect(WL_BACKS).toHaveLength(9)
-    expect(new Set(WL_BACKS.map(b => dcCard(b.blFront!).wl!.colour)).size).toBe(9)
+    expect(WL_BACKS).toHaveLength(6)
+    expect(new Set(WL_BACKS.map(b => dcCard(b.blFront!).wl!.colour)).size).toBe(6)
     for (const b of WL_BACKS) expect(dcCard(b.blFront!).blBack).toBe(b.id)
-    expect(WL_MAIN_DECK.reduce((n, c) => n + c.copies, 0)).toBe(200)
+    expect(WL_MAIN_DECK.reduce((n, c) => n + c.copies, 0)).toBe(177)
+    expect(WL_MAIN_DECK.filter(c => ['orange', 'indigo', 'green'].includes(c.wl!.colour))).toEqual([])
   })
   it('every card that stays says so, and every keyword in the data is in the text', () => {
     for (const c of WL_MAIN_DECK) {
@@ -133,14 +134,22 @@ describe('War of Light: the keywords', () => {
     expect(power(st)).toBe(6)
     expect(st.players.p0.hand).toHaveLength(1)
   })
-  it('Madness: a card surveiled off the deck does not go off (from the hand only)', () => {
+  it('Madness: a card surveiled off the deck on your turn goes off too, the same effect (#306)', () => {
     let st = table(2, { p0: ['wlBlueRing#0'] })
     st.players.p0.deck = ['wlFearGas#0', 'punch#a', 'punch#b']
     st = playCard(st, 'p0', 'wlBlueRing#0')!
     st = answer(st, 'p0', { cards: ['wlFearGas#0', 'punch#a'] })
-    // two cards moved: Tide 3 not met; no Madness
-    expect(power(st)).toBe(0)
+    // two cards moved: Tide 3 not met; Fear Gas's Madness +3
+    expect(power(st)).toBe(3)
     expect(st.players.p0.discard).toContain('wlFearGas#0')
+  })
+  it('Madness: milled by a foe\'s Attack on their turn, it does not go off', () => {
+    let st = table(2, { p0: ['wlCaptainCold#0'] })
+    st.players.p1.deck = ['wlFearGas#1', 'wlDespotellis#1', 'punch#b']
+    st.players.p1.hand = []
+    st = playCard(st, 'p0', 'wlCaptainCold#0')!
+    expect(st.players.p1.discard).toEqual(expect.arrayContaining(['wlFearGas#1', 'wlDespotellis#1']))
+    expect(st.players.p1.hand).toHaveLength(0)
   })
   it('Fallen: Blood Rage destroys Dex-Starr from the hand: +1, +2 for the destroy, +3 for Dex-Starr; it goes to the Crypt', () => {
     let st = table(2, { p0: ['wlBloodRage#0', 'wlDexStarr#0'] })
@@ -172,22 +181,70 @@ describe('War of Light: the keywords', () => {
     // Jason Todd, two from Reborn, one from The Life Entity
     expect(st.players.p0.hand).toHaveLength(4)
   })
-  it('Rise: discard a card to play it from the pile; then it is destroyed into the Crypt', () => {
+  it('Undying: one a turn from the pile, free, as if from the hand; it stays played, nothing is destroyed (#306)', () => {
     let st = table(2, { p0: ['punch#x'] })
-    st.players.p0.discard = ['wlUndyingWill#0']
-    const rise = dcAbilities(st, 'p0').find(a => a.key === 'rise:wlUndyingWill#0')!
-    expect(rise.ready).toBe(true)
-    st = activateDcAbility(st, 'p0', rise.key)!
-    expect(st.players.p0.crypt).toEqual(['wlUndyingWill#0'])
-    expect(st.players.p0.discard).toEqual(['punch#x'])
-    expect(st.players.p0.hand).toHaveLength(1)
+    st.players.p0.discard = ['wlScar#0', 'wlBlackRing#0', 'punch#y']
+    const keys = dcAbilities(st, 'p0').map(a => a.key).filter(k => k.startsWith('undying:'))
+    expect(keys).toEqual(['undying:wlScar#0', 'undying:wlBlackRing#0'])
+    st = activateDcAbility(st, 'p0', 'undying:wlScar#0')!
+    expect(power(st)).toBe(3)
+    expect(st.turn!.played).toContain('wlScar#0')
+    expect(st.players.p0.discard).toEqual(['wlBlackRing#0', 'punch#y'])
+    expect(st.players.p0.crypt ?? []).toEqual([])
+    expect(st.players.p0.hand).toEqual(['punch#x'])
+    // one a turn
+    expect(dcAbilities(st, 'p0').some(a => a.key.startsWith('undying:'))).toBe(false)
+    expect(activateDcAbility(st, 'p0', 'undying:wlBlackRing#0')).toBeNull()
   })
-  it('Talia pays off a card played from the pile; Gentleman Ghost rises with no discard', () => {
+  it('Talia pays off a card played from the pile; Gentleman Ghost draws from it', () => {
     let st = table(2, { p0: ['wlTalia#0'] })
     st.players.p0.discard = ['wlGentlemanGhost#0']
-    st = activateDcAbility(st, 'p0', 'rise:wlGentlemanGhost#0')!
+    st = activateDcAbility(st, 'p0', 'undying:wlGentlemanGhost#0')!
+    expect(st.players.p0.hand).toHaveLength(2)
     st = playCard(st, 'p0', 'wlTalia#0')!
-    expect(power(st)).toBe(2 + 4)
+    expect(power(st)).toBe(1 + 4)
+  })
+  it('Undying: Kid Eternity gives a second; Necromancy and Black Hand no limit; Scythe one more each turn', () => {
+    let st = table(2, { p0: ['wlKidEternity#0'] })
+    st.players.p0.discard = ['wlScar#0', 'wlBlackRing#0', 'wlBlackRing#1']
+    st = activateDcAbility(st, 'p0', 'undying:wlScar#0')!
+    st = playCard(st, 'p0', 'wlKidEternity#0')!
+    st = activateDcAbility(st, 'p0', 'undying:wlBlackRing#0')!
+    expect(power(st)).toBe(3 + 2 + 2)
+    expect(activateDcAbility(st, 'p0', 'undying:wlBlackRing#1')).toBeNull()
+
+    st = table(2, { p0: ['wlNecromancy#0'] })
+    st.players.p0.discard = ['wlScar#0', 'wlBlackRing#0', 'wlBlackRing#1']
+    st = playCard(st, 'p0', 'wlNecromancy#0')!
+    for (const c of ['wlScar#0', 'wlBlackRing#0', 'wlBlackRing#1']) st = activateDcAbility(st, 'p0', 'undying:' + c)!
+    expect(power(st)).toBe(1 + 3 + 2 + 2)
+
+    st = table(2, {}, { p0: 'wlhBlackHand' })
+    st.players.p0.locations = ['wlcBlackHand#p0']
+    st.players.p0.discard = ['wlScar#0', 'wlBlackRing#0']
+    st = activateDcAbility(st, 'p0', 'undying:wlScar#0')!
+    st = activateDcAbility(st, 'p0', 'undying:wlBlackRing#0')!
+    expect(power(st)).toBe(5)
+
+    st = table(2, {})
+    st.players.p0.locations = ['wlScythe#0']
+    st.players.p0.discard = ['wlScar#0', 'wlBlackRing#0', 'wlBlackRing#1']
+    st = activateDcAbility(st, 'p0', 'undying:wlScar#0')!
+    st = activateDcAbility(st, 'p0', 'undying:wlBlackRing#0')!
+    expect(dcAbilities(st, 'p0').some(a => a.key.startsWith('undying:'))).toBe(false)
+  })
+  it('Undying: Black Central Battery gives it to cards costing 3 or less; William Hand counts them; Lazarus Pit and Hawkman pay', () => {
+    let st = table(2, { p0: ['wlWilliamHand#0'] }, { p0: 'wlhHawkman' })
+    st.players.p0.locations = ['wlBlackBattery#0', 'wlLazarusPit#0', 'wlcHawkman#p0']
+    st.players.p0.discard = ['wlFearGas#0', 'punch#y', 'wlScar#0', 'wlArkillo#0']
+    const keys = dcAbilities(st, 'p0').map(a => a.key).filter(k => k.startsWith('undying:'))
+    expect(keys).toEqual(['undying:wlFearGas#0', 'undying:punch#y', 'undying:wlScar#0'])
+    // William Hand: +2, and Fear Gas, Punch, Scar (3, the most)
+    st = playCard(st, 'p0', 'wlWilliamHand#0')!
+    expect(power(st)).toBe(5)
+    // Scar from the pile: +3, Lazarus Pit +1, Hawkman +2 (the first)
+    st = activateDcAbility(st, 'p0', 'undying:wlScar#0')!
+    expect(power(st)).toBe(5 + 3 + 1 + 2)
   })
   it('Tide: a card discarded from the hand counts with the cards milled; Kryb discards one, Rising Hope mills two, Tide 3 +3', () => {
     let st = table(2, { p0: ['wlKryb#0', 'wlRisingHope#0'] })
@@ -227,14 +284,32 @@ describe('War of Light: Ongoing cards, Attacks, Defenses, Super-Villains', () =>
     expect(st.players.p0.crypt).toEqual(['wlArkillo#0'])
     expect(dcAbilities(st, 'p0').find(a => a.key === 'use:wlBloodAltar#0')!.ready).toBe(false)
   })
-  it('Atrocitus destroys an Ongoing card a foe has in play; it goes to their Crypt', () => {
-    let st = table(2, { p0: ['wlAtrocitus#0'] })
+  it('Relic destroys an Ongoing card a foe has in play; it goes to their Crypt', () => {
+    let st = table(2, { p0: ['wlSvRelic#0'] })
     st.players.p1.locations = ['wlQward#0']
-    st = playCard(st, 'p0', 'wlAtrocitus#0')!
+    st = playCard(st, 'p0', 'wlSvRelic#0')!
     for (let i = 0; i < 4 && waitingOn(st).length; i++) st = answerNext(st, pr => ({ cards: pr.kind === 'defend' ? [] : [pr.cards[0]] }))!
     expect(st.players.p1.locations).toEqual([])
     expect(st.players.p1.crypt).toEqual(['wlQward#0'])
     expect(power(st)).toBe(3)
+  })
+  it('Warth\'s Staff (2026-11-10): each foe puts a card of their choice from their hand on top of their deck', () => {
+    let st = table(3, { p0: ['wlWarthStaff#0'], p1: ['punch#a', 'wlKryb#0'], p2: ['vulnerability#b'] })
+    st = playCard(st, 'p0', 'wlWarthStaff#0')!
+    for (let i = 0; i < 8 && waitingOn(st).length; i++) {
+      st = answerNext(st, (pr, pid) => ({ cards: pr.kind === 'defend' ? [] : pr.text?.includes('top of your deck') ? [pid === 'p1' ? 'wlKryb#0' : pr.cards[0]] : [] }))!
+    }
+    expect(st.players.p1.hand).toEqual(['punch#a'])
+    expect(st.players.p1.deck[0]).toBe('wlKryb#0')
+    expect(st.players.p2.hand).toEqual([])
+    expect(st.players.p2.deck[0]).toBe('vulnerability#b')
+  })
+  it('Mongul (2026-11-10): an empty hand no longer pays; two discards give +1', () => {
+    let st = table(2, { p0: ['wlMongul#0'] })
+    st = playCard(st, 'p0', 'wlMongul#0')!
+    for (let i = 0; i < 4 && waitingOn(st).length; i++) st = answerNext(st, () => ({ cards: [] }))!
+    expect(power(st)).toBe(3)
+    expect(st.players.p1.discard.some(c => c.startsWith('weakness'))).toBe(true)
   })
   it('Red Lantern Oath avoids an Attack, is destroyed, and its Fallen draws a card', () => {
     let st = table(2, { p0: ['wlArkillo#0'], p1: ['wlRedOath#0', 'punch#h'] })
@@ -265,6 +340,21 @@ describe('War of Light: Ongoing cards, Attacks, Defenses, Super-Villains', () =>
     for (const c of stay) expect(st.lineUp).toContain(c)
     expect(st.lineUp).not.toContain(oldest)
     expect(st.log.some(e => e.kind === 'sweep' && e.card === oldest)).toBe(true)
+  })
+  it('cycling the Line-Up (2026-11-10): 1 Power, all five to the bottom of the main deck, five new, once a turn', () => {
+    let st = table(2, {})
+    expect(wolCycle(st, 'p0')).toBeNull()
+    st.turn!.power = 3
+    const old = [...st.wlOrder!]
+    const next = st.mainDeck.slice(0, 5)
+    const size = st.mainDeck.length
+    st = wolCycle(st, 'p0')!
+    expect(power(st)).toBe(2)
+    expect(st.lineUp.filter(Boolean).sort()).toEqual([...next].sort())
+    expect(st.mainDeck.slice(-5)).toEqual(old)
+    expect(st.mainDeck).toHaveLength(size)
+    expect(wolCycle(st, 'p0')).toBeNull()
+    expect(wolCycle(st, 'p1')).toBeNull()
   })
   it('the line-up moves on through a save and a reload', () => {
     const st = table(2, {})
