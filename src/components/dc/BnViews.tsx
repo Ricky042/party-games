@@ -498,6 +498,9 @@ export function CryptPickerView(p: {
   onLook?: () => void
   /** take back the card that asks */
   onUndo?: () => void
+  /** War of Light's Resurrect (#310): the button's verb in PLAY's place, and a way to take nothing (it's "may") */
+  verb?: string
+  onSkip?: () => void
 }) {
   // the cards fill their stone (the user: "take up more of the crypt"): sized from the room a stone's fan has, measured
   const yard = useRef<HTMLDivElement>(null)
@@ -556,9 +559,10 @@ export function CryptPickerView(p: {
   const chosen = p.stones.flatMap(s => s.cards.filter(c => p.selected.includes(c.key)).map(c => ({ c, s })))
   // design 12: on a short phone the yard becomes shelves
   const shelves = viewH() < 700
+  const verb = p.verb ?? 'PLAY'
   const go = chosen.length === 1
-    ? `PLAY ${chosen[0].c.card.name.toUpperCase()} · ${chosen[0].s.you ? 'YOUR' : chosen[0].s.name.toUpperCase() + '’S'} CRYPT`
-    : chosen.length === 2 && (chosen[0].c.card.name + chosen[1].c.card.name).length <= 22 ? `PLAY ${chosen[0].c.card.name.toUpperCase()} + ${chosen[1].c.card.name.toUpperCase()}` : `PLAY ${chosen.length} CARDS`
+    ? `${verb} ${chosen[0].c.card.name.toUpperCase()} · ${chosen[0].s.you ? 'YOUR' : chosen[0].s.name.toUpperCase() + '’S'} CRYPT`
+    : chosen.length === 2 && (chosen[0].c.card.name + chosen[1].c.card.name).length <= 22 ? `${verb} ${chosen[0].c.card.name.toUpperCase()} + ${chosen[1].c.card.name.toUpperCase()}` : `${verb} ${chosen.length} CARDS`
   // SPEC §5: PLAY sends the chosen cards up to your table (420 In), then answers
   const [leaving, setLeaving] = useState(false)
   const playNow = () => {
@@ -574,9 +578,9 @@ export function CryptPickerView(p: {
         {leaving ? null : <ChoicePills dark onLook={p.onLook} onUndo={p.onUndo} />}
         {/* Round A's choice banner (design 12): what to do, the count, the rule; the card that asks on the corner */}
         <div style={{ flex: 'none', position: 'relative', display: 'flex', flexDirection: 'column', gap: 3, padding: '10px 96px 10px 0', minHeight: shelves ? 84 : 100, justifyContent: 'center' }}>
-          <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12, letterSpacing: '.05em' }}>{p.max > 1 ? `PLAY UP TO ${p.max} FROM ANY CRYPT` : 'PLAY 1 FROM ANY CRYPT'}</span>
+          <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12, letterSpacing: '.05em' }}>{p.verb ? `${p.verb} 1 FROM A CRYPT · INTO YOUR HAND` : p.max > 1 ? `PLAY UP TO ${p.max} FROM ANY CRYPT` : 'PLAY 1 FROM ANY CRYPT'}</span>
           <span style={{ fontFamily: font.display, fontSize: shelves ? 28 : 34, lineHeight: 1, letterSpacing: '.03em', color: color.gold }}>{p.selected.length} OF {p.max}</span>
-          <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 11.5, color: color.mutedOnInk }}>{p.rule} · {p.max > 1 ? 'they go' : 'it goes'} back after</span>
+          <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 11.5, color: color.mutedOnInk }}>{p.rule}{p.verb ? '' : ` · ${p.max > 1 ? 'they go' : 'it goes'} back after`}</span>
           <button type="button" onClick={p.onRead} aria-label={'Read ' + p.source.name} style={{ position: 'absolute', right: 2, top: 4, padding: 0, border: 0, background: 'none', cursor: 'pointer', transform: 'rotate(4deg)' }}>
             <CardFace card={p.source} variant="mini" riseBand={false} nameSize={12.5} style={{ width: shelves ? 62 : 72, height: shelves ? 80 : 94, boxShadow: '3px 3px 0 #000' }} />
           </button>
@@ -672,7 +676,7 @@ export function CryptPickerView(p: {
           <div aria-hidden style={{ position: 'absolute', left: -12, right: -12, bottom: -6, height: 10, background: 'radial-gradient(rgba(246,238,219,.18) 1px, transparent 1.4px) 0 0/5px 5px, #1b140f', borderTop: '2px solid #000' }} />
         </div>
         <BottomBar>
-          {chosen.length ? <PrimaryButton onPress={playNow}>{go}</PrimaryButton> : <WaitingButton>{p.waiting}</WaitingButton>}
+          {chosen.length ? <PrimaryButton onPress={playNow}>{go}</PrimaryButton> : p.onSkip ? <SecondaryButton onPress={p.onSkip}>{p.waiting}</SecondaryButton> : <WaitingButton>{p.waiting}</WaitingButton>}
         </BottomBar>
       </DcFrame>
     </div>
@@ -682,7 +686,7 @@ export function CryptPickerView(p: {
 /** The Black Lantern flip on the owner's phone (frame 6a, SPEC §5): a takeover on black-and-violet rays; the front
  *  turns over to its Black Lantern side, BLACK LANTERN! slams, the two tags say what it was and where it's gone. It
  *  stays until TO YOUR HAND is pressed (the user's call: design had it close itself after 3.4 s). */
-export function BlackLanternView(p: { front: CardFaceData; back: CardFaceData; caption: string; onDone: () => void }) {
+export function BlackLanternView(p: { front: CardFaceData; back: CardFaceData; caption: string; onDone: () => void; toPile?: boolean }) {
   const w = Math.min(290, viewW() - 64)
   const pill = (bg: string, fg: string): React.CSSProperties => ({ display: 'inline-flex', alignItems: 'center', gap: 5, height: 30, padding: '0 12px', borderRadius: 15,
     background: bg, color: fg, border: '2px solid ' + color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 12.5, whiteSpace: 'nowrap' })
@@ -711,9 +715,9 @@ export function BlackLanternView(p: { front: CardFaceData; back: CardFaceData; c
           <span className="dc-anim dc-rise dc-ease-out" style={{ ...pill(color.card, color.ink), ['--d' as string]: '200ms', ['--t' as string]: '1160ms' } as React.CSSProperties}>
             <TypeMark type={p.front.type} size={13} />WAS · {p.front.name}, {p.front.type === 'hero' ? 'Hero' : 'Villain'}</span>
           <span className="dc-anim dc-rise dc-ease-out" style={{ ...pill(color.lantern, color.white), ['--d' as string]: '200ms', ['--t' as string]: '1220ms' } as React.CSSProperties}>
-            <TwoSidesMark size={13} color={color.white} />NOW · in your hand</span>
+            <TwoSidesMark size={13} color={color.white} />NOW · in your {p.toPile ? 'discard pile' : 'hand'}</span>
         </div>
-        <BottomBar><PrimaryButton onPress={p.onDone}>TO YOUR HAND</PrimaryButton></BottomBar>
+        <BottomBar><PrimaryButton onPress={p.onDone}>{p.toPile ? 'TO YOUR DISCARD PILE' : 'TO YOUR HAND'}</PrimaryButton></BottomBar>
       </DcFrame>
     </div>
   )

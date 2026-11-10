@@ -4,7 +4,7 @@ The short, current picture. Standing rules and the map of the other docs are in 
 in `docs/games/`; the history is in `docs/decisions.md`. Keep this file under a page: when something here is done,
 remove it rather than adding to it.
 
-Last updated 2026-11-04.
+Last updated 2026-11-11.
 
 ## The games
 
@@ -79,7 +79,8 @@ Built 2026-11-04 from the user's build spec (`docs/data/rework/build-spec.pdf`);
 
 ## Most recent work
 
-- **2026-11-10:** War of Light, second playtest (#305): Cycle the Line-Up (1 Power, once a turn), no random-discard or engine-breaking Attacks, 16 Defenses, Mongul and Glomulus nerfed, TOP CARD! steady; the set artifact is now https://claude.ai/artifact/3sARj9cqDHgmgw53kNXPvG. Then (#306) Undying in Rise's place (the Rework tab's Black, live) and Madness off the deck too, on your own turn. Then (#307) the general cards cut: 177 cards, six colours. Then (#308) Victory Points for 3 Power in the Kicks' place, two Line-Up cards out a turn, two of a colour at most; and the whole set reworked in the artifact's Rework tab (Red Devour, White Resurrect, Dredge on Black, Red and White, two Black Lantern cards a colour with Evolve, Fallen and Reborn cut, keywords 11–13 copies each, commanders retuned). Next: the user reviews the Rework tab; then build it (Devour, Resurrect, Dredge, Evolve; Dredge changes the draw, so ask design for its choice); playtest.
+- **2026-11-11:** War of Light: the whole-set rework is built (#310): Devour, Resurrect, Dredge, Tithe, eighteen Black Lantern cards with Evolve, the commanders retuned, the review's verdicts applied; the new tags and Dredge's question are our own, no design round; lab situations 71, 74, 88, 89; the artifact's Rework tab is retired (its "This patch" lists every change). Next: play it on phones (Dredge's question at the end of a turn, and how often it asks, above all); the user rules on Martian Manhunter's Adjust and reviews White, Blue and Violet; then design's round for the #310 screens.
+- **2026-11-10:** War of Light, second playtest (#305): Cycle the Line-Up (1 Power, once a turn), no random-discard or engine-breaking Attacks, 16 Defenses, Mongul and Glomulus nerfed, TOP CARD! steady; the set artifact is now https://claude.ai/artifact/3sARj9cqDHgmgw53kNXPvG. Then (#306) Undying in Rise's place (the Rework tab's Black, live) and Madness off the deck too, on your own turn. Then (#307) the general cards cut: 177 cards, six colours. Then (#308) Victory Points for 3 Power in the Kicks' place, two Line-Up cards out a turn, two of a colour at most; and the whole set reworked in the artifact's Rework tab (Red Devour, White Resurrect, Dredge on Black, Red and White, two Black Lantern cards a colour with Evolve, Fallen and Reborn cut, keywords 11–13 copies each, commanders retuned). Built in #310.
 - **2026-11-08:** Playtest fixes, batch 2 (#303): the strip, vote kick, aimed Attacks, In play tab, the news sheet's top, Zox, Corps colours.
 - **2026-11-08:** Playtest fixes, batch 1 (#302): the Line-Up moves every turn, tax +1, "may" destroys, Play all, Delirium on the player sheet, Krona's First Appearance readable, chat, log, draft names.
 - **2026-11-08:** The DC pass is finished (#301): 15d, Reborn and RESTORED!, Fallen logged. Next: play it on phones.
@@ -111,7 +112,7 @@ Built 2026-11-04 from the user's build spec (`docs/data/rework/build-spec.pdf`);
 - **2026-11-06:** DC: Blackest Night's full set list at `/#/bn-set` (from the changes lab): every card revised, new or as printed (#271).
 - **2026-11-07:** DC: Blackest Night built around its decks (#279): Madness, Haunt, Ongoing cards of every type with buttons, 28 new cards, three heroes, every base card in a lane; balance checked in the workbook. Next: send docs/briefs/dc-design-pass.md to Claude Design (the design pass for every stand-in screen and the new rules); play it on phones; pictures for the new cards and heroes.
 - **2026-11-07:** DC: keyword tags centred on their line, the emote hold no longer shuts the picker as you let go, the Super-Villain reveal's OK works on a PC (#278).
-- **2026-11-07:** DC: Brainiac's swap says whose card came back or went where; the Crypt picker fits one screen with no sideways scrolling (#277). The full card list with the graveyard counted is a public artifact (https://claude.ai/artifact/8bkpwpWdZXYVxhRterauNw).
+- **2026-11-07:** DC: Brainiac's swap says whose card came back or went where; the Crypt picker fits one screen with no sideways scrolling (#277). The full card list with the graveyard counted is a public artifact (https://claude.ai/artifact/Ya7gibRev5uRwXPsT5TBj4).
 - **2026-11-07:** DC: Blackest Night patch #276: Rise to the Crypt or the bottom of the deck (your pick), Gentleman Ghost, Resurrection, Hawkman and The Black Racer buffed, Cyborg nerfed when revised. Next: play it on phones.
 - **2026-11-06:** DC: Blackest Night games revise half the base set (26 cards, three First Appearances) so a card that fits your hero's lane beats the biggest card; J'onn nerfed, Doomsday Rises, Locations +2 on the third; every discard an attack forces is random; our own REVISED mark; the lobby picks REVISED or PRINTED base cards (#270). Next: play it on phones and tune.
 - **2026-11-06:** DC: Blackest Night: Rise shown step by step (pile, hand, table, Crypt), Surveil's flight into the pile redone, Book of the Black's Crypt cards bigger on short phones (#269).
@@ -189,7 +190,7 @@ Built 2026-11-04 from the user's build spec (`docs/data/rework/build-spec.pdf`);
 - 7 Wonders Duel: four rules decisions and most card data against the rulebook (`docs/games/duel.md`, "Open"); away and reconnect on two real phones.
 - Harmonies: re-measure the Hard bot since the river rule changed (#99).
 - The app's self-update (#100) can't be tested locally; watch it on the next deploy.
-- Issues no longer fix themselves: approve one in the app (Development tools › Issues › Approve fix, needs `ISSUE_APPROVE_PASSWORD` set on Vercel), with the `approved` label or with a `/fix` comment (#242). Held dependency majors (Firebase 13, React 19, Vite 8, Tailwind 4, TypeScript 7, ESLint 10, react-router 7) each need their own branch and testing (#243).
+- Issues no longer fix themselves: approve one in the app (Development tools › Issues › Approve fix; `ISSUE_APPROVE_PASSWORD` is set on Vercel), with the `approved` label or with a `/fix` comment (#242). The first real in-app approval is still to be seen working. Dependabot no longer proposes majors (#250); Firebase 13, React 19, Vite 8, Tailwind 4, TypeScript 7, ESLint 10 and react-router 7 each need their own branch and testing (#243).
 
 ### To build
 

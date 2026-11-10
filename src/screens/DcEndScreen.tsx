@@ -39,7 +39,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
   const { dcGameState: gs, myPlayerId: me, dcAmHost, updateRoomPaths, leaveGame, closeRoom } = game
   // the faces read the revised base set in a Blackest Night game (data/dcBnRevised.ts)
   setRevisedView(revisedIn(gs))
-  setWolView(!!gs?.wol)
+  setWolView(!!gs?.wol, gs?.wlEvolve)
   const [confirming, setConfirming] = useState<'leave' | 'close' | null>(null)
   // table talk plays on here too, over the final count (final_A/dc-chat §2): received only, the strip isn't drawn
   const talk = useTableTalk({ talk: game.dcTalk, me, turn: '', chatOnScreen: false, noTip: true })

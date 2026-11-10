@@ -37,7 +37,40 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 308, date: '2026-11-10', subject: 'War of Light: Victory Points for 3 Power, two Line-Up cards out a turn, two of a colour at most (#308)',
+    decision: 310, date: '2026-11-11', subject: 'War of Light: the whole-set rework built: Devour, Resurrect, Dredge, Tithe, Black Lantern cards with Evolve (#310)',
+    changes: [
+      {
+        title: 'Devour and Resurrect, in Fallen’s and Reborn’s place',
+        was: 'Red’s cards wanted to be destroyed (Fallen) and White’s to come back from your own Crypt (Reborn): two colours that needed each other to do anything.',
+        what: 'Devour N: you may destroy a card from your hand or discard pile; if it cost N or more, the effect happens. Resurrect N: you may put a card costing N or less from any player’s Crypt into your hand; a foe’s goes back to their Crypt at the end of your turn. Resurrect asks in the Crypt yard, every player’s Crypt on one screen, with TAKE NOTHING.',
+        tries: [
+          { label: 'Devour into Resurrect', lab: 'dc', entry: 'wl-crypt', look: 'Blood Rage: DEVOUR, hand or pile. It eats Bleez (cost 4): 4 Power. White Light opens the Crypts: Jason Todd can be taken, Bleez is greyed (costs 4). Then Relic.' },
+          { label: 'The tags', lab: 'dc', entry: 'wl-tags', look: 'DEVOUR 1 on Dex-Starr, RESURRECT 2 on Jason Todd, DREDGE 2 and a gold ✓ TITHE 8 on Skallox. Tap a card: its reminder lines.' },
+        ],
+      },
+      {
+        title: 'Black Lantern cards and Evolve',
+        was: 'Six heroes flipped into your hand when destroyed, and came back from the Crypt as the hero again.',
+        what: 'Three cards in every colour have a Black Lantern side. The front, destroyed, flips into your discard pile. The Black Lantern side, destroyed, goes to your Crypt with an Evolve counter (up to 5); Resurrect brings it back still Black Lantern, EVOLVE N on its face, and its text counts them.',
+        tries: [{ label: 'Dies twice', lab: 'dc', entry: 'wl-evolve', look: 'Hawk eats Firestorm: BLACK LANTERN!, TO YOUR DISCARD PILE (tap it). Ice eats that side from the pile: Crypt 1. Brightest Day: the yard, Black Lantern Firestorm in yours, Razer in Sam’s. It comes back and plays for 3: 11 Power. Read it on the table: EVOLVE 1.' }],
+      },
+      {
+        title: 'Dredge and Tithe',
+        was: 'Nothing got the first cards into a Crypt but an outlet in your hand, and nothing counted what was in it but Light of Life.',
+        what: 'Dredge N: before any draw you’re asked; a Dredge card in your pile may come back in a drawn card’s place, and the top N cards of your deck are destroyed into your Crypt. Asked before the five at the end of your turn too. Tithe N: if your Crypt’s cards cost N or more in all, this also happens.',
+        tries: [{ label: 'Dredge', lab: 'dc', entry: 'wl-dredge', look: 'Soranik’s draw: DREDGE · BACK TO YOUR HAND, Skallox from your pile; Crypt 2. Then press END TURN yourself (RACK first): asked again, 0 OF 2, Veon and Skallox; Dredge none draws five.' }],
+      },
+      {
+        title: 'Commanders and cards retuned',
+        was: 'Psycho-Pirate paid three ways by card type; Mera, Kyle and Aquaman each ran an engine of their own.',
+        what: 'Psycho-Pirate +1 for the first two discards; Mera makes Devour need 2 less; Kyle pays each Resurrect; Aquaman’s Tide counts two more; The Entity’s Champion Resurrects 3. The review’s nerfs and buffs are in, and no card is worth VP by a count any more. The full list is This patch in the set’s artifact.',
+        tries: [{ label: 'Calling one', lab: 'dc', entry: 'wl-commander', look: 'Psycho-Pirate called for 3; Kryb discards Despotellis: its Madness, and +1 from Psycho-Pirate.' }],
+        links: [{ label: 'The whole set', href: 'https://claude.ai/artifact/3sARj9cqDHgmgw53kNXPvG', look: 'This patch, at the top: every change. Every card: filter Devour, Resurrect, Dredge or Tithe.' }],
+      },
+    ],
+  },
+  {
+    decision: 308, hash: '87ac3f9', date: '2026-11-10', subject: 'War of Light: Victory Points for 3 Power, two Line-Up cards out a turn, two of a colour at most (#308)',
     changes: [
       {
         title: 'Buy Victory Points',

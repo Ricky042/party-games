@@ -79,18 +79,20 @@ td .who { display: inline-flex; align-items: center; gap: 8px; font-weight: 600 
 .item .pic img { width: 100%; height: 100%; object-fit: cover; display: block }
 .verdict { display: flex; flex-direction: column; gap: 6px; border-top: 1px dashed var(--rule); padding-top: 8px; margin-top: 2px }
 .vrow { display: flex; gap: 6px }
-.vbtn { flex: 1; font: inherit; font-size: 13px; font-weight: 700; min-height: 36px; border-radius: 6px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); cursor: pointer }
+.vbtn { flex: 1; white-space: nowrap; padding: 0 4px; font: inherit; font-size: 13px; font-weight: 700; min-height: 36px; border-radius: 6px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); cursor: pointer }
 .vbtn.buff[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff }
 .vbtn.leave[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg) }
 .vbtn.nerf[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff }
+.vbtn.adjust[aria-pressed="true"] { background: var(--violet); border-color: var(--violet); color: #fff }
 .verdict textarea { font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); resize: vertical; min-height: 34px; width: 100% }
 .item:has(.verdict[data-verdict="buff"]) { box-shadow: inset 4px 0 0 var(--green) }
 .item:has(.verdict[data-verdict="nerf"]) { box-shadow: inset 4px 0 0 var(--red) }
+.item:has(.verdict[data-verdict="adjust"]) { box-shadow: inset 4px 0 0 var(--violet) }
 .item:has(.verdict[data-verdict="leave"]) { box-shadow: inset 4px 0 0 var(--muted) }
 #reviewList { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; max-width: 76ch }
 #reviewList div { font-size: 14px; color: var(--muted) }
 .vtag { font-size: 11px; font-weight: 700; letter-spacing: .08em; margin-left: 6px }
-.vtag.buff { color: var(--green) } .vtag.nerf { color: var(--red) } .vtag.leave { color: var(--muted) }
+.vtag.buff { color: var(--green) } .vtag.nerf { color: var(--red) } .vtag.leave { color: var(--muted) } .vtag.adjust { color: var(--violet) }
 .btn { font: inherit; font-size: 14px; font-weight: 700; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--ink); background: var(--ink); color: var(--bg); cursor: pointer; align-self: flex-start }
 .tags { display: flex; flex-wrap: wrap; gap: 4px }
 .tag { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 6px; border-radius: 3px; background: var(--chip); color: var(--ink) }
@@ -143,7 +145,7 @@ ol.decisions li { padding-left: 4px }
   <header style="display:flex;flex-direction:column;gap:14px">
     <div class="label">DC Deck-Building · a set of its own</div>
     <h1>War of Light</h1>
-    <p class="lede">The Lantern Corps at war, as a whole DC Deck-Building set: a 200-card main deck, ten Super-Villains and twelve heroes who are commanders, played on the base set's rules in place of its main deck. Six main colours, each with its keyword, some flowing together better than others; three general colours around them.</p>
+    <p class="lede">The Lantern Corps at war, as a whole DC Deck-Building set: a 177-card main deck, ten Super-Villains and twelve heroes who are commanders, played on the base set's rules in place of its main deck. Six colours, each with its keyword, some flowing together better than others.</p>
     <div class="spectrum" id="spectrum" aria-hidden="true"></div>
     <div class="stats" id="stats"></div>
   </header>
@@ -152,7 +154,7 @@ ol.decisions li { padding-left: 4px }
 
   <section>
     <h2>The colours</h2>
-    <p>Each main colour has its keyword and about 30 cards. No colour is tied to another, but some flow together: Yellow's discarding (and Blue's and Violet's milling) sets off Madness and feeds Blue's Tide and Violet's Delirium; Black plays back what lands in the pile; Red destroys what White brings back; Blue and Violet both fill the pile. Surveil is in every colour.</p>
+    <p>Each colour has its keyword, on about 15 of its 30 cards. No colour is tied to another, but some flow together: Yellow's discarding (and Blue's and Violet's milling) sets off Madness and feeds Blue's Tide and Violet's Delirium; Black plays back what lands in the pile; Red fills the Crypts that White plays from; Blue and Violet both fill the pile. Dredge and Tithe are on Black, Red and White; every colour has three Black Lantern cards.</p>
     <div class="macros">
       <div class="macro">
         <div class="pair"><span class="ring lg" style="--c:var(--yellow)"></span>Yellow · fear</div>
@@ -162,9 +164,9 @@ ol.decisions li { padding-left: 4px }
       </div>
       <div class="macro">
         <div class="pair"><span class="ring lg" style="--c:var(--red)"></span>Red · rage</div>
-        <div class="side"><div class="who">The Red Lanterns</div><p>Destroy your own cards for value. <span class="kw">Fallen</span> goes off when a card is destroyed; nine heroes, one in each colour, flip into Black Lanterns when they fall.</p></div>
+        <div class="side"><div class="who">The Red Lanterns</div><p>Destroy your own cards for value. <span class="kw">Devour N</span>: you may destroy a card from your hand or discard pile, and if it cost N or more the effect happens. Early it clears starters; late it eats something big.</p></div>
         <div class="pair"><span class="ring lg" style="--c:var(--white)"></span>White · life</div>
-        <div class="side"><div class="who">The White Lantern</div><p>Bring cards back from your Crypt. <span class="kw">Reborn</span> goes off when they return, and a Black Lantern comes back as its hero.</p></div>
+        <div class="side"><div class="who">The White Lantern</div><p>Play the dead. <span class="kw">Resurrect N</span> puts a card costing N or less from any player's Crypt into your hand: your own for good, a foe's only until the end of the turn.</p></div>
       </div>
       <div class="macro">
         <div class="pair"><span class="ring lg" style="--c:var(--blue)"></span>Blue · hope</div>
@@ -177,13 +179,13 @@ ol.decisions li { padding-left: 4px }
 
   <section>
     <h2>Keywords</h2>
-    <p>Seven in all. Ongoing is a frame (the card stays in front of you), not a keyword. Starters and Weaknesses are the base set's. There is no Kick: in its place you buy Victory Points, 3 Power each, as many as you like, kept in front of you and never in your deck.</p>
+    <p>Ten in all. Ongoing is a frame (the card stays in front of you), not a keyword. Starters and Weaknesses are the base set's. There is no Kick: in its place you buy Victory Points, 3 Power each, as many as you like, kept in front of you and never in your deck.</p>
     <div class="glossary" id="glossary"></div>
   </section>
 
   <section>
     <h2>Balance</h2>
-    <p>Every main colour has a Location, Attacks, two Defenses, its Ongoing cards and a card worth VP at the end of the game. Enablers and payoffs count copies; a card can be both.</p>
+    <p>Every colour has a Location, Attacks, Defenses, its Ongoing cards and three Black Lantern cards. No card is worth VP by a count at the end of the game any more. Enablers and payoffs count copies; a card can be both.</p>
     <div class="scroll"><table id="balance"></table></div>
     <p class="note">No Attack in the main deck makes a foe discard at random or takes apart their engine any more (the second playtest): Attacks give a Weakness, put a card from the hand back on top of the deck, put a starter on top, or turn over the top card. What still destroys an Ongoing card, a Location or a commander: Relic and The Anti-Monitor, and Superboy-Prime at random; Relic's First Appearance knocks out every commander.</p>
   </section>
@@ -209,7 +211,7 @@ ol.decisions li { padding-left: 4px }
 
   <section>
     <h2>Black Lantern sides</h2>
-    <p>Never in a deck. When one of these nine heroes (one in each colour) is destroyed, it flips into its owner's hand as its Black Lantern side. A White card that brings it back from the Crypt brings back the hero.</p>
+    <p>Never in the main deck. Three cards in each colour have one. The front, destroyed, flips to this side and goes into its owner's discard pile. This side, destroyed, goes into the Crypt with an Evolve counter; Resurrect brings it back with its counters, and each death adds one (up to 5).</p>
     <div class="grid" id="backs"></div>
   </section>
 
@@ -223,7 +225,7 @@ ol.decisions li { padding-left: 4px }
         <select id="kw" aria-label="Keyword"><option value="">Any keyword</option></select>
         <select id="frame" aria-label="Frame"><option value="">Any frame</option><option value="ongoing">Ongoing or Location</option><option value="attack">Attack</option><option value="defense">Defense</option><option value="endVp">VP at the end</option><option value="enabler">Enabler</option><option value="payoff">Payoff</option></select>
         <select id="theme" aria-label="Effect"><option value="">Any effect</option></select>
-        <select id="verdictSel" aria-label="Verdict"><option value="">Any verdict</option><option value="buff">Buff</option><option value="leave">Leave</option><option value="nerf">Nerf</option><option value="none">Not reviewed</option></select>
+        <select id="verdictSel" aria-label="Verdict"><option value="">Any verdict</option><option value="buff">Buff</option><option value="leave">Leave</option><option value="nerf">Nerf</option><option value="adjust">Adjust</option><option value="none">Not reviewed</option></select>
         <select id="sort" aria-label="Sort"><option value="colour">By colour</option><option value="cost">By cost</option><option value="name">By name</option></select>
         <span class="count" id="count"></span>
       </div>
@@ -233,7 +235,7 @@ ol.decisions li { padding-left: 4px }
 
   <section id="review">
     <h2>Your review</h2>
-    <p>Mark each card and commander Buff, Leave or Nerf, and write any adjustment or suggested change under it. Everything is kept here for you and for Claude to read back.</p>
+    <p>Mark each card and commander Buff, Leave, Nerf or Adjust (a change for another reason than power: clarity, theme, its job in the deck), and write any adjustment or suggested change under it. Everything is kept here for you and for Claude to read back.</p>
     <div class="stats"><span id="reviewCounts"></span></div>
     <button type="button" class="btn" id="copyReview">Copy as text</button>
     <p class="note" id="reviewNote" role="status"></p>
@@ -246,18 +248,20 @@ ol.decisions li { padding-left: 4px }
       <li><b>The name.</b> War of Light is a working name; the set sits in the lobby's next expansion slot, where Task Force X was kept.</li>
       <li><b>Played on its own.</b> Its main deck replaces the base set's, so it and Blackest Night are one or the other in the lobby; adding either turns the hero draft on.</li>
       <li><b>Commanders.</b> A hero does nothing until called (no small ability while it waits: it would be too strong). Knocked out, it costs 1 more each time (was 2, after the first playtest); Volthoom's First Appearance adds 2 for everyone.</li>
-      <li><b>Seven keywords.</b> Linger and Threshold were cut; Violet is Delirium, Blue is Tide, Surveil is everyone's. "Discarded two or more this turn" is plain wording, not a keyword.</li>
+      <li><b>One keyword a colour.</b> Madness, Undying, Devour, Resurrect, Tide, Delirium; Dredge and Tithe on Black, Red and White; Surveil where it fits. Fallen and Reborn were cut (2026-11-11), with Linger and Threshold before them. "Discarded two or more this turn" is plain wording, not a keyword.</li>
       <li><b>Tide</b> counts cards that went into your discard pile from your deck or your hand this turn (not cards played or bought), so Yellow's discarding feeds Blue.</li>
       <li><b>Delirium</b> counts every card type in your pile, starters and Weaknesses too (for now).</li>
-      <li><b>Madness from the hand only,</b> on your own turn. Cards surveiled or milled off the deck don't set it off; they count for Tide.</li>
-      <li><b>Fallen goes off on any turn</b> (an Attack that destroys your card sets it off), but Power only counts on your own turn. The same for Reborn.</li>
+      <li><b>Madness</b> goes off from your hand or the top of your deck, on your own turn only.</li>
+      <li><b>Dredge</b> is asked before any draw, the five at the end of your turn too. Each card taken back replaces one card of the draw; a deck too small to pay is never reshuffled for it.</li>
+      <li><b>Resurrect</b> never borrows a foe's card that stays in play (a Location, an Ongoing card); Hal Jordan Reborn, who keeps what he takes, can. A borrowed card you destroy goes back to its owner's Crypt.</li>
+      <li><b>No VP-count cards.</b> The five cards worth 1 VP for each card with a keyword became plain top-end cards of their colour (the review: “I just don't like VP cards”).</li>
       <li><b>"Card types played"</b> counts Heroes, Villains, Super Powers, Equipment and Locations, not starters.</li>
       <li><b>The line-up moves on.</b> At the end of every turn, whatever was bought, the two cards that have been there longest go to the bottom of the main deck and new ones come in (one after the first playtest, when expensive cards sat there all game; two since 2026-11-10).</li>
       <li><b>Two of a colour at most.</b> The Line-Up never holds a third card of one colour: it is passed over to the bottom of the main deck (2026-11-10).</li>
       <li><b>Victory Points for sale.</b> 3 Power for 1 VP, as many as you like, in the Kicks’ place (Wes’s idea): decks stay lean, spare Power still scores.</li>
       <li><b>Cycle the Line-Up.</b> Once each turn, pay 1 Power: every card in the Line-Up goes to the bottom of the main deck and five new ones come in (the second playtest: to see more cards a game).</li>
-      <li><b>“May”.</b> Destroying a card of yours and bringing one back from your Crypt are optional unless a card's destroy is an exact cost.</li>
-      <li><b>Unique cards.</b> Keywords grow with new single designs, never more copies; the main deck is 200 cards, the six main colours about 30 each.</li>
+      <li><b>“May”.</b> Devour, Resurrect and Dredge are all optional.</li>
+      <li><b>Unique cards.</b> Keywords grow with new single designs, never more copies; the main deck is 177 cards, the six colours about 30 each.</li>
     </ol>
   </section>
   </div>
@@ -266,7 +270,7 @@ ol.decisions li { padding-left: 4px }
       <div class="label">A proposal, not in the game yet</div>
       <h1 id="rwTitle">Rework</h1>
       <p class="lede" id="rwLede"></p>
-      <p class="note">Mark each card Buff, Leave or Nerf, or write what you’d change. Struck through: what it does now.</p>
+      <p class="note">Mark each card Buff, Leave, Nerf or Adjust (a change for another reason than power), or write what you’d change. Struck through: what it does now.</p>
       <div class="stats" id="rwStats"></div>
     </header>
     <section><h2>The rules</h2><ol class="principles" id="rwPrinciples"></ol></section>
@@ -282,7 +286,7 @@ ol.decisions li { padding-left: 4px }
     </section>
     <section><h2>Commanders</h2><p>One simple and one engine a colour, retuned to the new keywords.</p><div class="grid" id="rwCommanders"></div></section>
     <section><h2>Every card</h2><div id="rwCards" style="display:flex;flex-direction:column;gap:22px"></div></section>
-    <section><h2>Black Lantern sides</h2><p>Two a colour. A hero with one, destroyed, gains an Evolve and flips into your hand as this side; this side destroyed gains another and goes into your discard pile as the hero. Evolves stay on the card, up to 3.</p><div class="grid" id="rwBacks"></div></section>
+    <section><h2>Black Lantern sides</h2><p>Three a colour. The front, destroyed, flips to this side and goes into your discard pile. This side, destroyed, goes into your Crypt with an Evolve counter; Resurrect brings it back with its counters, and each death adds one (up to 5).</p><div class="grid" id="rwBacks"></div></section>
     <section><h2>Super-Villains</h2><p>Only the three that used a cut keyword change.</p><div class="grid" id="rwVillains"></div></section>
   </div>
 </main>
@@ -295,11 +299,14 @@ const TYPE = { hero: 'Hero', villain: 'Villain', superPower: 'Super Power', equi
 const GLOSS = [
   ['Madness', 'When this is discarded from your hand or the top of your deck during your turn, its effect happens.', 'Yellow'],
   ['Undying', 'Once each turn, you may play one card with Undying from your discard pile, as if it were in your hand.', 'Black'],
-  ['Fallen', 'When this card is destroyed, its effect happens.', 'Red'],
-  ['Reborn', 'When this card comes back from your Crypt (into your hand or onto your deck), its effect happens.', 'White'],
+  ['Devour N', 'You may destroy a card from your hand or discard pile. If it cost N or more, the effect happens.', 'Red'],
+  ['Resurrect N', 'You may put a card costing N or less from any player’s Crypt into your hand. A foe’s card goes back to their Crypt at the end of the turn, played or not.', 'White'],
   ['Tide N', 'If N or more cards went from your deck or your hand into your discard pile this turn, this also happens.', 'Blue'],
   ['Delirium', 'If your discard pile has cards of four or more types (starters and Weaknesses count), this also happens.', 'Violet'],
-  ['Surveil N', 'Look at the top N cards of your deck. Put any into your discard pile and the rest back on top in any order.', 'Every colour'],
+  ['Dredge N', 'When you would draw a card, you may instead destroy the top N cards of your deck and put this card from your discard pile into your hand.', 'Black, Red, White'],
+  ['Tithe N', 'If the cards in your Crypt cost N or more in total (starters cost 0), this also happens.', 'Black, Red, White'],
+  ['Evolve', 'A Black Lantern side goes into the Crypt with an Evolve counter each time it’s destroyed (up to 5), and reads them.', 'Black Lantern sides'],
+  ['Surveil N', 'Look at the top N cards of your deck. Put any into your discard pile and the rest back on top in any order.', 'Yellow, Black, Blue, Violet'],
 ]
 const el = (tag, attrs = {}, kids = []) => {
   const n = document.createElement(tag)
@@ -398,7 +405,7 @@ async function saveVerdict(id, name, kind, patch) {
 function verdictBox(c, kind) {
   const id = c.id
   const box = el('div', { class: 'verdict' }, [
-    el('div', { class: 'vrow', role: 'group', 'aria-label': 'Verdict for ' + c.name }, [['buff', '▲ Buff'], ['leave', '■ Leave'], ['nerf', '▼ Nerf']].map(([v, t]) => {
+    el('div', { class: 'vrow', role: 'group', 'aria-label': 'Verdict for ' + c.name }, [['buff', '▲ Buff'], ['leave', '■ Leave'], ['nerf', '▼ Nerf'], ['adjust', '◆ Adjust']].map(([v, t]) => {
       const b = el('button', { type: 'button', class: 'vbtn ' + v, 'data-v': v, 'aria-pressed': 'false', text: t })
       b.addEventListener('click', () => saveVerdict(id, c.name, kind, { verdict: VERDICTS[id]?.verdict === v ? '' : v }))
       return b
@@ -420,7 +427,7 @@ function renderReview() {
   if (!box) return
   const all = Object.entries(VERDICTS).filter(([, v]) => v.verdict || v.note || v.suggestion)
   const n = k => all.filter(([, v]) => v.verdict === k).length
-  document.getElementById('reviewCounts').textContent = `▲ ${n('buff')} buff · ■ ${n('leave')} leave · ▼ ${n('nerf')} nerf · ${all.filter(([, v]) => v.note || v.suggestion).length} with notes`
+  document.getElementById('reviewCounts').textContent = `▲ ${n('buff')} buff · ■ ${n('leave')} leave · ▼ ${n('nerf')} nerf · ◆ ${n('adjust')} adjust · ${all.filter(([, v]) => v.note || v.suggestion).length} with notes`
   box.replaceChildren(...(all.length ? all.sort((a, b) => (a[1].kind + a[1].name).localeCompare(b[1].kind + b[1].name)).map(([id, v]) =>
     el('li', {}, [el('b', { text: v.name ?? id }), el('span', { class: 'vtag ' + (v.verdict ?? ''), text: v.verdict ? ' ' + v.verdict.toUpperCase() : '' }),
       v.note ? el('div', { text: 'Note: ' + v.note }) : null, v.suggestion ? el('div', { text: 'Suggest: ' + v.suggestion }) : null])) : [el('li', { class: 'empty', text: 'Nothing reviewed yet. Tap Buff, Leave or Nerf on any card.' })]))
@@ -473,7 +480,7 @@ for (const b of DATA.backs) backs.append(item(b))
 
 // every card
 const kwSel = document.getElementById('kw')
-for (const k of ['Madness', 'Undying', 'Fallen', 'Reborn', 'Surveil', 'Tide', 'Delirium']) kwSel.append(el('option', { value: k, text: k }))
+for (const k of ['Madness', 'Undying', 'Devour', 'Resurrect', 'Dredge', 'Tithe', 'Tide', 'Delirium', 'Surveil']) kwSel.append(el('option', { value: k, text: k }))
 const on = new Set()
 const chips = document.getElementById('colourChips')
 const allChip = el('button', { class: 'chip', type: 'button', 'aria-pressed': 'true', text: 'Every colour' })
@@ -518,7 +525,7 @@ render()
 // the Rework tab: the whole set (tools/wol/rework.mjs)
 const RWKW = [
   ['Madness', /Madness —/], ['Undying', /\bUndying\./], ['Devour', /Devour \d/], ['Resurrect', /Resurrect (\d|X)/], ['Tide', /Tide \d/], ['Delirium', /Delirium —/],
-  ['Dredge', /Dredge \d/], ['Surveil', /[Ss]urveil \d/],
+  ['Dredge', /Dredge \d/], ['Tithe', /Tithe \d/], ['Evolve', /Evolve/], ['Surveil', /[Ss]urveil \d/],
 ]
 const rwKws = t => RWKW.filter(([, re]) => re.test(t)).map(([k]) => k)
 function rwItem(r, kind) {
@@ -558,7 +565,7 @@ if (DATA.rework) {
   // the numbers, by colour
   const by = c => live.filter(r => r.colour === c)
   const kwc = (list, k) => cp(list.filter(r => rwKws(r.text).includes(k)))
-  const kwCols = ['Madness', 'Undying', 'Devour', 'Resurrect', 'Tide', 'Delirium', 'Dredge', 'Surveil']
+  const kwCols = ['Madness', 'Undying', 'Devour', 'Resurrect', 'Tide', 'Delirium', 'Dredge', 'Tithe', 'Surveil']
   const frames = l => [cp(l.filter(r => r.blBack)), l.filter(r => /Attack:/.test(r.text)).length, l.filter(r => /Defense:/.test(r.text)).length,
     l.filter(r => /Ongoing:/.test(r.text)).length, l.filter(r => /At the end of the game/.test(r.text)).length]
   rwTable('rwNumbers', ['Colour', 'Designs', 'Copies', ...kwCols, 'Black Lantern', 'Attacks', 'Defenses', 'Ongoing', 'End VP'], [
@@ -569,7 +576,7 @@ if (DATA.rework) {
   const nowKw = k => DATA.cards.filter(c => c.keywords.includes(k)).reduce((n, c) => n + c.copies, 0)
   rwTable('rwKw', ['Keyword', 'Colour', 'Now', 'Rework'], [
     ['Madness', 'Yellow'], ['Undying', 'Black'], ['Fallen', 'Red (cut)'], ['Devour', 'Red'], ['Reborn', 'White (cut)'], ['Resurrect', 'White'], ['Tide', 'Blue'], ['Delirium', 'Violet'],
-    ['Dredge', 'Black, Red, White'], ['Surveil', 'Not Red or White (Dredge does it there)'],
+    ['Dredge', 'Black, Red, White'], ['Tithe', 'Black, Red, White'], ['Surveil', 'Not Red or White (Dredge does it there)'],
   ].map(([k, w]) => [el('span', { class: 'kw', text: k }), w, nowKw(k), RWKW.some(([x]) => x === k) ? kwc(live, k) : 0]))
   // into the Crypt and out of it
   const destroyLine = r => r.text.split('\n').filter(l => /destroy/i.test(l) && !/Each foe|foe’s/.test(l))

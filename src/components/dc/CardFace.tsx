@@ -7,7 +7,7 @@ import { Flourish, LevelBadgeMark, TransformReadyMark } from './jldMarks';
 import { useDcNight } from './night';
 import { RwFace } from './rework/cards';
 import { HauntMark, LanternRingMark, MadnessMark, RiseMark, SurveilMark, TwoSidesMark, WhenDiscardedMark } from './bnMarks';
-import { DeliriumMark, FallenMark, RebornMark, StaysMark, TideMark, WolSetMark } from './wlMarks';
+import { DeliriumMark, FallenMark, StaysMark, TideMark, WolSetMark } from './wlMarks';
 import { WL_TAG, corpsLook } from './wlLook';
 
 /** Blackest Night's Black Lantern side: the 2 px lantern keyline inside its picture (SPEC §2). */
@@ -205,9 +205,10 @@ export const withStays = (text: string) => text
  *  Threshold — an ink tag (gold with a tick while on, on your own hand; with the line when it isn't 7), Surveil N bold
  *  with the eye, "When you discard this from your hand," a white tag. An ability's word after one ("Threshold —
  *  Attack:") is set off as at a line's start. */
-// War of Light's tags (README_ROUND_W.md W2): FALLEN, REBORN, TIDE N, DELIRIUM and STAYS, each a mark and a word; Tide
-// and Delirium turn gold with ✓ when met on your own hand.
-const BN_TOKEN = /(When you discard this from your hand,|Threshold —|Madness —|Haunt —|\bRise\.|\bUndying\.$|[Ss]urveil \d\.?|\b(?:Attack|Defense|Ongoing):|Fallen —|Reborn —|Tide \d —|Delirium —|§ST§)/
+// War of Light's tags (README_ROUND_W.md W2): TIDE N, DELIRIUM and STAYS, each a mark and a word; Tide and Delirium turn
+// gold with ✓ when met on your own hand. The whole-set rework's (#310, our own, no design round): DEVOUR N (Fallen's
+// mark), RESURRECT N (Reborn's), DREDGE N, TITHE N (gold with ✓ when met) and EVOLVE N on a Black Lantern side.
+const BN_TOKEN = /(When you discard this from your hand,|Threshold —|Madness —|Haunt —|\bRise\.|\bUndying\.$|[Ss]urveil \d\.?|\b(?:Attack|Defense|Ongoing):|Devour \d —|Resurrect [\dX]\.?|Dredge \d\.|Tithe \d+ —|Evolves: \d|Tide \d —|Delirium —|§ST§)/
 function keywordTags(line: string, th?: CardFaceData['threshold'], met?: CardFaceData['wlMet']): React.ReactNode {
   if (!BN_TOKEN.test(line)) return line
   const tag = (bg: string, fg: string, extra: React.CSSProperties = {}): React.CSSProperties => ({
@@ -238,8 +239,16 @@ function keywordTags(line: string, th?: CardFaceData['threshold'], met?: CardFac
     if (part === 'Undying.') return <span key={i} style={tag(color.lantern, color.white)}><RiseMark size={10} />UNDYING</span>
     const word = (w: string) => <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{w}</span>
     const gold = tag(color.gold, color.ink, { boxShadow: 'inset 0 0 0 1.5px ' + color.ink })
-    if (part === 'Fallen —') return <span key={i} style={tag(color.ink, color.white)}><FallenMark size={11} />{word('FALLEN')}</span>
-    if (part === 'Reborn —') return <span key={i} style={tag(color.white, color.ink, { boxShadow: 'inset 0 0 0 1.5px ' + color.ink })}><RebornMark size={11} />{word('REBORN')}</span>
+    if (/^Devour \d —$/.test(part)) return <span key={i} style={tag(color.ink, color.white)}><FallenMark size={11} />{word('DEVOUR ' + part.slice(7, 8))}</span>
+    // (no mark, tight letters: RESURRECT N is the longest tag and has to fit a tile's text column at 375 wide)
+    if (/^Resurrect [\dX]\.?$/.test(part)) return <span key={i} style={tag(color.white, color.ink, { boxShadow: 'inset 0 0 0 1.5px ' + color.ink, letterSpacing: 0, padding: '2px 4px' })}>{word('RESURRECT ' + part.slice(10, 11))}</span>
+    if (/^Dredge \d\.$/.test(part)) return <span key={i} style={tag(WL_TAG.dredge, color.white)}>{word('DREDGE ' + part.slice(7, 8))}</span>
+    if (/^Evolves: \d$/.test(part)) return <span key={i} style={tag(color.lantern, color.white)}>{word('EVOLVE ' + part.slice(9))}</span>
+    if (/^Tithe \d+ —$/.test(part)) {
+      const n = Number(/\d+/.exec(part)![0])
+      const on = !!met && met.tithe >= n
+      return <span key={i} style={on ? gold : tag(WL_TAG.tithe, color.white)}>{on ? '✓ ' : ''}{word('TITHE ' + n)}</span>
+    }
     if (part === STAYS_TOKEN) return <span key={i}><span style={tag(WL_TAG.stays, color.card)}><StaysMark size={11} />{word('STAYS')}</span> </span>
     if (/^Tide \d —$/.test(part)) {
       const n = Number(part.slice(5, 6))
@@ -268,8 +277,12 @@ function Reminders({ card }: { card: CardFaceData }) {
   if (/\bRise\./.test(t)) lines.push(['Rise:', 'on your turn, discard a card from your hand to play this from your discard pile. Then destroy it.'])
   if (/\bUndying\.$/.test(t)) lines.push(['Undying:', 'once each turn, you may play one card with Undying from your discard pile, as if it were in your hand.'])
   if (/Madness —/.test(t)) lines.push(['Madness:', 'when this is discarded from your hand or the top of your deck during your turn, this happens.'])
-  if (/Fallen —/.test(t)) lines.push(['Fallen:', 'when this card is destroyed, this happens.'])
-  if (/Reborn —/.test(t)) lines.push(['Reborn:', 'when this card comes back from your Crypt, this happens.'])
+  if (/Devour \d/.test(t)) lines.push(['Devour N:', 'you may destroy a card from your hand or discard pile. If it cost N or more, this happens.'])
+  if (/Resurrect [\dX]/.test(t)) lines.push(['Resurrect N:', 'you may put a card costing N or less from any player’s Crypt into your hand. A foe’s card goes back to their Crypt at the end of the turn.'])
+  if (/Dredge \d/.test(t)) lines.push(['Dredge N:', 'when you would draw a card, you may instead destroy the top N cards of your deck and put this card from your discard pile into your hand.'])
+  if (/Tithe \d/.test(t)) lines.push(['Tithe N:', 'if the cards in your Crypt cost N or more in total, this also happens.'])
+  if (wl && card.bl?.side === 'front') lines.push(['Black Lantern:', 'destroyed, this card flips to its Black Lantern side and goes into your discard pile.'])
+  if (wl && card.bl?.side === 'back') lines.push(['Evolve:', 'each time this side is destroyed it goes to the Crypt with an Evolve counter (up to 5). Resurrect brings it back with them.'])
   if (/Tide \d —/.test(t)) lines.push(['Tide N:', 'if N or more cards went from your deck or your hand into your discard pile this turn, this also happens.'])
   if (/Delirium —/.test(t)) lines.push(['Delirium:', 'if your discard pile has cards of four or more types, this also happens.'])
   // the STAYS tag's reminder (W2), on War of Light's and Blackest Night's cards that stay in play

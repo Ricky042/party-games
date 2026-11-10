@@ -784,19 +784,19 @@ export const SCENARIOS: LabScenario[] = [
     ],
   },
   {
-    id: 'wl-crypt', title: '71 · War of Light: the Crypt deck (Fallen into Reborn), and an Attack on an Ongoing card', me: 'p0',
-    note: 'Red into White. Blood Rage destroys Dex-Starr from your hand: +1, +2, and Fallen +3 (6); it goes to your Crypt. White Light brings Jason Todd back from the Crypt: +1, and Reborn draws two. Then Relic: +3 (10), and Sam\'s Qward (the only card in play) is destroyed into Sam\'s Crypt. (Kyle Rayner, your commander, waits beside you: not called.)',
+    id: 'wl-crypt', title: '71 · War of Light: the Crypt deck (Devour into Resurrect), and an Attack on an Ongoing card', me: 'p0',
+    note: 'Red into White (#310). Blood Rage: Devour 3. It eats Bleez from your hand (cost 4): +1, and +3 for a card costing 3 or more (4); Bleez goes to your Crypt. White Light: Resurrect 3 opens the Crypts: Jason Todd can come back to your hand, Bleez costs too much. Then Relic: +3 (7), and Sam\'s Qward (the only card in play) is destroyed into Sam\'s Crypt. (Kyle Rayner, your commander, waits beside you: not called.)',
     build: () => {
       const s = wlTable()
       P(s, 'p0').hero = 'wlhKyle'
-      P(s, 'p0').hand = ['wlBloodRage#50', 'wlDexStarr#50', 'wlWhiteLight#50', 'wlSvRelic#50']
+      P(s, 'p0').hand = ['wlBloodRage#50', 'wlBleez#50', 'wlWhiteLight#50', 'wlSvRelic#50']
       P(s, 'p0').crypt = ['wlJasonTodd#50']
       P(s, 'p1').locations = ['wlQward#51']
       return s
     },
     steps: [
-      play('p0', 'wlBloodRage#50', 600), answer('p0', ['wlDexStarr#50']),
-      play('p0', 'wlWhiteLight#50', 1800), answer('p0', ['wlJasonTodd#50']),
+      play('p0', 'wlBloodRage#50', 600), answer('p0', ['wlBleez#50']),
+      play('p0', 'wlWhiteLight#50', 1800), answer('p0', ['wlJasonTodd#50'], 2600),
       // Sam's one Ongoing card is taken without asking
       play('p0', 'wlSvRelic#50', 2200),
     ],
@@ -814,12 +814,13 @@ export const SCENARIOS: LabScenario[] = [
     steps: [play('p0', 'punch#80', 600), end('p0', 1400)],
   },
   {
-    id: 'wl-tags', title: '74 · War of Light: the Corps on cards and the new tags', me: 'p0',
-    note: 'Design round W, W1–W2 (option A): each card\'s name bar is its Corps, the text box a tint of the Corps too (it was the type\'s), the Corps named in the foot. Dex-Starr\'s FALLEN, Jason Todd\'s REBORN, Hope Flare\'s TIDE 3 (gold ✓: three cards have gone into your pile this turn) and Star Sapphire Ring\'s DELIRIUM (not yet: two types in your pile). Book of Parallax\'s STAYS. The Punches are the plain cream card (no Corps).',
+    id: 'wl-tags', title: '74 · War of Light: the Corps on cards and the keyword tags', me: 'p0',
+    note: 'Design round W, W1–W2 (option A): each card\'s name bar is its Corps, the text box a tint of the Corps too, the Corps named in the foot. The tags: Dex-Starr\'s DEVOUR 1, Jason Todd\'s RESURRECT 2 (and 2 sides: a Black Lantern card), Skallox\'s DREDGE 2 and TITHE 8 (gold ✓: your Crypt\'s two cards cost 8), Hope Flare\'s TIDE 3 (gold ✓: three cards have gone into your pile this turn) and Star Sapphire Ring\'s DELIRIUM (not yet: two types in your pile). Book of Parallax\'s STAYS. Under the Power burst, Tide\'s chip: TIDE 3. Devour, Resurrect, Dredge and Tithe are our own tags (#310), not design\'s.',
     build: () => {
       const s = wlTable()
-      P(s, 'p0').hand = ['wlDexStarr#50', 'wlJasonTodd#50', 'wlHopeFlare#50', 'wlSapphireRing#50', 'wlBookOfParallax#50', 'punch#80']
+      P(s, 'p0').hand = ['wlDexStarr#50', 'wlJasonTodd#50', 'wlHopeFlare#50', 'wlSapphireRing#50', 'wlBookOfParallax#50', 'wlSkallox#50']
       P(s, 'p0').discard = ['punch#81', 'wlKryb#50']
+      P(s, 'p0').crypt = ['wlArkillo#40', 'wlScar#40']
       s.turn!.mem = { milled: 3 }
       return s
     },
@@ -827,18 +828,18 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'wl-pilesheet', title: '75 · War of Light: the Delirium gauge and the pile sheet', me: 'p0',
-    note: 'Design round W, W6: the pile rail\'s gauge shows the seven card types, filled for each type in your pile (here Hero, Equipment, Starter: 1 MORE FOR DELIRIUM), with RISE 1 › beside them. Tap the gauge: the pile sheet shows the types again, then WORKS FROM HERE (Sapphire Crystal, always on in your pile), CAN RISE (Deadman), and the rest by type.',
+    note: 'Design round W, W6: the pile rail\'s gauge shows the seven card types, filled for each type in your pile (here Hero, Equipment, Starter: 1 MORE FOR DELIRIUM), with UNDYING 1 › beside them. Tap the gauge: the pile sheet shows the types again, then UNDYING (Deadman), and the rest by type.',
     build: () => {
       const s = wlTable()
       P(s, 'p0').hand = ['wlLoveConquers#50', 'wlSapphireRing#50', 'punch#80', 'vulnerability#80']
-      P(s, 'p0').discard = ['punch#81', 'vulnerability#81', 'wlCarol#50', 'wlCrystal#50', 'wlDeadman#50']
+      P(s, 'p0').discard = ['punch#81', 'vulnerability#81', 'wlCarol#50', 'wlSapphireRing#51', 'wlDeadman#50']
       return s
     },
     steps: [],
   },
   {
     id: 'wl-bars', title: '76 · War of Light: the TAP and ON bars and your commander', me: 'p0',
-    note: 'Round B 16 and round W, W3–W4. Under the table: your commander Star Sapphire waiting (CALL 4, gold: your 4 Power covers it), then TAP (Book of Parallax ANY, Blood Altar 1×) and ON (Qward, Odym, and Sapphire Crystal from your pile). Tap a pill: its note, and the tray says USE …. Tap Star Sapphire: her note and CALL HER · 4 POWER. Sam\'s Sinestro is in play (a filled crown on his token), Jo\'s Black Hand waits (a dashed crown).',
+    note: 'Round B 16 and round W, W3–W4. Under the table: your commander Star Sapphire waiting (CALL 4, gold: your 4 Power covers it), then TAP (Book of Parallax ANY, Blood Altar 1×) and ON (Qward, Odym). Tap a pill: its note, and the tray says USE …. Tap Star Sapphire: her note and CALL HER · 4 POWER. Sam\'s Sinestro is in play (a filled crown on his token), Jo\'s Black Hand waits (a dashed crown).',
     build: () => {
       const s = wlTable()
       P(s, 'p0').hero = 'wlhStarSapphire'
@@ -850,7 +851,7 @@ export const SCENARIOS: LabScenario[] = [
       P(s, 'p3').hero = 'wlhKyle'
       P(s, 'p3').locations = ['wlcKyle#p3']
       P(s, 'p0').locations = ['wlBookOfParallax#50', 'wlBloodAltar#50', 'wlQward#50', 'wlOdym#50']
-      P(s, 'p0').discard = ['wlCrystal#50', 'punch#81', 'wlCarol#50']
+      P(s, 'p0').discard = ['wlSapphireRing#51', 'punch#81', 'wlCarol#50']
       P(s, 'p0').hand = ['wlCarol#51', 'wlSapphireRing#50', 'punch#80', 'vulnerability#80']
       s.turn!.power = 4
       return s
@@ -929,7 +930,7 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'wl-commander', title: '73 · War of Light: calling a commander', me: 'p0',
-    note: '#283. Psycho-Pirate is your commander, waiting beside you. Three Punches make 3 Power; CALL PSYCHO-PIRATE (an ability chip in the row in front of you) spends all 3 and puts him into play. Kryb draws Despotellis and discards it (the only card in hand): its Madness gives +2 and a card, and Psycho-Pirate draws a card for a Villain discarded.',
+    note: '#283. Psycho-Pirate is your commander, waiting beside you. Three Punches make 3 Power; CALL PSYCHO-PIRATE (an ability chip in the row in front of you) spends all 3 and puts him into play. Kryb draws Despotellis and discards it (the only card in hand): its Madness gives +2 and a card, and Psycho-Pirate gives +1 for the discard (the first two each turn, #310).',
     build: () => {
       const s = wlTable()
       P(s, 'p0').hero = 'wlhPsychoPirate'
@@ -1009,6 +1010,39 @@ export const SCENARIOS: LabScenario[] = [
       return s
     },
     steps: [play('p0', 'wlGrundy#50', 600)],
+  },
+  // ── The whole-set rework (#310): Devour, Resurrect, Dredge, Tithe, Black Lantern cards and Evolve ──
+  {
+    id: 'wl-evolve', title: '88 · War of Light: a Black Lantern card dies twice (Devour, Evolve, Resurrect)', me: 'p0',
+    note: '#310. Hawk: Devour 2 eats Firestorm from your hand (+2, +1: 3). Firestorm is a Black Lantern card: it flips, and its Black Lantern side goes into your discard pile. Ice: Devour 1 eats that side out of your pile (+2, +1: 6): it goes to your Crypt with an Evolve counter. Brightest Day (+2: 8): Resurrect 5 opens the Crypts, and Black Lantern Firestorm comes back to your hand, still Black Lantern, EVOLVE 1 on its face. Play it: +2, and +1 for its Evolve (11). Sam\'s Crypt holds Razer: Resurrect could borrow it for the turn instead.',
+    build: () => {
+      const s = wlTable()
+      P(s, 'p0').hand = ['wlHawk#50', 'wlFirestorm#50', 'wlIce#50', 'wlBrightestDay#50']
+      P(s, 'p1').crypt = ['wlRazer#51']
+      return s
+    },
+    steps: [
+      play('p0', 'wlHawk#50', 600), answer('p0', ['wlFirestorm#50']),
+      play('p0', 'wlIce#50', 3400), answer('p0', ['wlBlFirestorm#50']),
+      play('p0', 'wlBrightestDay#50', 1800), answer('p0', ['wlBlFirestorm#50'], 2600),
+      play('p0', 'wlBlFirestorm#50', 1600),
+    ],
+  },
+  {
+    id: 'wl-dredge', title: '89 · War of Light: Dredge in a draw\'s place, and Tithe', me: 'p0',
+    note: '#310. Skallox (Dredge 2) is in your discard pile. Veon: +1. Soranik Natu draws a card: first you\'re asked, and Skallox comes back instead of the draw; the top two cards of your deck (Fear Gas, Arkillo) are destroyed into your Crypt, which now costs 6. Play Skallox: Tithe 8 isn\'t met yet (1 Power). Then end your turn yourself: before the five cards you\'re asked again (Veon and Skallox, both played, are in your pile). Each one taken back replaces one card of the five and destroys two more from your deck.',
+    build: () => {
+      const s = wlTable()
+      P(s, 'p0').hand = ['wlVeon#50', 'wlSoranik#50', 'punch#80']
+      P(s, 'p0').discard = ['wlSkallox#50', 'punch#81']
+      P(s, 'p0').deck = ['wlFearGas#50', 'wlArkillo#50', 'wlScar#50', 'wlBleez#50', ...P(s, 'p0').deck]
+      return s
+    },
+    steps: [
+      play('p0', 'wlVeon#50', 600),
+      play('p0', 'wlSoranik#50', 1400), answer('p0', ['wlSkallox#50'], 2600),
+      play('p0', 'wlSkallox#50', 1600),
+    ],
   },
 ]
 

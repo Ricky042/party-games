@@ -1096,6 +1096,8 @@ export function normalizeDc(raw: unknown): DcState {
     const mem = rec<number>(t?.mem)
     if (Object.keys(mem).length) turn.mem = { ...mem }
     else delete turn.mem
+    if (arr(t?.wlBorrowed).length) turn.wlBorrowed = arr<string>(t?.wlBorrowed)
+    else delete turn.wlBorrowed
   }
   const normalizePending = (pend: DcPending | undefined): DcPending | undefined => (pend ? {
     id: pend.id ?? 0,
@@ -1117,7 +1119,7 @@ export function normalizeDc(raw: unknown): DcState {
     ...(g.set === 'jld' ? { set: 'jld' as const, length: g.length ?? 'standard', transformZone: arr<string>(g.transformZone) } : {}),
     // the base set's options: Blackest Night (its base set revised, or as printed), the hero draft
     ...(!g.set && g.gameType !== 'dcRework' && g.gameType !== 'dcOrigins' && g.bn ? { bn: true as const } : {}),
-    ...(!g.set && g.gameType !== 'dcRework' && g.gameType !== 'dcOrigins' && g.wol && !g.bn ? { wol: true as const, wlOrder: arr<string>(g.wlOrder) } : {}),
+    ...(!g.set && g.gameType !== 'dcRework' && g.gameType !== 'dcOrigins' && g.wol && !g.bn ? { wol: true as const, wlOrder: arr<string>(g.wlOrder), wlEvolve: { ...rec<number>(g.wlEvolve) } } : {}),
     ...(!g.set && g.gameType !== 'dcRework' && g.gameType !== 'dcOrigins' && g.bnPrinted ? { bnPrinted: true as const } : {}),
     ...(!g.set && g.gameType !== 'dcRework' && g.gameType !== 'dcOrigins' && g.draft ? { draft: true as const } : {}),
     // DC Origins' rooms always play its set: the stacks and the Origins

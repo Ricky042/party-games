@@ -14,7 +14,7 @@ import { BN_MAIN_DECK, BN_SUPER_VILLAINS } from '../../data/dcBnCards'
 import { BN_DEFENSES, BN_SIMPLE, bnBegan, bnBump, bnBuried, bnDestroyed, bnDiscarded, bnMem, bnPlayed, bnStays, bnStep, startDraft } from './bn'
 import { revisedPlayed, revisedPrice, revisedStep } from './bnRevised'
 import { revisedIn } from '../../data/dcBnRevised'
-import { wolBegan, wolBuried, wolDefends, wolDestroyed, wolDiscarded, wolGained, wolPlayed, wolSetup, wolStep, wolSweep, wolLineUpOrder } from './wol'
+import { wolBegan, wolBuried, wolDefends, wolDestroyed, wolDiscarded, wolDredgeAsk, wolDredgeTake, wolGained, wolPlayed, wolReturnBorrowed, wolSetup, wolStep, wolSweep, wolLineUpOrder } from './wol'
 import { wlInfo } from '../../data/dcWolCards'
 import type { DcBuy } from './core'
 
@@ -735,12 +735,23 @@ function turnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
       t.borrowed = []
       // the Power made this turn, for the recap (Round A 3): what's left and what was spent
       log(st, 'cleanup', pid, undefined, undefined, { power: t.power + (t.spent ?? 0) })
+      // War of Light: a foe's cards Resurrected this turn go back to their Crypt, played or not
+      wolReturnBorrowed(st, pid)
       const ras = t.played.filter(c => baseId(c) === 'rasAlGhul')
       p.discard.push(...t.played.filter(c => !ras.includes(c)), ...p.hand)
       p.hand = []
       t.played = []
       p.deck.push(...ras)
-      drawRaw(st, pid, HAND_SIZE + t.villains * (heroOn(st, pid, 'wonderWoman') ? 1 : 0))
+      const n = HAND_SIZE + t.villains * (heroOn(st, pid, 'wonderWoman') ? 1 : 0)
+      // War of Light's Dredge: a card in the pile may come back in a drawn card's place (asked first)
+      if (wolDredgeAsk(st, pid, n, { card: '_turn', step: 'drawn', by: pid, data: { n } })) return
+      drawRaw(st, pid, n)
+      return turnStep(st, { card: '_turn', step: 'refill', by: pid })
+    }
+    case 'drawn':
+      drawRaw(st, pid, wolDredgeTake(st, pid, picked(cont, answers, pid), (cont.data?.n as number) ?? HAND_SIZE))
+      return turnStep(st, { card: '_turn', step: 'refill', by: pid })
+    case 'refill': {
       wolSweep(st)
       if (!refillLineUp(st)) return endGame(st)
       wolLineUpOrder(st)

@@ -97,7 +97,7 @@ drawing (`art.ts`) for a card without one. The pictures are generated locally an
   close up, describe a shape the model mistakes, give figures their skin and hair). SDXL at two 1024 versions fills
   the RTX 3080's 10 GB: if a run stalls on its last step, restart ComfyUI.
 - **Blackest Night** (#265): `tools/dc-art/prompts-bn.json`, the base set's own style line (it's an expansion for the
-  base set), 59 pictures: the cards, the five Black Lantern backs (the same figure as the front, dead: grey skin, black
+  base set), 90 pictures (31 more for #279's cards and heroes, #309): the cards, the five Black Lantern backs (the same figure as the front, dead: grey skin, black
   and violet), the heroes, the Super-Villains. Picks in `tools/dc-art/picks-bn.txt` (6 needed a second round). Make
   only this set's with `make-webp.py --set=bn $(cat tools/dc-art/picks-bn.txt)`: `--set` leaves the other sets'
   pictures alone. Its ids all start with `bn`, so none repeats another set's (the pictures share one folder).

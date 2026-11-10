@@ -174,7 +174,7 @@ played; a name already played adds nothing.
 
 ## The workbook (#278)
 
-The artifact "Blackest Night Workbook" (https://claude.ai/artifact/8bkpwpWdZXYVxhRterauNw) is where the set's design
+The artifact "Blackest Night Workbook" (https://claude.ai/artifact/Ya7gibRev5uRwXPsT5TBj4) is where the set's design
 is kept with the user: the non-typal decks (each with its heroes, enablers, payoffs, a verdict and options), the
 graveyard counted, every card with its picture, and a log of patches. `tools/bn-workbook/`: `archetypes.json` (the
 decks, our opinions, edited as we decide), `log.json` (an entry per patch), `proposals.json` (cards and rules proposed, not built: the Proposals tab, and the

@@ -3,18 +3,21 @@
 # lines make-webp.py takes (`rwBatman=2 ...`), to save as tools/dc-art/picks-rw.txt. Not committed (it's in
 # "Claude outputs/").
 #   A:\ComfyUI\python_embeded\python.exe tools\dc-art\picker.py            the Rework's cards
-import glob, html, json, os, re
+#   A:\ComfyUI\python_embeded\python.exe tools\dc-art\picker.py --set=or   DC Origins' cards (picks-or.txt)
+import glob, html, json, os, re, sys
 from PIL import Image
+
+SET = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--set=')), 'rw')
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT_DIR = os.environ.get('COMFY_OUT', r'A:\ComfyUI\ComfyUI\output\dc')
-DEST = os.path.join(ROOT, 'Claude outputs', 'dc-rework-art')
+DEST = os.path.join(ROOT, 'Claude outputs', 'dc-rework-art' if SET == 'rw' else 'dc-origins-art')
 THUMBS = os.path.join(DEST, 'thumbs')
 os.makedirs(THUMBS, exist_ok=True)
 
-with open(os.path.join(ROOT, 'tools', 'dc-art', 'prompts-rw.json'), encoding='utf-8') as f:
+with open(os.path.join(ROOT, 'tools', 'dc-art', f'prompts-{SET}.json'), encoding='utf-8') as f:
     prompts = json.load(f)['cards']
-with open(os.path.join(ROOT, 'docs', 'data', 'rework', 'cards.json'), encoding='utf-8') as f:
+with open(os.path.join(ROOT, 'docs', 'data', 'rework' if SET == 'rw' else 'origins', 'cards.json'), encoding='utf-8') as f:
     data = json.load(f)
 
 # every card's name, group and text, backs under their fronts
@@ -26,13 +29,31 @@ def add(c, group):
         b = c['back']
         bsrc = b['source'] if isinstance(b['source'], str) else ' / '.join(b['source'])
         cards.append({'id': b['id'], 'name': b['name'], 'group': group, 'line': f"{bsrc} · {b['subtype']} · back of {c['name']}", 'text': b['text']})
-for c in data['mainDeck']:
-    s = c['source'] if isinstance(c['source'], str) else 'Bridges'
-    add(c, s)
-for c in data['backstories']:
-    add(c, 'Backstories')
-for c in data['superVillains']:
-    add(c, 'Super-Villains')
+def add_or(c, group):
+    t = c.get('type')
+    t = ' / '.join(t) if isinstance(t, list) else (t or 'Super Hero')
+    text = c.get('text') or '\n'.join(x for x in (c.get('ability'), c.get('scoring')) if x)
+    cards.append({'id': c['id'], 'name': c['name'], 'group': group, 'line': f"{t} · {c.get('archetype', '')}", 'text': text})
+if SET == 'rw':
+    for c in data['mainDeck']:
+        s = c['source'] if isinstance(c['source'], str) else 'Bridges'
+        add(c, s)
+    for c in data['backstories']:
+        add(c, 'Backstories')
+    for c in data['superVillains']:
+        add(c, 'Super-Villains')
+else:
+    for c in data['heroes']:
+        add_or(c, 'Super Heroes')
+    for c in data['mainDeck']:
+        add_or(c, c['archetype'])
+    for c in [data['unknownOrigin']] + data['origins']:
+        add_or(c, 'Unknown Origin and the Origins')
+    for c in data['stacks']:
+        add_or(c, 'The four stacks')
+    for c in data['superVillains']:
+        add_or(c, 'Super-Villains')
+TITLE = 'DC Rework' if SET == 'rw' else 'DC Origins'
 
 total = 0
 for c in cards:
@@ -49,7 +70,7 @@ for c in cards:
 
 missing = [c['id'] for c in cards if not c['versions']]
 page = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DC Rework: pick the art</title>
+<title>'''+TITLE+''': pick the art</title>
 <style>
 body{margin:0;font:15px/1.35 system-ui,sans-serif;background:#efe3c8;color:#2b2119}
 header{position:sticky;top:0;z-index:2;background:#2b2119;color:#f6eedb;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -63,9 +84,9 @@ h2{margin:22px 14px 6px;font-size:20px}main{padding-bottom:40px}
 .v.on span{background:#e0a800;color:#2b2119}.v.on span::after{content:' ✓ picked'}
 textarea{width:calc(100% - 28px);margin:8px 14px;height:90px;font:12px monospace}
 </style></head><body>
-<header><b>DC Rework · pick each card's picture</b><span id="count"></span><button onclick="copyPicks()">Copy picks</button><button onclick="firstForRest()">Version 1 for the rest</button></header>
+<header><b>'''+TITLE+''' · pick each card's picture</b><span id="count"></span><button onclick="copyPicks()">Copy picks</button><button onclick="firstForRest()">Version 1 for the rest</button></header>
 <main>
-<p style="margin:12px 14px">Tap the version you want for each card (it turns gold). Your picks are kept in this browser. When you're done, <b>Copy picks</b> and paste them to Claude (or into <code>tools/dc-art/picks-rw.txt</code>). A card with neither picked can be redone with a new prompt: say which and what's wrong.</p>
+<p style="margin:12px 14px">Tap the version you want for each card (it turns gold). Your picks are kept in this browser. When you're done, <b>Copy picks</b> and paste them to Claude (or into <code>tools/dc-art/picks-'''+SET+'''.txt</code>). A card with neither picked can be redone with a new prompt: say which and what's wrong.</p>
 <textarea id="out" readonly placeholder="Copy picks fills this in too"></textarea>
 '''
 group = None
@@ -77,7 +98,7 @@ for c in cards:
     page += (f'<div class="card" id="c-{c["id"]}"><div class="name">{html.escape(c["name"])}</div><div class="line">{html.escape(c["line"])}</div>'
              f'<div class="text">{html.escape(c["text"])}</div><div class="vs">{vs}</div><div class="prompt">Prompt: {html.escape(c["prompt"])}</div></div>\n')
 page += '''</main><script>
-const KEY='dcReworkArtPicks', ids=[...document.querySelectorAll('.card')].map(e=>e.id.slice(2));
+const KEY='''+json.dumps('dcReworkArtPicks' if SET == 'rw' else 'dcOriginsArtPicks')+''', ids=[...document.querySelectorAll('.card')].map(e=>e.id.slice(2));
 let picks=JSON.parse(localStorage.getItem(KEY)||'{}');
 function show(){document.querySelectorAll('.v').forEach(v=>v.classList.toggle('on',picks[v.dataset.id]==v.dataset.n));
  document.querySelectorAll('.card').forEach(c=>c.classList.toggle('done',!!picks[c.id.slice(2)]));

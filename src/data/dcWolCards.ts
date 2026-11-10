@@ -1,7 +1,7 @@
 // War of Light: a DC set of its own, played instead of the base set's main deck (docs/games/dc-war-of-light.md). The
-// Lantern Corps: six main colours, each with its keyword (Yellow Madness, Black Undying, Red Fallen, White Reborn, Blue
-// Tide, Violet Delirium), some flowing together better than others; Surveil
-// in every colour. Each player's hero is a commander, called into play for Power (WL_COMMANDERS). Every card's effect
+// Lantern Corps: six main colours, each with its keyword (Yellow Madness, Black Undying, Red Devour, White Resurrect,
+// Blue Tide, Violet Delirium); Dredge and Tithe on Black, Red and White; three Black Lantern cards a colour, whose
+// Black Lantern sides read their Evolve counters (#310). Each player's hero is a commander, called into play for Power (WL_COMMANDERS). Every card's effect
 // is data (`wl`), run by src/utils/dc/wol.ts; the text says the same. Ids start with `wl`. Starters and Weaknesses are
 // the base set's; Victory Points (3 Power each, never in the deck) are in the Kick's place.
 
@@ -9,7 +9,7 @@ import type { DcCard, DcCardType, DcSuperHero } from '../types/dc'
 
 export type WlColour = 'yellow' | 'black' | 'red' | 'white' | 'blue' | 'violet' | 'orange' | 'indigo' | 'green'
 /** What the turn remembers (counts this turn, on your own turn). */
-export type WlMem = 'madness' | 'pilePlay' | 'destroyed' | 'reborn' | 'discHand' | 'milled' | 'undying' | 'undyingMore' | 'undyingAll'
+export type WlMem = 'madness' | 'pilePlay' | 'destroyed' | 'resurrect' | 'discHand' | 'milled' | 'undying' | 'undyingMore' | 'undyingAll'
 export type WlCount =
   | { of: 'pileType'; type: DcCardType }
   /** card types in your discard pile, starters and Weaknesses too (Delirium's count) */
@@ -24,6 +24,8 @@ export type WlCount =
   | { of: 'foes' }
   /** the cards with Undying in your discard pile (William Hand) */
   | { of: 'pileUndying' }
+  /** this card's Evolve counters (a Black Lantern side: one each time it's been destroyed, up to 5) */
+  | { of: 'evolve' }
 export type WlCond =
   /** Tide N: N or more cards went from your deck or your hand into your discard pile this turn */
   | { tide: number }
@@ -34,6 +36,10 @@ export type WlCond =
   | { played: DcCardType; min?: number }
   | { playedTypes: number }
   | { cryptMin: number }
+  /** Tithe N: the cards in your Crypt cost N or more in total */
+  | { tithe: number }
+  /** this Black Lantern side has N or more Evolve counters */
+  | { evolved: number }
 export type WlFoeOp =
   | { k: 'discardRandom'; n: number }
   | { k: 'mill'; n: number }
@@ -45,6 +51,8 @@ export type WlFoeOp =
   | { k: 'topdeckStarter' }
   /** each foe puts a card of their choice from their hand on top of their deck (2026-11-10: an Attack that costs a turn's card, not the card) */
   | { k: 'topdeckHand' }
+  /** each foe discards a card of their choice, or gains a Weakness (Terror Wave) */
+  | { k: 'discardOrWeakness' }
   | { k: 'playTop' }
   | { k: 'destroyRandomHand' }
   | { k: 'destroyHighest' }
@@ -56,12 +64,17 @@ export type WlFoeOp =
   | { k: 'taxUp' }
 export type WlOp =
   | { k: 'power'; n?: number; per?: WlCount; max?: number }
-  | { k: 'draw'; n: number; per?: WlCount }
+  | { k: 'draw'; n: number; per?: WlCount; max?: number }
   | { k: 'surveil'; n: number }
-  | { k: 'mill'; n: number }
+  | { k: 'mill'; n: number; per?: WlCount }
+  /** Devour N: you may destroy a card from your hand or discard pile; if it cost N or more, `then` happens */
+  | { k: 'devour'; n: number; then: WlOp[] }
+  /** Resurrect N: you may put a card costing N or less from any player's Crypt into your hand. A foe's goes back to
+   *  their Crypt at the end of the turn unless `keep`; `foe`: only a foe's Crypt; `evolve`: N plus this card's Evolves */
+  | { k: 'resurrect'; n: number; foe?: true; keep?: true; evolve?: true }
   | { k: 'discard'; n: number; may?: true; then?: WlOp[] }
   | { k: 'destroy'; from: 'hand' | 'pile' | 'both'; n: number; may?: true; exact?: true; then?: WlOp[] }
-  | { k: 'take'; from: 'pile' | 'crypt'; n: number; to: 'hand' | 'top'; type?: DcCardType; may?: true; restoreBl?: true }
+  | { k: 'take'; from: 'pile' | 'crypt'; n: number; to: 'hand' | 'top'; type?: DcCardType; may?: true }
   /** `after`: destroyed, to the bottom of the deck, back where it was (a Crypt card borrowed), or into the discard pile;
    *  `newType`: one card of each type a turn (Black Hand) */
   | { k: 'play'; from: 'pile' | 'crypt' | 'anyCrypt'; n: number; costMax?: number; type?: DcCardType; after: 'destroy' | 'bottom' | 'return' | 'pile' | 'stay'; may?: true; newType?: true }
@@ -79,7 +92,7 @@ export type WlOp =
   | { k: 'destroySelf' }
 /** When an Ongoing card's, a commander's or a pile card's passive goes off; `limit` times a turn (default 1), counted
  *  under `key` when triggers share a limit. `type` / `notType` check the card that set it off. */
-export type WlWhen = 'turnStart' | 'discard' | 'destroyed' | 'reborn' | 'mill' | 'pilePlay' | 'madness' | 'firstPlay' | 'play' | 'typesPlayed3'
+export type WlWhen = 'turnStart' | 'discard' | 'destroyed' | 'resurrect' | 'mill' | 'pilePlay' | 'madness' | 'firstPlay' | 'play' | 'typesPlayed3'
   | 'surveil' | 'playHero' | 'playVillain'
 export interface WlTrigger { when: WlWhen; ops: WlOp[]; limit?: number; type?: DcCardType; notType?: DcCardType[]; min?: number; key?: string }
 /** An Ongoing card's (or a commander's) ability, used from the screen. */
@@ -90,13 +103,18 @@ export interface WlUse {
   any?: true
   label: string
 }
-export type WlVp = 'madness' | 'undying' | 'fallen' | 'reborn' | 'tide' | 'delirium' | 'locations' | 'types'
+export type WlVp = 'madness' | 'undying' | 'tide' | 'delirium' | 'locations' | 'types'
 export interface WlInfo {
   colour: WlColour
   fx?: WlOp[]
   madness?: WlOp[]
-  fallen?: WlOp[]
-  reborn?: WlOp[]
+  /** Dredge N: when you would draw a card, you may instead destroy the top N cards of your deck and put this card
+   *  from your discard pile into your hand */
+  dredge?: number
+  /** in play: your Devour effects happen if the card cost this much less than they say (Mera) */
+  devourLess?: number
+  /** in play: your Tide counts this many more cards (Aquaman) */
+  tidePlus?: number
   /** a Defense's effect once it's used to avoid an Attack */
   defend?: WlOp[]
   on?: WlTrigger[]
@@ -137,147 +155,152 @@ const STAYS = 'When you play this card, leave it in front of you for the rest of
 const P = (n: number): WlOp => ({ k: 'power', n })
 const U = '\nUndying.'
 const DEF = 'Defense: You may discard this card to avoid an Attack. If you do, '
-const VPL = (what: string) => `\nAt the end of the game, worth 1 VP for each ${what} you own (up to 5).`
 const DRAW = (n: number): WlOp => ({ k: 'draw', n })
 const MILL = (n: number): WlOp => ({ k: 'mill', n })
 const SURV = (n: number): WlOp => ({ k: 'surveil', n })
 const TIDE = (n: number, then: WlOp[]): WlOp => ({ k: 'if', c: { tide: n }, then })
 const DELI = (then: WlOp[]): WlOp => ({ k: 'if', c: { delirium: true }, then })
 const TWO = (then: WlOp[]): WlOp => ({ k: 'if', c: { mem: 'discHand', min: 2 }, then })
-const FROM_CRYPT = (n = 1, to: 'hand' | 'top' = 'hand', may?: true): WlOp => ({ k: 'take', from: 'crypt', n, to, restoreBl: true, ...(may ? { may } : {}) })
+const TITHE = (n: number, then: WlOp[]): WlOp => ({ k: 'if', c: { tithe: n }, then })
+const DEV = (n: number, then: WlOp[]): WlOp => ({ k: 'devour', n, then })
+const RES = (n: number): WlOp => ({ k: 'resurrect', n })
+const EV: WlCount = { of: 'evolve' }
+const WEAK: WlOp = { k: 'attack', foe: [{ k: 'weakness' }] }
+const TOPHAND: WlOp = { k: 'attack', foe: [{ k: 'topdeckHand' }] }
+const MAYDESTROY: WlOp = { k: 'destroy', from: 'hand', n: 1, may: true }
 
-/** The main deck: 200 cards, the six main colours about 30 each, the general colours 23. */
+/** The main deck: 177 cards, 154 designs, the six colours about 30 each (#310: the whole-set rework). */
 export const WL_MAIN_DECK: DcCard[] = [
   // ── Yellow · fear (the Sinestro Corps): discard from your hand. Madness. ──
-  card('wlAmonSur', 'Amon Sur', 'villain', 3, 1, '+2 Power\nMadness — +1 Power and surveil 2.', { colour: 'yellow', fx: [P(2)], madness: [P(1), SURV(2)], role: ['payoff'] }),
-  card('wlYellowImpulse', 'Yellow Impulse', 'superPower', 2, 1, '+1 Power\nMadness — Draw a card.', { colour: 'yellow', fx: [P(1)], madness: [DRAW(1)], role: ['payoff'] }),
-  card('wlKaruSil', 'Karu-Sil', 'villain', 4, 1, '+1 Power\nDiscard a card, then draw two cards.', { colour: 'yellow', fx: [P(1), { k: 'discard', n: 1 }, DRAW(2)], role: ['enabler'] }),
+  card('wlAmonSur', 'Amon Sur', 'villain', 3, 1, '+2 Power\nMadness — +1 Power and surveil 2.', { colour: 'yellow', fx: [P(2)], madness: [P(1), SURV(2)], role: ['payoff'] }, { blBack: 'wlBlAmonSur' }),
+  card('wlYellowImpulse', 'Yellow Impulse', 'superPower', 2, 1, 'Surveil 2.\nMadness — Draw a card.', { colour: 'yellow', fx: [SURV(2)], madness: [DRAW(1)], role: ['enabler', 'payoff'] }),
+  card('wlBlueBeetle', 'Blue Beetle', 'hero', 3, 1, '+2 Power\nMadness — +2 Power.', { colour: 'yellow', fx: [P(2)], madness: [P(2)], role: ['payoff'] }, { blBack: 'wlBlBlueBeetle' }),
   card('wlFirestorm', 'Firestorm', 'hero', 4, 1, '+1 Power\nMadness — Draw a card and +1 Power.', { colour: 'yellow', fx: [P(1)], madness: [DRAW(1), P(1)], role: ['payoff'] }, { blBack: 'wlBlFirestorm' }),
   card('wlFearGas', 'Fear Gas', 'superPower', 2, 2, '+1 Power\nMadness — +3 Power.', { colour: 'yellow', fx: [P(1)], madness: [P(3)], role: ['payoff'] }),
   card('wlDespotellis', 'Despotellis', 'villain', 2, 2, '+1 Power\nMadness — +2 Power and draw a card.', { colour: 'yellow', fx: [P(1)], madness: [P(2), DRAW(1)], role: ['payoff'] }),
-  card('wlKryb', 'Kryb', 'villain', 2, 1, 'Draw a card, then discard a card.', { colour: 'yellow', fx: [DRAW(1), { k: 'discard', n: 1 }], role: ['enabler'] }),
-  card('wlRomatRu', 'Romat-Ru', 'villain', 2, 1, 'Surveil 1.\n' + DEF + 'draw a card.\nMadness — +2 Power.', { colour: 'yellow', fx: [SURV(1)], defend: [DRAW(1)], madness: [P(2)], role: ['payoff'] }, { defense: true }),
-  card('wlFearLantern', 'Fear Lantern', 'equipment', 2, 1, '+1 Power\nTide 2 — +2 more Power.', { colour: 'yellow', fx: [P(1), TIDE(2, [P(2)])], role: ['payoff'] }),
+  card('wlKryb', 'Kryb', 'villain', 2, 1, 'Draw a card, then discard a card.\nMadness — +1 Power.', { colour: 'yellow', fx: [DRAW(1), { k: 'discard', n: 1 }], madness: [P(1)], role: ['enabler', 'payoff'] }),
+  card('wlRomatRu', 'Romat-Ru', 'villain', 2, 1, '+1 Power\n' + DEF + 'draw a card.\nMadness — +2 Power.', { colour: 'yellow', fx: [P(1)], defend: [DRAW(1)], madness: [P(2)], role: ['payoff'] }, { defense: true }),
+  card('wlFearLantern', 'Fear Lantern', 'equipment', 2, 1, '+2 Power\nMadness — Draw a card.', { colour: 'yellow', fx: [P(2)], madness: [DRAW(1)], role: ['payoff'] }),
   card('wlScarecrow', 'Scarecrow', 'villain', 3, 2, 'Draw two cards, then discard two cards.', { colour: 'yellow', fx: [DRAW(2), { k: 'discard', n: 2 }], role: ['enabler'] }),
-  card('wlYellowRing', 'Yellow Lantern Ring', 'equipment', 3, 2, '+1 Power\nYou may discard a card. If you do, draw a card.', { colour: 'yellow', fx: [P(1), { k: 'discard', n: 1, may: true, then: [DRAW(1)] }], role: ['enabler'] }),
+  card('wlYellowRing', 'Yellow Lantern Ring', 'equipment', 3, 2, 'You may discard a card. If you do, draw a card.\nMadness — +2 Power.', { colour: 'yellow', fx: [{ k: 'discard', n: 1, may: true, then: [DRAW(1)] }], madness: [P(2)], role: ['enabler', 'payoff'] }),
   card('wlSoranik', 'Soranik Natu', 'hero', 3, 2, 'Draw a card.\nIf you\'ve discarded a card from your hand this turn, +2 Power.', { colour: 'yellow', fx: [DRAW(1), { k: 'if', c: { mem: 'discHand' }, then: [P(2)] }], role: ['payoff'] }),
-  card('wlSlushh', 'Slushh', 'villain', 3, 1, '+1 Power\nYou may discard up to two cards. Draw a card for each.', { colour: 'yellow', fx: [P(1), { k: 'discard', n: 2, may: true, then: [{ k: 'draw', n: 0, per: { of: 'last' } }] }], role: ['enabler'] }),
-  card('wlWhisper', 'Parallax\'s Whisper', 'superPower', 3, 1, '+1 Power\nMadness — Draw two cards.', { colour: 'yellow', fx: [P(1)], madness: [DRAW(2)], role: ['payoff'] }),
+  card('wlSlushh', 'Slushh', 'villain', 3, 1, '+2 Power\nYou may discard a card. If you do, +1 more Power.', { colour: 'yellow', fx: [P(2), { k: 'discard', n: 1, may: true, then: [P(1)] }], role: ['enabler'] }),
+  card('wlWhisper', 'Parallax\'s Whisper', 'superPower', 5, 1, '+2 Power\nMadness — Draw two cards.', { colour: 'yellow', fx: [P(2)], madness: [DRAW(2)], role: ['payoff'] }),
   card('wlFearShield', 'Fear Shield', 'superPower', 3, 1, '+2 Power\n' + DEF + 'draw a card.', { colour: 'yellow', fx: [P(2)], defend: [DRAW(1)] }, { defense: true }),
-  card('wlArkillo', 'Arkillo', 'villain', 4, 1, '+2 Power\nAttack: Each foe gains a Weakness.\nMadness — +2 Power and draw a card.', { colour: 'yellow', fx: [P(2), { k: 'attack', foe: [{ k: 'weakness' }] }], madness: [P(2), DRAW(1)], role: ['payoff'] }, { attack: true }),
-  card('wlTerrorWave', 'Terror Wave', 'superPower', 4, 1, '+1 Power\nDiscard a card, then draw a card.\nAttack: Each foe puts a card from their hand on top of their deck.', { colour: 'yellow', fx: [P(1), { k: 'discard', n: 1 }, DRAW(1), { k: 'attack', foe: [{ k: 'topdeckHand' }] }], role: ['enabler'] }, { attack: true }),
+  card('wlArkillo', 'Arkillo', 'villain', 4, 1, '+2 Power\nAttack: Each foe gains a Weakness.', { colour: 'yellow', fx: [P(2), WEAK] }, { attack: true }),
+  card('wlTerrorWave', 'Terror Wave', 'superPower', 4, 1, '+2 Power\nAttack: Each foe discards a card or gains a Weakness (their choice).', { colour: 'yellow', fx: [P(2), { k: 'attack', foe: [{ k: 'discardOrWeakness' }] }] }, { attack: true }),
   card('wlLyssa', 'Lyssa Drak', 'villain', 5, 1, '+2 Power, and +1 Power for each card you\'ve discarded from your hand this turn (up to +4).', { colour: 'yellow', fx: [{ k: 'power', n: 2, per: { of: 'mem', key: 'discHand' }, max: 4 }], role: ['payoff'] }),
-  card('wlBedovian', 'Bedovian', 'villain', 5, 1, '+2 Power\nAttack: Each foe puts a card from their hand on top of their deck.\nIf you\'ve discarded two or more cards from your hand this turn, draw a card.', { colour: 'yellow', fx: [P(2), { k: 'attack', foe: [{ k: 'topdeckHand' }] }, TWO([DRAW(1)])], role: ['payoff'] }, { attack: true }),
+  card('wlBedovian', 'Bedovian', 'villain', 5, 1, '+2 Power\nIf you\'ve discarded two or more cards from your hand this turn, draw two cards.', { colour: 'yellow', fx: [P(2), TWO([DRAW(2)])], role: ['payoff'] }),
   card('wlBookOfParallax', 'Book of Parallax', 'equipment', 5, 1, STAYS + 'Ongoing: Discard a card: +1 Power. You may do this any number of times on your turn.', { colour: 'yellow', use: { cost: { k: 'discard' }, ops: [P(1)], any: true, label: 'Book of Parallax: discard a card, +1 Power' }, role: ['enabler'] }, { ongoing: true }),
   card('wlQward', 'Qward', 'location', 5, 1, STAYS + 'Ongoing: The first time you discard a card from your hand each turn, draw a card.', { colour: 'yellow', on: [{ when: 'discard', ops: [DRAW(1)] }], role: ['enabler'] }),
   card('wlYellowBattery', 'Yellow Central Battery', 'equipment', 6, 1, STAYS + 'Ongoing: Each time a card\'s Madness goes off during your turn, +1 Power (up to +3 a turn).', { colour: 'yellow', on: [{ when: 'madness', ops: [P(1)], limit: 3 }], role: ['payoff'] }, { ongoing: true }),
   card('wlMongul', 'Mongul', 'villain', 6, 1, '+3 Power\nAttack: Each foe gains a Weakness.\nIf you\'ve discarded two or more cards from your hand this turn, +1 more Power.', { colour: 'yellow', fx: [P(3), { k: 'attack', foe: [{ k: 'weakness' }] }, TWO([P(1)])], role: ['payoff'] }, { attack: true }),
   card('wlMaash', 'Maash', 'villain', 6, 1, '+3 Power\nIf you\'ve discarded two or more cards from your hand this turn, +3 more Power.', { colour: 'yellow', fx: [P(3), TWO([P(3)])], role: ['payoff'] }),
-  card('wlFearIncarnate', 'Fear Incarnate', 'villain', 6, 1, '+3 Power' + VPL('card with Madness'), { colour: 'yellow', fx: [P(3)], vp: 'madness', role: ['payoff'] }, { vp: null }),
+  card('wlFearIncarnate', 'Fear Incarnate', 'villain', 6, 1, '+3 Power\nMadness — Draw two cards.', { colour: 'yellow', fx: [P(3)], madness: [DRAW(2)], role: ['payoff'] }),
 
   // ── Black · death (the Black Lanterns): play from your discard pile. Undying (#306, in Rise's place): once each turn
   //    you may play one card with Undying from your discard pile, as if it were in your hand. ──
   card('wlBlackRing', 'Black Lantern Ring', 'equipment', 2, 2, '+2 Power' + U, { colour: 'black', fx: [P(2)], undying: true, role: ['payoff'] }),
-  card('wlGentlemanGhost', 'Gentleman Ghost', 'villain', 2, 1, '+1 Power\nDraw a card.' + U, { colour: 'black', fx: [P(1), DRAW(1)], undying: true, role: ['payoff'] }),
-  card('wlUndyingWill', 'Undying Will', 'superPower', 2, 2, '+1 Power\nPut the top two cards of your deck into your discard pile.\n' + DEF + 'put the top card of your deck into your discard pile.' + U, { colour: 'black', fx: [P(1), MILL(2)], defend: [MILL(1)], undying: true, role: ['enabler', 'payoff'] }, { defense: true }),
-  card('wlDarkSummons', 'Dark Summons', 'superPower', 3, 1, '+2 Power\nYou may put a card from your discard pile into your hand.', { colour: 'black', fx: [P(2), { k: 'take', from: 'pile', n: 1, to: 'hand', may: true }], role: ['payoff'] }),
-  card('wlDeadman', 'Deadman', 'hero', 3, 1, '+1 Power\nSurveil 2.' + U, { colour: 'black', fx: [P(1), SURV(2)], undying: true, role: ['enabler', 'payoff'] }),
+  card('wlGentlemanGhost', 'Gentleman Ghost', 'villain', 2, 1, '+1 Power\nSurveil 2.' + U, { colour: 'black', fx: [P(1), SURV(2)], undying: true, role: ['enabler', 'payoff'] }),
+  card('wlUndyingWill', 'Undying Will', 'superPower', 3, 2, '+1 Power\nPut the top two cards of your deck into your discard pile.' + U, { colour: 'black', fx: [P(1), MILL(2)], undying: true, role: ['enabler', 'payoff'] }),
+  card('wlDarkSummons', 'Dark Summons', 'superPower', 3, 1, 'Dredge 2.\nTithe 8 — +3 Power.', { colour: 'black', fx: [TITHE(8, [P(3)])], dredge: 2, role: ['enabler', 'payoff'] }),
+  card('wlDeadman', 'Deadman', 'hero', 3, 1, '+1 Power\nSurveil 2.' + U, { colour: 'black', fx: [P(1), SURV(2)], undying: true, role: ['enabler', 'payoff'] }, { blBack: 'wlBlDeadman' }),
   card('wlTalia', 'Talia al Ghul', 'villain', 3, 2, '+2 Power\nIf you\'ve played a card from your discard pile this turn, +2 more Power.', { colour: 'black', fx: [P(2), { k: 'if', c: { mem: 'pilePlay' }, then: [P(2)] }], role: ['payoff'] }),
-  card('wlResurrectionMan', 'Resurrection Man', 'hero', 3, 2, 'Draw two cards, then discard a card.' + U, { colour: 'black', fx: [DRAW(2), { k: 'discard', n: 1 }], undying: true, role: ['enabler', 'payoff'] }),
+  card('wlResurrectionMan', 'Resurrection Man', 'hero', 3, 2, 'Draw two cards, then discard two cards.' + U, { colour: 'black', fx: [DRAW(2), { k: 'discard', n: 2 }], undying: true, role: ['enabler', 'payoff'] }),
   card('wlGraveChill', 'Grave Chill', 'superPower', 3, 1, '+2 Power\n' + DEF + 'surveil 2.' + U, { colour: 'black', fx: [P(2)], defend: [SURV(2)], undying: true }, { defense: true }),
   card('wlScar', 'Scar', 'villain', 4, 1, '+3 Power' + U, { colour: 'black', fx: [P(3)], undying: true, role: ['payoff'] }),
   card('wlGrundy', 'Solomon Grundy', 'villain', 4, 1, '+2 Power\nPut the top two cards of your deck into your discard pile.' + U, { colour: 'black', fx: [P(2), MILL(2)], undying: true, role: ['enabler', 'payoff'] }),
-  card('wlDeathsEmbrace', 'Death\'s Embrace', 'superPower', 4, 1, '+3 Power\nAttack: Each foe gains a Weakness.', { colour: 'black', fx: [P(3), { k: 'attack', foe: [{ k: 'weakness' }] }] }, { attack: true }),
+  card('wlDeathsEmbrace', 'Death\'s Embrace', 'superPower', 4, 1, 'Dredge 2.\nTithe 10 — Draw a card.', { colour: 'black', fx: [TITHE(10, [DRAW(1)])], dredge: 2, role: ['enabler', 'payoff'] }),
   card('wlKidEternity', 'Kid Eternity', 'hero', 4, 1, '+2 Power\nThis turn, you may play a second card with Undying from your discard pile.', { colour: 'black', fx: [P(2), { k: 'undying', more: 1 }], role: ['payoff'] }),
   card('wlWilliamHand', 'William Hand', 'villain', 4, 1, '+2 Power, and +1 Power for each card with Undying in your discard pile (up to +3).', { colour: 'black', fx: [P(2), { k: 'power', per: { of: 'pileUndying' }, max: 3 }], role: ['payoff'] }),
-  card('wlBlackCorps', 'Black Lantern Corps', 'villain', 4, 1, '+1 Power\nPut the top two cards of your deck into your discard pile.\nAttack: Each foe puts a Punch or Vulnerability from their discard pile on top of their deck.', { colour: 'black', fx: [P(1), MILL(2), { k: 'attack', foe: [{ k: 'topdeckStarter' }] }], role: ['enabler'] }, { attack: true }),
+  card('wlBlackCorps', 'Black Lantern Corps', 'villain', 4, 1, '+3 Power\nAttack: Each foe puts a Punch or Vulnerability from their discard pile on top of their deck.', { colour: 'black', fx: [P(3), { k: 'attack', foe: [{ k: 'topdeckStarter' }] }] }, { attack: true }),
   card('wlMartianManhunter', 'Martian Manhunter', 'hero', 5, 1, '+3 Power and draw a card.' + U, { colour: 'black', fx: [P(3), DRAW(1)], undying: true, role: ['payoff'] }, { blBack: 'wlBlMartianManhunter' }),
   card('wlBlackSwarm', 'Black Lantern Swarm', 'villain', 5, 1, '+2 Power\nAttack: Each foe discards the top card of their deck. You may play one of the cards discarded this way.', { colour: 'black', fx: [P(2), { k: 'attack', foe: [{ k: 'playTop' }] }], role: ['payoff'] }, { attack: true }),
-  card('wlSuperboy', 'Superboy', 'hero', 5, 1, '+3 Power\nSurveil 2.' + U, { colour: 'black', fx: [P(3), SURV(2)], undying: true, role: ['enabler', 'payoff'] }),
-  card('wlPhantomStranger', 'Phantom Stranger', 'hero', 5, 1, 'Draw two cards.' + U, { colour: 'black', fx: [DRAW(2)], undying: true, role: ['payoff'] }),
+  card('wlSuperboy', 'Superboy', 'hero', 5, 1, '+3 Power' + U, { colour: 'black', fx: [P(3)], undying: true, role: ['payoff'] }, { blBack: 'wlBlSuperboy' }),
+  card('wlPhantomStranger', 'Phantom Stranger', 'hero', 5, 1, 'Draw two cards.\nDredge 2.', { colour: 'black', fx: [DRAW(2)], dredge: 2, role: ['enabler'] }),
   card('wlLazarusPit', 'The Lazarus Pit', 'location', 5, 1, STAYS + 'Ongoing: Each time you play a card from your discard pile, +1 Power.', { colour: 'black', on: [{ when: 'pilePlay', ops: [P(1)], limit: 99 }], role: ['payoff'] }),
   card('wlRyut', 'Ryut', 'location', 5, 1, STAYS + 'Ongoing: At the start of your turn, put the top two cards of your deck into your discard pile.', { colour: 'black', on: [{ when: 'turnStart', ops: [MILL(2)] }], role: ['enabler'] }),
   card('wlNecromancy', 'Necromancy', 'superPower', 5, 1, '+1 Power\nThis turn, you may play every card with Undying from your discard pile (no limit).', { colour: 'black', fx: [P(1), { k: 'undying', all: true }], role: ['payoff'] }),
   card('wlScythe', 'Scythe of Nekron', 'equipment', 5, 1, STAYS + 'Ongoing: Each turn, you may play a second card with Undying from your discard pile.', { colour: 'black', undyingPlus: 1, role: ['payoff'] }, { ongoing: true }),
   card('wlBlackBattery', 'Black Central Battery', 'equipment', 6, 1, '+2 Power\n' + STAYS + 'Ongoing: Every card in your discard pile costing 3 or less has Undying.', { colour: 'black', fx: [P(2)], undyingGrant: 3, role: ['enabler'] }, { ongoing: true }),
-  card('wlBlackestNight', 'The Blackest Night', 'superPower', 6, 1, '+4 Power' + U, { colour: 'black', fx: [P(4)], undying: true, role: ['payoff'] }),
-  card('wlBookOfTheBlack', 'Book of the Black', 'equipment', 6, 1, '+3 Power\nPut the top three cards of your deck into your discard pile. You may play a card from your discard pile.', { colour: 'black', fx: [P(3), MILL(3), { k: 'play', from: 'pile', n: 1, after: 'stay', may: true }], role: ['enabler', 'payoff'] }),
+  card('wlBlackestNight', 'The Blackest Night', 'superPower', 7, 1, '+4 Power' + U, { colour: 'black', fx: [P(4)], undying: true, role: ['payoff'] }),
+  card('wlBookOfTheBlack', 'Book of the Black', 'equipment', 6, 1, '+3 Power\nDredge 3.', { colour: 'black', fx: [P(3)], dredge: 3, role: ['enabler'] }),
 
   // ── Red · rage (the Red Lanterns): destroy for value. Fallen. ──
-  card('wlBloodRage', 'Blood Rage', 'superPower', 2, 2, '+1 Power\nYou may destroy a card in your hand. If you do, +2 more Power.', { colour: 'red', fx: [P(1), { k: 'destroy', from: 'hand', n: 1, may: true, then: [P(2)] }], role: ['enabler', 'payoff'] }),
-  card('wlDexStarr', 'Dex-Starr', 'villain', 2, 2, '+1 Power\nFallen — +3 Power.', { colour: 'red', fx: [P(1)], fallen: [P(3)], role: ['payoff'] }),
+  card('wlBloodRage', 'Blood Rage', 'superPower', 2, 2, '+1 Power\nDevour 3 — +3 Power.', { colour: 'red', fx: [P(1), DEV(3, [P(3)])], role: ['enabler', 'payoff'] }),
+  card('wlDexStarr', 'Dex-Starr', 'villain', 2, 2, '+1 Power\nDevour 1 — Draw a card.', { colour: 'red', fx: [P(1), DEV(1, [DRAW(1)])], role: ['enabler', 'payoff'] }),
   card('wlGravedigger', 'Gravedigger', 'hero', 2, 2, '+1 Power\nIf a card of yours was destroyed this turn, +3 more Power.', { colour: 'red', fx: [P(1), { k: 'if', c: { mem: 'destroyed' }, then: [P(3)] }], role: ['payoff'] }),
-  card('wlVeon', 'Veon', 'villain', 2, 1, '+1 Power\nSurveil 1.\nFallen — +2 Power.', { colour: 'red', fx: [P(1), SURV(1)], fallen: [P(2)], role: ['payoff'] }),
-  card('wlRagePlasma', 'Rage Plasma', 'superPower', 2, 1, 'Destroy a card in your hand or discard pile. +2 Power.', { colour: 'red', fx: [{ k: 'destroy', from: 'both', n: 1 }, P(2)], role: ['enabler'] }),
-  card('wlRazer', 'Razer', 'hero', 3, 1, '+2 Power\nFallen — Draw a card.', { colour: 'red', fx: [P(2)], fallen: [DRAW(1)], role: ['payoff'] }),
-  card('wlBleez', 'Bleez', 'villain', 3, 1, '+2 Power\nFallen — Draw two cards.', { colour: 'red', fx: [P(2)], fallen: [DRAW(2)], role: ['payoff'] }),
-  card('wlSkallox', 'Skallox', 'villain', 3, 1, '+2 Power\nFallen — +2 Power and draw a card.', { colour: 'red', fx: [P(2)], fallen: [P(2), DRAW(1)], role: ['payoff'] }),
-  card('wlLaira', 'Laira', 'hero', 3, 1, '+1 Power\nSurveil 2. You may destroy a card in your discard pile.\n' + DEF + 'draw a card.', { colour: 'red', fx: [P(1), SURV(2), { k: 'destroy', from: 'pile', n: 1, may: true }], defend: [DRAW(1)], role: ['enabler'] }, { defense: true }),
-  card('wlVice', 'Vice', 'villain', 4, 1, '+2 Power\nFallen — Put a card from your discard pile into your hand.', { colour: 'red', fx: [P(2)], fallen: [{ k: 'take', from: 'pile', n: 1, to: 'hand' }], role: ['payoff'] }),
-  card('wlBloodPact', 'Blood Pact', 'superPower', 3, 1, 'Destroy a card in your hand. Draw two cards.', { colour: 'red', fx: [{ k: 'destroy', from: 'hand', n: 1 }, DRAW(2)], role: ['enabler'] }),
-  card('wlRedRing', 'Red Lantern Ring', 'equipment', 3, 2, '+1 Power\nYou may destroy a card in your hand or discard pile. If you do, draw a card.', { colour: 'red', fx: [P(1), { k: 'destroy', from: 'both', n: 1, may: true, then: [DRAW(1)] }], role: ['enabler'] }),
-  card('wlRedOath', 'Red Lantern Oath', 'superPower', 3, 1, '+2 Power\n' + DEF + 'destroy it.\nFallen — Draw a card.', { colour: 'red', fx: [P(2)], defend: [{ k: 'destroySelf' }], fallen: [DRAW(1)] }, { defense: true }),
-  card('wlHawk', 'Hawk', 'hero', 4, 1, '+2 Power\nYou may destroy a card in your hand.', { colour: 'red', fx: [P(2), { k: 'destroy', from: 'hand', n: 1, may: true }], role: ['enabler', 'payoff'] }, { blBack: 'wlBlHawk' }),
-  card('wlRankorr', 'Rankorr', 'hero', 4, 1, '+2 Power\nYou may destroy a card in your hand.\nFallen — +3 Power.', { colour: 'red', fx: [P(2), { k: 'destroy', from: 'hand', n: 1, may: true }], fallen: [P(3)], role: ['enabler', 'payoff'] }),
-  card('wlGuyRed', 'Guy Gardner, Red Lantern', 'hero', 4, 1, '+2 Power\nIf a card of yours was destroyed this turn, +2 more Power and draw a card.', { colour: 'red', fx: [P(2), { k: 'if', c: { mem: 'destroyed' }, then: [P(2), DRAW(1)] }], role: ['payoff'] }),
+  card('wlVeon', 'Veon', 'villain', 2, 1, '+1 Power\nDredge 2.', { colour: 'red', fx: [P(1)], dredge: 2, role: ['enabler'] }),
+  card('wlRagePlasma', 'Rage Plasma', 'superPower', 2, 1, '+1 Power\nDevour 2 — +2 Power.', { colour: 'red', fx: [P(1), DEV(2, [P(2)])], role: ['enabler', 'payoff'] }),
+  card('wlRazer', 'Razer', 'hero', 3, 1, '+2 Power\nDevour 2 — Draw a card.', { colour: 'red', fx: [P(2), DEV(2, [DRAW(1)])], role: ['enabler', 'payoff'] }),
+  card('wlBleez', 'Bleez', 'villain', 4, 1, '+2 Power\nDevour 4 — Draw two cards.', { colour: 'red', fx: [P(2), DEV(4, [DRAW(2)])], role: ['enabler', 'payoff'] }),
+  card('wlSkallox', 'Skallox', 'villain', 3, 1, 'Dredge 2.\nTithe 8 — +3 Power.', { colour: 'red', fx: [TITHE(8, [P(3)])], dredge: 2, role: ['enabler', 'payoff'] }),
+  card('wlLaira', 'Laira', 'hero', 4, 1, '+2 Power\n' + DEF + 'you may destroy a card in your hand.', { colour: 'red', fx: [P(2)], defend: [MAYDESTROY], role: ['enabler'] }, { defense: true }),
+  card('wlVice', 'Vice', 'villain', 4, 1, '+1 Power\nDevour 4 — +4 Power.', { colour: 'red', fx: [P(1), DEV(4, [P(4)])], role: ['enabler', 'payoff'] }),
+  card('wlBloodPact', 'Blood Pact', 'superPower', 3, 1, 'Devour 3 — Draw two cards.', { colour: 'red', fx: [DEV(3, [DRAW(2)])], role: ['enabler', 'payoff'] }),
+  card('wlRedRing', 'Red Lantern Ring', 'equipment', 3, 2, 'Dredge 2.\nTithe 8 — Draw a card.', { colour: 'red', fx: [TITHE(8, [DRAW(1)])], dredge: 2, role: ['enabler', 'payoff'] }),
+  card('wlRedOath', 'Red Lantern Oath', 'superPower', 3, 1, '+2 Power\nDefense: You may destroy this card to avoid an Attack. If you do, draw a card.', { colour: 'red', fx: [P(2)], defend: [{ k: 'destroySelf' }, DRAW(1)] }, { defense: true }),
+  card('wlHawk', 'Hawk', 'hero', 4, 1, '+2 Power\nDevour 2 — +1 Power.', { colour: 'red', fx: [P(2), DEV(2, [P(1)])], role: ['enabler', 'payoff'] }, { blBack: 'wlBlHawk' }),
+  card('wlIce', 'Ice', 'hero', 3, 1, '+2 Power\nDevour 1 — +1 Power.', { colour: 'red', fx: [P(2), DEV(1, [P(1)])], role: ['enabler', 'payoff'] }, { blBack: 'wlBlIce' }),
+  card('wlGuyRed', 'Guy Gardner, Red Lantern', 'hero', 4, 1, '+2 Power\nTithe 12 — +2 Power and draw a card.', { colour: 'red', fx: [P(2), TITHE(12, [P(2), DRAW(1)])], role: ['payoff'] }),
   card('wlBloodAltar', 'Blood Altar', 'villain', 4, 1, STAYS + 'Ongoing: Destroy a card in your hand: +Power equal to its cost (up to +4). Once each turn.', { colour: 'red', use: { cost: { k: 'destroyHand' }, ops: [{ k: 'power', per: { of: 'lastCost' }, max: 4 }], label: 'Blood Altar: destroy a card in your hand, +Power equal to its cost' }, role: ['enabler'] }, { ongoing: true }),
   card('wlZox', 'Zilius Zox', 'villain', 4, 1, '+2 Power\nAttack: Each foe discards the top card of their deck. If its cost is 1 or more, it\'s destroyed.', { colour: 'red', fx: [P(2), { k: 'attack', foe: [{ k: 'destroyTopIfCost' }] }] }, { attack: true }),
-  card('wlRageLantern', 'Lantern of Rage', 'equipment', 4, 1, '+1 Power\nPut the top two cards of your deck into your discard pile. You may destroy a card in your discard pile.', { colour: 'red', fx: [P(1), MILL(2), { k: 'destroy', from: 'pile', n: 1, may: true }], role: ['enabler'] }),
-  card('wlRatchet', 'Ratchet', 'villain', 5, 1, '+3 Power\nFallen — Put a card from your Crypt into your hand.', { colour: 'red', fx: [P(3)], fallen: [FROM_CRYPT()], role: ['payoff'] }),
-  card('wlAtrocitusFury', 'Atrocitus\'s Fury', 'superPower', 5, 1, '+2 Power\nYou may destroy up to two cards in your hand. +1 Power for each.', { colour: 'red', fx: [P(2), { k: 'destroy', from: 'hand', n: 2, may: true, then: [{ k: 'power', per: { of: 'last' } }] }], role: ['enabler', 'payoff'] }),
+  card('wlRageLantern', 'Lantern of Rage', 'equipment', 4, 1, '+2 Power\nDredge 3.', { colour: 'red', fx: [P(2)], dredge: 3, role: ['enabler'] }),
+  card('wlRatchet', 'Ratchet', 'villain', 5, 1, '+3 Power\nDevour 5 — Draw two cards.', { colour: 'red', fx: [P(3), DEV(5, [DRAW(2)])], role: ['enabler', 'payoff'] }, { blBack: 'wlBlRatchet' }),
+  card('wlAtrocitusFury', 'Atrocitus\'s Fury', 'superPower', 5, 1, 'Devour 5 — +5 Power.', { colour: 'red', fx: [DEV(5, [P(5)])], role: ['enabler', 'payoff'] }),
   card('wlYsmault', 'Ysmault', 'location', 5, 1, STAYS + 'Ongoing: Each time a card of yours is destroyed during your turn, +1 Power (up to +3 a turn).', { colour: 'red', on: [{ when: 'destroyed', ops: [P(1)], limit: 3 }], role: ['payoff'] }),
   card('wlRedBattery', 'Red Central Battery', 'equipment', 5, 1, STAYS + 'Ongoing: The first time a card of yours is destroyed during each of your turns, draw a card.', { colour: 'red', on: [{ when: 'destroyed', ops: [DRAW(1)] }], role: ['payoff'] }, { ongoing: true }),
-  card('wlAtrocitus', 'Atrocitus', 'villain', 6, 1, '+3 Power\nAttack: Each foe gains a Weakness.', { colour: 'red', fx: [P(3), { k: 'attack', foe: [{ k: 'weakness' }] }] }, { attack: true }),
-  card('wlWrath', 'Wrath of the Red', 'superPower', 6, 1, '+3 Power\nFallen — +3 Power and draw two cards.', { colour: 'red', fx: [P(3)], fallen: [P(3), DRAW(2)], role: ['payoff'] }),
-  card('wlRageEternal', 'Rage Eternal', 'superPower', 6, 1, '+3 Power' + VPL('card with Fallen'), { colour: 'red', fx: [P(3)], vp: 'fallen', role: ['payoff'] }, { vp: null }),
+  card('wlAtrocitus', 'Atrocitus', 'villain', 6, 1, '+3 Power\nDevour 4 — Attack: Each foe gains a Weakness.', { colour: 'red', fx: [P(3), DEV(4, [WEAK])], role: ['enabler', 'payoff'] }, { attack: true }),
+  card('wlWrath', 'Wrath of the Red', 'superPower', 6, 1, '+3 Power\nDevour 6 — +3 Power and draw a card.', { colour: 'red', fx: [P(3), DEV(6, [P(3), DRAW(1)])], role: ['enabler', 'payoff'] }),
+  card('wlRageEternal', 'Rage Eternal', 'superPower', 6, 1, '+3 Power\nTithe 15 — +3 Power.', { colour: 'red', fx: [P(3), TITHE(15, [P(3)])], role: ['payoff'] }),
 
   // ── White · life (the White Lantern): bring cards back from your Crypt. Reborn. ──
-  card('wlLastRites', 'Last Rites', 'superPower', 2, 2, '+1 Power\nYou may destroy a card in your hand.\nReborn — +2 Power.', { colour: 'white', fx: [P(1), { k: 'destroy', from: 'hand', n: 1, may: true }], reborn: [P(2)], role: ['enabler', 'payoff'] }),
-  card('wlMartyrsLight', 'Martyr\'s Light', 'superPower', 2, 1, '+1 Power\nFallen — Put a card from your Crypt into your hand.', { colour: 'white', fx: [P(1)], fallen: [FROM_CRYPT()], role: ['payoff', 'enabler'] }),
-  card('wlLifeSpark', 'Spark of Life', 'superPower', 2, 1, '+1 Power\nPut the top card of your deck into your discard pile.\nReborn — Draw a card.', { colour: 'white', fx: [P(1), MILL(1)], reborn: [DRAW(1)], role: ['payoff'] }),
-  card('wlWhiteLight', 'White Light', 'superPower', 3, 2, '+1 Power\nPut a card from your Crypt into your hand.', { colour: 'white', fx: [P(1), FROM_CRYPT()], role: ['enabler'] }),
-  card('wlWhiteRing', 'White Lantern Ring', 'equipment', 3, 2, '+1 Power\nYou may put a card from your Crypt on top of your deck.', { colour: 'white', fx: [P(1), FROM_CRYPT(1, 'top', true)], role: ['enabler'] }),
-  card('wlJasonTodd', 'Jason Todd', 'hero', 3, 2, '+2 Power\nReborn — Draw two cards.', { colour: 'white', fx: [P(2)], reborn: [DRAW(2)], role: ['payoff'] }),
-  card('wlOsiris', 'Osiris', 'hero', 3, 1, '+1 Power\nSurveil 1. You may put a card from your Crypt on top of your deck.\n' + DEF + 'draw a card.', { colour: 'white', fx: [P(1), SURV(1), FROM_CRYPT(1, 'top', true)], defend: [DRAW(1)], role: ['enabler'] }, { defense: true }),
-  card('wlSecondChance', 'Second Chance', 'superPower', 3, 1, '+1 Power\nDestroy a card in your hand. Then put a card from your Crypt into your hand.', { colour: 'white', fx: [P(1), { k: 'destroy', from: 'hand', n: 1 }, FROM_CRYPT()], role: ['enabler'] }),
-  card('wlGrace', 'Entity\'s Grace', 'superPower', 3, 1, '+2 Power\n' + DEF + 'put a card from your Crypt into your hand.', { colour: 'white', fx: [P(2)], defend: [FROM_CRYPT()] }, { defense: true }),
-  card('wlPossession', 'Ghostly Possession', 'superPower', 4, 1, '+2 Power\nAttack: Each foe puts a Punch or Vulnerability from their discard pile on top of their deck.', { colour: 'white', fx: [P(2), { k: 'attack', foe: [{ k: 'topdeckStarter' }] }] }, { attack: true }),
-  card('wlSwampThing', 'Swamp Thing', 'hero', 4, 1, '+2 Power\nReborn — Put a card from your Crypt into your hand.', { colour: 'white', fx: [P(2)], reborn: [FROM_CRYPT()], role: ['payoff', 'enabler'] }),
-  card('wlHawkgirl', 'Hawkgirl', 'hero', 4, 1, '+2 Power\nReborn — +2 Power and surveil 2.', { colour: 'white', fx: [P(2)], reborn: [P(2), SURV(2)], role: ['payoff'] }),
-  card('wlRestoration', 'Restoration', 'superPower', 4, 1, 'Put up to two cards from your Crypt into your hand. A Black Lantern card comes back as its Hero side.', { colour: 'white', fx: [FROM_CRYPT(2, 'hand', true)], role: ['enabler'] }),
-  card('wlAquamanReborn', 'Aquaman Reborn', 'hero', 5, 1, '+3 Power\nReborn — +2 Power and draw a card.', { colour: 'white', fx: [P(3)], reborn: [P(2), DRAW(1)], role: ['payoff'] }),
-  card('wlMaxLord', 'Maxwell Lord', 'villain', 5, 1, '+2 Power\nReborn — Each foe puts a card from their hand on top of their deck.', { colour: 'white', fx: [P(2)], reborn: [{ k: 'eachFoe', foe: [{ k: 'topdeckHand' }] }], role: ['payoff'] }),
-  card('wlBrightestDay', 'Brightest Day', 'superPower', 5, 1, 'Put up to three cards from your Crypt on top of your deck.', { colour: 'white', fx: [FROM_CRYPT(3, 'top', true)], role: ['enabler'] }),
-  card('wlPurify', 'Purify', 'superPower', 5, 1, '+2 Power\nAttack: Each foe puts a card from their hand on top of their deck.\nThen you may put a card from your Crypt into your hand.', { colour: 'white', fx: [P(2), { k: 'attack', foe: [{ k: 'topdeckHand' }] }, FROM_CRYPT(1, 'hand', true)] }, { attack: true }),
-  card('wlLifeEntity', 'The Life Entity', 'location', 5, 1, STAYS + 'Ongoing: The first time a card returns from your Crypt each turn, draw a card.', { colour: 'white', on: [{ when: 'reborn', ops: [DRAW(1)] }], role: ['payoff'] }),
-  card('wlStarCity', 'Star City Forest', 'location', 5, 1, STAYS + 'Ongoing: At the start of your turn, you may put a card from your Crypt on top of your deck.', { colour: 'white', on: [{ when: 'turnStart', ops: [FROM_CRYPT(1, 'top', true)] }], role: ['enabler'] }),
-  card('wlWhiteBattery', 'White Power Battery', 'equipment', 5, 1, STAYS + 'Ongoing: Discard a card: Put a card from your Crypt into your hand. Once each turn.', { colour: 'white', use: { cost: { k: 'discard' }, ops: [FROM_CRYPT()], label: 'White Power Battery: discard a card, a card from your Crypt into your hand' }, role: ['enabler'] }, { ongoing: true }),
+  card('wlLastRites', 'Last Rites', 'superPower', 2, 2, '+1 Power\nDredge 2.', { colour: 'white', fx: [P(1)], dredge: 2, role: ['enabler'] }),
+  card('wlMartyrsLight', 'Martyr\'s Light', 'superPower', 2, 1, '+1 Power\nResurrect 2.', { colour: 'white', fx: [P(1), RES(2)], role: ['payoff'] }),
+  card('wlLifeSpark', 'Spark of Life', 'superPower', 2, 1, '+1 Power\nDredge 1.', { colour: 'white', fx: [P(1)], dredge: 1, role: ['enabler'] }),
+  card('wlWhiteLight', 'White Light', 'superPower', 3, 2, 'Resurrect 3.', { colour: 'white', fx: [RES(3)], role: ['payoff'] }),
+  card('wlWhiteRing', 'White Lantern Ring', 'equipment', 3, 2, 'Dredge 2.\nTithe 8 — +3 Power.', { colour: 'white', fx: [TITHE(8, [P(3)])], dredge: 2, role: ['enabler', 'payoff'] }),
+  card('wlJasonTodd', 'Jason Todd', 'hero', 3, 2, '+1 Power\nResurrect 2.', { colour: 'white', fx: [P(1), RES(2)], role: ['payoff'] }, { blBack: 'wlBlJasonTodd' }),
+  card('wlOsiris', 'Osiris', 'hero', 3, 1, '+2 Power\n' + DEF + 'draw a card.', { colour: 'white', fx: [P(2)], defend: [DRAW(1)] }, { defense: true }),
+  card('wlSecondChance', 'Second Chance', 'superPower', 3, 1, 'You may destroy a card in your hand. If you do, Resurrect 4.', { colour: 'white', fx: [{ k: 'destroy', from: 'hand', n: 1, may: true, then: [RES(4)] }], role: ['enabler', 'payoff'] }),
+  card('wlGrace', 'Entity\'s Grace', 'superPower', 4, 1, '+2 Power\n' + DEF + 'you may destroy a card in your hand.', { colour: 'white', fx: [P(2)], defend: [MAYDESTROY], role: ['enabler'] }, { defense: true }),
+  card('wlPossession', 'Ghostly Possession', 'superPower', 4, 1, '+1 Power\nResurrect 4 from a foe\'s Crypt.', { colour: 'white', fx: [P(1), { k: 'resurrect', n: 4, foe: true }], role: ['payoff'] }),
+  card('wlSwampThing', 'Swamp Thing', 'hero', 4, 1, 'Resurrect 3.\nTithe 10 — +2 Power.', { colour: 'white', fx: [RES(3), TITHE(10, [P(2)])], role: ['payoff'] }),
+  card('wlLifeEquation', 'The Life Equation', 'superPower', 4, 1, '+2 Power\nTithe 15 — Draw two cards.', { colour: 'white', fx: [P(2), TITHE(15, [DRAW(2)])], role: ['payoff'] }),
+  card('wlRestoration', 'Restoration', 'superPower', 4, 1, 'Resurrect 4. Then Resurrect 4 again.', { colour: 'white', fx: [RES(4), RES(4)], role: ['payoff'] }),
+  card('wlAquamanReborn', 'Aquaman', 'hero', 5, 1, '+1 Power\nResurrect 3.', { colour: 'white', fx: [P(1), RES(3)], role: ['payoff'] }, { blBack: 'wlBlAquaman' }),
+  card('wlMaxLord', 'Maxwell Lord', 'villain', 5, 1, '+2 Power\nAttack: Each foe puts a card from their hand on top of their deck.', { colour: 'white', fx: [P(2), TOPHAND] }, { attack: true }),
+  card('wlBrightestDay', 'Brightest Day', 'superPower', 5, 1, '+2 Power\nResurrect 5.', { colour: 'white', fx: [P(2), RES(5)], role: ['payoff'] }),
+  card('wlPurify', 'Purify', 'superPower', 5, 1, '+3 Power\nAttack: Each foe gains a Weakness.', { colour: 'white', fx: [P(3), WEAK] }, { attack: true }),
+  card('wlLifeEntity', 'The Life Entity', 'location', 5, 1, STAYS + 'Ongoing: The first time you Resurrect a card each turn, draw a card.', { colour: 'white', on: [{ when: 'resurrect', ops: [DRAW(1)] }], role: ['payoff'] }),
+  card('wlStarCity', 'Star City Forest', 'location', 5, 1, STAYS + 'Ongoing: At the start of your turn, you may Resurrect 2.', { colour: 'white', on: [{ when: 'turnStart', ops: [RES(2)] }], role: ['enabler'] }),
+  card('wlWhiteBattery', 'White Power Battery', 'equipment', 5, 1, STAYS + 'Ongoing: Once each turn, you may discard a card to Resurrect 4.', { colour: 'white', use: { cost: { k: 'discard' }, ops: [RES(4)], label: 'White Power Battery: discard a card, Resurrect 4' }, role: ['enabler'] }, { ongoing: true }),
   card('wlSupermanE2', 'Superman of Earth-2', 'hero', 6, 1, '+3 Power\nDraw a card.', { colour: 'white', fx: [P(3), DRAW(1)], role: ['payoff'] }, { blBack: 'wlBlSuperman' }),
-  card('wlHalReborn', 'Hal Jordan Reborn', 'hero', 6, 1, '+3 Power\nReborn — +3 Power and draw a card.', { colour: 'white', fx: [P(3)], reborn: [P(3), DRAW(1)], role: ['payoff'] }),
+  card('wlHalReborn', 'Hal Jordan Reborn', 'hero', 6, 1, '+2 Power\nResurrect 6. If it\'s a foe\'s card, it stays yours.', { colour: 'white', fx: [P(2), { k: 'resurrect', n: 6, keep: true }], role: ['payoff'] }),
   card('wlLightOfLife', 'Light of Life', 'equipment', 6, 1, '+2 Power, and +1 Power for each card in your Crypt (up to +4).', { colour: 'white', fx: [{ k: 'power', n: 2, per: { of: 'crypt' }, max: 4 }], role: ['payoff'] }),
-  card('wlResurrection', 'Resurrection', 'superPower', 6, 1, STAYS + 'Ongoing: Each time a card returns from your Crypt during your turn, +1 Power (up to +3 a turn).', { colour: 'white', on: [{ when: 'reborn', ops: [P(1)], limit: 3 }], role: ['payoff'] }, { ongoing: true }),
-  card('wlBookOfLife', 'Book of Life', 'equipment', 6, 1, '+2 Power' + VPL('card with Reborn'), { colour: 'white', fx: [P(2)], vp: 'reborn', role: ['payoff'] }, { vp: null }),
+  card('wlResurrection', 'Resurrection', 'superPower', 6, 1, STAYS + 'Ongoing: Each time you Resurrect a card, +1 Power (up to +3 a turn).', { colour: 'white', on: [{ when: 'resurrect', ops: [P(1)], limit: 3 }], role: ['payoff'] }, { ongoing: true }),
+  card('wlBookOfLife', 'Book of Life', 'equipment', 6, 1, 'Draw two cards.\nResurrect 3.', { colour: 'white', fx: [DRAW(2), RES(3)], role: ['payoff'] }),
 
   // ── Blue · hope (the Blue Lanterns): cards into your discard pile this turn. Tide. ──
   card('wlBlueRing', 'Blue Lantern Ring', 'equipment', 2, 2, 'Surveil 2.\nTide 3 — +2 Power.', { colour: 'blue', fx: [SURV(2), TIDE(3, [P(2)])], role: ['enabler', 'payoff'] }),
   card('wlHopeFlare', 'Hope Flare', 'superPower', 2, 2, '+1 Power\nPut the top card of your deck into your discard pile.\nTide 3 — Draw a card.', { colour: 'blue', fx: [P(1), MILL(1), TIDE(3, [DRAW(1)])], role: ['enabler', 'payoff'] }),
   card('wlRisingHope', 'Rising Hope', 'superPower', 2, 1, 'Put the top two cards of your deck into your discard pile.\nTide 3 — +3 Power.', { colour: 'blue', fx: [MILL(2), TIDE(3, [P(3)])], role: ['enabler', 'payoff'] }),
   card('wlTrickster', 'Trickster', 'villain', 2, 1, '+1 Power\nSurveil 2.\n' + DEF + 'surveil 2.', { colour: 'blue', fx: [P(1), SURV(2)], defend: [SURV(2)], role: ['enabler'] }, { defense: true }),
-  card('wlElongatedMan', 'Elongated Man', 'hero', 3, 1, '+1 Power\nSurveil 1.', { colour: 'blue', fx: [P(1), SURV(1)], role: ['enabler'] }, { blBack: 'wlBlElongatedMan' }),
+  card('wlElongatedMan', 'Elongated Man', 'hero', 3, 1, '+1 Power\nTide 2 — +2 Power.', { colour: 'blue', fx: [P(1), TIDE(2, [P(2)])], role: ['payoff'] }, { blBack: 'wlBlElongatedMan' }),
   card('wlSaintWalker', 'Saint Walker', 'hero', 3, 2, '+1 Power\nPut the top two cards of your deck into your discard pile.\nTide 4 — Draw a card.', { colour: 'blue', fx: [P(1), MILL(2), TIDE(4, [DRAW(1)])], role: ['enabler', 'payoff'] }),
-  card('wlBoomerang', 'Captain Boomerang', 'villain', 3, 1, '+2 Power\nSurveil 1.', { colour: 'blue', fx: [P(2), SURV(1)], role: ['enabler'] }),
-  card('wlShadowThief', 'Shadow Thief', 'villain', 3, 1, 'Draw a card, then put the top two cards of your deck into your discard pile.', { colour: 'blue', fx: [DRAW(1), MILL(2)], role: ['enabler'] }),
+  card('wlJade', 'Jade', 'hero', 3, 1, '+2 Power\nSurveil 1.', { colour: 'blue', fx: [P(2), SURV(1)], role: ['enabler'] }, { blBack: 'wlBlJade' }),
+  card('wlShadowThief', 'Shadow Thief', 'villain', 3, 1, 'Draw a card.\nTide 3 — +2 Power.', { colour: 'blue', fx: [DRAW(1), TIDE(3, [P(2)])], role: ['payoff'] }),
   card('wlMirrorMaster', 'Mirror Master', 'villain', 3, 1, '+1 Power\nEach foe puts the top two cards of their deck into their discard pile.\nTide 2 — +2 Power.', { colour: 'blue', fx: [P(1), { k: 'eachFoe', foe: [{ k: 'mill', n: 2 }] }, TIDE(2, [P(2)])], role: ['payoff'] }),
   card('wlHopeLantern', 'Lantern of Hope', 'equipment', 3, 1, '+1 Power\nSurveil 1.\nTide 3 — Draw a card.', { colour: 'blue', fx: [P(1), SURV(1), TIDE(3, [DRAW(1)])], role: ['enabler', 'payoff'] }),
   card('wlForesight', 'Foresight', 'superPower', 3, 1, '+2 Power\n' + DEF + 'surveil 2.', { colour: 'blue', fx: [P(2)], defend: [SURV(2)] }, { defense: true }),
   card('wlPrecognition', 'Precognition', 'superPower', 3, 1, STAYS + 'Ongoing: Put a card from your hand on top of your deck: Surveil 2. Once each turn.', { colour: 'blue', use: { cost: { k: 'topFromHand' }, ops: [SURV(2)], label: 'Precognition: a card on top of your deck, surveil 2' }, role: ['enabler'] }, { ongoing: true }),
   card('wlEbbingHope', 'Ebbing Hope', 'superPower', 3, 1, STAYS + 'Ongoing: At the start of your turn, put the top card of your deck into your discard pile.', { colour: 'blue', on: [{ when: 'turnStart', ops: [MILL(1)] }], role: ['enabler'] }, { ongoing: true }),
   card('wlWarth', 'Brother Warth', 'hero', 4, 1, '+2 Power\nTide 4 — +3 more Power.', { colour: 'blue', fx: [P(2), TIDE(4, [P(3)])], role: ['payoff'] }),
-  card('wlSayd', 'Sayd', 'hero', 4, 1, '+1 Power\nEach player puts the top two cards of their deck into their discard pile.\nTide 3 — Draw two cards.', { colour: 'blue', fx: [P(1), MILL(2), { k: 'eachFoe', foe: [{ k: 'mill', n: 2 }] }, TIDE(3, [DRAW(2)])], role: ['enabler', 'payoff'] }),
-  card('wlWeatherWizard', 'Weather Wizard', 'villain', 4, 1, '+2 Power\nSurveil 2.\nTide 3 — +2 more Power.', { colour: 'blue', fx: [P(2), SURV(2), TIDE(3, [P(2)])], role: ['enabler', 'payoff'] }),
+  card('wlSayd', 'Sayd', 'hero', 4, 1, 'Each player puts the top two cards of their deck into their discard pile.\nTide 3 — Draw two cards.', { colour: 'blue', fx: [MILL(2), { k: 'eachFoe', foe: [{ k: 'mill', n: 2 }] }, TIDE(3, [DRAW(2)])], role: ['enabler', 'payoff'] }),
+  card('wlWeatherWizard', 'Weather Wizard', 'villain', 4, 1, '+2 Power\nSurveil 2.', { colour: 'blue', fx: [P(2), SURV(2)], role: ['enabler'] }),
   card('wlWarthStaff', 'Warth\'s Staff', 'equipment', 4, 1, '+2 Power\nSurveil 1.\nAttack: Each foe puts a card from their hand on top of their deck.', { colour: 'blue', fx: [P(2), SURV(1), { k: 'attack', foe: [{ k: 'topdeckHand' }] }] }, { attack: true }),
   card('wlGanthet', 'Ganthet', 'hero', 5, 1, 'Surveil 3. +1 Power for each card you put into your discard pile this way.', { colour: 'blue', fx: [SURV(3), { k: 'power', per: { of: 'last' } }], role: ['enabler', 'payoff'] }),
-  card('wlBlueFlash', 'The Flash, Blue Lantern', 'hero', 5, 1, '+2 Power\nPut the top three cards of your deck into your discard pile.\nTide 4 — Draw a card.', { colour: 'blue', fx: [P(2), MILL(3), TIDE(4, [DRAW(1)])], role: ['enabler', 'payoff'] }),
+  card('wlBlueFlash', 'The Flash, Blue Lantern', 'hero', 5, 1, '+2 Power\nPut the top three cards of your deck into your discard pile.', { colour: 'blue', fx: [P(2), MILL(3)], role: ['enabler'] }, { blBack: 'wlBlFlash' }),
   card('wlCaptainCold', 'Captain Cold', 'villain', 5, 1, '+2 Power\nAttack: Each foe puts the top two cards of their deck into their discard pile, then puts a card from their hand on top of their deck.', { colour: 'blue', fx: [P(2), { k: 'attack', foe: [{ k: 'mill', n: 2 }, { k: 'topdeckHand' }] }] }, { attack: true }),
   card('wlReverseFlash', 'Reverse-Flash', 'villain', 5, 1, '+2 Power\nSurveil 3.\nTide 5 — Draw two cards.', { colour: 'blue', fx: [P(2), SURV(3), TIDE(5, [DRAW(2)])], role: ['enabler', 'payoff'] }),
   card('wlWellspring', 'Wellspring of Hope', 'superPower', 5, 1, '+1 Power, and +1 Power for each card that went from your deck or your hand into your discard pile this turn (up to +5).', { colour: 'blue', fx: [{ k: 'power', n: 1, per: { of: 'tide' }, max: 5 }], role: ['payoff'] }),
@@ -285,46 +308,62 @@ export const WL_MAIN_DECK: DcCard[] = [
   card('wlBlueBattery', 'Blue Central Battery', 'equipment', 5, 1, STAYS + 'Ongoing: The first time 3 or more cards go from your deck to your discard pile in a turn, draw two cards.', { colour: 'blue', on: [{ when: 'mill', min: 3, ops: [DRAW(2)] }], role: ['payoff'] }, { ongoing: true }),
   card('wlStarro', 'Starro', 'villain', 6, 1, 'Surveil 2.\nAttack: Each foe discards the top card of their deck. You may play one of the cards discarded this way.', { colour: 'blue', fx: [SURV(2), { k: 'attack', foe: [{ k: 'playTop' }] }] }, { attack: true }),
   card('wlAdara', 'Adara', 'superPower', 6, 1, '+3 Power\nTide 5 — +4 more Power.', { colour: 'blue', fx: [P(3), TIDE(5, [P(4)])], role: ['payoff'] }),
-  card('wlTomeOfOa', 'Tome of the Guardians', 'equipment', 6, 1, '+2 Power\nSurveil 2.' + VPL('card with Tide'), { colour: 'blue', fx: [P(2), SURV(2)], vp: 'tide', role: ['payoff'] }, { vp: null }),
+  card('wlTomeOfOa', 'Tome of the Guardians', 'equipment', 6, 1, '+3 Power\nTide 4 — Draw two cards.', { colour: 'blue', fx: [P(3), TIDE(4, [DRAW(2)])], role: ['payoff'] }),
 
   // ── Violet · love (the Star Sapphires): discard and mill in bulk. Delirium. ──
-  card('wlSapphireRing', 'Star Sapphire Ring', 'equipment', 2, 2, '+1 Power\nYou may discard a card. If you do, draw a card.\nDelirium — +2 more Power.', { colour: 'violet', fx: [P(1), { k: 'discard', n: 1, may: true, then: [DRAW(1)] }, DELI([P(2)])], role: ['enabler', 'payoff'] }),
+  card('wlSapphireRing', 'Star Sapphire Ring', 'equipment', 2, 2, 'You may discard a card. If you do, draw a card.\nDelirium — +2 Power.', { colour: 'violet', fx: [{ k: 'discard', n: 1, may: true, then: [DRAW(1)] }, DELI([P(2)])], role: ['enabler', 'payoff'] }),
   card('wlPriestess', 'Zamaron Priestess', 'hero', 2, 2, '+1 Power\nPut the top two cards of your deck into your discard pile.', { colour: 'violet', fx: [P(1), MILL(2)], role: ['enabler'] }),
   card('wlHeartbreak', 'Heartbreak', 'superPower', 2, 1, 'Discard a card, then put the top card of your deck into your discard pile.\nDelirium — +3 Power.', { colour: 'violet', fx: [{ k: 'discard', n: 1 }, MILL(1), DELI([P(3)])], role: ['enabler', 'payoff'] }),
   card('wlSapphireGaze', 'Sapphire Gaze', 'superPower', 2, 1, 'Surveil 2.\n' + DEF + 'put the top two cards of your deck into your discard pile.\nDelirium — +2 Power.', { colour: 'violet', fx: [SURV(2), DELI([P(2)])], defend: [MILL(2)], role: ['enabler', 'payoff'] }, { defense: true }),
   card('wlCarol', 'Carol Ferris', 'hero', 3, 2, '+1 Power\nPut the top two cards of your deck into your discard pile.\nDelirium — Draw a card.', { colour: 'violet', fx: [P(1), MILL(2), DELI([DRAW(1)])], role: ['enabler', 'payoff'] }),
   card('wlDove', 'Dove', 'hero', 3, 1, '+2 Power\nDelirium — Draw a card.', { colour: 'violet', fx: [P(2), DELI([DRAW(1)])], role: ['payoff'] }, { blBack: 'wlBlDove' }),
-  card('wlFatalDevotion', 'Fatal Devotion', 'superPower', 3, 1, '+2 Power\nFallen — Put the top two cards of your deck into your discard pile.', { colour: 'violet', fx: [P(2)], fallen: [MILL(2)], role: ['enabler'] }),
+  card('wlFatalDevotion', 'Fatal Devotion', 'superPower', 3, 1, '+2 Power\nDelirium — Draw a card.', { colour: 'violet', fx: [P(2), DELI([DRAW(1)])], role: ['payoff'] }),
   card('wlJillian', 'Jillian Pearlman', 'hero', 3, 1, '+1 Power\nYou may discard up to two cards. +1 Power for each.', { colour: 'violet', fx: [P(1), { k: 'discard', n: 2, may: true, then: [{ k: 'power', per: { of: 'last' } }] }], role: ['enabler'] }),
   card('wlCocoon', 'Sapphire Cocoon', 'equipment', 3, 1, '+1 Power\nPut the top three cards of your deck into your discard pile.', { colour: 'violet', fx: [P(1), MILL(3)], role: ['enabler'] }),
   card('wlMemory', 'Sapphire Memory', 'superPower', 3, 1, '+1 Power for each Hero in your discard pile (up to +4).', { colour: 'violet', fx: [{ k: 'power', per: { of: 'pileType', type: 'hero' }, max: 4 }], role: ['payoff'] }),
   card('wlUnrequited', 'Unrequited', 'superPower', 3, 1, '+1 Power\nIf you\'ve discarded two or more cards from your hand this turn, draw two cards.', { colour: 'violet', fx: [P(1), TWO([DRAW(2)])], role: ['payoff'] }),
   card('wlVioletShield', 'Violet Shield', 'superPower', 3, 1, '+2 Power\n' + DEF + 'put the top two cards of your deck into your discard pile.', { colour: 'violet', fx: [P(2)], defend: [MILL(2)] }, { defense: true }),
-  card('wlCrystal', 'Sapphire Crystal', 'equipment', 3, 1, '+1 Power\nWhile this is in your discard pile, the first card you play each turn gives +1 Power.', { colour: 'violet', fx: [P(1)], pile: [{ when: 'firstPlay', ops: [P(1)] }], role: ['enabler', 'payoff'] }),
+  card('wlHawkgirl', 'Hawkgirl', 'hero', 4, 1, '+2 Power\nDelirium — Draw a card.', { colour: 'violet', fx: [P(2), DELI([DRAW(1)])], role: ['payoff'] }, { blBack: 'wlBlHawkgirl' }),
   card('wlMiri', 'Miri Riam', 'hero', 4, 1, '+2 Power\nDelirium — Put a card from your discard pile into your hand.', { colour: 'violet', fx: [P(2), DELI([{ k: 'take', from: 'pile', n: 1, to: 'hand' }])], role: ['payoff'] }),
-  card('wlDeborah', 'Deborah Camille Darnell', 'villain', 4, 1, 'Discard two cards, then draw two cards.\nDelirium — +2 Power.', { colour: 'violet', fx: [{ k: 'discard', n: 2 }, DRAW(2), DELI([P(2)])], role: ['enabler', 'payoff'] }),
+  card('wlDeborah', 'Deborah Camille Darnell', 'villain', 4, 1, 'Discard two cards, then draw two cards.\nDelirium — +2 Power.', { colour: 'violet', fx: [{ k: 'discard', n: 2 }, DRAW(2), DELI([P(2)])], role: ['enabler', 'payoff'] }, { blBack: 'wlBlDeborah' }),
   card('wlEmbrace', 'Love\'s Embrace', 'superPower', 4, 1, '+1 Power\nDelirium — +3 more Power.', { colour: 'violet', fx: [P(1), DELI([P(3)])], role: ['payoff'] }),
   card('wlFatality', 'Fatality', 'villain', 4, 1, '+2 Power\nDelirium — Attack: Each foe puts a card from their hand on top of their deck.', { colour: 'violet', fx: [P(2), DELI([{ k: 'attack', foe: [{ k: 'topdeckHand' }] }])], role: ['payoff'] }, { attack: true }),
-  card('wlJealousy', 'Jealousy', 'superPower', 4, 1, '+2 Power\nAttack: Each foe puts a card from their hand on top of their deck.\nDelirium — +2 more Power.', { colour: 'violet', fx: [P(2), { k: 'attack', foe: [{ k: 'topdeckHand' }] }, DELI([P(2)])], role: ['payoff'] }, { attack: true }),
+  card('wlJealousy', 'Jealousy', 'superPower', 4, 1, '+2 Power\nAttack: Each foe puts a card from their hand on top of their deck.', { colour: 'violet', fx: [P(2), TOPHAND] }, { attack: true }),
   card('wlAgapo', 'Queen Aga\'po', 'villain', 5, 1, '+1 Power, and +1 Power for each Villain in your discard pile (up to +4).', { colour: 'violet', fx: [{ k: 'power', n: 1, per: { of: 'pileType', type: 'villain' }, max: 4 }], role: ['payoff'] }),
   card('wlZamarons', 'The Zamarons', 'villain', 5, 1, '+1 Power for each card type in your discard pile (up to +5).', { colour: 'violet', fx: [{ k: 'power', per: { of: 'pileTypes' }, max: 5 }], role: ['payoff'] }),
-  card('wlPredator', 'The Predator', 'villain', 5, 1, '+3 Power\nAttack: Each foe gains a Weakness.\nDelirium — Draw a card.', { colour: 'violet', fx: [P(3), { k: 'attack', foe: [{ k: 'weakness' }] }, DELI([DRAW(1)])] }, { attack: true }),
+  card('wlPredator', 'The Predator', 'villain', 5, 1, '+3 Power\nDelirium — Attack: Each foe gains a Weakness.', { colour: 'violet', fx: [P(3), DELI([WEAK])], role: ['payoff'] }, { attack: true }),
   card('wlZamaron', 'Zamaron', 'location', 5, 1, STAYS + 'Ongoing: Once each turn: discard two cards, then draw two cards.', { colour: 'violet', use: { cost: { k: 'none' }, ops: [{ k: 'discard', n: 2 }, DRAW(2)], label: 'Zamaron: discard two cards, then draw two' }, role: ['enabler'] }),
   card('wlChamber', 'Crystal Chamber', 'location', 5, 1, STAYS + 'Ongoing: At the start of your turn, put the top two cards of your deck into your discard pile.', { colour: 'violet', on: [{ when: 'turnStart', ops: [MILL(2)] }], role: ['enabler'] }),
   card('wlVioletBattery', 'Violet Central Battery', 'equipment', 6, 1, STAYS + 'Ongoing: While you have Delirium, the first card you play each turn gives +2 Power.', { colour: 'violet', on: [{ when: 'firstPlay', ops: [DELI([P(2)])] }], role: ['payoff'] }, { ongoing: true }),
   card('wlLoveConquers', 'Love Conquers All', 'superPower', 6, 1, '+3 Power\nDelirium — Draw two cards.', { colour: 'violet', fx: [P(3), DELI([DRAW(2)])], role: ['payoff'] }),
-  card('wlZamaronCrystal', 'The Heart of Zamaron', 'equipment', 6, 1, '+3 Power\nDelirium — +2 more Power.' + VPL('card with Delirium'), { colour: 'violet', fx: [P(3), DELI([P(2)])], vp: 'delirium', role: ['payoff'] }, { vp: null }),
+  card('wlZamaronCrystal', 'The Heart of Zamaron', 'equipment', 6, 1, '+3 Power\nDelirium — +2 more Power.', { colour: 'violet', fx: [P(3), DELI([P(2)])], role: ['payoff'] }),
 ]
 
-/** The Black Lantern sides of nine Heroes, one in each colour: never in a deck, only a front flipped when it's destroyed.
- *  White brings one back from the Crypt as its Hero side. */
+/** The Black Lantern sides, three a colour (#310): never in the main deck. A front destroyed flips to its Black Lantern
+ *  side and goes into its owner's discard pile. The Black Lantern side destroyed goes into the Crypt with an Evolve
+ *  counter (up to 5); Resurrect brings it back still Black Lantern, with its counters. */
+const back = (id: string, front: string, name: string, colour: WlColour, cost: number, text: string, wl: Omit<WlInfo, 'colour'>, o: Opt = {}): DcCard =>
+  ({ ...card(id, 'Black Lantern ' + name, 'villain', cost, 0, text, { colour, ...wl }, o), blFront: front })
+const EVP = (n = 0): WlOp => ({ k: 'power', n, per: EV, max: 5 })
 export const WL_BACKS: DcCard[] = [
-  { ...card('wlBlDove', 'Black Lantern Dove', 'villain', 3, 0, '+2 Power\nPut a card from your discard pile into your hand.', { colour: 'black', fx: [P(2), { k: 'take', from: 'pile', n: 1, to: 'hand' }] }), blFront: 'wlDove' },
-  { ...card('wlBlElongatedMan', 'Black Lantern Elongated Man', 'villain', 3, 0, '+2 Power\nDelirium — Draw a card.', { colour: 'black', fx: [P(2), DELI([DRAW(1)])] }), blFront: 'wlElongatedMan' },
-  { ...card('wlBlHawk', 'Black Lantern Hawk', 'villain', 4, 0, '+3 Power\nAttack: Each foe gains a Weakness.', { colour: 'black', fx: [P(3), { k: 'attack', foe: [{ k: 'weakness' }] }] }, { attack: true }), blFront: 'wlHawk' },
-  { ...card('wlBlFirestorm', 'Black Lantern Firestorm', 'villain', 4, 0, '+2 Power\nYou may destroy a card in your hand or discard pile.', { colour: 'black', fx: [P(2), { k: 'destroy', from: 'both', n: 1, may: true }] }), blFront: 'wlFirestorm' },
-  { ...card('wlBlSuperman', 'Black Lantern Superman', 'villain', 6, 0, '+4 Power\nAttack: Each foe gains a Weakness.', { colour: 'black', fx: [P(4), { k: 'attack', foe: [{ k: 'weakness' }] }] }, { attack: true }), blFront: 'wlSupermanE2' },
-  { ...card('wlBlMartianManhunter', 'Black Lantern Martian Manhunter', 'villain', 5, 0, '+3 Power\nAttack: Each foe puts a card from their hand on top of their deck.', { colour: 'black', fx: [P(3), { k: 'attack', foe: [{ k: 'topdeckHand' }] }] }, { attack: true }), blFront: 'wlMartianManhunter' },
+  back('wlBlFirestorm', 'wlFirestorm', 'Firestorm', 'yellow', 4, '+2 Power, and +1 Power for each Evolve.\nMadness — Draw a card.', { fx: [EVP(2)], madness: [DRAW(1)] }),
+  back('wlBlBlueBeetle', 'wlBlueBeetle', 'Blue Beetle', 'yellow', 3, '+1 Power\nDraw a card for each Evolve, then discard a card.', { fx: [P(1), { k: 'draw', n: 0, per: EV, max: 5 }, { k: 'discard', n: 1 }] }),
+  back('wlBlAmonSur', 'wlAmonSur', 'Amon Sur', 'yellow', 3, '+1 Power for each Evolve.\nMadness — Draw two cards.', { fx: [EVP()], madness: [DRAW(2)] }),
+  back('wlBlMartianManhunter', 'wlMartianManhunter', 'Martian Manhunter', 'black', 5, '+3 Power\nEvolved 2 or more: draw a card.' + U, { fx: [P(3), { k: 'if', c: { evolved: 2 }, then: [DRAW(1)] }], undying: true }),
+  back('wlBlSuperboy', 'wlSuperboy', 'Superboy', 'black', 5, '+2 Power, and +1 Power for each Evolve.' + U, { fx: [EVP(2)], undying: true }),
+  back('wlBlDeadman', 'wlDeadman', 'Deadman', 'black', 3, '+1 Power\nDraw a card for each Evolve (up to 2).' + U, { fx: [P(1), { k: 'draw', n: 0, per: EV, max: 2 }], undying: true }),
+  back('wlBlHawk', 'wlHawk', 'Hawk', 'red', 4, '+2 Power, and +1 Power for each Evolve.\nAttack: Each foe gains a Weakness.', { fx: [EVP(2), WEAK] }, { attack: true }),
+  back('wlBlIce', 'wlIce', 'Ice', 'red', 3, '+1 Power for each Evolve.\nDevour 1 — +2 Power.', { fx: [EVP(), DEV(1, [P(2)])] }),
+  back('wlBlRatchet', 'wlRatchet', 'Ratchet', 'red', 5, '+1 Power for each Evolve.\nDevour 3 — +3 Power.', { fx: [EVP(), DEV(3, [P(3)])] }),
+  back('wlBlSuperman', 'wlSupermanE2', 'Superman', 'white', 6, '+3 Power, and +1 Power for each Evolve.\nAttack: Each foe gains a Weakness.', { fx: [EVP(3), WEAK] }, { attack: true }),
+  back('wlBlAquaman', 'wlAquamanReborn', 'Aquaman', 'white', 5, '+1 Power\nResurrect X, where X is 2 plus this card\'s Evolves.', { fx: [P(1), { k: 'resurrect', n: 2, evolve: true }] }),
+  back('wlBlJasonTodd', 'wlJasonTodd', 'Jason Todd', 'white', 3, '+2 Power, and +1 Power for each Evolve.\nResurrect 2.', { fx: [EVP(2), RES(2)] }),
+  back('wlBlElongatedMan', 'wlElongatedMan', 'Elongated Man', 'blue', 3, '+1 Power for each Evolve.\nTide 3 — Draw a card.', { fx: [EVP(), TIDE(3, [DRAW(1)])] }),
+  back('wlBlJade', 'wlJade', 'Jade', 'blue', 3, '+2 Power\nPut the top card of your deck into your discard pile for each Evolve.', { fx: [P(2), { k: 'mill', n: 0, per: EV }] }),
+  back('wlBlFlash', 'wlBlueFlash', 'Flash', 'blue', 5, '+2 Power\nTide 3 — +1 Power for each Evolve.', { fx: [P(2), TIDE(3, [EVP()])] }),
+  back('wlBlDove', 'wlDove', 'Dove', 'violet', 3, '+1 Power for each Evolve.\nDelirium — +2 Power.', { fx: [EVP(), DELI([P(2)])] }),
+  back('wlBlHawkgirl', 'wlHawkgirl', 'Hawkgirl', 'violet', 4, '+2 Power\nDelirium — +1 Power for each Evolve.', { fx: [P(2), DELI([EVP()])] }),
+  back('wlBlDeborah', 'wlDeborah', 'Deborah Darnell', 'violet', 4, '+1 Power for each Evolve.\nDelirium — Draw two cards.', { fx: [EVP(), DELI([DRAW(2)])] }),
 ]
 
 /** War of Light's Victory Points (the user, 2026-11-10, after Wes's idea: buy VP with spare Power rather than a card
@@ -337,13 +376,13 @@ const sv = (id: string, name: string, cost: number, vp: number, text: string, fa
 
 /** The Super-Villains: Nekron face up on top, seven of the other nine shuffled under him. */
 export const WL_SUPER_VILLAINS: DcCard[] = [
-  sv('wlSvNekron', 'Nekron', 8, 4, '+2 Power\nYou may play a non-Location card from any player\'s Crypt. Then return it.', '', { colour: 'black', fx: [P(2), { k: 'play', from: 'anyCrypt', n: 1, after: 'return', may: true }] }),
+  sv('wlSvNekron', 'Nekron', 8, 4, '+2 Power\nResurrect 5.', '', { colour: 'black', fx: [P(2), RES(5)] }),
   sv('wlSvAgentOrange', 'Agent Orange', 9, 4, 'Gain up to two cards costing 5 or less from the Line-Up.', 'Each player gains a Weakness.', { colour: 'orange', fx: [{ k: 'gain', costMax: 5 }, { k: 'gain', costMax: 5 }], fa: [{ k: 'weakness' }] }),
   sv('wlSvButcher', 'The Butcher', 10, 5, '+3 Power\nYou may destroy a card in your hand. If you do, draw two cards.', 'Each player discards two random cards.', { colour: 'red', fx: [P(3), { k: 'destroy', from: 'hand', n: 1, may: true, then: [DRAW(2)] }], fa: [{ k: 'discardRandom', n: 2 }] }),
   sv('wlSvRelic', 'Relic', 10, 5, '+3 Power\nDestroy an Ongoing card or a Location in play.', 'Every commander in play is knocked out.', { colour: 'orange', fx: [P(3), { k: 'destroyInPlay' }], fa: [{ k: 'knockOut' }] }),
-  sv('wlSvAtrocitus', 'Atrocitus Unbound', 10, 5, '+3 Power\nYou may destroy up to two cards in your hand or discard pile. +1 Power for each.', 'Each player destroys a random card in their hand.', { colour: 'red', fx: [P(3), { k: 'destroy', from: 'both', n: 2, may: true, then: [{ k: 'power', per: { of: 'last' } }] }], fa: [{ k: 'destroyRandomHand' }] }),
+  sv('wlSvAtrocitus', 'Atrocitus Unbound', 10, 5, '+3 Power\nDevour 5 — Draw two cards.', 'Each player destroys a random card in their hand.', { colour: 'red', fx: [P(3), DEV(5, [DRAW(2)])], fa: [{ k: 'destroyRandomHand' }] }),
   sv('wlSvParallax', 'Parallax', 11, 6, '+4 Power\nMadness — +4 Power.', 'Each player discards a random card, then puts the top two cards of their deck into their discard pile.', { colour: 'yellow', fx: [P(4)], madness: [P(4)], fa: [{ k: 'discardRandom', n: 1 }, { k: 'mill', n: 2 }] }),
-  sv('wlSvKrona', 'Krona', 11, 6, '+3 Power\nPut a card from your Crypt into your hand.\nReborn — +4 Power.', 'Each player destroys the card with the highest cost in their hand.', { colour: 'white', fx: [P(3), FROM_CRYPT()], reborn: [P(4)], fa: [{ k: 'destroyHighest' }] }),
+  sv('wlSvKrona', 'Krona', 11, 6, '+3 Power\nResurrect 7.', 'Each player destroys the card with the highest cost in their hand.', { colour: 'white', fx: [P(3), RES(7)], fa: [{ k: 'destroyHighest' }] }),
   sv('wlSvSuperboyPrime', 'Superboy-Prime', 11, 6, '+4 Power\nAttack: Each foe destroys a random Ongoing card or Location they have in play.', 'Each player destroys a random Ongoing card or Location they have in play; a player with none discards a random card.', { colour: 'yellow', fx: [P(4), { k: 'attack', foe: [{ k: 'destroyRandomOngoing' }] }], fa: [{ k: 'destroyRandomOngoing' }] }, { attack: true }),
   sv('wlSvVolthoom', 'Volthoom', 12, 6, '+3 Power, and +1 Power for each card type in your discard pile (up to +4).', 'For the rest of the game, calling a commander costs each player 2 more.', { colour: 'green', fx: [{ k: 'power', n: 3, per: { of: 'pileTypes' }, max: 4 }], fa: [{ k: 'taxUp' }] }),
   sv('wlSvAntiMonitor', 'The Anti-Monitor', 13, 7, '+4 Power\nDestroy an Ongoing card or a Location in play.', 'Each player gains a Weakness for each Ongoing card and Location they have in play.', { colour: 'violet', fx: [P(4), { k: 'destroyInPlay' }], fa: [{ k: 'weaknessPerOngoing' }] }),
@@ -352,33 +391,25 @@ export const WL_SUPER_VILLAINS: DcCard[] = [
 export const WL_SV_IN_GAME = 8
 
 const cmd = (id: string, name: string, colour: WlColour, cost: number, text: string, wl: Omit<WlInfo, 'colour'>): DcCard =>
-  card(id, name, 'hero', cost, 1, `Commander: call it into play for ${cost} Power (2 more each time it's been knocked out).\n${text}`, { colour, ...wl }, { ongoing: true, vp: 0 })
+  card(id, name, 'hero', cost, 1, `Commander: call it into play for ${cost} Power (1 more each time it's been knocked out).\n${text}`, { colour, ...wl }, { ongoing: true, vp: 0 })
 
-/** The commanders: each hero's card, waiting beside its player until called into play for its cost (+2 for each time
+/** The commanders: each hero's card, waiting beside its player until called into play for its cost (+1 for each time
  *  it's been knocked out). In play it stays like an Ongoing card, and an Attack that destroys one knocks it out. */
 export const WL_COMMANDERS: DcCard[] = [
-  cmd('wlcPsychoPirate', 'Psycho-Pirate', 'yellow', 3, 'Ongoing: Each time you discard a card from your hand during your turn: a Hero gives +2 Power, a Villain draws a card, any other card gives +1 Power. Up to three times a turn.', {
-    on: [
-      { when: 'discard', type: 'hero', ops: [P(2)], limit: 3, key: 'pp' },
-      { when: 'discard', type: 'villain', ops: [DRAW(1)], limit: 3, key: 'pp' },
-      { when: 'discard', notType: ['hero', 'villain'], ops: [P(1)], limit: 3, key: 'pp' },
-    ], role: ['enabler', 'payoff'] }),
+  cmd('wlcPsychoPirate', 'Psycho-Pirate', 'yellow', 3, 'Ongoing: The first two times you discard a card from your hand each turn, +1 Power.', { on: [{ when: 'discard', ops: [P(1)], limit: 2 }], role: ['payoff'] }),
   cmd('wlcSinestro', 'Sinestro', 'yellow', 6, 'Ongoing: Each time a card\'s Madness goes off during your turn, it happens twice.', { double: 'madness', role: ['payoff'] }),
-  cmd('wlcHawkman', 'Hawkman', 'black', 4, 'Ongoing: The first time you play a card from your discard pile each turn, +2 Power.', { on: [{ when: 'pilePlay', ops: [P(2)] }], role: ['payoff'] }),
-  cmd('wlcBlackHand', 'Black Hand', 'black', 7, 'Ongoing: You may play any number of cards with Undying from your discard pile each turn.', { undyingPlus: 'all', role: ['payoff'] }),
-  cmd('wlcMera', 'Mera, Red Lantern', 'red', 5, 'Ongoing: Once each turn: destroy a card in your hand, then gain a card from the Line-Up costing up to 2 more than it.', {
-    use: { cost: { k: 'destroyHand' }, ops: [{ k: 'gain', costMax: 0, plusLast: 2 }], label: 'Mera: destroy a card in your hand, gain one costing up to 2 more' }, role: ['enabler', 'payoff'] }),
-  cmd('wlcBlackRacer', 'The Black Racer', 'red', 6, 'Ongoing: Each time a card of yours is destroyed during your turn, draw a card (up to three a turn).', { on: [{ when: 'destroyed', ops: [DRAW(1)], limit: 3 }], role: ['payoff'] }),
-  cmd('wlcChampion', 'The Entity\'s Champion', 'white', 4, 'Ongoing: Once each turn: destroy a card in your hand, then put a card from your Crypt into your hand.', {
-    use: { cost: { k: 'destroyHand' }, ops: [FROM_CRYPT()], label: 'The Entity\'s Champion: destroy a card in your hand, one back from your Crypt' }, role: ['enabler'] }),
-  cmd('wlcKyle', 'Kyle Rayner', 'white', 6, 'Ongoing: Once each turn, you may play a card from your Crypt. Afterwards it goes into your discard pile.', {
-    use: { cost: { k: 'none' }, ops: [{ k: 'play', from: 'crypt', n: 1, after: 'pile' }], label: 'Kyle Rayner: play a card from your Crypt' }, role: ['enabler', 'payoff'] }),
+  cmd('wlcHawkman', 'Hawkman', 'black', 3, 'Ongoing: The first time you play a card from your discard pile each turn, +2 Power.', { on: [{ when: 'pilePlay', ops: [P(2)] }], role: ['payoff'] }),
+  cmd('wlcBlackHand', 'Black Hand', 'black', 6, 'Ongoing: You may play any number of cards with Undying from your discard pile each turn.', { undyingPlus: 'all', role: ['payoff'] }),
+  cmd('wlcBlackRacer', 'The Black Racer', 'red', 4, 'Ongoing: The first time a card of yours is destroyed during each of your turns, draw a card.', { on: [{ when: 'destroyed', ops: [DRAW(1)] }], role: ['payoff'] }),
+  cmd('wlcMera', 'Mera, Red Lantern', 'red', 6, 'Ongoing: Your Devour effects happen if the card cost 2 less than they say.', { devourLess: 2, role: ['payoff'] }),
+  cmd('wlcChampion', 'The Entity\'s Champion', 'white', 4, 'Ongoing: Once each turn, you may Resurrect 3.', {
+    use: { cost: { k: 'none' }, ops: [RES(3)], label: 'The Entity\'s Champion: Resurrect 3' }, role: ['enabler'] }),
+  cmd('wlcKyle', 'Kyle Rayner', 'white', 6, 'Ongoing: Each time you Resurrect a card, +1 Power and draw a card (up to twice a turn).', { on: [{ when: 'resurrect', ops: [P(1), DRAW(1)], limit: 2 }], role: ['payoff'] }),
   cmd('wlcAtom', 'The Atom', 'blue', 3, 'Ongoing: The first card you play each turn also puts the top two cards of your deck into your discard pile.', { on: [{ when: 'firstPlay', ops: [MILL(2)] }], role: ['enabler'] }),
-  cmd('wlcAquaman', 'Aquaman', 'blue', 6, 'Ongoing: Once each turn: put the top two cards of your deck into your discard pile; then each foe discards the top card of their deck, and you may play one of those.', {
-    use: { cost: { k: 'none' }, ops: [MILL(2), { k: 'eachFoe', foe: [{ k: 'playTop' }] }], label: 'Aquaman: mill two, then play from a foe\'s deck' }, role: ['enabler', 'payoff'] }),
-  cmd('wlcStarSapphire', 'Star Sapphire', 'violet', 4, 'Ongoing: Once each turn: draw two cards, then discard three cards.', {
-    use: { cost: { k: 'none' }, ops: [DRAW(2), { k: 'discard', n: 3 }], label: 'Star Sapphire: draw two, then discard three' }, role: ['enabler'] }),
-  cmd('wlcWonderWoman', 'Wonder Woman, Star Sapphire', 'violet', 6, 'Ongoing: At the start of your turn, +1 Power for each card type in your discard pile.', { on: [{ when: 'turnStart', ops: [{ k: 'power', per: { of: 'pileTypes' } }] }], role: ['payoff'] }),
+  cmd('wlcAquaman', 'Aquaman', 'blue', 6, 'Ongoing: Your Tide counts two more cards than went into your discard pile.', { tidePlus: 2, role: ['payoff'] }),
+  cmd('wlcStarSapphire', 'Star Sapphire', 'violet', 4, 'Ongoing: Once each turn: discard two cards, then draw two cards.', {
+    use: { cost: { k: 'none' }, ops: [{ k: 'discard', n: 2 }, DRAW(2)], label: 'Star Sapphire: discard two, then draw two' }, role: ['enabler'] }),
+  cmd('wlcWonderWoman', 'Wonder Woman, Star Sapphire', 'violet', 6, 'Ongoing: At the start of your turn, +1 Power for each card type in your discard pile (up to +3).', { on: [{ when: 'turnStart', ops: [{ k: 'power', per: { of: 'pileTypes' }, max: 3 }] }], role: ['payoff'] }),
 ]
 export const wlCommander = (id: string): DcCard | undefined => WL_COMMANDERS.find(c => c.id === id)
 

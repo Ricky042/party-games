@@ -65,30 +65,48 @@ function randomAnswer(pr: DcPrompt, r: () => number): DcAnswer {
 }
 
 describe('War of Light: the cards', () => {
-  it('ids start with wl and never repeat; 177 cards (no general cards, #307), 10 Super-Villains, 12 heroes each a commander, 6 Black Lantern backs (one front in each main colour)', () => {
+  it('ids start with wl and never repeat; 177 cards, 10 Super-Villains, 12 heroes each a commander, 18 Black Lantern sides (three fronts in each colour, #310)', () => {
     const all = [...WL_MAIN_DECK, ...WL_BACKS, ...WL_SUPER_VILLAINS, ...WL_COMMANDERS]
     expect(new Set(all.map(c => c.id)).size).toBe(all.length)
     for (const c of all) expect(c.id.startsWith('wl')).toBe(true)
     expect(WL_SUPER_VILLAINS).toHaveLength(10)
     expect(WL_HEROES).toHaveLength(12)
     for (const h of WL_HEROES) expect(WL_COMMANDERS.some(c => c.id === h.cmd)).toBe(true)
-    expect(WL_BACKS).toHaveLength(6)
-    expect(new Set(WL_BACKS.map(b => dcCard(b.blFront!).wl!.colour)).size).toBe(6)
+    expect(WL_BACKS).toHaveLength(18)
+    for (const col of ['yellow', 'black', 'red', 'white', 'blue', 'violet']) {
+      expect(WL_BACKS.filter(b => b.wl!.colour === col)).toHaveLength(3)
+      expect(WL_BACKS.filter(b => dcCard(b.blFront!).wl!.colour === col)).toHaveLength(3)
+    }
     for (const b of WL_BACKS) expect(dcCard(b.blFront!).blBack).toBe(b.id)
+    expect(WL_MAIN_DECK.filter(c => c.blBack)).toHaveLength(18)
     expect(WL_MAIN_DECK.reduce((n, c) => n + c.copies, 0)).toBe(177)
     expect(WL_MAIN_DECK.filter(c => ['orange', 'indigo', 'green'].includes(c.wl!.colour))).toEqual([])
   })
-  it('every card that stays says so, and every keyword in the data is in the text', () => {
-    for (const c of WL_MAIN_DECK) {
-      if (c.ongoing || c.type === 'location') expect(c.text).toMatch(/leave it in front of you/)
-      if (c.wl?.madness) expect(c.text).toMatch(/Madness —/)
-      if (c.wl?.fallen) expect(c.text).toMatch(/Fallen —/)
-      if (c.wl?.reborn) expect(c.text).toMatch(/Reborn —/)
-      if (JSON.stringify(c.wl).includes('"delirium"')) expect(c.text).toMatch(/Delirium/)
-      if (c.rise) expect(c.text).toMatch(/Rise\./)
+  it('every card that stays says so, and every keyword in the data is in the text (and the other way round)', () => {
+    const has = (c: { wl?: unknown }, k: string) => JSON.stringify(c.wl).includes(k)
+    for (const c of [...WL_MAIN_DECK, ...WL_BACKS, ...WL_SUPER_VILLAINS, ...WL_COMMANDERS]) {
+      if (c.ongoing || c.type === 'location') expect(c.text).toMatch(/leave it in front of you|Commander:/)
+      expect(!!c.wl?.madness, c.id).toBe(/Madness —/.test(c.text))
+      expect(!!c.wl?.undying, c.id).toBe(/\nUndying\.$/.test(c.text))
+      expect(!!c.wl?.dredge, c.id).toBe(/Dredge \d\./.test(c.text))
+      if (c.wl?.dredge) expect(c.text).toContain(`Dredge ${c.wl.dredge}.`)
+      expect(has(c, '"k":"devour"'), c.id).toBe(/Devour \d —/.test(c.text))
+      expect(has(c, '"k":"resurrect"'), c.id).toBe(/Resurrect (\d|X)/.test(c.text))
+      expect(has(c, '"tithe"'), c.id).toBe(/Tithe \d+ —/.test(c.text))
+      expect(has(c, '"delirium"'), c.id).toBe(/Delirium/.test(c.text))
+      expect(has(c, '"evol'), c.id).toBe(/Evolve/.test(c.text))
+      expect(c.text).not.toMatch(/Fallen|Reborn —|At the end of the game/)
       if (c.defense) expect(c.text).toMatch(/Defense:/)
       if (c.attack) expect(c.text).toMatch(/Attack:/)
     }
+  })
+  it('each colour keyword is on 13 to 17 copies; Dredge and Tithe only on Black, Red and White', () => {
+    const copies = (re: RegExp) => WL_MAIN_DECK.filter(c => re.test(c.text)).reduce((n, c) => n + c.copies, 0)
+    for (const re of [/Madness —/, /\nUndying\.$/,/Devour \d —/, /Resurrect \d/, /Tide \d —/, /Delirium —/]) {
+      expect(copies(re), String(re)).toBeGreaterThanOrEqual(13)
+      expect(copies(re), String(re)).toBeLessThanOrEqual(17)
+    }
+    for (const c of WL_MAIN_DECK) if (/Dredge \d|Tithe \d/.test(c.text)) expect(['black', 'red', 'white']).toContain(c.wl!.colour)
   })
 })
 
@@ -151,35 +169,175 @@ describe('War of Light: the keywords', () => {
     expect(st.players.p1.discard).toEqual(expect.arrayContaining(['wlFearGas#1', 'wlDespotellis#1']))
     expect(st.players.p1.hand).toHaveLength(0)
   })
-  it('Fallen: Blood Rage destroys Dex-Starr from the hand: +1, +2 for the destroy, +3 for Dex-Starr; it goes to the Crypt', () => {
+  it('Devour: Blood Rage eats a card; only one costing 3 or more gives the +3; Mera makes it 2 less', () => {
     let st = table(2, { p0: ['wlBloodRage#0', 'wlDexStarr#0'] })
     st = playCard(st, 'p0', 'wlBloodRage#0')!
     st = answer(st, 'p0', { cards: ['wlDexStarr#0'] })
-    expect(power(st)).toBe(6)
+    expect(power(st)).toBe(1)
     expect(st.players.p0.crypt).toEqual(['wlDexStarr#0'])
+
+    st = table(2, { p0: ['wlBloodRage#0'] })
+    st.players.p0.discard = ['wlArkillo#0']
+    st = playCard(st, 'p0', 'wlBloodRage#0')!
+    st = answer(st, 'p0', { cards: ['wlArkillo#0'] })
+    expect(power(st)).toBe(4)
+    expect(st.players.p0.crypt).toEqual(['wlArkillo#0'])
+
+    st = table(2, { p0: ['wlBloodRage#0', 'wlDexStarr#0'] }, { p0: 'wlhMera' })
+    st.players.p0.locations = ['wlcMera#p0']
+    st = playCard(st, 'p0', 'wlBloodRage#0')!
+    st = answer(st, 'p0', { cards: ['wlDexStarr#0'] })
+    expect(power(st)).toBe(4)
+
+    // eating nothing is allowed
+    st = table(2, { p0: ['wlBloodRage#0', 'wlDexStarr#0'] })
+    st = playCard(st, 'p0', 'wlBloodRage#0')!
+    st = answer(st, 'p0', {})
+    expect(power(st)).toBe(1)
+    expect(st.players.p0.hand).toEqual(['wlDexStarr#0'])
   })
-  it('a Black Lantern front destroyed flips into the hand; White Light brings the back from the Crypt as its Hero side', () => {
-    let st = table(2, { p0: ['wlHawk#0', 'wlFirestorm#0', 'wlWhiteLight#0'] })
+  it('a Black Lantern front destroyed flips into the discard pile; its Black Lantern side destroyed goes to the Crypt with an Evolve, and reads it once Resurrected', () => {
+    let st = table(2, { p0: ['wlHawk#0', 'wlFirestorm#0', 'wlHawk#1', 'wlBrightestDay#0'] })
     st = playCard(st, 'p0', 'wlHawk#0')!
     st = answer(st, 'p0', { cards: ['wlFirestorm#0'] })
-    expect(st.players.p0.hand).toContain('wlBlFirestorm#0')
-    st.players.p0.hand = ['wlWhiteLight#0']
-    st.players.p0.crypt = ['wlBlFirestorm#0']
-    st = playCard(st, 'p0', 'wlWhiteLight#0')!
-    // bringing a card back is "may" (2026-11-08): it asks
-    st = answer(st, 'p0', { cards: ['wlBlFirestorm#0'] })
-    expect(st.players.p0.hand).toEqual(['wlFirestorm#0'])
+    // Hawk +2, and Firestorm cost 4: Devour 2's +1
+    expect(power(st)).toBe(3)
+    expect(st.players.p0.discard).toEqual(['wlBlFirestorm#0'])
     expect(st.players.p0.crypt).toEqual([])
+    st = playCard(st, 'p0', 'wlHawk#1')!
+    st = answer(st, 'p0', { cards: ['wlBlFirestorm#0'] })
+    expect(st.players.p0.crypt).toEqual(['wlBlFirestorm#0'])
+    expect(st.wlEvolve).toEqual({ wlBlFirestorm_0: 1 })
+    expect(normalizeDc(JSON.parse(JSON.stringify(st))).wlEvolve).toEqual({ wlBlFirestorm_0: 1 })
+    st = playCard(st, 'p0', 'wlBrightestDay#0')!
+    st = answer(st, 'p0', { cards: ['wlBlFirestorm#0'] })
+    expect(st.players.p0.hand).toEqual(['wlBlFirestorm#0'])
+    const before = power(st)
+    st = playCard(st, 'p0', 'wlBlFirestorm#0')!
+    expect(power(st)).toBe(before + 2 + 1)
   })
-  it('Reborn: Jason Todd back from the Crypt draws two; The Life Entity draws once', () => {
+  it('Resurrect: your own card comes back for good; The Life Entity draws once', () => {
     let st = table(2, { p0: ['wlWhiteLight#0'] })
     st.players.p0.locations = ['wlLifeEntity#0']
-    st.players.p0.crypt = ['wlJasonTodd#0']
+    st.players.p0.crypt = ['wlJasonTodd#0', 'wlArkillo#0']
     st = playCard(st, 'p0', 'wlWhiteLight#0')!
+    // Resurrect 3: Arkillo costs 4
+    expect(st.pending!.prompts.p0.cards).toEqual(['wlJasonTodd#0'])
     st = answer(st, 'p0', { cards: ['wlJasonTodd#0'] })
+    expect(st.players.p0.hand).toHaveLength(2)
+    expect(st.players.p0.hand).toContain('wlJasonTodd#0')
+    expect(st.players.p0.crypt).toEqual(['wlArkillo#0'])
+    st = endTurn(st, 'p0')!
+    expect(ownedCards(st.players.p0)).toContain('wlJasonTodd#0')
+  })
+  it('Resurrect: a foe\'s card is borrowed, back to their Crypt at the end of the turn, played or not; Hal Jordan Reborn keeps it', () => {
+    let st = table(2, { p0: ['wlWhiteLight#0', 'wlWhiteLight#1'] })
+    st.players.p1.crypt = ['wlFearGas#1', 'wlRazer#1', 'wlQward#1']
+    st = playCard(st, 'p0', 'wlWhiteLight#0')!
+    // never a foe's card that stays in play
+    expect(st.pending!.prompts.p0.cards).toEqual(['wlFearGas#1', 'wlRazer#1'])
+    st = answer(st, 'p0', { cards: ['wlFearGas#1'] })
+    st = playCard(st, 'p0', 'wlWhiteLight#1')!
+    st = answer(st, 'p0', { cards: ['wlRazer#1'] })
+    st = playCard(st, 'p0', 'wlFearGas#1')!
     expect(power(st)).toBe(1)
-    // Jason Todd, two from Reborn, one from The Life Entity
+    expect(st.players.p0.hand).toEqual(['wlRazer#1'])
+    expect(normalizeDc(JSON.parse(JSON.stringify(st))).turn!.wlBorrowed).toEqual(['wlFearGas#1|p1', 'wlRazer#1|p1'])
+    st = endTurn(st, 'p0')!
+    expect(st.players.p1.crypt).toEqual(expect.arrayContaining(['wlFearGas#1', 'wlRazer#1', 'wlQward#1']))
+    expect(ownedCards(st.players.p0)).not.toContain('wlFearGas#1')
+    expect(ownedCards(st.players.p0)).not.toContain('wlRazer#1')
+
+    st = table(2, { p0: ['wlHalReborn#0'] })
+    st.players.p1.crypt = ['wlQward#1']
+    st = playCard(st, 'p0', 'wlHalReborn#0')!
+    st = answer(st, 'p0', { cards: ['wlQward#1'] })
+    st = endTurn(st, 'p0')!
+    expect(st.players.p1.crypt).toEqual([])
+    expect(ownedCards(st.players.p0)).toContain('wlQward#1')
+  })
+  it('Resurrect: a borrowed card eaten goes back to its owner\'s Crypt; Ghostly Possession takes only from a foe', () => {
+    let st = table(2, { p0: ['wlPossession#0', 'wlBloodRage#0'] })
+    st.players.p0.crypt = ['wlFearGas#0']
+    st.players.p1.crypt = ['wlArkillo#1']
+    st = playCard(st, 'p0', 'wlPossession#0')!
+    expect(st.pending!.prompts.p0.cards).toEqual(['wlArkillo#1'])
+    st = answer(st, 'p0', { cards: ['wlArkillo#1'] })
+    st = playCard(st, 'p0', 'wlBloodRage#0')!
+    st = answer(st, 'p0', { cards: ['wlArkillo#1'] })
+    expect(power(st)).toBe(1 + 1 + 3)
+    expect(st.players.p1.crypt).toEqual(['wlArkillo#1'])
+    expect(st.players.p0.crypt).toEqual(['wlFearGas#0'])
+  })
+  it('Kyle Rayner and Resurrection pay each Resurrect; The Entity\'s Champion Resurrects 3 once a turn', () => {
+    let st = table(2, { p0: ['wlRestoration#0'] }, { p0: 'wlhKyle' })
+    st.players.p0.locations = ['wlcKyle#p0', 'wlResurrection#0']
+    st.players.p0.crypt = ['wlFearGas#0', 'wlScar#0']
+    st = playCard(st, 'p0', 'wlRestoration#0')!
+    st = answer(st, 'p0', { cards: ['wlFearGas#0'] })
+    st = answer(st, 'p0', { cards: ['wlScar#0'] })
+    // Kyle +1 and a card, twice; Resurrection +1, twice
+    expect(power(st)).toBe(4)
     expect(st.players.p0.hand).toHaveLength(4)
+
+    st = table(2, {}, { p0: 'wlhDeadEarth' })
+    st.players.p0.locations = ['wlcChampion#p0']
+    expect(dcAbilities(st, 'p0').find(a => a.key === 'use:wlcChampion#p0')!.ready).toBe(false)
+    st.players.p0.crypt = ['wlYellowRing#0']
+    st = activateDcAbility(st, 'p0', 'use:wlcChampion#p0')!
+    st = answer(st, 'p0', { cards: ['wlYellowRing#0'] })
+    expect(st.players.p0.hand).toEqual(['wlYellowRing#0'])
+    expect(dcAbilities(st, 'p0').find(a => a.key === 'use:wlcChampion#p0')!.ready).toBe(false)
+  })
+  it('Dredge: in a draw\'s place, the top N cards of the deck are destroyed and the card comes back from the pile', () => {
+    let st = table(2, { p0: ['wlSoranik#0'] })
+    st.players.p0.discard = ['wlVeon#0', 'punch#y']
+    st = playCard(st, 'p0', 'wlSoranik#0')!
+    expect(st.pending!.prompts.p0.cards).toEqual(['wlVeon#0'])
+    st = answer(st, 'p0', { cards: ['wlVeon#0'] })
+    expect(st.players.p0.hand).toEqual(['wlVeon#0'])
+    expect(st.players.p0.deck).toHaveLength(8)
+    expect(st.players.p0.crypt).toEqual(['punch#p0d0', 'punch#p0d1'])
+
+    // saying no draws the card
+    st = table(2, { p0: ['wlSoranik#0'] })
+    st.players.p0.discard = ['wlVeon#0']
+    st = playCard(st, 'p0', 'wlSoranik#0')!
+    st = answer(st, 'p0', {})
+    expect(st.players.p0.hand).toEqual(['punch#p0d0'])
+    expect(st.players.p0.crypt).toEqual([])
+
+    // a deck too small to pay is never asked (and never reshuffled for it)
+    st = table(2, { p0: ['wlSoranik#0'] })
+    st.players.p0.discard = ['wlVeon#0']
+    st.players.p0.deck = ['punch#only']
+    st = playCard(st, 'p0', 'wlSoranik#0')!
+    expect(st.pending).toBeUndefined()
+    expect(st.players.p0.hand).toEqual(['punch#only'])
+  })
+  it('Dredge at the end of the turn: the card just played comes back in place of one of the five', () => {
+    let st = table(2, { p0: ['wlVeon#0', 'wlLastRites#0'] })
+    st = playCard(st, 'p0', 'wlVeon#0')!
+    st = playCard(st, 'p0', 'wlLastRites#0')!
+    st = endTurn(st, 'p0')!
+    expect(st.turn!.pid).toBe('p0')
+    expect(st.pending!.prompts.p0.cards).toEqual(['wlVeon#0', 'wlLastRites#0'])
+    st = answer(st, 'p0', { cards: ['wlVeon#0', 'wlLastRites#0'] })
+    expect(st.turn!.pid).toBe('p1')
+    const p = st.players.p0
+    expect(p.hand).toHaveLength(5)
+    expect(p.hand).toEqual(expect.arrayContaining(['wlVeon#0', 'wlLastRites#0']))
+    expect(p.crypt).toHaveLength(4)
+    expect(p.deck).toHaveLength(10 - 4 - 3)
+  })
+  it('Tithe: the Crypt\'s cards cost 8 or more in all (starters cost nothing)', () => {
+    let st = table(2, { p0: ['wlSkallox#0', 'wlSkallox#1'] })
+    st.players.p0.crypt = ['wlArkillo#0', 'punch#c0', 'punch#c1', 'wlYellowRing#0']
+    st = playCard(st, 'p0', 'wlSkallox#0')!
+    expect(power(st)).toBe(0)
+    st.players.p0.crypt!.push('wlFearGas#0')
+    st = playCard(st, 'p0', 'wlSkallox#1')!
+    expect(power(st)).toBe(3)
   })
   it('Undying: one a turn from the pile, free, as if from the hand; it stays played, nothing is destroyed (#306)', () => {
     let st = table(2, { p0: ['punch#x'] })
@@ -196,13 +354,19 @@ describe('War of Light: the keywords', () => {
     expect(dcAbilities(st, 'p0').some(a => a.key.startsWith('undying:'))).toBe(false)
     expect(activateDcAbility(st, 'p0', 'undying:wlBlackRing#0')).toBeNull()
   })
-  it('Talia pays off a card played from the pile; Gentleman Ghost draws from it', () => {
+  it('Talia pays off a card played from the pile', () => {
     let st = table(2, { p0: ['wlTalia#0'] })
-    st.players.p0.discard = ['wlGentlemanGhost#0']
-    st = activateDcAbility(st, 'p0', 'undying:wlGentlemanGhost#0')!
-    expect(st.players.p0.hand).toHaveLength(2)
+    st.players.p0.discard = ['wlBlackRing#0']
+    st = activateDcAbility(st, 'p0', 'undying:wlBlackRing#0')!
     st = playCard(st, 'p0', 'wlTalia#0')!
-    expect(power(st)).toBe(1 + 4)
+    expect(power(st)).toBe(2 + 4)
+  })
+  it('Aquaman: Tide counts two more cards', () => {
+    let st = table(2, { p0: ['wlWarth#0'] }, { p0: 'wlhAquaman' })
+    st.players.p0.locations = ['wlcAquaman#p0']
+    st.turn!.mem = { milled: 2 }
+    st = playCard(st, 'p0', 'wlWarth#0')!
+    expect(power(st)).toBe(5)
   })
   it('Undying: Kid Eternity gives a second; Necromancy and Black Hand no limit; Scythe one more each turn', () => {
     let st = table(2, { p0: ['wlKidEternity#0'] })
@@ -311,7 +475,18 @@ describe('War of Light: Ongoing cards, Attacks, Defenses, Super-Villains', () =>
     expect(power(st)).toBe(3)
     expect(st.players.p1.discard.some(c => c.startsWith('weakness'))).toBe(true)
   })
-  it('Red Lantern Oath avoids an Attack, is destroyed, and its Fallen draws a card', () => {
+  it('Terror Wave: each foe discards a card of their choice, or gains a Weakness', () => {
+    let st = table(3, { p0: ['wlTerrorWave#0'], p1: ['punch#a', 'wlKryb#0'], p2: ['punch#b'] })
+    st = playCard(st, 'p0', 'wlTerrorWave#0')!
+    for (let i = 0; i < 8 && waitingOn(st).length; i++) {
+      st = answerNext(st, (pr, pid) => ({ cards: pr.kind !== 'defend' && pid === 'p1' ? ['punch#a'] : [] }))!
+    }
+    expect(st.players.p1.hand).toEqual(['wlKryb#0'])
+    expect(st.players.p1.discard).toEqual(['punch#a'])
+    expect(st.players.p2.hand).toEqual(['punch#b'])
+    expect(st.players.p2.discard.some(c => c.startsWith('weakness'))).toBe(true)
+  })
+  it('Red Lantern Oath avoids an Attack, is destroyed, and draws a card', () => {
     let st = table(2, { p0: ['wlArkillo#0'], p1: ['wlRedOath#0', 'punch#h'] })
     st = playCard(st, 'p0', 'wlArkillo#0')!
     st = answerNext(st, () => ({ cards: ['wlRedOath#0'] }))!
@@ -407,14 +582,6 @@ describe('War of Light: Ongoing cards, Attacks, Defenses, Super-Villains', () =>
     const st = table(2, {})
     expect(normalizeDc(JSON.parse(JSON.stringify(st)))!.wlOrder).toEqual(st.wlOrder)
   })
-  it('Fallen on a White card: Martyr\'s Light destroyed brings a card back from the Crypt', () => {
-    let st = table(2, { p0: ['wlBloodRage#0', 'wlMartyrsLight#0'] })
-    st.players.p0.crypt = ['wlJasonTodd#0']
-    st = playCard(st, 'p0', 'wlBloodRage#0')!
-    st = answer(st, 'p0', { cards: ['wlMartyrsLight#0'] })
-    for (let i = 0; i < 3 && st.pending?.prompts.p0; i++) st = answer(st, 'p0', { cards: ['wlJasonTodd#0'] })
-    expect(st.players.p0.hand).toContain('wlJasonTodd#0')
-  })
   it('a First Appearance: Agent Orange gives everyone a Weakness', () => {
     let st = table(2, {})
     st.superVillains = ['wlSvAgentOrange#0', ...st.superVillains.filter(c => c !== 'wlSvAgentOrange#0')]
@@ -422,12 +589,6 @@ describe('War of Light: Ongoing cards, Attacks, Defenses, Super-Villains', () =>
     st = endTurn(st, 'p0')!
     for (let i = 0; i < 4 && waitingOn(st).length; i++) st = answerNext(st, () => ({ cards: [] }))!
     for (const id of st.seatOrder) expect(st.players[id].discard.some(c => c.startsWith('weakness'))).toBe(true)
-  })
-  it('end of the game: Fear Incarnate is worth 1 VP for each card with Madness owned, up to 5', () => {
-    const st = table(2, { p0: ['wlFearIncarnate#0', 'wlFearGas#0', 'wlFearGas#1', 'wlWhisper#0'] })
-    const vp = scoresOf(st).find(s => s.pid === 'p0')!.vp
-    // the cards' own VP (1 + 1 + 1) and 3 for Fear Incarnate
-    expect(vp).toBe(3 + 3)
   })
 })
 

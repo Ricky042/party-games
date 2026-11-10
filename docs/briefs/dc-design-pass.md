@@ -70,7 +70,7 @@ image tool if you'd rather only set the look), and the new heroes' emote kits.
   card you play from your discard pile each turn +2 Power; the first card of yours destroyed each turn +1 Power).
 - News lines, as they read now: "Your own Punch came back to you in the swap.", "You were dealt Sam's Kick in the
   swap.", "Sam's Bane: Kick was discarded from your hand.", "Poison Ivy didn't affect you."
-- The full card list with every card's text and picture: https://claude.ai/artifact/8bkpwpWdZXYVxhRterauNw (Every
+- The full card list with every card's text and picture: https://claude.ai/artifact/Ya7gibRev5uRwXPsT5TBj4 (Every
   card).
 
 **Fixed:** portrait phones at 390 × 844 and 430 × 932, every screen filling the larger one; must work at 375 × 667;

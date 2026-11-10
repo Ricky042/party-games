@@ -22,7 +22,7 @@ export { characterName, lentBy, nemesisCounts, transformReady, transformSource, 
 export type { DcAbility } from './dc/jld'
 export { jldPrintedPower } from './dc/jldCards'
 export { abilityUsed, hauntWent, crypts, draftOf, draftPool, draftWith, hasRise, risesFree, threshold, thresholdLine } from './dc/bn'
-export { KO_TAX, WL_CYCLE_COST, WL_SWEEP, wolCanCycle, wolCycle, wolCallCost, wolCommanderInst, wolPileTypeList, wolPileTypes, wolTideCount, wolWorksFromPile, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft } from './dc/wol'
+export { KO_TAX, WL_CYCLE_COST, WL_SWEEP, wolCanCycle, wolCycle, wolCallCost, wolCommanderInst, wolPileTypeList, wolPileTypes, wolTideCount, wolTithe, wolEvolve, wolDredgeCards, wolWorksFromPile, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft } from './dc/wol'
 export {
   RW_MAX_PLAYERS, RW_MIN_PLAYERS, canClearPack, clearPack, countersOn, frontInst, isTransformed, modsOn, packPrice,
   packSize, pipsPlayed, sourceLine, transformCard, transformCost,

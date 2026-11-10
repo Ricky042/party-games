@@ -1,16 +1,27 @@
 version: 2
 updates:
-  # App dependencies (package.json / package-lock.json)
+  # App dependencies (package.json / package-lock.json). Monthly, one grouped PR for every minor and patch bump,
+  # and no major bumps at all: each major (React 19, Vite 8, Firebase 13...) needs its own branch and testing, so it
+  # is taken by hand when wanted (docs/decisions.md #243, #250).
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 10
+      interval: "monthly"
+    open-pull-requests-limit: 3
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   # Keep the GitHub Actions themselves (actions/checkout, claude-code-action, etc.) pinned
   # versions up to date too — a workflow file is just as much a dependency as anything in
-  # package.json.
+  # package.json. Monthly, all in one PR.
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
+    groups:
+      actions:
+        patterns: ["*"]

@@ -50,8 +50,8 @@ export function corpsLook(card: CardFaceData): CorpsLook | null {
   }
 }
 
-/** The new keyword tags' grounds (W2): Fallen's mark, Tide, Delirium, Stays. */
-export const WL_TAG = { fallen: '#ff7062', tide: '#1f6fc0', delirium: '#7a2463', stays: '#5a4a3a' }
+/** The new keyword tags' grounds (W2): Fallen's mark, Tide, Delirium, Stays; Dredge and Tithe (#310, our own). */
+export const WL_TAG = { fallen: '#ff7062', tide: '#1f6fc0', delirium: '#7a2463', stays: '#5a4a3a', dredge: '#2f5d50', tithe: '#8a5a12' }
 
 /** Each Corps' strong colour (the commander's header and the crowns on seat tokens, W3) and whether ink reads on it. */
 export const CORPS_HEX: Record<WlCorps, { hex: string; light: boolean }> = {

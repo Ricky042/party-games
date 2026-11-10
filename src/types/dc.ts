@@ -397,6 +397,8 @@ export interface DcTurn {
   /** Justice League Dark's memory of the turn, by name: counts and once-per-turn uses (`seals`, `once:myrra#0`…);
    *  the Rework set's too (pips played, Power generated, transforms used) */
   mem?: Record<string, number>
+  /** War of Light: a foe's cards Resurrected this turn, each `<inst>|<owner>`: back to that Crypt at the end of the turn */
+  wlBorrowed?: string[]
   /** the Rework set: Conquer bonuses waiting for a Super-Villain to be defeated this turn */
   later?: { src: string; fx: RwFx[] }[]
 }
@@ -516,6 +518,8 @@ export interface DcState {
   wol?: true
   /** War of Light: the Line-Up's cards in the order they came in, oldest first (the line-up moves on, wol.ts wolSweep) */
   wlOrder?: string[]
+  /** War of Light: the Evolve counters on Black Lantern sides, by instance (its # written _), up to 5 each */
+  wlEvolve?: Record<string, number>
   /** the base set: heroes drafted before the first turn instead of dealt (the first to pick plays last) */
   draft?: true
 

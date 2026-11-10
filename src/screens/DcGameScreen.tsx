@@ -65,7 +65,7 @@ import { dcCard } from '../data/dcCards'
 import {
   answerDc, answerForAway, kickNeed, voteKick, attackOn, baseId, hauntWent, wolCallCost, wolCommanderInst, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
   settleDc, superVillainCost, trackSettler, dcAbilities, activateDcAbility, transformReady, transformSource, vpOf, waitingOn,
-  pipsPlayed, priceOf, draftOf, draftPool, hasRise, risesFree, threshold, thresholdLine, wolPileTypeList, wolTideCount, wolWorksFromPile, wolCanCycle, wolCycle, WL_CYCLE_COST, WL_SWEEP, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft,
+  pipsPlayed, priceOf, draftOf, draftPool, hasRise, risesFree, threshold, thresholdLine, wolPileTypeList, wolTideCount, wolTithe, wolWorksFromPile, wolCanCycle, wolCycle, WL_CYCLE_COST, WL_SWEEP, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft,
 } from '../utils/dcLogic'
 import { revisedIn, setRevisedView } from '../data/dcBnRevised'
 
@@ -100,7 +100,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
   const { dcGameState: gs, myPlayerId: me } = game
   // the faces read the revised base set in a Blackest Night game (data/dcBnRevised.ts), before anything is drawn
   setRevisedView(revisedIn(gs))
-  setWolView(!!gs?.wol)
+  setWolView(!!gs?.wol, gs?.wlEvolve)
   const motion = useDcMotion({
     log: gs?.log, me, seats: gs?.seatOrder ?? [],
     face: inst => (gs?.set === 'rework' ? rwFace(gs, gs.turn?.pid ?? me, inst) : faceOf(inst)), isWeakness: inst => baseId(inst).startsWith('weakness'),
@@ -855,7 +855,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const myHandFace = (inst: string) => ((gs.bn || gs.wol) ? { ...face(me, inst), threshold: { on: threshold(gs, me), line: gs.wol ? 7 : thresholdLine(gs, me),
     ...(thTagged.includes(inst) ? { flash: 600 + 60 * thTagged.indexOf(inst) } : {}) },
     // War of Light: Tide and Delirium met on your own hand during your turn (README_ROUND_W.md W2)
-    ...(gs.wol && myTurn ? { wlMet: { tide: wolTideCount(gs), delirium: wolPileTypeList(gs, me).length >= 4 } } : {}) } : face(me, inst))
+    ...(gs.wol && myTurn ? { wlMet: { tide: wolTideCount(gs), delirium: wolPileTypeList(gs, me).length >= 4, tithe: wolTithe(gs, me) } } : {}) } : face(me, inst))
 
   // War of Light: Tide's chip on the table, only you, on your turn; gold when a Tide in your hand is met (W7)
   const tideN = gs.wol && myTurn ? wolTideCount(gs) : 0
@@ -1574,7 +1574,9 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
 
   // ── S5 · Choosing from Crypts (Blackest Night, frames 5a, 5b): Kid Eternity, Book of the Black, Nekron; Resurrection
   // (#276) plays a Rise card from your own Crypt, so it shows yours alone ──
-  const cryptQ = mine && ['bnKidEternity', 'bnBookOfTheBlack', 'bnNekron', 'bnResurrection'].includes(mine.pending.cont.card) && mine.pending.cont.step === 'play2' ? mine.pending : null
+  // War of Light's Resurrect (#310) asks in the same yard: every Crypt, the cards it may take, or none
+  const wlRes = !!gs.wol && !!mine && mine.pending.cont.card === '_wl' && mine.pending.cont.step === 'resurrected'
+  const cryptQ = mine && (wlRes || (['bnKidEternity', 'bnBookOfTheBlack', 'bnNekron', 'bnResurrection'].includes(mine.pending.cont.card) && mine.pending.cont.step === 'play2')) ? mine.pending : null
   if (prompt && cryptQ && !peek && !held) {
     takeover.current = true
     const kid = cryptQ.cont.card === 'bnKidEternity'
@@ -1592,8 +1594,10 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     }
     return (
       <CryptPickerView onReadCard={setReading} onLook={() => { setReading(null); setPeek(true) }} onUndo={undoAsk} source={faceOf(src, false)} max={prompt.max} stones={stones} can={key => prompt.cards.includes(key)}
-        rule={kid ? 'Heroes only' : res ? 'Rise cards only' : 'Not a Location'} why={kid ? 'NOT A HERO' : res ? 'NO RISE' : 'LOCATION'}
-        waiting={kid ? 'Pick a Hero to play' : res ? 'Pick a Rise card to play' : 'Pick a card to play'}
+        rule={wlRes ? (/Resurrect \d+/.exec(prompt.text ?? '')?.[0] ?? 'Resurrect') + ' · a foe’s card goes back at the end of the turn' : kid ? 'Heroes only' : res ? 'Rise cards only' : 'Not a Location'}
+        why={wlRes ? 'CAN’T' : kid ? 'NOT A HERO' : res ? 'NO RISE' : 'LOCATION'}
+        waiting={wlRes ? 'TAKE NOTHING' : kid ? 'Pick a Hero to play' : res ? 'Pick a Rise card to play' : 'Pick a card to play'}
+        {...(wlRes ? { verb: 'RESURRECT', onSkip: () => void answerMe({ cards: [] }) } : {})}
         selected={selected} onToggle={toggle} onRead={() => setReading('source')} onPlay={() => void answerMe({ cards: selected })} />
     )
   }
@@ -1750,7 +1754,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       ...(p.underHero.length ? [{ id: 'under', label: 'Under hero', cards: group(p.underHero), note: 'Atrocitus put these under your hero. They go back on top of your deck when he’s defeated.' }] : []),
       // Blackest Night (frame 8a): your Crypt, as it died, and its VP
       ...((gs.bn || gs.wol) ? [{ id: 'crypt', label: 'Crypt', cards: group(p.crypt ?? []),
-        note: 'A Weakness you destroy goes back to its stack, not here. Kid Eternity, Book of the Black and Nekron can play from any player’s Crypt.',
+        note: gs.wol ? `A Weakness you destroy goes back to its stack, not here. Resurrect takes a card from any player’s Crypt. Tithe: your Crypt’s cards cost ${wolTithe(gs, me)} in all.`
+          : 'A Weakness you destroy goes back to its stack, not here. Kid Eternity, Book of the Black and Nekron can play from any player’s Crypt.',
         caption: (
           <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', background: color.white, border: '2px solid ' + color.ink, boxShadow: '3px 3px 0 ' + color.ink }}>
             <CryptMark size={24} />
@@ -2205,12 +2210,12 @@ function BnFlips({ gs, me }: { gs: DcState; me: string }) {
   const back = faceOf(flip.to + '#' + flip.card.split('#')[1], false)
   const owner = gs.players[flip.by]?.name ?? ''
   if (flip.by === me) {
-    return <BlackLanternView key={flip.n} front={front} back={back} onDone={() => setFlip(null)}
-      caption={`Your ${front.name} was destroyed. It comes back to your hand as its other side.`} />
+    return <BlackLanternView key={flip.n} front={front} back={back} onDone={() => setFlip(null)} toPile={!!gs.wol}
+      caption={gs.wol ? `Your ${front.name} was destroyed. Its Black Lantern side goes into your discard pile.` : `Your ${front.name} was destroyed. It comes back to your hand as its other side.`} />
   }
   // what destroyed it: the last card its owner played before it fell (itself, after a Rise)
   const cause = [...gs.log].reverse().find(e => e.n < flip.n && (e.kind === 'play' || e.kind === 'replay') && e.card)
   const how = !cause?.card ? 'Destroyed' : cause.card === flip.card ? 'Destroyed as it rose' : `Destroyed by ${gs.players[cause.by]?.name ?? ''}’s ${cardOf(cause.card).name}`
   return <RoseBand key={flip.n} back={back} onDone={() => setFlip(null)}
-    title={`${owner.toUpperCase()}’S ${front.name.toUpperCase()} ROSE`} line={`${how}. Back in ${owner}’s hand as ${back.name}.`} />
+    title={`${owner.toUpperCase()}’S ${front.name.toUpperCase()} ROSE`} line={`${how}. Back in ${owner}’s ${gs.wol ? 'discard pile' : 'hand'} as ${back.name}.`} />
 }

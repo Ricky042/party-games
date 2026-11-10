@@ -3,9 +3,12 @@
 // runs it:
 //   the effect interpreter (runOps: Power, draws, Surveil, discards, destroys, taking from the pile or the Crypt,
 //   playing from them, gaining, Attacks), the foes' side of an Attack and of a First Appearance (runFoe), the keywords
-//   (Madness: discarded from your hand or the top of your deck on your turn; Fallen: when it's destroyed; Reborn: when
-//   it comes back from your Crypt; Undying: one a turn played from your discard pile; Tide N: N cards went from your deck or your hand into your discard pile this turn; Delirium: four or
-//   more card types in your discard pile), the passives of Ongoing cards, Locations, commanders and cards in the pile
+//   (Madness: discarded from your hand or the top of your deck on your turn; Undying: one a turn played from your
+//   discard pile; Devour N: destroy a card of yours, and if it cost N or more the effect happens; Resurrect N: a card
+//   costing N or less from any Crypt into your hand, a foe's only for the turn; Dredge N: instead of a draw, destroy the
+//   top N cards of your deck and take the card back from your pile; Tithe N: your Crypt's cards cost N or more in all;
+//   Tide N: N cards went from your deck or your hand into your discard pile this turn; Delirium: four or more card
+//   types in your discard pile; Evolve: a Black Lantern side's counters, one each time it's destroyed), the passives of Ongoing cards, Locations, commanders and cards in the pile
 //   (fire), the commanders (called for Power, knocked out by Attacks on Ongoing cards), the abilities used from the
 //   screen, the line-up moving on, the deal and the VP.
 // What it remembers of a turn is in `turn.mem` (bn.ts's): the counts named by WlMem, `t:<source>:<i>` for a passive's
@@ -32,7 +35,7 @@ const mem = bnMem
 const bump = (st: DcState, k: string) => bnBump(st, k)
 const ownTurn = (st: DcState, pid: string) => !!pid && !!st.turn && st.turn.pid === pid && !st.turn.ending
 const info = (inst: string): WlInfo | undefined => (inst ? wlCardOrNull(baseId(inst))?.wl : undefined)
-/** Power counts only on your own turn (a Fallen or Reborn going off on a foe's turn gives none). */
+/** Power counts only on your own turn. */
 const gainPower = (st: DcState, pid: string, n: number) => { if (n > 0 && ownTurn(st, pid)) turnOf(st).power += n }
 const isHero = (src: string) => WL_HEROES.some(h => h.id === src)
 const nameOf = (src: string) => (isHero(src) ? dcHero(src).name : cardOf(src).name)
@@ -60,8 +63,17 @@ export const wolPileTypes = (st: DcState, pid: string) => pileTypes(st, pid)
 export const wolWorksFromPile = (inst: string) => !!info(inst)?.pile
 /** The card types in pid's discard pile, for the Delirium gauge's marks (README_ROUND_W.md W6). */
 export const wolPileTypeList = (st: DcState, pid: string) => [...new Set(P(st, pid).discard.map(x => cardOf(x).type))]
-/** Tide's count: cards that went from the deck or the hand into the discard pile this turn. */
+/** Tide's count: cards that went from the deck or the hand into the discard pile this turn (two more with Aquaman). */
 const tide = (st: DcState) => mem(st, 'milled') + mem(st, 'discHand')
+  + (st.turn && st.players[st.turn.pid] ? Math.max(0, ...P(st, st.turn.pid).locations.map(l => info(l)?.tidePlus ?? 0)) : 0)
+/** A Black Lantern side's Evolve counters: one each time it's been destroyed, up to five. */
+export const WL_EVOLVE_MAX = 5
+const evKey = (inst: string) => inst.replace(/#/g, '_')
+export const wolEvolve = (st: DcState, inst: string) => Math.min(WL_EVOLVE_MAX, st.wlEvolve?.[evKey(inst)] ?? 0)
+/** Tithe's count: what the cards in pid's Crypt cost in total (starters cost 0). */
+export const wolTithe = (st: DcState, pid: string) => (st.players[pid]?.crypt ?? []).reduce((n, c) => n + cardOf(c).cost, 0)
+/** What a Devour N needs the card eaten to cost: N, less Mera's 2 while she's in play. */
+const devourNeed = (st: DcState, pid: string, n: number) => Math.max(0, n - Math.max(0, ...P(st, pid).locations.map(l => info(l)?.devourLess ?? 0)))
 /** Tide's count on the screen: this turn's, for the player whose turn it is (README_ROUND_W.md W7). */
 export const wolTideCount = (st: DcState) => (st.wol && st.turn ? tide(st) : 0)
 /** A commander's card (in its owner's in-play row while called). */
@@ -82,7 +94,7 @@ export const wolCallCost = (st: DcState, pid: string): number | null => {
 }
 /** pid's commander is in play with this id. */
 export const wolCommanding = (st: DcState, pid: string, id: string) => !!st.wol && !!pid && !!st.players[pid] && P(st, pid).locations.some(l => baseId(l) === id)
-function count(st: DcState, pid: string, c: WlCount, ctx: Ctx): number {
+function count(st: DcState, pid: string, c: WlCount, ctx: Ctx, src = ''): number {
   const p = P(st, pid)
   switch (c.of) {
     case 'pileType': return p.discard.filter(x => cardOf(x).type === c.type).length
@@ -95,6 +107,7 @@ function count(st: DcState, pid: string, c: WlCount, ctx: Ctx): number {
     case 'tide': return tide(st)
     case 'foes': return foesOf(st, pid).length
     case 'pileUndying': return p.discard.filter(x => wolHasUndying(st, x, pid)).length
+    case 'evolve': return wolEvolve(st, src)
   }
 }
 
@@ -112,6 +125,8 @@ function holds(st: DcState, pid: string, src: string, c: WlCond): boolean {
   }
   if ('playedTypes' in c) return typesPlayed(st).length >= c.playedTypes
   if ('cryptMin' in c) return (P(st, pid).crypt ?? []).length >= c.cryptMin
+  if ('tithe' in c) return wolTithe(st, pid) >= c.tithe
+  if ('evolved' in c) return wolEvolve(st, src) >= c.evolved
   return false
 }
 
@@ -163,11 +178,18 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
     const choose = (cards: string[], min: number, max: number, text: string, step: string, verb: string, data: Record<string, unknown> = {}) =>
       ask(st, asker(src), pid, { [pid]: { kind: 'choose', min: Math.min(min, cards.length), max: Math.min(max, cards.length), cards, text, verb } }, cont(step, data))
     switch (op.k) {
-      case 'power': gainPower(st, pid, (op.n ?? 0) + (op.per ? Math.min(op.max ?? 99, count(st, pid, op.per, ctx)) : 0)); break
-      case 'draw': { const n = op.n + (op.per ? count(st, pid, op.per, ctx) : 0); if (n > 0) draw(st, pid, n, src); break }
+      case 'power': gainPower(st, pid, (op.n ?? 0) + (op.per ? Math.min(op.max ?? 99, count(st, pid, op.per, ctx, src)) : 0)); break
+      case 'draw': {
+        const n = op.n + (op.per ? Math.min(op.max ?? 99, count(st, pid, op.per, ctx, src)) : 0)
+        if (n <= 0) break
+        // Dredge: a card in the pile may come back in a drawn card's place
+        if (wolDredgeAsk(st, pid, n, cont('dredged', { n }))) return
+        draw(st, pid, n, src)
+        break
+      }
       case 'surveil': bnSurveil(st, pid, op.n, baseId(src), cont('surveilled')); return
       case 'mill': {
-        const top = topCards(st, pid, op.n)
+        const top = topCards(st, pid, op.n + (op.per ? count(st, pid, op.per, ctx, src) : 0))
         if (top.length && st.turn?.pid === pid) bump(st, 'seen')
         for (const c of top) discardCard(st, pid, c, 'deck')
         ctx = { ...ctx, last: top.length }
@@ -184,6 +206,21 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
         // "may" unless it's an exact cost (the user, 2026-11-08)
         const may = op.may || !op.exact
         choose(cards, may ? 0 : op.n, op.n, `${nm}: ${may ? 'you may destroy' : 'destroy'} ${op.n === 1 ? 'a card' : `up to ${op.n} cards`} in ${where}.`, 'destroyed', 'DESTROY', { op })
+        return
+      }
+      case 'devour': {
+        const cards = [...p.hand, ...p.discard]
+        if (!cards.length) break
+        const need = devourNeed(st, pid, op.n)
+        const what = cardOf(src).text.split('\n').map(l => /Devour \d+ — (.*)/.exec(l)?.[1]).find(Boolean) ?? 'its effect happens.'
+        choose(cards, 0, 1, `${nm}: Devour ${op.n}. You may destroy a card in your hand or discard pile. If it costs ${need} or more: ${what}`, 'devoured', 'DEVOUR', { op, need })
+        return
+      }
+      case 'resurrect': {
+        const most = op.n + (op.evolve ? wolEvolve(st, src) : 0)
+        const pool = resurrectable(st, pid, most, op)
+        if (!pool.length) break
+        choose(pool, 0, 1, `${nm}: Resurrect ${most}. You may put a card costing ${most} or less from ${op.foe ? 'a foe\'s Crypt' : 'any player\'s Crypt'} into your hand. ${op.keep ? 'A foe\'s card stays yours.' : 'A foe\'s card goes back to their Crypt at the end of the turn.'}`, 'resurrected', 'RESURRECT', { op })
         return
       }
       case 'take': {
@@ -325,6 +362,14 @@ function runFoe(st: DcState, by: string, src: string, hits: string[], ops: WlFoe
         ask(st, id, by, prompts, goOn('topdeck'))
         return
       }
+      case 'discardOrWeakness': {
+        // a foe with no cards has nothing to discard: the Weakness (the empty choice answers itself)
+        const prompts: Record<string, PromptIn> = {}
+        for (const f of hits) prompts[f] = { kind: 'choose', min: 0, max: 1, cards: [...P(st, f).hand], verb: 'DISCARD', text: `${nm}: discard a card, or pick none and gain a Weakness.` }
+        if (!hits.length) break
+        ask(st, id, by, prompts, goOn('discardOrWeakness'))
+        return
+      }
       case 'topdeckHand': {
         const prompts: Record<string, PromptIn> = {}
         for (const f of hits) {
@@ -354,17 +399,79 @@ function runFoe(st: DcState, by: string, src: string, hits: string[], ops: WlFoe
 
 // ── Keywords and moves between piles ────────────────────────────────────────────────────────────────────────────
 
-/** Back from pid's Crypt: a Black Lantern side comes back as its Hero side, then its Reborn goes off. */
+/** Back from pid's own Crypt (a Black Lantern side stays Black Lantern, with its Evolve counters). */
 function fromCrypt(st: DcState, pid: string, inst: string): string | null {
   const p = P(st, pid)
   if (!remove(p.crypt ?? [], inst)) return null
-  const front = cardOf(inst).blFront
-  const back = front ? `${front}#${inst.split('#')[1]}` : inst
-  if (front) log(st, 'rebirth', pid, inst, front)
-  if (ownTurn(st, pid)) bump(st, 'reborn')
-  fire(st, pid, 'reborn')
-  later(st, pid, back, arr<WlOp>(info(back)?.reborn))
-  return back
+  resurrected(st, pid)
+  return inst
+}
+/** pid Resurrected a card: it counts, and the passives listening go off (on their own turn). */
+function resurrected(st: DcState, pid: string) {
+  if (ownTurn(st, pid)) bump(st, 'resurrect')
+  fire(st, pid, 'resurrect')
+}
+/** The cards a Resurrect N may take: costing N or less, from pid's own Crypt (unless `foe`) and, on their own turn, from
+ *  a foe's: never a foe's card that stays in play (it's only borrowed), unless it's kept. */
+function resurrectable(st: DcState, pid: string, most: number, op: { foe?: true; keep?: true }): string[] {
+  const fits = (c: string) => cardOf(c).cost <= most
+  const own = op.foe ? [] : (P(st, pid).crypt ?? []).filter(fits)
+  const foes = ownTurn(st, pid) ? foesOf(st, pid).flatMap(f => P(st, f).crypt ?? []).filter(c => fits(c) && (op.keep || !staysInPlay(c, st))) : []
+  return [...new Set([...own, ...foes])]
+}
+/** The foe a card in pid's hands was borrowed from this turn (Resurrect), if it was. */
+const lender = (st: DcState, inst: string) => (st.turn?.wlBorrowed ?? []).find(b => b.startsWith(inst + '|'))?.split('|')[1]
+const unborrow = (st: DcState, inst: string) => { if (st.turn?.wlBorrowed) st.turn.wlBorrowed = st.turn.wlBorrowed.filter(b => !b.startsWith(inst + '|')) }
+/** The end of pid's turn: every card borrowed from a foe's Crypt goes back to it, played or not (base.ts). */
+export function wolReturnBorrowed(st: DcState, pid: string) {
+  const t = st.turn
+  if (!st.wol || !t?.wlBorrowed?.length) return
+  const p = P(st, pid)
+  for (const b of t.wlBorrowed) {
+    const [inst, owner] = b.split('|')
+    const found = remove(p.hand, inst) || remove(t.played, inst) || remove(p.discard, inst) || remove(p.deck, inst) || remove(p.locations, inst)
+    if (!found) continue
+    if (st.players[owner]) P(st, owner).crypt = [...(P(st, owner).crypt ?? []), inst]
+    else st.destroyed.push(inst)
+  }
+  delete t.wlBorrowed
+}
+
+// ── Dredge ──────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** The Dredge cards in pid's discard pile they could take back now: the deck must hold the N cards to destroy (it's
+ *  never reshuffled for it). */
+export function wolDredgeCards(st: DcState, pid: string): string[] {
+  if (!st.wol || !st.players[pid]) return []
+  const p = P(st, pid)
+  return [...new Set(p.discard)].filter(c => { const n = info(c)?.dredge; return !!n && p.deck.length >= n })
+}
+/** pid is about to draw n cards: with a Dredge card in their pile they're asked first (true: asked, carry on at `cont`
+ *  with wolDredgeTake). Each card taken back takes the place of one card of the draw. */
+export function wolDredgeAsk(st: DcState, pid: string, n: number, cont: DcCont): boolean {
+  const cards = wolDredgeCards(st, pid)
+  if (!cards.length || n <= 0) return false
+  // the card shown asking is the first Dredge card (there's no one card behind a draw)
+  ask(st, baseId(cards[0]), pid, { [pid]: { kind: 'choose', min: 0, max: Math.min(n, cards.length), cards, verb: 'DREDGE',
+    text: `Dredge: you're about to draw ${plural(n, 'card')}. Take any of these back from your discard pile instead of a draw? Each destroys the top cards of your deck (its Dredge number), into your Crypt.` } }, cont)
+  return true
+}
+/** The Dredge cards picked: for each, the top N cards of the deck are destroyed and it comes back to the hand. How
+ *  many of the n cards are still to draw. */
+export function wolDredgeTake(st: DcState, pid: string, cards: string[], n: number): number {
+  const p = P(st, pid)
+  let left = n
+  for (const c of cards) {
+    const need = info(c)?.dredge
+    if (!need || left <= 0 || p.deck.length < need || !p.discard.includes(c)) continue
+    log(st, 'ongoing', pid, c)
+    for (const top of p.deck.splice(0, need)) destroy(st, pid, top, 'deck')
+    if (!remove(p.discard, c)) continue
+    p.hand.push(c)
+    log(st, 'take', pid, c, undefined, { from: 'discard' })
+    left -= 1
+  }
+  return left
 }
 
 /** Play a card from pid's discard pile; afterwards it's destroyed or goes to the bottom of the deck. The ops to queue. */
@@ -379,8 +486,8 @@ function fromPile(st: DcState, pid: string, inst: string, after: 'destroy' | 'bo
   return [{ k: 'play', pid, inst }, { k: 'cont', cont: { card: '_bn', step: after, by: pid, data: { inst } } }]
 }
 
-/** Play a card from pid's own Crypt (Kyle Rayner): it comes back (its Reborn goes off), is played, and goes into the
- *  discard pile with the rest at the end of the turn. */
+/** Play a card from pid's own Crypt: it comes back, is played, and goes into the discard pile with the rest at the end
+ *  of the turn. */
 function fromCryptPlay(st: DcState, pid: string, inst: string): DcOp[] {
   const back = fromCrypt(st, pid, inst)
   if (!back) return []
@@ -435,7 +542,7 @@ export function wolDiscarded(st: DcState, pid: string, inst: string, from: 'hand
   if (P(st, pid).locations.some(l => info(l)?.double === 'madness')) later(st, pid, inst, madness)
 }
 
-/** Where pid's destroyed card goes: their Crypt; a Black Lantern front flips into their hand as its Black Lantern side;
+/** Where pid's destroyed card goes: their Crypt; a Black Lantern front flips into their discard pile as its Black Lantern side;
  *  a Weakness goes back to its stack. The Line-Up's and the main deck's go to the destroyed pile. */
 export function wolBuried(st: DcState, pid: string, inst: string, from?: DcLogEntry['from']): boolean {
   if (!st.wol || !pid || from === 'lineUp' || from === 'mainDeck') return false
@@ -444,23 +551,26 @@ export function wolBuried(st: DcState, pid: string, inst: string, from?: DcLogEn
   const p = P(st, pid)
   // a commander is knocked out: back beside its player, calling it costs 2 more
   if (isCommander(inst)) { p.cmdTax = (p.cmdTax ?? 0) + KO_TAX; p.cmdKo = (p.cmdKo ?? 0) + 1; return true }
+  // a Black Lantern card's front flips to its Black Lantern side, into the discard pile (#310)
   if (c.blBack) {
-    p.hand.push(`${c.blBack}#${inst.split('#')[1]}`)
+    p.discard.push(`${c.blBack}#${inst.split('#')[1]}`)
     log(st, 'rebirth', pid, inst, c.blBack)
     return true
   }
-  p.crypt = [...(p.crypt ?? []), inst]
+  // its Black Lantern side goes into the Crypt with one more Evolve counter
+  if (c.blFront) st.wlEvolve = { ...(st.wlEvolve ?? {}), [evKey(inst)]: Math.min(WL_EVOLVE_MAX, (st.wlEvolve?.[evKey(inst)] ?? 0) + 1) }
+  // a card borrowed from a foe's Crypt this turn goes back to it
+  const owner = lender(st, inst)
+  unborrow(st, inst)
+  const to = owner && st.players[owner] ? P(st, owner) : p
+  to.crypt = [...(to.crypt ?? []), inst]
   return true
 }
 
-/** pid's card was destroyed: it counts on their turn, and its Fallen goes off (on any turn). */
+/** pid's card was destroyed: it counts on their turn. */
 export function wolDestroyed(st: DcState, pid: string, inst: string, from?: DcLogEntry['from']) {
   if (!st.wol || !pid || from === 'lineUp' || from === 'mainDeck' || isCommander(inst)) return
   if (ownTurn(st, pid)) { bump(st, 'destroyed'); fire(st, pid, 'destroyed') }
-  const fallen = arr<WlOp>(info(inst)?.fallen)
-  // the log says it went off (the motion's FALLEN!, MOTION_ROUND_W W1)
-  if (fallen.length) log(st, 'ongoing', pid, inst)
-  later(st, pid, inst, fallen)
 }
 
 /** A card is played (base.ts's play, before it's noted): the first card, the card types. */
@@ -499,6 +609,7 @@ export function wolSetup(s: DcState) {
     p.hero = drafting ? '' : heroes[i]
     p.crypt = []
     p.wlVp = []
+    s.wlEvolve = {}
     p.deck = shuffle(s, [...copiesOf(PUNCH, i * 7, 7), ...copiesOf(VULNERABILITY, i * 3, 3)])
     drawRaw(s, id, HAND_SIZE)
   })
@@ -599,6 +710,7 @@ function payable(st: DcState, pid: string, u: WlUse, src: string): boolean {
     case 'self': return true
     case 'none': {
       const first = u.ops[0]
+      if (first?.k === 'resurrect') return resurrectable(st, pid, first.n, first).length > 0
       return first?.k === 'play' ? playable(st, pid, src, first).length > 0 : true
     }
   }
@@ -733,6 +845,33 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
       goOn({ ...ctx, last: n, lastCost: cost }, n && op?.k === 'destroy' ? arr<WlOp>(op.then) : [])
       return true
     }
+    case 'dredged': {
+      const left = wolDredgeTake(st, by, got, (d.n as number) ?? 0)
+      if (left > 0) draw(st, by, left, src)
+      goOn()
+      return true
+    }
+    case 'devoured': {
+      const c = got[0]
+      const from = c && p ? takeFromPlayer(p, c) : null
+      if (!c || !from || op?.k !== 'devour') { goOn(); return true }
+      const cost = cardOf(c).cost
+      destroy(st, by, c, from)
+      goOn({ ...ctx, last: 1, lastCost: cost }, cost >= ((d.need as number) ?? op.n) ? arr<WlOp>(op.then) : [])
+      return true
+    }
+    case 'resurrected': {
+      const c = got[0]
+      const owner = c ? st.seatOrder.find(id => (P(st, id).crypt ?? []).includes(c)) : undefined
+      if (!c || !owner || !p || op?.k !== 'resurrect' || !remove(P(st, owner).crypt ?? [], c)) { goOn(); return true }
+      p.hand.push(c)
+      // a foe's card is only borrowed: back to their Crypt at the end of the turn, unless it's kept (Hal Jordan Reborn)
+      if (owner !== by && !op.keep) turnOf(st).wlBorrowed = [...(turnOf(st).wlBorrowed ?? []), `${c}|${owner}`]
+      log(st, 'take', by, c, owner !== by ? owner : undefined, { from: 'crypt' })
+      resurrected(st, by)
+      goOn()
+      return true
+    }
     case 'took': {
       if (!p || op?.k !== 'take') return true
       for (const c of got) {
@@ -823,6 +962,13 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
         case 'topdeckHand':
           for (const [f, a] of Object.entries(all)) for (const c of a.cards) if (remove(P(st, f).hand, c)) { P(st, f).deck.unshift(c); log(st, 'topdeck', f, c, undefined, { from: 'hand' }) }
           break
+        case 'discardOrWeakness':
+          for (const f of hits) {
+            const c = all[f]?.cards[0]
+            if (c && P(st, f).hand.includes(c)) discardCard(st, f, c)
+            else gainWeakness(st, f)
+          }
+          break
         case 'highest':
           for (const [f, a] of Object.entries(all)) for (const c of a.cards) if (remove(P(st, f).hand, c)) destroy(st, f, c, 'hand')
           break
@@ -840,15 +986,13 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
 const HAS: Record<WlVp, (id: string) => boolean> = {
   madness: id => !!dcCard(id).wl?.madness,
   undying: id => !!dcCard(id).wl?.undying,
-  fallen: id => !!dcCard(id).wl?.fallen,
-  reborn: id => !!dcCard(id).wl?.reborn,
   tide: id => JSON.stringify(dcCard(id).wl?.fx ?? []).includes('"tide"'),
   delirium: id => JSON.stringify(dcCard(id).wl ?? {}).includes('"delirium"'),
   locations: id => dcCard(id).type === 'location',
   types: () => false,
 }
 const WORD: Record<WlVp, string> = {
-  madness: 'with Madness', undying: 'with Undying', fallen: 'with Fallen', reborn: 'with Reborn', tide: 'with Tide', delirium: 'with Delirium',
+  madness: 'with Madness', undying: 'with Undying', tide: 'with Tide', delirium: 'with Delirium',
   locations: 'Locations', types: '',
 }
 

@@ -205,7 +205,17 @@
     "wlSvRelic": "a cloaked scientist villain with glowing white eyes holding a draining lantern",
     "wlSvSuperboyPrime": "an angry young man in a superman costume with glowing red eyes and clenched fists",
     "wlSvVolthoom": "a towering ancient figure wrapped in rainbow lantern light, cosmic",
-    "wlCharge": "a hero holding a ring up to a glowing lantern, beams of light streaming into the ring, bright charging energy"
+    "wlCharge": "a hero holding a ring up to a glowing lantern, beams of light streaming into the ring, bright charging energy",
+    "wlLifeEquation": "a vast glowing white equation of light written across the cosmos, a pale skeleton below dissolving into living white energy, stars around",
+    "wlBlSuperboy": "a zombie version of a teen hero in a black shirt and cape with grey dead skin and glowing white eyes, black lantern ring, black and purple energy",
+    "wlBlAquaman": "a zombie version of a blond sea king in orange and green with grey rotting skin, a black trident, black lantern ring, dead fish swirling in black water",
+    "wlBlAmonSur": "a zombie version of a sneering young alien in a black and yellow uniform with grey dead skin and glowing white eyes, black lantern ring, black and purple energy",
+    "wlBlDeadman": "a zombie version of a ghostly circus acrobat in a red costume with a grey skull face, black lantern ring, black and purple energy, floating",
+    "wlBlRatchet": "a zombie version of a massive cyborg alien with mechanical arms, rusted metal and grey dead flesh, black lantern ring, black and purple glow",
+    "wlBlJasonTodd": "a zombie version of a young man in a red helmet and leather jacket with grey dead skin, black lantern ring, rising from a grave in black and purple light",
+    "wlBlFlash": "a zombie version of a speedster in a red costume with grey dead skin and white eyes, black lightning trailing behind him, black lantern ring",
+    "wlBlDeborah": "a zombie version of a fierce woman in a violet costume with wild hair, grey dead skin and glowing white eyes, black lantern ring, black and purple aura",
+    "wlBlHawkgirl": "a zombie version of a winged heroine with a hawk helmet and a mace, tattered black wings, grey dead skin, black lantern ring, black and purple light"
   },
   "aliases": {
     "wlcPsychoPirate": "wlhPsychoPirate",

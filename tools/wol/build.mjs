@@ -10,6 +10,7 @@ const out = process.argv[2] ?? 'A:/claude-work/wol-artifact/war-of-light.html'
 const s = await createServer({ root: 'A:/BloodOnTheClocktower', configFile: false, logLevel: 'error', server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } })
 const { WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_HEROES, WL_BACKS, WL_COLOURS, WL_COMMANDERS, WL_VP, WL_SV_IN_GAME } = await s.ssrLoadModule('/src/data/dcWolCards.ts')
 const RW = await import('./rework.mjs')
+const SHOW_REWORK = false
 // each card's picture (the app's own, public/dc-art/<file>.webp), published beside the page as art/<file>.webp
 const { artFile } = await s.ssrLoadModule('/src/components/dc/artAliases.ts')
 const arts = new Set()
@@ -21,8 +22,11 @@ function keywords(c) {
   const w = c.wl ?? {}
   if (w.madness) k.push('Madness')
   if (w.undying) k.push('Undying')
-  if (w.fallen) k.push('Fallen')
-  if (w.reborn) k.push('Reborn')
+  if (/Devour \d/.test(c.text)) k.push('Devour')
+  if (/Resurrect [\dX]/.test(c.text)) k.push('Resurrect')
+  if (w.dredge) k.push('Dredge')
+  if (/Tithe \d/.test(c.text)) k.push('Tithe')
+  if (/Evolve/.test(c.text)) k.push('Evolve')
   if (/Tide \d/.test(c.text)) k.push('Tide')
   if (/Delirium/.test(c.text)) k.push('Delirium')
   if (/[Ss]urveil/.test(c.text)) k.push('Surveil')
@@ -30,12 +34,12 @@ function keywords(c) {
 }
 // What each card does and wants, read from its rules data (not its text), for the saturation table. Each id is a row.
 const THEMES = [
-  ['Keywords', [['k:Madness', 'Madness'], ['k:Undying', 'Undying'], ['k:Fallen', 'Fallen'], ['k:Reborn', 'Reborn'], ['k:Surveil', 'Surveil'], ['k:Tide', 'Tide'], ['k:Delirium', 'Delirium']]],
+  ['Keywords', [['k:Madness', 'Madness'], ['k:Undying', 'Undying'], ['k:Devour', 'Devour'], ['k:Resurrect', 'Resurrect'], ['k:Dredge', 'Dredge'], ['k:Tithe', 'Tithe'], ['k:Evolve', 'Evolve'], ['k:Surveil', 'Surveil'], ['k:Tide', 'Tide'], ['k:Delirium', 'Delirium']]],
   ['Wants', [
     ['w:discarded', 'Wants to be discarded (Madness)'], ['w:discarding', 'Pays off discarding from your hand'],
-    ['w:destroyed', 'Wants to be destroyed (Fallen, Black Lantern fronts)'], ['w:destroying', 'Pays off destroying your cards'],
-    ['w:pilePlay', 'Pays off playing from your pile'], ['w:returned', 'Wants to come back from the Crypt (Reborn)'],
-    ['w:crypt', 'Pays off a full Crypt or cards coming back'], ['w:milled', 'Pays off cards into your pile this turn (Tide)'],
+    ['w:destroyed', 'Wants to be destroyed (Black Lantern cards)'], ['w:destroying', 'Pays off destroying your cards'],
+    ['w:pilePlay', 'Pays off playing from your pile'],
+    ['w:crypt', 'Pays off a full Crypt (Tithe) or Resurrecting'], ['w:milled', 'Pays off cards into your pile this turn (Tide)'],
     ['w:pile', 'Pays off what\u2019s in your pile (Delirium, card types)'], ['w:types', 'Pays off card types (typal)'],
     ['w:handEmpty', 'Pays off an empty hand'], ['w:two', 'Pays off discarding two or more'],
   ]],
@@ -43,7 +47,7 @@ const THEMES = [
     ['d:power', 'Gives Power'], ['d:draw', 'Draws cards'], ['d:discard', 'Discards from your hand'],
     ['d:mill', 'Mills your deck into your pile'], ['d:surveil', 'Surveils'], ['d:destroy', 'Destroys your own cards'],
     ['d:pilePlay', 'Plays cards from your pile (Undying too)'], ['d:takePile', 'Takes cards back from your pile'],
-    ['d:fromCrypt', 'Brings cards back from a Crypt'], ['d:gain', 'Gains cards or Kicks'], ['d:toTop', 'Puts cards on top of your deck'],
+    ['d:fromCrypt', 'Resurrects from a Crypt'], ['d:gain', 'Gains cards or Kicks'], ['d:toTop', 'Puts cards on top of your deck'],
     ['d:discount', 'Makes Super-Villains cheaper'],
   ]],
   ['Against foes', [
@@ -53,16 +57,16 @@ const THEMES = [
   ]],
   ['Frames', [['t:attack', 'Attacks'], ['t:defense', 'Defenses'], ['t:ongoing', 'Ongoing cards'], ['t:location', 'Locations'], ['t:endVp', 'VP at the end of the game']]],
 ]
-const FOE = { discardRandom: 'f:discard', mill: 'f:mill', weakness: 'f:weakness', weaknessPerOngoing: 'f:weakness', destroyTopIfCost: 'f:destroy', destroyRandomHand: 'f:destroy',
+const FOE = { discardRandom: 'f:discard', discardOrWeakness: 'f:discard', mill: 'f:mill', weakness: 'f:weakness', weaknessPerOngoing: 'f:weakness', destroyTopIfCost: 'f:destroy', destroyRandomHand: 'f:destroy',
   destroyHighest: 'f:destroy', destroyOngoing: 'f:ongoing', destroyRandomOngoing: 'f:ongoing', bounceOngoing: 'f:ongoing', stealDiscard: 'f:steal', playTop: 'f:steal', topdeckStarter: 'f:starter' }
-const SELF = { power: 'd:power', draw: 'd:draw', discard: 'd:discard', mill: 'd:mill', surveil: 'd:surveil', destroy: 'd:destroy', destroySelf: 'd:destroy', gain: 'd:gain', kick: 'd:gain',
+const SELF = { power: 'd:power', draw: 'd:draw', discard: 'd:discard', mill: 'd:mill', surveil: 'd:surveil', destroy: 'd:destroy', destroySelf: 'd:destroy', devour: 'd:destroy', resurrect: 'd:fromCrypt', gain: 'd:gain', kick: 'd:gain',
   toTop: 'd:toTop', svDiscount: 'd:discount', destroyInPlay: 'f:ongoing' }
-const MEM = { madness: 'w:discarding', discHand: 'w:discarding', pilePlay: 'w:pilePlay', undying: 'w:pilePlay', destroyed: 'w:destroying', reborn: 'w:crypt', milled: 'w:milled' }
-const COND = c => c.tide ? 'w:milled' : c.delirium ? 'w:pile' : c.mem === 'discHand' && c.min >= 2 ? 'w:two' : c.handEmpty ? 'w:handEmpty' : c.played || c.playedTypes ? 'w:types' : c.cryptMin ? 'w:crypt' : c.mem ? MEM[c.mem] : null
-const COUNT = p => !p ? null : p.of === 'mem' ? MEM[p.key] : p.of === 'crypt' ? 'w:crypt' : p.of === 'playedTypes' ? 'w:types' : p.of === 'tide' ? 'w:milled' : ['pileType', 'pileTypes'].includes(p.of) ? 'w:pile' : null
-const WHEN = { discard: 'w:discarding', madness: 'w:discarding', destroyed: 'w:destroying', reborn: 'w:crypt', mill: 'w:milled', surveil: 'w:milled', pilePlay: 'w:pilePlay',
+const MEM = { madness: 'w:discarding', discHand: 'w:discarding', pilePlay: 'w:pilePlay', undying: 'w:pilePlay', destroyed: 'w:destroying', resurrect: 'w:crypt', milled: 'w:milled' }
+const COND = c => c.tide ? 'w:milled' : c.delirium ? 'w:pile' : c.mem === 'discHand' && c.min >= 2 ? 'w:two' : c.handEmpty ? 'w:handEmpty' : c.played || c.playedTypes ? 'w:types' : c.cryptMin || c.tithe ? 'w:crypt' : c.evolved ? 'w:destroyed' : c.mem ? MEM[c.mem] : null
+const COUNT = p => !p ? null : p.of === 'mem' ? MEM[p.key] : p.of === 'crypt' ? 'w:crypt' : p.of === 'evolve' ? 'w:destroyed' : p.of === 'playedTypes' ? 'w:types' : p.of === 'tide' ? 'w:milled' : ['pileType', 'pileTypes'].includes(p.of) ? 'w:pile' : null
+const WHEN = { discard: 'w:discarding', madness: 'w:discarding', destroyed: 'w:destroying', resurrect: 'w:crypt', mill: 'w:milled', surveil: 'w:milled', pilePlay: 'w:pilePlay',
   typesPlayed3: 'w:types', playHero: 'w:types', playVillain: 'w:types' }
-const VPW = { madness: 'w:discarding', undying: 'w:pilePlay', fallen: 'w:destroying', reborn: 'w:crypt', tide: 'w:milled', delirium: 'w:pile', locations: 'w:types', types: 'w:types' }
+const VPW = { madness: 'w:discarding', undying: 'w:pilePlay', tide: 'w:milled', delirium: 'w:pile', locations: 'w:types', types: 'w:types' }
 function themesOf(c) {
   const t = new Set()
   const add = x => { if (x) t.add(x) }
@@ -79,7 +83,7 @@ function themesOf(c) {
     }
   }
   const w = c.wl ?? {}
-  walk(w.fx); walk(w.madness); walk(w.fallen); walk(w.reborn); walk(w.defend); foe(w.fa)
+  walk(w.fx); walk(w.madness); walk(w.defend); foe(w.fa)
   for (const tr of [...(w.on ?? []), ...(w.pile ?? [])]) { add(WHEN[tr.when]); walk(tr.ops) }
   if (w.use) {
     const k = w.use.cost.k
@@ -87,8 +91,10 @@ function themesOf(c) {
     walk(w.use.ops)
   }
   if (w.madness) add('w:discarded')
-  if (w.fallen || c.blBack) add('w:destroyed')
-  if (w.reborn) add('w:returned')
+  if (c.blBack || c.blFront) add('w:destroyed')
+  if (w.dredge) add('d:destroy')
+  if (w.devourLess) add('w:destroying')
+  if (w.tidePlus) add('w:milled')
   if (w.vp) add(VPW[w.vp])
   if (w.undying || w.undyingPlus || w.undyingGrant) add('d:pilePlay')
   for (const k of keywords(c)) add('k:' + k)
@@ -137,24 +143,24 @@ const data = {
   heroes: WL_HEROES.map(h => { const c = WL_COMMANDERS.find(x => x.id === h.cmd); return { art: art(h.id) || art(h.cmd), id: h.id, name: h.name, text: c.text.split('\n').slice(1).join('\n'), cost: c.cost, colour: h.wl.colour, role: c.wl.role ?? [], active: !!c.wl.use, themes: themesOf(c) } }),
   vp: { cost: WL_VP.cost },
   svInGame: WL_SV_IN_GAME,
-  // the Rework tab: the whole set reworked (tools/wol/rework.mjs), each card's text now beside what it would be
-  rework: rework(),
+  // the Rework tab: none now. The whole-set rework (tools/wol/rework.mjs, kept as the record of the proposal) is in
+  // the game (#310); pass rework() here again to show a new proposal beside the set.
+  rework: SHOW_REWORK ? rework() : null,
   themes: THEMES,
   // the latest patch, at the top of the set (replace it with each patch; the history is in docs/decisions.md)
   patch: {
-    date: '2026-11-10', title: 'after the second playtest, and Victory Points',
+    date: '2026-11-11', title: 'the whole set reworked: it’s in the game',
     notes: [
-      ['Buy Victory Points.', 'In the Kicks’ place: 3 Power for 1 VP, as many as you like. A Victory Point goes in front of you, never into your deck, and scores 1 at the end, so spare Power never has to buy a card you don’t want. The Lantern Charge is gone; Yellow Impulse’s Madness and Razer’s Fallen draw a card instead.'],
-      ['Two cards out every turn.', 'At the end of every turn the two cards there longest go to the bottom of the main deck (one before), whatever was bought. Both wear NEXT OUT.'],
-      ['Two of a colour at most.', 'The Line-Up never holds more than two cards of one colour: a third is passed over to the bottom of the main deck and the next card comes in.'],
-      ['Undying replaces Rise.', 'Black is the Rework tab’s “your pile is your hand”, now in the game: once each turn you may play one card with Undying from your discard pile, free, as if it were in your hand. It stays played and goes back to the pile at the end of your turn, ready again. Kid Eternity and Scythe of Nekron give a second; Necromancy and Black Hand no limit. Death’s Embrace and Black Lantern Corps keep the gentler Attacks below.'],
-      ['No general cards.', 'Orange, Indigo and Green are gone from the main deck (17 designs, 23 cards, with Blue Beetle’s, Ice’s and Jade’s Black Lantern sides): 177 cards, the six colours only. Their Super-Villains stay.'],
-      ['Madness off the deck.', 'Madness now also goes off when the card is milled or surveiled off the top of your deck, the same effect. Only on your own turn: a foe’s Attack that mills you gives you nothing.'],
-      ['Cycle the Line-Up.', 'Once each turn, pay 1 Power: the whole Line-Up goes to the bottom of the main deck and five new cards come in.'],
-      ['No more random discards or engine breaking.', 'Every main-deck Attack that made foes discard at random, stole a card, or destroyed or bounced an Ongoing card or Location now gives a Weakness, puts a card from the hand back on top of the deck (the foe picks), or puts a starter on top: Arkillo, Terror Wave, Bedovian, Mongul, Death’s Embrace, Black Lantern Corps, Razer, Atrocitus, Purify, Maxwell Lord, Warth’s Staff, Captain Cold, Fatality, Jealousy, The Predator, and the Black Lantern Superman and Martian Manhunter. The Super-Villains are unchanged.'],
-      ['Mongul.', 'An empty hand no longer gives +2 (it was always on): +3 Power, each foe gains a Weakness, +1 more if you’ve discarded two or more.'],
-      ['More Defenses.', 'Seven more Defense cards in the six colours, so there are 13: Romat-Ru, Undying Will (two), Laira, Osiris, Trickster and Sapphire Gaze.'],
-      ['Fixed.', 'An Attack that turns over your top card no longer flips between TOP CARD! and what happened to you.'],
+      ['One keyword a colour.', 'Yellow Madness, Black Undying, Red Devour, White Resurrect, Blue Tide, Violet Delirium, each on about 15 copies. Fallen and Reborn are gone.'],
+      ['Devour N (Red).', 'You may destroy a card from your hand or discard pile; if it cost N or more, the effect happens. Whatever it eats goes into your Crypt.'],
+      ['Resurrect N (White).', 'You may put a card costing N or less from any player’s Crypt into your hand. Your own is back for good; a foe’s goes back to their Crypt at the end of your turn, played or not (never a foe’s Location or Ongoing card). Hal Jordan Reborn keeps what he takes.'],
+      ['Dredge N (Black, Red, White).', 'When you would draw a card, you may instead destroy the top N cards of your deck and take the Dredge card back from your discard pile. You’re asked before every draw, the five at the end of your turn too.'],
+      ['Tithe N (Black, Red, White).', 'If the cards in your Crypt cost N or more in total, this also happens. Starters cost 0.'],
+      ['Black Lantern cards and Evolve.', 'Three in every colour, eighteen in all. The front, destroyed, flips to its Black Lantern side into your discard pile. That side, destroyed, goes to your Crypt with an Evolve counter (up to 5) and reads its counters when it’s Resurrected and played.'],
+      ['New and cut.', 'In: Blue Beetle (Yellow), Ice (Red), Jade (Blue), The Life Equation (White); Hawkgirl moves to Violet; Aquaman Reborn is Aquaman. Out: Karu-Sil, Rankorr, Captain Boomerang, Sapphire Crystal.'],
+      ['Commanders.', 'Psycho-Pirate: +1 for your first two discards. The Black Racer (4): the first card destroyed each turn draws. Mera (6): Devour needs 2 less. The Entity’s Champion: Resurrect 3 once a turn. Kyle Rayner: each Resurrect gives +1 Power and a card, twice a turn. Aquaman: Tide counts two more. Star Sapphire: discard two, draw two. Wonder Woman: up to +3. Hawkman costs 3, Black Hand 6.'],
+      ['From your review of the Rework tab.', 'No cards worth VP by a count: Fear Incarnate, Rage Eternal, Book of Life, Tome of the Guardians and The Heart of Zamaron are plain top-end cards. Yellow Impulse surveils 2 (so it isn’t a worse Fear Lantern). Slushh is +2 Power and a discard for +1 more. Terror Wave’s Attack: each foe discards a card or gains a Weakness, their choice. Parallax’s Whisper costs 5 (+2 Power). Gentleman Ghost surveils 2 instead of drawing; Resurrection Man draws two and discards two; Undying Will costs 3; The Blackest Night costs 7; Black Lantern Corps and Superboy give +3. Bleez costs 4 (+2 Power); Blood Pact is Devour 3; Laira (and Entity’s Grace, the same card in White) costs 4; Red Lantern Oath draws one.'],
+      ['Not changed, for you to rule on.', 'Martian Manhunter was marked Adjust with no note: left as it was. Black Lantern Ring, Book of Parallax, Bedovian and Psycho-Pirate were marked Leave with a worry: left, to watch in play. White, Blue and Violet weren’t reviewed: built as the Rework tab had them.'],
     ],
   },
 }

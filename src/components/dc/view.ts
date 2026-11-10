@@ -17,7 +17,9 @@ import type { WlFoeOp } from '../../data/dcWolCards'
 // for Blackest Night's revised cards: there, a card with no Corps (Punch, Vulnerability, Weakness) is the plain cream
 // card (README_ROUND_W.md W1). The engine never reads this.
 let wolShown = false
-export const setWolView = (on: boolean) => { wolShown = on }
+export const setWolView = (on: boolean, evolve?: Record<string, number>) => { wolShown = on; wolEvolves = on ? (evolve ?? {}) : {} }
+/** War of Light: the Evolve counters on Black Lantern sides, by instance, so a card's face can say its own */
+let wolEvolves: Record<string, number> = {}
 export const wolView = () => wolShown
 
 /** A card's Corps on its face: a War of Light card's own, or none for a starter, a Victory Point or a
@@ -65,7 +67,8 @@ export function faceOf(instOrId: string, short = true): CardFaceData {
   const from = c.transformed ? baseVersionName(c.id) : undefined
   const corps = corpsOf(c)
   return {
-    id: c.id, name: c.name, type: c.type, cost: c.cost, vp: c.vp ?? '*', text: textOf(c.id, short),
+    // a War of Light Black Lantern side says its own Evolve counters (an instance, in a game)
+    id: c.id, name: c.name, type: c.type, cost: c.cost, vp: c.vp ?? '*', text: textOf(c.id, short) + (wolShown && c.blFront && instOrId.includes('#') ? `\nEvolves: ${Math.min(5, wolEvolves[instOrId.replace(/#/g, '_')] ?? 0)}` : ''),
     ...(rev ? { revised: { printed: textOf(c.id, short, true), ...(rev.rise ? { rise: true } : {}) } } : {}),
     ...(c.superVillain ? { superVillain: true } : {}),
     ...(pw !== undefined ? { power: pw } : {}),
@@ -246,7 +249,7 @@ export function takeItLine(cardId: string, fa: boolean, st: DcState): string {
 
 /** War of Light: what taking a hit costs, for TAKE IT. */
 const WL_HIT_WORD: Partial<Record<WlFoeOp['k'], (o: WlFoeOp) => string>> = {
-  weakness: () => 'GAIN A WEAKNESS', topdeckHand: () => 'A CARD BACK ON YOUR DECK', topdeckStarter: () => 'A STARTER ON YOUR DECK',
+  weakness: () => 'GAIN A WEAKNESS', discardOrWeakness: () => 'DISCARD A CARD OR GAIN A WEAKNESS', topdeckHand: () => 'A CARD BACK ON YOUR DECK', topdeckStarter: () => 'A STARTER ON YOUR DECK',
   mill: o => (o.k === 'mill' ? `LOSE YOUR TOP ${o.n}` : ''), playTop: () => 'DISCARD YOUR TOP CARD', destroyTopIfCost: () => 'DISCARD YOUR TOP CARD',
   discardRandom: o => (o.k === 'discardRandom' && o.n > 1 ? `DISCARD ${o.n} AT RANDOM` : 'DISCARD AT RANDOM'), destroyRandomHand: () => 'LOSE A RANDOM CARD',
   destroyRandomOngoing: () => 'LOSE A CARD IN PLAY', destroyHighest: () => 'LOSE YOUR PRICIEST CARD',
@@ -342,9 +345,9 @@ export function logLine(st: DcState, e: DcState['log'][number]): string {
     case 'replay': return `${who} played ${card} from their discard pile.`
     case 'salvage': return `${who} salvaged ${card}: ${e.count ?? 0} scrapped.`
     case 'cycle': return `${who} cycled ${card}.`
-    case 'take': return `${who} took ${card} from their discard pile.`
+    case 'take': return e.from === 'crypt' ? `${who} Resurrected ${card} from ${e.to ? anyName(e.to) + '’s' : 'their'} Crypt.` : `${who} took ${card} from their discard pile.`
     case 'flashback': return `${card} was destroyed (Flashback).`
-    case 'rebirth': return `${card} was destroyed: ${e.to ? anyName(e.to) : 'its back'} reborn into ${who}'s hand.`
+    case 'rebirth': return `${card} was destroyed: ${e.to ? anyName(e.to) : 'its back'} reborn into ${who}'s ${wolShown ? 'discard pile' : 'hand'}.`
     case 'offering': return `${who} offered ${e.to ? anyName(e.to) : 'a card'} to ${card}.`
     case 'morbid': return `${card} · Morbid.`
     case 'delirium': return `${card} · Delirium.`

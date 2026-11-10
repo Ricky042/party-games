@@ -34,6 +34,9 @@ const TORN = 'polygon(0 0,100% 0,100% 92%,94% 100%,88% 93%,81% 100%,74% 92%,67% 
 export function zoneWords(verb: string, limit: number, may: boolean): string {
   const v = verb.toUpperCase()
   if (v.startsWith('DISCARD')) return 'INTO YOUR DISCARD PILE'
+  // War of Light (#310): what eating a card and dredging one do
+  if (v === 'DEVOUR') return 'DEVOUR · INTO YOUR CRYPT'
+  if (v === 'DREDGE') return 'DREDGE · BACK TO YOUR HAND'
   if (v.startsWith('DESTROY')) return (may ? 'DESTROY UP TO ' : 'DESTROY ') + limit + ' · GONE FOR GOOD'
   if (v.includes('TOP')) return 'BACK ON TOP OF YOUR DECK'
   if (v.includes('HAND')) return 'INTO YOUR HAND'
@@ -68,7 +71,7 @@ export function DropZone({ source, verb, words, picked, limit, onBack, onReadSou
         {Array.from({ length: empty }, (_, i) => (
           <div key={'e' + i} style={{ width: w, height: h, flex: 'none', border: '2.5px dashed ' + color.mutedOnInk, borderRadius: 6, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, color: color.mutedOnInk, fontFamily: font.body, fontWeight: 700, fontSize: 12, lineHeight: 1.25, textAlign: 'center', padding: 4, boxSizing: 'border-box' }}>
             <span style={{ width: 28, height: 28, borderRadius: '50%', border: '2px dashed currentColor', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 17 }}>{picked.length + i + 1}</span>
-            {i === 0 ? (ordered ? 'Under it' : 'Tap a card in your hand') : null}
+            {i === 0 ? (ordered ? 'Under it' : verb.toUpperCase() === 'DREDGE' ? 'Tap a card from your pile' : verb.toUpperCase() === 'DEVOUR' ? 'Tap a card: hand or pile' : 'Tap a card in your hand') : null}
           </div>
         ))}
       </div>

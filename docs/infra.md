@@ -1,6 +1,6 @@
 # Infrastructure: Firebase, deploys, CI, the issue pipeline, stats
 
-Decisions: #60, #63–72, #88, #91, #100, #101, #242, #243.
+Decisions: #60, #63–72, #88, #91, #100, #101, #242, #243, #250.
 
 ## Firebase Realtime Database
 
@@ -20,7 +20,7 @@ Decisions: #60, #63–72, #88, #91, #100, #101, #242, #243.
 - `.github/workflows/ci.yml`: lint → test → build on every PR and push to `main`.
 - Branch protection on `main` requires the `build` check for PR merges. It does **not** require a pull request, so direct pushes work; don't turn that on without changing how we deploy.
 - **ESLint** is pinned to 9.x and `eslint-plugin-react-hooks` to 5.2.0 on purpose: 7.x's React Compiler rules flag this codebase's ordinary timer effects. `no-empty` allows empty `catch`.
-- **Dependabot** opens weekly PRs (`.github/dependabot.yml`). The `react-router-dom` 7 PR is held: it's a major bump and only `HashRouter` is used.
+- **Dependabot** (`.github/dependabot.yml`) runs monthly: one grouped PR for all npm minor and patch bumps, one for the GitHub Actions, and no npm major bumps (#250). A major (React 19, Vite 8, Firebase 13, Tailwind 4, TypeScript 7, ESLint 10, react-router 7) is taken by hand on its own branch when wanted.
 - After any dependency change, a clean `rm -rf node_modules && npm ci` must pass locally. `npm install` passing proves nothing, and this Windows npm has written wrong `extraneous: true` flags into the lockfile before (#71).
 - `npm update` (and Dependabot) also drop vitest's nested `vitest/node_modules/esbuild` 0.28 entries from the lockfile, so CI's `npm ci` fails with "Missing: esbuild@0.28.2" (#243). That's why most Dependabot PRs fail `build`. To take a patch bump, run `npm update <pkg>`, then copy only the changed `packages` entries onto the old lockfile and check `npm ci` and `npm ls` are clean.
 
