@@ -12,7 +12,7 @@
 // uses, `u:<inst>` for an ability used, `seen` for a look at the deck.
 import type { DcAnswer, DcCont, DcLogEntry, DcOp, DcState } from '../../types/dc'
 import type { WlCond, WlCount, WlFoeOp, WlInfo, WlOp, WlUse, WlVp, WlWhen } from '../../data/dcWolCards'
-import { WL_CHARGE, WL_HEROES, WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_SV_IN_GAME, wlCardOrNull, wlCommander } from '../../data/dcWolCards'
+import { WL_VP, WL_HEROES, WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_SV_IN_GAME, wlCardOrNull, wlCommander } from '../../data/dcWolCards'
 import { PUNCH, VULNERABILITY, WEAKNESS, dcCard, dcHero } from '../../data/dcCards'
 import {
   HAND_SIZE, P, answersOf, arr, ask, attack, baseId, beginTurn, canAct, cardOf, clone, copiesOf, dataList, destroy,
@@ -237,11 +237,6 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
         if (!pool.length) break
         choose(pool, 1, 1, `${nm}: destroy an Ongoing card or a Location in play.`, 'unmade', 'DESTROY')
         return
-      }
-      case 'kick': {
-        const k = st.kicks.pop()
-        if (k) { p.hand.push(k); log(st, 'gain', pid, k, undefined, { from: 'kick' }) }
-        break
       }
       case 'destroySelf': if (remove(p.discard, src)) destroy(st, pid, src, 'discard'); break
       case 'undying':
@@ -492,7 +487,7 @@ export function wolDefends(st: DcState, list: [string, string][], after: DcCont)
 
 // ── The deal ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Deal a War of Light game: the base set's starters and Weaknesses, the Lantern Charges in the Kicks' place; War of
+/** Deal a War of Light game: the base set's starters and Weaknesses, the Victory Points in the Kicks' place; War of
  *  Light's main deck alone; Nekron face up on top of seven of the other nine Super-Villains; its twelve heroes, drafted
  *  (players + 1 on the rack) or dealt, each a commander waiting to be called; a Crypt each. */
 export function wolSetup(s: DcState) {
@@ -503,11 +498,12 @@ export function wolSetup(s: DcState) {
     const p = s.players[id]
     p.hero = drafting ? '' : heroes[i]
     p.crypt = []
+    p.wlVp = []
     p.deck = shuffle(s, [...copiesOf(PUNCH, i * 7, 7), ...copiesOf(VULNERABILITY, i * 3, 3)])
     drawRaw(s, id, HAND_SIZE)
   })
   s.mainDeck = shuffle(s, WL_MAIN_DECK.flatMap(c => copiesOf(c)))
-  s.kicks = copiesOf(WL_CHARGE)
+  s.kicks = copiesOf(WL_VP)
   s.weaknesses = copiesOf(WEAKNESS)
   const [top, ...others] = WL_SUPER_VILLAINS
   s.superVillains = [`${top.id}#0`, ...shuffle(s, others.map(c => `${c.id}#0`)).slice(0, WL_SV_IN_GAME - 1)]
@@ -521,16 +517,44 @@ export function wolSetup(s: DcState) {
 
 // ── The line-up moves on ────────────────────────────────────────────────────────────────────────────────────
 
-/** The end of a turn, before the refill: the card that has been in the Line-Up longest goes to the bottom of the main
- *  deck, every turn, whatever was bought (the user, 2026-11-08: expensive cards sat there all game). */
+/** The end of a turn, before the refill: the two cards that have been in the Line-Up longest go to the bottom of the
+ *  main deck, every turn, whatever was bought (the user, 2026-11-08: expensive cards sat there all game; two since
+ *  2026-11-10, to see more cards a game). */
+export const WL_SWEEP = 2
 export function wolSweep(st: DcState) {
-  if (!st.wol || !st.mainDeck.length) return
-  const live = st.lineUp.slice(0, LINE_UP_SIZE).filter((c): c is string => !!c)
-  if (!live.length) return
-  const old = (st.wlOrder ?? []).find(c => live.includes(c)) ?? live[0]
-  const slot = takeFromLineUp(st, old)
-  st.mainDeck.push(old)
-  log(st, 'sweep', '', old, undefined, { slot })
+  if (!st.wol) return
+  for (let n = 0; n < WL_SWEEP && st.mainDeck.length; n++) {
+    const live = st.lineUp.slice(0, LINE_UP_SIZE).filter((c): c is string => !!c)
+    if (!live.length) return
+    const old = (st.wlOrder ?? []).find(c => live.includes(c)) ?? live[0]
+    const slot = takeFromLineUp(st, old)
+    st.mainDeck.push(old)
+    log(st, 'sweep', '', old, undefined, { slot })
+  }
+}
+
+/** At most two cards of one colour in the Line-Up (the user, 2026-11-10). The next card to come in is the first on the
+ *  main deck whose colour isn't there twice already; the ones passed over go to the bottom. If every card left would
+ *  break it, the top card comes in anyway. */
+export const WL_COLOUR_CAP = 2
+export function wolNextIn(st: DcState): string | undefined {
+  const colour = (c: string) => cardOf(c).wl?.colour
+  const there = st.lineUp.filter(Boolean).map(colour)
+  const full = (c: string) => { const k = colour(c); return !!k && there.filter(x => x === k).length >= WL_COLOUR_CAP }
+  const i = st.mainDeck.findIndex(c => !full(c))
+  if (i < 0) return st.mainDeck.shift()
+  const passed = st.mainDeck.splice(0, i)
+  const next = st.mainDeck.shift()
+  st.mainDeck.push(...passed)
+  return next
+}
+
+/** A Victory Point bought goes in front of the player, never into the discard pile (it still shows as bought this turn). */
+export function wolGained(st: DcState, pid: string, inst: string) {
+  if (!st.wol || baseId(inst) !== WL_VP.id) return
+  const p = P(st, pid)
+  remove(p.discard, inst)
+  p.wlVp = [...(p.wlVp ?? []), inst]
 }
 
 /** Cycling the Line-Up (the user, 2026-11-10: to see more cards a game): once each turn, pay 1 Power and every card in

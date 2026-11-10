@@ -8,7 +8,8 @@ import { dirname } from 'node:path'
 
 const out = process.argv[2] ?? 'A:/claude-work/wol-artifact/war-of-light.html'
 const s = await createServer({ root: 'A:/BloodOnTheClocktower', configFile: false, logLevel: 'error', server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } })
-const { WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_HEROES, WL_BACKS, WL_COLOURS, WL_COMMANDERS, WL_CHARGE, WL_SV_IN_GAME } = await s.ssrLoadModule('/src/data/dcWolCards.ts')
+const { WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_HEROES, WL_BACKS, WL_COLOURS, WL_COMMANDERS, WL_VP, WL_SV_IN_GAME } = await s.ssrLoadModule('/src/data/dcWolCards.ts')
+const RW = await import('./rework.mjs')
 // each card's picture (the app's own, public/dc-art/<file>.webp), published beside the page as art/<file>.webp
 const { artFile } = await s.ssrLoadModule('/src/components/dc/artAliases.ts')
 const arts = new Set()
@@ -103,22 +104,49 @@ const card = c => ({
   attack: !!c.attack, defense: !!c.defense, ongoing: !!c.ongoing || c.type === 'location', role: c.wl?.role ?? [], keywords: keywords(c),
   fa: c.firstAppearance || '', themes: themesOf(c), blFront: c.blFront || '', blBack: c.blBack || '', endVp: c.vp === null, art: art(c.id),
 })
+// The Rework tab's data: every row of rework.mjs with the card it changes (its name, type, copies and text now). Every
+// card of the set must have a row, so nothing is left out of the proposal.
+function rework() {
+  const pic = (id, over) => { if (over) { arts.add(over); return over } return art(id) }
+  const missing = WL_MAIN_DECK.filter(c => !RW.REWORK_CARDS.some(r => r.id === c.id)).map(c => c.id)
+  const missingBacks = WL_BACKS.filter(c => !RW.REWORK_BACKS.some(r => r.id === c.id)).map(c => c.id)
+  if (missing.length || missingBacks.length) throw new Error('rework.mjs leaves out ' + [...missing, ...missingBacks].join(', '))
+  const row = (r, c) => ({
+    ...r, name: r.name ?? c?.name ?? r.id, type: r.type ?? c?.type ?? 'hero', copies: r.copies ?? c?.copies ?? 1,
+    colour: r.colour ?? c?.wl?.colour, cost: r.cost ?? c?.cost ?? 0, blBack: r.blBack ?? c?.blBack ?? '', was: c?.text ?? '', wasCost: c?.cost ?? null,
+    wasName: c && r.name && r.name !== c.name ? c.name : '', wasColour: c && r.colour && r.colour !== c.wl?.colour ? c.wl?.colour : '',
+    text: r.cut ? '' : r.text ?? c?.text ?? '', art: pic(r.id, r.art),
+  })
+  return {
+    title: RW.REWORK_TITLE, lede: RW.REWORK_LEDE, principles: RW.REWORK_PRINCIPLES,
+    cards: RW.REWORK_CARDS.map(r => row(r, WL_MAIN_DECK.find(x => x.id === r.id))),
+    backs: RW.REWORK_BACKS.map(r => ({ ...row(r, WL_BACKS.find(x => x.id === r.id)), type: 'villain', copies: 0, frontName: RW.REWORK_CARDS.find(x => x.id === r.front)?.name ?? WL_MAIN_DECK.find(x => x.id === r.front)?.name ?? r.front })),
+    commanders: RW.REWORK_COMMANDERS.map(r => {
+      const h = WL_HEROES.find(x => x.id === r.id); const c = WL_COMMANDERS.find(x => x.id === h.cmd)
+      const was = c.text.split('\n').slice(1).join('\n')
+      return { ...r, name: h.name, colour: h.wl.colour, type: 'commander', copies: 1, was, wasCost: c.cost, text: r.text ?? was, art: art(h.id) || art(h.cmd) }
+    }),
+    villains: RW.REWORK_VILLAINS.map(r => { const c = WL_SUPER_VILLAINS.find(x => x.id === r.id); return { ...r, name: c.name, colour: c.wl.colour, type: 'villain', copies: 1, cost: c.cost, was: c.text, wasCost: c.cost, art: art(r.id) } }),
+  }
+}
 const data = {
   colours: WL_COLOURS,
   cards: WL_MAIN_DECK.map(card),
   backs: WL_BACKS.map(card),
   villains: WL_SUPER_VILLAINS.map(card),
   heroes: WL_HEROES.map(h => { const c = WL_COMMANDERS.find(x => x.id === h.cmd); return { art: art(h.id) || art(h.cmd), id: h.id, name: h.name, text: c.text.split('\n').slice(1).join('\n'), cost: c.cost, colour: h.wl.colour, role: c.wl.role ?? [], active: !!c.wl.use, themes: themesOf(c) } }),
-  charge: card(WL_CHARGE),
+  vp: { cost: WL_VP.cost },
   svInGame: WL_SV_IN_GAME,
-  // the Rework tab: a proposal per colour, each card's text now beside what it would be. Black's went into the game
-  // (#306), so there's none now (null hides the tab)
-  rework: null,
+  // the Rework tab: the whole set reworked (tools/wol/rework.mjs), each card's text now beside what it would be
+  rework: rework(),
   themes: THEMES,
   // the latest patch, at the top of the set (replace it with each patch; the history is in docs/decisions.md)
   patch: {
-    date: '2026-11-10', title: 'after the second playtest',
+    date: '2026-11-10', title: 'after the second playtest, and Victory Points',
     notes: [
+      ['Buy Victory Points.', 'In the Kicks’ place: 3 Power for 1 VP, as many as you like. A Victory Point goes in front of you, never into your deck, and scores 1 at the end, so spare Power never has to buy a card you don’t want. The Lantern Charge is gone; Yellow Impulse’s Madness and Razer’s Fallen draw a card instead.'],
+      ['Two cards out every turn.', 'At the end of every turn the two cards there longest go to the bottom of the main deck (one before), whatever was bought. Both wear NEXT OUT.'],
+      ['Two of a colour at most.', 'The Line-Up never holds more than two cards of one colour: a third is passed over to the bottom of the main deck and the next card comes in.'],
       ['Undying replaces Rise.', 'Black is the Rework tab’s “your pile is your hand”, now in the game: once each turn you may play one card with Undying from your discard pile, free, as if it were in your hand. It stays played and goes back to the pile at the end of your turn, ready again. Kid Eternity and Scythe of Nekron give a second; Necromancy and Black Hand no limit. Death’s Embrace and Black Lantern Corps keep the gentler Attacks below.'],
       ['No general cards.', 'Orange, Indigo and Green are gone from the main deck (17 designs, 23 cards, with Blue Beetle’s, Ice’s and Jade’s Black Lantern sides): 177 cards, the six colours only. Their Super-Villains stay.'],
       ['Madness off the deck.', 'Madness now also goes off when the card is milled or surveiled off the top of your deck, the same effect. Only on your own turn: a foe’s Attack that mills you gives you nothing.'],

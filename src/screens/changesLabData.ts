@@ -37,7 +37,24 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 306, date: '2026-11-10', subject: 'War of Light, second playtest: Undying, Madness off the deck, cycle the Line-Up, gentler Attacks, more Defenses, TOP CARD! steady (#305, #306)',
+    decision: 308, date: '2026-11-10', subject: 'War of Light: Victory Points for 3 Power, two Line-Up cards out a turn, two of a colour at most (#308)',
+    changes: [
+      {
+        title: 'Buy Victory Points',
+        was: 'Spare Power bought a Lantern Charge (+2 Power, Surveil 1), a card you might not want in your deck.',
+        what: 'The Kick tile is 1 VP: 3 Power each, as many as you like. Bought, it goes in front of you, never into your deck, and counts 1 VP at the end. The BOUGHT strip says VICTORY POINT.',
+        tries: [{ label: 'Rack', lab: 'dc', entry: 'wl-lineup', look: 'The tile under the Line-Up: 1 VP · BUY · Not in deck · 60 left. Tap BUY: 6 Power becomes 3, 59 left, BOUGHT says VICTORY POINT.' }],
+      },
+      {
+        title: 'Two cards out every turn, two of a colour at most',
+        was: 'One card left the Line-Up a turn, and three or four of one colour could sit in it.',
+        what: 'At the end of every turn the two cards there longest go to the bottom of the main deck; both wear NEXT OUT. A refill never brings in a third card of one colour: it goes to the bottom and the next comes in.',
+        tries: [{ label: 'Rack', lab: 'dc', entry: 'wl-lineup', look: 'Scarecrow and Saint Walker each wear NEXT OUT ↓; the line over the rows names both. END TURN: both go, two new come in, no colour three times.' }],
+      },
+    ],
+  },
+  {
+    decision: 306, hash: '984f2eb', date: '2026-11-10', subject: 'War of Light, second playtest: Undying, Madness off the deck, cycle the Line-Up, gentler Attacks, more Defenses, TOP CARD! steady (#305, #306)',
     changes: [
       {
         title: 'Undying',

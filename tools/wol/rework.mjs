@@ -1,0 +1,240 @@
+// The whole-set rework of War of Light (the user, 2026-11-10): a proposal shown in the artifact's Rework tab, not in
+// the game. Every card of the six colours, the Black Lantern sides, the commanders and the Super-Villains that used a
+// cut keyword: what it would do and why. `text: null` keeps the card as it is.
+//
+// What it settles (the design talk of 2026-11-10):
+// - One keyword per colour: Yellow Madness, Black Undying, Red Devour N, White Resurrect N, Blue Tide N, Violet
+//   Delirium. Fallen and Reborn are cut.
+// - Dredge on Black, Red and White; Surveil in every colour.
+// - Black Lantern cards in every colour, two each: destroyed, the hero flips into your hand as its Black Lantern side
+//   and gains an Evolve; the Black Lantern side reads its Evolves.
+// - No piling effects on solid cards (memory: no overbuffing): a busy card loses a line, a weak one changes a number.
+
+const U = '\nUndying.'
+const STAYS = 'When you play this card, leave it in front of you for the rest of the game.\n'
+
+export const REWORK_TITLE = 'The whole set'
+export const REWORK_LEDE = 'One keyword per colour, the destroy side rebuilt, and Black Lantern cards in every colour. Yellow, Blue and Violet are tuned: busy cards lose a line, so each keyword sits on 12 or 13 cards. Black is the discard-pile colour. Red destroys with Devour, White plays the dead with Resurrect, and Dredge (Black, Red, White) gets the first cards into the Crypt. The commanders are retuned to the new keywords.'
+
+export const REWORK_PRINCIPLES = [
+  ['Devour N (Red)', 'You may destroy a card from your hand or discard pile. If it cost N or more, the effect happens. Early it clears starters out of your deck (no effect); late it eats something big for a big effect. Anything it eats goes into your Crypt.'],
+  ['Resurrect N (White)', 'Play a card costing N or less from any player’s Crypt, yours or a foe’s, as if from your hand. Afterwards it goes back to that Crypt, so it keeps scoring for its owner. White doesn’t need its own Crypt: Red players, Dredge and Attacks fill everyone’s. One card, Hal Jordan Reborn, takes a foe’s card for good.'],
+  ['Dredge N (Black, Red, White)', 'When you would draw a card, you may instead destroy the top N cards of your deck and put this card from your discard pile into your hand. It brings itself back from the pile and buries N cards in your Crypt each time: the destroy side’s way to get started, for everyone.'],
+  ['Black Lantern cards and Evolve (every colour)', 'Two heroes in each colour have a Black Lantern side. Destroyed, the hero gains an Evolve and flips straight into your hand as its Black Lantern side (no Embalm, no wait). The Black Lantern side reads its Evolves (“+1 Power per Evolve”, “Evolved 2 or more: …”). Destroyed again, it gains another and goes back into your discard pile as the hero, ready to die again. Evolves stay on the card, up to 3.'],
+  ['Undying, Madness, Tide, Delirium', 'As now. Madness goes off from your hand or the top of your deck on your own turn; Undying plays one card a turn from your pile; Tide N and Delirium count the pile.'],
+  ['Cut: Fallen and Reborn', 'Cards that wanted to be destroyed are now the Black Lantern cards; cards that wanted to come back are gone with Reborn. Red’s old Fallen cards Devour or Dredge; White’s Reborn and “put a card from your Crypt into your hand” cards Resurrect.'],
+  ['Victory Points (in the game now)', 'In the Kicks’ place: 3 Power for 1 VP, as many as you like, kept in front of you, never in your deck. The Lantern Charge is gone.'],
+  ['The Line-Up (in the game now)', 'At the end of every turn the two cards there longest go to the bottom of the main deck. No more than two cards of one colour in it: a third is passed over to the bottom. Cycling the whole Line-Up for 1 Power stays.'],
+]
+
+// One row per card. role: floor (fine alone), both (enables and pays off), payoff (rewards the plan), engine (stays)
+export const REWORK_CARDS = [
+  // ── Yellow · Madness ──
+  { id: 'wlYellowImpulse', text: null, role: 'floor', why: 'Its Madness drew a Lantern Charge, which is gone: it draws a card now (in the game already).' },
+  { id: 'wlFearGas', text: null, role: 'floor', why: 'The plain Madness card. Leave.' },
+  { id: 'wlDespotellis', text: null, role: 'floor', why: 'Leave.' },
+  { id: 'wlKryb', text: 'Draw a card, then discard a card.\nMadness — +1 Power.', role: 'both', why: 'A Madness card that sets itself up: twelfth Madness card.' },
+  { id: 'wlRomatRu', text: '+1 Power\nDefense: You may discard this card to avoid an Attack. If you do, draw a card.\nMadness — +2 Power.', role: 'floor', why: 'Three lines was too many: Surveil 1 goes, +1 Power in its place.' },
+  { id: 'wlFearLantern', text: '+2 Power\nMadness — Draw a card.', role: 'floor', why: 'Tide in Yellow was off-colour: it’s a Madness card now.' },
+  { id: 'wlAmonSur', text: null, role: 'floor', why: 'Leave.' },
+  { id: 'wlScarecrow', text: null, role: 'both', why: 'The engine of the colour. Leave.' },
+  { id: 'wlYellowRing', text: null, role: 'both', why: 'Leave.' },
+  { id: 'wlSoranik', text: null, role: 'payoff', why: 'Leave.' },
+  { id: 'wlSlushh', text: null, role: 'both', why: 'Leave.' },
+  { id: 'wlWhisper', text: null, role: 'floor', why: 'Leave.' },
+  { id: 'wlFearShield', text: null, role: 'floor', why: 'Leave: one of Yellow’s Defenses.' },
+  { id: 'wlBlueBeetle', colour: 'yellow', isNew: true, name: 'Blue Beetle', type: 'hero', copies: 1, cost: 3, art: 'wlBlueBeetle', text: '+2 Power\nMadness — +2 Power.', blBack: 'wlBlBlueBeetle', role: 'floor', why: 'Yellow’s second Black Lantern card, in Karu-Sil’s place (Karu-Sil did what the Yellow Lantern Ring does).' },
+  { id: 'wlKaruSil', cut: true, text: '', role: 'floor', why: 'Cut for Blue Beetle: the same job as the Yellow Lantern Ring.' },
+  { id: 'wlFirestorm', text: null, role: 'floor', why: 'Yellow’s first Black Lantern card. Leave.' },
+  { id: 'wlArkillo', text: '+2 Power\nAttack: Each foe gains a Weakness.', role: 'floor', why: 'An Attack and Madness on one card (Wes: split them): the Madness goes, Kryb has one instead.' },
+  { id: 'wlTerrorWave', text: '+2 Power\nAttack: Each foe puts a card from their hand on top of their deck.', role: 'floor', why: 'Loot plus Attack was busy: just the Attack, +2 Power.' },
+  { id: 'wlLyssa', text: null, role: 'payoff', why: 'Leave.' },
+  { id: 'wlBedovian', text: '+2 Power\nIf you’ve discarded two or more cards from your hand this turn, draw two cards.', role: 'payoff', why: 'The Attack goes (Yellow keeps three); the payoff draws two.' },
+  { id: 'wlBookOfParallax', text: null, role: 'engine', why: 'Leave.' },
+  { id: 'wlQward', text: null, role: 'engine', why: 'Leave.' },
+  { id: 'wlYellowBattery', text: null, role: 'engine', why: 'Leave.' },
+  { id: 'wlMongul', text: null, role: 'payoff', why: 'Leave (nerfed last patch).' },
+  { id: 'wlMaash', text: null, role: 'payoff', why: 'Leave.' },
+  { id: 'wlFearIncarnate', text: null, role: 'payoff', why: 'Leave.' },
+
+  // ── Black · Undying (the discard pile) ──
+  { id: 'wlBlackRing', text: null, role: 'floor', why: 'Leave.' },
+  { id: 'wlGentlemanGhost', text: '+1 Power\nDraw a card.\nDredge 2.', role: 'floor', why: 'Undying goes (13 is enough): a cantrip that dredges itself back.' },
+  { id: 'wlUndyingWill', text: '+1 Power\nPut the top two cards of your deck into your discard pile.' + U, role: 'both', why: 'Four lines: the Defense goes (Grave Chill is Black’s).' },
+  { id: 'wlDarkSummons', text: null, role: 'floor', why: 'Leave.' },
+  { id: 'wlDeadman', text: null, role: 'both', why: 'Leave.' },
+  { id: 'wlTalia', text: null, role: 'payoff', why: 'Leave.' },
+  { id: 'wlResurrectionMan', text: null, role: 'both', why: 'Leave.' },
+  { id: 'wlGraveChill', text: null, role: 'floor', why: 'Leave: Black’s Defense.' },
+  { id: 'wlScar', text: null, role: 'floor', why: 'Leave.' },
+  { id: 'wlGrundy', text: null, role: 'both', why: 'Leave.' },
+  { id: 'wlDeathsEmbrace', text: null, role: 'floor', why: 'Leave.' },
+  { id: 'wlKidEternity', text: null, role: 'payoff', why: 'Leave.' },
+  { id: 'wlWilliamHand', text: null, role: 'payoff', why: 'Leave.' },
+  { id: 'wlBlackCorps', text: '+2 Power\nAttack: Each foe puts a Punch or Vulnerability from their discard pile on top of their deck.', role: 'floor', why: 'The mill goes: an Attack card, +2 Power.' },
+  { id: 'wlMartianManhunter', text: null, role: 'floor', why: 'Black’s first Black Lantern card. Leave.' },
+  { id: 'wlBlackSwarm', text: null, role: 'payoff', why: 'Leave.' },
+  { id: 'wlSuperboy', text: '+2 Power\nSurveil 2.', blBack: 'wlBlSuperboy', role: 'floor', why: 'Black’s second Black Lantern card. Undying goes from the front (the Black Lantern side has it): a hero you want destroyed.' },
+  { id: 'wlPhantomStranger', text: 'Draw two cards.\nDredge 2.', role: 'floor', why: 'Undying swapped for Dredge: card draw you get back by burying two.' },
+  { id: 'wlLazarusPit', text: null, role: 'engine', why: 'Leave.' },
+  { id: 'wlRyut', text: null, role: 'engine', why: 'Leave.' },
+  { id: 'wlNecromancy', text: null, role: 'payoff', why: 'Leave.' },
+  { id: 'wlScythe', text: null, role: 'engine', why: 'Leave.' },
+  { id: 'wlBlackBattery', text: null, role: 'engine', why: 'Leave.' },
+  { id: 'wlBlackestNight', text: null, role: 'floor', why: 'Leave.' },
+  { id: 'wlBookOfTheBlack', text: null, role: 'both', why: 'Leave.' },
+
+  // ── Red · Devour ──
+  { id: 'wlBloodRage', text: '+1 Power\nDevour 3 — +3 Power.', role: 'both', why: 'Its destroy, as Devour: eat a real card for the Power.' },
+  { id: 'wlDexStarr', text: '+1 Power\nDevour 1 — Draw a card.', role: 'both', why: 'Fallen goes: a cheap Devour that replaces what it eats.' },
+  { id: 'wlGravedigger', text: null, role: 'payoff', why: 'Leave: “if a card of yours was destroyed this turn” pays every Devour and Dredge.' },
+  { id: 'wlVeon', text: '+1 Power\nDredge 2.', role: 'floor', why: 'Fallen goes: Dredge, Red’s other way to fill the Crypt.' },
+  { id: 'wlRagePlasma', text: '+1 Power\nDevour 2 — +2 Power.', role: 'both', why: 'Its destroy, as Devour.' },
+  { id: 'wlRazer', text: '+2 Power\nDevour 2 — Draw a card.', role: 'both', why: 'Fallen goes (its Lantern Charge too).' },
+  { id: 'wlBleez', text: '+1 Power\nDevour 4 — Draw two cards.', role: 'both', why: 'Fallen goes: the card-draw Devour, for something worth 4.' },
+  { id: 'wlSkallox', text: '+2 Power\nDredge 2.', role: 'floor', why: 'Fallen goes: Dredge.' },
+  { id: 'wlLaira', text: '+2 Power\nDefense: You may discard this card to avoid an Attack. If you do, you may destroy a card in your hand.', role: 'floor', why: 'Three effects: Surveil and the destroy go, the Defense destroys instead (on foes’ turns).' },
+  { id: 'wlBloodPact', text: null, role: 'both', why: 'Leave: the plain outlet that draws.' },
+  { id: 'wlRedRing', text: '+2 Power\nDevour 3 — +2 Power.', role: 'both', why: 'Devour, so the ring rewards eating a good card.' },
+  { id: 'wlRedOath', text: '+2 Power\nDefense: You may destroy this card to avoid an Attack. If you do, draw two cards.', role: 'floor', why: 'Fallen goes: a Defense that destroys itself for two cards.' },
+  { id: 'wlVice', text: '+1 Power\nDevour 4 — +4 Power.', role: 'both', why: 'Fallen goes: the big-Power Devour.' },
+  { id: 'wlHawk', text: null, role: 'floor', why: 'Red’s first Black Lantern card. Leave.' },
+  { id: 'wlIce', colour: 'red', isNew: true, name: 'Ice', type: 'hero', copies: 1, cost: 3, art: 'wlIce', text: '+2 Power\nYou may destroy a card in your discard pile.', blBack: 'wlBlIce', role: 'floor', why: 'Red’s second Black Lantern card, in Rankorr’s place.' },
+  { id: 'wlRankorr', cut: true, text: '', role: 'floor', why: 'Cut for Ice: a destroy plus a Fallen on one card.' },
+  { id: 'wlGuyRed', text: null, role: 'payoff', why: 'Leave.' },
+  { id: 'wlBloodAltar', text: null, role: 'engine', why: 'Leave: Devour every turn, as an Ongoing card.' },
+  { id: 'wlZox', text: null, role: 'floor', why: 'Leave: its Attack fills foes’ Crypts for White to play from.' },
+  { id: 'wlRageLantern', text: '+2 Power\nDredge 3.', role: 'floor', why: 'Mill plus destroy was two jobs: Dredge does both.' },
+  { id: 'wlRatchet', text: '+3 Power\nDevour 5 — Draw two cards.', role: 'both', why: 'Fallen goes.' },
+  { id: 'wlAtrocitusFury', text: '+1 Power\nYou may destroy up to two cards in your hand or discard pile. +2 Power for each.', role: 'both', why: 'The bulk outlet: +2 a card (was +1).' },
+  { id: 'wlYsmault', text: null, role: 'engine', why: 'Leave.' },
+  { id: 'wlRedBattery', text: null, role: 'engine', why: 'Leave.' },
+  { id: 'wlAtrocitus', text: null, role: 'floor', why: 'Leave.' },
+  { id: 'wlWrath', text: '+3 Power\nDevour 6 — +3 Power and draw a card.', role: 'payoff', why: 'Fallen goes: the top Devour, for a 6-cost card.' },
+  { id: 'wlRageEternal', text: '+3 Power\nAt the end of the game, worth 1 VP for each card in your Crypt costing 1 or more (up to 5).', role: 'payoff', why: 'Fallen cards are gone: it counts what you’ve eaten.' },
+
+  // ── White · Resurrect ──
+  { id: 'wlLastRites', text: '+1 Power\nDredge 2.', role: 'floor', why: 'Reborn goes: White fills a Crypt with Dredge.' },
+  { id: 'wlMartyrsLight', text: '+1 Power\nResurrect 2.', role: 'floor', why: 'Fallen goes: the cheap Resurrect.' },
+  { id: 'wlLifeSpark', text: '+1 Power\nDredge 1.', role: 'floor', why: 'Reborn goes.' },
+  { id: 'wlWhiteLight', text: 'Resurrect 3.', role: 'floor', why: 'It played back your own; now any Crypt’s, and the card stays scoring where it was.' },
+  { id: 'wlWhiteRing', text: '+2 Power\nIf your Crypt has four or more cards, draw a card.', role: 'payoff', why: 'Putting a card on your deck was slow: a small Crypt payoff.' },
+  { id: 'wlJasonTodd', text: '+1 Power\nResurrect 2.', role: 'floor', why: 'Reborn goes.' },
+  { id: 'wlOsiris', text: '+2 Power\nDefense: You may discard this card to avoid an Attack. If you do, draw a card.', role: 'floor', why: 'Three effects: just a Defense with Power.' },
+  { id: 'wlSecondChance', text: 'You may destroy a card in your hand. If you do, Resurrect 4.', role: 'both', why: 'A swap: a bad card out, a good one played.' },
+  { id: 'wlGrace', text: '+2 Power\nDefense: You may discard this card to avoid an Attack. If you do, you may destroy a card in your hand.', role: 'floor', why: 'A Defense that feeds your Crypt on a foe’s turn.' },
+  { id: 'wlPossession', text: null, role: 'floor', why: 'Leave: White’s Attack.' },
+  { id: 'wlSwampThing', text: '+2 Power\nResurrect 3.', role: 'floor', why: 'Reborn goes.' },
+  { id: 'wlRestoration', text: 'Resurrect 4. Then Resurrect 4 again.', role: 'payoff', why: 'Two cards back out of the Crypts.' },
+  { id: 'wlAquamanReborn', name: 'Aquaman', text: '+2 Power\nDraw a card.', blBack: 'wlBlAquaman', role: 'floor', why: 'White’s second Black Lantern card (it was Aquaman Reborn: now he’s the one who dies).' },
+  { id: 'wlMaxLord', text: '+2 Power\nAttack: Each foe puts a card from their hand on top of their deck.', role: 'floor', why: 'Reborn goes: a plain Attack.' },
+  { id: 'wlBrightestDay', text: '+2 Power\nResurrect 5.', role: 'floor', why: 'Three cards onto your deck was slow: play one now.' },
+  { id: 'wlPurify', text: '+3 Power\nAttack: Each foe gains a Weakness.', role: 'floor', why: 'Three effects: just the Attack.' },
+  { id: 'wlLifeEntity', text: STAYS + 'Ongoing: The first time you Resurrect a card each turn, draw a card.', role: 'engine', why: 'Its trigger, for Resurrect.' },
+  { id: 'wlStarCity', text: STAYS + 'Ongoing: At the start of your turn, you may Resurrect 2.', role: 'engine', why: 'A card from a Crypt every turn.' },
+  { id: 'wlWhiteBattery', text: STAYS + 'Ongoing: Once each turn, you may discard a card to Resurrect 4.', role: 'engine', why: 'Its trigger, for Resurrect.' },
+  { id: 'wlSupermanE2', text: null, role: 'floor', why: 'White’s first Black Lantern card. Leave.' },
+  { id: 'wlHalReborn', text: '+2 Power\nPut a card costing 6 or less from a foe’s Crypt into your hand. It’s yours now.', role: 'payoff', why: 'The one White card that steals, as you asked: strong, and only one copy.' },
+  { id: 'wlLightOfLife', text: null, role: 'payoff', why: 'Leave: counts your Crypt.' },
+  { id: 'wlResurrection', text: STAYS + 'Ongoing: Each time you Resurrect a card, +1 Power (up to +3 a turn).', role: 'engine', why: 'Its trigger, for Resurrect.' },
+  { id: 'wlBookOfLife', text: '+2 Power\nAt the end of the game, worth 1 VP for each card with Resurrect you own (up to 5).', role: 'payoff', why: 'Reborn cards are gone: it counts Resurrect cards.' },
+  { id: 'wlLifeEquation', colour: 'white', isNew: true, name: 'The Life Equation', type: 'superPower', copies: 1, cost: 4, art: 'wlLifeEntity', text: '+2 Power\nIf your Crypt has six or more cards, draw two cards.', role: 'payoff', why: 'New, in Hawkgirl’s place (she’s Violet’s Black Lantern card now): the big Crypt payoff.' },
+
+  // ── Blue · Tide ──
+  { id: 'wlBlueRing', text: null, role: 'both', why: 'Leave.' },
+  { id: 'wlHopeFlare', text: null, role: 'both', why: 'Leave.' },
+  { id: 'wlRisingHope', text: null, role: 'payoff', why: 'Leave.' },
+  { id: 'wlTrickster', text: null, role: 'floor', why: 'Leave: Blue’s Defense.' },
+  { id: 'wlElongatedMan', text: null, role: 'floor', why: 'Blue’s first Black Lantern card. Leave.' },
+  { id: 'wlSaintWalker', text: null, role: 'both', why: 'Leave.' },
+  { id: 'wlJade', colour: 'blue', isNew: true, name: 'Jade', type: 'hero', copies: 1, cost: 3, art: 'wlJade', text: '+2 Power\nSurveil 1.', blBack: 'wlBlJade', role: 'floor', why: 'Blue’s second Black Lantern card, in Captain Boomerang’s place (the same text).' },
+  { id: 'wlBoomerang', cut: true, text: '', role: 'floor', why: 'Cut for Jade, who does what he did.' },
+  { id: 'wlShadowThief', text: null, role: 'floor', why: 'Leave.' },
+  { id: 'wlMirrorMaster', text: null, role: 'payoff', why: 'Leave.' },
+  { id: 'wlHopeLantern', text: null, role: 'both', why: 'Leave.' },
+  { id: 'wlForesight', text: null, role: 'floor', why: 'Leave.' },
+  { id: 'wlPrecognition', text: null, role: 'engine', why: 'Leave.' },
+  { id: 'wlEbbingHope', text: null, role: 'engine', why: 'Leave.' },
+  { id: 'wlWarth', text: null, role: 'payoff', why: 'Leave.' },
+  { id: 'wlSayd', text: 'Each player puts the top two cards of their deck into their discard pile.\nTide 3 — Draw two cards.', role: 'both', why: 'Three lines: the +1 Power goes.' },
+  { id: 'wlWeatherWizard', text: '+2 Power\nSurveil 2.', role: 'floor', why: 'Three lines: Tide goes (Blue had 15 Tide cards).' },
+  { id: 'wlWarthStaff', text: null, role: 'floor', why: 'Leave.' },
+  { id: 'wlGanthet', text: null, role: 'both', why: 'Leave.' },
+  { id: 'wlBlueFlash', text: '+2 Power\nPut the top three cards of your deck into your discard pile.', role: 'both', why: 'Three lines: Tide goes; it sets up everyone else’s.' },
+  { id: 'wlCaptainCold', text: null, role: 'floor', why: 'Leave.' },
+  { id: 'wlReverseFlash', text: null, role: 'payoff', why: 'Leave.' },
+  { id: 'wlWellspring', text: null, role: 'payoff', why: 'Leave.' },
+  { id: 'wlOdym', text: null, role: 'engine', why: 'Leave.' },
+  { id: 'wlBlueBattery', text: null, role: 'engine', why: 'Leave.' },
+  { id: 'wlStarro', text: null, role: 'floor', why: 'Leave.' },
+  { id: 'wlAdara', text: null, role: 'payoff', why: 'Leave.' },
+  { id: 'wlTomeOfOa', text: null, role: 'payoff', why: 'Leave.' },
+
+  // ── Violet · Delirium ──
+  { id: 'wlSapphireRing', text: 'You may discard a card. If you do, draw a card.\nDelirium — +2 Power.', role: 'both', why: 'Three lines: the +1 Power goes.' },
+  { id: 'wlPriestess', text: null, role: 'both', why: 'Leave.' },
+  { id: 'wlHeartbreak', text: null, role: 'both', why: 'Leave.' },
+  { id: 'wlSapphireGaze', text: null, role: 'floor', why: 'Leave: Violet’s Defense.' },
+  { id: 'wlCarol', text: null, role: 'both', why: 'Leave.' },
+  { id: 'wlDove', text: null, role: 'payoff', why: 'Violet’s first Black Lantern card. Leave.' },
+  { id: 'wlFatalDevotion', text: '+2 Power\nPut the top two cards of your deck into your discard pile.', role: 'both', why: 'Fallen is cut: a plain mill.' },
+  { id: 'wlJillian', text: null, role: 'both', why: 'Leave.' },
+  { id: 'wlCocoon', text: null, role: 'both', why: 'Leave.' },
+  { id: 'wlMemory', text: null, role: 'payoff', why: 'Leave.' },
+  { id: 'wlUnrequited', text: null, role: 'payoff', why: 'Leave.' },
+  { id: 'wlVioletShield', text: null, role: 'floor', why: 'Leave.' },
+  { id: 'wlHawkgirl', name: 'Hawkgirl', colour: 'violet', text: '+2 Power\nSurveil 2.', blBack: 'wlBlHawkgirl', role: 'floor', why: 'Violet’s second Black Lantern card, moved from White (love: Hawkman and Hawkgirl), in Sapphire Crystal’s place.' },
+  { id: 'wlCrystal', cut: true, text: '', role: 'floor', why: 'Cut for Hawkgirl: a rule that works from the pile was one of a kind and hard to see.' },
+  { id: 'wlMiri', text: null, role: 'payoff', why: 'Leave.' },
+  { id: 'wlDeborah', text: null, role: 'both', why: 'Leave.' },
+  { id: 'wlEmbrace', text: null, role: 'payoff', why: 'Leave.' },
+  { id: 'wlFatality', text: null, role: 'payoff', why: 'Leave.' },
+  { id: 'wlJealousy', text: '+2 Power\nAttack: Each foe puts a card from their hand on top of their deck.', role: 'floor', why: 'Three lines: Delirium goes (Violet had 16).' },
+  { id: 'wlAgapo', text: null, role: 'payoff', why: 'Leave.' },
+  { id: 'wlZamarons', text: null, role: 'payoff', why: 'Leave.' },
+  { id: 'wlPredator', text: '+3 Power\nAttack: Each foe gains a Weakness.', role: 'floor', why: 'Three lines: Delirium goes.' },
+  { id: 'wlZamaron', text: null, role: 'engine', why: 'Leave.' },
+  { id: 'wlChamber', text: null, role: 'engine', why: 'Leave.' },
+  { id: 'wlVioletBattery', text: null, role: 'engine', why: 'Leave.' },
+  { id: 'wlLoveConquers', text: null, role: 'payoff', why: 'Leave.' },
+  { id: 'wlZamaronCrystal', text: '+3 Power\nAt the end of the game, worth 1 VP for each card with Delirium you own (up to 5).', role: 'payoff', why: 'Three lines: its Delirium goes, it counts them instead.' },
+]
+
+// The Black Lantern sides: two a colour, each speaking its colour, each reading its Evolves (up to 3)
+export const REWORK_BACKS = [
+  { id: 'wlBlFirestorm', front: 'wlFirestorm', colour: 'yellow', cost: 4, text: '+2 Power, and +1 Power for each Evolve.\nMadness — Draw a card.', why: 'Yellow: Madness, and it grows each death.' },
+  { id: 'wlBlBlueBeetle', front: 'wlBlueBeetle', colour: 'yellow', isNew: true, name: 'Black Lantern Blue Beetle', cost: 3, art: 'wlBlBlueBeetle', text: 'Draw a card for each Evolve, then discard a card.\n+1 Power', why: 'Yellow: discards, more the more it’s died.' },
+  { id: 'wlBlMartianManhunter', front: 'wlMartianManhunter', colour: 'black', cost: 5, text: '+3 Power\nEvolved 2 or more: draw a card.' + U, why: 'Black: Undying; the Attack goes (an Attack every turn from the pile was too much).' },
+  { id: 'wlBlSuperboy', front: 'wlSuperboy', colour: 'black', isNew: true, name: 'Black Lantern Superboy', cost: 5, art: 'wlSuperboy', text: '+2 Power, and +1 Power for each Evolve.' + U, why: 'Black: the front lost Undying, the dead one has it.' },
+  { id: 'wlBlHawk', front: 'wlHawk', colour: 'red', cost: 4, text: '+2 Power, and +1 Power for each Evolve.\nAttack: Each foe gains a Weakness.', why: 'Red: the Attack, growing.' },
+  { id: 'wlBlIce', front: 'wlIce', colour: 'red', isNew: true, name: 'Black Lantern Ice', cost: 3, art: 'wlBlIce', text: '+1 Power for each Evolve.\nDevour 1 — +2 Power.', why: 'Red: Devour, so it can eat the next Black Lantern.' },
+  { id: 'wlBlSuperman', front: 'wlSupermanE2', colour: 'white', cost: 6, text: '+3 Power, and +1 Power for each Evolve.\nAttack: Each foe gains a Weakness.', why: 'White: the big one, growing.' },
+  { id: 'wlBlAquaman', front: 'wlAquamanReborn', colour: 'white', isNew: true, name: 'Black Lantern Aquaman', cost: 5, art: 'wlAquamanReborn', text: '+1 Power\nResurrect X, where X is 2 plus this card’s Evolves.', why: 'White: Resurrect, reaching further each death.' },
+  { id: 'wlBlElongatedMan', front: 'wlElongatedMan', colour: 'blue', cost: 3, text: '+1 Power for each Evolve.\nTide 3 — Draw a card.', why: 'Blue: Tide (it had Delirium, off-colour).' },
+  { id: 'wlBlJade', front: 'wlJade', colour: 'blue', isNew: true, name: 'Black Lantern Jade', cost: 3, art: 'wlBlJade', text: '+2 Power\nPut the top card of your deck into your discard pile for each Evolve.', why: 'Blue: fills the pile, more each death.' },
+  { id: 'wlBlDove', front: 'wlDove', colour: 'violet', cost: 3, text: '+1 Power for each Evolve.\nDelirium — +2 Power.', why: 'Violet: Delirium (it took a card from the pile, Black’s job).' },
+  { id: 'wlBlHawkgirl', front: 'wlHawkgirl', colour: 'violet', isNew: true, name: 'Black Lantern Hawkgirl', cost: 4, art: 'wlHawkgirl', text: '+2 Power\nDelirium — +1 Power for each Evolve.', why: 'Violet: Delirium, growing.' },
+]
+
+// Commanders: one simple and one engine a colour, retuned to the new keywords
+export const REWORK_COMMANDERS = [
+  { id: 'wlhPsychoPirate', cost: 3, kind: 'simple', text: 'Ongoing: The first two times you discard a card from your hand each turn, +1 Power.', why: 'Three outcomes by card type was too much to track: a flat +1, twice.' },
+  { id: 'wlhSinestro', cost: 6, kind: 'engine', text: null, why: 'Leave: every Madness twice.' },
+  { id: 'wlhHawkman', cost: 4, kind: 'simple', text: null, why: 'Leave.' },
+  { id: 'wlhBlackHand', cost: 7, kind: 'engine', text: null, why: 'Leave.' },
+  { id: 'wlhBlackRacer', cost: 4, kind: 'simple', text: 'Ongoing: The first time a card of yours is destroyed each turn, draw a card.', why: 'Up to three draws a turn was the engine’s job: one, and cheaper (6 → 4).' },
+  { id: 'wlhMera', cost: 6, kind: 'engine', text: 'Ongoing: Your Devour effects happen if the card cost 2 less than they say.', why: 'Destroy-and-upgrade was its own engine: now it makes every Devour easier to set off (5 → 6).' },
+  { id: 'wlhDeadEarth', cost: 4, kind: 'simple', text: 'Ongoing: Once each turn, you may Resurrect 2.', why: 'Its swap, as Resurrect.' },
+  { id: 'wlhKyle', cost: 6, kind: 'engine', text: 'Ongoing: Each time you Resurrect a card, +1 Power and draw a card (up to twice a turn).', why: 'Playing from your Crypt is everyone’s now (Resurrect): Kyle pays it off.' },
+  { id: 'wlhAtom', cost: 3, kind: 'simple', text: null, why: 'Leave.' },
+  { id: 'wlhAquaman', cost: 6, kind: 'engine', text: 'Ongoing: Your Tide counts two more cards than went into your discard pile.', why: 'Mill, then a foe’s card to play, was two engines: now every Tide is easier.' },
+  { id: 'wlhStarSapphire', cost: 4, kind: 'simple', text: 'Ongoing: Once each turn, discard two cards, then draw two cards.', why: 'Draw two, discard three cost a card every time.' },
+  { id: 'wlhWonderWoman', cost: 6, kind: 'engine', text: 'Ongoing: At the start of your turn, +1 Power for each card type in your discard pile (up to +3).', why: 'Uncapped it was +5 a turn for free: up to +3.' },
+]
+
+// Super-Villains that used a cut keyword (the rest stay)
+export const REWORK_VILLAINS = [
+  { id: 'wlSvNekron', text: '+2 Power\nResurrect 5.', why: 'He did Resurrect before it had a name.' },
+  { id: 'wlSvAtrocitus', text: '+3 Power\nDevour 5 — Draw two cards.', why: 'His two destroys, as Devour.' },
+  { id: 'wlSvKrona', text: '+3 Power\nResurrect 7.', why: 'Reborn is cut: he plays the best card in any Crypt.' },
+]

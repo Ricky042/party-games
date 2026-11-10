@@ -20,12 +20,12 @@ let wolShown = false
 export const setWolView = (on: boolean) => { wolShown = on }
 export const wolView = () => wolShown
 
-/** A card's Corps on its face: a War of Light card's own (the Lantern Charge has none), or none for a starter or a
+/** A card's Corps on its face: a War of Light card's own, or none for a starter, a Victory Point or a
  *  Weakness in a War of Light game. */
 function corpsOf(c: ReturnType<typeof dcCard>): CardFaceData['corps'] {
   const wl = wlCardOrNull(c.id)
-  if (wl?.wl) return c.id === 'wlCharge' ? 'none' : wl.wl.colour
-  return wolShown && (c.type === 'starter' || c.type === 'weakness') ? 'none' : undefined
+  if (wl?.wl) return wl.wl.colour
+  return wolShown && (c.type === 'starter' || c.type === 'weakness' || c.id === 'wlVp') ? 'none' : undefined
 }
 
 /** A card as the game on screen has it: in a Blackest Night game, half the base set is revised (data/dcBnRevised.ts). */

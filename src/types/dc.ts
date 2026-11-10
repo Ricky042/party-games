@@ -236,6 +236,8 @@ export interface DcPlayer {
   sealedFrom?: Record<string, string>
   /** Blackest Night: the player's destroyed cards, face up in front of them. Owned, so they count at the end */
   crypt?: string[]
+  /** War of Light: the Victory Points bought (3 Power each), in front of the player, never in the deck; 1 VP each */
+  wlVp?: string[]
   /** joined from Open rooms (the lobby's VIA OPEN ROOMS seat tag) */
   viaList?: true
   /** turned face down by Captain Cold's First Appearance until he is defeated: the hero's ability is off */

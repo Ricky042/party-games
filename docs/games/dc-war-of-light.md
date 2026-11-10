@@ -10,7 +10,7 @@ https://claude.ai/artifact/3sARj9cqDHgmgw53kNXPvG (built by `node tools/wol/buil
 
 The set's artifact (https://claude.ai/artifact/3sARj9cqDHgmgw53kNXPvG, built by tools/wol/build.mjs) shows each card's picture (the app's art, published beside it as art/<file>.webp) and takes a verdict on every card and commander: Buff, Leave or Nerf, a note and a suggested change, kept in the artifact's database (collection `verdicts`, a document a card id), which Claude reads back.
 
-The oldest Line-Up card goes to the bottom of the main deck at the end of every turn, whatever was bought (it used to go only when nothing left; expensive cards sat there all game). No NEW tag. A knock-out adds +1 to calling that commander again (`KO_TAX`, was +2). Destroying a card of yours and bringing one back from your Crypt (or playing one from a Crypt) are "may" unless a card's destroy is an exact cost: the card text is rewritten to say so (`mayText` in dcWolCards.ts). Tapping a player shows their Delirium (the types in their pile), not Threshold.
+The two oldest Line-Up cards go to the bottom of the main deck at the end of every turn, whatever was bought (one card until #308; at first only when nothing left, and expensive cards sat there all game). No more than two cards of one colour in the Line-Up (#308). No NEW tag. A knock-out adds +1 to calling that commander again (`KO_TAX`, was +2). Destroying a card of yours and bringing one back from your Crypt (or playing one from a Crypt) are "may" unless a card's destroy is an exact cost: the card text is rewritten to say so (`mayText` in dcWolCards.ts). Tapping a player shows their Delirium (the types in their pile), not Threshold.
 
 Batch 2 (#303): an Attack on one foe's Ongoing card or Location (Atrocitus, Warth's Staff…) is aimed first: the attacker picks the card, then only its owner is attacked (and can block); nothing in play, nobody is attacked. Each Corps colours the whole card (its text box too, 28% of the Corps colour; the row ground 45%), not just its bar: a change from design's option A, the user's ask.
 
@@ -38,7 +38,7 @@ for a queued one (`data-dc-show-wait`). The set's artifact is now https://claude
 
 ## The pass's W5 and W8 (#297)
 
-An Attack that destroys a foe's Ongoing card or Location (or puts one on top of their deck) opens the knock-out sheet (`KnockSheet.tsx`): a tab a foe, their commander first (KNOCK OUT), then their Ongoing cards and Locations, the price calling it would cost after; pick, then the bar says it. The foe's news says ◀ KNOCKED OUT, stamped, with the new price. The Line-Up's oldest card hangs a dashed NEXT OUT tab (from `wlOrder`), a line over the rows says what goes if nothing leaves, and the last refill's cards say NEW. The Lantern Charge's line is +2 Power · Surveil 1 · N left.
+An Attack that destroys a foe's Ongoing card or Location (or puts one on top of their deck) opens the knock-out sheet (`KnockSheet.tsx`): a tab a foe, their commander first (KNOCK OUT), then their Ongoing cards and Locations, the price calling it would cost after; pick, then the bar says it. The foe's news says ◀ KNOCKED OUT, stamped, with the new price. The Line-Up's two oldest cards hang a dashed NEXT OUT tab (from `wlOrder`, `WL_SWEEP`), and a line over the rows names them. The Kick tile is the Victory Point: 1 VP · BUY · Not in deck · N left; bought, the BOUGHT strip says VICTORY POINT.
 
 ## The set (#283)
 
@@ -48,17 +48,22 @@ An Attack that destroys a foe's Ongoing card or Location (or puts one on top of 
 - **Commanders:** the twelve heroes, two for each main colour, drafted (players + 1 on the rack) or dealt. See below.
 - **Super-Villains:** ten. Nekron starts face up on top; seven of the other nine are shuffled under him
   (`WL_SV_IN_GAME`, 8 a game). Each First Appearance hits every player.
-- **Lantern Charge** (`WL_CHARGE`): War of Light's Kick, sixteen, cost 3: +2 Power, Surveil 1. Cards that gave a Kick
-  give a Lantern Charge.
+- **Victory Points** (`WL_VP`, #308, Wes's idea from the playtest): in the Kicks' place, sixty, 3 Power each, as many as
+  you like. Bought, one goes in front of the player (`DcPlayer.wlVp`, `wolGained`), never into the deck, and is worth
+  1 VP at the end (its own line in the final count, "Victory Points"). The Lantern Charge is gone: Yellow Impulse's
+  Madness and Razer's Fallen draw a card instead.
 - **Black Lantern sides:** six heroes, one in each main colour (#282: Firestorm Yellow, Martian Manhunter Black, Hawk
   Red, Superman of Earth-2 White, Elongated Man Blue, Dove Violet; Blue Beetle, Ice and Jade went with the general
   cards, #307) flip into their
   owner's hand as their Black Lantern side when destroyed. A card that brings one back from the Crypt brings the hero.
 - **The Crypt:** each player's destroyed cards stay theirs, face up, and score. A Weakness destroyed goes back to its
   stack. Cards destroyed from the Line-Up or the main deck go to the destroyed pile.
-- **The line-up moves on (#281):** at the end of a turn in which no card left the Line-Up (none bought, gained or
-  destroyed from it), the card that has been there longest goes to the bottom of the main deck before the refill, so at
-  least one new card comes in every turn. Not when the main deck is empty. `st.wlOrder` keeps the Line-Up oldest first.
+- **The line-up moves on (#281, #308):** at the end of every turn, whatever was bought, the two cards that have been
+  there longest go to the bottom of the main deck before the refill (`wolSweep`, `WL_SWEEP`). Not when the main deck is
+  empty. `st.wlOrder` keeps the Line-Up oldest first.
+- **Two of a colour at most (#308):** every refill (`refillLineUp` calls `wolNextIn`) takes the first main-deck card
+  whose colour isn't in the Line-Up twice already; the cards passed over go to the bottom. If every card left would
+  break it, the top card comes in anyway.
 
 ## The colours
 
@@ -181,7 +186,7 @@ built in phases logged in `docs/briefs/dc-pass-build.md`. Built so far (#285):
   short of Power it can't be tapped. Foes' commanders are crowns on their seat tokens, filled in play, dashed waiting.
   Sapphire Crystal in your pile is an ON pill.
 
-Still stand-ins until their phase: the Kick tile is the Kick's with LANTERN CHARGE; the draft rack labels its heroes WAR OF
+Still stand-ins until their phase: the Kick tile is the Kick's, as 1 VP (#308); the draft rack labels its heroes WAR OF
 LIGHT in text; the commanders have no art or emotes yet (design's next round); the line-up moving on has no beat.
 
 ## Open

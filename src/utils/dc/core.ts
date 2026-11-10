@@ -22,7 +22,7 @@ import { BASE_RULES } from './base'
 import { JLD_RULES } from './jld'
 import { REWORK_RULES, RW_MAX_PLAYERS, rwWorth } from './rework'
 import { ORIGINS_RULES, orScores, orVp } from './origins'
-import { wlWhy, wlWorth } from './wol'
+import { wlWhy, wlWorth, wolNextIn } from './wol'
 
 export const DC_MIN_PLAYERS = 2
 /** The DC game seats five; the Rework (a game of its own, gameType 'dcRework') six. */
@@ -258,7 +258,7 @@ export function refillLineUp(st: DcState): boolean {
   let full = true
   for (let i = 0; i < st.lineUp.length; i++) {
     if (st.lineUp[i]) continue
-    const next = st.mainDeck.shift()
+    const next = st.wol ? wolNextIn(st) : st.mainDeck.shift()
     if (!next) { full = false; break }
     st.lineUp[i] = next
     slots.push(i)
@@ -471,7 +471,7 @@ export const playBorrowed = (st: DcState, pid: string, inst: string) => st.queue
 /** Every card a player owns: deck, hand, discard pile, cards in play that stay, and the score pile; in the Rework, the
  *  Rituals set aside and the Mods attached to Equipment. */
 export function ownedCards(p: DcPlayer): string[] {
-  return [...p.deck, ...p.hand, ...p.discard, ...p.locations, ...p.underHero, ...p.scorePile, ...arr<string>(p.crypt), ...arr<string>(p.aside),
+  return [...p.deck, ...p.hand, ...p.discard, ...p.locations, ...p.underHero, ...p.scorePile, ...arr<string>(p.crypt), ...arr<string>(p.wlVp), ...arr<string>(p.aside),
     ...Object.values(p.mods ?? {}).flatMap(m => arr<string>(m)), ...Object.values(p.under ?? {}).flatMap(m => arr<string>(m))]
 }
 
@@ -963,7 +963,8 @@ export function vpGroups(p: DcPlayer, night: boolean, rework = false): VpGroup[]
     return { id, label, cards, paid, vp: counted.reduce((n, c) => n + worth(c), 0) }
   }
   const sv = (c: string) => !!cardOf(c).superVillain
-  const inDeck = (c: string, ...types: DcCardType[]) => !pile.has(c) && !sv(c) && types.includes(cardOf(c).type)
+  const bought = (c: string) => baseId(c) === 'wlVp'
+  const inDeck = (c: string, ...types: DcCardType[]) => !pile.has(c) && !sv(c) && !bought(c) && types.includes(cardOf(c).type)
   const weak = of('weak', 'Weaknesses', c => isWeakness(c) && !sv(c))
   if (bizarros.length) weak.paid.push({ card: bizarros[0], vp: bizarros.reduce((n, b) => n + worth(b), 0), why: why(bizarros[0]) })
   weak.vp += bizarros.reduce((n, b) => n + worth(b), 0)
@@ -988,6 +989,8 @@ export function vpGroups(p: DcPlayer, night: boolean, rework = false): VpGroup[]
     of('gear', 'Equipment & Super Powers', c => inDeck(c, 'equipment', 'superPower')),
     of('rest', 'Locations & the rest', c => inDeck(c, 'location', 'starter', 'none')),
     ...(night ? [of('pile', 'Score pile', c => pile.has(c) && !sv(c) && !isWeakness(c))] : []),
+    // War of Light: the Victory Points bought with spare Power
+    ...(p.wlVp ? [of('bought', 'Victory Points', bought)] : []),
     weak,
     of('sv', 'Super-Villains', sv),
   ]
@@ -1058,6 +1061,7 @@ export function normalizeDc(raw: unknown): DcState {
       deck: arr(p.deck), hand: arr(p.hand), discard: arr(p.discard), locations: arr(p.locations), underHero: arr(p.underHero),
       scorePile: arr(p.scorePile),
       ...(!g.set && (g.bn || g.wol) ? { crypt: arr<string>(p.crypt) } : {}),
+      ...(!g.set && g.wol && !g.bn ? { wlVp: arr<string>(p.wlVp) } : {}),
       ...(p.viaList ? { viaList: true as const } : {}),
       ...(p.heroDown ? { heroDown: true as const } : {}),
       ...(p.cmdTax ? { cmdTax: p.cmdTax } : {}),

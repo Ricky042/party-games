@@ -5,7 +5,7 @@
 // The table: You (Cyborg), Sam (Batman), Priya (Aquaman), Jo (The Flash). The Line-Up: The Riddler, X-Ray Vision,
 // Robin, The Watchtower, Utility Belt. The Super-Villain on top: Black Manta.
 import type { DcEmoteMood, DcPlayer, DcState } from '../types/dc'
-import { WL_HEROES, WL_MAIN_DECK } from '../data/dcWolCards'
+import { WL_HEROES, WL_MAIN_DECK, WL_VP } from '../data/dcWolCards'
 import type { LabSay } from './labTalk'
 import { activateDcAbility, answerDc, buildDcPlayer, buildInitialDcState, buildInitialOriginsState, buyCard, draftWith, endTurn, passAway, playCard, scoresOf, setDcBaseOptions, setDcOptions, startDc } from '../utils/dcLogic'
 
@@ -895,8 +895,8 @@ export const SCENARIOS: LabScenario[] = [
     steps: [play('p1', 'wlSvRelic#51', 600)],
   },
   {
-    id: 'wl-lineup', title: '80 · War of Light: NEXT OUT and the Lantern Charge (W8)', me: 'p0', view: 'rack',
-    note: 'The rack: Scarecrow, there longest, hangs a dashed NEXT OUT ↓ tab and the line over the rows says At the end of this turn Scarecrow goes to the bottom of the main deck, bought or not. No card says NEW (gone since the playtest). The Lantern Charge tile reads +2 Power · Surveil 1 · N left.',
+    id: 'wl-lineup', title: '80 · War of Light: two NEXT OUT and the Victory Point (W8, 2026-11-10)', me: 'p0', view: 'rack',
+    note: 'The rack: Scarecrow and Saint Walker, there longest, each hang a dashed NEXT OUT ↓ tab, and the line over the rows says At the end of this turn Scarecrow and Saint Walker go to the bottom of the main deck, bought or not. The Kick tile is VICTORY POINT: 1 VP · never in your deck · 60 left, BUY with 6 Power; bought, it goes in front of you, not into your discard pile.',
     build: () => {
       const s = wlTable()
       s.wlOrder = [...s.lineUp]
@@ -1070,7 +1070,8 @@ function lobbyOf(o: { bn?: boolean; wol?: boolean; draft?: boolean; jld?: boolea
 function wlTable(turn = 'p0'): DcState {
   const s: DcState = { ...table(turn), wol: true }
   const heroes = ['wlhSinestro', 'wlhBlackHand', 'wlhMera', 'wlhStarSapphire']
-  s.seatOrder.forEach((id, i) => { P(s, id).crypt = []; P(s, id).hero = heroes[i] })
+  s.seatOrder.forEach((id, i) => { P(s, id).crypt = []; P(s, id).wlVp = []; P(s, id).hero = heroes[i] })
+  s.kicks = Array.from({ length: WL_VP.copies }, (_, i) => `wlVp#${i}`)
   s.lineUp = ['wlScarecrow#50', 'wlSaintWalker#50', 'wlRedRing#50', 'wlLazarusPit#50', 'wlCarol#50']
   s.superVillains = ['wlSvNekron#0', 'wlSvParallax#0', 'wlSvKrona#0', 'wlSvRelic#0']
   s.mainDeck = WL_MAIN_DECK.flatMap(c => Array.from({ length: c.copies }, (_, i) => `${c.id}#${i}`))

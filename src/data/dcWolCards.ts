@@ -1,9 +1,9 @@
 // War of Light: a DC set of its own, played instead of the base set's main deck (docs/games/dc-war-of-light.md). The
 // Lantern Corps: six main colours, each with its keyword (Yellow Madness, Black Undying, Red Fallen, White Reborn, Blue
-// Tide, Violet Delirium), some flowing together better than others; Orange, Indigo and Green as general colours; Surveil
+// Tide, Violet Delirium), some flowing together better than others; Surveil
 // in every colour. Each player's hero is a commander, called into play for Power (WL_COMMANDERS). Every card's effect
 // is data (`wl`), run by src/utils/dc/wol.ts; the text says the same. Ids start with `wl`. Starters and Weaknesses are
-// the base set's; the Kick is War of Light's Lantern Charge.
+// the base set's; Victory Points (3 Power each, never in the deck) are in the Kick's place.
 
 import type { DcCard, DcCardType, DcSuperHero } from '../types/dc'
 
@@ -73,8 +73,6 @@ export type WlOp =
   | { k: 'toTop'; n: number }
   | { k: 'svDiscount'; n: number }
   | { k: 'destroyInPlay' }
-  /** a Lantern Charge from its stack into your hand */
-  | { k: 'kick' }
   /** this turn, more cards with Undying from your discard pile: `more` of them, or `all` (Kid Eternity, Necromancy) */
   | { k: 'undying'; more?: number; all?: true }
   /** destroy the card itself (a Defense once used: Red Lantern Oath) */
@@ -152,7 +150,7 @@ const FROM_CRYPT = (n = 1, to: 'hand' | 'top' = 'hand', may?: true): WlOp => ({ 
 export const WL_MAIN_DECK: DcCard[] = [
   // ── Yellow · fear (the Sinestro Corps): discard from your hand. Madness. ──
   card('wlAmonSur', 'Amon Sur', 'villain', 3, 1, '+2 Power\nMadness — +1 Power and surveil 2.', { colour: 'yellow', fx: [P(2)], madness: [P(1), SURV(2)], role: ['payoff'] }),
-  card('wlYellowImpulse', 'Yellow Impulse', 'superPower', 2, 1, '+1 Power\nMadness — Put a Lantern Charge from its stack into your hand.', { colour: 'yellow', fx: [P(1)], madness: [{ k: 'kick' }], role: ['payoff'] }),
+  card('wlYellowImpulse', 'Yellow Impulse', 'superPower', 2, 1, '+1 Power\nMadness — Draw a card.', { colour: 'yellow', fx: [P(1)], madness: [DRAW(1)], role: ['payoff'] }),
   card('wlKaruSil', 'Karu-Sil', 'villain', 4, 1, '+1 Power\nDiscard a card, then draw two cards.', { colour: 'yellow', fx: [P(1), { k: 'discard', n: 1 }, DRAW(2)], role: ['enabler'] }),
   card('wlFirestorm', 'Firestorm', 'hero', 4, 1, '+1 Power\nMadness — Draw a card and +1 Power.', { colour: 'yellow', fx: [P(1)], madness: [DRAW(1), P(1)], role: ['payoff'] }, { blBack: 'wlBlFirestorm' }),
   card('wlFearGas', 'Fear Gas', 'superPower', 2, 2, '+1 Power\nMadness — +3 Power.', { colour: 'yellow', fx: [P(1)], madness: [P(3)], role: ['payoff'] }),
@@ -211,7 +209,7 @@ export const WL_MAIN_DECK: DcCard[] = [
   card('wlGravedigger', 'Gravedigger', 'hero', 2, 2, '+1 Power\nIf a card of yours was destroyed this turn, +3 more Power.', { colour: 'red', fx: [P(1), { k: 'if', c: { mem: 'destroyed' }, then: [P(3)] }], role: ['payoff'] }),
   card('wlVeon', 'Veon', 'villain', 2, 1, '+1 Power\nSurveil 1.\nFallen — +2 Power.', { colour: 'red', fx: [P(1), SURV(1)], fallen: [P(2)], role: ['payoff'] }),
   card('wlRagePlasma', 'Rage Plasma', 'superPower', 2, 1, 'Destroy a card in your hand or discard pile. +2 Power.', { colour: 'red', fx: [{ k: 'destroy', from: 'both', n: 1 }, P(2)], role: ['enabler'] }),
-  card('wlRazer', 'Razer', 'hero', 3, 1, '+2 Power\nFallen — Put a Lantern Charge from its stack into your hand.', { colour: 'red', fx: [P(2)], fallen: [{ k: 'kick' }], role: ['payoff'] }),
+  card('wlRazer', 'Razer', 'hero', 3, 1, '+2 Power\nFallen — Draw a card.', { colour: 'red', fx: [P(2)], fallen: [DRAW(1)], role: ['payoff'] }),
   card('wlBleez', 'Bleez', 'villain', 3, 1, '+2 Power\nFallen — Draw two cards.', { colour: 'red', fx: [P(2)], fallen: [DRAW(2)], role: ['payoff'] }),
   card('wlSkallox', 'Skallox', 'villain', 3, 1, '+2 Power\nFallen — +2 Power and draw a card.', { colour: 'red', fx: [P(2)], fallen: [P(2), DRAW(1)], role: ['payoff'] }),
   card('wlLaira', 'Laira', 'hero', 3, 1, '+1 Power\nSurveil 2. You may destroy a card in your discard pile.\n' + DEF + 'draw a card.', { colour: 'red', fx: [P(1), SURV(2), { k: 'destroy', from: 'pile', n: 1, may: true }], defend: [DRAW(1)], role: ['enabler'] }, { defense: true }),
@@ -329,8 +327,10 @@ export const WL_BACKS: DcCard[] = [
   { ...card('wlBlMartianManhunter', 'Black Lantern Martian Manhunter', 'villain', 5, 0, '+3 Power\nAttack: Each foe puts a card from their hand on top of their deck.', { colour: 'black', fx: [P(3), { k: 'attack', foe: [{ k: 'topdeckHand' }] }] }, { attack: true }), blFront: 'wlMartianManhunter' },
 ]
 
-/** War of Light's Kick: sixteen, bought for 3 like a Kick, in the Kick's place. */
-export const WL_CHARGE: DcCard = card('wlCharge', 'Lantern Charge', 'superPower', 3, 16, '+2 Power\nSurveil 1.', { colour: 'green', fx: [P(2), SURV(1)] })
+/** War of Light's Victory Points (the user, 2026-11-10, after Wes's idea: buy VP with spare Power rather than a card
+ *  you don't want), in the Kicks' place: 3 Power each, as many as you like. Bought, it goes in front of you
+ *  (`DcPlayer.wlVp`), never into your deck, and is worth 1 VP at the end. The Lantern Charge is gone. */
+export const WL_VP: DcCard = { id: 'wlVp', name: 'Victory Point', type: 'none', cost: 3, vp: 1, copies: 60, text: '1 VP at the end of the game.\nIt goes in front of you, never into your deck.' }
 
 const sv = (id: string, name: string, cost: number, vp: number, text: string, fa: string, wl: WlInfo, o: { attack?: true } = {}): DcCard =>
   ({ id, name, type: 'villain', cost, vp, copies: 1, text, superVillain: true, firstAppearance: fa, ...(o.attack ? { attack: true as const } : {}), wl })
@@ -403,7 +403,7 @@ export const WL_HEROES: WlHero[] = [
   hero('wlhWonderWoman', 'Wonder Woman, Star Sapphire', 'violet', 'wlcWonderWoman'),
 ]
 
-const BY_ID = new Map<string, DcCard>([...WL_MAIN_DECK, ...WL_BACKS, ...WL_SUPER_VILLAINS, ...WL_COMMANDERS, WL_CHARGE].map(c => [c.id, c]))
+const BY_ID = new Map<string, DcCard>([...WL_MAIN_DECK, ...WL_BACKS, ...WL_SUPER_VILLAINS, ...WL_COMMANDERS, WL_VP].map(c => [c.id, c]))
 export const wlCardOrNull = (id: string): DcCard | undefined => BY_ID.get(id)
 export const wlInfo = (id: string): WlInfo | undefined => BY_ID.get(id)?.wl
 export const WL_COLOURS: Record<WlColour, { name: string; corps: string; emotion: string }> = {

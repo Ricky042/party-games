@@ -137,7 +137,7 @@ ol.decisions li { padding-left: 4px }
 <main>
   <nav class="tabs" role="tablist" aria-label="Pages">
     <button type="button" role="tab" id="tabBtnSet" aria-selected="true" aria-controls="tabSet">The set</button>
-    <button type="button" role="tab" id="tabBtnRework" aria-selected="false" aria-controls="tabRework">Rework · Black</button>
+    <button type="button" role="tab" id="tabBtnRework" aria-selected="false" aria-controls="tabRework">Rework</button>
   </nav>
   <div id="tabSet" class="tabpane" role="tabpanel" aria-labelledby="tabBtnSet">
   <header style="display:flex;flex-direction:column;gap:14px">
@@ -177,7 +177,7 @@ ol.decisions li { padding-left: 4px }
 
   <section>
     <h2>Keywords</h2>
-    <p>Seven in all. Ongoing is a frame (the card stays in front of you), not a keyword. Starters and Weaknesses are the base set's; the Kick is the Lantern Charge (cost 3, +2 Power, Surveil 1).</p>
+    <p>Seven in all. Ongoing is a frame (the card stays in front of you), not a keyword. Starters and Weaknesses are the base set's. There is no Kick: in its place you buy Victory Points, 3 Power each, as many as you like, kept in front of you and never in your deck.</p>
     <div class="glossary" id="glossary"></div>
   </section>
 
@@ -252,7 +252,9 @@ ol.decisions li { padding-left: 4px }
       <li><b>Madness from the hand only,</b> on your own turn. Cards surveiled or milled off the deck don't set it off; they count for Tide.</li>
       <li><b>Fallen goes off on any turn</b> (an Attack that destroys your card sets it off), but Power only counts on your own turn. The same for Reborn.</li>
       <li><b>"Card types played"</b> counts Heroes, Villains, Super Powers, Equipment and Locations, not starters.</li>
-      <li><b>The line-up moves on.</b> At the end of every turn, whatever was bought, the card that has been there longest goes to the bottom of the main deck and a new one comes in (after the first playtest: expensive cards sat there all game).</li>
+      <li><b>The line-up moves on.</b> At the end of every turn, whatever was bought, the two cards that have been there longest go to the bottom of the main deck and new ones come in (one after the first playtest, when expensive cards sat there all game; two since 2026-11-10).</li>
+      <li><b>Two of a colour at most.</b> The Line-Up never holds a third card of one colour: it is passed over to the bottom of the main deck (2026-11-10).</li>
+      <li><b>Victory Points for sale.</b> 3 Power for 1 VP, as many as you like, in the Kicks’ place (Wes’s idea): decks stay lean, spare Power still scores.</li>
       <li><b>Cycle the Line-Up.</b> Once each turn, pay 1 Power: every card in the Line-Up goes to the bottom of the main deck and five new ones come in (the second playtest: to see more cards a game).</li>
       <li><b>“May”.</b> Destroying a card of yours and bringing one back from your Crypt are optional unless a card's destroy is an exact cost.</li>
       <li><b>Unique cards.</b> Keywords grow with new single designs, never more copies; the main deck is 200 cards, the six main colours about 30 each.</li>
@@ -262,14 +264,26 @@ ol.decisions li { padding-left: 4px }
   <div id="tabRework" class="tabpane" role="tabpanel" aria-labelledby="tabBtnRework" hidden>
     <header style="display:flex;flex-direction:column;gap:14px">
       <div class="label">A proposal, not in the game yet</div>
-      <h1 id="rwTitle">Rework · Black</h1>
+      <h1 id="rwTitle">Rework</h1>
       <p class="lede" id="rwLede"></p>
-      <p class="note">Mark each card Buff, Leave or Nerf, or write what you’d change.</p>
+      <p class="note">Mark each card Buff, Leave or Nerf, or write what you’d change. Struck through: what it does now.</p>
       <div class="stats" id="rwStats"></div>
     </header>
-    <section><h2>The rule, and how it works</h2><ol class="principles" id="rwPrinciples"></ol></section>
-    <section><h2>Commanders</h2><p>One simple, one engine: the draft lets each player choose how much to plan.</p><div class="grid" id="rwCommanders"></div></section>
-    <section><h2>Every Black card</h2><p>Struck through: what it does now. Below: what it would do, and why.</p><div class="grid" id="rwCards"></div></section>
+    <section><h2>The rules</h2><ol class="principles" id="rwPrinciples"></ol></section>
+    <section>
+      <h2>The numbers</h2>
+      <p>Copies in the reworked main deck, by colour. Each keyword column counts the copies that carry it; Black Lantern counts the heroes with a Black Lantern side (they’re in the deck; their sides aren’t).</p>
+      <div class="scroll"><table id="rwNumbers"></table></div>
+      <h3>Keywords, now and after</h3>
+      <div class="scroll"><table id="rwKw"></table></div>
+      <h3>Into the Crypt and out of it</h3>
+      <p class="note">Copies that put your own cards into your Crypt (Devour, Dredge, any “destroy a card” of yours), against the copies that play or take cards out of a Crypt (Resurrect, the steal) and out of the discard pile (Undying, “into your hand”).</p>
+      <div class="scroll"><table id="rwFlow"></table></div>
+    </section>
+    <section><h2>Commanders</h2><p>One simple and one engine a colour, retuned to the new keywords.</p><div class="grid" id="rwCommanders"></div></section>
+    <section><h2>Every card</h2><div id="rwCards" style="display:flex;flex-direction:column;gap:22px"></div></section>
+    <section><h2>Black Lantern sides</h2><p>Two a colour. A hero with one, destroyed, gains an Evolve and flips into your hand as this side; this side destroyed gains another and goes into your discard pile as the hero. Evolves stay on the card, up to 3.</p><div class="grid" id="rwBacks"></div></section>
+    <section><h2>Super-Villains</h2><p>Only the three that used a cut keyword change.</p><div class="grid" id="rwVillains"></div></section>
   </div>
 </main>
 
@@ -311,7 +325,7 @@ const spectrum = document.getElementById('spectrum')
 for (const c of ORDER) spectrum.append(ring(c, true))
 const copies = DATA.cards.reduce((n, c) => n + c.copies, 0)
 document.getElementById('stats').append(...[
-  [copies, 'cards in the main deck'], [DATA.cards.length, 'designs'], [DATA.villains.length, 'Super-Villains'], [DATA.heroes.length, 'commanders'], [DATA.backs.length, 'Black Lantern sides'], [DATA.charge.copies, 'Lantern Charges'],
+  [copies, 'cards in the main deck'], [DATA.cards.length, 'designs'], [DATA.villains.length, 'Super-Villains'], [DATA.heroes.length, 'commanders'], [DATA.backs.length, 'Black Lantern sides'], [DATA.vp.cost + ' Power', 'a Victory Point'],
 ].map(([n, w]) => el('span', {}, [el('b', { text: String(n) }), ' ' + w])))
 
 // glossary
@@ -501,30 +515,81 @@ function render() {
 }
 render()
 
-// the Rework tab
+// the Rework tab: the whole set (tools/wol/rework.mjs)
+const RWKW = [
+  ['Madness', /Madness —/], ['Undying', /\bUndying\./], ['Devour', /Devour \d/], ['Resurrect', /Resurrect (\d|X)/], ['Tide', /Tide \d/], ['Delirium', /Delirium —/],
+  ['Dredge', /Dredge \d/], ['Surveil', /[Ss]urveil \d/],
+]
+const rwKws = t => RWKW.filter(([, re]) => re.test(t)).map(([k]) => k)
 function rwItem(r, kind) {
-  const same = r.text === r.was && r.cost === r.wasCost
-  return el('article', { class: 'item' }, [
+  const same = r.text === r.was && r.cost === r.wasCost && !r.wasName && !r.wasColour
+  const kws = r.cut ? [] : rwKws(r.text)
+  const tags = [...kws, ...(/Attack:/.test(r.text) ? ['Attack'] : []), ...(/Defense:/.test(r.text) ? ['Defense'] : []), ...(r.blBack ? ['Black Lantern'] : [])]
+  const state = r.cut ? 'cut' : r.isNew ? 'new' : same ? 'unchanged' : 'changed'
+  return el('article', { class: 'item', style: r.cut ? 'opacity:.62' : '' }, [
     r.art ? el('div', { class: 'pic' }, el('img', { src: 'art/' + r.art + '.webp', alt: '', loading: 'lazy', decoding: 'async' })) : null,
     el('div', { class: 'top' }, [el('div', { class: 'name', text: r.name }), el('div', { class: 'cost', text: String(r.cost) })]),
-    el('div', { class: 'meta' }, [ring(DATA.rework.colour), el('span', { text: (TYPE[r.type] ?? 'Commander') + (r.copies > 1 ? ' · ×' + r.copies : '') }),
-      el('span', { class: 'role ' + (r.role ?? r.kind), text: r.role ?? r.kind }), same ? el('span', { class: 'unchanged', text: 'unchanged' }) : null]),
-    same ? null : el('div', {}, [el('div', { class: 'lbl', text: 'Now' + (r.wasCost !== r.cost ? ' · cost ' + r.wasCost : '') }), el('div', { class: 'was', text: r.was })]),
-    el('div', {}, [el('div', { class: 'lbl', text: same ? 'Stays' : 'Rework' }), el('div', { class: 'now', text: r.text })]),
+    el('div', { class: 'meta' }, [ring(r.colour), el('span', { text: (r.type === 'commander' ? 'Commander' : TYPE[r.type] ?? '') + (r.copies > 1 ? ' · ×' + r.copies : '') }),
+      r.role || r.kind ? el('span', { class: 'role ' + (r.role ?? r.kind), text: r.role ?? r.kind }) : null, el('span', { class: 'unchanged', text: state })]),
+    same || r.isNew ? null : el('div', {}, [el('div', { class: 'lbl', text: 'Now' + (r.wasName ? ' · ' + r.wasName : '') + (r.wasColour ? ' · ' + cname(r.wasColour) : '') + (r.wasCost !== null && r.wasCost !== r.cost ? ' · cost ' + r.wasCost : '') }), el('div', { class: 'was', text: r.was })]),
+    r.cut ? null : el('div', {}, [el('div', { class: 'lbl', text: same ? 'Stays' : r.isNew ? 'New' : 'Rework' }), el('div', { class: 'now', text: r.text })]),
+    tags.length ? el('div', { class: 'tags' }, tags.map(t => el('span', { class: 'tag', text: t }))) : null,
+    r.frontName ? el('div', { class: 'fa' }, [el('b', { text: 'Front: ' }), r.frontName]) : null,
     el('div', { class: 'why', text: r.why }),
-    verdictBox({ id: 'rw:' + r.id, name: 'Rework · ' + r.name }, kind),
+    verdictBox({ id: 'rw2:' + r.id, name: 'Rework · ' + r.name }, kind),
   ])
+}
+function rwTable(id, head, rows) {
+  const t = document.getElementById(id)
+  t.append(el('thead', {}, el('tr', {}, head.map(h => el('th', { scope: 'col' }, h)))))
+  t.append(el('tbody', {}, rows.map(r => el('tr', {}, r.map((v, i) => el('td', { class: i && !v ? 'zero' : '' }, i === 0 || typeof v !== 'number' ? v : String(v || '·')))))))
 }
 if (DATA.rework) {
   const R = DATA.rework
-  document.getElementById('rwTitle').textContent = 'Black · ' + R.title
+  const live = R.cards.filter(r => !r.cut)
+  document.getElementById('tabBtnRework').textContent = 'Rework · ' + R.title
+  document.getElementById('rwTitle').textContent = 'Rework · ' + R.title
   document.getElementById('rwLede').textContent = R.lede
   document.getElementById('rwPrinciples').append(...R.principles.map(([h, t]) => el('li', {}, [el('b', { text: h + '. ' }), t])))
-  document.getElementById('rwCommanders').append(...R.commanders.map(r => rwItem(r, 'rework commander')))
-  document.getElementById('rwCards').append(...[...R.cards].sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name)).map(r => rwItem(r, 'rework card')))
-  const changed = R.cards.filter(r => r.text !== r.was).length
-  const count = k => R.cards.filter(r => r.role === k).length
-  document.getElementById('rwStats').append(...[[R.cards.length, 'Black designs'], [changed, 'changed'], [count('floor'), 'fine alone'], [count('both'), 'enable and pay off'], [count('payoff'), 'payoffs'], [count('engine'), 'engines'], [R.cards.filter(r => /Undying.$/.test(r.text)).length, 'with Undying']].map(([n, w]) => el('span', {}, [el('b', { text: String(n) }), ' ' + w])))
+  const cp = list => list.reduce((n, r) => n + r.copies, 0)
+  const changed = R.cards.filter(r => !r.cut && !r.isNew && (r.text !== r.was || r.cost !== r.wasCost || r.wasName || r.wasColour)).length
+  document.getElementById('rwStats').append(...[[cp(live), 'cards'], [live.length, 'designs'], [changed, 'changed'], [R.cards.filter(r => r.isNew).length, 'new'], [R.cards.filter(r => r.cut).length, 'cut'],
+    [R.backs.length, 'Black Lantern sides'], [R.commanders.filter(r => r.text !== r.was || r.cost !== r.wasCost).length, 'commanders changed']].map(([n, w]) => el('span', {}, [el('b', { text: String(n) }), ' ' + w])))
+  // the numbers, by colour
+  const by = c => live.filter(r => r.colour === c)
+  const kwc = (list, k) => cp(list.filter(r => rwKws(r.text).includes(k)))
+  const kwCols = ['Madness', 'Undying', 'Devour', 'Resurrect', 'Tide', 'Delirium', 'Dredge', 'Surveil']
+  const frames = l => [cp(l.filter(r => r.blBack)), l.filter(r => /Attack:/.test(r.text)).length, l.filter(r => /Defense:/.test(r.text)).length,
+    l.filter(r => /Ongoing:/.test(r.text)).length, l.filter(r => /At the end of the game/.test(r.text)).length]
+  rwTable('rwNumbers', ['Colour', 'Designs', 'Copies', ...kwCols, 'Black Lantern', 'Attacks', 'Defenses', 'Ongoing', 'End VP'], [
+    ...ORDER.map(c => { const l = by(c); return [el('span', { class: 'who' }, [ring(c), cname(c)]), l.length, cp(l), ...kwCols.map(k => kwc(l, k)), ...frames(l)] }),
+    [el('b', { text: 'All' }), live.length, cp(live), ...kwCols.map(k => kwc(live, k)), ...frames(live)],
+  ])
+  // keywords now and after (copies in the main deck)
+  const nowKw = k => DATA.cards.filter(c => c.keywords.includes(k)).reduce((n, c) => n + c.copies, 0)
+  rwTable('rwKw', ['Keyword', 'Colour', 'Now', 'Rework'], [
+    ['Madness', 'Yellow'], ['Undying', 'Black'], ['Fallen', 'Red (cut)'], ['Devour', 'Red'], ['Reborn', 'White (cut)'], ['Resurrect', 'White'], ['Tide', 'Blue'], ['Delirium', 'Violet'],
+    ['Dredge', 'Black, Red, White'], ['Surveil', 'Not Red or White (Dredge does it there)'],
+  ].map(([k, w]) => [el('span', { class: 'kw', text: k }), w, nowKw(k), RWKW.some(([x]) => x === k) ? kwc(live, k) : 0]))
+  // into the Crypt and out of it
+  const destroyLine = r => r.text.split('\n').filter(l => /destroy/i.test(l) && !/Each foe|foe’s/.test(l))
+  const into = r => /Devour \d|Dredge \d/.test(r.text) || destroyLine(r).some(l => /destroy (a|up to|this) card/i.test(l))
+  const outCrypt = r => /Resurrect (\d|X)|from a foe’s Crypt/.test(r.text)
+  const outPile = r => /\bUndying\.|from your discard pile into your hand|You may play a card from your discard pile/.test(r.text)
+  rwTable('rwFlow', ['', ...ORDER.map(c => el('span', { class: 'who', title: cname(c) }, [ring(c), cname(c)])), 'All'], [
+    ['Into your Crypt', ...ORDER.map(c => cp(by(c).filter(into))), cp(live.filter(into))],
+    ['Out of a Crypt', ...ORDER.map(c => cp(by(c).filter(outCrypt))), cp(live.filter(outCrypt))],
+    ['Out of the discard pile', ...ORDER.map(c => cp(by(c).filter(outPile))), cp(live.filter(outPile))],
+  ])
+  document.getElementById('rwCommanders').append(...ORDER.flatMap(c => R.commanders.filter(r => r.colour === c)).map(r => rwItem(r, 'rework commander')))
+  const box = document.getElementById('rwCards')
+  for (const c of ORDER) {
+    const cs = R.cards.filter(r => r.colour === c).sort((a, b) => (!!a.cut - !!b.cut) || a.cost - b.cost || a.name.localeCompare(b.name))
+    const corps = DATA.colours[c]
+    box.append(el('div', { class: 'group' }, [el('h3', {}, [ring(c, true), cname(c), el('small', { text: corps.corps + ' · ' + cp(cs.filter(r => !r.cut)) + ' cards' })]), el('div', { class: 'grid' }, cs.map(r => rwItem(r, 'rework card')))]))
+  }
+  document.getElementById('rwBacks').append(...ORDER.flatMap(c => R.backs.filter(r => r.colour === c)).map(r => rwItem(r, 'rework back')))
+  document.getElementById('rwVillains').append(...R.villains.map(r => rwItem(r, 'rework super-villain')))
 }
 // the tabs (remembered on this device only)
 const tabs = [['tabBtnSet', 'tabSet'], ['tabBtnRework', 'tabRework']]

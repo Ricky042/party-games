@@ -65,7 +65,7 @@ import { dcCard } from '../data/dcCards'
 import {
   answerDc, answerForAway, kickNeed, voteKick, attackOn, baseId, hauntWent, wolCallCost, wolCommanderInst, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
   settleDc, superVillainCost, trackSettler, dcAbilities, activateDcAbility, transformReady, transformSource, vpOf, waitingOn,
-  pipsPlayed, priceOf, draftOf, draftPool, hasRise, risesFree, threshold, thresholdLine, wolPileTypeList, wolTideCount, wolWorksFromPile, wolCanCycle, wolCycle, WL_CYCLE_COST, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft,
+  pipsPlayed, priceOf, draftOf, draftPool, hasRise, risesFree, threshold, thresholdLine, wolPileTypeList, wolTideCount, wolWorksFromPile, wolCanCycle, wolCycle, WL_CYCLE_COST, WL_SWEEP, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft,
 } from '../utils/dcLogic'
 import { revisedIn, setRevisedView } from '../data/dcBnRevised'
 
@@ -897,15 +897,17 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const svCost = superVillainCost(gs)
     const top = gs.superVillains[0]
     const live = gs.lineUp.filter(Boolean)
-    const wlNextOut = gs.wol && live.length ? (gs.wlOrder ?? []).find(c => live.includes(c)) ?? null : null
+    // War of Light: the two cards there longest go at the end of the turn (2026-11-10)
+    const wlNextOut = gs.wol ? (gs.wlOrder ?? []).filter(c => live.includes(c)).slice(0, WL_SWEEP) : []
+    const outNames = wlNextOut.map(c => cardOf(c).name)
     return {
-      ...(wlNextOut ? { note: `At the end of this turn ${cardOf(wlNextOut).name} goes to the bottom of the main deck` } : {}),
+      ...(outNames.length ? { note: `At the end of this turn ${outNames.join(' and ')} ${outNames.length > 1 ? 'go' : 'goes'} to the bottom of the main deck` } : {}),
       slots: gs.lineUp.map((c, i) => {
         if ((rework || (gs.bn || gs.wol)) && c) {
           // the Rework: the price after pips and discounts, on the card's cost box (Blackest Night: Lasso of Truth's)
           const price = priceOf(gs, { from: 'lineUp', inst: c }) ?? cardOf(c).cost
           // War of Light (W8): the oldest card is NEXT OUT; the cards the last refill brought in are NEW
-          const tab = gs.wol && wlNextOut === c ? 'NEXT OUT' as const : undefined
+          const tab = gs.wol && wlNextOut.includes(c) ? 'NEXT OUT' as const : undefined
           return { kind: 'card' as const, card: { ...faceOf(c), cost: price }, affordable: mine && price <= t.power, need: price - t.power, ...(tab ? { tab } : {}) }
         }
         if (c) return { kind: 'card' as const, card: surgedNow.has(c) ? { ...faceOf(c), surged: true } : faceOf(c), affordable: mine && cardOf(c).cost <= t.power, need: cardOf(c).cost - t.power }
@@ -922,7 +924,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         affordable: mine && svCost !== null && svCost <= t.power, need: (svCost ?? 0) - t.power,
       } : null,
       weaknessCount: gs.weaknesses.length, mainDeckCount: gs.mainDeck.length,
-      ...(gs.wol ? { kickCard: { id: 'wlCharge', name: 'Lantern Charge', text: '+2 Power · Surveil 1', empty: 'No Lantern Charges left' } } : {}),
+      ...(gs.wol ? { kickCard: { id: 'wlVp', name: '1 VP', text: 'Not in deck', empty: 'No VP left to buy' } } : {}),
       ...(jld ? {
         kickCard: { id: 'mysticRitual', name: 'Mystic Ritual', text: '+2 Power · Surge', empty: 'No Mystic Rituals left' },
         zone: { count: gs.transformZone?.length ?? 0, onOpen: () => setSheet({ kind: 'zone', tab: 'zone' }) },
@@ -1692,7 +1694,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       : null
     const where = inHand ? `YOUR HAND · ${p.hand.indexOf(c) + 1} OF ${p.hand.length}`
       : inLine ? `LINE-UP · ${(zoom.index ?? gs.lineUp.indexOf(c)) + 1} OF ${gs.lineUp.length}`
-      : isKick ? `${jld ? 'MYSTIC RITUAL' : gs.wol ? 'LANTERN CHARGE' : 'KICK'} · ${gs.kicks.length} LEFT`
+      : isKick ? `${jld ? 'MYSTIC RITUAL' : gs.wol ? 'VICTORY POINT' : 'KICK'} · ${gs.kicks.length} LEFT`
       : isSv ? `SUPER-VILLAIN · ${gs.superVillains.length} LEFT` : typeWord(c)
     const fa = isSv ? cardOf(c).firstAppearance : undefined
     const note = jld ? zoomNote(gs, me, c, isSv) : fa ? `First Appearance (already happened): ${attackText(baseId(c), true)}` : ''

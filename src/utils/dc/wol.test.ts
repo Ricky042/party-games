@@ -105,10 +105,10 @@ describe('War of Light: the lobby and the deal', () => {
     expect(st.bn).toBeUndefined()
     expect(setDcOptions(st, 'jld')!.wol).toBeUndefined()
   })
-  it('the deal: its main deck alone, Nekron on top of eight Super-Villains, Lantern Charges for Kicks, its heroes drafted, a Crypt each', () => {
+  it('the deal: its main deck alone, Nekron on top of eight Super-Villains, Victory Points for Kicks, its heroes drafted, a Crypt each', () => {
     const st = drafted(startDc(lobby(3), 11) as DcState)
     expect(st.superVillains[0]).toBe('wlSvNekron#0')
-    expect(st.kicks.every(k => k.startsWith('wlCharge#'))).toBe(true)
+    expect(st.kicks.every(k => k.startsWith('wlVp#'))).toBe(true)
     expect(st.superVillains).toHaveLength(8)
     for (const c of [...st.mainDeck, ...st.lineUp]) expect(c.startsWith('wl')).toBe(true)
     const heroes = new Set(WL_HEROES.map(h => h.id))
@@ -318,43 +318,90 @@ describe('War of Light: Ongoing cards, Attacks, Defenses, Super-Villains', () =>
     expect(st.players.p1.crypt).toEqual(['wlRedOath#0'])
     expect(st.players.p1.hand).toHaveLength(2)
   })
-  it('the line-up moves on: nothing taken, the oldest card goes to the bottom of the main deck and a new one comes in', () => {
-    let st = table(2, {})
-    const [oldest, ...rest] = st.wlOrder!
-    const top = st.mainDeck[0]
+  // a Line-Up and a main deck set by hand: n cards of a colour, each its own instance
+  const ofColour = (col: string, n: number, tag = 't') => WL_MAIN_DECK.filter(c => c.wl!.colour === col).slice(0, n).map((c, i) => `${c.id}#${tag}${i}`)
+  function lined(lineUp: string[], mainDeck: string[]): DcState {
+    const st = table(2, {})
+    st.lineUp = [...lineUp]
+    st.wlOrder = [...lineUp]
+    st.mainDeck = [...mainDeck]
+    return st
+  }
+  it('the line-up moves on (2026-11-10): nothing taken, the two oldest go to the bottom of the main deck and two new come in', () => {
+    const [y, k, r, w, u] = [ofColour('yellow', 1)[0], ofColour('black', 1)[0], ofColour('red', 1)[0], ofColour('white', 1)[0], ofColour('blue', 1)[0]]
+    const deck = [...ofColour('violet', 2), ...ofColour('blue', 3, 'd').slice(1)]
+    let st = lined([y, k, r, w, u], deck)
     st = endTurn(st, 'p0')!
-    expect(st.lineUp).not.toContain(oldest)
-    expect(st.lineUp).toContain(top)
-    expect(st.mainDeck[st.mainDeck.length - 1]).toBe(oldest)
-    expect(st.wlOrder).toEqual([...rest, top])
-    expect(st.log.some(e => e.kind === 'sweep' && e.card === oldest)).toBe(true)
+    expect(st.lineUp).not.toContain(y)
+    expect(st.lineUp).not.toContain(k)
+    expect(st.lineUp).toEqual(expect.arrayContaining([r, w, u, deck[0], deck[1]]))
+    expect(st.mainDeck.slice(-2)).toEqual([y, k])
+    expect(st.wlOrder).toEqual([r, w, u, deck[0], deck[1]])
+    expect(st.log.filter(e => e.kind === 'sweep').map(e => e.card)).toEqual([y, k])
   })
-  it('the line-up moves on every turn, whatever was bought (2026-11-08): the oldest of the rest goes too', () => {
-    let st = table(2, {})
-    const bought = st.lineUp[2]
-    const oldest = st.wlOrder!.find(c => c !== bought)!
-    const stay = st.lineUp.filter(c => c !== bought && c !== oldest)
+  it('the line-up moves on every turn, whatever was bought: the two oldest of the rest go too', () => {
+    const [y, k, r, w, u] = [ofColour('yellow', 1)[0], ofColour('black', 1)[0], ofColour('red', 1)[0], ofColour('white', 1)[0], ofColour('blue', 1)[0]]
+    let st = lined([y, k, r, w, u], [...ofColour('violet', 2), ...ofColour('red', 2, 'd')])
     st.turn!.power = 20
-    st = buyCard(st, 'p0', { from: 'lineUp', inst: bought })!
+    st = buyCard(st, 'p0', { from: 'lineUp', inst: y })!
     st = endTurn(st, 'p0')!
-    for (const c of stay) expect(st.lineUp).toContain(c)
-    expect(st.lineUp).not.toContain(oldest)
-    expect(st.log.some(e => e.kind === 'sweep' && e.card === oldest)).toBe(true)
+    expect(st.lineUp).not.toContain(k)
+    expect(st.lineUp).not.toContain(r)
+    expect(st.lineUp).toEqual(expect.arrayContaining([w, u]))
+    expect(st.lineUp.filter(Boolean)).toHaveLength(5)
+  })
+  it('at most two cards of one colour in the Line-Up: a third is passed over to the bottom of the main deck', () => {
+    const ys = ofColour('yellow', 4)
+    const [k, r, w] = [ofColour('black', 1)[0], ofColour('red', 1)[0], ofColour('white', 1)[0]]
+    const u = ofColour('blue', 2)
+    // the two oldest (Black, Red) go; Yellow is there twice, so the yellow on top is passed over
+    let st = lined([k, r, ys[0], ys[1], w], [ys[2], u[0], ys[3], u[1]])
+    st = endTurn(st, 'p0')!
+    expect(st.lineUp.filter(Boolean).sort()).toEqual([ys[0], ys[1], w, u[0], u[1]].sort())
+    expect(st.mainDeck.indexOf(ys[2])).toBeGreaterThan(-1)
+    expect(st.mainDeck.indexOf(ys[3])).toBeGreaterThan(-1)
+    const colours = st.lineUp.filter(Boolean).map(c => dcCard(c.split('#')[0]).wl!.colour)
+    for (const col of new Set(colours)) expect(colours.filter(x => x === col).length).toBeLessThanOrEqual(2)
+  })
+  it('the colour limit gives way when every card left would break it', () => {
+    const ys = ofColour('yellow', 4)
+    const [k, r, w] = [ofColour('black', 1)[0], ofColour('red', 1)[0], ofColour('white', 1)[0]]
+    let st = lined([k, r, ys[0], ys[1], w], [ys[2], ys[3]])
+    st = endTurn(st, 'p0')!
+    // the main deck held only Yellow (and the two swept, at the bottom): those come in rather than leave a gap
+    expect(st.lineUp.filter(Boolean)).toHaveLength(5)
   })
   it('cycling the Line-Up (2026-11-10): 1 Power, all five to the bottom of the main deck, five new, once a turn', () => {
-    let st = table(2, {})
+    const line = ['yellow', 'black', 'red', 'white', 'blue'].map(c => ofColour(c, 1)[0])
+    const next = ['violet', 'yellow', 'black', 'red', 'white'].map(c => ofColour(c, 1, 'n')[0])
+    let st = lined(line, [...next, ...ofColour('blue', 3, 'd')])
     expect(wolCycle(st, 'p0')).toBeNull()
     st.turn!.power = 3
-    const old = [...st.wlOrder!]
-    const next = st.mainDeck.slice(0, 5)
     const size = st.mainDeck.length
     st = wolCycle(st, 'p0')!
     expect(power(st)).toBe(2)
     expect(st.lineUp.filter(Boolean).sort()).toEqual([...next].sort())
-    expect(st.mainDeck.slice(-5)).toEqual(old)
+    expect(st.mainDeck.slice(-5)).toEqual(line)
     expect(st.mainDeck).toHaveLength(size)
     expect(wolCycle(st, 'p0')).toBeNull()
     expect(wolCycle(st, 'p1')).toBeNull()
+  })
+  it('Victory Points (2026-11-10): 3 Power each, as many as you like, in front of you, never in the deck, 1 VP each', () => {
+    let st = table(2, {})
+    const before = scoresOf(st).find(s => s.pid === 'p0')!.vp
+    expect(priceOf(st, { from: 'kick' })).toBe(3)
+    st.turn!.power = 7
+    st = buyCard(st, 'p0', { from: 'kick' })!
+    st = buyCard(st, 'p0', { from: 'kick' })!
+    expect(buyCard(st, 'p0', { from: 'kick' })).toBeNull()
+    expect(power(st)).toBe(1)
+    const p = st.players.p0
+    expect(p.wlVp).toHaveLength(2)
+    expect(p.wlVp!.every(c => c.startsWith('wlVp#'))).toBe(true)
+    expect([...p.discard, ...p.deck, ...p.hand].some(c => c.startsWith('wlVp'))).toBe(false)
+    expect(st.turn!.gained).toHaveLength(2)
+    expect(scoresOf(st).find(s => s.pid === 'p0')!.vp).toBe(before + 2)
+    expect(normalizeDc(JSON.parse(JSON.stringify(st)))!.players.p0.wlVp).toEqual(p.wlVp)
   })
   it('the line-up moves on through a save and a reload', () => {
     const st = table(2, {})
@@ -386,7 +433,7 @@ describe('War of Light: Ongoing cards, Attacks, Defenses, Super-Villains', () =>
 
 describe('War of Light: whole games', () => {
   it('random games always end, and no card is ever lost or copied (Rise and abilities used too)', () => {
-    const cardCount = (n: number) => WL_MAIN_DECK.reduce((t, c) => t + c.copies, 0) + 16 + 20 + 8 + n * 10
+    const cardCount = (n: number) => WL_MAIN_DECK.reduce((t, c) => t + c.copies, 0) + 60 + 20 + 8 + n * 10 // 60 Victory Points in the Kicks' place
     for (let g = 0; g < 60; g++) {
       const r = lcg(g + 303)
       const n = 2 + (g % 4)
