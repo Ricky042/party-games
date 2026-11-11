@@ -2,7 +2,7 @@
 name: reviewer
 description: Reviews a finished change with fresh eyes against the game's rules doc, card data or design spec, reporting only correctness gaps. Use proactively after any rules, card or engine change of more than a few lines (and before /ship on such work); give it what the change was meant to do.
 tools: Read, Grep, Glob, Bash
-model: sonnet
+model: opus
 effort: high
 ---
 

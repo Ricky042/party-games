@@ -58,10 +58,9 @@ game needs its lab to take `initial`, `seat` and `guide`. A test checks every tr
 
 Kept in git under `.claude/` (the rest of `.claude/` is ignored):
 
-- **`settings.json`**: sessions start in auto mode (`defaultMode`, #313). The model is `opusplan` with its "opus"
-  slot pointed at Fable (`ANTHROPIC_DEFAULT_OPUS_MODEL=claude-fable-5-2`, #312; delete it to go back to Opus); big
-  work is planned by a `Plan` agent on Fable rather than plan mode, which waits for a click, and hard reasoning goes
-  to a Fable agent (`CLAUDE.md`). Sessions compact at 300K tokens (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`), since every
+- **`settings.json`**: sessions start in auto mode (`defaultMode`, #313). The model is `opusplan` (Opus in plan mode,
+  Sonnet otherwise). Planning goes to `Plan` agents rather than plan mode, which waits for a click: Fable for the
+  biggest work, Opus for mid-size; Opus also runs `reviewer` and first tries at hard bugs (#314, `CLAUDE.md`). Sessions compact at 300K tokens (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`), since every
   call re-sends the whole conversation. Commit and push to `main` are allowed (#313: Claude ships once the checks
   pass); force-pushes and hard resets are denied; only `firebase deploy` asks; reading `.env` is denied. In
   `~/.claude/settings.json`, `A:/claude-work` and the design handoff folder are extra working folders (written with
@@ -72,7 +71,7 @@ Kept in git under `.claude/` (the rest of `.claude/` is ignored):
   compaction summary must keep; `typecheck.cjs` runs `tsc` and `vitest related` on the changed files before Claude
   finishes, when TypeScript under `src/` changed; `notify.cjs` shows a Windows toast when Claude needs the user.
 - **Agents** (`.claude/agents/`), each on a cheaper model, used without being asked: `visual-check` (Sonnet:
-  Playwright screenshots against design, so images stay out of the main conversation), `reviewer` (Sonnet, read-only:
+  Playwright screenshots against design, so images stay out of the main conversation), `reviewer` (Opus since #314, read-only:
   correctness against the game doc and card data), `doc-keeper` (Sonnet: the docs steps), `data-entry` (Sonnet: card
   and word lists), and `Explore` overridden to Haiku.
 - **Skills**: `ship` (on Sonnet, hands the docs to `doc-keeper`), `ask-design` (the numbered message for Claude Design),

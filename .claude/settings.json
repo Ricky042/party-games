@@ -1,8 +1,7 @@
 {
   "model": "opusplan",
   "env": {
-    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "300000",
-    "ANTHROPIC_DEFAULT_OPUS_MODEL": "claude-fable-5-2"
+    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "300000"
   },
   "permissions": {
     "allow": [

@@ -33,15 +33,17 @@ layout, Firebase Realtime Database for state, deployed by Vercel from `main` (`b
 
 The user just talks; they won't type slash commands or remember tools. Pick the model, agent or tool yourself.
 
-**Models.** Sessions run on `opusplan` (project setting), with the "opus" slot pointed at Fable
-(`ANTHROPIC_DEFAULT_OPUS_MODEL`): Fable while in plan mode, Sonnet otherwise. Fable costs twice Opus, but plans are a
-small share of the tokens; to undo, delete that env line. Pick the model, agent or tool yourself; never ask which.
+**Models.** Sessions run on `opusplan` (project setting): Opus in plan mode, Sonnet otherwise. Pick the model, agent
+or tool yourself; never ask which. Planning goes to an agent, not plan mode (it waits for a click; only if asked).
 
-- Big or multi-step work (a design handoff, a rules change across files, a new game or set, a set or balance pass,
-  architecture, a refactor): hand the planning to a `Plan` agent with `model: fable` (the request, the docs and files
-  it touches, the user's rulings), then build its plan here without waiting. Plan mode only if the user asks for it.
-- A hard bug or a tricky rules interaction while on Sonnet: give the reasoning to a `general-purpose` agent with
-  `model: fable` (the files, the symptom, what was tried) and act on its answer here.
+- **Fable** (`model: fable`, twice Opus per token, few tokens): plans the biggest work (a new game or set, a
+  set-wide balance pass, architecture, a refactor) through a `Plan` agent, and takes a bug Opus couldn't crack.
+- **Opus** (`model: opus`): plans mid-size work (a rules change across a few files, a design handoff's build) through
+  a `Plan` agent; the first try at a hard bug or tricky rules interaction (a `general-purpose` agent: the files, the
+  symptom, what was tried); the `reviewer` agent runs on it.
+- **Sonnet**: building, and the other agents. **Haiku**: `Explore`.
+- Give a planning agent the request, the docs and files it touches and the user's rulings; build its plan here
+  without waiting.
 - A big update or balance patch landed: offer patch notes in one line (the `patch-notes` skill).
 - Small edits, questions, quick back-and-forth: just do them.
 
@@ -50,7 +52,7 @@ small share of the tokens; to undo, delete that env line. Pick the model, agent 
 | Job | Agent |
 | --- | --- |
 | Screenshots and comparing with design (never take screenshots in the main conversation) | `visual-check` (Sonnet) |
-| Fresh-eyes check of a rules, card or engine change before shipping | `reviewer` (Sonnet) |
+| Fresh-eyes check of a rules, card or engine change before shipping | `reviewer` (Opus) |
 | The docs at the end of a piece of work (game doc, decisions, HANDOFF, changes lab) | `doc-keeper` (Sonnet) |
 | Transcribing card, role or word lists, or bulk number changes | `data-entry` (Sonnet) |
 | Wide searches across the codebase | `Explore` (Haiku) |
