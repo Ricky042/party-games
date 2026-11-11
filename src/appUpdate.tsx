@@ -39,6 +39,28 @@ const justUpdated = takeJustUpdated()
 let updateReady = false
 const listeners = new Set<() => void>()
 
+// The launch check. An installed app opens at once from the cached (old) build and only learns of a new one
+// after it has downloaded, which can take ~20s, and people tap around in a build about to be replaced. So on
+// a launch (not the first install, not right after an update, not offline) a loading screen covers the app
+// while it asks for the new version. Nothing new: it lifts in under a second, never later than CHECK_CAP_MS.
+// A new version found: it stays while that downloads (at most DOWNLOAD_CAP_MS), then the app reloads into it.
+const CHECK_CAP_MS = 4000
+const DOWNLOAD_CAP_MS = 25000
+type Gate = 'off' | 'checking' | 'updating' | 'done'
+let gate: Gate = (!import.meta.env.DEV && !justUpdated && typeof navigator !== 'undefined' && navigator.onLine
+  && 'serviceWorker' in navigator && !!navigator.serviceWorker.controller) ? 'checking' : 'off'
+const gateWasShown = gate !== 'off'
+let gateTimer = 0
+const gateListeners = new Set<() => void>()
+function setGate(next: Gate, capMs = 0) {
+  if (gate === 'off' || gate === 'done') return
+  gate = next
+  window.clearTimeout(gateTimer)
+  if (capMs) gateTimer = window.setTimeout(() => setGate('done'), capMs)
+  gateListeners.forEach(l => l())
+}
+if (gate === 'checking') gateTimer = window.setTimeout(() => setGate('done'), CHECK_CAP_MS)
+
 const applyUpdate = registerSW({
   immediate: true,
   onNeedRefresh() {
@@ -46,13 +68,60 @@ const applyUpdate = registerSW({
     listeners.forEach(l => l())
   },
   onRegisteredSW(_url, registration) {
-    if (!registration) return
+    if (!registration) { setGate('done'); return }
+    if (gate === 'checking') {
+      registration.addEventListener('updatefound', () => setGate('updating', DOWNLOAD_CAP_MS))
+      registration.update()
+        .then(() => { if (gate === 'checking' && !registration.installing && !registration.waiting) setGate('done') })
+        .catch(() => setGate('done'))
+    }
     const check = () => { if (navigator.onLine) registration.update().catch(() => { /* offline or mid-deploy: next time */ }) }
     window.setInterval(check, CHECK_EVERY_MS)
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check() })
     window.addEventListener('online', check)
   },
 })
+
+/**
+ * The launch loading screen. The browser doesn't report how far a service worker's download has got, so the bar
+ * is an estimate: it eases towards 90% while the check or download runs, and fills to 100% when it's done.
+ */
+function LaunchScreen({ ready }: { ready: boolean }) {
+  const [phase, setPhase] = useState<Gate>(gate)
+  const [pct, setPct] = useState(0)
+  const [gone, setGone] = useState(false)
+  useEffect(() => {
+    const on = () => setPhase(gate)
+    gateListeners.add(on)
+    on()
+    return () => { gateListeners.delete(on) }
+  }, [])
+  const finished = phase === 'done' || ready
+  useEffect(() => {
+    if (finished) {
+      setPct(100)
+      if (ready) return // the app reloads into the new version from here
+      const t = window.setTimeout(() => setGone(true), 350)
+      return () => window.clearTimeout(t)
+    }
+    const speed = phase === 'updating' ? 0.03 : 0.08
+    const t = window.setInterval(() => setPct(p => p + (90 - p) * speed), 100)
+    return () => window.clearInterval(t)
+  }, [finished, ready, phase])
+  if (phase === 'off' || gone) return null
+  const text = finished && ready ? 'Opening the new version' : phase === 'updating' ? 'Downloading the latest version' : 'Checking for updates'
+  return (
+    <div role="alertdialog" aria-live="polite" aria-label={text}
+      style={{ position: 'fixed', inset: 0, zIndex: 101, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 32, background: C.house, opacity: finished && !ready ? 0 : 1, transition: 'opacity 300ms ease .05s', pointerEvents: finished && !ready ? 'none' : 'auto' }}>
+      <p style={{ ...T.lead, color: C.chalk, margin: 0, textAlign: 'center' }}>{text}</p>
+      <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}
+        style={{ width: '100%', maxWidth: 260, height: 8, borderRadius: 4, marginTop: 18, background: 'rgba(243,240,231,.14)', overflow: 'hidden' }}>
+        <div style={{ width: `${pct}%`, height: '100%', borderRadius: 4, background: C.highlighter, transition: 'width 150ms linear' }} />
+      </div>
+      <p style={{ ...T.small, color: C.smoke, margin: '10px 0 0', fontVariantNumeric: 'tabular-nums' }}>{Math.round(pct)}%</p>
+    </div>
+  )
+}
 
 /** "Your game is out of date": shown over everything for a moment, then the app reloads into the new version. */
 export function UpdateNotice() {
@@ -65,12 +134,14 @@ export function UpdateNotice() {
   }, [])
   useEffect(() => {
     if (!ready) return
-    const go = window.setTimeout(() => { markUpdating(); applyUpdate(true).catch(() => window.location.reload()) }, NOTICE_MS)
-    const giveUp = window.setTimeout(() => window.location.reload(), NOTICE_MS + GIVE_UP_MS)
+    const wait = gateWasShown && gate !== 'done' ? 400 : NOTICE_MS // the launch screen already said so
+    const go = window.setTimeout(() => { markUpdating(); applyUpdate(true).catch(() => window.location.reload()) }, wait)
+    const giveUp = window.setTimeout(() => window.location.reload(), wait + GIVE_UP_MS)
     return () => { window.clearTimeout(go); window.clearTimeout(giveUp) }
   }, [ready])
   const [updated, setUpdated] = useState(justUpdated)
   const clearUpdated = useCallback(() => setUpdated(false), [])
+  if (gateWasShown && !(ready && gate === 'done')) return <LaunchScreen ready={ready} />
   if (!ready) {
     if (!updated) return null
     return (
