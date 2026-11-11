@@ -13,7 +13,7 @@ Decisions: #60, #63–72, #88, #91, #100, #101, #242, #243, #250.
 
 - Vercel deploys `main` on every push. Its generated preview URLs for this project return DEPLOYMENT_NOT_FOUND; production works. For a preview: build locally (strip `VITE_FIREBASE_*` from `.vercel/.env.preview.local` first), `vercel deploy --prebuilt`, alias it.
 - `vite.config.ts` injects `__BUILD_HASH__` (7-character commit) and `__BUILD_DATE__`.
-- **PWA:** `vite-plugin-pwa`, `registerType: 'prompt'`; `src/appUpdate.tsx` checks for a new build and reloads into it (see `docs/rooms.md`). Icons: `public/icon-192.png`, `icon-512.png`, `apple-touch-icon.png`.
+- **PWA:** `vite-plugin-pwa`, `registerType: 'prompt'`; `src/appUpdate.tsx` checks for a new build and reloads into it (see `docs/rooms.md`). Icons: drawn from `public/icon.svg` by `tools/make-icons.mjs` in `prebuild` (edit the SVG only; the PNGs are generated).
 
 ## CI and dependencies
 

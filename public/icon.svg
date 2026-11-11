@@ -1,13 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#0a0614"/>
-  <circle cx="256" cy="180" r="120" fill="none" stroke="#c9a84c" stroke-width="8"/>
-  <circle cx="256" cy="180" r="4" fill="#c9a84c"/>
-  <!-- Clock hands -->
-  <line x1="256" y1="180" x2="256" y2="100" stroke="#c9a84c" stroke-width="6" stroke-linecap="round"/>
-  <line x1="256" y1="180" x2="316" y2="210" stroke="#c9a84c" stroke-width="4" stroke-linecap="round"/>
-  <!-- Blood drip -->
-  <path d="M 256 300 Q 240 340 256 370 Q 272 340 256 300" fill="#8b1a1a"/>
-  <circle cx="256" cy="375" r="15" fill="#8b1a1a"/>
-  <!-- Text -->
-  <text x="256" y="460" text-anchor="middle" font-family="Georgia, serif" font-size="36" fill="#c9a84c">BotC</text>
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="70%">
+      <stop offset="0" stop-color="#1c1030"/>
+      <stop offset="1" stop-color="#0a0614"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <!-- Clock face -->
+  <circle cx="256" cy="220" r="140" fill="none" stroke="#c9a84c" stroke-width="12"/>
+  <circle cx="256" cy="220" r="120" fill="none" stroke="#c9a84c" stroke-opacity="0.35" stroke-width="3"/>
+  <!-- Hour ticks -->
+  <g stroke="#c9a84c" stroke-width="8" stroke-linecap="round">
+    <line x1="256" y1="112" x2="256" y2="130"/>
+    <line x1="256" y1="310" x2="256" y2="328"/>
+    <line x1="148" y1="220" x2="166" y2="220"/>
+    <line x1="346" y1="220" x2="364" y2="220"/>
+  </g>
+  <!-- Hands -->
+  <line x1="256" y1="220" x2="256" y2="140" stroke="#c9a84c" stroke-width="12" stroke-linecap="round"/>
+  <line x1="256" y1="220" x2="314" y2="250" stroke="#c9a84c" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="256" cy="220" r="12" fill="#c9a84c"/>
+  <!-- Blood drop falling from the clock -->
+  <path d="M256 340 C256 340 214 392 214 420 C214 443 233 460 256 460 C279 460 298 443 298 420 C298 392 256 340 256 340 Z" fill="#a01c1c"/>
+  <path d="M236 418 C236 430 243 440 253 443" fill="none" stroke="#e06a6a" stroke-opacity="0.6" stroke-width="7" stroke-linecap="round"/>
 </svg>
