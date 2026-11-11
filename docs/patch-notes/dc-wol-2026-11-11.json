@@ -11,6 +11,12 @@
   "badge": "Live",
   "accent": "#f2c230",
   "accent2": "#c27cf0",
+  "stats": [
+    { "n": "18", "l": "Black Lanterns" },
+    { "n": "10", "l": "Cost changes" },
+    { "n": "4", "l": "Cards gone" },
+    { "n": "99", "l": "Reworded" }
+  ],
   "headlines": [
     {
       "label": "Red",

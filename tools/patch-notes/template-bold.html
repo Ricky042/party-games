@@ -1,0 +1,110 @@
+<!doctype html>
+<!-- Patch-notes slides, 1080 x 1350: the bolder, infographic look (big numbers, colour-flooded keyword tiles, cost pips,
+     a balance bar). Same record fields as template.html, plus optional "stats": [{n, l}]. Use: render.mjs <json> <out> bold -->
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Libre+Franklin:wght@500;600;700;800&display=swap">
+<style>
+:root { --bg: #0b0d13; --ink: #eef0f6; --muted: #9aa1b6; --accent: #f2c230; --accent2: #c27cf0; --up: #43d17f; --down: #ff5a4e }
+* { box-sizing: border-box; margin: 0 }
+body { background: #000; font-family: 'Libre Franklin', sans-serif; color: var(--ink) }
+.slide { width: 1080px; height: 1350px; padding: 52px 56px 44px; position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 22px;
+  background: radial-gradient(700px 500px at 100% 0%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 65%), radial-gradient(800px 700px at 0% 100%, color-mix(in srgb, var(--accent2) 26%, transparent), transparent 65%), var(--bg) }
+.slide::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, rgba(255,255,255,.028) 0 2px, transparent 2px 46px); pointer-events: none }
+.slide > * { position: relative }
+.slide + .slide { margin-top: 40px }
+.disp { font-family: 'Big Shoulders Display'; font-weight: 900; text-transform: uppercase; line-height: .86 }
+.kicker { font-weight: 800; font-size: 19px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted) }
+.badge { font-family: 'Big Shoulders Display'; font-weight: 900; font-size: 28px; letter-spacing: .08em; padding: 9px 22px 7px; border-radius: 999px; text-transform: uppercase; background: var(--accent); color: #14161d; transform: rotate(-3deg); box-shadow: 0 0 40px color-mix(in srgb, var(--accent) 60%, transparent) }
+.top { display: flex; justify-content: space-between; align-items: center }
+.grad { background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent }
+.hero { font-size: 190px; letter-spacing: -.005em; transform: skewX(-6deg); transform-origin: left }
+.hero span { display: block }
+.hero2 { font-size: 110px; transform: skewX(-6deg); transform-origin: left }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); border-block: 3px solid var(--ink); padding: 14px 0 12px }
+.stats > div { padding: 0 18px; border-left: 2px solid rgba(255,255,255,.2) }
+.stats > div:first-child { border-left: 0; padding-left: 0 }
+.stats .n { font-family: 'Big Shoulders Display'; font-weight: 900; font-size: 92px; line-height: .9; color: var(--accent) }
+.stats .l { font-weight: 800; font-size: 15px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); margin-top: 4px }
+.kw { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; flex: 1; min-height: 0 }
+.k { border-radius: 26px; padding: 30px 26px 24px; position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 8px; justify-content: flex-end;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 55%, #0b0d13) 0%, color-mix(in srgb, var(--c) 14%, #0b0d13) 70%); border: 2px solid color-mix(in srgb, var(--c) 70%, transparent) }
+.k .ghost { position: absolute; right: -10px; top: -26px; font-family: 'Big Shoulders Display'; font-weight: 900; font-size: 250px; line-height: 1; color: var(--c); opacity: .12; text-transform: uppercase; white-space: nowrap }
+.k .lbl { font-weight: 800; font-size: 16px; letter-spacing: .2em; text-transform: uppercase; color: color-mix(in srgb, var(--c) 40%, #fff) }
+.k .t { font-size: 76px }
+.k .cap { font-size: 23px; line-height: 1.25; color: #e4e7f1; font-weight: 500 }
+.k .cap b { color: #fff; font-weight: 800 }
+.k .was { font-size: 34px; color: rgba(255,255,255,.6); text-decoration: line-through; text-decoration-thickness: 3px; display: inline-block; margin-bottom: 6px }
+.pills { display: flex; flex-wrap: wrap; gap: 10px }
+.pill { font-family: 'Big Shoulders Display'; font-weight: 800; font-size: 24px; letter-spacing: .06em; text-transform: uppercase; padding: 5px 14px 3px; border-radius: 8px; background: rgba(255,255,255,.1); border: 2px solid rgba(255,255,255,.18) }
+.foot { margin-top: auto; display: flex; justify-content: space-between; font-size: 19px; color: var(--muted); font-weight: 700 }
+.foot b { color: var(--ink) }
+.bands { display: flex; flex-direction: column; gap: 10px }
+.bal { display: flex; height: 74px; border-radius: 16px; overflow: hidden; font-family: 'Big Shoulders Display'; font-weight: 900; font-size: 46px; text-transform: uppercase; letter-spacing: .04em }
+.bal > div { display: flex; align-items: center; padding: 0 22px; color: #0b0d13 }
+.cols { display: grid; align-items: start; grid-template-columns: 1fr 1fr; gap: 16px; flex: none }
+.col { border-radius: 26px; padding: 18px 22px; display: flex; flex-direction: column; gap: 10px; border: 2px solid color-mix(in srgb, var(--c) 60%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 20%, #0b0d13), color-mix(in srgb, var(--c) 5%, #0b0d13)) }
+.col h3 { font-size: 46px; color: var(--c) }
+.card { display: flex; flex-direction: column; gap: 4px; padding-bottom: 9px; border-bottom: 2px solid rgba(255,255,255,.1) }
+.card:last-child { border-bottom: 0 }
+.card .n { font-family: 'Big Shoulders Display'; font-weight: 900; font-size: 31px; text-transform: uppercase; line-height: 1 }
+.pips { display: flex; align-items: center; gap: 4px }
+.pip { width: 20px; height: 20px; border-radius: 50%; border: 2px solid rgba(255,255,255,.28) }
+.pip.keep { background: rgba(255,255,255,.55); border-color: transparent }
+.pip.chg { background: var(--c); border-color: transparent; box-shadow: 0 0 10px 2px var(--c) }
+.pip.lost { border: 2px dashed rgba(255,255,255,.7) }
+.delta { font-family: 'Big Shoulders Display'; font-weight: 900; font-size: 32px; color: var(--c); margin-left: 8px; letter-spacing: .02em }
+.txt { font-size: 22px; font-weight: 700; color: #dfe3ee }
+.band { border-radius: 22px; padding: 14px 22px; display: flex; flex-direction: column; gap: 8px; background: #161a26; border: 2px solid rgba(255,255,255,.14) }
+.band .lbl { font-weight: 800; font-size: 16px; letter-spacing: .2em; text-transform: uppercase }
+.band.new { border-color: #5aa2ff; background: linear-gradient(90deg, rgba(90,162,255,.2), rgba(90,162,255,.04)) }
+.band.new .lbl { color: #8fbfff }
+.band.gone .lbl { color: var(--muted) }
+.band.gone .pill { text-decoration: line-through; text-decoration-thickness: 3px; color: #a3a9bb }
+</style></head>
+<body><div id="root"></div>
+<script>
+const P = window.PATCH
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const R = document.documentElement.style
+if (P.accent) R.setProperty('--accent', P.accent)
+if (P.accent2) R.setProperty('--accent2', P.accent2)
+const kicker = `<div class="top"><div class="kicker">${esc(P.kicker)}</div>${P.badge ? `<span class="badge">${esc(P.badge)}</span>` : ''}</div>`
+
+const heads = P.headlines || []
+const tiles = heads.filter(h => !h.span).map(h => `
+  <div class="k" style="--c:${h.colour || '#f2c230'}">
+    <div class="ghost">${esc(h.stat || (h.title || '').slice(0, 1))}</div>
+    ${h.label ? `<div class="lbl">${esc(h.label)}</div>` : ''}
+    ${h.stat ? `<div class="disp" style="font-size:96px;color:var(--c)">${esc(h.stat)}</div>` : ''}
+    <div class="disp t">${h.was ? `<span class="was">${esc(h.was)}</span><br>` : ''}${esc(h.title)}</div>
+    <div class="cap">${h.body || ''}</div>
+  </div>`).join('')
+const pills = heads.filter(h => h.span).map(h => `<div class="pills">${(h.pills || []).map(p => `<span class="pill">${esc(p)}</span>`).join('')}</div>`).join('')
+const stats = (P.stats || []).length ? `<div class="stats">${P.stats.map(s => `<div><div class="n">${esc(s.n)}</div><div class="l">${esc(s.l)}</div></div>`).join('')}</div>` : ''
+
+const s1 = `<section class="slide">${kicker}
+  <div class="disp hero">${esc(P.title)}<span class="grad">${esc(P.titleAccent || '')}</span></div>
+  ${stats}<div class="kw">${tiles}</div>${pills}%FOOT%</section>`
+
+const pipRow = x => {
+  const m = /(\d+)\s*→\s*(\d+)/.exec(x.change || '')
+  if (!m) return `<div class="txt">${esc(x.change)}</div>`
+  const a = +m[1], b = +m[2], hi = Math.max(a, b), lo = Math.min(a, b)
+  let pips = ''
+  for (let i = 1; i <= hi; i++) pips += `<i class="pip ${i <= lo ? 'keep' : (b < a ? 'lost' : 'chg')}"></i>`
+  return `<div class="pips">${pips}<span class="delta">${a} → ${b}</span></div>`
+}
+const col = (title, arr, c, up) => `<div class="col" style="--c:${c}"><h3 class="disp">${up ? '▲' : '▼'} ${title}</h3>${arr.map(x => `<div class="card"><div class="n">${esc(x.name)}</div>${pipRow(x)}</div>`).join('')}</div>`
+const nb = (P.buffs || []).length, nn = (P.nerfs || []).length
+const bal = nb + nn ? `<div class="bal"><div style="flex:${nb || .01};background:var(--up)">${nb} ▲</div><div style="flex:${nn || .01};background:var(--down);justify-content:flex-end">${nn} ▼</div></div>` : ''
+const s2 = `<section class="slide">${kicker}
+  <div class="disp hero2">Card <span class="grad">changes</span></div>${bal}
+  <div class="cols">${col('Buffs', P.buffs || [], 'var(--up)', true)}${col('Nerfs', P.nerfs || [], 'var(--down)', false)}</div>
+  <div class="bands">${(P.added || []).length ? `<div class="band new"><div class="lbl">+ New in the set</div><div class="pills">${P.added.map(n => `<span class="pill">${esc(n)}</span>`).join('')}</div></div>` : ''}
+  ${(P.removed || []).length ? `<div class="band gone"><div class="lbl">Gone</div><div class="pills">${P.removed.map(n => `<span class="pill">${esc(n)}</span>`).join('')}</div></div>` : ''}
+</div>
+  %FOOT%</section>`
+const slides = [s1, s2]
+document.getElementById('root').innerHTML = slides.map((s, i) => s.replace('%FOOT%',
+  `<div class="foot"><span>${i === 0 ? 'Swipe for the cards →' : esc(P.footer || '')}</span><span><b>${i + 1}</b> / ${slides.length}</span></div>`)).join('')
+</script></body></html>

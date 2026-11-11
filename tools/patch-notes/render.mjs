@@ -12,7 +12,7 @@ const require = createRequire('A:/claude-work/pw/package.json')
 process.env.PLAYWRIGHT_BROWSERS_PATH ||= 'A:/claude-work/ms-playwright'
 const { chromium } = require('playwright')
 
-const [jsonPath, outDir] = process.argv.slice(2)
+const [jsonPath, outDir, style] = process.argv.slice(2)
 if (!jsonPath || !outDir) { console.error('usage: render.mjs <patch.json> <out-dir>'); process.exit(1) }
 const patch = JSON.parse(readFileSync(jsonPath, 'utf8'))
 const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, '$1'))
@@ -22,7 +22,7 @@ const b = await chromium.launch()
 const p = await b.newPage({ viewport: { width: 1080, height: 1400 } })
 const errs = []; p.on('pageerror', e => errs.push(e.message))
 await p.addInitScript(data => { window.PATCH = data }, patch)
-await p.goto('file:///' + path.join(here, 'template.html').replace(/\\/g, '/'), { waitUntil: 'networkidle' })
+await p.goto('file:///' + path.join(here, style === 'bold' ? 'template-bold.html' : 'template.html').replace(/\\/g, '/'), { waitUntil: 'networkidle' })
 await p.evaluate(() => document.fonts.ready)
 const slides = p.locator('.slide')
 const n = await slides.count()
@@ -31,7 +31,7 @@ for (let i = 0; i < n; i++) {
   const el = slides.nth(i)
   const over = await el.evaluate(s => [...s.querySelectorAll('*')].filter(c => c.getBoundingClientRect().bottom > s.getBoundingClientRect().bottom + 1).length)
   if (over) console.log(`slide ${i + 1} overflows (${over} elements): trim it`)
-  const file = path.join(outDir, `${base} ${i + 1} of ${n}.png`)
+  const file = path.join(outDir, `${base}${style === 'bold' ? ' bold' : ''} ${i + 1} of ${n}.png`)
   await el.screenshot({ path: file })
   console.log(file)
 }
