@@ -32,7 +32,6 @@ import type { SquareSeat, CircleSlot } from './SeatRing'
 import { TYPE_FRAME, planchetteLetter, withLeavers } from './lobbyCircleLayout'
 import type { RoleCount, RoleType } from './lobbyCircleLayout'
 import { PreySeanceLobby } from './SeancePrey'
-import { ListingRow } from '../openRooms/Listing'
 
 // ── Palette ──────────────────────────────────────────────────────────────────────────────────────
 /** The séance's own materials. Ratios are the text drawn on that surface (spec/seance2-contrast.md). */
@@ -992,7 +991,6 @@ function ClocktowerSeance(p: SeanceLobbyProps) {
             <span className="pg-seance-dark" style={{ position: 'absolute', inset: 0, background: '#050208', opacity: 0 }} />
           </div>
         )}
-        {!p.still && <ListingRow style={{ padding: '0 16px', flex: 'none' }} />}
         {!p.still && (
           <ActionTray safeBottom>
             {p.error && !errorUp && (

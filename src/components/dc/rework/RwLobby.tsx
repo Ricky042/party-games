@@ -8,11 +8,11 @@ import { viewW } from '../../../design/simulate'
 import { rw, rwFont, disp, body } from './theme'
 import { SeatDisc, WHEEL, Wheel } from './parts'
 import { RwLabel, isShort } from './RwViews'
-import { ListedChip, ListingRow } from '../../openRooms/Listing'
+import { ListedChip } from '../../openRooms/Listing'
 import type { ListingSkin } from '../../openRooms/Listing'
 
 /** Open rooms in the Direct Edition's paper and ink (the chip on white, the switch row on the page). */
-const RW_LISTING: ListingSkin = { font: rwFont.body, surface: rw.white, under: rw.ink, ink: rw.ink, accent: rw.cobalt }
+const RW_LISTING: ListingSkin = { font: rwFont.body, surface: rw.white, under: rw.ink, ink: rw.ink, accent: rw.cobalt, edge: rw.ink }
 
 export interface LobbySeat { id: string; name: string; you: boolean; host: boolean; away: boolean }
 
@@ -25,8 +25,6 @@ export function Masthead() {
         <small style={{ ...body(11, 700, { lineHeight: 1 }), letterSpacing: '.14em', color: rw.chrome, whiteSpace: 'nowrap' }}>A SUPERHERO DECK-BUILDER</small>
         <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
           <b style={{ ...disp(30, { lineHeight: 0.9, letterSpacing: '.01em' }), color: rw.gold, WebkitTextStroke: '1.2px ' + rw.ink, textShadow: '2px 2px 0 ' + rw.ink, paintOrder: 'stroke fill', whiteSpace: 'nowrap' } as React.CSSProperties}>The Rework</b>
-          {/* Open rooms: the Listed chip after the lobby's name (nothing outside a listed lobby) */}
-          <ListedChip skin={RW_LISTING} />
         </span>
       </div>
       <div style={{ flex: 'none', alignSelf: 'center', marginRight: 12, background: rw.white, color: rw.ink, border: '2px solid ' + rw.ink, padding: '4px 7px', fontFamily: "'Barlow Condensed', system-ui", fontWeight: 800, fontSize: 13, lineHeight: 1, textAlign: 'center', transform: 'rotate(3deg)' }}>2–6<br />PLAYERS</div>
@@ -67,7 +65,8 @@ export function RwLobbyView({ code, seats, max, host, hostName, onLeave, onStart
     <DcFrame style={{ paddingTop: short ? 20 : 'max(47px, calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 0px))' }}>
       <Masthead />
       <div style={{ flex: 'none', background: rw.white, color: rw.ink, border: '2.5px solid ' + rw.ink, boxShadow: '4px 4px 0 ' + rw.ink, transform: 'rotate(-1deg)', padding: short ? '8px 12px' : '12px 14px',
-        display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+        display: "flex", flexDirection: "column", alignItems: "center", gap: 4, position: "relative" }}>
+        <span style={{ position: "absolute", top: -9, right: 10 }}><ListedChip skin={RW_LISTING} /></span>
         <span style={{ ...body(12, 700, { lineHeight: 1 }), letterSpacing: '.12em' }}>ROOM CODE · READ IT OUT</span>
         <FitCode code={code} size={big} />
         <span style={{ ...body(12, 600), color: rw.muted, whiteSpace: 'nowrap' }}>Friends join from Home › Join a room</span>
@@ -98,7 +97,6 @@ export function RwLobbyView({ code, seats, max, host, hostName, onLeave, onStart
           )
         })}
       </div>
-      <ListingRow skin={RW_LISTING} style={{ flex: 'none', minHeight: 56 }} />
       {error ? <div role="alert" style={{ flex: 'none', ...body(13, 700), color: rw.stamp }}>{error}</div> : null}
       <BottomBar>
         <SecondaryButton onPress={onLeave}>Leave</SecondaryButton>

@@ -23,15 +23,13 @@ Shared by all seven games; the pure parts are in `src/utils/roomSeats.ts` (teste
 Built from design's round (`design_handoff_party_games/final_A/open-rooms/`: `SPEC.md`, `Open Rooms v2.html` for
 Home, the list and Join, `Open Rooms.html` §3–4 for the lobby).
 
-- **Listing.** The host's switch, "List in Open rooms", is the first row above each lobby's settings (`ListingRow` in
-  `components/openRooms/Listing.tsx`); everyone sees a **Listed** chip after the lobby's name in its top strip
-  (`ListedChip`), and the other players a read-only row while it's listed. Off by default. The switch writes
+- **Listing.** A **Listed** pill with a light sits in each lobby's top bar (`ListedChip` in `components/openRooms/Listing.tsx`). The host always sees it and taps it to open or close the room (light on = listed; "Full" / "Offline" when it is off the list for that reason); other players see it read-only, only while listed. DC keeps its own row. Off by default. The switch writes
   `open: <time>` on the room (`setRoomOpen`); when the game starts the host's phone clears it, so the next lobby starts
   unlisted. App provides the state through `ListingContext` (`useListingState`): `off`, `on`, `full` (every seat taken)
-  or `offline` (the host's phone, or for players the host's seat, is disconnected). Full and offline keep the switch on
-  and come back by themselves. At 375 × 667 the sub-line shows only for full and offline.
+  or `offline` (the host's phone, or for players the host's seat, is disconnected). Full and offline keep the listing on
+  and come back by themselves.
 - **Where it sits.** `LobbyLayout` (Fake Artist, Skull, What On Earth, Spyfall, Two Rooms, Harmonies) and TopStrip carry
-  both parts, as does Clocktower's séance (and Prey's). DC, The Rework, 7 Wonders Duel and Middle-earth place them
+  the pill, as does Clocktower's séance (and Prey's). DC, The Rework, 7 Wonders Duel and Middle-earth place them
   themselves, in their own face (`ListingSkin`). Design's rule puts the chip after the room code in the top strip; no
   lobby's strip shows the code, so it follows the lobby's name there.
 - **The index.** While the room is listed, in its lobby and not solo, the host's phone keeps `openRooms/<code>`: game,
