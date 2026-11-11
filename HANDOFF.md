@@ -30,11 +30,11 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, DC Origins and the Wingspa
 
 ## Most recent work
 
+- **2026-11-11:** Patch notes (#312): `patch-notes` skill, card-data diff, slides; the first for War of Light. Plan mode on Fable.
 - **2026-11-11:** War of Light: the whole-set rework built (#310): Devour, Resurrect, Dredge, Tithe, eighteen Black Lantern cards with Evolve, commanders retuned; lab situations 71, 74, 88, 89.
 - **2026-11-10:** War of Light, second playtest (#305–#308): Line-Up cycle, gentler Attacks, Undying, general cards cut, Victory Points for 3 Power, two of a colour at most. Set artifact: <https://claude.ai/artifact/3sARj9cqDHgmgw53kNXPvG>.
 - **2026-11-08:** Playtest fixes, batches 1 and 2 (#302, #303); the DC pass finished (#285–#301).
 - **2026-11-07:** Blackest Night built around its decks (#279); patch #276; Brainiac and the Crypt picker (#277).
-- **2026-11-06:** DC Origins built (#274); the Rework set aside (#275).
 
 ## Next
 
@@ -82,6 +82,7 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, DC Origins and the Wingspa
 
 ### Engine and infra
 
+- **Patch notes in the app** (#312): a "What's new" from the records in `docs/patch-notes/` waits on a design round.
 - `src/utils/botc/resolveNight.ts`: `resolveAllNightChoicesInner` is one 1,280-line function; break it up only after
   tests for each script's night (Bad Moon Rising's are thin, Prey's absent). `endDayInner` in `day.ts` (290 lines,
   ~10 returns) caused #25 and #37.

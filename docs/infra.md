@@ -58,8 +58,9 @@ game needs its lab to take `initial`, `seat` and `guide`. A test checks every tr
 
 Kept in git under `.claude/` (the rest of `.claude/` is ignored):
 
-- **`settings.json`**: the model is `opusplan` (Opus in plan mode, Sonnet otherwise; Claude enters plan mode itself
-  for big work and hands hard reasoning to an Opus agent, per `CLAUDE.md`); sessions compact at 300K tokens (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`), since every call re-sends
+- **`settings.json`**: the model is `opusplan` with its "opus" slot pointed at Fable (`ANTHROPIC_DEFAULT_OPUS_MODEL=claude-fable-5-2`,
+  #312): Fable in plan mode, Sonnet otherwise; Claude enters plan mode itself for big work and hands hard reasoning to
+  a Fable agent, per `CLAUDE.md` (delete the env line to go back to Opus); sessions compact at 300K tokens (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`), since every call re-sends
   the whole conversation and long sessions were running to ~960K; `git commit`, `git push` and `firebase deploy` are
   `ask` rules (the permission prompt is the user's yes); reading `.env` is denied; read-only git and the checks are
   allowed.
@@ -72,8 +73,16 @@ Kept in git under `.claude/` (the rest of `.claude/` is ignored):
   Playwright screenshots against design, so images stay out of the main conversation), `reviewer` (Sonnet, read-only:
   correctness against the game doc and card data), `doc-keeper` (Sonnet: the docs steps), `data-entry` (Sonnet: card
   and word lists), and `Explore` overridden to Haiku.
-- **Skills**: `ship` (on Sonnet, hands the docs to `doc-keeper`), `ask-design` (the numbered message for Claude Design).
+- **Skills**: `ship` (on Sonnet, hands the docs to `doc-keeper`), `ask-design` (the numbered message for Claude Design),
+  `patch-notes` (#312: skimmable slides and text for a big update; see below).
 - **Rules**: `.claude/rules/ui.md` loads only when working on screens, components or the design system.
+
+**Patch notes (#312).** `tools/patch-notes/diff.mjs` compares a set's card data between two commits (new, gone,
+ changed; cost down or any other number up is a buff, text changes left to judge); the notes are written by hand into
+ a record in `docs/patch-notes/<game>-<set>-<date>.json` (the next patch starts from its `to`); `render.mjs` turns a
+ record into 1080 × 1350 PNGs with `template.html`, using the Playwright install in `A:claude-workpw`, into
+ `A:claude-workpatch-notes` (never the repo). The records are kept so the app can show them later: the in-app
+ "What's new" waits on a design round.
 
 On the user's machine only: the status line (`~/.claude/statusline.cjs`: model, effort, context size turning yellow at
 150K and red at 300K, the 5-hour and weekly limits, the branch) and `autoMode.environment` in `~/.claude/settings.json`.

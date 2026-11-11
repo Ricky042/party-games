@@ -32,12 +32,16 @@ layout, Firebase Realtime Database for state, deployed by Vercel from `main` (`b
 
 The user just talks; they won't type slash commands or remember tools. Pick the model, agent or tool yourself.
 
-**Models.** Sessions run on `opusplan` (project setting): Opus while in plan mode, Sonnet otherwise.
+**Models.** Sessions run on `opusplan` (project setting), with the "opus" slot pointed at Fable
+(`ANTHROPIC_DEFAULT_OPUS_MODEL`): Fable while in plan mode, Sonnet otherwise. Fable costs twice Opus, but plans are a
+small share of the tokens; to undo, delete that env line.
 
-- Big or multi-step work (a design handoff, a rules change across files, a new game or set, a refactor): enter plan
-  mode yourself (`EnterPlanMode`) so Opus does the planning. The user approves with one click; Sonnet then builds.
+- Big or multi-step work (a design handoff, a rules change across files, a new game or set, a set or balance pass,
+  architecture, a refactor): enter plan mode yourself (`EnterPlanMode`) so Fable does the planning. The user approves
+  with one click; Sonnet then builds.
 - A hard bug or a tricky rules interaction while on Sonnet: give the reasoning to a `general-purpose` agent with
-  `model: opus` (the files, the symptom, what was tried) and act on its answer here.
+  `model: fable` (the files, the symptom, what was tried) and act on its answer here.
+- A big update or balance patch landed: offer patch notes in one line (the `patch-notes` skill).
 - Small edits, questions, quick back-and-forth: just do them.
 
 **Agents.** Hand these off without being asked; each runs on a cheaper model and keeps its output out of here:

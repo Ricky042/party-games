@@ -1,0 +1,109 @@
+{
+  "game": "dc",
+  "set": "War of Light",
+  "from": "87ac3f9",
+  "to": "d926141",
+  "date": "2026-11-11",
+  "file": "War of Light patch 2026-11-11",
+  "kicker": "DC Deck-Building · War of Light",
+  "title": "The rework",
+  "titleAccent": "patch",
+  "badge": "Live",
+  "accent": "#f2c230",
+  "accent2": "#c27cf0",
+  "headlines": [
+    {
+      "label": "Red",
+      "title": "Devour N",
+      "body": "Destroy a card from your hand or discard pile. <b>If it cost N or more</b>, the bonus happens.",
+      "colour": "#ff5a4e"
+    },
+    {
+      "label": "White",
+      "was": "Fallen · Reborn",
+      "title": "Resurrect N",
+      "body": "Take a card costing N or less <b>from any Crypt</b>. A foe’s is only borrowed for the turn.",
+      "colour": "#eef0f6"
+    },
+    {
+      "label": "Black, Red, White",
+      "title": "Dredge · Tithe",
+      "body": "<b>Dredge:</b> instead of a draw, destroy your top N to take this back from your discard. <b>Tithe:</b> a bonus once your Crypt’s cards cost N in total.",
+      "colour": "#c27cf0"
+    },
+    {
+      "label": "New",
+      "stat": "18",
+      "title": "Black Lanterns",
+      "body": "Three a colour. A Black Lantern side destroyed goes to the Crypt and <b>Evolves</b>, growing stronger each time.",
+      "colour": "#43d17f"
+    },
+    {
+      "span": true,
+      "label": "Also",
+      "pills": [
+        "Commanders retuned",
+        "No more VP-count cards",
+        "Hal Jordan Reborn keeps a foe’s card"
+      ]
+    }
+  ],
+  "buffs": [
+    {
+      "name": "The Black Racer",
+      "change": "cost 6 → 4"
+    },
+    {
+      "name": "Hawkman",
+      "change": "cost 4 → 3"
+    },
+    {
+      "name": "Black Hand",
+      "change": "cost 7 → 6"
+    }
+  ],
+  "nerfs": [
+    {
+      "name": "Parallax's Whisper",
+      "change": "cost 3 → 5"
+    },
+    {
+      "name": "The Blackest Night",
+      "change": "cost 6 → 7"
+    },
+    {
+      "name": "Undying Will",
+      "change": "cost 2 → 3"
+    },
+    {
+      "name": "Bleez",
+      "change": "cost 3 → 4"
+    },
+    {
+      "name": "Laira",
+      "change": "cost 3 → 4"
+    },
+    {
+      "name": "Entity's Grace",
+      "change": "cost 3 → 4"
+    },
+    {
+      "name": "Mera, Red Lantern",
+      "change": "cost 5 → 6"
+    }
+  ],
+  "added": [
+    "Blue Beetle",
+    "Ice",
+    "Jade",
+    "The Life Equation",
+    "+ 12 Black Lantern cards"
+  ],
+  "removed": [
+    "Karu-Sil",
+    "Rankorr",
+    "Captain Boomerang",
+    "Sapphire Crystal"
+  ],
+  "footer": "99 more cards reworded for the keywords"
+}
