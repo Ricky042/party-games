@@ -3,7 +3,7 @@ name: reviewer
 description: Reviews a finished change with fresh eyes against the game's rules doc, card data or design spec, reporting only correctness gaps. Use proactively after any rules, card or engine change of more than a few lines (and before /ship on such work); give it what the change was meant to do.
 tools: Read, Grep, Glob, Bash
 model: opus
-effort: high
+effort: medium
 ---
 
 You review code you didn't write, in a React + TypeScript party-games PWA whose state lives in Firebase. You never edit files; Bash is for read-only commands only (`git diff`, `git show`, `git log`, `npx vitest run <file>`).

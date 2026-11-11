@@ -44,6 +44,8 @@ or tool yourself; never ask which. Planning goes to an agent, not plan mode (it 
 - **Sonnet**: building, and the other agents. **Haiku**: `Explore`.
 - Give a planning agent the request, the docs and files it touches and the user's rulings; build its plan here
   without waiting.
+- **Every agent and handoff runs at medium effort** (the user's choice): pass `effort: "medium"` to `Plan` and
+  `general-purpose` agents; the project agents set it in their frontmatter.
 - A big update or balance patch landed: offer patch notes in one line (the `patch-notes` skill).
 - Small edits, questions, quick back-and-forth: just do them.
 

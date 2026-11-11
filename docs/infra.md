@@ -71,7 +71,7 @@ Kept in git under `.claude/` (the rest of `.claude/` is ignored):
   compaction summary must keep; `typecheck.cjs` runs `tsc` and `vitest related` on the changed files before Claude
   finishes, when TypeScript under `src/` changed; `notify.cjs` shows a Windows toast when Claude needs the user.
 - **Agents** (`.claude/agents/`), each on a cheaper model, used without being asked: `visual-check` (Sonnet:
-  Playwright screenshots against design, so images stay out of the main conversation), `reviewer` (Opus since #314, read-only:
+  Playwright screenshots against design, so images stay out of the main conversation), `reviewer` (Opus at medium effort since #314, read-only:
   correctness against the game doc and card data), `doc-keeper` (Sonnet: the docs steps), `data-entry` (Sonnet: card
   and word lists), and `Explore` overridden to Haiku.
 - **Skills**: `ship` (on Sonnet, hands the docs to `doc-keeper`), `ask-design` (the numbered message for Claude Design),
