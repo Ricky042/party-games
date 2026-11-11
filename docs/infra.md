@@ -53,3 +53,27 @@ can be seen, and try each change in its game's motion lab, or all of them in ord
 commit, so a later change to the same thing shows too. Each change says what was wrong, what changed and, per try, what to do and
 look for (`was`, `what`, `look`; all required). `/#/labs` lists every game's motion lab, Home's one way in to them. Only Middle-earth and 7 Wonders Duel are wired in so far (`LabId`); another
 game needs its lab to take `initial`, `seat` and `guide`. A test checks every try still opens a situation its lab has.
+
+## The Claude Code setup (#311)
+
+Kept in git under `.claude/` (the rest of `.claude/` is ignored):
+
+- **`settings.json`**: the model is `opusplan` (Opus in plan mode, Sonnet otherwise; Claude enters plan mode itself
+  for big work and hands hard reasoning to an Opus agent, per `CLAUDE.md`); sessions compact at 300K tokens (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`), since every call re-sends
+  the whole conversation and long sessions were running to ~960K; `git commit`, `git push` and `firebase deploy` are
+  `ask` rules (the permission prompt is the user's yes); reading `.env` is denied; read-only git and the checks are
+  allowed.
+- **Hooks** (`.claude/hooks/`): `guard-files.cjs` refuses edits to `.env` and `package-lock.json`; `commit-guard.cjs`
+  refuses a commit message with a Claude or Anthropic attribution line; `context-check.cjs` tells Claude the context
+  size once it passes 200K, so a new unrelated task gets a one-line "/clear first"; `precompact.cjs` says what a
+  compaction summary must keep; `typecheck.cjs` runs `tsc` and `vitest related` on the changed files before Claude
+  finishes, when TypeScript under `src/` changed; `notify.cjs` shows a Windows toast when Claude needs the user.
+- **Agents** (`.claude/agents/`), each on a cheaper model, used without being asked: `visual-check` (Sonnet:
+  Playwright screenshots against design, so images stay out of the main conversation), `reviewer` (Sonnet, read-only:
+  correctness against the game doc and card data), `doc-keeper` (Sonnet: the docs steps), `data-entry` (Sonnet: card
+  and word lists), and `Explore` overridden to Haiku.
+- **Skills**: `ship` (on Sonnet, hands the docs to `doc-keeper`), `ask-design` (the numbered message for Claude Design).
+- **Rules**: `.claude/rules/ui.md` loads only when working on screens, components or the design system.
+
+On the user's machine only: the status line (`~/.claude/statusline.cjs`: model, effort, context size turning yellow at
+150K and red at 300K, the 5-hour and weekly limits, the branch) and `autoMode.environment` in `~/.claude/settings.json`.

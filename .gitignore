@@ -2,6 +2,8 @@
 .claude/*
 !.claude/skills/
 !.claude/hooks/
+!.claude/agents/
+!.claude/rules/
 !.claude/settings.json
 .claude/hooks/.typecheck-stamp
 

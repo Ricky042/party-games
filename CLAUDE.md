@@ -2,27 +2,24 @@
 
 A mobile-first PWA that runs party and board games, one phone per player: Blood on the Clocktower (Trouble Brewing,
 Bad Moon Rising, Prey), A Fake Artist Goes to New York, Skull, What On Earth, Spyfall, Two Rooms and a Boom,
-Harmonies, 7 Wonders Duel, the DC Deck-Building Game, the Rework (the user's own redesign of it), DC Origins (the DC game rebuilt around engines) and Lord of the Rings: Duel for Middle-earth. React 18 + TypeScript + Vite, Tailwind for layout, Firebase Realtime Database for
-state, deployed by Vercel from `main` (`botc-controller.vercel.app`, repo `Ricky042/botc-controller`).
+Harmonies, 7 Wonders Duel, the DC Deck-Building Game, the Rework (the user's own redesign of it), DC Origins (the DC
+game rebuilt around engines) and Lord of the Rings: Duel for Middle-earth. React 18 + TypeScript + Vite, Tailwind for
+layout, Firebase Realtime Database for state, deployed by Vercel from `main` (`botc-controller.vercel.app`, repo
+`Ricky042/botc-controller`).
 
 ## Working rules
 
-- **Ask before every `git commit` and `git push`**, even in auto mode.
-- **Never add a "Co-Authored-By: Claude..." (or any Claude/Anthropic attribution) line to commit messages.** Write
-  them as if authored solely by the user.
+- **Commits and pushes are the user's call.** `git commit` and `git push` are `ask` rules in `.claude/settings.json`,
+  so the permission prompt is the question: don't ask again in chat. Write commit messages as the user's own: a hook
+  refuses any Claude or Anthropic attribution line.
 - **Work on `main` and push only `main`** (`git push origin main`). Auto-fix PRs are merged into it on GitHub, so
   fetch and rebase if a push is rejected. Every other local branch is retired.
-- **Never commit `.env`** (real Firebase keys).
+- **Never commit `.env`** (real Firebase keys; reading it is denied).
 - **Keep the docs true in the same commit as the change** (see "Docs" below).
-- **Every screen fills the phone** (since 2026-10-27): layouts grow and shrink with the viewport, never fixed at 375 wide.
-  The sizes that matter most: iPhone 14 (390 × 844) and iPhone 14 Pro Max (430 × 932, the user's phone); still
-  check 375 × 667. Browser checks shoot all three.
-- **Never invent design.** If something isn't in design's frames or spec, stop and give the user the exact message to
-  send to Claude Design (numbered questions), then build from its answer.
-- **Visual checks in a headless browser are allowed** (since 2026-10-23): Playwright, installed in the scratchpad (never
-  the repo), shooting deterministic situations (the DC motion lab, design's own HTML pages) at 375 × 812, 375 × 667 and
-  a tall phone, to compare against design. Still verify with `npx tsc --noEmit`, `npm run lint`, `npm test`,
-  `npm run build`, and say what was and wasn't seen. The user also checks on their phone.
+- **Every screen fills the phone**: 430 × 932 (the user's phone), 390 × 844, and still 375 × 667.
+- **Never invent design.** If something isn't in design's frames or spec, stop and use the `ask-design` skill.
+- **Check your own work**: `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build`, and the `visual-check`
+  agent for anything there is to see. Say what was and wasn't seen; the user also checks on their phone.
 - **During step-by-step work**, keep a LAN dev server running (`npx vite --host --port 5173 --strictPort`, in the
   background) and give the network URL with each step.
 - **Home shows at most five games on the stack and two beside it.** A new front-page game needs one to move to More
@@ -30,6 +27,43 @@ state, deployed by Vercel from `main` (`botc-controller.vercel.app`, repo `Ricky
 - **Don't build** the round 10 day screens (`final_A/day/`) or the arcade redesign unless asked.
 - **`database.rules.json` is not deployed by Vercel.** After editing it: `firebase deploy --only database`. Any new
   top-level Firebase path needs its own block there, or its writes are silently refused.
+
+## Who does what (keep usage low, and automatic)
+
+The user just talks; they won't type slash commands or remember tools. Pick the model, agent or tool yourself.
+
+**Models.** Sessions run on `opusplan` (project setting): Opus while in plan mode, Sonnet otherwise.
+
+- Big or multi-step work (a design handoff, a rules change across files, a new game or set, a refactor): enter plan
+  mode yourself (`EnterPlanMode`) so Opus does the planning. The user approves with one click; Sonnet then builds.
+- A hard bug or a tricky rules interaction while on Sonnet: give the reasoning to a `general-purpose` agent with
+  `model: opus` (the files, the symptom, what was tried) and act on its answer here.
+- Small edits, questions, quick back-and-forth: just do them.
+
+**Agents.** Hand these off without being asked; each runs on a cheaper model and keeps its output out of here:
+
+| Job | Agent |
+| --- | --- |
+| Screenshots and comparing with design (never take screenshots in the main conversation) | `visual-check` (Sonnet) |
+| Fresh-eyes check of a rules, card or engine change before shipping | `reviewer` (Sonnet) |
+| The docs at the end of a piece of work (game doc, decisions, HANDOFF, changes lab) | `doc-keeper` (Sonnet) |
+| Transcribing card, role or word lists, or bulk number changes | `data-entry` (Sonnet) |
+| Wide searches across the codebase | `Explore` (Haiku) |
+
+Don't delegate small things: an agent starts cold, so a two-file job is cheaper done here. When the user starts a
+task unrelated to the session so far and the context is large, say once that `/clear` first would be cheaper.
+
+**Tools to reach for unprompted:**
+
+- Waiting on something that changes by itself (CI after a push, the Vercel deploy, a long local run): the `loop` skill
+  or `Monitor`, paced to how fast it changes; stop it once it's settled and report.
+- Something that should happen later or on a timer, even with the laptop shut (a reminder, a recurring check the user
+  mentions): the `schedule` skill. Say in one line what it will do and when, and create it once the user agrees.
+- Finishing: keep going until the work is done and checked; don't stop on a progress summary. The Stop hook runs
+  `tsc` and the tests related to the changed files before you can finish.
+- The user is told by a desktop notification when you need them (a permission prompt, a question), so long work can
+  run while they're away: batch questions into one `AskUserQuestion` rather than several stops.
+- A write-up for someone else (a patch note, a set list, a brief for design): publish it as an artifact.
 
 ## Docs: read only what the task needs
 
@@ -46,60 +80,52 @@ state, deployed by Vercel from `main` (`botc-controller.vercel.app`, repo `Ricky
 | Skull | no doc; `src/utils/skullLogic.ts`, `src/screens/SkullGameScreen.tsx` |
 | Joining, rejoining, hosts, rooms closing, solo test mode, app updates | `docs/rooms.md` |
 | Anything visual, Home, lobbies, safe areas, phone sizes | `docs/design-system.md` |
-| Firebase rules, CI, the issue → auto-fix pipeline, stats, dependencies | `docs/infra.md` |
+| Firebase rules, CI, the issue → auto-fix pipeline, stats, dependencies, the Claude Code setup | `docs/infra.md` |
 | A new game | `docs/adding-a-game.md` |
 | Asking Claude Design for something | `docs/design-brief.md` (the stages) and `docs/design-context.md` (the page to paste) |
 | Tutorials (Learn to play: a guided game on the real screens) | `docs/tutorials.md` |
 | Where things stand and what's next | `HANDOFF.md` |
 | Why something is the way it is | `docs/decisions.md` — **search it by number, never read it whole** |
 
-When a change lands:
+When a change lands, the docs change in the same commit (the `doc-keeper` agent does this):
 
-1. Correct the doc that describes what changed (the game's doc, or one of the others).
+1. Correct the doc that describes what changed.
 2. Add a numbered entry at the end of `docs/decisions.md`: two or three lines on what changed, why, and any rule it
    leaves. The story of the bug goes in the commit message.
-3. Update `HANDOFF.md` if the current state or the next tasks changed.
-4. If there's something to see, add the commit to the changes lab (`src/screens/changesLabData.ts`): what was wrong, what changed and
-   where to try it and what to look for, adding a motion-lab situation if none shows it. Fill in the previous entry's hash, if missing.
+3. Update `HANDOFF.md` if the current state or the next tasks changed. It stays one page.
+4. If there's something to see, add the commit to the changes lab (`src/screens/changesLabData.ts`), adding a
+   motion-lab situation if none shows it. Fill in the previous entry's hash, if missing.
 5. Fold any `docs/changes/issue-*.md` notes (written by auto-fix PRs) into `docs/decisions.md` and delete them.
 
 ## Architecture
 
 - **All game state lives in Firebase** at `games/{roomCode}`, one document per room, told apart by `gameType`
   (absent for Clocktower). There is no local store.
-- **`src/hooks/useGame.ts`** subscribes to the room and returns one `game` object (state per game, `myPlayerId`,
-  host flags, actions) that is passed to every screen. Screens never write to Firebase directly. What differs per
-  game (reading its room, a new room, a new player) is one entry in `src/hooks/gameDefs.ts`; `normalize.ts` and
-  `roomStore.ts` beside it hold the normalisers and the Firebase room helpers.
-- **Rules are pure functions** in `src/utils/<game>Logic.ts` (Clocktower: `src/utils/botc/`, re-exported by
-  `gameLogic.ts`): they take the state and return the changes, or null if the move isn't allowed. Tests sit beside
-  them (`*.test.ts`, Vitest). New rules get tests.
-- **Routing has no router**: `src/App.tsx` picks the screen from which game's state is present and its `phase`.
-  `src/main.tsx` only splits off `/#/devices` (phone-size preview) and `/#/design`.
+- **`src/hooks/useGame.ts`** returns one `game` object (state, `myPlayerId`, host flags, actions) passed to every
+  screen. Screens never write to Firebase directly. What differs per game is one entry in `src/hooks/gameDefs.ts`.
+- **Rules are pure functions** in `src/utils/<game>Logic.ts` or `src/utils/<game>/`: state in, changes or null out.
+  Tests sit beside them (Vitest). New rules get tests.
+- **Routing has no router**: `src/App.tsx` picks the screen from the game's state and `phase`; `src/main.tsx` splits
+  off the dev pages (`/#/devices`, `/#/design`, the labs at `/#/dc-lab`, `/#/lotr-lab`, `/#/duel-lab`,
+  `/#/harmonies-lab`, `/#/changes`).
 - **The host's phone runs the clocks** (night timers, turn timers, bots) and writes the result.
-- **Layout:** `src/screens/` (one or more per game), `src/components/<game>/`, `src/design/` (the design system),
-  `src/data/` (roles, cards, words), `src/types/`, `api/` (Vercel functions, plain JS).
 
 ## Rules that have each cost a bug
 
 - **Firebase rejects `undefined` and drops empty objects and arrays.** Never write `field: cond ? x : undefined`
-  (omit the key). Every game's `normalize…` function in `useGame.ts` must rebuild fields that can be empty.
+  (omit the key). Every game's `normalize…` function must rebuild fields that can be empty.
 - **Write with `update()` on paths, never `set()`** on a live room; never write `players/<id>/connected`, which
   presence owns.
 - **Timers read state through a ref**, not the closure (`gameStateRef.current`), and guard against firing twice
   with a `useRef(false)`.
 - **Create rooms with `generateUniqueRoomCode()`**, never `generateRoomCode()` directly.
-- **Safe areas:** `var(--pg-safe-top, env(safe-area-inset-top, 0px))` (and `bottom`), never bare `env(...)`.
-- **Window size in code:** `viewW()` / `viewH()` from `src/design/simulate.ts`; screen height in CSS is
-  `var(--pg-app-h)`, never `100vh`.
-- **Colours come from the game's lamp** (`useGameTheme()`); never hard-code a game colour. Inline styles for
-  colour and type, Tailwind for layout.
 - **`npm ci` must pass, not just `npm install`**: after changing dependencies, check with a clean
   `rm -rf node_modules && npm ci`.
+- Screen-building rules (safe areas, `viewW()`/`viewH()`, `--pg-app-h`, lamp colours) load from `.claude/rules/ui.md`
+  when working under `src/screens/`, `src/components/` or `src/design/`.
 
 ## Commands
 
-`/ship` checks, documents, then asks before committing and pushing (`.claude/skills/ship/`).
-
-`npm run dev` (Vite on the LAN) · `npm run lint` · `npm test` · `npm run build` (type-check + build; CI runs lint →
+`/ship` checks, documents, then commits and pushes (`.claude/skills/ship/`). `npm run dev` (Vite on the LAN) ·
+`npm run lint` · `npm test` · `npx vitest run <file>` · `npm run build` (type-check + build; CI runs lint →
 test → build on every PR and push to `main`).

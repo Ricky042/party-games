@@ -1,6 +1,7 @@
 ---
 name: ship
 description: Check, document, commit and push the current work in this repo. Use when the user types /ship or says to ship, commit or push what's been done.
+model: sonnet
 ---
 
 # Ship the current work
@@ -27,16 +28,10 @@ Don't open a browser. Say in the report that the look wasn't checked.
 
 ## 3. Docs
 
-Follow "Docs" in `CLAUDE.md`:
-
-- Correct the doc that describes what changed (`docs/games/<game>.md`, `docs/rooms.md`, `docs/design-system.md`,
-  `docs/infra.md`). Check the claim against the code; don't only append.
-- Add an entry at the end of `docs/decisions.md` with the next number: two or three lines on what changed, why,
-  and any rule it leaves. Skip it for a change with no decision in it (a typo, a spacing tweak).
-- Update `HANDOFF.md` only if the current state or the next tasks changed. Remove finished items; keep it a page.
-- If there's something to see, add the commit to the changes lab (`src/screens/changesLabData.ts`), and fill in the
-  previous entry's hash if it's missing.
-- Fold any `docs/changes/issue-*.md` notes into `docs/decisions.md` and delete them.
+If the docs aren't already done for this work, hand them to the `doc-keeper` agent (wait for it): tell it what
+changed, why, the user's rulings in their words, and what there is to see and where. It follows "Docs" in
+`CLAUDE.md` (the game's doc, a numbered `docs/decisions.md` entry, `HANDOFF.md`, the changes lab, issue notes).
+Check its reply names the files and the decision number; re-run the checks if it touched `changesLabData.ts`.
 
 ## 4. Things to flag
 
@@ -45,18 +40,17 @@ Follow "Docs" in `CLAUDE.md`:
 - A new top-level Firebase path: it needs its own block in the rules.
 - A game added to Home's front page: count five on the stack and two beside.
 
-## 5. Ask
+## 5. Show, then commit
 
-Show the user, briefly: the check results, the files that will be committed, the docs you changed, anything from
-step 4, and the commit message. Then ask whether to commit and push. Wait for the answer.
+Show the user, briefly: the check results, the files that will be committed, the docs changed, anything from step 4,
+and the commit message. Then go straight on to step 6: `git commit` and `git push` are `ask` rules in
+`.claude/settings.json`, so the permission prompt is the user's yes or no. Don't ask a second time in chat.
 
 The commit message follows the repo's style (see `git log --oneline -8`): one line, the area then what changed in
 plain words, for example "Harmonies: the current player's points stay showing". **No Co-Authored-By line and no
 Claude or Anthropic attribution of any kind.**
 
 ## 6. Commit and push
-
-On a yes:
 
 1. Stage the files by name (not `git add -A`), and commit.
 2. `git push origin main`. If it's rejected, `git fetch origin && git rebase origin/main`, re-run the checks if the
