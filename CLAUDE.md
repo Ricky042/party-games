@@ -9,9 +9,10 @@ layout, Firebase Realtime Database for state, deployed by Vercel from `main` (`b
 
 ## Working rules
 
-- **Commits and pushes are the user's call.** `git commit` and `git push` are `ask` rules in `.claude/settings.json`,
-  so the permission prompt is the question: don't ask again in chat. Write commit messages as the user's own: a hook
-  refuses any Claude or Anthropic attribution line.
+- **Commit and push yourself, without asking,** once a piece of work is finished and `tsc`, lint, tests and build
+  pass (pushing `main` deploys the live site, so never push failing work). Force-pushes and hard resets are refused;
+  `firebase deploy` still asks. Sessions start in auto mode: the user is often away, so nothing should wait on a
+  click. Write commit messages as the user's own: a hook refuses any Claude or Anthropic attribution line.
 - **Work on `main` and push only `main`** (`git push origin main`). Auto-fix PRs are merged into it on GitHub, so
   fetch and rebase if a push is rejected. Every other local branch is retired.
 - **Never commit `.env`** (real Firebase keys; reading it is denied).
@@ -34,11 +35,11 @@ The user just talks; they won't type slash commands or remember tools. Pick the 
 
 **Models.** Sessions run on `opusplan` (project setting), with the "opus" slot pointed at Fable
 (`ANTHROPIC_DEFAULT_OPUS_MODEL`): Fable while in plan mode, Sonnet otherwise. Fable costs twice Opus, but plans are a
-small share of the tokens; to undo, delete that env line.
+small share of the tokens; to undo, delete that env line. Pick the model, agent or tool yourself; never ask which.
 
 - Big or multi-step work (a design handoff, a rules change across files, a new game or set, a set or balance pass,
-  architecture, a refactor): enter plan mode yourself (`EnterPlanMode`) so Fable does the planning. The user approves
-  with one click; Sonnet then builds.
+  architecture, a refactor): hand the planning to a `Plan` agent with `model: fable` (the request, the docs and files
+  it touches, the user's rulings), then build its plan here without waiting. Plan mode only if the user asks for it.
 - A hard bug or a tricky rules interaction while on Sonnet: give the reasoning to a `general-purpose` agent with
   `model: fable` (the files, the symptom, what was tried) and act on its answer here.
 - A big update or balance patch landed: offer patch notes in one line (the `patch-notes` skill).

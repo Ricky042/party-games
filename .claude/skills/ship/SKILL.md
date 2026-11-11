@@ -43,8 +43,8 @@ Check its reply names the files and the decision number; re-run the checks if it
 ## 5. Show, then commit
 
 Show the user, briefly: the check results, the files that will be committed, the docs changed, anything from step 4,
-and the commit message. Then go straight on to step 6: `git commit` and `git push` are `ask` rules in
-`.claude/settings.json`, so the permission prompt is the user's yes or no. Don't ask a second time in chat.
+and the commit message. Then go straight on to step 6 without asking: commit and push are allowed (#313) once every
+check passes. If a check fails, stop and fix it; never push failing work.
 
 The commit message follows the repo's style (see `git log --oneline -8`): one line, the area then what changed in
 plain words, for example "Harmonies: the current player's points stay showing". **No Co-Authored-By line and no

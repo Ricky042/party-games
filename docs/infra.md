@@ -58,12 +58,14 @@ game needs its lab to take `initial`, `seat` and `guide`. A test checks every tr
 
 Kept in git under `.claude/` (the rest of `.claude/` is ignored):
 
-- **`settings.json`**: the model is `opusplan` with its "opus" slot pointed at Fable (`ANTHROPIC_DEFAULT_OPUS_MODEL=claude-fable-5-2`,
-  #312): Fable in plan mode, Sonnet otherwise; Claude enters plan mode itself for big work and hands hard reasoning to
-  a Fable agent, per `CLAUDE.md` (delete the env line to go back to Opus); sessions compact at 300K tokens (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`), since every call re-sends
-  the whole conversation and long sessions were running to ~960K; `git commit`, `git push` and `firebase deploy` are
-  `ask` rules (the permission prompt is the user's yes); reading `.env` is denied; read-only git and the checks are
-  allowed.
+- **`settings.json`**: sessions start in auto mode (`defaultMode`, #313). The model is `opusplan` with its "opus"
+  slot pointed at Fable (`ANTHROPIC_DEFAULT_OPUS_MODEL=claude-fable-5-2`, #312; delete it to go back to Opus); big
+  work is planned by a `Plan` agent on Fable rather than plan mode, which waits for a click, and hard reasoning goes
+  to a Fable agent (`CLAUDE.md`). Sessions compact at 300K tokens (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`), since every
+  call re-sends the whole conversation. Commit and push to `main` are allowed (#313: Claude ships once the checks
+  pass); force-pushes and hard resets are denied; only `firebase deploy` asks; reading `.env` is denied. In
+  `~/.claude/settings.json`, `A:/claude-work` and the design handoff folder are extra working folders (written with
+  forward slashes: `A:\…` was read as a folder inside the repo).
 - **Hooks** (`.claude/hooks/`): `guard-files.cjs` refuses edits to `.env` and `package-lock.json`; `commit-guard.cjs`
   refuses a commit message with a Claude or Anthropic attribution line; `context-check.cjs` tells Claude the context
   size once it passes 200K, so a new unrelated task gets a one-line "/clear first"; `precompact.cjs` says what a
