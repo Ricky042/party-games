@@ -5,6 +5,7 @@ import './index.css'
 import App from './App'
 import { trackAppHeight } from './design/appHeight'
 import { applySimulation } from './design/simulate'
+import { LaunchScreen } from './appUpdate'
 
 // ?safe=top,bottom: pretend the phone has a notch and a home indicator this tall, in px. The phone-size preview's
 // frames use it (a browser only reports them on a real iPhone); every safe-area read in the app falls back from
@@ -57,6 +58,7 @@ function Root() {
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
   }, [])
+  if (hash.startsWith('#/launch')) return <LaunchScreen ready={false} preview />
   if (hash.startsWith('#/devices')) return <Suspense fallback={null}><DevicePreview /></Suspense>
   if (hash.startsWith('#/dc-lab')) return <Suspense fallback={null}><DcMotionLab /></Suspense>
   if (hash.startsWith('#/lotr-lab')) return <Suspense fallback={null}><LotrLab /></Suspense>

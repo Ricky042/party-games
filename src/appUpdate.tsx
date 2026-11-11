@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { registerSW } from 'virtual:pwa-register'
-import { C, T } from './design/tokens'
+import { C, T, CINZEL_T, CLOCKTOWER } from './design/tokens'
 import { Toast } from './design/components'
 
 // The app is installed on phones and stays open for hours, and a service worker only looks for a new
@@ -82,20 +82,34 @@ const applyUpdate = registerSW({
   },
 })
 
+// A fixed scatter of stars (no randomness, so it doesn't jump between renders).
+const STARS = Array.from({ length: 60 }, (_, i) => ({
+  x: (i * 37 + 11) % 100, y: (i * 53 + 7) % 100, r: i % 7 === 0 ? 3 : 2, d: (i % 9) * 0.45, t: 2.4 + (i % 5) * 0.7,
+}))
+  .filter(s => !(s.x > 12 && s.x < 88 && s.y > 18 && s.y < 84)) // none over the clock or the text
+const LAUNCH_CSS = `
+.pg-launch-star{position:absolute;border-radius:50%;background:#F3F0E7;opacity:.15;animation:pg-launch-twinkle 3s ease-in-out infinite}
+.pg-launch-glow{position:absolute;inset:-36px;border-radius:50%;background:radial-gradient(circle,rgba(234,204,122,.22),rgba(234,204,122,0) 65%);animation:pg-launch-glow 3.6s ease-in-out infinite}
+@keyframes pg-launch-twinkle{0%,100%{opacity:.12}50%{opacity:.85}}
+@keyframes pg-launch-glow{0%,100%{opacity:.55;transform:scale(.96)}50%{opacity:1;transform:scale(1.04)}}
+@media (prefers-reduced-motion: reduce){.pg-launch-star,.pg-launch-glow{animation:none}}
+`
+
 /**
  * The launch loading screen. The browser doesn't report how far a service worker's download has got, so the bar
  * is an estimate: it eases towards 90% while the check or download runs, and fills to 100% when it's done.
  */
-function LaunchScreen({ ready }: { ready: boolean }) {
-  const [phase, setPhase] = useState<Gate>(gate)
+export function LaunchScreen({ ready, preview }: { ready: boolean; preview?: boolean }) {
+  const [phase, setPhase] = useState<Gate>(preview ? 'checking' : gate)
   const [pct, setPct] = useState(0)
   const [gone, setGone] = useState(false)
   useEffect(() => {
+    if (preview) return // the preview at /#/launch just loops the bar
     const on = () => setPhase(gate)
     gateListeners.add(on)
     on()
     return () => { gateListeners.delete(on) }
-  }, [])
+  }, [preview])
   const finished = phase === 'done' || ready
   useEffect(() => {
     if (finished) {
@@ -104,21 +118,53 @@ function LaunchScreen({ ready }: { ready: boolean }) {
       const t = window.setTimeout(() => setGone(true), 350)
       return () => window.clearTimeout(t)
     }
+    if (preview) { const t = window.setInterval(() => setPct(p => (p >= 99.5 ? 0 : p + (100 - p) * 0.04 + 0.4)), 100); return () => window.clearInterval(t) }
     const speed = phase === 'updating' ? 0.03 : 0.08
     const t = window.setInterval(() => setPct(p => p + (90 - p) * speed), 100)
     return () => window.clearInterval(t)
-  }, [finished, ready, phase])
+  }, [finished, ready, phase, preview])
   if (phase === 'off' || gone) return null
   const text = finished && ready ? 'Opening the new version' : phase === 'updating' ? 'Downloading the latest version' : 'Checking for updates'
+  const fading = finished && !ready
+  const shown = Math.round(pct)
   return (
     <div role="alertdialog" aria-live="polite" aria-label={text}
-      style={{ position: 'fixed', inset: 0, zIndex: 101, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 32, background: C.house, opacity: finished && !ready ? 0 : 1, transition: 'opacity 300ms ease .05s', pointerEvents: finished && !ready ? 'none' : 'auto' }}>
-      <p style={{ ...T.lead, color: C.chalk, margin: 0, textAlign: 'center' }}>{text}</p>
-      <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}
-        style={{ width: '100%', maxWidth: 260, height: 8, borderRadius: 4, marginTop: 18, background: 'rgba(243,240,231,.14)', overflow: 'hidden' }}>
-        <div style={{ width: `${pct}%`, height: '100%', borderRadius: 4, background: C.highlighter, transition: 'width 150ms linear' }} />
+      style={{ position: 'fixed', inset: 0, zIndex: 101, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 32, boxSizing: 'border-box', overflow: 'hidden', background: CLOCKTOWER.SKY.night.css, opacity: fading ? 0 : 1, transition: 'opacity 300ms ease .05s', pointerEvents: fading ? 'none' : 'auto' }}>
+      <style>{LAUNCH_CSS}</style>
+      {STARS.map((s, i) => (
+        <span key={i} className="pg-launch-star" style={{ left: `${s.x}%`, top: `${s.y}%`, width: s.r, height: s.r, animationDelay: `${s.d}s`, animationDuration: `${s.t}s` }} />
+      ))}
+      <div style={{ position: 'relative', width: 264, height: 264 }}>
+        <div className="pg-launch-glow" />
+        <svg viewBox="0 0 232 232" width="264" height="264" style={{ position: 'relative', display: 'block' }} aria-hidden="true">
+          <circle cx="116" cy="116" r="108" fill="rgba(10,6,20,.55)" stroke={CLOCKTOWER.brassHair} strokeWidth="1.5" />
+          <circle cx="116" cy="116" r="100" fill="none" stroke="rgba(194,163,94,.16)" strokeWidth="6" />
+          <circle cx="116" cy="116" r="100" fill="none" stroke={CLOCKTOWER.gold} strokeWidth="6" strokeLinecap="round" pathLength={100}
+            strokeDasharray={`${Math.max(pct, 0.01)} 100`} transform="rotate(-90 116 116)" style={{ transition: 'stroke-dasharray 150ms linear', filter: 'drop-shadow(0 0 6px rgba(234,204,122,.55))' }} />
+          {Array.from({ length: 60 }, (_, i) => {
+            const a = (i * 6 * Math.PI) / 180
+            const big = i % 5 === 0
+            const r1 = big ? 76 : 81, r2 = 86
+            return <line key={i} x1={116 + Math.sin(a) * r1} y1={116 - Math.cos(a) * r1} x2={116 + Math.sin(a) * r2} y2={116 - Math.cos(a) * r2}
+              stroke={CLOCKTOWER.brass} strokeOpacity={big ? 0.95 : 0.4} strokeWidth={big ? 2 : 1} strokeLinecap="round" />
+          })}
+          <circle cx="116" cy="116" r="64" fill="none" stroke="rgba(194,163,94,.22)" strokeWidth="1" />
+          {/* the blood drip, from the app icon */}
+          <path d="M116 140 Q108 156 116 168 Q124 156 116 140Z" fill="#8B1A1A" opacity=".9" />
+          <g style={{ transform: `rotate(${pct * 3.6}deg)`, transformOrigin: '116px 116px', transition: 'transform 150ms linear' }}>
+            <line x1="116" y1="124" x2="116" y2="60" stroke={CLOCKTOWER.gold} strokeWidth="3.5" strokeLinecap="round" />
+            <circle cx="116" cy="58" r="4" fill={CLOCKTOWER.gold} />
+          </g>
+          <circle cx="116" cy="116" r="6" fill={CLOCKTOWER.gold} stroke={C.ink} strokeWidth="2" />
+        </svg>
       </div>
-      <p style={{ ...T.small, color: C.smoke, margin: '10px 0 0', fontVariantNumeric: 'tabular-nums' }}>{Math.round(pct)}%</p>
+      <p style={{ ...CINZEL_T.heading, color: C.chalk, margin: '28px 0 0', textAlign: 'center', letterSpacing: '.04em' }}>Party Games</p>
+      <p style={{ ...T.small, margin: '8px 0 0', color: 'rgba(243,240,231,.78)', textAlign: 'center', letterSpacing: '.14em', textTransform: 'uppercase' }}>{text}</p>
+      <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={shown} aria-label={text}
+        style={{ width: '100%', maxWidth: 240, height: 4, borderRadius: 2, marginTop: 20, background: 'rgba(243,240,231,.12)', overflow: 'hidden' }}>
+        <div style={{ width: `${pct}%`, height: '100%', borderRadius: 2, background: `linear-gradient(90deg, ${CLOCKTOWER.brass}, ${CLOCKTOWER.gold})`, transition: 'width 150ms linear' }} />
+      </div>
+      <p style={{ ...T.lead, color: CLOCKTOWER.gold, margin: '10px 0 0', fontVariantNumeric: 'tabular-nums' }}>{shown}%</p>
     </div>
   )
 }
