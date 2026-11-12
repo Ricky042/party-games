@@ -1,4 +1,4 @@
-# Spectating and leaderboards (plan, 2026-11-13; nothing built)
+# Spectating and leaderboards (plan, 2026-11-13; spectating being built, leaderboards not started)
 
 Planned by a Fable Plan agent at the user's request. Not started: it waits on the user's answers (end of this page). Both fit the free plan; leaderboards need one user step (a service account key in Vercel), spectating only a rules deploy.
 
@@ -18,6 +18,8 @@ What a spectator sees is what someone standing at the table, holding nobody's ph
 Flow: Join offers **Watch** for a started room (and `?watch=CODE`); watchers write `spectate/<code>/watchers/<uid>` with onDisconnect remove; the host mirrors only while a watcher is present and can turn watching off (`watch: false` on the room); players see an eye chip "2 watching" drawn once in `App.tsx`. Max 8 watchers (client-side); no chat in v1; no public list of live rooms.
 
 Data: `spectate/<code>/view` `{ v:1, game, variant?, phase, at, seats, order, turn?, round?, timerEndsAt?, log?, result?, board? }`, `spectate/<code>/watchers/<uid>`. Rules block `spectate/$roomCode`: read signed-in; `view` write signed-in with shape checks; `watchers/$uid` write by that uid; node deletable. Add `spectate/<code>: null` to `removeRoom` and the sweeps.
+
+**Built so far:** step 1 (`src/utils/spectate/publicView.ts` and its no-leak test for every game: every field a view does not name is scrambled and the view must not change). The view also carries `status` (what is happening, in a line), seats are keyed `s0`, `s1`… so a watcher never learns a player id, and `board` waits for step 6. Two things differ from "everything is revealed at the end": Two Rooms never shows roles (they are turned over at the table, after the Gambler guesses, and the app never learns who won), and Skull shows only each player's total coasters once a round is over (the hand and stack split would say which kind was thrown away).
 
 Build order: (1) `utils/spectate/publicView.ts` + a no-leak test per game (sentinel strings in every secret field, assert the JSON contains none); (2) rules + emulator tests + removeRoom (user deploys); (3) `useSpectateMirror` (host, debounced ~300 ms); (4) `useSpectate` + a generic SpectateScreen + the Watch entry: first visible release, a live scoreboard for every game; (5) eye chip and host sheet; (6) per-game public boards, one commit each (Harmonies, Duel, Middle-earth, Fake Artist canvas, Clocktower town, DC line-up, then Skull, Spyfall, Two Rooms, What On Earth).
 
