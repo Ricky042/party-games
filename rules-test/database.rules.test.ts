@@ -188,3 +188,25 @@ describe('errors (crash reports)', () => {
     await assertFails(push(ref(db, 'errors'), { message: 'a', where: 'window', at: serverTimestamp(), extra: 1 }))
   })
 })
+
+describe('developers (admins/<uid>)', () => {
+  const id = `${CODE}-abc123`
+  it('a developer reads everyone\'s history; a player still reads only their own', async () => {
+    await seed('admins/dev', true)
+    await seed(`history/alice/${id}`, record())
+    await assertSucceeds(get(ref(as('dev'), 'history')))
+    await assertSucceeds(get(ref(as('dev'), `history/alice/${id}`)))
+    await assertFails(get(ref(as('bob'), 'history')))
+    await assertFails(get(ref(as('bob'), `history/alice/${id}`)))
+  })
+  it('nobody can make themselves a developer', async () => {
+    await assertFails(set(ref(as('bob'), 'admins/bob'), true))
+    await seed('admins/dev', true)
+    await assertSucceeds(get(ref(as('dev'), 'admins/dev')))
+    await assertFails(get(ref(as('bob'), 'admins/dev')))
+  })
+  it('a developer still cannot write into someone else\'s history', async () => {
+    await seed('admins/dev', true)
+    await assertFails(set(ref(as('dev'), `history/alice/${id}`), record()))
+  })
+})

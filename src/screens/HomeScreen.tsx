@@ -22,6 +22,7 @@ import {
   TabletopScene, MoreGamesScene, PlaceCard, HangingLamp, PrintedCardBack, Sheet,
 } from '../design/components'
 import { StatsView } from '../components/botc/Stats'
+import { ProfileSheet } from '../components/profile/ProfileSheet'
 import { useOpenRooms } from '../hooks/openRoomsStore'
 import { seatsText } from '../utils/openRooms'
 import type { ListedRoom } from '../utils/openRooms'
@@ -593,6 +594,8 @@ function HomeView({ rawErr, onDismissErr, rejoin, rejoining, onRejoin, onDismiss
   // Focused from the first frame where that doesn't raise a keyboard over the scene (a fine pointer: desktop).
   // On touch the field is live from the first frame and first in focus order; nothing in the entrance moves focus.
   const [autoFocus] = useState(() => { try { return window.matchMedia('(pointer: fine)').matches } catch { return false } })
+  const [youOpen, setYouOpen] = useState(false)
+  const youName = getStoredName()
   return (
     <Screen fixedHeight style={{ paddingTop: 0, background: TABLETOP.wall, overflowY: 'auto', ...HOME_PIN }}>
       {Probe}
@@ -613,6 +616,11 @@ function HomeView({ rawErr, onDismissErr, rejoin, rejoining, onRejoin, onDismiss
         onPick={onPick} onSeeAll={onMore} onMore={onMore} onDevtools={onDevtools}
         entrance={entrance} onEntranceDone={markLit}
       />
+      <button type="button" onClick={() => setYouOpen(true)} aria-label={youName ? `You, ${youName}: your games and stats` : 'You: your games and stats'}
+        style={{ position: 'fixed', top: safeTop + 8, right: 10, zIndex: 20, width: 44, height: 44, display: 'grid', placeItems: 'center', padding: 0, borderRadius: '50%', border: `1px solid ${chalkA(0.25)}`, background: TABLETOP.ticket, cursor: 'pointer', boxShadow: '0 4px 8px rgba(10,8,6,.45)' }}>
+        <span aria-hidden style={{ width: 34, height: 34, borderRadius: '50%', background: C.highlighter, color: C.ink, display: 'grid', placeItems: 'center', ...T.token }}>{youName.trim() ? youName.trim()[0].toUpperCase() : 'You'}</span>
+      </button>
+      {youOpen && <ProfileSheet onClose={() => setYouOpen(false)} />}
       {rejoin && !rawErr && (
         // This phone was in a room that's still open: one tap back into the same seat.
         <div style={{ position: 'fixed', top: safeTop + 8, left: '50%', transform: 'translateX(-50%)', width: w - 24, zIndex: 30, boxSizing: 'border-box', padding: 12, borderRadius: 10, background: TABLETOP.ticket, boxShadow: '0 8px 10px rgba(10,8,6,.55)', display: 'flex', alignItems: 'center', gap: 8 }}>

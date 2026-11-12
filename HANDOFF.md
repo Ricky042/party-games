@@ -45,7 +45,7 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, DC Origins and the Wingspa
 - (a) Firebase console: Authentication > Anonymous on, confirm uids, then `firebase deploy --only database` (asks). Until then history, profile and error writes are refused silently and Stats stays on the old numbers.
 - (b) When the history rules go live, Clocktower Stats changes from "every game anyone played" to "games I played in": confirm that is wanted.
 - (c) Later: `FIREBASE_SERVICE_ACCOUNT` secret for the weekly export and closing `rateLimits`.
-- (d) No design handoff now: Claude designs the profile/stats screens itself (docs/briefs/profile-stats.md is the spec). Tutorial questions in `docs/tutorials.md` are settled (no design briefs).
+- (d) The You sheet is built (decision 324). To see everyone's games, set `admins/<your uid>` to true in the Firebase console (Realtime Database). Still to design and build: the end-of-game recap, Two Rooms winner, reconnect toast (docs/briefs/profile-stats.md lists the questions).
 - (e) #113: the default thresholds, and the War of Light stall (`docs/sim.md`).
 
 ## Blocked on design
