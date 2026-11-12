@@ -40,14 +40,16 @@ One-time `src/utils/records/migrate.ts` when a uid exists, `pg_device_id` is rea
 
 ## Build order (no UI)
 
+Status 2026-11-13: steps 1, 2 and 4 to 8 are built (data layer pushed in 251bcf7, wiring shipped after it, no visual change); step 3 was done in Phase 0. Left: step 9 and, once the rules are deployed and the migration has run, removing the legacy path (WinScreen's `saveGameRecord` and `saveDevice` are kept as a dual-write until then, and Stats keeps its `loadStats()` fallback until `migrated.stats` is stamped).
+
 1. `records/types.ts`, `compact()`, `buildRecord` with the botc adapter (moved from `stats.ts`), tests.
 2. Adapters for the other 11 games, tests.
 3. ~~Rules blocks, emulator tests, CI~~ (done in Phase 0).
 4. `historyStore.ts` (`saveRecord`, `loadMyHistory`) and `profileStore.ts` (`ensureProfile`, `saveName`, settings); `storeName()` mirrors to the profile.
 5. The `rec` stamp in `useGame.ts` (host writes and clears, via `updateRoomPaths`), pure `recStamp(room, isOver)`, tests; `players/<id>/uid` at join.
-6. `useGameRecord.ts` in `App.tsx`; remove the WinScreen effect, `saveGameRecord`, `saveDevice`.
+6. `useGameRecord.ts` in `App.tsx` (best-effort, own record per seated non-solo phone, `at` capped at the phone's clock); the WinScreen effect, `saveGameRecord` and `saveDevice` stay until the rules are live.
 7. `migrate.ts`, tests, run once after sign-in.
-8. `Stats.tsx` loader swapped (same look).
+8. `Stats.tsx` reads history only once the migration is stamped, else the legacy `loadStats()` (one new record must not hide older games).
 9. Docs.
 
 ## Tests

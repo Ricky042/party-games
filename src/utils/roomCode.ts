@@ -40,6 +40,8 @@ export function getStoredName(): string {
 
 export function storeName(name: string): void {
   localStorage.setItem(STORAGE_KEY_NAME, name)
+  // mirrored into the player's profile (docs/phase1-plan.md); loaded on demand so this file stays free of Firebase
+  import('./profileStore').then(m => m.mirrorName(name)).catch(() => {})
 }
 
 // ── Name validation ───────────────────────────────────────────────────────────

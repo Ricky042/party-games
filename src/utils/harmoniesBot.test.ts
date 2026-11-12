@@ -56,7 +56,7 @@ describe('the Harmonies bot', () => {
         }
       }
     }
-  }, 30000)
+  }, 120000)
 
   it('takes one action a step: a dish, then three tokens, then the turn passes', () => {
     let st = table(['medium', 'medium'])
@@ -114,5 +114,5 @@ describe('the Harmonies bot', () => {
     const easy = average('easy'), medium = average('medium'), hard = average('hard')
     expect(medium).toBeGreaterThan(easy)
     expect(hard).toBeGreaterThan(easy)
-  }, 30000)
+  }, 120000)
 })

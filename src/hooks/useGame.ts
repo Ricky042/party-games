@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { ref, onValue, set, update, get, serverTimestamp, onDisconnect as fbOnDisconnect, DataSnapshot, goOffline, goOnline } from 'firebase/database'
-import { db } from '../firebase'
+import { currentUid, db } from '../firebase'
+import { recStamp } from '../utils/records/adapters'
+import type { RecStamp } from '../utils/records/adapters'
+import { isGameOver } from '../utils/records/fromRoom'
 import type { BotcScript, GameState } from '../types/game'
 import { buildWOEPlayer, joinWOELate } from '../utils/woeGameLogic'
 import { generatePlayerId, getStoredPlayerId, storeRoom, getStoredRoom, clearRoom, validateName, adoptPlayerId, rememberSeat, rememberedSeat, getLastRoom, clearLastRoom, storeSoloRoom } from '../utils/roomCode'
@@ -137,6 +140,11 @@ export function useGame() {
       const here: Record<string, unknown> = isSoloMode
         ? { idleAt: null, solo: true }
         : { idleAt: null, [`players/${connectionOwnerId}/connected`]: true, [`players/${connectionOwnerId}/left`]: null }
+      // the seat's account, so other players' records of this game can name it (docs/phase1-plan.md). Written with
+      // presence, which runs on joining, taking a seat back and every reconnect, and again when the phase changes
+      // (Clocktower's start rewrites the whole room).
+      const uid = currentUid()
+      if (!isSoloMode && uid) here[`players/${connectionOwnerId}/uid`] = uid
       update(gamesRef(roomCode), here).catch(() => {})
       if (!isSoloMode) {
         fbOnDisconnect(connRef).cancel()
@@ -548,6 +556,24 @@ export function useGame() {
   useEffect(() => {
     if (staleListing && roomCode) update(gamesRef(roomCode), { open: null }).catch(() => {})
   }, [staleListing, roomCode])
+
+  // The game record's stamp (docs/phase1-plan.md): when the game first ends the host writes `rec: { id, at }` on the room,
+  // so every phone files its record under one id (useGameRecord), and clears it once play resumes. The ref stops a
+  // second stamp, with a new id, going out before the first one has come back.
+  const recKey = openKey
+  const recOver = recKey ? isGameOver(recKey, states[recKey]) : false
+  const recOnRoom = (room as { rec?: RecStamp | null } | null)?.rec ?? null
+  const recSentRef = useRef('')
+  useEffect(() => {
+    if (!roomCode || !amRoomHost) return
+    if (!recOver) recSentRef.current = ''
+    else if (recSentRef.current === roomCode) return
+    const write = recStamp({ roomCode, rec: recOnRoom, solo: !!room?.solo }, recOver)
+    if (!write) return
+    if (write.rec) recSentRef.current = roomCode
+    updateRoomPaths(write).catch(() => {})
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roomCode, amRoomHost, recOver, recOnRoom?.id, room?.solo, updateRoomPaths])
 
   /** The host lists the lobby in Open rooms, or takes it off. */
   const setRoomOpen = useCallback(async (open: boolean) => {

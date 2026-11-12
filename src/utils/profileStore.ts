@@ -2,7 +2,7 @@
 // lazily the first time a name is saved. Written with update() on paths, never set(), and never an undefined value.
 // The writes are worked out by the pure functions below (tested); the Firebase calls stay thin and best-effort.
 import { get, ref, update } from 'firebase/database'
-import { db } from '../firebase'
+import { currentUid, db } from '../firebase'
 import type { Profile } from './records/types'
 
 /** A name the rules take: trimmed, 1-20 characters; '' when there's nothing left. */
@@ -72,4 +72,10 @@ export async function saveSettings(uid: string, settings: { mute?: boolean; hapt
   } catch {
     return false
   }
+}
+
+/** Mirrors a name this phone just stored into its profile (roomCode.storeName). Best-effort, never throws. */
+export function mirrorName(name: string): void {
+  const uid = currentUid()
+  if (uid) void saveName(uid, name)
 }

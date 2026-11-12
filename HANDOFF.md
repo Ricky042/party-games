@@ -5,7 +5,7 @@ open rulings, what to play-test) is in `docs/games/`; the history is in `docs/de
 Keep this file to one page: replace a line when it changes, remove it when it's done, and keep only the last five
 "Most recent work" lines.
 
-Last updated 2026-11-12.
+Last updated 2026-11-13.
 
 ## The games
 
@@ -19,11 +19,11 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, DC Origins and the Wingspa
 
 ## Most recent work
 
+- **2026-11-13:** Phase 1 wired, no visual change (#322): `rec` stamp, `useGameRecord`, migration, Stats fallback; legacy writes kept. DC simulator steps 1 to 3 (#113); tests need no `.env`.
 - **2026-11-12:** Phase 0, second half (#321): silent anonymous sign-in, hardened rules (written, NOT deployed), 22 rules tests, crash reports, weekly export. Plans for tutorials (#96) and DC simulations (#113).
 - **2026-11-12:** Foundations (#320): lazy screens (bundle 2.86 MB to 1.45 MB), error boundary, `?join=CODE` links, CI lockfile fixed.
 - **2026-11-11:** Patch notes (#312): `patch-notes` skill, card-data diff, slides; the first for War of Light.
 - **2026-11-11:** War of Light: the whole-set rework built (#310).
-- **2026-11-10:** War of Light, second playtest (#305–#308).
 
 ## Roadmap: make it a real app (#320; free plan, friends and the odd stranger)
 
@@ -32,12 +32,21 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, DC Origins and the Wingspa
   (b) Firebase console › Authentication › Anonymous: enable; (c) confirm uids appear; (d) `firebase deploy --only
   database` (the user runs or approves it); (e) later, a service account (`FIREBASE_SERVICE_ACCOUNT`) for `api/` and the
   export, then close `rateLimits` and add a server-side room cleanup. Then App Check. See `docs/infra.md`.
-- **Phase 1 (profile, stats, history):** data plan `docs/phase1-plan.md`; **blocked on design**: send ONE brief,
-  `docs/briefs/profile-stats.md` (`ask-design`). No UI until it answers; the entry point is designed, not a Home slot.
+- **Phase 1 (profile, stats, history):** data layer and wiring built (`docs/phase1-plan.md`), inert until the rules
+  are deployed; then remove the legacy writes and Stats fallback. UI is **blocked on design**: send ONE brief,
+  `docs/briefs/profile-stats.md`; the entry point is designed, not a Home slot.
 - **Phase 2 (feel):** end-of-game recap and stats for all games first, then shared haptics and sound with a mute
   setting, emotes everywhere, install prompt, onboarding.
 - **Phase 3:** link an account (Google), friends, automatic host migration, push, leaderboards. No Cloud Functions
   (paid Blaze): trusted results go through `api/`; hidden-information privacy is deferred.
+
+## Needs the user
+
+- (a) Firebase console: Authentication > Anonymous on, confirm uids, then `firebase deploy --only database` (asks). Until then history, profile and error writes are refused silently and Stats stays on the old numbers.
+- (b) When the history rules go live, Clocktower Stats changes from "every game anyone played" to "games I played in": confirm that is wanted.
+- (c) Later: `FIREBASE_SERVICE_ACCOUNT` secret for the weekly export and closing `rateLimits`.
+- (d) Send `docs/briefs/profile-stats.md` to Claude Design (paste `docs/design-context.md` first); answer the tutorial questions in `docs/tutorials.md`.
+- (e) #113: the default thresholds, and the War of Light stall (`docs/sim.md`).
 
 ## Blocked on design
 
@@ -47,11 +56,11 @@ sent; the tutorial panel looks, entry point and hidden-role presentation (`docs/
 
 ## On hold: do not touch
 
-#99 Infamy (rules `docs/games/infamy.md`, brief `docs/briefs/infamy.md`); #102 Docker/Kubernetes.
+Issues #99 Infamy (rules `docs/games/infamy.md`, brief `docs/briefs/infamy.md`); #102 Docker/Kubernetes.
 
 ## Next
 
-- **Simulations (#113):** being built by another agent in `src/sim/` (steps 1 to 3); plan in `docs/sim.md`.
+- **Simulations (#113):** steps 1 to 3 done (`npm run sim`, `src/sim/dc/`); next greedy, heuristic, report (`docs/sim.md`).
 - **Tutorials (#96):** plan in `docs/tutorials.md`; first step is the `TutorialHost` refactor with LOTR and DC ported.
 - **Play on phones:** War of Light (Dredge's question above all), Blackest Night, Justice League Dark at 375 × 667,
   the base set's attack-played-on-through (#228), Middle-earth; the connection fixes (#232, #234), the `useGame`

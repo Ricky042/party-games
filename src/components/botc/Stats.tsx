@@ -9,6 +9,10 @@ import { Medallion } from '../../design/components'
 import { MIN_GAMES_FOR_RATE, rate, summarize } from '../../utils/stats'
 import type { StatsSummary, Tally } from '../../utils/stats'
 import { getDeviceId, loadStats } from '../../utils/statsStore'
+import { currentUid, db } from '../../firebase'
+import { get, ref } from 'firebase/database'
+import { loadMyHistory } from '../../utils/historyStore'
+import { historySummary } from '../../utils/records/statsSource'
 
 const SCRIPT_NAME: Record<BotcScript, string> = { troubleBrewing: 'Trouble Brewing', badMoonRising: 'Bad Moon Rising', prey: 'Prey' }
 
@@ -43,11 +47,16 @@ export function StatsView() {
 
   useEffect(() => {
     let live = true
-    loadStats()
-      .then(({ games, devices }) => { if (live) setState({ summary: summarize(games, devices) }) })
+    // the player's own history first; the old stats when it has no Clocktower games or can't be read
+    const uid = currentUid()
+    const history = uid ? loadMyHistory(uid).catch(() => null) : Promise.resolve(null)
+    const migrated = uid ? get(ref(db, `profiles/${uid}/migrated/stats`)).then(snap => snap.exists()).catch(() => false) : Promise.resolve(false)
+    Promise.all([history, migrated])
+      .then(([h, done]) => historySummary(h, mine, done) ?? loadStats().then(({ games, devices }) => summarize(games, devices)))
+      .then(summary => { if (live) setState({ summary }) })
       .catch(() => { if (live) setState('error') })
     return () => { live = false }
-  }, [])
+  }, [mine])
 
   if (state === 'loading') return <p style={{ ...T.small, color: C.smoke, margin: 0 }}>Loading…</p>
   if (state === 'error') return <p style={{ ...T.small, color: C.smoke, margin: 0 }}>Couldn’t load the stats. Check your connection and try again.</p>

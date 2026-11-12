@@ -1,5 +1,6 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useGame } from './hooks/useGame'
+import { useGameRecord } from './hooks/useGameRecord'
 import { ErrorBoundary }            from './components/ErrorBoundary'
 import {
   FakeArtistLobbyScreen, FakeArtistDrawScreen, FakeArtistRevealScreen,
@@ -112,6 +113,7 @@ function useBackGuard(active: boolean) {
 
 export default function App() {
   const game = useGame()
+  useGameRecord(game)
   const executing = useExecutionMoment(game)
   const { flavor, lightsDown, skyPhase } = themeFor(game, !!executing)
   // The top strip shows the room code during a game (lobbies show it large already; solo test rooms aren't joinable).
