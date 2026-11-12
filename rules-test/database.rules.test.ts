@@ -210,3 +210,68 @@ describe('developers (admins/<uid>)', () => {
     await assertFails(set(ref(as('dev'), `history/alice/${id}`), record()))
   })
 })
+
+describe('watching (spectate/<code>): a public view the host writes, and who is watching', () => {
+  const view = (over: object = {}) => ({
+    v: 1, game: 'skull', phase: 'bidding', status: 'Round 2: Ann bids 3', at: Date.now(),
+    seats: { s0: { name: 'Ann', host: true, score: 1, note: '2 in hand · 2 down' }, s1: { name: 'Bo', away: true } }, order: ['s0', 's1'],
+    turn: 's0', round: 2, ...over,
+  })
+  beforeEach(() => seed(`games/${CODE}`, room({ phase: 'bidding' })))
+
+  it('the host writes the view; any signed-in phone reads it; nobody else does', async () => {
+    await assertSucceeds(set(ref(as('host'), `spectate/${CODE}/view`), view()))
+    await assertSucceeds(get(ref(as('stranger'), `spectate/${CODE}`)))
+    await assertSucceeds(set(ref(as('host'), `spectate/${CODE}/view`), view({
+      variant: 'base', timerEndsAt: Date.now() + 5000, log: ['Ann bid 3'], result: { title: 'Ann wins', detail: 'By a skull', lines: ['One', 'Two'] },
+      seats: { s0: { name: 'Ann', won: true, role: 'Imp', side: 'Evil', out: true, bot: true } }, order: ['s0'],
+    })))
+    await assertFails(get(ref(anon(), `spectate/${CODE}`)))
+    await assertFails(set(ref(anon(), `spectate/${CODE}/view`), view()))
+    await assertFails(get(ref(as('stranger'), 'spectate')))
+  })
+  it('refuses a view that is not the shape: extra fields, a player id for a seat, long text, no room', async () => {
+    const db = as('host')
+    const at = `spectate/${CODE}/view`
+    await assertFails(set(ref(db, at), view({ players: { p1: { role: 'imp' } } })))
+    await assertFails(set(ref(db, at), view({ seats: { s0: { name: 'Ann', hand: ['skull'] } } })))
+    await assertFails(set(ref(db, at), view({ seats: { p1: { name: 'Ann' } } })))
+    await assertFails(set(ref(db, at), view({ seats: { s0: { name: '' } } })))
+    await assertFails(set(ref(db, at), view({ order: ['p1'] })))
+    await assertFails(set(ref(db, at), view({ turn: 'p1' })))
+    await assertFails(set(ref(db, at), view({ v: 2 })))
+    await assertFails(set(ref(db, at), view({ game: 'chess' })))
+    await assertFails(set(ref(db, at), view({ status: 'x'.repeat(161) })))
+    await assertFails(set(ref(db, at), view({ log: ['x'.repeat(161)] })))
+    await assertFails(set(ref(db, at), view({ result: { detail: 'no title' } })))
+    await assertFails(set(ref(db, at), view({ at: Date.now() + 10 * 60_000 })))
+    await assertFails(set(ref(db, at), { v: 1, game: 'skull' }))
+    await assertFails(set(ref(db, 'spectate/abc/view'), view()))
+    await assertFails(set(ref(db, 'spectate/ZZZZ22/view'), view()))
+    await assertFails(set(ref(db, `spectate/${CODE}/other`), 1))
+  })
+  it('a watcher marks only themselves, and only in a room that exists', async () => {
+    await assertSucceeds(set(ref(as('w1'), `spectate/${CODE}/watchers/w1`), Date.now()))
+    await assertSucceeds(remove(ref(as('w1'), `spectate/${CODE}/watchers/w1`)))
+    await assertFails(set(ref(as('w1'), `spectate/${CODE}/watchers/w2`), Date.now()))
+    await assertFails(set(ref(as('w1'), `spectate/${CODE}/watchers/w1`), { name: 'W' }))
+    await assertFails(set(ref(as('w1'), 'spectate/ZZZZ22/watchers/w1'), Date.now()))
+    await assertFails(set(ref(anon(), `spectate/${CODE}/watchers/w1`), Date.now()))
+    // While anything else is in the node. (The last entry can go with the node itself, which any signed-in phone may delete: the room close needs that.)
+    await seed(`spectate/${CODE}`, { view: view(), watchers: { w2: 5 } })
+    await assertFails(remove(ref(as('w1'), `spectate/${CODE}/watchers/w2`)))
+  })
+  it('the host clears the view, turns watching off (the whole node goes) and closes the room with it', async () => {
+    await seed(`spectate/${CODE}`, { view: view(), watchers: { w1: 5 } })
+    await assertSucceeds(set(ref(as('host'), `spectate/${CODE}/view`), null))
+    await assertSucceeds(update(ref(as('host'), `games/${CODE}`), { watch: false }))
+    await assertSucceeds(remove(ref(as('host'), `spectate/${CODE}`)))
+    await seed(`spectate/${CODE}`, { view: view(), watchers: { w1: 5 } })
+    await assertSucceeds(update(ref(as('host')), { [`games/${CODE}`]: null, [`talk/${CODE}`]: null, [`openRooms/${CODE}`]: null, [`spectate/${CODE}`]: null }))
+  })
+  it('open rooms: a started room keeps its entry, marked live', async () => {
+    const entry = { game: 'botc', host: 'Ann', players: 5, at: 1 }
+    await assertSucceeds(set(ref(as('host'), `openRooms/${CODE}`), { ...entry, live: true }))
+    await assertFails(set(ref(as('host'), `openRooms/${CODE}`), { ...entry, live: 'yes' }))
+  })
+})

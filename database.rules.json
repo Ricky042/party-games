@@ -44,9 +44,127 @@
       ".read": "auth != null",
       "$roomCode": {
         ".write": "auth != null",
-        ".validate": "$roomCode.matches(/^[A-HJ-NP-Z2-9]{6}$/) && newData.hasChildren(['game', 'host', 'players', 'at']) && newData.child('game').isString() && newData.child('game').val().length <= 32 && newData.child('host').isString() && newData.child('host').val().length <= 40 && newData.child('players').isNumber() && newData.child('at').isNumber() && (!newData.child('max').exists() || newData.child('max').isNumber()) && (!newData.child('script').exists() || (newData.child('script').isString() && newData.child('script').val().length <= 32))",
+        ".validate": "$roomCode.matches(/^[A-HJ-NP-Z2-9]{6}$/) && newData.hasChildren(['game', 'host', 'players', 'at']) && newData.child('game').isString() && newData.child('game').val().length <= 32 && newData.child('host').isString() && newData.child('host').val().length <= 40 && newData.child('players').isNumber() && newData.child('at').isNumber() && (!newData.child('max').exists() || newData.child('max').isNumber()) && (!newData.child('script').exists() || (newData.child('script').isString() && newData.child('script').val().length <= 32)) && (!newData.child('live').exists() || newData.child('live').val() === true)",
         "$other": {
-          ".validate": "$other === 'game' || $other === 'script' || $other === 'host' || $other === 'players' || $other === 'max' || $other === 'at'"
+          ".validate": "$other === 'game' || $other === 'script' || $other === 'host' || $other === 'players' || $other === 'max' || $other === 'at' || $other === 'live'"
+        }
+      }
+    },
+    "spectate": {
+      "$roomCode": {
+        ".read": "auth != null",
+        ".write": "auth != null && !newData.exists()",
+        ".validate": "$roomCode.matches(/^[A-HJ-NP-Z2-9]{6}$/)",
+        "view": {
+          ".write": "auth != null",
+          ".validate": "newData.hasChildren(['v', 'game', 'phase', 'status', 'at', 'seats', 'order']) && root.child('games').child($roomCode).exists()",
+          "v": {
+            ".validate": "newData.val() === 1"
+          },
+          "game": {
+            ".validate": "newData.isString() && newData.val().matches(/^(botc|fakeArtist|skull|whatOnEarth|spyfall|twoRooms|harmonies|duel|dc|dcRework|dcOrigins|lotr)$/)"
+          },
+          "variant": {
+            ".validate": "newData.isString() && newData.val().length <= 32"
+          },
+          "phase": {
+            ".validate": "newData.isString() && newData.val().length <= 24"
+          },
+          "status": {
+            ".validate": "newData.isString() && newData.val().length <= 160"
+          },
+          "at": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+          },
+          "seats": {
+            "$seat": {
+              ".validate": "$seat.matches(/^s[0-9]{1,2}$/) && newData.hasChildren(['name'])",
+              "name": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
+              },
+              "host": {
+                ".validate": "newData.val() === true"
+              },
+              "away": {
+                ".validate": "newData.val() === true"
+              },
+              "bot": {
+                ".validate": "newData.val() === true"
+              },
+              "out": {
+                ".validate": "newData.val() === true"
+              },
+              "won": {
+                ".validate": "newData.val() === true"
+              },
+              "score": {
+                ".validate": "newData.isNumber()"
+              },
+              "side": {
+                ".validate": "newData.isString() && newData.val().length <= 40"
+              },
+              "note": {
+                ".validate": "newData.isString() && newData.val().length <= 160"
+              },
+              "role": {
+                ".validate": "newData.isString() && newData.val().length <= 40"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "order": {
+            "$i": {
+              ".validate": "newData.isString() && newData.val().matches(/^s[0-9]{1,2}$/)"
+            }
+          },
+          "turn": {
+            ".validate": "newData.isString() && newData.val().matches(/^s[0-9]{1,2}$/)"
+          },
+          "round": {
+            ".validate": "newData.isNumber()"
+          },
+          "timerEndsAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "log": {
+            "$i": {
+              ".validate": "newData.isString() && newData.val().length <= 160"
+            }
+          },
+          "result": {
+            ".validate": "newData.hasChildren(['title'])",
+            "title": {
+              ".validate": "newData.isString() && newData.val().length <= 160"
+            },
+            "detail": {
+              ".validate": "newData.isString() && newData.val().length <= 300"
+            },
+            "lines": {
+              "$i": {
+                ".validate": "newData.isString() && newData.val().length <= 160"
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "board": {
+            ".validate": true
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "watchers": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.isNumber() && root.child('games').child($roomCode).exists()"
+          }
+        },
+        "$other": {
+          ".validate": false
         }
       }
     },

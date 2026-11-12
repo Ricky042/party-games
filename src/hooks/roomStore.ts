@@ -11,9 +11,9 @@ export function gamesRef(roomCode: string) {
   return ref(db, `games/${roomCode}`)
 }
 
-/** Delete a room and its table talk (`talk/{code}`, kept beside it) in one write. */
+/** Delete a room and what is kept beside it (its table talk, its Open rooms entry, its watchers' view) in one write. */
 export function removeRoom(roomCode: string): Promise<void> {
-  return update(ref(db), { [`games/${roomCode}`]: null, [`talk/${roomCode}`]: null, [`openRooms/${roomCode}`]: null })
+  return update(ref(db), { [`games/${roomCode}`]: null, [`talk/${roomCode}`]: null, [`openRooms/${roomCode}`]: null, [`spectate/${roomCode}`]: null })
 }
 
 // generateRoomCode() has no collision check of its own — with 33^6 ≈ 1.3B possible codes a
@@ -44,7 +44,7 @@ export async function sweepEmptyRooms() {
     const snap  = await get(idleQ)
     if (!snap.exists()) return
     const deletions: Record<string, null> = {}
-    snap.forEach(child => { if (shouldCloseRoom(child.val() as Room, now)) { deletions[`games/${child.key}`] = null; deletions[`talk/${child.key}`] = null; deletions[`openRooms/${child.key}`] = null } })
+    snap.forEach(child => { if (shouldCloseRoom(child.val() as Room, now)) { deletions[`games/${child.key}`] = null; deletions[`talk/${child.key}`] = null; deletions[`openRooms/${child.key}`] = null; deletions[`spectate/${child.key}`] = null } })
     if (Object.keys(deletions).length) await update(ref(db), deletions)
   } catch { /* non-critical */ }
 }
