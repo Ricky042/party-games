@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildErrorEntry } from './errorReport'
+import { buildErrorEntry } from './errorEntry'
 
 describe('buildErrorEntry', () => {
   it('cuts long text, drops the query from the page and omits what is absent', () => {

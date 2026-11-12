@@ -1,0 +1,95 @@
+// The DC simulator's command line (#113):
+//   npm run sim -- --set dc --players 3 --games 500 --seed 1 --policy random --json sim-out/out.json
+// --set: dc (the base set) | base | bn | bnPrinted | wol | jld | rework | origins | all
+// --players: a count, or a range (2-5) dealt in turn; --draft on|off (the base set's hero draft);
+// --check-every N: the Firebase round trip checked every N moves (1: every move; 0: never; default 10; the other
+// invariants are checked after every move). Prints a table; --json writes every number and every repro.
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
+import { metricsOf, type Metrics } from './metrics'
+import { RANDOM } from './policies/random'
+import { runGame, type GameRecord } from './runGame'
+import { PLAYERS, SET_KEYS, setKeyOf, type SetKey } from './setups'
+import type { Bot } from './types'
+
+const POLICIES: Record<string, Bot> = { random: RANDOM }
+
+function args(argv: string[]): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]
+    if (!a.startsWith('--')) continue
+    const [k, v] = a.slice(2).split('=')
+    out[k] = v ?? (argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[++i] : 'true')
+  }
+  return out
+}
+
+function die(msg: string): never { console.error(msg); process.exit(2) }
+
+const a = args(process.argv.slice(2))
+const setName = a.set ?? 'dc'
+const sets: SetKey[] = setName === 'all' ? [...SET_KEYS] : [setKeyOf(setName) ?? die(`unknown set ${setName}: ${['dc', ...SET_KEYS, 'all'].join(' | ')}`)]
+const games = Number(a.games ?? 100)
+const seed = Number(a.seed ?? 1)
+const bots = (a.policy ?? 'random').split(',').map(n => POLICIES[n] ?? die(`unknown policy ${n}: ${Object.keys(POLICIES).join(' | ')}`))
+const checkEvery = Number(a['check-every'] ?? 10)
+const draft = a.draft === undefined ? undefined : a.draft === 'on' || a.draft === 'true'
+function playersFor(set: SetKey): number[] {
+  const [lo, hi] = PLAYERS[set]
+  const spec = a.players ?? '3'
+  const [x, y] = spec.split('-').map(Number)
+  const range = y ? [x, y] : [x, x]
+  if (!(range[0] >= lo && range[1] <= hi && range[0] <= range[1])) die(`${set} seats ${lo} to ${hi} players, not ${spec}`)
+  return Array.from({ length: range[1] - range[0] + 1 }, (_, i) => range[0] + i)
+}
+
+const pct = (x: number) => `${(100 * x).toFixed(1)}%`
+const f1 = (x: number) => x.toFixed(1)
+const pad = (s: string | number, n: number) => String(s).padEnd(n)
+const lpad = (s: string | number, n: number) => String(s).padStart(n)
+
+function print(set: SetKey, m: Metrics, secs: number) {
+  console.log(`\n== ${set}: ${m.games} games in ${secs.toFixed(1)} s (${(m.games / secs).toFixed(1)} games/s), ${m.finished} finished`)
+  console.log(`ends: ${Object.entries(m.endReasons).map(([k, v]) => `${k} ${v}`).join(' · ')}`)
+  if (Object.keys(m.issues).length) console.log(`ISSUES: ${Object.entries(m.issues).map(([k, v]) => `${k} ${v}`).join(' · ')}`)
+  console.log(`turns each ${f1(m.turnsEach.avg)} (${f1(m.turnsEach.min)}–${f1(m.turnsEach.max)}) · moves ${f1(m.movesAvg)} · winner ${f1(m.winnerVpAvg)} VP · spread ${f1(m.vpSpreadAvg)}`)
+  console.log(`by seat: ${m.bySeat.map((r, i) => `${i + 1}: ${pct(r.winRate)}`).join('  ')}`)
+  if (Object.keys(m.byPolicy).length > 1) console.log(`by policy: ${Object.entries(m.byPolicy).map(([k, r]) => `${k} ${pct(r.winRate)}`).join('  ')}`)
+  const heroes = Object.entries(m.byHero).sort((x, y) => y[1].winRate - x[1].winRate)
+  if (heroes.length > 1) {
+    console.log('hero'.padEnd(26) + lpad('games', 7) + lpad('win', 8))
+    for (const [h, r] of heroes) console.log(pad(h, 26) + lpad(r.games, 7) + lpad(pct(r.winRate), 8))
+  }
+  const cards = Object.entries(m.cards).filter(([, c]) => c.offered >= 5).sort((x, y) => y[1].ownerWinRate - x[1].ownerWinRate)
+  if (cards.length) {
+    const head = 'card'.padEnd(26) + lpad('offered', 8) + lpad('bought', 8) + lpad('buy%', 8) + lpad('own win', 9) + lpad('turn', 6)
+    const line = ([id, c]: [string, Metrics['cards'][string]]) => pad(id, 26) + lpad(c.offered, 8) + lpad(c.bought, 8) + lpad(pct(c.buyRate), 8) + lpad(pct(c.ownerWinRate), 9) + lpad(f1(c.avgTurnBought), 6)
+    console.log(`cards by owner win rate (offered 5+), top and bottom ${Math.min(10, cards.length)}:`)
+    console.log(head)
+    for (const c of cards.slice(0, 10)) console.log(line(c))
+    if (cards.length > 20) console.log('…')
+    for (const c of cards.slice(Math.max(10, cards.length - 10))) console.log(line(c))
+  }
+}
+
+const out: Record<string, { metrics: Metrics; seconds: number; repros: GameRecord['issues'] }> = {}
+for (const set of sets) {
+  const counts = playersFor(set)
+  const records: GameRecord[] = []
+  const t0 = performance.now()
+  for (let g = 0; g < games; g++) {
+    records.push(runGame({ set, players: counts[g % counts.length], seed, game: g, bots, roundTripEvery: checkEvery, setup: draft === undefined ? {} : { draft } }))
+  }
+  const secs = (performance.now() - t0) / 1000
+  const m = metricsOf(records)
+  print(set, m, secs)
+  const repros = records.flatMap(r => r.issues)
+  for (const i of repros.slice(0, 5)) console.log(`  repro: ${i.kind} · ${i.set} ${i.players}p --seed ${i.seed} game ${i.game} (deal seed ${i.dealSeed}) move ${i.move}: ${i.message}`)
+  out[set] = { metrics: m, seconds: secs, repros }
+}
+if (a.json) {
+  mkdirSync(dirname(a.json), { recursive: true })
+  writeFileSync(a.json, JSON.stringify({ args: a, sets: out }, null, 2))
+  console.log(`\nwrote ${a.json}`)
+}
