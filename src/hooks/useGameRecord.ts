@@ -4,16 +4,22 @@
 // device-id stats into the history (records/migrate.ts).
 // WinScreen still writes the old stats too (saveGameRecord, saveDevice) until the new rules are deployed and the
 // migration has run.
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { currentUid } from '../firebase'
-import { saveRecord } from '../utils/historyStore'
+import { loadMyHistory, saveRecord } from '../utils/historyStore'
+import { getGame } from '../design/games'
+import { recapText, summarizeByGame } from '../utils/records/profileStats'
 import { roomRecord } from '../utils/records/fromRoom'
 import { migrateLegacyStats } from '../utils/records/migrate'
 import type { useGame } from './useGame'
 
 type GameHook = ReturnType<typeof useGame>
 
-export function useGameRecord(game: Pick<GameHook, 'room' | 'myPlayerId' | 'isSoloMode'>) {
+export interface Recap { id: string; message: string; detail: string }
+
+/** Files this phone's record, and returns a recap once it's saved (shown for a few seconds by App). */
+export function useGameRecord(game: Pick<GameHook, 'room' | 'myPlayerId' | 'isSoloMode'>): { recap: Recap | null; clearRecap: () => void } {
+  const [recap, setRecap] = useState<Recap | null>(null)
   useEffect(() => { void migrateLegacyStats() }, [])
 
   const savedRef = useRef('')
@@ -28,6 +34,15 @@ export function useGameRecord(game: Pick<GameHook, 'room' | 'myPlayerId' | 'isSo
     const made = roomRecord(room as Parameters<typeof roomRecord>[0], myPlayerId, isSoloMode)
     if (!made || made.id !== recId) return
     savedRef.current = recId
-    saveRecord(uid, made.id, made.rec).catch(() => {})
+    const { id, rec } = made
+    saveRecord(uid, id, rec)
+      .then(() => loadMyHistory(uid))
+      .then(all => {
+        if (!all[id]) return // the save was refused or hasn't landed: say nothing rather than claim it
+        const line = summarizeByGame(all).find(l => l.game === rec.game)
+        setRecap({ id, ...recapText(getGame(rec.game)?.shortName ?? rec.game, line, rec.result) })
+      })
+      .catch(() => {})
   }, [recId, isSoloMode, seated, myPlayerId, room])
+  return { recap, clearRecap: () => setRecap(null) }
 }

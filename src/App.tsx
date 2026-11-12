@@ -20,7 +20,7 @@ import { NightScreen }              from './screens/NightScreen'
 import { DayScreen }                from './screens/DayScreen'
 import { WinScreen }                from './screens/WinScreen'
 import { SoloSwitcher }             from './components/SoloSwitcher'
-import { Screen, ErrorState }       from './design/components'
+import { Screen, ErrorState, Toast } from './design/components'
 import { C, T }                     from './design/tokens'
 import { GameThemeProvider }        from './design/theme'
 import type { ThemeSkyPhase }       from './design/theme'
@@ -113,7 +113,7 @@ function useBackGuard(active: boolean) {
 
 export default function App() {
   const game = useGame()
-  useGameRecord(game)
+  const { recap, clearRecap } = useGameRecord(game)
   const executing = useExecutionMoment(game)
   const { flavor, lightsDown, skyPhase } = themeFor(game, !!executing)
   // The top strip shows the room code during a game (lobbies show it large already; solo test rooms aren't joinable).
@@ -136,6 +136,11 @@ export default function App() {
             </ErrorBoundary>
           </ListingContext.Provider>
           <HostAwayBar game={game} />
+          {recap && (
+            <div style={{ position: 'fixed', top: 'calc(8px + var(--pg-safe-top, env(safe-area-inset-top, 0px)))', left: 12, right: 12, zIndex: 45, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
+              <Toast key={recap.id} message={recap.message} detail={recap.detail} icon="check" duration={4500} onDone={clearRecap} />
+            </div>
+          )}
           <UpdateNotice />
         </AwayContext.Provider>
       </RoomCodeContext.Provider>

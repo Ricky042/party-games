@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { everyoneSummary, recentGames, resultWord, shortDate, summarizeByGame } from './profileStats'
+import { everyoneSummary, recapText, recentGames, resultWord, shortDate, summarizeByGame } from './profileStats'
 import type { GameRecordV1 } from './types'
 
 const rec = (game: GameRecordV1['game'], result: GameRecordV1['result'], at: number): GameRecordV1 => ({
@@ -31,5 +31,11 @@ describe('profile stats', () => {
     const now = new Date(2026, 10, 13).getTime()
     expect(shortDate(new Date(2026, 10, 3).getTime(), now)).toBe('3 Nov')
     expect(shortDate(new Date(2025, 10, 3).getTime(), now)).toBe('3 Nov 2025')
+  })
+  it('the recap says what was saved and the running record', () => {
+    const l = summarizeByGame(mine)[0]
+    expect(recapText('Skull', l, 'win')).toEqual({ message: 'Saved: you won', detail: 'Skull: 2 games, 1 won' })
+    expect(recapText('Skull', undefined, 'none')).toEqual({ message: 'Saved to your record', detail: 'Skull' })
+    expect(recapText('Skull', { ...l, games: 1, wins: 0 }, 'loss').detail).toBe('Skull: 1 game')
   })
 })

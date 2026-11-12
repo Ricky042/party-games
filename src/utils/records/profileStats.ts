@@ -65,3 +65,11 @@ export function shortDate(at: number, now: number = Date.now()): string {
   const month = d.toLocaleString('en-GB', { month: 'short' })
   return d.getFullYear() === new Date(now).getFullYear() ? `${d.getDate()} ${month}` : `${d.getDate()} ${month} ${d.getFullYear()}`
 }
+
+/** The recap shown when a game has been saved: what was saved and the running record for that game. */
+export function recapText(gameName: string, line: GameLine | undefined, result: string): { message: string; detail: string } {
+  const message = result === 'win' ? 'Saved: you won' : result === 'loss' ? 'Saved: you lost' : result === 'draw' ? 'Saved: a draw' : 'Saved to your record'
+  if (!line) return { message, detail: gameName }
+  const won = line.wins ? `, ${line.wins} won` : ''
+  return { message, detail: `${gameName}: ${line.games} ${line.games === 1 ? 'game' : 'games'}${won}` }
+}
