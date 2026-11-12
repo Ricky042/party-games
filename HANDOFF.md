@@ -75,3 +75,11 @@ Issues #99 Infamy (rules `docs/games/infamy.md`, brief `docs/briefs/infamy.md`);
   (#311); majors (Firebase 13, React 19, Vite 8, Tailwind 4, TypeScript 7, ESLint 10) each on their own branch (#243, #250).
 - **Clean-up:** unused `SeatingOval` pool modes (#126); one known `exhaustive-deps` warning in `DayScreen.tsx` (#70);
   retired `claude/issue-*` branches on GitHub; `Claude outputs/` and `SKILLFRONTEND.md` are untracked in the repo root.
+
+## Chat starters (one chat per piece; Claude says when to switch)
+
+1. **Spectating:** "Build spectating from docs/spectate-leaderboards-plan.md (rulings at the end). Send the building to Fable agents. Start with the public view and its no-leak test for every game, then rules, mirror, the Watch entry (Join and Open rooms), the eye chip."
+2. **Elo leaderboards:** "Build the Elo leaderboards from docs/spectate-leaderboards-plan.md, starting with the pure Elo and ranking functions and tests, then the host stamp results. Stop before anything that needs the Firebase service account and ask me."
+3. **Simulator runs (#113):** "Run the DC simulator for the base set and War of Light (1000 games, 2 to 4 players, --report) and write what it finds into each set's doc, outliers only. Don't change cards."
+4. **Tutorials (#96):** "Build the TutorialHost refactor from docs/tutorials.md with LOTR and DC ported. I do no design briefs: you design it."
+5. **Phone check:** "I played a game on my phones: [what I saw: the recap, the You sheet, the connection bar]. Fix what's wrong."
