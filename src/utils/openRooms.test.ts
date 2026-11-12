@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { deadReason, joinable, listOpenRooms, listingMax, listingState, openRoomEntry, openedAgo, seatsText } from './openRooms'
+import { deadReason, joinable, listable, listOpenRooms, listingMax, listingState, openRoomEntry, openedAgo, seatsText } from './openRooms'
 import type { Room } from './roomSeats'
 
 const lobby = (extra: Partial<Room & { open: number | null; script: string }> = {}) => ({
@@ -65,5 +65,34 @@ describe('open rooms', () => {
     expect(openedAgo(0, 30_000)).toBe('just now')
     expect(openedAgo(0, 5 * 60_000)).toBe('5 min ago')
     expect(openedAgo(0, 125 * 60_000)).toBe('2 h ago')
+  })
+})
+
+describe('open rooms: a started game stays on the list, to watch', () => {
+  const started = (over: Partial<Room> = {}): Room => ({
+    phase: 'playing', live: 500, players: { a: { id: 'a', name: 'Ann', isHost: true }, b: { id: 'b', name: 'Bo' } }, ...over,
+  } as Room)
+  it('is listed as live, with the time it was first listed', () => {
+    expect(openRoomEntry(started(), 'skull', 6)).toEqual({ game: 'skull', host: 'Ann', players: 2, at: 500, max: 6, live: true })
+  })
+  it('is not listed once the host turns watching off, in a solo room, or if it was never listed', () => {
+    expect(openRoomEntry(started({ watch: false }), 'skull')).toBeNull()
+    expect(openRoomEntry(started({ solo: true }), 'skull')).toBeNull()
+    expect(openRoomEntry(started({ live: null }), 'skull')).toBeNull()
+    expect(openRoomEntry(started({ live: null, open: 400 }), 'skull')).toBeNull()
+  })
+  it('back in its lobby it is listed only if the host lists it again', () => {
+    expect(openRoomEntry(started({ phase: 'lobby' }), 'skull')).toBeNull()
+    expect(openRoomEntry(started({ phase: 'lobby', open: 900 }), 'skull')).toEqual({ game: 'skull', host: 'Ann', players: 2, at: 900 })
+  })
+  it('the list keeps it apart: never full, never joinable, shown', () => {
+    const rooms = listOpenRooms({
+      AAAAAA: { game: 'skull', host: 'Ann', players: 6, max: 6, at: 3, live: true },
+      BBBBBB: { game: 'skull', host: 'Bo', players: 6, max: 6, at: 2 },
+      CCCCCC: { game: 'skull', host: 'Cy', players: 2, max: 6, at: 1 },
+    })
+    expect(rooms.map(r => [r.code, !!r.live, !!r.full])).toEqual([['AAAAAA', true, false], ['BBBBBB', false, true], ['CCCCCC', false, false]])
+    expect(joinable(rooms).map(r => r.code)).toEqual(['CCCCCC'])
+    expect(listable(rooms).map(r => r.code)).toEqual(['AAAAAA', 'CCCCCC'])
   })
 })

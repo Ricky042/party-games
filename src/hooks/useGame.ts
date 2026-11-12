@@ -15,6 +15,8 @@ import { normalizeWOEGame } from './normalize'
 import { useDcTalk } from './useDcTalk'
 import { publishOpenRoom, unpublishOpenRoom } from './openRoomsStore'
 import { listingMax, openRoomEntry } from '../utils/openRooms'
+import { useWatcherCount } from './spectateStore'
+import { useSpectateMirror } from './useSpectateMirror'
 import { SOLO_NAMES, gamesRef, removeRoom, generateUniqueRoomCode, cleanupStaleRooms, sweepEmptyRooms, clearOrphanSoloRoom, loadSoloIds, clearSoloStorage, flattenForFirebase } from './roomStore'
 
 // One hook for every game: it follows the room in Firebase and hands each screen the state and the room actions
@@ -526,9 +528,18 @@ export function useGame() {
   }, [roomCode, myPlayerId, isSoloMode])
 
   // ── Full state write ──────────────────────────────────────────────────────────
+  // Clocktower's start replaces the whole room, so what the room keeps beside the game is carried over: the host's
+  // watching switch, and a listed lobby staying on the list to be watched (`live`, see below).
+  const roomRef = useRef(room)
+  roomRef.current = room
   const setGame = useCallback(async (state: GameState) => {
     if (!roomCode) return
-    await set(gamesRef(roomCode), state)
+    const was = roomRef.current
+    const keep: Record<string, unknown> = {}
+    if (was?.watch === false) keep.watch = false
+    const listed = was?.live ?? was?.open
+    if (listed && state.phase !== 'lobby') keep.live = listed
+    await set(gamesRef(roomCode), { ...state, ...keep })
   }, [roomCode])
 
   // ── Open rooms: the host keeps the lobby's entry in the list while it's listed ─────────────────────────
@@ -551,11 +562,30 @@ export function useGame() {
     return onValue(ref(db, '.info/connected'), snap => { if (snap.val() === true) publishOpenRoom(roomCode, entry) })
   }, [roomCode, openEntryJson])
 
-  // Listing ends when the game starts: the switch is off again for the next lobby.
+  // Listing ends when the game starts: the switch is off again for the next lobby. The started game stays on the list
+  // to be watched (`live` holds when it was listed) until it is back in its lobby.
   const staleListing = amRoomHost && !!room?.open && room.phase !== 'lobby'
+  const listedAt = room?.open ?? null
   useEffect(() => {
-    if (staleListing && roomCode) update(gamesRef(roomCode), { open: null }).catch(() => {})
-  }, [staleListing, roomCode])
+    if (staleListing && roomCode && listedAt) update(gamesRef(roomCode), { open: null, live: listedAt }).catch(() => {})
+  }, [staleListing, roomCode, listedAt])
+  const staleLive = amRoomHost && !!room?.live && room.phase === 'lobby'
+  useEffect(() => {
+    if (staleLive && roomCode) update(gamesRef(roomCode), { live: null }).catch(() => {})
+  }, [staleLive, roomCode])
+
+  // ── Watching (docs/spectate-leaderboards-plan.md) ─────────────────────────────────────────────────────
+  // On unless the host turns it off. Every phone in a started game counts the watchers (the eye chip); the phone
+  // that runs the room writes them the public view, only while there is one.
+  const watchOff = room?.watch === false
+  const watchers = useWatcherCount(roomCode, present && !watchOff && !!room && room.phase !== 'lobby')
+  const runsRoom = !!room && (isSoloMode || !!room.players?.[myPlayerId]?.isHost)
+  useSpectateMirror(roomCode, runsRoom, openKey, states, watchOff, watchers)
+  /** The host turns watching off, or back on. */
+  const setRoomWatch = useCallback(async (on: boolean) => {
+    if (!roomCode) return
+    await update(gamesRef(roomCode), { watch: on ? null : false })
+  }, [roomCode])
 
   // The game record's stamp (docs/phase1-plan.md): when the game first ends the host writes `rec: { id, at }` on the room,
   // so every phone files its record under one id (useGameRecord), and clears it once play resumes. The ref stops a
@@ -621,7 +651,7 @@ export function useGame() {
     setError, setRoomClosed,
     createGame, createSoloGame, createFAGame, createSkullGame, createWOEGame, createWOESoloGame,
     createSpyfallGame, createSpyfallSoloGame, createTRBGame, createTRBSoloGame, joinGame, leaveGame, closeRoom,
-    room, setRoomOpen, seatChoice, dismissSeatChoice: () => setSeatChoice(null), claimSeat, joinLate, takeOverHost,
+    room, setRoomOpen, watchers, watchOff, setRoomWatch, seatChoice, dismissSeatChoice: () => setSeatChoice(null), claimSeat, joinLate, takeOverHost,
     rejoinOffer, dismissRejoinOffer: () => { clearLastRoom(); setRejoinOffer(null) },
     setGame, updateGame, updateRoom, switchSoloPlayer,
     faGameState, faMyPlayer, faAmHost,

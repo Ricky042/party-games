@@ -27,6 +27,10 @@ export interface Room {
   createdAt?: number
   /** when the host listed the lobby in Open rooms (absent when not listed) */
   open?: number | null
+  /** a started game that was listed when it began: it stays in Open rooms, to watch (holds when it was listed) */
+  live?: number | null
+  /** false once the host has turned watching off; absent (watching is on) otherwise */
+  watch?: boolean | null
 }
 
 /** A phone has to be away this long before others are offered the host's seat. */

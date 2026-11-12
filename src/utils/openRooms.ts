@@ -15,6 +15,8 @@ export interface OpenRoom {
   max?: number
   /** when the host listed it */
   at: number
+  /** the game has started: the room can't be joined from the list, but it can be watched */
+  live?: true
 }
 
 /** A listed lobby as the list reads it. `full`: every seat is taken, so it's off the list until one frees. */
@@ -33,11 +35,15 @@ export function listingMax(game: string, joinMax?: number): number | undefined {
 
 /** What the host's phone should keep at `openRooms/<code>`, or null when the room shouldn't be listed. */
 export function openRoomEntry(room: Room & { script?: string }, game: string, max?: number): OpenRoom | null {
-  if (!room.open || room.phase !== 'lobby' || room.solo) return null
+  // a started game stays on the list, to watch, if it was listed when it began and the host hasn't turned watching off
+  const live = !!room.live && room.phase !== 'lobby' && room.watch !== false
+  const listed = live ? room.live : room.phase === 'lobby' ? room.open : null
+  if (!listed || room.solo) return null
   const seats = Object.values(room.players ?? {})
   const host = seats.find(p => p.isHost)
   if (!host) return null
-  const entry: OpenRoom = { game, host: host.name, players: seats.length, at: room.open }
+  const entry: OpenRoom = { game, host: host.name, players: seats.length, at: listed }
+  if (live) entry.live = true
   if (room.script) entry.script = room.script
   if (max) entry.max = max
   return entry
@@ -60,14 +66,20 @@ export function listOpenRooms(raw: unknown): ListedRoom[] {
     const r: ListedRoom = { code, game: v.game, host: v.host, players: v.players, at: v.at }
     if (v.max) r.max = v.max
     if (v.script) r.script = v.script
-    if (v.max && v.players >= v.max) r.full = true
+    if (v.live === true) r.live = true
+    else if (v.max && v.players >= v.max) r.full = true
     out.push(r)
   }
   return out.sort((a, b) => b.at - a.at)
 }
 
-/** The rooms someone can join: not full. */
-export const joinable = (rooms: ListedRoom[]): ListedRoom[] => rooms.filter(r => !r.full)
+/** The rooms someone can join: in their lobby, not full. */
+export const joinable = (rooms: ListedRoom[]): ListedRoom[] => rooms.filter(r => !r.full && !r.live)
+/** The rooms the list shows: those to join, and the started ones to watch. */
+export const listable = (rooms: ListedRoom[]): ListedRoom[] => rooms.filter(r => !r.full)
+
+/** "5 playing" */
+export const playingText = (players: number): string => `${players} playing`
 
 /** "6 of 15", or "3 joined" where the game has no limit. */
 export function seatsText(players: number, max?: number): string {
