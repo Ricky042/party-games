@@ -37,7 +37,51 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 310, date: '2026-11-11', subject: 'War of Light: the whole-set rework built: Devour, Resurrect, Dredge, Tithe, Black Lantern cards with Evolve (#310)',
+    decision: 326, date: '2026-11-13', subject: 'The app grows up: sign-in and locked rules, game records, the You sheet, the recap, the reconnect bar, lazy games, the DC simulator (#320 to #326)',
+    changes: [
+      {
+        title: 'The You sheet',
+        was: 'Clocktower had a stats sheet buried under Development tools; every other game left no trace, and nobody could see their own record.',
+        what: 'A round You button at the top-right of Home opens your name, a line per game (games, wins, rate after 5), your 15 latest games, Clocktower in depth, and for a developer everyone’s games. Each player sees only their own history.',
+        tries: [],
+        links: [
+          { label: 'With games', href: '#/app-lab', look: 'The App lab’s “The You sheet”, With games: Clocktower 3, Skull 3, Duel 2 and so on, each with its win rate or “rate after 5”, then recent games newest first. Clocktower in depth is a button at the bottom.' },
+          { label: 'New player and error looks', href: '#/app-lab', look: 'Same section: New player shows “No games yet”; Couldn’t load shows the error with Try again; Loading shows Loading.' },
+          { label: 'Developer view', href: '#/app-lab', look: 'Same section, Developer (everyone): an extra button opens everyone’s games, counted once per game, with the latest across everyone. A normal player never gets that button.' },
+        ],
+      },
+      {
+        title: 'The recap after a game',
+        was: 'The end screens showed the result and nothing about your running record.',
+        what: 'Once your phone has saved the game’s record, a card at the top says what was saved and your record for that game. It shows nothing if the save was refused.',
+        tries: [],
+        links: [{ label: 'Recap card', href: '#/app-lab', look: 'App lab › The recap after a game: You won, You lost, A draw and No winner (Two Rooms). The card shows for 4.5 s at the very top, then goes.' }],
+      },
+      {
+        title: 'The reconnect bar',
+        was: 'A phone that lost its connection said nothing; it just stopped updating.',
+        what: 'After 3 s offline a bar under the top strip says “Connection lost. Reconnecting…”; when the link returns it says “Reconnected” for 2.5 s. A shorter blip is silent.',
+        tries: [],
+        links: [{ label: 'Connection bar', href: '#/app-lab', look: 'App lab › Connection: Connection lost, then Reconnected. It sits under where the top strip is and never over the action tray. For the real thing, create a Skull room and put the phone in aeroplane mode for a few seconds.' }],
+      },
+      {
+        title: 'Errors and loading',
+        was: 'A crash in a game’s screens left a blank page.',
+        what: 'Each game’s screens load on demand, with a Loading look while they download and a “Something broke / Reload” screen if one fails.',
+        tries: [],
+        links: [{ label: 'Error and loading looks', href: '#/app-lab', look: 'App lab › Errors and loading: Something broke, and Loading a game.' }],
+      },
+      {
+        title: 'The DC simulator',
+        was: 'No way to see how the DC sets play out without playing them.',
+        what: 'Bots (random, greedy, heuristic) play whole seeded games of the base set and War of Light; it reports rates by seat, hero and card and flags outliers only when both smart bots agree. Greedy buys the Super-Villain whenever it can, so War of Light games end. It never changes a card.',
+        tries: [],
+        links: [{ label: 'Run the simulator here', href: '#/app-lab', look: 'App lab › DC simulator: pick base or wol, greedy, 30 games, Run. Games end on Super-Villains; see wins by seat and hero. The full 1000-game two-policy run is npm run sim -- --report.' }],
+      },
+    ],
+  },
+  {
+    decision: 310, hash: 'd926141', date: '2026-11-11', subject: 'War of Light: the whole-set rework built: Devour, Resurrect, Dredge, Tithe, Black Lantern cards with Evolve (#310)',
     changes: [
       {
         title: 'Devour and Resurrect, in Fallen’s and Reborn’s place',

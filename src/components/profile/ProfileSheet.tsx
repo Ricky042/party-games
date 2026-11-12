@@ -48,35 +48,44 @@ function GameRow({ rec }: { rec: GameRecordV1 }) {
   )
 }
 
+/** The app lab's pretend data: the sheet shows it instead of reading Firebase, and never saves a name. */
+export interface ProfileDemo {
+  records: Record<string, GameRecordV1> | 'loading' | 'error'
+  developer?: boolean
+  everyone?: Record<string, Record<string, GameRecordV1>> | 'error'
+}
+
 type Load<D> = { state: 'loading' } | { state: 'error' } | { state: 'ok'; data: D }
 
-function useMine() {
+function useMine(demo?: ProfileDemo) {
   const [mine, setMine] = useState<Load<Record<string, GameRecordV1>>>({ state: 'loading' })
   const [tries, setTries] = useState(0)
   useEffect(() => {
+    if (demo) { setMine(demo.records === 'loading' ? { state: 'loading' } : demo.records === 'error' ? { state: 'error' } : { state: 'ok', data: demo.records }); return }
     let live = true
     const uid = currentUid()
     if (!uid) { setMine({ state: 'error' }); return }
     setMine({ state: 'loading' })
     loadMyHistory(uid).then(data => { if (live) setMine({ state: 'ok', data }) }).catch(() => { if (live) setMine({ state: 'error' }) })
     return () => { live = false }
-  }, [tries])
+  }, [tries, demo])
   return { mine, retry: () => setTries(n => n + 1) }
 }
 
 /** `admins/<uid>` is true: set by hand in the Firebase console, readable only by its own uid. */
-function useIsDeveloper() {
+function useIsDeveloper(demo?: ProfileDemo) {
   const [dev, setDev] = useState(false)
   useEffect(() => {
+    if (demo) { setDev(!!demo.developer); return }
     let live = true
     const uid = currentUid()
     if (uid) get(ref(db, `admins/${uid}`)).then(s => { if (live) setDev(s.val() === true) }).catch(() => {})
     return () => { live = false }
-  }, [])
+  }, [demo])
   return dev
 }
 
-function NameEditor() {
+function NameEditor({ demo }: { demo?: ProfileDemo }) {
   const [saved, setSaved] = useState(getStoredName)
   const [name, setName] = useState(saved)
   const [err, setErr] = useState<string | null>(null)
@@ -84,7 +93,7 @@ function NameEditor() {
   function save() {
     const clean = sanitizeName(name)
     if (!clean) { setErr('Use 1 to 20 letters, numbers, spaces, hyphens, apostrophes or periods.'); return }
-    storeName(clean)
+    if (!demo) storeName(clean)
     setSaved(clean); setName(clean); setErr(null); setDone(true)
   }
   return (
@@ -98,13 +107,14 @@ function NameEditor() {
   )
 }
 
-function Everyone() {
+function Everyone({ demo }: { demo?: ProfileDemo }) {
   const [s, setS] = useState<Load<EveryoneSummary>>({ state: 'loading' })
   useEffect(() => {
+    if (demo) { setS(demo.everyone === 'error' || !demo.everyone ? { state: 'error' } : { state: 'ok', data: everyoneSummary(demo.everyone) }); return }
     let live = true
     get(ref(db, 'history')).then(snap => { if (live) setS({ state: 'ok', data: everyoneSummary(snap.val()) }) }).catch(() => { if (live) setS({ state: 'error' }) })
     return () => { live = false }
-  }, [])
+  }, [demo])
   if (s.state === 'loading') return <p style={{ ...T.small, color: C.smoke, margin: 0 }}>Loading…</p>
   if (s.state === 'error') return <p style={{ ...T.small, color: C.smoke, margin: 0 }}>Couldn’t load everyone’s games.</p>
   const d = s.data
@@ -123,9 +133,9 @@ function Everyone() {
   )
 }
 
-export function ProfileSheet({ onClose }: { onClose: () => void }) {
-  const { mine, retry } = useMine()
-  const dev = useIsDeveloper()
+export function ProfileSheet({ onClose, demo }: { onClose: () => void; demo?: ProfileDemo }) {
+  const { mine, retry } = useMine(demo)
+  const dev = useIsDeveloper(demo)
   const [more, setMore] = useState<'clocktower' | 'everyone' | null>(null)
 
   const records = mine.state === 'ok' ? mine.data : null
@@ -135,7 +145,7 @@ export function ProfileSheet({ onClose }: { onClose: () => void }) {
 
   return (
     <Sheet title="You" onClose={onClose}>
-      <div style={{ marginTop: 8 }}><NameEditor /></div>
+      <div style={{ marginTop: 8 }}><NameEditor demo={demo} /></div>
 
       <Heading>Your games</Heading>
       {mine.state === 'loading' && <p style={{ ...T.small, color: C.smoke, margin: 0 }}>Loading…</p>}
@@ -173,7 +183,7 @@ export function ProfileSheet({ onClose }: { onClose: () => void }) {
         {total > 0 && <SecondaryButton label={more === 'clocktower' ? 'Hide Clocktower in depth' : 'Clocktower in depth'} onClick={() => setMore(more === 'clocktower' ? null : 'clocktower')} />}
         {total > 0 && more === 'clocktower' && <StatsView />}
         {dev && <SecondaryButton label={more === 'everyone' ? 'Hide everyone’s games' : 'Everyone’s games (developer)'} onClick={() => setMore(more === 'everyone' ? null : 'everyone')} />}
-        {dev && more === 'everyone' && <Everyone />}
+        {dev && more === 'everyone' && <Everyone demo={demo} />}
       </div>
     </Sheet>
   )

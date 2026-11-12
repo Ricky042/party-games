@@ -52,6 +52,8 @@ const MotionLabs = lazy(() => import('./screens/MotionLabs'))
 const Tutorials = lazy(() => import('./screens/Tutorials'))
 const LotrTutorial = lazy(() => import('./screens/LotrTutorial'))
 const DcTutorial = lazy(() => import('./screens/DcTutorial'))
+// The app lab at /#/app-lab: the You sheet, recap, connection bar, error looks and a simulator run, on pretend data.
+const AppLab = lazy(() => import('./screens/AppLab'))
 // The changes lab at /#/changes: pick a commit and try what it changed.
 const ChangesLab = lazy(() => import('./screens/ChangesLab'))
 
@@ -86,6 +88,7 @@ function Root() {
   if (hash.startsWith('#/bn-cards')) return <Suspense fallback={null}><BnCardsLab /></Suspense>
   if (hash.startsWith('#/harmonies-cards')) return <Suspense fallback={null}><HarmoniesCardsLab /></Suspense>
   if (hash.startsWith('#/labs')) return <Suspense fallback={null}><MotionLabs /></Suspense>
+  if (hash.startsWith('#/app-lab')) return <Suspense fallback={null}><AppLab /></Suspense>
   if (hash.startsWith('#/changes')) return <Suspense fallback={null}><ChangesLab /></Suspense>
   if (hash.startsWith('#/tutorials/lotr')) return <Suspense fallback={null}><LotrTutorial /></Suspense>
   if (hash.startsWith('#/tutorials/dc')) return <Suspense fallback={null}><DcTutorial /></Suspense>

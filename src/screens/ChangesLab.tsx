@@ -39,7 +39,7 @@ function Commits() {
           <button key={c.decision} onClick={() => go(c.decision)} style={{ ...btn, padding: 12, textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 4, fontWeight: 500 }}>
             <span style={{ ...small, fontFamily: 'ui-monospace, monospace' }}>{hashOf(c)} · {c.date}</span>
             <span style={{ fontWeight: 700, lineHeight: 1.3 }}>{c.subject}</span>
-            <span style={small}>{tally(c.changes.length, 'change')} · {tally(triesOf(c).length, 'thing')} to try</span>
+            <span style={small}>{tally(c.changes.length, 'change')} · {tally(triesOf(c).length + c.changes.reduce((n, ch) => n + (ch.links?.length ?? 0), 0), 'thing')} to try</span>
           </button>
         ))}
       </div>
