@@ -1,26 +1,33 @@
 # Infrastructure: Firebase, deploys, CI, the issue pipeline, stats
 
-Decisions: #320, #60, #63–72, #88, #91, #100, #101, #242, #243, #250.
+Decisions: #321, #320, #60, #63–72, #88, #91, #100, #101, #242, #243, #250.
 
 ## Firebase Realtime Database
 
 - Project `clocktower-host` (`firebase.json`, `.firebaserc`). `.env` holds the keys locally and is never committed.
-- **Rules:** `database.rules.json`, deny by default. Blocks: `games/$roomCode` (code must match `/^[A-HJ-NP-Z2-9]{6}$/`, data must have `roomCode` and `phase`; `createdAt` and `idleAt` indexed), `issues` (shape-checked, text 1 to 1000 characters), `rateLimits` (counters), `openRooms/$roomCode` (the lobby list, #251: shape-checked, only its six fields), `stats` (write-once per game), `talk/$roomCode` (DC table talk, #236: `emotes/$pid` mood one of 8, `at` the server's clock, refused within 3 s of the last; `chat/$id` write-once, text 1–200, `at` the server's clock; the whole room's talk can only be deleted).
+- **Rules:** `database.rules.json`, deny by default (#321: hardened 2026-11-12, **not deployed yet**). Signed in (`auth != null`) is required on `games/$roomCode` (code must match `/^[A-HJ-NP-Z2-9]{6}$/`, data must have `roomCode` and `phase`; `createdAt` and `idleAt` indexed), `issues` (shape-checked, text 1 to 1000 characters), `openRooms/$roomCode` (the lobby list, #251: only its six fields), `stats` (write-once per game) and `talk/$roomCode` (DC table talk, #236: `emotes/$pid` mood one of 8, `at` the server's clock, refused within 3 s of the last; `chat/$id` write-once, text 1–200; the whole room's talk can only be deleted). New blocks: `profiles/$uid` (owner only), `history/$uid/$gameId` (owner only, create-once, shape-checked; the owner may delete only the whole node) and `errors` (a signed-in phone writes once; nobody reads). `rateLimits` stays open on purpose: `api/` calls it over unauthenticated REST. To close it, `api/` needs a service account (`FIREBASE_SERVICE_ACCOUNT`), then flip it to `false`.
 - **Deploy rules by hand:** `firebase deploy --only database`. Vercel doesn't. `firebase login`, `vercel login` and `gh auth login` are interactive, so the user runs them.
-- There is no auth: the room code is the access control. **Security review (2026-11-12, #320):** the rules are open. `games/$roomCode`, `issues`, `rateLimits` and `openRooms` are `.write true` and `stats` is world-readable, so anyone with the database URL can edit or delete rooms, read hidden roles, forge stats and reset rate limits. The fix is Phase 0 in `HANDOFF.md`.
+- **Sign-in (#321).** `src/firebase.ts` exports `auth`, `currentUid()` and `ensureSignedIn()` (silent anonymous sign-in; it never rejects). `AuthGate` in `src/main.tsx` holds the app until sign-in settles, 6 s at most. It works against the old open rules and with the Anonymous provider still off, so the client can ship first.
+- **What the rules do not do.** Rooms stay readable and writable by any signed-in player: signed in is not ownership. Anonymous accounts are free for anyone to get, so against scripted abuse the real next step is Firebase App Check (reCAPTCHA, free), not done. Hidden-information privacy (other players' roles in the room document) is still deferred. Before #321 the rules were fully open (security review, #320).
+- **Room cleanup finding (#321).** The old rules refused the client's cleanup queries on `games` ("Permission denied", confirmed in the emulator), so the stale-room sweep never worked from phones. The new rule allows exactly `orderByChild('idleAt')` + `startAt(1)` + `limitToFirst(<=50)` (comparisons on `query.endAt` do not work in the rules emulator; `==` does, which is why `startAt` is pinned). So `cleanupStaleRooms` (`roomStore.ts`) only calls `sweepEmptyRooms`; the createdAt / 24-hour sweep is gone. Rooms from before idle stamps, and the 30-day limit, need a server-side cleanup once `api/` has a service account.
+- **Rules tests.** `rules-test/database.rules.test.ts` (22 tests, including "a player on a new uid can read the room and take their seat back"), run by `npm run test:rules` (`vitest.rules.config.ts`; firebase-tools 14.27.0 through `npx`; needs Java). CI runs it after `setup-java`.
+- **Crash reporting, no third party (#321).** `src/utils/errorReport.ts` writes `errors/<id>` (message, stack, where, build, uid, page, user agent) from window errors, unhandled rejections and the `ErrorBoundary`: at most 5 per visit, repeats dropped. Read them in the Firebase console or the export.
+- **Weekly export.** `.github/workflows/db-export.yml` exports `stats`, `profiles`, `history`, `issues` and `errors` as a 90-day artifact. It skips with a notice until the repo secret `FIREBASE_SERVICE_ACCOUNT` exists (a service account with Realtime Database Viewer).
+- **Rollout order.** (a) Push the client (safe now). (b) Console › Authentication › Anonymous: enable. (c) Confirm uids appear. (d) `firebase deploy --only database` (the user runs or approves it). (e) Later: the service-account secret for `api/` and the export.
+- **Simulations (#113):** the DC balance harness is described in `docs/sim.md`.
 
 ## Deploys
 
 - Vercel deploys `main` on every push. Its generated preview URLs for this project return DEPLOYMENT_NOT_FOUND; production works. For a preview: build locally (strip `VITE_FIREBASE_*` from `.vercel/.env.preview.local` first), `vercel deploy --prebuilt`, alias it.
-- **Bundle (#320):** every game's screens are lazy chunks (`src/lazyScreens.ts`, `Suspense` in `App.tsx`). The main bundle fell from 2,860,496 B to about 1.45 MB, against the 3 MiB precache cap in `vite.config.ts`. A new game adds its screens to `lazyScreens.ts`.
-- **Errors:** `components/ErrorBoundary.tsx` wraps the routes and shows the existing `ErrorState` ("Something broke", Reload) instead of a blank screen. No crash reporting yet.
+- **Bundle (#320):** every game's screens are lazy chunks (`src/lazyScreens.ts`, `Suspense` in `App.tsx`). The main bundle fell from 2,860,496 B to about 1.45 MB (about 1.57 MB with sign-in, #321), against the 3 MiB precache cap in `vite.config.ts`. A new game adds its screens to `lazyScreens.ts`.
+- **Errors:** `components/ErrorBoundary.tsx` wraps the routes and shows the existing `ErrorState` ("Something broke", Reload) instead of a blank screen. Crashes are also reported to `errors/` (below).
 - The manifest and iOS title stay "BotC" (pronounced "bot-see"), the name the user and friends gave the app; the description names the other games.
 - `vite.config.ts` injects `__BUILD_HASH__` (7-character commit) and `__BUILD_DATE__`.
 - **PWA:** `vite-plugin-pwa`, `registerType: 'prompt'`; `src/appUpdate.tsx` checks for a new build and reloads into it (see `docs/rooms.md`). Icons: drawn from `public/icon.svg` by `tools/make-icons.mjs` in `prebuild` (edit the SVG only; the PNGs are generated).
 
 ## CI and dependencies
 
-- `.github/workflows/ci.yml`: lint → test → build on every PR and push to `main`.
+- `.github/workflows/ci.yml`: lint → test → rules tests (emulator) → build on every PR and push to `main`.
 - Branch protection on `main` requires the `build` check for PR merges. It does **not** require a pull request, so direct pushes work; don't turn that on without changing how we deploy.
 - **ESLint** is pinned to 9.x and `eslint-plugin-react-hooks` to 5.2.0 on purpose: 7.x's React Compiler rules flag this codebase's ordinary timer effects. `no-empty` allows empty `catch`.
 - **Dependabot** (`.github/dependabot.yml`) runs monthly: one grouped PR for all npm minor and patch bumps, one for the GitHub Actions, and no npm major bumps (#250). A major (React 19, Vite 8, Firebase 13, Tailwind 4, TypeScript 7, ESLint 10, react-router 7) is taken by hand on its own branch when wanted.
@@ -48,7 +55,7 @@ The host saves each finished game once at `stats/games/<gameId>` (`src/utils/sta
 
 ## Roadmap: make it a real app (#320)
 
-Ranked risks: open rules (critical); bundle near the cap (fixed); no crash reporting; the host's phone is the server (clocks, bots, sweeps; manual takeover after 2 minutes); stats are Clocktower-only, read as a whole tree and keyed on a device id lost when storage clears; no database backups and untested hand-deployed rules; low: Firebase 10 / React 18 majors, Dependabot lockfile failures, broken preview deploys. Stay on the free plan; sign-in is invisible and anonymous, never a login wall. The phases are in `HANDOFF.md`.
+Ranked risks: open rules (hardened, awaiting deploy); bundle near the cap (fixed); crash reporting (built); the host's phone is the server (clocks, bots, sweeps; manual takeover after 2 minutes); stats are Clocktower-only, read as a whole tree and keyed on a device id lost when storage clears; no database backups (the export waits on a secret); low: Firebase 10 / React 18 majors, Dependabot lockfile failures, broken preview deploys. Stay on the free plan; sign-in is invisible and anonymous, never a login wall. The phases are in `HANDOFF.md`.
 
 ## Other files
 

@@ -1,0 +1,190 @@
+// Database rules, run against the Firebase emulator: `npm run test:rules`.
+import { readFileSync } from 'node:fs'
+import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing'
+import type { RulesTestEnvironment } from '@firebase/rules-unit-testing'
+import { ref, get, set, update, remove, push, serverTimestamp, query, orderByChild, endAt, startAt, limitToFirst } from 'firebase/database'
+import { beforeAll, afterAll, beforeEach, describe, it } from 'vitest'
+
+let env: RulesTestEnvironment
+const CODE = 'K7QM2X'
+const room = (extra: object = {}) => ({ roomCode: CODE, phase: 'lobby', createdAt: Date.now(), players: { p1: { name: 'Ann', connected: true } }, ...extra })
+const record = (over: object = {}) => ({
+  v: 1, game: 'botc', at: Date.now(), room: CODE, n: 2, me: 'p1', result: 'win',
+  players: { p1: { name: 'Ann', won: true }, p2: { name: 'Bo', won: false } }, ...over,
+})
+
+beforeAll(async () => {
+  env = await initializeTestEnvironment({ projectId: 'demo-botc-rules', database: { rules: readFileSync('database.rules.json', 'utf8'), host: '127.0.0.1', port: 9000 } })
+})
+afterAll(() => env.cleanup())
+beforeEach(() => env.clearDatabase())
+
+const as = (uid: string) => env.authenticatedContext(uid).database()
+const anon = () => env.unauthenticatedContext().database()
+const seed = (path: string, value: unknown) => env.withSecurityRulesDisabled(async c => { await set(ref(c.database(), path), value) })
+
+describe('rooms', () => {
+  it('a signed-in player can create, join and update a room', async () => {
+    const db = as('alice')
+    await assertSucceeds(set(ref(db, `games/${CODE}`), room()))
+    await assertSucceeds(update(ref(db, `games/${CODE}/players/p2`), { name: 'Bo' }))
+    await assertSucceeds(update(ref(db, `games/${CODE}`), { phase: 'playing' }))
+  })
+  it('a player on a new phone (new uid, storage cleared) can read the room and take their seat back', async () => {
+    await seed(`games/${CODE}`, room({ phase: 'day' }))
+    const db = as('new-uid-after-clearing-storage')
+    await assertSucceeds(get(ref(db, `games/${CODE}`)))
+    await assertSucceeds(get(ref(db, `games/${CODE}/players/p1`)))
+    await assertSucceeds(update(ref(db, `games/${CODE}/players/p1`), { connected: true }))
+    await assertSucceeds(update(ref(db, `games/${CODE}`), { 'players/p1/lastSeen': 5, idleAt: null }))
+  })
+  it('a host can close the room, its talk and its listing in one write', async () => {
+    await seed(`games/${CODE}`, room())
+    await seed(`openRooms/${CODE}`, { game: 'botc', host: 'Ann', players: 1, at: 1 })
+    await assertSucceeds(update(ref(as('alice')), { [`games/${CODE}`]: null, [`talk/${CODE}`]: null, [`openRooms/${CODE}`]: null }))
+  })
+  it('refuses a bad room code and a room with no phase', async () => {
+    const db = as('alice')
+    await assertFails(set(ref(db, 'games/abc'), room()))
+    await assertFails(set(ref(db, `games/${CODE}`), { roomCode: CODE }))
+  })
+  it('refuses everything without a sign-in', async () => {
+    await seed(`games/${CODE}`, room())
+    const db = anon()
+    await assertFails(get(ref(db, `games/${CODE}`)))
+    await assertFails(set(ref(db, `games/${CODE}`), room()))
+    await assertFails(remove(ref(db, `games/${CODE}`)))
+  })
+  it('does not let anyone list every room', async () => {
+    await seed(`games/${CODE}`, room())
+    await assertFails(get(ref(as('alice'), 'games')))
+    await assertFails(get(query(ref(as('alice'), 'games'), orderByChild('createdAt'), limitToFirst(50))))
+  })
+})
+
+describe('the idle-room sweep (the one allowed way to list rooms)', () => {
+  it('can read idle rooms by idleAt, capped', async () => {
+    const now = Date.now()
+    await seed(`games/${CODE}`, room({ idleAt: now - 600000 }))
+    const db = as('alice')
+    await assertSucceeds(get(query(ref(db, 'games'), orderByChild('idleAt'), startAt(1), endAt(now - 300000), limitToFirst(50))))
+  })
+  it('cannot list rooms any other way: by createdAt, uncapped, from zero, or by another field', async () => {
+    const now = Date.now()
+    const db = as('alice')
+    await assertFails(get(query(ref(db, 'games'), orderByChild('createdAt'), endAt(now - 86400000), limitToFirst(50))))
+    await assertFails(get(query(ref(db, 'games'), orderByChild('idleAt'), startAt(1), endAt(now - 300000))))
+    await assertFails(get(query(ref(db, 'games'), orderByChild('idleAt'), endAt(now - 300000), limitToFirst(50))))
+    await assertFails(get(query(ref(db, 'games'), orderByChild('phase'), startAt(1), limitToFirst(50))))
+  })
+})
+
+describe('open rooms, talk, issues, stats', () => {
+  it('open rooms: readable and writable when signed in, shape-checked, closed to strangers', async () => {
+    const entry = { game: 'botc', host: 'Ann', players: 1, at: 1 }
+    await assertSucceeds(set(ref(as('alice'), `openRooms/${CODE}`), entry))
+    await assertSucceeds(get(ref(as('bob'), 'openRooms')))
+    await assertFails(set(ref(as('alice'), `openRooms/${CODE}`), { ...entry, extra: 1 }))
+    await assertFails(get(ref(anon(), 'openRooms')))
+    await assertFails(set(ref(anon(), `openRooms/${CODE}`), entry))
+  })
+  it('talk: chat needs a sign-in', async () => {
+    await assertFails(get(ref(anon(), `talk/${CODE}/chat`)))
+    await assertSucceeds(get(ref(as('alice'), `talk/${CODE}/chat`)))
+  })
+  it('issues: signed-in only, shape-checked', async () => {
+    const issue = { text: 'it broke', resolved: false, createdAt: 1 }
+    await assertSucceeds(set(ref(as('alice'), 'issues/i1'), issue))
+    await assertFails(set(ref(as('alice'), 'issues/i2'), { text: '', resolved: false, createdAt: 1 }))
+    await assertFails(set(ref(anon(), 'issues/i3'), issue))
+    await assertFails(get(ref(anon(), 'issues')))
+  })
+  it('stats: readable when signed in (the connection check reads stats/ping), write-once, never anonymous', async () => {
+    const game = { at: 1, script: 'tb', winner: 'good', players: { p1: 'Ann' } }
+    await assertSucceeds(get(ref(as('alice'), 'stats/ping/abc')))
+    await assertFails(get(ref(anon(), 'stats/ping/abc')))
+    await assertSucceeds(set(ref(as('alice'), 'stats/games/g1'), game))
+    await assertFails(set(ref(as('alice'), 'stats/games/g1'), game))
+    await assertFails(set(ref(anon(), 'stats/games/g2'), game))
+    await assertSucceeds(set(ref(as('alice'), 'stats/devices/g1/p1'), 'dev-1'))
+    await assertFails(set(ref(as('alice'), 'stats/devices/g1/p1'), 'dev-2'))
+  })
+  it('rateLimits is still open (api/ has no sign-in yet); see HANDOFF', async () => {
+    await assertSucceeds(set(ref(anon(), 'rateLimits/daily/2026-11-12'), 1))
+  })
+})
+
+describe('profiles', () => {
+  const profile = { v: 1, name: 'Ann', createdAt: Date.now() }
+  it('the owner can write and read their own; nobody else can', async () => {
+    await assertSucceeds(set(ref(as('alice'), 'profiles/alice'), profile))
+    await assertSucceeds(get(ref(as('alice'), 'profiles/alice')))
+    await assertFails(get(ref(as('bob'), 'profiles/alice')))
+    await assertFails(set(ref(as('bob'), 'profiles/alice'), profile))
+    await assertFails(get(ref(anon(), 'profiles/alice')))
+  })
+  it('createdAt never changes; unknown keys and bad names are refused; settings are allowed', async () => {
+    await seed('profiles/alice', profile)
+    const db = as('alice')
+    await assertFails(update(ref(db, 'profiles/alice'), { createdAt: 5 }))
+    await assertFails(update(ref(db, 'profiles/alice'), { admin: true }))
+    await assertFails(update(ref(db, 'profiles/alice'), { name: '' }))
+    await assertFails(update(ref(db, 'profiles/alice'), { name: 'x'.repeat(21) }))
+    await assertSucceeds(update(ref(db, 'profiles/alice'), { name: 'Anna', updatedAt: 1, settings: { mute: true, haptics: false }, legacy: { deviceId: 'd1' }, migrated: { stats: 1 } }))
+  })
+})
+
+describe('history', () => {
+  const id = `${CODE}-lq3x9k`
+  it('a player can add their own record once, and read it back', async () => {
+    const db = as('alice')
+    await assertSucceeds(set(ref(db, `history/alice/${id}`), record()))
+    await assertSucceeds(get(ref(db, `history/alice/${id}`)))
+    await assertSucceeds(get(query(ref(db, 'history/alice'), orderByChild('at'), limitToFirst(200))))
+  })
+  it('cannot be edited or overwritten', async () => {
+    await seed(`history/alice/${id}`, record())
+    const db = as('alice')
+    await assertFails(set(ref(db, `history/alice/${id}`), record({ result: 'loss' })))
+    await assertFails(update(ref(db, `history/alice/${id}`), { result: 'loss' }))
+  })
+  it('is private to its owner', async () => {
+    await seed(`history/alice/${id}`, record())
+    await assertFails(get(ref(as('bob'), `history/alice/${id}`)))
+    await assertFails(set(ref(as('bob'), `history/alice/${CODE}-other`), record()))
+    await assertFails(get(ref(anon(), 'history/alice')))
+  })
+  it('refuses a bad shape', async () => {
+    const db = as('alice')
+    await assertFails(set(ref(db, `history/alice/${id}`), record({ result: 'champion' })))
+    await assertFails(set(ref(db, `history/alice/${id}`), record({ game: 'chess' })))
+    await assertFails(set(ref(db, `history/alice/${id}`), record({ me: 'p9' })))
+    await assertFails(set(ref(db, `history/alice/${id}`), record({ at: Date.now() + 10 * 60000 })))
+    await assertFails(set(ref(db, `history/alice/${id}`), record({ extra: true })))
+    await assertFails(set(ref(db, 'history/alice/not-a-game-id'), record()))
+  })
+  it('the owner can delete their whole history, and nothing smaller', async () => {
+    await seed(`history/alice/${id}`, record())
+    await seed(`history/alice/${CODE}-second`, record())
+    await assertFails(remove(ref(as('alice'), `history/alice/${id}`)))
+    await assertSucceeds(remove(ref(as('alice'), 'history/alice')))
+  })
+})
+
+describe('errors (crash reports)', () => {
+  it('a signed-in phone can add a report, but nobody can read or change them', async () => {
+    await assertSucceeds(push(ref(as('alice'), 'errors'), { message: 'boom', where: 'window', build: 'abc1234', at: serverTimestamp() }))
+    await assertFails(get(ref(as('alice'), 'errors')))
+    await assertFails(push(ref(anon(), 'errors'), { message: 'boom', where: 'window', at: serverTimestamp() }))
+    await seed('errors/e1', { message: 'old', where: 'window', at: Date.now() })
+    await assertFails(set(ref(as('alice'), 'errors/e1'), { message: 'changed', where: 'window', at: serverTimestamp() }))
+    await assertFails(remove(ref(as('alice'), 'errors/e1')))
+  })
+  it('refuses long text, odd keys and a made-up time', async () => {
+    const db = as('alice')
+    await assertFails(push(ref(db, 'errors'), { message: 'x'.repeat(301), where: 'window', at: serverTimestamp() }))
+    await assertFails(push(ref(db, 'errors'), { message: 'a', where: 'elsewhere', at: serverTimestamp() }))
+    await assertFails(push(ref(db, 'errors'), { message: 'a', where: 'window', at: 5 }))
+    await assertFails(push(ref(db, 'errors'), { message: 'a', where: 'window', at: serverTimestamp(), extra: 1 }))
+  })
+})

@@ -1,6 +1,7 @@
 import { Component } from 'react'
 import type { ErrorInfo, ReactNode } from 'react'
 import { Screen, ErrorState } from '../design/components'
+import { reportError } from '../utils/errorReport'
 
 /**
  * A render error used to leave a blank screen mid-game. This catches it, shows the app's own error state with a
@@ -15,6 +16,8 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('Render error:', error, info.componentStack)
+    reportError({ message: error.message, stack: `${error.stack ?? ''}
+${info.componentStack ?? ''}`, where: 'screen' })
   }
 
   render() {

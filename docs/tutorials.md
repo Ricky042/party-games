@@ -116,6 +116,15 @@ then rigged: the two open cards swapped in, each player's cards, coins, Quest, t
 - **Tests** (`dc2.test.ts`): the Watchtower in front of you, the Vulnerability gone, enough Power for each villain, Lex's
   Weakness, the game ended, Shazam! Sealed and Billy back, the Weakness returned, Hecate and her Reward in the score pile.
 
+## Plan: one host for every game (#96, Fable plan, 2026-11-12)
+
+Not built. The engine is already shared in `src/tutorial/` (`types.ts`, `useTutorial.ts`, `Guide.tsx`, `progress.ts`), but `LotrTutorial.tsx` and `DcTutorial.tsx` are about 90% duplicated and `Tutorials.tsx` hard-codes `BUILT`.
+
+- **New:** `src/tutorial/TutorialHost.tsx`, taking a `TutorialKit` (`parts`, `normalize`, `bot`, `freeBot`, `myMove`, `fakeGame`, `Screen`, `Panel`, `ring`, `theme`), and `src/tutorial/registry.ts` (gameId to a lazy kit and its parts; routes `#/tutorials/<id>/<n>`). Additions to `types.ts`: `seat?` and `clock?: 'frozen'`.
+- **Scripts cannot rot:** a shared replayer `src/tutorial/replay.ts` plays each script through the real rules functions in a Vitest test per game, plus a generic `registry.test.ts`.
+- **Order:** (1) refactor to `TutorialHost` with LOTR and DC ported, tests unchanged; (2) Blackest Night, then War of Light; (3) the Rework, Origins; (4) scripts and replay tests for every other game as pure data, ahead of any UI. After design briefs (the panel look per family: lamp games, Clocktower, Duel, Harmonies; the entry point and list; hidden-role and multi-seat presentation): Duel, Harmonies, Skull, Clocktower Trouble Brewing (then Bad Moon Rising, Prey), then Spyfall, Fake Artist, What On Earth, Two Rooms. Effort: most are M; Clocktower TB is L; Spyfall, Two Rooms and Skull are S.
+- **Open questions, with defaults:** send the three design briefs while the engine, DC family, scripts and tests are built; talk-only games get a short guided round; Clocktower plays one fixed seat (a Townsfolk with a night action) and evil's view is explained in `next` steps.
+
 ## Rules left
 
 - A tutorial's moves go through the real rules engine, and a test plays its whole script: a rules change that breaks a step fails a test.

@@ -1,4 +1,5 @@
 import { StrictMode, Suspense, lazy, useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { HashRouter } from 'react-router-dom'
 import './index.css'
@@ -6,6 +7,8 @@ import App from './App'
 import { trackAppHeight } from './design/appHeight'
 import { applySimulation } from './design/simulate'
 import { LaunchScreen } from './appUpdate'
+import { ensureSignedIn } from './firebase'
+import { installErrorReporting } from './utils/errorReport'
 
 // ?safe=top,bottom: pretend the phone has a notch and a home indicator this tall, in px. The phone-size preview's
 // frames use it (a browser only reports them on a real iPhone); every safe-area read in the app falls back from
@@ -21,6 +24,7 @@ if (safe) {
 if (!window.location.hash.startsWith('#/devices')) applySimulation()
 
 trackAppHeight()
+installErrorReporting()
 
 // Dev-only design-system gallery at /#/design (never in production builds).
 const DesignPreview = import.meta.env.DEV ? lazy(() => import('./design/DesignPreview')) : null
@@ -51,6 +55,19 @@ const DcTutorial = lazy(() => import('./screens/DcTutorial'))
 // The changes lab at /#/changes: pick a commit and try what it changed.
 const ChangesLab = lazy(() => import('./screens/ChangesLab'))
 
+/** Holds the app back until the silent sign-in settles (a stored account comes back at once; a first launch takes a moment). Never longer than 6 s. */
+function AuthGate({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    let alive = true
+    const done = () => { if (alive) setReady(true) }
+    ensureSignedIn().then(done, done)
+    const t = window.setTimeout(done, 6000)
+    return () => { alive = false; window.clearTimeout(t) }
+  }, [])
+  return ready ? <>{children}</> : null
+}
+
 function Root() {
   const [hash, setHash] = useState(window.location.hash)
   useEffect(() => {
@@ -75,9 +92,11 @@ function Root() {
   if (hash.startsWith('#/tutorials')) return <Suspense fallback={null}><Tutorials /></Suspense>
   if (DesignPreview && hash.startsWith('#/design')) return <Suspense fallback={null}><DesignPreview /></Suspense>
   return (
-    <HashRouter>
-      <App />
-    </HashRouter>
+    <AuthGate>
+      <HashRouter>
+        <App />
+      </HashRouter>
+    </AuthGate>
   )
 }
 

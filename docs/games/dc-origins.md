@@ -9,7 +9,7 @@ games. Designed with the user over 2026-11-06 (the pitch page is the artifact "D
 **State (2026-11-06, #274):** built: every card, the engine with tests, the room (`gameType: 'dcOrigins'`, More games,
 solo test mode) and lab situation 62. It plays on the DC game's screens, and borrows the DC game's lamp, emblem and
 card back, until Claude Design's handoff (brief: `docs/briefs/dc-origins.md`, sent with
-`Claude outputs/dc-origins-for-design/`). No bots and no simulator (the user's call). **The look (the user's call):**
+`Claude outputs/dc-origins-for-design/`). No bots (the user's call). A simulator is wanted after all (#113, overriding the earlier call for the simulator only): see `docs/sim.md`. **The look (the user's call):**
 the DC game's Newsstand, with new parts drawn in its style, as Blackest Night was; still a game of its own on Home,
 with its own box. The draft, the moments, the choices and every screen away from the hand, the rack and watching are
 to be the most exciting.

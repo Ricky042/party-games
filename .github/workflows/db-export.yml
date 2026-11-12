@@ -1,0 +1,43 @@
+name: Database export
+
+# A weekly copy of what can't be rebuilt (stats, profiles, game history, issues, crash reports) as a workflow artifact.
+# Rooms are left out: they are temporary. Needs the repo secret FIREBASE_SERVICE_ACCOUNT (the JSON key of a service account
+# with the "Firebase Realtime Database Viewer" role); without it the job says so and stops, it does not fail.
+on:
+  schedule:
+    - cron: '17 3 * * 0'
+  workflow_dispatch:
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    env:
+      SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+    steps:
+      - name: Check for credentials
+        id: creds
+        run: |
+          if [ -z "$SA" ]; then echo "::notice::FIREBASE_SERVICE_ACCOUNT is not set, so there is nothing to export. See docs/infra.md."; echo "have=no" >> "$GITHUB_OUTPUT"; else echo "have=yes" >> "$GITHUB_OUTPUT"; fi
+
+      - if: steps.creds.outputs.have == 'yes'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 20
+
+      - if: steps.creds.outputs.have == 'yes'
+        name: Export
+        run: |
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          mkdir export
+          for path in stats profiles history issues errors; do
+            npx --yes firebase-tools@14.27.0 database:get "/$path" --project clocktower-host > "export/$path.json" || echo "null" > "export/$path.json"
+          done
+          rm "$RUNNER_TEMP/sa.json"
+
+      - if: steps.creds.outputs.have == 'yes'
+        uses: actions/upload-artifact@v5
+        with:
+          name: database-export-${{ github.run_number }}
+          path: export
+          retention-days: 90

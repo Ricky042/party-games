@@ -58,3 +58,5 @@ tools/dc-art/sheet.jpg
 
 # the Blackest Night workbook build (tools/bn-workbook/build.mjs)
 tools/bn-workbook/out/
+sim-out/
+database-debug.log

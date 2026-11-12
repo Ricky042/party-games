@@ -1,8 +1,8 @@
 // The Firebase side of rooms that needs no React: making a code, clearing out rooms nobody is in, solo test storage.
-import { ref, update, get, query, orderByChild, startAt, endAt } from 'firebase/database'
+import { ref, update, get, query, orderByChild, startAt, endAt, limitToFirst } from 'firebase/database'
 import { db } from '../firebase'
 import { generateRoomCode, getStoredRoom, getSoloRoom, storeSoloRoom } from '../utils/roomCode'
-import { shouldCloseRoom, EMPTY_SOLO_ROOM_MS, OLD_ROOM_MS } from '../utils/roomSeats'
+import { shouldCloseRoom, EMPTY_SOLO_ROOM_MS } from '../utils/roomSeats'
 import type { Room } from '../utils/roomSeats'
 
 export const SOLO_NAMES = ['Alice', 'Bob', 'Charlie', 'Diana', 'Eve', 'Frank', 'Grace', 'Hank', 'Iris', 'Jack', 'Kate', 'Liam', 'Mia', 'Noah', 'Olivia']
@@ -28,20 +28,10 @@ export async function generateUniqueRoomCode(): Promise<string> {
   throw new Error('Could not generate a unique room code — please try again.')
 }
 
-// Look at rooms more than a day old that the idle sweep can't see (no idle stamp): ones from before the stamp
-// existed, with nobody connected, and anything past the 30-day limit. Runs fire-and-forget on room creation.
-export async function cleanupStaleRooms() {
-  const now = Date.now()
-  try {
-    const staleQ = query(ref(db, 'games'), orderByChild('createdAt'), endAt(now - OLD_ROOM_MS))
-    const snap   = await get(staleQ)
-    if (snap.exists()) {
-      const deletions: Record<string, null> = {}
-      snap.forEach(child => { if (shouldCloseRoom(child.val() as Room, now)) { deletions[`games/${child.key}`] = null; deletions[`talk/${child.key}`] = null; deletions[`openRooms/${child.key}`] = null } })
-      if (Object.keys(deletions).length) await update(ref(db), deletions)
-    }
-  } catch { /* non-critical */ }
-  sweepEmptyRooms()
+// Runs fire-and-forget on room creation. The database rules let a phone list only rooms with an idle stamp (nobody connected),
+// so that is all it can sweep; rooms from before the stamp existed, and the 30-day limit, wait for a server-side cleanup (HANDOFF).
+export function cleanupStaleRooms() {
+  return sweepEmptyRooms()
 }
 
 // Delete rooms nobody has been connected to for long enough: 30 minutes for a lobby or a finished game,
@@ -50,7 +40,7 @@ export async function cleanupStaleRooms() {
 export async function sweepEmptyRooms() {
   const now = Date.now()
   try {
-    const idleQ = query(ref(db, 'games'), orderByChild('idleAt'), startAt(1), endAt(now - EMPTY_SOLO_ROOM_MS))
+    const idleQ = query(ref(db, 'games'), orderByChild('idleAt'), startAt(1), endAt(now - EMPTY_SOLO_ROOM_MS), limitToFirst(50))
     const snap  = await get(idleQ)
     if (!snap.exists()) return
     const deletions: Record<string, null> = {}
