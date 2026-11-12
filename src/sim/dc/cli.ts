@@ -1,5 +1,6 @@
 // The DC simulator's command line (#113):
-//   npm run sim -- --set dc --players 3 --games 500 --seed 1 --policy random --json sim-out/out.json
+//   npm run sim -- --set dc --players 3 --games 500 --seed 1 --policy greedy --json sim-out/out.json
+//   npm run sim -- --set base --players 2-4 --games 1000 --report   (greedy and heuristic both; prints only what both flag)
 // --set: dc (the base set) | base | bn | bnPrinted | wol | jld | rework | origins | all
 // --players: a count, or a range (2-5) dealt in turn; --draft on|off (the base set's hero draft);
 // --check-every N: the Firebase round trip checked every N moves (1: every move; 0: never; default 10; the other
@@ -8,12 +9,14 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { metricsOf, type Metrics } from './metrics'
 import { GREEDY } from './policies/greedy'
+import { HEURISTIC } from './policies/heuristic'
+import { agreed, reportOf } from './report'
 import { RANDOM } from './policies/random'
 import { runGame, type GameRecord } from './runGame'
 import { PLAYERS, SET_KEYS, setKeyOf, type SetKey } from './setups'
 import type { Bot } from './types'
 
-const POLICIES: Record<string, Bot> = { random: RANDOM, greedy: GREEDY }
+const POLICIES: Record<string, Bot> = { random: RANDOM, greedy: GREEDY, heuristic: HEURISTIC }
 
 function args(argv: string[]): Record<string, string> {
   const out: Record<string, string> = {}
@@ -72,6 +75,22 @@ function print(set: SetKey, m: Metrics, secs: number) {
     if (cards.length > 20) console.log('…')
     for (const c of cards.slice(Math.max(10, cards.length - 10))) console.log(line(c))
   }
+}
+
+if (a.report) {
+  for (const set of sets) {
+    const counts = playersFor(set)
+    const lists = [GREEDY, HEURISTIC].map(bot => {
+      const recs: GameRecord[] = []
+      for (let g = 0; g < games; g++) recs.push(runGame({ set, players: counts[g % counts.length], seed, game: g, bots: [bot], roundTripEvery: 0, setup: draft === undefined ? {} : { draft } }))
+      return reportOf(recs)
+    })
+    const both = agreed(lists)
+    console.log(`
+== ${set}: ${games} games per policy (greedy, heuristic); flagged by both: ${both.length || 'none'}`)
+    for (const f of both) console.log(`  ${f.what} ${f.key}: ${(100 * f.rate).toFixed(1)}% (95% ${(100 * f.low).toFixed(1)}–${(100 * f.high).toFixed(1)}, even is ${(100 * f.even).toFixed(1)}%, n ${Math.round(f.n)})`)
+  }
+  process.exit(0)
 }
 
 const out: Record<string, { metrics: Metrics; seconds: number; repros: GameRecord['issues'] }> = {}

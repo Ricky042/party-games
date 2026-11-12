@@ -1,6 +1,6 @@
 # Simulations (DC sets)
 
-Decision: #113 (plan by Fable, 2026-11-12). Status: steps 1 to 3 are built and pushed (251bcf7): `npm run sim`, tests cut to 4 games per set (`SIM_TEST_GAMES=20` for the long run), about 1 to 3 games per second per set at 3 players. No engine bug found. Steps 4 on are not started.
+Decision: #113 (plan by Fable, 2026-11-12). Status: steps 1 to 6 are built (harness, random, greedy and heuristic policies, metrics, the outlier report); `npm run sim -- --set base --players 2-4 --games 1000 --report` runs greedy and heuristic and prints only what both flag (whole 95% Wilson interval beyond the thresholds). No engine bug found. Not done: step 7, the per-set runs written into each set's doc, because the user wants no conclusions yet (and, later, only for the base set and War of Light).
 
 **Ruled (2026-11-13):** conclusions only for the base set and War of Light, and not yet. Random play can stall War of Light (`--set wol`, 2 players, seed 113, game 3); the greedy policy (play everything, buy the Super-Villain whenever affordable, else the dearest Line-Up card) never does, so it is the policy to read rates from. Stalls still stop at the move cap and are counted.
 
@@ -14,4 +14,4 @@ Run: `npm run sim -- --set dc --players 3 --games 500 --seed 1 --policy heuristi
 
 ## Build order
 
-1. setups, rng, moves. 2. `runGame` + invariants + the random policy. 3. metrics, cli, `npm run sim`. 4. greedy (then delete `tools/dc-rework/sim.ts`). 5. heuristic. 6. report. 7. per-set runs written into each set's doc. 8. Optional: in-app DC bots, as a separate issue.
+1. setups, rng, moves. 2. `runGame` + invariants + the random policy. 3. metrics, cli, `npm run sim`. 4. greedy. 5. heuristic. 6. report (done). 7. per-set runs written into each set's doc (waiting on the user). 8. Optional: in-app DC bots, as a separate issue.
