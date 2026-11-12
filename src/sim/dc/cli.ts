@@ -7,12 +7,13 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { metricsOf, type Metrics } from './metrics'
+import { GREEDY } from './policies/greedy'
 import { RANDOM } from './policies/random'
 import { runGame, type GameRecord } from './runGame'
 import { PLAYERS, SET_KEYS, setKeyOf, type SetKey } from './setups'
 import type { Bot } from './types'
 
-const POLICIES: Record<string, Bot> = { random: RANDOM }
+const POLICIES: Record<string, Bot> = { random: RANDOM, greedy: GREEDY }
 
 function args(argv: string[]): Record<string, string> {
   const out: Record<string, string> = {}

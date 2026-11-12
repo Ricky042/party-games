@@ -18,7 +18,7 @@ layout, Firebase Realtime Database for state, deployed by Vercel from `main` (`b
 - **Never commit `.env`** (real Firebase keys; reading it is denied).
 - **Keep the docs true in the same commit as the change** (see "Docs" below).
 - **Every screen fills the phone**: 430 × 932 (the user's phone), 390 × 844, and still 375 × 667.
-- **Never invent design.** If something isn't in design's frames or spec, stop and use the `ask-design` skill.
+- **Claude does all design work itself** (the user's ruling, 2026-11-13: no more handoffs to Claude Design). Design in the existing style (`docs/design-system.md`, the frames in `A:\Desktop\design_handoff_party_games`, the `frontend-design` skill), build it in a lab or the real screen, check it with `visual-check` at all three sizes, and give the user the LAN URL for their phone. Ask before changing an existing screen's look in a big way.
 - **Check your own work**: `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build`, and the `visual-check`
   agent for anything there is to see. Say what was and wasn't seen; the user also checks on their phone.
 - **During step-by-step work**, keep a LAN dev server running (`npx vite --host --port 5173 --strictPort`, in the
@@ -91,7 +91,7 @@ task unrelated to the session so far and the context is large, say once that `/c
 | Anything visual, Home, lobbies, safe areas, phone sizes | `docs/design-system.md` |
 | Firebase rules, CI, the issue → auto-fix pipeline, stats, dependencies, the Claude Code setup | `docs/infra.md` |
 | A new game | `docs/adding-a-game.md` |
-| Asking Claude Design for something | `docs/design-brief.md` (the stages) and `docs/design-context.md` (the page to paste) |
+| Designing a screen | `docs/design-system.md`; `docs/design-brief.md` and `docs/design-context.md` are background only (no handoffs now) |
 | Tutorials (Learn to play: a guided game on the real screens) | `docs/tutorials.md` |
 | Where things stand and what's next | `HANDOFF.md` |
 | Why something is the way it is | `docs/decisions.md` — **search it by number, never read it whole** |

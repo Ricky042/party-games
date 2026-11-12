@@ -16,5 +16,5 @@ paths:
 - Colours come from the game's lamp (`useGameTheme()`); never hard-code a game colour. Inline styles for colour and
   type, Tailwind for layout.
 - Screens never write to Firebase directly: they call the actions on the `game` object from `useGame`.
-- Anything not in design's frames or spec: stop and use the `ask-design` skill. Build design's handoffs in full; ask
-  before leaving out any difference.
+- Anything not in the existing frames or spec: design it yourself in the existing style and check it with `visual-check`.
+  Build existing handoffs in full; ask before leaving out any difference. (No more handoffs to Claude Design.)

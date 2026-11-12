@@ -2,7 +2,7 @@
 
 Decision: #113 (plan by Fable, 2026-11-12). Status: steps 1 to 3 are built and pushed (251bcf7): `npm run sim`, tests cut to 4 games per set (`SIM_TEST_GAMES=20` for the long run), about 1 to 3 games per second per set at 3 players. No engine bug found. Steps 4 on are not started.
 
-**Open for the user:** War of Light can stall forever under random play (`--set wol`, 2 players, seed 113, game 3): a player can put all its cards in Crypt/Ongoing while Line-Up sweeps keep refilling the main deck. A design question, not fixed.
+**Ruled (2026-11-13):** conclusions only for the base set and War of Light, and not yet. Random play can stall War of Light (`--set wol`, 2 players, seed 113, game 3); the greedy policy (play everything, buy the Super-Villain whenever affordable, else the dearest Line-Up card) never does, so it is the policy to read rates from. Stalls still stop at the move cap and are counted.
 
 `src/utils/dc/` is already pure and seedable. The harness goes in `src/sim/dc/`: `setups`, `rng`, `moves`, `policies/{random,greedy,heuristic}`, `runGame` (with invariants and stall detection), `metrics`, `cli`, `report`.
 

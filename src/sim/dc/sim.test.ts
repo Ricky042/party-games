@@ -3,6 +3,7 @@ import type { DcLogEntry } from '../../types/dc'
 import { startDc } from '../../utils/dcLogic'
 import { metricsOf } from './metrics'
 import { legalMoves } from './moves'
+import { GREEDY } from './policies/greedy'
 import { RANDOM, randomAnswer } from './policies/random'
 import { mulberry32 } from './rng'
 import { runGame, type GameRecord } from './runGame'
@@ -111,4 +112,18 @@ describe('DC simulator: metrics', () => {
     // a Kick isn't a Line-Up card
     expect(m.cards.kick).toBeUndefined()
   })
+})
+
+describe('DC simulator: the greedy policy', () => {
+  // buys the Super-Villain whenever it can, so the games random play stalls in (War of Light) end
+  for (const set of ['base', 'wol'] as const) {
+    it(`${set}: greedy games all end, on Super-Villains`, () => {
+      for (let g = 0; g < 4; g++) {
+        const r = runGame({ set, players: 2 + (g % 3), seed: 113, game: g, bots: GREEDY, roundTripEvery: 10 })
+        expect(r.issues).toEqual([])
+        expect(r.endReason).toBe('superVillains')
+        expect(r.winners.length).toBeGreaterThan(0)
+      }
+    }, 120_000)
+  }
 })

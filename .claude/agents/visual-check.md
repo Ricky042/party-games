@@ -30,7 +30,7 @@ Look at each pair yourself (Read the PNGs). For each situation and size, report:
 - Anything cut off, overflowing, scrolling sideways, under the notch or home bar, or not filling the screen at 430 × 932 (every screen grows with the phone; nothing fixed at 375 wide).
 - Page errors.
 
-Report every difference you see; never decide one is acceptable. Never invent design: if design has no frame for something, say "no frame in design" rather than judging it.
+Report every difference you see; never decide one is acceptable. Where there is a frame, report differences from it. Where there is none (Claude designed the screen), judge it against docs/design-system.md and the sibling screens: consistency, hierarchy, spacing, legibility, tap size, fit at all three sizes.
 
 ## Reply
 
