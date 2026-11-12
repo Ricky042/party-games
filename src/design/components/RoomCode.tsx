@@ -8,7 +8,7 @@ import { SecondaryButton } from './Buttons'
 function useShare(code: string) {
   const [copied, setCopied] = useState(false)
   async function share() {
-    const url = `${window.location.origin}${window.location.pathname}`
+    const url = `${window.location.origin}${window.location.pathname}?join=${encodeURIComponent(code)}`
     const text = `Join my Party Games room. The code is ${chunkCode(code)}.`
     try {
       if (navigator.share) { await navigator.share({ title: 'Party Games', text, url }); return }

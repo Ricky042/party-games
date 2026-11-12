@@ -7,5 +7,9 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    // On Windows a shell opened as `a:\…` (lowercase drive) makes the default worker pool load vitest twice, once per
+    // spelling of the path, and every suite fails with "Cannot read properties of undefined (reading 'config')".
+    // vmThreads isn't affected, and these tests are pure functions, so it costs nothing.
+    pool: 'vmThreads',
   },
 })

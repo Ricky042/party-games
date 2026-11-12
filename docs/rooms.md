@@ -44,6 +44,7 @@ Home, the list and Join, `Open Rooms.html` §3–4 for the lobby).
   and seats first (`whyDead`); a dead one is marked the same way with a toast, and Join never opens. Otherwise Join
   opens with the code arriving filled and the room named on the place card. None open: an empty dashed ticket and
   "Enter a room code", back to Home with the first box focused.
+- **Join link (#320).** The Share button's URL carries `?join=CODE`. `HomeScreen` reads it once on load, removes it from the address, checks the room and opens the Join step with the code filled.
 - Motion is `design/motion-openrooms.css`. Like rooms, anyone can read and write the list until there are logins.
 
 ## Solo test mode

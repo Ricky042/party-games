@@ -1,17 +1,20 @@
 # Infrastructure: Firebase, deploys, CI, the issue pipeline, stats
 
-Decisions: #60, #63–72, #88, #91, #100, #101, #242, #243, #250.
+Decisions: #320, #60, #63–72, #88, #91, #100, #101, #242, #243, #250.
 
 ## Firebase Realtime Database
 
 - Project `clocktower-host` (`firebase.json`, `.firebaserc`). `.env` holds the keys locally and is never committed.
 - **Rules:** `database.rules.json`, deny by default. Blocks: `games/$roomCode` (code must match `/^[A-HJ-NP-Z2-9]{6}$/`, data must have `roomCode` and `phase`; `createdAt` and `idleAt` indexed), `issues` (shape-checked, text 1 to 1000 characters), `rateLimits` (counters), `openRooms/$roomCode` (the lobby list, #251: shape-checked, only its six fields), `stats` (write-once per game), `talk/$roomCode` (DC table talk, #236: `emotes/$pid` mood one of 8, `at` the server's clock, refused within 3 s of the last; `chat/$id` write-once, text 1–200, `at` the server's clock; the whole room's talk can only be deleted).
 - **Deploy rules by hand:** `firebase deploy --only database`. Vercel doesn't. `firebase login`, `vercel login` and `gh auth login` are interactive, so the user runs them.
-- There is no auth: the room code is the access control. Anyone with the database URL could write a fake issue or stats record.
+- There is no auth: the room code is the access control. **Security review (2026-11-12, #320):** the rules are open. `games/$roomCode`, `issues`, `rateLimits` and `openRooms` are `.write true` and `stats` is world-readable, so anyone with the database URL can edit or delete rooms, read hidden roles, forge stats and reset rate limits. The fix is Phase 0 in `HANDOFF.md`.
 
 ## Deploys
 
 - Vercel deploys `main` on every push. Its generated preview URLs for this project return DEPLOYMENT_NOT_FOUND; production works. For a preview: build locally (strip `VITE_FIREBASE_*` from `.vercel/.env.preview.local` first), `vercel deploy --prebuilt`, alias it.
+- **Bundle (#320):** every game's screens are lazy chunks (`src/lazyScreens.ts`, `Suspense` in `App.tsx`). The main bundle fell from 2,860,496 B to about 1.45 MB, against the 3 MiB precache cap in `vite.config.ts`. A new game adds its screens to `lazyScreens.ts`.
+- **Errors:** `components/ErrorBoundary.tsx` wraps the routes and shows the existing `ErrorState` ("Something broke", Reload) instead of a blank screen. No crash reporting yet.
+- The manifest and iOS title stay "BotC" (pronounced "bot-see"), the name the user and friends gave the app; the description names the other games.
 - `vite.config.ts` injects `__BUILD_HASH__` (7-character commit) and `__BUILD_DATE__`.
 - **PWA:** `vite-plugin-pwa`, `registerType: 'prompt'`; `src/appUpdate.tsx` checks for a new build and reloads into it (see `docs/rooms.md`). Icons: drawn from `public/icon.svg` by `tools/make-icons.mjs` in `prebuild` (edit the SVG only; the PNGs are generated).
 
@@ -21,6 +24,8 @@ Decisions: #60, #63–72, #88, #91, #100, #101, #242, #243, #250.
 - Branch protection on `main` requires the `build` check for PR merges. It does **not** require a pull request, so direct pushes work; don't turn that on without changing how we deploy.
 - **ESLint** is pinned to 9.x and `eslint-plugin-react-hooks` to 5.2.0 on purpose: 7.x's React Compiler rules flag this codebase's ordinary timer effects. `no-empty` allows empty `catch`.
 - **Dependabot** (`.github/dependabot.yml`) runs monthly: one grouped PR for all npm minor and patch bumps, one for the GitHub Actions, and no npm major bumps (#250). A major (React 19, Vite 8, Firebase 13, Tailwind 4, TypeScript 7, ESLint 10, react-router 7) is taken by hand on its own branch when wanted.
+- `esbuild ^0.28.2` is a direct devDependency (#320): vitest 4 nests vite 8, which needs esbuild ^0.27 or ^0.28, while the lock had deduped vite 5's 0.21.5, so `npm ci` failed and CI was red on `main`.
+- **Local quirk (fixed):** a shell whose cwd has a lowercase drive letter (`a:`) made the default vitest pool fail every suite with "Cannot read properties of undefined (reading 'config')"; `vitest.config.ts` now uses `pool: 'vmThreads'`, which is unaffected.
 - After any dependency change, a clean `rm -rf node_modules && npm ci` must pass locally. `npm install` passing proves nothing, and this Windows npm has written wrong `extraneous: true` flags into the lockfile before (#71).
 - `npm update` (and Dependabot) also drop vitest's nested `vitest/node_modules/esbuild` 0.28 entries from the lockfile, so CI's `npm ci` fails with "Missing: esbuild@0.28.2" (#243). That's why most Dependabot PRs fail `build`. To take a patch bump, run `npm update <pkg>`, then copy only the changed `packages` entries onto the old lockfile and check `npm ci` and `npm ls` are clean.
 
@@ -40,6 +45,10 @@ Decisions: #60, #63–72, #88, #91, #100, #101, #242, #243, #250.
 ## Clocktower stats (#91)
 
 The host saves each finished game once at `stats/games/<gameId>` (`src/utils/stats.ts`), and each phone records its seat at `stats/devices/<gameId>/<playerId>` under a permanent device id (`pg_device_id`, `statsStore.ts`). Never for solo test games. Shown by `components/botc/Stats.tsx`; a rate appears after 5 games.
+
+## Roadmap: make it a real app (#320)
+
+Ranked risks: open rules (critical); bundle near the cap (fixed); no crash reporting; the host's phone is the server (clocks, bots, sweeps; manual takeover after 2 minutes); stats are Clocktower-only, read as a whole tree and keyed on a device id lost when storage clears; no database backups and untested hand-deployed rules; low: Firebase 10 / React 18 majors, Dependabot lockfile failures, broken preview deploys. Stay on the free plan; sign-in is invisible and anonymous, never a login wall. The phases are in `HANDOFF.md`.
 
 ## Other files
 

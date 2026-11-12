@@ -35,9 +35,9 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Blood on the Clocktower',
+        name: 'BotC',
         short_name: 'BotC',
-        description: 'Automated Blood on the Clocktower – Trouble Brewing',
+        description: 'Party and board games, one phone per player: Blood on the Clocktower, Skull, Spyfall and more',
         theme_color: '#2E2924',
         background_color: '#2E2924',
         display: 'standalone',

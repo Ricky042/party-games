@@ -1,34 +1,23 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useGame } from './hooks/useGame'
+import { ErrorBoundary }            from './components/ErrorBoundary'
+import {
+  FakeArtistLobbyScreen, FakeArtistDrawScreen, FakeArtistRevealScreen,
+  SkullLobbyScreen, SkullGameScreen,
+  HarmoniesLobbyScreen, HarmoniesGameScreen, HarmoniesEndScreen,
+  DuelLobbyScreen, DuelDraftThenTable, DuelEndScreen,
+  LotrLobbyScreen, LotrGameScreen,
+  DcLobbyScreen, DcGameScreen, DcEndScreen,
+  WhatOnEarthLobbyScreen, WhatOnEarthPlayScreen,
+  SpyfallLobbyScreen, SpyfallLocationsScreen, SpyfallPlayScreen,
+  TwoRoomsLobbyScreen, TwoRoomsPlayScreen,
+} from './lazyScreens'
 import { HomeScreen }               from './screens/HomeScreen'
 import { LobbyScreen }              from './screens/LobbyScreen'
 import { RoleRevealScreen }         from './screens/RoleRevealScreen'
 import { NightScreen }              from './screens/NightScreen'
 import { DayScreen }                from './screens/DayScreen'
 import { WinScreen }                from './screens/WinScreen'
-import { FakeArtistLobbyScreen }    from './screens/FakeArtistLobbyScreen'
-import { FakeArtistDrawScreen }     from './screens/FakeArtistDrawScreen'
-import { FakeArtistRevealScreen }   from './screens/FakeArtistRevealScreen'
-import { SkullLobbyScreen }         from './screens/SkullLobbyScreen'
-import { SkullGameScreen }          from './screens/SkullGameScreen'
-import { HarmoniesLobbyScreen }     from './screens/HarmoniesLobbyScreen'
-import { HarmoniesGameScreen }      from './screens/HarmoniesGameScreen'
-import { HarmoniesEndScreen }       from './screens/HarmoniesEndScreen'
-import { DuelLobbyScreen }          from './screens/DuelLobbyScreen'
-import { DuelDraftThenTable }       from './screens/DuelDraftScreen'
-import { DuelEndScreen }            from './screens/DuelEndScreen'
-import { LotrLobbyScreen }          from './screens/LotrLobbyScreen'
-import { LotrGameScreen }           from './screens/LotrGameScreen'
-import { DcLobbyScreen }            from './screens/DcLobbyScreen'
-import { DcGameScreen }             from './screens/DcGameScreen'
-import { DcEndScreen }              from './screens/DcEndScreen'
-import { WhatOnEarthLobbyScreen }   from './screens/WhatOnEarthLobbyScreen'
-import { WhatOnEarthPlayScreen }    from './screens/WhatOnEarthPlayScreen'
-import { SpyfallLobbyScreen }       from './screens/SpyfallLobbyScreen'
-import { SpyfallLocationsScreen }   from './screens/SpyfallLocationsScreen'
-import { SpyfallPlayScreen }        from './screens/SpyfallPlayScreen'
-import { TwoRoomsLobbyScreen }      from './screens/TwoRoomsLobbyScreen'
-import { TwoRoomsPlayScreen }       from './screens/TwoRoomsPlayScreen'
 import { SoloSwitcher }             from './components/SoloSwitcher'
 import { Screen, ErrorState }       from './design/components'
 import { C, T }                     from './design/tokens'
@@ -137,7 +126,12 @@ export default function App() {
       <RoomCodeContext.Provider value={stripCode}>
         <AwayContext.Provider value={away}>
           <ListingContext.Provider value={listing}>
-            <AppRoutes game={game} executing={executing} />
+            <ErrorBoundary>
+              {/* each game's screens are separate chunks; the fallback shows only while one downloads */}
+              <Suspense fallback={<Screen contentStyle={{ alignItems: 'center', justifyContent: 'center' }}><div role="status" style={{ ...T.lead, color: C.smoke }}>Loading…</div></Screen>}>
+                <AppRoutes game={game} executing={executing} />
+              </Suspense>
+            </ErrorBoundary>
           </ListingContext.Provider>
           <HostAwayBar game={game} />
           <UpdateNotice />

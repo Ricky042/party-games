@@ -226,6 +226,18 @@ export function HomeScreen({ game }: { game: GameHook }) {
     else setHomeCodeErr(joinErrorCopy('Game not found', code))
   }
 
+  // A shared link (?join=K7QM2X) opens straight to the join step for that room; the param is used once and removed.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const code = (params.get('join') ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+    if (!params.has('join')) return
+    params.delete('join')
+    const rest = params.toString()
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`)
+    if (code.length === 6) void checkHomeCode(code)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   function pick(flavor: GameFlavor) { setPicked(flavor); go('create') }
 
   function checkName(): string | null {

@@ -4,7 +4,7 @@ The short, current picture. Standing rules and the map of the other docs are in 
 in `docs/games/`; the history is in `docs/decisions.md` (search it by number). Keep this file to one page: replace a
 line when it changes, remove it when it's done, and keep only the last five "Most recent work" lines.
 
-Last updated 2026-11-11.
+Last updated 2026-11-12.
 
 ## The games
 
@@ -30,13 +30,26 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, DC Origins and the Wingspa
 
 ## Most recent work
 
+- **2026-11-12:** Foundations (#320): lazy screens (bundle 2.86 MB to 1.45 MB), error boundary, name stays BotC, `?join=CODE` links, CI lockfile fixed.
 - **2026-11-11:** Patch notes (#312): `patch-notes` skill, card-data diff, slides; the first for War of Light. Plan mode on Fable.
 - **2026-11-11:** War of Light: the whole-set rework built (#310): Devour, Resurrect, Dredge, Tithe, eighteen Black Lantern cards with Evolve, commanders retuned; lab situations 71, 74, 88, 89.
 - **2026-11-10:** War of Light, second playtest (#305–#308): Line-Up cycle, gentler Attacks, Undying, general cards cut, Victory Points for 3 Power, two of a colour at most. Set artifact: <https://claude.ai/artifact/3sARj9cqDHgmgw53kNXPvG>.
 - **2026-11-08:** Playtest fixes, batches 1 and 2 (#302, #303); the DC pass finished (#285–#301).
-- **2026-11-07:** Blackest Night built around its decks (#279); patch #276; Brainiac and the Crypt picker (#277).
 
 ## Next
+
+### Make it a real app (#320; free plan, friends and the odd stranger)
+
+- **Phase 0 left:** silent anonymous Firebase Auth; harden `database.rules.json` (open writes on games, issues,
+  rateLimits, openRooms; world-readable stats) and test it on the emulator, then `firebase deploy --only database`
+  (asks the user); crash reporting on a free tier; a scheduled database export.
+- **Phase 1:** `profiles/$uid`, a game record at the end of every game, move `pg_device_id` stats to the uid; ONE
+  brief to design (`ask-design`) for profile, stats, history, recap, error and loading states. The entry point is
+  designed, not a Home stack slot.
+- **Phase 2 (feel):** end-of-game recap and stats for all games first, then shared haptics and sound with a mute
+  setting, emotes everywhere, install prompt, onboarding.
+- **Phase 3:** link an account (Google), friends, automatic host migration, push, leaderboards. No Cloud Functions
+  (paid Blaze): trusted results go through the Vercel functions in `api/`; hidden-information privacy is deferred.
 
 ### DC (the user's current focus)
 
@@ -90,8 +103,7 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, DC Origins and the Wingspa
 - The app's self-update (#100): watch it on the next deploy. The first real in-app issue approval (#242) is still to
   be seen working. Majors (Firebase 13, React 19, Vite 8, Tailwind 4, TypeScript 7, ESLint 10) each need their own
   branch (#243, #250).
-- The main bundle is 2.1 MB with every game in it (#228); loading each game on demand (`lazy`) would shrink it. The
-  biggest files Claude re-reads most (`DcGameScreen.tsx` 2,221 lines, `dc/Views.tsx`, `dc/core.ts`) would be cheaper
+- The biggest files Claude re-reads most (`DcGameScreen.tsx` 2,221 lines, `dc/Views.tsx`, `dc/core.ts`) would be cheaper
   to work on split by set or panel, next time we're in them (#311).
 
 ### Clean-up

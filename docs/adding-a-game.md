@@ -32,7 +32,8 @@ data written from memory has had to be corrected every time.
 ## 3. Screens
 
 - [ ] `src/screens/<Key>LobbyScreen.tsx`, the play screen(s) and an end screen; parts in `src/components/<key>/`.
-- [ ] `src/App.tsx`: import them, add the state to the two destructures and to `inRoom`, add the theme line in
+- [ ] `src/lazyScreens.ts`: add the screens there as lazy chunks (never a static import in `App.tsx`; #320).
+- [ ] `src/App.tsx`: use them, add the state to the two destructures and to `inRoom`, add the theme line in
       `themeFor`, and a routing block. Key screens that hold local draft state by `game.myPlayerId`.
 - [ ] Follow `docs/design-system.md`: the lamp for colour, `--pg-app-h` for height, `--pg-safe-top` /
       `--pg-safe-bottom`, `viewW()` / `viewH()`, no page scrolling on play screens.
