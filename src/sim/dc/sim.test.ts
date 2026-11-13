@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { DcLogEntry } from '../../types/dc'
-import { startDc } from '../../utils/dcLogic'
+import type { DcLogEntry, DcState } from '../../types/dc'
+import { botStep, botToAct } from '../../utils/dc/bots/drive'
+import { kickNeed, normalizeDc, settleDc, startDc, voteKick } from '../../utils/dcLogic'
 import { metricsOf } from './metrics'
 import { legalMoves } from './moves'
 import { GREEDY } from './policies/greedy'
@@ -166,4 +167,32 @@ describe('DC simulator: behaviour tracking', () => {
     expect(nh.never).toEqual(['planner: never (offered 60, used 0)'])
     expect(nh.rare).toEqual(['planner: rare (2/200)'])
   }, 120_000)
+})
+
+describe('DC bots in a room: botStep drives whole games through the same entry points the screen uses', () => {
+  for (const set of ['base', 'bn', 'wol', 'jld'] as const) {
+    it(`${set}: every seat a bot (easy, medium and hard), through Firebase round trips, to the end`, () => {
+      const st0 = lobbyFor(set, 3)
+      const levels = ['easy', 'medium', 'hard'] as const
+      st0.seatOrder.forEach((id, i) => { st0.players[id].bot = levels[i] })
+      let st = startDc(st0, 4242)!
+      let steps = 0
+      for (; st.phase === 'playing' && steps < 12000; steps++) {
+        const who = botToAct(st)
+        let next: DcState | null = null
+        if (who) next = botStep(st, who.pid, steps)?.next ?? null
+        else next = settleDc(st)
+        if (!next) throw new Error(`stuck at step ${steps}: nobody to act`)
+        st = normalizeDc(JSON.parse(JSON.stringify(next)))   // as Firebase hands it back
+      }
+      expect(st.phase).toBe('ended')
+      expect(st.winners?.length).toBeGreaterThan(0)
+      expect(Object.values(st.players).every(p => !!p.bot)).toBe(true)
+    }, 180_000)
+  }
+  it('a bot is not a voter, and cannot be voted out', () => {
+    const st = startDc((() => { const s = lobbyFor('base', 3); s.players.p2.bot = 'easy'; return s })(), 1)!
+    expect(voteKick(st, 'p0', 'p2')).toBeNull()
+    expect(kickNeed(st, 'p1')).toBe(1)
+  })
 })

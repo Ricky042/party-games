@@ -10,11 +10,15 @@ Run: `npm run sim -- --set dc --players 3 --games 500 --seed 1 --policy heuristi
 
 - **It reports outliers only,** with Wilson intervals, and never edits cards (the no-overbuff rule: the user rules on what to change).
 - **Default thresholds:** owner win rate more than 8 points off even over at least 150 games; hero or seat more than 7 points from even; flagged only when both the greedy and the heuristic policy agree. 1,000 games per set and player count.
-- **DC Origins:** its doc said "no bots and no simulator"; the user's #113 overrides that for the simulator only. Bots in the app stay out.
+- **DC Origins:** its doc said "no bots and no simulator"; the user's #113 overrides that for the simulator only. Since #339 the bots also play in the app, for DC only.
 
 ## Build order
 
 1. setups, rng, moves. 2. `runGame` + invariants + the random policy. 3. metrics, cli, `npm run sim`. 4. greedy. 5. heuristic. 6. report (done). 7. per-set runs written into each set's doc (done). 8. Optional: in-app DC bots, as a separate issue.
+
+## Where the bots live (#339)
+
+The bots (types, moves, view, rng, planner, answers, greedy, random, weights, drive, levels, `tuned/*.json`) moved from `src/sim/dc` to `src/utils/dc/bots/` so the app can use them; `src/sim/dc` keeps re-export shims. The app's levels are in `levels.ts` (easy greedy, medium planner, hard tuned planner). `npm run tune` (`src/sim/dc/tune.ts`) evolves the planner's typed weights with common random numbers against a pool of opponents and checks them on a hold-out of unseen bots; it writes `tuned/*.json` only when that passes. `--behaviour` shows what each bot was offered and did.
 
 ## Bot kinds (the user's idea, 2026-11-13)
 

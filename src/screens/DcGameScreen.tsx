@@ -406,6 +406,34 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     try { await updateRoomPaths(patch) } finally { acting.current = false; setBusy(false); monitor.write(performance.now() - t0) }
   }
 
+  // Bots (the user, 2026-11-13): the host's phone plays their seats, one move or answer at a time, at a pace the table can
+  // follow, so a reload carries on from wherever the room is. The bots' code loads only when a room has one. If a bot
+  // ever has nothing legal it is passed like an away player, so a room never stands still.
+  const botTick = useRef(0)
+  useEffect(() => {
+    if (!gs || !dcAmHost || busy || gs.phase !== 'playing' || !gs.seatOrder.some(id => gs.players[id]?.bot)) return
+    const asked = waitingOn(gs).some(id => gs.players[id]?.bot)
+    const turnBot = !!gs.turn && !!gs.players[gs.turn.pid]?.bot && canAct(gs, gs.turn.pid)
+    if (!asked && !turnBot) return
+    let off = false
+    const t = setTimeout(async () => {
+      const { botStep, botToAct } = await import('../utils/dc/bots/drive')
+      if (off) return
+      void save(s => {
+        const who = botToAct(s)
+        if (!who) return null
+        const step = botStep(s, who.pid, botTick.current++)
+        if (step) return step.next
+        if (who.kind === 'turn') return passAway(s, who.pid, me)
+        const n = answerForAway(s, who.pid)
+        return n ? settleDc(n) ?? n : null
+      })
+    }, (asked ? 500 : 1000) + (takeover.current ? 700 : 0))
+    return () => { off = true; clearTimeout(t) }
+    // save reads the latest state through gsRef
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gs, dcAmHost, busy])
+
   // Vote kick: the host's phone answers a kicked player's prompts and passes their turns, as an away player's
   useEffect(() => {
     const out = gs?.kicked ?? []

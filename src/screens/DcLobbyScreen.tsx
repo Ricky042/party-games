@@ -7,11 +7,13 @@ import { BottomBar, PrimaryButton, SecondaryButton, WaitingButton } from '../com
 import { color, font, night, onGround, shadow } from '../components/dc/tokens'
 import { DcNight } from '../components/dc/night'
 import type { DcLength, DcSet } from '../types/dc'
-import { DC_MAX_PLAYERS, DC_MIN_PLAYERS, dcPatch, nemesisCounts, setDcBaseOptions, setDcOptions, startDc } from '../utils/dcLogic'
+import { DC_MAX_PLAYERS, DC_MIN_PLAYERS, buildDcBot, dcPatch, nemesisCounts, setDcBaseOptions, setDcOptions, startDc } from '../utils/dcLogic'
 import { CHIP_TEXT, useListing } from '../components/openRooms/Listing'
 import { LanternRingMark } from '../components/dc/bnMarks'
 import { viewH } from '../design/simulate'
-import { PlayersFirstLobby, SetupSheet } from '../components/dc/DcLobbyPass'
+import { PlayersFirstLobby, SetupSheet, type BotControls } from '../components/dc/DcLobbyPass'
+import { BOT_LEVELS } from '../utils/dc/bots/levels'
+const BOT_NAMES = ['Alfred', 'Oracle', 'Robin', 'Cyborg', 'Zatanna', 'Vixen', 'Starfire', 'Raven']
 import { BN_REVISED } from '../data/dcBnRevised'
 
 type GameHook = ReturnType<typeof useGame>
@@ -66,6 +68,23 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
     try { await updateRoomPaths(dcPatch(gs, next)) } catch { setError('Couldn’t start the game. Check your connection and try again.') }
   }
 
+  // Bots (the user, 2026-11-13): the host adds one to an open seat, changes how well it plays, or removes it. A bot is a
+  // seat the host's phone plays; it is written once here and never touched by presence.
+  const botControls: BotControls = {
+    onAdd: () => {
+      if (seats.length >= max) return
+      const used = new Set(Object.values(gs.players).map(p => p.name))
+      const name = BOT_NAMES.find(n => !used.has(n)) ?? `Bot ${seats.length}`
+      const id = `bot${Date.now().toString(36)}`
+      void updateRoomPaths({ [`players/${id}`]: buildDcBot(id, name, 'medium', seats.length), seatOrder: [...seats, id] })
+    },
+    onLevel: id => {
+      const at = BOT_LEVELS.indexOf(gs.players[id]?.bot ?? 'medium')
+      void updateRoomPaths({ [`players/${id}/bot`]: BOT_LEVELS[(at + 1) % BOT_LEVELS.length] })
+    },
+    onRemove: id => { void updateRoomPaths({ [`players/${id}`]: null, seatOrder: seats.filter(x => x !== id) }) },
+  }
+
   // The base game (Blackest Night, War of Light): players first, THE GAME card and the setup sheet (final_A/dc-pass,
   // Round B 10a–10b2, Round W W9a–b). Justice League Dark keeps the lobby below.
   if (!jld) {
@@ -74,8 +93,8 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
     const openLine = !listing ? '' : listing.state === 'on' ? 'Listed · anyone can join' : listing.state === 'off' ? 'Not listed' : CHIP_TEXT[listing.state]
     return (
       <DcFrame>
-        <PlayersFirstLobby code={gs.roomCode} max={max} g={g} host={dcAmHost} listed={listed} onChange={() => setSetupOpen(true)}
-          seats={seats.map(id => ({ id, name: gs.players[id].name, you: id === myPlayerId, host: !!gs.players[id].isHost, via: !!gs.players[id].viaList, away: gs.players[id].connected === false }))} />
+        <PlayersFirstLobby code={gs.roomCode} max={max} g={g} host={dcAmHost} listed={listed} onChange={() => setSetupOpen(true)} bots={botControls}
+          seats={seats.map(id => ({ id, name: gs.players[id].name, you: id === myPlayerId, host: !!gs.players[id].isHost, via: !!gs.players[id].viaList, away: gs.players[id].connected === false && !gs.players[id].bot, ...(gs.players[id].bot ? { bot: gs.players[id].bot } : {}) }))} />
         {error ? <div role="alert" style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 13, color: color.stamp }}>{error}</div> : null}
         {setupOpen && dcAmHost ? (
           <SetupSheet g={g} jld={false} revisedCount={Object.keys(BN_REVISED).length} wlStats={WL_SET_STATS} openLine={openLine} onClose={() => setSetupOpen(false)}
@@ -175,7 +194,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
         {seats.map(id => {
           const p = gs.players[id]
           const you = id === myPlayerId
-          const away = p.connected === false
+          const away = p.connected === false && !p.bot
           return (
             <div key={id} style={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: tight ? 5 : 8, padding: tight ? '0 5px' : '0 8px',
               background: color.card, color: color.ink, border: '2px ' + (away ? 'dashed' : 'solid') + ' ' + color.ink, borderRadius: 5, boxShadow: away ? 'none' : shadow.tile }}>
@@ -186,7 +205,12 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
               <div style={{ flex: 1, minWidth: '2.6em', fontFamily: font.display, fontSize: tight ? 17 : 19, letterSpacing: '.03em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {you ? 'YOU' : p.name.toUpperCase()}
               </div>
-              {p.isHost || p.viaList || away ? (
+              {p.bot && dcAmHost ? (
+                <>
+                  <button type="button" aria-label={`${p.name}: change level, now ${p.bot}`} onClick={() => botControls.onLevel(id)} style={{ flex: 'none', minHeight: 30, padding: '0 5px', cursor: 'pointer', border: '1.5px solid ' + color.ink, background: color.gold, color: color.ink, fontFamily: font.body, fontWeight: 800, fontSize: 9 }}>{p.bot.toUpperCase()} ›</button>
+                  <button type="button" aria-label={`Remove ${p.name}`} onClick={() => botControls.onRemove(id)} style={{ flex: 'none', minHeight: 30, minWidth: 28, cursor: 'pointer', border: '1.5px solid ' + color.ink, background: color.white, color: color.ink, fontFamily: font.body, fontWeight: 800, fontSize: 11 }}>✕</button>
+                </>
+              ) : p.bot ? <div style={{ flex: 'none', border: '1.5px solid ' + color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 9, padding: '2px 3px' }}>BOT</div> : p.isHost || p.viaList || away ? (
                 <div style={{ flex: 'none', border: '1.5px solid ' + color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 9, letterSpacing: '.03em', padding: '2px 3px', whiteSpace: 'nowrap' }}>
                   {away ? 'AWAY' : p.isHost ? 'HOST' : 'VIA OPEN ROOMS'}
                 </div>
@@ -194,7 +218,10 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
             </div>
           )
         })}
-        {open > 0 ? (
+        {open > 0 && dcAmHost ? (
+          <button type="button" aria-label="Add a bot to this seat" onClick={botControls.onAdd} style={{ minWidth: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 10px', border: '2px dashed ' + (jld ? color.mutedOnInk : onGround.dash), borderRadius: 5, background: 'transparent',
+            color: jld ? color.mutedOnInk : onGround.muted, fontFamily: font.body, fontWeight: 800, fontSize: 12, whiteSpace: 'nowrap' }}>+ ADD BOT · seat {seats.length + 1}</button>
+        ) : open > 0 ? (
           <div style={{ minWidth: 0, display: 'flex', alignItems: 'center', padding: '0 10px', border: '2px dashed ' + (jld ? color.mutedOnInk : onGround.dash), borderRadius: 5,
             color: jld ? color.mutedOnInk : onGround.muted, fontFamily: font.body, fontWeight: 600, fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             Seat {seats.length + 1} is open{listing?.state === 'on' ? ' · listed' : ''}

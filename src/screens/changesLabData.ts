@@ -37,7 +37,18 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 338, date: '2026-11-13',
+    decision: 339, date: '2026-11-13',
+    subject: 'DC: play against bots, or add bots to fill the table (the host adds them in the lobby)',
+    changes: [{
+      title: 'Bot seats in the DC lobby',
+      was: 'Every DC seat needed a person.',
+      what: 'The host sees + ADD BOT on open seats, a chip that cycles Easy, Medium and Hard, and ✕ to remove. The host’s phone plays the bots’ turns.',
+      tries: [],
+      links: [{ label: 'DC lobby', href: '#/', look: 'Make a DC room, tap + ADD BOT, tap the level chip to cycle Easy, Medium, Hard; ✕ removes it. Start with a bot and watch it take its turn, about half a second a move.' }],
+    }],
+  },
+  {
+    decision: 338, hash: 'b26816c', date: '2026-11-13',
     subject: 'Watching a Duel for Middle-earth game shows the real table: the chapter, both sides’ cards, the road and the map (needs the rules deployed)',
     changes: [{
       title: 'The real Middle-earth table for a watcher',

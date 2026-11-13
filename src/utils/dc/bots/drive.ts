@@ -1,0 +1,77 @@
+// A bot's seat in a live room (the user, 2026-11-13: play against bots, or add them to fill the numbers). Pure: the state
+// in, the state after ONE move or ONE answer out, so the host's phone can take it a step at a time at a pace people can
+// watch, and a reload carries on from wherever the room is. Nothing here keeps its own state: the dice come from the
+// room's seed and log count, so two phones that think they are running the bots write the same thing.
+import type { DcState } from '../../../types/dc'
+import { canAct, defaultAnswer, promptOf, settleDc, waitingOn } from '../../dcLogic'
+import { GREEDY } from './greedy'
+import { applyMove, describeMove, legalMoves } from './moves'
+import { PLANNER, plannerFor } from './planner'
+import { mix, mulberry32 } from './rng'
+import { tunedWeights } from './tuned'
+import type { Bot, BotSet, Move } from './types'
+import { viewOf } from './view'
+import type { BotLevel } from './levels'
+export { BOT_LEVELS, type BotLevel } from './levels'
+
+
+/** The sim's name for the set a room plays. */
+export function botSetOf(st: DcState): BotSet {
+  if (st.wol) return 'wol'
+  if (st.set === 'jld') return 'jld'
+  return st.bn ? 'bn' : 'base'
+}
+
+/** easy: greedy buys with sensible answers; medium: the planner; hard: the planner with the tuned weights for the set. */
+export function botFor(level: BotLevel, set: BotSet): Bot {
+  if (level === 'easy') return { name: 'easy', move: GREEDY.move, answer: PLANNER.answer }
+  if (level === 'hard') return plannerFor('hard', undefined, tunedWeights(set))
+  return PLANNER
+}
+
+/** What a bot did, for the log's note when it had to fall back. */
+export interface BotStep { next: DcState; what: string; fallback?: boolean }
+
+/** The seats that are bots, in seat order. */
+export const botSeats = (st: DcState) => st.seatOrder.filter(id => st.players[id]?.bot)
+
+/** The bot (if any) the room is waiting on: one asked a question, else the one whose turn it is. */
+export function botToAct(st: DcState): { pid: string; kind: 'answer' | 'turn' } | null {
+  if (st.phase !== 'playing') return null
+  const asked = waitingOn(st).find(id => st.players[id]?.bot)
+  if (asked) return { pid: asked, kind: 'answer' }
+  const t = st.turn?.pid
+  if (t && st.players[t]?.bot && canAct(st, t)) return { pid: t, kind: 'turn' }
+  return null
+}
+
+/** One step for `pid`: answer the question put to them, or make one move of their turn. null when there is nothing to do. */
+export function botStep(st: DcState, pid: string, tick = 0): BotStep | null {
+  const level = st.players[pid]?.bot
+  if (!level) return null
+  const set = botSetOf(st)
+  const bot = botFor(level, set)
+  const rng = mulberry32(mix(st.seed, st.logCount, tick, 91))
+  const found = promptOf(st, pid)
+  if (found && waitingOn(st).includes(pid)) {
+    const move: Move = { kind: 'answer', pid, answer: bot.answer(viewOf(st, pid, set), found.prompt, rng) }
+    const next = applyMove(st, move)
+    if (next) return { next, what: 'answered' }
+    // the engine refused the answer: the plainest one that is allowed
+    const plain = applyMove(st, { kind: 'answer', pid, answer: defaultAnswer(found.prompt) })
+    return plain ? { next: plain, what: 'answered plainly', fallback: true } : null
+  }
+  if (!canAct(st, pid)) {
+    // every answer is in and nothing has carried on: settle it
+    const settled = waitingOn(st).length ? null : settleDc(st)
+    return settled ? { next: settled, what: 'settled' } : null
+  }
+  const legal = legalMoves(st, pid)
+  if (!legal.length) return null
+  const move = bot.move(viewOf(st, pid, set), legal, rng)
+  const next = applyMove(st, move)
+  if (next) return { next, what: describeMove(move) }
+  // a legal move refused: end the turn rather than stand still
+  const end = applyMove(st, { kind: 'end', pid })
+  return end ? { next: end, what: `${describeMove(move)} refused, ended the turn`, fallback: true } : null
+}

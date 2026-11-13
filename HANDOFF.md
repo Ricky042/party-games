@@ -18,10 +18,10 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms and the Wingspan Pocket pla
 
 ## Most recent work
 
+- **2026-11-13:** DC bots in the app (#339): the host adds Easy, Medium or Hard bots in the lobby and runs them; hard's tuned weights are placeholders until `npm run tune` passes. Open: Elo skips bots (check), BOT tag on strips, solo Add bot.
 - **2026-11-13:** Real watch boards for Harmonies, DC, 7 Wonders Duel and Middle-earth (#335 to #338); rules deploy still to run. Watching built (#328): public view, rules, host mirror, Watch in Join and Open rooms, eye chip; rules NOT deployed. Phase 1 wired, no visual change (#322): `rec` stamp, `useGameRecord`, migration, Stats fallback; legacy writes kept. DC simulator steps 1 to 3 (#113); tests need no `.env`.
 - **2026-11-12:** Phase 0, second half (#321): silent anonymous sign-in, hardened rules (written, NOT deployed), 22 rules tests, crash reports, weekly export. Plans for tutorials (#96) and DC simulations (#113).
 - **2026-11-12:** Foundations (#320): lazy screens (bundle 2.86 MB to 1.45 MB), error boundary, `?join=CODE` links, CI lockfile fixed.
-- **2026-11-11:** Patch notes (#312): `patch-notes` skill, card-data diff, slides; the first for War of Light.
 
 ## Roadmap: make it a real app (#320; free plan, friends and the odd stranger)
 

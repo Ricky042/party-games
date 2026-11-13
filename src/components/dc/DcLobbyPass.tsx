@@ -11,11 +11,24 @@ import { WolSetMark } from './wlMarks'
 /** Seat colours, in seat order (design's four; the fifth ours). */
 const SEAT_COLOURS = ['#3b8fd0', '#8c3287', '#d9a521', '#2f8a55', '#c8141e']
 
-export interface LobbySeat { id: string; name: string; you: boolean; host: boolean; via: boolean; away: boolean }
+export interface LobbySeat { id: string; name: string; you: boolean; host: boolean; via: boolean; away: boolean; /** a bot's level */ bot?: 'easy' | 'medium' | 'hard' }
+
+/** What the host can do with the bots at the table (the user, 2026-11-13). */
+export interface BotControls { onAdd: () => void; onLevel: (id: string) => void; onRemove: (id: string) => void }
+
+const LEVEL_NAME = { easy: 'Easy', medium: 'Medium', hard: 'Hard' } as const
+
+/** A small ink-edged button on a seat. */
+function SeatButton({ children, onPress, label, gold }: { children: React.ReactNode; onPress: () => void; label: string; gold?: boolean }) {
+  return (
+    <button type="button" aria-label={label} onClick={onPress} style={{ flex: 'none', minHeight: 36, minWidth: 36, padding: '0 10px', cursor: 'pointer', fontFamily: font.body, fontWeight: 800, fontSize: 12, letterSpacing: '.04em',
+      background: gold ? color.gold : color.white, color: color.ink, border: '2px solid ' + color.ink, borderRadius: 4, boxShadow: '2px 2px 0 ' + color.ink }}>{children}</button>
+  )
+}
 
 /** One player's seat (70, 58–86 as the phone allows): their disc, name and status, YOU on yours. */
-function Seat({ s, i, tight }: { s: LobbySeat; i: number; tight: boolean }) {
-  const status = s.away ? 'Away' : s.host ? (s.you ? 'Host · you' : 'Host') : s.you ? 'You' : s.via ? 'Joined from Open Rooms' : 'Ready'
+function Seat({ s, i, tight, bots }: { s: LobbySeat; i: number; tight: boolean; bots?: BotControls }) {
+  const status = s.bot ? `Bot · ${LEVEL_NAME[s.bot]}` : s.away ? 'Away' : s.host ? (s.you ? 'Host · you' : 'Host') : s.you ? 'You' : s.via ? 'Joined from Open Rooms' : 'Ready'
   const disc = tight ? 40 : 48
   return (
     <div style={{ flex: '1 1 0', minHeight: 58, maxHeight: 86, display: 'flex', alignItems: 'center', gap: 12, padding: '0 12px 0 10px', minWidth: 0, boxSizing: 'border-box',
@@ -27,13 +40,19 @@ function Seat({ s, i, tight }: { s: LobbySeat; i: number; tight: boolean }) {
         <div style={{ fontFamily: font.display, fontSize: tight ? 24 : 30, lineHeight: 0.95, letterSpacing: '.03em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.you ? 'YOU' : s.name.toUpperCase()}</div>
         <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5, color: color.muted, marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{status}</div>
       </div>
+      {s.bot && bots ? (
+        <span style={{ flex: 'none', marginLeft: 'auto', display: 'flex', gap: 6 }}>
+          <SeatButton label={`${s.name}: change level, now ${LEVEL_NAME[s.bot]}`} onPress={() => bots.onLevel(s.id)} gold>{LEVEL_NAME[s.bot].toUpperCase()} ›</SeatButton>
+          <SeatButton label={`Remove ${s.name}`} onPress={() => bots.onRemove(s.id)}>✕</SeatButton>
+        </span>
+      ) : s.bot ? <span style={{ flex: 'none', marginLeft: 'auto', fontFamily: font.body, fontWeight: 700, fontSize: 10.5, border: '1.5px solid ' + color.ink, borderRadius: 3, padding: '1px 5px', background: color.card }}>BOT</span> : null}
       {s.you ? <span style={{ flex: 'none', marginLeft: 'auto', fontFamily: font.body, fontWeight: 700, fontSize: 10.5, border: '1.5px solid ' + color.ink, borderRadius: 3, padding: '1px 5px', background: color.gold }}>YOU</span> : null}
     </div>
   )
 }
 
 /** The open seat: dashed, a dashed disc with +, how to join. */
-function OpenSeat({ n, code, tight }: { n: number; code: string; tight: boolean }) {
+function OpenSeat({ n, code, tight, onAddBot }: { n: number; code: string; tight: boolean; onAddBot?: () => void }) {
   const disc = tight ? 40 : 48
   return (
     <div style={{ flex: '1 1 0', minHeight: 58, maxHeight: 86, display: 'flex', alignItems: 'center', gap: 12, padding: '0 12px 0 10px', minWidth: 0, boxSizing: 'border-box',
@@ -43,6 +62,7 @@ function OpenSeat({ n, code, tight }: { n: number; code: string; tight: boolean 
         <div style={{ fontFamily: font.display, fontSize: tight ? 22 : 30, lineHeight: 0.95, letterSpacing: '.03em', color: color.muted, whiteSpace: 'nowrap' }}>SEAT {n} IS OPEN</div>
         <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5, color: color.muted, marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Join with {code} · or from Open Rooms</div>
       </div>
+      {onAddBot ? <span style={{ flex: 'none', marginLeft: 'auto' }}><SeatButton label="Add a bot to this seat" onPress={onAddBot} gold>+ ADD BOT</SeatButton></span> : null}
     </div>
   )
 }
@@ -82,8 +102,8 @@ function GameCard({ g, host, onChange }: { g: GameChoices; host: boolean; onChan
 }
 
 /** The lobby, players first: the title and the room code, AT THE TABLE, the seats, THE GAME. */
-export function PlayersFirstLobby({ code, seats, max, g, host, listed, onChange }: {
-  code: string; seats: LobbySeat[]; max: number; g: GameChoices; host: boolean; listed: boolean; onChange: () => void
+export function PlayersFirstLobby({ code, seats, max, g, host, listed, onChange, bots }: {
+  code: string; seats: LobbySeat[]; max: number; g: GameChoices; host: boolean; listed: boolean; onChange: () => void; bots?: BotControls
 }) {
   const tight = viewH() < 700
   const open = seats.length < max
@@ -103,8 +123,8 @@ export function PlayersFirstLobby({ code, seats, max, g, host, listed, onChange 
         <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, color: onGround.muted, whiteSpace: 'nowrap' }}>{`${who} are ${g.draft ? 'drafted' : 'dealt'} at Start`}</span>
       </div>
       <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: tight ? 6 : 8, overflowY: 'auto', padding: '0 3px 3px 0' }}>
-        {seats.map((s, i) => <Seat key={s.id} s={s} i={i} tight={tight} />)}
-        {open ? <OpenSeat n={seats.length + 1} code={code} tight={tight} /> : null}
+        {seats.map((s, i) => <Seat key={s.id} s={s} i={i} tight={tight} {...(bots && host ? { bots } : {})} />)}
+        {open ? <OpenSeat n={seats.length + 1} code={code} tight={tight} {...(bots && host ? { onAddBot: bots.onAdd } : {})} /> : null}
       </div>
       <GameCard g={g} host={host} onChange={onChange} />
     </div>

@@ -269,6 +269,11 @@ export function buildDcPlayer(id: string, name: string, isHost: boolean, seatInd
   return { id, name, isHost, connected: true, seatIndex, hero: '', deck: [], hand: [], discard: [], locations: [], underHero: [], scorePile: [] }
 }
 
+/** A bot's seat: a player the host's phone plays. `connected` is written true here and never again (presence owns it). */
+export function buildDcBot(id: string, name: string, level: NonNullable<DcPlayer['bot']>, seatIndex: number): DcPlayer {
+  return { ...buildDcPlayer(id, name, false, seatIndex), bot: level }
+}
+
 export function buildInitialDcState(roomCode: string, hostId: string, hostName: string): DcState {
   return {
     gameType: 'dc', roomCode, phase: 'lobby', hostId, createdAt: Date.now(),
@@ -289,7 +294,7 @@ export function startDc(st: DcState, seed: number = Math.floor(Math.random() * 2
   s.seed = seed | 0
   ids.forEach((id, i) => {
     const p = s.players[id]
-    s.players[id] = { ...buildDcPlayer(id, p.name, p.isHost, i), connected: p.connected }
+    s.players[id] = { ...buildDcPlayer(id, p.name, p.isHost, i), connected: p.connected, ...(p.bot ? { bot: p.bot } : {}) }
   })
   s.seatOrder = ids
   s.lineUp = []
@@ -349,7 +354,7 @@ export function dcToLobby(st: DcState): DcState {
   s.createdAt = st.createdAt
   s.players = Object.fromEntries(st.seatOrder.filter(id => st.players[id]).map((id, i) => {
     const p = st.players[id]
-    return [id, { ...buildDcPlayer(id, p.name, p.isHost, i), connected: p.connected }]
+    return [id, { ...buildDcPlayer(id, p.name, p.isHost, i), connected: p.connected, ...(p.bot ? { bot: p.bot } : {}) }]
   }))
   s.seatOrder = Object.keys(s.players)
   if (st.set) s.set = st.set
@@ -833,7 +838,7 @@ export function passAway(st: DcState, pid: string, host?: string): DcState | nul
 /** Vote kick (the user, 2026-11-08): voter's vote to kick target, or taking it back. A majority of the other players
  *  still in (not the target, not anyone kicked) puts target out: their turns pass and the host answers for them. */
 export function voteKick(st: DcState, voter: string, target: string): DcState | null {
-  if (st.phase !== 'playing' || voter === target || !st.players[target] || (st.kicked ?? []).includes(target) || (st.kicked ?? []).includes(voter)) return null
+  if (st.phase !== 'playing' || voter === target || !st.players[target] || st.players[target].bot || st.players[voter]?.bot || (st.kicked ?? []).includes(target) || (st.kicked ?? []).includes(voter)) return null
   const s: DcState = clone(st)
   const votes = new Set(s.kickVotes?.[target] ?? [])
   if (votes.has(voter)) votes.delete(voter); else votes.add(voter)
@@ -847,7 +852,7 @@ export function voteKick(st: DcState, voter: string, target: string): DcState | 
 }
 /** Votes needed to kick target: more than half the other players still in. */
 export function kickNeed(st: DcState, target: string): number {
-  const voters = st.seatOrder.filter(id => id !== target && !(st.kicked ?? []).includes(id)).length
+  const voters = st.seatOrder.filter(id => id !== target && !st.players[id]?.bot && !(st.kicked ?? []).includes(id)).length
   return Math.floor(voters / 2) + 1
 }
 
@@ -1037,6 +1042,7 @@ export function normalizeDc(raw: unknown): DcState {
       ...(!g.set && (g.bn || g.wol) ? { crypt: arr<string>(p.crypt) } : {}),
       ...(!g.set && g.wol && !g.bn ? { wlVp: arr<string>(p.wlVp) } : {}),
       ...(p.viaList ? { viaList: true as const } : {}),
+      ...(p.bot ? { bot: p.bot } : {}),
       ...(p.heroDown ? { heroDown: true as const } : {}),
       ...(p.cmdTax ? { cmdTax: p.cmdTax } : {}),
       ...(p.cmdKo ? { cmdKo: p.cmdKo } : {}),

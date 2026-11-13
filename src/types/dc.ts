@@ -111,6 +111,8 @@ export interface DcPlayer {
   wlVp?: string[]
   /** joined from Open rooms (the lobby's VIA OPEN ROOMS seat tag) */
   viaList?: true
+  /** a seat played by the host's phone (src/utils/dc/bots): how well it plays. Never counts as a person. */
+  bot?: 'easy' | 'medium' | 'hard'
   /** turned face down by Captain Cold's First Appearance until he is defeated: the hero's ability is off */
   heroDown?: true
   /** War of Light: what calling this player's commander costs over its printed cost (2 for each time it was knocked out; Volthoom) */
