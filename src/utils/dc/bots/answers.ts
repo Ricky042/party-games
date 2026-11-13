@@ -65,7 +65,7 @@ export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerVal
   // Dredge: instead of a draw, take a card back from the pile, at the price of the deck's top cards. Only for a card worth
   // more than an average draw, and only while the deck is not nearly gone.
   if (verb === 'DREDGE' || /^Dredge/.test(text)) {
-    const worth = [...byKeep].reverse().filter(c => v.keep(c) >= 3.2 && !/^(punch|vulnerability|weakness)/.test(baseId(c)))
+    const worth = [...byKeep].reverse().filter(c => v.keep(c) >= 2.2 && !/^(punch|vulnerability|weakness)/.test(baseId(c)))
     return done(take(worth, Math.min(1, pr.max, _view.myDeckSize >= 8 ? 1 : 0)))
   }
 
@@ -100,7 +100,9 @@ export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerVal
   if (costs) {
     const order = verb === 'DESTROY' || /destroy/i.test(text) ? byKeep : byHold
     const val = verb === 'DESTROY' || /destroy/i.test(text) ? v.keep : v.hold
-    const junk = order.filter(c => val(c) <= JUNK)
+    // a Madness card goes off when discarded, so an optional discard takes one even if it is worth a fair amount
+    const mad = (c: string) => !!cardOf(c).wl?.madness
+    const junk = order.filter(c => val(c) <= JUNK || (verb === 'DISCARD' && mad(c) && val(c) <= JUNK + 2.2))
     const want = pr.min > 0 ? nearest(pr.min) : nearest(Math.min(pr.max, junk.length))
     return done(take(pr.min > 0 ? order : junk, want))
   }

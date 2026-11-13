@@ -20,6 +20,10 @@ export function trackKey(m: Move, set: string): string | null {
     return key.startsWith('undying:') ? 'undyingPlay' : key.startsWith('call:') ? 'commanderCall' : key.startsWith('use:') ? `use:${baseId(key.slice(4))}`
       : key.startsWith('rise:') ? 'rise' : key
   }
+  if (m.kind === 'play') {
+    const w = cardOf(m.inst).wl
+    return w && JSON.stringify(w.fx ?? []).includes('"tide"') ? 'tidePlay' : null
+  }
   if (m.kind === 'cycle') return 'cycle'
   if (m.kind === 'riddler') return 'riddler'
   if (m.kind === 'buy' && m.buy.from === 'kick' && set === 'wol') return 'victoryPoint'
@@ -49,7 +53,7 @@ export function newTracker() {
       if (pr.kind !== 'choose') return
       const verb = (pr.verb ?? 'CHOOSE').toLowerCase()
       count(bot, `ask:${verb}`, 1, cards.length ? 1 : 0)
-      if (verb === 'discard' && cards.length) count(bot, 'discardedMadness', cards.length, cards.filter(c => cardOf(c).wl?.madness).length)
+      if (verb === 'discard' && pr.cards.some(c => cardOf(c).wl?.madness)) count(bot, 'discardedMadness', 1, cards.some(c => cardOf(c).wl?.madness) ? 1 : 0)
     },
     /** Evolve counters gained by one move, and the log entries it made */
     moved(bot: string, before: DcState, after: DcState) {
