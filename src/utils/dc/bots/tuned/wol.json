@@ -1,1 +1,28 @@
-{"weights":{},"note":"defaults until a tuning run is accepted"}
+{
+  "weights": {
+    "openingBuys": 5,
+    "colourOn": 2.0087166734850723,
+    "colourOff": 1.3276106054080534,
+    "heroColour": 6,
+    "tagFit": 0.45052316611131865,
+    "payoff": 0.060869994470746216,
+    "draw": 1.360973449904201,
+    "attack": 1.5063704897423487,
+    "surveil": 0.4895151846423497,
+    "resurrect": 1.2,
+    "use": 1.6063496286064776,
+    "undying": 1.1643342060463473,
+    "vpBelow": 2.2,
+    "vpLateSv": 2,
+    "junk": 1.0976874301372042,
+    "dredge": 0.46414391570217794
+  },
+  "trainedAt": "2026-11-13",
+  "generations": 30,
+  "holdout": {
+    "vsDefaultPts": 6,
+    "vsUnseenPts": 5.8,
+    "vsGreedyShare": 70.2,
+    "games": 1000
+  }
+}
