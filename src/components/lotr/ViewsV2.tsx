@@ -18,7 +18,7 @@ import { TokenFormula } from './Reads'
 import type { Frame } from './frame'
 
 /** The header of a full-screen view (M1, P1): close (back at 375 × 667), the title, something on the right. */
-function ViewHead({ F, title, onClose, right }: { F: Frame; title: string; onClose: () => void; right?: ReactNode }) {
+export function ViewHead({ F, title, onClose, right }: { F: Frame; title: string; onClose: () => void; right?: ReactNode }) {
   return (
     <>
       <button className="abs" aria-label="Back to the table" onClick={onClose} style={{ left: 6, top: F.st + 2, width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', color: INK }}>
@@ -33,8 +33,10 @@ function ViewHead({ F, title, onClose, right }: { F: Frame; title: string; onClo
 const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
 
 // ── M1, the map ──────────────────────────────────────────────────────────────────────────────────────────────
-export function MapTab({ F, st, me, onClose, onLandmark, beat }: {
+export function MapTab({ F, st, me, onClose, onLandmark, beat, who }: {
   F: Frame; st: LotrState; me: string; onClose: () => void; onLandmark: (id: string) => void
+  /** a watcher's screen: `me` is the side shown at the foot, called by this name instead of "you" */
+  who?: string
   /** a map beat playing in place, in the map's box */
   beat?: (g: { x: number; y: number; w: number; h: number }) => ReactNode
 }) {
@@ -65,7 +67,7 @@ export function MapTab({ F, st, me, onClose, onLandmark, beat }: {
         <Mark name={REGION_MARK[sel]} size={24} color={INK} /><span className="disp" style={{ fontSize: F.c ? 24 : 30, lineHeight: 1 }}>{REGION_NAMES[sel]}</span>
       </div>
       <div className="abs" style={{ left: 16, top: mb + (F.c ? 48 : 56), width: F.W - (lmShown ? tw : 0) - 44, display: 'flex', flexDirection: 'column', gap: 6, font: "500 14px/20px 'Work Sans'", color: MUT }}>
-        {mine && <span style={{ display: 'flex', alignItems: 'center', gap: 6, color: INK }}><Tok side={st.players[me].side ?? 'fellowship'} s={18} />Yours: {holding(me)}</span>}
+        {mine && <span style={{ display: 'flex', alignItems: 'center', gap: 6, color: INK }}><Tok side={st.players[me].side ?? 'fellowship'} s={18} />{who ? `${who}'s` : 'Yours'}: {holding(me)}</span>}
         {theirs && <span style={{ display: 'flex', alignItems: 'center', gap: 6, color: INK }}><Tok side={st.players[them].side ?? 'sauron'} s={18} />{st.players[them].name}'s: {holding(them)}</span>}
         {!mine && !theirs && <span style={{ color: INK }}>No one holds it yet</span>}
         <span>Next to {REGIONS.filter(r => adjacent(sel, r)).map(r => REGION_NAMES[r]).join(', ')}</span>
@@ -78,8 +80,8 @@ export function MapTab({ F, st, me, onClose, onLandmark, beat }: {
 // ── P1, everything played ────────────────────────────────────────────────────────────────────────────────────
 const ORDER = ['grey', 'yellow', 'blue', 'green', 'red', 'purple'] as const
 
-function PlayedSide({ F, st, pid, me, cw, onCard, onToken, onLandmark }: {
-  F: Frame; st: LotrState; pid: string; me: string; cw: number
+function PlayedSide({ F, st, pid, me, cw, onCard, onToken, onLandmark, who }: {
+  F: Frame; st: LotrState; pid: string; me: string; cw: number; who?: string
   onCard: (c: Card) => void; onToken: (t: TokenPower, owner: string) => void; onLandmark: (id: string) => void
 }) {
   const p = st.players[pid]
@@ -90,7 +92,7 @@ function PlayedSide({ F, st, pid, me, cw, onCard, onToken, onLandmark }: {
   return (
     <div style={{ padding: '0 16px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <Tok side={p.side ?? 'fellowship'} s={28} /><b style={{ font: "700 17px 'Work Sans'", flex: 1 }}>{p.name}{pid === me ? ' · you' : ''}</b><Coin n={p.coins} size={28} />
+        <Tok side={p.side ?? 'fellowship'} s={28} /><b style={{ font: "700 17px 'Work Sans'", flex: 1 }}>{p.name}{pid === me && !who ? ' · you' : ''}</b><Coin n={p.coins} size={28} />
       </div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
         {info.skills.map(([s, n]) => <span key={s} className="chip" style={{ height: 30 }}><Mark name={SKILL_MARK[s]} size={15} />{n > 1 ? n : ''}</span>)}
@@ -120,8 +122,10 @@ function PlayedSide({ F, st, pid, me, cw, onCard, onToken, onLandmark }: {
   )
 }
 
-export function PlayedTab({ F, st, me, onClose, onCard, onToken, onLandmark }: {
+export function PlayedTab({ F, st, me, onClose, onCard, onToken, onLandmark, who }: {
   F: Frame; st: LotrState; me: string; onClose: () => void
+  /** a watcher's screen: nobody is "you" */
+  who?: string
   onCard: (c: Card) => void; onToken: (t: TokenPower, owner: string) => void; onLandmark: (id: string) => void
 }) {
   const them = opponentOf(st, me)
@@ -133,9 +137,9 @@ export function PlayedTab({ F, st, me, onClose, onCard, onToken, onLandmark }: {
       <div className="abs" style={{ left: 0, top: 0, width: F.W, height: F.H, background: '#1A1A1E' }} />
       <ViewHead F={F} title="Everything played" onClose={onClose} />
       <div className="abs" style={{ left: 0, top: bodyTop, width: F.W, height: bodyB - bodyTop, overflowY: 'auto', paddingBottom: 16 }}>
-        <PlayedSide F={F} st={st} pid={me} me={me} cw={cw} onCard={onCard} onToken={onToken} onLandmark={onLandmark} />
+        <PlayedSide F={F} st={st} pid={me} me={me} cw={cw} onCard={onCard} onToken={onToken} onLandmark={onLandmark} who={who} />
         <div style={{ margin: F.c ? '12px 16px' : '16px', height: 1, background: 'rgba(243,238,228,.14)' }} />
-        <PlayedSide F={F} st={st} pid={them} me={me} cw={cw} onCard={onCard} onToken={onToken} onLandmark={onLandmark} />
+        <PlayedSide F={F} st={st} pid={them} me={me} cw={cw} onCard={onCard} onToken={onToken} onLandmark={onLandmark} who={who} />
       </div>
     </>
   )
@@ -162,13 +166,13 @@ export function LandmarkGives({ id, s, side }: { id: string; s: number; side: 'f
 }
 
 /** One face-up Landmark as a full landscape card: picture to the edges, its name on a scrim, what it gives, its cost. */
-function LandmarkCard({ F, st, me, id, x, y, w, h, onRead }: { F: Frame; st: LotrState; me: string; id: string; x: number; y: number; w: number; h: number; onRead: () => void }) {
+function LandmarkCard({ F, st, me, id, x, y, w, h, onRead, who }: { F: Frame; st: LotrState; me: string; id: string; x: number; y: number; w: number; h: number; onRead: () => void; who?: string }) {
   const lm = LANDMARKS[id]
   const p = landmarkPrice(st, me, id)
   const short = p.total > st.players[me].coins
   const strip = F.c ? 36 : 42, ms = F.c ? 15 : 18
   return (
-    <button className="tile" data-lm={id} onClick={onRead} aria-label={`${lm.name}, ${REGION_NAMES[lm.region]}: ${p.total ? `${p.total} coins for you` : 'free for you'}`}
+    <button className="tile" data-lm={id} onClick={onRead} aria-label={`${lm.name}, ${REGION_NAMES[lm.region]}: ${p.total ? `${p.total} coins` : 'free'} for ${who ?? 'you'}`}
       style={{ left: x, top: y, width: w, height: h, overflow: 'visible' }}>
       <div className="tw" style={{ left: 0, right: 0, top: 0, bottom: strip, borderRadius: '3px 3px 0 0' }}>
         <LandmarkScene id={id} />
@@ -186,13 +190,15 @@ function LandmarkCard({ F, st, me, id, x, y, w, h, onRead }: { F: Frame; st: Lot
       </div>
       <div data-badge style={{ position: 'absolute', right: 12, bottom: -13, height: 26, padding: '0 6px 0 10px', borderRadius: 13, display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', zIndex: 3,
         font: "700 12px/1 'Work Sans'", ...(short ? { background: '#1A1A1E', color: MUT, boxShadow: '0 0 0 1.5px rgba(243,238,228,.38)' } : { background: '#1E1C1A', color: INK, boxShadow: '0 0 0 2px #1A1A1E' }) }}>
-        For you {p.total ? <Coin n={p.total} size={18} /> : <b style={{ paddingRight: 4 }}>Free</b>}
+        For {who ?? 'you'} {p.total ? <Coin n={p.total} size={18} /> : <b style={{ paddingRight: 4 }}>Free</b>}
       </div>
     </button>
   )
 }
 
-export function LandmarksView({ F, st, me, onClose, onRead }: { F: Frame; st: LotrState; me: string; onClose: () => void; onRead: (id: string) => void }) {
+export function LandmarksView({ F, st, me, onClose, onRead, who }: { F: Frame; st: LotrState; me: string; onClose: () => void; onRead: (id: string) => void
+  /** a watcher's screen: prices are for the side shown at the foot, called by this name instead of "you" */
+  who?: string }) {
   const W = F.W
   const them = opponentOf(st, me)
   const forts = REGIONS.filter(r => st.fortresses[r].includes(me)).length
@@ -220,9 +226,11 @@ export function LandmarksView({ F, st, me, onClose, onRead }: { F: Frame; st: Lo
       <div className="abs" style={{ left: 0, top: 0, width: W, height: F.H, background: '#1A1A1E' }} />
       <ViewHead F={F} title="Landmarks" onClose={onClose} right={<Coin n={st.players[me].coins} size={26} />} />
       <div className="abs" style={{ left: 16, top: y0, width: W - 32, font: "500 14px/20px 'Work Sans'", color: MUT, textWrap: 'pretty' } as CSSProperties}>
-        {open.length ? `${open.length} to build. Each costs 1 coin more for every fortress you have: you have ${forts}.` : 'None face up until the next chapter.'}
+        {!open.length ? 'None face up until the next chapter.'
+          : who ? `${open.length} to build. Each costs 1 coin more for every fortress its builder has: ${who} has ${forts}.`
+          : `${open.length} to build. Each costs 1 coin more for every fortress you have: you have ${forts}.`}
       </div>
-      {open.map((id, i) => <LandmarkCard key={id} F={F} st={st} me={me} id={id} x={16} y={top + i * (ch + gap)} w={W - 32} h={ch} onRead={() => onRead(id)} />)}
+      {open.map((id, i) => <LandmarkCard key={id} F={F} st={st} me={me} id={id} x={16} y={top + i * (ch + gap)} w={W - 32} h={ch} onRead={() => onRead(id)} who={who} />)}
       <div className="abs" data-built style={{ left: 16, top: by, width: W - 32 }}>
         <div className="fl" style={{ marginBottom: 8 }}>Built</div>
         {built.length === 0 && <div style={{ font: "500 14px/20px 'Work Sans'", color: MUT }}>None yet</div>}
@@ -234,7 +242,7 @@ export function LandmarksView({ F, st, me, onClose, onRead }: { F: Frame; st: Lo
                 <span style={{ position: 'absolute', right: -8, bottom: 4, display: 'flex' }}><Tok side={st.players[pid].side ?? 'fellowship'} s={18} /></span>
               </span>
               <span style={{ minWidth: 0, paddingLeft: 6, font: "600 13px/16px 'Work Sans'", color: INK, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'left' }}>
-                {LANDMARKS[id].name}<br /><span style={{ color: MUT, fontWeight: 500 }}>{pid === me ? 'You' : st.players[them]?.name} · {REGION_NAMES[LANDMARKS[id].region]}</span>
+                {LANDMARKS[id].name}<br /><span style={{ color: MUT, fontWeight: 500 }}>{pid === me ? who ?? 'You' : st.players[them]?.name} · {REGION_NAMES[LANDMARKS[id].region]}</span>
               </span>
             </button>
           ))}

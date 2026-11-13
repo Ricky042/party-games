@@ -37,7 +37,18 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 328, date: '2026-11-13',
+    decision: 338, date: '2026-11-13',
+    subject: 'Watching a Duel for Middle-earth game shows the real table: the chapter, both sides’ cards, the road and the map (needs the rules deployed)',
+    changes: [{
+      title: 'The real Middle-earth table for a watcher',
+      was: 'A watcher of a Middle-earth game saw only seat rows and a log.',
+      what: 'The watcher sees the game’s own table, bars, road, map, everything played and Landmarks, following whoever is to move. “See <name>” looks from the other side; “Follow turn” returns. Face-down cards stay backs.',
+      tries: [],
+      links: [{ label: 'Watch a Middle-earth game', href: '#/app-lab', look: 'Watch a started game from a second phone: the table follows the mover, face-down cards show backs, See <name> flips sides, Follow turn comes back. Check at 375 × 667 that the menu is not clipped.' }],
+    }],
+  },
+  {
+    decision: 328, hash: 'f94feef', date: '2026-11-13',
     subject: 'Watching a game: a watcher’s screen for every game, Watch in Join and Open rooms, the eye chip and the host’s switch (needs the rules deployed)',
     changes: [
       {

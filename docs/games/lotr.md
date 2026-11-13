@@ -317,6 +317,8 @@ card, the danger strip, a win by all seven Regions, #262). The screen's parts fo
 
 ## Open
 
+- **Watching (decision 338):** `utils/spectate/boards/lotr.ts` and `screens/watch/LotrWatch.tsx` give a watcher the real table, read-only (face-down cards stay backs; see `docs/rooms.md`). Not yet tried against the live database.
+
 - **Card art round 4:** art-v4 also holds six sample styles for brighter card art (`LOTR Art v4.html`); once the user
   picks one, design paints the whole deck in it.
 - **Round 3, not yet seen on a phone:** M53 (a bonus paying) and CU1 (returning to the app) were not filmed.

@@ -19,12 +19,14 @@ import type { SpectateSeat, SpectateView } from '../utils/spectate/publicView'
 import { decodeHarmonies } from '../utils/spectate/boards/harmonies'
 import { decodeDc } from '../utils/spectate/boards/dc'
 import { decodeDuel } from '../utils/spectate/boards/duel'
+import { decodeLotr } from '../utils/spectate/boards/lotr'
 
 // each game's watch screen is its own chunk, drawn only when the view carries that game's board
 const HarmoniesWatch = lazy(() => import('./watch/HarmoniesWatch').then(m => ({ default: m.HarmoniesWatch })))
 
 const DcWatch = lazy(() => import('./watch/DcWatch').then(m => ({ default: m.DcWatch })))
 
+const LotrWatch = lazy(() => import('./watch/LotrWatch').then(m => ({ default: m.LotrWatch })))
 const DuelWatch = lazy(() => import('./watch/DuelWatch').then(m => ({ default: m.DuelWatch })))
 
 const VARIANT: Record<string, string> = {
@@ -185,14 +187,16 @@ export function SpectateTable(p: { view: SpectateView | null; code: string; stat
   const st = useMemo(() => (p.status === 'live' && p.view?.game === 'harmonies' ? decodeHarmonies(p.view) : null), [p.status, p.view])
   const dc = useMemo(() => (p.status === 'live' && p.view?.game === 'dc' ? decodeDc(p.view) : null), [p.status, p.view])
   const duel = useMemo(() => (p.status === 'live' && p.view?.game === 'duel' ? decodeDuel(p.view) : null), [p.status, p.view])
-  const board = (dc || duel || (st && (st.phase === 'playing' || st.phase === 'lastRound'))) && !p.view?.result
+  const lotr = useMemo(() => (p.status === 'live' && p.view?.game === 'lotr' ? decodeLotr(p.view) : null), [p.status, p.view])
+  const board = (dc || duel || lotr || (st && (st.phase === 'playing' || st.phase === 'lastRound'))) && !p.view?.result
   return (
     <GameThemeProvider flavor={flavor} skyPhase={flavor?.id === 'botc' ? 'lobby' : undefined}>
       <RoomCodeContext.Provider value={p.code}>
         {board && !generic ? (
           <ErrorBoundary fallback={<Table {...p} />}>
             <Suspense fallback={<Screen fixedHeight><div role="status" style={{ ...T.lead, color: C.smoke, padding: 24 }}>Loading the table…</div></Screen>}>
-              {duel ? <DuelWatch w={duel} code={p.code} watchers={p.watchers} onLeave={p.onLeave} onTable={() => setGeneric(true)} />
+              {lotr ? <LotrWatch w={lotr} code={p.code} watchers={p.watchers} onLeave={p.onLeave} onTable={() => setGeneric(true)} />
+                : duel ? <DuelWatch w={duel} code={p.code} watchers={p.watchers} onLeave={p.onLeave} onTable={() => setGeneric(true)} />
                 : dc ? <DcWatch w={dc} code={p.code} watchers={p.watchers} onLeave={p.onLeave} onTable={() => setGeneric(true)} />
                 : st && <HarmoniesWatch st={st} code={p.code} watchers={p.watchers} onLeave={p.onLeave} onTable={() => setGeneric(true)} />}
             </Suspense>

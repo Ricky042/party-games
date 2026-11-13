@@ -27,6 +27,8 @@ import { encodeDc } from './boards/dc'
 import type { DcBoard } from './boards/dc'
 import { encodeDuel } from './boards/duel'
 import type { DuelBoard } from './boards/duel'
+import { encodeLotr } from './boards/lotr'
+import type { LotrBoard } from './boards/lotr'
 import { scoreFor } from '../duelLogic'
 import { SPY_WINS } from '../records/adapters'
 
@@ -75,7 +77,7 @@ export interface SpectateView {
   /** set once the game (or, in Spyfall, the round) is over: from then on nothing is hidden */
   result?: SpectateResult
   /** a game's public table, for the watcher's real board (see utils/spectate/boards/); absent for games without one */
-  board?: HarmoniesBoard | DcBoard | DuelBoard
+  board?: HarmoniesBoard | DcBoard | DuelBoard | LotrBoard
 }
 
 export const SPECTATE_NAME_MAX = 40
@@ -511,7 +513,12 @@ function lotrView(st: LotrState, now: number): SpectateView {
   const t = tableOf(st)
   const status = st.phase === 'lobby' ? LOBBY : st.phase === 'ended' ? 'Game over' : `Chapter ${st.chapter}`
   const view = start('lotr', st.phase, t, now, status)
-  if (st.phase === 'playing') { view.round = st.chapter; setTurn(view, t, st.turn) }
+  if (st.phase === 'playing') {
+    view.round = st.chapter
+    setTurn(view, t, st.turn)
+    const board = encodeLotr(st, t.key)
+    if (board) view.board = board
+  }
   for (const id of t.ids) {
     const p = st.players[id]
     const seat = t.seats[t.key[id]]

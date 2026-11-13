@@ -33,7 +33,10 @@ import { buildInitialHarmoniesState, buildHarmoniesPlayer, buildHarmoniesBot, st
 import { buildDuelPlayer, buildInitialDuelState, scoreFor, startDuel } from '../duelLogic'
 import { duelSituation } from '../../screens/duelLabScenarios'
 import { buildDcPlayer, buildInitialDcState, setDcBaseOptions, setDcOptions, startDc } from '../dcLogic'
-import { buildInitialLotrState, buildLotrPlayer, startLotr } from '../lotrLogic'
+import { buildInitialLotrState, buildLotrPlayer, cardPrice, discardCard, isAvailable, isPresent, startLotr } from '../lotrLogic'
+import { decodeLotr, lotrStateOf } from './boards/lotr'
+import type { LotrBoard } from './boards/lotr'
+import { CARDS as LOTR_CARDS } from '../../data/lotrCards'
 
 const ROOM = 'ABCDEF'
 const NOW = 1_763_000_000_000
@@ -361,7 +364,33 @@ function lotr(extra: Partial<LotrState> = {}): LotrState {
   started.units.rohan = { ...(started.units.rohan ?? {}), [H]: 2 }
   return { ...started, ...extra }
 }
-const LOTR_SHOWN: Shown = { top: ['turn', 'chapter', 'units'], player: ['side', 'coins', 'cards', 'landmarks', 'quest'] }
+const LOTR_SHOWN: Shown = {
+  // the map (units and Fortresses), the face-up Landmarks and each side's tokens are on the table; so is the layout,
+  // except a face-down card's id and a taken card's; the discard by size (it is face down)
+  top: ['turn', 'chapter', 'units', 'fortresses', 'landmarksOpen'],
+  player: ['side', 'coins', 'cards', 'landmarks', 'quest', 'tokens'],
+  partly: (out, st) => {
+    out.discard = sameSize(st.discard, 'discard')
+    out.layout = (st.layout as Record<string, any>[]).map((s, i) => ({ ...s, cardId: s.faceUp && !s.taken ? s.cardId : `SECRET_slot_${i}` }))
+  },
+}
+
+/** A Duel for Middle-earth game some moves in: two cards discarded (turning others over), a Landmark, a token, Fortresses. */
+function lotrMidGame(): LotrState {
+  let st = lotr()
+  for (let k = 0; k < 2; k++) {
+    const i = st.layout.findIndex((s, j) => s.faceUp && isAvailable(st, j))
+    st = discardCard(st, st.turn, i, () => 0.37)!
+    expect(st).not.toBeNull()
+  }
+  st.players[H] = { ...st.players[H], cards: ['c1-ruse-a', 'c1-courage-a'], landmarks: ['bree'], tokens: ['elvesAnySkill'] }
+  st.landmarksOpen = st.landmarksOpen.filter(id => id !== 'bree')
+  st.fortresses.arnor = [H]
+  st.fortresses.mordor = [B]
+  st.discard = [...st.discard, 'XDISCARDX']
+  st.landmarkStack = ['XSTACKX']
+  return st
+}
 
 type DcKind = 'base' | 'bn' | 'wol' | 'jld'
 const DC_KEY: Record<DcKind, 'dc'> = { base: 'dc', bn: 'dc', wol: 'dc', jld: 'dc' }
@@ -629,6 +658,104 @@ describe('publicView: no game leaks what the table cannot see', () => {
     expect(view.seats.s0.note).toContain('5 coins · Quest 4 of 14')
     expect(view.seats.s0.note).toMatch(/\d units/)
     expect(new Set(Object.values(view.seats).map(s => s.side))).toEqual(new Set(['Fellowship', 'Sauron']))
+  })
+
+  it('Duel for Middle-earth carries the open table as a board, and no face-down card', () => {
+    const st = lotrMidGame()
+    const down = st.layout.filter(s => !s.faceUp && !s.taken)
+    expect(down.length).toBeGreaterThan(0)
+    expect(st.layout.filter(s => s.taken)).toHaveLength(2)
+    const view = noLeak('lotr', st, LOTR_SHOWN, 2)
+    const board = view.board as LotrBoard
+    expect(board).toBeDefined()
+    const json = JSON.stringify(board)
+    expect(json).not.toMatch(/XDISCARD|XSTACK|PID_|SECRET/)
+    expect(JSON.parse(json)).toEqual(board)
+    board.slots.forEach((c, i) => {
+      const s = st.layout[i]
+      if (s.taken) expect(c).toBe('-')
+      else if (s.faceUp) expect(c).toBe(s.cardId)
+      else expect(c).toBe('?')
+    })
+    // a face-down card's id is nowhere, unless the same card also lies face up or was played (cards come in pairs)
+    const open = new Set([...board.slots, ...board.seats.s0.cards, ...board.seats.s1.cards])
+    for (const s of down) if (!open.has(s.cardId)) expect(json).not.toContain(`"${s.cardId}"`)
+    for (const s of st.layout.filter(x => x.taken)) if (!open.has(s.cardId)) expect(json).not.toContain(`"${s.cardId}"`)
+    expect(board.discard).toBe(st.discard.length)
+    expect(board.landmarks).toEqual(st.landmarksOpen)
+    expect(board.seats.s0).toMatchObject({ coins: st.players[H].coins, quest: 4, cards: ['c1-ruse-a', 'c1-courage-a'], landmarks: ['bree'], tokens: ['elvesAnySkill'], forts: ['arnor'] })
+    expect(board.seats.s0.units.rohan).toBe(2)
+    expect(board.seats.s1.forts).toEqual(['mordor'])
+    // no stack, no choice, no log
+    expect(Object.keys(board).sort()).toEqual(['chapter', 'discard', 'landmarks', 'seats', 'slots'])
+  })
+
+  it('Duel for Middle-earth round-trips its board into a table the screen can draw', () => {
+    const st = lotrMidGame()
+    const view = publicView('lotr', st, NOW)!
+    const back = decodeLotr(JSON.parse(JSON.stringify(view)))!
+    expect(back).not.toBeNull()
+    expect(back.order).toEqual(['s0', 's1'])
+    expect(back.turn).toBe(view.turn)
+    expect(back.chapter).toBe(1)
+    expect(back.slots).toEqual((view.board as LotrBoard).slots)
+    expect(back.seats.s0.side).toBe(st.players[H].side)
+    // the rules state rebuilt for the screen agrees with the real one on everything public
+    const rebuilt = lotrStateOf(back)
+    const keyOf: Record<string, string> = { [H]: 's0', [B]: 's1' }
+    rebuilt.layout.forEach((s, i) => {
+      expect(s.taken).toBe(st.layout[i].taken)
+      expect(isAvailable(rebuilt, i)).toBe(isAvailable(st, i))
+      if (st.layout[i].faceUp && !st.layout[i].taken) {
+        const c = LOTR_CARDS[st.layout[i].cardId]
+        for (const id of [H, B]) expect(cardPrice(rebuilt, keyOf[id], c)).toEqual(cardPrice(st, id, c))
+      }
+    })
+    for (const id of [H, B]) for (const r of ['lindon', 'arnor', 'rhovanion', 'enedwaith', 'rohan', 'gondor', 'mordor'] as const) {
+      expect(isPresent(rebuilt, keyOf[id], r)).toBe(isPresent(st, id, r))
+    }
+    expect(JSON.stringify(rebuilt)).not.toMatch(/PID_|XDISCARD|XSTACK/)
+  })
+
+  it('Duel for Middle-earth leaves the board out before and after play', () => {
+    const lobby = buildInitialLotrState(ROOM, H, NAMES[0])
+    lobby.players[B] = buildLotrPlayer(B, NAMES[1], false)
+    lobby.seatOrder = [H, B]
+    expect(publicView('lotr', lobby, NOW)!.board).toBeUndefined()
+    expect(publicView('lotr', lotr({ phase: 'ended', winner: { id: H, by: 'quest' } }), NOW)!.board).toBeUndefined()
+    expect(publicView('lotr', lotr({ layout: [] }), NOW)!.board).toBeUndefined()
+  })
+
+  it('Duel for Middle-earth decodes garbage to null, never a throw', () => {
+    const view = publicView('lotr', lotrMidGame(), NOW)!
+    const base = { order: view.order, seats: view.seats, turn: view.turn, phase: view.phase }
+    const b = view.board as LotrBoard
+    expect(decodeLotr({ ...base, board: b })).not.toBeNull()
+    expect(decodeLotr({ ...base, board: undefined })).toBeNull()
+    expect(decodeLotr({ ...base, board: 'x' })).toBeNull()
+    expect(decodeLotr({ ...base, board: 7 })).toBeNull()
+    expect(decodeLotr({ ...base, board: { chapter: 1, slots: 1, seats: 2 } })).toBeNull()
+    expect(decodeLotr({ ...base, board: { ...b, chapter: 4 } })).toBeNull()
+    expect(decodeLotr({ ...base, board: { ...b, slots: b.slots.slice(1) } })).toBeNull()
+    expect(decodeLotr({ ...base, board: { ...b, seats: { s0: { coins: 1 }, s1: null } } })).toBeNull()
+    expect(decodeLotr({ ...base, board: { ...b, seats: { s0: b.seats.s0 } } })).toBeNull()
+    expect(decodeLotr({ ...base, board: { ...b, seats: { s0: b.seats.s0, s1: { ...b.seats.s1, side: b.seats.s0.side } } } })).toBeNull()
+    expect(decodeLotr({ ...base, turn: 's9', board: b })).toBeNull()
+    expect(decodeLotr({ ...base, phase: 'lobby', board: b })).toBeNull()
+    // unknown ids are dropped or drawn as backs, numbers clamped, not passed on
+    const odd = decodeLotr({ ...base, board: {
+      ...b, slots: b.slots.map(() => 'nonsense'), landmarks: ['nowhere', 'bree'], discard: -4,
+      seats: { s0: { ...b.seats.s0, cards: ['nope', 'c1-ruse-a'], tokens: ['x', 'elvesAnySkill'], forts: ['moon', 'arnor'], units: { rohan: 99, moon: 3 }, coins: 'many', quest: 40 }, s1: b.seats.s1 },
+    } })!
+    expect(odd.slots.every(c => c === '?')).toBe(true)
+    expect(odd.landmarks).toEqual(['bree'])
+    expect(odd.discard).toBe(0)
+    expect(odd.seats.s0).toMatchObject({ cards: ['c1-ruse-a'], tokens: ['elvesAnySkill'], forts: ['arnor'], units: { rohan: 15 }, coins: 0, quest: 14 })
+    // Firebase drops empty lists and maps: a seat without them still decodes
+    const bare = decodeLotr({ ...base, board: { chapter: b.chapter, slots: b.slots, seats: { s0: { side: b.seats.s0.side }, s1: { side: b.seats.s1.side } } } })!
+    expect(bare).not.toBeNull()
+    expect(bare.seats.s0).toMatchObject({ cards: [], tokens: [], forts: [], units: {}, coins: 0 })
+    expect(bare.landmarks).toEqual([])
   })
 
   for (const kind of ['base', 'bn', 'wol', 'jld'] as DcKind[]) {

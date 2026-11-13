@@ -18,7 +18,7 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms and the Wingspan Pocket pla
 
 ## Most recent work
 
-- **2026-11-13:** Watching built (#328): public view, rules, host mirror, Watch in Join and Open rooms, eye chip; rules NOT deployed. Phase 1 wired, no visual change (#322): `rec` stamp, `useGameRecord`, migration, Stats fallback; legacy writes kept. DC simulator steps 1 to 3 (#113); tests need no `.env`.
+- **2026-11-13:** Real watch boards for Harmonies, DC, 7 Wonders Duel and Middle-earth (#335 to #338); rules deploy still to run. Watching built (#328): public view, rules, host mirror, Watch in Join and Open rooms, eye chip; rules NOT deployed. Phase 1 wired, no visual change (#322): `rec` stamp, `useGameRecord`, migration, Stats fallback; legacy writes kept. DC simulator steps 1 to 3 (#113); tests need no `.env`.
 - **2026-11-12:** Phase 0, second half (#321): silent anonymous sign-in, hardened rules (written, NOT deployed), 22 rules tests, crash reports, weekly export. Plans for tutorials (#96) and DC simulations (#113).
 - **2026-11-12:** Foundations (#320): lazy screens (bundle 2.86 MB to 1.45 MB), error boundary, `?join=CODE` links, CI lockfile fixed.
 - **2026-11-11:** Patch notes (#312): `patch-notes` skill, card-data diff, slides; the first for War of Light.
@@ -42,7 +42,7 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms and the Wingspan Pocket pla
 
 - (a) ~~Rules deploy~~ done 2026-11-13 (anonymous sign-in on, hardened rules and `admins/<uid>` live). Still: play one real multiplayer game on phones to see the recap and the You sheet fill; set `admins/<your uid>` true in the console for the developer view.
 - (b) When the history rules go live, Clocktower Stats changes from "every game anyone played" to "games I played in": confirm that is wanted.
-- (f) Run `firebase deploy --only database` for watching (#328), then watch a started game from a second phone: nothing is checked against the live database yet.
+- (f) Run `firebase deploy --only database` for watching (#328), then watch a started game of each kind (Harmonies, DC, Duel, Middle-earth) from a second phone: nothing is checked against the live database yet.
 - (c) Later: `FIREBASE_SERVICE_ACCOUNT` secret for the weekly export and closing `rateLimits`.
 - (d) The You sheet is built (decision 324). To see everyone's games, set `admins/<your uid>` to true in the Firebase console (Realtime Database). Still to design and build: the end-of-game recap, Two Rooms winner, reconnect toast (docs/briefs/profile-stats.md lists the questions).
 - (e) #113: the default thresholds, and the War of Light stall (`docs/sim.md`).
