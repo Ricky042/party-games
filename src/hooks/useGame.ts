@@ -13,7 +13,7 @@ import { GAME_DEFS, NO_GAME, activeGameKey, gameKeyOf } from './gameDefs'
 import type { GameKey, GameStates } from './gameDefs'
 import { normalizeWOEGame } from './normalize'
 import { useDcTalk } from './useDcTalk'
-import { publishOpenRoom, unpublishOpenRoom } from './openRoomsStore'
+import { publishOpenRoom, releaseOpenRoom, unpublishOpenRoom } from './openRoomsStore'
 import { listingMax, openRoomEntry } from '../utils/openRooms'
 import { useWatcherCount } from './spectateStore'
 import { useSpectateMirror } from './useSpectateMirror'
@@ -554,12 +554,17 @@ export function useGame() {
   useEffect(() => {
     if (!roomCode) return
     if (!openEntryJson) {
-      if (listedRef.current === roomCode) { unpublishOpenRoom(roomCode); listedRef.current = '' }
+      if (listedRef.current === roomCode) {
+        // no longer the host (someone took over): the entry is theirs now, so only stop removing it when this phone drops
+        if (amRoomHost) unpublishOpenRoom(roomCode); else releaseOpenRoom(roomCode)
+        listedRef.current = ''
+      }
       return
     }
     const entry = JSON.parse(openEntryJson)
     listedRef.current = roomCode
     return onValue(ref(db, '.info/connected'), snap => { if (snap.val() === true) publishOpenRoom(roomCode, entry) })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomCode, openEntryJson])
 
   // Listing ends when the game starts: the switch is off again for the next lobby. The started game stays on the list

@@ -3,7 +3,7 @@
 // own mark, removed by Firebase when their phone drops. A watcher never reads `games/<code>` beyond its phase and the
 // host's watching switch. Best-effort throughout: watching never gets in the way of a room.
 import { useEffect, useState } from 'react'
-import { ref, onValue, set, get, update, onDisconnect } from 'firebase/database'
+import { ref, onValue, set, get, onDisconnect } from 'firebase/database'
 import { db, ensureSignedIn } from '../firebase'
 import type { SpectateView } from '../utils/spectate/publicView'
 
@@ -36,10 +36,13 @@ export function clearSpectateView(code: string): void {
   onDisconnect(viewRef(code)).cancel().catch(() => {})
   set(viewRef(code), null).catch(() => {})
 }
-/** Watching turned off: the view and the watchers' marks all go. */
-export function clearSpectate(code: string): void {
+/** Stop a view being removed when this phone drops: it is no longer this phone's to remove (another phone hosts now). */
+export function keepViewOnDisconnect(code: string): void {
   onDisconnect(viewRef(code)).cancel().catch(() => {})
-  update(ref(db), { [`spectate/${code}`]: null }).catch(() => {})
+}
+/** The view as it stands, live (the host's phone watches its own, to put it back if something else removes or replaces it). */
+export function onSpectateView(code: string, heard: (view: unknown) => void): () => void {
+  return onValue(viewRef(code), snap => heard(snap.val()), () => {})
 }
 
 /** How many phones are watching this room (0 while `on` is false, or when it can't be read). */
@@ -99,12 +102,41 @@ export function useSpectate(code: string): { view: SpectateView | null; status: 
     let recheck: number | null = null
     let unsubs: (() => void)[] = []
     let mine: ReturnType<typeof ref> | null = null
+    /** the view can't be read (refused, or the listener was dropped): say so, and listen again at the next recheck */
+    let broken = false
+    let unsubView: (() => void) | null = null
 
+    const mark = () => {
+      if (!mine) return
+      onDisconnect(mine).remove().catch(() => {})
+      set(mine, Date.now()).catch(() => {})
+    }
     // No view: find out why, from the room's phase and switch alone, and keep asking while there is none.
     const ask = async () => {
       const why = await checkWatchable(code)
       if (!live || hasView) return
-      setStatus(why === 'gone' ? 'gone' : why === 'off' ? 'off' : why === null ? 'error' : 'waiting')
+      if (why === 'gone' || why === 'off') { setStatus(why); return }
+      if (broken || why === null) { setStatus('error'); return }
+      // the room is there and can be watched: make sure the host's phone still counts this one (the mark is lost if
+      // the node was cleared), then wait for it
+      mark()
+      setStatus('waiting')
+    }
+    const listen = () => {
+      unsubView?.()
+      unsubView = onValue(viewRef(code), snap => {
+        const v: unknown = snap.val()
+        broken = false
+        if (isView(v)) {
+          hasView = true
+          if (quiet !== null) { window.clearTimeout(quiet); quiet = null }
+          setView({ ...v, seats: v.seats ?? {}, order: v.order ?? [] })
+          setStatus('live')
+          return
+        }
+        hasView = false
+        if (quiet === null) quiet = window.setTimeout(() => { quiet = null; void ask() }, QUIET_MS)
+      }, () => { hasView = false; broken = true; if (live) setStatus('error') })
     }
 
     void (async () => {
@@ -119,32 +151,21 @@ export function useSpectate(code: string): { view: SpectateView | null; status: 
       } catch { /* the listener below reports it */ }
 
       mine = ref(db, `spectate/${code}/watchers/${uid}`)
-      const me = mine
       // marked again whenever the connection comes back, since Firebase removes the mark when this phone drops
-      unsubs.push(onValue(ref(db, '.info/connected'), snap => {
-        if (snap.val() !== true) return
-        onDisconnect(me).remove().catch(() => {})
-        set(me, Date.now()).catch(() => {})
-      }))
+      unsubs.push(onValue(ref(db, '.info/connected'), snap => { if (snap.val() === true) mark() }))
       unsubs.push(onValue(watchersRef(code), snap => setWatchers(snap.exists() ? Object.keys(snap.val() as object).length : 0), () => {}))
-      unsubs.push(onValue(viewRef(code), snap => {
-        const v: unknown = snap.val()
-        if (isView(v)) {
-          hasView = true
-          if (quiet !== null) { window.clearTimeout(quiet); quiet = null }
-          setView({ ...v, seats: v.seats ?? {}, order: v.order ?? [] })
-          setStatus('live')
-          return
-        }
-        hasView = false
-        if (quiet === null) quiet = window.setTimeout(() => { quiet = null; void ask() }, QUIET_MS)
-      }, () => { if (live) setStatus('error') }))
-      recheck = window.setInterval(() => { if (!hasView) void ask() }, RECHECK_MS)
+      listen()
+      recheck = window.setInterval(() => {
+        if (hasView) return
+        if (broken) listen()
+        void ask()
+      }, RECHECK_MS)
     })()
 
     return () => {
       live = false
       unsubs.forEach(u => u()); unsubs = []
+      unsubView?.()
       if (quiet !== null) window.clearTimeout(quiet)
       if (recheck !== null) window.clearInterval(recheck)
       if (mine) { onDisconnect(mine).cancel().catch(() => {}); set(mine, null).catch(() => {}) }

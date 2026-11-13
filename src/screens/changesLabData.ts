@@ -37,7 +37,33 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 326, date: '2026-11-13', subject: 'The app grows up: sign-in and locked rules, game records, the You sheet, the recap, the reconnect bar, lazy games, the DC simulator (#320 to #326)',
+    decision: 328, date: '2026-11-13',
+    subject: 'Watching a game: a watcher’s screen for every game, Watch in Join and Open rooms, the eye chip and the host’s switch (needs the rules deployed)',
+    changes: [
+      {
+        title: 'Watching a started game',
+        was: 'Once a game started, nobody outside it could see anything, and Open rooms dropped a room the moment it began.',
+        what: 'Join offers “Watch the game” for a started room; Open rooms keeps it as an “In play” ticket with a Watch button. The watcher’s screen shows who is at the table, whose turn it is, the score and what happened, and never a hidden role or hand. Up to 8 watch at once.',
+        tries: [],
+        links: [
+          { label: 'The watcher’s screen', href: '#/app-lab', look: 'App lab, “Watching a game”: pick a game and a moment (playing, over). Seat rows, the log, and Stop watching at the foot. Roles show only once the game is over.' },
+          { label: 'Open rooms with games in play', href: '#/app-lab', look: 'Same section: tickets reading “In play · X’s room” with an eye and Watch, and “N playing”.' },
+          { label: 'No table to watch', href: '#/app-lab', look: 'Same section: connecting, waiting, watching turned off, room gone, full and error each get a plain card.' },
+        ],
+      },
+      {
+        title: 'The eye chip and the host’s switch',
+        was: 'Players could not tell anyone was watching, and the host had no way to stop it.',
+        what: 'Over any started game, top right, players see “N watching” while someone watches. The host always has the chip; its sheet turns watching on or off.',
+        tries: [],
+        links: [
+          { label: 'The chip and sheet', href: '#/app-lab', look: 'App lab, “Someone is watching”: the chip with watchers, the host’s quiet eye with none, the struck eye when off, and the sheet with its switch.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 326, hash: '9e348f0', date: '2026-11-13', subject: 'The app grows up: sign-in and locked rules, game records, the You sheet, the recap, the reconnect bar, lazy games, the DC simulator (#320 to #326)',
     changes: [
       {
         title: 'The You sheet',

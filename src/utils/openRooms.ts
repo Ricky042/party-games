@@ -36,8 +36,10 @@ export function listingMax(game: string, joinMax?: number): number | undefined {
 /** What the host's phone should keep at `openRooms/<code>`, or null when the room shouldn't be listed. */
 export function openRoomEntry(room: Room & { script?: string }, game: string, max?: number): OpenRoom | null {
   // a started game stays on the list, to watch, if it was listed when it began and the host hasn't turned watching off
-  const live = !!room.live && room.phase !== 'lobby' && room.watch !== false
-  const listed = live ? room.live : room.phase === 'lobby' ? room.open : null
+  // (`open` still set on a started game: the moment between the start and the host's phone moving it to `live`)
+  const liveAt = room.phase !== 'lobby' && room.watch !== false ? room.live ?? room.open : null
+  const live = !!liveAt
+  const listed = live ? liveAt : room.phase === 'lobby' ? room.open : null
   if (!listed || room.solo) return null
   const seats = Object.values(room.players ?? {})
   const host = seats.find(p => p.isHost)

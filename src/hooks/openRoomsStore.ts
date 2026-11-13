@@ -9,8 +9,14 @@ import type { LeftReason, ListedRoom, OpenRoom } from '../utils/openRooms'
 /** The host keeps their room's entry; if the host's phone drops, Firebase removes it, and it's written again on return. */
 export function publishOpenRoom(code: string, entry: OpenRoom): void {
   const r = ref(db, `openRooms/${code}`)
-  set(r, entry).catch(() => {})
+  // a started room's entry that is refused (rules from before watching) must not leave its old lobby ticket behind
+  set(r, entry).catch(() => { if (entry.live) update(ref(db), { [`openRooms/${code}`]: null }).catch(() => {}) })
   onDisconnect(r).remove().catch(() => {})
+}
+
+/** This phone no longer keeps the entry (another phone hosts now): it must not be removed when this one drops. */
+export function releaseOpenRoom(code: string): void {
+  onDisconnect(ref(db, `openRooms/${code}`)).cancel().catch(() => {})
 }
 
 export function unpublishOpenRoom(code: string): void {

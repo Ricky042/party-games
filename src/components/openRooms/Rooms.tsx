@@ -8,9 +8,10 @@ import { getGame, flavorForBotc } from '../../design/games'
 import type { GameFlavor } from '../../design/games'
 import { TICKET_PART, ticketBodyPath, ticketFoldPath } from '../../design/tabletop'
 import { IconButton, PrimaryButton, Screen, Toast, HangingLamp } from '../../design/components'
-import { LEFT_LINE, joinable, openedAgo, seatsText } from '../../utils/openRooms'
+import { LEFT_LINE, joinable, listable, openedAgo, playingText, seatsText } from '../../utils/openRooms'
 import type { LeftReason, ListedRoom } from '../../utils/openRooms'
 import { whyDead, whyLeft } from '../../hooks/openRoomsStore'
+import { checkWatchable } from '../../hooks/spectateStore'
 
 const SCRIPT_NAME: Record<string, string> = { troubleBrewing: 'Trouble Brewing', badMoonRising: 'Bad Moon Rising' }
 
@@ -85,20 +86,23 @@ const STUB = 60, BODY = 72
 const { fold: FOLD } = TICKET_PART
 
 /** One open room: the place card's shape (fold, side notches), a stub in the game's colour with the host's token,
- *  torn off at a perforation. `leaving`: the reason it's going, in its game's night colour, count struck. */
+ *  torn off at a perforation. `leaving`: the reason it's going, in its game's night colour, count struck.
+ *  A started room (`r.live`) reads "In play" and offers Watch where the seat count was. */
 export function RoomTicket({ r, w, now, leaving, onTap }: { r: ListedRoom; w: number; now: number; leaving?: LeftReason | null; onTap?: () => void }) {
   const g = flavorOf(r)
   const l = g?.lamp
   const clip = `pg-or-clip-${r.code}`
   const script = scriptOf(r)
-  const sub = leaving ? LEFT_LINE[leaving] : `${script ? `${script} · ` : ''}${r.host}’s room`
+  const live = !!r.live
+  const sub = leaving ? LEFT_LINE[leaving] : `${live ? 'In play · ' : script ? `${script} · ` : ''}${r.host}’s room`
+  const seats = live ? playingText(r.players) : seatsText(r.players, r.max)
   const display: CSSProperties = l?.display === 'cinzel'
     ? { fontFamily: "'Cinzel', Georgia, serif", fontWeight: 600, fontSize: 17, lineHeight: '24px' }
     : { ...T.heading, fontWeight: 600, fontSize: 19, lineHeight: '24px' }
   const night = l?.night ?? TABLETOP.wall, raised = l?.raised ?? TABLETOP.codeBox
   return (
     <button type="button" className={`pg-focus pg-or-ticket${leaving ? ' pg-or-leaving' : ''}`} onClick={leaving ? undefined : onTap} disabled={!!leaving}
-      aria-label={`${g?.shortName ?? r.game}${script ? `, ${script}` : ''}, ${r.host}’s room, ${seatsText(r.players, r.max)}, listed ${openedAgo(r.at, now)}${leaving ? `. ${LEFT_LINE[leaving]}` : ''}`}
+      aria-label={`${g?.shortName ?? r.game}${script ? `, ${script}` : ''}, ${r.host}’s room, ${live ? `in play, ${seats}` : `${seats}, listed ${openedAgo(r.at, now)}`}${leaving ? `. ${LEFT_LINE[leaving]}` : live ? '. Watch' : ''}`}
       style={{ position: 'relative', display: 'block', width: w, height: FOLD + BODY, flex: 'none', padding: 0, border: 0, background: 'none', textAlign: 'left', color: C.chalk,
         filter: leaving ? 'none' : 'drop-shadow(0 6px 8px rgba(10,8,6,.5))', cursor: leaving ? 'default' : 'pointer', touchAction: 'manipulation' }}>
       <svg aria-hidden width={w} height={FOLD + BODY} style={{ position: 'absolute', inset: 0 }}>
@@ -123,8 +127,12 @@ export function RoomTicket({ r, w, now, leaving, onTap }: { r: ListedRoom; w: nu
           <span style={{ ...T.small, color: leaving ? C.chalk : l?.accent, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</span>
         </span>
         <span style={{ flex: 'none', textAlign: 'right', display: 'flex', flexDirection: 'column' }}>
-          <span style={{ ...T.label, fontWeight: 640, lineHeight: '24px', color: leaving ? C.smoke : C.chalk, textDecoration: leaving ? 'line-through' : 'none' }}>{seatsText(r.players, r.max)}</span>
-          <span style={{ ...T.small, color: C.smoke }}>{openedAgo(r.at, now)}</span>
+          {live && !leaving ? (
+            <span style={{ ...T.label, fontWeight: 640, lineHeight: '24px', color: C.chalk, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 5 }}>
+              <Icon name="eye" size={17} strokeWidth={2} color={l?.accent} />Watch
+            </span>
+          ) : <span style={{ ...T.label, fontWeight: 640, lineHeight: '24px', color: leaving ? C.smoke : C.chalk, textDecoration: leaving ? 'line-through' : 'none' }}>{seats}</span>}
+          <span style={{ ...T.small, color: C.smoke }}>{live ? (leaving ? '' : seats) : openedAgo(r.at, now)}</span>
         </span>
       </span>
     </button>
@@ -153,9 +161,9 @@ function EmptyTicket({ w }: { w: number }) {
 type Row = { r: ListedRoom; state: 'in' | 'arriving' | 'leaving' | 'collapsing'; why?: LeftReason }
 const HOLD = 180 + 1200, COLLAPSE = 260
 
-/** The rows on screen: the joinable rooms, plus those leaving (shown with the reason, then collapsed). */
+/** The rows on screen: the rooms to join and the started ones to watch, plus those leaving (shown with the reason, then collapsed). */
 function useRows(rooms: ListedRoom[]) {
-  const [rows, setRows] = useState<Row[]>(() => joinable(rooms).map(r => ({ r, state: 'in' })))
+  const [rows, setRows] = useState<Row[]>(() => listable(rooms).map(r => ({ r, state: 'in' })))
   const timers = useRef<number[]>([])
   useEffect(() => () => timers.current.forEach(t => window.clearTimeout(t)), [])
 
@@ -166,7 +174,7 @@ function useRows(rooms: ListedRoom[]) {
   }
 
   useEffect(() => {
-    const live = new Map(joinable(rooms).map(r => [r.code, r]))
+    const live = new Map(listable(rooms).map(r => [r.code, r]))
     const all = new Map(rooms.map(r => [r.code, r]))
     const gone: ListedRoom[] = []
     setRows(rs => {
@@ -181,6 +189,7 @@ function useRows(rooms: ListedRoom[]) {
     })
     for (const r of gone) {
       if (all.get(r.code)?.full) leave(r.code, 'filled')
+      else if (r.live) leave(r.code, 'unlisted')
       else { leave(r.code, 'unlisted'); void whyLeft(r.code).then(why => { if (why !== 'unlisted') setRows(rs => rs.map(x => (x.r.code === r.code && x.state === 'leaving' ? { ...x, why } : x))) }) }
     }
   }, [rooms])
@@ -194,15 +203,19 @@ const TOAST_TITLE: Record<LeftReason, (host: string) => string> = {
 }
 
 /** Open rooms: the wall and the corner lamp (as Join), the header with the count, newest first, no grouping. */
-export function OpenRoomsView({ rooms, width, onBack, onPick, onEnterCode }: {
+export function OpenRoomsView({ rooms, width, onBack, onPick, onEnterCode, onWatch }: {
   rooms: ListedRoom[]; width: number; onBack: () => void; onPick: (r: ListedRoom) => void; onEnterCode: () => void
+  /** a started room's ticket was tapped and it can be watched */
+  onWatch: (r: ListedRoom) => void
 }) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 30_000); return () => window.clearInterval(t) }, [])
   const { rows, leave } = useRows(rooms)
   const [toast, setToast] = useState<{ title: string; key: number } | null>(null)
   const checking = useRef(false)
-  const count = rows.filter(x => x.state === 'in' || x.state === 'arriving').length
+  const shown = rows.filter(x => x.state === 'in' || x.state === 'arriving')
+  const inPlay = shown.filter(x => x.r.live).length
+  const count = shown.length - inPlay
   const empty = rows.length === 0
   // the crossfade between the list and none open plays only on a change, not on arrival
   const [first] = useState(empty)
@@ -213,6 +226,15 @@ export function OpenRoomsView({ rooms, width, onBack, onPick, onEnterCode }: {
   async function tap(r: ListedRoom) {
     if (checking.current) return
     checking.current = true
+    if (r.live) {
+      // a started room: watch it, unless it has closed, gone back to its lobby or had watching turned off since
+      const can = await checkWatchable(r.code)
+      checking.current = false
+      if (can === 'ok' || can === null) { onWatch(r); return }
+      leave(r.code, 'unlisted')
+      setToast({ title: TOAST_TITLE.unlisted(r.host), key: Date.now() })
+      return
+    }
     const why = await whyDead(r.code, r.max)
     checking.current = false
     if (!why) { onPick(r); return }
@@ -227,7 +249,7 @@ export function OpenRoomsView({ rooms, width, onBack, onPick, onEnterCode }: {
       <div style={{ height: 52, flex: 'none', display: 'flex', alignItems: 'center', gap: 4, padding: '0 118px 0 4px', position: 'relative', zIndex: 2 }}>
         <IconButton icon="back" label="Back" onClick={onBack} />
         <h1 style={{ ...T.heading, color: C.chalk, margin: 0, flex: 1 }}>Open rooms</h1>
-        <span role="status" style={{ ...T.label, color: C.smoke }}>{count} open</span>
+        <span role="status" style={{ ...T.label, color: C.smoke }}>{inPlay && !count ? `${inPlay} in play` : `${count} open`}</span>
       </div>
       {empty ? (
         <div key="none" className={changedOnce.current ? 'pg-or-fade' : undefined} style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative', zIndex: 1 }}>
@@ -247,7 +269,8 @@ export function OpenRoomsView({ rooms, width, onBack, onPick, onEnterCode }: {
             </div>
           ))}
           <p style={{ ...T.small, color: C.smoke, textAlign: 'center', margin: '6px 0 0', textWrap: 'pretty' } as CSSProperties}>
-            {count === 1 ? 'Only one room is open. New ones appear here by themselves.' : 'Newest first. Tap one to join.'}
+            {inPlay ? (count ? 'Newest first. Tap one to join, or one in play to watch.' : 'Tap a game in play to watch it. Open rooms appear here by themselves.')
+              : count === 1 ? 'Only one room is open. New ones appear here by themselves.' : 'Newest first. Tap one to join.'}
           </p>
         </div>
       )}

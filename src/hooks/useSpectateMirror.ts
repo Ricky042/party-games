@@ -5,7 +5,8 @@ import { ref, onValue } from 'firebase/database'
 import { db } from '../firebase'
 import type { GameKey, GameStates } from './gameDefs'
 import { publicView, viewKey } from '../utils/spectate/publicView'
-import { clearSpectate, clearSpectateView, dropViewOnDisconnect, writeSpectateView } from './spectateStore'
+import { clearSpectateView, dropViewOnDisconnect, keepViewOnDisconnect, onSpectateView, writeSpectateView } from './spectateStore'
+import type { SpectateView } from '../utils/spectate/publicView'
 
 /** Changes are gathered for this long before the view is written (ms): a turn's burst of writes goes out as one. */
 export const MIRROR_DEBOUNCE_MS = 300
@@ -18,8 +19,8 @@ export function useSpectateMirror(roomCode: string, isHost: boolean, gameKey: Ga
   const mirroring = !!roomCode && isHost && !!gameKey && !off && watchers > 0
 
   // the timer reads the latest state through a ref, never its closure
-  const latest = useRef({ gameKey, states })
-  latest.current = { gameKey, states }
+  const latest = useRef({ gameKey, states, isHost })
+  latest.current = { gameKey, states, isHost }
   /** the view last written, without its time: an unchanged view isn't written again */
   const sent = useRef('')
   const timer = useRef<number | null>(null)
@@ -29,9 +30,9 @@ export function useSpectateMirror(roomCode: string, isHost: boolean, gameKey: Ga
   const flush = useRef(() => {})
   flush.current = () => {
     timer.current = null
-    const { gameKey: key, states: all } = latest.current
+    const { gameKey: key, states: all, isHost: host } = latest.current
     const code = codeRef.current
-    if (!key || !code) return
+    if (!key || !code || !host) return
     const view = publicView(key, all[key], Date.now())
     if (!view) return
     const k = viewKey(view)
@@ -46,9 +47,10 @@ export function useSpectateMirror(roomCode: string, isHost: boolean, gameKey: Ga
     timer.current = window.setTimeout(() => flush.current(), MIRROR_DEBOUNCE_MS)
   }
 
-  // Watching turned off: everything at spectate/<code> goes, once.
+  // Watching turned off: the view goes, once. (The watchers' marks stay, each removed by its own phone, so turning
+  // watching back on finds them still there.)
   useEffect(() => {
-    if (roomCode && isHost && off) clearSpectate(roomCode)
+    if (roomCode && isHost && off) clearSpectateView(roomCode)
   }, [roomCode, isHost, off])
 
   // While someone watches: the view is written afresh whenever the connection comes back (Firebase removes it when the
@@ -62,10 +64,22 @@ export function useSpectateMirror(roomCode: string, isHost: boolean, gameKey: Ga
       sent.current = ''
       schedule.current()
     })
+    // The view as it stands: if it is gone or isn't what this phone last wrote (a phone that used to host came back and
+    // wrote or removed it), write it again.
+    const unsubView = onSpectateView(roomCode, v => {
+      const there = v ? viewKey(v as SpectateView) : ''
+      if (there === sent.current) return
+      sent.current = ''
+      schedule.current()
+    })
     return () => {
       unsub()
+      unsubView()
       if (timer.current !== null) { window.clearTimeout(timer.current); timer.current = null }
-      if (sent.current) clearSpectateView(roomCode)
+      // still this phone's room to run (the last watcher left): clear the view. No longer the host: leave the view to
+      // the phone that is, and never remove it when this phone drops.
+      if (latest.current.isHost && codeRef.current === roomCode) clearSpectateView(roomCode)
+      else keepViewOnDisconnect(roomCode)
       sent.current = ''
     }
   }, [mirroring, roomCode])

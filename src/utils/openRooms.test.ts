@@ -18,8 +18,8 @@ describe('open rooms', () => {
     expect(openRoomEntry(lobby({ script: 'prey' }), 'botc')?.script).toBe('prey')
   })
 
-  it('lists nothing once the game starts, when not opened, or in solo test mode', () => {
-    expect(openRoomEntry(lobby({ phase: 'night' }), 'botc')).toBeNull()
+  it('lists nothing when not opened or in solo test mode (a listed game that starts stays, to watch: below)', () => {
+    expect(openRoomEntry(lobby({ phase: 'night', open: null }), 'botc')).toBeNull()
     expect(openRoomEntry(lobby({ open: null }), 'botc')).toBeNull()
     expect(openRoomEntry(lobby({ solo: true }), 'botc')).toBeNull()
   })
@@ -79,7 +79,8 @@ describe('open rooms: a started game stays on the list, to watch', () => {
     expect(openRoomEntry(started({ watch: false }), 'skull')).toBeNull()
     expect(openRoomEntry(started({ solo: true }), 'skull')).toBeNull()
     expect(openRoomEntry(started({ live: null }), 'skull')).toBeNull()
-    expect(openRoomEntry(started({ live: null, open: 400 }), 'skull')).toBeNull()
+    // the moment after the start, before the host's phone has moved `open` to `live`: already live, no gap
+    expect(openRoomEntry(started({ live: null, open: 400 }), 'skull')).toEqual({ game: 'skull', host: 'Ann', players: 2, at: 400, live: true })
   })
   it('back in its lobby it is listed only if the host lists it again', () => {
     expect(openRoomEntry(started({ phase: 'lobby' }), 'skull')).toBeNull()

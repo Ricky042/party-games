@@ -13,6 +13,50 @@ import type { ProfileDemo } from '../components/profile/ProfileSheet'
 import { ConnectionBar, RecapBanner } from '../components/StatusBars'
 import { recapText, summarizeByGame } from '../utils/records/profileStats'
 import type { GameRecordV1 } from '../utils/records/types'
+import { SpectateTable } from './SpectateScreen'
+import { WatchChip } from '../components/WatchChip'
+import { OpenRoomsView } from '../components/openRooms/Rooms'
+import type { ListedRoom } from '../utils/openRooms'
+import { viewW } from '../design/simulate'
+import type { SpectateStatus } from '../hooks/spectateStore'
+import type { SpectateView } from '../utils/spectate/publicView'
+
+const LAB_ROOMS: ListedRoom[] = [
+  { code: 'LAB222', game: 'skull', host: 'Priya', players: 4, max: 6, at: Date.now() - 2 * 60_000 },
+  { code: 'LAB333', game: 'botc', script: 'badMoonRising', host: 'Maximilian', players: 9, max: 15, at: Date.now() - 14 * 60_000, live: true },
+  { code: 'LAB444', game: 'dc', host: 'Felix', players: 3, max: 5, at: Date.now() - 31 * 60_000, live: true },
+  { code: 'LAB555', game: 'harmonies', host: 'Greta', players: 2, max: 4, at: Date.now() - 40 * 60_000 },
+]
+
+// ── Watching: pretend public views ─────────────────────────────────────────────
+const seatsOf = (list: SpectateView['seats'][string][]): Pick<SpectateView, 'seats' | 'order'> => ({
+  seats: Object.fromEntries(list.map((x, i) => [`s${i}`, x])), order: list.map((_, i) => `s${i}`),
+})
+const TOWN = ['Priya', 'Sam', 'Dela', 'Marcus', 'Ines', 'Tobias', 'Wren', 'Olu', 'Hana', 'Felix', 'Greta', 'Jun', 'Maximilian', 'Bea', 'Art']
+const WATCH_VIEWS: Record<string, SpectateView> = {
+  skull: { v: 1, game: 'skull', phase: 'bidding', status: 'Sam bid 3. Dela to bid or pass.', at: 0, round: 4, turn: 's2', timerEndsAt: Date.now() + 42_000,
+    ...seatsOf([
+      { name: 'Priya', host: true, score: 1, note: '3 in hand · 1 down' }, { name: 'Sam', score: 0, note: '2 in hand · 2 down' },
+      { name: 'Dela', score: 1, note: '3 in hand · 1 down' }, { name: 'Marcus', away: true, score: 0, note: '1 in hand · 1 down' },
+      { name: 'Ines', out: true, score: 0, note: 'Out of coasters' },
+    ]),
+    log: ['Priya laid a coaster', 'Sam laid a coaster', 'Dela laid a coaster', 'Marcus laid a coaster', 'Sam bid 3'] },
+  botc: { v: 1, game: 'botc', variant: 'troubleBrewing', phase: 'day', status: 'Day 3. Wren nominated Olu: 4 hands up, 5 needed.', at: 0, round: 3,
+    ...seatsOf(TOWN.map((name, i) => ({ name, ...(i === 0 ? { host: true as const } : {}), ...(i % 4 === 1 ? { out: true as const, note: i === 5 ? 'Ghost vote spent' : 'Ghost vote left' } : {}), ...(i === 9 ? { away: true as const } : {}) }))),
+    log: ['Night 2: Sam died', 'Day 2: Tobias was executed', 'Night 3: Felix died', 'Wren nominated Olu'] },
+  dc: { v: 1, game: 'dc', variant: 'wol', phase: 'playing', status: 'Hana’s turn. 9 Power to spend.', at: 0, turn: 's1',
+    ...seatsOf([
+      { name: 'Felix', host: true, side: 'Hal Jordan', note: 'Hand 5 · Deck 14 · Discard 6' }, { name: 'Hana', side: 'Sinestro', note: 'Hand 2 · Deck 9 · Discard 11' },
+      { name: 'Roberto the Bot', bot: true, side: 'Atrocitus', note: 'Hand 5 · Deck 3 · Discard 17' },
+    ]),
+    log: ['Felix bought Power Ring', 'Felix defeated Larfleeze', 'Hana played Fear Lodge', 'Hana played Yellow Lantern Ring', 'Hana bought Arkillo'] },
+  over: { v: 1, game: 'harmonies', phase: 'ended', status: 'Game over', at: 0,
+    ...seatsOf([{ name: 'Greta', host: true, score: 112, won: true, note: 'Animals 61 · Land 51' }, { name: 'Jun', score: 98, note: 'Animals 44 · Land 54' }, { name: 'Bea', score: 97, note: 'Animals 50 · Land 47' }]),
+    result: { title: 'Greta wins', detail: '112 points, 14 ahead of Jun.', lines: ['Greta 112', 'Jun 98', 'Bea 97'] } },
+  botcOver: { v: 1, game: 'botc', variant: 'badMoonRising', phase: 'ended', status: 'Game over', at: 0,
+    ...seatsOf(TOWN.slice(0, 9).map((name, i) => ({ name, role: ['Zombuul', 'Grandmother', 'Sailor', 'Godfather', 'Chambermaid', 'Exorcist', 'Tinker', 'Gambler', 'Fool'][i], side: i === 0 || i === 3 ? 'Evil' : 'Good', ...(i === 0 || i === 3 ? { won: true as const } : {}), ...(i % 3 === 2 ? { out: true as const } : {}) }))),
+    result: { title: 'Evil wins', detail: 'Only two players were left alive.' } },
+}
 
 const DAY = 86_400_000
 const rec = (game: GameRecordV1['game'], result: GameRecordV1['result'], daysAgo: number, n: number, extra: Partial<GameRecordV1> = {}): GameRecordV1 => ({
@@ -55,6 +99,9 @@ type Show =
   | { k: 'recap'; result: GameRecordV1['result'] }
   | { k: 'conn'; notice: 'lost' | 'back' }
   | { k: 'error' } | { k: 'loading' }
+  | { k: 'watch'; view: keyof typeof WATCH_VIEWS | null; status: SpectateStatus }
+  | { k: 'rooms'; only: boolean }
+  | { k: 'chip'; watchers: number; off: boolean; isHost: boolean }
 
 function Section({ title, children, what }: { title: string; what: string; children: ReactNode }) {
   return (
@@ -100,6 +147,28 @@ export default function AppLab() {
         {b('Loading a game', { k: 'loading' })}
       </Section>
 
+      <Section title="Watching a game" what="What a watcher’s phone shows: one screen for every game, from the public view the host’s phone sends. Roles and hands stay out until the game is over.">
+        {b('Skull, mid-round', { k: 'watch', view: 'skull', status: 'live' })}
+        {b('Clocktower, 15 at the table', { k: 'watch', view: 'botc', status: 'live' })}
+        {b('DC, with the log', { k: 'watch', view: 'dc', status: 'live' })}
+        {b('Game over (Harmonies)', { k: 'watch', view: 'over', status: 'live' })}
+        {b('Game over, roles shown', { k: 'watch', view: 'botcOver', status: 'live' })}
+        {b('Open rooms, with games in play', { k: 'rooms', only: false })}
+        {b('Open rooms, only games in play', { k: 'rooms', only: true })}
+        {b('Finding the table', { k: 'watch', view: null, status: 'connecting' })}
+        {b('Host away', { k: 'watch', view: null, status: 'waiting' })}
+        {b('Watching turned off', { k: 'watch', view: null, status: 'off' })}
+        {b('Room closed', { k: 'watch', view: null, status: 'gone' })}
+        {b('Already 8 watching', { k: 'watch', view: null, status: 'full' })}
+      </Section>
+
+      <Section title="Someone is watching" what="The eye chip over a started game, top right. Players see it while someone watches; the host always has it, and its sheet holds the switch.">
+        {b('Player: 2 watching', { k: 'chip', watchers: 2, off: false, isHost: false })}
+        {b('Host: 2 watching', { k: 'chip', watchers: 2, off: false, isHost: true })}
+        {b('Host: nobody yet', { k: 'chip', watchers: 0, off: false, isHost: true })}
+        {b('Host: watching off', { k: 'chip', watchers: 0, off: true, isHost: true })}
+      </Section>
+
       <SimPanel />
 
       {show?.k === 'sheet' && <Stage onClose={close}><ProfileSheet demo={show.demo} onClose={close} /></Stage>}
@@ -114,8 +183,30 @@ export default function AppLab() {
           <div style={{ padding: '120px 24px 0' }}><ErrorState title="Something broke" next="Reload to try again." actionLabel="Reload" onAction={close} /></div>
         </Stage>
       )}
+      {show?.k === 'watch' && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 100 }}>
+          <SpectateTable view={show.view ? WATCH_VIEWS[show.view] : null} code="LAB234" status={show.status} watchers={show.status === 'live' ? 3 : 0} onLeave={close} />
+        </div>
+      )}
+      {show?.k === 'rooms' && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 100 }}>
+          <OpenRoomsView rooms={LAB_ROOMS.filter(r => !show.only || r.live)} width={Math.min(viewW(), 480)} onBack={close} onPick={close} onEnterCode={close} onWatch={close} />
+        </div>
+      )}
+      {show?.k === 'chip' && <ChipStage show={show} onClose={close} />}
       {show?.k === 'loading' && <Stage onClose={close}><div style={{ padding: '40vh 24px 0', textAlign: 'center', ...T.lead, color: C.smoke }} role="status">Loading…</div></Stage>}
     </LabPage>
+  )
+}
+
+/** The chip over a pretend game; the host's switch works here (on this page only). */
+function ChipStage({ show, onClose }: { show: { watchers: number; off: boolean; isHost: boolean }; onClose: () => void }) {
+  const [off, setOff] = useState(show.off)
+  return (
+    <Stage onClose={onClose} note="Tap the eye, top right, for the sheet.">
+      <div style={{ height: 'calc(48px + var(--pg-safe-top, env(safe-area-inset-top, 0px)))', boxSizing: 'border-box', paddingTop: 'var(--pg-safe-top, env(safe-area-inset-top, 0px))', display: 'flex', alignItems: 'center', padding: '0 16px', ...T.label, color: C.smoke }}>Skull · Round 4</div>
+      <WatchChip watchers={off ? 0 : show.watchers} off={off} isHost={show.isHost} onSet={on => setOff(!on)} />
+    </Stage>
   )
 }
 

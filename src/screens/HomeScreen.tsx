@@ -27,9 +27,14 @@ import { useOpenRooms } from '../hooks/openRoomsStore'
 import { seatsText } from '../utils/openRooms'
 import type { ListedRoom } from '../utils/openRooms'
 import { OpenRoomsLink, OpenRoomsView, flavorOf, scriptOf } from '../components/openRooms/Rooms'
+import { checkWatchable } from '../hooks/spectateStore'
+import type { WatchCheck } from '../hooks/spectateStore'
 
 type GameHook = ReturnType<typeof useGame>
 type GameType = 'botc' | 'fakeArtist' | 'skull' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies' | 'duel' | 'dc' | 'lotr' | 'dcRework' | 'dcOrigins'
+/** ?watch= on a room whose host turned watching off */
+const WATCH_OFF = 'The host has turned watching off for that room.'
+
 type View = 'home' | 'create' | 'join' | 'devtools' | 'moreGames' | 'openRooms'
 
 /** Prey is a Clocktower script, not its own game type. */
@@ -175,7 +180,7 @@ function CreateView({ flavor, name, setName, nameErr, busy, onBack, onCreate }: 
 
 // ── Main component ───────────────────────────────────────────────────────────
 
-export function HomeScreen({ game }: { game: GameHook }) {
+export function HomeScreen({ game, onWatch }: { game: GameHook; onWatch: (code: string) => void }) {
   const [pokerOpen, setPokerOpen] = useState(false)
   const [view, setView]           = useState<View>('home')
   const [picked, setPicked]       = useState<GameFlavor>(GAMES[0])
@@ -228,16 +233,37 @@ export function HomeScreen({ game }: { game: GameHook }) {
   }
 
   // A shared link (?join=K7QM2X) opens straight to the join step for that room; the param is used once and removed.
+  // ?watch=K7QM2X goes straight to watching a started game (a room still in its lobby opens the join step instead).
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
-    const code = (params.get('join') ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
-    if (!params.has('join')) return
-    params.delete('join')
+    const key = params.has('watch') ? 'watch' : 'join'
+    const code = (params.get(key) ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+    if (!params.has(key)) return
+    params.delete('join'); params.delete('watch')
     const rest = params.toString()
     window.history.replaceState(window.history.state, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`)
-    if (code.length === 6) void checkHomeCode(code)
+    if (code.length !== 6) return
+    if (key === 'watch') {
+      void checkWatchable(code).then(can => {
+        if (can === 'ok') onWatch(code)
+        else if (can === 'off') { setHomeCode(code); setHomeCodeErr(WATCH_OFF) }
+        else void checkHomeCode(code)
+      })
+      return
+    }
+    void checkHomeCode(code)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Join: a started game can be watched (unless its host turned that off). Read from the room's phase and switch alone.
+  const [watchable, setWatchable] = useState<WatchCheck | null>(null)
+  useEffect(() => {
+    setWatchable(null)
+    if (view !== 'join' || joinCode.length !== 6) return
+    let live = true
+    void checkWatchable(joinCode).then(can => { if (live) setWatchable(can) })
+    return () => { live = false }
+  }, [view, joinCode])
 
   function pick(flavor: GameFlavor) { setPicked(flavor); go('create') }
 
@@ -345,7 +371,13 @@ export function HomeScreen({ game }: { game: GameHook }) {
     return (
       <HubFrame
         header={<div style={{ position: 'relative' }}><HangingLamp y={30} style={{ right: 14 }} /><BackHeader onBack={() => go('home')} /></div>}
-        tray={<PrimaryButton label={busy ? 'Joining…' : 'Join room'} onClick={handleJoin} disabled={busy} />}
+        tray={watchable === 'ok' ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ ...T.small, color: C.smoke, textAlign: 'center' }}>This game has started. Watch it, or join to take your seat back.</div>
+            <PrimaryButton label="Watch the game" icon="eye" onClick={() => onWatch(joinCode)} disabled={busy} />
+            <SecondaryButton label={busy ? 'Joining…' : 'Join room'} onClick={handleJoin} disabled={busy} />
+          </div>
+        ) : <PrimaryButton label={busy ? 'Joining…' : 'Join room'} onClick={handleJoin} disabled={busy} />}
         background={TABLETOP.wall}
       >
         <h1 style={{ ...T.title, color: C.chalk, margin: '5px 0 0', position: 'relative' }}>Join room</h1>
@@ -395,6 +427,7 @@ export function HomeScreen({ game }: { game: GameHook }) {
     return (
       <OpenRoomsView rooms={openRooms} width={Math.min(viewW(), 480)} onBack={() => go('home')}
         onPick={r => { setJoinCode(r.code); setJoinFrom(r); go('join') }}
+        onWatch={r => onWatch(r.code)}
         onEnterCode={() => { setFocusCode(true); go('home') }} />
     )
   }

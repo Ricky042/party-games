@@ -1,6 +1,6 @@
 # Rooms: seats, rejoining, joining late, closing (every game)
 
-Decisions: #60, #84, #98, #100–102, #113, #122.
+Decisions: #60, #84, #98, #100–102, #113, #122, #328.
 
 Shared by all seven games; the pure parts are in `src/utils/roomSeats.ts` (tested in `roomSeats.test.ts`), the rest in `useGame.ts` (decision #98).
 
@@ -35,7 +35,7 @@ Home, the list and Join, `Open Rooms.html` §3–4 for the lobby).
   lobby's strip shows the code, so it follows the lobby's name there.
 - **The index.** While the room is listed, in its lobby and not solo, the host's phone keeps `openRooms/<code>`: game,
   Clocktower script, host's name, players, most players (`listingMax`: the join limit, Clocktower 15), when listed
-  (`openRoomEntry`, written by `useGame` through `hooks/openRoomsStore.ts`). Firebase removes it when the host's phone
+  (`openRoomEntry`, written by `useGame` through `hooks/openRoomsStore.ts`). A room that starts stays on the list as `live: true` (an "In play" ticket with Watch, unless the host turned watching off) until it is back in its lobby; `joinable` leaves it out, `listable` keeps it. Firebase removes it when the host's phone
   drops and it's written again on reconnect. A full room's entry stays, marked `full` by `listOpenRooms`; the list
   hides it (`joinable`).
 - **Home.** The place card's helper line ends in the Open rooms pill: the newest three hosts' tokens, "N open" (or
@@ -45,8 +45,20 @@ Home, the list and Join, `Open Rooms.html` §3–4 for the lobby).
   and seats first (`whyDead`); a dead one is marked the same way with a toast, and Join never opens. Otherwise Join
   opens with the code arriving filled and the room named on the place card. None open: an empty dashed ticket and
   "Enter a room code", back to Home with the first box focused.
-- **Join link (#320).** The Share button's URL carries `?join=CODE`. `HomeScreen` reads it once on load, removes it from the address, checks the room and opens the Join step with the code filled.
+- **Join link (#320).** The Share button's URL carries `?join=CODE`. A `?watch=CODE` link goes straight to watching a started room (see Watching). `HomeScreen` reads it once on load, removes it from the address, checks the room and opens the Join step with the code filled.
 - Motion is `design/motion-openrooms.css`. Like rooms, anyone can read and write the list until there are logins.
+
+## Watching (decision 328)
+
+Anyone can watch a started game; nobody at the table needs to do anything. Rules for the screen and the view: `docs/spectate-leaderboards-plan.md`.
+
+- **On by default.** The host can turn it off (`watch: false` on the room, `setRoomWatch`; absent = on) from the eye chip's sheet. Off removes the view; watchers see "watching is off".
+- **Who sees what.** A watcher reads only `spectate/<code>/view` (built field by field in `utils/spectate/publicView.ts`, seats keyed `s0`, `s1`…, no player ids, no hidden roles or hands) and, from the room, only `phase` and `watch` (`checkWatchable`). Never `games/<code>`. Max 8 watchers (`MAX_WATCHERS`, client side only). No chat.
+- **The host's phone writes the view.** `useSpectateMirror` (from `useGame`): the phone that runs the room (host seat, or a solo room's phone) writes it 300 ms after a change a watcher would see, only while `spectate/<code>/watchers` has someone and the game has started. It is removed when the last watcher leaves, when the host's phone drops (onDisconnect) and when watching is turned off; if another phone removes or replaces it (host handover) it is rewritten. Firebase reads and writes are in `hooks/spectateStore.ts`.
+- **The watcher's side.** `useSpectate(code)` marks `spectate/<code>/watchers/<uid>` (removed on disconnect, re-marked on reconnect). Statuses: connecting, live, waiting, off, gone, full, error. `SpectateScreen` is one screen for every game, in the watched game's lamp. `App` keeps `watchCode` (sessionStorage `pg_watch_room`) apart from `useGame`: a room the phone sits in always wins, a watcher is never a player, rejoin is untouched.
+- **Ways in.** Join shows "Watch the game" above "Join room" when the code is a started room that can be watched. `?watch=CODE` goes straight to watching (a lobby opens Join instead; watching off shows a message on Home). Open rooms tickets for started rooms ("In play") have Watch.
+- **Players see it.** `WatchChip`, drawn once in `App` over any started game, top right: players see "N watching" while someone watches; the host always has it (a quiet eye, a struck eye when off) and its sheet has the Watching on / off switch.
+- **Limits.** Two Rooms never shows roles; Skull shows only total coasters once a round is over; DC victory points stay hidden until the end; Harmonies scores follow the room's running-scores setting. The rules need `firebase deploy --only database`; until then watchers see "Can't reach the table". Anyone signed in can still read a raw room if they have its code.
 
 ## Solo test mode
 

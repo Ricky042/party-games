@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useGame } from './hooks/useGame'
 import { useGameRecord } from './hooks/useGameRecord'
 import { useConnectionNotice } from './hooks/useConnectionNotice'
@@ -38,6 +38,9 @@ import type { Listing }             from './components/openRooms/Listing'
 import { useOnline }                from './hooks/openRoomsStore'
 import { listingMax, listingState } from './utils/openRooms'
 import { GAME_DEFS, gameKeyOf }     from './hooks/gameDefs'
+import { SpectateScreen }           from './screens/SpectateScreen'
+import { getWatchedRoom, storeWatchedRoom } from './hooks/spectateStore'
+import { WatchChip }                from './components/WatchChip'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -126,6 +129,11 @@ export default function App() {
   const awayKey = inGame ? awaySeats(game.room!).flatMap(s => [s.id, s.name]).join('\n') : ''
   const away = useMemo(() => new Set(awayKey ? awayKey.split('\n') : []), [awayKey])
   const listing = useListingState(game)
+  // Watching a game (docs/spectate-leaderboards-plan.md): the room this phone watches, kept apart from the room it
+  // plays in (useGame never hears of it). A room this phone sits in always wins.
+  const [watchCode, setWatchCode] = useState(getWatchedRoom)
+  const watch = useCallback((code: string) => { storeWatchedRoom(code); setWatchCode(code) }, [])
+  useEffect(() => { if (game.roomCode && watchCode) watch('') }, [game.roomCode, watchCode, watch])
   return (
     <GameThemeProvider flavor={flavor} lightsDown={lightsDown} skyPhase={skyPhase}>
       <RoomCodeContext.Provider value={stripCode}>
@@ -134,11 +142,16 @@ export default function App() {
             <ErrorBoundary>
               {/* each game's screens are separate chunks; the fallback shows only while one downloads */}
               <Suspense fallback={<Screen contentStyle={{ alignItems: 'center', justifyContent: 'center' }}><div role="status" style={{ ...T.lead, color: C.smoke }}>Loading…</div></Screen>}>
-                <AppRoutes game={game} executing={executing} />
+                <AppRoutes game={game} executing={executing} watchCode={game.roomCode ? '' : watchCode} onWatch={watch} />
               </Suspense>
             </ErrorBoundary>
           </ListingContext.Provider>
           <HostAwayBar game={game} />
+          {/* someone is watching (and, for the host, the switch that turns watching off): over any started game */}
+          {game.room && game.room.phase !== 'lobby' && (game.isSoloMode || !!game.room.players?.[game.myPlayerId]) && (
+            <WatchChip watchers={game.watchers} off={game.watchOff} isHost={game.isSoloMode || hostOf(game.room)?.id === game.myPlayerId}
+              onSet={on => { game.setRoomWatch(on).catch(() => {}) }} />
+          )}
           <ConnectionBar notice={conn} />
           {recap && <RecapBanner id={recap.id} message={recap.message} detail={recap.detail} onDone={clearRecap} />}
           <UpdateNotice />
@@ -192,7 +205,7 @@ function useListingState(game: GameHook): Listing | null {
   }, [room, myPlayerId, isSoloMode, setRoomOpen, online])
 }
 
-function AppRoutes({ game, executing }: { game: GameHook; executing: string | null }) {
+function AppRoutes({ game, executing, watchCode, onWatch }: { game: GameHook; executing: string | null; watchCode: string; onWatch: (code: string) => void }) {
   const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, duelGameState, dcGameState, lotrGameState, reworkGameState, originsGameState, loading, error, roomClosed, setRoomClosed } = game
 
   // Solo test mode's switcher floats over the game and takes no space (SoloStrip), so every screen keeps the size it
@@ -200,7 +213,7 @@ function AppRoutes({ game, executing }: { game: GameHook; executing: string | nu
   const soloOffset = {} as React.CSSProperties
 
   const inRoom = !!(gameState || faGameState || skullGameState || woeGameState || spyfallGameState || trbGameState || harmoniesGameState || duelGameState || dcGameState || lotrGameState || reworkGameState || originsGameState)
-  useBackGuard(inRoom)
+  useBackGuard(inRoom || !!watchCode)
 
   // While a join or create is in flight there's no room code yet, so Home stays mounted and
   // shows its own busy state and inline errors. "Connecting…" is for (re)connecting to a room.
@@ -377,6 +390,8 @@ function AppRoutes({ game, executing }: { game: GameHook; executing: string | nu
 
   // ── No active game → Home ────────────────────────────────────────────────────
   if (!gameState) {
+    // watching a room: one screen for every game, fed by the host's public view
+    if (watchCode && !loading) return <SpectateScreen key={watchCode} code={watchCode} onLeave={() => onWatch('')} />
     if (roomClosed) {
       return (
         <Screen contentStyle={{ justifyContent: 'center', padding: 16 }}>
@@ -389,7 +404,7 @@ function AppRoutes({ game, executing }: { game: GameHook; executing: string | nu
         </Screen>
       )
     }
-    return <HomeScreen game={game} />
+    return <HomeScreen game={game} onWatch={onWatch} />
   }
 
   // ── Blood on the Clocktower routing ─────────────────────────────────────────
@@ -403,7 +418,7 @@ function AppRoutes({ game, executing }: { game: GameHook; executing: string | nu
       : <NightScreen game={game} />;      break
     case 'day':        screen = <DayScreen game={game} />;        break
     case 'ended':      screen = <WinScreen game={game} />;        break
-    default:           screen = <HomeScreen game={game} />;       break
+    default:           screen = <HomeScreen game={game} onWatch={onWatch} />; break
   }
 
   return (
