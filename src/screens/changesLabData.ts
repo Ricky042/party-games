@@ -37,7 +37,7 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 342, date: '2026-11-14',
+    decision: 342, hash: '76fe51a', date: '2026-11-14',
     subject: 'Wingspan Pocket: the Pokémon-themed engine-building game is playable (Field Pokédex look, 106 cards, solo test 2 to 5)',
     changes: [{
       title: 'Wingspan Pocket, the whole game',
