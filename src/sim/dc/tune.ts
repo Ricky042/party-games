@@ -76,7 +76,7 @@ function mutate(w: BotWeights, rng: () => number, scale: number): BotWeights {
 
 interface Checkpoint { gen: number; champion: BotWeights; history: { gen: number; accepted: boolean; diff: number; t: number }[]; scale: number }
 let cp: Checkpoint = { gen: 0, champion: { ...DEFAULT_WEIGHTS }, history: [], scale: 1 }
-if (a.resume && existsSync(OUT)) cp = JSON.parse(readFileSync(OUT, 'utf8'))
+if (a.resume && existsSync(OUT)) { cp = JSON.parse(readFileSync(OUT, 'utf8')); cp.champion = { ...DEFAULT_WEIGHTS, ...cp.champion } }
 mkdirSync('sim-out', { recursive: true })
 
 const bot = (w: BotWeights, name = 'cand') => plannerFor(name, undefined, w)

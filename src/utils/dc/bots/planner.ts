@@ -97,13 +97,23 @@ export function planOf(v: View, owned: DcCard[], bw: BotWeights = DEFAULT_WEIGHT
   return { colour: top(colours), type: top(types), tags }
 }
 
+/** How much the deck wants cards destroyed: Devour and destroy cards, and the Black Lanterns (destroyed, they flip and Evolve). */
+export function destroyLean(plan: { colour: string | null; tags: Map<string, number> }): number {
+  const n = (plan.tags.get('devour') ?? 0) + (plan.tags.get('destroy') ?? 0) + (plan.tags.get('mill') ?? 0) * 0.5
+  return Math.min(4, n) + (plan.colour === 'black' ? 1.5 : 0)
+}
+
 /** What a card is worth to this deck. */
 export function scoreOf(c: DcCard, v: View, owned: DcCard[], spec?: PlanSpec, bw: BotWeights = DEFAULT_WEIGHTS): number {
   const raw = rawValue(c, bw)
   if (spec) return fixedScore(c, raw, spec)
-  if (owned.length < START_DECK + bw.openingBuys) return raw + c.cost * 0.01
+  // Dredge (the user, 2026-11-13): best in decks that want cards destroyed (Black Lanterns, Devour), and a little of it is
+  // good in any deck, above all bought very early, to clear Punches and Vulnerabilities off the top
+  const dredges = owned.filter(o => o.wl?.dredge).length
+  const early = owned.length < START_DECK + bw.openingBuys
+  if (early) return raw + c.cost * 0.01 + (c.wl?.dredge && dredges < 2 ? bw.dredge : 0)
   const plan = planOf(v, owned, bw)
-  let s = raw
+  let s = raw + (c.wl?.dredge ? (dredges < 2 ? bw.dredge * 0.5 : 0) + destroyLean(plan) * bw.dredge * 0.5 : 0)
   if (c.wl) {
     if (c.wl.colour === plan.colour) s += bw.colourOn
     else s -= bw.colourOff
@@ -161,6 +171,14 @@ export function holdOf(inst: string, view: View, owned: DcCard[], spec?: PlanSpe
   return keepOf(inst, view, owned, spec, bw) - (w?.madness ? 1.6 : 0) - (w?.undying ? 1 : 0) - (w?.dredge ? 1 : 0)
 }
 
+/** The least a card is worth taking back by Dredge: anything but junk in a deck that wants cards destroyed, and in the opening (the
+ *  top of a young deck is mostly Punches and Vulnerabilities); a good card otherwise. */
+export function dredgeMinOf(view: View, owned: DcCard[], bw: BotWeights = DEFAULT_WEIGHTS): number {
+  const plan = planOf(view, owned, bw)
+  if (destroyLean(plan) >= 2) return 0
+  return owned.length < START_DECK + 8 ? 0.8 : 2.2
+}
+
 export function plannerMoveFor(spec?: PlanSpec, bw: BotWeights = DEFAULT_WEIGHTS): Policy {
   return (view, moves, rng) => {
     const owned = ownedCards(view)
@@ -204,7 +222,7 @@ export function plannerFor(name: string, spec?: PlanSpec, bw: BotWeights = DEFAU
     move: plannerMoveFor(spec, bw),
     answer: (view, prompt, rng) => {
       const owned = ownedCards(view)
-      return sensibleAnswer(view, prompt, rng, { keep: i => keepOf(i, view, owned, spec, bw), hold: i => holdOf(i, view, owned, spec, bw) }, bw.junk)
+      return sensibleAnswer(view, prompt, rng, { keep: i => keepOf(i, view, owned, spec, bw), hold: i => holdOf(i, view, owned, spec, bw), dredgeMin: dredgeMinOf(view, owned, bw) }, bw.junk)
     },
   }
 }

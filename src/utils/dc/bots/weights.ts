@@ -25,18 +25,20 @@ export interface BotWeights {
   vpLateSv: number
   /** a card is junk at or below this (for discarding and destroying) */
   junk: number
+  /** a Dredge card: bonus while the deck has fewer than two, and half again for a deck that wants cards destroyed */
+  dredge: number
 }
 
 export const DEFAULT_WEIGHTS: BotWeights = {
   openingBuys: 4, colourOn: 2.5, colourOff: 1.5, heroColour: 6, tagFit: 0.4, payoff: 0.15,
-  draw: 1.4, attack: 1.5, surveil: 0.4, resurrect: 1.2, use: 2, undying: 0.8, vpBelow: 2.2, vpLateSv: 2, junk: 1.2,
+  draw: 1.4, attack: 1.5, surveil: 0.4, resurrect: 1.2, use: 2, undying: 0.8, vpBelow: 2.2, vpLateSv: 2, junk: 1.2, dredge: 1.2,
 }
 
 /** [min, max, step] for each weight: the tuner's search space. */
 export const WEIGHT_RANGES: Record<keyof BotWeights, [number, number, number]> = {
   openingBuys: [0, 10, 1], colourOn: [0, 6, 0.4], colourOff: [0, 6, 0.4], heroColour: [0, 14, 1], tagFit: [0, 1.5, 0.1],
   payoff: [0, 0.6, 0.05], draw: [0.4, 3, 0.2], attack: [0, 4, 0.3], surveil: [0, 1.5, 0.15], resurrect: [0, 3, 0.25],
-  use: [0, 5, 0.4], undying: [0, 3, 0.25], vpBelow: [0, 5, 0.3], vpLateSv: [0, 5, 1], junk: [0.2, 3, 0.2],
+  use: [0, 5, 0.4], undying: [0, 3, 0.25], vpBelow: [0, 5, 0.3], vpLateSv: [0, 5, 1], junk: [0.2, 3, 0.2], dredge: [0, 4, 0.3],
 }
 
 export function clampWeights(w: Partial<BotWeights>): BotWeights {

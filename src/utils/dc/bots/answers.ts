@@ -23,6 +23,8 @@ export interface AnswerValues {
   keep: Valuer
   /** what it is worth to hold on to when I am choosing what to discard (a Madness card is cheaper to discard) */
   hold: Valuer
+  /** the least a card is worth taking back by Dredge (default 2.2) */
+  dredgeMin?: number
 }
 
 /** Words in an option's label that say it is good for me (+) or for a foe (-). */
@@ -65,7 +67,7 @@ export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerVal
   // Dredge: instead of a draw, take a card back from the pile, at the price of the deck's top cards. Only for a card worth
   // more than an average draw, and only while the deck is not nearly gone.
   if (verb === 'DREDGE' || /^Dredge/.test(text)) {
-    const worth = [...byKeep].reverse().filter(c => v.keep(c) >= 2.2 && !/^(punch|vulnerability|weakness)/.test(baseId(c)))
+    const worth = [...byKeep].reverse().filter(c => v.keep(c) >= (v.dredgeMin ?? 2.2) && !/^(punch|vulnerability|weakness)/.test(baseId(c)))
     return done(take(worth, Math.min(1, pr.max, _view.myDeckSize >= 8 ? 1 : 0)))
   }
 
