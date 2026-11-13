@@ -275,3 +275,42 @@ describe('watching (spectate/<code>): a public view the host writes, and who is 
     await assertFails(set(ref(as('host'), `openRooms/${CODE}`), { ...entry, live: 'yes' }))
   })
 })
+
+describe('leaderboards (verified, boards, banned): only the server writes', () => {
+  const row = { id: `${CODE}-abc`, at: 1, res: 'w', rank: 1, others: [{ rating: 1000, rank: 2 }] }
+  const tally = { name: 'Ann', rating: 1016, g: 1, w: 1, d: 0, l: 0, streak: 1, best: 1, last: 1 }
+  beforeEach(async () => {
+    await seed('admins/dev', true)
+    await seed(`verified/alice/${CODE}-abc`, row)
+    await seed('boards/skull/alice', tally)
+  })
+
+  it('a player reads their own verified results, not anyone else’s; an admin reads all', async () => {
+    await assertSucceeds(get(ref(as('alice'), `verified/alice/${CODE}-abc`)))
+    await assertFails(get(ref(as('bo'), 'verified/alice')))
+    await assertFails(get(ref(anon(), 'verified/alice')))
+    await assertSucceeds(get(ref(as('dev'), 'verified')))
+    await assertFails(get(ref(as('alice'), 'verified')))
+  })
+  it('nobody writes verified results from a phone, not even their own', async () => {
+    await assertFails(set(ref(as('alice'), `verified/alice/${CODE}-new`), row))
+    await assertFails(set(ref(as('bo'), `verified/alice/${CODE}-new`), row))
+    await assertFails(remove(ref(as('alice'), `verified/alice/${CODE}-abc`)))
+    await assertFails(set(ref(as('dev'), `verified/alice/${CODE}-new`), row))
+  })
+  it('any signed-in phone reads a game’s board and orders it by rating; nobody writes it', async () => {
+    await assertSucceeds(get(query(ref(as('bo'), 'boards/skull'), orderByChild('rating'), limitToFirst(10))))
+    await assertFails(get(ref(anon(), 'boards/skull')))
+    await assertFails(set(ref(as('alice'), 'boards/skull/alice'), { ...tally, rating: 3000 }))
+    await assertFails(update(ref(as('alice'), 'boards/skull/alice'), { rating: 3000 }))
+    await assertFails(set(ref(as('bo'), 'boards/skull/bo'), tally))
+    await assertFails(remove(ref(as('alice'), 'boards/skull/alice')))
+  })
+  it('the ban list is closed to every phone', async () => {
+    await seed('banned/mallory', true)
+    await assertFails(get(ref(as('alice'), 'banned/mallory')))
+    await assertFails(get(ref(as('dev'), 'banned')))
+    await assertFails(set(ref(as('alice'), 'banned/bo'), true))
+    await assertFails(set(ref(as('mallory'), 'banned/mallory'), null))
+  })
+})

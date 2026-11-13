@@ -348,6 +348,26 @@
         }
       }
     },
+    "verified": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": false
+      }
+    },
+    "boards": {
+      "$game": {
+        ".read": "auth != null",
+        ".write": false,
+        ".indexOn": [
+          "rating"
+        ]
+      }
+    },
+    "banned": {
+      ".read": false,
+      ".write": false
+    },
     "errors": {
       ".read": false,
       "$id": {
