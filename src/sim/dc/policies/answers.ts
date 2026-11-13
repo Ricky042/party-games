@@ -4,7 +4,7 @@
 // into your hand) gets the best, as many as allowed; a Defense is used when the bot has one. Option prompts are
 // random: what an option means is in the card's text only.
 import type { DcAnswer, DcPrompt } from '../../../types/dc'
-import { cardOf } from '../../../utils/dc/core'
+import { baseId, cardOf } from '../../../utils/dcLogic'
 import type { Rng } from '../rng'
 import { randomAnswer } from './random'
 import type { View } from '../types'
@@ -43,7 +43,8 @@ export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, value: Value
     const want = pr.min > 0 ? nearest(pr.min) : nearest(Math.min(pr.max, junk.length))
     return done(take(pr.min > 0 ? asc : junk, want))
   }
-  // gives me cards: the best, as many as allowed
-  const desc = [...asc].reverse()
+  // gives me cards: the best, as many as allowed. Never the card asking: X-Ray Vision playing the X-Ray Vision it just
+  // revealed on a foe's deck reveals it again, for ever (a stall the first tournament found)
+  const desc = [...asc].reverse().filter(c => baseId(c) !== pr.cardId)
   return done(take(desc, nearest(pr.max)))
 }
