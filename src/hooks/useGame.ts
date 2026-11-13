@@ -4,6 +4,7 @@ import { currentUid, db } from '../firebase'
 import { recStamp } from '../utils/records/adapters'
 import type { RecStamp } from '../utils/records/adapters'
 import { isGameOver } from '../utils/records/fromRoom'
+import { stampResults } from '../utils/records/stampResults'
 import type { BotcScript, GameState } from '../types/game'
 import { buildWOEPlayer, joinWOELate } from '../utils/woeGameLogic'
 import { generatePlayerId, getStoredPlayerId, storeRoom, getStoredRoom, clearRoom, validateName, adoptPlayerId, rememberSeat, rememberedSeat, getLastRoom, clearLastRoom, storeSoloRoom } from '../utils/roomCode'
@@ -603,7 +604,7 @@ export function useGame() {
     if (!roomCode || !amRoomHost) return
     if (!recOver) recSentRef.current = ''
     else if (recSentRef.current === roomCode) return
-    const write = recStamp({ roomCode, rec: recOnRoom, solo: !!room?.solo }, recOver)
+    const write = recStamp({ roomCode, rec: recOnRoom, solo: !!room?.solo }, recOver, Date.now(), recKey ? stampResults(recKey, states[recKey]) : null)
     if (!write) return
     if (write.rec) recSentRef.current = roomCode
     updateRoomPaths(write).catch(() => {})

@@ -211,7 +211,19 @@ export function recId(room: string, now: number): string {
 }
 
 /** The game the host stamps on the room when it ends, so every phone files it under the same id. */
-export interface RecStamp { id: string; at: number }
+export interface RecStamp extends Partial<RecResults> { id: string; at: number }
+
+/** What the leaderboards rate a game from (stampResults.ts), keyed by seat id. */
+export interface RecResults {
+  game: string
+  variant?: string
+  /** won, lost or drew, for each human seat */
+  res: Record<string, 'w' | 'l' | 'd'>
+  /** a losing seat's placement, in games that rank their seats */
+  rk?: Record<string, number>
+  /** each seat's side, in team games */
+  sd?: Record<string, string>
+}
 
 /** The host's write for `rec` on the room: set it the first time the game is over, clear it once play resumes, otherwise
  *  nothing (null). Never in a solo test room. Pass the result to `update()` on the room. */
@@ -219,11 +231,12 @@ export function recStamp(
   room: { roomCode?: string; rec?: RecStamp | null; solo?: boolean } | null | undefined,
   isOver: boolean,
   now: number = Date.now(),
+  results?: RecResults | null,
 ): { rec: RecStamp | null } | null {
   if (!room || !room.roomCode) return null
   if (isOver) {
     if (room.rec?.id || room.solo) return null
-    return { rec: { id: recId(room.roomCode, now), at: now } }
+    return { rec: { id: recId(room.roomCode, now), at: now, ...(results ?? {}) } }
   }
   return room.rec ? { rec: null } : null
 }

@@ -1,4 +1,4 @@
-# Spectating and leaderboards (plan, 2026-11-13; spectating built through step 5, leaderboards not started)
+# Spectating and leaderboards (plan, 2026-11-13; spectating built through step 5, leaderboards steps 1 and 2 built)
 
 Planned by a Fable Plan agent at the user's request. Spectating steps 1 to 5 are built (see "Built so far"); step 6 and the leaderboards are not. Both fit the free plan; leaderboards need one user step (a service account key in Vercel), spectating only a rules deploy.
 
@@ -53,3 +53,7 @@ Risks: a cleared-storage uid orphans an entry (account linking, Phase 3, fixes i
 - **Leaderboards are always on:** no opt-in. Every player with a verified result is ranked (names are already sanitised to 20 characters); the opt-in card and `settings/board` are dropped. The You sheet still needs a clear note that results are public by name.
 - **Rating: an Elo system, a separate rating per game** (not wins). Designed on build: start 1000, K 32 falling to 16 after 30 games; a multiplayer game is scored pairwise by placement (each pair of players is a match, the update is averaged over opponents); a team game uses each side's average rating; draws are half a point; a game with no result (Two Rooms) isn't rated. Rank by rating, shown beside games played; a player is listed once they've played 5 rated games of it (the old rate gate becomes a provisional marker below that). Recomputed from the player's `verified` rows in order, so a replay can't double count. Pure `utils/board/elo.ts` with tests first.
 - **Service account key:** undecided; leaderboards cannot go live without it (spectating can).
+
+## Built so far (leaderboards)
+
+Steps 1 and 2 (2026-11-13, decision 330): `src/utils/board/{elo,tally,rank}.ts` with `board.test.ts`, and `utils/records/stampResults.ts` feeding the host's `rec` stamp (`game`, `variant?`, `res`, `rk?`, `sd?`; see `RecResults` in `adapters.ts`). Step 3 onward is not built: rules (`verified`, `boards`, `banned`), then `api/board.js`, which **needs the Firebase service account key** (`FIREBASE_SERVICE_ACCOUNT` in Vercel) before it can run.
