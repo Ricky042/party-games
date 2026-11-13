@@ -278,6 +278,20 @@ allows sound only after one). Three rising notes when your turn begins; two high
 to you or a question waits for you that you didn't cause (a Defense, a First Appearance, The Joker's pass, another
 player's card). Not for a question from your own card on your turn, nor on a reload. No switch to turn it off yet.
 
+## Simulator findings (2026-11-13, #113)
+
+`npm run sim -- --set base --players 2-5 --games 1000 --report`: 1,000 games per policy (greedy and heuristic), 2 to 5
+players dealt in turn, all finished (974 ended on the Super-Villains, 26 on the main deck), no invariant failed. Only
+what both policies flag beyond the thresholds is listed. Nothing was changed.
+
+- **Aquaman wins 18.1%** (95% 15.0 to 21.7, n 511) against 32.1% for an even seat across these player counts. The
+  lowest hero in both policies; the next lowest is Batman, 22.3% (not flagged).
+- **No card is an outlier.** The top owner win rates (Man of Steel 41.8%, Bizarro 38.6%, Dark Knight 38.1%) and the
+  bottom (Zatanna Zatara 22.4%, Clayface 23.3%) sit inside the threshold. Darkseid, Joker, Lex Luthor, Black Manta
+  and Parallax were offered fewer than 15 times each, too few to read.
+- Read with care: these bots buy the dearest card they can afford and the Super-Villain on sight, so a hero whose
+  strength is a plan (Aquaman, Batman) is probably under-rated by this play.
+
 ## Open
 
 - **Not built:** the Reactions speech balloons (§11 Q8, a new feature to approve or drop); the debug menu that

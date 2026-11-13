@@ -232,6 +232,39 @@ built in phases logged in `docs/briefs/dc-pass-build.md`. Built so far (#285):
 Still stand-ins until their phase: the Kick tile is the Kick's, as 1 VP (#308); the draft rack labels its heroes WAR OF
 LIGHT in text; the commanders have no art or emotes yet (design's next round); the line-up moving on has no beat.
 
+## Simulator findings (2026-11-13, #113)
+
+`npm run sim -- --set wol --players 2-5 --games 1000 --report`: 1,000 games per policy (greedy and heuristic), 2 to 5
+players dealt in turn, all finished (999 on the Super-Villains, 1 on the main deck), no invariant failed. Only what
+both policies flag beyond the thresholds is listed. Nothing was changed. Even is 32.1% for a seat across these
+player counts.
+
+**Heroes**
+
+| Hero | Win | 95% interval | Games |
+| --- | --- | --- | --- |
+| Star Sapphire | 80.0% | 75.2 to 84.1 | 303 |
+| Kyle | 20.1% | 15.9 to 24.9 | 304 |
+| Sinestro | 19.5% | 15.4 to 24.3 | 298 |
+| Psycho-Pirate | 19.0% | 15.0 to 23.9 | 297 |
+| Mera | 18.7% | 14.8 to 23.5 | 307 |
+
+- **Star Sapphire is the one real outlier:** about two and a half times an even share, far past anything else. The
+  next hero is Wonder Woman at 44.4% (not flagged). Read her power first.
+- The low heroes sit at 18 to 20%; Black Racer (16.5%) and Aquaman (18.6%) are lower still but not flagged by both.
+
+**Cards** (owner win rate; each offered about 940 times, bought about 450)
+
+| Card | Owner win | Games |
+| --- | --- | --- |
+| Blackest Night | 48.2% | 440 |
+| Martian Manhunter | 46.1% | 453 |
+| Zamaron | 44.9% | 462 |
+
+The bottom of the Line-Up (Second Chance 22.1%, Yellow Ring 22.7%, Memory 23.4%) is inside the threshold. Owner win
+rate also rises with how late a card is bought (Blackest Night turn 15.7), so part of it is the winner's deck being
+richer, not the card.
+
 ## Open
 
 - Design's round (`docs/briefs/wl-design.md`, answering design's first questions); it now owes the #310 screens too:
