@@ -19,6 +19,7 @@ import type { GameRecordV1 } from '../utils/records/types'
 import { SpectateTable } from './SpectateScreen'
 import { publicView } from '../utils/spectate/publicView'
 import { buildInitialHarmoniesState, buildHarmoniesPlayer, buildHarmoniesBot, startHarmonies } from '../utils/harmoniesLogic'
+import { buildDcPlayer, buildInitialDcState, setDcOptions, startDc } from '../utils/dcLogic'
 import { WatchHost } from '../components/WatchChip'
 import { OpenRoomsView } from '../components/openRooms/Rooms'
 import type { ListedRoom } from '../utils/openRooms'
@@ -40,6 +41,8 @@ const seatsOf = (list: SpectateView['seats'][string][]): Pick<SpectateView, 'sea
 const TOWN = ['Priya', 'Sam', 'Dela', 'Marcus', 'Ines', 'Tobias', 'Wren', 'Olu', 'Hana', 'Felix', 'Greta', 'Jun', 'Maximilian', 'Bea', 'Art']
 const WATCH_VIEWS: Record<string, SpectateView> = {
   harmonies: harmoniesWatchView(),
+  dcBoard: dcWatchView(false),
+  dcJld: dcWatchView(true),
   skull: { v: 1, game: 'skull', phase: 'bidding', status: 'Sam bid 3. Dela to bid or pass.', at: 0, round: 4, turn: 's2', timerEndsAt: Date.now() + 42_000,
     ...seatsOf([
       { name: 'Priya', host: true, score: 1, note: '3 in hand · 1 down' }, { name: 'Sam', score: 0, note: '2 in hand · 2 down' },
@@ -77,6 +80,24 @@ function harmoniesWatchView(): SpectateView {
   st.players.b.board[3] = { stack: ['trunk'] }; st.players.b.board[4] = { stack: ['field'] }
   const live = { ...st, phase: 'playing' as const, turn: 'a', round: 3, hand: { spot: 1, tokens: ['water', 'field', 'trunk'] as ('water' | 'field' | 'trunk')[], placed: [8], placedFrom: [0], cubes: [], log: ['token' as const] } }
   return publicView('harmonies', live, Date.now())!
+}
+
+/** DC mid-turn, built by the real engine and the real view: the watcher's board follows the turn seat. */
+function dcWatchView(jld: boolean): SpectateView {
+  let st = buildInitialDcState('LAB234', 'a', 'Greta')
+  st.players.b = buildDcPlayer('b', 'Jun', false, 1)
+  st.players.c = buildDcPlayer('c', 'Bea', false, 2)
+  st.seatOrder = ['a', 'b', 'c']
+  if (jld) st = setDcOptions(st, 'jld') ?? st
+  const started = startDc(st, 4242)!
+  const turnPid = 'b'
+  const hand = started.players[turnPid].hand
+  const live = {
+    ...started, turnCount: 6, svFaceUp: true,
+    turn: { ...started.turn!, pid: turnPid, power: 4, played: hand.slice(0, 3) },
+    players: { ...started.players, a: { ...started.players.a, locations: ['watchtower#0'] } },
+  }
+  return publicView('dc', live, Date.now())!
 }
 
 const DAY = 86_400_000
@@ -187,6 +208,8 @@ export default function AppLab() {
         {b('Skull, mid-round', { k: 'watch', view: 'skull', status: 'live' })}
         {b('Clocktower, 15 at the table', { k: 'watch', view: 'botc', status: 'live' })}
         {b('DC, with the log', { k: 'watch', view: 'dc', status: 'live' })}
+        {b('DC, following the turn (real board)', { k: 'watch', view: 'dcBoard', status: 'live' })}
+        {b('DC Justice League Dark, real board', { k: 'watch', view: 'dcJld', status: 'live' })}
         {b('Harmonies, following the turn', { k: 'watch', view: 'harmonies', status: 'live' })}
         {b('Game over (Harmonies)', { k: 'watch', view: 'over', status: 'live' })}
         {b('Game over, roles shown', { k: 'watch', view: 'botcOver', status: 'live' })}

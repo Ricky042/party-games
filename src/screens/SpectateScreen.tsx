@@ -17,9 +17,12 @@ import { MAX_WATCHERS, useSpectate } from '../hooks/spectateStore'
 import type { SpectateStatus } from '../hooks/spectateStore'
 import type { SpectateSeat, SpectateView } from '../utils/spectate/publicView'
 import { decodeHarmonies } from '../utils/spectate/boards/harmonies'
+import { decodeDc } from '../utils/spectate/boards/dc'
 
 // each game's watch screen is its own chunk, drawn only when the view carries that game's board
 const HarmoniesWatch = lazy(() => import('./watch/HarmoniesWatch').then(m => ({ default: m.HarmoniesWatch })))
+
+const DcWatch = lazy(() => import('./watch/DcWatch').then(m => ({ default: m.DcWatch })))
 
 const VARIANT: Record<string, string> = {
   troubleBrewing: 'Trouble Brewing', badMoonRising: 'Bad Moon Rising',
@@ -90,7 +93,7 @@ function useSecondsLeft(endsAt: number | undefined): number | null {
 function Footer({ watchers, onLeave, onBoard, onSit }: { watchers: number; onLeave: () => void; onBoard?: () => void; onSit?: () => void }) {
   return (
     <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', paddingBottom: 'calc(14px + var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)))', boxShadow: `0 -1px 0 ${chalkA(0.1)}` }}>
-      <span style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 0, ...T.small, color: C.smoke }}>
+      <span style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 0, ...T.small, color: C.smoke, ...(onBoard || onSit ? { visibility: 'hidden' as const } : {}) }}>
         <Icon name="eye" size={18} strokeWidth={1.8} style={{ flex: 'none' }} />
         <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{onBoard || onSit ? (watchers > 1 ? watchers : '') : watchers > 1 ? watchingText(watchers) : 'You’re watching'}</span>
       </span>
@@ -177,14 +180,16 @@ export function SpectateTable(p: { view: SpectateView | null; code: string; stat
   // shows for a lobby, a finished game, or a board that doesn't decode
   const [generic, setGeneric] = useState(false)
   const st = useMemo(() => (p.status === 'live' && p.view?.game === 'harmonies' ? decodeHarmonies(p.view) : null), [p.status, p.view])
-  const board = st && (st.phase === 'playing' || st.phase === 'lastRound') && !p.view?.result
+  const dc = useMemo(() => (p.status === 'live' && p.view?.game === 'dc' ? decodeDc(p.view) : null), [p.status, p.view])
+  const board = (dc || (st && (st.phase === 'playing' || st.phase === 'lastRound'))) && !p.view?.result
   return (
     <GameThemeProvider flavor={flavor} skyPhase={flavor?.id === 'botc' ? 'lobby' : undefined}>
       <RoomCodeContext.Provider value={p.code}>
         {board && !generic ? (
           <ErrorBoundary fallback={<Table {...p} />}>
             <Suspense fallback={<Screen fixedHeight><div role="status" style={{ ...T.lead, color: C.smoke, padding: 24 }}>Loading the table…</div></Screen>}>
-              <HarmoniesWatch st={st} code={p.code} watchers={p.watchers} onLeave={p.onLeave} onTable={() => setGeneric(true)} />
+              {dc ? <DcWatch w={dc} code={p.code} watchers={p.watchers} onLeave={p.onLeave} onTable={() => setGeneric(true)} />
+                : st && <HarmoniesWatch st={st} code={p.code} watchers={p.watchers} onLeave={p.onLeave} onTable={() => setGeneric(true)} />}
             </Suspense>
           </ErrorBoundary>
         ) : <Table {...p} onBoard={board ? () => setGeneric(false) : undefined} />}

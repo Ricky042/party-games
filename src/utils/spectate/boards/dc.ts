@@ -1,0 +1,186 @@
+// The DC Deck-Building Game, as a watcher sees the table (docs/spectate-leaderboards-plan.md, step 6): what lies face up
+// at a real table goes in the public view. That is the Line-Up, the Super-Villain on top once it is turned over, the
+// size of each stack, and for each seat its hero, its Locations, how many cards are in the hand, deck and discard pile,
+// and the cards played this turn. Never a hand's or a pile's contents or order, the prompts, the queue, the seed, the
+// heroes still being chosen, or what lies under a hero. Built by value (every string passes a known card or hero id,
+// every number is clamped), so a field added to the room later cannot ride along. Instance numbers (`kick#3`) are
+// dropped: a watcher draws cards by id. `decodeDc` never throws and answers null for anything malformed.
+import type { DcState } from '../../../types/dc'
+import { dcCard, dcHero } from '../../../data/dcCards'
+
+/** What the view carries. Lists that can be empty are left out (Firebase drops them) and rebuilt on decode. */
+export interface DcBoard {
+  jld?: true
+  bn?: true
+  wol?: true
+  /** Blackest Night with the base set as printed, not revised */
+  printed?: true
+  /** card ids, or '-' for an empty place (Surges can make more than five) */
+  lineUp: string[]
+  /** the top Super-Villain, once it is face up */
+  sv?: string
+  svLeft: number
+  kicks: number
+  weaknesses: number
+  mainDeck: number
+  /** Justice League Dark: the Transformation Zone's size */
+  zone?: number
+  /** the Power the player whose turn it is has left */
+  power?: number
+  /** by seat key */
+  seats: Record<string, DcSeatBoard>
+}
+
+export interface DcSeatBoard {
+  hero?: string
+  hero2?: string
+  /** the hero is turned face down (Captain Cold) */
+  down?: true
+  hand: number
+  deck: number
+  discard: number
+  /** Locations and other cards that stay in play, by card id */
+  locations?: string[]
+  /** the cards played this turn (the seat whose turn it is), by card id */
+  played?: string[]
+  /** Justice League Dark: the score pile's size */
+  sealed?: number
+  /** Blackest Night, War of Light: the Crypt's size */
+  crypt?: number
+  /** the seat was voted out */
+  out?: true
+}
+
+const MAX_LINE = 12
+const int = (v: unknown, lo: number, hi: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.trunc(v))) : lo)
+const size = (v: unknown, hi = 200): number => (Array.isArray(v) ? Math.min(hi, v.length) : 0)
+const knownCard = (id: unknown): boolean => { try { dcCard(String(id)); return true } catch { return false } }
+const knownHero = (id: unknown): boolean => { try { dcHero(String(id)); return true } catch { return false } }
+/** An instance (`kick#3`) as a known card id, or '' */
+const cardId = (v: unknown): string => {
+  if (typeof v !== 'string') return ''
+  const id = v.split('#')[0]
+  return knownCard(id) ? id : ''
+}
+const heroId = (v: unknown): string => (typeof v === 'string' && knownHero(v) ? v : '')
+const ids = (list: unknown, max: number): string[] => (Array.isArray(list) ? list : []).slice(0, max).map(cardId).filter(Boolean)
+
+export function encodeDc(st: DcState, key: Record<string, string>): DcBoard {
+  const top = st.svFaceUp === true ? cardId((st.superVillains ?? [])[0]) : ''
+  const board: DcBoard = {
+    lineUp: (Array.isArray(st.lineUp) ? st.lineUp : []).slice(0, MAX_LINE).map(c => cardId(c) || '-'),
+    svLeft: size(st.superVillains, 50),
+    kicks: size(st.kicks), weaknesses: size(st.weaknesses), mainDeck: size(st.mainDeck, 400),
+    seats: {},
+  }
+  if (st.set === 'jld') board.jld = true
+  if (st.bn === true) board.bn = true
+  if (st.wol === true) board.wol = true
+  if (st.bnPrinted === true) board.printed = true
+  if (top) board.sv = top
+  const zone = size(st.transformZone, 100)
+  if (zone) board.zone = zone
+  if (st.turn && key[st.turn.pid]) board.power = int(st.turn.power, 0, 99)
+  const kicked = Array.isArray(st.kicked) ? st.kicked : []
+  for (const id of Object.keys(key)) {
+    const p = st.players[id]
+    if (!p) continue
+    const seat: DcSeatBoard = { hand: size(p.hand), deck: size(p.deck), discard: size(p.discard) }
+    if (heroId(p.hero)) seat.hero = p.hero
+    if (heroId(p.hero2)) seat.hero2 = p.hero2
+    if (p.heroDown === true) seat.down = true
+    const locations = ids(p.locations, 20)
+    if (locations.length) seat.locations = locations
+    if (st.turn?.pid === id) {
+      const played = ids(st.turn.played, 40)
+      if (played.length) seat.played = played
+    }
+    if (st.set === 'jld') { const n = size(p.scorePile, 100); if (n) seat.sealed = n }
+    if (st.bn === true || st.wol === true) { const n = size(p.crypt, 200); if (n) seat.crypt = n }
+    if (kicked.includes(id)) seat.out = true
+    board.seats[key[id]] = seat
+  }
+  return board
+}
+
+/** One seat, decoded. */
+export interface DcWatchSeat {
+  id: string
+  name: string
+  host: boolean
+  away: boolean
+  bot: boolean
+  hero?: string
+  hero2?: string
+  heroDown: boolean
+  hand: number
+  deck: number
+  discard: number
+  locations: string[]
+  played: string[]
+  sealed?: number
+  crypt?: number
+  out: boolean
+}
+
+/** What the watch screen draws. */
+export interface DcWatch {
+  jld: boolean
+  bn: boolean
+  wol: boolean
+  printed: boolean
+  lineUp: string[]
+  sv?: string
+  svLeft: number
+  kicks: number
+  weaknesses: number
+  mainDeck: number
+  zone: number
+  power: number
+  turn: string
+  round: number
+  order: string[]
+  seats: Record<string, DcWatchSeat>
+}
+
+const idList = (list: unknown, max: number): string[] => (Array.isArray(list) ? list : []).slice(0, max).map(x => (typeof x === 'string' && knownCard(x) ? x : '')).filter(Boolean)
+
+/** The view back as a table the watch screen can draw. Null when anything is missing or wrong. */
+export function decodeDc(view: {
+  board?: unknown; order: string[]; seats: Record<string, { name: string; host?: true; away?: true; bot?: true }>; turn?: string; phase: string; round?: number
+}): DcWatch | null {
+  try {
+    const b = view.board as DcBoard | undefined
+    if (!b || typeof b !== 'object' || view.phase !== 'playing') return null
+    if (!Array.isArray(b.lineUp) || b.lineUp.length === 0 || b.lineUp.length > MAX_LINE || !b.seats || typeof b.seats !== 'object') return null
+    const order = view.order.filter(k => view.seats[k] && b.seats[k])
+    if (order.length === 0 || order.length !== view.order.length) return null
+    if (!view.turn || !order.includes(view.turn)) return null
+    const seats: Record<string, DcWatchSeat> = {}
+    for (const k of order) {
+      const s = b.seats[k]
+      if (!s || typeof s !== 'object') return null
+      const v = view.seats[k]
+      const seat: DcWatchSeat = {
+        id: k, name: String(v.name ?? ''), host: v.host === true, away: v.away === true, bot: v.bot === true,
+        heroDown: s.down === true, hand: int(s.hand, 0, 200), deck: int(s.deck, 0, 200), discard: int(s.discard, 0, 200),
+        locations: idList(s.locations, 20), played: idList(s.played, 40), out: s.out === true,
+      }
+      if (typeof s.hero === 'string' && knownHero(s.hero)) seat.hero = s.hero
+      if (typeof s.hero2 === 'string' && knownHero(s.hero2)) seat.hero2 = s.hero2
+      if (typeof s.sealed === 'number') seat.sealed = int(s.sealed, 0, 100)
+      if (typeof s.crypt === 'number') seat.crypt = int(s.crypt, 0, 200)
+      seats[k] = seat
+    }
+    const w: DcWatch = {
+      jld: b.jld === true, bn: b.bn === true, wol: b.wol === true, printed: b.printed === true,
+      lineUp: b.lineUp.map(c => (typeof c === 'string' && knownCard(c) ? c : '')),
+      svLeft: int(b.svLeft, 0, 50), kicks: int(b.kicks, 0, 200), weaknesses: int(b.weaknesses, 0, 200), mainDeck: int(b.mainDeck, 0, 400),
+      zone: int(b.zone, 0, 100), power: int(b.power, 0, 99), turn: view.turn, round: Math.max(1, int(view.round, 0, 999)), order, seats,
+    }
+    if (typeof b.sv === 'string' && knownCard(b.sv)) w.sv = b.sv
+    return w
+  } catch {
+    return null
+  }
+}

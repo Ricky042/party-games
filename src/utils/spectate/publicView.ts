@@ -23,6 +23,8 @@ import { dcCard, dcHero } from '../../data/dcCards'
 import { harmoniesWinners, scorePlayer } from '../harmoniesScore'
 import { encodeHarmonies } from './boards/harmonies'
 import type { HarmoniesBoard } from './boards/harmonies'
+import { encodeDc } from './boards/dc'
+import type { DcBoard } from './boards/dc'
 import { scoreFor } from '../duelLogic'
 import { SPY_WINS } from '../records/adapters'
 
@@ -71,7 +73,7 @@ export interface SpectateView {
   /** set once the game (or, in Spyfall, the round) is over: from then on nothing is hidden */
   result?: SpectateResult
   /** a game's public table, for the watcher's real board (see utils/spectate/boards/); absent for games without one */
-  board?: HarmoniesBoard
+  board?: HarmoniesBoard | DcBoard
 }
 
 export const SPECTATE_NAME_MAX = 40
@@ -544,7 +546,7 @@ function dcView(game: 'dc', st: DcState, now: number): SpectateView {
     : `Turn ${st.turnCount ?? 1} · ${plural(left, 'Super-Villain')} left`
   const view = start(game, st.phase, t, now, status)
   view.variant = st.set ?? (st.wol ? 'wol' : st.bn ? 'bn' : 'base')
-  if (st.phase === 'playing' && st.turn) { setTurn(view, t, st.turn.pid); if (st.turnCount) view.round = st.turnCount }
+  if (st.phase === 'playing' && st.turn) { setTurn(view, t, st.turn.pid); if (st.turnCount) view.round = st.turnCount; view.board = encodeDc(st, t.key) }
   const kicked = st.kicked ?? []
   for (const id of t.ids) {
     const p = st.players[id]

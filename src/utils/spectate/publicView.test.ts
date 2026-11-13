@@ -5,6 +5,9 @@
 // hidden by the same test, because only the fields named in each game's `Shown` list are left alone.
 import { describe, it, expect } from 'vitest'
 import { decodeHarmonies } from './boards/harmonies'
+import type { HarmoniesBoard } from './boards/harmonies'
+import { decodeDc } from './boards/dc'
+import type { DcBoard } from './boards/dc'
 import { publicView, viewKey, SPECTATE_LINE_MAX, SPECTATE_NAME_MAX } from './publicView'
 import type { SpectateView } from './publicView'
 import { GAME_DEFS } from '../../hooks/gameDefs'
@@ -376,15 +379,22 @@ function dc(kind: DcKind, extra: Partial<DcState> = {}): DcState {
   }
 }
 const DC_SHOWN: Shown = {
-  top: ['set', 'wol', 'bn', 'turnCount', 'kicked'],
-  player: ['hero'],
+  // the Line-Up and the face-up Super-Villain are on the table; so are a seat's hero(es), its Locations and a face-down hero
+  top: ['set', 'wol', 'bn', 'bnPrinted', 'turnCount', 'kicked', 'lineUp', 'svFaceUp'],
+  player: ['hero', 'hero2', 'heroDown', 'locations'],
   partly: (out, st) => {
     for (const id of Object.keys(st.players)) {
+      // piles: their size only (the Crypt and the score pile are counts too)
       for (const pile of ['hand', 'deck', 'discard']) out.players[id][pile] = sameSize(st.players[id][pile], pile)
+      for (const pile of ['crypt', 'scorePile']) if (st.players[id][pile]) out.players[id][pile] = sameSize(st.players[id][pile], pile)
     }
+    // the top Super-Villain once it is face up; the rest of the stack, the Kicks, Weaknesses, main deck and
+    // Transformation Zone by size
     out.superVillains = sameSize(st.superVillains, 'superVillain')
-    // whose turn it is, and nothing else about it
-    if (st.turn) out.turn = { ...(scramble(st.turn, 'turn') as object), pid: st.turn.pid }
+    if (st.svFaceUp && st.superVillains.length) out.superVillains[0] = st.superVillains[0]
+    for (const pile of ['kicks', 'weaknesses', 'mainDeck', 'transformZone']) if (st[pile]) out[pile] = sameSize(st[pile], pile)
+    // whose turn it is, the Power it has left and the cards played this turn, and nothing else about it
+    if (st.turn) out.turn = { ...(scramble(st.turn, 'turn') as object), pid: st.turn.pid, power: st.turn.power, played: st.turn.played }
     // a card played, bought or defeated is named; everything else in the log is not
     out.log = (st.log as Record<string, any>[]).map((e, i) => ['play', 'buy', 'defeat'].includes(e.kind)
       ? { ...(scramble(e, `log_${i}`) as object), kind: e.kind, by: e.by, card: e.card }
@@ -491,7 +501,7 @@ describe('publicView: no game leaks what the table cannot see', () => {
     const st = harmonies({ hand: { spot: 2, tokens: ['water', 'field', 'trunk'], placed: [4, -1], placedFrom: [0, 1], cubes: [{ cardId: 'XCUBEX', space: 3 }], log: ['token', 'cube'], tookCard: 'XTOOKX' } })
     st.players[H].cards = [{ cardId: 'XSPIRITAX', cubesLeft: 1 }]
     const view = noLeak('harmonies', st, HARMONIES_SHOWN, 3)
-    const board = view.board!
+    const board = view.board! as HarmoniesBoard
     expect(board).toBeDefined()
     // every string is a token word, a number or a known card id: no marker, no player id
     const json = JSON.stringify(board)
@@ -555,6 +565,63 @@ describe('publicView: no game leaks what the table cannot see', () => {
       expect(names).not.toMatch(/#\d/)
     })
   }
+
+  for (const kind of ['base', 'bn', 'wol', 'jld'] as DcKind[]) {
+    it(`DC, ${kind}, carries the open table as a board a watcher can draw, and nothing else`, () => {
+      const st = dc(kind)
+      st.svFaceUp = true
+      st.players[H].locations = ['watchtower#0']
+      st.players[B].hero2 = st.players[B].hero
+      st.turn = { ...(st.turn ?? ({} as NonNullable<DcState['turn']>)), pid: B, power: 4, played: ['punch#2', 'XPLAYEDX#1'] }
+      st.players[B].underHero = ['XUNDERX#0']
+      st.players[B].hand = ['XHANDX#0', 'punch#1']
+      const view = noLeak('dc', st, DC_SHOWN, 3)
+      const board = view.board as DcBoard
+      expect(board).toBeDefined()
+      const json = JSON.stringify(board)
+      expect(json).not.toMatch(/XPLAYED|XUNDER|XHAND|SECRET_|PID_|#\d/)
+      expect(JSON.parse(json)).toEqual(board)
+      expect(board.lineUp).toHaveLength(st.lineUp.length)
+      expect(board.lineUp[0]).toBe(st.lineUp[0].split('#')[0])
+      expect(board.sv).toBe(st.superVillains[0].split('#')[0])
+      expect(board.svLeft).toBe(st.superVillains.length)
+      expect(board).toMatchObject({ kicks: st.kicks.length, weaknesses: st.weaknesses.length, mainDeck: st.mainDeck.length, power: 4 })
+      expect(board.seats.s0.locations).toEqual(['watchtower'])
+      expect(board.seats.s1.played).toEqual(['punch'])
+      expect(board.seats.s0.played).toBeUndefined()
+      expect(board.seats.s1).toMatchObject({ hand: 2, deck: st.players[B].deck.length, discard: st.players[B].discard.length })
+      const back = decodeDc(JSON.parse(JSON.stringify(view)))!
+      expect(back).not.toBeNull()
+      expect(back.order).toEqual(['s0', 's1', 's2'])
+      expect(back.turn).toBe('s1')
+      expect(back.seats.s0.locations).toEqual(['watchtower'])
+      expect(back.seats.s1.played).toEqual(['punch'])
+      expect(back.sv).toBe(board.sv)
+      expect(back.jld).toBe(kind === 'jld')
+      expect(back.wol).toBe(kind === 'wol')
+      expect(back.bn).toBe(kind === 'bn')
+    })
+  }
+
+  it('DC leaves a face-down Super-Villain out', () => {
+    const st = dc('base')
+    st.svFaceUp = false
+    const view = publicView('dc', st, NOW)!
+    expect((view.board as DcBoard).sv).toBeUndefined()
+    expect(decodeDc(JSON.parse(JSON.stringify(view)))!.sv).toBeUndefined()
+  })
+
+  it('DC decodes garbage to null, never a throw', () => {
+    const view = publicView('dc', dc('base'), NOW)!
+    const base = { order: view.order, seats: view.seats, turn: view.turn, phase: view.phase, round: view.round }
+    expect(decodeDc({ ...base, board: undefined })).toBeNull()
+    expect(decodeDc({ ...base, board: 'x' })).toBeNull()
+    expect(decodeDc({ ...base, board: { lineUp: 1, seats: 2 } })).toBeNull()
+    expect(decodeDc({ ...base, board: { ...view.board, seats: { s0: { hand: 1 }, s1: null, s2: 3 } } })).toBeNull()
+    expect(decodeDc({ ...base, board: { ...view.board, lineUp: [] } })).toBeNull()
+    expect(decodeDc({ ...base, turn: 's9', board: view.board })).toBeNull()
+    expect(decodeDc({ ...base, phase: 'lobby', board: view.board })).toBeNull()
+  })
 
   it('every game the app has is covered here', () => {
     const covered: GameKey[] = ['botc', 'fakeArtist', 'skull', 'whatOnEarth', 'spyfall', 'twoRooms', 'harmonies', 'duel', 'dc', 'lotr']

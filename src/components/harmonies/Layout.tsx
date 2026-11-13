@@ -38,7 +38,8 @@ export const PART_H = {
   supplyPad: 4, rowGap: 8, rowMini: 92, rowCompact: 72, rowChip: 48, held: 94, chip: 54, tray: 82, boardPad: 8,
 } as const
 
-export function layoutPlan(height: number, width: number, side: BoardSide, opts: { notice?: boolean; panel?: number; folded?: boolean } = {}): LayoutPlan {
+export function layoutPlan(height: number, width: number, side: BoardSide, opts: { notice?: boolean; panel?: number; folded?: boolean; minHex?: number; maxHex?: number } = {}): LayoutPlan {
+  const minHex = opts.minHex ?? MIN_HEX, maxHex = opts.maxHex ?? MAX_HEX
   const steps: Omit<LayoutPlan, 's'>[] = [
     { dish: 60, row: 'mini', held: 'held', notice: 'full' },
     { dish: 60, row: 'compact', held: 'held', notice: 'full' },
@@ -52,11 +53,11 @@ export function layoutPlan(height: number, width: number, side: BoardSide, opts:
     const market = opts.panel ?? ((folded ? 0 : p.dish + PART_H.supplyPad + PART_H.rowGap) + rowH)
     const used = PART_H.strip + PART_H.players + PART_H.gapAfterPlayers + (opts.notice ? (p.notice === 'full' ? PART_H.noticeFull : PART_H.noticeLine) : 0)
       + market + (p.held === 'held' ? PART_H.held : PART_H.chip) + PART_H.tray + PART_H.boardPad
-    return fitHexSize(side, width - 32 - TRAY_PAD * 2, height - used - TRAY_PAD * 2, MAX_HEX)
+    return fitHexSize(side, width - 32 - TRAY_PAD * 2, height - used - TRAY_PAD * 2 - (opts.minHex !== undefined ? 8 : 0), maxHex)
   }
   // the variants come from the open layout, so folding the dishes only ever grows the board
   const open = steps.find(p => fit(p) >= GOOD_HEX) ?? steps[steps.length - 1]
-  return { ...open, s: Math.max(MIN_HEX, fit(open, !!opts.folded && opts.panel === undefined)) }
+  return { ...open, s: Math.max(minHex, fit(open, !!opts.folded && opts.panel === undefined)) }
 }
 
 function useBox<T extends HTMLElement>() {
@@ -105,7 +106,10 @@ function useFlip(key: unknown, els: RefObject<HTMLElement | null>[]) {
   })
 }
 
-export function GameFrame({ side, top, players, notice, supply, row, board, held, tray, yourTurn, overlay, panel, folded }: {
+export function GameFrame({ side, top, players, notice, supply, row, board, held, tray, yourTurn, overlay, panel, folded, minHex, maxHex }: {
+  /** hex size limits: a watcher never taps the board, so it may be smaller than a tap target and larger than a player's */
+  minHex?: number
+  maxHex?: number
   side: BoardSide
   top: ReactNode
   players: ReactNode
@@ -126,8 +130,8 @@ export function GameFrame({ side, top, players, notice, supply, row, board, held
 }) {
   const [ref, box] = useBox<HTMLDivElement>()
   const isFolded = !!folded && !panel
-  const plan = layoutPlan(box.h, box.w, side, { notice: !!notice, panel: panel?.height, folded: isFolded })
-  const open = layoutPlan(box.h, box.w, side, { notice: !!notice, panel: panel?.height })
+  const plan = layoutPlan(box.h, box.w, side, { notice: !!notice, panel: panel?.height, folded: isFolded, minHex, maxHex })
+  const open = layoutPlan(box.h, box.w, side, { notice: !!notice, panel: panel?.height, minHex, maxHex })
   // the dishes fade out over the card row as they fold (H11); they come back with the refill at End turn
   const [moving, setMoving] = useState<'fold' | 'unfold' | null>(null)
   const wasFolded = useRef(isFolded)

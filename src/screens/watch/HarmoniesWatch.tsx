@@ -79,7 +79,7 @@ export function HarmoniesWatch({ st, watchers, onLeave, onTable }: { st: Harmoni
     <>
       <GameFrame
         side={st.side}
-        yourTurn={false}
+        yourTurn={false} minHex={18} maxHex={46}
         top={<TopStrip phase={phaseLabel} right={<IconButton icon="sliders" label="Menu: scores, rules, table, stop watching" onClick={() => setSheet({ kind: 'menu' })} />} />}
         players={<PlayerStrip seats={seats} scores={st.runningScores} selected={shown} onOpen={onPick} />}
         notice={notice ? v => <Notice icon="clock" variant={v} label={notice.text}>{notice.text}</Notice> : undefined}
