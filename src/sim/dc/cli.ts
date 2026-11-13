@@ -1,6 +1,8 @@
 // The DC simulator's command line (#113):
 //   npm run sim -- --set dc --players 3 --games 500 --seed 1 --policy greedy --json sim-out/out.json
 //   npm run sim -- --set base --players 2-4 --games 1000 --report   (greedy and heuristic both; prints only what both flag)
+// --policy: random | greedy | heuristic | planner, or a list dealt to the seats in turn (planner,greedy: seat 1 plays
+//   the planner, seat 2 greedy, …), and the table's "by policy" line says who wins
 // --set: dc (the base set) | base | bn | bnPrinted | wol | jld | all
 // --players: a count, or a range (2-5) dealt in turn; --draft on|off (the base set's hero draft);
 // --check-every N: the Firebase round trip checked every N moves (1: every move; 0: never; default 10; the other
@@ -11,12 +13,13 @@ import { metricsOf, type Metrics } from './metrics'
 import { GREEDY } from './policies/greedy'
 import { HEURISTIC } from './policies/heuristic'
 import { agreed, reportOf } from './report'
+import { PLANNER } from './policies/planner'
 import { RANDOM } from './policies/random'
 import { runGame, type GameRecord } from './runGame'
 import { PLAYERS, SET_KEYS, setKeyOf, type SetKey } from './setups'
 import type { Bot } from './types'
 
-const POLICIES: Record<string, Bot> = { random: RANDOM, greedy: GREEDY, heuristic: HEURISTIC }
+const POLICIES: Record<string, Bot> = { random: RANDOM, greedy: GREEDY, heuristic: HEURISTIC, planner: PLANNER }
 
 function args(argv: string[]): Record<string, string> {
   const out: Record<string, string> = {}

@@ -4,6 +4,7 @@ import { startDc } from '../../utils/dcLogic'
 import { metricsOf } from './metrics'
 import { legalMoves } from './moves'
 import { GREEDY } from './policies/greedy'
+import { PLANNER } from './policies/planner'
 import { HEURISTIC } from './policies/heuristic'
 import { RANDOM, randomAnswer } from './policies/random'
 import { mulberry32 } from './rng'
@@ -121,6 +122,19 @@ describe('DC simulator: the greedy policy', () => {
     it(`${set}: greedy games all end, on Super-Villains`, () => {
       for (let g = 0; g < 4; g++) {
         const r = runGame({ set, players: 2 + (g % 3), seed: 113, game: g, bots: g % 2 ? HEURISTIC : GREEDY, roundTripEvery: 10 })
+        expect(r.issues).toEqual([])
+        expect(r.endReason).toBe('superVillains')
+        expect(r.winners.length).toBeGreaterThan(0)
+      }
+    }, 120_000)
+  }
+})
+
+describe('DC simulator: the planner policy', () => {
+  for (const set of ['base', 'wol'] as const) {
+    it(`${set}: planner games (alone, and against greedy) all end, on Super-Villains`, () => {
+      for (let g = 0; g < 4; g++) {
+        const r = runGame({ set, players: 2 + (g % 3), seed: 113, game: g, bots: g % 2 ? [PLANNER, GREEDY] : PLANNER, roundTripEvery: 10 })
         expect(r.issues).toEqual([])
         expect(r.endReason).toBe('superVillains')
         expect(r.winners.length).toBeGreaterThan(0)

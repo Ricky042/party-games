@@ -22,6 +22,8 @@ export interface View {
   me: string
   set: SetKey
   hand: readonly string[]
+  /** every card I own that is in my deck, hand, discard pile, in play or in front of me, unordered (my deck's order stays hidden) */
+  owned: readonly string[]
   /** the cards in my deck (unordered: the order is hidden), my discard pile and my cards in play */
   myDeckSize: number
   discard: readonly string[]

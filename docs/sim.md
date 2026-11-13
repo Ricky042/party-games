@@ -16,9 +16,20 @@ Run: `npm run sim -- --set dc --players 3 --games 500 --seed 1 --policy heuristi
 
 1. setups, rng, moves. 2. `runGame` + invariants + the random policy. 3. metrics, cli, `npm run sim`. 4. greedy. 5. heuristic. 6. report (done). 7. per-set runs written into each set's doc (done). 8. Optional: in-app DC bots, as a separate issue.
 
-## Bot kinds to try (the user, 2026-11-13; not built)
+## Bot kinds (the user's idea, 2026-11-13)
 
-For War of Light above all. Every kind buys the Super-Villain whenever it can. The quick build: for the first couple of
-rounds take the strongest effect affordable; then fix a plan from what the deck holds and take only cards that support
-it or combine with it, buying Power when nothing fits. Kinds would differ by plan (colour, keyword, attack, Power), each
-another `Bot` in `src/sim/dc/policies/`.
+Every kind buys the Super-Villain whenever it can. Built: **planner** (`src/sim/dc/policies/planner.ts`). For its first
+four buys it takes the strongest effect it can afford (`rawValue`: Power, draws, attacks, Madness at half). Then the deck
+has a plan: War of Light's main colour (the hero's counted double) and the keywords already in it (Madness, Tide, Devour,
+Undying, Resurrect, Delirium; `tagsOf`), the base set's main card type. A card scores its raw value, plus for fitting
+the plan, less for being off it, so an off-plan card is taken only when strong; with nothing good it ends up buying the
+plain Power card. Feeders (draw, discard, surveil) are played before payoffs. It answers prompts at random. The View now
+has `owned` (every card I own, unordered) for this.
+
+Compare bots in one game: `--policy planner,greedy,heuristic` deals them to the seats in turn, and **the bots take turns
+at the seats game by game** so the first seat's edge doesn't favour one. The "by policy" line is the result. First read
+(300 games, 2 to 4 players): War of Light planner 40.3%, greedy 30.3%, heuristic 29.3%; base set planner 35.5%, greedy
+38.3%, heuristic 26.2% (so the base set's plan, a card type, adds nothing yet).
+
+To try next: kinds that commit to one plan from the first buy (a colour, Madness, Devour, Resurrect, attack, Power) to
+see which plans the set rewards; answering prompts sensibly (what to discard, destroy or take).

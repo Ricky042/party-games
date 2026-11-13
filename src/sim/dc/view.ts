@@ -9,6 +9,7 @@ export function viewOf(st: DcState, pid: string, set: SetKey): View {
     me: pid,
     set,
     hand: p.hand,
+    owned: [...p.deck, ...p.hand, ...p.discard, ...p.locations, ...(st.turn?.pid === pid ? st.turn.played : [])],
     myDeckSize: p.deck.length,
     discard: p.discard,
     locations: p.locations,

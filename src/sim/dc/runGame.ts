@@ -167,7 +167,8 @@ export function runGame(o: RunOptions): GameRecord {
 
   const lobby = lobbyFor(o.set, o.players, o.setup)
   const seats = [...lobby.seatOrder]
-  const botOf = (pid: string) => bots[seats.indexOf(pid) % bots.length]
+  // the bots take turns at the seats, game by game, so the first seat's edge is shared out evenly between them
+  const botOf = (pid: string) => bots[(seats.indexOf(pid) + game) % bots.length]
   const log: DcLogEntry[] = []
   const lineUpSeen: Record<string, number> = {}
   const issues: Issue[] = []
