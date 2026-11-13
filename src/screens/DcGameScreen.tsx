@@ -1119,7 +1119,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           <CardView card={faceOf(readInst, false)} power={t?.power ?? 0} onBack={() => setReading(null)} where={reading === 'source' ? 'THE CARD ASKING' : 'THE TOP OF YOUR DECK'} />
         </div>
       ) : null}
-      <SurveilView {...(gs.wol ? { noGauge: true } : {})} source={faceOf(src, false)} n={prompt.cards.length} cards={prompt.cards.map(c => ({ key: c, card: faceOf(c) }))} top={st0.top} binned={st0.binned}
+      <SurveilView key={survQ.id} {...(gs.wol ? { noGauge: true } : {})} source={faceOf(src, false)} n={prompt.cards.length} cards={prompt.cards.map(c => ({ key: c, card: faceOf(c) }))} top={st0.top} binned={st0.binned}
         pile={p.discard.length} line={thresholdLine(gs, me)} per={payers.length} payLabel={payers.join(' + ').toUpperCase() || undefined}
         onMove={move} onSwap={swap} onRead={setReading} onLook={() => { setReading(null); setPeek(true) }}
         onDone={() => {
@@ -1158,7 +1158,9 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       return <div style={{ position: 'fixed', inset: 0, zIndex: 48 }}><CardView card={faceOf(reading === 'source' ? src : reading!, false)} power={t?.power ?? 0} onBack={() => setReading(null)} where={where} /></div>
     }
     return (
-      <CryptPickerView onReadCard={setReading} onLook={() => { setReading(null); setPeek(true) }} onUndo={undoAsk} source={faceOf(src, false)} max={prompt.max} stones={stones} can={key => prompt.cards.includes(key)}
+      // keyed by the question: its `leaving` (set by RESURRECT / PLAY) must not carry into a second Crypt question that
+      // arrives in the same write (Resurrect twice): the button did nothing and a tapped card sank away (#348)
+      <CryptPickerView key={cryptQ.id} onReadCard={setReading} onLook={() => { setReading(null); setPeek(true) }} onUndo={undoAsk} source={faceOf(src, false)} max={prompt.max} stones={stones} can={key => prompt.cards.includes(key)}
         rule={wlRes ? (/Resurrect \d+/.exec(prompt.text ?? '')?.[0] ?? 'Resurrect') + ' · a foe’s card goes back at the end of the turn' : kid ? 'Heroes only' : res ? 'Rise cards only' : 'Not a Location'}
         why={wlRes ? 'CAN’T' : kid ? 'NOT A HERO' : res ? 'NO RISE' : 'LOCATION'}
         waiting={wlRes ? 'TAKE NOTHING' : kid ? 'Pick a Hero to play' : res ? 'Pick a Rise card to play' : 'Pick a card to play'}

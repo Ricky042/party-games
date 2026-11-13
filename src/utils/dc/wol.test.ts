@@ -205,17 +205,18 @@ describe('War of Light: the keywords', () => {
     expect(power(st)).toBe(3)
     expect(st.players.p0.discard).toEqual(['wlBlFirestorm#0'])
     expect(st.players.p0.crypt).toEqual([])
+    expect(st.wlEvolve).toEqual({ wlBlFirestorm_0: 1 })   // the first flip is its first Evolve
     st = playCard(st, 'p0', 'wlHawk#1')!
     st = answer(st, 'p0', { cards: ['wlBlFirestorm#0'] })
     expect(st.players.p0.crypt).toEqual(['wlBlFirestorm#0'])
-    expect(st.wlEvolve).toEqual({ wlBlFirestorm_0: 1 })
-    expect(normalizeDc(JSON.parse(JSON.stringify(st))).wlEvolve).toEqual({ wlBlFirestorm_0: 1 })
+    expect(st.wlEvolve).toEqual({ wlBlFirestorm_0: 2 })
+    expect(normalizeDc(JSON.parse(JSON.stringify(st))).wlEvolve).toEqual({ wlBlFirestorm_0: 2 })
     st = playCard(st, 'p0', 'wlBrightestDay#0')!
     st = answer(st, 'p0', { cards: ['wlBlFirestorm#0'] })
     expect(st.players.p0.hand).toEqual(['wlBlFirestorm#0'])
     const before = power(st)
     st = playCard(st, 'p0', 'wlBlFirestorm#0')!
-    expect(power(st)).toBe(before + 2 + 1)
+    expect(power(st)).toBe(before + 2 + 2)
   })
   it('Resurrect: your own card comes back for good; The Life Entity draws once', () => {
     let st = table(2, { p0: ['wlWhiteLight#0'] })
@@ -279,7 +280,12 @@ describe('War of Light: the keywords', () => {
     st.players.p0.locations = ['wlcKyle#p0', 'wlResurrection#0']
     st.players.p0.crypt = ['wlFearGas#0', 'wlScar#0']
     st = playCard(st, 'p0', 'wlRestoration#0')!
+    const first = st.pending!.id
     st = answer(st, 'p0', { cards: ['wlFearGas#0'] })
+    // #348: the second Resurrect is a question of its own (a new id: the screen's picker is keyed by it), offering what's left
+    expect(st.pending!.id).not.toBe(first)
+    expect(st.pending!.cont.step).toBe('resurrected')
+    expect(st.pending!.prompts.p0.cards).toEqual(['wlScar#0'])
     st = answer(st, 'p0', { cards: ['wlScar#0'] })
     // Kyle +1 and a card, twice; Resurrection +1, twice
     expect(power(st)).toBe(4)

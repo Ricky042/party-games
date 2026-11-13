@@ -76,8 +76,8 @@ An Attack that destroys a foe's Ongoing card or Location (or puts one on top of 
   1 VP at the end (its own line in the final count, "Victory Points"). The Lantern Charge is gone.
 - **Black Lantern cards (#310):** three in each colour, eighteen in all (`WL_BACKS`, the sides; a front names its
   side in `blBack`). They start on their front. A front destroyed flips to its Black Lantern side, which goes into its
-  owner's **discard pile**. The Black Lantern side destroyed goes into the Crypt with an **Evolve** counter
-  (`st.wlEvolve`, by instance, up to 5). Resurrect brings it back still Black Lantern, with its counters; its text
+  owner's **discard pile** with its first **Evolve** counter (Evolve 1, #349). The Black Lantern side destroyed goes
+  into the Crypt with one more (`st.wlEvolve`, by instance, up to 5). Resurrect brings it back still Black Lantern, with its counters; its text
   reads them ("+1 Power for each Evolve").
 - **The Crypt:** each player's destroyed cards stay theirs, face up, and score. A Weakness destroyed goes back to its
   stack. Cards destroyed from the Line-Up or the main deck go to the destroyed pile.
@@ -137,7 +137,7 @@ Laira, Red Lantern Oath, Osiris, Entity's Grace, Trickster, Foresight, Sapphire 
   when the deck has fewer than N cards (never a reshuffle).
 - **Tithe N —** if the cards in your Crypt cost N or more in total, this also happens (`{ tithe }`, `wolTithe`).
   Starters cost 0.
-- **Evolve.** A Black Lantern side's counters (above), read by `{ of: 'evolve' }` and `{ evolved }`.
+- **Evolve.** A Black Lantern side's counters (above: the first flip is Evolve 1, each later destruction one more), read by `{ of: 'evolve' }` and `{ evolved }`.
 - **Surveil N.** Blackest Night's.
 - **Tide N —** if N or more cards went from your deck or your hand into your discard pile this turn (not cards played
   or bought), this also happens (#283: discards count, so Yellow feeds Blue).

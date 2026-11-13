@@ -553,7 +553,10 @@ export function wolBuried(st: DcState, pid: string, inst: string, from?: DcLogEn
   if (isCommander(inst)) { p.cmdTax = (p.cmdTax ?? 0) + KO_TAX; p.cmdKo = (p.cmdKo ?? 0) + 1; return true }
   // a Black Lantern card's front flips to its Black Lantern side, into the discard pile (#310)
   if (c.blBack) {
-    p.discard.push(`${c.blBack}#${inst.split('#')[1]}`)
+    const back = `${c.blBack}#${inst.split('#')[1]}`
+    p.discard.push(back)
+    // the first flip is its first Evolve (the user, 2026-11-14): each later destruction adds one
+    st.wlEvolve = { ...(st.wlEvolve ?? {}), [evKey(back)]: Math.max(1, st.wlEvolve?.[evKey(back)] ?? 0) }
     log(st, 'rebirth', pid, inst, c.blBack)
     return true
   }
