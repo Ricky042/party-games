@@ -322,15 +322,14 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
       // Hit someone else's skull — random card removed from entire pool
       const pool = [...me.hand, ...me.stack]
       const randomType = pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)] : 'flower'
-      const { newHand, newStack } = poolRemove(me.hand, me.stack, randomType)
-      const eliminated = newHand.length + newStack.length === 0
+      // The loss is recorded, not taken: hand and stack stay as they were until the next round, so the stack
+      // on show never tells anyone whether the lost coaster came from the hand or the table.
       await updateRoom({
         phase: 'roundEnd', flippedCounts: newFlippedCounts,
         roundResult: 'skull', roundWinnerId: null,
         skullOwnerId: targetPlayerId,
-        [`players/${myPlayerId}/hand`]: newHand,
-        [`players/${myPlayerId}/stack`]: newStack,
-        [`players/${myPlayerId}/eliminated`]: eliminated,
+        [`players/${myPlayerId}/lostCoaster`]: randomType,
+        [`players/${myPlayerId}/eliminated`]: pool.length <= 1,
       })
     } else if (newTotal >= currentBid) {
       const newTokens = me.tokens + 1
@@ -346,12 +345,9 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
   }
 
   async function applyOwnSkullPenalty(type: CoasterType) {
-    const { newHand, newStack } = poolRemove(me.hand, me.stack, type)
-    const eliminated = newHand.length + newStack.length === 0
     await updateRoom({
-      [`players/${myPlayerId}/hand`]: newHand,
-      [`players/${myPlayerId}/stack`]: newStack,
-      [`players/${myPlayerId}/eliminated`]: eliminated,
+      [`players/${myPlayerId}/lostCoaster`]: type,
+      [`players/${myPlayerId}/eliminated`]: me.hand.length + me.stack.length <= 1,
       ownSkullPenaltyPending: false,
     })
   }
@@ -371,9 +367,11 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
       }
       for (const id of aliveActive) {
         const p = players[id]
-        updates[`players/${id}/hand`] = [...(p.hand ?? []), ...(p.stack ?? [])]
+        const all = [...(p.hand ?? []), ...(p.stack ?? [])]
+        updates[`players/${id}/hand`] = p.lostCoaster ? poolRemove(all, [], p.lostCoaster).newHand : all
         updates[`players/${id}/stack`] = []
         updates[`players/${id}/passed`] = false
+        updates[`players/${id}/lostCoaster`] = null
       }
       await updateRoom(updates)
     }
@@ -391,6 +389,7 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
       updates[`players/${id}/stack`] = []
       updates[`players/${id}/passed`] = false
       updates[`players/${id}/eliminated`] = false
+      updates[`players/${id}/lostCoaster`] = null
     }
     await updateRoom(updates)
   }
@@ -644,6 +643,7 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
     const ownerId = gs.skullOwnerId
     const owner = ownerId ? players[ownerId] : null
     const pool = [...me.hand, ...me.stack]
+    const poolLeft = pool.length - (me.lostCoaster ? 1 : 0)
 
     const title = isSkull ? 'Skull' : 'Made it'
     const sub = isSkull
@@ -665,7 +665,7 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
       <p style={{ ...T.body, color: C.chalk, margin: 0 }}>
         {me.eliminated
           ? 'You lost your last coaster. You’re out.'
-          : `You lost a coaster${ownerId === myPlayerId ? '' : ', picked at random'}. ${plural(pool.length, 'coaster')} left.`}
+          : `You lost a coaster${ownerId === myPlayerId ? '' : ', picked at random'}. ${plural(poolLeft, 'coaster')} left.`}
       </p>
     ))
 

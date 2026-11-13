@@ -17,6 +17,8 @@ export interface SkullPlayer {
   stack: CoasterType[]   // coasters placed this round (bottom to top)
   passed: boolean        // passed this bidding round
   eliminated: boolean    // lost all coasters
+  /** The coaster lost this round; taken from the pool when the next round starts, so the stack on show never changes at round end. */
+  lostCoaster?: CoasterType | null
 }
 
 export interface SkullGameState {
