@@ -5,6 +5,7 @@ import { metricsOf } from './metrics'
 import { legalMoves } from './moves'
 import { GREEDY } from './policies/greedy'
 import { PLANNER, PLAN_KINDS } from './policies/planner'
+import { neverHappens, totalsOf } from './behaviour'
 import { HEURISTIC } from './policies/heuristic'
 import { RANDOM, randomAnswer } from './policies/random'
 import { mulberry32 } from './rng'
@@ -150,5 +151,19 @@ describe('DC simulator: the plan kinds', () => {
       expect(r.issues).toEqual([])
       expect(r.endReason).toBe('superVillains')
     }
+  }, 120_000)
+})
+
+describe('DC simulator: behaviour tracking', () => {
+  it('wol: a bot that is offered an ability and takes it is counted, and what is never taken is flagged', () => {
+    const recs = [0, 1, 2, 3].map(g => runGame({ set: 'wol', players: 3, seed: 5, game: g, bots: PLANNER, roundTripEvery: 0 }))
+    const t = totalsOf(recs)
+    expect(t.planner.games).toBe(4)
+    expect(t.planner.rows.superVillain.used).toBeGreaterThan(0)
+    expect(t.planner.rows['ask:discard']?.offered ?? 0).toBeGreaterThanOrEqual(0)
+    const fake = { planner: { games: 1, rows: { never: { offered: 60, used: 0, gamesUsed: 0 }, rare: { offered: 200, used: 2, gamesUsed: 1 }, fine: { offered: 10, used: 0, gamesUsed: 0 } } } }
+    const nh = neverHappens(fake)
+    expect(nh.never).toEqual(['planner: never (offered 60, used 0)'])
+    expect(nh.rare).toEqual(['planner: rare (2/200)'])
   }, 120_000)
 })

@@ -33,3 +33,21 @@ at the seats game by game** so the first seat's edge doesn't favour one. The "by
 
 To try next: kinds that commit to one plan from the first buy (a colour, Madness, Devour, Resurrect, attack, Power) to
 see which plans the set rewards; answering prompts sensibly (what to discard, destroy or take).
+
+## What the bots do (behaviour tracking, 2026-11-13)
+
+`--behaviour` prints, per bot, how often each thing happened per game and, where the chances are known, the share taken
+(`src/sim/dc/behaviour.ts`, no engine change: the moves offered against the one taken, prompts by verb, the log by who did
+it, Evolve counters from the state). `--json` carries it too, and the NEVER (offered 50+ times, never taken) and RARE
+lists flag gaps. First read, War of Light, 2 to 4 players, 150 games, all plan kinds:
+
+- **Undying from the discard pile:** played about 20% of the times it was offered, 5 to 11 plays a game. Works.
+- **Madness:** goes off about 1 to 2 times a game, but **discarding a Madness card on purpose is 0 to 6%**: the bots don't know to.
+- **Evolve:** about **never** (0.04 a game, one bot). Black Lantern sides are not being played or evolved.
+- **Commander:** called in 34 to 50% of the games it could be, about twice a game (it is knocked out and recalled).
+- **Star Sapphire's ability** is used 17 to 19% of the times offered; Zamaron's and the Champion's about the same.
+- **Defences** are always used when asked (100%).
+- **Never taken, though offered hundreds of times:** the Locations' and Ongoing cards' paid abilities (Blood Altar, Book of
+  Parallax, Precognition, White Central Battery), **Dredge** (always declined), **Cycle** (0%) and Victory Points (0 to 1%).
+  The ability ones are probably the planner skipping every ability whose key carries a pay step (`|`).
+- Prompt answers are one rule by the prompt's text, not by what the card is for; the next step replaces that.

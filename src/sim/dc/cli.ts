@@ -3,12 +3,14 @@
 //   npm run sim -- --set base --players 2-4 --games 1000 --report   (greedy and heuristic both; prints only what both flag)
 // --policy: random | greedy | heuristic | planner | plans (every plan kind: a colour, a keyword, attack, power) | a kind by name, or a list dealt to the seats in turn (planner,greedy: seat 1 plays
 //   the planner, seat 2 greedy, …), and the table's "by policy" line says who wins
+// --behaviour: also print what each bot did and was offered (keywords, abilities, Defenses…) and what it never did
 // --set: dc (the base set) | base | bn | bnPrinted | wol | jld | all
 // --players: a count, or a range (2-5) dealt in turn; --draft on|off (the base set's hero draft);
 // --check-every N: the Firebase round trip checked every N moves (1: every move; 0: never; default 10; the other
 // invariants are checked after every move). Prints a table; --json writes every number and every repro.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { neverHappens, totalsOf, type BehaviourTotals } from './behaviour'
 import { metricsOf, type Metrics } from './metrics'
 import { GREEDY } from './policies/greedy'
 import { HEURISTIC } from './policies/heuristic'
@@ -56,6 +58,25 @@ const f1 = (x: number) => x.toFixed(1)
 const pad = (s: string | number, n: number) => String(s).padEnd(n)
 const lpad = (s: string | number, n: number) => String(s).padStart(n)
 
+function printBehaviour(t: Record<string, BehaviourTotals>) {
+  const bots = Object.keys(t).sort()
+  const keys = [...new Set(bots.flatMap(b => Object.keys(t[b].rows)))].sort()
+  console.log(`
+behaviour: uses per game (use% of chances where known), per bot`)
+  console.log('key'.padEnd(30) + bots.map(b => lpad(b.slice(0, 11), 13)).join(''))
+  for (const k of keys) {
+    console.log(pad(k, 30) + bots.map(b => {
+      const r = t[b].rows[k]
+      if (!r) return lpad('-', 13)
+      const per = (r.used / t[b].games).toFixed(2)
+      return lpad(r.offered ? `${per} ${Math.round(100 * r.used / r.offered)}%` : per, 13)
+    }).join(''))
+  }
+  const nh = neverHappens(t)
+  if (nh.never.length) console.log(['NEVER (offered 50+, used 0):', ...nh.never].join('\n  '))
+  if (nh.rare.length) console.log(['RARE (under 2%):', ...nh.rare].join('\n  '))
+}
+
 function print(set: SetKey, m: Metrics, secs: number) {
   console.log(`\n== ${set}: ${m.games} games in ${secs.toFixed(1)} s (${(m.games / secs).toFixed(1)} games/s), ${m.finished} finished`)
   console.log(`ends: ${Object.entries(m.endReasons).map(([k, v]) => `${k} ${v}`).join(' · ')}`)
@@ -96,7 +117,7 @@ if (a.report) {
   process.exit(0)
 }
 
-const out: Record<string, { metrics: Metrics; seconds: number; repros: GameRecord['issues'] }> = {}
+const out: Record<string, { metrics: Metrics; seconds: number; repros: GameRecord['issues']; behaviour: Record<string, BehaviourTotals> }> = {}
 for (const set of sets) {
   const counts = playersFor(set)
   const records: GameRecord[] = []
@@ -107,9 +128,11 @@ for (const set of sets) {
   const secs = (performance.now() - t0) / 1000
   const m = metricsOf(records)
   print(set, m, secs)
+  const totals = totalsOf(records)
+  if (a.behaviour) printBehaviour(totals)
   const repros = records.flatMap(r => r.issues)
   for (const i of repros.slice(0, 5)) console.log(`  repro: ${i.kind} · ${i.set} ${i.players}p --seed ${i.seed} game ${i.game} (deal seed ${i.dealSeed}) move ${i.move}: ${i.message}`)
-  out[set] = { metrics: m, seconds: secs, repros }
+  out[set] = { metrics: m, seconds: secs, repros, behaviour: totals }
 }
 if (a.json) {
   mkdirSync(dirname(a.json), { recursive: true })

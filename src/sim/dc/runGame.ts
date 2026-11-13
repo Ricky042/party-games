@@ -5,6 +5,7 @@ import type { DcLogEntry, DcScore, DcState } from '../../types/dc'
 import {
   canAct, defaultAnswer, normalizeDc, ownedCards, promptOf, settleDc, startDc, waitingOn,
 } from '../../utils/dcLogic'
+import { newTracker, type Behaviour } from './behaviour'
 import { applyMove, describeMove, legalMoves } from './moves'
 import { dealSeed, policyRng, type Rng } from './rng'
 import { lobbyFor, type SetKey, type SetupOptions } from './setups'
@@ -52,6 +53,8 @@ export interface GameRecord {
   /** each card instance that was in the Line-Up, with the turn it was first seen there */
   lineUpSeen: Record<string, number>
   issues: Issue[]
+  /** what each bot did and was offered (behaviour.ts), by bot name */
+  behaviour?: Behaviour
 }
 
 export interface RunOptions {
@@ -176,6 +179,7 @@ export function runGame(o: RunOptions): GameRecord {
   // the bots take turns at the seats, game by game, so the first seat's edge is shared out evenly between them
   // (more bots than seats: a seeded draw of who sits, so every pairing comes up in time)
   const sitting = bots.length > seats.length ? shuffled(bots, policyRng(o.seed + 7919, game)).slice(0, seats.length) : bots
+  const botOf0 = (pid: string) => botOf(pid).name
   const botOf = (pid: string) => sitting[(seats.indexOf(pid) + game) % sitting.length]
   const log: DcLogEntry[] = []
   const lineUpSeen: Record<string, number> = {}
@@ -187,6 +191,7 @@ export function runGame(o: RunOptions): GameRecord {
   let quietTurns = 0
   let ended: EndReason | null = null
 
+  const track = newTracker()
   let st = startDc(lobby, seed) as DcState
   const fail = (kind: IssueKind, message: string) => {
     issues.push({ kind, message, set: o.set, players: o.players, seed: o.seed, game, dealSeed: seed, move: moves, lastMoves: lastMoves.slice(-10), lastLog: log.slice(-REPRO_LOG) })
@@ -223,9 +228,11 @@ export function runGame(o: RunOptions): GameRecord {
       const found = promptOf(st, pid)
       if (!found) { fail('stuck', `waiting on ${pid}, who has no prompt`); break }
       move = { kind: 'answer', pid, answer: botOf(pid).answer(viewOf(st, pid, o.set), found.prompt, rng) }
+      track.answered(botOf(pid).name, found.prompt, move.answer.cards)
     } else if (turnCan) {
       if (!legal.length) { fail('stuck', `${turnPid} can act but has no legal move (attack track: ${JSON.stringify(st.bg).slice(0, 200)})`); break }
       move = botOf(turnPid).move(viewOf(st, turnPid, o.set), legal, rng)
+      track.decided(botOf(turnPid).name, o.set, legal, move)
     } else { fail('stuck', `nobody can act and no prompt is waiting`); break }
 
     lastMoves.push(describeMove(move))
@@ -240,6 +247,7 @@ export function runGame(o: RunOptions): GameRecord {
       }
     } catch (e) { fail('throw', e instanceof Error ? e.message : String(e)); break }
     if (!next) { fail('refused', `the engine refused a legal move: ${describeMove(move)}`); break }
+    track.moved(botOf(move.pid).name, st, next)
     st = next
     moves += 1
     o.onState?.(st)
@@ -254,6 +262,7 @@ export function runGame(o: RunOptions): GameRecord {
     }
   }
 
+  track.fromLog(log, botOf0)
   const scores = st.scores ?? []
   return {
     set: o.set, players: o.players, seed: o.seed, game, dealSeed: seed, seats,
@@ -262,6 +271,6 @@ export function runGame(o: RunOptions): GameRecord {
     winners: st.phase === 'ended' ? st.winners ?? [] : [],
     scores, turns: st.turnCount ?? 0, moves,
     endReason: ended ?? (st.phase === 'ended' ? whyEnded(st) : 'error'),
-    log, lineUpSeen, issues,
+    log, lineUpSeen, issues, behaviour: track.behaviour,
   }
 }
