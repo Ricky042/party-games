@@ -8,8 +8,20 @@ import { WL_HEROES, type WlOp } from '../../../data/dcWolCards'
 import type { DcCard } from '../../../types/dc'
 import { cardOf } from '../../../utils/dc/core'
 import { pick } from '../rng'
-import { randomAnswer } from './random'
+import { sensibleAnswer } from './answers'
 import type { Bot, Move, Policy, View } from '../types'
+
+/** A plan fixed from the first buy (a kind of bot), instead of one read off the deck. */
+export interface PlanSpec {
+  /** only this War of Light colour (others lose 2.5) */
+  colour?: string
+  /** value cards with this tag (madness, tide, devour, resurrect, delirium, undying, discard…) */
+  tag?: string
+  /** value Attacks */
+  attack?: boolean
+  /** pure Power: nothing counts but the Power a card gives */
+  power?: boolean
+}
 
 /** Buys made before the deck is judged to have a plan (a deck starts at 10 cards). */
 const OPENING_BUYS = 4
@@ -86,8 +98,9 @@ export function planOf(v: View, owned: DcCard[]): { colour: string | null; type:
 }
 
 /** What a card is worth to this deck. */
-export function scoreOf(c: DcCard, v: View, owned: DcCard[]): number {
+export function scoreOf(c: DcCard, v: View, owned: DcCard[], spec?: PlanSpec): number {
   const raw = rawValue(c)
+  if (spec) return fixedScore(c, raw, spec)
   if (owned.length < START_DECK + OPENING_BUYS) return raw + c.cost * 0.01
   const plan = planOf(v, owned)
   let s = raw
@@ -104,6 +117,23 @@ export function scoreOf(c: DcCard, v: View, owned: DcCard[]): number {
   return s + c.cost * 0.01
 }
 
+/** A kind of bot's score: its plan from the first buy, with the raw value behind it. */
+function fixedScore(c: DcCard, raw: number, spec: PlanSpec): number {
+  if (spec.power) return powerOf(c) + c.cost * 0.01
+  let s = raw
+  if (spec.colour && c.wl) s += c.wl.colour === spec.colour ? 3 : -2.5
+  if (spec.tag) s += tagsOf(c).has(spec.tag) ? 3 : -0.5
+  if (spec.attack) s += c.attack ? 3 : 0
+  return s + c.cost * 0.01
+}
+/** The Power a card brings (Power ops only, a draw counting for 1.5). */
+function powerOf(c: DcCard): number {
+  const w = c.wl
+  if (!w) return c.cost * 0.9
+  const p = (ops: WlOp[] | undefined): number => (ops ?? []).reduce((t, o) => t + (o.k === 'power' ? (o.n ?? 0) + (o.per ? 2 : 0) : o.k === 'draw' ? 1.5 : o.k === 'if' ? 0.5 * p(o.then) : 0), 0)
+  return p(w.fx) + 0.5 * p(w.madness)
+}
+
 const FEEDS = new Set(['draw', 'discard', 'surveil', 'mill'])
 /** Feeders first, so the payoffs behind them find what they ask for. */
 function playOrder(inst: string): number {
@@ -116,26 +146,53 @@ function playOrder(inst: string): number {
   return 1
 }
 
-export const plannerMove: Policy = (view, moves, rng) => {
-  const play = moves.filter(m => m.kind === 'play')
-  if (play.length) {
-    const first = Math.min(...play.map(m => playOrder((m as Extract<Move, { kind: 'play' }>).inst)))
-    return pick(rng, play.filter(m => playOrder((m as Extract<Move, { kind: 'play' }>).inst) === first))
+export function plannerMoveFor(spec?: PlanSpec): Policy {
+  return (view, moves, rng) => {
+    const play = moves.filter(m => m.kind === 'play')
+    if (play.length) {
+      const order = (m: Move) => playOrder((m as Extract<Move, { kind: 'play' }>).inst)
+      const first = Math.min(...play.map(order))
+      return pick(rng, play.filter(m => order(m) === first))
+    }
+    const sv = moves.find(m => m.kind === 'buy' && m.buy.from === 'superVillain')
+    if (sv) return sv
+    const ab = moves.filter(m => m.kind === 'ability' && !m.key.includes('|'))
+    if (ab.length) return pick(rng, ab)
+    const lineUp = moves.filter((m): m is Extract<Move, { kind: 'buy' }> => m.kind === 'buy' && m.buy.from === 'lineUp')
+    if (lineUp.length) {
+      const owned = ownedCards(view)
+      const val = (m: Extract<Move, { kind: 'buy' }>) => scoreOf(cardOf((m.buy as { inst: string }).inst), view, owned, spec)
+      const top = Math.max(...lineUp.map(val))
+      return pick(rng, lineUp.filter(m => val(m) === top))
+    }
+    const buy = moves.find(m => m.kind === 'buy')
+    if (buy) return buy
+    return moves.find(m => m.kind === 'end') ?? moves[moves.length - 1]
   }
-  const sv = moves.find(m => m.kind === 'buy' && m.buy.from === 'superVillain')
-  if (sv) return sv
-  const ab = moves.filter(m => m.kind === 'ability' && !m.key.includes('|'))
-  if (ab.length) return pick(rng, ab)
-  const lineUp = moves.filter((m): m is Extract<Move, { kind: 'buy' }> => m.kind === 'buy' && m.buy.from === 'lineUp')
-  if (lineUp.length) {
-    const owned = ownedCards(view)
-    const val = (m: Extract<Move, { kind: 'buy' }>) => scoreOf(cardOf((m.buy as { inst: string }).inst), view, owned)
-    const top = Math.max(...lineUp.map(val))
-    return pick(rng, lineUp.filter(m => val(m) === top))
-  }
-  const buy = moves.find(m => m.kind === 'buy')
-  if (buy) return buy
-  return moves.find(m => m.kind === 'end') ?? moves[moves.length - 1]
 }
 
-export const PLANNER: Bot = { name: 'planner', move: plannerMove, answer: (_v, prompt, rng) => randomAnswer(prompt, rng) }
+/** A planner of one kind. Its answers value a card the way it values a buy. */
+export function plannerFor(name: string, spec?: PlanSpec): Bot {
+  return {
+    name,
+    move: plannerMoveFor(spec),
+    answer: (view, prompt, rng) => {
+      const owned = ownedCards(view)
+      return sensibleAnswer(view, prompt, rng, inst => scoreOf(cardOf(inst), view, owned, spec) - (cardOf(inst).cost === 0 ? 1 : 0))
+    },
+  }
+}
+
+export const plannerMove = plannerMoveFor()
+export const PLANNER: Bot = plannerFor('planner')
+
+const COLOURS = ['yellow', 'black', 'red', 'white', 'blue', 'violet'] as const
+const TAGS = ['madness', 'tide', 'devour', 'resurrect', 'delirium', 'undying', 'discard'] as const
+/** Every kind: the adaptive planner, one for each colour, each keyword, Attacks and plain Power (--policy plans). */
+export const PLAN_KINDS: Bot[] = [
+  PLANNER,
+  ...COLOURS.map(c => plannerFor(c, { colour: c })),
+  ...TAGS.map(t => plannerFor(t, { tag: t })),
+  plannerFor('attack', { attack: true }),
+  plannerFor('power', { power: true }),
+]

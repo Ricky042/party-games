@@ -29,6 +29,8 @@ import { useFollow } from './follow'
 type Sheet = { kind: 'card'; id: string; where: string } | { kind: 'hero'; id: string; frozen: boolean } | { kind: 'menu' }
 
 const initialOf = (name: string) => (name.trim()[0] ?? '?').toUpperCase()
+/** A name in the 58-wide played row: its longest word fits the ~50px of the strip (VULNERABILITY goes small, Punch stays 12.5) */
+const miniName = (name: string) => Math.max(7.5, Math.min(12.5, Math.floor(50 / 0.55 / Math.max(1, ...name.split(/\s+/).map(x => x.length)) * 10) / 10))
 const safe = <T,>(f: () => T, fallback: T): T => { try { return f() } catch { return fallback } }
 
 /** The Line-Up as a watcher gets it: read-only, so no Power, no BUY. */
@@ -87,7 +89,7 @@ export function DcWatch({ w, watchers, onLeave, onTable }: { w: DcWatchTable; co
   return (
     <DcNight.Provider value={dark}>
       <DcFrame>
-        <PlayerStrip seats={seats} onSeatPress={onPick} />
+        <PlayerStrip seats={seats} onSeatPress={onPick} selected={shown} />
         <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 8, minHeight: 54 }}>
           <button onClick={() => seat.hero && setSheet({ kind: 'hero', id: seat.hero, frozen: seat.heroDown })} disabled={!seat.hero} aria-label={seat.hero ? `${seat.name}: read ${hero}` : seat.name}
             style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: 0, background: 'transparent', border: 0, textAlign: 'left', color: 'inherit', cursor: seat.hero ? 'pointer' : 'default' }}>
@@ -108,7 +110,7 @@ export function DcWatch({ w, watchers, onLeave, onTable }: { w: DcWatchTable; co
                   return face && (
                     <button key={id + i} onClick={() => setSheet({ kind: 'card', id, where: 'PLAYED THIS TURN' })} aria-label={`${face.name}, played`}
                       style={{ flex: 'none', padding: 0, border: 0, background: 'transparent', borderRadius: 4, boxShadow: '2px 2px 0 #000', cursor: 'pointer' }}>
-                      <CardFace card={face} variant="mini" style={{ width: 58, height: 86 }} />
+                      <CardFace card={face} variant="mini" nameSize={miniName(face.name)} style={{ width: 58, height: 86 }} />
                     </button>
                   )
                 })}
@@ -132,15 +134,14 @@ export function DcWatch({ w, watchers, onLeave, onTable }: { w: DcWatchTable; co
         </BottomBar>
       </DcFrame>
 
-      {sheet?.kind === 'card' && cardRead && <CardView card={cardRead} where={sheet.where} power={w.power} onBack={() => setSheet(null)} />}
+      {sheet?.kind === 'card' && cardRead && <CardView card={cardRead} where={sheet.where} power={w.power} noTopBack onBack={() => setSheet(null)} />}
       {sheet?.kind === 'hero' && (
-        <HeroView hero={sheet.id as HeroId} heroName={safe(() => heroName(sheet.id), '')} ability={safe(() => heroText(sheet.id), '')} frozen={sheet.frozen} onBack={() => setSheet(null)} />
+        <HeroView hero={sheet.id as HeroId} heroName={safe(() => heroName(sheet.id), '')} ability={safe(() => heroText(sheet.id), '')} frozen={sheet.frozen} noTopBack title="THEIR HERO" onBack={() => setSheet(null)} />
       )}
       {sheet?.kind === 'menu' && (
         <div role="dialog" aria-label="Watching" style={{ position: 'fixed', inset: 0, zIndex: 46 }}>
           <DcFrame>
             <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, height: 40 }}>
-              <Pill onPress={() => setSheet(null)}>← Back</Pill>
               <div style={{ flex: 1, fontFamily: font.display, fontSize: 26, letterSpacing: '.05em' }}>WATCHING</div>
             </div>
             <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 6 }}>

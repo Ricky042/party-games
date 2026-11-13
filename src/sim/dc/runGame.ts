@@ -153,6 +153,12 @@ export function checkState(st: DcState, count: number | null): { kind: IssueKind
   return null
 }
 
+function shuffled<T>(xs: readonly T[], rng: Rng): T[] {
+  const a = [...xs]
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] }
+  return a
+}
+
 const whyEnded = (st: DcState): EndReason => (!st.superVillains.length ? 'superVillains' : st.mainDeck.length < 1 ? 'mainDeck' : 'other')
 
 export function runGame(o: RunOptions): GameRecord {
@@ -168,7 +174,9 @@ export function runGame(o: RunOptions): GameRecord {
   const lobby = lobbyFor(o.set, o.players, o.setup)
   const seats = [...lobby.seatOrder]
   // the bots take turns at the seats, game by game, so the first seat's edge is shared out evenly between them
-  const botOf = (pid: string) => bots[(seats.indexOf(pid) + game) % bots.length]
+  // (more bots than seats: a seeded draw of who sits, so every pairing comes up in time)
+  const sitting = bots.length > seats.length ? shuffled(bots, policyRng(o.seed + 7919, game)).slice(0, seats.length) : bots
+  const botOf = (pid: string) => sitting[(seats.indexOf(pid) + game) % sitting.length]
   const log: DcLogEntry[] = []
   const lineUpSeen: Record<string, number> = {}
   const issues: Issue[] = []

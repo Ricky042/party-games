@@ -699,6 +699,8 @@ export function RevisedSwitch(p: { printed: boolean; onPick: (printed: boolean) 
 export function CardView(p: {
   card: CardFaceData; where: string; power: number; onBack: () => void
   action?: { label: string; onPress: () => void } | null; footer?: React.ReactNode
+  /** a watcher's view keeps only the bottom Back */
+  noTopBack?: boolean
 }) {
   // a two-sided card can be turned over any time: the side asked for, or the other one
   const [turned, setTurned] = useState(false)
@@ -712,7 +714,7 @@ export function CardView(p: {
     <div className="dc-anim dc-fade-in dc-ease-out" style={{ position: 'fixed', inset: 0, zIndex: 44, ...mo({ '--d': '220ms' }) }}>
       <DcFrame on="ink">
         <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, height: 40 }}>
-          <Pill dark onPress={p.onBack}>← Back</Pill>
+          {p.noTopBack ? null : <Pill dark onPress={p.onBack}>← Back</Pill>}
           <div style={{ flex: 1, fontFamily: font.body, fontWeight: 700, fontSize: 12.5, letterSpacing: '.08em', color: color.mutedOnInk }}>{p.where}</div>
           <PowerBurst value={p.power} size={64} />
         </div>
@@ -1099,14 +1101,14 @@ function HeroCover({ hero, heroName, ability, frozen, label = 'HERO · YOURS ALL
 }
 
 /** Your hero, read at any time (tap it in the strip, or in the bar while watching). */
-export function HeroView(p: { hero: HeroId; heroName: string; ability: string; frozen: boolean; onBack: () => void }) {
+export function HeroView(p: { hero: HeroId; heroName: string; ability: string; frozen: boolean; onBack: () => void; noTopBack?: boolean; title?: string }) {
   return (
     <div role="dialog" aria-label={'Your hero, ' + p.heroName} style={{ position: 'fixed', inset: 0, zIndex: 44, overflow: 'hidden', background: color.ink }}>
       <RaysLayer a={color.ink} b="#3a2d22" />
       <DcFrame on="none" style={{ color: color.card }}>
         <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, height: 40 }}>
-          <Pill dark onPress={p.onBack}>← Back</Pill>
-          <div style={{ flex: 1, fontFamily: font.body, fontWeight: 700, fontSize: 12.5, letterSpacing: '.08em', color: color.mutedOnInk }}>YOUR HERO</div>
+          {p.noTopBack ? null : <Pill dark onPress={p.onBack}>← Back</Pill>}
+          <div style={{ flex: 1, fontFamily: font.body, fontWeight: 700, fontSize: 12.5, letterSpacing: '.08em', color: color.mutedOnInk }}>{p.title ?? 'YOUR HERO'}</div>
         </div>
         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
           <div data-dc="cover" style={{ display: 'flex', maxHeight: '100%' }}><HeroCover hero={p.hero} heroName={p.heroName} ability={p.ability} frozen={p.frozen} width={coverWidth(214, 150)} className="dc-anim dc-fly dc-ease-out" style={mo({ '--d': '280ms', '--k0': 0.5, '--o0': 0 })} /></div>

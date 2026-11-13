@@ -92,7 +92,13 @@ export function encodeDc(st: DcState, key: Record<string, string>): DcBoard {
     const locations = ids(p.locations, 20)
     if (locations.length) seat.locations = locations
     if (st.turn?.pid === id) {
-      const played = ids(st.turn.played, 40)
+      // every card played this turn, borrowed ones too (Emerald Knight, a foe's card, Houdini Key's Location), face up
+      const all = ids(st.turn.playedIds, 40)
+      const played = all.length ? all : ids(st.turn.played, 40)
+      for (const b of Array.isArray(st.turn.borrowed) ? st.turn.borrowed : []) {
+        const c = cardId(b?.inst)
+        if (c && !played.includes(c) && played.length < 40) played.push(c)
+      }
       if (played.length) seat.played = played
     }
     if (st.set === 'jld') { const n = size(p.scorePile, 100); if (n) seat.sealed = n }

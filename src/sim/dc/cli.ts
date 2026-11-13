@@ -1,7 +1,7 @@
 // The DC simulator's command line (#113):
 //   npm run sim -- --set dc --players 3 --games 500 --seed 1 --policy greedy --json sim-out/out.json
 //   npm run sim -- --set base --players 2-4 --games 1000 --report   (greedy and heuristic both; prints only what both flag)
-// --policy: random | greedy | heuristic | planner, or a list dealt to the seats in turn (planner,greedy: seat 1 plays
+// --policy: random | greedy | heuristic | planner | plans (every plan kind: a colour, a keyword, attack, power) | a kind by name, or a list dealt to the seats in turn (planner,greedy: seat 1 plays
 //   the planner, seat 2 greedy, …), and the table's "by policy" line says who wins
 // --set: dc (the base set) | base | bn | bnPrinted | wol | jld | all
 // --players: a count, or a range (2-5) dealt in turn; --draft on|off (the base set's hero draft);
@@ -13,7 +13,7 @@ import { metricsOf, type Metrics } from './metrics'
 import { GREEDY } from './policies/greedy'
 import { HEURISTIC } from './policies/heuristic'
 import { agreed, reportOf } from './report'
-import { PLANNER } from './policies/planner'
+import { PLANNER, PLAN_KINDS } from './policies/planner'
 import { RANDOM } from './policies/random'
 import { runGame, type GameRecord } from './runGame'
 import { PLAYERS, SET_KEYS, setKeyOf, type SetKey } from './setups'
@@ -39,7 +39,7 @@ const setName = a.set ?? 'dc'
 const sets: SetKey[] = setName === 'all' ? [...SET_KEYS] : [setKeyOf(setName) ?? die(`unknown set ${setName}: ${['dc', ...SET_KEYS, 'all'].join(' | ')}`)]
 const games = Number(a.games ?? 100)
 const seed = Number(a.seed ?? 1)
-const bots = (a.policy ?? 'random').split(',').map(n => POLICIES[n] ?? die(`unknown policy ${n}: ${Object.keys(POLICIES).join(' | ')}`))
+const bots = (a.policy ?? 'random').split(',').flatMap(n => (n === 'plans' ? PLAN_KINDS : [POLICIES[n] ?? PLAN_KINDS.find(b => b.name === n) ?? die(`unknown policy ${n}: ${[...Object.keys(POLICIES), 'plans', ...PLAN_KINDS.map(b => b.name)].join(' | ')}`)]))
 const checkEvery = Number(a['check-every'] ?? 10)
 const draft = a.draft === undefined ? undefined : a.draft === 'on' || a.draft === 'true'
 function playersFor(set: SetKey): number[] {
@@ -62,7 +62,7 @@ function print(set: SetKey, m: Metrics, secs: number) {
   if (Object.keys(m.issues).length) console.log(`ISSUES: ${Object.entries(m.issues).map(([k, v]) => `${k} ${v}`).join(' · ')}`)
   console.log(`turns each ${f1(m.turnsEach.avg)} (${f1(m.turnsEach.min)}–${f1(m.turnsEach.max)}) · moves ${f1(m.movesAvg)} · winner ${f1(m.winnerVpAvg)} VP · spread ${f1(m.vpSpreadAvg)}`)
   console.log(`by seat: ${m.bySeat.map((r, i) => `${i + 1}: ${pct(r.winRate)}`).join('  ')}`)
-  if (Object.keys(m.byPolicy).length > 1) console.log(`by policy: ${Object.entries(m.byPolicy).map(([k, r]) => `${k} ${pct(r.winRate)}`).join('  ')}`)
+  if (Object.keys(m.byPolicy).length > 1) console.log(`by policy: ${Object.entries(m.byPolicy).sort((x, y) => y[1].winRate - x[1].winRate).map(([k, r]) => `${k} ${pct(r.winRate)} (${r.games})`).join('  ')}`)
   const heroes = Object.entries(m.byHero).sort((x, y) => y[1].winRate - x[1].winRate)
   if (heroes.length > 1) {
     console.log('hero'.padEnd(26) + lpad('games', 7) + lpad('win', 8))

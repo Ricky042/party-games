@@ -20,6 +20,7 @@ import { SpectateTable } from './SpectateScreen'
 import { publicView } from '../utils/spectate/publicView'
 import { buildInitialHarmoniesState, buildHarmoniesPlayer, buildHarmoniesBot, startHarmonies } from '../utils/harmoniesLogic'
 import { buildDcPlayer, buildInitialDcState, setDcOptions, startDc } from '../utils/dcLogic'
+import { duelSituation } from './duelLabScenarios'
 import { WatchHost } from '../components/WatchChip'
 import { OpenRoomsView } from '../components/openRooms/Rooms'
 import type { ListedRoom } from '../utils/openRooms'
@@ -43,6 +44,8 @@ const WATCH_VIEWS: Record<string, SpectateView> = {
   harmonies: harmoniesWatchView(),
   dcBoard: dcWatchView(false),
   dcJld: dcWatchView(true),
+  duelAge2: duelWatchView('ageII'),
+  duelAge3: duelWatchView('ageIII'),
   skull: { v: 1, game: 'skull', phase: 'bidding', status: 'Sam bid 3. Dela to bid or pass.', at: 0, round: 4, turn: 's2', timerEndsAt: Date.now() + 42_000,
     ...seatsOf([
       { name: 'Priya', host: true, score: 1, note: '3 in hand · 1 down' }, { name: 'Sam', score: 0, note: '2 in hand · 2 down' },
@@ -80,6 +83,11 @@ function harmoniesWatchView(): SpectateView {
   st.players.b.board[3] = { stack: ['trunk'] }; st.players.b.board[4] = { stack: ['field'] }
   const live = { ...st, phase: 'playing' as const, turn: 'a', round: 3, hand: { spot: 1, tokens: ['water', 'field', 'trunk'] as ('water' | 'field' | 'trunk')[], placed: [8], placedFrom: [0], cubes: [], log: ['token' as const] } }
   return publicView('harmonies', live, Date.now())!
+}
+
+/** 7 Wonders Duel, a seeded game played to a known moment by the real engine, through the real view. */
+function duelWatchView(situation: string): SpectateView {
+  return publicView('duel', duelSituation(situation), Date.now())!
 }
 
 /** DC mid-turn, built by the real engine and the real view: the watcher's board follows the turn seat. */
@@ -210,6 +218,8 @@ export default function AppLab() {
         {b('DC, with the log', { k: 'watch', view: 'dc', status: 'live' })}
         {b('DC, following the turn (real board)', { k: 'watch', view: 'dcBoard', status: 'live' })}
         {b('DC Justice League Dark, real board', { k: 'watch', view: 'dcJld', status: 'live' })}
+        {b('Duel, Age II (real board)', { k: 'watch', view: 'duelAge2', status: 'live' })}
+        {b('Duel, Age III, late (real board)', { k: 'watch', view: 'duelAge3', status: 'live' })}
         {b('Harmonies, following the turn', { k: 'watch', view: 'harmonies', status: 'live' })}
         {b('Game over (Harmonies)', { k: 'watch', view: 'over', status: 'live' })}
         {b('Game over, roles shown', { k: 'watch', view: 'botcOver', status: 'live' })}

@@ -25,6 +25,8 @@ import { encodeHarmonies } from './boards/harmonies'
 import type { HarmoniesBoard } from './boards/harmonies'
 import { encodeDc } from './boards/dc'
 import type { DcBoard } from './boards/dc'
+import { encodeDuel } from './boards/duel'
+import type { DuelBoard } from './boards/duel'
 import { scoreFor } from '../duelLogic'
 import { SPY_WINS } from '../records/adapters'
 
@@ -73,7 +75,7 @@ export interface SpectateView {
   /** set once the game (or, in Spyfall, the round) is over: from then on nothing is hidden */
   result?: SpectateResult
   /** a game's public table, for the watcher's real board (see utils/spectate/boards/); absent for games without one */
-  board?: HarmoniesBoard | DcBoard
+  board?: HarmoniesBoard | DcBoard | DuelBoard
 }
 
 export const SPECTATE_NAME_MAX = 40
@@ -477,7 +479,11 @@ function duelView(st: DuelState, now: number): SpectateView {
   if (variant) view.variant = variant
   if (st.phase === 'playing') view.round = st.age
   if (st.phase === 'draft') setTurn(view, t, st.draft?.picker)
-  else if (st.phase === 'playing') setTurn(view, t, st.turn)
+  else if (st.phase === 'playing') {
+    setTurn(view, t, st.turn)
+    const board = encodeDuel(st, t.key)
+    if (board) view.board = board
+  }
   const civilian = st.phase === 'ended' && st.winner?.by === 'civilian'
   for (const id of t.ids) {
     const p = st.players[id]

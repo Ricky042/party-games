@@ -100,6 +100,13 @@ export interface PlayerStripProps {
   onHeroPress?: () => void;
   /** Opens the log of what has happened. */
   onLog?: () => void;
+  /** A seat being looked at (a watcher browsing): an underline under it, whoever's turn it is. Unset, nothing is drawn. */
+  selected?: string;
+}
+
+/** The underline under the seat being looked at. */
+function SelectedBar({ dark }: { dark: boolean }) {
+  return <span aria-hidden data-dc="seatSelected" style={{ position: 'absolute', left: 6, right: 6, bottom: 1, height: 3, borderRadius: 2, background: dark ? night.mystic : color.ink, pointerEvents: 'none' }} />;
 }
 
 /** How narrow a name's letters may be squeezed (of their width). */
@@ -167,7 +174,7 @@ function LogButton({ onPress, dark }: { onPress: () => void; dark: boolean }) {
 /** Whose turn = ▶ + name in a gold pill. Your seat always says YOU. Never colour alone. */
 /** Justice League Dark's seats: every player a pill sharing the width (H 36, radius 18): disc 26, name over the
  *  score-pile count; whose turn has a light border on the night band; your name is gold; a lender's seat is dashed. */
-function NightSeats({ seats, onSeatPress, onLog }: PlayerStripProps) {
+function NightSeats({ seats, onSeatPress, onLog, selected }: PlayerStripProps) {
   const narrow = viewW() < 375;
   const talk = useStripTalk();
   return (
@@ -177,7 +184,7 @@ function NightSeats({ seats, onSeatPress, onLog }: PlayerStripProps) {
         return (
         <div key={s.id} data-dc={'seat:' + s.id} role={onSeatPress ? 'button' : undefined} onClick={onSeatPress ? () => onSeatPress(s.id) : undefined} {...hold}
           aria-label={(s.isYou ? 'You' : s.name) + (s.isTurn ? ', whose turn it is' : '') + (s.sealed !== undefined ? ', ' + s.sealed + ' Sealed' : '') + (s.isYou ? ': menu' + (hold ? '; hold to react' : '') : '')}
-          style={{ flex: '1 1 0', minWidth: 0, minHeight: 44, display: 'flex', alignItems: 'center', margin: '-4px 0', cursor: onSeatPress ? 'pointer' : undefined, ...(hold ? noCallout : {}) }}>
+          style={{ flex: '1 1 0', minWidth: 0, minHeight: 44, display: 'flex', alignItems: 'center', margin: '-4px 0', cursor: onSeatPress ? 'pointer' : undefined, ...(selected === s.id ? { position: 'relative' as const } : {}), ...(hold ? noCallout : {}) }}>
           <div style={{ flex: 1, minWidth: 0, height: 36, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: narrow ? 3 : 5, padding: narrow ? '0 4px 0 2px' : '0 6px 0 3px', borderRadius: 18,
             overflow: hold && talk?.you ? 'visible' : 'hidden', boxShadow: hold && talk?.you === 'open' ? '0 0 0 3px ' + night.mystic : undefined,
             border: '2px ' + (s.lending ? 'dashed' : 'solid') + ' ' + (s.isTurn ? color.card : 'rgba(246,238,219,.25)'), background: s.isTurn ? night.band : 'transparent' }}>
@@ -195,6 +202,7 @@ function NightSeats({ seats, onSeatPress, onLog }: PlayerStripProps) {
               ) : null}
             </span>
           </div>
+          {selected === s.id ? <SelectedBar dark /> : null}
         </div>
         );
       })}
@@ -208,7 +216,7 @@ export function PlayerStrip(props: PlayerStripProps) {
   return dark ? <NightSeats {...props} /> : <DayStrip {...props} />;
 }
 
-function DayStrip({ seats, note, onSeatPress, onLog }: PlayerStripProps) {
+function DayStrip({ seats, note, onSeatPress, onLog, selected }: PlayerStripProps) {
   const talk = useStripTalk();
   // five players, or a narrow phone: every seat a little smaller, so LOG stays on the screen
   const tight = seats.length >= 5 || viewW() < 375;
@@ -216,7 +224,7 @@ function DayStrip({ seats, note, onSeatPress, onLog }: PlayerStripProps) {
     <div data-talk-strip style={{ display: 'flex', alignItems: 'center', gap: tight ? 5 : 8, flex: 'none', minHeight: 36, minWidth: 0 }}>
       {seats.map(s => {
         const press = onSeatPress ? () => onSeatPress(s.id) : undefined;
-        const hit: React.CSSProperties = { minHeight: 44, display: 'flex', alignItems: 'center', margin: '-4px 0', cursor: press ? 'pointer' : undefined };
+        const hit: React.CSSProperties = { ...(selected === s.id ? { position: 'relative' as const } : {}), minHeight: 44, display: 'flex', alignItems: 'center', margin: '-4px 0', cursor: press ? 'pointer' : undefined };
         if (s.isYou) {
           // hold for the emote picker (final_A/dc-chat §1); a tap still opens the menu
           const hold = press && talk ? talk.hold : undefined;
@@ -241,12 +249,14 @@ function DayStrip({ seats, note, onSeatPress, onLog }: PlayerStripProps) {
                 <span data-dc={'disc:' + s.id} data-talk-disc={s.id} style={{ position: 'relative', display: 'inline-flex', flex: 'none' }}><HeroDisc hero={s.hero} size={30} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{s.cmd && !s.isYou ? <CmdCrown c={s.cmd} /> : null}{talk?.muted.has(s.id) ? <MuteMark /> : null}</span>
                 <FitName size={17} min={12} style={{ fontFamily: font.display, letterSpacing: '.04em' }}>▶ {s.name.toUpperCase()}</FitName>
               </div>
+              {selected === s.id ? <SelectedBar dark={false} /> : null}
             </div>
           );
         }
         return (
           <div key={s.id} data-dc={'seat:' + s.id} style={{ ...hit, width: seats.length >= 5 ? 32 : 44, justifyContent: 'center', margin: seats.length >= 5 ? '-4px 0' : '-4px -5px' }} onClick={press} aria-label={s.name + (s.heroName ? ', ' + s.heroName : '') + (s.away ? ', away' : '')}>
             <span data-dc={'disc:' + s.id} style={{ position: 'relative', display: 'inline-flex', borderRadius: '50%', outline: s.lending ? '2px dashed ' + night.mystic : undefined, outlineOffset: 1 }} data-talk-disc={s.id}><HeroDisc hero={s.hero} size={seats.length >= 5 ? 30 : 34} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{s.cmd && !s.isYou ? <CmdCrown c={s.cmd} /> : null}{talk?.muted.has(s.id) ? <MuteMark /> : null}</span>
+            {selected === s.id ? <SelectedBar dark={false} /> : null}
           </div>
         );
       })}

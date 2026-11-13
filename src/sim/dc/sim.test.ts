@@ -4,7 +4,7 @@ import { startDc } from '../../utils/dcLogic'
 import { metricsOf } from './metrics'
 import { legalMoves } from './moves'
 import { GREEDY } from './policies/greedy'
-import { PLANNER } from './policies/planner'
+import { PLANNER, PLAN_KINDS } from './policies/planner'
 import { HEURISTIC } from './policies/heuristic'
 import { RANDOM, randomAnswer } from './policies/random'
 import { mulberry32 } from './rng'
@@ -141,4 +141,14 @@ describe('DC simulator: the planner policy', () => {
       }
     }, 120_000)
   }
+})
+
+describe('DC simulator: the plan kinds', () => {
+  it('wol: every kind plays whole games against the others, all ending on Super-Villains', () => {
+    for (let g = 0; g < 6; g++) {
+      const r = runGame({ set: 'wol', players: 2 + (g % 4), seed: 7, game: g, bots: PLAN_KINDS, roundTripEvery: 10 })
+      expect(r.issues).toEqual([])
+      expect(r.endReason).toBe('superVillains')
+    }
+  }, 120_000)
 })

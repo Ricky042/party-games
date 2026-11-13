@@ -8,6 +8,8 @@ import { decodeHarmonies } from './boards/harmonies'
 import type { HarmoniesBoard } from './boards/harmonies'
 import { decodeDc } from './boards/dc'
 import type { DcBoard } from './boards/dc'
+import { decodeDuel, duelStateOf } from './boards/duel'
+import type { DuelBoard } from './boards/duel'
 import { publicView, viewKey, SPECTATE_LINE_MAX, SPECTATE_NAME_MAX } from './publicView'
 import type { SpectateView } from './publicView'
 import { GAME_DEFS } from '../../hooks/gameDefs'
@@ -28,7 +30,8 @@ import { buildInitialWOEState, buildWOEPlayer } from '../woeGameLogic'
 import { buildInitialSpyfallState, buildSpyfallPlayer } from '../spyfallLogic'
 import { buildInitialTRBState, buildTRBPlayer } from '../twoRoomsLogic'
 import { buildInitialHarmoniesState, buildHarmoniesPlayer, buildHarmoniesBot, startHarmonies } from '../harmoniesLogic'
-import { buildDuelPlayer, buildInitialDuelState, startDuel } from '../duelLogic'
+import { buildDuelPlayer, buildInitialDuelState, scoreFor, startDuel } from '../duelLogic'
+import { duelSituation } from '../../screens/duelLabScenarios'
 import { buildDcPlayer, buildInitialDcState, setDcBaseOptions, setDcOptions, startDc } from '../dcLogic'
 import { buildInitialLotrState, buildLotrPlayer, startLotr } from '../lotrLogic'
 
@@ -334,9 +337,18 @@ function duel(phase: DuelState['phase'], extra: Partial<DuelState> = {}): DuelSt
   }
 }
 const DUEL_SHOWN: Shown = {
-  top: ['expansions', 'age', 'turn', 'pawn'],
+  // the military tokens and the progress tokens on the board are on the table; so is the structure, except a face-down
+  // card's id (a Guild's back can be told from the others) and a taken card's; the discard pile by size
+  top: ['expansions', 'age', 'turn', 'pawn', 'militaryTokens', 'progressOnBoard'],
   player: ['coins', 'city', 'wonders', 'progress'],
-  partly: (out, st) => { if (st.draft) out.draft = { ...(scramble(st.draft, 'draft') as object), picker: st.draft.picker } },
+  partly: (out, st) => {
+    if (st.draft) out.draft = { ...(scramble(st.draft, 'draft') as object), picker: st.draft.picker }
+    out.discard = sameSize(st.discard, 'discard')
+    out.structure = (st.structure as Record<string, any>[]).map((s, i) => {
+      const guild = !s.faceUp && /^(guild|[a-z]*Guild)/i.test(String(s.cardId)) ? s.cardId : `SECRET_slot_${i}`
+      return { ...s, cardId: s.faceUp && !s.taken ? s.cardId : guild }
+    })
+  },
 }
 
 function lotr(extra: Partial<LotrState> = {}): LotrState {
@@ -394,7 +406,8 @@ const DC_SHOWN: Shown = {
     if (st.svFaceUp && st.superVillains.length) out.superVillains[0] = st.superVillains[0]
     for (const pile of ['kicks', 'weaknesses', 'mainDeck', 'transformZone']) if (st[pile]) out[pile] = sameSize(st[pile], pile)
     // whose turn it is, the Power it has left and the cards played this turn, and nothing else about it
-    if (st.turn) out.turn = { ...(scramble(st.turn, 'turn') as object), pid: st.turn.pid, power: st.turn.power, played: st.turn.played }
+    if (st.turn) out.turn = { ...(scramble(st.turn, 'turn') as object), pid: st.turn.pid, power: st.turn.power, played: st.turn.played,
+      playedIds: st.turn.playedIds, borrowed: (st.turn.borrowed ?? []).map((b: { inst: string; slot: number }) => ({ inst: b.inst, slot: b.slot })) }
     // a card played, bought or defeated is named; everything else in the log is not
     out.log = (st.log as Record<string, any>[]).map((e, i) => ['play', 'buy', 'defeat'].includes(e.kind)
       ? { ...(scramble(e, `log_${i}`) as object), kind: e.kind, by: e.by, card: e.card }
@@ -541,6 +554,75 @@ describe('publicView: no game leaks what the table cannot see', () => {
     })
   }
 
+  it('7 Wonders Duel carries the open table as a board, and no face-down card', () => {
+    const real = duelSituation('ageII')
+    const down = real.structure.filter(s => !s.faceUp && !s.taken)
+    expect(down.length).toBeGreaterThan(0)
+    const wonders = [{ wonderId: real.players.sam.wonders[0].wonderId, builtWith: 'XUNDERX' }, ...real.players.sam.wonders.slice(1)]
+    const st = duel('playing', {
+      age: real.age, structure: real.structure, pawn: real.pawn, militaryTokens: real.militaryTokens, progressOnBoard: real.progressOnBoard,
+      discard: ['XDISCARDX', 'XDISCARD2X'],
+    })
+    st.players[H] = { ...st.players[H], wonders, city: ['lumberYard', 'stable'] }
+    const view = noLeak('duel', st, DUEL_SHOWN, 2)
+    const board = view.board as DuelBoard
+    expect(board).toBeDefined()
+    const json = JSON.stringify(board)
+    expect(json).not.toMatch(/XUNDER|XDISCARD|XCONSPIRACY|XBOXTOKEN|XPOOLWONDER|PID_|SECRET/)
+    expect(JSON.parse(json)).toEqual(board)
+    // a face-up card by id, a taken or face-down place with none
+    board.slots.forEach((c, i) => {
+      const s = st.structure[i]
+      if (s.taken) expect(c).toBe('-')
+      else if (s.faceUp) expect(c).toBe(s.cardId)
+      else expect(['?', '!']).toContain(c)
+    })
+    for (const s of down) expect(json).not.toContain(s.cardId)
+    expect(board.discard).toBe(2)
+    expect(board.seats.s0.city).toEqual(['lumberYard', 'stable'])
+    expect(board.seats.s0.wonders[0]).toMatchObject({ id: wonders[0].wonderId, built: true })
+    expect(board.seats.s0.coins).toBe(9)
+    expect(board.seats.s1).toBeDefined()
+    const back = decodeDuel(JSON.parse(JSON.stringify(view)))!
+    expect(back).not.toBeNull()
+    expect(back.order).toEqual(['s0', 's1'])
+    expect(back.turn).toBe('s1')
+    expect(back.age).toBe(real.age)
+    expect(back.slots).toEqual(board.slots)
+    expect(back.pawn).toBe(st.pawn)
+    expect(back.seats.s0.wonders[0].built).toBe(true)
+    // the rules state rebuilt for the screen scores like the real one (base game)
+    const rebuilt = duelStateOf(back)
+    expect(scoreFor(rebuilt, 's0').total).toBe(scoreFor({ ...st, expansions: { pantheon: false, agora: false }, players: { ...st.players, [H]: { ...st.players[H], conspiracies: undefined } } }, H).total)
+  })
+
+  it('7 Wonders Duel leaves the board out in the draft and when the structure is not one the Age deals', () => {
+    expect(publicView('duel', duel('draft'), NOW)!.board).toBeUndefined()
+    expect(publicView('duel', duel('playing'), NOW)!.board).toBeUndefined()
+  })
+
+  it('7 Wonders Duel decodes garbage to null, never a throw', () => {
+    const real = duelSituation('ageII')
+    const st = duel('playing', { age: real.age, structure: real.structure })
+    const view = publicView('duel', st, NOW)!
+    expect(view.board).toBeDefined()
+    const base = { order: view.order, seats: view.seats, turn: view.turn, phase: view.phase, round: view.round }
+    const b = view.board as DuelBoard
+    expect(decodeDuel({ ...base, board: undefined })).toBeNull()
+    expect(decodeDuel({ ...base, board: 'x' })).toBeNull()
+    expect(decodeDuel({ ...base, board: { age: 2, slots: 1, seats: 2 } })).toBeNull()
+    expect(decodeDuel({ ...base, board: { ...b, age: 9 } })).toBeNull()
+    expect(decodeDuel({ ...base, board: { ...b, slots: b.slots.slice(1) } })).toBeNull()
+    expect(decodeDuel({ ...base, board: { ...b, seats: { s0: { coins: 1 }, s1: null } } })).toBeNull()
+    expect(decodeDuel({ ...base, board: { ...b, seats: { s0: b.seats.s0 } } })).toBeNull()
+    expect(decodeDuel({ ...base, turn: 's9', board: b })).toBeNull()
+    expect(decodeDuel({ ...base, phase: 'lobby', board: b })).toBeNull()
+    // unknown ids are dropped or drawn as backs, not passed on
+    const odd = decodeDuel({ ...base, board: { ...b, slots: b.slots.map(() => 'nonsense'), seats: { s0: { ...b.seats.s0, city: ['nope', 'stable'] }, s1: b.seats.s1 } } })!
+    expect(odd.slots.every(c => c === '?')).toBe(true)
+    expect(odd.seats.s0.city).toEqual(['stable'])
+  })
+
   it('Duel for Middle-earth, mid-game', () => {
     const view = noLeak('lotr', lotr(), LOTR_SHOWN, 2)
     expect(view.status).toBe('Chapter 1')
@@ -600,6 +682,19 @@ describe('publicView: no game leaks what the table cannot see', () => {
       expect(back.jld).toBe(kind === 'jld')
       expect(back.wol).toBe(kind === 'wol')
       expect(back.bn).toBe(kind === 'bn')
+    })
+  }
+
+  for (const kind of ['base', 'bn', 'wol', 'jld'] as DcKind[]) {
+    it(`DC, ${kind}, shows borrowed cards in the played row and nothing hidden`, () => {
+      const st = dc(kind)
+      st.turn = { ...(st.turn ?? ({} as NonNullable<DcState['turn']>)), pid: B, power: 2, played: ['punch#2'], playedIds: ['punch', 'kick'],
+        borrowed: [{ inst: 'weakness#4', slot: 0 }, { inst: 'XBORROWX#1', slot: 1 }] }
+      const view = noLeak('dc', st, DC_SHOWN, 3)
+      const board = view.board as DcBoard
+      expect(board.seats.s1.played).toEqual(['punch', 'kick', 'weakness'])
+      expect(JSON.stringify(board)).not.toMatch(/XBORROW|#\d/)
+      expect(decodeDc(JSON.parse(JSON.stringify(view)))!.seats.s1.played).toEqual(['punch', 'kick', 'weakness'])
     })
   }
 
