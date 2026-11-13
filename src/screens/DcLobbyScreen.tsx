@@ -7,10 +7,7 @@ import { BottomBar, PrimaryButton, SecondaryButton, WaitingButton } from '../com
 import { color, font, night, onGround, shadow } from '../components/dc/tokens'
 import { DcNight } from '../components/dc/night'
 import type { DcLength, DcSet } from '../types/dc'
-import { DC_MIN_PLAYERS, dcMaxPlayers, dcPatch, nemesisCounts, setDcBaseOptions, setDcOptions, startDc } from '../utils/dcLogic'
-import { RwTheme } from '../components/dc/rework/theme'
-import { RwLobbyView } from '../components/dc/rework/RwLobby'
-import { useIsAway } from '../design/roomCodeContext'
+import { DC_MAX_PLAYERS, DC_MIN_PLAYERS, dcPatch, nemesisCounts, setDcBaseOptions, setDcOptions, startDc } from '../utils/dcLogic'
 import { CHIP_TEXT, useListing } from '../components/openRooms/Listing'
 import { LanternRingMark } from '../components/dc/bnMarks'
 import { viewH } from '../design/simulate'
@@ -31,16 +28,11 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
   const [error, setError] = useState<string | undefined>()
   // the setup sheet (Round B 10a2), the host's
   const [setupOpen, setSetupOpen] = useState(false)
-  const isAway = useIsAway()
   const listing = useListing()
   if (!gs) return null
   const seats = gs.seatOrder.filter(id => gs.players[id])
   const jld = gs.set === 'jld'
-  const rework = gs.set === 'rework'
-  // DC Origins: a game of its own with no set to pick, its heroes always drafted; in the DC lobby until design's own
-  const origins = gs.set === 'origins'
-  // the Rework seats six; the base set and Justice League Dark five
-  const max = dcMaxPlayers(gs.set)
+  const max = DC_MAX_PLAYERS
   const open = Math.max(0, max - seats.length)
 
   async function choose(set: DcSet, length?: DcLength) {
@@ -74,25 +66,9 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
     try { await updateRoomPaths(dcPatch(gs, next)) } catch { setError('Couldn’t start the game. Check your connection and try again.') }
   }
 
-  // the Rework: its own lobby in Direct Edition (design_handoff_rework 01–02)
-  if (rework) {
-    const hostId = seats.find(id => gs.players[id].isHost) ?? seats[0]
-    return (
-      <RwTheme>
-        <RwLobbyView code={gs.roomCode} max={max} host={dcAmHost} hostName={gs.players[hostId]?.name ?? 'the host'} error={error}
-          seats={seats.map(id => ({ id, name: gs.players[id].name, you: id === myPlayerId, host: !!gs.players[id].isHost, away: isAway(id) }))}
-          onLeave={() => setConfirming(dcAmHost ? 'close' : 'leave')} onStart={start} />
-        {confirming && (
-          <ConfirmRoomExit kind={confirming} onCancel={() => setConfirming(null)}
-            onConfirm={async () => { const k = confirming; setConfirming(null); await (k === 'close' ? closeRoom() : leaveGame()) }} />
-        )}
-      </RwTheme>
-    )
-  }
-
   // The base game (Blackest Night, War of Light): players first, THE GAME card and the setup sheet (final_A/dc-pass,
-  // Round B 10a–10b2, Round W W9a–b). Justice League Dark and Origins keep the lobby below.
-  if (!jld && !origins) {
+  // Round B 10a–10b2, Round W W9a–b). Justice League Dark keeps the lobby below.
+  if (!jld) {
     const listed = listing?.state === 'on'
     const g = { bn: !!gs.bn, wol: !!gs.wol, printed: !!gs.bnPrinted, draft: !!gs.draft, listed: !!listing && listing.state !== 'off' }
     const openLine = !listing ? '' : listing.state === 'on' ? 'Listed · anyone can join' : listing.state === 'off' ? 'Not listed' : CHIP_TEXT[listing.state]
@@ -143,7 +119,6 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
         <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
           <div style={{ fontFamily: font.display, fontSize: 30, letterSpacing: '.04em', lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>DC DECK-BUILDING</div>
           {jld ? <div style={{ fontFamily: font.display, fontSize: 15, letterSpacing: '.05em', lineHeight: 1, color: night.mystic }}>JUSTICE LEAGUE DARK</div> : null}
-          {origins ? <div style={{ fontFamily: font.display, fontSize: 15, letterSpacing: '.05em', lineHeight: 1 }}>ORIGINS</div> : null}
         </div>
       </div>
 
@@ -159,9 +134,9 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
       </div>
 
       {/* The game: two games, the base game or Justice League Dark */}
-      {origins ? null : <GameSwitch jld={jld} readOnly={!dcAmHost} onPick={set => void choose(set)} />}
+      <GameSwitch jld={jld} readOnly={!dcAmHost} onPick={set => void choose(set)} />
 
-      {origins ? null : jld ? (
+      {jld ? (
         <>
           <Label note="Kickstarter cards always in">LENGTH</Label>
           <Segments label="Game length" readOnly={!dcAmHost} height={52} night
@@ -189,11 +164,11 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
 
       {/* HERO DRAFT (not with Justice League Dark, the user's call) and OPEN ROOM */}
       <div style={{ flex: 'none', display: 'flex', gap: 8 }}>
-        {jld || origins ? null : <LobbySwitch name="HERO DRAFT" line="Players + 1 heroes, pick in turn" on={draftOn} readOnly={!dcAmHost} night={false} onToggle={() => void chooseBase({ draft: !gs.draft })} />}
+        {jld ? null : <LobbySwitch name="HERO DRAFT" line="Players + 1 heroes, pick in turn" on={draftOn} readOnly={!dcAmHost} night={false} onToggle={() => void chooseBase({ draft: !gs.draft })} />}
         <OpenRoomSwitch night={jld} />
       </div>
 
-      <Label onInk={jld} note={jld ? 'Each is dealt 2 characters at Start' : draftOn || origins ? 'Heroes are drafted at Start' : 'Heroes are dealt at Start'}>AT THE TABLE · {seats.length} OF {max}</Label>
+      <Label onInk={jld} note={jld ? 'Each is dealt 2 characters at Start' : draftOn ? 'Heroes are drafted at Start' : 'Heroes are dealt at Start'}>AT THE TABLE · {seats.length} OF {max}</Label>
 
       {/* Seats (flex), two columns, then the open seat */}
       <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'grid', gridTemplateColumns: '1fr 1fr', gridAutoRows: tight ? 40 : 44, gap: 8, alignContent: 'start' }}>

@@ -1,15 +1,15 @@
 // The lobbies the simulator deals from (#113): one per DC set, built the way the tests build them.
 import type { DcLength, DcState } from '../../types/dc'
 import {
-  buildDcPlayer, buildInitialDcState, buildInitialOriginsState, buildInitialReworkState, setDcBaseOptions, setDcOptions,
+  buildDcPlayer, buildInitialDcState, setDcBaseOptions, setDcOptions,
 } from '../../utils/dcLogic'
 
-export const SET_KEYS = ['base', 'bn', 'bnPrinted', 'wol', 'jld', 'rework', 'origins'] as const
+export const SET_KEYS = ['base', 'bn', 'bnPrinted', 'wol', 'jld'] as const
 export type SetKey = typeof SET_KEYS[number]
 
 /** Players each set seats. */
 export const PLAYERS: Record<SetKey, [number, number]> = {
-  base: [2, 5], bn: [2, 5], bnPrinted: [2, 5], wol: [2, 5], jld: [2, 5], rework: [2, 6], origins: [2, 5],
+  base: [2, 5], bn: [2, 5], bnPrinted: [2, 5], wol: [2, 5], jld: [2, 5],
 }
 
 /** The CLI's names for a set: its key, or 'dc' for the base set. */
@@ -29,9 +29,7 @@ export interface SetupOptions {
 export function lobbyFor(set: SetKey, players: number, o: SetupOptions = {}): DcState {
   const [min, max] = PLAYERS[set]
   if (players < min || players > max) throw new Error(`${set} seats ${min} to ${max} players, not ${players}`)
-  let st = set === 'rework' ? buildInitialReworkState('SIM', 'p0', 'P0')
-    : set === 'origins' ? buildInitialOriginsState('SIM', 'p0', 'P0')
-      : buildInitialDcState('SIM', 'p0', 'P0')
+  let st = buildInitialDcState('SIM', 'p0', 'P0')
   for (let i = 1; i < players; i++) {
     st.players[`p${i}`] = buildDcPlayer(`p${i}`, `P${i}`, false, i)
     st.seatOrder.push(`p${i}`)

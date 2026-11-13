@@ -10,8 +10,8 @@ import { buildWOEPlayer, joinWOELate } from '../utils/woeGameLogic'
 import { generatePlayerId, getStoredPlayerId, storeRoom, getStoredRoom, clearRoom, validateName, adoptPlayerId, rememberSeat, rememberedSeat, getLastRoom, clearLastRoom, storeSoloRoom } from '../utils/roomCode'
 import { awaySeats, canJoinLate, emptyWithout, hostPaths, nextHost, nobodyElseConnected } from '../utils/roomSeats'
 import type { Room, Seat } from '../utils/roomSeats'
-import { GAME_DEFS, NO_GAME, activeGameKey, gameKeyOf } from './gameDefs'
-import type { GameKey, GameStates } from './gameDefs'
+import { GAME_DEFS, NO_GAME, activeGameKey, gameKeyOf, retiredGameOf } from './gameDefs'
+import type { GameKey, GameStates, RetiredGameKey } from './gameDefs'
 import { normalizeWOEGame } from './normalize'
 import { useDcTalk } from './useDcTalk'
 import { publishOpenRoom, releaseOpenRoom, unpublishOpenRoom } from './openRoomsStore'
@@ -52,7 +52,7 @@ export function useGame() {
   const [states, setStates] = useState<GameStates>(NO_GAME)
   const {
     botc: gameState, fakeArtist: faGameState, skull: skullGameState, whatOnEarth: woeGameState,
-    spyfall: spyfallGameState, twoRooms: trbGameState, harmonies: harmoniesGameState, duel: duelGameState, dc: dcGameState, dcRework: reworkGameState, dcOrigins: originsGameState, lotr: lotrGameState,
+    spyfall: spyfallGameState, twoRooms: trbGameState, harmonies: harmoniesGameState, duel: duelGameState, dc: dcGameState, lotr: lotrGameState,
   } = states
   // The room as stored, for what every game shares (seats, host, who's connected): see utils/roomSeats.ts
   const [room, setRoom]               = useState<Room | null>(null)
@@ -70,6 +70,9 @@ export function useGame() {
   const [loading, setLoading]       = useState(false)
   const [error, setError]           = useState<string | null>(null)
   const [roomClosed, setRoomClosed] = useState(false)
+  // A room this phone was in whose game has been taken out of the app (gameDefs.ts RETIRED_GAME_KEYS): App shows
+  // the retired screen instead of the room
+  const [retiredGame, setRetiredGame] = useState<RetiredGameKey | null>(null)
   // Set while this device is closing the room itself, so the host doesn't get the
   // "The host closed the room" screen for their own action.
   const closedByMeRef = useRef(false)
@@ -93,6 +96,21 @@ export function useGame() {
         closedByMeRef.current = false
         setRoomClosed(false)
         const raw = snap.val()
+        const retired = retiredGameOf(raw)
+        if (retired) {
+          // a retired game's room is never opened (nor read as Clocktower): leave it, and say why
+          setRetiredGame(retired)
+          setStates(NO_GAME)
+          setRoom(null)
+          clearRoom()
+          clearLastRoom()
+          clearSoloStorage()
+          setSoloPlayerIds([])
+          setActiveSoloPlayerId('')
+          setRoomCode('')
+          setLoading(false)
+          return
+        }
         setRoom(raw as Room)
         const key = gameKeyOf(raw)
         setStates({ ...NO_GAME, [key]: GAME_DEFS[key].normalize(raw) })
@@ -225,7 +243,7 @@ export function useGame() {
     let live = true
     get(gamesRef(code)).then(snap => {
       if (!live) return
-      const found = (snap.val() as Room | null)?.players?.[seat]
+      const found = retiredGameOf(snap.val()) ? undefined : (snap.val() as Room | null)?.players?.[seat]
       if (found) setRejoinOffer({ code, name: found.name })
       else clearLastRoom()
     }).catch(() => {})
@@ -287,8 +305,6 @@ export function useGame() {
   const createHarmoniesGame = useCallback((hostName: string) => createRoom('harmonies', hostName), [createRoom])
   const createDuelGame      = useCallback((hostName: string) => createRoom('duel', hostName), [createRoom])
   const createDcGame        = useCallback((hostName: string) => createRoom('dc', hostName), [createRoom])
-  const createReworkGame    = useCallback((hostName: string) => createRoom('dcRework', hostName), [createRoom])
-  const createOriginsGame   = useCallback((hostName: string) => createRoom('dcOrigins', hostName), [createRoom])
   const createLotrGame      = useCallback((hostName: string) => createRoom('lotr', hostName), [createRoom])
 
   const createSoloGame          = useCallback((playerCount: number) => createSoloRoom('botc', playerCount), [createSoloRoom])
@@ -298,8 +314,6 @@ export function useGame() {
   const createHarmoniesSoloGame = useCallback((playerCount: number) => createSoloRoom('harmonies', playerCount), [createSoloRoom])
   const createDuelSoloGame      = useCallback(() => createSoloRoom('duel', 2), [createSoloRoom])
   const createDcSoloGame        = useCallback((playerCount: number) => createSoloRoom('dc', playerCount), [createSoloRoom])
-  const createReworkSoloGame    = useCallback((playerCount: number) => createSoloRoom('dcRework', playerCount), [createSoloRoom])
-  const createOriginsSoloGame   = useCallback((playerCount: number) => createSoloRoom('dcOrigins', playerCount), [createSoloRoom])
   const createLotrSoloGame      = useCallback(() => createSoloRoom('lotr', 2), [createSoloRoom])
 
   // ── Switch active solo player ─────────────────────────────────────────────────
@@ -320,6 +334,11 @@ export function useGame() {
         return false
       }
       const state = snap.val() as Room
+      if (retiredGameOf(state)) {
+        setError('That room is a game that has been retired from the app.')
+        setLoading(false)
+        return false
+      }
 
       const found = state as unknown as Room
       if (state.players?.[connectionOwnerId]) {
@@ -641,18 +660,14 @@ export function useGame() {
   const duelAmHost   = duelMyPlayer?.isHost ?? false
   const dcMyPlayer = dcGameState?.players?.[myPlayerId] ?? null
   const dcAmHost   = dcMyPlayer?.isHost ?? false
-  const reworkMyPlayer = reworkGameState?.players?.[myPlayerId] ?? null
-  const reworkAmHost   = reworkMyPlayer?.isHost ?? false
-  const originsMyPlayer = originsGameState?.players?.[myPlayerId] ?? null
-  const originsAmHost   = originsMyPlayer?.isHost ?? false
   // table talk (emotes, chat) beside the room, while a DC game is open
-  const dcTalk = useDcTalk(roomCode, myPlayerId, !!(dcGameState || reworkGameState || originsGameState))
+  const dcTalk = useDcTalk(roomCode, myPlayerId, !!dcGameState)
   const lotrMyPlayer = lotrGameState?.players?.[myPlayerId] ?? null
   const lotrAmHost   = lotrMyPlayer?.isHost ?? false
 
   return {
     gameState, myPlayerId, myPlayer, amHost, roomCode,
-    loading, error, roomClosed,
+    loading, error, roomClosed, retiredGame, dismissRetiredGame: () => setRetiredGame(null),
     isSoloMode, soloPlayerIds, activeSoloPlayerId,
     setError, setRoomClosed,
     createGame, createSoloGame, createFAGame, createSkullGame, createWOEGame, createWOESoloGame,
@@ -668,8 +683,6 @@ export function useGame() {
     harmoniesGameState, harmoniesMyPlayer, harmoniesAmHost, createHarmoniesGame, createHarmoniesSoloGame, updateRoomPaths,
     duelGameState, duelMyPlayer, duelAmHost, createDuelGame, createDuelSoloGame,
     dcGameState, dcMyPlayer, dcAmHost, dcTalk, createDcGame, createDcSoloGame,
-    reworkGameState, reworkMyPlayer, reworkAmHost, createReworkGame, createReworkSoloGame,
-    originsGameState, originsMyPlayer, originsAmHost, createOriginsGame, createOriginsSoloGame,
     lotrGameState, lotrMyPlayer, lotrAmHost, createLotrGame, createLotrSoloGame,
   }
 }

@@ -35,15 +35,9 @@ import { EmotePicker, TalkLayer } from '../components/dc/emotes/TalkLayer'
 import { ChatPane, TalkSetRow } from '../components/dc/emotes/ChatPane'
 import {
   actOf, askingCardOf, attackText, defenseLine, faceOf, happenedTo, heroName, heroText, logLine, logTurns, playerLabel, seatsOf, takeItLine,
-  promptWaitsForPlay, rwFace, setWolView, turnRecap, untouchedBy,
+  promptWaitsForPlay, setWolView, turnRecap, untouchedBy,
 } from '../components/dc/view'
 import type { HappenedItem, TurnRecapData } from '../components/dc/view'
-import type { RwSource } from '../types/dc'
-import { RwTheme } from '../components/dc/rework/theme'
-import { Mark, SeatDisc } from '../components/dc/rework/parts'
-import type { MarkId } from '../components/dc/rework/parts'
-import { CoverBand, PackBar, PriceLine, RwHandView, RwPackView, RwReadView, RwToast, RwWatchView, litNote } from '../components/dc/rework/RwViews'
-import type { RwChipData, RwSeat, RwSlot, RwTableCard } from '../components/dc/rework/RwViews'
 import { BlackLanternView, CryptPickerView, DiscardSheet, HauntsSheet, PileRail, RisePayView, RoseBand, SurveilView } from '../components/dc/BnViews'
 import { CryptMark, HauntMark } from '../components/dc/bnMarks'
 import { CardFace } from '../components/dc/CardFace'
@@ -53,19 +47,11 @@ import { barsOf } from '../components/dc/barsData'
 import { CMD_SHORT, CMD_WORDS } from '../components/dc/pills'
 import { CORPS } from '../components/dc/wlLook'
 import { CommanderMark } from '../components/dc/wlMarks'
-import { RwAttackView, RwCardCall, RwDraftView, RwRevealView, RwStartView } from '../components/dc/rework/RwTakeovers'
-import type { RwAttackProps } from '../components/dc/rework/RwTakeovers'
-import { RwBackstoriesView, RwKeywordsView, RwMenuView, RwPilesView, RwPlayerView } from '../components/dc/rework/RwSheets'
-import { buildCall } from '../components/dc/rework/calls'
-import { rwMoment } from '../components/dc/rework/moments'
-import { keepCopies, playDealt, playPassOut, playRwBeats, playUnlocked } from '../components/dc/rework/beats'
-import { rwSeatHero } from '../components/dc/emotes/rwEmotes'
-import { countersOn, frontInst, fxLabel, isTransformed, modsOn, packPriceParts, svLocked, svPriceParts, transformCost } from '../utils/dc/rework'
 import { dcCard } from '../data/dcCards'
 import {
   answerDc, answerForAway, kickNeed, voteKick, attackOn, baseId, hauntWent, wolCallCost, wolCommanderInst, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
   settleDc, superVillainCost, trackSettler, dcAbilities, activateDcAbility, transformReady, transformSource, vpOf, waitingOn,
-  pipsPlayed, priceOf, draftOf, draftPool, hasRise, risesFree, threshold, thresholdLine, wolPileTypeList, wolTideCount, wolTithe, wolWorksFromPile, wolCanCycle, wolCycle, WL_CYCLE_COST, WL_SWEEP, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft,
+  priceOf, draftOf, draftPool, hasRise, risesFree, threshold, thresholdLine, wolPileTypeList, wolTideCount, wolTithe, wolWorksFromPile, wolCanCycle, wolCycle, WL_CYCLE_COST, WL_SWEEP, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft,
 } from '../utils/dcLogic'
 import { revisedIn, setRevisedView } from '../data/dcBnRevised'
 
@@ -103,7 +89,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
   setWolView(!!gs?.wol, gs?.wlEvolve)
   const motion = useDcMotion({
     log: gs?.log, me, seats: gs?.seatOrder ?? [],
-    face: inst => (gs?.set === 'rework' ? rwFace(gs, gs.turn?.pid ?? me, inst) : faceOf(inst)), isWeakness: inst => baseId(inst).startsWith('weakness'),
+    face: inst => faceOf(inst), isWeakness: inst => baseId(inst).startsWith('weakness'),
     lineUp: gs?.lineUp ?? [], hand: gs?.players[me]?.hand ?? [], turn: gs?.turn?.pid ?? '',
     heroName: pid => heroName(gs?.players[pid]?.hero ?? ''),
     heroOf: pid => gs?.players[pid]?.hero ?? '',
@@ -128,13 +114,10 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
   unreadRef.current = talk.unread
   const openLog = useCallback((open: boolean) => { if (open && unreadRef.current > 0) setLogTab('chat'); setLogOpen(open) }, [])
   const [covered, setCovered] = useState(false)
-  // the Rework: each seat's masked rookie in its seat colour (README §4) stands in for a hero
-  const rwTalk = gs?.set === 'rework'
-  const players = useMemo(() => Object.fromEntries((gs?.seatOrder ?? []).map((id, i) => [id, { name: gs?.players[id]?.name ?? '', hero: rwTalk ? rwSeatHero(i) : gs?.players[id]?.hero || undefined }])), [gs?.seatOrder, gs?.players, rwTalk])
-  const myHero = rwTalk ? rwSeatHero(Math.max(0, gs?.seatOrder.indexOf(me) ?? 0)) : gs?.players[me]?.hero || undefined
+  const players = useMemo(() => Object.fromEntries((gs?.seatOrder ?? []).map(id => [id, { name: gs?.players[id]?.name ?? '', hero: gs?.players[id]?.hero || undefined }])), [gs?.seatOrder, gs?.players])
+  const myHero = gs?.players[me]?.hero || undefined
   useEffect(() => { onSettled?.(!motion.busy) }, [motion.busy]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <RwTheme on={gs?.set === 'rework'}>
     <DcNight.Provider value={gs?.set === 'jld'}>
     <TalkSettingsContext.Provider value={talk.enabled ? talk.settings : null}>
     <StripTalkContext.Provider value={talk.enabled ? talk.strip : null}>
@@ -152,16 +135,14 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
       {gs ? <TableShown gs={gs} me={me} takeover={takeover} motionLeft={motion.api.timeLeft} /> : null}
       {/* not over the hero draft: it has no seats for the bubbles and the tip to point at */}
       {gs && gs.turn && talk.enabled ? <TalkLayer talk={talk} players={players} seatOrder={gs.seatOrder} me={me} covered={covered} /> : null}
-      {talk.enabled && talk.picker.open ? <EmotePicker hero={myHero} heroName={rwTalk ? 'Your rookie' : heroName(myHero ?? '')} coolLeft={talk.picker.coolLeft} onSend={talk.picker.send} onClose={talk.picker.close}
+      {talk.enabled && talk.picker.open ? <EmotePicker hero={myHero} heroName={heroName(myHero ?? '')} coolLeft={talk.picker.coolLeft} onSend={talk.picker.send} onClose={talk.picker.close}
         tab={talk.picker.tab} onTab={talk.picker.setTab} /> : null}
       {logOpen && gs ? <LogSheet turns={logTurns(gs, me)} onClose={() => setLogOpen(false)} heroOf={pid => gs.players[pid]?.hero || undefined}
-        disc={rwTalk ? pid => <SeatDisc seat={Math.max(0, gs.seatOrder.indexOf(pid))} initial={(gs.players[pid]?.name ?? '?')[0].toUpperCase()} size={24} /> : undefined}
         chat={talk.enabled ? { tab: logTab, onTab: setLogTab, unread: talk.unread, pane: <ChatPane msgs={talk.chat} me={me} players={players} onSend={t => { void talk.sendChat(t) }} /> } : undefined} /> : null}
       {watch ? <MotionMonitor /> : null}
     </StripTalkContext.Provider>
     </TalkSettingsContext.Provider>
     </DcNight.Provider>
-    </RwTheme>
   )
 }
 
@@ -672,60 +653,6 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gs, me])
 
-  // ── The Rework (design_handoff_rework): its own screens' state ──
-  // a card in play being flipped (the flip screen, 15); the clear confirm (07b); the menu's own sheets
-  // a card read in full: its other face, turned over to look at (README §2.5)
-  const [rwOther, setRwOther] = useState(false)
-  useEffect(() => { setRwOther(false) }, [zoom?.inst])
-  const [rwSheet, setRwSheet] = useState<'keywords' | 'backstories' | null>(null)
-  // upkeep (06) is one screen for the engine's two questions: which to keep, then what to discard for them
-  const [rwKeep, setRwKeep] = useState<string[] | null>(null)
-  const [rwDiscards, setRwDiscards] = useState<string[]>([])
-  const rwPaid = useRef<string[] | null>(null)
-  useEffect(() => { setRwKeep(null); setRwDiscards([]) }, [gs?.turn?.pid])
-  const rwAttackExit = useExit<RwAttackProps, 'blocked' | 'taken'>()
-  // a toast of the Rework's moments: a flip, Accelerate, Rampage, Conquer (README §3, holds 2.4 s or a tap)
-  const [rwToast, setRwToast] = useState<{ n: number; mark: MarkId; title: string; line: string } | null>(null)
-  const seenRw = useRef(gs?.logCount ?? 0)
-  useEffect(() => {
-    if (!gs || gs.set !== 'rework') return
-    // the log starts again at the first turn (the deal isn't news)
-    if (gs.logCount < seenRw.current) seenRw.current = 0
-    const fresh = gs.log.filter(e => e.n > seenRw.current)
-    seenRw.current = gs.logCount
-    const next = rwMoment(gs, me, fresh)
-    if (next) setRwToast({ n: gs.logCount, ...next })
-  }, [gs, me])
-
-  // the Rework's own beats over the motion layer (rework/beats.ts): its moments from the log, DEALT! as the first turn
-  // begins (M1), Hush unlocked (M15)
-  const rwSeen = useRef(gs?.logCount ?? 0)
-  const rwDraft = useRef(!gs?.turn)
-  const rwLock = useRef<string | null>(null)
-  useLayoutEffect(() => {
-    if (!gs || gs.set !== 'rework') return
-    if (gs.logCount < rwSeen.current) rwSeen.current = 0
-    const fresh = gs.log.filter(e => e.n > rwSeen.current)
-    rwSeen.current = gs.logCount
-    if (rwDraft.current && gs.turn) playDealt()
-    rwDraft.current = !gs.turn
-    playRwBeats(gs, me, fresh)
-    const top = gs.superVillains[0] ?? null
-    const lockedNow = svLocked(gs) ? top : null
-    if (rwLock.current && !lockedNow && top === rwLock.current) playUnlocked()
-    rwLock.current = lockedNow
-  }, [gs, me])
-  // M18 · the draft's pass: copies of the two you didn't keep, taken while they're drawn, slide off to your left
-  const rwPass = useRef<{ step: string; copies: ReturnType<typeof keepCopies> }>({ step: '', copies: [] })
-  useLayoutEffect(() => {
-    if (!gs || gs.set !== 'rework' || gs.turn) return
-    const pend = gs.pending
-    const step = pend?.cont.card === '_rw' ? pend.cont.step : ''
-    if (rwPass.current.step === 'draft1' && step === 'draft2') playPassOut(rwPass.current.copies, foesOf(gs, me)[0] ?? '')
-    const kept = pend?.answers[me]?.cards[0]
-    rwPass.current = { step, copies: step === 'draft1' && kept ? keepCopies([...document.querySelectorAll<HTMLElement>('[data-dc^="hand:"]')].filter(el => el.dataset.dc !== 'hand:' + kept)) : rwPass.current.copies }
-  }, [gs, me])
-
   // Blackest Night (SPEC §5, Threshold on): when yours comes on, each Threshold tag in your hand turns gold, 60 apart,
   // once the gauge has flooded; `thFlash` holds while that plays
   const thOn = !!(gs?.bn || gs?.wol) && !!gs.turn && threshold(gs, me)
@@ -762,50 +689,6 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       <CharactersView seats={seats} choices={choices} selected={kept ?? charPick} onSelect={setCharPick} status={status}
         waitingFor={kept || !mine ? choosing.map(id => gs.players[id]?.name ?? '') : undefined}
         onKeep={() => { if (charPick) void save(s => answerDc(s, me, { cards: [], option: charPick })) }} />
-    )
-  }
-  // ── The Rework · 03–05 · the Backstory draft: everyone keeps one of three, then one of the two passed to them ──
-  if (gs && gs.set === 'rework' && !gs.turn) {
-    const pend = gs.pending
-    const p = gs.players[me]
-    if (!pend || pend.cont.card !== '_rw' || !p) return null
-    const round = pend.cont.step === 'draft2' ? 2 : 1
-    const ask = pend.prompts[me]
-    const kept = pend.answers[me]?.cards[0]
-    const order = gs.seatOrder
-    const at = order.indexOf(me)
-    const left = gs.players[foesOf(gs, me)[0]]
-    const right = gs.players[order[(at - 1 + order.length) % order.length]]
-    const seatsRw = order.map((id, i) => ({ id, name: gs.players[id]?.name ?? '', seat: i, isYou: id === me, away: isAway(id) }))
-    const status = order.filter(id => id !== me).map(id => ({ seat: order.indexOf(id), initial: (gs.players[id]?.name ?? '?')[0].toUpperCase(),
-      text: pend.answers[id] ? '✓ ' + (round === 2 ? 'Done' : 'Kept') : isAway(id) ? 'Away · waiting' : '… Choosing' }))
-    const choosing = Object.keys(pend.prompts).filter(id => !pend.answers[id] && id !== me).map(id => gs.players[id]?.name ?? '')
-    const waiting = choosing.length ? `Waiting for ${choosing.join(' and ')}${round === 2 ? ' · then the game starts' : ''}` : 'Dealing…'
-    const disc = (q: typeof left | undefined) => q ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, verticalAlign: 'middle' }}><SeatDisc seat={order.indexOf(q.id)} initial={q.name[0]?.toUpperCase() ?? '?'} size={22} /><b>{q.name}</b></span> : null
-    const readInst = reading && (ask?.cards.includes(reading) || p.deck.includes(reading)) ? reading : null
-    const read = readInst ? (
-      <div style={{ position: 'fixed', inset: 0, zIndex: 48 }}>
-        <RwReadView card={rwFace(gs, me, readInst, false)} back={{ label: 'Draft', onPress: () => setReading(null) }} where="Backstory · yours all game if you keep it" />
-      </div>
-    ) : null
-    // round 2 answered: 05, what you start with
-    if (round === 2 && kept) {
-      return <>{read}<RwDraftView seats={seatsRw} step="done" line="Shuffled into your deck with 6 Punch and 2 Vulnerability. Ten cards; you draw five."
-        cards={[...p.deck, kept].map(c => ({ key: c, card: rwFace(gs, me, c, false) }))} onRead={setReading} status={status} waiting={waiting} /></>
-    }
-    if (!ask) return null
-    const line = round === 1
-      ? <>Keep one. The other two go to {disc(left)} <Mark k="pass" size={16} /></>
-      : <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>{disc(right) ? <>{disc(right)}<span>· keep one. The other is out of the game.</span></> : 'Keep one. The other is out of the game.'}</span>
-    const pick = kept ?? selected[0]
-    return (
-      <>
-        {read}
-        <RwDraftView seats={seatsRw} step={round} line={line} cards={ask.cards.map(c => ({ key: c, card: rwFace(gs, me, c, false) }))}
-          selected={pick} onSelect={kept ? undefined : key => setSelected([key])} onRead={setReading}
-          kept={round === 2 && p.deck[0] ? rwFace(gs, me, p.deck[0], false) : undefined} status={status}
-          waiting={kept ? waiting : undefined} onKeep={() => { const k = selected; setSelected([]); void answerMe({ cards: k }) }} />
-      </>
     )
   }
   // ── The hero draft (Blackest Night, or the base set with the draft on): one pick at a time; the first to pick plays last ──
@@ -846,16 +729,12 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const playing = myTurn && !t.ending
   const can = canAct(gs, me)
   const jld = gs.set === 'jld'
-  const rework = gs.set === 'rework'
-  const pips = rework ? [...pipsPlayed(gs)].map(s => s[0].toUpperCase() + s.slice(1)) : []
-  /** a card's face as its owner has it: the Rework's counters and Mods on it */
-  const face = (owner: string, inst: string) => (rework ? rwFace(gs, owner, inst) : faceOf(inst))
   /** your own hand's tiles: Blackest Night's Threshold tags go gold while yours is on, and show your line when it isn't 7 */
   const thTagged = thFlash ? p.hand.filter(c => /Threshold —/.test(cardOf(c).text)) : []
-  const myHandFace = (inst: string) => ((gs.bn || gs.wol) ? { ...face(me, inst), threshold: { on: threshold(gs, me), line: gs.wol ? 7 : thresholdLine(gs, me),
+  const myHandFace = (inst: string) => ((gs.bn || gs.wol) ? { ...faceOf(inst), threshold: { on: threshold(gs, me), line: gs.wol ? 7 : thresholdLine(gs, me),
     ...(thTagged.includes(inst) ? { flash: 600 + 60 * thTagged.indexOf(inst) } : {}) },
     // War of Light: Tide and Delirium met on your own hand during your turn (README_ROUND_W.md W2)
-    ...(gs.wol && myTurn ? { wlMet: { tide: wolTideCount(gs), delirium: wolPileTypeList(gs, me).length >= 4, tithe: wolTithe(gs, me) } } : {}) } : face(me, inst))
+    ...(gs.wol && myTurn ? { wlMet: { tide: wolTideCount(gs), delirium: wolPileTypeList(gs, me).length >= 4, tithe: wolTithe(gs, me) } } : {}) } : faceOf(inst))
 
   // War of Light: Tide's chip on the table, only you, on your turn; gold when a Tide in your hand is met (W7)
   const tideN = gs.wol && myTurn ? wolTideCount(gs) : 0
@@ -865,10 +744,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const played: TableCard[] = t.playedInsts.filter(inst => cardOf(inst).type !== 'location' && !cardOf(inst).ongoing
     // Justice League Dark: only what's still in play, borrowed, or left it by a Seal or a destroy (a dashed place);
     // a card that went back to the hand or a stack (a Weakness played to return it) isn't on the table
-    && (!jld || t.played.includes(inst) || t.borrowed.some(b => b.inst === inst) || !!gs.players[t.pid]?.scorePile.includes(inst) || gs.destroyed.includes(inst))
-    // the Rework: what's still on the table (a Ritual set aside, a Mod attached and a kept Deployed card aren't)
-    && (!rework || t.played.includes(inst))).filter((inst, i, all) => !rework || all.indexOf(inst) === i).map((inst, i) => ({
-    key: inst + '@' + i, card: face(t.pid, inst),
+    && (!jld || t.played.includes(inst) || t.borrowed.some(b => b.inst === inst) || !!gs.players[t.pid]?.scorePile.includes(inst) || gs.destroyed.includes(inst))).map((inst, i) => ({
+    key: inst + '@' + i, card: faceOf(inst),
     ...(jld && !t.played.includes(inst) && !t.borrowed.some(b => b.inst === inst) && (gs.players[t.pid]?.scorePile.includes(inst) || gs.destroyed.includes(inst)) ? { gone: true } : {}),
     // Blackest Night: a card that went to a Crypt from the table (risen, then destroyed; played from a Crypt and back)
     ...((gs.bn || gs.wol) && !t.played.includes(inst) && Object.values(gs.players).some(pl => pl.crypt?.includes(inst)) ? { gone: true, goneWord: 'Into the Crypt' } : {}),
@@ -903,15 +780,14 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     return {
       ...(outNames.length ? { note: `At the end of this turn ${outNames.join(' and ')} ${outNames.length > 1 ? 'go' : 'goes'} to the bottom of the main deck` } : {}),
       slots: gs.lineUp.map((c, i) => {
-        if ((rework || (gs.bn || gs.wol)) && c) {
-          // the Rework: the price after pips and discounts, on the card's cost box (Blackest Night: Lasso of Truth's)
+        if ((gs.bn || gs.wol) && c) {
+          // the price after discounts, on the card's cost box (Blackest Night: Lasso of Truth's)
           const price = priceOf(gs, { from: 'lineUp', inst: c }) ?? cardOf(c).cost
           // War of Light (W8): the oldest card is NEXT OUT; the cards the last refill brought in are NEW
           const tab = gs.wol && wlNextOut.includes(c) ? 'NEXT OUT' as const : undefined
           return { kind: 'card' as const, card: { ...faceOf(c), cost: price }, affordable: mine && price <= t.power, need: price - t.power, ...(tab ? { tab } : {}) }
         }
         if (c) return { kind: 'card' as const, card: surgedNow.has(c) ? { ...faceOf(c), surged: true } : faceOf(c), affordable: mine && cardOf(c).cost <= t.power, need: cardOf(c).cost - t.power }
-        if (rework) return { kind: 'gap' as const, note: gs.mainDeck.length ? 'Bought · a new Pack is dealt once this one is empty' : 'Main deck is empty' }
         // the refill only tops the Line-Up up to five, so a Surged Line-Up may not fill this place
         const refills = gs.lineUp.slice(0, i).filter(x => !x).length < 5 - gs.lineUp.filter(Boolean).length
         const then = refills ? ' · refills at the end of the turn' : ''
@@ -975,347 +851,6 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         onPress={() => { setZoom(null); setSheet(null); setPeek(false) }} /> : null}
     </>
   )
-  // ── The Rework: every screen in Direct Edition (design_handoff_rework/README.md) ──
-  if (rework) {
-    const order = gs.seatOrder
-    const seatNo = (pid: string) => Math.max(0, order.indexOf(pid))
-    const nameOf = (pid: string) => (pid === me ? 'You' : gs.players[pid]?.name ?? '')
-    const rwSeats: RwSeat[] = order.filter(id => gs.players[id]).map(id => ({ id, name: gs.players[id].name, seat: seatNo(id), isYou: id === me, isTurn: id === t.pid && !t.ending, away: isAway(id) }))
-    const lit = [...pipsPlayed(gs)] as RwSource[]
-    const openLog = () => onLog(true)
-    const onSeatRw = (id: string) => (id === me ? setMenuOpen(true) : setSheet({ kind: 'player', pid: id }))
-    const turnStart = lastN(gs, e => e.kind === 'turn')
-    // the Power each card made this turn (the +N tag on its mini)
-    const madeBy = new Map<string, number>()
-    for (const e of gs.log) if (e.n > turnStart && e.kind === 'play' && e.card && e.power) madeBy.set(e.card, e.power)
-    const tableOf = (pid: string): RwTableCard[] => (t.pid === pid && !t.ending ? [...new Set(t.played)] : [])
-      .map((inst, i) => ({ key: inst + '@' + i, card: rwFace(gs, pid, inst, true, 'play'), power: madeBy.get(inst) }))
-    const chipsOf = (pid: string): RwChipData[] => {
-      const q = gs.players[pid]
-      if (!q) return []
-      return [
-        ...q.locations.map(l => {
-          const dep = !!cardOf(l).rw?.deploy
-          return { key: l, card: rwFace(gs, pid, l), kind: dep ? 'dep' as const : 'loc' as const, sub: dep ? (pid === t.pid && pid === me ? 'Deployed · kept' : 'Deployed · upkeep 1') : 'Location · stays' }
-        }),
-        ...(q.aside ?? []).map(a => ({ key: a, card: rwFace(gs, pid, a), kind: 'rit' as const, sub: pid === me ? 'Ritual · next turn' : `Ritual · ${q.name}’s next turn` })),
-      ]
-    }
-    const readKey = (key: string) => setZoom({ inst: key.split('@')[0], from: 'look' })
-    // the Pack: each slot, the price now for the turn's player, the gaps naming who bought them
-    const lastDeal = lastN(gs, e => e.kind === 'refill')
-    const boughtAt = (slot: number) => [...gs.log].reverse().find(e => e.n > lastDeal && e.kind === 'buy' && e.from === 'lineUp' && e.slot === slot)
-    const priceNow = (c: string) => priceOf(gs, { from: 'lineUp', inst: c }) ?? cardOf(c).cost
-    const buyAt = (i: number) => {
-      const c = gs.lineUp[i]
-      if (!c || !can || busy) return
-      motion.finish()
-      motion.keepFrom(A.lineUp(i), A.lineUp(i), true)
-      void save(s => buyCard(s, me, { from: 'lineUp', inst: c }))
-    }
-    const slots = (mine: boolean, watching = false): RwSlot[] => gs.lineUp.map((c, i) => {
-      if (c) {
-        const pr = priceNow(c)
-        return { kind: 'card' as const, card: rwFace(gs, t.pid, c, true, 'pack'), act: { can: mine && can && pr <= t.power, need: pr - t.power, onBuy: () => buyAt(i) } }
-      }
-      const b = boughtAt(i)
-      const who = b ? nameOf(b.by) : ''
-      if (watching && b && b.by === t.pid) return { kind: 'gap' as const, title: `${who} bought it`, line: b.card ? `${cardOf(b.card).name} · ${cardOf(b.card).cost}` : '' }
-      return { kind: 'gap' as const, title: who ? `Bought · ${who}` : 'Bought', line: watching && b?.card ? cardOf(b.card).name : gs.mainDeck.length ? 'No refill till the Pack’s empty' : 'Main deck is empty' }
-    })
-    const svTop = gs.superVillains[0]
-    const locked = svLocked(gs)
-    const svCost = superVillainCost(gs)
-    const openSv = () => { motion.finish(); if (svTop) { motion.zoomFrom(A.superVillain); setZoom({ inst: svTop, from: 'superVillain' }) } }
-    const openKick = () => { motion.finish(); const k = gs.kicks[gs.kicks.length - 1]; if (k) { motion.zoomFrom(A.kick); setZoom({ inst: k, from: 'kick' }) } }
-    const stacks = (mine: boolean) => ({
-      kick: { count: gs.kicks.length, act: { can: mine && can && t.power >= 3 && gs.kicks.length > 0, need: 3 - t.power, onBuy: () => { if (!can || busy) return; motion.finish(); motion.keepFrom(A.kick, A.kick, true); void save(s => buyCard(s, me, { from: 'kick' })) } }, onOpen: openKick },
-      sv: svTop ? {
-        card: { ...rwFace(gs, t.pid, svTop), cost: svCost ?? cardOf(svTop).cost }, count: gs.superVillains.length, locked,
-        act: { can: mine && can && svCost !== null && svCost <= t.power, need: (svCost ?? cardOf(svTop).cost) - t.power, onBuy: () => { if (!can || busy) return; motion.finish(); void save(s => buyCard(s, me, { from: 'superVillain' })) } },
-        onOpen: openSv,
-      } : null,
-    })
-    const countLine = `Main deck ${gs.mainDeck.length} · Weakness ${gs.weaknesses.length} · Super-Villains ${gs.superVillains.length} left`
-    const toastEl = rwToast ? <RwToast key={rwToast.n} mark={rwToast.mark} title={rwToast.title} line={rwToast.line} onDone={() => setRwToast(x => (x && x.n === rwToast.n ? null : x))} /> : null
-    const rwBanner = (
-      <>
-        {lookingFrom ? <BackToCall name={dcCard(lookingFrom).name} onPress={() => { setZoom(null); setSheet(null); setLookAway('') }} /> : null}
-        {turnBanner ? <YourTurnBanner key={turnBanner} /> : null}
-        {rwAttackExit.exiting ? <RwAttackView {...rwAttackExit.exiting.props} exit={rwAttackExit.exiting.kind} blockedKey={rwAttackExit.exiting.detail} /> : null}
-        {peek && prompt ? <BackToCall name={prompt.cardId.startsWith('_') ? 'Upkeep' : faceOf(prompt.cardId + '#0').name} onPress={() => { setZoom(null); setSheet(null); setPeek(false) }} /> : null}
-      </>
-    )
-    const rwLook = (inst: string) => setZoom({ inst, from: 'look' })
-
-    // ── 20 · A Super-Villain revealed (every phone) ──
-    const reveal = [...gs.log].reverse().find(e => e.kind === 'reveal' && !e.by)
-    if (reveal && reveal.n > seenReveal && reveal.card) {
-      const sv = reveal.card
-      const pend = gs.pending
-      takeover.current = true
-      const chips = order.map(id => {
-        const pr = pend?.prompts[id], a = pend?.answers[id]
-        const status = pr && !a ? (id === me ? '▶ Your call' : isAway(id) ? 'Away · waiting' : '… Choosing')
-          : a && pr?.kind === 'defend' && a.cards.length ? '✓ Defended' : a && pr?.verb === 'FLIP BACK' ? `· flipped back ${a.cards[0] ? cardOf(a.cards[0]).name : ''}` : pr ? '✓ Done' : '· nothing to do'
-        return { seat: seatNo(id), initial: (gs.players[id]?.name ?? '?')[0].toUpperCase(), you: id === me, status: (id === me ? '' : gs.players[id].name + ' ') + status }
-      })
-      const ask = prompt?.verb === 'FLIP BACK' ? 'CHOOSE ONE TO FLIP BACK' : prompt?.verb === 'DISCARD' ? `CHOOSE ${prompt.max} TO DISCARD` : prompt?.kind === 'defend' ? 'DEFEND OR TAKE IT' : prompt ? 'YOUR CALL' : 'OK'
-      return <div data-dc-reveal="" style={{ display: 'contents' }}><RwRevealView card={rwFace(gs, me, sv, false)} left={gs.superVillains.length} firstAppearance={cardOf(sv).firstAppearance ?? (attackText(baseId(sv), true) || undefined)}
-        needsFlip={!!cardOf(sv).rw?.needsTransformed} chips={chips} action={ask} onAction={() => setSeenReveal(reveal.n)} /></div>
-    }
-
-    // ── 19 · An attack: your Defend prompt, or (no Defend in hand) a hit to see ──
-    const others = othersLine(gs, me, isAway)
-    if (prompt?.kind === 'defend' && !peek) {
-      takeover.current = true
-      const fa = prompt.by === ''
-      const name = dcCard(prompt.cardId).name
-      const props: RwAttackProps = {
-        compact, attackCard: rwFace(gs, prompt.by || me, prompt.cardId + '#0', false), attackText: fa ? (cardOf(prompt.cardId + '#0').firstAppearance ?? attackText(prompt.cardId, true)) : attackText(prompt.cardId, false),
-        caption: fa ? `${name} · First Appearance` : `${playerLabel(gs, prompt.by)} played ${name}`,
-        defenses: prompt.cards.map(c => ({ key: c, card: rwFace(gs, me, c), line: defenseLine(c, name) })), others, takeIt: takeItLine(prompt.cardId, fa, gs), onTake: () => {},
-      }
-      return <RwAttackView {...props} onLook={() => { setZoom(null); setPeek(true) }}
-        onBlock={key => { closedAttacks.current.add(attackN(prompt.cardId, prompt.by)); rwAttackExit.start(props, 'blocked', EXIT.blocked, key); void answerMe({ cards: [key] }) }}
-        onTake={() => { closedAttacks.current.add(attackN(prompt.cardId, prompt.by)); rwAttackExit.start(props, 'taken', EXIT.taken); void answerMe({ cards: [] }) }} />
-    }
-    const hitProps = (card: string, by: string): RwAttackProps => ({
-      compact, attackCard: rwFace(gs, by, card + '#0', false), attackText: attackText(card, false), caption: `${playerLabel(gs, by)} played ${dcCard(card).name}`,
-      defenses: [], others, takeIt: takeItLine(card, false, gs), onTake: () => {},
-    })
-    if (incomingOpen && incoming && lookAway !== 'i:' + incomingId) {
-      takeover.current = true
-      const props = hitProps(incoming.cardId, incoming.by)
-      return <RwAttackView {...props} onLook={() => { setZoom(null); setLookAway('i:' + incomingId) }}
-        onTake={() => { closedAttacks.current.add(attackN(incoming.cardId, incoming.by)); rwAttackExit.start(props, 'taken', EXIT.taken); setAckAttack(incomingId) }} />
-    }
-    if (hitOpen && lookAway !== 'h:' + hitOpen.hit.n) {
-      const { hit, attack, card } = hitOpen
-      takeover.current = true
-      const props = hitProps(card, attack.by)
-      return <RwAttackView {...props} onLook={() => { setZoom(null); setLookAway('h:' + hit.n) }} onTake={() => { rwAttackExit.start(props, 'taken', EXIT.taken); setAckHit(hit.n) }} />
-    }
-
-    // ── Transform (the user's call, 2026-11-04): chosen as the card is played; Justice League Dark's takeover shows it
-    // turning into its back, which goes into your hand ──
-    const rwTf = [...gs.log].reverse().find(e => e.kind === 'transform' && e.by === me)
-    if (rwTf && rwTf.n > seenTf && rwTf.card && rwTf.to) {
-      takeover.current = true
-      const n = rwTf.card.split('#')[1]
-      const from = rwFace(gs, me, `${baseId(rwTf.card)}#${n}`, false), to = rwFace(gs, me, `${rwTf.to}#${n}`, false)
-      return <TransformView kind="transform" medal={false} from={from} to={to} action="INTO YOUR HAND ✓" onDone={() => setSeenTf(rwTf.n)}
-        captions={[`${from.name} → flipped for good`, `${to.name} → into your hand: play it for its own effect`]} />
-    }
-
-    // ── 06 · The start of your turn: Rituals resolved, then upkeep (the engine's two questions on one screen) ──
-    if (prompt && !peek && prompt.cardId === '_upkeep') {
-      takeover.current = true
-      const rituals = gs.log.filter(e => e.n > turnStart && e.by === me && e.kind === 'discard' && e.note === 'Ritual resolved' && e.card).map(e => ({
-        name: cardOf(e.card!).name, line: fxLabel(cardOf(e.card!).rw?.ritual ?? []).replace(/, /g, '. ') + '.',
-      }))
-      const deployed = p.locations.filter(c => cardOf(c).rw?.deploy)
-      const second = prompt.verb === 'DISCARD'
-      const keep = second ? deployed.filter(c => !gs.players[me].discard.includes(c)) : (rwKeep ?? deployed.slice(0, Math.min(deployed.length, p.hand.length)))
-      const need = second ? prompt.min : keep.length
-      // the second question: answered with the discards already picked, if they still fit
-      if (second && rwPaid.current && rwPaid.current.length === prompt.min && rwPaid.current.every(c => prompt.cards.includes(c))) {
-        const pay = rwPaid.current
-        rwPaid.current = null
-        void answerMe({ cards: pay })
-      }
-      return (
-        <RwStartView seats={rwSeats} onSeat={onSeatRw} onLog={openLog} rituals={rituals} locked={second} onLook={() => { setZoom(null); setPeek(true) }}
-          deployed={deployed.map(c => ({ key: c, card: rwFace(gs, me, c) }))} keep={keep}
-          onKeep={(key, on) => setRwKeep(on ? [...new Set([...keep, key])].slice(0, p.hand.length) : keep.filter(k => k !== key))}
-          hand={p.hand.map(c => ({ key: c, card: rwFace(gs, me, c) }))} discards={rwDiscards.filter(d => p.hand.includes(d)).slice(0, need)}
-          onDiscard={key => setRwDiscards(d => d.includes(key) ? d.filter(x => x !== key) : need === 1 ? [key] : d.length >= need ? d : [...d, key])}
-          need={need} onConfirm={() => {
-            const pay = rwDiscards.filter(d => p.hand.includes(d)).slice(0, need)
-            setRwDiscards([]); setRwKeep(null)
-            if (second) { void answerMe({ cards: pay }); return }
-            rwPaid.current = keep.length ? pay : null
-            void answerMe({ cards: keep })
-          }} />
-      )
-    }
-
-    // ── 17, 22–24 · The card call: every other choice a card asks for ──
-    if (prompt && !peek && !held) {
-      takeover.current = true
-      const answer = (cards: string[], option?: string) => void answerMe({ cards, ...(option ? { option } : {}) })
-      const call = buildCall(gs, me, prompt, selected, { pick: key => setSelected([key]), skip: () => { setSelected([]); answer([]) } })
-      const readInst = reading === 'source' ? (prompt.show?.[0] ?? prompt.cardId + '#0') : reading && (prompt.cards.includes(reading) || prompt.show?.includes(reading)) ? reading : null
-      return (
-        <>
-          {readInst ? (
-            <div style={{ position: 'fixed', inset: 0, zIndex: 49 }}>
-              <RwReadView card={rwFace(gs, me, readInst, false)} back={{ label: 'Back', onPress: () => setReading(null) }} where={reading === 'source' ? 'The card asking' : 'A card you can pick'} />
-            </div>
-          ) : null}
-          <RwCardCall key={promptKey} {...call} selected={selected} onRead={setReading} onLook={() => { setReading(null); setPeek(true) }}
-            onToggle={key => {
-              motion.finish()
-              if (prompt.kind === 'option') { setSelected([key]); return }
-              setSelected(s => s.includes(key) ? s.filter(k => k !== key) : prompt.max === 1 ? [key] : s.length >= prompt.max ? s : [...s, key])
-            }}
-            onConfirm={() => { const pick = selected; setSelected([]); if (prompt.kind === 'option') answer([], pick[0]); else answer(pick) }} />
-        </>
-      )
-    }
-
-    // ── 33 · The menu, 34 · Keywords, Your Backstories ──
-    const ownedAll = [...p.hand, ...p.deck, ...p.discard, ...p.locations, ...(p.aside ?? []), ...(myTurn ? t.played : [])]
-    const backstories = ownedAll.filter(c => cardOf(c).rw?.rarity === 'backstory' || !!dcCard(baseId(frontInst(c))).rw && dcCard(baseId(frontInst(c))).rw!.rarity === 'backstory')
-    if (rwSheet === 'keywords') return <RwKeywordsView seats={rwSeats} onSeat={onSeatRw} onLog={openLog} onClose={() => setRwSheet(null)} />
-    if (rwSheet === 'backstories') {
-      if (zoom) return <RwReadView card={rwFace(gs, me, zoom.inst, false)} back={{ label: 'Backstories', onPress: () => setZoom(null) }} where="Your Backstory" />
-      return <RwBackstoriesView seats={rwSeats} onSeat={onSeatRw} onLog={openLog} onRead={key => setZoom({ inst: key, from: 'look' })} onClose={() => setRwSheet(null)}
-        cards={backstories.map(c => ({ key: c, card: rwFace(gs, me, c, false), where: pileOf(gs, me, c) === 'Played' ? 'In play' : 'In your ' + pileOf(gs, me, c).toLowerCase() }))} />
-    }
-    if (menuOpen) {
-      return (
-        <>
-          <RwMenuView seats={rwSeats} onSeat={() => setMenuOpen(false)} onLog={openLog} roomCode={gs.roomCode} backstories={backstories.map(c => cardOf(c).name)}
-            onCards={() => { setMenuOpen(false); setSheet({ kind: 'piles', tab: 'hand' }) }} onBackstories={() => { setMenuOpen(false); setRwSheet('backstories') }} onKeywords={() => { setMenuOpen(false); setRwSheet('keywords') }}
-            talk={talkSettings ? { emotes: talkSettings.prefs.emotes, bubbles: talkSettings.prefs.bubbles,
-              onEmotes: () => talkSettings.setPrefs(x => ({ ...x, emotes: !x.emotes })), onBubbles: () => talkSettings.setPrefs(x => ({ ...x, bubbles: !x.bubbles })) } : undefined}
-            onLeave={() => setLeaving(true)} onClose={() => setMenuOpen(false)} />
-          {leaving && <ConfirmRoomExit kind="leave" onCancel={() => setLeaving(false)} onConfirm={async () => { setLeaving(false); setMenuOpen(false); await leaveGame() }} />}
-        </>
-      )
-    }
-
-    // ── 10, 13, 21 · A card read in full ──
-    if (zoom) {
-      const c = zoom.inst
-      const inHand = zoom.from === 'hand' && p.hand.includes(c)
-      const inLine = zoom.from === 'lineUp' && gs.lineUp.includes(c)
-      const isKick = zoom.from === 'kick'
-      const isSv = zoom.from === 'superVillain' && gs.superVillains[0] === c && gs.svFaceUp
-      const mineNow = myTurn && !t.ending
-      const price = inLine ? priceNow(c) : isKick ? 3 : isSv ? (svCost ?? cardOf(c).cost) : cardOf(c).cost
-      const affordable = mineNow && can && price <= t.power && !(isSv && locked)
-      const buy = (b: Parameters<typeof buyCard>[2]) => ({ label: `${isSv ? 'DEFEAT' : 'BUY'} FOR ${price}`, onPress: () => { motion.finish(); setZoom(null); void save(s => buyCard(s, me, b)) } })
-      const pw = madeBy.get(c) ?? (cardOf(c).rw?.fx.length === 1 && cardOf(c).rw!.fx[0].op === 'power' ? (cardOf(c).rw!.fx[0] as { n: number }).n : 0)
-      const action = inHand && can ? { label: `PLAY IT${pw ? ' · +' + pw : ''}`, onPress: () => { motion.finish(); motion.keepFrom(A.cover, A.hand(c)); setZoom(null); void save(s => playCard(s, me, c)) } }
-        : inLine && affordable ? buy({ from: 'lineUp', inst: c })
-          : isKick && affordable && gs.kicks.length ? buy({ from: 'kick' })
-            : isSv && affordable ? buy({ from: 'superVillain' }) : null
-      const card = inLine ? rwFace(gs, t.pid, c, false, 'pack') : isSv ? { ...rwFace(gs, t.pid, c, false), cost: price } : rwFace(gs, zoom.from === 'hand' ? me : t.pid, c, false)
-      const where = inHand ? `${p.hand.indexOf(c) + 1} of ${p.hand.length}` : inLine ? `Pack · ${(zoom.index ?? gs.lineUp.indexOf(c)) + 1} of ${gs.lineUp.length}`
-        : isKick ? `Kick · ${gs.kicks.length} left` : isSv ? `Super-Villain · ${gs.superVillains.length} left` : ''
-      const tf = cardOf(c).rw?.transform
-      const tfNow = inHand ? transformCost(gs, me, c) : null
-      // on your own turn the card call asks as you play it, so no hint (the user's call); off it, the same line on both
-      // faces, so ↻ SEE stays put as the card turns
-      const hint = inHand && tf && !mineNow ? (tfNow !== null && tfNow <= t.power ? `Play it and you can transform it for ${tfNow}: ${dcCard(tf.to).name} goes into your hand.` : `With ${tfNow ?? tf.cost} Power made, playing it lets you transform it instead.`) : ''
-      // its other face, to look at: a front's back, a back's front
-      const otherId = tf ? tf.to : cardOf(c).rw?.front
-      const otherInst = otherId ? `${otherId}#${c.split('#')[1]}` : null
-      const parts = inLine ? packPriceParts(gs, c) : isSv ? { printed: cardOf(c).cost, now: price, parts: svPriceParts(gs) } : null
-      const flipNow = isSv && locked ? (p.hand.find(isTransformed) ?? p.hand.find(x => transformCost(gs, me, x) !== null)) : undefined
-      const bands = isSv ? (
-        <>
-          {cardOf(c).firstAppearance ? <CoverBand tone="alarm" title="First Appearance · already happened">{cardOf(c).firstAppearance}</CoverBand> : null}
-          {cardOf(c).rw?.needsTransformed ? (
-            <CoverBand tone="ink" lock>{locked ? `Not yet: you have no transformed card in play.${flipNow ? (isTransformed(flipNow) ? ` ${cardOf(flipNow).name} is in your hand: play it and ${cardOf(c).name} can be defeated.` : ` ${cardOf(flipNow).name} in your hand can transform as you play it (↻${transformCost(gs, me, flipNow)}).`) : ''}` : `To defeat ${cardOf(c).name} you must have a transformed card in play.`}</CoverBand>
-          ) : null}
-        </>
-      ) : undefined
-      const short = viewW() < 375
-      const waiting = isSv && locked && mineNow ? <WaitingButton><span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Mark k="lock" size={16} col={color.card} />Play a flipped card first</span></WaitingButton>
-        : (inLine || isSv || isKick) && mineNow && !affordable ? <WaitingButton>+{price - t.power} more Power</WaitingButton> : undefined
-      return (
-        <RwReadView card={rwOther && otherInst ? rwFace(gs, me, otherInst, false) : card} where={where} power={mineNow ? t.power : undefined} hint={hint} bands={rwOther ? undefined : bands} action={action} waiting={waiting}
-          other={otherInst ? { label: rwOther ? `↻ See ${cardOf(c).name}` : `↻ See ${dcCard(otherId!).name}`, onPress: () => setRwOther(x => !x) } : undefined}
-          back={{ label: inHand ? 'Hand' : inLine || isKick || isSv ? (short ? 'Pack' : 'The Pack') : 'Back', onPress: () => setZoom(null) }}
-          priceLine={parts && parts.parts.length ? <PriceLine printed={parts.printed} now={parts.now} parts={parts.parts} /> : undefined} />
-      )
-    }
-
-    // ── 30 · Your cards, 31 · another player ──
-    if (sheet?.kind === 'piles') {
-      const mk = (list: string[]) => list.map(c => ({ key: c, card: rwFace(gs, me, c) }))
-      const inPlay = [...(myTurn ? t.played : []), ...p.locations, ...(p.aside ?? [])]
-      const tabs = [
-        { id: 'hand', label: 'Hand', cards: mk(p.hand) },
-        ...(p.scorePile.length ? [{ id: 'villains', label: 'S-V', cards: mk(p.scorePile), note: 'Super-Villains you defeated: trophies, never in your deck. Their VP count at the end.' }] : []),
-        { id: 'deck', label: 'Deck', cards: mk([...p.deck].sort((a, b) => cardOf(a).name.localeCompare(cardOf(b).name))), note: 'In no order: the deck’s order is hidden.' },
-        { id: 'discard', label: 'Discard', cards: mk([...p.discard].reverse()), note: p.discard.length ? 'Newest first. Others see only the top card.' : undefined },
-        { id: 'inPlay', label: 'In play', cards: mk(inPlay) },
-      ]
-      const training = [...new Set(ownedAll)].filter(c => countersOn(p, c)).map(c => ({ name: cardOf(c).name, n: countersOn(p, c) }))
-      const mods = [...new Set(ownedAll)].flatMap(c => modsOn(p, c).map(m => ({ mod: cardOf(m).name, on: cardOf(c).name })))
-      return <RwPilesView seats={rwSeats} onSeat={onSeatRw} onLog={openLog} owned={ownedAll.length + Object.values(p.mods ?? {}).reduce((n, l) => n + (Array.isArray(l) ? l.length : 0), 0)}
-        tabs={tabs} tab={sheet.tab} onTab={tab => setSheet({ kind: 'piles', tab })} kept={{ training, mods }} onCard={rwLook} onClose={() => setSheet(null)} />
-    }
-    if (sheet?.kind === 'player' && gs.players[sheet.pid]) {
-      const pid = sheet.pid
-      const q = gs.players[pid]
-      const owned = [...q.hand, ...q.deck, ...q.discard, ...q.locations, ...(q.aside ?? []), ...(t.pid === pid ? t.played : [])]
-      const prev = order[(seatNo(pid) - 1 + order.length) % order.length]
-      const top = q.discard[q.discard.length - 1]
-      return <RwPlayerView seats={rwSeats} onSeat={onSeatRw} onLog={openLog} seat={seatNo(pid)} name={q.name} line={`Seat ${seatNo(pid) + 1} · up after ${nameOf(prev)}`}
-        counts={{ hand: q.hand.length, deck: q.deck.length, discard: q.discard.length }} chips={chipsOf(pid)} onChip={rwLook}
-        flipped={owned.filter(isTransformed).length} counters={[...new Set(owned)].reduce((n, c) => n + countersOn(q, c), 0)}
-        villains={q.scorePile.map(c => ({ key: c, card: rwFace(gs, pid, c) }))} discardTop={top ? cardOf(top).name : undefined}
-        onCard={rwLook} onClose={() => setSheet(null)} mute={muteRow(pid)} />
-    }
-
-    // ── 08–09 · Your hand and 11–12 · the Pack ──
-    if (myTurn && !t.ending) {
-      const waitNames = waitingOn(gs).map(id => gs.players[id]?.name).filter(Boolean)
-      const before = undoStack.current[undoStack.current.length - 1]
-      const onUndo = before && can && !busy ? () => void save(s => undoTo(before, s, me), true) : undefined
-      const tableCards = tableOf(me)
-      const flipped = tableCards.find(x => x.card.rw?.back && gs.log.some(e => e.n > turnStart && e.kind === 'transform' && e.by === me && e.card && x.key.startsWith(baseId(e.to ?? '') + '#')))
-      const note = waitNames.length ? `Waiting for ${waitNames.join(' and ')}…` : flipped && rwToast?.mark === 'transform' ? rwToast.title.replace(' → ', ' is ') + ' now' : litNote(lit)
-      const packEl = (
-        <RwPackView seats={rwSeats} onSeat={onSeatRw} onLog={openLog} handCount={p.hand.length} lit={lit} power={t.power}
-          slots={slots(true)} packSize={gs.lineUp.length} onOpen={i => { const c = gs.lineUp[i]; if (!c) return; motion.finish(); motion.zoomFrom(A.lineUp(i)); setZoom({ inst: c, from: 'lineUp', index: i }) }}
-          {...stacks(true)} countLine={countLine} toast={toastEl} banner={rwBanner}
-          bar={<PackBar bought={t.gained.length ? t.gained.map(c => cardOf(c).name).join(', ') : 'Nothing yet'} wait={gs.bg && waitNames.length ? `WAITING ON ${waitNames[0].toUpperCase()}` : undefined}
-            onUndo={onUndo} handCount={p.hand.length} onHand={() => turnPage('hand')}
-            onEnd={() => { if (!can || busy) return; setView('hand'); void save(s => endTurn(s, me)) }} />} />
-      )
-      const handEl = (
-        <RwHandView seats={rwSeats} onSeat={onSeatRw} onLog={openLog} chips={chipsOf(me)} onChip={rwLook} table={tableCards} lit={lit} power={t.power} note={note}
-          onTable={readKey}
-          hand={p.hand.map(c => ({ key: c, card: rwFace(gs, me, c, true, 'hand') }))} onCard={key => { motion.finish(); motion.zoomFrom(A.hand(key)); setZoom({ inst: key, from: 'hand' }) }}
-          deck={p.deck.length} discard={p.discard.length} onUndo={onUndo} playingAll={playingAll}
-          onPlayAll={playingAll || (can && !busy && p.hand.length >= 2) ? () => setPlayingAll(x => !x) : undefined}
-          onPack={() => turnPage('rack')} toast={toastEl} banner={rwBanner} />
-      )
-      return (
-        <>
-          {under && under !== view ? <div key="under" aria-hidden style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none' }}>{under === 'rack' ? packEl : handEl}</div> : null}
-          <div key="page" data-dc="page" style={{ position: 'relative', zIndex: 1, boxShadow: under ? '0 0 22px rgba(0,0,0,.45)' : undefined }}>{view === 'rack' ? packEl : handEl}</div>
-        </>
-      )
-    }
-
-    // ── 18 · Watching another player's turn (or yours ending: the player who's next) ──
-    const ending = myTurn
-    const wid = ending ? foesOf(gs, me)[0] ?? me : t.pid
-    const wp = gs.players[wid]
-    const next = foesOf(gs, wid)[0]
-    const live = [...gs.log].reverse().filter(e => e.n > turnStart && e.kind !== 'turn').slice(0, 2).reverse().map(e => logLine(gs, e)).join(' ')
-    const turnAway = isAway(wid)
-    // no host Skip any more: a vote kick puts a player out (the user, 2026-11-08)
-    const skipNow: (() => void) | undefined = undefined
-    const watchTable = ending ? [] : tableOf(t.pid)
-    return (
-      <div data-dc="page" style={{ position: 'relative' }}>
-        <RwWatchView seats={rwSeats} onSeat={onSeatRw} onLog={openLog} name={wp?.name ?? ''} counts={`Played ${watchTable.length} · Hand ${wp?.hand.length ?? 0}`} away={turnAway}
-          table={watchTable} lit={ending ? [] : lit} power={ending ? 0 : t.power} note={live || (ending ? 'Your turn is ending.' : `${wp?.name ?? ''} is choosing what to play.`)}
-          slots={slots(false, true)} onOpen={i => { const c = gs.lineUp[i]; if (c) { motion.finish(); setZoom({ inst: c, from: 'lineUp', index: i }) } }}
-          next={next === me ? 'You' : gs.players[next]?.name ?? ''} handCount={p.hand.length} onHand={() => setSheet({ kind: 'piles', tab: 'hand' })} onSkip={skipNow}
-          toast={toastEl} banner={rwBanner} onTable={readKey} />
-      </div>
-    )
-  }
-
   // Justice League Dark: your score pile, your abilities, what's in front of you (and Locations taken for the turn)
   const borrowedChips = (pid: string) => (t.pid === pid ? t.borrowed.filter(b => b.control) : []).map(b => ({
     card: faceOf(b.inst), note: b.owner ? `${gs.players[b.owner]?.name ?? ''}'s · till end of turn` : 'Line-Up · till end of turn',
@@ -1334,15 +869,10 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         {myTurn ? dcAbilities(gs, me).map(a => <AbilityChip key={a.key} a={a} onUse={key => { motion.finish(); void save(s => activateDcAbility(s, me, key)) }} />) : null}
       </>} />
   )
-  // the Rework: Locations and Deployed cards in front of you, Rituals set aside, and Transform / Clear the Pack as abilities
   const bnUses = (gs.bn || gs.wol) && myTurn ? dcAbilities(gs, me).filter(a => !a.key.startsWith('rise:') && !a.key.startsWith('undying:')) : []
   const myChips = jld ? chipsOf(false) : (gs.bn || gs.wol) && bnUses.length ? (
     <LocationChips locations={locations} onOpen={openLocation} label={['IN FRONT', 'OF YOU']}
       before={bnUses.map(a => <AbilityChip key={a.key} a={a} onUse={key => { motion.finish(); void save(s => activateDcAbility(s, me, key)) }} />)} />
-  ) : rework ? (
-    <LocationChips locations={[...p.locations.map(l => face(me, l)), ...(p.aside ?? []).map(a => ({ ...faceOf(a), name: faceOf(a).name + ' · Ritual' }))]}
-      onOpen={id => { const inst = [...p.locations, ...(p.aside ?? [])].find(l => baseId(l) === id); if (inst) setZoom({ inst, from: 'look' }) }} label={['IN FRONT', 'OF YOU']}
-      before={myTurn ? dcAbilities(gs, me).map(a => <AbilityChip key={a.key} a={a} onUse={key => { motion.finish(); void save(s => activateDcAbility(s, me, key)) }} />) : null} />
   ) : undefined
   const medalFill = (pid: string) => {
     const top = Math.max(0, ...gs.seatOrder.map(id => vpOf(gs.players[id].scorePile)))
@@ -1682,7 +1212,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const c = zoom.inst
     const inHand = zoom.from === 'hand' && p.hand.includes(c)
     const inLine = zoom.from === 'lineUp' && gs.lineUp.includes(c)
-    const cost = (rework || (gs.bn || gs.wol)) && inLine ? priceOf(gs, { from: 'lineUp', inst: c }) ?? cardOf(c).cost : cardOf(c).cost
+    const cost = (gs.bn || gs.wol) && inLine ? priceOf(gs, { from: 'lineUp', inst: c }) ?? cardOf(c).cost : cardOf(c).cost
     const isKick = zoom.from === 'kick'
     const isSv = zoom.from === 'superVillain' && gs.superVillains[0] === c && gs.svFaceUp
     const price = isSv ? superVillainCost(gs) ?? cost : cost
@@ -1838,7 +1368,6 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const risen = gs.bn ? [...gs.log].reverse().find(e => e.n > lastN(gs, x => x.kind === 'turn') && e.by === me && e.kind === 'replay' && e.card && t.played.includes(e.card)) : undefined
     const note = waitNames.length ? `Waiting for ${waitNames.join(' and ')}…`
       : risen?.card ? `${cardOf(risen.card).name} rose · after it resolves, it goes into your Crypt`
-      : rework ? (pips.length ? `Pips this turn: ${pips.join(', ')} · cards of these sources cost less` : 'Each card you play gives its source’s pip: cards of that source cost less')
       : p.heroDown ? `No ${heroName(p.hero)} bonus: frozen`
       : t.playedIds.length ? `${heroName(p.hero)} · ${heroText(p.hero)}` : undefined
     // Undo: your last move, while it revealed nothing and touched no one else (dcLogic.ts, "Undo")
@@ -1893,8 +1422,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       )
     }
     // ── The TAP and ON bars (final_A/dc-pass, Round B 16) and War of Light's commander (W3–W4): base game, Blackest
-    // Night and War of Light (Justice League Dark and the Rework keep their own rows) ──
-    const barData = !jld && !rework ? barsOf(gs, me, myTurn && can && !busy, t.power) : null
+    // Night and War of Light (Justice League Dark keeps its own rows) ──
+    const barData = !jld ? barsOf(gs, me, myTurn && can && !busy, t.power) : null
     const pressIt = (key: string) => { setPillSel(null); motion.finish(); void save(s => activateDcAbility(s, me, key)) }
     const readIt = (inst: string) => { setPillSel(null); setZoom({ inst, from: 'look' }) }
     const noteText = (text: string) => text.split('\n').filter(l => !/^Commander:/.test(l) && !/leave it in front of you for the rest of the game/.test(l)).map(l => l.replace(/^Ongoing:\s*/, '')).join(' ')
@@ -2048,8 +1577,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       power={ending ? 0 : t.power} played={ending ? [] : played} bought={!ending && t.gained.length ? faceOf(t.gained[t.gained.length - 1]) : null}
       live={liveLine} lineUp={lineUp(false)}
       youHero={heroName(p.hero)} handCount={p.hand.length} onHand={() => setSheet({ kind: 'piles', tab: 'hand' })} underHero={underCards} onUnder={readUnder}
-      chipRow={jld || rework ? (
-        <LocationChips locations={wp ? wp.locations.map(l => face(wid, l)) : []} onOpen={openInPlay} label={['IN FRONT', 'OF ' + (wp?.name ?? '').toUpperCase()]}
+      chipRow={jld ? (
+        <LocationChips locations={wp ? wp.locations.map(l => faceOf(l)) : []} onOpen={openInPlay} label={['IN FRONT', 'OF ' + (wp?.name ?? '').toUpperCase()]}
           borrowed={ending ? [] : borrowedChips(t.pid).map(b => (b.note.startsWith(p.name + "'s") ? { ...b, note: 'Yours · lent till end of turn' } : b))} />
       ) : undefined} toast={toastEl}
       medal={jld && wp ? { count: wp.scorePile.length, onOpen: () => setSheet({ kind: 'player', pid: wid }), label: 'theirs', fill: medalFill(wid) } : undefined}

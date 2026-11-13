@@ -5,7 +5,6 @@ import { TypeMark } from './marks';
 import { CardArt } from './CardArt';
 import { Flourish, LevelBadgeMark, TransformReadyMark } from './jldMarks';
 import { useDcNight } from './night';
-import { RwFace } from './rework/cards';
 import { HauntMark, LanternRingMark, MadnessMark, RiseMark, SurveilMark, TwoSidesMark, WhenDiscardedMark } from './bnMarks';
 import { DeliriumMark, FallenMark, StaysMark, TideMark, WolSetMark } from './wlMarks';
 import { WL_TAG, corpsLook } from './wlLook';
@@ -109,7 +108,7 @@ function look(card: CardFaceData) {
   return { tf, ground: tf ? night.tfCard : typeTint[card.type], ink: tf ? color.card : color.ink, edge: tf ? night.mystic : color.ink, meta: tf ? night.mystic : color.muted };
 }
 
-/** Tags on a Justice League Dark card's type line; the Rework's source, pips, counters and Mods. */
+/** Tags on a Justice League Dark card's type line. */
 const tagsOf = (card: CardFaceData) => (card.transforms ? ' · ✦ Transforms' : '') + (card.banner ? ' · ⦿ On Seal' : '') + (card.tags ? ' · ' + card.tags : '');
 
 /** The strip across the foot of a tile: ready to Transform (mystic), or a Weakness you can return. */
@@ -306,15 +305,6 @@ export function CardFace(p: CardFaceProps) {
   const dark = useDcNight();
   const label = card.name + ', ' + typeLabel[card.type] + ', cost ' + card.cost + '. ' + card.text;
   const common = { role: p.onPress ? 'button' : undefined, 'aria-label': label, 'aria-pressed': p.selectable ? !!p.selected : undefined, onClick: p.onPress, 'data-dc': p.anchor } as const;
-
-  // the Rework: Direct Edition at every size (rework/cards.tsx)
-  if (card.rw) {
-    return (
-      <div {...common} style={{ position: 'relative', ...p.style }}>
-        <RwFace card={card} variant={variant} style={{ width: '100%', height: '100%' }} />
-      </div>
-    );
-  }
 
   const L = look(card);
   // Blackest Night's Black Lantern side: an ink header (tile, full), name area (row) or name strip (mini)

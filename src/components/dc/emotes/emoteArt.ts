@@ -4,7 +4,6 @@
 // (emotes.css); `still` stops them. The stand-in stays only for a hero added later, before theirs are drawn.
 import type { DcEmoteMood } from '../../../types/dc'
 import { heroKits } from './emoteHeroes'
-import { reworkKits } from './rwEmotes'
 
 const INK = '#1d1712', YEL = '#f4cd4b', MOUTH = '#7a1f1f', TEAR = '#4fa3e0'
 
@@ -24,7 +23,7 @@ export const MOOD = Object.fromEntries(EMOTE_MOODS.map(m => [m.id, m])) as Parti
 /** A hero's kit: colours, and the layers drawn back → neck → base → over → eyes → brows → mouth → top, then chest (or a
  *  whole body). `mask`: glowing slit eyes in `eye`; otherwise white eyes with ink pupils. */
 export interface EmoteKit {
-  name: string; set: 'base' | 'jld' | 'rework'
+  name: string; set: 'base' | 'jld'
   mask?: boolean; fins?: boolean; lash?: boolean
   cowl?: string; hi?: string; skin?: string; suit?: string; cape?: string; glove?: string; gloveHi?: string; sleeve?: string; cuff?: string
   neck?: string; eye?: string; eyeBack?: string; brow?: string; lip?: string
@@ -142,7 +141,7 @@ const BATMAN: EmoteKit = {
   chest: `<ellipse cx="60" cy="109" rx="13" ry="7.5" fill="${YEL}" ${S} stroke-width="2.2"/><path d="M49.5,109 Q53,105 56,107 L58,103.6 L60,106 L62,103.6 L64,107 Q67,105 70.5,109 Q66.5,108 64.5,112 Q62,110 60,113 Q58,110 55.5,112 Q53.5,108 49.5,109Z" fill="${INK}"/>`,
 }
 /** Every hero drawn, by the handoff's ids (`emoteHeroId` maps the game's). */
-export const HEROES: Record<string, EmoteKit> = { batman: BATMAN, ...heroKits(lib), ...reworkKits(lib) }
+export const HEROES: Record<string, EmoteKit> = { batman: BATMAN, ...heroKits(lib) }
 
 /** The game's hero ids that the handoff names differently. */
 const APP_TO_KIT: Record<string, string> = {

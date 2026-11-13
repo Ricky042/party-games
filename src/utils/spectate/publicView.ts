@@ -516,7 +516,7 @@ function lotrView(st: LotrState, now: number): SpectateView {
   return view
 }
 
-// ── The DC Deck-Building Game, its sets, the Rework and DC Origins ─────────────────────────────────────────────
+// ── The DC Deck-Building Game, its sets ─────────────────────────────────────────────
 // Public: each player's Super Hero, how many cards are in their hand, deck and discard pile, whose turn it is, how many
 // Super-Villains are left, and cards as they are played, bought or defeated. Hidden until the end: what is in a hand
 // or a deck, the main deck's order, the heroes a player is choosing between, prompts and answers, and the score.
@@ -530,7 +530,7 @@ const heroName = (id: string | undefined): string | null => {
   try { return dcHero(id).name } catch { return null }
 }
 
-function dcView(game: 'dc' | 'dcRework' | 'dcOrigins', st: DcState, now: number): SpectateView {
+function dcView(game: 'dc', st: DcState, now: number): SpectateView {
   const t = tableOf(st)
   const left = (st.superVillains ?? []).length
   const status =
@@ -587,7 +587,7 @@ export function publicView<K extends GameKey>(key: K, state: GameStates[K] | nul
     case 'twoRooms': return twoRoomsView(state as TRBGameState, now)
     case 'harmonies': return harmoniesView(state as HarmoniesState, now)
     case 'duel': return duelView(state as DuelState, now)
-    case 'dc': case 'dcRework': case 'dcOrigins': return dcView(key, state as DcState, now)
+    case 'dc': return dcView(key, state as DcState, now)
     case 'lotr': return lotrView(state as LotrState, now)
     default: return null
   }

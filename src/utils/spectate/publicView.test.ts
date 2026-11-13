@@ -25,7 +25,7 @@ import { buildInitialSpyfallState, buildSpyfallPlayer } from '../spyfallLogic'
 import { buildInitialTRBState, buildTRBPlayer } from '../twoRoomsLogic'
 import { buildInitialHarmoniesState, buildHarmoniesPlayer, buildHarmoniesBot, startHarmonies } from '../harmoniesLogic'
 import { buildDuelPlayer, buildInitialDuelState, startDuel } from '../duelLogic'
-import { buildDcPlayer, buildInitialDcState, buildInitialReworkState, buildInitialOriginsState, setDcBaseOptions, setDcOptions, startDc } from '../dcLogic'
+import { buildDcPlayer, buildInitialDcState, setDcBaseOptions, setDcOptions, startDc } from '../dcLogic'
 import { buildInitialLotrState, buildLotrPlayer, startLotr } from '../lotrLogic'
 
 const ROOM = 'ABCDEF'
@@ -343,11 +343,11 @@ function lotr(extra: Partial<LotrState> = {}): LotrState {
 }
 const LOTR_SHOWN: Shown = { top: ['turn', 'chapter', 'units'], player: ['side', 'coins', 'cards', 'landmarks', 'quest'] }
 
-type DcKind = 'base' | 'bn' | 'wol' | 'jld' | 'rework' | 'origins'
-const DC_KEY: Record<DcKind, 'dc' | 'dcRework' | 'dcOrigins'> = { base: 'dc', bn: 'dc', wol: 'dc', jld: 'dc', rework: 'dcRework', origins: 'dcOrigins' }
+type DcKind = 'base' | 'bn' | 'wol' | 'jld'
+const DC_KEY: Record<DcKind, 'dc'> = { base: 'dc', bn: 'dc', wol: 'dc', jld: 'dc' }
 
 function dc(kind: DcKind, extra: Partial<DcState> = {}): DcState {
-  const build = kind === 'rework' ? buildInitialReworkState : kind === 'origins' ? buildInitialOriginsState : buildInitialDcState
+  const build = buildInitialDcState
   let st = build(ROOM, H, NAMES[0])
   for (const i of [1, 2]) { st.players[pid(i)] = buildDcPlayer(pid(i), NAMES[i], false, i); st.seatOrder.push(pid(i)) }
   if (kind === 'jld') st = setDcOptions(st, 'jld')!
@@ -502,7 +502,7 @@ describe('publicView: no game leaks what the table cannot see', () => {
     expect(new Set(Object.values(view.seats).map(s => s.side))).toEqual(new Set(['Fellowship', 'Sauron']))
   })
 
-  for (const kind of ['base', 'bn', 'wol', 'jld', 'rework', 'origins'] as DcKind[]) {
+  for (const kind of ['base', 'bn', 'wol', 'jld'] as DcKind[]) {
     it(`DC, ${kind}`, () => {
       const st = dc(kind)
       const view = noLeak(DC_KEY[kind], st, DC_SHOWN, 3)
@@ -520,7 +520,7 @@ describe('publicView: no game leaks what the table cannot see', () => {
   }
 
   it('every game the app has is covered here', () => {
-    const covered: GameKey[] = ['botc', 'fakeArtist', 'skull', 'whatOnEarth', 'spyfall', 'twoRooms', 'harmonies', 'duel', 'dc', 'dcRework', 'dcOrigins', 'lotr']
+    const covered: GameKey[] = ['botc', 'fakeArtist', 'skull', 'whatOnEarth', 'spyfall', 'twoRooms', 'harmonies', 'duel', 'dc', 'lotr']
     expect([...covered].sort()).toEqual((Object.keys(GAME_DEFS) as GameKey[]).sort())
     for (const key of covered) expect(publicView(key, null, NOW)).toBeNull()
   })
@@ -615,7 +615,7 @@ describe('publicView: when the game is over, nothing is hidden', () => {
     expect(view.result).toEqual({ title: 'Hana wins', detail: 'By the Quest of the Ring' })
   })
 
-  for (const kind of ['base', 'rework', 'origins'] as DcKind[]) {
+  for (const kind of ['base'] as DcKind[]) {
     it(`DC, ${kind}, shows the scores and the winners`, () => {
       const scores = [{ pid: H, vp: 40, superVillains: 3, weaknesses: 0 }, { pid: B, vp: 31, superVillains: 2, weaknesses: 1 }, { pid: C, vp: 25, superVillains: 1, weaknesses: 2 }]
       const view = publicView(DC_KEY[kind], dc(kind, { phase: 'ended', winners: [H], scores }), NOW)!

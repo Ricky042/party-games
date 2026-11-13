@@ -2,14 +2,11 @@ import React from 'react';
 import { color, font, onGround, radius } from './tokens';
 import { Shimmer } from './motion/pieces';
 import { useDcNight } from './night';
-import { rwSafeBottom, useDcDirect } from './rework/theme';
 
 /** Ink bar: padding 10 / 12 / 40 (the bottom is the home indicator + 6), 102 tall. Replaces the design-system ActionTray. */
 export function BottomBar({ children }: { children: React.ReactNode }) {
-  // the Rework: the foot at least 12 (74 tall on a phone with no home indicator, README §1.4)
-  const direct = useDcDirect();
   return (
-    <div style={{ flex: 'none', margin: '0 -12px', padding: '10px 12px ' + (direct ? rwSafeBottom : 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 6px)'), background: onGround.bar, display: 'flex', gap: 8, alignItems: 'center' }}>{children}</div>
+    <div style={{ flex: 'none', margin: '0 -12px', padding: '10px 12px calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 6px)', background: onGround.bar, display: 'flex', gap: 8, alignItems: 'center' }}>{children}</div>
   );
 }
 

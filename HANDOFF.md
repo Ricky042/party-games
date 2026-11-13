@@ -10,12 +10,11 @@ Last updated 2026-11-13.
 ## The games
 
 All built and playable; per-game state and open items are in each `docs/games/<game>.md`. Not yet played on two phones:
-Middle-earth, Blackest Night, War of Light. Without a solo test mode: Fake Artist, Skull, The Rework. Open items:
-Clocktower Prey tier 1 to 3 upgrades; What On Earth Skeleton Crew; DC Reactions; Harmonies first-game hints; Origins
-waits on design's screens; the Rework is set aside (#275).
+Middle-earth, Blackest Night, War of Light. Without a solo test mode: Fake Artist, Skull. Open items:
+Clocktower Prey tier 1 to 3 upgrades; What On Earth Skeleton Crew; DC Reactions; Harmonies first-game hints.
 
 Home: the stack is Clocktower, Fake Artist, What On Earth, Harmonies, 7 Wonders Duel; beside it, Middle-earth and
-the DC Deck-Building Game (#192). Spyfall, Two Rooms, DC Origins and the Wingspan Pocket placeholder are on More games.
+the DC Deck-Building Game (#192). Spyfall, Two Rooms and the Wingspan Pocket placeholder are on More games.
 
 ## Most recent work
 
@@ -50,7 +49,7 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, DC Origins and the Wingspa
 
 ## Blocked on design
 
-Phase 1 brief (above); DC Origins screens (`docs/briefs/dc-origins.md`, with `Claude outputs/dc-origins-for-design/`);
+Phase 1 brief (above);
 Blackest Night's calmer lobby and four emote sets (#267); 7 Wonders Duel's round; Infamy's and Wingspan's briefs not
 sent; the tutorial panel looks, entry point and hidden-role presentation (`docs/tutorials.md`); "What's new" in the app (#312).
 
@@ -67,7 +66,7 @@ Issues #99 Infamy (rules `docs/games/infamy.md`, brief `docs/briefs/infamy.md`);
   the base set's attack-played-on-through (#228), Middle-earth; the connection fixes (#232, #234), the `useGame`
   rewrite (#126), open rooms (#260) and the app's self-update (#100) are untested on real phones.
 - **Rulings the user owes:** War of Light (Martian Manhunter's Adjust, White/Blue/Violet), the vague JLD cards,
-  Origins' and the Rework's open rulings (in their docs).
+  (none others open).
 - **7 Wonders Duel** layout bugs and rules checks: `docs/games/duel.md`, "Open". **Harmonies:** re-measure the Hard bot (#99).
 - **To build:** Wingspan Pocket (data done; `docs/briefs/wingspan.md`); Prey glyphs; Clocktower host night-order view,
   traveller joins; skipping an away player's turn in every game; sound effects.

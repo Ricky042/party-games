@@ -31,7 +31,7 @@ import { checkWatchable } from '../hooks/spectateStore'
 import type { WatchCheck } from '../hooks/spectateStore'
 
 type GameHook = ReturnType<typeof useGame>
-type GameType = 'botc' | 'fakeArtist' | 'skull' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies' | 'duel' | 'dc' | 'lotr' | 'dcRework' | 'dcOrigins'
+type GameType = 'botc' | 'fakeArtist' | 'skull' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies' | 'duel' | 'dc' | 'lotr'
 /** ?watch= on a room whose host turned watching off */
 const WATCH_OFF = 'The host has turned watching off for that room.'
 
@@ -44,7 +44,7 @@ function launchFor(flavor: GameFlavor): { gameType: GameType; script?: BotcScrip
 }
 
 // Solo test mode supports these eight (Fake Artist and Skull have no solo entry point).
-const SOLO_GAMES: { id: 'botc' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies' | 'duel' | 'dc' | 'lotr' | 'dcRework' | 'dcOrigins'; min: number; max: number }[] = [
+const SOLO_GAMES: { id: 'botc' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies' | 'duel' | 'dc' | 'lotr'; min: number; max: number }[] = [
   { id: 'botc', min: 5, max: 15 },
   { id: 'whatOnEarth', min: 4, max: 10 },
   { id: 'spyfall', min: 3, max: 10 },
@@ -52,7 +52,6 @@ const SOLO_GAMES: { id: 'botc' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmo
   { id: 'harmonies', min: 1, max: 6 },
   { id: 'duel', min: 2, max: 2 },
   { id: 'dc', min: 2, max: 5 },
-  { id: 'dcOrigins', min: 2, max: 5 },
   { id: 'lotr', min: 2, max: 2 },
 ]
 
@@ -291,8 +290,6 @@ export function HomeScreen({ game, onWatch }: { game: GameHook; onWatch: (code: 
       else if (gameType === 'harmonies') await game.createHarmoniesGame(clean)
       else if (gameType === 'duel') await game.createDuelGame(clean)
       else if (gameType === 'dc') await game.createDcGame(clean)
-    else if (gameType === 'dcRework') await game.createReworkGame(clean)
-      else if (gameType === 'dcOrigins') await game.createOriginsGame(clean)
       else if (gameType === 'lotr') await game.createLotrGame(clean)
       else await game.createGame(clean, script)
     } catch (e) {
@@ -337,8 +334,6 @@ export function HomeScreen({ game, onWatch }: { game: GameHook; onWatch: (code: 
       else if (soloGame === 'harmonies') await game.createHarmoniesSoloGame(soloCount)
       else if (soloGame === 'duel') await game.createDuelSoloGame()
       else if (soloGame === 'dc') await game.createDcSoloGame(soloCount)
-    else if (soloGame === 'dcRework') await game.createReworkSoloGame(soloCount)
-      else if (soloGame === 'dcOrigins') await game.createOriginsSoloGame(soloCount)
       else if (soloGame === 'lotr') await game.createLotrSoloGame()
       else await game.createSoloGame(soloCount)
     } catch (e) {

@@ -41,7 +41,7 @@ function dcAdapter(): ResultAdapter<DcState> {
       return out
     },
     ranked: st => !!st.scores?.length,
-    // the set: Justice League Dark, the Rework, Origins; the base set with War of Light or Blackest Night; or the base set
+    // the set: Justice League Dark; the base set with War of Light or Blackest Night; or the base set
     variant: st => st.set ?? (st.wol ? 'wol' : st.bn ? 'bn' : 'base'),
     len: st => st.turnCount,
   }
@@ -185,8 +185,6 @@ export const RESULT_ADAPTERS: Adapters = {
   },
 
   dc: dcAdapter(),
-  dcRework: dcAdapter(),
-  dcOrigins: dcAdapter(),
 
   // Lord of the Rings Duel: `winner.id` null is a draw (regions tied at the end); side is Fellowship or Sauron.
   lotr: {

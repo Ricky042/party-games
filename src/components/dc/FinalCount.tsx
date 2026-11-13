@@ -9,15 +9,12 @@ import type { VpGroup } from '../../utils/dcLogic'
 import { baseId, cardOf } from '../../utils/dcLogic'
 import { CardArt } from './CardArt'
 import { HeroDisc } from './marks'
-import { SeatDisc } from './rework/parts'
 import { RaysLayer, Shout, buzz, mo } from './Frame'
 import { LineBurst } from './motion/pieces'
 import { color, font, night, typeTint } from './tokens'
 import { viewH } from '../../design/simulate'
 
-export interface CountRow { id: string; name: string; hero?: string; groups: VpGroup[]
-  /** the Rework: no hero, the seat's disc (rework/parts.tsx) */
-  seat?: number }
+export interface CountRow { id: string; name: string; hero?: string; groups: VpGroup[] }
 
 const INTRO = 1700, GROUP = 1700, LAST_GROUP = 2600, WAIT = 2800, HOLD = 3200
 /** added to a kind with a gold chip (a card that cashed in), so it can be read */
@@ -136,7 +133,7 @@ export function FinalCount({ rows, winners, me, dark, tieBreak, onDone }: { rows
                   border: '2px solid ' + (win ? color.gold : lead ? edge : 'rgba(246,238,219,.35)'), background: win ? '#3a2c15' : 'rgba(20,15,11,.72)',
                   boxShadow: win ? '0 0 0 2px ' + color.gold + ', 0 0 26px rgba(244,205,75,.55)' : 'none', opacity: isWin && !win ? 0.42 : 1, transform: win ? 'scale(1.03)' : 'none', transition: 'opacity .25s, transform .25s, box-shadow .25s, border-color .2s' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                    {r.seat !== undefined ? <SeatDisc seat={r.seat} initial={r.name[0]?.toUpperCase() ?? '?'} you={r.id === me} size={Math.min(30, H - 22)} /> : <HeroDisc hero={(r.hero || undefined) as HeroId | undefined} size={Math.min(30, H - 22)} />}
+                    <HeroDisc hero={(r.hero || undefined) as HeroId | undefined} size={Math.min(30, H - 22)} />
                     <span style={{ flex: 1, minWidth: 0, fontFamily: font.display, fontSize: 21, letterSpacing: '.03em', lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: win ? color.gold : color.card }}>
                       {lead ? '★ ' : ''}{r.id === me ? 'YOU' : r.name.toUpperCase()}
                     </span>

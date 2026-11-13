@@ -1,7 +1,7 @@
 // The DC simulator's command line (#113):
 //   npm run sim -- --set dc --players 3 --games 500 --seed 1 --policy greedy --json sim-out/out.json
 //   npm run sim -- --set base --players 2-4 --games 1000 --report   (greedy and heuristic both; prints only what both flag)
-// --set: dc (the base set) | base | bn | bnPrinted | wol | jld | rework | origins | all
+// --set: dc (the base set) | base | bn | bnPrinted | wol | jld | all
 // --players: a count, or a range (2-5) dealt in turn; --draft on|off (the base set's hero draft);
 // --check-every N: the Firebase round trip checked every N moves (1: every move; 0: never; default 10; the other
 // invariants are checked after every move). Prints a table; --json writes every number and every repro.

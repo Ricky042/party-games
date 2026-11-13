@@ -1,7 +1,7 @@
 // The changes lab's list (/#/changes): what each commit changed that can be seen, newest first, and where to try it. A
 // new commit with something to see gets an entry here, in the same commit (CLAUDE.md, "Docs"). A commit can't name its
 // own hash, so `hash` is filled in by the next entry; the decision number is what identifies an entry.
-export type LabId = 'lotr' | 'duel' | 'jld' | 'dc' | 'harmonies' | 'rework'
+export type LabId = 'lotr' | 'duel' | 'jld' | 'dc' | 'harmonies'
 
 /** One place to try a change: a situation in a game's motion lab (lotrLabScenarios, duelLabScenarios, dcJldLabScenarios, dcLabScenarios, dcReworkLabScenarios, harmoniesLabScenarios; tested). */
 export interface ChangeTry {
@@ -746,18 +746,6 @@ export const COMMIT_CHANGES: CommitChanges[] = [
     ],
   },
   {
-    decision: 274, hash: '33802b7', date: '2026-11-06',
-    subject: 'DC Origins: a new game on the DC engine, built around engines',
-    changes: [
-      {
-        title: 'DC Origins: a turn',
-        was: 'There was no DC Origins: in the DC game a deck is a hand that\'s good or bad, with nothing to build on the table.',
-        what: 'A new game on More games. Allies join a Team that stays in front of you, Equipment is attached, Charge banks between turns, Corrupt takes Weaknesses for a bonus; two Unknown Origins become the four Origins. On the DC screens until the design handoff: the Team and attached Equipment sit with the Locations, and the first chip reads Charge, Team and attached.',
-        tries: [{ label: 'A turn with a Team', lab: 'dc', entry: 'or-turn', look: 'Press Run. Kid Flash is played and joins your Team (Catwoman +1, Nightwing draws), the Batarang is attached to your Super Hero, Flight adds Charge, Freeze Breath is Charged for +3: 6 Power. Your Locations row shows Catwoman, Mera, the Power Cell, Kid Flash and the Batarang.' }],
-      },
-    ],
-  },
-  {
     decision: 273, hash: 'ba870e8', date: '2026-11-06',
     subject: 'Blackest Night: The Flash and Green Lantern revised, with a speed lane',
     changes: [
@@ -1084,159 +1072,6 @@ export const COMMIT_CHANGES: CommitChanges[] = [
         links: [
           { label: 'The tutorial', href: '#/tutorials/lotr', look: 'Next through the sky (Races, Regions, the Quest), watch Priya’s first move, then play the lit cards. Tap outside the lit spot: the panel shakes and nothing happens. Exit at any step, open it again from the list: it carries on there.' },
           { label: 'The list', href: '#/tutorials', look: 'Every game, Middle-earth first with where you left it; Start it over clears it.' },
-        ],
-      },
-    ],
-  },
-  {
-    decision: 256, hash: '0259a46', date: '2026-11-04',
-    subject: 'The Rework: Batman destroys again, the Pack as picture tiles, a steady ↻ SEE',
-    changes: [
-      {
-        title: 'The Pack as picture tiles',
-        was: 'The Pack was rows (up to 6) or small cells with a sliver of picture and a BUY tab.',
-        what: 'Justice League Dark\u2019s tiles in the Rework\u2019s frame: the picture fills each, the price on its corner, the name and the first line. Tap to read and buy; what you can\u2019t afford is greyed out.',
-        tries: [
-          { label: 'A Pack of 8', lab: 'rework', entry: 'pips', look: 'Hide the panel: two columns of tiles, Bruce Wayne\u2019s price struck on his corner after Run.' },
-          { label: 'A Pack of 12', lab: 'rework', entry: 'pack12', look: 'Hide the panel: six rows on a short phone, each tile still with its picture.' },
-        ],
-      },
-      {
-        title: 'Batman\u2019s destroy, and ↻ SEE',
-        was: 'Batman gave his Power and draw but never asked to destroy; ↻ SEE jumped as the card turned, under a transform hint.',
-        what: 'The 10-card floor counts the cards played this turn, so Batman asks. In your hand on your turn, no hint: ↻ SEE stays put on both faces.',
-        tries: [{ label: 'Bruce Wayne read in full', lab: 'rework', entry: 'transform', look: 'Before Run, hide the panel and tap Bruce Wayne: ↻ SEE BATMAN and ↻ SEE BRUCE WAYNE at the same height.' }],
-      },
-    ],
-  },
-  {
-    decision: 255, hash: '1ab446d', date: '2026-11-04',
-    subject: 'The Rework after playing it: Super-Villains as trophies, Transform as you play, no clearing, the base game\u2019s type colours, a bigger zoomed card',
-    changes: [
-      {
-        title: 'Transform as you play the card',
-        was: 'You played the card (and kept its Power), then tapped it on the table to flip it.',
-        what: 'Playing a Transform card with its cost already made asks TRANSFORM?: play it, or pay to flip it, and its back goes into your hand (the front does nothing). Justice League Dark’s takeover shows the flip. A card in hand that can flip now has a ↻ tab.',
-        tries: [{ label: 'Bruce Wayne', lab: 'rework', entry: 'transform', look: 'Run: two Kicks, then Bruce Wayne asks TRANSFORM?; transform: the flip, INTO YOUR HAND, Batman in your hand and 0 Power left.' }],
-      },
-      {
-        title: 'Super-Villains are trophies',
-        was: 'A defeated Super-Villain went into your deck and kept helping you.',
-        what: 'It goes beside you (your cards’ S-V tab) and never into the deck: its text is a one-time reward, its VP count at the end.',
-        tries: [{ label: 'Defeat Ra’s al Ghul', lab: 'rework', entry: 'villain', look: 'Run: Ra’s al Ghul’s reward (+3 Power, draw 1) and Kilowog’s Conquer; your cards (YOU › Your cards) show him under S-V, not in your discard.' }],
-      },
-      {
-        title: 'The cards: type colours, the zoomed card, the price',
-        was: 'Every face was card-coloured; the zoomed card left a white strip beside its art; a lower price was a small grey strike.',
-        what: 'Each face is tinted by its type as in the base game, its frame still its source. Read in full, the card is wider, the art fills it, the type and source sit top right, and ↻ SEE turns it over. A lower price shows the old one struck in red on a gold box.',
-        tries: [
-          { label: 'Bruce Wayne read in full', lab: 'rework', entry: 'transform', look: 'Before Run, hide the panel and tap Bruce Wayne: the art fills the card; ↻ SEE BATMAN turns it over, ↻ SEE BRUCE WAYNE back.' },
-          { label: 'A lower price', lab: 'rework', entry: 'pips', look: 'Run: Bruce Wayne’s box turns gold, 5 under a red struck 6.' },
-        ],
-      },
-    ],
-  },
-  {
-    decision: 254, hash: '6ba98a4', date: '2026-11-04',
-    subject: 'The Rework: its motion in full, as design timed it, and the art picked for every card',
-    changes: [
-      {
-        title: 'Every card has its picture',
-        was: 'The Rework’s cards showed rays in their source with the subtype mark.',
-        what: 'The art you picked, for all 158 cards (main deck, backs, Backstories, Super-Villains), in every card’s square art slot at every size.',
-        tries: [{ label: 'Your hand', lab: 'rework', entry: 'pips', look: 'Nightwing, Black Canary and the Pack’s cards show their pictures; read one in full for the big one.' }],
-        links: [{ label: 'Every card', href: '#/rework-cards', look: 'Each tab (main deck, backs, Backstories, Super-Villains) shows the picked picture at tile, cell and mini.' }],
-      },
-      {
-        title: 'The beats, every step',
-        was: 'Each moment had its word (FLIPPED!, ZOOM!…) but not the rest of design’s timing table.',
-        what: 'A flip turns the card in with a cobalt flash; a new Pack is dealt face down from the deck and flips card by card; clearing sweeps the cards away first; Accelerate draws speed lines; Rampage fills its meter and shakes the burst; bonus tags fly to the Power; the draft’s pass slides your two cards to your left; a card call dips the panel you tap and drops the panels before the answer goes.',
-        tries: [
-          { label: 'The flip', lab: 'rework', entry: 'transform', look: 'Run: Bruce Wayne turns over to Batman with a cobalt flash, then FLIPPED!.' },
-          { label: 'Corrupt, confirmed', lab: 'rework', entry: 'corrupt', look: 'Run, tap CORRUPT (it dips, the tick stamps), CORRUPT · DRAW 2: the panels fall away and the rays drain before it resolves.' },
-          { label: 'Accelerate', lab: 'rework', entry: 'accelerate', look: 'Run: speed lines from your deck count, each card zooms onto the table, ZOOM!.' },
-        ],
-      },
-    ],
-  },
-  {
-    decision: 252, hash: 'ffd4156', date: '2026-11-04',
-    subject: 'The Rework, the user’s own DC redesign, a game of its own on More games (#241), in its own look, Direct Edition, from Claude Design’s handoff (#252)',
-    changes: [
-      {
-        title: 'Cards in Direct Edition: sources, pips, the price now',
-        was: 'The Rework played in the DC game’s Newsstand screens, its sources and pips in words on the type line.',
-        what: 'Every card has its source’s frame (a bridge split on the diagonal), pip coins against the cost box (a hybrid pill for a bridge), the subtype mark; a back face is an ink “variant cover” with a FLIPPED tag. In the Pack the box shows the price now, the printed cost struck small, matched pips ringed gold.',
-        tries: [
-          { label: 'A Street card lights Street', lab: 'rework', entry: 'pips', look: 'On the Pack, before Run: Bruce Wayne 6. Run (Nightwing, Street): the wheel’s Street coin lights, Bruce Wayne’s box reads 5 over a struck 6 and his pip gets a gold ring; Batarang (no pip) stays 2.' },
-          { label: 'Twelve cards', lab: 'rework', entry: 'pack12', look: 'Two columns of cells, three dashed gaps naming who bought them, the stacks row under them; nothing scrolls, even on a 375 × 667 phone.' },
-        ],
-        links: [{ label: 'Every card at three sizes', href: '#/rework-cards', look: 'The sources, pips, the hybrid pip, Billy Batson’s Magic pips, both faces, the ↻ tab, Training, Mods, Rampage; then every card at tile, cell and mini (tabs: main deck, backs, Backstories, Super-Villains, stack).' }],
-      },
-      {
-        title: 'Transform from the table, and the moments',
-        was: 'A USE chip under the seats flipped a card; nothing marked the Rework’s keywords as they happened.',
-        what: 'A card in play that can flip has a ↻ tab with its cost (gold when you can pay); tap it for the flip screen, FLIP FOR N. FLIPPED!, ZOOM!, CONQUER!, RAMPAGE!, CLICK!, +1 COUNTER and a toast say each moment.',
-        tries: [
-          { label: 'Bruce Wayne becomes Batman', lab: 'rework', entry: 'transform', look: 'Run: FLIPPED! on the table card, now an ink face, and the toast “Bruce Wayne → Batman”. By hand: play Bruce Wayne and both Kicks, tap him on the table, FLIP FOR 4 · 1 LEFT.' },
-          { label: 'Accelerate', lab: 'rework', entry: 'accelerate', look: 'Run: ZOOM! as each card comes off the deck, and the toast “Accelerate · 3 of 3”.' },
-          { label: 'Conquer', lab: 'rework', entry: 'villain', look: 'Run: Ra’s al Ghul defeated, CONQUER! and its toast; END TURN: NEW SUPER-VILLAIN! with the First Appearance band.' },
-        ],
-      },
-      {
-        title: 'The card call: every choice a card asks',
-        was: 'The DC game’s plain choice screen.',
-        what: 'A takeover in the asking card’s colours: the keyword shouted, the card on stage, the choices as comic panels.',
-        tries: [
-          { label: 'Corrupt', lab: 'rework', entry: 'corrupt', look: 'Run: CORRUPT? on Magic’s rays, two panels (the Weakness deal, stay clean); pick one, the bar names it.' },
-          { label: 'Mutate', lab: 'rework', entry: 'mutate', look: 'Run: MUTATE! with A and B side by side and BOTH dashed under them; then, with Kid Flash played, the second Starfire takes both (BOTH!).' },
-          { label: 'Mimic', lab: 'rework', entry: 'mimic', look: 'Run: MIMIC 4, the Pack as a strip of minis (those over 4 greyed with why), the COPYING ghost fills as you pick.' },
-        ],
-      },
-      {
-        title: 'Hush, the draft, upkeep, the end',
-        was: 'Stand-ins: the choice screen for the draft and upkeep, the DC end screen.',
-        what: 'Hush locked shows a padlock and why; the draft is its own three screens; upkeep is one screen (KEEP / LET GO and the discards); the end has the Rework’s breakdown chips.',
-        tries: [
-          { label: 'Hush locked', lab: 'rework', entry: 'hush', look: 'The Super-Villain tile says NEEDS A FLIPPED CARD IN PLAY; tap it: the lock band names Bruce Wayne. On the hand, play him and three Kicks, flip him: UNLOCKED! on the tile.' },
-          { label: 'The draft', lab: 'rework', entry: 'draft', look: 'Three Backstories, “Keep one. The other two go to (S) Sam”; tap one (gold ring, tick), KEEP; then the two from Jo, then YOUR BACKSTORIES.' },
-          { label: 'Upkeep', lab: 'rework', entry: 'deploy', look: 'Run and wait for your turn: START OF YOUR TURN, the Warsuit with KEEP / LET GO, “Discard 1 to keep 1”; pick a card, KEEP 1 · DISCARD PUNCH.' },
-          { label: 'The end', lab: 'rework', entry: 'end', look: 'Run: the final count by subtype, then THE END with chips per row (Cards, ↻ face up, S-V, Double Life, Weak); tap a row for every card by kind.' },
-        ],
-      },
-      {
-        title: 'A new game: the Rework',
-        was: 'Not in the app.',
-        what: 'The Rework on More games, 2–6 players. Each player drafts two Backstories (keep 1 of 3, pass 2 left, keep 1 of 2) into 6 Punch and 2 Vulnerability. 107 main-deck designs (251 cards), 14 Super-Villains, every card automated, in its own look (#252).',
-        tries: [
-          { label: 'The draft', lab: 'rework', entry: 'draft', look: 'Tap a Backstory, KEEP it. The others choose for themselves; then keep one of the two passed to you. READ on any opens it in full.' },
-        ],
-      },
-      {
-        title: 'Pips: a card of a source makes that source cheaper',
-        was: 'Not in the game before.',
-        what: 'Every card played gives a pip of its source for the turn; each pip on a Pack card of that source takes 1 off its price (never below 1). The cost box shows the price now.',
-        tries: [
-          { label: 'Nightwing, then the rack', lab: 'rework', entry: 'pips', look: 'Run. Bruce Wayne (Street ●) drops from 6 to 5; Batarang (Street, no pip) stays 2; Sinestro (Cosmic ●) stays 5.' },
-        ],
-      },
-      {
-        title: 'Transform, Mods, Rituals, Deploy, Accelerate, Mimic',
-        was: 'Not in the game before.',
-        what: 'A Transform card in play can be paid to flip for good (its ↻ tab, #252). Rituals and Deployed cards sit in front of you as chips; a Mod hangs under its Equipment as a tab.',
-        tries: [
-          { label: 'Bruce Wayne becomes Batman', lab: 'rework', entry: 'transform', look: 'Run. After the two Kicks Bruce Wayne flips for 4: Batman on the table, the Power down to 1.' },
-          { label: 'The Speed Force', lab: 'rework', entry: 'accelerate', look: 'Run. Three cards come off your deck onto the table by themselves (Accelerate, at most 3 a turn).' },
-          { label: 'A Ritual next turn', lab: 'rework', entry: 'ritual', look: 'Run and wait for your turn to come back: Zatanna’s Ritual chip goes and you hold 7 cards.' },
-          { label: 'Deploy and upkeep', lab: 'rework', entry: 'deploy', look: 'Run and wait for your turn: keep the Warsuit for a discard; kept, it gives +3 again.' },
-        ],
-      },
-      {
-        title: 'The Pack and the stall valve',
-        was: 'The Line-Up refilled every turn.',
-        what: 'The Pack is 2 cards a player and never refills until it’s empty; then a new one is dealt at the end of the turn. At the start of your turn, with half or less left, you may clear it.',
-        tries: [
-          { label: 'Bought out', lab: 'rework', entry: 'pack', look: 'Run. The two cards go, leaving dashed gaps; END TURN deals 8 new ones.' },
         ],
       },
     ],

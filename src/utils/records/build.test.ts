@@ -17,7 +17,7 @@ import {
 import { buildInitialTRBState, buildTRBPlayer } from '../twoRoomsLogic'
 import { buildInitialHarmoniesState, buildHarmoniesPlayer, buildHarmoniesBot, startHarmonies } from '../harmoniesLogic'
 import { buildDuelPlayer, buildInitialDuelState } from '../duelLogic'
-import { buildDcPlayer, buildInitialDcState, buildInitialReworkState, buildInitialOriginsState } from '../dcLogic'
+import { buildDcPlayer, buildInitialDcState } from '../dcLogic'
 import { buildInitialLotrState, buildLotrPlayer } from '../lotrLogic'
 import { GAME_DEFS } from '../../hooks/gameDefs'
 
@@ -308,7 +308,7 @@ describe('records: 7 Wonders Duel', () => {
   })
 })
 
-describe('records: DC, the Rework and Origins', () => {
+describe('records: DC', () => {
   it('reads winners, VP and the hero', () => {
     const r = checkRecord(buildRecord('dc', dc(buildInitialDcState, ['h']), ROOM, 'b', NOW), 'b')
     // b tied on VP but lost the Super-Villain tie-break: below the winner
@@ -330,8 +330,6 @@ describe('records: DC, the Rework and Origins', () => {
     expect(buildRecord('dc', dc(buildInitialDcState, ['h'], { set: 'jld' }), ROOM, 'h', NOW)!.variant).toBe('jld')
     expect(buildRecord('dc', dc(buildInitialDcState, ['h'], { bn: true }), ROOM, 'h', NOW)!.variant).toBe('bn')
     expect(buildRecord('dc', dc(buildInitialDcState, ['h'], { wol: true }), ROOM, 'h', NOW)!.variant).toBe('wol')
-    expect(checkRecord(buildRecord('dcRework', dc(buildInitialReworkState, ['h']), ROOM, 'h', NOW), 'h')).toMatchObject({ game: 'dcRework', variant: 'rework' })
-    expect(checkRecord(buildRecord('dcOrigins', dc(buildInitialOriginsState, ['c']), ROOM, 'c', NOW), 'c')).toMatchObject({ game: 'dcOrigins', variant: 'origins', result: 'win' })
   })
 })
 

@@ -46,10 +46,8 @@ type GameHook = ReturnType<typeof useGame>
 
 /** Which game's lamp lights the current room (House when there's no room). */
 function themeFor(game: GameHook, executing: boolean): { flavor: GameFlavor | null; lightsDown: boolean; skyPhase?: ThemeSkyPhase } {
-  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, duelGameState, dcGameState, lotrGameState, reworkGameState, originsGameState } = game
+  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, duelGameState, dcGameState, lotrGameState } = game
   if (lotrGameState)    return { flavor: getGame('lotr')!, lightsDown: false }
-  if (reworkGameState)  return { flavor: getGame('dcRework')!, lightsDown: false }
-  if (originsGameState) return { flavor: getGame('dcOrigins')!, lightsDown: false }
   if (dcGameState)      return { flavor: getGame('dc')!, lightsDown: false }
   if (duelGameState)    return { flavor: getGame('duel')!, lightsDown: false }
   if (harmoniesGameState) return { flavor: getGame('harmonies')!, lightsDown: false }
@@ -206,13 +204,13 @@ function useListingState(game: GameHook): Listing | null {
 }
 
 function AppRoutes({ game, executing, watchCode, onWatch }: { game: GameHook; executing: string | null; watchCode: string; onWatch: (code: string) => void }) {
-  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, duelGameState, dcGameState, lotrGameState, reworkGameState, originsGameState, loading, error, roomClosed, setRoomClosed } = game
+  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, duelGameState, dcGameState, lotrGameState, loading, error, roomClosed, setRoomClosed } = game
 
   // Solo test mode's switcher floats over the game and takes no space (SoloStrip), so every screen keeps the size it
   // has in real play. (Screens still read --pg-solo-top, which is now never set: 0.)
   const soloOffset = {} as React.CSSProperties
 
-  const inRoom = !!(gameState || faGameState || skullGameState || woeGameState || spyfallGameState || trbGameState || harmoniesGameState || duelGameState || dcGameState || lotrGameState || reworkGameState || originsGameState)
+  const inRoom = !!(gameState || faGameState || skullGameState || woeGameState || spyfallGameState || trbGameState || harmoniesGameState || duelGameState || dcGameState || lotrGameState)
   useBackGuard(inRoom || !!watchCode)
 
   // While a join or create is in flight there's no room code yet, so Home stays mounted and
@@ -244,34 +242,6 @@ function AppRoutes({ game, executing, watchCode, onWatch }: { game: GameHook; ex
       <>
         <SoloSwitcher game={game} />
         <div style={soloOffset}>{dcScreen}</div>
-      </>
-    )
-  }
-
-  // ── The Rework routing: its own game, played by the DC screens (they read dcGameState) ──────────────────────
-  if (reworkGameState) {
-    const rwGame = { ...game, dcGameState: reworkGameState, dcMyPlayer: game.reworkMyPlayer, dcAmHost: game.reworkAmHost }
-    const rwScreen = reworkGameState.phase === 'lobby' ? <DcLobbyScreen game={rwGame} />
-      : reworkGameState.phase === 'playing' ? <DcGameScreen key={game.myPlayerId} game={rwGame} />
-      : <DcEndScreen key={game.myPlayerId} game={rwGame} />
-    return (
-      <>
-        <SoloSwitcher game={game} />
-        <div style={soloOffset}>{rwScreen}</div>
-      </>
-    )
-  }
-
-  // ── DC Origins routing: its own game, played by the DC screens until design's own (they read dcGameState) ─
-  if (originsGameState) {
-    const orGame = { ...game, dcGameState: originsGameState, dcMyPlayer: game.originsMyPlayer, dcAmHost: game.originsAmHost }
-    const orScreen = originsGameState.phase === 'lobby' ? <DcLobbyScreen game={orGame} />
-      : originsGameState.phase === 'playing' ? <DcGameScreen key={game.myPlayerId} game={orGame} />
-      : <DcEndScreen key={game.myPlayerId} game={orGame} />
-    return (
-      <>
-        <SoloSwitcher game={game} />
-        <div style={soloOffset}>{orScreen}</div>
       </>
     )
   }
@@ -392,6 +362,19 @@ function AppRoutes({ game, executing, watchCode, onWatch }: { game: GameHook; ex
   if (!gameState) {
     // watching a room: one screen for every game, fed by the host's public view
     if (watchCode && !loading) return <SpectateScreen key={watchCode} code={watchCode} onLeave={() => onWatch('')} />
+    if (game.retiredGame) {
+      // a room of a game taken out of the app (the Rework, DC Origins): useGame left it rather than open it
+      return (
+        <Screen contentStyle={{ justifyContent: 'center', padding: 16 }}>
+          <ErrorState
+            title="This game has been retired"
+            next={`${game.retiredGame === 'dcOrigins' ? 'DC Origins' : 'The Rework'} is no longer in the app, so its rooms can't be played. Your records of it are kept.`}
+            actionLabel="Back to games"
+            onAction={game.dismissRetiredGame}
+          />
+        </Screen>
+      )
+    }
     if (roomClosed) {
       return (
         <Screen contentStyle={{ justifyContent: 'center', padding: 16 }}>

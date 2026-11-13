@@ -15,7 +15,6 @@ export const ICON_PATHS: Record<string, string> = {
   // ADDED (coming soon, a stand-in until design draws it): Wingspan Pocket, a feather.
   wingspan: "<path d=\"M3.5 20.5l4-4M19.5 4.5C11 4.5 7.5 9.5 7.5 16.5c7 0 12-3.5 12-12zM7.5 16.5l8-8M10.2 13.8h3.6M12.4 11.6h3.4\"/>",
   // ADDED (coming soon, a stand-in until design draws it): the DC Deck-Building Game, a comic starburst.
-  dcRework: "<path d=\"M6.5 3h11v12.5L13 20.5H6.5ZM17.5 15.5H13v5M8.3 9.4c1.5-1.1 2.8-1 3.7-.1.9-.9 2.2-1 3.7.1-.2 1.9-1.3 2.9-2.5 2.9-.6 0-1-.3-1.2-.8-.2.5-.6.8-1.2.8-1.2 0-2.3-1-2.5-2.9Z\"/>",
   dc: "<path d=\"M9 5.6L3.6 6.8L6.6 20.6L9 20.1M9 3.5h10.5v17H9zM14.25 7.70L15.05 10.61L17.97 9.85L15.85 12.00L17.97 14.15L15.05 13.39L14.25 16.30L13.45 13.39L10.53 14.15L12.65 12.00L10.53 9.85L13.45 10.61Z\"/>",
   neuromod: "<path d=\"M12 2.8l8 4.6v9.2l-8 4.6-8-4.6V7.4z\"/><path d=\"M6.8 12c1.6-2.4 3.3-3.4 5.2-3.4s3.6 1 5.2 3.4c-1.6 2.4-3.3 3.4-5.2 3.4S8.4 14.4 6.8 12z\"/><circle cx=\"12\" cy=\"12\" r=\"1.5\" fill=\"currentColor\"/>",
   brush: "<path d=\"M20 3.5l-8.2 8.2\"/><path d=\"M11.8 11.7c-1.7-.4-3.4.5-3.8 2.3-.3 1.3-.9 2-2.3 2.5 2.6 1.3 5.6.8 6.6-1.3.6-1.2.3-2.6-.5-3.5z\"/><path d=\"M3 20.5c1.4-1 2.8-1 4.2 0M11 20.5c1.4-1 2.8-1 4.2 0\"/>",
@@ -64,7 +63,6 @@ export const ICON_PATHS: Record<string, string> = {
   badMoonRisingSmall: "<path d=\"M5 21V9.5L10 3l5 6.5V21M2.5 21h19M19.3 2.3A4 4 0 1 0 22.6 9.1a3.2 3.2 0 0 1-3.3-6.8z\"/>",
   // ADDED (A-Icons 20 px): hexagon only.
   // ADDED (7 Wonders Duel): the column and the pyramid, no courses, for 20 px and under
-  dcReworkSmall: "<path d=\"M2.8 10.2c3.2-2.4 6.4-2.2 9.2-.3 2.8-1.9 6-2.1 9.2.3-.3 4-2.9 6-5.4 6-1.5 0-2.8-.8-3.8-2.3-1 1.5-2.3 2.3-3.8 2.3-2.5 0-5.1-2-5.4-6ZM6.8 11.8h2.6M14.6 11.8h2.6\" stroke-width=\"1.8\"/>",
   dcSmall: "<path d=\"M7 3.5h10v17H7zM12.00 7.90L12.80 10.61L15.55 9.95L13.60 12.00L15.55 14.05L12.80 13.39L12.00 16.10L11.20 13.39L8.45 14.05L10.40 12.00L8.45 9.95L11.20 10.61Z\"/>",
   duelSmall: "<path d=\"M2.5 20.5h19M3.5 5.5h6M5.3 5.5v13M7.7 5.5v13M12 20.5L16.75 6l4.75 14.5\"/>",
   // ADDED (Harmonies): the three hexes alone, for 20 px and under
@@ -121,7 +119,7 @@ export type IconName = keyof typeof ICON_PATHS
 /** Emblems with a lighter 20 px drawing (A-Icons). `Icon` swaps to it at size <= 20 unless detail="full". */
 export const SMALL_VARIANT: Record<string, IconName> = {
   clocktower: 'clocktowerSmall', badMoonRising: 'badMoonRisingSmall', neuromod: 'neuromodSmall', saucer: 'saucerSmall', pin: 'pinSmall',
-  brush: 'brushSmall', doors: 'doorsSmall', skull: 'skullSmall', harmonies: 'harmoniesSmall', duel: 'duelSmall', dc: 'dcSmall', dcRework: 'dcReworkSmall',
+  brush: 'brushSmall', doors: 'doorsSmall', skull: 'skullSmall', harmonies: 'harmoniesSmall', duel: 'duelSmall', dc: 'dcSmall',
 }
 
 export function Icon({

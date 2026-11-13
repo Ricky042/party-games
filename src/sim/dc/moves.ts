@@ -1,10 +1,10 @@
 // Every move a player could make now, and making one (#113). The list is what the screens offer, plus the engine's
-// own entry points the screens don't show yet (the Rework's transform from the hand and clearing the Pack); each is
+// own entry points the screens don't show yet; each is
 // one call into src/utils/dcLogic.ts, so the engine stays the judge of what's allowed.
 import type { DcState } from '../../types/dc'
 import {
-  activateDcAbility, answerDc, buyCard, canAct, canClearPack, dcAbilities, endTurn, playCard, priceOf, riddlerGain, risesFree,
-  settleDc, transformCost, wolCanCycle, wolCycle,
+  activateDcAbility, answerDc, buyCard, canAct, dcAbilities, endTurn, playCard, priceOf, riddlerGain, risesFree,
+  settleDc, wolCanCycle, wolCycle,
 } from '../../utils/dcLogic'
 import type { DcBuy } from '../../utils/dcLogic'
 import { rulesOf } from '../../utils/dc/core'
@@ -30,10 +30,6 @@ export function legalMoves(st: DcState, pid: string): Move[] {
     if ((st.bn || st.wol) && a.key.startsWith('rise:') && !risesFree(a.source, st)) {
       for (const pay of new Set(p.hand)) out.push({ kind: 'ability', pid, key: `${a.key}|${pay}` })
     }
-  }
-  if (st.set === 'rework') {
-    for (const inst of new Set(p.hand)) { const c = transformCost(st, pid, inst); if (c !== null && c <= t.power) out.push({ kind: 'ability', pid, key: `tf:${inst}` }) }
-    if (canClearPack(st, pid)) out.push({ kind: 'ability', pid, key: 'clearPack' })
   }
   if (t.riddler && t.power >= 3 && st.mainDeck.length) out.push({ kind: 'riddler', pid })
   if (st.wol && wolCanCycle(st, pid)) out.push({ kind: 'cycle', pid })

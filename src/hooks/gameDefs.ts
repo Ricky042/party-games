@@ -17,7 +17,7 @@ import { buildSpyfallPlayer, buildInitialSpyfallState } from '../utils/spyfallLo
 import { buildTRBPlayer, buildInitialTRBState } from '../utils/twoRoomsLogic'
 import { buildHarmoniesPlayer, buildInitialHarmoniesState, normalizeHarmonies, HARMONIES_MAX_PLAYERS } from '../utils/harmoniesLogic'
 import { buildDuelPlayer, buildInitialDuelState, normalizeDuel, DUEL_PLAYERS } from '../utils/duelLogic'
-import { buildDcPlayer, buildInitialDcState, buildInitialReworkState, normalizeDc, normalizeRework, DC_MAX_PLAYERS, RW_MAX_PLAYERS, buildInitialOriginsState, normalizeOrigins, OR_MAX_PLAYERS } from '../utils/dcLogic'
+import { buildDcPlayer, buildInitialDcState, normalizeDc, DC_MAX_PLAYERS } from '../utils/dcLogic'
 import { buildLotrPlayer, buildInitialLotrState, normalizeLotr, LOTR_PLAYERS } from '../utils/lotrLogic'
 import { normalize, normalizeFAGame, normalizeSkullGame, normalizeWOEGame, normalizeSpyfallGame, normalizeTRBGame } from './normalize'
 
@@ -32,10 +32,6 @@ export interface GameStates {
   harmonies: HarmoniesState | null
   duel: DuelState | null
   dc: DcState | null
-  /** the Rework: its own game, played by the DC engine (set 'rework') */
-  dcRework: DcState | null
-  /** DC Origins: its own game, played by the DC engine (set 'origins') */
-  dcOrigins: DcState | null
   lotr: LotrState | null
 }
 
@@ -43,7 +39,7 @@ export interface GameStates {
 export type GameKey = keyof GameStates
 
 export const NO_GAME: GameStates = {
-  botc: null, fakeArtist: null, skull: null, whatOnEarth: null, spyfall: null, twoRooms: null, harmonies: null, duel: null, dc: null, dcRework: null, dcOrigins: null, lotr: null,
+  botc: null, fakeArtist: null, skull: null, whatOnEarth: null, spyfall: null, twoRooms: null, harmonies: null, duel: null, dc: null, lotr: null,
 }
 
 interface GameDef<K extends GameKey> {
@@ -131,21 +127,25 @@ export const GAME_DEFS: { [K in GameKey]: GameDef<K> } = {
     normalize: normalizeDc, initial: buildInitialDcState, player: buildDcPlayer, hostIdOnRoom: true,
     maxPlayers: DC_MAX_PLAYERS, fullMessage: 'This table is full: the DC Deck-Building Game seats five.',
   },
-  dcRework: {
-    normalize: normalizeRework, initial: buildInitialReworkState, player: buildDcPlayer, hostIdOnRoom: true,
-    maxPlayers: RW_MAX_PLAYERS, fullMessage: 'This table is full: the Rework seats six.',
-  },
-  dcOrigins: {
-    normalize: normalizeOrigins, initial: buildInitialOriginsState, player: buildDcPlayer, hostIdOnRoom: true,
-    maxPlayers: OR_MAX_PLAYERS, fullMessage: 'This table is full: DC Origins seats five.',
-  },
   lotr: {
     normalize: normalizeLotr, initial: buildInitialLotrState, player: buildLotrPlayer, hostIdOnRoom: true,
     maxPlayers: LOTR_PLAYERS, fullMessage: 'This table is full: Duel for Middle-earth is for two.',
   },
 }
 
-/** Which game a stored room is. A room with no `gameType`, or one this build doesn't know, is Clocktower. */
+/** Games taken out of the app (the Rework and DC Origins, discontinued 2026-11-13). A room of one may still be in
+ *  Firebase: it opens on the retired screen, never as another game; records of them stay readable. */
+export const RETIRED_GAME_KEYS = ['dcRework', 'dcOrigins'] as const
+export type RetiredGameKey = typeof RETIRED_GAME_KEYS[number]
+
+/** The retired game a stored room is, or null. */
+export function retiredGameOf(raw: { gameType?: unknown } | null | undefined): RetiredGameKey | null {
+  const type = raw?.gameType
+  return (RETIRED_GAME_KEYS as readonly unknown[]).includes(type) ? type as RetiredGameKey : null
+}
+
+/** Which game a stored room is. A room with no `gameType`, or one this build doesn't know, is Clocktower; check
+ *  retiredGameOf first, so a retired game's room isn't read as one. */
 export function gameKeyOf(raw: { gameType?: string } | null | undefined): GameKey {
   const type = raw?.gameType
   return type && type !== 'botc' && Object.prototype.hasOwnProperty.call(GAME_DEFS, type) ? (type as GameKey) : 'botc'

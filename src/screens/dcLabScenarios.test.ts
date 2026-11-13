@@ -4,9 +4,8 @@ import { describe, expect, it } from 'vitest'
 import type { DcState } from '../types/dc'
 import { SCENARIOS as BASE } from './dcLabScenarios'
 import { JLD_SCENARIOS } from './dcJldLabScenarios'
-import { RW_SCENARIOS } from './dcReworkLabScenarios'
 
-const SCENARIOS = [...BASE, ...JLD_SCENARIOS, ...RW_SCENARIOS]
+const SCENARIOS = [...BASE, ...JLD_SCENARIOS]
 import { answerDc, defaultAnswer } from '../utils/dcLogic'
 
 function othersAnswer(st: DcState, me: string): DcState {
@@ -27,7 +26,6 @@ describe('DC motion lab situations', () => {
       let st = sc.build()
       // (Blackest Night's and War of Light's lobby, and the end situation, show those screens)
       expect(st.phase).toBe(/^(bn|wl)-lobby/.test(sc.id) ? 'lobby' : sc.id === 'bn-end' ? 'ended' : 'playing')
-      // (the Rework's draft starts before the first turn, with nothing logged yet)
       if (sc.steps.length) expect(st.logCount).toBeGreaterThan(1)
       sc.steps.forEach((step, i) => {
         const next = step.run(othersAnswer(st, sc.me))

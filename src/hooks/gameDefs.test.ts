@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { GAME_DEFS, NO_GAME, activeGameKey, gameKeyOf } from './gameDefs'
+import { GAME_DEFS, NO_GAME, RETIRED_GAME_KEYS, activeGameKey, gameKeyOf, retiredGameOf } from './gameDefs'
 import type { GameKey } from './gameDefs'
 
 const KEYS = Object.keys(GAME_DEFS) as GameKey[]
@@ -42,5 +42,13 @@ describe('game definitions', () => {
     expect(gameKeyOf(null)).toBe('botc')
     expect(gameKeyOf({ gameType: 'toString' })).toBe('botc')
     expect(activeGameKey(NO_GAME)).toBeNull()
+  })
+
+  it("knows a retired game's room (the Rework, DC Origins) and never makes it a live game", () => {
+    expect(retiredGameOf({ gameType: 'dcRework' })).toBe('dcRework')
+    expect(retiredGameOf({ gameType: 'dcOrigins' })).toBe('dcOrigins')
+    for (const key of [...KEYS, undefined, 'toString']) expect(retiredGameOf({ gameType: key })).toBeNull()
+    expect(retiredGameOf(null)).toBeNull()
+    for (const key of RETIRED_GAME_KEYS) expect(Object.keys(GAME_DEFS)).not.toContain(key)
   })
 })

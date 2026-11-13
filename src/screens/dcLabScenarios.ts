@@ -7,7 +7,7 @@
 import type { DcEmoteMood, DcPlayer, DcState } from '../types/dc'
 import { WL_HEROES, WL_MAIN_DECK, WL_VP } from '../data/dcWolCards'
 import type { LabSay } from './labTalk'
-import { activateDcAbility, answerDc, buildDcPlayer, buildInitialDcState, buildInitialOriginsState, buyCard, draftWith, endTurn, passAway, playCard, scoresOf, setDcBaseOptions, setDcOptions, startDc } from '../utils/dcLogic'
+import { activateDcAbility, answerDc, buildDcPlayer, buildInitialDcState, buyCard, draftWith, endTurn, passAway, playCard, scoresOf, setDcBaseOptions, setDcOptions, startDc } from '../utils/dcLogic'
 
 /** `say`: another seat sends an emote or a message (table talk); its `run` leaves the table as it is. */
 export interface LabStep { wait: number; run: (st: DcState) => DcState | null; say?: LabSay }
@@ -675,16 +675,6 @@ export const SCENARIOS: LabScenario[] = [
     steps: [play('p0', 'kidFlash#50', 600), play('p0', 'kick#50'), play('p0', 'superSpeed#50'), play('p0', 'catwoman#50')],
   },
   {
-    id: 'or-turn', title: '62 · DC Origins: a turn on the DC screens, before design', me: 'p0',
-    note: 'A new game on the DC engine (docs/games/dc-origins.md), shown on the DC screens until Claude Design\'s handoff. Catwoman and Mera are on your Team, a Power Cell on your Super Hero (Nightwing), 3 Charge. Kid Flash draws and joins (Catwoman +1, Nightwing draws); the Batarang is attached to your Super Hero; Flight +1 and +1 Charge; Freeze Breath is Charged, +3. The Team and attached Equipment sit with the Locations; the first chip reads Charge, Team and attached.',
-    build: () => originsTable(),
-    steps: [
-      play('p0', 'orKidFlash#50'), answer('p0', [], 1200, 'join'),
-      play('p0', 'orBatarang#50'), answer('p0', [], 1200, 'attach:hero'),
-      play('p0', 'orFlight#50'), play('p0', 'orFreezeBreath#50'),
-    ],
-  },
-  {
     id: 'bn-rise-276', title: '63 · Rise, Haunt, Resurrection (Hawkman)', me: 'p0',
     note: 'Gentleman Ghost rises with no discard (+2, Hawkman +1 and a card) and goes to your Crypt, where he haunts you (#279). Vandal Savage rises for the Punch (+2, Hawkman +1, and the Ghost\'s Haunt +1). Resurrection +2 plays the Black Lantern Ring from your Crypt (+1); it stays there. 10 Power.',
     build: () => {
@@ -1045,35 +1035,6 @@ export const SCENARIOS: LabScenario[] = [
     ],
   },
 ]
-
-/** DC Origins' table (docs/games/dc-origins.md): You (Nightwing) with Catwoman and Mera on the Team, a Power Cell on
- *  your Super Hero and 3 Charge; Sam, Priya and Jo drafted too. */
-function originsTable(): DcState {
-  const lobby = buildInitialOriginsState('LAB', 'p0', 'You')
-  for (const [id, name] of SEATS.slice(1)) {
-    lobby.players[id] = buildDcPlayer(id, name, false, lobby.seatOrder.length)
-    lobby.seatOrder.push(id)
-  }
-  const st = startDc(lobby, 4242) as DcState
-  delete st.pending
-  const heroes = ['orNightwing', 'orCyborg', 'orBlackCanary', 'orFlash']
-  st.seatOrder.forEach((id, i) => { st.players[id].hero = heroes[i] })
-  st.turn = {
-    pid: 'p0', power: 0, played: [], playedIds: [], playedInsts: [], borrowed: [], types: [], played23: false, gained: [], villains: 0,
-    flashUsed: false, flashOwed: false, svDiscount: 0, topDeck: 0, highTechOwed: 0, darkKnightOwed: 0, riddler: false,
-    lanternDone: false, cyborgPower: false, cyborgDraw: false, defeated: false, ending: false,
-  }
-  const p = P(st, 'p0')
-  p.team = ['orCatwoman#50', 'orMera#50']
-  p.locations = ['orCatwoman#50', 'orMera#50', 'orPowerCell#50']
-  p.holds = { orPowerCell_50: 'hero' }
-  p.chargeOn = { orPowerCell_50: 2 }
-  p.charge = 3
-  p.hand = ['orKidFlash#50', 'orBatarang#50', 'orFlight#50', 'orFreezeBreath#50', 'punch#50']
-  st.log = [{ n: 2, kind: 'turn', by: 'p0' }]
-  st.logCount = 2
-  return st
-}
 
 /** Frames 5a, 5b: Crypts round the table (one empty), and the card that plays from them in your hand. */
 function cryptTable(card: string): DcState {

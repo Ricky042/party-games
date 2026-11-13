@@ -106,7 +106,7 @@ function Trying({ c, t }: { c: CommitChanges; t: number }) {
   )
   const key = `${c.decision}-${t}`
   if (tryIt.lab === 'harmonies') return <HarmoniesMotionLab key={key} initial={tryIt.entry} seat={tryIt.seat} guide={guide} notes={notes} />
-  if (tryIt.lab === 'jld' || tryIt.lab === 'dc' || tryIt.lab === 'rework') return <DcMotionLabView key={key} jld={tryIt.lab === 'jld'} rework={tryIt.lab === 'rework'} initial={tryIt.entry} guide={guide} notes={notes} />
+  if (tryIt.lab === 'jld' || tryIt.lab === 'dc') return <DcMotionLabView key={key} jld={tryIt.lab === 'jld'} initial={tryIt.entry} guide={guide} notes={notes} />
   return tryIt.lab === 'lotr'
     ? <LotrMotionLab key={key} initial={tryIt.entry} seat={tryIt.seat} guide={guide} notes={notes} />
     : <DuelMotionLab key={key} initial={tryIt.entry} seat={tryIt.seat} guide={guide} notes={notes} />

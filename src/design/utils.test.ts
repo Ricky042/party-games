@@ -101,9 +101,7 @@ describe('game flavours', () => {
     // Coming-soon placeholders are left out until they ship.
     // TODO(DC Q1): DC's hue 40 is 20° from Two Rooms (60); both are on More games only. Kept as the handoff proposes.
     // Duel for Middle-earth's 355 is design's own (the user's call, 2026-10-27): 20° from What On Earth and Skull.
-    // DC Origins borrows the DC game's 40 until design gives it its own (docs/briefs/dc-origins.md).
-    // The Rework's 275 is design's own (design_handoff_rework/README.md §9, call 21): 20° from Fake Artist and Clocktower.
-    const allowed = (a: string, b: string) => ['dc,twoRooms', 'lotr,whatOnEarth', 'lotr,skull', 'dcRework,fakeArtist', 'botc,dcRework', 'dc,dcOrigins', 'dcOrigins,twoRooms'].includes([a, b].sort().join())
+    const allowed = (a: string, b: string) => ['dc,twoRooms', 'lotr,whatOnEarth', 'lotr,skull'].includes([a, b].sort().join())
     const live = GAMES.filter(g => !g.comingSoon)
     for (const a of live) for (const b of live) {
       if (a === b || allowed(a.id, b.id)) continue

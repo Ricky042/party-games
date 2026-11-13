@@ -1,13 +1,12 @@
 // What the DC screens show, from the engine's state: card faces, prompt wording, attack wording. No rules here: the
 // engine (utils/dcLogic.ts) decides; this only names things for the design's components.
-import type { DcPrompt, DcState, RwFa } from '../../types/dc'
+import type { DcPrompt, DcState } from '../../types/dc'
 import type { CardFaceData, HeroId } from './types'
 import type { Seat } from './PlayerStrip'
 import { SUPER_HEROES, dcCard, dcHero } from '../../data/dcCards'
-import { baseId, frontInst, jldPrintedPower, lentBy, liveLog, printedPower, KO_TAX, wolCallCost, wolCommanderInst } from '../../utils/dcLogic'
+import { baseId, jldPrintedPower, lentBy, liveLog, printedPower, KO_TAX, wolCallCost, wolCommanderInst } from '../../utils/dcLogic'
 import { CORPS_HEX } from './wlLook'
 import { JLD_CHARACTERS, JLD_MAIN_DECK, JLD_STARTERS, jldCardOrNull } from '../../data/dcJldCards'
-import { rwLive, rwStatic } from './rework/face'
 import { BN_REVISED_HERO_TEXT, revisedCard, revisedView, revisionOf } from '../../data/dcBnRevised'
 import { BN_HEROES, BN_REVISED_HEROES } from '../../data/dcBnCards'
 import { wlCardOrNull, wlCommander } from '../../data/dcWolCards'
@@ -60,7 +59,6 @@ export function faceOf(instOrId: string, short = true): CardFaceData {
     return { id, name: h.name, type: 'hero', cost: 0, vp: '', text: h.text, character: true }
   }
   const c = dcCard(id)
-  if (c.rw) return rwFaceOf(c)
   // Blackest Night's revised base set: its text, its own +N, and the printed text for the card view's switch
   const rev = revisedView() ? revisionOf(c.id) : undefined
   const pw = rev ? rev.power : c.edition ? jldPrintedPower(c.id) : printedPower(c.id)
@@ -83,32 +81,6 @@ export function faceOf(instOrId: string, short = true): CardFaceData {
     ...(c.id.startsWith('wlc') ? { commander: true } : {}),
   }
 }
-
-/** A Rework card: drawn in Direct Edition (rework/cards.tsx) from its source, pips and faces (rework/face.ts). */
-function rwFaceOf(c: ReturnType<typeof dcCard>): CardFaceData {
-  const r = c.rw!
-  const pw = r.fx.length === 1 && r.fx[0].op === 'power' ? r.fx[0].n : undefined
-  // (a Super-Villain's First Appearance is drawn in its own band on the reveal, and noted under it read in full)
-  return {
-    // a back shows its front's cost (the same card, turned over)
-    id: c.id, name: c.name, type: c.type, cost: r.front ? dcCard(r.front).cost : c.cost, vp: c.vp ?? '*', text: c.text, rw: rwStatic(c),
-    ...(c.superVillain ? { superVillain: true } : {}),
-    ...(pw !== undefined ? { power: pw } : {}),
-    ...(r.front ? { transformed: true, from: dcCard(r.front).name } : {}),
-    ...(r.transform ? { transforms: true } : {}),
-  }
-}
-
-/** A Rework face as pid has it: Training counters and Mods on the card (both stay all game); 'pack' adds the price
- *  now, 'play' the ↻ tab and the Rampage meter (rework/face.ts). The stack cards (Punch, Kick, …) are Colourless. */
-export function rwFace(st: DcState, pid: string, inst: string, short = true, place?: 'pack' | 'play' | 'hand'): CardFaceData {
-  const face = faceOf(inst, short)
-  if (st.set !== 'rework') return face
-  return rwLive(st, pid, inst, face.rw ? face : { ...face, rw: rwStatic(dcCard(baseId(inst))) }, place)
-}
-
-/** The front a flipped card came from. */
-export const frontName = (inst: string) => dcCard(baseId(frontInst(inst))).name
 
 /** The card a Transformed card came from, by name ("Billy Batson, Chosen"). */
 function baseVersionName(id: string): string | undefined {
@@ -173,17 +145,10 @@ const VERB_WORD: Record<string, string> = { BOTTOM: 'PUT UNDER', TOP: 'PUT ON TO
 
 /** The card asking, for the top of a choice: the Super-Villain or card's id ('_turn' has none; a choice of characters
  *  shows the first). */
-export const askingCardOf = (pr: DcPrompt) => (pr.cardId === '_turn' ? 'aquamansTrident' : pr.cardId === '_characters' ? (pr.options?.[0]?.id ?? '')
-  // the Rework's draft and upkeep ask about cards of their own
-  : pr.cardId === '_backstory' || pr.cardId === '_upkeep' ? baseId(pr.cards[0] ?? 'punch') : pr.cardId)
+export const askingCardOf = (pr: DcPrompt) => (pr.cardId === '_turn' ? 'aquamansTrident' : pr.cardId === '_characters' ? (pr.options?.[0]?.id ?? '') : pr.cardId)
 
 /** What a defence does, said on its row (S4). */
 export function defenseLine(inst: string, attackName: string): string {
-  const rwDefend = dcCard(baseId(inst)).rw?.defend
-  if (rwDefend) {
-    const draws = rwDefend.reduce((n, f) => n + (f.op === 'draw' ? f.n : 0), 0)
-    return `Discard it to stop ${attackName}${draws ? `, then draw ${draws === 1 ? 'a card' : draws + ' cards'}` : ''}.`
-  }
   switch (baseId(inst)) {
     case 'blueBeetle': return `Reveal it to stop ${attackName}. It stays in your hand.`
     case 'lassoOfTruth': return `Discard it to stop ${attackName}, then draw a card.`
@@ -208,12 +173,6 @@ export function defenseLine(inst: string, attackName: string): string {
 
 /** What taking an attack costs, for the TAKE IT button. */
 export function takeItLine(cardId: string, fa: boolean, st: DcState): string {
-  const rw = dcCard(cardId).rw
-  if (rw) {
-    if (fa) return (rw.fa ?? []).map(f => RW_FA_WORD[f.op](f)).join(' + ')
-    const hit = JSON.stringify(rw.fx).match(/"hit":"(\w+)"/)?.[1] ?? ''
-    return RW_HIT_WORD[hit] ?? ''
-  }
   const wl = wlCardOrNull(cardId)?.wl
   if (wl) {
     const ops: WlFoeOp[] = fa ? (wl.fa ?? []) : JSON.parse(JSON.stringify(wl.fx ?? []).match(/"k":"attack","foe":(\[.*?\])\}/)?.[1] ?? '[]')
@@ -253,18 +212,6 @@ const WL_HIT_WORD: Partial<Record<WlFoeOp['k'], (o: WlFoeOp) => string>> = {
   mill: o => (o.k === 'mill' ? `LOSE YOUR TOP ${o.n}` : ''), playTop: () => 'DISCARD YOUR TOP CARD', destroyTopIfCost: () => 'DISCARD YOUR TOP CARD',
   discardRandom: o => (o.k === 'discardRandom' && o.n > 1 ? `DISCARD ${o.n} AT RANDOM` : 'DISCARD AT RANDOM'), destroyRandomHand: () => 'LOSE A RANDOM CARD',
   destroyRandomOngoing: () => 'LOSE A CARD IN PLAY', destroyHighest: () => 'LOSE YOUR PRICIEST CARD',
-}
-
-/** The Rework: what taking a hit costs, for TAKE IT. */
-const RW_HIT_WORD: Record<string, string> = {
-  discard: 'DISCARD A CARD', weakness: 'GAIN A WEAKNESS', flipBackDiscard: 'FLIP ONE BACK', topdeck: 'A CARD ON YOUR DECK', millCost1: 'LOSE YOUR TOP CARD',
-}
-const RW_FA_WORD: Record<RwFa['op'], (f: RwFa) => string> = {
-  discard: f => (f.op === 'discard' && f.n > 1 ? `DISCARD ${f.n}` : 'DISCARD A CARD'), discardRandom: () => 'DISCARD AT RANDOM',
-  downTo: f => (f.op === 'downTo' ? `DOWN TO ${f.n} CARDS` : ''), weakness: () => 'GAIN A WEAKNESS', weaknessTop: () => 'A WEAKNESS ON YOUR DECK',
-  flipBack: () => 'FLIP ONE BACK', flipBackAll: () => 'FLIP THEM ALL BACK', loseCounter: () => 'LOSE A COUNTER',
-  mill: f => (f.op === 'mill' ? `LOSE YOUR TOP ${f.n}` : ''), topdeck: f => (f.op === 'topdeck' ? `${f.n} BACK ON YOUR DECK` : ''),
-  discard2OrWeakness: () => 'DISCARD 2 OR A WEAKNESS',
 }
 
 /** The attack's words: a card's "Attack:" line, or a Super-Villain's First Appearance. */
@@ -308,7 +255,7 @@ export function logLine(st: DcState, e: DcState['log'][number]): string {
     case 'shuffle': return `${who} shuffled their discard pile.`
     case 'topdeck': return `${who} put ${card || 'a card'} on top of their deck.`
     case 'cleanup': return `${who} ended their turn.`
-    case 'refill': return st.set === 'rework' ? 'A new Pack was dealt.' : 'The Line-Up refilled.'
+    case 'refill': return 'The Line-Up refilled.'
     case 'freeze': return 'Captain Cold froze every hero.'
     case 'thaw': return 'The heroes thawed.'
     case 'undo': return `${who} took a move back.`
@@ -316,8 +263,8 @@ export function logLine(st: DcState, e: DcState['log'][number]): string {
     case 'tuck': return `Atrocitus put a card from ${who}'s hand under their hero.`
     case 'untuck': return `${who}'s card from under their hero went back on top of their deck.`
     case 'seal': return `${who} Sealed ${card}.`
-    case 'transform': return st.set === 'rework' ? `${who} transformed ${card} into ${e.to ? anyName(e.to) : ''}.` : `${who} Transformed ${card} into ${e.to ? anyName(e.to) : 'nothing'}.`
-    case 'revert': return st.set === 'rework' ? `${who}'s ${card} flipped back to ${e.to ? anyName(e.to) : ''}.` : `${who}'s ${card} Reverted${e.to ? ' into ' + anyName(e.to) : ''}.`
+    case 'transform': return `${who} Transformed ${card} into ${e.to ? anyName(e.to) : 'nothing'}.`
+    case 'revert': return `${who}'s ${card} Reverted${e.to ? ' into ' + anyName(e.to) : ''}.`
     case 'surge': return `${card} Surged into the Line-Up.`
     case 'sweep': return e.by ? `${who} cycled ${card} to the bottom of the main deck.` : `${card} left the Line-Up for the bottom of the main deck.`
     case 'return': return `${who} returned a Weakness to its stack.`
@@ -327,18 +274,6 @@ export function logLine(st: DcState, e: DcState['log'][number]): string {
     case 'swap': return `${who} was dealt a card in the swap.`
     case 'kick': return `${who} was voted out. Their turns pass.`
     case 'skip': return `${st.players[e.to ?? '']?.name ?? 'The host'} skipped ${who}'s turn (away).`
-    // the Rework (README §7)
-    case 'mod': return `${who} attached ${card} to ${e.to ? anyName(e.to) : 'an Equipment'}.`
-    case 'counter': return `${card}: Training · ${e.count ?? 1} of 3.`
-    case 'ritual': return `${who} set ${card} aside (Ritual · next turn).`
-    case 'accelerate': return e.card ? `Accelerate · ${e.count ?? 1} of 3: ${who} played ${card} off their deck.` : `Accelerate · ${e.count ?? 1} of 3: ${who}'s deck was empty.`
-    case 'mimic': return `${who}'s ${card} copied ${e.to ? anyName(e.to) : 'a Pack card'}.`
-    case 'rampage': return `${card} · Rampage ${e.count ?? ''}${e.note ? ': ' + e.note : ''}.`
-    case 'conquer': return `Conquer · ${card}${e.note ? ': ' + e.note : ''}.`
-    case 'corrupt': return `${who} took a Weakness for ${card}${e.note ? ' (' + e.note + ')' : ''}.`
-    case 'mutate': return e.note === 'both' ? `${card} · Mutate: both.` : `${card} · Mutate: ${e.note ?? 'one'}.`
-    case 'packClear': return `${who} cleared the Pack: ${e.count ?? 0} to the bottom of the main deck.`
-    case 'draftPass': return 'The Backstories were passed on.'
     // the graveyard set
     case 'madness': return `${who} discarded ${card}: Madness, played.`
     case 'madnessBack': return `${card} (Madness) went back into ${who}'s hand.`
@@ -353,13 +288,6 @@ export function logLine(st: DcState, e: DcState['log'][number]): string {
     case 'delirium': return `${card} · Delirium.`
     case 'ongoing': return `${card} went off.`
     case 'surveil': return `${who} surveilled with ${card}: ${e.count ?? 0} into the discard pile.`
-    // DC Origins
-    case 'join': return `${card} joined ${who}'s Team.`
-    case 'leave': return `${card} left ${who}'s Team (${e.to === 'hand' ? 'back to the hand' : e.to === 'destroyed' ? 'destroyed' : 'discarded'}).`
-    case 'attach': return `${who} attached ${card} to ${e.to && e.to !== 'hero' ? anyName(e.to) : 'their Super Hero'}.`
-    case 'move': return `${who} moved ${card} to ${e.to && e.to !== 'hero' ? anyName(e.to) : 'their Super Hero'}.`
-    case 'charge': return (e.count ?? 0) >= 0 ? `${who}: +${e.count ?? 0} Charge${card ? ' on ' + card : ''}.` : `${who} spent ${-(e.count ?? 0)} Charge${card ? ' from ' + card : ''}.`
-    case 'origin': return `${who} transformed an Unknown Origin: ${e.to ? anyName(e.to) : 'an Origin'}.`
   }
 }
 

@@ -3,7 +3,7 @@
 // a state that doesn't survive Firebase, a stall) stops the game and is kept with what's needed to replay it.
 import type { DcLogEntry, DcScore, DcState } from '../../types/dc'
 import {
-  canAct, defaultAnswer, normalizeDc, normalizeOrigins, normalizeRework, ownedCards, promptOf, settleDc, startDc, waitingOn,
+  canAct, defaultAnswer, normalizeDc, ownedCards, promptOf, settleDc, startDc, waitingOn,
 } from '../../utils/dcLogic'
 import { applyMove, describeMove, legalMoves } from './moves'
 import { dealSeed, policyRng, type Rng } from './rng'
@@ -80,7 +80,7 @@ const REPRO_LOG = 20
 /** Every card in the room wherever it is, a War of Light commander aside (it waits beside its player until called). */
 export function allCards(st: DcState): string[] {
   const out = [...st.mainDeck, ...st.lineUp.filter(Boolean), ...st.kicks, ...st.weaknesses, ...st.superVillains, ...st.destroyed,
-    ...(st.transformZone ?? []), ...Object.values(st.stacks ?? {}).flat(), ...Object.values(st.originPiles ?? {}).flat()]
+    ...(st.transformZone ?? [])]
   for (const id of st.seatOrder) {
     const p = st.players[id]
     out.push(...ownedCards(p), ...(p.dealt ?? []).filter(c => c.includes('#')))
@@ -89,7 +89,7 @@ export function allCards(st: DcState): string[] {
   return out.filter(c => !c.startsWith('wlc'))
 }
 
-const normalizerOf = (st: DcState) => (st.gameType === 'dcRework' ? normalizeRework : st.gameType === 'dcOrigins' ? normalizeOrigins : normalizeDc)
+const normalizerOf = (_st: DcState) => normalizeDc
 
 /** Firebase's copy of a value: no undefined, and empty lists and objects dropped. */
 function throughFirebase(v: unknown): unknown {

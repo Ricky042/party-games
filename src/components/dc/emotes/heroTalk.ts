@@ -3,7 +3,6 @@
 // gives 13; Doctor Fate, Detective Chimp, Man-Bat and Justice League Dark's Wonder Woman were picked the same way, and
 // design confirmed them (#238).
 import { artFile } from '../artAliases'
-import { RW_TALK_COLORS } from './rwEmotes'
 
 const COLORS: Record<string, [dark: string, light: string]> = {
   cyborg: ['#3f6475', '#a8c4cf'],
@@ -25,8 +24,6 @@ const COLORS: Record<string, [dark: string, light: string]> = {
   doctorFateLordOfOrder: ['#7a5a00', '#e8c45a'],
   detectiveChimpCharacter: ['#8a4a1c', '#e9a670'],
   manBatCharacter: ['#5b4870', '#b9a5d4'],
-  // the Rework's masked rookies, by seat (design_handoff_rework/README.md §4)
-  ...RW_TALK_COLORS,
 }
 
 /** A hero's name colour: `dark` by day and in bubbles, `light` at night and on the name tag. */
